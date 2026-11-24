@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os/exec"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,14 +16,18 @@ import (
 	"github.com/Paca-AI/api/internal/config"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
 	"github.com/Paca-AI/api/internal/events"
+	"github.com/Paca-AI/api/internal/ingest"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/platform/cache"
 	"github.com/Paca-AI/api/internal/platform/database"
+	"github.com/Paca-AI/api/internal/platform/kbdb"
+	livekitadapter "github.com/Paca-AI/api/internal/platform/livekit"
 	"github.com/Paca-AI/api/internal/platform/logger"
 	"github.com/Paca-AI/api/internal/platform/messaging"
 	"github.com/Paca-AI/api/internal/platform/netguard"
 	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
 	"github.com/Paca-AI/api/internal/platform/secret"
+	"github.com/Paca-AI/api/internal/platform/stt"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
 	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
 	redisRepo "github.com/Paca-AI/api/internal/repository/redis"
@@ -34,17 +39,24 @@ import (
 	authsvc "github.com/Paca-AI/api/internal/service/auth"
 	automationsvc "github.com/Paca-AI/api/internal/service/automation"
 	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	embeddingsvc "github.com/Paca-AI/api/internal/service/embedding"
 	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	gitsvc "github.com/Paca-AI/api/internal/service/git"
+	knowledgesvc "github.com/Paca-AI/api/internal/service/knowledge"
+	meetingsvc "github.com/Paca-AI/api/internal/service/meeting"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
+	onecsvc "github.com/Paca-AI/api/internal/service/onec"
 	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
+	"github.com/Paca-AI/api/internal/service/rag"
 	rolesvc "github.com/Paca-AI/api/internal/service/role"
 	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
 	settingssvc "github.com/Paca-AI/api/internal/service/settings"
+	skillpkgsvc "github.com/Paca-AI/api/internal/service/skillpkg"
 	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
+	sqlconnsvc "github.com/Paca-AI/api/internal/service/sqlconn"
 	ssosvc "github.com/Paca-AI/api/internal/service/sso"
 	tasksvc "github.com/Paca-AI/api/internal/service/task"
 	usersvc "github.com/Paca-AI/api/internal/service/user"
@@ -52,6 +64,7 @@ import (
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/router"
 	"github.com/Paca-AI/api/internal/transport/triggergate"
+	"github.com/Paca-AI/api/internal/webfetch"
 	"github.com/Paca-AI/api/internal/worker"
 	"github.com/Paca-AI/api/migrations"
 )
@@ -82,7 +95,17 @@ type App struct {
 	waitScheduler          *worker.WaitScheduler
 	gitRouter              *gitsvc.Router
 	stopGitRouter          context.CancelFunc
-	log                    *slog.Logger
+	// kbDB is the knowledge-base database, nil when RAG is not configured.
+	kbDB *kbdb.DB
+	// kbIngestWorker drains pending kb documents; nil when RAG is off.
+	kbIngestWorker *worker.KnowledgeIngestWorker
+	// kbSyncWorker runs the project mirror, web refresh and reconcile passes;
+	// nil when RAG is off.
+	kbSyncWorker *worker.KnowledgeSyncWorker
+	// Meeting workers are nil when the opt-in feature is disabled.
+	meetingProcessingWorker *worker.MeetingProcessingWorker
+	meetingRetentionWorker  *worker.MeetingRetentionWorker
+	log                     *slog.Logger
 }
 
 // New builds all dependencies and returns a ready-to-run App.
@@ -196,6 +219,13 @@ func New(cfg *config.Config) (*App, error) {
 		WithEventPublishing(userRepo, cfg.Server.PublicURL).
 		WithTitleLookup(taskRepo, docRepo)
 	agentService := agentsvc.New(agentRepo, projectService, publisher, pluginRepo)
+	// Workspace skill catalog: multi-file skills that agents then attach. The
+	// catalog repository is also what AddSkill resolves a package_id through,
+	// so attaching copies the package's manifest onto the agent_skills row the
+	// runner already reads.
+	skillPackageRepo := pgRepo.NewSkillPackageRepository(db)
+	skillPackageService := skillpkgsvc.New(skillPackageRepo)
+	agentService = agentService.WithSkillPackages(skillPackageRepo)
 	// environmentService calls agent-runner via the same AI_AGENT_URL/
 	// AI_AGENT_INTERNAL_KEY pair AgentHandler already uses for its fast
 	// calls (see environmentsvc.New's doc comment) — not a new config
@@ -246,6 +276,72 @@ func New(cfg *config.Config) (*App, error) {
 		// in the database in plaintext with no error or signal anywhere.
 		// Surface it once at startup.
 		log.Warn("ENCRYPTION_KEY not set: agent LLM API keys, plugin secrets, and project Jev API keys will be stored in plaintext, not encrypted")
+	}
+	// Embedding provider for the knowledge base (phase 4, task 4.1). It shares
+	// the encryptor above for its at-rest API key; a nil one only forbids
+	// storing a key, which the built-in provider does not need. The model
+	// catalog is compiled in, so a failure here is a malformed build.
+	embeddingService, err := embeddingsvc.New(pgRepo.NewEmbeddingRepository(db), encryptor)
+	if err != nil {
+		return nil, fmt.Errorf("embedding service: %w", err)
+	}
+
+	// SQL data connectors (phase 5, task 5.1). They share the encryptor above
+	// for their at-rest passwords; a nil one stores them in plaintext, the
+	// same fallback every WithEncryptor-style secret in this codebase has. The
+	// connections live in the main database (migration 000102), so they exist
+	// whether or not kb-db is configured.
+	sqlConnectionHandler := handler.NewSQLConnectionHandler(
+		sqlconnsvc.New(pgRepo.NewSQLConnectionRepository(db), encryptor),
+	)
+
+	// 1C data connectors (phase 5, task 5.4). Same story: the encryptor seals
+	// their passwords at rest, and the connections live in the main database
+	// (migration 000104). Their OData client only issues GET requests.
+	onecConnectionHandler := handler.NewOnecConnectionHandler(
+		onecsvc.New(pgRepo.NewOnecConnectionRepository(db), encryptor),
+	)
+
+	// --- Knowledge base (kb-db) ---------------------------------------------
+	// Optional: without both DSNs the whole RAG feature is off and every other
+	// feature behaves exactly as before. With them, the schema is migrated as
+	// kb_app, the width the vectors were created with is checked against the
+	// embedding provider (pgvector needs a fixed one), and kb_reader is proven
+	// read-only before the server accepts a request.
+	var (
+		kbDB             *kbdb.DB
+		knowledgeRepo    *pgRepo.KnowledgeRepository
+		knowledgeService *knowledgesvc.Service
+		ragHandler       *handler.RAGHandler
+	)
+	if cfg.KB.AppDSN != "" {
+		kbDB, err = kbdb.Open(context.Background(), kbdb.Config{AppDSN: cfg.KB.AppDSN, ReaderDSN: cfg.KB.ReaderDSN}, log)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+		embeddingSettings, getErr := embeddingService.Get(context.Background())
+		if getErr != nil {
+			_ = kbDB.Close()
+			return nil, fmt.Errorf("bootstrap: knowledge base: read embedding settings: %w", getErr)
+		}
+		if err := kbDB.Migrate(context.Background(), embeddingSettings.Dimension); err != nil {
+			_ = kbDB.Close()
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+		if err := kbDB.VerifyReader(context.Background()); err != nil {
+			_ = kbDB.Close()
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+		knowledgeRepo = pgRepo.NewKnowledgeRepository(kbDB.App)
+		knowledgeService = knowledgesvc.New(knowledgeRepo)
+		agentService = agentService.WithKnowledgeBindings(knowledgeService, log)
+		// Search takes the kb_reader pool and nothing else: rag_search can read
+		// vectors, can never write one, and refuses at boot if the role turns
+		// out to be writable (kbdb.VerifyReader above).
+		ragHandler = handler.NewRAGHandler(rag.New(pgRepo.NewKnowledgeReader(kbDB.Reader), embeddingService, log))
+		log.Info("knowledge base ready", "embedding_dimension", embeddingSettings.Dimension)
+	} else {
+		log.Info("knowledge base disabled: KB_APP_DSN and KB_READER_DSN are not set")
 	}
 	// IP allow-lists and TOTP second factor, checked after the password. With
 	// no enrollments, CIDRs or policy configured (the default) it is a no-op.
@@ -314,6 +410,72 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	attachmentService := attachmentsvc.New(attachmentRepo, attachmentsvc.NewTaskOwnerChecker(taskRepo), attachmentsvc.NewDocOwnerChecker(docRepo), storageClient, cfg.Storage.Bucket)
+
+	// Meetings remain mounted when disabled so the client can read the
+	// capability endpoint and hide the feature without a build-time flag.
+	meetingRepo := pgRepo.NewMeetingRepository(db)
+	var meetingLiveKit meetingsvc.LiveKit
+	var meetingWebhooks handler.MeetingWebhookReceiver
+	if cfg.Meetings.Enabled {
+		client := livekitadapter.New(livekitadapter.Config{
+			URL: cfg.Meetings.LiveKitURL, PublicURL: cfg.Meetings.LiveKitPublicURL,
+			APIKey: cfg.Meetings.LiveKitAPIKey, APISecret: cfg.Meetings.LiveKitAPISecret,
+			TokenTTL: cfg.Meetings.TokenTTL, S3Endpoint: cfg.Storage.Endpoint,
+			S3Region: cfg.Storage.Region, S3Bucket: cfg.Storage.Bucket,
+			S3AccessKey: cfg.Storage.AccessKeyID, S3SecretKey: cfg.Storage.SecretAccessKey,
+			S3UseSSL: cfg.Storage.UseSSL,
+		})
+		meetingLiveKit, meetingWebhooks = client, client
+	}
+	meetingService := meetingsvc.New(meetingRepo, meetingLiveKit, attachmentService, taskRepo, projectRepo,
+		notificationService, activityService, publisher, meetingsvc.Config{Meetings: cfg.Meetings})
+	meetingHandler := handler.NewMeetingHandler(meetingService,
+		handler.WithMeetingAuthorizer(authorizer),
+		handler.WithMeetingWebhookReceiver(meetingWebhooks),
+	)
+	var meetingProcessingWorker *worker.MeetingProcessingWorker
+	var meetingRetentionWorker *worker.MeetingRetentionWorker
+	if cfg.Meetings.Enabled {
+		ffmpegPath, err := exec.LookPath("ffmpeg")
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: meetings require ffmpeg: %w", err)
+		}
+		transcriber := stt.New(stt.Config{
+			BaseURL: cfg.Meetings.STTBaseURL, APIKey: cfg.Meetings.STTAPIKey,
+			Model: cfg.Meetings.STTModel, Language: cfg.Meetings.STTLanguage,
+		})
+		processor := meetingsvc.NewProcessor(attachmentService, meetingService, transcriber, cfg.Meetings.STTMaxUploadBytes, ffmpegPath)
+		meetingProcessingWorker = worker.NewMeetingProcessingWorker(meetingRepo, processor, meetingService, log)
+		meetingRetentionWorker = worker.NewMeetingRetentionWorker(meetingRepo, attachmentService, cfg.Meetings.AudioRetention, log)
+	}
+
+	// Ingestion (phase 4, task 4.3): uploads land in the shared object store,
+	// and this worker is the only writer that turns them into chunks. It exists
+	// only when kb-db is configured; without it documents could be queued but
+	// never processed.
+	//
+	// The same pipeline instance also serves the management API's upload
+	// endpoint (task 4.5), so a browser upload and a queued row share one set
+	// of rules — size, format, sha256 dedupe — instead of two.
+	var (
+		kbIngestWorker   *worker.KnowledgeIngestWorker
+		kbSyncWorker     *worker.KnowledgeSyncWorker
+		knowledgeHandler *handler.KnowledgeHandler
+	)
+	if kbDB != nil && knowledgeRepo != nil {
+		kbPipeline := ingest.NewPipeline(knowledgeRepo, embeddingService, storageClient, cfg.Storage.Bucket, log)
+		kbIngestWorker = worker.NewKnowledgeIngestWorker(knowledgeRepo, kbPipeline, log)
+		// Task 4.6: the mirror passes read the main database and the web
+		// through their own adapters, and hand the resulting text to the same
+		// pipeline an upload goes through.
+		knowledgeService = knowledgeService.
+			WithIngestion(kbPipeline, storageClient, cfg.Storage.Bucket).
+			WithSync(pgRepo.NewKnowledgeSyncSource(db), webfetch.New(),
+				knowledgesvc.SyncOptions{RefreshInterval: cfg.KB.WebRefreshInterval})
+		kbSyncWorker = worker.NewKnowledgeSyncWorker(redisClient, knowledgeService, log).
+			WithMirrorInterval(cfg.KB.SyncInterval)
+		knowledgeHandler = handler.NewKnowledgeHandler(knowledgeService)
+	}
 	// projectExportService builds asynchronous project exports (a zip of tasks,
 	// task comments/activities and docs):
 	// the handler only queues them on a Valkey stream, projectExportConsumer
@@ -560,7 +722,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithAnnotationListScoper(authorizer).
 		WithAvatarService(attachmentService).
 		WithMemberRepo(projectRepo)
-	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer)
+	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer).WithAttachmentService(attachmentService)
 	automationHandler := handler.NewAutomationHandler(automationService).WithPluginRuntime(automationNodes).WithAutomationListScoper(authorizer)
 
 	// --- Handlers -----------------------------------------------------------
@@ -634,9 +796,11 @@ func New(cfg *config.Config) (*App, error) {
 			WithDocNotificationService(notificationService),
 		DocFile:            handler.NewDocFileHandler(attachmentService),
 		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
+		Meeting:            meetingHandler,
 		APIKey:             handler.NewAPIKeyHandler(apiKeyService),
 		ServiceAccount:     handler.NewServiceAccountHandler(serviceAccountService, apiKeyService).WithAvatarService(attachmentService),
 		Skills:             handler.NewSkillsHandler(pluginService, pluginStore),
+		SkillPackages:      handler.NewSkillPackageHandler(skillPackageService),
 		PluginAssets:       handler.NewPluginAssetsHandler(pluginStore),
 		Plugin:             pluginHandler,
 		Agent:              agentHandler,
@@ -646,6 +810,11 @@ func New(cfg *config.Config) (*App, error) {
 		Conversation:       convHandler,
 		Automation:         automationHandler,
 		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService),
+		Embedding:          handler.NewEmbeddingHandler(embeddingService),
+		Rag:                ragHandler,
+		Knowledge:          knowledgeHandler,
+		SQLConn:            sqlConnectionHandler,
+		Onec:               onecConnectionHandler,
 		Log:                log,
 		CORSAllowedOrigins: cfg.Server.CORSAllowedOrigins,
 		AuthRateLimit:      cfg.Server.AuthRateLimit,
@@ -662,7 +831,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -713,6 +882,18 @@ func (a *App) Run() error {
 	}
 	a.docHashBackfill.Start(context.Background())
 	a.waitScheduler.Start(context.Background())
+	if a.kbIngestWorker != nil {
+		a.kbIngestWorker.Start(context.Background())
+	}
+	if a.kbSyncWorker != nil {
+		a.kbSyncWorker.Start()
+	}
+	if a.meetingProcessingWorker != nil {
+		a.meetingProcessingWorker.Start(context.Background())
+	}
+	if a.meetingRetentionWorker != nil {
+		a.meetingRetentionWorker.Start(context.Background())
+	}
 	gitCtx, stop := context.WithCancel(context.Background())
 	a.stopGitRouter = stop
 	go a.gitRouter.Run(gitCtx, 0)
@@ -739,11 +920,28 @@ func (a *App) Shutdown(ctx context.Context) error {
 	}
 	a.docHashBackfill.Stop()
 	a.waitScheduler.Stop()
+	if a.kbIngestWorker != nil {
+		a.kbIngestWorker.Stop()
+	}
+	if a.kbSyncWorker != nil {
+		a.kbSyncWorker.Stop()
+	}
+	if a.meetingProcessingWorker != nil {
+		a.meetingProcessingWorker.Stop()
+	}
+	if a.meetingRetentionWorker != nil {
+		a.meetingRetentionWorker.Stop()
+	}
 	if a.stopGitRouter != nil {
 		a.stopGitRouter()
 	}
 	if a.publisher != nil {
 		a.publisher.Close()
+	}
+	if a.kbDB != nil {
+		if err := a.kbDB.Close(); err != nil {
+			a.log.Warn("closing knowledge base database", "error", err)
+		}
 	}
 	return a.server.Shutdown(ctx)
 }

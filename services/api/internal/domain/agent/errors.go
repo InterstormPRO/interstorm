@@ -13,7 +13,7 @@ var (
 	ErrAgentHandleTaken   = errors.New("agent handle already in use")
 	ErrAgentHandleInvalid = errors.New("agent handle is invalid")
 	ErrAgentNameInvalid   = errors.New("agent name is empty or invalid")
-	ErrAgentTypeInvalid   = errors.New("agent_type must be one of: llm, acp, provider_cli")
+	ErrAgentTypeInvalid   = errors.New("agent_type must be one of: llm, acp, provider_cli, chat")
 	ErrACPProviderInvalid = errors.New("acp_provider must be one of: claude-code, codex, gemini-cli, goose, opencode, custom")
 	ErrACPCommandRequired = errors.New("acp_command is required when acp_provider is custom")
 	ErrACPModelInvalid    = errors.New("acp_model and acp_effort must be at most 200 characters with no control characters")
@@ -87,6 +87,15 @@ var (
 	// ErrAgentNotProviderCLI is returned by VerifyCLILogin for any other
 	// agent_type.
 	ErrAgentNotProviderCLI = errors.New("agent is not a provider_cli-type agent")
+	// ErrChatAgentLLMRequired is returned when a chat agent is created or
+	// updated without a complete LLM configuration. A chat agent runs its
+	// own in-process LLM loop (services/agent-runner/internal/chatloop)
+	// rather than shelling out to a CLI, so provider, model, API key and base
+	// URL are all mandatory — unlike an llm agent, which may omit base_url
+	// and let its provider resolve a default.
+	ErrChatAgentLLMRequired = errors.New("chat agents require llm_provider, llm_model, llm_api_key and llm_base_url")
+	// ErrRagModeInvalid is a rag_mode other than "off" or "auto".
+	ErrRagModeInvalid = errors.New(`rag_mode must be "off" or "auto"`)
 )
 
 // Global agent errors
@@ -116,6 +125,17 @@ var (
 	// one place every skill name passes through before either ever sees
 	// it.
 	ErrSkillNameInvalid = errors.New("skill name must not be empty, \".\", \"..\", or contain \"/\" or \"\\\"")
+	// ErrSkillAlreadyAttached is returned when a catalog skill is attached to
+	// an agent that already has it — the checkbox is already ticked.
+	ErrSkillAlreadyAttached = errors.New("skill package already attached to this agent")
+)
+
+// Memory errors
+var (
+	ErrMemoryNotFound = errors.New("memory not found")
+	// ErrMemoryContentInvalid rejects an empty (or whitespace-only) memory, or
+	// one longer than MaxMemoryContentLength.
+	ErrMemoryContentInvalid = errors.New("memory content must not be empty and must be at most 4000 characters")
 )
 
 // Environment variable errors
@@ -140,6 +160,11 @@ var (
 	// ErrConversationEventInvalidCursor is returned when a client-supplied
 	// conversation-events window cursor (after/before) fails to decode.
 	ErrConversationEventInvalidCursor = errors.New("invalid pagination cursor")
+	// ErrCodeInterpreterRequiresChatAgent is returned when a conversation
+	// whose agent is not agent_type=chat is switched into Code Interpreter
+	// mode — only a chat agent has an llm-type sandbox twin to escalate to
+	// (see Agent.EscalationAgentID).
+	ErrCodeInterpreterRequiresChatAgent = errors.New("code interpreter mode is only available for chat agents")
 )
 
 // Chat session errors

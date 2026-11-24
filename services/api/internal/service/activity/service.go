@@ -199,6 +199,28 @@ func (s *Service) AddSystemComment(ctx context.Context, k CommentKind, in System
 	return a, nil
 }
 
+// UpdateSystemComment updates a server-owned comment after checking its
+// project and entity kind. Meeting protocol attachments use this on retries.
+func (s *Service) UpdateSystemComment(ctx context.Context, k CommentKind, id, projectID uuid.UUID, content json.RawMessage) (*activitydom.Activity, error) {
+	if !IsCommentContentValid(content) {
+		return nil, k.ErrContentInvalid
+	}
+	a, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if a.ProjectID != projectID || string(a.EntityType) != string(k.EntityType) || a.ActivityType != activitydom.TypeComment {
+		return nil, k.ErrNotFound
+	}
+	a.Content = s.linkMentions(ctx, projectID, content)
+	a.UpdatedAt = time.Now()
+	if err := s.repo.UpdateContent(ctx, a.ID, a.Content, a.UpdatedAt); err != nil {
+		return nil, err
+	}
+	s.publishComment(ctx, k, k.TopicUpdated, a, EntityPayload(a, k.IDKey))
+	return a, nil
+}
+
 // UpdateComment replaces a comment's content. Only its author may edit it.
 func (s *Service) UpdateComment(ctx context.Context, k CommentKind, id, projectID, actorID uuid.UUID, content json.RawMessage) (*activitydom.Activity, error) {
 	if !IsCommentContentValid(content) {

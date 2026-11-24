@@ -16,6 +16,7 @@ type Service interface {
 	EnvVarService
 	ConversationService
 	ChatSessionService
+	MemoryService
 }
 
 // AgentService defines agent CRUD use cases.
@@ -139,6 +140,15 @@ type ConversationService interface {
 	//     members, so nothing proves the human it acts for is that owner.
 	// Anything else returns ErrConversationNotFound.
 	GetConversationForAgent(ctx context.Context, conversationID, callerAgentID uuid.UUID) (*AgentConversation, error)
+	// AuthorizeConversationArtifacts fails closed (ErrConversationNotFound)
+	// unless callerAgentID is the agent actually running conversationID тАФ
+	// its agent_id, or the sandbox twin a code-interpreter turn escalated
+	// to (escalated_agent_id). This backs the agent's own file tools
+	// (attach_conversation_file / list_conversation_attachments), so unlike
+	// GetConversationForAgent an owner-private chat IS reachable: the caller
+	// is the agent that conversation runs as, not another agent reading a
+	// transcript it has nothing to do with.
+	AuthorizeConversationArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) error
 	ListConversationEvents(ctx context.Context, conversationID uuid.UUID, window ConversationEventWindow) ([]*AgentConversationEvent, int64, error)
 	// StopConversation interrupts (if running) and permanently tears down the
 	// conversation's sandbox. memberID gates ownership (see GetConversation).
@@ -151,6 +161,14 @@ type ConversationService interface {
 	// goose's session title never overwrites it again (see
 	// ConversationRepository.UpdateConversationTitle).
 	UpdateConversationTitle(ctx context.Context, projectID, conversationID, memberID uuid.UUID, title string) (*AgentConversation, error)
+	// UpdateConversationChatMode flips the per-conversation Code Interpreter
+	// switch (phase 3.1/3.2). Turning it on for the first time creates the
+	// chat agent's llm-type "sandbox twin" (see EnsureEscalationAgent) and
+	// links the conversation to it; turning it off only flips the flag —
+	// the transcript already lives in agent_conversation_events, so
+	// nothing has to be moved back. Rejects a non-chat agent with
+	// ErrCodeInterpreterRequiresChatAgent.
+	UpdateConversationChatMode(ctx context.Context, projectID, conversationID, memberID uuid.UUID, enabled bool) (*AgentConversation, error)
 	// DeleteConversation removes a conversation from the Conversations list
 	// for good, auto-stopping it first if it isn't already in a terminal
 	// status — deleting a still-active conversation is one action, not
@@ -192,11 +210,30 @@ type ConversationService interface {
 	// UpdateConversationTitle/DeleteConversation's global-chat siblings —
 	// see those doc comments.
 	UpdateGlobalConversationTitle(ctx context.Context, conversationID, actorAccountID uuid.UUID, title string) (*AgentConversation, error)
+	// UpdateGlobalConversationChatMode is UpdateConversationChatMode's
+	// global-chat sibling — see its doc comment.
+	UpdateGlobalConversationChatMode(ctx context.Context, conversationID, actorAccountID uuid.UUID, enabled bool) (*AgentConversation, error)
 	DeleteGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
 	GlobalHeartbeat(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
 	// SendGlobalConversationMessage is SendConversationMessage's global-chat
 	// sibling — see its doc comment for onBusy.
 	SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, contextItems []ContextItemRef, onBusy string) error
+
+	// -- Chat dialogs ("Диалоги", source_channel = 'chat'). Creation only:
+	// a dialog is an ordinary conversation once it exists, so reading its
+	// events, replying, renaming, stopping and deleting all go through the
+	// project/global methods above.
+
+	// CreateChatDialog starts a project dialog whose first message is
+	// firstMessage. The dialog is project-shared (visible to every project
+	// member) and carries no chat_session_id — see the implementation's
+	// "Chat dialogs" doc comment. title, when empty, is derived from
+	// firstMessage. codeInterpreter starts the dialog with its sandbox mode
+	// already on, so its opening turn executes in the escalated sandbox.
+	CreateChatDialog(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, firstMessage string, contextItems []ContextItemRef, codeInterpreter bool, onBusy string) (*AgentConversation, error)
+	// CreateGlobalChatDialog is CreateChatDialog's workspace-level sibling:
+	// outside any project and private to actorAccountID.
+	CreateGlobalChatDialog(ctx context.Context, agentID, actorAccountID uuid.UUID, title, firstMessage string, contextItems []ContextItemRef, codeInterpreter bool, onBusy string) (*AgentConversation, error)
 }
 
 // ChatSessionService defines chat session use cases.
@@ -335,6 +372,15 @@ type UpdateAgentInput struct {
 	GitCommitterName  *string
 	GitCommitterEmail *string
 	DockerEnabled     *bool
+	// SelfVerifyEnabled: nil means unchanged. Only meaningful for a chat
+	// agent — it controls whether that agent's escalated sandboxes get the
+	// bundled self-verify skill (phase 3.3); silently ignored on every
+	// other agent type, same as the other type-specific fields above.
+	SelfVerifyEnabled *bool
+	// RagMode: nil means unchanged. Only meaningful for a chat agent —
+	// "auto" makes the runner search the agent's bound knowledge bases
+	// before every turn (phase 4, task 4.4). Rejected on every other type.
+	RagMode *string
 	// ParallelismLimit: nil means unchanged, same convention as every other
 	// pointer field here. See Agent.ParallelismLimit's doc comment.
 	ParallelismLimit *int
@@ -387,8 +433,33 @@ type UpdateEnvVarInput struct {
 	Value string // plain text; encrypted by the service before storage
 }
 
+// MemoryService defines the agent memory use cases: what an agent remembers
+// across conversations (see AgentMemory and migration 000095).
+type MemoryService interface {
+	// ListMemories lists agentID's memories in one scope, newest first — the
+	// "Память" settings section and the memory_list MCP path.
+	ListMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]*AgentMemory, error)
+	// SaveMemory stores one memory. Content is trimmed and validated here, so
+	// every caller (MCP tool, settings UI) shares one rule.
+	SaveMemory(ctx context.Context, agentID uuid.UUID, in SaveMemoryInput) (*AgentMemory, error)
+	// DeleteMemory forgets one memory, after verifying it belongs to agentID.
+	DeleteMemory(ctx context.Context, agentID, memoryID uuid.UUID) error
+}
+
+// SaveMemoryInput carries the fields of a new memory.
+type SaveMemoryInput struct {
+	ProjectID *uuid.UUID
+	AccountID *uuid.UUID
+	Content   string
+}
+
 // AddSkillInput carries fields to add a skill.
 type AddSkillInput struct {
+	// PackageID attaches a workspace catalog skill (skill_packages) instead of
+	// supplying content inline. When set, the service takes the name, source
+	// and SKILL.md text from the package, so a rename in the catalog can never
+	// leave an agent holding a stale name.
+	PackageID    *uuid.UUID
 	SkillName    string
 	SkillSource  string
 	SkillContent string

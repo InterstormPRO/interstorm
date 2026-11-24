@@ -24,7 +24,15 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOMAXPROCS=$GOMAXPROCS GOMEM
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM alpine:3.21
 
-RUN apk add --no-cache ca-certificates tzdata
+# nodejs/npm + @paca-ai/paca-mcp: a chat-type turn (internal/chatloop)
+# spawns the Paca MCP server as a plain local subprocess, resolving the
+# `paca` bin off PATH (chatloop.pacaMCPBinName) — it has no sandbox
+# container to run it in, unlike an llm/provider_cli turn. Without this the
+# agent still answers, but with no Paca tools at all, which is exactly what
+# a chat agent exists to use.
+RUN apk add --no-cache ca-certificates tzdata nodejs npm \
+	&& npm install -g --no-fund --no-audit @paca-ai/paca-mcp \
+	&& npm cache clean --force
 
 WORKDIR /app
 COPY --from=builder /build/agent-runner .

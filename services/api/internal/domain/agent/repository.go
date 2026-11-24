@@ -15,6 +15,7 @@ type Repository interface {
 	EnvVarRepository
 	ConversationRepository
 	ChatSessionRepository
+	MemoryRepository
 }
 
 // AgentFilter narrows an agent listing. Zero values match everything.
@@ -73,6 +74,24 @@ type AgentRepository interface {
 	// itself, never as part of the general UpdateAgent path — an unrelated
 	// name/model edit must never reset or backdate this timestamp.
 	SetCLILoginVerifiedAt(ctx context.Context, agentID uuid.UUID, t time.Time) error
+
+	// -- Escalation sandbox twin (phase 3.2, Code Interpreter) — see
+	// Agent.EscalationAgentID's doc comment.
+
+	// EnsureEscalationAgent inserts sandbox — the llm-type twin of
+	// chatAgentID — in one transaction together with copies of the chat
+	// agent's MCP servers, skills, environment variables, role attachments
+	// and active project memberships, then points
+	// agents.escalation_agent_id at it. It deliberately does not route
+	// through CreateAgent: the twin is an internal worker that inherits
+	// exactly the chat agent's own access (no new grants, no role
+	// requirement, and the already-encrypted LLM key is copied as-is).
+	//
+	// The chat agent's row is locked FOR UPDATE first; when another caller
+	// already linked a twin, nothing is inserted and that existing id is
+	// returned instead, so two conversations toggling Code Interpreter on
+	// at the same time still share one sandbox agent.
+	EnsureEscalationAgent(ctx context.Context, chatAgentID uuid.UUID, sandbox *Agent) (uuid.UUID, error)
 
 	// -- Global agents (AgentScope == AgentScopeGlobal, ProjectID == uuid.Nil).
 
@@ -144,6 +163,13 @@ type ConversationRepository interface {
 	FindLatestConversationByChatSession(ctx context.Context, chatSessionID uuid.UUID) (*AgentConversation, error)
 	CreateConversation(ctx context.Context, c *AgentConversation) error
 	UpdateConversationStatus(ctx context.Context, id uuid.UUID, status string) error
+	// UpdateConversationChatMode writes the Code Interpreter switch and the
+	// sandbox agent this conversation escalates to (see
+	// AgentConversation.CodeInterpreter). A narrow, single-purpose UPDATE
+	// for the same reason UpdateConversationTitle below is one: it must
+	// never clobber a concurrent status/token update made from an
+	// in-memory snapshot.
+	UpdateConversationChatMode(ctx context.Context, id uuid.UUID, codeInterpreter bool, escalatedAgentID *uuid.UUID) error
 	// UpdateConversationTitle sets a user-chosen title, marking it
 	// TitleSetByUser so agent-runner's own best-effort copy of goose's
 	// session title (see docs/ai-agent/agent-runner-service.md) never
@@ -153,6 +179,13 @@ type ConversationRepository interface {
 	// agent-runner against the same row from an in-memory snapshot taken
 	// before this call.
 	UpdateConversationTitle(ctx context.Context, id uuid.UUID, title string) error
+	// SetConversationTitleIfUnset is UpdateConversationTitle's non-
+	// destructive sibling: it only writes title while TitleSetByUser is
+	// still false, so a machine-generated title (the first user message of
+	// a chat dialog, or a later LLM summary of it) never overwrites a name
+	// the user chose themselves. Reports whether the row was actually
+	// updated.
+	SetConversationTitleIfUnset(ctx context.Context, id uuid.UUID, title string) (bool, error)
 	// SoftDeleteConversation marks a conversation deleted_at = now(). Never
 	// a hard DELETE — see agent_conversations' migration
 	// (000058_add_conversation_title.sql) doc comment for why: agent-runner
@@ -252,6 +285,26 @@ type ChatSessionRepository interface {
 	ListGlobalChatSessions(ctx context.Context, agentID, actorAccountID uuid.UUID) ([]*AgentChatSession, error)
 }
 
+// MemoryRepository defines storage for an agent's long-term memories.
+type MemoryRepository interface {
+	// ListMemories returns agentID's memories newest-first. projectID nil lists
+	// the agent's global (project-less) memories only — never every memory
+	// regardless of scope, which would leak one project's notes into another.
+	ListMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]*AgentMemory, error)
+	// RecallMemories returns up to limit of agentID's memories in the same
+	// scope whose content matches query — a case-insensitive substring match,
+	// newest-first, so phase 2 needs neither an embedding call nor pgvector.
+	// An empty query returns nothing: "recall everything" is ListMemories'
+	// job, and pasting an arbitrary sample into a prompt would be noise.
+	RecallMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID, query string, limit int) ([]*AgentMemory, error)
+	FindMemoryByID(ctx context.Context, id uuid.UUID) (*AgentMemory, error)
+	CreateMemory(ctx context.Context, m *AgentMemory) error
+	DeleteMemory(ctx context.Context, id uuid.UUID) error
+	// TouchMemories marks memories as just used (last_used_at = now()), so the
+	// settings list can show what the agent actually relies on.
+	TouchMemories(ctx context.Context, ids []uuid.UUID) error
+}
+
 // ListConversationsFilter carries optional filters for listing conversations.
 type ListConversationsFilter struct {
 	AgentIDs  []uuid.UUID
@@ -276,6 +329,13 @@ type ListConversationsFilter struct {
 	TaskID         *uuid.UUID
 	Statuses       []string
 	TriggerTypes   []string
+	// SourceChannels, when set, restricts the listing to conversations
+	// started from one of these surfaces — see SourceChannelTask/
+	// SourceChannelChat/SourceChannelAPI. ExcludeSourceChannels is its
+	// complement, used by the legacy Conversations screens to keep the new
+	// "Диалоги" list from appearing twice.
+	SourceChannels        []string
+	ExcludeSourceChannels []string
 	// CreatedAfter/CreatedBefore bound created_at as [CreatedAfter,
 	// CreatedBefore) — inclusive lower bound, exclusive upper bound. Both are
 	// resolved to absolute instants by the handler (see

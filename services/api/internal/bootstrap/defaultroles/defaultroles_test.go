@@ -54,8 +54,8 @@ func allows(p *iam.Policy, action, resource string) bool {
 func TestEveryShippedPolicyParsesAndValidates(t *testing.T) {
 	platform := defaultroles.Platform()
 	templates := defaultroles.ProjectTemplates()
-	if len(platform) != 3 || len(templates) != 4 {
-		t.Fatalf("platform=%d templates=%d, want 3 and 4", len(platform), len(templates))
+	if len(platform) != 3 || len(templates) != 5 {
+		t.Fatalf("platform=%d templates=%d, want 3 and 5", len(platform), len(templates))
 	}
 	for _, r := range platform {
 		validate(t, r.Name, parse(t, r))
@@ -139,7 +139,7 @@ func TestPlatformRoles(t *testing.T) {
 }
 
 func TestProjectTemplates(t *testing.T) {
-	want := []string{"Admin", "Analyst", "Editor", "Viewer"}
+	want := []string{"Admin", "Analyst", "Chat operator", "Editor", "Viewer"}
 	var got []string
 	for _, r := range defaultroles.ProjectTemplates() {
 		got = append(got, r.Name)
@@ -180,7 +180,7 @@ func TestProjectTemplates(t *testing.T) {
 func TestInstantiateReplacesEveryToken(t *testing.T) {
 	pid := uuid.New()
 	roles := defaultroles.Instantiate(pid)
-	if len(roles) != 4 {
+	if len(roles) != 5 {
 		t.Fatalf("got %d roles", len(roles))
 	}
 	for _, r := range roles {
@@ -296,6 +296,43 @@ func TestAnalystTemplateBehaviour(t *testing.T) {
 	for _, c := range cases {
 		got := iam.Evaluate(grants, iam.Request{Action: c.action, Resource: c.resource, Attrs: c.attrs}).Allowed
 		if got != c.want {
+			t.Errorf("%s: %s on %s = %v, want %v", c.name, c.action, c.resource, got, c.want)
+		}
+	}
+}
+
+// The Chat operator role holds a conversation with a project's agents and reads
+// the documents they answer from — and nothing else.
+func TestChatOperatorTemplateBehaviour(t *testing.T) {
+	pid := uuid.New()
+	project := "project/" + pid.String()
+	var policy *iam.Policy
+	for _, r := range defaultroles.Instantiate(pid) {
+		if r.Name == "Chat operator" {
+			policy = parse(t, r)
+		}
+	}
+	if policy == nil {
+		t.Fatal("no Chat operator template")
+	}
+	cases := []struct {
+		name, action, resource string
+		want                   bool
+	}{
+		{"read project", "projects:read", project, true},
+		{"list agents", "agents:read", project + "/agent/a", true},
+		{"read conversation", "conversations:read", project + "/agent/a/conversation/c", true},
+		{"send a message", "conversations:write", project + "/agent/a/conversation/c", true},
+		{"read source documents", "docs:read", project + "/doc/d", true},
+		{"write a document", "docs:write", project + "/doc/d", false},
+		{"configure an agent", "agents:write", project + "/agent/a", false},
+		{"write a task", "tasks:write", project + "/task/t", false},
+		{"read code", "git:read", project, false},
+		{"open a shell", "environments:connect", project + "/environment/e", false},
+		{"other project", "conversations:read", "project/" + uuid.NewString() + "/agent/a", false},
+	}
+	for _, c := range cases {
+		if got := allows(policy, c.action, c.resource); got != c.want {
 			t.Errorf("%s: %s on %s = %v, want %v", c.name, c.action, c.resource, got, c.want)
 		}
 	}

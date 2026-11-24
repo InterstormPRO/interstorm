@@ -1,5 +1,13 @@
 FROM golang:1.26-alpine
 
+# nodejs/npm: a dev compose run executes chat-type turns in this same
+# container, and internal/chatloop spawns the Paca MCP server as a local
+# subprocess. The production Dockerfile installs both node and
+# @paca-ai/paca-mcp; in dev the MCP server is usually run from the mounted
+# apps/mcp checkout instead (MCP_DEV_SOURCE_DIR), so only node is needed
+# here.
+RUN apk add --no-cache nodejs npm
+
 # Install air once at image-build time so the installation is cached in the
 # Docker layer and does not repeat on every container start.
 RUN go install github.com/air-verse/air@latest

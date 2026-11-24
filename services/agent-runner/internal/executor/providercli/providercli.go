@@ -80,6 +80,10 @@ const HomeRoot = "/home/paca/workspaces/.cli-home"
 type FileEntry struct {
 	RelPath string
 	Content string
+	// Mode is the permission to create the file with. Zero means a plain
+	// data file (0644); a skill's script comes through as 0755 so it runs
+	// without a chmod.
+	Mode int
 }
 
 // Adapter describes one CLI provider's on-disk config conventions.

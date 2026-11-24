@@ -1,0 +1,23 @@
+{
+  "version": "2026-10-01",
+  "statements": [
+    {
+      "sid": "ReadProject",
+      "effect": "Allow",
+      "actions": ["projects:read"],
+      "resources": ["project/PROJECT_ID"]
+    },
+    {
+      "sid": "Read",
+      "effect": "Allow",
+      "actions": ["agents:read", "conversations:read", "docs:read"],
+      "resources": ["project/PROJECT_ID/*"]
+    },
+    {
+      "sid": "Chat",
+      "effect": "Allow",
+      "actions": ["conversations:write"],
+      "resources": ["project/PROJECT_ID/*"]
+    }
+  ]
+}

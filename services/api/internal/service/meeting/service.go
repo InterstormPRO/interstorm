@@ -1,0 +1,1060 @@
+// Package meetingsvc implements project meeting lifecycle and integrations.
+package meetingsvc
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Paca-AI/api/internal/config"
+	activitydom "github.com/Paca-AI/api/internal/domain/activity"
+	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
+	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
+	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	"github.com/Paca-AI/api/internal/events"
+)
+
+// LiveKit is the server-side meeting transport used by the service.
+type LiveKit interface {
+	IssueAccessToken(identity, displayName, roomName string) (string, error)
+	EnsureRoom(ctx context.Context, roomName string) error
+	EndRoom(ctx context.Context, roomName string) error
+	StartAudioRecording(ctx context.Context, roomName, objectKey string) (string, error)
+	StopAudioRecording(ctx context.Context, egressID string) error
+}
+
+// Artifacts is the existing-file/task-attachment subset needed by meetings.
+type Artifacts interface {
+	OpenExistingObject(ctx context.Context, fileID uuid.UUID) (io.ReadCloser, int64, error)
+	RegisterExistingFile(ctx context.Context, actorID uuid.UUID, fileName, contentType, storageKey string, fileSize int64) (*attachmentdom.File, error)
+	AttachExistingFile(ctx context.Context, projectID, taskID, actorID, fileID uuid.UUID) (*attachmentdom.TaskAttachment, error)
+	CreateExistingObject(ctx context.Context, actorID uuid.UUID, fileName, contentType, storageKey string, data []byte) (*attachmentdom.File, error)
+	UpdateExistingObject(ctx context.Context, fileID uuid.UUID, contentType string, data []byte) error
+	ExistingObjectDownloadURL(ctx context.Context, fileID uuid.UUID, fileName string) (string, error)
+	DeleteExistingObject(ctx context.Context, fileID uuid.UUID) error
+}
+
+type TaskRepository interface {
+	FindTaskByID(ctx context.Context, id uuid.UUID) (*taskdom.Task, error)
+}
+
+type MemberRepository interface {
+	FindMember(ctx context.Context, projectID, accountID uuid.UUID) (*projectdom.ProjectMember, error)
+	FindMemberByID(ctx context.Context, memberID uuid.UUID) (*projectdom.ProjectMember, error)
+}
+
+type NotificationService interface {
+	NotifyMeetingInvite(ctx context.Context, in notificationdom.NotifyMeetingInviteInput) error
+}
+
+type TaskActivity interface {
+	RecordSystemCommentWithID(ctx context.Context, in taskdom.RecordActivityInput) (*activitydom.Activity, error)
+	UpdateSystemComment(ctx context.Context, id, projectID uuid.UUID, content json.RawMessage) (*activitydom.Activity, error)
+}
+
+// Config contains meeting limits. LiveKit and STT credentials stay in their
+// respective adapters and are never copied into API responses.
+type Config struct {
+	Meetings config.MeetingsConfig
+}
+
+// Service implements meetingdom.Service.
+type Service struct {
+	repo          meetingdom.Repository
+	livekit       LiveKit
+	artifacts     Artifacts
+	tasks         TaskRepository
+	members       MemberRepository
+	notifications NotificationService
+	activity      TaskActivity
+	publisher     events.RealtimeSink
+	cfg           Config
+}
+
+func New(repo meetingdom.Repository, livekit LiveKit, artifacts Artifacts, tasks TaskRepository, members MemberRepository, notifications NotificationService, activity TaskActivity, publisher events.RealtimeSink, cfg Config) *Service {
+	return &Service{repo: repo, livekit: livekit, artifacts: artifacts, tasks: tasks, members: members, notifications: notifications, activity: activity, publisher: publisher, cfg: cfg}
+}
+
+func (s *Service) enabled() error {
+	if !s.cfg.Meetings.Enabled {
+		return meetingdom.ErrMeetingsDisabled
+	}
+	return nil
+}
+
+func (s *Service) Capabilities(context.Context, uuid.UUID, uuid.UUID) (meetingdom.Capabilities, error) {
+	return meetingdom.Capabilities{
+		Enabled: s.cfg.Meetings.Enabled, RecordingEnabled: s.cfg.Meetings.Enabled,
+		TranscriptionEnabled: s.cfg.Meetings.Enabled,
+	}, nil
+}
+
+func (s *Service) Create(ctx context.Context, in meetingdom.CreateMeetingInput) (*meetingdom.Meeting, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	title := strings.TrimSpace(in.Title)
+	if title == "" || len(title) > 200 {
+		return nil, meetingdom.ErrInvalidMeeting
+	}
+	duration := in.DurationMinutes
+	if duration == 0 {
+		duration = 60
+	}
+	if duration < 5 || duration > s.cfg.Meetings.MaxDurationMinutes {
+		return nil, meetingdom.ErrInvalidMeeting
+	}
+	if in.SourceTaskID != nil {
+		task, err := s.tasks.FindTaskByID(ctx, *in.SourceTaskID)
+		if err != nil || task.ProjectID != in.ProjectID {
+			return nil, meetingdom.ErrSourceTaskInvalid
+		}
+	}
+	now := time.Now()
+	scheduled := now
+	if in.ScheduledAt != nil {
+		scheduled = in.ScheduledAt.UTC()
+	}
+	m := &meetingdom.Meeting{
+		ID: uuid.New(), ProjectID: in.ProjectID, Title: title, Description: strings.TrimSpace(in.Description),
+		ScheduledAt: scheduled, DurationMinutes: duration, SourceTaskID: in.SourceTaskID, CreatedBy: &in.ActorID,
+		RoomName: "meeting-" + uuid.NewString(), Status: meetingdom.MeetingScheduled,
+		RecordingStatus: meetingdom.RecordingIdle, TranscriptionStatus: meetingdom.TranscriptionPending,
+		ProtocolAttachmentStatus: meetingdom.AttachmentPending, TranscriptSegments: []meetingdom.TranscriptSegment{},
+		CreatedAt: now, UpdatedAt: now,
+	}
+	if err := s.repo.Create(ctx, m); err != nil {
+		return nil, err
+	}
+	s.publish(ctx, m, events.TopicMeetingCreated, in.ActorID, nil)
+	return m, nil
+}
+
+func (s *Service) Update(ctx context.Context, projectID, meetingID, actorID uuid.UUID, in meetingdom.UpdateMeetingInput) (*meetingdom.Meeting, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return nil, err
+	}
+	if m.Status != meetingdom.MeetingScheduled {
+		return nil, meetingdom.ErrInvalidMeeting
+	}
+	if in.Title != nil {
+		title := strings.TrimSpace(*in.Title)
+		if title == "" || len(title) > 200 {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		m.Title = title
+	}
+	if in.Description != nil {
+		m.Description = strings.TrimSpace(*in.Description)
+	}
+	if in.ScheduledAt != nil {
+		m.ScheduledAt = in.ScheduledAt.UTC()
+	}
+	if in.DurationMinutes != nil {
+		if *in.DurationMinutes < 5 || *in.DurationMinutes > s.cfg.Meetings.MaxDurationMinutes {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		m.DurationMinutes = *in.DurationMinutes
+	}
+	if err := s.repo.Update(ctx, m); err != nil {
+		return nil, err
+	}
+	s.publish(ctx, m, events.TopicMeetingUpdated, actorID, nil)
+	return m, nil
+}
+
+func (s *Service) Cancel(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error {
+	if err := s.enabled(); err != nil {
+		return err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return err
+	}
+	if m.Status == meetingdom.MeetingCancelled || m.Status == meetingdom.MeetingEnded {
+		return nil
+	}
+	if m.Status == meetingdom.MeetingLive {
+		if err := s.livekit.EndRoom(ctx, m.RoomName); err != nil {
+			return err
+		}
+	}
+	m.Status = meetingdom.MeetingCancelled
+	if err := s.repo.Update(ctx, m); err != nil {
+		return err
+	}
+	s.publish(ctx, m, events.TopicMeetingUpdated, actorID, nil)
+	return nil
+}
+
+func (s *Service) Get(ctx context.Context, projectID, meetingID uuid.UUID) (*meetingdom.Meeting, error) {
+	return s.repo.FindByID(ctx, projectID, meetingID)
+}
+
+func (s *Service) List(ctx context.Context, projectID uuid.UUID, filter string, sourceTaskID *uuid.UUID, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*meetingdom.Meeting, error) {
+	if sourceTaskID != nil {
+		task, err := s.tasks.FindTaskByID(ctx, *sourceTaskID)
+		if err != nil || task.ProjectID != projectID {
+			return nil, meetingdom.ErrSourceTaskInvalid
+		}
+	}
+	return s.repo.List(ctx, projectID, filter, sourceTaskID, limit, cursor, cursorID)
+}
+
+func (s *Service) ListParticipants(ctx context.Context, projectID, meetingID uuid.UUID) ([]*meetingdom.MeetingParticipant, error) {
+	if _, err := s.repo.FindByID(ctx, projectID, meetingID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListParticipants(ctx, meetingID)
+}
+
+func (s *Service) ListProtocolAttachments(ctx context.Context, projectID, meetingID uuid.UUID) ([]*meetingdom.ProtocolAttachment, error) {
+	if _, err := s.repo.FindByID(ctx, projectID, meetingID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListProtocolAttachments(ctx, meetingID)
+}
+
+func (s *Service) Delete(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error {
+	if err := s.enabled(); err != nil {
+		return err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return err
+	}
+	if err := s.requireOrganizer(m, actorID); err != nil {
+		return err
+	}
+	if m.Status == meetingdom.MeetingLive {
+		if m.EgressID != nil && (m.RecordingStatus == meetingdom.RecordingRecording || m.RecordingStatus == meetingdom.RecordingStarting) {
+			_ = s.livekit.StopAudioRecording(ctx, *m.EgressID)
+		}
+		_ = s.livekit.EndRoom(ctx, m.RoomName)
+	}
+	if m.ProtocolFileID != nil {
+		if err := s.artifacts.DeleteExistingObject(ctx, *m.ProtocolFileID); err != nil {
+			return err
+		}
+	}
+	if m.RecordingFileID != nil {
+		if err := s.artifacts.DeleteExistingObject(ctx, *m.RecordingFileID); err != nil {
+			return err
+		}
+	}
+	if err := s.repo.SoftDelete(ctx, projectID, meetingID); err != nil {
+		return err
+	}
+	s.publish(ctx, m, events.TopicMeetingUpdated, actorID, nil)
+	return nil
+}
+
+func (s *Service) Join(ctx context.Context, in meetingdom.JoinInput) (*meetingdom.JoinResult, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	if in.InviteToken != "" {
+		return s.joinGuest(ctx, in)
+	}
+	m, err := s.repo.FindByID(ctx, in.ProjectID, in.MeetingID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureJoinable(m); err != nil {
+		return nil, err
+	}
+	member, err := s.members.FindMember(ctx, in.ProjectID, in.ActorID)
+	if err != nil {
+		return nil, err
+	}
+	displayName := strings.TrimSpace(in.DisplayName)
+	if displayName == "" {
+		displayName = member.DisplayName()
+	}
+	return s.joinRoom(ctx, m, &in.ActorID, nil, displayName, meetingdom.ParticipantRole(memberRole(m, in.ActorID)), in.Consent)
+}
+
+func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meetingdom.JoinResult, error) {
+	invite, err := s.guestInvite(ctx, in.InviteToken)
+	if err != nil {
+		return nil, err
+	}
+	m, err := s.repo.FindByIDUnscoped(ctx, invite.MeetingID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ensureJoinable(m); err != nil {
+		return nil, err
+	}
+	name := strings.TrimSpace(in.DisplayName)
+	if name == "" && invite.GuestName != nil {
+		name = *invite.GuestName
+	}
+	if name == "" || len(name) > 120 {
+		return nil, meetingdom.ErrInvalidMeeting
+	}
+	result, err := s.joinRoom(ctx, m, nil, &invite.ID, name, meetingdom.ParticipantGuest, in.Consent)
+	if err != nil {
+		return nil, err
+	}
+	if invite.Status != meetingdom.InviteAccepted {
+		invite.Status = meetingdom.InviteAccepted
+		invite.RespondedAt = timePtr(time.Now())
+		if err := s.repo.UpdateInvite(ctx, invite); err != nil {
+			return nil, err
+		}
+	}
+	return result, nil
+}
+
+func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID, inviteID *uuid.UUID, displayName string, role meetingdom.ParticipantRole, consent bool) (*meetingdom.JoinResult, error) {
+	recording := m.RecordingStatus == meetingdom.RecordingStarting || m.RecordingStatus == meetingdom.RecordingRecording
+	if recording && !consent {
+		return nil, meetingdom.ErrConsentRequired
+	}
+	now := time.Now()
+	var consentAt *time.Time
+	if consent {
+		consentAt = &now
+	}
+	participant, err := s.repo.UpsertParticipant(ctx, &meetingdom.MeetingParticipant{
+		ID: uuid.New(), MeetingID: m.ID, AccountID: accountID, InviteID: inviteID, DisplayName: displayName,
+		Role: role, JoinedAt: &now, RecordingConsentAt: consentAt, CreatedAt: now, UpdatedAt: now,
+	})
+	if err != nil {
+		return nil, err
+	}
+	identity := "guest-" + participant.ID.String()
+	if accountID != nil {
+		identity = accountID.String()
+	} else if inviteID != nil {
+		identity = "guest-" + inviteID.String()
+	}
+	if err := s.livekit.EnsureRoom(ctx, m.RoomName); err != nil {
+		return nil, err
+	}
+	token, err := s.livekit.IssueAccessToken(identity, displayName, m.RoomName)
+	if err != nil {
+		return nil, err
+	}
+	if m.Status != meetingdom.MeetingLive {
+		m.Status = meetingdom.MeetingLive
+		m.ActualStartedAt = &now
+		if err := s.repo.Update(ctx, m); err != nil {
+			return nil, err
+		}
+		s.publish(ctx, m, events.TopicMeetingUpdated, uuid.Nil, nil)
+	}
+	return &meetingdom.JoinResult{Token: token, ServerURL: s.cfg.Meetings.LiveKitPublicURL, RoomName: m.RoomName}, nil
+}
+
+func (s *Service) End(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error {
+	if err := s.enabled(); err != nil {
+		return err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return err
+	}
+	if err := s.requireOrganizer(m, actorID); err != nil {
+		return err
+	}
+	return s.endMeeting(ctx, m, actorID)
+}
+
+func (s *Service) endMeeting(ctx context.Context, m *meetingdom.Meeting, actorID uuid.UUID) error {
+	if m.Status == meetingdom.MeetingEnded || m.Status == meetingdom.MeetingCancelled {
+		return nil
+	}
+	var stopErr error
+	if m.EgressID != nil && (m.RecordingStatus == meetingdom.RecordingRecording || m.RecordingStatus == meetingdom.RecordingStarting) {
+		m.RecordingStatus = meetingdom.RecordingProcessing
+		if err := s.repo.Update(ctx, m); err != nil {
+			return err
+		}
+		stopErr = s.livekit.StopAudioRecording(ctx, *m.EgressID)
+	}
+	now := time.Now()
+	m.Status = meetingdom.MeetingEnded
+	m.ActualEndedAt = &now
+	if err := s.repo.Update(ctx, m); err != nil {
+		return err
+	}
+	roomErr := s.livekit.EndRoom(ctx, m.RoomName)
+	s.publish(ctx, m, events.TopicMeetingEnded, actorID, nil)
+	return errors.Join(stopErr, roomErr)
+}
+
+func (s *Service) StartRecording(ctx context.Context, projectID, meetingID, actorID uuid.UUID) (*meetingdom.Meeting, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireOrganizer(m, actorID); err != nil {
+		return nil, err
+	}
+	if m.Status != meetingdom.MeetingLive {
+		return nil, meetingdom.ErrMeetingNotLive
+	}
+	if m.RecordingStatus != meetingdom.RecordingIdle && m.RecordingStatus != meetingdom.RecordingFailed {
+		return nil, meetingdom.ErrInvalidMeeting
+	}
+	participants, err := s.repo.ListParticipants(ctx, m.ID)
+	if err != nil {
+		return nil, err
+	}
+	active := 0
+	for _, p := range participants {
+		if p.LeftAt == nil {
+			active++
+			if p.RecordingConsentAt == nil {
+				return nil, meetingdom.ErrConsentMissing
+			}
+		}
+	}
+	if active == 0 {
+		return nil, meetingdom.ErrConsentMissing
+	}
+	now := time.Now()
+	m.RecordingStatus = meetingdom.RecordingStarting
+	m.RecordingStartedBy = &actorID
+	m.RecordingStartedAt = &now
+	m.LastError = nil
+	if err := s.repo.Update(ctx, m); err != nil {
+		return nil, err
+	}
+	objectKey := fmt.Sprintf("meetings/%s/%s/{egress_id}.ogg", m.ProjectID, m.ID)
+	egressID, err := s.livekit.StartAudioRecording(ctx, m.RoomName, objectKey)
+	if err != nil {
+		m.RecordingStatus = meetingdom.RecordingFailed
+		reason := err.Error()
+		m.LastError = &reason
+		_ = s.repo.Update(ctx, m)
+		s.publish(ctx, m, events.TopicMeetingRecording, actorID, nil)
+		return nil, err
+	}
+	m.EgressID = &egressID
+	if err := s.repo.Update(ctx, m); err != nil {
+		_ = s.livekit.StopAudioRecording(ctx, egressID)
+		return nil, err
+	}
+	s.publish(ctx, m, events.TopicMeetingRecording, actorID, nil)
+	return m, nil
+}
+
+func (s *Service) StopRecording(ctx context.Context, projectID, meetingID, actorID uuid.UUID) (*meetingdom.Meeting, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.requireOrganizer(m, actorID); err != nil {
+		return nil, err
+	}
+	if m.EgressID == nil || (m.RecordingStatus != meetingdom.RecordingStarting && m.RecordingStatus != meetingdom.RecordingRecording) {
+		return nil, meetingdom.ErrRecordingNotActive
+	}
+	m.RecordingStatus = meetingdom.RecordingProcessing
+	if err := s.repo.Update(ctx, m); err != nil {
+		return nil, err
+	}
+	if err := s.livekit.StopAudioRecording(ctx, *m.EgressID); err != nil {
+		m.RecordingStatus = meetingdom.RecordingFailed
+		reason := err.Error()
+		m.LastError = &reason
+		_ = s.repo.Update(ctx, m)
+		s.publish(ctx, m, events.TopicMeetingRecording, actorID, nil)
+		return nil, err
+	}
+	s.publish(ctx, m, events.TopicMeetingRecording, actorID, nil)
+	return m, nil
+}
+
+func (s *Service) GetTranscript(ctx context.Context, projectID, meetingID uuid.UUID) (string, []meetingdom.TranscriptSegment, error) {
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return "", nil, err
+	}
+	if m.TranscriptionStatus != meetingdom.TranscriptionReady || m.TranscriptText == nil {
+		return "", nil, meetingdom.ErrProtocolNotReady
+	}
+	return *m.TranscriptText, m.TranscriptSegments, nil
+}
+
+func (s *Service) GetProtocol(ctx context.Context, projectID, meetingID uuid.UUID) (string, error) {
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return "", err
+	}
+	if m.ProtocolMarkdown == nil {
+		return "", meetingdom.ErrProtocolNotReady
+	}
+	return *m.ProtocolMarkdown, nil
+}
+
+func (s *Service) UpdateProtocol(ctx context.Context, projectID, meetingID, actorID uuid.UUID, markdown string) (*meetingdom.Meeting, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	markdown = strings.TrimSpace(markdown)
+	if markdown == "" || len(markdown) > 2*1024*1024 {
+		return nil, meetingdom.ErrProtocolNotReady
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return nil, err
+	}
+	if m.TranscriptionStatus != meetingdom.TranscriptionReady {
+		return nil, meetingdom.ErrProtocolNotReady
+	}
+	if err := s.ensureProtocolFile(ctx, m, markdown, actorID); err != nil {
+		return nil, err
+	}
+	m.ProtocolMarkdown = &markdown
+	if err := s.repo.Update(ctx, m); err != nil {
+		return nil, err
+	}
+	attachments, err := s.repo.ListProtocolAttachments(ctx, m.ID)
+	if err != nil {
+		return nil, err
+	}
+	content, _ := json.Marshal(map[string]any{"text": protocolCommentText(m, markdown)})
+	for _, a := range attachments {
+		if a.CommentID == nil {
+			continue
+		}
+		if _, err := s.activity.UpdateSystemComment(ctx, *a.CommentID, projectID, content); err != nil {
+			return nil, err
+		}
+	}
+	s.publish(ctx, m, events.TopicMeetingUpdated, actorID, nil)
+	return m, nil
+}
+
+func (s *Service) ensureProtocolFile(ctx context.Context, m *meetingdom.Meeting, markdown string, actorID uuid.UUID) error {
+	data := []byte(markdown)
+	if m.ProtocolFileID != nil {
+		return s.artifacts.UpdateExistingObject(ctx, *m.ProtocolFileID, "text/markdown; charset=utf-8", data)
+	}
+	key := fmt.Sprintf("meetings/%s/%s/protocol.md", m.ProjectID, m.ID)
+	file, err := s.artifacts.CreateExistingObject(ctx, actorID, "meeting-protocol.md", "text/markdown; charset=utf-8", key, data)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.SetProtocolFile(ctx, m.ID, file.ID); err != nil {
+		return err
+	}
+	m.ProtocolFileID = &file.ID
+	return nil
+}
+
+func (s *Service) AttachToTask(ctx context.Context, in meetingdom.AttachInput) (*meetingdom.ProtocolAttachment, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	m, err := s.repo.FindByID(ctx, in.ProjectID, in.MeetingID)
+	if err != nil {
+		return nil, err
+	}
+	if m.ProtocolMarkdown == nil || m.ProtocolFileID == nil {
+		return nil, meetingdom.ErrProtocolNotReady
+	}
+	task, err := s.tasks.FindTaskByID(ctx, in.TaskID)
+	if err != nil {
+		return nil, err
+	}
+	if task.ProjectID != in.ProjectID {
+		return nil, meetingdom.ErrSourceTaskInvalid
+	}
+	audioID := m.RecordingFileID
+	if !in.WithAudio {
+		audioID = nil
+	}
+	now := time.Now()
+	attachment, created, err := s.repo.CreateProtocolAttachment(ctx, &meetingdom.ProtocolAttachment{
+		ID: uuid.New(), MeetingID: m.ID, ProjectID: m.ProjectID, TaskID: in.TaskID,
+		ProtocolFileID: *m.ProtocolFileID, AudioFileID: audioID, AttachedBy: &in.ActorID, CreatedAt: now,
+	})
+	if err != nil {
+		return nil, err
+	}
+	if !created && attachment.CommentID != nil && (!in.WithAudio || attachment.AudioFileID != nil) {
+		if err := s.repo.SetAttachmentStatus(ctx, m.ID, meetingdom.AttachmentReady); err != nil {
+			return nil, err
+		}
+		m.ProtocolAttachmentStatus = meetingdom.AttachmentReady
+		s.publish(ctx, m, events.TopicMeetingProtocolAttached, in.ActorID, &in.TaskID)
+		return attachment, nil
+	}
+	if _, err := s.artifacts.AttachExistingFile(ctx, in.ProjectID, in.TaskID, in.ActorID, *m.ProtocolFileID); err != nil {
+		return nil, err
+	}
+	if audioID != nil {
+		if _, err := s.artifacts.AttachExistingFile(ctx, in.ProjectID, in.TaskID, in.ActorID, *audioID); err != nil {
+			return nil, err
+		}
+	}
+	if attachment.CommentID == nil {
+		content, _ := json.Marshal(map[string]any{"text": protocolCommentText(m, *m.ProtocolMarkdown)})
+		comment, err := s.activity.RecordSystemCommentWithID(ctx, taskdom.RecordActivityInput{
+			TaskID: in.TaskID, ProjectID: in.ProjectID, Origin: taskdom.OriginSystem, Content: content,
+		})
+		if err != nil {
+			return nil, err
+		}
+		attachment.CommentID = &comment.ID
+		attachment, _, err = s.repo.CreateProtocolAttachment(ctx, attachment)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if err := s.repo.SetAttachmentStatus(ctx, m.ID, meetingdom.AttachmentReady); err != nil {
+		return nil, err
+	}
+	s.publish(ctx, m, events.TopicMeetingProtocolAttached, in.ActorID, &in.TaskID)
+	return attachment, nil
+}
+
+func (s *Service) ArtifactDownloadURL(ctx context.Context, projectID, meetingID uuid.UUID, kind string) (string, error) {
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return "", err
+	}
+	var fileID *uuid.UUID
+	var name string
+	switch kind {
+	case "audio":
+		fileID, name = m.RecordingFileID, "meeting-audio.ogg"
+	case "protocol":
+		fileID, name = m.ProtocolFileID, "meeting-protocol.md"
+	default:
+		return "", meetingdom.ErrInvalidMeeting
+	}
+	if fileID == nil {
+		return "", meetingdom.ErrProtocolNotReady
+	}
+	return s.artifacts.ExistingObjectDownloadURL(ctx, *fileID, name)
+}
+
+func (s *Service) ListInvites(ctx context.Context, projectID, meetingID, actorID uuid.UUID) ([]*meetingdom.MeetingInvite, error) {
+	if _, err := s.repo.FindByID(ctx, projectID, meetingID); err != nil {
+		return nil, err
+	}
+	invites, err := s.repo.ListInvites(ctx, meetingID)
+	if err != nil {
+		return nil, err
+	}
+	for _, invite := range invites {
+		if invite.Kind != meetingdom.InviteMember || invite.MemberID == nil {
+			continue
+		}
+		member, err := s.members.FindMemberByID(ctx, *invite.MemberID)
+		if err != nil {
+			continue
+		}
+		invite.MemberName = member.FullName
+		if invite.MemberName == "" {
+			invite.MemberName = member.Username
+		}
+		invite.CanRespond = member.AccountID == actorID && invite.Status != meetingdom.InviteRevoked
+	}
+	return invites, nil
+}
+
+func (s *Service) CreateInvite(ctx context.Context, in meetingdom.CreateInviteInput) (*meetingdom.MeetingInvite, error) {
+	if err := s.enabled(); err != nil {
+		return nil, err
+	}
+	m, err := s.repo.FindByID(ctx, in.ProjectID, in.MeetingID)
+	if err != nil {
+		return nil, err
+	}
+	if m.Status == meetingdom.MeetingEnded || m.Status == meetingdom.MeetingCancelled {
+		return nil, meetingdom.ErrMeetingEnded
+	}
+	now := time.Now()
+	invite := &meetingdom.MeetingInvite{ID: uuid.New(), MeetingID: m.ID, Kind: in.Kind, Status: meetingdom.InviteInvited, CreatedBy: &in.ActorID, CreatedAt: now}
+	switch in.Kind {
+	case meetingdom.InviteMember:
+		if in.MemberID == nil {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		member, err := s.members.FindMemberByID(ctx, *in.MemberID)
+		if err != nil || member.ProjectID != in.ProjectID || member.MemberType != "human" {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		invite.MemberID = in.MemberID
+	case meetingdom.InviteGuest:
+		name := strings.TrimSpace(in.GuestName)
+		if name == "" || len(name) > 120 {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		token, err := newGuestToken()
+		if err != nil {
+			return nil, err
+		}
+		hash := hashToken(token)
+		expires := now.Add(24 * time.Hour)
+		if m.ScheduledAt.After(now) {
+			expires = m.ScheduledAt.Add(time.Duration(m.DurationMinutes+24*60) * time.Minute)
+		}
+		invite.GuestName, invite.TokenHash, invite.ExpiresAt, invite.Token = &name, &hash, &expires, token
+		if email := strings.TrimSpace(in.GuestEmail); email != "" {
+			invite.GuestEmail = &email
+		}
+	default:
+		return nil, meetingdom.ErrInvalidMeeting
+	}
+	existing, err := s.repo.ListInvites(ctx, m.ID)
+	if err != nil {
+		return nil, err
+	}
+	for _, old := range existing {
+		if old.Status == meetingdom.InviteRevoked {
+			continue
+		}
+		if invite.MemberID != nil && old.MemberID != nil && *old.MemberID == *invite.MemberID {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		if invite.GuestEmail != nil && old.GuestEmail != nil && strings.EqualFold(*invite.GuestEmail, *old.GuestEmail) {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+	}
+	if err := s.repo.CreateInvite(ctx, invite); err != nil {
+		return nil, err
+	}
+	if invite.Kind == meetingdom.InviteMember && s.notifications != nil {
+		if err := s.notifications.NotifyMeetingInvite(ctx, notificationdom.NotifyMeetingInviteInput{
+			MeetingID: m.ID, ProjectID: in.ProjectID, RecipientMemberID: *invite.MemberID, ActorID: in.ActorID,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return invite, nil
+}
+
+func (s *Service) RevokeInvite(ctx context.Context, projectID, meetingID, inviteID, actorID uuid.UUID) error {
+	if err := s.enabled(); err != nil {
+		return err
+	}
+	if _, err := s.repo.FindByID(ctx, projectID, meetingID); err != nil {
+		return err
+	}
+	invite, err := s.repo.FindInviteByID(ctx, meetingID, inviteID)
+	if err != nil {
+		return err
+	}
+	invite.Status = meetingdom.InviteRevoked
+	invite.RespondedAt = timePtr(time.Now())
+	return s.repo.UpdateInvite(ctx, invite)
+}
+
+func (s *Service) RespondToInvite(ctx context.Context, projectID, meetingID, inviteID, actorID uuid.UUID, accept bool) error {
+	if err := s.enabled(); err != nil {
+		return err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return err
+	}
+	invite, err := s.repo.FindInviteByID(ctx, meetingID, inviteID)
+	if err != nil {
+		return err
+	}
+	if invite.Kind != meetingdom.InviteMember || invite.MemberID == nil {
+		return meetingdom.ErrInviteInvalid
+	}
+	member, err := s.members.FindMemberByID(ctx, *invite.MemberID)
+	if err != nil || member.AccountID != actorID || member.ProjectID != projectID {
+		return meetingdom.ErrInviteInvalid
+	}
+	if invite.Status == meetingdom.InviteRevoked {
+		return meetingdom.ErrInviteInvalid
+	}
+	invite.Status = meetingdom.InviteDeclined
+	if accept {
+		invite.Status = meetingdom.InviteAccepted
+	}
+	invite.RespondedAt = timePtr(time.Now())
+	if err := s.repo.UpdateInvite(ctx, invite); err != nil {
+		return err
+	}
+	s.publish(ctx, m, events.TopicMeetingInviteResponse, actorID, nil)
+	return nil
+}
+
+func (s *Service) GetGuestInvite(ctx context.Context, token string) (*meetingdom.GuestInviteView, error) {
+	invite, err := s.guestInvite(ctx, token)
+	if err != nil {
+		return nil, err
+	}
+	m, err := s.repo.FindByIDUnscoped(ctx, invite.MeetingID)
+	if err != nil {
+		return nil, err
+	}
+	organizer := "Organizer"
+	if m.CreatedBy != nil {
+		if member, err := s.members.FindMember(ctx, m.ProjectID, *m.CreatedBy); err == nil {
+			organizer = member.DisplayName()
+		}
+	}
+	name := ""
+	if invite.GuestName != nil {
+		name = *invite.GuestName
+	}
+	return &meetingdom.GuestInviteView{Title: m.Title, ScheduledAt: m.ScheduledAt, Duration: m.DurationMinutes, Organizer: organizer, GuestName: name, Status: string(invite.Status), ExpiresAt: invite.ExpiresAt, Live: m.Status == meetingdom.MeetingLive}, nil
+}
+
+func (s *Service) HandleWebhook(ctx context.Context, event meetingdom.WebhookEvent) (err error) {
+	if event.ID == "" {
+		return meetingdom.ErrInvalidMeeting
+	}
+	created, err := s.repo.MarkWebhookEvent(ctx, event.ID, event.Type)
+	if err != nil {
+		return err
+	}
+	if !created {
+		return nil
+	}
+	// A transient storage/database failure must not turn a retryable webhook
+	// into a permanently handled no-op. Successful transitions keep the row.
+	defer func() {
+		if err != nil {
+			_ = s.repo.ForgetWebhookEvent(ctx, event.ID)
+		}
+	}()
+	var m *meetingdom.Meeting
+	if strings.HasPrefix(event.Type, "egress_") && event.EgressID != "" {
+		m, err = s.repo.FindMeetingByEgress(ctx, event.EgressID)
+		if errors.Is(err, meetingdom.ErrMeetingNotFound) && event.RoomName != "" {
+			m, err = s.repo.FindMeetingByRoom(ctx, event.RoomName)
+		}
+	} else {
+		m, err = s.repo.FindMeetingByRoom(ctx, event.RoomName)
+	}
+	if err != nil {
+		return err
+	}
+	switch event.Type {
+	case "room_started":
+		if m.Status == meetingdom.MeetingScheduled {
+			m.Status = meetingdom.MeetingLive
+			now := time.Now()
+			m.ActualStartedAt = &now
+			if err := s.repo.Update(ctx, m); err != nil {
+				return err
+			}
+			s.publish(ctx, m, events.TopicMeetingUpdated, uuid.Nil, nil)
+		}
+	case "room_finished":
+		return s.endMeeting(ctx, m, uuid.Nil)
+	case "participant_joined", "participant_left":
+		participants, listErr := s.repo.ListParticipants(ctx, m.ID)
+		if listErr != nil {
+			return listErr
+		}
+		for _, p := range participants {
+			identity := "guest-" + p.ID.String()
+			if p.AccountID != nil {
+				identity = p.AccountID.String()
+			} else if p.InviteID != nil {
+				identity = "guest-" + p.InviteID.String()
+			}
+			if identity == event.ParticipantIdentity {
+				if event.Type == "participant_left" {
+					at := time.Now()
+					if event.EndedAt != nil {
+						at = *event.EndedAt
+					}
+					return s.repo.SetParticipantLeft(ctx, p.ID, at)
+				}
+				return nil
+			}
+		}
+	case "egress_started":
+		m.RecordingStatus = meetingdom.RecordingRecording
+		if event.EgressID != "" {
+			m.EgressID = &event.EgressID
+		}
+		if event.StartedAt != nil {
+			m.RecordingStartedAt = event.StartedAt
+		}
+		if err := s.repo.Update(ctx, m); err != nil {
+			return err
+		}
+		s.publish(ctx, m, events.TopicMeetingRecording, uuid.Nil, nil)
+	case "egress_ended":
+		key := event.ObjectKey
+		if key == "" {
+			key = event.FileName
+		}
+		if key == "" && event.EgressID != "" {
+			key = fmt.Sprintf("meetings/%s/%s/%s.ogg", m.ProjectID, m.ID, event.EgressID)
+		}
+		prefix := fmt.Sprintf("meetings/%s/%s/", m.ProjectID, m.ID)
+		if !strings.HasPrefix(key, prefix) || event.FileSize <= 0 {
+			return s.failRecording(ctx, m, "recording output is missing or invalid")
+		}
+		fileName := path.Base(key)
+		file, err := s.artifacts.RegisterExistingFile(ctx, actorOrCreator(m), fileName, "audio/ogg", key, event.FileSize)
+		if err != nil {
+			return s.failRecording(ctx, m, err.Error())
+		}
+		ended := time.Now()
+		if event.EndedAt != nil {
+			ended = *event.EndedAt
+		}
+		if err := s.repo.SetRecordingFile(ctx, m.ID, file.ID, ended); err != nil {
+			return err
+		}
+		m.RecordingFileID, m.RecordingStatus, m.RecordingEndedAt = &file.ID, meetingdom.RecordingReady, &ended
+		s.publish(ctx, m, events.TopicMeetingRecording, uuid.Nil, nil)
+	case "egress_failed":
+		return s.failRecording(ctx, m, event.Error)
+	}
+	return nil
+}
+
+func (s *Service) CompleteTranscription(ctx context.Context, meetingID uuid.UUID, transcript string, segments []meetingdom.TranscriptSegment, protocol string) error {
+	m, err := s.repo.FindByIDUnscoped(ctx, meetingID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(protocol) == "" {
+		participants, err := s.repo.ListParticipants(ctx, m.ID)
+		if err != nil {
+			return err
+		}
+		protocol = BuildProtocolMarkdown(m, transcript, segments, participants)
+	}
+	m.ProtocolMarkdown = &protocol
+	if err := s.ensureProtocolFile(ctx, m, protocol, actorOrCreator(m)); err != nil {
+		return err
+	}
+	if err := s.repo.CompleteProcessing(ctx, m.ID, transcript, segments, protocol); err != nil {
+		return err
+	}
+	m.TranscriptText, m.TranscriptSegments, m.ProtocolMarkdown = &transcript, segments, &protocol
+	m.TranscriptionStatus = meetingdom.TranscriptionReady
+	s.publish(ctx, m, events.TopicMeetingTranscriptReady, uuid.Nil, nil)
+	if m.SourceTaskID == nil {
+		return s.repo.SetAttachmentStatus(ctx, m.ID, meetingdom.AttachmentNotNeeded)
+	}
+	_, err = s.AttachToTask(ctx, meetingdom.AttachInput{ProjectID: m.ProjectID, MeetingID: m.ID, TaskID: *m.SourceTaskID, ActorID: actorOrCreator(m)})
+	if err != nil {
+		// The transcript is durable. Attachment has its own retry queue and must
+		// not turn a successful STT attempt into a failed transcription.
+		_ = s.repo.DeferProtocolAttachment(ctx, m.ID, time.Now().Add(time.Minute))
+		m.ProtocolAttachmentStatus = meetingdom.AttachmentFailed
+		s.publish(ctx, m, events.TopicMeetingUpdated, uuid.Nil, &m.ID)
+	}
+	return nil
+}
+
+func (s *Service) RetryTranscription(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error {
+	if err := s.enabled(); err != nil {
+		return err
+	}
+	m, err := s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		return err
+	}
+	if err := s.requireOrganizer(m, actorID); err != nil {
+		return err
+	}
+	if err := s.repo.RetryProcessing(ctx, meetingID); err != nil {
+		return err
+	}
+	m.TranscriptionStatus = meetingdom.TranscriptionPending
+	m.ProcessingAttempts = 0
+	m.ProcessingStartedAt = nil
+	m.NextAttemptAt = timePtr(time.Now())
+	m.LastError = nil
+	s.publish(ctx, m, events.TopicMeetingRecording, actorID, nil)
+	return nil
+}
+
+func (s *Service) RetryProtocolAttachment(ctx context.Context, meetingID uuid.UUID) error {
+	m, err := s.repo.FindByIDUnscoped(ctx, meetingID)
+	if err != nil {
+		return err
+	}
+	if m.SourceTaskID == nil || m.TranscriptText == nil || m.ProtocolMarkdown == nil {
+		return meetingdom.ErrProtocolNotReady
+	}
+	_, err = s.AttachToTask(ctx, meetingdom.AttachInput{
+		ProjectID: m.ProjectID, MeetingID: m.ID, TaskID: *m.SourceTaskID, ActorID: actorOrCreator(m),
+	})
+	return err
+}
+
+func (s *Service) failRecording(ctx context.Context, m *meetingdom.Meeting, reason string) error {
+	if strings.TrimSpace(reason) == "" {
+		reason = "recording failed"
+	}
+	m.RecordingStatus = meetingdom.RecordingFailed
+	m.LastError = &reason
+	if err := s.repo.Update(ctx, m); err != nil {
+		return err
+	}
+	s.publish(ctx, m, events.TopicMeetingRecording, uuid.Nil, nil)
+	return nil
+}
+
+func (s *Service) guestInvite(ctx context.Context, token string) (*meetingdom.MeetingInvite, error) {
+	if strings.TrimSpace(token) == "" {
+		return nil, meetingdom.ErrInviteInvalid
+	}
+	invite, err := s.repo.FindGuestInviteByTokenHash(ctx, hashToken(token))
+	if err != nil {
+		return nil, err
+	}
+	if invite.Status == meetingdom.InviteRevoked || invite.Status == meetingdom.InviteDeclined || (invite.ExpiresAt != nil && !invite.ExpiresAt.After(time.Now())) {
+		return nil, meetingdom.ErrInviteInvalid
+	}
+	return invite, nil
+}
+
+func (s *Service) ensureJoinable(m *meetingdom.Meeting) error {
+	if m.Status == meetingdom.MeetingEnded || m.Status == meetingdom.MeetingCancelled {
+		return meetingdom.ErrMeetingEnded
+	}
+	return nil
+}
+
+func (s *Service) requireOrganizer(m *meetingdom.Meeting, actorID uuid.UUID) error {
+	if m.CreatedBy == nil || *m.CreatedBy != actorID {
+		return meetingdom.ErrNotOrganizer
+	}
+	return nil
+}
+
+func (s *Service) publish(ctx context.Context, m *meetingdom.Meeting, topic string, actorID uuid.UUID, taskID *uuid.UUID) {
+	var actor *uuid.UUID
+	if actorID != uuid.Nil {
+		actor = &actorID
+	}
+	events.PublishRealtime(ctx, s.publisher, events.Event{
+		Topic: topic, ProjectID: m.ProjectID, EntityType: events.EntityType("meeting"), EntityID: &m.ID,
+		TaskID: taskID, ActorID: actor, Origin: events.OriginSystem,
+		Payload: map[string]any{"project_id": m.ProjectID, "meeting_id": m.ID, "task_id": taskID, "status": m.Status, "recording_status": m.RecordingStatus, "transcription_status": m.TranscriptionStatus, "protocol_attachment_status": m.ProtocolAttachmentStatus},
+	})
+}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strconv"
 	"strings"
@@ -21,8 +22,10 @@ import (
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
+	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
+	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/platform/messaging"
 	"github.com/Paca-AI/api/internal/platform/secret"
@@ -71,11 +74,19 @@ type Service struct {
 	// grants is told when an agent's access is revoked (a deleted agent loses
 	// its attachments and memberships). Nil: nothing is announced.
 	grants events.PolicyInvalidator
+	// skillPackages is the workspace skill catalog. Attaching a catalog skill
+	// (AddSkill with a package id) reads it through this; nil means only
+	// inline skills can be added.
+	skillPackages skillpkgdom.Repository
+	// kbBindings drops an agent's knowledge-base bindings when it is deleted.
+	// Nil is the normal state on a deployment without kb-db.
+	kbBindings knowledgedom.BindingCleaner
+	log        *slog.Logger
 }
 
 // New returns a configured agent service.
 func New(repo agentdom.Repository, projRepo projectMemberWriter, publisher *messaging.Publisher, pluginRepo pluginFinder) *Service {
-	return &Service{repo: repo, projRepo: projRepo, publisher: publisher, pluginRepo: pluginRepo, activity: activitysvc.NewRecorder(publisher)}
+	return &Service{repo: repo, projRepo: projRepo, publisher: publisher, pluginRepo: pluginRepo, activity: activitysvc.NewRecorder(publisher), log: slog.Default()}
 }
 
 // WithEncryptor configures AES-256-GCM encryption for the LLM API key stored at rest.
@@ -87,6 +98,13 @@ func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
 // WithAvatarService configures avatar upload support.
 func (s *Service) WithAvatarService(svc attachmentdom.AvatarService) *Service {
 	s.avatarSvc = svc
+	return s
+}
+
+// WithSkillPackages configures the workspace skill catalog, so an agent can
+// attach a multi-file skill (see AddSkill's PackageID).
+func (s *Service) WithSkillPackages(repo skillpkgdom.Repository) *Service {
+	s.skillPackages = repo
 	return s
 }
 
@@ -103,6 +121,31 @@ func (s *Service) WithEnvironmentService(svc environmentdom.Service) *Service {
 func (s *Service) WithGrantsNotifier(inv events.PolicyInvalidator) *Service {
 	s.grants = inv
 	return s
+}
+
+// WithKnowledgeBindings wires in the kb-db binding cleanup, so deleting an
+// agent does not leave rows in agent_kb_bindings (task 4.2's idempotency
+// requirement). log may be nil.
+func (s *Service) WithKnowledgeBindings(cleaner knowledgedom.BindingCleaner, log *slog.Logger) *Service {
+	s.kbBindings = cleaner
+	if log != nil {
+		s.log = log
+	}
+	return s
+}
+
+// dropKnowledgeBindings removes the agent's kb-db bindings. Best-effort by
+// design: the main database and kb-db have separate lifetimes, so a kb-db
+// outage must not keep a deleted agent alive. Orphaned rows are unreachable
+// (the agent no longer authenticates) and are swept up by the reconcile job
+// added in task 4.6; the failure is logged rather than swallowed.
+func (s *Service) dropKnowledgeBindings(ctx context.Context, agentID uuid.UUID) {
+	if s.kbBindings == nil {
+		return
+	}
+	if err := s.kbBindings.DeleteAgentBindings(ctx, agentID); err != nil {
+		s.log.Warn("agent: deleting knowledge-base bindings", "agent_id", agentID, "error", err)
+	}
 }
 
 // accessRevoked tells the policy cache that an agent's grants are gone.
@@ -226,6 +269,39 @@ func rejectLLMOnlyFields(f llmOnlyFields) error {
 	return &agentdom.FieldNotSupportedError{Fields: fields}
 }
 
+// rejectChatForbiddenFields returns a *agentdom.FieldNotSupportedError naming
+// every chat-agent-forbidden field (agentdom.ChatAgentForbiddenFields) the
+// caller actually supplied. A chat agent runs its own in-process LLM loop
+// with MCP tools and no sandbox, so accepting any of these would report
+// success while silently never taking effect — see AgentTypeChat's doc
+// comment.
+func rejectChatForbiddenFields(supplied map[string]bool) error {
+	var fields []string
+	for _, name := range agentdom.ChatAgentForbiddenFields {
+		if supplied[name] {
+			fields = append(fields, name)
+		}
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return &agentdom.FieldNotSupportedError{Fields: fields}
+}
+
+// validateChatLLMFields rejects a create request for a chat agent whose LLM
+// configuration is incomplete. Unlike an llm agent, a chat agent has no
+// provider-side default to fall back on for base_url — it talks to the
+// provider itself (services/agent-runner/internal/chatloop) — so all four
+// values are mandatory.
+func validateChatLLMFields(provider, model, apiKey, baseURL string) error {
+	for _, v := range []string{provider, model, apiKey, baseURL} {
+		if strings.TrimSpace(v) == "" {
+			return agentdom.ErrChatAgentLLMRequired
+		}
+	}
+	return nil
+}
+
 // encryptKey encrypts plaintext if an encryptor is configured; otherwise returns plaintext unchanged.
 func (s *Service) encryptKey(plaintext string) (string, error) {
 	if s.encryptor == nil || plaintext == "" {
@@ -296,7 +372,7 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 	if agentType == "" {
 		agentType = agentdom.AgentTypeLLM
 	}
-	if agentType != agentdom.AgentTypeLLM && agentType != agentdom.AgentTypeACP && agentType != agentdom.AgentTypeProviderCLI {
+	if agentType != agentdom.AgentTypeLLM && agentType != agentdom.AgentTypeACP && agentType != agentdom.AgentTypeProviderCLI && agentType != agentdom.AgentTypeChat {
 		return nil, agentdom.ErrAgentTypeInvalid
 	}
 
@@ -366,6 +442,42 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 		// System prompt and git committer identity are meaningless here too
 		// (same reasoning as the ACP case below) — the underlying CLI owns
 		// its own persona/system-prompt mechanism and its own git identity.
+	case agentdom.AgentTypeChat:
+		// A chat agent runs its own in-process LLM loop with MCP tools and no
+		// sandbox — see AgentTypeChat's doc comment. It needs a complete LLM
+		// configuration (base_url included) and accepts none of the
+		// sandbox/ACP/CLI/git-identity shape.
+		if err := rejectChatForbiddenFields(map[string]bool{
+			"acp_provider":           in.ACPProvider != "",
+			"acp_command":            len(in.ACPCommand) > 0,
+			"acp_model":              in.ACPModel != "",
+			"acp_effort":             in.ACPEffort != "",
+			"cli_provider":           in.CLIProvider != "",
+			"cli_model":              in.CLIModel != "",
+			"cli_auth_mode":          in.CLIAuthMode != "",
+			"cli_api_key":            in.CLIAPIKey != "",
+			"git_committer_name":     in.GitCommitterName != "",
+			"git_committer_email":    in.GitCommitterEmail != "",
+			"docker_enabled":         in.DockerEnabled,
+			"default_environment_id": in.DefaultEnvironmentID != nil,
+			"default_folder_id":      in.DefaultFolderID != nil,
+		}); err != nil {
+			return nil, err
+		}
+		if err := validateChatLLMFields(in.LLMProvider, in.LLMModel, in.LLMAPIKey, in.LLMBaseURL); err != nil {
+			return nil, err
+		}
+		encryptedKey, err := s.encryptKey(in.LLMAPIKey)
+		if err != nil {
+			return nil, fmt.Errorf("encrypt LLM API key: %w", err)
+		}
+		a.LLMProvider = strings.TrimSpace(in.LLMProvider)
+		a.LLMModel = strings.TrimSpace(in.LLMModel)
+		a.LLMAPIKeySecret = encryptedKey
+		a.LLMBaseURL = strings.TrimSpace(in.LLMBaseURL)
+		// System prompt doubles as the chat agent's persona; git identity is
+		// meaningless without a repository/workspace, so it stays unset.
+		a.SystemPrompt = in.SystemPrompt
 	default:
 		encryptedKey, err := s.encryptKey(in.LLMAPIKey)
 		if err != nil {
@@ -496,12 +608,36 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	// unlike the fields above a non-empty value on an ACP or provider_cli
 	// agent is rejected (rejectLLMOnlyFields) — dropping a role prompt
 	// silently left callers believing it was configured.
-	if a.AgentType != agentdom.AgentTypeLLM && a.AgentType != "" {
+	// A chat agent accepts the LLM configuration (including system_prompt)
+	// but none of the sandbox/ACP/CLI/git-identity shape — see
+	// AgentTypeChat's doc comment. Checked before the per-type field blocks
+	// below so a request naming a forbidden field fails loudly instead of
+	// being silently ignored.
+	if a.AgentType == agentdom.AgentTypeChat {
+		if err := rejectChatForbiddenFields(map[string]bool{
+			"acp_provider":           in.ACPProvider != nil,
+			"acp_command":            in.ACPCommand != nil,
+			"acp_model":              in.ACPModel != nil,
+			"acp_effort":             in.ACPEffort != nil,
+			"cli_provider":           in.CLIProvider != nil,
+			"cli_model":              in.CLIModel != nil,
+			"cli_auth_mode":          in.CLIAuthMode != nil,
+			"cli_api_key":            in.CLIAPIKey != nil,
+			"git_committer_name":     in.GitCommitterName != nil && *in.GitCommitterName != "",
+			"git_committer_email":    in.GitCommitterEmail != nil && *in.GitCommitterEmail != "",
+			"docker_enabled":         in.DockerEnabled != nil,
+			"default_environment_id": in.DefaultEnvironmentID != nil,
+			"default_folder_id":      in.DefaultFolderID != nil,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if a.AgentType != agentdom.AgentTypeLLM && a.AgentType != "" && a.AgentType != agentdom.AgentTypeChat {
 		if err := rejectLLMOnlyFields(llmOnlyFieldsFromUpdate(in.SystemPrompt, in.GitCommitterName, in.GitCommitterEmail)); err != nil {
 			return nil, err
 		}
 	}
-	if a.AgentType == agentdom.AgentTypeLLM || a.AgentType == "" {
+	if a.AgentType == agentdom.AgentTypeLLM || a.AgentType == "" || a.AgentType == agentdom.AgentTypeChat {
 		if in.LLMProvider != nil {
 			a.LLMProvider = *in.LLMProvider
 		}
@@ -620,6 +756,30 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		}
 		a.ParallelismLimit = v
 	}
+	if in.SelfVerifyEnabled != nil {
+		// The switch controls the bundled self-verify skill the chat
+		// agent's escalated sandbox runs (see Agent.SelfVerifyEnabled), so
+		// it only means something on a chat agent. Anywhere else it would
+		// be stored and never read, which is exactly the silent no-op
+		// rejectChatForbiddenFields exists to prevent.
+		if a.AgentType != agentdom.AgentTypeChat {
+			return nil, &agentdom.FieldNotSupportedError{Fields: []string{"self_verify_enabled"}}
+		}
+		a.SelfVerifyEnabled = *in.SelfVerifyEnabled
+	}
+	if in.RagMode != nil {
+		// Same chat-only rule as self_verify_enabled above: only
+		// internal/chatloop reads the mode, so storing it anywhere else
+		// would be a silent no-op.
+		if a.AgentType != agentdom.AgentTypeChat {
+			return nil, &agentdom.FieldNotSupportedError{Fields: []string{"rag_mode"}}
+		}
+		mode, err := agentdom.NormalizeRagMode(*in.RagMode)
+		if err != nil {
+			return nil, err
+		}
+		a.RagMode = mode
+	}
 	if in.DefaultEnvironmentID != nil {
 		envID, err := s.validateDefaultEnvironment(ctx, projectID, *in.DefaultEnvironmentID, a.AgentScope)
 		if err != nil {
@@ -651,6 +811,13 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 	if a.AgentType == agentdom.AgentTypeProviderCLI && a.DefaultEnvironmentID == nil {
 		return nil, agentdom.ErrDefaultEnvironmentRequiredForCLIProvider
 	}
+	// A chat agent must still be left with a complete LLM configuration —
+	// an update can't blank one of the four mandatory values.
+	if a.AgentType == agentdom.AgentTypeChat {
+		if strings.TrimSpace(a.LLMProvider) == "" || strings.TrimSpace(a.LLMModel) == "" || strings.TrimSpace(a.LLMBaseURL) == "" || a.LLMAPIKeySecret == "" {
+			return nil, agentdom.ErrChatAgentLLMRequired
+		}
+	}
 	if err := validateParallelismLimit(a); err != nil {
 		return nil, err
 	}
@@ -681,6 +848,7 @@ func (s *Service) DeleteAgent(ctx context.Context, projectID, agentID uuid.UUID)
 	if err := s.repo.SoftDeleteAgentWithMembership(ctx, projectID, a.ID); err != nil {
 		return err
 	}
+	s.dropKnowledgeBindings(ctx, a.ID)
 	// Best-effort cache invalidation so the deleted member disappears immediately.
 	_ = s.projRepo.InvalidateMembersCache(ctx, projectID)
 	s.accessRevoked()
@@ -774,8 +942,28 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 	if agentType == agentdom.AgentTypeProviderCLI {
 		return nil, agentdom.ErrCLIProviderNotSupportedForGlobalAgents
 	}
-	if agentType != agentdom.AgentTypeLLM && agentType != agentdom.AgentTypeACP {
+	if agentType != agentdom.AgentTypeLLM && agentType != agentdom.AgentTypeACP && agentType != agentdom.AgentTypeChat {
 		return nil, agentdom.ErrAgentTypeInvalid
+	}
+	if agentType == agentdom.AgentTypeChat {
+		// A global chat agent (workspace dialogs) has the same shape as a
+		// project-scoped one: complete LLM config, no sandbox/CLI/git-identity
+		// fields. DockerEnabled/git identity are the only ones
+		// CreateGlobalAgentInput can even carry besides ACP's own.
+		if err := rejectChatForbiddenFields(map[string]bool{
+			"acp_provider":        in.ACPProvider != "",
+			"acp_command":         len(in.ACPCommand) > 0,
+			"acp_model":           in.ACPModel != "",
+			"acp_effort":          in.ACPEffort != "",
+			"git_committer_name":  in.GitCommitterName != "",
+			"git_committer_email": in.GitCommitterEmail != "",
+			"docker_enabled":      in.DockerEnabled,
+		}); err != nil {
+			return nil, err
+		}
+		if err := validateChatLLMFields(in.LLMProvider, in.LLMModel, in.LLMAPIKey, in.LLMBaseURL); err != nil {
+			return nil, err
+		}
 	}
 
 	now := time.Now()
@@ -822,14 +1010,18 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 		a.LLMAPIKeySecret = encryptedKey
 		a.LLMBaseURL = in.LLMBaseURL
 		a.SystemPrompt = in.SystemPrompt
-		a.GitCommitterName = in.GitCommitterName
-		a.GitCommitterEmail = in.GitCommitterEmail
-		a.DockerEnabled = in.DockerEnabled
-		if a.GitCommitterName == "" {
-			a.GitCommitterName = "paca-agent"
-		}
-		if a.GitCommitterEmail == "" {
-			a.GitCommitterEmail = "280579135+paca-agent@users.noreply.github.com"
+		// Only an llm agent gets a sandbox/git identity — the chat branch above
+		// already rejected both fields for that type.
+		if agentType == agentdom.AgentTypeLLM {
+			a.GitCommitterName = in.GitCommitterName
+			a.GitCommitterEmail = in.GitCommitterEmail
+			a.DockerEnabled = in.DockerEnabled
+			if a.GitCommitterName == "" {
+				a.GitCommitterName = "paca-agent"
+			}
+			if a.GitCommitterEmail == "" {
+				a.GitCommitterEmail = "280579135+paca-agent@users.noreply.github.com"
+			}
 		}
 	}
 	const maxIterationsLimit = 500
@@ -886,8 +1078,22 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		a.Description = strings.TrimSpace(*in.Description)
 	}
 	// See the equivalent block in UpdateAgent for why LLM/ACP fields are
-	// guarded by the agent's existing (immutable) type.
-	if a.AgentType != agentdom.AgentTypeLLM && a.AgentType != "" {
+	// guarded by the agent's existing (immutable) type, and for why a chat
+	// agent rejects the sandbox/CLI/git-identity shape up front.
+	if a.AgentType == agentdom.AgentTypeChat {
+		if err := rejectChatForbiddenFields(map[string]bool{
+			"acp_provider":        in.ACPProvider != nil,
+			"acp_command":         in.ACPCommand != nil,
+			"acp_model":           in.ACPModel != nil,
+			"acp_effort":          in.ACPEffort != nil,
+			"git_committer_name":  in.GitCommitterName != nil && *in.GitCommitterName != "",
+			"git_committer_email": in.GitCommitterEmail != nil && *in.GitCommitterEmail != "",
+			"docker_enabled":      in.DockerEnabled != nil,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	if a.AgentType != agentdom.AgentTypeLLM && a.AgentType != "" && a.AgentType != agentdom.AgentTypeChat {
 		if err := rejectLLMOnlyFields(llmOnlyFieldsFromUpdate(in.SystemPrompt, in.GitCommitterName, in.GitCommitterEmail)); err != nil {
 			return nil, err
 		}
@@ -912,14 +1118,18 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		if in.SystemPrompt != nil {
 			a.SystemPrompt = *in.SystemPrompt
 		}
-		if in.GitCommitterName != nil {
-			a.GitCommitterName = *in.GitCommitterName
-		}
-		if in.GitCommitterEmail != nil {
-			a.GitCommitterEmail = *in.GitCommitterEmail
-		}
-		if in.DockerEnabled != nil {
-			a.DockerEnabled = *in.DockerEnabled
+		// Git identity and Docker access belong to the llm shape only — the
+		// chat branch above already rejected both fields for that type.
+		if a.AgentType != agentdom.AgentTypeChat {
+			if in.GitCommitterName != nil {
+				a.GitCommitterName = *in.GitCommitterName
+			}
+			if in.GitCommitterEmail != nil {
+				a.GitCommitterEmail = *in.GitCommitterEmail
+			}
+			if in.DockerEnabled != nil {
+				a.DockerEnabled = *in.DockerEnabled
+			}
 		}
 	}
 	if a.AgentType == agentdom.AgentTypeACP {
@@ -984,6 +1194,31 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		}
 		a.ParallelismLimit = v
 	}
+	// See UpdateAgent's identical block for why this is chat-only.
+	if in.SelfVerifyEnabled != nil {
+		if a.AgentType != agentdom.AgentTypeChat {
+			return nil, &agentdom.FieldNotSupportedError{Fields: []string{"self_verify_enabled"}}
+		}
+		a.SelfVerifyEnabled = *in.SelfVerifyEnabled
+	}
+	// See UpdateAgent's identical block for why this is chat-only.
+	if in.RagMode != nil {
+		if a.AgentType != agentdom.AgentTypeChat {
+			return nil, &agentdom.FieldNotSupportedError{Fields: []string{"rag_mode"}}
+		}
+		mode, err := agentdom.NormalizeRagMode(*in.RagMode)
+		if err != nil {
+			return nil, err
+		}
+		a.RagMode = mode
+	}
+	// See UpdateAgent's identical check: a chat agent can't be left without a
+	// complete LLM configuration.
+	if a.AgentType == agentdom.AgentTypeChat {
+		if strings.TrimSpace(a.LLMProvider) == "" || strings.TrimSpace(a.LLMModel) == "" || strings.TrimSpace(a.LLMBaseURL) == "" || a.LLMAPIKeySecret == "" {
+			return nil, agentdom.ErrChatAgentLLMRequired
+		}
+	}
 	if err := validateParallelismLimit(a); err != nil {
 		return nil, err
 	}
@@ -1015,6 +1250,7 @@ func (s *Service) DeleteGlobalAgent(ctx context.Context, agentID uuid.UUID) erro
 	if err := s.repo.SoftDeleteGlobalAgentCascade(ctx, a.ID); err != nil {
 		return err
 	}
+	s.dropKnowledgeBindings(ctx, a.ID)
 	for _, projectID := range projectIDs {
 		_ = s.projRepo.InvalidateMembersCache(ctx, projectID)
 	}
@@ -1438,6 +1674,20 @@ func (s *Service) ListSkills(ctx context.Context, agentID uuid.UUID) ([]*agentdo
 
 // AddSkill creates a new skill for the given agent.
 func (s *Service) AddSkill(ctx context.Context, agentID uuid.UUID, in agentdom.AddSkillInput) (*agentdom.AgentSkill, error) {
+	if in.PackageID != nil {
+		// Attaching a catalog skill: the package is the authority on the name,
+		// the source and SKILL.md's text. Everything else in the request is
+		// ignored, so a stale client can never attach a package under a name of
+		// its own choosing.
+		pkg, err := s.findAttachablePackage(ctx, agentID, *in.PackageID)
+		if err != nil {
+			return nil, err
+		}
+		in.SkillName = pkg.Name
+		in.SkillSource = string(pkg.Source)
+		in.SkillContent = string(pkg.Manifest)
+		in.SourceURL = pkg.SourceURL
+	}
 	name := strings.TrimSpace(in.SkillName)
 	if err := validateSkillName(name); err != nil {
 		return nil, err
@@ -1449,6 +1699,7 @@ func (s *Service) AddSkill(ctx context.Context, agentID uuid.UUID, in agentdom.A
 	skill := &agentdom.AgentSkill{
 		ID:           uuid.New(),
 		AgentID:      agentID,
+		PackageID:    in.PackageID,
 		SkillName:    name,
 		SkillSource:  in.SkillSource,
 		SkillContent: in.SkillContent,
@@ -1465,6 +1716,29 @@ func (s *Service) AddSkill(ctx context.Context, agentID uuid.UUID, in agentdom.A
 		return nil, err
 	}
 	return skill, nil
+}
+
+// findAttachablePackage loads a catalog package and rejects the one case
+// attaching again would otherwise hit as a raw unique-violation: the agent
+// already has this package.
+func (s *Service) findAttachablePackage(ctx context.Context, agentID, packageID uuid.UUID) (*skillpkgdom.Package, error) {
+	if s.skillPackages == nil {
+		return nil, skillpkgdom.ErrNotFound
+	}
+	pkg, err := s.skillPackages.FindByID(ctx, packageID)
+	if err != nil {
+		return nil, err
+	}
+	skills, err := s.repo.ListSkills(ctx, agentID)
+	if err != nil {
+		return nil, err
+	}
+	for _, existing := range skills {
+		if existing.PackageID != nil && *existing.PackageID == pkg.ID {
+			return nil, agentdom.ErrSkillAlreadyAttached
+		}
+	}
+	return pkg, nil
 }
 
 // UpdateSkill patches mutable fields of an existing skill.
@@ -1508,6 +1782,54 @@ func (s *Service) DeleteSkill(ctx context.Context, agentID, skillID uuid.UUID) e
 		return err
 	}
 	return s.repo.DeleteSkill(ctx, skillID)
+}
+
+// -------------------------------------------------------------------------
+// Memories
+// -------------------------------------------------------------------------
+
+// ListMemories returns one scope's memories for an agent, newest first.
+// projectID nil lists the agent's global (project-less) memories.
+func (s *Service) ListMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]*agentdom.AgentMemory, error) {
+	return s.repo.ListMemories(ctx, agentID, projectID)
+}
+
+// SaveMemory validates and stores one memory. Content is trimmed and capped
+// here so the MCP tool and the settings UI cannot store two different kinds of
+// row — a memory is pasted verbatim into a prompt, so leading whitespace or a
+// multi-page dump both hurt.
+func (s *Service) SaveMemory(ctx context.Context, agentID uuid.UUID, in agentdom.SaveMemoryInput) (*agentdom.AgentMemory, error) {
+	content := strings.TrimSpace(in.Content)
+	if content == "" || len([]rune(content)) > agentdom.MaxMemoryContentLength {
+		return nil, agentdom.ErrMemoryContentInvalid
+	}
+	memory := &agentdom.AgentMemory{
+		ID:        uuid.New(),
+		AgentID:   agentID,
+		ProjectID: in.ProjectID,
+		AccountID: in.AccountID,
+		Content:   content,
+		CreatedAt: time.Now().UTC(),
+	}
+	if err := s.repo.CreateMemory(ctx, memory); err != nil {
+		return nil, err
+	}
+	return memory, nil
+}
+
+// DeleteMemory forgets one of agentID's memories. A memory belonging to a
+// different agent is reported as not-found rather than as a permission error:
+// the caller has no way to distinguish the two, and "not found" is the truth
+// from its point of view.
+func (s *Service) DeleteMemory(ctx context.Context, agentID, memoryID uuid.UUID) error {
+	memory, err := s.repo.FindMemoryByID(ctx, memoryID)
+	if err != nil {
+		return err
+	}
+	if memory.AgentID != agentID {
+		return agentdom.ErrMemoryNotFound
+	}
+	return s.repo.DeleteMemory(ctx, memoryID)
 }
 
 // -------------------------------------------------------------------------
@@ -1682,6 +2004,28 @@ func (s *Service) GetConversationForAgent(ctx context.Context, conversationID, c
 	return target, nil
 }
 
+// AuthorizeConversationArtifacts implements
+// agentdom.Service.AuthorizeConversationArtifacts тАФ see its doc comment.
+func (s *Service) AuthorizeConversationArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) error {
+	c, err := s.repo.FindConversationByID(ctx, conversationID)
+	if err != nil {
+		return err
+	}
+	if c.DeletedAt != nil {
+		return agentdom.ErrConversationNotFound
+	}
+	if c.AgentID == callerAgentID {
+		return nil
+	}
+	// A code-interpreter turn runs as the conversation's sandbox twin, not
+	// as the chat agent itself, so the twin must be able to attach the files
+	// its turn produced.
+	if c.EscalatedAgentID != nil && *c.EscalatedAgentID == callerAgentID {
+		return nil
+	}
+	return agentdom.ErrConversationNotFound
+}
+
 // authorizeConversationAccess fails closed (ErrConversationNotFound) when a
 // project-scoped owner-private conversation is not owned by memberID.
 // project-shared conversations are readable by any project member, whose
@@ -1788,6 +2132,100 @@ func (s *Service) UpdateConversationTitle(ctx context.Context, projectID, conver
 	return s.repo.FindConversationByID(ctx, conversationID)
 }
 
+// UpdateConversationChatMode implements
+// agentdom.ConversationService.UpdateConversationChatMode — see
+// updateConversationChatMode.
+func (s *Service) UpdateConversationChatMode(ctx context.Context, projectID, conversationID, memberID uuid.UUID, enabled bool) (*agentdom.AgentConversation, error) {
+	c, err := s.GetConversation(ctx, projectID, conversationID, memberID)
+	if err != nil {
+		return nil, err
+	}
+	return s.updateConversationChatMode(ctx, c, enabled)
+}
+
+// updateConversationChatMode is the shared body of the project and global
+// chat-mode methods, factored out so both run against an already-authorized
+// conversation.
+//
+// Enabling points the conversation at the chat agent's llm-type sandbox twin
+// (creating it on first use, see ensureEscalationAgent): from the next turn
+// on, agent-runner executes through the sandbox path and keeps that sandbox
+// alive between turns. Disabling only flips the flag back — nothing is
+// reverse-transferred, per the phase-3 ТЗ: the twin and the conversation
+// history stay where they are, and a re-enable reuses the same twin.
+func (s *Service) updateConversationChatMode(ctx context.Context, c *agentdom.AgentConversation, enabled bool) (*agentdom.AgentConversation, error) {
+	escalatedID := c.EscalatedAgentID
+	if enabled {
+		agent, err := s.repo.FindAgentByID(ctx, c.AgentID)
+		if err != nil {
+			return nil, err
+		}
+		if agent.AgentType != agentdom.AgentTypeChat {
+			return nil, agentdom.ErrCodeInterpreterRequiresChatAgent
+		}
+		id, err := s.ensureEscalationAgent(ctx, agent)
+		if err != nil {
+			return nil, err
+		}
+		escalatedID = &id
+	}
+	if err := s.repo.UpdateConversationChatMode(ctx, c.ID, enabled, escalatedID); err != nil {
+		return nil, err
+	}
+	return s.repo.FindConversationByID(ctx, c.ID)
+}
+
+// ensureEscalationAgent returns the id of a's llm-type sandbox twin (see
+// Agent.EscalationAgentID), asking the repository to create it on first use.
+//
+// The twin is a plain llm agent that copies the chat agent's LLM
+// configuration — including the already-encrypted API key, so no plaintext
+// secret ever passes through here — plus its system prompt (the persona the
+// chat was configured with) and its iteration/timeout/parallelism limits.
+// Everything else it needs to act on the chat agent's behalf (MCP servers,
+// skills, environment variables, roles, project memberships) is copied by
+// EnsureEscalationAgent in the same transaction. Its name marks it as a
+// sandbox so it is recognizable wherever agents are listed, and the handle
+// carries a random suffix so two chat agents — or a re-created twin after a
+// soft delete — never collide on the live-handle uniqueness trigger.
+func (s *Service) ensureEscalationAgent(ctx context.Context, a *agentdom.Agent) (uuid.UUID, error) {
+	now := time.Now()
+	twin := &agentdom.Agent{
+		ID:                uuid.New(),
+		ProjectID:         a.ProjectID,
+		Name:              a.Name + " (sandbox)",
+		Handle:            sandboxAgentHandle(a.Handle),
+		Description:       "Code Interpreter sandbox for " + a.Name + ".",
+		AgentType:         agentdom.AgentTypeLLM,
+		LLMProvider:       a.LLMProvider,
+		LLMModel:          a.LLMModel,
+		LLMAPIKeySecret:   a.LLMAPIKeySecret,
+		LLMBaseURL:        a.LLMBaseURL,
+		SystemPrompt:      a.SystemPrompt,
+		MaxIterations:     a.MaxIterations,
+		TimeoutMinutes:    a.TimeoutMinutes,
+		ParallelismLimit:  a.ParallelismLimit,
+		SelfVerifyEnabled: a.SelfVerifyEnabled,
+		CreatedBy:         a.CreatedBy,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}
+	id, err := s.repo.EnsureEscalationAgent(ctx, a.ID, twin)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("ensure escalation agent: %w", err)
+	}
+	return id, nil
+}
+
+// sandboxAgentHandle derives a twin's handle from the chat agent's own:
+// "<handle>-sandbox-<8 hex>". The suffix comes from a fresh UUID rather than
+// the clock so re-creating a twin after a soft delete can never collide with
+// the previous (still existing) account row.
+func sandboxAgentHandle(chatHandle string) string {
+	hex := strings.ReplaceAll(uuid.New().String(), "-", "")
+	return chatHandle + "-sandbox-" + hex[:8]
+}
+
 // DeleteConversation implements agentdom.Service.DeleteConversation.
 func (s *Service) DeleteConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error {
 	c, err := s.GetConversation(ctx, projectID, conversationID, memberID)
@@ -1870,7 +2308,14 @@ func (s *Service) SendConversationMessage(ctx context.Context, projectID, conver
 	if err != nil {
 		return err
 	}
-	if agent.AgentType == agentdom.AgentTypeACP || c.EnvironmentID != nil {
+	// Chat dialogs (source_channel='chat') are sessionless like an ACP or
+	// environment-attached conversation, and their turn likewise ends
+	// "paused" with the sandbox kept alive (see agent-runner's isChat
+	// branch), so a follow-up has to resume them in place — the plain
+	// "must already be running" branch below would reject every message
+	// after the first one.
+	if agent.AgentType == agentdom.AgentTypeACP || c.EnvironmentID != nil ||
+		c.SourceChannel == agentdom.SourceChannelChat {
 		return s.resumeConversationMessage(ctx, projectID, c, message, memberID, contextItems, onBusy)
 	}
 
@@ -2062,6 +2507,20 @@ func (s *Service) UpdateGlobalConversationTitle(ctx context.Context, conversatio
 	return s.repo.FindConversationByID(ctx, conversationID)
 }
 
+// UpdateGlobalConversationChatMode implements
+// agentdom.Service.UpdateGlobalConversationChatMode — the global-chat twin
+// of UpdateConversationChatMode, sharing its body via
+// updateConversationChatMode. A global agent has no project, so its twin is
+// created with project_id NULL and inherits whatever project invitations the
+// chat agent itself holds.
+func (s *Service) UpdateGlobalConversationChatMode(ctx context.Context, conversationID, actorAccountID uuid.UUID, enabled bool) (*agentdom.AgentConversation, error) {
+	c, err := s.GetGlobalConversation(ctx, conversationID, actorAccountID)
+	if err != nil {
+		return nil, err
+	}
+	return s.updateConversationChatMode(ctx, c, enabled)
+}
+
 // DeleteGlobalConversation implements agentdom.Service.DeleteGlobalConversation.
 func (s *Service) DeleteGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error {
 	c, err := s.GetGlobalConversation(ctx, conversationID, actorAccountID)
@@ -2114,8 +2573,12 @@ func (s *Service) SendGlobalConversationMessage(ctx context.Context, conversatio
 	if err != nil {
 		return err
 	}
-	if agent.AgentType == agentdom.AgentTypeACP {
-		return s.sendACPGlobalConversationMessage(ctx, c, message, actorAccountID, contextItems, onBusy)
+	// See SendConversationMessage's identical carve-out for chat dialogs:
+	// a workspace dialog is sessionless too, so it needs the resume path
+	// rather than the running-only branch below.
+	if agent.AgentType == agentdom.AgentTypeACP ||
+		c.SourceChannel == agentdom.SourceChannelChat {
+		return s.resumeGlobalConversationMessage(ctx, c, message, actorAccountID, contextItems, onBusy)
 	}
 
 	if agentdom.ConversationStatus(c.Status) != agentdom.ConversationStatusRunning {
@@ -2134,17 +2597,16 @@ func (s *Service) SendGlobalConversationMessage(ctx context.Context, conversatio
 	return s.publishTrigger(ctx, events.TopicAgentChatMessage, payload)
 }
 
-// sendACPGlobalConversationMessage is resumeConversationMessage's
-// global-chat, ACP-only sibling — see that function's doc comment for why
-// ACP conversations can always be resumed regardless of trigger type or
-// terminal status, and for why this resume path needs its own capacity
-// check the same way. No environment carve-out here, unlike
+// resumeGlobalConversationMessage is resumeConversationMessage's global-chat
+// sibling — see that function's doc comment for why a sessionless
+// conversation (an ACP agent's, or a workspace chat dialog's) can always be
+// resumed regardless of its status, and for why this resume path needs its
+// own capacity check the same way. No environment carve-out here, unlike
 // resumeConversationMessage: a global-scope agent can never have a default
-// environment (see agentdom.Agent.DefaultEnvironmentID's doc comment), so
-// a global conversation's EnvironmentID is always nil and only the
-// agent-level check (checkParallelismCapacity, not checkDispatchCapacity)
-// applies.
-func (s *Service) sendACPGlobalConversationMessage(ctx context.Context, c *agentdom.AgentConversation, message string, actorAccountID uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) error {
+// environment (see agentdom.Agent.DefaultEnvironmentID's doc comment), so a
+// global conversation's EnvironmentID is always nil and only the agent-level
+// check (checkParallelismCapacity, not checkDispatchCapacity) applies.
+func (s *Service) resumeGlobalConversationMessage(ctx context.Context, c *agentdom.AgentConversation, message string, actorAccountID uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) error {
 	status := agentdom.ConversationStatus(c.Status)
 	if status == agentdom.ConversationStatusRunning || status == agentdom.ConversationStatusQueued {
 		return agentdom.ErrConversationBusy
@@ -2253,7 +2715,7 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 
 	// needsClaim=true: this conversation was just created fresh above, still
 	// "queued", never claimed by anything else.
-	if err := s.publishChatTrigger(ctx, agentID, conv.ID, session.ID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, resolvedFolderID, workdir, contextItems, dispatchNow, true); err != nil {
+	if err := s.publishChatTrigger(ctx, agentID, conv.ID, &session.ID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, resolvedFolderID, workdir, contextItems, dispatchNow, true); err != nil {
 		return nil, nil, err
 	}
 
@@ -2538,7 +3000,7 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	if err != nil {
 		return nil, err
 	}
-	if err := s.publishChatTrigger(ctx, session.AgentID, conv.ID, sessionID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, conv.EnvironmentFolderID, workdir, contextItems, dispatchNow, freshConversation); err != nil {
+	if err := s.publishChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, conv.EnvironmentFolderID, workdir, contextItems, dispatchNow, freshConversation); err != nil {
 		return nil, err
 	}
 
@@ -2616,7 +3078,7 @@ func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAcco
 
 	// needsClaim=true: this conversation was just created fresh above, still
 	// "queued", never claimed by anything else.
-	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, session.ID, actorAccountID, message, contextItems, dispatchNow, true); err != nil {
+	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, &session.ID, actorAccountID, message, contextItems, dispatchNow, true); err != nil {
 		return nil, nil, err
 	}
 
@@ -2715,7 +3177,7 @@ func (s *Service) SendGlobalChatMessage(ctx context.Context, sessionID, actorAcc
 	// else: resume — reuse the same conversation_id so ai-agent reattaches
 	// to the sandbox it kept alive rather than cold-starting a new one.
 
-	if err := s.publishGlobalChatTrigger(ctx, session.AgentID, conv.ID, sessionID, actorAccountID, message, contextItems, dispatchNow, freshConversation); err != nil {
+	if err := s.publishGlobalChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, actorAccountID, message, contextItems, dispatchNow, freshConversation); err != nil {
 		return nil, err
 	}
 
@@ -2758,6 +3220,200 @@ func (s *Service) ListChatMessages(ctx context.Context, sessionID, memberID uuid
 }
 
 // -------------------------------------------------------------------------
+// Chat dialogs ("Диалоги")
+// -------------------------------------------------------------------------
+//
+// A chat dialog is an agent_conversations row with source_channel = 'chat'
+// that is deliberately NOT backed by an agent_chat_sessions row:
+//
+//   - A project dialog is shared with the whole project team. It carries
+//     project_id and triggered_by_member_id, but neither actor_account_id
+//     nor chat_session_id, so the generated audience column resolves to
+//     'project_shared' and any project member can read and continue it.
+//   - A workspace dialog lives outside any project (project_id IS NULL) and
+//     is private to the account that started it: actor_account_id is set,
+//     which makes audience 'owner_private' and routes every later read
+//     through GetGlobalConversation's actor check.
+//
+// Only creation (and the dialog-scoped listing) needs the methods below —
+// events, stop/pause/heartbeat, rename, delete and every follow-up message
+// reuse the existing conversation endpoints: a project dialog through
+// /projects/{projectId}/conversations/{id}, a workspace dialog through
+// /agents/conversations/{id}.
+
+// maxDerivedDialogTitleRunes bounds the title derived from a dialog's first
+// message — long enough to stay meaningful in the sidebar, short enough that
+// it never wraps into a paragraph.
+const maxDerivedDialogTitleRunes = 120
+
+// deriveChatDialogTitle turns a dialog's first message into a readable
+// fallback title: its first non-empty line, whitespace-collapsed, truncated
+// on a rune boundary (never mid-character for Cyrillic/CJK input). Callers
+// only use this when the user did not name the dialog themselves.
+func deriveChatDialogTitle(message string) string {
+	line := strings.TrimSpace(message)
+	if i := strings.IndexByte(line, '\n'); i >= 0 {
+		line = line[:i]
+	}
+	line = strings.Join(strings.Fields(line), " ")
+	if line == "" {
+		return ""
+	}
+	runes := []rune(line)
+	if len(runes) > maxDerivedDialogTitleRunes {
+		return strings.TrimSpace(string(runes[:maxDerivedDialogTitleRunes])) + "…"
+	}
+	return line
+}
+
+// CreateChatDialog starts a project-shared "Диалог" with firstMessage as its
+// opening turn. title, when empty, is derived from firstMessage (see
+// deriveChatDialogTitle); either way it is written through
+// SetConversationTitleIfUnset, so a chat agent's own later auto-title (or a
+// user rename) still wins over this initial guess.
+func (s *Service) CreateChatDialog(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, firstMessage string, contextItems []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error) {
+	if err := validateOnBusy(onBusy); err != nil {
+		return nil, err
+	}
+	if err := agentdom.ValidateContextItems(contextItems); err != nil {
+		return nil, err
+	}
+	// GetAgent (not FindAgentByID): the agent must be visible to this
+	// project, same as any other project-scoped conversation.
+	chatAgent, err := s.GetAgent(ctx, projectID, agentID)
+	if err != nil {
+		return nil, err
+	}
+	envID, folderID, workdir, err := s.resolveConversationEnvironment(ctx, projectID, agentID, nil, nil)
+	if err != nil {
+		return nil, err
+	}
+	dispatchNow, err := s.checkDispatchCapacity(ctx, agentID, envID, folderID, onBusy)
+	if err != nil {
+		return nil, err
+	}
+
+	conv, err := s.createConversation(ctx, projectID, agentID, &memberID, agentdom.AgentConversation{
+		TriggerType:         "chat_message",
+		SourceChannel:       agentdom.SourceChannelChat,
+		EnvironmentID:       envID,
+		EnvironmentFolderID: folderID,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if title == "" {
+		title = deriveChatDialogTitle(firstMessage)
+	}
+	if title != "" {
+		// Best-effort: a failed title write must not abort a dialog whose
+		// conversation row already exists (the user would be left with an
+		// untitled but perfectly usable dialog).
+		if _, err := s.repo.SetConversationTitleIfUnset(ctx, conv.ID, title); err == nil {
+			conv.Title = &title
+		}
+	}
+
+	if codeInterpreter {
+		if err := s.startDialogInSandbox(ctx, chatAgent, conv); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := s.publishChatTrigger(ctx, agentID, conv.ID, nil, projectID, memberID, firstMessage, s.gatherRepoPluginIDs(ctx), envID, folderID, workdir, contextItems, dispatchNow, true); err != nil {
+		return nil, err
+	}
+	return s.reloadConversation(ctx, conv), nil
+}
+
+// CreateGlobalChatDialog is CreateChatDialog's workspace-level sibling: no
+// project context, actor identified by actor_account_id (mirroring
+// StartGlobalChatSession). See the "Chat dialogs" section doc comment above
+// for how that makes the dialog private to its creator.
+func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAccountID uuid.UUID, title, firstMessage string, contextItems []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error) {
+	if err := validateOnBusy(onBusy); err != nil {
+		return nil, err
+	}
+	if err := agentdom.ValidateContextItems(contextItems); err != nil {
+		return nil, err
+	}
+	if err := s.requireGlobalAgent(ctx, agentID); err != nil {
+		return nil, err
+	}
+	dispatchNow, err := s.checkParallelismCapacity(ctx, agentID, onBusy)
+	if err != nil {
+		return nil, err
+	}
+
+	conv, err := s.createGlobalConversation(ctx, agentID, actorAccountID, agentdom.AgentConversation{
+		TriggerType:   "chat_message",
+		SourceChannel: agentdom.SourceChannelChat,
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if title == "" {
+		title = deriveChatDialogTitle(firstMessage)
+	}
+	if title != "" {
+		if _, err := s.repo.SetConversationTitleIfUnset(ctx, conv.ID, title); err == nil {
+			conv.Title = &title
+		}
+	}
+
+	if codeInterpreter {
+		globalAgent, err := s.repo.FindAgentByID(ctx, agentID)
+		if err != nil {
+			return nil, err
+		}
+		if err := s.startDialogInSandbox(ctx, globalAgent, conv); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, nil, actorAccountID, firstMessage, contextItems, dispatchNow, true); err != nil {
+		return nil, err
+	}
+	return s.reloadConversation(ctx, conv), nil
+}
+
+// startDialogInSandbox flips a freshly created dialog's Code Interpreter mode
+// on before its opening trigger is published. agent-runner reads the flag
+// while handling that turn (escalationConfig), so writing it here is what
+// puts the very first answer in the sandbox; a PATCH after creation would
+// race that read and silently answer the opening message in fast mode.
+func (s *Service) startDialogInSandbox(ctx context.Context, a *agentdom.Agent, conv *agentdom.AgentConversation) error {
+	if a.AgentType != agentdom.AgentTypeChat {
+		return agentdom.ErrCodeInterpreterRequiresChatAgent
+	}
+	twinID, err := s.ensureEscalationAgent(ctx, a)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.UpdateConversationChatMode(ctx, conv.ID, true, &twinID); err != nil {
+		return err
+	}
+	conv.CodeInterpreter = true
+	conv.EscalatedAgentID = &twinID
+	return nil
+}
+
+// reloadConversation re-reads conv after a trigger was delivered, because
+// deliverTrigger may have moved it from "queued" to "running" (or persisted
+// it as a pending trigger) in the database without touching this in-memory
+// snapshot. Best-effort: on a read error the caller still gets the
+// conversation it just created.
+func (s *Service) reloadConversation(ctx context.Context, conv *agentdom.AgentConversation) *agentdom.AgentConversation {
+	fresh, err := s.repo.FindConversationByID(ctx, conv.ID)
+	if err != nil || fresh == nil {
+		return conv
+	}
+	return fresh
+}
+
+// -------------------------------------------------------------------------
 // Internal helpers
 // -------------------------------------------------------------------------
 
@@ -2768,6 +3424,7 @@ func (s *Service) createConversation(ctx context.Context, projectID, agentID uui
 		AgentID:             agentID,
 		ProjectID:           projectID,
 		TriggerType:         template.TriggerType,
+		SourceChannel:       template.SourceChannel,
 		TaskID:              template.TaskID,
 		CommentID:           template.CommentID,
 		ChatSessionID:       template.ChatSessionID,
@@ -2786,6 +3443,13 @@ func (s *Service) createConversation(ctx context.Context, projectID, agentID uui
 		CreatedAt:           now,
 		UpdatedAt:           now,
 	}
+	if conv.SourceChannel == "" {
+		// Every trigger constructor that predates chat dialogs describes a
+		// task-lifecycle conversation; defaulting here (instead of forcing
+		// each of them to spell it out) keeps the explicit 'chat' value
+		// meaningful — see agentdom.SourceChannelTask.
+		conv.SourceChannel = agentdom.SourceChannelTask
+	}
 	if err := s.repo.CreateConversation(ctx, conv); err != nil {
 		return nil, err
 	}
@@ -2801,11 +3465,15 @@ func (s *Service) createGlobalConversation(ctx context.Context, agentID, actorAc
 		ID:             uuid.New(),
 		AgentID:        agentID,
 		TriggerType:    template.TriggerType,
+		SourceChannel:  template.SourceChannel,
 		ChatSessionID:  template.ChatSessionID,
 		ActorAccountID: &actorAccountID,
 		Status:         string(agentdom.ConversationStatusQueued),
 		CreatedAt:      now,
 		UpdatedAt:      now,
+	}
+	if conv.SourceChannel == "" {
+		conv.SourceChannel = agentdom.SourceChannelTask
 	}
 	if err := s.repo.CreateConversation(ctx, conv); err != nil {
 		return nil, err
@@ -3810,16 +4478,22 @@ func (s *Service) dispatchOrEnqueue(ctx context.Context, agentID, convID uuid.UU
 // trigger records which folder it's waiting on (see that method's doc
 // comment); it plays no role in the payload itself, which only ever named
 // the resolved workdir path.
-func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID, sessionID, projectID, memberID uuid.UUID, message string, repoPluginIDs []string, environmentID, folderID *uuid.UUID, workdir string, contextItems []agentdom.ContextItemRef, dispatchNow, needsClaim bool) error {
+func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, projectID, memberID uuid.UUID, message string, repoPluginIDs []string, environmentID, folderID *uuid.UUID, workdir string, contextItems []agentdom.ContextItemRef, dispatchNow, needsClaim bool) error {
 	payload := map[string]any{
 		"conversation_id": convID.String(),
 		"project_id":      projectID.String(),
 		"agent_id":        agentID.String(),
-		"chat_session_id": sessionID.String(),
 		"actor_member_id": memberID.String(),
 		"trigger_type":    "chat_message",
 		"message":         message,
 		"repo_plugin_ids": strings.Join(repoPluginIDs, ","),
+	}
+	// sessionID is nil for a project dialog (source_channel 'chat'): it is
+	// project-shared rather than a per-member chat session, so the trigger
+	// carries no chat_session_id and agent-runner treats it as the
+	// sessionless project conversation it already supports.
+	if sessionID != nil {
+		payload["chat_session_id"] = sessionID.String()
 	}
 	if environmentID != nil {
 		payload["environment_id"] = environmentID.String()
@@ -3837,14 +4511,18 @@ func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID, sessi
 // omitted entirely (repo/PR tools are excluded from global-chat
 // conversations; see the Global Conversations section's doc comment).
 // needsClaim: see publishChatTrigger's identical doc comment.
-func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID, sessionID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, dispatchNow, needsClaim bool) error {
+func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, dispatchNow, needsClaim bool) error {
 	payload := map[string]any{
 		"conversation_id":  convID.String(),
 		"agent_id":         agentID.String(),
-		"chat_session_id":  sessionID.String(),
 		"actor_account_id": actorAccountID.String(),
 		"trigger_type":     "chat_message",
 		"message":          message,
+	}
+	// nil sessionID: a workspace dialog, not a chat session — see
+	// publishChatTrigger's identical note.
+	if sessionID != nil {
+		payload["chat_session_id"] = sessionID.String()
 	}
 	if len(contextItems) > 0 {
 		b, _ := json.Marshal(contextItems)

@@ -84,6 +84,28 @@ func Load() (*Config, error) {
 		errs = append(errs, err)
 	}
 
+	// The knowledge base is optional: a deployment that does not run kb-db
+	// simply has no RAG. Half-configured is never valid, though — one DSN
+	// without the other would mean either search without ingestion or a reader
+	// pool nobody uses, both silent.
+	kbAppDSN := env("KB_APP_DSN", "")
+	kbReaderDSN := env("KB_READER_DSN", "")
+	if (kbAppDSN == "") != (kbReaderDSN == "") {
+		errs = append(errs, fmt.Errorf("config: KB_APP_DSN and KB_READER_DSN must be set together (leave both empty to disable the knowledge base)"))
+	}
+	// The two mirror cadences (task 4.6). Mirroring is a poll of the main
+	// database, so the interval is the worst case for "edited in Paca, found
+	// by the knowledge base"; a page's own refresh period is how often its
+	// site is read at all.
+	kbSyncInterval, err := parseDuration(env("KB_SYNC_INTERVAL", "30s"))
+	if err != nil {
+		return nil, fmt.Errorf("config: KB_SYNC_INTERVAL: %w", err)
+	}
+	kbWebRefreshInterval, err := parseDuration(env("KB_WEB_REFRESH_INTERVAL", "24h"))
+	if err != nil {
+		return nil, fmt.Errorf("config: KB_WEB_REFRESH_INTERVAL: %w", err)
+	}
+
 	cacheProjectTTL, err := parseDuration(env("CACHE_PROJECT_TTL", "5m"))
 	if err != nil {
 		return nil, fmt.Errorf("config: CACHE_PROJECT_TTL: %w", err)
@@ -123,6 +145,54 @@ func Load() (*Config, error) {
 	pluginMaxRequestBodyBytes, err := parseInt64(env("PLUGINS_MAX_REQUEST_BODY_BYTES", "1048576"))
 	if err != nil {
 		return nil, fmt.Errorf("config: PLUGINS_MAX_REQUEST_BODY_BYTES: %w", err)
+	}
+
+	meetingsEnabled, err := strconv.ParseBool(env("MEETINGS_ENABLED", "false"))
+	if err != nil {
+		return nil, fmt.Errorf("config: MEETINGS_ENABLED: %w", err)
+	}
+	meetingAudioRetention, err := parseDuration(env("MEETING_AUDIO_RETENTION", "720h"))
+	if err != nil || meetingAudioRetention <= 0 {
+		return nil, fmt.Errorf("config: MEETING_AUDIO_RETENTION must be a positive duration")
+	}
+	meetingMaxDuration, err := strconv.Atoi(env("MEETING_MAX_DURATION_MINUTES", "480"))
+	if err != nil || meetingMaxDuration < 5 || meetingMaxDuration > 480 {
+		return nil, fmt.Errorf("config: MEETING_MAX_DURATION_MINUTES must be between 5 and 480")
+	}
+	meetingSTTMaxUploadBytes, err := parseByteSize(env("MEETING_STT_MAX_UPLOAD_BYTES", "24MiB"))
+	if err != nil || meetingSTTMaxUploadBytes <= 0 {
+		return nil, fmt.Errorf("config: MEETING_STT_MAX_UPLOAD_BYTES must be a positive byte size")
+	}
+	meetingTokenTTL, err := parseDuration(env("MEETING_TOKEN_TTL", "10m"))
+	if err != nil || meetingTokenTTL <= 0 {
+		return nil, fmt.Errorf("config: MEETING_TOKEN_TTL must be a positive duration")
+	}
+	meetings := MeetingsConfig{
+		Enabled:            meetingsEnabled,
+		LiveKitURL:         env("LIVEKIT_URL", ""),
+		LiveKitPublicURL:   env("LIVEKIT_PUBLIC_URL", ""),
+		LiveKitAPIKey:      env("LIVEKIT_API_KEY", ""),
+		LiveKitAPISecret:   env("LIVEKIT_API_SECRET", ""),
+		STTBaseURL:         env("MEETING_STT_BASE_URL", ""),
+		STTAPIKey:          env("MEETING_STT_API_KEY", ""),
+		STTModel:           env("MEETING_STT_MODEL", ""),
+		STTLanguage:        env("MEETING_STT_LANGUAGE", ""),
+		AudioRetention:     meetingAudioRetention,
+		MaxDurationMinutes: meetingMaxDuration,
+		STTMaxUploadBytes:  meetingSTTMaxUploadBytes,
+		TokenTTL:           meetingTokenTTL,
+	}
+	if meetingsEnabled {
+		for name, value := range map[string]string{
+			"LIVEKIT_URL": meetings.LiveKitURL, "LIVEKIT_PUBLIC_URL": meetings.LiveKitPublicURL,
+			"LIVEKIT_API_KEY": meetings.LiveKitAPIKey, "LIVEKIT_API_SECRET": meetings.LiveKitAPISecret,
+			"MEETING_STT_BASE_URL": meetings.STTBaseURL, "MEETING_STT_API_KEY": meetings.STTAPIKey,
+			"MEETING_STT_MODEL": meetings.STTModel,
+		} {
+			if value == "" {
+				errs = append(errs, fmt.Errorf("config: %s must be set when MEETINGS_ENABLED=true", name))
+			}
+		}
 	}
 
 	adminUser, err := requireEnv("ADMIN_USERNAME")
@@ -189,6 +259,12 @@ func Load() (*Config, error) {
 		Database: DatabaseConfig{
 			DSN: dsn,
 		},
+		KB: KBConfig{
+			AppDSN:             kbAppDSN,
+			ReaderDSN:          kbReaderDSN,
+			SyncInterval:       kbSyncInterval,
+			WebRefreshInterval: kbWebRefreshInterval,
+		},
 		Redis: RedisConfig{
 			URL: redisURL,
 		},
@@ -217,6 +293,7 @@ func Load() (*Config, error) {
 			SecretAccessKey: storageSecretKey,
 			UseSSL:          storageUseSSL,
 		},
+		Meetings: meetings,
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).
@@ -302,6 +379,26 @@ func parseUint32(s string) (uint32, error) {
 		return 0, fmt.Errorf("invalid uint32 %q: %w", s, err)
 	}
 	return uint32(v), nil
+}
+
+func parseByteSize(s string) (int64, error) {
+	s = strings.TrimSpace(s)
+	multiplier := int64(1)
+	for _, suffix := range []struct {
+		suffix string
+		factor int64
+	}{{"KiB", 1 << 10}, {"MiB", 1 << 20}, {"GiB", 1 << 30}, {"KB", 1000}, {"MB", 1000 * 1000}, {"GB", 1000 * 1000 * 1000}, {"B", 1}} {
+		if strings.HasSuffix(s, suffix.suffix) {
+			s = strings.TrimSuffix(s, suffix.suffix)
+			multiplier = suffix.factor
+			break
+		}
+	}
+	value, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	if err != nil || value <= 0 || value > (1<<63-1)/multiplier {
+		return 0, fmt.Errorf("invalid byte size %q", s)
+	}
+	return value * multiplier, nil
 }
 
 func parseInt64(s string) (int64, error) {

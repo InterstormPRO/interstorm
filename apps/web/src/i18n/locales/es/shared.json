@@ -82,7 +82,20 @@
 			"emptyDescription": "No tienes tareas abiertas asignadas en este momento.",
 			"loadError": "No se pudieron cargar tus tareas. Inténtalo de nuevo.",
 			"loadMore": "Cargar más",
-			"loading": "Cargando…"
+			"loading": "Cargando…",
+			"calendar": {
+				"title": "Calendario",
+				"subtitle": "Tareas asignadas organizadas por fecha, en todos los proyectos",
+				"previousMonth": "Mes anterior",
+				"nextMonth": "Mes siguiente",
+				"today": "Hoy",
+				"emptyMonth": "No hay tareas programadas este mes",
+				"unscheduledTitle": "Sin fecha",
+				"unscheduledDescription": "Tareas sin fecha de inicio ni de vencimiento"
+			},
+			"view": {
+				"label": "Vista de tareas"
+			}
 		},
 		"projectsSection": {
 			"title": "Proyectos",

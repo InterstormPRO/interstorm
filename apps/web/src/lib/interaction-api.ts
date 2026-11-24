@@ -1,4 +1,8 @@
-import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import {
+	type InfiniteData,
+	infiniteQueryOptions,
+	queryOptions,
+} from "@tanstack/react-query";
 
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
@@ -812,11 +816,16 @@ export async function listAssignedTasks(
 // No refetchInterval — the home page is a landing spot, not a live board;
 // the query just re-fetches on next visit/focus like the rest of the page.
 export const assignedTasksQueryOptions = () =>
-	infiniteQueryOptions({
+	infiniteQueryOptions<
+		TaskListResult,
+		Error,
+		InfiniteData<TaskListResult>,
+		["users", "me", "tasks"],
+		string | undefined
+	>({
 		queryKey: ["users", "me", "tasks"],
-		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
-			listAssignedTasks({ cursor: pageParam }),
-		initialPageParam: undefined as string | undefined,
+		queryFn: ({ pageParam }) => listAssignedTasks({ cursor: pageParam }),
+		initialPageParam: undefined,
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});
 

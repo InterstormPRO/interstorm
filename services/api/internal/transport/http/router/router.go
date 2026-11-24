@@ -36,6 +36,7 @@ type Deps struct {
 	RoleAttachments httpmw.RoleAttachmentLookup
 	Project         *handler.ProjectHandler
 	Task            *handler.TaskHandler
+	Meeting         *handler.MeetingHandler
 	Sprint          *handler.SprintHandler
 	View            *handler.ViewHandler
 	Attachment      *handler.AttachmentHandler
@@ -45,6 +46,8 @@ type Deps struct {
 	APIKey          *handler.APIKeyHandler
 	Plugin          *handler.PluginHandler
 	Skills          *handler.SkillsHandler
+	// SkillPackages serves the workspace catalog of multi-file skills; optional.
+	SkillPackages *handler.SkillPackageHandler
 	// PluginAssets streams plugin bundle files out of the plugin store; optional.
 	PluginAssets *handler.PluginAssetsHandler
 	Agent        *handler.AgentHandler
@@ -70,7 +73,24 @@ type Deps struct {
 	Conversation *handler.ConversationHandler
 	Automation   *handler.AutomationHandler
 	Settings     *handler.SettingsHandler
-	SSO          *handler.SSOHandler
+	// Embedding serves the admin embedding-provider settings of the RAG
+	// knowledge base; optional.
+	Embedding *handler.EmbeddingHandler
+	// Rag serves the knowledge-base tools an agent calls with its own key
+	// (rag_search / rag_list_documents); optional, absent without kb-db.
+	Rag *handler.RAGHandler
+	// Knowledge serves the workspace knowledge-base management API and the
+	// per-agent bindings of the agent settings' "Знания и данные" section;
+	// optional, absent without kb-db.
+	Knowledge *handler.KnowledgeHandler
+	// SQLConn serves the workspace's SQL data connectors (phase 5, task 5.1)
+	// and the per-agent bindings of the same "Знания и данные" section;
+	// optional.
+	SQLConn *handler.SQLConnectionHandler
+	// Onec serves the workspace's 1C data connectors (phase 5, task 5.4) and
+	// the per-agent bindings of the same "Знания и данные" section; optional.
+	Onec *handler.OnecConnectionHandler
+	SSO  *handler.SSOHandler
 	// MFA serves TOTP enrollment and the admin login-security endpoints; optional.
 	MFA             *handler.MFAHandler
 	ProjectActivity *handler.ProjectActivityHandler
@@ -177,6 +197,14 @@ func New(deps Deps) http.Handler {
 					r.With(authLimitWith(deps.AuthRateLimit, ssoLimited)).Get("/sso/{slug}/callback", deps.SSO.Callback)
 				}
 			})
+
+			// Guest links and LiveKit callbacks prove authorization with a
+			// per-invite token or provider signature, not a project session.
+			if deps.Meeting != nil {
+				r.With(httpmw.RateLimit(60, time.Minute, nil)).Get("/meeting-invites/{token}", deps.Meeting.GetGuestInvite)
+				r.With(httpmw.RateLimit(30, time.Minute, nil)).Post("/meeting-invites/{token}/join", deps.Meeting.JoinGuest)
+				r.With(httpmw.RateLimit(120, time.Minute, nil)).Post("/webhooks/livekit", deps.Meeting.LiveKitWebhook)
+			}
 
 			// Users
 			r.Route("/users", func(r chi.Router) {
@@ -334,6 +362,36 @@ func New(deps Deps) http.Handler {
 					r.With(require.Global(iam.ActionAgentsWrite)).Patch("/agents/{agentId}/skills/{skillId}", deps.Agent.UpdateGlobalAgentSkill)
 					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/skills/{skillId}", deps.Agent.DeleteGlobalAgentSkill)
 
+					// Memories — what the agent remembers across conversations. A
+					// global agent has no project, so these are its project-less
+					// memories; project-scoped ones live under the project routes.
+					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/memories", deps.Agent.ListGlobalAgentMemories)
+					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/memories", deps.Agent.AddGlobalAgentMemory)
+					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/memories/{memoryId}", deps.Agent.DeleteGlobalAgentMemory)
+
+					// Knowledge bases — which of the workspace's bases this agent may
+					// search. The binding is the whole authorization story (see
+					// docs/architecture/knowledge-base.md), so editing it is agent
+					// configuration: agents:write on this agent, nothing more.
+					if deps.Knowledge != nil {
+						r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/kb-bindings", deps.Knowledge.ListBindings)
+						r.With(require.Global(iam.ActionAgentsWrite)).Put("/agents/{agentId}/kb-bindings", deps.Knowledge.SetBindings)
+					}
+
+					// SQL connections — the same binding set the project agent's
+					// settings edit; a connection belongs to the workspace, not to
+					// the project the agent happens to live in.
+					if deps.SQLConn != nil {
+						r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/sql-bindings", deps.SQLConn.ListBindings)
+						r.With(require.Global(iam.ActionAgentsWrite)).Put("/agents/{agentId}/sql-bindings", deps.SQLConn.SetBindings)
+					}
+
+					// 1C publications — the same binding set again.
+					if deps.Onec != nil {
+						r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/onec-bindings", deps.Onec.ListBindings)
+						r.With(require.Global(iam.ActionAgentsWrite)).Put("/agents/{agentId}/onec-bindings", deps.Onec.SetBindings)
+					}
+
 					// Environment variables
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/env-vars", deps.Agent.ListGlobalAgentEnvVars)
 					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/env-vars", deps.Agent.AddGlobalAgentEnvVar)
@@ -357,6 +415,18 @@ func New(deps Deps) http.Handler {
 					r.With(write).Post("/settings/favicon/avatar/initiate-upload", deps.Settings.InitiateFaviconUpload)
 					r.With(write).Post("/settings/favicon/avatar/complete-upload", deps.Settings.CompleteFaviconUpload)
 					r.With(write).Delete("/settings/favicon/avatar", deps.Settings.DeleteFavicon)
+				}
+
+				// Embedding provider for the RAG knowledge base (phase 4, 4.1).
+				// Read is gated like write: the row says how every KB document in
+				// the instance is vectorised, and the test endpoint reaches the
+				// admin-supplied endpoint, so it belongs with the root-equivalent
+				// instance settings.
+				if deps.Embedding != nil {
+					emb := require.Global(iam.ActionSettingsWrite)
+					r.With(emb).Get("/settings/embedding", deps.Embedding.GetSettings)
+					r.With(emb).Put("/settings/embedding", deps.Embedding.UpdateSettings)
+					r.With(emb).Post("/settings/embedding/test", deps.Embedding.TestSettings)
 				}
 
 				// Login security: MFA requirement, IP allow-lists, and resetting
@@ -457,6 +527,47 @@ func New(deps Deps) http.Handler {
 					r.Get("/me/global-permissions", deps.Agent.GetMyGlobalPermissions)
 					r.Get("/me/projects", deps.Agent.GetMyInvitedProjects)
 
+					// Agent self-service memories — the memory_list / memory_save /
+					// memory_delete MCP tools. Gated on the calling agent's own
+					// identity (its API key), not on a human's permission: a memory
+					// belongs to the agent, and an agent may only touch its own.
+					r.Get("/me/memories", deps.Agent.ListMyMemories)
+					r.Post("/me/memories", deps.Agent.SaveMyMemory)
+					r.Delete("/me/memories/{memoryId}", deps.Agent.DeleteMyMemory)
+
+					// Agent self-service knowledge-base tools — the rag_search /
+					// rag_list_documents MCP tools. Same contract as the memories
+					// above: the agent's own API key is the whole authorization, and
+					// the only bases it can reach are the ones bound to it in kb-db.
+					if deps.Rag != nil {
+						r.Post("/me/rag/search", deps.Rag.Search)
+						r.Get("/me/rag/documents", deps.Rag.ListDocuments)
+					}
+
+					// Agent self-service SQL tools — the sql_list_connections /
+					// sql_list_tables / sql_table_schema / sql_query MCP tools. Same
+					// contract again: the agent's own API key is the whole
+					// authorization, and the service only opens connections bound to
+					// that agent and enabled. Statements pass platform/sqlguard first
+					// and the answer is capped, so a prompt-injected agent cannot
+					// write or dump a table.
+					if deps.SQLConn != nil {
+						r.Get("/me/sql/connections", deps.SQLConn.MyConnections)
+						r.Get("/me/sql/{connectionId}/tables", deps.SQLConn.MyTables)
+						r.Get("/me/sql/{connectionId}/columns", deps.SQLConn.MyTableSchema)
+						r.Post("/me/sql/{connectionId}/query", deps.SQLConn.MyQuery)
+					}
+
+					// Agent self-service 1C tools — the onec_list_connections /
+					// onec_list_entities / onec_entity_data MCP tools. Same contract,
+					// and every route is a GET: the 1C connector has no write path,
+					// so there is no verb here that could change data.
+					if deps.Onec != nil {
+						r.Get("/me/onec/connections", deps.Onec.MyConnections)
+						r.Get("/me/onec/{connectionId}/entities", deps.Onec.MyEntities)
+						r.Get("/me/onec/{connectionId}/entities/{entity}/data", deps.Onec.MyEntityData)
+					}
+
 					// Agent self-service reads of a conversation by ID (any
 					// project, or global) — the read_conversation MCP tool's
 					// path when a user attaches a Conversation as chat context.
@@ -469,6 +580,17 @@ func New(deps Deps) http.Handler {
 					if deps.Conversation != nil {
 						r.With(require.ConversationByID("conversationId", iam.ActionConversationsRead)).Get("/me/conversations/{conversationId}", deps.Conversation.GetConversationForAgent)
 						r.With(require.ConversationByID("conversationId", iam.ActionConversationsRead)).Get("/me/conversations/{conversationId}/events", deps.Conversation.GetConversationEventsForAgent)
+
+						// Agent self-service file tools тАФ attach_conversation_file /
+						// list_conversation_attachments. Deliberately NOT behind
+						// require.ConversationByID(conversations:write): agents are not
+						// granted that action by default, and the only thing to
+						// authorize is the agent's own identity. The service fails
+						// closed unless the caller IS the agent this conversation runs
+						// as (its agent_id or its sandbox twin) тАФ see
+						// agentdom.Service.AuthorizeConversationArtifacts.
+						r.Post("/me/conversations/{conversationId}/attachments", deps.Conversation.AttachConversationFileForAgent)
+						r.Get("/me/conversations/{conversationId}/attachments", deps.Conversation.ListConversationAttachmentsForAgent)
 					}
 
 					// Global chat — chatting with a global agent from the home
@@ -492,12 +614,27 @@ func New(deps Deps) http.Handler {
 						r.Get("/conversations", deps.Conversation.ListGlobalConversations)
 						r.Get("/conversations/{conversationId}", deps.Conversation.GetGlobalConversation)
 						r.Get("/conversations/{conversationId}/events", deps.Conversation.GetGlobalConversationEvents)
+						// Conversation artifacts (phase 4.8) тАФ the files an agent
+						// produced for this chat. Read-only for the browser: files are
+						// uploaded by the agent-runner / MCP server through
+						// /agents/me/conversations/{conversationId}/attachments.
+						r.Get("/conversations/{conversationId}/attachments", deps.Conversation.ListGlobalConversationAttachments)
+						r.Get("/conversations/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetGlobalConversationAttachmentContent)
 						r.Post("/conversations/{conversationId}/stop", deps.Conversation.StopGlobalConversation)
 						r.Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
 						r.Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
 						r.Post("/conversations/{conversationId}/messages", deps.Conversation.SendGlobalConversationMessage)
 						r.Patch("/conversations/{conversationId}", deps.Conversation.UpdateGlobalConversation)
 						r.Delete("/conversations/{conversationId}", deps.Conversation.DeleteGlobalConversation)
+
+						// Workspace "Диалоги" — dialogs that live outside any project.
+						// Private to the caller by construction (project_id IS NULL,
+						// actor_account_id = caller), so they get the same ungated
+						// treatment as global chat above. Created here, then read and
+						// continued through the /agents/conversations/{id} routes —
+						// a dialog is just a conversation with source_channel 'chat'.
+						r.Get("/chat/dialogs", deps.Conversation.ListGlobalChatDialogs)
+						r.Post("/chat/dialogs", deps.Conversation.CreateGlobalChatDialog)
 					}
 				})
 			}
@@ -715,6 +852,7 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Post("/{automationId}/nodes", deps.Automation.AddAutomationNode)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Patch("/{automationId}/nodes/{nodeId}", deps.Automation.UpdateAutomationNode)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Delete("/{automationId}/nodes/{nodeId}", deps.Automation.RemoveAutomationNode)
+						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsRead)).Get("/{automationId}/nodes/{nodeId}/webhook-token", deps.Automation.GetWebhookToken)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Post("/{automationId}/nodes/{nodeId}/webhook-token", deps.Automation.GenerateWebhookToken)
 
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Post("/{automationId}/edges", deps.Automation.AddAutomationEdge)
@@ -725,6 +863,37 @@ func New(deps Deps) http.Handler {
 					})
 					r.With(require.Project(iam.ActionWorkflowsRead)).Get("/automation-dependency-map", deps.Automation.GetAutomationDependencyMap)
 					r.With(require.Project(iam.ActionWorkflowsRead)).Get("/automation-plugin-node-types", deps.Automation.ListPluginNodeTypes)
+				}
+
+				// Meetings use project-wide read access. Management actions use the
+				// dedicated meetings:write action; the service additionally restricts
+				// recording, ending and deletion to the meeting organizer.
+				if deps.Meeting != nil {
+					r.Route("/meetings", func(r chi.Router) {
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/capabilities", deps.Meeting.Capabilities)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/", deps.Meeting.List)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/", deps.Meeting.Create)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}", deps.Meeting.Get)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Patch("/{meetingId}", deps.Meeting.Update)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Delete("/{meetingId}", deps.Meeting.Delete)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/cancel", deps.Meeting.Cancel)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/participants", deps.Meeting.Participants)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/protocol-attachments", deps.Meeting.ProtocolAttachments)
+						r.With(require.Project(iam.ActionProjectsRead)).Post("/{meetingId}/join", deps.Meeting.Join)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/end", deps.Meeting.End)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/recording/start", deps.Meeting.StartRecording)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/recording/stop", deps.Meeting.StopRecording)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/transcript", deps.Meeting.Transcript)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/transcript/retry", deps.Meeting.RetryTranscription)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/protocol", deps.Meeting.Protocol)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Put("/{meetingId}/protocol", deps.Meeting.UpdateProtocol)
+						r.With(require.Project(iam.ActionMeetingsWrite), require.MeetingAttachTask()).Post("/{meetingId}/attach-to-task", deps.Meeting.AttachToTask)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/artifacts/{kind}/download-url", deps.Meeting.ArtifactDownloadURL)
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/invites", deps.Meeting.Invites)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/invites", deps.Meeting.CreateInvite)
+						r.With(require.Project(iam.ActionMeetingsWrite)).Delete("/{meetingId}/invites/{inviteId}", deps.Meeting.RevokeInvite)
+						r.With(require.Project(iam.ActionProjectsRead)).Post("/{meetingId}/invites/{inviteId}/respond", deps.Meeting.RespondToInvite)
+					})
 				}
 
 				// Sprints
@@ -951,6 +1120,30 @@ func New(deps Deps) http.Handler {
 						r.With(require.AgentUse(iam.ActionAgentsWrite)).Patch("/{agentId}/skills/{skillId}", deps.Agent.UpdateSkill)
 						r.With(require.AgentUse(iam.ActionAgentsWrite)).Delete("/{agentId}/skills/{skillId}", deps.Agent.DeleteSkill)
 
+						// Memories — the project scope of what the agent remembers.
+						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/memories", deps.Agent.ListMemories)
+						r.With(require.AgentUse(iam.ActionAgentsWrite)).Post("/{agentId}/memories", deps.Agent.AddMemory)
+						r.With(require.AgentUse(iam.ActionAgentsWrite)).Delete("/{agentId}/memories/{memoryId}", deps.Agent.DeleteMemory)
+
+						// Knowledge bases — the same binding set the global agent's
+						// settings edit; a base belongs to the workspace, not to the
+						// project the agent happens to live in.
+						if deps.Knowledge != nil {
+							r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/kb-bindings", deps.Knowledge.ListBindings)
+							r.With(require.AgentUse(iam.ActionAgentsWrite)).Put("/{agentId}/kb-bindings", deps.Knowledge.SetBindings)
+						}
+
+						// SQL connections — the project agent's half of the same
+						// workspace-level binding set.
+						if deps.SQLConn != nil {
+							r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/sql-bindings", deps.SQLConn.ListBindings)
+							r.With(require.AgentUse(iam.ActionAgentsWrite)).Put("/{agentId}/sql-bindings", deps.SQLConn.SetBindings)
+						}
+						if deps.Onec != nil {
+							r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/onec-bindings", deps.Onec.ListBindings)
+							r.With(require.AgentUse(iam.ActionAgentsWrite)).Put("/{agentId}/onec-bindings", deps.Onec.SetBindings)
+						}
+
 						// Environment variables
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/env-vars", deps.Agent.ListEnvVars)
 						r.With(require.AgentUse(iam.ActionAgentsWrite)).Post("/{agentId}/env-vars", deps.Agent.AddEnvVar)
@@ -1137,6 +1330,12 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionConversationsRead)).Get("/", deps.Conversation.ListConversations)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}", deps.Conversation.GetConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/events", deps.Conversation.ListConversationEvents)
+						// Conversation artifacts (phase 4.8) тАФ see the global-chat
+						// siblings above. Read access follows the transcript's own
+						// conversations:read rule; uploads only come from the agent
+						// side (/agents/me/conversations/{conversationId}/attachments).
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/attachments", deps.Conversation.ListConversationAttachments)
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetConversationAttachmentContent)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/stop", deps.Conversation.StopConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/pause", deps.Conversation.PauseConversation)
 						// Heartbeat deliberately stays Read: it's a passive
@@ -1157,6 +1356,14 @@ func New(deps Deps) http.Handler {
 							Patch("/{conversationId}", deps.Conversation.UpdateConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Delete("/{conversationId}", deps.Conversation.DeleteConversation)
 					})
+
+					// "Диалоги" — project-shared dialogs (source_channel 'chat'). Only
+					// listing and creation live here: a dialog is an ordinary
+					// conversation once it exists (project-shared audience), so its
+					// events, replies, rename, stop and delete all go through the
+					// /conversations routes above.
+					r.With(require.Project(iam.ActionConversationsRead)).Get("/chat/dialogs", deps.Conversation.ListChatDialogs)
+					r.With(require.Project(iam.ActionConversationsWrite), httpmw.RequireJSONContentType()).Post("/chat/dialogs", deps.Conversation.CreateChatDialog)
 				}
 			})
 
@@ -1166,6 +1373,95 @@ func New(deps Deps) http.Handler {
 					r.Use(httpmw.OptionalAuthn(deps.TokenManager, deps.APIKeyAuth))
 					r.Use(httpmw.RequireFreshPassword())
 					r.Get("/skills", deps.Skills.ListSkills)
+				})
+			}
+
+			// Workspace skill catalog — multi-file skills (a SKILL.md
+			// manifest plus scripts, templates and assets) that any agent
+			// can attach. Reading is workspace content any signed-in
+			// member can see; importing and deleting take the agents:write
+			// tier that already governs an agent's own skills.
+			if deps.SkillPackages != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					r.With(require.Global(iam.ActionAgentsRead)).Get("/skill-packages", deps.SkillPackages.List)
+					r.With(require.Global(iam.ActionAgentsRead)).Get("/skill-packages/{packageId}", deps.SkillPackages.Get)
+					r.With(require.Global(iam.ActionAgentsWrite)).Post("/skill-packages/upload", deps.SkillPackages.Upload)
+					r.With(require.Global(iam.ActionAgentsWrite), httpmw.RequireJSONContentType()).Post("/skill-packages/import", deps.SkillPackages.ImportGit)
+					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/skill-packages/{packageId}", deps.SkillPackages.Delete)
+				})
+			}
+
+			// Workspace knowledge bases (phase 4, task 4.5). Reading is open to
+			// any signed-in member: the agent settings screen draws its binding
+			// checkboxes from this list, and binding a base to an agent takes
+			// agents:write on that agent (see the kb-bindings routes). Writes
+			// — create, edit, delete, upload, re-process, mirror settings (task
+			// 4.6) — take settings:write, the same root-equivalent tier as the
+			// embedding provider, because a base is shared by every agent bound
+			// to it.
+			if deps.Knowledge != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					kbWrite := require.Global(iam.ActionSettingsWrite)
+					r.Get("/knowledge-bases", deps.Knowledge.List)
+					r.Get("/knowledge-bases/{kbId}", deps.Knowledge.Get)
+					r.Get("/knowledge-bases/{kbId}/documents", deps.Knowledge.ListDocuments)
+					r.With(kbWrite, httpmw.RequireJSONContentType()).Post("/knowledge-bases", deps.Knowledge.Create)
+					r.With(kbWrite, httpmw.RequireJSONContentType()).Patch("/knowledge-bases/{kbId}", deps.Knowledge.Update)
+					r.With(kbWrite).Delete("/knowledge-bases/{kbId}", deps.Knowledge.Delete)
+					r.With(kbWrite).Post("/knowledge-bases/{kbId}/documents", deps.Knowledge.UploadDocument)
+					r.With(kbWrite).Post("/knowledge-bases/{kbId}/documents/{docId}/reprocess", deps.Knowledge.ReprocessDocument)
+					r.With(kbWrite).Delete("/knowledge-bases/{kbId}/documents/{docId}", deps.Knowledge.DeleteDocument)
+					// Task 4.6: the mirror switch, a URL source, and the reconcile
+					// report. The report is admin-only like the rest of the
+					// writes: it counts rows removed across the whole workspace.
+					r.With(kbWrite, httpmw.RequireJSONContentType()).Put("/knowledge-bases/{kbId}/sync", deps.Knowledge.SaveSyncSettings)
+					r.With(kbWrite, httpmw.RequireJSONContentType()).Post("/knowledge-bases/{kbId}/sources", deps.Knowledge.AddSource)
+					r.With(kbWrite).Get("/knowledge-sync/report", deps.Knowledge.SyncReport)
+					r.With(kbWrite).Post("/knowledge-sync/reconcile", deps.Knowledge.RunReconcile)
+				})
+			}
+
+			// Workspace SQL data connectors (phase 5, task 5.1). Same shape as
+			// the knowledge bases above: reading is open to any signed-in member
+			// because the agent settings form draws its binding checkboxes from
+			// the list, binding takes agents:write on that agent, and every
+			// write — including the connection test, which opens an
+			// administrator-chosen address — takes settings:write.
+			if deps.SQLConn != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					sqlWrite := require.Global(iam.ActionSettingsWrite)
+					r.Get("/sql-connections", deps.SQLConn.List)
+					r.Get("/sql-connections/{connectionId}", deps.SQLConn.Get)
+					r.With(sqlWrite, httpmw.RequireJSONContentType()).Post("/sql-connections", deps.SQLConn.Create)
+					r.With(sqlWrite, httpmw.RequireJSONContentType()).Patch("/sql-connections/{connectionId}", deps.SQLConn.Update)
+					r.With(sqlWrite).Delete("/sql-connections/{connectionId}", deps.SQLConn.Delete)
+					r.With(sqlWrite).Post("/sql-connections/{connectionId}/test", deps.SQLConn.Test)
+				})
+			}
+
+			// Workspace 1C data connectors (phase 5, task 5.4). Same shape as
+			// the SQL block above: reading is open to any signed-in member
+			// because the agent settings form draws its binding checkboxes from
+			// the list, binding takes agents:write on that agent, and every write
+			// — including the connection test, which calls an administrator-
+			// chosen address — takes settings:write.
+			if deps.Onec != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					onecWrite := require.Global(iam.ActionSettingsWrite)
+					r.Get("/onec-connections", deps.Onec.List)
+					r.Get("/onec-connections/{connectionId}", deps.Onec.Get)
+					r.With(onecWrite, httpmw.RequireJSONContentType()).Post("/onec-connections", deps.Onec.Create)
+					r.With(onecWrite, httpmw.RequireJSONContentType()).Patch("/onec-connections/{connectionId}", deps.Onec.Update)
+					r.With(onecWrite).Delete("/onec-connections/{connectionId}", deps.Onec.Delete)
+					r.With(onecWrite).Post("/onec-connections/{connectionId}/test", deps.Onec.Test)
 				})
 			}
 

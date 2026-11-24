@@ -214,6 +214,30 @@
 		}
 	},
 	"agents": {
+		"artifacts": {
+			"diagramLabel": "Diagramme",
+			"diagramError": "Impossible de rendre le diagramme. Son code source est affiché.",
+			"rendering": "Rendu du diagramme…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "Aperçu HTML",
+			"preview": "Aperçu",
+			"download": "Télécharger",
+			"attachmentsTitle_one": "Fichier joint",
+			"attachmentsTitle_other": "Fichiers joints",
+			"imageAlt": "{{name}}",
+			"loading": "Chargement…",
+			"loadError": "Impossible de charger le fichier.",
+			"kind": {
+				"image": "Image",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "Texte",
+				"json": "JSON",
+				"office": "Document Office",
+				"file": "Fichier"
+			}
+		},
 		"createDialog": {
 			"title": "Créer un agent IA",
 			"step1Description": "Configurez l'identité de votre agent",
@@ -234,6 +258,9 @@
 			"agentTypeACPHint": "Délègue à une CLI de code que vous exécutez vous-même — Claude Code, Codex, Gemini CLI ou un serveur ACP personnalisé.",
 			"agentTypeProviderCLI": "CLI fournisseur",
 			"agentTypeProviderCLIHint": "Exécute Claude Code, Codex, Cursor ou Gemini CLI dans un environnement statique hébergé par Paca, contrôlé de la même façon qu'un agent LLM.",
+			"agentTypeChat": "Agent de chat rapide",
+			"agentTypeChatHint": "Répond dans une boucle de chat intégrée avec votre clé de modèle, vos outils MCP et vos skills — sans sandbox ni CLI local, la réponse démarre donc immédiatement.",
+			"chatTypeNotice": "Agent de chat : chaque tour s'exécute directement dans le backend de Paca avec votre modèle, vos serveurs MCP et vos skills. Aucun environnement ni Docker n'est attaché, et les fichiers ne sont pas accessibles pendant le tour.",
 			"agentTypeProviderCLIGlobalDisabledHint": "Disponible uniquement pour les agents de projet. Créez cet agent depuis la page Agents d'un projet.",
 			"modelSection": "Modèle",
 			"providerLabel": "Fournisseur",
@@ -363,6 +390,8 @@
 				"overview": "Aperçu",
 				"mcpServers": "Serveurs MCP",
 				"skills": "Compétences",
+				"memory": "Mémoire",
+				"knowledge": "Connaissances",
 				"envVars": "Environnement",
 				"globalRole": "Rôle global",
 				"activity": "Activité",
@@ -408,6 +437,8 @@
 				"customOption": "Personnalisé…",
 				"apiKeyUpdateLabel": "Mise à jour de la clé API",
 				"apiKeyUpdateHint": "(laisser vide pour conserver l'actuelle)",
+				"selfVerifyLabel": "Auto-vérification",
+				"selfVerifyHint": "Dans le bac à sable, l'agent vérifie sa réponse par une exécution réelle avant de répondre. Ne le désactivez que pour les agents dont les réponses n'ont pas besoin d'être vérifiées.",
 				"baseUrlLabel": "URL de base",
 				"gitCommitterIdentity": "Identité du committer Git",
 				"gitCommitterHint": "Nom et e-mail utilisés pour les commits effectués par cet agent.",
@@ -539,7 +570,124 @@
 				"system": {
 					"title": "Compétences système",
 					"description": "Fournies avec Paca et disponibles pour tous les agents. Elles ne peuvent pas être modifiées."
+				},
+				"upload": "Importer un skill",
+				"importGit": "Depuis Git",
+				"catalog": {
+					"title": "Catalogue de skills",
+					"description": "Des skills de l'espace de travail qui regroupent scripts, modèles et fichiers avec leurs instructions. Cochez-en un pour l'attacher à cet agent.",
+					"empty": "Le catalogue est vide. Importez un .zip ou un skill depuis Git.",
+					"meta_one": "{{count}} fichier · mis à jour le {{date}}",
+					"meta_other": "{{count}} fichiers · mis à jour le {{date}}",
+					"source": {
+						"builtin": "Intégré",
+						"uploaded": "Importé",
+						"git": "Git"
+					},
+					"chatLimit": "Un agent de chat ne reçoit que les instructions : les fichiers de ce skill ne peuvent être ni ouverts ni exécutés sans bac à sable."
+				},
+				"uploadDialog": {
+					"title": "Importer un skill",
+					"description": "Un skill est un dossier contenant SKILL.md (ses instructions) à côté de scripts, modèles ou fichiers de référence.",
+					"hint": "Importez un .zip dont la racine contient SKILL.md, ou choisissez le dossier du skill. Réimporter un skill du même nom le remplace.",
+					"pickZip": "Choisir un .zip",
+					"pickFolder": "Choisir un dossier",
+					"folderPicked_one": "{{count}} fichier sélectionné",
+					"folderPicked_other": "{{count}} fichiers sélectionnés",
+					"submit": "Importer"
+				},
+				"gitDialog": {
+					"title": "Importer un skill depuis Git",
+					"description": "Installez un skill directement depuis un dépôt public.",
+					"repositoryLabel": "URL du dépôt",
+					"pathLabel": "Chemin dans le dépôt",
+					"refLabel": "Branche, tag ou commit",
+					"hint": "Compatible GitHub, GitLab, Bitbucket et Codeberg via HTTPS. Laissez le chemin vide si SKILL.md est à la racine du dépôt ; réimporter remplace le skill du même nom.",
+					"submit": "Importer"
+				},
+				"importErrors": {
+					"manifestMissing": "SKILL.md introuvable. Placez le manifeste à la racine du skill et réessayez.",
+					"manifestInvalid": "SKILL.md est invalide : il faut un frontmatter YAML avec name et description.",
+					"tooLarge": "Ce skill est trop volumineux. Les limites sont de 8 MiB par fichier et 32 MiB par skill.",
+					"empty": "Rien à importer : l'envoi ou le chemin choisi ne contient aucun fichier.",
+					"unsupported": "Cette source est illisible. Importez un .zip ou un dossier, ou utilisez un dépôt https:// GitHub, GitLab, Bitbucket ou Codeberg.",
+					"fetchFailed": "Le dépôt n'a pas pu être téléchargé. Vérifiez l'URL, la branche et que le dépôt est public.",
+					"nameReserved": "Le nom du manifeste est réservé à l'échafaudage interne de Paca. Renommez le skill et réessayez.",
+					"failed": "L'importation a échoué. Réessayez."
 				}
+			},
+			"memory": {
+				"description": "Faits dont cet agent se souvient. Les plus pertinents pour votre message sont ajoutés au prompt de chaque réponse.",
+				"projectScopeHint": "Seuls les souvenirs appris dans ce projet sont affichés — ceux que l'agent rappelle ici.",
+				"globalScopeHint": "Voici les souvenirs que cet agent rappelle dans les conversations non liées à un projet.",
+				"count_one": "{{count}} souvenir",
+				"count_other": "{{count}} souvenirs",
+				"addMemory": "Ajouter un souvenir",
+				"added": "Ajouté le {{date}}",
+				"lastUsed": "Dernier rappel le {{date}}",
+				"forget": "Oublier",
+				"empty": {
+					"title": "Rien n'est encore mémorisé",
+					"description": "L'agent enregistre ses souvenirs lui-même avec son outil memory_save. Vous pouvez aussi en écrire un ici."
+				},
+				"addDialog": {
+					"title": "Ajouter un souvenir",
+					"description": "Un fait que l'agent doit emporter dans ses futures conversations. Il est ajouté comme connaissance de fond, pas comme instruction permanente.",
+					"contentLabel": "Souvenir",
+					"contentPlaceholder": "Les déploiements vers staging ont lieu le vendredi…",
+					"contentHint": "Jusqu'à {{max}} caractères.",
+					"cancel": "Annuler",
+					"save": "Enregistrer le souvenir",
+					"contentInvalid": "Un souvenir ne peut pas être vide et doit contenir au maximum {{max}} caractères.",
+					"saveFailed": "Échec de l'enregistrement du souvenir. Veuillez réessayer."
+				}
+			},
+			"knowledge": {
+				"title": "Connaissances et données",
+				"description": "Les bases de connaissances que cet agent peut interroger. Une base contient des documents importés que Paca découpe en fragments et retrouve par le sens.",
+				"manage": "Gérer les bases de connaissances",
+				"loading": "Chargement des bases de connaissances…",
+				"loadFailed": "Impossible de charger les bases de connaissances. Veuillez réessayer.",
+				"empty": {
+					"title": "Aucune base de connaissances",
+					"description": "Un administrateur de l'espace de travail importe des documents dans Réglages → Bases de connaissances. Dès qu'une base existe, vous pouvez la rattacher ici."
+				},
+				"counts_one": "{{count}} document · {{chunks}} fragments",
+				"counts_many": "{{count}} de documents · {{chunks}} fragments",
+				"counts_other": "{{count}} documents · {{chunks}} fragments",
+				"bindingNote": "Un agent n'interroge que les bases auxquelles il est rattaché. En mode automatique, Paca ajoute au prompt les fragments les plus pertinents ; l'agent peut aussi les rechercher lui-même avec son outil rag_search.",
+				"saveFailed": "Impossible d'enregistrer le rattachement. Veuillez réessayer."
+			},
+			"databases": {
+				"title": "Bases de données",
+				"description": "Connexions en lecture seule que cet agent peut interroger. Il peut lister les tables, lire les colonnes d'une table et exécuter un SELECT à la fois.",
+				"manage": "Gérer les connexions",
+				"loading": "Chargement des connexions…",
+				"loadFailed": "Impossible de charger les connexions. Réessayez.",
+				"empty": {
+					"title": "Aucune connexion pour l'instant",
+					"description": "Un administrateur de l'espace de travail les ajoute dans Paramètres → Bases de données. Dès qu'une connexion existe, vous pouvez la rattacher ici."
+				},
+				"saveFailed": "Le rattachement n'a pas pu être enregistré. Réessayez.",
+				"bindingNote": "Un agent n'atteint que les connexions qui lui sont rattachées. Tout ce qu'il lit passe par un garde-fou en lecture seule : une seule instruction, et uniquement SELECT, SHOW ou EXPLAIN.",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "Publications 1C",
+				"description": "Publications 1C que cet agent peut lire, en lecture seule. Il liste les entités des métadonnées de la publication et lit leurs lignes page par page.",
+				"manage": "Gérer les connexions 1C",
+				"loading": "Chargement des publications 1C…",
+				"loadFailed": "Impossible de charger les publications 1C. Réessayez.",
+				"empty": {
+					"title": "Aucune publication 1C pour l'instant",
+					"description": "Un administrateur de l'espace de travail les ajoute dans Paramètres → Bases de données. Dès qu'une existe, vous pouvez l'associer ici."
+				},
+				"saveFailed": "Impossible d'enregistrer l'association. Réessayez.",
+				"bindingNote": "Un agent n'atteint que les publications qui lui sont associées. Le connecteur n'émet que des requêtes OData GET : rien ne peut être écrit dans 1C."
 			},
 			"activity": {
 				"commented": "a commenté",
@@ -675,6 +823,10 @@
 			"assistantWorkingAriaLabel": "L'agent travaille",
 			"environmentInitializing": "Configuration de votre environnement…",
 			"thinking": "Réflexion en cours…",
+			"codeInterpreterToggle": "Bac à sable",
+			"codeInterpreterHint": "Les réponses sont exécutées et vérifiées par du code",
+			"codeInterpreterBanner": "Bac à sable : les réponses sont exécutées et vérifiées par du code",
+			"sandboxStarting": "Démarrage du bac à sable…",
 			"copy": "Copier",
 			"refresh": "Actualiser",
 			"more": "Plus",
@@ -682,6 +834,8 @@
 			"previous": "Précédent",
 			"next": "Suivant",
 			"exportAsMarkdown": "Exporter en Markdown",
+			"requestPlan": "Demander un plan",
+			"requestPlanDirective": "Travaille en mode plan : donne d'abord un plan numéroté des étapes, puis exécute-les une par une dans le sandbox, vérifie le résultat et joins les fichiers produits.",
 			"scrollToBottom": "Faire défiler vers le bas",
 			"cancel": "Annuler",
 			"update": "Mettre à jour",
@@ -689,6 +843,17 @@
 			"reasoningWithDuration": "Raisonnement ({{duration}} s)",
 			"toolCallCount_one": "{{count}} appel d'outil",
 			"toolCallCount_other": "{{count}} appels d'outils",
+			"sources": {
+				"title_one": "Source ({{count}})",
+				"title_many": "Sources ({{count}})",
+				"title_other": "Sources ({{count}})",
+				"citation": "Source {{index}}",
+				"preview": "Aperçu de {{name}}",
+				"previewDescription": "{{kb}} · fragment {{chunk}}",
+				"score": "Pertinence {{percent}} %",
+				"openOriginal": "Ouvrir l'original",
+				"close": "Fermer"
+			},
 			"usedTool": "Outil utilisé",
 			"cancelledTool": "Outil annulé",
 			"resultLabel": "Résultat :",
@@ -2176,12 +2341,25 @@
 		"back": "Retour",
 		"title": "Conversations",
 		"triggerChat": "Discussion",
+		"sandboxChip": "en bac à sable",
 		"triggerWriteDescription": "Rédaction de description",
 		"triggerTask": "Tâche",
 		"triggerAutomation": "Automatisation",
 		"usageTitle": "{{tokens}} jetons · {{cost}}",
 		"prOpened": "PR ouverte",
 		"moreActions": "Plus d'actions",
+		"tabs": {
+			"label": "Liste des conversations",
+			"dialogs": "Dialogues",
+			"runs": "Exécutions"
+		},
+		"dialogs": {
+			"new": "Nouveau dialogue",
+			"empty": {
+				"title": "Pas encore de dialogues",
+				"description": "Posez une question à un agent pour en démarrer un : chaque dialogue reste dans cette liste avec tout son historique."
+			}
+		},
 		"rename": {
 			"menuLabel": "Renommer",
 			"dialogTitle": "Renommer la conversation",
@@ -2650,6 +2828,9 @@
 				"tokenShownOnceWarning": "Copiez ce jeton maintenant — il ne sera plus jamais affiché.",
 				"copy": "Copier",
 				"copied": "Copié",
+				"webhookTokenHeaderHint": "Envoyez ce jeton dans l’en-tête X-Webhook-Token lors de l’appel au webhook.",
+				"tokenSavedHint": "Jeton enregistré. Pour des raisons de sécurité, le jeton complet n’est affiché qu’une seule fois ; régénérez-le si vous n’en avez plus de copie.",
+				"loadingToken": "Chargement du jeton enregistré…",
 				"noTokenYet": "Aucun jeton généré pour l'instant",
 				"fieldLabel": "Champ à surveiller",
 				"fieldPlaceholder": "Choisir un champ…",

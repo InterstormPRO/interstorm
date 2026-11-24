@@ -29,6 +29,12 @@ describe("resolveAvatarSrc", () => {
 			}),
 		).toBe("/provider-logos/openai.svg");
 		expect(
+			resolveAvatarSrc("agent", null, {
+				agentType: "llm",
+				llmProvider: "Interstorm",
+			}),
+		).toBe("/provider-logos/interstorm.svg");
+		expect(
 			resolveAvatarSrc("agent", undefined, {
 				agentType: "acp",
 				acpProvider: "claude-code",

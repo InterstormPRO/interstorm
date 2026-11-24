@@ -13,6 +13,7 @@ import (
 
 	"github.com/Paca-AI/api/internal/apierr"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
@@ -69,9 +70,17 @@ func parseCreatedBeforeBound(raw string) (*time.Time, bool) {
 
 // ConversationHandler handles agent conversation endpoints.
 type ConversationHandler struct {
-	svc        agentdom.Service
-	memberRepo projectdom.MemberRepository
-	listScoper ListScoper
+	svc           agentdom.Service
+	memberRepo    projectdom.MemberRepository
+	listScoper    ListScoper
+	attachmentSvc attachmentdom.Service
+}
+
+// WithAttachmentService attaches the attachment service backing conversation
+// artifacts (phase 4.8). See conversation_attachment_handler.go.
+func (h *ConversationHandler) WithAttachmentService(svc attachmentdom.Service) *ConversationHandler {
+	h.attachmentSvc = svc
+	return h
 }
 
 // WithConversationListScoper limits the project's conversation list to the
@@ -203,6 +212,10 @@ func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.R
 	}
 	filter.ProjectID = &projectID
 	filter.ViewerMemberID = &memberID
+	// This is the legacy Conversations screen: "Диалоги" (source_channel
+	// 'chat') have their own ListChatDialogs endpoint and must not appear
+	// here a second time.
+	filter.ExcludeSourceChannels = []string{agentdom.SourceChannelChat}
 
 	ctx, err := scopedContext(r, h.listScoper, iam.ActionConversationsRead, projectID, "conversation")
 	if err != nil {
@@ -231,6 +244,10 @@ func (h *ConversationHandler) ListGlobalConversations(w http.ResponseWriter, r *
 		presenter.Error(w, r, err)
 		return
 	}
+	// Legacy global Conversations screen — workspace dialogs (source_channel
+	// 'chat', also project-less and actor-scoped) are listed by
+	// ListGlobalChatDialogs instead.
+	filter.ExcludeSourceChannels = []string{agentdom.SourceChannelChat}
 
 	convs, hasMore, err := h.svc.ListGlobalConversations(r.Context(), accountID, filter, pageSize)
 	if err != nil {
@@ -269,25 +286,35 @@ func (h *ConversationHandler) GetConversation(w http.ResponseWriter, r *http.Req
 // same pattern as agentdom.MaxContextItemTitleLength.
 const MaxConversationTitleLength = 200
 
-// parseConversationTitle decodes and validates the shared PATCH body for
-// UpdateConversation/UpdateGlobalConversation. Counts runes, not bytes —
-// len(title) would count a multi-byte UTF-8 character (any CJK or
-// Cyrillic title, for instance) as 2-3 "characters" against the same limit
-// the error message reports, rejecting a title well under 200 actual
-// characters.
-func parseConversationTitle(r *http.Request) (string, error) {
+// parseConversationPatch decodes and validates the shared PATCH body for
+// UpdateConversation/UpdateGlobalConversation: an optional rename and an
+// optional Code Interpreter toggle, applied independently so one PATCH never
+// has to carry a title just to flip the mode. Both being absent is rejected
+// rather than silently accepted — an empty patch is a client bug, not a
+// no-op the server should paper over. Title is trimmed and length-checked
+// counting runes, not bytes — len(title) would count a multi-byte UTF-8
+// character (any CJK or Cyrillic title, for instance) as 2-3 "characters"
+// against the same limit the error message reports, rejecting a title well
+// under 200 actual characters.
+func parseConversationPatch(r *http.Request) (title *string, codeInterpreter *bool, err error) {
 	var req dto.UpdateConversationTitleRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		return "", apierr.New(apierr.CodeBadRequest, "invalid request body")
+		return nil, nil, apierr.New(apierr.CodeBadRequest, "invalid request body")
 	}
-	title := strings.TrimSpace(req.Title)
-	if title == "" {
-		return "", apierr.New(apierr.CodeBadRequest, "title is required")
+	if req.Title == nil && req.CodeInterpreter == nil {
+		return nil, nil, apierr.New(apierr.CodeBadRequest, "title or code_interpreter is required")
 	}
-	if utf8.RuneCountInString(title) > MaxConversationTitleLength {
-		return "", apierr.New(apierr.CodeBadRequest, "title exceeds "+strconv.Itoa(MaxConversationTitleLength)+" characters")
+	if req.Title != nil {
+		t := strings.TrimSpace(*req.Title)
+		if t == "" {
+			return nil, nil, apierr.New(apierr.CodeBadRequest, "title is required")
+		}
+		if utf8.RuneCountInString(t) > MaxConversationTitleLength {
+			return nil, nil, apierr.New(apierr.CodeBadRequest, "title exceeds "+strconv.Itoa(MaxConversationTitleLength)+" characters")
+		}
+		req.Title = &t
 	}
-	return title, nil
+	return req.Title, req.CodeInterpreter, nil
 }
 
 // UpdateConversation handles PATCH /projects/:projectId/conversations/:conversationId.
@@ -302,7 +329,7 @@ func (h *ConversationHandler) UpdateConversation(w http.ResponseWriter, r *http.
 		presenter.Error(w, r, err)
 		return
 	}
-	title, err := parseConversationTitle(r)
+	title, codeInterpreter, err := parseConversationPatch(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -312,10 +339,21 @@ func (h *ConversationHandler) UpdateConversation(w http.ResponseWriter, r *http.
 		presenter.Error(w, r, err)
 		return
 	}
-	conv, err := h.svc.UpdateConversationTitle(r.Context(), projectID, convID, memberID, title)
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
+	// Title and chat mode are independent single-purpose writes; the
+	// chat-mode call runs last so the conversation it returns already
+	// reflects both.
+	var conv *agentdom.AgentConversation
+	if title != nil {
+		if conv, err = h.svc.UpdateConversationTitle(r.Context(), projectID, convID, memberID, *title); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+	}
+	if codeInterpreter != nil {
+		if conv, err = h.svc.UpdateConversationChatMode(r.Context(), projectID, convID, memberID, *codeInterpreter); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
 	}
 	presenter.OK(w, r, dto.ConversationFromEntity(conv))
 }
@@ -657,7 +695,7 @@ func (h *ConversationHandler) UpdateGlobalConversation(w http.ResponseWriter, r 
 		presenter.Error(w, r, err)
 		return
 	}
-	title, err := parseConversationTitle(r)
+	title, codeInterpreter, err := parseConversationPatch(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -667,10 +705,20 @@ func (h *ConversationHandler) UpdateGlobalConversation(w http.ResponseWriter, r 
 		presenter.Error(w, r, err)
 		return
 	}
-	conv, err := h.svc.UpdateGlobalConversationTitle(r.Context(), convID, accountID, title)
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
+	// See UpdateConversation's identical block for why these are separate
+	// writes with chat mode last.
+	var conv *agentdom.AgentConversation
+	if title != nil {
+		if conv, err = h.svc.UpdateGlobalConversationTitle(r.Context(), convID, accountID, *title); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+	}
+	if codeInterpreter != nil {
+		if conv, err = h.svc.UpdateGlobalConversationChatMode(r.Context(), convID, accountID, *codeInterpreter); err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
 	}
 	presenter.OK(w, r, dto.ConversationFromEntity(conv))
 }
@@ -811,4 +859,143 @@ func (h *ConversationHandler) SendGlobalConversationMessage(w http.ResponseWrite
 		return
 	}
 	presenter.OK(w, r, map[string]any{"message": "message sent"})
+}
+
+// --- Chat dialogs ("Диалоги") --------------------------------------------
+//
+// Dialogs are ordinary conversations with source_channel = 'chat' — once one
+// exists, everything else about it (events, replies, rename, stop, delete,
+// heartbeat) reuses the project/global conversation routes above. Only
+// listing and creation differ, because a dialog is not backed by an
+// agent_chat_sessions row: a project dialog is shared with the whole team,
+// a workspace dialog is private to its creator.
+
+// ListChatDialogs handles GET /projects/:projectId/chat/dialogs — the
+// project's shared dialogs, newest first. It is ListConversations with the
+// source_channel pinned to 'chat' rather than excluded.
+func (h *ConversationHandler) ListChatDialogs(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	filter, pageSize, err := parseConversationListQuery(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	filter.ProjectID = &projectID
+	filter.ViewerMemberID = &memberID
+	filter.SourceChannels = []string{agentdom.SourceChannelChat}
+
+	ctx, err := scopedContext(r, h.listScoper, iam.ActionConversationsRead, projectID, "conversation")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convs, hasMore, err := h.svc.ListConversations(ctx, filter, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	writeConversationListResponse(w, r, convs, hasMore, pageSize)
+}
+
+// ListGlobalChatDialogs handles GET /agents/chat/dialogs — the caller's own
+// workspace dialogs (project-less and actor-scoped, same way
+// ListGlobalConversations scopes global chat).
+func (h *ConversationHandler) ListGlobalChatDialogs(w http.ResponseWriter, r *http.Request) {
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	filter, pageSize, err := parseConversationListQuery(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	filter.SourceChannels = []string{agentdom.SourceChannelChat}
+
+	convs, hasMore, err := h.svc.ListGlobalConversations(r.Context(), accountID, filter, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	writeConversationListResponse(w, r, convs, hasMore, pageSize)
+}
+
+// decodeChatDialogRequest decodes and validates the shared POST body for
+// CreateChatDialog/CreateGlobalChatDialog. The message is trimmed before the
+// emptiness check so a body of only whitespace is rejected here rather than
+// starting a dialog with an empty opening turn.
+func decodeChatDialogRequest(r *http.Request) (dto.CreateChatDialogRequest, error) {
+	var req dto.CreateChatDialogRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return req, apierr.New(apierr.CodeBadRequest, "invalid request body")
+	}
+	if req.AgentID == uuid.Nil {
+		return req, apierr.New(apierr.CodeBadRequest, "agent_id is required")
+	}
+	req.Message = strings.TrimSpace(req.Message)
+	if req.Message == "" {
+		return req, apierr.New(apierr.CodeBadRequest, "message is required")
+	}
+	req.Title = strings.TrimSpace(req.Title)
+	if utf8.RuneCountInString(req.Title) > MaxConversationTitleLength {
+		return req, apierr.New(apierr.CodeBadRequest, "title exceeds "+strconv.Itoa(MaxConversationTitleLength)+" characters")
+	}
+	return req, nil
+}
+
+// CreateChatDialog handles POST /projects/:projectId/chat/dialogs — starts a
+// dialog shared with the whole project team.
+func (h *ConversationHandler) CreateChatDialog(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	req, err := decodeChatDialogRequest(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	conv, err := h.svc.CreateChatDialog(r.Context(), projectID, req.AgentID, memberID, req.Title, req.Message, req.ContextItems, req.CodeInterpreter, req.OnBusy)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.ConversationFromEntity(conv))
+}
+
+// CreateGlobalChatDialog handles POST /agents/chat/dialogs — starts a
+// workspace dialog, private to the caller.
+func (h *ConversationHandler) CreateGlobalChatDialog(w http.ResponseWriter, r *http.Request) {
+	req, err := decodeChatDialogRequest(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	conv, err := h.svc.CreateGlobalChatDialog(r.Context(), req.AgentID, accountID, req.Title, req.Message, req.ContextItems, req.CodeInterpreter, req.OnBusy)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.ConversationFromEntity(conv))
 }

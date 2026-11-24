@@ -5,6 +5,7 @@ import {
 	CheckIcon,
 	CopyIcon,
 	DownloadIcon,
+	ListChecksIcon,
 	MoreHorizontalIcon,
 	SquareIcon,
 } from "lucide-react";
@@ -20,6 +21,7 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { AttachmentCards } from "@/components/chat/attachment-cards";
 import { ChatProvider } from "@/components/chat/chat-context";
 import {
 	ContextInjectionRow,
@@ -27,6 +29,7 @@ import {
 } from "@/components/chat/context-injection";
 import { MarkdownText } from "@/components/chat/markdown-text";
 import { ReasoningGroup } from "@/components/chat/reasoning";
+import { SourcesBlock, SourcesProvider } from "@/components/chat/sources";
 import { ToolFallback } from "@/components/chat/tool-fallback";
 import { ToolGroup } from "@/components/chat/tool-group";
 import { TooltipIconButton } from "@/components/chat/tooltip-icon-button";
@@ -65,6 +68,8 @@ import {
 	isAskQuestionTool,
 	parseAskQuestionFromCall,
 } from "@/lib/ask-question";
+import { parseChatAttachments } from "@/lib/chat-attachments";
+import { linkCitations, parseChatSources } from "@/lib/chat-sources";
 import { copyToClipboard } from "@/lib/clipboard";
 import {
 	composerDraftKey,
@@ -100,6 +105,9 @@ export type ThreadProps = {
 	viewportHeader?: ReactNode | undefined;
 	/** Rendered inside the viewport, below the messages. */
 	viewportOverlay?: ReactNode | undefined;
+	/** Rendered above the composer's input, inside the composer column — e.g.
+	 * the Code Interpreter "answers are executed and verified" strip. */
+	composerBanner?: ReactNode | undefined;
 	/**
 	 * "bottom" gives classic chat behaviour: opens on the newest message and
 	 * stays pinned there while the reader is at the bottom. "top" anchors each
@@ -113,6 +121,12 @@ export type ThreadProps = {
 	 * (the more conservative reading).
 	 */
 	environmentReady?: boolean | undefined;
+	/**
+	 * Overrides the empty-message working indicator's wording outright (e.g.
+	 * "raising the sandbox…" for a Code Interpreter turn). Ignored once the
+	 * message has any content.
+	 */
+	pendingLabel?: string | undefined;
 };
 
 export const Thread: FC<ThreadProps> = ({
@@ -125,8 +139,10 @@ export const Thread: FC<ThreadProps> = ({
 	components,
 	viewportHeader,
 	viewportOverlay,
+	composerBanner,
 	turnAnchor = "top",
 	environmentReady = false,
+	pendingLabel,
 }) => {
 	const { Welcome = ThreadWelcome, ComposerStart } = components ?? {};
 	const isEmpty = messages.length === 0;
@@ -180,6 +196,7 @@ export const Thread: FC<ThreadProps> = ({
 												message={message}
 												isLast={index === messages.length - 1}
 												environmentReady={environmentReady}
+												pendingLabel={pendingLabel}
 											/>
 										)}
 									</MessageScrollerItem>
@@ -190,6 +207,7 @@ export const Thread: FC<ThreadProps> = ({
 											message={PENDING_MESSAGE}
 											isLast
 											environmentReady={environmentReady}
+											pendingLabel={pendingLabel}
 										/>
 									</MessageScrollerItem>
 								)}
@@ -211,6 +229,7 @@ export const Thread: FC<ThreadProps> = ({
 								onSend={onSend}
 								onCancel={onCancel}
 								ComposerStart={ComposerStart}
+								banner={composerBanner}
 							/>
 						</div>
 					)}
@@ -329,12 +348,27 @@ const Composer: FC<{
 	onSend: (text: string) => Promise<void> | void;
 	onCancel: (() => Promise<void> | void) | undefined;
 	ComposerStart: ComponentType | undefined;
-}> = ({ isRunning, sendDisabled, onSend, onCancel, ComposerStart }) => {
+	banner: ReactNode;
+}> = ({ isRunning, sendDisabled, onSend, onCancel, ComposerStart, banner }) => {
 	const { t } = useTranslation("projects");
 	const [text, setText] = useState("");
+	const textareaRef = useRef<HTMLTextAreaElement>(null);
 	useComposerDraft(text, setText);
 
 	const canSend = text.trim().length > 0 && !sendDisabled;
+
+	// "Request a plan" is a directive, not an API call (phase 4.8): it appends
+	// the artifact-builder instruction to whatever the reader already typed, so
+	// the request reaches the model as their own message. See the bundled
+	// `artifact-builder` skill in services/api's bundledskills.
+	const insertPlanDirective = useCallback(() => {
+		const directive = t("agents.thread.requestPlanDirective");
+		setText((current) => {
+			const trimmed = current.trimEnd();
+			return trimmed ? `${trimmed}\n\n${directive}` : directive;
+		});
+		textareaRef.current?.focus();
+	}, [t]);
 
 	const submit = useCallback(() => {
 		const value = text.trim();
@@ -356,8 +390,10 @@ const Composer: FC<{
 	return (
 		<div className="flex w-full flex-col gap-2">
 			<ContextInjectionRow />
+			{banner}
 			<InputGroup className="rounded-xl bg-muted/30 shadow-sm dark:bg-muted/30">
 				<InputGroupTextarea
+					ref={textareaRef}
 					value={text}
 					onChange={(e) => setText(e.target.value)}
 					onKeyDown={onKeyDown}
@@ -370,7 +406,22 @@ const Composer: FC<{
 					enterKeyHint="send"
 				/>
 				<InputGroupAddon align="block-end" className="justify-between">
-					{ComposerStart ? <ComposerStart /> : <div />}
+					<div className="flex min-w-0 items-center gap-1">
+						{ComposerStart ? <ComposerStart /> : null}
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							className="text-muted-foreground"
+							onClick={insertPlanDirective}
+							aria-label={t("agents.thread.requestPlan")}
+						>
+							<ListChecksIcon />
+							<span className="hidden sm:inline">
+								{t("agents.thread.requestPlan")}
+							</span>
+						</Button>
+					</div>
 					{isRunning ? (
 						<Button
 							type="button"
@@ -506,7 +557,8 @@ const AssistantMessage: FC<{
 	message: ChatMessage;
 	isLast: boolean;
 	environmentReady: boolean;
-}> = ({ message, isLast, environmentReady }) => {
+	pendingLabel: string | undefined;
+}> = ({ message, isLast, environmentReady, pendingLabel }) => {
 	const { t } = useTranslation("projects");
 	const running = message.status === "running";
 	const blocks = useMemo(
@@ -515,6 +567,22 @@ const AssistantMessage: FC<{
 	);
 	const hasNoParts = message.content.length === 0;
 	const text = messageText(message);
+	// Passages an auto-mode knowledge search gave this turn (see the
+	// agent-runner's rag_sources event), numbered exactly as the reply's [n]
+	// markers are — see linkCitations below.
+	const sources = useMemo(
+		() => parseChatSources(message.metadata?.custom?.sources),
+		[message.metadata],
+	);
+	const citationIndices = useMemo(
+		() => new Set(sources.map((s) => s.index)),
+		[sources],
+	);
+	// Files this turn produced (phase 4.8), carried by its "attachment" events.
+	const attachments = useMemo(
+		() => parseChatAttachments(message.metadata?.custom?.attachments),
+		[message.metadata],
+	);
 
 	return (
 		<Message
@@ -522,69 +590,79 @@ const AssistantMessage: FC<{
 			className="fade-in slide-in-from-bottom-1 animate-in duration-150"
 		>
 			<MessageContent className="px-2 leading-relaxed">
-				{blocks.map((block) => {
-					switch (block.kind) {
-						case "text":
-							return <MarkdownText key={block.key} text={block.text} />;
-						case "reasoning":
-							return (
-								<ReasoningGroup
-									key={block.key}
-									texts={block.texts}
-									streaming={block.streaming}
-								/>
-							);
-						case "ask":
-							return (
-								<ToolFallback
-									key={block.key}
-									part={block.part}
-									status={toolCallStatus(block.part, running)}
-									isLastMessage={isLast}
-								/>
-							);
-						case "tools":
-							return (
-								<ToolGroup
-									key={block.key}
-									count={block.parts.length}
-									active={block.running}
-								>
-									{block.parts.map((part) => (
-										<ToolFallback
-											key={part.toolCallId}
-											part={part}
-											status={toolCallStatus(part, running)}
-											isLastMessage={isLast}
-										/>
-									))}
-								</ToolGroup>
-							);
-						default:
-							return null;
-					}
-				})}
-				{running &&
-					(hasNoParts ? (
-						<span
-							role="status"
-							className="inline-flex animate-pulse items-center gap-2 text-muted-foreground"
-						>
-							<Spinner aria-hidden="true" className="size-3.5" />
-							{environmentReady
-								? t("agents.thread.thinking")
-								: t("agents.thread.environmentInitializing")}
-						</span>
-					) : (
-						<span
-							role="status"
-							className="animate-pulse font-sans"
-							aria-label={t("agents.thread.assistantWorkingAriaLabel")}
-						>
-							{"●"}
-						</span>
-					))}
-				{!running && text && <AssistantActions text={text} isLast={isLast} />}
+				<SourcesProvider sources={sources}>
+					{blocks.map((block) => {
+						switch (block.kind) {
+							case "text":
+								return (
+									<MarkdownText
+										key={block.key}
+										text={linkCitations(block.text, citationIndices)}
+									/>
+								);
+							case "reasoning":
+								return (
+									<ReasoningGroup
+										key={block.key}
+										texts={block.texts}
+										streaming={block.streaming}
+									/>
+								);
+							case "ask":
+								return (
+									<ToolFallback
+										key={block.key}
+										part={block.part}
+										status={toolCallStatus(block.part, running)}
+										isLastMessage={isLast}
+									/>
+								);
+							case "tools":
+								return (
+									<ToolGroup
+										key={block.key}
+										count={block.parts.length}
+										active={block.running}
+									>
+										{block.parts.map((part) => (
+											<ToolFallback
+												key={part.toolCallId}
+												part={part}
+												status={toolCallStatus(part, running)}
+												isLastMessage={isLast}
+											/>
+										))}
+									</ToolGroup>
+								);
+							default:
+								return null;
+						}
+					})}
+					{running &&
+						(hasNoParts ? (
+							<span
+								role="status"
+								className="inline-flex animate-pulse items-center gap-2 text-muted-foreground"
+							>
+								<Spinner aria-hidden="true" className="size-3.5" />
+								{pendingLabel ??
+									(environmentReady
+										? t("agents.thread.thinking")
+										: t("agents.thread.environmentInitializing"))}
+							</span>
+						) : (
+							<span
+								role="status"
+								className="animate-pulse font-sans"
+								aria-label={t("agents.thread.assistantWorkingAriaLabel")}
+							>
+								{"●"}
+							</span>
+						))}
+					{!running && text && <AssistantActions text={text} isLast={isLast} />}
+					<SourcesBlock sources={sources} />
+					<AttachmentCards attachments={attachments} />
+				</SourcesProvider>
 			</MessageContent>
 		</Message>
 	);

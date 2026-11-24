@@ -187,6 +187,63 @@ export const ApiErrorCode = {
 	// separator) — see agent-detail.tsx's AddSkillDialog.
 	AgentSkillNameReserved: "AGENT_SKILL_NAME_RESERVED",
 	AgentSkillNameInvalid: "AGENT_SKILL_NAME_INVALID",
+	// Sent from AddSkill when the agent already has a skill attached from
+	// the same catalog package — see agent-detail.tsx's SkillsTab catalog
+	// checkboxes.
+	AgentSkillAlreadyAttached: "AGENT_SKILL_ALREADY_ATTACHED",
+	// Sent from the workspace skill catalog: an upload or Git import whose
+	// SKILL.md is missing or malformed, or that is empty, too large, or
+	// came from a source the API cannot read — see agent-detail.tsx's
+	// SkillCatalogImportDialog and SkillCatalogUploadDialog.
+	SkillPackageNotFound: "SKILL_PACKAGE_NOT_FOUND",
+	SkillPackageManifestInvalid: "SKILL_PACKAGE_MANIFEST_INVALID",
+	SkillPackageManifestMissing: "SKILL_PACKAGE_MANIFEST_MISSING",
+	SkillPackageTooLarge: "SKILL_PACKAGE_TOO_LARGE",
+	SkillPackageSourceUnsupported: "SKILL_PACKAGE_SOURCE_UNSUPPORTED",
+	SkillPackageFetchFailed: "SKILL_PACKAGE_FETCH_FAILED",
+	SkillPackageNameReserved: "SKILL_PACKAGE_NAME_RESERVED",
+	SkillPackageEmpty: "SKILL_PACKAGE_EMPTY",
+	// Sent by the workspace knowledge-base API: a missing base or document,
+	// a duplicate name, an upload the ingestion pipeline rejected, or a
+	// deployment without kb-db configured (see admin settings' Knowledge
+	// section and the agent settings' knowledge tab).
+	KnowledgeNotFound: "KNOWLEDGE_NOT_FOUND",
+	KnowledgeNameTaken: "KNOWLEDGE_NAME_TAKEN",
+	KnowledgeDisabled: "KNOWLEDGE_DISABLED",
+	KnowledgeDocumentDuplicate: "KNOWLEDGE_DOCUMENT_DUPLICATE",
+	KnowledgeFileTooLarge: "KNOWLEDGE_FILE_TOO_LARGE",
+	KnowledgeFileUnsupported: "KNOWLEDGE_FILE_UNSUPPORTED",
+	KnowledgeFileEmpty: "KNOWLEDGE_FILE_EMPTY",
+	// A web source (task 4.6): the page could not be fetched, or it is larger
+	// than the fetcher accepts.
+	KnowledgeSourceUnreachable: "KNOWLEDGE_SOURCE_UNREACHABLE",
+	KnowledgeSourceTooLarge: "KNOWLEDGE_SOURCE_TOO_LARGE",
+	// Sent by the workspace SQL data connectors: a missing connection, a
+	// duplicate name, settings the API's domain refuses (an empty host,
+	// database or username, a port outside 1-65535, an unknown engine), a
+	// stored password that cannot be decrypted with the current key — the
+	// admin has to type it again — or a binding naming a connection that no
+	// longer exists (see admin settings' Connections section and the agent
+	// settings' databases block).
+	SqlConnectionNotFound: "SQL_CONNECTION_NOT_FOUND",
+	SqlConnectionNameTaken: "SQL_CONNECTION_NAME_TAKEN",
+	SqlConnectionInvalid: "SQL_CONNECTION_INVALID",
+	SqlConnectionPasswordUnreadable: "SQL_CONNECTION_PASSWORD_UNREADABLE",
+	SqlUnknownConnection: "SQL_UNKNOWN_CONNECTION",
+	// Sent by the workspace 1C data connectors: a missing publication, a
+	// duplicate name, settings the API's domain refuses (an empty name, a URL
+	// that is not http(s), an empty user, a database label past its limit), a
+	// stored password that cannot be decrypted with the current key — the
+	// admin has to type it again — an entity set the publication's metadata
+	// does not list, or a publication that did not answer at all (see admin
+	// settings' Connections section and the agent settings' 1C block).
+	OnecConnectionNotFound: "ONEC_CONNECTION_NOT_FOUND",
+	OnecConnectionNameTaken: "ONEC_CONNECTION_NAME_TAKEN",
+	OnecConnectionInvalid: "ONEC_CONNECTION_INVALID",
+	OnecConnectionPasswordUnreadable: "ONEC_CONNECTION_PASSWORD_UNREADABLE",
+	OnecUnknownConnection: "ONEC_UNKNOWN_CONNECTION",
+	OnecEntityUnknown: "ONEC_ENTITY_UNKNOWN",
+	OnecRequestFailed: "ONEC_REQUEST_FAILED",
 	// Sent from AddEnvVar when the key is already set on this agent, or
 	// collides with a name reserved for the sandbox itself — see
 	// agent-detail.tsx's AddEnvVarDialog.
@@ -222,6 +279,11 @@ export const ApiErrorCode = {
 	// agent-busy-dialog.tsx/useAgentBusyPrompt only ever sends one of those
 	// three values.
 	AgentOnBusyInvalid: "AGENT_ON_BUSY_INVALID",
+	// Sent from POST .../memories when the content is empty or over 4000
+	// characters, or from a delete whose memory belongs to another agent —
+	// see agent-detail.tsx's MemoryTab.
+	AgentMemoryContentInvalid: "AGENT_MEMORY_CONTENT_INVALID",
+	AgentMemoryNotFound: "AGENT_MEMORY_NOT_FOUND",
 	// Sent instead of dispatching a chat turn when the agent itself is
 	// access_mode=restricted and the caller holds no grant for it. See
 	// conversation-to-thread-messages.ts's chatSessionAccessDeniedKey.

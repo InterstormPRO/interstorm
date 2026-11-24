@@ -3,6 +3,7 @@ package agentdom
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -45,7 +46,7 @@ type Agent struct {
 	// when no avatar has been uploaded. See attachmentdom.AvatarService.
 	AvatarKey       *string
 	AvatarThumbKey  *string
-	AgentType       string // llm | acp
+	AgentType       string // llm | acp | provider_cli | chat
 	LLMProvider     string
 	LLMModel        string
 	LLMAPIKeySecret string // reference to secrets store entry
@@ -111,11 +112,13 @@ type Agent struct {
 	// HasMCPAPIKey reports whether an MCP API key has been generated; the
 	// key itself (and its hash) are never exposed here.
 	HasMCPAPIKey bool
-	// SystemPrompt, GitCommitterName, and GitCommitterEmail are LLM-only —
+	// SystemPrompt, GitCommitterName, and GitCommitterEmail are LLM-shaped —
 	// an ACP agent runs via the user's own local ACP client (see
 	// ACPProvider), which owns its own system prompt and git identity, so
 	// Paca never forwards these; they stay zero-valued on acp-type agents
-	// (see CreateAgent/UpdateAgent in service/agent).
+	// (see CreateAgent/UpdateAgent in service/agent). A chat agent has no
+	// sandbox at all, so it accepts SystemPrompt but never the git identity
+	// fields.
 	SystemPrompt      string
 	MaxIterations     int
 	TimeoutMinutes    int
@@ -129,7 +132,7 @@ type Agent struct {
 	// per-session cost (a privileged container plus a private network) to
 	// start unconditionally. LLM-only, same as SystemPrompt/GitCommitter*
 	// above — an ACP agent's sandboxing is owned by the user's own local ACP
-	// client, not agent-runner.
+	// client, not agent-runner, and a chat agent runs no sandbox at all.
 	DockerEnabled bool
 	// DefaultEnvironmentID, when set, is the static environment
 	// (environmentdom.Environment) this agent's conversations attach to by
@@ -148,6 +151,10 @@ type Agent struct {
 	// type never falls back to an ephemeral sandbox. Enforced by
 	// CreateAgent/UpdateAgent and re-checked at every conversation start
 	// (resolveConversationEnvironment), never just at creation time.
+	//
+	// Never set for AgentType == chat: a chat agent runs no container at
+	// all, so it has no environment to attach to (rejected by
+	// CreateAgent/UpdateAgent along with DockerEnabled).
 	DefaultEnvironmentID *uuid.UUID
 	// DefaultFolderID, when set, is which folder
 	// (environmentdom.EnvironmentFolder) inside DefaultEnvironmentID this
@@ -158,6 +165,25 @@ type Agent struct {
 	// for why). Overridable per conversation at chat-start, same as
 	// DefaultEnvironmentID.
 	DefaultFolderID *uuid.UUID
+	// EscalationAgentID, set only on AgentTypeChat, points at the llm-type
+	// "sandbox twin" this chat agent's conversations switch to while their
+	// code_interpreter flag is on (phase 3.2, Code Interpreter). Created
+	// lazily by EnsureEscalationAgent on the first toggle-on and reused by
+	// every conversation of this chat agent afterwards — see migration
+	// 000097_chat_mode.sql's doc comment for why the link lives here and
+	// not only on agent_conversations.
+	EscalationAgentID *uuid.UUID
+	// SelfVerifyEnabled is the per-chat-agent switch for the bundled
+	// self-verify skill (phase 3.3): when true (the default), an escalated
+	// sandbox is told to check its own result before answering; when false
+	// the runner leaves that skill out. Meaningless on other agent types.
+	SelfVerifyEnabled bool
+	// RagMode is the chat agent's knowledge-base mode (see the RagMode*
+	// constants): "off" (the default) searches only when the model calls
+	// rag_search, "auto" searches the bound bases before every turn.
+	// Meaningless on other agent types, where it is rejected rather than
+	// stored.
+	RagMode string
 	// ParallelismLimit caps how many of this agent's conversations may be
 	// status "running" at once, across every project it belongs to (a global
 	// agent's conversations all still share the same default
@@ -181,11 +207,88 @@ type Agent struct {
 }
 
 // AgentType values.
+//
+// llm/provider_cli agents run inside a per-conversation sandbox (or a static
+// environment) driven over ACP by agent-runner; acp agents run entirely on
+// the user's own machine via apps/acp-bridge; chat agents are agent-runner's
+// in-process LLM loop (internal/chatloop) with MCP tools but no sandbox — see
+// docs/ai-agent/overview.md's "chat agents" section.
 const (
 	AgentTypeLLM         = "llm"
 	AgentTypeACP         = "acp"
 	AgentTypeProviderCLI = "provider_cli"
+	AgentTypeChat        = "chat"
 )
+
+// RagMode values — the chat agent's knowledge-base mode (phase 4, task 4.4).
+//
+// RagModeOff leaves searching to an explicit rag_search tool call. RagModeAuto
+// makes agent-runner search the agent's bound bases with the user's message
+// before the first model call and put the best fragments in the prompt, so a
+// library-style question is answered with citations without the model having
+// to decide to search. Meaningless on every other agent type.
+const (
+	RagModeOff  = "off"
+	RagModeAuto = "auto"
+)
+
+// NormalizeRagMode validates a requested mode, treating an empty value as the
+// default rather than as an error (a client that omits the field means "off").
+func NormalizeRagMode(v string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "", RagModeOff:
+		return RagModeOff, nil
+	case RagModeAuto:
+		return RagModeAuto, nil
+	default:
+		return "", ErrRagModeInvalid
+	}
+}
+
+// ChatAgentForbiddenFields lists request fields a chat agent never accepts:
+// it has no sandbox (DockerEnabled, DefaultEnvironmentID/DefaultFolderID) and
+// no local CLI or ACP client (ACP*/CLI* fields). Kept here, next to the type
+// constants, so validation and documentation can't drift apart.
+var ChatAgentForbiddenFields = []string{
+	"acp_provider",
+	"acp_command",
+	"acp_model",
+	"acp_effort",
+	"cli_provider",
+	"cli_model",
+	"cli_auth_mode",
+	"cli_api_key",
+	"git_committer_name",
+	"git_committer_email",
+	"docker_enabled",
+	"default_environment_id",
+	"default_folder_id",
+}
+
+// Conversation source-channel values. A conversation's channel records which
+// UI/API surface started it; it is deliberately separate from TriggerType,
+// which records *why* the agent ran. Existing task/comment/automation runs
+// keep the default "task"; the "Диалоги" tab writes "chat"; "api" is
+// reserved for service-account-started conversations.
+const (
+	SourceChannelTask = "task"
+	SourceChannelChat = "chat"
+	SourceChannelAPI  = "api"
+)
+
+// ValidSourceChannels is the set of allowed source_channel values — kept in
+// sync with the agent_conversations_source_channel_check constraint in
+// migration 000093_chat_conversations.sql.
+var ValidSourceChannels = map[string]bool{
+	SourceChannelTask: true,
+	SourceChannelChat: true,
+	SourceChannelAPI:  true,
+}
+
+// IsValidSourceChannel reports whether s is an allowed source_channel value.
+func IsValidSourceChannel(s string) bool {
+	return ValidSourceChannels[s]
+}
 
 // AgentScope discriminates a project-owned agent from an instance-wide
 // (global) one. See the Agent doc comment.
@@ -288,10 +391,15 @@ type AgentEnvironmentVariable struct {
 
 // AgentSkill is a skill associated with an agent.
 type AgentSkill struct {
-	ID           uuid.UUID
-	AgentID      uuid.UUID
+	ID      uuid.UUID
+	AgentID uuid.UUID
+	// PackageID links this skill to the workspace catalog (skill_packages)
+	// when it was attached as a multi-file skill. Nil for an inline,
+	// marketplace or github_url skill, whose content is all there is — see
+	// migration 000096_skill_packages.sql.
+	PackageID    *uuid.UUID
 	SkillName    string
-	SkillSource  string // inline | marketplace | github_url
+	SkillSource  string // inline | marketplace | github_url | uploaded | git
 	SkillContent string
 	SourceURL    *string
 	Triggers     []string
@@ -299,6 +407,34 @@ type AgentSkill struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 }
+
+// AgentMemory is one thing an agent chose to remember across conversations —
+// see migration 000095_agent_memories.sql for the scoping rules.
+//
+// A memory is plain text, deliberately (not a summary, not a transcript
+// excerpt): it is pasted verbatim into the system prompt, so it has to read
+// correctly on its own, outside the conversation it came from.
+type AgentMemory struct {
+	ID      uuid.UUID
+	AgentID uuid.UUID
+	// ProjectID scopes a memory to the project it was learned in; nil means a
+	// global (project-less) conversation. Recall matches the scope exactly, so
+	// one project's memories never surface in another.
+	ProjectID *uuid.UUID
+	// AccountID is the human who taught it, when there was one. Attribution
+	// only — the owner of a memory is the agent.
+	AccountID *uuid.UUID
+	Content   string
+	CreatedAt time.Time
+	// LastUsedAt is the last time recall put this memory into a prompt; nil
+	// until the first time.
+	LastUsedAt *time.Time
+}
+
+// MaxMemoryContentLength caps one memory. A long one would crowd out the rest
+// of the system prompt and stop being a "fact" at all; 4000 characters is
+// roughly a page of text.
+const MaxMemoryContentLength = 4000
 
 // ReservedSkillNames are names the ai-agent service assigns itself, per
 // conversation trigger type, as fixed scaffolding (see
@@ -426,10 +562,15 @@ func ValidateContextItems(items []ContextItemRef) error {
 
 // AgentConversation tracks each OpenHands conversation session.
 type AgentConversation struct {
-	ID            uuid.UUID
-	AgentID       uuid.UUID
-	ProjectID     uuid.UUID // zero value (uuid.Nil) for a global-chat conversation
-	TriggerType   string    // task_assigned | comment_mention | chat_message | description_write | automation_message
+	ID        uuid.UUID
+	AgentID   uuid.UUID
+	ProjectID uuid.UUID // zero value (uuid.Nil) for a global-chat conversation
+	// SourceChannel records which surface started this conversation — see
+	// SourceChannelTask/SourceChannelChat/SourceChannelAPI. Empty is treated
+	// as "task" by the repository, matching the column's default, so older
+	// in-memory callers that never set it keep working unchanged.
+	SourceChannel string // task | chat | api
+	TriggerType   string // task_assigned | comment_mention | chat_message | description_write | automation_message
 	TaskID        *uuid.UUID
 	CommentID     *uuid.UUID
 	ChatSessionID *uuid.UUID
@@ -457,7 +598,16 @@ type AgentConversation struct {
 	// many-conversations-to-one-environment model doesn't fit.
 	EnvironmentID       *uuid.UUID
 	EnvironmentFolderID *uuid.UUID
-	IterationCount      int
+	// CodeInterpreter is the composer's "Code Interpreter" toggle (phase
+	// 3.1): while true, this conversation's turns run in the linked sandbox
+	// agent (EscalatedAgentID) instead of the chat loop. Per conversation,
+	// not per agent — see migration 000097_chat_mode.sql.
+	CodeInterpreter bool
+	// EscalatedAgentID is the agent a code_interpreter turn actually runs
+	// in. Filled from the chat agent's own EscalationAgentID when the flag
+	// is turned on; nil on a conversation that never escalated.
+	EscalatedAgentID *uuid.UUID
+	IterationCount   int
 	// InputTokens/OutputTokens/TotalTokens/CostUSD are computed live from
 	// agent_conversation_events (event_type = 'turn_usage'), the same
 	// pattern IterationCount uses — see conversationCols's doc comment in

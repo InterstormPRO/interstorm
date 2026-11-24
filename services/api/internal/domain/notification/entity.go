@@ -25,6 +25,8 @@ const (
 	// NotificationTypeAutomation is sent by an automation's notify action. It
 	// carries a free-text Message and, usually, the task it is about.
 	NotificationTypeAutomation NotificationType = "automation"
+	// NotificationTypeMeetingInvite is sent when a project member is invited to a meeting.
+	NotificationTypeMeetingInvite NotificationType = "meeting_invite"
 )
 
 // Notification is a single notification entry.
@@ -58,6 +60,8 @@ type Notification struct {
 	Type NotificationType
 	// TaskID is the task this notification is about.
 	TaskID *uuid.UUID
+	// MeetingID is the meeting this notification is about.
+	MeetingID *uuid.UUID
 	// TaskTitle and TaskNumber are denormalised from the task record.
 	TaskTitle  string
 	TaskNumber int
@@ -122,6 +126,8 @@ type Service interface {
 	// NotifyMentioned creates notifications for all @mentioned users found in
 	// commentText who are members of the project.
 	NotifyMentioned(ctx context.Context, in NotifyMentionedInput) error
+	// NotifyMeetingInvite creates an in-app invitation for a human project member.
+	NotifyMeetingInvite(ctx context.Context, in NotifyMeetingInviteInput) error
 	// NotifyQuestion creates a notification for the owner of an agent
 	// conversation, telling them the agent asked them a question.
 	NotifyQuestion(ctx context.Context, in NotifyQuestionInput) error
@@ -147,6 +153,14 @@ type Service interface {
 	MarkAsRead(ctx context.Context, id, userID uuid.UUID) error
 	// MarkAllAsRead marks all notifications for the user as read.
 	MarkAllAsRead(ctx context.Context, userID uuid.UUID) error
+}
+
+// NotifyMeetingInviteInput carries data for a member meeting invitation.
+type NotifyMeetingInviteInput struct {
+	MeetingID         uuid.UUID
+	ProjectID         uuid.UUID
+	RecipientMemberID uuid.UUID
+	ActorID           uuid.UUID
 }
 
 // NotifyAutomationInput carries data for an automation notification. It is

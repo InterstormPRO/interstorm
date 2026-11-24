@@ -553,20 +553,36 @@ const (
 	webhookTokenDisplayLen = 8         // first N hex chars stored for display
 )
 
+func (s *Service) findOwnedWebhookTrigger(ctx context.Context, projectID, automationID, nodeID uuid.UUID) (*automationdom.Node, error) {
+	if _, err := s.findOwnedAutomation(ctx, projectID, automationID); err != nil {
+		return nil, err
+	}
+	node, err := s.findOwnedNode(ctx, automationID, nodeID)
+	if err != nil {
+		return nil, err
+	}
+	if node.Kind != automationdom.KindTrigger || automationdom.TriggerType(node.Type) != automationdom.TriggerAPITrigger {
+		return nil, automationdom.ErrNodeInvalidType
+	}
+	return node, nil
+}
+
+// GetWebhookToken returns the active token's display metadata. The raw token
+// is hashed before storage and is never returned by this read path.
+func (s *Service) GetWebhookToken(ctx context.Context, projectID, automationID, nodeID uuid.UUID) (*automationdom.WebhookToken, error) {
+	if _, err := s.findOwnedWebhookTrigger(ctx, projectID, automationID, nodeID); err != nil {
+		return nil, err
+	}
+	return s.repo.FindActiveWebhookTokenByNodeID(ctx, nodeID)
+}
+
 // GenerateWebhookToken (re)generates the secret token for an api_trigger
 // node. The raw token is returned only here — it's hashed before storage
 // and never persisted or retrievable again afterward, same pattern as
 // apikeysvc.Create.
 func (s *Service) GenerateWebhookToken(ctx context.Context, projectID, automationID, nodeID uuid.UUID, actor automationdom.WebhookTokenActor) (*automationdom.WebhookToken, string, error) {
-	if _, err := s.findOwnedAutomation(ctx, projectID, automationID); err != nil {
+	if _, err := s.findOwnedWebhookTrigger(ctx, projectID, automationID, nodeID); err != nil {
 		return nil, "", err
-	}
-	node, err := s.findOwnedNode(ctx, automationID, nodeID)
-	if err != nil {
-		return nil, "", err
-	}
-	if node.Kind != automationdom.KindTrigger || automationdom.TriggerType(node.Type) != automationdom.TriggerAPITrigger {
-		return nil, "", automationdom.ErrNodeInvalidType
 	}
 
 	rawBytes := make([]byte, 32)

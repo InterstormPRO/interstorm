@@ -292,6 +292,24 @@ func (h *AgentHandler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "acp_provider is required"))
 			return
 		}
+	case agentdom.AgentTypeChat:
+		// A chat agent runs its own in-process LLM loop, so it has no
+		// provider-side default to fall back on for base_url — all four LLM
+		// values are required (see agentdom.ErrChatAgentLLMRequired).
+		switch {
+		case req.LLMProvider == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_provider is required"))
+			return
+		case req.LLMModel == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_model is required"))
+			return
+		case req.LLMAPIKey == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_api_key is required"))
+			return
+		case req.LLMBaseURL == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_base_url is required for chat agents"))
+			return
+		}
 	case agentdom.AgentTypeProviderCLI:
 		switch {
 		case req.CLIProvider == "":
@@ -302,7 +320,7 @@ func (h *AgentHandler) CreateAgent(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	default:
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "agent_type must be one of: llm, acp, provider_cli"))
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "agent_type must be one of: llm, acp, provider_cli, chat"))
 		return
 	}
 	callerID, _ := middleware.ActorIDFromContext(r.Context())
@@ -385,6 +403,8 @@ func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		DockerEnabled:        req.DockerEnabled,
 		DefaultEnvironmentID: req.DefaultEnvironmentID,
 		DefaultFolderID:      req.DefaultFolderID,
+		SelfVerifyEnabled:    req.SelfVerifyEnabled,
+		RagMode:              req.RagMode,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -492,8 +512,23 @@ func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request)
 			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "acp_provider is required"))
 			return
 		}
+	case agentdom.AgentTypeChat:
+		switch {
+		case req.LLMProvider == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_provider is required"))
+			return
+		case req.LLMModel == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_model is required"))
+			return
+		case req.LLMAPIKey == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_api_key is required"))
+			return
+		case req.LLMBaseURL == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_base_url is required for chat agents"))
+			return
+		}
 	default:
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "agent_type must be one of: llm, acp"))
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "agent_type must be one of: llm, acp, chat"))
 		return
 	}
 
@@ -559,6 +594,8 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		GitCommitterName:  req.GitCommitterName,
 		GitCommitterEmail: req.GitCommitterEmail,
 		DockerEnabled:     req.DockerEnabled,
+		SelfVerifyEnabled: req.SelfVerifyEnabled,
+		RagMode:           req.RagMode,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -904,22 +941,33 @@ func (h *AgentHandler) AddSkill(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
+	h.addSkill(w, r, agentID)
+}
+
+// addSkill decodes an AddSkillRequest for either the project-scoped or the
+// admin route and creates the skill. When package_id is set the service takes
+// the name, source and manifest from the catalog package, so only an inline
+// skill needs its own name and source in the request.
+func (h *AgentHandler) addSkill(w http.ResponseWriter, r *http.Request, agentID uuid.UUID) {
 	var req dto.AddSkillRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	if req.SkillName == "" {
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_name is required"))
-		return
-	}
-	switch req.SkillSource {
-	case "inline", "marketplace", "github_url":
-	default:
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_source must be one of: inline, marketplace, github_url"))
-		return
+	if req.PackageID == nil {
+		if req.SkillName == "" {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_name is required"))
+			return
+		}
+		switch req.SkillSource {
+		case "inline", "marketplace", "github_url":
+		default:
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_source must be one of: inline, marketplace, github_url"))
+			return
+		}
 	}
 	skill, err := h.svc.AddSkill(r.Context(), agentID, agentdom.AddSkillInput{
+		PackageID:    req.PackageID,
 		SkillName:    req.SkillName,
 		SkillSource:  req.SkillSource,
 		SkillContent: req.SkillContent,
@@ -981,6 +1029,206 @@ func (h *AgentHandler) DeleteSkill(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, map[string]any{"message": "skill deleted"})
 }
 
+// --- Memories ---------------------------------------------------------------
+
+// writeMemoryList is shared by every route that lists memories: project-scoped
+// (the settings UI), global (admin) and agent-self (the memory_list MCP path).
+func (h *AgentHandler) writeMemoryList(w http.ResponseWriter, r *http.Request, agentID uuid.UUID, projectID *uuid.UUID) {
+	memories, err := h.svc.ListMemories(r.Context(), agentID, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentMemoryResponse, 0, len(memories))
+	for _, m := range memories {
+		resp = append(resp, dto.MemoryFromEntity(m))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// humanAttributionAccount returns the caller's account id when a human is
+// calling, and nil when the caller is an agent using its own key.
+//
+// recordMemory uses it: an agent-authenticated request would otherwise name
+// the agent itself as the person who taught it the memory, which is worse than
+// saying nothing.
+func humanAttributionAccount(r *http.Request) *uuid.UUID {
+	if _, isAgent := middleware.AgentIDFromRequest(r); isAgent {
+		return nil
+	}
+	id, err := callerAccountID(r)
+	if err != nil {
+		return nil
+	}
+	return &id
+}
+
+// recordMemory saves one memory and writes the response — the tail shared by
+// the project, admin and agent-self save routes, which differ only in where
+// agentID and the scope come from.
+func (h *AgentHandler) recordMemory(w http.ResponseWriter, r *http.Request, req dto.SaveMemoryRequest, agentID uuid.UUID, projectID *uuid.UUID) {
+	memory, err := h.svc.SaveMemory(r.Context(), agentID, agentdom.SaveMemoryInput{
+		ProjectID: projectID,
+		AccountID: humanAttributionAccount(r),
+		Content:   req.Content,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.MemoryFromEntity(memory))
+}
+
+// forgetMemory deletes one memory and writes the response.
+func (h *AgentHandler) forgetMemory(w http.ResponseWriter, r *http.Request, agentID, memoryID uuid.UUID) {
+	if err := h.svc.DeleteMemory(r.Context(), agentID, memoryID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "memory deleted"})
+}
+
+// ListMemories handles GET /projects/:projectId/agents/:agentId/memories.
+func (h *AgentHandler) ListMemories(w http.ResponseWriter, r *http.Request) {
+	projectID, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.writeMemoryList(w, r, agentID, &projectID)
+}
+
+// AddMemory handles POST /projects/:projectId/agents/:agentId/memories — a
+// human writing a memory down for the agent, from its settings.
+func (h *AgentHandler) AddMemory(w http.ResponseWriter, r *http.Request) {
+	projectID, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SaveMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.recordMemory(w, r, req, agentID, &projectID)
+}
+
+// DeleteMemory handles DELETE /projects/:projectId/agents/:agentId/memories/:memoryId.
+func (h *AgentHandler) DeleteMemory(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memoryID, err := parseParamUUID(r, "memoryId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.forgetMemory(w, r, agentID, memoryID)
+}
+
+// --- Global agent memories (admin) -------------------------------------------
+
+// ListGlobalAgentMemories handles GET /agents/:agentId/memories. A global
+// agent has no single project, so this lists its project-less memories — the
+// same scope a global chat recalls from.
+func (h *AgentHandler) ListGlobalAgentMemories(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.writeMemoryList(w, r, agentID, nil)
+}
+
+// AddGlobalAgentMemory handles POST /agents/:agentId/memories.
+func (h *AgentHandler) AddGlobalAgentMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SaveMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.recordMemory(w, r, req, agentID, nil)
+}
+
+// DeleteGlobalAgentMemory handles DELETE /agents/:agentId/memories/:memoryId.
+func (h *AgentHandler) DeleteGlobalAgentMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memoryID, err := parseParamUUID(r, "memoryId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.forgetMemory(w, r, agentID, memoryID)
+}
+
+// --- Agent self-service memories (MCP) ---------------------------------------
+
+// ListMyMemories handles GET /agents/me/memories?project_id=. The calling
+// agent's own memories — the memory_list MCP path. project_id selects the
+// scope; omitting it means the global (project-less) scope.
+func (h *AgentHandler) ListMyMemories(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	var projectID *uuid.UUID
+	if raw := r.URL.Query().Get("project_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "project_id must be a UUID"))
+			return
+		}
+		projectID = &id
+	}
+	h.writeMemoryList(w, r, agentID, projectID)
+}
+
+// SaveMyMemory handles POST /agents/me/memories — the memory_save MCP tool.
+// The scope comes from the body's project_id, which the MCP server fills from
+// PACA_PROJECT_ID (absent in a global chat).
+func (h *AgentHandler) SaveMyMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	var req dto.SaveMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.recordMemory(w, r, req, agentID, req.ProjectID)
+}
+
+// DeleteMyMemory handles DELETE /agents/me/memories/:memoryId — the
+// memory_delete MCP tool.
+func (h *AgentHandler) DeleteMyMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	memoryID, err := parseParamUUID(r, "memoryId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.forgetMemory(w, r, agentID, memoryID)
+}
+
 // --- Global Agent Skills (admin) ---------------------------------------------
 
 // ListGlobalAgentSkills handles GET /admin/agents/:agentId/skills.
@@ -1009,33 +1257,7 @@ func (h *AgentHandler) AddGlobalAgentSkill(w http.ResponseWriter, r *http.Reques
 		presenter.Error(w, r, err)
 		return
 	}
-	var req dto.AddSkillRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	if req.SkillName == "" {
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_name is required"))
-		return
-	}
-	switch req.SkillSource {
-	case "inline", "marketplace", "github_url":
-	default:
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_source must be one of: inline, marketplace, github_url"))
-		return
-	}
-	skill, err := h.svc.AddSkill(r.Context(), agentID, agentdom.AddSkillInput{
-		SkillName:    req.SkillName,
-		SkillSource:  req.SkillSource,
-		SkillContent: req.SkillContent,
-		SourceURL:    req.SourceURL,
-		Triggers:     req.Triggers,
-	})
-	if err != nil {
-		presenter.Error(w, r, err)
-		return
-	}
-	presenter.Created(w, r, dto.SkillFromEntity(skill))
+	h.addSkill(w, r, agentID)
 }
 
 // UpdateGlobalAgentSkill handles PATCH /admin/agents/:agentId/skills/:skillId.

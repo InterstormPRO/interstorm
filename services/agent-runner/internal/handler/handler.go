@@ -22,7 +22,9 @@ import (
 	"github.com/Paca-AI/agent-runner/internal/acp"
 	"github.com/Paca-AI/agent-runner/internal/acpbridge"
 	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/Paca-AI/agent-runner/internal/artifactclient"
 	"github.com/Paca-AI/agent-runner/internal/bundledskills"
+	"github.com/Paca-AI/agent-runner/internal/chatloop"
 	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
 	"github.com/Paca-AI/agent-runner/internal/config"
 	"github.com/Paca-AI/agent-runner/internal/convlock"
@@ -60,6 +62,12 @@ type Handler struct {
 	BundledSkills *bundledskills.Client
 	Publisher     *messaging.Publisher
 	Executor      *executor.Executor
+	// ChatLoop runs agent_type=chat turns — an in-process model loop with
+	// MCP tools instead of a goose sandbox (see Handle's branch on
+	// cfg.AgentType and internal/chatloop's package doc comment). Shares
+	// onEvent/onReady with Executor, so persistence, paragraph buffering,
+	// realtime and turn_end/turn_usage all stay in one place.
+	ChatLoop      *chatloop.Runner
 	InFlight      *registry.Conversations
 	ChatSandboxes *chatsandbox.Registry
 	// ProviderCLIEnvClients keeps a provider_cli environment conversation's
@@ -88,7 +96,13 @@ type Handler struct {
 	// never attach a conversation to an environment, which never reach the
 	// code paths that read it.
 	EnvironmentRepo *postgres.EnvironmentRepository
-	Log             *slog.Logger
+	// Artifacts uploads the files an escalated (Code Interpreter) turn left
+	// behind in its sandbox and lists the ones the model attached itself
+	// through the MCP tool тАФ phase 4.8's artifacts-in-chat. Nil (or
+	// disabled) in a deployment without PACA_API_URL, in which case no
+	// attachment events are produced at all.
+	Artifacts *artifactclient.Client
+	Log       *slog.Logger
 
 	// resumeLocks serializes, per conversation_id, Handle's "register
 	// in-flight then read the paused sandbox" sequence against
@@ -170,6 +184,7 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// cfg.Skills so per-agent customizations still render after it. Nil
 	// only in tooling that doesn't wire a PACA_API_URL (see test/e2e's
 	// Handler construction) — real deployments always set it.
+	var bundledSkills []agent.Skill
 	if h.BundledSkills != nil {
 		bundled, err := h.BundledSkills.Load(ctx)
 		if err != nil {
@@ -186,7 +201,7 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 			// contract every other terminal failure in this function uses.
 			return nil
 		}
-		cfg.Skills = append(bundled, cfg.Skills...)
+		bundledSkills = bundled
 	}
 
 	h.Log.Info("agent-runner: running conversation",
@@ -200,6 +215,47 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// environment, is torn down after its one turn exactly as before this
 	// feature existed.
 	isChat := trigger.TriggerType == agent.TriggerChatMessage
+
+	// Code Interpreter (phase 3): a chat conversation whose composer toggle
+	// is on runs each turn through its llm-type twin's sandbox instead of
+	// the in-process chat loop — see migration 000097_chat_mode.sql and
+	// escalationConfig's doc comment. isChat stays true either way, so the
+	// turn still ends "paused" with its sandbox kept alive between replies;
+	// escalation changes *where* a turn executes, not the conversation's
+	// chat lifecycle.
+	escalatedCfg, err := h.escalationConfig(ctx, trigger, cfg)
+	if err != nil {
+		return fmt.Errorf("resolve code interpreter escalation for conversation %s: %w", trigger.ConversationID, err)
+	}
+
+	// The bundled self-verify skill is only meaningful inside an escalated
+	// sandbox: it tells the agent to prove a code answer before replying,
+	// which the chat loop (no sandbox, no tools) cannot do at all. Offered
+	// only when the chat agent's own switch allows it — read from cfg, the
+	// *chat* agent, so toggling it in settings takes effect on the twin's
+	// very next turn.
+	if escalatedCfg == nil || !cfg.SelfVerifyEnabled {
+		bundledSkills = withoutSkillNamed(bundledSkills, selfVerifySkillName)
+	}
+
+	// artifact-builder (phase 4.8) is the "plan, build, check, attach"
+	// instruction for turning a request into a real file. It only means
+	// something where files can be written - the chat loop has neither a
+	// filesystem nor tools - so a plain chat turn drops it, while an
+	// escalated turn and every llm-type agent's own conversation keep it.
+	if isChat && escalatedCfg == nil {
+		bundledSkills = withoutSkillNamed(bundledSkills, artifactBuilderSkillName)
+	}
+
+	// Prepended ahead of each agent's own skills so per-agent
+	// customizations still render after the bundled scaffolding. The twin
+	// already carries copies of the chat agent's own skills (services/api's
+	// EnsureEscalationAgent), so it gets the same bundled prefix the chat
+	// loop would have seen.
+	cfg.Skills = append(bundledSkills, cfg.Skills...)
+	if escalatedCfg != nil {
+		escalatedCfg.Skills = append(bundledSkills, escalatedCfg.Skills...)
+	}
 
 	// Derived, cancellable independently of ctx (the consumer's own
 	// lifetime context) so HandleControl can interrupt just this one
@@ -237,6 +293,20 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 
 		tok := h.InFlight.Register(trigger.ConversationID, cancelRun)
 		switch {
+		case escalatedCfg != nil:
+			// A code_interpreter turn runs goose in a real sandbox even
+			// though the triggered agent is chat-type, so its continuity
+			// lives in ChatSandboxes exactly like an ordinary llm chat
+			// turn — checked before the chat case below, whose "nothing to
+			// resume" would otherwise shadow it. A Get, not Pop, for the
+			// same reason that case's own comment gives.
+			resume, _ = h.ChatSandboxes.Get(trigger.ConversationID)
+		case cfg.AgentType == agent.AgentTypeChat:
+			// Nothing to resume: a chat-type turn keeps no in-memory state
+			// at all — every turn rebuilds its context from
+			// agent_conversation_events (see chatloop's package doc
+			// comment), so there is no client, session or sandbox handle to
+			// carry over. Checked first so isChat below can't match it.
 		case cfg.AgentType == agent.AgentTypeProviderCLI:
 			// Checked before isChat below, not after: a provider_cli agent
 			// is always environment-attached (Run's own guard enforces
@@ -269,6 +339,20 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 		h.InFlight.Unregister(trigger.ConversationID, regToken)
 		cancelRun()
 	}()
+
+	// First escalated turn: the twin's sandbox has never seen this
+	// conversation, so carry the chat transcript into it — rendered to a
+	// file by executor.coldStart and pointed at by the first prompt (see
+	// executor/conversation_context.go). Only when there is no resumed
+	// sandbox: one that already ran an escalated turn has both the file and
+	// goose's own session history, and resending either would duplicate it.
+	if escalatedCfg != nil && resume == nil {
+		msgs, err := h.ConvRepo.RecentMessages(ctx, trigger.ConversationID, conversationContextMessageLimit)
+		if err != nil {
+			return fmt.Errorf("load conversation history for escalation of %s: %w", trigger.ConversationID, err)
+		}
+		trigger.ConversationContext = renderConversationContext(msgs)
+	}
 
 	// Seeded from existing history, not always 0 — event_index is unique for
 	// a conversation's entire lifetime, not just this turn. Only matters
@@ -421,6 +505,17 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 			}
 			return
 		}
+		if e.Kind == acp.UpdateRAGSources {
+			// The passages 'auto' mode retrieved are metadata about the turn,
+			// like usage: they belong in the transcript (the thread's sources
+			// block and its [n] markers are built from this event) but are not
+			// the agent's own output, so this must return before
+			// producedOutput is set — a turn that only retrieved and then
+			// failed to answer must still surface the empty-reply notice below.
+			flushChunkBuf()
+			persistAndPublish(string(e.Kind), "agent", e.Raw)
+			return
+		}
 		producedOutput = true
 		if e.Kind == acp.UpdateAgentMessageChunk {
 			var chunk acp.AgentMessageChunk
@@ -456,12 +551,32 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 		persistAndPublish("environment_ready", "system", []byte("{}"))
 	}
 
-	result, runErr := h.Executor.Run(runCtx, *cfg, trigger, resume, onEvent, onReady)
+	// An escalated turn executes against the twin's config (agent_type=llm,
+	// so runTurn dispatches to Executor instead of the chat loop) while
+	// every status/teardown decision below keeps reading the chat agent's
+	// own cfg — the conversation's lifecycle is still a chat one.
+	runCfg := *cfg
+	if escalatedCfg != nil {
+		runCfg = *escalatedCfg
+	}
+	// Marks the start of the turn for artifact collection below: only files
+	// this turn wrote are its artifacts, not everything already in the
+	// workspace.
+	turnStartedAt := time.Now().UTC()
+	result, runErr := h.runTurn(runCtx, runCfg, trigger, resume, onEvent, onReady)
 	// Whatever's still buffered when the turn ends — successfully,
 	// interrupted, or failed — is a genuine partial reply, not scratch
 	// state to discard; flush it unconditionally before any of the
 	// branches below run, so it's never silently lost.
 	flushChunkBuf()
+	// Artifacts (phase 4.8): only a successful escalated turn over an
+	// ephemeral chat sandbox can have produced files, and only while the
+	// sandbox is still alive, so this runs before any teardown below and
+	// before turn_end is recorded, keeping the thread's last event the turn
+	// boundary.
+	if runErr == nil && escalatedCfg != nil && result.Handle != nil {
+		h.publishTurnArtifacts(runCtx, trigger, runCfg.ID, result.Handle, turnStartedAt, persistAndPublish)
+	}
 	if runErr != nil {
 		// A canceled runCtx means HandleControl's Interrupt actually fired
 		// for this conversation (agent.stop/agent.pause — see registry.
@@ -655,7 +770,14 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// that, so a still-unnamed conversation keeps using the frontend's
 	// existing agent-name fallback instead of literally showing "New Chat".
 	sessionInfoCtx, cancelSessionInfo := context.WithTimeout(ctx, sessionInfoTimeout)
-	title, infoErr := result.Client.SessionInfo(sessionInfoCtx, result.SessionID)
+	// Only a goose-backed turn has a session to read a title from — a
+	// chat-type turn's result.Client is nil, and infoErr stays nil so the
+	// whole block below falls through with no title to copy.
+	var title string
+	var infoErr error
+	if result.Client != nil {
+		title, infoErr = result.Client.SessionInfo(sessionInfoCtx, result.SessionID)
+	}
 	cancelSessionInfo()
 	if infoErr != nil {
 		h.Log.Warn("agent-runner: session/info failed, skipping title update",
@@ -761,11 +883,169 @@ func (h *Handler) dispatchACPControl(ctx context.Context, conversationID uuid.UU
 	return dispatched
 }
 
+// runTurn dispatches one turn to whichever execution path the agent's type
+// calls for: an in-process chatloop for agent_type=chat, goose-over-ACP (in
+// a sandbox, or attached to a static environment) for everything else.
+//
+// The two Results are deliberately shaped alike — a chat turn simply never
+// has a Handle, Client or SessionID, since nothing here spins up a sandbox
+// or an ACP session — so every status/teardown decision in Handle stays
+// written once, for both paths.
+func (h *Handler) runTurn(ctx context.Context, cfg agent.Config, trigger agent.Trigger, resume *chatsandbox.State, onEvent func(acp.Event), onReady func()) (executor.Result, error) {
+	if cfg.AgentType != agent.AgentTypeChat {
+		return h.Executor.Run(ctx, cfg, trigger, resume, onEvent, onReady)
+	}
+	if h.ChatLoop == nil {
+		return executor.Result{}, fmt.Errorf("agent %s is agent_type=chat but no chat loop is configured", cfg.ID)
+	}
+	chatResult, err := h.ChatLoop.Run(ctx, cfg, trigger, onEvent, onReady)
+	return executor.Result{StopReason: chatResult.StopReason, Usage: chatResult.Usage}, err
+}
+
+// selfVerifySkillName is the bundled skill (services/api's
+// platform/bundledskills catalog) that tells a sandboxed agent to prove a
+// code-shaped answer before replying. Prepended like every other bundled
+// skill, but dropped per-run unless the turn actually runs in a sandbox and
+// the chat agent's own switch allows it — see Handle's own comment.
+const selfVerifySkillName = "self-verify"
+
+// artifactBuilderSkillName is the bundled skill (services/api's
+// platform/bundledskills catalog) that turns "write me a report" into a
+// planned, checked file in the sandbox - see Handle's own comment on when it
+// is dropped.
+const artifactBuilderSkillName = "artifact-builder"
+
+// conversationContextMessageLimit bounds how much of the chat transcript an
+// escalated conversation carries into its sandbox on the first escalated
+// turn. Mirrors chatloop's historyMessageLimit so the two execution paths
+// see the same amount of history; see conversationContextCharBudget for the
+// second bound (a few long replies can outweigh a lot of short ones).
+const conversationContextMessageLimit = 40
+
+// conversationContextCharBudget is the character backstop for
+// conversationContextMessageLimit — chatloop's historyCharBudget, applied
+// here because a transcript is written to a file the model is told to read
+// in full rather than resent as (already-trimmed) context messages.
+const conversationContextCharBudget = 60000
+
+// escalationConfig resolves the llm-type twin a chat conversation's turns
+// must run through when its composer's Code Interpreter toggle is on — see
+// migration 000097_chat_mode.sql, services/api's
+// Service.UpdateConversationChatMode (which sets the flag) and
+// EnsureEscalationAgent (which owns the twin's lifecycle; the runner only
+// reads the id it left behind).
+//
+// Returns nil — meaning "run this turn the way it always ran" — for every
+// trigger that isn't a chat-type agent's chat turn, and for a chat
+// conversation whose toggle is off. A chat agent attached to a static
+// environment can't be escalated either: escalation's whole point is
+// spinning up the disposable sandbox the chat tab otherwise lacks, and
+// coexistence with an environment's own attach path would need a second
+// continuity model for it (ChatSandboxes holds a *chat* sandbox handle).
+//
+// The twin carries copies of the chat agent's provider/model/MCP/skills and
+// env vars (EnsureEscalationAgent), so nothing here needs to merge two
+// configs: the escalated turn uses the twin's config as-is, plus the bundled
+// skills Handle prepends to both.
+func (h *Handler) escalationConfig(ctx context.Context, trigger agent.Trigger, cfg *agent.Config) (*agent.Config, error) {
+	if cfg.AgentType != agent.AgentTypeChat || trigger.TriggerType != agent.TriggerChatMessage {
+		return nil, nil
+	}
+	if trigger.EnvironmentID != nil {
+		return nil, nil
+	}
+	enabled, escalatedID, err := h.ConvRepo.GetConversationChatMode(ctx, trigger.ConversationID)
+	if err != nil {
+		return nil, fmt.Errorf("read code interpreter mode: %w", err)
+	}
+	if !enabled {
+		return nil, nil
+	}
+	if escalatedID == nil {
+		// The toggle can only be turned on together with a twin (services/api
+		// writes both in one statement, after EnsureEscalationAgent), so this
+		// is a hand-edited or half-migrated row rather than a state the
+		// product produces. Fall back to the chat loop — a reply the user
+		// can act on still beats a dead-end failure — but say so loudly.
+		h.Log.Warn("agent-runner: code interpreter is on but the conversation has no escalation agent; running the chat loop",
+			"conversation_id", trigger.ConversationID, "agent_id", cfg.ID)
+		return nil, nil
+	}
+	twin, err := h.AgentRepo.FindByID(ctx, *escalatedID)
+	if err != nil {
+		return nil, fmt.Errorf("resolve escalation agent %s: %w", *escalatedID, err)
+	}
+	return twin, nil
+}
+
+// withoutSkillNamed returns skills minus any entry with the given name. Used
+// to drop the bundled self-verify skill from turns that don't actually run
+// in a sandbox — the chat loop has no filesystem and no tools, so the skill's
+// "run it and check" instruction would only produce an answer the model
+// cannot back up. Builds a new slice rather than filtering in place: the
+// bundled set may be shared with other in-flight turns.
+func withoutSkillNamed(skills []agent.Skill, name string) []agent.Skill {
+	out := make([]agent.Skill, 0, len(skills))
+	for _, s := range skills {
+		if s.SkillName == name {
+			continue
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+// renderConversationContext renders a chat conversation's transcript as
+// Markdown for executor.coldStart to write into the sandbox (see
+// executor/conversation_context.go for why this is a file and not a
+// prompt/hints section). msgs arrive oldest first (RecentMessages).
+//
+// Returns "" for an empty transcript so the caller can leave
+// trigger.ConversationContext unset and the cold start skips the write
+// entirely.
+func renderConversationContext(msgs []postgres.ConversationMessage) string {
+	if len(msgs) == 0 {
+		return ""
+	}
+	// Everything but the newest messages are droppable — mirrors
+	// chatloop.trimHistory, which also keeps the tail. Applied to messages
+	// rather than bytes so a reply is never cut mid-sentence.
+	total := 0
+	for _, m := range msgs {
+		total += len(m.Text)
+	}
+	for len(msgs) > 1 && total > conversationContextCharBudget {
+		total -= len(msgs[0].Text)
+		msgs = msgs[1:]
+	}
+
+	var b strings.Builder
+	b.WriteString("# Conversation history\n\n")
+	b.WriteString("This conversation started in Paca's chat tab. Below is what has been said so far, " +
+		"oldest first — continue it, and treat the latest user message as the one you are answering now.\n")
+	for _, m := range msgs {
+		label := "User"
+		if m.Role == "assistant" {
+			label = "Assistant"
+		}
+		fmt.Fprintf(&b, "\n**%s:**\n\n%s\n", label, strings.TrimSpace(m.Text))
+	}
+	return b.String()
+}
+
 // keepSandboxAlive registers result's sandbox in ChatSandboxes so the next
 // reply in this chat conversation can reattach to it instead of cold-
 // starting — call only for a chat trigger reaching a natural finish or an
 // interrupt-only pause (never on error or a full stop).
 func (h *Handler) keepSandboxAlive(trigger agent.Trigger, result executor.Result) {
+	if result.Client == nil {
+		// A chat-type turn has no sandbox or ACP client at all — there is
+		// nothing to keep warm, and its next reply rebuilds everything from
+		// the persisted transcript instead (see chatloop). Mirrors the
+		// environment branch below: returning early just leaves the
+		// conversation's own status as the only continuity state.
+		return
+	}
 	if trigger.EnvironmentID != nil {
 		// Static environments have no in-memory resume registry — every
 		// turn re-attaches fresh via executor.coldStartEnvironment against
@@ -831,7 +1111,10 @@ func (h *Handler) keepProviderCLIClientAlive(ctx context.Context, trigger agent.
 func (h *Handler) tearDownSandbox(ctx context.Context, trigger agent.Trigger, result executor.Result) {
 	h.ChatSandboxes.Pop(trigger.ConversationID)
 	h.ProviderCLIEnvClients.Pop(trigger.ConversationID)
-	result.Client.Close()
+	if result.Client != nil {
+		// Nil for a chat-type turn, which never opened an ACP client.
+		result.Client.Close()
+	}
 
 	if trigger.EnvironmentID != nil {
 		// Static environments are never torn down as a side effect of a

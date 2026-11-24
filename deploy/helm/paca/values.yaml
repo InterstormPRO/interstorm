@@ -109,6 +109,21 @@ valkey:
 externalRedisUrl: ""
 
 # ---------------------------------------------------------------------------
+# Knowledge base (vector store)
+# ---------------------------------------------------------------------------
+# Unlike postgres and valkey, this chart does not bundle a pgvector database.
+# Point both DSNs at an existing pgvector-enabled PostgreSQL to enable RAG;
+# leave both empty to run with the knowledge base disabled. The two roles the
+# api expects (kb_app owns the schema and performs writes, kb_reader only has
+# SELECT) and the `vector`/`pg_trgm` extensions are described in
+# docs/architecture/knowledge-base.md; deploy/kb/init-kb-db.sh provisions
+# them. Setting only one of the two makes the api fail at start-up by design
+# (a half-configured pair would otherwise silently disable search).
+knowledgeBase:
+  appDsn: ""
+  readerDsn: ""
+
+# ---------------------------------------------------------------------------
 # RustFS (S3-compatible object storage, bundled)
 # ---------------------------------------------------------------------------
 # This is the upstream https://artifacthub.io/packages/helm/rustfs/rustfs

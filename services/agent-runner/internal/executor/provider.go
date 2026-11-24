@@ -104,6 +104,10 @@ var providerAPIKeyEnvVar = map[string]string{
 	// needs so Goose's own openai client resolves it to
 	// {base_url}/v1/chat/completions.
 	"fluxionai": "OPENAI_API_KEY",
+	// Interstorm is another OpenAI-compatible gateway. Like fluxionai, its
+	// per-agent key belongs under OPENAI_API_KEY and its host override only
+	// works when Goose uses its own openai provider.
+	"interstorm": "OPENAI_API_KEY",
 }
 
 // gooseProviderID translates a Paca llm_provider value onto the provider id
@@ -141,6 +145,8 @@ var providerAPIKeyEnvVar = map[string]string{
 //     the deliberate "route through Goose's own openai client" case
 //     explained above providerAPIKeyEnvVar's "fluxionai" entry, not a
 //     same-vendor rename like the others in this list.
+//   - "interstorm" -> "openai": the same OpenAI-compatible gateway routing
+//     as fluxionai, using Interstorm's own key and base URL.
 var gooseProviderID = map[string]string{
 	"gemini":       "google",
 	"deepseek":     "custom_deepseek",
@@ -151,6 +157,7 @@ var gooseProviderID = map[string]string{
 	"dashscope":    "alibaba",
 	"aiml":         "aimlapi",
 	"fluxionai":    "openai",
+	"interstorm":   "openai",
 }
 
 // resolveProviderEnv maps a Paca llm_provider value onto the Goose
@@ -169,6 +176,15 @@ func resolveProviderEnv(llmProvider string) (gooseProvider, apiKeyEnvVar string)
 		provider = alias
 	}
 	return provider, envVar
+}
+
+// gooseOpenAIHost converts the API base URL stored on an agent into the host
+// Goose's openai provider expects. Goose appends /v1/chat/completions itself,
+// while the catalog and direct chat API store OpenAI-compatible bases with /v1
+// already present; passing those through unchanged would request /v1/v1/... .
+func gooseOpenAIHost(baseURL string) string {
+	host := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	return strings.TrimSuffix(host, "/v1")
 }
 
 // gooseCLIProviderID translates a Paca cli_provider value onto the

@@ -77,6 +77,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		ServiceAccount:      handler.NewServiceAccountHandler(nil, nil),
 		Plugin:              handler.NewPluginHandler(nil, nil, nil),
 		Skills:              handler.NewSkillsHandler(nil, nil),
+		SkillPackages:       handler.NewSkillPackageHandler(nil),
 		PluginAssets:        handler.NewPluginAssetsHandler(nil),
 		Agent:               handler.NewAgentHandler(nil, "", "", ""),
 		Environment:         handler.NewEnvironmentHandler(nil, ""),

@@ -169,6 +169,22 @@ func (b *queryBuilder) addInClause(col string, vals []string) {
 	b.whereClauses = append(b.whereClauses, col+" IN ("+strings.Join(placeholders, ",")+")")
 }
 
+// addNotInClause is addInClause's complement, used by filters that must
+// exclude a small, server-owned set of values (e.g. the legacy Conversations
+// list hiding the new "Диалоги" rows).
+func (b *queryBuilder) addNotInClause(col string, vals []string) {
+	if len(vals) == 0 {
+		return
+	}
+	placeholders := make([]string, len(vals))
+	for i, v := range vals {
+		placeholders[i] = fmt.Sprintf("$%d", b.idx)
+		b.args = append(b.args, v)
+		b.idx++
+	}
+	b.whereClauses = append(b.whereClauses, col+" NOT IN ("+strings.Join(placeholders, ",")+")")
+}
+
 func (b *queryBuilder) placeholder() string {
 	p := fmt.Sprintf("$%d", b.idx)
 	b.idx++

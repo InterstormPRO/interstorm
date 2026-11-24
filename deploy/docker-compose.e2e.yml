@@ -26,6 +26,26 @@ services:
       timeout: 5s
       retries: 20
 
+  # Knowledge base / RAG (phase 4): a separate pgvector instance with a
+  # read-only search role, exactly as in dev and prod. Credentials are as
+  # disposable as every other secret in this file.
+  kb:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: paca_kb
+      POSTGRES_PASSWORD: e2e-kb-postgres-password
+      KB_APP_PASSWORD: e2e-kb-app-password
+      KB_READER_PASSWORD: e2e-kb-reader-password
+    volumes:
+      - kb_data:/var/lib/postgresql/data
+      - ./kb/init-kb-db.sh:/docker-entrypoint-initdb.d/10-kb-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kb_app -d paca_kb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
   valkey:
     image: valkey/valkey:8-alpine
     restart: unless-stopped
@@ -47,6 +67,9 @@ services:
       ENV: test
       PORT: "8080"
       DATABASE_URL: postgres://paca:e2e-postgres-password@postgres:5432/paca?sslmode=disable
+      # Knowledge base (RAG). kb_reader is SELECT-only.
+      KB_APP_DSN: postgres://kb_app:e2e-kb-app-password@kb:5432/paca_kb?sslmode=disable
+      KB_READER_DSN: postgres://kb_reader:e2e-kb-reader-password@kb:5432/paca_kb?sslmode=disable
       REDIS_URL: redis://valkey:6379/0
       JWT_SECRET: e2e-jwt-secret-not-for-production
       JWT_ACCESS_TTL: 15m
@@ -91,6 +114,8 @@ services:
       valkey:
         condition: service_healthy
       rustfs:
+        condition: service_healthy
+      kb:
         condition: service_healthy
     volumes:
       # Backend plugin store — WASM binaries and SQL migrations only.
@@ -274,5 +299,6 @@ services:
 
 volumes:
   postgres_data:
+  kb_data:
   valkey_data:
   rustfs_data:

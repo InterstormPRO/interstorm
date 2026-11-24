@@ -85,6 +85,14 @@
       }
     },
     "externalRedisUrl": { "type": "string" },
+    "knowledgeBase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "appDsn": { "type": "string" },
+        "readerDsn": { "type": "string" }
+      }
+    },
     "rustfs": {
       "type": "object",
       "additionalProperties": true,

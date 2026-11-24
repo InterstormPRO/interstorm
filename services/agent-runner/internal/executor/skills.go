@@ -108,19 +108,28 @@ func prepareFileSkills(skills []agent.Skill) []agent.Skill {
 // buildSkillsTar renders fileSkills as an in-memory tar archive laid out
 // the way Goose's discovery expects: skillsRelDir/<skill-name>/SKILL.md,
 // content written through verbatim (it's already a full SKILL.md — see
-// prepareFileSkills). Returns a nil buffer if there's nothing to write,
-// so the caller can skip the CopyToContainer call entirely. A thin
-// convenience wrapper over the more general buildFileTar below.
+// prepareFileSkills). A multi-file skill's other files land beside it at
+// their own relative paths, so a manifest that says "run ./scripts/report.py"
+// finds it there. Returns a nil buffer if there's nothing to write, so the
+// caller can skip the CopyToContainer call entirely. A thin convenience
+// wrapper over the more general buildFileTar below.
 func buildSkillsTar(fileSkills []agent.Skill) (*bytes.Buffer, error) {
 	if len(fileSkills) == 0 {
 		return nil, nil
 	}
 	entries := make([]fileEntry, 0, len(fileSkills))
 	for _, s := range fileSkills {
-		entries = append(entries, fileEntry{RelPath: skillsRelDir + "/" + s.SkillName + "/SKILL.md", Content: s.SkillContent})
+		base := skillsRelDir + "/" + s.SkillName
+		entries = append(entries, fileEntry{RelPath: base + "/SKILL.md", Content: s.SkillContent, Mode: defaultFileMode})
+		for _, f := range s.Files {
+			entries = append(entries, fileEntry{RelPath: base + "/" + f.Path, Content: string(f.Content), Mode: f.Mode})
+		}
 	}
 	return buildFileTar(entries, nil)
 }
+
+// defaultFileMode is what a file gets when nothing marks it executable.
+const defaultFileMode = 0o644
 
 // fileEntry is one file to write into a sandbox/environment container,
 // relative to the destPath a CopyToContainer/CopyToEnvironment call
@@ -129,7 +138,13 @@ func buildSkillsTar(fileSkills []agent.Skill) (*bytes.Buffer, error) {
 // at the one call site that needs both, syncProviderCLIConfig.
 type fileEntry struct {
 	RelPath string
+	// Content is a Go string rather than []byte because every caller already
+	// has text or bytes it can convert for free; a Go string preserves
+	// arbitrary bytes exactly, so a binary template survives the tar.
 	Content string
+	// Mode is the permission to create the file with — 0755 for a script a
+	// skill's manifest tells the model to run, 0644 otherwise.
+	Mode int
 }
 
 // buildFileTar renders entries as an in-memory tar archive, with an
@@ -195,9 +210,13 @@ func buildFileTar(entries []fileEntry, excludeDirs map[string]bool) (*bytes.Buff
 		}
 	}
 	for _, e := range entries {
+		mode := e.Mode
+		if mode == 0 {
+			mode = defaultFileMode
+		}
 		if err := tw.WriteHeader(&tar.Header{
 			Name: e.RelPath,
-			Mode: 0o644,
+			Mode: int64(mode),
 			Size: int64(len(e.Content)),
 		}); err != nil {
 			return nil, fmt.Errorf("executor: write file tar: %s: %w", e.RelPath, err)

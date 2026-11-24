@@ -154,12 +154,16 @@ export interface ConversationFiltersProps {
 	projectId: string | undefined;
 	filters: ConversationFiltersState;
 	onFiltersChange: (next: ConversationFiltersState) => void;
+	/** Hides the trigger-type section — the Диалоги list is all
+	 *  chat_message, so filtering by trigger there can only empty it. */
+	hideTriggerTypes?: boolean;
 }
 
 export function ConversationFilters({
 	projectId,
 	filters,
 	onFiltersChange,
+	hideTriggerTypes = false,
 }: ConversationFiltersProps) {
 	const { t } = useTranslation("projects");
 	const [searchInput, setSearchInput] = useState(filters.search ?? "");
@@ -308,25 +312,29 @@ export function ConversationFilters({
 
 						<div className="border-t border-border/20" />
 
-						<section>
-							<FilterSectionLabel>
-								{t("conversationsPage.filters.type")}
-							</FilterSectionLabel>
-							<div className="flex flex-col gap-0.5">
-								{ALL_TRIGGER_TYPES.map((tt) => (
-									<CheckListRow
-										key={tt}
-										label={CONVERSATION_TRIGGER_TYPE_LABELS[tt]}
-										checked={filters.triggerTypes?.includes(tt) ?? false}
-										onChange={() =>
-											toggle("triggerTypes", tt, filters.triggerTypes)
-										}
-									/>
-								))}
-							</div>
-						</section>
+						{!hideTriggerTypes && (
+							<>
+								<section>
+									<FilterSectionLabel>
+										{t("conversationsPage.filters.type")}
+									</FilterSectionLabel>
+									<div className="flex flex-col gap-0.5">
+										{ALL_TRIGGER_TYPES.map((tt) => (
+											<CheckListRow
+												key={tt}
+												label={CONVERSATION_TRIGGER_TYPE_LABELS[tt]}
+												checked={filters.triggerTypes?.includes(tt) ?? false}
+												onChange={() =>
+													toggle("triggerTypes", tt, filters.triggerTypes)
+												}
+											/>
+										))}
+									</div>
+								</section>
 
-						<div className="border-t border-border/20" />
+								<div className="border-t border-border/20" />
+							</>
+						)}
 
 						<section>
 							<FilterSectionLabel>

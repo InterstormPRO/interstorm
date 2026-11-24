@@ -3,6 +3,8 @@ package executor
 import (
 	"archive/tar"
 	"io"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -43,21 +45,134 @@ func TestBuildGooseHints_AddsBootstrapWhenPacaPresent(t *testing.T) {
 	}
 }
 
-func TestBuildGooseHints_EmptyWhenNoSystemPromptAndNoPaca(t *testing.T) {
+// The libraries block describes the image rather than the turn, so it is
+// present even when there is no persona and no bundled skill to point at —
+// the one thing .goosehints always says.
+func TestBuildGooseHints_LibrariesOnlyWhenNoSystemPromptAndNoPaca(t *testing.T) {
 	got := buildGooseHints(agent.Config{}, nil)
-	if got != "" {
-		t.Errorf("expected empty hints, got:\n%s", got)
+	if got != sandboxLibrariesInstruction() {
+		t.Errorf("got %q, want exactly the libraries block", got)
 	}
 }
 
-func TestBuildGooseHints_BootstrapOnlyWhenNoSystemPrompt(t *testing.T) {
+func TestBuildGooseHints_BootstrapBeforeLibrariesWhenNoSystemPrompt(t *testing.T) {
 	fileSkills := []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}}
 
 	got := buildGooseHints(agent.Config{}, fileSkills)
 
-	if got != bootstrapInstruction {
-		t.Errorf("got %q, want exactly the bootstrap instruction with no leading separator", got)
+	want := bootstrapInstruction + "\n\n" + sandboxLibrariesInstruction()
+	if got != want {
+		t.Errorf("got %q, want exactly the bootstrap instruction then the libraries block", got)
 	}
+}
+
+// A Code Interpreter turn gets the self-verify pointer on top of paca's, and
+// only while the skill is actually present — handler.Handle drops it for
+// every non-escalated turn and for a chat agent that turned the switch off.
+func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
+	skills := []agent.Skill{
+		{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."},
+		{SkillName: selfVerifySkillName, SkillContent: "---\nname: self-verify\n---\nCheck it."},
+	}
+
+	got := buildGooseHints(agent.Config{SystemPrompt: "You are a test agent."}, skills)
+
+	if !strings.Contains(got, selfVerifyInstruction) {
+		t.Errorf("hints missing the self-verify pointer:\n%s", got)
+	}
+	if !strings.Contains(got, bootstrapInstruction) {
+		t.Errorf("self-verify must not displace the paca bootstrap instruction:\n%s", got)
+	}
+	if strings.Index(got, bootstrapInstruction) > strings.Index(got, selfVerifyInstruction) {
+		t.Errorf("paca's bootstrap should come before self-verify's pointer:\n%s", got)
+	}
+	if strings.Index(got, selfVerifyInstruction) > strings.Index(got, sandboxLibrariesInstruction()) {
+		t.Errorf("the libraries block is reference material and must come last:\n%s", got)
+	}
+}
+
+func TestBuildGooseHints_NoSelfVerifyPointerWithoutSkill(t *testing.T) {
+	skills := []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}}
+
+	got := buildGooseHints(agent.Config{}, skills)
+
+	if strings.Contains(got, selfVerifyInstruction) {
+		t.Errorf("hints should not point at self-verify when it isn't among fileSkills:\n%s", got)
+	}
+}
+
+// TestSandboxPythonLibrariesMatchRequirements keeps the advertised import
+// names and the image's actual pins from drifting apart: a library added to
+// services/agent-server/requirements.txt without being advertised here would
+// leave the agent installing something the image already has, and one
+// advertised but not installed would send it down a dead end mid-answer.
+//
+// Reads the file from the monorepo rather than a copy, the same way
+// providercli_test.go reads data/llm_models.json — the runner and the image
+// are one release, so a mismatch should fail a test, not a conversation.
+func TestSandboxPythonLibrariesMatchRequirements(t *testing.T) {
+	raw, err := os.ReadFile("../../../agent-server/requirements.txt")
+	if err != nil {
+		t.Fatalf("read requirements.txt: %v", err)
+	}
+
+	var pinned []string
+	for _, line := range strings.Split(string(raw), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		dist, version, ok := strings.Cut(line, "==")
+		if !ok || dist == "" || version == "" {
+			t.Fatalf("requirements.txt line %q is not an exact pin", line)
+		}
+		importName, ok := requirementsImportNames[dist]
+		if !ok {
+			t.Fatalf("requirements.txt pins %q, which has no import name in requirementsImportNames — add it here and to sandboxPythonLibraries", dist)
+		}
+		pinned = append(pinned, importName)
+	}
+
+	if len(pinned) == 0 {
+		t.Fatal("requirements.txt pins nothing")
+	}
+	for _, want := range pinned {
+		if !slices.Contains(sandboxPythonLibraries, want) {
+			t.Errorf("requirements.txt installs %q but sandboxPythonLibraries doesn't advertise it", want)
+		}
+	}
+	for _, got := range sandboxPythonLibraries {
+		if !slices.Contains(pinned, got) {
+			t.Errorf("sandboxPythonLibraries advertises %q but requirements.txt doesn't install it", got)
+		}
+	}
+}
+
+func TestSandboxLibrariesInstructionListsEveryLibrary(t *testing.T) {
+	got := sandboxLibrariesInstruction()
+	for _, name := range sandboxPythonLibraries {
+		if !strings.Contains(got, name) {
+			t.Errorf("libraries block doesn't mention %q:\n%s", name, got)
+		}
+	}
+}
+
+// requirementsImportNames maps every pin in
+// services/agent-server/requirements.txt to the token it's imported by —
+// kept next to the test rather than derived from the distribution name, since
+// the five that differ are exactly the five worth stating explicitly.
+var requirementsImportNames = map[string]string{
+	"matplotlib":     "matplotlib",
+	"numpy":          "numpy",
+	"pandas":         "pandas",
+	"openpyxl":       "openpyxl",
+	"python-docx":    "docx",
+	"pdfminer.six":   "pdfminer",
+	"requests":       "requests",
+	"beautifulsoup4": "bs4",
+	"tabulate":       "tabulate",
+	"PyYAML":         "yaml",
+	"Jinja2":         "jinja2",
 }
 
 func TestBuildHintsTar_EmptyContentReturnsNilBuffer(t *testing.T) {

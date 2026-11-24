@@ -1,0 +1,339 @@
+// Package meetingdom defines project meetings and their lifecycle contracts.
+package meetingdom
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type MeetingStatus string
+
+const (
+	MeetingScheduled MeetingStatus = "scheduled"
+	MeetingLive      MeetingStatus = "live"
+	MeetingEnded     MeetingStatus = "ended"
+	MeetingCancelled MeetingStatus = "cancelled"
+)
+
+type RecordingStatus string
+
+const (
+	RecordingIdle       RecordingStatus = "idle"
+	RecordingStarting   RecordingStatus = "starting"
+	RecordingRecording  RecordingStatus = "recording"
+	RecordingProcessing RecordingStatus = "processing"
+	RecordingReady      RecordingStatus = "ready"
+	RecordingFailed     RecordingStatus = "failed"
+	RecordingExpired    RecordingStatus = "expired"
+)
+
+type TranscriptionStatus string
+
+const (
+	TranscriptionPending    TranscriptionStatus = "pending"
+	TranscriptionProcessing TranscriptionStatus = "processing"
+	TranscriptionReady      TranscriptionStatus = "ready"
+	TranscriptionFailed     TranscriptionStatus = "failed"
+)
+
+type AttachmentStatus string
+
+const (
+	AttachmentPending   AttachmentStatus = "pending"
+	AttachmentReady     AttachmentStatus = "ready"
+	AttachmentFailed    AttachmentStatus = "failed"
+	AttachmentNotNeeded AttachmentStatus = "not_needed"
+)
+
+type InviteKind string
+
+const (
+	InviteMember InviteKind = "member"
+	InviteGuest  InviteKind = "guest"
+)
+
+type InviteStatus string
+
+const (
+	InviteInvited  InviteStatus = "invited"
+	InviteAccepted InviteStatus = "accepted"
+	InviteDeclined InviteStatus = "declined"
+	InviteRevoked  InviteStatus = "revoked"
+)
+
+type ParticipantRole string
+
+const (
+	ParticipantHost     ParticipantRole = "host"
+	ParticipantAttendee ParticipantRole = "participant"
+	ParticipantGuest    ParticipantRole = "guest"
+)
+
+type Meeting struct {
+	ID                       uuid.UUID
+	ProjectID                uuid.UUID
+	Title                    string
+	Description              string
+	ScheduledAt              time.Time
+	DurationMinutes          int
+	SourceTaskID             *uuid.UUID
+	CreatedBy                *uuid.UUID
+	RoomName                 string
+	Status                   MeetingStatus
+	RecordingStatus          RecordingStatus
+	TranscriptionStatus      TranscriptionStatus
+	ProtocolAttachmentStatus AttachmentStatus
+	EgressID                 *string
+	RecordingFileID          *uuid.UUID
+	ProtocolFileID           *uuid.UUID
+	TranscriptText           *string
+	TranscriptSegments       []TranscriptSegment
+	ProtocolMarkdown         *string
+	ActualStartedAt          *time.Time
+	ActualEndedAt            *time.Time
+	RecordingStartedBy       *uuid.UUID
+	RecordingStartedAt       *time.Time
+	RecordingEndedAt         *time.Time
+	ProcessingAttempts       int
+	ProcessingStartedAt      *time.Time
+	NextAttemptAt            *time.Time
+	LastError                *string
+	CreatedAt                time.Time
+	UpdatedAt                time.Time
+	DeletedAt                *time.Time
+}
+
+type TranscriptSegment struct {
+	Start float64 `json:"start"`
+	End   float64 `json:"end"`
+	Text  string  `json:"text"`
+}
+
+type MeetingInvite struct {
+	ID          uuid.UUID
+	MeetingID   uuid.UUID
+	Kind        InviteKind
+	MemberID    *uuid.UUID
+	MemberName  string
+	CanRespond  bool
+	GuestName   *string
+	GuestEmail  *string
+	TokenHash   *string
+	Status      InviteStatus
+	ExpiresAt   *time.Time
+	RespondedAt *time.Time
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	// Token is populated only in the response that creates a guest invitation.
+	Token string `json:"-"`
+}
+
+type MeetingParticipant struct {
+	ID                 uuid.UUID
+	MeetingID          uuid.UUID
+	AccountID          *uuid.UUID
+	InviteID           *uuid.UUID
+	DisplayName        string
+	Role               ParticipantRole
+	JoinedAt           *time.Time
+	LeftAt             *time.Time
+	RecordingConsentAt *time.Time
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type ProtocolAttachment struct {
+	ID             uuid.UUID
+	MeetingID      uuid.UUID
+	ProjectID      uuid.UUID
+	TaskID         uuid.UUID
+	ProtocolFileID uuid.UUID
+	AudioFileID    *uuid.UUID
+	CommentID      *uuid.UUID
+	AttachedBy     *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type Capabilities struct {
+	Enabled              bool `json:"enabled"`
+	CanWrite             bool `json:"can_write"`
+	RecordingEnabled     bool `json:"recording_enabled"`
+	TranscriptionEnabled bool `json:"transcription_enabled"`
+}
+
+type CreateMeetingInput struct {
+	ProjectID       uuid.UUID
+	Title           string
+	Description     string
+	ScheduledAt     *time.Time
+	DurationMinutes int
+	SourceTaskID    *uuid.UUID
+	ActorID         uuid.UUID
+}
+
+type UpdateMeetingInput struct {
+	Title           *string
+	Description     *string
+	ScheduledAt     *time.Time
+	DurationMinutes *int
+}
+
+type CreateInviteInput struct {
+	ProjectID  uuid.UUID
+	MeetingID  uuid.UUID
+	ActorID    uuid.UUID
+	Kind       InviteKind
+	MemberID   *uuid.UUID
+	GuestName  string
+	GuestEmail string
+}
+
+type JoinInput struct {
+	ProjectID   uuid.UUID
+	MeetingID   uuid.UUID
+	ActorID     uuid.UUID
+	DisplayName string
+	Consent     bool
+	InviteToken string
+}
+
+type AttachInput struct {
+	ProjectID uuid.UUID
+	MeetingID uuid.UUID
+	TaskID    uuid.UUID
+	ActorID   uuid.UUID
+	WithAudio bool
+}
+
+var (
+	ErrMeetingNotFound       = errors.New("meeting not found")
+	ErrInviteNotFound        = errors.New("meeting invitation not found")
+	ErrInviteInvalid         = errors.New("meeting invitation is invalid or expired")
+	ErrMeetingNotLive        = errors.New("meeting is not live")
+	ErrMeetingEnded          = errors.New("meeting has ended")
+	ErrNotOrganizer          = errors.New("only the meeting organizer may perform this action")
+	ErrConsentRequired       = errors.New("recording consent is required")
+	ErrConsentMissing        = errors.New("all current participants must consent before recording")
+	ErrInvalidMeeting        = errors.New("invalid meeting")
+	ErrProtocolNotReady      = errors.New("meeting protocol is not ready")
+	ErrSourceTaskInvalid     = errors.New("source task must belong to the meeting project")
+	ErrRecordingNotActive    = errors.New("recording is not active")
+	ErrWebhookAlreadyHandled = errors.New("webhook already handled")
+	ErrMeetingsDisabled      = errors.New("meetings are disabled")
+)
+
+// Repository is the persistence boundary for meetings and their aggregates.
+type Repository interface {
+	Create(ctx context.Context, m *Meeting) error
+	Update(ctx context.Context, m *Meeting) error
+	FindByID(ctx context.Context, projectID, id uuid.UUID) (*Meeting, error)
+	FindByIDUnscoped(ctx context.Context, id uuid.UUID) (*Meeting, error)
+	List(ctx context.Context, projectID uuid.UUID, filter string, sourceTaskID *uuid.UUID, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*Meeting, error)
+	SoftDelete(ctx context.Context, projectID, id uuid.UUID) error
+	CreateInvite(ctx context.Context, invite *MeetingInvite) error
+	ListInvites(ctx context.Context, meetingID uuid.UUID) ([]*MeetingInvite, error)
+	FindInviteByID(ctx context.Context, meetingID, inviteID uuid.UUID) (*MeetingInvite, error)
+	FindGuestInviteByTokenHash(ctx context.Context, tokenHash string) (*MeetingInvite, error)
+	UpdateInvite(ctx context.Context, invite *MeetingInvite) error
+	UpsertParticipant(ctx context.Context, p *MeetingParticipant) (*MeetingParticipant, error)
+	FindParticipant(ctx context.Context, meetingID uuid.UUID, accountID, inviteID *uuid.UUID) (*MeetingParticipant, error)
+	ListParticipants(ctx context.Context, meetingID uuid.UUID) ([]*MeetingParticipant, error)
+	SetParticipantLeft(ctx context.Context, participantID uuid.UUID, at time.Time) error
+	SetConsent(ctx context.Context, meetingID uuid.UUID, accountID, inviteID *uuid.UUID, at time.Time) error
+	ClaimProcessing(ctx context.Context) (*Meeting, error)
+	ClaimProtocolAttachmentRetry(ctx context.Context) (*Meeting, error)
+	ReclaimStaleProcessing(ctx context.Context, staleBefore time.Time) (int64, error)
+	CompleteProcessing(ctx context.Context, meetingID uuid.UUID, transcript string, segments []TranscriptSegment, protocol string) error
+	FailProcessing(ctx context.Context, meetingID uuid.UUID, attempts int, nextAttempt time.Time, reason string) error
+	RetryProcessing(ctx context.Context, meetingID uuid.UUID) error
+	SetRecordingFile(ctx context.Context, meetingID, fileID uuid.UUID, endedAt time.Time) error
+	ClaimExpiredAudio(ctx context.Context, before time.Time, limit int) ([]*Meeting, error)
+	ReleaseAudioRetention(ctx context.Context, meetingID uuid.UUID) error
+	ReclaimStaleAudioRetention(ctx context.Context, staleBefore time.Time) (int64, error)
+	MarkAudioExpired(ctx context.Context, meetingID uuid.UUID) error
+	CreateProtocolAttachment(ctx context.Context, a *ProtocolAttachment) (*ProtocolAttachment, bool, error)
+	FindProtocolAttachment(ctx context.Context, meetingID, taskID uuid.UUID) (*ProtocolAttachment, error)
+	ListProtocolAttachments(ctx context.Context, meetingID uuid.UUID) ([]*ProtocolAttachment, error)
+	MarkWebhookEvent(ctx context.Context, eventID, eventType string) (bool, error)
+	ForgetWebhookEvent(ctx context.Context, eventID string) error
+	FindMeetingByRoom(ctx context.Context, roomName string) (*Meeting, error)
+	FindMeetingByEgress(ctx context.Context, egressID string) (*Meeting, error)
+	SetProtocolFile(ctx context.Context, meetingID, fileID uuid.UUID) error
+	SetAttachmentStatus(ctx context.Context, meetingID uuid.UUID, status AttachmentStatus) error
+	DeferProtocolAttachment(ctx context.Context, meetingID uuid.UUID, nextAttempt time.Time) error
+}
+
+// Service defines meeting use-cases used by HTTP handlers and workers.
+type Service interface {
+	Capabilities(ctx context.Context, projectID, actorID uuid.UUID) (Capabilities, error)
+	Create(ctx context.Context, in CreateMeetingInput) (*Meeting, error)
+	Update(ctx context.Context, projectID, meetingID, actorID uuid.UUID, in UpdateMeetingInput) (*Meeting, error)
+	Cancel(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error
+	Get(ctx context.Context, projectID, meetingID uuid.UUID) (*Meeting, error)
+	ListParticipants(ctx context.Context, projectID, meetingID uuid.UUID) ([]*MeetingParticipant, error)
+	ListProtocolAttachments(ctx context.Context, projectID, meetingID uuid.UUID) ([]*ProtocolAttachment, error)
+	List(ctx context.Context, projectID uuid.UUID, filter string, sourceTaskID *uuid.UUID, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*Meeting, error)
+	Delete(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error
+	Join(ctx context.Context, in JoinInput) (*JoinResult, error)
+	End(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error
+	StartRecording(ctx context.Context, projectID, meetingID, actorID uuid.UUID) (*Meeting, error)
+	StopRecording(ctx context.Context, projectID, meetingID, actorID uuid.UUID) (*Meeting, error)
+	GetTranscript(ctx context.Context, projectID, meetingID uuid.UUID) (string, []TranscriptSegment, error)
+	GetProtocol(ctx context.Context, projectID, meetingID uuid.UUID) (string, error)
+	UpdateProtocol(ctx context.Context, projectID, meetingID, actorID uuid.UUID, markdown string) (*Meeting, error)
+	AttachToTask(ctx context.Context, in AttachInput) (*ProtocolAttachment, error)
+	ArtifactDownloadURL(ctx context.Context, projectID, meetingID uuid.UUID, kind string) (string, error)
+	ListInvites(ctx context.Context, projectID, meetingID, actorID uuid.UUID) ([]*MeetingInvite, error)
+	CreateInvite(ctx context.Context, in CreateInviteInput) (*MeetingInvite, error)
+	RevokeInvite(ctx context.Context, projectID, meetingID, inviteID, actorID uuid.UUID) error
+	RespondToInvite(ctx context.Context, projectID, meetingID, inviteID, actorID uuid.UUID, accept bool) error
+	GetGuestInvite(ctx context.Context, token string) (*GuestInviteView, error)
+	HandleWebhook(ctx context.Context, event WebhookEvent) error
+	CompleteTranscription(ctx context.Context, meetingID uuid.UUID, transcript string, segments []TranscriptSegment, protocol string) error
+	RetryTranscription(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error
+	RetryProtocolAttachment(ctx context.Context, meetingID uuid.UUID) error
+}
+
+type JoinResult struct {
+	Token     string `json:"token"`
+	ServerURL string `json:"server_url"`
+	RoomName  string `json:"room_name"`
+}
+
+type GuestInviteView struct {
+	Title       string     `json:"title"`
+	ScheduledAt time.Time  `json:"scheduled_at"`
+	Duration    int        `json:"duration_minutes"`
+	Organizer   string     `json:"organizer"`
+	GuestName   string     `json:"guest_name"`
+	Status      string     `json:"status"`
+	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
+	Live        bool       `json:"live"`
+}
+
+type WebhookEvent struct {
+	ID                  string
+	Type                string
+	RoomName            string
+	EgressID            string
+	Error               string
+	StartedAt           *time.Time
+	EndedAt             *time.Time
+	ObjectKey           string
+	FileName            string
+	FileSize            int64
+	ParticipantIdentity string
+}
+
+// MarshalSegments encodes an empty list as [] rather than null for stable JSONB.
+func MarshalSegments(segments []TranscriptSegment) ([]byte, error) {
+	if segments == nil {
+		segments = []TranscriptSegment{}
+	}
+	return json.Marshal(segments)
+}

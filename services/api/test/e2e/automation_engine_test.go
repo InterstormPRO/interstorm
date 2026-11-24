@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -269,6 +270,22 @@ func generateWebhookTokenViaAPI(t *testing.T, env *e2eEnv, client *http.Client, 
 		t.Fatal("expected a non-empty raw token in the webhook-token response")
 	}
 	return rawToken
+}
+
+func getWebhookTokenViaAPIExpect(t *testing.T, env *e2eEnv, client *http.Client, token, projectID, automationID, nodeID string, wantStatus int) map[string]any {
+	t.Helper()
+	req := mustRequest(env.ctx, t, http.MethodGet,
+		fmt.Sprintf("%s/api/v1/projects/%s/automations/%s/nodes/%s/webhook-token", env.base, projectID, automationID, nodeID), nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp := mustDo(t, client, req)
+	defer func() { _ = resp.Body.Close() }()
+	assertStatus(t, resp, wantStatus)
+	if wantStatus != http.StatusOK {
+		return nil
+	}
+	var e envelope
+	decodeJSON(t, resp, &e)
+	return assertDataMap(t, e)
 }
 
 // postWebhookExpect POSTs to the public webhook receiver with a plain,
@@ -854,9 +871,23 @@ func TestE2EAutomation_WebhookTriggerTokenLifecycle(t *testing.T) {
 	actionID, _ := action["id"].(string)
 	addAutomationEdgeViaAPI(t, env, ownerClient, ownerToken, projID, automationID, triggerID, actionID)
 
+	// No metadata exists until the first token is generated.
+	getWebhookTokenViaAPIExpect(t, env, ownerClient, ownerToken, projID, automationID, triggerID, http.StatusNotFound)
+
 	// Token generation doesn't require the automation to be active — but the
 	// webhook call itself must still be rejected while it's inactive.
 	rawToken := generateWebhookTokenViaAPI(t, env, ownerClient, ownerToken, projID, automationID, triggerID)
+	metadata := getWebhookTokenViaAPIExpect(t, env, ownerClient, ownerToken, projID, automationID, triggerID, http.StatusOK)
+	if _, ok := metadata["token"]; ok {
+		t.Fatal("the metadata endpoint must never return the raw token")
+	}
+	if _, ok := metadata["token_hash"]; ok {
+		t.Fatal("the metadata endpoint must never return the token hash")
+	}
+	rawHex := strings.TrimPrefix(rawToken, "pacahk_")
+	if got, _ := metadata["token_prefix"].(string); got != rawHex[:8] {
+		t.Fatalf("saved token prefix = %q, want %q", got, rawHex[:8])
+	}
 	postWebhookExpect(t, env, triggerID, rawToken, http.StatusNotFound)
 
 	activateAutomationViaAPI(t, env, ownerClient, ownerToken, projID, automationID)
@@ -870,8 +901,17 @@ func TestE2EAutomation_WebhookTriggerTokenLifecycle(t *testing.T) {
 	postWebhookExpect(t, env, triggerID, rawToken, http.StatusAccepted)
 	waitForAutomationAssignee(t, env, ownerClient, ownerToken, projID, taskID, memberID, 20*time.Second)
 
-	// Regenerating the token revokes the old one atomically.
+	// Regenerating the token revokes the old one atomically and the read-back
+	// metadata follows the new active token.
 	newToken := generateWebhookTokenViaAPI(t, env, ownerClient, ownerToken, projID, automationID, triggerID)
+	newMetadata := getWebhookTokenViaAPIExpect(t, env, ownerClient, ownerToken, projID, automationID, triggerID, http.StatusOK)
+	if newMetadata["id"] == metadata["id"] {
+		t.Fatal("expected regeneration to replace the saved token metadata")
+	}
+	newRawHex := strings.TrimPrefix(newToken, "pacahk_")
+	if got, _ := newMetadata["token_prefix"].(string); got != newRawHex[:8] {
+		t.Fatalf("regenerated token prefix = %q, want %q", got, newRawHex[:8])
+	}
 	postWebhookExpect(t, env, triggerID, rawToken, http.StatusUnauthorized)
 	postWebhookExpect(t, env, triggerID, newToken, http.StatusAccepted)
 }

@@ -72,13 +72,26 @@ type AgentResponse struct {
 	// agent's conversations work in by default — nil unless
 	// DefaultEnvironmentID is also set. See
 	// agentdom.Agent.DefaultFolderID's doc comment.
-	DefaultFolderID *uuid.UUID               `json:"default_folder_id,omitempty"`
-	CreatedBy       *uuid.UUID               `json:"created_by,omitempty"`
-	CreatedAt       time.Time                `json:"created_at"`
-	UpdatedAt       time.Time                `json:"updated_at"`
-	MCPServers      []AgentMCPServerResponse `json:"mcp_servers,omitempty"`
-	Skills          []AgentSkillResponse     `json:"skills,omitempty"`
-	EnvVars         []AgentEnvVarResponse    `json:"env_vars,omitempty"`
+	DefaultFolderID *uuid.UUID `json:"default_folder_id,omitempty"`
+	// EscalationAgentID is set only on a chat agent once Code Interpreter
+	// was turned on for one of its conversations — the llm-type sandbox
+	// twin its escalated turns execute in (see
+	// agentdom.Agent.EscalationAgentID). Chats always work; this only says
+	// the twin already exists.
+	EscalationAgentID *uuid.UUID `json:"escalation_agent_id,omitempty"`
+	// SelfVerifyEnabled is the chat agent's switch for the bundled
+	// self-verify skill its escalated sandbox runs — see
+	// agentdom.Agent.SelfVerifyEnabled.
+	SelfVerifyEnabled bool `json:"self_verify_enabled"`
+	// RagMode is the chat agent's knowledge-base mode ("off" or "auto") —
+	// see agentdom.Agent.RagMode.
+	RagMode    string                   `json:"rag_mode"`
+	CreatedBy  *uuid.UUID               `json:"created_by,omitempty"`
+	CreatedAt  time.Time                `json:"created_at"`
+	UpdatedAt  time.Time                `json:"updated_at"`
+	MCPServers []AgentMCPServerResponse `json:"mcp_servers,omitempty"`
+	Skills     []AgentSkillResponse     `json:"skills,omitempty"`
+	EnvVars    []AgentEnvVarResponse    `json:"env_vars,omitempty"`
 }
 
 // CreateAgentRequest is the body for POST /projects/:projectId/agents.
@@ -171,6 +184,15 @@ type UpdateAgentRequest struct {
 	// DefaultEnvironmentID above — see agentdom.UpdateAgentInput.
 	// DefaultFolderID's doc comment. Ignored for global-scope agents.
 	DefaultFolderID *uuid.UUID `json:"default_folder_id"`
+	// SelfVerifyEnabled toggles the bundled self-verify skill the chat
+	// agent's escalated sandbox runs — chat agents only; setting it on any
+	// other type is rejected (AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE).
+	SelfVerifyEnabled *bool `json:"self_verify_enabled"`
+	// RagMode selects the chat agent's knowledge-base mode: "off" searches
+	// only on an explicit rag_search call, "auto" also searches before every
+	// turn — chat agents only; setting it on any other type is rejected
+	// (AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE).
+	RagMode *string `json:"rag_mode"`
 }
 
 // CreateGlobalAgentRequest is the body for POST /admin/agents. Mirrors
@@ -268,6 +290,9 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 		ParallelismLimit:     a.ParallelismLimit,
 		DefaultEnvironmentID: a.DefaultEnvironmentID,
 		DefaultFolderID:      a.DefaultFolderID,
+		EscalationAgentID:    a.EscalationAgentID,
+		SelfVerifyEnabled:    a.SelfVerifyEnabled,
+		RagMode:              a.RagMode,
 		CreatedBy:            a.CreatedBy,
 		CreatedAt:            a.CreatedAt,
 		UpdatedAt:            a.UpdatedAt,
@@ -388,24 +413,33 @@ func MCPServerFromEntity(s *agentdom.AgentMCPServer) AgentMCPServerResponse {
 
 // AgentSkillResponse is the public view of an agent skill.
 type AgentSkillResponse struct {
-	ID           uuid.UUID `json:"id"`
-	AgentID      uuid.UUID `json:"agent_id"`
-	SkillName    string    `json:"skill_name"`
-	SkillSource  string    `json:"skill_source"`
-	SkillContent string    `json:"skill_content"`
-	SourceURL    *string   `json:"source_url,omitempty"`
-	Triggers     []string  `json:"triggers"`
-	IsEnabled    bool      `json:"is_enabled"`
-	CreatedAt    time.Time `json:"created_at"`
+	ID      uuid.UUID `json:"id"`
+	AgentID uuid.UUID `json:"agent_id"`
+	// PackageID is set when the skill was attached from the workspace catalog
+	// (skill_packages) and therefore has files beside its manifest. Omitted
+	// for an inline or marketplace skill.
+	PackageID    *uuid.UUID `json:"package_id,omitempty"`
+	SkillName    string     `json:"skill_name"`
+	SkillSource  string     `json:"skill_source"`
+	SkillContent string     `json:"skill_content"`
+	SourceURL    *string    `json:"source_url,omitempty"`
+	Triggers     []string   `json:"triggers"`
+	IsEnabled    bool       `json:"is_enabled"`
+	CreatedAt    time.Time  `json:"created_at"`
 }
 
 // AddSkillRequest is the body for POST /agents/:agentId/skills.
+//
+// Attaching a catalog skill sends package_id alone: the service copies the
+// package's name, source and SKILL.md text, so the other fields are ignored.
+// An inline skill sends skill_name/skill_source/skill_content as before.
 type AddSkillRequest struct {
-	SkillName    string   `json:"skill_name" binding:"required"`
-	SkillSource  string   `json:"skill_source" binding:"required,oneof=inline marketplace github_url"`
-	SkillContent string   `json:"skill_content"`
-	SourceURL    *string  `json:"source_url"`
-	Triggers     []string `json:"triggers"`
+	PackageID    *uuid.UUID `json:"package_id"`
+	SkillName    string     `json:"skill_name"`
+	SkillSource  string     `json:"skill_source"`
+	SkillContent string     `json:"skill_content"`
+	SourceURL    *string    `json:"source_url"`
+	Triggers     []string   `json:"triggers"`
 }
 
 // UpdateSkillRequest is the body for PATCH /agents/:agentId/skills/:skillId.
@@ -424,6 +458,7 @@ func SkillFromEntity(s *agentdom.AgentSkill) AgentSkillResponse {
 	return AgentSkillResponse{
 		ID:           s.ID,
 		AgentID:      s.AgentID,
+		PackageID:    s.PackageID,
 		SkillName:    s.SkillName,
 		SkillSource:  s.SkillSource,
 		SkillContent: s.SkillContent,
@@ -431,6 +466,47 @@ func SkillFromEntity(s *agentdom.AgentSkill) AgentSkillResponse {
 		Triggers:     triggers,
 		IsEnabled:    s.IsEnabled,
 		CreatedAt:    s.CreatedAt,
+	}
+}
+
+// =========================================================================
+// Agent Memory DTOs
+// =========================================================================
+
+// AgentMemoryResponse is the public view of one memory an agent keeps across
+// conversations.
+type AgentMemoryResponse struct {
+	ID      uuid.UUID `json:"id"`
+	AgentID uuid.UUID `json:"agent_id"`
+	// ProjectID is the scope the memory was learned in; omitted for a global
+	// (project-less) memory.
+	ProjectID *uuid.UUID `json:"project_id,omitempty"`
+	// AccountID is who taught it, when a human did. Omitted when the agent
+	// saved it on its own.
+	AccountID  *uuid.UUID `json:"account_id,omitempty"`
+	Content    string     `json:"content"`
+	CreatedAt  time.Time  `json:"created_at"`
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+}
+
+// SaveMemoryRequest is the body for POST .../memories. ProjectID is only read
+// on the agent-self-service path, where it selects the scope; the
+// project-scoped and admin routes take the scope from the URL instead.
+type SaveMemoryRequest struct {
+	Content   string     `json:"content" binding:"required"`
+	ProjectID *uuid.UUID `json:"project_id"`
+}
+
+// MemoryFromEntity maps an AgentMemory entity to its DTO.
+func MemoryFromEntity(m *agentdom.AgentMemory) AgentMemoryResponse {
+	return AgentMemoryResponse{
+		ID:         m.ID,
+		AgentID:    m.AgentID,
+		ProjectID:  m.ProjectID,
+		AccountID:  m.AccountID,
+		Content:    m.Content,
+		CreatedAt:  m.CreatedAt,
+		LastUsedAt: m.LastUsedAt,
 	}
 }
 
@@ -484,9 +560,15 @@ type WriteWithAIRequest struct {
 // is nil for a global-chat conversation, which carries ActorAccountID instead
 // of TriggeredByMemberID.
 type AgentConversationResponse struct {
-	ID                  uuid.UUID  `json:"id"`
-	AgentID             uuid.UUID  `json:"agent_id"`
-	ProjectID           *uuid.UUID `json:"project_id,omitempty"`
+	ID        uuid.UUID  `json:"id"`
+	AgentID   uuid.UUID  `json:"agent_id"`
+	ProjectID *uuid.UUID `json:"project_id,omitempty"`
+	// SourceChannel says which surface started this conversation —
+	// "task" (a task/comment/automation trigger), "chat" (a "Диалоги"
+	// dialog), or "api". The new Диалоги screens list only "chat"; the
+	// legacy Conversations screens exclude it so a dialog never appears
+	// twice.
+	SourceChannel       string     `json:"source_channel"`
 	TriggerType         string     `json:"trigger_type"`
 	TaskID              *uuid.UUID `json:"task_id,omitempty"`
 	ChatSessionID       *uuid.UUID `json:"chat_session_id,omitempty"`
@@ -524,6 +606,13 @@ type AgentConversationResponse struct {
 	// heartbeat, both of which only make sense for an ephemeral sandbox — see
 	// conversation-view.tsx's canReply and heartbeat effect.
 	EnvironmentID *uuid.UUID `json:"environment_id,omitempty"`
+	// CodeInterpreter is the composer's "Code Interpreter" toggle — see
+	// agentdom.AgentConversation.CodeInterpreter. When true, turns execute
+	// in the sandbox rather than the chat loop.
+	CodeInterpreter bool `json:"code_interpreter"`
+	// EscalatedAgentID is the sandbox twin a code_interpreter turn runs in
+	// — see agentdom.AgentConversation.EscalatedAgentID.
+	EscalatedAgentID *uuid.UUID `json:"escalated_agent_id,omitempty"`
 }
 
 // AgentConversationEventResponse is the public view of a conversation event.
@@ -552,13 +641,43 @@ type SendMessageRequest struct {
 }
 
 // UpdateConversationTitleRequest is the body for PATCH
-// /conversations/:id — renames a conversation. Title is required and
-// trimmed/length-checked by the handler (see
-// handler.MaxConversationTitleLength), not by a struct tag: this package's
-// handlers decode with encoding/json directly rather than a binding
-// library that would enforce "binding" tags.
+// /conversations/:id — renames a conversation and/or flips its Code
+// Interpreter mode. Both fields are optional (nil means "leave unchanged"),
+// but a body that sets neither is rejected; Title is trimmed/length-checked
+// by the handler (see handler.MaxConversationTitleLength), not by a struct
+// tag, since this package's handlers decode with encoding/json directly
+// rather than a binding library that would enforce "binding" tags.
 type UpdateConversationTitleRequest struct {
+	Title *string `json:"title"`
+	// CodeInterpreter turns sandbox execution on/off for this conversation
+	// — see agentdom.AgentConversation.CodeInterpreter. Only a chat agent's
+	// conversation can be switched on.
+	CodeInterpreter *bool `json:"code_interpreter"`
+}
+
+// CreateChatDialogRequest is the body for POST /projects/:projectId/chat/dialogs
+// and POST /agents/chat/dialogs — starts a "Диалог" with firstMessage as its
+// opening turn.
+type CreateChatDialogRequest struct {
+	AgentID uuid.UUID `json:"agent_id"`
+	// Title is optional; when empty the server derives one from Message
+	// (see agent.CreateChatDialog).
 	Title string `json:"title"`
+	// Message is the dialog's opening turn — required, and held to the same
+	// rune limit as a follow-up SendMessageRequest.
+	Message string `json:"message"`
+	// ContextItems are optional Task/Doc/Conversation/Automation references
+	// attached to the opening turn — see agentdom.ContextItemRef.
+	ContextItems []agentdom.ContextItemRef `json:"context_items,omitempty"`
+	// CodeInterpreter starts this dialog with its sandbox mode already on —
+	// see agentdom.AgentConversation.CodeInterpreter. Writing it at creation
+	// (rather than via a follow-up PATCH) is what makes the very first
+	// answer execute in the escalated sandbox instead of racing the runner's
+	// read of the flag. Only a chat agent's dialog can be started this way.
+	CodeInterpreter bool `json:"code_interpreter,omitempty"`
+	// OnBusy is one of "" (ask, the default) | "queue" | "force" — see
+	// agentdom.OnBusyQueue's doc comment.
+	OnBusy string `json:"on_busy,omitempty"`
 }
 
 // ConversationFromEntity maps an AgentConversation entity to its DTO.
@@ -566,6 +685,7 @@ func ConversationFromEntity(c *agentdom.AgentConversation) AgentConversationResp
 	resp := AgentConversationResponse{
 		ID:                  c.ID,
 		AgentID:             c.AgentID,
+		SourceChannel:       c.SourceChannel,
 		TriggerType:         c.TriggerType,
 		TaskID:              c.TaskID,
 		ChatSessionID:       c.ChatSessionID,
@@ -586,6 +706,8 @@ func ConversationFromEntity(c *agentdom.AgentConversation) AgentConversationResp
 		AgentName:           c.AgentName,
 		AgentHandle:         c.AgentHandle,
 		EnvironmentID:       c.EnvironmentID,
+		CodeInterpreter:     c.CodeInterpreter,
+		EscalatedAgentID:    c.EscalatedAgentID,
 	}
 	if c.ProjectID != uuid.Nil {
 		id := c.ProjectID

@@ -35,6 +35,7 @@ var _ attachmentdom.DocOwnerChecker = fakeDocChecker{}
 type fakeRepo struct {
 	files       map[uuid.UUID]*attachmentdom.File
 	attachments map[uuid.UUID]*attachmentdom.TaskAttachment
+	convAtts    map[uuid.UUID]*attachmentdom.ConversationAttachment
 }
 
 func (r *fakeRepo) CreateFile(_ context.Context, f *attachmentdom.File) error {
@@ -69,6 +70,34 @@ func (r *fakeRepo) CreateTaskAttachment(_ context.Context, a *attachmentdom.Task
 }
 func (r *fakeRepo) DeleteTaskAttachment(_ context.Context, id uuid.UUID) error {
 	delete(r.attachments, id)
+	return nil
+}
+
+func (r *fakeRepo) ListConversationAttachments(_ context.Context, conversationID uuid.UUID) ([]*attachmentdom.ConversationAttachment, error) {
+	var out []*attachmentdom.ConversationAttachment
+	for _, a := range r.convAtts {
+		if a.ConversationID == conversationID {
+			cp := *a
+			cp.File = r.files[a.FileID]
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+func (r *fakeRepo) FindConversationAttachmentByID(_ context.Context, conversationID, attachmentID uuid.UUID) (*attachmentdom.ConversationAttachment, error) {
+	a, ok := r.convAtts[attachmentID]
+	if !ok || a.ConversationID != conversationID {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	cp := *a
+	cp.File = r.files[a.FileID]
+	return &cp, nil
+}
+func (r *fakeRepo) CreateConversationAttachment(_ context.Context, a *attachmentdom.ConversationAttachment) error {
+	if r.convAtts == nil {
+		r.convAtts = make(map[uuid.UUID]*attachmentdom.ConversationAttachment)
+	}
+	r.convAtts[a.ID] = a
 	return nil
 }
 

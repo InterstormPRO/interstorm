@@ -25,12 +25,15 @@ import (
 
 	"github.com/Paca-AI/agent-runner/internal/acpbridge"
 	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/Paca-AI/agent-runner/internal/artifactclient"
 	"github.com/Paca-AI/agent-runner/internal/bundledskills"
+	"github.com/Paca-AI/agent-runner/internal/chatloop"
 	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
 	"github.com/Paca-AI/agent-runner/internal/config"
 	"github.com/Paca-AI/agent-runner/internal/executor"
 	"github.com/Paca-AI/agent-runner/internal/handler"
 	"github.com/Paca-AI/agent-runner/internal/messaging"
+	"github.com/Paca-AI/agent-runner/internal/ragclient"
 	"github.com/Paca-AI/agent-runner/internal/registry"
 	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
 	"github.com/Paca-AI/agent-runner/internal/sandbox"
@@ -100,10 +103,14 @@ func run(log *slog.Logger) error {
 	sshKeyRepo := postgres.NewSSHKeyRepository(db)
 	portForwardRepo := postgres.NewPortForwardRepository(db)
 	convRepo := postgres.NewConversationRepository(db)
+	// agentKeys issues each agent's own API key. One instance serves the
+	// sandbox path, the chat loop's Paca MCP server and the chat loop's
+	// knowledge search, so all three act as the same identity.
+	agentKeys := postgres.NewAgentKeyRepository(db, keyBytes)
 
 	exec := executor.New(sandboxBackend, envRepo, convRepo, portForwardRepo, encryptor, executor.Options{
 		Image:           settings.AgentServerImage,
-		AgentKeys:       postgres.NewAgentKeyRepository(db, keyBytes),
+		AgentKeys:       agentKeys,
 		PacaAPIURL:      settings.PacaAPIURL,
 		PacaGatewayURL:  settings.PacaGatewayURL,
 		MCPDevSourceDir: settings.MCPDevSourceDir,
@@ -111,6 +118,24 @@ func run(log *slog.Logger) error {
 	}, log)
 
 	chatSandboxes := chatsandbox.New()
+	// chatLoop runs agent_type=chat turns in-process, with no sandbox at all
+	// — see internal/chatloop's package doc comment. It shares Executor's
+	// Options subset (the decryptor for the agent's own LLM key and the
+	// Paca MCP server's wiring), so both paths reach services/api as the
+	// same agent identity.
+	chatLoop := chatloop.New(convRepo, chatloop.Options{
+		Encryptor:       encryptor,
+		AgentKeys:       agentKeys,
+		PacaAPIURL:      settings.PacaAPIURL,
+		PacaGatewayURL:  settings.PacaGatewayURL,
+		MCPDevSourceDir: settings.MCPDevSourceDir,
+		Memories:        postgres.NewMemoryRepository(db),
+		// Retrieval backs the 'auto' RAG mode: it asks services/api, acting
+		// with the agent's own key, for the passages the agent's bound
+		// knowledge bases hold for the turn.
+		Retrieval: ragclient.NewClient(settings.PacaAPIURL, agentKeys),
+	}, log)
+
 	// providerCLIEnvClients is handler.Handler.ProviderCLIEnvClients — see
 	// that field's own doc comment for why provider_cli environment
 	// conversations need a persistent-client registry when ordinary llm/acp
@@ -140,12 +165,14 @@ func run(log *slog.Logger) error {
 		BundledSkills:         bundledskills.NewClient(settings.PacaAPIURL),
 		Publisher:             publisher,
 		Executor:              exec,
+		ChatLoop:              chatLoop,
 		InFlight:              inFlight,
 		ChatSandboxes:         chatSandboxes,
 		ProviderCLIEnvClients: providerCLIEnvClients,
 		ACPDispatcher:         acpDispatcher,
 		ACPRegistry:           acpRegistry,
 		EnvironmentRepo:       envRepo,
+		Artifacts:             artifactclient.NewClient(settings.PacaAPIURL, agentKeys),
 		Log:                   log,
 	}
 

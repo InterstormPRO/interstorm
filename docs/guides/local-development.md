@@ -32,6 +32,7 @@ docker compose -f deploy/docker-compose.dev.yml down -v
 | `services/realtime` | Node.js + Socket.IO | 3001 (internal) | `bun --watch` |
 | `services/agent-runner` | Go, driving Goose over ACP | 8080 (internal) | [air](https://github.com/air-verse/air) |
 | PostgreSQL | postgres:16-alpine | 5432 | — |
+| Knowledge base | pgvector/pgvector:pg17 | 5432 (internal) | — |
 | Valkey | valkey/valkey:8-alpine | 6379 | — |
 | RustFS S3 API | rustfs/rustfs | 9000 | — |
 | RustFS Console | rustfs/rustfs | 9001 | http://localhost:9001 (user: `rustfsadmin`, pass: `rustfsadmin`) |
@@ -55,6 +56,14 @@ If you only want PostgreSQL and Valkey (to run services on the host yourself):
 ```bash
 docker compose -f deploy/docker-compose.dev.yml up -d postgres valkey
 ```
+
+The `kb` service (pgvector) is the separate knowledge-base database used by RAG.
+It is not published on a host port: start it when you need it and point the API
+at it explicitly (`.env`: `KB_APP_DSN=postgres://kb_app:kb-app-dev@localhost:5440/paca_kb?sslmode=disable`
+and the matching `KB_READER_DSN`, after publishing the port with
+`-p 5440:5432`), or run the API in its container where the compose file already
+wires it. Leaving both DSNs unset runs the API with RAG disabled. See
+[knowledge-base.md](../architecture/knowledge-base.md).
 
 ---
 

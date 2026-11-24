@@ -83,4 +83,13 @@ type Trigger struct {
 	// Rendered into the prompt as a "## Attached Context" hint block by
 	// FormatAttachedContext. nil/empty when no items were attached.
 	ContextItems []ContextItemRef
+	// ConversationContext is the chat transcript so far, rendered as
+	// Markdown — set by handler.Handle on the first turn of a Code
+	// Interpreter conversation (the one that escalates a chat thread into
+	// its sandbox twin for the first time), when there is no resumed
+	// sandbox that would already carry the conversation. The executor
+	// writes it into the sandbox as conversationContextFile and points the
+	// first prompt at it; empty on every other turn and for every other
+	// agent type.
+	ConversationContext string
 }

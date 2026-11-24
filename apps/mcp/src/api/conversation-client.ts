@@ -1,5 +1,6 @@
 import type {
 	AgentConversation,
+	ConversationAttachment,
 	ConversationEventPage,
 	ConversationEventWindow,
 	PacaConfig,
@@ -119,5 +120,66 @@ export class PacaAPIConversationClient {
 			`/api/v1/agents/me/conversations/${conversationId}/events${query}`,
 		);
 		return this.toEventPage(response);
+	}
+
+	/**
+	 * Uploads one file to a conversation as an artifact тАФ the attach_conversation_file
+	 * tool. Multipart, not JSON: the bytes go straight through, and the API
+	 * writes the object itself (there is no presigned-PUT step here, unlike
+	 * task attachments тАФ the caller already holds the data).
+	 */
+	async attachConversationFile(
+		conversationId: string,
+		input: { fileName: string; contentType?: string; data: Uint8Array },
+	): Promise<ConversationAttachment> {
+		const url = `${this.config.baseURL}/api/v1/agents/me/conversations/${conversationId}/attachments`;
+		// Copy into a fresh ArrayBuffer-backed view: readFile() hands back a
+		// Buffer whose backing store is typed ArrayBufferLike, which Blob's
+		// BlobPart does not accept without narrowing it first.
+		const bytes = new Uint8Array(input.data.byteLength);
+		bytes.set(input.data);
+		const form = new FormData();
+		form.append(
+			"file",
+			new Blob([bytes], {
+				type: input.contentType || "application/octet-stream",
+			}),
+			input.fileName,
+		);
+
+		// No Content-Type header: fetch sets the multipart boundary itself.
+		const response = await fetch(url, {
+			method: "POST",
+			headers: { "X-API-Key": this.config.apiKey },
+			body: form,
+		});
+
+		if (!response.ok) {
+			const errorText = await response.text();
+			throw new Error(
+				formatApiRequestError(response.status, response.statusText, errorText),
+			);
+		}
+
+		const jsonResponse = await response.json();
+		if (
+			jsonResponse &&
+			typeof jsonResponse === "object" &&
+			"success" in jsonResponse
+		) {
+			const envelope = jsonResponse as SuccessEnvelope<ConversationAttachment>;
+			if (envelope.success) return envelope.data;
+		}
+		return jsonResponse as ConversationAttachment;
+	}
+
+	/** Lists every file attached to a conversation, oldest first. */
+	async listConversationAttachments(
+		conversationId: string,
+	): Promise<ConversationAttachment[]> {
+		const data = await this.get(
+			`/api/v1/agents/me/conversations/${conversationId}/attachments`,
+		);
+		return (data ?? []) as ConversationAttachment[];
 	}
 }

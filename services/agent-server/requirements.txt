@@ -1,0 +1,37 @@
+# Python libraries preinstalled in the agent sandbox image.
+#
+# Installed at image-build time by services/agent-server/Dockerfile — never at
+# conversation time: a sandbox must not make the user wait for pip, and a
+# runtime install dies with the container. To add a library, add a line here
+# and rebuild the image; see docs/ai-agent/sandbox-libs.md for the policy, the
+# size budget and the measured footprint of this list.
+#
+# Pinned exactly: the sandbox is a controlled environment, so "whatever was
+# latest at build time" would make two images built a week apart behave
+# differently. Every pin below ships cp310/cp311/cp312 manylinux wheels, so no
+# wheel is ever compiled from source (the image's build-essential is there for
+# the agent, not for pip).
+#
+# Deliberately NOT included: scipy/scikit-learn/statsmodels (tens of MB each,
+# and an agent that needs one can install it into its own sandbox), playwright
+# (hundreds of MB of browsers), mermaid-cli (Node package — see the docs for
+# enabling it per sandbox if a workflow needs PNG diagrams).
+
+# Charts and data.
+matplotlib==3.9.2
+numpy==1.26.4
+pandas==2.2.3
+
+# Office documents.
+openpyxl==3.1.5
+python-docx==1.1.2
+
+# Documents to text, and the web.
+pdfminer.six==20240706
+requests==2.32.3
+beautifulsoup4==4.12.3
+
+# Small, broadly useful formatting helpers.
+tabulate==0.9.0
+PyYAML==6.0.2
+Jinja2==3.1.4

@@ -1,19 +1,19 @@
 import { useInfiniteQuery, useQueries } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { ReportIssueButton } from "@/components/report-issue-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { assignedTasksQueryOptions, type Task } from "@/lib/interaction-api";
 import {
-	projectsLookupInfiniteQueryOptions,
 	taskStatusesQueryOptions,
 	taskTypesQueryOptions,
 } from "@/lib/project-api";
 
 import { ListGroup } from "../projects/interactions/list-group";
+import { useProjectsLookup } from "./use-projects-lookup";
 
 // Read-only home page widget: fetches tasks assigned to the current user
 // across every project, groups them by project, and renders each group with
@@ -56,43 +56,7 @@ export function AssignedTasksList() {
 		hasNextPage,
 		isFetchingNextPage,
 	} = useInfiniteQuery(assignedTasksQueryOptions());
-	const {
-		data: projectsData,
-		fetchNextPage: fetchNextProjectsPage,
-		hasNextPage: hasMoreProjects,
-		isFetchingNextPage: isFetchingMoreProjects,
-		isFetchNextPageError: projectsPageFetchErrored,
-	} = useInfiniteQuery(projectsLookupInfiniteQueryOptions());
-	// This widget only needs a complete id -> project lookup (for the group
-	// header's name/task_id_prefix below), not a browsable list — so unlike
-	// the home page's own project grid, there's no "load more" affordance to
-	// put this behind. Drain every page in the background instead: harmless
-	// for the common case (well under one page), and for a workspace with
-	// more projects than that, it beats silently falling back to a raw
-	// project id in the header.
-	//
-	// Uses projectsLookupInfiniteQueryOptions rather than
-	// projectsInfiniteQueryOptions deliberately — the latter's cache entry
-	// (["projects", "all"]) is shared with the home grid's and sidebar
-	// switcher's own "Load more"/scroll-driven paging, and draining it here
-	// would silently exhaust their pages before the user ever gets to. Also
-	// stops retrying once a page fetch fails — hasNextPage stays true after
-	// a failed fetchNextPage (it's derived from the last *successful* page),
-	// so without this guard a persistent failure would retry forever.
-	useEffect(() => {
-		if (
-			hasMoreProjects &&
-			!isFetchingMoreProjects &&
-			!projectsPageFetchErrored
-		) {
-			void fetchNextProjectsPage();
-		}
-	}, [
-		hasMoreProjects,
-		isFetchingMoreProjects,
-		projectsPageFetchErrored,
-		fetchNextProjectsPage,
-	]);
+	const { projectsById } = useProjectsLookup();
 
 	const tasks = useMemo(
 		() => data?.pages.flatMap((page) => page.items) ?? [],
@@ -120,17 +84,6 @@ export function AssignedTasksList() {
 	const typeQueries = useQueries({
 		queries: projectIds.map((id) => taskTypesQueryOptions(id)),
 	});
-
-	const projectsById = useMemo(
-		() =>
-			new Map(
-				(projectsData?.pages.flatMap((p) => p.items) ?? []).map((p) => [
-					p.id,
-					p,
-				]),
-			),
-		[projectsData],
-	);
 
 	if (isLoading) {
 		return <AssignedTasksListSkeleton />;

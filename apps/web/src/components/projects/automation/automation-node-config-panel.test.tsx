@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import type { AutomationNode } from "@/lib/automation-api";
+import { apiClient } from "@/lib/api-client";
+import { type AutomationNode, webhookTokenKey } from "@/lib/automation-api";
 import { AutomationNodeConfigPanel } from "./automation-node-config-panel";
 
 const node = {
@@ -258,5 +259,115 @@ describe("new actions", () => {
 		expect(saved.create.dynamic).toEqual({
 			due_date: { source: "parent", offset_days: -1 },
 		});
+	});
+});
+
+const webhookNode: AutomationNode = {
+	id: "n-webhook",
+	automation_id: "a1",
+	kind: "trigger",
+	type: "api_trigger",
+	config: {},
+	pos_x: 0,
+	pos_y: 0,
+};
+
+const webhookTokenPath =
+	"/projects/p1/automations/a1/nodes/n-webhook/webhook-token";
+
+function renderWebhookTokenPanel(
+	client = new QueryClient({
+		defaultOptions: { queries: { retry: false } },
+	}),
+) {
+	const view = render(
+		<QueryClientProvider client={client}>
+			<AutomationNodeConfigPanel
+				node={webhookNode}
+				projectId="p1"
+				automationId="a1"
+				statuses={[]}
+				customFields={[]}
+				taskTypes={[]}
+				canEdit
+				onSave={vi.fn()}
+				onClose={vi.fn()}
+				onRemove={vi.fn()}
+			/>
+		</QueryClientProvider>,
+	);
+	return { client, ...view };
+}
+
+describe("webhook token persistence", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("loads and displays the saved token after reopening the panel", async () => {
+		const savedToken = {
+			id: "wt1",
+			token_prefix: "12345678",
+			created_at: "2026-01-01T00:00:00Z",
+			last_used_at: null,
+		};
+		const get = vi
+			.spyOn(apiClient.instance, "get")
+			.mockResolvedValue({ data: { data: savedToken } } as never);
+
+		renderWebhookTokenPanel();
+
+		expect(await screen.findByText("pacahk_12345678…")).toBeInTheDocument();
+		expect(screen.getByText(/token saved/i)).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: /regenerate token/i }),
+		).toBeEnabled();
+		expect(get).toHaveBeenCalledWith(webhookTokenPath);
+	});
+
+	it("shows a generated secret once and caches only its metadata", async () => {
+		const initialToken = {
+			id: "wt1",
+			token_prefix: "12345678",
+			created_at: "2026-01-01T00:00:00Z",
+			last_used_at: null,
+		};
+		const rawToken = "pacahk_deadbeef0123456789abcdef0123456789";
+		const generatedMetadata = {
+			id: "wt2",
+			token_prefix: "deadbeef",
+			created_at: "2026-01-02T00:00:00Z",
+			last_used_at: null,
+		};
+		const get = vi
+			.spyOn(apiClient.instance, "get")
+			.mockResolvedValue({ data: { data: initialToken } } as never);
+		const post = vi.spyOn(apiClient.instance, "post").mockResolvedValue({
+			data: { data: { ...generatedMetadata, token: rawToken } },
+		} as never);
+		const { client, unmount } = renderWebhookTokenPanel();
+
+		await userEvent.click(
+			await screen.findByRole("button", { name: /regenerate token/i }),
+		);
+
+		expect(await screen.findByText(rawToken)).toBeInTheDocument();
+		expect(post).toHaveBeenCalledWith(webhookTokenPath);
+		await waitFor(() =>
+			expect(
+				client.getQueryData(webhookTokenKey("p1", "a1", "n-webhook")),
+			).toEqual(generatedMetadata),
+		);
+		expect(
+			client.getQueryData(webhookTokenKey("p1", "a1", "n-webhook")),
+		).not.toHaveProperty("token");
+
+		unmount();
+		get.mockResolvedValue({ data: { data: generatedMetadata } } as never);
+		renderWebhookTokenPanel(client);
+
+		expect(await screen.findByText("pacahk_deadbeef…")).toBeInTheDocument();
+		expect(screen.queryByText(rawToken)).not.toBeInTheDocument();
+		expect(screen.getByText(/token saved/i)).toBeInTheDocument();
 	});
 });

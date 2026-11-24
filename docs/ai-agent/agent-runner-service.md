@@ -10,6 +10,7 @@ It replaced `services/ai-agent` (Python, OpenHands SDK), which has been fully re
 - [Project Structure](#project-structure)
 - [Valkey Stream Protocol](#valkey-stream-protocol)
 - [Conversation Execution](#conversation-execution)
+- [Artifacts](#artifacts)
 - [Docker Container Strategy](#docker-container-strategy)
 - [Repository Access](#repository-access)
 - [Skills & MCP Server Injection](#skills--mcp-server-injection)
@@ -43,7 +44,9 @@ services/agent-runner/
 │   ├── acp/                       # ACP-over-HTTP+SSE client (initialize, session/new, session/prompt)
 │   ├── acpbridge/                 # acp-type dispatch: WebSocket registry + HTTP server
 │   ├── agent/                     # domain types: Config, Trigger, Skill, MCPServer, EnvVar
+│   ├── artifactclient/            # uploads a turn's files to services/api's agent attachment endpoints
 │   ├── chatsandbox/                # process-local registry of paused chat sandboxes (continuity across turns)
+│   ├── chatloop/                  # agent_type=chat execution: direct LLM loop + MCP tools, no sandbox (see chat-agent.md)
 │   ├── config/                    # env var settings + the per-agent rollout Gate
 │   ├── executor/                  # ties sandbox lifecycle + acp.Client into one conversation turn
 │   ├── handler/                   # per-trigger dispatch: Gate check, executor.Run, event persistence/publishing
@@ -115,6 +118,19 @@ After `Run` returns, `handler.Handle` makes one more best-effort ACP call before
 
 ---
 
+## Artifacts
+
+A successful **escalated (Code Interpreter)** turn can leave files in its sandbox — a chart, a `.docx`/`.xlsx` report, an HTML page. They become conversation attachments (user guide: [chat-tab.md](../product/chat-tab.md#artifacts); event shape: [chat-agent.md](chat-agent.md#artifacts)). The flow, in `internal/executor/artifacts.go` and `internal/handler/artifacts.go`:
+
+1. `Executor.CollectArtifacts(ctx, handle, since)` runs `find` through `sandbox.Backend.Exec` — the only filesystem access the sandbox contract offers — for files written after the turn started, then reads each one as base64 on stdout. Bounds: **12 files** per turn, **8 MiB** per file (headroom under the API's 10 MiB inline cap), **24 MiB** total. Excluded: what the executor itself wrote at cold start (`.goosehints`, `.agents/skills`, the carried-over conversation-context file), dependency/cache trees (`node_modules`, `.venv`, `__pycache__`, `.cache`, `.npm`, `.git`) and every dotfile anywhere — configuring files must never be served back to a reader.
+2. `handler.publishTurnArtifacts` uploads each file through `internal/artifactclient` — `POST /api/v1/agents/me/conversations/{id}/attachments`, multipart, one file per request, authenticated with the agent's own derived key — and remembers what it attached.
+3. The model may also have attached something itself with the MCP `attach_conversation_file` tool, which talks to `services/api` directly and never passes through this process; so the client then lists the conversation and takes every row newer than `since` as this turn's.
+4. Every file found is persisted as an `attachment` conversation event, oldest first and before `turn_end`, carrying `attachment_id`, `file_id`, name/MIME/size, `created_at` and a browser-facing `url` whose route differs for project and global conversations.
+
+It runs only when the turn succeeded **and** was escalated over a live handle, and it runs before any teardown, so the sandbox is still there. The whole step is best-effort: a failed collection or upload logs a warning and never fails a turn whose reply the user already has. A plain (fast) chat turn has no workspace, so it collects nothing.
+
+---
+
 ## Docker Container Strategy
 
 - Each conversation gets a **dedicated Docker container**, started via the Docker Engine API directly (`internal/sandbox.Manager`).
@@ -140,7 +156,9 @@ See [git-agent-workflow.md](git-agent-workflow.md) for the tools, the credential
 
 ### Skills
 
-`internal/repository/postgres/agent_repository.go` reads an agent's skills directly from the `agent_skills` table. **Unlike `services/ai-agent`, this is not merged with Paca's default skill set or any plugin-contributed skills** — `services/ai-agent`'s `builder.load_default_skills()` fetched and merged those in at conversation-run time (`merge_skills_by_name`); `agent-runner` has no equivalent step. Every row with `is_enabled = true` gets its content folded unconditionally into the turn's initial message (`internal/executor/prompt.go`) — trigger-based (keyword-activated) skill selection has no Goose analog yet either, so this is simpler than `services/ai-agent`'s behavior in two ways at once, not just one. See `agent.Skill`'s doc comment.
+`internal/repository/postgres/agent_repository.go` reads an agent's skills directly from the `agent_skills` table. **Unlike `services/ai-agent`, this is not merged with Paca's default skill set or any plugin-contributed skills** — `services/ai-agent`'s `builder.load_default_skills()` fetched and merged those in at conversation-run time (`merge_skills_by_name`); `agent-runner` has no equivalent step. Every row with `is_enabled = true` is materialized under `.agents/skills/<name>/SKILL.md` for Goose's own skill discovery (`internal/executor/skills.go`) instead of being folded into the prompt; a row attached from the workspace catalog also carries its package's other files, written beside `SKILL.md` at their original relative paths with the mode the import recorded (0755 for scripts), so a manifest that says `./scripts/report.py` finds an executable there. Trigger-based (keyword-activated) skill selection has no Goose analog, so it is still unused. See `agent.Skill`'s doc comment.
+
+Multi-file skills (workspace catalog: `skill_packages` + `skill_package_files`) reach a sandbox agent through the same path — the runner joins `skill_package_files` by the `agent_skills.package_id` of each enabled row. A `chat` agent has no filesystem, so `internal/chatloop/context.go` folds the manifest into the system prompt and lists the package's files with an explicit note that they cannot be opened or executed there: the instructions still apply, the scripts do not run. A Claude Code `provider_cli` agent gets the same files under `~/.claude/skills/<name>/` via `providercli`'s `SyncFiles`.
 
 ### MCP Servers
 

@@ -1,0 +1,155 @@
+// One file an agent produced for a conversation (phase 4.8) - a chart, a
+// generated .docx/.xlsx, an HTML page - as the transcript needs it. The
+// agent-runner emits an "attachment" conversation event per file (see
+// services/agent-runner/internal/handler/artifacts.go), and the thread keeps
+// the parsed list on the assistant message as metadata.custom.attachments, the
+// same way rag_sources carries a retrieval result into the transcript.
+
+export interface ChatAttachment {
+	attachmentId: string;
+	fileId: string;
+	fileName: string;
+	contentType: string;
+	fileSize: number;
+	createdAt?: string;
+	/**
+	 * This deployment's content path, relative to the origin (e.g.
+	 * /api/v1/projects/<p>/conversations/<c>/attachments/<a>/content). The
+	 * browser's own cookies authorize the request: the object store is
+	 * private, so there is no presigned URL here.
+	 */
+	url: string;
+}
+
+export type ChatAttachmentKind =
+	| "image"
+	| "pdf"
+	| "html"
+	| "markdown"
+	| "text"
+	| "json"
+	| "office"
+	| "file";
+
+/** The kinds the thread can preview in place (anything else is download-only). */
+export type ChatAttachmentPreviewKind = Exclude<
+	ChatAttachmentKind,
+	"office" | "file"
+>;
+
+function str(value: unknown): string | null {
+	return typeof value === "string" && value.length > 0 ? value : null;
+}
+
+/** The bare media type of a content type header ("text/html; charset=utf-8" -> "text/html"). */
+export function baseContentType(contentType: string): string {
+	return (contentType.split(";")[0] ?? "").trim().toLowerCase();
+}
+
+/** Everything a file name needs to be classified, without its path or query. */
+export function attachmentExtension(fileName: string): string {
+	const dot = fileName.lastIndexOf(".");
+	if (dot < 0 || dot === fileName.length - 1) return "";
+	return fileName.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * Classifies an attachment by its media type first and its extension second:
+ * the API stores whatever the uploader declared, and a model/MCP client may
+ * well have sent application/octet-stream for a file whose name says .csv.
+ */
+export function chatAttachmentKind(
+	attachment: Pick<ChatAttachment, "contentType" | "fileName">,
+): ChatAttachmentKind {
+	const base = baseContentType(attachment.contentType);
+	const ext = attachmentExtension(attachment.fileName);
+
+	if (
+		base.startsWith("image/") ||
+		/^(png|jpe?g|gif|webp|avif|bmp|svg)$/.test(ext)
+	) {
+		return "image";
+	}
+	if (base === "text/html" || base === "application/xhtml+xml") return "html";
+	if (base === "application/pdf" || ext === "pdf") return "pdf";
+	if (base === "text/markdown" || /^(md|markdown|mdx)$/.test(ext)) {
+		return "markdown";
+	}
+	if (base === "application/json" || ext === "json") return "json";
+	if (base.startsWith("text/")) return "text";
+	if (/^(docx?|xlsx?|pptx?|odt|ods|odp)$/.test(ext)) return "office";
+	// html fallback for a .html upload that declared no/octet-stream type.
+	if (/^(html?|xhtml)$/.test(ext)) return "html";
+	if (/^(txt|log|csv|tsv|ya?ml|xml|ini|cfg|conf)$/.test(ext)) return "text";
+	return "file";
+}
+
+/** How the preview dialog renders the attachment, or null when it cannot. */
+export function chatAttachmentPreviewKind(
+	attachment: Pick<ChatAttachment, "contentType" | "fileName">,
+): ChatAttachmentPreviewKind | null {
+	const kind = chatAttachmentKind(attachment);
+	return kind === "office" || kind === "file" ? null : kind;
+}
+
+/** The same content, but forced to download (the API's ?download=1 form). */
+export function attachmentDownloadUrl(
+	attachment: Pick<ChatAttachment, "url">,
+): string {
+	const separator = attachment.url.includes("?") ? "&" : "?";
+	return `${attachment.url}${separator}download=1`;
+}
+
+/**
+ * Binary units with the unit left untranslated ("12.4 KB"), matching how
+ * formatBytes renders environment vitals: a size is a number plus a symbol,
+ * not a phrase, so it does not go through i18n.
+ */
+export function formatAttachmentSize(bytes: number): string {
+	if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+	if (bytes < 1024) return `${Math.round(bytes)} B`;
+	const kb = bytes / 1024;
+	if (kb < 1024) return `${kb.toFixed(kb >= 10 ? 0 : 1)} KB`;
+	const mb = kb / 1024;
+	return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`;
+}
+
+/**
+ * Parses an arbitrary JSON value into ChatAttachment[], dropping malformed
+ * entries rather than throwing. Accepts both the snake_case event payload
+ * (straight from the persisted "attachment" event) and the camelCase shape
+ * the thread stores on a message, so the round trip through
+ * metadata.custom.attachments keeps working.
+ */
+export function parseChatAttachments(raw: unknown): ChatAttachment[] {
+	if (!Array.isArray(raw)) return [];
+	const attachments: ChatAttachment[] = [];
+	for (const entry of raw) {
+		if (!entry || typeof entry !== "object") continue;
+		const rec = entry as Record<string, unknown>;
+		const fileName = str(rec.fileName) ?? str(rec.file_name);
+		const url = str(rec.url);
+		const contentType =
+			str(rec.contentType) ??
+			str(rec.content_type) ??
+			"application/octet-stream";
+		if (!fileName || !url) continue;
+		const fileSize =
+			typeof rec.fileSize === "number"
+				? rec.fileSize
+				: typeof rec.file_size === "number"
+					? rec.file_size
+					: 0;
+		const createdAt = str(rec.createdAt) ?? str(rec.created_at);
+		attachments.push({
+			attachmentId: str(rec.attachmentId) ?? str(rec.attachment_id) ?? "",
+			fileId: str(rec.fileId) ?? str(rec.file_id) ?? "",
+			fileName,
+			contentType,
+			fileSize,
+			...(createdAt ? { createdAt } : {}),
+			url,
+		});
+	}
+	return attachments;
+}

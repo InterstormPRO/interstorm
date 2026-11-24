@@ -37,7 +37,7 @@ FROM alpine:3.21
 ARG PACA_VERSION=dev
 ENV PACA_VERSION=$PACA_VERSION
 
-RUN apk add --no-cache ca-certificates tzdata su-exec
+RUN apk add --no-cache ca-certificates tzdata su-exec ffmpeg
 
 # Create a dedicated non-root user and group for running the API
 RUN addgroup -S app && adduser -S app -G app

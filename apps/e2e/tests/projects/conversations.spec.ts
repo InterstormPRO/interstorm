@@ -210,11 +210,14 @@ function syntheticConversation(fields: Json): Json {
 
 // ─── UI helpers ──────────────────────────────────────────────────────────────
 
+// The page now opens on the "Dialogs" tab (see conversations-layout.tsx); this
+// spec covers the pre-dialog run list, so every navigation pins `?tab=runs`.
+const RUNS_TAB = "?tab=runs";
 const projectConversationsUrl = (projectId: string) =>
-	`${BASE_URL}/projects/${projectId}/conversations`;
+	`${BASE_URL}/projects/${projectId}/conversations${RUNS_TAB}`;
 const projectConversationUrl = (projectId: string, conversationId: string) =>
-	`${projectConversationsUrl(projectId)}/${conversationId}`;
-const GLOBAL_CONVERSATIONS_URL = `${BASE_URL}/conversations`;
+	`${BASE_URL}/projects/${projectId}/conversations/${conversationId}${RUNS_TAB}`;
+const GLOBAL_CONVERSATIONS_URL = `${BASE_URL}/conversations${RUNS_TAB}`;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
 function listItem(page: Page, text: string): Locator {
@@ -620,7 +623,7 @@ test.describe("Starting a new project-scoped conversation", () => {
 		await sendMessage(page, "Please review the open pull requests");
 
 		await expect(page).toHaveURL(
-			new RegExp(`/projects/${projectId}/conversations/${UUID}$`),
+			new RegExp(`/projects/${projectId}/conversations/${UUID}(\\?.*)?$`),
 		);
 		await expect(
 			page.getByText("Please review the open pull requests").first(),
@@ -1214,7 +1217,7 @@ test.describe("Global conversations page", () => {
 		await selectAgent(page, agent.name);
 		await sendMessage(page, "What's on my plate today?");
 
-		await expect(page).toHaveURL(new RegExp(`/conversations/${UUID}$`));
+		await expect(page).toHaveURL(new RegExp(`/conversations/${UUID}(\\?.*)?$`));
 		await expect(
 			page.getByText("What's on my plate today?").first(),
 		).toBeVisible();
@@ -1230,7 +1233,7 @@ test.describe("Global conversations page", () => {
 		await page.goto(GLOBAL_CONVERSATIONS_URL);
 		await listItem(page, agent.name).click();
 
-		await expect(page).toHaveURL(new RegExp(`/conversations/${id}$`));
+		await expect(page).toHaveURL(new RegExp(`/conversations/${id}(\\?.*)?$`));
 		await expect(page.getByText("Chat session", { exact: true })).toBeVisible();
 		await expect(headerBadge(page, "Chat session")).toHaveText("Failed");
 		await expect(page.getByText(FIRST_MESSAGE).first()).toBeVisible();
@@ -1259,7 +1262,9 @@ test.describe("Global conversations page", () => {
 	test("Navigating directly to a global conversation that does not exist shows a not-found state", async ({
 		page,
 	}) => {
-		await page.goto(`${GLOBAL_CONVERSATIONS_URL}/${MISSING_CONVERSATION_ID}`);
+		await page.goto(
+			`${BASE_URL}/conversations/${MISSING_CONVERSATION_ID}${RUNS_TAB}`,
+		);
 
 		await expect(page.getByText("Conversation not found")).toBeVisible();
 	});

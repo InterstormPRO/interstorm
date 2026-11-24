@@ -27,6 +27,14 @@
 #   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/upgrade.sh -o upgrade.sh
 #   bash upgrade.sh
 #
+# ── Fork branch ───────────────────────────────────────────────────────────────
+#   Fetch the script and deployment assets from a Git branch instead of a release:
+#   curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/upgrade.sh -o upgrade.sh
+#   PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash upgrade.sh
+#
+#   install.sh records the source in .env, so later upgrades can omit the two
+#   source variables unless you want to switch repositories or branches.
+#
 # ── Non-interactive (CI, scripts, AI coding agents) ──────────────────────────
 #   Set PACA_YES=1. This is REQUIRED for unattended use — without it, any
 #   prompt this script reaches will block on a `read`, and in a sandbox that
@@ -50,8 +58,15 @@
 #
 # ── Environment variable reference ───────────────────────────────────────────
 #   PACA_DIR                    Installation directory to upgrade       (default: .)
-#   PACA_VERSION                Release tag to upgrade to               (default: the release this
+#   PACA_VERSION                Release tag / image tag to upgrade to   (default: the release this
 #                                script shipped with, or latest when run from a checkout)
+#   PACA_SOURCE_REPO            GitHub owner/repository for assets     (default: .env, then Paca-AI/paca)
+#   PACA_SOURCE_REF             Git branch or tag for raw assets;      (default: .env, then releases)
+#                                when set, deploy/ paths are read from raw.githubusercontent.com
+#   PACA_IMAGE_PREFIX           Docker repository prefix for pinned   (default: .env, then pacaai/paca)
+#                                API, web, realtime, and agent-runner images
+#   PACA_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix     (default: .env, then
+#                                ghcr.io/paca-ai/paca)
 #   PACA_YES                    Skip prompts, use defaults              (set to 1)
 #   PACA_PROCEED                Actually run the upgrade (yes/no).      (default: yes)
 #                                "no" prints the current vs. target
@@ -243,27 +258,6 @@ derive_bare_host() {
     echo "$host"
 }
 
-# ── Version / URL resolution ──────────────────────────────────────────────────
-
-# CD stamps this to the exact tag of the release upgrade.sh ships with (see
-# the "Prepare assets" step in .github/workflows/cd.yml), so a plain
-# `bash upgrade.sh` upgrades to a version that's guaranteed to exist instead
-# of whatever :latest happens to resolve to. The source tree keeps "latest"
-# so a checkout run directly still behaves sensibly. Keep this a standalone
-# `NAME="value"` assignment — CD's sed matches on that exact shape.
-PACA_DEFAULT_VERSION="latest"
-
-PACA_VERSION="${PACA_VERSION:-$PACA_DEFAULT_VERSION}"
-
-if [[ "$PACA_VERSION" == "latest" ]]; then
-    RELEASE_BASE="https://github.com/Paca-AI/paca/releases/latest/download"
-else
-    RELEASE_BASE="https://github.com/Paca-AI/paca/releases/download/${PACA_VERSION}"
-fi
-
-# Strip leading 'v' for Docker image tags (v1.2.3 → 1.2.3).
-IMAGE_TAG="${PACA_VERSION#v}"
-
 # ── Preflight ─────────────────────────────────────────────────────────────────
 
 echo ""
@@ -298,6 +292,80 @@ if [[ ! -f docker-compose.yml || ! -f .env ]]; then
     die "No existing Paca installation found here (missing docker-compose.yml and/or .env). Use install.sh for a fresh install, or set PACA_DIR to point at your install directory."
 fi
 
+# ── Version / URL resolution ──────────────────────────────────────────────────
+
+# CD stamps this to the exact tag of the release upgrade.sh ships with (see
+# the "Prepare assets" step in .github/workflows/cd.yml), so a plain
+# `bash upgrade.sh` upgrades to a version that's guaranteed to exist instead
+# of whatever :latest happens to resolve to. The source tree keeps "latest"
+# so a checkout run directly still behaves sensibly. Keep this a standalone
+# `NAME="value"` assignment — CD's sed matches on that exact shape.
+PACA_DEFAULT_VERSION="latest"
+
+PACA_VERSION="${PACA_VERSION:-$PACA_DEFAULT_VERSION}"
+
+# An install from a fork records its source and image prefixes in .env. Explicit
+# environment values win, including an empty PACA_SOURCE_REF that switches back
+# from raw branch assets to GitHub releases.
+if [[ -z "${PACA_SOURCE_REPO+x}" ]]; then
+    PACA_SOURCE_REPO="$(get_env_var .env PACA_SOURCE_REPO)"
+fi
+if [[ -z "${PACA_SOURCE_REF+x}" ]]; then
+    PACA_SOURCE_REF="$(get_env_var .env PACA_SOURCE_REF)"
+fi
+PACA_IMAGE_PREFIX_EXPLICIT=0
+if [[ -n "${PACA_IMAGE_PREFIX+x}" ]]; then
+    PACA_IMAGE_PREFIX_EXPLICIT=1
+else
+    PACA_IMAGE_PREFIX="$(get_env_var .env PACA_IMAGE_PREFIX)"
+fi
+PACA_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT=0
+if [[ -n "${PACA_AGENT_SERVER_IMAGE_PREFIX+x}" ]]; then
+    PACA_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT=1
+else
+    PACA_AGENT_SERVER_IMAGE_PREFIX="$(get_env_var .env PACA_AGENT_SERVER_IMAGE_PREFIX)"
+fi
+
+PACA_SOURCE_REPO="${PACA_SOURCE_REPO:-Paca-AI/paca}"
+PACA_SOURCE_REF="${PACA_SOURCE_REF:-}"
+PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX:-pacaai/paca}"
+PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX%/}"
+PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX:-ghcr.io/paca-ai/paca}"
+PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX%/}"
+
+if [[ ! "$PACA_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    die "Invalid PACA_SOURCE_REPO: expected GitHub owner/repository (for example ChupaUps/paca)."
+fi
+if [[ -n "$PACA_SOURCE_REF" && ! "$PACA_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
+    die "Invalid PACA_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."
+fi
+if [[ ! "$PACA_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid PACA_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+fi
+if [[ ! "$PACA_AGENT_SERVER_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_AGENT_SERVER_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid PACA_AGENT_SERVER_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+fi
+
+if [[ -n "$PACA_SOURCE_REF" ]]; then
+    RELEASE_BASE="https://raw.githubusercontent.com/${PACA_SOURCE_REPO}/${PACA_SOURCE_REF}"
+    COMPOSE_ASSET="deploy/docker-compose.prod.yml"
+    CADDY_ASSET="deploy/caddy/Caddyfile"
+    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}"
+elif [[ "$PACA_VERSION" == "latest" ]]; then
+    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/latest/download"
+    COMPOSE_ASSET="docker-compose.yml"
+    CADDY_ASSET="Caddyfile"
+    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/latest"
+else
+    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/download/${PACA_VERSION}"
+    COMPOSE_ASSET="docker-compose.yml"
+    CADDY_ASSET="Caddyfile"
+    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/${PACA_VERSION}"
+fi
+
+# Strip leading 'v' for Docker image tags (v1.2.3 → 1.2.3).
+IMAGE_TAG="${PACA_VERSION#v}"
+
 # ── Current vs target version ─────────────────────────────────────────────────
 
 heading "Version"
@@ -308,6 +376,7 @@ if grep -q "^PACA_API_IMAGE=" .env; then
 fi
 
 info "Current version: ${CURRENT_TAG}"
+info "Source:         ${SOURCE_DESCRIPTION}"
 info "Target version:  ${IMAGE_TAG}"
 
 if [[ -f nginx/gateway.conf ]]; then
@@ -442,14 +511,14 @@ TS="$(date +%s)"
 
 cp docker-compose.yml "docker-compose.yml.bak.${TS}"
 info "Backed up docker-compose.yml → docker-compose.yml.bak.${TS}"
-download "${RELEASE_BASE}/docker-compose.yml" docker-compose.yml
+download "${RELEASE_BASE}/${COMPOSE_ASSET}" docker-compose.yml
 info "Downloaded the latest docker-compose.yml."
 
 if [[ -f caddy/Caddyfile ]]; then
     cp caddy/Caddyfile "caddy/Caddyfile.bak.${TS}"
     info "Backed up caddy/Caddyfile → caddy/Caddyfile.bak.${TS}"
 fi
-download "${RELEASE_BASE}/Caddyfile" caddy/Caddyfile
+download "${RELEASE_BASE}/${CADDY_ASSET}" caddy/Caddyfile
 info "Downloaded the latest caddy/Caddyfile."
 
 ENV_BACKED_UP=0
@@ -538,8 +607,8 @@ if has_env_var .env PACA_AI_AGENT_IMAGE && ! has_env_var .env PACA_AGENT_RUNNER_
     backup_env_once
     _old_tag="$(get_env_var .env PACA_AI_AGENT_IMAGE)"
     _old_tag="${_old_tag##*:}"
-    set_env_var .env PACA_AGENT_RUNNER_IMAGE "pacaai/paca-agent-runner:${_old_tag}"
-    info "Migrated PACA_AI_AGENT_IMAGE → PACA_AGENT_RUNNER_IMAGE=pacaai/paca-agent-runner:${_old_tag} in .env."
+    set_env_var .env PACA_AGENT_RUNNER_IMAGE "${PACA_IMAGE_PREFIX}-agent-runner:${_old_tag}"
+    info "Migrated PACA_AI_AGENT_IMAGE → PACA_AGENT_RUNNER_IMAGE=${PACA_IMAGE_PREFIX}-agent-runner:${_old_tag} in .env."
 fi
 
 # Only re-pin image tags in .env when a specific version was requested.
@@ -549,14 +618,32 @@ fi
 if [[ "$PACA_VERSION" != "latest" ]]; then
     backup_env_once
     for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
-        image_name="$(echo "$var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
-        set_env_var .env "$var" "pacaai/paca-${image_name}:${IMAGE_TAG}"
+        current_image="$(get_env_var .env "$var")"
+        if [[ "$PACA_IMAGE_PREFIX_EXPLICIT" == "1" || -z "$current_image" ]]; then
+            image_name="$(echo "$var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
+            image_repo="${PACA_IMAGE_PREFIX}-${image_name}"
+        else
+            # Keep the installation's repository (including a fork's GHCR
+            # prefix or a private registry port) and change only its tag.
+            image_repo="${current_image%@*}"
+            image_repo="${image_repo%:*}"
+        fi
+        set_env_var .env "$var" "${image_repo}:${IMAGE_TAG}"
     done
-    # Only re-pin AGENT_SERVER_IMAGE if it's already on Paca's own Goose
-    # sandbox image — never overwrite a custom value. The old-default
-    # migration below handles installs not on that image yet separately.
-    if [[ "$(get_env_var .env AGENT_SERVER_IMAGE)" == ghcr.io/paca-ai/paca-agent-server-goose:* ]]; then
-        set_env_var .env AGENT_SERVER_IMAGE "ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}"
+    # Unless a new prefix was explicitly requested, only re-pin
+    # AGENT_SERVER_IMAGE if it's already a Goose sandbox image — never overwrite
+    # an unrelated custom value. Preserve its repository so a fork-published
+    # agent-server follows the same version as the app images.
+    current_agent_server_image="$(get_env_var .env AGENT_SERVER_IMAGE)"
+    if [[ "$PACA_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT" == "1" ]]; then
+        set_env_var .env AGENT_SERVER_IMAGE "${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}"
+    else
+        case "$current_agent_server_image" in
+            *-agent-server-goose:*)
+                agent_server_repo="${current_agent_server_image%:*}"
+                set_env_var .env AGENT_SERVER_IMAGE "${agent_server_repo}:${IMAGE_TAG}"
+                ;;
+        esac
     fi
     info "Pinned image versions in .env to ${IMAGE_TAG}."
 else
@@ -591,14 +678,15 @@ case "$_current_agent_server_image" in
 esac
 if [[ "$_agent_server_image_is_old" == "1" ]]; then
     heading "Agent-server image"
+    _agent_server_target="${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}"
     info "AGENT_SERVER_IMAGE is still set to an OpenHands-based image (${_current_agent_server_image}), which Agent Runner cannot use."
-    info "Paca now ships a Goose-based agent-server image (ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}) with the Paca MCP server pre-installed."
+    info "Paca now ships a Goose-based agent-server image (${_agent_server_target}) with the Paca MCP server pre-installed."
     UPDATE_AGENT_IMAGE="yes"
-    yes_no UPDATE_AGENT_IMAGE "Switch AGENT_SERVER_IMAGE to ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}?" "${PACA_UPDATE_AGENT_IMAGE:-y}"
+    yes_no UPDATE_AGENT_IMAGE "Switch AGENT_SERVER_IMAGE to ${_agent_server_target}?" "${PACA_UPDATE_AGENT_IMAGE:-y}"
     if [[ "$UPDATE_AGENT_IMAGE" == "yes" ]]; then
         backup_env_once
-        set_env_var .env AGENT_SERVER_IMAGE "ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}"
-        info "Updated AGENT_SERVER_IMAGE to ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}."
+        set_env_var .env AGENT_SERVER_IMAGE "$_agent_server_target"
+        info "Updated AGENT_SERVER_IMAGE to ${_agent_server_target}."
     else
         warn "Keeping AGENT_SERVER_IMAGE unchanged — agent conversations will not work against it until you update this yourself."
     fi
@@ -639,6 +727,18 @@ if [[ -z "$(get_env_var .env VALKEY_PASSWORD)" ]]; then
     info "Added VALKEY_PASSWORD to .env (the bundled Valkey now requires a password)."
 fi
 
+# Backfill the knowledge-base secrets. Installations from before the kb
+# container existed have none in .env, and the prod compose file requires all
+# three even when the api talks to an external pgvector database.
+for _kb_var in KB_POSTGRES_PASSWORD KB_APP_PASSWORD KB_READER_PASSWORD; do
+    if [[ -z "$(get_env_var .env "$_kb_var")" ]]; then
+        backup_env_once
+        set_env_var .env "$_kb_var" "$(rand_hex 32)"
+        info "Added ${_kb_var} to .env (required by the knowledge-base container)."
+    fi
+done
+unset _kb_var
+
 # Which optional services should stay scaled to 0 on this upgrade, so you
 # don't have to remember and re-pass the same --scale flags you used at
 # install time on every single upgrade. Anything not covered below (a custom
@@ -666,6 +766,14 @@ case "$(get_env_var .env REDIS_URL)" in
         info "Using external Redis/Valkey (REDIS_URL is set) — skipping the valkey service."
         ;;
 esac
+
+# Knowledge base: both DSNs set is the same signal install.sh uses for an
+# external pgvector database, so the bundled kb container must never run.
+# A half-configured pair is rejected by the api at boot and does not count.
+if [[ -n "$(get_env_var .env KB_APP_DSN)" && -n "$(get_env_var .env KB_READER_DSN)" ]]; then
+    SCALE_OPTS+=(--scale kb=0)
+    info "Using an external knowledge base (KB_APP_DSN is set) — skipping the kb service."
+fi
 
 # Storage: S3, or keeping the existing MinIO container instead (see "Storage
 # backend migration" above), both mean the bundled RustFS container must

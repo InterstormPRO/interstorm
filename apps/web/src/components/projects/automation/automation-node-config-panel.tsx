@@ -1,4 +1,9 @@
-import { useInfiniteQuery, useQueries, useQuery } from "@tanstack/react-query";
+import {
+	useInfiniteQuery,
+	useQueries,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { ChevronDown, Copy, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -71,6 +76,8 @@ import {
 	type TaskTargetKind,
 	TRIGGER_TYPES,
 	type TriggerConfig,
+	webhookTokenKey,
+	webhookTokenQueryOptions,
 } from "@/lib/automation-api";
 import { copyToClipboard } from "@/lib/clipboard";
 import {
@@ -1795,6 +1802,11 @@ function WebhookTokenSection({
 	canEdit: boolean;
 }) {
 	const { t } = useTranslation("projects");
+	const queryClient = useQueryClient();
+	const tokenQuery = useQuery(
+		webhookTokenQueryOptions(projectId, automationId, nodeId),
+	);
+	const savedToken = tokenQuery.data;
 	const [revealedToken, setRevealedToken] = useState<string | null>(null);
 	const [copied, setCopied] = useState<"token" | "url" | null>(null);
 	const [generating, setGenerating] = useState(false);
@@ -1810,7 +1822,12 @@ function WebhookTokenSection({
 				automationId,
 				nodeId,
 			);
-			setRevealedToken(result.token);
+			const { token, ...metadata } = result;
+			setRevealedToken(token);
+			queryClient.setQueryData(
+				webhookTokenKey(projectId, automationId, nodeId),
+				metadata,
+			);
 			setCopied(null);
 		} catch {
 			setError(t("automation.builder.genericError"));
@@ -1836,6 +1853,7 @@ function WebhookTokenSection({
 						variant="outline"
 						size="icon"
 						className="size-7 shrink-0"
+						aria-label={t("automation.nodeConfig.trigger.copy")}
 						onClick={() => handleCopy(webhookUrl, "url")}
 					>
 						<Copy className="size-3.5" />
@@ -1850,6 +1868,9 @@ function WebhookTokenSection({
 
 			<div className="space-y-1.5">
 				<Label>{t("automation.nodeConfig.trigger.webhookTokenLabel")}</Label>
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.trigger.webhookTokenHeaderHint")}
+				</p>
 				{revealedToken ? (
 					<>
 						<div className="flex items-center gap-2">
@@ -1860,6 +1881,7 @@ function WebhookTokenSection({
 								variant="outline"
 								size="icon"
 								className="size-7 shrink-0"
+								aria-label={t("automation.nodeConfig.trigger.copy")}
 								onClick={() => handleCopy(revealedToken, "token")}
 							>
 								<Copy className="size-3.5" />
@@ -1874,6 +1896,23 @@ function WebhookTokenSection({
 							{t("automation.nodeConfig.trigger.tokenShownOnceWarning")}
 						</p>
 					</>
+				) : savedToken ? (
+					<>
+						<code className="block truncate rounded-md bg-muted px-2 py-1.5 text-xs">
+							pacahk_{savedToken.token_prefix}…
+						</code>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.trigger.tokenSavedHint")}
+						</p>
+					</>
+				) : tokenQuery.isLoading ? (
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.trigger.loadingToken")}
+					</p>
+				) : tokenQuery.isError ? (
+					<p className="text-xs text-destructive">
+						{t("automation.builder.genericError")}
+					</p>
 				) : (
 					<p className="text-xs text-muted-foreground">
 						{t("automation.nodeConfig.trigger.noTokenYet")}
@@ -1886,10 +1925,10 @@ function WebhookTokenSection({
 					type="button"
 					variant="outline"
 					size="sm"
-					disabled={generating}
+					disabled={generating || tokenQuery.isFetching}
 					onClick={handleGenerate}
 				>
-					{revealedToken
+					{revealedToken || savedToken
 						? t("automation.nodeConfig.trigger.regenerateTokenButton")
 						: t("automation.nodeConfig.trigger.generateTokenButton")}
 				</Button>

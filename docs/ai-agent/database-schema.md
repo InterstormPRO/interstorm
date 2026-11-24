@@ -14,6 +14,9 @@ For the full workspace-wide schema (users, projects, tasks, etc.), see [`docs/ar
 | `000020_drop_agent_clone_pr_permissions.sql` | Drops `agents.can_clone_repos`/`can_create_prs` — cloning and PR creation became runtime capabilities available to every agent, not a per-agent toggle. |
 | `000022_add_acp_agents.sql` | Adds ACP (Agent Client Protocol) agents: `agent_type` ('llm' \| 'acp'), `acp_provider`, `acp_command`, `acp_bridge_token_hash`. An ACP agent delegates to a coding CLI the user runs locally, connected over an authenticated bridge daemon, instead of running an LLM loop in Paca's own infrastructure. |
 | `000031_add_global_agents.sql` | Adds **global agents** — see below. |
+| `000095_agent_memories.sql` | Adds `agent_memories`: what an agent remembers across conversations, scoped to one project or to the project-less (global chat) scope. `embedding vector(768)` is added only where the `vector` extension is available. |
+| `000096_skill_packages.sql` | Multi-file skills: adds the workspace catalog `skill_packages` + `skill_package_files`, and a nullable `agent_skills.package_id` so attaching to an agent is still an `agent_skills` row — see below. |
+| `000101_conversation_attachments.sql` | Artifacts in chat (phase 4.8): adds `conversation_attachments`, the join between a conversation and an ordinary `files` row, plus its two indexes. See below. |
 
 ---
 
@@ -141,14 +144,17 @@ Table agent_mcp_servers {
 
 Skills associated with an agent, stored as full `SKILL.md` content and materialized into the sandbox workspace at conversation start. Scope-agnostic, same as `agent_mcp_servers` above.
 
+`skill_content` is always the skill's own `SKILL.md` text — even for a row attached from the catalog, where it is the manifest a `chat` agent (which has no filesystem) is given in its prompt, and the fallback if the package is later deleted. `package_id` is what makes a row multi-file: `NULL` for a self-contained skill, set for a catalog package whose other files are read from `skill_package_files` at run time.
+
 ```dbml
 Table agent_skills {
   id uuid [primary key]
   agent_id uuid [not null, ref: > agents.id]
   skill_name varchar [not null]
-  skill_source varchar [not null, note: 'inline | marketplace | github_url']
+  skill_source varchar [not null, note: 'inline | marketplace | github_url | uploaded | git']
   skill_content text [not null, default: '']
   source_url varchar [null]
+  package_id uuid [null, ref: > skill_packages.id, note: 'Set when attached from the workspace catalog. ON DELETE SET NULL — the row degrades to a single-file skill instead of vanishing.']
   triggers jsonb [not null, default: '[]']
   is_enabled boolean [not null, default: true]
   created_at timestamp [not null]
@@ -156,9 +162,71 @@ Table agent_skills {
 
   indexes {
     (agent_id, skill_name) [unique]
+    (package_id) [name: 'idx_agent_skills_package']
   }
 }
 ```
+
+### `skill_packages` / `skill_package_files` (000096)
+
+The workspace skill catalog, browsable before any agent is involved: one `skill_packages` row per skill, named workspace-wide, with its version, provenance and last refresh. A skill is a directory — `SKILL.md` (the manifest, with YAML frontmatter carrying `name`, `description`, `version`) plus whatever it needs beside it — so the files themselves live one-per-row in `skill_package_files` as bytes, which lets a `.docx` template or a `.png` survive the round trip.
+
+The importer (`internal/domain/skillpkg`) is the only writer: it rejects absolute and `..` paths before insert, requires the manifest, caps 200 files / 8 MiB each / 32 MiB total, and records `mode` 0755 for a shebang script so the sandbox can run it directly. The `ck_skill_package_files_path` CHECK is the belt to that braces.
+
+```dbml
+Table skill_packages {
+  id uuid [primary key]
+  name varchar(64) [not null, unique, note: 'Workspace-wide unique.']
+  description text [not null, default: '']
+  version varchar(32) [not null, default: '1.0.0']
+  source varchar(16) [not null, note: 'builtin | uploaded | git']
+  source_url varchar(512) [null, note: 'Repository URL for source = git.']
+  source_ref varchar(128) [null, note: 'Branch, tag or commit the git import read.']
+  source_path varchar(512) [null, note: 'Subdirectory inside the repository that holds the skill.']
+  created_by uuid [null, ref: > users.id, note: 'ON DELETE SET NULL']
+  created_at timestamp [not null]
+  updated_at timestamp [not null, note: 'Bumped by every re-import, so it doubles as the catalog’s update date.']
+}
+
+Table skill_package_files {
+  id uuid [primary key]
+  package_id uuid [not null, ref: > skill_packages.id, note: 'ON DELETE CASCADE']
+  path varchar(512) [not null, note: 'Relative to the skill root, slash-separated, e.g. SKILL.md or scripts/build.py.']
+  content bytea [not null]
+  mode integer [not null, default: 420, note: 'Unix mode bits — 0644, or 0755 for an executable script.']
+  created_at timestamp [not null]
+
+  indexes {
+    (package_id, path) [unique, name: 'uq_skill_package_files_path']
+  }
+}
+```
+
+### `agent_memories` (000095)
+
+Facts an agent chose to remember across conversations — saved by the agent itself through the Paca MCP `memory_save` tool, or written by a human from the agent's Memory tab. A chat agent gets the three most relevant rows added to each turn's system prompt; see [chat-agent.md](chat-agent.md#memory).
+
+Scope is exact, never fuzzy: a row belongs to one project **or** to the project-less scope, and a turn only ever recalls its own scope, so a global agent invited into several projects cannot carry one project's notes into another.
+
+```dbml
+Table agent_memories {
+  id uuid [primary key]
+  agent_id uuid [not null, ref: > agents.id]
+  project_id uuid [null, ref: > projects.id, note: 'Scope. NULL = the project-less (global chat) scope, matched with IS NULL — never “any project”.']
+  account_id uuid [null, ref: > users.id, note: 'Who taught it, when a human did. NULL for a memory the agent saved itself. ON DELETE SET NULL.']
+  content text [not null]
+  embedding vector(768) [null, note: 'Only created when the vector extension is available; unused until semantic recall lands.']
+  created_at timestamp [not null]
+  last_used_at timestamp [null, note: 'Stamped when the memory is recalled into a prompt.']
+
+  indexes {
+    (agent_id, project_id, created_at) [name: 'idx_agent_memories_agent_project_created']
+    (agent_id, created_at) [name: 'idx_agent_memories_agent_created']
+  }
+}
+```
+
+`agent_memories_content_not_blank` rejects an empty or whitespace-only row; the API additionally caps content at 4000 characters.
 
 ### `agent_chat_sessions`
 
@@ -260,6 +328,28 @@ Table agent_conversation_events {
 }
 ```
 
+### `conversation_attachments` (000101)
+
+The files an agent left in a conversation — a chart, a report, a generated page. A join table rather than a column on `files`, because one file may also be a task attachment, and the conversation side needs its own audit columns. The bytes stay in the shared `files` registry (and the object store behind it).
+
+```dbml
+Table conversation_attachments {
+  id uuid [primary key]
+  conversation_id uuid [not null, ref: > agent_conversations.id, note: 'ON DELETE CASCADE']
+  file_id uuid [not null, ref: > files.id, note: 'ON DELETE CASCADE']
+  created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL — a human attaching by hand; NULL for the agent-runner/MCP path']
+  created_at timestamp [not null]
+
+  indexes {
+    (conversation_id, file_id) [unique, name: 'uq_conversation_attachments_conversation_file']
+    (conversation_id, created_at, id) [note: 'the thread’s list order']
+    (file_id) [note: 'reverse lookup and cascade from files']
+  }
+}
+```
+
+Only `conversation_id` is the scope: a global-chat conversation (`project_id IS NULL`) uses the same table and is authorized through `actor_account_id`, exactly like its events.
+
 ---
 
 ## Modified: `project_members`
@@ -305,6 +395,12 @@ Ref: agent_mcp_servers.agent_id > agents.id [delete: cascade]
 Ref: agent_skills.agent_id > agents.id [delete: cascade]
 Ref: agent_environment_variables.agent_id > agents.id [delete: cascade]
 
+// A skill may be attached from the workspace catalog; the catalog's files
+// belong to the package, not to any one agent
+Ref: agent_skills.package_id > skill_packages.id [delete: set null]
+Ref: skill_package_files.package_id > skill_packages.id [delete: cascade]
+Ref: skill_packages.created_by > users.id [delete: set null]
+
 // Conversations reference the agent and, for a project conversation, the
 // project/task/triggering member; a global-chat conversation instead
 // carries actor_account_id and a null project_id
@@ -317,6 +413,11 @@ Ref: agent_conversations.chat_session_id > agent_chat_sessions.id
 
 // Events belong to a conversation
 Ref: agent_conversation_events.conversation_id > agent_conversations.id [delete: cascade]
+
+// Artifacts point at a conversation and at a shared files row; either
+// side disappearing removes the association, not the other side
+Ref: conversation_attachments.conversation_id > agent_conversations.id [delete: cascade]
+Ref: conversation_attachments.file_id > files.id [delete: cascade]
 
 // Chat sessions tie an agent to a human — via a project member for a
 // project session, or directly via actor_account_id for a global session
@@ -336,7 +437,11 @@ Ref: agent_chat_sessions.actor_account_id > accounts.id
 | `agent_environment_variables` | `(agent_id, key)` unique |
 | `agent_conversations` | `(agent_id, status)`, `(task_id)`, `(chat_session_id)`, `(actor_account_id)` partial |
 | `agent_conversation_events` | `(conversation_id, event_index)` unique, `(conversation_id, event_type)` |
+| `conversation_attachments` | `(conversation_id, file_id)` unique, `(conversation_id, created_at, id)` for the thread's order, `(file_id)` for the reverse lookup |
 | `agent_chat_sessions` | `(agent_id, member_id)`, `(project_id, member_id)`, `(agent_id, actor_account_id)` partial |
+| `agent_skills` | `(agent_id, skill_name)` unique, `(package_id)` — usages count and detach-on-delete |
+| `skill_packages` | `(name)` unique |
+| `skill_package_files` | `(package_id, path)` unique |
 
 ---
 

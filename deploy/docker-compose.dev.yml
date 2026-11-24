@@ -4,7 +4,7 @@
 #   docker compose -f deploy/docker-compose.dev.yml up -d
 #
 # Infra only:
-#   docker compose -f deploy/docker-compose.dev.yml up -d postgres valkey
+#   docker compose -f deploy/docker-compose.dev.yml up -d postgres valkey kb
 #
 # Valkey here is intentionally unauthenticated and must stay on the local
 # machine: never expose its port or run untrusted agent sandboxes against it.
@@ -29,6 +29,31 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # KB database (knowledge base / RAG, phase 4). Deliberately a separate
+  # PostgreSQL instance with pgvector rather than the postgres above: agent
+  # tools that reach the main database must not be able to read or write the
+  # vector store, and search connects with a SELECT-only role. Two roles are
+  # created by deploy/kb/init-kb-db.sh on first boot:
+  #   kb_app    -- schema owner; the API migrates and ingests with it.
+  #   kb_reader -- SELECT only; search and the rag_* tools use it.
+  # Leaving both KB_*_DSN vars unset on the api service (or scaling this to 0)
+  # disables RAG entirely; the rest of the app works unchanged.
+  kb:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: paca_kb
+      POSTGRES_PASSWORD: ${KB_POSTGRES_PASSWORD:-paca-kb-admin}
+      KB_APP_PASSWORD: ${KB_APP_PASSWORD:-kb-app-dev}
+      KB_READER_PASSWORD: ${KB_READER_PASSWORD:-kb-reader-dev}
+    volumes:
+      - kb_data:/var/lib/postgresql/data
+      - ./kb/init-kb-db.sh:/docker-entrypoint-initdb.d/10-kb-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kb_app -d paca_kb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
   # ── Database backups ─────────────────────────────────────────────────────────
   # Dev mirror of the db-backup service in docker-compose.prod.yml — same
@@ -124,6 +149,10 @@ services:
       PORT: "8080"
       DATABASE_URL: postgres://paca:paca@postgres:5432/paca?sslmode=disable
       REDIS_URL: redis://valkey:6379/0
+      # Knowledge base (RAG). Both must be set together; leave both empty to
+      # disable RAG. kb_reader is SELECT-only -- see internal/platform/kbdb.
+      KB_APP_DSN: postgres://kb_app:${KB_APP_PASSWORD:-kb-app-dev}@kb:5432/paca_kb?sslmode=disable
+      KB_READER_DSN: postgres://kb_reader:${KB_READER_PASSWORD:-kb-reader-dev}@kb:5432/paca_kb?sslmode=disable
       JWT_SECRET: dev-change-in-production
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 168h
@@ -211,6 +240,8 @@ services:
       valkey:
         condition: service_healthy
       rustfs:
+        condition: service_healthy
+      kb:
         condition: service_healthy
 
   web:
@@ -475,6 +506,7 @@ services:
 
 volumes:
   postgres_data:
+  kb_data:
   valkey_data:
   go_build_cache:
   web_node_modules:

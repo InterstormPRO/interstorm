@@ -122,6 +122,17 @@ func buildInitialMessage(trigger agent.Trigger) string {
 
 	b.WriteString(agent.FormatAttachedContext(trigger.ContextItems))
 
+	if trigger.ConversationContext != "" {
+		// The pre-escalation transcript coldStart wrote into the sandbox —
+		// see conversation_context.go. Stated as a mandatory read before
+		// answering rather than inlined here: it is arbitrarily long and
+		// only matters once, whereas this message is one-shot either way.
+		b.WriteString("\n\n## Conversation History\n")
+		fmt.Fprintf(&b, "This conversation started as a chat and now runs in a sandbox. Before answering, "+
+			"read `%s` in your working directory — it holds the dialogue so far (oldest first) — and "+
+			"continue that conversation rather than starting over.\n", conversationContextFile)
+	}
+
 	b.WriteString("\n\n## User Message\n")
 	message := strings.TrimSpace(trigger.Message)
 	if message == "" && trigger.TriggerType == agent.TriggerTaskAssigned {

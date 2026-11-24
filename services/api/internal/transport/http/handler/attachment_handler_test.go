@@ -53,6 +53,29 @@ func (f *fakeAttachmentSvc) GetAttachmentContent(_ context.Context, _, _, _ uuid
 	}
 	return f.contentData, f.contentType, nil
 }
+func (f *fakeAttachmentSvc) AttachConversationFile(_ context.Context, in attachmentdom.AttachConversationFileInput) (*attachmentdom.ConversationAttachment, error) {
+	return &attachmentdom.ConversationAttachment{
+		ID:             uuid.New(),
+		ConversationID: in.ConversationID,
+		File: &attachmentdom.File{
+			FileName:    in.FileName,
+			ContentType: in.ContentType,
+			FileSize:    int64(len(in.Data)),
+		},
+	}, nil
+}
+func (f *fakeAttachmentSvc) ListConversationAttachments(_ context.Context, _ uuid.UUID) ([]*attachmentdom.ConversationAttachment, error) {
+	return nil, nil
+}
+func (f *fakeAttachmentSvc) GetConversationAttachment(_ context.Context, _, _ uuid.UUID) (*attachmentdom.ConversationAttachment, error) {
+	return nil, attachmentdom.ErrAttachmentNotFound
+}
+func (f *fakeAttachmentSvc) ReadConversationAttachment(_ context.Context, _, _ uuid.UUID) ([]byte, string, string, error) {
+	if f.contentErr != nil {
+		return nil, "", "", f.contentErr
+	}
+	return f.contentData, "artifact.txt", f.contentType, nil
+}
 
 var _ attachmentdom.Service = (*fakeAttachmentSvc)(nil)
 

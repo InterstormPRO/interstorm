@@ -20,6 +20,26 @@ func TestResolveProviderEnv_UnknownProviderFallsBackToOpenAI(t *testing.T) {
 	}
 }
 
+func TestResolveProviderEnv_InterstormUsesOpenAICompatibleGateway(t *testing.T) {
+	provider, envVar := resolveProviderEnv("Interstorm")
+	if provider != "openai" || envVar != "OPENAI_API_KEY" {
+		t.Errorf("got (%q, %q), want (openai, OPENAI_API_KEY)", provider, envVar)
+	}
+}
+
+func TestGooseOpenAIHost_NormalizesVersionedBaseURL(t *testing.T) {
+	cases := map[string]string{
+		"https://api.interstorm.site/api/v1": "https://api.interstorm.site/api",
+		"https://api.openai.com/v1/":         "https://api.openai.com",
+		"https://gateway.example":            "https://gateway.example",
+	}
+	for input, want := range cases {
+		if got := gooseOpenAIHost(input); got != want {
+			t.Errorf("gooseOpenAIHost(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
 func TestResolveProviderEnv_GeminiMapsToGoosesGoogleProviderID(t *testing.T) {
 	provider, envVar := resolveProviderEnv("gemini")
 	if provider != "google" || envVar != "GOOGLE_API_KEY" {

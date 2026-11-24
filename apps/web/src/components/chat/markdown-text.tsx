@@ -11,7 +11,8 @@ import {
 import { useTranslation } from "react-i18next";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
-
+import { HtmlArtifact, MermaidArtifact } from "@/components/chat/artifacts";
+import { SourceCitation } from "@/components/chat/sources";
 import { Button } from "@/components/ui/button";
 import {
 	CodeBlock,
@@ -28,6 +29,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { citationIndexFromHref } from "@/lib/chat-sources";
 import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +91,11 @@ function Pre({ children }: ComponentProps<"pre">) {
 		? children.props.className
 		: undefined;
 	const language = /language-([\w-]+)/.exec(className ?? "")?.[1];
+	// Phase 4.8: a ```mermaid fence is a diagram and a ```html fence is a live,
+	// isolated page - not code to read. Both keep their source one click away
+	// (the copy button in each artifact's header).
+	if (language === "mermaid") return <MermaidArtifact code={code} />;
+	if (language === "html") return <HtmlArtifact code={code} />;
 	return (
 		<CodeBlock size="sm" className="my-3">
 			{language ? (
@@ -171,17 +178,27 @@ const components: Components = {
 			{...props}
 		/>
 	),
-	a: ({ className, node: _n, ...props }) => (
-		<a
-			className={cn(
-				"text-primary underline underline-offset-2 hover:text-primary/80",
-				className,
-			)}
-			target="_blank"
-			rel="noreferrer noopener"
-			{...props}
-		/>
-	),
+	a: ({ className, node: _n, href, children, ...props }) => {
+		// A reply's [n] citation is rewritten to an in-app link by
+		// linkCitations — render it as a button that previews the passage
+		// instead of letting the browser navigate to a dead path.
+		const citation = citationIndexFromHref(href);
+		if (citation !== null) return <SourceCitation index={citation} />;
+		return (
+			<a
+				className={cn(
+					"text-primary underline underline-offset-2 hover:text-primary/80",
+					className,
+				)}
+				target="_blank"
+				rel="noreferrer noopener"
+				href={href}
+				{...props}
+			>
+				{children}
+			</a>
+		);
+	},
 	blockquote: ({ className, node: _n, ...props }) => (
 		<blockquote
 			className={cn(

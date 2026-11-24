@@ -136,8 +136,8 @@ Available when a Git provider is installed. Credentials are minted per command f
 
 ## Statistics
 
-- **Total Tools**: 81 MCP tools
-- **Categories**: 16 different categories
+- **Total Tools**: 84 MCP tools
+- **Categories**: 17 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
 ## API Endpoints by Category
@@ -232,6 +232,17 @@ Available when a Git provider is installed. Credentials are minted per command f
 - GET /api/v1/projects/:projectId/docs/:docId/snapshots
 - GET /api/v1/projects/:projectId/docs/:docId/snapshots/:snapshotId
 
+### Memory
+- GET /api/v1/agents/me/memories?project_id=
+- POST /api/v1/agents/me/memories
+- DELETE /api/v1/agents/me/memories/:memoryId
+
+### SQL data connectors
+- GET /api/v1/agents/me/sql/connections
+- GET /api/v1/agents/me/sql/:connectionId/tables
+- GET /api/v1/agents/me/sql/:connectionId/columns?schema=&table=
+- POST /api/v1/agents/me/sql/:connectionId/query
+
 ### Git
 
 ```typescript
@@ -252,6 +263,34 @@ git_push({ projectId: "project-id", repoId: "repository-id" })
 
 ### Ask the user (1 tool)
 - `ask_user_question` - Ask a multiple-choice question; in chat the choice returns as the user's next message, with `projectId` + `taskId`/`docId` it is posted as a task or document comment and the answer returns as a reply comment mentioning the agent
+
+### Memory (3 tools)
+The agent's own long-term memory, scoped to the conversation's project (`PACA_PROJECT_ID`; absent in a global chat). See `docs/ai-agent/chat-agent.md`.
+- `memory_save` - Save one fact worth carrying into future conversations (1–4000 characters)
+- `memory_list` - List what this agent remembers in the current scope
+- `memory_delete` - Forget one memory by id
+
+### Knowledge bases (2 tools)
+Search the knowledge bases bound to this agent (`kb-db`, see `docs/architecture/knowledge-base.md`). Both run as the agent's own API key, so an agent never sees a base it isn't bound to.
+- `rag_search` - Search the bound knowledge bases and return matching passages with their text, score and source: `rag_search({ query: "how do we release a hotfix?", kb_id?: "…", top_k?: 5 })`
+- `rag_list_documents` - List the documents behind the bound bases, with chunk counts and ingestion status (`queued` / `processing` / `ready` / `failed`)
+
+### SQL data connectors (4 tools)
+Read-only access to a team's own PostgreSQL, MySQL or SQL Server, through connections bound to this agent. Every call runs as the agent's own API key, so an unbound or disabled connection is a 404 — an agent cannot see what it isn't bound to. Statements pass a read-only lexer before any server is opened: one statement per call, `SELECT` / `WITH` / `SHOW` / `EXPLAIN` only, and the row count comes back capped with a `truncated` flag.
+- `sql_list_connections` - List the databases bound to this agent, with the engine (the dialect to write in) and the `connection_id` the other tools need
+- `sql_list_tables` - List tables and views of one connection as `schema.name`: `sql_list_tables({ connection_id: "…" })`
+- `sql_table_schema` - List one table's columns with data types and nullability: `sql_table_schema({ connection_id: "…", schema: "public", table: "orders" })`
+- `sql_query` - Run one read-only statement and get its rows as a Markdown table: `sql_query({ connection_id: "…", query: "select count(*) from orders" })`
+
+A workspace administrator creates the connection and binds it to an agent in the agent's settings ("Знания и данные" → databases). The database account itself should be read-only: that is the real guarantee, the lexer is the second line.
+
+### 1C data connectors (3 tools)
+Read-only access to a team's own 1C through its OData publication, through publications bound to this agent. Every call runs as the agent's own API key, so an unbound or disabled publication is a 404 — an agent cannot see what it isn't bound to. The connector has no write path at all: the API behind it only issues OData `GET` requests, the entity sets come from the publication's `$metadata` (cached for a day), and a page is cached for 60 seconds.
+- `onec_list_connections` - List the 1C publications bound to this agent, with the `connection_id` the other tools need
+- `onec_list_entities` - List the entity sets of one publication with their 1C family (`Catalog_` → справочник, `Document_` → документ, `InformationRegister_` → регистр сведений, `AccumulationRegister_` → регистр накопления, `Constant_` → константа): `onec_list_entities({ connection_id: "…" })`
+- `onec_entity_data` - Read one page of one entity set as a Markdown table, with an optional OData `$filter` and a `top`/`skip` window (`top` defaults to 100, at most 1000): `onec_entity_data({ connection_id: "…", entity: "Catalog_Номенклатура", filter: "Description eq 'Кофе'", top: 50 })`
+
+A reference field (`Владелец`, `Номенклатура`) arrives as JSON with `Ref_Key` and `Description`: the Description is what to show, the Ref_Key is what `$filter` compares. Nothing is written to 1C — the publication's account should be read-only too.
 
 ## Notes
 

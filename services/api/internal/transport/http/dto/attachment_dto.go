@@ -73,6 +73,17 @@ type TaskAttachmentResponse struct {
 	File      *FileResponse `json:"file,omitempty"`
 }
 
+// ConversationAttachmentResponse is the list/create response for a file an
+// agent produced for a conversation (phase 4.8 artifacts).
+type ConversationAttachmentResponse struct {
+	ID             uuid.UUID     `json:"id"`
+	ConversationID uuid.UUID     `json:"conversation_id"`
+	FileID         uuid.UUID     `json:"file_id"`
+	CreatedBy      *uuid.UUID    `json:"created_by,omitempty"`
+	CreatedAt      time.Time     `json:"created_at"`
+	File           *FileResponse `json:"file,omitempty"`
+}
+
 // DownloadURLResponse wraps a short-lived presigned download URL.
 type DownloadURLResponse struct {
 	URL string `json:"url"`
@@ -123,6 +134,33 @@ func TaskAttachmentFromEntity(a *attachmentdom.TaskAttachment) TaskAttachmentRes
 // FileFromEntity maps an attachmentdom.File to a FileResponse DTO.
 func FileFromEntity(f *attachmentdom.File) FileResponse {
 	return fileFromEntity(f)
+}
+
+// ConversationAttachmentFromEntity maps an
+// attachmentdom.ConversationAttachment to a response DTO.
+func ConversationAttachmentFromEntity(a *attachmentdom.ConversationAttachment) ConversationAttachmentResponse {
+	resp := ConversationAttachmentResponse{
+		ID:             a.ID,
+		ConversationID: a.ConversationID,
+		FileID:         a.FileID,
+		CreatedBy:      a.CreatedBy,
+		CreatedAt:      a.CreatedAt,
+	}
+	if a.File != nil {
+		f := fileFromEntity(a.File)
+		resp.File = &f
+	}
+	return resp
+}
+
+// ConversationAttachmentsFromEntities maps a batch of conversation
+// attachments, preserving order.
+func ConversationAttachmentsFromEntities(items []*attachmentdom.ConversationAttachment) []ConversationAttachmentResponse {
+	out := make([]ConversationAttachmentResponse, 0, len(items))
+	for _, a := range items {
+		out = append(out, ConversationAttachmentFromEntity(a))
+	}
+	return out
 }
 
 func fileFromEntity(f *attachmentdom.File) FileResponse {

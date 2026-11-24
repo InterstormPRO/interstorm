@@ -10,12 +10,13 @@ This directory contains deployment assets for three distinct use cases:
 
 | File | Description |
 |---|---|
-| `docker-compose.dev.yml` | Local development stack: PostgreSQL, Valkey, RustFS, and optional app containers |
+| `docker-compose.dev.yml` | Local development stack: PostgreSQL, pgvector (knowledge base), Valkey, RustFS, and optional app containers |
 | `docker-compose.prod.yml` | Production stack: pulls pre-built images from DockerHub, no source checkout required |
 | `docker-compose.e2e.yml` | End-to-end test stack mirroring production topology with fixed test credentials |
 | `.env.dev.example` | Optional environment file for `docker-compose.dev.yml` (tunnel / custom domain) |
 | `.env.production.example` | Example environment file for manual production deployments |
 | `caddy/` | Gateway container: `Caddyfile` (stock `caddy:2-alpine` image, no custom build needed) |
+| `kb/` | `init-kb-db.sh` — first-boot script of the bundled pgvector container: creates the `kb_app`/`kb_reader` roles and the `vector`/`pg_trgm` extensions (they are superuser-only and per-database, so the API cannot do this itself) |
 | `helm/` | Kubernetes Helm chart — same stack, deployed via `helm install` instead of `docker compose up` |
 
 Service container definitions live with each service:
@@ -36,6 +37,36 @@ curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh -
 bash install.sh
 ```
 
+#### Install from a fork branch
+
+Set `PACA_SOURCE_REPO` and `PACA_SOURCE_REF` to download the installer and deployment
+assets from a Git branch instead of GitHub Releases. For example, from
+`ChupaUps/paca`'s `master` branch:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/install.sh | \
+  PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash
+```
+
+Branch mode reads `deploy/docker-compose.prod.yml` and `deploy/caddy/Caddyfile`
+from the selected ref. The source is recorded in `.env`, so subsequent upgrades
+reuse it. `PACA_VERSION` still selects the Docker image tag; leave it unset to use
+`:latest`.
+
+By default the containers are the official `pacaai/paca-*` and
+`ghcr.io/paca-ai/paca-agent-server-goose` images. If the fork publishes its own
+images, point the installer at them as well:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/install.sh | \
+  PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master \
+  PACA_IMAGE_PREFIX=ghcr.io/chupaups/paca \
+  PACA_AGENT_SERVER_IMAGE_PREFIX=ghcr.io/chupaups/paca bash
+```
+
+Fetching files from a branch does not build or publish container images; the
+selected image tags must already exist in the configured registries.
+
 The installer supports:
 
 | Option | Description |
@@ -44,6 +75,8 @@ The installer supports:
 | External PostgreSQL | Supply a `DATABASE_URL`; postgres container is suppressed |
 | Bundled Valkey | Starts a Valkey container for cache and event streams (default) |
 | External Redis/Valkey | Supply a `REDIS_URL`; valkey container is suppressed |
+| Bundled knowledge base | Starts a `pgvector/pgvector:pg17` container for RAG document chunks and embeddings (default) |
+| External knowledge base | Supply both `KB_APP_DSN` and `KB_READER_DSN`; the kb container is suppressed |
 | Self-hosted RustFS | Starts a RustFS container for S3-compatible file storage (default) |
 | AWS S3 | Supply AWS credentials; RustFS container is suppressed |
 | HTTPS | Enabled by default — Let's Encrypt for a real domain, Caddy's local CA otherwise; can be disabled for plain HTTP |
@@ -78,7 +111,11 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | Variable | Purpose | Default |
 |---|---|---|
 | `PACA_DIR` | Installation directory | `./paca` |
-| `PACA_VERSION` | Release tag to install | `latest` |
+| `PACA_VERSION` | Release tag or Docker image tag to install | `latest` |
+| `PACA_SOURCE_REPO` | GitHub `owner/repository` for deployment assets | `Paca-AI/paca` |
+| `PACA_SOURCE_REF` | Git branch or tag; reads raw `deploy/` assets instead of release assets | unset → GitHub Releases |
+| `PACA_IMAGE_PREFIX` | Docker repository prefix for API, web, realtime, and agent-runner images | `pacaai/paca` |
+| `PACA_AGENT_SERVER_IMAGE_PREFIX` | Docker repository prefix for the Goose agent-server image | `ghcr.io/paca-ai/paca` |
 | `PACA_START` | Pull images and start immediately after writing config (`yes`/`no`) | `yes` |
 | `ADMIN_USERNAME` | Admin login (min 3 chars) | `admin` |
 | `ADMIN_PASSWORD` | Admin login (min 8 chars) | auto-generated |
@@ -105,6 +142,11 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `PACA_AGENT_RUNNER` | Include the Agent Runner service (`yes`/`no`) | `yes` |
 | `INTERNAL_API_KEY` | API → Agent Runner pre-shared key | auto-generated |
 | `VALKEY_PASSWORD` | Password (`requirepass`) of the bundled Valkey; URL-safe, embedded in the default `REDIS_URL`. Not needed with an external `REDIS_URL` | auto-generated (a preset value is used as-is) |
+| `KB_DATABASE` | Database name inside the bundled kb container | `paca_kb` |
+| `KB_POSTGRES_PASSWORD` | Superuser password of the bundled kb container. Required by the compose file even with external KB DSNs | auto-generated |
+| `KB_APP_PASSWORD` | Password of `kb_app` (schema owner; migrations and writes) | auto-generated |
+| `KB_READER_PASSWORD` | Password of `kb_reader` (SELECT only; search and `rag_*` tools) | auto-generated |
+| `KB_APP_DSN` / `KB_READER_DSN` | Both set → external pgvector database, bundled container suppressed. Leave both blank for the bundled one; setting only one fails the API at start-up | unset/empty → bundled kb |
 | `JWT_SECRET` | | auto-generated |
 
 Fully unattended example — custom domain, S3, no Agent Runner:
@@ -293,6 +335,26 @@ an existing installation, edit that file rather than exporting a temporary
 cache or stream data between servers; use the external service's migration
 procedure if existing queued work must be preserved.
 
+**With an external knowledge base** (suppress the bundled pgvector container):
+
+```bash
+# Fresh install: records both DSNs and skips the bundled kb container.
+PACA_YES=1 \
+  KB_APP_DSN='postgres://kb_app:...@vectors.example.com:5432/paca_kb?sslmode=require' \
+  KB_READER_DSN='postgres://kb_reader:...@vectors.example.com:5432/paca_kb?sslmode=require' \
+  bash install.sh
+
+# Manual setup: set both in .env, then start with:
+docker compose --env-file .env up -d --scale kb=0
+```
+
+The database must have the `vector` and `pg_trgm` extensions plus the
+`kb_app` (schema owner, writes) and `kb_reader` (SELECT only, search) roles —
+`deploy/kb/init-kb-db.sh` provisions exactly that against a superuser connection.
+Both DSNs are required together: a half-configured pair fails the API at
+start-up instead of silently disabling search. Leave both blank for the bundled
+container. See [docs/architecture/knowledge-base.md](../docs/architecture/knowledge-base.md).
+
 **With AWS S3** (suppress RustFS):
 
 ```bash
@@ -333,6 +395,26 @@ curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/upgrade.sh -
 bash upgrade.sh
 ```
 
+#### Upgrade from a fork branch
+
+From the directory containing `docker-compose.yml` and `.env`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/upgrade.sh -o upgrade.sh
+PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash upgrade.sh
+```
+
+For an installation created by the fork-aware installer, the source variables are
+already stored in `.env`, so plain `bash upgrade.sh` also works. Explicit
+variables override the saved source. To switch an existing installation to
+fork-published images, pass both image prefixes together with `PACA_VERSION`;
+this changes their repositories while pinning the requested tag. To switch back
+to upstream releases:
+
+```bash
+PACA_SOURCE_REPO=Paca-AI/paca PACA_SOURCE_REF= bash upgrade.sh
+```
+
 Pin to a specific release instead of `latest`:
 
 ```bash
@@ -341,6 +423,7 @@ PACA_VERSION=v1.2.3 bash upgrade.sh
 
 Common `--scale` choices from install time are detected and re-applied automatically —
 external PostgreSQL (`DATABASE_URL` set), external Redis/Valkey (`REDIS_URL` set),
+external knowledge base (both `KB_APP_DSN` and `KB_READER_DSN` set),
 AWS S3 (`STORAGE_PROVIDER=s3`), an externally
 hosted web app, and a disabled AI agent all stay scaled to 0 without you passing
 anything. (Installs from before this was tracked get a one-time best-effort guess for

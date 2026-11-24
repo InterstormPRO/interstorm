@@ -970,6 +970,26 @@ export interface AgentConversationEvent {
 }
 
 /**
+ * One file attached to a conversation тАФ phase 4.8's artifacts. The row is a
+ * join over the shared files registry, so the file metadata sits under
+ * `file` (see services/api's dto.ConversationAttachmentResponse).
+ */
+export interface ConversationAttachment {
+	id: string;
+	conversation_id: string;
+	file_id: string;
+	created_by?: string | null;
+	created_at: string;
+	file?: {
+		id: string;
+		file_name: string;
+		content_type: string;
+		file_size: number;
+		created_at: string;
+	} | null;
+}
+
+/**
  * Query params for one page of a conversation's events — see
  * conversation_handler.go's parseConversationEventWindowQuery. `after` and
  * `before` are mutually exclusive; leaving both unset opens on the newest

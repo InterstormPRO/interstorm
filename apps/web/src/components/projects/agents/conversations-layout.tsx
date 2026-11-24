@@ -15,6 +15,7 @@ import {
 	ArrowLeft,
 	Clock,
 	Coins,
+	FlaskConical,
 	MessageSquare,
 	MoreVertical,
 	Pencil,
@@ -45,6 +46,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useGlobalAgentRealtime } from "@/hooks/use-global-agent-realtime";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
@@ -60,8 +62,10 @@ import {
 	conversationsQueryOptions,
 	deleteConversation,
 	deleteGlobalConversation,
+	dialogsQueryOptions,
 	globalConversationQueryOptions,
 	globalConversationsQueryOptions,
+	globalDialogsQueryOptions,
 	updateConversationTitle,
 	updateGlobalConversationTitle,
 } from "@/lib/agent-api";
@@ -71,6 +75,10 @@ import { formatCompactTokens, formatUsageCost } from "@/lib/format-usage";
 import { agentAvatar } from "@/lib/provider-logos";
 import { cn } from "@/lib/utils";
 import { ConversationFilters } from "./conversation-filters";
+import {
+	type ConversationsTab,
+	ConversationsTabContext,
+} from "./conversations-tab";
 
 // Shared between the project-scoped Conversations page
 // (routes/_authenticated/projects/$projectId/conversations.tsx) and the
@@ -174,6 +182,18 @@ function ConversationListItem({
 					<span className="text-sm font-medium truncate flex-1">
 						{displayName}
 					</span>
+					{/* Code Interpreter (ТЗ 3.4): a dialog whose turns execute and are
+					    verified in the sandbox announces itself in the list too, not
+					    only in its own composer. */}
+					{conv.code_interpreter && (
+						<Badge
+							variant="outline"
+							className="gap-1 text-[10px] font-semibold shrink-0 border-primary/40 bg-primary/10 text-primary"
+						>
+							<FlaskConical className="size-2.5" />
+							{t("conversationsPage.sandboxChip")}
+						</Badge>
+					)}
 					<Badge
 						variant="outline"
 						className={cn("text-[10px] font-semibold shrink-0", statusColor)}
@@ -314,6 +334,27 @@ function RenameConversationDialog({
 
 export function ConversationsLayout({ projectId }: { projectId?: string }) {
 	const { t } = useTranslation("projects");
+	// Which of the two lists this page shows — see conversations-tab.ts. The
+	// composer rendered into the Outlet below reads the same value through
+	// context, so "New" creates a dialog or a chat session to match.
+	//
+	// Dialogs are the default: they are what this page is called now, and what
+	// the sidebar links to. `?tab=runs` only seeds the initial choice — a deep
+	// link into the pre-dialog run history (the e2e specs use it to keep
+	// exercising that list) — after which the tab is plain component state, so
+	// switching never rewrites the URL.
+	//
+	// The seed is not declared on any route's validateSearch (unlike
+	// `?compose=` below): it exists only so external deep links can pick the
+	// list, so it is read through the non-strict search and narrowed here.
+	const search = useSearch({ strict: false }) as {
+		compose?: boolean;
+		tab?: string;
+	};
+	const [tab, setTab] = useState<ConversationsTab>(() =>
+		search.tab === "runs" ? "runs" : "dialogs",
+	);
+	const isDialogsTab = tab === "dialogs";
 	const { conversationId: activeConversationId } = useParams({
 		strict: false,
 	});
@@ -337,7 +378,7 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 	// means browser back/forward and the in-app Back link both just
 	// navigate, with no separate flag that can drift out of sync with
 	// what's on screen.
-	const { compose: mobileComposeIntent } = useSearch({ strict: false });
+	const { compose: mobileComposeIntent } = search;
 	const showList = !isMobile || (!activeConversationId && !mobileComposeIntent);
 	const showDetail =
 		!isMobile || !!activeConversationId || !!mobileComposeIntent;
@@ -370,9 +411,17 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 		hasNextPage,
 		isFetchingNextPage,
 	} = useInfiniteQuery({
-		...(projectId
-			? conversationsQueryOptions(projectId, filters)
-			: globalConversationsQueryOptions(filters)),
+		// Two independent cursor-paginated lists. Both cache under the same
+		// ["projects", id, "conversations"] / ["global-chat", "conversations"]
+		// prefixes, so every existing realtime, rename and delete invalidation
+		// already refreshes whichever one is on screen (see dialogsQueryOptions).
+		...(isDialogsTab
+			? projectId
+				? dialogsQueryOptions(projectId, filters)
+				: globalDialogsQueryOptions(filters)
+			: projectId
+				? conversationsQueryOptions(projectId, filters)
+				: globalConversationsQueryOptions(filters)),
 		enabled: canRead,
 	});
 	// While project permissions are still loading, canRead defaults to false
@@ -393,6 +442,18 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 	const hasActiveFilters = Object.values(filters).some((v) =>
 		Array.isArray(v) ? v.length > 0 : !!v,
 	);
+	// Dialogs get their own empty-state copy: the runs one talks about tasks
+	// and messages, neither of which is how a dialog starts.
+	const emptyTitle = hasActiveFilters
+		? t("conversationsPage.list.emptyFiltered.title")
+		: isDialogsTab
+			? t("conversationsPage.dialogs.empty.title")
+			: t("conversationsPage.list.empty.title");
+	const emptyDescription = hasActiveFilters
+		? t("conversationsPage.list.emptyFiltered.description")
+		: isDialogsTab
+			? t("conversationsPage.dialogs.empty.description")
+			: t("conversationsPage.list.empty.description");
 
 	const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 	const loadMoreRef = useRef<HTMLDivElement | null>(null);
@@ -499,14 +560,51 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 									}
 								>
 									<Plus className="size-3.5" />
-									{t("aiChat.newConversation")}
+									{isDialogsTab
+										? t("conversationsPage.dialogs.new")
+										: t("aiChat.newConversation")}
 								</Button>
 							)}
+						</div>
+						<div className="shrink-0 border-b border-border/50 px-2 py-1.5">
+							<ToggleGroup
+								className="w-full"
+								aria-label={t("conversationsPage.tabs.label")}
+								variant="outline"
+								size="sm"
+								spacing={0}
+								value={[tab]}
+								onValueChange={(next) => {
+									// Re-pressing the active tab empties the group; keep one on.
+									const value = next[0];
+									if (value !== "dialogs" && value !== "runs") return;
+									if (value === tab) return;
+									setTab(value);
+									// Trigger types only mean something for runs (every dialog
+									// is a chat), so filters don't carry across — the other list
+									// opens unfiltered rather than silently empty.
+									setFilters({});
+								}}
+							>
+								<ToggleGroupItem
+									value="dialogs"
+									className="h-7 flex-1 px-2 text-xs"
+								>
+									{t("conversationsPage.tabs.dialogs")}
+								</ToggleGroupItem>
+								<ToggleGroupItem
+									value="runs"
+									className="h-7 flex-1 px-2 text-xs"
+								>
+									{t("conversationsPage.tabs.runs")}
+								</ToggleGroupItem>
+							</ToggleGroup>
 						</div>
 						<ConversationFilters
 							projectId={projectId}
 							filters={filters}
 							onFiltersChange={setFilters}
+							hideTriggerTypes={isDialogsTab}
 						/>
 						<div
 							ref={scrollContainerRef}
@@ -528,15 +626,9 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 							) : conversations.length === 0 ? (
 								<div className="flex flex-col items-center justify-center gap-3 py-14 px-3 text-center">
 									<MessageSquare className="size-8 text-muted-foreground/40" />
-									<p className="text-sm text-muted-foreground">
-										{hasActiveFilters
-											? t("conversationsPage.list.emptyFiltered.title")
-											: t("conversationsPage.list.empty.title")}
-									</p>
+									<p className="text-sm text-muted-foreground">{emptyTitle}</p>
 									<p className="text-xs text-muted-foreground max-w-xs">
-										{hasActiveFilters
-											? t("conversationsPage.list.emptyFiltered.description")
-											: t("conversationsPage.list.empty.description")}
+										{emptyDescription}
 									</p>
 								</div>
 							) : (
@@ -585,7 +677,9 @@ export function ConversationsLayout({ projectId }: { projectId?: string }) {
 							</div>
 						)}
 						<div className="flex-1 min-h-0">
-							<Outlet />
+							<ConversationsTabContext.Provider value={tab}>
+								<Outlet />
+							</ConversationsTabContext.Provider>
 						</div>
 					</div>
 				)}

@@ -113,6 +113,33 @@ services:
       timeout: 5s
       retries: 10
 
+  # Knowledge base / RAG (phase 4). A separate PostgreSQL instance with
+  # pgvector, not the postgres above: this is the customer's isolation
+  # requirement -- agent tools reach the main database and must never reach
+  # the vectors, and search connects with a SELECT-only role.
+  #
+  # Both KB_*_PASSWORD values are required from .env (openssl rand -hex 32).
+  # To use a managed pgvector instance instead, set KB_APP_DSN and
+  # KB_READER_DSN on the api service and add --scale kb=0; the external
+  # instance must already have kb_app/kb_reader roles and the vector and
+  # pg_trgm extensions (see deploy/kb/init-kb-db.sh for the exact statements).
+  kb:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${KB_DATABASE:-paca_kb}
+      POSTGRES_PASSWORD: ${KB_POSTGRES_PASSWORD:?KB_POSTGRES_PASSWORD is required -- set it in your .env file (openssl rand -hex 32)}
+      KB_APP_PASSWORD: ${KB_APP_PASSWORD:?KB_APP_PASSWORD is required -- set it in your .env file (openssl rand -hex 32)}
+      KB_READER_PASSWORD: ${KB_READER_PASSWORD:?KB_READER_PASSWORD is required -- set it in your .env file (openssl rand -hex 32)}
+    volumes:
+      - kb_data:/var/lib/postgresql/data
+      - ./kb/init-kb-db.sh:/docker-entrypoint-initdb.d/10-kb-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kb_app -d ${KB_DATABASE:-paca_kb}"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
   # ── Database backups ─────────────────────────────────────────────────────────
   # Writes a gzip-compressed pg_dump to BACKUP_DIR on the schedule given by
   # BACKUP_CRON (standard 5-field cron syntax), deleting dumps older than
@@ -258,6 +285,9 @@ services:
       # Defaults to the bundled postgres. Set DATABASE_URL explicitly when using
       # an external database (and scale postgres to 0).
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
+      # Knowledge base (RAG). Leave both unset (and scale kb to 0) to disable.
+      KB_APP_DSN: ${KB_APP_DSN:-postgres://kb_app:${KB_APP_PASSWORD:?KB_APP_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-paca_kb}?sslmode=disable}
+      KB_READER_DSN: ${KB_READER_DSN:-postgres://kb_reader:${KB_READER_PASSWORD:?KB_READER_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-paca_kb}?sslmode=disable}
       REDIS_URL: ${REDIS_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@valkey:6379/0}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required — set it in your .env file}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
@@ -325,6 +355,9 @@ services:
       rustfs:
         condition: service_healthy
         required: false
+      kb:
+        condition: service_healthy
+        required: false  # skipped when KB_APP_DSN/KB_READER_DSN point elsewhere
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/healthz"]
       interval: 10s
@@ -494,6 +527,7 @@ services:
 
 volumes:
   postgres_data:
+  kb_data:
   valkey_data:
   rustfs_data:
   # The four plugin volumes below are only used when PLUGINS_STORE=local (the

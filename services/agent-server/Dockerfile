@@ -130,6 +130,49 @@ RUN apt-get update \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
+# Python libraries (requirements.txt) — the Code Interpreter layer (ТЗ 3.6).
+#
+# Installed here, at build time, and never by the agent at conversation time:
+# a dialog that waits for pip before its first answer is a worse trade than a
+# larger image, and anything installed at runtime dies with the sandbox. The
+# list, its pins, the excluded heavyweights and the measured footprint are in
+# docs/ai-agent/sandbox-libs.md; this Dockerfile only builds it.
+#
+# The file lives next to this Dockerfile rather than in
+# services/agent-runner/data/ because the image is built with
+# `services/agent-server` as its build context (compose, cd.yml and the e2e
+# job all do), so `COPY` cannot reach outside this directory. Keep it that
+# way: moving the context to the repo root would ship the whole checkout (and
+# every node_modules) to the daemon on every build.
+#
+# PIP_BREAK_SYSTEM_PACKAGES=1 is the portable way past PEP 668
+# ("externally-managed-environment"): Debian 12 and Ubuntu 24.04 refuse a
+# system-wide pip install without it, while older pip — which does not need
+# it — ignores the variable instead of erroring on an unknown flag the way
+# `--break-system-packages` would. Root in a disposable sandbox image is
+# exactly the case PEP 668 is warning about, and it is the status quo here
+# anyway (apt-get above).
+#
+# --no-cache-dir keeps pip's wheel cache out of the layer; the wheels
+# themselves are gone once installed. A single RUN so the download and the
+# install share one layer, and a `python3 -c` import check so a broken
+# install fails the build instead of the first conversation.
+#
+# Measured the way the apt layer above was measured (`docker build` on the
+# pinned base, `docker image inspect --format '{{.Size}}'` before and after):
+# +97MB on the wire (246MB -> 343MB) and +325MB unpacked once the layers
+# are on disk. That is inside the +150MB budget docs/ai-agent/sandbox-libs.md
+# sets for this layer. python3 -V in the built image is 3.11.2, so every pin
+# resolved to a cp311 manylinux wheel and nothing was compiled; importing
+# matplotlib+pandas+openpyxl+docx in a cold interpreter costs ~1.0s, and
+# container start is unchanged (1.27-1.53s before vs 1.39-1.49s after,
+# `python3 -c pass`) because layer size only matters for the first pull.
+# Re-measure the same way before adding to requirements.txt.
+COPY requirements.txt /tmp/paca-requirements.txt
+RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/paca-requirements.txt \
+    && rm -f /tmp/paca-requirements.txt \
+    && python3 -c "import matplotlib, pandas, openpyxl, docx, pdfminer, requests; print('sandbox python libraries ok')"
+
 # Coding CLIs for provider_cli-type agents — Goose's own "CLI providers"
 # feature (GOOSE_PROVIDER=claude-code|codex|cursor-agent|gemini-cli, see
 # https://goose-docs.ai/docs/guides/cli-providers/) shells out to whichever

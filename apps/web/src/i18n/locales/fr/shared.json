@@ -82,7 +82,20 @@
 			"emptyDescription": "Aucune tâche ouverte ne vous est actuellement assignée.",
 			"loadError": "Impossible de charger vos tâches. Veuillez réessayer.",
 			"loadMore": "Charger plus",
-			"loading": "Chargement…"
+			"loading": "Chargement…",
+			"calendar": {
+				"title": "Calendrier",
+				"subtitle": "Tâches assignées classées par date, tous projets confondus",
+				"previousMonth": "Mois précédent",
+				"nextMonth": "Mois suivant",
+				"today": "Aujourd'hui",
+				"emptyMonth": "Aucune tâche prévue ce mois-ci",
+				"unscheduledTitle": "Sans date",
+				"unscheduledDescription": "Tâches sans date de début ni d'échéance"
+			},
+			"view": {
+				"label": "Vue des tâches"
+			}
 		},
 		"projectsSection": {
 			"title": "Projets",

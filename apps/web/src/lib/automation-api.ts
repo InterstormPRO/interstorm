@@ -1,4 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
+import axios from "axios";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
 
@@ -707,6 +708,24 @@ export interface CreateWebhookTokenResponse extends WebhookTokenResponse {
 	token: string;
 }
 
+export async function getWebhookToken(
+	projectId: string,
+	automationId: string,
+	nodeId: string,
+): Promise<WebhookTokenResponse | null> {
+	try {
+		const { data } = await apiClient.instance.get<
+			SuccessEnvelope<WebhookTokenResponse>
+		>(
+			`/projects/${projectId}/automations/${automationId}/nodes/${nodeId}/webhook-token`,
+		);
+		return data.data;
+	} catch (err) {
+		if (axios.isAxiosError(err) && err.response?.status === 404) return null;
+		throw err;
+	}
+}
+
 export async function generateWebhookToken(
 	projectId: string,
 	automationId: string,
@@ -857,4 +876,30 @@ export const pluginNodeTypesQueryOptions = (projectId: string) =>
 	queryOptions({
 		queryKey: ["projects", projectId, "automation-plugin-node-types"],
 		queryFn: () => getPluginNodeTypes(projectId),
+	});
+
+export const webhookTokenKey = (
+	projectId: string,
+	automationId: string,
+	nodeId: string,
+) =>
+	[
+		"projects",
+		projectId,
+		"automations",
+		automationId,
+		"nodes",
+		nodeId,
+		"webhook-token",
+	] as const;
+
+export const webhookTokenQueryOptions = (
+	projectId: string,
+	automationId: string,
+	nodeId: string,
+) =>
+	queryOptions({
+		queryKey: webhookTokenKey(projectId, automationId, nodeId),
+		queryFn: () => getWebhookToken(projectId, automationId, nodeId),
+		retry: false,
 	});

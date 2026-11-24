@@ -295,6 +295,17 @@ func TestStatusAndCodeFor_ProviderCLIErrors(t *testing.T) {
 	}
 }
 
+// TestStatusAndCodeFor_RagModeInvalid is the same regression guard as
+// TestStatusAndCodeFor_ProviderCLIErrors, for agentdom.ErrRagModeInvalid: an
+// unvalidated value would surface as a 500 with a scrubbed message instead of
+// the 400 the client can act on.
+func TestStatusAndCodeFor_RagModeInvalid(t *testing.T) {
+	status, code := statusAndCodeFor(agentdom.ErrRagModeInvalid)
+	if status != http.StatusBadRequest || code != apierr.CodeAgentRagModeInvalid {
+		t.Errorf("expected (400,%s), got (%d,%s)", apierr.CodeAgentRagModeInvalid, status, code)
+	}
+}
+
 // TestStatusAndCodeFor_SkillNameInvalid is the same regression guard as
 // TestStatusAndCodeFor_ProviderCLIErrors, for agentdom.ErrSkillNameInvalid
 // (see validateSkillName's own doc comment on why an unmapped case here

@@ -214,6 +214,30 @@
 		}
 	},
 	"agents": {
+		"artifacts": {
+			"diagramLabel": "图表",
+			"diagramError": "无法渲染图表，改为显示源代码。",
+			"rendering": "正在渲染图表…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "HTML 预览",
+			"preview": "预览",
+			"download": "下载",
+			"attachmentsTitle_one": "附件",
+			"attachmentsTitle_other": "附件",
+			"imageAlt": "{{name}}",
+			"loading": "正在加载…",
+			"loadError": "无法加载文件。",
+			"kind": {
+				"image": "图片",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "文本",
+				"json": "JSON",
+				"office": "Office 文档",
+				"file": "文件"
+			}
+		},
 		"createDialog": {
 			"title": "创建 AI 智能体",
 			"step1Description": "设置智能体的身份",
@@ -234,6 +258,9 @@
 			"agentTypeACPHint": "委托给您自己运行的编码 CLI — Claude Code、Codex、Gemini CLI 或自定义 ACP 服务器。",
 			"agentTypeProviderCLI": "供应商 CLI",
 			"agentTypeProviderCLIHint": "在 Paca 托管的静态环境中运行 Claude Code、Codex、Cursor 或 Gemini CLI，控制方式与 LLM 智能体相同。",
+			"agentTypeChat": "快速聊天智能体",
+			"agentTypeChatHint": "使用你的模型密钥、MCP 工具和技能在内置聊天循环中作答——无需沙箱或本地 CLI，因此会立即开始回复。",
+			"chatTypeNotice": "聊天智能体：每一轮都直接在 Paca 后端使用你的模型、MCP 服务器和技能运行。不会挂载环境或 Docker，轮次中无法访问文件。",
 			"agentTypeProviderCLIGlobalDisabledHint": "仅适用于项目智能体。请从项目的智能体页面创建此智能体。",
 			"modelSection": "模型",
 			"providerLabel": "提供方",
@@ -363,6 +390,8 @@
 				"overview": "概览",
 				"mcpServers": "MCP 服务器",
 				"skills": "技能",
+				"memory": "记忆",
+				"knowledge": "知识",
 				"envVars": "环境变量",
 				"globalRole": "全局角色",
 				"activity": "动态",
@@ -408,6 +437,8 @@
 				"customOption": "自定义…",
 				"apiKeyUpdateLabel": "更新 API 密钥",
 				"apiKeyUpdateHint": "（留空以保留当前密钥）",
+				"selfVerifyLabel": "自我验证",
+				"selfVerifyHint": "在沙盒中，智能体会在回答前实际运行以验证答案。仅对无需验证答案的智能体关闭此功能。",
 				"baseUrlLabel": "基础 URL",
 				"gitCommitterIdentity": "Git 提交者身份",
 				"gitCommitterHint": "该智能体提交代码时使用的姓名和邮箱。",
@@ -539,7 +570,123 @@
 				"system": {
 					"title": "系统技能",
 					"description": "随 Paca 内置并对所有智能体可用，无法编辑。"
+				},
+				"upload": "上传技能",
+				"importGit": "从 Git 导入",
+				"catalog": {
+					"title": "技能目录",
+					"description": "工作区技能，把脚本、模板和文件与使用说明打包在一起。勾选即可将其绑定到此智能体。",
+					"empty": "目录还是空的。请上传 .zip 或从 Git 导入技能。",
+					"meta_one": "{{count}} 个文件 · 更新于 {{date}}",
+					"meta_other": "{{count}} 个文件 · 更新于 {{date}}",
+					"source": {
+						"builtin": "内置",
+						"uploaded": "已上传",
+						"git": "Git"
+					},
+					"chatLimit": "聊天智能体只会收到说明——没有沙箱时，此技能的文件无法打开或运行。"
+				},
+				"uploadDialog": {
+					"title": "上传技能",
+					"description": "技能是一个包含 SKILL.md（使用说明）以及脚本、模板或参考文件的文件夹。",
+					"hint": "上传根目录中带 SKILL.md 的 .zip，或选择技能文件夹。同名技能重新上传会替换原技能。",
+					"pickZip": "选择 .zip",
+					"pickFolder": "选择文件夹",
+					"folderPicked_one": "已选择 {{count}} 个文件",
+					"folderPicked_other": "已选择 {{count}} 个文件",
+					"submit": "上传"
+				},
+				"gitDialog": {
+					"title": "从 Git 导入技能",
+					"description": "直接从公开仓库安装技能。",
+					"repositoryLabel": "仓库 URL",
+					"pathLabel": "仓库内路径",
+					"refLabel": "分支、标签或提交",
+					"hint": "支持通过 HTTPS 访问 GitHub、GitLab、Bitbucket 和 Codeberg。若 SKILL.md 在仓库根目录，路径留空；重新导入会替换同名技能。",
+					"submit": "导入"
+				},
+				"importErrors": {
+					"manifestMissing": "未找到 SKILL.md。请把技能清单放在技能根目录后重试。",
+					"manifestInvalid": "SKILL.md 无效：需要包含 name 和 description 的 YAML frontmatter。",
+					"tooLarge": "技能太大。限制为单文件 8 MiB、整个技能 32 MiB。",
+					"empty": "没有可导入的内容：上传内容或所选路径中没有文件。",
+					"unsupported": "无法读取此来源。请上传 .zip 或文件夹，或使用 GitHub、GitLab、Bitbucket、Codeberg 的 https:// 仓库。",
+					"fetchFailed": "无法下载仓库。请检查 URL、分支以及仓库是否公开。",
+					"nameReserved": "清单中的名称已被 Paca 内部结构占用。请重命名技能后重试。",
+					"failed": "导入失败，请重试。"
 				}
+			},
+			"memory": {
+				"description": "此智能体记住的事实。与你的消息最相关的几条会加入每次回复的提示词。",
+				"projectScopeHint": "仅显示在本项目中习得的记忆——也是它在本项目中回忆的那部分。",
+				"globalScopeHint": "这些是智能体在不属于任何项目的对话中回忆的记忆。",
+				"count_one": "{{count}} 条记忆",
+				"count_other": "{{count}} 条记忆",
+				"addMemory": "添加记忆",
+				"added": "添加于 {{date}}",
+				"lastUsed": "最近使用 {{date}}",
+				"forget": "忘记",
+				"empty": {
+					"title": "还没有任何记忆",
+					"description": "智能体会用 memory_save 工具自行保存记忆。你也可以在这里写一条。"
+				},
+				"addDialog": {
+					"title": "添加记忆",
+					"description": "写一条智能体应在后续对话中考虑的事实。它作为背景知识加入，而不是长期指令。",
+					"contentLabel": "记忆",
+					"contentPlaceholder": "每周五部署到 staging…",
+					"contentHint": "最多 {{max}} 个字符。",
+					"cancel": "取消",
+					"save": "保存记忆",
+					"contentInvalid": "记忆不能为空，且最多 {{max}} 个字符。",
+					"saveFailed": "保存记忆失败，请重试。"
+				}
+			},
+			"knowledge": {
+				"title": "知识与数据",
+				"description": "此智能体可以搜索的知识库。库中存放已上传的文档，Paca 会将其切分为片段并按语义检索。",
+				"manage": "管理知识库",
+				"loading": "正在加载知识库…",
+				"loadFailed": "无法加载知识库，请重试。",
+				"empty": {
+					"title": "还没有知识库",
+					"description": "工作区管理员在「设置 → 知识库」中上传文档。创建知识库后，你可以在这里进行绑定。"
+				},
+				"counts_one": "{{count}} 个文档 · {{chunks}} 个片段",
+				"counts_other": "{{count}} 个文档 · {{chunks}} 个片段",
+				"bindingNote": "智能体只搜索绑定到它的库。在自动模式下，Paca 会将最相关的片段加入提示词；智能体也可以使用 rag_search 工具自行搜索。",
+				"saveFailed": "无法保存绑定，请重试。"
+			},
+			"databases": {
+				"title": "数据库",
+				"description": "该智能体可以查询的只读连接。它可以列出数据表、查看数据表的列，并一次执行一条 SELECT。",
+				"manage": "管理连接",
+				"loading": "正在加载连接…",
+				"loadFailed": "无法加载连接，请重试。",
+				"empty": {
+					"title": "还没有数据库连接",
+					"description": "工作区管理员可以在“设置”→“数据库”中添加。连接存在后即可在此绑定。"
+				},
+				"saveFailed": "无法保存绑定，请重试。",
+				"bindingNote": "智能体只能访问绑定给它的连接。它读取的一切都要经过只读保护：仅一条语句，且只能是 SELECT、SHOW 或 EXPLAIN。",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "1C 发布",
+				"description": "此智能体可只读访问的 1C 发布。它从发布的元数据中列出实体，并逐页读取其行。",
+				"manage": "管理 1C 连接",
+				"loading": "正在加载 1C 发布…",
+				"loadFailed": "无法加载 1C 发布，请重试。",
+				"empty": {
+					"title": "尚无 1C 发布",
+					"description": "工作区管理员在「设置」→「数据库」中添加。创建后即可在此绑定。"
+				},
+				"saveFailed": "无法保存绑定，请重试。",
+				"bindingNote": "智能体只能访问已绑定的发布。连接器只发送 OData GET 请求，无法向 1C 写入任何内容。"
 			},
 			"activity": {
 				"commented": "发表了评论",
@@ -675,6 +822,10 @@
 			"assistantWorkingAriaLabel": "代理正在处理",
 			"environmentInitializing": "正在设置环境…",
 			"thinking": "正在思考…",
+			"codeInterpreterToggle": "沙盒",
+			"codeInterpreterHint": "回答会通过代码执行并验证",
+			"codeInterpreterBanner": "沙盒：回答会通过代码执行并验证",
+			"sandboxStarting": "正在启动沙盒…",
 			"copy": "复制",
 			"refresh": "刷新",
 			"more": "更多",
@@ -682,6 +833,8 @@
 			"previous": "上一个",
 			"next": "下一个",
 			"exportAsMarkdown": "导出为 Markdown",
+			"requestPlan": "请求计划",
+			"requestPlanDirective": "请以计划模式工作：先给出带编号的步骤计划，然后在沙箱中逐步执行，检查结果并附上生成的文件。",
 			"scrollToBottom": "滚动到底部",
 			"cancel": "取消",
 			"update": "更新",
@@ -689,6 +842,16 @@
 			"reasoningWithDuration": "推理（{{duration}}秒）",
 			"toolCallCount_one": "{{count}} 次工具调用",
 			"toolCallCount_other": "{{count}} 次工具调用",
+			"sources": {
+				"title_one": "来源（{{count}}）",
+				"title_other": "来源（{{count}}）",
+				"citation": "来源 {{index}}",
+				"preview": "预览 {{name}}",
+				"previewDescription": "{{kb}} · 片段 {{chunk}}",
+				"score": "相关度 {{percent}}%",
+				"openOriginal": "打开原文",
+				"close": "关闭"
+			},
 			"usedTool": "使用的工具",
 			"cancelledTool": "已取消的工具",
 			"resultLabel": "结果：",
@@ -2176,12 +2339,25 @@
 		"back": "返回",
 		"title": "对话",
 		"triggerChat": "聊天",
+		"sandboxChip": "沙盒中",
 		"triggerWriteDescription": "编写描述",
 		"triggerTask": "任务",
 		"triggerAutomation": "自动化",
 		"usageTitle": "{{tokens}} 个令牌 · {{cost}}",
 		"prOpened": "PR 已创建",
 		"moreActions": "更多操作",
+		"tabs": {
+			"label": "对话列表",
+			"dialogs": "对话",
+			"runs": "运行记录"
+		},
+		"dialogs": {
+			"new": "新对话",
+			"empty": {
+				"title": "还没有对话",
+				"description": "向智能体提一个问题即可开始——每个对话都会连同完整历史保留在此列表中。"
+			}
+		},
 		"rename": {
 			"menuLabel": "重命名",
 			"dialogTitle": "重命名对话",
@@ -2650,6 +2826,9 @@
 				"tokenShownOnceWarning": "请立即复制此令牌 — 之后将不再显示。",
 				"copy": "复制",
 				"copied": "已复制",
+				"webhookTokenHeaderHint": "调用 Webhook 时，请在 X-Webhook-Token 请求头中携带此令牌。",
+				"tokenSavedHint": "令牌已保存。出于安全考虑，完整令牌仅显示一次；如果没有保留副本，请重新生成。",
+				"loadingToken": "正在加载已保存的令牌…",
 				"noTokenYet": "尚未生成令牌",
 				"fieldLabel": "监视字段",
 				"fieldPlaceholder": "选择字段…",

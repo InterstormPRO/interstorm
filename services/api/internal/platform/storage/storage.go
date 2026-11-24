@@ -4,6 +4,7 @@ package storage
 
 import (
 	"context"
+	"io"
 	"time"
 )
 
@@ -70,6 +71,11 @@ type Client interface {
 	// than that many bytes for the returned slice, no matter how large the
 	// actual stored object is. A maxBytes <= 0 means unbounded.
 	GetObject(ctx context.Context, bucket, key string, maxBytes int64) ([]byte, error)
+
+	// OpenObject streams an object without buffering it in memory. The caller owns
+	// and must close the returned reader. It is intended for large artifacts such
+	// as meeting audio that are processed through bounded temporary files.
+	OpenObject(ctx context.Context, bucket, key string) (io.ReadCloser, int64, error)
 
 	// PutObject uploads data directly from the server (as opposed to a
 	// client uploading via a presigned URL from PresignPutObject).

@@ -173,6 +173,8 @@ const stubClients = {
 	docClient: {} as any,
 	automationClient: {} as any,
 	conversationClient: {} as any,
+	sqlClient: {} as any,
+	onecClient: {} as any,
 };
 
 function makeRequest(name: string, args: Record<string, unknown> = {}) {
@@ -509,6 +511,99 @@ describe("handleToolCall – repo tool routing", () => {
 			{},
 			stubClients.apiClient,
 		);
+	});
+});
+
+// This one is not mocked: the point is the real handler, formatting included.
+describe("handleToolCall – SQL connector routing", () => {
+	it.each([
+		["sql_list_connections", {}, "listConnections"],
+		["sql_list_tables", { connection_id: "c-1" }, "listTables"],
+		[
+			"sql_table_schema",
+			{ connection_id: "c-1", schema: "public", table: "orders" },
+			"tableSchema",
+		],
+		["sql_query", { connection_id: "c-1", query: "select 1" }, "query"],
+	])("lists %s and routes it to the SQL client", async (name, args, method) => {
+		expect(getAllTools().map((t) => t.name)).toContain(name);
+
+		const sqlClient = {
+			listConnections: vi.fn(async () => []),
+			listTables: vi.fn(async () => []),
+			tableSchema: vi.fn(async () => []),
+			query: vi.fn(async () => ({
+				columns: [],
+				rows: [],
+				truncated: false,
+				row_limit: 100,
+			})),
+		};
+		const result = await handleToolCall(makeRequest(name, args), {
+			...stubClients,
+			sqlClient,
+		} as any);
+
+		expect(result.isError).toBeUndefined();
+		expect((sqlClient as any)[method]).toHaveBeenCalled();
+	});
+
+	it("tells the model when no database is bound", async () => {
+		const sqlClient = {
+			listConnections: vi.fn(async () => []),
+		};
+		const result = await handleToolCall(makeRequest("sql_list_connections"), {
+			...stubClients,
+			sqlClient,
+		} as any);
+		expect(result.content[0].text).toContain("No databases are bound");
+	});
+});
+
+// This one is not mocked either: the point is the real handler, formatting
+// included, and the three read-only calls it makes.
+describe("handleToolCall – 1C connector routing", () => {
+	it.each([
+		["onec_list_connections", {}, "listConnections"],
+		["onec_list_entities", { connection_id: "c-1" }, "listEntities"],
+		[
+			"onec_entity_data",
+			{ connection_id: "c-1", entity: "Catalog_Номенклатура", top: 10 },
+			"entityData",
+		],
+	])("lists %s and routes it to the 1C client", async (name, args, method) => {
+		expect(getAllTools().map((t) => t.name)).toContain(name);
+
+		const onecClient = {
+			listConnections: vi.fn(async () => []),
+			listEntities: vi.fn(async () => []),
+			entityData: vi.fn(async () => ({
+				columns: [],
+				rows: [],
+				top: 100,
+				skip: 0,
+				has_more: false,
+				cached: false,
+			})),
+		};
+		const result = await handleToolCall(makeRequest(name, args), {
+			...stubClients,
+			onecClient,
+		} as any);
+
+		expect(result.isError).toBeUndefined();
+		expect((onecClient as any)[method]).toHaveBeenCalled();
+	});
+
+	it("tells the model when no 1C publication is bound", async () => {
+		const onecClient = {
+			listConnections: vi.fn(async () => []),
+		};
+		const result = await handleToolCall(makeRequest("onec_list_connections"), {
+			...stubClients,
+			onecClient,
+		} as any);
+		expect(result.content[0].text).toContain("No 1C publications are bound");
 	});
 });
 

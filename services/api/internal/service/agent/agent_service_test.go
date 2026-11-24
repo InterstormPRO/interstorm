@@ -353,6 +353,24 @@ func (m *mockAgentRepo) DeleteSkill(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+func (m *mockAgentRepo) ListMemories(_ context.Context, _ uuid.UUID, _ *uuid.UUID) ([]*agentdom.AgentMemory, error) {
+	return nil, nil
+}
+
+func (m *mockAgentRepo) RecallMemories(_ context.Context, _ uuid.UUID, _ *uuid.UUID, _ string, _ int) ([]*agentdom.AgentMemory, error) {
+	return nil, nil
+}
+
+func (m *mockAgentRepo) FindMemoryByID(_ context.Context, _ uuid.UUID) (*agentdom.AgentMemory, error) {
+	return nil, agentdom.ErrMemoryNotFound
+}
+
+func (m *mockAgentRepo) CreateMemory(_ context.Context, _ *agentdom.AgentMemory) error { return nil }
+
+func (m *mockAgentRepo) DeleteMemory(_ context.Context, _ uuid.UUID) error { return nil }
+
+func (m *mockAgentRepo) TouchMemories(_ context.Context, _ []uuid.UUID) error { return nil }
+
 func (m *mockAgentRepo) ListEnvVars(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentEnvironmentVariable, error) {
 	if m.listEnvVars != nil {
 		return m.listEnvVars(ctx, agentID)
@@ -435,6 +453,21 @@ func (m *mockAgentRepo) UpdateConversationTitle(ctx context.Context, id uuid.UUI
 		return m.updateConversationTitle(ctx, id, title)
 	}
 	return nil
+}
+
+// UpdateConversationChatMode/EnsureEscalationAgent back the Code Interpreter
+// flow; the mock never persists anything, so a toggle-on just links the
+// sandbox id the caller handed in.
+func (m *mockAgentRepo) UpdateConversationChatMode(_ context.Context, _ uuid.UUID, _ bool, _ *uuid.UUID) error {
+	return nil
+}
+
+func (m *mockAgentRepo) EnsureEscalationAgent(_ context.Context, _ uuid.UUID, sandbox *agentdom.Agent) (uuid.UUID, error) {
+	return sandbox.ID, nil
+}
+
+func (m *mockAgentRepo) SetConversationTitleIfUnset(_ context.Context, _ uuid.UUID, _ string) (bool, error) {
+	return true, nil
 }
 
 func (m *mockAgentRepo) SoftDeleteConversation(ctx context.Context, id uuid.UUID) error {

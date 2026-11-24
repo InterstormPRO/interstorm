@@ -269,6 +269,15 @@ func (c *S3Client) GetObject(ctx context.Context, bucket, key string, maxBytes i
 	return data, nil
 }
 
+// OpenObject returns the S3 response stream and its declared content length.
+func (c *S3Client) OpenObject(ctx context.Context, bucket, key string) (io.ReadCloser, int64, error) {
+	out, err := c.s3.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, 0, fmt.Errorf("storage: open object %q: %w", key, err)
+	}
+	return out.Body, aws.ToInt64(out.ContentLength), nil
+}
+
 // PutObject uploads data directly to the object store from the server.
 func (c *S3Client) PutObject(ctx context.Context, bucket, key, contentType string, data []byte) error {
 	_, err := c.s3.PutObject(ctx, &s3.PutObjectInput{

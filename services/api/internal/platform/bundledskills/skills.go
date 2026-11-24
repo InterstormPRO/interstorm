@@ -29,7 +29,9 @@
 // and sets AgentVariant in catalog.go — today `paca` (routes with
 // load_skill instead of slash commands) and `paca-do` (adds the sandbox's
 // clone/push/PR section). `paca-setup` is CLIOnly: the in-product agent's MCP
-// server is always auto-configured, so it has nothing to set up.
+// server is always auto-configured, so it has nothing to set up. `self-verify`
+// is AgentOnly (the mirror flag): it tells a sandboxed agent to check its own
+// answer with tools, which no Paca-managed sandbox exists for on the CLI side.
 //
 // Adding a skill is: write content/<name>.md, add one line to catalog.go.
 package bundledskills
@@ -92,6 +94,9 @@ func ListWithRoutes(target string, routes []Route) []Skill {
 				continue
 			}
 			result = append(result, Skill{Name: e.Name, Path: e.agentPath(), Content: applyRoutes(e.agentContent(), rows)})
+			continue
+		}
+		if e.AgentOnly {
 			continue
 		}
 		result = append(result, Skill{Name: e.Name, Path: e.Name + "/SKILL.md", Content: applyRoutes(e.cliContent, rows)})

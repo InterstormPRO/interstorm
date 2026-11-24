@@ -100,6 +100,8 @@ func AuthzFor(e Event) (Authz, bool) {
 		// Views have their own action and resource kind: the view routes are
 		// gated on views:read, not sprints:read.
 		return Authz{string(iam.ActionViewsRead), child("view", EntityView, e.EntityID)}, true
+	case strings.HasPrefix(t, "meeting."):
+		return Authz{string(iam.ActionProjectsRead), project}, true
 	case strings.HasPrefix(t, "environment."):
 		return Authz{string(iam.ActionEnvironmentsRead), child("environment", EntityEnvironment, e.EntityID)}, true
 	}

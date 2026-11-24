@@ -1,18 +1,22 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Thread } from "@/components/chat/thread";
 import type { ChatMessage } from "@/components/chat/types";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
+	type AgentConversation,
 	conversationQueryOptions,
+	createChatDialog,
+	createGlobalChatDialog,
 	globalConversationQueryOptions,
 	resolveAutoAgent,
 	resolveGlobalAutoAgent,
 	startChatSession,
 	startGlobalChatSession,
 } from "@/lib/agent-api";
+import { useAgentDirectory } from "@/lib/agent-directory";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
 import { useAgentBusyPrompt } from "./agent-busy-dialog";
 import {
@@ -26,11 +30,17 @@ import {
 	useEnvironmentPicker,
 	useGlobalAgentPicker,
 } from "./agent-picker";
+import {
+	CodeInterpreterBanner,
+	CodeInterpreterContext,
+	CodeInterpreterToggleInline,
+} from "./code-interpreter";
 import { ConversationErrorBox } from "./conversation-error-box";
 import {
 	chatSessionAccessDeniedKey,
 	chatSessionApiErrorMessage,
 } from "./conversation-to-thread-messages";
+import { useConversationsTab } from "./conversations-tab";
 
 // Shared between the project-scoped Conversations page's blank-composer
 // index route and the global one — see conversations-layout.tsx for the
@@ -42,6 +52,13 @@ import {
 // a live assistant-ui Thread with the agent picker docked in the composer
 // itself (`ComposerStart`) — same box as the message input, no separate step
 // before you can type. Same component used by the floating chat widget.
+//
+// What sending here actually creates depends on the list the page is showing
+// (see conversations-tab.ts): on the "Диалоги" tab a dialog shared with the
+// project (or private to the caller outside one), on "runs" the pre-existing
+// per-member chat session. The two are told apart by the conversation's
+// source_channel, and answered/renamed/deleted through the same routes either
+// way, so only this creation call branches.
 export function NewConversationThread({
 	projectId,
 }: {
@@ -51,6 +68,7 @@ export function NewConversationThread({
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
 	const navigate = useNavigate();
+	const isDialog = useConversationsTab() === "dialogs";
 
 	// Both hooks are always called (never conditionally, per the rules of
 	// hooks) — each internally no-ops its query when disabled, so only the
@@ -74,6 +92,21 @@ export function NewConversationThread({
 	});
 
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	// Code Interpreter state for a dialog's opening turn. The picker itself
+	// only exposes ids and names, so the full agent is resolved through the
+	// shared directory query: the toggle is offered only for a chat agent that
+	// has no static default environment (an environment-attached turn never
+	// escalates — see agent-runner's escalationConfig).
+	const getAgent = useAgentDirectory(projectId ?? null);
+	const selectedAgent = getAgent(agentId);
+	const codeInterpreterAvailable =
+		isDialog &&
+		selectedAgent?.agent_type === "chat" &&
+		!selectedAgent.default_environment_id;
+	const [codeInterpreter, setCodeInterpreter] = useState(false);
+	useEffect(() => {
+		if (!codeInterpreterAvailable) setCodeInterpreter(false);
+	}, [codeInterpreterAvailable]);
 	// assistant-ui's onNew rejection isn't caught anywhere in its own
 	// send/append chain (ComposerRuntimeCore.send -> handleSend ->
 	// ThreadRuntimeCore.append all call the next step unawaited, so a thrown
@@ -121,46 +154,77 @@ export function NewConversationThread({
 						: (await resolveGlobalAutoAgent(text)).agent_id
 					: agentId;
 			if (projectId) {
-				const result = await sendWithBusyPrompt((onBusy) =>
-					startChatSession(projectId, resolvedAgentId, {
-						message: text,
-						...(environmentId ? { environment_id: environmentId } : {}),
-						...(folderId ? { folder_id: folderId } : {}),
-						contextItems,
-						on_busy: onBusy,
-					}),
-				);
+				let conversation: AgentConversation;
+				if (isDialog) {
+					// A dialog's environment is resolved server-side from the agent's
+					// own defaults (see agent.CreateChatDialog), so the
+					// environment/folder pickers are only offered for chat sessions.
+					conversation = await sendWithBusyPrompt((onBusy) =>
+						createChatDialog(projectId, resolvedAgentId, {
+							message: text,
+							contextItems,
+							...(codeInterpreter ? { code_interpreter: true } : {}),
+							on_busy: onBusy,
+						}),
+					);
+				} else {
+					const result = await sendWithBusyPrompt((onBusy) =>
+						startChatSession(projectId, resolvedAgentId, {
+							message: text,
+							...(environmentId ? { environment_id: environmentId } : {}),
+							...(folderId ? { folder_id: folderId } : {}),
+							contextItems,
+							on_busy: onBusy,
+						}),
+					);
+					conversation = result.conversation;
+				}
 				useContextInjectionStore.getState().clear();
 				qc.setQueryData(
-					conversationQueryOptions(projectId, result.conversation.id).queryKey,
-					result.conversation,
+					conversationQueryOptions(projectId, conversation.id).queryKey,
+					conversation,
 				);
+				// Covers both lists on this page — see dialogsQueryOptions's
+				// deliberately shared key prefix.
 				void qc.invalidateQueries({
 					queryKey: ["projects", projectId, "conversations"],
 				});
 				navigate({
 					to: "/projects/$projectId/conversations/$conversationId",
-					params: { projectId, conversationId: result.conversation.id },
+					params: { projectId, conversationId: conversation.id },
 				});
 			} else {
-				const result = await sendWithBusyPrompt((onBusy) =>
-					startGlobalChatSession(resolvedAgentId, {
-						message: text,
-						contextItems,
-						on_busy: onBusy,
-					}),
-				);
+				let conversation: AgentConversation;
+				if (isDialog) {
+					conversation = await sendWithBusyPrompt((onBusy) =>
+						createGlobalChatDialog(resolvedAgentId, {
+							message: text,
+							contextItems,
+							...(codeInterpreter ? { code_interpreter: true } : {}),
+							on_busy: onBusy,
+						}),
+					);
+				} else {
+					const result = await sendWithBusyPrompt((onBusy) =>
+						startGlobalChatSession(resolvedAgentId, {
+							message: text,
+							contextItems,
+							on_busy: onBusy,
+						}),
+					);
+					conversation = result.conversation;
+				}
 				useContextInjectionStore.getState().clear();
 				qc.setQueryData(
-					globalConversationQueryOptions(result.conversation.id).queryKey,
-					result.conversation,
+					globalConversationQueryOptions(conversation.id).queryKey,
+					conversation,
 				);
 				void qc.invalidateQueries({
 					queryKey: ["global-chat", "conversations"],
 				});
 				navigate({
 					to: "/conversations/$conversationId",
-					params: { conversationId: result.conversation.id },
+					params: { conversationId: conversation.id },
 				});
 			}
 		} catch (err) {
@@ -187,17 +251,36 @@ export function NewConversationThread({
 	return (
 		<AgentPickerContext.Provider value={pickerState}>
 			<EnvironmentPickerContext.Provider value={environmentPickerState}>
-				<Thread
-					messages={messages}
-					isRunning={false}
-					disabled={!canStartConversation}
-					onSend={onNew}
-					sendDisabled={!canStartConversation || !agentId || isSubmitting}
-					components={{ ComposerStart: ComposerStartRow }}
-					viewportOverlay={
-						sendError ? <ConversationErrorBox message={sendError} /> : undefined
+				<CodeInterpreterContext.Provider
+					value={
+						codeInterpreterAvailable
+							? {
+									enabled: codeInterpreter,
+									onToggle: setCodeInterpreter,
+									disabled: isSubmitting,
+								}
+							: null
 					}
-				/>
+				>
+					<Thread
+						messages={messages}
+						isRunning={false}
+						disabled={!canStartConversation}
+						onSend={onNew}
+						sendDisabled={!canStartConversation || !agentId || isSubmitting}
+						components={{
+							ComposerStart: isDialog
+								? DialogComposerStartRow
+								: ComposerStartRow,
+						}}
+						composerBanner={<CodeInterpreterBanner />}
+						viewportOverlay={
+							sendError ? (
+								<ConversationErrorBox message={sendError} />
+							) : undefined
+						}
+					/>
+				</CodeInterpreterContext.Provider>
 			</EnvironmentPickerContext.Provider>
 			{agentBusyDialog}
 		</AgentPickerContext.Provider>
@@ -214,6 +297,18 @@ function ComposerStartRow() {
 			<AgentPickerInline />
 			<EnvironmentPickerInline />
 			<FolderPickerInline />
+		</div>
+	);
+}
+
+// A dialog's static environment (and folder) is picked server-side from the
+// agent's defaults, so the project environment/folder pickers would be a lie
+// there — a dialog composer offers the agent picker plus the sandbox toggle.
+function DialogComposerStartRow() {
+	return (
+		<div className="flex items-center gap-1.5">
+			<AgentPickerInline />
+			<CodeInterpreterToggleInline />
 		</div>
 	);
 }

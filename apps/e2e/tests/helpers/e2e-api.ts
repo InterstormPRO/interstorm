@@ -647,6 +647,250 @@ export async function cleanupGlobalAgentsByPrefix(
 	);
 }
 
+// ─── Knowledge bases ────────────────────────────────────────────────────────
+//
+// Bases are workspace-wide, not project-scoped: a base is a library of
+// documents, and an agent reaches it only through a binding on the agent.
+
+export interface SeededKnowledgeBase {
+	id: string;
+	name: string;
+	description: string;
+	chunk_size: number;
+	chunk_overlap: number;
+	document_count: number;
+	chunk_count: number;
+}
+
+export async function listKnowledgeBases(
+	request: APIRequestContext,
+): Promise<SeededKnowledgeBase[]> {
+	const response = await request.get(`${API_URL}/knowledge-bases`);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items;
+}
+
+export async function createKnowledgeBase(
+	request: APIRequestContext,
+	data: {
+		name: string;
+		description?: string;
+		chunk_size?: number;
+		chunk_overlap?: number;
+	},
+): Promise<SeededKnowledgeBase> {
+	await authRequest(request);
+	const response = await request.post(`${API_URL}/knowledge-bases`, {
+		data: {
+			description: "",
+			chunk_size: 800,
+			chunk_overlap: 150,
+			...data,
+		},
+	});
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data;
+}
+
+/** Deletes every base whose name starts with `prefix`; the workspace may hold
+ * bases created by other specs, so the filter is the only safe cleanup. */
+export async function cleanupKnowledgeBasesByPrefix(
+	request: APIRequestContext,
+	prefix: string,
+): Promise<void> {
+	await authRequest(request);
+	const bases = await listKnowledgeBases(request);
+	await Promise.all(
+		bases
+			.filter((b) => b.name.startsWith(prefix))
+			.map((b) => request.delete(`${API_URL}/knowledge-bases/${b.id}`)),
+	);
+}
+
+// ─── SQL connections ────────────────────────────────────────────────────────
+//
+// Connections are workspace-wide, like knowledge bases: an agent reaches one
+// only through a binding on the agent, never through the connection itself.
+
+export interface SeededSqlConnection {
+	id: string;
+	name: string;
+	engine: "postgresql" | "mysql" | "sqlserver";
+	host: string;
+	port: number;
+	database: string;
+	username: string;
+	has_password: boolean;
+	tls_mode: "disable" | "require";
+	read_only: boolean;
+}
+
+export interface SeededSqlBinding {
+	agent_id: string;
+	connection_id: string;
+	name: string;
+	engine: string;
+	enabled: boolean;
+}
+
+export async function listSqlConnections(
+	request: APIRequestContext,
+): Promise<SeededSqlConnection[]> {
+	const response = await request.get(`${API_URL}/sql-connections`);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items;
+}
+
+/**
+ * Creates a connection. The defaults point at nothing reachable on purpose:
+ * creating one only stores it, and the test button is the only thing that
+ * opens a socket.
+ */
+export async function createSqlConnection(
+	request: APIRequestContext,
+	data: {
+		name: string;
+		engine?: SeededSqlConnection["engine"];
+		host?: string;
+		port?: number;
+		database?: string;
+		username?: string;
+		password?: string;
+		tls_mode?: SeededSqlConnection["tls_mode"];
+	},
+): Promise<SeededSqlConnection> {
+	await authRequest(request);
+	const response = await request.post(`${API_URL}/sql-connections`, {
+		data: {
+			engine: "postgresql",
+			host: "127.0.0.1",
+			port: 5432,
+			database: "e2e",
+			username: "e2e_reader",
+			password: "e2e-placeholder-password",
+			tls_mode: "disable",
+			...data,
+		},
+	});
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data;
+}
+
+/** An agent's bound connections, as the agent settings tab lists them. A
+ * project agent goes through the project route, a global one through /admin. */
+export async function listAgentSqlBindings(
+	request: APIRequestContext,
+	agentId: string,
+	projectId?: string,
+): Promise<SeededSqlBinding[]> {
+	const path = projectId
+		? `/projects/${projectId}/agents/${agentId}/sql-bindings`
+		: `/admin/agents/${agentId}/sql-bindings`;
+	const response = await request.get(`${API_URL}${path}`);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items;
+}
+
+/** Deletes every connection whose name starts with `prefix`. */
+export async function cleanupSqlConnectionsByPrefix(
+	request: APIRequestContext,
+	prefix: string,
+): Promise<void> {
+	await authRequest(request);
+	const connections = await listSqlConnections(request);
+	await Promise.all(
+		connections
+			.filter((c) => c.name.startsWith(prefix))
+			.map((c) => request.delete(`${API_URL}/sql-connections/${c.id}`)),
+	);
+}
+
+// ─── 1C connections ────────────────────────────────────────────────────────
+//
+// Same shape as the SQL ones: workspace-wide, reached by an agent only
+// through a binding on the agent. Creating one only stores it — the test
+// button is the only thing that talks to a publication.
+
+export interface SeededOnecConnection {
+	id: string;
+	name: string;
+	url: string;
+	database: string;
+	username: string;
+	has_password: boolean;
+	read_only: boolean;
+}
+
+export interface SeededOnecBinding {
+	agent_id: string;
+	connection_id: string;
+	name: string;
+	database: string;
+	enabled: boolean;
+}
+
+export async function listOnecConnections(
+	request: APIRequestContext,
+): Promise<SeededOnecConnection[]> {
+	const response = await request.get(`${API_URL}/onec-connections`);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items;
+}
+
+/** Creates a 1C connection. The URL points at nothing reachable on purpose. */
+export async function createOnecConnection(
+	request: APIRequestContext,
+	data: {
+		name: string;
+		url?: string;
+		database?: string;
+		username?: string;
+		password?: string;
+	},
+): Promise<SeededOnecConnection> {
+	await authRequest(request);
+	const response = await request.post(`${API_URL}/onec-connections`, {
+		data: {
+			url: "http://127.0.0.1:8080/e2e/odata/standard.odata",
+			database: "e2e",
+			username: "e2e_reader",
+			password: "e2e-placeholder-password",
+			...data,
+		},
+	});
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data;
+}
+
+/** An agent's bound 1C publications. A project agent goes through the project
+ * route, a global one through /admin. */
+export async function listAgentOnecBindings(
+	request: APIRequestContext,
+	agentId: string,
+	projectId?: string,
+): Promise<SeededOnecBinding[]> {
+	const path = projectId
+		? `/projects/${projectId}/agents/${agentId}/onec-bindings`
+		: `/admin/agents/${agentId}/onec-bindings`;
+	const response = await request.get(`${API_URL}${path}`);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items;
+}
+
+/** Deletes every 1C connection whose name starts with `prefix`. */
+export async function cleanupOnecConnectionsByPrefix(
+	request: APIRequestContext,
+	prefix: string,
+): Promise<void> {
+	await authRequest(request);
+	const connections = await listOnecConnections(request);
+	await Promise.all(
+		connections
+			.filter((c) => c.name.startsWith(prefix))
+			.map((c) => request.delete(`${API_URL}/onec-connections/${c.id}`)),
+	);
+}
+
 // ─── Conversations ───────────────────────────────────────────────────────────
 
 export interface SeededConversation {
@@ -720,7 +964,67 @@ export async function listProjectConversationIds(
 	return items.map((c) => c.id);
 }
 
-/** Soft-deletes every global conversation the admin has with an agent whose name starts with `agentPrefix`. */
+/**
+ * Starts a project-scoped dialog: a source_channel='chat' conversation with no
+ * chat session, shared with the whole project and titled after its first
+ * message (see agent.CreateChatDialog). Returns the conversation id.
+ */
+export async function createProjectChatDialog(
+	request: APIRequestContext,
+	projectId: string,
+	agentId: string,
+	message: string,
+): Promise<string> {
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/chat/dialogs`,
+		{ data: { agent_id: agentId, message } },
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.id as string;
+}
+
+/** createProjectChatDialog's workspace-level sibling: private to its creator. */
+export async function createGlobalChatDialog(
+	request: APIRequestContext,
+	agentId: string,
+	message: string,
+): Promise<string> {
+	const response = await request.post(`${API_URL}/agents/chat/dialogs`, {
+		data: { agent_id: agentId, message },
+	});
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.id as string;
+}
+
+/** Ids of the project's dialogs — the list the legacy conversations one excludes. */
+export async function listProjectChatDialogIds(
+	request: APIRequestContext,
+	projectId: string,
+): Promise<string[]> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/chat/dialogs?page_size=100`,
+	);
+	expect(response.ok()).toBeTruthy();
+	const items: Array<{ id: string }> = (await response.json()).data.items ?? [];
+	return items.map((c) => c.id);
+}
+
+/** Ids of the caller's own workspace dialogs. */
+export async function listGlobalChatDialogIds(
+	request: APIRequestContext,
+): Promise<string[]> {
+	const response = await request.get(
+		`${API_URL}/agents/chat/dialogs?page_size=100`,
+	);
+	expect(response.ok()).toBeTruthy();
+	const items: Array<{ id: string }> = (await response.json()).data.items ?? [];
+	return items.map((c) => c.id);
+}
+
+/**
+ * Soft-deletes every global conversation the admin has with an agent whose
+ * name starts with `agentPrefix` — chat session runs and chat dialogs alike.
+ */
 export async function cleanupGlobalConversationsByAgentPrefix(
 	request: APIRequestContext,
 	agentPrefix: string,
@@ -738,9 +1042,28 @@ export async function cleanupGlobalConversationsByAgentPrefix(
 	);
 	if (agentIds.size === 0) return;
 
+	// Dialogs have their own cursor-paginated list (the legacy one excludes
+	// source_channel 'chat'), so both have to be walked to leave no rows behind.
+	await deleteGlobalConversationsForAgents(
+		request,
+		"/agents/conversations",
+		agentIds,
+	);
+	await deleteGlobalConversationsForAgents(
+		request,
+		"/agents/chat/dialogs",
+		agentIds,
+	);
+}
+
+async function deleteGlobalConversationsForAgents(
+	request: APIRequestContext,
+	path: string,
+	agentIds: Set<string>,
+): Promise<void> {
 	let cursor: string | null = null;
 	do {
-		const url: string = `${API_URL}/agents/conversations?page_size=100${
+		const url: string = `${API_URL}${path}?page_size=100${
 			cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""
 		}`;
 		const response = await request.get(url);

@@ -214,6 +214,30 @@
 		}
 	},
 	"agents": {
+		"artifacts": {
+			"diagramLabel": "図",
+			"diagramError": "図を描画できませんでした。ソースを表示しています。",
+			"rendering": "図を描画しています…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "HTML プレビュー",
+			"preview": "プレビュー",
+			"download": "ダウンロード",
+			"attachmentsTitle_one": "添付ファイル",
+			"attachmentsTitle_other": "添付ファイル",
+			"imageAlt": "{{name}}",
+			"loading": "読み込み中…",
+			"loadError": "ファイルを読み込めませんでした。",
+			"kind": {
+				"image": "画像",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "テキスト",
+				"json": "JSON",
+				"office": "Office 文書",
+				"file": "ファイル"
+			}
+		},
 		"createDialog": {
 			"title": "AIエージェントを作成",
 			"step1Description": "エージェントの名前を設定します",
@@ -234,6 +258,9 @@
 			"agentTypeACPHint": "自分で実行するコーディングCLI（Claude Code、Codex、Gemini CLI、またはカスタムACPサーバー）に処理を委任します。",
 			"agentTypeProviderCLI": "プロバイダーCLI",
 			"agentTypeProviderCLIHint": "Pacaがホストする静的環境内でClaude Code、Codex、Cursor、またはGemini CLIを実行し、LLMエージェントと同じ方法で制御します。",
+			"agentTypeChat": "クイックチャットエージェント",
+			"agentTypeChatHint": "モデルキー、MCPツール、スキルを使った組み込みのチャットループで応答します。サンドボックスもローカルCLIも使わないため、すぐに応答が始まります。",
+			"chatTypeNotice": "チャットエージェント：各ターンはPacaのバックエンド上で、モデル・MCPサーバー・スキルを使って直接実行されます。環境やDockerは接続されず、ターン中にファイルへアクセスすることはできません。",
 			"agentTypeProviderCLIGlobalDisabledHint": "プロジェクトエージェントでのみ利用可能です。プロジェクトの「エージェント」ページから作成してください。",
 			"modelSection": "モデル",
 			"providerLabel": "プロバイダー",
@@ -363,6 +390,8 @@
 				"overview": "概要",
 				"mcpServers": "MCPサーバー",
 				"skills": "スキル",
+				"memory": "メモリ",
+				"knowledge": "ナレッジ",
 				"envVars": "環境変数",
 				"globalRole": "グローバルロール",
 				"activity": "アクティビティ",
@@ -408,6 +437,8 @@
 				"customOption": "カスタム…",
 				"apiKeyUpdateLabel": "APIキーの更新",
 				"apiKeyUpdateHint": "（変更しない場合は空欄のまま）",
+				"selfVerifyLabel": "自己検証",
+				"selfVerifyHint": "サンドボックスでは、エージェントは回答前に実際に実行して答えを確認します。検証が不要なエージェントのみオフにしてください。",
 				"baseUrlLabel": "ベースURL",
 				"gitCommitterIdentity": "Gitコミッターの情報",
 				"gitCommitterHint": "このエージェントによるコミットで使用される名前とメールアドレスです。",
@@ -539,7 +570,123 @@
 				"system": {
 					"title": "システムスキル",
 					"description": "Paca に同梱され、すべてのエージェントで利用できます。編集はできません。"
+				},
+				"upload": "スキルをアップロード",
+				"importGit": "Git から",
+				"catalog": {
+					"title": "スキルカタログ",
+					"description": "スクリプト・テンプレート・ファイルを手順と一緒にまとめたワークスペースのスキルです。チェックするとこのエージェントに割り当てます。",
+					"empty": "カタログはまだ空です。.zip をアップロードするか、Git からスキルをインポートしてください。",
+					"meta_one": "{{count}} ファイル · 更新 {{date}}",
+					"meta_other": "{{count}} ファイル · 更新 {{date}}",
+					"source": {
+						"builtin": "組み込み",
+						"uploaded": "アップロード",
+						"git": "Git"
+					},
+					"chatLimit": "チャットエージェントは手順のみを受け取ります。このスキルのファイルはサンドボックスなしでは開いたり実行したりできません。"
+				},
+				"uploadDialog": {
+					"title": "スキルをアップロード",
+					"description": "スキルは SKILL.md（手順）と同じフォルダにスクリプトやテンプレート、参照ファイルを置いたものです。",
+					"hint": "ルートに SKILL.md がある .zip をアップロードするか、スキルのフォルダを選択してください。同じ名前のスキルを再アップロードすると置き換わります。",
+					"pickZip": ".zip を選択",
+					"pickFolder": "フォルダを選択",
+					"folderPicked_one": "{{count}} 件のファイルを選択中",
+					"folderPicked_other": "{{count}} 件のファイルを選択中",
+					"submit": "アップロード"
+				},
+				"gitDialog": {
+					"title": "Git からスキルをインポート",
+					"description": "公開リポジトリから直接スキルをインストールします。",
+					"repositoryLabel": "リポジトリ URL",
+					"pathLabel": "リポジトリ内のパス",
+					"refLabel": "ブランチ、タグ、コミット",
+					"hint": "GitHub、GitLab、Bitbucket、Codeberg の HTTPS に対応しています。SKILL.md がリポジトリのルートにある場合はパスを空にしてください。再インポートすると同じ名前のスキルが置き換わります。",
+					"submit": "インポート"
+				},
+				"importErrors": {
+					"manifestMissing": "SKILL.md が見つかりません。スキルのルートにマニフェストを置いて再試行してください。",
+					"manifestInvalid": "SKILL.md が不正です。name と description を含む YAML フロントマターが必要です。",
+					"tooLarge": "スキルが大きすぎます。上限は 1 ファイル 8 MiB、スキル全体で 32 MiB です。",
+					"empty": "インポートするものがありません。アップロード内容または指定パスにファイルがありません。",
+					"unsupported": "このソースは読み取れません。.zip かフォルダをアップロードするか、GitHub、GitLab、Bitbucket、Codeberg の https:// リポジトリを指定してください。",
+					"fetchFailed": "リポジトリをダウンロードできませんでした。URL、ブランチ、リポジトリが公開かどうかを確認してください。",
+					"nameReserved": "マニフェストの名前は Paca 内部の構成用に予約されています。スキル名を変更して再試行してください。",
+					"failed": "インポートに失敗しました。再試行してください。"
 				}
+			},
+			"memory": {
+				"description": "このエージェントが覚えている事実です。メッセージに関連するものが各返信のプロンプトに追加されます。",
+				"projectScopeHint": "このプロジェクトで記憶されたものだけを表示しています。エージェントがここで思い出すのも同じ範囲です。",
+				"globalScopeHint": "プロジェクトに紐づかないチャットで、このエージェントが思い出す記憶です。",
+				"count_one": "{{count}} 件の記憶",
+				"count_other": "{{count}} 件の記憶",
+				"addMemory": "記憶を追加",
+				"added": "{{date}} に追加",
+				"lastUsed": "最終使用 {{date}}",
+				"forget": "忘れる",
+				"empty": {
+					"title": "まだ何も覚えていません",
+					"description": "エージェントは memory_save ツールで自分で記憶を保存します。ここから手動で追加することもできます。"
+				},
+				"addDialog": {
+					"title": "記憶を追加",
+					"description": "今後の会話でエージェントが考慮すべき事実を1つ書きます。常設の指示ではなく、背景知識として追加されます。",
+					"contentLabel": "記憶",
+					"contentPlaceholder": "ステージングへのデプロイは金曜日に行う…",
+					"contentHint": "最大 {{max}} 文字。",
+					"cancel": "キャンセル",
+					"save": "記憶を保存",
+					"contentInvalid": "記憶は空にできず、{{max}} 文字以内である必要があります。",
+					"saveFailed": "記憶を保存できませんでした。もう一度お試しください。"
+				}
+			},
+			"knowledge": {
+				"title": "ナレッジとデータ",
+				"description": "このエージェントが検索できるナレッジベースです。ベースにはアップロードされた文書が入り、Paca がチャンクに分割して意味で見つけ直します。",
+				"manage": "ナレッジベースを管理",
+				"loading": "ナレッジベースを読み込み中…",
+				"loadFailed": "ナレッジベースを読み込めませんでした。もう一度お試しください。",
+				"empty": {
+					"title": "ナレッジベースはまだありません",
+					"description": "ワークスペースの管理者が「設定 → ナレッジベース」で文書をアップロードします。ベースができると、ここで紐付けられます。"
+				},
+				"counts_one": "文書 {{count}} 件 · {{chunks}} チャンク",
+				"counts_other": "文書 {{count}} 件 · {{chunks}} チャンク",
+				"bindingNote": "エージェントは紐付いたベースだけを検索します。自動モードでは Paca が特に関連するチャンクをプロンプトに追加し、エージェント自身が rag_search ツールで検索することもできます。",
+				"saveFailed": "紐付けを保存できませんでした。もう一度お試しください。"
+			},
+			"databases": {
+				"title": "データベース",
+				"description": "このエージェントが参照できる読み取り専用の接続です。テーブルの一覧、テーブルの列の取得、1 回の SELECT の実行ができます。",
+				"manage": "接続を管理",
+				"loading": "接続を読み込んでいます…",
+				"loadFailed": "接続を読み込めませんでした。もう一度お試しください。",
+				"empty": {
+					"title": "データベース接続がまだありません",
+					"description": "ワークスペースの管理者が「設定」→「データベース」で追加します。接続があればここで結び付けられます。"
+				},
+				"saveFailed": "結び付けを保存できませんでした。もう一度お試しください。",
+				"bindingNote": "エージェントは結び付けた接続だけを参照できます。読み取る内容はすべて読み取り専用のガードを通ります。1 文だけ、しかも SELECT、SHOW、EXPLAIN に限られます。",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "1C パブリケーション",
+				"description": "このエージェントが読み取り専用で参照できる 1C パブリケーションです。パブリケーションのメタデータからエンティティを列挙し、1 ページずつ行を読み取ります。",
+				"manage": "1C 接続を管理",
+				"loading": "1C パブリケーションを読み込み中…",
+				"loadFailed": "1C パブリケーションを読み込めませんでした。もう一度お試しください。",
+				"empty": {
+					"title": "1C パブリケーションはまだありません",
+					"description": "ワークスペース管理者が「設定」→「データベース」で追加します。作成されると、ここで紐づけられます。"
+				},
+				"saveFailed": "紐づけを保存できませんでした。もう一度お試しください。",
+				"bindingNote": "エージェントは紐づけられたパブリケーションにのみアクセスします。コネクタは OData の GET のみを送るため、1C に書き込むことはできません。"
 			},
 			"activity": {
 				"commented": "コメントしました",
@@ -675,6 +822,10 @@
 			"assistantWorkingAriaLabel": "エージェントが作業中です",
 			"environmentInitializing": "環境をセットアップしています…",
 			"thinking": "考えています…",
+			"codeInterpreterToggle": "サンドボックス",
+			"codeInterpreterHint": "回答はコードで実行・検証されます",
+			"codeInterpreterBanner": "サンドボックス: 回答はコードで実行・検証されます",
+			"sandboxStarting": "サンドボックスを起動しています…",
 			"copy": "コピー",
 			"refresh": "更新",
 			"more": "その他",
@@ -682,6 +833,8 @@
 			"previous": "前へ",
 			"next": "次へ",
 			"exportAsMarkdown": "Markdownとしてエクスポート",
+			"requestPlan": "計画を依頼",
+			"requestPlanDirective": "計画モードで作業してください。まず手順を番号付きで示し、次にサンドボックスで 1 つずつ実行し、結果を確認して生成したファイルを添付してください。",
 			"scrollToBottom": "一番下までスクロール",
 			"cancel": "キャンセル",
 			"update": "更新",
@@ -689,6 +842,16 @@
 			"reasoningWithDuration": "推論（{{duration}}秒）",
 			"toolCallCount_one": "ツール呼び出し {{count}} 件",
 			"toolCallCount_other": "ツール呼び出し {{count}} 件",
+			"sources": {
+				"title_one": "出典（{{count}}）",
+				"title_other": "出典（{{count}}）",
+				"citation": "出典 {{index}}",
+				"preview": "{{name}} をプレビュー",
+				"previewDescription": "{{kb}} · チャンク {{chunk}}",
+				"score": "関連度 {{percent}}%",
+				"openOriginal": "元を開く",
+				"close": "閉じる"
+			},
 			"usedTool": "使用したツール",
 			"cancelledTool": "キャンセルされたツール",
 			"resultLabel": "結果:",
@@ -2176,12 +2339,25 @@
 		"back": "戻る",
 		"title": "会話",
 		"triggerChat": "チャット",
+		"sandboxChip": "サンドボックス内",
 		"triggerWriteDescription": "説明の作成",
 		"triggerTask": "タスク",
 		"triggerAutomation": "自動化",
 		"usageTitle": "{{tokens}}トークン · {{cost}}",
 		"prOpened": "PRを作成しました",
 		"moreActions": "その他の操作",
+		"tabs": {
+			"label": "会話リスト",
+			"dialogs": "ダイアログ",
+			"runs": "実行履歴"
+		},
+		"dialogs": {
+			"new": "新しいダイアログ",
+			"empty": {
+				"title": "ダイアログはまだありません",
+				"description": "エージェントに質問するとダイアログが始まります。各ダイアログは履歴ごとこのリストに残ります。"
+			}
+		},
 		"rename": {
 			"menuLabel": "名前を変更",
 			"dialogTitle": "会話の名前を変更",
@@ -2650,6 +2826,9 @@
 				"tokenShownOnceWarning": "このトークンを今すぐコピーしてください — 二度と表示されません。",
 				"copy": "コピー",
 				"copied": "コピーしました",
+				"webhookTokenHeaderHint": "Webhookを呼び出す際は、このトークンを X-Webhook-Token ヘッダーに設定してください。",
+				"tokenSavedHint": "トークンは保存されています。セキュリティのため、完全なトークンは一度だけ表示されます。コピーが残っていない場合は再生成してください。",
+				"loadingToken": "保存されたトークンを読み込んでいます…",
 				"noTokenYet": "トークンはまだ生成されていません",
 				"fieldLabel": "監視するフィールド",
 				"fieldPlaceholder": "フィールドを選択…",

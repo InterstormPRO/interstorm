@@ -7,6 +7,11 @@
 #   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh -o install.sh
 #   bash install.sh
 #
+# ── Fork branch ───────────────────────────────────────────────────────────────
+#   Fetch the script and deployment assets from a Git branch instead of a release:
+#   curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/install.sh | \
+#     PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash
+#
 # ── Non-interactive (CI, scripts, AI coding agents) ──────────────────────────
 #   Set PACA_YES=1. This is REQUIRED for unattended use — without it, any
 #   prompt this script reaches will block on a `read`, and in a sandbox that
@@ -33,17 +38,24 @@
 #   BACKUP_*, PUBLIC_URL, GATEWAY_PORT, ADMIN_*, ENCRYPTION_KEY, JWT_SECRET,
 #   POSTGRES_PASSWORD, INTERNAL_API_KEY) are written to `.env`
 #   verbatim when set. Variables prefixed `PACA_` are installer-only choices
-#   that steer which branch of a prompt is taken, with two exceptions —
-#   PACA_WEB and PACA_AGENT_RUNNER are also written to `.env` verbatim (see
-#   "Web app" / "Agent Runner" below), so upgrade.sh can read the choice back.
+#   that steer which branch of a prompt is taken. PACA_WEB, PACA_AGENT_RUNNER,
+#   PACA_SOURCE_REPO, PACA_SOURCE_REF, PACA_IMAGE_PREFIX, and
+#   PACA_AGENT_SERVER_IMAGE_PREFIX are also written to `.env` so upgrade.sh can
+#   preserve the selected topology, download source, and image repositories.
 #   Every variable below is optional; unset ones get a generated or default
 #   value. Secrets left unset are auto-generated and printed at the end of a
 #   successful run (and saved in `.env`) — nothing is silently left blank.
 #
 #   General
 #     PACA_DIR                    Installation directory              (default: ./paca)
-#     PACA_VERSION                Release tag to install               (default: the release this
+#     PACA_VERSION                Release tag / image tag to install    (default: the release this
 #                                  script shipped with, or latest when run from a checkout)
+#     PACA_SOURCE_REPO            GitHub owner/repository for assets    (default: Paca-AI/paca)
+#     PACA_SOURCE_REF             Git branch or tag for raw assets;     (default: unset = releases)
+#                                  when set, deploy/ paths are read from raw.githubusercontent.com
+#     PACA_IMAGE_PREFIX           Docker repository prefix for the    (default: pacaai/paca)
+#                                  API, web, realtime, and agent-runner images
+#     PACA_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix (default: ghcr.io/paca-ai/paca)
 #     PACA_YES                    Skip prompts, use defaults           (set to 1)
 #     PACA_START                  Pull images and start after writing  (default: yes)
 #                                  config; yes/no.
@@ -70,6 +82,21 @@
 #                                  Unset/empty uses bundled Valkey.
 #     VALKEY_PASSWORD              URL-safe password of the bundled Valkey
 #                                  (default: auto-generated)
+#
+#   Knowledge base (bundled pgvector container)
+#     KB_DATABASE                  Database name inside the kb container
+#                                  (default: paca_kb)
+#     KB_POSTGRES_PASSWORD         Superuser password of the kb container
+#                                  (default: auto-generated)
+#     KB_APP_PASSWORD              Password of the kb_app role that owns the
+#                                  schema and performs writes
+#                                  (default: auto-generated)
+#     KB_READER_PASSWORD           Password of the kb_reader role used for
+#                                  search; SELECT only
+#                                  (default: auto-generated)
+#     KB_APP_DSN / KB_READER_DSN   Set both to use an external pgvector
+#                                  database and skip the bundled container;
+#                                  leave blank for the bundled one.
 #
 #   Database backups (bundled Postgres only; skipped for external DB)
 #     BACKUP_ENABLED               true/false                          (default: true)
@@ -291,11 +318,41 @@ get_env_var() {
 PACA_DEFAULT_VERSION="latest"
 
 PACA_VERSION="${PACA_VERSION:-$PACA_DEFAULT_VERSION}"
+PACA_SOURCE_REPO="${PACA_SOURCE_REPO:-Paca-AI/paca}"
+PACA_SOURCE_REF="${PACA_SOURCE_REF:-}"
+PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX:-pacaai/paca}"
+PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX%/}"
+PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX:-ghcr.io/paca-ai/paca}"
+PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX%/}"
 
-if [[ "$PACA_VERSION" == "latest" ]]; then
-    RELEASE_BASE="https://github.com/Paca-AI/paca/releases/latest/download"
+if [[ ! "$PACA_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    die "Invalid PACA_SOURCE_REPO: expected GitHub owner/repository (for example ChupaUps/paca)."
+fi
+if [[ -n "$PACA_SOURCE_REF" && ! "$PACA_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
+    die "Invalid PACA_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."
+fi
+if [[ ! "$PACA_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid PACA_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+fi
+if [[ ! "$PACA_AGENT_SERVER_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_AGENT_SERVER_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid PACA_AGENT_SERVER_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+fi
+
+if [[ -n "$PACA_SOURCE_REF" ]]; then
+    RELEASE_BASE="https://raw.githubusercontent.com/${PACA_SOURCE_REPO}/${PACA_SOURCE_REF}"
+    COMPOSE_ASSET="deploy/docker-compose.prod.yml"
+    CADDY_ASSET="deploy/caddy/Caddyfile"
+    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}"
+elif [[ "$PACA_VERSION" == "latest" ]]; then
+    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/latest/download"
+    COMPOSE_ASSET="docker-compose.yml"
+    CADDY_ASSET="Caddyfile"
+    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/latest"
 else
-    RELEASE_BASE="https://github.com/Paca-AI/paca/releases/download/${PACA_VERSION}"
+    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/download/${PACA_VERSION}"
+    COMPOSE_ASSET="docker-compose.yml"
+    CADDY_ASSET="Caddyfile"
+    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/${PACA_VERSION}"
 fi
 
 # Strip leading 'v' for Docker image tags (v1.2.3 → 1.2.3).
@@ -773,6 +830,13 @@ VALKEY_PASSWORD="${VALKEY_PASSWORD:-$(rand_hex 32)}"
 [[ "$VALKEY_PASSWORD" =~ ^[A-Za-z0-9._~-]+$ ]] \
     || die "VALKEY_PASSWORD must be non-empty and URL-safe (letters, digits, . _ ~ -)."
 
+# Knowledge-base (pgvector) secrets. Always set, also when an external
+# pgvector database is configured, because the prod compose file requires
+# all three variables regardless of whether the bundled kb container runs.
+KB_POSTGRES_PASSWORD="${KB_POSTGRES_PASSWORD:-$(rand_hex 32)}"
+KB_APP_PASSWORD="${KB_APP_PASSWORD:-$(rand_hex 32)}"
+KB_READER_PASSWORD="${KB_READER_PASSWORD:-$(rand_hex 32)}"
+
 if [[ "$INCLUDE_AGENT_RUNNER" == "no" ]]; then
     SCALE_AGENT_RUNNER="--scale agent-runner=0"
     info "Agent Runner will be skipped."
@@ -818,14 +882,14 @@ if [[ -f docker-compose.yml ]]; then
     warn "docker-compose.yml already exists — skipping download."
 else
     info "Downloading docker-compose.yml..."
-    download "${RELEASE_BASE}/docker-compose.yml" docker-compose.yml
+    download "${RELEASE_BASE}/${COMPOSE_ASSET}" docker-compose.yml
 fi
 
 if [[ -f caddy/Caddyfile ]]; then
     warn "caddy/Caddyfile already exists — skipping download."
 else
     info "Downloading caddy/Caddyfile..."
-    download "${RELEASE_BASE}/Caddyfile" caddy/Caddyfile
+    download "${RELEASE_BASE}/${CADDY_ASSET}" caddy/Caddyfile
 fi
 
 # ── Generate .env ─────────────────────────────────────────────────────────────
@@ -854,6 +918,16 @@ if [[ "$KEEP_ENV" == "yes" && -z "$(get_env_var .env VALKEY_PASSWORD)" ]]; then
     info "Added VALKEY_PASSWORD to the kept .env (bundled Valkey now requires a password)."
 fi
 
+# Same for .env files written before the knowledge base existed: the prod
+# compose file refuses to start without these, even with external KB DSNs.
+for _kb_var in KB_POSTGRES_PASSWORD KB_APP_PASSWORD KB_READER_PASSWORD; do
+    if [[ "$KEEP_ENV" == "yes" && -z "$(get_env_var .env "$_kb_var")" ]]; then
+        printf '%s=%s\n' "$_kb_var" "$(rand_hex 32)" >>.env
+        info "Added ${_kb_var} to the kept .env (required by the knowledge-base container)."
+    fi
+done
+unset _kb_var
+
 if [[ "$KEEP_ENV" == "no" ]]; then
     JWT_SECRET="${JWT_SECRET:-$(rand_hex 32)}"
 
@@ -865,11 +939,18 @@ if [[ "$KEEP_ENV" == "no" ]]; then
 #   ${COMPOSE_CMD} --env-file .env up -d
 # ─────────────────────────────────────────────────────────────────────────────
 
+# ── Download source and image repositories ───────────────────────────────────
+# Recorded so upgrade.sh can keep using the same fork/branch and repositories.
+PACA_SOURCE_REPO=${PACA_SOURCE_REPO}
+PACA_SOURCE_REF=${PACA_SOURCE_REF}
+PACA_IMAGE_PREFIX=${PACA_IMAGE_PREFIX}
+PACA_AGENT_SERVER_IMAGE_PREFIX=${PACA_AGENT_SERVER_IMAGE_PREFIX}
+
 # ── Image versions ────────────────────────────────────────────────────────────
-PACA_API_IMAGE=pacaai/paca-api:${IMAGE_TAG}
-PACA_WEB_IMAGE=pacaai/paca-web:${IMAGE_TAG}
-PACA_REALTIME_IMAGE=pacaai/paca-realtime:${IMAGE_TAG}
-PACA_AGENT_RUNNER_IMAGE=pacaai/paca-agent-runner:${IMAGE_TAG}
+PACA_API_IMAGE=${PACA_API_IMAGE:-${PACA_IMAGE_PREFIX}-api:${IMAGE_TAG}}
+PACA_WEB_IMAGE=${PACA_WEB_IMAGE:-${PACA_IMAGE_PREFIX}-web:${IMAGE_TAG}}
+PACA_REALTIME_IMAGE=${PACA_REALTIME_IMAGE:-${PACA_IMAGE_PREFIX}-realtime:${IMAGE_TAG}}
+PACA_AGENT_RUNNER_IMAGE=${PACA_AGENT_RUNNER_IMAGE:-${PACA_IMAGE_PREFIX}-agent-runner:${IMAGE_TAG}}
 
 ENVIRONMENT=production
 GATEWAY_PORT=${GATEWAY_PORT}
@@ -903,6 +984,18 @@ POSTGRES_USER=paca
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD_VALUE}
 # Override: leave blank to use the bundled postgres container above.
 DATABASE_URL=${DATABASE_URL_OVERRIDE}
+
+# ── Knowledge base (vector store) ────────────────────────────────────────────
+# Bundled pgvector container. kb_app owns the schema and performs writes;
+# kb_reader only has SELECT and is what search (rag_search) runs under.
+KB_DATABASE=${KB_DATABASE:-paca_kb}
+KB_POSTGRES_PASSWORD=${KB_POSTGRES_PASSWORD}
+KB_APP_PASSWORD=${KB_APP_PASSWORD}
+KB_READER_PASSWORD=${KB_READER_PASSWORD}
+# Override: set both to point at an external pgvector database and skip the
+# bundled container (append --scale kb=0). Leave blank for the bundled one.
+KB_APP_DSN=${KB_APP_DSN:-}
+KB_READER_DSN=${KB_READER_DSN:-}
 
 # ── Database backups ─────────────────────────────────────────────────────────
 # BACKUP_ENABLED records your choice below so upgrade.sh can honor it later
@@ -938,7 +1031,7 @@ ENCRYPTION_KEY=${ENCRYPTION_KEY}
 # ── Agent Runner ─────────────────────────────────────────────────────────────
 # Must match across api and agent-runner services.
 INTERNAL_API_KEY=${INTERNAL_API_KEY}
-AGENT_SERVER_IMAGE=ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}
+AGENT_SERVER_IMAGE=${AGENT_SERVER_IMAGE:-${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}
 PORT_POOL_START=10000
 PORT_POOL_SIZE=100
 WORKER_CONCURRENCY=10
@@ -971,17 +1064,27 @@ case "$(get_env_var .env REDIS_URL)" in
     *) SCALE_VALKEY="--scale valkey=0" ;;
 esac
 
+# Both KB DSNs set is the signal for an external pgvector database (a
+# half-configured pair is rejected by the api at boot), so the bundled kb
+# container must not start. Empty values mean the bundled container.
+SCALE_KB=""
+if [[ -n "$(get_env_var .env KB_APP_DSN)" && -n "$(get_env_var .env KB_READER_DSN)" ]]; then
+    SCALE_KB="--scale kb=0"
+fi
+
 # ── Confirm and start ─────────────────────────────────────────────────────────
 
 heading "Summary"
 
 echo ""
 echo -e "  ${BOLD}Directory   ${RESET}$(pwd)"
+echo -e "  ${BOLD}Source      ${RESET}${SOURCE_DESCRIPTION}"
 echo -e "  ${BOLD}Version     ${RESET}${PACA_VERSION}"
 echo -e "  ${BOLD}Public URL  ${RESET}${PUBLIC_URL}"
 echo -e "  ${BOLD}HTTPS       ${RESET}$( [[ "$USE_HTTPS" == "yes" ]] && echo "Enabled (${SITE_ADDRESS})" || echo "Disabled (plain HTTP)" )"
 echo -e "  ${BOLD}Database    ${RESET}$( [[ -n "$SCALE_POSTGRES" ]] && echo "External PostgreSQL" || echo "Bundled PostgreSQL container" )"
 echo -e "  ${BOLD}Cache       ${RESET}$( [[ -n "$SCALE_VALKEY" ]] && echo "External Redis/Valkey" || echo "Bundled Valkey container" )"
+echo -e "  ${BOLD}Knowledge   ${RESET}$( [[ -n "$SCALE_KB" ]] && echo "External pgvector" || echo "Bundled pgvector container" )"
 echo -e "  ${BOLD}Backups     ${RESET}$( [[ -n "$SCALE_DB_BACKUP" ]] && echo "Disabled" || echo "'${BACKUP_CRON}' UTC → ${BACKUP_DIR} (kept ${BACKUP_RETENTION_DAYS}d)" )"
 echo -e "  ${BOLD}Storage     ${RESET}$( [[ "$STORAGE_PROVIDER" == "s3" ]] && echo "AWS S3 (${STORAGE_BUCKET})" || echo "Self-hosted RustFS" )"
 echo -e "  ${BOLD}Web app     ${RESET}$( [[ -n "$SCALE_WEB" ]] && echo "External / CDN (container skipped)" || echo "Bundled container" )"
@@ -997,7 +1100,7 @@ if [[ "$START" != "yes" ]]; then
     warn "Installation files are ready. Start Paca manually with:"
     echo ""
     bold "  cd $(pwd)"
-    bold "  ${COMPOSE_CMD} --env-file .env up -d ${SCALE_POSTGRES} ${SCALE_VALKEY} ${SCALE_DB_BACKUP} ${SCALE_RUSTFS} ${SCALE_WEB} ${SCALE_AGENT_RUNNER} --pull always"
+    bold "  ${COMPOSE_CMD} --env-file .env up -d ${SCALE_POSTGRES} ${SCALE_VALKEY} ${SCALE_KB} ${SCALE_DB_BACKUP} ${SCALE_RUSTFS} ${SCALE_WEB} ${SCALE_AGENT_RUNNER} --pull always"
     echo ""
     exit 0
 fi
@@ -1026,7 +1129,7 @@ heading "Starting Paca"
 # get_env_var-based read of the effective value.
 if [[ "$INCLUDE_AGENT_RUNNER" != "no" ]]; then
     _agent_server_image="$(get_env_var .env AGENT_SERVER_IMAGE)"
-    _agent_server_image="${_agent_server_image:-ghcr.io/paca-ai/paca-agent-server-goose:${IMAGE_TAG}}"
+    _agent_server_image="${_agent_server_image:-${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}"
     info "Pre-pulling agent-server image (${_agent_server_image})..."
     docker pull "$_agent_server_image" || warn "Could not pre-pull ${_agent_server_image} — agent-runner will pull it on first use instead."
 fi
@@ -1039,6 +1142,8 @@ SCALE_OPTS=()
 [[ -n "$SCALE_POSTGRES"  ]] && SCALE_OPTS+=($SCALE_POSTGRES)
 # shellcheck disable=SC2206
 [[ -n "$SCALE_VALKEY"    ]] && SCALE_OPTS+=($SCALE_VALKEY)
+# shellcheck disable=SC2206
+[[ -n "$SCALE_KB"        ]] && SCALE_OPTS+=($SCALE_KB)
 # shellcheck disable=SC2206
 [[ -n "$SCALE_DB_BACKUP" ]] && SCALE_OPTS+=($SCALE_DB_BACKUP)
 # shellcheck disable=SC2206

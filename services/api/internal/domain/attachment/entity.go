@@ -49,3 +49,19 @@ type TaskAttachment struct {
 	// Eagerly-loaded file details (populated by ListTaskAttachments).
 	File *File
 }
+
+// ConversationAttachment is the join record that links a confirmed File to an
+// agent conversation — phase 4.8's artifact files (docx/xlsx reports, charts,
+// HTML pages) an agent produced for the reader. The bytes live in the same
+// files table task attachments use; this only records the association and who
+// attached it.
+type ConversationAttachment struct {
+	ID             uuid.UUID
+	ConversationID uuid.UUID
+	FileID         uuid.UUID
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	// Eagerly-loaded file details (populated by the conversation-attachment
+	// queries), so a caller never needs a second FindFileByID round trip.
+	File *File
+}

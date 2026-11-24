@@ -4,7 +4,7 @@
     {
       "sid": "ReadProject",
       "effect": "Allow",
-      "actions": ["projects:read"],
+      "actions": ["projects:read", "meetings:write"],
       "resources": ["project/PROJECT_ID"]
     },
     {

@@ -39,6 +39,10 @@ func (m *mockNotificationSvc) NotifyQuestion(_ context.Context, _ notificationdo
 	return nil
 }
 
+func (m *mockNotificationSvc) NotifyMeetingInvite(_ context.Context, _ notificationdom.NotifyMeetingInviteInput) error {
+	return nil
+}
+
 func (m *mockNotificationSvc) NotifyMentioned(_ context.Context, _ notificationdom.NotifyMentionedInput) error {
 	return nil
 }

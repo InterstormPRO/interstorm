@@ -10,6 +10,7 @@ import (
 type Repository interface {
 	FileRepository
 	TaskAttachmentRepository
+	ConversationAttachmentRepository
 }
 
 // FileRepository defines persistence operations for file metadata.
@@ -30,4 +31,18 @@ type TaskAttachmentRepository interface {
 	FindTaskAttachmentByID(ctx context.Context, id uuid.UUID) (*TaskAttachment, error)
 	CreateTaskAttachment(ctx context.Context, a *TaskAttachment) error
 	DeleteTaskAttachment(ctx context.Context, id uuid.UUID) error
+}
+
+// ConversationAttachmentRepository defines persistence operations for the
+// files an agent attached to a conversation.
+type ConversationAttachmentRepository interface {
+	// ListConversationAttachments returns every attachment of the conversation
+	// with its file metadata, oldest first. Conversations hold a handful of
+	// artifacts per turn, so this is deliberately unpaginated (unlike task
+	// attachments) — the thread renders the whole set.
+	ListConversationAttachments(ctx context.Context, conversationID uuid.UUID) ([]*ConversationAttachment, error)
+	// FindConversationAttachmentByID scopes the lookup by conversation, so an
+	// attachment id from another conversation can never be read through it.
+	FindConversationAttachmentByID(ctx context.Context, conversationID, attachmentID uuid.UUID) (*ConversationAttachment, error)
+	CreateConversationAttachment(ctx context.Context, a *ConversationAttachment) error
 }

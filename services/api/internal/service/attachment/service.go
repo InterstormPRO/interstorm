@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"path"
 	"strings"
@@ -168,6 +169,176 @@ func (s *Service) CompleteUpload(ctx context.Context, projectID uuid.UUID, in at
 	f.UploadStatus = attachmentdom.UploadStatusUploaded
 	a.File = f
 	return a, nil
+}
+
+// existingObjectRepository is implemented by the PostgreSQL repository. It is
+// kept separate from attachmentdom.Repository so existing attachment callers and
+// test doubles do not need to implement meeting-specific idempotent operations.
+type existingObjectRepository interface {
+	CreateFileIfAbsent(ctx context.Context, f *attachmentdom.File) (*attachmentdom.File, error)
+	CreateTaskAttachmentIfAbsent(ctx context.Context, a *attachmentdom.TaskAttachment) (*attachmentdom.TaskAttachment, error)
+	UpdateFileContent(ctx context.Context, id uuid.UUID, size int64) error
+}
+
+// RegisterExistingFile registers an object already written by a server-side
+// producer (for example LiveKit Egress) without requiring a task attachment.
+func (s *Service) RegisterExistingFile(ctx context.Context, actorID uuid.UUID, fileName, contentType, storageKey string, fileSize int64) (*attachmentdom.File, error) {
+	if strings.TrimSpace(fileName) == "" || strings.TrimSpace(contentType) == "" || fileSize <= 0 {
+		return nil, attachmentdom.ErrFileNameEmpty
+	}
+	if !strings.HasPrefix(storageKey, "meetings/") {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	repo, ok := s.repo.(existingObjectRepository)
+	if !ok {
+		return nil, fmt.Errorf("attachment svc: repository does not support existing objects")
+	}
+	now := time.Now()
+	file, err := repo.CreateFileIfAbsent(ctx, &attachmentdom.File{
+		ID: uuid.New(), StorageKey: storageKey, Bucket: s.bucket, FileName: fileName,
+		ContentType: contentType, FileSize: fileSize, UploadStatus: attachmentdom.UploadStatusUploaded,
+		UploadedBy: optionalUUID(actorID), CreatedAt: now, UpdatedAt: now,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("attachment svc: register file: %w", err)
+	}
+	return file, nil
+}
+
+// RegisterExistingObject registers an existing server-side object and links it
+// to a task idempotently.
+func (s *Service) RegisterExistingObject(ctx context.Context, projectID, taskID, actorID uuid.UUID, fileName, contentType, storageKey string, fileSize int64) (*attachmentdom.TaskAttachment, error) {
+	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
+		return nil, err
+	}
+	file, err := s.RegisterExistingFile(ctx, actorID, fileName, contentType, storageKey, fileSize)
+	if err != nil {
+		return nil, err
+	}
+	return s.AttachExistingFile(ctx, projectID, taskID, actorID, file.ID)
+}
+
+// AttachExistingFile links an already registered meeting artifact to a task.
+func (s *Service) AttachExistingFile(ctx context.Context, projectID, taskID, actorID, fileID uuid.UUID) (*attachmentdom.TaskAttachment, error) {
+	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
+		return nil, err
+	}
+	file, err := s.repo.FindFileByID(ctx, fileID)
+	if err != nil {
+		return nil, err
+	}
+	if !strings.HasPrefix(file.StorageKey, "meetings/") {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	repo, ok := s.repo.(existingObjectRepository)
+	if !ok {
+		return nil, fmt.Errorf("attachment svc: repository does not support existing objects")
+	}
+	attachment, err := repo.CreateTaskAttachmentIfAbsent(ctx, &attachmentdom.TaskAttachment{
+		ID: uuid.New(), TaskID: taskID, FileID: file.ID, CreatedBy: optionalUUID(actorID), CreatedAt: time.Now(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("attachment svc: link registered file: %w", err)
+	}
+	attachment.File = file
+	return attachment, nil
+}
+
+// CreateExistingObject writes and registers a small server-generated meeting
+// artifact such as a Markdown protocol.
+func (s *Service) CreateExistingObject(ctx context.Context, actorID uuid.UUID, fileName, contentType, storageKey string, data []byte) (*attachmentdom.File, error) {
+	if !strings.HasPrefix(storageKey, "meetings/") || len(data) == 0 {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	if err := s.store.PutObject(ctx, s.bucket, storageKey, contentType, data); err != nil {
+		return nil, err
+	}
+	file, err := s.RegisterExistingFile(ctx, actorID, fileName, contentType, storageKey, int64(len(data)))
+	if err != nil {
+		return nil, err
+	}
+	repo, ok := s.repo.(existingObjectRepository)
+	if !ok {
+		return nil, fmt.Errorf("attachment svc: repository does not support existing objects")
+	}
+	if err := repo.UpdateFileContent(ctx, file.ID, int64(len(data))); err != nil {
+		return nil, err
+	}
+	return file, nil
+}
+
+// UpdateExistingObject replaces a server-generated object and refreshes its
+// registered size. Existing task attachments keep referencing the same file.
+func (s *Service) UpdateExistingObject(ctx context.Context, fileID uuid.UUID, contentType string, data []byte) error {
+	file, err := s.repo.FindFileByID(ctx, fileID)
+	if err != nil {
+		return err
+	}
+	if !strings.HasPrefix(file.StorageKey, "meetings/") {
+		return attachmentdom.ErrAttachmentNotFound
+	}
+	if err := s.store.PutObject(ctx, file.Bucket, file.StorageKey, contentType, data); err != nil {
+		return err
+	}
+	repo, ok := s.repo.(existingObjectRepository)
+	if !ok {
+		return fmt.Errorf("attachment svc: repository does not support existing objects")
+	}
+	return repo.UpdateFileContent(ctx, fileID, int64(len(data)))
+}
+
+func optionalUUID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
+}
+
+// OpenExistingObject streams a registered server-side object after checking that
+// it belongs to the meetings namespace. The caller owns and must close reader.
+func (s *Service) OpenExistingObject(ctx context.Context, fileID uuid.UUID) (io.ReadCloser, int64, error) {
+	f, err := s.repo.FindFileByID(ctx, fileID)
+	if err != nil {
+		return nil, 0, err
+	}
+	if !strings.HasPrefix(f.StorageKey, "meetings/") {
+		return nil, 0, attachmentdom.ErrAttachmentNotFound
+	}
+	bucket := f.Bucket
+	if bucket == "" {
+		bucket = s.bucket
+	}
+	reader, size, err := s.store.OpenObject(ctx, bucket, f.StorageKey)
+	if err != nil {
+		return nil, 0, fmt.Errorf("attachment svc: open object: %w", err)
+	}
+	return reader, size, nil
+}
+
+// ExistingObjectDownloadURL returns a presigned URL after a caller has already
+// authorized the meeting that owns the file.
+func (s *Service) ExistingObjectDownloadURL(ctx context.Context, fileID uuid.UUID, fileName string) (string, error) {
+	f, err := s.repo.FindFileByID(ctx, fileID)
+	if err != nil {
+		return "", err
+	}
+	if fileName == "" {
+		fileName = f.FileName
+	}
+	return s.store.PresignGetObject(ctx, f.Bucket, f.StorageKey, 15*time.Minute, mime.FormatMediaType("attachment", map[string]string{"filename": fileName}))
+}
+
+// DeleteExistingObject removes the stored object and its file row. Task
+// attachment rows cascade through the existing files foreign key.
+func (s *Service) DeleteExistingObject(ctx context.Context, fileID uuid.UUID) error {
+	f, err := s.repo.FindFileByID(ctx, fileID)
+	if err != nil {
+		return err
+	}
+	if err := s.store.DeleteObject(ctx, f.Bucket, f.StorageKey); err != nil {
+		return fmt.Errorf("attachment svc: delete object: %w", err)
+	}
+	return s.repo.DeleteFile(ctx, fileID)
 }
 
 // GetDownloadURL returns a presigned GET URL for the given attachment's file.

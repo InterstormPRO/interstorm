@@ -41,6 +41,10 @@ type Service interface {
 	// dependencies without a second editable canvas.
 	DependencyMap(ctx context.Context, projectID uuid.UUID) ([]DependencyMapEntry, error)
 
+	// GetWebhookToken returns the active token's display metadata for an
+	// api_trigger node. The raw token is never included; ErrNotFound means no
+	// token has been generated for the node.
+	GetWebhookToken(ctx context.Context, projectID, automationID, nodeID uuid.UUID) (*WebhookToken, error)
 	// GenerateWebhookToken (re)generates the secret token for an api_trigger
 	// node, revoking whichever token preceded it. The raw token is returned
 	// only here — it's never persisted or retrievable again afterward.

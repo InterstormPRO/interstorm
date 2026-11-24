@@ -67,12 +67,18 @@ type agentRecord struct {
 	// agentdom.Agent.DefaultFolderID's doc comment. NULL unless
 	// DefaultEnvironmentID is also set (enforced by the service layer, not
 	// a DB constraint).
-	DefaultFolderID *string    `db:"default_folder_id"`
-	CreatedBy       *string    `db:"created_by"`
-	CreatedAt       time.Time  `db:"created_at"`
-	UpdatedAt       time.Time  `db:"updated_at"`
-	DeletedAt       *time.Time `db:"deleted_at"`
-	MemberID        *string    `db:"member_id"` // populated when joining with project_members
+	DefaultFolderID *string `db:"default_folder_id"`
+	// EscalationAgentID/SelfVerifyEnabled are phase 3 (Code Interpreter)
+	// columns — see agentdom.Agent's doc comments.
+	EscalationAgentID *string `db:"escalation_agent_id"`
+	SelfVerifyEnabled bool    `db:"self_verify_enabled"`
+	// RagMode is the chat agent's knowledge-base mode (phase 4, task 4.4).
+	RagMode   string     `db:"rag_mode"`
+	CreatedBy *string    `db:"created_by"`
+	CreatedAt time.Time  `db:"created_at"`
+	UpdatedAt time.Time  `db:"updated_at"`
+	DeletedAt *time.Time `db:"deleted_at"`
+	MemberID  *string    `db:"member_id"` // populated when joining with project_members
 }
 
 type agentMCPServerRecord struct {
@@ -101,6 +107,7 @@ type agentEnvVarRecord struct {
 type agentSkillRecord struct {
 	ID           string    `db:"id"`
 	AgentID      string    `db:"agent_id"`
+	PackageID    *string   `db:"package_id"`
 	SkillName    string    `db:"skill_name"`
 	SkillSource  string    `db:"skill_source"`
 	SkillContent string    `db:"skill_content"`
@@ -115,6 +122,7 @@ type agentConversationRecord struct {
 	ID                  string  `db:"id"`
 	AgentID             string  `db:"agent_id"`
 	ProjectID           *string `db:"project_id"` // NULL for a global-chat conversation
+	SourceChannel       string  `db:"source_channel"`
 	TriggerType         string  `db:"trigger_type"`
 	TaskID              *string `db:"task_id"`
 	CommentID           *string `db:"comment_id"`
@@ -127,23 +135,27 @@ type agentConversationRecord struct {
 	// host_port/repo_clone_url/branch_name/persistence_dir columns (migration
 	// 000042_add_environments.sql) — see
 	// agentdom.AgentConversation.EnvironmentID's doc comment.
-	EnvironmentID       *string    `db:"environment_id"`
-	EnvironmentFolderID *string    `db:"environment_folder_id"`
-	IterationCount      int64      `db:"iteration_count"`
-	InputTokens         int64      `db:"input_tokens"`
-	OutputTokens        int64      `db:"output_tokens"`
-	TotalTokens         int64      `db:"total_tokens"`
-	CostUSD             *float64   `db:"cost_usd"`
-	ErrorMessage        *string    `db:"error_message"`
-	RepoPluginID        *string    `db:"repo_plugin_id"`
-	PRUrl               *string    `db:"pr_url"`
-	Title               *string    `db:"title"`
-	TitleSetByUser      bool       `db:"title_set_by_user"`
-	DeletedAt           *time.Time `db:"deleted_at"`
-	StartedAt           *time.Time `db:"started_at"`
-	FinishedAt          *time.Time `db:"finished_at"`
-	CreatedAt           time.Time  `db:"created_at"`
-	UpdatedAt           time.Time  `db:"updated_at"`
+	EnvironmentID       *string `db:"environment_id"`
+	EnvironmentFolderID *string `db:"environment_folder_id"`
+	// CodeInterpreter/EscalatedAgentID are phase 3's per-conversation
+	// sandbox mode — see agentdom.AgentConversation's doc comments.
+	CodeInterpreter  bool       `db:"code_interpreter"`
+	EscalatedAgentID *string    `db:"escalated_agent_id"`
+	IterationCount   int64      `db:"iteration_count"`
+	InputTokens      int64      `db:"input_tokens"`
+	OutputTokens     int64      `db:"output_tokens"`
+	TotalTokens      int64      `db:"total_tokens"`
+	CostUSD          *float64   `db:"cost_usd"`
+	ErrorMessage     *string    `db:"error_message"`
+	RepoPluginID     *string    `db:"repo_plugin_id"`
+	PRUrl            *string    `db:"pr_url"`
+	Title            *string    `db:"title"`
+	TitleSetByUser   bool       `db:"title_set_by_user"`
+	DeletedAt        *time.Time `db:"deleted_at"`
+	StartedAt        *time.Time `db:"started_at"`
+	FinishedAt       *time.Time `db:"finished_at"`
+	CreatedAt        time.Time  `db:"created_at"`
+	UpdatedAt        time.Time  `db:"updated_at"`
 }
 
 type agentConversationEventRecord struct {
@@ -194,7 +206,8 @@ const agentSelectColsBase = `a.id, a.project_id,
 	a.system_prompt,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
 	a.git_committer_name, a.git_committer_email, a.docker_enabled, a.default_environment_id, a.default_folder_id, ac.created_by, ac.created_at, ac.updated_at, ac.deleted_at,
-	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description`
+	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description,
+	a.escalation_agent_id, a.self_verify_enabled, a.rag_mode`
 
 // agentFrom is the FROM clause of every agent read: the extension row joined
 // to its account.
@@ -224,6 +237,28 @@ func uuidFromNullable(s *string) uuid.UUID {
 // treating uuid.Nil as NULL — the inverse of uuidFromNullable.
 func nullableUUIDString(id uuid.UUID) *string {
 	if id == uuid.Nil {
+		return nil
+	}
+	s := id.String()
+	return &s
+}
+
+// uuidPtrFromNullable is the *uuid.UUID twin of uuidFromNullable: a NULL
+// column becomes nil, not uuid.Nil, for a domain field that distinguishes
+// "no value" from a zero UUID (an optional foreign key such as
+// AgentSkill.PackageID).
+func uuidPtrFromNullable(s *string) *uuid.UUID {
+	if s == nil {
+		return nil
+	}
+	id := mustParseUUID(*s)
+	return &id
+}
+
+// nullableUUIDStringPtr is the inverse of uuidPtrFromNullable: nil stays
+// NULL, and a present pointer is written through.
+func nullableUUIDStringPtr(id *uuid.UUID) *string {
+	if id == nil {
 		return nil
 	}
 	s := id.String()
@@ -621,8 +656,8 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			  git_committer_name=$10, git_committer_email=$11, docker_enabled=$12,
 			  default_environment_id=$13, default_folder_id=$14,
 			  cli_provider=$15, cli_model=$16, cli_auth_mode=$17, parallelism_limit=$18,
-			  acp_model=$19, acp_effort=$20
-			WHERE id=$21`,
+			  acp_model=$19, acp_effort=$20, self_verify_enabled=$21, rag_mode=$22
+			WHERE id=$23`,
 			a.Handle, a.LLMProvider, a.LLMModel, a.LLMBaseURL,
 			rec.ACPProvider, rec.ACPCommand,
 			a.SystemPrompt,
@@ -630,7 +665,7 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			a.GitCommitterName, a.GitCommitterEmail, a.DockerEnabled,
 			rec.DefaultEnvironmentID, rec.DefaultFolderID,
 			rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, a.ParallelismLimit,
-			rec.ACPModel, rec.ACPEffort, a.ID.String(),
+			rec.ACPModel, rec.ACPEffort, a.SelfVerifyEnabled, ragModeOrDefault(a.RagMode), a.ID.String(),
 		)
 		if err != nil {
 			return err
@@ -745,6 +780,110 @@ func (r *AgentRepository) SoftDeleteAgentWithMembership(ctx context.Context, pro
 			agentID.String(), projectID.String())
 		return err
 	})
+}
+
+// EnsureEscalationAgent inserts sandbox — the llm-type twin of chatAgentID
+// — together with copies of everything the chat agent itself may use, then
+// points agents.escalation_agent_id at it. See the interface doc comment in
+// domain/agent/repository.go for why the twin is created outside
+// CreateAgent and why memberships are copied alongside role attachments
+// (IAM ignores a project role attachment without an active project_members
+// row). Copying package_id on agent_skills is enough for a multi-file skill:
+// its files live once per package in skill_package_files, not per agent.
+//
+// The chat agent's row is locked FOR UPDATE first, so two concurrent toggles
+// (or two API replicas) can never mint two twins; the loser sees the
+// escalation_agent_id the winner wrote and returns that id instead. A twin
+// that was soft-deleted since is not reused — its id would resolve to a dead
+// account for agent-runner's FindByID — so a fresh one is created in its
+// place.
+func (r *AgentRepository) EnsureEscalationAgent(ctx context.Context, chatAgentID uuid.UUID, sandbox *agentdom.Agent) (uuid.UUID, error) {
+	var escalationID uuid.UUID
+	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		var chat struct {
+			EscalationAgentID *string `db:"escalation_agent_id"`
+			SelfVerifyEnabled bool    `db:"self_verify_enabled"`
+			TwinDeleted       bool    `db:"twin_deleted"`
+		}
+		err := tx.GetContext(ctx, &chat, `
+			SELECT a.escalation_agent_id, a.self_verify_enabled,
+			       COALESCE((SELECT ta.deleted_at IS NOT NULL FROM accounts ta WHERE ta.id = a.escalation_agent_id), false) AS twin_deleted
+			FROM agents a
+			WHERE a.id = $1
+			FOR UPDATE`, chatAgentID.String())
+		if errors.Is(err, sql.ErrNoRows) {
+			return agentdom.ErrAgentNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if chat.EscalationAgentID != nil && !chat.TwinDeleted {
+			escalationID = mustParseUUID(*chat.EscalationAgentID)
+			return nil
+		}
+
+		if err := insertAgentTx(ctx, tx, sandbox); err != nil {
+			return err
+		}
+		// insertAgentTx deliberately leaves self_verify_enabled at the
+		// column default so CreateAgent's behaviour is unchanged; the twin
+		// must carry the chat agent's own switch, which the runner reads
+		// from it per run.
+		if _, err := tx.ExecContext(ctx, `UPDATE agents SET self_verify_enabled=$1 WHERE id=$2`, chat.SelfVerifyEnabled, sandbox.ID.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO agent_mcp_servers (agent_id, server_name, transport, command, args, url, env, is_enabled)
+			SELECT $1::uuid, server_name, transport, command, args, url, env, is_enabled
+			FROM agent_mcp_servers WHERE agent_id = $2::uuid`,
+			sandbox.ID.String(), chatAgentID.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO agent_skills (agent_id, package_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled)
+			SELECT $1::uuid, package_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled
+			FROM agent_skills WHERE agent_id = $2::uuid`,
+			sandbox.ID.String(), chatAgentID.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO agent_environment_variables (agent_id, "key", encrypted_value)
+			SELECT $1::uuid, "key", encrypted_value
+			FROM agent_environment_variables WHERE agent_id = $2::uuid`,
+			sandbox.ID.String(), chatAgentID.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO role_attachments (role_id, account_id, project_id, created_by)
+			SELECT role_id, $1::uuid, project_id, created_by
+			FROM role_attachments WHERE account_id = $2::uuid`,
+			sandbox.ID.String(), chatAgentID.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `
+			INSERT INTO project_members (project_id, account_id, created_at)
+			SELECT project_id, $1::uuid, NOW()
+			FROM project_members WHERE account_id = $2::uuid AND deleted_at IS NULL`,
+			sandbox.ID.String(), chatAgentID.String()); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE agents SET escalation_agent_id=$1 WHERE id=$2`, sandbox.ID.String(), chatAgentID.String()); err != nil {
+			return err
+		}
+		escalationID = sandbox.ID
+		return nil
+	})
+	if err != nil {
+		// The only unique constraint a fresh twin can trip is the live-handle
+		// trigger (accounts.name has none, and the copied child rows start
+		// from zero); surface it as the same error a user-chosen duplicate
+		// handle gets. Callers retry with a fresh random suffix.
+		if isUniqueViolation(err) {
+			return uuid.Nil, agentdom.ErrAgentHandleTaken
+		}
+		return uuid.Nil, err
+	}
+	return escalationID, nil
 }
 
 // FindGlobalAgentByHandle looks up a global agent by its instance-wide
@@ -907,7 +1046,7 @@ func (r *AgentRepository) DeleteMCPServer(ctx context.Context, id uuid.UUID) err
 // Skills
 // -------------------------------------------------------------------------
 
-const skillCols = `id, agent_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at`
+const skillCols = `id, agent_id, package_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at`
 
 // ListSkills returns all skill records for the given agent.
 func (r *AgentRepository) ListSkills(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentSkill, error) {
@@ -945,9 +1084,9 @@ func (r *AgentRepository) CreateSkill(ctx context.Context, s *agentdom.AgentSkil
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `
-		INSERT INTO agent_skills (id, agent_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-		rec.ID, rec.AgentID, rec.SkillName, rec.SkillSource, rec.SkillContent,
+		INSERT INTO agent_skills (id, agent_id, package_id, skill_name, skill_source, skill_content, source_url, triggers, is_enabled, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+		rec.ID, rec.AgentID, rec.PackageID, rec.SkillName, rec.SkillSource, rec.SkillContent,
 		rec.SourceURL, rec.Triggers, rec.IsEnabled, rec.CreatedAt, rec.UpdatedAt,
 	)
 	return err
@@ -960,10 +1099,10 @@ func (r *AgentRepository) UpdateSkill(ctx context.Context, s *agentdom.AgentSkil
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `
-		UPDATE agent_skills SET agent_id=$1, skill_name=$2, skill_source=$3, skill_content=$4,
-		  source_url=$5, triggers=$6, is_enabled=$7, updated_at=$8
-		WHERE id=$9`,
-		rec.AgentID, rec.SkillName, rec.SkillSource, rec.SkillContent,
+		UPDATE agent_skills SET agent_id=$1, package_id=$2, skill_name=$3, skill_source=$4, skill_content=$5,
+		  source_url=$6, triggers=$7, is_enabled=$8, updated_at=$9
+		WHERE id=$10`,
+		rec.AgentID, rec.PackageID, rec.SkillName, rec.SkillSource, rec.SkillContent,
 		rec.SourceURL, rec.Triggers, rec.IsEnabled, rec.UpdatedAt, rec.ID,
 	)
 	return err
@@ -972,6 +1111,141 @@ func (r *AgentRepository) UpdateSkill(ctx context.Context, s *agentdom.AgentSkil
 // DeleteSkill permanently removes a skill record.
 func (r *AgentRepository) DeleteSkill(ctx context.Context, id uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx, `DELETE FROM agent_skills WHERE id = $1`, id.String())
+	return err
+}
+
+// -------------------------------------------------------------------------
+// Memories
+// -------------------------------------------------------------------------
+
+const memoryCols = `id, agent_id, project_id, account_id, content, created_at, last_used_at`
+
+// agentMemoryRecord is the database shape of agent_memories. The embedding
+// column (migration 000095, present only on pgvector-capable deployments) is
+// deliberately not selected: nothing in phase 2 reads or writes it.
+type agentMemoryRecord struct {
+	ID         string     `db:"id"`
+	AgentID    string     `db:"agent_id"`
+	ProjectID  *string    `db:"project_id"`
+	AccountID  *string    `db:"account_id"`
+	Content    string     `db:"content"`
+	CreatedAt  time.Time  `db:"created_at"`
+	LastUsedAt *time.Time `db:"last_used_at"`
+}
+
+func memoryFromRecord(rec agentMemoryRecord) *agentdom.AgentMemory {
+	m := &agentdom.AgentMemory{
+		ID:         mustParseUUID(rec.ID),
+		AgentID:    mustParseUUID(rec.AgentID),
+		Content:    rec.Content,
+		CreatedAt:  rec.CreatedAt,
+		LastUsedAt: rec.LastUsedAt,
+	}
+	if rec.ProjectID != nil {
+		id := mustParseUUID(*rec.ProjectID)
+		m.ProjectID = &id
+	}
+	if rec.AccountID != nil {
+		id := mustParseUUID(*rec.AccountID)
+		m.AccountID = &id
+	}
+	return m
+}
+
+// memoryScopePredicate narrows a query to one scope. A nil projectID means
+// the agent's global (project-less) memories, matched with "IS NULL" rather
+// than "matches anything" — see MemoryRepository.ListMemories' doc comment.
+func memoryScopePredicate(projectID *uuid.UUID) (sql string, args []any) {
+	if projectID == nil {
+		return " AND project_id IS NULL", nil
+	}
+	return " AND project_id = $2", []any{projectID.String()}
+}
+
+// ListMemories returns one scope's memories for the agent, newest first.
+func (r *AgentRepository) ListMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]*agentdom.AgentMemory, error) {
+	scope, scopeArgs := memoryScopePredicate(projectID)
+	args := append([]any{agentID.String()}, scopeArgs...)
+	var recs []agentMemoryRecord
+	query := `SELECT ` + memoryCols + ` FROM agent_memories WHERE agent_id = $1` + scope + ` ORDER BY created_at DESC`
+	if err := r.db.SelectContext(ctx, &recs, query, args...); err != nil {
+		return nil, err
+	}
+	result := make([]*agentdom.AgentMemory, 0, len(recs))
+	for _, rec := range recs {
+		result = append(result, memoryFromRecord(rec))
+	}
+	return result, nil
+}
+
+// RecallMemories returns the newest memories in the scope whose content
+// contains query, case-insensitively. strpos is used rather than ILIKE so a
+// '%' or '_' in the caller's text is matched literally instead of being
+// interpreted as a wildcard — the query is a user's own sentence, not a
+// pattern.
+func (r *AgentRepository) RecallMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID, query string, limit int) ([]*agentdom.AgentMemory, error) {
+	query = strings.TrimSpace(query)
+	if query == "" || limit <= 0 {
+		return nil, nil
+	}
+	scope, scopeArgs := memoryScopePredicate(projectID)
+	// $2 is reserved for the project when there is one, so the needle and the
+	// limit take the next free positions.
+	needleArg := len(scopeArgs) + 2
+	limitArg := needleArg + 1
+	args := append([]any{agentID.String()}, scopeArgs...)
+	args = append(args, query, limit)
+	sqlQuery := fmt.Sprintf(`SELECT %s FROM agent_memories WHERE agent_id = $1%s AND strpos(lower(content), lower($%d)) > 0 ORDER BY created_at DESC LIMIT $%d`, memoryCols, scope, needleArg, limitArg)
+	var recs []agentMemoryRecord
+	if err := r.db.SelectContext(ctx, &recs, sqlQuery, args...); err != nil {
+		return nil, err
+	}
+	result := make([]*agentdom.AgentMemory, 0, len(recs))
+	for _, rec := range recs {
+		result = append(result, memoryFromRecord(rec))
+	}
+	return result, nil
+}
+
+// FindMemoryByID returns one memory by primary key.
+func (r *AgentRepository) FindMemoryByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentMemory, error) {
+	var rec agentMemoryRecord
+	if err := r.db.GetContext(ctx, &rec, `SELECT `+memoryCols+` FROM agent_memories WHERE id = $1`, id.String()); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, agentdom.ErrMemoryNotFound
+		}
+		return nil, err
+	}
+	return memoryFromRecord(rec), nil
+}
+
+// CreateMemory inserts a new memory.
+func (r *AgentRepository) CreateMemory(ctx context.Context, m *agentdom.AgentMemory) error {
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO agent_memories (id, agent_id, project_id, account_id, content, created_at)
+		VALUES ($1,$2,$3,$4,$5,$6)`,
+		m.ID.String(), m.AgentID.String(), nullableUUIDString(uuidOrNil(m.ProjectID)), nullableUUIDString(uuidOrNil(m.AccountID)),
+		m.Content, m.CreatedAt,
+	)
+	return err
+}
+
+// DeleteMemory permanently removes a memory.
+func (r *AgentRepository) DeleteMemory(ctx context.Context, id uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM agent_memories WHERE id = $1`, id.String())
+	return err
+}
+
+// TouchMemories records that these memories were just recalled into a prompt.
+func (r *AgentRepository) TouchMemories(ctx context.Context, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	strs := make([]string, 0, len(ids))
+	for _, id := range ids {
+		strs = append(strs, id.String())
+	}
+	_, err := r.db.ExecContext(ctx, `UPDATE agent_memories SET last_used_at = NOW() WHERE id = ANY($1::uuid[])`, strs)
 	return err
 }
 
@@ -1085,8 +1359,9 @@ func (r *AgentRepository) DeleteEnvVar(ctx context.Context, id uuid.UUID) error 
 // notification, backed by totals.accumulated_cost for goose), so only the
 // latest row's value is used, not a sum — summing it would double-count
 // every earlier turn's already-cumulative figure.
-const conversationCols = `id, agent_id, project_id, trigger_type, task_id, comment_id, chat_session_id,
+const conversationCols = `id, agent_id, project_id, source_channel, trigger_type, task_id, comment_id, chat_session_id,
 	triggered_by_member_id, actor_account_id, audience, status, environment_id, environment_folder_id,
+	code_interpreter, escalated_agent_id,
 	(SELECT COUNT(*) FROM agent_conversation_events e
 	 WHERE e.conversation_id = agent_conversations.id AND e.event_type IN ('ActionEvent', 'tool_call')) AS iteration_count,
 	COALESCE((SELECT SUM((e.payload->>'input_tokens')::bigint) FROM agent_conversation_events e
@@ -1158,6 +1433,12 @@ func (r *AgentRepository) ListConversations(ctx context.Context, in agentdom.Lis
 	}
 	if len(in.TriggerTypes) > 0 {
 		b.addInClause("trigger_type", in.TriggerTypes)
+	}
+	if len(in.SourceChannels) > 0 {
+		b.addInClause("source_channel", in.SourceChannels)
+	}
+	if len(in.ExcludeSourceChannels) > 0 {
+		b.addNotInClause("source_channel", in.ExcludeSourceChannels)
 	}
 	if in.CreatedAfter != nil {
 		p := b.placeholder()
@@ -1269,12 +1550,12 @@ func (r *AgentRepository) FindLatestConversationByChatSession(ctx context.Contex
 func (r *AgentRepository) CreateConversation(ctx context.Context, c *agentdom.AgentConversation) error {
 	rec := conversationToRecord(c)
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO agent_conversations (id, agent_id, project_id, trigger_type, task_id, comment_id, chat_session_id,
+		INSERT INTO agent_conversations (id, agent_id, project_id, source_channel, trigger_type, task_id, comment_id, chat_session_id,
 		  triggered_by_member_id, actor_account_id, status, environment_id, environment_folder_id, error_message,
 		  repo_plugin_id, pr_url,
 		  started_at, finished_at, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
-		rec.ID, rec.AgentID, rec.ProjectID, rec.TriggerType, rec.TaskID, rec.CommentID, rec.ChatSessionID,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
+		rec.ID, rec.AgentID, rec.ProjectID, rec.SourceChannel, rec.TriggerType, rec.TaskID, rec.CommentID, rec.ChatSessionID,
 		rec.TriggeredByMemberID, rec.ActorAccountID, rec.Status, rec.EnvironmentID, rec.EnvironmentFolderID, rec.ErrorMessage,
 		rec.RepoPluginID, rec.PRUrl,
 		rec.StartedAt, rec.FinishedAt, rec.CreatedAt, rec.UpdatedAt,
@@ -1297,6 +1578,50 @@ func (r *AgentRepository) UpdateConversationTitle(ctx context.Context, id uuid.U
 		`UPDATE agent_conversations SET title=$1, title_set_by_user=true, updated_at=$2 WHERE id=$3`,
 		title, time.Now(), id.String())
 	return err
+}
+
+// UpdateConversationChatMode writes a conversation's Code Interpreter toggle
+// and the escalated agent a code_interpreter turn runs in — one
+// single-purpose UPDATE rather than a full-record write, so a title rename
+// racing a toggle (or the runner's own status/heartbeat writes) cannot
+// clobber either change. A soft-deleted conversation reports
+// ErrConversationNotFound.
+func (r *AgentRepository) UpdateConversationChatMode(ctx context.Context, id uuid.UUID, codeInterpreter bool, escalatedAgentID *uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE agent_conversations SET code_interpreter=$1, escalated_agent_id=$2, updated_at=$3
+		 WHERE id=$4 AND deleted_at IS NULL`,
+		codeInterpreter, nullableUUIDStringPtr(escalatedAgentID), time.Now(), id.String())
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return agentdom.ErrConversationNotFound
+	}
+	return nil
+}
+
+// SetConversationTitleIfUnset is UpdateConversationTitle's non-destructive
+// sibling — see this method's doc comment on agentdom.ConversationRepository.
+// Self-guarding like agent-runner's UpdateTitleFromGoose: title_set_by_user =
+// false in the WHERE clause means a user's own rename is never clobbered, with
+// no read-before-write needed. Zero rows affected (reported as false) is not
+// an error — the conversation was renamed or deleted out from under this call.
+func (r *AgentRepository) SetConversationTitleIfUnset(ctx context.Context, id uuid.UUID, title string) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE agent_conversations SET title=$1, updated_at=$2 WHERE id=$3 AND title_set_by_user=false AND deleted_at IS NULL`,
+		title, time.Now(), id.String())
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, err
+	}
+	return n == 1, nil
 }
 
 // SoftDeleteConversation marks a conversation deleted — see this method's
@@ -1428,12 +1753,14 @@ func (r *AgentRepository) UpdateConversation(ctx context.Context, c *agentdom.Ag
 		  agent_id=$1, project_id=$2, trigger_type=$3, task_id=$4, comment_id=$5, chat_session_id=$6,
 		  triggered_by_member_id=$7, status=$8, environment_id=$9, environment_folder_id=$10,
 		  error_message=$11, repo_plugin_id=$12, pr_url=$13,
-		  started_at=$14, finished_at=$15, updated_at=$16
-		WHERE id=$17`,
+		  started_at=$14, finished_at=$15, updated_at=$16,
+		  code_interpreter=$17, escalated_agent_id=$18
+		WHERE id=$19`,
 		rec.AgentID, rec.ProjectID, rec.TriggerType, rec.TaskID, rec.CommentID, rec.ChatSessionID,
 		rec.TriggeredByMemberID, rec.Status, rec.EnvironmentID, rec.EnvironmentFolderID,
 		rec.ErrorMessage, rec.RepoPluginID, rec.PRUrl,
-		rec.StartedAt, rec.FinishedAt, rec.UpdatedAt, rec.ID,
+		rec.StartedAt, rec.FinishedAt, rec.UpdatedAt,
+		rec.CodeInterpreter, rec.EscalatedAgentID, rec.ID,
 	)
 	return err
 }
@@ -1880,6 +2207,12 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 		fid := mustParseUUID(*row.DefaultFolderID)
 		a.DefaultFolderID = &fid
 	}
+	if row.EscalationAgentID != nil {
+		eid := mustParseUUID(*row.EscalationAgentID)
+		a.EscalationAgentID = &eid
+	}
+	a.SelfVerifyEnabled = row.SelfVerifyEnabled
+	a.RagMode = ragModeOrDefault(row.RagMode)
 	return a, nil
 }
 
@@ -1890,6 +2223,17 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 func cliAuthModeOrDefault(mode string) string {
 	if mode == "" {
 		return agentdom.CLIAuthModeLogin
+	}
+	return mode
+}
+
+// ragModeOrDefault defaults an empty RagMode to "off" — mirrors rag_mode's own
+// column-level DEFAULT 'off' (migration 000100). Agents created before the
+// column existed, or created by a path that never sets it (insertAgentTx),
+// round-trip as "off" instead of an empty string the API would have to sniff.
+func ragModeOrDefault(mode string) string {
+	if mode == "" {
+		return agentdom.RagModeOff
 	}
 	return mode
 }
@@ -1932,6 +2276,7 @@ func agentToRecord(a *agentdom.Agent) (agentRecord, error) {
 		GitCommitterName:   a.GitCommitterName,
 		GitCommitterEmail:  a.GitCommitterEmail,
 		DockerEnabled:      a.DockerEnabled,
+		RagMode:            ragModeOrDefault(a.RagMode),
 		CreatedAt:          a.CreatedAt,
 		UpdatedAt:          a.UpdatedAt,
 	}
@@ -2006,6 +2351,7 @@ func skillFromRecord(rec agentSkillRecord) (*agentdom.AgentSkill, error) {
 	return &agentdom.AgentSkill{
 		ID:           mustParseUUID(rec.ID),
 		AgentID:      mustParseUUID(rec.AgentID),
+		PackageID:    uuidPtrFromNullable(rec.PackageID),
 		SkillName:    rec.SkillName,
 		SkillSource:  rec.SkillSource,
 		SkillContent: rec.SkillContent,
@@ -2025,6 +2371,7 @@ func skillToRecord(s *agentdom.AgentSkill) (agentSkillRecord, error) {
 	return agentSkillRecord{
 		ID:           s.ID.String(),
 		AgentID:      s.AgentID.String(),
+		PackageID:    nullableUUIDStringPtr(s.PackageID),
 		SkillName:    s.SkillName,
 		SkillSource:  s.SkillSource,
 		SkillContent: s.SkillContent,
@@ -2052,6 +2399,7 @@ func conversationFromRecord(rec agentConversationRecord) *agentdom.AgentConversa
 		ID:             mustParseUUID(rec.ID),
 		AgentID:        mustParseUUID(rec.AgentID),
 		ProjectID:      uuidFromNullable(rec.ProjectID),
+		SourceChannel:  rec.SourceChannel,
 		TriggerType:    rec.TriggerType,
 		Audience:       agentdom.ConversationAudience(rec.Audience),
 		Status:         rec.Status,
@@ -2102,22 +2450,34 @@ func conversationFromRecord(rec agentConversationRecord) *agentdom.AgentConversa
 		id := mustParseUUID(*rec.EnvironmentFolderID)
 		c.EnvironmentFolderID = &id
 	}
+	if rec.EscalatedAgentID != nil {
+		id := mustParseUUID(*rec.EscalatedAgentID)
+		c.EscalatedAgentID = &id
+	}
+	c.CodeInterpreter = rec.CodeInterpreter
 	return c
 }
 
 func conversationToRecord(c *agentdom.AgentConversation) agentConversationRecord {
+	sourceChannel := c.SourceChannel
+	if sourceChannel == "" {
+		// The column default is "task"; applying it here too keeps an
+		// explicit empty string in the INSERT from violating the CHECK.
+		sourceChannel = agentdom.SourceChannelTask
+	}
 	rec := agentConversationRecord{
-		ID:           c.ID.String(),
-		AgentID:      c.AgentID.String(),
-		ProjectID:    nullableUUIDString(c.ProjectID),
-		TriggerType:  c.TriggerType,
-		Status:       c.Status,
-		ErrorMessage: c.ErrorMessage,
-		PRUrl:        c.PRUrl,
-		StartedAt:    c.StartedAt,
-		FinishedAt:   c.FinishedAt,
-		CreatedAt:    c.CreatedAt,
-		UpdatedAt:    c.UpdatedAt,
+		ID:            c.ID.String(),
+		AgentID:       c.AgentID.String(),
+		ProjectID:     nullableUUIDString(c.ProjectID),
+		SourceChannel: sourceChannel,
+		TriggerType:   c.TriggerType,
+		Status:        c.Status,
+		ErrorMessage:  c.ErrorMessage,
+		PRUrl:         c.PRUrl,
+		StartedAt:     c.StartedAt,
+		FinishedAt:    c.FinishedAt,
+		CreatedAt:     c.CreatedAt,
+		UpdatedAt:     c.UpdatedAt,
 	}
 	if c.TaskID != nil {
 		s := c.TaskID.String()
@@ -2150,6 +2510,11 @@ func conversationToRecord(c *agentdom.AgentConversation) agentConversationRecord
 	if c.EnvironmentFolderID != nil {
 		s := c.EnvironmentFolderID.String()
 		rec.EnvironmentFolderID = &s
+	}
+	rec.CodeInterpreter = c.CodeInterpreter
+	if c.EscalatedAgentID != nil {
+		s := c.EscalatedAgentID.String()
+		rec.EscalatedAgentID = &s
 	}
 	return rec
 }

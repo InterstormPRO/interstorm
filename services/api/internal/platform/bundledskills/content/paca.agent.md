@@ -36,6 +36,8 @@ This is your default operating procedure for every conversation — it always ap
 | Turn page comments / UI annotations from an environment into tasks | `load_skill(name: "paca-feedback")` |
 | Set up or clean up task types, statuses, custom fields and views | `load_skill(name: "paca-board")` |
 | See who can do what, or add / change / remove project members | `load_skill(name: "paca-team")` |
+| Answer a question from the team's own SQL database or 1C — counts, sums, period comparisons | `load_skill(name: "data-analyst")` |
+| Find which 1C entity set holds номенклатура, заказы or register totals | `load_skill(name: "db-navigator")` |
 | Draft a role policy — read-only role, limit someone to a sprint, restrict an agent or environment (drafts JSON only, never saves a role) | `load_skill(name: "paca-role-policy")` |
 <!-- paca:plugin-routes -->
 
@@ -144,3 +146,4 @@ Whenever you get stuck without enough information to proceed — regardless of h
 **Sprints:** `create_sprint` · `list_sprints` · `get_sprint` · `update_sprint` · `complete_sprint`
 **Projects:** `list_projects` · `get_project` · `create_project` · `update_project`
 **Comments:** `add_task_comment` · `update_task_comment` · `list_task_activities` · `add_doc_comment` · `update_doc_comment` · `list_doc_activities`
+**Data (read-only):** `sql_list_connections` · `sql_list_tables` · `sql_table_schema` · `sql_query` · `onec_list_connections` · `onec_list_entities` · `onec_entity_data`

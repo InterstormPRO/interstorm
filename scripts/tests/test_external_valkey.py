@@ -39,6 +39,25 @@ case "$1" in
 esac
 """
 
+SOURCE_DOCKER_STUB = r"""#!/usr/bin/env bash
+set -euo pipefail
+case "$1" in
+  info|pull|rmi) exit 0 ;;
+  image) exit 1 ;;
+  compose)
+    shift
+    [[ "${1:-}" != "--env-file" ]] || shift 2
+    case "$1" in
+      version|pull|up) exit 0 ;;
+      ps) printf '%s\n' web postgres valkey ;;
+      images) exit 0 ;;
+      *) echo "unexpected compose operation: $1" >&2; exit 1 ;;
+    esac
+    ;;
+  *) echo "unexpected docker operation: $1" >&2; exit 1 ;;
+esac
+"""
+
 CURL_STUB = r"""#!/usr/bin/env bash
 set -euo pipefail
 url=""; dest=""
@@ -50,8 +69,9 @@ while (($#)); do
     *) shift ;;
   esac
 done
+printf '%s\n' "$url" >> "$CURL_CALLS"
 case "$url" in
-  */docker-compose.yml) cp "$PACA_SOURCE/deploy/docker-compose.prod.yml" "$dest" ;;
+  */docker-compose.yml|*/deploy/docker-compose.prod.yml) cp "$PACA_SOURCE/deploy/docker-compose.prod.yml" "$dest" ;;
   */Caddyfile) cp "$PACA_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
   *) echo "unexpected download" >&2; exit 1 ;;
 esac
@@ -98,6 +118,7 @@ class ExternalValkeyTests(unittest.TestCase):
             "REAL_DOCKER": self.real_docker,
             "DOCKER_CALLS": str(self.calls),
             "COMPOSE_CONFIG": str(self.config),
+            "CURL_CALLS": str(self.work / "curl-calls.log"),
             "PACA_DIR": str(self.install_dir),
             "PACA_YES": "1",
             "PACA_START": "yes",
@@ -316,6 +337,196 @@ class ExternalValkeyTests(unittest.TestCase):
         self.assert_config("", external=False)
         self.run_script("upgrade.sh")
         self.assertEqual(self.env_value("VALKEY_PASSWORD"), password)
+
+
+class DownloadSourceTests(unittest.TestCase):
+    """Cover release, fork-branch, and custom image repository selection."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(prefix="paca-source-")
+        self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name)
+        self.install_dir = self.work / "install"
+        (self.install_dir / "caddy").mkdir(parents=True)
+        self.bin_dir = self.work / "bin"
+        self.bin_dir.mkdir()
+        for name, source in (
+            ("docker", SOURCE_DOCKER_STUB),
+            ("curl", CURL_STUB),
+        ):
+            script = self.bin_dir / name
+            script.write_text(source)
+            script.chmod(0o755)
+        self.calls = self.work / "curl-calls.log"
+        self.env = {
+            "PATH": f"{self.bin_dir}:{os.environ['PATH']}",
+            "PACA_SOURCE": str(ROOT),
+            "CURL_CALLS": str(self.calls),
+            "PACA_DIR": str(self.install_dir),
+            "PACA_YES": "1",
+            "PACA_START": "no",
+            "PACA_AGENT_RUNNER": "no",
+            "PACA_PRUNE_IMAGES": "no",
+            "ADMIN_PASSWORD": "fixture-password",
+            "ENCRYPTION_KEY": "0" * 64,
+        }
+
+    def run_script(self, name, **overrides):
+        self.calls.write_text("")
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / name)],
+            env={**self.env, **overrides},
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def downloaded_urls(self):
+        return self.calls.read_text().splitlines()
+
+    def env_value(self, name):
+        for line in (self.install_dir / ".env").read_text().splitlines():
+            if line.startswith(f"{name}="):
+                return line.split("=", 1)[1]
+        return None
+
+    def test_default_release_urls_and_images_are_unchanged(self):
+        self.run_script("install.sh")
+        self.assertEqual(
+            self.downloaded_urls(),
+            [
+                "https://github.com/Paca-AI/paca/releases/latest/download/docker-compose.yml",
+                "https://github.com/Paca-AI/paca/releases/latest/download/Caddyfile",
+            ],
+        )
+        self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:latest")
+        self.assertEqual(
+            self.env_value("AGENT_SERVER_IMAGE"),
+            "ghcr.io/paca-ai/paca-agent-server-goose:latest",
+        )
+
+    def test_custom_repository_release_urls(self):
+        self.run_script(
+            "install.sh",
+            PACA_SOURCE_REPO="Example-Fork/paca",
+            PACA_VERSION="v1.2.3",
+        )
+        self.assertEqual(
+            self.downloaded_urls(),
+            [
+                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/docker-compose.yml",
+                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/Caddyfile",
+            ],
+        )
+        self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:1.2.3")
+
+    def test_fork_branch_uses_raw_deploy_paths_and_custom_images(self):
+        self.run_script(
+            "install.sh",
+            PACA_SOURCE_REPO="ChupaUps/paca",
+            PACA_SOURCE_REF="master",
+            PACA_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+            PACA_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+        )
+        self.assertEqual(
+            self.downloaded_urls(),
+            [
+                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/docker-compose.prod.yml",
+                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/caddy/Caddyfile",
+            ],
+        )
+        self.assertEqual(
+            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:latest"
+        )
+        self.assertEqual(
+            self.env_value("PACA_AGENT_RUNNER_IMAGE"),
+            "ghcr.io/chupaups/paca-agent-runner:latest",
+        )
+        self.assertEqual(
+            self.env_value("AGENT_SERVER_IMAGE"),
+            "ghcr.io/chupaups/paca-agent-server-goose:latest",
+        )
+        self.assertEqual(self.env_value("PACA_SOURCE_REPO"), "ChupaUps/paca")
+        self.assertEqual(self.env_value("PACA_SOURCE_REF"), "master")
+
+    def test_upgrade_reuses_the_installers_persisted_branch(self):
+        self.run_script(
+            "install.sh",
+            PACA_SOURCE_REPO="ChupaUps/paca",
+            PACA_SOURCE_REF="master",
+        )
+        self.run_script("upgrade.sh")
+        self.assertEqual(
+            self.downloaded_urls(),
+            [
+                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/docker-compose.prod.yml",
+                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/caddy/Caddyfile",
+            ],
+        )
+
+    def test_empty_ref_switches_to_releases_and_preserves_fork_images(self):
+        self.run_script(
+            "install.sh",
+            PACA_SOURCE_REPO="ChupaUps/paca",
+            PACA_SOURCE_REF="master",
+            PACA_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+            PACA_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+        )
+        self.run_script("upgrade.sh", PACA_SOURCE_REF="", PACA_VERSION="v2.0.0")
+        self.assertEqual(
+            self.downloaded_urls(),
+            [
+                "https://github.com/ChupaUps/paca/releases/download/v2.0.0/docker-compose.yml",
+                "https://github.com/ChupaUps/paca/releases/download/v2.0.0/Caddyfile",
+            ],
+        )
+        self.assertEqual(
+            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:2.0.0"
+        )
+        self.assertEqual(
+            self.env_value("AGENT_SERVER_IMAGE"),
+            "ghcr.io/chupaups/paca-agent-server-goose:2.0.0",
+        )
+
+    def test_explicit_prefixes_switch_an_existing_install_when_pinning(self):
+        self.run_script("install.sh")
+        self.run_script(
+            "upgrade.sh",
+            PACA_VERSION="v3.0.0",
+            PACA_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+            PACA_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+        )
+        self.assertEqual(
+            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:3.0.0"
+        )
+        self.assertEqual(
+            self.env_value("PACA_WEB_IMAGE"), "ghcr.io/chupaups/paca-web:3.0.0"
+        )
+        self.assertEqual(
+            self.env_value("AGENT_SERVER_IMAGE"),
+            "ghcr.io/chupaups/paca-agent-server-goose:3.0.0",
+        )
+
+    def test_invalid_source_configuration_fails_before_downloading(self):
+        for overrides in (
+            {"PACA_SOURCE_REPO": "https://github.com/ChupaUps/paca"},
+            {"PACA_SOURCE_REF": "master?download=1"},
+            {"PACA_IMAGE_PREFIX": "../invalid"},
+            {"PACA_IMAGE_PREFIX": "pacaai/paca:latest"},
+        ):
+            with self.subTest(overrides=overrides):
+                self.calls.write_text("")
+                result = subprocess.run(
+                    ["bash", str(ROOT / "scripts" / "install.sh")],
+                    env={**self.env, **overrides},
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(self.downloaded_urls(), [])
 
 
 if __name__ == "__main__":

@@ -36,6 +36,7 @@ import {
 	getGlobalAgent,
 	getGlobalConversation,
 	heartbeatGlobalConversation,
+	importSkillFromGit,
 	listAgents,
 	listChattableAgents,
 	listConversationEventWindow,
@@ -47,6 +48,7 @@ import {
 	listGlobalEnvVars,
 	listGlobalMCPServers,
 	listGlobalSkills,
+	listSkillPackages,
 	pauseGlobalConversation,
 	sendChatMessage,
 	sendConversationMessage,
@@ -59,6 +61,8 @@ import {
 	updateGlobalEnvVar,
 	updateGlobalMCPServer,
 	updateGlobalSkill,
+	uploadSkillFolder,
+	uploadSkillZip,
 } from "./agent-api";
 
 const PROJECT_ID = "proj-1";
@@ -789,6 +793,67 @@ describe("agent-api", () => {
 				`/projects/${PROJECT_ID}/conversations/conv-1/events`,
 				{ params: { limit: 200, before: "cur-c" } },
 			);
+		});
+	});
+
+	describe("skill catalog", () => {
+		it("lists the workspace catalog", async () => {
+			mockGet.mockResolvedValueOnce(ok({ items: [{ id: "pkg-1" }] }));
+
+			const packages = await listSkillPackages();
+
+			expect(mockGet).toHaveBeenCalledWith("/skill-packages");
+			expect(packages).toEqual([{ id: "pkg-1" }]);
+		});
+
+		it('uploads a .zip as the "file" part', async () => {
+			mockPost.mockResolvedValueOnce(ok({ id: "pkg-1" }));
+			const zip = new File(["PK"], "report-skill.zip", {
+				type: "application/zip",
+			});
+
+			await uploadSkillZip(zip);
+
+			const [url, form] = mockPost.mock.calls[0] as [string, FormData];
+			expect(url).toBe("/skill-packages/upload");
+			expect(form.get("file")).toBeInstanceOf(File);
+		});
+
+		it('uploads a picked folder as one "files" part per file, keeping relative paths', async () => {
+			mockPost.mockResolvedValueOnce(ok({ id: "pkg-1" }));
+			const script = new File(["print(1)"], "report.py");
+			Object.defineProperty(script, "webkitRelativePath", {
+				value: "pdf-report/scripts/report.py",
+			});
+			const manifest = new File(["---\nname: pdf-report\n---"], "SKILL.md");
+			Object.defineProperty(manifest, "webkitRelativePath", {
+				value: "pdf-report/SKILL.md",
+			});
+
+			await uploadSkillFolder([script, manifest]);
+
+			const [, form] = mockPost.mock.calls[0] as [string, FormData];
+			const parts = form.getAll("files") as File[];
+			expect(parts.map((part) => part.name)).toEqual([
+				"pdf-report/scripts/report.py",
+				"pdf-report/SKILL.md",
+			]);
+		});
+
+		it("imports a skill from Git with the repository, path and ref", async () => {
+			mockPost.mockResolvedValueOnce(ok({ id: "pkg-1" }));
+
+			await importSkillFromGit({
+				repository_url: "https://github.com/org/skills",
+				path: "skills/pdf-report",
+				ref: "main",
+			});
+
+			expect(mockPost).toHaveBeenCalledWith("/skill-packages/import", {
+				repository_url: "https://github.com/org/skills",
+				path: "skills/pdf-report",
+				ref: "main",
+			});
 		});
 	});
 });

@@ -39,6 +39,7 @@ type mockAgentSvc struct {
 	listConversationEvents        func(ctx context.Context, conversationID uuid.UUID, window agentdom.ConversationEventWindow) ([]*agentdom.AgentConversationEvent, int64, error)
 	getConversation               func(ctx context.Context, projectID, conversationID, memberID uuid.UUID) (*agentdom.AgentConversation, error)
 	getConversationForAgent       func(ctx context.Context, conversationID, callerAgentID uuid.UUID) (*agentdom.AgentConversation, error)
+	authorizeArtifacts            func(ctx context.Context, conversationID, callerAgentID uuid.UUID) error
 	updateConversationTitle       func(ctx context.Context, projectID, conversationID, memberID uuid.UUID, title string) (*agentdom.AgentConversation, error)
 	deleteConversation            func(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error
 	getGlobalConversation         func(ctx context.Context, conversationID, actorAccountID uuid.UUID) (*agentdom.AgentConversation, error)
@@ -53,6 +54,8 @@ type mockAgentSvc struct {
 	generateGlobalACPBridgeToken  func(ctx context.Context, agentID uuid.UUID) (string, error)
 	generateGlobalAgentMCPKey     func(ctx context.Context, agentID uuid.UUID) (string, error)
 	verifyCLILogin                func(ctx context.Context, projectID, agentID uuid.UUID) (bool, error)
+	createChatDialog              func(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, message string, items []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error)
+	createGlobalChatDialog        func(ctx context.Context, agentID, actorAccountID uuid.UUID, title, message string, items []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error)
 
 	// recorded by ListAgents / ListGlobalAgents
 	listFilter       agentdom.AgentFilter
@@ -127,6 +130,13 @@ func (m *mockAgentSvc) UpdateSkill(_ context.Context, _, _ uuid.UUID, _ agentdom
 	return nil, errors.New("not found")
 }
 func (m *mockAgentSvc) DeleteSkill(_ context.Context, _, _ uuid.UUID) error { return nil }
+func (m *mockAgentSvc) ListMemories(_ context.Context, _ uuid.UUID, _ *uuid.UUID) ([]*agentdom.AgentMemory, error) {
+	return nil, nil
+}
+func (m *mockAgentSvc) SaveMemory(_ context.Context, agentID uuid.UUID, _ agentdom.SaveMemoryInput) (*agentdom.AgentMemory, error) {
+	return &agentdom.AgentMemory{ID: uuid.New(), AgentID: agentID}, nil
+}
+func (m *mockAgentSvc) DeleteMemory(_ context.Context, _, _ uuid.UUID) error { return nil }
 func (m *mockAgentSvc) ListEnvVars(_ context.Context, _ uuid.UUID) ([]*agentdom.AgentEnvironmentVariable, error) {
 	return nil, nil
 }
@@ -156,6 +166,12 @@ func (m *mockAgentSvc) GetConversationForAgent(ctx context.Context, conversation
 		return m.getConversationForAgent(ctx, conversationID, callerAgentID)
 	}
 	return &agentdom.AgentConversation{ID: conversationID, AgentID: callerAgentID}, nil
+}
+func (m *mockAgentSvc) AuthorizeConversationArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) error {
+	if m.authorizeArtifacts != nil {
+		return m.authorizeArtifacts(ctx, conversationID, callerAgentID)
+	}
+	return nil
 }
 func (m *mockAgentSvc) ListConversationEvents(ctx context.Context, conversationID uuid.UUID, window agentdom.ConversationEventWindow) ([]*agentdom.AgentConversationEvent, int64, error) {
 	if m.listConversationEvents != nil {
@@ -290,6 +306,44 @@ func (m *mockAgentSvc) SendGlobalConversationMessage(ctx context.Context, conver
 }
 func (m *mockAgentSvc) ListGlobalChatSessions(_ context.Context, _, _ uuid.UUID) ([]*agentdom.AgentChatSession, error) {
 	return nil, nil
+}
+
+// CreateChatDialog/CreateGlobalChatDialog — chat dialogs ("Диалоги"); see
+// agentdom.ConversationService.
+func (m *mockAgentSvc) CreateChatDialog(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, firstMessage string, items []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error) {
+	if m.createChatDialog != nil {
+		return m.createChatDialog(ctx, projectID, agentID, memberID, title, firstMessage, items, codeInterpreter, onBusy)
+	}
+	return &agentdom.AgentConversation{
+		ID:              uuid.New(),
+		AgentID:         agentID,
+		ProjectID:       projectID,
+		SourceChannel:   agentdom.SourceChannelChat,
+		Title:           &firstMessage,
+		CodeInterpreter: codeInterpreter,
+	}, nil
+}
+func (m *mockAgentSvc) CreateGlobalChatDialog(ctx context.Context, agentID, actorAccountID uuid.UUID, title, firstMessage string, items []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error) {
+	if m.createGlobalChatDialog != nil {
+		return m.createGlobalChatDialog(ctx, agentID, actorAccountID, title, firstMessage, items, codeInterpreter, onBusy)
+	}
+	return &agentdom.AgentConversation{
+		ID:              uuid.New(),
+		AgentID:         agentID,
+		ActorAccountID:  &actorAccountID,
+		SourceChannel:   agentdom.SourceChannelChat,
+		Title:           &firstMessage,
+		CodeInterpreter: codeInterpreter,
+	}, nil
+}
+
+// UpdateConversationChatMode/UpdateGlobalConversationChatMode back the Code
+// Interpreter composer toggle; the mock just echoes the flag back.
+func (m *mockAgentSvc) UpdateConversationChatMode(_ context.Context, projectID, conversationID, _ uuid.UUID, enabled bool) (*agentdom.AgentConversation, error) {
+	return &agentdom.AgentConversation{ID: conversationID, ProjectID: projectID, CodeInterpreter: enabled}, nil
+}
+func (m *mockAgentSvc) UpdateGlobalConversationChatMode(_ context.Context, conversationID, actorAccountID uuid.UUID, enabled bool) (*agentdom.AgentConversation, error) {
+	return &agentdom.AgentConversation{ID: conversationID, ActorAccountID: &actorAccountID, CodeInterpreter: enabled}, nil
 }
 func (m *mockAgentSvc) StartGlobalChatSession(_ context.Context, _, _ uuid.UUID, _ string, _ []agentdom.ContextItemRef, _ string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
 	return &agentdom.AgentChatSession{ID: uuid.New()}, &agentdom.AgentConversation{ID: uuid.New()}, nil

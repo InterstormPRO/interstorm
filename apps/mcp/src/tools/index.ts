@@ -6,6 +6,10 @@ import type {
 	PacaAPIConversationClient,
 	PacaAPIDocClient,
 	PacaAPIExtendedClient,
+	PacaAPIMemoryClient,
+	PacaAPIOnecClient,
+	PacaAPIRAGClient,
+	PacaAPISQLClient,
 	PacaAPITaskExtendedClient,
 	PacaAPIViewsClient,
 } from "../api/index.js";
@@ -46,10 +50,18 @@ import {
 	getProjectRoleTools,
 	handleProjectMemberTool,
 } from "./member-tools.js";
+import {
+	getMemoryTools,
+	handleMemoryTool,
+	MEMORY_TOOL_NAMES,
+} from "./memory-tools.js";
+import { getOnecTools, handleOnecTool, ONEC_TOOL_NAMES } from "./onec-tools.js";
 import { getProjectTools, handleProjectTool } from "./project-tools.js";
+import { getRAGTools, handleRAGTool, RAG_TOOL_NAMES } from "./rag-tools.js";
 import { getRepoTools, handleRepoTool } from "./repo-tools.js";
 import { getSearchTools, handleSearchTool } from "./search-tools.js";
 import { getSprintTools, handleSprintTool } from "./sprint-tools.js";
+import { getSQLTools, handleSQLTool, SQL_TOOL_NAMES } from "./sql-tools.js";
 import {
 	getTaskActivityTools,
 	handleTaskActivityTool,
@@ -100,6 +112,10 @@ export function getAllTools(): Tool[] {
 		...getConversationTools(),
 		...getAnnotationTools(),
 		...getAskTools(),
+		...getMemoryTools(),
+		...getRAGTools(),
+		...getSQLTools(),
+		...getOnecTools(),
 	];
 }
 
@@ -118,6 +134,10 @@ export async function handleToolCall(
 		automationClient: PacaAPIAutomationClient;
 		conversationClient: PacaAPIConversationClient;
 		annotationClient: PacaAPIAnnotationClient;
+		memoryClient: PacaAPIMemoryClient;
+		ragClient: PacaAPIRAGClient;
+		sqlClient: PacaAPISQLClient;
+		onecClient: PacaAPIOnecClient;
 	},
 ): Promise<any> {
 	const { name, arguments: args } = request.params;
@@ -331,6 +351,28 @@ export async function handleToolCall(
 				clients.taskExtendedClient,
 				clients.docClient,
 			);
+		}
+
+		// Long-term memory (memory_save / memory_list / memory_delete)
+		if ((MEMORY_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleMemoryTool(name, args, clients.memoryClient);
+		}
+
+		// Knowledge bases (rag_search / rag_list_documents)
+		if ((RAG_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleRAGTool(name, args, clients.ragClient);
+		}
+
+		// Bound SQL databases (sql_list_connections / sql_list_tables /
+		// sql_table_schema / sql_query)
+		if ((SQL_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleSQLTool(name, args, clients.sqlClient);
+		}
+
+		// Bound 1C publications (onec_list_connections / onec_list_entities /
+		// onec_entity_data)
+		if ((ONEC_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleOnecTool(name, args, clients.onecClient);
 		}
 
 		throw new Error(`Unknown tool: ${name}`);

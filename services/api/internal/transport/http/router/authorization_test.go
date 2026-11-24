@@ -56,7 +56,10 @@ var openRouteGroups = []struct {
 			"POST /api/v1/auth/password/set",
 			"POST /api/v1/auth/logout",
 			"POST /api/v1/webhooks/automations/{nodeId}",
+			"POST /api/v1/webhooks/livekit",
 			"POST /api/v1/git/webhooks/{endpointKey}",
+			"GET /api/v1/meeting-invites/{token}",
+			"POST /api/v1/meeting-invites/{token}/join",
 		},
 	},
 	{
@@ -114,6 +117,28 @@ var openRouteGroups = []struct {
 		},
 	},
 	{
+		reason: "knowledge base listings: read-only workspace content any signed-in " +
+			"member may see, because the agent settings' \"Знания и данные\" tab draws " +
+			"its binding checkboxes from it, and managing an agent's bindings needs " +
+			"agents:write on that agent while creating or editing a base needs " +
+			"settings:write (see router.go)",
+		routes: []string{
+			"GET /api/v1/knowledge-bases",
+			"GET /api/v1/knowledge-bases/{kbId}",
+			"GET /api/v1/knowledge-bases/{kbId}/documents",
+		},
+	},
+	{
+		reason: "SQL connection listings (phase 5.1): the same shape as the knowledge " +
+			"base listings above — the agent settings form draws its binding checkboxes " +
+			"from the names, while creating, editing or testing a connection needs " +
+			"settings:write, because a connection is shared by every agent bound to it",
+		routes: []string{
+			"GET /api/v1/sql-connections",
+			"GET /api/v1/sql-connections/{connectionId}",
+		},
+	},
+	{
 		reason: "global agents and chat: any authenticated human may chat with a " +
 			"global agent, like any project member may with a project agent; " +
 			"the /agents/me/* routes are the agent API key's own self-service",
@@ -123,6 +148,12 @@ var openRouteGroups = []struct {
 			"GET /api/v1/agents/skill-templates",
 			"GET /api/v1/agents/me/global-permissions",
 			"GET /api/v1/agents/me/projects",
+			// An agent's memories: the identity itself is the authorization —
+			// the handlers resolve the calling agent from its API key and can
+			// only ever reach that agent's own rows.
+			"GET /api/v1/agents/me/memories",
+			"POST /api/v1/agents/me/memories",
+			"DELETE /api/v1/agents/me/memories/{memoryId}",
 			"POST /api/v1/agents/resolve-auto",
 			"GET /api/v1/agents/{agentId}/chat-sessions",
 			"POST /api/v1/agents/{agentId}/chat-sessions",
@@ -136,6 +167,38 @@ var openRouteGroups = []struct {
 			"POST /api/v1/agents/conversations/{conversationId}/messages",
 			"PATCH /api/v1/agents/conversations/{conversationId}",
 			"DELETE /api/v1/agents/conversations/{conversationId}",
+			// Workspace dialogs ("Диалоги"): project-less and scoped to the
+			// caller's own actor_account_id, same as the global-chat routes
+			// above — there is no project or platform resource to gate them
+			// on, and every authenticated user is meant to have them.
+			"GET /api/v1/agents/chat/dialogs",
+			"POST /api/v1/agents/chat/dialogs",
+			// Conversation artifacts (phase 4.8). The global reads are the
+			// project-less siblings of the gated
+			// /projects/{projectId}/conversations/{conversationId}/attachments
+			// routes: the handler scopes them to the caller's own
+			// conversation, exactly like the events read above.
+			"GET /api/v1/agents/conversations/{conversationId}/attachments",
+			"GET /api/v1/agents/conversations/{conversationId}/attachments/{attachmentId}/content",
+			// Agent self-service file tools (attach_conversation_file /
+			// list_conversation_attachments): the agent's own API key is the
+			// authorization. The service fails closed unless the caller IS the
+			// agent this conversation runs as (its agent_id or its sandbox
+			// twin) — see agentdom.Service.AuthorizeConversationArtifacts.
+			// Deliberately not behind conversations:write, which agents do not
+			// hold by default.
+			"GET /api/v1/agents/me/conversations/{conversationId}/attachments",
+			"POST /api/v1/agents/me/conversations/{conversationId}/attachments",
+			// Agent self-service SQL tools (phase 5.2: sql_list_connections /
+			// sql_list_tables / sql_table_schema / sql_query). Same contract as
+			// the memories and files above — the agent's own API key is the
+			// authorization, and the service answers 404 unless the connection
+			// is bound to that agent and enabled. The statement passes
+			// platform/sqlguard before any server is opened.
+			"GET /api/v1/agents/me/sql/connections",
+			"GET /api/v1/agents/me/sql/{connectionId}/tables",
+			"GET /api/v1/agents/me/sql/{connectionId}/columns",
+			"POST /api/v1/agents/me/sql/{connectionId}/query",
 		},
 	},
 }
@@ -191,6 +254,8 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Conversation:    handler.NewConversationHandler(nil),
 		Automation:      handler.NewAutomationHandler(nil),
 		Settings:        handler.NewSettingsHandler(nil),
+		Knowledge:       handler.NewKnowledgeHandler(nil),
+		SQLConn:         handler.NewSQLConnectionHandler(nil),
 		Log:             log,
 	})
 	routes, ok := router.(chi.Routes)

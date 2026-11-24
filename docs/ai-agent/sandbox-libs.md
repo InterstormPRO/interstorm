@@ -1,0 +1,135 @@
+# Sandbox Python Libraries
+
+The agent sandbox image (`services/agent-server/Dockerfile`) ships a fixed set of Python libraries, so that a Code Interpreter answer — a chart, a spreadsheet edit, a PDF read — starts from `import` rather than from `pip install`. This document is the list, what it costs, and the policy for changing it.
+
+The same image backs both container kinds a turn can run in: the disposable per-conversation sandbox and a persistent [environment](environment-management.md). Everything below is present in both.
+
+## Table of Contents
+
+- [What ships](#what-ships)
+- [Where the list lives](#where-the-list-lives)
+- [How it is installed](#how-it-is-installed)
+- [Measured cost](#measured-cost)
+- [How the agent learns about it](#how-the-agent-learns-about-it)
+- [Runtime installs](#runtime-installs)
+- [Deliberately absent](#deliberately-absent)
+- [Adding a library](#adding-a-library)
+
+---
+
+## What ships
+
+Eleven top-level pins, chosen for what a chat-with-code conversation actually produces: a chart, a table, an office document, a web page, a quick text transform.
+
+| Import | Distribution | Pin | Why |
+|---|---|---|---|
+| `matplotlib` | matplotlib | 3.9.2 | charts, always to a file (`Agg` backend) |
+| `numpy` | numpy | 1.26.4 | the array layer pandas and matplotlib both sit on |
+| `pandas` | pandas | 2.2.3 | reading, joining, aggregating tabular data |
+| `openpyxl` | openpyxl | 3.1.5 | read/edit `.xlsx` without losing formatting |
+| `docx` | python-docx | 1.1.2 | read/write Word documents |
+| `pdfminer` | pdfminer.six | 20240706 | PDF text extraction |
+| `requests` | requests | 2.32.3 | fetch a page or an API |
+| `bs4` | beautifulsoup4 | 4.12.3 | parse what `requests` fetched |
+| `tabulate` | tabulate | 0.9.0 | plain-text tables for the answer itself |
+| `yaml` | PyYAML | 6.0.2 | config/YAML parsing |
+| `jinja2` | Jinja2 | 3.1.4 | templated text/report generation |
+
+The pins are the top level only: pip resolves their transitive dependencies (`pillow`, `soupsieve`, `contourpy`, `fonttools`, …). Those float within the ranges the pins allow, so a later rebuild may bring a newer `pillow` — that is intentional, it is how transitive security fixes arrive without touching this list. If a transitive ever needs to be held back, add it to `requirements.txt` explicitly with a comment saying why.
+
+## Where the list lives
+
+`services/agent-server/requirements.txt`, next to the Dockerfile that installs it.
+
+Not `services/agent-runner/data/requirements.txt`, which is where one would first expect an agent-runner asset to live: the image is built with `services/agent-server` as its build context (compose, `cd.yml`, `agent-runner-pr-ci.yml`, `e2e-tests.yml` and the local-development docs all do this), so a `COPY` cannot reach outside that directory. Widening the context to the repo root would ship the whole checkout — including every `node_modules` — to the Docker daemon on every build, which is a much worse trade than one file living in the image's own directory. The Dockerfile's comment on the layer says the same thing, so nobody "fixes" the location back.
+
+## How it is installed
+
+One layer, straight after the apt layer that provides `python3-pip`:
+
+```dockerfile
+COPY requirements.txt /tmp/paca-requirements.txt
+RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/paca-requirements.txt \
+    && rm -f /tmp/paca-requirements.txt \
+    && python3 -c "import matplotlib, pandas, openpyxl, docx, pdfminer, requests; print('sandbox python libraries ok')"
+```
+
+Three details worth keeping:
+
+- **`PIP_BREAK_SYSTEM_PACKAGES=1`, not `--break-system-packages`.** Debian 12 and Ubuntu 24.04 mark the system Python as externally managed (PEP 668) and refuse a system-wide install without one of the two. The env var is the portable spelling: older pip — which does not need the escape hatch — ignores it, whereas an unknown *flag* would make it error out.
+- **A single `RUN`.** Download and install share one layer, so the wheels never appear in an intermediate layer permanently. `--no-cache-dir` keeps pip's own cache out of it too, and the requirements file is deleted in the same step.
+- **The import smoke check.** A broken install fails the image build, not the first conversation that tries to draw a chart. It can only check what it names, so it covers the four heaviest and most failure-prone (compiled/C-extension) packages; the drift test below covers the full list from the Go side.
+
+Python here is Debian bookworm's `3.11.2`. Every pin ships a `cp311` manylinux wheel, so nothing is compiled from source — `build-essential` in the image is there for the agent, not for pip.
+
+## Measured cost
+
+Measured on the pinned base image, before and after adding this layer, with `docker build` + `docker image inspect --format '{{.Size}}'` — the same method the apt layer above it was measured with:
+
+| Stage | Size |
+|---|---|
+| `ghcr.io/aaif-goose/goose@sha256:90ed80a6…` (base alone) | 122 MB |
+| + apt/tools layer | 246 MB |
+| + this layer | 343 MB |
+| **this layer, on the wire** | **+97 MB** |
+| this layer, unpacked (`docker history`: 325 MB; `dist-packages` 310 MB) | +325 MB |
+
+**Budget: +150 MB on the wire for this layer.** The list uses 97 MB of it, which leaves room for roughly another medium library (≈40 MB) before the budget, not the image, is the thing to argue with. Re-measure before adding; several individually small-looking packages add up faster than they look.
+
+Startup is unaffected in practice, because layer size only matters for the first pull onto a host, not for starting a container from an image already there:
+
+- container start (`docker run --rm <img> python3 -c pass`, 5 runs each): 1.27–1.53 s before, 1.39–1.49 s after — inside the noise, well within the +10% the acceptance criteria ask for;
+- a cold interpreter importing `matplotlib, pandas, openpyxl, docx` costs ≈1.0 s, which is a per-process cost the agent pays only if it actually imports them;
+- `goose --version` still reports `1.50.1`: the layer sits above the base and changes neither its entrypoint nor its command.
+
+Acceptance checks, reproduced in a container built from this image (`ENTRYPOINT` is `goose`, hence `--entrypoint`):
+
+```bash
+docker run --rm --entrypoint python3 <img> -c "import matplotlib, pandas, openpyxl, docx; print('ok')"
+# ok
+
+docker run --rm --entrypoint python3 -v "$PWD":/work -w /work <img> -c "
+import matplotlib; matplotlib.use('Agg')
+import matplotlib.pyplot as plt
+fig, ax = plt.subplots(); ax.plot([1, 2, 3], [2, 4, 9]); fig.savefig('smoke.png', dpi=100)"
+# smoke.png: PNG image data, 640 x 480, 8-bit/color RGBA
+```
+
+All eleven imports were checked the same way (`importlib.import_module` over the full list), and `pip3 list` reports every pin at exactly the requested version.
+
+## How the agent learns about it
+
+A library the model doesn't know is installed may as well not be: it will spend a turn on `pip install` if it thinks that's the path. So the list is written into every conversation's `.goosehints` — the file rendered into goose's real system prompt on every turn — as an `## Available Python libraries` block: the import names, the five where the distribution name differs, and the runtime-install escape hatch below.
+
+That block is `sandboxPythonLibraries` + `sandboxLibrariesInstruction()` in `services/agent-runner/internal/executor/hints.go`. `TestSandboxPythonLibrariesMatchRequirements` in `hints_test.go` reads this directory's `requirements.txt` from the monorepo and fails if the two disagree in either direction, so a pin added without being advertised — or advertised without being installed — breaks the build rather than every conversation. Adding a library therefore means touching both files; the test is what enforces it.
+
+A deployment that overrides `SANDBOX_IMAGE` with its own image inherits the contract only if that image also installs this list. Point its Dockerfile at the same `requirements.txt`, or accept that the prompt advertises libraries the image doesn't have.
+
+## Runtime installs
+
+The agent may still install something mid-conversation:
+
+```bash
+pip3 install --break-system-packages <package>
+```
+
+Within a kept-alive sandbox that install survives turns, which is often enough for one conversation's worth of work. It does **not** survive the sandbox: once the sandbox is recycled (idle timeout, or a new conversation), the next container is the image again, with exactly the list above. That is the intended boundary — the image is the supported set, an install is a within-conversation trick.
+
+Anything that should reliably be there belongs in `requirements.txt`, not in a conversation.
+
+## Deliberately absent
+
+| Not included | Why |
+|---|---|
+| `scipy`, `scikit-learn`, `statsmodels` | tens of MB each, and a conversation that genuinely needs one can install it into its own sandbox; promoting any of them is a budget decision, not a default |
+| `torch`, `tensorflow` | hundreds of MB to multiple GB, plus a GPU story this image doesn't have |
+| `playwright`, `puppeteer` | the browsers are hundreds of MB; a headless-browser task is a different product decision, not a sandbox default |
+| `mermaid-cli` | a Node package that pulls its own Chromium for PNG/SVG rendering — installed at runtime (`npm install -g @mermaid-js/mermaid-cli`) by the rare workflow that needs a rendered diagram, never baked in |
+| Jupyter/notebook stack | the agent writes scripts and runs them; nothing here needs a notebook server |
+
+## Adding a library
+
+1. Add an exact `==` pin to `services/agent-server/requirements.txt` with a one-line comment on why it's there (the file is grouped by purpose: charts/data, office documents, documents/web, formatting).
+2. Add its **import** name to `sandboxPythonLibraries` in `services/agent-runner/internal/executor/hints.go`, and its distribution→import mapping to `requirementsImportNames` in `hints_test.go`.
+3. Rebuild and re-measure (`docker build` + `docker image inspect --format '{{.Size}}'` before/after). If the layer crosses +150 MB on the wire, either drop something or raise the budget in this document with the reason — don't let the number drift silently.
+4. Run `go test ./internal/executor/` — the drift test is the check that steps 1 and 2 agree.

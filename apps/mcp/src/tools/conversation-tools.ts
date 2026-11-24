@@ -1,12 +1,16 @@
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { PacaAPIConversationClient } from "../api/index.js";
 import type {
 	AgentConversation,
 	AgentConversationEvent,
+	ConversationAttachment,
 	ConversationEventPage,
 	ConversationEventWindow,
 } from "../types/index.js";
+import { formatFileSize, formatList } from "../utils/index.js";
 
 // ── Zod schema ────────────────────────────────────────────────────────────────
 
@@ -21,6 +25,37 @@ const ReadConversationSchema = z
 		message: "after and before are mutually exclusive",
 		path: ["before"],
 	});
+
+const AttachConversationFileSchema = z.object({
+	conversationId: z.string().optional(),
+	filePath: z.string(),
+	fileName: z.string().optional(),
+	contentType: z.string().optional(),
+});
+
+const ListConversationAttachmentsSchema = z.object({
+	conversationId: z.string().optional(),
+});
+
+// Mirrors services/api's attachmentdom.MaxAttachmentContentSize: a larger
+// file is rejected by the API anyway, so it is refused here with a clear
+// message before being read into memory.
+const MAX_CONVERSATION_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+
+/**
+ * Resolves the conversation a file tool acts on: the explicit argument, or
+ * the conversation this MCP server itself runs inside (PACA_CONVERSATION_ID,
+ * set by agent-runner for every sandbox turn).
+ */
+function resolveConversationId(explicit?: string): string {
+	const id = explicit?.trim() || process.env.PACA_CONVERSATION_ID;
+	if (!id) {
+		throw new Error(
+			"conversationId is required when this MCP server is not running inside a conversation",
+		);
+	}
+	return id;
+}
 
 // ── Tool definition ────────────────────────────────────────────────────────────
 
@@ -57,6 +92,55 @@ export function getConversationTools(): Tool[] {
 					},
 				},
 				required: ["conversationId"],
+			},
+		},
+		{
+			name: "attach_conversation_file",
+			description:
+				"Attach a file from this machine's filesystem to the current conversation as an artifact, so the person you are chatting with gets it as a downloadable/previewable file in the thread (charts, generated documents, HTML pages). " +
+				"Use this for any file the user should receive as a file: the run of a plan/code turn that produced .docx/.xlsx/.pdf/.html/images, or a file you already wrote to your workspace. " +
+				"One file per call; the file name defaults to the base name of filePath, and the content type to a guess from its extension. " +
+				"Files over 10 MB cannot be attached.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					filePath: {
+						type: "string",
+						description:
+							"Absolute or working-directory-relative path to the local file to attach.",
+					},
+					conversationId: {
+						type: "string",
+						description:
+							"Optional conversation UUID. Defaults to the conversation this MCP server is running inside.",
+					},
+					fileName: {
+						type: "string",
+						description:
+							"Optional name to store the attachment under. Defaults to the base name of filePath.",
+					},
+					contentType: {
+						type: "string",
+						description:
+							"Optional MIME type (e.g. 'application/pdf'). Defaults to a guess from the file extension.",
+					},
+				},
+				required: ["filePath"],
+			},
+		},
+		{
+			name: "list_conversation_attachments",
+			description:
+				"List the files already attached to the current conversation, oldest first. Use it to check whether you already attached something before producing it again.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					conversationId: {
+						type: "string",
+						description:
+							"Optional conversation UUID. Defaults to the conversation this MCP server is running inside.",
+					},
+				},
 			},
 		},
 	];
@@ -428,6 +512,69 @@ export async function handleConversationTool(
 					{
 						type: "text",
 						text: formatConversationTranscript(conversation, page),
+					},
+				],
+			};
+		}
+
+		case "attach_conversation_file": {
+			const parsed = AttachConversationFileSchema.parse(args);
+			const conversationId = resolveConversationId(parsed.conversationId);
+
+			const data = await readFile(parsed.filePath);
+			if (data.byteLength === 0) {
+				throw new Error(`${parsed.filePath} is empty, nothing to attach`);
+			}
+			if (data.byteLength > MAX_CONVERSATION_ATTACHMENT_BYTES) {
+				throw new Error(
+					`${parsed.filePath} is ${formatFileSize(data.byteLength)}; the conversation attachment limit is ${formatFileSize(MAX_CONVERSATION_ATTACHMENT_BYTES)}`,
+				);
+			}
+
+			const fileName = parsed.fileName?.trim() || basename(parsed.filePath);
+			const attachment = await client.attachConversationFile(conversationId, {
+				fileName,
+				contentType: parsed.contentType,
+				data,
+			});
+
+			const size = attachment.file
+				? ` (${formatFileSize(attachment.file.file_size)})`
+				: "";
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Attached ${fileName}${size} to the conversation. The person you are chatting with will see it in the thread as a file card. [attachment_id: ${attachment.id}]`,
+					},
+				],
+			};
+		}
+
+		case "list_conversation_attachments": {
+			const { conversationId: explicit } =
+				ListConversationAttachmentsSchema.parse(args);
+			const conversationId = resolveConversationId(explicit);
+			const items = await client.listConversationAttachments(conversationId);
+			if (items.length === 0) {
+				return {
+					content: [
+						{ type: "text", text: "This conversation has no attachments yet." },
+					],
+				};
+			}
+			const lines = formatList(items, (attachment: ConversationAttachment) => {
+				const file = attachment.file;
+				const name = file?.file_name ?? attachment.file_id;
+				const size = file ? ` (${formatFileSize(file.file_size)})` : "";
+				const type = file?.content_type ? ` ${file.content_type}` : "";
+				return `- ${name}${size}${type} [attachment_id: ${attachment.id}, attached ${attachment.created_at}]`;
+			});
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Attachments of this conversation (${items.length}):\n${lines}`,
 					},
 				],
 			};

@@ -1,0 +1,484 @@
+import {
+	infiniteQueryOptions,
+	queryOptions,
+	useInfiniteQuery,
+	useQuery,
+} from "@tanstack/react-query";
+import { apiClient } from "./api-client";
+import type { SuccessEnvelope } from "./api-error";
+
+export type MeetingStatus = "scheduled" | "live" | "ended" | "cancelled";
+export type MeetingFilter = "upcoming" | "live" | "past" | "cancelled";
+export type RecordingStatus =
+	| "idle"
+	| "starting"
+	| "recording"
+	| "processing"
+	| "ready"
+	| "failed"
+	| "expired";
+export type TranscriptionStatus =
+	| "pending"
+	| "processing"
+	| "ready"
+	| "failed";
+export type ProtocolAttachmentStatus =
+	| "pending"
+	| "ready"
+	| "failed"
+	| "not_needed";
+
+export interface Meeting {
+	id: string;
+	project_id: string;
+	title: string;
+	description: string;
+	scheduled_at: string;
+	duration_minutes: number;
+	source_task_id?: string | null;
+	created_by?: string | null;
+	room_name: string;
+	status: MeetingStatus;
+	recording_status: RecordingStatus;
+	transcription_status: TranscriptionStatus;
+	protocol_attachment_status: ProtocolAttachmentStatus;
+	actual_started_at?: string | null;
+	actual_ended_at?: string | null;
+	recording_started_at?: string | null;
+	recording_ended_at?: string | null;
+	processing_attempts: number;
+	last_error?: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface MeetingListPage {
+	items: Meeting[];
+	next_cursor?: string | null;
+}
+
+export interface MeetingCapabilities {
+	enabled: boolean;
+	can_write: boolean;
+	recording_enabled: boolean;
+	transcription_enabled: boolean;
+}
+
+export interface MeetingJoinResult {
+	token: string;
+	server_url: string;
+	room_name: string;
+}
+
+export interface MeetingParticipant {
+	id: string;
+	account_id?: string | null;
+	invite_id?: string | null;
+	display_name: string;
+	role: "host" | "participant" | "guest";
+	joined_at?: string | null;
+	left_at?: string | null;
+	recording_consent_at?: string | null;
+}
+
+export interface MeetingInvite {
+	id: string;
+	kind: "member" | "guest";
+	member_id?: string | null;
+	member_name?: string;
+	can_respond?: boolean;
+	guest_name?: string | null;
+	guest_email?: string | null;
+	status: "invited" | "accepted" | "declined" | "revoked";
+	expires_at?: string | null;
+	responded_at?: string | null;
+	created_at: string;
+	token?: string;
+}
+
+export interface MeetingTranscript {
+	text: string;
+	segments: Array<{ start: number; end: number; text: string }>;
+}
+
+export interface MeetingProtocolAttachment {
+	id: string;
+	task_id: string;
+	protocol_file_id: string;
+	audio_file_id?: string | null;
+	comment_id?: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface GuestMeetingInvite {
+	title: string;
+	scheduled_at: string;
+	duration_minutes: number;
+	organizer: string;
+	guest_name: string;
+	status: string;
+	expires_at?: string | null;
+	live: boolean;
+}
+
+export interface CreateMeetingPayload {
+	title: string;
+	description?: string;
+	scheduled_at?: string | null;
+	duration_minutes?: number;
+	source_task_id?: string | null;
+}
+
+const basePath = (projectId: string) => `/projects/${projectId}/meetings`;
+const meetingPath = (projectId: string, meetingId: string) =>
+	`${basePath(projectId)}/${meetingId}`;
+
+async function unwrap<T>(request: Promise<{ data: SuccessEnvelope<T> }>): Promise<T> {
+	const { data } = await request;
+	return data.data;
+}
+
+export const meetingQueryKeys = {
+	all: (projectId: string) => ["projects", projectId, "meetings"] as const,
+	capabilities: (projectId: string) =>
+		["projects", projectId, "meetings", "capabilities"] as const,
+	detail: (projectId: string, meetingId: string) =>
+		["projects", projectId, "meetings", meetingId] as const,
+};
+
+export function meetingCapabilitiesQueryOptions(projectId: string) {
+	return queryOptions({
+		queryKey: meetingQueryKeys.capabilities(projectId),
+		queryFn: () =>
+			unwrap<MeetingCapabilities>(
+				apiClient.instance.get(`${basePath(projectId)}/capabilities`),
+			),
+		staleTime: 60_000,
+		retry: false,
+	});
+}
+
+export function useMeetingCapabilities(projectId: string) {
+	return useQuery({
+		...meetingCapabilitiesQueryOptions(projectId),
+		enabled: !!projectId,
+	});
+}
+
+export function meetingsInfiniteQueryOptions(
+	projectId: string,
+	filter: MeetingFilter | "all" = "upcoming",
+	sourceTaskId?: string,
+) {
+	return infiniteQueryOptions({
+		queryKey: [
+			...meetingQueryKeys.all(projectId),
+			"list",
+			filter,
+			sourceTaskId ?? null,
+		],
+		queryFn: ({ pageParam }) =>
+			unwrap<MeetingListPage>(
+				apiClient.instance.get(`${basePath(projectId)}/`, {
+					params: {
+						filter,
+						source_task_id: sourceTaskId,
+						limit: 30,
+						cursor: pageParam,
+					},
+				}),
+			),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (last) => last.next_cursor ?? undefined,
+	});
+}
+
+export function useMeetings(
+	projectId: string,
+	filter: MeetingFilter | "all",
+	sourceTaskId?: string,
+) {
+	return useInfiniteQuery({
+		...meetingsInfiniteQueryOptions(projectId, filter, sourceTaskId),
+		enabled: !!projectId,
+	});
+}
+
+export function meetingQueryOptions(projectId: string, meetingId: string) {
+	return queryOptions({
+		queryKey: meetingQueryKeys.detail(projectId, meetingId),
+		queryFn: () =>
+			unwrap<Meeting>(
+				apiClient.instance.get(meetingPath(projectId, meetingId)),
+			),
+	});
+}
+
+export function useMeeting(projectId: string, meetingId: string) {
+	return useQuery({
+		...meetingQueryOptions(projectId, meetingId),
+		enabled: !!projectId && !!meetingId,
+	});
+}
+
+export function meetingParticipantsQueryOptions(
+	projectId: string,
+	meetingId: string,
+) {
+	return queryOptions({
+		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "participants"],
+		queryFn: () =>
+			unwrap<{ items: MeetingParticipant[] }>(
+				apiClient.instance.get(`${meetingPath(projectId, meetingId)}/participants`),
+			),
+	});
+}
+
+export function meetingInvitesQueryOptions(projectId: string, meetingId: string) {
+	return queryOptions({
+		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "invites"],
+		queryFn: () =>
+			unwrap<{ items: MeetingInvite[] }>(
+				apiClient.instance.get(`${meetingPath(projectId, meetingId)}/invites`),
+			),
+	});
+}
+
+export function meetingAttachmentsQueryOptions(
+	projectId: string,
+	meetingId: string,
+) {
+	return queryOptions({
+		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "attachments"],
+		queryFn: () =>
+			unwrap<{ items: MeetingProtocolAttachment[] }>(
+				apiClient.instance.get(
+					`${meetingPath(projectId, meetingId)}/protocol-attachments`,
+				),
+			),
+	});
+}
+
+export function meetingTranscriptQueryOptions(
+	projectId: string,
+	meetingId: string,
+) {
+	return queryOptions({
+		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "transcript"],
+		queryFn: () =>
+			unwrap<MeetingTranscript>(
+				apiClient.instance.get(`${meetingPath(projectId, meetingId)}/transcript`),
+			),
+		enabled: false,
+	});
+}
+
+export function meetingProtocolQueryOptions(projectId: string, meetingId: string) {
+	return queryOptions({
+		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "protocol"],
+		queryFn: () =>
+			unwrap<{ markdown: string }>(
+				apiClient.instance.get(`${meetingPath(projectId, meetingId)}/protocol`),
+			),
+		enabled: false,
+	});
+}
+
+export function guestMeetingInviteQueryOptions(token: string) {
+	return queryOptions({
+		queryKey: ["meeting-invites", token],
+		queryFn: () =>
+			unwrap<GuestMeetingInvite>(
+				apiClient.instance.get(`/meeting-invites/${encodeURIComponent(token)}`),
+			),
+		retry: false,
+	});
+}
+
+export async function createMeeting(
+	projectId: string,
+	payload: CreateMeetingPayload,
+): Promise<Meeting> {
+	return unwrap<Meeting>(
+		apiClient.instance.post(basePath(projectId), payload),
+	);
+}
+
+export async function updateMeeting(
+	projectId: string,
+	meetingId: string,
+	payload: Partial<CreateMeetingPayload>,
+): Promise<Meeting> {
+	return unwrap<Meeting>(
+		apiClient.instance.patch(meetingPath(projectId, meetingId), payload),
+	);
+}
+
+export async function cancelMeeting(
+	projectId: string,
+	meetingId: string,
+): Promise<void> {
+	await apiClient.instance.post(`${meetingPath(projectId, meetingId)}/cancel`);
+}
+
+export async function deleteMeeting(
+	projectId: string,
+	meetingId: string,
+): Promise<void> {
+	await apiClient.instance.delete(meetingPath(projectId, meetingId));
+}
+
+export async function joinMeeting(
+	projectId: string,
+	meetingId: string,
+	displayName: string,
+	consent: boolean,
+): Promise<MeetingJoinResult> {
+	return unwrap<MeetingJoinResult>(
+		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/join`, {
+			display_name: displayName,
+			consent,
+		}),
+	);
+}
+
+export async function joinGuestMeeting(
+	token: string,
+	displayName: string,
+	consent: boolean,
+): Promise<MeetingJoinResult> {
+	return unwrap<MeetingJoinResult>(
+		apiClient.instance.post(
+			`/meeting-invites/${encodeURIComponent(token)}/join`,
+			{ display_name: displayName, consent },
+		),
+	);
+}
+
+export async function endMeeting(
+	projectId: string,
+	meetingId: string,
+): Promise<void> {
+	await apiClient.instance.post(`${meetingPath(projectId, meetingId)}/end`);
+}
+
+export async function startRecording(
+	projectId: string,
+	meetingId: string,
+): Promise<Meeting> {
+	return unwrap<Meeting>(
+		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/recording/start`),
+	);
+}
+
+export async function stopRecording(
+	projectId: string,
+	meetingId: string,
+): Promise<Meeting> {
+	return unwrap<Meeting>(
+		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/recording/stop`),
+	);
+}
+
+export async function retryTranscription(
+	projectId: string,
+	meetingId: string,
+): Promise<void> {
+	await apiClient.instance.post(`${meetingPath(projectId, meetingId)}/transcript/retry`);
+}
+
+export async function getMeetingTranscript(
+	projectId: string,
+	meetingId: string,
+): Promise<MeetingTranscript> {
+	return unwrap<MeetingTranscript>(
+		apiClient.instance.get(`${meetingPath(projectId, meetingId)}/transcript`),
+	);
+}
+
+export async function getMeetingProtocol(
+	projectId: string,
+	meetingId: string,
+): Promise<string> {
+	const result = await unwrap<{ markdown: string }>(
+		apiClient.instance.get(`${meetingPath(projectId, meetingId)}/protocol`),
+	);
+	return result.markdown;
+}
+
+export async function updateMeetingProtocol(
+	projectId: string,
+	meetingId: string,
+	markdown: string,
+): Promise<Meeting> {
+	return unwrap<Meeting>(
+		apiClient.instance.put(`${meetingPath(projectId, meetingId)}/protocol`, {
+			markdown,
+		}),
+	);
+}
+
+export async function attachProtocolToTask(
+	projectId: string,
+	meetingId: string,
+	taskId: string,
+	withAudio = false,
+): Promise<MeetingProtocolAttachment> {
+	return unwrap<MeetingProtocolAttachment>(
+		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/attach-to-task`, {
+			task_id: taskId,
+			with_audio: withAudio,
+		}),
+	);
+}
+
+export async function createMeetingInvite(
+	projectId: string,
+	meetingId: string,
+	payload: {
+		kind: "member" | "guest";
+		member_id?: string;
+		guest_name?: string;
+		guest_email?: string;
+	},
+): Promise<MeetingInvite> {
+	return unwrap<MeetingInvite>(
+		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/invites`, payload),
+	);
+}
+
+export async function revokeMeetingInvite(
+	projectId: string,
+	meetingId: string,
+	inviteId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`${meetingPath(projectId, meetingId)}/invites/${inviteId}`,
+	);
+}
+
+export async function respondToMeetingInvite(
+	projectId: string,
+	meetingId: string,
+	inviteId: string,
+	accept: boolean,
+): Promise<void> {
+	await apiClient.instance.post(
+		`${meetingPath(projectId, meetingId)}/invites/${inviteId}/respond`,
+		{ accept },
+	);
+}
+
+export async function getMeetingArtifactURL(
+	projectId: string,
+	meetingId: string,
+	kind: "audio" | "protocol",
+): Promise<string> {
+	const result = await unwrap<{ url: string }>(
+		apiClient.instance.get(
+			`${meetingPath(projectId, meetingId)}/artifacts/${kind}/download-url`,
+		),
+	);
+	return result.url;
+}

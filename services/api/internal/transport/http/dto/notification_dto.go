@@ -26,6 +26,7 @@ type NotificationResponse struct {
 	ActorAgentACPProvider *string    `json:"actor_agent_acp_provider,omitempty"`
 	ActorAgentCLIProvider *string    `json:"actor_agent_cli_provider,omitempty"`
 	TaskID                *uuid.UUID `json:"task_id"`
+	MeetingID             *uuid.UUID `json:"meeting_id"`
 	TaskTitle             string     `json:"task_title"`
 	TaskNumber            int        `json:"task_number"`
 	// ProjectID is nil for a question asked in a global-chat conversation.
@@ -59,6 +60,7 @@ func NotificationFromEntity(n *notificationdom.Notification) NotificationRespons
 		ActorAgentACPProvider: n.ActorAgentACPProvider,
 		ActorAgentCLIProvider: n.ActorAgentCLIProvider,
 		TaskID:                n.TaskID,
+		MeetingID:             n.MeetingID,
 		TaskTitle:             n.TaskTitle,
 		TaskNumber:            n.TaskNumber,
 		ProjectID:             projectID,

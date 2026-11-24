@@ -20,6 +20,7 @@ type notificationReadRow struct {
 	ActorMemberID      *string    `db:"actor_member_id"`
 	Type               string     `db:"type"`
 	TaskID             *string    `db:"task_id"`
+	MeetingID          *string    `db:"meeting_id"`
 	ProjectID          *string    `db:"project_id"`
 	ConversationID     *string    `db:"conversation_id"`
 	DocumentID         *string    `db:"document_id"`
@@ -64,7 +65,7 @@ func NewNotificationRepository(db *sqlx.DB) *NotificationRepository {
 
 const notificationReadCols = `
 	n.id, n.recipient_account_id, n.actor_member_id, n.type,
-	n.task_id, n.project_id, n.conversation_id, n.document_id, n.message, n.read_at, n.created_at,
+	n.task_id, n.meeting_id, n.project_id, n.conversation_id, n.document_id, n.message, n.read_at, n.created_at,
 	aac.name AS actor_full_name,
 	COALESCE(u.username, ag.handle) AS actor_username,
 	aac.avatar_key AS actor_avatar_key,
@@ -86,6 +87,10 @@ func notificationFromRow(r notificationReadRow) *notificationdom.Notification {
 		Type:               notificationdom.NotificationType(r.Type),
 		ReadAt:             r.ReadAt,
 		CreatedAt:          r.CreatedAt,
+	}
+	if r.MeetingID != nil {
+		id := uuid.MustParse(*r.MeetingID)
+		n.MeetingID = &id
 	}
 	if r.ProjectID != nil {
 		n.ProjectID = uuid.MustParse(*r.ProjectID)
@@ -154,6 +159,11 @@ func (r *NotificationRepository) Create(ctx context.Context, n *notificationdom.
 		s := n.TaskID.String()
 		taskID = &s
 	}
+	var meetingID *string
+	if n.MeetingID != nil {
+		s := n.MeetingID.String()
+		meetingID = &s
+	}
 	var conversationID *string
 	if n.ConversationID != nil {
 		s := n.ConversationID.String()
@@ -174,10 +184,10 @@ func (r *NotificationRepository) Create(ctx context.Context, n *notificationdom.
 		message = &n.Message
 	}
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO notifications (id, recipient_account_id, actor_member_id, type, task_id, project_id, conversation_id, document_id, message, read_at, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+		INSERT INTO notifications (id, recipient_account_id, actor_member_id, type, task_id, meeting_id, project_id, conversation_id, document_id, message, read_at, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 		n.ID.String(), n.RecipientAccountID.String(), actorMemberID,
-		string(n.Type), taskID, projectID, conversationID, documentID, message, n.ReadAt, n.CreatedAt,
+		string(n.Type), taskID, meetingID, projectID, conversationID, documentID, message, n.ReadAt, n.CreatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("notification repo: create: %w", err)

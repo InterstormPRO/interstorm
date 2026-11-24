@@ -37,12 +37,19 @@ import {
 	sendGlobalConversationMessage,
 	stopConversation,
 	stopGlobalConversation,
+	updateConversationChatMode,
+	updateGlobalConversationChatMode,
 } from "@/lib/agent-api";
 import { useAgentDirectory } from "@/lib/agent-directory";
 import { isForbiddenError } from "@/lib/api-error";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
 import { cn } from "@/lib/utils";
 import { useAgentBusyPrompt } from "./agent-busy-dialog";
+import {
+	CodeInterpreterBanner,
+	CodeInterpreterContext,
+	CodeInterpreterToggleInline,
+} from "./code-interpreter";
 import { ConversationErrorBox } from "./conversation-error-box";
 import {
 	canReplyToConversation,
@@ -281,6 +288,40 @@ export function ConversationView({
 			qc.invalidateQueries({ queryKey: ["global-chat", "conversations"] });
 		}
 	};
+
+	// The Code Interpreter toggle is offered only where the server would
+	// actually honor it: a chat agent's conversation with no static environment
+	// attached (agent-runner's escalationConfig never escalates an
+	// environment-attached turn) and only to someone who may drive this
+	// conversation. Everywhere else the composer looks exactly as it did
+	// before this feature.
+	const showCodeInterpreter =
+		canControl &&
+		agent?.agent_type === "chat" &&
+		!conversation?.environment_id &&
+		!agent.default_environment_id;
+	const codeInterpreterEnabled = conversation?.code_interpreter === true;
+	// Enabling is what creates (on the server) the conversation's sandbox
+	// twin, so the returned row already names the agent the next turn runs
+	// in. Not optimistic on purpose: the banner and the toggle both claim
+	// "answers are executed", which is only true once the flag is stored.
+	const chatModeMut = useMutation({
+		meta: { success: "updated", subject: "conversation" },
+		mutationFn: (enabled: boolean) =>
+			projectId
+				? updateConversationChatMode(projectId, conversationId, enabled)
+				: updateGlobalConversationChatMode(conversationId, enabled),
+		onSuccess: (updated) => {
+			qc.setQueryData(
+				(projectId
+					? conversationQueryOptions(projectId, updated.id)
+					: globalConversationQueryOptions(updated.id)
+				).queryKey,
+				updated,
+			);
+			invalidate(updated.id);
+		},
+	});
 
 	const onNew = async (text: string) => {
 		if (!conversation) {
@@ -600,36 +641,57 @@ export function ConversationView({
 
 			{/* Thread */}
 			<div className="flex-1 min-h-0">
-				<Thread
-					messages={messages}
-					isRunning={isRunning}
-					disabled={!canReply}
-					onSend={onNew}
-					onCancel={onCancel}
-					turnAnchor="bottom"
-					environmentReady={environmentReady}
-					viewportHeader={
-						<LoadOlderEvents
-							hasOlder={hasOlder}
-							isLoadingOlder={isLoadingOlder}
-							loadOlder={loadOlder}
-						/>
+				{/* A null value hides both the toggle and the banner — see
+				    code-interpreter.tsx's own doc comment. */}
+				<CodeInterpreterContext.Provider
+					value={
+						showCodeInterpreter
+							? {
+									enabled: codeInterpreterEnabled,
+									onToggle: (next) => chatModeMut.mutate(next),
+									pending: chatModeMut.isPending,
+								}
+							: null
 					}
-					viewportOverlay={
-						<>
-							{conversation.error_message && (
-								<ConversationErrorBox message={conversation.error_message} />
-							)}
-							{sendError && <ConversationErrorBox message={sendError} />}
-							<TailFollowIndicator
-								newBelow={newBelow}
-								setFollowing={setFollowing}
-								jumpToLatest={jumpToLatest}
-								jumpCount={jumpCount}
+				>
+					<Thread
+						messages={messages}
+						isRunning={isRunning}
+						disabled={!canReply}
+						onSend={onNew}
+						onCancel={onCancel}
+						turnAnchor="bottom"
+						environmentReady={environmentReady}
+						pendingLabel={
+							codeInterpreterEnabled && !environmentReady
+								? t("agents.thread.sandboxStarting")
+								: undefined
+						}
+						components={{ ComposerStart: CodeInterpreterToggleInline }}
+						composerBanner={<CodeInterpreterBanner />}
+						viewportHeader={
+							<LoadOlderEvents
+								hasOlder={hasOlder}
+								isLoadingOlder={isLoadingOlder}
+								loadOlder={loadOlder}
 							/>
-						</>
-					}
-				/>
+						}
+						viewportOverlay={
+							<>
+								{conversation.error_message && (
+									<ConversationErrorBox message={conversation.error_message} />
+								)}
+								{sendError && <ConversationErrorBox message={sendError} />}
+								<TailFollowIndicator
+									newBelow={newBelow}
+									setFollowing={setFollowing}
+									jumpToLatest={jumpToLatest}
+									jumpCount={jumpCount}
+								/>
+							</>
+						}
+					/>
+				</CodeInterpreterContext.Provider>
 			</div>
 			{agentBusyDialog}
 		</div>

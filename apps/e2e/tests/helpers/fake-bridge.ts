@@ -79,6 +79,24 @@ export class FakeBridge {
 		eventSource: "user" | "agent" | "system",
 		text: string,
 	): void {
+		this.sendRawEvent(conversationId, projectId, eventType, eventSource, {
+			content: { type: "text", text },
+		});
+	}
+
+	/**
+	 * Streams an event with an arbitrary payload - what the real daemon sends
+	 * for types that are not a plain text chunk (attachment, tool_call,
+	 * tool_call_update, ...). The agent-runner persists and relays whatever the
+	 * bridge writes here, exactly as the real acp-bridge daemon's events are.
+	 */
+	sendRawEvent(
+		conversationId: string,
+		projectId: string,
+		eventType: string,
+		eventSource: "user" | "agent" | "system",
+		payload: Record<string, unknown>,
+	): void {
 		this.socket.send(
 			JSON.stringify({
 				type: "event",
@@ -86,7 +104,7 @@ export class FakeBridge {
 				project_id: projectId,
 				event_type: eventType,
 				event_source: eventSource,
-				payload: { content: { type: "text", text } },
+				payload,
 			}),
 		);
 	}

@@ -2,10 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
 	Activity as ActivityIcon,
+	BookOpen,
 	Bot,
+	Brain,
 	CircleCheck,
 	Code2,
 	ExternalLink,
+	FolderOpen,
 	GitBranch,
 	KeyRound,
 	Plus,
@@ -13,9 +16,10 @@ import {
 	Server,
 	ShieldCheck,
 	Trash2,
+	Upload,
 	Wand2,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	DefaultEnvironmentSelect,
@@ -24,6 +28,7 @@ import {
 import { AvatarUpload } from "@/components/shared/avatar-upload";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -52,6 +57,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	type ACPProvider,
+	AGENT_MEMORY_MAX_LENGTH,
 	type Agent,
 	type AgentMCPServer,
 	type AgentSkill,
@@ -59,25 +65,34 @@ import {
 	addEnvVar,
 	addGlobalEnvVar,
 	addGlobalMCPServer,
+	addGlobalMemory,
 	addGlobalSkill,
 	addMCPServer,
+	addMemory,
 	addSkill,
 	agentEnvVarsQueryOptions,
 	agentMCPServersQueryOptions,
+	agentMemoriesQueryOptions,
 	agentQueryOptions,
 	agentSkillsQueryOptions,
 	type CLIProvider,
 	deleteEnvVar,
 	deleteGlobalEnvVar,
 	deleteGlobalMCPServer,
+	deleteGlobalMemory,
 	deleteGlobalSkill,
 	deleteMCPServer,
+	deleteMemory,
 	deleteSkill,
 	globalAgentEnvVarsQueryOptions,
 	globalAgentMCPServersQueryOptions,
+	globalAgentMemoriesQueryOptions,
 	globalAgentQueryOptions,
 	globalAgentSkillsQueryOptions,
+	importSkillFromGit,
 	llmModelsQueryOptions,
+	type SkillPackage,
+	skillPackagesQueryOptions,
 	systemSkillsQueryOptions,
 	updateAgent,
 	updateGlobalAgent,
@@ -85,6 +100,8 @@ import {
 	updateGlobalSkill,
 	updateMCPServer,
 	updateSkill,
+	uploadSkillFolder,
+	uploadSkillZip,
 	verifyCLILogin,
 } from "@/lib/agent-api";
 import { invalidateAgentDirectory } from "@/lib/agent-directory";
@@ -93,6 +110,7 @@ import {
 	environmentConfigQueryOptions,
 	environmentQueryOptions,
 } from "@/lib/environment-api";
+import { formatDate } from "@/lib/format-date";
 import { notifyError } from "@/lib/notify";
 import { agentAvatar } from "@/lib/provider-logos";
 import { splitShellCommand } from "@/lib/shell-command";
@@ -101,6 +119,7 @@ import { AcpBridgeSetup } from "./acp-bridge-setup";
 import { AcpModelEffortFields } from "./acp-model-effort-fields";
 import { AgentActivityTab } from "./agent-activity-tab";
 import { AgentGlobalRoleTab } from "./agent-global-role-tab";
+import { KnowledgeTab } from "./agent-knowledge-tab";
 
 // Shared between the project agent detail page
 // (routes/.../projects/$projectId/agents/$agentId/index.tsx) and the global
@@ -119,6 +138,8 @@ type Tab =
 	| "overview"
 	| "mcp-servers"
 	| "skills"
+	| "memory"
+	| "knowledge"
 	| "env-vars"
 	| "global-role"
 	| "git"
@@ -181,6 +202,12 @@ function OverviewTab({
 		agent.git_committer_email,
 	);
 	const [dockerEnabled, setDockerEnabled] = useState(agent.docker_enabled);
+	// Chat agents only — the bundled self-verify skill's per-agent switch (see
+	// agentdom.Agent.SelfVerifyEnabled). A response from an older API may omit
+	// the field; the server-side column defaults to true, so treat it that way.
+	const [selfVerifyEnabled, setSelfVerifyEnabled] = useState(
+		agent.self_verify_enabled ?? true,
+	);
 	// Older APIs predate docker_in_sandbox and always allowed it, so only an
 	// explicit false hides the toggle.
 	const { data: deploymentConfig } = useQuery(environmentConfigQueryOptions());
@@ -243,6 +270,7 @@ function OverviewTab({
 	const acpCommandParts = splitShellCommand(acpCommand);
 	const isAcp = agent.agent_type === "acp";
 	const isProviderCli = agent.agent_type === "provider_cli";
+	const isChatAgent = agent.agent_type === "chat";
 	// Mirrors agentsvc.requiresSerialDispatch on the server exactly: an
 	// ACP-type agent (apps/acp-bridge's own session model rejects a second
 	// concurrent turn rather than queueing it) or any agent attached to a
@@ -296,6 +324,8 @@ function OverviewTab({
 					llmApiKey !== "" ||
 					llmBaseUrl !== (agent.llm_base_url ?? "") ||
 					systemPrompt !== agent.system_prompt ||
+					(isChatAgent &&
+						selfVerifyEnabled !== (agent.self_verify_enabled ?? true)) ||
 					committerName !== agent.git_committer_name ||
 					committerEmail !== agent.git_committer_email ||
 					dockerEnabled !== agent.docker_enabled ||
@@ -339,6 +369,9 @@ function OverviewTab({
 								git_committer_name: committerName.trim(),
 								git_committer_email: committerEmail.trim(),
 								docker_enabled: dockerEnabled,
+								...(isChatAgent
+									? { self_verify_enabled: selfVerifyEnabled }
+									: {}),
 								...(projectId
 									? {
 											default_environment_id: defaultEnvironmentId || null,
@@ -541,6 +574,27 @@ function OverviewTab({
 							disabled={!canWrite}
 						/>
 					</div>
+					{/* The self-verify switch belongs to the sandbox a chat agent's
+					    Code Interpreter conversations run in (see agent-runner's
+					    hints.buildGooseHints) — every other agent type already verifies
+					    by running tools as its normal mode of work. */}
+					{isChatAgent && (
+						<div className="flex items-center justify-between gap-3 mt-4">
+							<div>
+								<p className="text-sm font-medium">
+									{t("agents.detail.overview.selfVerifyLabel")}
+								</p>
+								<p className="text-xs text-muted-foreground">
+									{t("agents.detail.overview.selfVerifyHint")}
+								</p>
+							</div>
+							<Switch
+								checked={selfVerifyEnabled}
+								onCheckedChange={setSelfVerifyEnabled}
+								disabled={!canWrite}
+							/>
+						</div>
+					)}
 				</div>
 			)}
 
@@ -1522,6 +1576,282 @@ function AddSkillDialog({
 	);
 }
 
+// skillImportErrorKey maps a catalog import failure to the i18n key that
+// explains it. The API returns a stable code per cause (see api-error.ts), so
+// a user who picked the wrong folder is told exactly what to fix instead of
+// a generic "failed". The union return type keeps the key typed for t().
+type SkillImportErrorKey =
+	| "manifestMissing"
+	| "manifestInvalid"
+	| "tooLarge"
+	| "empty"
+	| "unsupported"
+	| "fetchFailed"
+	| "nameReserved"
+	| "failed";
+
+function skillImportErrorKey(error: unknown): SkillImportErrorKey {
+	switch (getApiErrorCode(error)) {
+		case ApiErrorCode.SkillPackageManifestMissing:
+			return "manifestMissing";
+		case ApiErrorCode.SkillPackageManifestInvalid:
+			return "manifestInvalid";
+		case ApiErrorCode.SkillPackageTooLarge:
+			return "tooLarge";
+		case ApiErrorCode.SkillPackageEmpty:
+			return "empty";
+		case ApiErrorCode.SkillPackageSourceUnsupported:
+			return "unsupported";
+		case ApiErrorCode.SkillPackageFetchFailed:
+			return "fetchFailed";
+		case ApiErrorCode.SkillPackageNameReserved:
+			return "nameReserved";
+		default:
+			return "failed";
+	}
+}
+
+// SkillCatalogUploadDialog imports a multi-file skill into the workspace
+// catalog from either a .zip or a picked directory. Both go to the same
+// endpoint: the zip as "file", the directory as one "files" part per file
+// whose name is the file's path inside the folder.
+function SkillCatalogUploadDialog({
+	open,
+	onOpenChange,
+}: {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const qc = useQueryClient();
+	const zipRef = useRef<HTMLInputElement>(null);
+	const folderRef = useRef<HTMLInputElement>(null);
+	const [picked, setPicked] = useState<
+		{ kind: "zip"; file: File } | { kind: "folder"; files: File[] } | null
+	>(null);
+
+	const uploadMutation = useMutation({
+		meta: { silent: true },
+		mutationFn: () => {
+			if (!picked) throw new Error("nothing picked");
+			return picked.kind === "zip"
+				? uploadSkillZip(picked.file)
+				: uploadSkillFolder(picked.files);
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: skillPackagesQueryOptions().queryKey });
+			onOpenChange(false);
+			setPicked(null);
+		},
+	});
+
+	// webkitdirectory/directory make Chrome and Firefox present a directory
+	// picker and fill each File's webkitRelativePath. React has no prop type
+	// for either, so they are spread from a plain object — spreads skip
+	// excess-property checking.
+	const directoryPicker = { webkitdirectory: "", directory: "" };
+
+	return (
+		<Dialog
+			open={open}
+			onOpenChange={(next) => {
+				onOpenChange(next);
+				if (!next) setPicked(null);
+			}}
+		>
+			<DialogContent className="max-w-md">
+				<DialogHeader>
+					<DialogTitle className="flex items-center gap-2">
+						<Upload className="size-4 text-primary" />
+						{t("agents.detail.skills.uploadDialog.title")}
+					</DialogTitle>
+					<DialogDescription>
+						{t("agents.detail.skills.uploadDialog.description")}
+					</DialogDescription>
+				</DialogHeader>
+				<div className="space-y-3 py-2">
+					<p className="text-xs text-muted-foreground">
+						{t("agents.detail.skills.uploadDialog.hint")}
+					</p>
+					<div className="flex flex-wrap gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => zipRef.current?.click()}
+						>
+							<Upload className="size-3.5 mr-1.5" />
+							{t("agents.detail.skills.uploadDialog.pickZip")}
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => folderRef.current?.click()}
+						>
+							<FolderOpen className="size-3.5 mr-1.5" />
+							{t("agents.detail.skills.uploadDialog.pickFolder")}
+						</Button>
+					</div>
+					<input
+						ref={zipRef}
+						type="file"
+						accept=".zip,application/zip"
+						className="hidden"
+						onChange={(e) => {
+							const file = e.target.files?.[0];
+							if (file) setPicked({ kind: "zip", file });
+							e.target.value = "";
+						}}
+					/>
+					<input
+						ref={folderRef}
+						type="file"
+						multiple
+						className="hidden"
+						{...directoryPicker}
+						onChange={(e) => {
+							const files = Array.from(e.target.files ?? []);
+							if (files.length > 0) setPicked({ kind: "folder", files });
+							e.target.value = "";
+						}}
+					/>
+					{picked && (
+						<p className="text-sm break-all rounded-md border border-border/60 bg-muted/40 px-3 py-2">
+							{picked.kind === "zip"
+								? picked.file.name
+								: t("agents.detail.skills.uploadDialog.folderPicked", {
+										count: picked.files.length,
+									})}
+						</p>
+					)}
+					{uploadMutation.isError && (
+						<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
+							{t(
+								`agents.detail.skills.importErrors.${skillImportErrorKey(uploadMutation.error)}`,
+							)}
+						</p>
+					)}
+				</div>
+				<DialogFooter>
+					<Button variant="outline" onClick={() => onOpenChange(false)}>
+						{t("agents.detail.skills.addDialog.cancel")}
+					</Button>
+					<Button
+						onClick={() => uploadMutation.mutate()}
+						disabled={!picked || uploadMutation.isPending}
+					>
+						{uploadMutation.isPending ? (
+							<Spinner aria-hidden="true" />
+						) : (
+							t("agents.detail.skills.uploadDialog.submit")
+						)}
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+// SkillCatalogGitDialog imports a skill from a public repository: the API
+// downloads the repository's archive at the chosen ref, keeps the files under
+// the given path, and validates SKILL.md at the result's root.
+function SkillCatalogGitDialog({
+	open,
+	onOpenChange,
+}: {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const qc = useQueryClient();
+	const [repositoryUrl, setRepositoryUrl] = useState("");
+	const [path, setPath] = useState("");
+	const [ref, setRef] = useState("");
+
+	const importMutation = useMutation({
+		meta: { silent: true },
+		mutationFn: () =>
+			importSkillFromGit({
+				repository_url: repositoryUrl.trim(),
+				path: path.trim() || undefined,
+				ref: ref.trim() || undefined,
+			}),
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: skillPackagesQueryOptions().queryKey });
+			onOpenChange(false);
+			setRepositoryUrl("");
+			setPath("");
+			setRef("");
+		},
+	});
+
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			<DialogContent className="max-w-md">
+				<DialogHeader>
+					<DialogTitle className="flex items-center gap-2">
+						<GitBranch className="size-4 text-primary" />
+						{t("agents.detail.skills.gitDialog.title")}
+					</DialogTitle>
+					<DialogDescription>
+						{t("agents.detail.skills.gitDialog.description")}
+					</DialogDescription>
+				</DialogHeader>
+				<div className="space-y-4 py-2">
+					<div className="space-y-1.5">
+						<Label>{t("agents.detail.skills.gitDialog.repositoryLabel")}</Label>
+						<Input
+							placeholder="https://github.com/org/skills"
+							value={repositoryUrl}
+							onChange={(e) => setRepositoryUrl(e.target.value)}
+						/>
+					</div>
+					<div className="space-y-1.5">
+						<Label>{t("agents.detail.skills.gitDialog.pathLabel")}</Label>
+						<Input
+							placeholder="skills/pdf-report"
+							value={path}
+							onChange={(e) => setPath(e.target.value)}
+						/>
+					</div>
+					<div className="space-y-1.5">
+						<Label>{t("agents.detail.skills.gitDialog.refLabel")}</Label>
+						<Input
+							placeholder="main"
+							value={ref}
+							onChange={(e) => setRef(e.target.value)}
+						/>
+					</div>
+					<p className="text-xs text-muted-foreground">
+						{t("agents.detail.skills.gitDialog.hint")}
+					</p>
+					{importMutation.isError && (
+						<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
+							{t(
+								`agents.detail.skills.importErrors.${skillImportErrorKey(importMutation.error)}`,
+							)}
+						</p>
+					)}
+				</div>
+				<DialogFooter>
+					<Button variant="outline" onClick={() => onOpenChange(false)}>
+						{t("agents.detail.skills.addDialog.cancel")}
+					</Button>
+					<Button
+						onClick={() => importMutation.mutate()}
+						disabled={!repositoryUrl.trim() || importMutation.isPending}
+					>
+						{importMutation.isPending ? (
+							<Spinner aria-hidden="true" />
+						) : (
+							t("agents.detail.skills.gitDialog.submit")
+						)}
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
 function SkillsTab({
 	projectId,
 	agentId,
@@ -1543,7 +1873,12 @@ function SkillsTab({
 	const { data: systemSkills = [] } = useQuery(
 		systemSkillsQueryOptions(agentType),
 	);
+	// The workspace catalog is shared by every agent, so its query is keyed
+	// without one — see skillPackagesQueryOptions.
+	const { data: packages = [] } = useQuery(skillPackagesQueryOptions());
 	const [addOpen, setAddOpen] = useState(false);
+	const [uploadOpen, setUploadOpen] = useState(false);
+	const [gitOpen, setGitOpen] = useState(false);
 
 	const skillsKey = (
 		projectId
@@ -1575,17 +1910,67 @@ function SkillsTab({
 		},
 	});
 
+	// attachedByPackage answers the catalog checkbox: which agent_skills row,
+	// if any, attaches this package to this agent. A row is the same record an
+	// inline skill uses — attaching from the catalog just also stamps its
+	// package_id, which is what makes the package's files reach the sandbox.
+	const attachedByPackage = new Map<string, AgentSkill>();
+	for (const s of skills) {
+		if (s.package_id) attachedByPackage.set(s.package_id, s);
+	}
+
+	// catalogMutation attaches (POST with package_id) or detaches (DELETE of
+	// the row that attached it), whichever the current state calls for, so the
+	// checkbox is the only control the catalog needs.
+	const catalogMutation = useMutation({
+		meta: { success: "updated", subject: "skill" },
+		mutationFn: async (pkg: SkillPackage) => {
+			const attached = attachedByPackage.get(pkg.id);
+			if (attached) {
+				await (projectId
+					? deleteSkill(projectId, agentId, attached.id)
+					: deleteGlobalSkill(agentId, attached.id));
+				return;
+			}
+			await (projectId
+				? addSkill(projectId, agentId, { package_id: pkg.id })
+				: addGlobalSkill(agentId, { package_id: pkg.id }));
+		},
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: skillsKey });
+			qc.invalidateQueries({ queryKey: skillPackagesQueryOptions().queryKey });
+		},
+	});
+
 	return (
 		<div className="space-y-4">
-			<div className="flex items-center justify-between">
+			<div className="flex flex-wrap items-center justify-between gap-2">
 				<p className="text-sm text-muted-foreground">
 					{t("agents.detail.skills.skillCount", { count: skills.length })}
 				</p>
 				{canWrite && (
-					<Button size="sm" onClick={() => setAddOpen(true)}>
-						<Plus className="size-4 mr-1.5" />
-						{t("agents.detail.skills.addSkill")}
-					</Button>
+					<div className="flex flex-wrap items-center gap-2">
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => setUploadOpen(true)}
+						>
+							<Upload className="size-4 mr-1.5" />
+							{t("agents.detail.skills.upload")}
+						</Button>
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => setGitOpen(true)}
+						>
+							<GitBranch className="size-4 mr-1.5" />
+							{t("agents.detail.skills.importGit")}
+						</Button>
+						<Button size="sm" onClick={() => setAddOpen(true)}>
+							<Plus className="size-4 mr-1.5" />
+							{t("agents.detail.skills.addSkill")}
+						</Button>
+					</div>
 				)}
 			</div>
 
@@ -1646,6 +2031,73 @@ function SkillsTab({
 				</div>
 			)}
 
+			{/* Workspace skill catalog — multi-file skills (scripts, templates,
+			    assets) attach and detach by checkbox, the same way any other
+			    skill's toggle works. */}
+			<div className="space-y-2">
+				<div>
+					<p className="text-sm font-medium">
+						{t("agents.detail.skills.catalog.title")}
+					</p>
+					<p className="text-xs text-muted-foreground">
+						{t("agents.detail.skills.catalog.description")}
+					</p>
+				</div>
+				{packages.length === 0 ? (
+					<p className="text-xs text-muted-foreground py-2">
+						{t("agents.detail.skills.catalog.empty")}
+					</p>
+				) : (
+					packages.map((pkg) => {
+						const attached = attachedByPackage.get(pkg.id);
+						return (
+							<label
+								key={pkg.id}
+								className="flex items-start gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 cursor-pointer"
+							>
+								<Checkbox
+									checked={Boolean(attached)}
+									className="mt-0.5"
+									disabled={!canWrite || catalogMutation.isPending}
+									onCheckedChange={() =>
+										canWrite && catalogMutation.mutate(pkg)
+									}
+								/>
+								<div className="min-w-0 flex-1 space-y-1">
+									<div className="flex flex-wrap items-center gap-2">
+										<span className="text-sm font-medium truncate">
+											{pkg.name}
+										</span>
+										<Badge variant="secondary" className="text-[10px]">
+											v{pkg.version}
+										</Badge>
+										<Badge variant="outline" className="text-[10px]">
+											{t(`agents.detail.skills.catalog.source.${pkg.source}`)}
+										</Badge>
+									</div>
+									{pkg.description && (
+										<p className="text-xs text-muted-foreground line-clamp-2">
+											{pkg.description}
+										</p>
+									)}
+									<p className="text-[11px] text-muted-foreground/80">
+										{t("agents.detail.skills.catalog.meta", {
+											count: pkg.file_count,
+											date: formatDate(pkg.updated_at),
+										})}
+									</p>
+									{agentType === "chat" && pkg.file_count > 1 && (
+										<p className="text-[11px] text-amber-600 dark:text-amber-500">
+											{t("agents.detail.skills.catalog.chatLimit")}
+										</p>
+									)}
+								</div>
+							</label>
+						);
+					})
+				)}
+			</div>
+
 			{systemSkills.length > 0 && (
 				<div className="space-y-2">
 					<div>
@@ -1668,6 +2120,233 @@ function SkillsTab({
 			)}
 
 			<AddSkillDialog
+				projectId={projectId}
+				agentId={agentId}
+				open={addOpen}
+				onOpenChange={setAddOpen}
+			/>
+			<SkillCatalogUploadDialog
+				open={uploadOpen}
+				onOpenChange={setUploadOpen}
+			/>
+			<SkillCatalogGitDialog open={gitOpen} onOpenChange={setGitOpen} />
+		</div>
+	);
+}
+
+// ── Memory Tab ───────────────────────────────────────────────────────────────
+
+function AddMemoryDialog({
+	projectId,
+	agentId,
+	open,
+	onOpenChange,
+}: {
+	projectId?: string;
+	agentId: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const qc = useQueryClient();
+	const [content, setContent] = useState("");
+
+	const memoriesKey = (
+		projectId
+			? agentMemoriesQueryOptions(projectId, agentId)
+			: globalAgentMemoriesQueryOptions(agentId)
+	).queryKey;
+
+	const trimmed = content.trim();
+	const tooLong = trimmed.length > AGENT_MEMORY_MAX_LENGTH;
+
+	const addMutation = useMutation({
+		meta: { success: "added", subject: "memory" },
+		mutationFn: () =>
+			projectId
+				? addMemory(projectId, agentId, { content: trimmed })
+				: addGlobalMemory(agentId, { content: trimmed }),
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: memoriesKey });
+			onOpenChange(false);
+			setContent("");
+		},
+	});
+
+	const addErrorMessage = addMutation.isError
+		? (() => {
+				switch (getApiErrorCode(addMutation.error)) {
+					case ApiErrorCode.AgentMemoryContentInvalid:
+						return t("agents.detail.memory.addDialog.contentInvalid", {
+							max: AGENT_MEMORY_MAX_LENGTH,
+						});
+					default:
+						return t("agents.detail.memory.addDialog.saveFailed");
+				}
+			})()
+		: null;
+
+	return (
+		<Dialog open={open} onOpenChange={onOpenChange}>
+			<DialogContent className="max-w-lg">
+				<DialogHeader>
+					<DialogTitle className="flex items-center gap-2">
+						<Brain className="size-4 text-primary" />
+						{t("agents.detail.memory.addDialog.title")}
+					</DialogTitle>
+					<DialogDescription>
+						{t("agents.detail.memory.addDialog.description")}
+					</DialogDescription>
+				</DialogHeader>
+				<div className="space-y-4 py-2">
+					<div className="space-y-1.5">
+						<Label>{t("agents.detail.memory.addDialog.contentLabel")}</Label>
+						<Textarea
+							rows={6}
+							maxLength={AGENT_MEMORY_MAX_LENGTH}
+							placeholder={t(
+								"agents.detail.memory.addDialog.contentPlaceholder",
+							)}
+							value={content}
+							onChange={(e) => setContent(e.target.value)}
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("agents.detail.memory.addDialog.contentHint", {
+								max: AGENT_MEMORY_MAX_LENGTH,
+							})}
+						</p>
+					</div>
+					{addErrorMessage && (
+						<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
+							{addErrorMessage}
+						</p>
+					)}
+				</div>
+				<DialogFooter>
+					<Button variant="outline" onClick={() => onOpenChange(false)}>
+						{t("agents.detail.memory.addDialog.cancel")}
+					</Button>
+					<Button
+						onClick={() => addMutation.mutate()}
+						disabled={!trimmed || tooLong || addMutation.isPending}
+					>
+						{addMutation.isPending ? (
+							<Spinner aria-hidden="true" />
+						) : (
+							t("agents.detail.memory.addDialog.save")
+						)}
+					</Button>
+				</DialogFooter>
+			</DialogContent>
+		</Dialog>
+	);
+}
+
+function MemoryTab({
+	projectId,
+	agentId,
+	canWrite,
+}: {
+	projectId?: string;
+	agentId: string;
+	canWrite: boolean;
+}) {
+	const { t } = useTranslation("projects");
+	const qc = useQueryClient();
+	const memoriesQuery = projectId
+		? agentMemoriesQueryOptions(projectId, agentId)
+		: globalAgentMemoriesQueryOptions(agentId);
+	const { data: memories = [] } = useQuery(memoriesQuery);
+	const [addOpen, setAddOpen] = useState(false);
+
+	const deleteMutation = useMutation({
+		meta: { success: "removed", subject: "memory" },
+		mutationFn: (id: string) =>
+			projectId
+				? deleteMemory(projectId, agentId, id)
+				: deleteGlobalMemory(agentId, id),
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: memoriesQuery.queryKey });
+		},
+	});
+
+	return (
+		<div className="space-y-4">
+			<div className="flex items-start justify-between gap-4">
+				<div className="space-y-1">
+					<p className="text-sm font-medium">
+						{t("agents.detail.memory.count", { count: memories.length })}
+					</p>
+					<p className="text-sm text-muted-foreground">
+						{t("agents.detail.memory.description")}
+					</p>
+					<p className="text-xs text-muted-foreground">
+						{projectId
+							? t("agents.detail.memory.projectScopeHint")
+							: t("agents.detail.memory.globalScopeHint")}
+					</p>
+				</div>
+				{canWrite && (
+					<Button size="sm" onClick={() => setAddOpen(true)}>
+						<Plus className="size-4 mr-1.5" />
+						{t("agents.detail.memory.addMemory")}
+					</Button>
+				)}
+			</div>
+
+			{memories.length === 0 ? (
+				<div className="flex flex-col items-center justify-center gap-3 py-14 rounded-xl border border-dashed border-border">
+					<Brain className="size-8 text-muted-foreground/40" />
+					<p className="text-sm font-medium">
+						{t("agents.detail.memory.empty.title")}
+					</p>
+					<p className="max-w-sm text-center text-sm text-muted-foreground">
+						{t("agents.detail.memory.empty.description")}
+					</p>
+				</div>
+			) : (
+				<div className="space-y-2">
+					{memories.map((m) => (
+						<div
+							key={m.id}
+							className="flex items-start justify-between gap-3 rounded-lg border border-border/60 bg-card px-4 py-3"
+						>
+							<div className="flex items-start gap-3 min-w-0">
+								<Brain className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+								<div className="min-w-0 space-y-1">
+									<p className="text-sm whitespace-pre-wrap break-words">
+										{m.content}
+									</p>
+									<p className="text-xs text-muted-foreground">
+										{t("agents.detail.memory.added", {
+											date: formatDate(m.created_at),
+										})}
+										{m.last_used_at
+											? ` · ${t("agents.detail.memory.lastUsed", {
+													date: formatDate(m.last_used_at),
+												})}`
+											: ""}
+									</p>
+								</div>
+							</div>
+							{canWrite && (
+								<Button
+									variant="ghost"
+									size="icon"
+									title={t("agents.detail.memory.forget")}
+									className="size-7 shrink-0 text-muted-foreground hover:text-destructive"
+									onClick={() => deleteMutation.mutate(m.id)}
+									disabled={deleteMutation.isPending}
+								>
+									<Trash2 className="size-3.5" />
+								</Button>
+							)}
+						</div>
+					))}
+				</div>
+			)}
+
+			<AddMemoryDialog
 				projectId={projectId}
 				agentId={agentId}
 				open={addOpen}
@@ -1914,6 +2593,12 @@ const TABS = [
 		icon: Server,
 	},
 	{ id: "skills", labelKey: "agents.detail.tabs.skills", icon: Wand2 },
+	{ id: "memory", labelKey: "agents.detail.tabs.memory", icon: Brain },
+	{
+		id: "knowledge",
+		labelKey: "agents.detail.tabs.knowledge",
+		icon: BookOpen,
+	},
 	{
 		id: "env-vars",
 		labelKey: "agents.detail.tabs.envVars",
@@ -1997,14 +2682,21 @@ export function AgentDetailView({
 	// ACP agents run entirely in the user's own local environment (see the
 	// Local Bridge panel on the Overview tab) — Paca never forwards tools,
 	// MCP servers, skills, or environment variables into that local process,
-	// so none of those tabs apply. A global agent's activity is inherently
+	// and its knowledge bases are only searched by Paca's own chat loop, so
+	// none of those tabs apply. A global agent's activity is inherently
 	// project-shaped (task/doc activity within one project) and it may be
 	// invited into many projects or none, so Activity has no single feed to
 	// show and is hidden entirely at global scope. Computed here (before the
 	// !agent early return below) so both the correction effect and the render
 	// below share one definition — agent?.agent_type is undefined pre-load,
 	// which simply leaves the ACP-only filter a no-op until agent arrives.
-	const acpHiddenTabs: Tab[] = ["mcp-servers", "skills", "env-vars"];
+	const acpHiddenTabs: Tab[] = [
+		"mcp-servers",
+		"skills",
+		"memory",
+		"knowledge",
+		"env-vars",
+	];
 	// A provider_cli agent's skills are synced into its underlying CLI's own
 	// config (see internal/executor/providercli on the agent-runner side) —
 	// shipped for Claude Code only, since Codex/Cursor/Gemini CLI's native
@@ -2169,6 +2861,24 @@ export function AgentDetailView({
 							projectId={projectId}
 							agentId={agentId}
 							agentType={agent.agent_type}
+							canWrite={canWrite}
+						/>
+					)}
+				</TabsContent>
+				<TabsContent value="memory" className="flex-1 overflow-auto p-6">
+					{agent.agent_type !== "acp" && (
+						<MemoryTab
+							projectId={projectId}
+							agentId={agentId}
+							canWrite={canWrite}
+						/>
+					)}
+				</TabsContent>
+				<TabsContent value="knowledge" className="flex-1 overflow-auto p-6">
+					{agent.agent_type !== "acp" && (
+						<KnowledgeTab
+							projectId={projectId}
+							agentId={agentId}
 							canWrite={canWrite}
 						/>
 					)}

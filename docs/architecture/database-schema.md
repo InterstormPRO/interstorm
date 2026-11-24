@@ -29,6 +29,8 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000065_drop_project_is_public.sql` | Drops `projects.is_public`. There is no public mode: every project route needs a signed-in caller whose roles allow the action, so the flag (which only let anonymous visitors in) and its data are removed. |
 
 | `000066_unified_accounts.sql` | Introduces `accounts` (one row per user, agent or service account) as the single home for identity, name, avatar and soft-delete; `users` and `agents` become extension tables keyed by the account id; `role_attachments`, `project_members`, `api_keys` and the audit columns reference `accounts`; the duplicated and legacy columns are dropped. See [Accounts model](#accounts-model). |
+| `000096_skill_packages.sql` | Multi-file skills. Adds the workspace catalog `skill_packages` (name, version, provenance `builtin`/`uploaded`/`git`, source URL/ref/path) and `skill_package_files` (one BYTEA row per file with its Unix mode), plus a nullable `agent_skills.package_id` (`ON DELETE SET NULL`) so an agent still attaches a skill with an ordinary `agent_skills` row. See [AI agent schema](../ai-agent/database-schema.md#skill_packages--skill_package_files-000096). |
+| `000101_conversation_attachments.sql` | Artifacts in chat. Adds `conversation_attachments` — the files an agent produced for a conversation — as a join table to the shared `files` registry, with a unique `(conversation_id, file_id)`. See [AI agent schema](../ai-agent/database-schema.md#conversation_attachments-000101). |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -548,9 +550,10 @@ Table agent_skills {
   id uuid [primary key]
   agent_id uuid [not null, ref: > agents.id]
   skill_name varchar [not null]
-  skill_source varchar [not null, note: 'inline | marketplace | github_url']
+  skill_source varchar [not null, note: 'inline | marketplace | github_url | uploaded | git']
   skill_content text [not null, default: '']
   source_url varchar [null]
+  package_id uuid [null, ref: > skill_packages.id, note: 'Set when attached from the workspace catalog. ON DELETE SET NULL.']
   triggers jsonb [not null, default: '[]']
   is_enabled boolean [not null, default: true]
   created_at timestamp
@@ -558,6 +561,36 @@ Table agent_skills {
 
   indexes {
     (agent_id, skill_name) [unique]
+    (package_id)
+  }
+}
+
+// Workspace skill catalog (000096): a skill is a directory — SKILL.md plus
+// whatever it needs beside it — browsable before any agent is involved.
+Table skill_packages {
+  id uuid [primary key]
+  name varchar(64) [not null, unique]
+  description text [not null, default: '']
+  version varchar(32) [not null, default: '1.0.0']
+  source varchar(16) [not null, note: 'builtin | uploaded | git']
+  source_url varchar(512) [null]
+  source_ref varchar(128) [null]
+  source_path varchar(512) [null]
+  created_by uuid [null, ref: > users.id]
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+}
+
+Table skill_package_files {
+  id uuid [primary key]
+  package_id uuid [not null, ref: > skill_packages.id, note: 'ON DELETE CASCADE']
+  path varchar(512) [not null, note: 'Relative to the skill root, slash-separated.']
+  content bytea [not null]
+  mode integer [not null, default: 420, note: '0644, or 0755 for an executable script.']
+  created_at timestamp [not null]
+
+  indexes {
+    (package_id, path) [unique]
   }
 }
 
@@ -619,6 +652,23 @@ Table agent_conversation_events {
 
   indexes {
     (conversation_id, event_index) [unique]
+  }
+}
+
+// The files an agent left in a conversation (000101). A join table to the
+// shared files registry rather than a column on files: one file may also be
+// a task attachment, and the conversation side carries its own audit columns.
+Table conversation_attachments {
+  id uuid [primary key]
+  conversation_id uuid [not null, ref: > agent_conversations.id, note: 'ON DELETE CASCADE']
+  file_id uuid [not null, ref: > files.id, note: 'ON DELETE CASCADE']
+  created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL']
+  created_at timestamp [not null]
+
+  indexes {
+    (conversation_id, file_id) [unique]
+    (conversation_id, created_at, id)
+    (file_id)
   }
 }
 ```

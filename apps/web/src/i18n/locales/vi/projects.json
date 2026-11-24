@@ -214,6 +214,30 @@
 		}
 	},
 	"agents": {
+		"artifacts": {
+			"diagramLabel": "Sơ đồ",
+			"diagramError": "Không thể hiển thị sơ đồ. Đang hiển thị mã nguồn.",
+			"rendering": "Đang hiển thị sơ đồ…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "Xem trước HTML",
+			"preview": "Xem trước",
+			"download": "Tải xuống",
+			"attachmentsTitle_one": "Tệp đính kèm",
+			"attachmentsTitle_other": "Tệp đính kèm",
+			"imageAlt": "{{name}}",
+			"loading": "Đang tải…",
+			"loadError": "Không thể tải tệp.",
+			"kind": {
+				"image": "Hình ảnh",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "Văn bản",
+				"json": "JSON",
+				"office": "Tài liệu Office",
+				"file": "Tệp"
+			}
+		},
 		"createDialog": {
 			"title": "Tạo AI Agent",
 			"step1Description": "Thiết lập danh tính của agent",
@@ -234,6 +258,9 @@
 			"agentTypeACPHint": "Ủy quyền cho một CLI lập trình mà bạn tự chạy — Claude Code, Codex, Gemini CLI hoặc máy chủ ACP tùy chỉnh.",
 			"agentTypeProviderCLI": "CLI nhà cung cấp",
 			"agentTypeProviderCLIHint": "Chạy Claude Code, Codex, Cursor hoặc Gemini CLI trong một môi trường tĩnh do Paca lưu trữ, được điều khiển theo cách giống như một agent LLM.",
+			"agentTypeChat": "Agent trò chuyện nhanh",
+			"agentTypeChatHint": "Trả lời trong vòng lặp trò chuyện tích hợp bằng khóa mô hình, công cụ MCP và skill của bạn — không cần sandbox hay CLI cục bộ nên phản hồi bắt đầu ngay.",
+			"chatTypeNotice": "Agent trò chuyện: mỗi lượt chạy trực tiếp trong backend của Paca với mô hình, máy chủ MCP và skill của bạn. Không gắn môi trường hay Docker, và không truy cập được tệp trong lượt chạy.",
 			"agentTypeProviderCLIGlobalDisabledHint": "Chỉ khả dụng cho agent thuộc dự án. Hãy tạo agent này từ trang Agents của một dự án.",
 			"modelSection": "Mô hình",
 			"providerLabel": "Nhà cung cấp",
@@ -363,6 +390,8 @@
 				"overview": "Tổng quan",
 				"mcpServers": "Máy chủ MCP",
 				"skills": "Skill",
+				"memory": "Bộ nhớ",
+				"knowledge": "Tri thức",
 				"envVars": "Môi trường",
 				"globalRole": "Vai trò toàn cục",
 				"activity": "Hoạt động",
@@ -408,6 +437,8 @@
 				"customOption": "Tùy chỉnh…",
 				"apiKeyUpdateLabel": "Cập nhật khóa API",
 				"apiKeyUpdateHint": "(để trống để giữ khóa hiện tại)",
+				"selfVerifyLabel": "Tự kiểm chứng",
+				"selfVerifyHint": "Trong sandbox, agent kiểm tra câu trả lời bằng cách chạy thật trước khi trả lời. Chỉ tắt với những agent không cần kiểm chứng câu trả lời.",
 				"baseUrlLabel": "URL cơ sở",
 				"gitCommitterIdentity": "Danh tính committer Git",
 				"gitCommitterHint": "Tên và email dùng cho các commit do agent này thực hiện.",
@@ -539,7 +570,123 @@
 				"system": {
 					"title": "Kỹ năng hệ thống",
 					"description": "Được đóng gói cùng Paca và có sẵn cho mọi agent. Không thể chỉnh sửa."
+				},
+				"upload": "Tải kỹ năng lên",
+				"importGit": "Từ Git",
+				"catalog": {
+					"title": "Danh mục kỹ năng",
+					"description": "Kỹ năng của không gian làm việc, gồm hướng dẫn cùng script, mẫu và tệp đi kèm. Đánh dấu để gắn vào tác nhân này.",
+					"empty": "Danh mục còn trống. Hãy tải lên .zip hoặc nhập một kỹ năng từ Git.",
+					"meta_one": "{{count}} tệp · cập nhật {{date}}",
+					"meta_other": "{{count}} tệp · cập nhật {{date}}",
+					"source": {
+						"builtin": "Tích hợp",
+						"uploaded": "Đã tải lên",
+						"git": "Git"
+					},
+					"chatLimit": "Tác nhân trò chuyện chỉ nhận hướng dẫn — tệp của kỹ năng này không thể mở hoặc chạy nếu không có sandbox."
+				},
+				"uploadDialog": {
+					"title": "Tải kỹ năng lên",
+					"description": "Kỹ năng là một thư mục chứa SKILL.md (hướng dẫn) cùng script, mẫu hoặc tệp tham chiếu.",
+					"hint": "Tải lên .zip có SKILL.md ở thư mục gốc hoặc chọn thư mục kỹ năng. Tải lại kỹ năng cùng tên sẽ thay thế kỹ năng cũ.",
+					"pickZip": "Chọn .zip",
+					"pickFolder": "Chọn thư mục",
+					"folderPicked_one": "Đã chọn {{count}} tệp",
+					"folderPicked_other": "Đã chọn {{count}} tệp",
+					"submit": "Tải lên"
+				},
+				"gitDialog": {
+					"title": "Nhập kỹ năng từ Git",
+					"description": "Cài kỹ năng trực tiếp từ kho lưu trữ công khai.",
+					"repositoryLabel": "URL kho lưu trữ",
+					"pathLabel": "Đường dẫn trong kho",
+					"refLabel": "Nhánh, thẻ hoặc commit",
+					"hint": "Hỗ trợ GitHub, GitLab, Bitbucket và Codeberg qua HTTPS. Để trống đường dẫn nếu SKILL.md nằm ở gốc kho; nhập lại sẽ thay thế kỹ năng cùng tên.",
+					"submit": "Nhập"
+				},
+				"importErrors": {
+					"manifestMissing": "Không tìm thấy SKILL.md. Đặt tệp kê khai ở gốc kỹ năng rồi thử lại.",
+					"manifestInvalid": "SKILL.md không hợp lệ: cần frontmatter YAML có name và description.",
+					"tooLarge": "Kỹ năng quá lớn. Giới hạn là 8 MiB mỗi tệp và 32 MiB mỗi kỹ năng.",
+					"empty": "Không có gì để nhập: tệp tải lên hoặc đường dẫn đã chọn không có tệp.",
+					"unsupported": "Không đọc được nguồn này. Hãy tải lên .zip hoặc thư mục, hoặc dùng kho https:// của GitHub, GitLab, Bitbucket hoặc Codeberg.",
+					"fetchFailed": "Không tải được kho lưu trữ. Kiểm tra URL, nhánh và việc kho có công khai hay không.",
+					"nameReserved": "Tên trong tệp kê khai được dành cho cấu trúc nội bộ của Paca. Đổi tên kỹ năng rồi thử lại.",
+					"failed": "Nhập thất bại. Vui lòng thử lại."
 				}
+			},
+			"memory": {
+				"description": "Những sự thật agent này ghi nhớ. Những điều liên quan nhất tới tin nhắn của bạn được thêm vào prompt của mỗi câu trả lời.",
+				"projectScopeHint": "Chỉ hiển thị những ký ức học được trong dự án này — đúng tập mà agent gợi lại ở đây.",
+				"globalScopeHint": "Đây là những ký ức agent gợi lại trong các cuộc trò chuyện không thuộc dự án nào.",
+				"count_one": "{{count}} ký ức",
+				"count_other": "{{count}} ký ức",
+				"addMemory": "Thêm ký ức",
+				"added": "Đã thêm {{date}}",
+				"lastUsed": "Dùng lần cuối {{date}}",
+				"forget": "Quên",
+				"empty": {
+					"title": "Chưa ghi nhớ gì",
+					"description": "Agent tự lưu ký ức bằng công cụ memory_save. Bạn cũng có thể viết một ký ức ở đây."
+				},
+				"addDialog": {
+					"title": "Thêm một ký ức",
+					"description": "Một sự thật agent nên mang theo vào các cuộc trò chuyện sau này. Nó được thêm như kiến thức nền, không phải chỉ dẫn thường trực.",
+					"contentLabel": "Ký ức",
+					"contentPlaceholder": "Triển khai lên staging diễn ra vào thứ Sáu…",
+					"contentHint": "Tối đa {{max}} ký tự.",
+					"cancel": "Hủy",
+					"save": "Lưu ký ức",
+					"contentInvalid": "Ký ức không được để trống và tối đa {{max}} ký tự.",
+					"saveFailed": "Không thể lưu ký ức. Vui lòng thử lại."
+				}
+			},
+			"knowledge": {
+				"title": "Tri thức và dữ liệu",
+				"description": "Những cơ sở tri thức mà agent này được phép tìm kiếm. Một cơ sở chứa tài liệu đã tải lên, được Paca chia thành các đoạn và tìm lại theo ý nghĩa.",
+				"manage": "Quản lý cơ sở tri thức",
+				"loading": "Đang tải cơ sở tri thức…",
+				"loadFailed": "Không tải được cơ sở tri thức. Vui lòng thử lại.",
+				"empty": {
+					"title": "Chưa có cơ sở tri thức nào",
+					"description": "Quản trị viên không gian làm việc tải tài liệu lên trong Cài đặt → Cơ sở tri thức. Khi đã có cơ sở, bạn có thể liên kết nó ở đây."
+				},
+				"counts_one": "{{count}} tài liệu · {{chunks}} đoạn",
+				"counts_other": "{{count}} tài liệu · {{chunks}} đoạn",
+				"bindingNote": "Agent chỉ tìm kiếm trong những cơ sở đã liên kết với nó. Ở chế độ tự động, Paca thêm những đoạn liên quan nhất vào prompt; agent cũng có thể tự tìm bằng công cụ rag_search.",
+				"saveFailed": "Không lưu được liên kết. Vui lòng thử lại."
+			},
+			"databases": {
+				"title": "Cơ sở dữ liệu",
+				"description": "Các kết nối chỉ đọc mà agent này có thể truy vấn. Agent có thể liệt kê bảng, xem cột của một bảng và chạy một câu SELECT mỗi lần.",
+				"manage": "Quản lý kết nối",
+				"loading": "Đang tải kết nối…",
+				"loadFailed": "Không tải được danh sách kết nối. Vui lòng thử lại.",
+				"empty": {
+					"title": "Chưa có kết nối cơ sở dữ liệu",
+					"description": "Quản trị viên workspace thêm chúng trong Cài đặt → Cơ sở dữ liệu. Khi đã có, bạn có thể liên kết tại đây."
+				},
+				"saveFailed": "Không lưu được liên kết. Vui lòng thử lại.",
+				"bindingNote": "Agent chỉ truy cập được những kết nối đã liên kết với nó. Mọi thứ nó đọc đều đi qua lớp bảo vệ chỉ đọc: một câu lệnh, và chỉ SELECT, SHOW hoặc EXPLAIN.",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "Bản công bố 1C",
+				"description": "Bản công bố 1C mà agent này chỉ được đọc. Agent lấy danh sách thực thể từ metadata và đọc từng trang dòng.",
+				"manage": "Quản lý kết nối 1C",
+				"loading": "Đang tải bản công bố 1C…",
+				"loadFailed": "Không tải được bản công bố 1C. Hãy thử lại.",
+				"empty": {
+					"title": "Chưa có bản công bố 1C nào",
+					"description": "Quản trị viên không gian làm việc thêm chúng trong Cài đặt → Cơ sở dữ liệu. Khi đã có, bạn có thể gắn tại đây."
+				},
+				"saveFailed": "Không lưu được việc gắn. Hãy thử lại.",
+				"bindingNote": "Agent chỉ truy cập các bản công bố được gắn. Connector chỉ gửi yêu cầu GET OData nên không thể ghi gì vào 1C."
 			},
 			"activity": {
 				"commented": "đã bình luận",
@@ -675,6 +822,10 @@
 			"assistantWorkingAriaLabel": "Agent đang xử lý",
 			"environmentInitializing": "Đang thiết lập môi trường…",
 			"thinking": "Đang suy nghĩ…",
+			"codeInterpreterToggle": "Sandbox",
+			"codeInterpreterHint": "Câu trả lời được thực thi và kiểm chứng bằng mã",
+			"codeInterpreterBanner": "Sandbox: câu trả lời được thực thi và kiểm chứng bằng mã",
+			"sandboxStarting": "Đang khởi động sandbox…",
 			"copy": "Sao chép",
 			"refresh": "Làm mới",
 			"more": "Thêm",
@@ -682,6 +833,8 @@
 			"previous": "Trước",
 			"next": "Tiếp theo",
 			"exportAsMarkdown": "Xuất dưới dạng Markdown",
+			"requestPlan": "Yêu cầu kế hoạch",
+			"requestPlanDirective": "Hãy làm việc theo chế độ kế hoạch: trước tiên nêu kế hoạch từng bước có đánh số, sau đó thực hiện từng bước trong sandbox, kiểm tra kết quả và đính kèm các tệp đã tạo.",
 			"scrollToBottom": "Cuộn xuống cuối",
 			"cancel": "Hủy",
 			"update": "Cập nhật",
@@ -689,6 +842,16 @@
 			"reasoningWithDuration": "Suy luận ({{duration}}s)",
 			"toolCallCount_one": "{{count}} lượt gọi công cụ",
 			"toolCallCount_other": "{{count}} lượt gọi công cụ",
+			"sources": {
+				"title_one": "Nguồn ({{count}})",
+				"title_other": "Nguồn ({{count}})",
+				"citation": "Nguồn {{index}}",
+				"preview": "Xem trước {{name}}",
+				"previewDescription": "{{kb}} · đoạn {{chunk}}",
+				"score": "Độ liên quan {{percent}}%",
+				"openOriginal": "Mở bản gốc",
+				"close": "Đóng"
+			},
 			"usedTool": "Công cụ đã dùng",
 			"cancelledTool": "Công cụ đã hủy",
 			"resultLabel": "Kết quả:",
@@ -2176,12 +2339,25 @@
 		"back": "Quay lại",
 		"title": "Hội thoại",
 		"triggerChat": "Trò chuyện",
+		"sandboxChip": "trong sandbox",
 		"triggerWriteDescription": "Viết mô tả",
 		"triggerTask": "Nhiệm vụ",
 		"triggerAutomation": "Tự động hóa",
 		"usageTitle": "{{tokens}} token · {{cost}}",
 		"prOpened": "PR đã mở",
 		"moreActions": "Thao tác khác",
+		"tabs": {
+			"label": "Danh sách hội thoại",
+			"dialogs": "Hội thoại",
+			"runs": "Lượt chạy"
+		},
+		"dialogs": {
+			"new": "Hội thoại mới",
+			"empty": {
+				"title": "Chưa có hội thoại nào",
+				"description": "Hãy hỏi agent một câu để bắt đầu — mỗi hội thoại sẽ nằm lại trong danh sách này cùng toàn bộ lịch sử."
+			}
+		},
 		"rename": {
 			"menuLabel": "Đổi tên",
 			"dialogTitle": "Đổi tên cuộc trò chuyện",
@@ -2650,6 +2826,9 @@
 				"tokenShownOnceWarning": "Hãy sao chép token này ngay — nó sẽ không hiển thị lại nữa.",
 				"copy": "Sao chép",
 				"copied": "Đã sao chép",
+				"webhookTokenHeaderHint": "Gửi token này trong header X-Webhook-Token khi gọi webhook.",
+				"tokenSavedHint": "Đã lưu token. Vì lý do bảo mật, token đầy đủ chỉ được hiển thị một lần; hãy tạo lại nếu bạn không còn bản sao.",
+				"loadingToken": "Đang tải token đã lưu…",
 				"noTokenYet": "Chưa có token nào được tạo",
 				"fieldLabel": "Trường theo dõi",
 				"fieldPlaceholder": "Chọn một trường…",

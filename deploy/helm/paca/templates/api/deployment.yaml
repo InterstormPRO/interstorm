@@ -49,6 +49,18 @@ spec:
                 secretKeyRef:
                   name: {{ include "paca.secretName" . }}
                   key: REDIS_URL
+            {{- if .Values.knowledgeBase.appDsn }}
+            - name: KB_APP_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_APP_DSN
+            - name: KB_READER_DSN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_READER_DSN
+            {{- end }}
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:

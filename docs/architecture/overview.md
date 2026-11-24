@@ -14,6 +14,7 @@ Paca is a single open-source monorepo with a small set of clearly separated runt
 ## Platform Dependencies
 
 - PostgreSQL stores core transactional product data. See [database-schema.md](database-schema.md) for the full schema.
+- A separate PostgreSQL instance with `pgvector` stores knowledge-base documents, chunks and embeddings, behind a read-only role for search; see [knowledge-base.md](knowledge-base.md).
 - Valkey carries cache, short-lived coordination state, and asynchronous event streams between backend runtimes.
 
 ## Interaction Model

@@ -169,6 +169,15 @@ const (
 	// view changes (drag-and-drop reorder), so other clients re-sort too.
 	TopicViewTaskMoved = "view.task_moved"
 
+	// --- Meeting events ------------------------------------------------------
+	TopicMeetingCreated          = "meeting.created"
+	TopicMeetingUpdated          = "meeting.updated"
+	TopicMeetingEnded            = "meeting.ended"
+	TopicMeetingRecording        = "meeting.recording.status"
+	TopicMeetingTranscriptReady  = "meeting.transcript.ready"
+	TopicMeetingProtocolAttached = "meeting.protocol.attached"
+	TopicMeetingInviteResponse   = "meeting.invite.response"
+
 	// --- Notification events ------------------------------------------------
 	// TopicNotificationCreated is published to ChannelRealtime when a new
 	// notification is created.  The payload includes recipient_account_id so the

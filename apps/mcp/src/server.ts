@@ -10,6 +10,10 @@ import {
 	PacaAPIConversationClient,
 	PacaAPIDocClient,
 	PacaAPIExtendedClient,
+	PacaAPIMemoryClient,
+	PacaAPIOnecClient,
+	PacaAPIRAGClient,
+	PacaAPISQLClient,
 	PacaAPITaskExtendedClient,
 	PacaAPIViewsClient,
 } from "./api/index.js";
@@ -44,6 +48,10 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 	const automationClient = new PacaAPIAutomationClient(config);
 	const conversationClient = new PacaAPIConversationClient(config);
 	const annotationClient = new PacaAPIAnnotationClient(config);
+	const memoryClient = new PacaAPIMemoryClient(config);
+	const ragClient = new PacaAPIRAGClient(config);
+	const sqlClient = new PacaAPISQLClient(config);
+	const onecClient = new PacaAPIOnecClient(config);
 
 	// Load plugin MCP modules from the Paca API.
 	// Failures for individual plugins are logged and skipped.
@@ -58,6 +66,10 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 		automationClient,
 		conversationClient,
 		annotationClient,
+		memoryClient,
+		ragClient,
+		sqlClient,
+		onecClient,
 	};
 
 	const server = new Server(

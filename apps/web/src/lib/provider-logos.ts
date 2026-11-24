@@ -5,14 +5,14 @@ import type { ProjectMember } from "./project-api";
 // Default agent avatar placeholders, shown when an agent has no custom
 // uploaded avatar — one recognizable brand mark per LLM/ACP provider instead
 // of bare initials. Assets are static SVGs served from public/provider-logos
-// (sourced from @lobehub/icons-static-svg, MIT licensed), not part of the
-// upload/S3 pipeline: they're a pure display fallback, same tier as the
-// initials fallback they replace.
+// (sourced from @lobehub/icons-static-svg, MIT licensed, plus Interstorm's
+// supplied brand asset), not part of the upload/S3 pipeline: they're a pure
+// display fallback, same tier as the initials fallback they replace.
 //
 // Deliberately covers only the mainstream providers users are realistically
-// likely to pick — not the full ~115-entry raw LLM catalog (most of which
-// are non-chat or extremely niche). Anything unmapped here falls back to the
-// Paca avatar (see resolveAvatarSrc below).
+// likely to pick — not the full raw LLM catalog (most of which are non-chat or
+// extremely niche). Anything unmapped here falls back to the Paca avatar (see
+// resolveAvatarSrc below).
 const LLM_PROVIDER_LOGOS: Record<string, string> = {
 	anthropic: "/provider-logos/anthropic.svg",
 	openai: "/provider-logos/openai.svg",
@@ -30,6 +30,7 @@ const LLM_PROVIDER_LOGOS: Record<string, string> = {
 	meta_llama: "/provider-logos/meta_llama.svg",
 	vertex_ai: "/provider-logos/vertex_ai.svg",
 	fluxionai: "/provider-logos/fluxionai.svg",
+	interstorm: "/provider-logos/interstorm.svg",
 };
 
 // "custom" has no fixed provider identity, so it's intentionally unmapped —

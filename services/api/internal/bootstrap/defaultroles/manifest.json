@@ -30,6 +30,12 @@
       "system": true
     },
     {
+      "name": "Chat operator",
+      "kind": "project",
+      "description": "Chats with agents and reads the documents they answer from, nothing more.",
+      "policy": "policies/project_chat_operator.json"
+    },
+    {
       "name": "Editor",
       "kind": "project",
       "description": "Create and edit project content.",

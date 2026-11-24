@@ -33,6 +33,8 @@ If the request clearly matches one of these, let the user know — they'll get a
 | Turn page comments / UI annotations from an environment into tasks | `/paca-feedback` |
 | Set up or clean up task types, statuses, custom fields and views | `/paca-board` |
 | See who can do what, or add / change / remove project members | `/paca-team` |
+| Answer a question from the team's own SQL database or 1C — counts, sums, period comparisons | `/data-analyst <question>` |
+| Find which 1C entity set holds номенклатура, заказы or register totals | `/db-navigator` |
 | Draft a role policy — read-only role, limit someone to a sprint, restrict an agent or environment (drafts JSON only, never saves a role) | `/paca-role-policy <what the role should allow>` |
 <!-- paca:plugin-routes -->
 
@@ -117,4 +119,5 @@ Do not create local files as a fallback.
 **Documents:** `list_docs` · `read_doc` · `write_doc` · `pull_docs` · `push_docs` · `delete_doc`  
 **Sprints:** `create_sprint` · `list_sprints` · `get_sprint` · `update_sprint` · `complete_sprint`  
 **Projects:** `list_projects` · `get_project` · `create_project` · `update_project`  
-**Comments:** `add_task_comment` · `update_task_comment` · `list_task_activities`
+**Comments:** `add_task_comment` · `update_task_comment` · `list_task_activities`  
+**Data (read-only):** `sql_list_connections` · `sql_list_tables` · `sql_table_schema` · `sql_query` · `onec_list_connections` · `onec_list_entities` · `onec_entity_data`

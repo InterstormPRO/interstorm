@@ -3,7 +3,9 @@ package postgres
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -225,6 +227,122 @@ func (r *ConversationRepository) SetACPSessionID(ctx context.Context, conversati
 		return fmt.Errorf("postgres: set acp session id for conversation %s: %w", conversationID, err)
 	}
 	return nil
+}
+
+// GetConversationChatMode reads a conversation's Code Interpreter state:
+// the composer toggle and the llm-type twin a sandboxed turn runs in (see
+// migration 000097_chat_mode.sql). services/api writes both together, so a
+// nil id means "never escalated" and the caller simply runs the chat loop;
+// the two are returned as stored rather than collapsed into one boolean so
+// the decision stays visible to the caller.
+func (r *ConversationRepository) GetConversationChatMode(ctx context.Context, id uuid.UUID) (bool, *uuid.UUID, error) {
+	var row struct {
+		CodeInterpreter  bool          `db:"code_interpreter"`
+		EscalatedAgentID uuid.NullUUID `db:"escalated_agent_id"`
+	}
+	err := r.db.GetContext(ctx, &row,
+		`SELECT code_interpreter, escalated_agent_id FROM agent_conversations WHERE id = $1`, id)
+	if err != nil {
+		return false, nil, fmt.Errorf("postgres: get chat mode for conversation %s: %w", id, err)
+	}
+	if !row.EscalatedAgentID.Valid {
+		return row.CodeInterpreter, nil, nil
+	}
+	escalated := row.EscalatedAgentID.UUID
+	return row.CodeInterpreter, &escalated, nil
+}
+
+// ConversationMessage is one reconstructed chat turn — a user message or
+// the agent's reply text — read back from agent_conversation_events. Tool
+// calls, usage and status events are not represented: the chat loop resends
+// the plain dialogue to the model, and the tools are re-offered fresh on
+// every turn.
+type ConversationMessage struct {
+	// Role is "user" or "assistant".
+	Role string
+	Text string
+}
+
+// RecentMessages returns up to limit of conversationID's most recent
+// dialogue turns, oldest first. This is what makes the chat loop stateless:
+// nothing survives in memory between turns, so every turn rebuilds its
+// context from what was persisted (see chatloop's package doc comment).
+// agent_message_chunk rows are concatenated back into one reply, and
+// turn_end marks a reply's end — the same folding the frontend's
+// eventsToThreadMessages performs.
+func (r *ConversationRepository) RecentMessages(ctx context.Context, conversationID uuid.UUID, limit int) ([]ConversationMessage, error) {
+	if limit <= 0 {
+		return nil, nil
+	}
+	// Read newest-first so the SQL LIMIT keeps the *latest* turns; each
+	// turn is several rows (a reply is persisted a paragraph at a time),
+	// so the row limit is generously above the message limit.
+	var rows []struct {
+		EventType string          `db:"event_type"`
+		Payload   json.RawMessage `db:"payload"`
+	}
+	err := r.db.SelectContext(ctx, &rows, `
+		SELECT event_type, payload
+		FROM agent_conversation_events
+		WHERE conversation_id = $1
+		  AND event_type IN ('user_message', 'agent_message_chunk', 'turn_end')
+		ORDER BY event_index DESC
+		LIMIT $2
+	`, conversationID, limit*20)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: recent messages for conversation %s: %w", conversationID, err)
+	}
+
+	type payloadContent struct {
+		Content struct {
+			Text string `json:"text"`
+		} `json:"content"`
+	}
+	var (
+		desc []ConversationMessage
+		// parts holds one reply's paragraphs in reverse order: rows come
+		// newest-first, so every paragraph appended here is earlier than
+		// the one before it.
+		parts []string
+	)
+	flushReply := func() {
+		if len(parts) == 0 {
+			return
+		}
+		var b strings.Builder
+		for i := len(parts) - 1; i >= 0; i-- {
+			b.WriteString(parts[i])
+		}
+		desc = append(desc, ConversationMessage{Role: "assistant", Text: b.String()})
+		parts = parts[:0]
+	}
+	for _, row := range rows {
+		var p payloadContent
+		_ = json.Unmarshal(row.Payload, &p)
+		switch row.EventType {
+		case "agent_message_chunk":
+			if text := p.Content.Text; text != "" {
+				parts = append(parts, text)
+			}
+		case "user_message":
+			flushReply()
+			if text := p.Content.Text; text != "" {
+				desc = append(desc, ConversationMessage{Role: "user", Text: text})
+			}
+		case "turn_end":
+			flushReply()
+		}
+	}
+	flushReply()
+
+	out := make([]ConversationMessage, 0, len(desc))
+	for i := len(desc) - 1; i >= 0; i-- {
+		out = append(out, desc[i])
+	}
+	if len(out) > limit {
+		out = out[len(out)-limit:]
+	}
+	return out, nil
 }
 
 // UpdateTitleFromGoose best-effort copies goose's own current session title

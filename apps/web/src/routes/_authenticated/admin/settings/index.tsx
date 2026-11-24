@@ -1,8 +1,18 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { KeyRound, Lock, Palette } from "lucide-react";
+import {
+	BookOpen,
+	BrainCircuit,
+	Database,
+	KeyRound,
+	Lock,
+	Palette,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
+import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSettings";
+import { EmbeddingSettings } from "@/components/admin/settings/EmbeddingSettings";
+import { KnowledgeSettings } from "@/components/admin/settings/KnowledgeSettings";
 import { LoginSecuritySettings } from "@/components/admin/settings/LoginSecuritySettings";
 import { SsoSettings } from "@/components/admin/settings/SsoSettings";
 import { myPermissionsQueryOptions } from "@/lib/admin-api";
@@ -10,9 +20,22 @@ import { hasPermission } from "@/lib/permissions";
 import { brandingQueryOptions } from "@/lib/settings-api";
 import { cn } from "@/lib/utils";
 
-type Section = "branding" | "sso" | "security";
+type Section =
+	| "branding"
+	| "embedding"
+	| "knowledge"
+	| "connections"
+	| "sso"
+	| "security";
 
-const SECTIONS: Section[] = ["branding", "sso", "security"];
+const SECTIONS: Section[] = [
+	"branding",
+	"embedding",
+	"knowledge",
+	"connections",
+	"sso",
+	"security",
+];
 
 export const Route = createFileRoute("/_authenticated/admin/settings/")({
 	validateSearch: (search: Record<string, unknown>): { section?: Section } => ({
@@ -25,6 +48,17 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 
 		const can = {
 			branding: hasPermission(permissions, "settings:write"),
+			// The embedding provider row is gated by the same root-equivalent
+			// permission as branding on the server (settings:write).
+			embedding: hasPermission(permissions, "settings:write"),
+			// Knowledge bases are workspace-wide, so managing them is the same
+			// admin tier; every signed-in member can read the list (the agent
+			// settings' knowledge tab draws its binding checkboxes from it).
+			knowledge: hasPermission(permissions, "settings:write"),
+			// Data connections are workspace-wide like the bases: the same admin
+			// tier manages them, **and** every signed-in member reads the list —
+			// the agent settings' databases block draws its checkboxes from it.
+			connections: hasPermission(permissions, "settings:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
 		};
@@ -39,7 +73,14 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 	component: SettingsPage,
 });
 
-const ICONS = { branding: Palette, sso: KeyRound, security: Lock } as const;
+const ICONS = {
+	branding: Palette,
+	embedding: BrainCircuit,
+	knowledge: BookOpen,
+	connections: Database,
+	sso: KeyRound,
+	security: Lock,
+} as const;
 
 function SettingsPage() {
 	const { t } = useTranslation("admin");
@@ -53,7 +94,13 @@ function SettingsPage() {
 	const groups: { label: string; items: Section[] }[] = [
 		{
 			label: t("settings.nav.workspace"),
-			items: visible.filter((s) => s === "branding"),
+			items: visible.filter(
+				(s) =>
+					s === "branding" ||
+					s === "embedding" ||
+					s === "knowledge" ||
+					s === "connections",
+			),
 		},
 		{
 			label: t("settings.nav.signIn"),
@@ -110,6 +157,9 @@ function SettingsPage() {
 
 				<main className="min-w-0 flex-1">
 					{active === "branding" ? <BrandingSettings /> : null}
+					{active === "embedding" ? <EmbeddingSettings /> : null}
+					{active === "knowledge" ? <KnowledgeSettings /> : null}
+					{active === "connections" ? <ConnectionsSettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{active === "security" ? <LoginSecuritySettings /> : null}
 				</main>

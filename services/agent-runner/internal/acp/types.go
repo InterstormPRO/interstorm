@@ -415,6 +415,12 @@ const (
 	// useful for a "tokens used" total, which is why this package sums
 	// promptResult.Usage across turns instead of reading Used here.
 	UpdateUsage SessionUpdateKind = "usage_update"
+	// UpdateRAGSources is Paca's own extension, not an ACP session update:
+	// the passages 'auto' mode retrieved for the turn, so the transcript can
+	// show a "Источники" block whose numbers match the [n] citations in the
+	// reply. Emitted by chatloop before the first reply chunk; the handler
+	// persists it like any other event but does not count it as output.
+	UpdateRAGSources SessionUpdateKind = "rag_sources"
 )
 
 // UsageUpdate is the payload of an UpdateUsage event — see its doc comment

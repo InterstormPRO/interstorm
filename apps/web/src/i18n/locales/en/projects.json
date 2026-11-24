@@ -214,6 +214,30 @@
 		}
 	},
 	"agents": {
+		"artifacts": {
+			"diagramLabel": "Diagram",
+			"diagramError": "The diagram could not be rendered. Showing its source instead.",
+			"rendering": "Rendering diagram…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "HTML preview",
+			"preview": "Preview",
+			"download": "Download",
+			"attachmentsTitle_one": "Attached file",
+			"attachmentsTitle_other": "Attached files",
+			"imageAlt": "{{name}}",
+			"loading": "Loading…",
+			"loadError": "Could not load the file.",
+			"kind": {
+				"image": "Image",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "Text",
+				"json": "JSON",
+				"office": "Office document",
+				"file": "File"
+			}
+		},
 		"createDialog": {
 			"title": "Create AI Agent",
 			"step1Description": "Set up your agent's identity",
@@ -234,6 +258,9 @@
 			"agentTypeACPHint": "Delegates to a coding CLI you run yourself — Claude Code, Codex, Gemini CLI, or a custom ACP server.",
 			"agentTypeProviderCLI": "Provider CLI",
 			"agentTypeProviderCLIHint": "Runs Claude Code, Codex, Cursor, or Gemini CLI in a Paca-hosted static environment, controlled the same way as an LLM agent.",
+			"agentTypeChat": "Quick chat agent",
+			"agentTypeChatHint": "Answers in a built-in chat loop with your model key, MCP tools, and skills — no sandbox or local CLI, so replies start immediately.",
+			"chatTypeNotice": "Chat agent: every turn runs directly in Paca's backend with your model, MCP servers, and skills. No environment or Docker is attached, and files are not available inside a turn.",
 			"agentTypeProviderCLIGlobalDisabledHint": "Only available for project agents. Create this from a project's Agents page instead.",
 			"modelSection": "Model",
 			"providerLabel": "Provider",
@@ -363,6 +390,8 @@
 				"overview": "Overview",
 				"mcpServers": "MCP Servers",
 				"skills": "Skills",
+				"memory": "Memory",
+				"knowledge": "Knowledge",
 				"envVars": "Environment",
 				"globalRole": "Global role",
 				"activity": "Activity",
@@ -411,6 +440,8 @@
 				"customOption": "Custom…",
 				"apiKeyUpdateLabel": "API Key Update",
 				"apiKeyUpdateHint": "(leave blank to keep current)",
+				"selfVerifyLabel": "Self-verification",
+				"selfVerifyHint": "In the sandbox the agent checks its answer with a real run before replying. Turn this off only for agents whose answers need no verification.",
 				"baseUrlLabel": "Base URL",
 				"gitCommitterIdentity": "Git committer identity",
 				"gitCommitterHint": "Name and email used for commits made by this agent.",
@@ -539,7 +570,123 @@
 				"system": {
 					"title": "System skills",
 					"description": "Bundled with Paca and available to every agent. These can't be edited."
+				},
+				"upload": "Upload skill",
+				"importGit": "From Git",
+				"catalog": {
+					"title": "Skill catalog",
+					"description": "Workspace skills that bundle scripts, templates and assets with their instructions. Check one to attach it to this agent.",
+					"empty": "No catalog skills yet. Upload a .zip or import one from Git.",
+					"meta_one": "{{count}} file · updated {{date}}",
+					"meta_other": "{{count}} files · updated {{date}}",
+					"source": {
+						"builtin": "Built-in",
+						"uploaded": "Uploaded",
+						"git": "Git"
+					},
+					"chatLimit": "A chat agent gets the instructions only — this skill's files can't be opened or run without a sandbox."
+				},
+				"uploadDialog": {
+					"title": "Upload a skill",
+					"description": "A skill is a folder with SKILL.md (its instructions) next to any scripts, templates or reference files.",
+					"hint": "Upload a .zip whose root holds SKILL.md, or pick the skill's folder. Re-uploading a skill with the same name replaces it.",
+					"pickZip": "Choose .zip",
+					"pickFolder": "Choose folder",
+					"folderPicked_one": "{{count}} file selected",
+					"folderPicked_other": "{{count}} files selected",
+					"submit": "Upload"
+				},
+				"gitDialog": {
+					"title": "Import a skill from Git",
+					"description": "Install a skill straight from a public repository.",
+					"repositoryLabel": "Repository URL",
+					"pathLabel": "Path in repository",
+					"refLabel": "Branch, tag or commit",
+					"hint": "Supports GitHub, GitLab, Bitbucket and Codeberg over HTTPS. Leave the path empty when SKILL.md is at the repository root; re-importing replaces the skill with the same name.",
+					"submit": "Import"
+				},
+				"importErrors": {
+					"manifestMissing": "No SKILL.md found. Put the skill's manifest at its root and try again.",
+					"manifestInvalid": "SKILL.md is invalid: it needs YAML frontmatter with a name and a description.",
+					"tooLarge": "This skill is too large. The limits are 8 MiB per file and 32 MiB per skill.",
+					"empty": "Nothing to import: the upload or the chosen path contains no files.",
+					"unsupported": "This source can't be read. Upload a .zip or a folder, or use an https:// GitHub, GitLab, Bitbucket or Codeberg repository.",
+					"fetchFailed": "The repository couldn't be downloaded. Check the URL, the branch, and that the repository is public.",
+					"nameReserved": "The manifest's name is reserved for Paca's own scaffolding. Rename the skill and try again.",
+					"failed": "Import failed. Please try again."
 				}
+			},
+			"memory": {
+				"description": "Facts this agent remembers. The few most relevant to your message are added to the prompt of every reply.",
+				"projectScopeHint": "Only memories learned in this project are shown — the same set the agent recalls here.",
+				"globalScopeHint": "These are the memories this agent recalls in chats that aren't tied to a project.",
+				"count_one": "{{count}} memory",
+				"count_other": "{{count}} memories",
+				"addMemory": "Add memory",
+				"added": "Added {{date}}",
+				"lastUsed": "Last recalled {{date}}",
+				"forget": "Forget",
+				"empty": {
+					"title": "Nothing remembered yet",
+					"description": "The agent saves memories itself with its memory_save tool. You can also write one here."
+				},
+				"addDialog": {
+					"title": "Add a memory",
+					"description": "One fact the agent should carry into future conversations. It is added as background knowledge, not as a standing instruction.",
+					"contentLabel": "Memory",
+					"contentPlaceholder": "Deploys to staging run on Fridays…",
+					"contentHint": "Up to {{max}} characters.",
+					"cancel": "Cancel",
+					"save": "Save memory",
+					"contentInvalid": "A memory must not be empty and must be at most {{max}} characters.",
+					"saveFailed": "Failed to save the memory. Please try again."
+				}
+			},
+			"knowledge": {
+				"title": "Knowledge and data",
+				"description": "Knowledge bases this agent may search. A base holds uploaded documents that Paca splits into passages and finds again by meaning.",
+				"manage": "Manage knowledge bases",
+				"loading": "Loading knowledge bases…",
+				"loadFailed": "Knowledge bases could not be loaded. Please try again.",
+				"empty": {
+					"title": "No knowledge bases yet",
+					"description": "A workspace administrator uploads documents under Settings → Knowledge. Once a base exists you can bind it here."
+				},
+				"counts_one": "{{count}} document · {{chunks}} chunks",
+				"counts_other": "{{count}} documents · {{chunks}} chunks",
+				"bindingNote": "An agent searches only the bases bound to it. In auto mode Paca adds the most relevant passages to the prompt; the agent can also search them itself with its rag_search tool.",
+				"saveFailed": "The binding could not be saved. Please try again."
+			},
+			"databases": {
+				"title": "Databases",
+				"description": "Read-only database connections this agent may query. It can list tables, read a table's columns and run one SELECT at a time.",
+				"manage": "Manage connections",
+				"loading": "Loading connections…",
+				"loadFailed": "Connections could not be loaded. Please try again.",
+				"empty": {
+					"title": "No database connections yet",
+					"description": "A workspace administrator adds them under Settings → Databases. Once one exists you can bind it here."
+				},
+				"saveFailed": "The binding could not be saved. Please try again.",
+				"bindingNote": "An agent reaches only the connections bound to it. Everything it reads goes through a read-only guard: a single statement, and only SELECT, SHOW or EXPLAIN.",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "1C publications",
+				"description": "Read-only 1C publications this agent may read. It lists the entity sets from a publication's metadata and reads their rows one page at a time.",
+				"manage": "Manage 1C connections",
+				"loading": "Loading 1C publications…",
+				"loadFailed": "1C publications could not be loaded. Please try again.",
+				"empty": {
+					"title": "No 1C publications yet",
+					"description": "A workspace administrator adds them under Settings → Databases. Once one exists you can bind it here."
+				},
+				"saveFailed": "The binding could not be saved. Please try again.",
+				"bindingNote": "An agent reaches only the publications bound to it. The connector only issues OData GET requests: nothing can be written to 1C."
 			},
 			"activity": {
 				"commented": "commented",
@@ -675,6 +822,10 @@
 			"assistantWorkingAriaLabel": "Assistant is working",
 			"environmentInitializing": "Setting up your environment…",
 			"thinking": "Thinking…",
+			"codeInterpreterToggle": "Sandbox",
+			"codeInterpreterHint": "Answers are executed and verified with code",
+			"codeInterpreterBanner": "Sandbox: answers are executed and verified with code",
+			"sandboxStarting": "Starting the sandbox…",
 			"copy": "Copy",
 			"refresh": "Refresh",
 			"more": "More",
@@ -682,6 +833,8 @@
 			"previous": "Previous",
 			"next": "Next",
 			"exportAsMarkdown": "Export as Markdown",
+			"requestPlan": "Request a plan",
+			"requestPlanDirective": "Work in plan mode: first give me a numbered plan of the steps, then execute them one by one in the sandbox, check the result and attach the files you produced.",
 			"scrollToBottom": "Scroll to bottom",
 			"cancel": "Cancel",
 			"update": "Update",
@@ -689,6 +842,16 @@
 			"reasoningWithDuration": "Reasoning ({{duration}}s)",
 			"toolCallCount_one": "{{count}} tool call",
 			"toolCallCount_other": "{{count}} tool calls",
+			"sources": {
+				"title_one": "Source ({{count}})",
+				"title_other": "Sources ({{count}})",
+				"citation": "Source {{index}}",
+				"preview": "Preview {{name}}",
+				"previewDescription": "{{kb}} · chunk {{chunk}}",
+				"score": "Relevance {{percent}}%",
+				"openOriginal": "Open original",
+				"close": "Close"
+			},
 			"usedTool": "Used tool",
 			"cancelledTool": "Cancelled tool",
 			"resultLabel": "Result:",
@@ -2176,12 +2339,25 @@
 		"back": "Back",
 		"title": "Conversations",
 		"triggerChat": "Chat",
+		"sandboxChip": "in sandbox",
 		"triggerWriteDescription": "Write description",
 		"triggerTask": "Task",
 		"triggerAutomation": "Automation",
 		"usageTitle": "{{tokens}} tokens · {{cost}}",
 		"prOpened": "PR opened",
 		"moreActions": "More actions",
+		"tabs": {
+			"label": "Conversation list",
+			"dialogs": "Dialogs",
+			"runs": "Runs"
+		},
+		"dialogs": {
+			"new": "New dialog",
+			"empty": {
+				"title": "No dialogs yet",
+				"description": "Ask an agent a question to start one — every dialog stays in this list, with its full history."
+			}
+		},
 		"rename": {
 			"menuLabel": "Rename",
 			"dialogTitle": "Rename conversation",
@@ -2653,6 +2829,9 @@
 				"tokenShownOnceWarning": "Copy this token now — it won't be shown again.",
 				"copy": "Copy",
 				"copied": "Copied",
+				"webhookTokenHeaderHint": "Send this token in the X-Webhook-Token header when calling the webhook.",
+				"tokenSavedHint": "Token saved. For security, the full token is shown only once; regenerate it if you no longer have a copy.",
+				"loadingToken": "Loading saved token…",
 				"noTokenYet": "No token generated yet",
 				"fieldLabel": "Watch field",
 				"fieldPlaceholder": "Choose a field…",

@@ -75,7 +75,9 @@ func (claudeCode) MergeableFiles() []string { return []string{claudeCodeConfigFi
 // frontmatter-ensured skill the caller passes, a real SKILL.md under
 // .claude/skills/<name>/ — written verbatim, since the caller
 // (executor.syncProviderCLIConfig) already ran it through the same
-// prepareFileSkills Goose's own sync uses.
+// prepareFileSkills Goose's own sync uses. A multi-file skill's other
+// files go beside it, so a manifest referring to ./scripts/... finds them
+// exactly as it does in the sandbox.
 func (claudeCode) SyncFiles(existing map[string]string, mcpServers []agent.MCPServer, skills []agent.Skill) ([]FileEntry, error) {
 	merged, err := mergeJSONKey(existing[claudeCodeConfigFile], "mcpServers", buildMCPServersJSON(mcpServers))
 	if err != nil {
@@ -83,10 +85,11 @@ func (claudeCode) SyncFiles(existing map[string]string, mcpServers []agent.MCPSe
 	}
 	files := []FileEntry{{RelPath: claudeCodeConfigFile, Content: merged}}
 	for _, s := range skills {
-		files = append(files, FileEntry{
-			RelPath: claudeCodeHomeDir + "/skills/" + s.SkillName + "/SKILL.md",
-			Content: s.SkillContent,
-		})
+		base := claudeCodeHomeDir + "/skills/" + s.SkillName
+		files = append(files, FileEntry{RelPath: base + "/SKILL.md", Content: s.SkillContent})
+		for _, f := range s.Files {
+			files = append(files, FileEntry{RelPath: base + "/" + f.Path, Content: string(f.Content), Mode: f.Mode})
+		}
 	}
 	return files, nil
 }

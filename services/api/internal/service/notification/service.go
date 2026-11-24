@@ -253,6 +253,32 @@ func (s *Svc) NotifyAssigned(ctx context.Context, in notificationdom.NotifyAssig
 	return nil
 }
 
+// NotifyMeetingInvite creates an in-app notification for a human project member.
+func (s *Svc) NotifyMeetingInvite(ctx context.Context, in notificationdom.NotifyMeetingInviteInput) error {
+	member, err := s.memberRepo.FindMemberByID(ctx, in.RecipientMemberID)
+	if err != nil {
+		return nil
+	}
+	if member.ProjectID != in.ProjectID || member.MemberType != "human" || member.AccountID == in.ActorID {
+		return nil
+	}
+	actorMember, err := s.memberRepo.FindMember(ctx, in.ProjectID, in.ActorID)
+	if err != nil {
+		return err
+	}
+	meetingID := in.MeetingID
+	n := &notificationdom.Notification{
+		ID: uuid.New(), RecipientAccountID: member.AccountID, ActorMemberID: &actorMember.ID,
+		Type: notificationdom.NotificationTypeMeetingInvite, MeetingID: &meetingID,
+		ProjectID: in.ProjectID, CreatedAt: time.Now(),
+	}
+	if err := s.repo.Create(ctx, n); err != nil {
+		return err
+	}
+	s.publishCreated(ctx, n, member.AccountID)
+	return nil
+}
+
 // NotifyAutomation sends an automation notification (free text about a task)
 // to one member. Agents and service accounts have no inbox, and a member that
 // no longer exists is skipped silently, like NotifyAssigned. There is no human
@@ -521,6 +547,7 @@ func (s *Svc) publishCreated(ctx context.Context, n *notificationdom.Notificatio
 		"actor_member_id":      n.ActorMemberID,
 		"type":                 string(n.Type),
 		"task_id":              n.TaskID,
+		"meeting_id":           n.MeetingID,
 		"conversation_id":      n.ConversationID,
 		"document_id":          n.DocumentID,
 		"project_id":           n.ProjectID,

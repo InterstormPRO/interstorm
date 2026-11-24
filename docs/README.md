@@ -10,7 +10,10 @@ This directory is the main documentation home for Paca.
 - [architecture/database-schema.md](architecture/database-schema.md): database schema (DBML) and interactive diagram.
 - [architecture/interaction-views.md](architecture/interaction-views.md): how sprint, backlog, and timeline views share one model and one task-list API.
 - [architecture/authorization.md](architecture/authorization.md): the IAM-style policy model (statements, actions, resources, conditions, role attachments), route gates, list scoping, and how to add a route safely.
+- [architecture/data-connectors.md](architecture/data-connectors.md): the read-only SQL and 1C data connectors — schema, per-agent bindings, route gates, read-only guarantees, the OData client, and the tools and skills built on them.
 - [ai-agent/pm-agent.md](ai-agent/pm-agent.md): PM / business analyst agent — drafts requirements in Refinement for human approval, read-only on code.
+- [ai-agent/chat-agent.md](ai-agent/chat-agent.md): `agent_type=chat` — the in-process model loop (`internal/chatloop`), its MCP tools, limits and how it differs from a sandbox turn, plus the Code Interpreter escalation onto a sandbox twin.
+- [ai-agent/sandbox-libs.md](ai-agent/sandbox-libs.md): the Python/Node libraries preinstalled in the agent sandbox image, its size budget, and the policy for adding more.
 - [guides/getting-started.md](guides/getting-started.md): what a new contributor should read first.
 - [guides/mcp-server-setup.md](guides/mcp-server-setup.md): setup guide for integrating AI agents (Claude, custom agents) with Paca via MCP server.
 - [guides/local-development.md](guides/local-development.md): local development intent and future setup direction.
@@ -24,6 +27,7 @@ This directory is the main documentation home for Paca.
 - [api/service-accounts.md](api/service-accounts.md): service accounts, their API keys and roles.
 - [deployment/README.md](deployment/README.md): deployment and environment documentation index.
 - [product/overview.md](product/overview.md): product concepts and workflow direction.
+- [product/chat-tab.md](product/chat-tab.md): user guide to the chat tab — dialogs vs runs, the fast and sandbox modes, the Code Interpreter switch, self-verification and the Chat operator role.
 - [plugins/overview.md](plugins/overview.md): plugin system — architecture, extension points, and security model.
 - [plugins/frontend-plugin-system.md](plugins/frontend-plugin-system.md): module federation, extension point registry, and frontend SDK API.
 - [plugins/backend-plugin-system.md](plugins/backend-plugin-system.md): WASM runtime, host function bridge, and route registration.

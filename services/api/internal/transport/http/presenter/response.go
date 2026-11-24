@@ -20,15 +20,21 @@ import (
 	domainauth "github.com/Paca-AI/api/internal/domain/auth"
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
 	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
+	onecdom "github.com/Paca-AI/api/internal/domain/onec"
 	pluginom "github.com/Paca-AI/api/internal/domain/plugin"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
 	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
+	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
+	sqlconndom "github.com/Paca-AI/api/internal/domain/sqlconn"
 	ssodom "github.com/Paca-AI/api/internal/domain/sso"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
@@ -219,6 +225,30 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeEmailTaken
 	case errors.Is(err, userdom.ErrInvalidCursor):
 		return http.StatusBadRequest, apierr.CodeUserInvalidCursor
+	case errors.Is(err, meetingdom.ErrMeetingNotFound):
+		return http.StatusNotFound, apierr.CodeMeetingNotFound
+	case errors.Is(err, meetingdom.ErrInviteNotFound):
+		return http.StatusNotFound, apierr.CodeMeetingInviteNotFound
+	case errors.Is(err, meetingdom.ErrInviteInvalid):
+		return http.StatusNotFound, apierr.CodeMeetingInviteInvalid
+	case errors.Is(err, meetingdom.ErrMeetingNotLive):
+		return http.StatusConflict, apierr.CodeMeetingNotLive
+	case errors.Is(err, meetingdom.ErrMeetingEnded):
+		return http.StatusGone, apierr.CodeMeetingEnded
+	case errors.Is(err, meetingdom.ErrNotOrganizer):
+		return http.StatusForbidden, apierr.CodeMeetingOrganizerRequired
+	case errors.Is(err, meetingdom.ErrConsentRequired), errors.Is(err, meetingdom.ErrConsentMissing):
+		return http.StatusForbidden, apierr.CodeMeetingConsentRequired
+	case errors.Is(err, meetingdom.ErrProtocolNotReady):
+		return http.StatusConflict, apierr.CodeMeetingProtocolNotReady
+	case errors.Is(err, meetingdom.ErrSourceTaskInvalid):
+		return http.StatusBadRequest, apierr.CodeMeetingSourceTaskInvalid
+	case errors.Is(err, meetingdom.ErrRecordingNotActive):
+		return http.StatusConflict, apierr.CodeMeetingRecordingNotActive
+	case errors.Is(err, meetingdom.ErrInvalidMeeting):
+		return http.StatusBadRequest, apierr.CodeMeetingInvalid
+	case errors.Is(err, meetingdom.ErrMeetingsDisabled):
+		return http.StatusServiceUnavailable, apierr.CodeMeetingsDisabled
 	case errors.Is(err, userdom.ErrForbidden):
 		return http.StatusForbidden, apierr.CodeForbidden
 	case errors.Is(err, userdom.ErrInvalidCurrentPassword):
@@ -282,6 +312,14 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 	case errors.Is(err, settingsdom.ErrInvalidColor):
 		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, settingsdom.ErrBrandNameTooLong):
+		return http.StatusBadRequest, apierr.CodeBadRequest
+	case errors.Is(err, embeddingdom.ErrUnknownProvider),
+		errors.Is(err, embeddingdom.ErrUnknownModel),
+		errors.Is(err, embeddingdom.ErrBaseURLRequired),
+		errors.Is(err, embeddingdom.ErrInvalidBaseURL),
+		errors.Is(err, embeddingdom.ErrAPIKeyRequired),
+		errors.Is(err, embeddingdom.ErrEncryptionUnavailable),
+		errors.Is(err, embeddingdom.ErrEmptyInput):
 		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, projectdom.ErrInvalidMemberCursor):
 		return http.StatusBadRequest, apierr.CodeBadRequest
@@ -499,6 +537,10 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAgentACPCommandRequired
 	case errors.Is(err, agentdom.ErrACPModelInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentACPModelInvalid
+	case errors.Is(err, agentdom.ErrChatAgentLLMRequired):
+		return http.StatusBadRequest, apierr.CodeAgentChatLLMRequired
+	case errors.Is(err, agentdom.ErrCodeInterpreterRequiresChatAgent):
+		return http.StatusBadRequest, apierr.CodeAgentCodeInterpreterRequiresChat
 	case errors.Is(err, agentdom.ErrFieldNotSupportedForAgentType):
 		return http.StatusBadRequest, apierr.CodeAgentFieldNotSupportedForType
 	case errors.Is(err, agentdom.ErrMCPServerNotFound):
@@ -509,6 +551,28 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAgentSkillNameReserved
 	case errors.Is(err, agentdom.ErrSkillNameInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentSkillNameInvalid
+	case errors.Is(err, agentdom.ErrSkillAlreadyAttached):
+		return http.StatusConflict, apierr.CodeAgentSkillAlreadyAttached
+	case errors.Is(err, skillpkgdom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeSkillPackageNotFound
+	case errors.Is(err, skillpkgdom.ErrManifestInvalid):
+		return http.StatusBadRequest, apierr.CodeSkillPackageManifestInvalid
+	case errors.Is(err, skillpkgdom.ErrManifestMissing):
+		return http.StatusBadRequest, apierr.CodeSkillPackageManifestMissing
+	case errors.Is(err, skillpkgdom.ErrTooLarge):
+		return http.StatusRequestEntityTooLarge, apierr.CodeSkillPackageTooLarge
+	case errors.Is(err, skillpkgdom.ErrUnsupportedSource):
+		return http.StatusBadRequest, apierr.CodeSkillPackageSourceUnsupported
+	case errors.Is(err, skillpkgdom.ErrFetchFailed):
+		return http.StatusBadRequest, apierr.CodeSkillPackageFetchFailed
+	case errors.Is(err, skillpkgdom.ErrNameReserved):
+		return http.StatusBadRequest, apierr.CodeSkillPackageNameReserved
+	case errors.Is(err, skillpkgdom.ErrEmpty):
+		return http.StatusBadRequest, apierr.CodeSkillPackageEmpty
+	case errors.Is(err, agentdom.ErrMemoryNotFound):
+		return http.StatusNotFound, apierr.CodeAgentMemoryNotFound
+	case errors.Is(err, agentdom.ErrMemoryContentInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentMemoryContentInvalid
 	case errors.Is(err, agentdom.ErrNotSupportedForACPAgent):
 		return http.StatusBadRequest, apierr.CodeAgentNotSupportedForACPAgent
 	case errors.Is(err, agentdom.ErrConversationNotFound):
@@ -553,6 +617,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAgentCLIProviderNotSupportedForGlobalAgents
 	case errors.Is(err, agentdom.ErrAgentNotProviderCLI):
 		return http.StatusBadRequest, apierr.CodeAgentNotProviderCLI
+	case errors.Is(err, agentdom.ErrRagModeInvalid):
+		return http.StatusBadRequest, apierr.CodeAgentRagModeInvalid
 	// --- Git integration errors ---------------------------------------------
 	case errors.Is(err, gitdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeGitNotFound
@@ -675,6 +741,75 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeAnnotationScreenshotMismatch
 	case errors.Is(err, annotationdom.ErrPortForwardNotFound):
 		return http.StatusNotFound, apierr.CodePortForwardNotFound
+	// --- Knowledge base errors (phase 4, tasks 4.4/4.5) ---------------------------
+	case errors.Is(err, knowledgedom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeKnowledgeNotFound
+	case errors.Is(err, knowledgedom.ErrNameTaken):
+		return http.StatusConflict, apierr.CodeKnowledgeNameTaken
+	case errors.Is(err, knowledgedom.ErrDuplicateDocument):
+		return http.StatusConflict, apierr.CodeKnowledgeDocumentDuplicate
+	case errors.Is(err, knowledgedom.ErrDisabled):
+		return http.StatusServiceUnavailable, apierr.CodeKnowledgeDisabled
+	case errors.Is(err, knowledgedom.ErrSourceUnreachable):
+		// The caller's request was well-formed; the far end failed. 502 keeps
+		// that distinction visible to the UI, which offers "try again" rather
+		// than "fix the link".
+		return http.StatusBadGateway, apierr.CodeKnowledgeSourceUnreachable
+	case errors.Is(err, knowledgedom.ErrSourceTooLarge):
+		return http.StatusRequestEntityTooLarge, apierr.CodeKnowledgeSourceTooLarge
+	case knowledgedom.IsValidationError(err):
+		return http.StatusBadRequest, apierr.CodeBadRequest
+	// --- SQL data connectors (phase 5, task 5.1) --------------------------
+	case errors.Is(err, sqlconndom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeSQLConnectionNotFound
+	case errors.Is(err, sqlconndom.ErrNameTaken):
+		return http.StatusConflict, apierr.CodeSQLConnectionNameTaken
+	case errors.Is(err, sqlconndom.ErrUnknownConnection):
+		return http.StatusBadRequest, apierr.CodeSQLUnknownConnection
+	case errors.Is(err, sqlconndom.ErrPasswordUnreadable):
+		// The admin's request is well-formed but cannot be served with the
+		// stored ciphertext; the form asks for the password again.
+		return http.StatusConflict, apierr.CodeSQLConnectionPasswordUnreadable
+	case sqlconndom.IsValidationError(err):
+		return http.StatusBadRequest, apierr.CodeSQLConnectionInvalid
+	// --- SQL data connectors, agent tools (phase 5, task 5.2) --------------
+	case errors.Is(err, sqlconndom.ErrNotBound):
+		// An unbound connection is answered as if it did not exist: an agent
+		// has no business learning which connections the workspace holds.
+		return http.StatusNotFound, apierr.CodeSQLConnectionNotFound
+	case errors.Is(err, sqlconndom.ErrQueryRejected):
+		// The guard's explanation travels in the message — the agent needs
+		// to know which word to remove.
+		return http.StatusBadRequest, apierr.CodeSQLQueryRejected
+	case errors.Is(err, sqlconndom.ErrQueryFailed):
+		return http.StatusBadRequest, apierr.CodeSQLQueryFailed
+	case errors.Is(err, sqlconndom.ErrTableRequired):
+		return http.StatusBadRequest, apierr.CodeBadRequest
+	// --- 1C data connectors (phase 5, tasks 5.4/5.5) -----------------------
+	case errors.Is(err, onecdom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeOnecConnectionNotFound
+	case errors.Is(err, onecdom.ErrNotBound):
+		// An unbound publication is answered as if it did not exist: an agent
+		// has no business learning which publications the workspace holds.
+		return http.StatusNotFound, apierr.CodeOnecConnectionNotFound
+	case errors.Is(err, onecdom.ErrNameTaken):
+		return http.StatusConflict, apierr.CodeOnecConnectionNameTaken
+	case errors.Is(err, onecdom.ErrUnknownConnection):
+		return http.StatusBadRequest, apierr.CodeOnecUnknownConnection
+	case errors.Is(err, onecdom.ErrPasswordUnreadable):
+		// The admin's request is well-formed but cannot be served with the
+		// stored ciphertext; the form asks for the password again.
+		return http.StatusConflict, apierr.CodeOnecConnectionPasswordUnreadable
+	case onecdom.IsValidationError(err):
+		return http.StatusBadRequest, apierr.CodeOnecConnectionInvalid
+	case errors.Is(err, onecdom.ErrEntityUnknown):
+		return http.StatusBadRequest, apierr.CodeOnecEntityUnknown
+	case errors.Is(err, onecdom.ErrMetadataUnreadable):
+		// The publication answered with something this build cannot parse;
+		// the admin needs the message, not a generic 500.
+		return http.StatusBadRequest, apierr.CodeOnecRequestFailed
+	case errors.Is(err, onecdom.ErrRequestFailed):
+		return http.StatusBadGateway, apierr.CodeOnecRequestFailed
 	default:
 		return http.StatusInternalServerError, apierr.CodeInternalError
 	}
@@ -828,19 +963,31 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodePluginDowngradeNotAllowed,
 		apierr.CodePluginIncompatibleHostVersion:
 		return http.StatusConflict
-	case apierr.CodePayloadTooLarge:
+	case apierr.CodePayloadTooLarge, apierr.CodeSkillPackageTooLarge, apierr.CodeKnowledgeFileTooLarge:
 		return http.StatusRequestEntityTooLarge
+	case apierr.CodeKnowledgeNotFound:
+		return http.StatusNotFound
+	case apierr.CodeKnowledgeNameTaken, apierr.CodeKnowledgeDocumentDuplicate:
+		return http.StatusConflict
+	case apierr.CodeKnowledgeDisabled:
+		return http.StatusServiceUnavailable
+	case apierr.CodeKnowledgeFileUnsupported:
+		return http.StatusUnsupportedMediaType
+	case apierr.CodeKnowledgeFileEmpty:
+		return http.StatusUnprocessableEntity
 	case apierr.CodeAgentNotFound,
 		apierr.CodeAgentTypeNotFound,
 		apierr.CodeAgentMCPServerNotFound,
 		apierr.CodeAgentSkillNotFound,
 		apierr.CodeAgentConversationNotFound,
 		apierr.CodeAgentChatSessionNotFound,
+		apierr.CodeSkillPackageNotFound,
 		apierr.CodeAgentEnvVarNotFound:
 		return http.StatusNotFound
 	case apierr.CodeAgentHandleTaken,
 		apierr.CodeAgentConversationNotRunning,
 		apierr.CodeAgentConversationAlreadyStopped,
+		apierr.CodeAgentSkillAlreadyAttached,
 		apierr.CodeAgentEnvVarKeyTaken:
 		return http.StatusConflict
 	case apierr.CodeAgentHandleInvalid,
@@ -850,10 +997,17 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAgentACPCommandRequired,
 		apierr.CodeAgentACPModelInvalid,
 		apierr.CodeAgentFieldNotSupportedForType,
+		apierr.CodeAgentChatLLMRequired,
 		apierr.CodeAgentEnvVarKeyInvalid,
 		apierr.CodeAgentEnvVarKeyReserved,
 		apierr.CodeAgentSkillNameReserved,
 		apierr.CodeAgentSkillNameInvalid,
+		apierr.CodeSkillPackageManifestInvalid,
+		apierr.CodeSkillPackageManifestMissing,
+		apierr.CodeSkillPackageSourceUnsupported,
+		apierr.CodeSkillPackageFetchFailed,
+		apierr.CodeSkillPackageNameReserved,
+		apierr.CodeSkillPackageEmpty,
 		apierr.CodeAgentNotSupportedForACPAgent,
 		apierr.CodeAgentConversationInvalidCursor,
 		apierr.CodeAgentDefaultEnvironmentInvalid,
@@ -865,7 +1019,8 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAgentCLIProviderNoAPIKeyAuth,
 		apierr.CodeAgentDefaultEnvironmentRequiredForCLIProvider,
 		apierr.CodeAgentCLIProviderNotSupportedForGlobalAgents,
-		apierr.CodeAgentNotProviderCLI:
+		apierr.CodeAgentNotProviderCLI,
+		apierr.CodeAgentRagModeInvalid:
 		return http.StatusBadRequest
 	case apierr.CodeProjectExportNotFound:
 		return http.StatusNotFound
@@ -934,6 +1089,18 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusBadRequest
 	case apierr.CodeAnnotationAlreadyHasTask:
 		return http.StatusConflict
+	case apierr.CodeMeetingNotFound, apierr.CodeMeetingInviteNotFound, apierr.CodeMeetingInviteInvalid:
+		return http.StatusNotFound
+	case apierr.CodeMeetingNotLive, apierr.CodeMeetingProtocolNotReady, apierr.CodeMeetingRecordingNotActive:
+		return http.StatusConflict
+	case apierr.CodeMeetingEnded:
+		return http.StatusGone
+	case apierr.CodeMeetingOrganizerRequired, apierr.CodeMeetingConsentRequired:
+		return http.StatusForbidden
+	case apierr.CodeMeetingInvalid, apierr.CodeMeetingSourceTaskInvalid:
+		return http.StatusBadRequest
+	case apierr.CodeMeetingsDisabled:
+		return http.StatusServiceUnavailable
 	case apierr.CodeBadRequest:
 		return http.StatusBadRequest
 	case apierr.CodeTooManyRequests:

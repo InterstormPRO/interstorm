@@ -82,7 +82,20 @@
 			"emptyDescription": "目前没有分配给你的未完成任务。",
 			"loadError": "无法加载你的任务，请重试。",
 			"loadMore": "加载更多",
-			"loading": "加载中…"
+			"loading": "加载中…",
+			"calendar": {
+				"title": "日历",
+				"subtitle": "按日期查看分配给你的所有项目任务",
+				"previousMonth": "上个月",
+				"nextMonth": "下个月",
+				"today": "今天",
+				"emptyMonth": "本月没有已安排的任务",
+				"unscheduledTitle": "未安排日期",
+				"unscheduledDescription": "没有开始日期或截止日期的任务"
+			},
+			"view": {
+				"label": "任务视图"
+			}
 		},
 		"projectsSection": {
 			"title": "项目",

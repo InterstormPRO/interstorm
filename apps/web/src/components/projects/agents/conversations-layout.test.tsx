@@ -15,13 +15,19 @@ import type { ComponentProps, ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentConversation } from "@/lib/agent-api";
 
-const { mockUseParams, mockUseSearch, mockUseIsMobile, conversationItemsRef } =
-	vi.hoisted(() => ({
-		mockUseParams: vi.fn(),
-		mockUseSearch: vi.fn(),
-		mockUseIsMobile: vi.fn(),
-		conversationItemsRef: { current: [] as AgentConversation[] },
-	}));
+const {
+	mockUseParams,
+	mockUseSearch,
+	mockUseIsMobile,
+	conversationItemsRef,
+	dialogItemsRef,
+} = vi.hoisted(() => ({
+	mockUseParams: vi.fn(),
+	mockUseSearch: vi.fn(),
+	mockUseIsMobile: vi.fn(),
+	conversationItemsRef: { current: [] as AgentConversation[] },
+	dialogItemsRef: { current: [] as AgentConversation[] },
+}));
 
 // ConversationsLayout reads conversationId/compose via useParams/useSearch
 // and renders <Link>/<Outlet> — none of which resolve without a real
@@ -98,6 +104,23 @@ vi.mock("@/lib/agent-api", async () => {
 			initialPageParam: undefined,
 			getNextPageParam: () => undefined,
 		}),
+		// The layout opens on the "Диалоги" list (see conversations-tab.ts), so its
+		// query is what most of these tests actually render — each list has its
+		// own items so a test can tell which one is on screen.
+		dialogsQueryOptions: () => ({
+			queryKey: ["test", "dialogs"],
+			queryFn: () =>
+				Promise.resolve({ items: dialogItemsRef.current, next_cursor: null }),
+			initialPageParam: undefined,
+			getNextPageParam: () => undefined,
+		}),
+		globalDialogsQueryOptions: () => ({
+			queryKey: ["test", "global-dialogs"],
+			queryFn: () =>
+				Promise.resolve({ items: dialogItemsRef.current, next_cursor: null }),
+			initialPageParam: undefined,
+			getNextPageParam: () => undefined,
+		}),
 	};
 });
 
@@ -113,12 +136,15 @@ function wrapper({ children }: { children: ReactNode }) {
 function setRoute({
 	conversationId,
 	compose = false,
+	tab,
 }: {
 	conversationId?: string;
 	compose?: boolean;
+	/** The `?tab=` seed — see conversations-layout.tsx. */
+	tab?: "dialogs" | "runs";
 }) {
 	mockUseParams.mockReturnValue({ conversationId });
-	mockUseSearch.mockReturnValue({ compose });
+	mockUseSearch.mockReturnValue({ compose, tab });
 }
 
 function fakeConversation(
@@ -144,6 +170,35 @@ describe("ConversationsLayout", () => {
 		mockUseIsMobile.mockReturnValue(false);
 		setRoute({});
 		conversationItemsRef.current = [];
+		dialogItemsRef.current = [];
+	});
+
+	it("offers the dialogs and runs lists as tabs", () => {
+		render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+		expect(screen.getByText("Dialogs")).toBeInTheDocument();
+		expect(screen.getByText("Runs")).toBeInTheDocument();
+	});
+
+	describe("list selection", () => {
+		beforeEach(() => {
+			dialogItemsRef.current = [fakeConversation({ title: "Dialog title" })];
+			conversationItemsRef.current = [
+				fakeConversation({ id: "conv-2", title: "Run title" }),
+			];
+		});
+
+		it("opens on the dialogs list by default", async () => {
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			expect(await screen.findByText("Dialog title")).toBeInTheDocument();
+			expect(screen.queryByText("Run title")).not.toBeInTheDocument();
+		});
+
+		it("opens on the runs list when the URL seeds ?tab=runs", async () => {
+			setRoute({ tab: "runs" });
+			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
+			expect(await screen.findByText("Run title")).toBeInTheDocument();
+			expect(screen.queryByText("Dialog title")).not.toBeInTheDocument();
+		});
 	});
 
 	it("shows both the list and the detail pane on desktop", () => {
@@ -188,8 +243,11 @@ describe("ConversationsLayout", () => {
 	});
 
 	describe("conversation naming", () => {
+		// The dialogs list is the one on screen by default, so the items these
+		// tests care about are seeded there — the row component is the same one
+		// both lists render.
 		it("shows a custom title in place of the agent name once one is set", async () => {
-			conversationItemsRef.current = [
+			dialogItemsRef.current = [
 				fakeConversation({ title: "Fix the login bug" }),
 			];
 			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
@@ -197,7 +255,7 @@ describe("ConversationsLayout", () => {
 		});
 
 		it("falls back to the agent id when there is no title and no matching agent (unchanged pre-naming behavior)", async () => {
-			conversationItemsRef.current = [fakeConversation({ title: null })];
+			dialogItemsRef.current = [fakeConversation({ title: null })];
 			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
 			expect(
 				await screen.findByText("agent-1".slice(0, 8)),
@@ -205,7 +263,7 @@ describe("ConversationsLayout", () => {
 		});
 
 		it("shows the rename/delete menu trigger when the caller can manage conversations", async () => {
-			conversationItemsRef.current = [fakeConversation()];
+			dialogItemsRef.current = [fakeConversation()];
 			render(<ConversationsLayout projectId="proj-1" />, { wrapper });
 			expect(
 				await screen.findByRole("button", { name: "More actions" }),

@@ -85,6 +85,20 @@ Generate strong values yourself, e.g. `openssl rand -hex 32`.
 | `valkey.resources` | Requests/limits for the Valkey Pod | see `values.yaml` |
 | `externalRedisUrl` | Used instead of the bundled valkey when `valkey.enabled: false` | `""` |
 
+### Knowledge base (vector store)
+
+This chart does not bundle a pgvector database. RAG stays disabled until both
+DSNs point at a pgvector-enabled PostgreSQL that has the `kb_app` (schema owner,
+writes) and `kb_reader` (SELECT only) roles plus the `vector` and `pg_trgm`
+extensions — `deploy/kb/init-kb-db.sh` provisions exactly that, and
+`docs/architecture/knowledge-base.md` explains the model. Setting only one DSN
+fails the release instead of silently disabling search.
+
+| Key | Description | Default |
+|---|---|---|
+| `knowledgeBase.appDsn` | `kb_app` connection string — migrations and writes (with `existingSecret`, use the `KB_APP_DSN` key) | `""` |
+| `knowledgeBase.readerDsn` | `kb_reader` connection string — search only (with `existingSecret`, use the `KB_READER_DSN` key) | `""` |
+
 ### Object storage
 
 `rustfs` is the upstream [rustfs/rustfs](https://artifacthub.io/packages/helm/rustfs/rustfs)

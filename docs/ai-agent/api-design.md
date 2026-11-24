@@ -233,7 +233,14 @@ Add a skill to an agent.
 }
 ```
 
-`skill_source` is one of `inline`, `marketplace`, or `github_url`.
+**Request body (attach a catalog package):**
+```json
+{
+  "package_id": "uuid"
+}
+```
+
+`skill_source` is one of `inline`, `marketplace`, `github_url`, `uploaded`, or `git`. Attaching by `package_id` is the only form that makes the skill multi-file: the API fills `skill_name`/`skill_content` from the package's manifest and stamps `skill_source` with the package's own (`uploaded`/`git`), and the runner then materializes the package's other files beside `SKILL.md` in the sandbox. Sending both forms is rejected; an unknown `package_id` is `SKILL_PACKAGE_NOT_FOUND`.
 
 ---
 
@@ -245,7 +252,45 @@ Update or enable/disable a skill.
 
 ### `DELETE /api/v1/projects/:projectId/agents/:agentId/skills/:skillId`
 
-Remove a skill.
+Remove a skill. Detaching a catalog-backed skill deletes only this row; the package stays in the catalog.
+
+---
+
+## Skill Catalog
+
+Workspace-level, browsable before any agent is involved: one catalog for the whole installation, `/api/v1/skill-packages` — there is no project-scoped variant, but both a project agent and a global agent can attach from it. A package is a directory — `SKILL.md` (YAML frontmatter with `name`, `description`, `version`) plus whatever it needs beside it — stored as `skill_packages` + `skill_package_files` (see [database-schema.md](database-schema.md#skill_packages--skill_package_files-000096)). Attaching it to an agent is still an ordinary `agent_skills` row carrying `package_id`.
+
+All of these routes need the `agents:read` (list/get) or `agents:write` (upload/import/delete) action.
+
+### `GET /api/v1/skill-packages`
+
+List the catalog. **Response:** `{"items": [...]}` — each item is `id`, `name`, `description`, `version`, `source` (`builtin` | `uploaded` | `git`), `source_url`/`source_ref`/`source_path` (git only), `file_count`, `total_size`, `usage_count` (agents with it attached), `created_at`, `updated_at`.
+
+### `GET /api/v1/skill-packages/:packageId`
+
+The same entry plus `files` (`path`, `size`, `mode`) and `manifest` (SKILL.md verbatim, for the catalog's preview).
+
+### `POST /api/v1/skill-packages/upload`
+
+`multipart/form-data`, one of two shapes: a `.zip` sent as `file`, or a directory picker's files sent repeatedly as `files`, each with its relative path as the part's filename (`scripts/build.py`). Both end up as the same tree. Limits: 200 files, 8 MiB per file, 32 MiB total, and `SKILL.md` must be present and parse. Imports are idempotent by name — re-uploading a skill replaces its files and bumps `updated_at`.
+
+### `POST /api/v1/skill-packages/import`
+
+```json
+{
+  "repository_url": "https://github.com/org/skills",
+  "path": "skills/pdf-report",
+  "ref": "main"
+}
+```
+
+Fetches the repository's archive over HTTPS (github.com, gitlab.com, bitbucket.org, codeberg.org; no git binary, no credentials — public repositories only), takes the tree under `path` (empty = repository root, one wrapper directory is stripped), and runs it through the same validation as an upload. `ref` is a branch, tag or commit; empty means `main`.
+
+### `DELETE /api/v1/skill-packages/:packageId`
+
+Delete a package and its files. Agents that had it attached keep their `agent_skills` row and its `skill_content` — the FK is `ON DELETE SET NULL`, so the skill degrades to instruction text rather than disappearing from the agent.
+
+Manifest problems are reported as `SKILL_PACKAGE_MANIFEST_MISSING`, `SKILL_PACKAGE_MANIFEST_INVALID`, `SKILL_PACKAGE_TOO_LARGE`, `SKILL_PACKAGE_EMPTY`, `SKILL_PACKAGE_SOURCE_UNSUPPORTED`, `SKILL_PACKAGE_FETCH_FAILED`, or `SKILL_PACKAGE_NAME_RESERVED` (the name matches a reserved built-in), each mapped to a localized message in the web UI.
 
 ---
 
@@ -385,6 +430,55 @@ Offset-paginated list of conversation events. `event_type`'s value space depends
   "total": 45
 }
 ```
+
+---
+
+### `GET /api/v1/projects/:projectId/conversations/:conversationId/attachments`
+
+The files an agent left in the conversation (phase 4.8), oldest first — the same list the runner reads after a turn to announce them, and the one the thread's cards come from. Requires `conversations:read` on the project.
+
+**Response:** `{"data": [ConversationAttachment]}`
+```json
+{
+  "data": [
+    {
+      "id": "uuid",
+      "conversation_id": "uuid",
+      "file_id": "uuid",
+      "created_at": "2026-11-24T10:00:05Z",
+      "file": {
+        "id": "uuid",
+        "file_name": "sales-report.docx",
+        "content_type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "file_size": 21043,
+        "created_at": "2026-11-24T10:00:04Z"
+      }
+    }
+  ]
+}
+```
+
+---
+
+### `GET /api/v1/projects/:projectId/conversations/:conversationId/attachments/:attachmentId/content`
+
+Streams one attachment's bytes with the reader's own session (the object store is private; no presigned URL is involved). Inline for the types a browser can show without executing as Paca's origin — images, PDF, plain text, Markdown, JSON, and CSP-sandboxed HTML/SVG — and a download for everything else; `?download=1` always forces a download.
+
+**Headers:** `Content-Type`, `Content-Disposition` (`inline` or `attachment`, RFC 5987-encoded name), `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=300`, and for inline types a CSP — `sandbox; frame-ancestors 'self'`, with `allow-scripts` added for HTML so a generated page keeps its charts working while staying in an opaque origin.
+
+---
+
+### `POST /api/v1/agents/me/conversations/:conversationId/attachments`
+
+Agent self-service upload: a multipart request with a single `file` part, 10 MB cap. Used by `agent-runner`'s artifact collection (files the turn wrote into the sandbox) and by the MCP `attach_conversation_file` tool (a file the model produced itself). One file per request keeps a failure attributable to one artifact instead of a whole batch.
+
+Authorized by being the agent this conversation runs as (its `agent_id`, or its sandbox twin) — deliberately **not** behind `conversations:write`, which agents do not hold by default. **Response:** `201 Created` with the `ConversationAttachment` shape above.
+
+### `GET /api/v1/agents/me/conversations/:conversationId/attachments`
+
+The agent's own view of the same list — what the MCP `list_conversation_attachments` tool calls.
+
+**Global chat:** the project-less siblings sit in the same `/agents` group — `GET /agents/conversations/:conversationId/attachments` and `GET /agents/conversations/:conversationId/attachments/:attachmentId/content`. They authorize the reader against the conversation itself; there is no project role involved, exactly like the global conversation reads above.
 
 ---
 

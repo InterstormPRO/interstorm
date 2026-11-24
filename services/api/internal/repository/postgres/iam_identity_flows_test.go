@@ -93,7 +93,7 @@ func TestFlow_CreateProject_RolesCreatorAndAccess(t *testing.T) {
 	p := e.createProject(creator, "Flow One")
 	project := "project/" + p.ID.String()
 
-	// The four templates exist as roles owned by the project, with the real id
+	// The five templates exist as roles owned by the project, with the real id
 	// in the stored policy and no template token anywhere.
 	var rows []struct {
 		Name     string `db:"name"`
@@ -116,7 +116,7 @@ func TestFlow_CreateProject_RolesCreatorAndAccess(t *testing.T) {
 			t.Errorf("%s: is_system = %v", r.Name, r.IsSystem)
 		}
 	}
-	if fmt.Sprint(names) != "[Admin Analyst Editor Viewer]" {
+	if fmt.Sprint(names) != "[Admin Analyst Chat operator Editor Viewer]" {
 		t.Errorf("project roles = %v", names)
 	}
 

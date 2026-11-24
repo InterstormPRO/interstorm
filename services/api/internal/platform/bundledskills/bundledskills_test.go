@@ -386,6 +386,27 @@ func TestRouter_PluginRoutesJoinTheTable(t *testing.T) {
 	}
 }
 
+// TestList_AgentOnlySkillHasNoCLIEquivalent guards self-verify's exclusion
+// from the cli flavor: its instruction is "run your own check with the
+// sandbox's tools", and a Claude Code / Cursor install has no Paca-managed
+// sandbox for it to point at.
+func TestList_AgentOnlySkillHasNoCLIEquivalent(t *testing.T) {
+	found := false
+	for _, s := range List(TargetAgent) {
+		if s.Name == "self-verify" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected self-verify in the agent flavor")
+	}
+	for _, s := range List(TargetCLI) {
+		if s.Name == "self-verify" {
+			t.Fatal("self-verify should not appear in the cli flavor")
+		}
+	}
+}
+
 // TestList_AgentFlavorHasNoCLIOnlyText guards deriveAgentContent: if a content
 // file's compatibility line or fallback block drifts, the replace silently
 // no-ops and the agent flavor would ship CLI-only instructions.

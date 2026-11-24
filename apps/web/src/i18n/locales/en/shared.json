@@ -82,7 +82,20 @@
 			"emptyDescription": "No open tasks are assigned to you right now.",
 			"loadError": "Couldn't load your tasks. Please try again.",
 			"loadMore": "Load more",
-			"loading": "Loading…"
+			"loading": "Loading…",
+			"calendar": {
+				"title": "Calendar",
+				"subtitle": "Assigned tasks laid out by date, across all projects",
+				"previousMonth": "Previous month",
+				"nextMonth": "Next month",
+				"today": "Today",
+				"emptyMonth": "No tasks scheduled this month",
+				"unscheduledTitle": "Unscheduled",
+				"unscheduledDescription": "Tasks without a start or due date"
+			},
+			"view": {
+				"label": "Task view"
+			}
 		},
 		"projectsSection": {
 			"title": "Projects",

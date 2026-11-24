@@ -14,9 +14,14 @@ const AgentScopeGlobal = "global"
 // has no constant here at all: those agents stay entirely on
 // apps/acp-bridge and never reach this service (see
 // postgres.AgentRepository.FindByID's ErrNotLLMAgent gate).
+//
+// AgentTypeChat is the model-only agent: it has no sandbox and no CLI, and
+// runs entirely inside internal/chatloop (see handler.Handler.Handle's
+// branch). It shares the LLM* fields with AgentTypeLLM.
 const (
 	AgentTypeLLM         = "llm"
 	AgentTypeProviderCLI = "provider_cli"
+	AgentTypeChat        = "chat"
 )
 
 // CLIAuthMode values — mirrors services/api's agentdom.CLIAuthMode*
@@ -26,12 +31,20 @@ const (
 	CLIAuthModeLogin  = "login"
 )
 
+// RagMode values — mirrors services/api's agentdom.RagMode* constants. Only
+// meaningful for AgentTypeChat.
+const (
+	RagModeOff  = "off"
+	RagModeAuto = "auto"
+)
+
 // Config is the subset of agentdom.Agent this service needs to run an
-// llm-type or provider_cli-type conversation — both execute through the
-// exact same goose-serve-over-ACP path (buildAgentContainerEnv branches on
-// AgentType for the rest). agent-runner never handles acp-type agents
-// (those stay on apps/acp-bridge), so ACPProvider/ACPCommand and friends
-// are intentionally omitted here.
+// llm-type, provider_cli-type or chat-type conversation — the first two
+// execute through the exact same goose-serve-over-ACP path (buildAgentContainerEnv
+// branches on AgentType for the rest); a chat-type one runs in-process via
+// internal/chatloop. agent-runner never handles acp-type agents (those stay
+// on apps/acp-bridge), so ACPProvider/ACPCommand and friends are
+// intentionally omitted here.
 type Config struct {
 	ID     uuid.UUID
 	Name   string
@@ -43,18 +56,19 @@ type Config struct {
 	// ("a project-scoped agent's actions are attributed via its
 	// project_members.id, never a raw actor_account_id").
 	AgentScope string
-	// AgentType is "llm" or "provider_cli" (see the AgentType* consts
-	// above) — branches buildAgentContainerEnv and coldStartEnvironment's
-	// skills/MCP-sync step between Goose's own native config (llm) and a
-	// provider_cli agent's underlying CLI's own config files (see
-	// internal/executor/providercli).
+	// AgentType is "llm", "provider_cli" or "chat" (see the AgentType*
+	// consts above) — branches buildAgentContainerEnv and
+	// coldStartEnvironment's skills/MCP-sync step between Goose's own native
+	// config (llm), a provider_cli agent's underlying CLI's own config files
+	// (see internal/executor/providercli), and internal/chatloop (chat, no
+	// sandbox at all).
 	AgentType string
 
 	LLMProvider string
 	LLMModel    string
 	// LLMAPIKeySecret is the encrypted value stored in agents.llm_api_key_secret
 	// — decrypt with secret.Encryptor before injecting into a container. Never
-	// log this field. LLM-only.
+	// log this field. LLM and chat agents only.
 	LLMAPIKeySecret string
 	LLMBaseURL      string
 
@@ -86,6 +100,17 @@ type Config struct {
 	// never run a Docker command and the sidecar is real per-session
 	// latency and resource cost to pay unconditionally.
 	DockerEnabled bool
+	// SelfVerifyEnabled is the chat agent's self-verify switch (database
+	// column agents.self_verify_enabled, phase 3) — read from the *chat*
+	// agent even when the turn itself escalates to its llm-type twin, so
+	// toggling it in settings affects the twin's very next turn without
+	// any extra synchronization. Ignored for every other agent type.
+	SelfVerifyEnabled bool
+	// RagMode is the chat agent's knowledge-base mode (agents.rag_mode):
+	// "off" (the default) searches only when the model calls rag_search,
+	// "auto" also searches before every turn — see chatloop's
+	// retrieveSources. Ignored for every other agent type.
+	RagMode string
 
 	// MCPServers/Skills are read from the exact same agent_mcp_servers/
 	// agent_skills rows for both llm and provider_cli agents — only the
@@ -124,8 +149,25 @@ type MCPServer struct {
 type Skill struct {
 	SkillName    string
 	SkillContent string
-	Triggers     []string
-	IsEnabled    bool
+	// Files are a multi-file skill's package contents (scripts, templates,
+	// assets) beside SKILL.md, path relative to the skill's own directory.
+	// Empty for an inline skill. The sandbox gets them written to disk so a
+	// script can run; a chat agent has no filesystem, so there they are
+	// instruction-only (chatloop.renderSkills says so in the prompt).
+	Files     []SkillFile
+	Triggers  []string
+	IsEnabled bool
+}
+
+// SkillFile is one auxiliary file of a multi-file skill.
+type SkillFile struct {
+	// Path is relative to the skill's directory and was validated on import
+	// (skillpkg.cleanPath): no absolute paths, no "..".
+	Path    string
+	Content []byte
+	// Mode is the permission bits to write with — 0755 for something the
+	// manifest tells the model to run, 0644 otherwise.
+	Mode int
 }
 
 // EnvVar mirrors agentdom.AgentEnvironmentVariable — injected into the

@@ -352,6 +352,34 @@ func (h *AutomationHandler) RemoveAutomationNode(w http.ResponseWriter, r *http.
 	presenter.NoContent(w)
 }
 
+// GetWebhookToken handles
+// GET /projects/:projectId/automations/:automationId/nodes/:nodeId/webhook-token.
+// It returns display metadata only; the raw secret is never retrievable.
+func (h *AutomationHandler) GetWebhookToken(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	automationID, err := parseAutomationID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	nodeID, err := parseAutomationNodeID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	tok, err := h.svc.GetWebhookToken(r.Context(), projectID, automationID, nodeID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.NewWebhookTokenResponse(tok))
+}
+
 // GenerateWebhookToken handles
 // POST /projects/:projectId/automations/:automationId/nodes/:nodeId/webhook-token.
 // (Re)generates the secret token for an api_trigger node, revoking whichever

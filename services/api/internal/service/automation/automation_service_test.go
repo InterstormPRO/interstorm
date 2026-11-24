@@ -2,8 +2,11 @@ package automationsvc
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -915,5 +918,118 @@ func TestValidateTriggerConfig_FieldChanged(t *testing.T) {
 	}
 	if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerFieldChanged, json.RawMessage(`{}`), true); err == nil {
 		t.Fatal("strict mode needs a field")
+	}
+}
+
+type webhookTokenRepo struct {
+	automationdom.Repository
+	automation *automationdom.Automation
+	node       *automationdom.Node
+	token      *automationdom.WebhookToken
+	tokenHash  string
+}
+
+func (r *webhookTokenRepo) FindAutomationByID(_ context.Context, id uuid.UUID) (*automationdom.Automation, error) {
+	if r.automation == nil || r.automation.ID != id {
+		return nil, automationdom.ErrNotFound
+	}
+	return r.automation, nil
+}
+
+func (r *webhookTokenRepo) FindNodeByID(_ context.Context, id uuid.UUID) (*automationdom.Node, error) {
+	if r.node == nil || r.node.ID != id {
+		return nil, automationdom.ErrNodeNotFound
+	}
+	return r.node, nil
+}
+
+func (r *webhookTokenRepo) CreateOrRotateWebhookToken(_ context.Context, tok *automationdom.WebhookToken, tokenHash string) (*automationdom.WebhookToken, error) {
+	r.token = tok
+	r.tokenHash = tokenHash
+	return tok, nil
+}
+
+func (r *webhookTokenRepo) FindActiveWebhookTokenByNodeID(_ context.Context, nodeID uuid.UUID) (*automationdom.WebhookToken, error) {
+	if r.token == nil || r.token.NodeID != nodeID || r.token.RevokedAt != nil {
+		return nil, automationdom.ErrNotFound
+	}
+	return r.token, nil
+}
+
+func newWebhookTokenService() (*Service, *webhookTokenRepo, uuid.UUID, uuid.UUID, uuid.UUID) {
+	projectID, automationID, nodeID := uuid.New(), uuid.New(), uuid.New()
+	repo := &webhookTokenRepo{
+		automation: &automationdom.Automation{ID: automationID, ProjectID: projectID},
+		node: &automationdom.Node{
+			ID: nodeID, AutomationID: automationID,
+			Kind: automationdom.KindTrigger, Type: string(automationdom.TriggerAPITrigger),
+		},
+	}
+	return &Service{repo: repo}, repo, projectID, automationID, nodeID
+}
+
+func TestGenerateWebhookToken_PersistsHashAndReadbackMetadata(t *testing.T) {
+	svc, repo, projectID, automationID, nodeID := newWebhookTokenService()
+
+	tok, rawToken, err := svc.GenerateWebhookToken(context.Background(), projectID, automationID, nodeID, automationdom.WebhookTokenActor{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(rawToken, webhookTokenPrefix) || len(rawToken) != len(webhookTokenPrefix)+64 {
+		t.Fatalf("unexpected raw token format: %q", rawToken)
+	}
+	sum := sha256.Sum256([]byte(rawToken))
+	if want := hex.EncodeToString(sum[:]); repo.tokenHash != want {
+		t.Fatalf("stored hash = %q, want %q", repo.tokenHash, want)
+	}
+	rawHex := strings.TrimPrefix(rawToken, webhookTokenPrefix)
+	if tok.TokenPrefix != rawHex[:webhookTokenDisplayLen] {
+		t.Fatalf("token prefix = %q, want %q", tok.TokenPrefix, rawHex[:webhookTokenDisplayLen])
+	}
+
+	got, err := svc.GetWebhookToken(context.Background(), projectID, automationID, nodeID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != repo.token || got.ID != tok.ID || got.TokenPrefix != tok.TokenPrefix {
+		t.Fatalf("read-back metadata = %#v, want persisted token %#v", got, tok)
+	}
+}
+
+func TestGetWebhookToken_NotFoundBeforeGeneration(t *testing.T) {
+	svc, _, projectID, automationID, nodeID := newWebhookTokenService()
+
+	if _, err := svc.GetWebhookToken(context.Background(), projectID, automationID, nodeID); !errors.Is(err, automationdom.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound before generation, got %v", err)
+	}
+}
+
+func TestWebhookToken_RejectsForeignProject(t *testing.T) {
+	svc, repo, _, automationID, nodeID := newWebhookTokenService()
+	foreignProjectID := uuid.New()
+
+	if _, _, err := svc.GenerateWebhookToken(context.Background(), foreignProjectID, automationID, nodeID, automationdom.WebhookTokenActor{}); !errors.Is(err, automationdom.ErrNotFound) {
+		t.Fatalf("expected generation to reject a foreign project, got %v", err)
+	}
+	if _, err := svc.GetWebhookToken(context.Background(), foreignProjectID, automationID, nodeID); !errors.Is(err, automationdom.ErrNotFound) {
+		t.Fatalf("expected read-back to reject a foreign project, got %v", err)
+	}
+	if repo.token != nil || repo.tokenHash != "" {
+		t.Fatal("a foreign project must not create or rotate a token")
+	}
+}
+
+func TestWebhookToken_RejectsNonAPITrigger(t *testing.T) {
+	svc, repo, projectID, automationID, nodeID := newWebhookTokenService()
+	repo.node.Type = string(automationdom.TriggerCron)
+
+	if _, _, err := svc.GenerateWebhookToken(context.Background(), projectID, automationID, nodeID, automationdom.WebhookTokenActor{}); !errors.Is(err, automationdom.ErrNodeInvalidType) {
+		t.Fatalf("expected generation to reject a non-api_trigger node, got %v", err)
+	}
+	if _, err := svc.GetWebhookToken(context.Background(), projectID, automationID, nodeID); !errors.Is(err, automationdom.ErrNodeInvalidType) {
+		t.Fatalf("expected read-back to reject a non-api_trigger node, got %v", err)
+	}
+	if repo.token != nil || repo.tokenHash != "" {
+		t.Fatal("a non-api_trigger node must not create or rotate a token")
 	}
 }

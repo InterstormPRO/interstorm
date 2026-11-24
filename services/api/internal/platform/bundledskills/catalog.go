@@ -20,6 +20,19 @@ type skillEntry struct {
 	AgentPath string
 	// CLIOnly means this skill has no agent-flavor equivalent at all.
 	CLIOnly bool
+	// AgentOnly means this skill has no cli-flavor equivalent at all — the
+	// mirror of CLIOnly, for scaffolding that only makes sense where Paca
+	// owns the execution environment. Today `self-verify` (whose whole
+	// instruction is "run your own check with the sandbox's tools") and
+	// `artifact-builder` (build the deliverable file in that sandbox):
+	// a Claude Code / Cursor install has no Paca-managed sandbox to point
+	// at, and Paca's chat agent only gets them while a conversation is
+	// escalated into one (see services/agent-runner's
+	// handler.escalationConfig). Their content/<name>.md files are still
+	// required — they are the single source both flavors would derive from
+	// if a cli variant is ever wanted — but the cli flavor never serves
+	// them.
+	AgentOnly bool
 
 	cliContent   string
 	variantAgent string
@@ -61,6 +74,22 @@ var skillEntries = loadEntries([]skillEntry{
 	{Name: "paca-team"},
 	{Name: "paca-test"},
 	{Name: "paca-triage"},
+	// Code Interpreter's bundled self-check instruction — see AgentOnly's
+	// own doc comment. Auto-applied by agent-runner to an escalated
+	// conversation's sandbox, and droppable per chat agent via
+	// agents.self_verify_enabled (migration 000097_chat_mode.sql).
+	{Name: "self-verify", AgentOnly: true},
+	// Phase 4.8's artifact workflow: plan the steps, build the file with the
+	// sandbox's Python libraries, read it back to check it, leave it for the
+	// runner to attach. AgentOnly for the same reason as self-verify — there
+	// is no file to build without a sandbox Paca owns.
+	{Name: "artifact-builder", AgentOnly: true},
+	// Phase 5's data connectors: the analyst instruction for the sql_*/
+	// onec_* read-only tools, and the 1C entity glossary it refers to.
+	// Both flavors — a Claude Code install reaches the same tools through
+	// the Paca MCP server.
+	{Name: "data-analyst"},
+	{Name: "db-navigator"},
 })
 
 // loadEntries reads each entry's embedded Markdown. A missing file is a

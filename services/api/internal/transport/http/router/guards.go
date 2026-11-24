@@ -94,6 +94,7 @@ const (
 	// resTaskPositionItems: a bulk task-position write names its tasks in the
 	// body, and each one is authorized individually.
 	resTaskPositionItems = "tasks named in the items of a bulk task-position update"
+	resMeetingAttachTask = "project/{projectId}/task/{task_id from body}"
 	resEnvironment       = "project/{projectId}/environment/{environmentId}"
 	resPlatform          = "platform-root"
 	// resChatEnvironment / resSessionEnvironment name the environment a chat
@@ -179,6 +180,11 @@ func (g guards) TaskChange() func(http.Handler) http.Handler {
 // a bulk task-position update. Declare it after the route's action gate.
 func (g guards) TaskPositionItems() func(http.Handler) http.Handler {
 	return markGate(resTaskPositionItems, httpmw.RequireItemTasks(g.iam, iam.ActionTasksWrite, "projectId"))
+}
+
+// MeetingAttachTask authorizes the task selected in an attach-to-task body.
+func (g guards) MeetingAttachTask() func(http.Handler) http.Handler {
+	return markGate(resMeetingAttachTask, httpmw.RequireBodyTask(g.iam, iam.ActionTasksWrite, "projectId"))
 }
 
 // ViewCreate authorizes creating a view in the sprint its query names

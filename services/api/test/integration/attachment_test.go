@@ -60,12 +60,14 @@ type fakeAttachmentRepo struct {
 	mu          sync.RWMutex
 	files       map[uuid.UUID]*attachmentdom.File
 	attachments map[uuid.UUID]*attachmentdom.TaskAttachment
+	convAtts    map[uuid.UUID]*attachmentdom.ConversationAttachment
 }
 
 func newFakeAttachmentRepo() *fakeAttachmentRepo {
 	return &fakeAttachmentRepo{
 		files:       make(map[uuid.UUID]*attachmentdom.File),
 		attachments: make(map[uuid.UUID]*attachmentdom.TaskAttachment),
+		convAtts:    make(map[uuid.UUID]*attachmentdom.ConversationAttachment),
 	}
 }
 
@@ -156,6 +158,47 @@ func (r *fakeAttachmentRepo) DeleteTaskAttachment(_ context.Context, id uuid.UUI
 		return attachmentdom.ErrAttachmentNotFound
 	}
 	delete(r.attachments, id)
+	return nil
+}
+
+func (r *fakeAttachmentRepo) ListConversationAttachments(_ context.Context, conversationID uuid.UUID) ([]*attachmentdom.ConversationAttachment, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var out []*attachmentdom.ConversationAttachment
+	for _, a := range r.convAtts {
+		if a.ConversationID != conversationID {
+			continue
+		}
+		cp := *a
+		if f, ok := r.files[a.FileID]; ok {
+			fileCp := *f
+			cp.File = &fileCp
+		}
+		out = append(out, &cp)
+	}
+	return out, nil
+}
+
+func (r *fakeAttachmentRepo) FindConversationAttachmentByID(_ context.Context, conversationID, attachmentID uuid.UUID) (*attachmentdom.ConversationAttachment, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	a, ok := r.convAtts[attachmentID]
+	if !ok || a.ConversationID != conversationID {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	cp := *a
+	if f, ok := r.files[a.FileID]; ok {
+		fileCp := *f
+		cp.File = &fileCp
+	}
+	return &cp, nil
+}
+
+func (r *fakeAttachmentRepo) CreateConversationAttachment(_ context.Context, a *attachmentdom.ConversationAttachment) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	cp := *a
+	r.convAtts[a.ID] = &cp
 	return nil
 }
 

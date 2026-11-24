@@ -9,6 +9,11 @@ import {
 	getApiErrorMessage,
 	isForbiddenError,
 } from "@/lib/api-error";
+import {
+	type ChatAttachment,
+	parseChatAttachments,
+} from "@/lib/chat-attachments";
+import { type ChatSource, parseChatSources } from "@/lib/chat-sources";
 import { parseContextItems } from "@/lib/context-items";
 
 // Literal union, not a plain string, so callers can pass this straight into
@@ -231,6 +236,14 @@ interface InProgressMessage {
 	// How many tool-call parts have already been started under each raw
 	// tool_call_id in this message — see nextToolCallId's own doc comment.
 	toolCallStarts: Map<string, number>;
+	// Passages an auto-mode knowledge search retrieved for this turn, as
+	// carried by its rag_sources event. Kept on the message so the reply's [n]
+	// markers and the Sources block can be rendered from the same list.
+	sources?: ChatSource[];
+	// Files this turn produced, as carried by its "attachment" events: either
+	// collected from the sandbox by the agent-runner or uploaded by the model's
+	// own MCP attach tool. Rendered as cards under the reply.
+	attachments?: ChatAttachment[];
 }
 
 function startAssistantMessage(id: string, createdAt: Date): InProgressMessage {
@@ -271,13 +284,28 @@ function toThreadMessage(
 	msg: InProgressMessage,
 	isTrailingAndRunning: boolean,
 ): ChatMessage {
+	const custom: Record<string, unknown> = {};
+	if (msg.sources?.length) custom.sources = msg.sources;
+	if (msg.attachments?.length) custom.attachments = msg.attachments;
 	return {
 		id: msg.id,
 		role: "assistant",
 		createdAt: msg.createdAt,
 		status: isTrailingAndRunning ? "running" : "complete",
 		content: msg.parts,
+		...(Object.keys(custom).length > 0 ? { metadata: { custom } } : {}),
 	};
+}
+
+/**
+ * A turn that ends up saying nothing renders nothing - but files it produced
+ * ARE something to render (a Code Interpreter turn can leave a chart and no
+ * prose at all), so they keep the message alive on their own. Sources do not:
+ * a retrieved passage list belongs to the reply it was numbered for, and a
+ * reply that never came renders nothing.
+ */
+function hasRenderedContent(msg: InProgressMessage): boolean {
+	return msg.parts.length > 0 || (msg.attachments?.length ?? 0) > 0;
 }
 
 /**
@@ -356,6 +384,13 @@ export function canReplyToConversation(
 ): boolean {
 	if (!conversation) return false;
 	if (isACP || !!conversation.environment_id) return true;
+	// A chat dialog (source_channel "chat", see agent-api.ts's
+	// listChatDialogs) is sessionless — it belongs to no chat session — yet
+	// the server resumes it in place from any status, exactly like an
+	// environment-attached conversation (see services/api's
+	// SendConversationMessage dialog carve-out). So the composer stays open
+	// there too, whatever the dialog's current status is.
+	if (conversation.source_channel === "chat") return true;
 	if (conversation.trigger_type !== "chat_message") return false;
 	const isTerminal =
 		conversation.status === "finished" ||
@@ -382,7 +417,7 @@ export function eventsToThreadMessages(
 	let current: InProgressMessage | null = null;
 
 	const flushCurrent = () => {
-		if (current && current.parts.length > 0) {
+		if (current && hasRenderedContent(current)) {
 			messages.push(toThreadMessage(current, false));
 		}
 		current = null;
@@ -572,6 +607,40 @@ export function eventsToThreadMessages(
 		// fallback case below anyway (its payload has no content/thought/
 		// message key), but skipped explicitly rather than relying on that.
 		if (t === "turn_usage") continue;
+
+		// rag_sources (a Paca extension, not ACP — see the agent-runner's
+		// chatloop.emitRAGSources): the passages an auto-mode knowledge search
+		// kept for this turn, numbered exactly as the reply's [n] markers.
+		// Emitted before the first reply chunk, so opening the assistant
+		// ends up saying nothing renders nothing: flushCurrent drops a message
+		// without parts or files. Opening the message here is still right - the
+		// chunks that follow stream into it.
+		if (t === "rag_sources") {
+			const sources = parseChatSources(p.fragments);
+			if (sources.length === 0) continue;
+			if (!current)
+				current = startAssistantMessage(ev.id, new Date(ev.created_at));
+			current.sources = sources;
+			continue;
+		}
+
+		// attachment (phase 4.8): one file this turn produced - collected from the
+		// sandbox by the agent-runner (internal/handler/artifacts.go) or uploaded by
+		// the model through its own MCP attach tool. Published once the turn's run
+		// returns, so by ordering it belongs to the assistant message still open.
+		if (t === "attachment") {
+			const [attachment] = parseChatAttachments([p]);
+			if (!attachment) continue;
+			if (!current)
+				current = startAssistantMessage(ev.id, new Date(ev.created_at));
+			current.attachments ??= [];
+			const key = attachment.attachmentId || attachment.url;
+			// A reloaded event window can repeat an attachment; one card per file.
+			if (!current.attachments.some((a) => (a.attachmentId || a.url) === key)) {
+				current.attachments.push(attachment);
+			}
+			continue;
+		}
 
 		if (t === "MessageEvent") {
 			const llmMsg = p.llm_message as { content?: unknown } | undefined;
@@ -796,7 +865,7 @@ export function eventsToThreadMessages(
 		}
 	}
 
-	if (current && current.parts.length > 0) {
+	if (current && hasRenderedContent(current)) {
 		messages.push(toThreadMessage(current, isThreadRunning));
 	}
 

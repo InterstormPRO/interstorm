@@ -136,13 +136,25 @@ func (s *ActivitySvc) RecordActivity(ctx context.Context, in taskdom.RecordActiv
 // engine's add_comment). Unlike RecordActivity it is stored and published as
 // a normal comment, on the same topic a human comment uses.
 func (s *ActivitySvc) RecordSystemComment(ctx context.Context, in taskdom.RecordActivityInput) error {
-	_, err := s.act.AddSystemComment(ctx, taskComments, activitysvc.SystemCommentInput{
+	_, err := s.RecordSystemCommentWithID(ctx, in)
+	return err
+}
+
+// RecordSystemCommentWithID is RecordSystemComment with the persisted comment
+// identity returned. Meeting protocol attachment uses the ID to make retries
+// update the same system comment instead of creating duplicates.
+func (s *ActivitySvc) RecordSystemCommentWithID(ctx context.Context, in taskdom.RecordActivityInput) (*activitydom.Activity, error) {
+	return s.act.AddSystemComment(ctx, taskComments, activitysvc.SystemCommentInput{
 		ProjectID: in.ProjectID,
 		EntityID:  in.TaskID,
 		Origin:    events.Origin(in.Origin),
 		Content:   in.Content,
 	})
-	return err
+}
+
+// UpdateSystemComment updates a server-owned task comment.
+func (s *ActivitySvc) UpdateSystemComment(ctx context.Context, id, projectID uuid.UUID, content json.RawMessage) (*activitydom.Activity, error) {
+	return s.act.UpdateSystemComment(ctx, taskComments, id, projectID, content)
 }
 
 // ListActivities returns one page of a task's activities, newest first.

@@ -82,7 +82,20 @@
 			"emptyDescription": "現在、割り当てられた未完了タスクはありません。",
 			"loadError": "タスクを読み込めませんでした。もう一度お試しください。",
 			"loadMore": "もっと読み込む",
-			"loading": "読み込み中…"
+			"loading": "読み込み中…",
+			"calendar": {
+				"title": "カレンダー",
+				"subtitle": "全プロジェクトで自分に割り当てられたタスクを日付順に表示",
+				"previousMonth": "前の月",
+				"nextMonth": "次の月",
+				"today": "今日",
+				"emptyMonth": "今月予定されているタスクはありません",
+				"unscheduledTitle": "日付未設定",
+				"unscheduledDescription": "開始日と期限が設定されていないタスク"
+			},
+			"view": {
+				"label": "タスクの表示"
+			}
 		},
 		"projectsSection": {
 			"title": "プロジェクト",

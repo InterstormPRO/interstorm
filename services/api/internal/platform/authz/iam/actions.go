@@ -39,6 +39,8 @@ const (
 	ActionTasksRead  Action = "tasks:read"
 	ActionTasksWrite Action = "tasks:write"
 
+	ActionMeetingsWrite Action = "meetings:write"
+
 	// Project task schema: redefining task types, statuses and custom fields
 	// (distinct from editing task content, which is tasks:write).
 	ActionProjectSettingsTaskTypesWrite    Action = "project.settings.task_types:write"
@@ -117,7 +119,7 @@ func BuiltinActions() []Action {
 		ActionProjectsRead, ActionProjectsWrite, ActionProjectsCreate, ActionProjectsDelete,
 		ActionProjectMembersRead, ActionProjectMembersWrite,
 		ActionProjectActivitiesRead, ActionProjectExport,
-		ActionTasksRead, ActionTasksWrite,
+		ActionTasksRead, ActionTasksWrite, ActionMeetingsWrite,
 		ActionProjectSettingsTaskTypesWrite, ActionProjectSettingsTaskStatusesWrite, ActionProjectSettingsCustomFieldsWrite,
 		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite,
 		ActionAgentsRead, ActionAgentsWrite, ActionConversationsRead, ActionConversationsWrite,

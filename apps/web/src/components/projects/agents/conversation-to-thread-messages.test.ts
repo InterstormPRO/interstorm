@@ -1475,3 +1475,88 @@ describe("chatSessionApiErrorMessage", () => {
 		expect(chatSessionApiErrorMessage(withStatus(400))).toBeNull();
 	});
 });
+
+// The agent-runner's chatloop emits this Paca-only event (not an ACP kind)
+// before the first reply chunk when an auto-mode knowledge search kept
+// passages — see services/agent-runner's chatloop.emitRAGSources.
+function ragSourcesEvent(
+	fragments: Array<Record<string, unknown>>,
+): AgentConversationEvent {
+	return {
+		id: `evt-${nextIndex}`,
+		conversation_id: "conv-1",
+		event_index: nextIndex++,
+		event_type: "rag_sources",
+		event_source: "agent",
+		payload: { query: "when do deploys run?", fragments },
+		created_at: "2026-01-01T00:00:06.000Z",
+	};
+}
+
+function wireFragment(
+	index: number,
+	overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+	return {
+		index,
+		chunk_id: `chunk-${index}`,
+		document_id: "doc-1",
+		kb_id: "kb-1",
+		kb_name: "Engineering Handbook",
+		source_name: "deploys.md",
+		heading: "Friday releases",
+		chunk_index: index - 1,
+		score: 0.82,
+		content: "Deploys run on Fridays.",
+		...overrides,
+	};
+}
+
+describe("rag_sources", () => {
+	it("attaches the retrieved passages to the reply they were numbered for", () => {
+		const messages = eventsToThreadMessages(
+			[
+				userMessage("when do deploys run?"),
+				ragSourcesEvent([wireFragment(1), wireFragment(2)]),
+				agentMessageChunk("On Fridays [1]."),
+			],
+			false,
+		);
+
+		expect(messages).toHaveLength(2);
+		const sources = messages[1].metadata?.custom?.sources as Array<{
+			index: number;
+			sourceName: string;
+		}>;
+		expect(sources.map((s) => s.index)).toEqual([1, 2]);
+		expect(sources[0].sourceName).toBe("deploys.md");
+		// The reply itself is still one plain text part.
+		expect(messages[1].content).toEqual([
+			{ type: "text", text: "On Fridays [1]." },
+		]);
+	});
+
+	it("renders no message when the turn produced no reply", () => {
+		const messages = eventsToThreadMessages(
+			[userMessage("when do deploys run?"), ragSourcesEvent([wireFragment(1)])],
+			false,
+		);
+
+		expect(messages).toHaveLength(1);
+		expect(messages[0].role).toBe("user");
+	});
+
+	it("ignores a payload without usable passages", () => {
+		const messages = eventsToThreadMessages(
+			[
+				userMessage("when do deploys run?"),
+				ragSourcesEvent([{ index: 0 }, { nope: true }]),
+				agentMessageChunk("No idea."),
+			],
+			false,
+		);
+
+		expect(messages).toHaveLength(2);
+		expect(messages[1].metadata).toBeUndefined();
+	});
+});

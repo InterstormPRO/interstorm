@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { type ComponentType, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AssignedTasksList } from "@/components/home/assigned-tasks-list";
+import { HomeTasksSection } from "@/components/home/home-tasks-section";
 import { LegacyPluginsBanner } from "@/components/home/LegacyPluginsBanner";
 import { UpdateBanner } from "@/components/home/UpdateBanner";
 import { EntityAvatar } from "@/components/shared/entity-avatar";
@@ -547,19 +547,7 @@ function HomePage() {
 				</div>
 
 				{/* My Tasks — assigned to the current user across every project */}
-				{projectCount > 0 ? (
-					<div>
-						<div className="mb-4">
-							<h2 className="font-[Syne] text-base font-bold tracking-tight">
-								{t("home.myTasks.title")}
-							</h2>
-							<p className="text-xs text-muted-foreground mt-0.5">
-								{t("home.myTasks.subtitle")}
-							</p>
-						</div>
-						<AssignedTasksList />
-					</div>
-				) : null}
+				{projectCount > 0 ? <HomeTasksSection /> : null}
 
 				{/* Projects section or empty state */}
 				{projectCount > 0 ? (

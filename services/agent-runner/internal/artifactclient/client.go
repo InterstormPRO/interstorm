@@ -1,0 +1,185 @@
+// Package artifactclient uploads and lists the files an agent produced for a
+// chat conversation, through services/api's agent self-service attachment
+// endpoints (POST/GET /api/v1/agents/me/conversations/{id}/attachments).
+//
+// The bytes themselves live in services/api's object storage and its shared
+// files registry, the same one task attachments use; agent-runner holds
+// nothing but an agent's own API key, exactly like ragclient, so the API
+// stays the single place that decides which agent may touch which
+// conversation (agentdom.Service.AuthorizeConversationArtifacts).
+package artifactclient
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"mime/multipart"
+	"net/http"
+	"net/textproto"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// KeyIssuer provides the API key an agent acts with — the same contract as
+// chatloop.AgentKeyIssuer/executor.AgentKeyIssuer, so *postgres.AgentKeyRepository
+// satisfies it.
+type KeyIssuer interface {
+	APIKeyFor(ctx context.Context, agentID uuid.UUID) (string, error)
+}
+
+// Attachment is one file attached to a conversation, as the API returns it.
+type Attachment struct {
+	ID             uuid.UUID `json:"id"`
+	ConversationID uuid.UUID `json:"conversation_id"`
+	FileID         uuid.UUID `json:"file_id"`
+	CreatedAt      time.Time `json:"created_at"`
+	File           *File     `json:"file"`
+}
+
+// File is the attachment's file metadata.
+type File struct {
+	ID          uuid.UUID `json:"id"`
+	FileName    string    `json:"file_name"`
+	ContentType string    `json:"content_type"`
+	FileSize    int64     `json:"file_size"`
+}
+
+// Client calls the API as one agent at a time.
+type Client struct {
+	baseURL    string
+	keys       KeyIssuer
+	httpClient *http.Client
+}
+
+// NewClient returns a Client that calls services/api at baseURL — the value of
+// PACA_API_URL (e.g. "http://api:8080", no trailing /api/v1) — acting with
+// each agent's own key from keys.
+func NewClient(baseURL string, keys KeyIssuer) *Client {
+	return &Client{
+		baseURL: strings.TrimRight(baseURL, "/"),
+		keys:    keys,
+		// Uploads can carry a multi-megabyte file, so the generous timeout
+		// is deliberate — same order as the API's own 10 MiB inline cap.
+		httpClient: &http.Client{Timeout: 120 * time.Second},
+	}
+}
+
+// Enabled reports whether the client was configured. A runner deployment with
+// no PACA_API_URL simply never produces artifact events rather than failing
+// every turn.
+func (c *Client) Enabled() bool {
+	return c != nil && c.baseURL != "" && c.keys != nil
+}
+
+// Attach uploads data as one file of the conversation. fileName keeps its
+// original name (that is what the reader sees); the API derives the content
+// type from it when nil is passed for contentType.
+func (c *Client) Attach(ctx context.Context, agentID, conversationID uuid.UUID, fileName string, data []byte) (*Attachment, error) {
+	if !c.Enabled() {
+		return nil, errors.New("artifactclient: not configured (PacaAPIURL and an agent key issuer are required)")
+	}
+	key, err := c.keys.APIKeyFor(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: agent %s api key: %w", agentID, err)
+	}
+
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := createFilePart(mw, fileName)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: build multipart part: %w", err)
+	}
+	if _, err := part.Write(data); err != nil {
+		return nil, fmt.Errorf("artifactclient: write multipart part: %w", err)
+	}
+	if err := mw.Close(); err != nil {
+		return nil, fmt.Errorf("artifactclient: close multipart body: %w", err)
+	}
+
+	url := fmt.Sprintf("%s/api/v1/agents/me/conversations/%s/attachments", c.baseURL, conversationID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, &body)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: build upload request: %w", err)
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("X-API-Key", key)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: upload attachment: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusCreated {
+		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("artifactclient: upload failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
+	}
+	var out struct {
+		Data Attachment `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, fmt.Errorf("artifactclient: decode upload response: %w", err)
+	}
+	return &out.Data, nil
+}
+
+// List returns every attachment of the conversation, oldest first. Used to
+// pick up the files the model attached itself through the MCP tool during a
+// turn: those never pass through this process, so they are only visible here.
+func (c *Client) List(ctx context.Context, agentID, conversationID uuid.UUID) ([]Attachment, error) {
+	if !c.Enabled() {
+		return nil, errors.New("artifactclient: not configured (PacaAPIURL and an agent key issuer are required)")
+	}
+	key, err := c.keys.APIKeyFor(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: agent %s api key: %w", agentID, err)
+	}
+	url := fmt.Sprintf("%s/api/v1/agents/me/conversations/%s/attachments", c.baseURL, conversationID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: build list request: %w", err)
+	}
+	req.Header.Set("X-API-Key", key)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: list attachments: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("artifactclient: list failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
+	}
+	var out struct {
+		Data []Attachment `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, fmt.Errorf("artifactclient: decode list response: %w", err)
+	}
+	return out.Data, nil
+}
+
+// createFilePart adds the "file" form part with the name's own media type,
+// which multipart.Writer.CreateFormFile cannot do: it hard-codes
+// application/octet-stream, and the API would then have to guess from the
+// extension instead of trusting what was actually sent.
+func createFilePart(mw *multipart.Writer, fileName string) (io.Writer, error) {
+	h := make(textproto.MIMEHeader)
+	h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="file"; filename="%s"`, escapeQuotes(fileName)))
+	if ct := mime.TypeByExtension(strings.ToLower(filepath.Ext(fileName))); ct != "" {
+		h.Set("Content-Type", ct)
+	}
+	return mw.CreatePart(h)
+}
+
+// escapeQuotes quotes a file name for a Content-Disposition header value,
+// mirroring what mime/multipart does internally for CreateFormFile.
+func escapeQuotes(s string) string {
+	return strings.NewReplacer("\\", "\\\\", `"`, `\"`).Replace(s)
+}

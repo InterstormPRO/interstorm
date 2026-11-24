@@ -108,6 +108,20 @@ const (
 	// CodeProjectMemberAlreadyAdded indicates the user is already a member of the project.
 	CodeProjectMemberAlreadyAdded Code = "PROJECT_MEMBER_ALREADY_ADDED"
 
+	// Meeting errors cover the opt-in project meeting lifecycle.
+	CodeMeetingNotFound           Code = "MEETING_NOT_FOUND"
+	CodeMeetingInviteNotFound     Code = "MEETING_INVITE_NOT_FOUND"
+	CodeMeetingInviteInvalid      Code = "MEETING_INVITE_INVALID"
+	CodeMeetingNotLive            Code = "MEETING_NOT_LIVE"
+	CodeMeetingEnded              Code = "MEETING_ENDED"
+	CodeMeetingOrganizerRequired  Code = "MEETING_ORGANIZER_REQUIRED"
+	CodeMeetingConsentRequired    Code = "MEETING_CONSENT_REQUIRED"
+	CodeMeetingInvalid            Code = "MEETING_INVALID"
+	CodeMeetingProtocolNotReady   Code = "MEETING_PROTOCOL_NOT_READY"
+	CodeMeetingSourceTaskInvalid  Code = "MEETING_SOURCE_TASK_INVALID"
+	CodeMeetingRecordingNotActive Code = "MEETING_RECORDING_NOT_ACTIVE"
+	CodeMeetingsDisabled          Code = "MEETINGS_DISABLED"
+
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"
 	// CodeTaskTitleInvalid indicates an empty or invalid task title.
@@ -361,16 +375,55 @@ const (
 	CodeAgentACPCommandRequired Code = "AGENT_ACP_COMMAND_REQUIRED"
 	// CodeAgentACPModelInvalid indicates acp_model or acp_effort is too long or has control characters.
 	CodeAgentACPModelInvalid Code = "AGENT_ACP_MODEL_INVALID"
+	// CodeAgentChatLLMRequired indicates a chat agent was created without a
+	// complete LLM configuration (provider, model, api key, base url).
+	CodeAgentChatLLMRequired Code = "AGENT_CHAT_LLM_REQUIRED"
+	// CodeAgentCodeInterpreterRequiresChat indicates Code Interpreter mode was
+	// requested for a conversation whose agent is not a chat agent.
+	CodeAgentCodeInterpreterRequiresChat Code = "AGENT_CODE_INTERPRETER_REQUIRES_CHAT_AGENT"
 	// CodeAgentMCPServerNotFound indicates the requested MCP server does not exist.
 	CodeAgentMCPServerNotFound Code = "AGENT_MCP_SERVER_NOT_FOUND"
 	// CodeAgentSkillNotFound indicates the requested skill does not exist.
 	CodeAgentSkillNotFound Code = "AGENT_SKILL_NOT_FOUND"
+	// CodeAgentMemoryNotFound indicates the requested memory does not exist
+	// (or belongs to another agent — the two are deliberately indistinguishable).
+	CodeAgentMemoryNotFound Code = "AGENT_MEMORY_NOT_FOUND"
+	// CodeAgentMemoryContentInvalid indicates a memory's content was empty
+	// after trimming, or longer than the allowed maximum.
+	CodeAgentMemoryContentInvalid Code = "AGENT_MEMORY_CONTENT_INVALID"
 	// CodeAgentSkillNameReserved indicates the skill name collides with a name reserved for internal agent scaffolding.
 	CodeAgentSkillNameReserved Code = "AGENT_SKILL_NAME_RESERVED"
 	// CodeAgentSkillNameInvalid indicates the skill name is empty, ".", "..", or
 	// contains a path separator — any of which could escape the on-disk
 	// directory a skill's SKILL.md is written under.
 	CodeAgentSkillNameInvalid Code = "AGENT_SKILL_NAME_INVALID"
+	// CodeAgentSkillAlreadyAttached indicates the agent already has a skill
+	// attached from this catalog package.
+	CodeAgentSkillAlreadyAttached Code = "AGENT_SKILL_ALREADY_ATTACHED"
+	// CodeSkillPackageNotFound indicates the requested catalog entry does not
+	// exist.
+	CodeSkillPackageNotFound Code = "SKILL_PACKAGE_NOT_FOUND"
+	// CodeSkillPackageManifestInvalid indicates SKILL.md exists but its
+	// frontmatter cannot be used (no name, unclosed block, unusable version).
+	CodeSkillPackageManifestInvalid Code = "SKILL_PACKAGE_MANIFEST_INVALID"
+	// CodeSkillPackageManifestMissing indicates the imported file set has no
+	// SKILL.md at the skill's root.
+	CodeSkillPackageManifestMissing Code = "SKILL_PACKAGE_MANIFEST_MISSING"
+	// CodeSkillPackageTooLarge indicates the package (or one file in it)
+	// exceeds the catalog's size limits.
+	CodeSkillPackageTooLarge Code = "SKILL_PACKAGE_TOO_LARGE"
+	// CodeSkillPackageSourceUnsupported indicates the requested import source
+	// cannot be fetched: an unsupported Git host, a non-https URL, or an
+	// unreadable archive.
+	CodeSkillPackageSourceUnsupported Code = "SKILL_PACKAGE_SOURCE_UNSUPPORTED"
+	// CodeSkillPackageFetchFailed indicates the repository artifact could not
+	// be downloaded (missing repository/ref, rate limit, network failure).
+	CodeSkillPackageFetchFailed Code = "SKILL_PACKAGE_FETCH_FAILED"
+	// CodeSkillPackageNameReserved indicates the manifest's name collides with
+	// a name Paca reserves for its own trigger scaffolding.
+	CodeSkillPackageNameReserved Code = "SKILL_PACKAGE_NAME_RESERVED"
+	// CodeSkillPackageEmpty indicates the import produced no files.
+	CodeSkillPackageEmpty Code = "SKILL_PACKAGE_EMPTY"
 	// CodeAgentNotSupportedForACPAgent indicates an MCP server/skill/env var operation was attempted on an ACP-type agent.
 	CodeAgentNotSupportedForACPAgent Code = "AGENT_NOT_SUPPORTED_FOR_ACP_AGENT"
 	// CodeAgentConversationNotFound indicates the requested conversation does not exist.
@@ -445,6 +498,41 @@ const (
 	// CodeAgentNotProviderCLI indicates VerifyCLILogin (or another provider_cli-only
 	// operation) was called on an agent whose agent_type isn't provider_cli.
 	CodeAgentNotProviderCLI Code = "AGENT_NOT_PROVIDER_CLI"
+	// CodeAgentRagModeInvalid indicates rag_mode is not one of the supported
+	// values ("off", "auto") — see agentdom.NormalizeRagMode.
+	CodeAgentRagModeInvalid Code = "AGENT_RAG_MODE_INVALID"
+
+	// --- Knowledge base errors (phase 4, tasks 4.4/4.5) -----------------------
+
+	// CodeKnowledgeNotFound indicates the requested knowledge base or document
+	// does not exist (or the document belongs to another base).
+	CodeKnowledgeNotFound Code = "KNOWLEDGE_NOT_FOUND"
+	// CodeKnowledgeNameTaken indicates another base already uses the name.
+	// Names are unique across the workspace, case-insensitively.
+	CodeKnowledgeNameTaken Code = "KNOWLEDGE_NAME_TAKEN"
+	// CodeKnowledgeDisabled indicates the deployment has no kb-db configured,
+	// so the feature is off rather than broken.
+	CodeKnowledgeDisabled Code = "KNOWLEDGE_DISABLED"
+	// CodeKnowledgeDocumentDuplicate indicates a second upload of content the
+	// base already holds (same sha256). Re-uploading the same file is a no-op
+	// in the normal path; this is the race that slips past it.
+	CodeKnowledgeDocumentDuplicate Code = "KNOWLEDGE_DOCUMENT_DUPLICATE"
+	// CodeKnowledgeFileTooLarge indicates an upload above the ingestion
+	// parser's input limit.
+	CodeKnowledgeFileTooLarge Code = "KNOWLEDGE_FILE_TOO_LARGE"
+	// CodeKnowledgeFileUnsupported indicates a file whose format no parser
+	// understands (anything but text, Markdown, PDF, DOCX and similar).
+	CodeKnowledgeFileUnsupported Code = "KNOWLEDGE_FILE_UNSUPPORTED"
+	// CodeKnowledgeFileEmpty indicates an empty upload or one with no
+	// extractable text.
+	CodeKnowledgeFileEmpty Code = "KNOWLEDGE_FILE_EMPTY"
+	// CodeKnowledgeSourceUnreachable indicates a link the fetcher could not
+	// read: DNS, TLS, a timeout, an error status, or an address the fetcher
+	// refuses to reach (anything that is not on the public internet).
+	CodeKnowledgeSourceUnreachable Code = "KNOWLEDGE_SOURCE_UNREACHABLE"
+	// CodeKnowledgeSourceTooLarge indicates a page above the fetcher's body
+	// limit.
+	CodeKnowledgeSourceTooLarge Code = "KNOWLEDGE_SOURCE_TOO_LARGE"
 
 	// --- Git integration errors (see docs/ai-agent/git-agent-workflow.md) ---
 
@@ -615,6 +703,60 @@ const (
 	// CodeRoleRequired indicates a request that adds a project member or an
 	// agent to a project named no role (role_ids is empty).
 	CodeRoleRequired Code = "ROLE_REQUIRED"
+
+	// --- SQL data-connector errors (phase 5, tasks 5.1/5.2) -------------------
+
+	// CodeSQLConnectionNotFound indicates the requested SQL connection does
+	// not exist (or was already deleted).
+	CodeSQLConnectionNotFound Code = "SQL_CONNECTION_NOT_FOUND"
+	// CodeSQLConnectionNameTaken indicates another connection in the
+	// workspace already uses the name. Names are unique case-insensitively.
+	CodeSQLConnectionNameTaken Code = "SQL_CONNECTION_NAME_TAKEN"
+	// CodeSQLConnectionInvalid indicates the connection settings are malformed:
+	// an unknown engine or tls mode, an empty host, database or username, or
+	// a port outside 1-65535.
+	CodeSQLConnectionInvalid Code = "SQL_CONNECTION_INVALID"
+	// CodeSQLConnectionPasswordUnreadable indicates the stored password cannot
+	// be decrypted with the current ENCRYPTION_KEY — typically a key enabled
+	// after the connection was saved. The admin has to enter it again.
+	CodeSQLConnectionPasswordUnreadable Code = "SQL_CONNECTION_PASSWORD_UNREADABLE"
+	// CodeSQLUnknownConnection indicates a binding request naming a
+	// connection that does not exist.
+	CodeSQLUnknownConnection Code = "SQL_UNKNOWN_CONNECTION"
+	// CodeSQLQueryRejected indicates a statement the read-only guard refused:
+	// a write, a DDL change, a second statement or an executable comment. The
+	// message names what to remove.
+	CodeSQLQueryRejected Code = "SQL_QUERY_REJECTED"
+	// CodeSQLQueryFailed indicates a statement the guard accepted but the
+	// database could not run — a syntax error, a missing table, a timeout.
+	CodeSQLQueryFailed Code = "SQL_QUERY_FAILED"
+
+	// --- 1C data-connector errors (phase 5, tasks 5.4/5.5) --------------------
+
+	// CodeOnecConnectionNotFound indicates the requested 1C connection does
+	// not exist, was already deleted, or is not bound to the calling agent.
+	CodeOnecConnectionNotFound Code = "ONEC_CONNECTION_NOT_FOUND"
+	// CodeOnecConnectionNameTaken indicates another connection in the
+	// workspace already uses the name (case-insensitively).
+	CodeOnecConnectionNameTaken Code = "ONEC_CONNECTION_NAME_TAKEN"
+	// CodeOnecConnectionInvalid indicates the connection settings are
+	// malformed: an empty name or username, or a URL that is not an http(s)
+	// address with a host.
+	CodeOnecConnectionInvalid Code = "ONEC_CONNECTION_INVALID"
+	// CodeOnecConnectionPasswordUnreadable indicates the stored password
+	// cannot be decrypted with the current ENCRYPTION_KEY; the admin has to
+	// enter it again.
+	CodeOnecConnectionPasswordUnreadable Code = "ONEC_CONNECTION_PASSWORD_UNREADABLE"
+	// CodeOnecUnknownConnection indicates a binding request naming a
+	// connection that does not exist.
+	CodeOnecUnknownConnection Code = "ONEC_UNKNOWN_CONNECTION"
+	// CodeOnecEntityUnknown indicates an entity set the publication's
+	// $metadata does not list — a typo, or a table the configuration no
+	// longer has.
+	CodeOnecEntityUnknown Code = "ONEC_ENTITY_UNKNOWN"
+	// CodeOnecRequestFailed indicates the publication accepted the request
+	// and then failed it: a timeout, a 5xx, an unparsable answer.
+	CodeOnecRequestFailed Code = "ONEC_REQUEST_FAILED"
 )
 
 // Error carries a machine-readable Code alongside a human-readable Message.

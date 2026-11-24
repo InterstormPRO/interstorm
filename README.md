@@ -269,6 +269,7 @@ Plan  →  Act  →  Check  →  Adapt
 
 - **Unified Scrumban Board** — humans and AI agents share a single real-time board; no separate "AI workspace"
 - **In-app AI chat** — chat with AI agents at the project level to plan work, create or update epics, stories, tasks, and documentation in plain English
+- **Code Interpreter chat** — flip one switch in a dialog and the same conversation continues inside an agent sandbox that runs and verifies its answer in code, keeping the whole history; the image ships a data stack (pandas, matplotlib, openpyxl, python-docx) so the agent rarely installs anything. See [Chat tab](docs/product/chat-tab.md) and [Sandbox libraries](docs/ai-agent/sandbox-libs.md)
 - **Activity diff & revert** — see a visual diff for every field change in the activity pane and revert any change with one click
 - **BDD Collaboration** — Gherkin scenario editor co-authored by POs, BAs, and AI agents
 - **System Design Documents (SDD)** — living architecture docs that keep AI agents contextually grounded
@@ -292,7 +293,14 @@ Runs on any Linux server with Docker. No repository clone required.
 curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh | bash
 ```
 
-The script walks you through configuration interactively and starts the full stack. Open `http://your-server-ip` when it finishes.
+To install from a fork's `master` branch instead:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/install.sh | \
+  PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash
+```
+
+The script walks you through configuration interactively and starts the full stack. Open `http://your-server-ip` when it finishes. Branch installs read the deployment files from that branch and record the source in `.env`; container images still come from the official repositories unless `PACA_IMAGE_PREFIX` and `PACA_AGENT_SERVER_IMAGE_PREFIX` are set. See [deploy/README.md](deploy/README.md#install-from-a-fork-branch) for fork-published images.
 
 <p align="center">
   <img src="docs/assets/demo-install.gif" width="720" alt="How to Install Paca on Any Linux Server with One Command" />
@@ -330,6 +338,13 @@ Caddyfile (with backups) and restarts the stack:
 ```bash
 curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/upgrade.sh -o upgrade.sh
 bash upgrade.sh
+```
+
+To upgrade from your fork's `master` branch, run this from the installation directory:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/upgrade.sh -o upgrade.sh
+PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash upgrade.sh
 ```
 
 Database migrations run automatically on API startup. Non-interactive (CI, AI agents): set `PACA_YES=1`, same as `install.sh` — see [deploy/README.md](deploy/README.md#upgrading-to-a-new-version) for the full env var reference, pinning a specific version, or passing through `--scale` flags.

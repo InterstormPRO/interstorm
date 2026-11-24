@@ -5,14 +5,18 @@ import "time"
 
 // Config holds all runtime configuration for the service.
 type Config struct {
-	Server     ServerConfig
-	Database   DatabaseConfig
-	Redis      RedisConfig
-	Cache      CacheConfig
-	JWT        JWTConfig
-	Admin      AdminConfig
-	Storage    StorageConfig
-	Security   SecurityConfig
+	Server   ServerConfig
+	Database DatabaseConfig
+	Redis    RedisConfig
+	Cache    CacheConfig
+	JWT      JWTConfig
+	Admin    AdminConfig
+	Storage  StorageConfig
+	Security SecurityConfig
+	Meetings MeetingsConfig
+	// KB points at the vector knowledge base, which lives in its own database
+	// (kb-db) — see KBConfig. Both DSNs empty means the RAG feature is off.
+	KB         KBConfig
 	Plugins    PluginsConfig
 	Release    ReleaseConfig
 	AIAgentURL string // base URL of the ai-agent service, e.g. http://ai-agent:8080
@@ -106,6 +110,27 @@ type AdminConfig struct {
 	Password string
 }
 
+// KBConfig holds the two connections into the knowledge-base database.
+//
+// The customer's security requirement is that the vector store is physically
+// separate from the main database the agent tools can reach, and that search
+// cannot write: the API therefore keeps two pools, and every query path is
+// bound to the one whose grant matches it.
+type KBConfig struct {
+	// AppDSN connects as kb_app: schema owner, migrations, ingestion, and every
+	// write to knowledge_bases / kb_documents / kb_chunks / agent_kb_bindings.
+	AppDSN string
+	// ReaderDSN connects as kb_reader: SELECT only. Query-time search and the
+	// rag_* tools use nothing else.
+	ReaderDSN string
+	// SyncInterval is how often a base that mirrors a project's documents is
+	// compared with the project (task 4.6). KB_SYNC_INTERVAL, default 30s.
+	SyncInterval time.Duration
+	// WebRefreshInterval is how long a web source waits before it is fetched
+	// again. KB_WEB_REFRESH_INTERVAL, default 24h.
+	WebRefreshInterval time.Duration
+}
+
 // DatabaseConfig holds the primary database connection settings.
 type DatabaseConfig struct {
 	DSN string
@@ -161,6 +186,23 @@ type StorageConfig struct {
 	AccessKeyID     string
 	SecretAccessKey string
 	UseSSL          bool // set true when Endpoint is HTTPS
+}
+
+// MeetingsConfig holds the opt-in browser meeting, LiveKit and transcription settings.
+type MeetingsConfig struct {
+	Enabled             bool
+	LiveKitURL          string
+	LiveKitPublicURL    string
+	LiveKitAPIKey       string
+	LiveKitAPISecret    string
+	STTBaseURL          string
+	STTAPIKey           string
+	STTModel            string
+	STTLanguage         string
+	AudioRetention      time.Duration
+	MaxDurationMinutes  int
+	STTMaxUploadBytes   int64
+	TokenTTL            time.Duration
 }
 
 // PluginsConfig holds runtime settings for the plugin subsystem.

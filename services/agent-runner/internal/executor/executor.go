@@ -421,6 +421,22 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 		}
 	}
 
+	// A Code Interpreter conversation's first sandboxed turn carries the
+	// chat transcript it had before escalation (see handler.Handle) —
+	// written once, alongside skills/hints, so the first prompt can simply
+	// point at it. Empty for every other turn, and for a resumed sandbox
+	// the conversation is already inside goose's own session, so nothing is
+	// written then either.
+	contextTar, err := buildConversationContextTar(trigger.ConversationContext)
+	if err != nil {
+		return handle, nil, "", err
+	}
+	if contextTar != nil {
+		if err := e.sandboxMgr.CopyToContainer(ctx, handle.ContainerID, sandboxWorkdir, contextTar); err != nil {
+			return handle, nil, "", fmt.Errorf("executor: write conversation context to sandbox: %w", err)
+		}
+	}
+
 	client := acp.NewClient(handle.BaseURL, handle.SecretKey, nil)
 	if err := client.Initialize(turnCtx); err != nil {
 		return handle, nil, "", fmt.Errorf("executor: acp initialize: %w", err)
@@ -473,7 +489,11 @@ func (e *Executor) buildAgentContainerEnv(cfg agent.Config) (map[string]string, 
 		// against a real goose serve in the protocol spike. A custom base
 		// URL for a *named* provider (e.g. a private Anthropic-compatible
 		// gateway) isn't wired here; extend this once that case is real.
-		containerEnv["OPENAI_HOST"] = cfg.LLMBaseURL
+		host := cfg.LLMBaseURL
+		if gooseProvider == "openai" {
+			host = gooseOpenAIHost(host)
+		}
+		containerEnv["OPENAI_HOST"] = host
 	}
 
 	for _, ev := range cfg.EnvVars {
@@ -1044,7 +1064,7 @@ func persistedCLIEntries(adapter providercli.Adapter, files []providercli.FileEn
 		default:
 			rel = strings.TrimPrefix(path.Join(sandboxWorkdir, rel), "/")
 		}
-		entries = append(entries, fileEntry{RelPath: rel, Content: f.Content})
+		entries = append(entries, fileEntry{RelPath: rel, Content: f.Content, Mode: f.Mode})
 	}
 	exclude := map[string]bool{}
 	for _, base := range []string{persisted, strings.TrimPrefix(sandboxWorkdir, "/")} {

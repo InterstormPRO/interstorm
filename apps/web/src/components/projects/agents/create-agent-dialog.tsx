@@ -119,6 +119,27 @@ const PRESET_ICON_MAP: Record<string, ComponentType<{ className?: string }>> = {
 	custom: Settings,
 };
 
+// Copy for the agent-type buttons — one entry per AgentType. `as const`
+// keeps the keys literal, which the typed `t()` requires.
+const AGENT_TYPE_COPY = {
+	llm: {
+		label: "agents.createDialog.agentTypeLLM",
+		hint: "agents.createDialog.agentTypeLLMHint",
+	},
+	chat: {
+		label: "agents.createDialog.agentTypeChat",
+		hint: "agents.createDialog.agentTypeChatHint",
+	},
+	provider_cli: {
+		label: "agents.createDialog.agentTypeProviderCLI",
+		hint: "agents.createDialog.agentTypeProviderCLIHint",
+	},
+	acp: {
+		label: "agents.createDialog.agentTypeACP",
+		hint: "agents.createDialog.agentTypeACPHint",
+	},
+} as const satisfies Record<AgentType, { label: string; hint: string }>;
+
 // cliLoginCommand is the exact command to run inside the agent's default
 // environment terminal to authenticate a provider_cli agent's underlying
 // CLI — api_key auth isn't offered for this agent type here (it's coming to
@@ -389,31 +410,42 @@ export function CreateAgentDialog({
 								? { default_folder_id: defaultFolderId }
 								: {}),
 						}
-					: agentType === "provider_cli"
+					: agentType === "chat"
 						? {
-								cli_provider: cliProvider,
-								...(cliModel.trim() ? { cli_model: cliModel.trim() } : {}),
-								// api_key auth isn't offered here — see the auth
-								// section's own comment below — so this is always
-								// "login": the underlying CLI must already be
-								// authenticated via its own terminal login inside
-								// the selected environment.
-								cli_auth_mode: "login" as const,
-								// Required for this type — step2Valid blocks submission
-								// otherwise, so defaultEnvironmentId is always set here.
-								default_environment_id: defaultEnvironmentId,
-								...(defaultFolderId
-									? { default_folder_id: defaultFolderId }
-									: {}),
+								// Same model wiring as an llm agent, deliberately without the
+								// sandbox bits: a chat agent's turn runs in-process in
+								// agent-runner (no environment, no folder, no Docker).
+								llm_provider: llmProvider,
+								llm_model: llmModel,
+								llm_api_key: llmApiKey,
+								llm_base_url: llmBaseUrl,
+								system_prompt: systemPrompt,
 							}
-						: {
-								acp_provider: acpProvider,
-								...(acpModel.trim() ? { acp_model: acpModel.trim() } : {}),
-								...(acpEffort ? { acp_effort: acpEffort } : {}),
-								...(acpProvider === "custom"
-									? { acp_command: acpCommandParts }
-									: {}),
-							};
+						: agentType === "provider_cli"
+							? {
+									cli_provider: cliProvider,
+									...(cliModel.trim() ? { cli_model: cliModel.trim() } : {}),
+									// api_key auth isn't offered here — see the auth
+									// section's own comment below — so this is always
+									// "login": the underlying CLI must already be
+									// authenticated via its own terminal login inside
+									// the selected environment.
+									cli_auth_mode: "login" as const,
+									// Required for this type — step2Valid blocks submission
+									// otherwise, so defaultEnvironmentId is always set here.
+									default_environment_id: defaultEnvironmentId,
+									...(defaultFolderId
+										? { default_folder_id: defaultFolderId }
+										: {}),
+								}
+							: {
+									acp_provider: acpProvider,
+									...(acpModel.trim() ? { acp_model: acpModel.trim() } : {}),
+									...(acpEffort ? { acp_effort: acpEffort } : {}),
+									...(acpProvider === "custom"
+										? { acp_command: acpCommandParts }
+										: {}),
+								};
 			// A project agent's role is part of its request. A global agent gets
 			// no role here: the server gives it the default one, and changing that
 			// is the role step's own request.
@@ -529,7 +561,7 @@ export function CreateAgentDialog({
 
 	const step1Valid = !!(name.trim() && handle.trim());
 	const step2Valid =
-		agentType === "llm"
+		agentType === "llm" || agentType === "chat"
 			? !!(llmProvider && llmModel && llmBaseUrl.trim() && llmApiKey.trim())
 			: agentType === "provider_cli"
 				? !!(cliProvider && defaultEnvironmentId && defaultFolderId)
@@ -636,81 +668,74 @@ export function CreateAgentDialog({
 						    a project's Agents page instead of being silently omitted. */}
 						<div className="space-y-1.5">
 							<Label>{t("agents.createDialog.agentTypeLabel")}</Label>
-							<div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-								{(["llm", "provider_cli", "acp"] as const).map((type) => {
-									const isSelected = agentType === type;
-									const isDisabled = type === "provider_cli" && !projectId;
-									const labelKey =
-										type === "llm"
-											? "agents.createDialog.agentTypeLLM"
-											: type === "acp"
-												? "agents.createDialog.agentTypeACP"
-												: "agents.createDialog.agentTypeProviderCLI";
-									const hintKey =
-										type === "llm"
-											? "agents.createDialog.agentTypeLLMHint"
-											: type === "acp"
-												? "agents.createDialog.agentTypeACPHint"
-												: "agents.createDialog.agentTypeProviderCLIHint";
-									const buttonClassName = cn(
-										"rounded-lg border p-3 text-left transition-all",
-										isDisabled
-											? "cursor-not-allowed border-border/40 opacity-50"
-											: isSelected
-												? "border-primary/40 bg-primary/5 ring-1 ring-primary/20 shadow-sm"
-												: "border-border/60 hover:border-border hover:bg-muted/30",
-									);
-									const content = (
-										<>
-											<p className="text-xs font-semibold leading-tight">
-												{t(labelKey)}
-											</p>
-											<p className="mt-0.5 text-xs leading-tight text-muted-foreground">
-												{t(hintKey)}
-											</p>
-										</>
-									);
-
-									if (!isDisabled) {
-										return (
-											<button
-												key={type}
-												type="button"
-												onClick={() => setAgentType(type)}
-												className={buttonClassName}
-											>
-												{content}
-											</button>
+							<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+								{(["llm", "chat", "provider_cli", "acp"] as const).map(
+									(type) => {
+										const isSelected = agentType === type;
+										const isDisabled = type === "provider_cli" && !projectId;
+										const labelKey = AGENT_TYPE_COPY[type].label;
+										const hintKey = AGENT_TYPE_COPY[type].hint;
+										const buttonClassName = cn(
+											"rounded-lg border p-3 text-left transition-all",
+											isDisabled
+												? "cursor-not-allowed border-border/40 opacity-50"
+												: isSelected
+													? "border-primary/40 bg-primary/5 ring-1 ring-primary/20 shadow-sm"
+													: "border-border/60 hover:border-border hover:bg-muted/30",
 										);
-									}
+										const content = (
+											<>
+												<p className="text-xs font-semibold leading-tight">
+													{t(labelKey)}
+												</p>
+												<p className="mt-0.5 text-xs leading-tight text-muted-foreground">
+													{t(hintKey)}
+												</p>
+											</>
+										);
 
-									return (
-										<Tooltip key={type}>
-											<TooltipTrigger
-												render={
-													<button
-														type="button"
-														aria-disabled="true"
-														className={buttonClassName}
-													/>
-												}
-											>
-												{content}
-											</TooltipTrigger>
-											<TooltipContent side="top">
-												{t(
-													"agents.createDialog.agentTypeProviderCLIGlobalDisabledHint",
-												)}
-											</TooltipContent>
-										</Tooltip>
-									);
-								})}
+										if (!isDisabled) {
+											return (
+												<button
+													key={type}
+													type="button"
+													onClick={() => setAgentType(type)}
+													className={buttonClassName}
+												>
+													{content}
+												</button>
+											);
+										}
+
+										return (
+											<Tooltip key={type}>
+												<TooltipTrigger
+													render={
+														<button
+															type="button"
+															aria-disabled="true"
+															className={buttonClassName}
+														/>
+													}
+												>
+													{content}
+												</TooltipTrigger>
+												<TooltipContent side="top">
+													{t(
+														"agents.createDialog.agentTypeProviderCLIGlobalDisabledHint",
+													)}
+												</TooltipContent>
+											</Tooltip>
+										);
+									},
+								)}
 							</div>
 						</div>
 
-						{/* Preset grid — LLM-only; ACP/provider_cli agents have no
-						    model/prompt to preset (their underlying CLI owns its own). */}
-						{agentType === "llm" && (
+						{/* Preset grid — model/prompt presets apply to the two types that own
+						    an actual model config (llm and chat); ACP/provider_cli agents have
+						    none to preset (their underlying CLI owns its own). */}
+						{(agentType === "llm" || agentType === "chat") && (
 							<div className="space-y-2">
 								<Label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
 									{t("agents.createDialog.startFromPreset")}
@@ -816,6 +841,17 @@ export function CreateAgentDialog({
 				{/* ── Step 2: AI Configuration ─────────────────────────────────── */}
 				{step === 2 && (
 					<div className="overflow-y-auto max-h-[62vh] px-6 py-5 space-y-5">
+						{/* A chat agent's turn runs in agent-runner's own process: it
+						    still gets the model config, MCP servers and skills, but no
+						    sandbox — hence no environment/folder/Docker below. */}
+						{agentType === "chat" && (
+							<div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+								<p className="text-xs leading-relaxed text-muted-foreground">
+									{t("agents.createDialog.chatTypeNotice")}
+								</p>
+							</div>
+						)}
+
 						{agentType === "acp" && (
 							<div className="rounded-lg border border-border/60 bg-muted/20 p-4 space-y-3">
 								<div className="flex items-center gap-1.5">
@@ -1109,8 +1145,8 @@ export function CreateAgentDialog({
 							</>
 						)}
 
-						{/* Provider + Model card */}
-						{agentType === "llm" && (
+						{/* Provider + Model card — the two types that call a model API directly */}
+						{(agentType === "llm" || agentType === "chat") && (
 							<>
 								<div className="rounded-lg border border-border/60 bg-muted/20 p-4 space-y-3">
 									<div className="flex items-center gap-1.5">
@@ -1248,73 +1284,77 @@ export function CreateAgentDialog({
 									/>
 								</div>
 
-								{/* Environment + Docker card */}
-								<div className="rounded-lg border border-border/60 bg-muted/20 p-4 space-y-3">
-									<div className="flex items-center gap-1.5">
-										<Server className="size-3.5 text-muted-foreground" />
-										<span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-											{t("agents.createDialog.environmentSection")}
-										</span>
-									</div>
-									{projectId && (
-										<div className="space-y-1.5">
-											<Label>
-												{t("agents.detail.overview.defaultEnvironmentLabel")}
-											</Label>
-											<DefaultEnvironmentSelect
-												projectId={projectId}
-												value={defaultEnvironmentId}
-												onChange={setDefaultEnvironmentId}
-												className="w-full"
-											/>
-											<p className="text-xs text-muted-foreground">
-												{t("agents.detail.overview.defaultEnvironmentHint")}
-											</p>
+								{/* Environment + Docker card — sandbox-only: a chat agent never
+								    gets one, so it is hidden (and the request omits it) there. */}
+								{agentType === "llm" && (
+									<div className="rounded-lg border border-border/60 bg-muted/20 p-4 space-y-3">
+										<div className="flex items-center gap-1.5">
+											<Server className="size-3.5 text-muted-foreground" />
+											<span className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+												{t("agents.createDialog.environmentSection")}
+											</span>
 										</div>
-									)}
-									{projectId && selectedEnvironment && (
-										<div className="space-y-1.5">
-											<Label>
-												{t("agents.detail.overview.defaultFolderLabel")}
-											</Label>
-											<DefaultFolderSelect
-												projectId={projectId}
-												environment={selectedEnvironment}
-												value={defaultFolderId}
-												onChange={setDefaultFolderId}
-												className="w-full"
-											/>
-											<p className="text-xs text-muted-foreground">
-												{t("agents.detail.overview.defaultFolderHint")}
-											</p>
-										</div>
-									)}
-									{/* Docker access only applies to the disposable per-conversation
+										{projectId && (
+											<div className="space-y-1.5">
+												<Label>
+													{t("agents.detail.overview.defaultEnvironmentLabel")}
+												</Label>
+												<DefaultEnvironmentSelect
+													projectId={projectId}
+													value={defaultEnvironmentId}
+													onChange={setDefaultEnvironmentId}
+													className="w-full"
+												/>
+												<p className="text-xs text-muted-foreground">
+													{t("agents.detail.overview.defaultEnvironmentHint")}
+												</p>
+											</div>
+										)}
+										{projectId && selectedEnvironment && (
+											<div className="space-y-1.5">
+												<Label>
+													{t("agents.detail.overview.defaultFolderLabel")}
+												</Label>
+												<DefaultFolderSelect
+													projectId={projectId}
+													environment={selectedEnvironment}
+													value={defaultFolderId}
+													onChange={setDefaultFolderId}
+													className="w-full"
+												/>
+												<p className="text-xs text-muted-foreground">
+													{t("agents.detail.overview.defaultFolderHint")}
+												</p>
+											</div>
+										)}
+										{/* Docker access only applies to the disposable per-conversation
 									    sandbox — once a static default environment is picked, that
 									    environment's own Docker setting (set at creation) governs
 									    instead, so this toggle no longer means anything. */}
-									{!defaultEnvironmentId && dockerInSandbox && (
-										<div className="flex items-center justify-between gap-3">
-											<div>
-												<p className="text-sm font-medium">
-													{t("agents.detail.overview.dockerEnabledLabel")}
-												</p>
-												<p className="text-xs text-muted-foreground">
-													{t("agents.detail.overview.dockerEnabledHint")}
-												</p>
+										{!defaultEnvironmentId && dockerInSandbox && (
+											<div className="flex items-center justify-between gap-3">
+												<div>
+													<p className="text-sm font-medium">
+														{t("agents.detail.overview.dockerEnabledLabel")}
+													</p>
+													<p className="text-xs text-muted-foreground">
+														{t("agents.detail.overview.dockerEnabledHint")}
+													</p>
+												</div>
+												<Switch
+													checked={dockerEnabled}
+													onCheckedChange={setDockerEnabled}
+												/>
 											</div>
-											<Switch
-												checked={dockerEnabled}
-												onCheckedChange={setDockerEnabled}
-											/>
-										</div>
-									)}
-								</div>
+										)}
+									</div>
+								)}
 							</>
 						)}
 
-						{/* System Prompt — LLM-only; an ACP agent's local CLI owns its own prompt */}
-						{agentType === "llm" && (
+						{/* System Prompt — owned by the types that call a model themselves; an
+						    ACP/provider_cli agent's underlying CLI owns its own prompt */}
+						{(agentType === "llm" || agentType === "chat") && (
 							<div className="space-y-1.5">
 								<div className="flex items-center justify-between">
 									<Label htmlFor="agent-system-prompt">

@@ -113,12 +113,39 @@ export interface AgentMCPServer {
 export interface AgentSkill {
 	id: string;
 	agent_id: string;
+	// PackageID links a skill attached from the workspace catalog back to
+	// its catalog entry, so the catalog's checkboxes can show it as attached
+	// and its files reach the sandbox. Absent for an inline/marketplace/
+	// github_url skill.
+	package_id?: string | null;
 	skill_name: string;
-	skill_source: "inline" | "marketplace" | "github_url";
+	skill_source: "inline" | "marketplace" | "github_url" | "uploaded" | "git";
 	skill_content?: string | null;
 	source_url?: string | null;
 	triggers: string[];
 	is_enabled: boolean;
+	created_at: string;
+	updated_at: string;
+}
+
+// SkillPackage is one entry of the workspace skill catalog: a multi-file
+// skill (a SKILL.md manifest plus scripts, templates and assets) that any
+// agent can attach by checkbox. Files themselves are not part of the
+// listing — only the detail endpoint returns them.
+export interface SkillPackage {
+	id: string;
+	name: string;
+	description: string;
+	version: string;
+	// "builtin" | "uploaded" | "git" — where the package came from.
+	source: "builtin" | "uploaded" | "git";
+	source_url?: string;
+	source_ref?: string;
+	source_path?: string;
+	file_count: number;
+	total_size: number;
+	// usage_count is how many agents have this skill attached.
+	usage_count: number;
 	created_at: string;
 	updated_at: string;
 }
@@ -142,7 +169,30 @@ export interface AgentEnvVar {
 	created_at: string;
 }
 
-export type AgentType = "llm" | "acp" | "provider_cli";
+// AgentMemory is one fact an agent keeps across conversations (see
+// docs/ai-agent/chat-agent.md). Memories are scoped: a project's ones only
+// surface inside that project, and a global agent's project-less ones only in
+// chats that aren't tied to a project.
+export interface AgentMemory {
+	id: string;
+	agent_id: string;
+	// Absent for a global (project-less) memory.
+	project_id?: string;
+	// Who taught it — absent when the agent saved it on its own.
+	account_id?: string;
+	content: string;
+	created_at: string;
+	last_used_at?: string;
+}
+
+// Mirrors the API's domain limit (agentdom.MaxMemoryContentLength), so the
+// dialog can stop the user before the round-trip that would reject it.
+export const AGENT_MEMORY_MAX_LENGTH = 4000;
+
+// "chat" is a direct LLM loop inside agent-runner: no sandbox, no ACP, no
+// local CLI, but the same MCP servers/skills as any other agent — see
+// services/agent-runner/internal/chatloop.
+export type AgentType = "llm" | "acp" | "provider_cli" | "chat";
 export type ACPProvider =
 	| "claude-code"
 	| "codex"
@@ -230,6 +280,14 @@ export interface Agent {
 	// agent (no project of its own to default an environment from) and for
 	// any project agent that hasn't set one.
 	default_environment_id?: string | null;
+	// The llm-type "sandbox twin" this chat agent's Code Interpreter turns
+	// execute in, created on first use (see services/api's
+	// EnsureEscalationAgent). Null until some conversation of this agent has
+	// been switched into sandbox mode. An ordinary agent never has one.
+	escalation_agent_id?: string | null;
+	// Whether the bundled self-verify skill is applied to this chat agent's
+	// escalated sandbox turns. Chat agents only; defaults to true.
+	self_verify_enabled?: boolean;
 	// Which folder inside default_environment_id this agent's conversations
 	// work in by default — null unless default_environment_id is also set.
 	default_folder_id?: string | null;
@@ -256,12 +314,22 @@ export type ConversationTriggerType =
 	| "description_write"
 	| "automation_message";
 
+/**
+ * Where a conversation came from — see migrations/000093_chat_conversations.sql
+ * and agentdom.SourceChannel* on the server. A "chat" row with no
+ * chat_session_id is a dialog from the Диалоги tab; the legacy (pre-dialogs)
+ * conversation lists deliberately exclude "chat" rows, so they keep showing
+ * exactly what they showed before.
+ */
+export type ConversationSourceChannel = "task" | "chat" | "api";
+
 export interface AgentConversation {
 	id: string;
 	agent_id: string;
 	// Null for a global-chat conversation (with a global agent from the
 	// home/admin pages) — actor_account_id identifies the human instead.
 	project_id?: string | null;
+	source_channel?: ConversationSourceChannel;
 	trigger_type: ConversationTriggerType;
 	task_id?: string | null;
 	comment_id?: string | null;
@@ -294,6 +362,14 @@ export interface AgentConversation {
 	// views use this to keep the composer open past a terminal status and to
 	// skip heartbeating (both only matter for an ephemeral sandbox).
 	environment_id?: string | null;
+	// Code Interpreter mode: when true, turns execute in the sandbox (the
+	// escalated twin agent) instead of the fast chat loop — see
+	// services/agent-runner's escalationConfig and the composer toggle in
+	// conversation-view.tsx.
+	code_interpreter?: boolean;
+	// The sandbox twin a code_interpreter turn runs in. Set alongside
+	// code_interpreter by the server; null while the mode has never been on.
+	escalated_agent_id?: string | null;
 }
 
 export interface AgentConversationEvent {
@@ -441,6 +517,9 @@ export async function updateAgent(
 		git_committer_email?: string;
 		docker_enabled?: boolean;
 		parallelism_limit?: number;
+		// Chat agents only — the bundled self-verify switch (see Agent's own
+		// field). Ignored for every other agent type.
+		self_verify_enabled?: boolean;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 	},
@@ -534,6 +613,8 @@ export interface UpdateGlobalAgentPayload {
 	git_committer_email?: string;
 	docker_enabled?: boolean;
 	parallelism_limit?: number;
+	// Chat agents only — see Agent.self_verify_enabled.
+	self_verify_enabled?: boolean;
 	// See CreateGlobalAgentPayload.default_environment_id above — unused at
 	// global scope, kept only for DTO type parity.
 	default_environment_id?: string | null;
@@ -753,6 +834,21 @@ export async function updateGlobalConversationTitle(
 	const { data } = await apiClient.instance.patch<
 		SuccessEnvelope<AgentConversation>
 	>(`/agents/conversations/${conversationId}`, { title });
+	return data.data;
+}
+
+// updateGlobalConversationChatMode flips a workspace dialog's Code Interpreter
+// mode — the global-chat sibling of updateConversationChatMode. Sends only the
+// mode, so a title rename racing this PATCH can't clobber either change.
+export async function updateGlobalConversationChatMode(
+	conversationId: string,
+	codeInterpreter: boolean,
+): Promise<AgentConversation> {
+	const { data } = await apiClient.instance.patch<
+		SuccessEnvelope<AgentConversation>
+	>(`/agents/conversations/${conversationId}`, {
+		code_interpreter: codeInterpreter,
+	});
 	return data.data;
 }
 
@@ -1029,8 +1125,11 @@ export async function addSkill(
 	projectId: string,
 	agentId: string,
 	payload: {
-		skill_name: string;
-		skill_source: "inline" | "marketplace" | "github_url";
+		// A catalog attach sends only package_id: the API fills the name,
+		// source and manifest from the package itself.
+		package_id?: string;
+		skill_name?: string;
+		skill_source?: "inline" | "marketplace" | "github_url";
 		skill_content?: string;
 		source_url?: string | null;
 		triggers?: string[];
@@ -1067,6 +1166,143 @@ export async function deleteSkill(
 ): Promise<void> {
 	await apiClient.instance.delete(
 		`/projects/${projectId}/agents/${agentId}/skills/${skillId}`,
+	);
+}
+
+// ── Workspace skill catalog ───────────────────────────────────────
+//
+// Multi-file skills live in one workspace-wide catalog; an agent attaches
+// one by creating the same agent_skills row an inline skill uses, just with
+// a package_id. Reading is open to any member, importing/deleting needs
+// agents:write.
+
+export async function listSkillPackages(): Promise<SkillPackage[]> {
+	const { data } =
+		await apiClient.instance.get<SuccessEnvelope<{ items: SkillPackage[] }>>(
+			"/skill-packages",
+		);
+	return data.data.items;
+}
+
+export async function getSkillPackage(id: string): Promise<SkillPackage> {
+	const { data } = await apiClient.instance.get<SuccessEnvelope<SkillPackage>>(
+		`/skill-packages/${id}`,
+	);
+	return data.data;
+}
+
+// uploadSkillZip sends a .zip whose root (or single wrapper folder) holds
+// SKILL.md next to the skill's other files.
+export async function uploadSkillZip(file: File): Promise<SkillPackage> {
+	const form = new FormData();
+	form.append("file", file);
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SkillPackage>>(
+		"/skill-packages/upload",
+		form,
+	);
+	return data.data;
+}
+
+// uploadSkillFolder sends a picked directory's files. The browser's
+// webkitRelativePath ("my-skill/scripts/build.py") becomes the form-file
+// name, which the API reads as the path relative to the skill's root — a
+// file without it (a drag-and-drop picker) falls back to its own name.
+export async function uploadSkillFolder(files: File[]): Promise<SkillPackage> {
+	const form = new FormData();
+	for (const file of files) {
+		const relative = (file as File & { webkitRelativePath?: string })
+			.webkitRelativePath;
+		form.append("files", file, relative || file.name);
+	}
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SkillPackage>>(
+		"/skill-packages/upload",
+		form,
+	);
+	return data.data;
+}
+
+// importSkillFromGit imports "repository + path + branch": the API fetches
+// the repository's archive over HTTPS (no checkout, no git binary), reads
+// the archive, keeps everything under `path`, and validates SKILL.md.
+export async function importSkillFromGit(payload: {
+	repository_url: string;
+	path?: string;
+	ref?: string;
+}): Promise<SkillPackage> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SkillPackage>>(
+		"/skill-packages/import",
+		payload,
+	);
+	return data.data;
+}
+
+// deleteSkillPackage removes a catalog entry; agents that had it attached
+// are detached by the database and keep the manifest they were configured
+// with.
+export async function deleteSkillPackage(id: string): Promise<void> {
+	await apiClient.instance.delete(`/skill-packages/${id}`);
+}
+
+// ── Memories ─────────────────────────────────────────────────────────────────
+
+export async function listMemories(
+	projectId: string,
+	agentId: string,
+): Promise<AgentMemory[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: AgentMemory[] }>
+	>(`/projects/${projectId}/agents/${agentId}/memories`);
+	return data.data.items;
+}
+
+export async function addMemory(
+	projectId: string,
+	agentId: string,
+	payload: { content: string },
+): Promise<AgentMemory> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<AgentMemory>>(
+		`/projects/${projectId}/agents/${agentId}/memories`,
+		payload,
+	);
+	return data.data;
+}
+
+export async function deleteMemory(
+	projectId: string,
+	agentId: string,
+	memoryId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/agents/${agentId}/memories/${memoryId}`,
+	);
+}
+
+export async function listGlobalMemories(
+	agentId: string,
+): Promise<AgentMemory[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: AgentMemory[] }>
+	>(`/admin/agents/${agentId}/memories`);
+	return data.data.items;
+}
+
+export async function addGlobalMemory(
+	agentId: string,
+	payload: { content: string },
+): Promise<AgentMemory> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<AgentMemory>>(
+		`/admin/agents/${agentId}/memories`,
+		payload,
+	);
+	return data.data;
+}
+
+export async function deleteGlobalMemory(
+	agentId: string,
+	memoryId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/admin/agents/${agentId}/memories/${memoryId}`,
 	);
 }
 
@@ -1186,8 +1422,10 @@ export async function listGlobalSkills(agentId: string): Promise<AgentSkill[]> {
 export async function addGlobalSkill(
 	agentId: string,
 	payload: {
-		skill_name: string;
-		skill_source: "inline" | "marketplace" | "github_url";
+		// A catalog attach sends only package_id — see addSkill.
+		package_id?: string;
+		skill_name?: string;
+		skill_source?: "inline" | "marketplace" | "github_url";
 		skill_content?: string;
 		source_url?: string | null;
 		triggers?: string[];
@@ -1355,6 +1593,79 @@ export async function listGlobalConversations(
 	return data.data;
 }
 
+// ── Chat dialogs ─────────────────────────────────────────────────────────────
+//
+// A dialog (the "Диалоги" tab) is an ordinary agent_conversation row with
+// source_channel="chat" and no chat session: inside a project it's shared with
+// the whole team (project_shared), outside any project it's private to the
+// caller (owner_private). Both are read, replied to, renamed and deleted
+// through the same conversation routes as everything else — only listing and
+// creating them differ, which is all the four functions below add.
+
+export interface CreateChatDialogOptions {
+	message: string;
+	/** Optional — the server derives one from `message` when this is empty. */
+	title?: string;
+	contextItems?: ContextItem[];
+	/** Starts the dialog with its sandbox mode on, so the opening turn runs
+	 *  in the escalated sandbox too — see AgentConversation.code_interpreter. */
+	code_interpreter?: boolean;
+	/** See startChatSession's identical field. */
+	on_busy?: "queue" | "force";
+}
+
+export async function listChatDialogs(
+	projectId: string,
+	options?: ListConversationsOptions,
+): Promise<ConversationListResult> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<ConversationListResult>
+	>(`/projects/${projectId}/chat/dialogs`, {
+		params: buildConversationQueryParams(options),
+	});
+	return data.data;
+}
+
+export async function listGlobalChatDialogs(
+	options?: ListConversationsOptions,
+): Promise<ConversationListResult> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<ConversationListResult>
+	>("/agents/chat/dialogs", {
+		params: buildConversationQueryParams(options),
+	});
+	return data.data;
+}
+
+export async function createChatDialog(
+	projectId: string,
+	agentId: string,
+	options: CreateChatDialogOptions,
+): Promise<AgentConversation> {
+	const { contextItems, ...rest } = options;
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<AgentConversation>
+	>(
+		`/projects/${projectId}/chat/dialogs`,
+		withContextItems({ agent_id: agentId, ...rest }, contextItems),
+	);
+	return data.data;
+}
+
+export async function createGlobalChatDialog(
+	agentId: string,
+	options: CreateChatDialogOptions,
+): Promise<AgentConversation> {
+	const { contextItems, ...rest } = options;
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<AgentConversation>
+	>(
+		"/agents/chat/dialogs",
+		withContextItems({ agent_id: agentId, ...rest }, contextItems),
+	);
+	return data.data;
+}
+
 export async function getConversation(
 	projectId: string,
 	conversationId: string,
@@ -1409,6 +1720,24 @@ export async function updateConversationTitle(
 	const { data } = await apiClient.instance.patch<
 		SuccessEnvelope<AgentConversation>
 	>(`/projects/${projectId}/conversations/${conversationId}`, { title });
+	return data.data;
+}
+
+// updateConversationChatMode flips a project dialog's Code Interpreter mode —
+// the composer toggle's PATCH. Only a chat agent's conversation can be switched
+// on (the server answers AGENT_CODE_INTERPRETER_REQUIRES_CHAT_AGENT otherwise).
+// The returned conversation already carries the escalated_agent_id the next
+// turn will run in.
+export async function updateConversationChatMode(
+	projectId: string,
+	conversationId: string,
+	codeInterpreter: boolean,
+): Promise<AgentConversation> {
+	const { data } = await apiClient.instance.patch<
+		SuccessEnvelope<AgentConversation>
+	>(`/projects/${projectId}/conversations/${conversationId}`, {
+		code_interpreter: codeInterpreter,
+	});
 	return data.data;
 }
 
@@ -1581,7 +1910,8 @@ export const agentsInfiniteQueryOptions = (
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
 			listAgents(projectId, { ...opts, cursor: pageParam }),
 		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+		getNextPageParam: (lastPage: AgentPage) =>
+			lastPage.next_cursor ?? undefined,
 	});
 
 export const agentQueryOptions = (projectId: string, agentId: string) =>
@@ -1605,11 +1935,33 @@ export const agentSkillsQueryOptions = (projectId: string, agentId: string) =>
 		queryFn: () => listSkills(projectId, agentId),
 	});
 
+export const agentMemoriesQueryOptions = (projectId: string, agentId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "agents", agentId, "memories"],
+		queryFn: () => listMemories(projectId, agentId),
+	});
+
+export const globalAgentMemoriesQueryOptions = (agentId: string) =>
+	queryOptions({
+		queryKey: ["global-agents", agentId, "memories"],
+		queryFn: () => listGlobalMemories(agentId),
+	});
+
 export const systemSkillsQueryOptions = (agentType: AgentType) =>
 	queryOptions({
 		queryKey: ["skills", "system", agentType] as const,
 		queryFn: () => listSystemSkills(agentType),
 		staleTime: 5 * 60 * 1000,
+	});
+
+// skillPackagesQueryOptions backs both the catalog listing in an agent's
+// Skills tab and the attach checkboxes, so it is keyed without an agent and
+// shared between them.
+export const skillPackagesQueryOptions = () =>
+	queryOptions({
+		queryKey: ["skill-packages"] as const,
+		queryFn: () => listSkillPackages(),
+		staleTime: 30 * 1000,
 	});
 
 export const agentEnvVarsQueryOptions = (projectId: string, agentId: string) =>
@@ -1687,7 +2039,8 @@ export const conversationsQueryOptions = (
 				pageSize: CONVERSATIONS_PAGE_SIZE,
 			}),
 		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+		getNextPageParam: (lastPage: ConversationListResult) =>
+			lastPage.next_cursor ?? undefined,
 	});
 
 export const conversationQueryOptions = (
@@ -1736,7 +2089,8 @@ export const globalAgentsInfiniteQueryOptions = (search = "") =>
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
 			listGlobalAgents({ search, cursor: pageParam }),
 		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+		getNextPageParam: (lastPage: AgentPage) =>
+			lastPage.next_cursor ?? undefined,
 	});
 
 export const chattableAgentsInfiniteQueryOptions = (search = "") =>
@@ -1745,7 +2099,8 @@ export const chattableAgentsInfiniteQueryOptions = (search = "") =>
 		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
 			listChattableAgents({ search, cursor: pageParam }),
 		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+		getNextPageParam: (lastPage: AgentPage) =>
+			lastPage.next_cursor ?? undefined,
 	});
 
 export const globalAgentQueryOptions = (agentId: string) =>
@@ -1775,13 +2130,53 @@ export const globalConversationsQueryOptions = (
 				pageSize: CONVERSATIONS_PAGE_SIZE,
 			}),
 		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+		getNextPageParam: (lastPage: ConversationListResult) =>
+			lastPage.next_cursor ?? undefined,
 	});
 
 export const globalConversationQueryOptions = (conversationId: string) =>
 	queryOptions({
 		queryKey: ["global-chat", "conversations", conversationId],
 		queryFn: () => getGlobalConversation(conversationId),
+	});
+
+// Dialogs (see listChatDialogs above) are paginated and filtered exactly like
+// the conversation lists, so these two mirror conversationsQueryOptions/
+// globalConversationsQueryOptions. Their keys deliberately nest *inside* the
+// ["projects", projectId, "conversations"] / ["global-chat", "conversations"]
+// prefixes, which is what makes every existing realtime, rename and delete
+// invalidation of those prefixes refresh the dialogs list too — no call site
+// had to learn about a second list. "dialogs" can never collide with the
+// conversation-id segment next to it: those ids are UUIDs.
+export const dialogsQueryOptions = (
+	projectId: string,
+	filters: ConversationFilters = {},
+) =>
+	infiniteQueryOptions({
+		queryKey: ["projects", projectId, "conversations", "dialogs", filters],
+		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+			listChatDialogs(projectId, {
+				...filters,
+				cursor: pageParam,
+				pageSize: CONVERSATIONS_PAGE_SIZE,
+			}),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (lastPage: ConversationListResult) =>
+			lastPage.next_cursor ?? undefined,
+	});
+
+export const globalDialogsQueryOptions = (filters: ConversationFilters = {}) =>
+	infiniteQueryOptions({
+		queryKey: ["global-chat", "conversations", "dialogs", filters],
+		queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
+			listGlobalChatDialogs({
+				...filters,
+				cursor: pageParam,
+				pageSize: CONVERSATIONS_PAGE_SIZE,
+			}),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (lastPage: ConversationListResult) =>
+			lastPage.next_cursor ?? undefined,
 	});
 
 // Must stay outside both ["projects", …] and ["global-chat", …]: the realtime
@@ -2060,7 +2455,8 @@ export const agentActivitiesQueryOptions = (
 				pageSize: AGENT_ACTIVITIES_PAGE_SIZE,
 			}),
 		initialPageParam: undefined as string | undefined,
-		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+		getNextPageParam: (lastPage: AgentActivityListResult) =>
+			lastPage.next_cursor ?? undefined,
 	});
 
 // ── LLM Models ────────────────────────────────────────────────────────────────

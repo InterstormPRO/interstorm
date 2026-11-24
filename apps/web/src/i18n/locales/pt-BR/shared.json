@@ -82,7 +82,20 @@
 			"emptyDescription": "Nenhuma tarefa aberta está atribuída a você no momento.",
 			"loadError": "Não foi possível carregar suas tarefas. Tente novamente.",
 			"loadMore": "Carregar mais",
-			"loading": "Carregando…"
+			"loading": "Carregando…",
+			"calendar": {
+				"title": "Calendário",
+				"subtitle": "Tarefas atribuídas organizadas por data, em todos os projetos",
+				"previousMonth": "Mês anterior",
+				"nextMonth": "Próximo mês",
+				"today": "Hoje",
+				"emptyMonth": "Nenhuma tarefa agendada neste mês",
+				"unscheduledTitle": "Sem data",
+				"unscheduledDescription": "Tarefas sem data de início ou de vencimento"
+			},
+			"view": {
+				"label": "Visualização de tarefas"
+			}
 		},
 		"projectsSection": {
 			"title": "Projetos",

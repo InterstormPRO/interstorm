@@ -82,7 +82,20 @@
 			"emptyDescription": "Hiện không có nhiệm vụ đang mở nào được giao cho bạn.",
 			"loadError": "Không thể tải nhiệm vụ của bạn. Vui lòng thử lại.",
 			"loadMore": "Tải thêm",
-			"loading": "Đang tải…"
+			"loading": "Đang tải…",
+			"calendar": {
+				"title": "Lịch",
+				"subtitle": "Nhiệm vụ được giao cho bạn được sắp xếp theo ngày, trên tất cả dự án",
+				"previousMonth": "Tháng trước",
+				"nextMonth": "Tháng sau",
+				"today": "Hôm nay",
+				"emptyMonth": "Không có nhiệm vụ nào được lên lịch trong tháng này",
+				"unscheduledTitle": "Chưa có ngày",
+				"unscheduledDescription": "Nhiệm vụ chưa có ngày bắt đầu hoặc ngày hết hạn"
+			},
+			"view": {
+				"label": "Chế độ xem nhiệm vụ"
+			}
 		},
 		"projectsSection": {
 			"title": "Dự án",

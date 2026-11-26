@@ -227,6 +227,19 @@
 			"imageAlt": "{{name}}",
 			"loading": "Cargando…",
 			"loadError": "No se pudo cargar el archivo.",
+			"preparingPreview": "Preparando la vista previa…",
+			"previewUnavailable": "Este archivo no se puede previsualizar aquí. Descárgalo para abrirlo.",
+			"inTask": "en la tarea",
+			"attachToTask": "Adjuntar a la tarea",
+			"attachDialog": {
+				"title": "Adjuntar a la tarea",
+				"description": "Vincula {{fileName}} a una tarea de este proyecto. La tarea mostrará el mismo archivo; no se copia nada.",
+				"searchTasks": "Buscar tareas…",
+				"noTasks": "No se encontraron tareas.",
+				"attach": "Adjuntar",
+				"alreadyAttached": "Ya adjunto",
+				"failed": "No se pudo adjuntar el archivo a la tarea."
+			},
 			"kind": {
 				"image": "Imagen",
 				"pdf": "PDF",
@@ -430,6 +443,8 @@
 				}
 			},
 			"overview": {
+				"knowledgeAnswerHint": "Cada turno busca en las bases de conocimiento vinculadas al agente antes de llamar al modelo, y la respuesta se apoya en los fragmentos encontrados.",
+				"knowledgeAnswerLabel": "Respuestas con la base de conocimiento",
 				"nameLabel": "Nombre",
 				"llmConfiguration": "Configuración del LLM",
 				"providerLabel": "Proveedor",
@@ -574,6 +589,23 @@
 				"upload": "Subir skill",
 				"importGit": "Desde Git",
 				"catalog": {
+					"close": "Cerrar",
+					"deleteCancel": "Cancelar",
+					"deleteConfirm": "Eliminar paquete",
+					"deleteDescription": "Todos los agentes que lo tengan adjunto perderán sus archivos. El texto de la habilidad con el que están configurados se conserva.",
+					"deleteTitle": "¿Eliminar «{{name}}»?",
+					"detailDescription": "Los archivos que este paquete añade a la zona de pruebas y su SKILL.md.",
+					"detailFiles_one": "{{count}} archivo",
+					"detailFiles_other": "{{count}} archivos",
+					"detailManifest": "SKILL.md",
+					"preview": "Ver archivos",
+					"refresh": "Actualizar desde Git",
+					"refreshAdded": "Añadidos",
+					"refreshRemoved": "Eliminados",
+					"refreshUpToDate": "Ya está al día: Git no tiene nada más reciente.",
+					"refreshUpdated": "Modificados",
+					"refreshVersion": "Actualizado de v{{before}} a v{{after}}",
+					"remove": "Quitar del catálogo",
 					"title": "Catálogo de skills",
 					"description": "Skills del espacio de trabajo que agrupan scripts, plantillas y archivos junto con sus instrucciones. Marca una para asignarla a este agente.",
 					"empty": "El catálogo está vacío. Sube un .zip o importa un skill desde Git.",
@@ -584,7 +616,9 @@
 						"uploaded": "Subido",
 						"git": "Git"
 					},
-					"chatLimit": "Un agente de chat solo recibe las instrucciones: los archivos de este skill no se pueden abrir ni ejecutar sin un sandbox."
+					"chatLimit": "Un agente de chat solo recibe las instrucciones: los archivos de este skill no se pueden abrir ni ejecutar sin un sandbox.",
+					"usage_one": "lo usa {{count}} agente",
+					"usage_other": "lo usan {{count}} agentes"
 				},
 				"uploadDialog": {
 					"title": "Subir un skill",
@@ -824,6 +858,10 @@
 			"thinking": "Pensando…",
 			"codeInterpreterToggle": "Sandbox",
 			"codeInterpreterHint": "Las respuestas se ejecutan y se verifican con código",
+			"codeInterpreterPickAgent": "Elige un agente de chat para activar el sandbox",
+			"codeInterpreterAcpAgent": "Un agente ACP se ejecuta en tu propia máquina: no hay sandbox al que cambiar",
+			"codeInterpreterStaticEnvironment": "Esta conversación está vinculada a un entorno estático",
+			"codeInterpreterLlmAgent": "Cada turno de este agente ya se ejecuta en un sandbox desechable",
 			"codeInterpreterBanner": "Sandbox: las respuestas se ejecutan y se verifican con código",
 			"sandboxStarting": "Iniciando el sandbox…",
 			"copy": "Copiar",
@@ -2925,6 +2963,8 @@
 				"moveToSprintBacklog": "Backlog",
 				"moveToSprintHint": "Las tareas no terminadas de este sprint se mueven aquí cuando se completa.",
 				"variablesHint": "Admite {{task.title}}, {{sprint.name}} y marcadores {{variable}} similares de la ejecución actual.",
+				"sandboxLabel": "Sandbox",
+				"sandboxHint": "Ejecutar este paso en un sandbox: el agente ejecuta código y verifica su respuesta.",
 				"updateTaskHint": "Solo se cambian los campos que habilites a continuación; el resto de la tarea permanece intacto.",
 				"addFieldToUpdate": "Añadir campo para actualizar…",
 				"customFieldsLabel": "Campo personalizado",

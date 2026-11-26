@@ -20,11 +20,11 @@ func (r *recorder) rec(name string) (*agentdom.AgentConversation, error) {
 	return &agentdom.AgentConversation{TriggerType: name}, nil
 }
 
-func (r *recorder) TriggerTaskAssigned(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *uuid.UUID, string) (*agentdom.AgentConversation, error) {
+func (r *recorder) TriggerTaskAssigned(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *uuid.UUID, string, bool) (*agentdom.AgentConversation, error) {
 	return r.rec("task")
 }
 
-func (r *recorder) TriggerDirectMessage(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, string) (*agentdom.AgentConversation, error) {
+func (r *recorder) TriggerDirectMessage(context.Context, uuid.UUID, uuid.UUID, *uuid.UUID, string, bool) (*agentdom.AgentConversation, error) {
 	return r.rec("direct")
 }
 
@@ -125,7 +125,7 @@ func TestGate(t *testing.T) {
 			if m != uuid.Nil {
 				by = &m
 			}
-			_, err := g.TriggerTaskAssigned(context.Background(), project, agent, uuid.New(), by, "")
+			_, err := g.TriggerTaskAssigned(context.Background(), project, agent, uuid.New(), by, "", false)
 			return err
 		}},
 		{"direct message", true, func(g *Gate, m uuid.UUID) error {
@@ -133,7 +133,7 @@ func TestGate(t *testing.T) {
 			if m != uuid.Nil {
 				by = &m
 			}
-			_, err := g.TriggerDirectMessage(context.Background(), project, agent, by, "hi")
+			_, err := g.TriggerDirectMessage(context.Background(), project, agent, by, "hi", false)
 			return err
 		}},
 		{"comment mention", false, func(g *Gate, m uuid.UUID) error {

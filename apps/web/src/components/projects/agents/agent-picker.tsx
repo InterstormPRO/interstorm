@@ -54,8 +54,16 @@ import {
 
 export interface AgentPickerState {
 	/** The options currently listed: the synthetic Auto entry (when offered)
-	 *  followed by the loaded page(s) of agents matching the search. */
-	agents: { id: string; name: string }[];
+	 *  followed by the loaded page(s) of agents matching the search. The
+	 *  optional fields mirror the underlying agent record — a consumer that
+	 *  has to tell escalating agents apart (the composer's sandbox pill) reads
+	 *  them straight off the roster instead of resolving every option. */
+	agents: {
+		id: string;
+		name: string;
+		agent_type?: string;
+		default_environment_id?: string | null;
+	}[];
 	agentsLoading: boolean;
 	/** Name to show for the selected agent when it isn't among `agents` (e.g.
 	 *  the list is filtered by a search), resolved by id. */

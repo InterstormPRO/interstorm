@@ -203,6 +203,9 @@ export const ApiErrorCode = {
 	SkillPackageFetchFailed: "SKILL_PACKAGE_FETCH_FAILED",
 	SkillPackageNameReserved: "SKILL_PACKAGE_NAME_RESERVED",
 	SkillPackageEmpty: "SKILL_PACKAGE_EMPTY",
+	// Still attached to at least one agent; deleting it needs an explicit
+	// detach confirmation.
+	SkillPackageInUse: "SKILL_PACKAGE_IN_USE",
 	// Sent by the workspace knowledge-base API: a missing base or document,
 	// a duplicate name, an upload the ingestion pipeline rejected, or a
 	// deployment without kb-db configured (see admin settings' Knowledge

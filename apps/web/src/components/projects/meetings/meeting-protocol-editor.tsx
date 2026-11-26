@@ -74,7 +74,11 @@ export function MeetingProtocolEditor({
 
 	async function downloadProtocol() {
 		try {
-			const url = await getMeetingArtifactURL(projectId, meeting.id, "protocol");
+			const url = await getMeetingArtifactURL(
+				projectId,
+				meeting.id,
+				"protocol",
+			);
 			window.open(url, "_blank", "noopener,noreferrer");
 		} catch (error) {
 			notifyError(error, t("protocol.downloadFailed"));
@@ -91,7 +95,11 @@ export function MeetingProtocolEditor({
 					{t("protocol.title")}
 				</h2>
 				<div className="flex items-center gap-2">
-					<Button size="sm" variant="outline" onClick={() => void downloadProtocol()}>
+					<Button
+						size="sm"
+						variant="outline"
+						onClick={() => void downloadProtocol()}
+					>
 						<Download className="size-3.5" />
 						{t("protocol.download")}
 					</Button>
@@ -127,7 +135,9 @@ export function MeetingProtocolEditor({
 							<Spinner />
 						</div>
 					) : protocolQuery.isError ? (
-						<p className="text-sm text-destructive">{t("protocol.loadFailed")}</p>
+						<p className="text-sm text-destructive">
+							{t("protocol.loadFailed")}
+						</p>
 					) : (
 						<div className="overflow-hidden rounded-xl border border-border/60">
 							{canWrite && (
@@ -140,7 +150,11 @@ export function MeetingProtocolEditor({
 										variant="ghost"
 										onClick={() => setPreview((value) => !value)}
 									>
-										{preview ? <Pencil className="size-3.5" /> : <Eye className="size-3.5" />}
+										{preview ? (
+											<Pencil className="size-3.5" />
+										) : (
+											<Eye className="size-3.5" />
+										)}
 										{t(preview ? "protocol.edit" : "protocol.preview")}
 									</Button>
 								</div>
@@ -154,7 +168,9 @@ export function MeetingProtocolEditor({
 								/>
 							) : (
 								<div className="prose prose-sm dark:prose-invert max-w-none p-5">
-									<ReactMarkdown remarkPlugins={[remarkGfm]}>{markdown}</ReactMarkdown>
+									<ReactMarkdown remarkPlugins={[remarkGfm]}>
+										{markdown}
+									</ReactMarkdown>
 								</div>
 							)}
 						</div>
@@ -166,11 +182,16 @@ export function MeetingProtocolEditor({
 							<Spinner />
 						</div>
 					) : transcriptQuery.isError ? (
-						<p className="text-sm text-destructive">{t("transcript.loadFailed")}</p>
+						<p className="text-sm text-destructive">
+							{t("transcript.loadFailed")}
+						</p>
 					) : (
 						<div className="max-h-[28rem] space-y-3 overflow-y-auto rounded-xl border border-border/60 p-4">
-							{transcriptQuery.data?.segments.map((segment, index) => (
-								<div key={`${segment.start}-${index}`} className="flex gap-3 text-sm">
+							{transcriptQuery.data?.segments.map((segment) => (
+								<div
+									key={`${segment.start}-${segment.end}-${segment.text}`}
+									className="flex gap-3 text-sm"
+								>
 									<span className="shrink-0 font-mono text-xs text-muted-foreground">
 										{formatTimestamp(segment.start)}
 									</span>

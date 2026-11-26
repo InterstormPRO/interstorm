@@ -173,6 +173,15 @@ func (m *mockAgentSvc) AuthorizeConversationArtifacts(ctx context.Context, conve
 	}
 	return nil
 }
+
+// ConversationForArtifacts applies the same configured authorization and then
+// returns a conversation the upload path can read project/task from.
+func (m *mockAgentSvc) ConversationForArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) (*agentdom.AgentConversation, error) {
+	if err := m.AuthorizeConversationArtifacts(ctx, conversationID, callerAgentID); err != nil {
+		return nil, err
+	}
+	return &agentdom.AgentConversation{ID: conversationID, AgentID: callerAgentID}, nil
+}
 func (m *mockAgentSvc) ListConversationEvents(ctx context.Context, conversationID uuid.UUID, window agentdom.ConversationEventWindow) ([]*agentdom.AgentConversationEvent, int64, error) {
 	if m.listConversationEvents != nil {
 		return m.listConversationEvents(ctx, conversationID, window)

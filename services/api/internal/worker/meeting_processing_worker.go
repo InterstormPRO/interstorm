@@ -22,6 +22,7 @@ type meetingProcessingRepository interface {
 	ReclaimStaleProcessing(ctx context.Context, staleBefore time.Time) (int64, error)
 	FailProcessing(ctx context.Context, meetingID uuid.UUID, attempts int, nextAttempt time.Time, reason string) error
 	ClaimProtocolAttachmentRetry(ctx context.Context) (*meetingdom.Meeting, error)
+	ReclaimStaleProtocolAttachment(ctx context.Context, staleBefore time.Time) (int64, error)
 	DeferProtocolAttachment(ctx context.Context, meetingID uuid.UUID, nextAttempt time.Time) error
 }
 
@@ -53,6 +54,44 @@ func NewMeetingProcessingWorker(repo meetingProcessingRepository, processor meet
 		repo: repo, processor: processor, attacher: attacher, log: log,
 		interval: meetingProcessingPollInterval, staleAfter: meetingProcessingStaleAfter,
 		stopCh: make(chan struct{}), doneCh: make(chan struct{}),
+	}
+}
+
+func (w *MeetingProcessingWorker) runIteration(ctx context.Context) {
+	now := time.Now()
+	if _, err := w.repo.ReclaimStaleProcessing(ctx, now.Add(-w.staleAfter)); err != nil && ctx.Err() == nil {
+		w.log.Error("meeting processing worker: reclaim stale transcription", "error", err)
+	}
+	if w.attacher != nil {
+		if _, err := w.repo.ReclaimStaleProtocolAttachment(ctx, now.Add(-w.staleAfter)); err != nil && ctx.Err() == nil {
+			w.log.Error("meeting processing worker: reclaim stale protocol attachment", "error", err)
+		}
+	}
+	meeting, err := w.repo.ClaimProcessing(ctx)
+	if err != nil {
+		w.log.Error("meeting processing worker: claim transcription", "error", err)
+	} else if meeting != nil {
+		if err := w.processor.Process(ctx, meeting); err != nil && ctx.Err() == nil {
+			reason := err.Error()
+			if len(reason) > 2000 {
+				reason = reason[:2000]
+			}
+			if failErr := w.repo.FailProcessing(ctx, meeting.ID, meeting.ProcessingAttempts, time.Now().Add(meetingsvc.RetryDelay(meeting.ProcessingAttempts)), reason); failErr != nil {
+				w.log.Error("meeting processing worker: record transcription failure", "meeting_id", meeting.ID, "error", failErr)
+			}
+		}
+	}
+	if w.attacher != nil {
+		meeting, err = w.repo.ClaimProtocolAttachmentRetry(ctx)
+		if err != nil {
+			w.log.Error("meeting processing worker: claim protocol attachment", "error", err)
+		} else if meeting != nil {
+			if err := w.attacher.RetryProtocolAttachment(ctx, meeting.ID); err != nil && ctx.Err() == nil {
+				if deferErr := w.repo.DeferProtocolAttachment(ctx, meeting.ID, time.Now().Add(5*time.Minute)); deferErr != nil {
+					w.log.Error("meeting processing worker: defer protocol attachment", "meeting_id", meeting.ID, "error", deferErr)
+				}
+			}
+		}
 	}
 }
 
@@ -95,35 +134,7 @@ func (w *MeetingProcessingWorker) run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if _, err := w.repo.ReclaimStaleProcessing(ctx, time.Now().Add(-w.staleAfter)); err != nil && ctx.Err() == nil {
-			w.log.Error("meeting processing worker: reclaim stale transcription", "error", err)
-		}
-		meeting, err := w.repo.ClaimProcessing(ctx)
-		if err != nil {
-			w.log.Error("meeting processing worker: claim transcription", "error", err)
-		} else if meeting != nil {
-			if err := w.processor.Process(ctx, meeting); err != nil && ctx.Err() == nil {
-				reason := err.Error()
-				if len(reason) > 2000 {
-					reason = reason[:2000]
-				}
-				if failErr := w.repo.FailProcessing(ctx, meeting.ID, meeting.ProcessingAttempts, time.Now().Add(meetingsvc.RetryDelay(meeting.ProcessingAttempts)), reason); failErr != nil {
-					w.log.Error("meeting processing worker: record transcription failure", "meeting_id", meeting.ID, "error", failErr)
-				}
-			}
-		}
-		if w.attacher != nil {
-			meeting, err = w.repo.ClaimProtocolAttachmentRetry(ctx)
-			if err != nil {
-				w.log.Error("meeting processing worker: claim protocol attachment", "error", err)
-			} else if meeting != nil {
-				if err := w.attacher.RetryProtocolAttachment(ctx, meeting.ID); err != nil && ctx.Err() == nil {
-					if deferErr := w.repo.DeferProtocolAttachment(ctx, meeting.ID, time.Now().Add(5*time.Minute)); deferErr != nil {
-						w.log.Error("meeting processing worker: defer protocol attachment", "meeting_id", meeting.ID, "error", deferErr)
-					}
-				}
-			}
-		}
+		w.runIteration(ctx)
 		select {
 		case <-ctx.Done():
 			return

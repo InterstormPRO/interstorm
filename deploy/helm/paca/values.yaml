@@ -49,6 +49,12 @@ secrets:
   # internal-only routes. Only required when agentRunner.enabled.
   internalApiKey: ""
   postgresPassword: ""
+  # Bundled knowledge base only (knowledgeBase.enabled). Empty is an error in
+  # that case; with existingSecret put KB_POSTGRES_PASSWORD, KB_APP_PASSWORD
+  # and KB_READER_PASSWORD in the Secret instead.
+  kbPostgresPassword: ""
+  kbAppPassword: ""
+  kbReaderPassword: ""
   # Password (requirepass) of the bundled Valkey; required when valkey.enabled.
   # Without it any pod in the cluster, including agent sandboxes, could use
   # Valkey (agent triggers, environment commands, all conversation events).
@@ -59,6 +65,19 @@ secrets:
   # that section's doc comment for why the two aren't unified into one.
   storageAccessKeyId: ""
   storageSecretAccessKey: ""
+  # Meetings only. With existingSecret, use LIVEKIT_API_KEY,
+  # LIVEKIT_API_SECRET, MEETING_STT_API_KEY, LIVEKIT_REDIS_PASSWORD, and
+  # EGRESS_CONFIG keys in that Secret. TURN additionally requires a
+  # LIVEKIT_CONFIG key rendered with secrets.meetingTurnUsername/Credential.
+  livekitApiKey: ""
+  livekitApiSecret: ""
+  meetingSttApiKey: ""
+  # Defaults to valkeyPassword for bundled Valkey. Required for external Redis.
+  meetingRedisPassword: ""
+  # Optional external TURN static credentials. Required only when
+  # meetings.livekit.turn.enabled is true.
+  meetingTurnUsername: ""
+  meetingTurnCredential: ""
 
 # ---------------------------------------------------------------------------
 # PostgreSQL (bundled)
@@ -111,15 +130,51 @@ externalRedisUrl: ""
 # ---------------------------------------------------------------------------
 # Knowledge base (vector store)
 # ---------------------------------------------------------------------------
-# Unlike postgres and valkey, this chart does not bundle a pgvector database.
-# Point both DSNs at an existing pgvector-enabled PostgreSQL to enable RAG;
-# leave both empty to run with the knowledge base disabled. The two roles the
-# api expects (kb_app owns the schema and performs writes, kb_reader only has
-# SELECT) and the `vector`/`pg_trgm` extensions are described in
-# docs/architecture/knowledge-base.md; deploy/kb/init-kb-db.sh provisions
-# them. Setting only one of the two makes the api fail at start-up by design
-# (a half-configured pair would otherwise silently disable search).
+# Two ways to give the api its vector database, mirroring postgres/valkey:
+#
+#   * knowledgeBase.enabled: true — this chart runs its own pgvector StatefulSet
+#     (one replica, its own PVC) and computes both DSNs itself. The init Job
+#     below provisions the two roles and the two extensions, and also runs on
+#     every upgrade, which is what makes a volume created before that Job
+#     existed usable too: a *fresh* volume would get them from the postgres
+#     entrypoint's own first-boot hook (the same script is mounted there), an
+#     existing one never would.
+#   * knowledgeBase.appDsn/readerDsn — point both at an existing
+#     pgvector-enabled PostgreSQL (typically a managed one) and leave `enabled`
+#     false. That database must already have the roles and the
+#     `vector`/`pg_trgm` extensions; see docs/architecture/knowledge-base.md
+#     and deploy/kb/init-kb-db.sh for the exact statements.
+#
+# Leave all of it disabled/empty to run without a knowledge base: RAG is then
+# off, everything else works. Setting only one of the two DSNs makes the api
+# fail at start-up by design (a half-configured pair would otherwise silently
+# disable search).
 knowledgeBase:
+  # Bundled pgvector instance. When true, appDsn/readerDsn below are ignored.
+  enabled: false
+  image:
+    repository: pgvector/pgvector
+    tag: "pg17"
+  database: paca_kb
+  # Superuser the container is created with. The api connects with the
+  # separate, lower-privileged kb_app/kb_reader logins instead.
+  username: postgres
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClassName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # Job that re-applies the roles/extensions script after the StatefulSet is
+  # ready. Idempotent, so it is safe (and intended) to leave on across
+  # upgrades; set false only if you provision those roles yourself.
+  initJob:
+    enabled: true
+  # External pgvector instance, used when `enabled` is false.
   appDsn: ""
   readerDsn: ""
 
@@ -239,6 +294,62 @@ nfsProvisioner:
     # on the same cluster with this also enabled needs a distinct name here,
     # or that second `helm install` fails on an already-existing one.
     name: nfs
+
+# ---------------------------------------------------------------------------
+# Meetings (optional LiveKit rooms, audio Egress, and STT)
+# ---------------------------------------------------------------------------
+# Disabled by default for backward compatibility. Enabling requires all meeting
+# secrets, an STT endpoint, publicUrl (or meetings.publicUrl), and externalIp.
+# LiveKit uses hostNetwork so WebRTC media can bind directly to node ports:
+# allow 50000-60000/UDP and 7881/TCP through the node/cluster firewall.
+meetings:
+  enabled: false
+  # Browser-facing signaling URL. Empty derives wss://<publicUrl host>/livekit
+  # (ws:// for an http publicUrl).
+  publicUrl: ""
+  # Required when enabled: the node address advertised to WebRTC clients.
+  externalIp: ""
+  audioRetention: 720h
+  maxDurationMinutes: 480
+  sttMaxUploadBytes: 24MiB
+  tokenTTL: 10m
+  # Empty uses the bundled Valkey Service. Set both when using external Redis.
+  redisAddress: ""
+  stt:
+    baseUrl: ""
+    model: whisper-1
+    language: ""
+  livekit:
+    # Optional external TURN/TLS server for networks where UDP and TCP fallback
+    # are unavailable. Credentials are stored in the chart Secret; the mounted
+    # LiveKit config comes from that Secret while TURN is enabled.
+    turn:
+      enabled: false
+      host: ""
+      port: 443
+      protocol: tls
+    image:
+      repository: livekit/livekit-server
+      tag: v1.9.6
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+  egress:
+    image:
+      repository: livekit/egress
+      tag: v1.15.0
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi
 
 # ---------------------------------------------------------------------------
 # API (Go backend)

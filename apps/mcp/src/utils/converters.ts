@@ -1,31 +1,61 @@
-import { BlockNoteEditor } from "@blocknote/core";
-import { JSDOM } from "jsdom";
+import type { BlockNoteEditor } from "@blocknote/core";
 
-// Initialize JSDOM to provide a browser-like environment for BlockNote
-const dom = new JSDOM("");
-const { window } = dom;
+// The two packages behind the editor below dominate this server's start-up:
+// jsdom costs ~2 s of module loading and @blocknote/core another ~1 s, paid on
+// every launch -- and the agent runner spawns one server per chat turn, where
+// that was most of the first-token latency. Both are therefore imported on
+// first use (loadEditor), so a turn that converts nothing pays nothing for
+// them. The conversions themselves stay synchronous for their 35-odd call
+// sites across the API clients, the CLI and the tool handlers; whoever can
+// reach them before that first use awaits convertersReady() first --
+// tools.handleToolCall and cli.runCli.
+let editor: BlockNoteEditor | null = null;
+let loading: Promise<void> | null = null;
 
-const globals = {
-	window,
-	document: window.document,
-	navigator: window.navigator,
-	HTMLElement: window.HTMLElement,
-	Node: window.Node,
-};
+async function loadEditor(): Promise<void> {
+	// JSDOM before BlockNote: BlockNote picks up the browser globals that
+	// exist when it initialises.
+	const { JSDOM } = await import("jsdom");
+	const { window } = new JSDOM("");
 
-for (const [key, value] of Object.entries(globals)) {
-	Object.defineProperty(global, key, {
-		value,
-		writable: true,
-		configurable: true,
-	});
+	const globals = {
+		window,
+		document: window.document,
+		navigator: window.navigator,
+		HTMLElement: window.HTMLElement,
+		Node: window.Node,
+	};
+
+	for (const [key, value] of Object.entries(globals)) {
+		Object.defineProperty(global, key, {
+			value,
+			writable: true,
+			configurable: true,
+		});
+	}
+
+	const { BlockNoteEditor } = await import("@blocknote/core");
+	editor = BlockNoteEditor.create();
 }
 
-let editor: BlockNoteEditor | null = null;
+/**
+ * Resolves once the Markdown editor (and the DOM behind it) is up. The two
+ * conversions below stay synchronous for their callers, so whoever reaches
+ * them without going through the tool dispatcher or the CLI awaits this
+ * first.
+ */
+export function convertersReady(): Promise<void> {
+	if (!loading) {
+		loading = loadEditor();
+	}
+	return loading;
+}
 
 function getEditor(): BlockNoteEditor {
 	if (!editor) {
-		editor = BlockNoteEditor.create();
+		throw new Error(
+			"paca mcp: document conversion ran before the Markdown editor was ready",
+		);
 	}
 	return editor;
 }
@@ -385,10 +415,9 @@ function linkInlineContent(
 			if (!member) continue;
 			const start = match.index ?? 0;
 			// A trailing '.' on a bare @username is sentence punctuation.
-			const matched =
-				match[2] && match[2].endsWith(".")
-					? match[0].replace(/\.+$/, "")
-					: match[0];
+			const matched = match[2]?.endsWith(".")
+				? match[0].replace(/\.+$/, "")
+				: match[0];
 			if (start > last) {
 				out.push({ ...node, text: text.slice(last, start) });
 			}

@@ -227,6 +227,19 @@
 			"imageAlt": "{{name}}",
 			"loading": "読み込み中…",
 			"loadError": "ファイルを読み込めませんでした。",
+			"preparingPreview": "プレビューを準備しています…",
+			"previewUnavailable": "このファイルはここではプレビューできません。ダウンロードして開いてください。",
+			"inTask": "タスクに添付済み",
+			"attachToTask": "タスクに添付",
+			"attachDialog": {
+				"title": "タスクに添付",
+				"description": "{{fileName}} をこのプロジェクトのタスクにリンクします。タスクには同じファイルが表示され、コピーは作成されません。",
+				"searchTasks": "タスクを検索…",
+				"noTasks": "タスクが見つかりません。",
+				"attach": "添付",
+				"alreadyAttached": "添付済みです",
+				"failed": "ファイルをタスクに添付できませんでした。"
+			},
 			"kind": {
 				"image": "画像",
 				"pdf": "PDF",
@@ -430,6 +443,8 @@
 				}
 			},
 			"overview": {
+				"knowledgeAnswerHint": "毎ターン、モデルを呼び出す前にこのエージェントに紐づけたナレッジベースを検索し、見つかった抜粋を根拠に回答します。",
+				"knowledgeAnswerLabel": "ナレッジベースに基づく回答",
 				"nameLabel": "名前",
 				"llmConfiguration": "LLM設定",
 				"providerLabel": "プロバイダー",
@@ -574,6 +589,23 @@
 				"upload": "スキルをアップロード",
 				"importGit": "Git から",
 				"catalog": {
+					"close": "閉じる",
+					"deleteCancel": "キャンセル",
+					"deleteConfirm": "パッケージを削除",
+					"deleteDescription": "このパッケージを紐づけたすべてのエージェントはファイルを失います。設定済みのスキル本文は残ります。",
+					"deleteTitle": "「{{name}}」を削除しますか？",
+					"detailDescription": "このパッケージがサンドボックスに追加するファイルと、その SKILL.md です。",
+					"detailFiles_one": "{{count}} ファイル",
+					"detailFiles_other": "{{count}} ファイル",
+					"detailManifest": "SKILL.md",
+					"preview": "ファイルを表示",
+					"refresh": "Git から更新",
+					"refreshAdded": "追加",
+					"refreshRemoved": "削除",
+					"refreshUpToDate": "すでに最新です — Git に新しいものはありません。",
+					"refreshUpdated": "変更",
+					"refreshVersion": "v{{before}} から v{{after}} に更新しました",
+					"remove": "カタログから削除",
 					"title": "スキルカタログ",
 					"description": "スクリプト・テンプレート・ファイルを手順と一緒にまとめたワークスペースのスキルです。チェックするとこのエージェントに割り当てます。",
 					"empty": "カタログはまだ空です。.zip をアップロードするか、Git からスキルをインポートしてください。",
@@ -584,7 +616,9 @@
 						"uploaded": "アップロード",
 						"git": "Git"
 					},
-					"chatLimit": "チャットエージェントは手順のみを受け取ります。このスキルのファイルはサンドボックスなしでは開いたり実行したりできません。"
+					"chatLimit": "チャットエージェントは手順のみを受け取ります。このスキルのファイルはサンドボックスなしでは開いたり実行したりできません。",
+					"usage_one": "{{count}} 件のエージェントが使用",
+					"usage_other": "{{count}} 件のエージェントが使用"
 				},
 				"uploadDialog": {
 					"title": "スキルをアップロード",
@@ -824,6 +858,10 @@
 			"thinking": "考えています…",
 			"codeInterpreterToggle": "サンドボックス",
 			"codeInterpreterHint": "回答はコードで実行・検証されます",
+			"codeInterpreterPickAgent": "サンドボックスを有効にするにはチャットエージェントを選択してください",
+			"codeInterpreterAcpAgent": "ACP エージェントはご自身のマシンで動作するため、切り替えられるサンドボックスはありません",
+			"codeInterpreterStaticEnvironment": "この会話は固定環境に接続されています",
+			"codeInterpreterLlmAgent": "このエージェントの各ターンはすでに使い捨てサンドボックスで実行されます",
 			"codeInterpreterBanner": "サンドボックス: 回答はコードで実行・検証されます",
 			"sandboxStarting": "サンドボックスを起動しています…",
 			"copy": "コピー",
@@ -2925,6 +2963,8 @@
 				"moveToSprintBacklog": "バックログ",
 				"moveToSprintHint": "スプリントが完了すると、未完了のタスクはここに移動します。",
 				"variablesHint": "{{task.title}}、{{sprint.name}} など、現在の実行の {{variable}} プレースホルダーを使用できます。",
+				"sandboxLabel": "サンドボックス",
+				"sandboxHint": "このステップをサンドボックスで実行します。エージェントはコードを実行して回答を検証します。",
 				"updateTaskHint": "以下で有効にしたフィールドのみが変更されます。その他のタスクの内容は変更されません。",
 				"addFieldToUpdate": "更新するフィールドを追加…",
 				"customFieldsLabel": "カスタムフィールド",

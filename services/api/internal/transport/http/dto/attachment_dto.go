@@ -32,6 +32,13 @@ type CompletedPartRequest struct {
 	ETag       string `json:"etag"        binding:"required"`
 }
 
+// AttachConversationAttachmentRequest is the body for
+// POST .../conversations/:conversationId/attachments/:attachmentId/attach-to-task:
+// which task the artifact should also appear on.
+type AttachConversationAttachmentRequest struct {
+	TaskID uuid.UUID `json:"task_id" binding:"required"`
+}
+
 // --- Responses --------------------------------------------------------------
 
 // PresignedPartResponse represents one presigned part URL.

@@ -76,6 +76,9 @@ const (
 	// ActionSettingsSSOWrite is root-equivalent: a provider that links
 	// accounts by email signs in as any account with a matching email.
 	ActionSettingsSSOWrite Action = "settings.sso:write"
+	// ActionSettingsLLMWrite controls which providers and models users may
+	// select for new agents. Only SUPER_ADMIN receives it by default.
+	ActionSettingsLLMWrite Action = "settings.llm:write"
 	// ActionSettingsSecurityWrite is root-equivalent too: it sets the login
 	// policy (MFA requirement, IP allow-lists) and can reset another
 	// account's MFA or allow-list, which removes the protection on it. It
@@ -126,7 +129,7 @@ func BuiltinActions() []Action {
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,
-		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsSecurityWrite, ActionPluginsRead, ActionPluginsWrite,
+		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionPluginsRead, ActionPluginsWrite,
 		ActionGitRead, ActionGitWrite, ActionGitApprove, ActionGitMerge, ActionGitConnectionsManage, ActionGitIdentitiesManage,
 	}
 }

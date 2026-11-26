@@ -131,7 +131,7 @@ CREATE TABLE IF NOT EXISTS meeting_protocol_attachments (
     meeting_id      UUID        NOT NULL,
     project_id      UUID        NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
     task_id         UUID        NOT NULL,
-    protocol_file_id UUID       NOT NULL REFERENCES files(id) ON DELETE RESTRICT,
+    protocol_file_id UUID       NOT NULL REFERENCES files(id) ON DELETE CASCADE,
     audio_file_id   UUID        REFERENCES files(id) ON DELETE SET NULL,
     comment_id      UUID        REFERENCES activities(id) ON DELETE SET NULL,
     attached_by     UUID        REFERENCES accounts(id) ON DELETE SET NULL,

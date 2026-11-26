@@ -115,9 +115,10 @@ const artifactBuilderInstruction = "When a request is best answered with a file 
 // stalling on an install that a recycled sandbox would silently drop
 // anyway.
 //
-// Import names, not distribution names: five of the eleven pins are
-// imported under a different token (python-docx→docx, beautifulsoup4→bs4,
-// PyYAML→yaml, Jinja2→jinja2, pdfminer.six→pdfminer), and a list of
+// Import names, not distribution names: seven of the fourteen pins are
+// imported under a different token (python-docx→docx, python-pptx→pptx,
+// beautifulsoup4→bs4, PyYAML→yaml, Jinja2→jinja2, pdfminer.six→pdfminer,
+// Pillow→PIL), and a list of
 // names the model can't `import` verbatim is worse than no list at all.
 // hints_test.go's TestSandboxPythonLibrariesMatchRequirements walks
 // requirements.txt and fails on any drift in either direction — a pin
@@ -129,7 +130,10 @@ var sandboxPythonLibraries = []string{
 	"pandas",
 	"openpyxl",
 	"docx",
+	"pptx",
 	"pdfminer",
+	"reportlab",
+	"PIL",
 	"requests",
 	"bs4",
 	"tabulate",
@@ -139,7 +143,7 @@ var sandboxPythonLibraries = []string{
 
 // sandboxLibrariesInstruction is the "available libraries" block of
 // .goosehints. Three parts, each earning its space: the import list
-// itself, the distribution→import mapping for the five that differ (so
+// itself, the distribution→import mapping for the seven that differ (so
 // `pip3 show python-docx` and `import docx` don't read as a contradiction
 // the model has to resolve), and the escape hatch with its one real
 // constraint — `--break-system-packages` because the image's Python is
@@ -150,9 +154,9 @@ func sandboxLibrariesInstruction() string {
 	return "## Available Python libraries\n\n" +
 		"Already installed — import them directly, there is nothing to install: " +
 		strings.Join(sandboxPythonLibraries, ", ") + ".\n\n" +
-		"Distribution names where they differ: `docx` is python-docx, `bs4` is " +
-		"beautifulsoup4, `yaml` is PyYAML, `jinja2` is Jinja2, `pdfminer` is " +
-		"pdfminer.six.\n\n" +
+		"Distribution names where they differ: `docx` is python-docx, `pptx` is " +
+		"python-pptx, `bs4` is beautifulsoup4, `yaml` is PyYAML, `jinja2` is " +
+		"Jinja2, `pdfminer` is pdfminer.six, `PIL` is Pillow.\n\n" +
 		"Anything else has to be installed into this sandbox first (`pip3 install " +
 		"--break-system-packages <package>`), and it then lasts only until the " +
 		"sandbox is recycled — prefer the list above whenever it can do the job."

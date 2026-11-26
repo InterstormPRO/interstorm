@@ -1,6 +1,6 @@
 # Chat tab — dialogs with agents
 
-> **Status:** implemented. Phase 3 of the chat / RAG programme added the **Code Interpreter** switch, self-verification and the sandbox library layer described below; phase 4 added **artifacts** — diagrams, sandboxed HTML previews and the files an agent leaves in the thread (see [Artifacts](#artifacts)). Architecture: [chat-agent.md](../ai-agent/chat-agent.md); libraries: [sandbox-libs.md](../ai-agent/sandbox-libs.md).
+> **Status:** implemented — phases 1–7 of the chat / RAG programme. Phase 3 added the **Code Interpreter** switch, self-verification and the sandbox library layer described below; phase 4 added **artifacts** and knowledge-base answers; phase 5 **read-only data connectors**; phase 6 the **skills catalog**; phase 7 the end-to-end journeys and the bundled knowledge-base database. Architecture: [chat-agent.md](../ai-agent/chat-agent.md); libraries: [sandbox-libs.md](../ai-agent/sandbox-libs.md); knowledge bases: [knowledge-base.md](../architecture/knowledge-base.md); connectors: [data-connectors.md](../architecture/data-connectors.md); catalog: [skills-plugin-system.md](../plugins/skills-plugin-system.md).
 
 The chat tab is where a person talks to an agent in plain language: ask a question, attach a task or a document as context, and read the answer as it streams. Every exchange is kept as a **dialog**, so the thread is there tomorrow and the agent sees it on the next question.
 
@@ -11,7 +11,7 @@ The chat tab is where a person talks to an agent in plain language: ask a questi
 | **Project → Conversations → Dialogs** | the project's own dialogs | the project's chat agents |
 | **Administration / home → Conversations → Dialogs** | dialogs outside any project (private to you) | global agents shared with everyone |
 
-The **Runs** tab next to it lists conversations that were *not* started by hand — a task assignment, an automation, or a Git event — so a person's own questions are not buried under machine traffic.
+The **Runs** tab next to it lists conversations that were *not* started by hand — a task assignment, an automation's **Trigger AI agent** action (a cron schedule, a task change, a webhook), or a Git event — so a person's own questions are not buried under machine traffic. A run opens like any dialog: the same thread, the same memory, the same knowledge bases and the same skills. Only the first question differs — a machine asked it.
 
 A dialog is created by sending the first message. Pick the agent in the composer's agent picker (or leave **Auto** and let Jev route the message), add context with the paperclip, and press send. Titles are editable from the list's row menu; deleting a dialog deletes its history.
 
@@ -31,11 +31,57 @@ The **Code Interpreter** switch moves an *existing* dialog onto the sandbox path
 
 The switch does not create a second conversation: the same dialog continues, the same thread renders both halves, and the events are identical, so a sandbox answer looks like any other answer with its `bash`/file tool blocks.
 
+## What the agent can draw on
+
+A chat agent is only as good as what it is given. Four kinds of context are configured once and belong to the **agent** — not to the person typing, and not to a single dialog:
+
+| The agent gets | Configured | Reaches it as |
+|---|---|---|
+| Knowledge bases | **Settings → Knowledge bases**, bound on the agent's **Knowledge** tab | passages, and the reply's sources |
+| Memory | the agent's **Memory** tab | the few facts it saved earlier |
+| Skills | the agent's **Skills** tab, from the workspace skill catalog | instructions, and files when a sandbox is involved |
+| Connections | **Settings → Databases**, bound on the agent's **Knowledge** tab | read-only SQL and 1C data through `sql_*` / `onec_*` tools |
+
+### Answers from a knowledge base
+
+A knowledge base is a workspace library. An administrator creates it under **Settings → Knowledge bases**, adds documents (uploads, project docs, or pages by URL) and Paca splits them into passages and embeds them with the provider from **Settings → Embeddings**. The built-in provider works offline and needs no key, but it matches vocabulary rather than meaning; a real embedding model is what lets *"how do we deploy"* find a passage that says *"releases ship on Fridays"*.
+
+Binding is the whole authorization story: on its **Knowledge** tab an agent is given the bases it may search, and it never reads any other. With **Answer from the knowledge base** on — the switch on the agent's **Overview** tab, `auto` in the API — the message is searched against those bases *before* the model is called, and the five best passages, within a character budget, are placed ahead of the question as evidence with the instruction to cite them by number and to treat the question as outranking them. The agent can still call `rag_search` itself when different wording would retrieve more.
+
+What the answer was built from stays visible: an inline **[1]** is a button, and the **Sources (n)** block under the reply lists each passage with its document, base and relevance, and opens the exact text the model was given — plus a link to the original when there is one. Only passages from the automatic search are listed; something the agent found on its own with `rag_search` can be quoted in the text but has no entry to open.
+
+A search that fails costs no answer: the turn goes ahead without a Sources block, and the agent can search again itself.
+
+### Memory
+
+Each agent carries a small store of facts between conversations. It writes there itself with its `memory_save` tool — a preference it was told once, a decision it keeps needing — and the few facts closest to the current message (three, within a budget) are added to the prompt as background, labelled as remembered facts rather than instructions.
+
+The **Memory** tab on the agent shows the same rows with when each was added and last recalled, lets a person write one, and offers **Forget** on each. That is the place to correct something the agent got wrong: editing or deleting a row changes the very next turn. Project chats recall what the agent learned in that project; a global agent's chats outside a project use its global rows.
+
+### Skills, from the catalog
+
+A skill is a folder with `SKILL.md` and whatever it references. The workspace keeps them in a catalog — uploaded as a `.zip` or a folder, or imported **From Git** (GitHub, GitLab, Bitbucket, Codeberg over HTTPS, with a path and a branch, tag or commit) — and an agent gets the ones checked on its **Skills** tab. Three things are worth knowing:
+
+- **Refresh** re-imports a Git-sourced skill in place and shows what changed: the version (`1.4.0 → 1.5.0`), the files added, updated and removed, or *up to date*. Agents that attached it stay attached, because the entry keeps its id.
+- **Delete** is refused while an agent still attaches the skill, and says how many. The dialog's **Detach and delete** is the two-step version: detach everywhere, then delete.
+- Re-uploading or re-importing a skill with the same name **replaces** it — that is how a skill without a Git upstream is updated by hand.
+
+A chat agent receives a skill's *instructions* only. Scripts, templates and assets need a filesystem, which the fast path does not have — turn on **Code Interpreter** when the skill has to run something. Skills can also be written inline on the agent, without the catalog, for instructions that need no files.
+
+### Databases and 1C
+
+An administrator adds connections under **Settings → Databases**: a SQL database (PostgreSQL, MySQL, SQL Server) or a 1C publication over OData, with a **Test** action that shows what the server answered. Both are read-only by contract, and the guarantee is enforced below the UI:
+
+- **SQL** — one statement per call, starting with `SELECT`, `WITH`, `SHOW` or `EXPLAIN`; the guard is a lexer, not a keyword search; a `LIMIT` is added when the statement has none, and an answer stops at 200 rows and 10 seconds.
+- **1C** — GET against `$metadata` and entity sets only; the connector has no write verb at all.
+
+The agent binds what it may reach on its **Knowledge** tab (the *Databases* and *1C* blocks), and its `sql_*` / `onec_*` tools see nothing else. Bind deliberately: this is the one place where access is decided by the **agent's** binding rather than by the person's role — a chat operator talking to a bound agent can read data no role of theirs names.
+
 ## The sandbox switch
 
 The switch is a pill with a flask icon in the composer, next to the agent picker:
 
-- **Where it appears.** Only on a **chat agent** that has no static **default environment**, and only on a dialog that is not itself attached to an environment. A sandbox agent with a static environment already runs in a container — there is nothing to escalate — so the switch is hidden rather than shown as a no-op.
+- **Where it appears.** On every dialog — a new one and an open one — the pill stays on screen rather than vanishing; it can only be switched on where the server would honor it, meaning a **chat agent** with no static **default environment** on a dialog that is not itself attached to an environment. Every other case shows it disabled with the reason in its tooltip: an `llm` or `provider_cli` agent is sandboxed on every turn already, an ACP agent runs on your own machine, a chat agent pinned to a static environment already runs in a container (there is nothing to escalate), and an unpicked agent asks you to pick one first. A "runs" conversation (not a dialog) keeps the composer it had before this feature — no pill at all.
 - **Turning it on.** The first time, the API creates a **sandbox twin**: an `llm` agent named `<agent name> (sandbox)` that copies the chat agent's provider, model, API key, system prompt, iteration / timeout limits, MCP servers, skills, environment variables, roles and project memberships. The dialog is bound to that twin, and the *next* message runs in its container. Enabling the switch before a dialog's first message does the same thing at creation time, so the opening answer already runs in the sandbox.
 - **What you see.** A strip above the composer — *"Sandbox: answers are executed and verified in code"* — and an **in sandbox** chip on the dialog's row in the list. Until the container reports ready, the pending answer reads *"Bringing up the sandbox…"* instead of *"Thinking…"*; once a sandbox is warm, later messages skip that state.
 - **Turning it off.** The next message is a fast chat answer again. Nothing is moved back: the history stayed in the same conversation all along, and the conversation simply stops escalating.
@@ -71,11 +117,11 @@ An answer can hand back more than text — a diagram, a page, a file. What the t
 |---|---|
 | a ` ```mermaid ` fence | the diagram itself, drawn from the code with Mermaid's `securityLevel: strict`; the source stays hidden |
 | a ` ```html ` fence | the page in a sandboxed iframe, with a **Preview** button for the full-size view |
-| files the agent produced | a card per file under the reply — name, size and kind, with **Preview** (images, SVG, PDF, HTML, Markdown, text, JSON) or **Download** |
+| files the agent produced | a card per file under the reply — name, size and kind, with **Preview** (images, SVG, PDF, HTML, Markdown, text, JSON, and Office documents as a converted PDF) or **Download** |
 
-Every card carries its own **Download** link, and the preview offers it too. It points at the API's content endpoint, so the bytes travel with the reader's own session; the response says whether the browser may show the file inline or must save it. Office documents (`.docx`, `.xlsx`) are download-only by design — a browser cannot render them, and the product has no server-side converter.
+Every card carries its own **Download** link, and the preview offers it too. It points at the API's content endpoint, so the bytes travel with the reader's own session; the response says whether the browser may show the file inline or must save it. An Office document (`.docx`, `.xlsx`, `.pptx` and their legacy/ODF siblings) is converted to PDF by LibreOffice inside the API, cached in the object store and shown in the same viewer — the conversion happens once per file, on first preview. A failed or unsupported conversion says so in the dialog and leaves the download link in place.
 
-**On a phone** the preview opens as a bottom sheet that is dismissed by swiping it down (or tapping outside); on a desktop it is a centred dialog. The body is the same: an image, a PDF viewer, a sandboxed HTML frame, rendered Markdown or plain text — sized with `dvh` units so it fits without clipping.
+**On a phone** the preview opens as a bottom sheet that is dismissed by swiping it down (or tapping outside); on a desktop it is a centred dialog. The body is the same: an image, a PDF viewer, a sandboxed HTML frame, rendered Markdown or plain text — and, for an Office document, the PDF the API rendered from it. It is sized with `dvh` units so it fits without clipping.
 
 **Sandbox.** HTML — from a fence or from an attached `.html` file — runs in an iframe with `sandbox="allow-scripts"` and without `allow-same-origin`, so it gets an opaque origin: it cannot read Paca's cookies, storage or DOM, navigate the top window or open popups. The API adds the same guarantee with a CSP `sandbox` header, so opening the content URL directly is no looser. Text kinds (Markdown, text, JSON) are fetched by the app and rendered by React, never injected as HTML.
 
@@ -90,7 +136,7 @@ With **Code Interpreter** on, that directive is the "plan, then build" workflow:
 - **Chat operator** is the project role for someone who only talks to agents: it grants `projects:read`, `agents:read`, `conversations:read`, `conversations:write` and `docs:read` inside the project — and nothing else: no tasks, no sprints, no Git, no environments, no agent configuration. Assign it on **Project → Team** or **Project → Roles**. Anyone who may already edit project content (Editor, Admin) does not need it.
 - A sandbox turn runs as the **twin**, which holds copies of the chat agent's roles. An agent that may read a document in a fast answer may read it from the sandbox too; one that may not, cannot — the tool call fails server-side exactly as it would in a fast answer.
 
-Read-only SQL and 1C OData access for chat operators arrive with those connectors (phases 5 of the programme); the connectors declare their own IAM actions, and the role template gains them then.
+**Data connectors are the one exception to that rule.** A database or a 1C publication is workspace-level and has no IAM action of its own: what decides access is the *agent's* binding (see [Databases and 1C](#databases-and-1c)), not the role of the person typing. The chat operator role therefore gains nothing when a connection is added — and binding one to an agent whose dialogs operators can reach hands them that data.
 
 ## Limits and caveats
 
@@ -98,3 +144,14 @@ Read-only SQL and 1C OData access for chat operators arrive with those connector
 - The turn's timeout, iteration budget and parallelism come from the chat agent's settings, snapshotted into the twin when it is created.
 - A sandbox answer costs more and takes longer than a fast one; keep the switch on for questions that need a calculation, a file or a verification, and off for reading Paca's own data.
 - Answers are text, tool output and artifacts: diagrams and HTML pages render from the reply itself, files the sandbox produced arrive as attachment cards with a preview and a download link (see [Artifacts](#artifacts)). A fast answer has no filesystem, so it can only return text — a diagram or an HTML fence still renders, but a `.docx` needs the switch on.
+- **A skill's files need the sandbox too.** Without **Code Interpreter** the agent gets the instructions and nothing else; a skill whose value is a script or a template only works escalated.
+- **An answer without a Sources block is not a sourced answer.** The block lists what the automatic search retrieved, so a reply with no block was built from the agent's tools and its own knowledge — check it where the answer must be traceable, and turn on **Answer from the knowledge base** for questions the library should settle.
+
+## Where the programme stands
+
+Phases 1–7 are implemented and covered by the end-to-end journeys in `apps/e2e/tests/journeys` (see [its README](../../apps/e2e/README.md#chat-journeys)). What is deliberately still missing, so nobody goes looking for it:
+
+- **Connectors have no IAM actions.** Reaching a database or a 1C publication is decided by the agent's binding, not by the person's role — see [Roles](#roles).
+- **Only PostgreSQL is exercised end to end.** MySQL and SQL Server support is implemented and unit-tested, but no server of either runs in the test stack; **1C** is tested against fixture `$metadata` and JSON pages, not a live infobase.
+- **An Office preview is a rendering, not the original.** `.docx`/`.xlsx`/`.pptx` are converted to PDF by LibreOffice inside the API image; complex layouts, macros and embedded objects can look different from what Word or Excel shows, and the converted PDF is what the dialog displays. The original file is always one **Download** away.
+- **A knowledge base is one workspace library.** Bases are not scoped per project yet; the project boundary is drawn by which bases an agent may bind.

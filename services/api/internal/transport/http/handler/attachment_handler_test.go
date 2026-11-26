@@ -57,6 +57,7 @@ func (f *fakeAttachmentSvc) AttachConversationFile(_ context.Context, in attachm
 	return &attachmentdom.ConversationAttachment{
 		ID:             uuid.New(),
 		ConversationID: in.ConversationID,
+		CreatedBy:      in.CreatedBy,
 		File: &attachmentdom.File{
 			FileName:    in.FileName,
 			ContentType: in.ContentType,
@@ -75,6 +76,9 @@ func (f *fakeAttachmentSvc) ReadConversationAttachment(_ context.Context, _, _ u
 		return nil, "", "", f.contentErr
 	}
 	return f.contentData, "artifact.txt", f.contentType, nil
+}
+func (f *fakeAttachmentSvc) AttachConversationAttachmentToTask(_ context.Context, _, _, _, _, _ uuid.UUID) (*attachmentdom.TaskAttachment, error) {
+	return nil, attachmentdom.ErrAttachmentNotFound
 }
 
 var _ attachmentdom.Service = (*fakeAttachmentSvc)(nil)

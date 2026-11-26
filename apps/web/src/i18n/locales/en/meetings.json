@@ -1,0 +1,236 @@
+{
+	"page": {
+		"title": "Meetings",
+		"subtitle": "Meet with your project team and keep the protocol with the work.",
+		"create": "Create meeting",
+		"duration": "{{minutes}} min",
+		"noPermission": "You don't have permission to view project meetings",
+		"noPermissionHint": "Ask a project administrator to grant you access to this project.",
+		"disabled": "Meetings are not enabled on this server",
+		"disabledHint": "An administrator can enable meetings in the server configuration.",
+		"loadFailed": "Could not load meetings. Please try again."
+	},
+	"filters": {
+		"upcoming": "Upcoming",
+		"live": "Live",
+		"past": "Past",
+		"cancelled": "Cancelled"
+	},
+	"empty": {
+		"upcoming": "No upcoming meetings",
+		"live": "No meetings are live right now",
+		"past": "No past meetings yet",
+		"cancelled": "No cancelled meetings"
+	},
+	"common": {
+		"cancel": "Cancel",
+		"close": "Close",
+		"retry": "Retry",
+		"loadMore": "Load more"
+	},
+	"fields": {
+		"title": "Title",
+		"titlePlaceholder": "What is this meeting about?",
+		"description": "Description",
+		"descriptionPlaceholder": "Add context for the participants",
+		"scheduledAt": "Date and time",
+		"durationMinutes": "Duration (minutes)"
+	},
+	"meetings": {
+		"create": {
+			"title": "Create meeting",
+			"description": "Start an instant meeting or schedule one for later.",
+			"fromTask": "Create a meeting from task “{{title}}”. The protocol will be attached to this task automatically.",
+			"schedule": "Schedule for later",
+			"scheduleHint": "Turn off to create an instant meeting",
+			"submit": "Create",
+			"failed": "Could not create the meeting. Please try again."
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "Scheduled",
+			"live": "Live",
+			"ended": "Ended",
+			"cancelled": "Cancelled"
+		},
+		"recording": {
+			"idle": "Not recording",
+			"starting": "Starting recording",
+			"recording": "Recording",
+			"processing": "Processing audio",
+			"ready": "Recording ready",
+			"failed": "Recording failed",
+			"expired": "Audio expired"
+		},
+		"transcription": {
+			"pending": "Transcription pending",
+			"processing": "Transcribing",
+			"ready": "Transcript ready",
+			"failed": "Transcription failed"
+		}
+	},
+	"detail": {
+		"notFound": "Meeting not found",
+		"join": "Join meeting",
+		"edit": "Edit",
+		"save": "Save changes",
+		"about": "About this meeting",
+		"noDescription": "No description was added.",
+		"sourceTask": "Source task",
+		"updateFailed": "Could not update the meeting. Please try again.",
+		"cancelFailed": "Could not cancel the meeting. Please try again.",
+		"deleteFailed": "Could not delete the meeting. Please try again.",
+		"endFailed": "Could not end the meeting. Please try again.",
+		"recordingFailed": "Could not change the recording state. Please try again.",
+		"retryFailed": "Could not retry transcription. Please try again.",
+		"downloadFailed": "Could not prepare the download. Please try again.",
+		"recording": "Audio recording",
+		"consentHint": "Recording starts only after every current participant explicitly agrees.",
+		"startRecording": "Start recording",
+		"stopRecording": "Stop recording",
+		"downloadAudio": "Download audio",
+		"retryTranscription": "Retry transcription",
+		"attachmentFailed": "The protocol could not be attached to the task. It will be retried automatically.",
+		"transcriptionFailed": "Transcription failed. The audio was kept and you can retry.",
+		"end": "End meeting",
+		"cancel": "Cancel meeting",
+		"cancelConfirm": "Cancel this meeting? Participants will no longer be able to join.",
+		"delete": "Delete meeting",
+		"deleteConfirm": "Delete this meeting and its protocol? Attached task files will not be removed silently."
+	},
+	"participants": {
+		"title": "Participants",
+		"guest": "Guest",
+		"empty": "No participants have joined yet"
+	},
+	"invites": {
+		"title": "Invitations",
+		"description": "Invite a project member or create a protected link for an external guest.",
+		"kind": "Invitee type",
+		"member": "Project member",
+		"guest": "External guest",
+		"guestLink": "Shared link",
+		"guestLinkHint": "Anyone with this link can join until the connection limit is used up.",
+		"label": "Link name (optional)",
+		"labelPlaceholder": "For example: for the contractor",
+		"maxUses": "Connection limit",
+		"selectMember": "Select a project member",
+		"searchMembers": "Search members",
+		"guestName": "Guest name",
+		"guestEmail": "Guest email (optional)",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "No email is sent automatically. Copy the protected link and send it yourself.",
+		"guestLinkReady": "The protected guest link is ready. It is shown only once.",
+		"sharedLinkReady": "Share this link: it accepts up to {{uses}} connections.",
+		"sharedLinkFallback": "Shared link",
+		"usage": "{{used}} of {{max}} connections used",
+		"copyLink": "Copy guest link",
+		"copied": "Copied",
+		"linkShownOnce": "Store this link securely. The server keeps only its hash.",
+		"create": "Create invitation",
+		"createFailed": "Could not create the invitation. Please try again.",
+		"respondFailed": "Could not respond to the invitation. Please try again.",
+		"revokeFailed": "Could not revoke the invitation. Please try again.",
+		"accept": "Accept",
+		"decline": "Decline",
+		"revoke": "Revoke",
+		"empty": "No invitations yet",
+		"status": {
+			"invited": "Invited",
+			"accepted": "Accepted",
+			"declined": "Declined",
+			"revoked": "Revoked"
+		}
+	},
+	"protocol": {
+		"title": "Transcript and protocol",
+		"download": "Download protocol",
+		"save": "Save protocol",
+		"saveFailed": "Could not save the protocol. Please try again.",
+		"downloadFailed": "Could not download the protocol. Please try again.",
+		"tab": "Protocol",
+		"edit": "Edit",
+		"preview": "Preview",
+		"markdownHint": "Edit the Markdown protocol. Attached task comments and files are updated when you save.",
+		"markdown": "Markdown protocol",
+		"loadFailed": "Could not load the protocol."
+	},
+	"transcript": {
+		"tab": "Transcript",
+		"loadFailed": "The transcript is not available yet."
+	},
+	"attachments": {
+		"title": "Task attachments",
+		"add": "Attach to task",
+		"empty": "The protocol has not been attached to a task yet.",
+		"task": "Task {{id}}",
+		"description": "Attach the protocol to another task in this project. Existing attachments are never duplicated.",
+		"searchTasks": "Search tasks",
+		"noTasks": "No matching tasks",
+		"alreadyAttached": "Already attached",
+		"attach": "Attach protocol",
+		"withAudio": "Also attach audio",
+		"withAudioHint": "Audio is optional and remains subject to the retention period.",
+		"failed": "Could not attach the protocol. Please try again."
+	},
+	"join": {
+		"title": "Ready to join?",
+		"description": "Check your camera and microphone before entering the meeting.",
+		"guestDescription": "You are joining as a guest. You will not receive access to the project or its tasks.",
+		"displayName": "Display name",
+		"displayNamePlaceholder": "How should other participants see you?",
+		"previewStart": "Enable preview",
+		"previewRestart": "Restart preview",
+		"previewUnavailable": "Camera and microphone preview is unavailable.",
+		"mutePreview": "Mute preview microphone",
+		"unmutePreview": "Unmute preview microphone",
+		"cameraOffPreview": "Turn off preview camera",
+		"cameraOnPreview": "Turn on preview camera",
+		"consent": "I agree to audio recording",
+		"consentHint": "You can withdraw consent by leaving the meeting. Recording is started manually by the organizer.",
+		"consentRequiredHint": "Recording is active. You must agree before you can receive a room token.",
+		"consentRequired": "Your consent is required to join while recording is active.",
+		"submit": "Join",
+		"failed": "Could not join the meeting. Please try again."
+	},
+	"room": {
+		"title": "Meeting room",
+		"back": "Back to meeting details",
+		"recording": "Audio recording in progress",
+		"leave": "Leave meeting",
+		"mediaError": "A camera, microphone, or connection error occurred.",
+		"dismissError": "Dismiss",
+		"connection": {
+			"disconnected": "Disconnected",
+			"connecting": "Connecting",
+			"connected": "Connected",
+			"reconnecting": "Reconnecting"
+		}
+	},
+	"guest": {
+		"badge": "Guest meeting",
+		"hello": "Hello, {{name}}",
+		"organizer": "Organizer: {{name}}",
+		"isolation": "This personal link grants access only to this meeting. It does not grant access to the project, tasks, transcript, or protocol.",
+		"isolationShared": "This shared link grants access only to this meeting. It does not grant access to the project, tasks, transcript, or protocol.",
+		"invalidTitle": "This invitation is not valid",
+		"invalidDescription": "The link may be invalid or the meeting may no longer be available.",
+		"expired": "This invitation has expired.",
+		"unavailable": "This invitation is no longer available.",
+		"sharedTitle": "Shared invitation link",
+		"sharedHint": "{{uses}} connections left on this link. Your name will be visible to the participants.",
+		"limitReached": "This link has no connections left. Ask the organizer for a new one.",
+		"notStarted": "This meeting has not started yet",
+		"notStartedHint": "Scheduled for {{time}}. You can join now and wait for the organizer.",
+		"ended": "This meeting has already ended.",
+		"cancelled": "This meeting was cancelled by the organizer.",
+		"revoked": "The organizer revoked this link.",
+		"declined": "This invitation was declined."
+	},
+	"task": {
+		"create": "Create meeting",
+		"title": "Related meetings",
+		"protocolReady": "Protocol ready"
+	}
+}

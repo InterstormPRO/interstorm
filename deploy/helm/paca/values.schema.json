@@ -26,9 +26,18 @@
         "encryptionKey": { "type": "string" },
         "internalApiKey": { "type": "string" },
         "postgresPassword": { "type": "string" },
+        "kbPostgresPassword": { "type": "string" },
+        "kbAppPassword": { "type": "string" },
+        "kbReaderPassword": { "type": "string" },
         "valkeyPassword": { "type": "string" },
         "storageAccessKeyId": { "type": "string" },
-        "storageSecretAccessKey": { "type": "string" }
+        "storageSecretAccessKey": { "type": "string" },
+        "livekitApiKey": { "type": "string" },
+        "livekitApiSecret": { "type": "string" },
+        "meetingSttApiKey": { "type": "string" },
+        "meetingRedisPassword": { "type": "string" },
+        "meetingTurnUsername": { "type": "string" },
+        "meetingTurnCredential": { "type": "string" }
       }
     },
     "postgres": {
@@ -89,6 +98,34 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "enabled": { "type": "boolean" },
+        "image": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "repository": { "type": "string" },
+            "tag": { "type": "string" }
+          }
+        },
+        "database": { "type": "string" },
+        "username": { "type": "string" },
+        "persistence": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "size": { "type": "string" },
+            "storageClassName": { "type": "string" }
+          }
+        },
+        "resources": { "$ref": "#/definitions/resources" },
+        "initJob": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        },
         "appDsn": { "type": "string" },
         "readerDsn": { "type": "string" }
       }
@@ -170,6 +207,55 @@
           "properties": {
             "create": { "type": "boolean" },
             "name": { "type": "string" }
+          }
+        }
+      }
+    },
+    "meetings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "publicUrl": { "type": "string" },
+        "externalIp": { "type": "string" },
+        "audioRetention": { "type": "string" },
+        "maxDurationMinutes": { "type": "integer", "minimum": 5, "maximum": 480 },
+        "sttMaxUploadBytes": { "type": "string" },
+        "tokenTTL": { "type": "string" },
+        "redisAddress": { "type": "string" },
+        "stt": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "baseUrl": { "type": "string" },
+            "model": { "type": "string" },
+            "language": { "type": "string" }
+          }
+        },
+        "livekit": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "turn": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "host": { "type": "string" },
+                "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                "protocol": { "type": "string", "enum": ["tls", "tcp", "udp"] }
+              }
+            },
+            "image": { "$ref": "#/definitions/image" },
+            "resources": { "$ref": "#/definitions/resources" }
+          }
+        },
+        "egress": {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "image": { "$ref": "#/definitions/image" },
+            "resources": { "$ref": "#/definitions/resources" }
           }
         }
       }

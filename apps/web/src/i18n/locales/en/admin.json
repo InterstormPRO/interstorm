@@ -520,7 +520,8 @@
 			"security": "Login security",
 			"embedding": "Embeddings",
 			"knowledge": "Knowledge bases",
-			"connections": "Databases"
+			"connections": "Databases",
+			"llm": "LLM providers & models"
 		},
 		"security": {
 			"roles": {
@@ -814,6 +815,42 @@
 				"invalid": "Check the fields: a name, a publication URL and a user are required, and the infobase name is at most 128 characters.",
 				"create": "Create 1C connection"
 			}
+		},
+		"llm": {
+			"title": "LLM providers & models",
+			"description": "Choose which providers and models people can select for new agent configurations.",
+			"existingAgentsNotice": "Changes affect new selections only. Existing agents keep their current provider and model and continue working.",
+			"loading": "Loading catalog…",
+			"loadFailed": "Failed to load the LLM catalog.",
+			"searchPlaceholder": "Search by provider or base URL…",
+			"resetDefaults": "Reset to defaults",
+			"needProvider": "Keep at least one provider enabled.",
+			"needModel": "Every enabled provider needs at least one active model.",
+			"saveFailed": "Failed to save the LLM catalog. Please try again.",
+			"saved": "Catalog saved.",
+			"providersLabel": "Providers",
+			"noProviders": "No providers match your search.",
+			"enabled": "Enabled",
+			"disabled": "Disabled",
+			"modelCount": "{{count}} active models",
+			"availability": "Available",
+			"disableProvider": "Disable {{name}}",
+			"enableProvider": "Enable {{name}}",
+			"baseUrlHint": "Provider names and base URLs are read-only.",
+			"baseUrl": "Base URL",
+			"models": "Active models",
+			"modelsHint": "These models are offered for new agent configurations.",
+			"modelPlaceholder": "Provider model ID",
+			"addModel": "Add model",
+			"invalidModel": "Enter a model ID of at most 200 bytes.",
+			"duplicateModel": "That model is already active for this provider.",
+			"tooManyModels": "A provider can have at most 500 active models.",
+			"noModels": "No active models. Add at least one before enabling this provider.",
+			"removeModel": "Remove {{name}}",
+			"unsavedChanges": "You have unsaved changes.",
+			"discard": "Discard changes",
+			"saving": "Saving…",
+			"save": "Save changes"
 		}
 	},
 	"serviceAccounts": {

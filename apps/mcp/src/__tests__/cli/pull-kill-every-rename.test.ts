@@ -202,5 +202,6 @@ describe("a pull killed at any rename", () => {
 		}
 		// Every kill point was reached: the scenario has 14 renames.
 		expect(kills).toBeGreaterThan(10);
-	});
+		// Up to 60 runs, each spawning a node process.
+	}, 60_000);
 });

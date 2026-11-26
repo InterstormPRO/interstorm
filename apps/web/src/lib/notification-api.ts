@@ -9,7 +9,8 @@ export type NotificationType =
 	| "assigned"
 	| "mentioned"
 	| "question"
-	| "automation";
+	| "automation"
+	| "meeting_invite";
 
 export interface Notification {
 	id: string;
@@ -27,6 +28,7 @@ export interface Notification {
 	actor_agent_acp_provider?: string | null;
 	actor_agent_cli_provider?: string | null;
 	task_id: string | null;
+	meeting_id: string | null;
 	task_title: string;
 	task_number: number;
 	// Null for a question asked in a global-chat conversation.

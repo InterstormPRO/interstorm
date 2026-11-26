@@ -342,16 +342,22 @@ if [[ -n "$PACA_SOURCE_REF" ]]; then
     RELEASE_BASE="https://raw.githubusercontent.com/${PACA_SOURCE_REPO}/${PACA_SOURCE_REF}"
     COMPOSE_ASSET="deploy/docker-compose.prod.yml"
     CADDY_ASSET="deploy/caddy/Caddyfile"
+    LIVEKIT_ASSET="deploy/livekit/livekit.yaml"
+    KB_INIT_ASSET="deploy/kb/init-kb-db.sh"
     SOURCE_DESCRIPTION="${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}"
 elif [[ "$PACA_VERSION" == "latest" ]]; then
     RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/latest/download"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
+    LIVEKIT_ASSET="livekit.yaml"
+    KB_INIT_ASSET="init-kb-db.sh"
     SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/latest"
 else
     RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/download/${PACA_VERSION}"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
+    LIVEKIT_ASSET="livekit.yaml"
+    KB_INIT_ASSET="init-kb-db.sh"
     SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/${PACA_VERSION}"
 fi
 
@@ -391,7 +397,7 @@ heading "Installation directory"
 PACA_DIR="${PACA_DIR:-./paca}"
 ask PACA_DIR "Where should Paca be installed?" "$PACA_DIR"
 
-mkdir -p "${PACA_DIR}/caddy"
+mkdir -p "${PACA_DIR}/caddy" "${PACA_DIR}/livekit"
 cd "${PACA_DIR}"
 info "Working directory: $(pwd)"
 
@@ -892,6 +898,26 @@ else
     download "${RELEASE_BASE}/${CADDY_ASSET}" caddy/Caddyfile
 fi
 
+if [[ -f livekit/livekit.yaml ]]; then
+    warn "livekit/livekit.yaml already exists — skipping download."
+else
+    info "Downloading livekit/livekit.yaml..."
+    download "${RELEASE_BASE}/${LIVEKIT_ASSET}" livekit/livekit.yaml
+fi
+
+# The bundled kb container mounts this file at first boot to create the
+# kb_app/kb_reader roles and the pgvector extension (both need superuser, so
+# the API cannot do it itself). Without it compose mounts a missing path and
+# the knowledge base comes up roleless — every RAG call then fails at query
+# time instead of at install time.
+mkdir -p kb
+if [[ -f kb/init-kb-db.sh ]]; then
+    warn "kb/init-kb-db.sh already exists — skipping download."
+else
+    info "Downloading kb/init-kb-db.sh..."
+    download "${RELEASE_BASE}/${KB_INIT_ASSET}" kb/init-kb-db.sh
+fi
+
 # ── Generate .env ─────────────────────────────────────────────────────────────
 
 heading "Generating .env"
@@ -1155,6 +1181,99 @@ SCALE_OPTS=()
 
 # shellcheck disable=SC2086
 $COMPOSE_CMD --env-file .env up -d ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} --pull always
+
+# ── Verify both databases ─────────────────────────────────────────────────────
+#
+# `up -d` returns as soon as the containers are created, and a knowledge base
+# that came up without its roles only shows up much later, as a RAG call
+# failing at query time. Both databases are therefore checked here, before the
+# "starting up" banner: the main one for reachability, the kb one for
+# reachability plus the roles and the pgvector extension the API's migrations
+# assume exist.
+
+heading "Verifying databases"
+
+compose_exec() {
+    # shellcheck disable=SC2086
+    $COMPOSE_CMD --env-file .env exec -T "$@"
+}
+
+# db_wait SERVICE TIMEOUT — poll pg_isready inside SERVICE until it answers.
+# The images' own healthchecks do the same check; polling here keeps the
+# installer from depending on `docker inspect` formatting.
+db_wait() {
+    local _service="$1" _deadline=$((SECONDS + $2))
+    while (( SECONDS < _deadline )); do
+        if compose_exec "$_service" pg_isready --quiet >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+if [[ -z "$SCALE_POSTGRES" ]]; then
+    if ! db_wait postgres 120; then
+        die "The main PostgreSQL container is not accepting connections. Inspect it with: ${COMPOSE_CMD} --env-file .env logs postgres"
+    fi
+    info "Main database: reachable."
+else
+    # Migrations run on API startup, so a healthy API is the proof that the
+    # external database is reachable and up to date.
+    _api_deadline=$((SECONDS + 180))
+    until compose_exec api wget -qO /dev/null -T 3 http://127.0.0.1:8080/api/healthz >/dev/null 2>&1; do
+        if (( SECONDS >= _api_deadline )); then
+            die "The API did not come up, so the external PostgreSQL database could not be verified (migrations run there on startup). Inspect it with: ${COMPOSE_CMD} --env-file .env logs api"
+        fi
+        sleep 3
+    done
+    info "Main database (external): reachable — the API migrated and is serving /api/healthz."
+fi
+
+if [[ -z "$SCALE_KB" ]]; then
+    if ! db_wait kb 180; then
+        die "The knowledge-base container is not accepting connections. Inspect it with: ${COMPOSE_CMD} --env-file .env logs kb"
+    fi
+    info "Knowledge-base database: reachable."
+
+    # The postgres entrypoint only runs /docker-entrypoint-initdb.d/*.sh on a
+    # *first* boot of an empty volume, so an install that keeps an existing
+    # volume (or one from before the script was delivered into the release)
+    # never gets its roles. The script is idempotent — CREATE only when
+    # missing, ALTER ROLE for the password — so re-applying it is always safe.
+    if ! compose_exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh >/dev/null; then
+        die "Could not provision the kb_app/kb_reader roles. Inspect ${COMPOSE_CMD} --env-file .env logs kb, then re-run: ${COMPOSE_CMD} --env-file .env exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh"
+    fi
+
+    _kb_db="$(get_env_var .env KB_DATABASE)"
+    _kb_db="${_kb_db:-paca_kb}"
+    _kb_vector="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT extversion FROM pg_extension WHERE extname = 'vector'" 2>/dev/null || true)"
+    _kb_roles="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT count(*) FROM pg_roles WHERE rolname IN ('kb_app', 'kb_reader')" 2>/dev/null || true)"
+    _kb_vector="${_kb_vector//[[:space:]]/}"
+    _kb_roles="${_kb_roles//[[:space:]]/}"
+
+    if [[ -z "$_kb_vector" ]]; then
+        die "The kb database has no pgvector extension. The bundled image ships it; create it as a superuser with: ${COMPOSE_CMD} --env-file .env exec kb psql -U postgres -d ${_kb_db} -c 'CREATE EXTENSION IF NOT EXISTS vector'"
+    fi
+    if [[ "$_kb_roles" != "2" ]]; then
+        die "The kb database is missing the kb_app/kb_reader roles. Re-run: ${COMPOSE_CMD} --env-file .env exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh"
+    fi
+    if ! compose_exec kb psql -U kb_reader -d "$_kb_db" -tAc "SELECT 1" >/dev/null 2>&1; then
+        die "The kb_reader role cannot connect to ${_kb_db}: its password in .env (KB_READER_PASSWORD) does not match the role. See deploy/README.md, \"Upgrading an existing installation\"."
+    fi
+    info "Knowledge base: pgvector ${_kb_vector}, kb_app/kb_reader roles, search role connects."
+else
+    # External pgvector: no local container to ask, so the same two questions
+    # are asked over the API's own app DSN with a throwaway container of the
+    # kb image (which is the only image here that ships psql).
+    _kb_app_dsn="$(get_env_var .env KB_APP_DSN)"
+    # shellcheck disable=SC2086
+    if ! $COMPOSE_CMD --env-file .env run --rm --no-deps -T -e KB_VERIFY_DSN="$_kb_app_dsn" kb \
+        sh -c 'psql "$KB_VERIFY_DSN" -tAc "$1"' _ "SELECT extversion FROM pg_extension WHERE extname = 'vector'" >/dev/null 2>&1; then
+        die "The external pgvector database is not reachable with KB_APP_DSN, or has no vector extension. Expected: roles kb_app/kb_reader and extensions vector + pg_trgm — see deploy/README.md, \"Upgrading an existing installation\"."
+    fi
+    info "Knowledge-base database (external): reachable, pgvector present."
+fi
 
 # ── Done ──────────────────────────────────────────────────────────────────────
 

@@ -49,7 +49,7 @@ spec:
                 secretKeyRef:
                   name: {{ include "paca.secretName" . }}
                   key: REDIS_URL
-            {{- if .Values.knowledgeBase.appDsn }}
+            {{- if or .Values.knowledgeBase.enabled .Values.knowledgeBase.appDsn }}
             - name: KB_APP_DSN
               valueFrom:
                 secretKeyRef:
@@ -60,6 +60,49 @@ spec:
                 secretKeyRef:
                   name: {{ include "paca.secretName" . }}
                   key: KB_READER_DSN
+            {{- end }}
+            - name: MEETINGS_ENABLED
+              value: {{ .Values.meetings.enabled | quote }}
+            {{- if .Values.meetings.enabled }}
+            - name: LIVEKIT_URL
+              value: "http://{{ include "paca.fullname" . }}-livekit:7880"
+            - name: LIVEKIT_PUBLIC_URL
+              value: {{ include "paca.meetingsPublicUrl" . | quote }}
+            - name: LIVEKIT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: LIVEKIT_API_KEY
+            - name: LIVEKIT_API_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: LIVEKIT_API_SECRET
+            - name: MEETING_STT_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: MEETING_STT_BASE_URL
+            - name: MEETING_STT_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: MEETING_STT_API_KEY
+            - name: MEETING_STT_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: MEETING_STT_MODEL
+            - name: MEETING_STT_LANGUAGE
+              value: {{ .Values.meetings.stt.language | quote }}
+            - name: MEETING_AUDIO_RETENTION
+              value: {{ .Values.meetings.audioRetention | quote }}
+            - name: MEETING_MAX_DURATION_MINUTES
+              value: {{ .Values.meetings.maxDurationMinutes | quote }}
+            - name: MEETING_STT_MAX_UPLOAD_BYTES
+              value: {{ .Values.meetings.sttMaxUploadBytes | quote }}
+            - name: MEETING_TOKEN_TTL
+              value: {{ .Values.meetings.tokenTTL | quote }}
             {{- end }}
             - name: JWT_SECRET
               valueFrom:

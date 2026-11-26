@@ -24,6 +24,7 @@ import (
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
 	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
 	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
 	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
@@ -231,6 +232,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeMeetingInviteNotFound
 	case errors.Is(err, meetingdom.ErrInviteInvalid):
 		return http.StatusNotFound, apierr.CodeMeetingInviteInvalid
+	case errors.Is(err, meetingdom.ErrInviteExhausted):
+		return http.StatusConflict, apierr.CodeMeetingInviteExhausted
 	case errors.Is(err, meetingdom.ErrMeetingNotLive):
 		return http.StatusConflict, apierr.CodeMeetingNotLive
 	case errors.Is(err, meetingdom.ErrMeetingEnded):
@@ -312,6 +315,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 	case errors.Is(err, settingsdom.ErrInvalidColor):
 		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, settingsdom.ErrBrandNameTooLong):
+		return http.StatusBadRequest, apierr.CodeBadRequest
+	case errors.Is(err, llmcatalogdom.ErrInvalidOverrides):
 		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, embeddingdom.ErrUnknownProvider),
 		errors.Is(err, embeddingdom.ErrUnknownModel),
@@ -569,6 +574,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeSkillPackageNameReserved
 	case errors.Is(err, skillpkgdom.ErrEmpty):
 		return http.StatusBadRequest, apierr.CodeSkillPackageEmpty
+	case errors.Is(err, skillpkgdom.ErrInUse):
+		return http.StatusConflict, apierr.CodeSkillPackageInUse
 	case errors.Is(err, agentdom.ErrMemoryNotFound):
 		return http.StatusNotFound, apierr.CodeAgentMemoryNotFound
 	case errors.Is(err, agentdom.ErrMemoryContentInvalid):
@@ -973,6 +980,10 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusServiceUnavailable
 	case apierr.CodeKnowledgeFileUnsupported:
 		return http.StatusUnsupportedMediaType
+	case apierr.CodePreviewUnsupported:
+		return http.StatusUnsupportedMediaType
+	case apierr.CodePreviewUnavailable:
+		return http.StatusServiceUnavailable
 	case apierr.CodeKnowledgeFileEmpty:
 		return http.StatusUnprocessableEntity
 	case apierr.CodeAgentNotFound,
@@ -988,6 +999,7 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAgentConversationNotRunning,
 		apierr.CodeAgentConversationAlreadyStopped,
 		apierr.CodeAgentSkillAlreadyAttached,
+		apierr.CodeSkillPackageInUse,
 		apierr.CodeAgentEnvVarKeyTaken:
 		return http.StatusConflict
 	case apierr.CodeAgentHandleInvalid,
@@ -1091,7 +1103,7 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusConflict
 	case apierr.CodeMeetingNotFound, apierr.CodeMeetingInviteNotFound, apierr.CodeMeetingInviteInvalid:
 		return http.StatusNotFound
-	case apierr.CodeMeetingNotLive, apierr.CodeMeetingProtocolNotReady, apierr.CodeMeetingRecordingNotActive:
+	case apierr.CodeMeetingNotLive, apierr.CodeMeetingProtocolNotReady, apierr.CodeMeetingRecordingNotActive, apierr.CodeMeetingInviteExhausted:
 		return http.StatusConflict
 	case apierr.CodeMeetingEnded:
 		return http.StatusGone

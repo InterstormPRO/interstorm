@@ -121,6 +121,19 @@ export async function getAttachmentDownloadURL(
 	return data.data.url;
 }
 
+/**
+ * The attachment's bytes as served by the API itself (not a presigned object-
+ * store URL). The in-app preview points an <img>/<iframe> at this path and
+ * appends ?preview=1 or ?preview=pdf, which only the API's endpoint understands.
+ */
+export function taskAttachmentContentUrl(
+	projectId: string,
+	taskId: string,
+	attachmentId: string,
+): string {
+	return `/api/v1/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}/content`;
+}
+
 export async function deleteTaskAttachment(
 	projectId: string,
 	taskId: string,
@@ -129,6 +142,27 @@ export async function deleteTaskAttachment(
 	await apiClient.instance.delete(
 		`/projects/${projectId}/tasks/${taskId}/attachments/${attachmentId}`,
 	);
+}
+
+/**
+ * Puts a conversation artifact on a task. The server links the task to the
+ * file the conversation already stores (no bytes are copied), so the task's
+ * attachment list points at the same object. Idempotent: a file already on
+ * the task returns the existing link.
+ */
+export async function linkConversationAttachmentToTask(
+	projectId: string,
+	conversationId: string,
+	attachmentId: string,
+	taskId: string,
+): Promise<TaskAttachment> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<TaskAttachment>
+	>(
+		`/projects/${projectId}/conversations/${conversationId}/attachments/${attachmentId}/attach-to-task`,
+		{ task_id: taskId },
+	);
+	return data.data;
 }
 
 // ── Upload orchestration ──────────────────────────────────────────────────────

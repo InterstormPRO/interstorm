@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"net/http"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 
 	"github.com/Paca-AI/api/internal/apierr"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	"github.com/Paca-AI/api/internal/service/preview"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
@@ -16,12 +18,21 @@ import (
 
 // AttachmentHandler handles task-attachment endpoints.
 type AttachmentHandler struct {
-	svc attachmentdom.Service
+	svc        attachmentdom.Service
+	previewSvc *preview.Service
 }
 
 // NewAttachmentHandler returns an AttachmentHandler wired to the attachment service.
 func NewAttachmentHandler(svc attachmentdom.Service) *AttachmentHandler {
 	return &AttachmentHandler{svc: svc}
+}
+
+// WithPreviewService attaches the Office-document PDF renderer behind
+// ?preview=pdf on the content endpoint. Optional: a nil service answers
+// "preview unavailable" and the client falls back to a download.
+func (h *AttachmentHandler) WithPreviewService(svc *preview.Service) *AttachmentHandler {
+	h.previewSvc = svc
+	return h
 }
 
 // InitiateUpload handles POST /projects/:projectId/tasks/:taskId/attachments/initiate-upload.
@@ -221,14 +232,20 @@ func (h *AttachmentHandler) GetDownloadURL(w http.ResponseWriter, r *http.Reques
 
 // GetAttachmentContent handles GET /projects/:projectId/tasks/:taskId/attachments/:attachmentId/content.
 // Unlike GetDownloadURL, this streams the file's bytes directly through the
-// API rather than handing back a presigned object-store URL — the right path
-// for server-side callers (e.g. the MCP server) that may not have network
-// access to the object store's public-facing endpoint.
+// API rather than handing back a presigned object-store URL, which is the
+// right path for server-side callers (e.g. the MCP server) that may not have
+// network access to the object store's public-facing endpoint.
 //
 // contentType comes from attacker-controlled upload metadata, so the response
-// always forces X-Content-Type-Options: nosniff and Content-Disposition:
-// attachment — unlike GetDownloadURL, this endpoint has no forceDownload=false
-// inline-preview mode, since nothing here is meant to be rendered by a browser.
+// always forces X-Content-Type-Options: nosniff. By default it is also a
+// forced download; the two preview modes below are the only inline forms, and
+// both go through the same allow-list + CSP gate the conversation artifacts
+// use:
+//   - ?preview=1 serves the file itself inline when its type is safe to render
+//     (images, PDF, text, sandboxed HTML/SVG) and stays a download otherwise.
+//   - ?preview=pdf serves a LibreOffice-rendered PDF of an Office document,
+//     which is how task attachments get the same in-app preview dialog the
+//     chat artifacts already have.
 func (h *AttachmentHandler) GetAttachmentContent(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
 	if err != nil {
@@ -246,6 +263,11 @@ func (h *AttachmentHandler) GetAttachmentContent(w http.ResponseWriter, r *http.
 		return
 	}
 
+	if mode := r.URL.Query().Get(previewQuery); mode != "" {
+		h.writeAttachmentPreview(w, r, projectID, taskID, attachmentID, mode)
+		return
+	}
+
 	data, contentType, err := h.svc.GetAttachmentContent(r.Context(), projectID, taskID, attachmentID)
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -260,6 +282,44 @@ func (h *AttachmentHandler) GetAttachmentContent(w http.ResponseWriter, r *http.
 	w.Header().Set("Content-Disposition", "attachment")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(data)
+}
+
+// writeAttachmentPreview serves one of the two inline preview modes of a task
+// attachment (see GetAttachmentContent). The attachment row is read first: the
+// PDF mode needs the file name and type the converter keys off.
+func (h *AttachmentHandler) writeAttachmentPreview(w http.ResponseWriter, r *http.Request, projectID, taskID, attachmentID uuid.UUID, mode string) {
+	a, err := h.svc.GetTaskAttachment(r.Context(), projectID, taskID, attachmentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	fileID := attachmentID
+	fileName, contentType := "", ""
+	if a.File != nil {
+		fileID = a.File.ID
+		fileName = a.File.FileName
+		contentType = a.File.ContentType
+	}
+
+	switch mode {
+	case "pdf":
+		writeOfficePreview(w, r, h.previewSvc, fileID, fileName, contentType, func(ctx context.Context) ([]byte, error) {
+			data, _, err := h.svc.GetAttachmentContent(ctx, projectID, taskID, attachmentID)
+			return data, err
+		})
+	case "1":
+		data, storedType, err := h.svc.GetAttachmentContent(r.Context(), projectID, taskID, attachmentID)
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		if storedType == "" {
+			storedType = contentType
+		}
+		writeAttachmentBytes(w, fileName, storedType, false, data)
+	default:
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, `unknown "preview" mode`))
+	}
 }
 
 // DeleteTaskAttachment handles DELETE /projects/:projectId/tasks/:taskId/attachments/:attachmentId.

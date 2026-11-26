@@ -54,6 +54,9 @@ type InviteKind string
 const (
 	InviteMember InviteKind = "member"
 	InviteGuest  InviteKind = "guest"
+	// InviteGuestLink is a shared link without a named person. Each join
+	// consumes one of MaxUses connections.
+	InviteGuestLink InviteKind = "guest_link"
 )
 
 type InviteStatus string
@@ -128,15 +131,22 @@ type MeetingInvite struct {
 	RespondedAt *time.Time
 	CreatedBy   *uuid.UUID
 	CreatedAt   time.Time
+	// Label is the organizer-facing name of a shared link.
+	Label     string
+	MaxUses   *int
+	UsedCount int
 	// Token is populated only in the response that creates a guest invitation.
 	Token string `json:"-"`
 }
 
 type MeetingParticipant struct {
-	ID                 uuid.UUID
-	MeetingID          uuid.UUID
-	AccountID          *uuid.UUID
-	InviteID           *uuid.UUID
+	ID        uuid.UUID
+	MeetingID uuid.UUID
+	AccountID *uuid.UUID
+	InviteID  *uuid.UUID
+	// GuestSessionID distinguishes several people who joined through one
+	// shared link; it is also the LiveKit identity suffix for them.
+	GuestSessionID     *uuid.UUID
 	DisplayName        string
 	Role               ParticipantRole
 	JoinedAt           *time.Time
@@ -191,6 +201,9 @@ type CreateInviteInput struct {
 	MemberID   *uuid.UUID
 	GuestName  string
 	GuestEmail string
+	// Label and MaxUses apply to shared guest links only.
+	Label   string
+	MaxUses int
 }
 
 type JoinInput struct {
@@ -214,6 +227,7 @@ var (
 	ErrMeetingNotFound       = errors.New("meeting not found")
 	ErrInviteNotFound        = errors.New("meeting invitation not found")
 	ErrInviteInvalid         = errors.New("meeting invitation is invalid or expired")
+	ErrInviteExhausted       = errors.New("meeting invitation has no connections left")
 	ErrMeetingNotLive        = errors.New("meeting is not live")
 	ErrMeetingEnded          = errors.New("meeting has ended")
 	ErrNotOrganizer          = errors.New("only the meeting organizer may perform this action")
@@ -240,6 +254,10 @@ type Repository interface {
 	FindInviteByID(ctx context.Context, meetingID, inviteID uuid.UUID) (*MeetingInvite, error)
 	FindGuestInviteByTokenHash(ctx context.Context, tokenHash string) (*MeetingInvite, error)
 	UpdateInvite(ctx context.Context, invite *MeetingInvite) error
+	// ConsumeInviteUse reserves one shared-link connection without exceeding
+	// MaxUses. ReleaseInviteUse returns a reservation whose join failed.
+	ConsumeInviteUse(ctx context.Context, inviteID uuid.UUID) (*MeetingInvite, error)
+	ReleaseInviteUse(ctx context.Context, inviteID uuid.UUID) error
 	UpsertParticipant(ctx context.Context, p *MeetingParticipant) (*MeetingParticipant, error)
 	FindParticipant(ctx context.Context, meetingID uuid.UUID, accountID, inviteID *uuid.UUID) (*MeetingParticipant, error)
 	ListParticipants(ctx context.Context, meetingID uuid.UUID) ([]*MeetingParticipant, error)
@@ -300,20 +318,27 @@ type Service interface {
 }
 
 type JoinResult struct {
-	Token     string `json:"token"`
-	ServerURL string `json:"server_url"`
-	RoomName  string `json:"room_name"`
+	Token           string `json:"token"`
+	ServerURL       string `json:"server_url"`
+	RoomName        string `json:"room_name"`
+	RecordingActive bool   `json:"recording_active"`
 }
 
 type GuestInviteView struct {
-	Title       string     `json:"title"`
-	ScheduledAt time.Time  `json:"scheduled_at"`
-	Duration    int        `json:"duration_minutes"`
-	Organizer   string     `json:"organizer"`
-	GuestName   string     `json:"guest_name"`
-	Status      string     `json:"status"`
-	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
-	Live        bool       `json:"live"`
+	Title           string     `json:"title"`
+	ScheduledAt     time.Time  `json:"scheduled_at"`
+	Duration        int        `json:"duration_minutes"`
+	Organizer       string     `json:"organizer"`
+	GuestName       string     `json:"guest_name"`
+	Status          string     `json:"status"`
+	MeetingStatus   string     `json:"meeting_status"`
+	ExpiresAt       *time.Time `json:"expires_at,omitempty"`
+	Live            bool       `json:"live"`
+	RecordingActive bool       `json:"recording_active"`
+	// IsShared marks a link without a named person; UsesLeft is its remaining
+	// connection budget (nil for personal links).
+	IsShared bool `json:"is_shared"`
+	UsesLeft *int `json:"uses_left,omitempty"`
 }
 
 type WebhookEvent struct {

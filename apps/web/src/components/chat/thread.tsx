@@ -21,7 +21,10 @@ import {
 	useState,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { AttachmentCards } from "@/components/chat/attachment-cards";
+import {
+	type ArtifactsTaskLink,
+	AttachmentCards,
+} from "@/components/chat/attachment-cards";
 import { ChatProvider } from "@/components/chat/chat-context";
 import {
 	ContextInjectionRow,
@@ -127,6 +130,12 @@ export type ThreadProps = {
 	 * message has any content.
 	 */
 	pendingLabel?: string | undefined;
+	/**
+	 * Where the artifact cards under a reply can be attached: the conversation
+	 * they were produced in and the task it was started from. Absent for a
+	 * global chat (no project) or a reader without tasks:write.
+	 */
+	artifactTaskLink?: ArtifactsTaskLink | undefined;
 };
 
 export const Thread: FC<ThreadProps> = ({
@@ -143,6 +152,7 @@ export const Thread: FC<ThreadProps> = ({
 	turnAnchor = "top",
 	environmentReady = false,
 	pendingLabel,
+	artifactTaskLink,
 }) => {
 	const { Welcome = ThreadWelcome, ComposerStart } = components ?? {};
 	const isEmpty = messages.length === 0;
@@ -197,6 +207,7 @@ export const Thread: FC<ThreadProps> = ({
 												isLast={index === messages.length - 1}
 												environmentReady={environmentReady}
 												pendingLabel={pendingLabel}
+												artifactTaskLink={artifactTaskLink}
 											/>
 										)}
 									</MessageScrollerItem>
@@ -558,7 +569,14 @@ const AssistantMessage: FC<{
 	isLast: boolean;
 	environmentReady: boolean;
 	pendingLabel: string | undefined;
-}> = ({ message, isLast, environmentReady, pendingLabel }) => {
+	artifactTaskLink?: ArtifactsTaskLink | undefined;
+}> = ({
+	message,
+	isLast,
+	environmentReady,
+	pendingLabel,
+	artifactTaskLink,
+}) => {
 	const { t } = useTranslation("projects");
 	const running = message.status === "running";
 	const blocks = useMemo(
@@ -661,7 +679,10 @@ const AssistantMessage: FC<{
 						))}
 					{!running && text && <AssistantActions text={text} isLast={isLast} />}
 					<SourcesBlock sources={sources} />
-					<AttachmentCards attachments={attachments} />
+					<AttachmentCards
+						attachments={attachments}
+						taskLink={artifactTaskLink}
+					/>
 				</SourcesProvider>
 			</MessageContent>
 		</Message>

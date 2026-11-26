@@ -1,5 +1,12 @@
 FROM golang:1.26-alpine
 
+# Meeting transcription converts Egress OGG/Opus audio into bounded WAV chunks.
+# LibreOffice + fonts back the Office-document PDF preview, so the feature works
+# in dev setups too instead of answering "preview unavailable".
+RUN apk add --no-cache ffmpeg \
+	libreoffice-writer libreoffice-calc libreoffice-impress \
+	font-dejavu font-liberation
+
 # Install air once at image-build time so the installation is cached in the
 # Docker layer and does not repeat on every container start.
 RUN go install github.com/air-verse/air@latest

@@ -131,7 +131,8 @@ export function eventNamespace(type: string): EventNamespace | undefined {
 	) {
 		return "tasks";
 	}
-	if (type === "project.updated") return "project";
+	if (type === "project.updated" || type.startsWith("meeting."))
+		return "project";
 	if (type.startsWith("member.")) return "members";
 	// project_agent.* is an agent's own configuration; agent.* (above) is
 	// conversation content.

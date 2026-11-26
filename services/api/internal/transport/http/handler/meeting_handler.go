@@ -510,6 +510,7 @@ func (h *MeetingHandler) CreateInvite(w http.ResponseWriter, r *http.Request) {
 	invite, err := h.svc.CreateInvite(r.Context(), meetingdom.CreateInviteInput{
 		ProjectID: projectID, MeetingID: meetingID, ActorID: actorID, Kind: req.Kind,
 		MemberID: req.MemberID, GuestName: req.GuestName, GuestEmail: req.GuestEmail,
+		Label: req.Label, MaxUses: req.MaxUses,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -610,18 +611,18 @@ func (h *MeetingHandler) LiveKitWebhook(w http.ResponseWriter, r *http.Request) 
 		if mapped.RoomName == "" {
 			mapped.RoomName = egress.GetRoomName()
 		}
-		mapped.StartedAt = unixSecondsPtr(egress.GetStartedAt())
-		mapped.EndedAt = unixSecondsPtr(egress.GetEndedAt())
+		mapped.StartedAt = unixNanosPtr(egress.GetStartedAt())
+		mapped.EndedAt = unixNanosPtr(egress.GetEndedAt())
 		if len(egress.GetFileResults()) > 0 {
 			file := egress.GetFileResults()[0]
 			mapped.ObjectKey = file.GetFilename()
 			mapped.FileName = file.GetFilename()
 			mapped.FileSize = file.GetSize()
 			if mapped.StartedAt == nil {
-				mapped.StartedAt = unixSecondsPtr(file.GetStartedAt())
+				mapped.StartedAt = unixNanosPtr(file.GetStartedAt())
 			}
 			if mapped.EndedAt == nil {
-				mapped.EndedAt = unixSecondsPtr(file.GetEndedAt())
+				mapped.EndedAt = unixNanosPtr(file.GetEndedAt())
 			}
 		}
 	}
@@ -659,10 +660,10 @@ func decodeMeetingCursor(raw string) (*time.Time, *uuid.UUID, error) {
 	return &at, &id, nil
 }
 
-func unixSecondsPtr(seconds int64) *time.Time {
-	if seconds <= 0 {
+func unixNanosPtr(nanoseconds int64) *time.Time {
+	if nanoseconds <= 0 {
 		return nil
 	}
-	value := time.Unix(seconds, 0).UTC()
+	value := time.Unix(0, nanoseconds).UTC()
 	return &value
 }

@@ -12,19 +12,28 @@
 # wheel is ever compiled from source (the image's build-essential is there for
 # the agent, not for pip).
 #
-# Deliberately NOT included: scipy/scikit-learn/statsmodels (tens of MB each,
-# and an agent that needs one can install it into its own sandbox), playwright
-# (hundreds of MB of browsers), mermaid-cli (Node package — see the docs for
-# enabling it per sandbox if a workflow needs PNG diagrams).
+# Deliberately NOT included: weasyprint/wkhtmltopdf (system libraries, ~200 MB
+# - reportlab covers generated PDFs), scipy/scikit-learn/statsmodels (tens of MB
+# each, and an agent that needs one can install it into its own sandbox),
+# playwright (hundreds of MB of browsers), mermaid-cli (Node package - see the
+# docs for enabling it per sandbox if a workflow needs PNG diagrams).
 
 # Charts and data.
 matplotlib==3.9.2
 numpy==1.26.4
 pandas==2.2.3
 
-# Office documents.
+# Office documents: sheets, word processing, slides.
 openpyxl==3.1.5
 python-docx==1.1.2
+python-pptx==1.0.2
+
+# PDF and raster images. reportlab writes a PDF from scratch (there is no
+# HTML-to-PDF converter here on purpose - chromium is hundreds of MB); Pillow
+# is the image library matplotlib already depends on, pinned so an agent can
+# rely on `import PIL` for cropping, thumbnails and format conversion.
+reportlab==4.2.5
+Pillow==10.4.0
 
 # Documents to text, and the web.
 pdfminer.six==20240706

@@ -23,6 +23,7 @@
 		"plugins": "플러그인",
 		"allProjects": "모든 프로젝트",
 		"project": "프로젝트",
+		"meetings": "회의",
 		"agents": "에이전트",
 		"environments": "환경",
 		"conversations": "대화",
@@ -80,7 +81,8 @@
 			"mentioned": "{{actor}}님이 #{{taskNumber}} — {{taskTitle}}에서 회원님을 멘션했습니다",
 			"question": "{{actor}}님이 {{title}}에서 질문했습니다",
 			"mentionedInDoc": "{{actor}}님이 문서 {{title}}에서 회원님을 멘션했습니다",
-			"automation": "자동화: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "자동화: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} 님이 회의에 초대했습니다"
 		},
 		"untitledConversation": "제목 없는 대화",
 		"globalChat": "글로벌 채팅",

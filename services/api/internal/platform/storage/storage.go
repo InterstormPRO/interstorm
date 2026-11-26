@@ -77,6 +77,10 @@ type Client interface {
 	// as meeting audio that are processed through bounded temporary files.
 	OpenObject(ctx context.Context, bucket, key string) (io.ReadCloser, int64, error)
 
+	// CopyObject duplicates an existing server-side object without buffering it
+	// in memory. It is used to finalize meeting recordings under their Egress ID.
+	CopyObject(ctx context.Context, bucket, sourceKey, destinationKey, contentType string) error
+
 	// PutObject uploads data directly from the server (as opposed to a
 	// client uploading via a presigned URL from PresignPutObject).
 	// Intended for small, server-generated objects (e.g. a resized avatar).

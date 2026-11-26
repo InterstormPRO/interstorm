@@ -58,6 +58,106 @@ services:
       timeout: 5s
       retries: 20
 
+  # Local OpenAI-compatible STT stub: E2E never calls an external provider.
+  mock-stt:
+    image: python:3.13-alpine
+    command: python /app/mock-stt.py
+    volumes:
+      - ./mock-stt.py:/app/mock-stt.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Local OpenAI-compatible chat stub. The perf agents in docs/perf/chat-tab.md
+  # point at it (llm_provider=openai, llm_base_url=http://mock-llm:8000/v1), so
+  # the load test measures the chat tab and not a provider's queue.
+  mock-llm:
+    image: python:3.13-alpine
+    command: python /app/mock-llm.py
+    environment:
+      MOCK_LLM_TOKEN_MS: "15"
+    volumes:
+      - ../scripts/perf/mock-llm.py:/app/mock-llm.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Local Git-host archive mirror. The skill catalog's Git import asks a host
+  # for {host}/{owner}/{repo}/archive/{ref}.tar.gz; the API's
+  # SKILL_IMPORT_ARCHIVE_MIRROR points those requests here, so the import path
+  # (host allowlist, tar reading, root stripping, path filter) runs against
+  # apps/e2e/fixtures/skill-git instead of github.com. Production leaves the
+  # variable unset and reaches the real hosts.
+  mock-git:
+    image: python:3.13-alpine
+    command: python /app/mock-git.py
+    environment:
+      MOCK_GIT_ROOT: /srv/skill-git
+    volumes:
+      - ../scripts/e2e/mock-git.py:/app/mock-git.py:ro
+      - ../apps/e2e/fixtures/skill-git:/srv/skill-git:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  livekit:
+    image: ${LIVEKIT_SERVER_IMAGE:-livekit/livekit-server:v1.9.6}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        cp /etc/livekit/livekit.yaml /tmp/livekit.yaml && sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml && exec /livekit-server --config /tmp/livekit.yaml
+    environment:
+      LIVEKIT_API_KEY: e2e-livekit-key
+      LIVEKIT_KEYS: "e2e-livekit-key: e2e-livekit-secret-not-for-production"
+      REDIS_HOST: valkey:6379
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-60000:50000-60000/udp"
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    depends_on:
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7880/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  livekit-egress:
+    image: ${LIVEKIT_EGRESS_IMAGE:-livekit/egress:v1.15.0}
+    environment:
+      LIVEKIT_API_KEY: e2e-livekit-key
+      LIVEKIT_API_SECRET: e2e-livekit-secret-not-for-production
+      LIVEKIT_WS_URL: ws://livekit:7880
+      EGRESS_CONFIG_BODY: |
+        insecure: true
+        ws_url: ws://livekit:7880
+        redis:
+          address: valkey:6379
+        health_port: 8080
+        logging:
+          level: info
+    depends_on:
+      livekit:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
   api:
     image: paca-api:e2e
     build:
@@ -71,6 +171,18 @@ services:
       KB_APP_DSN: postgres://kb_app:e2e-kb-app-password@kb:5432/paca_kb?sslmode=disable
       KB_READER_DSN: postgres://kb_reader:e2e-kb-reader-password@kb:5432/paca_kb?sslmode=disable
       REDIS_URL: redis://valkey:6379/0
+      MEETINGS_ENABLED: "true"
+      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_PUBLIC_URL: ws://localhost/livekit
+      LIVEKIT_API_KEY: e2e-livekit-key
+      LIVEKIT_API_SECRET: e2e-livekit-secret-not-for-production
+      MEETING_STT_BASE_URL: http://mock-stt:8000/v1
+      MEETING_STT_API_KEY: e2e-stt-key
+      MEETING_STT_MODEL: whisper-1
+      MEETING_AUDIO_RETENTION: 720h
+      MEETING_MAX_DURATION_MINUTES: 480
+      MEETING_STT_MAX_UPLOAD_BYTES: 24MiB
+      MEETING_TOKEN_TTL: 10m
       JWT_SECRET: e2e-jwt-secret-not-for-production
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 168h
@@ -108,14 +220,24 @@ services:
       PLUGINS_FRONTEND_DIR: /plugins-frontend
       PLUGINS_MCP_DIR: /plugins-mcp
       PLUGINS_SKILLS_DIR: /plugins-skills
+      # Skill catalog: serve Git archives from the e2e mirror (mock-git)
+      # instead of github.com. Unset in dev and prod, where imports reach the
+      # real hosts; see skillpkg.NewMirrorFetcher.
+      SKILL_IMPORT_ARCHIVE_MIRROR: http://mock-git:8080
     depends_on:
       postgres:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      livekit:
+        condition: service_healthy
+      mock-stt:
+        condition: service_healthy
       rustfs:
         condition: service_healthy
       kb:
+        condition: service_healthy
+      mock-git:
         condition: service_healthy
     volumes:
       # Backend plugin store — WASM binaries and SQL migrations only.
@@ -218,6 +340,8 @@ services:
         condition: service_healthy
       realtime:
         condition: service_healthy
+      livekit:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO/dev/null -T 3 --tries=1 http://127.0.0.1/api/healthz || exit 1"]
       interval: 5s
@@ -287,8 +411,16 @@ services:
       CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES: "3"
       AGENT_RUNNER_ALLOWED_AGENT_IDS: "*"
       LOG_LEVEL: info
+      # A chat-type turn spawns the Paca MCP server as a local subprocess. The
+      # image installs @paca-ai/paca-mcp from npm, which lags behind this tree
+      # (no sql_*/memory/rag tools yet), so e2e runs the checkout mounted
+      # below instead — the same build tests/docs/mcp-edit-doc.spec.ts loads.
+      # Build it before starting the stack, as e2e-tests.yml already does:
+      #   cd apps/mcp && bun install --frozen-lockfile && bun run build
+      PACA_MCP_DEV_SOURCE_DIR: /srv/apps-mcp
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - ../apps/mcp:/srv/apps-mcp:ro
     depends_on:
       postgres:
         condition: service_healthy

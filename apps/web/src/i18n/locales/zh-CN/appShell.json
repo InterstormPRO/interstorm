@@ -23,6 +23,7 @@
 		"plugins": "插件",
 		"allProjects": "所有项目",
 		"project": "项目",
+		"meetings": "会议",
 		"agents": "智能体",
 		"environments": "环境",
 		"conversations": "对话",
@@ -80,7 +81,8 @@
 			"mentioned": "{{actor}} 在 #{{taskNumber}} — {{taskTitle}} 中提到了您",
 			"question": "{{actor}} 在 {{title}} 中向你提问",
 			"mentionedInDoc": "{{actor}} 在文档 {{title}} 中提到了你",
-			"automation": "自动化：{{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "自动化：{{message}}（#{{taskNumber}} — {{taskTitle}}）",
+			"meetingInvite": "{{actor}} 邀请你参加会议"
 		},
 		"untitledConversation": "未命名对话",
 		"globalChat": "全局聊天",

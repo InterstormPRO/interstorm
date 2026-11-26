@@ -7,6 +7,7 @@ import {
 import { ChevronDown, Copy, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { sandboxUnavailableHintKey } from "@/components/projects/agents/code-interpreter";
 import {
 	getImportanceBucket,
 	IMPORTANCE_BUCKET_VALUES,
@@ -43,6 +44,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useTaskPickerSearch } from "@/hooks/use-task-picker-search";
+import { useAgentDirectory } from "@/lib/agent-directory";
 import {
 	ACTION_TYPES,
 	type ActionConfig,
@@ -2685,6 +2687,22 @@ function ActionConfigForm({
 	// left untouched on the task; only enabled fields are sent.
 	const isCreate = type === "create_task";
 	const [memberId, setMemberId] = useState(config.member_id ?? "");
+	const [codeInterpreter, setCodeInterpreter] = useState(
+		config.code_interpreter ?? false,
+	);
+	// Same rule as the chat composer's sandbox pill: only a chat agent without
+	// a static default environment runs in a disposable sandbox, so only it
+	// can escalate into one. The switch itself stays visible either way — a
+	// disabled switch with the reason under it beats a control that silently
+	// disappears when the agent changes.
+	const getMember = useMemberDirectory(projectId);
+	const getAgent = useAgentDirectory(projectId);
+	const pickedAgent = getAgent(getMember(memberId || null)?.agent_id);
+	const sandboxOffered =
+		pickedAgent?.agent_type === "chat" && !pickedAgent.default_environment_id;
+	useEffect(() => {
+		if (!sandboxOffered) setCodeInterpreter(false);
+	}, [sandboxOffered]);
 	const [rows, setRows] = useState<ParsedFieldConfig>(() =>
 		parseFieldConfig(config.update ?? config.create, isCreate),
 	);
@@ -2778,11 +2796,36 @@ function ActionConfigForm({
 						canEdit={canEdit}
 					/>
 				</div>
+				<div className="space-y-1.5">
+					<div className="flex items-center justify-between gap-2">
+						<Label htmlFor="automation-code-interpreter">
+							{t("automation.nodeConfig.action.sandboxLabel")}
+						</Label>
+						<Switch
+							id="automation-code-interpreter"
+							checked={codeInterpreter}
+							onCheckedChange={setCodeInterpreter}
+							disabled={!canEdit || !sandboxOffered}
+						/>
+					</div>
+					<p className="text-xs text-muted-foreground">
+						{sandboxOffered
+							? t("automation.nodeConfig.action.sandboxHint")
+							: t(sandboxUnavailableHintKey(pickedAgent))}
+					</p>
+				</div>
 				{canEdit && (
 					<SaveButton
 						saving={saving}
 						disabled={!memberId}
-						onClick={() => onSave({ member_id: memberId, message, target })}
+						onClick={() =>
+							onSave({
+								member_id: memberId,
+								message,
+								target,
+								code_interpreter: sandboxOffered && codeInterpreter,
+							})
+						}
 					/>
 				)}
 			</div>

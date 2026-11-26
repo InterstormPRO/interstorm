@@ -6,8 +6,14 @@ import { PacaAPIError } from "../../api/doc-client.js";
 import { handleFilesystemDocTool } from "../../tools/filesystem-doc-tools.js";
 import {
 	blocknoteToMarkdown,
+	convertersReady,
 	markdownToBlocknote,
 } from "../../utils/converters.js";
+
+// This file converts fixtures as its describes are built (docOf at line 155
+// and friends), which runs before any beforeAll — the editor loads in the
+// background now, so wait for it here.
+await convertersReady();
 
 const PLAN_MD = [
 	"# Plan",

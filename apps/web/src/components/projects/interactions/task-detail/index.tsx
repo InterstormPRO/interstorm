@@ -4,10 +4,16 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { useNavigate } from "@tanstack/react-router";
-import { AlertCircle } from "lucide-react";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { AlertCircle, Video } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { MeetingCreateDialog } from "@/components/projects/meetings/meeting-create-dialog";
+import {
+	MeetingStatusBadge,
+	TranscriptionStatusBadge,
+} from "@/components/projects/meetings/meeting-status-badge";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	createTask,
 	epicTasksInfiniteQueryOptions,
@@ -15,6 +21,10 @@ import {
 	taskQueryOptions,
 	updateTask,
 } from "@/lib/interaction-api";
+import {
+	meetingCapabilitiesQueryOptions,
+	meetingsInfiniteQueryOptions,
+} from "@/lib/meeting-api";
 import { useMemberDirectory } from "@/lib/member-directory";
 import { ExtensionPoint } from "@/lib/plugins/extension-point";
 import {
@@ -65,8 +75,21 @@ export function TaskDetailModal({
 	canEdit = true,
 }: TaskDetailModalProps) {
 	const { t } = useTranslation("projects");
+	const { t: tMeetings } = useTranslation("meetings");
 	const qc = useQueryClient();
 	const navigate = useNavigate();
+	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
+	const [meetingCreateOpen, setMeetingCreateOpen] = useState(false);
+	const meetingCapabilities = useQuery({
+		...meetingCapabilitiesQueryOptions(projectId ?? ""),
+		enabled:
+			!!projectId &&
+			(open || mode === "page") &&
+			hasProjectPermission("projects:read"),
+	});
+	const canCreateMeeting =
+		meetingCapabilities.data?.enabled === true &&
+		meetingCapabilities.data.can_write === true;
 
 	// Fetch project to get task ID prefix
 	const { data: project } = useQuery({
@@ -83,6 +106,17 @@ export function TaskDetailModal({
 
 	// Use fresh task if available, fall back to prop
 	const task = freshTask ?? taskProp;
+	const taskMeetings = useInfiniteQuery({
+		...meetingsInfiniteQueryOptions(projectId ?? "", "all", task?.id),
+		enabled:
+			!!projectId &&
+			!!task?.id &&
+			(open || mode === "page") &&
+			meetingCapabilities.data?.enabled === true &&
+			hasProjectPermission("projects:read"),
+	});
+	const relatedMeetings =
+		taskMeetings.data?.pages.flatMap((page) => page.items) ?? [];
 
 	// Fetch subtasks
 	const {
@@ -317,6 +351,8 @@ export function TaskDetailModal({
 				projectId={projectId}
 				taskIdPrefix={taskIdPrefix}
 				canDelete={canEdit}
+				canCreateMeeting={canCreateMeeting}
+				onCreateMeeting={() => setMeetingCreateOpen(true)}
 				onClose={() => onOpenChange(false)}
 				onDeleted={() => {
 					if (mode === "page" && projectId) {
@@ -329,6 +365,15 @@ export function TaskDetailModal({
 					}
 				}}
 			/>
+			{projectId && (
+				<MeetingCreateDialog
+					key={task.id}
+					projectId={projectId}
+					sourceTask={task}
+					open={meetingCreateOpen}
+					onOpenChange={setMeetingCreateOpen}
+				/>
+			)}
 
 			{/* ── Body: stacks on mobile, side-by-side on lg+ ── */}
 			<div className="flex flex-col lg:flex-row flex-1 min-w-0 min-h-0 overflow-y-auto lg:overflow-hidden">
@@ -447,6 +492,38 @@ export function TaskDetailModal({
 							taskId={task.id}
 							onUpdate={handleUpdate}
 						/>
+						{projectId && relatedMeetings.length > 0 && (
+							<section className="space-y-3">
+								<h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground/70">
+									<Video className="size-3.5" />
+									{tMeetings("task.title")}
+								</h3>
+								<div className="grid gap-2">
+									{relatedMeetings.map((meeting) => (
+										<Link
+											key={meeting.id}
+											to="/projects/$projectId/meetings/$meetingId"
+											params={{ projectId, meetingId: meeting.id }}
+											className="flex flex-wrap items-center gap-2 rounded-lg border border-border/50 bg-muted/20 p-3 transition-colors hover:bg-muted/40"
+										>
+											<span className="min-w-0 flex-1 truncate text-sm font-medium">
+												{meeting.title}
+											</span>
+											<MeetingStatusBadge status={meeting.status} />
+											<TranscriptionStatusBadge
+												status={meeting.transcription_status}
+											/>
+											{meeting.transcription_status === "ready" && (
+												<span className="text-xs text-muted-foreground">
+													{tMeetings("task.protocolReady")}
+												</span>
+											)}
+										</Link>
+									))}
+								</div>
+							</section>
+						)}
+
 						{/* Child tasks section */}
 						<SubtasksSection
 							projectId={projectId}

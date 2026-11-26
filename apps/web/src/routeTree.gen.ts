@@ -14,6 +14,7 @@ import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as ChangePasswordRouteImport } from './routes/change-password'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as MeetTokenRouteImport } from './routes/meet/$token'
 import { Route as LoginMfaRouteImport } from './routes/login/mfa'
 import { Route as AuthenticatedConversationsRouteImport } from './routes/_authenticated/conversations'
 import { Route as AuthenticatedAccountRouteRouteImport } from './routes/_authenticated/account/route'
@@ -38,6 +39,7 @@ import { Route as AuthenticatedPluginPagesPluginIdSlugRouteImport } from './rout
 import { Route as AuthenticatedGitSetupCallbackRouteImport } from './routes/_authenticated/git/setup/callback'
 import { Route as AuthenticatedProjectsProjectIdTeamIndexRouteImport } from './routes/_authenticated/projects/$projectId/team/index'
 import { Route as AuthenticatedProjectsProjectIdSettingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/settings/index'
+import { Route as AuthenticatedProjectsProjectIdMeetingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/meetings/index'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/index'
 import { Route as AuthenticatedProjectsProjectIdDocsIndexRouteImport } from './routes/_authenticated/projects/$projectId/docs/index'
 import { Route as AuthenticatedProjectsProjectIdConversationsIndexRouteImport } from './routes/_authenticated/projects/$projectId/conversations/index'
@@ -53,9 +55,11 @@ import { Route as AuthenticatedProjectsProjectIdDocsDocIdRouteImport } from './r
 import { Route as AuthenticatedProjectsProjectIdConversationsConversationIdRouteImport } from './routes/_authenticated/projects/$projectId/conversations/$conversationId'
 import { Route as AuthenticatedProjectsProjectIdAutomationAutomationIdRouteImport } from './routes/_authenticated/projects/$projectId/automation/$automationId'
 import { Route as AuthenticatedAdminPluginsPluginIdSlugRouteImport } from './routes/_authenticated/admin/plugins/$pluginId/$slug'
+import { Route as AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/meetings/$meetingId/index'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/index'
 import { Route as AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/agents/$agentId/index'
 import { Route as AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport } from './routes/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
+import { Route as AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRouteImport } from './routes/_authenticated/projects/$projectId/meetings/$meetingId/room'
 import { Route as AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRouteImport } from './routes/_authenticated/projects/$projectId/interactions/sprints/$sprintId'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/terminal'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/connect'
@@ -84,6 +88,11 @@ const AuthenticatedRoute = AuthenticatedRouteImport.update({
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MeetTokenRoute = MeetTokenRouteImport.update({
+  id: '/meet/$token',
+  path: '/meet/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginMfaRoute = LoginMfaRouteImport.update({
@@ -228,6 +237,12 @@ const AuthenticatedProjectsProjectIdSettingsIndexRoute =
     path: '/settings/',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
+const AuthenticatedProjectsProjectIdMeetingsIndexRoute =
+  AuthenticatedProjectsProjectIdMeetingsIndexRouteImport.update({
+    id: '/meetings/',
+    path: '/meetings/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
 const AuthenticatedProjectsProjectIdEnvironmentsIndexRoute =
   AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport.update({
     id: '/environments/',
@@ -318,6 +333,12 @@ const AuthenticatedAdminPluginsPluginIdSlugRoute =
     path: '/admin/plugins/$pluginId/$slug',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute =
+  AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRouteImport.update({
+    id: '/meetings/$meetingId/',
+    path: '/meetings/$meetingId/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
 const AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute =
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRouteImport.update(
     {
@@ -336,6 +357,12 @@ const AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute =
   AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport.update({
     id: '/plugins/$pluginId/$slug',
     path: '/plugins/$pluginId/$slug',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute =
+  AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRouteImport.update({
+    id: '/meetings/$meetingId/room',
+    path: '/meetings/$meetingId/room',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
 const AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute =
@@ -385,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRouteRouteWithChildren
   '/conversations': typeof AuthenticatedConversationsRouteWithChildren
   '/login/mfa': typeof LoginMfaRoute
+  '/meet/$token': typeof MeetTokenRoute
   '/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
   '/account/preferences': typeof AuthenticatedAccountPreferencesRoute
   '/account/security': typeof AuthenticatedAccountSecurityRoute
@@ -419,14 +447,17 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/conversations/': typeof AuthenticatedProjectsProjectIdConversationsIndexRoute
   '/projects/$projectId/docs/': typeof AuthenticatedProjectsProjectIdDocsIndexRoute
   '/projects/$projectId/environments/': typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRoute
+  '/projects/$projectId/meetings/': typeof AuthenticatedProjectsProjectIdMeetingsIndexRoute
   '/projects/$projectId/settings/': typeof AuthenticatedProjectsProjectIdSettingsIndexRoute
   '/projects/$projectId/team/': typeof AuthenticatedProjectsProjectIdTeamIndexRoute
   '/projects/$projectId/environments/$environmentId/connect': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRoute
   '/projects/$projectId/environments/$environmentId/terminal': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute
   '/projects/$projectId/interactions/sprints/$sprintId': typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
+  '/projects/$projectId/meetings/$meetingId/room': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   '/projects/$projectId/plugins/$pluginId/$slug': typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
   '/projects/$projectId/agents/$agentId/': typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   '/projects/$projectId/environments/$environmentId/': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
+  '/projects/$projectId/meetings/$meetingId/': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
   '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute
   '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/comments/$annotationId': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdCommentsAnnotationIdRoute
 }
@@ -436,6 +467,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/set-password': typeof SetPasswordRoute
   '/login/mfa': typeof LoginMfaRoute
+  '/meet/$token': typeof MeetTokenRoute
   '/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
   '/account/preferences': typeof AuthenticatedAccountPreferencesRoute
   '/account/security': typeof AuthenticatedAccountSecurityRoute
@@ -468,14 +500,17 @@ export interface FileRoutesByTo {
   '/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsIndexRoute
   '/projects/$projectId/docs': typeof AuthenticatedProjectsProjectIdDocsIndexRoute
   '/projects/$projectId/environments': typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRoute
+  '/projects/$projectId/meetings': typeof AuthenticatedProjectsProjectIdMeetingsIndexRoute
   '/projects/$projectId/settings': typeof AuthenticatedProjectsProjectIdSettingsIndexRoute
   '/projects/$projectId/team': typeof AuthenticatedProjectsProjectIdTeamIndexRoute
   '/projects/$projectId/environments/$environmentId/connect': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRoute
   '/projects/$projectId/environments/$environmentId/terminal': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute
   '/projects/$projectId/interactions/sprints/$sprintId': typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
+  '/projects/$projectId/meetings/$meetingId/room': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   '/projects/$projectId/plugins/$pluginId/$slug': typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
   '/projects/$projectId/agents/$agentId': typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   '/projects/$projectId/environments/$environmentId': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
+  '/projects/$projectId/meetings/$meetingId': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
   '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute
   '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/comments/$annotationId': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdCommentsAnnotationIdRoute
 }
@@ -489,6 +524,7 @@ export interface FileRoutesById {
   '/_authenticated/account': typeof AuthenticatedAccountRouteRouteWithChildren
   '/_authenticated/conversations': typeof AuthenticatedConversationsRouteWithChildren
   '/login/mfa': typeof LoginMfaRoute
+  '/meet/$token': typeof MeetTokenRoute
   '/_authenticated/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
   '/_authenticated/account/preferences': typeof AuthenticatedAccountPreferencesRoute
   '/_authenticated/account/security': typeof AuthenticatedAccountSecurityRoute
@@ -523,14 +559,17 @@ export interface FileRoutesById {
   '/_authenticated/projects/$projectId/conversations/': typeof AuthenticatedProjectsProjectIdConversationsIndexRoute
   '/_authenticated/projects/$projectId/docs/': typeof AuthenticatedProjectsProjectIdDocsIndexRoute
   '/_authenticated/projects/$projectId/environments/': typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRoute
+  '/_authenticated/projects/$projectId/meetings/': typeof AuthenticatedProjectsProjectIdMeetingsIndexRoute
   '/_authenticated/projects/$projectId/settings/': typeof AuthenticatedProjectsProjectIdSettingsIndexRoute
   '/_authenticated/projects/$projectId/team/': typeof AuthenticatedProjectsProjectIdTeamIndexRoute
   '/_authenticated/projects/$projectId/environments/$environmentId/connect': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRoute
   '/_authenticated/projects/$projectId/environments/$environmentId/terminal': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute
   '/_authenticated/projects/$projectId/interactions/sprints/$sprintId': typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
+  '/_authenticated/projects/$projectId/meetings/$meetingId/room': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   '/_authenticated/projects/$projectId/plugins/$pluginId/$slug': typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
   '/_authenticated/projects/$projectId/agents/$agentId/': typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   '/_authenticated/projects/$projectId/environments/$environmentId/': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
+  '/_authenticated/projects/$projectId/meetings/$meetingId/': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
   '/_authenticated/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute
   '/_authenticated/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/comments/$annotationId': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdCommentsAnnotationIdRoute
 }
@@ -544,6 +583,7 @@ export interface FileRouteTypes {
     | '/account'
     | '/conversations'
     | '/login/mfa'
+    | '/meet/$token'
     | '/account/api-keys'
     | '/account/preferences'
     | '/account/security'
@@ -578,14 +618,17 @@ export interface FileRouteTypes {
     | '/projects/$projectId/conversations/'
     | '/projects/$projectId/docs/'
     | '/projects/$projectId/environments/'
+    | '/projects/$projectId/meetings/'
     | '/projects/$projectId/settings/'
     | '/projects/$projectId/team/'
     | '/projects/$projectId/environments/$environmentId/connect'
     | '/projects/$projectId/environments/$environmentId/terminal'
     | '/projects/$projectId/interactions/sprints/$sprintId'
+    | '/projects/$projectId/meetings/$meetingId/room'
     | '/projects/$projectId/plugins/$pluginId/$slug'
     | '/projects/$projectId/agents/$agentId/'
     | '/projects/$projectId/environments/$environmentId/'
+    | '/projects/$projectId/meetings/$meetingId/'
     | '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/'
     | '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/comments/$annotationId'
   fileRoutesByTo: FileRoutesByTo
@@ -595,6 +638,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/set-password'
     | '/login/mfa'
+    | '/meet/$token'
     | '/account/api-keys'
     | '/account/preferences'
     | '/account/security'
@@ -627,14 +671,17 @@ export interface FileRouteTypes {
     | '/projects/$projectId/conversations'
     | '/projects/$projectId/docs'
     | '/projects/$projectId/environments'
+    | '/projects/$projectId/meetings'
     | '/projects/$projectId/settings'
     | '/projects/$projectId/team'
     | '/projects/$projectId/environments/$environmentId/connect'
     | '/projects/$projectId/environments/$environmentId/terminal'
     | '/projects/$projectId/interactions/sprints/$sprintId'
+    | '/projects/$projectId/meetings/$meetingId/room'
     | '/projects/$projectId/plugins/$pluginId/$slug'
     | '/projects/$projectId/agents/$agentId'
     | '/projects/$projectId/environments/$environmentId'
+    | '/projects/$projectId/meetings/$meetingId'
     | '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId'
     | '/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/comments/$annotationId'
   id:
@@ -647,6 +694,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account'
     | '/_authenticated/conversations'
     | '/login/mfa'
+    | '/meet/$token'
     | '/_authenticated/account/api-keys'
     | '/_authenticated/account/preferences'
     | '/_authenticated/account/security'
@@ -681,14 +729,17 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$projectId/conversations/'
     | '/_authenticated/projects/$projectId/docs/'
     | '/_authenticated/projects/$projectId/environments/'
+    | '/_authenticated/projects/$projectId/meetings/'
     | '/_authenticated/projects/$projectId/settings/'
     | '/_authenticated/projects/$projectId/team/'
     | '/_authenticated/projects/$projectId/environments/$environmentId/connect'
     | '/_authenticated/projects/$projectId/environments/$environmentId/terminal'
     | '/_authenticated/projects/$projectId/interactions/sprints/$sprintId'
+    | '/_authenticated/projects/$projectId/meetings/$meetingId/room'
     | '/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
     | '/_authenticated/projects/$projectId/agents/$agentId/'
     | '/_authenticated/projects/$projectId/environments/$environmentId/'
+    | '/_authenticated/projects/$projectId/meetings/$meetingId/'
     | '/_authenticated/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/'
     | '/_authenticated/projects/$projectId/environments/$environmentId/port-forwards/$portForwardId/comments/$annotationId'
   fileRoutesById: FileRoutesById
@@ -700,6 +751,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   SetPasswordRoute: typeof SetPasswordRoute
   LoginMfaRoute: typeof LoginMfaRoute
+  MeetTokenRoute: typeof MeetTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -737,6 +789,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/meet/$token': {
+      id: '/meet/$token'
+      path: '/meet/$token'
+      fullPath: '/meet/$token'
+      preLoaderRoute: typeof MeetTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login/mfa': {
@@ -907,6 +966,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdSettingsIndexRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
+    '/_authenticated/projects/$projectId/meetings/': {
+      id: '/_authenticated/projects/$projectId/meetings/'
+      path: '/meetings'
+      fullPath: '/projects/$projectId/meetings/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdMeetingsIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
     '/_authenticated/projects/$projectId/environments/': {
       id: '/_authenticated/projects/$projectId/environments/'
       path: '/environments'
@@ -1012,6 +1078,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPluginsPluginIdSlugRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/projects/$projectId/meetings/$meetingId/': {
+      id: '/_authenticated/projects/$projectId/meetings/$meetingId/'
+      path: '/meetings/$meetingId'
+      fullPath: '/projects/$projectId/meetings/$meetingId/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
     '/_authenticated/projects/$projectId/environments/$environmentId/': {
       id: '/_authenticated/projects/$projectId/environments/$environmentId/'
       path: '/environments/$environmentId'
@@ -1031,6 +1104,13 @@ declare module '@tanstack/react-router' {
       path: '/plugins/$pluginId/$slug'
       fullPath: '/projects/$projectId/plugins/$pluginId/$slug'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/meetings/$meetingId/room': {
+      id: '/_authenticated/projects/$projectId/meetings/$meetingId/room'
+      path: '/meetings/$meetingId/room'
+      fullPath: '/projects/$projectId/meetings/$meetingId/room'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
     '/_authenticated/projects/$projectId/interactions/sprints/$sprintId': {
@@ -1139,14 +1219,17 @@ interface AuthenticatedProjectsProjectIdRouteChildren {
   AuthenticatedProjectsProjectIdAutomationIndexRoute: typeof AuthenticatedProjectsProjectIdAutomationIndexRoute
   AuthenticatedProjectsProjectIdDocsIndexRoute: typeof AuthenticatedProjectsProjectIdDocsIndexRoute
   AuthenticatedProjectsProjectIdEnvironmentsIndexRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRoute
+  AuthenticatedProjectsProjectIdMeetingsIndexRoute: typeof AuthenticatedProjectsProjectIdMeetingsIndexRoute
   AuthenticatedProjectsProjectIdSettingsIndexRoute: typeof AuthenticatedProjectsProjectIdSettingsIndexRoute
   AuthenticatedProjectsProjectIdTeamIndexRoute: typeof AuthenticatedProjectsProjectIdTeamIndexRoute
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdConnectRoute
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute
   AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute: typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
+  AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute: typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute: typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
   AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute: typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
+  AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute: typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdCommentsAnnotationIdRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdCommentsAnnotationIdRoute
 }
@@ -1177,6 +1260,8 @@ const AuthenticatedProjectsProjectIdRouteChildren: AuthenticatedProjectsProjectI
       AuthenticatedProjectsProjectIdDocsIndexRoute,
     AuthenticatedProjectsProjectIdEnvironmentsIndexRoute:
       AuthenticatedProjectsProjectIdEnvironmentsIndexRoute,
+    AuthenticatedProjectsProjectIdMeetingsIndexRoute:
+      AuthenticatedProjectsProjectIdMeetingsIndexRoute,
     AuthenticatedProjectsProjectIdSettingsIndexRoute:
       AuthenticatedProjectsProjectIdSettingsIndexRoute,
     AuthenticatedProjectsProjectIdTeamIndexRoute:
@@ -1187,12 +1272,16 @@ const AuthenticatedProjectsProjectIdRouteChildren: AuthenticatedProjectsProjectI
       AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdTerminalRoute,
     AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute:
       AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute,
+    AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute:
+      AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute,
     AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute:
       AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute,
     AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute:
       AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute,
     AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute:
       AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute,
+    AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute:
+      AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute,
     AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute:
       AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdIndexRoute,
     AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdPortForwardsPortForwardIdCommentsAnnotationIdRoute:
@@ -1260,6 +1349,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   SetPasswordRoute: SetPasswordRoute,
   LoginMfaRoute: LoginMfaRoute,
+  MeetTokenRoute: MeetTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

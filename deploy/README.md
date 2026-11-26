@@ -474,6 +474,67 @@ docker compose --env-file .env up -d
 
 Database migrations run automatically on API startup — no manual steps are required.
 
+#### The knowledge-base database on upgrade
+
+The knowledge base is a **second** PostgreSQL database (the *With an external
+knowledge base* block above), so an upgrade has to bring its roles and
+extensions along too. Both
+`install.sh` and `upgrade.sh` do that, and end with a **Verifying databases**
+step that reports, per database: reachable, roles present, `vector` installed.
+On a failure the message names the exact command to run.
+
+The reason it is not "just run migrations": `kb_app`/`kb_reader` and the
+`vector`/`pg_trgm` extensions need superuser rights the API does not have, and
+the postgres image only runs `kb/init-kb-db.sh` on the **first** boot of an
+empty volume. An installation whose volume already existed therefore never
+got them. `upgrade.sh` downloads a fresh `kb/init-kb-db.sh` and re-applies it
+— the script is idempotent (`CREATE` only when missing, `ALTER ROLE`
+otherwise) — which is also how a changed `KB_APP_PASSWORD`/
+`KB_READER_PASSWORD` reaches the roles. To do it by hand:
+
+```bash
+cd /path/to/your/paca/install
+docker compose --env-file .env exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh
+```
+
+On Helm, the same script runs as the `paca-kb-init` Job on every
+install/upgrade (`knowledgeBase.initJob.enabled`, on by default);
+`kubectl logs -l app.kubernetes.io/component=kb` shows its output if a release
+hangs on it.
+
+**Changing the embedding dimension.** `kb_chunks.embedding` is
+`vector(N)`, where `N` comes from the configured embedding model
+(`embedding_settings.dimension`). PostgreSQL cannot widen or narrow a vector
+column that already holds vectors, and similarity scores across two widths are
+meaningless — so the API refuses to start instead of silently mixing them
+(`kb_chunks.embedding is vector(768) but the configured embedding provider
+produces vector(1024)`). Switching models means re-ingesting, not migrating:
+
+```bash
+# 1. Nothing may write while the schema is rebuilt.
+docker compose --env-file .env stop api
+
+# 2. Drop the knowledge-base schema (chunks, documents, kb_meta) and let the
+#    API's own kb migrations recreate it at the new width on the next start.
+docker compose --env-file .env exec kb psql -U kb_app -d paca_kb \
+  -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+
+# 3. Dropping the schema also dropped the extensions; recreate them (and the
+#    roles, which are untouched but harmless to re-assert).
+docker compose --env-file .env exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh
+
+# 4. Start the API again; migrations run at the new dimension.
+docker compose --env-file .env up -d api
+```
+
+Then re-ingest: the document *rows* are gone, but the uploaded files are still
+in object storage, so reprocess each document from the KB tab (the document
+row's **Reprocess** action, `POST /projects/{id}/knowledge-bases/{kbId}/documents/{docId}/reprocess`)
+or upload them again. Chunks that exist without an embedding stay findable
+through the ILIKE fallback in the meantime. With an external pgvector database,
+run the same `DROP SCHEMA`/init-script steps against it with its own superuser
+and re-run `upgrade.sh` to verify.
+
 ---
 
 ### Upgrading from an earlier installation

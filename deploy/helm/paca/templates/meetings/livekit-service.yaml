@@ -1,0 +1,21 @@
+{{- if .Values.meetings.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "paca.fullname" . }}-livekit
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" . "component" "livekit") | nindent 4 }}
+spec:
+  selector:
+    {{- include "paca.selectorLabels" (dict "root" . "component" "livekit") | nindent 4 }}
+  ports:
+    - name: http
+      port: 7880
+      targetPort: http
+      protocol: TCP
+    - name: rtc-tcp
+      port: 7881
+      targetPort: rtc-tcp
+      protocol: TCP
+{{- end }}

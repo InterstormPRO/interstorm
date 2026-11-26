@@ -17,18 +17,20 @@ import { Switch } from "@/components/ui/switch";
 export function MeetingJoinForm({
 	recordingActive,
 	guest,
+	defaultName,
 	pending,
 	error,
 	onJoin,
 }: {
 	recordingActive: boolean;
 	guest?: boolean;
+	defaultName?: string;
 	pending: boolean;
 	error?: string | null;
 	onJoin: (displayName: string, consent: boolean) => void;
 }) {
 	const { t } = useTranslation("meetings");
-	const [displayName, setDisplayName] = useState("");
+	const [displayName, setDisplayName] = useState(defaultName ?? "");
 	const [consent, setConsent] = useState(false);
 	const [preview, setPreview] = useState<MediaStream | null>(null);
 	const [previewPending, setPreviewPending] = useState(false);
@@ -45,14 +47,18 @@ export function MeetingJoinForm({
 
 	useEffect(
 		() => () => {
-			preview?.getTracks().forEach((track) => track.stop());
+			preview?.getTracks().forEach((track) => {
+				track.stop();
+			});
 		},
 		[preview],
 	);
 
 	function stopPreview() {
 		setPreview((current) => {
-			current?.getTracks().forEach((track) => track.stop());
+			current?.getTracks().forEach((track) => {
+				track.stop();
+			});
 			return null;
 		});
 		setMicEnabled(false);
@@ -73,9 +79,7 @@ export function MeetingJoinForm({
 			setCameraEnabled(true);
 		} catch (cause) {
 			setPreviewError(
-				cause instanceof Error
-					? cause.message
-					: t("join.previewUnavailable"),
+				cause instanceof Error ? cause.message : t("join.previewUnavailable"),
 			);
 		} finally {
 			setPreviewPending(false);
@@ -152,19 +156,33 @@ export function MeetingJoinForm({
 								type="button"
 								size="icon"
 								variant={micEnabled ? "secondary" : "destructive"}
-								aria-label={t(micEnabled ? "join.mutePreview" : "join.unmutePreview")}
+								aria-label={t(
+									micEnabled ? "join.mutePreview" : "join.unmutePreview",
+								)}
 								onClick={() => toggleTrack("audio")}
 							>
-								{micEnabled ? <Mic className="size-4" /> : <MicOff className="size-4" />}
+								{micEnabled ? (
+									<Mic className="size-4" />
+								) : (
+									<MicOff className="size-4" />
+								)}
 							</Button>
 							<Button
 								type="button"
 								size="icon"
 								variant={cameraEnabled ? "secondary" : "destructive"}
-								aria-label={t(cameraEnabled ? "join.cameraOffPreview" : "join.cameraOnPreview")}
+								aria-label={t(
+									cameraEnabled
+										? "join.cameraOffPreview"
+										: "join.cameraOnPreview",
+								)}
 								onClick={() => toggleTrack("video")}
 							>
-								{cameraEnabled ? <Camera className="size-4" /> : <CameraOff className="size-4" />}
+								{cameraEnabled ? (
+									<Camera className="size-4" />
+								) : (
+									<CameraOff className="size-4" />
+								)}
 							</Button>
 						</div>
 					)}
@@ -186,7 +204,11 @@ export function MeetingJoinForm({
 						</p>
 					</div>
 				</div>
-				<Switch checked={consent} onCheckedChange={setConsent} />
+				<Switch
+					checked={consent}
+					onCheckedChange={setConsent}
+					aria-label={t("join.consent")}
+				/>
 			</div>
 			{recordingActive && !consent ? (
 				<p className="text-xs text-destructive">{t("join.consentRequired")}</p>
@@ -198,7 +220,11 @@ export function MeetingJoinForm({
 					pending || !displayName.trim() || (recordingActive && !consent)
 				}
 			>
-				{pending ? <Spinner className="size-4" /> : <Video className="size-4" />}
+				{pending ? (
+					<Spinner className="size-4" />
+				) : (
+					<Video className="size-4" />
+				)}
 				{t("join.submit")}
 			</Button>
 		</form>

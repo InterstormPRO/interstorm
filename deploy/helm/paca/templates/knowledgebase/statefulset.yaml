@@ -1,0 +1,101 @@
+{{- if .Values.knowledgeBase.enabled }}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ include "paca.fullname" . }}-kb
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" . "component" "kb") | nindent 4 }}
+spec:
+  serviceName: {{ include "paca.fullname" . }}-kb
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "paca.selectorLabels" (dict "root" . "component" "kb") | nindent 6 }}
+  template:
+    metadata:
+      # The initdb script is checked into a ConfigMap, so changing it does not
+      # otherwise roll the pod; naming the checksum here does, the same way
+      # the api Deployment rolls on a values change.
+      annotations:
+        checksum/kb-init: {{ include (print $.Template.BasePath "/knowledgebase/init-configmap.yaml") . | sha256sum }}
+      labels:
+        {{- include "paca.componentLabels" (dict "root" . "component" "kb") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: postgres
+          image: "{{ .Values.knowledgeBase.image.repository }}:{{ .Values.knowledgeBase.image.tag }}"
+          ports:
+            - containerPort: 5432
+              name: postgres
+          env:
+            - name: POSTGRES_DB
+              value: {{ .Values.knowledgeBase.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.knowledgeBase.username | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_POSTGRES_PASSWORD
+            # Read by the initdb script mounted below, on a first boot only.
+            - name: KB_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_APP_PASSWORD
+            - name: KB_READER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_READER_PASSWORD
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.knowledgeBase.username | quote }}, "-d", {{ .Values.knowledgeBase.database | quote }}]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            # A first boot runs the initdb script before the real server
+            # accepts connections, which takes longer than postgres's own
+            # defaults budget for; without this the pod flaps through a
+            # restart and the script runs a second time.
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", {{ .Values.knowledgeBase.username | quote }}, "-d", {{ .Values.knowledgeBase.database | quote }}]
+            initialDelaySeconds: 60
+            periodSeconds: 20
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: init
+              mountPath: /docker-entrypoint-initdb.d/10-kb-roles.sh
+              subPath: 10-kb-roles.sh
+          resources:
+            {{- toYaml .Values.knowledgeBase.resources | nindent 12 }}
+      volumes:
+        - name: init
+          configMap:
+            name: {{ include "paca.fullname" . }}-kb-init
+            defaultMode: 0555
+        {{- if not .Values.knowledgeBase.persistence.enabled }}
+        - name: data
+          emptyDir: {}
+        {{- end }}
+  {{- if .Values.knowledgeBase.persistence.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.knowledgeBase.persistence.storageClassName }}
+        storageClassName: {{ .Values.knowledgeBase.persistence.storageClassName | quote }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.knowledgeBase.persistence.size }}
+  {{- end }}
+{{- end }}

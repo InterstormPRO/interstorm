@@ -25,6 +25,7 @@ import (
 	"github.com/Paca-AI/api/internal/platform/logger"
 	"github.com/Paca-AI/api/internal/platform/messaging"
 	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/Paca-AI/api/internal/platform/officeconvert"
 	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
 	"github.com/Paca-AI/api/internal/platform/secret"
 	"github.com/Paca-AI/api/internal/platform/stt"
@@ -44,11 +45,13 @@ import (
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	gitsvc "github.com/Paca-AI/api/internal/service/git"
 	knowledgesvc "github.com/Paca-AI/api/internal/service/knowledge"
+	llmcatalogsvc "github.com/Paca-AI/api/internal/service/llmcatalog"
 	meetingsvc "github.com/Paca-AI/api/internal/service/meeting"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
 	onecsvc "github.com/Paca-AI/api/internal/service/onec"
 	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
+	previewsvc "github.com/Paca-AI/api/internal/service/preview"
 	projectsvc "github.com/Paca-AI/api/internal/service/project"
 	"github.com/Paca-AI/api/internal/service/rag"
 	rolesvc "github.com/Paca-AI/api/internal/service/role"
@@ -161,6 +164,7 @@ func New(cfg *config.Config) (*App, error) {
 	refreshStore := redisRepo.NewRefreshTokenStore(redisClient)
 	pluginRepo := pgRepo.NewPluginRepository(db)
 	settingsRepo := pgRepo.NewSettingsRepository(db)
+	llmCatalogRepo := pgRepo.NewLLMCatalogRepository(db)
 	passwordSetTokenRepo := pgRepo.NewPasswordSetTokenRepository(db)
 	rawAutomationRepo := pgRepo.NewAutomationRepository(db)
 	// Wraps rawAutomationRepo with a cache for graph reads, invalidated on
@@ -245,6 +249,10 @@ func New(cfg *config.Config) (*App, error) {
 	// service itself carries no authorization for them.
 	triggerGate := triggergate.New(agentService, authorizer, projectRepo, httpmw.AgentRepoLookups{Repo: agentRepo})
 	settingsService := settingssvc.New(settingsRepo)
+	llmCatalogService, err := llmcatalogsvc.New(llmCatalogRepo)
+	if err != nil {
+		return nil, fmt.Errorf("bootstrap: llm catalog: %w", err)
+	}
 	// encryptor is reused, verbatim, for every at-rest secret in this
 	// codebase (agent LLM keys, environment secrets, and — see below —
 	// each project's own Jev API key): a nil encryptor (ENCRYPTION_KEY
@@ -410,6 +418,18 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	attachmentService := attachmentsvc.New(attachmentRepo, attachmentsvc.NewTaskOwnerChecker(taskRepo), attachmentsvc.NewDocOwnerChecker(docRepo), storageClient, cfg.Storage.Bucket)
+
+	// Office documents (docx/xlsx/pptx) have no rendering of their own in a
+	// browser; the attachment preview endpoints convert them to PDF with the
+	// LibreOffice binary baked into this image and cache the result in the
+	// attachments bucket, keyed by file id.
+	officeConverter := officeconvert.New(officeconvert.Config{
+		Binary:      cfg.OfficePreview.Binary,
+		Timeout:     cfg.OfficePreview.Timeout,
+		MaxBytes:    cfg.OfficePreview.MaxBytes,
+		Concurrency: cfg.OfficePreview.Concurrency,
+	})
+	previewService := previewsvc.New(storageClient, cfg.Storage.Bucket, officeConverter, log)
 
 	// Meetings remain mounted when disabled so the client can read the
 	// capability endpoint and hide the feature without a build-time flag.
@@ -722,7 +742,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithAnnotationListScoper(authorizer).
 		WithAvatarService(attachmentService).
 		WithMemberRepo(projectRepo)
-	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer).WithAttachmentService(attachmentService)
+	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer).WithAttachmentService(attachmentService).WithPreviewService(previewService)
 	automationHandler := handler.NewAutomationHandler(automationService).WithPluginRuntime(automationNodes).WithAutomationListScoper(authorizer)
 
 	// --- Handlers -----------------------------------------------------------
@@ -787,7 +807,7 @@ func New(cfg *config.Config) (*App, error) {
 			handler.WithSprintDefaultTaskStatuses(taskService),
 		),
 		View:       handler.NewViewHandler(viewService).WithViewListScoper(authorizer),
-		Attachment: handler.NewAttachmentHandler(attachmentService),
+		Attachment: handler.NewAttachmentHandler(attachmentService).WithPreviewService(previewService),
 		Document: handler.NewDocumentHandler(docService, docActivityService).
 			WithDocListScoper(authorizer).
 			WithDocAuthorizer(authorizer).
@@ -810,6 +830,7 @@ func New(cfg *config.Config) (*App, error) {
 		Conversation:       convHandler,
 		Automation:         automationHandler,
 		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService),
+		LLMCatalog:         handler.NewLLMCatalogHandler(llmCatalogService),
 		Embedding:          handler.NewEmbeddingHandler(embeddingService),
 		Rag:                ragHandler,
 		Knowledge:          knowledgeHandler,

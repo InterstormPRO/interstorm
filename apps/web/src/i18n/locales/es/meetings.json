@@ -1,0 +1,236 @@
+{
+	"page": {
+		"title": "Reuniones",
+		"subtitle": "Reúnete con tu equipo y mantén el protocolo junto al trabajo.",
+		"create": "Crear reunión",
+		"duration": "{{minutes}} min",
+		"noPermission": "No tienes permiso para ver las reuniones del proyecto",
+		"noPermissionHint": "Pide a un administrador del proyecto que te conceda acceso.",
+		"disabled": "Las reuniones no están habilitadas en este servidor",
+		"disabledHint": "Un administrador puede habilitarlas en la configuración del servidor.",
+		"loadFailed": "No se pudieron cargar las reuniones. Inténtalo de nuevo."
+	},
+	"filters": {
+		"upcoming": "Próximas",
+		"live": "En curso",
+		"past": "Pasadas",
+		"cancelled": "Canceladas"
+	},
+	"empty": {
+		"upcoming": "No hay reuniones próximas",
+		"live": "No hay reuniones en curso ahora mismo",
+		"past": "Aún no hay reuniones pasadas",
+		"cancelled": "No hay reuniones canceladas"
+	},
+	"common": {
+		"cancel": "Cancelar",
+		"close": "Cerrar",
+		"retry": "Reintentar",
+		"loadMore": "Cargar más"
+	},
+	"fields": {
+		"title": "Título",
+		"titlePlaceholder": "¿De qué trata esta reunión?",
+		"description": "Descripción",
+		"descriptionPlaceholder": "Añade contexto para los participantes",
+		"scheduledAt": "Fecha y hora",
+		"durationMinutes": "Duración (minutos)"
+	},
+	"meetings": {
+		"create": {
+			"title": "Crear reunión",
+			"description": "Inicia una reunión inmediata o prográmala para más tarde.",
+			"fromTask": "Crea una reunión desde la tarea «{{title}}». El protocolo se adjuntará automáticamente a esta tarea.",
+			"schedule": "Programar para más tarde",
+			"scheduleHint": "Desactiva esta opción para crear una reunión inmediata",
+			"submit": "Crear",
+			"failed": "No se pudo crear la reunión. Inténtalo de nuevo."
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "Programada",
+			"live": "En curso",
+			"ended": "Finalizada",
+			"cancelled": "Cancelada"
+		},
+		"recording": {
+			"idle": "Sin grabación",
+			"starting": "Iniciando grabación",
+			"recording": "Grabando",
+			"processing": "Procesando audio",
+			"ready": "Grabación lista",
+			"failed": "Error de grabación",
+			"expired": "Audio caducado"
+		},
+		"transcription": {
+			"pending": "Transcripción pendiente",
+			"processing": "Transcribiendo",
+			"ready": "Transcripción lista",
+			"failed": "Error de transcripción"
+		}
+	},
+	"detail": {
+		"notFound": "Reunión no encontrada",
+		"join": "Unirse a la reunión",
+		"edit": "Editar",
+		"save": "Guardar cambios",
+		"about": "Acerca de esta reunión",
+		"noDescription": "No se añadió una descripción.",
+		"sourceTask": "Tarea de origen",
+		"updateFailed": "No se pudo actualizar la reunión. Inténtalo de nuevo.",
+		"cancelFailed": "No se pudo cancelar la reunión. Inténtalo de nuevo.",
+		"deleteFailed": "No se pudo eliminar la reunión. Inténtalo de nuevo.",
+		"endFailed": "No se pudo finalizar la reunión. Inténtalo de nuevo.",
+		"recordingFailed": "No se pudo cambiar el estado de grabación. Inténtalo de nuevo.",
+		"retryFailed": "No se pudo reintentar la transcripción. Inténtalo de nuevo.",
+		"downloadFailed": "No se pudo preparar la descarga. Inténtalo de nuevo.",
+		"recording": "Grabación de audio",
+		"consentHint": "La grabación solo comienza después de que todos los participantes actuales den su consentimiento explícito.",
+		"startRecording": "Iniciar grabación",
+		"stopRecording": "Detener grabación",
+		"downloadAudio": "Descargar audio",
+		"retryTranscription": "Reintentar transcripción",
+		"attachmentFailed": "No se pudo adjuntar el protocolo a la tarea. Se reintentará automáticamente.",
+		"transcriptionFailed": "La transcripción falló. El audio se conservó y puedes reintentarlo.",
+		"end": "Finalizar reunión",
+		"cancel": "Cancelar reunión",
+		"cancelConfirm": "¿Cancelar esta reunión? Los participantes ya no podrán unirse.",
+		"delete": "Eliminar reunión",
+		"deleteConfirm": "¿Eliminar esta reunión y su protocolo? Los archivos de tareas adjuntos no se eliminarán silenciosamente."
+	},
+	"participants": {
+		"title": "Participantes",
+		"guest": "Invitado",
+		"empty": "Aún no hay participantes"
+	},
+	"invites": {
+		"title": "Invitaciones",
+		"description": "Invita a un miembro del proyecto o crea un enlace protegido para un invitado externo.",
+		"kind": "Tipo de invitado",
+		"member": "Miembro del proyecto",
+		"guest": "Invitado externo",
+		"guestLink": "Enlace compartido",
+		"guestLinkHint": "Cualquier persona con este enlace puede unirse hasta que se agote el límite de conexiones.",
+		"label": "Nombre del enlace (opcional)",
+		"labelPlaceholder": "Por ejemplo: para el contratista",
+		"maxUses": "Límite de conexiones",
+		"selectMember": "Selecciona un miembro del proyecto",
+		"searchMembers": "Buscar miembros",
+		"guestName": "Nombre del invitado",
+		"guestEmail": "Correo del invitado (opcional)",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "No se envía ningún correo automáticamente. Copia el enlace protegido y envíalo tú mismo.",
+		"guestLinkReady": "El enlace protegido está listo. Solo se muestra una vez.",
+		"sharedLinkReady": "Comparte este enlace: admite hasta {{uses}} conexiones.",
+		"sharedLinkFallback": "Enlace compartido",
+		"usage": "{{used}} de {{max}} conexiones usadas",
+		"copyLink": "Copiar enlace de invitado",
+		"copied": "Copiado",
+		"linkShownOnce": "Guarda este enlace de forma segura. El servidor solo conserva su hash.",
+		"create": "Crear invitación",
+		"createFailed": "No se pudo crear la invitación. Inténtalo de nuevo.",
+		"respondFailed": "No se pudo responder a la invitación. Inténtalo de nuevo.",
+		"revokeFailed": "No se pudo revocar la invitación. Inténtalo de nuevo.",
+		"accept": "Aceptar",
+		"decline": "Rechazar",
+		"revoke": "Revocar",
+		"empty": "Aún no hay invitaciones",
+		"status": {
+			"invited": "Invitado",
+			"accepted": "Aceptada",
+			"declined": "Rechazada",
+			"revoked": "Revocada"
+		}
+	},
+	"protocol": {
+		"title": "Transcripción y protocolo",
+		"download": "Descargar protocolo",
+		"save": "Guardar protocolo",
+		"saveFailed": "No se pudo guardar el protocolo. Inténtalo de nuevo.",
+		"downloadFailed": "No se pudo descargar el protocolo. Inténtalo de nuevo.",
+		"tab": "Protocolo",
+		"edit": "Editar",
+		"preview": "Vista previa",
+		"markdownHint": "Edita el protocolo Markdown. Los comentarios y archivos de tareas adjuntos se actualizan al guardar.",
+		"markdown": "Protocolo Markdown",
+		"loadFailed": "No se pudo cargar el protocolo."
+	},
+	"transcript": {
+		"tab": "Transcripción",
+		"loadFailed": "La transcripción aún no está disponible."
+	},
+	"attachments": {
+		"title": "Archivos adjuntos de tareas",
+		"add": "Adjuntar a tarea",
+		"empty": "El protocolo aún no se ha adjuntado a una tarea.",
+		"task": "Tarea {{id}}",
+		"description": "Adjunta el protocolo a otra tarea de este proyecto. Los archivos existentes no se duplican.",
+		"searchTasks": "Buscar tareas",
+		"noTasks": "No hay tareas coincidentes",
+		"alreadyAttached": "Ya adjunto",
+		"attach": "Adjuntar protocolo",
+		"withAudio": "Adjuntar también el audio",
+		"withAudioHint": "El audio es opcional y sigue sujeto al período de conservación.",
+		"failed": "No se pudo adjuntar el protocolo. Inténtalo de nuevo."
+	},
+	"join": {
+		"title": "¿Todo listo para unirte?",
+		"description": "Comprueba la cámara y el micrófono antes de entrar en la reunión.",
+		"guestDescription": "Entrarás como invitado. No recibirás acceso al proyecto ni a sus tareas.",
+		"displayName": "Nombre visible",
+		"displayNamePlaceholder": "¿Cómo deberían verte los demás participantes?",
+		"previewStart": "Activar vista previa",
+		"previewRestart": "Reiniciar vista previa",
+		"previewUnavailable": "La vista previa de cámara y micrófono no está disponible.",
+		"mutePreview": "Silenciar micrófono de la vista previa",
+		"unmutePreview": "Activar micrófono de la vista previa",
+		"cameraOffPreview": "Apagar cámara de la vista previa",
+		"cameraOnPreview": "Encender cámara de la vista previa",
+		"consent": "Acepto la grabación de audio",
+		"consentHint": "Puedes retirar el consentimiento saliendo de la reunión. El organizador inicia la grabación manualmente.",
+		"consentRequiredHint": "La grabación está activa. Debes aceptar antes de recibir el token de la sala.",
+		"consentRequired": "Tu consentimiento es necesario para unirte durante la grabación.",
+		"submit": "Unirse",
+		"failed": "No se pudo unir a la reunión. Inténtalo de nuevo."
+	},
+	"room": {
+		"title": "Sala de reuniones",
+		"back": "Volver a los detalles de la reunión",
+		"recording": "Grabación de audio en curso",
+		"leave": "Salir de la reunión",
+		"mediaError": "Se produjo un error de cámara, micrófono o conexión.",
+		"dismissError": "Descartar",
+		"connection": {
+			"disconnected": "Desconectado",
+			"connecting": "Conectando",
+			"connected": "Conectado",
+			"reconnecting": "Reconectando"
+		}
+	},
+	"guest": {
+		"badge": "Reunión de invitado",
+		"hello": "Hola, {{name}}",
+		"organizer": "Organizador: {{name}}",
+		"isolation": "Este enlace personal solo da acceso a esta reunión. No da acceso al proyecto, las tareas, la transcripción ni el protocolo.",
+		"isolationShared": "Este enlace compartido solo da acceso a esta reunión. No da acceso al proyecto, las tareas, la transcripción ni el protocolo.",
+		"invalidTitle": "Esta invitación no es válida",
+		"invalidDescription": "El enlace puede ser inválido o la reunión ya no está disponible.",
+		"expired": "Esta invitación ha caducado.",
+		"unavailable": "Esta invitación ya no está disponible.",
+		"sharedTitle": "Enlace de invitación compartido",
+		"sharedHint": "Quedan {{uses}} conexiones en este enlace. Los participantes verán tu nombre.",
+		"limitReached": "Este enlace ya no tiene conexiones disponibles. Pide uno nuevo al organizador.",
+		"notStarted": "La reunión aún no ha comenzado",
+		"notStartedHint": "Programada para {{time}}. Puedes entrar ahora y esperar al organizador.",
+		"ended": "Esta reunión ya ha finalizado.",
+		"cancelled": "El organizador canceló esta reunión.",
+		"revoked": "El organizador revocó este enlace.",
+		"declined": "Esta invitación fue rechazada."
+	},
+	"task": {
+		"create": "Crear reunión",
+		"title": "Reuniones relacionadas",
+		"protocolReady": "Protocolo listo"
+	}
+}

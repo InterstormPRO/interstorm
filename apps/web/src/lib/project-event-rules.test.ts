@@ -47,6 +47,10 @@ describe("EVENT_RULES", () => {
 		["project.task_status.updated", {}, "task-schema"],
 		["project.custom_field.deleted", {}, "task-schema"],
 		["project.updated", {}, "project"],
+		["meeting.created", {}, "meeting"],
+		["meeting.recording.status", {}, "meeting"],
+		["meeting.transcript.ready", {}, "meeting"],
+		["meeting.protocol.attached", { task_id: "t" }, "meeting"],
 		["member.added", {}, "member"],
 		["project_agent.updated", {}, "project-agent"],
 		["git.task.updated", { task_id: "t" }, "git"],
@@ -98,6 +102,30 @@ describe("EVENT_RULES", () => {
 		expect(listingsRefreshed("task.link.removed")).toBe(true);
 		expect(listingsRefreshed("task.comment.added")).toBe(false);
 		expect(listingsRefreshed("task.attachment.added")).toBe(false);
+	});
+
+	it("refreshes meeting caches and task artifacts for processing events", () => {
+		const callsFor = (type: string) =>
+			(
+				route(type).queryClient.invalidateQueries as unknown as {
+					mock: { calls: Array<[{ queryKey?: unknown[] }]> };
+				}
+			).mock.calls.map(([options]) => options.queryKey);
+		expect(callsFor("meeting.created")).toContainEqual([
+			"projects",
+			"p",
+			"meetings",
+		]);
+		expect(callsFor("meeting.recording.status")).toContainEqual([
+			"projects",
+			"p",
+			"tasks",
+		]);
+		expect(callsFor("meeting.protocol.attached")).toContainEqual([
+			"projects",
+			"p",
+			"tasks",
+		]);
 	});
 
 	it("falls through to the broad rule when the narrow one has nothing to act on", () => {

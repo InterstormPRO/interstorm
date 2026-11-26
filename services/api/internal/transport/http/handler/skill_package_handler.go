@@ -61,20 +61,41 @@ func (h *SkillPackageHandler) Get(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.SkillPackageDetailFromEntity(pkg))
 }
 
-// Delete handles DELETE /skill-packages/:packageId. Attached agents are
-// detached by the database and keep the manifest text they were configured
-// with.
+// Delete handles DELETE /skill-packages/:packageId.
+//
+// An entry that agents still attach is refused with SKILL_PACKAGE_IN_USE
+// unless the caller passes ?detach=true — the confirmation the catalog shows
+// after counting the usages. With detach, the agents keep the manifest text
+// they were configured with and lose the package's files.
 func (h *SkillPackageHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := parseParamUUID(r, "packageId")
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	if err := h.svc.Delete(r.Context(), id); err != nil {
+	detach := r.URL.Query().Get("detach") == "true"
+	if err := h.svc.Delete(r.Context(), id, detach); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
 	presenter.OK(w, r, map[string]any{"message": "skill package deleted"})
+}
+
+// Refresh handles POST /skill-packages/:packageId/refresh — a re-import from
+// the Git coordinates the entry was created with. The answer carries the
+// entry as it now stands plus the files that appeared, changed or vanished.
+func (h *SkillPackageHandler) Refresh(w http.ResponseWriter, r *http.Request) {
+	id, err := parseParamUUID(r, "packageId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	res, err := h.svc.Refresh(r.Context(), id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SkillPackageRefreshFromResult(res))
 }
 
 // Upload handles POST /skill-packages/upload — a multipart form carrying

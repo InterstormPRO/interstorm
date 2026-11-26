@@ -20,6 +20,13 @@
 # no-op as far as Docker is concerned, so a password change needs
 #   docker compose exec kb psql -U postgres -c "ALTER ROLE kb_app PASSWORD '...'"
 # plus the matching KB_APP_DSN update.
+#
+# Idempotent, and meant to be re-run: install.sh/upgrade.sh execute it again
+# after start-up to cover the case Docker's entrypoint never handles — a data
+# directory that already existed, which is when the roles are missing. The
+# Helm chart carries a copy of this script as a ConfigMap
+# (deploy/helm/paca/templates/knowledgebase/init-configmap.yaml) because Helm
+# cannot read files outside the chart; keep the two identical.
 set -eu
 
 : "${KB_APP_PASSWORD:?KB_APP_PASSWORD is required}"

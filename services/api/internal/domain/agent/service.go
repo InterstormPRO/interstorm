@@ -149,6 +149,11 @@ type ConversationService interface {
 	// is the agent that conversation runs as, not another agent reading a
 	// transcript it has nothing to do with.
 	AuthorizeConversationArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) error
+	// ConversationForArtifacts is the same check as
+	// AuthorizeConversationArtifacts, returning the conversation itself: the
+	// artifact upload path needs its project_id and task_id to link a turn's
+	// files to the task the turn was started from.
+	ConversationForArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) (*AgentConversation, error)
 	ListConversationEvents(ctx context.Context, conversationID uuid.UUID, window ConversationEventWindow) ([]*AgentConversationEvent, int64, error)
 	// StopConversation interrupts (if running) and permanently tears down the
 	// conversation's sandbox. memberID gates ownership (see GetConversation).

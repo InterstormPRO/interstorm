@@ -102,6 +102,9 @@ type MeetingInviteResponse struct {
 	CanRespond  bool                    `json:"can_respond,omitempty"`
 	GuestName   *string                 `json:"guest_name,omitempty"`
 	GuestEmail  *string                 `json:"guest_email,omitempty"`
+	Label       string                  `json:"label,omitempty"`
+	MaxUses     *int                    `json:"max_uses,omitempty"`
+	UsedCount   int                     `json:"used_count,omitempty"`
 	Status      meetingdom.InviteStatus `json:"status"`
 	ExpiresAt   *time.Time              `json:"expires_at,omitempty"`
 	RespondedAt *time.Time              `json:"responded_at,omitempty"`
@@ -113,6 +116,7 @@ func MeetingInviteFromEntity(i *meetingdom.MeetingInvite) MeetingInviteResponse 
 	return MeetingInviteResponse{
 		ID: i.ID, Kind: i.Kind, MemberID: i.MemberID, MemberName: i.MemberName, CanRespond: i.CanRespond,
 		GuestName: i.GuestName, GuestEmail: i.GuestEmail,
+		Label: i.Label, MaxUses: i.MaxUses, UsedCount: i.UsedCount,
 		Status: i.Status, ExpiresAt: i.ExpiresAt, RespondedAt: i.RespondedAt, CreatedAt: i.CreatedAt, Token: i.Token,
 	}
 }
@@ -122,6 +126,8 @@ type CreateMeetingInviteRequest struct {
 	MemberID   *uuid.UUID            `json:"member_id"`
 	GuestName  string                `json:"guest_name"`
 	GuestEmail string                `json:"guest_email"`
+	Label      string                `json:"label"`
+	MaxUses    int                   `json:"max_uses"`
 }
 
 type RespondMeetingInviteRequest struct {
@@ -168,19 +174,24 @@ type MeetingArtifactResponse struct {
 }
 
 type GuestMeetingInviteResponse struct {
-	Title       string     `json:"title"`
-	ScheduledAt time.Time  `json:"scheduled_at"`
-	Duration    int        `json:"duration_minutes"`
-	Organizer   string     `json:"organizer"`
-	GuestName   string     `json:"guest_name"`
-	Status      string     `json:"status"`
-	ExpiresAt   *time.Time `json:"expires_at,omitempty"`
-	Live        bool       `json:"live"`
+	Title           string     `json:"title"`
+	ScheduledAt     time.Time  `json:"scheduled_at"`
+	Duration        int        `json:"duration_minutes"`
+	Organizer       string     `json:"organizer"`
+	GuestName       string     `json:"guest_name"`
+	Status          string     `json:"status"`
+	MeetingStatus   string     `json:"meeting_status"`
+	ExpiresAt       *time.Time `json:"expires_at,omitempty"`
+	Live            bool       `json:"live"`
+	RecordingActive bool       `json:"recording_active"`
+	IsShared        bool       `json:"is_shared"`
+	UsesLeft        *int       `json:"uses_left,omitempty"`
 }
 
 func GuestMeetingInviteFromEntity(v *meetingdom.GuestInviteView) GuestMeetingInviteResponse {
 	return GuestMeetingInviteResponse{
 		Title: v.Title, ScheduledAt: v.ScheduledAt, Duration: v.Duration, Organizer: v.Organizer,
-		GuestName: v.GuestName, Status: v.Status, ExpiresAt: v.ExpiresAt, Live: v.Live,
+		GuestName: v.GuestName, Status: v.Status, MeetingStatus: v.MeetingStatus, ExpiresAt: v.ExpiresAt, Live: v.Live,
+		RecordingActive: v.RecordingActive, IsShared: v.IsShared, UsesLeft: v.UsesLeft,
 	}
 }

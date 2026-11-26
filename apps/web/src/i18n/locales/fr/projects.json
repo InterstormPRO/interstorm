@@ -227,6 +227,19 @@
 			"imageAlt": "{{name}}",
 			"loading": "Chargement…",
 			"loadError": "Impossible de charger le fichier.",
+			"preparingPreview": "Préparation de l’aperçu…",
+			"previewUnavailable": "Impossible de prévisualiser ce fichier ici. Téléchargez-le pour l’ouvrir.",
+			"inTask": "dans la tâche",
+			"attachToTask": "Joindre à la tâche",
+			"attachDialog": {
+				"title": "Joindre à la tâche",
+				"description": "Liez {{fileName}} à une tâche de ce projet. La tâche affichera le même fichier — rien n'est copié.",
+				"searchTasks": "Rechercher des tâches…",
+				"noTasks": "Aucune tâche trouvée.",
+				"attach": "Joindre",
+				"alreadyAttached": "Déjà joint",
+				"failed": "Impossible de joindre le fichier à la tâche."
+			},
 			"kind": {
 				"image": "Image",
 				"pdf": "PDF",
@@ -430,6 +443,8 @@
 				}
 			},
 			"overview": {
+				"knowledgeAnswerHint": "Chaque tour interroge les bases de connaissances liées à l'agent avant l'appel au modèle, et la réponse s'appuie sur les extraits trouvés.",
+				"knowledgeAnswerLabel": "Réponses issues des bases de connaissances",
 				"nameLabel": "Nom",
 				"llmConfiguration": "Configuration du LLM",
 				"providerLabel": "Fournisseur",
@@ -574,6 +589,23 @@
 				"upload": "Importer un skill",
 				"importGit": "Depuis Git",
 				"catalog": {
+					"close": "Fermer",
+					"deleteCancel": "Annuler",
+					"deleteConfirm": "Supprimer le paquet",
+					"deleteDescription": "Tous les agents qui y sont rattachés perdent ses fichiers. Le texte de compétence avec lequel ils sont configurés est conservé.",
+					"deleteTitle": "Supprimer « {{name}} » ?",
+					"detailDescription": "Les fichiers que ce paquet ajoute au bac à sable, et son SKILL.md.",
+					"detailFiles_one": "{{count}} fichier",
+					"detailFiles_other": "{{count}} fichiers",
+					"detailManifest": "SKILL.md",
+					"preview": "Voir les fichiers",
+					"refresh": "Actualiser depuis Git",
+					"refreshAdded": "Ajoutés",
+					"refreshRemoved": "Supprimés",
+					"refreshUpToDate": "Déjà à jour — Git n'a rien de plus récent.",
+					"refreshUpdated": "Modifiés",
+					"refreshVersion": "Actualisé de v{{before}} à v{{after}}",
+					"remove": "Retirer du catalogue",
 					"title": "Catalogue de skills",
 					"description": "Des skills de l'espace de travail qui regroupent scripts, modèles et fichiers avec leurs instructions. Cochez-en un pour l'attacher à cet agent.",
 					"empty": "Le catalogue est vide. Importez un .zip ou un skill depuis Git.",
@@ -584,7 +616,9 @@
 						"uploaded": "Importé",
 						"git": "Git"
 					},
-					"chatLimit": "Un agent de chat ne reçoit que les instructions : les fichiers de ce skill ne peuvent être ni ouverts ni exécutés sans bac à sable."
+					"chatLimit": "Un agent de chat ne reçoit que les instructions : les fichiers de ce skill ne peuvent être ni ouverts ni exécutés sans bac à sable.",
+					"usage_one": "utilisé par {{count}} agent",
+					"usage_other": "utilisé par {{count}} agents"
 				},
 				"uploadDialog": {
 					"title": "Importer un skill",
@@ -825,6 +859,10 @@
 			"thinking": "Réflexion en cours…",
 			"codeInterpreterToggle": "Bac à sable",
 			"codeInterpreterHint": "Les réponses sont exécutées et vérifiées par du code",
+			"codeInterpreterPickAgent": "Choisissez un agent de chat pour activer le bac à sable",
+			"codeInterpreterAcpAgent": "Un agent ACP s'exécute sur votre machine : il n'y a pas de bac à sable à activer",
+			"codeInterpreterStaticEnvironment": "Cette conversation est liée à un environnement statique",
+			"codeInterpreterLlmAgent": "Chaque tour de cet agent s'exécute déjà dans un bac à sable jetable",
 			"codeInterpreterBanner": "Bac à sable : les réponses sont exécutées et vérifiées par du code",
 			"sandboxStarting": "Démarrage du bac à sable…",
 			"copy": "Copier",
@@ -2927,6 +2965,8 @@
 				"moveToSprintBacklog": "Backlog",
 				"moveToSprintHint": "Les tâches non terminées de ce sprint y sont déplacées lorsqu'il se termine.",
 				"variablesHint": "Prend en charge {{task.title}}, {{sprint.name}} et d'autres espaces réservés {{variable}} de l'exécution en cours.",
+				"sandboxLabel": "Bac à sable",
+				"sandboxHint": "Exécuter cette étape dans un bac à sable : l'agent exécute du code et vérifie sa réponse.",
 				"updateTaskHint": "Seuls les champs que vous activez ci-dessous sont modifiés — le reste de la tâche n'est pas touché.",
 				"addFieldToUpdate": "Ajouter un champ à mettre à jour…",
 				"customFieldsLabel": "Champ personnalisé",

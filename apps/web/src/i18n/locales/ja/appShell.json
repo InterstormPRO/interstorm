@@ -23,6 +23,7 @@
 		"plugins": "プラグイン",
 		"allProjects": "すべてのプロジェクト",
 		"project": "プロジェクト",
+		"meetings": "会議",
 		"agents": "エージェント",
 		"environments": "環境",
 		"conversations": "会話",
@@ -80,7 +81,8 @@
 			"mentioned": "{{actor}}さんが #{{taskNumber}} — {{taskTitle}} であなたにメンションしました",
 			"question": "{{actor}} が {{title}} で質問しました",
 			"mentionedInDoc": "{{actor}} がドキュメント {{title}} であなたをメンションしました",
-			"automation": "自動化: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "自動化: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} さんが会議に招待しました"
 		},
 		"untitledConversation": "無題の会話",
 		"globalChat": "グローバルチャット",

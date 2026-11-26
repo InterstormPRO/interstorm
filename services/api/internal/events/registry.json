@@ -208,6 +208,41 @@
       "resource_kind": "task"
     },
     {
+      "topic": "meeting.created",
+      "action": "projects:read",
+      "scope": "project"
+    },
+    {
+      "topic": "meeting.ended",
+      "action": "projects:read",
+      "scope": "project"
+    },
+    {
+      "topic": "meeting.invite.response",
+      "action": "projects:read",
+      "scope": "project"
+    },
+    {
+      "topic": "meeting.protocol.attached",
+      "action": "projects:read",
+      "scope": "project"
+    },
+    {
+      "topic": "meeting.recording.status",
+      "action": "projects:read",
+      "scope": "project"
+    },
+    {
+      "topic": "meeting.transcript.ready",
+      "action": "projects:read",
+      "scope": "project"
+    },
+    {
+      "topic": "meeting.updated",
+      "action": "projects:read",
+      "scope": "project"
+    },
+    {
       "topic": "member.added",
       "action": "project.members:read",
       "scope": "project"

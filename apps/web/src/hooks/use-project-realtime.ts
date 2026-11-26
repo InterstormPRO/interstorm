@@ -60,7 +60,8 @@ const NAMESPACE_QUERY_ROOTS: Record<string, readonly string[]> = {
 	environments: ["environments"],
 	conversations: ["conversations"],
 	// ["projects", id] itself has no third segment, see holdsDataOf.
-	project: [],
+	// Meeting events share this namespace and are readable with projects:read.
+	project: ["meetings"],
 	members: ["members"],
 	agents: ["agents"],
 };

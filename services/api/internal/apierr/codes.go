@@ -109,9 +109,12 @@ const (
 	CodeProjectMemberAlreadyAdded Code = "PROJECT_MEMBER_ALREADY_ADDED"
 
 	// Meeting errors cover the opt-in project meeting lifecycle.
-	CodeMeetingNotFound           Code = "MEETING_NOT_FOUND"
-	CodeMeetingInviteNotFound     Code = "MEETING_INVITE_NOT_FOUND"
-	CodeMeetingInviteInvalid      Code = "MEETING_INVITE_INVALID"
+	CodeMeetingNotFound       Code = "MEETING_NOT_FOUND"
+	CodeMeetingInviteNotFound Code = "MEETING_INVITE_NOT_FOUND"
+	CodeMeetingInviteInvalid  Code = "MEETING_INVITE_INVALID"
+	// CodeMeetingInviteExhausted indicates a shared guest link used up its
+	// connection budget.
+	CodeMeetingInviteExhausted    Code = "MEETING_INVITE_EXHAUSTED"
 	CodeMeetingNotLive            Code = "MEETING_NOT_LIVE"
 	CodeMeetingEnded              Code = "MEETING_ENDED"
 	CodeMeetingOrganizerRequired  Code = "MEETING_ORGANIZER_REQUIRED"
@@ -214,6 +217,14 @@ const (
 	CodeUploadIDMismatch Code = "ATTACHMENT_UPLOAD_ID_MISMATCH"
 	// CodeMultipartPartsEmpty indicates that no parts were provided for a multipart complete request.
 	CodeMultipartPartsEmpty Code = "ATTACHMENT_MULTIPART_PARTS_EMPTY"
+	// CodePreviewUnsupported indicates the file's format has no in-app PDF
+	// preview (only Office documents are converted; other types preview as
+	// themselves or download).
+	CodePreviewUnsupported Code = "PREVIEW_UNSUPPORTED_FORMAT"
+	// CodePreviewUnavailable indicates the PDF preview could not be produced
+	// (the converter is missing, failed, or timed out) — the client offers a
+	// download instead.
+	CodePreviewUnavailable Code = "PREVIEW_UNAVAILABLE"
 
 	// CodeActivityNotFound indicates the requested activity entry does not exist.
 	CodeActivityNotFound Code = "ACTIVITY_NOT_FOUND"
@@ -424,6 +435,9 @@ const (
 	CodeSkillPackageNameReserved Code = "SKILL_PACKAGE_NAME_RESERVED"
 	// CodeSkillPackageEmpty indicates the import produced no files.
 	CodeSkillPackageEmpty Code = "SKILL_PACKAGE_EMPTY"
+	// CodeSkillPackageInUse indicates the entry is still attached to at least
+	// one agent and the caller did not confirm detaching them.
+	CodeSkillPackageInUse Code = "SKILL_PACKAGE_IN_USE"
 	// CodeAgentNotSupportedForACPAgent indicates an MCP server/skill/env var operation was attempted on an ACP-type agent.
 	CodeAgentNotSupportedForACPAgent Code = "AGENT_NOT_SUPPORTED_FOR_ACP_AGENT"
 	// CodeAgentConversationNotFound indicates the requested conversation does not exist.

@@ -38,7 +38,7 @@ type memberReader interface {
 // triggeredByMemberID is nil when the assignment came from the automation engine
 // rather than a human member.
 type agentTaskTrigger interface {
-	TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string) (*agentdom.AgentConversation, error)
+	TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string, codeInterpreter bool) (*agentdom.AgentConversation, error)
 }
 
 // agentActivityRecorder posts system-generated task activities.
@@ -348,7 +348,7 @@ func (c *NotificationConsumer) handle(msg redis.XMessage) {
 			} else if actorID != userdom.SystemActorUserID {
 				c.log.Warn("notification consumer: could not resolve actor to a project member", "id", msg.ID, "actor_id", actorID, "err", err)
 			}
-			conv, triggerErr := c.agentSvc.TriggerTaskAssigned(ctx, projectID, *member.AgentID, taskID, actorMemberID, p.agentAssignmentNote())
+			conv, triggerErr := c.agentSvc.TriggerTaskAssigned(ctx, projectID, *member.AgentID, taskID, actorMemberID, p.agentAssignmentNote(), false)
 			if triggerErr != nil {
 				c.log.Error("notification consumer: TriggerTaskAssigned failed", "id", msg.ID, "err", triggerErr)
 			} else if conv != nil && c.activityRec != nil {

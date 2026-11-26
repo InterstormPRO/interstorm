@@ -37,7 +37,13 @@ FROM alpine:3.21
 ARG PACA_VERSION=dev
 ENV PACA_VERSION=$PACA_VERSION
 
-RUN apk add --no-cache ca-certificates tzdata su-exec ffmpeg
+# ffmpeg converts meeting Egress audio; LibreOffice renders Office documents
+# (docx/xlsx/pptx) to PDF for the in-app attachment preview (see
+# internal/platform/officeconvert). The font packages are what keep Cyrillic
+# and Latin text readable after conversion — Alpine ships no fonts of its own.
+RUN apk add --no-cache ca-certificates tzdata su-exec ffmpeg \
+	libreoffice-writer libreoffice-calc libreoffice-impress \
+	font-dejavu font-liberation
 
 # Create a dedicated non-root user and group for running the API
 RUN addgroup -S app && adduser -S app -G app

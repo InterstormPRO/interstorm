@@ -134,6 +134,70 @@ services:
       timeout: 5s
       retries: 10
 
+  # Local OpenAI-compatible STT stub. No external network or API key is used.
+  mock-stt:
+    image: python:3.13-alpine
+    command: python /app/mock-stt.py
+    volumes:
+      - ./mock-stt.py:/app/mock-stt.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  livekit:
+    image: ${LIVEKIT_SERVER_IMAGE:-livekit/livekit-server:v1.9.6}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        cp /etc/livekit/livekit.yaml /tmp/livekit.yaml && sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml && exec /livekit-server --config /tmp/livekit.yaml
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-dev-livekit-key}
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-dev-livekit-key}: ${LIVEKIT_API_SECRET:-dev-livekit-secret-change-me}"
+      REDIS_HOST: valkey:6379
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-60000:50000-60000/udp"
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    depends_on:
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7880/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  livekit-egress:
+    image: ${LIVEKIT_EGRESS_IMAGE:-livekit/egress:v1.15.0}
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-dev-livekit-key}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-dev-livekit-secret-change-me}
+      LIVEKIT_WS_URL: ws://livekit:7880
+      EGRESS_CONFIG_BODY: |
+        insecure: true
+        ws_url: ws://livekit:7880
+        redis:
+          address: valkey:6379
+        health_port: 8080
+        logging:
+          level: info
+    depends_on:
+      livekit:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
   api:
     build:
       context: ../services/api
@@ -149,6 +213,24 @@ services:
       PORT: "8080"
       DATABASE_URL: postgres://paca:paca@postgres:5432/paca?sslmode=disable
       REDIS_URL: redis://valkey:6379/0
+      # Meetings are enabled in development with local LiveKit/Egress/STT.
+      MEETINGS_ENABLED: "true"
+      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-ws://localhost:3000/livekit}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-dev-livekit-key}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-dev-livekit-secret-change-me}
+      MEETING_STT_BASE_URL: http://mock-stt:8000/v1
+      MEETING_STT_API_KEY: dev-stt-key
+      MEETING_STT_MODEL: whisper-1
+      MEETING_AUDIO_RETENTION: ${MEETING_AUDIO_RETENTION:-720h}
+      MEETING_MAX_DURATION_MINUTES: ${MEETING_MAX_DURATION_MINUTES:-480}
+      MEETING_STT_MAX_UPLOAD_BYTES: ${MEETING_STT_MAX_UPLOAD_BYTES:-24MiB}
+      MEETING_TOKEN_TTL: ${MEETING_TOKEN_TTL:-10m}
+      # Office-document previews: the dev image ships the same LibreOffice as
+      # production, so a .docx/.xlsx/.pptx previews exactly as it would there.
+      OFFICE_PREVIEW_TIMEOUT: ${OFFICE_PREVIEW_TIMEOUT:-60s}
+      OFFICE_PREVIEW_CONCURRENCY: ${OFFICE_PREVIEW_CONCURRENCY:-2}
+      OFFICE_PREVIEW_MAX_BYTES: ${OFFICE_PREVIEW_MAX_BYTES:-25MiB}
       # Knowledge base (RAG). Both must be set together; leave both empty to
       # disable RAG. kb_reader is SELECT-only -- see internal/platform/kbdb.
       KB_APP_DSN: postgres://kb_app:${KB_APP_PASSWORD:-kb-app-dev}@kb:5432/paca_kb?sslmode=disable
@@ -239,6 +321,10 @@ services:
         condition: service_healthy
       valkey:
         condition: service_healthy
+      livekit:
+        condition: service_healthy
+      mock-stt:
+        condition: service_healthy
       rustfs:
         condition: service_healthy
       kb:
@@ -307,6 +393,7 @@ services:
       - api
       - web
       - realtime
+      - livekit
 
   # A fresh Docker named volume is created root-owned, but the rustfs image
   # runs its main process as the unprivileged `rustfs` user (uid/gid 10001) —

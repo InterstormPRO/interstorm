@@ -136,6 +136,26 @@ func (r *SkillPackageRepository) FindByID(ctx context.Context, id uuid.UUID) (*s
 	return pkg, nil
 }
 
+// FindFiles returns a package's whole file set, bytes included — the base a
+// refresh diffs against, which has to see content changes, not only paths.
+func (r *SkillPackageRepository) FindFiles(ctx context.Context, id uuid.UUID) ([]skillpkg.File, error) {
+	var rows []struct {
+		Path    string `db:"path"`
+		Content []byte `db:"content"`
+		Mode    int    `db:"mode"`
+	}
+	if err := r.db.SelectContext(ctx, &rows, `
+		SELECT path, content, mode FROM skill_package_files
+		WHERE package_id = $1 ORDER BY path`, id.String()); err != nil {
+		return nil, fmt.Errorf("postgres: list skill package contents %s: %w", id, err)
+	}
+	out := make([]skillpkg.File, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, skillpkg.File{Path: row.Path, Content: row.Content, Mode: row.Mode})
+	}
+	return out, nil
+}
+
 // FindByName returns one package without its files — the attach path only
 // needs the manifest text and the source to copy into the agent_skills row.
 func (r *SkillPackageRepository) FindByName(ctx context.Context, name string) (*skillpkg.Package, error) {

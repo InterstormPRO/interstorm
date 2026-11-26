@@ -3413,11 +3413,12 @@ func TestTriggerTaskAssigned_Success(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	result, err := svc.TriggerTaskAssigned(context.Background(), projectID, agentID, taskID, &memberID, "")
+	result, err := svc.TriggerTaskAssigned(context.Background(), projectID, agentID, taskID, &memberID, "", false)
 
 	assert.NoError(t, err)
 	assert.NotNil(t, result)
 	assert.Equal(t, "task_assigned", result.TriggerType)
+	assert.False(t, result.CodeInterpreter)
 }
 
 func TestTriggerDirectMessage_Success(t *testing.T) {
@@ -3436,12 +3437,55 @@ func TestTriggerDirectMessage_Success(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	result, err := svc.TriggerDirectMessage(context.Background(), projectID, agentID, nil, "do the thing")
+	result, err := svc.TriggerDirectMessage(context.Background(), projectID, agentID, nil, "do the thing", false)
 
 	assert.NoError(t, err)
 	assert.NotNil(t, result)
 	assert.Equal(t, "automation_message", result.TriggerType)
 	assert.Nil(t, result.TaskID)
+	assert.False(t, result.CodeInterpreter)
+}
+
+// An automation's trigger_ai_agent node with the sandbox switch on must start
+// its conversation in Code Interpreter mode, exactly like a chat dialog's
+// pill: escalated to an llm twin, flag written before the trigger is
+// published (agent-runner reads it on the very first turn).
+func TestTriggerDirectMessage_CodeInterpreterEscalates(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id, ProjectID: projectID, AgentType: agentdom.AgentTypeChat, Handle: "helper"}, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	result, err := svc.TriggerDirectMessage(context.Background(), projectID, agentID, nil, "do the thing", true)
+
+	assert.NoError(t, err)
+	assert.NotNil(t, result)
+	assert.True(t, result.CodeInterpreter)
+	assert.NotNil(t, result.EscalatedAgentID)
+}
+
+// The sandbox only exists for chat agents; a code/ACP agent has nothing to
+// escalate, so the action fails loudly instead of silently answering in fast
+// mode.
+func TestTriggerDirectMessage_CodeInterpreterRejectsNonChatAgent(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id, ProjectID: projectID, AgentType: agentdom.AgentTypeACP}, nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, err := svc.TriggerDirectMessage(context.Background(), projectID, agentID, nil, "do the thing", true)
+
+	assert.ErrorIs(t, err, agentdom.ErrCodeInterpreterRequiresChatAgent)
 }
 
 func TestTriggerCommentMention_Success(t *testing.T) {

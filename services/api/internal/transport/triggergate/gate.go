@@ -31,8 +31,8 @@ import (
 // Triggers is the set of agent-run starters the gate decorates; satisfied by
 // the agent service.
 type Triggers interface {
-	TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string) (*agentdom.AgentConversation, error)
-	TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string) (*agentdom.AgentConversation, error)
+	TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string, codeInterpreter bool) (*agentdom.AgentConversation, error)
+	TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string, codeInterpreter bool) (*agentdom.AgentConversation, error)
 	TriggerCommentMention(ctx context.Context, projectID, agentID, taskID, commentID, triggeredByMemberID uuid.UUID, message string) (*agentdom.AgentConversation, error)
 	TriggerDocCommentMention(ctx context.Context, projectID, agentID, documentID, commentID, triggeredByMemberID uuid.UUID, message string) (*agentdom.AgentConversation, error)
 	TriggerDescriptionWrite(ctx context.Context, projectID, agentID, taskID, triggeredByMemberID uuid.UUID) (*agentdom.AgentConversation, error)
@@ -133,19 +133,19 @@ func memberOrNil(id *uuid.UUID) uuid.UUID {
 }
 
 // TriggerTaskAssigned implements Triggers.
-func (g *Gate) TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, by *uuid.UUID, note string) (*agentdom.AgentConversation, error) {
+func (g *Gate) TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, by *uuid.UUID, note string, codeInterpreter bool) (*agentdom.AgentConversation, error) {
 	if err := g.allow(ctx, projectID, agentID, memberOrNil(by)); err != nil {
 		return nil, err
 	}
-	return g.next.TriggerTaskAssigned(ctx, projectID, agentID, taskID, by, note)
+	return g.next.TriggerTaskAssigned(ctx, projectID, agentID, taskID, by, note, codeInterpreter)
 }
 
 // TriggerDirectMessage implements Triggers.
-func (g *Gate) TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, by *uuid.UUID, message string) (*agentdom.AgentConversation, error) {
+func (g *Gate) TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, by *uuid.UUID, message string, codeInterpreter bool) (*agentdom.AgentConversation, error) {
 	if err := g.allow(ctx, projectID, agentID, memberOrNil(by)); err != nil {
 		return nil, err
 	}
-	return g.next.TriggerDirectMessage(ctx, projectID, agentID, by, message)
+	return g.next.TriggerDirectMessage(ctx, projectID, agentID, by, message, codeInterpreter)
 }
 
 // TriggerCommentMention implements Triggers.

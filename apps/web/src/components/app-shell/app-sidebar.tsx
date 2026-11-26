@@ -45,6 +45,7 @@ import {
 	Sun,
 	Trash2,
 	Users,
+	Video,
 	Workflow,
 } from "lucide-react";
 import {
@@ -112,6 +113,7 @@ import {
 	updateFolder,
 } from "@/lib/doc-api";
 import { sprintsInfiniteQueryOptions, updateTask } from "@/lib/interaction-api";
+import { meetingCapabilitiesQueryOptions } from "@/lib/meeting-api";
 import { notifyError } from "@/lib/notify";
 import { SIDEBAR_PANE, usePaneWidth } from "@/lib/pane-width";
 import type { PluginNavRegistration } from "@/lib/plugin-api";
@@ -1377,6 +1379,7 @@ const PROJECT_NAV_ITEMS = [
 		labelKey: "nav.conversations",
 	},
 	{ segment: "automation", icon: Workflow, labelKey: "nav.automation" },
+	{ segment: "meetings", icon: Video, labelKey: "nav.meetings" },
 	{ segment: "team", icon: Users, labelKey: "nav.team" },
 	{ segment: "activity", icon: Activity, labelKey: "nav.activity" },
 	{ segment: "settings", icon: Settings, labelKey: "nav.settings" },
@@ -1390,6 +1393,7 @@ const PERMISSION_GATED_SEGMENTS: Partial<Record<string, readonly string[]>> = {
 	environments: ["environments:read"],
 	conversations: ["conversations:read"],
 	automation: ["workflows:read"],
+	meetings: ["projects:read"],
 	team: ["project.members:read"],
 	activity: ["project.activities:read"],
 	// Settings is a set of tabs, each with its own permission: list it when
@@ -1432,6 +1436,12 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 	const { t } = useTranslation("appShell");
 	const location = useRouterState({ select: (s) => s.location.pathname });
 	const { hasProjectPermission } = useProjectPermissions(projectId);
+	const canReadProject = hasProjectPermission("projects:read");
+	const meetingCapabilities = useQuery({
+		...meetingCapabilitiesQueryOptions(projectId),
+		enabled: canReadProject,
+	});
+	const meetingsEnabled = meetingCapabilities.data?.enabled === true;
 	const { hasPermission } = usePermissions();
 	const { getRegistrations } = usePluginRegistry();
 	const canOpen = (action: string) =>
@@ -1500,6 +1510,11 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 				<SidebarGroupContent>
 					<SidebarMenu>
 						{PROJECT_NAV_ITEMS.filter((item) => {
+							if (
+								item.segment === "meetings" &&
+								(!canReadProject || !meetingsEnabled)
+							)
+								return false;
 							const required = PERMISSION_GATED_SEGMENTS[item.segment];
 							if (!required) return true;
 							if (item.segment === "settings" && hasVisiblePluginSettingsTab)

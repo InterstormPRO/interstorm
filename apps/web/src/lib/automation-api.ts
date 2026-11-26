@@ -530,6 +530,11 @@ export interface ActionConfig {
 	 * update.assignee_ids, which reassigns the task itself. */
 	member_id?: string;
 	message?: string;
+	/** trigger_ai_agent: run the agent's conversation in a disposable sandbox
+	 * it can escalate into, so its answer can be executed and verified with
+	 * code. Off by default, like the chat composer's pill — cheap replies
+	 * shouldn't pay for a sandbox. */
+	code_interpreter?: boolean;
 	/** update_task: every task-field change to apply, in one node. */
 	update?: TaskFieldUpdate;
 	/** call_api: the outbound request to make when the walk reaches this node. */

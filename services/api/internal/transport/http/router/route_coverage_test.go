@@ -756,8 +756,15 @@ func TestEntityRoutesHonourPerEntityPolicy(t *testing.T) {
 		{"annotation", "annotations", "annotations:read", "annotations:write"},
 	}
 	for _, c := range cases {
+		// Most entity routes are gated on their entity policy alone. A few
+		// also need a project-level action of another kind: attaching a
+		// conversation's artifact to a task writes the task as well.
+		projectActions := []string{c.actionRead, c.actionWrite}
+		if c.kind == "conversation" {
+			projectActions = append(projectActions, "tasks:write")
+		}
 		grants := []iam.Grant{projectRole(project,
-			allow([]string{c.actionRead, c.actionWrite}, "project/"+project),
+			allow(projectActions, "project/"+project),
 			allow([]string{c.actionRead, c.actionWrite, "conversations:read", "conversations:write"}, "project/"+project+"/"+c.kind+"/*"),
 			deny([]string{c.actionRead, c.actionWrite, "conversations:read", "conversations:write"}, "project/"+project+"/"+c.kind+"/"+blocked),
 		),

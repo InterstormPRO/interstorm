@@ -130,7 +130,7 @@ type fakeAgentTaskTrigger struct {
 	gotTriggeredByMemberID *uuid.UUID
 }
 
-func (f *fakeAgentTaskTrigger) TriggerTaskAssigned(_ context.Context, _, _, _ uuid.UUID, triggeredByMemberID *uuid.UUID, _ string) (*agentdom.AgentConversation, error) {
+func (f *fakeAgentTaskTrigger) TriggerTaskAssigned(_ context.Context, _, _, _ uuid.UUID, triggeredByMemberID *uuid.UUID, _ string, _ bool) (*agentdom.AgentConversation, error) {
 	f.called = true
 	f.gotTriggeredByMemberID = triggeredByMemberID
 	return &agentdom.AgentConversation{ID: uuid.New()}, nil

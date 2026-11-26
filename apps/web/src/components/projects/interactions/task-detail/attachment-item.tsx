@@ -1,9 +1,15 @@
+import { useQuery } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { Download, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { FilePreviewDialog } from "@/components/files/file-preview";
 import type { TaskAttachment } from "@/lib/attachment-api";
-import { getAttachmentDownloadURL } from "@/lib/attachment-api";
+import {
+	getAttachmentDownloadURL,
+	taskAttachmentContentUrl,
+} from "@/lib/attachment-api";
+import { chatAttachmentKind } from "@/lib/chat-attachments";
 import { timeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
 
@@ -37,21 +43,43 @@ export function AttachmentItem({
 	const { t } = useTranslation("projects");
 	const { t: tCommon } = useTranslation("common");
 	const [isDownloading, setIsDownloading] = useState(false);
+	const [previewOpen, setPreviewOpen] = useState(false);
 	const ext =
 		attachment.file.file_name.split(".").pop()?.toUpperCase() ?? "FILE";
+	// An image reads better as itself than as its extension: the badge shows
+	// the picture. The server only hands out a presigned URL (15 minutes), and
+	// the query caches it for less than that.
+	const isImage =
+		chatAttachmentKind({
+			contentType: attachment.file.content_type,
+			fileName: attachment.file.file_name,
+		}) === "image";
+	const thumbnailQuery = useQuery({
+		queryKey: [
+			"projects",
+			projectId,
+			"tasks",
+			taskId,
+			"attachments",
+			attachment.id,
+			"download-url",
+		],
+		queryFn: () => getAttachmentDownloadURL(projectId, taskId, attachment.id),
+		enabled: isImage,
+		staleTime: 10 * 60 * 1000,
+	});
 
-	const handlePreview = async () => {
-		try {
-			const url = await getAttachmentDownloadURL(
-				projectId,
-				taskId,
-				attachment.id,
-			);
-			window.open(url, "_blank", "noopener,noreferrer");
-		} catch {
-			// silently ignore — user can retry by clicking again
-		}
+	// The in-app preview reads the API's own content path rather than a
+	// presigned object-store URL: only that endpoint accepts the ?preview
+	// switches the dialog uses (inline for browser-safe types, a rendered PDF
+	// for an Office document).
+	const previewFile = {
+		fileName: attachment.file.file_name,
+		contentType: attachment.file.content_type,
+		url: taskAttachmentContentUrl(projectId, taskId, attachment.id),
 	};
+
+	const handlePreview = () => setPreviewOpen(true);
 
 	const handleDownload = async () => {
 		if (isDownloading) return;
@@ -79,7 +107,16 @@ export function AttachmentItem({
 					fileName: attachment.file.file_name,
 				})}
 			>
-				<span className="text-xs font-bold tracking-tight">{ext}</span>
+				{thumbnailQuery.data ? (
+					<img
+						src={thumbnailQuery.data}
+						alt=""
+						loading="lazy"
+						className="size-10 rounded-lg object-cover"
+					/>
+				) : (
+					<span className="text-xs font-bold tracking-tight">{ext}</span>
+				)}
 			</button>
 			<button
 				type="button"
@@ -123,6 +160,10 @@ export function AttachmentItem({
 					</button>
 				)}
 			</div>
+			<FilePreviewDialog
+				file={previewOpen ? previewFile : null}
+				onClose={() => setPreviewOpen(false)}
+			/>
 		</div>
 	);
 }

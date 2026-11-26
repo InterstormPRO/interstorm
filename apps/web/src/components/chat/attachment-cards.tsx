@@ -9,12 +9,13 @@ import {
 	FileImageIcon,
 	FileJsonIcon,
 	FileTextIcon,
+	PaperclipIcon,
 	SheetIcon,
 } from "lucide-react";
-import { memo, useEffect, useState } from "react";
+import { memo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SandboxedUrlFrame } from "@/components/chat/artifacts";
-import { MarkdownText } from "@/components/chat/markdown-text";
+import { AttachmentTaskDialog } from "@/components/chat/attachment-task-dialog";
+import { FilePreviewDialog } from "@/components/files/file-preview";
 import {
 	Attachment,
 	AttachmentActions,
@@ -24,21 +25,6 @@ import {
 	AttachmentTitle,
 } from "@/components/ui/attachment";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogFooter,
-	DialogTitle,
-} from "@/components/ui/dialog";
-import {
-	Drawer,
-	DrawerContent,
-	DrawerFooter,
-	DrawerHeader,
-	DrawerTitle,
-} from "@/components/ui/drawer";
-import { Spinner } from "@/components/ui/spinner";
-import { useIsMobile } from "@/hooks/use-mobile";
 import {
 	attachmentDownloadUrl,
 	type ChatAttachment,
@@ -65,12 +51,31 @@ const KIND_ICONS: Record<ChatAttachmentKind, LucideIcon> = {
 	file: FileIcon,
 };
 
+/**
+ * Where a conversation's artifacts can go: its project and the conversation
+ * itself. `taskId` is the task the conversation was started from — the server
+ * links such a turn's artifacts to it automatically, so the cards say so.
+ * Absent for a global chat (no project) or a reader without tasks:write, who
+ * gets no attach action at all.
+ */
+export type ArtifactsTaskLink = {
+	projectId: string;
+	conversationId: string;
+	taskId?: string | null | undefined;
+};
+
 function AttachmentCard({
 	attachment,
+	inTask,
 	onPreview,
+	onAttachToTask,
 }: {
 	attachment: ChatAttachment;
+	/** The file is already on the conversation's own task. */
+	inTask: boolean;
 	onPreview: (attachment: ChatAttachment) => void;
+	/** Null when this card offers no attach action. */
+	onAttachToTask: ((attachment: ChatAttachment) => void) | null;
 }) {
 	const { t } = useTranslation("projects");
 	const kind = chatAttachmentKind(attachment);
@@ -92,9 +97,28 @@ function AttachmentCard({
 				<AttachmentTitle title={attachment.fileName}>
 					{attachment.fileName}
 				</AttachmentTitle>
-				<AttachmentDescription>{description}</AttachmentDescription>
+				<AttachmentDescription>
+					{description}
+					{inTask && (
+						<span className="text-emerald-600 dark:text-emerald-400">
+							{" \u00b7 "}
+							{t("agents.artifacts.inTask")}
+						</span>
+					)}
+				</AttachmentDescription>
 			</AttachmentContent>
 			<AttachmentActions>
+				{onAttachToTask && (
+					<Button
+						variant="ghost"
+						size="icon-xs"
+						aria-label={t("agents.artifacts.attachToTask")}
+						title={t("agents.artifacts.attachToTask")}
+						onClick={() => onAttachToTask(attachment)}
+					>
+						<PaperclipIcon />
+					</Button>
+				)}
 				{previewable && (
 					<Button
 						variant="ghost"
@@ -118,176 +142,31 @@ function AttachmentCard({
 	);
 }
 
-/**
- * One preview per media kind. Image/PDF/HTML are loaded straight from the
- * content endpoint (the browser renders them); the text kinds are fetched and
- * rendered by us, so the highlight/typography matches the rest of the app.
- */
-function PreviewBody({ attachment }: { attachment: ChatAttachment }) {
-	const { t } = useTranslation("projects");
-	const kind = chatAttachmentPreviewKind(attachment);
-	const [text, setText] = useState<string | null>(null);
-	const [failed, setFailed] = useState(false);
-	const isTextKind = kind === "markdown" || kind === "text" || kind === "json";
-
-	useEffect(() => {
-		if (!isTextKind) return;
-		let cancelled = false;
-		setText(null);
-		setFailed(false);
-		void fetch(attachment.url, { credentials: "same-origin" })
-			.then((response) => {
-				if (!response.ok) throw new Error(`HTTP ${response.status}`);
-				return response.text();
-			})
-			.then((body) => {
-				if (!cancelled) setText(body);
-			})
-			.catch(() => {
-				if (!cancelled) setFailed(true);
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [attachment.url, isTextKind]);
-
-	if (kind === "image") {
-		return (
-			<img
-				src={attachment.url}
-				alt={t("agents.artifacts.imageAlt", { name: attachment.fileName })}
-				className="mx-auto max-h-[60dvh] w-auto max-w-full rounded-md object-contain sm:max-h-[70vh]"
-			/>
-		);
-	}
-	if (kind === "pdf") {
-		return (
-			<iframe
-				title={attachment.fileName}
-				src={attachment.url}
-				className="h-[60dvh] w-full rounded-md border border-border/40 sm:h-[70vh]"
-			/>
-		);
-	}
-	if (kind === "html") {
-		return (
-			<SandboxedUrlFrame
-				url={attachment.url}
-				title={attachment.fileName}
-				className="h-[60dvh] rounded-md border border-border/40 sm:h-[70vh]"
-			/>
-		);
-	}
-
-	if (failed) {
-		return (
-			<p className="text-sm text-muted-foreground">
-				{t("agents.artifacts.loadError")}
-			</p>
-		);
-	}
-	if (text === null) {
-		return (
-			<span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-				<Spinner aria-hidden="true" className="size-3.5" />
-				{t("agents.artifacts.loading")}
-			</span>
-		);
-	}
-	if (kind === "markdown") {
-		return (
-			<div className="max-h-[60dvh] overflow-y-auto sm:max-h-[70vh]">
-				<MarkdownText text={text} />
-			</div>
-		);
-	}
-	return (
-		<pre className="max-h-[60dvh] overflow-auto rounded-md bg-muted/40 p-3 font-mono text-xs whitespace-pre-wrap sm:max-h-[70vh]">
-			{text}
-		</pre>
-	);
-}
-
-function DownloadLink({ attachment }: { attachment: ChatAttachment }) {
-	const { t } = useTranslation("projects");
-	return (
-		<a
-			href={attachmentDownloadUrl(attachment)}
-			download={attachment.fileName}
-			className={buttonVariants({ variant: "outline" })}
-		>
-			<DownloadIcon />
-			{t("agents.artifacts.download")}
-		</a>
-	);
-}
-
-/**
- * Preview surface: a centred dialog on desktop, a bottom sheet on phones that
- * is dismissed by swiping it down (or tapping the backdrop). The body inside
- * adapts through the `dvh`/`sm:` sizes in PreviewBody.
- */
-function AttachmentPreviewDialog({
-	attachment,
-	onClose,
-}: {
-	attachment: ChatAttachment | null;
-	onClose: () => void;
-}) {
-	const isMobile = useIsMobile();
-	const open = attachment !== null;
-	const title = attachment?.fileName ?? "";
-
-	if (isMobile) {
-		return (
-			<Drawer
-				open={open}
-				onOpenChange={(next) => !next && onClose()}
-				showSwipeHandle
-				swipeDirection="down"
-			>
-				<DrawerContent>
-					<DrawerHeader className="pb-2">
-						<DrawerTitle className="truncate">{title}</DrawerTitle>
-					</DrawerHeader>
-					<div className="min-h-0 flex-1 overflow-y-auto px-4 pb-2">
-						{attachment && <PreviewBody attachment={attachment} />}
-					</div>
-					{attachment && (
-						<DrawerFooter>
-							<DownloadLink attachment={attachment} />
-						</DrawerFooter>
-					)}
-				</DrawerContent>
-			</Drawer>
-		);
-	}
-
-	return (
-		<Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-			<DialogContent className="sm:max-w-[calc(100%-2rem)] md:max-w-4xl">
-				<DialogTitle className="truncate pe-8">{title}</DialogTitle>
-				{attachment && <PreviewBody attachment={attachment} />}
-				{attachment && (
-					<DialogFooter showCloseButton>
-						<DownloadLink attachment={attachment} />
-					</DialogFooter>
-				)}
-			</DialogContent>
-		</Dialog>
-	);
-}
-
 /** The cards under one assistant reply, plus the shared preview dialog. */
 export const AttachmentCards = memo(function AttachmentCards({
 	attachments,
+	taskLink,
 }: {
 	attachments: readonly ChatAttachment[];
+	/** Set when this thread belongs to a project conversation. */
+	taskLink?: ArtifactsTaskLink | undefined;
 }) {
 	const { t } = useTranslation("projects");
 	const [preview, setPreview] = useState<ChatAttachment | null>(null);
+	const [linkTarget, setLinkTarget] = useState<ChatAttachment | null>(null);
+	const [linkOpen, setLinkOpen] = useState(false);
 
 	if (attachments.length === 0) return null;
+
+	// An artifact the event carried without an id (an older transcript) has
+	// nothing to link by, so only id-bearing cards offer the action.
+	const canLink = (attachment: ChatAttachment) =>
+		taskLink !== undefined && attachment.attachmentId !== "";
+
+	const openLinkDialog = (attachment: ChatAttachment) => {
+		setLinkTarget(attachment);
+		setLinkOpen(true);
+	};
 
 	return (
 		<div className="my-2 flex flex-col gap-1.5">
@@ -299,14 +178,24 @@ export const AttachmentCards = memo(function AttachmentCards({
 					<AttachmentCard
 						key={attachment.attachmentId || attachment.url}
 						attachment={attachment}
+						inTask={taskLink?.taskId != null}
 						onPreview={setPreview}
+						onAttachToTask={canLink(attachment) ? openLinkDialog : null}
 					/>
 				))}
 			</div>
-			<AttachmentPreviewDialog
-				attachment={preview}
-				onClose={() => setPreview(null)}
-			/>
+			<FilePreviewDialog file={preview} onClose={() => setPreview(null)} />
+			{/* Keyed by file: a different artifact starts a fresh picker. */}
+			{taskLink && linkTarget && (
+				<AttachmentTaskDialog
+					key={linkTarget.attachmentId}
+					projectId={taskLink.projectId}
+					conversationId={taskLink.conversationId}
+					attachment={linkTarget}
+					open={linkOpen}
+					onClose={() => setLinkOpen(false)}
+				/>
+			)}
 		</div>
 	);
 });

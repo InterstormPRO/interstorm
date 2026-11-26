@@ -56,6 +56,22 @@ type SkillPackageListResponse struct {
 	Items []SkillPackageResponse `json:"items"`
 }
 
+// SkillPackageRefreshResponse is what POST /skill-packages/:id/refresh
+// answers: the entry as it now stands plus what moved upstream.
+//
+// UpToDate is true when the refresh found neither a changed file nor a new
+// version — the catalog then says "already up to date" instead of showing an
+// empty change list.
+type SkillPackageRefreshResponse struct {
+	Package       SkillPackageDetailResponse `json:"package"`
+	VersionBefore string                     `json:"version_before"`
+	VersionAfter  string                     `json:"version_after"`
+	Added         []string                   `json:"added"`
+	Updated       []string                   `json:"updated"`
+	Removed       []string                   `json:"removed"`
+	UpToDate      bool                       `json:"up_to_date"`
+}
+
 // ImportSkillFromGitRequest is the body for POST /skill-packages/import.
 type ImportSkillFromGitRequest struct {
 	RepositoryURL string `json:"repository_url" binding:"required"`
@@ -106,4 +122,25 @@ func SkillPackageListFromEntities(pkgs []*skillpkgdom.Package) SkillPackageListR
 		items = append(items, SkillPackageFromEntity(p))
 	}
 	return SkillPackageListResponse{Items: items}
+}
+
+// SkillPackageRefreshFromResult maps a refresh to its DTO. The path lists are
+// always arrays, never null, so the UI can map over them unconditionally.
+func SkillPackageRefreshFromResult(res *skillpkgdom.RefreshResult) SkillPackageRefreshResponse {
+	return SkillPackageRefreshResponse{
+		Package:       SkillPackageDetailFromEntity(res.Package),
+		VersionBefore: res.Diff.VersionBefore,
+		VersionAfter:  res.Diff.VersionAfter,
+		Added:         nonNilPaths(res.Diff.Added),
+		Updated:       nonNilPaths(res.Diff.Updated),
+		Removed:       nonNilPaths(res.Diff.Removed),
+		UpToDate:      res.Diff.UpToDate() && res.Diff.VersionBefore == res.Diff.VersionAfter,
+	}
+}
+
+func nonNilPaths(paths []string) []string {
+	if paths == nil {
+		return []string{}
+	}
+	return paths
 }

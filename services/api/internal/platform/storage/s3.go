@@ -278,6 +278,89 @@ func (c *S3Client) OpenObject(ctx context.Context, bucket, key string) (io.ReadC
 	return out.Body, aws.ToInt64(out.ContentLength), nil
 }
 
+// CopyObject duplicates an object through a physical GET and bounded multipart
+// PUT. Some S3-compatible stores (including RustFS) can acknowledge a native
+// server-side copy before its data is independently readable. Meeting
+// finalization therefore copies the bytes itself and verifies the destination
+// before deleting the source. Memory use stays bounded to one 5 MiB part.
+func (c *S3Client) CopyObject(ctx context.Context, bucket, sourceKey, destinationKey, contentType string) error {
+	source, err := c.s3.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(bucket),
+		Key:    aws.String(sourceKey),
+	})
+	if err != nil {
+		return fmt.Errorf("storage: open copy source %q: %w", sourceKey, err)
+	}
+	defer func() { _ = source.Body.Close() }()
+
+	created, err := c.s3.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
+		Bucket:      aws.String(bucket),
+		Key:         aws.String(destinationKey),
+		ContentType: aws.String(contentType),
+	})
+	if err != nil {
+		return fmt.Errorf("storage: initiate copy %q to %q: %w", sourceKey, destinationKey, err)
+	}
+	uploadID := aws.ToString(created.UploadId)
+	if uploadID == "" {
+		return fmt.Errorf("storage: initiate copy %q to %q: empty upload ID", sourceKey, destinationKey)
+	}
+	completed := make([]s3types.CompletedPart, 0, 1)
+	copyComplete := false
+	defer func() {
+		if !copyComplete {
+			_ = c.AbortMultipartUpload(context.WithoutCancel(ctx), bucket, destinationKey, uploadID)
+		}
+	}()
+
+	partSize := DefaultPartSize
+	buffer := make([]byte, partSize)
+	for partNumber := 1; ; partNumber++ {
+		if partNumber > 10000 {
+			return fmt.Errorf("storage: copy object %q to %q: too many parts", sourceKey, destinationKey)
+		}
+		size, readErr := io.ReadFull(source.Body, buffer)
+		if readErr != nil && readErr != io.EOF && readErr != io.ErrUnexpectedEOF {
+			return fmt.Errorf("storage: read copy source %q: %w", sourceKey, readErr)
+		}
+		if size == 0 {
+			if partNumber == 1 {
+				return fmt.Errorf("storage: copy source %q is empty", sourceKey)
+			}
+			break
+		}
+		result, uploadErr := c.s3.UploadPart(ctx, &s3.UploadPartInput{
+			Bucket:     aws.String(bucket),
+			Key:        aws.String(destinationKey),
+			UploadId:   aws.String(uploadID),
+			PartNumber: aws.Int32(int32(partNumber)),
+			Body:       bytes.NewReader(buffer[:size]),
+		})
+		if uploadErr != nil {
+			return fmt.Errorf("storage: copy part %d %q to %q: %w", partNumber, sourceKey, destinationKey, uploadErr)
+		}
+		completed = append(completed, s3types.CompletedPart{
+			PartNumber: aws.Int32(int32(partNumber)),
+			ETag:       result.ETag,
+		})
+		if readErr == io.EOF || size < partSize {
+			break
+		}
+	}
+	if _, err := c.s3.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{
+		Bucket:   aws.String(bucket),
+		Key:      aws.String(destinationKey),
+		UploadId: aws.String(uploadID),
+		MultipartUpload: &s3types.CompletedMultipartUpload{
+			Parts: completed,
+		},
+	}); err != nil {
+		return fmt.Errorf("storage: complete copy %q to %q: %w", sourceKey, destinationKey, err)
+	}
+	copyComplete = true
+	return nil
+}
+
 // PutObject uploads data directly to the object store from the server.
 func (c *S3Client) PutObject(ctx context.Context, bucket, key, contentType string, data []byte) error {
 	_, err := c.s3.PutObject(ctx, &s3.PutObjectInput{

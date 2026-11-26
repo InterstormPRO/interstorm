@@ -1,17 +1,32 @@
 ---
 name: artifact-builder
-description: Build a real file — a report, a spreadsheet, a chart, an HTML page — instead of describing it. Plan the steps first, produce the files with the sandbox's Python libraries, read them back to check they open, and leave them in the working directory so Paca attaches them to the conversation. Use when the user asks for a document, report, chart, sheet, page or export.
+description: Build a real file — a Word report, a spreadsheet, a slide deck, a PDF, a chart or picture, an HTML page — instead of describing it. Plan the steps first, produce the files with the sandbox's Python libraries, read them back to check they open, and leave them in the working directory so Paca attaches them to the conversation (and to the task, when the conversation belongs to one). Use when the user asks for a document, report, presentation, chart, sheet, image, page or export.
 triggers:
   - /artifact-builder
 ---
 
-Some answers are worth more as a file than as prose: a quarterly report, a sales chart, a sheet of computed figures, a one-page HTML summary. This sandbox can produce that file for real, and Paca puts whatever this turn writes into the conversation as an attachment the user can preview and download.
+Some answers are worth more as a file than as prose: a quarterly report, a sales chart, a sheet of computed figures, a slide deck, a one-page PDF. This sandbox can produce that file for real, and Paca puts whatever this turn writes into the conversation as an attachment the user can preview and download.
 
 ## When this applies
 
-- The user asks for a document, report, presentation, spreadsheet, chart, diagram image, PDF or a small HTML page.
+- The user asks for a document, report, presentation, spreadsheet, chart, diagram image, picture, PDF or a small HTML page.
 - The user says "make me", "build", "generate", "export" — anything whose best form is a file rather than a paragraph.
 - A ```mermaid fence or a ```html fence in the reply is enough when the request is conversational and nothing needs to persist. Reach for this skill when the file itself is the deliverable.
+
+## Pick the format and its library
+
+| The user wants | Produce | Library |
+| --- | --- | --- |
+| Word document, report | `.docx` | `docx` (python-docx) |
+| Spreadsheet, table of figures | `.xlsx` | `openpyxl` (or `pandas` + `to_excel`) |
+| Slides, deck, presentation | `.pptx` | `pptx` (python-pptx) |
+| Printable document, signed-off export | `.pdf` | `reportlab` |
+| Chart, plot, diagram | `.png` | `matplotlib` |
+| Edited/cropped/converted image, thumbnail | `.png`/`.jpg` | `PIL` (Pillow) |
+| Data for a tool the reader will feed elsewhere | `.csv` | `pandas`/`csv` |
+| One-page summary shown in the app | `.html` | hand-written, self-contained |
+
+Do not generate `.doc`/`.xls`/`.ppt` (the pre-2007 binary formats): no library here writes them, and neither does anything that opens this conversation.
 
 ## The plan comes first
 
@@ -26,17 +41,22 @@ Then execute the steps one at a time, in order, with real tool calls — not one
 
 ## Building
 
-- **Data to figures**: pandas for the table work, matplotlib for the plots. Save each figure with `fig.savefig("sales.png", dpi=150, bbox_inches="tight")` before any `plt.show()`.
+- **Data to figures**: pandas for the table work, matplotlib for the plots. Save each figure with `fig.savefig("sales.png", dpi=150, bbox_inches="tight")` before any `plt.show()`. One figure per file; a deck or a report embeds them, it does not re-plot.
 - **Report to docx**: python-docx. Give the document a title and a heading per section, and insert the chart PNGs with `document.add_picture("sales.png", width=Inches(6))`.
 - **Sheet to xlsx**: openpyxl (a plain `DataFrame.to_excel` is fine for one table). Freeze the header row and set column widths so it opens readable.
+- **Deck to pptx**: python-pptx. Start from the default template (`Presentation()`), one idea per slide, a real title placeholder, and charts as full-width pictures: `slide.shapes.add_picture("sales.png", Inches(0.8), Inches(1.6), width=Inches(8.4))`. Set `slide.shapes.title.text` rather than adding a bare textbox where a placeholder exists, so the outline view stays sane. Write speaker notes with `slide.notes_slide.notes_text_frame.text` when the reader needs the argument, not just the numbers.
+- **PDF with reportlab**: build it from a `platypus` document (`SimpleDocTemplate` + `Paragraph`/`Table`/`Image`) rather than raw canvas coordinates — it paginates itself. Register a Unicode TTF (`pdfmetrics.registerFont(TTFont(...))`) before writing Cyrillic or any non-Latin text, otherwise the glyphs come out as black boxes. Keep images at `width=15*cm` inside the frame width.
+- **Images with Pillow**: `Image.open`/`Image.new`, then `save` with an explicit format (`format="PNG"`); for a JPEG always convert to `RGB` first, since alpha cannot be saved. Downscale photos to a sane width (1600 px) instead of shipping a 12 MP file.
 - **Page to HTML**: one self-contained file — styles inline or in a single `<style>` block, no external requests. It is shown in a sandboxed iframe with no network access.
 - **Diagram**: a ```mermaid fenced block in the reply renders as a diagram; a diagram you generate as an image belongs inside the report, not in the reply.
-- Write every file into the current working directory with a short, descriptive, lowercase name (`sales-report-2026-q1.docx`). Files this turn wrote are attached automatically; one left in a subdirectory is still attached, but a name nobody can read is not one anybody will open.
+- Write every file into the current working directory with a short, descriptive, lowercase name (`sales-report-2026-q1.docx`, `q1-deck.pptx`, `q1-chart.png`). Files this turn wrote are attached automatically; one left in a subdirectory is still attached, but a name nobody can read is not one anybody will open.
+- The automatic attachment has limits: at most 12 files per turn and 8 MB per file. Everything above is attached to the conversation; when the conversation belongs to a task, the same files are also attached to that task, so the reader finds them there too. Do not upload anything yourself — leaving the file in the working directory is the whole mechanism.
 
 ## Check before you present
 
-- Open each file back up: `docx.Document(path)`, `openpyxl.load_workbook(path)`, `PIL.Image.open(path)` — and assert its size is greater than 0.
-- For a docx report, count the inline shapes (the embedded images) and the paragraphs; for a sheet, read the header row and the row count.
+- Open each file back up: `docx.Document(path)`, `openpyxl.load_workbook(path)`, `pptx.Presentation(path)`, `PIL.Image.open(path)` — and assert its size is greater than 0.
+- For a PDF, read the text out of it again (`pdfminer.high_level.extract_text`) and assert a known heading is present; a PDF that opens but says nothing is the classic reportlab failure.
+- For a docx report, count the inline shapes (the embedded images) and the paragraphs; for a sheet, read the header row and the row count; for a deck, assert `len(prs.slides)` and that every slide has a title.
 - If a check fails, fix the script and run it again. Do not present a file you have not read back.
 
 ## In the final answer

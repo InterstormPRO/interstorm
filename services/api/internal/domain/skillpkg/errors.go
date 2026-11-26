@@ -30,4 +30,8 @@ var (
 	ErrNameReserved = errors.New("skill name is reserved")
 	// ErrEmpty means the import produced no usable files.
 	ErrEmpty = errors.New("skill package contains no files")
+	// ErrInUse means the package is attached to at least one agent and the
+	// caller did not ask to detach them — the catalog refuses to delete a
+	// skill out from under an agent by accident.
+	ErrInUse = errors.New("skill package is attached to agents")
 )

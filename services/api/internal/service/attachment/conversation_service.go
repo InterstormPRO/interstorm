@@ -21,6 +21,10 @@ import (
 // that already holds the bytes (the agent-runner collecting a sandbox
 // workspace, or the MCP server attaching a file it produced), so the API
 // writes the object itself.
+//
+// The same files row is what makes "attach this artifact to a task" free:
+// task_attachments adds a second join on an object that already exists (see
+// AttachConversationAttachmentToTask below).
 
 // AttachConversationFile stores in.Data in the object store and links it to
 // the conversation. See the interface doc for the contract.
@@ -126,6 +130,48 @@ func (s *Service) ReadConversationAttachment(ctx context.Context, conversationID
 		return nil, "", "", attachmentdom.ErrAttachmentContentTooLarge
 	}
 	return data, f.FileName, f.ContentType, nil
+}
+
+// AttachConversationAttachmentToTask links an artifact of a conversation to a
+// task. The stored object is shared, not copied: task_attachments and
+// conversation_attachments both reference the same files row, so a report the
+// agent produced once exists once and deleting either link leaves the other
+// intact.
+//
+// Idempotent through CreateTaskAttachmentIfAbsent — attaching the same file to
+// the same task twice returns the first attachment, which is what both callers
+// need: the automatic link a task-triggered turn makes, and a human pressing
+// "attach to task" on a card they already attached yesterday.
+//
+// The conversations/ prefix check mirrors AttachExistingFile's meetings/ guard:
+// this method exists to link conversation artifacts, and must never become a
+// way to attach any file whose id the caller happens to know.
+func (s *Service) AttachConversationAttachmentToTask(ctx context.Context, projectID, taskID, actorID, conversationID, attachmentID uuid.UUID) (*attachmentdom.TaskAttachment, error) {
+	if err := s.taskChecker.TaskBelongsToProject(ctx, projectID, taskID); err != nil {
+		return nil, err
+	}
+	a, err := s.repo.FindConversationAttachmentByID(ctx, conversationID, attachmentID)
+	if err != nil {
+		return nil, err
+	}
+	if a.File == nil {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	if !strings.HasPrefix(a.File.StorageKey, "conversations/") {
+		return nil, attachmentdom.ErrAttachmentNotFound
+	}
+	repo, ok := s.repo.(existingObjectRepository)
+	if !ok {
+		return nil, fmt.Errorf("attachment svc: repository does not support existing objects")
+	}
+	attachment, err := repo.CreateTaskAttachmentIfAbsent(ctx, &attachmentdom.TaskAttachment{
+		ID: uuid.New(), TaskID: taskID, FileID: a.FileID, CreatedBy: optionalUUID(actorID), CreatedAt: time.Now(),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("attachment svc: link conversation artifact to task: %w", err)
+	}
+	attachment.File = a.File
+	return attachment, nil
 }
 
 // conversationAttachmentStorageExt returns the lowercased file extension when

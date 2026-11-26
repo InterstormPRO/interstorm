@@ -23,6 +23,7 @@
 		"plugins": "Plugins",
 		"allProjects": "Tous les projets",
 		"project": "Projet",
+		"meetings": "Réunions",
 		"agents": "Agents",
 		"environments": "Environnements",
 		"conversations": "Conversations",
@@ -80,7 +81,8 @@
 			"mentioned": "{{actor}} vous a mentionné dans #{{taskNumber}} — {{taskTitle}}",
 			"question": "{{actor}} vous a posé une question dans {{title}}",
 			"mentionedInDoc": "{{actor}} vous a mentionné dans le document {{title}}",
-			"automation": "Automatisation : {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "Automatisation : {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} vous a invité à une réunion"
 		},
 		"untitledConversation": "Conversation sans titre",
 		"globalChat": "Chat global",

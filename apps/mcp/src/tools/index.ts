@@ -13,7 +13,7 @@ import type {
 	PacaAPITaskExtendedClient,
 	PacaAPIViewsClient,
 } from "../api/index.js";
-import { formatToolError } from "../utils/index.js";
+import { convertersReady, formatToolError } from "../utils/index.js";
 import {
 	getAnnotationTools,
 	handleAnnotationTool,
@@ -140,6 +140,10 @@ export async function handleToolCall(
 		onecClient: PacaAPIOnecClient;
 	},
 ): Promise<any> {
+	// The Markdown editor the document tools convert with loads in the
+	// background (see utils/converters.ts): a call that lands before that
+	// warm-up finishes has to wait for it here, or the conversion throws.
+	await convertersReady();
 	const { name, arguments: args } = request.params;
 
 	try {

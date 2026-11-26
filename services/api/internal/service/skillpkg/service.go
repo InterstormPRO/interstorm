@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/google/uuid"
@@ -50,11 +51,155 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (*skillpkgdom.Package, 
 	return s.repo.FindByID(ctx, id)
 }
 
-// Delete removes a catalog entry. Attached agents are detached by the
-// database (skill_packages.delete → agent_skills.package_id = NULL) and keep
-// the manifest text they were configured with.
-func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
+// Delete removes a catalog entry.
+//
+// An entry that agents still attach is refused unless detach is true: the
+// foreign key would silently null package_id and leave every one of those
+// agents holding just the manifest text it was configured with, which is the
+// half of the skill that never contained the scripts. "Delete only together
+// with detaching" is the catalog's own rule, so the caller has to say so.
+func (s *Service) Delete(ctx context.Context, id uuid.UUID, detach bool) error {
+	pkg, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return err
+	}
+	if pkg.UsageCount > 0 && !detach {
+		return fmt.Errorf("%w: %d agents still attach %q", skillpkgdom.ErrInUse, pkg.UsageCount, pkg.Name)
+	}
 	return s.repo.Delete(ctx, id)
+}
+
+// Refresh re-imports a Git skill from the coordinates it was imported with
+// and reports what changed. The entry keeps its id and every agent that
+// attached it stays attached — same name, same row.
+//
+// A refresh that finds nothing new neither writes nor bumps updated_at, so
+// the catalog's "last updated" stays honest. A manifest that renames the
+// skill is refused: the name is the catalog's key, and renaming would create
+// a second entry while every attachment kept pointing at the old one.
+func (s *Service) Refresh(ctx context.Context, id uuid.UUID) (*skillpkgdom.RefreshResult, error) {
+	pkg, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if pkg.Source != skillpkgdom.SourceGit {
+		return nil, fmt.Errorf("%w: %q is a %s skill; only a Git import can be refreshed", skillpkgdom.ErrUnsupportedSource, pkg.Name, pkg.Source)
+	}
+	if pkg.SourceURL == nil || strings.TrimSpace(*pkg.SourceURL) == "" {
+		return nil, fmt.Errorf("%w: %q has no repository URL recorded", skillpkgdom.ErrUnsupportedSource, pkg.Name)
+	}
+
+	raw, err := s.fetchGitFiles(ctx, *pkg.SourceURL, derefString(pkg.SourceRef), derefString(pkg.SourcePath))
+	if err != nil {
+		return nil, err
+	}
+	files, manifest, manifestFile, err := normalizeSkillFiles(raw)
+	if err != nil {
+		return nil, err
+	}
+	if manifest.Name != pkg.Name {
+		return nil, fmt.Errorf("%w: the manifest now names the skill %q, but the catalog entry is %q — delete the entry and import it again", skillpkgdom.ErrManifestInvalid, manifest.Name, pkg.Name)
+	}
+
+	fresh := &skillpkgdom.Package{
+		Name:        pkg.Name,
+		Description: manifest.Description,
+		Version:     manifest.Version,
+		Source:      skillpkgdom.SourceGit,
+		SourceURL:   pkg.SourceURL,
+		SourceRef:   pkg.SourceRef,
+		SourcePath:  pkg.SourcePath,
+		CreatedBy:   pkg.CreatedBy,
+		UsageCount:  pkg.UsageCount,
+	}
+
+	stored, err := s.repo.FindFiles(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	diff := diffFileSets(stored, files)
+	diff.VersionBefore = pkg.Version
+	diff.VersionAfter = fresh.Version
+	// A manifest-only edit changes the prompt material without touching a
+	// path, so "up to date" has to look at the version too.
+	if diff.UpToDate() && fresh.Version == pkg.Version && fresh.Description == pkg.Description {
+		pkg.Manifest = manifestFile.Content
+		return &skillpkgdom.RefreshResult{Package: pkg, Diff: diff}, nil
+	}
+
+	if err := s.repo.Upsert(ctx, fresh, files); err != nil {
+		return nil, err
+	}
+	fresh.Manifest = manifestFile.Content
+	fresh.Files = make([]skillpkgdom.FileInfo, 0, len(files))
+	for _, f := range files {
+		fresh.Files = append(fresh.Files, skillpkgdom.FileInfo{Path: f.Path, Size: len(f.Content), Mode: f.Mode})
+	}
+	return &skillpkgdom.RefreshResult{Package: fresh, Diff: diff}, nil
+}
+
+// fetchGitFiles downloads a repository archive at ref and returns the skill's
+// own files — the archive's wrapper directory stripped, everything kept under
+// path. Shared by ImportGit and Refresh so the two can never disagree about
+// which files a repository contributes.
+func (s *Service) fetchGitFiles(ctx context.Context, repositoryURL, ref, path string) ([]skillpkgdom.File, error) {
+	repo, err := skillpkgdom.ParseRepoURL(repositoryURL)
+	if err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(ref) == "" {
+		ref = "main"
+	}
+	archiveURL, err := repo.ArchiveURL(ref)
+	if err != nil {
+		return nil, err
+	}
+	archive, err := s.fetcher.Fetch(ctx, archiveURL)
+	if err != nil {
+		return nil, err
+	}
+	files, err := skillpkgdom.ReadTarGz(bytes.NewReader(archive))
+	if err != nil {
+		return nil, err
+	}
+	files = skillpkgdom.StripRootDir(files)
+	return skillpkgdom.FilterPrefix(files, path)
+}
+
+// diffFileSets compares two file sets by path, content and mode. Both sides
+// are normalized sets (see Normalize), so a path appearing twice cannot make
+// the diff lie about an update.
+func diffFileSets(before, after []skillpkgdom.File) skillpkgdom.RefreshDiff {
+	stored := make(map[string]skillpkgdom.File, len(before))
+	for _, f := range before {
+		stored[f.Path] = f
+	}
+	var diff skillpkgdom.RefreshDiff
+	for _, f := range after {
+		prev, ok := stored[f.Path]
+		switch {
+		case !ok:
+			diff.Added = append(diff.Added, f.Path)
+		case !bytes.Equal(prev.Content, f.Content) || prev.Mode != f.Mode:
+			diff.Updated = append(diff.Updated, f.Path)
+		}
+		delete(stored, f.Path)
+	}
+	for path := range stored {
+		diff.Removed = append(diff.Removed, path)
+	}
+	sort.Strings(diff.Added)
+	sort.Strings(diff.Updated)
+	sort.Strings(diff.Removed)
+	return diff
+}
+
+// derefString reads an optional coordinate as the empty string.
+func derefString(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // ImportInput is one catalog write: an already-extracted file set plus where
@@ -78,17 +223,9 @@ func (s *Service) Import(ctx context.Context, in ImportInput) (*skillpkgdom.Pack
 	if !in.Source.Valid() {
 		return nil, fmt.Errorf("%w: %q", skillpkgdom.ErrUnsupportedSource, string(in.Source))
 	}
-	files, err := skillpkgdom.Normalize(in.Files)
+	files, manifest, manifestFile, err := normalizeSkillFiles(in.Files)
 	if err != nil {
 		return nil, err
-	}
-	manifestFile := skillpkgdom.FindManifest(files)
-	manifest, err := skillpkgdom.ParseManifest(manifestFile.Content)
-	if err != nil {
-		return nil, err
-	}
-	if agentdom.IsReservedSkillName(manifest.Name) {
-		return nil, fmt.Errorf("%w: %q is used by Paca's own trigger scaffolding", skillpkgdom.ErrNameReserved, manifest.Name)
 	}
 
 	pkg := &skillpkgdom.Package{
@@ -110,6 +247,26 @@ func (s *Service) Import(ctx context.Context, in ImportInput) (*skillpkgdom.Pack
 		pkg.Files = append(pkg.Files, skillpkgdom.FileInfo{Path: f.Path, Size: len(f.Content), Mode: f.Mode})
 	}
 	return pkg, nil
+}
+
+// normalizeSkillFiles turns a raw file set into what the catalog stores:
+// relative paths, limits enforced, wrapper directory dropped, the manifest's
+// own text parsed. Imports and refreshes both go through it, so a refresh can
+// only ever store what an import would have stored.
+func normalizeSkillFiles(raw []skillpkgdom.File) ([]skillpkgdom.File, *skillpkgdom.Manifest, *skillpkgdom.File, error) {
+	files, err := skillpkgdom.Normalize(raw)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	manifestFile := skillpkgdom.FindManifest(files)
+	manifest, err := skillpkgdom.ParseManifest(manifestFile.Content)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	if agentdom.IsReservedSkillName(manifest.Name) {
+		return nil, nil, nil, fmt.Errorf("%w: %q is used by Paca's own trigger scaffolding", skillpkgdom.ErrNameReserved, manifest.Name)
+	}
+	return files, manifest, manifestFile, nil
 }
 
 // ImportZip installs a skill from an uploaded .zip.
@@ -150,30 +307,11 @@ type GitImportInput struct {
 // and a skill only needs the files at one ref. Private repositories are out
 // of scope — see skillpkgdom.RepoRef.
 func (s *Service) ImportGit(ctx context.Context, in GitImportInput) (*skillpkgdom.Package, error) {
-	repo, err := skillpkgdom.ParseRepoURL(in.RepositoryURL)
-	if err != nil {
-		return nil, err
-	}
 	ref := strings.TrimSpace(in.Ref)
 	if ref == "" {
 		ref = "main"
 	}
-	archiveURL, err := repo.ArchiveURL(ref)
-	if err != nil {
-		return nil, err
-	}
-	archive, err := s.fetcher.Fetch(ctx, archiveURL)
-	if err != nil {
-		return nil, err
-	}
-	files, err := skillpkgdom.ReadTarGz(bytes.NewReader(archive))
-	if err != nil {
-		return nil, err
-	}
-	// A repository archive wraps everything in "<repo>-<sha>/"; strip that
-	// before selecting the skill's directory inside the repository.
-	files = skillpkgdom.StripRootDir(files)
-	files, err = skillpkgdom.FilterPrefix(files, in.Path)
+	files, err := s.fetchGitFiles(ctx, in.RepositoryURL, ref, in.Path)
 	if err != nil {
 		return nil, err
 	}

@@ -8,6 +8,7 @@ import (
 	"image"
 	"image/color"
 	"image/png"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -298,10 +299,31 @@ func (c *fakeStorageClient) GetObject(_ context.Context, _, key string, maxBytes
 	return data, nil
 }
 
+func (c *fakeStorageClient) OpenObject(_ context.Context, _, key string) (io.ReadCloser, int64, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	data, ok := c.objects[key]
+	if !ok {
+		return nil, 0, fmt.Errorf("fake storage: object %q not found", key)
+	}
+	return io.NopCloser(bytes.NewReader(data)), int64(len(data)), nil
+}
+
 func (c *fakeStorageClient) PutObject(_ context.Context, _, key, _ string, data []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.objects[key] = data
+	return nil
+}
+
+func (c *fakeStorageClient) CopyObject(_ context.Context, _, sourceKey, destinationKey, _ string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	data, ok := c.objects[sourceKey]
+	if !ok {
+		return fmt.Errorf("fake storage: object %q not found", sourceKey)
+	}
+	c.objects[destinationKey] = append([]byte(nil), data...)
 	return nil
 }
 

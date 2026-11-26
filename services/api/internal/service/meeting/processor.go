@@ -67,7 +67,11 @@ func (p *Processor) Process(ctx context.Context, m *meetingdom.Meeting) error {
 		return err
 	}
 	if len(chunks) == 0 {
-		return fmt.Errorf("meeting processor: audio conversion produced no chunks")
+		info, statErr := os.Stat(source)
+		if statErr != nil {
+			return fmt.Errorf("meeting processor: audio conversion produced no chunks: %w", statErr)
+		}
+		return fmt.Errorf("meeting processor: audio conversion produced no chunks from %d-byte source", info.Size())
 	}
 
 	texts := make([]string, 0, len(chunks))
@@ -113,8 +117,7 @@ func (p *Processor) Process(ctx context.Context, m *meetingdom.Meeting) error {
 	if transcript == "" {
 		return fmt.Errorf("meeting processor: provider returned an empty transcript")
 	}
-	protocol := BuildProtocolMarkdown(m, transcript, segments, nil)
-	if err := p.completer.CompleteTranscription(ctx, m.ID, transcript, segments, protocol); err != nil {
+	if err := p.completer.CompleteTranscription(ctx, m.ID, transcript, segments, ""); err != nil {
 		return err
 	}
 	return nil
@@ -141,6 +144,9 @@ func (p *Processor) download(ctx context.Context, fileID uuid.UUID, destination 
 	if size > maxMeetingAudioBytes {
 		return fmt.Errorf("meeting processor: audio exceeds 2 GiB safety limit")
 	}
+	if size == 0 {
+		return fmt.Errorf("meeting processor: downloaded audio is empty")
+	}
 	return nil
 }
 
@@ -151,20 +157,32 @@ func (p *Processor) convert(ctx context.Context, source, dir string) ([]string, 
 	if chunkSeconds < 1 {
 		return nil, fmt.Errorf("meeting processor: STT upload limit is too small")
 	}
-	pattern := filepath.Join(dir, "chunk-%03d.wav")
+	outputPattern := filepath.Join(dir, "chunk-%03d.wav")
+	globPattern := filepath.Join(dir, "chunk-*.wav")
 	cmd := exec.CommandContext(ctx, p.ffmpeg,
 		"-nostdin", "-v", "error", "-i", source,
 		"-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le",
 		"-f", "segment", "-segment_time", fmt.Sprint(chunkSeconds),
-		"-reset_timestamps", "1", pattern,
+		"-reset_timestamps", "1", outputPattern,
 	)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("meeting processor: ffmpeg conversion failed: %w: %s", err, strings.TrimSpace(string(output)))
 	}
-	chunks, err := filepath.Glob(pattern)
+	chunks, err := filepath.Glob(globPattern)
 	if err != nil {
 		return nil, fmt.Errorf("meeting processor: list audio chunks: %w", err)
+	}
+	if len(chunks) == 0 {
+		entries, readErr := os.ReadDir(dir)
+		if readErr != nil {
+			return nil, fmt.Errorf("meeting processor: audio conversion produced no chunks in %s: %w; ffmpeg output: %q", dir, readErr, strings.TrimSpace(string(output)))
+		}
+		names := make([]string, 0, len(entries))
+		for _, entry := range entries {
+			names = append(names, entry.Name())
+		}
+		return nil, fmt.Errorf("meeting processor: audio conversion produced no chunks in %s (files %v); ffmpeg output: %q", dir, names, strings.TrimSpace(string(output)))
 	}
 	for _, chunk := range chunks {
 		info, err := os.Stat(chunk)

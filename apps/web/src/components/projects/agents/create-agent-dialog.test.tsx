@@ -1,5 +1,5 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { makeRole, renderWithQueries } from "@/test/render-with-queries";
@@ -16,6 +16,10 @@ import { CreateAgentDialog } from "./create-agent-dialog";
 // agentdom.ErrCLIProviderNotSupportedForGlobalAgents server-side). It's now
 // always shown, but disabled with a tooltip at global scope, so the option
 // is discoverable rather than silently missing.
+
+const llmCatalog = vi.hoisted(() => ({
+	current: {} as Record<string, { models: string[]; base_url: string | null }>,
+}));
 
 const agentApi = vi.hoisted(() => ({
 	createAgent: vi.fn(),
@@ -63,7 +67,7 @@ vi.mock("@/lib/agent-api", async () => {
 		...agentApi,
 		llmModelsQueryOptions: {
 			queryKey: ["agents", "llm-models"],
-			queryFn: async () => ({}),
+			queryFn: async () => llmCatalog.current,
 		},
 	};
 });
@@ -184,6 +188,12 @@ describe("CreateAgentDialog — agent type selector", () => {
 
 const button = (name: RegExp | string) => screen.getByRole("button", { name });
 
+async function goToLLMStep(user: ReturnType<typeof userEvent.setup>) {
+	await user.type(screen.getByLabelText(/^Name/), "Bot");
+	await user.click(button(/continue/i));
+	await screen.findByRole("combobox", { name: "Provider" });
+}
+
 async function chooseAcpAndName(user: ReturnType<typeof userEvent.setup>) {
 	const acpCard = screen.getByText("ACP (local CLI)").closest("button");
 	expect(acpCard).not.toBeNull();
@@ -216,6 +226,7 @@ async function createGlobalAgentAndGoToRoleStep(
 
 beforeEach(() => {
 	vi.resetAllMocks();
+	llmCatalog.current = {};
 	projectRoles.fail = false;
 	agentApi.createAgent.mockResolvedValue({
 		id: "agent-1",
@@ -790,5 +801,137 @@ describe("CreateAgentDialog — description", () => {
 		await user.type(descriptionField(), "My own words");
 		await user.click(preset("QA Engineer"));
 		expect(descriptionField()).toHaveValue("My own words");
+	});
+});
+
+describe("CreateAgentDialog — effective LLM catalog fallbacks", () => {
+	const preset = (label: string) =>
+		screen.getByText(label).closest("button") as HTMLElement;
+
+	it("defaults to the first effective provider instead of hard-coded Anthropic", async () => {
+		const user = userEvent.setup();
+		llmCatalog.current = {
+			openai: {
+				models: ["gpt-5", "gpt-5-mini"],
+				base_url: "https://api.openai.com/v1",
+			},
+			gemini: {
+				models: ["gemini-2.5-pro"],
+				base_url: "https://generativelanguage.googleapis.com/v1beta",
+			},
+		};
+		renderDialog();
+		await goToLLMStep(user);
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("combobox", { name: "Provider" }),
+			).toHaveTextContent("openai"),
+		);
+		expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent(
+			"gpt-5",
+		);
+		expect(screen.getByLabelText(/^Base URL/)).toHaveValue(
+			"https://api.openai.com/v1",
+		);
+	});
+
+	it("keeps a preset's prompt and description when its provider is unavailable", async () => {
+		const user = userEvent.setup();
+		llmCatalog.current = {
+			openai: {
+				models: ["gpt-5", "gpt-5-mini"],
+				base_url: "https://api.openai.com/v1",
+			},
+		};
+		renderDialog();
+		await user.click(preset("QA Engineer"));
+		await goToLLMStep(user);
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("combobox", { name: "Provider" }),
+			).toHaveTextContent("openai"),
+		);
+		expect(screen.getByLabelText(/^System Prompt/)).toHaveDisplayValue(
+			/quality assurance engineer/i,
+		);
+
+		await user.type(screen.getByLabelText(/^API Key/), "sk-test");
+		await user.click(button(/create agent/i));
+
+		await waitFor(() =>
+			expect(agentApi.createGlobalAgent).toHaveBeenCalledWith(
+				expect.objectContaining({
+					llm_provider: "openai",
+					llm_model: "gpt-5",
+					llm_base_url: "https://api.openai.com/v1",
+					description: "An AI agent specialized in writing and running tests.",
+					system_prompt: expect.stringContaining("quality assurance engineer"),
+				}),
+			),
+		);
+	});
+
+	it("uses an available model when a preset's default model was removed", async () => {
+		const user = userEvent.setup();
+		llmCatalog.current = {
+			anthropic: {
+				models: ["claude-haiku-4-5"],
+				base_url: "https://api.anthropic.com/v1",
+			},
+		};
+		const { client } = renderDialog();
+		await waitFor(() =>
+			expect(client.getQueryData(["agents", "llm-models"])).toEqual(
+				llmCatalog.current,
+			),
+		);
+		await user.click(preset("Planner"));
+		await goToLLMStep(user);
+
+		expect(
+			screen.getByRole("combobox", { name: "Provider" }),
+		).toHaveTextContent("anthropic");
+		expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent(
+			"claude-haiku-4-5",
+		);
+		expect(screen.getByLabelText(/^System Prompt/)).toHaveDisplayValue(
+			/expert project planner/i,
+		);
+	});
+
+	it("recovers when the selected provider disappears from a refreshed catalog", async () => {
+		const user = userEvent.setup();
+		llmCatalog.current = {
+			anthropic: {
+				models: ["claude-sonnet-4-5"],
+				base_url: "https://api.anthropic.com/v1",
+			},
+			openai: {
+				models: ["gpt-5"],
+				base_url: "https://api.openai.com/v1",
+			},
+		};
+		const { client } = renderDialog();
+		await goToLLMStep(user);
+		expect(
+			screen.getByRole("combobox", { name: "Provider" }),
+		).toHaveTextContent("anthropic");
+
+		act(() => {
+			client.setQueryData(["agents", "llm-models"], {
+				openai: llmCatalog.current.openai,
+			});
+		});
+
+		await waitFor(() =>
+			expect(
+				screen.getByRole("combobox", { name: "Provider" }),
+			).toHaveTextContent("openai"),
+		);
+		expect(screen.getByRole("combobox", { name: "Model" })).toHaveTextContent(
+			"gpt-5",
+		);
 	});
 });

@@ -166,7 +166,7 @@
 		X-Frame-Options "DENY"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
 		X-XSS-Protection "0"
 		-Server
 	}
@@ -202,6 +202,12 @@
 	#   io("http://localhost", { path: "/ws/socket.io", withCredentials: true })
 	handle_path /ws/* {
 		reverse_proxy {$REALTIME_UPSTREAM:realtime:3001}
+	}
+
+	# LiveKit signaling only; WebRTC UDP media is published directly by the
+	# LiveKit service and must never be proxied through HTTP.
+	handle_path /livekit/* {
+		reverse_proxy {$LIVEKIT_UPSTREAM:livekit:7880}
 	}
 
 	# -- Plugin frontend assets ---------------------------------------------------

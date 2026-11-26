@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -55,6 +56,65 @@ func NewHTTPFetcher() skillpkgdom.ArchiveFetcher {
 	}}
 }
 
+// NewMirrorFetcher returns the fetcher an air-gapped or e2e deployment
+// uses when repository archives are served by a local mirror instead of the
+// public Git hosts (SKILL_IMPORT_ARCHIVE_MIRROR). The mirror speaks the same
+// layout with the host as its first path segment, so the URL a normal import
+// would have requested becomes
+//
+//	{mirror}/github.com/{owner}/{repo}/archive/{ref}.tar.gz
+//
+// and everything else about the import — the host allowlist in ParseRepoURL,
+// the size cap, the recorded source coordinates — stays exactly as it is. A
+// mirror is a deployment choice, not a new import format: the catalog still
+// records the public repository URL, so Refresh against the real host keeps
+// working once the stand is pointed back at it.
+func NewMirrorFetcher(mirrorBase string) skillpkgdom.ArchiveFetcher {
+	base, err := url.Parse(strings.TrimRight(strings.TrimSpace(mirrorBase), "/"))
+	if err == nil && (base.Scheme == "" || base.Host == "") {
+		err = fmt.Errorf("%q is not an absolute URL", mirrorBase)
+	}
+	return &mirrorFetcher{
+		base:   base,
+		err:    err,
+		client: &http.Client{Timeout: 30 * time.Second},
+	}
+}
+
+// mirrorFetcher downloads from a local archive mirror; see NewMirrorFetcher.
+type mirrorFetcher struct {
+	base   *url.URL
+	err    error
+	client *http.Client
+}
+
+// Fetch rewrites url onto the mirror and downloads it.
+func (f *mirrorFetcher) Fetch(ctx context.Context, archiveURL string) ([]byte, error) {
+	if f.err != nil {
+		return nil, fmt.Errorf("%w: SKILL_IMPORT_ARCHIVE_MIRROR: %v", skillpkgdom.ErrUnsupportedSource, f.err)
+	}
+	source, err := url.Parse(archiveURL)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", skillpkgdom.ErrUnsupportedSource, err)
+	}
+	target := *f.base
+	target.Path = strings.TrimRight(f.base.Path, "/") + "/" + source.Host + source.Path
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", skillpkgdom.ErrUnsupportedSource, err)
+	}
+	req.Header.Set("Accept", "application/x-gzip, application/octet-stream")
+	req.Header.Set("User-Agent", "paca-skill-import")
+
+	resp, err := f.client.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", skillpkgdom.ErrFetchFailed, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return readArchive(resp)
+}
+
 // Fetch downloads url and returns its bytes.
 func (f *httpFetcher) Fetch(ctx context.Context, url string) ([]byte, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
@@ -69,7 +129,12 @@ func (f *httpFetcher) Fetch(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %v", skillpkgdom.ErrFetchFailed, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
+	return readArchive(resp)
+}
 
+// readArchive turns a mirror's or a Git host's response into the archive bytes,
+// applying the same status mapping and the same size cap either way.
+func readArchive(resp *http.Response) ([]byte, error) {
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return nil, fmt.Errorf("%w: the repository or ref was not found (HTTP 404)", skillpkgdom.ErrFetchFailed)

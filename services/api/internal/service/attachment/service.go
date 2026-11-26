@@ -3,6 +3,7 @@ package attachmentsvc
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -205,6 +206,121 @@ func (s *Service) RegisterExistingFile(ctx context.Context, actorID uuid.UUID, f
 	return file, nil
 }
 
+// FinalizeRecordingObject copies a staged Egress upload to its final
+// meeting-scoped key and removes the staging object only after the destination
+// bytes have been read back and matched. A retry after the source was already
+// deleted succeeds when the destination is a readable, non-empty Ogg object.
+func (s *Service) FinalizeRecordingObject(ctx context.Context, sourceKey, destinationKey string) error {
+	if !validMeetingObjectKey(sourceKey) || !validMeetingObjectKey(destinationKey) {
+		return attachmentdom.ErrAttachmentNotFound
+	}
+	sourceParts := strings.Split(sourceKey, "/")
+	destinationParts := strings.Split(destinationKey, "/")
+	if sourceParts[1] != destinationParts[1] || sourceParts[2] != destinationParts[2] {
+		return attachmentdom.ErrAttachmentNotFound
+	}
+	if sourceKey == destinationKey {
+		return nil
+	}
+
+	copyErr := s.store.CopyObject(ctx, s.bucket, sourceKey, destinationKey, "audio/ogg")
+	sourceHash, sourceSize, sourceErr := meetingObjectFingerprint(ctx, s.store, s.bucket, sourceKey)
+	if sourceErr == nil {
+		destinationHash, destinationSize, destinationErr := meetingObjectFingerprint(ctx, s.store, s.bucket, destinationKey)
+		if destinationErr != nil {
+			if copyErr != nil {
+				return fmt.Errorf("attachment svc: copy recording: %w; verify destination: %v", copyErr, destinationErr)
+			}
+			return fmt.Errorf("attachment svc: verify finalized recording: %w", destinationErr)
+		}
+		if sourceSize <= 0 || sourceSize != destinationSize || sourceHash != destinationHash {
+			if copyErr != nil {
+				return fmt.Errorf("attachment svc: copy recording: %w; destination bytes do not match source", copyErr)
+			}
+			return fmt.Errorf("attachment svc: finalized recording bytes do not match source")
+		}
+	} else if copyErr != nil {
+		// The source may already have been removed by a previous attempt. In
+		// that case only an independently readable Ogg destination is safe to
+		// accept; metadata-only or truncated objects must keep the webhook
+		// retryable instead of entering the STT queue.
+		if err := verifyMeetingOggObject(ctx, s.store, s.bucket, destinationKey); err != nil {
+			return fmt.Errorf("attachment svc: copy recording: %w; verify destination: %v", copyErr, err)
+		}
+	} else {
+		return fmt.Errorf("attachment svc: verify source recording: %w", sourceErr)
+	}
+
+	if err := s.store.DeleteObject(ctx, s.bucket, sourceKey); err != nil {
+		return fmt.Errorf("attachment svc: delete staging recording: %w", err)
+	}
+	return nil
+}
+
+func meetingObjectFingerprint(ctx context.Context, store storage.Client, bucket, key string) ([sha256.Size]byte, int64, error) {
+	reader, _, err := store.OpenObject(ctx, bucket, key)
+	if err != nil {
+		return [sha256.Size]byte{}, 0, err
+	}
+	if reader == nil {
+		return [sha256.Size]byte{}, 0, fmt.Errorf("object %q has no readable body", key)
+	}
+	hash := sha256.New()
+	size, copyErr := io.Copy(hash, reader)
+	closeErr := reader.Close()
+	if copyErr != nil {
+		return [sha256.Size]byte{}, 0, copyErr
+	}
+	if closeErr != nil {
+		return [sha256.Size]byte{}, 0, closeErr
+	}
+	var fingerprint [sha256.Size]byte
+	copy(fingerprint[:], hash.Sum(nil))
+	return fingerprint, size, nil
+}
+
+func verifyMeetingOggObject(ctx context.Context, store storage.Client, bucket, key string) error {
+	reader, size, err := store.OpenObject(ctx, bucket, key)
+	if err != nil {
+		return err
+	}
+	if reader == nil || size <= 0 {
+		if reader != nil {
+			_ = reader.Close()
+		}
+		return fmt.Errorf("object %q is empty", key)
+	}
+	header := make([]byte, 4)
+	_, readErr := io.ReadFull(reader, header)
+	closeErr := reader.Close()
+	if readErr != nil {
+		return readErr
+	}
+	if closeErr != nil {
+		return closeErr
+	}
+	if string(header) != "OggS" {
+		return fmt.Errorf("object %q is not an Ogg recording", key)
+	}
+	return nil
+}
+
+func validMeetingObjectKey(key string) bool {
+	if !strings.HasPrefix(key, "meetings/") || strings.Contains(key, `\`) {
+		return false
+	}
+	parts := strings.Split(key, "/")
+	if len(parts) < 4 {
+		return false
+	}
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return false
+		}
+	}
+	return true
+}
+
 // RegisterExistingObject registers an existing server-side object and links it
 // to a task idempotently.
 func (s *Service) RegisterExistingObject(ctx context.Context, projectID, taskID, actorID uuid.UUID, fileName, contentType, storageKey string, fileSize int64) (*attachmentdom.TaskAttachment, error) {
@@ -339,6 +455,27 @@ func (s *Service) DeleteExistingObject(ctx context.Context, fileID uuid.UUID) er
 		return fmt.Errorf("attachment svc: delete object: %w", err)
 	}
 	return s.repo.DeleteFile(ctx, fileID)
+}
+
+// DeleteMeetingArtifact removes a meeting-owned object unless a task explicitly
+// attached it. In that case the file and task attachment are independent task
+// snapshots and must survive manual meeting deletion. Retention uses
+// DeleteExistingObject instead, where audio expiry is the explicit user action.
+func (s *Service) DeleteMeetingArtifact(ctx context.Context, fileID uuid.UUID) error {
+	checker, ok := s.repo.(interface {
+		HasTaskAttachments(context.Context, uuid.UUID) (bool, error)
+	})
+	if !ok {
+		return fmt.Errorf("attachment svc: repository does not support task attachment checks")
+	}
+	attached, err := checker.HasTaskAttachments(ctx, fileID)
+	if err != nil {
+		return err
+	}
+	if attached {
+		return nil
+	}
+	return s.DeleteExistingObject(ctx, fileID)
 }
 
 // GetDownloadURL returns a presigned GET URL for the given attachment's file.

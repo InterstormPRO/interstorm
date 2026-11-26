@@ -227,6 +227,19 @@
 			"imageAlt": "{{name}}",
 			"loading": "Đang tải…",
 			"loadError": "Không thể tải tệp.",
+			"preparingPreview": "Đang chuẩn bị bản xem trước…",
+			"previewUnavailable": "Không thể xem trước tệp này tại đây. Hãy tải xuống để mở.",
+			"inTask": "trong công việc",
+			"attachToTask": "Đính kèm vào công việc",
+			"attachDialog": {
+				"title": "Đính kèm vào công việc",
+				"description": "Liên kết {{fileName}} với một công việc của dự án này. Công việc sẽ hiển thị cùng một tệp — không có bản sao nào được tạo.",
+				"searchTasks": "Tìm công việc…",
+				"noTasks": "Không tìm thấy công việc nào.",
+				"attach": "Đính kèm",
+				"alreadyAttached": "Đã đính kèm",
+				"failed": "Không thể đính kèm tệp vào công việc."
+			},
 			"kind": {
 				"image": "Hình ảnh",
 				"pdf": "PDF",
@@ -430,6 +443,8 @@
 				}
 			},
 			"overview": {
+				"knowledgeAnswerHint": "Mỗi lượt đều tìm trong các cơ sở tri thức đã gắn với agent này trước khi gọi mô hình, và câu trả lời dựa trên các đoạn tìm được.",
+				"knowledgeAnswerLabel": "Câu trả lời từ cơ sở tri thức",
 				"nameLabel": "Tên",
 				"llmConfiguration": "Cấu hình LLM",
 				"providerLabel": "Nhà cung cấp",
@@ -574,6 +589,23 @@
 				"upload": "Tải kỹ năng lên",
 				"importGit": "Từ Git",
 				"catalog": {
+					"close": "Đóng",
+					"deleteCancel": "Hủy",
+					"deleteConfirm": "Xóa gói",
+					"deleteDescription": "Mọi agent đã gắn gói này sẽ mất các tệp của nó. Phần nội dung skill mà agent được cấu hình vẫn giữ nguyên.",
+					"deleteTitle": "Xóa “{{name}}”?",
+					"detailDescription": "Các tệp gói này thêm vào sandbox, và SKILL.md của nó.",
+					"detailFiles_one": "{{count}} tệp",
+					"detailFiles_other": "{{count}} tệp",
+					"detailManifest": "SKILL.md",
+					"preview": "Xem tệp",
+					"refresh": "Làm mới từ Git",
+					"refreshAdded": "Đã thêm",
+					"refreshRemoved": "Đã xóa",
+					"refreshUpToDate": "Đã là bản mới nhất — Git không có gì mới hơn.",
+					"refreshUpdated": "Đã sửa",
+					"refreshVersion": "Đã làm mới từ v{{before}} lên v{{after}}",
+					"remove": "Gỡ khỏi danh mục",
 					"title": "Danh mục kỹ năng",
 					"description": "Kỹ năng của không gian làm việc, gồm hướng dẫn cùng script, mẫu và tệp đi kèm. Đánh dấu để gắn vào tác nhân này.",
 					"empty": "Danh mục còn trống. Hãy tải lên .zip hoặc nhập một kỹ năng từ Git.",
@@ -584,7 +616,9 @@
 						"uploaded": "Đã tải lên",
 						"git": "Git"
 					},
-					"chatLimit": "Tác nhân trò chuyện chỉ nhận hướng dẫn — tệp của kỹ năng này không thể mở hoặc chạy nếu không có sandbox."
+					"chatLimit": "Tác nhân trò chuyện chỉ nhận hướng dẫn — tệp của kỹ năng này không thể mở hoặc chạy nếu không có sandbox.",
+					"usage_one": "{{count}} agent đang dùng",
+					"usage_other": "{{count}} agent đang dùng"
 				},
 				"uploadDialog": {
 					"title": "Tải kỹ năng lên",
@@ -824,6 +858,10 @@
 			"thinking": "Đang suy nghĩ…",
 			"codeInterpreterToggle": "Sandbox",
 			"codeInterpreterHint": "Câu trả lời được thực thi và kiểm chứng bằng mã",
+			"codeInterpreterPickAgent": "Chọn một chat agent để bật sandbox",
+			"codeInterpreterAcpAgent": "Agent ACP chạy trên máy của bạn nên không có sandbox để chuyển sang",
+			"codeInterpreterStaticEnvironment": "Cuộc trò chuyện này được gắn với một môi trường tĩnh",
+			"codeInterpreterLlmAgent": "Mỗi lượt của agent này đã chạy trong một sandbox dùng một lần",
 			"codeInterpreterBanner": "Sandbox: câu trả lời được thực thi và kiểm chứng bằng mã",
 			"sandboxStarting": "Đang khởi động sandbox…",
 			"copy": "Sao chép",
@@ -2925,6 +2963,8 @@
 				"moveToSprintBacklog": "Backlog",
 				"moveToSprintHint": "Các tác vụ chưa xong trong sprint này sẽ chuyển đến đây khi sprint hoàn thành.",
 				"variablesHint": "Hỗ trợ {{task.title}}, {{sprint.name}} và các placeholder {{variable}} khác từ lần chạy hiện tại.",
+				"sandboxLabel": "Sandbox",
+				"sandboxHint": "Chạy bước này trong sandbox: agent thực thi mã và kiểm chứng câu trả lời.",
 				"updateTaskHint": "Chỉ những trường bạn bật dưới đây mới bị thay đổi — phần còn lại của công việc không bị ảnh hưởng.",
 				"addFieldToUpdate": "Thêm trường cần cập nhật…",
 				"customFieldsLabel": "Trường tùy chỉnh",

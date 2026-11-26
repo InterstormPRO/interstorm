@@ -17,8 +17,13 @@ const STATUS_CLASSES: Record<MeetingStatus, string> = {
 export function MeetingStatusBadge({ status }: { status: MeetingStatus }) {
 	const { t } = useTranslation("meetings");
 	return (
-		<Badge variant="secondary" className={cn("gap-1.5", STATUS_CLASSES[status])}>
-			{status === "live" && <span className="size-1.5 rounded-full bg-current" />}
+		<Badge
+			variant="secondary"
+			className={cn("gap-1.5", STATUS_CLASSES[status])}
+		>
+			{status === "live" && (
+				<span className="size-1.5 rounded-full bg-current" />
+			)}
 			{t(`status.meeting.${status}`)}
 		</Badge>
 	);
@@ -34,11 +39,7 @@ const RECORDING_CLASSES: Record<RecordingStatus, string> = {
 	expired: "bg-muted text-muted-foreground",
 };
 
-export function RecordingStatusBadge({
-	status,
-}: {
-	status: RecordingStatus;
-}) {
+export function RecordingStatusBadge({ status }: { status: RecordingStatus }) {
 	const { t } = useTranslation("meetings");
 	return (
 		<Badge variant="secondary" className={RECORDING_CLASSES[status]}>

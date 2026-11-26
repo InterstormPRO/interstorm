@@ -128,7 +128,9 @@ describe("normaliseMarkdown", () => {
 		expect(norm("1. a\n1. b\n1. c\n")).toBe(norm("1. a\n\n2. b\n\n3. c\n"));
 		expect(norm("3. a\n1. b\n")).toBe(norm("3. a\n\n4. b\n"));
 		expect(norm("1. a\n   * x\n1. b\n")).toBe(norm("1. a\n\n   * x\n\n2. b\n"));
-		expect(norm("* p\n  1. a\n  1. b\n")).toBe(norm("* p\n\n  1. a\n\n  2. b\n"));
+		expect(norm("* p\n  1. a\n  1. b\n")).toBe(
+			norm("* p\n\n  1. a\n\n  2. b\n"),
+		);
 		// The first item's number is the list's start: it counts.
 		expect(norm("1. a\n")).not.toBe(norm("2. a\n"));
 		// A bullet, or text at the list's level, starts a new list.
@@ -147,6 +149,8 @@ describe("normaliseMarkdown", () => {
 		expect(norm("* * *\n")).toBe("* * *\n");
 	});
 
+	// Several hundred parses of a real Markdown pipeline do not fit the default
+	// 5 s budget on a loaded machine.
 	it("reads list blocks the same however blank lines and nesting indents are written", () => {
 		let seed = Number(process.env.FUZZ_SEED) || 5;
 		const rnd = (k: number) => {
@@ -188,11 +192,10 @@ describe("normaliseMarkdown", () => {
 				// Never read as the render when it parses differently.
 				if (norm(file) === norm(render)) expect(same, what).toBe(true);
 				// Read as the render when it parses the same.
-				if (same)
-					expect(norm(file), what).toBe(norm(render));
+				if (same) expect(norm(file), what).toBe(norm(render));
 			}
 		}
-	});
+	}, 60_000);
 
 	it("never reads a file one visible character away from the render as the render", () => {
 		let seed = Number(process.env.FUZZ_SEED) || 7;
@@ -251,7 +254,7 @@ describe("normaliseMarkdown", () => {
 			checked++;
 		}
 		expect(checked).toBeGreaterThan(350);
-	});
+	}, 60_000);
 
 	it("changes nothing else", () => {
 		for (const x of [

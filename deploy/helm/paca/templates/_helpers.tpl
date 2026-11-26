@@ -87,6 +87,30 @@ hand-rolling its own copy that could drift.
 {{- end -}}
 
 {{/*
+Knowledge-base DSNs. Bundled (knowledgeBase.enabled) or external (the two
+values), mirroring paca.databaseUrl/paca.redisUrl above — every template that
+needs one (Secret, and through it the api Deployment) reads these instead of
+hand-rolling a copy. urlquery keeps a password with @, /, : or # out of the
+URL's own syntax; pgx percent-decodes it back before authenticating.
+*/}}
+
+{{- define "paca.knowledgeBaseAppDsn" -}}
+{{- if .Values.knowledgeBase.enabled -}}
+{{- printf "postgres://kb_app:%s@%s-kb:5432/%s?sslmode=disable" (required "secrets.kbAppPassword is required when knowledgeBase.enabled" .Values.secrets.kbAppPassword | urlquery | replace "+" "%20") (include "paca.fullname" .) .Values.knowledgeBase.database -}}
+{{- else -}}
+{{- .Values.knowledgeBase.appDsn -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "paca.knowledgeBaseReaderDsn" -}}
+{{- if .Values.knowledgeBase.enabled -}}
+{{- printf "postgres://kb_reader:%s@%s-kb:5432/%s?sslmode=disable" (required "secrets.kbReaderPassword is required when knowledgeBase.enabled" .Values.secrets.kbReaderPassword | urlquery | replace "+" "%20") (include "paca.fullname" .) .Values.knowledgeBase.database -}}
+{{- else -}}
+{{- .Values.knowledgeBase.readerDsn -}}
+{{- end -}}
+{{- end -}}
+
+{{/*
 The bundled rustfs dependency's own "rustfs.fullname" helper, replicated
 here verbatim (see
 https://github.com/rustfs/rustfs/blob/main/helm/rustfs/templates/_helpers.tpl).
@@ -205,6 +229,68 @@ counts, so a null/unset value keeps automatic HTTPS.
 {{- (urlParse .Values.publicUrl).host -}}
 {{- else -}}
 :80
+{{- end -}}
+{{- end -}}
+
+{{/* Meeting coordination uses the same Valkey instance as LiveKit and Paca. */}}
+{{- define "paca.meetingsRedisAddress" -}}
+{{- if .Values.meetings.redisAddress -}}
+{{- .Values.meetings.redisAddress -}}
+{{- else if .Values.valkey.enabled -}}
+{{- printf "%s-valkey:6379" (include "paca.fullname" .) -}}
+{{- else -}}
+{{- required "meetings.redisAddress is required when valkey.enabled is false" .Values.meetings.redisAddress -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "paca.meetingsRedisPassword" -}}
+{{- if .Values.secrets.meetingRedisPassword -}}
+{{- .Values.secrets.meetingRedisPassword -}}
+{{- else if .Values.valkey.enabled -}}
+{{- required "secrets.valkeyPassword is required when valkey.enabled" .Values.secrets.valkeyPassword -}}
+{{- else -}}
+{{- required "secrets.meetingRedisPassword is required for external Redis" .Values.secrets.meetingRedisPassword -}}
+{{- end -}}
+{{- end -}}
+
+{{/* LiveKit's non-secret config is shared by Compose-style ConfigMap mounts and
+TURN-enabled Secret mounts. TURN credentials are included only when the caller
+explicitly renders a Secret, never in the ConfigMap. */}}
+{{- define "paca.livekitConfig" -}}
+port: 7880
+bind_addresses:
+  - 0.0.0.0
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 60000
+  use_external_ip: true
+{{- if .includeTurn }}
+  turn_servers:
+    - host: {{ required "meetings.livekit.turn.host is required when TURN is enabled" .root.Values.meetings.livekit.turn.host | quote }}
+      port: {{ .root.Values.meetings.livekit.turn.port }}
+      protocol: {{ .root.Values.meetings.livekit.turn.protocol | quote }}
+      username: {{ required "secrets.meetingTurnUsername is required when TURN is enabled" .root.Values.secrets.meetingTurnUsername | quote }}
+      credential: {{ required "secrets.meetingTurnCredential is required when TURN is enabled" .root.Values.secrets.meetingTurnCredential | quote }}
+{{- end }}
+webhook:
+  api_key: {{ if .webhookAPIKey }}{{ .webhookAPIKey | quote }}{{ else }}__LIVEKIT_API_KEY__{{ end }}
+  urls:
+    - http://{{ include "paca.fullname" .root }}-api:8080/api/v1/webhooks/livekit
+logging:
+  level: info
+{{- end -}}
+
+{{- define "paca.meetingsPublicUrl" -}}
+{{- if .Values.meetings.publicUrl -}}
+{{- .Values.meetings.publicUrl -}}
+{{- else if .Values.publicUrl -}}
+{{- $parsed := urlParse .Values.publicUrl -}}
+{{- $scheme := "ws" -}}
+{{- if eq $parsed.scheme "https" -}}{{- $scheme = "wss" -}}{{- end -}}
+{{- printf "%s://%s/livekit" $scheme $parsed.host -}}
+{{- else -}}
+{{- required "meetings.publicUrl or publicUrl is required when meetings are enabled" .Values.meetings.publicUrl -}}
 {{- end -}}
 {{- end -}}
 

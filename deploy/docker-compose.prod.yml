@@ -275,6 +275,76 @@ services:
       timeout: 5s
       retries: 10
 
+  # ── Meetings (optional, enabled with --profile meetings) ───────────────────
+  # WebRTC media uses direct UDP. Open 50000-60000/UDP and 7881/TCP on the host;
+  # only signaling is proxied by Caddy at /livekit/*.
+  livekit:
+    image: ${LIVEKIT_SERVER_IMAGE:-livekit/livekit-server:v1.9.6}
+    profiles: [meetings]
+    restart: unless-stopped
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        cp /etc/livekit/livekit.yaml /tmp/livekit.yaml && sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml && exec /livekit-server --config /tmp/livekit.yaml
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
+      NODE_IP: ${LIVEKIT_NODE_IP:-}
+      REDIS_HOST: ${LIVEKIT_REDIS_ADDRESS:-valkey:6379}
+      REDIS_PASSWORD: ${LIVEKIT_REDIS_PASSWORD:-${VALKEY_PASSWORD:-}}
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-60000:50000-60000/udp"
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    depends_on:
+      valkey:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7880/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  livekit-egress:
+    image: ${LIVEKIT_EGRESS_IMAGE:-livekit/egress:v1.15.0}
+    profiles: [meetings]
+    restart: unless-stopped
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      LIVEKIT_WS_URL: ws://livekit:7880
+      EGRESS_CONFIG_BODY: |
+        insecure: true
+        ws_url: ws://livekit:7880
+        redis:
+          address: ${LIVEKIT_REDIS_ADDRESS:-valkey:6379}
+          password: "${LIVEKIT_REDIS_PASSWORD:-${VALKEY_PASSWORD:-}}"
+        health_port: 8080
+        logging:
+          level: info
+    depends_on:
+      livekit:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+        required: false
+      rustfs:
+        condition: service_healthy
+        required: false
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    deploy:
+      resources:
+        limits:
+          cpus: "2.00"
+          memory: 2G
+
   # ── API (Go backend) ────────────────────────────────────────────────────────
   api:
     image: ${PACA_API_IMAGE:-pacaai/paca-api:latest}
@@ -289,6 +359,26 @@ services:
       KB_APP_DSN: ${KB_APP_DSN:-postgres://kb_app:${KB_APP_PASSWORD:?KB_APP_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-paca_kb}?sslmode=disable}
       KB_READER_DSN: ${KB_READER_DSN:-postgres://kb_reader:${KB_READER_PASSWORD:?KB_READER_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-paca_kb}?sslmode=disable}
       REDIS_URL: ${REDIS_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@valkey:6379/0}
+      # Meetings are opt-in. The API fails loudly if enabled without all secrets.
+      MEETINGS_ENABLED: ${MEETINGS_ENABLED:-false}
+      LIVEKIT_URL: ${LIVEKIT_URL:-http://livekit:7880}
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL:-}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET:-}
+      MEETING_STT_BASE_URL: ${MEETING_STT_BASE_URL:-}
+      MEETING_STT_API_KEY: ${MEETING_STT_API_KEY:-}
+      MEETING_STT_MODEL: ${MEETING_STT_MODEL:-}
+      MEETING_STT_LANGUAGE: ${MEETING_STT_LANGUAGE:-}
+      MEETING_AUDIO_RETENTION: ${MEETING_AUDIO_RETENTION:-720h}
+      MEETING_MAX_DURATION_MINUTES: ${MEETING_MAX_DURATION_MINUTES:-480}
+      MEETING_STT_MAX_UPLOAD_BYTES: ${MEETING_STT_MAX_UPLOAD_BYTES:-24MiB}
+      # Office-document previews: LibreOffice in this image renders .docx/.xlsx/
+      # .pptx (and legacy/ODF siblings) to PDF on the first view, and caches the
+      # PDF in the object store. The defaults match the bundled image.
+      OFFICE_PREVIEW_TIMEOUT: ${OFFICE_PREVIEW_TIMEOUT:-60s}
+      OFFICE_PREVIEW_CONCURRENCY: ${OFFICE_PREVIEW_CONCURRENCY:-2}
+      OFFICE_PREVIEW_MAX_BYTES: ${OFFICE_PREVIEW_MAX_BYTES:-25MiB}
+      MEETING_TOKEN_TTL: ${MEETING_TOKEN_TTL:-10m}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required — set it in your .env file}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-168h}
@@ -411,6 +501,7 @@ services:
       # /plugins/*, /plugins-mcp/* and /plugins-skills/* to the API instead of
       # serving the plugin folders below.
       PLUGINS_STORE: ${PLUGINS_STORE:-local}
+      LIVEKIT_UPSTREAM: livekit:7880
     volumes:
       # Caddyfile must exist alongside this docker-compose.yml.
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -429,6 +520,9 @@ services:
         required: false  # skipped when --scale web=0 (external / CDN-hosted frontend)
       realtime:
         condition: service_started
+      livekit:
+        condition: service_started
+        required: false
 
   # ── Agent Runner (optional) ─────────────────────────────────────────────────
   # Go replacement for the old Python "ai-agent" service. Suppress with

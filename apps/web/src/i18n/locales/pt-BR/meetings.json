@@ -1,0 +1,236 @@
+{
+	"page": {
+		"title": "Reuniões",
+		"subtitle": "Encontre sua equipe e mantenha a ata junto com o trabalho.",
+		"create": "Criar reunião",
+		"duration": "{{minutes}} min",
+		"noPermission": "Você não tem permissão para ver as reuniões do projeto",
+		"noPermissionHint": "Peça a um administrador do projeto que conceda acesso.",
+		"disabled": "As reuniões não estão habilitadas neste servidor",
+		"disabledHint": "Um administrador pode habilitá-las na configuração do servidor.",
+		"loadFailed": "Não foi possível carregar as reuniões. Tente novamente."
+	},
+	"filters": {
+		"upcoming": "Próximas",
+		"live": "Agora",
+		"past": "Passadas",
+		"cancelled": "Canceladas"
+	},
+	"empty": {
+		"upcoming": "Não há reuniões próximas",
+		"live": "Não há reuniões acontecendo agora",
+		"past": "Ainda não há reuniões passadas",
+		"cancelled": "Não há reuniões canceladas"
+	},
+	"common": {
+		"cancel": "Cancelar",
+		"close": "Fechar",
+		"retry": "Tentar novamente",
+		"loadMore": "Carregar mais"
+	},
+	"fields": {
+		"title": "Título",
+		"titlePlaceholder": "Sobre o que é esta reunião?",
+		"description": "Descrição",
+		"descriptionPlaceholder": "Adicione contexto para os participantes",
+		"scheduledAt": "Data e hora",
+		"durationMinutes": "Duração (minutos)"
+	},
+	"meetings": {
+		"create": {
+			"title": "Criar reunião",
+			"description": "Inicie uma reunião imediata ou agende para depois.",
+			"fromTask": "Crie uma reunião a partir da tarefa “{{title}}”. A ata será anexada automaticamente a esta tarefa.",
+			"schedule": "Agendar para depois",
+			"scheduleHint": "Desative para criar uma reunião imediata",
+			"submit": "Criar",
+			"failed": "Não foi possível criar a reunião. Tente novamente."
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "Agendada",
+			"live": "Em andamento",
+			"ended": "Encerrada",
+			"cancelled": "Cancelada"
+		},
+		"recording": {
+			"idle": "Sem gravação",
+			"starting": "Iniciando gravação",
+			"recording": "Gravando",
+			"processing": "Processando áudio",
+			"ready": "Gravação pronta",
+			"failed": "Falha na gravação",
+			"expired": "Áudio expirado"
+		},
+		"transcription": {
+			"pending": "Transcrição pendente",
+			"processing": "Transcrevendo",
+			"ready": "Transcrição pronta",
+			"failed": "Falha na transcrição"
+		}
+	},
+	"detail": {
+		"notFound": "Reunião não encontrada",
+		"join": "Entrar na reunião",
+		"edit": "Editar",
+		"save": "Salvar alterações",
+		"about": "Sobre esta reunião",
+		"noDescription": "Nenhuma descrição foi adicionada.",
+		"sourceTask": "Tarefa de origem",
+		"updateFailed": "Não foi possível atualizar a reunião. Tente novamente.",
+		"cancelFailed": "Não foi possível cancelar a reunião. Tente novamente.",
+		"deleteFailed": "Não foi possível excluir a reunião. Tente novamente.",
+		"endFailed": "Não foi possível encerrar a reunião. Tente novamente.",
+		"recordingFailed": "Não foi possível alterar o estado da gravação. Tente novamente.",
+		"retryFailed": "Não foi possível tentar a transcrição novamente. Tente novamente.",
+		"downloadFailed": "Não foi possível preparar o download. Tente novamente.",
+		"recording": "Gravação de áudio",
+		"consentHint": "A gravação só começa depois que todos os participantes atuais concordam explicitamente.",
+		"startRecording": "Iniciar gravação",
+		"stopRecording": "Parar gravação",
+		"downloadAudio": "Baixar áudio",
+		"retryTranscription": "Tentar transcrição novamente",
+		"attachmentFailed": "Não foi possível anexar a ata à tarefa. Uma nova tentativa será feita automaticamente.",
+		"transcriptionFailed": "A transcrição falhou. O áudio foi mantido e você pode tentar novamente.",
+		"end": "Encerrar reunião",
+		"cancel": "Cancelar reunião",
+		"cancelConfirm": "Cancelar esta reunião? Os participantes não poderão mais entrar.",
+		"delete": "Excluir reunião",
+		"deleteConfirm": "Excluir esta reunião e sua ata? Os arquivos anexados às tarefas não serão excluídos silenciosamente."
+	},
+	"participants": {
+		"title": "Participantes",
+		"guest": "Convidado",
+		"empty": "Nenhum participante entrou ainda"
+	},
+	"invites": {
+		"title": "Convites",
+		"description": "Convide um membro do projeto ou crie um link protegido para um convidado externo.",
+		"kind": "Tipo de convite",
+		"member": "Membro do projeto",
+		"guest": "Convidado externo",
+		"guestLink": "Link compartilhado",
+		"guestLinkHint": "Qualquer pessoa com este link pode entrar até o limite de conexões acabar.",
+		"label": "Nome do link (opcional)",
+		"labelPlaceholder": "Por exemplo: para o fornecedor",
+		"maxUses": "Limite de conexões",
+		"selectMember": "Selecione um membro do projeto",
+		"searchMembers": "Pesquisar membros",
+		"guestName": "Nome do convidado",
+		"guestEmail": "E-mail do convidado (opcional)",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "Nenhum e-mail é enviado automaticamente. Copie o link protegido e envie você mesmo.",
+		"guestLinkReady": "O link protegido está pronto. Ele é mostrado apenas uma vez.",
+		"sharedLinkReady": "Compartilhe este link: ele aceita até {{uses}} conexões.",
+		"sharedLinkFallback": "Link compartilhado",
+		"usage": "{{used}} de {{max}} conexões usadas",
+		"copyLink": "Copiar link do convidado",
+		"copied": "Copiado",
+		"linkShownOnce": "Guarde este link com segurança. O servidor armazena apenas seu hash.",
+		"create": "Criar convite",
+		"createFailed": "Não foi possível criar o convite. Tente novamente.",
+		"respondFailed": "Não foi possível responder ao convite. Tente novamente.",
+		"revokeFailed": "Não foi possível revogar o convite. Tente novamente.",
+		"accept": "Aceitar",
+		"decline": "Recusar",
+		"revoke": "Revogar",
+		"empty": "Ainda não há convites",
+		"status": {
+			"invited": "Convidado",
+			"accepted": "Aceito",
+			"declined": "Recusado",
+			"revoked": "Revogado"
+		}
+	},
+	"protocol": {
+		"title": "Transcrição e ata",
+		"download": "Baixar ata",
+		"save": "Salvar ata",
+		"saveFailed": "Não foi possível salvar a ata. Tente novamente.",
+		"downloadFailed": "Não foi possível baixar a ata. Tente novamente.",
+		"tab": "Ata",
+		"edit": "Editar",
+		"preview": "Visualizar",
+		"markdownHint": "Edite a ata em Markdown. Comentários e arquivos de tarefas anexados são atualizados ao salvar.",
+		"markdown": "Ata em Markdown",
+		"loadFailed": "Não foi possível carregar a ata."
+	},
+	"transcript": {
+		"tab": "Transcrição",
+		"loadFailed": "A transcrição ainda não está disponível."
+	},
+	"attachments": {
+		"title": "Anexos das tarefas",
+		"add": "Anexar à tarefa",
+		"empty": "A ata ainda não foi anexada a uma tarefa.",
+		"task": "Tarefa {{id}}",
+		"description": "Anexe a ata a outra tarefa deste projeto. Anexos existentes não são duplicados.",
+		"searchTasks": "Pesquisar tarefas",
+		"noTasks": "Nenhuma tarefa correspondente",
+		"alreadyAttached": "Já anexado",
+		"attach": "Anexar ata",
+		"withAudio": "Anexar também o áudio",
+		"withAudioHint": "O áudio é opcional e continua sujeito ao período de retenção.",
+		"failed": "Não foi possível anexar a ata. Tente novamente."
+	},
+	"join": {
+		"title": "Pronto para entrar?",
+		"description": "Verifique sua câmera e microfone antes de entrar na reunião.",
+		"guestDescription": "Você entrará como convidado. Não receberá acesso ao projeto nem às suas tarefas.",
+		"displayName": "Nome de exibição",
+		"displayNamePlaceholder": "Como os outros participantes devem ver você?",
+		"previewStart": "Ativar pré-visualização",
+		"previewRestart": "Reiniciar pré-visualização",
+		"previewUnavailable": "A pré-visualização da câmera e do microfone não está disponível.",
+		"mutePreview": "Silenciar microfone da pré-visualização",
+		"unmutePreview": "Ativar microfone da pré-visualização",
+		"cameraOffPreview": "Desligar câmera da pré-visualização",
+		"cameraOnPreview": "Ligar câmera da pré-visualização",
+		"consent": "Concordo com a gravação de áudio",
+		"consentHint": "Você pode retirar o consentimento saindo da reunião. O organizador inicia a gravação manualmente.",
+		"consentRequiredHint": "Uma gravação está ativa. Você deve concordar antes de receber o token da sala.",
+		"consentRequired": "Seu consentimento é necessário para entrar durante a gravação.",
+		"submit": "Entrar",
+		"failed": "Não foi possível entrar na reunião. Tente novamente."
+	},
+	"room": {
+		"title": "Sala de reunião",
+		"back": "Voltar aos detalhes da reunião",
+		"recording": "Gravação de áudio em andamento",
+		"leave": "Sair da reunião",
+		"mediaError": "Ocorreu um erro de câmera, microfone ou conexão.",
+		"dismissError": "Dispensar",
+		"connection": {
+			"disconnected": "Desconectado",
+			"connecting": "Conectando",
+			"connected": "Conectado",
+			"reconnecting": "Reconectando"
+		}
+	},
+	"guest": {
+		"badge": "Reunião de convidado",
+		"hello": "Olá, {{name}}",
+		"organizer": "Organizador: {{name}}",
+		"isolation": "Este link pessoal concede acesso apenas a esta reunião. Não concede acesso ao projeto, às tarefas, à transcrição ou à ata.",
+		"isolationShared": "Este link compartilhado concede acesso apenas a esta reunião. Não concede acesso ao projeto, às tarefas, à transcrição ou à ata.",
+		"invalidTitle": "Este convite não é válido",
+		"invalidDescription": "O link pode ser inválido ou a reunião não está mais disponível.",
+		"expired": "Este convite expirou.",
+		"unavailable": "Este convite não está mais disponível.",
+		"sharedTitle": "Link de convite compartilhado",
+		"sharedHint": "Restam {{uses}} conexões neste link. Seu nome ficará visível para os participantes.",
+		"limitReached": "Este link não tem mais conexões disponíveis. Peça um novo ao organizador.",
+		"notStarted": "A reunião ainda não começou",
+		"notStartedHint": "Agendada para {{time}}. Você pode entrar agora e aguardar o organizador.",
+		"ended": "Esta reunião já terminou.",
+		"cancelled": "Esta reunião foi cancelada pelo organizador.",
+		"revoked": "O organizador revogou este link.",
+		"declined": "Este convite foi recusado."
+	},
+	"task": {
+		"create": "Criar reunião",
+		"title": "Reuniões relacionadas",
+		"protocolReady": "Ata pronta"
+	}
+}

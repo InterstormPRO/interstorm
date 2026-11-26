@@ -111,7 +111,7 @@
 		X-Frame-Options "DENY"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
-		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
 		X-XSS-Protection "0"
 		-Server
 	}
@@ -129,6 +129,12 @@
 
 	handle_path /ws/* {
 		reverse_proxy realtime:3001
+	}
+
+	# LiveKit signaling only; WebRTC UDP media is published directly by the
+	# LiveKit service and must never be proxied through HTTP.
+	handle_path /livekit/* {
+		reverse_proxy livekit:7880
 	}
 
 	# Plugin frontend bundles: shared folder (PLUGINS_STORE=local) or the API

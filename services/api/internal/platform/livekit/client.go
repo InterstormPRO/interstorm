@@ -64,13 +64,23 @@ func (c *Client) IssueAccessToken(identity, displayName, roomName string) (strin
 	return token.ToJWT()
 }
 
-// EnsureRoom creates the room if it does not exist yet.
+// EnsureRoom creates the room if it does not exist yet. LiveKit rooms are
+// shared by every participant, so an already-existing room is a successful
+// outcome, including when another join request creates it concurrently.
 func (c *Client) EnsureRoom(ctx context.Context, roomName string) error {
-	_, err := c.rooms.CreateRoom(ctx, &livekit.CreateRoomRequest{Name: roomName})
-	if err != nil {
-		return fmt.Errorf("livekit: create room: %w", err)
+	if c.roomExists(ctx, roomName) {
+		return nil
 	}
-	return nil
+	_, createErr := c.rooms.CreateRoom(ctx, &livekit.CreateRoomRequest{Name: roomName})
+	if createErr == nil || c.roomExists(ctx, roomName) {
+		return nil
+	}
+	return fmt.Errorf("livekit: create room: %w", createErr)
+}
+
+func (c *Client) roomExists(ctx context.Context, roomName string) bool {
+	rooms, err := c.rooms.ListRooms(ctx, &livekit.ListRoomsRequest{Names: []string{roomName}})
+	return err == nil && len(rooms.GetRooms()) > 0
 }
 
 // EndRoom disconnects all participants and removes the room.

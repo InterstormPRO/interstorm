@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import {
 	BookOpen,
+	Bot,
 	BrainCircuit,
 	Database,
 	KeyRound,
@@ -13,6 +14,7 @@ import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSettings";
 import { EmbeddingSettings } from "@/components/admin/settings/EmbeddingSettings";
 import { KnowledgeSettings } from "@/components/admin/settings/KnowledgeSettings";
+import { LLMCatalogSettings } from "@/components/admin/settings/LLMCatalogSettings";
 import { LoginSecuritySettings } from "@/components/admin/settings/LoginSecuritySettings";
 import { SsoSettings } from "@/components/admin/settings/SsoSettings";
 import { myPermissionsQueryOptions } from "@/lib/admin-api";
@@ -25,6 +27,7 @@ type Section =
 	| "embedding"
 	| "knowledge"
 	| "connections"
+	| "llm"
 	| "sso"
 	| "security";
 
@@ -33,6 +36,7 @@ const SECTIONS: Section[] = [
 	"embedding",
 	"knowledge",
 	"connections",
+	"llm",
 	"sso",
 	"security",
 ];
@@ -59,10 +63,11 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			// tier manages them, **and** every signed-in member reads the list —
 			// the agent settings' databases block draws its checkboxes from it.
 			connections: hasPermission(permissions, "settings:write"),
+			llm: hasPermission(permissions, "settings.llm:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
 		};
-		if (!can.branding && !can.sso && !can.security) {
+		if (!can.branding && !can.llm && !can.sso && !can.security) {
 			throw redirect({ to: "/home" });
 		}
 		return { can };
@@ -78,6 +83,7 @@ const ICONS = {
 	embedding: BrainCircuit,
 	knowledge: BookOpen,
 	connections: Database,
+	llm: Bot,
 	sso: KeyRound,
 	security: Lock,
 } as const;
@@ -99,7 +105,8 @@ function SettingsPage() {
 					s === "branding" ||
 					s === "embedding" ||
 					s === "knowledge" ||
-					s === "connections",
+					s === "connections" ||
+					s === "llm",
 			),
 		},
 		{
@@ -160,6 +167,7 @@ function SettingsPage() {
 					{active === "embedding" ? <EmbeddingSettings /> : null}
 					{active === "knowledge" ? <KnowledgeSettings /> : null}
 					{active === "connections" ? <ConnectionsSettings /> : null}
+					{active === "llm" ? <LLMCatalogSettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{active === "security" ? <LoginSecuritySettings /> : null}
 				</main>

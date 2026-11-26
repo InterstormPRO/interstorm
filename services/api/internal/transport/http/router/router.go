@@ -73,6 +73,9 @@ type Deps struct {
 	Conversation *handler.ConversationHandler
 	Automation   *handler.AutomationHandler
 	Settings     *handler.SettingsHandler
+	// LLMCatalog serves the superadmin provider/model overrides and the
+	// effective catalog used by agent forms; optional.
+	LLMCatalog *handler.LLMCatalogHandler
 	// Embedding serves the admin embedding-provider settings of the RAG
 	// knowledge base; optional.
 	Embedding *handler.EmbeddingHandler
@@ -429,6 +432,14 @@ func New(deps Deps) http.Handler {
 					r.With(emb).Post("/settings/embedding/test", deps.Embedding.TestSettings)
 				}
 
+				// Effective LLM provider/model selection is a separate privilege
+				// from general settings: only SUPER_ADMIN holds it by default.
+				if deps.LLMCatalog != nil {
+					llm := require.Global(iam.ActionSettingsLLMWrite)
+					r.With(llm).Get("/settings/llm-catalog", deps.LLMCatalog.GetAdmin)
+					r.With(llm).Put("/settings/llm-catalog", deps.LLMCatalog.Update)
+				}
+
 				// Login security: MFA requirement, IP allow-lists, and resetting
 				// an account's MFA. Root-equivalent — see
 				// iam.ActionSettingsSecurityWrite.
@@ -506,135 +517,141 @@ func New(deps Deps) http.Handler {
 			// literal path segment over a param at the same level, the same
 			// way "/projects/workspace-stats" is disambiguated from
 			// "/projects/{projectId}" elsewhere in this file.
-			if deps.Agent != nil {
+			if deps.Agent != nil || deps.LLMCatalog != nil {
 				r.Route("/agents", func(r chi.Router) {
 					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
 					r.Use(httpmw.RequireFreshPassword())
-					r.Get("/llm-models", deps.Agent.GetLLMModels)
-					r.Get("/skill-templates", deps.Agent.ListSkillTemplates)
-
-					// Any authenticated human may browse global agents (to chat
-					// with one) — unlike /admin/agents, this is intentionally
-					// not permission-gated, matching how any project member can
-					// already see a project's agents. It's the same handler as
-					// the admin listing, just reachable without an admin
-					// permission.
-					r.Get("/", deps.Agent.ListGlobalAgents)
-
-					// Agent self-service (authenticated with the agent's
-					// own API key) — what the MCP server calls when running as a
-					// global agent to populate its own permission map.
-					r.Get("/me/global-permissions", deps.Agent.GetMyGlobalPermissions)
-					r.Get("/me/projects", deps.Agent.GetMyInvitedProjects)
-
-					// Agent self-service memories — the memory_list / memory_save /
-					// memory_delete MCP tools. Gated on the calling agent's own
-					// identity (its API key), not on a human's permission: a memory
-					// belongs to the agent, and an agent may only touch its own.
-					r.Get("/me/memories", deps.Agent.ListMyMemories)
-					r.Post("/me/memories", deps.Agent.SaveMyMemory)
-					r.Delete("/me/memories/{memoryId}", deps.Agent.DeleteMyMemory)
-
-					// Agent self-service knowledge-base tools — the rag_search /
-					// rag_list_documents MCP tools. Same contract as the memories
-					// above: the agent's own API key is the whole authorization, and
-					// the only bases it can reach are the ones bound to it in kb-db.
-					if deps.Rag != nil {
-						r.Post("/me/rag/search", deps.Rag.Search)
-						r.Get("/me/rag/documents", deps.Rag.ListDocuments)
+					if deps.LLMCatalog != nil {
+						r.Get("/llm-models", deps.LLMCatalog.GetEffective)
+					} else {
+						r.Get("/llm-models", deps.Agent.GetLLMModels)
 					}
+					if deps.Agent != nil {
+						r.Get("/skill-templates", deps.Agent.ListSkillTemplates)
 
-					// Agent self-service SQL tools — the sql_list_connections /
-					// sql_list_tables / sql_table_schema / sql_query MCP tools. Same
-					// contract again: the agent's own API key is the whole
-					// authorization, and the service only opens connections bound to
-					// that agent and enabled. Statements pass platform/sqlguard first
-					// and the answer is capped, so a prompt-injected agent cannot
-					// write or dump a table.
-					if deps.SQLConn != nil {
-						r.Get("/me/sql/connections", deps.SQLConn.MyConnections)
-						r.Get("/me/sql/{connectionId}/tables", deps.SQLConn.MyTables)
-						r.Get("/me/sql/{connectionId}/columns", deps.SQLConn.MyTableSchema)
-						r.Post("/me/sql/{connectionId}/query", deps.SQLConn.MyQuery)
-					}
+						// Any authenticated human may browse global agents (to chat
+						// with one) — unlike /admin/agents, this is intentionally
+						// not permission-gated, matching how any project member can
+						// already see a project's agents. It's the same handler as
+						// the admin listing, just reachable without an admin
+						// permission.
+						r.Get("/", deps.Agent.ListGlobalAgents)
 
-					// Agent self-service 1C tools — the onec_list_connections /
-					// onec_list_entities / onec_entity_data MCP tools. Same contract,
-					// and every route is a GET: the 1C connector has no write path,
-					// so there is no verb here that could change data.
-					if deps.Onec != nil {
-						r.Get("/me/onec/connections", deps.Onec.MyConnections)
-						r.Get("/me/onec/{connectionId}/entities", deps.Onec.MyEntities)
-						r.Get("/me/onec/{connectionId}/entities/{entity}/data", deps.Onec.MyEntityData)
-					}
+						// Agent self-service (authenticated with the agent's
+						// own API key) — what the MCP server calls when running as a
+						// global agent to populate its own permission map.
+						r.Get("/me/global-permissions", deps.Agent.GetMyGlobalPermissions)
+						r.Get("/me/projects", deps.Agent.GetMyInvitedProjects)
 
-					// Agent self-service reads of a conversation by ID (any
-					// project, or global) — the read_conversation MCP tool's
-					// path when a user attaches a Conversation as chat context.
-					// Deliberately separate from the human-facing
-					// /projects/{projectId}/conversations and
-					// /agents/conversations routes below: both of those
-					// authorize against a human member/actor identity a bare
-					// agent doesn't have (see
-					// agentdom.Service.GetConversationForAgent's doc comment).
-					if deps.Conversation != nil {
-						r.With(require.ConversationByID("conversationId", iam.ActionConversationsRead)).Get("/me/conversations/{conversationId}", deps.Conversation.GetConversationForAgent)
-						r.With(require.ConversationByID("conversationId", iam.ActionConversationsRead)).Get("/me/conversations/{conversationId}/events", deps.Conversation.GetConversationEventsForAgent)
+						// Agent self-service memories — the memory_list / memory_save /
+						// memory_delete MCP tools. Gated on the calling agent's own
+						// identity (its API key), not on a human's permission: a memory
+						// belongs to the agent, and an agent may only touch its own.
+						r.Get("/me/memories", deps.Agent.ListMyMemories)
+						r.Post("/me/memories", deps.Agent.SaveMyMemory)
+						r.Delete("/me/memories/{memoryId}", deps.Agent.DeleteMyMemory)
 
-						// Agent self-service file tools тАФ attach_conversation_file /
-						// list_conversation_attachments. Deliberately NOT behind
-						// require.ConversationByID(conversations:write): agents are not
-						// granted that action by default, and the only thing to
-						// authorize is the agent's own identity. The service fails
-						// closed unless the caller IS the agent this conversation runs
-						// as (its agent_id or its sandbox twin) тАФ see
-						// agentdom.Service.AuthorizeConversationArtifacts.
-						r.Post("/me/conversations/{conversationId}/attachments", deps.Conversation.AttachConversationFileForAgent)
-						r.Get("/me/conversations/{conversationId}/attachments", deps.Conversation.ListConversationAttachmentsForAgent)
-					}
+						// Agent self-service knowledge-base tools — the rag_search /
+						// rag_list_documents MCP tools. Same contract as the memories
+						// above: the agent's own API key is the whole authorization, and
+						// the only bases it can reach are the ones bound to it in kb-db.
+						if deps.Rag != nil {
+							r.Post("/me/rag/search", deps.Rag.Search)
+							r.Get("/me/rag/documents", deps.Rag.ListDocuments)
+						}
 
-					// Global chat — chatting with a global agent from the home
-					// page / admin pages, no project context. Any authenticated
-					// human may chat with any global agent, same as any project
-					// member may chat with a project agent — deliberately not
-					// gated behind PermissionConversationsRead (a regular
-					// USER-role human has no global conversations.* permission
-					// by default, and this chat is meant to be available to
-					// every user).
-					// Auto mode's resolve step for global chat — ungated like the
-					// routes below it (every global agent is a candidate, no
-					// per-caller filtering needed — see ResolveGlobalAutoAgent's
-					// doc comment).
-					r.Post("/resolve-auto", deps.Agent.ResolveGlobalAutoAgent)
-					r.Get("/{agentId}/chat-sessions", deps.Agent.ListGlobalChatSessions)
-					r.Post("/{agentId}/chat-sessions", deps.Agent.StartGlobalChatSession)
-					r.Post("/chat-sessions/{sessionId}/messages", deps.Agent.SendGlobalChatMessage)
+						// Agent self-service SQL tools — the sql_list_connections /
+						// sql_list_tables / sql_table_schema / sql_query MCP tools. Same
+						// contract again: the agent's own API key is the whole
+						// authorization, and the service only opens connections bound to
+						// that agent and enabled. Statements pass platform/sqlguard first
+						// and the answer is capped, so a prompt-injected agent cannot
+						// write or dump a table.
+						if deps.SQLConn != nil {
+							r.Get("/me/sql/connections", deps.SQLConn.MyConnections)
+							r.Get("/me/sql/{connectionId}/tables", deps.SQLConn.MyTables)
+							r.Get("/me/sql/{connectionId}/columns", deps.SQLConn.MyTableSchema)
+							r.Post("/me/sql/{connectionId}/query", deps.SQLConn.MyQuery)
+						}
 
-					if deps.Conversation != nil {
-						r.Get("/conversations", deps.Conversation.ListGlobalConversations)
-						r.Get("/conversations/{conversationId}", deps.Conversation.GetGlobalConversation)
-						r.Get("/conversations/{conversationId}/events", deps.Conversation.GetGlobalConversationEvents)
-						// Conversation artifacts (phase 4.8) тАФ the files an agent
-						// produced for this chat. Read-only for the browser: files are
-						// uploaded by the agent-runner / MCP server through
-						// /agents/me/conversations/{conversationId}/attachments.
-						r.Get("/conversations/{conversationId}/attachments", deps.Conversation.ListGlobalConversationAttachments)
-						r.Get("/conversations/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetGlobalConversationAttachmentContent)
-						r.Post("/conversations/{conversationId}/stop", deps.Conversation.StopGlobalConversation)
-						r.Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
-						r.Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
-						r.Post("/conversations/{conversationId}/messages", deps.Conversation.SendGlobalConversationMessage)
-						r.Patch("/conversations/{conversationId}", deps.Conversation.UpdateGlobalConversation)
-						r.Delete("/conversations/{conversationId}", deps.Conversation.DeleteGlobalConversation)
+						// Agent self-service 1C tools — the onec_list_connections /
+						// onec_list_entities / onec_entity_data MCP tools. Same contract,
+						// and every route is a GET: the 1C connector has no write path,
+						// so there is no verb here that could change data.
+						if deps.Onec != nil {
+							r.Get("/me/onec/connections", deps.Onec.MyConnections)
+							r.Get("/me/onec/{connectionId}/entities", deps.Onec.MyEntities)
+							r.Get("/me/onec/{connectionId}/entities/{entity}/data", deps.Onec.MyEntityData)
+						}
 
-						// Workspace "Диалоги" — dialogs that live outside any project.
-						// Private to the caller by construction (project_id IS NULL,
-						// actor_account_id = caller), so they get the same ungated
-						// treatment as global chat above. Created here, then read and
-						// continued through the /agents/conversations/{id} routes —
-						// a dialog is just a conversation with source_channel 'chat'.
-						r.Get("/chat/dialogs", deps.Conversation.ListGlobalChatDialogs)
-						r.Post("/chat/dialogs", deps.Conversation.CreateGlobalChatDialog)
+						// Agent self-service reads of a conversation by ID (any
+						// project, or global) — the read_conversation MCP tool's
+						// path when a user attaches a Conversation as chat context.
+						// Deliberately separate from the human-facing
+						// /projects/{projectId}/conversations and
+						// /agents/conversations routes below: both of those
+						// authorize against a human member/actor identity a bare
+						// agent doesn't have (see
+						// agentdom.Service.GetConversationForAgent's doc comment).
+						if deps.Conversation != nil {
+							r.With(require.ConversationByID("conversationId", iam.ActionConversationsRead)).Get("/me/conversations/{conversationId}", deps.Conversation.GetConversationForAgent)
+							r.With(require.ConversationByID("conversationId", iam.ActionConversationsRead)).Get("/me/conversations/{conversationId}/events", deps.Conversation.GetConversationEventsForAgent)
+
+							// Agent self-service file tools тАФ attach_conversation_file /
+							// list_conversation_attachments. Deliberately NOT behind
+							// require.ConversationByID(conversations:write): agents are not
+							// granted that action by default, and the only thing to
+							// authorize is the agent's own identity. The service fails
+							// closed unless the caller IS the agent this conversation runs
+							// as (its agent_id or its sandbox twin) тАФ see
+							// agentdom.Service.AuthorizeConversationArtifacts.
+							r.Post("/me/conversations/{conversationId}/attachments", deps.Conversation.AttachConversationFileForAgent)
+							r.Get("/me/conversations/{conversationId}/attachments", deps.Conversation.ListConversationAttachmentsForAgent)
+						}
+
+						// Global chat — chatting with a global agent from the home
+						// page / admin pages, no project context. Any authenticated
+						// human may chat with any global agent, same as any project
+						// member may chat with a project agent — deliberately not
+						// gated behind PermissionConversationsRead (a regular
+						// USER-role human has no global conversations.* permission
+						// by default, and this chat is meant to be available to
+						// every user).
+						// Auto mode's resolve step for global chat — ungated like the
+						// routes below it (every global agent is a candidate, no
+						// per-caller filtering needed — see ResolveGlobalAutoAgent's
+						// doc comment).
+						r.Post("/resolve-auto", deps.Agent.ResolveGlobalAutoAgent)
+						r.Get("/{agentId}/chat-sessions", deps.Agent.ListGlobalChatSessions)
+						r.Post("/{agentId}/chat-sessions", deps.Agent.StartGlobalChatSession)
+						r.Post("/chat-sessions/{sessionId}/messages", deps.Agent.SendGlobalChatMessage)
+
+						if deps.Conversation != nil {
+							r.Get("/conversations", deps.Conversation.ListGlobalConversations)
+							r.Get("/conversations/{conversationId}", deps.Conversation.GetGlobalConversation)
+							r.Get("/conversations/{conversationId}/events", deps.Conversation.GetGlobalConversationEvents)
+							// Conversation artifacts (phase 4.8) тАФ the files an agent
+							// produced for this chat. Read-only for the browser: files are
+							// uploaded by the agent-runner / MCP server through
+							// /agents/me/conversations/{conversationId}/attachments.
+							r.Get("/conversations/{conversationId}/attachments", deps.Conversation.ListGlobalConversationAttachments)
+							r.Get("/conversations/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetGlobalConversationAttachmentContent)
+							r.Post("/conversations/{conversationId}/stop", deps.Conversation.StopGlobalConversation)
+							r.Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
+							r.Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
+							r.Post("/conversations/{conversationId}/messages", deps.Conversation.SendGlobalConversationMessage)
+							r.Patch("/conversations/{conversationId}", deps.Conversation.UpdateGlobalConversation)
+							r.Delete("/conversations/{conversationId}", deps.Conversation.DeleteGlobalConversation)
+
+							// Workspace "Диалоги" — dialogs that live outside any project.
+							// Private to the caller by construction (project_id IS NULL,
+							// actor_account_id = caller), so they get the same ungated
+							// treatment as global chat above. Created here, then read and
+							// continued through the /agents/conversations/{id} routes —
+							// a dialog is just a conversation with source_channel 'chat'.
+							r.Get("/chat/dialogs", deps.Conversation.ListGlobalChatDialogs)
+							r.Post("/chat/dialogs", deps.Conversation.CreateGlobalChatDialog)
+						}
 					}
 				})
 			}
@@ -1336,6 +1353,12 @@ func New(deps Deps) http.Handler {
 						// side (/agents/me/conversations/{conversationId}/attachments).
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/attachments", deps.Conversation.ListConversationAttachments)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetConversationAttachmentContent)
+						// Put an artifact into a task: reading the transcript is enough on
+						// the conversation side, and the task side needs tasks:write. The
+						// service links the existing files row (nothing is re-uploaded) and
+						// is idempotent, so a repeat returns the attachment it already has.
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead), require.Project(iam.ActionTasksWrite), httpmw.RequireJSONContentType()).
+							Post("/{conversationId}/attachments/{attachmentId}/attach-to-task", deps.Conversation.AttachConversationAttachmentToTask)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/stop", deps.Conversation.StopConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/pause", deps.Conversation.PauseConversation)
 						// Heartbeat deliberately stays Read: it's a passive
@@ -1389,6 +1412,10 @@ func New(deps Deps) http.Handler {
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/skill-packages/{packageId}", deps.SkillPackages.Get)
 					r.With(require.Global(iam.ActionAgentsWrite)).Post("/skill-packages/upload", deps.SkillPackages.Upload)
 					r.With(require.Global(iam.ActionAgentsWrite), httpmw.RequireJSONContentType()).Post("/skill-packages/import", deps.SkillPackages.ImportGit)
+					// Refresh re-imports a Git skill from its recorded coordinates and
+					// answers with the files that changed — the catalog's "update"
+					// button (phase 6).
+					r.With(require.Global(iam.ActionAgentsWrite)).Post("/skill-packages/{packageId}/refresh", deps.SkillPackages.Refresh)
 					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/skill-packages/{packageId}", deps.SkillPackages.Delete)
 				})
 			}

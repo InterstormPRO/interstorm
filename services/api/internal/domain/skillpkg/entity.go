@@ -97,6 +97,34 @@ type Package struct {
 	Files []FileInfo
 }
 
+// RefreshDiff is what re-importing a Git skill changed, file by file. Paths
+// are relative to the skill's root, the same form the file list uses.
+//
+// A refresh can change nothing (an unchanged upstream) or bump the version
+// without touching a file (a manifest-only edit) — the two are reported
+// separately, so the catalog can say "already up to date" instead of showing
+// an empty change list.
+type RefreshDiff struct {
+	VersionBefore string
+	VersionAfter  string
+	Added         []string
+	Updated       []string
+	Removed       []string
+}
+
+// UpToDate reports whether the refresh found no file changes at all.
+func (d RefreshDiff) UpToDate() bool {
+	return len(d.Added) == 0 && len(d.Updated) == 0 && len(d.Removed) == 0
+}
+
+// RefreshResult is one refresh: the stored package after the update and what
+// changed on the way. Package is the entry as it now stands (file list and
+// manifest included), so the caller can answer with the detail view.
+type RefreshResult struct {
+	Package *Package
+	Diff    RefreshDiff
+}
+
 // FindManifest returns SKILL.md from a file set, or nil if the set has none.
 // Comparison is on the exact path "SKILL.md" (case-sensitively) — the
 // manifest is at the skill's root, not nested.

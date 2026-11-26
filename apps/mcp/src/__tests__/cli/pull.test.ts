@@ -698,7 +698,9 @@ describe("runPull", () => {
 		expect(srv.client.batchGet.mock.calls.map((c) => c[1].length)).toEqual([
 			100, 50,
 		]);
-	});
+		// 150 documents plus the feed round trip exceed the 5 s default once the
+		// whole suite is running in parallel.
+	}, 60_000);
 
 	it("skips a doc whose id is not a plain id", async () => {
 		const srv = fakeServer();

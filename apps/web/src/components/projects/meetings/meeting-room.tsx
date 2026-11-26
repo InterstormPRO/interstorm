@@ -1,11 +1,10 @@
 import {
 	LiveKitRoom,
-	RoomEvent,
 	useConnectionState,
 	useRoomContext,
 	VideoConference,
 } from "@livekit/components-react";
-import { ConnectionState, type Room } from "livekit-client";
+import { ConnectionState, type Room, RoomEvent } from "livekit-client";
 import { Circle, PhoneOff } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -27,11 +26,7 @@ function RoomStatus({
 	useEffect(() => {
 		const mediaError = (error: Error) =>
 			onError(error.message || t("room.mediaError"));
-		const subscriptionError = (
-			_participant: unknown,
-			_trackSid: string,
-			reason: Error,
-		) => onError(reason?.message || t("room.mediaError"));
+		const subscriptionError = () => onError(t("room.mediaError"));
 		room.on(RoomEvent.MediaDevicesError, mediaError);
 		room.on(RoomEvent.TrackSubscriptionFailed, subscriptionError);
 		return () => {
@@ -50,7 +45,11 @@ function RoomStatus({
 			)}
 			{connectionState !== ConnectionState.Connected && (
 				<span className="rounded-full bg-background/90 px-3 py-1 text-xs text-muted-foreground shadow">
-					{t(`room.connection.${connectionState}`)}
+					{connectionState === ConnectionState.Disconnected
+						? t("room.connection.disconnected")
+						: connectionState === ConnectionState.Connecting
+							? t("room.connection.connecting")
+							: t("room.connection.reconnecting")}
 				</span>
 			)}
 		</div>
@@ -111,7 +110,6 @@ export function MeetingRoom({
 				connect
 				audio
 				video
-				adaptiveStream
 				onDisconnected={onLeave}
 				onError={(roomError) =>
 					setError(roomError.message || t("room.mediaError"))

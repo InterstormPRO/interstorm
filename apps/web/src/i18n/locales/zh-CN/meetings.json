@@ -1,0 +1,233 @@
+{
+	"page": {
+		"title": "会议",
+		"subtitle": "与项目团队会面，并将会议记录与工作保存在一起。",
+		"create": "创建会议",
+		"duration": "{{minutes}} 分钟",
+		"noPermission": "您没有查看项目会议的权限",
+		"noPermissionHint": "请向项目管理员申请访问权限。",
+		"disabled": "此服务器尚未启用会议功能",
+		"disabledHint": "管理员可以在服务器配置中启用会议。",
+		"loadFailed": "无法加载会议，请重试。"
+	},
+	"filters": {
+		"upcoming": "即将开始",
+		"live": "进行中",
+		"past": "已结束",
+		"cancelled": "已取消"
+	},
+	"empty": {
+		"upcoming": "没有即将开始的会议",
+		"live": "当前没有进行中的会议",
+		"past": "尚无已结束的会议",
+		"cancelled": "没有已取消的会议"
+	},
+	"common": {
+		"cancel": "取消",
+		"close": "关闭",
+		"retry": "重试",
+		"loadMore": "加载更多"
+	},
+	"fields": {
+		"title": "标题",
+		"titlePlaceholder": "这次会议讨论什么？",
+		"description": "描述",
+		"descriptionPlaceholder": "为参与者添加背景信息",
+		"scheduledAt": "日期和时间",
+		"durationMinutes": "时长（分钟）"
+	},
+	"meetings": {
+		"create": {
+			"title": "创建会议",
+			"description": "立即开始会议，或安排到稍后时间。",
+			"fromTask": "从任务“{{title}}”创建会议。会议记录将自动附加到此任务。",
+			"schedule": "稍后安排",
+			"scheduleHint": "关闭以创建即时会议",
+			"submit": "创建",
+			"failed": "无法创建会议，请重试。"
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "已安排",
+			"live": "进行中",
+			"ended": "已结束",
+			"cancelled": "已取消"
+		},
+		"recording": {
+			"idle": "未录制",
+			"starting": "正在开始录制",
+			"recording": "正在录制",
+			"processing": "正在处理音频",
+			"ready": "录制已就绪",
+			"failed": "录制失败",
+			"expired": "音频已过期"
+		},
+		"transcription": {
+			"pending": "等待转录",
+			"processing": "正在转录",
+			"ready": "转录已就绪",
+			"failed": "转录失败"
+		}
+	},
+	"detail": {
+		"notFound": "未找到会议",
+		"join": "加入会议",
+		"edit": "编辑",
+		"save": "保存更改",
+		"about": "关于此会议",
+		"noDescription": "尚未添加描述。",
+		"sourceTask": "来源任务",
+		"updateFailed": "无法更新会议，请重试。",
+		"cancelFailed": "无法取消会议，请重试。",
+		"deleteFailed": "无法删除会议，请重试。",
+		"endFailed": "无法结束会议，请重试。",
+		"recordingFailed": "无法更改录制状态，请重试。",
+		"retryFailed": "无法重试转录，请重试。",
+		"downloadFailed": "无法准备下载，请重试。",
+		"recording": "音频录制",
+		"consentHint": "只有当前所有参与者明确同意后，录制才会开始。",
+		"startRecording": "开始录制",
+		"stopRecording": "停止录制",
+		"downloadAudio": "下载音频",
+		"retryTranscription": "重试转录",
+		"attachmentFailed": "无法将会议记录附加到任务，系统将自动重试。",
+		"transcriptionFailed": "转录失败。音频已保留，您可以重试。",
+		"end": "结束会议",
+		"cancel": "取消会议",
+		"cancelConfirm": "取消此会议？参与者将无法再加入。",
+		"delete": "删除会议",
+		"deleteConfirm": "删除此会议及其会议记录？已附加的任务文件不会被静默删除。"
+	},
+	"participants": {
+		"title": "参与者",
+		"guest": "访客",
+		"empty": "尚无参与者加入"
+	},
+	"invites": {
+		"title": "邀请",
+		"description": "邀请项目成员，或为外部访客创建受保护的链接。",
+		"kind": "受邀者类型",
+		"member": "项目成员",
+		"guest": "外部访客",
+		"guestLink": "共享链接",
+		"guestLinkHint": "任何知道此链接的人都可以加入，直到连接上限用完。",
+		"label": "链接名称（可选）",
+		"labelPlaceholder": "例如：给承包商",
+		"maxUses": "连接上限",
+		"selectMember": "选择项目成员",
+		"searchMembers": "搜索成员",
+		"guestName": "访客姓名",
+		"guestEmail": "访客电子邮件（可选）",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "系统不会自动发送电子邮件。请复制受保护的链接并自行发送。",
+		"guestLinkReady": "访客链接已就绪，仅显示一次。",
+		"sharedLinkReady": "请分享此链接：最多可接受 {{uses}} 个连接。",
+		"sharedLinkFallback": "共享链接",
+		"usage": "已使用 {{used}}/{{max}} 个连接",
+		"copyLink": "复制访客链接",
+		"copied": "已复制",
+		"linkShownOnce": "请安全保存此链接。服务器仅保存其哈希值。",
+		"create": "创建邀请",
+		"createFailed": "无法创建邀请，请重试。",
+		"respondFailed": "无法回应邀请，请重试。",
+		"revokeFailed": "无法撤销邀请，请重试。",
+		"accept": "接受",
+		"decline": "拒绝",
+		"revoke": "撤销",
+		"empty": "尚无邀请",
+		"status": {
+			"invited": "已邀请",
+			"accepted": "已接受",
+			"declined": "已拒绝",
+			"revoked": "已撤销"
+		}
+	},
+	"protocol": {
+		"title": "转录与会议记录",
+		"download": "下载会议记录",
+		"save": "保存会议记录",
+		"saveFailed": "无法保存会议记录，请重试。",
+		"downloadFailed": "无法下载会议记录，请重试。",
+		"tab": "会议记录",
+		"edit": "编辑",
+		"preview": "预览",
+		"markdownHint": "编辑 Markdown 会议记录。保存后，已附加的任务评论和文件也会更新。",
+		"markdown": "Markdown 会议记录",
+		"loadFailed": "无法加载会议记录。"
+	},
+	"transcript": { "tab": "转录", "loadFailed": "转录尚不可用。" },
+	"attachments": {
+		"title": "任务附件",
+		"add": "附加到任务",
+		"empty": "会议记录尚未附加到任务。",
+		"task": "任务 {{id}}",
+		"description": "将会议记录附加到此项目中的另一个任务。现有附件不会重复。",
+		"searchTasks": "搜索任务",
+		"noTasks": "没有匹配的任务",
+		"alreadyAttached": "已附加",
+		"attach": "附加会议记录",
+		"withAudio": "同时附加音频",
+		"withAudioHint": "音频为可选项，仍受保留期限约束。",
+		"failed": "无法附加会议记录，请重试。"
+	},
+	"join": {
+		"title": "准备加入？",
+		"description": "进入会议前，请检查摄像头和麦克风。",
+		"guestDescription": "您将以访客身份加入。您不会获得项目或其任务的访问权限。",
+		"displayName": "显示名称",
+		"displayNamePlaceholder": "其他参与者应如何看到您？",
+		"previewStart": "启用预览",
+		"previewRestart": "重新开始预览",
+		"previewUnavailable": "摄像头和麦克风预览不可用。",
+		"mutePreview": "静音预览麦克风",
+		"unmutePreview": "取消静音预览麦克风",
+		"cameraOffPreview": "关闭预览摄像头",
+		"cameraOnPreview": "打开预览摄像头",
+		"consent": "我同意音频录制",
+		"consentHint": "您可以通过离开会议撤回同意。录制由主持人手动开始。",
+		"consentRequiredHint": "正在录制。您必须先同意才能获得会议室令牌。",
+		"consentRequired": "录制期间加入需要您的同意。",
+		"submit": "加入",
+		"failed": "无法加入会议，请重试。"
+	},
+	"room": {
+		"title": "会议室",
+		"back": "返回会议详情",
+		"recording": "正在录制音频",
+		"leave": "离开会议",
+		"mediaError": "发生摄像头、麦克风或连接错误。",
+		"dismissError": "关闭",
+		"connection": {
+			"disconnected": "已断开",
+			"connecting": "连接中",
+			"connected": "已连接",
+			"reconnecting": "正在重新连接"
+		}
+	},
+	"guest": {
+		"badge": "访客会议",
+		"hello": "您好，{{name}}",
+		"organizer": "主持人：{{name}}",
+		"isolation": "此个人链接仅允许访问本次会议，不会授予项目、任务、转录或会议记录的访问权限。",
+		"isolationShared": "此共享链接仅允许访问本次会议，不会授予项目、任务、转录或会议记录的访问权限。",
+		"invalidTitle": "此邀请无效",
+		"invalidDescription": "链接可能无效，或会议已不再可用。",
+		"expired": "此邀请已过期。",
+		"unavailable": "此邀请已不可用。",
+		"sharedTitle": "共享邀请链接",
+		"sharedHint": "此链接剩余 {{uses}} 个连接。参与者将看到你的名字。",
+		"limitReached": "此链接的连接已用完，请向主持人索取新链接。",
+		"notStarted": "会议尚未开始",
+		"notStartedHint": "计划于 {{time}} 开始。你可以现在加入并等待主持人。",
+		"ended": "该会议已经结束。",
+		"cancelled": "会议已被主持人取消。",
+		"revoked": "主持人已撤销此链接。",
+		"declined": "此邀请已被拒绝。"
+	},
+	"task": {
+		"create": "创建会议",
+		"title": "相关会议",
+		"protocolReady": "会议记录已就绪"
+	}
+}

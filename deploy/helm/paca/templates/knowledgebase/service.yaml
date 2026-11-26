@@ -1,0 +1,20 @@
+{{- if .Values.knowledgeBase.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "paca.fullname" . }}-kb
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" . "component" "kb") | nindent 4 }}
+spec:
+  # Headless: the StatefulSet has one replica and nothing needs a stable VIP,
+  # but the name must stay the one paca.knowledgeBaseAppDsn builds its DSN
+  # from (<fullname>-kb).
+  clusterIP: None
+  selector:
+    {{- include "paca.selectorLabels" (dict "root" . "component" "kb") | nindent 4 }}
+  ports:
+    - port: 5432
+      targetPort: postgres
+      name: postgres
+{{- end }}

@@ -49,6 +49,9 @@ import {
 	CodeInterpreterBanner,
 	CodeInterpreterContext,
 	CodeInterpreterToggleInline,
+	sandboxEscalatable,
+	sandboxUnavailableHintKey,
+	showsSandboxControl,
 } from "./code-interpreter";
 import { ConversationErrorBox } from "./conversation-error-box";
 import {
@@ -273,6 +276,30 @@ export function ConversationView({
 		[optimistic.events, isRunning],
 	);
 
+	// Where a reply's artifact cards can be attached: the conversation's own
+	// project, and the task it was started from (whose artifacts the server
+	// links automatically). Absent for a global chat and for a reader without
+	// tasks:write, who has no task to write to.
+	const canAttachArtifacts = !!projectId && hasProjectPermission("tasks:write");
+	const conversationArtifactTaskId = conversation?.task_id ?? null;
+	const conversationArtifactConversationId = conversation?.id ?? conversationId;
+	const artifactTaskLink = useMemo(
+		() =>
+			canAttachArtifacts && projectId
+				? {
+						projectId,
+						conversationId: conversationArtifactConversationId,
+						taskId: conversationArtifactTaskId,
+					}
+				: undefined,
+		[
+			canAttachArtifacts,
+			projectId,
+			conversationArtifactConversationId,
+			conversationArtifactTaskId,
+		],
+	);
+
 	const invalidate = (id: string = conversationId) => {
 		if (projectId) {
 			qc.invalidateQueries({
@@ -289,17 +316,22 @@ export function ConversationView({
 		}
 	};
 
-	// The Code Interpreter toggle is offered only where the server would
-	// actually honor it: a chat agent's conversation with no static environment
-	// attached (agent-runner's escalationConfig never escalates an
-	// environment-attached turn) and only to someone who may drive this
-	// conversation. Everywhere else the composer looks exactly as it did
-	// before this feature.
-	const showCodeInterpreter =
-		canControl &&
-		agent?.agent_type === "chat" &&
-		!conversation?.environment_id &&
-		!agent.default_environment_id;
+	// The Code Interpreter toggle obeys the same invariant as the new-dialog
+	// composer (see code-interpreter.tsx): an open dialog always offers it, and
+	// where the server would not honor it the pill stays visible but disabled,
+	// with the reason in its tooltip. "Would honor it" means a chat agent's
+	// conversation with no static environment attached — agent-runner's
+	// escalationConfig never escalates an environment-attached turn; an LLM or
+	// provider_cli agent is sandboxed on every turn already, an ACP agent runs on
+	// the user's own machine. A legacy "runs" conversation keeps the composer it
+	// had before this feature: no pill at all.
+	const isDialog = conversation?.source_channel === "chat";
+	const escalatable = sandboxEscalatable(agent, conversation);
+	const showCodeInterpreter = showsSandboxControl({
+		canControl,
+		isDialog,
+		escalatable,
+	});
 	const codeInterpreterEnabled = conversation?.code_interpreter === true;
 	// Enabling is what creates (on the server) the conversation's sandbox
 	// twin, so the returned row already names the agent the next turn runs
@@ -650,6 +682,10 @@ export function ConversationView({
 									enabled: codeInterpreterEnabled,
 									onToggle: (next) => chatModeMut.mutate(next),
 									pending: chatModeMut.isPending,
+									disabled: !escalatable,
+									hint: escalatable
+										? undefined
+										: t(sandboxUnavailableHintKey(agent)),
 								}
 							: null
 					}
@@ -662,6 +698,7 @@ export function ConversationView({
 						onCancel={onCancel}
 						turnAnchor="bottom"
 						environmentReady={environmentReady}
+						artifactTaskLink={artifactTaskLink}
 						pendingLabel={
 							codeInterpreterEnabled && !environmentReady
 								? t("agents.thread.sandboxStarting")

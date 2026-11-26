@@ -150,7 +150,9 @@ describe.skipIf(!hasGit)("git credential helper (real git)", () => {
 		expect(res.ok, JSON.stringify(res)).toBe(true);
 		expect(res.actions).toContain("fetched origin");
 		expect(counter.n).toBeGreaterThanOrEqual(2);
-	});
+		// Two real clones plus the 2 s the first credential takes to expire — over
+		// the 5 s default on a loaded suite.
+	}, 60_000);
 
 	it("a read credential cannot push; a write credential can", async () => {
 		const dir = join(work, "clone3");

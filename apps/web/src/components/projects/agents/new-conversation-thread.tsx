@@ -34,6 +34,8 @@ import {
 	CodeInterpreterBanner,
 	CodeInterpreterContext,
 	CodeInterpreterToggleInline,
+	sandboxEscalatable,
+	sandboxUnavailableHintKey,
 } from "./code-interpreter";
 import { ConversationErrorBox } from "./conversation-error-box";
 import {
@@ -94,19 +96,27 @@ export function NewConversationThread({
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	// Code Interpreter state for a dialog's opening turn. The picker itself
 	// only exposes ids and names, so the full agent is resolved through the
-	// shared directory query: the toggle is offered only for a chat agent that
+	// shared directory query: the toggle switches on only for a chat agent that
 	// has no static default environment (an environment-attached turn never
 	// escalates — see agent-runner's escalationConfig).
+	//
+	// "Auto" and an unpicked roster resolve to no agent at all, so the pill's
+	// state follows the picker's own list: it stays visible — disabled, with a
+	// hint naming what is missing — instead of vanishing until an agent is
+	// picked.
 	const getAgent = useAgentDirectory(projectId ?? null);
 	const selectedAgent = getAgent(agentId);
-	const codeInterpreterAvailable =
-		isDialog &&
-		selectedAgent?.agent_type === "chat" &&
-		!selectedAgent.default_environment_id;
+	// Only a chat agent without a static default environment escalates: an LLM
+	// agent already runs in a sandbox on every turn, a provider_cli agent is
+	// pinned to its static environment, and an ACP agent runs on the user's own
+	// machine. Those keep the pill visible but disabled, with the reason in its
+	// tooltip (see sandboxUnavailableHintKey), so a dialog composer never drops
+	// the control without saying why.
+	const selectionEscalates = sandboxEscalatable(selectedAgent, undefined);
 	const [codeInterpreter, setCodeInterpreter] = useState(false);
 	useEffect(() => {
-		if (!codeInterpreterAvailable) setCodeInterpreter(false);
-	}, [codeInterpreterAvailable]);
+		if (!selectionEscalates) setCodeInterpreter(false);
+	}, [selectionEscalates]);
 	// assistant-ui's onNew rejection isn't caught anywhere in its own
 	// send/append chain (ComposerRuntimeCore.send -> handleSend ->
 	// ThreadRuntimeCore.append all call the next step unawaited, so a thrown
@@ -253,11 +263,14 @@ export function NewConversationThread({
 			<EnvironmentPickerContext.Provider value={environmentPickerState}>
 				<CodeInterpreterContext.Provider
 					value={
-						codeInterpreterAvailable
+						isDialog
 							? {
 									enabled: codeInterpreter,
 									onToggle: setCodeInterpreter,
-									disabled: isSubmitting,
+									disabled: isSubmitting || !selectionEscalates,
+									hint: selectionEscalates
+										? undefined
+										: t(sandboxUnavailableHintKey(selectedAgent)),
 								}
 							: null
 					}

@@ -510,7 +510,7 @@ func TestInvalidateDelegatesToStore(t *testing.T) {
 func TestPlatformRootFor(t *testing.T) {
 	cases := map[string]string{
 		"users:read": "user/*", "users:delete": "user/*", "roles:write": "role/*", "plugins:read": "plugin/*",
-		"settings:write": "settings", "settings.sso:write": "sso", "agents:read": "agent/*",
+		"settings:write": "settings", "settings.sso:write": "sso", "settings.security:write": "sso", "settings.llm:write": "sso", "agents:read": "agent/*",
 		"projects:create": "project", "projects:read": "project",
 		"tasks:read": "", "project.members:read": "", "project:export": "", "conversations:write": "",
 		"plugin.jev:sync": "", "*": "", "": "",

@@ -163,6 +163,17 @@ func (r *AttachmentRepository) DeleteFile(ctx context.Context, id uuid.UUID) err
 	return nil
 }
 
+// HasTaskAttachments reports whether deleting a file would also remove task
+// snapshots. Meeting deletion uses this to preserve files explicitly attached
+// to tasks; retention cleanup intentionally continues to delete them.
+func (r *AttachmentRepository) HasTaskAttachments(ctx context.Context, fileID uuid.UUID) (bool, error) {
+	var exists bool
+	if err := r.db.GetContext(ctx, &exists, `SELECT EXISTS (SELECT 1 FROM task_attachments WHERE file_id = $1)`, fileID.String()); err != nil {
+		return false, fmt.Errorf("attachment repo: check task attachments: %w", err)
+	}
+	return exists, nil
+}
+
 // --- Task attachments ------------------------------------------------------
 
 const taskAttachmentJoinSQL = `

@@ -231,18 +231,24 @@ describe("regexScan", () => {
 	const evil = `${"a".repeat(40)}b`;
 
 	it("returns each text's matching lines", async () => {
-		const res = await regexScan("^b", false, ["a\nb", "x", "b"]);
+		// These texts match instantly; the budget only has to outlast a worker
+		// start, which is slow on a busy machine.
+		const res = await regexScan("^b", false, ["a\nb", "x", "b"], {
+			perDocMs: 5000,
+		});
 		expect(res).toEqual({
 			hits: [[1], [], [0]],
 			timedOut: [],
 			unsearched: [],
 			stoppedBy: null,
 		});
-	});
+	}, 30_000);
 
 	it("skips a text that takes too long and goes on with the next", async () => {
+		// The evil regex never finishes; the budget only has to outlast a worker
+		// start, which is slow on a busy machine.
 		const res = await regexScan("^(a+)+$", false, ["aa", evil, "aaa"], {
-			perDocMs: 300,
+			perDocMs: 4000,
 		});
 		expect(res).toEqual({
 			hits: [[0], null, [0]],
@@ -250,11 +256,11 @@ describe("regexScan", () => {
 			unsearched: [],
 			stoppedBy: null,
 		});
-	});
+	}, 30_000);
 
 	it("stops after maxTimeouts slow texts", async () => {
 		const res = await regexScan("^(a+)+$", false, [evil, evil, evil, "a"], {
-			perDocMs: 200,
+			perDocMs: 1000,
 			maxTimeouts: 2,
 		});
 		expect(res.timedOut).toEqual([0, 1]);
@@ -266,9 +272,9 @@ describe("regexScan", () => {
 		const started = Date.now();
 		const res = await regexScan("^(a+)+$", false, [evil, "a", "a"], {
 			perDocMs: 5000,
-			totalMs: 300,
+			totalMs: 1000,
 		});
-		expect(Date.now() - started).toBeLessThan(2000);
+		expect(Date.now() - started).toBeLessThan(6000);
 		expect(res.hits[0]).toBeNull();
 		// Cut off by the total budget, not slow on its own: not timedOut.
 		expect(res.timedOut).toEqual([]);

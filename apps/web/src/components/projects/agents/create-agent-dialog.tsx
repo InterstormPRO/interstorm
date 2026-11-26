@@ -18,7 +18,7 @@ import {
 	Settings,
 	Sparkles,
 } from "lucide-react";
-import { type ComponentType, useState } from "react";
+import { type ComponentType, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	isFullAccessRole,
@@ -72,6 +72,7 @@ import {
 	generateGlobalAcpBridgeToken,
 	generateGlobalAgentMCPKey,
 	globalAgentsKey,
+	type LLMModelsResponse,
 	llmModelsQueryOptions,
 	verifyEnvironmentCLILogin,
 } from "@/lib/agent-api";
@@ -166,6 +167,33 @@ function cliLoginCommand(provider: CLIProvider): string {
 	}
 }
 
+/** Keep a preferred provider/model when selectable, otherwise use the first
+ * effective provider and its first model. Presets may name providers or models
+ * that a superadmin has since hidden. */
+function resolveLLMSelection(
+	models: LLMModelsResponse,
+	preferredProvider: string,
+	preferredModel: string,
+) {
+	const providerKeys = Object.keys(models);
+	const selectableKeys = providerKeys.filter(
+		(key) => (models[key]?.models.length ?? 0) > 0,
+	);
+	const provider =
+		(preferredProvider &&
+			selectableKeys.includes(preferredProvider) &&
+			preferredProvider) ||
+		selectableKeys[0] ||
+		providerKeys[0] ||
+		"";
+	const availableModels = models[provider]?.models ?? [];
+	const model =
+		(preferredModel && availableModels.includes(preferredModel)
+			? preferredModel
+			: availableModels[0]) ?? "";
+	return { provider, model, baseUrl: models[provider]?.base_url ?? "" };
+}
+
 /** What creating an agent returns: the agent, plus the ACP bridge token and MCP
  * key generated for it (null for other types, or if generating one failed). */
 interface CreatedAgent {
@@ -194,6 +222,7 @@ export function CreateAgentDialog({
 	const qc = useQueryClient();
 
 	const { data: llmModels = {} } = useQuery(llmModelsQueryOptions);
+	const initialLLMSelection = resolveLLMSelection(llmModels, "", "");
 	// Environments are project-scoped only — a global agent has no project to
 	// default one from, so this query no-ops (via `enabled`) at global scope,
 	// same convention as agent-picker.tsx's useEnvironmentPicker.
@@ -228,14 +257,14 @@ export function CreateAgentDialog({
 		{ ids: string[]; roles: Role[] } | undefined
 	>(undefined);
 	const [agentType, setAgentType] = useState<AgentType>("llm");
-	const [providerSelect, setProviderSelect] = useState("anthropic");
+	const [providerSelect, setProviderSelect] = useState(
+		initialLLMSelection.provider,
+	);
 	const [customProvider, setCustomProvider] = useState("");
-	const [modelSelect, setModelSelect] = useState("claude-sonnet-4-5-20250929");
+	const [modelSelect, setModelSelect] = useState(initialLLMSelection.model);
 	const [customModel, setCustomModel] = useState("");
 	const [llmApiKey, setLlmApiKey] = useState("");
-	const [llmBaseUrl, setLlmBaseUrl] = useState(
-		llmModels.anthropic?.base_url ?? "",
-	);
+	const [llmBaseUrl, setLlmBaseUrl] = useState(initialLLMSelection.baseUrl);
 	const [acpProvider, setAcpProvider] = useState<ACPProvider>("claude-code");
 	const [acpCommand, setAcpCommand] = useState("");
 	const [acpModel, setAcpModel] = useState("");
@@ -273,6 +302,27 @@ export function CreateAgentDialog({
 		providerSelect === CUSTOM ? customProvider.trim() : providerSelect;
 	const llmModel = modelSelect === CUSTOM ? customModel.trim() : modelSelect;
 
+	// The catalog commonly arrives after the dialog mounts. Also recover if an
+	// admin hides the selected provider or model while this dialog is open.
+	useEffect(() => {
+		if (providerSelect === CUSTOM) return;
+		const selection = resolveLLMSelection(
+			llmModels,
+			providerSelect,
+			modelSelect === CUSTOM ? "" : modelSelect,
+		);
+		if (!selection.provider) return;
+		const keepCustomModel =
+			modelSelect === CUSTOM && selection.provider === providerSelect;
+		const nextModel = keepCustomModel ? CUSTOM : selection.model;
+		if (selection.provider === providerSelect && nextModel === modelSelect) {
+			return;
+		}
+		setProviderSelect(selection.provider);
+		setModelSelect(nextModel);
+		setLlmBaseUrl(selection.baseUrl);
+	}, [llmModels, modelSelect, providerSelect]);
+
 	const reset = () => {
 		setStep(1);
 		setName("");
@@ -285,12 +335,13 @@ export function CreateAgentDialog({
 		createMutation.reset();
 		clearRoleError();
 		setAgentType("llm");
-		setProviderSelect("anthropic");
+		const selection = resolveLLMSelection(llmModels, "", "");
+		setProviderSelect(selection.provider);
 		setCustomProvider("");
-		setModelSelect("claude-sonnet-4-5-20250929");
+		setModelSelect(selection.model);
 		setCustomModel("");
 		setLlmApiKey("");
-		setLlmBaseUrl(llmModels.anthropic?.base_url ?? "");
+		setLlmBaseUrl(selection.baseUrl);
 		setAcpProvider("claude-code");
 		setAcpCommand("");
 		setAcpModel("");
@@ -376,10 +427,15 @@ export function CreateAgentDialog({
 		}
 		if (preset) {
 			if (preset.defaultLLMProvider) {
-				setProviderSelect(preset.defaultLLMProvider);
-				setLlmBaseUrl(llmModels[preset.defaultLLMProvider]?.base_url ?? "");
+				const selection = resolveLLMSelection(
+					llmModels,
+					preset.defaultLLMProvider,
+					preset.defaultLLMModel,
+				);
+				setProviderSelect(selection.provider);
+				setModelSelect(selection.model);
+				setLlmBaseUrl(selection.baseUrl);
 			}
-			if (preset.defaultLLMModel) setModelSelect(preset.defaultLLMModel);
 			if (preset.defaultSystemPrompt)
 				setSystemPrompt(preset.defaultSystemPrompt);
 		}
@@ -1162,7 +1218,9 @@ export function CreateAgentDialog({
 												value={providerSelect}
 												onValueChange={handleProviderChange}
 											>
-												<SelectTrigger>
+												<SelectTrigger
+													aria-label={t("agents.createDialog.providerLabel")}
+												>
 													<SelectValue />
 												</SelectTrigger>
 												<SelectContent>
@@ -1199,7 +1257,9 @@ export function CreateAgentDialog({
 														value={modelSelect}
 														onValueChange={(v) => v && setModelSelect(v)}
 													>
-														<SelectTrigger>
+														<SelectTrigger
+															aria-label={t("agents.createDialog.modelLabel")}
+														>
 															<SelectValue />
 														</SelectTrigger>
 														<SelectContent>

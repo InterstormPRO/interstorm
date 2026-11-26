@@ -1,5 +1,6 @@
 import { parseArgs } from "node:util";
 import { PacaAPIDocClient, PacaAPIError } from "../api/doc-client.js";
+import { convertersReady } from "../utils/converters.js";
 import { type PullClient, type PullOptions, runPull } from "./pull.js";
 import { type PushClient, type PushOptions, runPush } from "./push.js";
 import { type CliIO, EXIT, UnreachableError } from "./state.js";
@@ -50,6 +51,10 @@ export async function runCli(
 		io.out(USAGE);
 		return EXIT.ok;
 	}
+
+	// pull and push both turn Markdown into blocks and back, and the editor
+	// behind that conversion loads in the background (utils/converters.ts).
+	await convertersReady();
 	let parsed: ReturnType<typeof parse>;
 	try {
 		parsed = parse(command, rest);

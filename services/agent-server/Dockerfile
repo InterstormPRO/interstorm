@@ -167,11 +167,14 @@ RUN apt-get update \
 # matplotlib+pandas+openpyxl+docx in a cold interpreter costs ~1.0s, and
 # container start is unchanged (1.27-1.53s before vs 1.39-1.49s after,
 # `python3 -c pass`) because layer size only matters for the first pull.
-# Re-measure the same way before adding to requirements.txt.
+# Re-measure the same way before adding to requirements.txt. python-pptx,
+# reportlab and Pillow were added later (slides, generated PDFs, image work)
+# and are subject to the same rule: measure, then update the table in
+# docs/ai-agent/sandbox-libs.md.
 COPY requirements.txt /tmp/paca-requirements.txt
 RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/paca-requirements.txt \
     && rm -f /tmp/paca-requirements.txt \
-    && python3 -c "import matplotlib, pandas, openpyxl, docx, pdfminer, requests; print('sandbox python libraries ok')"
+    && python3 -c "import matplotlib, pandas, openpyxl, docx, pptx, pdfminer, reportlab, PIL, requests; print('sandbox python libraries ok')"
 
 # Coding CLIs for provider_cli-type agents — Goose's own "CLI providers"
 # feature (GOOSE_PROVIDER=claude-code|codex|cursor-agent|gemini-cli, see

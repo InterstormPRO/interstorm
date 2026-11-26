@@ -1,0 +1,236 @@
+{
+	"page": {
+		"title": "Cuộc họp",
+		"subtitle": "Gặp gỡ nhóm dự án và giữ biên bản cùng với công việc.",
+		"create": "Tạo cuộc họp",
+		"duration": "{{minutes}} phút",
+		"noPermission": "Bạn không có quyền xem cuộc họp của dự án",
+		"noPermissionHint": "Hãy nhờ quản trị viên dự án cấp quyền truy cập.",
+		"disabled": "Cuộc họp chưa được bật trên máy chủ này",
+		"disabledHint": "Quản trị viên có thể bật tính năng trong cấu hình máy chủ.",
+		"loadFailed": "Không thể tải cuộc họp. Vui lòng thử lại."
+	},
+	"filters": {
+		"upcoming": "Sắp tới",
+		"live": "Đang diễn ra",
+		"past": "Đã qua",
+		"cancelled": "Đã hủy"
+	},
+	"empty": {
+		"upcoming": "Không có cuộc họp sắp tới",
+		"live": "Hiện không có cuộc họp nào đang diễn ra",
+		"past": "Chưa có cuộc họp đã qua",
+		"cancelled": "Không có cuộc họp đã hủy"
+	},
+	"common": {
+		"cancel": "Hủy",
+		"close": "Đóng",
+		"retry": "Thử lại",
+		"loadMore": "Tải thêm"
+	},
+	"fields": {
+		"title": "Tiêu đề",
+		"titlePlaceholder": "Cuộc họp này nói về điều gì?",
+		"description": "Mô tả",
+		"descriptionPlaceholder": "Thêm ngữ cảnh cho người tham dự",
+		"scheduledAt": "Ngày và giờ",
+		"durationMinutes": "Thời lượng (phút)"
+	},
+	"meetings": {
+		"create": {
+			"title": "Tạo cuộc họp",
+			"description": "Bắt đầu ngay hoặc lên lịch cho sau này.",
+			"fromTask": "Tạo cuộc họp từ nhiệm vụ “{{title}}”. Biên bản sẽ tự động được đính kèm với nhiệm vụ này.",
+			"schedule": "Lên lịch sau",
+			"scheduleHint": "Tắt để tạo cuộc họp ngay lập tức",
+			"submit": "Tạo",
+			"failed": "Không thể tạo cuộc họp. Vui lòng thử lại."
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "Đã lên lịch",
+			"live": "Đang diễn ra",
+			"ended": "Đã kết thúc",
+			"cancelled": "Đã hủy"
+		},
+		"recording": {
+			"idle": "Chưa ghi âm",
+			"starting": "Đang bắt đầu ghi",
+			"recording": "Đang ghi âm",
+			"processing": "Đang xử lý âm thanh",
+			"ready": "Bản ghi đã sẵn sàng",
+			"failed": "Ghi âm thất bại",
+			"expired": "Âm thanh đã hết hạn"
+		},
+		"transcription": {
+			"pending": "Chờ phiên dịch",
+			"processing": "Đang phiên dịch",
+			"ready": "Bản phiên dịch đã sẵn sàng",
+			"failed": "Phiên dịch thất bại"
+		}
+	},
+	"detail": {
+		"notFound": "Không tìm thấy cuộc họp",
+		"join": "Tham gia cuộc họp",
+		"edit": "Chỉnh sửa",
+		"save": "Lưu thay đổi",
+		"about": "Về cuộc họp",
+		"noDescription": "Chưa có mô tả.",
+		"sourceTask": "Nhiệm vụ gốc",
+		"updateFailed": "Không thể cập nhật cuộc họp. Vui lòng thử lại.",
+		"cancelFailed": "Không thể hủy cuộc họp. Vui lòng thử lại.",
+		"deleteFailed": "Không thể xóa cuộc họp. Vui lòng thử lại.",
+		"endFailed": "Không thể kết thúc cuộc họp. Vui lòng thử lại.",
+		"recordingFailed": "Không thể thay đổi trạng thái ghi âm. Vui lòng thử lại.",
+		"retryFailed": "Không thể thử phiên dịch lại. Vui lòng thử lại.",
+		"downloadFailed": "Không thể chuẩn bị tải xuống. Vui lòng thử lại.",
+		"recording": "Bản ghi âm thanh",
+		"consentHint": "Việc ghi âm chỉ bắt đầu sau khi mọi người tham dự hiện tại đồng ý rõ ràng.",
+		"startRecording": "Bắt đầu ghi âm",
+		"stopRecording": "Dừng ghi âm",
+		"downloadAudio": "Tải âm thanh",
+		"retryTranscription": "Thử phiên dịch lại",
+		"attachmentFailed": "Không thể đính kèm biên bản với nhiệm vụ. Hệ thống sẽ tự động thử lại.",
+		"transcriptionFailed": "Phiên dịch thất bại. Âm thanh đã được giữ lại và bạn có thể thử lại.",
+		"end": "Kết thúc cuộc họp",
+		"cancel": "Hủy cuộc họp",
+		"cancelConfirm": "Hủy cuộc họp này? Người tham dự sẽ không thể tham gia nữa.",
+		"delete": "Xóa cuộc họp",
+		"deleteConfirm": "Xóa cuộc họp và biên bản? Tệp đã đính kèm với nhiệm vụ sẽ không bị xóa âm thầm."
+	},
+	"participants": {
+		"title": "Người tham dự",
+		"guest": "Khách",
+		"empty": "Chưa có người tham dự"
+	},
+	"invites": {
+		"title": "Lời mời",
+		"description": "Mời thành viên dự án hoặc tạo liên kết được bảo vệ cho khách bên ngoài.",
+		"kind": "Loại người nhận",
+		"member": "Thành viên dự án",
+		"guest": "Khách bên ngoài",
+		"guestLink": "Liên kết chia sẻ",
+		"guestLinkHint": "Bất kỳ ai có liên kết này đều có thể tham gia cho đến khi hết giới hạn kết nối.",
+		"label": "Tên liên kết (không bắt buộc)",
+		"labelPlaceholder": "Ví dụ: dành cho nhà thầu",
+		"maxUses": "Giới hạn kết nối",
+		"selectMember": "Chọn thành viên dự án",
+		"searchMembers": "Tìm thành viên",
+		"guestName": "Tên khách",
+		"guestEmail": "Email khách (không bắt buộc)",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "Hệ thống không tự động gửi email. Hãy sao chép liên kết được bảo vệ và tự gửi.",
+		"guestLinkReady": "Liên kết khách đã sẵn sàng. Liên kết chỉ được hiển thị một lần.",
+		"sharedLinkReady": "Hãy chia sẻ liên kết này: nó chấp nhận tối đa {{uses}} kết nối.",
+		"sharedLinkFallback": "Liên kết chia sẻ",
+		"usage": "Đã dùng {{used}}/{{max}} kết nối",
+		"copyLink": "Sao chép liên kết khách",
+		"copied": "Đã sao chép",
+		"linkShownOnce": "Lưu liên kết ở nơi an toàn. Máy chủ chỉ lưu giá trị băm của nó.",
+		"create": "Tạo lời mời",
+		"createFailed": "Không thể tạo lời mời. Vui lòng thử lại.",
+		"respondFailed": "Không thể trả lời lời mời. Vui lòng thử lại.",
+		"revokeFailed": "Không thể thu hồi lời mời. Vui lòng thử lại.",
+		"accept": "Chấp nhận",
+		"decline": "Từ chối",
+		"revoke": "Thu hồi",
+		"empty": "Chưa có lời mời",
+		"status": {
+			"invited": "Đã mời",
+			"accepted": "Đã chấp nhận",
+			"declined": "Đã từ chối",
+			"revoked": "Đã thu hồi"
+		}
+	},
+	"protocol": {
+		"title": "Bản phiên dịch và biên bản",
+		"download": "Tải biên bản",
+		"save": "Lưu biên bản",
+		"saveFailed": "Không thể lưu biên bản. Vui lòng thử lại.",
+		"downloadFailed": "Không thể tải biên bản. Vui lòng thử lại.",
+		"tab": "Biên bản",
+		"edit": "Chỉnh sửa",
+		"preview": "Xem trước",
+		"markdownHint": "Chỉnh sửa biên bản Markdown. Bình luận và tệp đã đính kèm với nhiệm vụ sẽ được cập nhật khi lưu.",
+		"markdown": "Biên bản Markdown",
+		"loadFailed": "Không thể tải biên bản."
+	},
+	"transcript": {
+		"tab": "Bản phiên dịch",
+		"loadFailed": "Bản phiên dịch chưa có."
+	},
+	"attachments": {
+		"title": "Tệp đính kèm của nhiệm vụ",
+		"add": "Đính kèm với nhiệm vụ",
+		"empty": "Biên bản chưa được đính kèm với nhiệm vụ.",
+		"task": "Nhiệm vụ {{id}}",
+		"description": "Đính kèm biên bản với nhiệm vụ khác trong dự án. Các tệp hiện có không bị trùng lặp.",
+		"searchTasks": "Tìm nhiệm vụ",
+		"noTasks": "Không có nhiệm vụ phù hợp",
+		"alreadyAttached": "Đã đính kèm",
+		"attach": "Đính kèm biên bản",
+		"withAudio": "Đính kèm cả âm thanh",
+		"withAudioHint": "Âm thanh là tùy chọn và vẫn tuân theo thời hạn lưu giữ.",
+		"failed": "Không thể đính kèm biên bản. Vui lòng thử lại."
+	},
+	"join": {
+		"title": "Sẵn sàng tham gia?",
+		"description": "Kiểm tra camera và micro trước khi vào cuộc họp.",
+		"guestDescription": "Bạn tham gia với tư cách khách. Bạn sẽ không có quyền truy cập dự án hoặc nhiệm vụ.",
+		"displayName": "Tên hiển thị",
+		"displayNamePlaceholder": "Người khác sẽ thấy tên bạn là gì?",
+		"previewStart": "Bật xem trước",
+		"previewRestart": "Khởi động lại xem trước",
+		"previewUnavailable": "Không thể xem trước camera và micro.",
+		"mutePreview": "Tắt micro xem trước",
+		"unmutePreview": "Bật micro xem trước",
+		"cameraOffPreview": "Tắt camera xem trước",
+		"cameraOnPreview": "Bật camera xem trước",
+		"consent": "Tôi đồng ý với việc ghi âm",
+		"consentHint": "Bạn có thể rút lại sự đồng ý bằng cách rời cuộc họp. Người tổ chức bắt đầu ghi âm thủ công.",
+		"consentRequiredHint": "Đang ghi âm. Bạn phải đồng ý trước khi nhận mã thông báo phòng.",
+		"consentRequired": "Bạn cần đồng ý để tham gia khi đang ghi âm.",
+		"submit": "Tham gia",
+		"failed": "Không thể tham gia cuộc họp. Vui lòng thử lại."
+	},
+	"room": {
+		"title": "Phòng họp",
+		"back": "Quay lại chi tiết cuộc họp",
+		"recording": "Đang ghi âm",
+		"leave": "Rời cuộc họp",
+		"mediaError": "Đã xảy ra lỗi camera, micro hoặc kết nối.",
+		"dismissError": "Đóng",
+		"connection": {
+			"disconnected": "Đã ngắt kết nối",
+			"connecting": "Đang kết nối",
+			"connected": "Đã kết nối",
+			"reconnecting": "Đang kết nối lại"
+		}
+	},
+	"guest": {
+		"badge": "Cuộc họp khách",
+		"hello": "Xin chào {{name}}",
+		"organizer": "Người tổ chức: {{name}}",
+		"isolation": "Liên kết cá nhân này chỉ cho phép truy cập cuộc họp. Nó không cấp quyền truy cập dự án, nhiệm vụ, bản phiên dịch hoặc biên bản.",
+		"isolationShared": "Liên kết chia sẻ này chỉ cho phép truy cập cuộc họp. Nó không cấp quyền truy cập dự án, nhiệm vụ, bản phiên dịch hoặc biên bản.",
+		"invalidTitle": "Lời mời không hợp lệ",
+		"invalidDescription": "Liên kết có thể không hợp lệ hoặc cuộc họp không còn khả dụng.",
+		"expired": "Lời mời đã hết hạn.",
+		"unavailable": "Lời mời này không còn khả dụng.",
+		"sharedTitle": "Liên kết mời chia sẻ",
+		"sharedHint": "Liên kết này còn {{uses}} kết nối. Tên của bạn sẽ hiển thị với người tham gia.",
+		"limitReached": "Liên kết này đã hết kết nối. Hãy đề nghị người tổ chức tạo liên kết mới.",
+		"notStarted": "Cuộc họp chưa bắt đầu",
+		"notStartedHint": "Dự kiến vào {{time}}. Bạn có thể tham gia ngay và chờ người tổ chức.",
+		"ended": "Cuộc họp này đã kết thúc.",
+		"cancelled": "Cuộc họp này đã bị người tổ chức hủy.",
+		"revoked": "Người tổ chức đã thu hồi liên kết này.",
+		"declined": "Lời mời này đã bị từ chối."
+	},
+	"task": {
+		"create": "Tạo cuộc họp",
+		"title": "Cuộc họp liên quan",
+		"protocolReady": "Biên bản đã sẵn sàng"
+	}
+}

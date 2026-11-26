@@ -1,0 +1,236 @@
+{
+	"page": {
+		"title": "会議",
+		"subtitle": "プロジェクトチームと会い、議事録を仕事と一緒に保存します。",
+		"create": "会議を作成",
+		"duration": "{{minutes}}分",
+		"noPermission": "プロジェクト会議を表示する権限がありません",
+		"noPermissionHint": "プロジェクト管理者にアクセス権を依頼してください。",
+		"disabled": "このサーバーでは会議機能が有効になっていません",
+		"disabledHint": "管理者はサーバー設定で会議を有効にできます。",
+		"loadFailed": "会議を読み込めませんでした。もう一度お試しください。"
+	},
+	"filters": {
+		"upcoming": "予定",
+		"live": "開催中",
+		"past": "過去",
+		"cancelled": "キャンセル済み"
+	},
+	"empty": {
+		"upcoming": "予定されている会議はありません",
+		"live": "現在開催中の会議はありません",
+		"past": "過去の会議はまだありません",
+		"cancelled": "キャンセルされた会議はありません"
+	},
+	"common": {
+		"cancel": "キャンセル",
+		"close": "閉じる",
+		"retry": "再試行",
+		"loadMore": "さらに読み込む"
+	},
+	"fields": {
+		"title": "タイトル",
+		"titlePlaceholder": "会議のテーマは何ですか？",
+		"description": "説明",
+		"descriptionPlaceholder": "参加者向けの背景を追加してください",
+		"scheduledAt": "日付と時刻",
+		"durationMinutes": "所要時間（分）"
+	},
+	"meetings": {
+		"create": {
+			"title": "会議を作成",
+			"description": "すぐに会議を始めるか、後日の予定を作成します。",
+			"fromTask": "タスク「{{title}}」から会議を作成します。議事録はこのタスクに自動で添付されます。",
+			"schedule": "後日に予約",
+			"scheduleHint": "オフにすると即時の会議を作成します",
+			"submit": "作成",
+			"failed": "会議を作成できませんでした。もう一度お試しください。"
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "予定",
+			"live": "開催中",
+			"ended": "終了",
+			"cancelled": "キャンセル済み"
+		},
+		"recording": {
+			"idle": "録音していません",
+			"starting": "録音開始中",
+			"recording": "録音中",
+			"processing": "音声を処理中",
+			"ready": "録音の準備完了",
+			"failed": "録音に失敗",
+			"expired": "音声の保存期限切れ"
+		},
+		"transcription": {
+			"pending": "文字起こし待ち",
+			"processing": "文字起こし中",
+			"ready": "文字起こし完了",
+			"failed": "文字起こしに失敗"
+		}
+	},
+	"detail": {
+		"notFound": "会議が見つかりません",
+		"join": "会議に参加",
+		"edit": "編集",
+		"save": "変更を保存",
+		"about": "会議について",
+		"noDescription": "説明はありません。",
+		"sourceTask": "元のタスク",
+		"updateFailed": "会議を更新できませんでした。もう一度お試しください。",
+		"cancelFailed": "会議をキャンセルできませんでした。もう一度お試しください。",
+		"deleteFailed": "会議を削除できませんでした。もう一度お試しください。",
+		"endFailed": "会議を終了できませんでした。もう一度お試しください。",
+		"recordingFailed": "録音状態を変更できませんでした。もう一度お試しください。",
+		"retryFailed": "文字起こしを再試行できませんでした。もう一度お試しください。",
+		"downloadFailed": "ダウンロードを準備できませんでした。もう一度お試しください。",
+		"recording": "音声録音",
+		"consentHint": "現在の参加者全員が明示的に同意した後にのみ録音が始まります。",
+		"startRecording": "録音を開始",
+		"stopRecording": "録音を停止",
+		"downloadAudio": "音声をダウンロード",
+		"retryTranscription": "文字起こしを再試行",
+		"attachmentFailed": "議事録をタスクに添付できませんでした。自動で再試行します。",
+		"transcriptionFailed": "文字起こしに失敗しました。音声は保持されており、再試行できます。",
+		"end": "会議を終了",
+		"cancel": "会議をキャンセル",
+		"cancelConfirm": "この会議をキャンセルしますか？参加者は参加できなくなります。",
+		"delete": "会議を削除",
+		"deleteConfirm": "この会議と議事録を削除しますか？添付済みのタスクファイルは通知なく削除されません。"
+	},
+	"participants": {
+		"title": "参加者",
+		"guest": "ゲスト",
+		"empty": "まだ参加者はいません"
+	},
+	"invites": {
+		"title": "招待",
+		"description": "プロジェクトメンバーを招待するか、外部ゲスト用の保護リンクを作成します。",
+		"kind": "招待先の種類",
+		"member": "プロジェクトメンバー",
+		"guest": "外部ゲスト",
+		"guestLink": "共有リンク",
+		"guestLinkHint": "このリンクを知っている人は、接続上限に達するまで参加できます。",
+		"label": "リンク名（任意）",
+		"labelPlaceholder": "例：取引先向け",
+		"maxUses": "接続上限",
+		"selectMember": "プロジェクトメンバーを選択",
+		"searchMembers": "メンバーを検索",
+		"guestName": "ゲスト名",
+		"guestEmail": "ゲストのメール（任意）",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "メールは自動送信されません。保護リンクをコピーして自分で送ってください。",
+		"guestLinkReady": "ゲスト用リンクの準備ができました。表示は一度だけです。",
+		"sharedLinkReady": "このリンクを共有してください。最大{{uses}}件の接続を受け付けます。",
+		"sharedLinkFallback": "共有リンク",
+		"usage": "{{max}}件中{{used}}件の接続を使用",
+		"copyLink": "ゲストリンクをコピー",
+		"copied": "コピーしました",
+		"linkShownOnce": "リンクは安全に保管してください。サーバーにはハッシュのみ保存されます。",
+		"create": "招待を作成",
+		"createFailed": "招待を作成できませんでした。もう一度お試しください。",
+		"respondFailed": "招待に回答できませんでした。もう一度お試しください。",
+		"revokeFailed": "招待を取り消せませんでした。もう一度お試しください。",
+		"accept": "承認",
+		"decline": "辞退",
+		"revoke": "取り消し",
+		"empty": "招待はまだありません",
+		"status": {
+			"invited": "招待済み",
+			"accepted": "承認済み",
+			"declined": "辞退済み",
+			"revoked": "取り消し済み"
+		}
+	},
+	"protocol": {
+		"title": "文字起こしと議事録",
+		"download": "議事録をダウンロード",
+		"save": "議事録を保存",
+		"saveFailed": "議事録を保存できませんでした。もう一度お試しください。",
+		"downloadFailed": "議事録をダウンロードできませんでした。もう一度お試しください。",
+		"tab": "議事録",
+		"edit": "編集",
+		"preview": "プレビュー",
+		"markdownHint": "Markdownの議事録を編集します。保存すると添付済みのタスクコメントとファイルも更新されます。",
+		"markdown": "Markdown議事録",
+		"loadFailed": "議事録を読み込めませんでした。"
+	},
+	"transcript": {
+		"tab": "文字起こし",
+		"loadFailed": "文字起こしはまだ利用できません。"
+	},
+	"attachments": {
+		"title": "タスクの添付ファイル",
+		"add": "タスクに添付",
+		"empty": "議事録はまだタスクに添付されていません。",
+		"task": "タスク {{id}}",
+		"description": "議事録をこのプロジェクトの別のタスクに添付します。既存の添付は重複しません。",
+		"searchTasks": "タスクを検索",
+		"noTasks": "一致するタスクはありません",
+		"alreadyAttached": "添付済み",
+		"attach": "議事録を添付",
+		"withAudio": "音声も添付",
+		"withAudioHint": "音声は任意で、保存期間の制限が適用されます。",
+		"failed": "議事録を添付できませんでした。もう一度お試しください。"
+	},
+	"join": {
+		"title": "参加する準備はできましたか？",
+		"description": "会議に入る前にカメラとマイクを確認してください。",
+		"guestDescription": "ゲストとして参加します。プロジェクトやタスクへのアクセス権は与えられません。",
+		"displayName": "表示名",
+		"displayNamePlaceholder": "他の参加者に表示される名前を入力してください",
+		"previewStart": "プレビューを有効化",
+		"previewRestart": "プレビューを再開",
+		"previewUnavailable": "カメラとマイクのプレビューを利用できません。",
+		"mutePreview": "プレビューのマイクをミュート",
+		"unmutePreview": "プレビューのマイクを有効化",
+		"cameraOffPreview": "プレビューのカメラをオフ",
+		"cameraOnPreview": "プレビューのカメラをオン",
+		"consent": "音声録音に同意します",
+		"consentHint": "会議を退出することで同意を撤回できます。録音は主催者が手動で開始します。",
+		"consentRequiredHint": "録音中です。ルームトークンを受け取る前に同意が必要です。",
+		"consentRequired": "録音中に参加するには同意が必要です。",
+		"submit": "参加",
+		"failed": "会議に参加できませんでした。もう一度お試しください。"
+	},
+	"room": {
+		"title": "会議ルーム",
+		"back": "会議の詳細に戻る",
+		"recording": "音声を録音中",
+		"leave": "会議を退出",
+		"mediaError": "カメラ、マイク、または接続エラーが発生しました。",
+		"dismissError": "閉じる",
+		"connection": {
+			"disconnected": "切断",
+			"connecting": "接続中",
+			"connected": "接続済み",
+			"reconnecting": "再接続中"
+		}
+	},
+	"guest": {
+		"badge": "ゲスト会議",
+		"hello": "こんにちは、{{name}}さん",
+		"organizer": "主催者：{{name}}",
+		"isolation": "この個人リンクはこの会議へのアクセスのみを許可します。プロジェクト、タスク、文字起こし、議事録へのアクセスは与えられません。",
+		"isolationShared": "この共有リンクはこの会議へのアクセスのみを許可します。プロジェクト、タスク、文字起こし、議事録へのアクセスは与えられません。",
+		"invalidTitle": "この招待は無効です",
+		"invalidDescription": "リンクが無効か、会議を利用できません。",
+		"expired": "この招待は期限切れです。",
+		"unavailable": "この招待は利用できません。",
+		"sharedTitle": "共有招待リンク",
+		"sharedHint": "このリンクの残り接続数は{{uses}}件です。参加者にあなたの名前が表示されます。",
+		"limitReached": "このリンクは接続上限に達しました。主催者に新しいリンクを依頼してください。",
+		"notStarted": "この会議はまだ始まっていません",
+		"notStartedHint": "{{time}} 開始予定です。今参加して主催者を待つことができます。",
+		"ended": "この会議はすでに終了しました。",
+		"cancelled": "この会議は主催者によってキャンセルされました。",
+		"revoked": "主催者がこのリンクを無効にしました。",
+		"declined": "この招待は辞退されました。"
+	},
+	"task": {
+		"create": "会議を作成",
+		"title": "関連する会議",
+		"protocolReady": "議事録の準備完了"
+	}
+}

@@ -1,0 +1,145 @@
+# Changelog
+
+All notable changes to Paca are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Versioning in this repository
+
+Paca ships as a single versioned release, not as independently versioned
+packages. There is no version constant to bump by hand:
+
+- `deploy/helm/paca/Chart.yaml`'s `version`/`appVersion` and the
+  `image.tag: "latest"` defaults in `values.yaml` and
+  `deploy/docker-compose.prod.yml` are **placeholders for local development**.
+- Publishing a GitHub release is what assigns a version: `.github/workflows/cd.yml`
+  strips the leading `v` from the release tag, stamps it on every image, passes
+  it to `helm package --version/--app-version`, and pins the compose and chart
+  defaults to it.
+- `install.sh`/`upgrade.sh` download a release's assets and default to that
+  release's own tag rather than `:latest`.
+
+So: cut a release, then add its entry below. Entries live under
+`## [Unreleased]` until the tag exists, at which point the heading is renamed to
+the released version with its date.
+
+## [Unreleased]
+
+### Added
+
+- **Office documents preview in the app.** A `.docx`/`.xlsx`/`.pptx` (and
+  their legacy/ODF siblings) is no longer download-only: on either attachment
+  content endpoint, `?preview=pdf` renders the document to PDF with LibreOffice
+  inside the API image, caches the result in the object store
+  (`previews/office/<file_id>.pdf`) and serves it inline, so the preview dialog
+  can show it. Task attachments open in that same in-app dialog, with
+  `?preview=1` serving the file itself inline for the types a browser renders
+  safely. Tuned by `OFFICE_PREVIEW_BIN`/`_TIMEOUT`/`_MAX_BYTES`/`_CONCURRENCY`;
+  the API image ships `libreoffice-writer`, `-calc`, `-impress` and the DejaVu
+  and Liberation fonts.
+
+- **Pictures and more document formats from the sandbox.** The image now
+  ships `python-pptx`, `reportlab` and `Pillow` alongside the existing
+  `python-docx`/`openpyxl`, so a turn can produce a presentation, a PDF built
+  from scratch and PNG/JPEG pictures — and bundled `artifact-builder` gained a
+  format-to-library table with a recipe and a read-back check per format.
+  Images are ordinary artifacts: they preview inline in the thread.
+- **Conversation artifacts can be attached to tasks.** A dialog started from a
+  task links every file its turn produced to that task automatically; any
+  other dialog gets a paperclip on each artifact card that opens a task picker
+  (`POST …/conversations/{c}/attachments/{a}/attach-to-task`). Either way the
+  task points at the same stored file — nothing is copied, and linking twice
+  is a no-op. A task's attachment list now shows an image as a thumbnail
+  instead of an extension badge.
+- **Code Interpreter escalation.** A chat agent can escalate a turn into the
+  sandbox — a linked `llm`-type twin agent runs it with the real toolchain,
+  and the conversation picks up where it left off. History is handed to the
+  sandbox on cold start; the flag is per conversation,
+  `PATCH /conversations/{id}` with `code_interpreter`.
+- **Code Interpreter for automations.** A workflow's `trigger_ai_agent`
+  action carries the same sandbox switch (`code_interpreter` in the node
+  config, off by default), so the conversation it starts can execute and
+  verify its answer with code — or stay off for a fast plain reply.
+- **The sandbox switch never disappears.** Both the dialog composer's pill and
+  the automation node's switch stay visible for every agent; where escalation
+  cannot happen (an `llm` agent, which is sandboxed every turn already; an ACP
+  agent, which runs on the user's own machine; an agent pinned to a static
+  environment; or a dialog with no agent picked yet) they are disabled with the
+  reason in the tooltip / hint line instead of silently vanishing.
+- **Self-verify skill toggle** for chat agents: verification attempts before
+  the final answer, on by default for escalated runs.
+- **Knowledge bases** (`docs/architecture/knowledge-base.md`): documents are
+  chunked, embedded through the configured provider, and searched with
+  pgvector; per-project knowledge bases with document upload, reprocessing and
+  citations in chat answers.
+- **Answer from the knowledge base** switch on a chat agent's settings — the
+  `auto` retrieval mode of `agents.rag_mode`: with it on, every turn searches
+  the bases bound to the agent first and the reply carries a **Sources** block
+  with each passage, its document, base, relevance and a preview.
+- **Agent memory**: the Paca MCP server's `memory_save`, `memory_list` and
+  `memory_delete` tools, a **Memory** tab per agent to read, add and forget
+  facts, and recall of the few most relevant ones into each chat turn.
+- **Read-only data connectors** (`docs/architecture/data-connectors.md`):
+  workspace-level SQL connections (PostgreSQL, MySQL, SQL Server) and 1C OData
+  publications, bound to agents on the same tab as knowledge bases. SQL runs
+  one `SELECT`/`WITH`/`SHOW`/`EXPLAIN` statement per call through a lexer guard
+  (row and time caps included); the 1C client only ever issues GET. Bundled
+  `data-analyst` and `db-navigator` skills carry the procedure.
+- **Chat operator role template** (`project_chat_operator`) — read the project,
+  its agents and conversations, and post to them, without touching tasks or
+  settings.
+- **Skills catalog** (`docs/plugins/skills-plugin-system.md`): browse installed
+  skills with version, source and updated date; import a multi-file skill from a
+  `.zip`, a folder or a public Git repository (GitHub, GitLab, Bitbucket,
+  Codeberg); refresh a Git-sourced skill
+  with a per-file diff before applying; preview a package as a file tree plus
+  its manifest; toggle a skill per agent without detaching it.
+- **Second PostgreSQL database for the knowledge base** — bundled as a
+  `pgvector/pgvector` service in `deploy/docker-compose.prod.yml`,
+  `docker-compose.dev.yml` and `docker-compose.e2e.yml` (own volume,
+  `KB_APP_DSN`/`KB_READER_DSN`; the main postgres is unchanged), and as a
+  bundled StatefulSet plus an init Job in the Helm chart
+  (`knowledgeBase.enabled`). An external pgvector database is still supported
+  through `KB_APP_DSN`/`KB_READER_DSN` or `knowledgeBase.appDsn`/`readerDsn`.
+- `kb/init-kb-db.sh` is now a published release asset, so a release-based
+  install and upgrade can always provision the `kb_app`/`kb_reader` roles and
+  the `vector`/`pg_trgm` extensions.
+
+### Changed
+
+- `install.sh` and `upgrade.sh` end with a **Verifying databases** step that
+  checks each database separately: reachable, roles present, `vector`
+  installed. Failures name the exact command to run. `upgrade.sh` re-applies
+  the roles script, which is how an installation whose volume already existed
+  gains the two roles — the postgres entrypoint only runs it on a first boot.
+- `deploy/README.md` documents upgrading an existing installation, including
+  what to do when the embedding model's dimension changes: the vector column
+  cannot be `ALTER`ed, so the schema is recreated and documents re-ingested
+  (`docs/architecture/knowledge-base.md`, `deploy/README.md`).
+- Deleted skills that an agent is attached to are refused instead of silently
+  detaching the agent.
+- **Chat journeys in e2e** (`apps/e2e/tests/journeys`): the full path from a
+  dialog through memory, a cited knowledge-base source, the SQL toolset and
+  Code Interpreter escalation; a multi-file skill imported from Git through the
+  UI and attached; and a cron automation dispatching an agent whose
+  conversation lands under **Runs**. The stack answers with `mock-llm`, serves
+  the Git archive from `mock-git`, and runs the checkout's `apps/mcp` inside
+  agent-runner (`PACA_MCP_DEV_SOURCE_DIR`) instead of the npm package.
+  `docs/perf/chat-tab.md` records a single dialog and a 50 × 5 load run against
+  the same stub.
+
+### Fixed
+
+- Saving a chat agent's settings from the **Overview** tab failed with
+  `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`: the form sent the git committer,
+  Docker and default environment/folder fields the server rejects for a
+  `chat` agent. It now sends only what a chat agent owns, and hides the
+  fields it cannot use.
+- A release-based install mounted a `kb/init-kb-db.sh` it never downloaded,
+  which made the bundled knowledge-base container fail to start. Both scripts
+  and the release workflow now ship and fetch it.
+
+### Security
+
+- `kb_reader` is verified at start-up to be unable to write, so search never
+  runs with the schema owner's privileges.

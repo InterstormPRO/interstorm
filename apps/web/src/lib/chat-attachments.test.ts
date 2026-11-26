@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	attachmentDownloadUrl,
 	attachmentExtension,
+	attachmentInlineUrl,
+	attachmentPreviewPdfUrl,
 	baseContentType,
 	chatAttachmentKind,
 	chatAttachmentPreviewKind,
@@ -133,7 +135,7 @@ describe("chatAttachmentKind", () => {
 		).toBe("file");
 	});
 
-	it("previews everything except office documents and unknown files", () => {
+	it("previews every kind it can render, including Office documents", () => {
 		expect(
 			chatAttachmentPreviewKind({
 				contentType: "image/svg+xml",
@@ -154,7 +156,7 @@ describe("chatAttachmentKind", () => {
 				contentType: "application/vnd.ms-excel",
 				fileName: "sheet.xlsx",
 			}),
-		).toBeNull();
+		).toBe("office");
 		expect(
 			chatAttachmentPreviewKind({
 				contentType: "application/zip",
@@ -171,6 +173,21 @@ describe("attachment urls and sizes", () => {
 		);
 		expect(attachmentDownloadUrl({ url: "/content/a?inline=1" })).toBe(
 			"/content/a?inline=1&download=1",
+		);
+	});
+
+	it("adds the inline and PDF switches with the right separator", () => {
+		expect(attachmentInlineUrl({ url: "/content/a" })).toBe(
+			"/content/a?preview=1",
+		);
+		expect(attachmentInlineUrl({ url: "/content/a?download=1" })).toBe(
+			"/content/a?download=1&preview=1",
+		);
+		expect(attachmentPreviewPdfUrl({ url: "/content/a" })).toBe(
+			"/content/a?preview=pdf",
+		);
+		expect(attachmentPreviewPdfUrl({ url: "/content/a?x=1" })).toBe(
+			"/content/a?x=1&preview=pdf",
 		);
 	});
 

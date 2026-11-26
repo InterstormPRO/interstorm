@@ -31,11 +31,12 @@ export type ChatAttachmentKind =
 	| "office"
 	| "file";
 
-/** The kinds the thread can preview in place (anything else is download-only). */
-export type ChatAttachmentPreviewKind = Exclude<
-	ChatAttachmentKind,
-	"office" | "file"
->;
+/**
+ * The kinds the preview dialog can render. Office documents are included: the
+ * API converts them to PDF on demand (?preview=pdf), so only a file the app
+ * has no renderer for stays download-only.
+ */
+export type ChatAttachmentPreviewKind = Exclude<ChatAttachmentKind, "file">;
 
 function str(value: unknown): string | null {
 	return typeof value === "string" && value.length > 0 ? value : null;
@@ -77,7 +78,7 @@ export function chatAttachmentKind(
 	}
 	if (base === "application/json" || ext === "json") return "json";
 	if (base.startsWith("text/")) return "text";
-	if (/^(docx?|xlsx?|pptx?|odt|ods|odp)$/.test(ext)) return "office";
+	if (/^(docx?|xlsx?|pptx?|odt|ods|odp|rtf)$/.test(ext)) return "office";
 	// html fallback for a .html upload that declared no/octet-stream type.
 	if (/^(html?|xhtml)$/.test(ext)) return "html";
 	if (/^(txt|log|csv|tsv|ya?ml|xml|ini|cfg|conf)$/.test(ext)) return "text";
@@ -89,15 +90,42 @@ export function chatAttachmentPreviewKind(
 	attachment: Pick<ChatAttachment, "contentType" | "fileName">,
 ): ChatAttachmentPreviewKind | null {
 	const kind = chatAttachmentKind(attachment);
-	return kind === "office" || kind === "file" ? null : kind;
+	return kind === "file" ? null : kind;
+}
+
+/** Appends a query parameter to a content path that may already carry one. */
+function withQuery(url: string, query: string): string {
+	const separator = url.includes("?") ? "&" : "?";
+	return `${url}${separator}${query}`;
 }
 
 /** The same content, but forced to download (the API's ?download=1 form). */
 export function attachmentDownloadUrl(
 	attachment: Pick<ChatAttachment, "url">,
 ): string {
-	const separator = attachment.url.includes("?") ? "&" : "?";
-	return `${attachment.url}${separator}download=1`;
+	return withQuery(attachment.url, "download=1");
+}
+
+/**
+ * The content in the API's inline form (?preview=1). Types a browser renders
+ * safely come back inline; anything else still comes back as a download, so
+ * asking for the inline form is always safe.
+ */
+export function attachmentInlineUrl(
+	attachment: Pick<ChatAttachment, "url">,
+): string {
+	return withQuery(attachment.url, "preview=1");
+}
+
+/**
+ * A PDF rendering of an Office document (?preview=pdf): the API converts the
+ * docx/xlsx/pptx with LibreOffice, caches the result and serves it inline, so
+ * the preview dialog can show the document itself.
+ */
+export function attachmentPreviewPdfUrl(
+	attachment: Pick<ChatAttachment, "url">,
+): string {
+	return withQuery(attachment.url, "preview=pdf");
 }
 
 /**

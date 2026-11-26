@@ -49,6 +49,7 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 - roles: `roles:read` `roles:write` `roles:assign`
 - projects: `projects:read` `projects:write` `projects:create` `projects:delete`
 - project team and log: `project.members:read` `project.members:write` `project.activities:read` `project:export`
+- meetings: `meetings:write` (create and manage meetings, recording, invitations and protocol attachments)
 - tasks: `tasks:read` `tasks:write` (tasks, comments, task links)
 - project task schema: `project.settings.task_types:write` `project.settings.task_statuses:write` `project.settings.custom_fields:write`
 - planning and content: `sprints:read` `sprints:write` `views:read` `views:write` `docs:read` `docs:write` `workflows:read` `workflows:write`

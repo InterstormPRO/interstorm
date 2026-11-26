@@ -62,6 +62,7 @@ function makeNotification(overrides: Partial<Notification> = {}): Notification {
 		document_title: "",
 		conversation_id: null,
 		conversation_title: "",
+		meeting_id: null,
 		message: "",
 		read_at: null,
 		created_at: "2026-01-01T00:00:00Z",
@@ -92,6 +93,30 @@ beforeEach(() => {
 });
 
 describe("NotificationBell", () => {
+	it("renders a meeting invitation and opens its meeting detail", async () => {
+		mocks.listNotificationsMock.mockResolvedValue({
+			items: [
+				makeNotification({
+					type: "meeting_invite",
+					meeting_id: "meeting-1",
+					task_id: null,
+				}),
+			],
+			page_size: 20,
+			next_cursor: null,
+			unread_count: 1,
+		});
+
+		await renderAndOpen();
+
+		await userEvent.click(await screen.findByText(/invited you to a meeting/));
+		expect(mocks.markNotificationAsReadMock.mock.calls[0]?.[0]).toBe("notif-1");
+		expect(mocks.navigateMock).toHaveBeenLastCalledWith({
+			to: "/projects/$projectId/meetings/$meetingId",
+			params: { projectId: "proj-a", meetingId: "meeting-1" },
+		});
+	});
+
 	it("opens the document for a mention in a document comment", async () => {
 		mocks.listNotificationsMock.mockResolvedValue({
 			items: [

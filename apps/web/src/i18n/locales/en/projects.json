@@ -227,6 +227,19 @@
 			"imageAlt": "{{name}}",
 			"loading": "Loading…",
 			"loadError": "Could not load the file.",
+			"preparingPreview": "Preparing preview…",
+			"previewUnavailable": "This file can't be previewed here. Download it to open it.",
+			"inTask": "in task",
+			"attachToTask": "Attach to task",
+			"attachDialog": {
+				"title": "Attach to task",
+				"description": "Link {{fileName}} to a task of this project. The task will show the same file — nothing is copied.",
+				"searchTasks": "Search tasks…",
+				"noTasks": "No tasks found.",
+				"attach": "Attach",
+				"alreadyAttached": "Already attached",
+				"failed": "Could not attach the file to the task."
+			},
 			"kind": {
 				"image": "Image",
 				"pdf": "PDF",
@@ -430,6 +443,8 @@
 				}
 			},
 			"overview": {
+				"knowledgeAnswerHint": "Every turn searches the knowledge bases bound to this agent before the model is called, and the reply builds on the passages it found.",
+				"knowledgeAnswerLabel": "Knowledge base answers",
 				"nameLabel": "Name",
 				"descriptionLabel": "Description",
 				"descriptionPlaceholder": "What is this agent for?",
@@ -574,6 +589,23 @@
 				"upload": "Upload skill",
 				"importGit": "From Git",
 				"catalog": {
+					"close": "Close",
+					"deleteCancel": "Cancel",
+					"deleteConfirm": "Delete package",
+					"deleteDescription": "Every agent that attached this package loses its files. The skill text each agent was configured with stays.",
+					"deleteTitle": "Delete “{{name}}”?",
+					"detailDescription": "The files this package adds to the sandbox, and its SKILL.md.",
+					"detailFiles_one": "{{count}} file",
+					"detailFiles_other": "{{count}} files",
+					"detailManifest": "SKILL.md",
+					"preview": "Preview files",
+					"refresh": "Refresh from Git",
+					"refreshAdded": "Added",
+					"refreshRemoved": "Removed",
+					"refreshUpToDate": "Already up to date — Git has nothing newer.",
+					"refreshUpdated": "Changed",
+					"refreshVersion": "Refreshed from v{{before}} to v{{after}}",
+					"remove": "Remove from catalog",
 					"title": "Skill catalog",
 					"description": "Workspace skills that bundle scripts, templates and assets with their instructions. Check one to attach it to this agent.",
 					"empty": "No catalog skills yet. Upload a .zip or import one from Git.",
@@ -584,7 +616,9 @@
 						"uploaded": "Uploaded",
 						"git": "Git"
 					},
-					"chatLimit": "A chat agent gets the instructions only — this skill's files can't be opened or run without a sandbox."
+					"chatLimit": "A chat agent gets the instructions only — this skill's files can't be opened or run without a sandbox.",
+					"usage_one": "used by {{count}} agent",
+					"usage_other": "used by {{count}} agents"
 				},
 				"uploadDialog": {
 					"title": "Upload a skill",
@@ -824,6 +858,10 @@
 			"thinking": "Thinking…",
 			"codeInterpreterToggle": "Sandbox",
 			"codeInterpreterHint": "Answers are executed and verified with code",
+			"codeInterpreterAcpAgent": "An ACP agent runs on your own machine — there is no sandbox to switch into",
+			"codeInterpreterStaticEnvironment": "This conversation is attached to a static environment",
+			"codeInterpreterLlmAgent": "Every turn of this agent already runs in a disposable sandbox",
+			"codeInterpreterPickAgent": "Pick a chat agent to enable the sandbox",
 			"codeInterpreterBanner": "Sandbox: answers are executed and verified with code",
 			"sandboxStarting": "Starting the sandbox…",
 			"copy": "Copy",
@@ -2953,6 +2991,8 @@
 				"moveToSprintBacklog": "Backlog",
 				"moveToSprintHint": "Non-done tasks in this sprint move here when it completes.",
 				"variablesHint": "Supports {{task.title}}, {{sprint.name}}, and similar {{variable}} placeholders from the current run.",
+				"sandboxLabel": "Sandbox",
+				"sandboxHint": "Run this step in a sandbox: the agent executes code and verifies its answer.",
 				"updateTaskHint": "Only the fields you enable below are changed — everything else on the task is left untouched.",
 				"addFieldToUpdate": "Add field to update…",
 				"customFieldsLabel": "Custom field",

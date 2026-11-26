@@ -10,6 +10,8 @@ on:
       - "docs/guides/install-skills.md"
       - "deploy/docker-compose.prod.yml"
       - "deploy/caddy/Caddyfile"
+      - "deploy/livekit/**"
+      - "deploy/meetings.env.example"
       - ".github/workflows/scripts-pr-ci.yml"
   workflow_dispatch:
 
@@ -90,9 +92,10 @@ jobs:
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/install-seed-bundled"
-          mkdir -p "$WORK/caddy"
+          mkdir -p "$WORK/caddy" "$WORK/livekit"
           cp deploy/docker-compose.prod.yml "$WORK/docker-compose.yml"
           cp deploy/caddy/Caddyfile "$WORK/caddy/Caddyfile"
+          cp deploy/livekit/livekit.yaml "$WORK/livekit/livekit.yaml"
           PACA_DIR="$WORK" bash scripts/install.sh
           cd "$WORK"
           docker compose --env-file .env config >/dev/null
@@ -112,9 +115,10 @@ jobs:
         run: |
           set -euo pipefail
           WORK="$RUNNER_TEMP/install-seed-external"
-          mkdir -p "$WORK/caddy"
+          mkdir -p "$WORK/caddy" "$WORK/livekit"
           cp deploy/docker-compose.prod.yml "$WORK/docker-compose.yml"
           cp deploy/caddy/Caddyfile "$WORK/caddy/Caddyfile"
+          cp deploy/livekit/livekit.yaml "$WORK/livekit/livekit.yaml"
           PACA_DIR="$WORK" bash scripts/install.sh
           cd "$WORK"
           docker compose --env-file .env config >/dev/null
@@ -233,7 +237,8 @@ jobs:
       - name: Seed a synthetic old-style installation
         run: |
           set -euo pipefail
-          mkdir -p "$WORK"
+          mkdir -p "$WORK/livekit"
+          cp deploy/livekit/livekit.yaml "$WORK/livekit/livekit.yaml"
           echo '# placeholder — unconditionally overwritten by upgrade.sh before use' > "$WORK/docker-compose.yml"
           cat <<'ENV' > "$WORK/.env"
           PACA_API_IMAGE=pacaai/paca-api:0.9.0

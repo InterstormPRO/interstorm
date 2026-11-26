@@ -187,33 +187,37 @@ func (f *fakeAutomationMemberReader) FindMemberByID(context.Context, uuid.UUID) 
 }
 
 type fakeAgentMessenger struct {
-	calls       int
-	lastAgentID uuid.UUID
-	lastMessage string
-	err         error
+	calls               int
+	lastAgentID         uuid.UUID
+	lastMessage         string
+	lastCodeInterpreter bool
+	err                 error
 
-	taskCalls     int
-	lastTaskID    uuid.UUID
-	lastTaskNote  string
-	lastTaskAgent uuid.UUID
-	taskErr       error
+	taskCalls               int
+	lastTaskID              uuid.UUID
+	lastTaskNote            string
+	lastTaskAgent           uuid.UUID
+	lastTaskCodeInterpreter bool
+	taskErr                 error
 }
 
-func (f *fakeAgentMessenger) TriggerDirectMessage(_ context.Context, _, agentID uuid.UUID, _ *uuid.UUID, message string) (*agentdom.AgentConversation, error) {
+func (f *fakeAgentMessenger) TriggerDirectMessage(_ context.Context, _, agentID uuid.UUID, _ *uuid.UUID, message string, codeInterpreter bool) (*agentdom.AgentConversation, error) {
 	f.calls++
 	f.lastAgentID = agentID
 	f.lastMessage = message
+	f.lastCodeInterpreter = codeInterpreter
 	if f.err != nil {
 		return nil, f.err
 	}
 	return &agentdom.AgentConversation{ID: uuid.New(), TriggerType: "automation_message"}, nil
 }
 
-func (f *fakeAgentMessenger) TriggerTaskAssigned(_ context.Context, _, agentID, taskID uuid.UUID, _ *uuid.UUID, note string) (*agentdom.AgentConversation, error) {
+func (f *fakeAgentMessenger) TriggerTaskAssigned(_ context.Context, _, agentID, taskID uuid.UUID, _ *uuid.UUID, note string, codeInterpreter bool) (*agentdom.AgentConversation, error) {
 	f.taskCalls++
 	f.lastTaskAgent = agentID
 	f.lastTaskID = taskID
 	f.lastTaskNote = note
+	f.lastTaskCodeInterpreter = codeInterpreter
 	if f.taskErr != nil {
 		return nil, f.taskErr
 	}
@@ -222,7 +226,7 @@ func (f *fakeAgentMessenger) TriggerTaskAssigned(_ context.Context, _, agentID, 
 
 func TestApplyDirectAgentMessage_NotConfigured(t *testing.T) {
 	c := &AutomationConsumer{log: discardLogger()}
-	_, _, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "hello")
+	_, _, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "hello", false)
 	if err == nil {
 		t.Fatal("expected an error when memberRepo/agentMessenger aren't configured")
 	}
@@ -236,7 +240,7 @@ func TestApplyDirectAgentMessage_EmptyMessageRejected(t *testing.T) {
 		agentMessenger: &fakeAgentMessenger{},
 		log:            discardLogger(),
 	}
-	_, _, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "   ")
+	_, _, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "   ", false)
 	if err == nil {
 		t.Fatal("expected an error for an empty message — there's no task for the agent to fall back to")
 	}
@@ -248,7 +252,7 @@ func TestApplyDirectAgentMessage_NonAgentMemberRejected(t *testing.T) {
 		agentMessenger: &fakeAgentMessenger{},
 		log:            discardLogger(),
 	}
-	_, _, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "hello")
+	_, _, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "hello", false)
 	if err == nil {
 		t.Fatal("expected an error when the configured member is not an agent")
 	}
@@ -263,7 +267,7 @@ func TestApplyDirectAgentMessage_Success(t *testing.T) {
 		agentMessenger: messenger,
 		log:            discardLogger(),
 	}
-	applied, convID, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "do the thing")
+	applied, convID, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "do the thing", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -275,6 +279,33 @@ func TestApplyDirectAgentMessage_Success(t *testing.T) {
 	}
 	if messenger.calls != 1 || messenger.lastAgentID != agentID || messenger.lastMessage != "do the thing" {
 		t.Fatalf("expected TriggerDirectMessage called once with the resolved agentID and message, got %+v", messenger)
+	}
+	if messenger.lastCodeInterpreter {
+		t.Fatal("expected code_interpreter off by default")
+	}
+}
+
+// The node's sandbox switch has to reach the agent service, which is the only
+// place that can escalate the conversation into Code Interpreter mode.
+func TestApplyDirectAgentMessage_ForwardsCodeInterpreter(t *testing.T) {
+	agentID := uuid.New()
+	member := &projectdom.ProjectMember{MemberType: "agent", AgentID: &agentID}
+	messenger := &fakeAgentMessenger{}
+	c := &AutomationConsumer{
+		memberRepo:     &fakeAutomationMemberReader{member: member},
+		agentMessenger: messenger,
+		log:            discardLogger(),
+	}
+
+	applied, _, err := c.applyDirectAgentMessage(context.Background(), uuid.New(), uuid.New(), "do the thing", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !applied {
+		t.Fatal("expected applyDirectAgentMessage to report applied")
+	}
+	if !messenger.lastCodeInterpreter {
+		t.Fatal("expected the node's code_interpreter flag forwarded to TriggerDirectMessage")
 	}
 }
 
@@ -289,7 +320,7 @@ func TestApplyDirectAgentMessage_Success(t *testing.T) {
 func TestApplyTriggerAIAgentOnTask_NotConfigured(t *testing.T) {
 	c := &AutomationConsumer{log: discardLogger()}
 	task := &taskdom.Task{ID: uuid.New()}
-	_, _, err := c.applyTriggerAIAgentOnTask(context.Background(), uuid.New(), task, uuid.New(), "test-automation", "please help")
+	_, _, err := c.applyTriggerAIAgentOnTask(context.Background(), uuid.New(), task, uuid.New(), "test-automation", "please help", false)
 	if err == nil {
 		t.Fatal("expected an error when memberRepo/agentMessenger aren't configured")
 	}
@@ -302,7 +333,7 @@ func TestApplyTriggerAIAgentOnTask_NonAgentMemberRejected(t *testing.T) {
 		log:            discardLogger(),
 	}
 	task := &taskdom.Task{ID: uuid.New()}
-	_, _, err := c.applyTriggerAIAgentOnTask(context.Background(), uuid.New(), task, uuid.New(), "test-automation", "please help")
+	_, _, err := c.applyTriggerAIAgentOnTask(context.Background(), uuid.New(), task, uuid.New(), "test-automation", "please help", false)
 	if err == nil {
 		t.Fatal("expected an error when the configured member is not an agent")
 	}
@@ -323,7 +354,7 @@ func TestApplyTriggerAIAgentOnTask_StartsConversationWithoutReassigningTask(t *t
 	existingAssignee := uuid.New()
 	task := &taskdom.Task{ID: uuid.New(), AssigneeIDs: []uuid.UUID{existingAssignee}}
 
-	applied, convID, err := c.applyTriggerAIAgentOnTask(context.Background(), uuid.New(), task, memberID, "test-automation", "please help")
+	applied, convID, err := c.applyTriggerAIAgentOnTask(context.Background(), uuid.New(), task, memberID, "test-automation", "please help", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -344,6 +375,9 @@ func TestApplyTriggerAIAgentOnTask_StartsConversationWithoutReassigningTask(t *t
 	}
 	if !strings.Contains(messenger.lastTaskNote, "please help") {
 		t.Fatalf("expected the agent message threaded through as the conversation note, got %q", messenger.lastTaskNote)
+	}
+	if messenger.lastTaskCodeInterpreter {
+		t.Fatal("expected code_interpreter off by default")
 	}
 }
 

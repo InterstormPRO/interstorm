@@ -35,12 +35,14 @@ type LiveKit interface {
 // Artifacts is the existing-file/task-attachment subset needed by meetings.
 type Artifacts interface {
 	OpenExistingObject(ctx context.Context, fileID uuid.UUID) (io.ReadCloser, int64, error)
+	FinalizeRecordingObject(ctx context.Context, sourceKey, destinationKey string) error
 	RegisterExistingFile(ctx context.Context, actorID uuid.UUID, fileName, contentType, storageKey string, fileSize int64) (*attachmentdom.File, error)
 	AttachExistingFile(ctx context.Context, projectID, taskID, actorID, fileID uuid.UUID) (*attachmentdom.TaskAttachment, error)
 	CreateExistingObject(ctx context.Context, actorID uuid.UUID, fileName, contentType, storageKey string, data []byte) (*attachmentdom.File, error)
 	UpdateExistingObject(ctx context.Context, fileID uuid.UUID, contentType string, data []byte) error
 	ExistingObjectDownloadURL(ctx context.Context, fileID uuid.UUID, fileName string) (string, error)
 	DeleteExistingObject(ctx context.Context, fileID uuid.UUID) error
+	DeleteMeetingArtifact(ctx context.Context, fileID uuid.UUID) error
 }
 
 type TaskRepository interface {
@@ -66,6 +68,13 @@ type TaskActivity interface {
 type Config struct {
 	Meetings config.MeetingsConfig
 }
+
+// Shared guest links are bounded so one URL can never fill the room with an
+// unknown audience.
+const (
+	defaultSharedLinkUses = 20
+	maxSharedLinkUses     = 500
+)
 
 // Service implements meetingdom.Service.
 type Service struct {
@@ -246,12 +255,12 @@ func (s *Service) Delete(ctx context.Context, projectID, meetingID, actorID uuid
 		_ = s.livekit.EndRoom(ctx, m.RoomName)
 	}
 	if m.ProtocolFileID != nil {
-		if err := s.artifacts.DeleteExistingObject(ctx, *m.ProtocolFileID); err != nil {
+		if err := s.artifacts.DeleteMeetingArtifact(ctx, *m.ProtocolFileID); err != nil {
 			return err
 		}
 	}
 	if m.RecordingFileID != nil {
-		if err := s.artifacts.DeleteExistingObject(ctx, *m.RecordingFileID); err != nil {
+		if err := s.artifacts.DeleteMeetingArtifact(ctx, *m.RecordingFileID); err != nil {
 			return err
 		}
 	}
@@ -284,7 +293,7 @@ func (s *Service) Join(ctx context.Context, in meetingdom.JoinInput) (*meetingdo
 	if displayName == "" {
 		displayName = member.DisplayName()
 	}
-	return s.joinRoom(ctx, m, &in.ActorID, nil, displayName, meetingdom.ParticipantRole(memberRole(m, in.ActorID)), in.Consent)
+	return s.joinRoom(ctx, m, &in.ActorID, nil, displayName, meetingdom.ParticipantRole(memberRole(m, in.ActorID)), in.Consent, nil)
 }
 
 func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meetingdom.JoinResult, error) {
@@ -300,13 +309,31 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 		return nil, err
 	}
 	name := strings.TrimSpace(in.DisplayName)
+	if invite.Kind == meetingdom.InviteGuestLink {
+		// A shared link has no invited name, so each guest types their own.
+		if name == "" || len(name) > 120 {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		// Reserve a seat before issuing a token: two simultaneous joins must
+		// not overshoot the limit. A failed join returns the seat.
+		if _, err := s.repo.ConsumeInviteUse(ctx, invite.ID); err != nil {
+			return nil, err
+		}
+		session := uuid.New()
+		result, err := s.joinRoom(ctx, m, nil, &invite.ID, name, meetingdom.ParticipantGuest, in.Consent, &session)
+		if err != nil {
+			_ = s.repo.ReleaseInviteUse(ctx, invite.ID)
+			return nil, err
+		}
+		return result, nil
+	}
 	if name == "" && invite.GuestName != nil {
 		name = *invite.GuestName
 	}
 	if name == "" || len(name) > 120 {
 		return nil, meetingdom.ErrInvalidMeeting
 	}
-	result, err := s.joinRoom(ctx, m, nil, &invite.ID, name, meetingdom.ParticipantGuest, in.Consent)
+	result, err := s.joinRoom(ctx, m, nil, &invite.ID, name, meetingdom.ParticipantGuest, in.Consent, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +347,7 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 	return result, nil
 }
 
-func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID, inviteID *uuid.UUID, displayName string, role meetingdom.ParticipantRole, consent bool) (*meetingdom.JoinResult, error) {
+func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID, inviteID *uuid.UUID, displayName string, role meetingdom.ParticipantRole, consent bool, guestSessionID *uuid.UUID) (*meetingdom.JoinResult, error) {
 	recording := m.RecordingStatus == meetingdom.RecordingStarting || m.RecordingStatus == meetingdom.RecordingRecording
 	if recording && !consent {
 		return nil, meetingdom.ErrConsentRequired
@@ -330,16 +357,14 @@ func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID
 	if consent {
 		consentAt = &now
 	}
-	participant, err := s.repo.UpsertParticipant(ctx, &meetingdom.MeetingParticipant{
-		ID: uuid.New(), MeetingID: m.ID, AccountID: accountID, InviteID: inviteID, DisplayName: displayName,
-		Role: role, JoinedAt: &now, RecordingConsentAt: consentAt, CreatedAt: now, UpdatedAt: now,
-	})
-	if err != nil {
-		return nil, err
-	}
-	identity := "guest-" + participant.ID.String()
+	participantID := uuid.New()
+	identity := "guest-" + participantID.String()
 	if accountID != nil {
 		identity = accountID.String()
+	} else if guestSessionID != nil {
+		// Reusing the invite id would disconnect every guest who came
+		// through the same shared link, so each session gets its own.
+		identity = "guest-" + guestSessionID.String()
 	} else if inviteID != nil {
 		identity = "guest-" + inviteID.String()
 	}
@@ -347,6 +372,13 @@ func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID
 		return nil, err
 	}
 	token, err := s.livekit.IssueAccessToken(identity, displayName, m.RoomName)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.repo.UpsertParticipant(ctx, &meetingdom.MeetingParticipant{
+		ID: participantID, MeetingID: m.ID, AccountID: accountID, InviteID: inviteID, GuestSessionID: guestSessionID,
+		DisplayName: displayName, Role: role, JoinedAt: &now, RecordingConsentAt: consentAt, CreatedAt: now, UpdatedAt: now,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -358,7 +390,7 @@ func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID
 		}
 		s.publish(ctx, m, events.TopicMeetingUpdated, uuid.Nil, nil)
 	}
-	return &meetingdom.JoinResult{Token: token, ServerURL: s.cfg.Meetings.LiveKitPublicURL, RoomName: m.RoomName}, nil
+	return &meetingdom.JoinResult{Token: token, ServerURL: s.cfg.Meetings.LiveKitPublicURL, RoomName: m.RoomName, RecordingActive: recording}, nil
 }
 
 func (s *Service) End(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error {
@@ -439,7 +471,10 @@ func (s *Service) StartRecording(ctx context.Context, projectID, meetingID, acto
 	if err := s.repo.Update(ctx, m); err != nil {
 		return nil, err
 	}
-	objectKey := fmt.Sprintf("meetings/%s/%s/{egress_id}.ogg", m.ProjectID, m.ID)
+	// Egress v1.15 cannot expand an egress-ID placeholder. Upload to a unique
+	// staging key and finalize it under the server-assigned Egress ID when the
+	// signed egress_ended webhook arrives.
+	objectKey := fmt.Sprintf("meetings/%s/%s/recording-%s.ogg", m.ProjectID, m.ID, uuid.NewString())
 	egressID, err := s.livekit.StartAudioRecording(ctx, m.RoomName, objectKey)
 	if err != nil {
 		m.RecordingStatus = meetingdom.RecordingFailed
@@ -449,7 +484,17 @@ func (s *Service) StartRecording(ctx context.Context, projectID, meetingID, acto
 		s.publish(ctx, m, events.TopicMeetingRecording, actorID, nil)
 		return nil, err
 	}
-	m.EgressID = &egressID
+	// Egress webhooks may arrive before StartRoomCompositeEgress returns. Reload
+	// before persisting the ID so the request cannot overwrite a newer webhook
+	// transition (for example recording or failed) with its stale starting state.
+	m, err = s.repo.FindByID(ctx, projectID, meetingID)
+	if err != nil {
+		_ = s.livekit.StopAudioRecording(ctx, egressID)
+		return nil, err
+	}
+	if m.EgressID == nil {
+		m.EgressID = &egressID
+	}
 	if err := s.repo.Update(ctx, m); err != nil {
 		_ = s.livekit.StopAudioRecording(ctx, egressID)
 		return nil, err
@@ -596,7 +641,7 @@ func (s *Service) AttachToTask(ctx context.Context, in meetingdom.AttachInput) (
 	if err != nil {
 		return nil, err
 	}
-	if !created && attachment.CommentID != nil && (!in.WithAudio || attachment.AudioFileID != nil) {
+	if !created && attachment.CommentID != nil && !in.WithAudio {
 		if err := s.repo.SetAttachmentStatus(ctx, m.ID, meetingdom.AttachmentReady); err != nil {
 			return nil, err
 		}
@@ -621,10 +666,12 @@ func (s *Service) AttachToTask(ctx context.Context, in meetingdom.AttachInput) (
 			return nil, err
 		}
 		attachment.CommentID = &comment.ID
-		attachment, _, err = s.repo.CreateProtocolAttachment(ctx, attachment)
-		if err != nil {
-			return nil, err
-		}
+	}
+	// Persist audio/comment additions even when the meeting/task row already
+	// existed; the unique key keeps repeated attachment calls idempotent.
+	attachment, _, err = s.repo.CreateProtocolAttachment(ctx, attachment)
+	if err != nil {
+		return nil, err
 	}
 	if err := s.repo.SetAttachmentStatus(ctx, m.ID, meetingdom.AttachmentReady); err != nil {
 		return nil, err
@@ -712,14 +759,30 @@ func (s *Service) CreateInvite(ctx context.Context, in meetingdom.CreateInviteIn
 			return nil, err
 		}
 		hash := hashToken(token)
-		expires := now.Add(24 * time.Hour)
-		if m.ScheduledAt.After(now) {
-			expires = m.ScheduledAt.Add(time.Duration(m.DurationMinutes+24*60) * time.Minute)
-		}
+		expires := guestLinkExpiry(now, m)
 		invite.GuestName, invite.TokenHash, invite.ExpiresAt, invite.Token = &name, &hash, &expires, token
 		if email := strings.TrimSpace(in.GuestEmail); email != "" {
 			invite.GuestEmail = &email
 		}
+	case meetingdom.InviteGuestLink:
+		label := strings.TrimSpace(in.Label)
+		if len(label) > 120 {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		maxUses := in.MaxUses
+		if maxUses == 0 {
+			maxUses = defaultSharedLinkUses
+		}
+		if maxUses < 1 || maxUses > maxSharedLinkUses {
+			return nil, meetingdom.ErrInvalidMeeting
+		}
+		token, err := newGuestToken()
+		if err != nil {
+			return nil, err
+		}
+		hash := hashToken(token)
+		expires := guestLinkExpiry(now, m)
+		invite.Label, invite.TokenHash, invite.MaxUses, invite.ExpiresAt, invite.Token = label, &hash, &maxUses, &expires, token
 	default:
 		return nil, meetingdom.ErrInvalidMeeting
 	}
@@ -802,9 +865,15 @@ func (s *Service) RespondToInvite(ctx context.Context, projectID, meetingID, inv
 }
 
 func (s *Service) GetGuestInvite(ctx context.Context, token string) (*meetingdom.GuestInviteView, error) {
-	invite, err := s.guestInvite(ctx, token)
+	if strings.TrimSpace(token) == "" {
+		return nil, meetingdom.ErrInviteInvalid
+	}
+	// The guest page owns this link, so an expired, revoked, or declined
+	// invitation must describe its own state instead of collapsing into one
+	// "not valid" error. Unknown tokens still fail closed.
+	invite, err := s.repo.FindGuestInviteByTokenHash(ctx, hashToken(token))
 	if err != nil {
-		return nil, err
+		return nil, meetingdom.ErrInviteInvalid
 	}
 	m, err := s.repo.FindByIDUnscoped(ctx, invite.MeetingID)
 	if err != nil {
@@ -812,7 +881,7 @@ func (s *Service) GetGuestInvite(ctx context.Context, token string) (*meetingdom
 	}
 	organizer := "Organizer"
 	if m.CreatedBy != nil {
-		if member, err := s.members.FindMember(ctx, m.ProjectID, *m.CreatedBy); err == nil {
+		if member, err := s.members.FindMember(ctx, m.ProjectID, *m.CreatedBy); err == nil && member != nil {
 			organizer = member.DisplayName()
 		}
 	}
@@ -820,7 +889,15 @@ func (s *Service) GetGuestInvite(ctx context.Context, token string) (*meetingdom
 	if invite.GuestName != nil {
 		name = *invite.GuestName
 	}
-	return &meetingdom.GuestInviteView{Title: m.Title, ScheduledAt: m.ScheduledAt, Duration: m.DurationMinutes, Organizer: organizer, GuestName: name, Status: string(invite.Status), ExpiresAt: invite.ExpiresAt, Live: m.Status == meetingdom.MeetingLive}, nil
+	view := &meetingdom.GuestInviteView{Title: m.Title, ScheduledAt: m.ScheduledAt, Duration: m.DurationMinutes, Organizer: organizer, GuestName: name, Status: string(invite.Status), MeetingStatus: string(m.Status), ExpiresAt: invite.ExpiresAt, Live: m.Status == meetingdom.MeetingLive, RecordingActive: m.RecordingStatus == meetingdom.RecordingStarting || m.RecordingStatus == meetingdom.RecordingRecording}
+	if invite.Kind == meetingdom.InviteGuestLink {
+		left := 0
+		if invite.MaxUses != nil {
+			left = max(*invite.MaxUses-invite.UsedCount, 0)
+		}
+		view.IsShared, view.UsesLeft = true, &left
+	}
+	return view, nil
 }
 
 func (s *Service) HandleWebhook(ctx context.Context, event meetingdom.WebhookEvent) (err error) {
@@ -872,22 +949,17 @@ func (s *Service) HandleWebhook(ctx context.Context, event meetingdom.WebhookEve
 			return listErr
 		}
 		for _, p := range participants {
-			identity := "guest-" + p.ID.String()
-			if p.AccountID != nil {
-				identity = p.AccountID.String()
-			} else if p.InviteID != nil {
-				identity = "guest-" + p.InviteID.String()
+			if participantIdentity(p) != event.ParticipantIdentity {
+				continue
 			}
-			if identity == event.ParticipantIdentity {
-				if event.Type == "participant_left" {
-					at := time.Now()
-					if event.EndedAt != nil {
-						at = *event.EndedAt
-					}
-					return s.repo.SetParticipantLeft(ctx, p.ID, at)
+			if event.Type == "participant_left" {
+				at := time.Now()
+				if event.EndedAt != nil {
+					at = *event.EndedAt
 				}
-				return nil
+				return s.repo.SetParticipantLeft(ctx, p.ID, at)
 			}
+			return nil
 		}
 	case "egress_started":
 		m.RecordingStatus = meetingdom.RecordingRecording
@@ -902,21 +974,31 @@ func (s *Service) HandleWebhook(ctx context.Context, event meetingdom.WebhookEve
 		}
 		s.publish(ctx, m, events.TopicMeetingRecording, uuid.Nil, nil)
 	case "egress_ended":
-		key := event.ObjectKey
-		if key == "" {
-			key = event.FileName
+		egressID := event.EgressID
+		if egressID == "" && m.EgressID != nil {
+			egressID = *m.EgressID
 		}
-		if key == "" && event.EgressID != "" {
-			key = fmt.Sprintf("meetings/%s/%s/%s.ogg", m.ProjectID, m.ID, event.EgressID)
+		key := strings.TrimSpace(event.ObjectKey)
+		if key == "" {
+			key = strings.TrimSpace(event.FileName)
 		}
 		prefix := fmt.Sprintf("meetings/%s/%s/", m.ProjectID, m.ID)
-		if !strings.HasPrefix(key, prefix) || event.FileSize <= 0 {
+		if egressID == "" || egressID == "." || egressID == ".." || strings.ContainsAny(egressID, `/\`) ||
+			!strings.HasPrefix(key, prefix) || path.Clean(key) != key || event.FileSize <= 0 {
 			return s.failRecording(ctx, m, "recording output is missing or invalid")
 		}
-		fileName := path.Base(key)
-		file, err := s.artifacts.RegisterExistingFile(ctx, actorOrCreator(m), fileName, "audio/ogg", key, event.FileSize)
+		finalKey := fmt.Sprintf("%s%s.ogg", prefix, egressID)
+		if key != finalKey {
+			if err := s.artifacts.FinalizeRecordingObject(ctx, key, finalKey); err != nil {
+				_ = s.failRecording(ctx, m, err.Error())
+				return err
+			}
+		}
+		fileName := path.Base(finalKey)
+		file, err := s.artifacts.RegisterExistingFile(ctx, actorOrCreator(m), fileName, "audio/ogg", finalKey, event.FileSize)
 		if err != nil {
-			return s.failRecording(ctx, m, err.Error())
+			_ = s.failRecording(ctx, m, err.Error())
+			return err
 		}
 		ended := time.Now()
 		if event.EndedAt != nil {
@@ -1031,6 +1113,29 @@ func (s *Service) guestInvite(ctx context.Context, token string) (*meetingdom.Me
 		return nil, meetingdom.ErrInviteInvalid
 	}
 	return invite, nil
+}
+
+// guestLinkExpiry keeps a guest link usable until the meeting is over plus a
+// day of grace, matching what the organizer sees in the invite list.
+func guestLinkExpiry(now time.Time, m *meetingdom.Meeting) time.Time {
+	if m.ScheduledAt.After(now) {
+		return m.ScheduledAt.Add(time.Duration(m.DurationMinutes+24*60) * time.Minute)
+	}
+	return now.Add(24 * time.Hour)
+}
+
+// participantIdentity mirrors the LiveKit identity chosen in joinRoom.
+func participantIdentity(p *meetingdom.MeetingParticipant) string {
+	switch {
+	case p.AccountID != nil:
+		return p.AccountID.String()
+	case p.GuestSessionID != nil:
+		return "guest-" + p.GuestSessionID.String()
+	case p.InviteID != nil:
+		return "guest-" + p.InviteID.String()
+	default:
+		return "guest-" + p.ID.String()
+	}
 }
 
 func (s *Service) ensureJoinable(m *meetingdom.Meeting) error {

@@ -30,6 +30,7 @@ name: cd
 #     upgrade.sh         — upgrades an existing installation in place
 #     docker-compose.yml — standalone compose (no source tree required)
 #     Caddyfile          — Caddy gateway configuration
+#     livekit.yaml       — optional meetings signaling/media configuration
 #     .env.production.example — environment variable template
 #     install-acp-bridge.sh — installs the paca-acp-bridge binary below
 #     paca-acp-bridge_<version>_<os>_<arch>.{tar.gz,zip} — ACP bridge local
@@ -729,12 +730,13 @@ jobs:
   # ─────────────────────────────────────────────────────────────────────────────
   # Deployment assets → GitHub Release
   #
-  # Uploads four files so that users can run or upgrade Paca without cloning the repo:
+  # Uploads the deployment files so users can run or upgrade Paca without cloning the repo:
   #   install.sh         — interactive setup wizard (download + configure + start)
   #   upgrade.sh         — upgrades an existing installation in place
   #   docker-compose.yml — standalone compose referencing pre-built DockerHub images
   #   Caddyfile          — Caddy gateway configuration required by the compose file
-  #
+  #   livekit.yaml       — LiveKit configuration for the optional meetings profile
+
   # End-users download and run:
   #   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh -o install.sh
   #   bash install.sh
@@ -773,6 +775,13 @@ jobs:
           # Rename files to the names end-users will download.
           cp deploy/docker-compose.prod.yml        docker-compose.yml
           cp deploy/caddy/Caddyfile                Caddyfile
+          # Both are downloaded into a subdirectory by install.sh/upgrade.sh
+          # (livekit/livekit.yaml, kb/init-kb-db.sh — the paths the bundled
+          # containers mount) but published under bare release asset names, so
+          # they are staged flat at the repo root here. Staging them in a
+          # subdirectory would make the `gh release upload` below fail.
+          cp deploy/livekit/livekit.yaml          livekit.yaml
+          cp deploy/kb/init-kb-db.sh              init-kb-db.sh
           cp deploy/.env.production.example        .env.production.example
           cp scripts/install.sh                    install.sh
           cp scripts/upgrade.sh                    upgrade.sh
@@ -802,6 +811,8 @@ jobs:
             install-acp-bridge.sh \
             docker-compose.yml \
             Caddyfile \
+            livekit.yaml \
+            init-kb-db.sh \
             .env.production.example \
             --clobber
 

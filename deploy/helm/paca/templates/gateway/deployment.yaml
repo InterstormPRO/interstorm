@@ -46,6 +46,10 @@ spec:
               value: "{{ include "paca.fullname" . }}-api:8080"
             - name: REALTIME_UPSTREAM
               value: "{{ include "paca.fullname" . }}-realtime:3001"
+            {{- if .Values.meetings.enabled }}
+            - name: LIVEKIT_UPSTREAM
+              value: "{{ include "paca.fullname" . }}-livekit:7880"
+            {{- end }}
             - name: WEB_UPSTREAM
               value: "{{ include "paca.fullname" . }}-web:3000"
             {{- if .Values.agentRunner.enabled }}

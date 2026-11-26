@@ -4,7 +4,7 @@ import { federation } from "@module-federation/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { TanStackRouterVite } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const isDocker = process.env.DOCKER === "true";
@@ -16,6 +16,7 @@ export default defineConfig({
 			routesDirectory: "./src/routes",
 			generatedRouteTree: "./src/routeTree.gen.ts",
 			autoCodeSplitting: true,
+			routeFileIgnorePattern: "\\.test\\.tsx$",
 		}),
 		react(),
 		tailwindcss(),
@@ -48,5 +49,6 @@ export default defineConfig({
 		environment: "jsdom",
 		globals: true,
 		setupFiles: "./src/test/setup.ts",
+		exclude: configDefaults.exclude,
 	},
 });

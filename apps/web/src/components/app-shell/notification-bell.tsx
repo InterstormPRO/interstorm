@@ -10,6 +10,7 @@ import {
 	Bell,
 	MessageCircleQuestion,
 	UserPlus,
+	Video,
 	Volume2,
 	VolumeX,
 	Zap,
@@ -41,6 +42,9 @@ import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
 import { timeAgo } from "@/lib/time-ago";
 
 function notificationText(n: Notification, t: TFunction<"appShell">): string {
+	if (n.type === "meeting_invite") {
+		return t("notifications.text.meetingInvite", { actor: n.actor_full_name });
+	}
 	if (n.type === "question") {
 		return t("notifications.text.question", {
 			actor: n.actor_full_name,
@@ -118,7 +122,12 @@ export function NotificationBell() {
 	const handleNotificationClick = useCallback(
 		(n: Notification) => {
 			if (!n.read_at) markRead(n.id);
-			if (n.type === "question" && n.conversation_id) {
+			if (n.type === "meeting_invite" && n.project_id && n.meeting_id) {
+				navigate({
+					to: "/projects/$projectId/meetings/$meetingId",
+					params: { projectId: n.project_id, meetingId: n.meeting_id },
+				});
+			} else if (n.type === "question" && n.conversation_id) {
 				if (n.project_id) {
 					navigate({
 						to: "/projects/$projectId/conversations/$conversationId",
@@ -250,6 +259,8 @@ export function NotificationBell() {
 														>
 															{n.type === "assigned" ? (
 																<UserPlus />
+															) : n.type === "meeting_invite" ? (
+																<Video />
 															) : n.type === "question" ? (
 																<MessageCircleQuestion />
 															) : (

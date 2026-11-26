@@ -113,12 +113,12 @@ func TestPlatformRoles(t *testing.T) {
 
 	// The legacy ADMIN held users.*, global_roles.read, projects.*,
 	// settings.write, agents.* and plugins.* — and deliberately not
-	// global_roles.write/assign or settings.sso.write.
+	// global_roles.write/assign or the root-equivalent settings actions.
 	admin := parse(t, byName[defaultroles.Admin])
 	if got, want := actionsOf(admin), []string{"agents:*", "plugins:*", "projects:*", "roles:read", "settings:write", "users:*"}; !slices.Equal(got, want) {
 		t.Errorf("ADMIN actions = %v, want %v", got, want)
 	}
-	for _, a := range []string{"roles:write", "roles:assign", "settings.sso:write"} {
+	for _, a := range []string{"roles:write", "roles:assign", "settings.sso:write", "settings.security:write", "settings.llm:write"} {
 		if allows(admin, a, "role/x") || allows(admin, a, "sso") || allows(admin, a, "user/x") {
 			t.Errorf("ADMIN must not allow %s", a)
 		}
@@ -227,6 +227,10 @@ func TestProjectTemplateBehaviour(t *testing.T) {
 		{"sprints:read", project + "/sprint/s1", true, true, true, true},
 		{"views:write", project + "/view/v", true, true, true, false},
 		{"docs:write", project + "/doc/d", true, true, true, false},
+		// Meetings are created and run by project writers only, and the grant
+		// stops at the project boundary.
+		{"meetings:write", project, true, true, false, false},
+		{"meetings:write", "project/" + uuid.NewString(), false, false, false, false},
 		{"agents:write", project + "/agent/a", true, true, true, false},
 		{"environments:connect", project + "/environment/e", true, true, true, false},
 		{"environments:read", project + "/environment/e", true, true, true, true},

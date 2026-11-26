@@ -14,6 +14,9 @@ type Config struct {
 	Storage  StorageConfig
 	Security SecurityConfig
 	Meetings MeetingsConfig
+	// OfficePreview drives the in-app PDF rendering of Office documents
+	// (docx/xlsx/pptx preview in the chat and task attachments).
+	OfficePreview OfficePreviewConfig
 	// KB points at the vector knowledge base, which lives in its own database
 	// (kb-db) — see KBConfig. Both DSNs empty means the RAG feature is off.
 	KB         KBConfig
@@ -188,21 +191,38 @@ type StorageConfig struct {
 	UseSSL          bool // set true when Endpoint is HTTPS
 }
 
+// OfficePreviewConfig holds the settings of the LibreOffice-backed preview of
+// Office documents. The converter ships in the API image; the rendered PDFs
+// are cached in the attachments bucket.
+type OfficePreviewConfig struct {
+	// Binary is the LibreOffice executable (OFFICE_PREVIEW_BIN), "soffice"
+	// by default.
+	Binary string
+	// Timeout bounds one conversion (OFFICE_PREVIEW_TIMEOUT).
+	Timeout time.Duration
+	// MaxBytes is the largest document handed to LibreOffice
+	// (OFFICE_PREVIEW_MAX_BYTES); a larger file is download-only.
+	MaxBytes int64
+	// Concurrency is the number of conversions allowed at once
+	// (OFFICE_PREVIEW_CONCURRENCY).
+	Concurrency int
+}
+
 // MeetingsConfig holds the opt-in browser meeting, LiveKit and transcription settings.
 type MeetingsConfig struct {
-	Enabled             bool
-	LiveKitURL          string
-	LiveKitPublicURL    string
-	LiveKitAPIKey       string
-	LiveKitAPISecret    string
-	STTBaseURL          string
-	STTAPIKey           string
-	STTModel            string
-	STTLanguage         string
-	AudioRetention      time.Duration
-	MaxDurationMinutes  int
-	STTMaxUploadBytes   int64
-	TokenTTL            time.Duration
+	Enabled            bool
+	LiveKitURL         string
+	LiveKitPublicURL   string
+	LiveKitAPIKey      string
+	LiveKitAPISecret   string
+	STTBaseURL         string
+	STTAPIKey          string
+	STTModel           string
+	STTLanguage        string
+	AudioRetention     time.Duration
+	MaxDurationMinutes int
+	STTMaxUploadBytes  int64
+	TokenTTL           time.Duration
 }
 
 // PluginsConfig holds runtime settings for the plugin subsystem.

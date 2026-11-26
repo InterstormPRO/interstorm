@@ -23,6 +23,7 @@
 		"plugins": "Plugin",
 		"allProjects": "Tất cả dự án",
 		"project": "Dự án",
+		"meetings": "Cuộc họp",
 		"agents": "Agent",
 		"environments": "Môi trường",
 		"conversations": "Hội thoại",
@@ -80,7 +81,8 @@
 			"mentioned": "{{actor}} đã nhắc đến bạn trong #{{taskNumber}} — {{taskTitle}}",
 			"question": "{{actor}} đã đặt câu hỏi cho bạn trong {{title}}",
 			"mentionedInDoc": "{{actor}} đã nhắc đến bạn trong tài liệu {{title}}",
-			"automation": "Tự động hóa: {{message}} (#{{taskNumber}} — {{taskTitle}})"
+			"automation": "Tự động hóa: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} đã mời bạn tham dự cuộc họp"
 		},
 		"untitledConversation": "Cuộc trò chuyện chưa đặt tên",
 		"globalChat": "Trò chuyện chung",

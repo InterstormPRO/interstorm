@@ -555,6 +555,18 @@ type ActionConfig struct {
 	// conversation, unrelated to Update.AssigneeIDs (which reassigns the
 	// task itself when Type is ActionUpdateTask).
 	MemberID *uuid.UUID `json:"member_id,omitempty"`
+	// CodeInterpreter is trigger_ai_agent's sandbox switch: with it on, the
+	// conversation the action starts is created in Code Interpreter mode
+	// (see agentsvc.startConversationInSandbox), so the agent's answer can be
+	// executed and verified with code. Off by default — a plain answer should
+	// not pay for a sandbox, same default as the chat composer's pill. Only a
+	// chat agent without a static default environment can escalate into one:
+	// a non-chat agent fails the run with the agent service's
+	// ErrCodeInterpreterRequiresChatAgent, and an agent with a static
+	// default environment never runs in a sandbox, so the flag is inert there
+	// (which is why the node config panel only offers the switch for the
+	// former).
+	CodeInterpreter bool `json:"code_interpreter,omitempty"`
 
 	// Update carries every task-field change to apply when Type is
 	// ActionUpdateTask — one node settable across any number of fields at

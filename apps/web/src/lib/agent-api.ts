@@ -150,6 +150,36 @@ export interface SkillPackage {
 	updated_at: string;
 }
 
+// SkillPackageFile is one stored file of a catalog entry: its path inside the
+// skill and its size. Only SKILL.md's text is previewed — the detail response
+// carries the manifest, not every file's bytes.
+export interface SkillPackageFile {
+	path: string;
+	size: number;
+	mode: number;
+}
+
+// SkillPackageDetail is GET /skill-packages/:id: the entry plus the file tree
+// and SKILL.md verbatim, which is what the catalog's preview dialog draws.
+export interface SkillPackageDetail extends SkillPackage {
+	files: SkillPackageFile[];
+	manifest: string;
+}
+
+// SkillPackageRefresh is the answer to POST /skill-packages/:id/refresh: the
+// entry as it now stands plus the files that appeared, changed or vanished.
+// up_to_date is true when the upstream produced neither a file change nor a
+// new version.
+export interface SkillPackageRefresh {
+	package: SkillPackageDetail;
+	version_before: string;
+	version_after: string;
+	added: string[];
+	updated: string[];
+	removed: string[];
+	up_to_date: boolean;
+}
+
 // SystemSkill is a Paca-provided skill from GET /skills: either one of Paca's
 // bundled skills or one contributed by an enabled plugin (both flavors,
 // "cli" by default and ?target=agent, serve plugin skills). Neither is an
@@ -288,6 +318,11 @@ export interface Agent {
 	// Whether the bundled self-verify skill is applied to this chat agent's
 	// escalated sandbox turns. Chat agents only; defaults to true.
 	self_verify_enabled?: boolean;
+	// How this chat agent uses the knowledge bases bound to it: "off" leaves
+	// searching to its own rag_search calls, "auto" searches them before every
+	// turn and the passages become the reply's sources. Chat agents only;
+	// defaults to "off".
+	rag_mode?: "off" | "auto";
 	// Which folder inside default_environment_id this agent's conversations
 	// work in by default — null unless default_environment_id is also set.
 	default_folder_id?: string | null;
@@ -520,6 +555,9 @@ export async function updateAgent(
 		// Chat agents only — the bundled self-verify switch (see Agent's own
 		// field). Ignored for every other agent type.
 		self_verify_enabled?: boolean;
+		// Chat agents only — "auto" makes every turn search the bound knowledge
+		// bases first (see Agent.rag_mode). Ignored for every other type.
+		rag_mode?: "off" | "auto";
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 	},
@@ -615,6 +653,8 @@ export interface UpdateGlobalAgentPayload {
 	parallelism_limit?: number;
 	// Chat agents only — see Agent.self_verify_enabled.
 	self_verify_enabled?: boolean;
+	// Chat agents only — see Agent.rag_mode.
+	rag_mode?: "off" | "auto";
 	// See CreateGlobalAgentPayload.default_environment_id above — unused at
 	// global scope, kept only for DTO type parity.
 	default_environment_id?: string | null;
@@ -1184,10 +1224,10 @@ export async function listSkillPackages(): Promise<SkillPackage[]> {
 	return data.data.items;
 }
 
-export async function getSkillPackage(id: string): Promise<SkillPackage> {
-	const { data } = await apiClient.instance.get<SuccessEnvelope<SkillPackage>>(
-		`/skill-packages/${id}`,
-	);
+export async function getSkillPackage(id: string): Promise<SkillPackageDetail> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<SkillPackageDetail>
+	>(`/skill-packages/${id}`);
 	return data.data;
 }
 
@@ -1236,11 +1276,28 @@ export async function importSkillFromGit(payload: {
 	return data.data;
 }
 
-// deleteSkillPackage removes a catalog entry; agents that had it attached
-// are detached by the database and keep the manifest they were configured
-// with.
-export async function deleteSkillPackage(id: string): Promise<void> {
-	await apiClient.instance.delete(`/skill-packages/${id}`);
+// refreshSkillPackage re-imports a Git skill from the URL, ref and path it was
+// imported with and returns what changed. The entry keeps its id, so every
+// agent that attached it stays attached.
+export async function refreshSkillPackage(
+	id: string,
+): Promise<SkillPackageRefresh> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<SkillPackageRefresh>
+	>(`/skill-packages/${id}/refresh`);
+	return data.data;
+}
+
+// deleteSkillPackage removes a catalog entry. An entry agents still attach is
+// refused unless detach is true: with it, those agents keep the manifest text
+// they were configured with and lose the package's files.
+export async function deleteSkillPackage(
+	id: string,
+	detach = false,
+): Promise<void> {
+	await apiClient.instance.delete(`/skill-packages/${id}`, {
+		params: detach ? { detach: "true" } : undefined,
+	});
 }
 
 // ── Memories ─────────────────────────────────────────────────────────────────
@@ -1964,6 +2021,15 @@ export const skillPackagesQueryOptions = () =>
 		staleTime: 30 * 1000,
 	});
 
+// skillPackageQueryOptions fetches one catalog entry with its file tree and
+// SKILL.md. The prefix matches skillPackagesQueryOptions, so invalidating the
+// list also drops the open preview after a refresh or delete.
+export const skillPackageQueryOptions = (id: string) =>
+	queryOptions({
+		queryKey: ["skill-packages", id] as const,
+		queryFn: () => getSkillPackage(id),
+	});
+
 export const agentEnvVarsQueryOptions = (projectId: string, agentId: string) =>
 	queryOptions({
 		queryKey: ["projects", projectId, "agents", agentId, "env-vars"],
@@ -2479,7 +2545,7 @@ export async function listLLMModels(): Promise<LLMModelsResponse> {
 export const llmModelsQueryOptions = queryOptions({
 	queryKey: ["agents", "llm-models"],
 	queryFn: listLLMModels,
-	staleTime: 10 * 60 * 1000, // 10 min — provider list rarely changes
+	staleTime: 30 * 1000, // Superadmin catalog edits should reach other users promptly.
 });
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

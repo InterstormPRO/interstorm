@@ -227,6 +227,19 @@
 			"imageAlt": "{{name}}",
 			"loading": "正在加载…",
 			"loadError": "无法加载文件。",
+			"preparingPreview": "正在准备预览…",
+			"previewUnavailable": "无法在此预览此文件。请下载后打开。",
+			"inTask": "已在任务中",
+			"attachToTask": "附加到任务",
+			"attachDialog": {
+				"title": "附加到任务",
+				"description": "将 {{fileName}} 关联到此项目的任务。任务中将显示同一文件，不会复制内容。",
+				"searchTasks": "搜索任务…",
+				"noTasks": "未找到任务。",
+				"attach": "附加",
+				"alreadyAttached": "已附加",
+				"failed": "无法将文件附加到任务。"
+			},
 			"kind": {
 				"image": "图片",
 				"pdf": "PDF",
@@ -430,6 +443,8 @@
 				}
 			},
 			"overview": {
+				"knowledgeAnswerHint": "每轮都会在调用模型前检索绑定到该智能体的知识库，并基于检索到的片段作答。",
+				"knowledgeAnswerLabel": "基于知识库回答",
 				"nameLabel": "名称",
 				"llmConfiguration": "LLM 配置",
 				"providerLabel": "提供方",
@@ -574,6 +589,23 @@
 				"upload": "上传技能",
 				"importGit": "从 Git 导入",
 				"catalog": {
+					"close": "关闭",
+					"deleteCancel": "取消",
+					"deleteConfirm": "删除技能包",
+					"deleteDescription": "所有已挂载该技能包的智能体都会失去它的文件，已配置的技能正文会保留。",
+					"deleteTitle": "删除“{{name}}”？",
+					"detailDescription": "该技能包添加到沙箱的文件，以及它的 SKILL.md。",
+					"detailFiles_one": "{{count}} 个文件",
+					"detailFiles_other": "{{count}} 个文件",
+					"detailManifest": "SKILL.md",
+					"preview": "查看文件",
+					"refresh": "从 Git 刷新",
+					"refreshAdded": "新增",
+					"refreshRemoved": "已删除",
+					"refreshUpToDate": "已是最新 — Git 中没有更新的内容。",
+					"refreshUpdated": "已修改",
+					"refreshVersion": "已从 v{{before}} 刷新到 v{{after}}",
+					"remove": "从目录中移除",
 					"title": "技能目录",
 					"description": "工作区技能，把脚本、模板和文件与使用说明打包在一起。勾选即可将其绑定到此智能体。",
 					"empty": "目录还是空的。请上传 .zip 或从 Git 导入技能。",
@@ -584,7 +616,9 @@
 						"uploaded": "已上传",
 						"git": "Git"
 					},
-					"chatLimit": "聊天智能体只会收到说明——没有沙箱时，此技能的文件无法打开或运行。"
+					"chatLimit": "聊天智能体只会收到说明——没有沙箱时，此技能的文件无法打开或运行。",
+					"usage_one": "{{count}} 个智能体在使用",
+					"usage_other": "{{count}} 个智能体在使用"
 				},
 				"uploadDialog": {
 					"title": "上传技能",
@@ -824,6 +858,10 @@
 			"thinking": "正在思考…",
 			"codeInterpreterToggle": "沙盒",
 			"codeInterpreterHint": "回答会通过代码执行并验证",
+			"codeInterpreterPickAgent": "选择聊天智能体以启用沙盒",
+			"codeInterpreterAcpAgent": "ACP 智能体运行在您自己的机器上，没有可切换的沙盒",
+			"codeInterpreterStaticEnvironment": "此对话已连接到静态环境",
+			"codeInterpreterLlmAgent": "此智能体的每一轮都已在一次性沙盒中运行",
 			"codeInterpreterBanner": "沙盒：回答会通过代码执行并验证",
 			"sandboxStarting": "正在启动沙盒…",
 			"copy": "复制",
@@ -2925,6 +2963,8 @@
 				"moveToSprintBacklog": "待办列表",
 				"moveToSprintHint": "此冲刺中未完成的任务在冲刺完成时会移动到这里。",
 				"variablesHint": "支持 {{task.title}}、{{sprint.name}} 等来自当前运行的 {{variable}} 占位符。",
+				"sandboxLabel": "沙盒",
+				"sandboxHint": "在沙盒中执行此步骤：智能体会运行代码并验证答案。",
 				"updateTaskHint": "只有下方启用的字段会被更改——任务的其余部分保持不变。",
 				"addFieldToUpdate": "添加要更新的字段…",
 				"customFieldsLabel": "自定义字段",

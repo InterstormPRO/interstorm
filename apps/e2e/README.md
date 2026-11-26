@@ -23,9 +23,16 @@ bun run stack:down
 ```
 
 `stack:up` first builds `paca-agent-server-goose:e2e`, which the compose file
-references but does not build itself, then runs `docker compose up -d --build --wait`.
-The stack has no LLM credentials, so anything that needs a live agent reply is
-marked `test.fixme` in the specs.
+references but does not build itself, and `apps/mcp` — the compose file mounts
+that checkout into `agent-runner` as `PACA_MCP_DEV_SOURCE_DIR`, so a chat turn
+runs this tree's MCP tools rather than the npm package baked into the image.
+It then runs `docker compose up -d --build --wait`.
+
+The stack has no provider credentials and does not need any: `mock-llm`
+(`scripts/perf/mock-llm.py`) is an OpenAI-compatible stub the chat journeys
+point their agents at, and `mock-git` serves a repository archive so the skill
+catalog's Git import never reaches a real host. Specs that need anything else
+(a real provider, a sandbox image) say so and skip or `test.fixme` themselves.
 
 It also runs a mock OpenID Connect provider (`mock-oidc`,
 [mock-oauth2-server](https://github.com/navikt/mock-oauth2-server)) for the SSO
@@ -138,6 +145,7 @@ apps/e2e/
     │                       # and the resumable sync feed (sync-*.spec.ts)
     ├── security/           # injection / XSS payloads rejected at login
     ├── session/            # logout, back-button, session persistence
+    ├── journeys/           # the end-to-end chat / RAG journeys (see below)
     ├── ui/                 # sidebar navigation, collapse, theme, user menu
     ├── ux/                 # UX: error display, password toggle, theme, mobile
     └── validation/         # client-side form validation
@@ -165,6 +173,25 @@ Playwright-BDD adapter is wired in.
 | `ux/` | `login` |
 | `validation/` | `form` |
 
+### Chat journeys
+
+`tests/journeys/` follows the chat / RAG programme end to end rather than one
+feature file: `chat-journey` (a project dialog answered by `mock-llm` with a
+remembered fact, a knowledge-base source and its citation, the `sql_query`
+toolset and Code Interpreter escalation), `skill-git-import` (import a multi-file
+skill from `mock-git` through the UI, read its files, attach it) and
+`automation-journey` (a cron automation dispatching an agent, whose conversation
+then shows up under **Runs**). They seed their own agents, knowledge base and
+SQL connection through `tests/helpers/e2e-api.ts` and clean them up under their
+own prefix.
+
+Two things make them assertable without a real model: `mock-llm` echoes back the
+part of the prompt a message marks with `[[paca-echo-context:<needle>]]` (so the
+system prompt the real loop built — memory, sources — is what gets asserted) and
+`[[paca-echo-tools]]` answers with the tool names that were offered. Waits for a
+cron tick are longer than Playwright's default 30 s per-test budget, which is why
+the automation spec sets its own timeout.
+
 ### Realtime sync specs
 
 `tests/realtime/sync-*.spec.ts` check the resumable change feed (see the
@@ -190,8 +217,8 @@ Switches:
   token); run it on its own with `E2E_WORKERS=2` rather than with the whole suite.
 
 Scenarios that hit a known app limitation or need infrastructure the E2E stack
-lacks (a live LLM, a real sandbox terminal) are kept in the feature file and
-marked `test.fixme` in the spec with the reason. Live terminal, SSH and
+lacks (a real provider, a warm sandbox container) are kept in the feature file
+and marked `test.fixme` in the spec with the reason. Live terminal, SSH and
 port-forward flows for environments are intentionally out of scope.
 
 Specs that need a user with limited permissions create one through the admin

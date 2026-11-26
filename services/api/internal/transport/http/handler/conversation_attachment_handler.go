@@ -1,8 +1,10 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net/http"
 	"strings"
@@ -11,7 +13,9 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/api/internal/apierr"
+	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	"github.com/Paca-AI/api/internal/service/preview"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
@@ -84,7 +88,7 @@ func (h *ConversationHandler) GetConversationAttachmentContent(w http.ResponseWr
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationAttachmentContent(w, r, h.attachmentSvc, convID)
+	writeConversationAttachmentContent(w, r, h.attachmentSvc, h.previewSvc, convID)
 }
 
 // ListGlobalConversationAttachments handles
@@ -125,7 +129,7 @@ func (h *ConversationHandler) GetGlobalConversationAttachmentContent(w http.Resp
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationAttachmentContent(w, r, h.attachmentSvc, convID)
+	writeConversationAttachmentContent(w, r, h.attachmentSvc, h.previewSvc, convID)
 }
 
 // ListConversationAttachmentsForAgent handles
@@ -168,7 +172,11 @@ func (h *ConversationHandler) AttachConversationFileForAgent(w http.ResponseWrit
 		presenter.Error(w, r, err)
 		return
 	}
-	if err := h.svc.AuthorizeConversationArtifacts(r.Context(), convID, agentID); err != nil {
+	// The authorization doubles as the conversation read: a turn started from a
+	// task links its artifacts to that task right below, which needs the
+	// conversation's project_id and task_id.
+	conv, err := h.svc.ConversationForArtifacts(r.Context(), convID, agentID)
+	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
@@ -220,7 +228,88 @@ func (h *ConversationHandler) AttachConversationFileForAgent(w http.ResponseWrit
 		presenter.Error(w, r, err)
 		return
 	}
+	h.autoAttachArtifactToTask(r.Context(), conv, a)
 	presenter.Created(w, r, dto.ConversationAttachmentFromEntity(a))
+}
+
+// autoAttachArtifactToTask links a freshly attached artifact to the task the
+// conversation was started from, so a report an agent produced while working
+// on a task is also visible in that task's attachments — the same files row,
+// no copy (see attachmentdom.Service.AttachConversationAttachmentToTask).
+//
+// Best-effort by design: the artifact is already attached to the conversation
+// and the user already has it, so a failed link is logged rather than turned
+// into a failed upload. Conversations with no task (a chat, a global chat, a
+// comment mention) simply skip this.
+func (h *ConversationHandler) autoAttachArtifactToTask(ctx context.Context, conv *agentdom.AgentConversation, a *attachmentdom.ConversationAttachment) {
+	if h.attachmentSvc == nil || conv == nil || a == nil {
+		return
+	}
+	if conv.TaskID == nil || conv.ProjectID == uuid.Nil {
+		return
+	}
+	actorID := uuid.Nil
+	if a.CreatedBy != nil {
+		actorID = *a.CreatedBy
+	}
+	if _, err := h.attachmentSvc.AttachConversationAttachmentToTask(ctx, conv.ProjectID, *conv.TaskID, actorID, conv.ID, a.ID); err != nil {
+		slog.Warn("conversation attachment: failed to link artifact to its task",
+			"conversation_id", conv.ID, "task_id", *conv.TaskID, "attachment_id", a.ID, "error", err)
+	}
+}
+
+// AttachConversationAttachmentToTask handles
+// POST /projects/:projectId/conversations/:conversationId/attachments/:attachmentId/attach-to-task —
+// the reader's way to put a file the agent produced into a task, beyond the
+// automatic link a task-triggered turn makes. Idempotent: attaching an
+// artifact the task already has returns that attachment instead of an error.
+func (h *ConversationHandler) AttachConversationAttachmentToTask(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	attachmentID, err := parseParamUUID(r, "attachmentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	// Whoever may read the transcript may act on the files it produced; the
+	// task side is gated by the tasks:write permission on the route.
+	if _, err := h.svc.GetConversation(r.Context(), projectID, convID, memberID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	var req dto.AttachConversationAttachmentRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if req.TaskID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "task_id is required"))
+		return
+	}
+	if h.attachmentSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "attachment service is not configured"))
+		return
+	}
+
+	attachment, err := h.attachmentSvc.AttachConversationAttachmentToTask(r.Context(), projectID, req.TaskID, memberID, convID, attachmentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.TaskAttachmentFromEntity(attachment))
 }
 
 // --- shared helpers ---------------------------------------------------------
@@ -244,8 +333,8 @@ func writeConversationAttachments(w http.ResponseWriter, r *http.Request, svc at
 // Paca's origin (images, PDF, plain text, JSON, and agent-authored HTML/SVG,
 // which are sandboxed by CSP тАФ see conversationAttachmentResponsePolicy) and
 // an attachment download otherwise (docx, xlsx, archives); ?download=1
-// forces the download form.
-func writeConversationAttachmentContent(w http.ResponseWriter, r *http.Request, svc attachmentdom.Service, convID uuid.UUID) {
+// forces the download form. ?preview=pdf serves a rendered PDF in its place.
+func writeConversationAttachmentContent(w http.ResponseWriter, r *http.Request, svc attachmentdom.Service, previewSvc *preview.Service, convID uuid.UUID) {
 	if svc == nil {
 		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "attachment service is not configured"))
 		return
@@ -255,31 +344,39 @@ func writeConversationAttachmentContent(w http.ResponseWriter, r *http.Request, 
 		presenter.Error(w, r, err)
 		return
 	}
+	if r.URL.Query().Get(previewQuery) == "pdf" {
+		writeConversationAttachmentPreview(w, r, svc, previewSvc, convID, attachmentID)
+		return
+	}
 	data, fileName, contentType, err := svc.ReadConversationAttachment(r.Context(), convID, attachmentID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	if contentType == "" {
-		contentType = "application/octet-stream"
-	}
+	writeAttachmentBytes(w, fileName, contentType, r.URL.Query().Get("download") == "1", data)
+}
 
-	forceDownload := r.URL.Query().Get("download") == "1"
-	inline, csp := conversationAttachmentResponsePolicy(contentType, forceDownload)
-
-	disposition := "attachment"
-	if inline {
-		disposition = "inline"
+// writeConversationAttachmentPreview serves a document's PDF rendering — the
+// only way a browser can show a docx/xlsx/pptx at all. The attachment row is
+// read first for the file name and type the converter needs; the bytes
+// themselves are loaded on a cache miss only.
+func writeConversationAttachmentPreview(w http.ResponseWriter, r *http.Request, svc attachmentdom.Service, previewSvc *preview.Service, convID, attachmentID uuid.UUID) {
+	a, err := svc.GetConversationAttachment(r.Context(), convID, attachmentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
 	}
-	w.Header().Set("Content-Type", contentType)
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Content-Disposition", conversationAttachmentContentDisposition(disposition, fileName))
-	w.Header().Set("Cache-Control", "private, max-age=300")
-	if csp != "" {
-		w.Header().Set("Content-Security-Policy", csp)
+	fileID := attachmentID
+	fileName, contentType := "", ""
+	if a.File != nil {
+		fileID = a.File.ID
+		fileName = a.File.FileName
+		contentType = a.File.ContentType
 	}
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(data)
+	writeOfficePreview(w, r, previewSvc, fileID, fileName, contentType, func(ctx context.Context) ([]byte, error) {
+		data, _, _, err := svc.ReadConversationAttachment(ctx, convID, attachmentID)
+		return data, err
+	})
 }
 
 // conversationAttachmentResponsePolicy reports whether contentType may be

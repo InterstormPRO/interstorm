@@ -1976,7 +1976,8 @@ describe("spliceEdit fuzz", () => {
 		}
 		expect(applied).toBeGreaterThan(200);
 		expect(refused).toBeGreaterThan(10);
-	});
+		// 200+ splice rounds: over the 5 s default whenever the machine is busy.
+	}, 60_000);
 });
 
 describe("auditEdit: which block an id is (fifth review)", () => {

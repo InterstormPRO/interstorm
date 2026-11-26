@@ -26,6 +26,7 @@ import { copyToClipboard } from "@/lib/clipboard";
 import {
 	createMeetingInvite,
 	type MeetingInvite,
+	type MeetingInviteKind,
 	meetingQueryKeys,
 } from "@/lib/meeting-api";
 import { notifyError } from "@/lib/notify";
@@ -43,15 +44,20 @@ export function MeetingInviteDialog({
 }) {
 	const { t } = useTranslation("meetings");
 	const queryClient = useQueryClient();
-	const [kind, setKind] = useState<"member" | "guest">("member");
+	const [kind, setKind] = useState<MeetingInviteKind>("member");
 	const [memberId, setMemberId] = useState("");
 	const [guestName, setGuestName] = useState("");
 	const [guestEmail, setGuestEmail] = useState("");
-	const [createdGuest, setCreatedGuest] = useState<MeetingInvite | null>(null);
+	const [label, setLabel] = useState("");
+	const [maxUses, setMaxUses] = useState("20");
+	const [createdLink, setCreatedLink] = useState<MeetingInvite | null>(null);
 	const [copied, setCopied] = useState(false);
 	const memberSearch = useMemberSearch(projectId, open && kind === "member", {
 		memberType: "human",
 	});
+	const maxUsesCount = Number.parseInt(maxUses, 10);
+	const maxUsesValid =
+		Number.isFinite(maxUsesCount) && maxUsesCount >= 1 && maxUsesCount <= 500;
 
 	useEffect(() => {
 		if (!open) {
@@ -59,7 +65,9 @@ export function MeetingInviteDialog({
 			setMemberId("");
 			setGuestName("");
 			setGuestEmail("");
-			setCreatedGuest(null);
+			setLabel("");
+			setMaxUses("20");
+			setCreatedLink(null);
 			setCopied(false);
 		}
 	}, [open]);
@@ -70,31 +78,35 @@ export function MeetingInviteDialog({
 				kind,
 				...(kind === "member"
 					? { member_id: memberId }
-					: {
-							guest_name: guestName.trim(),
-							guest_email: guestEmail.trim(),
-						}),
+					: kind === "guest"
+						? {
+								guest_name: guestName.trim(),
+								guest_email: guestEmail.trim(),
+							}
+						: { label: label.trim(), max_uses: maxUsesCount }),
 			}),
 		onSuccess: (invite) => {
 			void queryClient.invalidateQueries({
 				queryKey: meetingQueryKeys.detail(projectId, meetingId),
 			});
-			if (invite.kind === "guest") {
-				setCreatedGuest(invite);
-			} else {
+			if (invite.kind === "member") {
 				onOpenChange(false);
+			} else {
+				setCreatedLink(invite);
 			}
 		},
 		onError: (error) => notifyError(error, t("invites.createFailed")),
 	});
 
-	const guestUrl = createdGuest?.token
-		? `${window.location.origin}/meet/${encodeURIComponent(createdGuest.token)}`
+	const guestUrl = createdLink?.token
+		? `${window.location.origin}/meet/${encodeURIComponent(createdLink.token)}`
 		: "";
 	const canSubmit =
 		kind === "member"
 			? !!memberId
-			: !!guestName.trim() && guestName.trim().length <= 120;
+			: kind === "guest"
+				? !!guestName.trim() && guestName.trim().length <= 120
+				: maxUsesValid;
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -111,13 +123,24 @@ export function MeetingInviteDialog({
 					<DialogDescription>{t("invites.description")}</DialogDescription>
 				</DialogHeader>
 
-				{createdGuest ? (
+				{createdLink ? (
 					<div className="space-y-3 rounded-xl border border-border/60 bg-muted/20 p-4">
 						<div className="flex items-start gap-2 text-sm">
 							<Video className="mt-0.5 size-4 shrink-0 text-primary" />
 							<p>{t("invites.guestLinkReady")}</p>
 						</div>
-						<Input readOnly value={guestUrl} onFocus={(e) => e.target.select()} />
+						<Input
+							readOnly
+							value={guestUrl}
+							onFocus={(e) => e.target.select()}
+						/>
+						{createdLink.kind === "guest_link" ? (
+							<p className="text-xs text-muted-foreground">
+								{t("invites.sharedLinkReady", {
+									uses: createdLink.max_uses ?? 0,
+								})}
+							</p>
+						) : null}
 						<Button
 							className="w-full gap-2"
 							onClick={() => {
@@ -140,7 +163,7 @@ export function MeetingInviteDialog({
 							<Select
 								value={kind}
 								onValueChange={(value) => {
-									if (value) setKind(value as "member" | "guest");
+									if (value) setKind(value as MeetingInviteKind);
 								}}
 							>
 								<SelectTrigger className="w-full">
@@ -149,6 +172,9 @@ export function MeetingInviteDialog({
 								<SelectContent>
 									<SelectItem value="member">{t("invites.member")}</SelectItem>
 									<SelectItem value="guest">{t("invites.guest")}</SelectItem>
+									<SelectItem value="guest_link">
+										{t("invites.guestLink")}
+									</SelectItem>
 								</SelectContent>
 							</Select>
 						</div>
@@ -156,7 +182,10 @@ export function MeetingInviteDialog({
 						{kind === "member" ? (
 							<div className="space-y-1.5">
 								<Label>{t("invites.member")}</Label>
-								<Select value={memberId} onValueChange={(value) => setMemberId(value ?? "")}>
+								<Select
+									value={memberId}
+									onValueChange={(value) => setMemberId(value ?? "")}
+								>
 									<SelectTrigger className="w-full">
 										<SelectValue placeholder={t("invites.selectMember")} />
 									</SelectTrigger>
@@ -170,7 +199,9 @@ export function MeetingInviteDialog({
 								</Select>
 								<Input
 									value={memberSearch.query}
-									onChange={(event) => memberSearch.onQueryChange(event.target.value)}
+									onChange={(event) =>
+										memberSearch.onQueryChange(event.target.value)
+									}
 									placeholder={t("invites.searchMembers")}
 								/>
 								{memberSearch.hasMore && (
@@ -185,7 +216,7 @@ export function MeetingInviteDialog({
 									</Button>
 								)}
 							</div>
-						) : (
+						) : kind === "guest" ? (
 							<>
 								<div className="space-y-1.5">
 									<Label htmlFor="guest-name">{t("invites.guestName")}</Label>
@@ -211,6 +242,34 @@ export function MeetingInviteDialog({
 									{t("invites.noEmail")}
 								</p>
 							</>
+						) : (
+							<>
+								<div className="space-y-1.5">
+									<Label htmlFor="link-label">{t("invites.label")}</Label>
+									<Input
+										autoFocus
+										id="link-label"
+										maxLength={120}
+										value={label}
+										onChange={(event) => setLabel(event.target.value)}
+										placeholder={t("invites.labelPlaceholder")}
+									/>
+								</div>
+								<div className="space-y-1.5">
+									<Label htmlFor="link-max-uses">{t("invites.maxUses")}</Label>
+									<Input
+										id="link-max-uses"
+										type="number"
+										min={1}
+										max={500}
+										value={maxUses}
+										onChange={(event) => setMaxUses(event.target.value)}
+									/>
+								</div>
+								<p className="text-xs text-muted-foreground">
+									{t("invites.guestLinkHint")}
+								</p>
+							</>
 						)}
 					</div>
 				)}
@@ -219,7 +278,7 @@ export function MeetingInviteDialog({
 					<Button variant="outline" onClick={() => onOpenChange(false)}>
 						{t("common.close")}
 					</Button>
-					{!createdGuest && (
+					{!createdLink && (
 						<Button
 							disabled={!canSubmit || inviteMutation.isPending}
 							onClick={() => inviteMutation.mutate()}

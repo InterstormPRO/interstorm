@@ -270,6 +270,10 @@ Plan  →  Act  →  Check  →  Adapt
 - **Unified Scrumban Board** — humans and AI agents share a single real-time board; no separate "AI workspace"
 - **In-app AI chat** — chat with AI agents at the project level to plan work, create or update epics, stories, tasks, and documentation in plain English
 - **Code Interpreter chat** — flip one switch in a dialog and the same conversation continues inside an agent sandbox that runs and verifies its answer in code, keeping the whole history; the image ships a data stack (pandas, matplotlib, openpyxl, python-docx) so the agent rarely installs anything. See [Chat tab](docs/product/chat-tab.md) and [Sandbox libraries](docs/ai-agent/sandbox-libs.md)
+- **Answers with sources** — bind a knowledge base to an agent and its replies cite what they used: inline `[1]` markers, a **Sources** block with a relevance score, and a preview of the exact passage the model was given. See [Knowledge base](docs/architecture/knowledge-base.md)
+- **Agent memory** — an agent remembers facts across conversations, recalls the few relevant ones per turn, and a person can read, add or forget them on the agent's **Memory** tab
+- **Skills catalog** — upload a multi-file skill or import one from a Git repository, attach it per agent, and refresh it with a per-file diff; deleting a skill an agent still uses is refused instead of silently detaching it. See [Skills plugin system](docs/plugins/skills-plugin-system.md)
+- **Read-only data connectors** — give an agent a PostgreSQL, MySQL or SQL Server database, or a 1C publication over OData: one guarded `SELECT` per call and GET-only OData, with access decided by the agent's binding rather than a role. See [Data connectors](docs/architecture/data-connectors.md)
 - **Activity diff & revert** — see a visual diff for every field change in the activity pane and revert any change with one click
 - **BDD Collaboration** — Gherkin scenario editor co-authored by POs, BAs, and AI agents
 - **System Design Documents (SDD)** — living architecture docs that keep AI agents contextually grounded

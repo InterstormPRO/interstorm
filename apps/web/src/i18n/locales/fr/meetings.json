@@ -1,0 +1,236 @@
+{
+	"page": {
+		"title": "Réunions",
+		"subtitle": "Réunissez votre équipe et conservez le compte rendu avec le travail.",
+		"create": "Créer une réunion",
+		"duration": "{{minutes}} min",
+		"noPermission": "Vous n'avez pas l'autorisation de voir les réunions du projet",
+		"noPermissionHint": "Demandez à un administrateur du projet de vous accorder l'accès.",
+		"disabled": "Les réunions ne sont pas activées sur ce serveur",
+		"disabledHint": "Un administrateur peut les activer dans la configuration du serveur.",
+		"loadFailed": "Impossible de charger les réunions. Veuillez réessayer."
+	},
+	"filters": {
+		"upcoming": "À venir",
+		"live": "En cours",
+		"past": "Passées",
+		"cancelled": "Annulées"
+	},
+	"empty": {
+		"upcoming": "Aucune réunion à venir",
+		"live": "Aucune réunion en cours actuellement",
+		"past": "Aucune réunion passée pour le moment",
+		"cancelled": "Aucune réunion annulée"
+	},
+	"common": {
+		"cancel": "Annuler",
+		"close": "Fermer",
+		"retry": "Réessayer",
+		"loadMore": "Charger plus"
+	},
+	"fields": {
+		"title": "Titre",
+		"titlePlaceholder": "Quel est le sujet de cette réunion ?",
+		"description": "Description",
+		"descriptionPlaceholder": "Ajoutez du contexte pour les participants",
+		"scheduledAt": "Date et heure",
+		"durationMinutes": "Durée (minutes)"
+	},
+	"meetings": {
+		"create": {
+			"title": "Créer une réunion",
+			"description": "Démarrez immédiatement ou planifiez une réunion pour plus tard.",
+			"fromTask": "Créez une réunion depuis la tâche « {{title}} ». Le compte rendu sera automatiquement joint à cette tâche.",
+			"schedule": "Planifier pour plus tard",
+			"scheduleHint": "Désactivez pour créer une réunion immédiate",
+			"submit": "Créer",
+			"failed": "Impossible de créer la réunion. Veuillez réessayer."
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "Planifiée",
+			"live": "En cours",
+			"ended": "Terminée",
+			"cancelled": "Annulée"
+		},
+		"recording": {
+			"idle": "Aucun enregistrement",
+			"starting": "Démarrage de l'enregistrement",
+			"recording": "Enregistrement",
+			"processing": "Traitement de l'audio",
+			"ready": "Enregistrement prêt",
+			"failed": "Échec de l'enregistrement",
+			"expired": "Audio expiré"
+		},
+		"transcription": {
+			"pending": "Transcription en attente",
+			"processing": "Transcription",
+			"ready": "Transcription prête",
+			"failed": "Échec de la transcription"
+		}
+	},
+	"detail": {
+		"notFound": "Réunion introuvable",
+		"join": "Rejoindre la réunion",
+		"edit": "Modifier",
+		"save": "Enregistrer les modifications",
+		"about": "À propos de cette réunion",
+		"noDescription": "Aucune description ajoutée.",
+		"sourceTask": "Tâche source",
+		"updateFailed": "Impossible de modifier la réunion. Veuillez réessayer.",
+		"cancelFailed": "Impossible d'annuler la réunion. Veuillez réessayer.",
+		"deleteFailed": "Impossible de supprimer la réunion. Veuillez réessayer.",
+		"endFailed": "Impossible de terminer la réunion. Veuillez réessayer.",
+		"recordingFailed": "Impossible de modifier l'état de l'enregistrement. Veuillez réessayer.",
+		"retryFailed": "Impossible de relancer la transcription. Veuillez réessayer.",
+		"downloadFailed": "Impossible de préparer le téléchargement. Veuillez réessayer.",
+		"recording": "Enregistrement audio",
+		"consentHint": "L'enregistrement démarre uniquement après le consentement explicite de tous les participants actuels.",
+		"startRecording": "Démarrer l'enregistrement",
+		"stopRecording": "Arrêter l'enregistrement",
+		"downloadAudio": "Télécharger l'audio",
+		"retryTranscription": "Relancer la transcription",
+		"attachmentFailed": "Impossible de joindre le compte rendu à la tâche. Une nouvelle tentative sera effectuée automatiquement.",
+		"transcriptionFailed": "La transcription a échoué. L'audio a été conservé et vous pouvez réessayer.",
+		"end": "Terminer la réunion",
+		"cancel": "Annuler la réunion",
+		"cancelConfirm": "Annuler cette réunion ? Les participants ne pourront plus la rejoindre.",
+		"delete": "Supprimer la réunion",
+		"deleteConfirm": "Supprimer cette réunion et son compte rendu ? Les fichiers joints aux tâches ne seront pas supprimés silencieusement."
+	},
+	"participants": {
+		"title": "Participants",
+		"guest": "Invité",
+		"empty": "Aucun participant pour le moment"
+	},
+	"invites": {
+		"title": "Invitations",
+		"description": "Invitez un membre du projet ou créez un lien protégé pour un invité externe.",
+		"kind": "Type d'invitation",
+		"member": "Membre du projet",
+		"guest": "Invité externe",
+		"guestLink": "Lien partagé",
+		"guestLinkHint": "Toute personne disposant de ce lien peut rejoindre tant que la limite de connexions n'est pas atteinte.",
+		"label": "Nom du lien (facultatif)",
+		"labelPlaceholder": "Par exemple : pour le prestataire",
+		"maxUses": "Limite de connexions",
+		"selectMember": "Sélectionnez un membre du projet",
+		"searchMembers": "Rechercher des membres",
+		"guestName": "Nom de l'invité",
+		"guestEmail": "E-mail de l'invité (facultatif)",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "Aucun e-mail n'est envoyé automatiquement. Copiez le lien protégé et envoyez-le vous-même.",
+		"guestLinkReady": "Le lien protégé est prêt. Il est affiché une seule fois.",
+		"sharedLinkReady": "Partagez ce lien : il accepte jusqu'à {{uses}} connexions.",
+		"sharedLinkFallback": "Lien partagé",
+		"usage": "{{used}} connexions utilisées sur {{max}}",
+		"copyLink": "Copier le lien invité",
+		"copied": "Copié",
+		"linkShownOnce": "Conservez ce lien en lieu sûr. Le serveur ne stocke que son empreinte.",
+		"create": "Créer une invitation",
+		"createFailed": "Impossible de créer l'invitation. Veuillez réessayer.",
+		"respondFailed": "Impossible de répondre à l'invitation. Veuillez réessayer.",
+		"revokeFailed": "Impossible de révoquer l'invitation. Veuillez réessayer.",
+		"accept": "Accepter",
+		"decline": "Refuser",
+		"revoke": "Révoquer",
+		"empty": "Aucune invitation pour le moment",
+		"status": {
+			"invited": "Invité",
+			"accepted": "Acceptée",
+			"declined": "Refusée",
+			"revoked": "Révoquée"
+		}
+	},
+	"protocol": {
+		"title": "Transcription et compte rendu",
+		"download": "Télécharger le compte rendu",
+		"save": "Enregistrer le compte rendu",
+		"saveFailed": "Impossible d'enregistrer le compte rendu. Veuillez réessayer.",
+		"downloadFailed": "Impossible de télécharger le compte rendu. Veuillez réessayer.",
+		"tab": "Compte rendu",
+		"edit": "Modifier",
+		"preview": "Aperçu",
+		"markdownHint": "Modifiez le compte rendu Markdown. Les commentaires et fichiers de tâches joints sont mis à jour à l'enregistrement.",
+		"markdown": "Compte rendu Markdown",
+		"loadFailed": "Impossible de charger le compte rendu."
+	},
+	"transcript": {
+		"tab": "Transcription",
+		"loadFailed": "La transcription n'est pas encore disponible."
+	},
+	"attachments": {
+		"title": "Fichiers joints aux tâches",
+		"add": "Joindre à une tâche",
+		"empty": "Le compte rendu n'a pas encore été joint à une tâche.",
+		"task": "Tâche {{id}}",
+		"description": "Joignez le compte rendu à une autre tâche du projet. Les fichiers existants ne sont pas dupliqués.",
+		"searchTasks": "Rechercher des tâches",
+		"noTasks": "Aucune tâche correspondante",
+		"alreadyAttached": "Déjà joint",
+		"attach": "Joindre le compte rendu",
+		"withAudio": "Joindre aussi l'audio",
+		"withAudioHint": "L'audio est facultatif et reste soumis à la durée de conservation.",
+		"failed": "Impossible de joindre le compte rendu. Veuillez réessayer."
+	},
+	"join": {
+		"title": "Prêt à rejoindre ?",
+		"description": "Vérifiez votre caméra et votre microphone avant d'entrer.",
+		"guestDescription": "Vous rejoignez en tant qu'invité. Vous n'aurez pas accès au projet ni à ses tâches.",
+		"displayName": "Nom affiché",
+		"displayNamePlaceholder": "Comment les autres participants doivent-ils vous voir ?",
+		"previewStart": "Activer l'aperçu",
+		"previewRestart": "Redémarrer l'aperçu",
+		"previewUnavailable": "L'aperçu de la caméra et du microphone est indisponible.",
+		"mutePreview": "Couper le microphone de l'aperçu",
+		"unmutePreview": "Activer le microphone de l'aperçu",
+		"cameraOffPreview": "Désactiver la caméra de l'aperçu",
+		"cameraOnPreview": "Activer la caméra de l'aperçu",
+		"consent": "J'accepte l'enregistrement audio",
+		"consentHint": "Vous pouvez retirer votre consentement en quittant la réunion. L'organisateur démarre l'enregistrement manuellement.",
+		"consentRequiredHint": "Un enregistrement est en cours. Vous devez accepter avant de recevoir le jeton de la salle.",
+		"consentRequired": "Votre consentement est requis pour rejoindre pendant l'enregistrement.",
+		"submit": "Rejoindre",
+		"failed": "Impossible de rejoindre la réunion. Veuillez réessayer."
+	},
+	"room": {
+		"title": "Salle de réunion",
+		"back": "Retour aux détails de la réunion",
+		"recording": "Enregistrement audio en cours",
+		"leave": "Quitter la réunion",
+		"mediaError": "Une erreur de caméra, de microphone ou de connexion est survenue.",
+		"dismissError": "Fermer",
+		"connection": {
+			"disconnected": "Déconnecté",
+			"connecting": "Connexion",
+			"connected": "Connecté",
+			"reconnecting": "Reconnexion"
+		}
+	},
+	"guest": {
+		"badge": "Réunion invité",
+		"hello": "Bonjour {{name}}",
+		"organizer": "Organisateur : {{name}}",
+		"isolation": "Ce lien personnel donne uniquement accès à cette réunion. Il ne donne pas accès au projet, aux tâches, à la transcription ou au compte rendu.",
+		"isolationShared": "Ce lien partagé donne uniquement accès à cette réunion. Il ne donne pas accès au projet, aux tâches, à la transcription ou au compte rendu.",
+		"invalidTitle": "Cette invitation n'est pas valide",
+		"invalidDescription": "Le lien est peut-être invalide ou la réunion n'est plus disponible.",
+		"expired": "Cette invitation a expiré.",
+		"unavailable": "Cette invitation n'est plus disponible.",
+		"sharedTitle": "Lien d'invitation partagé",
+		"sharedHint": "Il reste {{uses}} connexions sur ce lien. Votre nom sera visible par les participants.",
+		"limitReached": "Ce lien n'a plus de connexions disponibles. Demandez-en un nouveau à l'organisateur.",
+		"notStarted": "La réunion n'a pas encore commencé",
+		"notStartedHint": "Prévue le {{time}}. Vous pouvez rejoindre maintenant et attendre l'organisateur.",
+		"ended": "Cette réunion est déjà terminée.",
+		"cancelled": "Cette réunion a été annulée par l'organisateur.",
+		"revoked": "L'organisateur a révoqué ce lien.",
+		"declined": "Cette invitation a été refusée."
+	},
+	"task": {
+		"create": "Créer une réunion",
+		"title": "Réunions associées",
+		"protocolReady": "Compte rendu prêt"
+	}
+}

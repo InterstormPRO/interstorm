@@ -241,6 +241,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Document:        handler.NewDocumentHandler(nil, nil),
 		DocFile:         handler.NewDocFileHandler(nil),
 		Notification:    handler.NewNotificationHandler(nil),
+		Meeting:         handler.NewMeetingHandler(nil),
 		APIKey:          handler.NewAPIKeyHandler(nil),
 		ServiceAccount:  handler.NewServiceAccountHandler(nil, nil),
 		Plugin:          handler.NewPluginHandler(nil, nil, nil),
@@ -254,6 +255,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		Conversation:    handler.NewConversationHandler(nil),
 		Automation:      handler.NewAutomationHandler(nil),
 		Settings:        handler.NewSettingsHandler(nil),
+		LLMCatalog:      handler.NewLLMCatalogHandler(nil),
 		Knowledge:       handler.NewKnowledgeHandler(nil),
 		SQLConn:         handler.NewSQLConnectionHandler(nil),
 		Log:             log,
@@ -478,6 +480,45 @@ func TestSettingTheDefaultRoleIsRoleDefinitionWork(t *testing.T) {
 			rec := httptest.NewRecorder()
 			rt.handler.ServeHTTP(rec, req)
 
+			if gotOpen := rec.Code == http.StatusNoContent; gotOpen != tc.wantOpen {
+				t.Errorf("%s with %v: open = %v, want %v (status %d)", route, tc.grants, gotOpen, tc.wantOpen, rec.Code)
+			}
+		}
+	}
+}
+
+// TestLLMCatalogUsesDedicatedPermission pins the superadmin boundary: general
+// workspace settings access cannot change the providers/models offered to users.
+func TestLLMCatalogUsesDedicatedPermission(t *testing.T) {
+	routes := []string{
+		"GET /api/v1/admin/settings/llm-catalog",
+		"PUT /api/v1/admin/settings/llm-catalog",
+	}
+	candidates := []struct {
+		grants   []iam.Action
+		wantOpen bool
+	}{
+		{[]iam.Action{iam.ActionSettingsWrite}, false},
+		{[]iam.Action{iam.ActionSettingsLLMWrite}, true},
+		{[]iam.Action{"*"}, true},
+	}
+
+	token := issueAccessTokenForRouterTests(t)
+	for _, tc := range candidates {
+		authorizer := newTestIAM(&scopedStore{global: tc.grants})
+		byKey := map[string]routeUnderTest{}
+		for _, rt := range allRoutes(t, authorizer) {
+			byKey[rt.key()] = rt
+		}
+		for _, route := range routes {
+			rt, ok := byKey[route]
+			if !ok {
+				t.Fatalf("%q is not a registered route", route)
+			}
+			req := httptest.NewRequestWithContext(t.Context(), rt.method, concretePath(rt.pattern), nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			rt.handler.ServeHTTP(rec, req)
 			if gotOpen := rec.Code == http.StatusNoContent; gotOpen != tc.wantOpen {
 				t.Errorf("%s with %v: open = %v, want %v (status %d)", route, tc.grants, gotOpen, tc.wantOpen, rec.Code)
 			}

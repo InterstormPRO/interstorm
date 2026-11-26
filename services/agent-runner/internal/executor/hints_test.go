@@ -160,14 +160,17 @@ func TestSandboxLibrariesInstructionListsEveryLibrary(t *testing.T) {
 // requirementsImportNames maps every pin in
 // services/agent-server/requirements.txt to the token it's imported by —
 // kept next to the test rather than derived from the distribution name, since
-// the five that differ are exactly the five worth stating explicitly.
+// the seven that differ are exactly the seven worth stating explicitly.
 var requirementsImportNames = map[string]string{
 	"matplotlib":     "matplotlib",
 	"numpy":          "numpy",
 	"pandas":         "pandas",
 	"openpyxl":       "openpyxl",
 	"python-docx":    "docx",
+	"python-pptx":    "pptx",
 	"pdfminer.six":   "pdfminer",
+	"reportlab":      "reportlab",
+	"Pillow":         "PIL",
 	"requests":       "requests",
 	"beautifulsoup4": "bs4",
 	"tabulate":       "tabulate",

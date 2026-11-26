@@ -2005,25 +2005,35 @@ func (s *Service) GetConversationForAgent(ctx context.Context, conversationID, c
 }
 
 // AuthorizeConversationArtifacts implements
-// agentdom.Service.AuthorizeConversationArtifacts тАФ see its doc comment.
+// agentdom.Service.AuthorizeConversationArtifacts — see its doc comment.
 func (s *Service) AuthorizeConversationArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) error {
+	_, err := s.ConversationForArtifacts(ctx, conversationID, callerAgentID)
+	return err
+}
+
+// ConversationForArtifacts is AuthorizeConversationArtifacts plus the loaded
+// conversation: the agent-facing upload path needs the conversation's
+// project_id and task_id as well, to link a turn's artifacts to the task the
+// turn was started from (see handler.ConversationHandler's
+// autoAttachArtifactToTask). Same rule, one read.
+func (s *Service) ConversationForArtifacts(ctx context.Context, conversationID, callerAgentID uuid.UUID) (*agentdom.AgentConversation, error) {
 	c, err := s.repo.FindConversationByID(ctx, conversationID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if c.DeletedAt != nil {
-		return agentdom.ErrConversationNotFound
+		return nil, agentdom.ErrConversationNotFound
 	}
 	if c.AgentID == callerAgentID {
-		return nil
+		return c, nil
 	}
 	// A code-interpreter turn runs as the conversation's sandbox twin, not
 	// as the chat agent itself, so the twin must be able to attach the files
 	// its turn produced.
 	if c.EscalatedAgentID != nil && *c.EscalatedAgentID == callerAgentID {
-		return nil
+		return c, nil
 	}
-	return agentdom.ErrConversationNotFound
+	return nil, agentdom.ErrConversationNotFound
 }
 
 // authorizeConversationAccess fails closed (ErrConversationNotFound) when a
@@ -3316,7 +3326,7 @@ func (s *Service) CreateChatDialog(ctx context.Context, projectID, agentID, memb
 	}
 
 	if codeInterpreter {
-		if err := s.startDialogInSandbox(ctx, chatAgent, conv); err != nil {
+		if err := s.startConversationInSandbox(ctx, chatAgent, conv); err != nil {
 			return nil, err
 		}
 	}
@@ -3368,7 +3378,7 @@ func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAcco
 		if err != nil {
 			return nil, err
 		}
-		if err := s.startDialogInSandbox(ctx, globalAgent, conv); err != nil {
+		if err := s.startConversationInSandbox(ctx, globalAgent, conv); err != nil {
 			return nil, err
 		}
 	}
@@ -3379,12 +3389,14 @@ func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAcco
 	return s.reloadConversation(ctx, conv), nil
 }
 
-// startDialogInSandbox flips a freshly created dialog's Code Interpreter mode
-// on before its opening trigger is published. agent-runner reads the flag
-// while handling that turn (escalationConfig), so writing it here is what
-// puts the very first answer in the sandbox; a PATCH after creation would
+// startConversationInSandbox flips a freshly created conversation's Code
+// Interpreter mode on before its opening trigger is published тАФ a chat dialog
+// (CreateChatDialog/CreateGlobalChatDialog) or an automation-started
+// conversation (TriggerTaskAssigned/TriggerDirectMessage). agent-runner reads
+// the flag while handling that turn (escalationConfig), so writing it here is
+// what puts the very first answer in the sandbox; a PATCH after creation would
 // race that read and silently answer the opening message in fast mode.
-func (s *Service) startDialogInSandbox(ctx context.Context, a *agentdom.Agent, conv *agentdom.AgentConversation) error {
+func (s *Service) startConversationInSandbox(ctx context.Context, a *agentdom.Agent, conv *agentdom.AgentConversation) error {
 	if a.AgentType != agentdom.AgentTypeChat {
 		return agentdom.ErrCodeInterpreterRequiresChatAgent
 	}
@@ -3511,13 +3523,14 @@ func (s *Service) gatherRepoPluginIDs(ctx context.Context) []string {
 // step (e.g. "set the status to 'Done' when you finish"). triggeredByMemberID
 // is nil when the assignment came from the automation-workflow engine rather
 // than a human member.
-func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string) (*agentdom.AgentConversation, error) {
+func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string, codeInterpreter bool) (*agentdom.AgentConversation, error) {
 	// FindAgentByID, not GetAgent/FindVisibleAgentInProject: this trigger's
 	// callers (notification_consumer.go, automation_consumer.go) already
 	// resolved agentID from a project-scoped member row before calling
 	// here, same trust boundary resolveConversationEnvironment below
 	// already relies on for this same agentID.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
 	}
 
@@ -3547,6 +3560,11 @@ func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, t
 	if err != nil {
 		return nil, err
 	}
+	if codeInterpreter {
+		if err := s.startConversationInSandbox(ctx, agent, conv); err != nil {
+			return nil, err
+		}
+	}
 	payload := map[string]any{
 		"conversation_id": conv.ID.String(),
 		"project_id":      projectID.String(),
@@ -3574,10 +3592,11 @@ func (s *Service) TriggerTaskAssigned(ctx context.Context, projectID, agentID, t
 // TriggerTaskAssigned). triggeredByMemberID is nil, same as
 // TriggerTaskAssigned's automation-triggered case — there's no human actor
 // behind an automation firing.
-func (s *Service) TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string) (*agentdom.AgentConversation, error) {
+func (s *Service) TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string, codeInterpreter bool) (*agentdom.AgentConversation, error) {
 	// FindAgentByID, not GetAgent/FindVisibleAgentInProject — see the same
 	// note on TriggerTaskAssigned above.
-	if _, err := s.repo.FindAgentByID(ctx, agentID); err != nil {
+	agent, err := s.repo.FindAgentByID(ctx, agentID)
+	if err != nil {
 		return nil, err
 	}
 
@@ -3605,6 +3624,11 @@ func (s *Service) TriggerDirectMessage(ctx context.Context, projectID, agentID u
 	})
 	if err != nil {
 		return nil, err
+	}
+	if codeInterpreter {
+		if err := s.startConversationInSandbox(ctx, agent, conv); err != nil {
+			return nil, err
+		}
 	}
 	payload := map[string]any{
 		"conversation_id": conv.ID.String(),

@@ -100,41 +100,50 @@ export function MeetingCreateDialog({
 				</DialogHeader>
 				<div className="space-y-4">
 					<div className="space-y-1.5">
-						<Label htmlFor="meeting-title">{t("meetings.fields.title")}</Label>
+						<Label htmlFor="meeting-title">{t("fields.title")}</Label>
 						<Input
 							id="meeting-title"
 							autoFocus
 							value={title}
 							onChange={(event) => setTitle(event.target.value)}
-							placeholder={t("meetings.fields.titlePlaceholder")}
+							placeholder={t("fields.titlePlaceholder")}
 						/>
 					</div>
 					<div className="space-y-1.5">
 						<Label htmlFor="meeting-description">
-							{t("meetings.fields.description")}
+							{t("fields.description")}
 						</Label>
 						<Textarea
 							id="meeting-description"
 							value={description}
 							onChange={(event) => setDescription(event.target.value)}
-							placeholder={t("meetings.fields.descriptionPlaceholder")}
+							placeholder={t("fields.descriptionPlaceholder")}
 							rows={3}
 						/>
 					</div>
 					<div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 p-3">
 						<div>
-							<p className="text-sm font-medium">{t("meetings.create.schedule")}</p>
+							<p className="text-sm font-medium">
+								{t("meetings.create.schedule")}
+							</p>
 							<p className="text-xs text-muted-foreground">
 								{t("meetings.create.scheduleHint")}
 							</p>
 						</div>
-						<Switch checked={scheduled} onCheckedChange={setScheduled} />
+						<Switch
+							checked={scheduled}
+							onCheckedChange={setScheduled}
+							aria-label={t("meetings.create.schedule")}
+						/>
 					</div>
 					{scheduled && (
 						<div className="space-y-1.5">
-							<Label htmlFor="meeting-scheduled-at" className="flex items-center gap-1.5">
+							<Label
+								htmlFor="meeting-scheduled-at"
+								className="flex items-center gap-1.5"
+							>
 								<CalendarClock className="size-3.5" />
-								{t("meetings.fields.scheduledAt")}
+								{t("fields.scheduledAt")}
 							</Label>
 							<Input
 								id="meeting-scheduled-at"
@@ -146,7 +155,7 @@ export function MeetingCreateDialog({
 					)}
 					<div className="space-y-1.5">
 						<Label htmlFor="meeting-duration">
-							{t("meetings.fields.durationMinutes")}
+							{t("fields.durationMinutes")}
 						</Label>
 						<Input
 							id="meeting-duration"

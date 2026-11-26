@@ -147,6 +147,55 @@ auto-provision HTTPS for and serves plain HTTP — also set
 `api.cookieSecure: false` in that case, or the auth cookie won't stick
 (see that value's own comment in `values.yaml`).
 
+## Project meetings
+
+Meetings are disabled by default. Enable them explicitly in `my-values.yaml`:
+
+```yaml
+meetings:
+  enabled: true
+  externalIp: 203.0.113.10       # required: a node address reachable by browsers
+  publicUrl: wss://paca.example.com/livekit
+  audioRetention: 720h
+  maxDurationMinutes: 480
+
+secrets:
+  livekitApiKey: "<openssl rand -hex 32>"
+  livekitApiSecret: "<openssl rand -hex 32>"
+  meetingSttApiKey: "<provider API key>"
+```
+
+Also set `meetings.stt.baseUrl` and `meetings.stt.model`. The bundled Valkey
+is used automatically; for external Redis set `meetings.redisAddress` and
+`secrets.meetingRedisPassword`. Credentials stay in the chart Secret and are
+passed to the API, LiveKit, and Egress through Secret references; they are never
+rendered into the frontend or a ConfigMap.
+
+LiveKit uses `hostNetwork` so WebRTC media can reach the node directly. Open
+`50000-60000/UDP` and `7881/TCP` in the node/cloud firewall. Signaling and the
+TCP fallback are exposed through the chart's LiveKit Service and the gateway's
+`/livekit/*` route; WebRTC media itself is not proxied through Caddy. If UDP is
+unavailable, configure an external TURN server:
+
+```yaml
+meetings:
+  livekit:
+    turn:
+      enabled: true
+      host: turn.example.com
+      port: 443
+      protocol: tls
+secrets:
+  meetingTurnUsername: "<TURN username>"
+  meetingTurnCredential: "<TURN credential>"
+```
+
+With TURN enabled, LiveKit mounts its configuration from the chart Secret so
+those credentials do not appear in a ConfigMap. If `secrets.existingSecret` is
+set, provide `LIVEKIT_CONFIG` there with the rendered TURN configuration. When
+meetings are disabled, no LiveKit/Egress workloads or meeting secrets are
+rendered and the frontend hides the section through the capability endpoint.
+
 ## What's bundled vs. external
 
 Every stateful dependency mirrors Compose's own `--scale <service>=0`

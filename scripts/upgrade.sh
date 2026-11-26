@@ -350,16 +350,22 @@ if [[ -n "$PACA_SOURCE_REF" ]]; then
     RELEASE_BASE="https://raw.githubusercontent.com/${PACA_SOURCE_REPO}/${PACA_SOURCE_REF}"
     COMPOSE_ASSET="deploy/docker-compose.prod.yml"
     CADDY_ASSET="deploy/caddy/Caddyfile"
+    LIVEKIT_ASSET="deploy/livekit/livekit.yaml"
+    KB_INIT_ASSET="deploy/kb/init-kb-db.sh"
     SOURCE_DESCRIPTION="${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}"
 elif [[ "$PACA_VERSION" == "latest" ]]; then
     RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/latest/download"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
+    LIVEKIT_ASSET="livekit.yaml"
+    KB_INIT_ASSET="init-kb-db.sh"
     SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/latest"
 else
     RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/download/${PACA_VERSION}"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
+    LIVEKIT_ASSET="livekit.yaml"
+    KB_INIT_ASSET="init-kb-db.sh"
     SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/${PACA_VERSION}"
 fi
 
@@ -520,6 +526,28 @@ if [[ -f caddy/Caddyfile ]]; then
 fi
 download "${RELEASE_BASE}/${CADDY_ASSET}" caddy/Caddyfile
 info "Downloaded the latest caddy/Caddyfile."
+
+mkdir -p livekit
+if [[ -f livekit/livekit.yaml ]]; then
+    info "livekit/livekit.yaml already exists — preserving it."
+else
+    download "${RELEASE_BASE}/${LIVEKIT_ASSET}" livekit/livekit.yaml
+    info "Downloaded livekit/livekit.yaml."
+fi
+
+# The bundled kb container mounts this file at /docker-entrypoint-initdb.d.
+# An install created from a release that did not ship it mounts a missing path
+# and comes up with no kb_app/kb_reader roles, so it is refreshed here (not
+# preserved like livekit.yaml above: it is code, not user configuration) and
+# re-applied after the restart below — its statements are idempotent, which is
+# how a pre-existing kb volume gets the roles its first boot never created.
+mkdir -p kb
+if [[ -f kb/init-kb-db.sh ]]; then
+    cp kb/init-kb-db.sh "kb/init-kb-db.sh.bak.${TS}"
+    info "Backed up kb/init-kb-db.sh → kb/init-kb-db.sh.bak.${TS}"
+fi
+download "${RELEASE_BASE}/${KB_INIT_ASSET}" kb/init-kb-db.sh
+info "Downloaded kb/init-kb-db.sh."
 
 ENV_BACKED_UP=0
 backup_env_once() {
@@ -976,6 +1004,74 @@ if [[ "$KEEP_MINIO" != "yes" ]]; then
 fi
 # shellcheck disable=SC2086
 $COMPOSE_CMD --env-file .env up "${UP_FLAGS[@]}" ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} "$@"
+
+# ── Verify both databases ─────────────────────────────────────────────────────
+#
+# Same checks install.sh ends with, run here because an upgrade is exactly when
+# a kb volume created before the role script was delivered finally needs it:
+# the postgres entrypoint only runs /docker-entrypoint-initdb.d/*.sh on a
+# *first* boot of an empty data directory, so an idempotent re-apply is the
+# only way those roles ever appear on a volume that already exists. Failures
+# are warnings rather than a hard exit — the new images are already up, and
+# refusing to finish would not roll anything back.
+
+heading "Verifying databases"
+
+compose_exec() {
+    # shellcheck disable=SC2086
+    $COMPOSE_CMD --env-file .env exec -T "$@"
+}
+
+# db_wait SERVICE TIMEOUT — poll pg_isready inside SERVICE until it answers.
+db_wait() {
+    local _service="$1" _deadline=$((SECONDS + $2))
+    while (( SECONDS < _deadline )); do
+        if compose_exec "$_service" pg_isready --quiet >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+DB_CHECK_FAILED="no"
+
+if [[ -z "$(get_env_var .env DATABASE_URL)" ]]; then
+    if db_wait postgres 120; then
+        info "Main database: reachable."
+    else
+        warn "Main database: the postgres container is not accepting connections — see ${COMPOSE_CMD} --env-file .env logs postgres"
+        DB_CHECK_FAILED="yes"
+    fi
+fi
+
+if [[ -z "$(get_env_var .env KB_APP_DSN)" || -z "$(get_env_var .env KB_READER_DSN)" ]]; then
+    if db_wait kb 180; then
+        if compose_exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh >/dev/null; then
+            info "Knowledge-base roles re-applied (kb_app, kb_reader)."
+        else
+            warn "Could not re-apply the knowledge-base role script — see ${COMPOSE_CMD} --env-file .env logs kb"
+            DB_CHECK_FAILED="yes"
+        fi
+        _kb_db="$(get_env_var .env KB_DATABASE)"
+        _kb_db="${_kb_db:-paca_kb}"
+        _kb_vector="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT extversion FROM pg_extension WHERE extname = 'vector'" 2>/dev/null || true)"
+        _kb_vector="${_kb_vector//[[:space:]]/}"
+        if [[ -n "$_kb_vector" ]]; then
+            info "Knowledge base: pgvector ${_kb_vector} present."
+        else
+            warn "Knowledge base: no pgvector extension in ${_kb_db} — RAG search cannot run. See deploy/README.md, \"Upgrading an existing installation\"."
+            DB_CHECK_FAILED="yes"
+        fi
+    else
+        warn "Knowledge base: the kb container is not accepting connections — see ${COMPOSE_CMD} --env-file .env logs kb"
+        DB_CHECK_FAILED="yes"
+    fi
+fi
+
+if [[ "$DB_CHECK_FAILED" == "yes" ]]; then
+    warn "Some database checks failed (see above). The upgrade itself is applied — fix those, then re-run this script."
+fi
 
 # ── Clean up old images ───────────────────────────────────────────────────────
 #

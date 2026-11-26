@@ -67,15 +67,21 @@ function ev(
 // ── getConversationTools ─────────────────────────────────────────────────────
 
 describe("getConversationTools", () => {
-	it("returns exactly one tool: read_conversation", () => {
+	it("returns the read, attach and list tools", () => {
 		const tools = getConversationTools();
-		expect(tools).toHaveLength(1);
-		expect(tools[0].name).toBe("read_conversation");
+		expect(tools.map((tool) => tool.name)).toEqual([
+			"read_conversation",
+			"attach_conversation_file",
+			"list_conversation_attachments",
+		]);
 	});
 
-	it("only requires conversationId", () => {
-		const tools = getConversationTools();
-		expect(tools[0].inputSchema.required).toEqual(["conversationId"]);
+	it("requires only the arguments that cannot be defaulted", () => {
+		const [read, attach, list] = getConversationTools();
+		expect(read.inputSchema.required).toEqual(["conversationId"]);
+		expect(attach.inputSchema.required).toEqual(["filePath"]);
+		// The conversation comes from PACA_CONVERSATION_ID inside a turn.
+		expect(list.inputSchema.required).toBeUndefined();
 	});
 });
 

@@ -13,11 +13,13 @@ This document covers the execution model. The agent type's own domains rules (wh
 - [Tools (MCP)](#tools-mcp)
 - [Context assembly](#context-assembly)
 - [Memory](#memory)
+- [Knowledge bases (RAG)](#knowledge-bases-rag)
 - [Code Interpreter escalation](#code-interpreter-escalation)
 - [Events and status](#events-and-status)
 - [Artifacts](#artifacts)
 - [Statelessness, idempotency and stop](#statelessness-idempotency-and-stop)
 - [Operations](#operations)
+- [Verification](#verification)
 
 ---
 
@@ -156,7 +158,8 @@ A global agent invited into several projects therefore cannot carry one project'
 A chat agent can answer from the knowledge bases bound to it in `kb-db` (see
 [architecture/knowledge-base.md](../architecture/knowledge-base.md)). Its
 mode lives in `agents.rag_mode` (migration `000100_agent_rag_mode.sql`), is
-chat-only, and is `off` by default:
+chat-only, and is `off` by default; the web UI exposes it as **Answer from the
+knowledge base** on the agent's Overview tab:
 
 | Mode | Before a turn | The model can still |
 |---|---|---|
@@ -190,7 +193,7 @@ search all produce a turn with no Sources section instead of an error
 
 ## Code Interpreter escalation
 
-The composer's **Code Interpreter** switch (ТЗ 3.1–3.4, user guide in [chat-tab.md](../product/chat-tab.md)) turns one dialog — the conversation, not the agent — from the in-process loop into a real sandbox, without losing its history. A chat agent cannot be that sandbox itself: it has no sandbox configuration (no image behaviour, no ACP session, no environment). So the first time a dialog escalates, the API creates an ordinary `llm` agent that acts as the chat agent's hands, and the runner runs escalated turns against it.
+The composer's **Code Interpreter** switch (spec items 3.1–3.4, user guide in [chat-tab.md](../product/chat-tab.md)) turns one dialog — the conversation, not the agent — from the in-process loop into a real sandbox, without losing its history. A chat agent cannot be that sandbox itself: it has no sandbox configuration (no image behaviour, no ACP session, no environment). So the first time a dialog escalates, the API creates an ordinary `llm` agent that acts as the chat agent's hands, and the runner runs escalated turns against it.
 
 ### Storage
 
@@ -212,7 +215,28 @@ The same migration adds a partial index for the runner's per-turn read of the di
 - **On** calls `ensureEscalationAgent` and stores the twin's id in the same statement as the flag. It refuses (400 `CODE_INTERPRETER_REQUIRES_CHAT_AGENT`) on a non-chat agent.
 - **Off** only clears the flag. Nothing moves back: the history stayed in `agent_conversation_events` throughout, and the next turn is a fast one again.
 
-The switch is hidden in the UI where escalation cannot happen — a non-chat agent, an agent with a static default environment, or a dialog attached to an environment — because `escalationConfig` below skips those anyway.
+The switch is always in a dialog composer and in an automation's
+`trigger_ai_agent` node; where escalation cannot happen it is rendered
+**disabled with the reason** rather than hidden — a non-chat agent (an `llm`
+agent is already sandboxed every turn, an ACP agent runs on the user's own
+machine), an agent with a static default environment, or a dialog whose picker
+holds "Auto"/no agent yet. `sandboxUnavailableHintKey` in
+`apps/web/src/components/projects/agents/code-interpreter.tsx` is the single
+source of that wording, and `escalationConfig` below skips those same cases
+anyway.
+
+### From automations
+
+A workflow's `trigger_ai_agent` action carries the same switch as
+`code_interpreter` in its node config (`ActionConfig.CodeInterpreter`),
+off by default and only offered for a chat agent without a static default
+environment — the one kind that can escalate. With it on,
+`TriggerTaskAssigned` / `TriggerDirectMessage` call the same
+`startConversationInSandbox`, so the twin is bound **before** the trigger is
+published and the automation's first turn already runs in the sandbox; with
+it off the action answers in the in-process loop like any other chat turn.
+A non-chat target fails the run (`CODE_INTERPRETER_REQUIRES_CHAT_AGENT`)
+rather than silently falling back to a fast answer.
 
 ### The twin
 
@@ -282,11 +306,15 @@ Each file found is then announced once, oldest first, as an ordinary conversatio
 | `created_at` | ordering within the turn |
 | `url` | the browser-facing content path, built here rather than in the web app |
 
-`url` is `/api/v1/projects/<project>/conversations/<conversation>/attachments/<attachment>/content` for a project dialog and `/api/v1/agents/conversations/<conversation>/attachments/<attachment>/content` for a global one, because only the runner knows which applies. `?download=1` forces `Content-Disposition: attachment`.
+`url` is `/api/v1/projects/<project>/conversations/<conversation>/attachments/<attachment>/content` for a project dialog and `/api/v1/agents/conversations/<conversation>/attachments/<attachment>/content` for a global one, because only the runner knows which applies. `?download=1` forces `Content-Disposition: attachment`; `?preview=pdf` asks for a LibreOffice-rendered PDF of an Office document (converted on the first request, then cached in the object store), and the task-attachment content route also accepts `?preview=1` for the inline form of a file the browser can show.
 
 The web app folds those events into the owning assistant message (`metadata.custom.attachments`, see `conversation-to-thread-messages`) and renders cards under the reply — preview per type, direct download, bottom sheet on a phone — as described in [chat-tab.md](../product/chat-tab.md#artifacts). The content endpoint is read-only for the browser: it authorizes the reader against the conversation, then serves the bytes inline only for types a browser can show without running as Paca's origin, and always with a CSP that frames them (`sandbox`, plus `allow-scripts` for HTML) and `frame-ancestors 'self'`; everything else is a download. The app frames the same bytes again with `sandbox="allow-scripts"` and no `allow-same-origin`, so a generated page cannot reach Paca's cookies, storage or DOM.
 
 The **`artifact-builder` skill** is what turns a request into that file: numbered plan → build in the sandbox → check the result → attach it. Like `self-verify` it is `AgentOnly` and only kept for turns that can actually write files — a plain chat turn drops it from the bundled set, while an escalated turn and every `llm` agent's own conversation keep it, and `executor/hints.go` adds the "load `artifact-builder` before you start" pointer only when the skill is in the turn's set. The composer's **Request a plan** button only prepends the same instruction to the user's message — no endpoint, no separate mode.
+
+**From file to task.** A file a turn produced is a conversation attachment first; putting it on a task is a *link*, not a copy. When the conversation itself was started from a task (`agent_conversations.task_id`), `AttachConversationFileForAgent` links each uploaded artifact to that task right after storing it: `AttachConversationAttachmentToTask` reuses the same `files` row and `CreateTaskAttachmentIfAbsent` makes a repeat a no-op, so the dialog and the task read one object. A failure there is logged and never fails the upload. For every other dialog the thread's artifact card carries a paperclip: `POST /projects/{projectId}/conversations/{conversationId}/attachments/{attachmentId}/attach-to-task` with `{"task_id": …}` — guarded by `conversations:read` on the conversation and `tasks:write` on the project — answers with the `task_attachments` row, and the picker marks that task as already attached.
+
+**Formats.** The sandbox writes Word (`python-docx`), Excel (`openpyxl`), PowerPoint (`python-pptx`), PDF (`reportlab`), raster images (`Pillow`), matplotlib charts, CSV and HTML — the pin table and the per-format recipes live in [sandbox-libs.md](sandbox-libs.md) and in the bundled `artifact-builder` skill. Pictures are ordinary artifacts: they preview inline in the thread, and a task's attachment list draws the image as the row's thumbnail instead of its extension badge.
 
 **Limitations.** Only an escalated turn publishes attachment events: a fast chat turn has no workspace to collect, so a file the model attaches through MCP during a fast turn is stored but not announced and the thread does not show it yet. Collection is best-effort throughout — a failed upload is logged and skipped, never failing a turn whose reply the user already has.
 
@@ -298,7 +326,7 @@ The **`artifact-builder` skill** is what turns a request into that file: numbere
 
 **Stop / pause.** `HandleControl` interrupts the turn's context through `registry.Conversations`; `chatloop` passes that context to the provider request and to each tool call, so both abort promptly. The handler then writes `stopped` (stop) or `paused` (pause) exactly as for a sandbox turn. Because the loop is stateless, a stopped turn loses nothing that wasn't already persisted — the next message simply starts from the transcript.
 
-**Questions.** An agent that needs an answer uses the Paca MCP `ask_user_question` tool, which is answered server-side and reaches the conversation through the existing question mechanism; the conversation is `paused` between turns, so the Диалоги list shows it as waiting for the user without any chat-agent-specific state.
+**Questions.** An agent that needs an answer uses the Paca MCP `ask_user_question` tool, which is answered server-side and reaches the conversation through the existing question mechanism; the conversation is `paused` between turns, so the Dialogs list shows it as waiting for the user without any chat-agent-specific state.
 
 ## Operations
 
@@ -306,3 +334,21 @@ The **`artifact-builder` skill** is what turns a request into that file: numbere
 - A chat turn makes one outbound HTTPS request per iteration to the agent's configured provider; no inbound port and no Docker socket access is involved. An agent-runner replica with no sandbox backend can still serve chat agents.
 - Logs carry `agent_id` and `conversation_id`; a skipped MCP server logs `chatloop: skipping an mcp server that failed to connect` with the server name and transport. API keys are never logged.
 - Unit tests (`internal/chatloop/*_test.go`) drive the loop with a scripted provider and a fake toolset, and replay SSE fixtures for both providers. The stdio transport is covered against a real child process (the test binary re-executed as a minimal MCP server), and the HTTP transport against an `httptest` server.
+
+## Verification
+
+- **Go.** `go test ./internal/chatloop/...` covers the prompt sections (memory,
+  sources, skills), the tool loop and both providers; `go test ./...` in
+  `services/agent-runner` runs the rest.
+- **End to end.** `apps/e2e/tests/journeys/chat-journey.spec.ts` walks the whole
+  path — a dialog answered by `mock-llm` with a remembered fact, a bound
+  knowledge base and its cited source, the SQL toolset behind a bound
+  connection, and the Code Interpreter escalation — and
+  `automation-journey.spec.ts` covers the run a cron automation starts. The
+  stack mounts this checkout's `apps/mcp` into agent-runner
+  (`PACA_MCP_DEV_SOURCE_DIR`), so the toolset under test is the one in the tree,
+  not the npm package in the image. See
+  [apps/e2e/README.md](../../apps/e2e/README.md#chat-journeys).
+- **Load.** [perf/chat-tab.md](../perf/chat-tab.md) measures a single dialog
+  and 50 × 5 turns against the same stub, and names the floor a turn with no MCP
+  search pays.

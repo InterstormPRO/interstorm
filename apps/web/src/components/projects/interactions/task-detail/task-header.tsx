@@ -1,5 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Hash, MoreVertical, Share2, Trash2, X } from "lucide-react";
+import {
+	Check,
+	Hash,
+	MoreVertical,
+	Share2,
+	Trash2,
+	Video,
+	X,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -40,6 +48,8 @@ interface TaskHeaderProps {
 	projectId?: string;
 	taskIdPrefix?: string;
 	canDelete?: boolean;
+	canCreateMeeting?: boolean;
+	onCreateMeeting?: () => void;
 	onClose: () => void;
 	onDeleted?: () => void;
 }
@@ -52,10 +62,13 @@ export function TaskHeader({
 	projectId,
 	taskIdPrefix = "",
 	canDelete = false,
+	canCreateMeeting = false,
+	onCreateMeeting,
 	onClose,
 	onDeleted,
 }: TaskHeaderProps) {
 	const { t } = useTranslation("projects");
+	const { t: tMeetings } = useTranslation("meetings");
 	const qc = useQueryClient();
 	const [linkCopied, setLinkCopied] = useState(false);
 	const [confirmDelete, setConfirmDelete] = useState(false);
@@ -154,7 +167,7 @@ export function TaskHeader({
 					)}
 				</button>
 
-				{canDelete && (
+				{(canDelete || canCreateMeeting) && (
 					<DropdownMenu>
 						<DropdownMenuTrigger
 							className="flex size-7 items-center justify-center rounded-md text-muted-foreground/60 hover:text-foreground hover:bg-muted/60 transition-all duration-150"
@@ -162,14 +175,22 @@ export function TaskHeader({
 						>
 							<MoreVertical className="size-4" />
 						</DropdownMenuTrigger>
-						<DropdownMenuContent align="end" className="w-40">
-							<DropdownMenuItem
-								className="text-destructive focus:text-destructive"
-								onClick={() => setConfirmDelete(true)}
-							>
-								<Trash2 className="size-3.5 mr-2" />
-								{t("taskDetail.header.delete")}
-							</DropdownMenuItem>
+						<DropdownMenuContent align="end" className="w-44">
+							{canCreateMeeting && (
+								<DropdownMenuItem onClick={onCreateMeeting}>
+									<Video className="size-3.5 mr-2" />
+									{tMeetings("task.create")}
+								</DropdownMenuItem>
+							)}
+							{canDelete && (
+								<DropdownMenuItem
+									className="text-destructive focus:text-destructive"
+									onClick={() => setConfirmDelete(true)}
+								>
+									<Trash2 className="size-3.5 mr-2" />
+									{t("taskDetail.header.delete")}
+								</DropdownMenuItem>
+							)}
 						</DropdownMenuContent>
 					</DropdownMenu>
 				)}

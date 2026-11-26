@@ -155,9 +155,14 @@ type automationMemberReader interface {
 // trigger_ai_agent's job is to get the agent looking at the task, not to
 // transfer ownership of it; that's what update_task's AssigneeIDs field is
 // for.
+//
+// codeInterpreter is trigger_ai_agent's sandbox switch: forwarded verbatim so
+// the agent service can start that conversation in Code Interpreter mode
+// (agentsvc.startConversationInSandbox), which is what lets the agent execute
+// and verify its answer with code.
 type automationAgentMessenger interface {
-	TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string) (*agentdom.AgentConversation, error)
-	TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string) (*agentdom.AgentConversation, error)
+	TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string, codeInterpreter bool) (*agentdom.AgentConversation, error)
+	TriggerTaskAssigned(ctx context.Context, projectID, agentID, taskID uuid.UUID, triggeredByMemberID *uuid.UUID, note string, codeInterpreter bool) (*agentdom.AgentConversation, error)
 }
 
 // automationSprintReader resolves a sprint by ID — used by resolveSprint to
@@ -2133,7 +2138,7 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 		if cfg.MemberID == nil {
 			return false, nil, fmt.Errorf("trigger_ai_agent: missing member_id")
 		}
-		applied, convID, err := c.applyDirectAgentMessage(ctx, projectID, *cfg.MemberID, renderAgentMessage(cfg.Message, vars))
+		applied, convID, err := c.applyDirectAgentMessage(ctx, projectID, *cfg.MemberID, renderAgentMessage(cfg.Message, vars), cfg.CodeInterpreter)
 		if err != nil {
 			return applied, nil, err
 		}
@@ -2233,7 +2238,7 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 		if cfg.MemberID == nil {
 			return false, nil, fmt.Errorf("trigger_ai_agent: missing member_id")
 		}
-		return c.applyTriggerAIAgentOnTask(ctx, projectID, task, *cfg.MemberID, automationName, renderAgentMessage(cfg.Message, vars))
+		return c.applyTriggerAIAgentOnTask(ctx, projectID, task, *cfg.MemberID, automationName, renderAgentMessage(cfg.Message, vars), cfg.CodeInterpreter)
 	default:
 		applied, err := c.runPluginAction(ctx, projectID, node, task, runID)
 		return applied, nil, err
@@ -2543,7 +2548,7 @@ func pluginNodePayload(nodeType string, config json.RawMessage, projectID uuid.U
 // returned *uuid.UUID is the new conversation's ID (nil on failure) — the
 // caller (walkAction, via runAction/applyActionForTask) uses it to pause the
 // graph walk until that conversation finishes.
-func (c *AutomationConsumer) applyTriggerAIAgentOnTask(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, memberID uuid.UUID, automationName, agentMessage string) (bool, *uuid.UUID, error) {
+func (c *AutomationConsumer) applyTriggerAIAgentOnTask(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, memberID uuid.UUID, automationName, agentMessage string, codeInterpreter bool) (bool, *uuid.UUID, error) {
 	if c.memberRepo == nil || c.agentMessenger == nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: agent dispatch not configured")
 	}
@@ -2555,7 +2560,7 @@ func (c *AutomationConsumer) applyTriggerAIAgentOnTask(ctx context.Context, proj
 		return false, nil, fmt.Errorf("trigger_ai_agent: member %s is not an agent", memberID)
 	}
 
-	conv, err := c.agentMessenger.TriggerTaskAssigned(ctx, projectID, *member.AgentID, task.ID, nil, triggerAIAgentNote(automationName, agentMessage))
+	conv, err := c.agentMessenger.TriggerTaskAssigned(ctx, projectID, *member.AgentID, task.ID, nil, triggerAIAgentNote(automationName, agentMessage), codeInterpreter)
 	if err != nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: trigger conversation: %w", err)
 	}
@@ -2634,7 +2639,7 @@ func triggerAIAgentNote(automationName, agentMessage string) string {
 // fresh message, and it always reports "applied" on success. The returned
 // *uuid.UUID is the new conversation's ID (nil on failure), same contract as
 // applyTriggerAIAgentOnTask.
-func (c *AutomationConsumer) applyDirectAgentMessage(ctx context.Context, projectID uuid.UUID, memberID uuid.UUID, message string) (bool, *uuid.UUID, error) {
+func (c *AutomationConsumer) applyDirectAgentMessage(ctx context.Context, projectID uuid.UUID, memberID uuid.UUID, message string, codeInterpreter bool) (bool, *uuid.UUID, error) {
 	if c.memberRepo == nil || c.agentMessenger == nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: direct-message dispatch not configured")
 	}
@@ -2652,7 +2657,7 @@ func (c *AutomationConsumer) applyDirectAgentMessage(ctx context.Context, projec
 	if !member.IsAgent() || member.AgentID == nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: member %s is not an agent", memberID)
 	}
-	conv, err := c.agentMessenger.TriggerDirectMessage(ctx, projectID, *member.AgentID, nil, message)
+	conv, err := c.agentMessenger.TriggerDirectMessage(ctx, projectID, *member.AgentID, nil, message, codeInterpreter)
 	if err != nil {
 		return false, nil, fmt.Errorf("trigger_ai_agent: trigger direct message: %w", err)
 	}

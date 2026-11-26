@@ -358,7 +358,7 @@ func PlatformRootFor(action string) string {
 		return "plugin/*"
 	case "settings":
 		return "settings"
-	case "settings.sso", "settings.security":
+	case "settings.sso", "settings.security", "settings.llm":
 		return "sso"
 	case "agents":
 		return "agent/*"

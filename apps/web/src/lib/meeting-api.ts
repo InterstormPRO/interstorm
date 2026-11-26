@@ -17,11 +17,7 @@ export type RecordingStatus =
 	| "ready"
 	| "failed"
 	| "expired";
-export type TranscriptionStatus =
-	| "pending"
-	| "processing"
-	| "ready"
-	| "failed";
+export type TranscriptionStatus = "pending" | "processing" | "ready" | "failed";
 export type ProtocolAttachmentStatus =
 	| "pending"
 	| "ready"
@@ -68,6 +64,7 @@ export interface MeetingJoinResult {
 	token: string;
 	server_url: string;
 	room_name: string;
+	recording_active: boolean;
 }
 
 export interface MeetingParticipant {
@@ -81,14 +78,19 @@ export interface MeetingParticipant {
 	recording_consent_at?: string | null;
 }
 
+export type MeetingInviteKind = "member" | "guest" | "guest_link";
+
 export interface MeetingInvite {
 	id: string;
-	kind: "member" | "guest";
+	kind: MeetingInviteKind;
 	member_id?: string | null;
 	member_name?: string;
 	can_respond?: boolean;
 	guest_name?: string | null;
 	guest_email?: string | null;
+	label?: string;
+	max_uses?: number | null;
+	used_count?: number;
 	status: "invited" | "accepted" | "declined" | "revoked";
 	expires_at?: string | null;
 	responded_at?: string | null;
@@ -118,8 +120,12 @@ export interface GuestMeetingInvite {
 	organizer: string;
 	guest_name: string;
 	status: string;
+	meeting_status?: string;
 	expires_at?: string | null;
 	live: boolean;
+	recording_active: boolean;
+	is_shared?: boolean;
+	uses_left?: number | null;
 }
 
 export interface CreateMeetingPayload {
@@ -134,7 +140,9 @@ const basePath = (projectId: string) => `/projects/${projectId}/meetings`;
 const meetingPath = (projectId: string, meetingId: string) =>
 	`${basePath(projectId)}/${meetingId}`;
 
-async function unwrap<T>(request: Promise<{ data: SuccessEnvelope<T> }>): Promise<T> {
+async function unwrap<T>(
+	request: Promise<{ data: SuccessEnvelope<T> }>,
+): Promise<T> {
 	const { data } = await request;
 	return data.data;
 }
@@ -219,6 +227,14 @@ export function useMeeting(projectId: string, meetingId: string) {
 	return useQuery({
 		...meetingQueryOptions(projectId, meetingId),
 		enabled: !!projectId && !!meetingId,
+		refetchInterval: (query) => {
+			const status = query.state.data?.recording_status;
+			return status === "starting" ||
+				status === "recording" ||
+				status === "processing"
+				? 5_000
+				: false;
+		},
 	});
 }
 
@@ -227,15 +243,23 @@ export function meetingParticipantsQueryOptions(
 	meetingId: string,
 ) {
 	return queryOptions({
-		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "participants"],
+		queryKey: [
+			...meetingQueryKeys.detail(projectId, meetingId),
+			"participants",
+		],
 		queryFn: () =>
 			unwrap<{ items: MeetingParticipant[] }>(
-				apiClient.instance.get(`${meetingPath(projectId, meetingId)}/participants`),
+				apiClient.instance.get(
+					`${meetingPath(projectId, meetingId)}/participants`,
+				),
 			),
 	});
 }
 
-export function meetingInvitesQueryOptions(projectId: string, meetingId: string) {
+export function meetingInvitesQueryOptions(
+	projectId: string,
+	meetingId: string,
+) {
 	return queryOptions({
 		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "invites"],
 		queryFn: () =>
@@ -268,13 +292,18 @@ export function meetingTranscriptQueryOptions(
 		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "transcript"],
 		queryFn: () =>
 			unwrap<MeetingTranscript>(
-				apiClient.instance.get(`${meetingPath(projectId, meetingId)}/transcript`),
+				apiClient.instance.get(
+					`${meetingPath(projectId, meetingId)}/transcript`,
+				),
 			),
 		enabled: false,
 	});
 }
 
-export function meetingProtocolQueryOptions(projectId: string, meetingId: string) {
+export function meetingProtocolQueryOptions(
+	projectId: string,
+	meetingId: string,
+) {
 	return queryOptions({
 		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "protocol"],
 		queryFn: () =>
@@ -300,9 +329,7 @@ export async function createMeeting(
 	projectId: string,
 	payload: CreateMeetingPayload,
 ): Promise<Meeting> {
-	return unwrap<Meeting>(
-		apiClient.instance.post(basePath(projectId), payload),
-	);
+	return unwrap<Meeting>(apiClient.instance.post(basePath(projectId), payload));
 }
 
 export async function updateMeeting(
@@ -368,7 +395,9 @@ export async function startRecording(
 	meetingId: string,
 ): Promise<Meeting> {
 	return unwrap<Meeting>(
-		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/recording/start`),
+		apiClient.instance.post(
+			`${meetingPath(projectId, meetingId)}/recording/start`,
+		),
 	);
 }
 
@@ -377,7 +406,9 @@ export async function stopRecording(
 	meetingId: string,
 ): Promise<Meeting> {
 	return unwrap<Meeting>(
-		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/recording/stop`),
+		apiClient.instance.post(
+			`${meetingPath(projectId, meetingId)}/recording/stop`,
+		),
 	);
 }
 
@@ -385,7 +416,9 @@ export async function retryTranscription(
 	projectId: string,
 	meetingId: string,
 ): Promise<void> {
-	await apiClient.instance.post(`${meetingPath(projectId, meetingId)}/transcript/retry`);
+	await apiClient.instance.post(
+		`${meetingPath(projectId, meetingId)}/transcript/retry`,
+	);
 }
 
 export async function getMeetingTranscript(
@@ -426,10 +459,13 @@ export async function attachProtocolToTask(
 	withAudio = false,
 ): Promise<MeetingProtocolAttachment> {
 	return unwrap<MeetingProtocolAttachment>(
-		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/attach-to-task`, {
-			task_id: taskId,
-			with_audio: withAudio,
-		}),
+		apiClient.instance.post(
+			`${meetingPath(projectId, meetingId)}/attach-to-task`,
+			{
+				task_id: taskId,
+				with_audio: withAudio,
+			},
+		),
 	);
 }
 
@@ -437,14 +473,19 @@ export async function createMeetingInvite(
 	projectId: string,
 	meetingId: string,
 	payload: {
-		kind: "member" | "guest";
+		kind: MeetingInviteKind;
 		member_id?: string;
 		guest_name?: string;
 		guest_email?: string;
+		label?: string;
+		max_uses?: number;
 	},
 ): Promise<MeetingInvite> {
 	return unwrap<MeetingInvite>(
-		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/invites`, payload),
+		apiClient.instance.post(
+			`${meetingPath(projectId, meetingId)}/invites`,
+			payload,
+		),
 	);
 }
 

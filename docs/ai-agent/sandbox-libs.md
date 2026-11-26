@@ -19,7 +19,7 @@ The same image backs both container kinds a turn can run in: the disposable per-
 
 ## What ships
 
-Eleven top-level pins, chosen for what a chat-with-code conversation actually produces: a chart, a table, an office document, a web page, a quick text transform.
+Fourteen top-level pins, chosen for what a chat-with-code conversation actually produces: a chart, a table, an office document, a slide deck, a PDF, an image, a web page, a quick text transform.
 
 | Import | Distribution | Pin | Why |
 |---|---|---|---|
@@ -28,14 +28,37 @@ Eleven top-level pins, chosen for what a chat-with-code conversation actually pr
 | `pandas` | pandas | 2.2.3 | reading, joining, aggregating tabular data |
 | `openpyxl` | openpyxl | 3.1.5 | read/edit `.xlsx` without losing formatting |
 | `docx` | python-docx | 1.1.2 | read/write Word documents |
+| `pptx` | python-pptx | 1.0.2 | read/write PowerPoint decks |
 | `pdfminer` | pdfminer.six | 20240706 | PDF text extraction |
+| `reportlab` | reportlab | 4.2.5 | write a PDF from scratch (tables, paragraphs, images) |
+| `PIL` | Pillow | 10.4.0 | crop, resize, convert, thumbnail images |
 | `requests` | requests | 2.32.3 | fetch a page or an API |
 | `bs4` | beautifulsoup4 | 4.12.3 | parse what `requests` fetched |
 | `tabulate` | tabulate | 0.9.0 | plain-text tables for the answer itself |
 | `yaml` | PyYAML | 6.0.2 | config/YAML parsing |
 | `jinja2` | Jinja2 | 3.1.4 | templated text/report generation |
 
-The pins are the top level only: pip resolves their transitive dependencies (`pillow`, `soupsieve`, `contourpy`, `fonttools`, …). Those float within the ranges the pins allow, so a later rebuild may bring a newer `pillow` — that is intentional, it is how transitive security fixes arrive without touching this list. If a transitive ever needs to be held back, add it to `requirements.txt` explicitly with a comment saying why.
+The pins are the top level only: pip resolves their transitive dependencies (`soupsieve`, `contourpy`, `fonttools`, …). Those float within the ranges the pins allow, so a later rebuild may bring a newer version — that is intentional, it is how transitive security fixes arrive without touching this list. If a transitive ever needs to be held back, add it to `requirements.txt` explicitly with a comment saying why. `pillow` was such a transitive until the sandbox gained first-class image work: it is now pinned because the agent is expected to `import PIL` itself, not just through matplotlib.
+
+### Formats a turn can produce
+
+The library set defines exactly which deliverables a conversation can generate. Anything outside this table either needs a runtime install or belongs to a different feature (the document-automation studio builds from templates, it is not this skill).
+
+| Deliverable | Written by | Notes |
+|---|---|---|
+| `.docx` | `docx` | text, tables, embedded PNG charts |
+| `.xlsx` | `openpyxl`, `pandas` | formatting, frozen headers |
+| `.pptx` | `pptx` | slides with titles, pictures, speaker notes |
+| `.pdf` | `reportlab` | platypus flowables; register a Unicode TTF for non-Latin text |
+| `.png`, `.jpg` | `matplotlib`, `PIL` | charts, cropped/resized photos, thumbnails |
+| `.csv`, `.json`, `.md`, `.txt` | `pandas`, stdlib | data and text exports |
+| `.html` | hand-written | self-contained, rendered in a sandboxed iframe |
+
+Legacy binary formats (`.doc`, `.xls`, `.ppt`) are not producible: no shipped library writes them.
+
+### From file to task
+
+A file a turn leaves in its workspace is attached to the conversation by the runner, and — when the conversation was started from a task — the same file row is linked to that task through the attachments service (see [chat-agent.md](chat-agent.md)'s artifacts section). The artifact-builder skill states this so the model names the file instead of pasting it.
 
 ## Where the list lives
 
@@ -51,14 +74,14 @@ One layer, straight after the apt layer that provides `python3-pip`:
 COPY requirements.txt /tmp/paca-requirements.txt
 RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/paca-requirements.txt \
     && rm -f /tmp/paca-requirements.txt \
-    && python3 -c "import matplotlib, pandas, openpyxl, docx, pdfminer, requests; print('sandbox python libraries ok')"
+    && python3 -c "import matplotlib, pandas, openpyxl, docx, pptx, pdfminer, reportlab, PIL, requests; print('sandbox python libraries ok')"
 ```
 
 Three details worth keeping:
 
 - **`PIP_BREAK_SYSTEM_PACKAGES=1`, not `--break-system-packages`.** Debian 12 and Ubuntu 24.04 mark the system Python as externally managed (PEP 668) and refuse a system-wide install without one of the two. The env var is the portable spelling: older pip — which does not need the escape hatch — ignores it, whereas an unknown *flag* would make it error out.
 - **A single `RUN`.** Download and install share one layer, so the wheels never appear in an intermediate layer permanently. `--no-cache-dir` keeps pip's own cache out of it too, and the requirements file is deleted in the same step.
-- **The import smoke check.** A broken install fails the image build, not the first conversation that tries to draw a chart. It can only check what it names, so it covers the four heaviest and most failure-prone (compiled/C-extension) packages; the drift test below covers the full list from the Go side.
+- **The import smoke check.** It names the heaviest and most failure-prone packages (the compiled/C-extension ones plus the writers), so a broken install fails the image build, not the first conversation that tries to draw a chart. It can only check what it names; the drift test below covers the full list from the Go side.
 
 Python here is Debian bookworm's `3.11.2`. Every pin ships a `cp311` manylinux wheel, so nothing is compiled from source — `build-essential` in the image is there for the agent, not for pip.
 
@@ -95,11 +118,13 @@ fig, ax = plt.subplots(); ax.plot([1, 2, 3], [2, 4, 9]); fig.savefig('smoke.png'
 # smoke.png: PNG image data, 640 x 480, 8-bit/color RGBA
 ```
 
-All eleven imports were checked the same way (`importlib.import_module` over the full list), and `pip3 list` reports every pin at exactly the requested version.
+All eleven original pins were checked the same way (`importlib.import_module` over the full list), and `pip3 list` reports every pin at exactly the requested version.
+
+> The `python-pptx`, `reportlab` and `Pillow` pins were added after this measurement, when the sandbox gained slide decks, generated PDFs and image work. They are subject to the same budget: re-measure with the method above and update this table before a release claims a number.
 
 ## How the agent learns about it
 
-A library the model doesn't know is installed may as well not be: it will spend a turn on `pip install` if it thinks that's the path. So the list is written into every conversation's `.goosehints` — the file rendered into goose's real system prompt on every turn — as an `## Available Python libraries` block: the import names, the five where the distribution name differs, and the runtime-install escape hatch below.
+A library the model doesn't know is installed may as well not be: it will spend a turn on `pip install` if it thinks that's the path. So the list is written into every conversation's `.goosehints` — the file rendered into goose's real system prompt on every turn — as an `## Available Python libraries` block: the import names, the seven where the distribution name differs, and the runtime-install escape hatch below.
 
 That block is `sandboxPythonLibraries` + `sandboxLibrariesInstruction()` in `services/agent-runner/internal/executor/hints.go`. `TestSandboxPythonLibrariesMatchRequirements` in `hints_test.go` reads this directory's `requirements.txt` from the monorepo and fails if the two disagree in either direction, so a pin added without being advertised — or advertised without being installed — breaks the build rather than every conversation. Adding a library therefore means touching both files; the test is what enforces it.
 

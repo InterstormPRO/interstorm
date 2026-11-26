@@ -15,6 +15,15 @@ export const PASSWORD = process.env.E2E_PASSWORD ?? "e2e-admin-password";
 const TEMP_PASSWORD = "TempPassword123!";
 export const RESTRICTED_PASSWORD = "E2eRestricted123!";
 
+/**
+ * mock-llm's OpenAI-compatible endpoint as the API container sees it. A chat
+ * agent pointing here gets an answer in milliseconds with no provider call: the
+ * service parses the request's prompt and replies with whatever it finds (see
+ * scripts/perf/mock-llm.py), which is what the journey specs assert on.
+ */
+export const MOCK_LLM_BASE_URL =
+	process.env.E2E_MOCK_LLM_URL ?? "http://mock-llm:8000/v1";
+
 export function newRunId(): string {
 	return Date.now().toString(36).slice(-5).toUpperCase();
 }
@@ -543,6 +552,9 @@ export interface SeededAgent {
 	id: string;
 	name: string;
 	handle: string;
+	/** The agent's own project_members row — what a trigger_ai_agent automation
+	 *  action targets. Absent for a global agent, which joins a project later. */
+	memberId?: string;
 }
 
 export function handleFor(name: string): string {
@@ -552,30 +564,51 @@ export function handleFor(name: string): string {
 		.replace(/^-+|-+$/g, "");
 }
 
+export type SeededAgentKind = "llm" | "acp" | "chat";
+
+/**
+ * An agent's type-specific creation fields. "chat" runs every turn inside the
+ * backend (no environment, no ACP client), which is why it is the only kind a
+ * journey can drive end to end without a real provider — point its model API at
+ * MOCK_LLM_BASE_URL and every turn still produces real conversation events.
+ */
 function agentTypeFields(
-	kind: "llm" | "acp",
-	opts: { llmProvider?: string; llmModel?: string; acpProvider?: string },
+	kind: SeededAgentKind,
+	opts: {
+		llmProvider?: string;
+		llmModel?: string;
+		llmApiKey?: string;
+		llmBaseURL?: string;
+		acpProvider?: string;
+	},
 ) {
-	return kind === "llm"
-		? {
-				agent_type: "llm",
-				llm_provider: opts.llmProvider ?? "anthropic",
-				llm_model: opts.llmModel ?? "claude-sonnet-4-6",
-				llm_api_key: "sk-ant-e2e-placeholder-key",
-				llm_base_url: "https://api.anthropic.com",
-			}
-		: {
-				agent_type: "acp",
-				acp_provider: opts.acpProvider ?? "claude-code",
-			};
+	if (kind === "acp") {
+		return {
+			agent_type: "acp",
+			acp_provider: opts.acpProvider ?? "claude-code",
+		};
+	}
+	return {
+		agent_type: kind,
+		llm_provider: opts.llmProvider ?? "anthropic",
+		llm_model: opts.llmModel ?? "claude-sonnet-4-6",
+		llm_api_key: opts.llmApiKey ?? "sk-ant-e2e-placeholder-key",
+		llm_base_url: opts.llmBaseURL ?? "https://api.anthropic.com",
+	};
 }
 
 export async function createProjectAgent(
 	request: APIRequestContext,
 	projectId: string,
 	name: string,
-	kind: "llm" | "acp" = "llm",
-	opts: { llmProvider?: string; llmModel?: string; acpProvider?: string } = {},
+	kind: SeededAgentKind = "llm",
+	opts: {
+		llmProvider?: string;
+		llmModel?: string;
+		llmApiKey?: string;
+		llmBaseURL?: string;
+		acpProvider?: string;
+	} = {},
 ): Promise<SeededAgent> {
 	const response = await request.post(
 		`${API_URL}/projects/${projectId}/agents`,
@@ -590,7 +623,48 @@ export async function createProjectAgent(
 	);
 	expect(response.ok()).toBeTruthy();
 	const agent = (await response.json()).data;
-	return { id: agent.id, name, handle: agent.handle };
+	return {
+		id: agent.id,
+		name,
+		handle: agent.handle,
+		memberId: agent.member_id ?? undefined,
+	};
+}
+
+/**
+ * A chat agent wired to mock-llm. Its turns really run in the backend, so the
+ * reply is a persisted conversation event the UI renders — the only way a
+ * journey can assert an actual answer without a provider key.
+ */
+export async function createMockChatAgent(
+	request: APIRequestContext,
+	projectId: string,
+	name: string,
+): Promise<SeededAgent> {
+	return createProjectAgent(request, projectId, name, "chat", {
+		llmProvider: "openai",
+		llmModel: "mock",
+		llmApiKey: "e2e-mock-llm",
+		llmBaseURL: MOCK_LLM_BASE_URL,
+	});
+}
+
+/**
+ * PATCHes an agent. This is the only way to set the chat-only switches
+ * (rag_mode, self_verify_enabled): neither is part of the create payload, so a
+ * create request carrying them silently drops them.
+ */
+export async function updateProjectAgent(
+	request: APIRequestContext,
+	projectId: string,
+	agentId: string,
+	data: Record<string, unknown>,
+): Promise<void> {
+	const response = await request.patch(
+		`${API_URL}/projects/${projectId}/agents/${agentId}`,
+		{ data },
+	);
+	expect(response.ok()).toBeTruthy();
 }
 
 export async function createGlobalAgent(
@@ -791,6 +865,25 @@ export async function listAgentSqlBindings(
 	return (await response.json()).data.items;
 }
 
+/** Replaces an agent's connection set: every listed connection is bound and
+ * every other one unbound. A chat agent is offered the sql_* tools of the
+ * connections bound here — with none bound the toolset has no SQL at all. */
+export async function setAgentSqlBindings(
+	request: APIRequestContext,
+	agentId: string,
+	connectionIds: string[],
+	projectId?: string,
+): Promise<SeededSqlBinding[]> {
+	const path = projectId
+		? `/projects/${projectId}/agents/${agentId}/sql-bindings`
+		: `/admin/agents/${agentId}/sql-bindings`;
+	const response = await request.put(`${API_URL}${path}`, {
+		data: { connection_ids: connectionIds },
+	});
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items;
+}
+
 /** Deletes every connection whose name starts with `prefix`. */
 export async function cleanupSqlConnectionsByPrefix(
 	request: APIRequestContext,
@@ -898,7 +991,14 @@ export interface SeededConversation {
 	chatSessionId: string;
 }
 
-const TERMINAL_CONVERSATION_STATUSES = ["finished", "failed", "stopped"];
+// A chat turn ends `paused`: the dialog waits for the next message instead of
+// closing, unlike a one-shot task run, which ends `finished`.
+const TERMINAL_CONVERSATION_STATUSES = [
+	"finished",
+	"failed",
+	"stopped",
+	"paused",
+];
 
 export async function startProjectChat(
 	request: APIRequestContext,
@@ -930,9 +1030,8 @@ export async function startGlobalChat(
 }
 
 /**
- * Polls a conversation until it reaches a terminal status. The e2e stack has
- * no valid LLM credentials, so every seeded chat conversation ends `failed`
- * within a few seconds ("acp session/prompt: Authentication required").
+ * Polls a conversation until it reaches a terminal status: `paused` for a chat
+ * turn that answered, `finished`/`failed`/`stopped` for a one-shot run.
  */
 export async function waitForConversationTerminal(
 	request: APIRequestContext,
@@ -974,13 +1073,39 @@ export async function createProjectChatDialog(
 	projectId: string,
 	agentId: string,
 	message: string,
+	opts: { codeInterpreter?: boolean } = {},
 ): Promise<string> {
 	const response = await request.post(
 		`${API_URL}/projects/${projectId}/chat/dialogs`,
-		{ data: { agent_id: agentId, message } },
+		{
+			data: {
+				agent_id: agentId,
+				message,
+				...(opts.codeInterpreter ? { code_interpreter: true } : {}),
+			},
+		},
 	);
 	expect(response.ok()).toBeTruthy();
 	return (await response.json()).data.id as string;
+}
+
+export interface SeededConversationDetail extends SeededConversationSummary {
+	escalated_agent_id?: string | null;
+	code_interpreter?: boolean;
+	error_message?: string | null;
+	total_tokens?: number;
+}
+
+export async function getProjectConversation(
+	request: APIRequestContext,
+	projectId: string,
+	conversationId: string,
+): Promise<SeededConversationDetail> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/conversations/${conversationId}`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data;
 }
 
 /** createProjectChatDialog's workspace-level sibling: private to its creator. */
@@ -1079,4 +1204,466 @@ async function deleteGlobalConversationsForAgents(
 		);
 		cursor = data.next_cursor ?? null;
 	} while (cursor);
+}
+
+// ─── Chat turns: memory, knowledge, replies ──────────────────────────────────
+//
+// A chat agent answers inside the backend, so a turn's whole output is its
+// conversation's event log: `agent_message_chunk` carries the reply text and
+// `rag_sources` the passages an auto-mode knowledge search found. These helpers
+// seed a turn's inputs (a memory, a document, a binding) and read that log back.
+
+export interface ChatConversationEvent {
+	event_index: number;
+	event_type: string;
+	payload: {
+		content?: { text?: string; type?: string };
+		fragments?: Array<Record<string, unknown>>;
+		stopReason?: string;
+	} | null;
+}
+
+/** Saves a memory the agent carries into every later turn. */
+export async function addProjectAgentMemory(
+	request: APIRequestContext,
+	projectId: string,
+	agentId: string,
+	content: string,
+): Promise<void> {
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/agents/${agentId}/memories`,
+		{ data: { content } },
+	);
+	expect(response.ok()).toBeTruthy();
+}
+
+/**
+ * Uploads one text document to a base. Ingestion runs in the background, so the
+ * document is only searchable after waitForKnowledgeDocumentReady.
+ */
+export async function uploadKnowledgeDocument(
+	request: APIRequestContext,
+	kbId: string,
+	name: string,
+	content: string,
+): Promise<string> {
+	await authRequest(request);
+	const response = await request.post(
+		`${API_URL}/knowledge-bases/${kbId}/documents`,
+		{
+			multipart: {
+				file: {
+					name,
+					mimeType: "text/plain",
+					buffer: Buffer.from(content, "utf8"),
+				},
+			},
+		},
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.document.id as string;
+}
+
+/** Polls the base's document list until the upload is ingested (or failed). */
+export async function waitForKnowledgeDocumentReady(
+	request: APIRequestContext,
+	kbId: string,
+	documentId: string,
+): Promise<string> {
+	let status = "pending";
+	await expect
+		.poll(
+			async () => {
+				const response = await request.get(
+					`${API_URL}/knowledge-bases/${kbId}/documents?page_size=100`,
+				);
+				const items: Array<{ id: string; status: string }> =
+					(await response.json()).data.items ?? [];
+				status = items.find((d) => d.id === documentId)?.status ?? "pending";
+				return status;
+			},
+			{ timeout: 60_000, intervals: [500, 1_000] },
+		)
+		.toMatch(/^(ready|failed)$/);
+	return status;
+}
+
+/** Replaces the set of bases an agent searches (the "binding-first" rule: a
+ *  base is only reachable through an agent's own binding). */
+export async function setAgentKnowledgeBindings(
+	request: APIRequestContext,
+	projectId: string,
+	agentId: string,
+	kbIds: string[],
+): Promise<void> {
+	const response = await request.put(
+		`${API_URL}/projects/${projectId}/agents/${agentId}/kb-bindings`,
+		{ data: { kb_ids: kbIds } },
+	);
+	expect(response.ok()).toBeTruthy();
+}
+
+/** Sends the next message of an existing dialog (a turn on the same conversation). */
+export async function sendProjectConversationMessage(
+	request: APIRequestContext,
+	projectId: string,
+	conversationId: string,
+	message: string,
+): Promise<void> {
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/conversations/${conversationId}/messages`,
+		{ data: { message } },
+	);
+	expect(response.ok()).toBeTruthy();
+}
+
+export async function listConversationEvents(
+	request: APIRequestContext,
+	projectId: string,
+	conversationId: string,
+): Promise<ChatConversationEvent[]> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/conversations/${conversationId}/events?page_size=200`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items ?? [];
+}
+
+/** The reply a turn produced: every agent_message_chunk joined in order. */
+export function conversationReplyText(events: ChatConversationEvent[]): string {
+	return events
+		.filter((event) => event.event_type === "agent_message_chunk")
+		.map((event) => event.payload?.content?.text ?? "")
+		.join("");
+}
+
+export interface SeededConversationSummary {
+	id: string;
+	agent_id: string;
+	trigger_type: string;
+	status: string;
+	title?: string;
+}
+
+/** A project's conversations — what the "Runs" tab lists, automation-triggered
+ *  runs included (the "Dialogs" tab lists source_channel='chat' only). */
+export async function listProjectConversations(
+	request: APIRequestContext,
+	projectId: string,
+): Promise<SeededConversationSummary[]> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/conversations?page_size=100`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items ?? [];
+}
+
+export interface SeededProjectMember {
+	id: string;
+	member_type: string;
+	agent_id?: string;
+	agent_name?: string;
+	user_id?: string;
+}
+
+/** The project's members. Filtered to `member_type=agent`, this is where a
+ *  trigger_ai_agent action's target (member_id) comes from. */
+export async function listProjectMembers(
+	request: APIRequestContext,
+	projectId: string,
+	memberType?: "human" | "agent" | "service_account",
+): Promise<SeededProjectMember[]> {
+	const params = new URLSearchParams({ page_size: "100" });
+	if (memberType) params.set("member_type", memberType);
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/members?${params.toString()}`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items ?? [];
+}
+
+// ─── Skill catalog ───────────────────────────────────────────────────────────
+
+export interface SeededSkillPackage {
+	id: string;
+	name: string;
+	version: string;
+}
+
+/**
+ * Uploads a multi-file skill through the folder form: one "files" part per
+ * file, its name carrying the path inside the skill. The API treats those
+ * names as the skill's relative paths, so no zip container is needed.
+ */
+export async function uploadSkillPackage(
+	request: APIRequestContext,
+	files: { path: string; content: string }[],
+): Promise<SeededSkillPackage> {
+	// The form must be a real FormData to repeat the "files" field: the plain
+	// object form of `multipart` holds one part per key.
+	const form = new FormData();
+	for (const file of files) {
+		form.append(
+			"files",
+			new Blob([file.content], { type: "text/plain" }),
+			file.path,
+		);
+	}
+	const response = await request.post(`${API_URL}/skill-packages/upload`, {
+		multipart: form,
+	});
+	expect(response.ok()).toBeTruthy();
+	const pkg = (await response.json()).data;
+	return { id: pkg.id, name: pkg.name, version: pkg.version };
+}
+
+/**
+ * Deletes every catalog entry whose name starts with `prefix`. The catalog is
+ * workspace-wide, so a test that forgets this leaves rows every later run —
+ * and every other spec — sees. Attached entries are deleted with detach so
+ * that a failed assertion mid-test cannot make cleanup itself fail.
+ */
+export async function cleanupSkillPackagesByPrefix(
+	request: APIRequestContext,
+	prefix: string,
+): Promise<void> {
+	await authRequest(request);
+	const response = await request.get(`${API_URL}/skill-packages`);
+	if (!response.ok()) return;
+	const items: Array<{ id: string; name: string }> = (await response.json())
+		.data.items;
+	await Promise.all(
+		items
+			.filter((pkg) => pkg.name.startsWith(prefix))
+			.map((pkg) =>
+				request.delete(`${API_URL}/skill-packages/${pkg.id}?detach=true`),
+			),
+	);
+}
+
+/**
+ * The fixture repository the e2e stack serves through mock-git: the API's
+ * SKILL_IMPORT_ARCHIVE_MIRROR rewrites every archive request onto that service,
+ * so an import exercises the real host-allowlist/tar/root-strip path against
+ * apps/e2e/fixtures/skill-git instead of a public repository.
+ */
+export const SKILL_GIT_REPOSITORY_URL =
+	process.env.E2E_SKILL_GIT_REPOSITORY_URL ??
+	"https://github.com/Paca-AI/paca-e2e-skills";
+export const SKILL_GIT_REF = process.env.E2E_SKILL_GIT_REF ?? "v1.4.0";
+export const SKILL_GIT_PATH =
+	process.env.E2E_SKILL_GIT_PATH ?? "skills/release-notes";
+/** Every file the fixture skill carries below its root, paths included. */
+export const SKILL_GIT_FILES = [
+	"SKILL.md",
+	"scripts/render.py",
+	"templates/notes.md",
+];
+
+export interface SeededGitSkillPackage extends SeededSkillPackage {
+	source: string;
+	sourceUrl: string;
+	sourceRef: string;
+	sourcePath: string;
+	fileCount: number;
+	files: Array<{ path: string; size: number; mode: number }>;
+}
+
+/**
+ * Imports a skill from a Git repository through the same route the catalog's
+ * "From Git" dialog posts to — the dialog is only the form in front of it.
+ */
+export async function importSkillPackageFromGit(
+	request: APIRequestContext,
+	opts: {
+		repositoryUrl?: string;
+		path?: string;
+		ref?: string;
+	} = {},
+): Promise<SeededGitSkillPackage> {
+	const response = await request.post(`${API_URL}/skill-packages/import`, {
+		data: {
+			repository_url: opts.repositoryUrl ?? SKILL_GIT_REPOSITORY_URL,
+			path: opts.path ?? SKILL_GIT_PATH,
+			ref: opts.ref ?? SKILL_GIT_REF,
+		},
+	});
+	expect(response.ok()).toBeTruthy();
+	const pkg = (await response.json()).data;
+	return {
+		id: pkg.id,
+		name: pkg.name,
+		version: pkg.version,
+		source: pkg.source,
+		sourceUrl: pkg.source_url,
+		sourceRef: pkg.source_ref,
+		sourcePath: pkg.source_path,
+		fileCount: pkg.file_count,
+		files: pkg.files ?? [],
+	};
+}
+
+/** Attaches a catalog package to an agent — the call behind a catalog row's
+ *  connect switch. */
+export async function attachSkillPackage(
+	request: APIRequestContext,
+	projectId: string,
+	agentId: string,
+	packageId: string,
+): Promise<void> {
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/agents/${agentId}/skills`,
+		{ data: { package_id: packageId } },
+	);
+	expect(response.ok()).toBeTruthy();
+}
+
+export interface SeededAgentSkill {
+	id: string;
+	package_id?: string;
+	skill_name: string;
+	skill_source: string;
+	is_enabled: boolean;
+}
+
+export async function listAgentSkills(
+	request: APIRequestContext,
+	projectId: string,
+	agentId: string,
+): Promise<SeededAgentSkill[]> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/agents/${agentId}/skills`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items ?? [];
+}
+
+// ─── Automations ─────────────────────────────────────────────────────────────
+//
+// A graph: trigger node → action nodes, joined by edges, activated once. The
+// engine then records a run per firing and a step per visited node. Actions
+// that need no task (call_api, trigger_ai_agent) are the only ones a task-less
+// trigger like cron may reach.
+
+export interface SeededAutomationNode {
+	id: string;
+	kind: string;
+	type: string;
+	config?: Record<string, unknown>;
+}
+
+export async function createAutomation(
+	request: APIRequestContext,
+	projectId: string,
+	name: string,
+	description = "",
+): Promise<string> {
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/automations`,
+		{ data: { name, description } },
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.id as string;
+}
+
+export async function addAutomationNode(
+	request: APIRequestContext,
+	projectId: string,
+	automationId: string,
+	node: {
+		kind: string;
+		type: string;
+		config?: Record<string, unknown>;
+	},
+): Promise<SeededAutomationNode> {
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/automations/${automationId}/nodes`,
+		{
+			data: {
+				kind: node.kind,
+				type: node.type,
+				config: node.config ?? {},
+				pos_x: 0,
+				pos_y: 0,
+			},
+		},
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data;
+}
+
+export async function addAutomationEdge(
+	request: APIRequestContext,
+	projectId: string,
+	automationId: string,
+	sourceNodeId: string,
+	targetNodeId: string,
+	sourceHandle?: string,
+): Promise<void> {
+	const data: Record<string, unknown> = {
+		source_node_id: sourceNodeId,
+		target_node_id: targetNodeId,
+	};
+	if (sourceHandle !== undefined) data.source_handle = sourceHandle;
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/automations/${automationId}/edges`,
+		{ data },
+	);
+	expect(response.ok()).toBeTruthy();
+}
+
+/** Switches a graph on. Nothing fires before this call. */
+export async function activateAutomation(
+	request: APIRequestContext,
+	projectId: string,
+	automationId: string,
+): Promise<void> {
+	const response = await request.post(
+		`${API_URL}/projects/${projectId}/automations/${automationId}/activate`,
+	);
+	expect(response.ok()).toBeTruthy();
+}
+
+export interface SeededAutomationRun {
+	id: string;
+	status: string;
+	trigger_node_id: string;
+	task_id?: string | null;
+	started_at: string;
+	finished_at?: string | null;
+}
+
+export async function listAutomationRuns(
+	request: APIRequestContext,
+	projectId: string,
+	automationId: string,
+): Promise<SeededAutomationRun[]> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/automations/${automationId}/runs`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items ?? [];
+}
+
+export interface SeededAutomationRunStep {
+	id: string;
+	run_id: string;
+	node_id: string;
+	status: string;
+	output_snapshot?: unknown;
+	error?: string;
+	executed_at: string;
+}
+
+export async function listAutomationRunSteps(
+	request: APIRequestContext,
+	projectId: string,
+	automationId: string,
+	runId: string,
+): Promise<SeededAutomationRunStep[]> {
+	const response = await request.get(
+		`${API_URL}/projects/${projectId}/automations/${automationId}/runs/${runId}/steps`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items ?? [];
 }

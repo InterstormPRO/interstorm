@@ -396,6 +396,25 @@ export const EVENT_RULES: EventRule[] = [
 		},
 	},
 	{
+		// Meeting state is project-wide. Recording, transcription and protocol
+		// changes can also add or update artifacts on the source task.
+		name: "meeting",
+		matches: startsWith("meeting."),
+		handle: (ctx, event) => {
+			void ctx.queryClient.invalidateQueries({
+				queryKey: ["projects", ctx.projectId, "meetings"],
+			});
+			if (
+				event.type.startsWith("meeting.recording.") ||
+				event.type.startsWith("meeting.transcript.") ||
+				event.type.startsWith("meeting.protocol.")
+			) {
+				invalidateTaskViews(ctx);
+			}
+			return true;
+		},
+	},
+	{
 		// The Local Bridge panel's connected/disconnected badge. The payload
 		// already carries the new state, so it is written straight into the
 		// cache rather than refetched.

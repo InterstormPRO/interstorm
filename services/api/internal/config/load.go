@@ -195,6 +195,19 @@ func Load() (*Config, error) {
 		}
 	}
 
+	officePreviewTimeout, err := parseDuration(env("OFFICE_PREVIEW_TIMEOUT", "60s"))
+	if err != nil || officePreviewTimeout <= 0 {
+		return nil, fmt.Errorf("config: OFFICE_PREVIEW_TIMEOUT must be a positive duration")
+	}
+	officePreviewMaxBytes, err := parseByteSize(env("OFFICE_PREVIEW_MAX_BYTES", "25MiB"))
+	if err != nil || officePreviewMaxBytes <= 0 {
+		return nil, fmt.Errorf("config: OFFICE_PREVIEW_MAX_BYTES must be a positive byte size")
+	}
+	officePreviewConcurrency, err := strconv.Atoi(env("OFFICE_PREVIEW_CONCURRENCY", "2"))
+	if err != nil || officePreviewConcurrency < 1 || officePreviewConcurrency > 8 {
+		return nil, fmt.Errorf("config: OFFICE_PREVIEW_CONCURRENCY must be between 1 and 8")
+	}
+
 	adminUser, err := requireEnv("ADMIN_USERNAME")
 	if err != nil {
 		errs = append(errs, err)
@@ -294,6 +307,12 @@ func Load() (*Config, error) {
 			UseSSL:          storageUseSSL,
 		},
 		Meetings: meetings,
+		OfficePreview: OfficePreviewConfig{
+			Binary:      env("OFFICE_PREVIEW_BIN", "soffice"),
+			Timeout:     officePreviewTimeout,
+			MaxBytes:    officePreviewMaxBytes,
+			Concurrency: officePreviewConcurrency,
+		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).

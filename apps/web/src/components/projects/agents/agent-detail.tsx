@@ -28,7 +28,6 @@ import {
 import { AvatarUpload } from "@/components/shared/avatar-upload";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
 	DialogContent,
@@ -114,12 +113,14 @@ import { formatDate } from "@/lib/format-date";
 import { notifyError } from "@/lib/notify";
 import { agentAvatar } from "@/lib/provider-logos";
 import { splitShellCommand } from "@/lib/shell-command";
+import { skillPackageErrorKey } from "@/lib/skill-package-error";
 import { AgentGitTab } from "./AgentGitTab";
 import { AcpBridgeSetup } from "./acp-bridge-setup";
 import { AcpModelEffortFields } from "./acp-model-effort-fields";
 import { AgentActivityTab } from "./agent-activity-tab";
 import { AgentGlobalRoleTab } from "./agent-global-role-tab";
 import { KnowledgeTab } from "./agent-knowledge-tab";
+import { SkillCatalog } from "./skill-catalog";
 
 // Shared between the project agent detail page
 // (routes/.../projects/$projectId/agents/$agentId/index.tsx) and the global
@@ -207,6 +208,13 @@ function OverviewTab({
 	// the field; the server-side column defaults to true, so treat it that way.
 	const [selfVerifyEnabled, setSelfVerifyEnabled] = useState(
 		agent.self_verify_enabled ?? true,
+	);
+	// Chat agents only — whether every turn searches the agent's bound knowledge
+	// bases first (agents.rag_mode, see chat-agent.md's "Knowledge bases"). A
+	// response from an older API may omit the field; the column defaults to
+	// "off", so treat a missing value as off.
+	const [knowledgeAnswer, setKnowledgeAnswer] = useState(
+		agent.rag_mode === "auto",
 	);
 	// Older APIs predate docker_in_sandbox and always allowed it, so only an
 	// explicit false hides the toggle.
@@ -326,11 +334,13 @@ function OverviewTab({
 					systemPrompt !== agent.system_prompt ||
 					(isChatAgent &&
 						selfVerifyEnabled !== (agent.self_verify_enabled ?? true)) ||
-					committerName !== agent.git_committer_name ||
-					committerEmail !== agent.git_committer_email ||
-					dockerEnabled !== agent.docker_enabled ||
-					defaultEnvironmentId !== (agent.default_environment_id ?? "") ||
-					defaultFolderId !== (agent.default_folder_id ?? ""));
+					(isChatAgent && knowledgeAnswer !== (agent.rag_mode === "auto")) ||
+					(!isChatAgent &&
+						(committerName !== agent.git_committer_name ||
+							committerEmail !== agent.git_committer_email ||
+							dockerEnabled !== agent.docker_enabled ||
+							defaultEnvironmentId !== (agent.default_environment_id ?? "") ||
+							defaultFolderId !== (agent.default_folder_id ?? ""))));
 
 	const saveMutation = useMutation({
 		meta: { success: "updated", subject: "agentSettings" },
@@ -366,18 +376,29 @@ function OverviewTab({
 								...(llmApiKey ? { llm_api_key: llmApiKey } : {}),
 								llm_base_url: llmBaseUrl,
 								system_prompt: systemPrompt,
-								git_committer_name: committerName.trim(),
-								git_committer_email: committerEmail.trim(),
-								docker_enabled: dockerEnabled,
+								// A chat agent has no sandbox and no git identity of its own, so
+								// the server rejects those fields for it
+								// (agentdom.ChatAgentForbiddenFields) — send only its own
+								// switches.
 								...(isChatAgent
-									? { self_verify_enabled: selfVerifyEnabled }
-									: {}),
-								...(projectId
 									? {
-											default_environment_id: defaultEnvironmentId || null,
-											default_folder_id: defaultFolderId || null,
+											self_verify_enabled: selfVerifyEnabled,
+											rag_mode: knowledgeAnswer
+												? ("auto" as const)
+												: ("off" as const),
 										}
-									: {}),
+									: {
+											git_committer_name: committerName.trim(),
+											git_committer_email: committerEmail.trim(),
+											docker_enabled: dockerEnabled,
+											...(projectId
+												? {
+														default_environment_id:
+															defaultEnvironmentId || null,
+														default_folder_id: defaultFolderId || null,
+													}
+												: {}),
+										}),
 							}),
 			};
 			return projectId
@@ -589,8 +610,30 @@ function OverviewTab({
 								</p>
 							</div>
 							<Switch
+								aria-label={t("agents.detail.overview.selfVerifyLabel")}
 								checked={selfVerifyEnabled}
 								onCheckedChange={setSelfVerifyEnabled}
+								disabled={!canWrite}
+							/>
+						</div>
+					)}
+					{/* The search happens before the model is called and only over the
+					    bases bound on the Knowledge tab, so an unbound agent can leave
+					    this on without paying for a search (see rag_mode's migration). */}
+					{isChatAgent && (
+						<div className="flex items-center justify-between gap-3 mt-4">
+							<div>
+								<p className="text-sm font-medium">
+									{t("agents.detail.overview.knowledgeAnswerLabel")}
+								</p>
+								<p className="text-xs text-muted-foreground">
+									{t("agents.detail.overview.knowledgeAnswerHint")}
+								</p>
+							</div>
+							<Switch
+								aria-label={t("agents.detail.overview.knowledgeAnswerLabel")}
+								checked={knowledgeAnswer}
+								onCheckedChange={setKnowledgeAnswer}
 								disabled={!canWrite}
 							/>
 						</div>
@@ -785,9 +828,9 @@ function OverviewTab({
 				</>
 			)}
 
-			{/* System prompt and git committer identity are LLM-only — an ACP
-			    or provider_cli agent's underlying CLI owns its own prompt and
-			    git identity. */}
+			{/* System prompt is LLM-only in its original sense (an ACP or
+			    provider_cli agent's underlying CLI owns its own prompt), but a chat
+			    agent does take one; the git identity below does not apply to it. */}
 			{!isAcp && !isProviderCli && (
 				<>
 					<div className="space-y-1.5">
@@ -801,45 +844,54 @@ function OverviewTab({
 						/>
 					</div>
 
-					<Separator />
+					{!isChatAgent && (
+						<>
+							<Separator />
 
-					<div>
-						<p className="text-sm font-medium mb-1">
-							{t("agents.detail.overview.gitCommitterIdentity")}
-						</p>
-						<p className="text-xs text-muted-foreground mb-3">
-							{t("agents.detail.overview.gitCommitterHint")}
-						</p>
-						<div className="grid grid-cols-2 gap-3">
-							<div className="space-y-1.5">
-								<Label>{t("agents.detail.overview.committerNameLabel")}</Label>
-								<Input
-									value={committerName}
-									onChange={(e) => setCommitterName(e.target.value)}
-									disabled={!canWrite}
-									placeholder="paca-agent"
-								/>
+							<div>
+								<p className="text-sm font-medium mb-1">
+									{t("agents.detail.overview.gitCommitterIdentity")}
+								</p>
+								<p className="text-xs text-muted-foreground mb-3">
+									{t("agents.detail.overview.gitCommitterHint")}
+								</p>
+								<div className="grid grid-cols-2 gap-3">
+									<div className="space-y-1.5">
+										<Label>
+											{t("agents.detail.overview.committerNameLabel")}
+										</Label>
+										<Input
+											value={committerName}
+											onChange={(e) => setCommitterName(e.target.value)}
+											disabled={!canWrite}
+											placeholder="paca-agent"
+										/>
+									</div>
+									<div className="space-y-1.5">
+										<Label>
+											{t("agents.detail.overview.committerEmailLabel")}
+										</Label>
+										<Input
+											type="email"
+											value={committerEmail}
+											onChange={(e) => setCommitterEmail(e.target.value)}
+											disabled={!canWrite}
+											placeholder="paca-agent@users.noreply.github.com"
+										/>
+									</div>
+								</div>
 							</div>
-							<div className="space-y-1.5">
-								<Label>{t("agents.detail.overview.committerEmailLabel")}</Label>
-								<Input
-									type="email"
-									value={committerEmail}
-									onChange={(e) => setCommitterEmail(e.target.value)}
-									disabled={!canWrite}
-									placeholder="paca-agent@users.noreply.github.com"
-								/>
-							</div>
-						</div>
-					</div>
+						</>
+					)}
 				</>
 			)}
 
-			{/* Environment section applies to both llm (optional default) and
-			    provider_cli (mandatory — see canSave's isProviderCli branch)
-			    agents; an ACP agent's sandboxing is owned entirely by the
-			    user's own local ACP client, so it's excluded here too. */}
-			{!isAcp && (
+			{/* Environment section applies to llm (optional default) and
+			    provider_cli (mandatory — see canSave's isProviderCli branch) agents.
+			    An ACP agent's sandboxing is owned entirely by the user's own local
+			    ACP client, and a chat agent has no sandbox at all (the server rejects
+			    these fields for it), so both are excluded here. */}
+			{!isAcp && !isChatAgent && (
 				<>
 					<Separator />
 
@@ -1371,6 +1423,7 @@ function MCPServersTab({
 							</div>
 							<div className="flex items-center gap-2 shrink-0">
 								<Switch
+									aria-label={s.server_name}
 									checked={s.is_enabled}
 									onCheckedChange={() => canWrite && toggleMutation.mutate(s)}
 									disabled={!canWrite || toggleMutation.isPending}
@@ -1576,41 +1629,6 @@ function AddSkillDialog({
 	);
 }
 
-// skillImportErrorKey maps a catalog import failure to the i18n key that
-// explains it. The API returns a stable code per cause (see api-error.ts), so
-// a user who picked the wrong folder is told exactly what to fix instead of
-// a generic "failed". The union return type keeps the key typed for t().
-type SkillImportErrorKey =
-	| "manifestMissing"
-	| "manifestInvalid"
-	| "tooLarge"
-	| "empty"
-	| "unsupported"
-	| "fetchFailed"
-	| "nameReserved"
-	| "failed";
-
-function skillImportErrorKey(error: unknown): SkillImportErrorKey {
-	switch (getApiErrorCode(error)) {
-		case ApiErrorCode.SkillPackageManifestMissing:
-			return "manifestMissing";
-		case ApiErrorCode.SkillPackageManifestInvalid:
-			return "manifestInvalid";
-		case ApiErrorCode.SkillPackageTooLarge:
-			return "tooLarge";
-		case ApiErrorCode.SkillPackageEmpty:
-			return "empty";
-		case ApiErrorCode.SkillPackageSourceUnsupported:
-			return "unsupported";
-		case ApiErrorCode.SkillPackageFetchFailed:
-			return "fetchFailed";
-		case ApiErrorCode.SkillPackageNameReserved:
-			return "nameReserved";
-		default:
-			return "failed";
-	}
-}
-
 // SkillCatalogUploadDialog imports a multi-file skill into the workspace
 // catalog from either a .zip or a picked directory. Both go to the same
 // endpoint: the zip as "file", the directory as one "files" part per file
@@ -1726,7 +1744,7 @@ function SkillCatalogUploadDialog({
 					{uploadMutation.isError && (
 						<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
 							{t(
-								`agents.detail.skills.importErrors.${skillImportErrorKey(uploadMutation.error)}`,
+								`agents.detail.skills.importErrors.${skillPackageErrorKey(uploadMutation.error)}`,
 							)}
 						</p>
 					)}
@@ -1827,7 +1845,7 @@ function SkillCatalogGitDialog({
 					{importMutation.isError && (
 						<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
 							{t(
-								`agents.detail.skills.importErrors.${skillImportErrorKey(importMutation.error)}`,
+								`agents.detail.skills.importErrors.${skillPackageErrorKey(importMutation.error)}`,
 							)}
 						</p>
 					)}
@@ -2010,6 +2028,7 @@ function SkillsTab({
 							</div>
 							<div className="flex items-center gap-2 shrink-0">
 								<Switch
+									aria-label={s.skill_name}
 									checked={s.is_enabled}
 									onCheckedChange={() => canWrite && toggleMutation.mutate(s)}
 									disabled={!canWrite || toggleMutation.isPending}
@@ -2032,71 +2051,17 @@ function SkillsTab({
 			)}
 
 			{/* Workspace skill catalog — multi-file skills (scripts, templates,
-			    assets) attach and detach by checkbox, the same way any other
-			    skill's toggle works. */}
-			<div className="space-y-2">
-				<div>
-					<p className="text-sm font-medium">
-						{t("agents.detail.skills.catalog.title")}
-					</p>
-					<p className="text-xs text-muted-foreground">
-						{t("agents.detail.skills.catalog.description")}
-					</p>
-				</div>
-				{packages.length === 0 ? (
-					<p className="text-xs text-muted-foreground py-2">
-						{t("agents.detail.skills.catalog.empty")}
-					</p>
-				) : (
-					packages.map((pkg) => {
-						const attached = attachedByPackage.get(pkg.id);
-						return (
-							<label
-								key={pkg.id}
-								className="flex items-start gap-3 rounded-lg border border-border/60 bg-card px-4 py-3 cursor-pointer"
-							>
-								<Checkbox
-									checked={Boolean(attached)}
-									className="mt-0.5"
-									disabled={!canWrite || catalogMutation.isPending}
-									onCheckedChange={() =>
-										canWrite && catalogMutation.mutate(pkg)
-									}
-								/>
-								<div className="min-w-0 flex-1 space-y-1">
-									<div className="flex flex-wrap items-center gap-2">
-										<span className="text-sm font-medium truncate">
-											{pkg.name}
-										</span>
-										<Badge variant="secondary" className="text-[10px]">
-											v{pkg.version}
-										</Badge>
-										<Badge variant="outline" className="text-[10px]">
-											{t(`agents.detail.skills.catalog.source.${pkg.source}`)}
-										</Badge>
-									</div>
-									{pkg.description && (
-										<p className="text-xs text-muted-foreground line-clamp-2">
-											{pkg.description}
-										</p>
-									)}
-									<p className="text-[11px] text-muted-foreground/80">
-										{t("agents.detail.skills.catalog.meta", {
-											count: pkg.file_count,
-											date: formatDate(pkg.updated_at),
-										})}
-									</p>
-									{agentType === "chat" && pkg.file_count > 1 && (
-										<p className="text-[11px] text-amber-600 dark:text-amber-500">
-											{t("agents.detail.skills.catalog.chatLimit")}
-										</p>
-									)}
-								</div>
-							</label>
-						);
-					})
-				)}
-			</div>
+			    assets) attach and detach by checkbox, preview their files, refresh
+			    from Git and delete with a confirmation. */}
+			<SkillCatalog
+				packages={packages}
+				attachedByPackage={attachedByPackage}
+				agentType={agentType}
+				canWrite={canWrite}
+				onToggle={catalogMutation.mutate}
+				togglePending={catalogMutation.isPending}
+				onChanged={() => qc.invalidateQueries({ queryKey: skillsKey })}
+			/>
 
 			{systemSkills.length > 0 && (
 				<div className="space-y-2">

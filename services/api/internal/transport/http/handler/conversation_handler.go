@@ -16,6 +16,7 @@ import (
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/Paca-AI/api/internal/service/preview"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
@@ -74,6 +75,16 @@ type ConversationHandler struct {
 	memberRepo    projectdom.MemberRepository
 	listScoper    ListScoper
 	attachmentSvc attachmentdom.Service
+	previewSvc    *preview.Service
+}
+
+// WithPreviewService attaches the Office-document PDF renderer behind
+// ?preview=pdf on the conversation attachment content endpoint. Optional: a
+// nil service answers "preview unavailable" and the client falls back to a
+// download.
+func (h *ConversationHandler) WithPreviewService(svc *preview.Service) *ConversationHandler {
+	h.previewSvc = svc
+	return h
 }
 
 // WithAttachmentService attaches the attachment service backing conversation

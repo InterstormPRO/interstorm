@@ -1,0 +1,236 @@
+{
+	"page": {
+		"title": "회의",
+		"subtitle": "프로젝트 팀과 만나고 회의록을 작업과 함께 보관하세요.",
+		"create": "회의 만들기",
+		"duration": "{{minutes}}분",
+		"noPermission": "프로젝트 회의를 볼 권한이 없습니다",
+		"noPermissionHint": "프로젝트 관리자에게 접근 권한을 요청하세요.",
+		"disabled": "이 서버에서는 회의가 활성화되지 않았습니다",
+		"disabledHint": "관리자가 서버 설정에서 회의를 활성화할 수 있습니다.",
+		"loadFailed": "회의를 불러오지 못했습니다. 다시 시도하세요."
+	},
+	"filters": {
+		"upcoming": "예정",
+		"live": "진행 중",
+		"past": "지난 회의",
+		"cancelled": "취소됨"
+	},
+	"empty": {
+		"upcoming": "예정된 회의가 없습니다",
+		"live": "현재 진행 중인 회의가 없습니다",
+		"past": "지난 회의가 아직 없습니다",
+		"cancelled": "취소된 회의가 없습니다"
+	},
+	"common": {
+		"cancel": "취소",
+		"close": "닫기",
+		"retry": "다시 시도",
+		"loadMore": "더 불러오기"
+	},
+	"fields": {
+		"title": "제목",
+		"titlePlaceholder": "회의 주제를 입력하세요",
+		"description": "설명",
+		"descriptionPlaceholder": "참가자를 위한 배경을 추가하세요",
+		"scheduledAt": "날짜 및 시간",
+		"durationMinutes": "길이(분)"
+	},
+	"meetings": {
+		"create": {
+			"title": "회의 만들기",
+			"description": "즉시 회의를 시작하거나 나중을 위해 예약하세요.",
+			"fromTask": "작업 “{{title}}”에서 회의를 만듭니다. 회의록은 이 작업에 자동으로 첨부됩니다.",
+			"schedule": "나중으로 예약",
+			"scheduleHint": "끄면 즉시 회의가 만들어집니다",
+			"submit": "만들기",
+			"failed": "회의를 만들지 못했습니다. 다시 시도하세요."
+		}
+	},
+	"status": {
+		"meeting": {
+			"scheduled": "예정됨",
+			"live": "진행 중",
+			"ended": "종료됨",
+			"cancelled": "취소됨"
+		},
+		"recording": {
+			"idle": "녹음 안 함",
+			"starting": "녹음 시작 중",
+			"recording": "녹음 중",
+			"processing": "오디오 처리 중",
+			"ready": "녹음 준비 완료",
+			"failed": "녹음 실패",
+			"expired": "오디오 보관 기간 만료"
+		},
+		"transcription": {
+			"pending": "전사 대기 중",
+			"processing": "전사 중",
+			"ready": "전사 준비 완료",
+			"failed": "전사 실패"
+		}
+	},
+	"detail": {
+		"notFound": "회의를 찾을 수 없습니다",
+		"join": "회의 참가",
+		"edit": "편집",
+		"save": "변경 사항 저장",
+		"about": "회의 정보",
+		"noDescription": "설명이 없습니다.",
+		"sourceTask": "원본 작업",
+		"updateFailed": "회의를 수정하지 못했습니다. 다시 시도하세요.",
+		"cancelFailed": "회의를 취소하지 못했습니다. 다시 시도하세요.",
+		"deleteFailed": "회의를 삭제하지 못했습니다. 다시 시도하세요.",
+		"endFailed": "회의를 종료하지 못했습니다. 다시 시도하세요.",
+		"recordingFailed": "녹음 상태를 변경하지 못했습니다. 다시 시도하세요.",
+		"retryFailed": "전사를 다시 시도하지 못했습니다. 다시 시도하세요.",
+		"downloadFailed": "다운로드를 준비하지 못했습니다. 다시 시도하세요.",
+		"recording": "오디오 녹음",
+		"consentHint": "현재 참가자 모두가 명시적으로 동의한 후에만 녹음이 시작됩니다.",
+		"startRecording": "녹음 시작",
+		"stopRecording": "녹음 중지",
+		"downloadAudio": "오디오 다운로드",
+		"retryTranscription": "전사 다시 시도",
+		"attachmentFailed": "회의록을 작업에 첨부하지 못했습니다. 자동으로 다시 시도합니다.",
+		"transcriptionFailed": "전사에 실패했습니다. 오디오는 보관되며 다시 시도할 수 있습니다.",
+		"end": "회의 종료",
+		"cancel": "회의 취소",
+		"cancelConfirm": "이 회의를 취소할까요? 참가자가 더 이상 참가할 수 없습니다.",
+		"delete": "회의 삭제",
+		"deleteConfirm": "이 회의와 회의록을 삭제할까요? 첨부된 작업 파일은 명시적인 조치 없이 삭제되지 않습니다."
+	},
+	"participants": {
+		"title": "참가자",
+		"guest": "게스트",
+		"empty": "아직 참가자가 없습니다"
+	},
+	"invites": {
+		"title": "초대",
+		"description": "프로젝트 멤버를 초대하거나 외부 게스트용 보호 링크를 만드세요.",
+		"kind": "초대 유형",
+		"member": "프로젝트 멤버",
+		"guest": "외부 게스트",
+		"guestLink": "공유 링크",
+		"guestLinkHint": "이 링크를 아는 사람은 연결 한도가 소진될 때까지 참여할 수 있습니다.",
+		"label": "링크 이름(선택)",
+		"labelPlaceholder": "예: 외주 업체용",
+		"maxUses": "연결 한도",
+		"selectMember": "프로젝트 멤버 선택",
+		"searchMembers": "멤버 검색",
+		"guestName": "게스트 이름",
+		"guestEmail": "게스트 이메일(선택)",
+		"guestEmailHint": "name@example.com",
+		"noEmail": "이메일은 자동으로 전송되지 않습니다. 보호 링크를 복사해서 직접 보내세요.",
+		"guestLinkReady": "게스트용 보호 링크가 준비되었습니다. 한 번만 표시됩니다.",
+		"sharedLinkReady": "이 링크를 공유하세요. 최대 {{uses}}개의 연결을 받을 수 있습니다.",
+		"sharedLinkFallback": "공유 링크",
+		"usage": "{{max}}개 중 {{used}}개 연결 사용",
+		"copyLink": "게스트 링크 복사",
+		"copied": "복사됨",
+		"linkShownOnce": "링크를 안전하게 보관하세요. 서버에는 해시만 저장됩니다.",
+		"create": "초대 만들기",
+		"createFailed": "초대를 만들지 못했습니다. 다시 시도하세요.",
+		"respondFailed": "초대에 응답하지 못했습니다. 다시 시도하세요.",
+		"revokeFailed": "초대를 철회하지 못했습니다. 다시 시도하세요.",
+		"accept": "수락",
+		"decline": "거절",
+		"revoke": "철회",
+		"empty": "아직 초대가 없습니다",
+		"status": {
+			"invited": "초대됨",
+			"accepted": "수락됨",
+			"declined": "거절됨",
+			"revoked": "철회됨"
+		}
+	},
+	"protocol": {
+		"title": "전사 및 회의록",
+		"download": "회의록 다운로드",
+		"save": "회의록 저장",
+		"saveFailed": "회의록을 저장하지 못했습니다. 다시 시도하세요.",
+		"downloadFailed": "회의록을 다운로드하지 못했습니다. 다시 시도하세요.",
+		"tab": "회의록",
+		"edit": "편집",
+		"preview": "미리보기",
+		"markdownHint": "Markdown 회의록을 편집하세요. 저장하면 첨부된 작업 댓글과 파일도 업데이트됩니다.",
+		"markdown": "Markdown 회의록",
+		"loadFailed": "회의록을 불러오지 못했습니다."
+	},
+	"transcript": {
+		"tab": "전사",
+		"loadFailed": "아직 전사 내용을 사용할 수 없습니다."
+	},
+	"attachments": {
+		"title": "작업 첨부 파일",
+		"add": "작업에 첨부",
+		"empty": "회의록이 아직 작업에 첨부되지 않았습니다.",
+		"task": "작업 {{id}}",
+		"description": "회의록을 이 프로젝트의 다른 작업에 첨부하세요. 기존 첨부 파일은 중복되지 않습니다.",
+		"searchTasks": "작업 검색",
+		"noTasks": "일치하는 작업이 없습니다",
+		"alreadyAttached": "이미 첨부됨",
+		"attach": "회의록 첨부",
+		"withAudio": "오디오도 첨부",
+		"withAudioHint": "오디오는 선택 사항이며 보관 기간 정책이 적용됩니다.",
+		"failed": "회의록을 첨부하지 못했습니다. 다시 시도하세요."
+	},
+	"join": {
+		"title": "참가할 준비가 되셨나요?",
+		"description": "회의에 들어가기 전에 카메라와 마이크를 확인하세요.",
+		"guestDescription": "게스트로 참가합니다. 프로젝트나 작업에 대한 접근 권한은 부여되지 않습니다.",
+		"displayName": "표시 이름",
+		"displayNamePlaceholder": "다른 참가자에게 보일 이름을 입력하세요",
+		"previewStart": "미리보기 활성화",
+		"previewRestart": "미리보기 다시 시작",
+		"previewUnavailable": "카메라와 마이크 미리보기를 사용할 수 없습니다.",
+		"mutePreview": "미리보기 마이크 음소거",
+		"unmutePreview": "미리보기 마이크 음소거 해제",
+		"cameraOffPreview": "미리보기 카메라 끄기",
+		"cameraOnPreview": "미리보기 카메라 켜기",
+		"consent": "오디오 녹음에 동의합니다",
+		"consentHint": "회의를 나가면 동의를 철회할 수 있습니다. 녹음은 주최자가 수동으로 시작합니다.",
+		"consentRequiredHint": "녹음 중입니다. 회의실 토큰을 받으려면 동의해야 합니다.",
+		"consentRequired": "녹음 중에는 참가하려면 동의가 필요합니다.",
+		"submit": "참가",
+		"failed": "회의에 참가하지 못했습니다. 다시 시도하세요."
+	},
+	"room": {
+		"title": "회의실",
+		"back": "회의 세부 정보로 돌아가기",
+		"recording": "오디오 녹음 진행 중",
+		"leave": "회의 나가기",
+		"mediaError": "카메라, 마이크 또는 연결 오류가 발생했습니다.",
+		"dismissError": "닫기",
+		"connection": {
+			"disconnected": "연결 끊김",
+			"connecting": "연결 중",
+			"connected": "연결됨",
+			"reconnecting": "다시 연결 중"
+		}
+	},
+	"guest": {
+		"badge": "게스트 회의",
+		"hello": "안녕하세요 {{name}}님",
+		"organizer": "주최자: {{name}}",
+		"isolation": "이 개인 링크는 이 회의에만 접근을 허용합니다. 프로젝트, 작업, 전사 내용 또는 회의록에 대한 접근 권한은 부여되지 않습니다.",
+		"isolationShared": "이 공유 링크는 이 회의에만 접근을 허용합니다. 프로젝트, 작업, 전사 내용 또는 회의록에 대한 접근 권한은 부여되지 않습니다.",
+		"invalidTitle": "유효하지 않은 초대입니다",
+		"invalidDescription": "링크가 잘못되었거나 회의를 더 이상 사용할 수 없습니다.",
+		"expired": "초대가 만료되었습니다.",
+		"unavailable": "이 초대는 더 이상 사용할 수 없습니다.",
+		"sharedTitle": "공유 초대 링크",
+		"sharedHint": "이 링크에 남은 연결은 {{uses}}개입니다. 참가자에게 이름이 표시됩니다.",
+		"limitReached": "이 링크의 연결 한도를 모두 사용했습니다. 주최자에게 새 링크를 요청하세요.",
+		"notStarted": "이 회의는 아직 시작되지 않았습니다",
+		"notStartedHint": "{{time}}에 예정되어 있습니다. 지금 참여해 주최자를 기다릴 수 있습니다.",
+		"ended": "이 회의는 이미 종료되었습니다.",
+		"cancelled": "이 회의는 주최자가 취소했습니다.",
+		"revoked": "주최자가 이 링크를 취소했습니다.",
+		"declined": "이 초대는 거절되었습니다."
+	},
+	"task": {
+		"create": "회의 만들기",
+		"title": "관련 회의",
+		"protocolReady": "회의록 준비 완료"
+	}
+}

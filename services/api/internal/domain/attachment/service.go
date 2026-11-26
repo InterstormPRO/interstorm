@@ -87,6 +87,17 @@ type Service interface {
 	// rather than a presigned URL (which a private object store would not let a
 	// browser reach).
 	ReadConversationAttachment(ctx context.Context, conversationID, attachmentID uuid.UUID) (data []byte, fileName, contentType string, err error)
+
+	// AttachConversationAttachmentToTask links an artifact of a conversation
+	// to a task by reusing its files row — conversation_attachments and
+	// task_attachments then point at one stored object, nothing is copied.
+	// Idempotent: a file already on the task returns the existing attachment.
+	// Verifies taskID belongs to projectID, that the attachment belongs to
+	// conversationID, and that the file really is a conversation artifact
+	// (storage key under conversations/) — this is not a general "link any
+	// file by id" operation. Callers are responsible for authorizing the
+	// caller against the conversation itself.
+	AttachConversationAttachmentToTask(ctx context.Context, projectID, taskID, actorID, conversationID, attachmentID uuid.UUID) (*TaskAttachment, error)
 }
 
 // UploadSession is returned by InitiateUpload and carries everything the

@@ -32,6 +32,15 @@ case "$1" in
       up)
         "$REAL_DOCKER" compose --env-file .env config --format json > "$COMPOSE_CONFIG"
         ;;
+      exec)
+        shift
+        [[ "${1:-}" != "-T" ]] || shift
+        case "${*: -1}" in
+          *pg_roles*) printf '2\n' ;;
+          SELECT*) printf '0.8.0\n' ;;
+        esac
+        ;;
+      run) exit 0 ;;
       *) echo "unexpected compose operation: $1" >&2; exit 1 ;;
     esac
     ;;
@@ -51,6 +60,15 @@ case "$1" in
       version|pull|up) exit 0 ;;
       ps) printf '%s\n' web postgres valkey ;;
       images) exit 0 ;;
+      exec)
+        shift
+        [[ "${1:-}" != "-T" ]] || shift
+        case "${*: -1}" in
+          *pg_roles*) printf '2\n' ;;
+          SELECT*) printf '0.8.0\n' ;;
+        esac
+        ;;
+      run) exit 0 ;;
       *) echo "unexpected compose operation: $1" >&2; exit 1 ;;
     esac
     ;;
@@ -73,6 +91,8 @@ printf '%s\n' "$url" >> "$CURL_CALLS"
 case "$url" in
   */docker-compose.yml|*/deploy/docker-compose.prod.yml) cp "$PACA_SOURCE/deploy/docker-compose.prod.yml" "$dest" ;;
   */Caddyfile) cp "$PACA_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
+  */livekit.yaml|*/deploy/livekit/livekit.yaml) cp "$PACA_SOURCE/deploy/livekit/livekit.yaml" "$dest" ;;
+  */init-kb-db.sh|*/deploy/kb/init-kb-db.sh) cp "$PACA_SOURCE/deploy/kb/init-kb-db.sh" "$dest" ;;
   *) echo "unexpected download" >&2; exit 1 ;;
 esac
 """
@@ -399,6 +419,8 @@ class DownloadSourceTests(unittest.TestCase):
             [
                 "https://github.com/Paca-AI/paca/releases/latest/download/docker-compose.yml",
                 "https://github.com/Paca-AI/paca/releases/latest/download/Caddyfile",
+                "https://github.com/Paca-AI/paca/releases/latest/download/livekit.yaml",
+                "https://github.com/Paca-AI/paca/releases/latest/download/init-kb-db.sh",
             ],
         )
         self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:latest")
@@ -418,6 +440,8 @@ class DownloadSourceTests(unittest.TestCase):
             [
                 "https://github.com/Example-Fork/paca/releases/download/v1.2.3/docker-compose.yml",
                 "https://github.com/Example-Fork/paca/releases/download/v1.2.3/Caddyfile",
+                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/livekit.yaml",
+                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/init-kb-db.sh",
             ],
         )
         self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:1.2.3")
@@ -435,6 +459,8 @@ class DownloadSourceTests(unittest.TestCase):
             [
                 "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/docker-compose.prod.yml",
                 "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/caddy/Caddyfile",
+                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/livekit/livekit.yaml",
+                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/kb/init-kb-db.sh",
             ],
         )
         self.assertEqual(
@@ -463,6 +489,7 @@ class DownloadSourceTests(unittest.TestCase):
             [
                 "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/docker-compose.prod.yml",
                 "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/caddy/Caddyfile",
+                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/kb/init-kb-db.sh",
             ],
         )
 
@@ -480,6 +507,7 @@ class DownloadSourceTests(unittest.TestCase):
             [
                 "https://github.com/ChupaUps/paca/releases/download/v2.0.0/docker-compose.yml",
                 "https://github.com/ChupaUps/paca/releases/download/v2.0.0/Caddyfile",
+                "https://github.com/ChupaUps/paca/releases/download/v2.0.0/init-kb-db.sh",
             ],
         )
         self.assertEqual(

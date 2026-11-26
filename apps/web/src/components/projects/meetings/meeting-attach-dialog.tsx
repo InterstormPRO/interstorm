@@ -1,4 +1,8 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+	useInfiniteQuery,
+	useMutation,
+	useQueryClient,
+} from "@tanstack/react-query";
 import { FileText, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -18,12 +22,15 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { useTaskPickerSearch } from "@/hooks/use-task-picker-search";
 import {
+	type Task,
+	tasksPickerInfiniteQueryOptions,
+} from "@/lib/interaction-api";
+import {
 	attachProtocolToTask,
 	type Meeting,
 	type MeetingProtocolAttachment,
 	meetingQueryKeys,
 } from "@/lib/meeting-api";
-import { tasksPickerInfiniteQueryOptions, type Task } from "@/lib/interaction-api";
 import { notifyError } from "@/lib/notify";
 
 function taskLabel(task: Task): string {
@@ -56,7 +63,9 @@ export function MeetingAttachDialog({
 	const tasks = search.isSearching
 		? search.results
 		: (tasksQuery.data?.pages.flatMap((page) => page.items) ?? []);
-	const attachedIds = new Set(attachments.map((attachment) => attachment.task_id));
+	const attachedIds = new Set(
+		attachments.map((attachment) => attachment.task_id),
+	);
 	const pagination = search.isSearching
 		? search.pagination
 		: {
@@ -111,7 +120,9 @@ export function MeetingAttachDialog({
 								return (
 									<div key={task.id} className="flex items-center gap-3 p-3">
 										<div className="min-w-0 flex-1">
-											<p className="truncate text-sm font-medium">{taskLabel(task)}</p>
+											<p className="truncate text-sm font-medium">
+												{taskLabel(task)}
+											</p>
 											{attached && (
 												<p className="text-xs text-emerald-600 dark:text-emerald-400">
 													{t("attachments.alreadyAttached")}
@@ -127,7 +138,7 @@ export function MeetingAttachDialog({
 											{attachMutation.isPending &&
 											attachMutation.variables === task.id ? (
 												<Spinner className="size-3.5" />
-												) : null}
+											) : null}
 											{t("attachments.attach")}
 										</Button>
 									</div>
@@ -148,7 +159,9 @@ export function MeetingAttachDialog({
 							disabled={meeting.recording_status !== "ready"}
 						/>
 						<div>
-							<Label htmlFor="attach-with-audio">{t("attachments.withAudio")}</Label>
+							<Label htmlFor="attach-with-audio">
+								{t("attachments.withAudio")}
+							</Label>
 							<p className="text-xs text-muted-foreground">
 								{t("attachments.withAudioHint")}
 							</p>

@@ -19,6 +19,10 @@ type Repository interface {
 	// FindByID returns one package with its file list (paths and sizes) and
 	// its manifest content.
 	FindByID(ctx context.Context, id uuid.UUID) (*Package, error)
+	// FindFiles returns a package's whole file set including the bytes — the
+	// comparison base for a refresh, which has to know what changed, not just
+	// which paths exist.
+	FindFiles(ctx context.Context, id uuid.UUID) ([]File, error)
 	// FindByName returns one package without its files, for the attach path.
 	FindByName(ctx context.Context, name string) (*Package, error)
 	// Upsert stores pkg and replaces its file set in one transaction,

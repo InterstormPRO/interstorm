@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { invalidateAgentDirectory } from "@/lib/agent-directory";
 import { apiClient } from "@/lib/api-client";
 import { type AutomationNode, webhookTokenKey } from "@/lib/automation-api";
+import { invalidateMemberDirectory } from "@/lib/member-directory";
 import { AutomationNodeConfigPanel } from "./automation-node-config-panel";
 
 const node = {
@@ -369,5 +370,121 @@ describe("webhook token persistence", () => {
 		expect(await screen.findByText("pacahk_deadbeef…")).toBeInTheDocument();
 		expect(screen.queryByText(rawToken)).not.toBeInTheDocument();
 		expect(screen.getByText(/token saved/i)).toBeInTheDocument();
+	});
+});
+
+// trigger_ai_agent's sandbox switch follows the chat composer's rule: only a
+// chat agent without a static default environment can escalate, so only that
+// agent gets a working switch. The switch itself is always rendered — disabled
+// with the reason under it for every other agent — so it never disappears
+// without an explanation when the picked agent changes.
+describe("trigger_ai_agent sandbox switch", () => {
+	beforeEach(() => {
+		// The member/agent directories are module-level caches keyed by project
+		// id, so one test's resolved agent would otherwise answer the next one.
+		invalidateMemberDirectory("p1");
+		invalidateAgentDirectory("p1");
+	});
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	function mockDirectories(
+		memberId: string,
+		agentId: string,
+		agent: Record<string, unknown>,
+	) {
+		vi.spyOn(apiClient.instance, "get").mockImplementation((async (
+			url: string,
+		) => {
+			if (url === "/projects/p1/members") {
+				return {
+					data: {
+						data: {
+							items: [
+								{
+									id: memberId,
+									full_name: "Sandbox Agent",
+									username: "sandbox-agent",
+									member_type: "agent",
+									agent_id: agentId,
+								},
+							],
+							next_cursor: null,
+						},
+					},
+				};
+			}
+			if (url === "/projects/p1/agents") {
+				return {
+					data: { data: { items: [agent], next_cursor: null } },
+				};
+			}
+			return { data: { data: { items: [], next_cursor: null } } };
+		}) as never);
+	}
+
+	it("offers the switch for a chat agent and saves code_interpreter", async () => {
+		// Distinct ids per test: the member/agent directories are module-level
+		// caches, so a reused id would serve the previous test's agent.
+		mockDirectories("m1", "ag1", {
+			id: "ag1",
+			name: "Helper",
+			handle: "helper",
+			agent_type: "chat",
+		});
+		const onSave = renderAction("trigger_ai_agent", {
+			member_id: "m1",
+			message: "Look at this",
+		});
+
+		// The name only appears once the member-to-agent lookup resolved.
+		expect(await screen.findByText("Sandbox Agent")).toBeInTheDocument();
+		const toggle = await screen.findByRole("switch");
+		expect(toggle).not.toBeChecked();
+
+		await userEvent.click(toggle);
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+		expect(onSave.mock.calls[0][0]).toMatchObject({
+			member_id: "m1",
+			code_interpreter: true,
+		});
+	});
+
+	it("shows a disabled switch for an agent that brings its own environment", async () => {
+		mockDirectories("m2", "ag2", {
+			id: "ag2",
+			name: "Helper",
+			handle: "helper",
+			agent_type: "chat",
+			default_environment_id: "env1",
+		});
+		renderAction("trigger_ai_agent", { member_id: "m2", message: "Look" });
+
+		expect(await screen.findByText("Sandbox Agent")).toBeInTheDocument();
+		// Switch renders as a span with aria-disabled, not a native disabled input.
+		expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true");
+		// The hint follows the agent directory's own async resolution, so it is
+		// awaited too — asserting synchronously here reads the moment before the
+		// member→agent lookup landed, when the panel still asks to pick an agent.
+		expect(await screen.findByText(/static environment/i)).toBeInTheDocument();
+	});
+
+	it("shows a disabled switch for an llm agent, which is always sandboxed", async () => {
+		mockDirectories("m3", "ag3", {
+			id: "ag3",
+			name: "Helper",
+			handle: "helper",
+			agent_type: "llm",
+		});
+		renderAction("trigger_ai_agent", { member_id: "m3", message: "Look" });
+
+		expect(await screen.findByText("Sandbox Agent")).toBeInTheDocument();
+		expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true");
+		expect(
+			await screen.findByText(/already runs in a disposable sandbox/i),
+		).toBeInTheDocument();
 	});
 });

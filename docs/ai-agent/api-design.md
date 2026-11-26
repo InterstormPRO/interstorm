@@ -4,10 +4,12 @@ This document describes the public REST endpoints added to `services/api` for AI
 
 All endpoints follow the existing Paca API conventions: JWT authentication, project-scoped authorization, and standard error envelope `{"error": "..."}`.
 
-Every agent has an `agent_type` of either `llm` or `acp` (default `llm` when omitted). The two types are mutually exclusive in both configuration and execution:
+Every agent has an `agent_type` of `llm` (the default when omitted), `acp`, `chat` or `provider_cli`. The types are mutually exclusive in both configuration and execution:
 
 - **`llm`** — Paca runs the conversation itself, in an isolated Docker container, using the `llm_provider`/`llm_model`/`llm_api_key`/`llm_base_url` fields. See [overview.md](overview.md) for the sandboxed execution model.
 - **`acp`** — the conversation runs on the user's own machine via the [`paca-acp-bridge`](../../apps/acp-bridge/README.md) daemon, connecting to a coding CLI (Claude Code, Codex, Gemini CLI, or a custom [ACP](https://agentclientprotocol.com) server) the user already has installed and authenticated there. Paca never sees, stores, or requests an LLM credential for `acp` agents — `llm_api_key` is neither required nor read for this type. The only credential Paca manages is the bridge connection token described below, which authenticates the WebSocket link, not the LLM.
+- **`chat`** — the conversation is answered in-process by `services/agent-runner`, with no sandbox and no checkout, and the same provider fields as `llm`. Two switches belong to this type only: `self_verify_enabled` and `rag_mode` (`"off"` or `"auto"`). See [chat-agent.md](chat-agent.md).
+- **`provider_cli`** — Paca drives a CLI the user has already logged into, inside one of its static environments; see [environment-management.md](environment-management.md).
 
 ---
 
@@ -286,9 +288,29 @@ The same entry plus `files` (`path`, `size`, `mode`) and `manifest` (SKILL.md ve
 
 Fetches the repository's archive over HTTPS (github.com, gitlab.com, bitbucket.org, codeberg.org; no git binary, no credentials — public repositories only), takes the tree under `path` (empty = repository root, one wrapper directory is stripped), and runs it through the same validation as an upload. `ref` is a branch, tag or commit; empty means `main`.
 
+### `POST /api/v1/skill-packages/:packageId/refresh`
+
+Re-imports the entry from the Git coordinates it was created with (`source_url`, `source_ref`, `source_path`) and applies what the repository has now: the entry keeps its id and every agent that attached it stays attached. Only `source = git` can be refreshed; an upload has no upstream (`SKILL_PACKAGE_SOURCE_UNSUPPORTED`).
+
+**Response:** the package as it now stands plus the diff against what was stored:
+
+```json
+{
+  "package": { "id": "uuid", "name": "release-notes", "version": "1.5.0", "files": ["..."] },
+  "version_before": "1.4.0",
+  "version_after": "1.5.0",
+  "added": ["templates/changelog.md"],
+  "updated": ["SKILL.md"],
+  "removed": [],
+  "up_to_date": false
+}
+```
+
+`up_to_date` means neither a path nor the version nor the description changed; such a refresh writes nothing and leaves `updated_at` alone, so the catalog's "last updated" stays honest. A manifest that renames the skill is refused (`SKILL_PACKAGE_MANIFEST_INVALID`): the name is the catalog's key, and renaming would leave every attachment pointing at an entry under a name it no longer has.
+
 ### `DELETE /api/v1/skill-packages/:packageId`
 
-Delete a package and its files. Agents that had it attached keep their `agent_skills` row and its `skill_content` — the FK is `ON DELETE SET NULL`, so the skill degrades to instruction text rather than disappearing from the agent.
+Delete a package and its files. While an agent still attaches it the request is refused with **409** `SKILL_PACKAGE_IN_USE`, quoting how many agents use it — a delete that silently unbound those agents was the behaviour the catalog replaced. The web UI offers the two-step **Detach and delete** instead, which is this same route with `?detach=true`: it deletes the agents' `agent_skills` rows first, then the package and its files.
 
 Manifest problems are reported as `SKILL_PACKAGE_MANIFEST_MISSING`, `SKILL_PACKAGE_MANIFEST_INVALID`, `SKILL_PACKAGE_TOO_LARGE`, `SKILL_PACKAGE_EMPTY`, `SKILL_PACKAGE_SOURCE_UNSUPPORTED`, `SKILL_PACKAGE_FETCH_FAILED`, or `SKILL_PACKAGE_NAME_RESERVED` (the name matches a reserved built-in), each mapped to a localized message in the web UI.
 

@@ -60,6 +60,8 @@ Generate strong values yourself, e.g. `openssl rand -hex 32`.
 | `secrets.encryptionKey` | 64-char hex string encrypting plugin secrets and (when `agentRunner.enabled`) LLM API keys at rest | `""` |
 | `secrets.internalApiKey` | Pre-shared key authenticating `api` <-> `agent-runner`'s internal routes (only required when `agentRunner.enabled`) | `""` |
 | `secrets.postgresPassword` | PostgreSQL password | `""` |
+| `secrets.kbPostgresPassword` | Bundled knowledge-base superuser password (required when `knowledgeBase.enabled`; with `existingSecret` use the `KB_POSTGRES_PASSWORD` key) | `""` |
+| `secrets.kbAppPassword` / `secrets.kbReaderPassword` | Passwords of the `kb_app`/`kb_reader` logins the api uses (same condition; `existingSecret` keys `KB_APP_PASSWORD`/`KB_READER_PASSWORD`) | `""` / `""` |
 | `secrets.valkeyPassword` | Bundled Valkey password (required when `valkey.enabled`; with `existingSecret` use the `VALKEY_PASSWORD` key and a password-bearing `REDIS_URL`; URL-safe characters recommended; changing it rolls the Valkey, api, realtime and agent-runner pods, except with `existingSecret`, where you restart them yourself) | `""` |
 | `secrets.storageAccessKeyId` | External S3 access key ID — only used when `rustfs.enabled: false`; the bundled RustFS uses `rustfs.secret.rustfs.access_key` instead | `""` |
 | `secrets.storageSecretAccessKey` | External S3 secret access key — same condition as above | `""` |
@@ -87,17 +89,44 @@ Generate strong values yourself, e.g. `openssl rand -hex 32`.
 
 ### Knowledge base (vector store)
 
-This chart does not bundle a pgvector database. RAG stays disabled until both
-DSNs point at a pgvector-enabled PostgreSQL that has the `kb_app` (schema owner,
-writes) and `kb_reader` (SELECT only) roles plus the `vector` and `pg_trgm`
-extensions — `deploy/kb/init-kb-db.sh` provisions exactly that, and
-`docs/architecture/knowledge-base.md` explains the model. Setting only one DSN
-fails the release instead of silently disabling search.
+The knowledge base is a **second** PostgreSQL database with pgvector, separate
+from the one above — see `docs/architecture/knowledge-base.md`. This chart can
+run it for you or point at yours:
+
+- `knowledgeBase.enabled: true` — a bundled pgvector StatefulSet (one replica,
+  its own volume) plus a `paca-kb-init` Job that creates the `kb_app` (schema
+  owner, writes) and `kb_reader` (SELECT only) roles and the `vector`/`pg_trgm`
+  extensions. The Job runs on install and every upgrade and is idempotent,
+  which is also how a volume that predates it gains those roles. Both DSNs are
+  computed from `secrets.kbAppPassword`/`kbReaderPassword`, so they never need
+  to be written by hand.
+- `knowledgeBase.appDsn` + `readerDsn` — an existing pgvector-enabled
+  PostgreSQL (typically managed). It must already have the same roles and
+  extensions; `deploy/kb/init-kb-db.sh` is the exact script, run it as a
+  superuser there once.
+
+Leave everything off/empty to run without a knowledge base: RAG is disabled and
+nothing else changes. Setting only one of the two DSNs fails the release
+instead of silently disabling search, and so does setting `enabled` together
+with explicit DSNs (they would contradict each other).
 
 | Key | Description | Default |
 |---|---|---|
-| `knowledgeBase.appDsn` | `kb_app` connection string — migrations and writes (with `existingSecret`, use the `KB_APP_DSN` key) | `""` |
-| `knowledgeBase.readerDsn` | `kb_reader` connection string — search only (with `existingSecret`, use the `KB_READER_DSN` key) | `""` |
+| `knowledgeBase.enabled` | Deploy the bundled pgvector database. When true, `appDsn`/`readerDsn` are ignored. | `false` |
+| `knowledgeBase.image.repository` / `.tag` | | `pgvector/pgvector` / `pg17` |
+| `knowledgeBase.database` / `.username` | Database name and the superuser the container is created with (the api itself connects as `kb_app`/`kb_reader`) | `paca_kb` / `postgres` |
+| `knowledgeBase.persistence.enabled` / `.size` / `.storageClassName` | | `true` / `20Gi` / `""` |
+| `knowledgeBase.resources` | Requests/limits for the pgvector Pod | see `values.yaml` |
+| `knowledgeBase.initJob.enabled` | Run the roles/extensions Job on install and upgrade. Set `false` only if you provision them yourself. | `true` |
+| `knowledgeBase.appDsn` | External `kb_app` connection string — migrations and writes (with `existingSecret`, use the `KB_APP_DSN` key) | `""` |
+| `knowledgeBase.readerDsn` | External `kb_reader` connection string — search only (with `existingSecret`, use the `KB_READER_DSN` key) | `""` |
+
+Bundled mode needs `secrets.kbPostgresPassword`, `secrets.kbAppPassword` and
+`secrets.kbReaderPassword`; with `existingSecret` use the
+`KB_POSTGRES_PASSWORD`, `KB_APP_PASSWORD` and `KB_READER_PASSWORD` keys instead.
+Changing the embedding model's dimension on an existing volume is not something
+an `ALTER` can do — recreate the schema and re-ingest, see
+[deploy/README.md](https://github.com/Paca-AI/paca/blob/master/deploy/README.md).
 
 ### Object storage
 

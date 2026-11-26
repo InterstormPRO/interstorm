@@ -1,0 +1,90 @@
+{{- if and .Values.knowledgeBase.enabled .Values.knowledgeBase.initJob.enabled }}
+# Provisions (or re-provisions) the kb_app/kb_reader roles and the vector/
+# pg_trgm extensions against the bundled pgvector instance.
+#
+# Why a Job and not just the StatefulSet's own /docker-entrypoint-initdb.d
+# hook: that hook only runs on a *first* boot of an empty data directory. An
+# upgraded release therefore never gains the roles its volume was created
+# without, and a changed KB_APP_PASSWORD never reaches the role. The script is
+# idempotent (CREATE only when missing, ALTER ROLE otherwise), so running it on
+# every install and upgrade is both safe and the only way those cases are
+# covered. It is a helm hook because a plain Job's pod template is immutable:
+# the next upgrade would fail to patch it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "paca.fullname" . }}-kb-init
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" . "component" "kb") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    # The previous run's Job lingers as a debugging aid until the next release
+    # replaces it; deleting it first is what lets the same name be recreated.
+    "helm.sh/hook-delete-policy": before-hook-creation
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        {{- include "paca.selectorLabels" (dict "root" . "component" "kb") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: init-kb
+          image: "{{ .Values.knowledgeBase.image.repository }}:{{ .Values.knowledgeBase.image.tag }}"
+          command: ["sh", "-c"]
+          args:
+            - |
+              # Hooks run as soon as the release's resources are created, not
+              # once they are ready: wait for the server to accept connections
+              # over TCP (the temporary server a first boot runs its initdb
+              # scripts under only listens on the unix socket), then apply the
+              # same script the container mounts.
+              until pg_isready -h "$PGHOST" -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1; do
+                echo "waiting for ${PGHOST}..."
+                sleep 2
+              done
+              sh /kb/10-kb-roles.sh
+          env:
+            - name: PGHOST
+              value: {{ printf "%s-kb" (include "paca.fullname" .) | quote }}
+            - name: POSTGRES_DB
+              value: {{ .Values.knowledgeBase.database | quote }}
+            - name: POSTGRES_USER
+              value: {{ .Values.knowledgeBase.username | quote }}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_POSTGRES_PASSWORD
+            - name: KB_APP_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_APP_PASSWORD
+            - name: KB_READER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.secretName" . }}
+                  key: KB_READER_PASSWORD
+          volumeMounts:
+            - name: init
+              mountPath: /kb
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: init
+          configMap:
+            name: {{ include "paca.fullname" . }}-kb-init
+            defaultMode: 0555
+{{- end }}

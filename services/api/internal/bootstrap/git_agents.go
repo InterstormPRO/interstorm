@@ -87,12 +87,12 @@ func (d gitAgentDirectory) ConversationStatus(ctx context.Context, id uuid.UUID)
 // prompt is the conversation's first message, exactly like an automation message.
 type gitRunStarter struct {
 	agents interface {
-		TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string) (*agentdom.AgentConversation, error)
+		TriggerDirectMessage(ctx context.Context, projectID, agentID uuid.UUID, triggeredByMemberID *uuid.UUID, message string, codeInterpreter bool) (*agentdom.AgentConversation, error)
 	}
 }
 
 func (s gitRunStarter) StartRun(ctx context.Context, projectID, agentID uuid.UUID, message string) (uuid.UUID, error) {
-	c, err := s.agents.TriggerDirectMessage(ctx, projectID, agentID, nil, message)
+	c, err := s.agents.TriggerDirectMessage(ctx, projectID, agentID, nil, message, false)
 	if err != nil {
 		return uuid.Nil, err
 	}

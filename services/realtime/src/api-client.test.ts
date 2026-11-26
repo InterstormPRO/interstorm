@@ -133,6 +133,9 @@ describe("namespace permissions", () => {
 		expect(namespaceForAction("agents:read")).toBe("agents");
 		expect(eventNamespace("member.added")).toBe("members");
 		expect(eventNamespace("project.updated")).toBe("project");
+		expect(eventNamespace("meeting.created")).toBe("project");
+		expect(eventNamespace("meeting.recording.status")).toBe("project");
+		expect(eventNamespace("meeting.protocol.attached")).toBe("project");
 		expect(eventNamespace("project_agent.updated")).toBe("agents");
 		expect(eventNamespace("project.task_status.reordered")).toBe("tasks");
 		expect(eventNamespace("project.custom_field.created")).toBe("tasks");

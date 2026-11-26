@@ -14,6 +14,12 @@ type Config struct {
 	Storage  StorageConfig
 	Security SecurityConfig
 	Meetings MeetingsConfig
+	// ImageGen is the provider agents generate pictures through (an
+	// OpenAI-compatible /images/generations endpoint). The admin settings
+	// page writes the same values into image_provider_settings; the fields
+	// here are the fallback for installations configured through the
+	// environment, and an empty base URL/model means "not configured".
+	ImageGen ImageGenConfig
 	// OfficePreview drives the in-app PDF rendering of Office documents
 	// (docx/xlsx/pptx preview in the chat and task attachments).
 	OfficePreview OfficePreviewConfig
@@ -208,7 +214,14 @@ type OfficePreviewConfig struct {
 	Concurrency int
 }
 
-// MeetingsConfig holds the opt-in browser meeting, LiveKit and transcription settings.
+// MeetingsConfig holds the opt-in browser meeting, LiveKit, transcription and
+// protocol settings.
+//
+// STT and LLM providers are normally configured by an administrator in the
+// settings page (meeting_provider_settings); the values here are only the
+// fallback for installations that configured them through the environment.
+// Either source alone is enough, so an empty MEETING_STT_* block no longer
+// prevents startup.
 type MeetingsConfig struct {
 	Enabled            bool
 	LiveKitURL         string
@@ -219,10 +232,24 @@ type MeetingsConfig struct {
 	STTAPIKey          string
 	STTModel           string
 	STTLanguage        string
+	LLMBaseURL         string
+	LLMAPIKey          string
+	LLMModel           string
 	AudioRetention     time.Duration
 	MaxDurationMinutes int
 	STTMaxUploadBytes  int64
 	TokenTTL           time.Duration
+}
+
+// ImageGenConfig holds the OpenAI-compatible image generation provider.
+// IMAGE_PROVIDER_* is only a fallback: the admin settings page is the normal
+// place to configure it (see image_provider_settings).
+type ImageGenConfig struct {
+	BaseURL     string
+	APIKey      string
+	Model       string
+	DefaultSize string
+	Timeout     time.Duration
 }
 
 // PluginsConfig holds runtime settings for the plugin subsystem.

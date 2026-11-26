@@ -265,6 +265,9 @@ export function MeetingInviteDialog({
 										value={maxUses}
 										onChange={(event) => setMaxUses(event.target.value)}
 									/>
+									<p className="text-xs text-muted-foreground">
+										{t("invites.maxUsesHint")}
+									</p>
 								</div>
 								<p className="text-xs text-muted-foreground">
 									{t("invites.guestLinkHint")}

@@ -548,6 +548,29 @@
 			"saving": "저장 중…",
 			"save": "변경 사항 저장"
 		},
+		"imageProvider": {
+			"title": "이미지 생성",
+			"description": "워크스페이스 전체에 한 번만 설정하는 OpenAI 호환 이미지 엔드포인트입니다. 사용자가 에이전트에게 사진이나 이미지를 요청하면 에이전트가 여기서 생성해 대화에 첨부합니다.",
+			"loading": "설정을 불러오는 중…",
+			"loadFailed": "이미지 공급자 설정을 불러오지 못했습니다.",
+			"baseUrl": "기본 URL",
+			"baseUrlHint": "경로를 제외한 API 기본 URL입니다. /images/generations가 붙습니다(예: https://api.openai.com/v1).",
+			"model": "모델",
+			"modelHint": "공급자의 모델 ID입니다(예: gpt-image-1, dall-e-3).",
+			"defaultSize": "기본 크기",
+			"defaultSizeHint": "에이전트가 크기를 지정하지 않을 때 사용합니다(예: 1024x1024). 모든 모델이 모든 크기를 지원하지는 않습니다.",
+			"apiKey": "API 키",
+			"apiKeySetPlaceholder": "저장됨 — 비워 두면 유지됩니다",
+			"apiKeyPlaceholder": "키를 붙여넣으세요",
+			"clearKey": "저장된 키 삭제",
+			"save": "저장",
+			"saving": "저장 중…",
+			"saved": "저장했습니다.",
+			"test": "연결 테스트",
+			"testOk": "연결 OK: {{ms}}ms 만에 이미지를 생성했습니다.",
+			"testFailed": "생성에 실패했습니다",
+			"hint": "저장만 하면 모든 에이전트의 generate_image 도구가 이 값을 사용합니다. 테스트 버튼은 현재 입력값으로 이미지를 한 장 생성하며 저장하지 않습니다."
+		},
 		"nav": {
 			"llm": "LLM 공급자 및 모델",
 			"workspace": "워크스페이스",
@@ -557,7 +580,9 @@
 			"security": "로그인 보안",
 			"embedding": "임베딩",
 			"knowledge": "지식 베이스",
-			"connections": "데이터베이스"
+			"connections": "데이터베이스",
+			"meetings": "회의 공급자",
+			"image": "이미지 생성"
 		},
 		"security": {
 			"roles": {
@@ -850,6 +875,36 @@
 				"readOnlyNote": "항상 켜져 있습니다. 커넥터에는 쓰기 경로가 전혀 없고 OData GET만 보내므로 여기서 게시를 변경할 수 없습니다.",
 				"invalid": "입력 내용을 확인하세요. 이름, 게시 URL, 사용자는 필수이며 인포베이스 이름은 128자 이하여야 합니다.",
 				"create": "1C 연결 만들기"
+			}
+		},
+		"meetings": {
+			"title": "회의 공급자",
+			"description": "녹음을 전사하고 회의록을 작성하는 곳입니다. 여기 저장한 값이 서버 환경 변수보다 우선하며, 비어 있으면 환경 변수를 사용합니다.",
+			"baseUrl": "기본 URL",
+			"model": "모델",
+			"apiKey": "API 키",
+			"apiKeyPlaceholder": "키를 붙여넣기",
+			"apiKeySetPlaceholder": "저장됨 — 비워 두면 유지됩니다",
+			"clearKey": "저장된 키 삭제",
+			"save": "저장",
+			"saving": "저장 중…",
+			"saved": "저장했습니다",
+			"test": "연결 테스트",
+			"testOk": "연결에 성공했습니다({{ms}}ms).",
+			"testFailed": "연결에 실패했습니다",
+			"loading": "설정을 불러오는 중…",
+			"loadFailed": "공급자 설정을 불러오지 못했습니다.",
+			"stt": {
+				"title": "전사(STT)",
+				"description": "녹음을 텍스트로 바꾸는 OpenAI 호환 전사 서비스입니다.",
+				"baseUrlHint": "경로를 뺀 API 기본 URL입니다. /audio/transcriptions 가 자동으로 붙습니다.",
+				"language": "언어",
+				"languageHint": "ru, en 같은 두 글자 코드입니다. 비워 두면 자동으로 판별합니다."
+			},
+			"llm": {
+				"title": "회의록(LLM)",
+				"description": "전사 내용으로 회의록을 작성하는 OpenAI 호환 채팅 서비스입니다.",
+				"baseUrlHint": "경로를 뺀 API 기본 URL입니다. /chat/completions 가 자동으로 붙습니다."
 			}
 		}
 	},

@@ -56,26 +56,31 @@ func (h *Handler) publishTurnArtifacts(
 	since time.Time,
 	persist func(eventType, source string, payload []byte),
 ) {
-	if h.Artifacts == nil || !h.Artifacts.Enabled() || h.Executor == nil {
+	if h.Artifacts == nil || !h.Artifacts.Enabled() {
 		return
 	}
 
-	collected, err := h.Executor.CollectArtifacts(ctx, handle, since)
-	if err != nil {
-		h.Log.Warn("agent-runner: failed to collect turn artifacts",
-			"conversation_id", trigger.ConversationID, "error", err)
-	}
-
-	seen := make(map[uuid.UUID]artifactclient.Attachment, len(collected))
-	for _, a := range collected {
-		att, attachErr := h.Artifacts.Attach(ctx, agentID, trigger.ConversationID, a.Name, a.Data)
-		if attachErr != nil {
-			h.Log.Warn("agent-runner: failed to attach turn artifact",
-				"conversation_id", trigger.ConversationID, "file", a.Name, "error", attachErr)
-			continue
+	seen := make(map[uuid.UUID]artifactclient.Attachment)
+	// Only a sandbox turn has a workspace to collect from. A fast chat turn
+	// reaches this function with a nil handle and no Executor work to do: the
+	// model's own MCP tools wrote straight to the API, and the listing below
+	// is what finds them.
+	if handle != nil && h.Executor != nil {
+		collected, err := h.Executor.CollectArtifacts(ctx, handle, since)
+		if err != nil {
+			h.Log.Warn("agent-runner: failed to collect turn artifacts",
+				"conversation_id", trigger.ConversationID, "error", err)
 		}
-		if att != nil {
-			seen[att.ID] = *att
+		for _, a := range collected {
+			att, attachErr := h.Artifacts.Attach(ctx, agentID, trigger.ConversationID, a.Name, a.Data)
+			if attachErr != nil {
+				h.Log.Warn("agent-runner: failed to attach turn artifact",
+					"conversation_id", trigger.ConversationID, "file", a.Name, "error", attachErr)
+				continue
+			}
+			if att != nil {
+				seen[att.ID] = *att
+			}
 		}
 	}
 

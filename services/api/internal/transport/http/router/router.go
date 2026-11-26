@@ -37,6 +37,12 @@ type Deps struct {
 	Project         *handler.ProjectHandler
 	Task            *handler.TaskHandler
 	Meeting         *handler.MeetingHandler
+	// MeetingProviders serves the admin STT/LLM provider settings of the
+	// meetings module; optional, present only while meetings are enabled.
+	MeetingProviders *handler.MeetingProviderHandler
+	// ImageProviders serves the admin image generation provider settings and
+	// its probe; optional.
+	ImageProviders *handler.ImageProviderHandler
 	Sprint          *handler.SprintHandler
 	View            *handler.ViewHandler
 	Attachment      *handler.AttachmentHandler
@@ -432,6 +438,29 @@ func New(deps Deps) http.Handler {
 					r.With(emb).Post("/settings/embedding/test", deps.Embedding.TestSettings)
 				}
 
+				// Meeting providers: the transcription (STT) and protocol (LLM)
+				// endpoints are administrator-supplied URLs, so they are gated
+				// like the embedding provider. The two blocks are saved
+				// separately so editing one never blanks the other.
+				if deps.MeetingProviders != nil {
+					meetings := require.Global(iam.ActionSettingsWrite)
+					r.With(meetings).Get("/settings/meetings", deps.MeetingProviders.GetSettings)
+					r.With(meetings).Put("/settings/meetings/stt", deps.MeetingProviders.UpdateSTTSettings)
+					r.With(meetings).Post("/settings/meetings/stt/test", deps.MeetingProviders.TestSTTSettings)
+					r.With(meetings).Put("/settings/meetings/llm", deps.MeetingProviders.UpdateLLMSettings)
+					r.With(meetings).Post("/settings/meetings/llm/test", deps.MeetingProviders.TestLLMSettings)
+				}
+
+				// Image generation provider: an OpenAI-compatible endpoint the
+				// administrator configures once and every agent uses through the
+				// generate_image tool. Gated like the other admin-supplied URLs.
+				if deps.ImageProviders != nil {
+					images := require.Global(iam.ActionSettingsWrite)
+					r.With(images).Get("/settings/image-provider", deps.ImageProviders.GetSettings)
+					r.With(images).Put("/settings/image-provider", deps.ImageProviders.UpdateSettings)
+					r.With(images).Post("/settings/image-provider/test", deps.ImageProviders.TestSettings)
+				}
+
 				// Effective LLM provider/model selection is a separate privilege
 				// from general settings: only SUPER_ADMIN holds it by default.
 				if deps.LLMCatalog != nil {
@@ -607,6 +636,10 @@ func New(deps Deps) http.Handler {
 							// agentdom.Service.AuthorizeConversationArtifacts.
 							r.Post("/me/conversations/{conversationId}/attachments", deps.Conversation.AttachConversationFileForAgent)
 							r.Get("/me/conversations/{conversationId}/attachments", deps.Conversation.ListConversationAttachmentsForAgent)
+							// generate_image: the provider runs server-side and the result is
+							// stored as a regular conversation attachment, so the thread
+							// shows it exactly like any other artifact.
+							r.Post("/me/conversations/{conversationId}/images", deps.Conversation.GenerateConversationImageForAgent)
 						}
 
 						// Global chat — chatting with a global agent from the home
@@ -903,6 +936,9 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/transcript", deps.Meeting.Transcript)
 						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/transcript/retry", deps.Meeting.RetryTranscription)
 						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/protocol", deps.Meeting.Protocol)
+						// Generating a protocol is an explicit organizer action; it
+						// queues work for the protocol worker and answers 202.
+						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/protocol/generate", deps.Meeting.GenerateProtocol)
 						r.With(require.Project(iam.ActionMeetingsWrite)).Put("/{meetingId}/protocol", deps.Meeting.UpdateProtocol)
 						r.With(require.Project(iam.ActionMeetingsWrite), require.MeetingAttachTask()).Post("/{meetingId}/attach-to-task", deps.Meeting.AttachToTask)
 						r.With(require.Project(iam.ActionProjectsRead)).Get("/{meetingId}/artifacts/{kind}/download-url", deps.Meeting.ArtifactDownloadURL)
@@ -910,6 +946,19 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionMeetingsWrite)).Post("/{meetingId}/invites", deps.Meeting.CreateInvite)
 						r.With(require.Project(iam.ActionMeetingsWrite)).Delete("/{meetingId}/invites/{inviteId}", deps.Meeting.RevokeInvite)
 						r.With(require.Project(iam.ActionProjectsRead)).Post("/{meetingId}/invites/{inviteId}/respond", deps.Meeting.RespondToInvite)
+					})
+				}
+
+				// Meeting protocol templates are project settings: reading them
+				// needs project read, editing them is the same authority as any
+				// other project setting (projects:write), not meetings:write.
+				if deps.Meeting != nil {
+					r.Route("/meeting-protocol-templates", func(r chi.Router) {
+						r.With(require.Project(iam.ActionProjectsRead)).Get("/", deps.Meeting.ListProtocolTemplates)
+						r.With(require.Project(iam.ActionProjectsWrite)).Post("/", deps.Meeting.CreateProtocolTemplate)
+						r.With(require.Project(iam.ActionProjectsWrite)).Patch("/{templateId}", deps.Meeting.UpdateProtocolTemplate)
+						r.With(require.Project(iam.ActionProjectsWrite)).Delete("/{templateId}", deps.Meeting.DeleteProtocolTemplate)
+						r.With(require.Project(iam.ActionProjectsWrite)).Post("/{templateId}/default", deps.Meeting.SetDefaultProtocolTemplate)
 					})
 				}
 

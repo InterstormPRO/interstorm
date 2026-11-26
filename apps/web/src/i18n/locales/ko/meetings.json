@@ -114,7 +114,7 @@
 		"guestLinkHint": "이 링크를 아는 사람은 연결 한도가 소진될 때까지 참여할 수 있습니다.",
 		"label": "링크 이름(선택)",
 		"labelPlaceholder": "예: 외주 업체용",
-		"maxUses": "연결 한도",
+		"maxUses": "동시 접속 한도",
 		"selectMember": "프로젝트 멤버 선택",
 		"searchMembers": "멤버 검색",
 		"guestName": "게스트 이름",
@@ -122,9 +122,8 @@
 		"guestEmailHint": "name@example.com",
 		"noEmail": "이메일은 자동으로 전송되지 않습니다. 보호 링크를 복사해서 직접 보내세요.",
 		"guestLinkReady": "게스트용 보호 링크가 준비되었습니다. 한 번만 표시됩니다.",
-		"sharedLinkReady": "이 링크를 공유하세요. 최대 {{uses}}개의 연결을 받을 수 있습니다.",
+		"sharedLinkReady": "이 링크를 공유하세요. 동시에 {{uses}}명까지 참여할 수 있습니다.",
 		"sharedLinkFallback": "공유 링크",
-		"usage": "{{max}}개 중 {{used}}개 연결 사용",
 		"copyLink": "게스트 링크 복사",
 		"copied": "복사됨",
 		"linkShownOnce": "링크를 안전하게 보관하세요. 서버에는 해시만 저장됩니다.",
@@ -141,7 +140,9 @@
 			"accepted": "수락됨",
 			"declined": "거절됨",
 			"revoked": "철회됨"
-		}
+		},
+		"maxUsesHint": "동시에 회의실에 있을 수 있는 게스트 수입니다. 게스트가 나가면 자리가 비워집니다.",
+		"activeUsage": "현재 {{max}}명 중 {{active}}명이 접속 중이며, 참가자가 나가면 자리가 비워집니다."
 	},
 	"protocol": {
 		"title": "전사 및 회의록",
@@ -154,7 +155,25 @@
 		"preview": "미리보기",
 		"markdownHint": "Markdown 회의록을 편집하세요. 저장하면 첨부된 작업 댓글과 파일도 업데이트됩니다.",
 		"markdown": "Markdown 회의록",
-		"loadFailed": "회의록을 불러오지 못했습니다."
+		"loadFailed": "회의록을 불러오지 못했습니다.",
+		"basedOn": "{{template}} 템플릿 기반",
+		"template": "회의록 템플릿",
+		"baseTemplate": "기본 회의록",
+		"generate": "회의록 만들기",
+		"regenerate": "다시 생성",
+		"generatingHint": "전사 내용으로 회의록을 작성하고 있습니다. 보통 1분 정도 걸리며 페이지는 자동으로 갱신됩니다.",
+		"baseNotice": "기본 회의록을 표시합니다: {{reason}}",
+		"providerMissing": "회의록 공급자가 설정되지 않아 기본 회의록을 만듭니다. 관리자가 서버 설정에서 구성할 수 있습니다.",
+		"busy": "이 회의의 회의록을 이미 작성 중입니다.",
+		"templateMissing": "선택한 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
+		"generateFailed": "회의록 생성을 시작하지 못했습니다. 다시 시도하세요.",
+		"empty": {
+			"title": "아직 회의록이 없습니다",
+			"description": "템플릿을 선택해 전사 내용으로 회의록을 만드세요.",
+			"transcriptionPending": "녹음이 전사되면 회의록을 만들 수 있습니다.",
+			"transcriptionFailed": "전사에 실패하여 회의록을 만들 수 없습니다. 먼저 전사를 다시 시도하세요.",
+			"readOnly": "회의 편집 권한이 있는 프로젝트 구성원이 회의록을 만들 수 있습니다."
+		}
 	},
 	"transcript": {
 		"tab": "전사",
@@ -219,8 +238,8 @@
 		"expired": "초대가 만료되었습니다.",
 		"unavailable": "이 초대는 더 이상 사용할 수 없습니다.",
 		"sharedTitle": "공유 초대 링크",
-		"sharedHint": "이 링크에 남은 연결은 {{uses}}개입니다. 참가자에게 이름이 표시됩니다.",
-		"limitReached": "이 링크의 연결 한도를 모두 사용했습니다. 주최자에게 새 링크를 요청하세요.",
+		"sharedHint": "동시에 {{uses}}명까지 참여할 수 있으며 누군가 나가면 자리가 비워집니다. 이름은 참가자에게 표시됩니다.",
+		"limitReached": "지금은 모든 자리가 찼습니다. 잠시 후 다시 시도하거나 주최자에게 한도 상향을 요청하세요.",
 		"notStarted": "이 회의는 아직 시작되지 않았습니다",
 		"notStartedHint": "{{time}}에 예정되어 있습니다. 지금 참여해 주최자를 기다릴 수 있습니다.",
 		"ended": "이 회의는 이미 종료되었습니다.",

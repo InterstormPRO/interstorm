@@ -28,7 +28,6 @@ import (
 	"github.com/Paca-AI/api/internal/platform/officeconvert"
 	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
 	"github.com/Paca-AI/api/internal/platform/secret"
-	"github.com/Paca-AI/api/internal/platform/stt"
 	jwttoken "github.com/Paca-AI/api/internal/platform/token"
 	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
 	redisRepo "github.com/Paca-AI/api/internal/repository/redis"
@@ -44,6 +43,7 @@ import (
 	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	gitsvc "github.com/Paca-AI/api/internal/service/git"
+	imagegensvc "github.com/Paca-AI/api/internal/service/imagegen"
 	knowledgesvc "github.com/Paca-AI/api/internal/service/knowledge"
 	llmcatalogsvc "github.com/Paca-AI/api/internal/service/llmcatalog"
 	meetingsvc "github.com/Paca-AI/api/internal/service/meeting"
@@ -108,6 +108,7 @@ type App struct {
 	// Meeting workers are nil when the opt-in feature is disabled.
 	meetingProcessingWorker *worker.MeetingProcessingWorker
 	meetingRetentionWorker  *worker.MeetingRetentionWorker
+	meetingProtocolWorker   *worker.MeetingProtocolWorker
 	log                     *slog.Logger
 }
 
@@ -165,6 +166,7 @@ func New(cfg *config.Config) (*App, error) {
 	pluginRepo := pgRepo.NewPluginRepository(db)
 	settingsRepo := pgRepo.NewSettingsRepository(db)
 	llmCatalogRepo := pgRepo.NewLLMCatalogRepository(db)
+	imageProviderRepo := pgRepo.NewImageProviderRepository(db)
 	passwordSetTokenRepo := pgRepo.NewPasswordSetTokenRepository(db)
 	rawAutomationRepo := pgRepo.NewAutomationRepository(db)
 	// Wraps rawAutomationRepo with a cache for graph reads, invalidated on
@@ -447,26 +449,35 @@ func New(cfg *config.Config) (*App, error) {
 		})
 		meetingLiveKit, meetingWebhooks = client, client
 	}
+	// The STT and protocol providers are administrator-managed rows with the
+	// MEETING_STT_* / MEETING_LLM_* environment as the fallback; the resolver
+	// also owns the two connection probes behind the settings page.
+	meetingProviders := meetingsvc.NewProviders(meetingRepo, encryptor, cfg.Meetings)
 	meetingService := meetingsvc.New(meetingRepo, meetingLiveKit, attachmentService, taskRepo, projectRepo,
-		notificationService, activityService, publisher, meetingsvc.Config{Meetings: cfg.Meetings})
+		notificationService, activityService, publisher, meetingsvc.Config{Meetings: cfg.Meetings}).
+		WithProviders(meetingProviders)
 	meetingHandler := handler.NewMeetingHandler(meetingService,
 		handler.WithMeetingAuthorizer(authorizer),
 		handler.WithMeetingWebhookReceiver(meetingWebhooks),
 	)
+	meetingProviderHandler := handler.NewMeetingProviderHandler(meetingService)
+
+	// The image generation provider is a workspace-wide row every agent uses
+	// through the generate_image tool; IMAGE_PROVIDER_* stays as the fallback.
+	imageProviderService := imagegensvc.New(imageProviderRepo, encryptor, cfg.ImageGen)
+	imageProviderHandler := handler.NewImageProviderHandler(imageProviderService)
 	var meetingProcessingWorker *worker.MeetingProcessingWorker
 	var meetingRetentionWorker *worker.MeetingRetentionWorker
+	var meetingProtocolWorker *worker.MeetingProtocolWorker
 	if cfg.Meetings.Enabled {
 		ffmpegPath, err := exec.LookPath("ffmpeg")
 		if err != nil {
 			return nil, fmt.Errorf("bootstrap: meetings require ffmpeg: %w", err)
 		}
-		transcriber := stt.New(stt.Config{
-			BaseURL: cfg.Meetings.STTBaseURL, APIKey: cfg.Meetings.STTAPIKey,
-			Model: cfg.Meetings.STTModel, Language: cfg.Meetings.STTLanguage,
-		})
-		processor := meetingsvc.NewProcessor(attachmentService, meetingService, transcriber, cfg.Meetings.STTMaxUploadBytes, ffmpegPath)
+		processor := meetingsvc.NewProcessor(attachmentService, meetingService, meetingProviders, cfg.Meetings.STTMaxUploadBytes, ffmpegPath)
 		meetingProcessingWorker = worker.NewMeetingProcessingWorker(meetingRepo, processor, meetingService, log)
 		meetingRetentionWorker = worker.NewMeetingRetentionWorker(meetingRepo, attachmentService, cfg.Meetings.AudioRetention, log)
+		meetingProtocolWorker = worker.NewMeetingProtocolWorker(meetingRepo, meetingService, log)
 	}
 
 	// Ingestion (phase 4, task 4.3): uploads land in the shared object store,
@@ -742,7 +753,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithAnnotationListScoper(authorizer).
 		WithAvatarService(attachmentService).
 		WithMemberRepo(projectRepo)
-	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer).WithAttachmentService(attachmentService).WithPreviewService(previewService)
+	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer).WithAttachmentService(attachmentService).WithPreviewService(previewService).WithImageService(imageProviderService)
 	automationHandler := handler.NewAutomationHandler(automationService).WithPluginRuntime(automationNodes).WithAutomationListScoper(authorizer)
 
 	// --- Handlers -----------------------------------------------------------
@@ -817,6 +828,8 @@ func New(cfg *config.Config) (*App, error) {
 		DocFile:            handler.NewDocFileHandler(attachmentService),
 		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
 		Meeting:            meetingHandler,
+		MeetingProviders:   meetingProviderHandler,
+		ImageProviders:     imageProviderHandler,
 		APIKey:             handler.NewAPIKeyHandler(apiKeyService),
 		ServiceAccount:     handler.NewServiceAccountHandler(serviceAccountService, apiKeyService).WithAvatarService(attachmentService),
 		Skills:             handler.NewSkillsHandler(pluginService, pluginStore),
@@ -852,7 +865,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -915,6 +928,9 @@ func (a *App) Run() error {
 	if a.meetingRetentionWorker != nil {
 		a.meetingRetentionWorker.Start(context.Background())
 	}
+	if a.meetingProtocolWorker != nil {
+		a.meetingProtocolWorker.Start(context.Background())
+	}
 	gitCtx, stop := context.WithCancel(context.Background())
 	a.stopGitRouter = stop
 	go a.gitRouter.Run(gitCtx, 0)
@@ -952,6 +968,9 @@ func (a *App) Shutdown(ctx context.Context) error {
 	}
 	if a.meetingRetentionWorker != nil {
 		a.meetingRetentionWorker.Stop()
+	}
+	if a.meetingProtocolWorker != nil {
+		a.meetingProtocolWorker.Stop()
 	}
 	if a.stopGitRouter != nil {
 		a.stopGitRouter()

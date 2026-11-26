@@ -5,8 +5,10 @@ on:
     paths:
       - "scripts/install.sh"
       - "scripts/upgrade.sh"
+      - "scripts/build-images.sh"
       - "scripts/install-paca-skills.sh"
       - "scripts/tests/test_external_valkey.py"
+      - "scripts/tests/test_meetings_install.py"
       - "docs/guides/install-skills.md"
       - "deploy/docker-compose.prod.yml"
       - "deploy/caddy/Caddyfile"
@@ -47,6 +49,18 @@ jobs:
       - name: Check release, branch, and image repository selection
         run: python3 scripts/tests/test_external_valkey.py DownloadSourceTests
 
+  meetings-and-local-images:
+    name: Meetings profile and locally built images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Check the meetings profile, .env keys, and local image pins
+        run: python3 scripts/tests/test_meetings_install.py
+
   # ---------------------------------------------------------------------------
   # 1. Lint — shellcheck (preinstalled on the runner image), fast feedback
   # ---------------------------------------------------------------------------
@@ -62,7 +76,7 @@ jobs:
           fetch-depth: 1
 
       - name: Run shellcheck
-        run: shellcheck --shell=bash scripts/install.sh scripts/upgrade.sh scripts/install-paca-skills.sh
+        run: shellcheck --shell=bash scripts/install.sh scripts/upgrade.sh scripts/build-images.sh scripts/install-paca-skills.sh
 
   # ---------------------------------------------------------------------------
   # 2. install.sh smoke test — runs the real script fully non-interactively

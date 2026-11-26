@@ -34,6 +34,11 @@ type meetingRecord struct {
 	TranscriptText           *string    `db:"transcript_text"`
 	TranscriptSegments       []byte     `db:"transcript_segments"`
 	ProtocolMarkdown         *string    `db:"protocol_markdown"`
+	ProtocolTemplateID       *string    `db:"protocol_template_id"`
+	ProtocolGenerationStatus string     `db:"protocol_generation_status"`
+	ProtocolGenerationNotice string     `db:"protocol_generation_notice"`
+	ProtocolGenerationTries  int        `db:"protocol_generation_attempts"`
+	ProtocolRequestedBy      *string    `db:"protocol_requested_by"`
 	ActualStartedAt          *time.Time `db:"actual_started_at"`
 	ActualEndedAt            *time.Time `db:"actual_ended_at"`
 	RecordingStartedBy       *string    `db:"recording_started_by"`
@@ -103,9 +108,11 @@ func NewMeetingRepository(db *sqlx.DB) *MeetingRepository { return &MeetingRepos
 const meetingColumns = `id, project_id, title, description, scheduled_at, duration_minutes,
 source_task_id, created_by, room_name, status, recording_status, transcription_status,
 protocol_attachment_status, egress_id, recording_file_id, protocol_file_id, transcript_text,
-transcript_segments, protocol_markdown, actual_started_at, actual_ended_at, recording_started_by,
-recording_started_at, recording_ended_at, processing_attempts, processing_started_at,
-next_attempt_at, last_error, created_at, updated_at, deleted_at`
+transcript_segments, protocol_markdown, protocol_template_id, protocol_generation_status,
+protocol_generation_notice, protocol_generation_attempts, protocol_requested_by,
+actual_started_at, actual_ended_at, recording_started_by, recording_started_at,
+recording_ended_at, processing_attempts, processing_started_at, next_attempt_at, last_error,
+created_at, updated_at, deleted_at`
 
 func (r *MeetingRepository) Create(ctx context.Context, m *meetingdom.Meeting) error {
 	segments, err := meetingdom.MarshalSegments(m.TranscriptSegments)
@@ -113,12 +120,14 @@ func (r *MeetingRepository) Create(ctx context.Context, m *meetingdom.Meeting) e
 		return err
 	}
 	_, err = r.db.ExecContext(ctx, `INSERT INTO meetings (`+meetingColumns+`)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)`,
 		m.ID.String(), m.ProjectID.String(), m.Title, m.Description, m.ScheduledAt, m.DurationMinutes,
 		uuidPtrToStringPtr(m.SourceTaskID), uuidPtrToStringPtr(m.CreatedBy), m.RoomName,
 		string(m.Status), string(m.RecordingStatus), string(m.TranscriptionStatus), string(m.ProtocolAttachmentStatus),
 		m.EgressID, uuidPtrToStringPtr(m.RecordingFileID), uuidPtrToStringPtr(m.ProtocolFileID), m.TranscriptText,
-		segments, m.ProtocolMarkdown, m.ActualStartedAt, m.ActualEndedAt, uuidPtrToStringPtr(m.RecordingStartedBy),
+		segments, m.ProtocolMarkdown, uuidPtrToStringPtr(m.ProtocolTemplateID), string(m.ProtocolGenerationStatus),
+		m.ProtocolGenerationNotice, m.ProtocolGenerationAttempts, uuidPtrToStringPtr(m.ProtocolRequestedBy),
+		m.ActualStartedAt, m.ActualEndedAt, uuidPtrToStringPtr(m.RecordingStartedBy),
 		m.RecordingStartedAt, m.RecordingEndedAt, m.ProcessingAttempts, m.ProcessingStartedAt, m.NextAttemptAt,
 		m.LastError, m.CreatedAt, m.UpdatedAt, m.DeletedAt)
 	if err != nil {
@@ -136,15 +145,18 @@ func (r *MeetingRepository) Update(ctx context.Context, m *meetingdom.Meeting) e
 	result, err := r.db.ExecContext(ctx, `UPDATE meetings SET title=$2, description=$3, scheduled_at=$4,
 		duration_minutes=$5, source_task_id=$6, status=$7, recording_status=$8, transcription_status=$9,
 		protocol_attachment_status=$10, egress_id=$11, recording_file_id=$12, protocol_file_id=$13,
-		transcript_text=$14, transcript_segments=$15, protocol_markdown=$16, actual_started_at=$17,
-		actual_ended_at=$18, recording_started_by=$19, recording_started_at=$20, recording_ended_at=$21,
-		processing_attempts=$22, processing_started_at=$23, next_attempt_at=$24, last_error=$25,
-		updated_at=$26, deleted_at=$27 WHERE id=$1 AND project_id=$28 AND deleted_at IS NULL`,
+		transcript_text=$14, transcript_segments=$15, protocol_markdown=$16, protocol_template_id=$17,
+		protocol_generation_status=$18, protocol_generation_notice=$19, protocol_generation_attempts=$20,
+		protocol_requested_by=$21, actual_started_at=$22, actual_ended_at=$23, recording_started_by=$24,
+		recording_started_at=$25, recording_ended_at=$26, processing_attempts=$27, processing_started_at=$28,
+		next_attempt_at=$29, last_error=$30, updated_at=$31, deleted_at=$32 WHERE id=$1 AND project_id=$33 AND deleted_at IS NULL`,
 		m.ID.String(), m.Title, m.Description, m.ScheduledAt, m.DurationMinutes,
 		uuidPtrToStringPtr(m.SourceTaskID), string(m.Status), string(m.RecordingStatus),
 		string(m.TranscriptionStatus), string(m.ProtocolAttachmentStatus), m.EgressID,
 		uuidPtrToStringPtr(m.RecordingFileID), uuidPtrToStringPtr(m.ProtocolFileID), m.TranscriptText,
-		segments, m.ProtocolMarkdown, m.ActualStartedAt, m.ActualEndedAt, uuidPtrToStringPtr(m.RecordingStartedBy),
+		segments, m.ProtocolMarkdown, uuidPtrToStringPtr(m.ProtocolTemplateID), string(m.ProtocolGenerationStatus),
+		m.ProtocolGenerationNotice, m.ProtocolGenerationAttempts, uuidPtrToStringPtr(m.ProtocolRequestedBy),
+		m.ActualStartedAt, m.ActualEndedAt, uuidPtrToStringPtr(m.RecordingStartedBy),
 		m.RecordingStartedAt, m.RecordingEndedAt, m.ProcessingAttempts, m.ProcessingStartedAt,
 		m.NextAttemptAt, m.LastError, m.UpdatedAt, m.DeletedAt, m.ProjectID.String())
 	if err != nil {
@@ -301,32 +313,88 @@ func (r *MeetingRepository) UpdateInvite(ctx context.Context, invite *meetingdom
 	return nil
 }
 
-// ConsumeInviteUse increments the shared-link counter in one statement, so two
-// simultaneous joins cannot both take the last seat. A revoked, declined, or
-// expired link is not consumable either.
-func (r *MeetingRepository) ConsumeInviteUse(ctx context.Context, inviteID uuid.UUID) (*meetingdom.MeetingInvite, error) {
-	var row meetingInviteRecord
-	err := r.db.GetContext(ctx, &row, `UPDATE meeting_invites
-		SET used_count = used_count + 1
+// ReserveInviteSeat takes one simultaneous-connection seat on a shared link.
+//
+// The invite row is locked FOR UPDATE, the active sessions on the link are
+// counted, and the participant row is inserted inside the same transaction:
+// holding the row lock across the insert is what makes two simultaneous joins
+// unable to both take the last seat. used_count is incremented as a lifetime
+// statistic only — it never gates the join.
+func (r *MeetingRepository) ReserveInviteSeat(ctx context.Context, inviteID uuid.UUID, p *meetingdom.MeetingParticipant) (*meetingdom.MeetingParticipant, error) {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+
+	var invite meetingInviteRecord
+	err = tx.GetContext(ctx, &invite, `SELECT `+inviteColumns+` FROM meeting_invites
 		WHERE id=$1 AND kind='guest_link' AND status='invited'
 		  AND (expires_at IS NULL OR expires_at > NOW())
-		  AND (max_uses IS NULL OR used_count < max_uses)
-		RETURNING `+inviteColumns, inviteID.String())
+		FOR UPDATE`, inviteID.String())
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, meetingdom.ErrInviteExhausted
 	}
 	if err != nil {
-		return nil, fmt.Errorf("meeting repo: consume invite use: %w", err)
+		return nil, fmt.Errorf("meeting repo: lock invite: %w", err)
 	}
-	return inviteFromRecord(&row), nil
+	if invite.MaxUses != nil {
+		var active int
+		if err := tx.GetContext(ctx, &active, `SELECT COUNT(*) FROM meeting_participants
+			WHERE invite_id=$1 AND guest_session_id IS NOT NULL AND left_at IS NULL`, inviteID.String()); err != nil {
+			return nil, fmt.Errorf("meeting repo: count active invite participants: %w", err)
+		}
+		if active >= *invite.MaxUses {
+			return nil, meetingdom.ErrInviteExhausted
+		}
+	}
+
+	if p.CreatedAt.IsZero() {
+		p.CreatedAt = time.Now()
+	}
+	p.UpdatedAt = p.CreatedAt
+	var row meetingParticipantRecord
+	if err := tx.GetContext(ctx, &row, `INSERT INTO meeting_participants
+		(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, recording_consent_at, created_at, updated_at)
+		VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,NULL,$8,$9,$9)
+		RETURNING `+participantColumns, p.ID.String(), p.MeetingID.String(), inviteID.String(), uuidPtrToStringPtr(p.GuestSessionID),
+		p.DisplayName, string(p.Role), p.JoinedAt, p.RecordingConsentAt, p.CreatedAt); err != nil {
+		return nil, fmt.Errorf("meeting repo: reserve invite seat: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE meeting_invites SET used_count = used_count + 1 WHERE id=$1`, inviteID.String()); err != nil {
+		return nil, fmt.Errorf("meeting repo: count invite use: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	return participantFromRecord(&row), nil
 }
 
-func (r *MeetingRepository) ReleaseInviteUse(ctx context.Context, inviteID uuid.UUID) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE meeting_invites SET used_count = GREATEST(used_count - 1, 0) WHERE id=$1 AND kind='guest_link'`, inviteID.String())
+// CancelSeatReservation undoes ReserveInviteSeat when the join itself failed
+// after the seat was taken (LiveKit unreachable, token refused).
+func (r *MeetingRepository) CancelSeatReservation(ctx context.Context, inviteID, participantID uuid.UUID) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
-		return fmt.Errorf("meeting repo: release invite use: %w", err)
+		return err
 	}
-	return nil
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM meeting_participants WHERE id=$1 AND invite_id=$2`, participantID.String(), inviteID.String()); err != nil {
+		return fmt.Errorf("meeting repo: cancel seat reservation: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE meeting_invites SET used_count = GREATEST(used_count - 1, 0) WHERE id=$1 AND kind='guest_link'`, inviteID.String()); err != nil {
+		return fmt.Errorf("meeting repo: cancel invite use: %w", err)
+	}
+	return tx.Commit()
+}
+
+func (r *MeetingRepository) CountActiveInviteParticipants(ctx context.Context, inviteID uuid.UUID) (int, error) {
+	var active int
+	err := r.db.GetContext(ctx, &active, `SELECT COUNT(*) FROM meeting_participants
+		WHERE invite_id=$1 AND guest_session_id IS NOT NULL AND left_at IS NULL`, inviteID.String())
+	if err != nil {
+		return 0, fmt.Errorf("meeting repo: count active invite participants: %w", err)
+	}
+	return active, nil
 }
 
 const participantColumns = `id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, recording_consent_at, created_at, updated_at`
@@ -462,6 +530,7 @@ func (r *MeetingRepository) ClaimProtocolAttachmentRetry(ctx context.Context) (*
 	var row meetingRecord
 	err = tx.GetContext(ctx, &row, `SELECT `+meetingColumns+` FROM meetings
 		WHERE deleted_at IS NULL AND source_task_id IS NOT NULL AND transcription_status='ready'
+		AND protocol_markdown IS NOT NULL
 		AND protocol_attachment_status='failed' AND (next_attempt_at IS NULL OR next_attempt_at <= NOW())
 		FOR UPDATE SKIP LOCKED LIMIT 1`)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -504,7 +573,8 @@ func (r *MeetingRepository) CompleteProcessing(ctx context.Context, meetingID uu
 	if err != nil {
 		return err
 	}
-	_, err = r.db.ExecContext(ctx, `UPDATE meetings SET transcript_text=$2, transcript_segments=$3, protocol_markdown=$4,
+	_, err = r.db.ExecContext(ctx, `UPDATE meetings SET transcript_text=$2, transcript_segments=$3,
+		protocol_markdown=NULLIF($4, ''),
 		transcription_status='ready', processing_started_at=NULL, next_attempt_at=NULL, last_error=NULL, updated_at=NOW() WHERE id=$1`,
 		meetingID.String(), transcript, data, protocol)
 	return err
@@ -684,7 +754,7 @@ func (r *MeetingRepository) SetAttachmentStatus(ctx context.Context, meetingID u
 func (r *MeetingRepository) ReclaimStaleProtocolAttachment(ctx context.Context, staleBefore time.Time) (int64, error) {
 	result, err := r.db.ExecContext(ctx, `UPDATE meetings SET protocol_attachment_status='failed', processing_started_at=NULL,
 		next_attempt_at=NOW() + INTERVAL '5 minutes', updated_at=NOW()
-		WHERE source_task_id IS NOT NULL AND transcription_status='ready'
+		WHERE source_task_id IS NOT NULL AND transcription_status='ready' AND protocol_markdown IS NOT NULL
 		AND protocol_attachment_status='pending' AND (processing_started_at IS NULL OR processing_started_at < $1)`, staleBefore)
 	if err != nil {
 		return 0, err
@@ -715,7 +785,11 @@ func meetingFromRecord(r *meetingRecord) (*meetingdom.Meeting, error) {
 		ProtocolAttachmentStatus: meetingdom.AttachmentStatus(r.ProtocolAttachmentStatus), EgressID: r.EgressID,
 		RecordingFileID: stringPtrToUUIDPtr(r.RecordingFileID), ProtocolFileID: stringPtrToUUIDPtr(r.ProtocolFileID),
 		TranscriptText: r.TranscriptText, TranscriptSegments: segments, ProtocolMarkdown: r.ProtocolMarkdown,
-		ActualStartedAt: r.ActualStartedAt, ActualEndedAt: r.ActualEndedAt, RecordingStartedBy: stringPtrToUUIDPtr(r.RecordingStartedBy),
+		ProtocolTemplateID:       stringPtrToUUIDPtr(r.ProtocolTemplateID),
+		ProtocolGenerationStatus: meetingdom.ProtocolGenerationStatus(r.ProtocolGenerationStatus),
+		ProtocolGenerationNotice: r.ProtocolGenerationNotice, ProtocolGenerationAttempts: r.ProtocolGenerationTries,
+		ProtocolRequestedBy: stringPtrToUUIDPtr(r.ProtocolRequestedBy),
+		ActualStartedAt:     r.ActualStartedAt, ActualEndedAt: r.ActualEndedAt, RecordingStartedBy: stringPtrToUUIDPtr(r.RecordingStartedBy),
 		RecordingStartedAt: r.RecordingStartedAt, RecordingEndedAt: r.RecordingEndedAt, ProcessingAttempts: r.ProcessingAttempts,
 		ProcessingStartedAt: r.ProcessingStartedAt, NextAttemptAt: r.NextAttemptAt, LastError: r.LastError,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, DeletedAt: r.DeletedAt,

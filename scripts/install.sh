@@ -12,6 +12,12 @@
 #   curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/install.sh | \
 #     PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash
 #
+#   Branch mode only changes which deployment files are downloaded — the
+#   containers still come from PACA_IMAGE_PREFIX. To run the fork's own code,
+#   build it with scripts/build-images.sh from a checkout and pass the resulting
+#   PACA_API_IMAGE / PACA_WEB_IMAGE / ... values in (see deploy/README.md,
+#   "Building images from your own fork").
+#
 # ── Non-interactive (CI, scripts, AI coding agents) ──────────────────────────
 #   Set PACA_YES=1. This is REQUIRED for unattended use — without it, any
 #   prompt this script reaches will block on a `read`, and in a sandbox that
@@ -130,6 +136,28 @@
 #     PACA_SSH_BASTION_PORT_RANGE_START   Only asked when PACA_SSH_BASTION=yes    (default: 2200)
 #     PACA_SSH_BASTION_PORT_RANGE_END     Only asked when PACA_SSH_BASTION=yes    (default: 2299)
 #     PACA_SSH_BASTION_HOST               Only asked when PACA_SSH_BASTION=yes    (default: PACA_ADDRESS)
+#
+#   Video meetings (optional; adds LiveKit + an audio recorder to the stack)
+#     PACA_MEETINGS                       yes/no                        (default: no;
+#                                         MEETINGS_ENABLED=true also selects yes)
+#     LIVEKIT_API_KEY / LIVEKIT_API_SECRET  LiveKit credentials           (default: auto-generated)
+#     LIVEKIT_PUBLIC_URL                  Browser-facing signalling URL;   (default: wss://<PUBLIC_URL
+#                                         must end in /livekit               host>/livekit)
+#     LIVEKIT_NODE_IP                     Host IP LiveKit advertises for     (default: blank —
+#                                         UDP media                          auto-detect)
+#     MEETING_STT_BASE_URL                Optional STT fallback endpoint;  (default: https://api.openai.com/v1)
+#                                         the provider itself is set in the
+#                                         admin settings, and this is only
+#                                         read when that page is left blank
+#     MEETING_STT_API_KEY                 Optional; blank means "set the    (default: blank)
+#                                         transcription provider in the
+#                                         admin settings"
+#     MEETING_STT_MODEL                   transcription model             (default: whisper-1)
+#     MEETING_STT_LANGUAGE                ISO code; blank auto-detects     (default: blank)
+#
+#   Re-running install.sh with PACA_MEETINGS=yes against a kept .env turns
+#   meetings on there and fills in only the empty LIVEKIT_*/MEETING_STT_*
+#   keys — values already set are left alone.
 #
 #   PACA_WEB and PACA_AGENT_RUNNER are also written to .env, so upgrade.sh
 #   can read the choice back and keep these services scaled to 0 automatically
@@ -305,6 +333,24 @@ download() {
 # kill any `X="$(get_env_var ...)"` assignment, so the miss is swallowed here.
 get_env_var() {
     { grep "^${2}=" "$1" 2>/dev/null || true; } | head -1 | cut -d= -f2-
+}
+
+# set_env_var FILE VAR VALUE
+# Set VAR=VALUE in FILE: replace the first matching line (empty or not) or
+# append it. Used to top up a kept .env without rewriting the rest of it.
+set_env_var() {
+    local file="$1" var="$2" value="$3" tmp
+    tmp="$(mktemp)"
+    if grep -q "^${var}=" "$file" 2>/dev/null; then
+        awk -v var="$var" -v val="$value" -F= '
+            $1 == var { print var "=" val; next }
+            { print }
+        ' "$file" >"$tmp"
+    else
+        cp "$file" "$tmp"
+        printf '%s=%s\n' "$var" "$value" >>"$tmp"
+    fi
+    mv "$tmp" "$file"
 }
 
 # ── Version / URL resolution ──────────────────────────────────────────────────
@@ -880,7 +926,101 @@ if [[ "$INCLUDE_AGENT_RUNNER" == "yes" ]]; then
     fi
 fi
 
-# ── Download release assets ───────────────────────────────────────────────────
+# ── Video meetings (optional) ──────────────────────────────────────
+
+heading "Video meetings (optional)"
+
+echo "  In-project video meetings with audio recording and a post-meeting transcript."
+echo "  Adds the LiveKit media server and its recorder to this stack; transcription"
+echo "  calls an OpenAI-compatible /audio/transcriptions endpoint you provide."
+echo ""
+
+# PACA_MEETINGS is the installer knob; MEETINGS_ENABLED is the .env key, so a
+# value of either selects "yes" and a scripted run stays consistent.
+_meetings_default="n"
+case "$(printf '%s' "${PACA_MEETINGS:-${MEETINGS_ENABLED:-}}" | tr '[:upper:]' '[:lower:]')" in
+    1|y|yes|true) _meetings_default="y" ;;
+esac
+ENABLE_MEETINGS="no"
+yes_no ENABLE_MEETINGS "Enable video meetings?" "$_meetings_default"
+unset _meetings_default
+
+# Written to .env verbatim, so an install with meetings off keeps the keys
+# present but empty — exactly what the API expects when disabled.
+MEETINGS_ENABLED_VALUE="false"
+LIVEKIT_URL_VALUE=""
+LIVEKIT_PUBLIC_URL_VALUE=""
+LIVEKIT_API_KEY_VALUE=""
+LIVEKIT_API_SECRET_VALUE=""
+LIVEKIT_NODE_IP_VALUE=""
+MEETING_STT_BASE_URL_VALUE=""
+MEETING_STT_API_KEY_VALUE=""
+MEETING_STT_MODEL_VALUE=""
+MEETING_STT_LANGUAGE_VALUE=""
+
+if [[ "$ENABLE_MEETINGS" == "yes" ]]; then
+    MEETINGS_ENABLED_VALUE="true"
+
+    # One key/secret pair signed by the LiveKit server and verified by the API
+    # and the recorder, so every service reads the same pair from .env.
+    LIVEKIT_API_KEY_VALUE="${LIVEKIT_API_KEY:-API$(rand_alnum 12)}"
+    LIVEKIT_API_SECRET_VALUE="${LIVEKIT_API_SECRET:-$(rand_alnum 43)}"
+    if [[ ! "$LIVEKIT_API_KEY_VALUE" =~ ^[A-Za-z0-9]{3,}$ ]]; then
+        die "LIVEKIT_API_KEY must be alphanumeric (LiveKit rejects anything else)."
+    fi
+    if (( ${#LIVEKIT_API_SECRET_VALUE} < 32 )) || [[ ! "$LIVEKIT_API_SECRET_VALUE" =~ ^[A-Za-z0-9]+$ ]]; then
+        die "LIVEKIT_API_SECRET must be at least 32 alphanumeric characters."
+    fi
+
+    # Inside the compose network the API and the recorder reach LiveKit directly;
+    # browsers use the gateway, which proxies /livekit/* to the same container.
+    LIVEKIT_URL_VALUE="${LIVEKIT_URL:-http://livekit:7880}"
+    _livekit_public_default="${PUBLIC_URL/https:\/\//wss://}"
+    _livekit_public_default="${_livekit_public_default/http:\/\//ws://}/livekit"
+    ask LIVEKIT_PUBLIC_URL_VALUE "LiveKit signalling URL for browsers (must end in /livekit)" \
+        "${LIVEKIT_PUBLIC_URL:-$_livekit_public_default}"
+    unset _livekit_public_default
+    if [[ "$LIVEKIT_PUBLIC_URL_VALUE" != ws://* && "$LIVEKIT_PUBLIC_URL_VALUE" != wss://* ]]; then
+        die "LIVEKIT_PUBLIC_URL (\"${LIVEKIT_PUBLIC_URL_VALUE}\") must be a ws:// or wss:// URL."
+    fi
+    if [[ "$LIVEKIT_PUBLIC_URL_VALUE" != */livekit ]]; then
+        die "LIVEKIT_PUBLIC_URL (\"${LIVEKIT_PUBLIC_URL_VALUE}\") must end in /livekit — Caddy only proxies that path."
+    fi
+
+    ask LIVEKIT_NODE_IP_VALUE "Host IP LiveKit should advertise for media (blank = auto-detect)" "${LIVEKIT_NODE_IP:-}"
+
+    echo ""
+    echo "  Transcription and protocols are configured in the server's admin"
+    echo "  settings (an OpenAI-compatible /audio/transcriptions endpoint for STT"
+    echo "  and a chat endpoint for protocols). The values below are an optional"
+    echo "  fallback that is read only while that page is left blank — press Enter"
+    echo "  to skip them and set the providers up in the browser."
+    echo ""
+
+    ask MEETING_STT_BASE_URL_VALUE "STT endpoint base URL (blank = configure in the admin settings)" "${MEETING_STT_BASE_URL:-https://api.openai.com/v1}"
+    ask MEETING_STT_MODEL_VALUE "STT model" "${MEETING_STT_MODEL:-whisper-1}"
+    if [[ -n "${MEETING_STT_API_KEY:-}" ]]; then
+        MEETING_STT_API_KEY_VALUE="$MEETING_STT_API_KEY"
+        info "Using the STT API key from the environment."
+    else
+        ask_secret MEETING_STT_API_KEY_VALUE "STT API key (Enter = configure the provider in the admin settings)"
+    fi
+    ask MEETING_STT_LANGUAGE_VALUE "STT language (blank = auto-detect)" "${MEETING_STT_LANGUAGE:-}"
+
+    # The API boots with an empty STT key: transcription and protocol
+    # generation stay off until an administrator supplies the provider in the
+    # admin settings. The LiveKit values above are what it really needs.
+    if [[ -z "$MEETING_STT_API_KEY_VALUE" ]]; then
+        info "No STT key: the transcription provider is set up in the admin settings after the install."
+    fi
+
+    warn "Meeting media is direct UDP: allow 50000-60000/UDP and 7881/TCP from your users' networks, or calls fail to connect."
+    info "Video meetings will be enabled (LiveKit + audio recorder)."
+else
+    info "Video meetings will be left disabled."
+fi
+
+# ── Download release assets ───────────────────────────────────────
 
 heading "Downloading release assets"
 
@@ -953,6 +1093,40 @@ for _kb_var in KB_POSTGRES_PASSWORD KB_APP_PASSWORD KB_READER_PASSWORD; do
     fi
 done
 unset _kb_var
+
+# Video meetings are opt-in, so a kept .env that was written with them off
+# carries MEETINGS_ENABLED=false and empty LiveKit/STT keys. An explicit
+# PACA_MEETINGS=yes turns them on there and fills in only what is empty —
+# existing credentials, URLs and models stay exactly as they are.
+if [[ "$KEEP_ENV" == "yes" && "$ENABLE_MEETINGS" == "yes" ]]; then
+    _meetings_changed=0
+    if [[ "$(get_env_var .env MEETINGS_ENABLED)" != "true" ]]; then
+        set_env_var .env MEETINGS_ENABLED true
+        _meetings_changed=$((_meetings_changed + 1))
+    fi
+    for _pair in \
+        "LIVEKIT_URL=$LIVEKIT_URL_VALUE" \
+        "LIVEKIT_PUBLIC_URL=$LIVEKIT_PUBLIC_URL_VALUE" \
+        "LIVEKIT_API_KEY=$LIVEKIT_API_KEY_VALUE" \
+        "LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET_VALUE" \
+        "LIVEKIT_NODE_IP=$LIVEKIT_NODE_IP_VALUE" \
+        "MEETING_STT_BASE_URL=$MEETING_STT_BASE_URL_VALUE" \
+        "MEETING_STT_API_KEY=$MEETING_STT_API_KEY_VALUE" \
+        "MEETING_STT_MODEL=$MEETING_STT_MODEL_VALUE" \
+        "MEETING_STT_LANGUAGE=$MEETING_STT_LANGUAGE_VALUE"; do
+        _name="${_pair%%=*}"
+        _value="${_pair#*=}"
+        if [[ -n "$_value" && -z "$(get_env_var .env "$_name")" ]]; then
+            set_env_var .env "$_name" "$_value"
+            _meetings_changed=$((_meetings_changed + 1))
+        fi
+    done
+    unset _pair _name _value
+    if (( _meetings_changed > 0 )); then
+        info "Added ${_meetings_changed} video-meetings setting(s) to the kept .env."
+    fi
+    unset _meetings_changed
+fi
 
 if [[ "$KEEP_ENV" == "no" ]]; then
     JWT_SECRET="${JWT_SECRET:-$(rand_hex 32)}"
@@ -1070,6 +1244,24 @@ SSH_BASTION_PORT_RANGE_START=${SSH_BASTION_PORT_RANGE_START}
 SSH_BASTION_PORT_RANGE_END=${SSH_BASTION_PORT_RANGE_END}
 SSH_BASTION_HOST=${SSH_BASTION_HOST}
 
+# ── Video meetings ───────────────────────────────────
+# The livekit and livekit-egress containers sit under "profiles: [meetings]",
+# which install.sh/upgrade.sh add whenever MEETINGS_ENABLED is true.
+MEETINGS_ENABLED=${MEETINGS_ENABLED_VALUE}
+# How the API and the recorder reach LiveKit inside the compose network.
+LIVEKIT_URL=${LIVEKIT_URL_VALUE}
+# How browsers reach it: Caddy proxies /livekit/* to the livekit container.
+LIVEKIT_PUBLIC_URL=${LIVEKIT_PUBLIC_URL_VALUE}
+LIVEKIT_API_KEY=${LIVEKIT_API_KEY_VALUE}
+LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET_VALUE}
+# Host IP LiveKit advertises for UDP media; blank lets it auto-detect.
+LIVEKIT_NODE_IP=${LIVEKIT_NODE_IP_VALUE}
+# OpenAI-compatible /audio/transcriptions endpoint for post-meeting transcripts.
+MEETING_STT_BASE_URL=${MEETING_STT_BASE_URL_VALUE}
+MEETING_STT_API_KEY=${MEETING_STT_API_KEY_VALUE}
+MEETING_STT_MODEL=${MEETING_STT_MODEL_VALUE}
+MEETING_STT_LANGUAGE=${MEETING_STT_LANGUAGE_VALUE}
+
 # ── Service topology ─────────────────────────────────────────────────────────
 # Recorded so upgrade.sh can keep these services scaled to 0 automatically on
 # future upgrades, instead of you having to re-pass --scale flags every time.
@@ -1098,6 +1290,45 @@ if [[ -n "$(get_env_var .env KB_APP_DSN)" && -n "$(get_env_var .env KB_READER_DS
     SCALE_KB="--scale kb=0"
 fi
 
+# The livekit services are behind `profiles: [meetings]`; without the profile
+# compose skips them entirely whichever side of the prompt above was taken, so
+# the profile follows the saved .env (a kept .env may disagree with a fresh
+# PACA_MEETINGS choice).
+PROFILE_OPTS=()
+case "$(printf '%s' "$(get_env_var .env MEETINGS_ENABLED)" | tr '[:upper:]' '[:lower:]')" in
+    true | 1 | yes) PROFILE_OPTS=(--profile meetings) ;;
+esac
+if [[ ${#PROFILE_OPTS[@]} -gt 0 ]]; then
+    # The API exits at boot when any LiveKit value is empty, so refuse here with
+    # a readable message instead of starting a container that keeps restarting.
+    # The STT/LLM providers are set in the admin settings, so their keys are
+    # deliberately not part of the check.
+    _meetings_missing=""
+    for _var in LIVEKIT_URL LIVEKIT_PUBLIC_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+        if [[ -z "$(get_env_var .env "$_var")" ]]; then
+            _meetings_missing="${_meetings_missing} ${_var}"
+        fi
+    done
+    if [[ -n "$_meetings_missing" ]]; then
+        die "MEETINGS_ENABLED=true but these are empty in .env:${_meetings_missing} — the API refuses to start that way. Fill them in (see deploy/meetings.env.example) or set MEETINGS_ENABLED=false."
+    fi
+    if [[ -z "$(get_env_var .env MEETING_STT_API_KEY)" ]]; then
+        info "Transcription is off until the STT provider is set in the admin settings."
+    fi
+fi
+unset _var _meetings_missing
+
+# Images built by scripts/build-images.sh are tagged "local-<rev>" and exist
+# only on this host: `--pull always` would fail trying to fetch them from a
+# registry that never had them.
+PULL_OPTS=(--pull always)
+for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+    case "$(get_env_var .env "$_image_var")" in
+        *:local-*) PULL_OPTS=(); break ;;
+    esac
+done
+unset _image_var
+
 # ── Confirm and start ─────────────────────────────────────────────────────────
 
 heading "Summary"
@@ -1115,6 +1346,7 @@ echo -e "  ${BOLD}Backups     ${RESET}$( [[ -n "$SCALE_DB_BACKUP" ]] && echo "Di
 echo -e "  ${BOLD}Storage     ${RESET}$( [[ "$STORAGE_PROVIDER" == "s3" ]] && echo "AWS S3 (${STORAGE_BUCKET})" || echo "Self-hosted RustFS" )"
 echo -e "  ${BOLD}Web app     ${RESET}$( [[ -n "$SCALE_WEB" ]] && echo "External / CDN (container skipped)" || echo "Bundled container" )"
 echo -e "  ${BOLD}Agent Runner${RESET}$( [[ -n "$SCALE_AGENT_RUNNER" ]] && echo "Disabled" || echo "Enabled" )"
+echo -e "  ${BOLD}Meetings    ${RESET}$( [[ "${#PROFILE_OPTS[@]}" -gt 0 ]] && echo "Enabled (LiveKit + recorder)" || echo "Disabled" )"
 echo -e "  ${BOLD}Admin user  ${RESET}${ADMIN_USERNAME}"
 echo ""
 
@@ -1126,7 +1358,7 @@ if [[ "$START" != "yes" ]]; then
     warn "Installation files are ready. Start Paca manually with:"
     echo ""
     bold "  cd $(pwd)"
-    bold "  ${COMPOSE_CMD} --env-file .env up -d ${SCALE_POSTGRES} ${SCALE_VALKEY} ${SCALE_KB} ${SCALE_DB_BACKUP} ${SCALE_RUSTFS} ${SCALE_WEB} ${SCALE_AGENT_RUNNER} --pull always"
+    bold "  ${COMPOSE_CMD} --env-file .env ${PROFILE_OPTS[*]+${PROFILE_OPTS[*]}} up -d ${SCALE_POSTGRES} ${SCALE_VALKEY} ${SCALE_KB} ${SCALE_DB_BACKUP} ${SCALE_RUSTFS} ${SCALE_WEB} ${SCALE_AGENT_RUNNER} ${PULL_OPTS[*]+${PULL_OPTS[*]}}"
     echo ""
     exit 0
 fi
@@ -1180,7 +1412,7 @@ SCALE_OPTS=()
 [[ -n "$SCALE_AGENT_RUNNER" ]] && SCALE_OPTS+=($SCALE_AGENT_RUNNER)
 
 # shellcheck disable=SC2086
-$COMPOSE_CMD --env-file .env up -d ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} --pull always
+$COMPOSE_CMD --env-file .env ${PROFILE_OPTS[@]+"${PROFILE_OPTS[@]}"} up -d ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} ${PULL_OPTS[@]+"${PULL_OPTS[@]}"}
 
 # ── Verify both databases ─────────────────────────────────────────────────────
 #
@@ -1267,7 +1499,9 @@ else
     # are asked over the API's own app DSN with a throwaway container of the
     # kb image (which is the only image here that ships psql).
     _kb_app_dsn="$(get_env_var .env KB_APP_DSN)"
-    # shellcheck disable=SC2086
+    # The single-quoted sh script is intentional: $1 is expanded by that shell
+    # inside the container, not by this one.
+    # shellcheck disable=SC2016,SC2086
     if ! $COMPOSE_CMD --env-file .env run --rm --no-deps -T -e KB_VERIFY_DSN="$_kb_app_dsn" kb \
         sh -c 'psql "$KB_VERIFY_DSN" -tAc "$1"' _ "SELECT extversion FROM pg_extension WHERE extname = 'vector'" >/dev/null 2>&1; then
         die "The external pgvector database is not reachable with KB_APP_DSN, or has no vector extension. Expected: roles kb_app/kb_reader and extensions vector + pg_trgm — see deploy/README.md, \"Upgrading an existing installation\"."

@@ -3,6 +3,7 @@ import { createFileRoute, useRouterState } from "@tanstack/react-router";
 import {
 	AlertTriangle,
 	Download,
+	FileText,
 	GitBranch,
 	LayoutList,
 	Plus,
@@ -19,6 +20,7 @@ import { ExportSettings } from "@/components/projects/settings/ExportSettings";
 import { GeneralSettings } from "@/components/projects/settings/GeneralSettings";
 import { GitSettings } from "@/components/projects/settings/GitSettings";
 import { JevSettings } from "@/components/projects/settings/JevSettings";
+import { ProtocolTemplatesSettings } from "@/components/projects/settings/ProtocolTemplatesSettings";
 import { RolesSettings } from "@/components/projects/settings/RolesSettings";
 import { TaskStatusesSettings } from "@/components/projects/settings/TaskStatusesSettings";
 import { TaskTypesSettings } from "@/components/projects/settings/TaskTypesSettings";
@@ -88,6 +90,11 @@ const NAV_ITEMS = [
 		id: "jev",
 		labelKey: "project.settingsPage.nav.jev",
 		icon: Sparkles,
+	},
+	{
+		id: "protocols",
+		labelKey: "project.settingsPage.nav.protocols",
+		icon: FileText,
 	},
 	{
 		id: "export",
@@ -174,6 +181,7 @@ function SettingsPage() {
 		| "custom-fields"
 		| "git"
 		| "jev"
+		| "protocols"
 		| "export"
 		| "danger"
 		| string
@@ -338,6 +346,12 @@ function SettingsPage() {
 						)}
 						{activeSection === "jev" && (
 							<JevSettings projectId={projectId} canEdit={canEditProject} />
+						)}
+						{activeSection === "protocols" && (
+							<ProtocolTemplatesSettings
+								projectId={projectId}
+								canWrite={canEditProject}
+							/>
 						)}
 						{activeSection === "export" && canExport && (
 							<ExportSettings projectId={projectId} canExport={canExport} />

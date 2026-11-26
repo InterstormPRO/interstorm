@@ -65,7 +65,9 @@ curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/instal
 ```
 
 Fetching files from a branch does not build or publish container images; the
-selected image tags must already exist in the configured registries.
+selected image tags must already exist in the configured registries. To run the
+fork's own code instead of the upstream images, see
+[Building images from your own fork](#building-images-from-your-own-fork).
 
 The installer supports:
 
@@ -81,6 +83,43 @@ The installer supports:
 | AWS S3 | Supply AWS credentials; RustFS container is suppressed |
 | HTTPS | Enabled by default — Let's Encrypt for a real domain, Caddy's local CA otherwise; can be disabled for plain HTTP |
 | Agent Runner | Enabled by default; can be skipped to reduce resource usage. See [docs/ai-agent/api-design.md](../docs/ai-agent/api-design.md) for the agent REST API once it's running. |
+| Video meetings | Disabled by default; when enabled, adds the LiveKit server, its audio recorder, and the `meetings` profile. See [Video meetings](#video-meetings-optional). |
+
+#### Building images from your own fork
+
+`docker-compose.prod.yml` only pulls images — it never builds from source. An
+install created from a fork therefore runs the upstream images unless the fork's
+own images are built and pinned. From a checkout of the fork:
+
+```bash
+git clone https://github.com/ChupaUps/paca.git && cd paca
+bash scripts/build-images.sh --env-file /srv/paca
+```
+
+`--env-file` is the directory holding the installation's `docker-compose.yml` and
+`.env` (the `PACA_DIR` you gave `install.sh`). The script builds `api`, `web`,
+`realtime`, and `agent-runner` — name services to narrow that down, or add
+`agent-server` to rebuild the sandbox image too — tags each one
+`<prefix>-<name>:local-<rev>` (default prefix `paca-fork`), and rewrites
+`PACA_API_IMAGE` / `PACA_WEB_IMAGE` / `PACA_REALTIME_IMAGE` /
+`PACA_AGENT_RUNNER_IMAGE` in place, keeping a `.env.bak.<epoch>` copy. Then
+restart without `--pull always`, since those tags exist only on this host:
+
+```bash
+cd /srv/paca
+docker compose --env-file .env up -d --force-recreate
+```
+
+- `local-*` tags are treated as host-only by both scripts: `install.sh` omits
+  `--pull always`, and `upgrade.sh` skips the registry pull and keeps the pins
+  instead of re-pointing `.env` at release versions. Re-run `build-images.sh`
+  after pulling new commits; `upgrade.sh` still refreshes the compose file,
+  Caddyfile, and any new `.env` keys.
+- A fresh install takes the same values as inputs —
+  `PACA_YES=1 PACA_API_IMAGE=... PACA_WEB_IMAGE=... bash install.sh`; the build
+  script prints the exact lines when run without `--env-file`.
+- Builds run on the host: budget roughly 5-10 minutes for `api`, 2-3 for `web`
+  on a small VPS, and leave room for the build cache plus the resulting images.
 
 #### Non-interactive install (CI, scripts, AI coding agents)
 
@@ -140,6 +179,18 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `PASSKEY_RP_ID` | Optional WebAuthn relying-party ID for passkeys; override only to share passkeys across subdomains (use a parent domain of `PUBLIC_URL`'s host). Passkeys are off when `PUBLIC_URL` is unset, and changing this invalidates every registered passkey | host of `PUBLIC_URL` |
 | `PACA_WEB` | `bundled`/`external` | `bundled` |
 | `PACA_AGENT_RUNNER` | Include the Agent Runner service (`yes`/`no`) | `yes` |
+| `PACA_MEETINGS` | Enable in-project video meetings (`yes`/`no`); adds LiveKit and its recorder behind the `meetings` profile. Re-running the installer with it also turns meetings on in a kept `.env` | `no`; a pre-set `MEETINGS_ENABLED=true` also selects yes |
+| `LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` | LiveKit key pair the server, API, and recorder share | auto-generated when meetings are enabled |
+| `LIVEKIT_PUBLIC_URL` | Browser-facing LiveKit URL; must end in `/livekit` | `wss://<PUBLIC_URL host>/livekit` |
+| `LIVEKIT_NODE_IP` | IP LiveKit advertises for UDP media | blank → auto-detect |
+| `MEETING_STT_BASE_URL` | Optional fallback for the transcription endpoint; the admin settings take precedence | `https://api.openai.com/v1` |
+| `MEETING_STT_API_KEY` | Optional — the transcription provider is configured in the admin settings; blank leaves transcription off | unset |
+| `MEETING_STT_MODEL` | Transcription model | `whisper-1` |
+| `MEETING_STT_LANGUAGE` | Optional ISO language code | blank → auto-detect |
+| `MEETING_LLM_BASE_URL` | Optional fallback for the protocol endpoint; the admin settings take precedence | unset |
+| `MEETING_LLM_API_KEY` | Optional — the protocol provider is configured in the admin settings; blank makes protocols fall back to the built-in base | unset |
+| `MEETING_LLM_MODEL` | Protocol model | unset |
+| `IMAGE_PROVIDER_BASE_URL` / `_API_KEY` / `_MODEL` / `_SIZE` / `_TIMEOUT` | Optional fallback for the image generation provider that agents' `generate_image` tool uses; configure it in **Admin → Settings → Image generation**, the page takes precedence | unset |
 | `INTERNAL_API_KEY` | API → Agent Runner pre-shared key | auto-generated |
 | `VALKEY_PASSWORD` | Password (`requirepass`) of the bundled Valkey; URL-safe, embedded in the default `REDIS_URL`. Not needed with an external `REDIS_URL` | auto-generated (a preset value is used as-is) |
 | `KB_DATABASE` | Database name inside the bundled kb container | `paca_kb` |
@@ -168,6 +219,84 @@ rather than regenerating from your new variables; delete it first if you want a
 clean re-run to pick up new values. See the comment header at the top of
 [`scripts/install.sh`](../scripts/install.sh) for this same reference inline
 with the script.
+
+### Video meetings (optional)
+
+Project meetings use a bundled LiveKit server plus its audio recorder, and
+post-meeting transcription through any OpenAI-compatible
+`/audio/transcriptions` endpoint. They are off by default: the `livekit` and
+`livekit-egress` services sit under `profiles: [meetings]` and are skipped
+unless that profile is activated.
+
+The transcription (STT) and protocol (LLM) providers are not environment
+settings any more: an administrator sets them in **Admin → Settings → Meeting
+providers**, where each has a base URL, key and model and a "test connection"
+button. The `MEETING_STT_*` and `MEETING_LLM_*` variables still work as a
+fallback that is read only while the matching field in that page is left blank,
+so an existing `.env` keeps working after the upgrade.
+
+`install.sh` sets this up when you answer "Enable video meetings?" or run with
+`PACA_MEETINGS=1`: it generates the LiveKit key pair, derives
+`LIVEKIT_PUBLIC_URL` from `PUBLIC_URL` (`wss://<host>/livekit`) and writes
+`MEETINGS_ENABLED=true`, after which both `install.sh` and `upgrade.sh` add
+`--profile meetings` on every start. Unattended example:
+
+```bash
+PACA_YES=1 PACA_MEETINGS=1 bash install.sh
+```
+
+Transcription and protocols stay off until the providers are filled in on the
+admin settings page. To fall back to `.env` instead, pass the optional values
+up front:
+
+```bash
+PACA_YES=1 PACA_MEETINGS=1 \
+MEETING_STT_BASE_URL=https://api.openai.com/v1 \
+MEETING_STT_API_KEY=sk-... MEETING_STT_MODEL=whisper-1 \
+bash install.sh
+```
+
+To turn meetings on for an installation that already exists, re-run the
+installer from its directory — it keeps `.env`, flips `MEETINGS_ENABLED` to
+`true`, and fills in only the LiveKit/STT keys that are still empty, so
+credentials, URLs and models already in `.env` are left alone:
+
+```bash
+cd /srv/paca          # the directory holding docker-compose.yml and .env
+PACA_YES=1 PACA_DIR=. PACA_MEETINGS=1 bash install.sh
+```
+
+Equivalently, write the values into `.env` yourself — the block in
+[`meetings.env.example`](meetings.env.example) lists them all, and
+`LIVEKIT_API_KEY`/`LIVEKIT_API_SECRET` just need to be a non-empty
+pair the server, API, and recorder can share, for example
+`LIVEKIT_API_KEY=API$(openssl rand -hex 6)` and
+`LIVEKIT_API_SECRET=$(openssl rand -hex 32)` — then:
+
+```bash
+docker compose --env-file .env --profile meetings up -d
+```
+
+Requirements and gotchas:
+
+- Media is direct UDP, not HTTP: allow `50000-60000/UDP` and `7881/TCP` from your
+  users' networks to the host, in the firewall and any cloud security group.
+  Only `/livekit/*` (signalling) is proxied by Caddy, so `LIVEKIT_PUBLIC_URL`
+  must end in `/livekit`.
+- `LIVEKIT_NODE_IP` matters only when the host is behind NAT and LiveKit's
+  auto-detection advertises the wrong address; `use_external_ip` handles the
+  normal case.
+- The API refuses to start when meetings are enabled and any of `LIVEKIT_URL`,
+  `LIVEKIT_PUBLIC_URL`, `LIVEKIT_API_KEY`, or `LIVEKIT_API_SECRET` is empty;
+  `install.sh` and `upgrade.sh` check the same four before starting or
+  replacing a stack. The STT/LLM providers are not part of that check — the
+  API boots without them and the pages that need one say so.
+- Recordings go to the object store (`STORAGE_*`) and are deleted after
+  `MEETING_AUDIO_RETENTION` (default `720h`); the transcript text stays in the
+  database. The recorder is CPU-hungry while a meeting is being recorded
+  (`livekit-egress` is capped at 2 vCPU / 2 GB in the compose file).
+- `MEETING_MAX_DURATION_MINUTES` (default 480) and `MEETING_TOKEN_TTL` (default
+  `10m`) bound meeting length and per-join token lifetime.
 
 ### Manual setup
 

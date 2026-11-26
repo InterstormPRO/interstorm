@@ -14,7 +14,8 @@
 				"jev": "Jev IA",
 				"dangerZone": "Zone de danger",
 				"plugins": "Plugins",
-				"export": "Exporter"
+				"export": "Exporter",
+				"protocols": "Comptes rendus de réunion"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1708,6 +1709,73 @@
 				"description": "Toutes les tâches en CSV, avec leurs commentaires et activités dans des fichiers CSV séparés, ainsi que la documentation en fichiers Markdown.",
 				"button": "Exporter le projet",
 				"inProgress": "Export en cours…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "Comptes rendus de réunion",
+			"description": "Le compte rendu est rédigé à partir de la transcription selon un modèle : une consigne pour le modèle et les sections attendues.",
+			"newTemplate": "Nouveau modèle",
+			"builtIn": "Intégré",
+			"builtInName": "Compte rendu de base",
+			"builtInDescription": "Participants, discussion, décisions, actions et questions ouvertes. Utilisé quand la réunion n'a pas de modèle.",
+			"default": "Par défaut",
+			"sectionCount": "Sections : {{count}}",
+			"setAsDefault": "Définir par défaut",
+			"editTemplate": "Modifier le modèle",
+			"deleteTemplate": "Supprimer le modèle",
+			"noPermission": {
+				"title": "Vous n'avez pas le droit de modifier les modèles de compte rendu",
+				"description": "Demandez à un administrateur du projet le droit de le modifier."
+			},
+			"empty": {
+				"title": "Pas encore de modèle",
+				"description": "Créez un modèle pour obtenir des comptes rendus avec les sections utiles à votre équipe.",
+				"createTemplate": "Créer un modèle"
+			},
+			"table": {
+				"name": "Nom",
+				"description": "Description",
+				"sections": "Sections"
+			},
+			"form": {
+				"createTitle": "Nouveau modèle de compte rendu",
+				"editTitle": "Modifier le modèle de compte rendu",
+				"description": "Le modèle rédige le compte rendu à partir de la transcription avec cette consigne et ces sections.",
+				"nameLabel": "Nom",
+				"namePlaceholder": "Par exemple : Planification hebdomadaire",
+				"descriptionLabel": "Description",
+				"descriptionPlaceholder": "À quoi sert ce modèle",
+				"optional": "(facultatif)",
+				"instructionLabel": "Consigne pour le modèle",
+				"instructionPlaceholder": "Résumez la réunion à partir de la transcription. N'inventez aucun fait absent.",
+				"instructionHint": "Précisez comment rédiger : ton, longueur, points d'attention. Les faits doivent venir uniquement de la transcription.",
+				"sectionsLabel": "Sections",
+				"sectionsHint": "Le modèle renvoie ces titres dans cet ordre. Jusqu'à 12 sections.",
+				"addSection": "Ajouter une section",
+				"sectionTitlePlaceholder": "Titre de la section",
+				"sectionHintPlaceholder": "Ce que doit contenir cette section",
+				"moveUp": "Monter",
+				"moveDown": "Descendre",
+				"removeSection": "Supprimer la section",
+				"defaultLabel": "Utiliser par défaut pour les nouvelles réunions",
+				"defaultHint": "Le modèle par défaut est présélectionné lors de la création d'un compte rendu.",
+				"cancel": "Annuler",
+				"save": "Enregistrer",
+				"create": "Créer le modèle",
+				"errors": {
+					"nameTaken": "Un modèle portant ce nom existe déjà.",
+					"invalid": "Vérifiez les champs : le nom et la consigne sont requis, et il ne peut pas y avoir plus de 12 sections.",
+					"saveFailed": "Impossible d'enregistrer le modèle. Veuillez réessayer."
+				}
+			},
+			"deleteDialog": {
+				"title": "Supprimer le modèle de compte rendu",
+				"confirmPrefix": "Le modèle",
+				"confirmSuffix": "sera supprimé. Les comptes rendus déjà créés restent inchangés.",
+				"defaultHint": "Ce modèle est celui par défaut. Jusqu'à ce qu'un autre soit choisi, les nouveaux comptes rendus utilisent celui de base.",
+				"cancel": "Annuler",
+				"delete": "Supprimer le modèle",
+				"deleteFailed": "Impossible de supprimer le modèle. Veuillez réessayer."
 			}
 		}
 	},

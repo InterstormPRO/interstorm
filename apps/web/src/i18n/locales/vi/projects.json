@@ -14,7 +14,8 @@
 				"jev": "Jev AI",
 				"dangerZone": "Khu vực nguy hiểm",
 				"plugins": "Plugin",
-				"export": "Xuất dữ liệu"
+				"export": "Xuất dữ liệu",
+				"protocols": "Biên bản cuộc họp"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1706,6 +1707,73 @@
 				"description": "Tất cả công việc dạng CSV, kèm bình luận và hoạt động trong các tệp CSV riêng, cùng tài liệu dưới dạng tệp Markdown.",
 				"button": "Xuất dự án",
 				"inProgress": "Đang xuất…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "Biên bản cuộc họp",
+			"description": "Biên bản được tạo từ bản ghi lời theo mẫu: hướng dẫn cho mô hình và các mục mà câu trả lời phải có.",
+			"newTemplate": "Mẫu mới",
+			"builtIn": "Tích hợp",
+			"builtInName": "Biên bản cơ bản",
+			"builtInDescription": "Người tham gia, thảo luận, quyết định, việc cần làm và câu hỏi mở. Dùng khi cuộc họp chưa có mẫu riêng.",
+			"default": "Mặc định",
+			"sectionCount": "Số mục: {{count}}",
+			"setAsDefault": "Đặt làm mặc định",
+			"editTemplate": "Sửa mẫu",
+			"deleteTemplate": "Xóa mẫu",
+			"noPermission": {
+				"title": "Bạn không có quyền sửa mẫu biên bản",
+				"description": "Hãy đề nghị quản trị viên dự án cấp quyền sửa dự án."
+			},
+			"empty": {
+				"title": "Chưa có mẫu nào",
+				"description": "Tạo mẫu để có biên bản với các mục mà nhóm của bạn cần.",
+				"createTemplate": "Tạo mẫu"
+			},
+			"table": {
+				"name": "Tên",
+				"description": "Mô tả",
+				"sections": "Các mục"
+			},
+			"form": {
+				"createTitle": "Mẫu biên bản mới",
+				"editTitle": "Sửa mẫu biên bản",
+				"description": "Mô hình viết biên bản từ bản ghi lời theo hướng dẫn và các mục này.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "Ví dụ: Lập kế hoạch tuần",
+				"descriptionLabel": "Mô tả",
+				"descriptionPlaceholder": "Mẫu này dùng để làm gì",
+				"optional": "(không bắt buộc)",
+				"instructionLabel": "Hướng dẫn cho mô hình",
+				"instructionPlaceholder": "Tóm tắt cuộc họp từ bản ghi lời. Không bịa ra sự việc không có trong đó.",
+				"instructionHint": "Nêu cách viết: giọng điệu, độ dài, điều cần chú ý. Sự việc chỉ lấy từ bản ghi lời.",
+				"sectionsLabel": "Các mục",
+				"sectionsHint": "Mô hình trả về các tiêu đề này theo đúng thứ tự. Tối đa 12 mục.",
+				"addSection": "Thêm mục",
+				"sectionTitlePlaceholder": "Tiêu đề mục",
+				"sectionHintPlaceholder": "Nội dung thuộc mục này",
+				"moveUp": "Lên",
+				"moveDown": "Xuống",
+				"removeSection": "Xóa mục",
+				"defaultLabel": "Dùng mặc định cho cuộc họp mới",
+				"defaultHint": "Mẫu mặc định được chọn sẵn khi tạo biên bản.",
+				"cancel": "Hủy",
+				"save": "Lưu",
+				"create": "Tạo mẫu",
+				"errors": {
+					"nameTaken": "Đã có mẫu cùng tên.",
+					"invalid": "Kiểm tra các trường: cần có tên và hướng dẫn, tối đa 12 mục.",
+					"saveFailed": "Không thể lưu mẫu. Vui lòng thử lại."
+				}
+			},
+			"deleteDialog": {
+				"title": "Xóa mẫu biên bản",
+				"confirmPrefix": "Mẫu",
+				"confirmSuffix": "sẽ bị xóa. Các biên bản đã tạo vẫn giữ nguyên.",
+				"defaultHint": "Mẫu này là mặc định. Cho đến khi chọn mẫu khác, biên bản mới dùng mẫu cơ bản.",
+				"cancel": "Hủy",
+				"delete": "Xóa mẫu",
+				"deleteFailed": "Không thể xóa mẫu. Vui lòng thử lại."
 			}
 		}
 	},

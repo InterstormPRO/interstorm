@@ -179,6 +179,11 @@ services:
       MEETING_STT_BASE_URL: http://mock-stt:8000/v1
       MEETING_STT_API_KEY: e2e-stt-key
       MEETING_STT_MODEL: whisper-1
+      # Protocols are written by the same local chat stub the perf tests use.
+      # The admin settings take precedence; the environment is the fallback.
+      MEETING_LLM_BASE_URL: http://mock-llm:8000/v1
+      MEETING_LLM_API_KEY: e2e-llm-key
+      MEETING_LLM_MODEL: mock
       MEETING_AUDIO_RETENTION: 720h
       MEETING_MAX_DURATION_MINUTES: 480
       MEETING_STT_MAX_UPLOAD_BYTES: 24MiB
@@ -232,6 +237,8 @@ services:
       livekit:
         condition: service_healthy
       mock-stt:
+        condition: service_healthy
+      mock-llm:
         condition: service_healthy
       rustfs:
         condition: service_healthy

@@ -23,7 +23,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { MeetingAttachDialog } from "@/components/projects/meetings/meeting-attach-dialog";
 import { MeetingInviteDialog } from "@/components/projects/meetings/meeting-invite-dialog";
-import { MeetingProtocolEditor } from "@/components/projects/meetings/meeting-protocol-editor";
+import { MeetingProtocolPanel } from "@/components/projects/meetings/meeting-protocol-panel";
 import {
 	MeetingStatusBadge,
 	RecordingStatusBadge,
@@ -309,7 +309,7 @@ function MeetingDetailPage() {
 						</div>
 					)}
 
-					<MeetingProtocolEditor
+					<MeetingProtocolPanel
 						projectId={projectId}
 						meeting={meeting}
 						canWrite={canWrite}
@@ -488,8 +488,8 @@ function MeetingDetailPage() {
 										</div>
 										{invite.kind === "guest_link" && invite.max_uses ? (
 											<p className="mt-1 text-xs text-muted-foreground">
-												{t("invites.usage", {
-													used: invite.used_count ?? 0,
+												{t("invites.activeUsage", {
+													active: invite.active_count ?? 0,
 													max: invite.max_uses,
 												})}
 											</p>

@@ -87,10 +87,20 @@ type Service struct {
 	activity      TaskActivity
 	publisher     events.RealtimeSink
 	cfg           Config
+	// providers resolves the admin-managed STT/LLM settings. It is nil in
+	// tests and when the provider wiring is absent; every use degrades to
+	// "not configured" then.
+	providers *ProviderService
 }
 
 func New(repo meetingdom.Repository, livekit LiveKit, artifacts Artifacts, tasks TaskRepository, members MemberRepository, notifications NotificationService, activity TaskActivity, publisher events.RealtimeSink, cfg Config) *Service {
 	return &Service{repo: repo, livekit: livekit, artifacts: artifacts, tasks: tasks, members: members, notifications: notifications, activity: activity, publisher: publisher, cfg: cfg}
+}
+
+// WithProviders attaches the admin-managed provider resolver.
+func (s *Service) WithProviders(p *ProviderService) *Service {
+	s.providers = p
+	return s
 }
 
 func (s *Service) enabled() error {
@@ -100,10 +110,17 @@ func (s *Service) enabled() error {
 	return nil
 }
 
-func (s *Service) Capabilities(context.Context, uuid.UUID, uuid.UUID) (meetingdom.Capabilities, error) {
+func (s *Service) Capabilities(ctx context.Context, _ uuid.UUID, _ uuid.UUID) (meetingdom.Capabilities, error) {
+	// Without the provider resolver both flags stay false, which is exactly
+	// what the pages need to explain a disabled button.
+	sttReady, llmReady := false, false
+	if s.providers != nil {
+		sttReady, llmReady = s.providers.STTReady(ctx), s.providers.LLMReady(ctx)
+	}
 	return meetingdom.Capabilities{
 		Enabled: s.cfg.Meetings.Enabled, RecordingEnabled: s.cfg.Meetings.Enabled,
 		TranscriptionEnabled: s.cfg.Meetings.Enabled,
+		STTReady:             sttReady, LLMReady: llmReady,
 	}, nil
 }
 
@@ -293,7 +310,11 @@ func (s *Service) Join(ctx context.Context, in meetingdom.JoinInput) (*meetingdo
 	if displayName == "" {
 		displayName = member.DisplayName()
 	}
-	return s.joinRoom(ctx, m, &in.ActorID, nil, displayName, meetingdom.ParticipantRole(memberRole(m, in.ActorID)), in.Consent, nil)
+	accountID := in.ActorID
+	return s.joinRoom(ctx, m, &meetingdom.MeetingParticipant{
+		ID: uuid.New(), MeetingID: m.ID, AccountID: &accountID,
+		Role: meetingdom.ParticipantRole(memberRole(m, in.ActorID)),
+	}, displayName, in.Consent)
 }
 
 func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meetingdom.JoinResult, error) {
@@ -314,15 +335,23 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 		if name == "" || len(name) > 120 {
 			return nil, meetingdom.ErrInvalidMeeting
 		}
-		// Reserve a seat before issuing a token: two simultaneous joins must
-		// not overshoot the limit. A failed join returns the seat.
-		if _, err := s.repo.ConsumeInviteUse(ctx, invite.ID); err != nil {
+		// The seat is an online slot: it is taken together with the participant
+		// row, so two simultaneous joins cannot overshoot the limit, and it is
+		// freed when the participant_left webhook sets left_at.
+		session := uuid.New()
+		participantID := uuid.New()
+		now := time.Now()
+		seat, err := s.repo.ReserveInviteSeat(ctx, invite.ID, &meetingdom.MeetingParticipant{
+			ID: participantID, MeetingID: m.ID, InviteID: &invite.ID, GuestSessionID: &session,
+			DisplayName: name, Role: meetingdom.ParticipantGuest, JoinedAt: &now, CreatedAt: now, UpdatedAt: now,
+		})
+		if err != nil {
 			return nil, err
 		}
-		session := uuid.New()
-		result, err := s.joinRoom(ctx, m, nil, &invite.ID, name, meetingdom.ParticipantGuest, in.Consent, &session)
+		result, err := s.joinRoom(ctx, m, seat, name, in.Consent)
 		if err != nil {
-			_ = s.repo.ReleaseInviteUse(ctx, invite.ID)
+			// The seat is only worth keeping if the guest actually joined.
+			_ = s.repo.CancelSeatReservation(ctx, invite.ID, seat.ID)
 			return nil, err
 		}
 		return result, nil
@@ -333,7 +362,10 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 	if name == "" || len(name) > 120 {
 		return nil, meetingdom.ErrInvalidMeeting
 	}
-	result, err := s.joinRoom(ctx, m, nil, &invite.ID, name, meetingdom.ParticipantGuest, in.Consent, nil)
+	result, err := s.joinRoom(ctx, m, &meetingdom.MeetingParticipant{
+		ID: uuid.New(), MeetingID: m.ID, InviteID: &invite.ID, DisplayName: name,
+		Role: meetingdom.ParticipantGuest, JoinedAt: timePtr(time.Now()),
+	}, name, in.Consent)
 	if err != nil {
 		return nil, err
 	}
@@ -347,26 +379,24 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 	return result, nil
 }
 
-func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID, inviteID *uuid.UUID, displayName string, role meetingdom.ParticipantRole, consent bool, guestSessionID *uuid.UUID) (*meetingdom.JoinResult, error) {
+// joinRoom issues the LiveKit token for an already-reserved participant. A
+// participant whose row is nil (project members) is upserted here; a guest
+// seat was inserted by ReserveInviteSeat before the token is minted.
+func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, participant *meetingdom.MeetingParticipant, displayName string, consent bool) (*meetingdom.JoinResult, error) {
 	recording := m.RecordingStatus == meetingdom.RecordingStarting || m.RecordingStatus == meetingdom.RecordingRecording
 	if recording && !consent {
 		return nil, meetingdom.ErrConsentRequired
 	}
 	now := time.Now()
-	var consentAt *time.Time
-	if consent {
-		consentAt = &now
-	}
-	participantID := uuid.New()
-	identity := "guest-" + participantID.String()
-	if accountID != nil {
-		identity = accountID.String()
-	} else if guestSessionID != nil {
+	identity := "guest-" + participant.ID.String()
+	if participant.AccountID != nil {
+		identity = participant.AccountID.String()
+	} else if participant.GuestSessionID != nil {
 		// Reusing the invite id would disconnect every guest who came
 		// through the same shared link, so each session gets its own.
-		identity = "guest-" + guestSessionID.String()
-	} else if inviteID != nil {
-		identity = "guest-" + inviteID.String()
+		identity = "guest-" + participant.GuestSessionID.String()
+	} else if participant.InviteID != nil {
+		identity = "guest-" + participant.InviteID.String()
 	}
 	if err := s.livekit.EnsureRoom(ctx, m.RoomName); err != nil {
 		return nil, err
@@ -375,11 +405,22 @@ func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, accountID
 	if err != nil {
 		return nil, err
 	}
-	_, err = s.repo.UpsertParticipant(ctx, &meetingdom.MeetingParticipant{
-		ID: participantID, MeetingID: m.ID, AccountID: accountID, InviteID: inviteID, GuestSessionID: guestSessionID,
-		DisplayName: displayName, Role: role, JoinedAt: &now, RecordingConsentAt: consentAt, CreatedAt: now, UpdatedAt: now,
-	})
-	if err != nil {
+	var consentAt *time.Time
+	if consent {
+		consentAt = &now
+	}
+	participant.DisplayName = displayName
+	participant.JoinedAt = &now
+	if participant.RecordingConsentAt == nil {
+		participant.RecordingConsentAt = consentAt
+	}
+	if participant.CreatedAt.IsZero() {
+		participant.CreatedAt = now
+	}
+	participant.UpdatedAt = now
+	// Upserting a reserved seat refreshes the same row (the guest-session
+	// conflict target), which keeps the seat count unchanged.
+	if _, err := s.repo.UpsertParticipant(ctx, participant); err != nil {
 		return nil, err
 	}
 	if m.Status != meetingdom.MeetingLive {
@@ -710,6 +751,16 @@ func (s *Service) ListInvites(ctx context.Context, projectID, meetingID, actorID
 		return nil, err
 	}
 	for _, invite := range invites {
+		if invite.Kind == meetingdom.InviteGuestLink {
+			// ActiveCount is what the connection limit applies to, so the
+			// invite list shows live occupancy rather than lifetime joins.
+			active, err := s.repo.CountActiveInviteParticipants(ctx, invite.ID)
+			if err != nil {
+				return nil, err
+			}
+			invite.ActiveCount = active
+			continue
+		}
 		if invite.Kind != meetingdom.InviteMember || invite.MemberID == nil {
 			continue
 		}
@@ -891,9 +942,15 @@ func (s *Service) GetGuestInvite(ctx context.Context, token string) (*meetingdom
 	}
 	view := &meetingdom.GuestInviteView{Title: m.Title, ScheduledAt: m.ScheduledAt, Duration: m.DurationMinutes, Organizer: organizer, GuestName: name, Status: string(invite.Status), MeetingStatus: string(m.Status), ExpiresAt: invite.ExpiresAt, Live: m.Status == meetingdom.MeetingLive, RecordingActive: m.RecordingStatus == meetingdom.RecordingStarting || m.RecordingStatus == meetingdom.RecordingRecording}
 	if invite.Kind == meetingdom.InviteGuestLink {
+		// The limit counts simultaneous connections, so the guest page shows
+		// the seats free right now, not the lifetime join statistic.
 		left := 0
 		if invite.MaxUses != nil {
-			left = max(*invite.MaxUses-invite.UsedCount, 0)
+			occupied := invite.UsedCount
+			if active, err := s.repo.CountActiveInviteParticipants(ctx, invite.ID); err == nil {
+				occupied = active
+			}
+			left = max(*invite.MaxUses-occupied, 0)
 		}
 		view.IsShared, view.UsesLeft = true, &left
 	}
@@ -1015,38 +1072,31 @@ func (s *Service) HandleWebhook(ctx context.Context, event meetingdom.WebhookEve
 	return nil
 }
 
+// CompleteTranscription stores a finished transcript. The protocol is no
+// longer built here: it is generated on request (RequestProtocol), so a
+// completed transcription leaves the meeting without one and, for a meeting
+// created from a task, keeps the attachment pending until a protocol exists.
 func (s *Service) CompleteTranscription(ctx context.Context, meetingID uuid.UUID, transcript string, segments []meetingdom.TranscriptSegment, protocol string) error {
 	m, err := s.repo.FindByIDUnscoped(ctx, meetingID)
 	if err != nil {
 		return err
 	}
-	if strings.TrimSpace(protocol) == "" {
-		participants, err := s.repo.ListParticipants(ctx, m.ID)
-		if err != nil {
+	if strings.TrimSpace(protocol) != "" {
+		if err := s.ensureProtocolFile(ctx, m, protocol, actorOrCreator(m)); err != nil {
 			return err
 		}
-		protocol = BuildProtocolMarkdown(m, transcript, segments, participants)
-	}
-	m.ProtocolMarkdown = &protocol
-	if err := s.ensureProtocolFile(ctx, m, protocol, actorOrCreator(m)); err != nil {
-		return err
 	}
 	if err := s.repo.CompleteProcessing(ctx, m.ID, transcript, segments, protocol); err != nil {
 		return err
 	}
-	m.TranscriptText, m.TranscriptSegments, m.ProtocolMarkdown = &transcript, segments, &protocol
+	m.TranscriptText, m.TranscriptSegments = &transcript, segments
+	if strings.TrimSpace(protocol) != "" {
+		m.ProtocolMarkdown = &protocol
+	}
 	m.TranscriptionStatus = meetingdom.TranscriptionReady
 	s.publish(ctx, m, events.TopicMeetingTranscriptReady, uuid.Nil, nil)
 	if m.SourceTaskID == nil {
 		return s.repo.SetAttachmentStatus(ctx, m.ID, meetingdom.AttachmentNotNeeded)
-	}
-	_, err = s.AttachToTask(ctx, meetingdom.AttachInput{ProjectID: m.ProjectID, MeetingID: m.ID, TaskID: *m.SourceTaskID, ActorID: actorOrCreator(m)})
-	if err != nil {
-		// The transcript is durable. Attachment has its own retry queue and must
-		// not turn a successful STT attempt into a failed transcription.
-		_ = s.repo.DeferProtocolAttachment(ctx, m.ID, time.Now().Add(time.Minute))
-		m.ProtocolAttachmentStatus = meetingdom.AttachmentFailed
-		s.publish(ctx, m, events.TopicMeetingUpdated, uuid.Nil, &m.ID)
 	}
 	return nil
 }

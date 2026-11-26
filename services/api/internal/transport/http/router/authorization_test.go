@@ -189,6 +189,12 @@ var openRouteGroups = []struct {
 			// hold by default.
 			"GET /api/v1/agents/me/conversations/{conversationId}/attachments",
 			"POST /api/v1/agents/me/conversations/{conversationId}/attachments",
+			// generate_image: the same agent self-service contract as the file
+			// tools above. The agent's own API key authorizes; the handler
+			// resolves the conversation through AuthorizeConversationArtifacts
+			// (404 unless the caller IS this conversation's agent) and only then
+			// runs the workspace image provider and attaches the result.
+			"POST /api/v1/agents/me/conversations/{conversationId}/images",
 			// Agent self-service SQL tools (phase 5.2: sql_list_connections /
 			// sql_list_tables / sql_table_schema / sql_query). Same contract as
 			// the memories and files above — the agent's own API key is the

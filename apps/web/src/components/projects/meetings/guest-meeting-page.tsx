@@ -9,6 +9,7 @@ import {
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Spinner } from "@/components/ui/spinner";
+import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import {
 	guestMeetingInviteQueryOptions,
 	joinGuestMeeting,
@@ -34,7 +35,15 @@ export function GuestMeetingPage({ token }: { token: string }) {
 		}) => joinGuestMeeting(token, displayName, consent),
 		onSuccess: setJoinResult,
 		onError: (error) => {
-			setJoinError(error instanceof Error ? error.message : t("join.failed"));
+			// The invitation may have filled up between loading the page and
+			// pressing join: every simultaneous seat is taken.
+			setJoinError(
+				getApiErrorCode(error) === ApiErrorCode.MeetingInviteExhausted
+					? t("guest.limitReached")
+					: error instanceof Error
+						? error.message
+						: t("join.failed"),
+			);
 			notifyError(error, t("join.failed"));
 		},
 	});

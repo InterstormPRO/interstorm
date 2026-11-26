@@ -35,6 +35,13 @@
 #   install.sh records the source in .env, so later upgrades can omit the two
 #   source variables unless you want to switch repositories or branches.
 #
+#   Branch mode only changes which deployment files are downloaded; images come
+#   from the repositories recorded in .env. To run a fork's own code, build it
+#   with scripts/build-images.sh --env-file . (from a checkout) first — this
+#   script then keeps those "local-*" tags and skips the registry pull instead
+#   of replacing them with release images. See deploy/README.md, "Building
+#   images from your own fork".
+#
 # ── Non-interactive (CI, scripts, AI coding agents) ──────────────────────────
 #   Set PACA_YES=1. This is REQUIRED for unattended use — without it, any
 #   prompt this script reaches will block on a `read`, and in a sandbox that
@@ -400,6 +407,50 @@ if [[ "$PROCEED" != "yes" ]]; then
     exit 0
 fi
 
+# ── Video meetings ──────────────────────────────────────
+# The livekit services sit behind `profiles: [meetings]` in the compose file:
+# without the profile compose ignores them, so the profile has to follow the
+# saved .env on every run — otherwise an upgrade silently drops live meetings
+# and the gateway's /livekit route starts failing.
+
+PROFILE_OPTS=()
+if [[ "$(get_env_var .env MEETINGS_ENABLED)" == "true" ]]; then
+    heading "Video meetings"
+    PROFILE_OPTS=(--profile meetings)
+
+    # The API refuses to start with any of these empty when meetings are
+    # enabled, and a crash-looping API takes the whole install down. Checked
+    # before anything is downloaded, re-pinned, or replaced. The STT/LLM
+    # providers live in the admin settings, so their keys may stay empty here
+    # and the API still boots.
+    _meetings_missing=""
+    for _var in LIVEKIT_URL LIVEKIT_PUBLIC_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+        if [[ -z "$(get_env_var .env "$_var")" ]]; then
+            _meetings_missing="${_meetings_missing} ${_var}"
+        fi
+    done
+    if [[ -n "$_meetings_missing" ]]; then
+        die "MEETINGS_ENABLED=true but these are empty in .env:${_meetings_missing} — the API refuses to start that way. Fill them in (see deploy/meetings.env.example), or set MEETINGS_ENABLED=false."
+    fi
+    if [[ -z "$(get_env_var .env MEETING_STT_API_KEY)" ]]; then
+        info "No STT key in .env — the transcription provider is configured in the admin settings."
+    fi
+    info "Meetings enabled — the meetings profile will be started."
+else
+    info "Meetings disabled."
+fi
+
+# Images built by scripts/build-images.sh carry a "local-<rev>" tag and exist
+# only on this host: pulling would fail on them, and re-pinning would point
+# .env at a tag no registry has.
+LOCAL_IMAGES="no"
+for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+    case "$(get_env_var .env "$_image_var")" in
+        *:local-*) LOCAL_IMAGES="yes" ;;
+    esac
+done
+unset _image_var
+
 # ── Storage backend migration ──────────────────────────────────────────────────
 # MinIO pulled its own images from Docker Hub and archived its open-source
 # repo (see docs/deployment/README.md) — this release's docker-compose.yml
@@ -647,6 +698,14 @@ if [[ "$PACA_VERSION" != "latest" ]]; then
     backup_env_once
     for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
         current_image="$(get_env_var .env "$var")"
+        case "$current_image" in
+            *:local-*)
+                # Locally built from a checkout (scripts/build-images.sh) — no
+                # registry tag matches it, so leave the pin alone.
+                info "Keeping ${var}=${current_image} (locally built image)."
+                continue
+                ;;
+        esac
         if [[ "$PACA_IMAGE_PREFIX_EXPLICIT" == "1" || -z "$current_image" ]]; then
             image_name="$(echo "$var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
             image_repo="${PACA_IMAGE_PREFIX}-${image_name}"
@@ -968,7 +1027,7 @@ if [[ "${PACA_PRUNE_IMAGES:-yes}" != "no" ]]; then
     # shellcheck disable=SC2086
     while IFS= read -r _id; do
         [[ -n "$_id" ]] && OLD_IMAGE_IDS+=("$_id")
-    done < <($COMPOSE_CMD --env-file .env images -q 2>/dev/null || true)
+    done < <($COMPOSE_CMD --env-file .env "${PROFILE_OPTS[@]+${PROFILE_OPTS[@]}}" images -q 2>/dev/null || true)
     if [[ -n "$AGENT_SERVER_IMAGE_AT_START" ]]; then
         _id="$(docker image inspect --format '{{.Id}}' "$AGENT_SERVER_IMAGE_AT_START" 2>/dev/null || true)"
         [[ -n "$_id" ]] && OLD_IMAGE_IDS+=("$_id")
@@ -991,8 +1050,13 @@ if [[ "$(get_env_var .env PACA_AGENT_RUNNER)" != "no" ]]; then
     fi
 fi
 
-# shellcheck disable=SC2086
-$COMPOSE_CMD --env-file .env pull
+if [[ "$LOCAL_IMAGES" == "yes" ]]; then
+    warn "This install runs images built from a local checkout ('local-*' tags) — skipping the registry pull."
+    warn "Rebuild them from your checkout with scripts/build-images.sh --env-file $(pwd), then re-run this script."
+else
+    # shellcheck disable=SC2086
+    $COMPOSE_CMD --env-file .env "${PROFILE_OPTS[@]+${PROFILE_OPTS[@]}}" pull
+fi
 
 # --remove-orphans would tear down the MinIO container KEEP_MINIO is
 # deliberately keeping running (it's no longer defined in the compose file
@@ -1003,7 +1067,7 @@ if [[ "$KEEP_MINIO" != "yes" ]]; then
     UP_FLAGS+=(--remove-orphans)
 fi
 # shellcheck disable=SC2086
-$COMPOSE_CMD --env-file .env up "${UP_FLAGS[@]}" ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} "$@"
+$COMPOSE_CMD --env-file .env "${PROFILE_OPTS[@]+${PROFILE_OPTS[@]}}" up "${UP_FLAGS[@]}" ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} "$@"
 
 # ── Verify both databases ─────────────────────────────────────────────────────
 #
@@ -1107,6 +1171,6 @@ info "Version: ${IMAGE_TAG}"
 echo ""
 echo -e "${DIM}Database migrations run automatically on API startup.${RESET}"
 echo ""
-echo -e "  ${BOLD}Check status:${RESET}  ${COMPOSE_CMD} --env-file .env ps"
-echo -e "  ${BOLD}View logs:${RESET}     ${COMPOSE_CMD} --env-file .env logs -f"
+echo -e "  ${BOLD}Check status:${RESET}  ${COMPOSE_CMD} --env-file .env ${PROFILE_OPTS[*]+${PROFILE_OPTS[*]}} ps"
+echo -e "  ${BOLD}View logs:${RESET}     ${COMPOSE_CMD} --env-file .env ${PROFILE_OPTS[*]+${PROFILE_OPTS[*]}} logs -f"
 echo ""

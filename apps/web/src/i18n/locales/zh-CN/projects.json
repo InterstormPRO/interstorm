@@ -14,7 +14,8 @@
 				"jev": "Jev AI",
 				"dangerZone": "危险区域",
 				"plugins": "插件",
-				"export": "导出"
+				"export": "导出",
+				"protocols": "会议纪要"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1706,6 +1707,73 @@
 				"description": "所有任务导出为 CSV，其评论和活动导出为单独的 CSV 文件，文档导出为 Markdown 文件。",
 				"button": "导出项目",
 				"inProgress": "正在导出…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "会议纪要",
+			"description": "会议纪要按照模板根据转写文本生成：包括给模型的指令和回答必须包含的章节。",
+			"newTemplate": "新建模板",
+			"builtIn": "内置",
+			"builtInName": "基础会议纪要",
+			"builtInDescription": "参会者、讨论、决定、行动项和待解决问题。会议没有自己的模板时使用。",
+			"default": "默认",
+			"sectionCount": "章节数：{{count}}",
+			"setAsDefault": "设为默认",
+			"editTemplate": "编辑模板",
+			"deleteTemplate": "删除模板",
+			"noPermission": {
+				"title": "您没有编辑会议纪要模板的权限",
+				"description": "请联系项目管理员授予您编辑该项目的权限。"
+			},
+			"empty": {
+				"title": "还没有模板",
+				"description": "创建模板，即可获得包含团队所需章节的会议纪要。",
+				"createTemplate": "创建模板"
+			},
+			"table": {
+				"name": "名称",
+				"description": "描述",
+				"sections": "章节"
+			},
+			"form": {
+				"createTitle": "新建会议纪要模板",
+				"editTitle": "编辑会议纪要模板",
+				"description": "模型将按照此指令和章节，根据转写文本生成会议纪要。",
+				"nameLabel": "名称",
+				"namePlaceholder": "例如：每周计划",
+				"descriptionLabel": "描述",
+				"descriptionPlaceholder": "该模板的用途",
+				"optional": "（可选）",
+				"instructionLabel": "给模型的指令",
+				"instructionPlaceholder": "根据转写文本总结会议，不要编造文本中没有的事实。",
+				"instructionHint": "说明如何撰写：语气、篇幅、需要关注的内容。事实只能来自转写文本。",
+				"sectionsLabel": "章节",
+				"sectionsHint": "模型按此顺序返回这些标题，最多 12 个章节。",
+				"addSection": "添加章节",
+				"sectionTitlePlaceholder": "章节标题",
+				"sectionHintPlaceholder": "该章节包含的内容",
+				"moveUp": "上移",
+				"moveDown": "下移",
+				"removeSection": "删除章节",
+				"defaultLabel": "新会议默认使用",
+				"defaultHint": "创建会议纪要时默认选中该模板。",
+				"cancel": "取消",
+				"save": "保存",
+				"create": "创建模板",
+				"errors": {
+					"nameTaken": "已存在同名模板。",
+					"invalid": "请检查字段：名称和指令为必填，章节不超过 12 个。",
+					"saveFailed": "无法保存模板，请重试。"
+				}
+			},
+			"deleteDialog": {
+				"title": "删除会议纪要模板",
+				"confirmPrefix": "模板",
+				"confirmSuffix": "将被删除。已生成的会议纪要保持不变。",
+				"defaultHint": "该模板为默认模板。在选择其他默认模板前，新会议纪要将使用基础模板。",
+				"cancel": "取消",
+				"delete": "删除模板",
+				"deleteFailed": "无法删除模板，请重试。"
 			}
 		}
 	},

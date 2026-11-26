@@ -548,6 +548,29 @@
 			"saving": "Guardando…",
 			"save": "Guardar cambios"
 		},
+		"imageProvider": {
+			"title": "Generación de imágenes",
+			"description": "Un endpoint de imágenes compatible con OpenAI, configurado una sola vez para todo el espacio de trabajo. Cuando alguien pide una foto o una imagen a un agente, este la genera aquí y adjunta el resultado a la conversación.",
+			"loading": "Cargando ajustes…",
+			"loadFailed": "No se pudo cargar la configuración del proveedor de imágenes.",
+			"baseUrl": "URL base",
+			"baseUrlHint": "URL base de la API sin la ruta: se añade /images/generations, p. ej. https://api.openai.com/v1.",
+			"model": "Modelo",
+			"modelHint": "El ID del modelo del proveedor, p. ej. gpt-image-1 o dall-e-3.",
+			"defaultSize": "Tamaño predeterminado",
+			"defaultSizeHint": "Se usa cuando el agente no elige uno, p. ej. 1024x1024. No todos los modelos admiten todos los tamaños.",
+			"apiKey": "Clave de API",
+			"apiKeySetPlaceholder": "Guardada: déjala vacía para conservarla",
+			"apiKeyPlaceholder": "Pega la clave",
+			"clearKey": "Borrar la clave guardada",
+			"save": "Guardar",
+			"saving": "Guardando…",
+			"saved": "Guardado.",
+			"test": "Probar conexión",
+			"testOk": "La conexión funciona: imagen generada en {{ms}} ms.",
+			"testFailed": "La generación falló",
+			"hint": "Basta con guardar: la herramienta generate_image de todos los agentes usa estos valores. El botón de prueba genera una imagen con los valores actuales del formulario sin guardarlos."
+		},
 		"nav": {
 			"llm": "Proveedores y modelos de LLM",
 			"workspace": "Espacio de trabajo",
@@ -557,7 +580,9 @@
 			"security": "Seguridad de acceso",
 			"embedding": "Embeddings",
 			"knowledge": "Bases de conocimiento",
-			"connections": "Bases de datos"
+			"connections": "Bases de datos",
+			"meetings": "Proveedores de reuniones",
+			"image": "Generación de imágenes"
 		},
 		"security": {
 			"roles": {
@@ -850,6 +875,36 @@
 				"readOnlyNote": "Siempre activo. El conector no tiene ninguna vía de escritura: solo envía solicitudes GET de OData, así que la publicación no se puede modificar desde aquí.",
 				"invalid": "Revisa los campos: se requieren nombre, URL de publicación y usuario, y el nombre de la base tiene 128 caracteres como máximo.",
 				"create": "Crear conexión de 1C"
+			}
+		},
+		"meetings": {
+			"title": "Proveedores de reuniones",
+			"description": "Dónde se transcriben las grabaciones y se redactan las actas. Los valores guardados aquí tienen prioridad sobre el entorno del servidor; un campo vacío usa el entorno.",
+			"baseUrl": "URL base",
+			"model": "Modelo",
+			"apiKey": "Clave de API",
+			"apiKeyPlaceholder": "Pega la clave",
+			"apiKeySetPlaceholder": "Guardada: déjala vacía para conservarla",
+			"clearKey": "Borrar la clave guardada",
+			"save": "Guardar",
+			"saving": "Guardando…",
+			"saved": "Guardado",
+			"test": "Probar conexión",
+			"testOk": "La conexión funciona ({{ms}} ms).",
+			"testFailed": "La conexión falló",
+			"loading": "Cargando los ajustes…",
+			"loadFailed": "No se pudieron cargar los ajustes de los proveedores.",
+			"stt": {
+				"title": "Transcripción (STT)",
+				"description": "Un servicio de transcripción compatible con OpenAI que convierte la grabación en texto.",
+				"baseUrlHint": "URL base de la API sin la ruta: se añade /audio/transcriptions.",
+				"language": "Idioma",
+				"languageHint": "Código de dos letras como ru o en; vacío detecta el idioma."
+			},
+			"llm": {
+				"title": "Actas (LLM)",
+				"description": "Un servicio de chat compatible con OpenAI que redacta el acta a partir de la transcripción.",
+				"baseUrlHint": "URL base de la API sin la ruta: se añade /chat/completions."
 			}
 		}
 	},

@@ -114,7 +114,7 @@
 		"guestLinkHint": "Bất kỳ ai có liên kết này đều có thể tham gia cho đến khi hết giới hạn kết nối.",
 		"label": "Tên liên kết (không bắt buộc)",
 		"labelPlaceholder": "Ví dụ: dành cho nhà thầu",
-		"maxUses": "Giới hạn kết nối",
+		"maxUses": "Giới hạn kết nối đồng thời",
 		"selectMember": "Chọn thành viên dự án",
 		"searchMembers": "Tìm thành viên",
 		"guestName": "Tên khách",
@@ -122,9 +122,8 @@
 		"guestEmailHint": "name@example.com",
 		"noEmail": "Hệ thống không tự động gửi email. Hãy sao chép liên kết được bảo vệ và tự gửi.",
 		"guestLinkReady": "Liên kết khách đã sẵn sàng. Liên kết chỉ được hiển thị một lần.",
-		"sharedLinkReady": "Hãy chia sẻ liên kết này: nó chấp nhận tối đa {{uses}} kết nối.",
+		"sharedLinkReady": "Chia sẻ liên kết này: tối đa {{uses}} khách có thể tham gia cùng lúc.",
 		"sharedLinkFallback": "Liên kết chia sẻ",
-		"usage": "Đã dùng {{used}}/{{max}} kết nối",
 		"copyLink": "Sao chép liên kết khách",
 		"copied": "Đã sao chép",
 		"linkShownOnce": "Lưu liên kết ở nơi an toàn. Máy chủ chỉ lưu giá trị băm của nó.",
@@ -141,7 +140,9 @@
 			"accepted": "Đã chấp nhận",
 			"declined": "Đã từ chối",
 			"revoked": "Đã thu hồi"
-		}
+		},
+		"maxUsesHint": "Số khách có thể ở trong phòng cùng lúc. Chỗ sẽ được giải phóng khi khách rời đi.",
+		"activeUsage": "Hiện có {{active}} trên {{max}} người trong phòng; chỗ sẽ được giải phóng khi người tham gia rời đi."
 	},
 	"protocol": {
 		"title": "Bản phiên dịch và biên bản",
@@ -154,7 +155,25 @@
 		"preview": "Xem trước",
 		"markdownHint": "Chỉnh sửa biên bản Markdown. Bình luận và tệp đã đính kèm với nhiệm vụ sẽ được cập nhật khi lưu.",
 		"markdown": "Biên bản Markdown",
-		"loadFailed": "Không thể tải biên bản."
+		"loadFailed": "Không thể tải biên bản.",
+		"basedOn": "Dựa trên mẫu {{template}}",
+		"template": "Mẫu biên bản",
+		"baseTemplate": "Biên bản cơ bản",
+		"generate": "Tạo biên bản",
+		"regenerate": "Tạo lại",
+		"generatingHint": "Biên bản đang được tạo từ bản ghi lời. Thường mất đến một phút; trang sẽ tự cập nhật.",
+		"baseNotice": "Đang hiển thị biên bản cơ bản: {{reason}}",
+		"providerMissing": "Nhà cung cấp biên bản chưa được cấu hình nên biên bản cơ bản sẽ được tạo. Quản trị viên có thể thiết lập trong cấu hình máy chủ.",
+		"busy": "Biên bản cho cuộc họp này đang được tạo.",
+		"templateMissing": "Mẫu đã chọn không còn tồn tại. Hãy chọn mẫu khác.",
+		"generateFailed": "Không thể bắt đầu tạo biên bản. Vui lòng thử lại.",
+		"empty": {
+			"title": "Chưa có biên bản",
+			"description": "Chọn mẫu và tạo biên bản từ bản ghi lời.",
+			"transcriptionPending": "Có thể tạo biên bản sau khi bản ghi được chuyển thành văn bản.",
+			"transcriptionFailed": "Chuyển lời thất bại nên không thể tạo biên bản. Hãy thử chuyển lời lại trước.",
+			"readOnly": "Thành viên dự án có quyền sửa cuộc họp có thể tạo biên bản."
+		}
 	},
 	"transcript": {
 		"tab": "Bản phiên dịch",
@@ -219,8 +238,8 @@
 		"expired": "Lời mời đã hết hạn.",
 		"unavailable": "Lời mời này không còn khả dụng.",
 		"sharedTitle": "Liên kết mời chia sẻ",
-		"sharedHint": "Liên kết này còn {{uses}} kết nối. Tên của bạn sẽ hiển thị với người tham gia.",
-		"limitReached": "Liên kết này đã hết kết nối. Hãy đề nghị người tổ chức tạo liên kết mới.",
+		"sharedHint": "Tối đa {{uses}} khách có thể tham gia cùng lúc; chỗ sẽ được giải phóng khi ai đó rời đi. Tên của bạn sẽ hiển thị với người tham gia.",
+		"limitReached": "Hiện đã hết chỗ. Hãy thử lại sau hoặc đề nghị người tổ chức tăng giới hạn.",
 		"notStarted": "Cuộc họp chưa bắt đầu",
 		"notStartedHint": "Dự kiến vào {{time}}. Bạn có thể tham gia ngay và chờ người tổ chức.",
 		"ended": "Cuộc họp này đã kết thúc.",

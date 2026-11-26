@@ -42,12 +42,19 @@ const ListConversationAttachmentsSchema = z.object({
 // message before being read into memory.
 const MAX_CONVERSATION_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
+/** Every tool routed through handleConversationTool. */
+export const CONVERSATION_TOOL_NAMES = [
+	"read_conversation",
+	"attach_conversation_file",
+	"list_conversation_attachments",
+] as const;
+
 /**
  * Resolves the conversation a file tool acts on: the explicit argument, or
  * the conversation this MCP server itself runs inside (PACA_CONVERSATION_ID,
  * set by agent-runner for every sandbox turn).
  */
-function resolveConversationId(explicit?: string): string {
+export function resolveConversationId(explicit?: string): string {
 	const id = explicit?.trim() || process.env.PACA_CONVERSATION_ID;
 	if (!id) {
 		throw new Error(

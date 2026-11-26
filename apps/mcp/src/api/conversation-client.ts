@@ -3,6 +3,7 @@ import type {
 	ConversationAttachment,
 	ConversationEventPage,
 	ConversationEventWindow,
+	GeneratedConversationImage,
 	PacaConfig,
 	SuccessEnvelope,
 } from "../types/index.js";
@@ -44,14 +45,22 @@ export class PacaAPIConversationClient {
 		this.config = config;
 	}
 
-	private async request(method: string, path: string): Promise<any> {
+	private async request(
+		method: string,
+		path: string,
+		body?: unknown,
+	): Promise<any> {
 		const url = `${this.config.baseURL}${path}`;
 		const headers: Record<string, string> = {
 			"Content-Type": "application/json",
 			"X-API-Key": this.config.apiKey,
 		};
 
-		const response = await fetch(url, { method, headers });
+		const response = await fetch(url, {
+			method,
+			headers,
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
 
 		if (!response.ok) {
 			const errorText = await response.text();
@@ -181,5 +190,25 @@ export class PacaAPIConversationClient {
 			`/api/v1/agents/me/conversations/${conversationId}/attachments`,
 		);
 		return (data ?? []) as ConversationAttachment[];
+	}
+
+	/**
+	 * Generates one image through the workspace's configured provider and
+	 * stores it as a conversation attachment — the generate_image tool. The
+	 * provider call runs on the API side, so no image bytes travel through
+	 * this process and no provider key ever reaches the model.
+	 */
+	async generateConversationImage(
+		conversationId: string,
+		input: { prompt: string; size?: string; fileName?: string },
+	): Promise<GeneratedConversationImage> {
+		const payload: Record<string, string> = { prompt: input.prompt };
+		if (input.size) payload.size = input.size;
+		if (input.fileName) payload.file_name = input.fileName;
+		return this.request(
+			"POST",
+			`/api/v1/agents/me/conversations/${conversationId}/images`,
+			payload,
+		);
 	}
 }

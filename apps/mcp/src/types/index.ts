@@ -990,6 +990,17 @@ export interface ConversationAttachment {
 }
 
 /**
+ * Answer of POST /agents/me/conversations/:id/images (generate_image): the
+ * provider ran server-side and the result is already a conversation
+ * attachment (see services/api's dto.GenerateConversationImageResponse).
+ */
+export interface GeneratedConversationImage {
+	attachment: ConversationAttachment;
+	model: string;
+	size: string;
+}
+
+/**
  * Query params for one page of a conversation's events — see
  * conversation_handler.go's parseConversationEventWindowQuery. `after` and
  * `before` are mutually exclusive; leaving both unset opens on the newest

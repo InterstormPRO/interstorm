@@ -569,12 +569,15 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// state to discard; flush it unconditionally before any of the
 	// branches below run, so it's never silently lost.
 	flushChunkBuf()
-	// Artifacts (phase 4.8): only a successful escalated turn over an
-	// ephemeral chat sandbox can have produced files, and only while the
-	// sandbox is still alive, so this runs before any teardown below and
-	// before turn_end is recorded, keeping the thread's last event the turn
-	// boundary.
-	if runErr == nil && escalatedCfg != nil && result.Handle != nil {
+	// Artifacts (phase 4.8): a successful turn can have produced files on
+	// either path — a sandbox turn through its workspace, a fast chat turn
+	// through the model's own MCP tools (attach_conversation_file,
+	// generate_image). result.Handle is nil for the chat loop, which only
+	// means there is no workspace to collect; the conversation's attachment
+	// list is still checked so those files get their thread card too. Runs
+	// before any teardown below and before turn_end is recorded, keeping the
+	// thread's last event the turn boundary.
+	if runErr == nil {
 		h.publishTurnArtifacts(runCtx, trigger, runCfg.ID, result.Handle, turnStartedAt, persistAndPublish)
 	}
 	if runErr != nil {

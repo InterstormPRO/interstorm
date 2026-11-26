@@ -14,6 +14,7 @@ import (
 	"github.com/Paca-AI/api/internal/apierr"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/service/preview"
@@ -76,6 +77,7 @@ type ConversationHandler struct {
 	listScoper    ListScoper
 	attachmentSvc attachmentdom.Service
 	previewSvc    *preview.Service
+	imageSvc      imagegendom.Service
 }
 
 // WithPreviewService attaches the Office-document PDF renderer behind
@@ -91,6 +93,15 @@ func (h *ConversationHandler) WithPreviewService(svc *preview.Service) *Conversa
 // artifacts (phase 4.8). See conversation_attachment_handler.go.
 func (h *ConversationHandler) WithAttachmentService(svc attachmentdom.Service) *ConversationHandler {
 	h.attachmentSvc = svc
+	return h
+}
+
+// WithImageService attaches the admin-managed image generation provider
+// behind POST /agents/me/conversations/{conversationId}/images — the
+// generate_image MCP tool. Optional: a nil service answers "not configured"
+// instead of mounting a provider call.
+func (h *ConversationHandler) WithImageService(svc imagegendom.Service) *ConversationHandler {
+	h.imageSvc = svc
 	return h
 }
 

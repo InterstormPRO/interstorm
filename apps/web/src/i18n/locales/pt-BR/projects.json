@@ -14,7 +14,8 @@
 				"jev": "Jev IA",
 				"dangerZone": "Zona de perigo",
 				"plugins": "Plugins",
-				"export": "Exportar"
+				"export": "Exportar",
+				"protocols": "Atas de reunião"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1706,6 +1707,73 @@
 				"description": "Todas as tarefas em CSV, com seus comentários e atividades em arquivos CSV separados, além da documentação em arquivos Markdown.",
 				"button": "Exportar projeto",
 				"inProgress": "Exportando…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "Atas de reunião",
+			"description": "A ata é redigida a partir da transcrição seguindo um modelo: uma instrução para o modelo e as seções que a resposta deve conter.",
+			"newTemplate": "Novo modelo",
+			"builtIn": "Integrado",
+			"builtInName": "Ata básica da reunião",
+			"builtInDescription": "Participantes, discussão, decisões, tarefas e questões abertas. Usado quando a reunião não tem modelo próprio.",
+			"default": "Padrão",
+			"sectionCount": "Seções: {{count}}",
+			"setAsDefault": "Tornar padrão",
+			"editTemplate": "Editar modelo",
+			"deleteTemplate": "Excluir modelo",
+			"noPermission": {
+				"title": "Você não tem permissão para editar os modelos de ata",
+				"description": "Peça a um administrador do projeto o direito de editá-lo."
+			},
+			"empty": {
+				"title": "Ainda não há modelos",
+				"description": "Crie um modelo para obter atas com as seções que sua equipe precisa.",
+				"createTemplate": "Criar modelo"
+			},
+			"table": {
+				"name": "Nome",
+				"description": "Descrição",
+				"sections": "Seções"
+			},
+			"form": {
+				"createTitle": "Novo modelo de ata",
+				"editTitle": "Editar modelo de ata",
+				"description": "O modelo redige a ata a partir da transcrição com esta instrução e estas seções.",
+				"nameLabel": "Nome",
+				"namePlaceholder": "Por exemplo: Planejamento semanal",
+				"descriptionLabel": "Descrição",
+				"descriptionPlaceholder": "Para que serve este modelo",
+				"optional": "(opcional)",
+				"instructionLabel": "Instrução para o modelo",
+				"instructionPlaceholder": "Resuma a reunião a partir da transcrição. Não invente fatos que não estejam nela.",
+				"instructionHint": "Diga como redigir: tom, extensão, no que prestar atenção. Os fatos devem vir apenas da transcrição.",
+				"sectionsLabel": "Seções",
+				"sectionsHint": "O modelo retorna estes títulos nesta ordem. Até 12 seções.",
+				"addSection": "Adicionar seção",
+				"sectionTitlePlaceholder": "Título da seção",
+				"sectionHintPlaceholder": "O que entra nesta seção",
+				"moveUp": "Mover para cima",
+				"moveDown": "Mover para baixo",
+				"removeSection": "Remover seção",
+				"defaultLabel": "Usar por padrão em novas reuniões",
+				"defaultHint": "O modelo padrão vem pré-selecionado ao criar uma ata.",
+				"cancel": "Cancelar",
+				"save": "Salvar",
+				"create": "Criar modelo",
+				"errors": {
+					"nameTaken": "Já existe um modelo com esse nome.",
+					"invalid": "Verifique os campos: nome e instrução são obrigatórios e não pode haver mais de 12 seções.",
+					"saveFailed": "Não foi possível salvar o modelo. Tente novamente."
+				}
+			},
+			"deleteDialog": {
+				"title": "Excluir modelo de ata",
+				"confirmPrefix": "O modelo",
+				"confirmSuffix": "será excluído. As atas já criadas com ele permanecem.",
+				"defaultHint": "Este modelo é o padrão. Até escolher outro, as novas atas usam o modelo básico.",
+				"cancel": "Cancelar",
+				"delete": "Excluir modelo",
+				"deleteFailed": "Não foi possível excluir o modelo. Tente novamente."
 			}
 		}
 	},

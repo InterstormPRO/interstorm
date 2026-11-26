@@ -512,6 +512,29 @@
 				"deleteFailed": "Failed to delete the provider. Please try again."
 			}
 		},
+		"imageProvider": {
+			"title": "Image generation",
+			"description": "An OpenAI-compatible image endpoint, configured once for the whole workspace. When someone asks an agent for a photo or a picture, the agent generates it here and attaches the result to the conversation.",
+			"loading": "Loading settings…",
+			"loadFailed": "Could not load the image provider settings.",
+			"baseUrl": "Base URL",
+			"baseUrlHint": "Base URL of the API without the path: /images/generations is appended, e.g. https://api.openai.com/v1.",
+			"model": "Model",
+			"modelHint": "The provider's model ID, e.g. gpt-image-1 or dall-e-3.",
+			"defaultSize": "Default size",
+			"defaultSizeHint": "Used when the agent does not choose one, e.g. 1024x1024. Not every model accepts every size.",
+			"apiKey": "API key",
+			"apiKeySetPlaceholder": "Saved — leave empty to keep it",
+			"apiKeyPlaceholder": "Paste the key",
+			"clearKey": "Clear the stored key",
+			"save": "Save",
+			"saving": "Saving…",
+			"saved": "Saved.",
+			"test": "Test connection",
+			"testOk": "Connection works: an image was generated in {{ms}} ms.",
+			"testFailed": "Generation failed",
+			"hint": "Saving here is enough — every agent's generate_image tool uses these values. The test button generates one image with the current form values without saving them."
+		},
 		"nav": {
 			"workspace": "Workspace",
 			"signIn": "Sign-in",
@@ -521,7 +544,9 @@
 			"embedding": "Embeddings",
 			"knowledge": "Knowledge bases",
 			"connections": "Databases",
-			"llm": "LLM providers & models"
+			"llm": "LLM providers & models",
+			"meetings": "Meeting providers",
+			"image": "Image generation"
 		},
 		"security": {
 			"roles": {
@@ -851,6 +876,36 @@
 			"discard": "Discard changes",
 			"saving": "Saving…",
 			"save": "Save changes"
+		},
+		"meetings": {
+			"title": "Meeting providers",
+			"description": "Where recordings are transcribed and protocols are written. Values saved here take precedence over the server environment; an empty field falls back to it.",
+			"baseUrl": "Base URL",
+			"model": "Model",
+			"apiKey": "API key",
+			"apiKeyPlaceholder": "Paste the key",
+			"apiKeySetPlaceholder": "Saved — leave empty to keep it",
+			"clearKey": "Clear the stored key",
+			"save": "Save",
+			"saving": "Saving…",
+			"saved": "Saved",
+			"test": "Test connection",
+			"testOk": "Connection works ({{ms}} ms).",
+			"testFailed": "Connection failed",
+			"loading": "Loading settings…",
+			"loadFailed": "Could not load the provider settings.",
+			"stt": {
+				"title": "Transcription (STT)",
+				"description": "An OpenAI-compatible transcription endpoint that turns a recording into text.",
+				"baseUrlHint": "Base URL of the API without the path: /audio/transcriptions is appended.",
+				"language": "Language",
+				"languageHint": "Two-letter code such as ru or en; empty detects the language."
+			},
+			"llm": {
+				"title": "Protocols (LLM)",
+				"description": "An OpenAI-compatible chat endpoint that writes the protocol from the transcript.",
+				"baseUrlHint": "Base URL of the API without the path: /chat/completions is appended."
+			}
 		}
 	},
 	"serviceAccounts": {

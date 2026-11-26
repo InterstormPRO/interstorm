@@ -17,6 +17,8 @@ interface Meeting {
 	recording_status: string;
 	transcription_status: string;
 	protocol_attachment_status: string;
+	protocol_generation_status: string;
+	protocol_generation_notice?: string;
 	last_error?: string | null;
 }
 
@@ -214,11 +216,11 @@ test.describe("project meetings", () => {
 			(current) => current.transcription_status === "ready",
 			"transcription",
 		);
+		// Transcription never writes a protocol by itself: it waits for the button.
 		await waitForMeeting(
-			(current) => current.protocol_attachment_status === "ready",
-			"protocol attachment",
+			(current) => current.protocol_generation_status === "none",
+			"an unrequested protocol",
 		);
-		expect(finalMeeting?.last_error).toBeFalsy();
 
 		const transcript = await request.get(
 			`${API_URL}/projects/${projectId}/meetings/${meeting.id}/transcript`,
@@ -227,13 +229,39 @@ test.describe("project meetings", () => {
 		expect((await transcript.json()).data.text).toContain(
 			"Mock meeting transcript",
 		);
+
+		// Requesting a protocol is the only way one is ever written. No template
+		// is passed, so the API resolves the project default and then the base one.
+		const requested = await request.post(
+			`${API_URL}/projects/${projectId}/meetings/${meeting.id}/protocol/generate`,
+			{ data: {} },
+		);
+		expect(requested.status(), await requested.text()).toBe(202);
+		await waitForMeeting(
+			(current) => current.protocol_generation_status === "ready",
+			"protocol generation",
+		);
+		await waitForMeeting(
+			(current) => current.protocol_attachment_status === "ready",
+			"protocol attachment",
+		);
+		expect(finalMeeting?.last_error).toBeFalsy();
+
 		const protocol = await request.get(
 			`${API_URL}/projects/${projectId}/meetings/${meeting.id}/protocol`,
 		);
 		expect(protocol.ok()).toBeTruthy();
-		expect((await protocol.json()).data.markdown).toContain(
-			"Mock meeting transcript",
-		);
+		const protocolView = (await protocol.json()).data as {
+			markdown: string;
+			template_name: string;
+			generation_status: string;
+			notice: string;
+		};
+		expect(protocolView.generation_status).toBe("ready");
+		expect(protocolView.markdown.length).toBeGreaterThan(0);
+		expect(protocolView.template_name).toBe("Base meeting protocol");
+		// The stub answers, so the deterministic fallback is not what is shown.
+		expect(protocolView.notice).toBe("");
 
 		const attachmentsResponse = await request.get(
 			`${API_URL}/projects/${projectId}/meetings/${meeting.id}/protocol-attachments`,

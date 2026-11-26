@@ -24,6 +24,14 @@ type Transcriber interface {
 	Transcribe(ctx context.Context, fileName, contentType string, audio io.Reader) (stt.Result, error)
 }
 
+// TranscriberProvider resolves the transcription provider for one attempt.
+// The provider is admin-managed, so the processor must not capture a client
+// at construction time: a changed key, model or endpoint applies to the next
+// attempt without a restart.
+type TranscriberProvider interface {
+	Transcriber(ctx context.Context) (Transcriber, error)
+}
+
 // TranscriptionCompleter persists a successful transcript and starts protocol attachment.
 type TranscriptionCompleter interface {
 	CompleteTranscription(ctx context.Context, meetingID uuid.UUID, transcript string, segments []meetingdom.TranscriptSegment, protocol string) error
@@ -34,14 +42,14 @@ type TranscriptionCompleter interface {
 type Processor struct {
 	artifacts Artifacts
 	completer TranscriptionCompleter
-	stt       Transcriber
+	providers TranscriberProvider
 	maxUpload int64
 	ffmpeg    string
 }
 
 // NewProcessor creates a meeting processor. ffmpegPath is injectable for tests.
-func NewProcessor(artifacts Artifacts, completer TranscriptionCompleter, transcriber Transcriber, maxUpload int64, ffmpegPath string) *Processor {
-	return &Processor{artifacts: artifacts, completer: completer, stt: transcriber, maxUpload: maxUpload, ffmpeg: ffmpegPath}
+func NewProcessor(artifacts Artifacts, completer TranscriptionCompleter, providers TranscriberProvider, maxUpload int64, ffmpegPath string) *Processor {
+	return &Processor{artifacts: artifacts, completer: completer, providers: providers, maxUpload: maxUpload, ffmpeg: ffmpegPath}
 }
 
 // Process performs one transcription attempt. Temporary files are always removed.
@@ -51,6 +59,15 @@ func (p *Processor) Process(ctx context.Context, m *meetingdom.Meeting) error {
 	}
 	if p.maxUpload < 1024*1024 {
 		return fmt.Errorf("meeting processor: STT upload limit must be at least 1 MiB")
+	}
+	// Resolve the provider before downloading two gigabytes of audio: an
+	// unadministrated provider must fail one attempt with a readable reason.
+	if p.providers == nil {
+		return fmt.Errorf("meeting processor: %w", meetingdom.ErrSTTNotConfigured)
+	}
+	transcriber, err := p.providers.Transcriber(ctx)
+	if err != nil {
+		return fmt.Errorf("meeting processor: %w", err)
 	}
 	dir, err := os.MkdirTemp("", "paca-meeting-stt-*")
 	if err != nil {
@@ -85,7 +102,7 @@ func (p *Processor) Process(ctx context.Context, m *meetingdom.Meeting) error {
 		if err != nil {
 			return fmt.Errorf("meeting processor: open chunk: %w", err)
 		}
-		result, transcribeErr := p.stt.Transcribe(ctx, fmt.Sprintf("meeting-%03d.wav", i), "audio/wav", file)
+		result, transcribeErr := transcriber.Transcribe(ctx, fmt.Sprintf("meeting-%03d.wav", i), "audio/wav", file)
 		_ = file.Close()
 		if transcribeErr != nil {
 			return fmt.Errorf("meeting processor: transcribe chunk %d: %w", i+1, transcribeErr)

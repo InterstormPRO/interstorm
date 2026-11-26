@@ -49,6 +49,17 @@ const (
 	AttachmentNotNeeded AttachmentStatus = "not_needed"
 )
 
+// ProtocolGenerationStatus tracks the on-demand protocol builder.
+type ProtocolGenerationStatus string
+
+const (
+	ProtocolGenerationNone    ProtocolGenerationStatus = "none"
+	ProtocolGenerationQueued  ProtocolGenerationStatus = "queued"
+	ProtocolGenerationRunning ProtocolGenerationStatus = "running"
+	ProtocolGenerationReady   ProtocolGenerationStatus = "ready"
+	ProtocolGenerationFailed  ProtocolGenerationStatus = "failed"
+)
+
 type InviteKind string
 
 const (
@@ -96,18 +107,25 @@ type Meeting struct {
 	TranscriptText           *string
 	TranscriptSegments       []TranscriptSegment
 	ProtocolMarkdown         *string
-	ActualStartedAt          *time.Time
-	ActualEndedAt            *time.Time
-	RecordingStartedBy       *uuid.UUID
-	RecordingStartedAt       *time.Time
-	RecordingEndedAt         *time.Time
-	ProcessingAttempts       int
-	ProcessingStartedAt      *time.Time
-	NextAttemptAt            *time.Time
-	LastError                *string
-	CreatedAt                time.Time
-	UpdatedAt                time.Time
-	DeletedAt                *time.Time
+	// ProtocolTemplateID is the template the protocol was generated with;
+	// nil means the deterministic built-in protocol (or no protocol yet).
+	ProtocolTemplateID         *uuid.UUID
+	ProtocolGenerationStatus   ProtocolGenerationStatus
+	ProtocolGenerationNotice   string
+	ProtocolGenerationAttempts int
+	ProtocolRequestedBy        *uuid.UUID
+	ActualStartedAt            *time.Time
+	ActualEndedAt              *time.Time
+	RecordingStartedBy         *uuid.UUID
+	RecordingStartedAt         *time.Time
+	RecordingEndedAt           *time.Time
+	ProcessingAttempts         int
+	ProcessingStartedAt        *time.Time
+	NextAttemptAt              *time.Time
+	LastError                  *string
+	CreatedAt                  time.Time
+	UpdatedAt                  time.Time
+	DeletedAt                  *time.Time
 }
 
 type TranscriptSegment struct {
@@ -135,6 +153,9 @@ type MeetingInvite struct {
 	Label     string
 	MaxUses   *int
 	UsedCount int
+	// ActiveCount is how many shared-link sessions are in the room right now.
+	// The connection limit applies to this number, not to UsedCount.
+	ActiveCount int
 	// Token is populated only in the response that creates a guest invitation.
 	Token string `json:"-"`
 }
@@ -174,6 +195,10 @@ type Capabilities struct {
 	CanWrite             bool `json:"can_write"`
 	RecordingEnabled     bool `json:"recording_enabled"`
 	TranscriptionEnabled bool `json:"transcription_enabled"`
+	// STTReady reports whether a transcription provider is configured (admin
+	// settings first, then environment); LLMReady does the same for protocols.
+	STTReady bool `json:"stt_ready"`
+	LLMReady bool `json:"llm_ready"`
 }
 
 type CreateMeetingInput struct {
@@ -239,6 +264,22 @@ var (
 	ErrRecordingNotActive    = errors.New("recording is not active")
 	ErrWebhookAlreadyHandled = errors.New("webhook already handled")
 	ErrMeetingsDisabled      = errors.New("meetings are disabled")
+	// ErrProtocolBusy means a generation for this meeting is already queued or
+	// running; a second request would duplicate LLM spend and file writes.
+	ErrProtocolBusy             = errors.New("meeting protocol generation is already in progress")
+	ErrProtocolTemplateNotFound = errors.New("meeting protocol template not found")
+	// ErrProtocolTemplateNameTaken is a duplicate name inside one project;
+	// names are unique case-insensitively.
+	ErrProtocolTemplateNameTaken = errors.New("meeting protocol template name is already used")
+	// ErrSTTNotConfigured/ErrLLMNotConfigured mean neither admin settings nor
+	// environment supply a usable provider.
+	ErrSTTNotConfigured = errors.New("transcription provider is not configured")
+	ErrLLMNotConfigured = errors.New("protocol provider is not configured")
+	// ErrInvalidProviderSettings is a rejected admin input (base URL shape,
+	// missing model); ErrProviderEncryptionUnavailable means a key was supplied
+	// but ENCRYPTION_KEY is not configured so it cannot be stored safely.
+	ErrInvalidProviderSettings       = errors.New("invalid meeting provider settings")
+	ErrProviderEncryptionUnavailable = errors.New("encryption key not configured")
 )
 
 // Repository is the persistence boundary for meetings and their aggregates.
@@ -254,10 +295,13 @@ type Repository interface {
 	FindInviteByID(ctx context.Context, meetingID, inviteID uuid.UUID) (*MeetingInvite, error)
 	FindGuestInviteByTokenHash(ctx context.Context, tokenHash string) (*MeetingInvite, error)
 	UpdateInvite(ctx context.Context, invite *MeetingInvite) error
-	// ConsumeInviteUse reserves one shared-link connection without exceeding
-	// MaxUses. ReleaseInviteUse returns a reservation whose join failed.
-	ConsumeInviteUse(ctx context.Context, inviteID uuid.UUID) (*MeetingInvite, error)
-	ReleaseInviteUse(ctx context.Context, inviteID uuid.UUID) error
+	// ReserveInviteSeat takes one simultaneous-connection seat on a shared link
+	// and inserts the guest participant inside the same transaction, so two
+	// simultaneous joins cannot overshoot MaxUses. CancelSeatReservation
+	// removes the participant and the counted use when the join itself fails.
+	ReserveInviteSeat(ctx context.Context, inviteID uuid.UUID, p *MeetingParticipant) (*MeetingParticipant, error)
+	CancelSeatReservation(ctx context.Context, inviteID, participantID uuid.UUID) error
+	CountActiveInviteParticipants(ctx context.Context, inviteID uuid.UUID) (int, error)
 	UpsertParticipant(ctx context.Context, p *MeetingParticipant) (*MeetingParticipant, error)
 	FindParticipant(ctx context.Context, meetingID uuid.UUID, accountID, inviteID *uuid.UUID) (*MeetingParticipant, error)
 	ListParticipants(ctx context.Context, meetingID uuid.UUID) ([]*MeetingParticipant, error)
@@ -284,6 +328,27 @@ type Repository interface {
 	SetProtocolFile(ctx context.Context, meetingID, fileID uuid.UUID) error
 	SetAttachmentStatus(ctx context.Context, meetingID uuid.UUID, status AttachmentStatus) error
 	DeferProtocolAttachment(ctx context.Context, meetingID uuid.UUID, nextAttempt time.Time) error
+
+	// On-demand protocol generation.
+	QueueProtocolGeneration(ctx context.Context, meetingID uuid.UUID, templateID *uuid.UUID, actorID uuid.UUID) error
+	ClaimProtocolGeneration(ctx context.Context) (*Meeting, error)
+	ReclaimStaleProtocolGeneration(ctx context.Context, staleBefore time.Time) (int64, error)
+	SetProtocolGenerationResult(ctx context.Context, meetingID uuid.UUID, templateID *uuid.UUID, markdown, notice string) error
+	FailProtocolGeneration(ctx context.Context, meetingID uuid.UUID, reason string) error
+
+	// Project protocol templates.
+	ListProtocolTemplates(ctx context.Context, projectID uuid.UUID) ([]*ProtocolTemplate, error)
+	FindProtocolTemplate(ctx context.Context, projectID, id uuid.UUID) (*ProtocolTemplate, error)
+	FindDefaultProtocolTemplate(ctx context.Context, projectID uuid.UUID) (*ProtocolTemplate, error)
+	CreateProtocolTemplate(ctx context.Context, t *ProtocolTemplate) error
+	UpdateProtocolTemplate(ctx context.Context, t *ProtocolTemplate) error
+	DeleteProtocolTemplate(ctx context.Context, projectID, id uuid.UUID) error
+	SetDefaultProtocolTemplate(ctx context.Context, projectID, id uuid.UUID) error
+
+	// Meeting provider settings (admin-managed STT and protocol LLM).
+	GetMeetingProviderSettings(ctx context.Context) (*ProviderSettings, error)
+	SaveMeetingSTTSettings(ctx context.Context, s *ProviderSettings) error
+	SaveMeetingLLMSettings(ctx context.Context, s *ProviderSettings) error
 }
 
 // Service defines meeting use-cases used by HTTP handlers and workers.
@@ -315,6 +380,19 @@ type Service interface {
 	CompleteTranscription(ctx context.Context, meetingID uuid.UUID, transcript string, segments []TranscriptSegment, protocol string) error
 	RetryTranscription(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error
 	RetryProtocolAttachment(ctx context.Context, meetingID uuid.UUID) error
+	RequestProtocol(ctx context.Context, projectID, meetingID, actorID uuid.UUID, templateID *uuid.UUID) (*Meeting, error)
+	GenerateProtocol(ctx context.Context, m *Meeting) error
+	ProtocolView(ctx context.Context, projectID, meetingID uuid.UUID) (*ProtocolView, error)
+	ListProtocolTemplates(ctx context.Context, projectID uuid.UUID) ([]*ProtocolTemplate, error)
+	CreateProtocolTemplate(ctx context.Context, in ProtocolTemplateInput) (*ProtocolTemplate, error)
+	UpdateProtocolTemplate(ctx context.Context, in ProtocolTemplateInput) (*ProtocolTemplate, error)
+	DeleteProtocolTemplate(ctx context.Context, projectID, id uuid.UUID) error
+	SetDefaultProtocolTemplate(ctx context.Context, projectID, id uuid.UUID) error
+	ProviderSettings(ctx context.Context) (*ProviderSettings, error)
+	UpdateSTTSettings(ctx context.Context, in STTProviderInput, actorID uuid.UUID) (*ProviderSettings, error)
+	UpdateLLMSettings(ctx context.Context, in LLMProviderInput, actorID uuid.UUID) (*ProviderSettings, error)
+	TestSTTSettings(ctx context.Context, in STTProviderInput) (*ProviderTestResult, error)
+	TestLLMSettings(ctx context.Context, in LLMProviderInput) (*ProviderTestResult, error)
 }
 
 type JoinResult struct {
@@ -322,6 +400,18 @@ type JoinResult struct {
 	ServerURL       string `json:"server_url"`
 	RoomName        string `json:"room_name"`
 	RecordingActive bool   `json:"recording_active"`
+}
+
+// ProtocolView is everything the meeting page needs to render the protocol
+// panel: the generated text, which template produced it, and how the last
+// generation ended. An empty TemplateName means the built-in base protocol.
+type ProtocolView struct {
+	Markdown         string                   `json:"markdown"`
+	TemplateID       *uuid.UUID               `json:"template_id,omitempty"`
+	TemplateName     string                   `json:"template_name"`
+	GenerationStatus ProtocolGenerationStatus `json:"generation_status"`
+	Notice           string                   `json:"notice"`
+	UpdatedAt        time.Time                `json:"updated_at"`
 }
 
 type GuestInviteView struct {

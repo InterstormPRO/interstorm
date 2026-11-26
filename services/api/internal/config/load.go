@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strconv"
 	"strings"
@@ -177,22 +178,41 @@ func Load() (*Config, error) {
 		STTAPIKey:          env("MEETING_STT_API_KEY", ""),
 		STTModel:           env("MEETING_STT_MODEL", ""),
 		STTLanguage:        env("MEETING_STT_LANGUAGE", ""),
+		LLMBaseURL:         env("MEETING_LLM_BASE_URL", ""),
+		LLMAPIKey:          env("MEETING_LLM_API_KEY", ""),
+		LLMModel:           env("MEETING_LLM_MODEL", ""),
 		AudioRetention:     meetingAudioRetention,
 		MaxDurationMinutes: meetingMaxDuration,
 		STTMaxUploadBytes:  meetingSTTMaxUploadBytes,
 		TokenTTL:           meetingTokenTTL,
 	}
 	if meetingsEnabled {
+		// Only the LiveKit pair is required: transcription and protocol
+		// providers are configured in the admin settings page, so an empty
+		// MEETING_STT_* block is a supported state, not a startup failure.
 		for name, value := range map[string]string{
 			"LIVEKIT_URL": meetings.LiveKitURL, "LIVEKIT_PUBLIC_URL": meetings.LiveKitPublicURL,
 			"LIVEKIT_API_KEY": meetings.LiveKitAPIKey, "LIVEKIT_API_SECRET": meetings.LiveKitAPISecret,
-			"MEETING_STT_BASE_URL": meetings.STTBaseURL, "MEETING_STT_API_KEY": meetings.STTAPIKey,
-			"MEETING_STT_MODEL": meetings.STTModel,
 		} {
 			if value == "" {
 				errs = append(errs, fmt.Errorf("config: %s must be set when MEETINGS_ENABLED=true", name))
 			}
 		}
+		if meetings.STTBaseURL == "" || meetings.STTAPIKey == "" || meetings.STTModel == "" {
+			slog.Warn("config: MEETING_STT_* is incomplete; the transcription provider must be configured in the admin settings page")
+		}
+	}
+
+	imageGenTimeout, err := parseDuration(env("IMAGE_PROVIDER_TIMEOUT", "120s"))
+	if err != nil || imageGenTimeout <= 0 {
+		return nil, fmt.Errorf("config: IMAGE_PROVIDER_TIMEOUT must be a positive duration")
+	}
+	imageGen := ImageGenConfig{
+		BaseURL:     env("IMAGE_PROVIDER_BASE_URL", ""),
+		APIKey:      env("IMAGE_PROVIDER_API_KEY", ""),
+		Model:       env("IMAGE_PROVIDER_MODEL", ""),
+		DefaultSize: env("IMAGE_PROVIDER_SIZE", ""),
+		Timeout:     imageGenTimeout,
 	}
 
 	officePreviewTimeout, err := parseDuration(env("OFFICE_PREVIEW_TIMEOUT", "60s"))
@@ -307,6 +327,7 @@ func Load() (*Config, error) {
 			UseSSL:          storageUseSSL,
 		},
 		Meetings: meetings,
+		ImageGen: imageGen,
 		OfficePreview: OfficePreviewConfig{
 			Binary:      env("OFFICE_PREVIEW_BIN", "soffice"),
 			Timeout:     officePreviewTimeout,

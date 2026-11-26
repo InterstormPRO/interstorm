@@ -504,6 +504,14 @@ The agent's own view of the same list — what the MCP `list_conversation_attach
 
 ---
 
+### `POST /api/v1/agents/me/conversations/:conversationId/images`
+
+`generate_image`'s endpoint. Body: `{"prompt": "…", "size"?: "1024x1024", "file_name"?: "…"}`. The API renders the picture with the workspace-wide image provider — Admin → Settings → Image generation, an OpenAI-compatible `/images/generations` endpoint whose key is stored encrypted, with `IMAGE_PROVIDER_*` as an environment fallback — and attaches it through the same `AttachConversationFile` path as the upload above, so generated pictures need no separate storage or ACL, and no base64 ever enters the response. The prompt is capped at 4000 characters and the downloaded result at 24 MB.
+
+Authorized exactly like the attachment uploads: the caller must be this conversation's agent. **Response:** `201 Created` `{"attachment": …, "model": "…", "size": "…"}`. A deployment without a configured provider answers `409 IMAGE_PROVIDER_NOT_CONFIGURED`; a provider-side failure is `502 IMAGE_GENERATION_FAILED`.
+
+---
+
 ### `POST /api/v1/projects/:projectId/conversations/:conversationId/pause`
 
 Interrupt the in-flight turn without tearing anything down — for `llm` agents the container keeps running; for `acp` agents a `pause_turn` message is forwarded to the bridge. A no-op if nothing is currently running. There is no `resume` endpoint.

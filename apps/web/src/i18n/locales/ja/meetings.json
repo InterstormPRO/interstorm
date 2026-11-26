@@ -114,7 +114,7 @@
 		"guestLinkHint": "このリンクを知っている人は、接続上限に達するまで参加できます。",
 		"label": "リンク名（任意）",
 		"labelPlaceholder": "例：取引先向け",
-		"maxUses": "接続上限",
+		"maxUses": "同時接続数の上限",
 		"selectMember": "プロジェクトメンバーを選択",
 		"searchMembers": "メンバーを検索",
 		"guestName": "ゲスト名",
@@ -122,9 +122,8 @@
 		"guestEmailHint": "name@example.com",
 		"noEmail": "メールは自動送信されません。保護リンクをコピーして自分で送ってください。",
 		"guestLinkReady": "ゲスト用リンクの準備ができました。表示は一度だけです。",
-		"sharedLinkReady": "このリンクを共有してください。最大{{uses}}件の接続を受け付けます。",
+		"sharedLinkReady": "このリンクを共有してください。同時に {{uses}} 人まで参加できます。",
 		"sharedLinkFallback": "共有リンク",
-		"usage": "{{max}}件中{{used}}件の接続を使用",
 		"copyLink": "ゲストリンクをコピー",
 		"copied": "コピーしました",
 		"linkShownOnce": "リンクは安全に保管してください。サーバーにはハッシュのみ保存されます。",
@@ -141,7 +140,9 @@
 			"accepted": "承認済み",
 			"declined": "辞退済み",
 			"revoked": "取り消し済み"
-		}
+		},
+		"maxUsesHint": "同時に在室できるゲスト数です。ゲストが退出すると枠が空きます。",
+		"activeUsage": "現在 {{max}} 人中 {{active}} 人が在室中です。退出すると枠が空きます。"
 	},
 	"protocol": {
 		"title": "文字起こしと議事録",
@@ -154,7 +155,25 @@
 		"preview": "プレビュー",
 		"markdownHint": "Markdownの議事録を編集します。保存すると添付済みのタスクコメントとファイルも更新されます。",
 		"markdown": "Markdown議事録",
-		"loadFailed": "議事録を読み込めませんでした。"
+		"loadFailed": "議事録を読み込めませんでした。",
+		"basedOn": "テンプレート「{{template}}」に基づく",
+		"template": "議事録テンプレート",
+		"baseTemplate": "基本の議事録",
+		"generate": "議事録を作成",
+		"regenerate": "再生成",
+		"generatingHint": "文字起こしから議事録を作成しています。通常1分ほどかかります。ページは自動的に更新されます。",
+		"baseNotice": "基本の議事録を表示しています：{{reason}}",
+		"providerMissing": "議事録プロバイダーが設定されていないため、基本の議事録を作成します。管理者がサーバー設定で構成できます。",
+		"busy": "この会議の議事録はすでに作成中です。",
+		"templateMissing": "選択したテンプレートは存在しません。別のものを選択してください。",
+		"generateFailed": "議事録の作成を開始できませんでした。もう一度お試しください。",
+		"empty": {
+			"title": "議事録はまだありません",
+			"description": "テンプレートを選んで、文字起こしから議事録を作成します。",
+			"transcriptionPending": "録音の文字起こしが完了すると議事録を作成できます。",
+			"transcriptionFailed": "文字起こしに失敗したため、議事録を作成できません。まず文字起こしを再試行してください。",
+			"readOnly": "会議の編集権限を持つプロジェクトメンバーが議事録を作成できます。"
+		}
 	},
 	"transcript": {
 		"tab": "文字起こし",
@@ -219,8 +238,8 @@
 		"expired": "この招待は期限切れです。",
 		"unavailable": "この招待は利用できません。",
 		"sharedTitle": "共有招待リンク",
-		"sharedHint": "このリンクの残り接続数は{{uses}}件です。参加者にあなたの名前が表示されます。",
-		"limitReached": "このリンクは接続上限に達しました。主催者に新しいリンクを依頼してください。",
+		"sharedHint": "同時に {{uses}} 人まで参加できます。誰かが退出すると枠が空きます。あなたの名前は参加者に表示されます。",
+		"limitReached": "現在すべての枠が埋まっています。しばらくしてから再試行するか、主催者に上限の引き上げを依頼してください。",
 		"notStarted": "この会議はまだ始まっていません",
 		"notStartedHint": "{{time}} 開始予定です。今参加して主催者を待つことができます。",
 		"ended": "この会議はすでに終了しました。",

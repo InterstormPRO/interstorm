@@ -114,7 +114,7 @@
 		"guestLinkHint": "Anyone with this link can join until the connection limit is used up.",
 		"label": "Link name (optional)",
 		"labelPlaceholder": "For example: for the contractor",
-		"maxUses": "Connection limit",
+		"maxUses": "Simultaneous connections limit",
 		"selectMember": "Select a project member",
 		"searchMembers": "Search members",
 		"guestName": "Guest name",
@@ -122,9 +122,8 @@
 		"guestEmailHint": "name@example.com",
 		"noEmail": "No email is sent automatically. Copy the protected link and send it yourself.",
 		"guestLinkReady": "The protected guest link is ready. It is shown only once.",
-		"sharedLinkReady": "Share this link: it accepts up to {{uses}} connections.",
+		"sharedLinkReady": "Share this link: up to {{uses}} guests can join at the same time.",
 		"sharedLinkFallback": "Shared link",
-		"usage": "{{used}} of {{max}} connections used",
 		"copyLink": "Copy guest link",
 		"copied": "Copied",
 		"linkShownOnce": "Store this link securely. The server keeps only its hash.",
@@ -141,7 +140,9 @@
 			"accepted": "Accepted",
 			"declined": "Declined",
 			"revoked": "Revoked"
-		}
+		},
+		"maxUsesHint": "How many guests can be in the room at the same time. A seat frees up when a guest leaves.",
+		"activeUsage": "{{active}} of {{max}} in the room now; a seat frees up when a participant leaves."
 	},
 	"protocol": {
 		"title": "Transcript and protocol",
@@ -154,7 +155,25 @@
 		"preview": "Preview",
 		"markdownHint": "Edit the Markdown protocol. Attached task comments and files are updated when you save.",
 		"markdown": "Markdown protocol",
-		"loadFailed": "Could not load the protocol."
+		"loadFailed": "Could not load the protocol.",
+		"basedOn": "Based on the {{template}} template",
+		"template": "Protocol template",
+		"baseTemplate": "Base meeting protocol",
+		"generate": "Create protocol",
+		"regenerate": "Regenerate",
+		"generatingHint": "The protocol is being written from the transcript. This usually takes up to a minute; the page updates by itself.",
+		"baseNotice": "Showing the base protocol: {{reason}}",
+		"providerMissing": "The protocol provider is not configured, so a base protocol is created instead. An administrator can set it up in the server settings.",
+		"busy": "A protocol is already being written for this meeting.",
+		"templateMissing": "The selected template no longer exists. Pick another one.",
+		"generateFailed": "Could not start the protocol generation. Please try again.",
+		"empty": {
+			"title": "No protocol yet",
+			"description": "Pick a template and create a protocol from the meeting transcript.",
+			"transcriptionPending": "A protocol can be created once the recording is transcribed.",
+			"transcriptionFailed": "The transcription failed, so a protocol cannot be created. Retry the transcription first.",
+			"readOnly": "A project member with the right to edit meetings can create the protocol."
+		}
 	},
 	"transcript": {
 		"tab": "Transcript",
@@ -219,8 +238,8 @@
 		"expired": "This invitation has expired.",
 		"unavailable": "This invitation is no longer available.",
 		"sharedTitle": "Shared invitation link",
-		"sharedHint": "{{uses}} connections left on this link. Your name will be visible to the participants.",
-		"limitReached": "This link has no connections left. Ask the organizer for a new one.",
+		"sharedHint": "Up to {{uses}} guests can join at the same time; a seat frees up when someone leaves. Your name will be visible to the participants.",
+		"limitReached": "All the seats are taken right now. Try again later or ask the organizer to raise the limit.",
 		"notStarted": "This meeting has not started yet",
 		"notStartedHint": "Scheduled for {{time}}. You can join now and wait for the organizer.",
 		"ended": "This meeting has already ended.",

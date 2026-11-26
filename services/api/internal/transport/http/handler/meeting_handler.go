@@ -101,6 +101,7 @@ func (h *MeetingHandler) Capabilities(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.MeetingCapabilitiesResponse{
 		Enabled: capabilities.Enabled, CanWrite: capabilities.CanWrite,
 		RecordingEnabled: capabilities.RecordingEnabled, TranscriptionEnabled: capabilities.TranscriptionEnabled,
+		STTReady: capabilities.STTReady, LLMReady: capabilities.LLMReady,
 	})
 }
 
@@ -392,18 +393,20 @@ func (h *MeetingHandler) RetryTranscription(w http.ResponseWriter, r *http.Reque
 	presenter.NoContent(w)
 }
 
+// Protocol returns the protocol panel state. A meeting without a protocol is
+// not an error: the panel needs the generation status to offer the button.
 func (h *MeetingHandler) Protocol(w http.ResponseWriter, r *http.Request) {
 	projectID, meetingID, err := meetingIDs(r)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	markdown, err := h.svc.GetProtocol(r.Context(), projectID, meetingID)
+	view, err := h.svc.ProtocolView(r.Context(), projectID, meetingID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.MeetingProtocolResponse{Markdown: markdown})
+	presenter.OK(w, r, dto.MeetingProtocolFromView(view))
 }
 
 func (h *MeetingHandler) UpdateProtocol(w http.ResponseWriter, r *http.Request) {

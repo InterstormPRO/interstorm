@@ -548,6 +548,29 @@
 			"saving": "Đang lưu…",
 			"save": "Lưu thay đổi"
 		},
+		"imageProvider": {
+			"title": "Tạo hình ảnh",
+			"description": "Một điểm cuối hình ảnh tương thích OpenAI, chỉ cần cấu hình một lần cho toàn bộ không gian làm việc. Khi ai đó nhờ trợ lý tạo ảnh, trợ lý sẽ tạo ở đây và đính kèm kết quả vào cuộc trò chuyện.",
+			"loading": "Đang tải cài đặt…",
+			"loadFailed": "Không tải được cài đặt nhà cung cấp hình ảnh.",
+			"baseUrl": "URL gốc",
+			"baseUrlHint": "URL gốc của API không kèm đường dẫn: /images/generations sẽ được thêm vào, ví dụ https://api.openai.com/v1.",
+			"model": "Mô hình",
+			"modelHint": "ID mô hình của nhà cung cấp, ví dụ gpt-image-1 hoặc dall-e-3.",
+			"defaultSize": "Kích thước mặc định",
+			"defaultSizeHint": "Dùng khi trợ lý không chọn kích thước, ví dụ 1024x1024. Không phải mô hình nào cũng nhận mọi kích thước.",
+			"apiKey": "Khóa API",
+			"apiKeySetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+			"apiKeyPlaceholder": "Dán khóa",
+			"clearKey": "Xóa khóa đã lưu",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu.",
+			"test": "Kiểm tra kết nối",
+			"testOk": "Kết nối hoạt động: đã tạo ảnh trong {{ms}} ms.",
+			"testFailed": "Tạo ảnh thất bại",
+			"hint": "Chỉ cần lưu là đủ — công cụ generate_image của mọi trợ lý dùng các giá trị này. Nút kiểm tra tạo một ảnh với giá trị hiện tại của biểu mẫu mà không lưu."
+		},
 		"nav": {
 			"llm": "Nhà cung cấp và mô hình LLM",
 			"workspace": "Không gian làm việc",
@@ -557,7 +580,9 @@
 			"security": "Bảo mật đăng nhập",
 			"embedding": "Embedding",
 			"knowledge": "Cơ sở tri thức",
-			"connections": "Cơ sở dữ liệu"
+			"connections": "Cơ sở dữ liệu",
+			"meetings": "Nhà cung cấp cuộc họp",
+			"image": "Tạo hình ảnh"
 		},
 		"security": {
 			"roles": {
@@ -850,6 +875,36 @@
 				"readOnlyNote": "Luôn bật. Connector không có đường ghi nào: nó chỉ gửi yêu cầu GET OData nên không thể thay đổi bản công bố từ đây.",
 				"invalid": "Kiểm tra các trường: cần có tên, URL bản công bố và người dùng; tên cơ sở tối đa 128 ký tự.",
 				"create": "Tạo kết nối 1C"
+			}
+		},
+		"meetings": {
+			"title": "Nhà cung cấp cuộc họp",
+			"description": "Nơi chuyển lời bản ghi và tạo biên bản. Giá trị lưu ở đây được ưu tiên hơn biến môi trường của máy chủ; ô trống sẽ dùng biến môi trường.",
+			"baseUrl": "URL cơ sở",
+			"model": "Mô hình",
+			"apiKey": "Khóa API",
+			"apiKeyPlaceholder": "Dán khóa",
+			"apiKeySetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+			"clearKey": "Xóa khóa đã lưu",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu",
+			"test": "Kiểm tra kết nối",
+			"testOk": "Kết nối thành công ({{ms}} ms).",
+			"testFailed": "Kết nối thất bại",
+			"loading": "Đang tải cấu hình…",
+			"loadFailed": "Không thể tải cấu hình nhà cung cấp.",
+			"stt": {
+				"title": "Chuyển lời (STT)",
+				"description": "Dịch vụ chuyển lời tương thích OpenAI, biến bản ghi thành văn bản.",
+				"baseUrlHint": "URL cơ sở của API không kèm đường dẫn: /audio/transcriptions sẽ được thêm vào.",
+				"language": "Ngôn ngữ",
+				"languageHint": "Mã hai chữ cái như ru hoặc en; để trống sẽ tự nhận diện."
+			},
+			"llm": {
+				"title": "Biên bản (LLM)",
+				"description": "Dịch vụ chat tương thích OpenAI, viết biên bản từ bản ghi lời.",
+				"baseUrlHint": "URL cơ sở của API không kèm đường dẫn: /chat/completions sẽ được thêm vào."
 			}
 		}
 	},

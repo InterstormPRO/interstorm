@@ -304,7 +304,7 @@ curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/instal
   PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash
 ```
 
-The script walks you through configuration interactively and starts the full stack. Open `http://your-server-ip` when it finishes. Branch installs read the deployment files from that branch and record the source in `.env`; container images still come from the official repositories unless `PACA_IMAGE_PREFIX` and `PACA_AGENT_SERVER_IMAGE_PREFIX` are set. See [deploy/README.md](deploy/README.md#install-from-a-fork-branch) for fork-published images.
+The script walks you through configuration interactively and starts the full stack. Open `http://your-server-ip` when it finishes. Branch installs read the deployment files from that branch and record the source in `.env`; container images still come from the official repositories unless `PACA_IMAGE_PREFIX` and `PACA_AGENT_SERVER_IMAGE_PREFIX` are set — to run the branch's own code, build it locally with `scripts/build-images.sh` ([deploy/README.md](deploy/README.md#building-images-from-your-own-fork)). Video meetings are opt-in: answer the installer's "Enable video meetings?" prompt or set `PACA_MEETINGS=1` ([deploy/README.md](deploy/README.md#video-meetings-optional)).
 
 <p align="center">
   <img src="docs/assets/demo-install.gif" width="720" alt="How to Install Paca on Any Linux Server with One Command" />

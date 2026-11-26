@@ -14,7 +14,8 @@
 				"jev": "Jev AI",
 				"dangerZone": "위험 구역",
 				"plugins": "플러그인",
-				"export": "내보내기"
+				"export": "내보내기",
+				"protocols": "회의 회의록"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1706,6 +1707,73 @@
 				"description": "모든 작업은 CSV로, 댓글과 활동은 별도의 CSV 파일로, 문서는 Markdown 파일로 내보냅니다.",
 				"button": "프로젝트 내보내기",
 				"inProgress": "내보내는 중…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "회의 회의록",
+			"description": "회의록은 템플릿에 따라 전사 내용으로 작성됩니다. 모델 지시문과 답변에 포함할 섹션을 정의합니다.",
+			"newTemplate": "새 템플릿",
+			"builtIn": "기본 제공",
+			"builtInName": "기본 회의록",
+			"builtInDescription": "참가자, 논의, 결정, 할 일, 미해결 질문. 회의에 자체 템플릿이 없을 때 사용됩니다.",
+			"default": "기본",
+			"sectionCount": "섹션 수: {{count}}",
+			"setAsDefault": "기본으로 지정",
+			"editTemplate": "템플릿 편집",
+			"deleteTemplate": "템플릿 삭제",
+			"noPermission": {
+				"title": "회의록 템플릿을 편집할 권한이 없습니다",
+				"description": "프로젝트 관리자에게 편집 권한을 요청하세요."
+			},
+			"empty": {
+				"title": "아직 템플릿이 없습니다",
+				"description": "팀에 필요한 섹션으로 회의록을 얻으려면 템플릿을 만드세요.",
+				"createTemplate": "템플릿 만들기"
+			},
+			"table": {
+				"name": "이름",
+				"description": "설명",
+				"sections": "섹션"
+			},
+			"form": {
+				"createTitle": "새 회의록 템플릿",
+				"editTitle": "회의록 템플릿 편집",
+				"description": "모델은 이 지시문과 섹션에 따라 전사 내용으로 회의록을 작성합니다.",
+				"nameLabel": "이름",
+				"namePlaceholder": "예: 주간 계획",
+				"descriptionLabel": "설명",
+				"descriptionPlaceholder": "이 템플릿의 용도",
+				"optional": "(선택)",
+				"instructionLabel": "모델 지시문",
+				"instructionPlaceholder": "전사 내용으로 회의를 요약하세요. 없는 사실을 만들어내지 마세요.",
+				"instructionHint": "어떻게 작성할지(문체, 길이, 주의할 점)를 지정하세요. 사실은 전사 내용에서만 가져와야 합니다.",
+				"sectionsLabel": "섹션",
+				"sectionsHint": "모델은 이 순서대로 제목을 반환합니다. 최대 12개 섹션.",
+				"addSection": "섹션 추가",
+				"sectionTitlePlaceholder": "섹션 제목",
+				"sectionHintPlaceholder": "이 섹션에 들어갈 내용",
+				"moveUp": "위로",
+				"moveDown": "아래로",
+				"removeSection": "섹션 삭제",
+				"defaultLabel": "새 회의에 기본으로 사용",
+				"defaultHint": "회의록을 만들 때 기본 템플릿이 미리 선택됩니다.",
+				"cancel": "취소",
+				"save": "저장",
+				"create": "템플릿 만들기",
+				"errors": {
+					"nameTaken": "같은 이름의 템플릿이 이미 있습니다.",
+					"invalid": "입력값을 확인하세요. 이름과 지시문은 필수이며 섹션은 12개까지입니다.",
+					"saveFailed": "템플릿을 저장하지 못했습니다. 다시 시도하세요."
+				}
+			},
+			"deleteDialog": {
+				"title": "회의록 템플릿 삭제",
+				"confirmPrefix": "템플릿",
+				"confirmSuffix": "이 삭제됩니다. 이미 만들어진 회의록은 그대로 유지됩니다.",
+				"defaultHint": "이 템플릿이 기본입니다. 다른 기본을 선택할 때까지 새 회의록은 기본 회의록을 사용합니다.",
+				"cancel": "취소",
+				"delete": "템플릿 삭제",
+				"deleteFailed": "템플릿을 삭제하지 못했습니다. 다시 시도하세요."
 			}
 		}
 	},

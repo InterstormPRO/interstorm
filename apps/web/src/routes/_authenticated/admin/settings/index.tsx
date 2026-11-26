@@ -4,18 +4,22 @@ import {
 	Bot,
 	BrainCircuit,
 	Database,
+	Images,
 	KeyRound,
 	Lock,
 	Palette,
+	Video,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSettings";
 import { EmbeddingSettings } from "@/components/admin/settings/EmbeddingSettings";
+import { ImageProviderSettings } from "@/components/admin/settings/ImageProviderSettings";
 import { KnowledgeSettings } from "@/components/admin/settings/KnowledgeSettings";
 import { LLMCatalogSettings } from "@/components/admin/settings/LLMCatalogSettings";
 import { LoginSecuritySettings } from "@/components/admin/settings/LoginSecuritySettings";
+import { MeetingProvidersSettings } from "@/components/admin/settings/MeetingProvidersSettings";
 import { SsoSettings } from "@/components/admin/settings/SsoSettings";
 import { myPermissionsQueryOptions } from "@/lib/admin-api";
 import { hasPermission } from "@/lib/permissions";
@@ -27,6 +31,8 @@ type Section =
 	| "embedding"
 	| "knowledge"
 	| "connections"
+	| "meetings"
+	| "image"
 	| "llm"
 	| "sso"
 	| "security";
@@ -36,6 +42,8 @@ const SECTIONS: Section[] = [
 	"embedding",
 	"knowledge",
 	"connections",
+	"meetings",
+	"image",
 	"llm",
 	"sso",
 	"security",
@@ -63,11 +71,25 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			// tier manages them, **and** every signed-in member reads the list —
 			// the agent settings' databases block draws its checkboxes from it.
 			connections: hasPermission(permissions, "settings:write"),
+			// The transcription and protocol providers are administrator-supplied
+			// URLs, so they sit on the same root-equivalent tier as the embedding
+			// provider: the API gates them with settings:write too.
+			meetings: hasPermission(permissions, "settings:write"),
+			// The image provider is the same kind of administrator-supplied
+			// URL, set up once for every agent's generate_image tool.
+			image: hasPermission(permissions, "settings:write"),
 			llm: hasPermission(permissions, "settings.llm:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
 		};
-		if (!can.branding && !can.llm && !can.sso && !can.security) {
+		if (
+			!can.branding &&
+			!can.meetings &&
+			!can.image &&
+			!can.llm &&
+			!can.sso &&
+			!can.security
+		) {
 			throw redirect({ to: "/home" });
 		}
 		return { can };
@@ -83,6 +105,8 @@ const ICONS = {
 	embedding: BrainCircuit,
 	knowledge: BookOpen,
 	connections: Database,
+	meetings: Video,
+	image: Images,
 	llm: Bot,
 	sso: KeyRound,
 	security: Lock,
@@ -106,6 +130,8 @@ function SettingsPage() {
 					s === "embedding" ||
 					s === "knowledge" ||
 					s === "connections" ||
+					s === "meetings" ||
+					s === "image" ||
 					s === "llm",
 			),
 		},
@@ -167,6 +193,8 @@ function SettingsPage() {
 					{active === "embedding" ? <EmbeddingSettings /> : null}
 					{active === "knowledge" ? <KnowledgeSettings /> : null}
 					{active === "connections" ? <ConnectionsSettings /> : null}
+					{active === "meetings" ? <MeetingProvidersSettings /> : null}
+					{active === "image" ? <ImageProviderSettings /> : null}
 					{active === "llm" ? <LLMCatalogSettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{active === "security" ? <LoginSecuritySettings /> : null}

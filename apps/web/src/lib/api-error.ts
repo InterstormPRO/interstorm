@@ -331,6 +331,37 @@ export const ApiErrorCode = {
 	// environment-detail.tsx's AccessTab.
 	EnvironmentAccessGrantExists: "ENVIRONMENT_ACCESS_GRANT_EXISTS",
 
+	// Meeting domain errors — see components/projects/meetings/* and
+	// meeting-providers-api.ts.
+	MeetingNotFound: "MEETING_NOT_FOUND",
+	MeetingInvalid: "MEETING_INVALID",
+	MeetingEnded: "MEETING_ENDED",
+	MeetingNotLive: "MEETING_NOT_LIVE",
+	MeetingOrganizerRequired: "MEETING_ORGANIZER_REQUIRED",
+	MeetingConsentRequired: "MEETING_CONSENT_REQUIRED",
+	MeetingInviteNotFound: "MEETING_INVITE_NOT_FOUND",
+	MeetingInviteInvalid: "MEETING_INVITE_INVALID",
+	// Every simultaneous-connection seat of a shared guest link is taken; a
+	// seat frees up when a guest leaves. See the guest page's join form.
+	MeetingInviteExhausted: "MEETING_INVITE_EXHAUSTED",
+	// A protocol generation for this meeting is already queued or running.
+	MeetingProtocolBusy: "MEETING_PROTOCOL_BUSY",
+	MeetingProtocolNotReady: "MEETING_PROTOCOL_NOT_READY",
+	MeetingProtocolTemplateNotFound: "MEETING_PROTOCOL_TEMPLATE_NOT_FOUND",
+	MeetingProtocolTemplateNameTaken: "MEETING_PROTOCOL_TEMPLATE_NAME_TAKEN",
+	// Neither the admin settings nor the environment supply a usable
+	// transcription/protocol provider — see the admin meetings section.
+	MeetingProviderNotConfigured: "MEETING_PROVIDER_NOT_CONFIGURED",
+
+	// Image generation — see admin settings' image section and
+	// image-provider-api.ts. NotConfigured means no administrator has set the
+	// workspace provider up yet, so an agent asking for a picture must say so
+	// instead of retrying.
+	ImageGenNotConfigured: "IMAGE_PROVIDER_NOT_CONFIGURED",
+	ImageGenInvalidSettings: "IMAGE_PROVIDER_INVALID_SETTINGS",
+	ImageGenPromptInvalid: "IMAGE_GENERATION_PROMPT_INVALID",
+	ImageGenFailed: "IMAGE_GENERATION_FAILED",
+
 	// Generic / request errors.
 	BadRequest: "BAD_REQUEST",
 	InternalError: "INTERNAL_ERROR",

@@ -27,6 +27,22 @@ the released version with its date.
 
 ### Added
 
+- **Agents can generate and deliver pictures.** A workspace-wide image provider
+  (**Admin → Settings → Image generation**) holds an OpenAI-compatible
+  `/images/generations` endpoint — base URL, model, default size and a
+  write-only key — with a “Test connection” button that really renders one
+  image. The new `generate_image` MCP tool uses it: when someone asks an agent
+  for a photo or a picture, the API renders it server-side and attaches the
+  result to the conversation, so the key never reaches the model and no image
+  bytes travel through the tool result. `IMAGE_PROVIDER_BASE_URL`/`_API_KEY`/
+  `_MODEL`/`_SIZE`/`_TIMEOUT` work as an environment fallback while the
+  matching field on that page is blank. Two pre-existing gaps are fixed
+  alongside it: attachment cards now also appear for ordinary (non-sandboxed)
+  chat turns — which is what shows the picture in the thread — and
+  `attach_conversation_file`/`list_conversation_attachments` are actually
+  routed by the MCP server (they were listed but never dispatched, so a call
+  failed with “Unknown tool”).
+
 - **Office documents preview in the app.** A `.docx`/`.xlsx`/`.pptx` (and
   their legacy/ODF siblings) is no longer download-only: on either attachment
   content endpoint, `?preview=pdf` renders the document to PDF with LibreOffice

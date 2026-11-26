@@ -23,6 +23,13 @@ export type ProtocolAttachmentStatus =
 	| "ready"
 	| "failed"
 	| "not_needed";
+/** Generation is manual: the panel shows "none" until someone asks for one. */
+export type ProtocolGenerationStatus =
+	| "none"
+	| "queued"
+	| "running"
+	| "ready"
+	| "failed";
 
 export interface Meeting {
 	id: string;
@@ -38,6 +45,9 @@ export interface Meeting {
 	recording_status: RecordingStatus;
 	transcription_status: TranscriptionStatus;
 	protocol_attachment_status: ProtocolAttachmentStatus;
+	protocol_template_id?: string | null;
+	protocol_generation_status: ProtocolGenerationStatus;
+	protocol_generation_notice?: string;
 	actual_started_at?: string | null;
 	actual_ended_at?: string | null;
 	recording_started_at?: string | null;
@@ -58,6 +68,10 @@ export interface MeetingCapabilities {
 	can_write: boolean;
 	recording_enabled: boolean;
 	transcription_enabled: boolean;
+	/** The transcription provider is configured, so recording can be turned into text. */
+	stt_ready: boolean;
+	/** The protocol provider is configured; without it a protocol falls back to the built-in base. */
+	llm_ready: boolean;
 }
 
 export interface MeetingJoinResult {
@@ -91,6 +105,8 @@ export interface MeetingInvite {
 	label?: string;
 	max_uses?: number | null;
 	used_count?: number;
+	/** Guests currently holding a seat on a shared link. */
+	active_count?: number;
 	status: "invited" | "accepted" | "declined" | "revoked";
 	expires_at?: string | null;
 	responded_at?: string | null;
@@ -101,6 +117,42 @@ export interface MeetingInvite {
 export interface MeetingTranscript {
 	text: string;
 	segments: Array<{ start: number; end: number; text: string }>;
+}
+
+export interface MeetingProtocolView {
+	markdown: string;
+	template_id?: string | null;
+	template_name: string;
+	generation_status: ProtocolGenerationStatus;
+	/** Set when the built-in base protocol was used instead of the provider. */
+	notice: string;
+	updated_at?: string | null;
+}
+
+export interface ProtocolTemplateSection {
+	title: string;
+	hint: string;
+}
+
+export interface MeetingProtocolTemplate {
+	/** Zero UUID for the built-in base template. */
+	id: string;
+	name: string;
+	description: string;
+	instruction: string;
+	sections: ProtocolTemplateSection[];
+	is_default: boolean;
+	built_in: boolean;
+	created_at?: string;
+	updated_at?: string;
+}
+
+export interface MeetingProtocolTemplateInput {
+	name: string;
+	description?: string;
+	instruction: string;
+	sections: ProtocolTemplateSection[];
+	is_default?: boolean;
 }
 
 export interface MeetingProtocolAttachment {
@@ -307,11 +359,104 @@ export function meetingProtocolQueryOptions(
 	return queryOptions({
 		queryKey: [...meetingQueryKeys.detail(projectId, meetingId), "protocol"],
 		queryFn: () =>
-			unwrap<{ markdown: string }>(
+			unwrap<MeetingProtocolView>(
 				apiClient.instance.get(`${meetingPath(projectId, meetingId)}/protocol`),
 			),
-		enabled: false,
 	});
+}
+
+/**
+ * The protocol panel's query. Generation runs in a worker, so a queued or
+ * running protocol is polled until it settles.
+ */
+export function useMeetingProtocol(
+	projectId: string,
+	meetingId: string,
+	enabled: boolean,
+) {
+	return useQuery({
+		...meetingProtocolQueryOptions(projectId, meetingId),
+		enabled: enabled && !!projectId && !!meetingId,
+		refetchInterval: (query) => {
+			const status = query.state.data?.generation_status;
+			return status === "queued" || status === "running" ? 3_000 : false;
+		},
+	});
+}
+
+export function protocolTemplatesQueryOptions(projectId: string) {
+	return queryOptions({
+		queryKey: [...meetingQueryKeys.all(projectId), "protocol-templates"],
+		queryFn: () =>
+			unwrap<{ items: MeetingProtocolTemplate[] }>(
+				apiClient.instance.get(
+					`/projects/${projectId}/meeting-protocol-templates`,
+				),
+			),
+	});
+}
+
+export function useProtocolTemplates(projectId: string, enabled = true) {
+	return useQuery({
+		...protocolTemplatesQueryOptions(projectId),
+		enabled: enabled && !!projectId,
+	});
+}
+
+export async function generateMeetingProtocol(
+	projectId: string,
+	meetingId: string,
+	templateId?: string | null,
+): Promise<Meeting> {
+	return unwrap<Meeting>(
+		apiClient.instance.post(
+			`${meetingPath(projectId, meetingId)}/protocol/generate`,
+			{ template_id: templateId || null },
+		),
+	);
+}
+
+export async function createProtocolTemplate(
+	projectId: string,
+	input: MeetingProtocolTemplateInput,
+): Promise<MeetingProtocolTemplate> {
+	return unwrap<MeetingProtocolTemplate>(
+		apiClient.instance.post(
+			`/projects/${projectId}/meeting-protocol-templates`,
+			input,
+		),
+	);
+}
+
+export async function updateProtocolTemplate(
+	projectId: string,
+	templateId: string,
+	input: MeetingProtocolTemplateInput,
+): Promise<MeetingProtocolTemplate> {
+	return unwrap<MeetingProtocolTemplate>(
+		apiClient.instance.patch(
+			`/projects/${projectId}/meeting-protocol-templates/${templateId}`,
+			input,
+		),
+	);
+}
+
+export async function deleteProtocolTemplate(
+	projectId: string,
+	templateId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/meeting-protocol-templates/${templateId}`,
+	);
+}
+
+export async function setDefaultProtocolTemplate(
+	projectId: string,
+	templateId: string,
+): Promise<void> {
+	await apiClient.instance.post(
+		`/projects/${projectId}/meeting-protocol-templates/${templateId}/default`,
+	);
 }
 
 export function guestMeetingInviteQueryOptions(token: string) {
@@ -433,11 +578,10 @@ export async function getMeetingTranscript(
 export async function getMeetingProtocol(
 	projectId: string,
 	meetingId: string,
-): Promise<string> {
-	const result = await unwrap<{ markdown: string }>(
+): Promise<MeetingProtocolView> {
+	return unwrap<MeetingProtocolView>(
 		apiClient.instance.get(`${meetingPath(projectId, meetingId)}/protocol`),
 	);
-	return result.markdown;
 }
 
 export async function updateMeetingProtocol(

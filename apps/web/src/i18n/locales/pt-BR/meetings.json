@@ -114,7 +114,7 @@
 		"guestLinkHint": "Qualquer pessoa com este link pode entrar até o limite de conexões acabar.",
 		"label": "Nome do link (opcional)",
 		"labelPlaceholder": "Por exemplo: para o fornecedor",
-		"maxUses": "Limite de conexões",
+		"maxUses": "Limite de conexões simultâneas",
 		"selectMember": "Selecione um membro do projeto",
 		"searchMembers": "Pesquisar membros",
 		"guestName": "Nome do convidado",
@@ -122,9 +122,8 @@
 		"guestEmailHint": "name@example.com",
 		"noEmail": "Nenhum e-mail é enviado automaticamente. Copie o link protegido e envie você mesmo.",
 		"guestLinkReady": "O link protegido está pronto. Ele é mostrado apenas uma vez.",
-		"sharedLinkReady": "Compartilhe este link: ele aceita até {{uses}} conexões.",
+		"sharedLinkReady": "Compartilhe este link: até {{uses}} convidados podem entrar ao mesmo tempo.",
 		"sharedLinkFallback": "Link compartilhado",
-		"usage": "{{used}} de {{max}} conexões usadas",
 		"copyLink": "Copiar link do convidado",
 		"copied": "Copiado",
 		"linkShownOnce": "Guarde este link com segurança. O servidor armazena apenas seu hash.",
@@ -141,7 +140,9 @@
 			"accepted": "Aceito",
 			"declined": "Recusado",
 			"revoked": "Revogado"
-		}
+		},
+		"maxUsesHint": "Quantos convidados podem estar na sala ao mesmo tempo. A vaga é liberada quando um convidado sai.",
+		"activeUsage": "Agora há {{active}} de {{max}} na sala; a vaga é liberada quando um participante sai."
 	},
 	"protocol": {
 		"title": "Transcrição e ata",
@@ -154,7 +155,25 @@
 		"preview": "Visualizar",
 		"markdownHint": "Edite a ata em Markdown. Comentários e arquivos de tarefas anexados são atualizados ao salvar.",
 		"markdown": "Ata em Markdown",
-		"loadFailed": "Não foi possível carregar a ata."
+		"loadFailed": "Não foi possível carregar a ata.",
+		"basedOn": "Com base no modelo {{template}}",
+		"template": "Modelo da ata",
+		"baseTemplate": "Ata básica da reunião",
+		"generate": "Criar ata",
+		"regenerate": "Gerar novamente",
+		"generatingHint": "A ata está sendo redigida a partir da transcrição. Normalmente leva até um minuto; a página se atualiza sozinha.",
+		"baseNotice": "Exibindo a ata básica: {{reason}}",
+		"providerMissing": "O provedor de atas não está configurado, então uma ata básica é criada. Um administrador pode configurá-lo nas definições do servidor.",
+		"busy": "Já existe uma ata sendo gerada para esta reunião.",
+		"templateMissing": "O modelo selecionado não existe mais. Escolha outro.",
+		"generateFailed": "Não foi possível iniciar a geração da ata. Tente novamente.",
+		"empty": {
+			"title": "Ainda não há ata",
+			"description": "Escolha um modelo e crie a ata a partir da transcrição.",
+			"transcriptionPending": "A ata pode ser criada quando a gravação for transcrita.",
+			"transcriptionFailed": "A transcrição falhou, então a ata não pode ser criada. Tente transcrever novamente.",
+			"readOnly": "Um membro do projeto com permissão para editar reuniões pode criar a ata."
+		}
 	},
 	"transcript": {
 		"tab": "Transcrição",
@@ -219,8 +238,8 @@
 		"expired": "Este convite expirou.",
 		"unavailable": "Este convite não está mais disponível.",
 		"sharedTitle": "Link de convite compartilhado",
-		"sharedHint": "Restam {{uses}} conexões neste link. Seu nome ficará visível para os participantes.",
-		"limitReached": "Este link não tem mais conexões disponíveis. Peça um novo ao organizador.",
+		"sharedHint": "Até {{uses}} convidados podem entrar ao mesmo tempo; a vaga é liberada quando alguém sai. Seu nome será visível aos participantes.",
+		"limitReached": "Todas as vagas estão ocupadas agora. Tente mais tarde ou peça ao organizador para aumentar o limite.",
 		"notStarted": "A reunião ainda não começou",
 		"notStartedHint": "Agendada para {{time}}. Você pode entrar agora e aguardar o organizador.",
 		"ended": "Esta reunião já terminou.",

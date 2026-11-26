@@ -48,6 +48,23 @@ func (r *meetingRepoStub) Update(context.Context, *meetingdom.Meeting) error {
 }
 func (r *meetingRepoStub) UpsertParticipant(_ context.Context, p *meetingdom.MeetingParticipant) (*meetingdom.MeetingParticipant, error) {
 	r.upserts++
+	// A reserved guest seat is refreshed through the (meeting, guest_session)
+	// conflict target, so a join never takes a second seat.
+	if p.GuestSessionID != nil {
+		for _, existing := range r.participants {
+			if existing.GuestSessionID != nil && *existing.GuestSessionID == *p.GuestSessionID {
+				existing.DisplayName = p.DisplayName
+				existing.JoinedAt = p.JoinedAt
+				existing.LeftAt = nil
+				if existing.RecordingConsentAt == nil {
+					existing.RecordingConsentAt = p.RecordingConsentAt
+				}
+				return existing, nil
+			}
+		}
+		r.participants = append(r.participants, p)
+		return p, nil
+	}
 	p.ID = uuid.New()
 	r.participants = append(r.participants, p)
 	return p, nil
@@ -80,7 +97,20 @@ func (r *meetingRepoStub) FindGuestInviteByTokenHash(_ context.Context, hash str
 	return nil, meetingdom.ErrInviteInvalid
 }
 func (r *meetingRepoStub) UpdateInvite(context.Context, *meetingdom.MeetingInvite) error { return nil }
-func (r *meetingRepoStub) ConsumeInviteUse(_ context.Context, inviteID uuid.UUID) (*meetingdom.MeetingInvite, error) {
+
+// activeSeatCount mirrors the online-seat query: participants of one shared
+// link whose guest session has not left.
+func (r *meetingRepoStub) activeSeatCount(inviteID uuid.UUID) int {
+	active := 0
+	for _, p := range r.participants {
+		if p.InviteID != nil && *p.InviteID == inviteID && p.GuestSessionID != nil && p.LeftAt == nil {
+			active++
+		}
+	}
+	return active
+}
+
+func (r *meetingRepoStub) ReserveInviteSeat(_ context.Context, inviteID uuid.UUID, p *meetingdom.MeetingParticipant) (*meetingdom.MeetingParticipant, error) {
 	for _, invite := range r.invites {
 		if invite.ID != inviteID {
 			continue
@@ -88,21 +118,34 @@ func (r *meetingRepoStub) ConsumeInviteUse(_ context.Context, inviteID uuid.UUID
 		if invite.Status != meetingdom.InviteInvited || (invite.ExpiresAt != nil && !invite.ExpiresAt.After(time.Now())) {
 			return nil, meetingdom.ErrInviteExhausted
 		}
-		if invite.MaxUses != nil && invite.UsedCount >= *invite.MaxUses {
+		// The limit counts simultaneous connections, so it is the active
+		// seats that decide, never the lifetime used_count.
+		if invite.MaxUses != nil && r.activeSeatCount(inviteID) >= *invite.MaxUses {
 			return nil, meetingdom.ErrInviteExhausted
 		}
 		invite.UsedCount++
-		return invite, nil
+		r.participants = append(r.participants, p)
+		return p, nil
 	}
 	return nil, meetingdom.ErrInviteExhausted
 }
-func (r *meetingRepoStub) ReleaseInviteUse(_ context.Context, inviteID uuid.UUID) error {
+func (r *meetingRepoStub) CancelSeatReservation(_ context.Context, inviteID, participantID uuid.UUID) error {
+	for i, p := range r.participants {
+		if p.ID != participantID {
+			continue
+		}
+		r.participants = append(r.participants[:i], r.participants[i+1:]...)
+		break
+	}
 	for _, invite := range r.invites {
 		if invite.ID == inviteID && invite.UsedCount > 0 {
 			invite.UsedCount--
 		}
 	}
 	return nil
+}
+func (r *meetingRepoStub) CountActiveInviteParticipants(_ context.Context, inviteID uuid.UUID) (int, error) {
+	return r.activeSeatCount(inviteID), nil
 }
 func (r *meetingRepoStub) CreateProtocolAttachment(_ context.Context, a *meetingdom.ProtocolAttachment) (*meetingdom.ProtocolAttachment, bool, error) {
 	if r.attachments == nil {

@@ -114,7 +114,7 @@
 		"guestLinkHint": "任何知道此链接的人都可以加入，直到连接上限用完。",
 		"label": "链接名称（可选）",
 		"labelPlaceholder": "例如：给承包商",
-		"maxUses": "连接上限",
+		"maxUses": "同时在线人数上限",
 		"selectMember": "选择项目成员",
 		"searchMembers": "搜索成员",
 		"guestName": "访客姓名",
@@ -122,9 +122,8 @@
 		"guestEmailHint": "name@example.com",
 		"noEmail": "系统不会自动发送电子邮件。请复制受保护的链接并自行发送。",
 		"guestLinkReady": "访客链接已就绪，仅显示一次。",
-		"sharedLinkReady": "请分享此链接：最多可接受 {{uses}} 个连接。",
+		"sharedLinkReady": "分享此链接：最多可同时有 {{uses}} 位访客加入。",
 		"sharedLinkFallback": "共享链接",
-		"usage": "已使用 {{used}}/{{max}} 个连接",
 		"copyLink": "复制访客链接",
 		"copied": "已复制",
 		"linkShownOnce": "请安全保存此链接。服务器仅保存其哈希值。",
@@ -141,7 +140,9 @@
 			"accepted": "已接受",
 			"declined": "已拒绝",
 			"revoked": "已撤销"
-		}
+		},
+		"maxUsesHint": "同时可在会议室内的访客人数。访客离开后即释放名额。",
+		"activeUsage": "当前房间内 {{active}}/{{max}} 人，有人离开后即释放名额。"
 	},
 	"protocol": {
 		"title": "转录与会议记录",
@@ -154,9 +155,30 @@
 		"preview": "预览",
 		"markdownHint": "编辑 Markdown 会议记录。保存后，已附加的任务评论和文件也会更新。",
 		"markdown": "Markdown 会议记录",
-		"loadFailed": "无法加载会议记录。"
+		"loadFailed": "无法加载会议记录。",
+		"basedOn": "基于“{{template}}”模板",
+		"template": "会议纪要模板",
+		"baseTemplate": "基础会议纪要",
+		"generate": "生成会议纪要",
+		"regenerate": "重新生成",
+		"generatingHint": "正在根据转写文本生成会议纪要，通常需要不到一分钟，页面会自动刷新。",
+		"baseNotice": "已显示基础会议纪要：{{reason}}",
+		"providerMissing": "尚未配置会议纪要提供方，因此会生成基础会议纪要。管理员可以在服务器设置中配置。",
+		"busy": "该会议的会议纪要正在生成中。",
+		"templateMissing": "所选模板已不存在，请选择其他模板。",
+		"generateFailed": "无法启动会议纪要生成，请重试。",
+		"empty": {
+			"title": "尚未生成会议纪要",
+			"description": "选择模板，根据转写文本生成会议纪要。",
+			"transcriptionPending": "录音转写完成后即可生成会议纪要。",
+			"transcriptionFailed": "转写失败，暂时无法生成会议纪要。请先重试转写。",
+			"readOnly": "拥有会议编辑权限的项目成员可以生成会议纪要。"
+		}
 	},
-	"transcript": { "tab": "转录", "loadFailed": "转录尚不可用。" },
+	"transcript": {
+		"tab": "转录",
+		"loadFailed": "转录尚不可用。"
+	},
 	"attachments": {
 		"title": "任务附件",
 		"add": "附加到任务",
@@ -216,8 +238,8 @@
 		"expired": "此邀请已过期。",
 		"unavailable": "此邀请已不可用。",
 		"sharedTitle": "共享邀请链接",
-		"sharedHint": "此链接剩余 {{uses}} 个连接。参与者将看到你的名字。",
-		"limitReached": "此链接的连接已用完，请向主持人索取新链接。",
+		"sharedHint": "最多可同时有 {{uses}} 位访客加入，有人离开后即释放名额。您的名字将对其他参会者可见。",
+		"limitReached": "当前所有名额已满。请稍后再试，或请组织者提高上限。",
 		"notStarted": "会议尚未开始",
 		"notStartedHint": "计划于 {{time}} 开始。你可以现在加入并等待主持人。",
 		"ended": "该会议已经结束。",

@@ -369,6 +369,11 @@ services:
       MEETING_STT_API_KEY: ${MEETING_STT_API_KEY:-}
       MEETING_STT_MODEL: ${MEETING_STT_MODEL:-}
       MEETING_STT_LANGUAGE: ${MEETING_STT_LANGUAGE:-}
+      # Protocol provider. Empty values are normal: the administrator sets it in
+      # the settings, and these are only the fallback for that.
+      MEETING_LLM_BASE_URL: ${MEETING_LLM_BASE_URL:-}
+      MEETING_LLM_API_KEY: ${MEETING_LLM_API_KEY:-}
+      MEETING_LLM_MODEL: ${MEETING_LLM_MODEL:-}
       MEETING_AUDIO_RETENTION: ${MEETING_AUDIO_RETENTION:-720h}
       MEETING_MAX_DURATION_MINUTES: ${MEETING_MAX_DURATION_MINUTES:-480}
       MEETING_STT_MAX_UPLOAD_BYTES: ${MEETING_STT_MAX_UPLOAD_BYTES:-24MiB}
@@ -378,6 +383,14 @@ services:
       OFFICE_PREVIEW_TIMEOUT: ${OFFICE_PREVIEW_TIMEOUT:-60s}
       OFFICE_PREVIEW_CONCURRENCY: ${OFFICE_PREVIEW_CONCURRENCY:-2}
       OFFICE_PREVIEW_MAX_BYTES: ${OFFICE_PREVIEW_MAX_BYTES:-25MiB}
+      # Image generation fallback. Agents' generate_image tool normally uses the
+      # provider an administrator saves in Admin -> Settings -> Image
+      # generation; these are read only while the matching field there is blank.
+      IMAGE_PROVIDER_BASE_URL: ${IMAGE_PROVIDER_BASE_URL:-}
+      IMAGE_PROVIDER_API_KEY: ${IMAGE_PROVIDER_API_KEY:-}
+      IMAGE_PROVIDER_MODEL: ${IMAGE_PROVIDER_MODEL:-}
+      IMAGE_PROVIDER_SIZE: ${IMAGE_PROVIDER_SIZE:-}
+      IMAGE_PROVIDER_TIMEOUT: ${IMAGE_PROVIDER_TIMEOUT:-120s}
       MEETING_TOKEN_TTL: ${MEETING_TOKEN_TTL:-10m}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required — set it in your .env file}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}

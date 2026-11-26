@@ -548,6 +548,29 @@
 			"saving": "保存中…",
 			"save": "変更を保存"
 		},
+		"imageProvider": {
+			"title": "画像生成",
+			"description": "ワークスペース全体で一度だけ設定する、OpenAI 互換の画像エンドポイントです。ユーザーがエージェントに写真や画像を頼むと、エージェントはここで生成し、結果を会話に添付します。",
+			"loading": "設定を読み込み中…",
+			"loadFailed": "画像プロバイダーの設定を読み込めませんでした。",
+			"baseUrl": "ベース URL",
+			"baseUrlHint": "パスを除いた API のベース URL です。/images/generations が付加されます（例: https://api.openai.com/v1）。",
+			"model": "モデル",
+			"modelHint": "プロバイダーのモデル ID（例: gpt-image-1、dall-e-3）。",
+			"defaultSize": "既定のサイズ",
+			"defaultSizeHint": "エージェントが指定しないときに使います（例: 1024x1024）。すべてのモデルがすべてのサイズに対応するわけではありません。",
+			"apiKey": "API キー",
+			"apiKeySetPlaceholder": "保存済み — 空欄のまま保持します",
+			"apiKeyPlaceholder": "キーを貼り付け",
+			"clearKey": "保存したキーを削除",
+			"save": "保存",
+			"saving": "保存中…",
+			"saved": "保存しました。",
+			"test": "接続をテスト",
+			"testOk": "接続 OK: {{ms}} ミリ秒で画像を生成しました。",
+			"testFailed": "生成に失敗しました",
+			"hint": "保存するだけで、すべてのエージェントの generate_image ツールがこの値を使います。テストボタンは現在の入力値で画像を 1 枚生成し、保存はしません。"
+		},
 		"nav": {
 			"llm": "LLM プロバイダーとモデル",
 			"workspace": "ワークスペース",
@@ -557,7 +580,9 @@
 			"security": "ログインセキュリティ",
 			"embedding": "埋め込み",
 			"knowledge": "ナレッジベース",
-			"connections": "データベース"
+			"connections": "データベース",
+			"meetings": "会議プロバイダー",
+			"image": "画像生成"
 		},
 		"security": {
 			"roles": {
@@ -850,6 +875,36 @@
 				"readOnlyNote": "常時有効です。コネクタには書き込み経路が一切なく、OData の GET のみを送るため、ここからパブリケーションを変更することはできません。",
 				"invalid": "入力内容を確認してください。名前・パブリケーション URL・ユーザーは必須で、インフォベース名は 128 文字までです。",
 				"create": "1C 接続を作成"
+			}
+		},
+		"meetings": {
+			"title": "会議プロバイダー",
+			"description": "録音の文字起こしと議事録の作成に使う接続先です。ここで保存した値はサーバーの環境変数より優先され、空欄の場合は環境変数が使われます。",
+			"baseUrl": "ベースURL",
+			"model": "モデル",
+			"apiKey": "APIキー",
+			"apiKeyPlaceholder": "キーを貼り付け",
+			"apiKeySetPlaceholder": "保存済み — 空欄のままにすると変更しません",
+			"clearKey": "保存済みのキーを削除",
+			"save": "保存",
+			"saving": "保存中…",
+			"saved": "保存しました",
+			"test": "接続をテスト",
+			"testOk": "接続できました（{{ms}} ミリ秒）。",
+			"testFailed": "接続に失敗しました",
+			"loading": "設定を読み込み中…",
+			"loadFailed": "プロバイダー設定を読み込めませんでした。",
+			"stt": {
+				"title": "文字起こし（STT）",
+				"description": "録音をテキストに変換する OpenAI 互換の文字起こしサービスです。",
+				"baseUrlHint": "パスを含まないAPIのベースURLです。/audio/transcriptions が付加されます。",
+				"language": "言語",
+				"languageHint": "ru や en などの2文字コード。空欄なら自動判定します。"
+			},
+			"llm": {
+				"title": "議事録（LLM）",
+				"description": "文字起こしから議事録を書く OpenAI 互換のチャットサービスです。",
+				"baseUrlHint": "パスを含まないAPIのベースURLです。/chat/completions が付加されます。"
 			}
 		}
 	},

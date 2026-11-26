@@ -23,6 +23,7 @@ import (
 	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
 	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
 	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
 	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
@@ -244,12 +245,30 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusForbidden, apierr.CodeMeetingConsentRequired
 	case errors.Is(err, meetingdom.ErrProtocolNotReady):
 		return http.StatusConflict, apierr.CodeMeetingProtocolNotReady
+	case errors.Is(err, meetingdom.ErrProtocolBusy):
+		return http.StatusConflict, apierr.CodeMeetingProtocolBusy
+	case errors.Is(err, meetingdom.ErrProtocolTemplateNotFound):
+		return http.StatusNotFound, apierr.CodeMeetingProtocolTemplateNotFound
+	case errors.Is(err, meetingdom.ErrProtocolTemplateNameTaken):
+		return http.StatusConflict, apierr.CodeMeetingProtocolTemplateNameTaken
+	case errors.Is(err, meetingdom.ErrSTTNotConfigured), errors.Is(err, meetingdom.ErrLLMNotConfigured):
+		return http.StatusConflict, apierr.CodeMeetingProviderNotConfigured
+	case errors.Is(err, meetingdom.ErrInvalidProviderSettings), errors.Is(err, meetingdom.ErrProviderEncryptionUnavailable):
+		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, meetingdom.ErrSourceTaskInvalid):
 		return http.StatusBadRequest, apierr.CodeMeetingSourceTaskInvalid
 	case errors.Is(err, meetingdom.ErrRecordingNotActive):
 		return http.StatusConflict, apierr.CodeMeetingRecordingNotActive
 	case errors.Is(err, meetingdom.ErrInvalidMeeting):
 		return http.StatusBadRequest, apierr.CodeMeetingInvalid
+	case errors.Is(err, imagegendom.ErrNotConfigured):
+		return http.StatusConflict, apierr.CodeImageGenNotConfigured
+	case errors.Is(err, imagegendom.ErrGenerationFailed):
+		return http.StatusBadGateway, apierr.CodeImageGenFailed
+	case errors.Is(err, imagegendom.ErrPromptInvalid):
+		return http.StatusBadRequest, apierr.CodeImageGenPromptInvalid
+	case errors.Is(err, imagegendom.ErrInvalidSettings), errors.Is(err, imagegendom.ErrEncryptionUnavailable):
+		return http.StatusBadRequest, apierr.CodeImageGenInvalidSettings
 	case errors.Is(err, meetingdom.ErrMeetingsDisabled):
 		return http.StatusServiceUnavailable, apierr.CodeMeetingsDisabled
 	case errors.Is(err, userdom.ErrForbidden):
@@ -984,6 +1003,12 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusUnsupportedMediaType
 	case apierr.CodePreviewUnavailable:
 		return http.StatusServiceUnavailable
+	case apierr.CodeImageGenNotConfigured:
+		return http.StatusConflict
+	case apierr.CodeImageGenFailed:
+		return http.StatusBadGateway
+	case apierr.CodeImageGenPromptInvalid, apierr.CodeImageGenInvalidSettings:
+		return http.StatusBadRequest
 	case apierr.CodeKnowledgeFileEmpty:
 		return http.StatusUnprocessableEntity
 	case apierr.CodeAgentNotFound,
@@ -1103,8 +1128,11 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusConflict
 	case apierr.CodeMeetingNotFound, apierr.CodeMeetingInviteNotFound, apierr.CodeMeetingInviteInvalid:
 		return http.StatusNotFound
-	case apierr.CodeMeetingNotLive, apierr.CodeMeetingProtocolNotReady, apierr.CodeMeetingRecordingNotActive, apierr.CodeMeetingInviteExhausted:
+	case apierr.CodeMeetingNotLive, apierr.CodeMeetingProtocolNotReady, apierr.CodeMeetingRecordingNotActive, apierr.CodeMeetingInviteExhausted,
+		apierr.CodeMeetingProtocolBusy, apierr.CodeMeetingProtocolTemplateNameTaken, apierr.CodeMeetingProviderNotConfigured:
 		return http.StatusConflict
+	case apierr.CodeMeetingProtocolTemplateNotFound:
+		return http.StatusNotFound
 	case apierr.CodeMeetingEnded:
 		return http.StatusGone
 	case apierr.CodeMeetingOrganizerRequired, apierr.CodeMeetingConsentRequired:

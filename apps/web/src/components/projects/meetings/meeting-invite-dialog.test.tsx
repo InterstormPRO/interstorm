@@ -73,7 +73,12 @@ describe("meeting invite dialog", () => {
 			screen.getByLabelText("Link name (optional)"),
 			"For the contractor",
 		);
-		const limit = screen.getByLabelText("Connection limit");
+		const limit = screen.getByLabelText("Simultaneous connections limit");
+		expect(
+			screen.getByText(
+				"How many guests can be in the room at the same time. A seat frees up when a guest leaves.",
+			),
+		).toBeInTheDocument();
 		await userEvent.clear(limit);
 		await userEvent.type(limit, "30");
 		await userEvent.click(
@@ -88,7 +93,7 @@ describe("meeting invite dialog", () => {
 		});
 		expect(
 			await screen.findByText(
-				"Share this link: it accepts up to 30 connections.",
+				"Share this link: up to 30 guests can join at the same time.",
 			),
 		).toBeInTheDocument();
 		expect(
@@ -108,7 +113,7 @@ describe("meeting invite dialog", () => {
 		);
 
 		await chooseSharedLink();
-		const limit = screen.getByLabelText("Connection limit");
+		const limit = screen.getByLabelText("Simultaneous connections limit");
 		await userEvent.clear(limit);
 		await userEvent.type(limit, "0");
 		expect(

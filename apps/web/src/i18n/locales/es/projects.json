@@ -14,7 +14,8 @@
 				"jev": "Jev IA",
 				"dangerZone": "Zona de peligro",
 				"plugins": "Plugins",
-				"export": "Exportar"
+				"export": "Exportar",
+				"protocols": "Actas de reunión"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1706,6 +1707,73 @@
 				"description": "Todas las tareas en CSV, con sus comentarios y actividades en archivos CSV aparte, además de la documentación en archivos Markdown.",
 				"button": "Exportar proyecto",
 				"inProgress": "Exportando…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "Actas de reunión",
+			"description": "El acta se redacta a partir de la transcripción siguiendo una plantilla: una instrucción para el modelo y las secciones que debe contener.",
+			"newTemplate": "Nueva plantilla",
+			"builtIn": "Integrada",
+			"builtInName": "Acta básica de la reunión",
+			"builtInDescription": "Participantes, debate, decisiones, tareas y preguntas abiertas. Se usa cuando la reunión no tiene plantilla propia.",
+			"default": "Predeterminada",
+			"sectionCount": "Secciones: {{count}}",
+			"setAsDefault": "Hacer predeterminada",
+			"editTemplate": "Editar plantilla",
+			"deleteTemplate": "Eliminar plantilla",
+			"noPermission": {
+				"title": "No tienes permiso para editar las plantillas de actas",
+				"description": "Pide a un administrador del proyecto que te conceda permiso para editarlo."
+			},
+			"empty": {
+				"title": "Todavía no hay plantillas",
+				"description": "Crea una plantilla para obtener actas con las secciones que necesita tu equipo.",
+				"createTemplate": "Crear plantilla"
+			},
+			"table": {
+				"name": "Nombre",
+				"description": "Descripción",
+				"sections": "Secciones"
+			},
+			"form": {
+				"createTitle": "Nueva plantilla de acta",
+				"editTitle": "Editar plantilla de acta",
+				"description": "El modelo redacta el acta a partir de la transcripción con esta instrucción y estas secciones.",
+				"nameLabel": "Nombre",
+				"namePlaceholder": "Por ejemplo: Planificación semanal",
+				"descriptionLabel": "Descripción",
+				"descriptionPlaceholder": "Para qué sirve esta plantilla",
+				"optional": "(opcional)",
+				"instructionLabel": "Instrucción para el modelo",
+				"instructionPlaceholder": "Resume la reunión a partir de la transcripción. No inventes hechos que no aparezcan.",
+				"instructionHint": "Indica cómo redactar el acta: tono, extensión, en qué fijarse. Los hechos deben salir solo de la transcripción.",
+				"sectionsLabel": "Secciones",
+				"sectionsHint": "El modelo devuelve estos encabezados en este orden. Hasta 12 secciones.",
+				"addSection": "Añadir sección",
+				"sectionTitlePlaceholder": "Título de la sección",
+				"sectionHintPlaceholder": "Qué incluye esta sección",
+				"moveUp": "Subir",
+				"moveDown": "Bajar",
+				"removeSection": "Quitar sección",
+				"defaultLabel": "Usar por defecto para nuevas reuniones",
+				"defaultHint": "La plantilla predeterminada se preselecciona al crear un acta.",
+				"cancel": "Cancelar",
+				"save": "Guardar",
+				"create": "Crear plantilla",
+				"errors": {
+					"nameTaken": "Ya existe una plantilla con ese nombre.",
+					"invalid": "Revisa los campos: el nombre y la instrucción son obligatorios y no puede haber más de 12 secciones.",
+					"saveFailed": "No se pudo guardar la plantilla. Inténtalo de nuevo."
+				}
+			},
+			"deleteDialog": {
+				"title": "Eliminar plantilla de acta",
+				"confirmPrefix": "La plantilla",
+				"confirmSuffix": "se eliminará. Las actas ya creadas con ella se mantienen.",
+				"defaultHint": "Esta plantilla es la predeterminada. Hasta elegir otra, las actas nuevas usarán la básica.",
+				"cancel": "Cancelar",
+				"delete": "Eliminar plantilla",
+				"deleteFailed": "No se pudo eliminar la plantilla. Inténtalo de nuevo."
 			}
 		}
 	},

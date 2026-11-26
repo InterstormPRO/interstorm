@@ -14,7 +14,8 @@
 				"jev": "Jev AI",
 				"dangerZone": "Danger Zone",
 				"plugins": "Plugins",
-				"export": "Export"
+				"export": "Export",
+				"protocols": "Meeting protocols"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1706,6 +1707,73 @@
 				"description": "Every task as CSV, with their comments and activities as separate CSV files, plus your documentation as Markdown files.",
 				"button": "Export project",
 				"inProgress": "Exporting…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "Meeting protocols",
+			"description": "A protocol is written from the transcript following a template: an instruction for the model and the sections the answer must contain.",
+			"newTemplate": "New template",
+			"builtIn": "Built-in",
+			"builtInName": "Base meeting protocol",
+			"builtInDescription": "Participants, discussion, decisions, action items and open questions. Used when a meeting has no template of its own.",
+			"default": "Default",
+			"sectionCount": "Sections: {{count}}",
+			"setAsDefault": "Make default",
+			"editTemplate": "Edit template",
+			"deleteTemplate": "Delete template",
+			"noPermission": {
+				"title": "You don't have permission to edit protocol templates",
+				"description": "Ask a project administrator to grant you the right to edit this project."
+			},
+			"empty": {
+				"title": "No templates yet",
+				"description": "Create a template to get protocols with the sections your team needs.",
+				"createTemplate": "Create template"
+			},
+			"table": {
+				"name": "Name",
+				"description": "Description",
+				"sections": "Sections"
+			},
+			"form": {
+				"createTitle": "New protocol template",
+				"editTitle": "Edit protocol template",
+				"description": "The model writes the protocol from the transcript using this instruction and these sections.",
+				"nameLabel": "Name",
+				"namePlaceholder": "For example: Weekly planning",
+				"descriptionLabel": "Description",
+				"descriptionPlaceholder": "What this template is for",
+				"optional": "(optional)",
+				"instructionLabel": "Instruction for the model",
+				"instructionPlaceholder": "Summarize the meeting from the transcript. Never invent facts that are not in it.",
+				"instructionHint": "Say how to write the protocol: tone, length, what to pay attention to. Facts must come from the transcript only.",
+				"sectionsLabel": "Sections",
+				"sectionsHint": "The model returns these headings in this order. Up to 12 sections.",
+				"addSection": "Add section",
+				"sectionTitlePlaceholder": "Section heading",
+				"sectionHintPlaceholder": "What belongs in this section",
+				"moveUp": "Move up",
+				"moveDown": "Move down",
+				"removeSection": "Remove section",
+				"defaultLabel": "Use for new meetings by default",
+				"defaultHint": "The default template is preselected when someone creates a protocol.",
+				"cancel": "Cancel",
+				"save": "Save",
+				"create": "Create template",
+				"errors": {
+					"nameTaken": "A template with this name already exists.",
+					"invalid": "Check the fields: a name and an instruction are required, and there can be no more than 12 sections.",
+					"saveFailed": "Could not save the template. Please try again."
+				}
+			},
+			"deleteDialog": {
+				"title": "Delete protocol template",
+				"confirmPrefix": "The template",
+				"confirmSuffix": "will be deleted. Protocols already created with it stay as they are.",
+				"defaultHint": "This template is the default. New protocols use the base template until another default is chosen.",
+				"cancel": "Cancel",
+				"delete": "Delete template",
+				"deleteFailed": "Could not delete the template. Please try again."
 			}
 		}
 	},

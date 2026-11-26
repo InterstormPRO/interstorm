@@ -231,6 +231,13 @@ services:
       OFFICE_PREVIEW_TIMEOUT: ${OFFICE_PREVIEW_TIMEOUT:-60s}
       OFFICE_PREVIEW_CONCURRENCY: ${OFFICE_PREVIEW_CONCURRENCY:-2}
       OFFICE_PREVIEW_MAX_BYTES: ${OFFICE_PREVIEW_MAX_BYTES:-25MiB}
+      # Image generation fallback. Normally set in Admin -> Settings -> Image
+      # generation; these are read only while that page's field is blank.
+      IMAGE_PROVIDER_BASE_URL: ${IMAGE_PROVIDER_BASE_URL:-}
+      IMAGE_PROVIDER_API_KEY: ${IMAGE_PROVIDER_API_KEY:-}
+      IMAGE_PROVIDER_MODEL: ${IMAGE_PROVIDER_MODEL:-}
+      IMAGE_PROVIDER_SIZE: ${IMAGE_PROVIDER_SIZE:-}
+      IMAGE_PROVIDER_TIMEOUT: ${IMAGE_PROVIDER_TIMEOUT:-120s}
       # Knowledge base (RAG). Both must be set together; leave both empty to
       # disable RAG. kb_reader is SELECT-only -- see internal/platform/kbdb.
       KB_APP_DSN: postgres://kb_app:${KB_APP_PASSWORD:-kb-app-dev}@kb:5432/paca_kb?sslmode=disable

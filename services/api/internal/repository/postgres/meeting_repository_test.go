@@ -172,7 +172,7 @@ func TestMeetingProtocolAttachmentIsUniqueAndCanAddAudio(t *testing.T) {
 	}
 }
 
-func TestMeetingSharedLinkConsumesSeatsAtomically(t *testing.T) {
+func TestMeetingSharedLinkCountsConcurrentSeats(t *testing.T) {
 	db := newIAMPGTestDB(t)
 	ctx := context.Background()
 	m := seedMeeting(t, db, newIAMFx(t, db).project(), meetingdom.MeetingScheduled, meetingdom.RecordingIdle, meetingdom.TranscriptionPending)
@@ -193,34 +193,69 @@ func TestMeetingSharedLinkConsumesSeatsAtomically(t *testing.T) {
 	if err := repo.CreateInvite(ctx, invite); err != nil {
 		t.Fatalf("create shared link: %v", err)
 	}
-	for i := 1; i <= limit; i++ {
-		got, err := repo.ConsumeInviteUse(ctx, invite.ID)
-		if err != nil || got.UsedCount != i || got.MaxUses == nil || *got.MaxUses != limit {
-			t.Fatalf("consume %d = %#v, %v", i, got, err)
-		}
+
+	// Each join takes one simultaneous-connection seat.
+	seat := func(name string) (*meetingdom.MeetingParticipant, error) {
+		session := uuid.New()
+		return repo.ReserveInviteSeat(ctx, invite.ID, &meetingdom.MeetingParticipant{
+			ID: uuid.New(), MeetingID: m.ID, InviteID: &invite.ID, GuestSessionID: &session,
+			DisplayName: name, Role: meetingdom.ParticipantGuest, JoinedAt: &now, CreatedAt: now, UpdatedAt: now,
+		})
 	}
-	if _, err := repo.ConsumeInviteUse(ctx, invite.ID); !errors.Is(err, meetingdom.ErrInviteExhausted) {
-		t.Fatalf("consume over the limit = %v, want ErrInviteExhausted", err)
+	ann, err := seat("Ann")
+	if err != nil || ann == nil {
+		t.Fatalf("first seat = %#v, %v", ann, err)
 	}
-	// A failed join returns its seat, so the link is not silently burnt.
-	if err := repo.ReleaseInviteUse(ctx, invite.ID); err != nil {
-		t.Fatalf("release invite use: %v", err)
+	bob, err := seat("Bob")
+	if err != nil || bob == nil {
+		t.Fatalf("second seat = %#v, %v", bob, err)
 	}
-	if got, err := repo.ConsumeInviteUse(ctx, invite.ID); err != nil || got.UsedCount != limit {
-		t.Fatalf("consume after release = %#v, %v", got, err)
+	if _, err := seat("Cara"); !errors.Is(err, meetingdom.ErrInviteExhausted) {
+		t.Fatalf("seat over the limit = %v, want ErrInviteExhausted", err)
+	}
+	if active, err := repo.CountActiveInviteParticipants(ctx, invite.ID); err != nil || active != limit {
+		t.Fatalf("active participants = %d, %v, want %d", active, err, limit)
 	}
 
-	sessionA, sessionB := uuid.New(), uuid.New()
-	ann := &meetingdom.MeetingParticipant{ID: uuid.New(), MeetingID: m.ID, InviteID: &invite.ID, GuestSessionID: &sessionA,
-		DisplayName: "Ann", Role: meetingdom.ParticipantGuest, JoinedAt: &now, CreatedAt: now, UpdatedAt: now}
-	if _, err := repo.UpsertParticipant(ctx, ann); err != nil {
-		t.Fatalf("first participant: %v", err)
+	// Leaving the room frees the seat, so the next guest gets in.
+	if err := repo.SetParticipantLeft(ctx, bob.ID, time.Now()); err != nil {
+		t.Fatalf("participant left: %v", err)
 	}
-	bob := &meetingdom.MeetingParticipant{ID: uuid.New(), MeetingID: m.ID, InviteID: &invite.ID, GuestSessionID: &sessionB,
-		DisplayName: "Bob", Role: meetingdom.ParticipantGuest, JoinedAt: &now, CreatedAt: now, UpdatedAt: now}
-	if _, err := repo.UpsertParticipant(ctx, bob); err != nil {
-		t.Fatalf("second participant through the same link: %v", err)
+	if active, err := repo.CountActiveInviteParticipants(ctx, invite.ID); err != nil || active != limit-1 {
+		t.Fatalf("active participants after leave = %d, %v, want %d", active, err, limit-1)
 	}
+	cara, err := seat("Cara")
+	if err != nil || cara == nil {
+		t.Fatalf("seat after leave = %#v, %v", cara, err)
+	}
+	if _, err := seat("Dan"); !errors.Is(err, meetingdom.ErrInviteExhausted) {
+		t.Fatalf("seat after refill = %v, want ErrInviteExhausted", err)
+	}
+
+	// A failed join cancels its reservation instead of burning the seat.
+	if err := repo.CancelSeatReservation(ctx, invite.ID, cara.ID); err != nil {
+		t.Fatalf("cancel seat reservation: %v", err)
+	}
+	if active, err := repo.CountActiveInviteParticipants(ctx, invite.ID); err != nil || active != limit-1 {
+		t.Fatalf("active participants after cancel = %d, %v, want %d", active, err, limit-1)
+	}
+	if _, err := seat("Dan"); err != nil {
+		t.Fatalf("seat after a cancelled reservation: %v", err)
+	}
+
+	// used_count is a lifetime statistic, not the gate: three joins were
+	// accepted while the link only allows two at a time, and the cancelled
+	// reservation did not count.
+	var used int
+	if err := db.QueryRowxContext(ctx, `SELECT used_count FROM meeting_invites WHERE id=$1`, invite.ID).Scan(&used); err != nil {
+		t.Fatalf("read used_count: %v", err)
+	}
+	if used != 3 {
+		t.Fatalf("used_count = %d, want 3 lifetime joins", used)
+	}
+
+	// Rejoining from the same guest session renames the row instead of
+	// minting a second one, so it never takes a second seat.
 	ann.DisplayName = "Ann B."
 	if _, err := repo.UpsertParticipant(ctx, ann); err != nil {
 		t.Fatalf("rejoin same session: %v", err)
@@ -229,11 +264,11 @@ func TestMeetingSharedLinkConsumesSeatsAtomically(t *testing.T) {
 	if err := db.QueryRowxContext(ctx, `SELECT count(*) FROM meeting_participants WHERE meeting_id=$1 AND invite_id=$2`, m.ID, invite.ID).Scan(&count); err != nil {
 		t.Fatalf("count participants: %v", err)
 	}
-	if count != 2 {
-		t.Fatalf("participant rows = %d, want 2 (one per shared session)", count)
+	if count != 3 {
+		t.Fatalf("participant rows = %d, want 3 (one per guest session, Dan was cancelled)", count)
 	}
 	var name string
-	if err := db.QueryRowxContext(ctx, `SELECT display_name FROM meeting_participants WHERE meeting_id=$1 AND guest_session_id=$2`, m.ID, sessionA).Scan(&name); err != nil {
+	if err := db.QueryRowxContext(ctx, `SELECT display_name FROM meeting_participants WHERE meeting_id=$1 AND guest_session_id=$2`, m.ID, *ann.GuestSessionID).Scan(&name); err != nil {
 		t.Fatalf("read first participant: %v", err)
 	}
 	if name != "Ann B." {

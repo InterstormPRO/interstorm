@@ -114,7 +114,7 @@
 		"guestLinkHint": "Cualquier persona con este enlace puede unirse hasta que se agote el límite de conexiones.",
 		"label": "Nombre del enlace (opcional)",
 		"labelPlaceholder": "Por ejemplo: para el contratista",
-		"maxUses": "Límite de conexiones",
+		"maxUses": "Límite de conexiones simultáneas",
 		"selectMember": "Selecciona un miembro del proyecto",
 		"searchMembers": "Buscar miembros",
 		"guestName": "Nombre del invitado",
@@ -122,9 +122,8 @@
 		"guestEmailHint": "name@example.com",
 		"noEmail": "No se envía ningún correo automáticamente. Copia el enlace protegido y envíalo tú mismo.",
 		"guestLinkReady": "El enlace protegido está listo. Solo se muestra una vez.",
-		"sharedLinkReady": "Comparte este enlace: admite hasta {{uses}} conexiones.",
+		"sharedLinkReady": "Comparte este enlace: hasta {{uses}} invitados pueden entrar a la vez.",
 		"sharedLinkFallback": "Enlace compartido",
-		"usage": "{{used}} de {{max}} conexiones usadas",
 		"copyLink": "Copiar enlace de invitado",
 		"copied": "Copiado",
 		"linkShownOnce": "Guarda este enlace de forma segura. El servidor solo conserva su hash.",
@@ -141,7 +140,9 @@
 			"accepted": "Aceptada",
 			"declined": "Rechazada",
 			"revoked": "Revocada"
-		}
+		},
+		"maxUsesHint": "Cuántos invitados pueden estar en la sala a la vez. El cupo se libera cuando un invitado sale.",
+		"activeUsage": "Ahora hay {{active}} de {{max}} en la sala; el cupo se libera cuando un participante sale."
 	},
 	"protocol": {
 		"title": "Transcripción y protocolo",
@@ -154,7 +155,25 @@
 		"preview": "Vista previa",
 		"markdownHint": "Edita el protocolo Markdown. Los comentarios y archivos de tareas adjuntos se actualizan al guardar.",
 		"markdown": "Protocolo Markdown",
-		"loadFailed": "No se pudo cargar el protocolo."
+		"loadFailed": "No se pudo cargar el protocolo.",
+		"basedOn": "Basado en la plantilla {{template}}",
+		"template": "Plantilla del acta",
+		"baseTemplate": "Acta básica de la reunión",
+		"generate": "Crear acta",
+		"regenerate": "Regenerar",
+		"generatingHint": "El acta se está redactando a partir de la transcripción. Suele tardar hasta un minuto; la página se actualiza sola.",
+		"baseNotice": "Se muestra el acta básica: {{reason}}",
+		"providerMissing": "El proveedor de actas no está configurado, así que se crea un acta básica. Un administrador puede configurarlo en los ajustes del servidor.",
+		"busy": "Ya se está redactando un acta para esta reunión.",
+		"templateMissing": "La plantilla seleccionada ya no existe. Elige otra.",
+		"generateFailed": "No se pudo iniciar la creación del acta. Inténtalo de nuevo.",
+		"empty": {
+			"title": "Todavía no hay acta",
+			"description": "Elige una plantilla y crea un acta a partir de la transcripción.",
+			"transcriptionPending": "El acta se puede crear cuando la grabación esté transcrita.",
+			"transcriptionFailed": "La transcripción falló, así que no se puede crear el acta. Reintenta la transcripción primero.",
+			"readOnly": "Puede crear el acta un miembro del proyecto con permiso para editar reuniones."
+		}
 	},
 	"transcript": {
 		"tab": "Transcripción",
@@ -219,8 +238,8 @@
 		"expired": "Esta invitación ha caducado.",
 		"unavailable": "Esta invitación ya no está disponible.",
 		"sharedTitle": "Enlace de invitación compartido",
-		"sharedHint": "Quedan {{uses}} conexiones en este enlace. Los participantes verán tu nombre.",
-		"limitReached": "Este enlace ya no tiene conexiones disponibles. Pide uno nuevo al organizador.",
+		"sharedHint": "Hasta {{uses}} invitados pueden entrar a la vez; el cupo se libera cuando alguien sale. Tu nombre será visible para los participantes.",
+		"limitReached": "Ahora mismo no quedan cupos. Inténtalo más tarde o pide al organizador que aumente el límite.",
 		"notStarted": "La reunión aún no ha comenzado",
 		"notStartedHint": "Programada para {{time}}. Puedes entrar ahora y esperar al organizador.",
 		"ended": "Esta reunión ya ha finalizado.",

@@ -135,7 +135,7 @@ describe("guest meeting page", () => {
 		).not.toBeInTheDocument();
 	});
 
-	it("shows the remaining connections of a shared link", async () => {
+	it("shows the simultaneous seat count of a shared link", async () => {
 		mocks.invite.mockResolvedValue({
 			...invite,
 			guest_name: "",
@@ -149,7 +149,7 @@ describe("guest meeting page", () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				"3 connections left on this link. Your name will be visible to the participants.",
+				"Up to 3 guests can join at the same time; a seat frees up when someone leaves. Your name will be visible to the participants.",
 			),
 		).toBeInTheDocument();
 		expect(mocks.joinForm).toHaveBeenLastCalledWith(
@@ -157,7 +157,7 @@ describe("guest meeting page", () => {
 		);
 	});
 
-	it("blocks a shared link whose connections are used up", async () => {
+	it("blocks a shared link whose seats are all taken", async () => {
 		mocks.invite.mockResolvedValue({
 			...invite,
 			guest_name: "",
@@ -168,7 +168,7 @@ describe("guest meeting page", () => {
 		render(<GuestMeetingPage token="protected-token" />, { wrapper });
 		expect(
 			await screen.findByText(
-				"This link has no connections left. Ask the organizer for a new one.",
+				"All the seats are taken right now. Try again later or ask the organizer to raise the limit.",
 			),
 		).toBeInTheDocument();
 		expect(

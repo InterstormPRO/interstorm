@@ -14,7 +14,8 @@
 				"jev": "Jev AI",
 				"dangerZone": "危険な操作",
 				"plugins": "プラグイン",
-				"export": "エクスポート"
+				"export": "エクスポート",
+				"protocols": "会議の議事録"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1706,6 +1707,73 @@
 				"description": "すべてのタスクをCSVで、コメントとアクティビティを別々のCSVファイルで、ドキュメントをMarkdownファイルで書き出します。",
 				"button": "プロジェクトをエクスポート",
 				"inProgress": "エクスポート中…"
+			}
+		},
+		"protocolTemplates": {
+			"title": "会議の議事録",
+			"description": "議事録はテンプレートに沿って文字起こしから作成されます。モデルへの指示と、回答に含めるべきセクションを定義します。",
+			"newTemplate": "新しいテンプレート",
+			"builtIn": "組み込み",
+			"builtInName": "基本の議事録",
+			"builtInDescription": "参加者、議題、議論、決定、アクションアイテム、未解決の質問。会議に独自のテンプレートがない場合に使われます。",
+			"default": "既定",
+			"sectionCount": "セクション数：{{count}}",
+			"setAsDefault": "既定にする",
+			"editTemplate": "テンプレートを編集",
+			"deleteTemplate": "テンプレートを削除",
+			"noPermission": {
+				"title": "議事録テンプレートを編集する権限がありません",
+				"description": "プロジェクト管理者に編集権限の付与を依頼してください。"
+			},
+			"empty": {
+				"title": "テンプレートはまだありません",
+				"description": "チームに必要なセクションを持つ議事録を得るためにテンプレートを作成しましょう。",
+				"createTemplate": "テンプレートを作成"
+			},
+			"table": {
+				"name": "名前",
+				"description": "説明",
+				"sections": "セクション"
+			},
+			"form": {
+				"createTitle": "新しい議事録テンプレート",
+				"editTitle": "議事録テンプレートを編集",
+				"description": "モデルはこの指示とセクションに従って文字起こしから議事録を書きます。",
+				"nameLabel": "名前",
+				"namePlaceholder": "例：週次計画",
+				"descriptionLabel": "説明",
+				"descriptionPlaceholder": "このテンプレートの用途",
+				"optional": "（任意）",
+				"instructionLabel": "モデルへの指示",
+				"instructionPlaceholder": "文字起こしから会議を要約してください。書かれていない事実を作らないでください。",
+				"instructionHint": "書き方（文体、長さ、注目する点）を指定します。事実は文字起こしのみに基づきます。",
+				"sectionsLabel": "セクション",
+				"sectionsHint": "モデルはこの順序で見出しを返します。最大12セクション。",
+				"addSection": "セクションを追加",
+				"sectionTitlePlaceholder": "セクションの見出し",
+				"sectionHintPlaceholder": "このセクションに書く内容",
+				"moveUp": "上へ",
+				"moveDown": "下へ",
+				"removeSection": "セクションを削除",
+				"defaultLabel": "新しい会議で既定として使う",
+				"defaultHint": "議事録を作成するとき、既定のテンプレートが選択された状態になります。",
+				"cancel": "キャンセル",
+				"save": "保存",
+				"create": "テンプレートを作成",
+				"errors": {
+					"nameTaken": "同じ名前のテンプレートがすでにあります。",
+					"invalid": "項目を確認してください。名前と指示は必須で、セクションは12個までです。",
+					"saveFailed": "テンプレートを保存できませんでした。もう一度お試しください。"
+				}
+			},
+			"deleteDialog": {
+				"title": "議事録テンプレートを削除",
+				"confirmPrefix": "テンプレート",
+				"confirmSuffix": "は削除されます。作成済みの議事録はそのまま残ります。",
+				"defaultHint": "このテンプレートは既定です。別の既定を選ぶまで、新しい議事録は基本のテンプレートを使います。",
+				"cancel": "キャンセル",
+				"delete": "テンプレートを削除",
+				"deleteFailed": "テンプレートを削除できませんでした。もう一度お試しください。"
 			}
 		}
 	},

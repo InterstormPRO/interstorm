@@ -28,6 +28,7 @@ import {
 	handleAutomationTool,
 } from "./automation-tools.js";
 import {
+	CONVERSATION_TOOL_NAMES,
 	getConversationTools,
 	handleConversationTool,
 } from "./conversation-tools.js";
@@ -45,6 +46,11 @@ import {
 	handleFilesystemDocTool,
 } from "./filesystem-doc-tools.js";
 import { GIT_TOOL_NAMES, getGitTools, handleGitTool } from "./git-tools.js";
+import {
+	getImageTools,
+	handleImageTool,
+	IMAGE_TOOL_NAMES,
+} from "./image-tools.js";
 import {
 	getProjectMemberTools,
 	getProjectRoleTools,
@@ -110,6 +116,7 @@ export function getAllTools(): Tool[] {
 		...getWorkspaceTools(),
 		...getGitTools(),
 		...getConversationTools(),
+		...getImageTools(),
 		...getAnnotationTools(),
 		...getAskTools(),
 		...getMemoryTools(),
@@ -337,9 +344,14 @@ export async function handleToolCall(
 			return handleWorkspaceTool(name, args, clients.apiClient);
 		}
 
-		// Conversation tools
-		if (name === "read_conversation") {
+		// Conversation tools (read / attach / list)
+		if ((CONVERSATION_TOOL_NAMES as readonly string[]).includes(name)) {
 			return handleConversationTool(name, args, clients.conversationClient);
+		}
+
+		// Image generation through the workspace's configured provider
+		if ((IMAGE_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleImageTool(name, args, clients.conversationClient);
 		}
 
 		// Page annotation ("comment") tools

@@ -264,6 +264,10 @@ git_push({ projectId: "project-id", repoId: "repository-id" })
 ### Ask the user (1 tool)
 - `ask_user_question` - Ask a multiple-choice question; in chat the choice returns as the user's next message, with `projectId` + `taskId`/`docId` it is posted as a task or document comment and the answer returns as a reply comment mentioning the agent
 
+### Image generation (1 tool)
+The workspace-wide image provider an administrator configures in Admin -> Settings -> Image generation: an OpenAI-compatible `/images/generations` endpoint. The API renders the picture server-side and stores it as a conversation attachment, so the key never reaches the model and no image bytes travel through the tool result. See the admin section's "Test connection" button — it really renders one image.
+- `generate_image` - Draw a picture and attach it to the current conversation, where the person you are chatting with sees it as an image card: `generate_image({ prompt: "a red fox in fresh snow, watercolour", size?: "1792x1024", fileName?: "fox.png" })`. The prompt must be self-contained — the generator cannot see the conversation. A `IMAGE_PROVIDER_NOT_CONFIGURED` failure means no administrator has filled the settings page in yet.
+
 ### Memory (3 tools)
 The agent's own long-term memory, scoped to the conversation's project (`PACA_PROJECT_ID`; absent in a global chat). See `docs/ai-agent/chat-agent.md`.
 - `memory_save` - Save one fact worth carrying into future conversations (1–4000 characters)

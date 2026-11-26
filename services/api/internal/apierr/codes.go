@@ -121,6 +121,16 @@ const (
 	CodeMeetingConsentRequired    Code = "MEETING_CONSENT_REQUIRED"
 	CodeMeetingInvalid            Code = "MEETING_INVALID"
 	CodeMeetingProtocolNotReady   Code = "MEETING_PROTOCOL_NOT_READY"
+	// CodeMeetingProtocolBusy means a generation for the same meeting is
+	// already queued or running.
+	CodeMeetingProtocolBusy             Code = "MEETING_PROTOCOL_BUSY"
+	CodeMeetingProtocolTemplateNotFound Code = "MEETING_PROTOCOL_TEMPLATE_NOT_FOUND"
+	// CodeMeetingProtocolTemplateNameTaken is a duplicate template name inside
+	// one project (names are unique case-insensitively).
+	CodeMeetingProtocolTemplateNameTaken Code = "MEETING_PROTOCOL_TEMPLATE_NAME_TAKEN"
+	// CodeMeetingProviderNotConfigured means neither the admin settings nor the
+	// environment supply a usable STT/LLM provider.
+	CodeMeetingProviderNotConfigured Code = "MEETING_PROVIDER_NOT_CONFIGURED"
 	CodeMeetingSourceTaskInvalid  Code = "MEETING_SOURCE_TASK_INVALID"
 	CodeMeetingRecordingNotActive Code = "MEETING_RECORDING_NOT_ACTIVE"
 	CodeMeetingsDisabled          Code = "MEETINGS_DISABLED"
@@ -225,6 +235,19 @@ const (
 	// (the converter is missing, failed, or timed out) — the client offers a
 	// download instead.
 	CodePreviewUnavailable Code = "PREVIEW_UNAVAILABLE"
+
+	// CodeImageGenNotConfigured means no image provider is configured: the
+	// admin settings row is empty and there is no IMAGE_PROVIDER_* fallback.
+	CodeImageGenNotConfigured Code = "IMAGE_PROVIDER_NOT_CONFIGURED"
+	// CodeImageGenInvalidSettings indicates the provider form was rejected
+	// (bad URL shape, empty model, malformed size).
+	CodeImageGenInvalidSettings Code = "IMAGE_PROVIDER_INVALID_SETTINGS"
+	// CodeImageGenPromptInvalid indicates an empty or oversized generation
+	// prompt.
+	CodeImageGenPromptInvalid Code = "IMAGE_GENERATION_PROMPT_INVALID"
+	// CodeImageGenFailed indicates the provider could not produce an image
+	// (unreachable host, rejected key, empty answer).
+	CodeImageGenFailed Code = "IMAGE_GENERATION_FAILED"
 
 	// CodeActivityNotFound indicates the requested activity entry does not exist.
 	CodeActivityNotFound Code = "ACTIVITY_NOT_FOUND"

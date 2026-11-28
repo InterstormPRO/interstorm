@@ -1,0 +1,212 @@
+name: fork-images
+
+# Builds the five Paca images from THIS fork and publishes them to GitHub
+# Container Registry, so a self-hosted install can run this fork's code without
+# building anything on the deploy host.
+#
+# Why a separate workflow instead of reusing cd.yml: cd.yml only triggers on
+# `release: published`, hardcodes ghcr.io/paca-ai in its promote-release and
+# helm-chart jobs, and needs DOCKERHUB_* secrets — none of which exists in a
+# fork, so it fails there. This workflow covers just what a fork deployment
+# needs: the five runtime images.
+#
+# Published on every push to master (and on demand, workflow_dispatch):
+#   ghcr.io/<owner>/paca-api:sha-<7>          … plus paca-web, paca-realtime,
+#   ghcr.io/<owner>/paca-api:latest              paca-agent-runner and
+#                                                paca-agent-server-goose
+# <owner> is github.repository_owner lowercased (GHCR rejects uppercase repo
+# paths; the account is "ChupaUps"). Every image is pushed under its immutable
+# sha-<7> tag first; the `latest` tag is moved only once all five succeeded, so
+# one broken service can never leave `latest` on a half-updated set (an install
+# pulls all five at `latest` in a single upgrade). sha-<7> still pins and rolls
+# back one exact commit.
+#
+# Consuming this from an install — the deployment files stay in branch mode,
+# only the image references change (deploy/README.md, "Building images from your
+# own fork"):
+#   PACA_SOURCE_REPO=<owner>/paca  PACA_SOURCE_REF=master
+#   PACA_IMAGE_PREFIX=ghcr.io/<owner>/paca
+#   PACA_AGENT_SERVER_IMAGE_PREFIX=ghcr.io/<owner>/paca
+#   PACA_API_IMAGE=ghcr.io/<owner>/paca-api:latest   (idem web, realtime,
+#     agent-runner; AGENT_SERVER_IMAGE=...-agent-server-goose:latest)
+#
+# One-time setup after the first successful run: make the five packages public
+# (profile → Packages → paca-* → Settings → Change visibility → Public), or a
+# deploy host has to `docker login ghcr.io` with a read:packages token.
+#
+# linux/amd64 only — the target is a single amd64 host; add linux/arm64 to the
+# `platforms` inputs (and budget double the build time) for arm64 hosts.
+#
+# Known limitation: services/agent-server/Dockerfile installs @paca-ai/paca-mcp
+# from npm, so edits under apps/mcp never reach the sandbox image no matter how
+# often agent-server-goose is rebuilt here.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer push supersedes an in-flight build of the same branch instead of
+# queueing behind it.
+concurrency:
+  group: fork-images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  images:
+    name: Build ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    strategy:
+      # One failing image must not cancel the others — a single broken service
+      # should not block the four that are fine.
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: services/api
+            dockerfile: services/api/Dockerfile
+            # services/api/Dockerfile reads PACA_VERSION at startup and shows it
+            # in the UI and logs. Upstream stamps a release tag here; the fork
+            # stamps <branch>-<run number>, so a running version can be traced
+            # back to the exact Actions run that produced it.
+            build_args: |
+              PACA_VERSION=${{ github.ref_name }}-${{ github.run_number }}
+              GOMAXPROCS=4
+              GOMEMLIMIT=6GiB
+              GOBUILD_P=4
+          - image: web
+            context: apps/web
+            dockerfile: apps/web/Dockerfile
+            build_args: ""
+          - image: realtime
+            context: services/realtime
+            dockerfile: services/realtime/Dockerfile
+            build_args: ""
+          - image: agent-runner
+            context: services/agent-runner
+            dockerfile: services/agent-runner/Dockerfile
+            build_args: ""
+          # The sandbox image agent-runner pulls lazily per conversation. Named
+          # "-agent-server-goose" to match what AGENT_SERVER_IMAGE expects.
+          - image: agent-server-goose
+            context: services/agent-server
+            dockerfile: services/agent-server/Dockerfile
+            build_args: ""
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image repository and tags
+        id: meta
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          echo "repo=${REGISTRY}/${owner}/paca-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          # Empty for every image but api — an unused build-arg would only warn.
+          build-args: ${{ matrix.build_args }}
+          # Immutable per-commit tag only — `latest` is promoted registry-side
+          # by the promote job below, once every image has built.
+          tags: |
+            ${{ steps.meta.outputs.repo }}:${{ steps.meta.outputs.sha_tag }}
+          # Source/revision labels link the published package back to this
+          # repository, which is what lets the package inherit repo visibility.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=paca-${{ matrix.image }}
+          # Per-image scope: one shared GHA cache namespace would make the five
+          # parallel builds evict each other's layers.
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  promote:
+    name: Promote to latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Depends on the whole matrix: if any image failed, `latest` stays on the
+    # previous fully successful commit instead of a mixed set.
+    needs: images
+
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Retag every image as latest
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short="${GITHUB_SHA::7}"
+          for image in api web realtime agent-runner agent-server-goose; do
+            docker buildx imagetools create \
+              -t "${REGISTRY}/${owner}/paca-${image}:latest" \
+              "${REGISTRY}/${owner}/paca-${image}:sha-${short}"
+          done
+
+  summary:
+    name: Published images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: promote
+
+    steps:
+      - name: Write job summary
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short="${GITHUB_SHA::7}"
+          {
+            echo "## Published to ${REGISTRY}/${owner}"
+            echo ""
+            echo "| repository | tags |"
+            echo "|---|---|"
+            for image in api web realtime agent-runner agent-server-goose; do
+              echo "| paca-${image} | \`latest\`, \`sha-${short}\` |"
+            done
+            echo ""
+            echo "Upgrade an install that already points at these repositories:"
+            echo ""
+            echo '```bash'
+            echo 'cd /path/to/paca/install && bash upgrade.sh'
+            echo '```'
+            echo ""
+            echo "Pin or roll back one exact commit: set the matching \`PACA_*_IMAGE\`"
+            echo "(and \`AGENT_SERVER_IMAGE\`) in the install's \`.env\` to"
+            echo "\`${REGISTRY}/${owner}/paca-<image>:sha-${short}\`, then run"
+            echo "\`docker compose --env-file .env up -d\`."
+          } >> "$GITHUB_STEP_SUMMARY"

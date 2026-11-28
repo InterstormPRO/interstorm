@@ -74,6 +74,10 @@
 #                                API, web, realtime, and agent-runner images
 #   PACA_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix     (default: .env, then
 #                                ghcr.io/paca-ai/paca)
+#   Both image prefixes follow a fork's branch: with PACA_SOURCE_REF set and
+#   PACA_SOURCE_REPO other than Paca-AI/paca they default to
+#   ghcr.io/<owner>/paca, so the images match the deployment files this run
+#   downloads from that branch (see "Fork images" below).
 #   PACA_YES                    Skip prompts, use defaults              (set to 1)
 #   PACA_PROCEED                Actually run the upgrade (yes/no).      (default: yes)
 #                                "no" prints the current vs. target
@@ -608,6 +612,73 @@ backup_env_once() {
         ENV_BACKED_UP=1
     fi
 }
+
+# ── Fork images ───────────────────────────────────────────────────────────────
+# A fork serves its own docker-compose.yml, Caddyfile and livekit.yaml from its
+# branch, but the runtime images still come from PACA_*_IMAGE in .env. Left
+# alone, `PACA_SOURCE_REPO=you/paca PACA_SOURCE_REF=master bash upgrade.sh` on an
+# install created from upstream would download the fork's deployment files and
+# pull upstream's images — reporting success while nothing the fork changed
+# ever runs. The fork publishes its own images (see
+# .github/workflows/fork-images.yml), so the prefix is derived from the
+# repository here and written back to .env together with the source repo and
+# ref, which keeps a later plain `bash upgrade.sh` on the same branch.
+#
+# Only fork *branch* installs are switched: release mode means upstream's
+# artefact layout, and an explicitly passed prefix (or one already recorded in
+# .env, e.g. a private registry) is respected as-is.
+if [[ "${PACA_SOURCE_REPO,,}" != "paca-ai/paca" ]] && [[ -n "$PACA_SOURCE_REF" ]]; then
+    heading "Fork images"
+    _fork_prefix="ghcr.io/$(printf '%s' "${PACA_SOURCE_REPO%%/*}" | tr '[:upper:]' '[:lower:]')/paca"
+    if [[ "$PACA_IMAGE_PREFIX_EXPLICIT" == "1" || "$PACA_IMAGE_PREFIX" != "pacaai/paca" ]]; then
+        _fork_prefix="$PACA_IMAGE_PREFIX"
+    fi
+
+    _fork_switched=0
+    for _fork_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+        case "$(get_env_var .env "$_fork_var")" in
+            "${_fork_prefix}"-*)
+                continue
+                ;;
+            *:local-*)
+                # Built on this host from a checkout — no registry tag matches
+                # it, so leave the pin alone (same rule as the version re-pin).
+                continue
+                ;;
+        esac
+        _fork_image_name="$(printf '%s' "$_fork_var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
+        backup_env_once
+        set_env_var .env "$_fork_var" "${_fork_prefix}-${_fork_image_name}:latest"
+        _fork_switched=1
+    done
+    _fork_agent_server="$(get_env_var .env AGENT_SERVER_IMAGE)"
+    case "$_fork_agent_server" in
+        "${_fork_prefix}"-*|*:local-*) ;;
+        *)
+            backup_env_once
+            set_env_var .env AGENT_SERVER_IMAGE "${_fork_prefix}-agent-server-goose:latest"
+            _fork_switched=1
+            ;;
+    esac
+
+    if [[ "$_fork_switched" == "1" ]]; then
+        backup_env_once
+        set_env_var .env PACA_IMAGE_PREFIX "$_fork_prefix"
+        set_env_var .env PACA_AGENT_SERVER_IMAGE_PREFIX "$_fork_prefix"
+        info "Runtime images now come from ${_fork_prefix}-*:latest to match ${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}."
+        info "If that fork has not published them yet the pull below fails; restore the previous values from .env.bak.${TS} to go back."
+    else
+        info "Runtime images already come from ${_fork_prefix}-*."
+    fi
+
+    if [[ "$(get_env_var .env PACA_SOURCE_REPO)" != "$PACA_SOURCE_REPO" ]] \
+        || [[ "$(get_env_var .env PACA_SOURCE_REF)" != "$PACA_SOURCE_REF" ]]; then
+        backup_env_once
+        set_env_var .env PACA_SOURCE_REPO "$PACA_SOURCE_REPO"
+        set_env_var .env PACA_SOURCE_REF "$PACA_SOURCE_REF"
+        info "Recorded PACA_SOURCE_REPO=${PACA_SOURCE_REPO} and PACA_SOURCE_REF=${PACA_SOURCE_REF} in .env so a plain upgrade keeps following this branch."
+    fi
+fi
 
 # repoint_storage_to_rustfs
 # Shared by both storage-migration cases below (acknowledged migration, and

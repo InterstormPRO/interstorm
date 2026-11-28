@@ -537,6 +537,35 @@ class DownloadSourceTests(unittest.TestCase):
             "ghcr.io/chupaups/paca-agent-server-goose:3.0.0",
         )
 
+    def test_upgrade_points_a_plain_install_at_the_forks_own_images(self):
+        self.run_script("install.sh")
+        self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:latest")
+        output = self.run_script(
+            "upgrade.sh",
+            PACA_SOURCE_REPO="ChupaUps/paca",
+            PACA_SOURCE_REF="master",
+        )
+        self.assertIn("Fork images", output)
+        for name, expected in (
+            ("PACA_API_IMAGE", "ghcr.io/chupaups/paca-api:latest"),
+            ("PACA_WEB_IMAGE", "ghcr.io/chupaups/paca-web:latest"),
+            ("PACA_REALTIME_IMAGE", "ghcr.io/chupaups/paca-realtime:latest"),
+            ("PACA_AGENT_RUNNER_IMAGE", "ghcr.io/chupaups/paca-agent-runner:latest"),
+            ("AGENT_SERVER_IMAGE", "ghcr.io/chupaups/paca-agent-server-goose:latest"),
+            ("PACA_IMAGE_PREFIX", "ghcr.io/chupaups/paca"),
+            ("PACA_AGENT_SERVER_IMAGE_PREFIX", "ghcr.io/chupaups/paca"),
+        ):
+            with self.subTest(name=name):
+                self.assertEqual(self.env_value(name), expected)
+        self.assertEqual(self.env_value("PACA_SOURCE_REPO"), "ChupaUps/paca")
+        self.assertEqual(self.env_value("PACA_SOURCE_REF"), "master")
+
+        # The recorded source keeps a later plain run on the fork's images.
+        self.run_script("upgrade.sh")
+        self.assertEqual(
+            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:latest"
+        )
+
     def test_invalid_source_configuration_fails_before_downloading(self):
         for overrides in (
             {"PACA_SOURCE_REPO": "https://github.com/ChupaUps/paca"},

@@ -112,7 +112,11 @@ services:
     command:
       - |
         cp /etc/livekit/livekit.yaml /tmp/livekit.yaml
-        sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml
+        # livekit reads the config from a file and does not expand ${...}
+        # itself, so the shell has to: single quotes would pass the
+        # placeholder through verbatim and livekit would then refuse to
+        # start with "api_key is required to use webhooks".
+        sed -i "s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g" /tmp/livekit.yaml
         # LIVEKIT_UDP_PORT_RANGE narrows the media range on hosts where the
         # default is unusable — Docker Desktop on Windows reserves parts of
         # 50000-60000 (netsh int ipv4 show excludedportrange protocol=udp),

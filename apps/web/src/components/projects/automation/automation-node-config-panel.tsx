@@ -82,6 +82,7 @@ import {
 	webhookTokenQueryOptions,
 } from "@/lib/automation-api";
 import { copyToClipboard } from "@/lib/clipboard";
+import { type DocautoForm, docautoFormsQueryOptions } from "@/lib/docauto-api";
 import {
 	type Task,
 	taskQueryOptions,
@@ -2682,6 +2683,16 @@ function ActionConfigForm({
 	const [moveToSprintId, setMoveToSprintId] = useState(
 		config.move_to_sprint_id ?? "",
 	);
+	// docauto_parse_scan / docauto_fill_form: the published form the block
+	// works on. Drafts are listed by the form editor only — a block pinned to
+	// a draft could not run, so the picker offers published forms alone.
+	const [docautoFormId, setDocautoFormId] = useState(
+		config.docauto?.form_id ?? "",
+	);
+	const docautoForms = useQuery({
+		...docautoFormsQueryOptions(projectId),
+		enabled: type === "docauto_parse_scan" || type === "docauto_fill_form",
+	});
 
 	// update_task's fields, each independently enabled — an unset field is
 	// left untouched on the task; only enabled fields are sent.
@@ -3201,6 +3212,89 @@ function ActionConfigForm({
 						saving={saving}
 						onClick={() =>
 							onSave({ move_to_sprint_id: moveToSprintId || undefined })
+						}
+					/>
+				)}
+			</div>
+		);
+	}
+
+	if (type === "docauto_parse_scan" || type === "docauto_fill_form") {
+		const isParse = type === "docauto_parse_scan";
+		const published: DocautoForm[] = (docautoForms.data ?? []).filter(
+			(form) => form.status === "published",
+		);
+		const picked = published.find((form) => form.id === docautoFormId);
+		return (
+			<div className="space-y-3">
+				<p className="text-xs text-muted-foreground">
+					{t(
+						isParse
+							? "automation.nodeConfig.action.docautoParseHint"
+							: "automation.nodeConfig.action.docautoFillHint",
+					)}
+				</p>
+				<div className="space-y-1.5">
+					<Label>{t("automation.nodeConfig.action.docautoFormLabel")}</Label>
+					{published.length === 0 ? (
+						<p className="text-xs text-muted-foreground">
+							{docautoForms.isPending
+								? t("automation.nodeConfig.action.docautoFormLoading")
+								: t("automation.nodeConfig.action.docautoNoForms")}
+						</p>
+					) : (
+						<Select
+							value={docautoFormId}
+							onValueChange={(v) => setDocautoFormId(v ?? "")}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="w-full">
+								<SelectValue>
+									{picked?.name ??
+										t("automation.nodeConfig.action.docautoFormPlaceholder")}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{published.map((form) => (
+									<SelectItem key={form.id} value={form.id}>
+										{form.name}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					)}
+					{picked ? (
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.docautoFormMeta", {
+								format: picked.output_format,
+								count: picked.fields.length,
+							})}
+						</p>
+					) : null}
+				</div>
+				<ActionTargetField
+					projectId={projectId}
+					target={target}
+					onChange={setTarget}
+					canEdit={canEdit}
+				/>
+				{canEdit && (
+					<SaveButton
+						saving={saving}
+						disabled={!docautoFormId}
+						onClick={() =>
+							onSave({
+								target,
+								docauto: {
+									form_id: docautoFormId,
+									// A pinned version is preserved; re-pointing the block at
+									// another form drops it, since it names the other form's.
+									...(docautoFormId === config.docauto?.form_id &&
+									config.docauto?.version_id
+										? { version_id: config.docauto.version_id }
+										: {}),
+								},
+							})
 						}
 					/>
 				)}

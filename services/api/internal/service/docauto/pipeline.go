@@ -1,0 +1,399 @@
+package docauto
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+)
+
+// maxScanBytes caps what the parse block reads from a task attachment; the OCR
+// provider has its own, lower cap.
+const maxScanBytes = 60 << 20
+
+// scanAttachmentLimit is how many of the task's newest attachments are
+// inspected for something the OCR engine can read.
+const scanAttachmentLimit = 50
+
+// --- parse ---------------------------------------------------------------------
+
+// ParseTaskDocument reads the newest scan on the task, extracts the form's
+// fields and validates them. The document is always stored; blocking issues
+// put it in review and attach a JSON summary to the task so the reviewer sees
+// exactly what to fix.
+func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInput) (*docautodom.Document, error) {
+	form, err := s.repo.GetForm(ctx, in.ProjectID, in.FormID)
+	if err != nil {
+		return nil, err
+	}
+	version, err := s.parseVersion(ctx, form, in)
+	if err != nil {
+		return nil, err
+	}
+	attachment, contentType, data, err := s.readScan(ctx, in.ProjectID, in.TaskID)
+	if err != nil {
+		return nil, err
+	}
+	ocr, err := s.recognise(ctx, data, contentType)
+	if err != nil {
+		return nil, err
+	}
+	extraction, err := s.extract(ctx, version, ocr.Text)
+	if err != nil {
+		return nil, err
+	}
+	doc := &docautodom.Document{
+		ProjectID:     in.ProjectID,
+		FormVersionID: version.ID,
+		TaskID:        &in.TaskID,
+		SourceFileID:  &attachment.FileID,
+		Values:        extraction.Values,
+		Confidence:    extraction.Confidence,
+		Evidence:      extraction.Evidence,
+		Issues:        Evaluate(version.Fields, version.Rules, extraction.Values, extraction.Confidence),
+		Status:        docautodom.DocumentParsed,
+	}
+	if doc.HasBlockingIssues() {
+		doc.Status = docautodom.DocumentReviewRequired
+	}
+	if err := s.repo.CreateDocument(ctx, doc); err != nil {
+		return nil, err
+	}
+	if len(doc.Issues) > 0 {
+		if err := s.attachReview(ctx, in, form, version, doc); err != nil {
+			return nil, err
+		}
+	}
+	return doc, nil
+}
+
+// parseVersion resolves the form version a parse run should use: the one the
+// automation pinned, or the form's newest published version. GetVersion takes
+// the form ID as well, so a version pinned from another form is rejected here
+// rather than producing a document of a foreign shape.
+func (s *Service) parseVersion(ctx context.Context, form *docautodom.Form, in docautodom.ParseInput) (*docautodom.FormVersion, error) {
+	if in.VersionID != nil {
+		return s.repo.GetVersion(ctx, form.ID, *in.VersionID)
+	}
+	return s.repo.LatestVersion(ctx, form.ID)
+}
+
+// readScan finds the newest attachment the OCR engine can read and loads it.
+// A scan the operator already turned into a PDF or a photo is picked up
+// without asking which one to use; the newest wins so re-uploading a better
+// scan before running the block works the way one expects.
+func (s *Service) readScan(ctx context.Context, projectID, taskID uuid.UUID) (*attachmentFile, string, []byte, error) {
+	attachments, _, _, err := s.files.ListTaskAttachments(ctx, projectID, taskID, nil, scanAttachmentLimit)
+	if err != nil {
+		return nil, "", nil, err
+	}
+	for _, att := range attachments {
+		if att.File == nil || !isScannable(att.File.ContentType, att.File.FileName) {
+			continue
+		}
+		data, contentType, err := s.files.GetAttachmentContent(ctx, projectID, taskID, att.ID)
+		if err != nil {
+			return nil, "", nil, err
+		}
+		if len(data) == 0 {
+			continue
+		}
+		if len(data) > maxScanBytes {
+			return nil, "", nil, fmt.Errorf("%w: the scan exceeds %d bytes", docautodom.ErrInvalidInput, maxScanBytes)
+		}
+		if contentType == "" {
+			contentType = att.File.ContentType
+		}
+		return &attachmentFile{ID: att.ID, FileID: att.File.ID}, contentType, data, nil
+	}
+	return nil, "", nil, docautodom.ErrNoSourceFile
+}
+
+type attachmentFile struct {
+	ID     uuid.UUID
+	FileID uuid.UUID
+}
+
+// isScannable reports whether the OCR providers understand the file. PDFs and
+// images cover every scanner and phone photo this feature is meant for.
+func isScannable(contentType, fileName string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	switch {
+	case ct == "application/pdf", strings.HasPrefix(ct, "image/"):
+		return true
+	case ct == "" || ct == "application/octet-stream":
+		name := strings.ToLower(fileName)
+		return strings.HasSuffix(name, ".pdf") || strings.HasSuffix(name, ".png") ||
+			strings.HasSuffix(name, ".jpg") || strings.HasSuffix(name, ".jpeg") ||
+			strings.HasSuffix(name, ".tif") || strings.HasSuffix(name, ".tiff") ||
+			strings.HasSuffix(name, ".bmp")
+	default:
+		return false
+	}
+}
+
+func isImageContentType(contentType string) bool {
+	ct := strings.ToLower(strings.TrimSpace(contentType))
+	return strings.HasPrefix(ct, "image/")
+}
+
+// recognise runs the classic OCR engine and escalates to the vision model when
+// the engine has nothing to say about an image. A PDF is never sent to the
+// vision model: rendering pages to images is out of this slice, and sending
+// the PDF file itself would be rejected by every vision endpoint.
+func (s *Service) recognise(ctx context.Context, data []byte, contentType string) (platformdocauto.OCRResult, error) {
+	var ocrErr error
+	if s.ocr != nil && s.ocr.Configured() {
+		res, err := s.ocr.Recognize(ctx, data, contentType)
+		if err == nil && strings.TrimSpace(res.Text) != "" {
+			return res, nil
+		}
+		ocrErr = err
+		if ocrErr == nil {
+			ocrErr = fmt.Errorf("%w: OCR returned no text", docautodom.ErrProviderFailed)
+		}
+	} else {
+		ocrErr = docautodom.ErrProviderNotConfigured
+	}
+	if isImageContentType(contentType) && s.vision != nil && s.vision.Available() {
+		text, err := s.vision.Transcribe(ctx, data, contentType)
+		if err != nil {
+			return platformdocauto.OCRResult{}, fmt.Errorf("%w: vision fallback: %v", docautodom.ErrProviderFailed, err)
+		}
+		if strings.TrimSpace(text) != "" {
+			return platformdocauto.OCRResult{Text: text, Pages: 1}, nil
+		}
+	}
+	return platformdocauto.OCRResult{}, ocrErr
+}
+
+func (s *Service) extract(ctx context.Context, version *docautodom.FormVersion, text string) (Extraction, error) {
+	if s.extractor == nil {
+		return Extraction{}, docautodom.ErrProviderNotConfigured
+	}
+	return s.extractor.Extract(ctx, version, text)
+}
+
+// reviewSummary is the JSON attached to a task when a scan needs a human.
+type reviewSummary struct {
+	Form     string             `json:"form"`
+	Version  int                `json:"version"`
+	Status   string             `json:"status"`
+	Values   map[string]string  `json:"values"`
+	Issues   []docautodom.Issue `json:"issues"`
+	Evidence map[string]string  `json:"evidence,omitempty"`
+	Document string             `json:"document_id"`
+}
+
+// attachReview stores the review summary on the task. It is a file, not a
+// comment, so it can be downloaded and compared with the scan next to it.
+func (s *Service) attachReview(ctx context.Context, in docautodom.ParseInput, form *docautodom.Form, version *docautodom.FormVersion, doc *docautodom.Document) error {
+	summary := reviewSummary{
+		Form:     form.Name,
+		Version:  version.Version,
+		Status:   string(doc.Status),
+		Values:   doc.Values,
+		Issues:   doc.Issues,
+		Evidence: doc.Evidence,
+		Document: doc.ID.String(),
+	}
+	payload, err := json.MarshalIndent(summary, "", "  ")
+	if err != nil {
+		return fmt.Errorf("docauto: encode review summary: %w", err)
+	}
+	actorID := in.ActorID
+	if _, err := s.files.AttachDocautoArtifact(ctx, in.ProjectID, in.TaskID, actorID, "docauto-review.json", "application/json", payload); err != nil {
+		return fmt.Errorf("docauto: attach review summary: %w", err)
+	}
+	return nil
+}
+
+// --- fill ----------------------------------------------------------------------
+
+// FillTaskDocument fills the version the document was parsed against and
+// attaches the result to the task. Values are re-validated first: a document
+// approved before its values were corrected must not be filled with values the
+// rules would now reject.
+func (s *Service) FillTaskDocument(ctx context.Context, in docautodom.FillInput) (*docautodom.Document, error) {
+	form, err := s.repo.GetForm(ctx, in.ProjectID, in.FormID)
+	if err != nil {
+		return nil, err
+	}
+	doc, err := s.fillTarget(ctx, in)
+	if err != nil {
+		return nil, err
+	}
+	version, err := s.repo.GetVersion(ctx, form.ID, doc.FormVersionID)
+	if err != nil {
+		return nil, err
+	}
+	return s.fillVersion(ctx, in.ProjectID, in.TaskID, in.ActorID, version, doc)
+}
+
+// FillDocument fills an already parsed document from the review screen. The
+// form version and the task come from the document itself, so a reviewer who
+// corrected and approved a document can produce the file without re-running
+// the automation.
+func (s *Service) FillDocument(ctx context.Context, projectID, documentID, actorID uuid.UUID) (*docautodom.Document, error) {
+	doc, err := s.repo.GetDocument(ctx, projectID, documentID)
+	if err != nil {
+		return nil, err
+	}
+	if doc.TaskID == nil {
+		return nil, fmt.Errorf("%w: the document is not attached to a task", docautodom.ErrInvalidInput)
+	}
+	version, err := s.repo.GetVersionByID(ctx, doc.FormVersionID)
+	if err != nil {
+		return nil, err
+	}
+	return s.fillVersion(ctx, projectID, *doc.TaskID, actorID, version, doc)
+}
+
+// fillVersion re-validates the document against its version and renders the
+// filled file onto the task.
+func (s *Service) fillVersion(ctx context.Context, projectID, taskID, actorID uuid.UUID, version *docautodom.FormVersion, doc *docautodom.Document) (*docautodom.Document, error) {
+	doc.Issues = Evaluate(version.Fields, version.Rules, doc.Values, doc.Confidence)
+	if doc.HasBlockingIssues() && doc.Status != docautodom.DocumentApproved {
+		if err := s.repo.UpdateDocument(ctx, doc); err != nil {
+			return nil, err
+		}
+		return nil, fmt.Errorf("%w: %d blocking issue(s)", docautodom.ErrBlockingIssues, countBlocking(doc.Issues))
+	}
+
+	template, err := s.readTemplate(ctx, version)
+	if err != nil {
+		return nil, err
+	}
+	filled, err := platformdocauto.Fill(version.OutputFormat, template, version.Fields, fillValues(version.Fields, doc.Values))
+	if err != nil {
+		return nil, err
+	}
+	fileName, contentType := outputSpec(version.OutputFormat)
+	att, err := s.files.AttachDocautoArtifact(ctx, projectID, taskID, actorID, fileName, contentType, filled)
+	if err != nil {
+		return nil, err
+	}
+	doc.OutputFileID = &att.FileID
+	doc.Status = docautodom.DocumentFilled
+	if err := s.repo.UpdateDocument(ctx, doc); err != nil {
+		return nil, err
+	}
+	return doc, nil
+}
+
+// fillTarget resolves which parsed document to fill: the explicit one, or the
+// newest one the parse block produced on the task.
+func (s *Service) fillTarget(ctx context.Context, in docautodom.FillInput) (*docautodom.Document, error) {
+	if in.DocumentID != nil {
+		return s.repo.GetDocument(ctx, in.ProjectID, *in.DocumentID)
+	}
+	return s.repo.LatestDocumentForTask(ctx, in.ProjectID, in.TaskID)
+}
+
+func (s *Service) readTemplate(ctx context.Context, version *docautodom.FormVersion) ([]byte, error) {
+	if !version.OutputFormat.NeedsTemplate() {
+		return nil, nil
+	}
+	if version.TemplateFileID == nil {
+		return nil, docautodom.ErrTemplateMissing
+	}
+	reader, _, err := s.files.OpenDocautoArtifact(ctx, *version.TemplateFileID)
+	if err != nil {
+		return nil, err
+	}
+	defer reader.Close()
+	data, err := io.ReadAll(io.LimitReader(reader, maxTemplateBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("docauto: read template: %w", err)
+	}
+	if len(data) > maxTemplateBytes {
+		return nil, fmt.Errorf("%w: the template exceeds %d bytes", docautodom.ErrInvalidInput, maxTemplateBytes)
+	}
+	return data, nil
+}
+
+func countBlocking(issues []docautodom.Issue) int {
+	n := 0
+	for _, is := range issues {
+		if is.EffectiveSeverity() == docautodom.SeverityBlocking {
+			n++
+		}
+	}
+	return n
+}
+
+// --- review --------------------------------------------------------------------
+
+// ApproveDocument marks a document reviewed. Approving a document that still
+// has blocking issues requires a reason: the decision is recorded in the issue
+// list and stamped with who approved it and when, so an override never looks
+// like a clean parse.
+func (s *Service) ApproveDocument(ctx context.Context, projectID, documentID, actorID uuid.UUID, overrideReason string) (*docautodom.Document, error) {
+	doc, err := s.repo.GetDocument(ctx, projectID, documentID)
+	if err != nil {
+		return nil, err
+	}
+	if doc.HasBlockingIssues() {
+		reason := strings.TrimSpace(overrideReason)
+		if reason == "" {
+			return nil, docautodom.ErrOverrideReasonRequired
+		}
+		doc.Issues = append(doc.Issues, docautodom.Issue{
+			Code:     "manual_override",
+			Severity: docautodom.SeverityWarning,
+			Message:  "Документ подтверждён вручную, несмотря на замечания: " + reason,
+		})
+	}
+	now := time.Now()
+	doc.Status = docautodom.DocumentApproved
+	doc.ApprovedBy = &actorID
+	doc.ApprovedAt = &now
+	if err := s.repo.UpdateDocument(ctx, doc); err != nil {
+		return nil, err
+	}
+	return doc, nil
+}
+
+// UpdateDocumentValues applies corrected values and re-validates. A corrected
+// field loses its original extraction confidence — a human typed it — and the
+// document needs approval again if the corrections introduce blocking issues.
+func (s *Service) UpdateDocumentValues(ctx context.Context, projectID, documentID uuid.UUID, values map[string]string) (*docautodom.Document, error) {
+	doc, err := s.repo.GetDocument(ctx, projectID, documentID)
+	if err != nil {
+		return nil, err
+	}
+	version, err := s.repo.GetVersionByID(ctx, doc.FormVersionID)
+	if err != nil {
+		return nil, err
+	}
+	known := make(map[string]bool, len(version.Fields))
+	for _, f := range version.Fields {
+		known[f.Key] = true
+	}
+	if doc.Values == nil {
+		doc.Values = map[string]string{}
+	}
+	for key, value := range values {
+		if !known[key] {
+			return nil, fmt.Errorf("%w: field %q is not part of form version %d", docautodom.ErrInvalidInput, key, version.Version)
+		}
+		doc.Values[key] = strings.TrimSpace(value)
+		delete(doc.Confidence, key)
+	}
+	doc.Issues = Evaluate(version.Fields, version.Rules, doc.Values, doc.Confidence)
+	doc.Status = docautodom.DocumentParsed
+	if doc.HasBlockingIssues() {
+		doc.Status = docautodom.DocumentReviewRequired
+	}
+	if err := s.repo.UpdateDocument(ctx, doc); err != nil {
+		return nil, err
+	}
+	return doc, nil
+}

@@ -43,15 +43,15 @@ type Deps struct {
 	// ImageProviders serves the admin image generation provider settings and
 	// its probe; optional.
 	ImageProviders *handler.ImageProviderHandler
-	Sprint          *handler.SprintHandler
-	View            *handler.ViewHandler
-	Attachment      *handler.AttachmentHandler
-	Document        *handler.DocumentHandler
-	DocFile         *handler.DocFileHandler
-	Notification    *handler.NotificationHandler
-	APIKey          *handler.APIKeyHandler
-	Plugin          *handler.PluginHandler
-	Skills          *handler.SkillsHandler
+	Sprint         *handler.SprintHandler
+	View           *handler.ViewHandler
+	Attachment     *handler.AttachmentHandler
+	Document       *handler.DocumentHandler
+	DocFile        *handler.DocFileHandler
+	Notification   *handler.NotificationHandler
+	APIKey         *handler.APIKeyHandler
+	Plugin         *handler.PluginHandler
+	Skills         *handler.SkillsHandler
 	// SkillPackages serves the workspace catalog of multi-file skills; optional.
 	SkillPackages *handler.SkillPackageHandler
 	// PluginAssets streams plugin bundle files out of the plugin store; optional.
@@ -78,7 +78,13 @@ type Deps struct {
 	Annotation   *handler.AnnotationHandler
 	Conversation *handler.ConversationHandler
 	Automation   *handler.AutomationHandler
-	Settings     *handler.SettingsHandler
+	// AutomationBlocks serves the superadmin registry of built-in automation
+	// blocks; optional.
+	AutomationBlocks *handler.AutomationBlockHandler
+	// Docauto serves the document-automation forms and parsed documents the
+	// two docauto blocks work with; optional.
+	Docauto  *handler.DocautoHandler
+	Settings *handler.SettingsHandler
 	// LLMCatalog serves the superadmin provider/model overrides and the
 	// effective catalog used by agent forms; optional.
 	LLMCatalog *handler.LLMCatalogHandler
@@ -467,6 +473,14 @@ func New(deps Deps) http.Handler {
 					llm := require.Global(iam.ActionSettingsLLMWrite)
 					r.With(llm).Get("/settings/llm-catalog", deps.LLMCatalog.GetAdmin)
 					r.With(llm).Put("/settings/llm-catalog", deps.LLMCatalog.Update)
+				}
+
+				// Which built-in automation blocks the builder offers. SUPER_ADMIN
+				// only: disabling a block changes what every project can build.
+				if deps.AutomationBlocks != nil {
+					blocks := require.Global(iam.ActionSettingsBlocksWrite)
+					r.With(blocks).Get("/automation-blocks", deps.AutomationBlocks.List)
+					r.With(blocks).Put("/automation-blocks/{blockType}", deps.AutomationBlocks.Update)
 				}
 
 				// Login security: MFA requirement, IP allow-lists, and resetting
@@ -913,6 +927,25 @@ func New(deps Deps) http.Handler {
 					})
 					r.With(require.Project(iam.ActionWorkflowsRead)).Get("/automation-dependency-map", deps.Automation.GetAutomationDependencyMap)
 					r.With(require.Project(iam.ActionWorkflowsRead)).Get("/automation-plugin-node-types", deps.Automation.ListPluginNodeTypes)
+				}
+
+				// Document automation: the forms the two docauto blocks reference and
+				// the documents the parse block produces. Gated by the workflows keys
+				// for the same reason the automation graph is: a form only exists to
+				// be run by a block.
+				if deps.Docauto != nil {
+					r.Route("/docauto", func(r chi.Router) {
+						r.With(require.Project(iam.ActionWorkflowsRead)).Get("/forms", deps.Docauto.ListForms)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms", deps.Docauto.CreateForm)
+						r.With(require.Project(iam.ActionWorkflowsRead)).Get("/forms/{formId}", deps.Docauto.GetForm)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Patch("/forms/{formId}", deps.Docauto.UpdateForm)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/publish", deps.Docauto.PublishForm)
+
+						r.With(require.Project(iam.ActionWorkflowsRead)).Get("/documents/{documentId}", deps.Docauto.GetDocument)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Patch("/documents/{documentId}/values", deps.Docauto.UpdateDocument)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/documents/{documentId}/approve", deps.Docauto.ApproveDocument)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/documents/{documentId}/fill", deps.Docauto.FillDocument)
+					})
 				}
 
 				// Meetings use project-wide read access. Management actions use the

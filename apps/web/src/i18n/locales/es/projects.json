@@ -2849,7 +2849,8 @@
 			"actionGroups": {
 				"taskActions": "Tarea",
 				"flowActions": "Flujo e integraciones",
-				"sprintActions": "Sprint"
+				"sprintActions": "Sprint",
+				"documentActions": "Documentos"
 			}
 		},
 		"nodeKind": {
@@ -2891,7 +2892,9 @@
 			"create_task": "Crear subtarea",
 			"link_task": "Vincular tarea",
 			"add_comment": "Añadir comentario",
-			"notify": "Enviar notificación"
+			"notify": "Enviar notificación",
+			"docauto_parse_scan": "Analizar escaneo en un formulario",
+			"docauto_fill_form": "Rellenar documento según el formulario"
 		},
 		"nodeConfig": {
 			"save": "Guardar",
@@ -3102,7 +3105,14 @@
 				"createLinkLabel": "Vincular con la tarea padre",
 				"createLinkNone": "Sin enlace",
 				"createLinkHint": "Opcionalmente vincula la nueva tarea con su padre, leído desde la nueva tarea (p. ej. «Bloquea a» = la subtarea bloquea a su padre).",
-				"opsLabel": "Cómo aplicar este campo"
+				"opsLabel": "Cómo aplicar este campo",
+				"docautoParseHint": "Toma el escaneo más reciente de la tarea, extrae los campos del formulario y los verifica. Los valores dudosos o ausentes se marcan para revisión.",
+				"docautoFillHint": "Rellena la plantilla de Word/Excel del formulario (o genera un JSON) con los valores analizados y adjunta el resultado a la tarea. No rellena mientras haya incidencias bloqueantes sin aprobar.",
+				"docautoFormLabel": "Formulario",
+				"docautoFormPlaceholder": "Selecciona un formulario",
+				"docautoNoForms": "Aún no hay formularios publicados. Crea y publica uno primero.",
+				"docautoFormLoading": "Cargando formularios…",
+				"docautoFormMeta": "{{format}} · {{count}} campos"
 			},
 			"target": {
 				"label": "Se aplica a",

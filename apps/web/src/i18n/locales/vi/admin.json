@@ -582,7 +582,8 @@
 			"knowledge": "Cơ sở tri thức",
 			"connections": "Cơ sở dữ liệu",
 			"meetings": "Nhà cung cấp cuộc họp",
-			"image": "Tạo hình ảnh"
+			"image": "Tạo hình ảnh",
+			"blocks": "Khối tự động hóa"
 		},
 		"security": {
 			"roles": {
@@ -906,6 +907,14 @@
 				"description": "Dịch vụ chat tương thích OpenAI, viết biên bản từ bản ghi lời.",
 				"baseUrlHint": "URL cơ sở của API không kèm đường dẫn: /chat/completions sẽ được thêm vào."
 			}
+		},
+		"blocks": {
+			"title": "Khối tự động hóa khả dụng",
+			"description": "Chọn những khối tích hợp mà trình dựng tự động hóa cung cấp. Khối bị tắt sẽ biến mất khỏi bảng chọn ở mọi dự án.",
+			"hint": "Tắt một khối không ảnh hưởng tới các tự động hóa hiện có — các nút của chúng vẫn chạy. Chỉ không thể thêm hoặc sửa nút thuộc loại đó.",
+			"loading": "Đang tải khối…",
+			"loadError": "Không tải được danh sách khối.",
+			"saveError": "Không lưu được thay đổi. Hãy thử lại."
 		}
 	},
 	"serviceAccounts": {

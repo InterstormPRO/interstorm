@@ -2849,7 +2849,8 @@
 			"actionGroups": {
 				"taskActions": "Tarefa",
 				"flowActions": "Fluxo e integrações",
-				"sprintActions": "Sprint"
+				"sprintActions": "Sprint",
+				"documentActions": "Documentos"
 			}
 		},
 		"nodeKind": {
@@ -2891,7 +2892,9 @@
 			"create_task": "Criar subtarefa",
 			"link_task": "Vincular tarefa",
 			"add_comment": "Adicionar comentário",
-			"notify": "Enviar notificação"
+			"notify": "Enviar notificação",
+			"docauto_parse_scan": "Analisar digitalização em formulário",
+			"docauto_fill_form": "Preencher documento pelo formulário"
 		},
 		"nodeConfig": {
 			"save": "Salvar",
@@ -3102,7 +3105,14 @@
 				"createLinkLabel": "Vincular à tarefa pai",
 				"createLinkNone": "Sem vínculo",
 				"createLinkHint": "Opcionalmente vincula a nova tarefa ao pai, lido a partir da nova tarefa (ex.: \"Bloqueia\" = a subtarefa bloqueia o pai).",
-				"opsLabel": "Como aplicar este campo"
+				"opsLabel": "Como aplicar este campo",
+				"docautoParseHint": "Lê a digitalização mais recente da tarefa, extrai os campos do formulário e os valida. Valores duvidosos ou ausentes são marcados para revisão.",
+				"docautoFillHint": "Preenche o modelo Word/Excel do formulário (ou gera um JSON) com os valores analisados e anexa o resultado à tarefa. Não preenche enquanto houver pendências bloqueantes sem aprovação.",
+				"docautoFormLabel": "Formulário",
+				"docautoFormPlaceholder": "Selecione um formulário",
+				"docautoNoForms": "Ainda não há formulários publicados. Crie e publique um primeiro.",
+				"docautoFormLoading": "Carregando formulários…",
+				"docautoFormMeta": "{{format}} · {{count}} campos"
 			},
 			"target": {
 				"label": "Aplica-se a",

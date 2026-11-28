@@ -31,4 +31,9 @@ var (
 	// task — the task service rejects a task as its own parent, so such a
 	// graph would fail every run at that step.
 	ErrUpdateTaskSelfParent = errors.New("automation: update_task cannot set the triggered task as its own parent")
+	// ErrBlockDisabled is returned when a node uses a block the superadmin
+	// switched off in the automation block registry. Existing graphs keep
+	// running (the worker does not consult the registry), but new or edited
+	// nodes of a disabled block are rejected.
+	ErrBlockDisabled = errors.New("automation: this block is disabled by the administrator")
 )

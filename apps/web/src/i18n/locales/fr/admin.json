@@ -582,7 +582,8 @@
 			"knowledge": "Bases de connaissances",
 			"connections": "Bases de données",
 			"meetings": "Fournisseurs de réunion",
-			"image": "Génération d'images"
+			"image": "Génération d'images",
+			"blocks": "Blocs d'automatisation"
 		},
 		"security": {
 			"roles": {
@@ -909,6 +910,14 @@
 				"description": "Un service de chat compatible OpenAI qui rédige le compte rendu à partir de la transcription.",
 				"baseUrlHint": "URL de base de l'API sans le chemin : /chat/completions est ajouté."
 			}
+		},
+		"blocks": {
+			"title": "Blocs d'automatisation disponibles",
+			"description": "Choisissez les blocs intégrés proposés par le constructeur d'automatisations. Un bloc désactivé disparaît de la palette dans tous les projets.",
+			"hint": "Désactiver un bloc ne touche pas aux automatisations existantes : leurs nœuds continuent de s'exécuter. Cela empêche seulement d'ajouter ou de modifier des nœuds de ce type.",
+			"loading": "Chargement des blocs…",
+			"loadError": "Impossible de charger la liste des blocs.",
+			"saveError": "Impossible d'enregistrer la modification. Réessayez."
 		}
 	},
 	"serviceAccounts": {

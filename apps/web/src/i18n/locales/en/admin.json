@@ -546,7 +546,8 @@
 			"connections": "Databases",
 			"llm": "LLM providers & models",
 			"meetings": "Meeting providers",
-			"image": "Image generation"
+			"image": "Image generation",
+			"blocks": "Automation blocks"
 		},
 		"security": {
 			"roles": {
@@ -906,6 +907,14 @@
 				"description": "An OpenAI-compatible chat endpoint that writes the protocol from the transcript.",
 				"baseUrlHint": "Base URL of the API without the path: /chat/completions is appended."
 			}
+		},
+		"blocks": {
+			"title": "Available automation blocks",
+			"description": "Choose which built-in blocks the automation builder offers. A block you turn off disappears from the palette in every project.",
+			"hint": "Turning a block off does not touch existing automations — their nodes keep running. It only stops new nodes of that type from being added or edited.",
+			"loading": "Loading blocks…",
+			"loadError": "Could not load the block list.",
+			"saveError": "Could not save the change. Try again."
 		}
 	},
 	"serviceAccounts": {

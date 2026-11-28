@@ -13,6 +13,7 @@ This directory is the main documentation home for Paca.
 - [architecture/data-connectors.md](architecture/data-connectors.md): the read-only SQL and 1C data connectors — schema, per-agent bindings, route gates, read-only guarantees, the OData client, and the tools and skills built on them.
 - [architecture/knowledge-base.md](architecture/knowledge-base.md): the separate pgvector database behind RAG — roles, schema, ingestion pipeline, start-up provisioning.
 - [architecture/automation-workflows.md](architecture/automation-workflows.md): triggers, conditions and actions of the workflow engine, including triggering an AI agent.
+- [architecture/document-automation.md](architecture/document-automation.md): the two docauto automation blocks (parse a scan into a validated form, fill a Word/Excel/JSON document), review flow, and the superadmin block registry.
 - [architecture/manual-sort-algorithm.md](architecture/manual-sort-algorithm.md): ordering rules behind drag-and-drop lists.
 - [ai-agent/overview.md](ai-agent/overview.md): how the agent types fit together and which document covers which part.
 - [ai-agent/agent-runner-service.md](ai-agent/agent-runner-service.md): the runner service — dispatch, sandbox lifecycle, environments, configuration.

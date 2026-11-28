@@ -582,7 +582,8 @@
 			"knowledge": "지식 베이스",
 			"connections": "데이터베이스",
 			"meetings": "회의 공급자",
-			"image": "이미지 생성"
+			"image": "이미지 생성",
+			"blocks": "자동화 블록"
 		},
 		"security": {
 			"roles": {
@@ -906,6 +907,14 @@
 				"description": "전사 내용으로 회의록을 작성하는 OpenAI 호환 채팅 서비스입니다.",
 				"baseUrlHint": "경로를 뺀 API 기본 URL입니다. /chat/completions 가 자동으로 붙습니다."
 			}
+		},
+		"blocks": {
+			"title": "사용 가능한 자동화 블록",
+			"description": "자동화 빌더가 제공할 기본 블록을 선택하세요. 끈 블록은 모든 프로젝트의 팔레트에서 사라집니다.",
+			"hint": "블록을 꺼도 기존 자동화에는 영향이 없습니다. 해당 노드는 계속 실행됩니다. 다만 그 유형의 노드를 새로 추가하거나 편집할 수 없습니다.",
+			"loading": "블록 불러오는 중…",
+			"loadError": "블록 목록을 불러오지 못했습니다.",
+			"saveError": "변경을 저장하지 못했습니다. 다시 시도하세요."
 		}
 	},
 	"serviceAccounts": {

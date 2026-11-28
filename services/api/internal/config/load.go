@@ -215,6 +215,11 @@ func Load() (*Config, error) {
 		Timeout:     imageGenTimeout,
 	}
 
+	docauto, err := loadDocautoConfig()
+	if err != nil {
+		return nil, err
+	}
+
 	officePreviewTimeout, err := parseDuration(env("OFFICE_PREVIEW_TIMEOUT", "60s"))
 	if err != nil || officePreviewTimeout <= 0 {
 		return nil, fmt.Errorf("config: OFFICE_PREVIEW_TIMEOUT must be a positive duration")
@@ -328,6 +333,7 @@ func Load() (*Config, error) {
 		},
 		Meetings: meetings,
 		ImageGen: imageGen,
+		Docauto:  docauto,
 		OfficePreview: OfficePreviewConfig{
 			Binary:      env("OFFICE_PREVIEW_BIN", "soffice"),
 			Timeout:     officePreviewTimeout,
@@ -447,4 +453,35 @@ func parseInt64(s string) (int64, error) {
 		return 0, fmt.Errorf("invalid int64 %q: %w", s, err)
 	}
 	return v, nil
+}
+
+// loadDocautoConfig reads the optional docauto providers. Every field is
+// optional: an installation without them can still author and publish forms,
+// and the blocks report "provider not configured" when they run.
+func loadDocautoConfig() (DocautoConfig, error) {
+	ocrTimeout, err := parseDuration(env("DOCAUTO_OCR_TIMEOUT", "90s"))
+	if err != nil || ocrTimeout <= 0 {
+		return DocautoConfig{}, fmt.Errorf("config: DOCAUTO_OCR_TIMEOUT must be a positive duration")
+	}
+	llmTimeout, err := parseDuration(env("DOCAUTO_LLM_TIMEOUT", "120s"))
+	if err != nil || llmTimeout <= 0 {
+		return DocautoConfig{}, fmt.Errorf("config: DOCAUTO_LLM_TIMEOUT must be a positive duration")
+	}
+	visionTimeout, err := parseDuration(env("DOCAUTO_VISION_TIMEOUT", "120s"))
+	if err != nil || visionTimeout <= 0 {
+		return DocautoConfig{}, fmt.Errorf("config: DOCAUTO_VISION_TIMEOUT must be a positive duration")
+	}
+	return DocautoConfig{
+		OCREndpoint:   env("DOCAUTO_OCR_ENDPOINT", ""),
+		OCRAPIKey:     env("DOCAUTO_OCR_API_KEY", ""),
+		OCRFolderID:   env("DOCAUTO_OCR_FOLDER_ID", ""),
+		OCRModel:      env("DOCAUTO_OCR_MODEL", ""),
+		OCRTimeout:    ocrTimeout,
+		LLMBaseURL:    env("DOCAUTO_LLM_BASE_URL", ""),
+		LLMAPIKey:     env("DOCAUTO_LLM_API_KEY", ""),
+		LLMModel:      env("DOCAUTO_LLM_MODEL", ""),
+		LLMTimeout:    llmTimeout,
+		VisionModel:   env("DOCAUTO_VISION_MODEL", ""),
+		VisionTimeout: visionTimeout,
+	}, nil
 }

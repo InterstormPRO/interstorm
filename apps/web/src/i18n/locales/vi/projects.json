@@ -2849,7 +2849,8 @@
 			"actionGroups": {
 				"taskActions": "Công việc",
 				"flowActions": "Luồng & tích hợp",
-				"sprintActions": "Sprint"
+				"sprintActions": "Sprint",
+				"documentActions": "Tài liệu"
 			}
 		},
 		"nodeKind": {
@@ -2891,7 +2892,9 @@
 			"create_task": "Tạo công việc con",
 			"link_task": "Liên kết công việc",
 			"add_comment": "Thêm bình luận",
-			"notify": "Gửi thông báo"
+			"notify": "Gửi thông báo",
+			"docauto_parse_scan": "Phân tích bản quét vào biểu mẫu",
+			"docauto_fill_form": "Điền tài liệu theo biểu mẫu"
 		},
 		"nodeConfig": {
 			"save": "Lưu",
@@ -3102,7 +3105,14 @@
 				"createLinkLabel": "Liên kết với công việc cha",
 				"createLinkNone": "Không liên kết",
 				"createLinkHint": "Có thể liên kết công việc mới với công việc cha, đọc từ phía công việc mới (vd: \"Chặn\" = công việc con chặn công việc cha).",
-				"opsLabel": "Cách áp dụng trường này"
+				"opsLabel": "Cách áp dụng trường này",
+				"docautoParseHint": "Đọc bản quét mới nhất gắn với công việc, trích xuất các trường của biểu mẫu và kiểm tra. Giá trị không chắc chắn hoặc thiếu sẽ được đánh dấu để kiểm duyệt.",
+				"docautoFillHint": "Điền mẫu Word/Excel của biểu mẫu (hoặc tạo tệp JSON) bằng các giá trị đã phân tích và đính kèm kết quả vào công việc. Không điền khi còn vấn đề chặn chưa được duyệt.",
+				"docautoFormLabel": "Biểu mẫu",
+				"docautoFormPlaceholder": "Chọn biểu mẫu",
+				"docautoNoForms": "Chưa có biểu mẫu nào được công bố. Hãy tạo và công bố trước.",
+				"docautoFormLoading": "Đang tải biểu mẫu…",
+				"docautoFormMeta": "{{format}} · {{count}} trường"
 			},
 			"target": {
 				"label": "Áp dụng cho",

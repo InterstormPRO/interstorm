@@ -85,6 +85,8 @@ export const ACTION_TYPES = [
 	"wait",
 	"update_sprint",
 	"complete_sprint",
+	"docauto_parse_scan",
+	"docauto_fill_form",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -101,6 +103,10 @@ export const ACTION_TYPE_GROUPS = [
 	{
 		labelKey: "sprintActions",
 		types: ["update_sprint", "complete_sprint"],
+	},
+	{
+		labelKey: "documentActions",
+		types: ["docauto_parse_scan", "docauto_fill_form"],
 	},
 ] as const satisfies readonly {
 	labelKey: string;
@@ -562,6 +568,18 @@ export interface ActionConfig {
 	/** complete_sprint: where to move the sprint's non-done tasks (omitted =
 	 * backlog). */
 	move_to_sprint_id?: string;
+	/** docauto_parse_scan / docauto_fill_form: the form the block works on. */
+	docauto?: DocautoAction;
+}
+
+/** Shared config of the two document blocks. `version_id` pins an exact
+ * published version; omitted means the form's latest published version.
+ * `document_id` is fill-only and defaults at run time to the newest document
+ * the parse block produced on the same task. */
+export interface DocautoAction {
+	form_id?: string;
+	version_id?: string;
+	document_id?: string;
 }
 
 // ── API calls ─────────────────────────────────────────────────────────────────

@@ -20,6 +20,7 @@ import (
 	domainauth "github.com/Paca-AI/api/internal/domain/auth"
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
 	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
@@ -752,6 +753,31 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusUnauthorized, apierr.CodeAutomationWebhookTokenInvalid
 	case errors.Is(err, automationdom.ErrUpdateTaskSelfParent):
 		return http.StatusBadRequest, apierr.CodeAutomationUpdateTaskSelfParent
+	case errors.Is(err, automationdom.ErrBlockDisabled):
+		return http.StatusConflict, apierr.CodeAutomationBlockDisabled
+	// --- Document automation (docauto) errors ------------------------------
+	case errors.Is(err, docautodom.ErrFormNotFound):
+		return http.StatusNotFound, apierr.CodeDocautoFormNotFound
+	case errors.Is(err, docautodom.ErrDocumentNotFound):
+		return http.StatusNotFound, apierr.CodeDocautoDocumentNotFound
+	case errors.Is(err, docautodom.ErrInvalidInput):
+		return http.StatusBadRequest, apierr.CodeDocautoInvalidInput
+	case errors.Is(err, docautodom.ErrFormNameTaken):
+		return http.StatusConflict, apierr.CodeDocautoFormNameTaken
+	case errors.Is(err, docautodom.ErrTemplateMissing):
+		return http.StatusConflict, apierr.CodeDocautoTemplateMissing
+	case errors.Is(err, docautodom.ErrNotPublished):
+		return http.StatusConflict, apierr.CodeDocautoNotPublished
+	case errors.Is(err, docautodom.ErrNoSourceFile):
+		return http.StatusUnprocessableEntity, apierr.CodeDocautoNoSourceFile
+	case errors.Is(err, docautodom.ErrBlockingIssues):
+		return http.StatusConflict, apierr.CodeDocautoBlockingIssues
+	case errors.Is(err, docautodom.ErrOverrideReasonRequired):
+		return http.StatusUnprocessableEntity, apierr.CodeDocautoOverrideReasonRequired
+	case errors.Is(err, docautodom.ErrProviderNotConfigured):
+		return http.StatusConflict, apierr.CodeDocautoProviderNotConfigured
+	case errors.Is(err, docautodom.ErrProviderFailed):
+		return http.StatusBadGateway, apierr.CodeDocautoProviderFailed
 	case errors.Is(err, annotationdom.ErrAnnotationNotFound):
 		return http.StatusNotFound, apierr.CodeAnnotationNotFound
 	case errors.Is(err, annotationdom.ErrAnnotationBodyEmpty),
@@ -1101,7 +1127,7 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAutomationNodeNotFound,
 		apierr.CodeAutomationEdgeNotFound:
 		return http.StatusNotFound
-	case apierr.CodeAutomationEdgeDuplicate:
+	case apierr.CodeAutomationEdgeDuplicate, apierr.CodeAutomationBlockDisabled:
 		return http.StatusConflict
 	case apierr.CodeAutomationNameInvalid,
 		apierr.CodeAutomationNodeInvalidKind,
@@ -1117,6 +1143,18 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeAutomationActivateNoTrigger,
 		apierr.CodeAutomationActivateNoAction:
 		return http.StatusBadRequest
+	case apierr.CodeDocautoFormNotFound, apierr.CodeDocautoDocumentNotFound:
+		return http.StatusNotFound
+	case apierr.CodeDocautoFormNameTaken, apierr.CodeDocautoTemplateMissing,
+		apierr.CodeDocautoNotPublished, apierr.CodeDocautoBlockingIssues,
+		apierr.CodeDocautoProviderNotConfigured:
+		return http.StatusConflict
+	case apierr.CodeDocautoInvalidInput:
+		return http.StatusBadRequest
+	case apierr.CodeDocautoNoSourceFile, apierr.CodeDocautoOverrideReasonRequired:
+		return http.StatusUnprocessableEntity
+	case apierr.CodeDocautoProviderFailed:
+		return http.StatusBadGateway
 	case apierr.CodeAnnotationNotFound,
 		apierr.CodeAnnotationScreenshotNotUploaded,
 		apierr.CodeAnnotationScreenshotMismatch,

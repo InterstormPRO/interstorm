@@ -20,6 +20,13 @@ type Config struct {
 	// here are the fallback for installations configured through the
 	// environment, and an empty base URL/model means "not configured".
 	ImageGen ImageGenConfig
+	// Docauto configures the providers behind the two document-automation
+	// blocks: a classic OCR engine and one OpenAI-compatible chat provider
+	// used both for field extraction and, with a separate multimodal model,
+	// as the OCR escalation path. Everything is optional — forms can be
+	// authored and published without any provider, and the blocks fail with
+	// "provider not configured" until an operator sets them.
+	Docauto DocautoConfig
 	// OfficePreview drives the in-app PDF rendering of Office documents
 	// (docx/xlsx/pptx preview in the chat and task attachments).
 	OfficePreview OfficePreviewConfig
@@ -250,6 +257,24 @@ type ImageGenConfig struct {
 	Model       string
 	DefaultSize string
 	Timeout     time.Duration
+}
+
+// DocautoConfig configures the docauto providers. OCR is the classic engine
+// (Yandex Vision today, DOCAUTO_OCR_*); LLM is one OpenAI-compatible chat
+// endpoint (DOCAUTO_LLM_*) used for field extraction, and with VisionModel set
+// also as the image escalation path.
+type DocautoConfig struct {
+	OCREndpoint   string
+	OCRAPIKey     string
+	OCRFolderID   string
+	OCRModel      string
+	OCRTimeout    time.Duration
+	LLMBaseURL    string
+	LLMAPIKey     string
+	LLMModel      string
+	LLMTimeout    time.Duration
+	VisionModel   string
+	VisionTimeout time.Duration
 }
 
 // PluginsConfig holds runtime settings for the plugin subsystem.

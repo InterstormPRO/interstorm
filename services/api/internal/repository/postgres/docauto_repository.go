@@ -1,0 +1,534 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jmoiron/sqlx"
+
+	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+)
+
+// DocautoRepository persists docauto forms, their published versions and the
+// documents produced by the parse block. Versions are append-only: publishing
+// never rewrites an existing row, so an automation that pinned a version keeps
+// the definition it was built against.
+type DocautoRepository struct {
+	db *sqlx.DB
+}
+
+// NewDocautoRepository returns a repository over the 000112 tables.
+func NewDocautoRepository(db *sqlx.DB) *DocautoRepository {
+	return &DocautoRepository{db: db}
+}
+
+const docautoFormColumns = `id, project_id, name, description, output_format, parent_form_id,
+	status, template_file_id, fields, rules, created_by, created_at, updated_at`
+
+type docautoFormRecord struct {
+	ID             string    `db:"id"`
+	ProjectID      string    `db:"project_id"`
+	Name           string    `db:"name"`
+	Description    string    `db:"description"`
+	OutputFormat   string    `db:"output_format"`
+	ParentFormID   *string   `db:"parent_form_id"`
+	Status         string    `db:"status"`
+	TemplateFileID *string   `db:"template_file_id"`
+	Fields         []byte    `db:"fields"`
+	Rules          []byte    `db:"rules"`
+	CreatedBy      *string   `db:"created_by"`
+	CreatedAt      time.Time `db:"created_at"`
+	UpdatedAt      time.Time `db:"updated_at"`
+}
+
+func (r *docautoFormRecord) toDomain() (*docautodom.Form, error) {
+	id, err := uuid.Parse(r.ID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: parse form id: %w", err)
+	}
+	projectID, err := uuid.Parse(r.ProjectID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: parse project id: %w", err)
+	}
+	fields, rules, err := decodeDocautoDefinition(r.Fields, r.Rules)
+	if err != nil {
+		return nil, err
+	}
+	return &docautodom.Form{
+		ID:             id,
+		ProjectID:      projectID,
+		Name:           r.Name,
+		Description:    r.Description,
+		OutputFormat:   docautodom.OutputFormat(r.OutputFormat),
+		ParentFormID:   stringPtrToUUIDPtr(r.ParentFormID),
+		Status:         docautodom.FormStatus(r.Status),
+		TemplateFileID: stringPtrToUUIDPtr(r.TemplateFileID),
+		Fields:         fields,
+		Rules:          rules,
+		CreatedBy:      stringPtrToUUIDPtr(r.CreatedBy),
+		CreatedAt:      r.CreatedAt,
+		UpdatedAt:      r.UpdatedAt,
+	}, nil
+}
+
+type docautoVersionRecord struct {
+	ID             string    `db:"id"`
+	FormID         string    `db:"form_id"`
+	Version        int       `db:"version"`
+	OutputFormat   string    `db:"output_format"`
+	TemplateFileID *string   `db:"template_file_id"`
+	Fields         []byte    `db:"fields"`
+	Rules          []byte    `db:"rules"`
+	PublishedBy    *string   `db:"published_by"`
+	PublishedAt    time.Time `db:"published_at"`
+}
+
+func (r *docautoVersionRecord) toDomain() (*docautodom.FormVersion, error) {
+	id, err := uuid.Parse(r.ID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: parse version id: %w", err)
+	}
+	formID, err := uuid.Parse(r.FormID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: parse version form id: %w", err)
+	}
+	fields, rules, err := decodeDocautoDefinition(r.Fields, r.Rules)
+	if err != nil {
+		return nil, err
+	}
+	return &docautodom.FormVersion{
+		ID:             id,
+		FormID:         formID,
+		Version:        r.Version,
+		OutputFormat:   docautodom.OutputFormat(r.OutputFormat),
+		TemplateFileID: stringPtrToUUIDPtr(r.TemplateFileID),
+		Fields:         fields,
+		Rules:          rules,
+		PublishedBy:    stringPtrToUUIDPtr(r.PublishedBy),
+		PublishedAt:    r.PublishedAt,
+	}, nil
+}
+
+const docautoDocumentColumns = `id, project_id, form_version_id, task_id, source_file_id,
+	values, issues, evidence, confidence, status, output_file_id, approved_by, approved_at,
+	created_at, updated_at`
+
+type docautoDocumentRecord struct {
+	ID            string     `db:"id"`
+	ProjectID     string     `db:"project_id"`
+	FormVersionID string     `db:"form_version_id"`
+	TaskID        *string    `db:"task_id"`
+	SourceFileID  *string    `db:"source_file_id"`
+	Values        []byte     `db:"values"`
+	Issues        []byte     `db:"issues"`
+	Evidence      []byte     `db:"evidence"`
+	Confidence    []byte     `db:"confidence"`
+	Status        string     `db:"status"`
+	OutputFileID  *string    `db:"output_file_id"`
+	ApprovedBy    *string    `db:"approved_by"`
+	ApprovedAt    *time.Time `db:"approved_at"`
+	CreatedAt     time.Time  `db:"created_at"`
+	UpdatedAt     time.Time  `db:"updated_at"`
+}
+
+func (r *docautoDocumentRecord) toDomain() (*docautodom.Document, error) {
+	id, err := uuid.Parse(r.ID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: parse document id: %w", err)
+	}
+	projectID, err := uuid.Parse(r.ProjectID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: parse document project id: %w", err)
+	}
+	formVersionID, err := uuid.Parse(r.FormVersionID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: parse document version id: %w", err)
+	}
+	values := map[string]string{}
+	if len(r.Values) > 0 {
+		if err := json.Unmarshal(r.Values, &values); err != nil {
+			return nil, fmt.Errorf("docauto repo: decode values: %w", err)
+		}
+	}
+	issues := []docautodom.Issue{}
+	if len(r.Issues) > 0 {
+		if err := json.Unmarshal(r.Issues, &issues); err != nil {
+			return nil, fmt.Errorf("docauto repo: decode issues: %w", err)
+		}
+	}
+	evidence := map[string]string{}
+	if len(r.Evidence) > 0 {
+		if err := json.Unmarshal(r.Evidence, &evidence); err != nil {
+			return nil, fmt.Errorf("docauto repo: decode evidence: %w", err)
+		}
+	}
+	confidence := map[string]float64{}
+	if len(r.Confidence) > 0 {
+		if err := json.Unmarshal(r.Confidence, &confidence); err != nil {
+			return nil, fmt.Errorf("docauto repo: decode confidence: %w", err)
+		}
+	}
+	return &docautodom.Document{
+		ID:            id,
+		ProjectID:     projectID,
+		FormVersionID: formVersionID,
+		TaskID:        stringPtrToUUIDPtr(r.TaskID),
+		SourceFileID:  stringPtrToUUIDPtr(r.SourceFileID),
+		Values:        values,
+		Issues:        issues,
+		Evidence:      evidence,
+		Confidence:    confidence,
+		Status:        docautodom.DocumentStatus(r.Status),
+		OutputFileID:  stringPtrToUUIDPtr(r.OutputFileID),
+		ApprovedBy:    stringPtrToUUIDPtr(r.ApprovedBy),
+		ApprovedAt:    r.ApprovedAt,
+		CreatedAt:     r.CreatedAt,
+		UpdatedAt:     r.UpdatedAt,
+	}, nil
+}
+
+func decodeDocautoDefinition(rawFields, rawRules []byte) ([]docautodom.Field, []docautodom.Rule, error) {
+	fields := []docautodom.Field{}
+	if len(rawFields) > 0 {
+		if err := json.Unmarshal(rawFields, &fields); err != nil {
+			return nil, nil, fmt.Errorf("docauto repo: decode fields: %w", err)
+		}
+	}
+	rules := []docautodom.Rule{}
+	if len(rawRules) > 0 {
+		if err := json.Unmarshal(rawRules, &rules); err != nil {
+			return nil, nil, fmt.Errorf("docauto repo: decode rules: %w", err)
+		}
+	}
+	return fields, rules, nil
+}
+
+func encodeDocautoDefinition(form *docautodom.Form) ([]byte, []byte, error) {
+	fields := form.Fields
+	if fields == nil {
+		fields = []docautodom.Field{}
+	}
+	rules := form.Rules
+	if rules == nil {
+		rules = []docautodom.Rule{}
+	}
+	rawFields, err := json.Marshal(fields)
+	if err != nil {
+		return nil, nil, fmt.Errorf("docauto repo: encode fields: %w", err)
+	}
+	rawRules, err := json.Marshal(rules)
+	if err != nil {
+		return nil, nil, fmt.Errorf("docauto repo: encode rules: %w", err)
+	}
+	return rawFields, rawRules, nil
+}
+
+func docautoUUIDOrNil(id *uuid.UUID) *string {
+	if id == nil {
+		return nil
+	}
+	s := id.String()
+	return &s
+}
+
+// ListForms returns the project's forms, newest first.
+func (r *DocautoRepository) ListForms(ctx context.Context, projectID uuid.UUID) ([]*docautodom.Form, error) {
+	var records []docautoFormRecord
+	err := r.db.SelectContext(ctx, &records, `SELECT `+docautoFormColumns+`
+		FROM docauto_forms WHERE project_id = $1 ORDER BY created_at DESC, name`, projectID)
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: list forms: %w", err)
+	}
+	forms := make([]*docautodom.Form, 0, len(records))
+	for i := range records {
+		form, err := records[i].toDomain()
+		if err != nil {
+			return nil, err
+		}
+		forms = append(forms, form)
+	}
+	return forms, nil
+}
+
+// GetForm loads one form of the project.
+func (r *DocautoRepository) GetForm(ctx context.Context, projectID, formID uuid.UUID) (*docautodom.Form, error) {
+	var rec docautoFormRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+docautoFormColumns+`
+		FROM docauto_forms WHERE project_id = $1 AND id = $2`, projectID, formID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, docautodom.ErrFormNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: get form: %w", err)
+	}
+	return rec.toDomain()
+}
+
+// CreateForm inserts a draft form.
+func (r *DocautoRepository) CreateForm(ctx context.Context, form *docautodom.Form) error {
+	rawFields, rawRules, err := encodeDocautoDefinition(form)
+	if err != nil {
+		return err
+	}
+	var rec docautoFormRecord
+	err = r.db.GetContext(ctx, &rec, `INSERT INTO docauto_forms
+		(project_id, name, description, output_format, parent_form_id, status,
+		 template_file_id, fields, rules, created_by)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10)
+		RETURNING `+docautoFormColumns,
+		form.ProjectID, form.Name, form.Description, string(form.OutputFormat),
+		docautoUUIDOrNil(form.ParentFormID), string(form.Status),
+		docautoUUIDOrNil(form.TemplateFileID), rawFields, rawRules,
+		docautoUUIDOrNil(form.CreatedBy))
+	if err != nil {
+		if isDocautoUniqueViolation(err) {
+			return docautodom.ErrFormNameTaken
+		}
+		return fmt.Errorf("docauto repo: create form: %w", err)
+	}
+	created, err := rec.toDomain()
+	if err != nil {
+		return err
+	}
+	*form = *created
+	return nil
+}
+
+// UpdateForm rewrites the editable draft columns.
+func (r *DocautoRepository) UpdateForm(ctx context.Context, form *docautodom.Form) error {
+	rawFields, rawRules, err := encodeDocautoDefinition(form)
+	if err != nil {
+		return err
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE docauto_forms SET
+		name = $3, description = $4, parent_form_id = $5, template_file_id = $6,
+		fields = $7::jsonb, rules = $8::jsonb, updated_at = NOW()
+		WHERE project_id = $1 AND id = $2`,
+		form.ProjectID, form.ID, form.Name, form.Description,
+		docautoUUIDOrNil(form.ParentFormID), docautoUUIDOrNil(form.TemplateFileID),
+		rawFields, rawRules)
+	if err != nil {
+		if isDocautoUniqueViolation(err) {
+			return docautodom.ErrFormNameTaken
+		}
+		return fmt.Errorf("docauto repo: update form: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return docautodom.ErrFormNotFound
+	}
+	form.UpdatedAt = time.Now()
+	return nil
+}
+
+// PublishForm inserts the next immutable version and flips the form to
+// published in one transaction. MAX(version)+1 is computed inside the
+// transaction; the UNIQUE(form_id, version) constraint turns a concurrent
+// publish into a retryable error rather than a duplicate.
+func (r *DocautoRepository) PublishForm(ctx context.Context, form *docautodom.Form, version *docautodom.FormVersion) error {
+	rawFields, rawRules, err := encodeDocautoDefinition(form)
+	if err != nil {
+		return err
+	}
+	return WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+		var next int
+		if err := tx.GetContext(ctx, &next, `SELECT COALESCE(MAX(version), 0) + 1
+			FROM docauto_form_versions WHERE form_id = $1`, form.ID); err != nil {
+			return fmt.Errorf("docauto repo: next version: %w", err)
+		}
+		var rec docautoVersionRecord
+		err := tx.GetContext(ctx, &rec, `INSERT INTO docauto_form_versions
+			(form_id, version, output_format, template_file_id, fields, rules, published_by)
+			VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7)
+			RETURNING id, form_id, version, output_format, template_file_id, fields, rules, published_by, published_at`,
+			form.ID, next, string(form.OutputFormat), docautoUUIDOrNil(form.TemplateFileID),
+			rawFields, rawRules, docautoUUIDOrNil(version.PublishedBy))
+		if err != nil {
+			if isDocautoUniqueViolation(err) {
+				return fmt.Errorf("%w: a concurrent publish won; retry", docautodom.ErrInvalidInput)
+			}
+			return fmt.Errorf("docauto repo: insert version: %w", err)
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE docauto_forms
+			SET status = 'published', updated_at = NOW() WHERE id = $1`, form.ID); err != nil {
+			return fmt.Errorf("docauto repo: mark published: %w", err)
+		}
+		saved, err := rec.toDomain()
+		if err != nil {
+			return err
+		}
+		*version = *saved
+		return nil
+	})
+}
+
+// GetVersion loads one published version of a form.
+func (r *DocautoRepository) GetVersion(ctx context.Context, formID, versionID uuid.UUID) (*docautodom.FormVersion, error) {
+	var rec docautoVersionRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT id, form_id, version, output_format,
+		template_file_id, fields, rules, published_by, published_at
+		FROM docauto_form_versions WHERE form_id = $1 AND id = $2`, formID, versionID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, docautodom.ErrFormNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: get version: %w", err)
+	}
+	return rec.toDomain()
+}
+
+// GetVersionByID loads a version without knowing its form.
+func (r *DocautoRepository) GetVersionByID(ctx context.Context, versionID uuid.UUID) (*docautodom.FormVersion, error) {
+	var rec docautoVersionRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT id, form_id, version, output_format,
+		template_file_id, fields, rules, published_by, published_at
+		FROM docauto_form_versions WHERE id = $1`, versionID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, docautodom.ErrFormNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: get version by id: %w", err)
+	}
+	return rec.toDomain()
+}
+
+// LatestVersion returns the newest published version of a form.
+func (r *DocautoRepository) LatestVersion(ctx context.Context, formID uuid.UUID) (*docautodom.FormVersion, error) {
+	var rec docautoVersionRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT id, form_id, version, output_format,
+		template_file_id, fields, rules, published_by, published_at
+		FROM docauto_form_versions WHERE form_id = $1
+		ORDER BY version DESC LIMIT 1`, formID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, docautodom.ErrNotPublished
+	}
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: latest version: %w", err)
+	}
+	return rec.toDomain()
+}
+
+// CreateDocument inserts a parsed document.
+func (r *DocautoRepository) CreateDocument(ctx context.Context, doc *docautodom.Document) error {
+	values, issues, evidence, confidence, err := encodeDocumentPayload(doc)
+	if err != nil {
+		return err
+	}
+	var rec docautoDocumentRecord
+	err = r.db.GetContext(ctx, &rec, `INSERT INTO docauto_documents
+		(project_id, form_version_id, task_id, source_file_id, values, issues, evidence, confidence, status, output_file_id, approved_by, approved_at)
+		VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12)
+		RETURNING `+docautoDocumentColumns,
+		doc.ProjectID, doc.FormVersionID, docautoUUIDOrNil(doc.TaskID),
+		docautoUUIDOrNil(doc.SourceFileID), values, issues, evidence, confidence,
+		string(doc.Status), docautoUUIDOrNil(doc.OutputFileID),
+		docautoUUIDOrNil(doc.ApprovedBy), doc.ApprovedAt)
+	if err != nil {
+		return fmt.Errorf("docauto repo: create document: %w", err)
+	}
+	created, err := rec.toDomain()
+	if err != nil {
+		return err
+	}
+	*doc = *created
+	return nil
+}
+
+// UpdateDocument rewrites values/issues/status/output of a document.
+func (r *DocautoRepository) UpdateDocument(ctx context.Context, doc *docautodom.Document) error {
+	values, issues, evidence, confidence, err := encodeDocumentPayload(doc)
+	if err != nil {
+		return err
+	}
+	res, err := r.db.ExecContext(ctx, `UPDATE docauto_documents SET
+		values = $3::jsonb, issues = $4::jsonb, evidence = $5::jsonb,
+		confidence = $6::jsonb, status = $7, output_file_id = $8,
+		approved_by = $9, approved_at = $10, updated_at = NOW()
+		WHERE project_id = $1 AND id = $2`,
+		doc.ProjectID, doc.ID, values, issues, evidence, confidence,
+		string(doc.Status), docautoUUIDOrNil(doc.OutputFileID),
+		docautoUUIDOrNil(doc.ApprovedBy), doc.ApprovedAt)
+	if err != nil {
+		return fmt.Errorf("docauto repo: update document: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return docautodom.ErrDocumentNotFound
+	}
+	doc.UpdatedAt = time.Now()
+	return nil
+}
+
+// GetDocument loads one document of the project.
+func (r *DocautoRepository) GetDocument(ctx context.Context, projectID, documentID uuid.UUID) (*docautodom.Document, error) {
+	var rec docautoDocumentRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+docautoDocumentColumns+`
+		FROM docauto_documents WHERE project_id = $1 AND id = $2`, projectID, documentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, docautodom.ErrDocumentNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: get document: %w", err)
+	}
+	return rec.toDomain()
+}
+
+// LatestDocumentForTask returns the newest document parsed on a task.
+func (r *DocautoRepository) LatestDocumentForTask(ctx context.Context, projectID, taskID uuid.UUID) (*docautodom.Document, error) {
+	var rec docautoDocumentRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+docautoDocumentColumns+`
+		FROM docauto_documents WHERE project_id = $1 AND task_id = $2
+		ORDER BY created_at DESC LIMIT 1`, projectID, taskID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, docautodom.ErrDocumentNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("docauto repo: latest document: %w", err)
+	}
+	return rec.toDomain()
+}
+
+func encodeDocumentPayload(doc *docautodom.Document) ([]byte, []byte, []byte, []byte, error) {
+	values := doc.Values
+	if values == nil {
+		values = map[string]string{}
+	}
+	issues := doc.Issues
+	if issues == nil {
+		issues = []docautodom.Issue{}
+	}
+	evidence := doc.Evidence
+	if evidence == nil {
+		evidence = map[string]string{}
+	}
+	confidence := doc.Confidence
+	if confidence == nil {
+		confidence = map[string]float64{}
+	}
+	rawValues, err := json.Marshal(values)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode values: %w", err)
+	}
+	rawIssues, err := json.Marshal(issues)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode issues: %w", err)
+	}
+	rawEvidence, err := json.Marshal(evidence)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode evidence: %w", err)
+	}
+	rawConfidence, err := json.Marshal(confidence)
+	if err != nil {
+		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode confidence: %w", err)
+	}
+	return rawValues, rawIssues, rawEvidence, rawConfidence, nil
+}
+
+func isDocautoUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}

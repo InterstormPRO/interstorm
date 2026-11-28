@@ -2849,7 +2849,8 @@
 			"actionGroups": {
 				"taskActions": "タスク",
 				"flowActions": "フローと連携",
-				"sprintActions": "スプリント"
+				"sprintActions": "スプリント",
+				"documentActions": "ドキュメント"
 			}
 		},
 		"nodeKind": {
@@ -2891,7 +2892,9 @@
 			"create_task": "サブタスクを作成",
 			"link_task": "タスクをリンク",
 			"add_comment": "コメントを追加",
-			"notify": "通知を送信"
+			"notify": "通知を送信",
+			"docauto_parse_scan": "スキャンをフォームに解析",
+			"docauto_fill_form": "フォームから文書を作成"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3102,7 +3105,14 @@
 				"createLinkLabel": "親タスクにリンク",
 				"createLinkNone": "リンクなし",
 				"createLinkHint": "必要に応じて新しいタスクを親タスクにリンクします（新タスク側から読みます。例：「ブロックする」＝サブタスクが親をブロック）。",
-				"opsLabel": "このフィールドの適用方法"
+				"opsLabel": "このフィールドの適用方法",
+				"docautoParseHint": "タスクに添付された最新のスキャンを読み取り、フォームの項目を抽出して検証します。不確かな値や欠けている値は確認待ちになります。",
+				"docautoFillHint": "解析した値で Word/Excel テンプレート（または JSON）を作成し、タスクに添付します。重大な指摘が承認されるまで作成しません。",
+				"docautoFormLabel": "フォーム",
+				"docautoFormPlaceholder": "フォームを選択",
+				"docautoNoForms": "公開済みのフォームがありません。先にフォームを作成して公開してください。",
+				"docautoFormLoading": "フォームを読み込み中…",
+				"docautoFormMeta": "{{format}} · {{count}} 項目"
 			},
 			"target": {
 				"label": "適用先",

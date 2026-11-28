@@ -237,20 +237,31 @@ const (
 	ActionNotify         ActionType = "notify"
 	ActionLinkTask       ActionType = "link_task"
 	ActionCompleteSprint ActionType = "complete_sprint"
+	// ActionDocautoParseScan reads the newest scan attached to the target
+	// task, runs OCR (classic engine, falling back to a vision model),
+	// extracts the form's fields and validates them. The result is stored as
+	// a docauto document; blocking issues put it up for review.
+	ActionDocautoParseScan ActionType = "docauto_parse_scan"
+	// ActionDocautoFillForm fills the form's template (docx/xlsx) or builds
+	// the JSON document from the approved values and attaches the result to
+	// the task. It refuses to fill while blocking issues remain unapproved.
+	ActionDocautoFillForm ActionType = "docauto_fill_form"
 )
 
 // ValidBuiltinActionTypes is the set of built-in action type values.
 var ValidBuiltinActionTypes = map[ActionType]bool{
-	ActionUpdateTask:     true,
-	ActionCreateTask:     true,
-	ActionAddComment:     true,
-	ActionNotify:         true,
-	ActionLinkTask:       true,
-	ActionTriggerAIAgent: true,
-	ActionCallAPI:        true,
-	ActionWait:           true,
-	ActionUpdateSprint:   true,
-	ActionCompleteSprint: true,
+	ActionUpdateTask:       true,
+	ActionCreateTask:       true,
+	ActionAddComment:       true,
+	ActionNotify:           true,
+	ActionLinkTask:         true,
+	ActionTriggerAIAgent:   true,
+	ActionCallAPI:          true,
+	ActionWait:             true,
+	ActionUpdateSprint:     true,
+	ActionCompleteSprint:   true,
+	ActionDocautoParseScan: true,
+	ActionDocautoFillForm:  true,
 }
 
 // NodeRequiresTask reports whether a node needs a task in context to
@@ -616,6 +627,24 @@ type ActionConfig struct {
 	// sprint's non-done tasks (nil = move to backlog) — mirrors
 	// sprintdom.CompleteSprintInput.MoveToSprintID.
 	MoveToSprintID *uuid.UUID `json:"move_to_sprint_id,omitempty"`
+
+	// Docauto carries the docauto blocks' config: which form (and, for fill,
+	// which parsed document) the block works on.
+	Docauto *DocautoAction `json:"docauto,omitempty"`
+}
+
+// DocautoAction is the shared config of the two docauto blocks.
+//
+// FormID must reference a published form of the automation's project.
+// DocumentID is fill-only: nil means "the newest document the parse block
+// produced on this task", which is what a parse -> fill chain wants.
+// VersionID pins an exact published version; nil means the form's latest
+// published version (resolved at run time, so republishing a form does not
+// silently change a live automation only when a version was pinned).
+type DocautoAction struct {
+	FormID     *uuid.UUID `json:"form_id,omitempty"`
+	VersionID  *uuid.UUID `json:"version_id,omitempty"`
+	DocumentID *uuid.UUID `json:"document_id,omitempty"`
 }
 
 // DynamicSources are the tasks a DynamicValue can read from: the walk's own

@@ -114,13 +114,13 @@ const (
 	CodeMeetingInviteInvalid  Code = "MEETING_INVITE_INVALID"
 	// CodeMeetingInviteExhausted indicates a shared guest link used up its
 	// connection budget.
-	CodeMeetingInviteExhausted    Code = "MEETING_INVITE_EXHAUSTED"
-	CodeMeetingNotLive            Code = "MEETING_NOT_LIVE"
-	CodeMeetingEnded              Code = "MEETING_ENDED"
-	CodeMeetingOrganizerRequired  Code = "MEETING_ORGANIZER_REQUIRED"
-	CodeMeetingConsentRequired    Code = "MEETING_CONSENT_REQUIRED"
-	CodeMeetingInvalid            Code = "MEETING_INVALID"
-	CodeMeetingProtocolNotReady   Code = "MEETING_PROTOCOL_NOT_READY"
+	CodeMeetingInviteExhausted   Code = "MEETING_INVITE_EXHAUSTED"
+	CodeMeetingNotLive           Code = "MEETING_NOT_LIVE"
+	CodeMeetingEnded             Code = "MEETING_ENDED"
+	CodeMeetingOrganizerRequired Code = "MEETING_ORGANIZER_REQUIRED"
+	CodeMeetingConsentRequired   Code = "MEETING_CONSENT_REQUIRED"
+	CodeMeetingInvalid           Code = "MEETING_INVALID"
+	CodeMeetingProtocolNotReady  Code = "MEETING_PROTOCOL_NOT_READY"
 	// CodeMeetingProtocolBusy means a generation for the same meeting is
 	// already queued or running.
 	CodeMeetingProtocolBusy             Code = "MEETING_PROTOCOL_BUSY"
@@ -131,9 +131,9 @@ const (
 	// CodeMeetingProviderNotConfigured means neither the admin settings nor the
 	// environment supply a usable STT/LLM provider.
 	CodeMeetingProviderNotConfigured Code = "MEETING_PROVIDER_NOT_CONFIGURED"
-	CodeMeetingSourceTaskInvalid  Code = "MEETING_SOURCE_TASK_INVALID"
-	CodeMeetingRecordingNotActive Code = "MEETING_RECORDING_NOT_ACTIVE"
-	CodeMeetingsDisabled          Code = "MEETINGS_DISABLED"
+	CodeMeetingSourceTaskInvalid     Code = "MEETING_SOURCE_TASK_INVALID"
+	CodeMeetingRecordingNotActive    Code = "MEETING_RECORDING_NOT_ACTIVE"
+	CodeMeetingsDisabled             Code = "MEETINGS_DISABLED"
 
 	// CodeTaskNotFound indicates the requested task does not exist.
 	CodeTaskNotFound Code = "TASK_NOT_FOUND"
@@ -670,6 +670,8 @@ const (
 	CodeAutomationNodeConfigInvalid Code = "AUTOMATION_NODE_CONFIG_INVALID"
 	// CodeAutomationNodeCrossProject indicates the node config references an entity outside the automation's project.
 	CodeAutomationNodeCrossProject Code = "AUTOMATION_NODE_CROSS_PROJECT"
+	// CodeAutomationBlockDisabled indicates the superadmin switched the block off in the automation block registry.
+	CodeAutomationBlockDisabled Code = "AUTOMATION_BLOCK_DISABLED"
 	// CodeAutomationEdgeNotFound indicates the requested edge does not exist.
 	CodeAutomationEdgeNotFound Code = "AUTOMATION_EDGE_NOT_FOUND"
 	// CodeAutomationRunNotFound indicates the requested run does not exist.
@@ -699,6 +701,31 @@ const (
 	CodeAutomationWebhookTokenInvalid Code = "AUTOMATION_WEBHOOK_TOKEN_INVALID"
 	// CodeAutomationUpdateTaskSelfParent indicates an update_task node would set the triggered task as its own parent.
 	CodeAutomationUpdateTaskSelfParent Code = "AUTOMATION_UPDATE_TASK_SELF_PARENT"
+
+	// --- Document automation (docauto) errors ---------------------------------
+
+	// CodeDocautoFormNotFound indicates the requested form or version does not exist in the project.
+	CodeDocautoFormNotFound Code = "DOCAUTO_FORM_NOT_FOUND"
+	// CodeDocautoDocumentNotFound indicates the requested parsed document does not exist.
+	CodeDocautoDocumentNotFound Code = "DOCAUTO_DOCUMENT_NOT_FOUND"
+	// CodeDocautoInvalidInput indicates malformed field/rule definitions, an unsupported output format or a bad template.
+	CodeDocautoInvalidInput Code = "DOCAUTO_INVALID_INPUT"
+	// CodeDocautoFormNameTaken indicates another form of the project already uses the name.
+	CodeDocautoFormNameTaken Code = "DOCAUTO_FORM_NAME_TAKEN"
+	// CodeDocautoTemplateMissing indicates a docx/xlsx form has no template to fill.
+	CodeDocautoTemplateMissing Code = "DOCAUTO_TEMPLATE_MISSING"
+	// CodeDocautoNotPublished indicates a block references a form with no published version.
+	CodeDocautoNotPublished Code = "DOCAUTO_NOT_PUBLISHED"
+	// CodeDocautoNoSourceFile indicates no scan could be found on the task.
+	CodeDocautoNoSourceFile Code = "DOCAUTO_NO_SOURCE_FILE"
+	// CodeDocautoBlockingIssues indicates the document still has blocking issues and was not approved.
+	CodeDocautoBlockingIssues Code = "DOCAUTO_BLOCKING_ISSUES"
+	// CodeDocautoOverrideReasonRequired indicates an approval of a document with blocking issues carried no reason.
+	CodeDocautoOverrideReasonRequired Code = "DOCAUTO_OVERRIDE_REASON_REQUIRED"
+	// CodeDocautoProviderNotConfigured indicates OCR or the extraction model has no credentials configured.
+	CodeDocautoProviderNotConfigured Code = "DOCAUTO_PROVIDER_NOT_CONFIGURED"
+	// CodeDocautoProviderFailed indicates a provider-side failure (bad key, quota, unreadable file).
+	CodeDocautoProviderFailed Code = "DOCAUTO_PROVIDER_FAILED"
 
 	// CodeAnnotationNotFound indicates the requested page annotation does not exist.
 	CodeAnnotationNotFound Code = "ANNOTATION_NOT_FOUND"

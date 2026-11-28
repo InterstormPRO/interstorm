@@ -45,6 +45,7 @@ type Service struct {
 	publisher      *messaging.Publisher
 	activity       activitysvc.Recorder
 	pluginResolver automationdom.PluginNodeResolver
+	blocks         automationdom.BlockSettingsService
 }
 
 // New returns a Service backed by repo, taskRepo, and memberRepo.
@@ -59,6 +60,13 @@ func New(repo automationdom.Repository, taskRepo taskLookup, memberRepo memberLo
 // validate (e.g. in tests).
 func (s *Service) WithPluginNodeResolver(resolver automationdom.PluginNodeResolver) *Service {
 	s.pluginResolver = resolver
+	return s
+}
+
+// WithBlockSettings configures the superadmin block registry. Without it (as
+// in tests) every built-in block is accepted.
+func (s *Service) WithBlockSettings(blocks automationdom.BlockSettingsService) *Service {
+	s.blocks = blocks
 	return s
 }
 
@@ -926,6 +934,15 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 		}
 		return automationdom.ErrNodeInvalidType
 	}
+	if s.blocks != nil {
+		enabled, err := s.blocks.Enabled(ctx, string(t))
+		if err != nil {
+			return err
+		}
+		if !enabled {
+			return fmt.Errorf("%w: %s", automationdom.ErrBlockDisabled, t)
+		}
+	}
 	var cfg automationdom.ActionConfig
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &cfg); err != nil {
@@ -990,6 +1007,16 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 	case automationdom.ActionCompleteSprint:
 		// MoveToSprintID is optional (nil = move to backlog, mirroring
 		// sprintdom.CompleteSprintInput) — nothing to require.
+	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm:
+		// Both blocks need the form they work on; whether that form exists,
+		// is published and lives in this project is checked when the block
+		// runs (the docauto service owns that lookup).
+		if cfg.Docauto == nil || cfg.Docauto.FormID == nil {
+			if strict {
+				return fmt.Errorf("%w: %s requires a form", automationdom.ErrNodeConfigInvalid, t)
+			}
+			return nil
+		}
 	}
 	return nil
 }

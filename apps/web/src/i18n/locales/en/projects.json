@@ -2849,7 +2849,8 @@
 			"actionGroups": {
 				"taskActions": "Task",
 				"flowActions": "Flow & integrations",
-				"sprintActions": "Sprint"
+				"sprintActions": "Sprint",
+				"documentActions": "Documents"
 			}
 		},
 		"nodeKind": {
@@ -2891,7 +2892,9 @@
 			"create_task": "Create subtask",
 			"link_task": "Link task",
 			"add_comment": "Add comment",
-			"notify": "Send notification"
+			"notify": "Send notification",
+			"docauto_parse_scan": "Parse scan into a form",
+			"docauto_fill_form": "Fill document form"
 		},
 		"conditionTypes": {
 			"jev_condition": "Jev Condition"
@@ -3130,7 +3133,14 @@
 				"createLinkLabel": "Link to parent",
 				"createLinkNone": "No link",
 				"createLinkHint": "Optionally link the new task to its parent, read from the new task's side (e.g. \"Blocks\" = the subtask blocks its parent).",
-				"opsLabel": "How to apply this field"
+				"opsLabel": "How to apply this field",
+				"docautoParseHint": "Reads the newest scan attached to the task, extracts the form's fields and checks them. Unsure or missing values are marked for review.",
+				"docautoFillHint": "Fills the form's Word/Excel template (or builds a JSON document) from the parsed values and attaches the result to the task. Refuses to fill while blocking issues are unapproved.",
+				"docautoFormLabel": "Form",
+				"docautoFormPlaceholder": "Select a form",
+				"docautoNoForms": "No published forms yet. Create and publish a form first.",
+				"docautoFormLoading": "Loading forms…",
+				"docautoFormMeta": "{{format}} · {{count}} fields"
 			},
 			"target": {
 				"label": "Applies to",

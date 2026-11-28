@@ -65,9 +65,11 @@ func TestLegacyBuiltinKeysMapOntoBuiltinActions(t *testing.T) {
 		}
 	}
 	for _, a := range iam.BuiltinActions() {
-		// Service accounts, the Git integration, login security and meetings did
-		// not exist when the legacy keys did.
-		if strings.HasPrefix(string(a), "service_accounts:") || strings.HasPrefix(string(a), "git") || strings.HasPrefix(string(a), "settings.security:") || strings.HasPrefix(string(a), "meetings:") {
+		// Service accounts, the Git integration, login security, meetings and
+		// the LLM catalog / block registry did not exist when the legacy keys did.
+		if strings.HasPrefix(string(a), "service_accounts:") || strings.HasPrefix(string(a), "git") ||
+			strings.HasPrefix(string(a), "settings.security:") || strings.HasPrefix(string(a), "settings.llm:") ||
+			strings.HasPrefix(string(a), "settings.blocks:") || strings.HasPrefix(string(a), "meetings:") {
 			continue
 		}
 		want = append(want, string(a))

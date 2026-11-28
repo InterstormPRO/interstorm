@@ -286,11 +286,7 @@ services:
     command:
       - |
         cp /etc/livekit/livekit.yaml /tmp/livekit.yaml
-        # livekit reads the config from a file and does not expand variables
-        # itself, so the shell has to: single quotes would pass the placeholder
-        # through verbatim and livekit would then refuse to start with
-        # "api_key is required to use webhooks".
-        sed -i "s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g" /tmp/livekit.yaml
+        sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml
         # LIVEKIT_UDP_PORT_RANGE narrows the media range on hosts where the
         # default is unusable — Docker Desktop on Windows reserves parts of
         # 50000-60000 (netsh int ipv4 show excludedportrange protocol=udp),
@@ -306,9 +302,6 @@ services:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
       NODE_IP: ${LIVEKIT_NODE_IP:-}
       REDIS_HOST: ${LIVEKIT_REDIS_ADDRESS:-valkey:6379}
-      # The entrypoint rewrites its advertised media range to this value; it
-      # has to match the published UDP ports.
-      LIVEKIT_UDP_PORT_RANGE: ${LIVEKIT_UDP_PORT_RANGE:-}
       REDIS_PASSWORD: ${LIVEKIT_REDIS_PASSWORD:-${VALKEY_PASSWORD:-}}
     ports:
       - "7880:7880"
@@ -409,6 +402,20 @@ services:
       IMAGE_PROVIDER_MODEL: ${IMAGE_PROVIDER_MODEL:-}
       IMAGE_PROVIDER_SIZE: ${IMAGE_PROVIDER_SIZE:-}
       IMAGE_PROVIDER_TIMEOUT: ${IMAGE_PROVIDER_TIMEOUT:-120s}
+      # Document automation blocks (parse a scan, fill a form). Each provider is
+      # optional: form management works without them and the blocks report
+      # "provider not configured" until the ones they need are set.
+      DOCAUTO_OCR_ENDPOINT: ${DOCAUTO_OCR_ENDPOINT:-}
+      DOCAUTO_OCR_API_KEY: ${DOCAUTO_OCR_API_KEY:-}
+      DOCAUTO_OCR_FOLDER_ID: ${DOCAUTO_OCR_FOLDER_ID:-}
+      DOCAUTO_OCR_MODEL: ${DOCAUTO_OCR_MODEL:-}
+      DOCAUTO_OCR_TIMEOUT: ${DOCAUTO_OCR_TIMEOUT:-90s}
+      DOCAUTO_LLM_BASE_URL: ${DOCAUTO_LLM_BASE_URL:-}
+      DOCAUTO_LLM_API_KEY: ${DOCAUTO_LLM_API_KEY:-}
+      DOCAUTO_LLM_MODEL: ${DOCAUTO_LLM_MODEL:-}
+      DOCAUTO_LLM_TIMEOUT: ${DOCAUTO_LLM_TIMEOUT:-120s}
+      DOCAUTO_VISION_MODEL: ${DOCAUTO_VISION_MODEL:-}
+      DOCAUTO_VISION_TIMEOUT: ${DOCAUTO_VISION_TIMEOUT:-120s}
       MEETING_TOKEN_TTL: ${MEETING_TOKEN_TTL:-10m}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required — set it in your .env file}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}

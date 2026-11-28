@@ -20,8 +20,10 @@ import (
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
 	"github.com/Paca-AI/api/internal/platform/cache"
 	"github.com/Paca-AI/api/internal/platform/database"
+	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
 	"github.com/Paca-AI/api/internal/platform/kbdb"
 	livekitadapter "github.com/Paca-AI/api/internal/platform/livekit"
+	"github.com/Paca-AI/api/internal/platform/llm"
 	"github.com/Paca-AI/api/internal/platform/logger"
 	"github.com/Paca-AI/api/internal/platform/messaging"
 	"github.com/Paca-AI/api/internal/platform/netguard"
@@ -39,6 +41,7 @@ import (
 	authsvc "github.com/Paca-AI/api/internal/service/auth"
 	automationsvc "github.com/Paca-AI/api/internal/service/automation"
 	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	docautosvc "github.com/Paca-AI/api/internal/service/docauto"
 	embeddingsvc "github.com/Paca-AI/api/internal/service/embedding"
 	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
@@ -420,6 +423,43 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	attachmentService := attachmentsvc.New(attachmentRepo, attachmentsvc.NewTaskOwnerChecker(taskRepo), attachmentsvc.NewDocOwnerChecker(docRepo), storageClient, cfg.Storage.Bucket)
+
+	// The superadmin block registry: a missing row means enabled, so a fresh
+	// installation keeps every built-in block and only opt-outs are stored.
+	blockSettingsService := automationsvc.NewBlockSettings(pgRepo.NewAutomationBlockSettingsRepository(db))
+	automationService.WithBlockSettings(blockSettingsService)
+
+	// Document automation (parse a scan, fill a Word/Excel/JSON template).
+	// Every provider is optional: without one the blocks fail with
+	// "provider not configured" while forms can still be authored.
+	var docautoExtractor docautosvc.Extractor
+	if cfg.Docauto.LLMBaseURL != "" && cfg.Docauto.LLMModel != "" {
+		docautoExtractor = docautosvc.NewLLMExtractor(docautosvc.NewLLMCompleter(llm.New(llm.Config{
+			BaseURL: cfg.Docauto.LLMBaseURL,
+			APIKey:  cfg.Docauto.LLMAPIKey,
+			Model:   cfg.Docauto.LLMModel,
+			Timeout: cfg.Docauto.LLMTimeout,
+		})))
+	}
+	docautoService := docautosvc.New(docautosvc.Options{
+		Repo:  pgRepo.NewDocautoRepository(db),
+		Files: attachmentService,
+		OCR: platformdocauto.NewYandexRecognizer(platformdocauto.YandexConfig{
+			Endpoint: cfg.Docauto.OCREndpoint,
+			APIKey:   cfg.Docauto.OCRAPIKey,
+			FolderID: cfg.Docauto.OCRFolderID,
+			Model:    cfg.Docauto.OCRModel,
+			Timeout:  cfg.Docauto.OCRTimeout,
+		}),
+		Vision: platformdocauto.NewVisionClient(platformdocauto.VisionConfig{
+			BaseURL: cfg.Docauto.LLMBaseURL,
+			APIKey:  cfg.Docauto.LLMAPIKey,
+			Model:   cfg.Docauto.VisionModel,
+			Timeout: cfg.Docauto.VisionTimeout,
+		}),
+		Extractor: docautoExtractor,
+	})
+	automationConsumer.WithDocauto(docautoService)
 
 	// Office documents (docx/xlsx/pptx) have no rendering of their own in a
 	// browser; the attachment preview endpoints convert them to PDF with the
@@ -842,6 +882,8 @@ func New(cfg *config.Config) (*App, error) {
 		Annotation:         annotationHandler,
 		Conversation:       convHandler,
 		Automation:         automationHandler,
+		AutomationBlocks:   handler.NewAutomationBlockHandler(blockSettingsService),
+		Docauto:            handler.NewDocautoHandler(docautoService),
 		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService),
 		LLMCatalog:         handler.NewLLMCatalogHandler(llmCatalogService),
 		Embedding:          handler.NewEmbeddingHandler(embeddingService),

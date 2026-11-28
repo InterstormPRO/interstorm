@@ -1,5 +1,6 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import {
+	Blocks,
 	BookOpen,
 	Bot,
 	BrainCircuit,
@@ -11,7 +12,7 @@ import {
 	Video,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-
+import { AutomationBlocksSettings } from "@/components/admin/settings/AutomationBlocksSettings";
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSettings";
 import { EmbeddingSettings } from "@/components/admin/settings/EmbeddingSettings";
@@ -34,6 +35,7 @@ type Section =
 	| "meetings"
 	| "image"
 	| "llm"
+	| "blocks"
 	| "sso"
 	| "security";
 
@@ -45,6 +47,7 @@ const SECTIONS: Section[] = [
 	"meetings",
 	"image",
 	"llm",
+	"blocks",
 	"sso",
 	"security",
 ];
@@ -79,6 +82,10 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			// URL, set up once for every agent's generate_image tool.
 			image: hasPermission(permissions, "settings:write"),
 			llm: hasPermission(permissions, "settings.llm:write"),
+			// Which built-in blocks the automation builder offers. Retiring a
+			// block is a workspace-wide decision, so it sits on its own
+			// superadmin action rather than the general settings tier.
+			blocks: hasPermission(permissions, "settings.blocks:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
 		};
@@ -87,6 +94,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			!can.meetings &&
 			!can.image &&
 			!can.llm &&
+			!can.blocks &&
 			!can.sso &&
 			!can.security
 		) {
@@ -108,6 +116,7 @@ const ICONS = {
 	meetings: Video,
 	image: Images,
 	llm: Bot,
+	blocks: Blocks,
 	sso: KeyRound,
 	security: Lock,
 } as const;
@@ -132,7 +141,8 @@ function SettingsPage() {
 					s === "connections" ||
 					s === "meetings" ||
 					s === "image" ||
-					s === "llm",
+					s === "llm" ||
+					s === "blocks",
 			),
 		},
 		{
@@ -196,6 +206,7 @@ function SettingsPage() {
 					{active === "meetings" ? <MeetingProvidersSettings /> : null}
 					{active === "image" ? <ImageProviderSettings /> : null}
 					{active === "llm" ? <LLMCatalogSettings /> : null}
+					{active === "blocks" ? <AutomationBlocksSettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{active === "security" ? <LoginSecuritySettings /> : null}
 				</main>

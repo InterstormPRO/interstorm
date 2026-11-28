@@ -582,7 +582,8 @@
 			"knowledge": "Bases de conhecimento",
 			"connections": "Bancos de dados",
 			"meetings": "Provedores de reuniões",
-			"image": "Geração de imagens"
+			"image": "Geração de imagens",
+			"blocks": "Blocos de automação"
 		},
 		"security": {
 			"roles": {
@@ -906,6 +907,14 @@
 				"description": "Um serviço de chat compatível com OpenAI que redige a ata a partir da transcrição.",
 				"baseUrlHint": "URL base da API sem o caminho: /chat/completions é acrescentado."
 			}
+		},
+		"blocks": {
+			"title": "Blocos de automação disponíveis",
+			"description": "Escolha quais blocos integrados o construtor de automações oferece. Um bloco desativado some da paleta em todos os projetos.",
+			"hint": "Desativar um bloco não afeta as automações existentes: seus nós continuam executando. Apenas impede adicionar ou editar nós desse tipo.",
+			"loading": "Carregando blocos…",
+			"loadError": "Não foi possível carregar a lista de blocos.",
+			"saveError": "Não foi possível salvar a alteração. Tente novamente."
 		}
 	},
 	"serviceAccounts": {

@@ -191,6 +191,9 @@ prefixed `PACA_` are installer-only choices with no direct `.env` equivalent.
 | `MEETING_LLM_API_KEY` | Optional — the protocol provider is configured in the admin settings; blank makes protocols fall back to the built-in base | unset |
 | `MEETING_LLM_MODEL` | Protocol model | unset |
 | `IMAGE_PROVIDER_BASE_URL` / `_API_KEY` / `_MODEL` / `_SIZE` / `_TIMEOUT` | Optional fallback for the image generation provider that agents' `generate_image` tool uses; configure it in **Admin → Settings → Image generation**, the page takes precedence | unset |
+| `DOCAUTO_OCR_ENDPOINT` / `_API_KEY` / `_FOLDER_ID` / `_MODEL` / `_TIMEOUT` | OCR engine for the docauto *Parse scan into a form* block (Yandex Vision's `recognizeText` today) | unset — the block reports provider not configured |
+| `DOCAUTO_LLM_BASE_URL` / `_API_KEY` / `_MODEL` / `_TIMEOUT` | OpenAI-compatible endpoint that extracts a form's fields from the recognised text; also the vision fallback for images | unset — parsing is unavailable until set |
+| `DOCAUTO_VISION_MODEL` / `_TIMEOUT` | Vision model used to transcribe an image the OCR engine could not read | unset |
 | `INTERNAL_API_KEY` | API → Agent Runner pre-shared key | auto-generated |
 | `VALKEY_PASSWORD` | Password (`requirepass`) of the bundled Valkey; URL-safe, embedded in the default `REDIS_URL`. Not needed with an external `REDIS_URL` | auto-generated (a preset value is used as-is) |
 | `KB_DATABASE` | Database name inside the bundled kb container | `paca_kb` |

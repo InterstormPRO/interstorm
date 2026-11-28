@@ -118,8 +118,8 @@ func TestPlatformRoles(t *testing.T) {
 	if got, want := actionsOf(admin), []string{"agents:*", "plugins:*", "projects:*", "roles:read", "settings:write", "users:*"}; !slices.Equal(got, want) {
 		t.Errorf("ADMIN actions = %v, want %v", got, want)
 	}
-	for _, a := range []string{"roles:write", "roles:assign", "settings.sso:write", "settings.security:write", "settings.llm:write"} {
-		if allows(admin, a, "role/x") || allows(admin, a, "sso") || allows(admin, a, "user/x") {
+	for _, a := range []string{"roles:write", "roles:assign", "settings.sso:write", "settings.security:write", "settings.llm:write", "settings.blocks:write"} {
+		if allows(admin, a, "role/x") || allows(admin, a, "sso") || allows(admin, a, "settings") || allows(admin, a, "user/x") {
 			t.Errorf("ADMIN must not allow %s", a)
 		}
 	}

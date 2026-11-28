@@ -21,6 +21,7 @@ import (
 
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
+	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
@@ -126,6 +127,15 @@ type automationActivityRecorder interface {
 	RecordActivity(ctx context.Context, in taskdom.RecordActivityInput) error
 }
 
+// automationDocautoRunner is the docauto feature's run-time surface. It is an
+// interface here so the engine does not depend on the docauto service's own
+// dependencies; without it, a docauto node fails its run step with "docauto
+// dispatch not configured".
+type automationDocautoRunner interface {
+	ParseTaskDocument(ctx context.Context, in docautodom.ParseInput) (*docautodom.Document, error)
+	FillTaskDocument(ctx context.Context, in docautodom.FillInput) (*docautodom.Document, error)
+}
+
 // automationPluginRuntime is the minimal plugin-runtime surface the engine
 // needs to dispatch plugin-contributed condition/action nodes (both calls
 // use the exact same WASM calling convention as HandleRequest — see
@@ -201,6 +211,7 @@ type AutomationConsumer struct {
 	userSetRec     automationUserSetRecorder
 	activityRec    automationActivityRecorder
 	pluginRuntime  automationPluginRuntime
+	docauto        automationDocautoRunner
 	memberRepo     automationMemberReader
 	agentMessenger automationAgentMessenger
 	sprintRepo     automationSprintReader
@@ -236,6 +247,13 @@ func (c *AutomationConsumer) WithPluginRuntime(rt automationPluginRuntime) *Auto
 func (c *AutomationConsumer) WithJevProjectService(svc projectSettingsReader, encryptor *secret.Encryptor) *AutomationConsumer {
 	c.projectSvc = svc
 	c.encryptor = encryptor
+	return c
+}
+
+// WithDocauto attaches the document-automation blocks. Without it, a docauto
+// node fails its run step rather than panicking.
+func (c *AutomationConsumer) WithDocauto(runner automationDocautoRunner) *AutomationConsumer {
+	c.docauto = runner
 	return c
 }
 
@@ -2239,10 +2257,61 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 			return false, nil, fmt.Errorf("trigger_ai_agent: missing member_id")
 		}
 		return c.applyTriggerAIAgentOnTask(ctx, projectID, task, *cfg.MemberID, automationName, renderAgentMessage(cfg.Message, vars), cfg.CodeInterpreter)
+	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm:
+		applied, err := c.applyDocauto(ctx, projectID, task, actionType, cfg.Docauto, automationName)
+		return applied, nil, err
 	default:
 		applied, err := c.runPluginAction(ctx, projectID, node, task, runID)
 		return applied, nil, err
 	}
+}
+
+// applyDocauto runs one of the two document blocks against task. The parse
+// block reads the newest scan on the task, extracts the form's fields and
+// validates them; a document that needs a human is stored in review and its
+// summary is attached to the task. The fill block renders the parsed values
+// into the form's docx/xlsx template or a JSON file and attaches the result.
+// Both blocks report applied=true once a document exists — review state is
+// not a failure, and the graph keeps walking so the review task can follow.
+func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, actionType automationdom.ActionType, cfg *automationdom.DocautoAction, automationName string) (bool, error) {
+	if c.docauto == nil {
+		return false, fmt.Errorf("%s: document automation is not configured", actionType)
+	}
+	if cfg == nil || cfg.FormID == nil {
+		return false, fmt.Errorf("%s: missing form_id", actionType)
+	}
+
+	var (
+		doc *docautodom.Document
+		err error
+	)
+	switch actionType {
+	case automationdom.ActionDocautoParseScan:
+		doc, err = c.docauto.ParseTaskDocument(ctx, docautodom.ParseInput{
+			ProjectID: projectID,
+			FormID:    *cfg.FormID,
+			VersionID: cfg.VersionID,
+			TaskID:    task.ID,
+		})
+	case automationdom.ActionDocautoFillForm:
+		doc, err = c.docauto.FillTaskDocument(ctx, docautodom.FillInput{
+			ProjectID:  projectID,
+			FormID:     *cfg.FormID,
+			TaskID:     task.ID,
+			DocumentID: cfg.DocumentID,
+		})
+	default:
+		return false, fmt.Errorf("docauto: unexpected action type %q", actionType)
+	}
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", actionType, err)
+	}
+
+	c.recordAppliedActivity(ctx, projectID, task.ID, automationName, map[string]any{
+		"docauto_document_id": doc.ID.String(),
+		"docauto_status":      string(doc.Status),
+	})
+	return true, nil
 }
 
 // applyCreateTask creates a child of parent from cfg. The title is rendered

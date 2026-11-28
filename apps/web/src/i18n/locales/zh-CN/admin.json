@@ -582,7 +582,8 @@
 			"knowledge": "知识库",
 			"connections": "数据库",
 			"meetings": "会议提供方",
-			"image": "图像生成"
+			"image": "图像生成",
+			"blocks": "自动化区块"
 		},
 		"security": {
 			"roles": {
@@ -906,6 +907,14 @@
 				"description": "兼容 OpenAI 的对话服务，根据转写文本生成会议纪要。",
 				"baseUrlHint": "API 基础 URL（不含路径），会自动追加 /chat/completions。"
 			}
+		},
+		"blocks": {
+			"title": "可用自动化区块",
+			"description": "选择自动化构建器提供哪些内置区块。关闭的区块会从所有项目的面板中消失。",
+			"hint": "关闭区块不会影响现有自动化——它们的节点仍会继续运行，只是无法新增或编辑该类型的节点。",
+			"loading": "正在加载区块…",
+			"loadError": "无法加载区块列表。",
+			"saveError": "无法保存更改，请重试。"
 		}
 	},
 	"serviceAccounts": {

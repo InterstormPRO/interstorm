@@ -2851,7 +2851,8 @@
 			"actionGroups": {
 				"taskActions": "Tâche",
 				"flowActions": "Flux et intégrations",
-				"sprintActions": "Sprint"
+				"sprintActions": "Sprint",
+				"documentActions": "Documents"
 			}
 		},
 		"nodeKind": {
@@ -2893,7 +2894,9 @@
 			"create_task": "Créer une sous-tâche",
 			"link_task": "Lier la tâche",
 			"add_comment": "Ajouter un commentaire",
-			"notify": "Envoyer une notification"
+			"notify": "Envoyer une notification",
+			"docauto_parse_scan": "Analyser un scan dans un formulaire",
+			"docauto_fill_form": "Remplir un document selon le formulaire"
 		},
 		"nodeConfig": {
 			"save": "Enregistrer",
@@ -3104,7 +3107,14 @@
 				"createLinkLabel": "Lier à la tâche parente",
 				"createLinkNone": "Aucun lien",
 				"createLinkHint": "Lie éventuellement la nouvelle tâche à son parent, lu depuis la nouvelle tâche (p. ex. « Bloque » = la sous-tâche bloque son parent).",
-				"opsLabel": "Comment appliquer ce champ"
+				"opsLabel": "Comment appliquer ce champ",
+				"docautoParseHint": "Prend le scan le plus récent de la tâche, extrait les champs du formulaire et les vérifie. Les valeurs douteuses ou absentes sont marquées pour relecture.",
+				"docautoFillHint": "Remplit le modèle Word/Excel du formulaire (ou produit un JSON) avec les valeurs analysées et joint le résultat à la tâche. Refuse de remplir tant que des anomalies bloquantes ne sont pas approuvées.",
+				"docautoFormLabel": "Formulaire",
+				"docautoFormPlaceholder": "Sélectionner un formulaire",
+				"docautoNoForms": "Aucun formulaire publié pour l'instant. Créez-en et publiez-en un d'abord.",
+				"docautoFormLoading": "Chargement des formulaires…",
+				"docautoFormMeta": "{{format}} · {{count}} champs"
 			},
 			"target": {
 				"label": "S'applique à",

@@ -27,6 +27,33 @@ the released version with its date.
 
 ### Added
 
+- **Document automation blocks: parse a scan, fill Word, Excel or JSON.** Two
+  new automation actions work on documents instead of tasks. *Parse scan into a
+  form* takes the newest PDF or image on the task, runs the OCR engine (Yandex
+  Vision) and escalates to a vision model only when an image comes back empty,
+  has the extraction model fill the form's fields and validates them — a
+  document with blocking issues lands in review with `docauto-review.json`
+  attached, values, issues and evidence included. *Fill document form* renders
+  the validated values into the form's uploaded DOCX/XLSX template (styles,
+  tables, headers and footers stay byte-identical, only `{{placeholders}}`
+  change) or writes a typed JSON document when the form's output format is
+  `json`. Forms are project-scoped: draft fields with native hints, validation
+  rules (required, regex, range, date, equals_field, in, sum; `llm` rules are
+  recorded and reported as skipped, never silently passed), a template, and
+  immutable published versions the blocks pin. Reviewing does not re-run the
+  automation: correct values, approve (an override needs a written reason and
+  is recorded with who and when), then fill. Routes live under
+  `/projects/:projectId/docauto`, gated by the automation keys; providers come
+  from `DOCAUTO_*` variables, and until they are set the blocks report
+  “provider not configured” instead of guessing.
+- **Superadmins choose which automation blocks exist.** A new **Admin →
+  Settings → Automation blocks** page lists every built-in action block with an
+  on/off switch (`automation_block_settings`, a missing row means enabled). It
+  is gated by `settings.blocks:write`, which SUPER_ADMIN holds and ADMIN does
+  not, and served by `GET`/`PUT /admin/automation-blocks`. Switching a block
+  off stops new and edited nodes of that type with `AUTOMATION_BLOCK_DISABLED`,
+  while automations already built keep running; plugin-contributed actions stay
+  under the plugin's own switch.
 - **Agents can generate and deliver pictures.** A workspace-wide image provider
   (**Admin → Settings → Image generation**) holds an OpenAI-compatible
   `/images/generations` endpoint — base URL, model, default size and a

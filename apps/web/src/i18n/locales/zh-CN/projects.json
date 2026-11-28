@@ -2849,7 +2849,8 @@
 			"actionGroups": {
 				"taskActions": "任务",
 				"flowActions": "流程与集成",
-				"sprintActions": "冲刺"
+				"sprintActions": "冲刺",
+				"documentActions": "文档"
 			}
 		},
 		"nodeKind": {
@@ -2891,7 +2892,9 @@
 			"create_task": "创建子任务",
 			"link_task": "关联任务",
 			"add_comment": "添加评论",
-			"notify": "发送通知"
+			"notify": "发送通知",
+			"docauto_parse_scan": "将扫描件解析到表单",
+			"docauto_fill_form": "按表单填写文档"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3102,7 +3105,14 @@
 				"createLinkLabel": "关联到父任务",
 				"createLinkNone": "不关联",
 				"createLinkHint": "可选地将新任务关联到其父任务，方向以新任务为准（例如“阻塞”＝子任务阻塞父任务）。",
-				"opsLabel": "此字段的应用方式"
+				"opsLabel": "此字段的应用方式",
+				"docautoParseHint": "读取任务上最新的扫描件，提取表单字段并进行校验。不确定或缺失的值会标记为待复核。",
+				"docautoFillHint": "用解析出的值填充表单的 Word/Excel 模板（或生成 JSON 文件），并把结果附加到任务。存在未批准的阻断问题时不会填写。",
+				"docautoFormLabel": "表单",
+				"docautoFormPlaceholder": "选择表单",
+				"docautoNoForms": "还没有已发布的表单。请先创建并发布表单。",
+				"docautoFormLoading": "正在加载表单…",
+				"docautoFormMeta": "{{format}} · {{count}} 个字段"
 			},
 			"target": {
 				"label": "作用对象",

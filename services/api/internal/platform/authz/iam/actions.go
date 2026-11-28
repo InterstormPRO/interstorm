@@ -85,6 +85,12 @@ const (
 	// shares the "sso" platform root so no wildcard grant over "settings"
 	// carries it.
 	ActionSettingsSecurityWrite Action = "settings.security:write"
+	// ActionSettingsBlocksWrite controls the automation block registry: which
+	// blocks the automation builder offers instance-wide. Not root-equivalent
+	// — it changes what can be built, never who may sign in or where data
+	// goes — so it stays under the plain "settings" platform root and only
+	// SUPER_ADMIN holds it by default.
+	ActionSettingsBlocksWrite Action = "settings.blocks:write"
 
 	ActionPluginsRead  Action = "plugins:read"
 	ActionPluginsWrite Action = "plugins:write"
@@ -129,7 +135,7 @@ func BuiltinActions() []Action {
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,
-		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionPluginsRead, ActionPluginsWrite,
+		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionSettingsBlocksWrite, ActionPluginsRead, ActionPluginsWrite,
 		ActionGitRead, ActionGitWrite, ActionGitApprove, ActionGitMerge, ActionGitConnectionsManage, ActionGitIdentitiesManage,
 	}
 }

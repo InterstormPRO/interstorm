@@ -34,6 +34,7 @@ type meetingRepoStub struct {
 	recordingFileID  *uuid.UUID
 	recordingEndedAt *time.Time
 	left             []uuid.UUID
+	created          *meetingdom.Meeting
 }
 
 func (r *meetingRepoStub) FindByID(context.Context, uuid.UUID, uuid.UUID) (*meetingdom.Meeting, error) {
@@ -44,6 +45,10 @@ func (r *meetingRepoStub) FindByIDUnscoped(context.Context, uuid.UUID) (*meeting
 }
 func (r *meetingRepoStub) Update(context.Context, *meetingdom.Meeting) error {
 	r.updates++
+	return nil
+}
+func (r *meetingRepoStub) Create(_ context.Context, m *meetingdom.Meeting) error {
+	r.created = m
 	return nil
 }
 func (r *meetingRepoStub) UpsertParticipant(_ context.Context, p *meetingdom.MeetingParticipant) (*meetingdom.MeetingParticipant, error) {
@@ -309,6 +314,26 @@ func TestCreateRejectsSourceTaskFromAnotherProject(t *testing.T) {
 	_, err := svc.Create(context.Background(), meetingdom.CreateMeetingInput{ProjectID: projectID, SourceTaskID: &taskID, Title: "Planning"})
 	if !errors.Is(err, meetingdom.ErrSourceTaskInvalid) {
 		t.Fatalf("Create error = %v, want ErrSourceTaskInvalid", err)
+	}
+}
+
+// A new meeting must be stored with the "no protocol requested" state.
+// protocol_generation_status is NOT NULL behind a check constraint that only
+// accepts none/queued/running/ready/failed, and the repository passes the
+// value explicitly, so an empty string fails the insert (SQLSTATE 23514) and
+// the create endpoint answers 500.
+func TestCreateStoresANewMeetingWithoutAProtocolRequest(t *testing.T) {
+	repo := &meetingRepoStub{}
+	svc := testService(repo, &liveKitStub{}, &taskRepoStub{}, &memberRepoStub{}, &artifactsStub{}, &activityStub{})
+	m, err := svc.Create(context.Background(), meetingdom.CreateMeetingInput{ProjectID: uuid.New(), Title: "Planning"})
+	if err != nil {
+		t.Fatalf("Create error = %v", err)
+	}
+	if m.ProtocolGenerationStatus != meetingdom.ProtocolGenerationNone {
+		t.Fatalf("protocol generation status = %q, want %q", m.ProtocolGenerationStatus, meetingdom.ProtocolGenerationNone)
+	}
+	if repo.created != m {
+		t.Fatal("meeting was not persisted")
 	}
 }
 

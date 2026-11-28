@@ -155,8 +155,13 @@ func (s *Service) Create(ctx context.Context, in meetingdom.CreateMeetingInput) 
 		ScheduledAt: scheduled, DurationMinutes: duration, SourceTaskID: in.SourceTaskID, CreatedBy: &in.ActorID,
 		RoomName: "meeting-" + uuid.NewString(), Status: meetingdom.MeetingScheduled,
 		RecordingStatus: meetingdom.RecordingIdle, TranscriptionStatus: meetingdom.TranscriptionPending,
-		ProtocolAttachmentStatus: meetingdom.AttachmentPending, TranscriptSegments: []meetingdom.TranscriptSegment{},
-		CreatedAt: now, UpdatedAt: now,
+		ProtocolAttachmentStatus: meetingdom.AttachmentPending,
+		// No protocol was asked for yet: the column is NOT NULL behind a check
+		// constraint that only accepts the enumerated states, so an empty
+		// string fails the insert.
+		ProtocolGenerationStatus: meetingdom.ProtocolGenerationNone,
+		TranscriptSegments:       []meetingdom.TranscriptSegment{},
+		CreatedAt:                now, UpdatedAt: now,
 	}
 	if err := s.repo.Create(ctx, m); err != nil {
 		return nil, err

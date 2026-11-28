@@ -306,6 +306,9 @@ services:
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-}: ${LIVEKIT_API_SECRET:-}"
       NODE_IP: ${LIVEKIT_NODE_IP:-}
       REDIS_HOST: ${LIVEKIT_REDIS_ADDRESS:-valkey:6379}
+      # The entrypoint rewrites its advertised media range to this value; it
+      # has to match the published UDP ports.
+      LIVEKIT_UDP_PORT_RANGE: ${LIVEKIT_UDP_PORT_RANGE:-}
       REDIS_PASSWORD: ${LIVEKIT_REDIS_PASSWORD:-${VALKEY_PASSWORD:-}}
     ports:
       - "7880:7880"

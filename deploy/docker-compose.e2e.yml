@@ -130,6 +130,9 @@ services:
     environment:
       LIVEKIT_API_KEY: e2e-livekit-key
       LIVEKIT_KEYS: "e2e-livekit-key: e2e-livekit-secret-not-for-production"
+      # The entrypoint rewrites its advertised media range to this value; it
+      # has to match the published UDP ports.
+      LIVEKIT_UDP_PORT_RANGE: ${LIVEKIT_UDP_PORT_RANGE:-}
       REDIS_HOST: valkey:6379
     ports:
       - "7880:7880"

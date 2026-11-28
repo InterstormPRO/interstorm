@@ -170,6 +170,9 @@ services:
     environment:
       LIVEKIT_API_KEY: ${LIVEKIT_API_KEY:-dev-livekit-key}
       LIVEKIT_KEYS: "${LIVEKIT_API_KEY:-dev-livekit-key}: ${LIVEKIT_API_SECRET:-dev-livekit-secret-change-me}"
+      # The entrypoint rewrites its advertised media range to this value; it
+      # has to match the published UDP ports.
+      LIVEKIT_UDP_PORT_RANGE: ${LIVEKIT_UDP_PORT_RANGE:-}
       REDIS_HOST: valkey:6379
     ports:
       - "7880:7880"

@@ -283,6 +283,16 @@ Requirements and gotchas:
   users' networks to the host, in the firewall and any cloud security group.
   Only `/livekit/*` (signalling) is proxied by Caddy, so `LIVEKIT_PUBLIC_URL`
   must end in `/livekit`.
+- `LIVEKIT_UDP_PORT_RANGE` overrides that range for both the published ports
+  and the range livekit advertises. Set it when the default is unavailable on
+  the host — most often Docker Desktop on Windows, where Hyper-V reserves
+  parts of `50000-60000` and the container fails to start with `ports are not
+  available ... bind: An attempt was made to access a socket in a way
+  forbidden by its access permissions`. Check what is reserved with
+  `netsh int ipv4 show excludedportrange protocol=udp` and pick a free range of
+  the same size, for example `LIVEKIT_UDP_PORT_RANGE=50100-50200`. One port
+  carries one media stream, so the range size caps how many participants can
+  publish at once.
 - `LIVEKIT_NODE_IP` matters only when the host is behind NAT and LiveKit's
   auto-detection advertises the wrong address; `use_external_ip` handles the
   normal case.

@@ -111,7 +111,18 @@ services:
     entrypoint: ["sh", "-c"]
     command:
       - |
-        cp /etc/livekit/livekit.yaml /tmp/livekit.yaml && sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml && exec /livekit-server --config /tmp/livekit.yaml
+        cp /etc/livekit/livekit.yaml /tmp/livekit.yaml
+        sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml
+        # LIVEKIT_UDP_PORT_RANGE narrows the media range on hosts where the
+        # default is unusable — Docker Desktop on Windows reserves parts of
+        # 50000-60000 (netsh int ipv4 show excludedportrange protocol=udp),
+        # which fails the container start with "ports are not available".
+        # livekit must advertise exactly the range the container publishes.
+        if [ -n "$${LIVEKIT_UDP_PORT_RANGE:-}" ]; then
+          sed -i -e "s|^  port_range_start:.*|  port_range_start: $${LIVEKIT_UDP_PORT_RANGE%%-*}|" \
+                 -e "s|^  port_range_end:.*|  port_range_end: $${LIVEKIT_UDP_PORT_RANGE##*-}|" /tmp/livekit.yaml
+        fi
+        exec /livekit-server --config /tmp/livekit.yaml
     environment:
       LIVEKIT_API_KEY: e2e-livekit-key
       LIVEKIT_KEYS: "e2e-livekit-key: e2e-livekit-secret-not-for-production"
@@ -119,7 +130,7 @@ services:
     ports:
       - "7880:7880"
       - "7881:7881"
-      - "50000-60000:50000-60000/udp"
+      - "${LIVEKIT_UDP_PORT_RANGE:-50000-60000}:${LIVEKIT_UDP_PORT_RANGE:-50000-60000}/udp"
     volumes:
       - ./livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
     depends_on:

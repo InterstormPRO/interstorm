@@ -312,3 +312,25 @@ UsePAM no
 AuthorizedKeysFile /home/paca/workspaces/.ssh_authorized_keys
 HostKey /home/paca/workspaces/.ssh_host_keys/ssh_host_ed25519_key
 EOF
+
+# ── Fork overlay: the fork's own Paca MCP server ────────────────────────────
+# The install above comes from the npm registry, and this image's build
+# context is services/agent-server alone — so apps/mcp is unreachable from
+# here via COPY no matter how often this image is rebuilt. A fork's CI builds
+# the package from apps/mcp and drops the resulting tarball into mcp-dist/
+# (see .github/workflows/fork-images.yml); a plain checkout keeps that
+# directory empty, `ls` matches nothing, and the npm install above stays in
+# effect — so compose dev/prod, e2e, cd.yml and scripts/build-images.sh are
+# all unaffected.
+#
+# Installed from the tarball, not the directory: npm copies a tarball in,
+# while a directory install would symlink it into /tmp (deleted below) and
+# would run the package's `prepare` script, which needs the fork's devDeps.
+# --force replaces the same-name npm install above instead of no-op'ing.
+COPY mcp-dist/ /tmp/paca-mcp/
+RUN if ls /tmp/paca-mcp/*.tgz >/dev/null 2>&1; then \
+        npm install -g --force --no-fund --no-audit /tmp/paca-mcp/*.tgz \
+        && command -v paca >/dev/null; \
+    fi \
+    && if [ -f /tmp/paca-mcp/FORK_REV ]; then cp /tmp/paca-mcp/FORK_REV /opt/paca-mcp-fork-rev; fi \
+    && rm -rf /tmp/paca-mcp /home/goose/.npm

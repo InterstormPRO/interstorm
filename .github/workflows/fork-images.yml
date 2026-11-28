@@ -32,14 +32,22 @@ name: fork-images
 #
 # One-time setup after the first successful run: make the five packages public
 # (profile → Packages → paca-* → Settings → Change visibility → Public), or a
-# deploy host has to `docker login ghcr.io` with a read:packages token.
+# deploy host has to `docker login ghcr.io` with a read:packages token. Packages
+# published by a public repository normally inherit that visibility, and an
+# anonymous manifest request returning 200 is the check for it.
 #
 # linux/amd64 only — the target is a single amd64 host; add linux/arm64 to the
 # `platforms` inputs (and budget double the build time) for arm64 hosts.
 #
-# Known limitation: services/agent-server/Dockerfile installs @paca-ai/paca-mcp
-# from npm, so edits under apps/mcp never reach the sandbox image no matter how
-# often agent-server-goose is rebuilt here.
+# apps/mcp reaches the two agent images from source, not from npm: each of them
+# builds with its own service directory as the context, so apps/mcp is
+# unreachable by COPY. The matrix therefore packs the built package into
+# services/{agent-server,agent-runner}/mcp-dist/ before those two builds, and
+# both Dockerfiles install that tarball over the npm package when it is present
+# (mcp-dist/ is empty in a plain checkout, so every other build path — compose
+# dev/prod, e2e, cd.yml, scripts/build-images.sh — keeps the npm install). The
+# promote job then starts both images and reads /opt/paca-mcp-fork-rev, failing
+# the run if the baked MCP server is not from this commit.
 
 on:
   push:
@@ -106,6 +114,39 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
+      # The fork's MCP server is built from apps/mcp for the two images that
+      # spawn it: agent-runner for chat turns, agent-server-goose for every
+      # sandboxed conversation (executor.pacaMCPBinPath's /usr/bin/paca).
+      - name: Set up Bun for the MCP build
+        if: matrix.image == 'agent-runner' || matrix.image == 'agent-server-goose'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.23"
+
+      - name: Cache Bun packages
+        if: matrix.image == 'agent-runner' || matrix.image == 'agent-server-goose'
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-mcp-${{ hashFiles('apps/mcp/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-mcp-
+
+      # Packed from build/, whose own package.json already has the dev scripts
+      # stripped and `bin` pointed at ./index.js — so the tarball needs no
+      # devDependencies and runs no `prepare` script when the Dockerfile
+      # installs it. FORK_REV is the marker the promote job checks afterwards.
+      - name: Stage this fork's MCP server into the build context
+        if: matrix.image == 'agent-runner' || matrix.image == 'agent-server-goose'
+        run: |
+          set -euo pipefail
+          ( cd apps/mcp && bun install --frozen-lockfile && bun run build )
+          for target in services/agent-runner services/agent-server; do
+            ( cd apps/mcp/build && npm pack --pack-destination "../../../${target}/mcp-dist" >/dev/null )
+            printf '%s\n' "$GITHUB_SHA" > "${target}/mcp-dist/FORK_REV"
+            ls -l "${target}/mcp-dist"
+          done
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
@@ -166,6 +207,23 @@ jobs:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Runs before the retag: an image that silently fell back to the npm
+      # package fails here, so `latest` never moves onto it.
+      - name: Verify the fork MCP server is baked into the agent images
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short="${GITHUB_SHA::7}"
+          for image in agent-runner agent-server-goose; do
+            ref="${REGISTRY}/${owner}/paca-${image}:sha-${short}"
+            got="$(docker run --rm --entrypoint sh "${ref}" -c 'cat /opt/paca-mcp-fork-rev')"
+            if [ "${got}" != "${GITHUB_SHA}" ]; then
+              echo "::error::${image} carries MCP revision '${got}', expected '${GITHUB_SHA}'"
+              exit 1
+            fi
+            echo "${image}: MCP server from ${got} — ok"
+          done
 
       - name: Retag every image as latest
         run: |

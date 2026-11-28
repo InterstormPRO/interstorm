@@ -1,0 +1,5 @@
+# Same contract as services/agent-server/mcp-dist/.gitignore — populated only
+# by .github/workflows/fork-images.yml before building this image, empty (but
+# present, so the Dockerfile's COPY resolves) in every other build path.
+*
+!.gitignore

@@ -44,6 +44,22 @@ COPY --from=builder /build/agent-runner .
 # reason to be exercised by anything that runs in CI.
 COPY --from=builder /build/data ./data
 
+# ── Fork overlay: the fork's own Paca MCP server ──────────────────────────────
+# Same reason as services/agent-server/Dockerfile's identical block: this
+# image's npm install above comes from the registry, and mcp-dist/ is the only
+# way a fork's apps/mcp source can reach this build context. Empty in a plain
+# checkout (a .gitkeep-only directory), populated by
+# .github/workflows/fork-images.yml before the build — so every other build
+# path keeps the npm-installed server untouched.
+COPY mcp-dist/ /tmp/paca-mcp/
+RUN if ls /tmp/paca-mcp/*.tgz >/dev/null 2>&1; then \
+        npm install -g --force --no-fund --no-audit /tmp/paca-mcp/*.tgz \
+        && command -v paca >/dev/null; \
+    fi \
+    && if [ -f /tmp/paca-mcp/FORK_REV ]; then cp /tmp/paca-mcp/FORK_REV /opt/paca-mcp-fork-rev; fi \
+    && rm -rf /tmp/paca-mcp \
+    && npm cache clean --force
+
 # Runs as root, unlike services/api's runtime image — this process needs
 # read/write access to the mounted Docker socket (/var/run/docker.sock) to
 # spawn/stop sandbox containers, and there's no non-root group-membership

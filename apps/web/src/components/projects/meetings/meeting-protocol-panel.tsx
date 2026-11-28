@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { FileText, RefreshCw, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -221,7 +222,7 @@ export function MeetingProtocolPanel({
  */
 function protocolErrorMessage(
 	error: unknown,
-	t: (key: string) => string,
+	t: TFunction<"meetings">,
 ): string | null {
 	const code = getApiErrorCode(error);
 	if (code === ApiErrorCode.MeetingProtocolBusy) return t("protocol.busy");

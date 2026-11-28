@@ -57,6 +57,7 @@ const meeting: Meeting = {
 	recording_status: "ready",
 	transcription_status: "ready",
 	protocol_attachment_status: "ready",
+	protocol_generation_status: "ready",
 	processing_attempts: 1,
 	created_at: "2026-01-01T09:00:00Z",
 	updated_at: "2026-01-01T11:00:00Z",

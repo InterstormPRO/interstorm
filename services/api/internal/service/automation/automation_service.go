@@ -745,6 +745,18 @@ func (s *Service) validateNodeTypeAndConfig(ctx context.Context, projectID uuid.
 	if !automationdom.ValidKinds[kind] {
 		return automationdom.ErrNodeInvalidKind
 	}
+	// The registry gates every kind, not just actions: a superadmin retires a
+	// trigger or a condition the same way as an action. Plugin blocks have no
+	// row and are therefore always enabled here (see BlockSettings.Enabled).
+	if s.blocks != nil {
+		enabled, err := s.blocks.Enabled(ctx, nodeType)
+		if err != nil {
+			return err
+		}
+		if !enabled {
+			return fmt.Errorf("%w: %s", automationdom.ErrBlockDisabled, nodeType)
+		}
+	}
 	switch kind {
 	case automationdom.KindTrigger:
 		return s.validateTriggerConfig(ctx, projectID, automationdom.TriggerType(nodeType), config, strict)
@@ -819,12 +831,22 @@ func (s *Service) validateTriggerConfig(ctx context.Context, projectID uuid.UUID
 		}
 	}
 	if t == automationdom.TriggerCron {
-		if cfg.CronExpression != "" {
+		switch {
+		case cfg.Schedule != nil && cfg.CronExpression != "":
+			// One schedule, one source of truth: a node that kept both would
+			// fire on whichever the engine happened to prefer, which is
+			// exactly the kind of ambiguity the builder is meant to remove.
+			return fmt.Errorf("%w: cron accepts either a schedule or a cron_expression, not both", automationdom.ErrNodeConfigInvalid)
+		case cfg.Schedule != nil:
+			if err := cfg.Schedule.Validate(); err != nil {
+				return fmt.Errorf("%w: %v", automationdom.ErrNodeConfigInvalid, err)
+			}
+		case cfg.CronExpression != "":
 			if _, err := cron.ParseStandard(cfg.CronExpression); err != nil {
 				return fmt.Errorf("%w: invalid cron_expression: %v", automationdom.ErrNodeConfigInvalid, err)
 			}
-		} else if strict {
-			return fmt.Errorf("%w: cron requires a cron_expression", automationdom.ErrNodeConfigInvalid)
+		case strict:
+			return fmt.Errorf("%w: cron requires a schedule or a cron_expression", automationdom.ErrNodeConfigInvalid)
 		}
 		// TargetTaskID is optional — see the predecessor_done branch above.
 	}
@@ -934,15 +956,6 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 		}
 		return automationdom.ErrNodeInvalidType
 	}
-	if s.blocks != nil {
-		enabled, err := s.blocks.Enabled(ctx, string(t))
-		if err != nil {
-			return err
-		}
-		if !enabled {
-			return fmt.Errorf("%w: %s", automationdom.ErrBlockDisabled, t)
-		}
-	}
 	var cfg automationdom.ActionConfig
 	if len(raw) > 0 {
 		if err := json.Unmarshal(raw, &cfg); err != nil {
@@ -1007,10 +1020,21 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 	case automationdom.ActionCompleteSprint:
 		// MoveToSprintID is optional (nil = move to backlog, mirroring
 		// sprintdom.CompleteSprintInput) — nothing to require.
-	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm:
-		// Both blocks need the form they work on; whether that form exists,
-		// is published and lives in this project is checked when the block
-		// runs (the docauto service owns that lookup).
+	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm,
+		automationdom.ActionDocautoVerifyDocument:
+		// The parse and fill blocks need the form they work on. The
+		// verification block reads it from the document it checks, so a
+		// pinned form is optional there.
+		if cfg.Docauto != nil {
+			switch cfg.Docauto.Strategy {
+			case "", "auto", "rules", "llm":
+			default:
+				return fmt.Errorf("%w: unknown docauto extraction strategy %q", automationdom.ErrNodeConfigInvalid, cfg.Docauto.Strategy)
+			}
+		}
+		if t == automationdom.ActionDocautoVerifyDocument {
+			return nil
+		}
 		if cfg.Docauto == nil || cfg.Docauto.FormID == nil {
 			if strict {
 				return fmt.Errorf("%w: %s requires a form", automationdom.ErrNodeConfigInvalid, t)

@@ -16,7 +16,8 @@
 				"dangerZone": "Zona de peligro",
 				"plugins": "Plugins",
 				"export": "Exportar",
-				"protocols": "Actas de reunión"
+				"protocols": "Actas de reunión",
+				"documents": "Documentos"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1710,6 +1711,114 @@
 				"inProgress": "Exportando…"
 			}
 		},
+		"docauto": {
+			"title": "Formularios de documentos",
+			"description": "La plantilla del documento y los campos que el bloque «Analizar escaneo en un formulario» extrae del escaneo y que el bloque «Rellenar documento según el formulario» vuelve a escribir. Las automatizaciones solo trabajan con la versión publicada del formulario.",
+			"newForm": "Nuevo formulario",
+			"editForm": "Abrir formulario",
+			"noPermission": {
+				"title": "Sin permiso para los formularios de documentos",
+				"description": "Los formularios pertenecen a las automatizaciones: pide a un administrador del proyecto el permiso para modificarlas."
+			},
+			"empty": {
+				"title": "Todavía no hay formularios",
+				"description": "Crea un formulario a partir de una plantilla: sube un docx o xlsx, describe los campos, las máscaras y las reglas y publícalo; aparecerá en los bloques de automatización.",
+				"createForm": "Crear formulario"
+			},
+			"table": {
+				"name": "Nombre",
+				"format": "Formato",
+				"fields": "Campos",
+				"fieldCount": "{{count}}",
+				"status": "Estado"
+			},
+			"status": {
+				"draft": "Borrador",
+				"published": "Publicado"
+			},
+			"editor": {
+				"createTitle": "Nuevo formulario de documento",
+				"editTitle": "Formulario de documento",
+				"description": "Plantilla, campos y reglas de validación. Los bloques de automatización usan la versión publicada.",
+				"nameLabel": "Nombre",
+				"namePlaceholder": "Por ejemplo: Acta de entrega y recepción",
+				"descriptionLabel": "Descripción",
+				"optional": "(opcional)",
+				"descriptionPlaceholder": "Para qué sirve este formulario",
+				"formatLabel": "Formato de salida",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Se rellena con la plantilla de Word subida: los valores de los campos ocupan el lugar de los marcadores.",
+					"xlsx": "Se rellena con la plantilla de Excel subida: los valores de los campos ocupan las celdas con marcadores.",
+					"json": "No se necesita plantilla: los valores se guardan en JSON por las claves de los campos."
+				},
+				"templateLabel": "Plantilla del documento",
+				"templateChoose": "Elegir archivo",
+				"templateReplace": "Sustituir la plantilla",
+				"templateCurrent": "Plantilla cargada",
+				"templateHint": "Archivo docx o xlsx en el que los valores se sustituyen por marcadores.",
+				"placeholdersHint": "En la plantilla, cada valor debe estar en el lugar de un marcador {{token}} (o uno propio si el campo lo define). Al publicar se verá qué marcadores faltan en la plantilla.",
+				"fieldsLabel": "Campos",
+				"fieldsHint": "La clave es el nombre del valor en la plantilla y en el JSON. La etiqueta y la pista ayudan al modelo cuando no hay otra opción.",
+				"addField": "Añadir campo",
+				"fieldKey": "clave",
+				"fieldLabel": "Etiqueta",
+				"fieldRequired": "obligatorio",
+				"fieldTypes": {
+					"text": "texto",
+					"number": "número",
+					"date": "fecha",
+					"bool": "sí/no"
+				},
+				"removeField": "Eliminar campo",
+				"fieldMaskPlaceholder": "máscara: @ ### @@ ###",
+				"fieldMaskHint": "Máscara del formato del valor",
+				"fieldSearchPlaceholder": "expresión regular de búsqueda",
+				"fieldHintPlaceholder": "pista para la IA",
+				"maskHint": "La máscara define el formato: # — dígito, @ — letra rusa, & — letra latina, lo demás tal cual. «@ ### @@ ###» encuentra A111AA777 y lo escribe como «A 111 AA 777». Un campo con máscara o expresión se rellena sin IA.",
+				"rulesLabel": "Reglas de validación",
+				"rulesHint": "Qué debe cumplirse en el documento analizado. Una regla bloqueante detiene el rellenado hasta que se corrija.",
+				"addRule": "Añadir regla",
+				"removeRule": "Eliminar regla",
+				"ruleField": "campo",
+				"ruleKinds": {
+					"required": "obligatorio",
+					"regex": "por expresión regular",
+					"range": "en el rango",
+					"date": "fecha",
+					"equals_field": "igual a otro campo",
+					"in": "uno de los valores",
+					"sum": "suma de campos",
+					"llm": "validación por IA"
+				},
+				"rulePattern": "expresión regular",
+				"ruleMin": "mínimo",
+				"ruleMax": "máximo",
+				"ruleOther": "otros campos separados por comas",
+				"ruleValues": "valores admitidos separados por comas",
+				"rulePrompt": "qué debe comprobar la IA",
+				"ruleMessage": "mensaje en caso de incumplimiento",
+				"ruleSeverity": {
+					"blocking": "bloqueante",
+					"warning": "advertencia"
+				},
+				"published": {
+					"body": "La versión {{version}} está publicada: los bloques de automatización ya la usan.",
+					"missing": "En la plantilla faltan marcadores: {{tokens}}. Estos valores no aparecerán en el documento."
+				},
+				"error": "No se pudo guardar el formulario. Revisa los campos y las reglas.",
+				"publishError": "No se pudo publicar el formulario.",
+				"createHint": "Primero guarda el borrador y luego publícalo.",
+				"publishHint": "Los cambios del borrador llegarán a las automatizaciones solo después de publicar.",
+				"cancel": "Cerrar",
+				"save": "Guardar borrador",
+				"publish": "Publicar"
+			}
+		},
 		"protocolTemplates": {
 			"title": "Actas de reunión",
 			"description": "El acta se redacta a partir de la transcripción siguiendo una plantilla: una instrucción para el modelo y las secciones que debe contener.",
@@ -2871,7 +2980,7 @@
 			"tag_added": "Etiqueta añadida",
 			"due_date_reached": "Fecha límite alcanzada",
 			"predecessor_done": "Predecesora(s) terminada(s)",
-			"cron": "Programación cron",
+			"cron": "Programación",
 			"api_trigger": "Webhook",
 			"sprint_created": "Sprint creado",
 			"sprint_started": "Sprint iniciado",
@@ -2895,7 +3004,8 @@
 			"add_comment": "Añadir comentario",
 			"notify": "Enviar notificación",
 			"docauto_parse_scan": "Analizar escaneo en un formulario",
-			"docauto_fill_form": "Rellenar documento según el formulario"
+			"docauto_fill_form": "Rellenar documento según el formulario",
+			"docauto_verify_document": "Verificar el documento rellenado"
 		},
 		"nodeConfig": {
 			"save": "Guardar",
@@ -3109,9 +3219,23 @@
 				"opsLabel": "Cómo aplicar este campo",
 				"docautoParseHint": "Toma el escaneo más reciente de la tarea, extrae los campos del formulario y los verifica. Los valores dudosos o ausentes se marcan para revisión.",
 				"docautoFillHint": "Rellena la plantilla de Word/Excel del formulario (o genera un JSON) con los valores analizados y adjunta el resultado a la tarea. No rellena mientras haya incidencias bloqueantes sin aprobar.",
+				"docautoVerifyHint": "Compara el documento rellenado con el formulario y con el texto reconocido del escaneo: los valores que faltan en el escaneo o en el archivo van al protocolo de discrepancias adjunto a la tarea.",
+				"docautoAnyForm": "Cualquier formulario — según el documento",
 				"docautoFormLabel": "Formulario",
 				"docautoFormPlaceholder": "Selecciona un formulario",
 				"docautoNoForms": "Aún no hay formularios publicados. Crea y publica uno primero.",
+				"docautoManageForms": "Configurar formularios de documentos",
+				"docautoStrategyLabel": "Extracción",
+				"docautoStrategy": {
+					"auto": "Primero máscaras y reglas, IA para el resto",
+					"rules": "Solo máscaras y reglas",
+					"llm": "Solo IA"
+				},
+				"docautoStrategyHint": {
+					"auto": "Los campos con máscara o expresión se rellenan sin IA; al modelo solo se le piden los que quedan, y si no queda ninguno, no se le llama.",
+					"rules": "La IA no se llama. Los campos sin rellenar quedan vacíos y aparecen en las incidencias.",
+					"llm": "El modelo analiza todos los campos, incluso cuando la máscara bastaría."
+				},
 				"docautoFormLoading": "Cargando formularios…",
 				"docautoFormMeta": "{{format}} · {{count}} campos"
 			},
@@ -3146,7 +3270,6 @@
 				"elseShort": "Si no",
 				"pluginConditionMatched": "Coincide",
 				"branchFallback": "Rama {{n}}",
-				"cronSchedule": "Se ejecuta {{expression}}",
 				"webhookReady": "Webhook configurado",
 				"callApiSummary": "{{method}} {{host}}",
 				"jevNoulTrue": "Sí",
@@ -3154,7 +3277,8 @@
 				"waitMinutes": "Esperar {{minutes}} min",
 				"createTaskSummary": "Crear: {{title}}",
 				"commentSummary": "Comentario: {{text}}",
-				"notifySummary": "Notificar: {{message}}"
+				"notifySummary": "Notificar: {{message}}",
+				"cronScheduleUtc": "Se ejecuta {{expression}} (UTC)"
 			},
 			"jev": {
 				"answerTypeLabel": "Tipo de respuesta",
@@ -3181,7 +3305,49 @@
 				"trueThresholdLabel": "Umbral de “verdadero”",
 				"thresholdHint": "Por debajo de esto, el flujo de trabajo sigue la rama Else en lugar de confiar en la respuesta."
 			},
-			"noConfigNeeded": "Este nodo no necesita configuración: hace su trabajo en cuanto la automatización llega a él."
+			"noConfigNeeded": "Este nodo no necesita configuración: hace su trabajo en cuanto la automatización llega a él.",
+			"schedule": {
+				"modeBuilder": "Programación",
+				"modeAdvanced": "Cron avanzado",
+				"daysLabel": "Días",
+				"presetEveryDay": "Todos los días",
+				"presetWeekdays": "Días laborables",
+				"presetWeekends": "Fines de semana",
+				"presetCustom": "Días personalizados",
+				"windowLabel": "Franja horaria",
+				"fromLabel": "desde",
+				"toLabel": "hasta",
+				"intervalLabel": "Frecuencia",
+				"intervalEvery": "cada {{minutes}} min",
+				"intervalCustom": "Personalizado…",
+				"timezoneLabel": "Zona horaria",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, cada {{interval}} min",
+				"nextFires": "Próximas: {{times}}",
+				"legacyNotice": "Este nodo se creó con una expresión cron y se ejecuta en UTC.",
+				"convertToBuilder": "Convertir al editor",
+				"summary_one": "{{days}}, {{from}}–{{to}}, cada {{interval}} min — unas {{count}} ejecución al día",
+				"summary_few": "{{days}}, {{from}}–{{to}}, cada {{interval}} min — unas {{count}} ejecuciones al día",
+				"summary_other": "{{days}}, {{from}}–{{to}}, cada {{interval}} min — unas {{count}} ejecuciones al día",
+				"summary_many": "{{days}}, {{from}}–{{to}}, cada {{interval}} min — unas {{count}} ejecuciones al día",
+				"dayShort": {
+					"mon": "Lun",
+					"tue": "Mar",
+					"wed": "Mié",
+					"thu": "Jue",
+					"fri": "Vie",
+					"sat": "Sáb",
+					"sun": "Dom"
+				},
+				"error": {
+					"noDays": "Elige al menos un día.",
+					"badTime": "Introduce la hora como HH:MM.",
+					"windowOrder": "El fin de la franja debe ser posterior al inicio.",
+					"intervalTooSmall": "El paso mínimo es {{min}} min.",
+					"intervalBeyondWindow": "El paso debe caber en la franja horaria.",
+					"unknownTimezone": "Zona horaria desconocida: elige una de la lista.",
+					"invalid": "Esta programación no es válida."
+				}
+			}
 		},
 		"runHistory": {
 			"title": "Historial de ejecuciones",

@@ -151,12 +151,14 @@ func (h *DocautoHandler) PublishForm(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	version, err := h.svc.PublishForm(r.Context(), projectID, formID, actorID)
+	version, missing, err := h.svc.PublishForm(r.Context(), projectID, formID, actorID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, dto.DocautoFormVersionFromEntity(version))
+	resp := dto.DocautoFormVersionFromEntity(version)
+	resp.MissingTemplateTokens = missing
+	presenter.Created(w, r, resp)
 }
 
 // --- documents -------------------------------------------------------------
@@ -254,6 +256,34 @@ func (h *DocautoHandler) FillDocument(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc, err := h.svc.FillDocument(r.Context(), projectID, documentID, actorID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoDocumentFromEntity(doc))
+}
+
+// VerifyDocument handles POST /projects/{projectId}/docauto/documents/{documentId}/verify.
+//
+// It is the review screen's "check" button: the filled file is compared with
+// the values the form holds and with the scan the document was parsed from,
+// and a протокол разногласий is attached to the task when something disagrees.
+func (h *DocautoHandler) VerifyDocument(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	documentID, err := parseDocautoID(r, "documentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	actorID, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+	doc, err := h.svc.VerifyDocument(r.Context(), projectID, documentID, actorID)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

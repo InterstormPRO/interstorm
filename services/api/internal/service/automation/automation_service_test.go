@@ -404,6 +404,49 @@ func TestValidateTriggerConfig_Cron_ValidExpressionPassesNonStrict(t *testing.T)
 	}
 }
 
+func TestValidateTriggerConfig_Cron_ScheduleFormPassesStrict(t *testing.T) {
+	svc := &Service{}
+	// The builder's own shape: weekdays 09:00–19:00 every 45 minutes in
+	// Moscow time, no cron expression and no target task.
+	cfg, _ := json.Marshal(automationdom.TriggerConfig{Schedule: &automationdom.CronSchedule{
+		Days:            []int{1, 2, 3, 4, 5},
+		TimeFrom:        "09:00",
+		TimeTo:          "19:00",
+		IntervalMinutes: 45,
+		Timezone:        "Europe/Moscow",
+	}})
+	if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerCron, cfg, true); err != nil {
+		t.Fatalf("expected a well-formed schedule to pass strict validation, got %v", err)
+	}
+}
+
+func TestValidateTriggerConfig_Cron_ScheduleAndExpressionRejectedTogether(t *testing.T) {
+	svc := &Service{}
+	cfg, _ := json.Marshal(automationdom.TriggerConfig{
+		CronExpression: "*/15 * * * *",
+		Schedule: &automationdom.CronSchedule{
+			Days: []int{1}, TimeFrom: "09:00", TimeTo: "19:00", IntervalMinutes: 45,
+		},
+	})
+	if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerCron, cfg, true); err == nil {
+		t.Fatal("expected a node carrying both a schedule and a cron_expression to be rejected")
+	}
+}
+
+func TestValidateTriggerConfig_Cron_InvalidScheduleRejectedInBothModes(t *testing.T) {
+	svc := &Service{}
+	// An interval that cannot fit its window would silently produce a single
+	// fire per day; both modes must refuse it, like an unparsable expression.
+	cfg, _ := json.Marshal(automationdom.TriggerConfig{Schedule: &automationdom.CronSchedule{
+		Days: []int{1}, TimeFrom: "09:00", TimeTo: "09:30", IntervalMinutes: 45,
+	}})
+	for _, strict := range []bool{true, false} {
+		if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerCron, cfg, strict); err == nil {
+			t.Fatalf("expected the invalid schedule to be rejected (strict=%v)", strict)
+		}
+	}
+}
+
 func TestValidateTriggerConfig_APITrigger_TargetTaskIDOptionalInBothModes(t *testing.T) {
 	svc := &Service{}
 	if err := svc.validateTriggerConfig(context.TODO(), uuid.Nil, automationdom.TriggerAPITrigger, json.RawMessage(`{}`), true); err != nil {
@@ -906,6 +949,18 @@ func TestValidateActionConfig_NewActionsAndFieldModes(t *testing.T) {
 
 	ok(automationdom.ActionCreateTask, `{"create":{"title":"t","link":"relates_to"}}`, true)
 	bad(automationdom.ActionCreateTask, `{"create":{"title":"t","link":"x"}}`, false)
+
+	// The parse and fill blocks pin the form they work on; the verification
+	// block resolves it from the document, so it saves without one.
+	const formID = "3f2a6c4e-8b1d-4c5a-9e7f-1234567890ab"
+	ok(automationdom.ActionDocautoParseScan, `{"docauto":{"form_id":"`+formID+`","strategy":"rules"}}`, true)
+	bad(automationdom.ActionDocautoParseScan, `{}`, true)
+	bad(automationdom.ActionDocautoParseScan, `{"docauto":{"strategy":"magic"}}`, true)
+	ok(automationdom.ActionDocautoFillForm, `{"docauto":{"form_id":"`+formID+`"}}`, true)
+	bad(automationdom.ActionDocautoFillForm, `{}`, true)
+	ok(automationdom.ActionDocautoVerifyDocument, `{}`, true)
+	ok(automationdom.ActionDocautoVerifyDocument, `{"docauto":{"form_id":"`+formID+`"}}`, true)
+	bad(automationdom.ActionDocautoVerifyDocument, `{"docauto":{"strategy":"magic"}}`, true)
 }
 
 func TestValidateTriggerConfig_FieldChanged(t *testing.T) {

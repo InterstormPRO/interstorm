@@ -45,20 +45,26 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 	if err != nil {
 		return nil, err
 	}
-	extraction, err := s.extract(ctx, version, ocr.Text)
+	extraction, err := s.extractFields(ctx, version, ocr.Text, in.Strategy)
 	if err != nil {
 		return nil, err
 	}
+	values, maskIssues := normalizeValues(version.Fields, extraction.Values)
+	issues := append(maskIssues, Evaluate(version.Fields, version.Rules, values, extraction.Confidence)...)
+	sortIssues(issues)
 	doc := &docautodom.Document{
 		ProjectID:     in.ProjectID,
 		FormVersionID: version.ID,
 		TaskID:        &in.TaskID,
 		SourceFileID:  &attachment.FileID,
-		Values:        extraction.Values,
-		Confidence:    extraction.Confidence,
-		Evidence:      extraction.Evidence,
-		Issues:        Evaluate(version.Fields, version.Rules, extraction.Values, extraction.Confidence),
-		Status:        docautodom.DocumentParsed,
+		// The recognised text is what the verification block later compares
+		// each value against; keeping it here means the scan is read once.
+		SourceText: ocr.Text,
+		Values:     values,
+		Confidence: extraction.Confidence,
+		Evidence:   extraction.Evidence,
+		Issues:     issues,
+		Status:     docautodom.DocumentParsed,
 	}
 	if doc.HasBlockingIssues() {
 		doc.Status = docautodom.DocumentReviewRequired
@@ -179,6 +185,69 @@ func (s *Service) extract(ctx context.Context, version *docautodom.FormVersion, 
 		return Extraction{}, docautodom.ErrProviderNotConfigured
 	}
 	return s.extractor.Extract(ctx, version, text)
+}
+
+// extractFields fills the version's fields with the configured strategy. With
+// the default auto strategy every field carrying a mask or a search pattern is
+// resolved from the recognised text first, and the model is asked only about
+// the fields that are still empty — a form whose fields are all covered by
+// patterns never calls a model. rules never calls one (the unresolved fields
+// stay empty for the required rules to report), llm skips the deterministic
+// pass.
+func (s *Service) extractFields(ctx context.Context, version *docautodom.FormVersion, text string, strategy docautodom.ExtractionStrategy) (Extraction, error) {
+	mode := strategy.EffectiveStrategy()
+	if !docautodom.ValidExtractionStrategies[mode] {
+		return Extraction{}, fmt.Errorf("%w: unknown extraction strategy %q", docautodom.ErrInvalidInput, mode)
+	}
+	out := Extraction{
+		Values:     make(map[string]string, len(version.Fields)),
+		Confidence: make(map[string]float64, len(version.Fields)),
+		Evidence:   make(map[string]string, len(version.Fields)),
+	}
+	var pending []docautodom.Field
+	if mode == docautodom.StrategyLLM {
+		pending = version.Fields
+	} else {
+		hits := extractByRules(version.Fields, text)
+		for _, f := range version.Fields {
+			hit, ok := hits[f.Key]
+			if !ok {
+				continue
+			}
+			out.Values[f.Key] = hit.Value
+			out.Confidence[f.Key] = 1
+			if hit.Evidence != "" {
+				out.Evidence[f.Key] = hit.Evidence
+			}
+		}
+		pending = missingFields(version.Fields, hits)
+	}
+	if len(pending) == 0 {
+		return out, nil
+	}
+	if mode == docautodom.StrategyRules {
+		for _, f := range pending {
+			out.Values[f.Key] = ""
+			out.Confidence[f.Key] = -1
+		}
+		return out, nil
+	}
+	subset := *version
+	subset.Fields = pending
+	llm, err := s.extract(ctx, &subset, text)
+	if err != nil {
+		return Extraction{}, err
+	}
+	for key, value := range llm.Values {
+		out.Values[key] = value
+	}
+	for key, confidence := range llm.Confidence {
+		out.Confidence[key] = confidence
+	}
+	for key, evidence := range llm.Evidence {
+		out.Evidence[key] = evidence
+	}
+	return out, nil
 }
 
 // reviewSummary is the JSON attached to a task when a scan needs a human.
@@ -387,7 +456,13 @@ func (s *Service) UpdateDocumentValues(ctx context.Context, projectID, documentI
 		doc.Values[key] = strings.TrimSpace(value)
 		delete(doc.Confidence, key)
 	}
-	doc.Issues = Evaluate(version.Fields, version.Rules, doc.Values, doc.Confidence)
+	// A mask formats what the reviewer typed as well as what the model read,
+	// so "а111аа777" saved from the review screen still reaches the template
+	// as "А 111 АА 777".
+	normalized, maskIssues := normalizeValues(version.Fields, doc.Values)
+	doc.Values = normalized
+	doc.Issues = append(maskIssues, Evaluate(version.Fields, version.Rules, doc.Values, doc.Confidence)...)
+	sortIssues(doc.Issues)
 	doc.Status = docautodom.DocumentParsed
 	if doc.HasBlockingIssues() {
 		doc.Status = docautodom.DocumentReviewRequired

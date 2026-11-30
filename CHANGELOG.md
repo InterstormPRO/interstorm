@@ -27,6 +27,24 @@ the released version with its date.
 
 ### Added
 
+- **The cron trigger is now a schedule builder, in the node's own time zone.**
+  The trigger formerly called "Cron" reads "Schedule" and opens on a form
+  instead of a bare expression: day chips with every-day / weekdays / weekends
+  presets, a time window (`09:00`–`19:00`), a frequency (`every 45 min`, or any
+  step from 5 minutes to a day that fits the window) and a time-zone selector
+  defaulting to the viewer's own zone. Fires start at the window's beginning and
+  never land later than its end, so "every weekday 09:00–19:00 every 45 min" is
+  9:00, 9:45 … 18:45 — 14 runs a day — and the panel shows that count plus the
+  next fires. The config is stored structurally in `automation_nodes.config` as
+  `{days, time_from, time_to, interval_minutes, timezone}` (ISO weekdays, IANA
+  zone), which surfaces as `schedule` on the node config for the MCP tools too.
+  Existing nodes keep their 5-field `cron_expression`, still evaluated in UTC,
+  open on an "Advanced cron" tab and can be converted to the builder in one
+  click (prefilled in UTC); the two shapes are mutually exclusive and the API
+  rejects a node that carries both. The scheduler's missed-run catch-up works
+  the same for both. `services/api` now embeds `time/tzdata`, so zone names
+  resolve in the slim runtime image.
+
 - **Projects manage their own knowledge bases, databases and 1C connectors.** A
   new **Data** section in the project settings (`/projects/{id}/settings#data`)
   lists the workspace-wide rows read-only, marked "Shared", and lets anyone with
@@ -56,20 +74,49 @@ the released version with its date.
   `json`. Forms are project-scoped: draft fields with native hints, validation
   rules (required, regex, range, date, equals_field, in, sum; `llm` rules are
   recorded and reported as skipped, never silently passed), a template, and
-  immutable published versions the blocks pin. Reviewing does not re-run the
+  immutable published versions the blocks pin. A field may also carry a mask and
+  a loose search pattern, so a value the mask can resolve never reaches the
+  model: `#` is a digit, `@` a Russian letter, `&` a Latin one, everything else
+  is literal, and `@ ### @@ ###` finds `А111АА777` yet stores `А 111 АА 777`.
+  The parse block's **Extraction** setting picks `auto` (masks and rules first,
+  the model asked only for the fields still missing — and never when none are),
+  `rules` (no model call at all) or `llm`. Forms are authored in **Project
+  settings → Documents** (`/projects/{id}/settings#documents`) with a native,
+  template-first editor for the field list, masks, rules and the uploaded
+  template; publishing reports which template placeholders are missing, and the
+  parse block links straight to that tab instead of failing on an empty picker.
+  Reviewing does not re-run the
   automation: correct values, approve (an override needs a written reason and
   is recorded with who and when), then fill. Routes live under
   `/projects/:projectId/docauto`, gated by the automation keys; providers come
   from `DOCAUTO_*` variables, and until they are set the blocks report
   “provider not configured” instead of guessing.
+- **A third document block checks the filled file and issues a protocol of
+  disagreements.** *Verify filled document* (`docauto_verify_document`) is the
+  escalation step after *Fill document form*: for every field of the form it
+  requires the value to appear both in the recognised scan text — stored once
+  at parse time in a new `source_text` column, so a check never pays for OCR
+  again — and in the rendered file, catches an unsubstituted `{{token}}` and a
+  required field left empty, and folds whitespace, case and Latin/Cyrillic
+  lookalikes so `А111АА777` matches `А 111 АА 777`. A clean document returns to
+  `filled`; disagreements move it to the new `disputed` status with
+  `verified_at` set, and the check always attaches `docauto-verification.json`
+  while a disputed one also gets a generated
+  `docauto-disagreements.docx` — a «Протокол разногласий» table of field, form
+  value and problem. The block never fails a run, needs no `form_id` (it
+  resolves the form from the document; the picker offers “any form”), is
+  exposed as `POST …/documents/:documentId/verify`, also returns the
+  disagreements on the document response so a review screen can highlight
+  them, and joins the superadmin block registry as the thirteenth action.
 - **Superadmins choose which automation blocks exist.** A new **Admin →
-  Settings → Automation blocks** page lists every built-in action block with an
-  on/off switch (`automation_block_settings`, a missing row means enabled). It
-  is gated by `settings.blocks:write`, which SUPER_ADMIN holds and ADMIN does
-  not, and served by `GET`/`PUT /admin/automation-blocks`. Switching a block
-  off stops new and edited nodes of that type with `AUTOMATION_BLOCK_DISABLED`,
-  while automations already built keep running; plugin-contributed actions stay
-  under the plugin's own switch.
+  Settings → Automation blocks** page lists every built-in block — triggers,
+  conditions and actions — in three groups that mirror the builder's palette,
+  each with an on/off switch (`automation_block_settings`, a missing row means
+  enabled). It is gated by `settings.blocks:write`, which SUPER_ADMIN holds and
+  ADMIN does not, and served by `GET`/`PUT /admin/automation-blocks`. Switching
+  a block off stops new and edited nodes of that type — of any kind — with
+  `AUTOMATION_BLOCK_DISABLED`, while automations already built keep running;
+  plugin-contributed actions stay under the plugin's own switch.
 - **Agents can generate and deliver pictures.** A workspace-wide image provider
   (**Admin → Settings → Image generation**) holds an OpenAI-compatible
   `/images/generations` endpoint — base URL, model, default size and a

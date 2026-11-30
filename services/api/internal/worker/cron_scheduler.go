@@ -17,6 +17,11 @@ import (
 const (
 	cronSchedulerLeaderKey = "automation:cron_scheduler:leader"
 	cronSchedulerInterval  = time.Minute
+	// maxCollapseSteps bounds the "walk forward to the most recent missed
+	// occurrence" loop. A structured schedule already stops at its own horizon
+	// (see CronSchedule.Next); this cap exists so a legacy expression that
+	// somehow fails to advance can never spin the tick forever.
+	maxCollapseSteps = 10_000
 )
 
 // CronScheduler periodically polls for cron trigger nodes whose schedule has
@@ -128,12 +133,12 @@ func (s *CronScheduler) tick(ctx context.Context) {
 	now := time.Now().UTC()
 	for _, cand := range candidates {
 		var cfg automationdom.TriggerConfig
-		if err := json.Unmarshal(cand.Node.Config, &cfg); err != nil || cfg.CronExpression == "" {
+		if err := json.Unmarshal(cand.Node.Config, &cfg); err != nil {
 			continue // misconfigured node — same defensive skip as predecessor_done
 		}
-		schedule, err := cron.ParseStandard(cfg.CronExpression)
+		nextFire, err := fireFunc(&cfg)
 		if err != nil {
-			s.log.Warn("cron scheduler: invalid cron expression", "node_id", cand.Node.ID, "err", err)
+			s.log.Warn("cron scheduler: unusable schedule", "node_id", cand.Node.ID, "err", err)
 			continue
 		}
 
@@ -141,17 +146,17 @@ func (s *CronScheduler) tick(ctx context.Context) {
 		if cand.LastFiredAt != nil {
 			anchor = *cand.LastFiredAt
 		}
-		next := schedule.Next(anchor)
-		if next.After(now) {
+		next, ok := nextFire(anchor)
+		if !ok || next.After(now) {
 			continue // not due yet
 		}
 		// Collapse a burst of missed occurrences (e.g. the scheduler was
 		// down for an hour on a 5-minute cron) into ONE fire instead of one
 		// per missed tick — walk forward on the schedule's own grid until
 		// reaching the most recent occurrence that's still <= now.
-		for {
-			following := schedule.Next(next)
-			if following.After(now) {
+		for steps := 0; steps < maxCollapseSteps; steps++ {
+			following, followingOK := nextFire(next)
+			if !followingOK || !following.After(next) || following.After(now) {
 				break
 			}
 			next = following
@@ -187,4 +192,29 @@ func (s *CronScheduler) tick(ctx context.Context) {
 			s.log.Error("cron scheduler: run failed", "node_id", cand.Node.ID, "err", err)
 		}
 	}
+}
+
+// fireFunc returns the node's "next fire strictly after t" function for
+// whichever schedule form the node carries: the structured builder schedule
+// (weekdays + window + step + timezone) or a legacy 5-field cron expression,
+// which is always UTC. An error means the node has no usable schedule at all
+// and must be skipped this tick — never treated as due.
+func fireFunc(cfg *automationdom.TriggerConfig) (func(time.Time) (time.Time, bool), error) {
+	if cfg.Schedule != nil {
+		return cfg.Schedule.Next, nil
+	}
+	if cfg.CronExpression == "" {
+		return nil, errors.New("cron trigger has neither a schedule nor a cron_expression")
+	}
+	parsed, err := cron.ParseStandard(cfg.CronExpression)
+	if err != nil {
+		return nil, err
+	}
+	return func(after time.Time) (time.Time, bool) {
+		next := parsed.Next(after)
+		if next.IsZero() {
+			return time.Time{}, false
+		}
+		return next, true
+	}, nil
 }

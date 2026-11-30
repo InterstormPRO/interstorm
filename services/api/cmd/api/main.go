@@ -11,6 +11,10 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	// Embed the IANA timezone database: cron schedules are evaluated in the
+	// timezone their node config names (see automation.CronSchedule), and a
+	// slim runtime image has no /usr/share/zoneinfo to load it from.
+	_ "time/tzdata"
 
 	"github.com/Paca-AI/api/internal/bootstrap"
 	"github.com/Paca-AI/api/internal/config"

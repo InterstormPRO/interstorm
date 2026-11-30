@@ -60,13 +60,20 @@ func Evaluate(fields []docautodom.Field, rules []docautodom.Rule, values map[str
 		}
 	}
 
+	sortIssues(issues)
+	return issues
+}
+
+// sortIssues orders issues by field and code so the review list does not jump
+// between runs. Mask issues are merged with the rule issues by the pipeline,
+// which is why the ordering lives in its own function.
+func sortIssues(issues []docautodom.Issue) {
 	sort.SliceStable(issues, func(i, j int) bool {
 		if issues[i].Field != issues[j].Field {
 			return issues[i].Field < issues[j].Field
 		}
 		return issues[i].Code < issues[j].Code
 	})
-	return issues
 }
 
 // evalRule returns the issue a rule produces, or false when it passes (or

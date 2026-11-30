@@ -4,7 +4,16 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { ChevronDown, Copy, Plus, Search, Trash2, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+	ChevronDown,
+	Copy,
+	ExternalLink,
+	Plus,
+	Search,
+	Trash2,
+	X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sandboxUnavailableHintKey } from "@/components/projects/agents/code-interpreter";
@@ -60,6 +69,8 @@ import {
 	type ConditionOperator,
 	DEFAULT_JEV_CONFIDENCE_THRESHOLD,
 	DEFAULT_JEV_NOUL_THRESHOLD,
+	DOCAUTO_STRATEGIES,
+	type DocautoExtractionStrategy,
 	DYNAMIC_FIELD_SOURCES,
 	type DynamicValue,
 	generateWebhookToken,
@@ -94,7 +105,14 @@ import type {
 	TaskStatus,
 	TaskType,
 } from "@/lib/project-api";
+import {
+	browserTimezone,
+	type CronSchedule,
+	defaultSchedule,
+	validateSchedule,
+} from "@/lib/schedule-next";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
+import { ScheduleBuilder } from "./automation-schedule-editor";
 
 interface AutomationNodeConfigPanelProps {
 	node: AutomationNode;
@@ -1119,6 +1137,17 @@ function TriggerConfigForm({
 	const [cronExpression, setCronExpression] = useState(
 		config.cron_expression ?? "",
 	);
+	// A node saved before the builder existed carries only a cron_expression:
+	// it opens in "Advanced" and keeps its UTC semantics — silently converting
+	// it to another zone would move every fire. A brand-new node, or one that
+	// already has a schedule, opens in the builder.
+	const [cronMode, setCronMode] = useState<"builder" | "advanced">(
+		config.cron_expression && !config.schedule ? "advanced" : "builder",
+	);
+	const [schedule, setSchedule] = useState<CronSchedule | null>(
+		config.schedule ??
+			(config.cron_expression ? null : defaultSchedule(browserTimezone())),
+	);
 	// predecessor_done's watched tasks are added through TargetTaskPicker (a
 	// searched, paged list); only the already-watched ones are loaded, by id,
 	// to label their badges.
@@ -1350,24 +1379,86 @@ function TriggerConfigForm({
 	}
 
 	if (type === "cron") {
+		const isBuilder = cronMode === "builder";
+		// In the builder a schedule always exists: a new node starts from the
+		// defaults and switching modes fills it in lazily.
+		const builderValue =
+			schedule ?? defaultSchedule(config.schedule?.timezone ?? "UTC");
+		const scheduleError = isBuilder ? validateSchedule(builderValue) : null;
+		const legacyNode = Boolean(config.cron_expression) && !config.schedule;
 		return (
 			<div className="space-y-3">
-				<div className="space-y-1.5">
-					<Label>
-						{t("automation.nodeConfig.trigger.cronExpressionLabel")}
-					</Label>
-					<Input
-						value={cronExpression}
-						onChange={(e) => setCronExpression(e.target.value)}
-						placeholder={t(
-							"automation.nodeConfig.trigger.cronExpressionPlaceholder",
-						)}
+				<div className="flex items-center gap-1 rounded-lg border p-1">
+					<Button
+						type="button"
+						size="sm"
+						variant={isBuilder ? "secondary" : "ghost"}
+						className="flex-1"
+						onClick={() => {
+							setCronMode("builder");
+							if (!schedule) setSchedule(builderValue);
+						}}
+					>
+						{t("automation.nodeConfig.schedule.modeBuilder")}
+					</Button>
+					<Button
+						type="button"
+						size="sm"
+						variant={isBuilder ? "ghost" : "secondary"}
+						className="flex-1"
+						onClick={() => setCronMode("advanced")}
+					>
+						{t("automation.nodeConfig.schedule.modeAdvanced")}
+					</Button>
+				</div>
+
+				{isBuilder ? (
+					<ScheduleBuilder
+						value={builderValue}
+						onChange={setSchedule}
 						disabled={!canEdit}
 					/>
-					<p className="text-xs text-muted-foreground">
-						{t("automation.nodeConfig.trigger.cronExpressionHint")}
-					</p>
-				</div>
+				) : (
+					<div className="space-y-1.5">
+						<Label>
+							{t("automation.nodeConfig.trigger.cronExpressionLabel")}
+						</Label>
+						<Input
+							value={cronExpression}
+							onChange={(e) => setCronExpression(e.target.value)}
+							placeholder={t(
+								"automation.nodeConfig.trigger.cronExpressionPlaceholder",
+							)}
+							disabled={!canEdit}
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.trigger.cronExpressionHint")}
+						</p>
+						{legacyNode && (
+							<>
+								<p className="text-xs text-muted-foreground">
+									{t("automation.nodeConfig.schedule.legacyNotice")}
+								</p>
+								<Button
+									type="button"
+									size="sm"
+									variant="outline"
+									className="w-full"
+									disabled={!canEdit}
+									onClick={() => {
+										// The old expression is UTC, so the converted
+										// schedule starts in UTC too.
+										setSchedule(defaultSchedule("UTC"));
+										setCronMode("builder");
+									}}
+								>
+									{t("automation.nodeConfig.schedule.convertToBuilder")}
+								</Button>
+							</>
+						)}
+					</div>
+				)}
+
 				<div className="space-y-1.5">
 					<Label>{t("automation.nodeConfig.trigger.targetTaskLabel")}</Label>
 					<TargetTaskPicker
@@ -1383,12 +1474,21 @@ function TriggerConfigForm({
 				{canEdit && (
 					<SaveButton
 						saving={saving}
-						disabled={!cronExpression.trim()}
+						disabled={
+							isBuilder ? scheduleError !== null : !cronExpression.trim()
+						}
 						onClick={() =>
-							onSave({
-								cron_expression: cronExpression.trim(),
-								target_task_id: targetTaskId.trim() || undefined,
-							})
+							onSave(
+								isBuilder
+									? {
+											schedule: builderValue,
+											target_task_id: targetTaskId.trim() || undefined,
+										}
+									: {
+											cron_expression: cronExpression.trim(),
+											target_task_id: targetTaskId.trim() || undefined,
+										},
+							)
 						}
 					/>
 				)}
@@ -1693,6 +1793,11 @@ function DateConditionValue({
 
 // The target kinds that resolve to exactly one task (link_task's "link to").
 const SINGLE_TASK_TARGET_KINDS: TaskTargetKind[] = ["self", "parent", "other"];
+
+// ANY_DOCAUTO_FORM is the verification block's "no form pinned" select value.
+// A Select cannot hold an empty string as a real option, so the explicit
+// sentinel maps to "form_id omitted" on save.
+const ANY_DOCAUTO_FORM = "__any__";
 
 // TaskTargetSelector is the shared "applies to" picker for both a
 // condition leaf and an action — every action except call_api, and every
@@ -2689,9 +2794,16 @@ function ActionConfigForm({
 	const [docautoFormId, setDocautoFormId] = useState(
 		config.docauto?.form_id ?? "",
 	);
+	// How the parse block extracts values: masks and patterns first with the
+	// model for the rest (auto, the default), never the model, or always it.
+	const [docautoStrategy, setDocautoStrategy] =
+		useState<DocautoExtractionStrategy>(config.docauto?.strategy ?? "auto");
 	const docautoForms = useQuery({
 		...docautoFormsQueryOptions(projectId),
-		enabled: type === "docauto_parse_scan" || type === "docauto_fill_form",
+		enabled:
+			type === "docauto_parse_scan" ||
+			type === "docauto_fill_form" ||
+			type === "docauto_verify_document",
 	});
 
 	// update_task's fields, each independently enabled — an unset field is
@@ -3219,24 +3331,54 @@ function ActionConfigForm({
 		);
 	}
 
-	if (type === "docauto_parse_scan" || type === "docauto_fill_form") {
+	if (
+		type === "docauto_parse_scan" ||
+		type === "docauto_fill_form" ||
+		type === "docauto_verify_document"
+	) {
 		const isParse = type === "docauto_parse_scan";
+		// The verification block resolves the form from the document it
+		// checks, so picking one here only narrows it — hence the explicit
+		// "any form" choice.
+		const isVerify = type === "docauto_verify_document";
 		const published: DocautoForm[] = (docautoForms.data ?? []).filter(
 			(form) => form.status === "published",
 		);
 		const picked = published.find((form) => form.id === docautoFormId);
+		const hintKey = isParse
+			? "automation.nodeConfig.action.docautoParseHint"
+			: isVerify
+				? "automation.nodeConfig.action.docautoVerifyHint"
+				: "automation.nodeConfig.action.docautoFillHint";
+		const docautoPayload = isVerify
+			? { form_id: docautoFormId || undefined }
+			: {
+					form_id: docautoFormId,
+					...(isParse ? { strategy: docautoStrategy } : {}),
+					// A pinned version is preserved; re-pointing the block at
+					// another form drops it, since it names the other form's.
+					...(docautoFormId === config.docauto?.form_id &&
+					config.docauto?.version_id
+						? { version_id: config.docauto.version_id }
+						: {}),
+				};
 		return (
 			<div className="space-y-3">
-				<p className="text-xs text-muted-foreground">
-					{t(
-						isParse
-							? "automation.nodeConfig.action.docautoParseHint"
-							: "automation.nodeConfig.action.docautoFillHint",
-					)}
-				</p>
+				<p className="text-xs text-muted-foreground">{t(hintKey)}</p>
+				{/* A block with no form cannot be saved, and a form cannot be
+				    invented here — the editor lives in the project's settings. */}
+				<Link
+					to="/projects/$projectId/settings"
+					params={{ projectId }}
+					hash="documents"
+					className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline"
+				>
+					<ExternalLink className="size-3.5" />
+					{t("automation.nodeConfig.action.docautoManageForms")}
+				</Link>
 				<div className="space-y-1.5">
 					<Label>{t("automation.nodeConfig.action.docautoFormLabel")}</Label>
-					{published.length === 0 ? (
+					{published.length === 0 && !isVerify ? (
 						<p className="text-xs text-muted-foreground">
 							{docautoForms.isPending
 								? t("automation.nodeConfig.action.docautoFormLoading")
@@ -3244,17 +3386,30 @@ function ActionConfigForm({
 						</p>
 					) : (
 						<Select
-							value={docautoFormId}
-							onValueChange={(v) => setDocautoFormId(v ?? "")}
+							value={
+								isVerify ? docautoFormId || ANY_DOCAUTO_FORM : docautoFormId
+							}
+							onValueChange={(v) =>
+								setDocautoFormId(!v || v === ANY_DOCAUTO_FORM ? "" : v)
+							}
 							disabled={!canEdit}
 						>
 							<SelectTrigger className="w-full">
 								<SelectValue>
 									{picked?.name ??
-										t("automation.nodeConfig.action.docautoFormPlaceholder")}
+										(isVerify
+											? t("automation.nodeConfig.action.docautoAnyForm")
+											: t(
+													"automation.nodeConfig.action.docautoFormPlaceholder",
+												))}
 								</SelectValue>
 							</SelectTrigger>
 							<SelectContent>
+								{isVerify ? (
+									<SelectItem value={ANY_DOCAUTO_FORM}>
+										{t("automation.nodeConfig.action.docautoAnyForm")}
+									</SelectItem>
+								) : null}
 								{published.map((form) => (
 									<SelectItem key={form.id} value={form.id}>
 										{form.name}
@@ -3272,6 +3427,42 @@ function ActionConfigForm({
 						</p>
 					) : null}
 				</div>
+				{isParse ? (
+					<div className="space-y-1.5">
+						<Label>
+							{t("automation.nodeConfig.action.docautoStrategyLabel")}
+						</Label>
+						<Select
+							value={docautoStrategy}
+							onValueChange={(v) => {
+								if (v) setDocautoStrategy(v as DocautoExtractionStrategy);
+							}}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="w-full">
+								<SelectValue>
+									{t(
+										`automation.nodeConfig.action.docautoStrategy.${docautoStrategy}`,
+									)}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{DOCAUTO_STRATEGIES.map((strategy) => (
+									<SelectItem key={strategy} value={strategy}>
+										{t(
+											`automation.nodeConfig.action.docautoStrategy.${strategy}`,
+										)}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						<p className="text-xs text-muted-foreground">
+							{t(
+								`automation.nodeConfig.action.docautoStrategyHint.${docautoStrategy}`,
+							)}
+						</p>
+					</div>
+				) : null}
 				<ActionTargetField
 					projectId={projectId}
 					target={target}
@@ -3281,21 +3472,8 @@ function ActionConfigForm({
 				{canEdit && (
 					<SaveButton
 						saving={saving}
-						disabled={!docautoFormId}
-						onClick={() =>
-							onSave({
-								target,
-								docauto: {
-									form_id: docautoFormId,
-									// A pinned version is preserved; re-pointing the block at
-									// another form drops it, since it names the other form's.
-									...(docautoFormId === config.docauto?.form_id &&
-									config.docauto?.version_id
-										? { version_id: config.docauto.version_id }
-										: {}),
-								},
-							})
-						}
+						disabled={!isVerify && !docautoFormId}
+						onClick={() => onSave({ target, docauto: docautoPayload })}
 					/>
 				)}
 			</div>

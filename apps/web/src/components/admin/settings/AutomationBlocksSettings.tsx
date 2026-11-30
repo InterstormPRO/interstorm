@@ -1,36 +1,68 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 
 import { InlineNotice } from "@/components/shared/inline-notice";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { ACTION_TYPES } from "@/lib/automation-api";
+import {
+	ACTION_TYPES,
+	CONDITION_NODE_TYPE,
+	JEV_CONDITION_NODE_TYPE,
+	TRIGGER_TYPES,
+} from "@/lib/automation-api";
 import {
 	type AutomationBlock,
 	automationBlocksQueryOptions,
 	updateAutomationBlock,
 } from "@/lib/docauto-api";
 
-/** One row of the registry: the block's own name from the builder's
- * namespace, its switch and who last changed it. */
+/** The three node kinds, in the order the builder lists them. */
+const BLOCK_KINDS = ["trigger", "condition", "action"] as const;
+type BlockKind = (typeof BLOCK_KINDS)[number];
+
+/** The block's own name from the builder's namespace, so the list here reads
+ * exactly like the palette the superadmin is editing. */
+function blockLabel(
+	type: string,
+	kind: BlockKind,
+	t: TFunction<"projects">,
+): string {
+	if (kind === "action") {
+		return (ACTION_TYPES as readonly string[]).includes(type)
+			? t(`automation.actionTypes.${type as (typeof ACTION_TYPES)[number]}`)
+			: type;
+	}
+	if (kind === "trigger") {
+		return (TRIGGER_TYPES as readonly string[]).includes(type)
+			? t(`automation.triggerTypes.${type as (typeof TRIGGER_TYPES)[number]}`)
+			: type;
+	}
+	if (type === JEV_CONDITION_NODE_TYPE) {
+		return t(`automation.conditionTypes.${JEV_CONDITION_NODE_TYPE}`);
+	}
+	if (type === CONDITION_NODE_TYPE) {
+		return t("automation.nodeKind.condition");
+	}
+	return type;
+}
+
+/** One row of the registry: the block's own name, its switch and the type key
+ * an administrator can search the code by. */
 function BlockRow({
 	block,
+	kind,
 	onToggle,
 	disabled,
 }: {
 	block: AutomationBlock;
+	kind: BlockKind;
 	onToggle: (enabled: boolean) => void;
 	disabled: boolean;
 }) {
-	// The block's own name comes from the builder's namespace, so the list here
-	// reads exactly like the palette the superadmin is editing.
-	const { t: tProjects } = useTranslation("projects");
-	const label = (ACTION_TYPES as readonly string[]).includes(block.type)
-		? tProjects(
-				`automation.actionTypes.${block.type as (typeof ACTION_TYPES)[number]}`,
-			)
-		: block.type;
+	const { t } = useTranslation("projects");
+	const label = blockLabel(block.type, kind, t);
 	return (
 		<li className="flex items-start justify-between gap-3 px-3 py-2.5">
 			<div className="min-w-0">
@@ -55,10 +87,13 @@ function BlockRow({
 }
 
 /** Superadmin switch that takes a built-in block out of the automation
- * builder. Disabling keeps existing automations running — it only stops the
- * builder from offering new nodes of that type. */
+ * builder. Every kind is switchable — triggers, conditions and actions — and
+ * the list is grouped by kind the way the builder's palette is. Disabling
+ * keeps existing automations running: it only stops the builder from
+ * offering new nodes of that type. */
 export function AutomationBlocksSettings() {
 	const { t } = useTranslation("admin");
+	const { t: tProjects } = useTranslation("projects");
 	const { data, isPending, isError } = useQuery(automationBlocksQueryOptions);
 	const queryClient = useQueryClient();
 
@@ -74,6 +109,17 @@ export function AutomationBlocksSettings() {
 			);
 		},
 	});
+
+	const groups = BLOCK_KINDS.map((kind) => ({
+		kind,
+		blocks: (data ?? []).filter((block) =>
+			// A row whose type is no longer built in has no kind; grouping it
+			// with the actions would be misleading, so it is left to the end.
+			kind === "action"
+				? block.kind !== "trigger" && block.kind !== "condition"
+				: block.kind === kind,
+		),
+	})).filter((group) => group.blocks.length > 0);
 
 	return (
 		<div className="space-y-4">
@@ -103,18 +149,26 @@ export function AutomationBlocksSettings() {
 				</InlineNotice>
 			) : (
 				<>
-					<ul className="divide-y divide-border/60 rounded-lg border border-border/60">
-						{data.map((block) => (
-							<BlockRow
-								key={block.type}
-								block={block}
-								disabled={toggle.isPending}
-								onToggle={(enabled) =>
-									toggle.mutate({ type: block.type, enabled })
-								}
-							/>
-						))}
-					</ul>
+					{groups.map((group) => (
+						<div key={group.kind} className="space-y-2">
+							<h4 className="text-xs font-semibold uppercase tracking-widest text-muted-foreground/70">
+								{tProjects(`automation.nodeKind.${group.kind}`)}
+							</h4>
+							<ul className="divide-y divide-border/60 rounded-lg border border-border/60">
+								{group.blocks.map((block) => (
+									<BlockRow
+										key={`${group.kind}:${block.type}`}
+										block={block}
+										kind={group.kind}
+										disabled={toggle.isPending}
+										onToggle={(enabled) =>
+											toggle.mutate({ type: block.type, enabled })
+										}
+									/>
+								))}
+							</ul>
+						</div>
+					))}
 					<p className="text-xs text-muted-foreground">
 						{t("settings.blocks.hint")}
 					</p>

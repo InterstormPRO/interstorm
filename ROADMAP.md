@@ -92,7 +92,7 @@ _Goal: deliver the features that make Paca meaningfully different from standard 
 
 ### Automation
 - ✅ Event-driven automation engine — visual, n8n-style graph builder for Trigger → Condition → Action flows, with multi-branch switch logic and an `Else` fallback path
-- ✅ Nine-plus built-in trigger types, including UTC cron schedules, due-date offsets, task-dependency gates, and inbound webhooks with secret-token auth
+- ✅ Nine-plus built-in trigger types, including weekday/time-window schedules in the node's own time zone (legacy UTC cron expressions still supported), due-date offsets, task-dependency gates, and inbound webhooks with secret-token auth
 - ✅ Actions that retarget linked tasks (parent, children, blockers, or explicit picks) with automatic fan-out, dispatch AI agents with custom prompts, or call external APIs (SSRF-safe outbound networking)
 - ✅ Run History panel — step-by-step trace of every automation run
 - ✅ Project-wide Dependency Map visualizing cross-task automation relationships

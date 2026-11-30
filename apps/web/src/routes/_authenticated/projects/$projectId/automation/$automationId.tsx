@@ -12,6 +12,7 @@ import { AutomationCanvas } from "@/components/projects/automation/automation-ca
 import { AutomationNodeConfigPanel } from "@/components/projects/automation/automation-node-config-panel";
 import { AutomationNodePalette } from "@/components/projects/automation/automation-node-palette";
 import { AutomationRunHistoryPanel } from "@/components/projects/automation/automation-run-history-panel";
+import { scheduleShortSummary } from "@/components/projects/automation/automation-schedule-editor";
 import { getPriority } from "@/components/projects/interactions/priority";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -342,8 +343,14 @@ function AutomationBuilderPage() {
 						count: cfg.watched_task_ids?.length ?? 0,
 					});
 				case "cron":
+					if (cfg.schedule) {
+						return scheduleShortSummary(
+							t as unknown as Parameters<typeof scheduleShortSummary>[0],
+							cfg.schedule,
+						);
+					}
 					return cfg.cron_expression
-						? t("automation.nodeConfig.description.cronSchedule", {
+						? t("automation.nodeConfig.description.cronScheduleUtc", {
 								expression: cfg.cron_expression,
 							})
 						: t("automation.nodeConfig.description.notConfigured");

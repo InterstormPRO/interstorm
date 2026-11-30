@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { invalidateAgentDirectory } from "@/lib/agent-directory";
@@ -486,5 +492,133 @@ describe("trigger_ai_agent sandbox switch", () => {
 		expect(
 			await screen.findByText(/already runs in a disposable sandbox/i),
 		).toBeInTheDocument();
+	});
+});
+
+// A cron trigger has two mutually exclusive stored shapes: the user-facing
+// schedule and the legacy UTC expression. The panel must save exactly the
+// shape its active mode shows, because the backend replaces the whole node
+// config on save — sending both fields (or a stale one) would either be
+// rejected or silently reinterpret the node.
+describe("cron schedule builder", () => {
+	function renderCron(config: Record<string, unknown>) {
+		const onSave = vi.fn();
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<AutomationNodeConfigPanel
+					node={
+						{
+							id: "n3",
+							automation_id: "a1",
+							kind: "trigger",
+							type: "cron",
+							config,
+							pos_x: 0,
+							pos_y: 0,
+						} as unknown as AutomationNode
+					}
+					projectId="p1"
+					automationId="a1"
+					statuses={[{ id: "s1", name: "Todo" } as never]}
+					customFields={[]}
+					taskTypes={[{ id: "t1", name: "Story" } as never]}
+					canEdit
+					onSave={onSave}
+					onClose={vi.fn()}
+					onRemove={vi.fn()}
+				/>
+			</QueryClientProvider>,
+		);
+		return onSave;
+	}
+
+	it("saves the days, window, step and timezone the builder shows", async () => {
+		const onSave = renderCron({});
+
+		// Defaults for a new node: weekdays, 09:00–18:00, hourly.
+		const [, intervalSelect] = screen.getAllByRole("combobox");
+		await userEvent.click(intervalSelect);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: /45 min/i,
+			}),
+		);
+		// from, to — the weekday chips above are buttons, not inputs.
+		const [, toInput] = Array.from(
+			document.querySelectorAll<HTMLInputElement>('input[type="time"]'),
+		);
+		fireEvent.change(toInput, { target: { value: "19:00" } });
+		fireEvent.change(screen.getByLabelText("Time zone"), {
+			target: { value: "Europe/Moscow" },
+		});
+
+		// The summary runs the same window math as the scheduler: 14 fires.
+		expect(screen.getByText(/about 14 runs a day/)).toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		const saved = onSave.mock.calls[0][0] as {
+			schedule: Record<string, unknown>;
+			cron_expression?: string;
+		};
+		expect(saved.schedule).toEqual({
+			days: [1, 2, 3, 4, 5],
+			time_from: "09:00",
+			time_to: "19:00",
+			interval_minutes: 45,
+			timezone: "Europe/Moscow",
+		});
+		expect(saved).not.toHaveProperty("cron_expression");
+	});
+
+	it("refuses to save a schedule without days", async () => {
+		const onSave = renderCron({});
+		for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri"]) {
+			await userEvent.click(screen.getByRole("button", { name: day }));
+		}
+
+		expect(
+			await screen.findByText(/pick at least one day/i),
+		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /save/i })).toBeDisabled();
+		expect(onSave).not.toHaveBeenCalled();
+	});
+
+	it("converts a legacy UTC expression to the builder in UTC", async () => {
+		const onSave = renderCron({ cron_expression: "0 9 * * 1-5" });
+
+		// A stored expression opens on the advanced form and says it is UTC.
+		expect(screen.getByDisplayValue("0 9 * * 1-5")).toBeInTheDocument();
+		expect(screen.getByText(/runs in UTC/i)).toBeInTheDocument();
+
+		await userEvent.click(
+			screen.getByRole("button", { name: /convert to builder/i }),
+		);
+		expect(screen.getByLabelText("Time zone")).toHaveValue("UTC");
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		const saved = onSave.mock.calls[0][0] as {
+			schedule: { timezone: string };
+			cron_expression?: string;
+		};
+		expect(saved.schedule.timezone).toBe("UTC");
+		expect(saved).not.toHaveProperty("cron_expression");
+	});
+
+	it("saves the advanced expression alone", async () => {
+		const onSave = renderCron({});
+		await userEvent.click(
+			screen.getByRole("button", { name: /advanced cron/i }),
+		);
+		fireEvent.change(screen.getByPlaceholderText("*/15 * * * *"), {
+			target: { value: "*/30 * * * *" },
+		});
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		const saved = onSave.mock.calls[0][0] as {
+			cron_expression?: string;
+			schedule?: unknown;
+		};
+		expect(saved.cron_expression).toBe("*/30 * * * *");
+		expect(saved).not.toHaveProperty("schedule");
 	});
 });

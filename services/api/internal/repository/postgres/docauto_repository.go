@@ -116,8 +116,8 @@ func (r *docautoVersionRecord) toDomain() (*docautodom.FormVersion, error) {
 }
 
 const docautoDocumentColumns = `id, project_id, form_version_id, task_id, source_file_id,
-	values, issues, evidence, confidence, status, output_file_id, approved_by, approved_at,
-	created_at, updated_at`
+	source_text, values, issues, evidence, confidence, disagreements, verified_at,
+	status, output_file_id, approved_by, approved_at, created_at, updated_at`
 
 type docautoDocumentRecord struct {
 	ID            string     `db:"id"`
@@ -125,10 +125,13 @@ type docautoDocumentRecord struct {
 	FormVersionID string     `db:"form_version_id"`
 	TaskID        *string    `db:"task_id"`
 	SourceFileID  *string    `db:"source_file_id"`
+	SourceText    string     `db:"source_text"`
 	Values        []byte     `db:"values"`
 	Issues        []byte     `db:"issues"`
 	Evidence      []byte     `db:"evidence"`
 	Confidence    []byte     `db:"confidence"`
+	Disagreements []byte     `db:"disagreements"`
+	VerifiedAt    *time.Time `db:"verified_at"`
 	Status        string     `db:"status"`
 	OutputFileID  *string    `db:"output_file_id"`
 	ApprovedBy    *string    `db:"approved_by"`
@@ -174,16 +177,25 @@ func (r *docautoDocumentRecord) toDomain() (*docautodom.Document, error) {
 			return nil, fmt.Errorf("docauto repo: decode confidence: %w", err)
 		}
 	}
+	disagreements := []docautodom.Disagreement{}
+	if len(r.Disagreements) > 0 {
+		if err := json.Unmarshal(r.Disagreements, &disagreements); err != nil {
+			return nil, fmt.Errorf("docauto repo: decode disagreements: %w", err)
+		}
+	}
 	return &docautodom.Document{
 		ID:            id,
 		ProjectID:     projectID,
 		FormVersionID: formVersionID,
 		TaskID:        stringPtrToUUIDPtr(r.TaskID),
 		SourceFileID:  stringPtrToUUIDPtr(r.SourceFileID),
+		SourceText:    r.SourceText,
 		Values:        values,
 		Issues:        issues,
 		Evidence:      evidence,
 		Confidence:    confidence,
+		Disagreements: disagreements,
+		VerifiedAt:    r.VerifiedAt,
 		Status:        docautodom.DocumentStatus(r.Status),
 		OutputFileID:  stringPtrToUUIDPtr(r.OutputFileID),
 		ApprovedBy:    stringPtrToUUIDPtr(r.ApprovedBy),
@@ -415,17 +427,21 @@ func (r *DocautoRepository) LatestVersion(ctx context.Context, formID uuid.UUID)
 
 // CreateDocument inserts a parsed document.
 func (r *DocautoRepository) CreateDocument(ctx context.Context, doc *docautodom.Document) error {
-	values, issues, evidence, confidence, err := encodeDocumentPayload(doc)
+	payload, err := encodeDocumentPayload(doc)
 	if err != nil {
 		return err
 	}
 	var rec docautoDocumentRecord
 	err = r.db.GetContext(ctx, &rec, `INSERT INTO docauto_documents
-		(project_id, form_version_id, task_id, source_file_id, values, issues, evidence, confidence, status, output_file_id, approved_by, approved_at)
-		VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7::jsonb,$8::jsonb,$9,$10,$11,$12)
+		(project_id, form_version_id, task_id, source_file_id, source_text,
+		 values, issues, evidence, confidence, disagreements, verified_at,
+		 status, output_file_id, approved_by, approved_at)
+		VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11,$12,$13,$14,$15)
 		RETURNING `+docautoDocumentColumns,
 		doc.ProjectID, doc.FormVersionID, docautoUUIDOrNil(doc.TaskID),
-		docautoUUIDOrNil(doc.SourceFileID), values, issues, evidence, confidence,
+		docautoUUIDOrNil(doc.SourceFileID), doc.SourceText,
+		payload.values, payload.issues, payload.evidence, payload.confidence,
+		payload.disagreements, doc.VerifiedAt,
 		string(doc.Status), docautoUUIDOrNil(doc.OutputFileID),
 		docautoUUIDOrNil(doc.ApprovedBy), doc.ApprovedAt)
 	if err != nil {
@@ -439,18 +455,22 @@ func (r *DocautoRepository) CreateDocument(ctx context.Context, doc *docautodom.
 	return nil
 }
 
-// UpdateDocument rewrites values/issues/status/output of a document.
+// UpdateDocument rewrites values/issues/status/output and the verification
+// result of a document.
 func (r *DocautoRepository) UpdateDocument(ctx context.Context, doc *docautodom.Document) error {
-	values, issues, evidence, confidence, err := encodeDocumentPayload(doc)
+	payload, err := encodeDocumentPayload(doc)
 	if err != nil {
 		return err
 	}
 	res, err := r.db.ExecContext(ctx, `UPDATE docauto_documents SET
-		values = $3::jsonb, issues = $4::jsonb, evidence = $5::jsonb,
-		confidence = $6::jsonb, status = $7, output_file_id = $8,
-		approved_by = $9, approved_at = $10, updated_at = NOW()
+		source_text = $3, values = $4::jsonb, issues = $5::jsonb,
+		evidence = $6::jsonb, confidence = $7::jsonb,
+		disagreements = $8::jsonb, verified_at = $9, status = $10,
+		output_file_id = $11, approved_by = $12, approved_at = $13,
+		updated_at = NOW()
 		WHERE project_id = $1 AND id = $2`,
-		doc.ProjectID, doc.ID, values, issues, evidence, confidence,
+		doc.ProjectID, doc.ID, doc.SourceText, payload.values, payload.issues,
+		payload.evidence, payload.confidence, payload.disagreements, doc.VerifiedAt,
 		string(doc.Status), docautoUUIDOrNil(doc.OutputFileID),
 		docautoUUIDOrNil(doc.ApprovedBy), doc.ApprovedAt)
 	if err != nil {
@@ -492,7 +512,18 @@ func (r *DocautoRepository) LatestDocumentForTask(ctx context.Context, projectID
 	return rec.toDomain()
 }
 
-func encodeDocumentPayload(doc *docautodom.Document) ([]byte, []byte, []byte, []byte, error) {
+// docautoDocumentPayload is the JSONB half of a document row, encoded once and
+// used by both the insert and the update.
+type docautoDocumentPayload struct {
+	values        []byte
+	issues        []byte
+	evidence      []byte
+	confidence    []byte
+	disagreements []byte
+}
+
+func encodeDocumentPayload(doc *docautodom.Document) (docautoDocumentPayload, error) {
+	var out docautoDocumentPayload
 	values := doc.Values
 	if values == nil {
 		values = map[string]string{}
@@ -509,23 +540,36 @@ func encodeDocumentPayload(doc *docautodom.Document) ([]byte, []byte, []byte, []
 	if confidence == nil {
 		confidence = map[string]float64{}
 	}
+	disagreements := doc.Disagreements
+	if disagreements == nil {
+		disagreements = []docautodom.Disagreement{}
+	}
 	rawValues, err := json.Marshal(values)
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode values: %w", err)
+		return out, fmt.Errorf("docauto repo: encode values: %w", err)
 	}
 	rawIssues, err := json.Marshal(issues)
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode issues: %w", err)
+		return out, fmt.Errorf("docauto repo: encode issues: %w", err)
 	}
 	rawEvidence, err := json.Marshal(evidence)
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode evidence: %w", err)
+		return out, fmt.Errorf("docauto repo: encode evidence: %w", err)
 	}
 	rawConfidence, err := json.Marshal(confidence)
 	if err != nil {
-		return nil, nil, nil, nil, fmt.Errorf("docauto repo: encode confidence: %w", err)
+		return out, fmt.Errorf("docauto repo: encode confidence: %w", err)
 	}
-	return rawValues, rawIssues, rawEvidence, rawConfidence, nil
+	rawDisagreements, err := json.Marshal(disagreements)
+	if err != nil {
+		return out, fmt.Errorf("docauto repo: encode disagreements: %w", err)
+	}
+	out.values = rawValues
+	out.issues = rawIssues
+	out.evidence = rawEvidence
+	out.confidence = rawConfidence
+	out.disagreements = rawDisagreements
+	return out, nil
 }
 
 func isDocautoUniqueViolation(err error) bool {

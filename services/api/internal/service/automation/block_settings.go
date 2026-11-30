@@ -22,9 +22,10 @@ func NewBlockSettings(repo automationdom.BlockSettingsRepository) *BlockSettings
 	return &BlockSettings{repo: repo}
 }
 
-// List returns one entry per built-in block, in BuiltinBlockTypes order, plus
+// List returns one entry per built-in block, in BuiltinBlocks order, plus
 // any stored row for a type that is no longer built in (left visible so an
-// administrator can still re-enable or inspect it) sorted after them.
+// administrator can still re-enable or inspect it) sorted after them. The kind
+// of each built-in block is filled in here, since it only exists in code.
 func (s *BlockSettings) List(ctx context.Context) ([]*automationdom.BlockSetting, error) {
 	stored, err := s.repo.ListBlockSettings(ctx)
 	if err != nil {
@@ -34,14 +35,17 @@ func (s *BlockSettings) List(ctx context.Context) ([]*automationdom.BlockSetting
 	for _, r := range stored {
 		byType[r.BlockType] = r
 	}
-	known := automationdom.BuiltinBlockTypes()
-	out := make([]*automationdom.BlockSetting, 0, len(known)+len(stored))
-	for _, blockType := range known {
-		if row, ok := byType[blockType]; ok {
-			out = append(out, row)
-			continue
+	blocks := automationdom.BuiltinBlocks()
+	known := make([]string, 0, len(blocks))
+	out := make([]*automationdom.BlockSetting, 0, len(blocks)+len(stored))
+	for _, block := range blocks {
+		known = append(known, block.Type)
+		row, ok := byType[block.Type]
+		if !ok {
+			row = &automationdom.BlockSetting{BlockType: block.Type, Enabled: true}
 		}
-		out = append(out, &automationdom.BlockSetting{BlockType: blockType, Enabled: true})
+		row.Kind = block.Kind
+		out = append(out, row)
 	}
 	var extra []*automationdom.BlockSetting
 	for _, row := range stored {

@@ -945,6 +945,7 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Patch("/documents/{documentId}/values", deps.Docauto.UpdateDocument)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/documents/{documentId}/approve", deps.Docauto.ApproveDocument)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/documents/{documentId}/fill", deps.Docauto.FillDocument)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/documents/{documentId}/verify", deps.Docauto.VerifyDocument)
 					})
 				}
 

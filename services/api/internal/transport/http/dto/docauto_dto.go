@@ -64,16 +64,20 @@ func DocautoFormsFromEntities(forms []*docautodom.Form) []DocautoFormResponse {
 }
 
 // DocautoFormVersionResponse is one immutable published version.
+// MissingTemplateTokens lists the field placeholders the template does not
+// contain; it is only set on the publish response, where the editor shows it
+// as a warning.
 type DocautoFormVersionResponse struct {
-	ID             uuid.UUID          `json:"id"`
-	FormID         uuid.UUID          `json:"form_id"`
-	Version        int                `json:"version"`
-	OutputFormat   string             `json:"output_format"`
-	TemplateFileID *uuid.UUID         `json:"template_file_id,omitempty"`
-	Fields         []docautodom.Field `json:"fields"`
-	Rules          []docautodom.Rule  `json:"rules"`
-	PublishedBy    *uuid.UUID         `json:"published_by,omitempty"`
-	PublishedAt    time.Time          `json:"published_at"`
+	ID                    uuid.UUID          `json:"id"`
+	FormID                uuid.UUID          `json:"form_id"`
+	Version               int                `json:"version"`
+	OutputFormat          string             `json:"output_format"`
+	TemplateFileID        *uuid.UUID         `json:"template_file_id,omitempty"`
+	Fields                []docautodom.Field `json:"fields"`
+	Rules                 []docautodom.Rule  `json:"rules"`
+	PublishedBy           *uuid.UUID         `json:"published_by,omitempty"`
+	PublishedAt           time.Time          `json:"published_at"`
+	MissingTemplateTokens []string           `json:"missing_template_tokens,omitempty"`
 }
 
 // DocautoFormVersionFromEntity projects a published version.
@@ -153,22 +157,25 @@ func (r UpdateDocautoFormRequest) ToInput(tpl DocautoTemplateUpload) docautodom.
 // --- documents -------------------------------------------------------------
 
 // DocautoDocumentResponse is one processed scan: what was extracted, what is
-// wrong with it, and what the fill block produced.
+// wrong with it, what the fill block produced and what the verification block
+// found in it.
 type DocautoDocumentResponse struct {
-	ID            uuid.UUID          `json:"id"`
-	FormVersionID uuid.UUID          `json:"form_version_id"`
-	TaskID        *uuid.UUID         `json:"task_id,omitempty"`
-	SourceFileID  *uuid.UUID         `json:"source_file_id,omitempty"`
-	OutputFileID  *uuid.UUID         `json:"output_file_id,omitempty"`
-	Status        string             `json:"status"`
-	Values        map[string]string  `json:"values"`
-	Issues        []docautodom.Issue `json:"issues"`
-	Evidence      map[string]string  `json:"evidence,omitempty"`
-	Confidence    map[string]float64 `json:"confidence,omitempty"`
-	ApprovedBy    *uuid.UUID         `json:"approved_by,omitempty"`
-	ApprovedAt    *time.Time         `json:"approved_at,omitempty"`
-	CreatedAt     time.Time          `json:"created_at"`
-	UpdatedAt     time.Time          `json:"updated_at"`
+	ID            uuid.UUID                 `json:"id"`
+	FormVersionID uuid.UUID                 `json:"form_version_id"`
+	TaskID        *uuid.UUID                `json:"task_id,omitempty"`
+	SourceFileID  *uuid.UUID                `json:"source_file_id,omitempty"`
+	OutputFileID  *uuid.UUID                `json:"output_file_id,omitempty"`
+	Status        string                    `json:"status"`
+	Values        map[string]string         `json:"values"`
+	Issues        []docautodom.Issue        `json:"issues"`
+	Evidence      map[string]string         `json:"evidence,omitempty"`
+	Confidence    map[string]float64        `json:"confidence,omitempty"`
+	Disagreements []docautodom.Disagreement `json:"disagreements,omitempty"`
+	VerifiedAt    *time.Time                `json:"verified_at,omitempty"`
+	ApprovedBy    *uuid.UUID                `json:"approved_by,omitempty"`
+	ApprovedAt    *time.Time                `json:"approved_at,omitempty"`
+	CreatedAt     time.Time                 `json:"created_at"`
+	UpdatedAt     time.Time                 `json:"updated_at"`
 }
 
 // DocautoDocumentFromEntity projects a parsed document.
@@ -181,6 +188,10 @@ func DocautoDocumentFromEntity(d *docautodom.Document) DocautoDocumentResponse {
 	if values == nil {
 		values = map[string]string{}
 	}
+	disagreements := d.Disagreements
+	if disagreements == nil {
+		disagreements = []docautodom.Disagreement{}
+	}
 	return DocautoDocumentResponse{
 		ID:            d.ID,
 		FormVersionID: d.FormVersionID,
@@ -192,6 +203,8 @@ func DocautoDocumentFromEntity(d *docautodom.Document) DocautoDocumentResponse {
 		Issues:        issues,
 		Evidence:      d.Evidence,
 		Confidence:    d.Confidence,
+		Disagreements: disagreements,
+		VerifiedAt:    d.VerifiedAt,
 		ApprovedBy:    d.ApprovedBy,
 		ApprovedAt:    d.ApprovedAt,
 		CreatedAt:     d.CreatedAt,
@@ -215,8 +228,11 @@ type ApproveDocautoDocumentRequest struct {
 // --- admin block registry --------------------------------------------------
 
 // AutomationBlockResponse is one row of the superadmin block switch list.
+// Kind groups the row in the admin screen (trigger / condition / action); it
+// is empty for a stored switch whose type is no longer built in.
 type AutomationBlockResponse struct {
 	Type      string     `json:"type"`
+	Kind      string     `json:"kind,omitempty"`
 	Enabled   bool       `json:"enabled"`
 	UpdatedBy *uuid.UUID `json:"updated_by,omitempty"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty"`
@@ -226,7 +242,7 @@ type AutomationBlockResponse struct {
 // no row is reported enabled with no audit stamp — that is the default, not
 // an edit someone made.
 func AutomationBlockFromEntity(b *automationdom.BlockSetting) AutomationBlockResponse {
-	resp := AutomationBlockResponse{Type: b.BlockType, Enabled: b.Enabled}
+	resp := AutomationBlockResponse{Type: b.BlockType, Kind: string(b.Kind), Enabled: b.Enabled}
 	if !b.UpdatedAt.IsZero() {
 		updatedAt := b.UpdatedAt
 		resp.UpdatedAt = &updatedAt

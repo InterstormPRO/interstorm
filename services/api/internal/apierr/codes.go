@@ -726,6 +726,8 @@ const (
 	CodeDocautoProviderNotConfigured Code = "DOCAUTO_PROVIDER_NOT_CONFIGURED"
 	// CodeDocautoProviderFailed indicates a provider-side failure (bad key, quota, unreadable file).
 	CodeDocautoProviderFailed Code = "DOCAUTO_PROVIDER_FAILED"
+	// CodeDocautoNotFilled indicates verification was asked of a document that has no filled output yet.
+	CodeDocautoNotFilled Code = "DOCAUTO_NOT_FILLED"
 
 	// CodeAnnotationNotFound indicates the requested page annotation does not exist.
 	CodeAnnotationNotFound Code = "ANNOTATION_NOT_FOUND"

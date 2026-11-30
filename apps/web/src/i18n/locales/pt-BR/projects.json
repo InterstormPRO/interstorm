@@ -16,7 +16,8 @@
 				"dangerZone": "Zona de perigo",
 				"plugins": "Plugins",
 				"export": "Exportar",
-				"protocols": "Atas de reunião"
+				"protocols": "Atas de reunião",
+				"documents": "Documentos"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1710,6 +1711,114 @@
 				"inProgress": "Exportando…"
 			}
 		},
+		"docauto": {
+			"title": "Formulários de documentos",
+			"description": "O modelo do documento e os campos que o bloco «Analisar digitalização em formulário» extrai da digitalização e que o bloco «Preencher documento pelo formulário» grava de volta. As automações usam apenas a versão publicada do formulário.",
+			"newForm": "Novo formulário",
+			"editForm": "Abrir formulário",
+			"noPermission": {
+				"title": "Sem permissão para formulários de documentos",
+				"description": "Os formulários pertencem às automações: peça a um administrador do projeto o direito de alterar automações."
+			},
+			"empty": {
+				"title": "Ainda não há formulários",
+				"description": "Crie um formulário a partir de um modelo: envie um docx ou xlsx, descreva os campos, as máscaras e as regras e publique — ele aparecerá nos blocos de automação.",
+				"createForm": "Criar formulário"
+			},
+			"table": {
+				"name": "Nome",
+				"format": "Formato",
+				"fields": "Campos",
+				"fieldCount": "{{count}}",
+				"status": "Status"
+			},
+			"status": {
+				"draft": "Rascunho",
+				"published": "Publicado"
+			},
+			"editor": {
+				"createTitle": "Novo formulário de documento",
+				"editTitle": "Formulário de documento",
+				"description": "Modelo, campos e regras de validação. Os blocos de automação usam a versão publicada.",
+				"nameLabel": "Nome",
+				"namePlaceholder": "Por exemplo: Termo de entrega",
+				"descriptionLabel": "Descrição",
+				"optional": "(opcional)",
+				"descriptionPlaceholder": "Para que serve este formulário",
+				"formatLabel": "Formato do resultado",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Preenchido pelo modelo Word enviado: os valores dos campos ocupam o lugar dos marcadores.",
+					"xlsx": "Preenchido pelo modelo Excel enviado: os valores dos campos ocupam as células com marcadores.",
+					"json": "O modelo não é necessário: os valores são salvos em JSON pelas chaves dos campos."
+				},
+				"templateLabel": "Modelo do documento",
+				"templateChoose": "Escolher arquivo",
+				"templateReplace": "Substituir modelo",
+				"templateCurrent": "Modelo carregado",
+				"templateHint": "Arquivo docx ou xlsx em que os valores são substituídos por marcadores.",
+				"placeholdersHint": "No modelo, cada valor deve estar no lugar de um marcador {{token}} (ou próprio, se definido no campo). Ao publicar será possível ver quais marcadores faltam no modelo.",
+				"fieldsLabel": "Campos",
+				"fieldsHint": "A chave é o nome do valor no modelo e no JSON. O rótulo e a dica ajudam o modelo quando sem eles não dá para resolver.",
+				"addField": "Adicionar campo",
+				"fieldKey": "chave",
+				"fieldLabel": "Rótulo",
+				"fieldRequired": "obrigatório",
+				"fieldTypes": {
+					"text": "texto",
+					"number": "número",
+					"date": "data",
+					"bool": "sim/não"
+				},
+				"removeField": "Remover campo",
+				"fieldMaskPlaceholder": "máscara: @ ### @@ ###",
+				"fieldMaskHint": "Máscara do formato do valor",
+				"fieldSearchPlaceholder": "expressão regular de busca",
+				"fieldHintPlaceholder": "dica para a IA",
+				"maskHint": "A máscara define o formato: # — dígito, @ — letra russa, & — letra latina, o resto como está. «@ ### @@ ###» encontra A111AA777 e grava como «A 111 AA 777». Um campo com máscara ou expressão é preenchido sem IA.",
+				"rulesLabel": "Regras de validação",
+				"rulesHint": "O que deve ser cumprido no documento extraído. Uma regra bloqueante interrompe o preenchimento até ser corrigida.",
+				"addRule": "Adicionar regra",
+				"removeRule": "Remover regra",
+				"ruleField": "campo",
+				"ruleKinds": {
+					"required": "obrigatório",
+					"regex": "por expressão regular",
+					"range": "no intervalo",
+					"date": "data",
+					"equals_field": "igual a outro campo",
+					"in": "um dos valores",
+					"sum": "soma de campos",
+					"llm": "validação por IA"
+				},
+				"rulePattern": "expressão regular",
+				"ruleMin": "mínimo",
+				"ruleMax": "máximo",
+				"ruleOther": "outros campos separados por vírgula",
+				"ruleValues": "valores permitidos separados por vírgula",
+				"rulePrompt": "o que a IA deve verificar",
+				"ruleMessage": "mensagem em caso de violação",
+				"ruleSeverity": {
+					"blocking": "bloqueante",
+					"warning": "aviso"
+				},
+				"published": {
+					"body": "A versão {{version}} foi publicada — os blocos de automação já a usam.",
+					"missing": "Faltam marcadores no modelo: {{tokens}}. Esses valores não entrarão no documento."
+				},
+				"error": "Não foi possível salvar o formulário. Verifique os campos e as regras.",
+				"publishError": "Não foi possível publicar o formulário.",
+				"createHint": "Primeiro salve o rascunho, depois publique.",
+				"publishHint": "As alterações do rascunho chegam às automações apenas depois da publicação.",
+				"cancel": "Fechar",
+				"save": "Salvar rascunho",
+				"publish": "Publicar"
+			}
+		},
 		"protocolTemplates": {
 			"title": "Atas de reunião",
 			"description": "A ata é redigida a partir da transcrição seguindo um modelo: uma instrução para o modelo e as seções que a resposta deve conter.",
@@ -2871,7 +2980,7 @@
 			"tag_added": "Tag adicionada",
 			"due_date_reached": "Prazo atingido",
 			"predecessor_done": "Predecessora(s) concluída(s)",
-			"cron": "Agendamento cron",
+			"cron": "Agendamento",
 			"api_trigger": "Webhook",
 			"sprint_created": "Sprint criado",
 			"sprint_started": "Sprint iniciado",
@@ -2895,7 +3004,8 @@
 			"add_comment": "Adicionar comentário",
 			"notify": "Enviar notificação",
 			"docauto_parse_scan": "Analisar digitalização em formulário",
-			"docauto_fill_form": "Preencher documento pelo formulário"
+			"docauto_fill_form": "Preencher documento pelo formulário",
+			"docauto_verify_document": "Verificar documento preenchido"
 		},
 		"nodeConfig": {
 			"save": "Salvar",
@@ -3109,9 +3219,23 @@
 				"opsLabel": "Como aplicar este campo",
 				"docautoParseHint": "Lê a digitalização mais recente da tarefa, extrai os campos do formulário e os valida. Valores duvidosos ou ausentes são marcados para revisão.",
 				"docautoFillHint": "Preenche o modelo Word/Excel do formulário (ou gera um JSON) com os valores analisados e anexa o resultado à tarefa. Não preenche enquanto houver pendências bloqueantes sem aprovação.",
+				"docautoVerifyHint": "Compara o documento preenchido com o formulário e com o texto reconhecido da digitalização: valores ausentes na digitalização ou no arquivo entram no protocolo de divergências anexado à tarefa.",
+				"docautoAnyForm": "Qualquer formulário — pelo documento",
 				"docautoFormLabel": "Formulário",
 				"docautoFormPlaceholder": "Selecione um formulário",
 				"docautoNoForms": "Ainda não há formulários publicados. Crie e publique um primeiro.",
+				"docautoManageForms": "Configurar formulários de documentos",
+				"docautoStrategyLabel": "Extração",
+				"docautoStrategy": {
+					"auto": "Primeiro máscaras e regras, IA para o resto",
+					"rules": "Somente máscaras e regras",
+					"llm": "Somente IA"
+				},
+				"docautoStrategyHint": {
+					"auto": "Campos com máscara ou expressão são preenchidos sem IA; o modelo só recebe os que ficaram, e se não houver nenhum, não é chamado.",
+					"rules": "A IA não é chamada. Campos não preenchidos ficam vazios e aparecem nas pendências.",
+					"llm": "O modelo analisa todos os campos, mesmo quando a máscara bastaria."
+				},
 				"docautoFormLoading": "Carregando formulários…",
 				"docautoFormMeta": "{{format}} · {{count}} campos"
 			},
@@ -3146,7 +3270,6 @@
 				"elseShort": "Senão",
 				"pluginConditionMatched": "Corresponde",
 				"branchFallback": "Ramificação {{n}}",
-				"cronSchedule": "Executa {{expression}}",
 				"webhookReady": "Webhook configurado",
 				"callApiSummary": "{{method}} {{host}}",
 				"jevNoulTrue": "Sim",
@@ -3154,7 +3277,8 @@
 				"waitMinutes": "Aguardar {{minutes}} min",
 				"createTaskSummary": "Criar: {{title}}",
 				"commentSummary": "Comentário: {{text}}",
-				"notifySummary": "Notificar: {{message}}"
+				"notifySummary": "Notificar: {{message}}",
+				"cronScheduleUtc": "Executa {{expression}} (UTC)"
 			},
 			"jev": {
 				"answerTypeLabel": "Tipo de resposta",
@@ -3181,7 +3305,49 @@
 				"trueThresholdLabel": "Limite de “verdadeiro”",
 				"thresholdHint": "Abaixo disso, o fluxo de trabalho segue o ramo Else em vez de confiar na resposta."
 			},
-			"noConfigNeeded": "Este nó não precisa de configuração: ele faz seu trabalho assim que a automação chega a ele."
+			"noConfigNeeded": "Este nó não precisa de configuração: ele faz seu trabalho assim que a automação chega a ele.",
+			"schedule": {
+				"modeBuilder": "Agendamento",
+				"modeAdvanced": "Cron avançado",
+				"daysLabel": "Dias",
+				"presetEveryDay": "Todos os dias",
+				"presetWeekdays": "Dias úteis",
+				"presetWeekends": "Fins de semana",
+				"presetCustom": "Dias personalizados",
+				"windowLabel": "Janela de horário",
+				"fromLabel": "de",
+				"toLabel": "até",
+				"intervalLabel": "Frequência",
+				"intervalEvery": "a cada {{minutes}} min",
+				"intervalCustom": "Personalizado…",
+				"timezoneLabel": "Fuso horário",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min",
+				"nextFires": "Próximas: {{times}}",
+				"legacyNotice": "Este nó foi criado com uma expressão cron e roda em UTC.",
+				"convertToBuilder": "Converter para o construtor",
+				"summary_one": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execução por dia",
+				"summary_few": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execuções por dia",
+				"summary_other": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execuções por dia",
+				"summary_many": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execuções por dia",
+				"dayShort": {
+					"mon": "Seg",
+					"tue": "Ter",
+					"wed": "Qua",
+					"thu": "Qui",
+					"fri": "Sex",
+					"sat": "Sáb",
+					"sun": "Dom"
+				},
+				"error": {
+					"noDays": "Escolha pelo menos um dia.",
+					"badTime": "Informe o horário no formato HH:MM.",
+					"windowOrder": "O fim da janela deve ser depois do início.",
+					"intervalTooSmall": "O menor intervalo é {{min}} min.",
+					"intervalBeyondWindow": "O intervalo deve caber na janela de horário.",
+					"unknownTimezone": "Fuso horário desconhecido — escolha um da lista.",
+					"invalid": "Este agendamento é inválido."
+				}
+			}
 		},
 		"runHistory": {
 			"title": "Histórico de execuções",

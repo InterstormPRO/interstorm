@@ -16,7 +16,8 @@
 				"dangerZone": "Zone de danger",
 				"plugins": "Plugins",
 				"export": "Exporter",
-				"protocols": "Comptes rendus de réunion"
+				"protocols": "Comptes rendus de réunion",
+				"documents": "Documents"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1712,6 +1713,114 @@
 				"inProgress": "Export en cours…"
 			}
 		},
+		"docauto": {
+			"title": "Formulaires de documents",
+			"description": "Le modèle de document et les champs que le bloc « Analyser un scan dans un formulaire » extrait du scan et que le bloc « Remplir un document à partir d'un formulaire » réécrit. Les automatisations n'utilisent que la version publiée d'un formulaire.",
+			"newForm": "Nouveau formulaire",
+			"editForm": "Ouvrir le formulaire",
+			"noPermission": {
+				"title": "Pas de droit sur les formulaires de documents",
+				"description": "Les formulaires appartiennent aux automatisations : demandez à un administrateur du projet le droit de les modifier."
+			},
+			"empty": {
+				"title": "Aucun formulaire pour l'instant",
+				"description": "Créez un formulaire à partir d'un modèle : téléversez un docx ou un xlsx, décrivez les champs, les masques et les règles, puis publiez-le — il apparaîtra dans les blocs d'automatisation.",
+				"createForm": "Créer un formulaire"
+			},
+			"table": {
+				"name": "Nom",
+				"format": "Format",
+				"fields": "Champs",
+				"fieldCount": "{{count}}",
+				"status": "Statut"
+			},
+			"status": {
+				"draft": "Brouillon",
+				"published": "Publié"
+			},
+			"editor": {
+				"createTitle": "Nouveau formulaire de document",
+				"editTitle": "Formulaire de document",
+				"description": "Modèle, champs et contrôles qu'un document rempli doit passer. Les automatisations utilisent la version publiée.",
+				"nameLabel": "Nom",
+				"namePlaceholder": "Par exemple : Procès-verbal de remise",
+				"descriptionLabel": "Description",
+				"optional": "(facultatif)",
+				"descriptionPlaceholder": "À quoi sert ce formulaire",
+				"formatLabel": "Format de sortie",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Rempli dans le modèle Word téléversé : chaque valeur prend la place d'un espace réservé.",
+					"xlsx": "Rempli dans le modèle Excel téléversé : chaque valeur va dans une cellule avec un espace réservé.",
+					"json": "Aucun modèle nécessaire : les valeurs sont stockées en JSON sous les clés des champs."
+				},
+				"templateLabel": "Modèle du document",
+				"templateChoose": "Choisir un fichier",
+				"templateReplace": "Remplacer le modèle",
+				"templateCurrent": "Modèle téléversé",
+				"templateHint": "Un fichier docx ou xlsx avec des espaces réservés à la place des valeurs.",
+				"placeholdersHint": "Le modèle doit contenir l'espace réservé {{token}} partout où une valeur doit apparaître (ou celui propre au champ). La publication signale les espaces réservés absents du modèle.",
+				"fieldsLabel": "Champs",
+				"fieldsHint": "La clé nomme la valeur dans le modèle et dans le JSON. Le libellé et l'indice aident le modèle quand il est nécessaire.",
+				"addField": "Ajouter un champ",
+				"fieldKey": "clé",
+				"fieldLabel": "Libellé",
+				"fieldRequired": "obligatoire",
+				"fieldTypes": {
+					"text": "texte",
+					"number": "nombre",
+					"date": "date",
+					"bool": "oui/non"
+				},
+				"removeField": "Supprimer le champ",
+				"fieldMaskPlaceholder": "masque : @ ### @@ ###",
+				"fieldMaskHint": "Masque de format de la valeur",
+				"fieldSearchPlaceholder": "expression régulière de recherche",
+				"fieldHintPlaceholder": "indice pour le modèle",
+				"maskHint": "Un masque fixe le format : # un chiffre, @ une lettre cyrillique, & une lettre latine, tout le reste est littéral. « @ ### @@ ### » trouve A111AA777 et l'écrit « А 111 АА 777 ». Un champ avec un masque ou une expression est rempli sans le modèle.",
+				"rulesLabel": "Contrôles",
+				"rulesHint": "Ce qui doit être vrai dans un document analysé. Un contrôle bloquant arrête le remplissage tant qu'il n'est pas corrigé.",
+				"addRule": "Ajouter un contrôle",
+				"removeRule": "Supprimer le contrôle",
+				"ruleField": "champ",
+				"ruleKinds": {
+					"required": "obligatoire",
+					"regex": "correspond à une expression",
+					"range": "dans une plage",
+					"date": "est une date",
+					"equals_field": "égal à un autre champ",
+					"in": "l'une des valeurs",
+					"sum": "somme des champs",
+					"llm": "vérifié par le modèle"
+				},
+				"rulePattern": "expression régulière",
+				"ruleMin": "min",
+				"ruleMax": "max",
+				"ruleOther": "autres champs, séparés par des virgules",
+				"ruleValues": "valeurs autorisées, séparées par des virgules",
+				"rulePrompt": "ce que le modèle doit vérifier",
+				"ruleMessage": "message en cas d'échec",
+				"ruleSeverity": {
+					"blocking": "bloquant",
+					"warning": "avertissement"
+				},
+				"published": {
+					"body": "La version {{version}} est publiée — les automatisations l'utilisent déjà.",
+					"missing": "Le modèle n'a pas ces espaces réservés : {{tokens}}. Ces valeurs n'arriveront pas dans le document."
+				},
+				"error": "Impossible d'enregistrer le formulaire. Vérifiez ses champs et ses contrôles.",
+				"publishError": "Impossible de publier le formulaire.",
+				"createHint": "Enregistrez d'abord le brouillon, puis publiez-le.",
+				"publishHint": "Les modifications du brouillon n'atteignent les automatisations qu'après publication.",
+				"cancel": "Fermer",
+				"save": "Enregistrer le brouillon",
+				"publish": "Publier"
+			}
+		},
 		"protocolTemplates": {
 			"title": "Comptes rendus de réunion",
 			"description": "Le compte rendu est rédigé à partir de la transcription selon un modèle : une consigne pour le modèle et les sections attendues.",
@@ -2873,7 +2982,7 @@
 			"tag_added": "Étiquette ajoutée",
 			"due_date_reached": "Échéance atteinte",
 			"predecessor_done": "Prédécesseur(s) terminé(s)",
-			"cron": "Planification cron",
+			"cron": "Planification",
 			"api_trigger": "Webhook",
 			"sprint_created": "Sprint créé",
 			"sprint_started": "Sprint démarré",
@@ -2897,7 +3006,8 @@
 			"add_comment": "Ajouter un commentaire",
 			"notify": "Envoyer une notification",
 			"docauto_parse_scan": "Analyser un scan dans un formulaire",
-			"docauto_fill_form": "Remplir un document selon le formulaire"
+			"docauto_fill_form": "Remplir un document selon le formulaire",
+			"docauto_verify_document": "Vérifier le document rempli"
 		},
 		"nodeConfig": {
 			"save": "Enregistrer",
@@ -3111,9 +3221,23 @@
 				"opsLabel": "Comment appliquer ce champ",
 				"docautoParseHint": "Prend le scan le plus récent de la tâche, extrait les champs du formulaire et les vérifie. Les valeurs douteuses ou absentes sont marquées pour relecture.",
 				"docautoFillHint": "Remplit le modèle Word/Excel du formulaire (ou produit un JSON) avec les valeurs analysées et joint le résultat à la tâche. Refuse de remplir tant que des anomalies bloquantes ne sont pas approuvées.",
+				"docautoVerifyHint": "Compare le document rempli avec le formulaire et avec le texte reconnu du scan : les valeurs absentes du scan ou du fichier entrent dans le protocole de désaccords joint à la tâche.",
+				"docautoAnyForm": "N'importe quel formulaire — d'après le document",
 				"docautoFormLabel": "Formulaire",
 				"docautoFormPlaceholder": "Sélectionner un formulaire",
 				"docautoNoForms": "Aucun formulaire publié pour l'instant. Créez-en et publiez-en un d'abord.",
+				"docautoManageForms": "Configurer les formulaires de documents",
+				"docautoStrategyLabel": "Extraction",
+				"docautoStrategy": {
+					"auto": "Masques et règles d'abord, le modèle pour le reste",
+					"rules": "Masques et règles uniquement",
+					"llm": "Modèle uniquement"
+				},
+				"docautoStrategyHint": {
+					"auto": "Les champs avec un masque ou une expression sont remplis sans le modèle ; il n'est interrogé que sur le reste, et pas du tout s'il ne reste rien.",
+					"rules": "Le modèle n'est jamais appelé. Les champs qu'il aurait remplis restent vides et sont signalés.",
+					"llm": "Le modèle extrait tous les champs, même ceux qu'un masque aurait résolus."
+				},
 				"docautoFormLoading": "Chargement des formulaires…",
 				"docautoFormMeta": "{{format}} · {{count}} champs"
 			},
@@ -3148,7 +3272,6 @@
 				"elseShort": "Sinon",
 				"pluginConditionMatched": "Correspond",
 				"branchFallback": "Branche {{n}}",
-				"cronSchedule": "S'exécute {{expression}}",
 				"webhookReady": "Webhook configuré",
 				"callApiSummary": "{{method}} {{host}}",
 				"jevNoulTrue": "Oui",
@@ -3156,7 +3279,8 @@
 				"waitMinutes": "Attendre {{minutes}} min",
 				"createTaskSummary": "Créer : {{title}}",
 				"commentSummary": "Commentaire : {{text}}",
-				"notifySummary": "Notifier : {{message}}"
+				"notifySummary": "Notifier : {{message}}",
+				"cronScheduleUtc": "S'exécute {{expression}} (UTC)"
 			},
 			"jev": {
 				"answerTypeLabel": "Type de réponse",
@@ -3183,7 +3307,49 @@
 				"trueThresholdLabel": "Seuil « vrai »",
 				"thresholdHint": "En dessous de ce seuil, le workflow suit la branche Sinon au lieu de faire confiance à la réponse."
 			},
-			"noConfigNeeded": "Ce nœud ne nécessite aucune configuration : il s'exécute dès que l'automatisation l'atteint."
+			"noConfigNeeded": "Ce nœud ne nécessite aucune configuration : il s'exécute dès que l'automatisation l'atteint.",
+			"schedule": {
+				"modeBuilder": "Planification",
+				"modeAdvanced": "Cron avancé",
+				"daysLabel": "Jours",
+				"presetEveryDay": "Tous les jours",
+				"presetWeekdays": "Jours ouvrés",
+				"presetWeekends": "Week-ends",
+				"presetCustom": "Jours personnalisés",
+				"windowLabel": "Plage horaire",
+				"fromLabel": "de",
+				"toLabel": "à",
+				"intervalLabel": "Fréquence",
+				"intervalEvery": "toutes les {{minutes}} min",
+				"intervalCustom": "Personnalisé…",
+				"timezoneLabel": "Fuseau horaire",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, toutes les {{interval}} min",
+				"nextFires": "Suivantes : {{times}}",
+				"legacyNotice": "Ce nœud a été créé avec une expression cron et s'exécute en UTC.",
+				"convertToBuilder": "Convertir en éditeur",
+				"summary_one": "{{days}}, {{from}}–{{to}}, toutes les {{interval}} min — environ {{count}} exécution par jour",
+				"summary_few": "{{days}}, {{from}}–{{to}}, toutes les {{interval}} min — environ {{count}} exécutions par jour",
+				"summary_other": "{{days}}, {{from}}–{{to}}, toutes les {{interval}} min — environ {{count}} exécutions par jour",
+				"summary_many": "{{days}}, {{from}}–{{to}}, toutes les {{interval}} min — environ {{count}} exécutions par jour",
+				"dayShort": {
+					"mon": "Lun",
+					"tue": "Mar",
+					"wed": "Mer",
+					"thu": "Jeu",
+					"fri": "Ven",
+					"sat": "Sam",
+					"sun": "Dim"
+				},
+				"error": {
+					"noDays": "Choisissez au moins un jour.",
+					"badTime": "Saisissez l'heure au format HH:MM.",
+					"windowOrder": "La fin de la plage doit suivre son début.",
+					"intervalTooSmall": "Le pas minimal est de {{min}} min.",
+					"intervalBeyondWindow": "Le pas doit tenir dans la plage horaire.",
+					"unknownTimezone": "Fuseau horaire inconnu — choisissez-en un dans la liste.",
+					"invalid": "Cette planification n'est pas valide."
+				}
+			}
 		},
 		"runHistory": {
 			"title": "Historique des exécutions",

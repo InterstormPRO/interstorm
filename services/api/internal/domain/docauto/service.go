@@ -8,13 +8,16 @@ import (
 
 // ParseInput starts a parse run for one task/scan against a form.
 // VersionID pins an exact published version; nil means the form's latest
-// published version is resolved at run time.
+// published version is resolved at run time. Strategy says how fields are
+// filled: auto resolves patterns first and asks the model only about the
+// rest, rules never calls a model, llm skips the deterministic pass.
 type ParseInput struct {
 	ProjectID uuid.UUID
 	FormID    uuid.UUID
 	VersionID *uuid.UUID
 	TaskID    uuid.UUID
 	ActorID   uuid.UUID
+	Strategy  ExtractionStrategy
 }
 
 // FillInput starts a fill run for a parsed document (DocumentID nil = the
@@ -22,6 +25,19 @@ type ParseInput struct {
 type FillInput struct {
 	ProjectID  uuid.UUID
 	FormID     uuid.UUID
+	TaskID     uuid.UUID
+	ActorID    uuid.UUID
+	DocumentID *uuid.UUID
+}
+
+// VerifyInput starts a verification run: the document (nil = the newest one on
+// the task) is compared with its form's values, the scan it was parsed from and
+// the file the fill block produced. FormID is only used for the block's own
+// bookkeeping; the checks read the form version the document was parsed
+// against.
+type VerifyInput struct {
+	ProjectID  uuid.UUID
+	FormID     *uuid.UUID
 	TaskID     uuid.UUID
 	ActorID    uuid.UUID
 	DocumentID *uuid.UUID
@@ -62,13 +78,25 @@ type Service interface {
 	GetForm(ctx context.Context, projectID, formID uuid.UUID) (*Form, error)
 	CreateForm(ctx context.Context, projectID, actorID uuid.UUID, in FormInput) (*Form, error)
 	UpdateForm(ctx context.Context, projectID, formID, actorID uuid.UUID, in FormDraftInput) (*Form, error)
-	PublishForm(ctx context.Context, projectID, formID, actorID uuid.UUID) (*FormVersion, error)
+	// PublishForm freezes the draft as the next version. The returned missing
+	// tokens are the fields' placeholders the template does not contain — the
+	// version is still published (a placeholder may be added to the template
+	// later), but the editor warns that those values would not be written.
+	PublishForm(ctx context.Context, projectID, formID, actorID uuid.UUID) (*FormVersion, []string, error)
 
 	ParseTaskDocument(ctx context.Context, in ParseInput) (*Document, error)
 	FillTaskDocument(ctx context.Context, in FillInput) (*Document, error)
+	// VerifyTaskDocument checks a filled document against the scan it was
+	// parsed from and the file the fill produced, stores the disagreements
+	// on the document and attaches the протокол разногласий to the task when
+	// there are any.
+	VerifyTaskDocument(ctx context.Context, in VerifyInput) (*Document, error)
 	// FillDocument fills an already parsed document from the review screen;
 	// form and task are resolved from the document itself.
 	FillDocument(ctx context.Context, projectID, documentID, actorID uuid.UUID) (*Document, error)
+	// VerifyDocument re-runs the check from the review screen, on a document
+	// the fill block already produced.
+	VerifyDocument(ctx context.Context, projectID, documentID, actorID uuid.UUID) (*Document, error)
 
 	GetDocument(ctx context.Context, projectID, documentID uuid.UUID) (*Document, error)
 	// ApproveDocument marks a document reviewed. A document with blocking

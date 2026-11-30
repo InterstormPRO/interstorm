@@ -102,10 +102,12 @@ const (
 	// statelessly, every time — see TriggerConfig) currently in a status
 	// whose category is "done".
 	TriggerPredecessorDone TriggerType = "predecessor_done"
-	// TriggerCron fires on a recurring schedule (TriggerConfig.CronExpression)
-	// rather than reacting to a task event. Like TriggerPredecessorDone, it
-	// has no natural task of its own, so it always carries a fixed
-	// TargetTaskID — the task the graph runs against on every fire.
+	// TriggerCron fires on a recurring schedule — either the user-facing
+	// TriggerConfig.Schedule or, for nodes saved before it existed, the
+	// legacy TriggerConfig.CronExpression — rather than reacting to a task
+	// event. Like TriggerPredecessorDone, it has no natural task of its own,
+	// so it always carries a fixed TargetTaskID — the task the graph runs
+	// against on every fire.
 	TriggerCron TriggerType = "cron"
 	// TriggerAPITrigger fires when an external caller POSTs to this node's
 	// webhook endpoint with a valid secret token (see WebhookToken). Like
@@ -246,22 +248,29 @@ const (
 	// the JSON document from the approved values and attaches the result to
 	// the task. It refuses to fill while blocking issues remain unapproved.
 	ActionDocautoFillForm ActionType = "docauto_fill_form"
+	// ActionDocautoVerifyDocument is the escalation check: it compares the
+	// filled document with the values the form holds and with the scan the
+	// document was parsed from, and attaches a протокол разногласий when a
+	// value disagrees. The document goes to "disputed" instead of "failed" —
+	// the file exists, a human has to settle what it says.
+	ActionDocautoVerifyDocument ActionType = "docauto_verify_document"
 )
 
 // ValidBuiltinActionTypes is the set of built-in action type values.
 var ValidBuiltinActionTypes = map[ActionType]bool{
-	ActionUpdateTask:       true,
-	ActionCreateTask:       true,
-	ActionAddComment:       true,
-	ActionNotify:           true,
-	ActionLinkTask:         true,
-	ActionTriggerAIAgent:   true,
-	ActionCallAPI:          true,
-	ActionWait:             true,
-	ActionUpdateSprint:     true,
-	ActionCompleteSprint:   true,
-	ActionDocautoParseScan: true,
-	ActionDocautoFillForm:  true,
+	ActionUpdateTask:            true,
+	ActionCreateTask:            true,
+	ActionAddComment:            true,
+	ActionNotify:                true,
+	ActionLinkTask:              true,
+	ActionTriggerAIAgent:        true,
+	ActionCallAPI:               true,
+	ActionWait:                  true,
+	ActionUpdateSprint:          true,
+	ActionCompleteSprint:        true,
+	ActionDocautoParseScan:      true,
+	ActionDocautoFillForm:       true,
+	ActionDocautoVerifyDocument: true,
 }
 
 // NodeRequiresTask reports whether a node needs a task in context to
@@ -456,10 +465,18 @@ type TriggerConfig struct {
 	// TargetTaskID may only connect to call_api actions downstream —
 	// enforced at edge-creation/node-update/activate time, not just here.
 	TargetTaskID *uuid.UUID `json:"target_task_id,omitempty"`
-	// CronExpression configures TriggerCron: a standard 5-field cron
-	// expression (minute hour day-of-month month day-of-week), parsed via
-	// robfig/cron's ParseStandard and evaluated in UTC.
+	// CronExpression configures TriggerCron in its legacy form: a standard
+	// 5-field cron expression (minute hour day-of-month month day-of-week),
+	// parsed via robfig/cron's ParseStandard and evaluated in UTC. A node that
+	// carries Schedule instead (the builder UI's normal shape) must leave this
+	// empty — the two are mutually exclusive sources of the same schedule.
 	CronExpression string `json:"cron_expression,omitempty"`
+	// Schedule configures TriggerCron in its user-facing form: weekdays, a
+	// daily window, a fixed step inside it and the timezone all of that is
+	// read in. It exists because "every 45 minutes from 09:00 to 19:00" is not
+	// expressible as a 5-field cron at all (see CronSchedule). Mutually
+	// exclusive with CronExpression.
+	Schedule *CronSchedule `json:"schedule,omitempty"`
 	// Field configures TriggerFieldChanged: one of ValidChangedFields. A
 	// "custom_fields" change fires for any custom field (the recorded change
 	// does not say which one was edited).
@@ -633,18 +650,25 @@ type ActionConfig struct {
 	Docauto *DocautoAction `json:"docauto,omitempty"`
 }
 
-// DocautoAction is the shared config of the two docauto blocks.
+// DocautoAction is the shared config of the docauto blocks.
 //
-// FormID must reference a published form of the automation's project.
-// DocumentID is fill-only: nil means "the newest document the parse block
-// produced on this task", which is what a parse -> fill chain wants.
+// FormID must reference a published form of the automation's project; the
+// verification block may leave it empty and check whichever document the fill
+// produced. DocumentID picks a concrete document: nil means "the newest one the
+// parse block produced on this task", which is what a parse -> fill -> verify
+// chain wants.
 // VersionID pins an exact published version; nil means the form's latest
 // published version (resolved at run time, so republishing a form does not
 // silently change a live automation only when a version was pinned).
+// Strategy is parse-only: "auto" (the default) resolves the fields that carry
+// a mask or a search pattern from the recognised text and asks the model only
+// about the rest, "rules" never asks a model, "llm" skips the deterministic
+// pass.
 type DocautoAction struct {
 	FormID     *uuid.UUID `json:"form_id,omitempty"`
 	VersionID  *uuid.UUID `json:"version_id,omitempty"`
 	DocumentID *uuid.UUID `json:"document_id,omitempty"`
+	Strategy   string     `json:"strategy,omitempty"`
 }
 
 // DynamicSources are the tasks a DynamicValue can read from: the walk's own

@@ -134,6 +134,7 @@ type automationActivityRecorder interface {
 type automationDocautoRunner interface {
 	ParseTaskDocument(ctx context.Context, in docautodom.ParseInput) (*docautodom.Document, error)
 	FillTaskDocument(ctx context.Context, in docautodom.FillInput) (*docautodom.Document, error)
+	VerifyTaskDocument(ctx context.Context, in docautodom.VerifyInput) (*docautodom.Document, error)
 }
 
 // automationPluginRuntime is the minimal plugin-runtime surface the engine
@@ -2257,7 +2258,8 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 			return false, nil, fmt.Errorf("trigger_ai_agent: missing member_id")
 		}
 		return c.applyTriggerAIAgentOnTask(ctx, projectID, task, *cfg.MemberID, automationName, renderAgentMessage(cfg.Message, vars), cfg.CodeInterpreter)
-	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm:
+	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm,
+		automationdom.ActionDocautoVerifyDocument:
 		applied, err := c.applyDocauto(ctx, projectID, task, actionType, cfg.Docauto, automationName)
 		return applied, nil, err
 	default:
@@ -2266,18 +2268,20 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 	}
 }
 
-// applyDocauto runs one of the two document blocks against task. The parse
-// block reads the newest scan on the task, extracts the form's fields and
-// validates them; a document that needs a human is stored in review and its
-// summary is attached to the task. The fill block renders the parsed values
-// into the form's docx/xlsx template or a JSON file and attaches the result.
-// Both blocks report applied=true once a document exists — review state is
-// not a failure, and the graph keeps walking so the review task can follow.
+// applyDocauto runs one of the document blocks against task. The parse block
+// reads the newest scan on the task, extracts the form's fields and validates
+// them; a document that needs a human is stored in review and its summary is
+// attached to the task. The fill block renders the parsed values into the
+// form's docx/xlsx template or a JSON file and attaches the result. The verify
+// block compares that file with the scan and attaches a протокол разногласий.
+// Every block reports applied=true once a document exists — review and dispute
+// states are not failures, and the graph keeps walking so the follow-up task
+// can act on them.
 func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, actionType automationdom.ActionType, cfg *automationdom.DocautoAction, automationName string) (bool, error) {
 	if c.docauto == nil {
 		return false, fmt.Errorf("%s: document automation is not configured", actionType)
 	}
-	if cfg == nil || cfg.FormID == nil {
+	if actionType != automationdom.ActionDocautoVerifyDocument && (cfg == nil || cfg.FormID == nil) {
 		return false, fmt.Errorf("%s: missing form_id", actionType)
 	}
 
@@ -2292,6 +2296,7 @@ func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UU
 			FormID:    *cfg.FormID,
 			VersionID: cfg.VersionID,
 			TaskID:    task.ID,
+			Strategy:  docautodom.ExtractionStrategy(cfg.Strategy),
 		})
 	case automationdom.ActionDocautoFillForm:
 		doc, err = c.docauto.FillTaskDocument(ctx, docautodom.FillInput{
@@ -2299,6 +2304,20 @@ func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UU
 			FormID:     *cfg.FormID,
 			TaskID:     task.ID,
 			DocumentID: cfg.DocumentID,
+		})
+	case automationdom.ActionDocautoVerifyDocument:
+		// The form is resolved from the document itself; a pinned form on
+		// the node only narrows the block and is not used here. cfg is
+		// allowed to be nil: verifying "whatever was filled on this task"
+		// needs no configuration at all.
+		var documentID *uuid.UUID
+		if cfg != nil {
+			documentID = cfg.DocumentID
+		}
+		doc, err = c.docauto.VerifyTaskDocument(ctx, docautodom.VerifyInput{
+			ProjectID:  projectID,
+			TaskID:     task.ID,
+			DocumentID: documentID,
 		})
 	default:
 		return false, fmt.Errorf("docauto: unexpected action type %q", actionType)

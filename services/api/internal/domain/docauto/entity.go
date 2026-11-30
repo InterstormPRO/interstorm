@@ -50,6 +50,14 @@ const (
 // {{Key}} unless Placeholder says otherwise) and the JSON output. Label and
 // Hint steer the extraction model; Hint is the "native hint" a user writes
 // once ("ИНН, 10 или 12 цифр, обычно рядом с адресом").
+//
+// Mask and Search make a field resolvable without a model. Search is a regex
+// whose first capture group (or whole match) is the raw value; when it is
+// empty, a search is derived from Mask. Mask is the format the value must
+// take: '#' is a digit, '@' a Cyrillic letter, '&' a Latin letter, every other
+// character is a literal. A masked value is normalised — separators inserted,
+// case folded, lookalike letters folded to the mask's alphabet — so
+// "А111АА777" becomes "А 111 АА 777" and reaches the template that way.
 type Field struct {
 	Key         string    `json:"key"`
 	Label       string    `json:"label,omitempty"`
@@ -57,6 +65,14 @@ type Field struct {
 	Hint        string    `json:"hint,omitempty"`
 	Placeholder string    `json:"placeholder,omitempty"`
 	Required    bool      `json:"required,omitempty"`
+	Mask        string    `json:"mask,omitempty"`
+	Search      string    `json:"search,omitempty"`
+}
+
+// Deterministic reports whether the field can be resolved from the recognised
+// text without asking a model.
+func (f Field) Deterministic() bool {
+	return f.Mask != "" || f.Search != ""
 }
 
 // Token is the template placeholder that receives the field's value.
@@ -65,6 +81,37 @@ func (f Field) Token() string {
 		return f.Placeholder
 	}
 	return "{{" + f.Key + "}}"
+}
+
+// ExtractionStrategy says how the parse block fills a form's fields.
+//
+// The default is auto: every field with a mask or a search pattern is resolved
+// from the recognised text, and the extraction model is asked only about the
+// fields that are still empty — so a form whose fields are all covered by
+// patterns never calls a model at all. Rules asks no model ever; LLM skips the
+// deterministic pass.
+type ExtractionStrategy string
+
+// Extraction strategies.
+const (
+	StrategyAuto  ExtractionStrategy = "auto"
+	StrategyRules ExtractionStrategy = "rules"
+	StrategyLLM   ExtractionStrategy = "llm"
+)
+
+// ValidExtractionStrategies is the set the API accepts.
+var ValidExtractionStrategies = map[ExtractionStrategy]bool{
+	StrategyAuto:  true,
+	StrategyRules: true,
+	StrategyLLM:   true,
+}
+
+// EffectiveStrategy defaults an unset strategy to auto.
+func (s ExtractionStrategy) EffectiveStrategy() ExtractionStrategy {
+	if s == "" {
+		return StrategyAuto
+	}
+	return s
 }
 
 // RuleKind is the validation primitive a rule applies.
@@ -177,7 +224,53 @@ const (
 	DocumentApproved       DocumentStatus = "approved"
 	DocumentFilled         DocumentStatus = "filled"
 	DocumentFailed         DocumentStatus = "failed"
+	// DocumentDisputed is a filled document whose verification found a value
+	// that disagrees with the scan or never made it into the rendered file.
+	// It is not a failure — the file exists — but a human has to settle the
+	// disagreements before the result can be trusted.
+	DocumentDisputed DocumentStatus = "disputed"
 )
+
+// Disagreement codes the verification block reports.
+const (
+	// DisagreementNotInSource: the value does not occur in the recognised
+	// text, so it was not read from this scan (typed by hand, read from
+	// another document, or guessed).
+	DisagreementNotInSource = "not_in_source"
+	// DisagreementNotInDocument: the value the form holds never made it into
+	// the filled file — the template lacked its placeholder, or the filler
+	// skipped the part that holds it.
+	DisagreementNotInDocument = "not_in_document"
+	// DisagreementPlaceholderLeft: a {{token}} survived filling, so the file
+	// shows a placeholder where a value belongs.
+	DisagreementPlaceholderLeft = "placeholder_left"
+	// DisagreementMissingValue: a required field is empty in the filled
+	// document.
+	DisagreementMissingValue = "missing_value"
+)
+
+// Disagreement is one finding of the verification block: a field whose value
+// does not match the scan, does not appear in the filled document, or a
+// placeholder the fill left behind. The протокол разногласий (JSON + DOCX) is
+// built from this list, so every entry carries the field, the value in
+// question and a human-readable message.
+type Disagreement struct {
+	Field    string   `json:"field,omitempty"`
+	Label    string   `json:"label,omitempty"`
+	Code     string   `json:"code"`
+	Value    string   `json:"value,omitempty"`
+	Message  string   `json:"message"`
+	Severity Severity `json:"severity,omitempty"`
+}
+
+// EffectiveSeverity defaults a disagreement to blocking: a value that does not
+// match the scan is exactly what the block exists to escalate.
+func (d Disagreement) EffectiveSeverity() Severity {
+	if d.Severity == SeverityWarning {
+		return SeverityWarning
+	}
+	return SeverityBlocking
+}
 
 // Document is one scan processed against a form version: the extracted
 // values, the issues found, and where the evidence for each value came from.
@@ -190,12 +283,21 @@ type Document struct {
 	FormVersionID uuid.UUID
 	TaskID        *uuid.UUID
 	SourceFileID  *uuid.UUID
-	Values        map[string]string
-	Issues        []Issue
-	Evidence      map[string]string
-	Confidence    map[string]float64
-	Status        DocumentStatus
-	OutputFileID  *uuid.UUID
+	// SourceText is the recognised text the values were read from. It is kept
+	// so the verification block can compare a value with what the scan
+	// actually said without paying the provider to read the scan twice.
+	SourceText   string
+	Values       map[string]string
+	Issues       []Issue
+	Evidence     map[string]string
+	Confidence   map[string]float64
+	Status       DocumentStatus
+	OutputFileID *uuid.UUID
+	// Disagreements is the last verification's findings — empty means the
+	// filled file matched the scan and the form. VerifiedAt is nil until the
+	// verification block has run on the document.
+	Disagreements []Disagreement
+	VerifiedAt    *time.Time
 	// ApprovedBy/ApprovedAt record the human decision. They are also set
 	// when blocking issues were overridden with a reason, so "who let this
 	// through and when" does not live only inside a warning message.
@@ -203,6 +305,12 @@ type Document struct {
 	ApprovedAt *time.Time
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
+}
+
+// HasDisagreements reports whether the last verification found anything to
+// escalate.
+func (d *Document) HasDisagreements() bool {
+	return len(d.Disagreements) > 0
 }
 
 // HasBlockingIssues reports whether any issue blocks filling.

@@ -16,7 +16,8 @@
 				"dangerZone": "危险区域",
 				"plugins": "插件",
 				"export": "导出",
-				"protocols": "会议纪要"
+				"protocols": "会议纪要",
+				"documents": "文档"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1710,6 +1711,114 @@
 				"inProgress": "正在导出…"
 			}
 		},
+		"docauto": {
+			"title": "文档表单",
+			"description": "文档模板以及「将扫描件解析到表单」区块从扫描件中提取、再由「按表单填写文档」区块写回的字段。自动化只使用已发布的表单版本。",
+			"newForm": "新建表单",
+			"editForm": "打开表单",
+			"noPermission": {
+				"title": "没有文档表单的权限",
+				"description": "表单属于自动化：请项目管理员授予修改自动化的权限。"
+			},
+			"empty": {
+				"title": "还没有表单",
+				"description": "从模板创建表单：上传 docx 或 xlsx，描述字段、掩码和规则，然后发布——它就会出现在自动化区块中。",
+				"createForm": "创建表单"
+			},
+			"table": {
+				"name": "名称",
+				"format": "格式",
+				"fields": "字段",
+				"fieldCount": "{{count}}",
+				"status": "状态"
+			},
+			"status": {
+				"draft": "草稿",
+				"published": "已发布"
+			},
+			"editor": {
+				"createTitle": "新建文档表单",
+				"editTitle": "文档表单",
+				"description": "模板、字段和校验规则。自动化区块使用已发布的版本。",
+				"nameLabel": "名称",
+				"namePlaceholder": "例如：交接单",
+				"descriptionLabel": "说明",
+				"optional": "（可选）",
+				"descriptionPlaceholder": "这个表单用于什么",
+				"formatLabel": "输出格式",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "按上传的 Word 模板填写：字段值填入占位符的位置。",
+					"xlsx": "按上传的 Excel 模板填写：字段值填入带占位符的单元格。",
+					"json": "不需要模板：字段值按字段键保存到 JSON。"
+				},
+				"templateLabel": "文档模板",
+				"templateChoose": "选择文件",
+				"templateReplace": "替换模板",
+				"templateCurrent": "模板已上传",
+				"templateHint": "用占位符代替值的 docx 或 xlsx 文件。",
+				"placeholdersHint": "模板中每个值都应位于占位符 {{token}} 处（如果字段单独设置则用自己的占位符）。发布时会显示模板缺少哪些占位符。",
+				"fieldsLabel": "字段",
+				"fieldsHint": "键是值在模板和 JSON 中的名称。标签和提示用于在无法避免时帮助模型。",
+				"addField": "添加字段",
+				"fieldKey": "键",
+				"fieldLabel": "标签",
+				"fieldRequired": "必填",
+				"fieldTypes": {
+					"text": "文本",
+					"number": "数字",
+					"date": "日期",
+					"bool": "是/否"
+				},
+				"removeField": "删除字段",
+				"fieldMaskPlaceholder": "掩码：@ ### @@ ###",
+				"fieldMaskHint": "值格式的掩码",
+				"fieldSearchPlaceholder": "搜索正则表达式",
+				"fieldHintPlaceholder": "给 AI 的提示",
+				"maskHint": "掩码定义格式：# — 数字，@ — 俄文字母，& — 拉丁字母，其余原样保留。「@ ### @@ ###」能找到 A111AA777 并写成「A 111 AA 777」。带掩码或表达式的字段无需 AI 即可填写。",
+				"rulesLabel": "校验规则",
+				"rulesHint": "解析后的文档必须满足的条件。阻断规则会阻止填写，直到问题被修正。",
+				"addRule": "添加规则",
+				"removeRule": "删除规则",
+				"ruleField": "字段",
+				"ruleKinds": {
+					"required": "必填",
+					"regex": "按正则表达式",
+					"range": "在范围内",
+					"date": "日期",
+					"equals_field": "等于另一字段",
+					"in": "属于值之一",
+					"sum": "字段之和",
+					"llm": "AI 校验"
+				},
+				"rulePattern": "正则表达式",
+				"ruleMin": "最小值",
+				"ruleMax": "最大值",
+				"ruleOther": "其他字段，用逗号分隔",
+				"ruleValues": "允许的值，用逗号分隔",
+				"rulePrompt": "AI 应检查什么",
+				"ruleMessage": "违反时的消息",
+				"ruleSeverity": {
+					"blocking": "阻断",
+					"warning": "警告"
+				},
+				"published": {
+					"body": "版本 {{version}} 已发布——自动化区块已在使用它。",
+					"missing": "模板中缺少占位符：{{tokens}}。这些值不会写入文档。"
+				},
+				"error": "无法保存表单。请检查字段和规则。",
+				"publishError": "无法发布表单。",
+				"createHint": "先保存草稿，然后发布。",
+				"publishHint": "草稿修改只有在发布后才会进入自动化。",
+				"cancel": "关闭",
+				"save": "保存草稿",
+				"publish": "发布"
+			}
+		},
 		"protocolTemplates": {
 			"title": "会议纪要",
 			"description": "会议纪要按照模板根据转写文本生成：包括给模型的指令和回答必须包含的章节。",
@@ -2871,7 +2980,7 @@
 			"tag_added": "添加标签时",
 			"due_date_reached": "到达截止日期时",
 			"predecessor_done": "前置任务完成时",
-			"cron": "定时计划",
+			"cron": "定时",
 			"api_trigger": "Webhook",
 			"sprint_created": "冲刺创建时",
 			"sprint_started": "冲刺开始时",
@@ -2895,7 +3004,8 @@
 			"add_comment": "添加评论",
 			"notify": "发送通知",
 			"docauto_parse_scan": "将扫描件解析到表单",
-			"docauto_fill_form": "按表单填写文档"
+			"docauto_fill_form": "按表单填写文档",
+			"docauto_verify_document": "校验已填写的文档"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3109,9 +3219,23 @@
 				"opsLabel": "此字段的应用方式",
 				"docautoParseHint": "读取任务上最新的扫描件，提取表单字段并进行校验。不确定或缺失的值会标记为待复核。",
 				"docautoFillHint": "用解析出的值填充表单的 Word/Excel 模板（或生成 JSON 文件），并把结果附加到任务。存在未批准的阻断问题时不会填写。",
+				"docautoVerifyHint": "将已填写的文档与表单及扫描件的识别文本进行比对：识别文本或文件中缺失的值会写入随任务附上的分歧记录。",
+				"docautoAnyForm": "任意表单 — 按文档确定",
 				"docautoFormLabel": "表单",
 				"docautoFormPlaceholder": "选择表单",
 				"docautoNoForms": "还没有已发布的表单。请先创建并发布表单。",
+				"docautoManageForms": "配置文档表单",
+				"docautoStrategyLabel": "提取方式",
+				"docautoStrategy": {
+					"auto": "先用掩码和规则，其余交给 AI",
+					"rules": "仅用掩码和规则",
+					"llm": "仅用 AI"
+				},
+				"docautoStrategyHint": {
+					"auto": "带掩码或表达式的字段无需 AI 即可填写；只把剩余字段交给模型，如果没有剩余就不调用。",
+					"rules": "完全不调用 AI。未填写的字段会留空并计入问题。",
+					"llm": "即使掩码已足够，模型也会解析所有字段。"
+				},
 				"docautoFormLoading": "正在加载表单…",
 				"docautoFormMeta": "{{format}} · {{count}} 个字段"
 			},
@@ -3146,7 +3270,6 @@
 				"elseShort": "否则",
 				"pluginConditionMatched": "匹配",
 				"branchFallback": "分支 {{n}}",
-				"cronSchedule": "运行时间：{{expression}}",
 				"webhookReady": "已配置 Webhook",
 				"callApiSummary": "{{method}} {{host}}",
 				"jevNoulTrue": "是",
@@ -3154,7 +3277,8 @@
 				"waitMinutes": "等待 {{minutes}} 分钟",
 				"createTaskSummary": "创建：{{title}}",
 				"commentSummary": "评论：{{text}}",
-				"notifySummary": "通知：{{message}}"
+				"notifySummary": "通知：{{message}}",
+				"cronScheduleUtc": "按 {{expression}} 运行（UTC）"
 			},
 			"jev": {
 				"answerTypeLabel": "回答类型",
@@ -3181,7 +3305,49 @@
 				"trueThresholdLabel": "“真”阈值",
 				"thresholdHint": "低于此值时，工作流将走 Else 分支，而不采信该答案。"
 			},
-			"noConfigNeeded": "此节点无需配置——自动化执行到该节点时会立即生效。"
+			"noConfigNeeded": "此节点无需配置——自动化执行到该节点时会立即生效。",
+			"schedule": {
+				"modeBuilder": "定时",
+				"modeAdvanced": "高级 cron",
+				"daysLabel": "星期",
+				"presetEveryDay": "每天",
+				"presetWeekdays": "工作日",
+				"presetWeekends": "周末",
+				"presetCustom": "自定义星期",
+				"windowLabel": "时间段",
+				"fromLabel": "从",
+				"toLabel": "到",
+				"intervalLabel": "频率",
+				"intervalEvery": "每 {{minutes}} 分钟",
+				"intervalCustom": "自定义…",
+				"timezoneLabel": "时区",
+				"summaryShort": "{{days}} {{from}}–{{to}}，每 {{interval}} 分钟",
+				"nextFires": "接下来：{{times}}",
+				"legacyNotice": "此节点由 cron 表达式创建，按 UTC 运行。",
+				"convertToBuilder": "转换为构建器",
+				"summary_one": "{{days}} {{from}}–{{to}}，每 {{interval}} 分钟 — 每天约 {{count}} 次",
+				"summary_few": "{{days}} {{from}}–{{to}}，每 {{interval}} 分钟 — 每天约 {{count}} 次",
+				"summary_other": "{{days}} {{from}}–{{to}}，每 {{interval}} 分钟 — 每天约 {{count}} 次",
+				"summary_many": "{{days}} {{from}}–{{to}}，每 {{interval}} 分钟 — 每天约 {{count}} 次",
+				"dayShort": {
+					"mon": "周一",
+					"tue": "周二",
+					"wed": "周三",
+					"thu": "周四",
+					"fri": "周五",
+					"sat": "周六",
+					"sun": "周日"
+				},
+				"error": {
+					"noDays": "请至少选择一天。",
+					"badTime": "请按 HH:MM 格式输入时间。",
+					"windowOrder": "结束时间必须晚于开始时间。",
+					"intervalTooSmall": "最小间隔为 {{min}} 分钟。",
+					"intervalBeyondWindow": "间隔必须能放入时间段。",
+					"unknownTimezone": "未知时区，请从列表中选择。",
+					"invalid": "该定时设置无效。"
+				}
+			}
 		},
 		"runHistory": {
 			"title": "运行历史",

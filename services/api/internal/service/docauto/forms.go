@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
 )
 
 // maxTemplateBytes caps an uploaded template; documents and spreadsheets of a
@@ -126,21 +127,47 @@ func (s *Service) UpdateForm(ctx context.Context, projectID, formID, actorID uui
 	return form, nil
 }
 
-// PublishForm freezes the current draft as the next immutable version.
-func (s *Service) PublishForm(ctx context.Context, projectID, formID, actorID uuid.UUID) (*docautodom.FormVersion, error) {
+// PublishForm freezes the current draft as the next immutable version. It also
+// reports the fields whose placeholder the template does not contain: the
+// version is still published, but the editor warns that those values will not
+// appear in the filled file.
+func (s *Service) PublishForm(ctx context.Context, projectID, formID, actorID uuid.UUID) (*docautodom.FormVersion, []string, error) {
 	form, err := s.repo.GetForm(ctx, projectID, formID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := validateDefinition(form, false); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	publisher := actorID
 	version := &docautodom.FormVersion{PublishedBy: &publisher}
 	if err := s.repo.PublishForm(ctx, form, version); err != nil {
+		return nil, nil, err
+	}
+	missing, err := s.missingTemplateTokens(ctx, version)
+	if err != nil {
+		// The version is published; reporting the template problem must not
+		// turn a successful publish into a failed request.
+		return version, nil, nil
+	}
+	return version, missing, nil
+}
+
+// missingTemplateTokens reads the published template and lists the field
+// placeholders it does not contain. A JSON form has no template.
+func (s *Service) missingTemplateTokens(ctx context.Context, version *docautodom.FormVersion) ([]string, error) {
+	if !version.OutputFormat.NeedsTemplate() || version.TemplateFileID == nil {
+		return nil, nil
+	}
+	template, err := s.readTemplate(ctx, version)
+	if err != nil {
 		return nil, err
 	}
-	return version, nil
+	tokens := make([]string, 0, len(version.Fields))
+	for _, f := range version.Fields {
+		tokens = append(tokens, f.Token())
+	}
+	return platformdocauto.MissingTokens(version.OutputFormat, template, tokens)
 }
 
 // storeTemplate validates and stores an uploaded template on the form.
@@ -214,6 +241,19 @@ func validateDefinition(form *docautodom.Form, templateProvided bool) error {
 				return fmt.Errorf("%w: placeholder %q is used twice", docautodom.ErrInvalidInput, f.Placeholder)
 			}
 			placeholders[f.Placeholder] = true
+		}
+		if f.Mask != "" {
+			if len(parseMask(f.Mask).kinds) == 0 {
+				return fmt.Errorf("%w: mask %q of field %q has no placeholders (#, @ or &)", docautodom.ErrInvalidInput, f.Mask, f.Key)
+			}
+			if _, err := maskSearchRegexp(f.Mask); err != nil {
+				return fmt.Errorf("%w: mask of field %q does not compile: %v", docautodom.ErrInvalidInput, f.Key, err)
+			}
+		}
+		if search := strings.TrimSpace(f.Search); search != "" {
+			if _, err := regexp.Compile(search); err != nil {
+				return fmt.Errorf("%w: search pattern of field %q does not compile: %v", docautodom.ErrInvalidInput, f.Key, err)
+			}
 		}
 	}
 	for i := range form.Rules {

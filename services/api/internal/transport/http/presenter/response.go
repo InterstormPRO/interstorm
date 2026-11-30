@@ -778,6 +778,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeDocautoProviderNotConfigured
 	case errors.Is(err, docautodom.ErrProviderFailed):
 		return http.StatusBadGateway, apierr.CodeDocautoProviderFailed
+	case errors.Is(err, docautodom.ErrNotFilled):
+		return http.StatusConflict, apierr.CodeDocautoNotFilled
 	case errors.Is(err, annotationdom.ErrAnnotationNotFound):
 		return http.StatusNotFound, apierr.CodeAnnotationNotFound
 	case errors.Is(err, annotationdom.ErrAnnotationBodyEmpty),
@@ -1147,7 +1149,7 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusNotFound
 	case apierr.CodeDocautoFormNameTaken, apierr.CodeDocautoTemplateMissing,
 		apierr.CodeDocautoNotPublished, apierr.CodeDocautoBlockingIssues,
-		apierr.CodeDocautoProviderNotConfigured:
+		apierr.CodeDocautoProviderNotConfigured, apierr.CodeDocautoNotFilled:
 		return http.StatusConflict
 	case apierr.CodeDocautoInvalidInput:
 		return http.StatusBadRequest

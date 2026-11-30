@@ -16,7 +16,8 @@
 				"dangerZone": "Khu vực nguy hiểm",
 				"plugins": "Plugin",
 				"export": "Xuất dữ liệu",
-				"protocols": "Biên bản cuộc họp"
+				"protocols": "Biên bản cuộc họp",
+				"documents": "Tài liệu"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1710,6 +1711,114 @@
 				"inProgress": "Đang xuất…"
 			}
 		},
+		"docauto": {
+			"title": "Biểu mẫu tài liệu",
+			"description": "Mẫu tài liệu và các trường mà khối «Phân tích bản quét vào biểu mẫu» lấy từ bản quét, còn khối «Điền tài liệu theo biểu mẫu» ghi lại. Tự động hóa chỉ làm việc với phiên bản đã công bố của biểu mẫu.",
+			"newForm": "Biểu mẫu mới",
+			"editForm": "Mở biểu mẫu",
+			"noPermission": {
+				"title": "Không có quyền với biểu mẫu tài liệu",
+				"description": "Biểu mẫu thuộc về tự động hóa: hãy nhờ quản trị viên dự án cấp quyền sửa tự động hóa."
+			},
+			"empty": {
+				"title": "Chưa có biểu mẫu nào",
+				"description": "Tạo biểu mẫu từ mẫu: tải lên docx hoặc xlsx, mô tả các trường, mặt nạ và quy tắc rồi công bố — biểu mẫu sẽ xuất hiện trong các khối tự động hóa.",
+				"createForm": "Tạo biểu mẫu"
+			},
+			"table": {
+				"name": "Tên",
+				"format": "Định dạng",
+				"fields": "Trường",
+				"fieldCount": "{{count}}",
+				"status": "Trạng thái"
+			},
+			"status": {
+				"draft": "Bản nháp",
+				"published": "Đã công bố"
+			},
+			"editor": {
+				"createTitle": "Biểu mẫu tài liệu mới",
+				"editTitle": "Biểu mẫu tài liệu",
+				"description": "Mẫu, trường và quy tắc kiểm tra. Các khối tự động hóa dùng phiên bản đã công bố.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "Ví dụ: Biên bản bàn giao",
+				"descriptionLabel": "Mô tả",
+				"optional": "(không bắt buộc)",
+				"descriptionPlaceholder": "Biểu mẫu dùng để làm gì",
+				"formatLabel": "Định dạng kết quả",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Được điền theo mẫu Word đã tải lên: giá trị các trường thay vào vị trí giữ chỗ.",
+					"xlsx": "Được điền theo mẫu Excel đã tải lên: giá trị các trường thay vào ô có giữ chỗ.",
+					"json": "Không cần mẫu: giá trị được lưu vào JSON theo khóa của trường."
+				},
+				"templateLabel": "Mẫu tài liệu",
+				"templateChoose": "Chọn tệp",
+				"templateReplace": "Thay mẫu",
+				"templateCurrent": "Đã tải mẫu",
+				"templateHint": "Tệp docx hoặc xlsx trong đó giá trị được thay bằng giữ chỗ.",
+				"placeholdersHint": "Trong mẫu, mỗi giá trị phải nằm ở vị trí giữ chỗ {{token}} (hoặc giữ chỗ riêng nếu trường đặt). Khi công bố sẽ thấy mẫu thiếu những giữ chỗ nào.",
+				"fieldsLabel": "Trường",
+				"fieldsHint": "Khóa là tên giá trị trong mẫu và trong JSON. Nhãn và gợi ý giúp mô hình khi không còn cách nào khác.",
+				"addField": "Thêm trường",
+				"fieldKey": "khóa",
+				"fieldLabel": "Nhãn",
+				"fieldRequired": "bắt buộc",
+				"fieldTypes": {
+					"text": "văn bản",
+					"number": "số",
+					"date": "ngày",
+					"bool": "có/không"
+				},
+				"removeField": "Xóa trường",
+				"fieldMaskPlaceholder": "mặt nạ: @ ### @@ ###",
+				"fieldMaskHint": "Mặt nạ định dạng giá trị",
+				"fieldSearchPlaceholder": "biểu thức chính quy tìm kiếm",
+				"fieldHintPlaceholder": "gợi ý cho AI",
+				"maskHint": "Mặt nạ đặt định dạng: # — chữ số, @ — chữ Nga, & — chữ Latin, còn lại giữ nguyên. «@ ### @@ ###» tìm A111AA777 và ghi thành «A 111 AA 777». Trường có mặt nạ hoặc biểu thức được điền mà không cần AI.",
+				"rulesLabel": "Quy tắc kiểm tra",
+				"rulesHint": "Điều gì phải đúng trong tài liệu đã phân tích. Quy tắc chặn sẽ dừng việc điền cho đến khi được sửa.",
+				"addRule": "Thêm quy tắc",
+				"removeRule": "Xóa quy tắc",
+				"ruleField": "trường",
+				"ruleKinds": {
+					"required": "bắt buộc",
+					"regex": "theo biểu thức chính quy",
+					"range": "trong khoảng",
+					"date": "ngày",
+					"equals_field": "bằng trường khác",
+					"in": "một trong các giá trị",
+					"sum": "tổng các trường",
+					"llm": "kiểm tra bằng AI"
+				},
+				"rulePattern": "biểu thức chính quy",
+				"ruleMin": "tối thiểu",
+				"ruleMax": "tối đa",
+				"ruleOther": "các trường khác, cách nhau bằng dấu phẩy",
+				"ruleValues": "giá trị hợp lệ, cách nhau bằng dấu phẩy",
+				"rulePrompt": "AI cần kiểm tra gì",
+				"ruleMessage": "thông báo khi vi phạm",
+				"ruleSeverity": {
+					"blocking": "chặn",
+					"warning": "cảnh báo"
+				},
+				"published": {
+					"body": "Phiên bản {{version}} đã được công bố — các khối tự động hóa đã dùng nó.",
+					"missing": "Mẫu thiếu giữ chỗ: {{tokens}}. Những giá trị này sẽ không vào tài liệu."
+				},
+				"error": "Không lưu được biểu mẫu. Kiểm tra các trường và quy tắc.",
+				"publishError": "Không công bố được biểu mẫu.",
+				"createHint": "Trước tiên lưu bản nháp, sau đó công bố.",
+				"publishHint": "Thay đổi trong bản nháp chỉ đến tự động hóa sau khi công bố.",
+				"cancel": "Đóng",
+				"save": "Lưu bản nháp",
+				"publish": "Công bố"
+			}
+		},
 		"protocolTemplates": {
 			"title": "Biên bản cuộc họp",
 			"description": "Biên bản được tạo từ bản ghi lời theo mẫu: hướng dẫn cho mô hình và các mục mà câu trả lời phải có.",
@@ -2871,7 +2980,7 @@
 			"tag_added": "Nhãn được thêm",
 			"due_date_reached": "Đến hạn chót",
 			"predecessor_done": "(Các) công việc trước đã xong",
-			"cron": "Lịch cron",
+			"cron": "Lịch chạy",
 			"api_trigger": "Webhook",
 			"sprint_created": "Sprint được tạo",
 			"sprint_started": "Sprint bắt đầu",
@@ -2895,7 +3004,8 @@
 			"add_comment": "Thêm bình luận",
 			"notify": "Gửi thông báo",
 			"docauto_parse_scan": "Phân tích bản quét vào biểu mẫu",
-			"docauto_fill_form": "Điền tài liệu theo biểu mẫu"
+			"docauto_fill_form": "Điền tài liệu theo biểu mẫu",
+			"docauto_verify_document": "Kiểm tra tài liệu đã điền"
 		},
 		"nodeConfig": {
 			"save": "Lưu",
@@ -3109,9 +3219,23 @@
 				"opsLabel": "Cách áp dụng trường này",
 				"docautoParseHint": "Đọc bản quét mới nhất gắn với công việc, trích xuất các trường của biểu mẫu và kiểm tra. Giá trị không chắc chắn hoặc thiếu sẽ được đánh dấu để kiểm duyệt.",
 				"docautoFillHint": "Điền mẫu Word/Excel của biểu mẫu (hoặc tạo tệp JSON) bằng các giá trị đã phân tích và đính kèm kết quả vào công việc. Không điền khi còn vấn đề chặn chưa được duyệt.",
+				"docautoVerifyHint": "So sánh tài liệu đã điền với biểu mẫu và với văn bản nhận dạng của bản quét: giá trị thiếu trong bản quét hoặc trong tệp sẽ vào biên bản bất đồng đính kèm công việc.",
+				"docautoAnyForm": "Mọi biểu mẫu — theo tài liệu",
 				"docautoFormLabel": "Biểu mẫu",
 				"docautoFormPlaceholder": "Chọn biểu mẫu",
 				"docautoNoForms": "Chưa có biểu mẫu nào được công bố. Hãy tạo và công bố trước.",
+				"docautoManageForms": "Cấu hình biểu mẫu tài liệu",
+				"docautoStrategyLabel": "Cách trích xuất",
+				"docautoStrategy": {
+					"auto": "Mặt nạ và quy tắc trước, AI cho phần còn lại",
+					"rules": "Chỉ mặt nạ và quy tắc",
+					"llm": "Chỉ AI"
+				},
+				"docautoStrategyHint": {
+					"auto": "Trường có mặt nạ hoặc biểu thức được điền mà không cần AI; mô hình chỉ nhận các trường còn lại, và nếu không còn thì không gọi.",
+					"rules": "AI không được gọi. Trường chưa điền sẽ để trống và vào danh sách vấn đề.",
+					"llm": "Mô hình phân tích mọi trường, kể cả khi mặt nạ đã đủ."
+				},
 				"docautoFormLoading": "Đang tải biểu mẫu…",
 				"docautoFormMeta": "{{format}} · {{count}} trường"
 			},
@@ -3146,7 +3270,6 @@
 				"elseShort": "Trường hợp khác",
 				"pluginConditionMatched": "Khớp",
 				"branchFallback": "Nhánh {{n}}",
-				"cronSchedule": "Chạy {{expression}}",
 				"webhookReady": "Đã cấu hình webhook",
 				"callApiSummary": "{{method}} {{host}}",
 				"jevNoulTrue": "Có",
@@ -3154,7 +3277,8 @@
 				"waitMinutes": "Chờ {{minutes}} phút",
 				"createTaskSummary": "Tạo: {{title}}",
 				"commentSummary": "Bình luận: {{text}}",
-				"notifySummary": "Thông báo: {{message}}"
+				"notifySummary": "Thông báo: {{message}}",
+				"cronScheduleUtc": "Chạy {{expression}} (UTC)"
 			},
 			"jev": {
 				"answerTypeLabel": "Loại câu trả lời",
@@ -3181,7 +3305,49 @@
 				"trueThresholdLabel": "Ngưỡng \"đúng\"",
 				"thresholdHint": "Dưới ngưỡng này, quy trình sẽ đi theo nhánh Else thay vì tin tưởng câu trả lời."
 			},
-			"noConfigNeeded": "Nút này không cần cấu hình — nó tự thực hiện ngay khi tự động hóa chạy đến."
+			"noConfigNeeded": "Nút này không cần cấu hình — nó tự thực hiện ngay khi tự động hóa chạy đến.",
+			"schedule": {
+				"modeBuilder": "Lịch chạy",
+				"modeAdvanced": "Cron nâng cao",
+				"daysLabel": "Ngày",
+				"presetEveryDay": "Hằng ngày",
+				"presetWeekdays": "Ngày làm việc",
+				"presetWeekends": "Cuối tuần",
+				"presetCustom": "Chọn ngày",
+				"windowLabel": "Khung giờ",
+				"fromLabel": "từ",
+				"toLabel": "đến",
+				"intervalLabel": "Tần suất",
+				"intervalEvery": "mỗi {{minutes}} phút",
+				"intervalCustom": "Tùy chỉnh…",
+				"timezoneLabel": "Múi giờ",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút",
+				"nextFires": "Tiếp theo: {{times}}",
+				"legacyNotice": "Nút này được tạo bằng biểu thức cron và chạy theo UTC.",
+				"convertToBuilder": "Chuyển sang trình tạo",
+				"summary_one": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"summary_few": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"summary_other": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"summary_many": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"dayShort": {
+					"mon": "T2",
+					"tue": "T3",
+					"wed": "T4",
+					"thu": "T5",
+					"fri": "T6",
+					"sat": "T7",
+					"sun": "CN"
+				},
+				"error": {
+					"noDays": "Chọn ít nhất một ngày.",
+					"badTime": "Nhập giờ theo dạng HH:MM.",
+					"windowOrder": "Kết thúc phải sau khi bắt đầu.",
+					"intervalTooSmall": "Bước nhỏ nhất là {{min}} phút.",
+					"intervalBeyondWindow": "Bước phải nằm trong khung giờ.",
+					"unknownTimezone": "Múi giờ không xác định — chọn từ danh sách.",
+					"invalid": "Lịch chạy này không hợp lệ."
+				}
+			}
 		},
 		"runHistory": {
 			"title": "Lịch sử chạy",

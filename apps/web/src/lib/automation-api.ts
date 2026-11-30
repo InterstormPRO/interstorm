@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import axios from "axios";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
+import type { CronSchedule } from "./schedule-next";
 
 // ── API shapes ────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,7 @@ export const ACTION_TYPES = [
 	"complete_sprint",
 	"docauto_parse_scan",
 	"docauto_fill_form",
+	"docauto_verify_document",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -106,7 +108,11 @@ export const ACTION_TYPE_GROUPS = [
 	},
 	{
 		labelKey: "documentActions",
-		types: ["docauto_parse_scan", "docauto_fill_form"],
+		types: [
+			"docauto_parse_scan",
+			"docauto_fill_form",
+			"docauto_verify_document",
+		],
 	},
 ] as const satisfies readonly {
 	labelKey: string;
@@ -251,9 +257,13 @@ export interface TriggerConfig {
 	 * any specific task event, so — like predecessor_done — they need an
 	 * explicit fixed task for the graph to run against. */
 	target_task_id?: string;
-	/** cron: a standard 5-field cron expression (minute hour day-of-month
-	 * month day-of-week), evaluated in UTC. */
+	/** cron: the legacy form — a standard 5-field cron expression (minute hour
+	 * day-of-month month day-of-week), evaluated in UTC. Mutually exclusive
+	 * with `schedule`; the builder sends only one of the two. */
 	cron_expression?: string;
+	/** cron: the builder form — weekdays, a daily window, a step inside it and
+	 * the timezone it is read in. See lib/schedule-next. */
+	schedule?: CronSchedule;
 	/** Narrows any of the four sprint_* trigger types to firing only for
 	 * this one sprint. Omitted means "any sprint in the project". */
 	sprint_id?: string;
@@ -568,19 +578,32 @@ export interface ActionConfig {
 	/** complete_sprint: where to move the sprint's non-done tasks (omitted =
 	 * backlog). */
 	move_to_sprint_id?: string;
-	/** docauto_parse_scan / docauto_fill_form: the form the block works on. */
+	/** docauto_*: the form the block works on. The verification block may
+	 * leave it out and check whichever document the fill produced. */
 	docauto?: DocautoAction;
 }
 
-/** Shared config of the two document blocks. `version_id` pins an exact
+/** Shared config of the document blocks. `version_id` pins an exact
  * published version; omitted means the form's latest published version.
- * `document_id` is fill-only and defaults at run time to the newest document
- * the parse block produced on the same task. */
+ * `document_id` defaults at run time to the newest document the parse block
+ * produced on the same task. `strategy` decides how the parse
+ * block extracts values: auto (masks and patterns first, the model only for
+ * what is left), rules (never ask the model) or llm (always ask it). */
 export interface DocautoAction {
 	form_id?: string;
 	version_id?: string;
 	document_id?: string;
+	strategy?: DocautoExtractionStrategy;
 }
+
+/** `auto` is the default when the block does not name a strategy. */
+export type DocautoExtractionStrategy = "auto" | "rules" | "llm";
+
+export const DOCAUTO_STRATEGIES: readonly DocautoExtractionStrategy[] = [
+	"auto",
+	"rules",
+	"llm",
+];
 
 // ── API calls ─────────────────────────────────────────────────────────────────
 

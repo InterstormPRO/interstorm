@@ -36,6 +36,74 @@ func Fill(format docautodom.OutputFormat, template []byte, fields []docautodom.F
 	}
 }
 
+// MissingTokens reports which of the given tokens do not occur anywhere in the
+// template's text parts. Tokens are the placeholder strings Fill replaces
+// ("{{key}}" or a field's custom placeholder): a template that lacks one fills
+// silently without that value, so the form editor warns about it before a
+// version is published. A JSON form has no template and reports none.
+func MissingTokens(format docautodom.OutputFormat, template []byte, tokens []string) ([]string, error) {
+	if !format.NeedsTemplate() || len(template) == 0 || len(tokens) == 0 {
+		return nil, nil
+	}
+	text, err := templateText(format, template)
+	if err != nil {
+		return nil, err
+	}
+	var missing []string
+	for _, token := range tokens {
+		if !strings.Contains(text, token) {
+			missing = append(missing, token)
+		}
+	}
+	return missing, nil
+}
+
+// templateText joins the visible text of every part Fill would rewrite, one
+// paragraph or cell per line, so a placeholder split across runs still reads
+// as one token here like it does to the filler.
+func templateText(format docautodom.OutputFormat, template []byte) (string, error) {
+	zr, err := zip.NewReader(bytes.NewReader(template), int64(len(template)))
+	if err != nil {
+		return "", fmt.Errorf("%w: not a %s archive: %w", docautodom.ErrInvalidInput, format, err)
+	}
+	var out strings.Builder
+	for _, f := range zr.File {
+		isText := false
+		switch format {
+		case docautodom.FormatDOCX:
+			isText = isWordTextPart(f.Name)
+		case docautodom.FormatXLSX:
+			isText = isXLSXTextPart(f.Name)
+		}
+		if !isText {
+			continue
+		}
+		rc, err := f.Open()
+		if err != nil {
+			return "", fmt.Errorf("docauto: open %s: %w", f.Name, err)
+		}
+		data, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			return "", fmt.Errorf("docauto: read %s: %w", f.Name, err)
+		}
+		if format == docautodom.FormatDOCX {
+			for _, p := range docxParagraphRE.FindAll(data, -1) {
+				for _, m := range docxTextRE.FindAllSubmatch(p, -1) {
+					out.WriteString(unescapeXML(string(m[1])))
+				}
+				out.WriteByte('\n')
+			}
+			continue
+		}
+		for _, m := range xlsxTextRE.FindAllSubmatch(data, -1) {
+			out.WriteString(unescapeXML(string(m[1])))
+			out.WriteByte('\n')
+		}
+	}
+	return out.String(), nil
+}
+
 // --- DOCX ---------------------------------------------------------------------
 
 // Word splits a typed placeholder across runs when the user edited the text

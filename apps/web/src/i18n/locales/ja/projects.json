@@ -16,7 +16,8 @@
 				"dangerZone": "危険な操作",
 				"plugins": "プラグイン",
 				"export": "エクスポート",
-				"protocols": "会議の議事録"
+				"protocols": "会議の議事録",
+				"documents": "ドキュメント"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1710,6 +1711,114 @@
 				"inProgress": "エクスポート中…"
 			}
 		},
+		"docauto": {
+			"title": "ドキュメントフォーム",
+			"description": "「スキャンをフォームに解析」ブロックがスキャンから取り出し、「フォームから文書を作成」ブロックが書き戻すための、文書テンプレートとフィールドです。自動化は公開済みのフォームバージョンのみを使います。",
+			"newForm": "新しいフォーム",
+			"editForm": "フォームを開く",
+			"noPermission": {
+				"title": "ドキュメントフォームの権限がありません",
+				"description": "フォームは自動化に属します。プロジェクト管理者に自動化の変更権限を依頼してください。"
+			},
+			"empty": {
+				"title": "フォームはまだありません",
+				"description": "テンプレートからフォームを作成します。docx または xlsx をアップロードし、フィールド、マスク、ルールを定義して公開すると、自動化ブロックに表示されます。",
+				"createForm": "フォームを作成"
+			},
+			"table": {
+				"name": "名前",
+				"format": "形式",
+				"fields": "フィールド",
+				"fieldCount": "{{count}}",
+				"status": "ステータス"
+			},
+			"status": {
+				"draft": "下書き",
+				"published": "公開済み"
+			},
+			"editor": {
+				"createTitle": "新しいドキュメントフォーム",
+				"editTitle": "ドキュメントフォーム",
+				"description": "テンプレート、フィールド、検証ルール。自動化ブロックは公開済みバージョンを使用します。",
+				"nameLabel": "名前",
+				"namePlaceholder": "例：受渡書",
+				"descriptionLabel": "説明",
+				"optional": "（任意）",
+				"descriptionPlaceholder": "このフォームの用途",
+				"formatLabel": "出力形式",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "アップロードした Word テンプレートに沿って埋めます。フィールド値がプレースホルダーの位置に入ります。",
+					"xlsx": "アップロードした Excel テンプレートに沿って埋めます。フィールド値がプレースホルダーのあるセルに入ります。",
+					"json": "テンプレートは不要です。値はフィールドキーごとに JSON に保存されます。"
+				},
+				"templateLabel": "ドキュメントテンプレート",
+				"templateChoose": "ファイルを選択",
+				"templateReplace": "テンプレートを差し替え",
+				"templateCurrent": "テンプレートを読み込み済み",
+				"templateHint": "値の代わりにプレースホルダーがある docx または xlsx ファイル。",
+				"placeholdersHint": "テンプレートでは、各値の位置にプレースホルダー {{token}}（フィールドで個別に指定した場合はそれ）が必要です。公開時に、テンプレートに無いプレースホルダーが表示されます。",
+				"fieldsLabel": "フィールド",
+				"fieldsHint": "キーはテンプレートと JSON での値の名前です。ラベルとヒントは、やむを得ないときにモデルを助けます。",
+				"addField": "フィールドを追加",
+				"fieldKey": "キー",
+				"fieldLabel": "ラベル",
+				"fieldRequired": "必須",
+				"fieldTypes": {
+					"text": "テキスト",
+					"number": "数値",
+					"date": "日付",
+					"bool": "はい/いいえ"
+				},
+				"removeField": "フィールドを削除",
+				"fieldMaskPlaceholder": "マスク：@ ### @@ ###",
+				"fieldMaskHint": "値の形式マスク",
+				"fieldSearchPlaceholder": "検索用の正規表現",
+				"fieldHintPlaceholder": "AI へのヒント",
+				"maskHint": "マスクは形式を定義します：# — 数字、@ — ロシア文字、& — ラテン文字、それ以外はそのままです。「@ ### @@ ###」は A111AA777 を見つけ、「A 111 AA 777」として記録します。マスクまたは式のあるフィールドは AI なしで埋まります。",
+				"rulesLabel": "検証ルール",
+				"rulesHint": "解析されたドキュメントで満たすべき条件。ブロックルールがあると、修正されるまで埋め込みを止めます。",
+				"addRule": "ルールを追加",
+				"removeRule": "ルールを削除",
+				"ruleField": "フィールド",
+				"ruleKinds": {
+					"required": "必須",
+					"regex": "正規表現で",
+					"range": "範囲内",
+					"date": "日付",
+					"equals_field": "他のフィールドと等しい",
+					"in": "いずれかの値",
+					"sum": "フィールドの合計",
+					"llm": "AI チェック"
+				},
+				"rulePattern": "正規表現",
+				"ruleMin": "最小",
+				"ruleMax": "最大",
+				"ruleOther": "他のフィールドをカンマ区切り",
+				"ruleValues": "許容値をカンマ区切り",
+				"rulePrompt": "AI が確認すべき内容",
+				"ruleMessage": "違反時のメッセージ",
+				"ruleSeverity": {
+					"blocking": "ブロック",
+					"warning": "警告"
+				},
+				"published": {
+					"body": "バージョン {{version}} を公開しました。自動化ブロックはすでにこれを使用しています。",
+					"missing": "テンプレートにプレースホルダーがありません：{{tokens}}。これらの値はドキュメントに入りません。"
+				},
+				"error": "フォームを保存できませんでした。フィールドとルールを確認してください。",
+				"publishError": "フォームを公開できませんでした。",
+				"createHint": "まず下書きを保存し、次に公開してください。",
+				"publishHint": "下書きの変更は公開後にのみ自動化へ反映されます。",
+				"cancel": "閉じる",
+				"save": "下書きを保存",
+				"publish": "公開"
+			}
+		},
 		"protocolTemplates": {
 			"title": "会議の議事録",
 			"description": "議事録はテンプレートに沿って文字起こしから作成されます。モデルへの指示と、回答に含めるべきセクションを定義します。",
@@ -2871,7 +2980,7 @@
 			"tag_added": "タグ追加時",
 			"due_date_reached": "期日到達時",
 			"predecessor_done": "先行タスク完了時",
-			"cron": "Cronスケジュール",
+			"cron": "スケジュール",
 			"api_trigger": "Webhook",
 			"sprint_created": "スプリント作成",
 			"sprint_started": "スプリント開始",
@@ -2895,7 +3004,8 @@
 			"add_comment": "コメントを追加",
 			"notify": "通知を送信",
 			"docauto_parse_scan": "スキャンをフォームに解析",
-			"docauto_fill_form": "フォームから文書を作成"
+			"docauto_fill_form": "フォームから文書を作成",
+			"docauto_verify_document": "入力済み文書を検証"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3109,9 +3219,23 @@
 				"opsLabel": "このフィールドの適用方法",
 				"docautoParseHint": "タスクに添付された最新のスキャンを読み取り、フォームの項目を抽出して検証します。不確かな値や欠けている値は確認待ちになります。",
 				"docautoFillHint": "解析した値で Word/Excel テンプレート（または JSON）を作成し、タスクに添付します。重大な指摘が承認されるまで作成しません。",
+				"docautoVerifyHint": "入力済み文書をフォームおよびスキャンの認識テキストと照合します。スキャンまたはファイルに存在しない値は、タスクに添付される不一致記録に記載されます。",
+				"docautoAnyForm": "任意のフォーム — 文書から判定",
 				"docautoFormLabel": "フォーム",
 				"docautoFormPlaceholder": "フォームを選択",
 				"docautoNoForms": "公開済みのフォームがありません。先にフォームを作成して公開してください。",
+				"docautoManageForms": "ドキュメントフォームを設定",
+				"docautoStrategyLabel": "抽出方法",
+				"docautoStrategy": {
+					"auto": "まずマスクとルール、残りは AI",
+					"rules": "マスクとルールのみ",
+					"llm": "AI のみ"
+				},
+				"docautoStrategyHint": {
+					"auto": "マスクまたは式のあるフィールドは AI なしで埋まります。残りのフィールドだけをモデルに渡し、残りがなければ呼び出しません。",
+					"rules": "AI は呼び出されません。未入力のフィールドは空のまま問題として記録されます。",
+					"llm": "マスクで足りる場合でも、モデルがすべてのフィールドを解析します。"
+				},
 				"docautoFormLoading": "フォームを読み込み中…",
 				"docautoFormMeta": "{{format}} · {{count}} 項目"
 			},
@@ -3146,7 +3270,6 @@
 				"elseShort": "それ以外",
 				"pluginConditionMatched": "一致",
 				"branchFallback": "分岐{{n}}",
-				"cronSchedule": "{{expression}} に実行",
 				"webhookReady": "Webhook設定済み",
 				"callApiSummary": "{{method}} {{host}}",
 				"jevNoulTrue": "はい",
@@ -3154,7 +3277,8 @@
 				"waitMinutes": "{{minutes}}分待機",
 				"createTaskSummary": "作成: {{title}}",
 				"commentSummary": "コメント: {{text}}",
-				"notifySummary": "通知: {{message}}"
+				"notifySummary": "通知: {{message}}",
+				"cronScheduleUtc": "{{expression}} に実行（UTC）"
 			},
 			"jev": {
 				"answerTypeLabel": "回答タイプ",
@@ -3181,7 +3305,49 @@
 				"trueThresholdLabel": "「真」のしきい値",
 				"thresholdHint": "これを下回ると、ワークフローは回答を信頼せずElse分岐に従います。"
 			},
-			"noConfigNeeded": "このノードに設定は不要です。オートメーションがここに到達すると自動的に実行されます。"
+			"noConfigNeeded": "このノードに設定は不要です。オートメーションがここに到達すると自動的に実行されます。",
+			"schedule": {
+				"modeBuilder": "スケジュール",
+				"modeAdvanced": "詳細なcron",
+				"daysLabel": "曜日",
+				"presetEveryDay": "毎日",
+				"presetWeekdays": "平日",
+				"presetWeekends": "週末",
+				"presetCustom": "曜日を指定",
+				"windowLabel": "時間帯",
+				"fromLabel": "開始",
+				"toLabel": "終了",
+				"intervalLabel": "頻度",
+				"intervalEvery": "{{minutes}}分ごと",
+				"intervalCustom": "カスタム…",
+				"timezoneLabel": "タイムゾーン",
+				"summaryShort": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと",
+				"nextFires": "次回: {{times}}",
+				"legacyNotice": "このノードはcron式で作成され、UTCで実行されます。",
+				"convertToBuilder": "ビルダーに変換",
+				"summary_one": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"summary_few": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"summary_other": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"summary_many": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"dayShort": {
+					"mon": "月",
+					"tue": "火",
+					"wed": "水",
+					"thu": "木",
+					"fri": "金",
+					"sat": "土",
+					"sun": "日"
+				},
+				"error": {
+					"noDays": "曜日を1つ以上選択してください。",
+					"badTime": "時刻は HH:MM 形式で入力してください。",
+					"windowOrder": "終了時刻は開始時刻より後にしてください。",
+					"intervalTooSmall": "最小の間隔は{{min}}分です。",
+					"intervalBeyondWindow": "間隔は時間帯に収まる必要があります。",
+					"unknownTimezone": "不明なタイムゾーンです。一覧から選択してください。",
+					"invalid": "このスケジュールは無効です。"
+				}
+			}
 		},
 		"runHistory": {
 			"title": "実行履歴",

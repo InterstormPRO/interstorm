@@ -37,4 +37,7 @@ var (
 	// ErrProviderFailed wraps a provider-side failure (bad key, quota,
 	// unreadable file) that is not the caller's fault.
 	ErrProviderFailed = errors.New("docauto: provider failed")
+	// ErrNotFilled is returned by verification when the document has not been
+	// filled yet, so there is nothing to check against the template.
+	ErrNotFilled = errors.New("docauto: document is not filled yet")
 )

@@ -631,6 +631,90 @@ test.describe("Automation nodes — fields, subtasks, links, comments and notifi
 		});
 	});
 
+	// ── Schedule trigger ──────────────────────────────────────────────────────
+	test.describe("The schedule trigger", () => {
+		test("the builder stores weekdays 09:00–19:00 every 45 minutes", async ({
+			page,
+			request,
+		}) => {
+			await signIn(page);
+			await openBuilder(page, projectId, automationId, automationName);
+			await addFromPalette(page, "Add Trigger", "Schedule");
+
+			// A new node starts on the builder: weekdays, 09:00–18:00, hourly.
+			await choose(page, selectTrigger(page, "Weekdays"), "Weekdays");
+			await choose(page, selectTrigger(page, "every 60 min"), "every 45 min");
+			await page.locator('input[type="time"]').nth(1).fill("19:00");
+			await page.getByLabel("Time zone").fill("Europe/Moscow");
+
+			// The preview runs the scheduler's own window math: 14 fires a day.
+			await expect(page.getByText(/about 14 runs a day/)).toBeVisible();
+
+			await save(page);
+			await expect
+				.poll(
+					async () =>
+						(await nodeOfType(request, projectId, automationId, "cron")).config
+							.schedule,
+				)
+				.toEqual({
+					days: [1, 2, 3, 4, 5],
+					time_from: "09:00",
+					time_to: "19:00",
+					interval_minutes: 45,
+					timezone: "Europe/Moscow",
+				});
+			// The compact summary is what the node itself shows on the canvas.
+			await expect(
+				page.getByTitle("Weekdays, 09:00–19:00, every 45 min", {
+					exact: true,
+				}),
+			).toBeVisible();
+		});
+
+		test("a legacy cron expression node converts to the builder in UTC", async ({
+			page,
+			request,
+		}) => {
+			await addNode(request, projectId, automationId, {
+				kind: "trigger",
+				type: "cron",
+				config: { cron_expression: "0 9 * * 1-5" },
+			});
+			await signIn(page);
+			await openBuilder(page, projectId, automationId, automationName);
+			await page.getByTitle("Schedule", { exact: true }).click();
+
+			// A stored expression opens on the advanced form and says it is UTC.
+			await expect(
+				page.getByText(/was created with a cron expression/),
+			).toBeVisible();
+			await page.getByRole("button", { name: "Convert to builder" }).click();
+			await expect(page.getByLabel("Time zone")).toHaveValue("UTC");
+
+			await save(page);
+			await expect
+				.poll(
+					async () =>
+						(await nodeOfType(request, projectId, automationId, "cron")).config
+							.schedule,
+				)
+				.toEqual({
+					days: [1, 2, 3, 4, 5],
+					time_from: "09:00",
+					time_to: "18:00",
+					interval_minutes: 60,
+					timezone: "UTC",
+				});
+			// The converted node no longer carries the old expression: the two
+			// shapes are mutually exclusive and the backend rejects both at once.
+			expect(
+				(await nodeOfType(request, projectId, automationId, "cron")).config
+					.cron_expression,
+			).toBeUndefined();
+		});
+	});
+
 	// ── Conditions ────────────────────────────────────────────────────────────
 	test.describe("Configuring the new conditions in the builder", () => {
 		test("a branch can compare the subtask count", async ({

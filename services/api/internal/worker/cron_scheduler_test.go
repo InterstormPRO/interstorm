@@ -133,6 +133,28 @@ func newCronNode(cronExpr string, targetTaskID uuid.UUID, createdAt time.Time) *
 	}
 }
 
+// newScheduleNode builds a cron trigger carrying the builder's structured
+// schedule (weekdays + window + step + timezone) instead of a cron expression.
+func newScheduleNode(schedule automationdom.CronSchedule, targetTaskID uuid.UUID, createdAt time.Time) *automationdom.Node {
+	cfg, _ := json.Marshal(automationdom.TriggerConfig{Schedule: &schedule, TargetTaskID: &targetTaskID})
+	return &automationdom.Node{
+		ID:        uuid.New(),
+		Kind:      automationdom.KindTrigger,
+		Type:      string(automationdom.TriggerCron),
+		Config:    cfg,
+		CreatedAt: createdAt,
+	}
+}
+
+// isoWeekdayOf maps a time onto the ISO-8601 weekday (1 = Monday … 7 =
+// Sunday) a schedule config expects, so tests can build one around "now".
+func isoWeekdayOf(t time.Time) int {
+	if wd := int(t.Weekday()); wd != 0 {
+		return wd
+	}
+	return 7
+}
+
 func TestCronScheduler_Tick_FiresOverdueNodeExactlyOnce(t *testing.T) {
 	targetTaskID := uuid.New()
 	// Every minute, but never fired and created 24h ago: many hundreds of
@@ -235,5 +257,64 @@ func TestCronScheduler_Tick_ReleasesLockAfterProcessingSoTheNextTickCanFire(t *t
 
 	if len(repo.recordFireCalls) != 2 {
 		t.Fatalf("expected the lock to be released after each tick so the next tick can also fire, got %d fires", len(repo.recordFireCalls))
+	}
+}
+
+func TestCronScheduler_Tick_StructuredScheduleFiresOverdueNodeOnce(t *testing.T) {
+	targetTaskID := uuid.New()
+	// Every day, 00:00–23:55, every 5 minutes (UTC), created a day ago: the
+	// same burst-collapsing rule must apply to a structured schedule as to a
+	// legacy expression.
+	node := newScheduleNode(automationdom.CronSchedule{
+		Days:            []int{1, 2, 3, 4, 5, 6, 7},
+		TimeFrom:        "00:00",
+		TimeTo:          "23:55",
+		IntervalMinutes: 5,
+		Timezone:        "UTC",
+	}, targetTaskID, time.Now().Add(-24*time.Hour))
+	repo := &fakeCronRepo{
+		candidates: []automationdom.CronCandidate{{Node: node, LastFiredAt: nil}},
+		automation: &automationdom.Automation{ID: uuid.New(), ProjectID: uuid.New(), Status: automationdom.StatusActive},
+	}
+	scheduler, client := newTestCronScheduler(t, repo, &fakeCronTaskReader{task: &taskdom.Task{ID: targetTaskID}})
+	defer func() { _ = client.Close() }()
+
+	scheduler.tick(context.Background())
+
+	if len(repo.recordFireCalls) != 1 {
+		t.Fatalf("expected one collapsed fire for an overdue structured schedule, got %d", len(repo.recordFireCalls))
+	}
+	fired := repo.recordFireCalls[0]
+	if fired.After(time.Now()) {
+		t.Fatalf("expected the recorded fire time to be at or before now, got %v", fired)
+	}
+	if fired.Minute()%5 != 0 || fired.Second() != 0 {
+		t.Fatalf("expected a fire on the schedule's own 5-minute grid, got %v", fired)
+	}
+}
+
+func TestCronScheduler_Tick_StructuredScheduleNotYetDue(t *testing.T) {
+	targetTaskID := uuid.New()
+	// A window that only opens tomorrow: regardless of the wall clock, the
+	// next fire is tomorrow 00:00 UTC, so this tick must not fire.
+	tomorrow := time.Now().UTC().AddDate(0, 0, 1)
+	node := newScheduleNode(automationdom.CronSchedule{
+		Days:            []int{isoWeekdayOf(tomorrow)},
+		TimeFrom:        "00:00",
+		TimeTo:          "01:00",
+		IntervalMinutes: 60,
+		Timezone:        "UTC",
+	}, targetTaskID, time.Now().Add(-24*time.Hour))
+	repo := &fakeCronRepo{
+		candidates: []automationdom.CronCandidate{{Node: node, LastFiredAt: nil}},
+		automation: &automationdom.Automation{ID: uuid.New(), ProjectID: uuid.New(), Status: automationdom.StatusActive},
+	}
+	scheduler, client := newTestCronScheduler(t, repo, &fakeCronTaskReader{task: &taskdom.Task{ID: targetTaskID}})
+	defer func() { _ = client.Close() }()
+
+	scheduler.tick(context.Background())
+
+	if len(repo.recordFireCalls) != 0 {
+		t.Fatalf("expected a schedule opening tomorrow to be skipped, got %d fires", len(repo.recordFireCalls))
 	}
 }

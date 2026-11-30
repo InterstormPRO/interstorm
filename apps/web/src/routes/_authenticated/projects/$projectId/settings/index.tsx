@@ -4,6 +4,7 @@ import {
 	AlertTriangle,
 	Database,
 	Download,
+	FileSearch,
 	FileText,
 	GitBranch,
 	LayoutList,
@@ -18,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { CustomFieldsSettings } from "@/components/projects/settings/CustomFieldsSettings";
 import { DangerZone } from "@/components/projects/settings/DangerZone";
 import { DataSourcesSettings } from "@/components/projects/settings/DataSourcesSettings";
+import { DocautoFormsSettings } from "@/components/projects/settings/DocautoFormsSettings";
 import { ExportSettings } from "@/components/projects/settings/ExportSettings";
 import { GeneralSettings } from "@/components/projects/settings/GeneralSettings";
 import { GitSettings } from "@/components/projects/settings/GitSettings";
@@ -104,6 +106,11 @@ const NAV_ITEMS = [
 		icon: FileText,
 	},
 	{
+		id: "documents",
+		labelKey: "project.settingsPage.nav.documents",
+		icon: FileSearch,
+	},
+	{
 		id: "export",
 		labelKey: "project.settingsPage.nav.export",
 		icon: Download,
@@ -170,6 +177,15 @@ function SettingsPage() {
 		hasPermission("git:read") ||
 		hasProjectPermission("git:read");
 
+	// Document forms are what the docauto automation blocks work on, so they
+	// share the workflows keys the automation builder uses.
+	const canWriteDocuments =
+		hasPermission("workflows:write") || hasProjectPermission("workflows:write");
+	const canReadDocuments =
+		canWriteDocuments ||
+		hasPermission("workflows:read") ||
+		hasProjectPermission("workflows:read");
+
 	const canReadRoles =
 		canManageRoles ||
 		hasPermission("roles:read") ||
@@ -189,6 +205,7 @@ function SettingsPage() {
 		if (i.id === "roles") return canReadRoles;
 		if (i.id === "git") return canReadGit;
 		if (i.id === "data") return canReadData;
+		if (i.id === "documents") return canReadDocuments;
 		return true;
 	});
 
@@ -202,6 +219,7 @@ function SettingsPage() {
 		| "git"
 		| "jev"
 		| "protocols"
+		| "documents"
 		| "export"
 		| "danger"
 		| string
@@ -377,6 +395,12 @@ function SettingsPage() {
 							<ProtocolTemplatesSettings
 								projectId={projectId}
 								canWrite={canEditProject}
+							/>
+						)}
+						{activeSection === "documents" && canReadDocuments && (
+							<DocautoFormsSettings
+								projectId={projectId}
+								canWrite={canWriteDocuments}
 							/>
 						)}
 						{activeSection === "export" && canExport && (

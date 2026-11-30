@@ -16,7 +16,8 @@
 				"dangerZone": "Danger Zone",
 				"plugins": "Plugins",
 				"export": "Export",
-				"protocols": "Meeting protocols"
+				"protocols": "Meeting protocols",
+				"documents": "Documents"
 			},
 			"pluginTab": {
 				"noPermission": {
@@ -1710,6 +1711,114 @@
 				"inProgress": "Exporting…"
 			}
 		},
+		"docauto": {
+			"title": "Document forms",
+			"description": "The document template and the fields the \"Parse a scan into a form\" block pulls out of a scan and the \"Fill a document from a form\" block writes back. Automations only ever run a published version of a form.",
+			"newForm": "New form",
+			"editForm": "Open form",
+			"noPermission": {
+				"title": "No permission to edit document forms",
+				"description": "Forms belong to automations: ask a project administrator for permission to edit automations."
+			},
+			"empty": {
+				"title": "No forms yet",
+				"description": "Build a form from a template: upload a docx or xlsx, describe its fields, masks and rules, then publish it — and it appears in the automation blocks.",
+				"createForm": "Create a form"
+			},
+			"table": {
+				"name": "Name",
+				"format": "Format",
+				"fields": "Fields",
+				"fieldCount": "{{count}}",
+				"status": "Status"
+			},
+			"status": {
+				"draft": "Draft",
+				"published": "Published"
+			},
+			"editor": {
+				"createTitle": "New document form",
+				"editTitle": "Document form",
+				"description": "Template, fields and the checks a filled document must pass. Automations use the published version.",
+				"nameLabel": "Name",
+				"namePlaceholder": "For example: Handover act",
+				"descriptionLabel": "Description",
+				"optional": "(optional)",
+				"descriptionPlaceholder": "What this form is for",
+				"formatLabel": "Output format",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Filled into the uploaded Word template: each value takes the place of a placeholder.",
+					"xlsx": "Filled into the uploaded Excel template: each value goes into a cell placeholder.",
+					"json": "No template needed: values are stored in JSON under the field keys."
+				},
+				"templateLabel": "Document template",
+				"templateChoose": "Choose a file",
+				"templateReplace": "Replace the template",
+				"templateCurrent": "Template uploaded",
+				"templateHint": "A docx or xlsx file with placeholders where the values go.",
+				"placeholdersHint": "The template must carry the placeholder {{token}} wherever a value belongs (or the field's own placeholder). Publishing reports any placeholder the template lacks.",
+				"fieldsLabel": "Fields",
+				"fieldsHint": "The key names the value in the template and in JSON. The label and hint help the model when it is needed at all.",
+				"addField": "Add a field",
+				"fieldKey": "key",
+				"fieldLabel": "Label",
+				"fieldRequired": "required",
+				"fieldTypes": {
+					"text": "text",
+					"number": "number",
+					"date": "date",
+					"bool": "yes/no"
+				},
+				"removeField": "Remove the field",
+				"fieldMaskPlaceholder": "mask: @ ### @@ ###",
+				"fieldMaskHint": "The value's format mask",
+				"fieldSearchPlaceholder": "search regex",
+				"fieldHintPlaceholder": "hint for the model",
+				"maskHint": "A mask fixes the format: # is a digit, @ a Cyrillic letter, & a Latin letter, anything else is literal. \"@ ### @@ ###\" finds A111AA777 and writes it as \"А 111 АА 777\". A field with a mask or a pattern is filled without the model.",
+				"rulesLabel": "Checks",
+				"rulesHint": "What must hold in a parsed document. A blocking rule stops filling until it is fixed.",
+				"addRule": "Add a check",
+				"removeRule": "Remove the check",
+				"ruleField": "field",
+				"ruleKinds": {
+					"required": "required",
+					"regex": "matches a regex",
+					"range": "within a range",
+					"date": "is a date",
+					"equals_field": "equals another field",
+					"in": "one of the values",
+					"sum": "sum of the fields",
+					"llm": "checked by the model"
+				},
+				"rulePattern": "regular expression",
+				"ruleMin": "min",
+				"ruleMax": "max",
+				"ruleOther": "other fields, comma-separated",
+				"ruleValues": "allowed values, comma-separated",
+				"rulePrompt": "what the model must check",
+				"ruleMessage": "message on failure",
+				"ruleSeverity": {
+					"blocking": "blocking",
+					"warning": "warning"
+				},
+				"published": {
+					"body": "Version {{version}} is published — automations already run it.",
+					"missing": "The template lacks these placeholders: {{tokens}}. Those values will not reach the document."
+				},
+				"error": "Could not save the form. Check its fields and checks.",
+				"publishError": "Could not publish the form.",
+				"createHint": "Save the draft first, then publish it.",
+				"publishHint": "Draft edits reach automations only after you publish.",
+				"cancel": "Close",
+				"save": "Save the draft",
+				"publish": "Publish"
+			}
+		},
 		"protocolTemplates": {
 			"title": "Meeting protocols",
 			"description": "A protocol is written from the transcript following a template: an instruction for the model and the sections the answer must contain.",
@@ -2871,7 +2980,7 @@
 			"tag_added": "Tag added",
 			"due_date_reached": "Due date reached",
 			"predecessor_done": "Predecessor(s) done",
-			"cron": "Cron schedule",
+			"cron": "Schedule",
 			"api_trigger": "Webhook",
 			"sprint_created": "Sprint created",
 			"sprint_started": "Sprint started",
@@ -2895,7 +3004,8 @@
 			"add_comment": "Add comment",
 			"notify": "Send notification",
 			"docauto_parse_scan": "Parse scan into a form",
-			"docauto_fill_form": "Fill document form"
+			"docauto_fill_form": "Fill document form",
+			"docauto_verify_document": "Verify filled document"
 		},
 		"conditionTypes": {
 			"jev_condition": "Jev Condition"
@@ -3137,9 +3247,23 @@
 				"opsLabel": "How to apply this field",
 				"docautoParseHint": "Reads the newest scan attached to the task, extracts the form's fields and checks them. Unsure or missing values are marked for review.",
 				"docautoFillHint": "Fills the form's Word/Excel template (or builds a JSON document) from the parsed values and attaches the result to the task. Refuses to fill while blocking issues are unapproved.",
+				"docautoVerifyHint": "Compares the filled document with the form and with the scan's recognised text: values missing from the scan or from the file go into the disagreement protocol attached to the task.",
+				"docautoAnyForm": "Any form — from the document",
 				"docautoFormLabel": "Form",
 				"docautoFormPlaceholder": "Select a form",
 				"docautoNoForms": "No published forms yet. Create and publish a form first.",
+				"docautoManageForms": "Set up document forms",
+				"docautoStrategyLabel": "Extraction",
+				"docautoStrategy": {
+					"auto": "Masks and rules first, the model for the rest",
+					"rules": "Masks and rules only",
+					"llm": "The model only"
+				},
+				"docautoStrategyHint": {
+					"auto": "Fields with a mask or a pattern are filled without the model; it is asked only about the rest, and not at all when nothing is left.",
+					"rules": "The model is never called. Fields it would have filled stay empty and are reported as issues.",
+					"llm": "The model extracts every field, even those a mask could have resolved."
+				},
 				"docautoFormLoading": "Loading forms…",
 				"docautoFormMeta": "{{format}} · {{count}} fields"
 			},
@@ -3175,16 +3299,58 @@
 				"pluginConditionMatched": "Matched",
 				"jevNoulTrue": "Yes",
 				"branchFallback": "Branch {{n}}",
-				"cronSchedule": "Runs {{expression}}",
 				"webhookReady": "Webhook configured",
 				"callApiSummary": "{{method}} {{host}}",
 				"pluginField": "{{field}}: {{value}}",
 				"waitMinutes": "Wait {{minutes}}m",
 				"createTaskSummary": "Create: {{title}}",
 				"commentSummary": "Comment: {{text}}",
-				"notifySummary": "Notify: {{message}}"
+				"notifySummary": "Notify: {{message}}",
+				"cronScheduleUtc": "Runs {{expression}} (UTC)"
 			},
-			"noConfigNeeded": "This node needs no configuration — it does its job as soon as the automation reaches it."
+			"noConfigNeeded": "This node needs no configuration — it does its job as soon as the automation reaches it.",
+			"schedule": {
+				"modeBuilder": "Schedule",
+				"modeAdvanced": "Advanced cron",
+				"daysLabel": "Days",
+				"presetEveryDay": "Every day",
+				"presetWeekdays": "Weekdays",
+				"presetWeekends": "Weekends",
+				"presetCustom": "Custom days",
+				"windowLabel": "Time window",
+				"fromLabel": "from",
+				"toLabel": "to",
+				"intervalLabel": "Frequency",
+				"intervalEvery": "every {{minutes}} min",
+				"intervalCustom": "Custom…",
+				"timezoneLabel": "Time zone",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, every {{interval}} min",
+				"nextFires": "Next: {{times}}",
+				"legacyNotice": "This node was created with a cron expression and runs in UTC.",
+				"convertToBuilder": "Convert to builder",
+				"summary_one": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} run a day",
+				"summary_few": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} runs a day",
+				"summary_other": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} runs a day",
+				"summary_many": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} runs a day",
+				"dayShort": {
+					"mon": "Mon",
+					"tue": "Tue",
+					"wed": "Wed",
+					"thu": "Thu",
+					"fri": "Fri",
+					"sat": "Sat",
+					"sun": "Sun"
+				},
+				"error": {
+					"noDays": "Pick at least one day.",
+					"badTime": "Enter the time as HH:MM.",
+					"windowOrder": "The end of the window must be after its start.",
+					"intervalTooSmall": "The smallest step is {{min}} min.",
+					"intervalBeyondWindow": "The step must fit inside the time window.",
+					"unknownTimezone": "Unknown time zone — pick one from the list.",
+					"invalid": "This schedule is invalid."
+				}
+			}
 		},
 		"runHistory": {
 			"title": "Run history",

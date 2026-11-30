@@ -758,6 +758,7 @@
 			"emptyTitle": "No connections yet",
 			"emptyDescription": "Add a database, then bind it to an agent on that agent's Knowledge tab.",
 			"readOnlyBadge": "Read-only",
+			"sharedBadge": "Shared",
 			"test": "Test",
 			"testing": "Testing…",
 			"testOk": "Connected in {{ms}} ms · {{version}}",

@@ -103,13 +103,17 @@ const (
 	MaxColumns = 500
 )
 
-// Connection is one workspace-level connection to an external database.
+// Connection is one workspace-level connection to an external database, or one
+// a project owns. ProjectID is nil for a workspace-wide connection, which only
+// holders of settings:write manage; a non-nil value names the project whose
+// members manage it with connections:write.
 type Connection struct {
-	ID     uuid.UUID
-	Name   string
-	Engine Engine
-	Host   string
-	Port   int
+	ID        uuid.UUID
+	ProjectID *uuid.UUID
+	Name      string
+	Engine    Engine
+	Host      string
+	Port      int
 	// Database is the database (PostgreSQL, MySQL) or instance (SQL Server)
 	// to open on every connection.
 	Database string
@@ -159,8 +163,10 @@ type Binding struct {
 	CreatedAt    time.Time
 }
 
-// CreateInput is the write model for a new connection.
+// CreateInput is the write model for a new connection. ProjectID is set by the
+// project-scoped create route; nil creates a workspace-wide connection.
 type CreateInput struct {
+	ProjectID *uuid.UUID
 	Name      string
 	Engine    Engine
 	Host      string

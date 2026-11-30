@@ -38,6 +38,9 @@ const ENGINES: SqlEngine[] = ["postgresql", "mysql", "sqlserver"];
 interface SqlConnectionDialogProps {
 	/** The connection being edited; omit to create one. */
 	connection?: SqlConnection;
+	/** Set on a project screen: creates and edits go through the project's
+	 * own routes, so the new row belongs to that project. */
+	projectId?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
@@ -53,6 +56,7 @@ interface SqlConnectionDialogProps {
  */
 export function SqlConnectionDialog({
 	connection,
+	projectId,
 	open,
 	onOpenChange,
 }: SqlConnectionDialogProps) {
@@ -121,12 +125,13 @@ export function SqlConnectionDialog({
 				return updateSqlConnection(
 					connection.id,
 					password === "" ? base : { ...base, password },
+					projectId,
 				);
 			}
-			return createSqlConnection({ ...base, password });
+			return createSqlConnection({ ...base, password }, projectId);
 		},
 		onSuccess: () => {
-			void queryClient.invalidateQueries(sqlConnectionsQueryOptions);
+			void queryClient.invalidateQueries(sqlConnectionsQueryOptions(projectId));
 			onOpenChange(false);
 		},
 		onError: (err: unknown) => {

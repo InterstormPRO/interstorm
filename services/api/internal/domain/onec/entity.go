@@ -97,10 +97,13 @@ func KindOf(entitySet string) (Kind, bool) {
 	return "", false
 }
 
-// Connection is one workspace-level connection to a 1C OData publication.
+// Connection is one connection to a 1C OData publication: workspace-wide when
+// ProjectID is nil, project-owned otherwise.
 type Connection struct {
-	ID   uuid.UUID
-	Name string
+	ID uuid.UUID
+	// ProjectID is the owning project; nil means every project sees it.
+	ProjectID *uuid.UUID
+	Name      string
 	// URL is the publication's OData base URL without a trailing slash,
 	// e.g. https://1c.example.com/buh/odata/standard.odata.
 	URL string
@@ -142,6 +145,9 @@ type Binding struct {
 
 // CreateInput is the write model for a new connection.
 type CreateInput struct {
+	// ProjectID makes the connection project-owned; nil keeps it
+	// workspace-wide.
+	ProjectID *uuid.UUID
 	Name      string
 	URL       string
 	Database  string

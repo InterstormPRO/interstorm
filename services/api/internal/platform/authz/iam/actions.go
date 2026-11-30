@@ -59,6 +59,14 @@ const (
 	ActionConversationsRead  Action = "conversations:read"
 	ActionConversationsWrite Action = "conversations:write"
 
+	// Data connectors a project owns: its knowledge bases, SQL connections and
+	// 1C publications. Workspace-wide connectors stay under "settings" (see
+	// ActionSettingsWrite); these two govern the rows a project created, so a
+	// project administrator can connect its own systems without the
+	// workspace-wide settings tier.
+	ActionConnectionsRead  Action = "connections:read"
+	ActionConnectionsWrite Action = "connections:write"
+
 	// Environments: Connect (an interactive shell / SSH key) is a separate
 	// capability from configuring the environment (Write).
 	ActionEnvironmentsRead    Action = "environments:read"
@@ -132,6 +140,7 @@ func BuiltinActions() []Action {
 		ActionProjectSettingsTaskTypesWrite, ActionProjectSettingsTaskStatusesWrite, ActionProjectSettingsCustomFieldsWrite,
 		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite,
 		ActionAgentsRead, ActionAgentsWrite, ActionConversationsRead, ActionConversationsWrite,
+		ActionConnectionsRead, ActionConnectionsWrite,
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,

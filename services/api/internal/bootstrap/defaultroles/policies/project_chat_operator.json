@@ -10,7 +10,12 @@
     {
       "sid": "Read",
       "effect": "Allow",
-      "actions": ["agents:read", "conversations:read", "docs:read"],
+      "actions": [
+        "agents:read",
+        "connections:read",
+        "conversations:read",
+        "docs:read"
+      ],
       "resources": ["project/PROJECT_ID/*"]
     },
     {

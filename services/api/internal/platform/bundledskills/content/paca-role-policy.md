@@ -55,6 +55,7 @@ Form `domain:verb`. Wildcards: `*` (every action) and `domain:*` (every action o
 - planning and content: `sprints:read` `sprints:write` `views:read` `views:write` `docs:read` `docs:write` `workflows:read` `workflows:write`
 - annotations: `annotations:read` `annotations:write` `annotations:resolve`
 - agents: `agents:read` `agents:write` `conversations:read` `conversations:write`
+- data connectors: `connections:read` `connections:write` (the project's own knowledge bases, SQL connections and 1C publications; workspace-wide connectors are managed with `settings:write` and are read-only here)
 - environments: `environments:read` `environments:write` `environments:connect` (connect = interactive shell / SSH key, separate from configuring)
 - git: `git:read` `git:write` `git:approve` `git:merge` (linked repositories; read = list, read changes/issues/CI and read-only credentials; write = link/unlink, comment, review, open change requests and credentials that can push; approve and merge are separate so a role can review without satisfying a required review or landing code), `git.connections:manage` (project-level: create/delete the Git connections — GitHub Apps, access tokens — that only this project can use), `git.identities:manage` (workspace-level: create/delete the connections every project can use)
 - workspace: `settings:write` `settings.sso:write` `settings.security:write` `settings.llm:write` (which providers/models new agents may use) `settings.blocks:write` (which automation blocks the builder offers) `plugins:read` `plugins:write`

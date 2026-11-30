@@ -14,6 +14,9 @@ type KnowledgeBaseResponse struct {
 	ID          uuid.UUID `json:"id"`
 	Name        string    `json:"name"`
 	Description string    `json:"description"`
+	// OwnerProjectID is the project that manages the base; nil means
+	// workspace-wide, which a project-scoped screen shows read-only.
+	OwnerProjectID *uuid.UUID `json:"owner_project_id"`
 	// ChunkSize and ChunkOverlap are the settings new documents are ingested
 	// with. Changing them does not re-chunk what is already there — that is
 	// what the per-document "re-process" action is for.
@@ -122,6 +125,7 @@ func KnowledgeBaseFromEntity(kb *knowledgedom.KnowledgeBase) KnowledgeBaseRespon
 		ID:              kb.ID,
 		Name:            kb.Name,
 		Description:     kb.Description,
+		OwnerProjectID:  kb.OwnerProjectID,
 		ChunkSize:       kb.ChunkSize,
 		ChunkOverlap:    kb.ChunkOverlap,
 		ProjectID:       kb.ProjectID,

@@ -27,6 +27,11 @@ import (
 // checkboxes from it; binding takes agents:write on that agent, which the
 // binding routes already require.
 //
+// The /projects/{projectId}/sql-connections routes let a project admin manage
+// its own connections under connections:write. They list the workspace-wide
+// rows too, but only the project's own can be changed; the ownership check
+// itself lives in projectConnection.
+//
 // The /agents/me/sql/* routes are the opposite: the calling agent's API key is
 // the whole authorization, exactly like /agents/me/memories and
 // /agents/me/rag/*, and the only connections it can touch are the ones bound
@@ -68,6 +73,72 @@ func (h *SQLConnectionHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 // Create handles POST /sql-connections.
 func (h *SQLConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
+	h.create(w, r, nil)
+}
+
+// ProjectList handles GET /projects/{projectId}/sql-connections: the
+// workspace-wide connections and the project's own.
+func (h *SQLConnectionHandler) ProjectList(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	connections, err := h.svc.ListForProject(r.Context(), projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SQLConnectionsResponse{Items: dto.SQLConnectionsFromEntities(connections)})
+}
+
+// ProjectGet handles GET /projects/{projectId}/sql-connections/{connectionId}.
+func (h *SQLConnectionHandler) ProjectGet(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, false) {
+		return
+	}
+	h.Get(w, r)
+}
+
+// ProjectCreate handles POST /projects/{projectId}/sql-connections: the new
+// connection belongs to the project.
+func (h *SQLConnectionHandler) ProjectCreate(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.create(w, r, &projectID)
+}
+
+// ProjectUpdate handles PATCH /projects/{projectId}/sql-connections/{connectionId}.
+func (h *SQLConnectionHandler) ProjectUpdate(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, true) {
+		return
+	}
+	h.Update(w, r)
+}
+
+// ProjectDelete handles DELETE /projects/{projectId}/sql-connections/{connectionId}.
+func (h *SQLConnectionHandler) ProjectDelete(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, true) {
+		return
+	}
+	h.Delete(w, r)
+}
+
+// ProjectTest handles POST /projects/{projectId}/sql-connections/{connectionId}/test.
+// A project admin may probe a shared connection: the test only reads.
+func (h *SQLConnectionHandler) ProjectTest(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, false) {
+		return
+	}
+	h.Test(w, r)
+}
+
+// create is the shared body of the workspace and project create routes;
+// projectID nil keeps the connection workspace-wide.
+func (h *SQLConnectionHandler) create(w http.ResponseWriter, r *http.Request, projectID *uuid.UUID) {
 	var req dto.CreateSQLConnectionRequest
 	if !middleware.BindJSON(w, r, &req) {
 		return
@@ -78,6 +149,7 @@ func (h *SQLConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	connection, err := h.svc.Create(r.Context(), sqlconndom.CreateInput{
+		ProjectID: projectID,
 		Name:      req.Name,
 		Engine:    sqlconndom.Engine(req.Engine),
 		Host:      req.Host,
@@ -93,6 +165,36 @@ func (h *SQLConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	presenter.Created(w, r, dto.SQLConnectionFromEntity(connection))
+}
+
+// projectConnection checks the project's right to the connection in the path:
+// a workspace-wide row can be read and tested, only the project's own can be
+// changed or deleted. Another project's connection answers 404, so a project
+// cannot learn that its id exists.
+func (h *SQLConnectionHandler) projectConnection(w http.ResponseWriter, r *http.Request, write bool) bool {
+	connectionID, err := parseSQLConnectionID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	connection, err := h.svc.Get(r.Context(), connectionID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	if connection.ProjectID == nil && !write {
+		return true
+	}
+	if connection.ProjectID == nil || *connection.ProjectID != projectID {
+		presenter.Error(w, r, sqlconndom.ErrNotFound)
+		return false
+	}
+	return true
 }
 
 // Update handles PATCH /sql-connections/{connectionId}.
@@ -268,6 +370,11 @@ func (h *SQLConnectionHandler) ListBindings(w http.ResponseWriter, r *http.Reque
 
 // SetBindings handles PUT on both agent paths: the body's connection_ids
 // become the agent's exact binding set.
+//
+// On the project route every id must be visible to that project — a
+// workspace-wide connection or one the project owns. Without the check a
+// project admin could bind another project's connection by its id and then
+// query it through the agent.
 func (h *SQLConnectionHandler) SetBindings(w http.ResponseWriter, r *http.Request) {
 	agentID, err := parseAgentID(r)
 	if err != nil {
@@ -277,6 +384,19 @@ func (h *SQLConnectionHandler) SetBindings(w http.ResponseWriter, r *http.Reques
 	var req dto.SetSQLBindingsRequest
 	if !middleware.BindJSON(w, r, &req) {
 		return
+	}
+	if projectID := optionalProjectID(r); projectID != nil {
+		for _, id := range req.ConnectionIDs {
+			connection, err := h.svc.Get(r.Context(), id)
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			if connection.ProjectID != nil && *connection.ProjectID != *projectID {
+				presenter.Error(w, r, sqlconndom.ErrNotFound)
+				return
+			}
+		}
 	}
 	bindings, err := h.svc.SetBindings(r.Context(), agentID, req.ConnectionIDs)
 	if err != nil {

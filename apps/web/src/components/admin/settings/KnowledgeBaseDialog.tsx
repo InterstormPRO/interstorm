@@ -32,6 +32,9 @@ const DEFAULT_CHUNK_OVERLAP = 150;
 interface KnowledgeBaseDialogProps {
 	/** The base being edited; omit to create one. */
 	base?: KnowledgeBase;
+	/** Set on a project screen: creates and edits go through the project's
+	 * own routes, so the new base belongs to that project. */
+	projectId?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
@@ -43,6 +46,7 @@ interface KnowledgeBaseDialogProps {
  */
 export function KnowledgeBaseDialog({
 	base,
+	projectId,
 	open,
 	onOpenChange,
 }: KnowledgeBaseDialogProps) {
@@ -89,11 +93,11 @@ export function KnowledgeBaseDialog({
 				chunk_overlap: parsedOverlap,
 			};
 			return base
-				? updateKnowledgeBase(base.id, payload)
-				: createKnowledgeBase(payload);
+				? updateKnowledgeBase(base.id, payload, projectId)
+				: createKnowledgeBase(payload, projectId);
 		},
 		onSuccess: () => {
-			void queryClient.invalidateQueries(knowledgeBasesQueryOptions);
+			void queryClient.invalidateQueries(knowledgeBasesQueryOptions(projectId));
 			onOpenChange(false);
 		},
 		onError: (err: unknown) => {

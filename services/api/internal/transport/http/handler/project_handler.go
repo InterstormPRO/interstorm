@@ -584,6 +584,21 @@ func parseProjectID(r *http.Request) (uuid.UUID, error) {
 	return id, nil
 }
 
+// optionalProjectID returns the project in the route, or nil on a route that
+// is not project-scoped. Handlers mounted twice (workspace and project) use it
+// to tighten a shared check only in the project scope.
+func optionalProjectID(r *http.Request) *uuid.UUID {
+	raw := chi.URLParam(r, "projectId")
+	if raw == "" {
+		return nil
+	}
+	id, err := uuid.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	return &id
+}
+
 func pagingParams(r *http.Request) (page, pageSize int, err error) {
 	page, err = parsePage(r)
 	if err != nil {

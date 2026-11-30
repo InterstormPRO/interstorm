@@ -232,6 +232,11 @@ func TestProjectTemplateBehaviour(t *testing.T) {
 		{"meetings:write", project, true, true, false, false},
 		{"meetings:write", "project/" + uuid.NewString(), false, false, false, false},
 		{"agents:write", project + "/agent/a", true, true, true, false},
+		// Project-owned data connectors: editors connect their own systems,
+		// every member may read the list, and nothing reaches another project.
+		{"connections:read", project, true, true, true, true},
+		{"connections:write", project, true, true, false, false},
+		{"connections:write", "project/" + uuid.NewString(), false, false, false, false},
 		{"environments:connect", project + "/environment/e", true, true, true, false},
 		{"environments:read", project + "/environment/e", true, true, true, true},
 		{"annotations:resolve", project + "/annotation/x", true, true, true, false},

@@ -17,7 +17,7 @@ import (
 // sqlConnectionColumns is the list projection: every column a response can
 // carry, plus whether a password is stored, and never the sealed password
 // itself.
-const sqlConnectionColumns = `id, name, engine, host, port, database_name, username,
+const sqlConnectionColumns = `id, project_id, name, engine, host, port, database_name, username,
 	tls_mode, read_only, created_by, created_at, updated_at, (password_secret <> '') AS has_password`
 
 // sqlConnectionColumnsWithSecret adds the sealed password. Only Get and the
@@ -28,6 +28,7 @@ const sqlConnectionColumnsWithSecret = sqlConnectionColumns + `, password_secret
 // result set does not carry stay zero, so one struct serves both projections.
 type sqlConnectionRecord struct {
 	ID           string    `db:"id"`
+	ProjectID    *string   `db:"project_id"`
 	Name         string    `db:"name"`
 	Engine       string    `db:"engine"`
 	Host         string    `db:"host"`
@@ -67,8 +68,17 @@ func sqlConnectionToEntity(r *sqlConnectionRecord) (*sqlconndom.Connection, erro
 		}
 		createdBy = &creator
 	}
+	var projectID *uuid.UUID
+	if r.ProjectID != nil {
+		owner, err := uuid.Parse(*r.ProjectID)
+		if err != nil {
+			return nil, fmt.Errorf("sql connection repo: parse project_id %q: %w", *r.ProjectID, err)
+		}
+		projectID = &owner
+	}
 	c := &sqlconndom.Connection{
 		ID:          id,
+		ProjectID:   projectID,
 		Name:        r.Name,
 		Engine:      engine,
 		Host:        r.Host,
@@ -98,6 +108,16 @@ func writeSecret(w sqlconndom.Write) string {
 	return *w.PasswordSecret
 }
 
+// writeProjectID renders a connection's owning project for an INSERT; nil
+// stays NULL, which is what makes the row workspace-wide.
+func writeProjectID(w sqlconndom.Write) *string {
+	if w.ProjectID == nil {
+		return nil
+	}
+	id := w.ProjectID.String()
+	return &id
+}
+
 // SQLConnectionRepository is the sqlx implementation of
 // sqlconndom.Repository, operating on sql_connections and
 // agent_sql_bindings (migration 000102).
@@ -110,11 +130,21 @@ func NewSQLConnectionRepository(db *sqlx.DB) *SQLConnectionRepository {
 	return &SQLConnectionRepository{db: db}
 }
 
-// ListConnections returns every connection ordered by name.
+// ListConnections returns every workspace-wide connection ordered by name.
 func (r *SQLConnectionRepository) ListConnections(ctx context.Context) ([]*sqlconndom.Connection, error) {
+	return r.list(ctx, `project_id IS NULL`)
+}
+
+// ListConnectionsForProject returns the workspace connections plus the
+// project's own, ordered by name.
+func (r *SQLConnectionRepository) ListConnectionsForProject(ctx context.Context, projectID uuid.UUID) ([]*sqlconndom.Connection, error) {
+	return r.list(ctx, `(project_id IS NULL OR project_id = $1)`, projectID)
+}
+
+func (r *SQLConnectionRepository) list(ctx context.Context, where string, args ...any) ([]*sqlconndom.Connection, error) {
 	var recs []sqlConnectionRecord
 	if err := r.db.SelectContext(ctx, &recs,
-		`SELECT `+sqlConnectionColumns+` FROM sql_connections ORDER BY lower(name), name`); err != nil {
+		`SELECT `+sqlConnectionColumns+` FROM sql_connections WHERE `+where+` ORDER BY lower(name), name`, args...); err != nil {
 		return nil, fmt.Errorf("sql connection repo: list: %w", err)
 	}
 	out := make([]*sqlconndom.Connection, 0, len(recs))
@@ -153,10 +183,10 @@ func (r *SQLConnectionRepository) CreateConnection(ctx context.Context, w sqlcon
 	var rec sqlConnectionRecord
 	err := r.db.QueryRowxContext(ctx, `
 		INSERT INTO sql_connections
-			(name, engine, host, port, database_name, username, password_secret, tls_mode, read_only, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, $9)
+			(project_id, name, engine, host, port, database_name, username, password_secret, tls_mode, read_only, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, TRUE, $10)
 		RETURNING `+sqlConnectionColumnsWithSecret,
-		w.Name, string(w.Engine), w.Host, w.Port, w.Database, w.Username, writeSecret(w), string(w.TLSMode), creator,
+		writeProjectID(w), w.Name, string(w.Engine), w.Host, w.Port, w.Database, w.Username, writeSecret(w), string(w.TLSMode), creator,
 	).StructScan(&rec)
 	if err != nil {
 		var pgErr *pgconn.PgError

@@ -10,10 +10,12 @@ import (
 // with the password already sealed. All fields are written on create; on
 // update they are the merged result the service computed.
 type Write struct {
-	Name     string
-	URL      string
-	Database string
-	Username string
+	// ProjectID is the owning project; nil keeps the connection workspace-wide.
+	ProjectID *uuid.UUID
+	Name      string
+	URL       string
+	Database  string
+	Username  string
 	// PasswordSecret is the sealed password. Nil on update keeps the stored
 	// one; an empty string is a password the admin explicitly cleared.
 	PasswordSecret *string
@@ -23,9 +25,12 @@ type Write struct {
 // per-agent bindings. Both tables live in the main database (migration
 // 000104), so deleting an agent drops its bindings through ON DELETE CASCADE.
 type Repository interface {
-	// ListConnections returns every connection, ordered by name, without the
-	// sealed passwords (HasPassword says whether one is stored).
+	// ListConnections returns every workspace-wide connection, ordered by name,
+	// without the sealed passwords (HasPassword says whether one is stored).
 	ListConnections(ctx context.Context) ([]*Connection, error)
+	// ListConnectionsForProject returns the connections a project may use: the
+	// workspace-wide ones and its own.
+	ListConnectionsForProject(ctx context.Context, projectID uuid.UUID) ([]*Connection, error)
 	// GetConnection returns one connection including its sealed password; it
 	// is the read the "test" action and the agent tools decrypt.
 	GetConnection(ctx context.Context, id uuid.UUID) (*Connection, error)
@@ -53,6 +58,9 @@ type Repository interface {
 // read-only tool surface an agent reaches through its bindings.
 type Service interface {
 	List(ctx context.Context) ([]*Connection, error)
+	// ListForProject returns the workspace-wide connections and those the
+	// project owns.
+	ListForProject(ctx context.Context, projectID uuid.UUID) ([]*Connection, error)
 	Get(ctx context.Context, id uuid.UUID) (*Connection, error)
 	Create(ctx context.Context, in CreateInput) (*Connection, error)
 	Update(ctx context.Context, id uuid.UUID, in UpdateInput) (*Connection, error)

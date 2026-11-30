@@ -8,7 +8,7 @@ import { InlineNotice } from "@/components/shared/inline-notice";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
-import { usePermissions } from "@/hooks/use-permissions";
+import { useEffectiveActions } from "@/hooks/use-effective-actions";
 import {
 	agentOnecBindingsQueryOptions,
 	onecConnectionsQueryOptions,
@@ -39,13 +39,13 @@ export function AgentOnecSection({
 }: AgentOnecSectionProps) {
 	const { t } = useTranslation("projects");
 	const queryClient = useQueryClient();
-	const { hasPermission } = usePermissions();
-	// Creating a publication is a workspace admin action; only offer the
-	// shortcut to someone who can actually use it.
-	const canManage = hasPermission("settings:write");
+	// A project agent's publications live in that project's settings
+	// (connections:*); a global agent's are workspace-wide (settings:*).
+	const { has } = useEffectiveActions(projectId);
+	const canManage = has(projectId ? "connections:write" : "settings:write");
 	const [error, setError] = useState<string | null>(null);
 
-	const connectionsQuery = useQuery(onecConnectionsQueryOptions);
+	const connectionsQuery = useQuery(onecConnectionsQueryOptions(projectId));
 	const bindingsQueryOptions = agentOnecBindingsQueryOptions(
 		agentId,
 		projectId,
@@ -90,14 +90,26 @@ export function AgentOnecSection({
 			</header>
 
 			{canManage ? (
-				<Link
-					to="/admin/settings"
-					search={{ section: "connections" }}
-					className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline"
-				>
-					<ExternalLink className="size-3.5" />
-					{t("agents.detail.onec.manage")}
-				</Link>
+				projectId ? (
+					<Link
+						to="/projects/$projectId/settings"
+						params={{ projectId }}
+						hash="data"
+						className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline"
+					>
+						<ExternalLink className="size-3.5" />
+						{t("agents.detail.onec.manage")}
+					</Link>
+				) : (
+					<Link
+						to="/admin/settings"
+						search={{ section: "connections" }}
+						className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline"
+					>
+						<ExternalLink className="size-3.5" />
+						{t("agents.detail.onec.manage")}
+					</Link>
+				)
 			) : null}
 
 			{loading ? (

@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { InlineNotice } from "@/components/shared/inline-notice";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Spinner } from "@/components/ui/spinner";
-import { usePermissions } from "@/hooks/use-permissions";
+import { useEffectiveActions } from "@/hooks/use-effective-actions";
 import {
 	agentKnowledgeBindingsQueryOptions,
 	knowledgeBasesQueryOptions,
@@ -38,13 +38,15 @@ export function KnowledgeTab({
 }: KnowledgeTabProps) {
 	const { t } = useTranslation("projects");
 	const queryClient = useQueryClient();
-	const { hasPermission } = usePermissions();
-	// Creating bases is a workspace admin action; only offer the shortcut to
-	// someone who can actually use it.
-	const canManageBases = hasPermission("settings:write");
+	// A project agent's bases live in that project's settings (connections:*);
+	// a global agent's are workspace-wide (settings:*).
+	const { has } = useEffectiveActions(projectId);
+	const canManageBases = has(
+		projectId ? "connections:write" : "settings:write",
+	);
 	const [error, setError] = useState<string | null>(null);
 
-	const basesQuery = useQuery(knowledgeBasesQueryOptions);
+	const basesQuery = useQuery(knowledgeBasesQueryOptions(projectId));
 	const bindingsQueryOptions = agentKnowledgeBindingsQueryOptions(
 		agentId,
 		projectId,
@@ -87,14 +89,26 @@ export function KnowledgeTab({
 			</header>
 
 			{canManageBases ? (
-				<Link
-					to="/admin/settings"
-					search={{ section: "knowledge" }}
-					className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline"
-				>
-					<ExternalLink className="size-3.5" />
-					{t("agents.detail.knowledge.manage")}
-				</Link>
+				projectId ? (
+					<Link
+						to="/projects/$projectId/settings"
+						params={{ projectId }}
+						hash="data"
+						className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline"
+					>
+						<ExternalLink className="size-3.5" />
+						{t("agents.detail.knowledge.manage")}
+					</Link>
+				) : (
+					<Link
+						to="/admin/settings"
+						search={{ section: "knowledge" }}
+						className="inline-flex w-fit items-center gap-1 text-sm text-primary hover:underline"
+					>
+						<ExternalLink className="size-3.5" />
+						{t("agents.detail.knowledge.manage")}
+					</Link>
+				)
 			) : null}
 
 			{loading ? (

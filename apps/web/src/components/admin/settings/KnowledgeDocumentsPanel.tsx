@@ -51,6 +51,11 @@ const ACCEPTED = ".pdf,.docx,.html,.htm,.txt,.md,.csv,.tsv,.json";
 
 interface KnowledgeDocumentsPanelProps {
 	kb: KnowledgeBase;
+	/** Set on a project screen: document calls go through the project's own
+	 * routes. A base the project does not own is shown read-only. */
+	projectId?: string;
+	/** False for a reader without connections:write: no upload or edits. */
+	canWrite?: boolean;
 }
 
 /**
@@ -58,7 +63,11 @@ interface KnowledgeDocumentsPanelProps {
  * re-process and delete. Statuses come from the worker through the documents
  * query, which polls only while something is queued or processing.
  */
-export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
+export function KnowledgeDocumentsPanel({
+	kb,
+	projectId,
+	canWrite = true,
+}: KnowledgeDocumentsPanelProps) {
 	const { t } = useTranslation("admin");
 	const queryClient = useQueryClient();
 	const inputRef = useRef<HTMLInputElement>(null);
@@ -76,15 +85,21 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 	const [linkUrl, setLinkUrl] = useState("");
 	const [linkError, setLinkError] = useState<string | null>(null);
 
-	const documentsQuery = useQuery(knowledgeDocumentsQueryOptions(kb.id));
+	const documentsQuery = useQuery(
+		knowledgeDocumentsQueryOptions(kb.id, projectId),
+	);
 	const documents = documentsQuery.data ?? [];
+
+	/** A workspace base is read-only in a project: only its owner may write. */
+	const readOnly =
+		!canWrite || (projectId !== undefined && kb.owner_project_id !== projectId);
 
 	const invalidate = () => {
 		void queryClient.invalidateQueries({
-			queryKey: knowledgeDocumentsQueryOptions(kb.id).queryKey,
+			queryKey: knowledgeDocumentsQueryOptions(kb.id, projectId).queryKey,
 		});
 		// The base's document/chunk counters live on the list query.
-		void queryClient.invalidateQueries(knowledgeBasesQueryOptions);
+		void queryClient.invalidateQueries(knowledgeBasesQueryOptions(projectId));
 	};
 
 	function uploadReason(err: unknown): string {
@@ -106,7 +121,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 			const failures: string[] = [];
 			for (const file of files) {
 				try {
-					const result = await uploadKnowledgeDocument(kb.id, file);
+					const result = await uploadKnowledgeDocument(kb.id, file, projectId);
 					if (!result.queued) dupes.push(file.name);
 				} catch (err) {
 					failures.push(
@@ -127,6 +142,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 	});
 
 	function uploadFiles(files: FileList | null) {
+		if (readOnly) return;
 		if (!files || files.length === 0) return;
 		setNotice(null);
 		setDuplicates([]);
@@ -135,13 +151,13 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 
 	const reprocessMutation = useMutation({
 		mutationFn: (doc: KnowledgeDocument) =>
-			reprocessKnowledgeDocument(kb.id, doc.id),
+			reprocessKnowledgeDocument(kb.id, doc.id, projectId),
 		onSuccess: invalidate,
 		onError: () => setNotice(t("settings.knowledge.documents.reprocessError")),
 	});
 
 	const addLinkMutation = useMutation({
-		mutationFn: (url: string) => addKnowledgeSource(kb.id, url),
+		mutationFn: (url: string) => addKnowledgeSource(kb.id, url, projectId),
 		onSuccess: (result) => {
 			setLinkOpen(false);
 			setLinkUrl("");
@@ -171,7 +187,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 
 	const deleteMutation = useMutation({
 		mutationFn: (doc: KnowledgeDocument) =>
-			deleteKnowledgeDocument(kb.id, doc.id),
+			deleteKnowledgeDocument(kb.id, doc.id, projectId),
 		onSuccess: () => {
 			setDeleteTarget(null);
 			invalidate();
@@ -195,6 +211,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 					<Button
 						size="sm"
 						variant="outline"
+						disabled={readOnly}
 						onClick={() => {
 							setLinkError(null);
 							setLinkOpen(true);
@@ -206,7 +223,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 					<Button
 						size="sm"
 						variant="outline"
-						disabled={uploadMutation.isPending}
+						disabled={readOnly || uploadMutation.isPending}
 						onClick={() => inputRef.current?.click()}
 					>
 						<FileUp className="size-4" />
@@ -230,7 +247,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 
 			<button
 				type="button"
-				disabled={uploadMutation.isPending}
+				disabled={readOnly || uploadMutation.isPending}
 				onClick={() => inputRef.current?.click()}
 				onDragOver={(e) => {
 					e.preventDefault();
@@ -366,6 +383,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 														"settings.knowledge.documents.reprocess",
 													)}
 													disabled={
+														readOnly ||
 														reprocessMutation.isPending ||
 														doc.status === "pending" ||
 														doc.status === "processing"
@@ -387,7 +405,7 @@ export function KnowledgeDocumentsPanel({ kb }: KnowledgeDocumentsPanelProps) {
 															: t("settings.knowledge.documents.delete")
 													}
 													aria-label={t("settings.knowledge.documents.delete")}
-													disabled={mirrored}
+													disabled={mirrored || readOnly}
 													onClick={() => {
 														setDeleteError(null);
 														setDeleteTarget(doc);

@@ -75,6 +75,23 @@ func TestKnowledgeRepository_KnowledgeBaseCRUD(t *testing.T) {
 		t.Fatalf("other project = %d bases, %v", len(bases), err)
 	}
 
+	// Ownership is separate from the mirror source: a project-owned base is
+	// excluded from the workspace list and included in its project's list.
+	owner := uuid.New()
+	if _, err := repo.CreateKnowledgeBase(ctx, knowledgedom.CreateKnowledgeBaseInput{
+		Name: "Project docs", OwnerProjectID: &owner, ChunkSize: 800, ChunkOverlap: 150,
+	}); err != nil {
+		t.Fatalf("create project-owned: %v", err)
+	}
+	bases, err = repo.ListKnowledgeBases(ctx, knowledgedom.KnowledgeBaseFilter{})
+	if err != nil || len(bases) != 1 || bases[0].OwnerProjectID != nil {
+		t.Fatalf("workspace list = %d bases, %v, want the workspace row only", len(bases), err)
+	}
+	bases, err = repo.ListKnowledgeBases(ctx, knowledgedom.KnowledgeBaseFilter{OwnerProjectID: &owner})
+	if err != nil || len(bases) != 2 {
+		t.Fatalf("project list = %d bases, %v, want two", len(bases), err)
+	}
+
 	// Update one field, then change the name onto a base that now exists.
 	newName, newSize := "Handbook", 600
 	updated, err := repo.UpdateKnowledgeBase(ctx, created.ID, knowledgedom.UpdateKnowledgeBaseInput{

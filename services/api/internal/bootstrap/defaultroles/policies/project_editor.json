@@ -13,6 +13,7 @@
       "actions": [
         "agents:read", "agents:write",
         "annotations:read", "annotations:resolve", "annotations:write",
+        "connections:read", "connections:write",
         "conversations:read", "conversations:write",
         "docs:read", "docs:write",
         "environments:connect", "environments:read", "environments:write",

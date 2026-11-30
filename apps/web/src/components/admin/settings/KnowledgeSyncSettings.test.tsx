@@ -18,6 +18,7 @@ function kb(overrides: Partial<KnowledgeBase> = {}): KnowledgeBase {
 		description: "",
 		chunk_size: 800,
 		chunk_overlap: 150,
+		owner_project_id: null,
 		project_id: null,
 		sync_project_docs: false,
 		document_count: 0,

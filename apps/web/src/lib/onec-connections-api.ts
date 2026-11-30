@@ -12,12 +12,15 @@ export type OnecEntityKind =
 	| "constant";
 
 /**
- * One workspace-level 1C publication opened through OData. The password is
- * never part of it: `has_password` tells the edit form whether a stored one
- * exists, and only a new value replaces it.
+ * One 1C publication opened through OData: workspace-wide when `project_id` is
+ * null, owned by that project otherwise. The password is never part of it:
+ * `has_password` tells the edit form whether a stored one exists, and only a
+ * new value replaces it.
  */
 export interface OnecConnection {
 	id: string;
+	/** The owning project; null means every project sees it. */
+	project_id: string | null;
 	name: string;
 	/** The publication's OData base URL — the folder $metadata answers in. */
 	url: string;
@@ -90,52 +93,68 @@ export function isOnecURL(value: string): boolean {
 
 // ── Connections ─────────────────────────────────────────────────────────────
 
-export async function listOnecConnections(): Promise<OnecConnection[]> {
-	const { data } =
-		await apiClient.instance.get<SuccessEnvelope<{ items: OnecConnection[] }>>(
-			"/onec-connections",
-		);
+/** The workspace list, or the project's combined workspace + own list. */
+function connectionsBase(projectId?: string): string {
+	return projectId
+		? `/projects/${projectId}/onec-connections`
+		: "/onec-connections";
+}
+
+export async function listOnecConnections(
+	projectId?: string,
+): Promise<OnecConnection[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: OnecConnection[] }>
+	>(connectionsBase(projectId));
 	return data.data.items;
 }
 
-export const onecConnectionsQueryOptions = queryOptions({
-	queryKey: ["onec-connections"],
-	queryFn: listOnecConnections,
-});
+export function onecConnectionsQueryOptions(projectId?: string) {
+	return queryOptions({
+		queryKey: ["onec-connections", projectId ?? "workspace"],
+		queryFn: () => listOnecConnections(projectId),
+	});
+}
 
 export async function createOnecConnection(
 	input: CreateOnecConnectionInput,
+	projectId?: string,
 ): Promise<OnecConnection> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<OnecConnection>
-	>("/onec-connections", input);
+	>(connectionsBase(projectId), input);
 	return data.data;
 }
 
 export async function updateOnecConnection(
 	connectionId: string,
 	patch: UpdateOnecConnectionInput,
+	projectId?: string,
 ): Promise<OnecConnection> {
 	const { data } = await apiClient.instance.patch<
 		SuccessEnvelope<OnecConnection>
-	>(`/onec-connections/${connectionId}`, patch);
+	>(`${connectionsBase(projectId)}/${connectionId}`, patch);
 	return data.data;
 }
 
 export async function deleteOnecConnection(
 	connectionId: string,
+	projectId?: string,
 ): Promise<void> {
-	await apiClient.instance.delete(`/onec-connections/${connectionId}`);
+	await apiClient.instance.delete(
+		`${connectionsBase(projectId)}/${connectionId}`,
+	);
 }
 
 /** Reads the publication's $metadata. A server that refuses answers 200 with
  * ok=false and its own message, so the page can show why. */
 export async function testOnecConnection(
 	connectionId: string,
+	projectId?: string,
 ): Promise<OnecConnectionTestResult> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<OnecConnectionTestResult>
-	>(`/onec-connections/${connectionId}/test`);
+	>(`${connectionsBase(projectId)}/${connectionId}/test`);
 	return {
 		ok: data.data.ok,
 		latency_ms: data.data.latency_ms,

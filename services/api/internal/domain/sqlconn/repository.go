@@ -11,12 +11,16 @@ import (
 // update they are the merged result the service computed, so a partial
 // UpdateInput never reaches the repository.
 type Write struct {
-	Name     string
-	Engine   Engine
-	Host     string
-	Port     int
-	Database string
-	Username string
+	// ProjectID is the owning project; nil keeps the connection workspace-wide.
+	// A create sets it once and an update leaves it alone (ownership never
+	// moves between scopes).
+	ProjectID *uuid.UUID
+	Name      string
+	Engine    Engine
+	Host      string
+	Port      int
+	Database  string
+	Username  string
 	// PasswordSecret is the sealed password. Nil on update keeps the stored
 	// one (the form's "leave the password unchanged"); an empty string is a
 	// password the admin explicitly cleared.
@@ -29,9 +33,15 @@ type Write struct {
 // 000102), so deleting an agent drops its bindings through ON DELETE CASCADE
 // and nothing has to call in from the agent service.
 type Repository interface {
-	// ListConnections returns every connection, ordered by name, without the
-	// sealed passwords (HasPassword says whether one is stored).
+	// ListConnections returns every workspace-wide connection, ordered by
+	// name, without the sealed passwords (HasPassword says whether one is
+	// stored). Project-owned connections are left out: their metadata belongs
+	// to that project.
 	ListConnections(ctx context.Context) ([]*Connection, error)
+	// ListConnectionsForProject returns the connections a project may use:
+	// the workspace-wide ones (read-only for the project) plus the project's
+	// own, ordered by name.
+	ListConnectionsForProject(ctx context.Context, projectID uuid.UUID) ([]*Connection, error)
 	// GetConnection returns one connection including its sealed password; it
 	// is the read the "test" action and the agent tools decrypt.
 	GetConnection(ctx context.Context, id uuid.UUID) (*Connection, error)
@@ -63,6 +73,8 @@ type Repository interface {
 // sealing of the password, the connection test, and the binding rules.
 type Service interface {
 	List(ctx context.Context) ([]*Connection, error)
+	// ListForProject returns the workspace connections plus the project's own.
+	ListForProject(ctx context.Context, projectID uuid.UUID) ([]*Connection, error)
 	Get(ctx context.Context, id uuid.UUID) (*Connection, error)
 	Create(ctx context.Context, in CreateInput) (*Connection, error)
 	Update(ctx context.Context, id uuid.UUID, in UpdateInput) (*Connection, error)

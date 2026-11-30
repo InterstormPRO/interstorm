@@ -13,6 +13,7 @@
       "actions": [
         "agents:read",
         "annotations:read",
+        "connections:read",
         "conversations:read",
         "docs:read",
         "environments:read",

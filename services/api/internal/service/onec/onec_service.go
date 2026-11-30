@@ -89,9 +89,15 @@ func New(repo onecdom.Repository, enc *secret.Encryptor) *Service {
 // compile-time assertion that this type implements the domain port.
 var _ onecdom.Service = (*Service)(nil)
 
-// List returns every connection, without passwords.
+// List returns every workspace-wide connection, without passwords.
 func (s *Service) List(ctx context.Context) ([]*onecdom.Connection, error) {
 	return s.repo.ListConnections(ctx)
+}
+
+// ListForProject returns the workspace-wide connections and those the project
+// owns, without passwords.
+func (s *Service) ListForProject(ctx context.Context, projectID uuid.UUID) ([]*onecdom.Connection, error) {
+	return s.repo.ListConnectionsForProject(ctx, projectID)
 }
 
 // Get returns one connection, without its password.
@@ -107,10 +113,11 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (*onecdom.Connection, e
 // sealed. Name uniqueness is left to the database's case-insensitive index.
 func (s *Service) Create(ctx context.Context, in onecdom.CreateInput) (*onecdom.Connection, error) {
 	w := onecdom.Write{
-		Name:     in.Name,
-		URL:      in.URL,
-		Database: in.Database,
-		Username: in.Username,
+		ProjectID: in.ProjectID,
+		Name:      in.Name,
+		URL:       in.URL,
+		Database:  in.Database,
+		Username:  in.Username,
 	}
 	if err := normalize(&w); err != nil {
 		return nil, err
@@ -139,10 +146,11 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in onecdom.UpdateInp
 	}
 
 	w := onecdom.Write{
-		Name:     current.Name,
-		URL:      current.URL,
-		Database: current.Database,
-		Username: current.Username,
+		ProjectID: current.ProjectID,
+		Name:      current.Name,
+		URL:       current.URL,
+		Database:  current.Database,
+		Username:  current.Username,
 	}
 	if in.Name != nil {
 		w.Name = *in.Name

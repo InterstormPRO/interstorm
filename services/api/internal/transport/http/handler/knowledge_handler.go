@@ -26,6 +26,11 @@ import (
 // signed-in member instead — the binding checkboxes are drawn from the same
 // list, and deciding which base an agent may search takes agents:write on
 // that agent, which is the permission the binding routes already require.
+//
+// The /projects/{projectId}/knowledge-bases routes let a project admin manage
+// its own bases under connections:write. They list the workspace-wide rows
+// too, but only the project's own can be changed; the ownership check itself
+// lives in projectBase. Sync and reconcile stay workspace-admin only.
 type KnowledgeHandler struct {
 	svc knowledgedom.Service
 }
@@ -64,10 +69,115 @@ func (h *KnowledgeHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 // Create handles POST /knowledge-bases.
 //
-// A base has no project: the customer's requirement is that the workspace
-// holds them and the agent opts in through a binding, so project_id stays nil
-// and the name is unique across the workspace.
+// A workspace base has no owner: the customer's requirement is that the
+// workspace holds them and the agent opts in through a binding, so
+// owner_project_id stays nil and the name is unique across the workspace.
+// The project route sets the owner instead.
 func (h *KnowledgeHandler) Create(w http.ResponseWriter, r *http.Request) {
+	h.create(w, r, nil)
+}
+
+// ProjectList handles GET /projects/{projectId}/knowledge-bases: the
+// workspace-wide bases and the project's own.
+func (h *KnowledgeHandler) ProjectList(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	bases, err := h.svc.List(r.Context(), knowledgedom.KnowledgeBaseFilter{
+		OwnerProjectID: &projectID,
+		Query:          r.URL.Query().Get("q"),
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.KnowledgeBasesResponse{Items: dto.KnowledgeBasesFromEntities(bases)})
+}
+
+// ProjectGet handles GET /projects/{projectId}/knowledge-bases/{kbId}.
+func (h *KnowledgeHandler) ProjectGet(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, false) {
+		return
+	}
+	h.Get(w, r)
+}
+
+// ProjectCreate handles POST /projects/{projectId}/knowledge-bases: the new
+// base belongs to the project.
+func (h *KnowledgeHandler) ProjectCreate(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.create(w, r, &projectID)
+}
+
+// ProjectUpdate handles PATCH /projects/{projectId}/knowledge-bases/{kbId}.
+func (h *KnowledgeHandler) ProjectUpdate(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, true) {
+		return
+	}
+	h.Update(w, r)
+}
+
+// ProjectDelete handles DELETE /projects/{projectId}/knowledge-bases/{kbId}.
+func (h *KnowledgeHandler) ProjectDelete(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, true) {
+		return
+	}
+	h.Delete(w, r)
+}
+
+// ProjectListDocuments handles
+// GET /projects/{projectId}/knowledge-bases/{kbId}/documents.
+func (h *KnowledgeHandler) ProjectListDocuments(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, false) {
+		return
+	}
+	h.ListDocuments(w, r)
+}
+
+// ProjectUploadDocument handles
+// POST /projects/{projectId}/knowledge-bases/{kbId}/documents.
+func (h *KnowledgeHandler) ProjectUploadDocument(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, true) {
+		return
+	}
+	h.UploadDocument(w, r)
+}
+
+// ProjectReprocessDocument handles
+// POST /projects/{projectId}/knowledge-bases/{kbId}/documents/{docId}/reprocess.
+func (h *KnowledgeHandler) ProjectReprocessDocument(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, true) {
+		return
+	}
+	h.ReprocessDocument(w, r)
+}
+
+// ProjectDeleteDocument handles
+// DELETE /projects/{projectId}/knowledge-bases/{kbId}/documents/{docId}.
+func (h *KnowledgeHandler) ProjectDeleteDocument(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, true) {
+		return
+	}
+	h.DeleteDocument(w, r)
+}
+
+// ProjectAddSource handles POST /projects/{projectId}/knowledge-bases/{kbId}/sources.
+func (h *KnowledgeHandler) ProjectAddSource(w http.ResponseWriter, r *http.Request) {
+	if !h.projectBase(w, r, true) {
+		return
+	}
+	h.AddSource(w, r)
+}
+
+// create is the shared body of the workspace and project create routes;
+// ownerProjectID nil keeps the base workspace-wide.
+func (h *KnowledgeHandler) create(w http.ResponseWriter, r *http.Request, ownerProjectID *uuid.UUID) {
 	var req dto.CreateKnowledgeBaseRequest
 	if !middleware.BindJSON(w, r, &req) {
 		return
@@ -78,17 +188,48 @@ func (h *KnowledgeHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	kb, err := h.svc.Create(r.Context(), knowledgedom.CreateKnowledgeBaseInput{
-		Name:         req.Name,
-		Description:  req.Description,
-		ChunkSize:    req.ChunkSize,
-		ChunkOverlap: req.ChunkOverlap,
-		CreatedBy:    &creatorID,
+		Name:           req.Name,
+		Description:    req.Description,
+		OwnerProjectID: ownerProjectID,
+		ChunkSize:      req.ChunkSize,
+		ChunkOverlap:   req.ChunkOverlap,
+		CreatedBy:      &creatorID,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
 	presenter.Created(w, r, dto.KnowledgeBaseFromEntity(kb))
+}
+
+// projectBase checks the project's right to the base in the path: a
+// workspace-wide base can be read, only the project's own can be changed.
+// Another project's base answers 404, so a project cannot learn that its id
+// exists.
+func (h *KnowledgeHandler) projectBase(w http.ResponseWriter, r *http.Request, write bool) bool {
+	kbID, err := parseKnowledgeBaseID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	kb, err := h.svc.Get(r.Context(), kbID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	if kb.OwnerProjectID == nil && !write {
+		return true
+	}
+	if kb.OwnerProjectID == nil || *kb.OwnerProjectID != projectID {
+		presenter.Error(w, r, knowledgedom.ErrNotFound)
+		return false
+	}
+	return true
 }
 
 // Update handles PATCH /knowledge-bases/{kbId}.
@@ -276,6 +417,21 @@ func (h *KnowledgeHandler) SetBindings(w http.ResponseWriter, r *http.Request) {
 	var req dto.SetKnowledgeBindingsRequest
 	if !middleware.BindJSON(w, r, &req) {
 		return
+	}
+	// On the project route every id must be the project's own or
+	// workspace-wide; another project's base answers 404.
+	if projectID := optionalProjectID(r); projectID != nil {
+		for _, id := range req.KBIDs {
+			base, err := h.svc.Get(r.Context(), id)
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			if base.OwnerProjectID != nil && *base.OwnerProjectID != *projectID {
+				presenter.Error(w, r, knowledgedom.ErrNotFound)
+				return
+			}
+		}
 	}
 	bindings, err := h.svc.SetBindings(r.Context(), agentID, req.KBIDs)
 	if err != nil {

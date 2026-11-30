@@ -14,6 +14,9 @@ import (
 type SQLConnectionResponse struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	// ProjectID is the owning project; nil means workspace-wide, which a
+	// project-scoped screen shows read-only.
+	ProjectID *uuid.UUID `json:"project_id"`
 	// Engine is postgresql, mysql or sqlserver.
 	Engine   string `json:"engine"`
 	Host     string `json:"host"`
@@ -100,6 +103,7 @@ func SQLConnectionFromEntity(c *sqlconndom.Connection) SQLConnectionResponse {
 	return SQLConnectionResponse{
 		ID:          c.ID,
 		Name:        c.Name,
+		ProjectID:   c.ProjectID,
 		Engine:      string(c.Engine),
 		Host:        c.Host,
 		Port:        c.Port,

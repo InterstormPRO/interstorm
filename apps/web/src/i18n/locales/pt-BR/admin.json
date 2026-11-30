@@ -794,6 +794,7 @@
 			"emptyTitle": "Nenhuma conexão ainda",
 			"emptyDescription": "Adicione um banco e vincule-o a um agente na aba Conhecimento desse agente.",
 			"readOnlyBadge": "Somente leitura",
+			"sharedBadge": "Compartilhado",
 			"test": "Testar",
 			"testing": "Testando…",
 			"testOk": "Conectado em {{ms}} ms · {{version}}",

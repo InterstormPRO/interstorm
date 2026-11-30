@@ -11,11 +11,12 @@ export type KnowledgeDocumentStatus =
 	| "ready"
 	| "failed";
 
-/** One knowledge base — workspace-wide, not per project (see the API's
- * knowledge handler: bases are the workspace's library, bindings are what
- * makes one reachable by an agent). */
+/** One knowledge base — workspace-wide, or owned by the project that created
+ * it. Bindings are what makes one reachable by an agent. */
 export interface KnowledgeBase {
 	id: string;
+	/** The project that manages the base; null means every project sees it. */
+	owner_project_id: string | null;
 	name: string;
 	description: string;
 	/** How new documents are chunked. Changing it does not re-chunk what is
@@ -99,64 +100,86 @@ export interface UpdateKnowledgeBaseInput {
 
 // ── Knowledge bases ─────────────────────────────────────────────────────────
 
-export async function listKnowledgeBases(): Promise<KnowledgeBase[]> {
-	const { data } =
-		await apiClient.instance.get<SuccessEnvelope<{ items: KnowledgeBase[] }>>(
-			"/knowledge-bases",
-		);
+/** The workspace list, or the project's combined workspace + own list. */
+function basesBase(projectId?: string): string {
+	return projectId
+		? `/projects/${projectId}/knowledge-bases`
+		: "/knowledge-bases";
+}
+
+export async function listKnowledgeBases(
+	projectId?: string,
+): Promise<KnowledgeBase[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: KnowledgeBase[] }>
+	>(basesBase(projectId));
 	return data.data.items;
 }
 
-export const knowledgeBasesQueryOptions = queryOptions({
-	queryKey: ["knowledge-bases"],
-	queryFn: listKnowledgeBases,
-});
+export function knowledgeBasesQueryOptions(projectId?: string) {
+	return queryOptions({
+		queryKey: ["knowledge-bases", projectId ?? "workspace"],
+		queryFn: () => listKnowledgeBases(projectId),
+	});
+}
 
-export async function getKnowledgeBase(kbId: string): Promise<KnowledgeBase> {
+export async function getKnowledgeBase(
+	kbId: string,
+	projectId?: string,
+): Promise<KnowledgeBase> {
 	const { data } = await apiClient.instance.get<SuccessEnvelope<KnowledgeBase>>(
-		`/knowledge-bases/${kbId}`,
+		`${basesBase(projectId)}/${kbId}`,
 	);
 	return data.data;
 }
 
 export async function createKnowledgeBase(
 	input: CreateKnowledgeBaseInput,
+	projectId?: string,
 ): Promise<KnowledgeBase> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<KnowledgeBase>
-	>("/knowledge-bases", input);
+	>(basesBase(projectId), input);
 	return data.data;
 }
 
 export async function updateKnowledgeBase(
 	kbId: string,
 	patch: UpdateKnowledgeBaseInput,
+	projectId?: string,
 ): Promise<KnowledgeBase> {
 	const { data } = await apiClient.instance.patch<
 		SuccessEnvelope<KnowledgeBase>
-	>(`/knowledge-bases/${kbId}`, patch);
+	>(`${basesBase(projectId)}/${kbId}`, patch);
 	return data.data;
 }
 
-export async function deleteKnowledgeBase(kbId: string): Promise<void> {
-	await apiClient.instance.delete(`/knowledge-bases/${kbId}`);
+export async function deleteKnowledgeBase(
+	kbId: string,
+	projectId?: string,
+): Promise<void> {
+	await apiClient.instance.delete(`${basesBase(projectId)}/${kbId}`);
 }
 
 // ── Documents ───────────────────────────────────────────────────────────────
 
 export async function listKnowledgeDocuments(
 	kbId: string,
+	projectId?: string,
 ): Promise<KnowledgeDocument[]> {
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<{ items: KnowledgeDocument[] }>
-	>(`/knowledge-bases/${kbId}/documents`);
+	>(`${basesBase(projectId)}/${kbId}/documents`);
 	return data.data.items;
 }
 
-export function knowledgeDocumentsQueryOptions(kbId: string) {
+export function knowledgeDocumentsQueryOptions(
+	kbId: string,
+	projectId?: string,
+) {
 	return queryOptions({
-		queryKey: ["knowledge-bases", kbId, "documents"],
-		queryFn: () => listKnowledgeDocuments(kbId),
+		queryKey: ["knowledge-bases", projectId ?? "workspace", kbId, "documents"],
+		queryFn: () => listKnowledgeDocuments(kbId, projectId),
 		// The worker flips a document to ready/failed seconds after an upload;
 		// polling stops as soon as nothing is in flight.
 		refetchInterval: (query) => {
@@ -172,6 +195,7 @@ export function knowledgeDocumentsQueryOptions(kbId: string) {
 export async function uploadKnowledgeDocument(
 	kbId: string,
 	file: File,
+	projectId?: string,
 ): Promise<KnowledgeUploadResult> {
 	const form = new FormData();
 	form.append("file", file);
@@ -179,7 +203,7 @@ export async function uploadKnowledgeDocument(
 	// JSON body, so ask for multipart and let the browser add the boundary.
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<KnowledgeUploadResult>
-	>(`/knowledge-bases/${kbId}/documents`, form, {
+	>(`${basesBase(projectId)}/${kbId}/documents`, form, {
 		headers: { "Content-Type": "multipart/form-data" },
 	});
 	return data.data;
@@ -188,19 +212,21 @@ export async function uploadKnowledgeDocument(
 export async function reprocessKnowledgeDocument(
 	kbId: string,
 	docId: string,
+	projectId?: string,
 ): Promise<KnowledgeDocument> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<KnowledgeDocument>
-	>(`/knowledge-bases/${kbId}/documents/${docId}/reprocess`);
+	>(`${basesBase(projectId)}/${kbId}/documents/${docId}/reprocess`);
 	return data.data;
 }
 
 export async function deleteKnowledgeDocument(
 	kbId: string,
 	docId: string,
+	projectId?: string,
 ): Promise<void> {
 	await apiClient.instance.delete(
-		`/knowledge-bases/${kbId}/documents/${docId}`,
+		`${basesBase(projectId)}/${kbId}/documents/${docId}`,
 	);
 }
 
@@ -233,10 +259,11 @@ export async function saveKnowledgeSyncSettings(
 export async function addKnowledgeSource(
 	kbId: string,
 	url: string,
+	projectId?: string,
 ): Promise<KnowledgeUploadResult> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<KnowledgeUploadResult>
-	>(`/knowledge-bases/${kbId}/sources`, { url });
+	>(`${basesBase(projectId)}/${kbId}/sources`, { url });
 	return data.data;
 }
 

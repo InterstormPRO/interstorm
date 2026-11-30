@@ -35,15 +35,24 @@ type TestState =
 	| { kind: "failed" };
 
 /**
- * The workspace's read-only database connections: one entity shared by every
- * agent bound to it. Binding happens on the agent (its "Knowledge and data"
- * tab), not here — a connection does not know which agents use it, exactly as
- * a knowledge base does not.
+ * The read-only database connections: workspace-wide ones every project can
+ * use, plus — when a projectId is given — the ones that project owns. Binding
+ * happens on the agent (its "Knowledge and data" tab), not here.
+ *
+ * `canWrite` false renders the list without any create/edit/delete controls,
+ * for a project member who only holds connections:read.
  */
-export function ConnectionsSettings() {
+export function ConnectionsSettings({
+	projectId,
+	canWrite = true,
+}: {
+	projectId?: string;
+	canWrite?: boolean;
+}) {
 	const { t } = useTranslation("admin");
 	const queryClient = useQueryClient();
-	const connectionsQuery = useQuery(sqlConnectionsQueryOptions);
+	const queryOptions = sqlConnectionsQueryOptions(projectId);
+	const connectionsQuery = useQuery(queryOptions);
 
 	const [formOpen, setFormOpen] = useState(false);
 	const [editing, setEditing] = useState<SqlConnection | null>(null);
@@ -53,12 +62,20 @@ export function ConnectionsSettings() {
 
 	const connections = connectionsQuery.data ?? [];
 
+	/** A workspace row is read-only in a project: only its owner may edit. */
+	const ownedByScope = (connection: SqlConnection) =>
+		projectId === undefined || connection.project_id === projectId;
+
+	/** The row is editable only for a writer, and only by its owning scope. */
+	const editable = (connection: SqlConnection) =>
+		canWrite && ownedByScope(connection);
+
 	const deleteMutation = useMutation({
 		mutationFn: (connection: SqlConnection) =>
-			deleteSqlConnection(connection.id),
+			deleteSqlConnection(connection.id, projectId),
 		onSuccess: () => {
 			setDeleteTarget(null);
-			void queryClient.invalidateQueries(sqlConnectionsQueryOptions);
+			void queryClient.invalidateQueries(queryOptions);
 		},
 		onError: () => setDeleteError(t("settings.connections.deleteError")),
 	});
@@ -69,7 +86,7 @@ export function ConnectionsSettings() {
 			[connection.id]: { kind: "pending" },
 		}));
 		try {
-			const result = await testSqlConnection(connection.id);
+			const result = await testSqlConnection(connection.id, projectId);
 			setTests((current) => ({
 				...current,
 				[connection.id]: { kind: "answered", result },
@@ -93,16 +110,18 @@ export function ConnectionsSettings() {
 						{t("settings.connections.description")}
 					</p>
 				</div>
-				<Button
-					size="sm"
-					onClick={() => {
-						setEditing(null);
-						setFormOpen(true);
-					}}
-				>
-					<Plus className="size-4" />
-					{t("settings.connections.newConnection")}
-				</Button>
+				{canWrite ? (
+					<Button
+						size="sm"
+						onClick={() => {
+							setEditing(null);
+							setFormOpen(true);
+						}}
+					>
+						<Plus className="size-4" />
+						{t("settings.connections.newConnection")}
+					</Button>
+				) : null}
 			</div>
 
 			{connectionsQuery.isPending ? (
@@ -145,6 +164,11 @@ export function ConnectionsSettings() {
 											<Badge variant="outline">
 												{t("settings.connections.readOnlyBadge")}
 											</Badge>
+											{projectId && connection.project_id === null ? (
+												<Badge variant="outline">
+													{t("settings.connections.sharedBadge")}
+												</Badge>
+											) : null}
 										</div>
 										<p className="mt-1 text-xs text-muted-foreground">
 											{connection.host}:{connection.port} ·{" "}
@@ -152,21 +176,23 @@ export function ConnectionsSettings() {
 										</p>
 									</div>
 									<div className="flex items-center gap-1">
-										<Button
-											variant="outline"
-											size="sm"
-											disabled={state?.kind === "pending"}
-											onClick={() => void runTest(connection)}
-										>
-											{state?.kind === "pending" ? (
-												<Loader2 className="size-3.5 animate-spin" />
-											) : (
-												<Plug className="size-3.5" />
-											)}
-											{state?.kind === "pending"
-												? t("settings.connections.testing")
-												: t("settings.connections.test")}
-										</Button>
+										{canWrite ? (
+											<Button
+												variant="outline"
+												size="sm"
+												disabled={state?.kind === "pending"}
+												onClick={() => void runTest(connection)}
+											>
+												{state?.kind === "pending" ? (
+													<Loader2 className="size-3.5 animate-spin" />
+												) : (
+													<Plug className="size-3.5" />
+												)}
+												{state?.kind === "pending"
+													? t("settings.connections.testing")
+													: t("settings.connections.test")}
+											</Button>
+										) : null}
 										<Button
 											variant="outline"
 											size="sm"
@@ -174,6 +200,7 @@ export function ConnectionsSettings() {
 												setEditing(connection);
 												setFormOpen(true);
 											}}
+											disabled={!editable(connection)}
 										>
 											<Pencil className="size-3.5" />
 											{t("settings.connections.edit")}
@@ -184,6 +211,7 @@ export function ConnectionsSettings() {
 											className="text-destructive hover:bg-destructive/10 hover:text-destructive"
 											title={t("settings.connections.deleteTitle")}
 											aria-label={t("settings.connections.deleteTitle")}
+											disabled={!editable(connection)}
 											onClick={() => {
 												setDeleteError(null);
 												setDeleteTarget(connection);
@@ -228,11 +256,12 @@ export function ConnectionsSettings() {
 				{t("settings.connections.bindingNote")}
 			</p>
 
-			<OnecConnectionsSection />
+			<OnecConnectionsSection projectId={projectId} canWrite={canWrite} />
 
 			<SqlConnectionDialog
 				open={formOpen}
 				connection={editing ?? undefined}
+				projectId={projectId}
 				onOpenChange={(open) => {
 					setFormOpen(open);
 					if (!open) setEditing(null);

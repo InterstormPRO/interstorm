@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useRouterState } from "@tanstack/react-router";
 import {
 	AlertTriangle,
+	Database,
 	Download,
 	FileText,
 	GitBranch,
@@ -16,6 +17,7 @@ import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CustomFieldsSettings } from "@/components/projects/settings/CustomFieldsSettings";
 import { DangerZone } from "@/components/projects/settings/DangerZone";
+import { DataSourcesSettings } from "@/components/projects/settings/DataSourcesSettings";
 import { ExportSettings } from "@/components/projects/settings/ExportSettings";
 import { GeneralSettings } from "@/components/projects/settings/GeneralSettings";
 import { GitSettings } from "@/components/projects/settings/GitSettings";
@@ -82,6 +84,11 @@ const NAV_ITEMS = [
 		icon: Plus,
 	},
 	{
+		id: "data",
+		labelKey: "project.settingsPage.nav.data",
+		icon: Database,
+	},
+	{
 		id: "git",
 		labelKey: "project.settingsPage.nav.git",
 		icon: GitBranch,
@@ -138,6 +145,17 @@ function SettingsPage() {
 		hasPermission("project.settings.custom_fields:write") ||
 		hasProjectPermission("project.settings.custom_fields:write");
 
+	// Data sources (knowledge bases, SQL, 1C): the project's own rows are
+	// managed here under connections:write; the workspace ones stay read-only.
+	// A workspace admin's "*" covers the project scope too, so check both.
+	const canWriteData =
+		hasPermission("connections:write") ||
+		hasProjectPermission("connections:write");
+	const canReadData =
+		canWriteData ||
+		hasPermission("connections:read") ||
+		hasProjectPermission("connections:read");
+
 	// Exporting hands over the whole project in one file, so it has its own
 	// permission (project.export) rather than riding on tasks.read — see
 	// authz.PermissionProjectExport's doc comment on the Go side.
@@ -170,6 +188,7 @@ function SettingsPage() {
 		if (i.id === "export") return canExport;
 		if (i.id === "roles") return canReadRoles;
 		if (i.id === "git") return canReadGit;
+		if (i.id === "data") return canReadData;
 		return true;
 	});
 
@@ -179,6 +198,7 @@ function SettingsPage() {
 		| "task-statuses"
 		| "task-types"
 		| "custom-fields"
+		| "data"
 		| "git"
 		| "jev"
 		| "protocols"
@@ -339,6 +359,12 @@ function SettingsPage() {
 							<CustomFieldsSettings
 								projectId={projectId}
 								canWrite={canManageCustomFields}
+							/>
+						)}
+						{activeSection === "data" && canReadData && (
+							<DataSourcesSettings
+								projectId={projectId}
+								canWrite={canWriteData}
 							/>
 						)}
 						{activeSection === "git" && canReadGit && (

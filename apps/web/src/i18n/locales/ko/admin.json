@@ -794,6 +794,7 @@
 			"emptyTitle": "아직 연결이 없습니다",
 			"emptyDescription": "데이터베이스를 추가한 뒤 해당 에이전트의 지식 탭에서 에이전트에 연결하세요.",
 			"readOnlyBadge": "읽기 전용",
+			"sharedBadge": "공용",
 			"test": "연결 테스트",
 			"testing": "테스트 중…",
 			"testOk": "연결됨: {{ms}}ms · {{version}}",

@@ -31,6 +31,9 @@ import {
 interface OnecConnectionDialogProps {
 	/** The publication being edited; omit to create one. */
 	connection?: OnecConnection;
+	/** Set on a project screen: creates and edits go through the project's
+	 * own routes, so the new row belongs to that project. */
+	projectId?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 }
@@ -46,6 +49,7 @@ interface OnecConnectionDialogProps {
  */
 export function OnecConnectionDialog({
 	connection,
+	projectId,
 	open,
 	onOpenChange,
 }: OnecConnectionDialogProps) {
@@ -98,12 +102,15 @@ export function OnecConnectionDialog({
 				return updateOnecConnection(
 					connection.id,
 					password === "" ? base : { ...base, password },
+					projectId,
 				);
 			}
-			return createOnecConnection({ ...base, password });
+			return createOnecConnection({ ...base, password }, projectId);
 		},
 		onSuccess: () => {
-			void queryClient.invalidateQueries(onecConnectionsQueryOptions);
+			void queryClient.invalidateQueries(
+				onecConnectionsQueryOptions(projectId),
+			);
 			onOpenChange(false);
 		},
 		onError: (err: unknown) => {

@@ -28,6 +28,7 @@ func TestBuiltinActionsAreRegisteredAndWellFormed(t *testing.T) {
 	// The explicit catalogue (migration 000064 produced exactly these).
 	want := []string{
 		"agents:read", "agents:write", "annotations:read", "annotations:resolve", "annotations:write",
+		"connections:read", "connections:write",
 		"conversations:read", "conversations:write", "docs:read", "docs:write",
 		"environments:connect", "environments:read", "environments:write", "git.connections:manage", "git.identities:manage", "git:approve", "git:merge", "git:read", "git:write",
 		"meetings:write", "plugins:read", "plugins:write", "project.activities:read", "project.members:read", "project.members:write",

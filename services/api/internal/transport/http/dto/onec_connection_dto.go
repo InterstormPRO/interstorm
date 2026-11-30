@@ -14,6 +14,9 @@ import (
 type OnecConnectionResponse struct {
 	ID   uuid.UUID `json:"id"`
 	Name string    `json:"name"`
+	// ProjectID is the owning project; nil means workspace-wide, which a
+	// project-scoped screen shows read-only.
+	ProjectID *uuid.UUID `json:"project_id"`
 	// URL is the publication's OData base URL.
 	URL string `json:"url"`
 	// Database is the infobase/publication label; may be empty.
@@ -88,6 +91,7 @@ func OnecConnectionFromEntity(c *onecdom.Connection) OnecConnectionResponse {
 	return OnecConnectionResponse{
 		ID:          c.ID,
 		Name:        c.Name,
+		ProjectID:   c.ProjectID,
 		URL:         c.URL,
 		Database:    c.Database,
 		Username:    c.Username,

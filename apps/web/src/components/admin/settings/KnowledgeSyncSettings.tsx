@@ -67,7 +67,7 @@ export function KnowledgeSyncSettings({ kb }: KnowledgeSyncSettingsProps) {
 			}),
 		onSuccess: () => {
 			setError(null);
-			void queryClient.invalidateQueries(knowledgeBasesQueryOptions);
+			void queryClient.invalidateQueries(knowledgeBasesQueryOptions());
 		},
 		onError: (err: unknown) => {
 			switch (getApiErrorCode(err)) {

@@ -34,14 +34,24 @@ type TestState =
 	| { kind: "failed" };
 
 /**
- * The workspace's read-only 1C publications: one entity shared by every agent
- * bound to it, exactly like a database connection. Binding happens on the
- * agent (its "Knowledge and data" tab), not here.
+ * The read-only 1C publications: workspace-wide ones shared by every project,
+ * plus the ones the project in scope owns. Binding happens on the agent (its
+ * "Knowledge and data" tab), not here.
+ *
+ * `canWrite` false renders the list without any create/edit/delete controls,
+ * for a project member who only holds connections:read.
  */
-export function OnecConnectionsSection() {
+export function OnecConnectionsSection({
+	projectId,
+	canWrite = true,
+}: {
+	projectId?: string;
+	canWrite?: boolean;
+}) {
 	const { t } = useTranslation("admin");
 	const queryClient = useQueryClient();
-	const connectionsQuery = useQuery(onecConnectionsQueryOptions);
+	const queryOptions = onecConnectionsQueryOptions(projectId);
+	const connectionsQuery = useQuery(queryOptions);
 
 	const [formOpen, setFormOpen] = useState(false);
 	const [editing, setEditing] = useState<OnecConnection | null>(null);
@@ -51,12 +61,20 @@ export function OnecConnectionsSection() {
 
 	const connections = connectionsQuery.data ?? [];
 
+	/** A workspace row is read-only in a project: only its owner may edit. */
+	const ownedByScope = (connection: OnecConnection) =>
+		projectId === undefined || connection.project_id === projectId;
+
+	/** The row is editable only for a writer, and only by its owning scope. */
+	const editable = (connection: OnecConnection) =>
+		canWrite && ownedByScope(connection);
+
 	const deleteMutation = useMutation({
 		mutationFn: (connection: OnecConnection) =>
-			deleteOnecConnection(connection.id),
+			deleteOnecConnection(connection.id, projectId),
 		onSuccess: () => {
 			setDeleteTarget(null);
-			void queryClient.invalidateQueries(onecConnectionsQueryOptions);
+			void queryClient.invalidateQueries(queryOptions);
 		},
 		onError: () => setDeleteError(t("settings.connections.onecDeleteError")),
 	});
@@ -67,7 +85,7 @@ export function OnecConnectionsSection() {
 			[connection.id]: { kind: "pending" },
 		}));
 		try {
-			const result = await testOnecConnection(connection.id);
+			const result = await testOnecConnection(connection.id, projectId);
 			setTests((current) => ({
 				...current,
 				[connection.id]: { kind: "answered", result },
@@ -91,16 +109,18 @@ export function OnecConnectionsSection() {
 						{t("settings.connections.onecDescription")}
 					</p>
 				</div>
-				<Button
-					size="sm"
-					onClick={() => {
-						setEditing(null);
-						setFormOpen(true);
-					}}
-				>
-					<Plus className="size-4" />
-					{t("settings.connections.onecNewConnection")}
-				</Button>
+				{canWrite ? (
+					<Button
+						size="sm"
+						onClick={() => {
+							setEditing(null);
+							setFormOpen(true);
+						}}
+					>
+						<Plus className="size-4" />
+						{t("settings.connections.onecNewConnection")}
+					</Button>
+				) : null}
 			</div>
 
 			{connectionsQuery.isPending ? (
@@ -141,6 +161,11 @@ export function OnecConnectionsSection() {
 											<Badge variant="outline">
 												{t("settings.connections.readOnlyBadge")}
 											</Badge>
+											{projectId && connection.project_id === null ? (
+												<Badge variant="outline">
+													{t("settings.connections.sharedBadge")}
+												</Badge>
+											) : null}
 										</div>
 										<p className="mt-1 truncate text-xs text-muted-foreground">
 											{connection.url}
@@ -152,21 +177,23 @@ export function OnecConnectionsSection() {
 										</p>
 									</div>
 									<div className="flex items-center gap-1">
-										<Button
-											variant="outline"
-											size="sm"
-											disabled={state?.kind === "pending"}
-											onClick={() => void runTest(connection)}
-										>
-											{state?.kind === "pending" ? (
-												<Loader2 className="size-3.5 animate-spin" />
-											) : (
-												<Plug className="size-3.5" />
-											)}
-											{state?.kind === "pending"
-												? t("settings.connections.testing")
-												: t("settings.connections.test")}
-										</Button>
+										{canWrite ? (
+											<Button
+												variant="outline"
+												size="sm"
+												disabled={state?.kind === "pending"}
+												onClick={() => void runTest(connection)}
+											>
+												{state?.kind === "pending" ? (
+													<Loader2 className="size-3.5 animate-spin" />
+												) : (
+													<Plug className="size-3.5" />
+												)}
+												{state?.kind === "pending"
+													? t("settings.connections.testing")
+													: t("settings.connections.test")}
+											</Button>
+										) : null}
 										<Button
 											variant="outline"
 											size="sm"
@@ -174,6 +201,7 @@ export function OnecConnectionsSection() {
 												setEditing(connection);
 												setFormOpen(true);
 											}}
+											disabled={!editable(connection)}
 										>
 											<Pencil className="size-3.5" />
 											{t("settings.connections.edit")}
@@ -184,6 +212,7 @@ export function OnecConnectionsSection() {
 											className="text-destructive hover:bg-destructive/10 hover:text-destructive"
 											title={t("settings.connections.onecDeleteTitle")}
 											aria-label={t("settings.connections.onecDeleteTitle")}
+											disabled={!editable(connection)}
 											onClick={() => {
 												setDeleteError(null);
 												setDeleteTarget(connection);
@@ -232,6 +261,7 @@ export function OnecConnectionsSection() {
 			<OnecConnectionDialog
 				open={formOpen}
 				connection={editing ?? undefined}
+				projectId={projectId}
 				onOpenChange={(open) => {
 					setFormOpen(open);
 					if (!open) setEditing(null);

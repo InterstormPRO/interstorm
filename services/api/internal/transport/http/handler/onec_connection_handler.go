@@ -26,6 +26,11 @@ import (
 // any signed-in member, because the agent settings form draws its binding
 // checkboxes from it; binding takes agents:write on that agent.
 //
+// The /projects/{projectId}/onec-connections routes let a project admin manage
+// its own publications under connections:write. They list the workspace-wide
+// rows too, but only the project's own can be changed; the ownership check
+// itself lives in projectConnection.
+//
 // The /agents/me/onec/* routes are the opposite: the calling agent's API key is
 // the whole authorization, and the only publications it can read are the ones
 // bound to it and enabled. Every one of those routes is a GET; there is no
@@ -68,6 +73,72 @@ func (h *OnecConnectionHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 // Create handles POST /onec-connections.
 func (h *OnecConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
+	h.create(w, r, nil)
+}
+
+// ProjectList handles GET /projects/{projectId}/onec-connections: the
+// workspace-wide publications and the project's own.
+func (h *OnecConnectionHandler) ProjectList(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	connections, err := h.svc.ListForProject(r.Context(), projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.OnecConnectionsResponse{Items: dto.OnecConnectionsFromEntities(connections)})
+}
+
+// ProjectGet handles GET /projects/{projectId}/onec-connections/{connectionId}.
+func (h *OnecConnectionHandler) ProjectGet(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, false) {
+		return
+	}
+	h.Get(w, r)
+}
+
+// ProjectCreate handles POST /projects/{projectId}/onec-connections: the new
+// publication belongs to the project.
+func (h *OnecConnectionHandler) ProjectCreate(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.create(w, r, &projectID)
+}
+
+// ProjectUpdate handles PATCH /projects/{projectId}/onec-connections/{connectionId}.
+func (h *OnecConnectionHandler) ProjectUpdate(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, true) {
+		return
+	}
+	h.Update(w, r)
+}
+
+// ProjectDelete handles DELETE /projects/{projectId}/onec-connections/{connectionId}.
+func (h *OnecConnectionHandler) ProjectDelete(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, true) {
+		return
+	}
+	h.Delete(w, r)
+}
+
+// ProjectTest handles POST /projects/{projectId}/onec-connections/{connectionId}/test.
+// A project admin may probe a shared publication: the test only reads.
+func (h *OnecConnectionHandler) ProjectTest(w http.ResponseWriter, r *http.Request) {
+	if !h.projectConnection(w, r, false) {
+		return
+	}
+	h.Test(w, r)
+}
+
+// create is the shared body of the workspace and project create routes;
+// projectID nil keeps the connection workspace-wide.
+func (h *OnecConnectionHandler) create(w http.ResponseWriter, r *http.Request, projectID *uuid.UUID) {
 	var req dto.CreateOnecConnectionRequest
 	if !middleware.BindJSON(w, r, &req) {
 		return
@@ -78,6 +149,7 @@ func (h *OnecConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 
 	connection, err := h.svc.Create(r.Context(), onecdom.CreateInput{
+		ProjectID: projectID,
 		Name:      req.Name,
 		URL:       req.URL,
 		Database:  req.Database,
@@ -90,6 +162,36 @@ func (h *OnecConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	presenter.Created(w, r, dto.OnecConnectionFromEntity(connection))
+}
+
+// projectConnection checks the project's right to the connection in the path:
+// a workspace-wide row can be read and tested, only the project's own can be
+// changed or deleted. Another project's connection answers 404, so a project
+// cannot learn that its id exists.
+func (h *OnecConnectionHandler) projectConnection(w http.ResponseWriter, r *http.Request, write bool) bool {
+	connectionID, err := parseOnecConnectionID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	connection, err := h.svc.Get(r.Context(), connectionID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return false
+	}
+	if connection.ProjectID == nil && !write {
+		return true
+	}
+	if connection.ProjectID == nil || *connection.ProjectID != projectID {
+		presenter.Error(w, r, onecdom.ErrNotFound)
+		return false
+	}
+	return true
 }
 
 // Update handles PATCH /onec-connections/{connectionId}.
@@ -251,6 +353,21 @@ func (h *OnecConnectionHandler) SetBindings(w http.ResponseWriter, r *http.Reque
 	var req dto.SetOnecBindingsRequest
 	if !middleware.BindJSON(w, r, &req) {
 		return
+	}
+	// On the project route every id must be the project's own or
+	// workspace-wide; another project's publication answers 404.
+	if projectID := optionalProjectID(r); projectID != nil {
+		for _, id := range req.ConnectionIDs {
+			connection, err := h.svc.Get(r.Context(), id)
+			if err != nil {
+				presenter.Error(w, r, err)
+				return
+			}
+			if connection.ProjectID != nil && *connection.ProjectID != *projectID {
+				presenter.Error(w, r, onecdom.ErrNotFound)
+				return
+			}
+		}
 	}
 	bindings, err := h.svc.SetBindings(r.Context(), agentID, req.ConnectionIDs)
 	if err != nil {

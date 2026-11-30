@@ -17,7 +17,7 @@ import (
 // onecConnectionColumns is the list projection: every column a response can
 // carry, plus whether a password is stored, and never the sealed password
 // itself.
-const onecConnectionColumns = `id, name, url, database_name, username,
+const onecConnectionColumns = `id, project_id, name, url, database_name, username,
 	read_only, created_by, created_at, updated_at, (password_secret <> '') AS has_password`
 
 // onecConnectionColumnsWithSecret adds the sealed password. Only Get and the
@@ -27,6 +27,7 @@ const onecConnectionColumnsWithSecret = onecConnectionColumns + `, password_secr
 // onecConnectionRecord is the sqlx model of one onec_connections row.
 type onecConnectionRecord struct {
 	ID           string    `db:"id"`
+	ProjectID    *string   `db:"project_id"`
 	Name         string    `db:"name"`
 	URL          string    `db:"url"`
 	DatabaseName string    `db:"database_name"`
@@ -53,8 +54,17 @@ func onecConnectionToEntity(r *onecConnectionRecord) (*onecdom.Connection, error
 		}
 		createdBy = &creator
 	}
+	var projectID *uuid.UUID
+	if r.ProjectID != nil {
+		owner, err := uuid.Parse(*r.ProjectID)
+		if err != nil {
+			return nil, fmt.Errorf("onec connection repo: parse project_id %q: %w", *r.ProjectID, err)
+		}
+		projectID = &owner
+	}
 	c := &onecdom.Connection{
 		ID:          id,
+		ProjectID:   projectID,
 		Name:        r.Name,
 		URL:         r.URL,
 		Database:    r.DatabaseName,
@@ -80,6 +90,16 @@ func writeOnecSecret(w onecdom.Write) string {
 	return *w.PasswordSecret
 }
 
+// writeOnecProjectID renders a connection's owning project for an INSERT; nil
+// stays NULL, which is what makes the row workspace-wide.
+func writeOnecProjectID(w onecdom.Write) *string {
+	if w.ProjectID == nil {
+		return nil
+	}
+	id := w.ProjectID.String()
+	return &id
+}
+
 // OnecConnectionRepository is the sqlx implementation of
 // onecdom.Repository, operating on onec_connections and agent_onec_bindings
 // (migration 000104).
@@ -92,11 +112,21 @@ func NewOnecConnectionRepository(db *sqlx.DB) *OnecConnectionRepository {
 	return &OnecConnectionRepository{db: db}
 }
 
-// ListConnections returns every connection ordered by name.
+// ListConnections returns every workspace-wide connection ordered by name.
 func (r *OnecConnectionRepository) ListConnections(ctx context.Context) ([]*onecdom.Connection, error) {
+	return r.list(ctx, `project_id IS NULL`)
+}
+
+// ListConnectionsForProject returns the workspace connections plus the
+// project's own, ordered by name.
+func (r *OnecConnectionRepository) ListConnectionsForProject(ctx context.Context, projectID uuid.UUID) ([]*onecdom.Connection, error) {
+	return r.list(ctx, `(project_id IS NULL OR project_id = $1)`, projectID)
+}
+
+func (r *OnecConnectionRepository) list(ctx context.Context, where string, args ...any) ([]*onecdom.Connection, error) {
 	var recs []onecConnectionRecord
 	if err := r.db.SelectContext(ctx, &recs,
-		`SELECT `+onecConnectionColumns+` FROM onec_connections ORDER BY lower(name), name`); err != nil {
+		`SELECT `+onecConnectionColumns+` FROM onec_connections WHERE `+where+` ORDER BY lower(name), name`, args...); err != nil {
 		return nil, fmt.Errorf("onec connection repo: list: %w", err)
 	}
 	out := make([]*onecdom.Connection, 0, len(recs))
@@ -135,10 +165,10 @@ func (r *OnecConnectionRepository) CreateConnection(ctx context.Context, w onecd
 	var rec onecConnectionRecord
 	err := r.db.QueryRowxContext(ctx, `
 		INSERT INTO onec_connections
-			(name, url, database_name, username, password_secret, read_only, created_by)
-		VALUES ($1, $2, $3, $4, $5, TRUE, $6)
+			(project_id, name, url, database_name, username, password_secret, read_only, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7)
 		RETURNING `+onecConnectionColumnsWithSecret,
-		w.Name, w.URL, w.Database, w.Username, writeOnecSecret(w), creator,
+		writeOnecProjectID(w), w.Name, w.URL, w.Database, w.Username, writeOnecSecret(w), creator,
 	).StructScan(&rec)
 	if err != nil {
 		var pgErr *pgconn.PgError

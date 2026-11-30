@@ -794,6 +794,7 @@
 			"emptyTitle": "接続がまだありません",
 			"emptyDescription": "データベースを追加し、そのエージェントの「ナレッジ」タブでエージェントに接続してください。",
 			"readOnlyBadge": "読み取り専用",
+			"sharedBadge": "共有",
 			"test": "接続テスト",
 			"testing": "テスト中…",
 			"testOk": "接続できました: {{ms}} ミリ秒 · {{version}}",

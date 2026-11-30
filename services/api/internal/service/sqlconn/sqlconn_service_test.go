@@ -58,6 +58,19 @@ func (r *fakeRepo) ListConnections(context.Context) ([]*sqlconndom.Connection, e
 	return out, nil
 }
 
+func (r *fakeRepo) ListConnectionsForProject(_ context.Context, projectID uuid.UUID) ([]*sqlconndom.Connection, error) {
+	out := make([]*sqlconndom.Connection, 0, len(r.connections))
+	for _, c := range r.connections {
+		if c.ProjectID != nil && *c.ProjectID != projectID {
+			continue
+		}
+		copied := *c
+		copied.PasswordSecret = ""
+		out = append(out, &copied)
+	}
+	return out, nil
+}
+
 func (r *fakeRepo) GetConnection(_ context.Context, id uuid.UUID) (*sqlconndom.Connection, error) {
 	c, ok := r.connections[id]
 	if !ok {

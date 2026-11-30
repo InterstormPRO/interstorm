@@ -57,10 +57,14 @@ const (
 
 // KnowledgeBase is one searchable collection of documents.
 type KnowledgeBase struct {
-	ID          uuid.UUID
-	ProjectID   *uuid.UUID
-	Name        string
-	Description string
+	ID uuid.UUID
+	// OwnerProjectID is the project that created and manages the base; nil
+	// means every project sees it. It is distinct from ProjectID, which is
+	// only the source a mirrored (SyncProjectDocs) base reads from.
+	OwnerProjectID *uuid.UUID
+	ProjectID      *uuid.UUID
+	Name           string
+	Description    string
 	// ChunkSize and ChunkOverlap are the chunker settings used for every
 	// document in this base (tokens, see internal/ingest). Changing them does
 	// not re-chunk existing documents; the UI offers "re-process" for that.
@@ -152,19 +156,24 @@ type SearchHit struct {
 
 // KnowledgeBaseFilter narrows a list request. Zero values mean "no filter".
 type KnowledgeBaseFilter struct {
+	// ProjectID selects bases that mirror the project's documents.
 	ProjectID *uuid.UUID
-	Query     string
+	// OwnerProjectID selects the bases a project may use: the workspace-wide
+	// ones plus its own.
+	OwnerProjectID *uuid.UUID
+	Query          string
 }
 
 // CreateKnowledgeBaseInput is the write model for a new base. ChunkSize and
 // ChunkOverlap are defaulted by the service when zero.
 type CreateKnowledgeBaseInput struct {
-	Name         string
-	Description  string
-	ProjectID    *uuid.UUID
-	ChunkSize    int
-	ChunkOverlap int
-	CreatedBy    *uuid.UUID
+	Name           string
+	Description    string
+	ProjectID      *uuid.UUID
+	OwnerProjectID *uuid.UUID
+	ChunkSize      int
+	ChunkOverlap   int
+	CreatedBy      *uuid.UUID
 }
 
 // UpdateKnowledgeBaseInput is a partial update: nil fields are left alone.

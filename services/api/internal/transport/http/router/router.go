@@ -1161,6 +1161,60 @@ func New(deps Deps) http.Handler {
 					})
 				})
 
+				// Project data connectors: the knowledge bases, SQL databases and
+				// 1C publications a project admin owns. They list the
+				// workspace-wide rows too, which stay read-only here; the
+				// ownership check for the writes is inside the handlers, the
+				// same split the docs group uses for its documents.
+				if deps.Knowledge != nil {
+					r.Route("/knowledge-bases", func(r chi.Router) {
+						read := require.Project(iam.ActionConnectionsRead)
+						write := require.Project(iam.ActionConnectionsWrite)
+						r.With(read).Get("/", deps.Knowledge.ProjectList)
+						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.Knowledge.ProjectCreate)
+						r.Route("/{kbId}", func(r chi.Router) {
+							r.With(read).Get("/", deps.Knowledge.ProjectGet)
+							r.With(write, httpmw.RequireJSONContentType()).Patch("/", deps.Knowledge.ProjectUpdate)
+							r.With(write).Delete("/", deps.Knowledge.ProjectDelete)
+							r.With(read).Get("/documents", deps.Knowledge.ProjectListDocuments)
+							r.With(write).Post("/documents", deps.Knowledge.ProjectUploadDocument)
+							r.With(write).Post("/documents/{docId}/reprocess", deps.Knowledge.ProjectReprocessDocument)
+							r.With(write).Delete("/documents/{docId}", deps.Knowledge.ProjectDeleteDocument)
+							r.With(write, httpmw.RequireJSONContentType()).Post("/sources", deps.Knowledge.ProjectAddSource)
+						})
+					})
+				}
+				if deps.SQLConn != nil {
+					r.Route("/sql-connections", func(r chi.Router) {
+						read := require.Project(iam.ActionConnectionsRead)
+						write := require.Project(iam.ActionConnectionsWrite)
+						r.With(read).Get("/", deps.SQLConn.ProjectList)
+						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.SQLConn.ProjectCreate)
+						r.Route("/{connectionId}", func(r chi.Router) {
+							r.With(read).Get("/", deps.SQLConn.ProjectGet)
+							r.With(write, httpmw.RequireJSONContentType()).Patch("/", deps.SQLConn.ProjectUpdate)
+							r.With(write).Delete("/", deps.SQLConn.ProjectDelete)
+							// The test opens a stored address, so it takes the
+							// write action like its workspace sibling.
+							r.With(write).Post("/test", deps.SQLConn.ProjectTest)
+						})
+					})
+				}
+				if deps.Onec != nil {
+					r.Route("/onec-connections", func(r chi.Router) {
+						read := require.Project(iam.ActionConnectionsRead)
+						write := require.Project(iam.ActionConnectionsWrite)
+						r.With(read).Get("/", deps.Onec.ProjectList)
+						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.Onec.ProjectCreate)
+						r.Route("/{connectionId}", func(r chi.Router) {
+							r.With(read).Get("/", deps.Onec.ProjectGet)
+							r.With(write, httpmw.RequireJSONContentType()).Patch("/", deps.Onec.ProjectUpdate)
+							r.With(write).Delete("/", deps.Onec.ProjectDelete)
+							r.With(write).Post("/test", deps.Onec.ProjectTest)
+						})
+					})
+				}
+
 				// Agents
 				if deps.Agent != nil {
 					r.Route("/agents", func(r chi.Router) {

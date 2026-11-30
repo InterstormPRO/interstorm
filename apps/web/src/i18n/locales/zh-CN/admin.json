@@ -794,6 +794,7 @@
 			"emptyTitle": "还没有连接",
 			"emptyDescription": "先添加数据库，然后在对应智能体的“知识”选项卡中将其绑定到智能体。",
 			"readOnlyBadge": "只读",
+			"sharedBadge": "共享",
 			"test": "测试连接",
 			"testing": "正在测试…",
 			"testOk": "已连接：{{ms}} 毫秒 · {{version}}",

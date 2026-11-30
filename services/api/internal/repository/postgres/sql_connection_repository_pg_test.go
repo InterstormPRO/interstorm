@@ -60,6 +60,28 @@ func TestSQLConnectionRepository_CRUD(t *testing.T) {
 		t.Fatalf("list = %+v, want one connection with HasPassword and no secret", list)
 	}
 
+	// Name uniqueness is per scope: a project may reuse a workspace name. The
+	// project-owned row stays out of the workspace list and shows up only in
+	// its own project's combined list.
+	projectID := uuid.New()
+	owned := write
+	owned.ProjectID = &projectID
+	if _, err := repo.CreateConnection(ctx, owned, nil); err != nil {
+		t.Fatalf("create project-owned: %v", err)
+	}
+	list, err = repo.ListConnections(ctx)
+	if err != nil || len(list) != 1 || list[0].ProjectID != nil {
+		t.Fatalf("workspace list = %+v, %v, want the workspace row only", list, err)
+	}
+	combined, err := repo.ListConnectionsForProject(ctx, projectID)
+	if err != nil || len(combined) != 2 {
+		t.Fatalf("project list = %d, %v, want two connections", len(combined), err)
+	}
+	other, err := repo.ListConnectionsForProject(ctx, uuid.New())
+	if err != nil || len(other) != 1 || other[0].ProjectID != nil {
+		t.Fatalf("other project list = %+v, %v, want the workspace row only", other, err)
+	}
+
 	// A nil PasswordSecret on update keeps the stored password.
 	write.Name = "Warehouse (renamed)"
 	write.PasswordSecret = nil

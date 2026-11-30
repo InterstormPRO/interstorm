@@ -134,6 +134,8 @@ A few consequences worth knowing:
 | `environments` | `environments:read` | View environments. |
 | | `environments:write` | Create and edit environments. |
 | | `environments:connect` | Open an interactive shell or manage SSH keys on an environment. |
+| `connections` | `connections:read` | See the knowledge bases, SQL databases and 1C publications a project can use, and probe a connection. |
+| | `connections:write` | Create, edit and delete the project's own knowledge bases, databases and 1C publications. Workspace-wide rows stay read-only here. |
 | `settings` | `settings:write` | Change workspace settings. |
 | `settings.sso` | `settings.sso:write` | Configure SSO providers. **Root-equivalent.** |
 | `settings.security` | `settings.security:write` | Set the login policy (MFA requirement, IP allow-lists, SSO-only mode) and reset an account's MFA or allow-list. **Root-equivalent.** Checked on `sso`. |

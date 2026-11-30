@@ -11,12 +11,15 @@ export type SqlEngine = "postgresql" | "mysql" | "sqlserver";
 export type SqlTLSMode = "disable" | "require";
 
 /**
- * One workspace-level connection to an external database. The password is
- * never part of it: `has_password` tells the edit form whether a stored one
- * exists, and only a new value replaces it.
+ * One connection to an external database: workspace-wide when `project_id` is
+ * null, owned by that project otherwise. The password is never part of it:
+ * `has_password` tells the edit form whether a stored one exists, and only a
+ * new value replaces it.
  */
 export interface SqlConnection {
 	id: string;
+	/** The owning project; null means every project sees it. */
+	project_id: string | null;
 	name: string;
 	engine: SqlEngine;
 	host: string;
@@ -82,50 +85,68 @@ export const SQL_DATABASE_MAX = 128;
 
 // ── Connections ─────────────────────────────────────────────────────────────
 
-export async function listSqlConnections(): Promise<SqlConnection[]> {
-	const { data } =
-		await apiClient.instance.get<SuccessEnvelope<{ items: SqlConnection[] }>>(
-			"/sql-connections",
-		);
+/** The workspace list, or the project's combined workspace + own list. */
+function connectionsBase(projectId?: string): string {
+	return projectId
+		? `/projects/${projectId}/sql-connections`
+		: "/sql-connections";
+}
+
+export async function listSqlConnections(
+	projectId?: string,
+): Promise<SqlConnection[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: SqlConnection[] }>
+	>(connectionsBase(projectId));
 	return data.data.items;
 }
 
-export const sqlConnectionsQueryOptions = queryOptions({
-	queryKey: ["sql-connections"],
-	queryFn: listSqlConnections,
-});
+export function sqlConnectionsQueryOptions(projectId?: string) {
+	return queryOptions({
+		queryKey: ["sql-connections", projectId ?? "workspace"],
+		queryFn: () => listSqlConnections(projectId),
+	});
+}
 
 export async function createSqlConnection(
 	input: CreateSqlConnectionInput,
+	projectId?: string,
 ): Promise<SqlConnection> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<SqlConnection>
-	>("/sql-connections", input);
+	>(connectionsBase(projectId), input);
 	return data.data;
 }
 
 export async function updateSqlConnection(
 	connectionId: string,
 	patch: UpdateSqlConnectionInput,
+	projectId?: string,
 ): Promise<SqlConnection> {
 	const { data } = await apiClient.instance.patch<
 		SuccessEnvelope<SqlConnection>
-	>(`/sql-connections/${connectionId}`, patch);
+	>(`${connectionsBase(projectId)}/${connectionId}`, patch);
 	return data.data;
 }
 
-export async function deleteSqlConnection(connectionId: string): Promise<void> {
-	await apiClient.instance.delete(`/sql-connections/${connectionId}`);
+export async function deleteSqlConnection(
+	connectionId: string,
+	projectId?: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`${connectionsBase(projectId)}/${connectionId}`,
+	);
 }
 
 /** Opens the connection and runs SELECT 1. A server that refuses answers
  * 200 with ok=false and its own message, so the page can show why. */
 export async function testSqlConnection(
 	connectionId: string,
+	projectId?: string,
 ): Promise<SqlConnectionTestResult> {
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<SqlConnectionTestResult>
-	>(`/sql-connections/${connectionId}/test`);
+	>(`${connectionsBase(projectId)}/${connectionId}/test`);
 	return data.data;
 }
 

@@ -794,6 +794,7 @@
 			"emptyTitle": "Chưa có kết nối nào",
 			"emptyDescription": "Hãy thêm cơ sở dữ liệu rồi liên kết nó với agent trong thẻ Kiến thức của agent đó.",
 			"readOnlyBadge": "Chỉ đọc",
+			"sharedBadge": "Chia sẻ",
 			"test": "Kiểm tra",
 			"testing": "Đang kiểm tra…",
 			"testOk": "Đã kết nối sau {{ms}} ms · {{version}}",

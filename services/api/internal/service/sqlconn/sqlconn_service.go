@@ -71,9 +71,16 @@ func New(repo sqlconndom.Repository, enc *secret.Encryptor) *Service {
 // compile-time assertion that this type implements the domain port.
 var _ sqlconndom.Service = (*Service)(nil)
 
-// List returns every connection, without passwords.
+// List returns every workspace-wide connection, without passwords.
 func (s *Service) List(ctx context.Context) ([]*sqlconndom.Connection, error) {
 	return s.repo.ListConnections(ctx)
+}
+
+// ListForProject returns the workspace connections plus the project's own,
+// without passwords. The project's members manage only their own rows; the
+// handler checks ownership before a write.
+func (s *Service) ListForProject(ctx context.Context, projectID uuid.UUID) ([]*sqlconndom.Connection, error) {
+	return s.repo.ListConnectionsForProject(ctx, projectID)
 }
 
 // Get returns one connection, without its password.
@@ -90,13 +97,14 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (*sqlconndom.Connection
 // so two concurrent creates cannot both succeed.
 func (s *Service) Create(ctx context.Context, in sqlconndom.CreateInput) (*sqlconndom.Connection, error) {
 	w := sqlconndom.Write{
-		Name:     in.Name,
-		Engine:   in.Engine,
-		Host:     in.Host,
-		Port:     in.Port,
-		Database: in.Database,
-		Username: in.Username,
-		TLSMode:  in.TLSMode,
+		ProjectID: in.ProjectID,
+		Name:      in.Name,
+		Engine:    in.Engine,
+		Host:      in.Host,
+		Port:      in.Port,
+		Database:  in.Database,
+		Username:  in.Username,
+		TLSMode:   in.TLSMode,
 	}
 	if err := normalize(&w); err != nil {
 		return nil, err
@@ -125,13 +133,14 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in sqlconndom.Update
 	}
 
 	w := sqlconndom.Write{
-		Name:     current.Name,
-		Engine:   current.Engine,
-		Host:     current.Host,
-		Port:     current.Port,
-		Database: current.Database,
-		Username: current.Username,
-		TLSMode:  current.TLSMode,
+		ProjectID: current.ProjectID,
+		Name:      current.Name,
+		Engine:    current.Engine,
+		Host:      current.Host,
+		Port:      current.Port,
+		Database:  current.Database,
+		Username:  current.Username,
+		TLSMode:   current.TLSMode,
 	}
 	if in.Name != nil {
 		w.Name = *in.Name

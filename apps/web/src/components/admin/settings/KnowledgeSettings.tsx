@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { InlineNotice } from "@/components/shared/inline-notice";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -29,14 +30,25 @@ import { KnowledgeReconcileReport } from "./KnowledgeReconcileReport";
 import { KnowledgeSyncSettings } from "./KnowledgeSyncSettings";
 
 /**
- * The workspace's knowledge bases: one library shared by every agent that is
- * bound to a base. Binding happens on the agent (see the agent settings'
- * "Knowledge" tab), not here — a base does not know which agents use it.
+ * The knowledge bases: workspace-wide ones every project can use, plus — when
+ * a projectId is given — the ones that project owns. Binding happens on the
+ * agent (see the agent settings' "Knowledge" tab), not here — a base does not
+ * know which agents use it.
+ *
+ * `canWrite` false renders the list without any create/edit/delete controls,
+ * for a project member who only holds connections:read.
  */
-export function KnowledgeSettings() {
+export function KnowledgeSettings({
+	projectId,
+	canWrite = true,
+}: {
+	projectId?: string;
+	canWrite?: boolean;
+}) {
 	const { t } = useTranslation("admin");
 	const queryClient = useQueryClient();
-	const basesQuery = useQuery(knowledgeBasesQueryOptions);
+	const queryOptions = knowledgeBasesQueryOptions(projectId);
+	const basesQuery = useQuery(queryOptions);
 
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [formOpen, setFormOpen] = useState(false);
@@ -50,11 +62,18 @@ export function KnowledgeSettings() {
 	const disabled =
 		getApiErrorCode(basesQuery.error) === ApiErrorCode.KnowledgeDisabled;
 
+	/** A workspace base is read-only in a project: only its owner may edit. */
+	const ownedByScope = (kb: KnowledgeBase) =>
+		projectId === undefined || kb.owner_project_id === projectId;
+
+	/** The base is editable only for a writer, and only by its owning scope. */
+	const editable = (kb: KnowledgeBase) => canWrite && ownedByScope(kb);
+
 	const deleteMutation = useMutation({
-		mutationFn: (kb: KnowledgeBase) => deleteKnowledgeBase(kb.id),
+		mutationFn: (kb: KnowledgeBase) => deleteKnowledgeBase(kb.id, projectId),
 		onSuccess: () => {
 			setDeleteTarget(null);
-			void queryClient.invalidateQueries(knowledgeBasesQueryOptions);
+			void queryClient.invalidateQueries(queryOptions);
 		},
 		onError: () => setDeleteError(t("settings.knowledge.deleteDialog.error")),
 	});
@@ -70,17 +89,19 @@ export function KnowledgeSettings() {
 						{t("settings.knowledge.description")}
 					</p>
 				</div>
-				<Button
-					size="sm"
-					disabled={disabled}
-					onClick={() => {
-						setEditing(null);
-						setFormOpen(true);
-					}}
-				>
-					<Plus className="size-4" />
-					{t("settings.knowledge.newBase")}
-				</Button>
+				{canWrite ? (
+					<Button
+						size="sm"
+						disabled={disabled}
+						onClick={() => {
+							setEditing(null);
+							setFormOpen(true);
+						}}
+					>
+						<Plus className="size-4" />
+						{t("settings.knowledge.newBase")}
+					</Button>
+				) : null}
 			</div>
 
 			{disabled ? (
@@ -127,8 +148,15 @@ export function KnowledgeSettings() {
 										: "border-border hover:bg-muted/50",
 								)}
 							>
-								<span className="w-full truncate text-sm font-medium text-foreground">
-									{kb.name}
+								<span className="flex w-full items-center gap-1.5">
+									<span className="min-w-0 truncate text-sm font-medium text-foreground">
+										{kb.name}
+									</span>
+									{projectId && kb.owner_project_id === null ? (
+										<Badge variant="outline" className="shrink-0">
+											{t("settings.connections.sharedBadge")}
+										</Badge>
+									) : null}
 								</span>
 								<span className="text-xs text-muted-foreground">
 									{t("settings.knowledge.counts", {
@@ -166,6 +194,7 @@ export function KnowledgeSettings() {
 									<Button
 										variant="outline"
 										size="sm"
+										disabled={!editable(active)}
 										onClick={() => {
 											setEditing(active);
 											setFormOpen(true);
@@ -180,6 +209,7 @@ export function KnowledgeSettings() {
 										className="text-destructive hover:bg-destructive/10 hover:text-destructive"
 										title={t("settings.knowledge.delete")}
 										aria-label={t("settings.knowledge.delete")}
+										disabled={!editable(active)}
 										onClick={() => {
 											setDeleteError(null);
 											setDeleteTarget(active);
@@ -190,18 +220,27 @@ export function KnowledgeSettings() {
 								</div>
 							</header>
 
-							<KnowledgeDocumentsPanel kb={active} />
-							<KnowledgeSyncSettings kb={active} />
+							<KnowledgeDocumentsPanel
+								kb={active}
+								projectId={projectId}
+								canWrite={canWrite}
+							/>
+							{projectId === undefined ? (
+								<KnowledgeSyncSettings kb={active} />
+							) : null}
 						</section>
 					) : null}
 				</div>
 			)}
 
-			<KnowledgeReconcileReport disabled={disabled} />
+			{projectId === undefined ? (
+				<KnowledgeReconcileReport disabled={disabled} />
+			) : null}
 
 			<KnowledgeBaseDialog
 				open={formOpen}
 				base={editing ?? undefined}
+				projectId={projectId}
 				onOpenChange={(open) => {
 					setFormOpen(open);
 					if (!open) setEditing(null);

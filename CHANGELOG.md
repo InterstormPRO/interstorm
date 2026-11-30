@@ -27,6 +27,22 @@ the released version with its date.
 
 ### Added
 
+- **Projects manage their own knowledge bases, databases and 1C connectors.** A
+  new **Data** section in the project settings (`/projects/{id}/settings#data`)
+  lists the workspace-wide rows read-only, marked "Shared", and lets anyone with
+  the new `connections:write` action create, edit, test and delete the ones the
+  project owns; `connections:read` shows the section without the controls. The
+  action is seeded on the project templates — Editor and above for writing,
+  Viewer / Analyst / Chat operator for reading — while the project Admin's `*`
+  on `project/<id>/*` already covers it. Ownership lives in
+  `sql_connections.project_id` / `onec_connections.project_id` (NULL stays
+  workspace-wide) and `knowledge_bases.owner_project_id`, with name uniqueness
+  per scope so two projects may keep their own "Billing" or "Handbook". The
+  workspace lists keep returning the shared rows only; the project lists return
+  shared ∪ own, and another project's id answers 404. The agent's "Knowledge and
+  data" tab now draws its lists from the agent's project, and a project binding
+  accepts only the project's own rows and the shared ones. Sync mirroring and
+  reconcile stay workspace-admin actions.
 - **Document automation blocks: parse a scan, fill Word, Excel or JSON.** Two
   new automation actions work on documents instead of tasks. *Parse scan into a
   form* takes the newest PDF or image on the task, runs the OCR engine (Yandex

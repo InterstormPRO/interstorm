@@ -50,7 +50,10 @@ configuration error, not a warning.
 
 - `knowledge_bases` — name (unique per workspace, case-insensitive), description
   and the chunking parameters (`chunk_size` default 800, `chunk_overlap` default
-  150 tokens).
+  150 tokens). `owner_project_id` (`migrations-kb/000004`) is the optional
+  owning project: `NULL` means workspace-wide, a value means that project owns
+  the base. `project_id` is unrelated — it is the project whose documents the
+  base mirrors.
 - `kb_documents` — one row per ingested source: `source_type`
   (`upload` / `project_doc` / `web`), `source_ref` (file id, project doc id or
   URL), `mime`, size, `sha256`, `storage_key` (the object-store key of an
@@ -75,6 +78,22 @@ Deduplication is a schema contract, not application logic:
 - `(kb_id, source_type, source_ref) WHERE source_ref IS NOT NULL` — the same
   source file or URL cannot be ingested twice into one knowledge base;
 - `(kb_id, sha256) WHERE source_ref IS NULL` — identical uploads collapse.
+
+## Ownership and routes
+
+A base is either workspace-wide (`owner_project_id IS NULL`) or owned by one
+project. Uniqueness follows ownership: `(workspace_id, lower(name)) WHERE
+owner_project_id IS NULL` for the shared rows and `(workspace_id,
+owner_project_id, lower(name)) WHERE owner_project_id IS NOT NULL` for the
+project rows, so two projects may each keep a base called "Handbook".
+
+The workspace routes (`/knowledge-bases/…`) stay on `settings:write` and list
+the shared bases only. The project routes (`/projects/{id}/knowledge-bases/…`)
+are gated on `connections:read` / `connections:write`: the list returns the
+shared bases plus the project's own, and only the project's own can be changed,
+filled with documents or given sources — another project's id answers 404. The
+sync mirror and the reconcile pass remain workspace-admin actions, since they
+cross project boundaries by design.
 
 ## Embedding dimension
 

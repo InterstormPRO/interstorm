@@ -794,6 +794,7 @@
 			"emptyTitle": "Aún no hay conexiones",
 			"emptyDescription": "Añade una base de datos y vincúlala a un agente en la pestaña Conocimiento de ese agente.",
 			"readOnlyBadge": "Solo lectura",
+			"sharedBadge": "Compartida",
 			"test": "Probar",
 			"testing": "Probando…",
 			"testOk": "Conexión correcta: {{ms}} ms · {{version}}",

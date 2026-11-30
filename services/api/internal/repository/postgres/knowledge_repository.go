@@ -22,7 +22,7 @@ import (
 // are correlated subqueries rather than joins: a base with many documents
 // must still return exactly one row.
 const knowledgeBaseColumns = `
-	kb.id, kb.project_id, kb.name, kb.description, kb.chunk_size, kb.chunk_overlap,
+	kb.id, kb.owner_project_id, kb.project_id, kb.name, kb.description, kb.chunk_size, kb.chunk_overlap,
 	kb.sync_project_docs, kb.created_by, kb.created_at, kb.updated_at,
 	(SELECT count(*) FROM kb_documents d WHERE d.kb_id = kb.id) AS document_count,
 	(SELECT count(*) FROM kb_chunks c WHERE c.kb_id = kb.id) AS chunk_count`
@@ -34,12 +34,15 @@ const knowledgeDocumentColumns = `
 	next_refresh_at, last_refreshed_at`
 
 type knowledgeBaseRecord struct {
-	ID           uuid.UUID  `db:"id"`
-	ProjectID    *uuid.UUID `db:"project_id"`
-	Name         string     `db:"name"`
-	Description  string     `db:"description"`
-	ChunkSize    int        `db:"chunk_size"`
-	ChunkOverlap int        `db:"chunk_overlap"`
+	ID uuid.UUID `db:"id"`
+	// OwnerProjectID is the project that manages the base; nil is
+	// workspace-wide. ProjectID is only the mirror source.
+	OwnerProjectID *uuid.UUID `db:"owner_project_id"`
+	ProjectID      *uuid.UUID `db:"project_id"`
+	Name           string     `db:"name"`
+	Description    string     `db:"description"`
+	ChunkSize      int        `db:"chunk_size"`
+	ChunkOverlap   int        `db:"chunk_overlap"`
 	// SyncProjectDocs mirrors a project's documents (task 4.6).
 	SyncProjectDocs bool       `db:"sync_project_docs"`
 	CreatedBy       *uuid.UUID `db:"created_by"`
@@ -52,6 +55,7 @@ type knowledgeBaseRecord struct {
 func (r *knowledgeBaseRecord) toEntity() *knowledgedom.KnowledgeBase {
 	return &knowledgedom.KnowledgeBase{
 		ID:              r.ID,
+		OwnerProjectID:  r.OwnerProjectID,
 		ProjectID:       r.ProjectID,
 		Name:            r.Name,
 		Description:     r.Description,
@@ -125,10 +129,18 @@ func NewKnowledgeRepository(db *sqlx.DB) *KnowledgeRepository {
 }
 
 // ListKnowledgeBases returns every base matching the filter, newest first.
+// With neither ownership filter set it returns the workspace-wide bases only,
+// so project-owned ones never leak into the platform list.
 func (r *KnowledgeRepository) ListKnowledgeBases(ctx context.Context, filter knowledgedom.KnowledgeBaseFilter) ([]*knowledgedom.KnowledgeBase, error) {
 	query := `SELECT ` + knowledgeBaseColumns + ` FROM knowledge_bases kb WHERE TRUE`
 	args := []any{}
 
+	if filter.OwnerProjectID != nil {
+		args = append(args, *filter.OwnerProjectID)
+		query += fmt.Sprintf(` AND (kb.owner_project_id IS NULL OR kb.owner_project_id = $%d)`, len(args))
+	} else if filter.ProjectID == nil {
+		query += ` AND kb.owner_project_id IS NULL`
+	}
 	if filter.ProjectID != nil {
 		args = append(args, *filter.ProjectID)
 		query += fmt.Sprintf(` AND kb.project_id = $%d`, len(args))
@@ -170,10 +182,10 @@ func (r *KnowledgeRepository) GetKnowledgeBase(ctx context.Context, id uuid.UUID
 func (r *KnowledgeRepository) CreateKnowledgeBase(ctx context.Context, in knowledgedom.CreateKnowledgeBaseInput) (*knowledgedom.KnowledgeBase, error) {
 	var rec knowledgeBaseRecord
 	err := r.db.QueryRowxContext(ctx, `
-		INSERT INTO knowledge_bases (project_id, name, description, chunk_size, chunk_overlap, created_by)
-		VALUES ($1, $2, $3, $4, $5, $6)
-		RETURNING id, project_id, name, description, chunk_size, chunk_overlap, created_by, created_at, updated_at`,
-		in.ProjectID, in.Name, in.Description, in.ChunkSize, in.ChunkOverlap, in.CreatedBy,
+		INSERT INTO knowledge_bases (owner_project_id, project_id, name, description, chunk_size, chunk_overlap, created_by)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, owner_project_id, project_id, name, description, chunk_size, chunk_overlap, created_by, created_at, updated_at`,
+		in.OwnerProjectID, in.ProjectID, in.Name, in.Description, in.ChunkSize, in.ChunkOverlap, in.CreatedBy,
 	).StructScan(&rec)
 	if err != nil {
 		var pgErr *pgconn.PgError

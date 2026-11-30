@@ -304,6 +304,14 @@ Requirements and gotchas:
   `install.sh` and `upgrade.sh` check the same four before starting or
   replacing a stack. The STT/LLM providers are not part of that check — the
   API boots without them and the pages that need one say so.
+- `LIVEKIT_API_KEY` must be alphanumeric. LiveKit does not expand `${...}` in
+  its config file, so the container copies `livekit.yaml` and substitutes the
+  key into `webhook.api_key` itself; a key outside `[A-Za-z0-9]` (or a config
+  written by an older release that left the variable name there) makes it
+  print `api_key is required to use webhooks` and exit with status 0 — a
+  restart loop every ~70 s rather than an error, so `docker logs livekit` is
+  where it shows. `install.sh` and `upgrade.sh` reject a bad key up front.
+  Re-running `upgrade.sh` rewrites the container command and fixes the loop.
 - Recordings go to the object store (`STORAGE_*`) and are deleted after
   `MEETING_AUDIO_RETENTION` (default `720h`); the transcript text stays in the
   database. The recorder is CPU-hungry while a meeting is being recorded

@@ -436,6 +436,12 @@ if [[ "$(get_env_var .env MEETINGS_ENABLED)" == "true" ]]; then
     if [[ -n "$_meetings_missing" ]]; then
         die "MEETINGS_ENABLED=true but these are empty in .env:${_meetings_missing} — the API refuses to start that way. Fill them in (see deploy/meetings.env.example), or set MEETINGS_ENABLED=false."
     fi
+    # The livekit container writes this key into webhook.api_key, and
+    # livekit-server rejects anything outside [A-Za-z0-9]. install.sh enforces
+    # the same rule; this catches .env files written by older releases.
+    if [[ ! "$(get_env_var .env LIVEKIT_API_KEY)" =~ ^[A-Za-z0-9]{3,}$ ]]; then
+        die "LIVEKIT_API_KEY in .env must be alphanumeric — LiveKit rejects anything else, and the livekit container writes it into its config file."
+    fi
     if [[ -z "$(get_env_var .env MEETING_STT_API_KEY)" ]]; then
         info "No STT key in .env — the transcription provider is configured in the admin settings."
     fi
@@ -1137,8 +1143,30 @@ UP_FLAGS=(-d)
 if [[ "$KEEP_MINIO" != "yes" ]]; then
     UP_FLAGS+=(--remove-orphans)
 fi
-# shellcheck disable=SC2086
-$COMPOSE_CMD --env-file .env "${PROFILE_OPTS[@]+${PROFILE_OPTS[@]}}" up "${UP_FLAGS[@]}" ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} "$@"
+# compose aborts the rest of `up` as soon as a required dependency never
+# becomes healthy, so one crash-looping optional service (livekit, say) leaves
+# web/realtime/agent-runner created but never started while the command itself
+# still returns non-zero only at the very end. Retrying once is
+# exactly the manual `docker compose up -d` an operator would run; if that does
+# not help, report what is down instead of printing "upgraded".
+UP_FAILED="no"
+up_once() {
+    # shellcheck disable=SC2086
+    $COMPOSE_CMD --env-file .env "${PROFILE_OPTS[@]+${PROFILE_OPTS[@]}}" up "${UP_FLAGS[@]}" ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} "$@"
+}
+if ! up_once "$@"; then
+    warn "docker compose up failed — retrying once for services left created but not started."
+    up_once "$@" || UP_FAILED="yes"
+fi
+
+if [[ "$UP_FAILED" == "yes" ]]; then
+    heading "The stack did not start"
+    $COMPOSE_CMD --env-file .env "${PROFILE_OPTS[@]+${PROFILE_OPTS[@]}}" ps -a || true
+    echo ""
+    warn "docker compose up failed twice — the containers listed above are not running, so this upgrade is only partially applied."
+    warn "Check their logs (${COMPOSE_CMD} --env-file .env ${PROFILE_OPTS[*]+${PROFILE_OPTS[*]}} logs <service>), fix the cause, then re-run this script or ${COMPOSE_CMD} --env-file .env ${PROFILE_OPTS[*]+${PROFILE_OPTS[*]}} up -d."
+    exit 1
+fi
 
 # ── Verify both databases ─────────────────────────────────────────────────────
 #

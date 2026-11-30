@@ -36,7 +36,10 @@ spec:
           args:
             - |
               cp /etc/livekit/livekit.yaml /tmp/livekit.yaml
-              sed -i "s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g" /tmp/livekit.yaml
+              # Helm leaves $ alone (only {{ }} is templated), so a single $
+              # is what the shell expands - a doubled one would leave the
+              # process id in the webhook api_key.
+              sed -i "s|__LIVEKIT_API_KEY__|${LIVEKIT_API_KEY}|g" /tmp/livekit.yaml
               exec /livekit-server --config /tmp/livekit.yaml
           ports:
             - name: http

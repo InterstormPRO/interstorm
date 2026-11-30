@@ -27,6 +27,55 @@ the released version with its date.
 
 ### Added
 
+- **A template is marked up where you see it: Studio.** The uploaded docx/xlsx no
+  longer sits unused next to a hand-kept field list — the file itself now carries
+  the markup. **Studio** (`/projects/{id}/settings/forms/{formId}`, reachable from
+  the form editor and the forms list) renders the template to PDF, lays the
+  document's own text over it from a server-built map (paragraphs including those
+  in tables, sheet cells, each with a stable id such as `p:12` or `Sheet1!B7`),
+  and lets you select a spot and place `{{key}}` there; the API splits the run
+  into before/token/after and copies `rPr`, leaving the rest of the zip
+  byte-identical, and refuses a cell that holds a formula. A block the text layer
+  could not align has no box and is edited in the structural tree instead — the
+  editor falls back to that tree by itself when the preview cannot be produced.
+  The field panel takes the field's key, type and hint, derives a **mask from a
+  sample** (`А 111 АА 777` → `@ ### @@ ###`, with the normalized value shown
+  before saving), binds a repeat group, and on a JSON form binds a path. Marked-up
+  files are read back the moment they are uploaded: tokens already in the document
+  — including `{{placeholders}}` written by hand — show up placed, tokens with no
+  field are reported, reset restores the file from the untouched original upload
+  (`source_file_id`), and rebind moves a token instead of retyping it. Publishing
+  is now the gate it was meant to be: a draft is refused unless every field has a
+  token or a path, a repeat group's row carries its `{{#group}}` markers, and a
+  field sits in its own group's row (`DOCAUTO_TEMPLATE_NOT_MARKED`).
+  Migration `000116_docauto_markup.sql` adds `source_file_id`, `json_template`,
+  `coverage_threshold` (default 100) and `ocr_trace` to the form, and `path`,
+  `anchor`, `repeat` to a field.
+- **A JSON form's output repeats the structure it was given.** A JSON document can
+  be uploaded as the form's template: keys, their order, nesting and arrays are
+  kept, each field is bound to a path in a tree beside the field list (paths cross
+  arrays, `items[].price`), an array path doubles as a repeat group, and filling
+  renders one element per record instead of a flat key→value object. A form
+  without an uploaded structure keeps the old flat output.
+- **Repeating rows.** A `{{#group}}`-marked Word table row, an Excel row and a JSON
+  array element are expanded once per record — cloning `<w:tr>` with its
+  formatting, shifting the rows below, dropping the row when a record list is
+  empty — and the extracted records come from the same document that carries the
+  scalar values.
+- **A cheap first OCR pass, in Python.** `services/doc-worker` (FastAPI-ish, on
+  `python:3.12-slim` with `tesseract-ocr` and `tesseract-ocr-rus`) preprocesses
+  (deskew, denoise, contrast) and reads a scan with Tesseract, returns words with
+  boxes and page numbers — `Word.Page` is new on the API side, so the document map
+  can span pages — and serves `POST /pdf-text` for a digital PDF through
+  `pdfminer.six`, which needs no OCR at all. The API calls it first and only falls
+  back to the classic OCR and then the vision model when it errors or returns
+  nothing, so clean scans no longer cost a paid engine; `DOC_WORKER_URL` empty
+  starts the installation at the paid level exactly as before. Wired into the dev,
+  prod and e2e compose files, the Helm chart (`docWorker.enabled`) and the
+  `.env` examples. Escalating on the form's fill percentage and extracting values
+  by anchor are stored but not executed yet — they belong to the automation nodes
+  and are being designed separately.
+
 - **A chat agent can build the Word, Excel or PowerPoint file itself.** The Paca
   MCP server gained three writers — `create_document` (Word, PDF),
   `create_spreadsheet` (Excel, CSV) and `create_presentation` (PowerPoint) —
@@ -314,6 +363,24 @@ the released version with its date.
 - A release-based install mounted a `kb/init-kb-db.sh` it never downloaded,
   which made the bundled knowledge-base container fail to start. Both scripts
   and the release workflow now ship and fetch it.
+- **Video meetings did not come up on a fresh install or after `upgrade.sh`.**
+  The `livekit` container writes `LIVEKIT_API_KEY` into `webhook.api_key` with
+  `sed`, and that `sed` was single-quoted, so the literal text
+  `${LIVEKIT_API_KEY}` was written instead of the key. LiveKit does not expand
+  environment variables inside its config file: it refuses a webhook key it
+  does not know, prints `api_key is required to use webhooks` and exits with
+  status 0, so `restart: unless-stopped` turned it into a silent restart loop
+  about once a minute. The substitution is double-quoted now in both compose
+  files and the Helm chart, and an empty key fails at once with a message
+  instead of looping. Because `livekit-egress` listed `livekit` as a
+  **required** health dependency, the loop also aborted the rest of `up`:
+  `web`, `realtime` and `agent-runner` were created but never started, so an
+  upgrade left them to be started by hand. That dependency is now
+  `required: false`, and a broken LiveKit no longer holds back the rest of the
+  stack. `upgrade.sh` also retries `up` once and, if the stack still does not
+  start, prints `ps -a` and exits non-zero instead of announcing a successful
+  upgrade; it now validates `LIVEKIT_API_KEY` as alphanumeric before starting,
+  the same rule `install.sh` already enforced.
 
 ### Security
 

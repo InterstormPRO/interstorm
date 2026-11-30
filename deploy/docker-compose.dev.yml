@@ -146,13 +146,37 @@ services:
       timeout: 5s
       retries: 10
 
+  # Document worker: the cheap first OCR tier of document automation. It has no
+  # network access to providers and no published port тАФ the API reaches it over
+  # the compose network with the shared token. Building it locally is what makes
+  # a scan read end to end without spending anything: deskew, contrast, Tesseract.
+  doc-worker:
+    build:
+      context: ../services/doc-worker
+      dockerfile: Dockerfile
+    environment:
+      DOC_WORKER_TOKEN: ${DOC_WORKER_TOKEN:-dev-doc-worker-token}
+      DOC_WORKER_OCR_LANG: ${DOC_WORKER_OCR_LANG:-rus+eng}
+      DOC_WORKER_MAX_BYTES: ${DOC_WORKER_MAX_BYTES:-60MiB}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      # The first start installs nothing at runtime, but Tesseract loading its
+      # language data can take a moment on a cold volume.
+      start_period: 20s
+
   livekit:
     image: ${LIVEKIT_SERVER_IMAGE:-livekit/livekit-server:v1.9.6}
     entrypoint: ["sh", "-c"]
     command:
       - |
         cp /etc/livekit/livekit.yaml /tmp/livekit.yaml
-        sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml
+        # Double quotes on purpose - see docker-compose.prod.yml: livekit does
+        # not expand env vars in its config file, so single quotes there would
+        # leave the variable name as the webhook api_key.
+        sed -i "s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g" /tmp/livekit.yaml
         # LIVEKIT_UDP_PORT_RANGE narrows the media range on hosts where the
         # default is unusable — Docker Desktop on Windows reserves parts of
         # 50000-60000 (netsh int ipv4 show excludedportrange protocol=udp),
@@ -252,6 +276,12 @@ services:
       # Document automation blocks (parse a scan, fill a form). Each provider is
       # optional: form management works without them and the blocks report
       # "provider not configured" until the ones they need are set.
+      # The document worker is the cheap first reading tier: a scan is levelled
+      # and read locally, and the paid providers below are only asked about what
+      # it could not read. Empty URL would skip it and start at the paid engine.
+      DOC_WORKER_URL: ${DOC_WORKER_URL:-http://doc-worker:8080}
+      DOC_WORKER_TOKEN: ${DOC_WORKER_TOKEN:-dev-doc-worker-token}
+      DOC_WORKER_TIMEOUT: ${DOC_WORKER_TIMEOUT:-180s}
       DOCAUTO_OCR_ENDPOINT: ${DOCAUTO_OCR_ENDPOINT:-}
       DOCAUTO_OCR_API_KEY: ${DOCAUTO_OCR_API_KEY:-}
       DOCAUTO_OCR_FOLDER_ID: ${DOCAUTO_OCR_FOLDER_ID:-}

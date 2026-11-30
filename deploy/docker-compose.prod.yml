@@ -285,8 +285,17 @@ services:
     entrypoint: ["sh", "-c"]
     command:
       - |
+        if [ -z "$${LIVEKIT_API_KEY:-}" ]; then
+          echo "livekit: LIVEKIT_API_KEY is empty - set LIVEKIT_API_KEY and LIVEKIT_API_SECRET in .env" >&2
+          exit 1
+        fi
         cp /etc/livekit/livekit.yaml /tmp/livekit.yaml
-        sed -i 's|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g' /tmp/livekit.yaml
+        # Double quotes on purpose: livekit-server does not expand env vars
+        # inside its config file, so a single-quoted sed would write the
+        # variable name itself into webhook.api_key. livekit rejects a
+        # webhook key it does not know and exits - with status 0, so compose
+        # only sees a silent restart loop.
+        sed -i "s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g" /tmp/livekit.yaml
         # LIVEKIT_UDP_PORT_RANGE narrows the media range on hosts where the
         # default is unusable — Docker Desktop on Windows reserves parts of
         # 50000-60000 (netsh int ipv4 show excludedportrange protocol=udp),
@@ -339,6 +348,11 @@ services:
     depends_on:
       livekit:
         condition: service_healthy
+        # Optional: a crash-looping livekit must not abort the rest of the
+        # start. A required dependency that never becomes healthy fails the
+        # whole `up`, leaving the services it had not reached yet — api's
+        # dependents, web/realtime/agent-runner — created but never started.
+        required: false
       valkey:
         condition: service_healthy
         required: false
@@ -355,6 +369,31 @@ services:
         limits:
           cpus: "2.00"
           memory: 2G
+
+  # Document worker: the cheap first reading tier (deskew, contrast, Tesseract).
+  # Behind a profile because the image is built from services/doc-worker rather
+  # than pulled from a registry: an installation that wants the cheap tier runs
+  #   docker build -t paca-doc-worker:latest services/doc-worker
+  #   doc-worker profile on, DOC_WORKER_URL=http://doc-worker:8080 in .env
+  doc-worker:
+    image: ${DOC_WORKER_IMAGE:-paca-doc-worker:latest}
+    profiles: [doc-worker]
+    restart: unless-stopped
+    environment:
+      DOC_WORKER_TOKEN: ${DOC_WORKER_TOKEN:-}
+      DOC_WORKER_OCR_LANG: ${DOC_WORKER_OCR_LANG:-rus+eng}
+      DOC_WORKER_MAX_BYTES: ${DOC_WORKER_MAX_BYTES:-60MiB}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: "1.00"
+          memory: 1G
 
   # ── API (Go backend) ────────────────────────────────────────────────────────
   api:
@@ -405,6 +444,13 @@ services:
       # Document automation blocks (parse a scan, fill a form). Each provider is
       # optional: form management works without them and the blocks report
       # "provider not configured" until the ones they need are set.
+      # The document worker is the cheap first reading tier (local Tesseract).
+      # Empty URL is the default here on purpose: the worker image is built from
+      # services/doc-worker and is not on a public registry, so an installation
+      # turns it on by enabling the `doc-worker` profile and setting the URL.
+      DOC_WORKER_URL: ${DOC_WORKER_URL:-}
+      DOC_WORKER_TOKEN: ${DOC_WORKER_TOKEN:-}
+      DOC_WORKER_TIMEOUT: ${DOC_WORKER_TIMEOUT:-180s}
       DOCAUTO_OCR_ENDPOINT: ${DOCAUTO_OCR_ENDPOINT:-}
       DOCAUTO_OCR_API_KEY: ${DOCAUTO_OCR_API_KEY:-}
       DOCAUTO_OCR_FOLDER_ID: ${DOCAUTO_OCR_FOLDER_ID:-}

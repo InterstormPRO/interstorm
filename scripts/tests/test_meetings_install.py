@@ -31,6 +31,7 @@ case "$1" in
       ps) printf '%s\n' web postgres valkey ;;
       images) exit 0 ;;
       up)
+        [[ -z "${FAIL_UP:-}" ]] || exit 1
         "$REAL_DOCKER" compose --env-file .env config --format json > "$COMPOSE_CONFIG"
         ;;
       exec)
@@ -213,6 +214,43 @@ class MeetingsInstallTests(unittest.TestCase):
         self.assertIn("livekit", self.compose_services("meetings"))
         self.assertIn("livekit-egress", self.compose_services("meetings"))
         self.assertNotIn("livekit", self.compose_services())
+
+    def test_livekit_expands_the_api_key_into_its_config(self):
+        """livekit does not expand env vars inside its config file.
+
+        A single-quoted sed therefore writes the variable name itself into
+        webhook.api_key, and livekit-server then refuses to start the webhook
+        and exits - with status 0, so compose only sees a silent restart loop.
+        """
+        self.install_with_meetings()
+        # compose re-escapes $ as $$ in its own output; the quote character is
+        # what tells an expanding sed from a literal one.
+        command = "".join(self.compose_services("meetings")["livekit"]["command"])
+        self.assertIn('sed -i "s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g"', command)
+        self.assertNotIn("sed -i 's|__LIVEKIT_API_KEY__", command)
+        self.assertIn("LIVEKIT_API_KEY is empty", command)
+
+    def test_a_broken_livekit_does_not_block_the_rest_of_the_stack(self):
+        """compose skips every later dependency level when a required
+        dependency never becomes healthy, so livekit-egress waiting on livekit
+        must stay optional: otherwise one crash-looping meetings service leaves
+        api/web/realtime created but never started."""
+        self.install_with_meetings()
+        egress = self.compose_services("meetings")["livekit-egress"]
+        self.assertEqual(egress["depends_on"]["livekit"]["condition"], "service_healthy")
+        self.assertFalse(egress["depends_on"]["livekit"]["required"])
+
+    def test_upgrade_fails_loudly_when_the_stack_does_not_start(self):
+        """A crash-looping optional service must not end with the "upgraded"
+        banner: the script retries once (the manual `compose up -d`), then
+        prints the containers and exits non-zero."""
+        self.install_with_meetings()
+        result = self.run_failing("upgrade.sh", FAIL_UP="1")
+        self.assertNotEqual(result.returncode, 0)
+        output = result.stdout + result.stderr
+        self.assertIn("retrying once", output)
+        self.assertIn("The stack did not start", output)
+        self.assertNotIn("Paca has been upgraded!", output)
 
     def test_install_leaves_meetings_off_by_default(self):
         output = self.run_script("install.sh")

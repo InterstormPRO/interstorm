@@ -40,7 +40,7 @@ const ListConversationAttachmentsSchema = z.object({
 // Mirrors services/api's attachmentdom.MaxAttachmentContentSize: a larger
 // file is rejected by the API anyway, so it is refused here with a clear
 // message before being read into memory.
-const MAX_CONVERSATION_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_CONVERSATION_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 
 /** Every tool routed through handleConversationTool. */
 export const CONVERSATION_TOOL_NAMES = [

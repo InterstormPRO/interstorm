@@ -21,10 +21,19 @@ which a fixed answer cannot show. No load test sends the marker.
 
 Only what a chat turn needs is implemented: POST /v1/chat/completions, both
 streaming and non-streaming, plus GET /v1/models for clients that probe it.
-Tool calls are never emitted — the point of the stand is a bare model turn.
-A message carrying ECHO_TOOLS_MARKER is answered with the names of the tools
-the turn was offered, which is how the journey spec proves a bound connection
-or plugin reaches the model without the stub having to call anything.
+By default no tool call is emitted — the point of the stand is a bare model
+turn. A message carrying ECHO_TOOLS_MARKER is answered with the names of the
+tools the turn was offered, which is how the journey spec proves a bound
+connection or plugin reaches the model without the stub having to call
+anything.
+
+A message carrying `[[paca-tool:<preset>]]` is the exception: the reply is a
+real tool_calls response for one of TOOL_PRESETS, which the loop then executes
+(Paca's own MCP server runs it - the office presets really render and attach
+the file). The preset is only used when the turn was offered that tool, and
+only until the tool result comes back: the follow-up request, the one whose
+messages end with the tool's output, is answered with the preset's `reply`.
+That is what the artifact journey asserts a downloaded file against.
 """
 
 from __future__ import annotations
@@ -62,6 +71,71 @@ ECHO_WINDOW = 2000
 ECHO_LIMIT = int(os.environ.get("MOCK_LLM_ECHO_LIMIT", "24000"))
 # See the stream loop: echo mode streams whole paragraphs, not tokens.
 ECHO_SLICE = 2000
+# "Answer by calling a tool": [[paca-tool:<preset>]], see TOOL_PRESETS.
+TOOL_MARKER_RE = re.compile(r"\[\[paca-tool:([a-z0-9_-]{1,40})\]\]")
+# One entry per tool call a journey can ask for. `tool` is the name the model
+# calls; `arguments` is what it passes; `reply` is the answer once the call has
+# run. The office presets are the artifact journey's: the loop hands them to
+# Paca's MCP server, which renders the file and attaches it, so the test ends
+# up downloading bytes this stub never saw.
+TOOL_PRESETS = {
+    "release-notes": {
+        "tool": "create_document",
+        "arguments": {
+            "fileName": "release-notes",
+            "title": "Release notes — 2026.11",
+            "blocks": [
+                {"type": "heading", "level": 2, "text": "What shipped"},
+                {
+                    "type": "bullets",
+                    "items": [
+                        "The sandbox switch is off by default in a dialog.",
+                        "Agents build Word, PDF, Excel and PowerPoint files on the fast path.",
+                    ],
+                },
+                {
+                    "type": "paragraph",
+                    "text": "Nothing is blocked; the freeze window opens on Friday.",
+                },
+            ],
+        },
+        "reply": "The release notes are ready: release-notes.docx is in this dialog.",
+    },
+    "quarterly-deck": {
+        "tool": "create_presentation",
+        "arguments": {
+            "fileName": "quarterly-review",
+            "title": "Quarterly review",
+            "subtitle": "Q3 2026",
+            "slides": [
+                {"layout": "section", "title": "Where we are", "notes": "Two slides."},
+                {
+                    "title": "Revenue",
+                    "bullets": ["ARR grew 18%", "Churn held at 1.2%"],
+                },
+                {"title": "What is next", "bullets": ["Ship the fast-path artifacts"]},
+            ],
+        },
+        "reply": "The deck is ready: quarterly-review.pptx is in this dialog.",
+    },
+    "budget-sheet": {
+        "tool": "create_spreadsheet",
+        "arguments": {
+            "fileName": "budget-2026",
+            "sheets": [
+                {
+                    "name": "Budget",
+                    "header": ["Line", "Plan", "Actual"],
+                    "rows": [
+                        ["Infrastructure", 1200, 1180],
+                        ["Salaries", 9000, 9050],
+                    ],
+                }
+            ],
+        },
+        "reply": "The budget is ready: budget-2026.xlsx is in this dialog.",
+    },
+}
 
 
 def _excerpt(prompt: str, needle: str) -> str:
@@ -83,6 +157,27 @@ def _excerpt(prompt: str, needle: str) -> str:
 def chunks(text: str, size: int = 8) -> list[str]:
     """Splits the reply into small pieces, the way a real provider streams."""
     return [text[i : i + size] for i in range(0, len(text), size)] or [""]
+
+
+def _marker_turn(messages: list) -> tuple[int, dict | None]:
+    """The last user message carrying a tool marker, and its preset.
+
+    The preset is None for an unknown name: a typo in a spec's marker should
+    read as an ordinary turn, not as a call to a tool nobody defined.
+    """
+    marker_at, preset = -1, None
+    for index, message in enumerate(messages):
+        if message.get("role") != "user":
+            continue
+        found = TOOL_MARKER_RE.search(str(message.get("content") or ""))
+        if found is not None:
+            marker_at, preset = index, TOOL_PRESETS.get(found.group(1))
+    return marker_at, preset
+
+
+def _has_tool_result(messages: list, marker_at: int) -> bool:
+    """Whether the loop has already run a tool for the marked turn."""
+    return any(m.get("role") == "tool" for m in messages[marker_at + 1 :])
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -120,15 +215,48 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         model = request.get("model") or "mock"
+        tool = self._tool_request(request)
+        if tool is not None:
+            arguments = json.dumps(tool["arguments"])
+            if request.get("stream"):
+                self._stream_tool_call(model, tool["tool"], arguments)
+            else:
+                self._json(self._tool_completion(model, tool["tool"], arguments))
+            return
         reply, echo = self._reply_for(request)
         if request.get("stream"):
             self._stream(model, reply, echo)
         else:
             self._json(self._completion(model, reply))
 
+    def _tool_request(self, request: dict) -> dict | None:
+        """The preset whose call this turn should make, or None for a text reply."""
+        messages = request.get("messages") or []
+        marker_at, preset = _marker_turn(messages)
+        if preset is None:
+            return None
+        # The loop re-asks after running the call, with the tool's output
+        # appended. Answering that with the same call again would burn through
+        # the loop's iteration cap, so the second round is text (see
+        # _reply_for).
+        if _has_tool_result(messages, marker_at):
+            return None
+        # Never invent a tool: a preset is only used when the platform
+        # advertised that tool for this turn.
+        offered = {
+            str((tool.get("function") or {}).get("name") or "")
+            for tool in request.get("tools") or []
+        }
+        return preset if preset["tool"] in offered else None
+
     def _reply_for(self, request: dict) -> tuple[str, bool]:
         """PARAGRAPH, unless the turn asks to see its own instructions."""
         messages = request.get("messages") or []
+        marker_at, preset = _marker_turn(messages)
+        if preset is not None and _has_tool_result(messages, marker_at):
+            # The call the marker asked for has run: its result is the last
+            # message and the preset's reply is the answer a person reads.
+            return preset["reply"], False
         last_user = next(
             (m for m in reversed(messages) if m.get("role") == "user"), None
         )
@@ -175,20 +303,9 @@ class Handler(BaseHTTPRequestHandler):
         }
 
     def _stream(self, model: str, reply: str, echo: bool = False) -> None:
-        self.send_response(200)
-        self.send_header("content-type", "text/event-stream")
-        self.send_header("cache-control", "no-cache")
-        # No content-length and no chunked encoding: the body ends when
-        # the connection does, so this response must not be kept alive.
-        self.send_header("connection", "close")
-        self.end_headers()
-        self.close_connection = True
+        event = self._open_sse()
 
         created = int(time.time())
-
-        def event(payload: dict) -> None:
-            self.wfile.write(b"data: " + json.dumps(payload).encode() + b"\n\n")
-            self.wfile.flush()
 
         # The role chunk first, exactly like the real API: chatloop's parser
         # keys on `choices[0].delta`, so this is also what proves the stream
@@ -237,6 +354,103 @@ class Handler(BaseHTTPRequestHandler):
         )
         self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
+
+    def _tool_completion(self, model: str, name: str, arguments: str) -> dict:
+        """The tool_calls answer of a non-streaming turn (see TOOL_PRESETS)."""
+        return {
+            "id": "chatcmpl-mock",
+            "object": "chat.completion",
+            "created": int(time.time()),
+            "model": model,
+            "choices": [
+                {
+                    "index": 0,
+                    "message": {
+                        "role": "assistant",
+                        "content": None,
+                        "tool_calls": [
+                            {
+                                "id": "call_mock_1",
+                                "type": "function",
+                                "function": {"name": name, "arguments": arguments},
+                            }
+                        ],
+                    },
+                    "finish_reason": "tool_calls",
+                }
+            ],
+            "usage": {"prompt_tokens": 32, "completion_tokens": 0, "total_tokens": 32},
+        }
+
+    def _stream_tool_call(self, model: str, name: str, arguments: str) -> None:
+        """Streams one tool call the way a provider splits its arguments.
+
+        chatloop assembles a call by index and concatenates `function.name` and
+        `function.arguments`, so the name is sent exactly once and the JSON is
+        cut into pieces with no token delay: a tool call is not something a
+        person reads, and the e2e journey should not wait 15 ms per fragment.
+        """
+        event = self._open_sse()
+        created = int(time.time())
+
+        def chunk(delta: dict, finish_reason: str | None = None) -> None:
+            event(
+                {
+                    "id": "chatcmpl-mock",
+                    "object": "chat.completion.chunk",
+                    "created": created,
+                    "model": model,
+                    "choices": [
+                        {"index": 0, "delta": delta, "finish_reason": finish_reason}
+                    ],
+                }
+            )
+
+        chunk({"role": "assistant"})
+        chunk(
+            {
+                "tool_calls": [
+                    {
+                        "index": 0,
+                        "id": "call_mock_1",
+                        "type": "function",
+                        "function": {"name": name, "arguments": ""},
+                    }
+                ]
+            }
+        )
+        for piece in chunks(arguments, 64):
+            chunk({"tool_calls": [{"index": 0, "function": {"arguments": piece}}]})
+        chunk({}, "tool_calls")
+        event(
+            {
+                "id": "chatcmpl-mock",
+                "object": "chat.completion.chunk",
+                "created": created,
+                "model": model,
+                "choices": [],
+                "usage": {"prompt_tokens": 32, "completion_tokens": 0, "total_tokens": 32},
+            }
+        )
+        self.wfile.write(b"data: [DONE]\n\n")
+        self.wfile.flush()
+
+    def _open_sse(self):
+        """Opens a text/event-stream response; returns its event writer."""
+        self.send_response(200)
+        self.send_header("content-type", "text/event-stream")
+        self.send_header("cache-control", "no-cache")
+        # No content-length and no chunked encoding: the body ends when
+        # the connection does, so this response must not be kept alive.
+        self.send_header("connection", "close")
+        self.end_headers()
+        self.close_connection = True
+
+        def event(payload: dict) -> None:
+            self.wfile.write(b"data: " + json.dumps(payload).encode() + b"\n\n")
+            self.wfile.flush()
+
+        return event
 
     def _json(self, payload: dict, status: int = 200) -> None:
         raw = json.dumps(payload).encode()

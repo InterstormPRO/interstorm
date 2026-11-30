@@ -247,6 +247,27 @@ export const ApiErrorCode = {
 	OnecUnknownConnection: "ONEC_UNKNOWN_CONNECTION",
 	OnecEntityUnknown: "ONEC_ENTITY_UNKNOWN",
 	OnecRequestFailed: "ONEC_REQUEST_FAILED",
+	// Sent by the cloud-drive connectors: a missing connector, a duplicate
+	// name, settings the domain refuses (an empty name, an unknown access
+	// mode, a share link or a folder path past its limit), a stored
+	// credential that cannot be decrypted with the current key (the admin
+	// has to reconnect the account), a provider that revoked access, a
+	// public link that names no folder, another member's personal account,
+	// a consent flow this build has no application for, a callback whose
+	// signed state expired or did not verify, or a node the drive service
+	// paused because a file kept failing or its queue filled up (see admin
+	// settings' Connections section and the automation builder's "Файлы из
+	// папки" block).
+	DriveConnectionNotFound: "DRIVE_CONNECTION_NOT_FOUND",
+	DriveConnectionNameTaken: "DRIVE_CONNECTION_NAME_TAKEN",
+	DriveConnectionInvalid: "DRIVE_CONNECTION_INVALID",
+	DriveCredentialUnreadable: "DRIVE_CREDENTIAL_UNREADABLE",
+	DriveAccessRevoked: "DRIVE_ACCESS_REVOKED",
+	DriveFolderNotFound: "DRIVE_FOLDER_NOT_FOUND",
+	DriveAccountNotOwned: "DRIVE_ACCOUNT_NOT_OWNED",
+	DriveOAuthNotConfigured: "DRIVE_OAUTH_NOT_CONFIGURED",
+	DriveOAuthStateInvalid: "DRIVE_OAUTH_STATE_INVALID",
+	DriveNodePaused: "DRIVE_NODE_PAUSED",
 	// Sent from AddEnvVar when the key is already set on this agent, or
 	// collides with a name reserved for the sandbox itself — see
 	// agent-detail.tsx's AddEnvVarDialog.

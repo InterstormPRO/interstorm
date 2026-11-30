@@ -103,6 +103,13 @@ vi.mock("../../tools/automation-tools.js", () => ({
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
 }));
 vi.mock("../../tools/conversation-tools.js", () => ({
+	CONVERSATION_TOOL_NAMES: [
+		"read_conversation",
+		"attach_conversation_file",
+		"list_conversation_attachments",
+	],
+	MAX_CONVERSATION_ATTACHMENT_BYTES: 10 * 1024 * 1024,
+	resolveConversationId: (explicit?: string) => explicit ?? "conv-mock",
 	getConversationTools: vi.fn(() => [{ name: "read_conversation" }]),
 	handleConversationTool: vi
 		.fn()

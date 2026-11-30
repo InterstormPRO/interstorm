@@ -916,6 +916,51 @@
 			"loading": "블록 불러오는 중…",
 			"loadError": "블록 목록을 불러오지 못했습니다.",
 			"saveError": "변경을 저장하지 못했습니다. 다시 시도하세요."
+		},
+		"drive": {
+			"title": "클라우드 드라이브",
+			"description": "자동화가 폴더를 읽는 데 쓰는 디스크 계정입니다. 블록은 완전 공개 폴더를 링크로 읽거나 구성원 본인의 계정으로 읽을 수도 있으며, 그 설정은 블록과 계정 화면에서 합니다.",
+			"newConnection": "드라이브 연결 추가",
+			"emptyTitle": "아직 드라이브 연결이 없습니다",
+			"emptyDescription": "자동화가 폴더를 읽을 디스크 계정을 추가하세요. 한 번 로그인하거나 액세스 토큰을 붙여 넣습니다. 완전 공개 폴더에는 연결이 필요하지 않습니다.",
+			"kindOauth": "로그인됨",
+			"kindToken": "액세스 토큰",
+			"needsSignIn": "아직 연결되지 않음 — 로그인하여 마무리하세요",
+			"accountUnknown": "아직 확인되지 않은 계정",
+			"signIn": "로그인",
+			"signInFailed": "로그인을 시작하지 못했습니다. 다시 시도하세요.",
+			"oauthNotConfigured": "이 빌드에는 OAuth 애플리케이션이 설정되어 있지 않아 로그인을 쓸 수 없습니다. 액세스 토큰을 붙여 넣으세요.",
+			"bindingNote": "«폴더의 파일» 블록은 이 연결 중 하나를 고릅니다. 본인 자격으로 폴더를 읽는 구성원은 계정 화면에서 자신의 계정을 연결합니다.",
+			"deleteTitle": "드라이브 연결 삭제",
+			"deleteDescription": "«{{name}}»을(를) 삭제할까요? 이 연결을 쓰는 자동화 블록은 폴더를 읽지 못하고 저장된 자격 증명은 지워집니다. 되돌릴 수 없습니다.",
+			"deleteError": "드라이브 연결을 삭제하지 못했습니다. 다시 시도하세요.",
+			"testOk": "{{login}} (으)로 연결되었습니다.",
+			"testFailed": "드라이브가 응답하지 않았습니다: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Paca는 이 계정으로 폴더를 읽습니다. 드라이브에 쓰는 일은 없습니다.",
+				"editDescription": "이름을 바꾸거나 새 액세스 토큰을 붙여 넣으세요. 토큰을 비우면 저장된 값이 유지됩니다.",
+				"namePlaceholder": "프로젝트 파일, 공용 드라이브",
+				"providerLabel": "드라이브",
+				"credentialLabel": "연결 방식",
+				"credentialKinds": {
+					"oauth": "계정으로 로그인",
+					"token": "액세스 토큰 붙여 넣기"
+				},
+				"credentialHints": {
+					"oauth": "브라우저가 한 번 Yandex를 엽니다. Paca는 리프레시 토큰을 저장하고 스스로 액세스를 갱신합니다.",
+					"token": "토큰은 그대로 쓰이며 Yandex가 만료시키면 동작을 멈춥니다. 그때는 연결을 갱신해야 합니다."
+				},
+				"tokenLabel": "액세스 토큰",
+				"tokenHint": "드라이브 읽기 권한이 있는 애플리케이션으로 Yandex ID에서 만드세요. 암호화되어 저장되고 다시 표시되지 않습니다.",
+				"tokenPlaceholderNew": "토큰 붙여 넣기",
+				"tokenPlaceholderEdit": "저장됨 — 비워 두면 유지됩니다",
+				"invalid": "입력값을 확인하세요: 이름은 필수이며 붙여 넣은 토큰은 비울 수 없습니다.",
+				"accessRevoked": "Yandex가 이 자격 증명을 거부했습니다. 다시 로그인하거나 새 토큰을 붙여 넣으세요.",
+				"createAndSignIn": "만들고 로그인"
+			}
 		}
 	},
 	"serviceAccounts": {

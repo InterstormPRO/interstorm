@@ -123,7 +123,8 @@
 		"profile": "Perfil",
 		"security": "Segurança",
 		"apiKeys": "Chaves de API",
-		"preferences": "Notificações"
+		"preferences": "Notificações",
+		"drive": "Discos"
 	},
 	"preferences": {
 		"title": "Notificações",
@@ -207,6 +208,48 @@
 				"invalid": "Não foi possível verificar a chave de acesso. Tente novamente.",
 				"generic": "Algo deu errado. Tente novamente."
 			}
+		}
+	},
+	"drive": {
+		"title": "Discos na nuvem",
+		"subtitle": "Suas próprias contas de disco. Um bloco de automação vinculado à sua conta lê uma pasta em seu nome, e só você pode ver ou revogar esse acesso.",
+		"loading": "Carregando contas…",
+		"loadFailed": "Não foi possível carregar as contas. Tente novamente.",
+		"emptyTitle": "Nenhuma conta conectada",
+		"emptyDescription": "Conecte uma conta de disco para uma automação ler uma pasta por ela. Uma pasta compartilhada com você é lida em seu nome, não por uma conta comum.",
+		"accountUnknown": "Conta ainda não verificada",
+		"kindOauth": "Com login",
+		"kindToken": "Token de acesso",
+		"delete": "Desconectar conta",
+		"connectTitle": "Conectar uma conta",
+		"connectHint": "O nome é para você: as automações o mostram ao listar suas contas.",
+		"nameLabel": "Nome",
+		"namePlaceholder": "Meu Yandex Disk",
+		"signIn": "Entrar no Yandex",
+		"tokenLabel": "Token de acesso",
+		"tokenPlaceholder": "Cole o token",
+		"tokenHint": "Criado no Yandex ID para um aplicativo com permissão de leitura do disco. É armazenado cifrado e para de funcionar quando o Yandex o expira.",
+		"connectToken": "Conectar com token",
+		"connecting": "Conectando…",
+		"privacyNote": "A credencial é só sua: nenhum administrador nem outro membro pode vê-la ou usá-la. Se você a revogar, os blocos de automação vinculados à sua conta pausam em vez de ler a pasta de outra pessoa.",
+		"oauthNotConfigured": "Esta instalação não tem um aplicativo OAuth configurado, então o login não está disponível. Cole um token de acesso.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Conectando o disco…",
+			"workingHint": "O Yandex confirmou o acesso; o token está sendo salvo.",
+			"doneTitle": "O disco está conectado",
+			"doneHint": "As automações agora podem ler pastas por esta conta.",
+			"failedTitle": "Não foi possível conectar o disco",
+			"failedHint": "O link de consentimento expirou, foi cancelado ou a resposta não passou na verificação. Comece de novo de onde estava.",
+			"back": "Voltar"
+		},
+		"errors": {
+			"tokenRefused": "O disco recusou este token. Verifique se ele é válido e permite ler o disco.",
+			"tokenRequired": "Cole um token de acesso para conectar a conta.",
+			"deleteFailed": "Não foi possível desconectar a conta. Tente novamente.",
+			"generic": "Algo deu errado. Tente novamente."
 		}
 	}
 }

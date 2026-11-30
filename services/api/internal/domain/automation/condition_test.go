@@ -397,3 +397,77 @@ func TestCompareChildCountAndNumericStrings(t *testing.T) {
 		t.Fatal("contains is not valid for child_count")
 	}
 }
+
+func TestConditionLeaf_EvaluateDocauto_Status(t *testing.T) {
+	vars := map[string]string{"docauto.status": "filled"}
+	if !leaf(FieldDocautoStatus, OpEquals, "filled").EvaluateDocauto(vars) {
+		t.Fatal("expected docauto_status equals filled to match")
+	}
+	if leaf(FieldDocautoStatus, OpEquals, "failed").EvaluateDocauto(vars) {
+		t.Fatal("expected docauto_status equals failed not to match")
+	}
+	if !leaf(FieldDocautoStatus, OpNotEquals, "disputed").EvaluateDocauto(vars) {
+		t.Fatal("expected docauto_status not_equals disputed to match")
+	}
+}
+
+func TestConditionLeaf_EvaluateDocauto_Counts(t *testing.T) {
+	vars := map[string]string{"docauto.issue_count": "0", "docauto.disagreement_count": "3"}
+	if leaf(FieldDocautoIssueCount, OpGreaterThan, float64(0)).EvaluateDocauto(vars) {
+		t.Fatal("zero issues are not greater than zero")
+	}
+	if !leaf(FieldDocautoIssueCount, OpEquals, "0").EvaluateDocauto(vars) {
+		t.Fatal("a numeric string value must work (the web form stores text)")
+	}
+	if !leaf(FieldDocautoDisagreementCount, OpGreaterThan, float64(2)).EvaluateDocauto(vars) {
+		t.Fatal("three disagreements are greater than two")
+	}
+	if !leaf(FieldDocautoDisagreementCount, OpLessThan, float64(4)).EvaluateDocauto(vars) {
+		t.Fatal("three disagreements are less than four")
+	}
+}
+
+func TestConditionLeaf_EvaluateDocauto_NoDocumentOnlyMatchesIsEmpty(t *testing.T) {
+	var noDoc map[string]string
+	if leaf(FieldDocautoStatus, OpEquals, "filled").EvaluateDocauto(noDoc) {
+		t.Fatal("a run with no document must not satisfy a status comparison")
+	}
+	if leaf(FieldDocautoIssueCount, OpEquals, float64(0)).EvaluateDocauto(noDoc) {
+		t.Fatal("a run with no document must not satisfy an issue_count comparison")
+	}
+	if !leaf(FieldDocautoStatus, OpIsEmpty, nil).EvaluateDocauto(noDoc) {
+		t.Fatal("is_empty is how a run with no document is expressed")
+	}
+	var nilLeaf *ConditionLeaf
+	if !nilLeaf.EvaluateDocauto(noDoc) {
+		t.Fatal("a nil leaf matches everything, like Evaluate")
+	}
+}
+
+func TestConditionLeaf_Validate_DocautoFields(t *testing.T) {
+	if err := leaf(FieldDocautoStatus, OpEquals, "filled").Validate(); err != nil {
+		t.Fatalf("expected a valid docauto_status leaf to pass, got %v", err)
+	}
+	if err := leaf(FieldDocautoStatus, OpContains, "fill").Validate(); err == nil {
+		t.Fatal("expected docauto_status + contains to be rejected (not implemented for that field)")
+	}
+	if err := leaf(FieldDocautoIssueCount, OpGreaterThan, float64(0)).Validate(); err != nil {
+		t.Fatalf("expected a valid docauto_issue_count leaf to pass, got %v", err)
+	}
+	if err := leaf(FieldDocautoDisagreementCount, OpLessThan, float64(1)).Validate(); err != nil {
+		t.Fatalf("expected a valid docauto_disagreement_count leaf to pass, got %v", err)
+	}
+}
+
+func TestIsDocautoField(t *testing.T) {
+	for _, f := range []Field{FieldDocautoStatus, FieldDocautoIssueCount, FieldDocautoDisagreementCount} {
+		if !IsDocautoField(f) {
+			t.Fatalf("expected %q to be a docauto field", f)
+		}
+	}
+	for _, f := range []Field{FieldStatus, FieldSprintStatus, FieldChildCount, FieldCustomField} {
+		if IsDocautoField(f) {
+			t.Fatalf("expected %q to NOT be a docauto field", f)
+		}
+	}
+}

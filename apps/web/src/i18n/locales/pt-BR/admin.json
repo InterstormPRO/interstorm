@@ -916,6 +916,51 @@
 			"loading": "Carregando blocos…",
 			"loadError": "Não foi possível carregar a lista de blocos.",
 			"saveError": "Não foi possível salvar a alteração. Tente novamente."
+		},
+		"drive": {
+			"title": "Discos na nuvem",
+			"description": "Contas de disco com as quais as automações leem pastas. Um bloco também pode ler uma pasta totalmente pública pelo link ou a conta do próprio membro — isso se configura no bloco e na área da conta, não aqui.",
+			"newConnection": "Nova conexão de disco",
+			"emptyTitle": "Ainda não há conexões de disco",
+			"emptyDescription": "Adicione uma conta de disco para as automações lerem pastas: entre uma vez ou cole um token de acesso. Uma pasta totalmente pública não precisa de conexão.",
+			"kindOauth": "Com login",
+			"kindToken": "Token de acesso",
+			"needsSignIn": "Ainda não conectado — entre para concluir",
+			"accountUnknown": "Conta ainda não verificada",
+			"signIn": "Entrar",
+			"signInFailed": "Não foi possível iniciar o login. Tente novamente.",
+			"oauthNotConfigured": "Esta instalação não tem um aplicativo OAuth configurado, então o login não está disponível. Cole um token de acesso.",
+			"bindingNote": "O bloco «Arquivos de uma pasta» escolhe uma destas conexões. Quem lê uma pasta em nome próprio conecta a própria conta na área da conta.",
+			"deleteTitle": "Excluir conexão de disco",
+			"deleteDescription": "Excluir «{{name}}»? Todos os blocos de automação que a usam deixam de ler a pasta e a credencial armazenada é apagada. Não é possível desfazer.",
+			"deleteError": "Não foi possível excluir a conexão de disco. Tente novamente.",
+			"testOk": "Conectado como {{login}}.",
+			"testFailed": "O disco não respondeu: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "O Paca lê a pasta com esta conta. Nada é escrito no disco.",
+				"editDescription": "Altere o nome ou cole um novo token de acesso. Um token vazio mantém o armazenado.",
+				"namePlaceholder": "Arquivos do projeto, disco comum",
+				"providerLabel": "Disco",
+				"credentialLabel": "Como conectar",
+				"credentialKinds": {
+					"oauth": "Entrar em uma conta",
+					"token": "Colar um token de acesso"
+				},
+				"credentialHints": {
+					"oauth": "O navegador abre o Yandex uma vez; o Paca guarda o token de atualização e renova o acesso sozinho.",
+					"token": "O token é usado como está e para de funcionar quando o Yandex o expira — a conexão precisa ser atualizada."
+				},
+				"tokenLabel": "Token de acesso",
+				"tokenHint": "Crie-o no Yandex ID para um aplicativo com permissão de leitura do disco. Ele fica armazenado cifrado e nunca é exibido de novo.",
+				"tokenPlaceholderNew": "Cole o token",
+				"tokenPlaceholderEdit": "Armazenado — deixe vazio para manter",
+				"invalid": "Verifique os campos: o nome é obrigatório e o token colado não pode ficar vazio.",
+				"accessRevoked": "O Yandex recusou esta credencial. Entre novamente ou cole um novo token.",
+				"createAndSignIn": "Criar e entrar"
+			}
 		}
 	},
 	"serviceAccounts": {

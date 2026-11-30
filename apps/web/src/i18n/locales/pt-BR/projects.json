@@ -2960,7 +2960,8 @@
 				"taskActions": "Tarefa",
 				"flowActions": "Fluxo e integrações",
 				"sprintActions": "Sprint",
-				"documentActions": "Documentos"
+				"documentActions": "Documentos",
+				"dataActions": "Dados"
 			}
 		},
 		"nodeKind": {
@@ -3005,7 +3006,9 @@
 			"notify": "Enviar notificação",
 			"docauto_parse_scan": "Analisar digitalização em formulário",
 			"docauto_fill_form": "Preencher documento pelo formulário",
-			"docauto_verify_document": "Verificar documento preenchido"
+			"docauto_verify_document": "Verificar documento preenchido",
+			"docauto_send_document": "Enviar documento",
+			"drive_folder_files": "Arquivos de uma pasta"
 		},
 		"nodeConfig": {
 			"save": "Salvar",
@@ -3102,7 +3105,18 @@
 					"sprint_goal": "Objetivo do sprint",
 					"sprint_start_date": "Data de início do sprint",
 					"sprint_end_date": "Data de término do sprint",
-					"child_count": "Número de subtarefas"
+					"child_count": "Número de subtarefas",
+					"docauto_status": "Status do documento",
+					"docauto_issue_count": "Quantidade de problemas",
+					"docauto_disagreement_count": "Quantidade de divergências"
+				},
+				"docautoStatus": {
+					"parsed": "Analisado",
+					"review_required": "Precisa de revisão",
+					"approved": "Aprovado",
+					"filled": "Preenchido",
+					"failed": "Falhou",
+					"disputed": "Contestado"
 				},
 				"dateMode": {
 					"fixed": "Data específica",
@@ -3237,7 +3251,62 @@
 					"llm": "O modelo analisa todos os campos, mesmo quando a máscara bastaria."
 				},
 				"docautoFormLoading": "Carregando formulários…",
-				"docautoFormMeta": "{{format}} · {{count}} campos"
+				"docautoFormMeta": "{{format}} · {{count}} campos",
+				"docautoSendHint": "Entrega o documento a outro sistema: o arquivo preenchido em si, ou o documento como JSON com valores, problemas e as divergências da última verificação. Uma resposta fora de 2xx falha a etapa.",
+				"docautoSendSourceLabel": "O que enviar",
+				"docautoSendSource": {
+					"json": "O documento como JSON",
+					"filled": "O arquivo preenchido"
+				},
+				"docautoSendMethodDefault": "Padrão do bloco (POST para JSON, PUT para arquivo)",
+				"docautoSendFieldLabel": "Campo multipart",
+				"docautoSendFieldHint": "Vazio envia a carga como corpo da requisição. Informe um nome de campo para enviá-la como multipart/form-data.",
+				"docautoSendFileNameLabel": "Nome do arquivo",
+				"docautoSendBodyHint": "Somente JSON. Vazio envia a carga do próprio documento: document_id, status, values, issues, disagreements. Um modelo de corpo a substitui; valores {{variável}} entram como strings JSON.",
+				"driveAccessLabel": "Acesso",
+				"driveAccessModes": {
+					"public": "Link público",
+					"connection": "Conexão",
+					"personal": "Minha conta"
+				},
+				"driveAccessHints": {
+					"public": "A pasta está aberta a todos por um link, então não precisa de conta: o Yandex entrega como está.",
+					"connection": "A pasta é lida com a conta de uma conexão — do projeto ou compartilhada. Ideal para uma caixa de entrada que todas as automações devem ver.",
+					"personal": "A pasta é lida como o membro ao qual o bloco foi vinculado, para uma pasta compartilhada com uma pessoa só."
+				},
+				"drivePublicKeyLabel": "Link da pasta",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Conexão",
+				"driveConnectionPlaceholder": "Escolha uma conexão",
+				"driveConnectionEmpty": "Ainda não há conexões — um administrador as adiciona em «Dados».",
+				"driveAccountLabel": "Conta",
+				"driveAccountPlaceholder": "Escolha uma conta",
+				"driveAccountEmpty": "Você ainda não tem uma conta conectada.",
+				"driveAccountManage": "Conectar minha conta",
+				"driveAccountForeign": "Este bloco lê a pasta com a conta de outro membro. Ele pausa se esse acesso for revogado.",
+				"driveFolderLabel": "Pasta",
+				"driveFolderRoot": "Raiz",
+				"driveFolderSelected": "Selecionada: {{path}}",
+				"driveBrowseLoading": "Listando a pasta…",
+				"driveBrowseFailed": "Não foi possível listar a pasta. Verifique o acesso e tente novamente.",
+				"driveBrowseEmpty": "Esta pasta não tem subpastas.",
+				"driveBrowseUp": "Acima",
+				"driveAccessIncomplete": "Preencha o acesso acima para navegar na pasta.",
+				"driveRecursiveLabel": "Incluir subpastas",
+				"driveRecursiveHint": "Percorre até cinco níveis. Sem isso, só esta pasta é lida.",
+				"driveExtensionsLabel": "Tipos de arquivo",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Separados por vírgula, sem pontos. Vazio significa todos os arquivos.",
+				"driveBackfillLabel": "Processar arquivos existentes",
+				"driveBackfillHint": "Desligado, os arquivos que já estavam na pasta na primeira execução são marcados como vistos e não são tocados: só os novos e alterados são anexados.",
+				"drivePortionLabel": "Arquivos por execução",
+				"drivePortionHint": "Quantos arquivos uma execução anexa. O restante vem nas execuções seguintes, dos mais antigos aos mais novos.",
+				"driveMaxSizeLabel": "Limite de tamanho, MB",
+				"driveMaxSizeHint": "Arquivos maiores são ignorados e contados nas estatísticas do bloco.",
+				"driveAccountOtherMember": "Conta de outro membro",
+				"drivePathHint": "O bloco lê esta pasta. Os arquivos são anexados à tarefa; nada é gravado no disco.",
+				"driveNotConfigured": "Escolha primeiro o acesso e a pasta.",
+				"driveConnectionSignIn": "é preciso entrar"
 			},
 			"target": {
 				"label": "Aplica-se a",

@@ -7,6 +7,7 @@ package docauto
 
 import (
 	"context"
+	"fmt"
 	"io"
 
 	"github.com/google/uuid"
@@ -75,4 +76,52 @@ func New(opts Options) *Service {
 // GetDocument implements docautodom.Service.
 func (s *Service) GetDocument(ctx context.Context, projectID, documentID uuid.UUID) (*docautodom.Document, error) {
 	return s.repo.GetDocument(ctx, projectID, documentID)
+}
+
+// LatestTaskDocument implements docautodom.Service — the read the automation
+// engine does after a block ran, to publish {{docauto.*}} template vars.
+func (s *Service) LatestTaskDocument(ctx context.Context, projectID, taskID uuid.UUID) (*docautodom.Document, error) {
+	return s.repo.LatestDocumentForTask(ctx, projectID, taskID)
+}
+
+// DocumentOutputFile implements docautodom.Service: the filled file the send
+// block puts on the wire. The name and content type come from the form
+// version's output format (link outputSpec, the same naming the fill block
+// attaches under), so a receiver gets "document.xlsx" with the xlsx type even
+// though the stored object's own name is only an internal artifact key.
+func (s *Service) DocumentOutputFile(ctx context.Context, projectID, documentID uuid.UUID) (string, string, []byte, error) {
+	doc, err := s.repo.GetDocument(ctx, projectID, documentID)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if doc.OutputFileID == nil {
+		return "", "", nil, docautodom.ErrNotFilled
+	}
+	version, err := s.repo.GetVersionByID(ctx, doc.FormVersionID)
+	if err != nil {
+		return "", "", nil, err
+	}
+	data, err := s.readArtifact(ctx, *doc.OutputFileID)
+	if err != nil {
+		return "", "", nil, err
+	}
+	fileName, contentType := outputSpec(version.OutputFormat)
+	return fileName, contentType, data, nil
+}
+
+// TaskDocument implements docautodom.Service: the document a block works on,
+// resolving "pinned" and "whatever the chain just produced" in one place so
+// the engine never has to guess which of the task's documents a node meant.
+func (s *Service) TaskDocument(ctx context.Context, projectID, taskID uuid.UUID, documentID *uuid.UUID) (*docautodom.Document, error) {
+	if documentID == nil {
+		return s.repo.LatestDocumentForTask(ctx, projectID, taskID)
+	}
+	doc, err := s.repo.GetDocument(ctx, projectID, *documentID)
+	if err != nil {
+		return nil, err
+	}
+	if doc.TaskID != nil && *doc.TaskID != taskID {
+		return nil, fmt.Errorf("%w: the document belongs to another task", docautodom.ErrInvalidInput)
+	}
+	return doc, nil
 }

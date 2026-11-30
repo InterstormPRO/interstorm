@@ -123,7 +123,8 @@
 		"profile": "프로필",
 		"security": "보안",
 		"apiKeys": "API 키",
-		"preferences": "알림"
+		"preferences": "알림",
+		"drive": "드라이브"
 	},
 	"preferences": {
 		"title": "알림",
@@ -207,6 +208,48 @@
 				"invalid": "패스키를 확인할 수 없습니다. 다시 시도해 주세요.",
 				"generic": "문제가 발생했습니다. 다시 시도해 주세요."
 			}
+		}
+	},
+	"drive": {
+		"title": "클라우드 드라이브",
+		"subtitle": "본인의 디스크 계정입니다. 내 계정에 연결된 자동화 블록은 나로서 폴더를 읽으며, 이 접근 권한을 보고 취소할 수 있는 사람은 나뿐입니다.",
+		"loading": "계정을 불러오는 중…",
+		"loadFailed": "계정을 불러오지 못했습니다. 다시 시도하세요.",
+		"emptyTitle": "연결된 계정이 없습니다",
+		"emptyDescription": "자동화가 폴더를 읽도록 디스크 계정을 연결하세요. 나에게만 공유된 폴더는 공용 계정이 아니라 나로서 읽힙니다.",
+		"accountUnknown": "아직 확인되지 않은 계정",
+		"kindOauth": "로그인됨",
+		"kindToken": "액세스 토큰",
+		"delete": "계정 연결 해제",
+		"connectTitle": "계정 연결",
+		"connectHint": "이름은 본인을 위한 것입니다. 자동화가 계정 목록에 표시합니다.",
+		"nameLabel": "이름",
+		"namePlaceholder": "내 Yandex Disk",
+		"signIn": "Yandex에 로그인",
+		"tokenLabel": "액세스 토큰",
+		"tokenPlaceholder": "토큰 붙여 넣기",
+		"tokenHint": "드라이브 읽기 권한이 있는 애플리케이션으로 Yandex ID에서 만듭니다. 암호화되어 저장되며 Yandex가 만료시키면 동작하지 않습니다.",
+		"connectToken": "토큰으로 연결",
+		"connecting": "연결 중…",
+		"privacyNote": "자격 증명은 오직 본인 것입니다. 관리자도 다른 구성원도 볼 수도 쓸 수도 없습니다. 취소하면 내 계정에 연결된 자동화 블록은 다른 사람의 폴더를 읽는 대신 일시 중지됩니다.",
+		"oauthNotConfigured": "이 빌드에는 OAuth 애플리케이션이 설정되어 있지 않아 로그인을 쓸 수 없습니다. 액세스 토큰을 붙여 넣으세요.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "드라이브를 연결하는 중…",
+			"workingHint": "Yandex가 접근을 확인했습니다. 토큰을 저장하는 중입니다.",
+			"doneTitle": "드라이브가 연결되었습니다",
+			"doneHint": "이제 자동화가 이 계정으로 폴더를 읽을 수 있습니다.",
+			"failedTitle": "드라이브를 연결하지 못했습니다",
+			"failedHint": "동의 링크가 만료되었거나 취소되었거나 응답 검증에 실패했습니다. 원래 화면에서 다시 시작하세요.",
+			"back": "돌아가기"
+		},
+		"errors": {
+			"tokenRefused": "드라이브가 이 토큰을 거부했습니다. 유효하며 드라이브 읽기 권한이 있는지 확인하세요.",
+			"tokenRequired": "계정을 연결하려면 액세스 토큰을 붙여 넣으세요.",
+			"deleteFailed": "계정 연결을 해제하지 못했습니다. 다시 시도하세요.",
+			"generic": "문제가 발생했습니다. 다시 시도하세요."
 		}
 	}
 }

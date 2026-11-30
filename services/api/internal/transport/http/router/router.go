@@ -105,7 +105,11 @@ type Deps struct {
 	// Onec serves the workspace's 1C data connectors (phase 5, task 5.4) and
 	// the per-agent bindings of the same "Знания и данные" section; optional.
 	Onec *handler.OnecConnectionHandler
-	SSO  *handler.SSOHandler
+	// Drive serves the cloud-drive connector: workspace and project
+	// connectors, a member's own accounts, the OAuth consent round trip and
+	// the folder browser of the automation node panel; optional.
+	Drive *handler.DriveHandler
+	SSO   *handler.SSOHandler
 	// MFA serves TOTP enrollment and the admin login-security endpoints; optional.
 	MFA             *handler.MFAHandler
 	ProjectActivity *handler.ProjectActivityHandler
@@ -1215,6 +1219,24 @@ func New(deps Deps) http.Handler {
 						})
 					})
 				}
+				// Cloud-drive connectors: the same project-owned shape, plus
+				// the folder browser the automation node panel reads.
+				if deps.Drive != nil {
+					r.Route("/drive-connections", func(r chi.Router) {
+						read := require.Project(iam.ActionConnectionsRead)
+						write := require.Project(iam.ActionConnectionsWrite)
+						r.With(read).Get("/", deps.Drive.ProjectList)
+						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.Drive.ProjectCreate)
+						r.Route("/{connectionId}", func(r chi.Router) {
+							r.With(read).Get("/", deps.Drive.ProjectGet)
+							r.With(write, httpmw.RequireJSONContentType()).Patch("/", deps.Drive.ProjectUpdate)
+							r.With(write).Delete("/", deps.Drive.ProjectDelete)
+							r.With(write).Post("/test", deps.Drive.ProjectTest)
+							r.With(write, httpmw.RequireJSONContentType()).Post("/oauth", deps.Drive.ProjectStartConnectionOAuth)
+						})
+					})
+					r.With(require.Project(iam.ActionConnectionsRead)).Get("/drive/browse", deps.Drive.ProjectBrowse)
+				}
 
 				// Agents
 				if deps.Agent != nil {
@@ -1626,6 +1648,36 @@ func New(deps Deps) http.Handler {
 					r.With(onecWrite, httpmw.RequireJSONContentType()).Patch("/onec-connections/{connectionId}", deps.Onec.Update)
 					r.With(onecWrite).Delete("/onec-connections/{connectionId}", deps.Onec.Delete)
 					r.With(onecWrite).Post("/onec-connections/{connectionId}/test", deps.Onec.Test)
+				})
+			}
+
+			// Workspace cloud-drive connectors. Reading is open to any
+			// signed-in member because the automation node panel draws its
+			// connector choice from the list; every connector write — the
+			// consent link included, since it grants an account — takes
+			// settings:write. The member's own accounts are the caller's and
+			// take no workspace permission; the signed consent state is what
+			// authorizes the finish call.
+			if deps.Drive != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					driveWrite := require.Global(iam.ActionSettingsWrite)
+					r.Get("/drive/connections", deps.Drive.List)
+					r.Get("/drive/connections/{connectionId}", deps.Drive.Get)
+					r.With(driveWrite, httpmw.RequireJSONContentType()).Post("/drive/connections", deps.Drive.Create)
+					r.With(driveWrite, httpmw.RequireJSONContentType()).Patch("/drive/connections/{connectionId}", deps.Drive.Update)
+					r.With(driveWrite).Delete("/drive/connections/{connectionId}", deps.Drive.Delete)
+					r.With(driveWrite).Post("/drive/connections/{connectionId}/test", deps.Drive.Test)
+					r.With(driveWrite, httpmw.RequireJSONContentType()).Post("/drive/connections/{connectionId}/oauth", deps.Drive.StartConnectionOAuth)
+
+					r.Get("/drive/accounts", deps.Drive.ListAccounts)
+					r.With(httpmw.RequireJSONContentType()).Post("/drive/accounts", deps.Drive.ConnectAccount)
+					r.Delete("/drive/accounts/{accountId}", deps.Drive.DeleteAccount)
+					r.With(httpmw.RequireJSONContentType()).Post("/drive/accounts/oauth", deps.Drive.StartAccountOAuth)
+					r.With(httpmw.RequireJSONContentType()).Post("/drive/oauth/finish", deps.Drive.FinishOAuth)
+
+					r.Get("/drive/browse", deps.Drive.Browse)
 				})
 			}
 

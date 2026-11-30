@@ -916,6 +916,51 @@
 			"loading": "Loading blocks…",
 			"loadError": "Could not load the block list.",
 			"saveError": "Could not save the change. Try again."
+		},
+		"drive": {
+			"title": "Cloud drives",
+			"description": "Disk accounts the automations read folders with. A block can also read a fully public folder by its link, or the member's own account — those are set up on the block and in the account area, not here.",
+			"newConnection": "New drive connection",
+			"emptyTitle": "No drive connections yet",
+			"emptyDescription": "Add a disk account for the automations to read folders with: sign in once, or paste an access token. A fully public folder needs no connection at all.",
+			"kindOauth": "Signed in",
+			"kindToken": "Access token",
+			"needsSignIn": "Not connected yet — sign in to finish",
+			"accountUnknown": "Account not verified yet",
+			"signIn": "Sign in",
+			"signInFailed": "Could not start the sign-in. Please try again.",
+			"oauthNotConfigured": "This build has no OAuth application configured, so signing in is unavailable. Paste an access token instead.",
+			"bindingNote": "The «Файлы из папки» block picks one of these connections. Members who read a folder as themselves connect their own account in the account area.",
+			"deleteTitle": "Delete drive connection",
+			"deleteDescription": "Delete «{{name}}»? Every automation block using it stops reading the folder, and the stored credential is erased. This cannot be undone.",
+			"deleteError": "Could not delete the drive connection. Please try again.",
+			"testOk": "Connected as {{login}}.",
+			"testFailed": "The disk did not answer: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Paca reads the folder with this account. Nothing is ever written to the disk.",
+				"editDescription": "Change the name, or paste a new access token. An empty token keeps the stored one.",
+				"namePlaceholder": "Project files, common drive",
+				"providerLabel": "Disk",
+				"credentialLabel": "How to connect",
+				"credentialKinds": {
+					"oauth": "Sign in to an account",
+					"token": "Paste an access token"
+				},
+				"credentialHints": {
+					"oauth": "The browser opens Yandex once; Paca stores the refresh token and renews access by itself.",
+					"token": "The token is used as is and stops working when Yandex expires it — the connection then has to be updated."
+				},
+				"tokenLabel": "Access token",
+				"tokenHint": "Create it in Yandex ID for an application with the disk read permission. The token is stored encrypted and never shown again.",
+				"tokenPlaceholderNew": "Paste the token",
+				"tokenPlaceholderEdit": "Stored — leave empty to keep it",
+				"invalid": "Check the fields: a name is required, and a pasted token cannot be empty.",
+				"accessRevoked": "Yandex refused this credential. Sign in again or paste a new token.",
+				"createAndSignIn": "Create and sign in"
+			}
 		}
 	},
 	"serviceAccounts": {

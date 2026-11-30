@@ -63,6 +63,15 @@ const (
 	FieldSprintGoal      Field = "sprint_goal"
 	FieldSprintStartDate Field = "sprint_start_date"
 	FieldSprintEndDate   Field = "sprint_end_date"
+
+	// The three document-scoped fields below evaluate against what the
+	// document blocks published earlier in the same run (the walk's
+	// {{docauto.*}} block variables — see the worker's docautoTemplateVars)
+	// rather than against the task. They are what lets a graph branch on the
+	// outcome of a document: "ok → send it on", "problems → tag someone".
+	FieldDocautoStatus            Field = "docauto_status"
+	FieldDocautoIssueCount        Field = "docauto_issue_count"
+	FieldDocautoDisagreementCount Field = "docauto_disagreement_count"
 )
 
 // IsSprintField reports whether f evaluates against a Sprint (via Evaluate's
@@ -74,6 +83,27 @@ func IsSprintField(f Field) bool {
 	default:
 		return false
 	}
+}
+
+// IsDocautoField reports whether f evaluates against the run's published
+// {{docauto.*}} block variables (via EvaluateDocauto) rather than against a
+// Task or a Sprint.
+func IsDocautoField(f Field) bool {
+	switch f {
+	case FieldDocautoStatus, FieldDocautoIssueCount, FieldDocautoDisagreementCount:
+		return true
+	default:
+		return false
+	}
+}
+
+// docautoVarKeys maps a document-scoped field to the published block variable
+// it reads — the same keys docautoTemplateVars publishes in the worker, so the
+// two stay one vocabulary.
+var docautoVarKeys = map[Field]string{
+	FieldDocautoStatus:            "docauto.status",
+	FieldDocautoIssueCount:        "docauto.issue_count",
+	FieldDocautoDisagreementCount: "docauto.disagreement_count",
 }
 
 // ConditionLeaf is a single comparison against one field of the task — the
@@ -176,6 +206,38 @@ func (l *ConditionLeaf) Evaluate(task *taskdom.Task, sprint *sprintdom.Sprint) b
 	}
 }
 
+// EvaluateDocauto reports whether a document-scoped leaf is satisfied by the
+// {{docauto.*}} values the run's document blocks published (the walk's block
+// variables, keyed "docauto.status" and so on). A value with no document
+// behind it — no document block ran and the task carries no document — only
+// matches is_empty, the same way a custom field the task does not carry does:
+// it keeps "the run produced no document" expressible without making every
+// other comparison accidentally true.
+func (l *ConditionLeaf) EvaluateDocauto(vars map[string]string) bool {
+	if l == nil {
+		return true
+	}
+	raw, ok := vars[docautoVarKeys[l.Field]]
+	switch l.Field {
+	case FieldDocautoStatus:
+		if !ok {
+			return l.Operator == OpIsEmpty
+		}
+		return compareAny(raw, l.Operator, l.Value)
+	case FieldDocautoIssueCount, FieldDocautoDisagreementCount:
+		if !ok {
+			return l.Operator == OpIsEmpty
+		}
+		n, err := strconv.Atoi(strings.TrimSpace(raw))
+		if err != nil {
+			return false
+		}
+		return compareInt(n, l.Operator, l.Value)
+	default:
+		return false
+	}
+}
+
 // EvaluateAgainstTasks combines Evaluate across every task in tasks
 // according to matchMode: "all" requires every task to satisfy the leaf;
 // anything else (including "" and "any") requires only one. An empty tasks
@@ -232,6 +294,12 @@ var validOperatorsByField = map[Field]map[Operator]bool{
 	FieldSprintGoal:      {OpEquals: true, OpNotEquals: true, OpContains: true, OpIsEmpty: true, OpIsNotEmpty: true},
 	FieldSprintStartDate: {OpEquals: true, OpNotEquals: true, OpGreaterThan: true, OpLessThan: true, OpIsEmpty: true, OpIsNotEmpty: true},
 	FieldSprintEndDate:   {OpEquals: true, OpNotEquals: true, OpGreaterThan: true, OpLessThan: true, OpIsEmpty: true, OpIsNotEmpty: true},
+
+	// Document-scoped fields read the run's published {{docauto.*}} values
+	// (see EvaluateDocauto): a status is text, the two counts are numbers.
+	FieldDocautoStatus:            {OpEquals: true, OpNotEquals: true, OpIsEmpty: true, OpIsNotEmpty: true},
+	FieldDocautoIssueCount:        {OpEquals: true, OpNotEquals: true, OpGreaterThan: true, OpLessThan: true, OpIsEmpty: true, OpIsNotEmpty: true},
+	FieldDocautoDisagreementCount: {OpEquals: true, OpNotEquals: true, OpGreaterThan: true, OpLessThan: true, OpIsEmpty: true, OpIsNotEmpty: true},
 }
 
 // Validate reports whether the leaf is well-formed: it has a recognized

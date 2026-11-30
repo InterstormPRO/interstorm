@@ -6,6 +6,8 @@ compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not a
 
 You are writing or updating documentation in Paca Docs. Documentation lives in Paca — never create local files for docs.
 
+**Not documentation:** if the request is for a file to hand over — a Word document, PDF, Excel table, CSV or presentation — it is not documentation. Use `create_document`, `create_spreadsheet` or `create_presentation` (see `artifact-builder`), which attach a real file to the conversation. Do not answer such a request with a Paca doc.
+
 **If no task or topic is specified**, call `list_tasks` for recently completed tasks that have no linked document, and ask the user which feature to document.
 
 ---

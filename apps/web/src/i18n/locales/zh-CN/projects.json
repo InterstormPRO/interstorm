@@ -2960,7 +2960,8 @@
 				"taskActions": "任务",
 				"flowActions": "流程与集成",
 				"sprintActions": "冲刺",
-				"documentActions": "文档"
+				"documentActions": "文档",
+				"dataActions": "数据"
 			}
 		},
 		"nodeKind": {
@@ -3005,7 +3006,9 @@
 			"notify": "发送通知",
 			"docauto_parse_scan": "将扫描件解析到表单",
 			"docauto_fill_form": "按表单填写文档",
-			"docauto_verify_document": "校验已填写的文档"
+			"docauto_verify_document": "校验已填写的文档",
+			"docauto_send_document": "发送文档",
+			"drive_folder_files": "文件夹中的文件"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3102,7 +3105,18 @@
 					"sprint_goal": "冲刺目标",
 					"sprint_start_date": "冲刺开始日期",
 					"sprint_end_date": "冲刺结束日期",
-					"child_count": "子任务数量"
+					"child_count": "子任务数量",
+					"docauto_status": "文档状态",
+					"docauto_issue_count": "问题数量",
+					"docauto_disagreement_count": "不一致数量"
+				},
+				"docautoStatus": {
+					"parsed": "已解析",
+					"review_required": "需要复核",
+					"approved": "已批准",
+					"filled": "已填写",
+					"failed": "失败",
+					"disputed": "有争议"
 				},
 				"dateMode": {
 					"fixed": "指定日期",
@@ -3237,7 +3251,62 @@
 					"llm": "即使掩码已足够，模型也会解析所有字段。"
 				},
 				"docautoFormLoading": "正在加载表单…",
-				"docautoFormMeta": "{{format}} · {{count}} 个字段"
+				"docautoFormMeta": "{{format}} · {{count}} 个字段",
+				"docautoSendHint": "将文档交给外部系统：已填写的文件本身，或以 JSON 形式发送的值、问题以及最后一次校验发现的差异。非 2xx 响应会使该步骤失败。",
+				"docautoSendSourceLabel": "发送内容",
+				"docautoSendSource": {
+					"json": "以 JSON 发送文档",
+					"filled": "已填写的文件"
+				},
+				"docautoSendMethodDefault": "块默认（JSON 用 POST，文件用 PUT）",
+				"docautoSendFieldLabel": "multipart 字段",
+				"docautoSendFieldHint": "留空则把载荷作为请求正文发送。填写字段名则以 multipart/form-data 上传。",
+				"docautoSendFileNameLabel": "文件名",
+				"docautoSendBodyHint": "仅 JSON。留空则发送文档自身的载荷：document_id、status、values、issues、disagreements。填写正文模板将覆盖它；{{变量}} 的值会作为 JSON 字符串插入。",
+				"driveAccessLabel": "访问权限",
+				"driveAccessModes": {
+					"public": "公开链接",
+					"connection": "连接",
+					"personal": "我的账户"
+				},
+				"driveAccessHints": {
+					"public": "文件夹通过链接对所有人开放,因此不需要账户:Yandex 会直接提供。",
+					"connection": "以连接所持有的账户读取文件夹——项目连接或共享连接。适合所有自动化都应看到的收件夹。",
+					"personal": "以此区块绑定的成员身份读取,适用于只共享给一个人的文件夹。"
+				},
+				"drivePublicKeyLabel": "文件夹链接",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "连接",
+				"driveConnectionPlaceholder": "选择一个连接",
+				"driveConnectionEmpty": "还没有连接——管理员在「数据」中添加。",
+				"driveAccountLabel": "账户",
+				"driveAccountPlaceholder": "选择一个账户",
+				"driveAccountEmpty": "你还没有连接的账户。",
+				"driveAccountManage": "连接我的账户",
+				"driveAccountForeign": "此区块以其他成员的账户读取文件夹。该授权被撤销后它会暂停。",
+				"driveFolderLabel": "文件夹",
+				"driveFolderRoot": "根目录",
+				"driveFolderSelected": "已选择:{{path}}",
+				"driveBrowseLoading": "正在查看文件夹…",
+				"driveBrowseFailed": "无法查看文件夹。请检查访问权限后重试。",
+				"driveBrowseEmpty": "此文件夹没有子文件夹。",
+				"driveBrowseUp": "上一级",
+				"driveAccessIncomplete": "请先填写上方的访问方式以浏览文件夹。",
+				"driveRecursiveLabel": "包含子文件夹",
+				"driveRecursiveHint": "最多向下五层。关闭则只读取此文件夹。",
+				"driveExtensionsLabel": "文件类型",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "用逗号分隔,不加点。留空表示所有文件。",
+				"driveBackfillLabel": "处理已有文件",
+				"driveBackfillHint": "关闭时,区块首次运行时文件夹中已有的文件会被标记为已处理并保持不变,只附加新增和修改的文件。",
+				"drivePortionLabel": "每次运行的文件数",
+				"drivePortionHint": "一次运行附加多少个文件。其余在后续运行中按最旧的优先处理。",
+				"driveMaxSizeLabel": "文件大小上限(MB)",
+				"driveMaxSizeHint": "更大的文件会被跳过,并计入区块统计。",
+				"driveAccountOtherMember": "其他成员的账号",
+				"drivePathHint": "该块读取此文件夹。文件会附加到任务，不会向云盘写入任何内容。",
+				"driveNotConfigured": "请先选择访问方式和文件夹。",
+				"driveConnectionSignIn": "需要登录"
 			},
 			"target": {
 				"label": "作用对象",

@@ -254,6 +254,21 @@ const (
 	// value disagrees. The document goes to "disputed" instead of "failed" —
 	// the file exists, a human has to settle what it says.
 	ActionDocautoVerifyDocument ActionType = "docauto_verify_document"
+	// ActionDriveFolderFiles reads a cloud-drive folder — a public link, a
+	// project connector or the member's own account — and attaches the files
+	// it finds to the target task, one run step per file's ledger entry. The
+	// per-node ledger makes "only what is new" the default: the first run
+	// records the folder's existing files as skipped unless the node asks for
+	// a backfill.
+	ActionDriveFolderFiles ActionType = "drive_folder_files"
+	// ActionDocautoSendDocument hands a document on to another system: the
+	// filled file itself or the document as JSON (values, issues and the last
+	// check's disagreements). It reuses call_api's outbound shape — templated
+	// url/headers/body — but the payload comes from the task's document rather
+	// than from the config, and a file is sent as the raw request body or as a
+	// multipart part. A non-2xx answer fails the step with the response body,
+	// exactly like call_api.
+	ActionDocautoSendDocument ActionType = "docauto_send_document"
 )
 
 // ValidBuiltinActionTypes is the set of built-in action type values.
@@ -271,6 +286,8 @@ var ValidBuiltinActionTypes = map[ActionType]bool{
 	ActionDocautoParseScan:      true,
 	ActionDocautoFillForm:       true,
 	ActionDocautoVerifyDocument: true,
+	ActionDocautoSendDocument:   true,
+	ActionDriveFolderFiles:      true,
 }
 
 // NodeRequiresTask reports whether a node needs a task in context to
@@ -623,6 +640,12 @@ type ActionConfig struct {
 	Headers map[string]string `json:"headers,omitempty"` // call_api
 	Body    string            `json:"body,omitempty"`    // call_api: sent verbatim
 
+	// DocautoSend is docauto_send_document's payload: which document file to
+	// send and where. The same "config is visible to anyone who can read the
+	// automation" caveat as call_api's Headers applies — a token belongs there
+	// only if that audience is acceptable.
+	DocautoSend *DocautoSendAction `json:"docauto_send,omitempty"`
+
 	// Target retargets this action onto a task other than the walk's own
 	// bound task (nil/self = today's behavior). Not supported by call_api,
 	// which doesn't operate on a task at all. When Target.Kind.MultiValued()
@@ -648,6 +671,55 @@ type ActionConfig struct {
 	// Docauto carries the docauto blocks' config: which form (and, for fill,
 	// which parsed document) the block works on.
 	Docauto *DocautoAction `json:"docauto,omitempty"`
+
+	// Drive carries the drive_folder_files block's config: which folder,
+	// with whose access, and how much of it one run takes.
+	Drive *DriveAction `json:"drive,omitempty"`
+}
+
+// DriveAccess is the drive node's "Доступ" choice — one of the three ways a
+// folder can be reached, exactly as the node panel offers them.
+type DriveAccess struct {
+	// Mode is "public" (a share link, no credential), "connection" (a
+	// project or workspace connector) or "personal" (a member's own
+	// account).
+	Mode string `json:"mode"`
+	// PublicKey is the share link of a published folder, used with
+	// Mode "public". The service accepts both the link and a bare key.
+	PublicKey string `json:"public_key,omitempty"`
+	// ConnectionID selects the connector, used with Mode "connection".
+	ConnectionID *uuid.UUID `json:"connection_id,omitempty"`
+	// UserAccountID selects a personal account, used with Mode "personal".
+	UserAccountID *uuid.UUID `json:"user_account_id,omitempty"`
+	// OwnerUserID records whose personal account it is. The node reads "от
+	// имени X": after that member leaves or revokes the account the node
+	// pauses with this name in the reason instead of silently reading the
+	// folder as someone else.
+	OwnerUserID *uuid.UUID `json:"owner_user_id,omitempty"`
+}
+
+// DriveAction is the "Файлы из папки" block's config.
+type DriveAction struct {
+	Access DriveAccess `json:"access"`
+	// Path is the folder inside the owner's disk ("Documents/Inbox");
+	// ignored for a public link, which addresses the folder itself.
+	Path string `json:"path,omitempty"`
+	// Recursive walks subfolders too, up to the drive package's depth cap.
+	Recursive bool `json:"recursive,omitempty"`
+	// Extensions keeps only these file types ("pdf", "docx"); empty keeps
+	// every file.
+	Extensions []string `json:"extensions,omitempty"`
+	// Backfill processes the files that were already in the folder when the
+	// node first ran. Without it the first run only records them, so
+	// enabling a node on a folder with years of history does not fire
+	// hundreds of runs.
+	Backfill bool `json:"backfill,omitempty"`
+	// Portion is how many files one run attaches; zero takes the drive
+	// package's default.
+	Portion int `json:"portion,omitempty"`
+	// MaxFileMB is the per-file size cap in megabytes; zero takes the drive
+	// package's default, and a bigger file is skipped with a reason.
+	MaxFileMB int `json:"max_file_mb,omitempty"`
 }
 
 // DocautoAction is the shared config of the docauto blocks.
@@ -669,6 +741,47 @@ type DocautoAction struct {
 	VersionID  *uuid.UUID `json:"version_id,omitempty"`
 	DocumentID *uuid.UUID `json:"document_id,omitempty"`
 	Strategy   string     `json:"strategy,omitempty"`
+}
+
+// What docauto_send_document transmits.
+const (
+	// DocautoSendJSON sends the document as JSON: its values, issues, the last
+	// check's disagreements and its status. A body template overrides the
+	// default payload when the receiving system wants a different shape.
+	DocautoSendJSON = "json"
+	// DocautoSendFilled sends the file the fill block produced (document.docx,
+	// document.xlsx or document.json, per the form's output format).
+	DocautoSendFilled = "filled"
+)
+
+// DocautoSendAction is docauto_send_document's config. URL and Body are
+// {{variable}} templates rendered against the walk's vars, so a request can
+// carry {{task.custom_field.<key>}} — the outside system's own id — and
+// {{automation.run_id}} as an idempotency key, alongside the document's own
+// {{docauto.*}} values.
+type DocautoSendAction struct {
+	// Source is DocautoSendJSON or DocautoSendFilled; empty means json.
+	Source string `json:"source,omitempty"`
+	// DocumentID pins a document; nil sends the newest one on the target task.
+	DocumentID *uuid.UUID `json:"document_id,omitempty"`
+
+	// Method defaults to PUT for a file and POST for JSON.
+	Method string `json:"method,omitempty"`
+	// URL is the endpoint, rendered as a template. Substituted values are
+	// URL-escaped, like call_api's.
+	URL string `json:"url,omitempty"`
+	// Headers are rendered as templates; newlines are stripped so a value
+	// can't split the request into extra headers.
+	Headers map[string]string `json:"headers,omitempty"`
+	// Body is JSON mode's body template. Empty means the document's own JSON
+	// payload (see the worker's docautoSendPayload).
+	Body string `json:"body,omitempty"`
+	// FieldName switches the request to multipart/form-data: the payload is
+	// one part under this name. Empty sends the payload as the raw body.
+	FieldName string `json:"field_name,omitempty"`
+	// FileName names the part (multipart only), defaulting to the document's
+	// own file name in file mode and "document.json" in JSON mode.
+	FileName string `json:"file_name,omitempty"`
 }
 
 // DynamicSources are the tasks a DynamicValue can read from: the walk's own
@@ -980,6 +1093,11 @@ type WalkContext struct {
 	SprintID *uuid.UUID `json:"sprint_id,omitempty"`
 	// EventVars are the {{event.*}} placeholders of the event that started the run.
 	EventVars map[string]string `json:"event_vars,omitempty"`
+	// BlockVars are the placeholders a block published earlier in the walk
+	// (today {{docauto.*}} — see worker.walker.publishDocautoVars). Persisting
+	// them is what keeps a node after a wait/agent pause able to template the
+	// document a preceding block produced.
+	BlockVars map[string]string `json:"block_vars,omitempty"`
 }
 
 // PendingAgentWait is one in-flight "graph walk is paused here" marker,

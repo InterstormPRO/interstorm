@@ -99,6 +99,22 @@ type Service interface {
 	VerifyDocument(ctx context.Context, projectID, documentID, actorID uuid.UUID) (*Document, error)
 
 	GetDocument(ctx context.Context, projectID, documentID uuid.UUID) (*Document, error)
+	// LatestTaskDocument returns the newest document the blocks produced on
+	// the task (ErrDocumentNotFound when there is none). The automation engine
+	// reads it back after a block ran to publish {{docauto.*}} template vars —
+	// see worker.automationDocautoRunner.
+	LatestTaskDocument(ctx context.Context, projectID, taskID uuid.UUID) (*Document, error)
+	// DocumentOutputFile returns the file the fill block produced for a
+	// document — its bytes, the name it was attached under and its content
+	// type — so the send block can put the file itself on the wire. A document
+	// that has not been filled yet is ErrNotFilled.
+	DocumentOutputFile(ctx context.Context, projectID, documentID uuid.UUID) (fileName, contentType string, data []byte, err error)
+	// TaskDocument resolves the document a block works on: the pinned one when
+	// documentID is set, otherwise the newest the blocks produced on the task
+	// (ErrDocumentNotFound when there is none). A pinned document that belongs
+	// to another task is ErrInvalidInput, so a node can never hand on a
+	// document from a task it was not pointed at.
+	TaskDocument(ctx context.Context, projectID, taskID uuid.UUID, documentID *uuid.UUID) (*Document, error)
 	// ApproveDocument marks a document reviewed. A document with blocking
 	// issues may only be approved with a non-empty overrideReason; the
 	// reason is recorded as a warning-level issue so the decision stays

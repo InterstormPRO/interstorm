@@ -2962,7 +2962,8 @@
 				"taskActions": "Tâche",
 				"flowActions": "Flux et intégrations",
 				"sprintActions": "Sprint",
-				"documentActions": "Documents"
+				"documentActions": "Documents",
+				"dataActions": "Données"
 			}
 		},
 		"nodeKind": {
@@ -3007,7 +3008,9 @@
 			"notify": "Envoyer une notification",
 			"docauto_parse_scan": "Analyser un scan dans un formulaire",
 			"docauto_fill_form": "Remplir un document selon le formulaire",
-			"docauto_verify_document": "Vérifier le document rempli"
+			"docauto_verify_document": "Vérifier le document rempli",
+			"docauto_send_document": "Envoyer le document",
+			"drive_folder_files": "Fichiers d'un dossier"
 		},
 		"nodeConfig": {
 			"save": "Enregistrer",
@@ -3104,7 +3107,18 @@
 					"sprint_goal": "Objectif du sprint",
 					"sprint_start_date": "Date de début du sprint",
 					"sprint_end_date": "Date de fin du sprint",
-					"child_count": "Nombre de sous-tâches"
+					"child_count": "Nombre de sous-tâches",
+					"docauto_status": "Statut du document",
+					"docauto_issue_count": "Nombre d'anomalies",
+					"docauto_disagreement_count": "Nombre de divergences"
+				},
+				"docautoStatus": {
+					"parsed": "Analysé",
+					"review_required": "À vérifier",
+					"approved": "Approuvé",
+					"filled": "Rempli",
+					"failed": "Échec",
+					"disputed": "Contesté"
 				},
 				"dateMode": {
 					"fixed": "Date précise",
@@ -3239,7 +3253,62 @@
 					"llm": "Le modèle extrait tous les champs, même ceux qu'un masque aurait résolus."
 				},
 				"docautoFormLoading": "Chargement des formulaires…",
-				"docautoFormMeta": "{{format}} · {{count}} champs"
+				"docautoFormMeta": "{{format}} · {{count}} champs",
+				"docautoSendHint": "Transmet le document à un autre système : le fichier rempli tel quel, ou le document en JSON avec ses valeurs, ses constats et les écarts de la dernière vérification. Une réponse non 2xx fait échouer l'étape.",
+				"docautoSendSourceLabel": "Quoi envoyer",
+				"docautoSendSource": {
+					"json": "Le document en JSON",
+					"filled": "Le fichier rempli"
+				},
+				"docautoSendMethodDefault": "Par défaut (POST pour le JSON, PUT pour un fichier)",
+				"docautoSendFieldLabel": "Champ multipart",
+				"docautoSendFieldHint": "Vide : la charge part dans le corps de la requête. Indiquez un nom de champ pour l'envoyer en multipart/form-data.",
+				"docautoSendFileNameLabel": "Nom du fichier",
+				"docautoSendBodyHint": "JSON uniquement. Vide : la charge propre au document est envoyée (document_id, status, values, issues, disagreements). Un modèle de corps la remplace ; les valeurs {{variable}} sont insérées comme chaînes JSON.",
+				"driveAccessLabel": "Accès",
+				"driveAccessModes": {
+					"public": "Lien public",
+					"connection": "Connexion",
+					"personal": "Mon compte"
+				},
+				"driveAccessHints": {
+					"public": "Le dossier est ouvert à tous par un lien : aucun compte n'est nécessaire, Yandex le sert tel quel.",
+					"connection": "Le dossier est lu avec le compte d'une connexion — celle du projet ou une connexion partagée. Idéal pour une boîte de dépôt que toutes les automatisations doivent voir.",
+					"personal": "Le dossier est lu en tant que membre auquel le bloc est lié, pour un dossier partagé avec une seule personne."
+				},
+				"drivePublicKeyLabel": "Lien du dossier",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Connexion",
+				"driveConnectionPlaceholder": "Choisissez une connexion",
+				"driveConnectionEmpty": "Aucune connexion pour l'instant — un administrateur les ajoute dans « Données ».",
+				"driveAccountLabel": "Compte",
+				"driveAccountPlaceholder": "Choisissez un compte",
+				"driveAccountEmpty": "Vous n'avez encore aucun compte connecté.",
+				"driveAccountManage": "Connecter mon compte",
+				"driveAccountForeign": "Ce bloc lit le dossier avec le compte d'un autre membre. Il se met en pause si cet accès est révoqué.",
+				"driveFolderLabel": "Dossier",
+				"driveFolderRoot": "Racine",
+				"driveFolderSelected": "Sélectionné : {{path}}",
+				"driveBrowseLoading": "Parcours du dossier…",
+				"driveBrowseFailed": "Impossible de lister le dossier. Vérifiez l'accès et réessayez.",
+				"driveBrowseEmpty": "Ce dossier n'a pas de sous-dossiers.",
+				"driveBrowseUp": "Monter",
+				"driveAccessIncomplete": "Renseignez l'accès ci-dessus pour parcourir le dossier.",
+				"driveRecursiveLabel": "Inclure les sous-dossiers",
+				"driveRecursiveHint": "Descend jusqu'à cinq niveaux. Sans cela, seul ce dossier est lu.",
+				"driveExtensionsLabel": "Types de fichier",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Séparés par des virgules, sans points. Vide signifie tous les fichiers.",
+				"driveBackfillLabel": "Traiter les fichiers existants",
+				"driveBackfillHint": "Désactivé, les fichiers déjà présents lors de la première exécution sont marqués comme vus et laissés tels quels : seuls les nouveaux et les modifiés sont joints.",
+				"drivePortionLabel": "Fichiers par exécution",
+				"drivePortionHint": "Combien de fichiers une exécution joint. Le reste suit aux exécutions suivantes, du plus ancien au plus récent.",
+				"driveMaxSizeLabel": "Taille maximale, Mo",
+				"driveMaxSizeHint": "Les fichiers plus gros sont ignorés et comptés dans les statistiques du bloc.",
+				"driveAccountOtherMember": "Compte d'un autre membre",
+				"drivePathHint": "Le bloc lit ce dossier. Les fichiers sont joints à la tâche ; rien n'est écrit sur le disque.",
+				"driveNotConfigured": "Choisissez d'abord l'accès et le dossier.",
+				"driveConnectionSignIn": "connexion requise"
 			},
 			"target": {
 				"label": "S'applique à",

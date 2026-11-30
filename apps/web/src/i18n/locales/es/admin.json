@@ -916,6 +916,51 @@
 			"loading": "Cargando bloques…",
 			"loadError": "No se pudo cargar la lista de bloques.",
 			"saveError": "No se pudo guardar el cambio. Inténtalo de nuevo."
+		},
+		"drive": {
+			"title": "Discos en la nube",
+			"description": "Cuentas de disco con las que las automatizaciones leen carpetas. Un bloque también puede leer una carpeta totalmente pública por su enlace o la cuenta del propio miembro: eso se configura en el bloque y en el área de cuenta, no aquí.",
+			"newConnection": "Nueva conexión de disco",
+			"emptyTitle": "Todavía no hay conexiones de disco",
+			"emptyDescription": "Añada una cuenta de disco para que las automatizaciones lean carpetas: inicie sesión una vez o pegue un token de acceso. Una carpeta totalmente pública no necesita conexión.",
+			"kindOauth": "Con sesión",
+			"kindToken": "Token de acceso",
+			"needsSignIn": "Aún sin conectar: inicie sesión para terminar",
+			"accountUnknown": "Cuenta aún no verificada",
+			"signIn": "Iniciar sesión",
+			"signInFailed": "No se pudo iniciar la sesión. Inténtelo de nuevo.",
+			"oauthNotConfigured": "Esta instalación no tiene una aplicación OAuth configurada, así que no se puede iniciar sesión. Pegue un token de acceso.",
+			"bindingNote": "El bloque «Archivos de una carpeta» elige una de estas conexiones. Quienes leen una carpeta como ellos mismos conectan su propia cuenta en el área de cuenta.",
+			"deleteTitle": "Eliminar conexión de disco",
+			"deleteDescription": "¿Eliminar «{{name}}»? Todos los bloques de automatización que la usan dejarán de leer la carpeta y la credencial guardada se borrará. No se puede deshacer.",
+			"deleteError": "No se pudo eliminar la conexión de disco. Inténtelo de nuevo.",
+			"testOk": "Conectado como {{login}}.",
+			"testFailed": "El disco no respondió: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Paca lee la carpeta con esta cuenta. Nunca se escribe nada en el disco.",
+				"editDescription": "Cambie el nombre o pegue un nuevo token de acceso. Un token vacío conserva el guardado.",
+				"namePlaceholder": "Archivos del proyecto, disco común",
+				"providerLabel": "Disco",
+				"credentialLabel": "Cómo conectar",
+				"credentialKinds": {
+					"oauth": "Iniciar sesión en una cuenta",
+					"token": "Pegar un token de acceso"
+				},
+				"credentialHints": {
+					"oauth": "El navegador abre Yandex una vez; Paca guarda el token de actualización y renueva el acceso sola.",
+					"token": "El token se usa tal cual y deja de funcionar cuando Yandex lo caduca: entonces hay que actualizar la conexión."
+				},
+				"tokenLabel": "Token de acceso",
+				"tokenHint": "Créelo en Yandex ID para una aplicación con permiso de lectura del disco. Se guarda cifrado y no se vuelve a mostrar.",
+				"tokenPlaceholderNew": "Pegue el token",
+				"tokenPlaceholderEdit": "Guardado: déjelo vacío para conservarlo",
+				"invalid": "Revise los campos: el nombre es obligatorio y el token pegado no puede estar vacío.",
+				"accessRevoked": "Yandex rechazó esta credencial. Inicie sesión de nuevo o pegue otro token.",
+				"createAndSignIn": "Crear e iniciar sesión"
+			}
 		}
 	},
 	"serviceAccounts": {

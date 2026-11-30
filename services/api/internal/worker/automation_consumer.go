@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
@@ -22,6 +23,7 @@ import (
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	drivedom "github.com/Paca-AI/api/internal/domain/drive"
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
@@ -135,6 +137,25 @@ type automationDocautoRunner interface {
 	ParseTaskDocument(ctx context.Context, in docautodom.ParseInput) (*docautodom.Document, error)
 	FillTaskDocument(ctx context.Context, in docautodom.FillInput) (*docautodom.Document, error)
 	VerifyTaskDocument(ctx context.Context, in docautodom.VerifyInput) (*docautodom.Document, error)
+	// LatestTaskDocument is read back after a document block ran, so the nodes
+	// that follow can template its values and findings (see publishDocautoVars).
+	LatestTaskDocument(ctx context.Context, projectID, taskID uuid.UUID) (*docautodom.Document, error)
+	// TaskDocument resolves the document the send block hands on: a pinned
+	// one, or the newest the blocks produced on the task.
+	TaskDocument(ctx context.Context, projectID, taskID uuid.UUID, documentID *uuid.UUID) (*docautodom.Document, error)
+	// DocumentOutputFile returns the filled file itself with the name and
+	// content type the form's output format implies, so the send block can put
+	// the file on the wire.
+	DocumentOutputFile(ctx context.Context, projectID, documentID uuid.UUID) (fileName, contentType string, data []byte, err error)
+}
+
+// automationDriveRunner is the cloud-drive feature's run-time surface: one
+// call reads a folder through whichever credential the node was configured
+// with, downloads the files this run owes and attaches them to the task.
+// Without it, a drive_folder_files node fails its run step with "drive access
+// not configured".
+type automationDriveRunner interface {
+	RunFolder(ctx context.Context, in drivedom.FolderRunInput) (*drivedom.FolderRun, error)
 }
 
 // automationPluginRuntime is the minimal plugin-runtime surface the engine
@@ -213,6 +234,7 @@ type AutomationConsumer struct {
 	activityRec    automationActivityRecorder
 	pluginRuntime  automationPluginRuntime
 	docauto        automationDocautoRunner
+	drive          automationDriveRunner
 	memberRepo     automationMemberReader
 	agentMessenger automationAgentMessenger
 	sprintRepo     automationSprintReader
@@ -255,6 +277,13 @@ func (c *AutomationConsumer) WithJevProjectService(svc projectSettingsReader, en
 // node fails its run step rather than panicking.
 func (c *AutomationConsumer) WithDocauto(runner automationDocautoRunner) *AutomationConsumer {
 	c.docauto = runner
+	return c
+}
+
+// WithDrive attaches the drive_folder_files block. Without it, that node
+// fails its run step rather than panicking.
+func (c *AutomationConsumer) WithDrive(runner automationDriveRunner) *AutomationConsumer {
+	c.drive = runner
 	return c
 }
 
@@ -1381,6 +1410,7 @@ func (c *AutomationConsumer) resumeWalkFrom(ctx context.Context, automation *aut
 		task:           task,
 		sprint:         sprint,
 		eventVars:      walkCtx.EventVars,
+		blockVars:      walkCtx.BlockVars,
 		nodesByID:      nodesByID,
 		outgoing:       outgoing,
 		runID:          runID,
@@ -1407,6 +1437,11 @@ type walker struct {
 	// eventVars are the {{event.*}} placeholders of the triggering event (a
 	// plugin or Git event's payload fields); nil for every other trigger.
 	eventVars map[string]string
+	// blockVars are the {{docauto.*}} placeholders a document block published
+	// earlier in this walk (see publishDocautoVars). They are merged into every
+	// later node's template vars and persisted in the walk context, so a run
+	// that paused and resumed still sees them.
+	blockVars map[string]string
 	nodesByID map[uuid.UUID]*automationdom.Node
 	outgoing  map[uuid.UUID][]*automationdom.Edge
 	runID     uuid.UUID
@@ -1418,7 +1453,7 @@ type walker struct {
 // alongside a PendingAgentWait/PendingDelay — see resumeWalkFrom, which
 // reconstructs task/sprint from exactly this on resume.
 func (w *walker) walkContext() automationdom.WalkContext {
-	walkCtx := automationdom.WalkContext{EventVars: w.eventVars}
+	walkCtx := automationdom.WalkContext{EventVars: w.eventVars, BlockVars: w.blockVars}
 	if w.task != nil {
 		walkCtx.TaskID = &w.task.ID
 	}
@@ -1642,16 +1677,26 @@ func matchedHandleForAnswer(cfg automationdom.JevConditionConfig, ans jev.Answer
 	return automationdom.ElseHandle
 }
 
-// evaluateLeaf evaluates leaf against the walk's own bound task or sprint,
-// retargeting first if leaf.Target names something other than "self" — see
-// resolveTargetTasks and ConditionLeaf.EvaluateAgainstTasks. Target-based
-// retargeting only applies to task fields — a sprint-scoped Field always
-// evaluates against resolveSprint's result, exactly like a walk's own bound
-// task/sprint everywhere else in this node type, with no equivalent
-// "evaluate against a different sprint" concept.
+// evaluateLeaf evaluates leaf against the walk's own bound task, sprint, or
+// published document result, retargeting first if leaf.Target names something
+// other than "self" — see resolveTargetTasks and
+// ConditionLeaf.EvaluateAgainstTasks. Target-based retargeting only applies to
+// task fields — a sprint-scoped Field always evaluates against resolveSprint's
+// result, and a document-scoped Field against the run's {{docauto.*}} block
+// variables, exactly like a walk's own bound task/sprint everywhere else in
+// this node type, with no equivalent "evaluate against a different sprint or
+// document" concept.
 func (w *walker) evaluateLeaf(ctx context.Context, leaf *automationdom.ConditionLeaf) (bool, error) {
 	if leaf == nil {
 		return true, nil
+	}
+	// A document-scoped field reads what the document blocks published
+	// earlier in this walk ({{docauto.*}} in w.blockVars, or the task's newest
+	// document when this walk has not produced one yet), so a graph can branch
+	// on the document's outcome. Target is meaningless here — like a
+	// sprint-scoped field, there is no task to retarget.
+	if automationdom.IsDocautoField(leaf.Field) {
+		return leaf.EvaluateDocauto(w.docautoConditionVars(ctx)), nil
 	}
 	if automationdom.IsSprintField(leaf.Field) {
 		sprint, err := w.resolveSprint(ctx)
@@ -1747,9 +1792,17 @@ func (w *walker) resolveSprint(ctx context.Context) (*sprintdom.Sprint, error) {
 // failing the whole node over what's usually just "this task isn't in a
 // sprint").
 func (w *walker) templateVars(ctx context.Context) map[string]string {
-	vars := map[string]string{"automation.name": w.automationName}
+	vars := map[string]string{
+		"automation.name": w.automationName,
+		// The run's own id is the natural idempotency key for an outbound
+		// request: it is stable across a retried step and unique per run.
+		"automation.run_id": w.runID.String(),
+	}
 	for k, v := range w.eventVars {
 		vars["event."+k] = v
+	}
+	for k, v := range w.blockVars {
+		vars[k] = v
 	}
 	if w.task != nil {
 		vars["task.id"] = w.task.ID.String()
@@ -1777,6 +1830,15 @@ func (w *walker) templateVars(ctx context.Context) map[string]string {
 		if w.task.SprintID != nil {
 			vars["task.sprint_id"] = w.task.SprintID.String()
 		}
+		// Custom fields are how a run carries an outside system's own
+		// identifier (a payment id from a registry, a document number) into a
+		// request body or a message, so each of them becomes a placeholder.
+		for key, value := range w.task.CustomFields {
+			if key == "" {
+				continue
+			}
+			vars["task.custom_field."+key] = templateScalar(value)
+		}
 	}
 	if sprint, err := w.resolveSprint(ctx); err == nil && sprint != nil {
 		vars["sprint.id"] = sprint.ID.String()
@@ -1793,6 +1855,175 @@ func (w *walker) templateVars(ctx context.Context) map[string]string {
 		}
 	}
 	return vars
+}
+
+// templateScalar renders one custom-field value as placeholder text. Scalars
+// take their plain form (a whole number does not grow a trailing ".0"), lists
+// and objects are JSON — a template that quotes a JSON value is still valid
+// JSON once rendered.
+func templateScalar(value any) string {
+	switch v := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return v
+	case bool:
+		return strconv.FormatBool(v)
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case float32:
+		return strconv.FormatFloat(float64(v), 'f', -1, 32)
+	case int:
+		return strconv.Itoa(v)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case json.Number:
+		return v.String()
+	default:
+		encoded, err := json.Marshal(v)
+		if err != nil {
+			return fmt.Sprint(v)
+		}
+		return string(encoded)
+	}
+}
+
+// docautoActionTypes are the blocks whose result becomes {{docauto.*}} vars.
+var docautoActionTypes = map[automationdom.ActionType]bool{
+	automationdom.ActionDocautoParseScan:      true,
+	automationdom.ActionDocautoFillForm:       true,
+	automationdom.ActionDocautoVerifyDocument: true,
+}
+
+// publishDocautoVars re-reads the task's newest document after a document
+// block ran and republishes it as {{docauto.*}} placeholders for the nodes that
+// follow. Re-reading (instead of using the block's own return value) keeps one
+// source of truth: a fill or a verify leaves a different document state on the
+// task than the parse that came before it. A task with no document, or a
+// docauto dispatch that is not configured, publishes nothing — the following
+// nodes keep their literal placeholders rather than failing.
+func (w *walker) publishDocautoVars(ctx context.Context) {
+	doc := w.latestTaskDocument(ctx)
+	if doc == nil {
+		return
+	}
+	w.mergeDocautoVars(doc)
+}
+
+// latestTaskDocument reads the task's newest document, or nil when there is
+// none or docauto is not configured for this worker.
+func (w *walker) latestTaskDocument(ctx context.Context) *docautodom.Document {
+	if w.task == nil || w.consumer.docauto == nil {
+		return nil
+	}
+	doc, err := w.consumer.docauto.LatestTaskDocument(ctx, w.projectID, w.task.ID)
+	if err != nil {
+		return nil
+	}
+	return doc
+}
+
+// mergeDocautoVars folds a document's placeholders into the walk's block
+// variables, so every node after this point — templates and conditions alike —
+// reads the same values.
+func (w *walker) mergeDocautoVars(doc *docautodom.Document) {
+	if w.blockVars == nil {
+		w.blockVars = map[string]string{}
+	}
+	for k, v := range docautoTemplateVars(doc) {
+		w.blockVars[k] = v
+	}
+}
+
+// docautoConditionVars returns the values a document-scoped condition reads:
+// what this walk's document blocks published, or — when the walk has not run
+// one yet — the task's newest document, so a document prepared by hand or by an
+// earlier automation still branches correctly. The fallback is merged into the
+// block variables, so templates after the condition see the same document the
+// condition decided on.
+func (w *walker) docautoConditionVars(ctx context.Context) map[string]string {
+	if _, ok := w.blockVars["docauto.status"]; ok {
+		return w.blockVars
+	}
+	if doc := w.latestTaskDocument(ctx); doc != nil {
+		w.mergeDocautoVars(doc)
+	}
+	return w.blockVars
+}
+
+// docautoTemplateVars flattens a document into template placeholders:
+//
+//	docauto.document_id, docauto.status, docauto.issue_count,
+//	docauto.issues          — one "field: message" line per issue, "; "-joined
+//	docauto.disagreement_count, docauto.disagreements — same shape, with the
+//	                          field's label when the check knew one
+//	docauto.field.<key>     — every value the form's fields hold
+//
+// An empty list renders as an empty string, so a template can branch on
+// "{{docauto.issues}}" being blank without a special filter.
+func docautoTemplateVars(doc *docautodom.Document) map[string]string {
+	vars := map[string]string{
+		"docauto.document_id":        doc.ID.String(),
+		"docauto.status":             string(doc.Status),
+		"docauto.issue_count":        strconv.Itoa(len(doc.Issues)),
+		"docauto.issues":             formatDocautoIssues(doc.Issues),
+		"docauto.disagreement_count": strconv.Itoa(len(doc.Disagreements)),
+		"docauto.disagreements":      formatDocautoDisagreements(doc.Disagreements),
+	}
+	if doc.OutputFileID != nil {
+		vars["docauto.output_file_id"] = doc.OutputFileID.String()
+	}
+	if doc.SourceFileID != nil {
+		vars["docauto.source_file_id"] = doc.SourceFileID.String()
+	}
+	for key, value := range doc.Values {
+		if key == "" {
+			continue
+		}
+		vars["docauto.field."+key] = value
+	}
+	return vars
+}
+
+// formatDocautoIssues joins issues into one human-readable line each, so a
+// comment or a notification can say what is wrong without a template loop.
+func formatDocautoIssues(issues []docautodom.Issue) string {
+	lines := make([]string, 0, len(issues))
+	for _, issue := range issues {
+		switch {
+		case issue.Field != "" && issue.Message != "":
+			lines = append(lines, issue.Field+": "+issue.Message)
+		case issue.Message != "":
+			lines = append(lines, issue.Message)
+		default:
+			lines = append(lines, issue.Field+": "+issue.Code)
+		}
+	}
+	return strings.Join(lines, "; ")
+}
+
+// formatDocautoDisagreements is formatDocautoIssues' counterpart for the
+// verification block, naming the field by its human label when it has one.
+func formatDocautoDisagreements(items []docautodom.Disagreement) string {
+	lines := make([]string, 0, len(items))
+	for _, item := range items {
+		name := item.Label
+		switch {
+		case name == "" && item.Field != "":
+			name = item.Field
+		case name == "":
+			name = item.Code
+		}
+		message := item.Message
+		if message == "" {
+			message = item.Code
+		}
+		if item.Value != "" {
+			message += " [" + item.Value + "]"
+		}
+		lines = append(lines, name+": "+message)
+	}
+	return strings.Join(lines, "; ")
 }
 
 // resolveSprintFor is resolveSprint's underlying logic, factored out as a
@@ -2003,6 +2234,12 @@ func (w *walker) walkAction(ctx context.Context, node *automationdom.Node) {
 	}
 	output, _ := json.Marshal(outputMap)
 	w.recordStep(ctx, node.ID, status, input, output, "")
+
+	// A document block's result is the next nodes' input: publish its values
+	// and findings as {{docauto.*}} vars before walking on.
+	if applied && docautoActionTypes[automationdom.ActionType(node.Type)] {
+		w.publishDocautoVars(ctx)
+	}
 
 	// trigger_ai_agent only ever reports applied conversation_id(s) in
 	// detail when it actually started one or more agent conversations (see
@@ -2262,6 +2499,12 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 		automationdom.ActionDocautoVerifyDocument:
 		applied, err := c.applyDocauto(ctx, projectID, task, actionType, cfg.Docauto, automationName)
 		return applied, nil, err
+	case automationdom.ActionDocautoSendDocument:
+		applied, err := c.applyDocautoSend(ctx, projectID, task, actionType, cfg.DocautoSend, automationName, vars)
+		return applied, nil, err
+	case automationdom.ActionDriveFolderFiles:
+		applied, err := c.applyDriveFolder(ctx, projectID, node, task, cfg.Drive, automationName, runID)
+		return applied, nil, err
 	default:
 		applied, err := c.runPluginAction(ctx, projectID, node, task, runID)
 		return applied, nil, err
@@ -2331,6 +2574,263 @@ func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UU
 		"docauto_status":      string(doc.Status),
 	})
 	return true, nil
+}
+
+// docautoSendPayload is the JSON the send block puts on the wire when the node
+// has no body template: the values the form ended up with, the issues the parse
+// found, the last check's disagreements and the status — enough for the
+// receiving system to accept the document, or to record why it was rejected
+// without asking Paca again. Empty lists are encoded as [] rather than null so a
+// receiver can iterate the fields unconditionally.
+type docautoSendPayload struct {
+	DocumentID    string                    `json:"document_id"`
+	TaskID        string                    `json:"task_id,omitempty"`
+	FormVersionID string                    `json:"form_version_id"`
+	Status        string                    `json:"status"`
+	Values        map[string]string         `json:"values"`
+	Issues        []docautodom.Issue        `json:"issues"`
+	Disagreements []docautodom.Disagreement `json:"disagreements"`
+	OutputFileID  string                    `json:"output_file_id,omitempty"`
+	VerifiedAt    *time.Time                `json:"verified_at,omitempty"`
+}
+
+func docautoSendPayloadFor(doc *docautodom.Document) docautoSendPayload {
+	payload := docautoSendPayload{
+		DocumentID:    doc.ID.String(),
+		FormVersionID: doc.FormVersionID.String(),
+		Status:        string(doc.Status),
+		Values:        doc.Values,
+		Issues:        doc.Issues,
+		Disagreements: doc.Disagreements,
+		VerifiedAt:    doc.VerifiedAt,
+	}
+	if doc.TaskID != nil {
+		payload.TaskID = doc.TaskID.String()
+	}
+	if doc.OutputFileID != nil {
+		payload.OutputFileID = doc.OutputFileID.String()
+	}
+	if payload.Values == nil {
+		payload.Values = map[string]string{}
+	}
+	if payload.Issues == nil {
+		payload.Issues = []docautodom.Issue{}
+	}
+	if payload.Disagreements == nil {
+		payload.Disagreements = []docautodom.Disagreement{}
+	}
+	return payload
+}
+
+// jsonStringEscape makes a substituted value safe inside a JSON string literal.
+// A body template is JSON text, so a value carrying a quote, a backslash or a
+// newline must not be able to change the payload's structure.
+func jsonStringEscape(s string) string {
+	encoded, err := json.Marshal(s)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(strings.TrimPrefix(string(encoded), `"`), `"`)
+}
+
+// applyDocautoSend runs the "Отправить документ" block: it resolves the task's
+// document (the pinned one, or the newest the earlier blocks produced) and puts
+// it on the wire — the filled file itself, or the document as JSON. URL, headers
+// and the JSON body template are rendered against the walk's vars, so a request
+// can carry the receiving system's own id from a task custom field
+// ({{task.custom_field.<key>}}) and {{automation.run_id}} as an idempotency key,
+// next to the document's own {{docauto.*}} values. A FileName/FieldName turns
+// the payload into one multipart part instead of the raw body.
+//
+// A non-2xx answer fails the step with the response body, exactly like
+// call_api: a document the receiving system refused must not look delivered.
+func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, actionType automationdom.ActionType, cfg *automationdom.DocautoSendAction, automationName string, vars map[string]string) (bool, error) {
+	if c.docauto == nil {
+		return false, fmt.Errorf("%s: document automation is not configured", actionType)
+	}
+	if task == nil {
+		return false, fmt.Errorf("%s: a task is required to resolve the document to send", actionType)
+	}
+	if cfg == nil || strings.TrimSpace(cfg.URL) == "" {
+		return false, fmt.Errorf("%s: missing url", actionType)
+	}
+	source := cfg.Source
+	if source == "" {
+		source = automationdom.DocautoSendJSON
+	}
+
+	doc, err := c.docauto.TaskDocument(ctx, projectID, task.ID, cfg.DocumentID)
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", actionType, err)
+	}
+
+	var (
+		payload     []byte
+		contentType string
+		partName    string
+	)
+	switch source {
+	case automationdom.DocautoSendFilled:
+		fileName, fileType, data, err := c.docauto.DocumentOutputFile(ctx, projectID, doc.ID)
+		if err != nil {
+			return false, fmt.Errorf("%s: %w", actionType, err)
+		}
+		payload, contentType, partName = data, fileType, fileName
+	case automationdom.DocautoSendJSON:
+		// A body template lets the receiving system get exactly the shape it
+		// parses ("accepted": bool, "problems": [...] out of the values the
+		// document already holds); without one, the document's own payload goes.
+		if strings.TrimSpace(cfg.Body) != "" {
+			payload = []byte(vartemplate.RenderEscaped(cfg.Body, vars, jsonStringEscape))
+		} else if payload, err = json.Marshal(docautoSendPayloadFor(doc)); err != nil {
+			return false, fmt.Errorf("%s: encode document: %w", actionType, err)
+		}
+		contentType, partName = "application/json", "document.json"
+	default:
+		return false, fmt.Errorf("%s: unknown source %q", actionType, source)
+	}
+	if cfg.FileName != "" {
+		partName = cfg.FileName
+	}
+
+	data := payload
+	if cfg.FieldName != "" {
+		var buf bytes.Buffer
+		mw := multipart.NewWriter(&buf)
+		part, err := mw.CreateFormFile(cfg.FieldName, partName)
+		if err != nil {
+			return false, fmt.Errorf("%s: build multipart body: %w", actionType, err)
+		}
+		if _, err := part.Write(payload); err != nil {
+			return false, fmt.Errorf("%s: build multipart body: %w", actionType, err)
+		}
+		if err := mw.Close(); err != nil {
+			return false, fmt.Errorf("%s: build multipart body: %w", actionType, err)
+		}
+		data, contentType = buf.Bytes(), mw.FormDataContentType()
+	}
+
+	method := strings.ToUpper(strings.TrimSpace(cfg.Method))
+	if method == "" {
+		method = http.MethodPost
+		if source == automationdom.DocautoSendFilled {
+			method = http.MethodPut
+		}
+	}
+	reqURL := vartemplate.RenderEscaped(cfg.URL, vars, url.QueryEscape)
+	req, err := http.NewRequestWithContext(ctx, method, reqURL, bytes.NewReader(data))
+	if err != nil {
+		return false, fmt.Errorf("%s: build request: %w", actionType, err)
+	}
+	req.Header.Set("Content-Type", contentType)
+	for k, v := range cfg.Headers {
+		req.Header.Set(k, vartemplate.RenderEscaped(v, vars, vartemplate.StripNewlines))
+	}
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return false, fmt.Errorf("%s: request failed: %w", actionType, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxCallAPIResponseBody+1))
+	respBody := string(raw)
+	if len(raw) > maxCallAPIResponseBody {
+		respBody = respBody[:maxCallAPIResponseBody] + "…(truncated)"
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return false, fmt.Errorf("%s: unexpected status %d: %s", actionType, resp.StatusCode, respBody)
+	}
+
+	c.recordAppliedActivity(ctx, projectID, task.ID, automationName, map[string]any{
+		"docauto_send_source":      source,
+		"docauto_send_document_id": doc.ID.String(),
+		"docauto_send_status_code": resp.StatusCode,
+	})
+	return true, nil
+}
+
+// applyDriveFolder runs the "Файлы из папки" block: the drive service walks
+// the configured folder through the node's own access mode (a public link, a
+// project/workspace connector, or the account of the member the node was
+// bound to), then downloads and attaches up to Portion files to task. The
+// ledger behind the service is what makes a poll idempotent — a file already
+// attached is never attached twice, and a file that disappeared from the
+// provider is closed out instead of retried forever.
+//
+// applied=false with no error is the ordinary "nothing new this time" run:
+// the step is recorded as skipped and the walk continues, so a downstream
+// node still fires on a schedule the folder happened to be quiet on. A pause
+// (a revoked token, a lost binding, a full queue) is different — nothing more
+// can be read until somebody acts — so it fails the step with the reason the
+// node panel shows.
+func (c *AutomationConsumer) applyDriveFolder(ctx context.Context, projectID uuid.UUID, node *automationdom.Node, task *taskdom.Task, cfg *automationdom.DriveAction, automationName string, runID uuid.UUID) (bool, error) {
+	actionType := automationdom.ActionDriveFolderFiles
+	if c.drive == nil {
+		return false, fmt.Errorf("%s: drive access is not configured", actionType)
+	}
+	if cfg == nil {
+		return false, fmt.Errorf("%s: missing folder config", actionType)
+	}
+	if task == nil {
+		return false, fmt.Errorf("%s: a task is required to attach the files to", actionType)
+	}
+
+	run, err := c.drive.RunFolder(ctx, drivedom.FolderRunInput{
+		NodeID:    node.ID,
+		ProjectID: projectID,
+		TaskID:    task.ID,
+		Spec: drivedom.FolderSpec{
+			Access: drivedom.Access{
+				Mode:          drivedom.AccessMode(strings.TrimSpace(cfg.Access.Mode)),
+				PublicKey:     strings.TrimSpace(cfg.Access.PublicKey),
+				ConnectionID:  cfg.Access.ConnectionID,
+				UserAccountID: cfg.Access.UserAccountID,
+			},
+			Path:       cfg.Path,
+			Recursive:  cfg.Recursive,
+			Extensions: cfg.Extensions,
+			MaxBytes:   int64(cfg.MaxFileMB) << 20,
+		},
+		Portion:  cfg.Portion,
+		Backfill: cfg.Backfill,
+		RunID:    runID,
+	})
+	if err != nil {
+		return false, fmt.Errorf("%s: %w", actionType, err)
+	}
+	if run.Paused {
+		return false, fmt.Errorf("%s: the node is paused: %s", actionType, run.PauseReason)
+	}
+	if len(run.Attached) == 0 {
+		if run.Failed > 0 {
+			return false, fmt.Errorf("%s: %d file(s) failed: %s", actionType, run.Failed, strings.Join(run.Errors, "; "))
+		}
+		return false, nil
+	}
+
+	c.recordAppliedActivity(ctx, projectID, task.ID, automationName, map[string]any{
+		"drive_listed":   run.Listed,
+		"drive_attached": len(run.Attached),
+		"drive_failed":   run.Failed,
+		"drive_files":    driveFileNames(run.Attached),
+	})
+	return true, nil
+}
+
+// driveFileNames lists the attached file names for the activity entry, capped
+// so one big run does not bloat the task's activity feed.
+func driveFileNames(files []drivedom.AttachedFile) []string {
+	const max = 20
+	names := make([]string, 0, len(files))
+	for i, f := range files {
+		if i == max {
+			names = append(names, fmt.Sprintf("… ещё %d", len(files)-max))
+			break
+		}
+		names = append(names, f.FileName)
+	}
+	return names
 }
 
 // applyCreateTask creates a child of parent from cfg. The title is rendered

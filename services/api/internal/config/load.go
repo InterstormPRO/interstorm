@@ -340,6 +340,17 @@ func Load() (*Config, error) {
 			MaxBytes:    officePreviewMaxBytes,
 			Concurrency: officePreviewConcurrency,
 		},
+		// The cloud-drive connector works with no configuration at all
+		// (public links, pasted tokens); the OAuth application is what turns
+		// the consent button on.
+		Drive: DriveConfig{
+			APIBaseURL:        env("DRIVE_API_BASE_URL", ""),
+			OAuthClientID:     env("DRIVE_OAUTH_CLIENT_ID", ""),
+			OAuthClientSecret: env("DRIVE_OAUTH_CLIENT_SECRET", ""),
+			OAuthRedirectURL:  env("DRIVE_OAUTH_REDIRECT_URL", ""),
+			OAuthAuthorizeURL: env("DRIVE_OAUTH_AUTHORIZE_URL", ""),
+			OAuthTokenURL:     env("DRIVE_OAUTH_TOKEN_URL", ""),
+		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).

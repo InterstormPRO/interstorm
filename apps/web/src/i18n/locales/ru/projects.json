@@ -2990,7 +2990,8 @@
 				"taskActions": "Задача",
 				"flowActions": "Поток и интеграции",
 				"sprintActions": "Спринт",
-				"documentActions": "Документы"
+				"documentActions": "Документы",
+				"dataActions": "Данные"
 			}
 		},
 		"nodeKind": {
@@ -3035,7 +3036,9 @@
 			"notify": "Отправить уведомление",
 			"docauto_parse_scan": "Разобрать скан в форму",
 			"docauto_fill_form": "Заполнить документ по форме",
-			"docauto_verify_document": "Проверить заполненный документ"
+			"docauto_verify_document": "Проверить заполненный документ",
+			"docauto_send_document": "Отправить документ",
+			"drive_folder_files": "Файлы из папки"
 		},
 		"nodeConfig": {
 			"save": "Сохранить",
@@ -3132,7 +3135,18 @@
 					"sprint_goal": "Цель спринта",
 					"sprint_start_date": "Дата начала спринта",
 					"sprint_end_date": "Дата окончания спринта",
-					"child_count": "Число подзадач"
+					"child_count": "Число подзадач",
+					"docauto_status": "Статус документа",
+					"docauto_issue_count": "Количество замечаний",
+					"docauto_disagreement_count": "Количество расхождений"
+				},
+				"docautoStatus": {
+					"parsed": "Разобран",
+					"review_required": "Требует проверки",
+					"approved": "Утверждён",
+					"filled": "Заполнен",
+					"failed": "Ошибка",
+					"disputed": "Оспорен"
 				},
 				"dateMode": {
 					"fixed": "Конкретная дата",
@@ -3267,7 +3281,62 @@
 					"llm": "Модель разбирает все поля, даже если маска справилась бы сама."
 				},
 				"docautoFormLoading": "Загрузка форм…",
-				"docautoFormMeta": "{{format}} · полей: {{count}}"
+				"docautoFormMeta": "{{format}} · полей: {{count}}",
+				"docautoSendHint": "Передаёт документ во внешнюю систему: сам заполненный файл или документ в виде JSON со значениями, замечаниями и расхождениями последней проверки. Ответ не 2xx считается ошибкой шага.",
+				"docautoSendSourceLabel": "Что отправляем",
+				"docautoSendSource": {
+					"json": "Документ в виде JSON",
+					"filled": "Заполненный файл"
+				},
+				"docautoSendMethodDefault": "По умолчанию (POST для JSON, PUT для файла)",
+				"docautoSendFieldLabel": "Поле multipart",
+				"docautoSendFieldHint": "Пусто — нагрузка уходит телом запроса. Укажите имя поля, чтобы отправить её как multipart/form-data.",
+				"docautoSendFileNameLabel": "Имя файла",
+				"docautoSendBodyHint": "Только для JSON. Пусто — уходит собственная нагрузка документа: document_id, status, values, issues, disagreements. Шаблон тела её заменяет; значения {{переменных}} подставляются как JSON-строки.",
+				"driveAccessLabel": "Доступ",
+				"driveAccessModes": {
+					"public": "Публичная ссылка",
+					"connection": "Подключение",
+					"personal": "Мой аккаунт"
+				},
+				"driveAccessHints": {
+					"public": "Папка открыта всем по ссылке, поэтому аккаунт не нужен: Яндекс отдаёт её как есть.",
+					"connection": "Папка читается от имени аккаунта подключения — проектного или общего. Подходит для входящей папки, которую должны видеть все автоматизации.",
+					"personal": "Папка читается от имени участника, к которому привязан блок, — если она открыта одному человеку, а не всем."
+				},
+				"drivePublicKeyLabel": "Ссылка на папку",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Подключение",
+				"driveConnectionPlaceholder": "Выберите подключение",
+				"driveConnectionEmpty": "Подключений пока нет — их добавляет администратор в разделе «Данные».",
+				"driveAccountLabel": "Аккаунт",
+				"driveAccountPlaceholder": "Выберите аккаунт",
+				"driveAccountEmpty": "У вас ещё нет подключённого аккаунта.",
+				"driveAccountManage": "Подключить свой аккаунт",
+				"driveAccountForeign": "Блок читает папку от имени аккаунта другого участника. Если доступ отзовут, он приостановится.",
+				"driveFolderLabel": "Папка",
+				"driveFolderRoot": "Корень",
+				"driveFolderSelected": "Выбрано: {{path}}",
+				"driveBrowseLoading": "Смотрим папку…",
+				"driveBrowseFailed": "Не удалось прочитать папку. Проверьте доступ и попробуйте ещё раз.",
+				"driveBrowseEmpty": "В этой папке нет подпапок.",
+				"driveBrowseUp": "Вверх",
+				"driveAccessIncomplete": "Заполните доступ выше, чтобы выбрать папку.",
+				"driveRecursiveLabel": "Включая подпапки",
+				"driveRecursiveHint": "Просматривает до пяти уровней вглубь. Без этого читается только эта папка.",
+				"driveExtensionsLabel": "Типы файлов",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Через запятую, без точек. Пусто — любые файлы.",
+				"driveBackfillLabel": "Обработать уже лежащие файлы",
+				"driveBackfillHint": "Если выключено, файлы, которые уже были в папке при первом запуске блока, помечаются как учтённые и не трогаются — прикладываются только новые и изменённые.",
+				"drivePortionLabel": "Файлов за запуск",
+				"drivePortionHint": "Сколько файлов прикладывается за один запуск. Остальные — в следующих, начиная с самых старых.",
+				"driveMaxSizeLabel": "Предел размера файла, МБ",
+				"driveMaxSizeHint": "Файлы крупнее пропускаются и учитываются в статистике блока.",
+				"driveAccountOtherMember": "Аккаунт другого участника",
+				"drivePathHint": "Блок читает эту папку. Файлы прикладываются к задаче, на диск ничего не записывается.",
+				"driveNotConfigured": "Сначала выберите доступ и папку.",
+				"driveConnectionSignIn": "нужно войти"
 			},
 			"target": {
 				"label": "Применяется к",

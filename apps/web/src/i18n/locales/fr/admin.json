@@ -919,6 +919,51 @@
 			"loading": "Chargement des blocs…",
 			"loadError": "Impossible de charger la liste des blocs.",
 			"saveError": "Impossible d'enregistrer la modification. Réessayez."
+		},
+		"drive": {
+			"title": "Disques cloud",
+			"description": "Comptes de disque avec lesquels les automatisations lisent des dossiers. Un bloc peut aussi lire un dossier entièrement public via son lien, ou le compte du membre : cela se règle sur le bloc et dans l'espace compte, pas ici.",
+			"newConnection": "Nouvelle connexion disque",
+			"emptyTitle": "Aucune connexion disque",
+			"emptyDescription": "Ajoutez un compte de disque pour que les automatisations lisent des dossiers : connectez-vous une fois ou collez un jeton d'accès. Un dossier entièrement public n'a besoin d'aucune connexion.",
+			"kindOauth": "Connecté",
+			"kindToken": "Jeton d'accès",
+			"needsSignIn": "Pas encore connecté — connectez-vous pour terminer",
+			"accountUnknown": "Compte pas encore vérifié",
+			"signIn": "Se connecter",
+			"signInFailed": "Impossible de démarrer la connexion. Réessayez.",
+			"oauthNotConfigured": "Cette installation n'a pas d'application OAuth configurée : la connexion est indisponible. Collez plutôt un jeton d'accès.",
+			"bindingNote": "Le bloc « Fichiers d'un dossier » choisit l'une de ces connexions. Les membres qui lisent un dossier en leur nom connectent leur propre compte dans l'espace compte.",
+			"deleteTitle": "Supprimer la connexion disque",
+			"deleteDescription": "Supprimer « {{name}} » ? Tous les blocs d'automatisation qui l'utilisent cesseront de lire le dossier et l'identifiant stocké sera effacé. Irréversible.",
+			"deleteError": "Impossible de supprimer la connexion disque. Réessayez.",
+			"testOk": "Connecté en tant que {{login}}.",
+			"testFailed": "Le disque n'a pas répondu : {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Paca lit le dossier avec ce compte. Rien n'est jamais écrit sur le disque.",
+				"editDescription": "Changez le nom ou collez un nouveau jeton d'accès. Un jeton vide conserve celui qui est stocké.",
+				"namePlaceholder": "Fichiers du projet, disque commun",
+				"providerLabel": "Disque",
+				"credentialLabel": "Mode de connexion",
+				"credentialKinds": {
+					"oauth": "Se connecter à un compte",
+					"token": "Coller un jeton d'accès"
+				},
+				"credentialHints": {
+					"oauth": "Le navigateur ouvre Yandex une fois ; Paca conserve le jeton de rafraîchissement et renouvelle l'accès elle-même.",
+					"token": "Le jeton est utilisé tel quel et cesse de fonctionner quand Yandex l'expire : la connexion doit alors être mise à jour."
+				},
+				"tokenLabel": "Jeton d'accès",
+				"tokenHint": "Créez-le dans Yandex ID pour une application autorisée à lire le disque. Il est stocké chiffré et n'est plus jamais affiché.",
+				"tokenPlaceholderNew": "Collez le jeton",
+				"tokenPlaceholderEdit": "Stocké — laissez vide pour le conserver",
+				"invalid": "Vérifiez les champs : le nom est obligatoire et le jeton collé ne peut pas être vide.",
+				"accessRevoked": "Yandex a refusé cet identifiant. Reconnectez-vous ou collez un nouveau jeton.",
+				"createAndSignIn": "Créer et se connecter"
+			}
 		}
 	},
 	"serviceAccounts": {

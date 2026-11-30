@@ -123,7 +123,8 @@
 		"profile": "Profile",
 		"security": "Security",
 		"apiKeys": "API keys",
-		"preferences": "Notifications"
+		"preferences": "Notifications",
+		"drive": "Drives"
 	},
 	"preferences": {
 		"title": "Notifications",
@@ -207,6 +208,48 @@
 				"invalid": "The passkey couldn't be verified. Please try again.",
 				"generic": "Something went wrong. Please try again."
 			}
+		}
+	},
+	"drive": {
+		"title": "Cloud drives",
+		"subtitle": "Your own disk accounts. An automation block bound to your account reads a folder as you, and only you can see or revoke that access.",
+		"loading": "Loading accounts…",
+		"loadFailed": "Accounts could not be loaded. Please try again.",
+		"emptyTitle": "No accounts connected",
+		"emptyDescription": "Connect a disk account to let an automation read a folder through it. A folder shared with you personally is read as you, not as some shared account.",
+		"accountUnknown": "Account not verified yet",
+		"kindOauth": "Signed in",
+		"kindToken": "Access token",
+		"delete": "Disconnect account",
+		"connectTitle": "Connect an account",
+		"connectHint": "The name is for you: automations show it when they list your accounts.",
+		"nameLabel": "Name",
+		"namePlaceholder": "My Yandex Disk",
+		"signIn": "Sign in to Yandex",
+		"tokenLabel": "Access token",
+		"tokenPlaceholder": "Paste the token",
+		"tokenHint": "Created in Yandex ID for an application with the disk read permission. It is stored encrypted and stops working when Yandex expires it.",
+		"connectToken": "Connect with token",
+		"connecting": "Connecting…",
+		"privacyNote": "The credential belongs to you alone: no administrator and no other member can see or use it. If you revoke it, the automation blocks bound to your account pause instead of reading somebody else's folder.",
+		"oauthNotConfigured": "This build has no OAuth application configured, so signing in is unavailable. Paste an access token instead.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Connecting the disk…",
+			"workingHint": "Yandex confirmed the access; the token is being stored now.",
+			"doneTitle": "The disk is connected",
+			"doneHint": "Automations can now read folders through this account.",
+			"failedTitle": "Could not connect the disk",
+			"failedHint": "The consent link expired, was cancelled, or the answer did not verify. Start again from where you came from.",
+			"back": "Go back"
+		},
+		"errors": {
+			"tokenRefused": "The disk refused this token. Check that it is valid and grants disk read access.",
+			"tokenRequired": "Paste an access token to connect the account.",
+			"deleteFailed": "Could not disconnect the account. Please try again.",
+			"generic": "Something went wrong. Please try again."
 		}
 	}
 }

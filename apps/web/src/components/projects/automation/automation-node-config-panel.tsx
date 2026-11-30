@@ -6,9 +6,12 @@ import {
 } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
+	ArrowUp,
 	ChevronDown,
+	ChevronRight,
 	Copy,
 	ExternalLink,
+	FolderOpen,
 	Plus,
 	Search,
 	Trash2,
@@ -54,6 +57,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useTaskPickerSearch } from "@/hooks/use-task-picker-search";
 import { useAgentDirectory } from "@/lib/agent-directory";
+import { currentUserQueryOptions } from "@/lib/auth-api";
 import {
 	ACTION_TYPES,
 	type ActionConfig,
@@ -69,8 +73,10 @@ import {
 	type ConditionOperator,
 	DEFAULT_JEV_CONFIDENCE_THRESHOLD,
 	DEFAULT_JEV_NOUL_THRESHOLD,
+	DOCAUTO_SEND_SOURCES,
 	DOCAUTO_STRATEGIES,
 	type DocautoExtractionStrategy,
+	type DocautoSendSource,
 	DYNAMIC_FIELD_SOURCES,
 	type DynamicValue,
 	generateWebhookToken,
@@ -94,6 +100,18 @@ import {
 } from "@/lib/automation-api";
 import { copyToClipboard } from "@/lib/clipboard";
 import { type DocautoForm, docautoFormsQueryOptions } from "@/lib/docauto-api";
+import {
+	DRIVE_EXTENSIONS_MAX,
+	DRIVE_MAX_FILE_MB_DEFAULT,
+	DRIVE_MAX_FILE_MB_LIMIT,
+	DRIVE_PORTION_DEFAULT,
+	DRIVE_PORTION_MAX,
+	type DriveAccessMode,
+	type DriveAccessQuery,
+	driveAccountsQueryOptions,
+	driveBrowseQueryOptions,
+	driveConnectionsQueryOptions,
+} from "@/lib/drive-api";
 import {
 	type Task,
 	taskQueryOptions,
@@ -163,7 +181,8 @@ function fromDateInputValue(value: string): string {
 // (what a task is), then status/type/assignee (classification & ownership),
 // importance/story_points (planning), tags, reporter, sprint/epic
 // (organization), the two dates, and custom_field last since it's the
-// generic catch-all that needs a second field_key picker.
+// generic catch-all that needs a second field_key picker. The run-scoped
+// groups follow: the sprint fields, then the document fields.
 const CONDITION_FIELDS: ConditionField[] = [
 	"title",
 	"status_id",
@@ -184,6 +203,9 @@ const CONDITION_FIELDS: ConditionField[] = [
 	"sprint_goal",
 	"sprint_start_date",
 	"sprint_end_date",
+	"docauto_status",
+	"docauto_issue_count",
+	"docauto_disagreement_count",
 ];
 
 // SPRINT_CONDITION_FIELDS evaluate against the walk's current sprint (set
@@ -196,6 +218,27 @@ const SPRINT_CONDITION_FIELDS: ConditionField[] = [
 	"sprint_start_date",
 	"sprint_end_date",
 ];
+
+// DOCAUTO_CONDITION_FIELDS evaluate against the document the run's blocks
+// produced (the published docauto.* values) rather than the task — mirrors
+// IsDocautoField in domain/automation/condition.go. This is the branch behind
+// "the document is clean → send it on / it has problems → tag someone".
+const DOCAUTO_CONDITION_FIELDS: ConditionField[] = [
+	"docauto_status",
+	"docauto_issue_count",
+	"docauto_disagreement_count",
+];
+
+// The document statuses a docauto condition can compare against — the
+// values of docauto's DocumentStatus.
+const DOCAUTO_STATUSES = [
+	"parsed",
+	"review_required",
+	"approved",
+	"filled",
+	"failed",
+	"disputed",
+] as const;
 
 // Mirrors validOperatorsByField in domain/automation/condition.go exactly —
 // keep the two in sync.
@@ -254,6 +297,23 @@ const OPERATORS_BY_FIELD: Record<ConditionField, ConditionOperator[]> = {
 		"is_not_empty",
 	],
 	sprint_end_date: [
+		"equals",
+		"not_equals",
+		"greater_than",
+		"less_than",
+		"is_empty",
+		"is_not_empty",
+	],
+	docauto_status: ["equals", "not_equals", "is_empty", "is_not_empty"],
+	docauto_issue_count: [
+		"equals",
+		"not_equals",
+		"greater_than",
+		"less_than",
+		"is_empty",
+		"is_not_empty",
+	],
+	docauto_disagreement_count: [
 		"equals",
 		"not_equals",
 		"greater_than",
@@ -1799,6 +1859,11 @@ const SINGLE_TASK_TARGET_KINDS: TaskTargetKind[] = ["self", "parent", "other"];
 // sentinel maps to "form_id omitted" on save.
 const ANY_DOCAUTO_FORM = "__any__";
 
+// DOCAUTO_SEND_METHOD_DEFAULT is the same idea for the send block's method:
+// an empty method on the node lets the worker pick POST for JSON and PUT for
+// a file, so the picker offers that as an option of its own.
+const DOCAUTO_SEND_METHOD_DEFAULT = "__default__";
+
 // TaskTargetSelector is the shared "applies to" picker for both a
 // condition leaf and an action — every action except call_api, and every
 // condition leaf, can retarget itself onto a task other than the walk's
@@ -2324,10 +2389,40 @@ function ConditionConfigForm({
 										</SelectItem>
 									</SelectContent>
 								</Select>
-							) : field === "story_points" || field === "child_count" ? (
+							) : field === "docauto_status" ? (
+								<Select
+									value={(leaf?.value as string) ?? ""}
+									onValueChange={(v) => updateLeaf(i, { value: v ?? "" })}
+									disabled={!canEdit}
+								>
+									<SelectTrigger className="h-7 w-full text-xs">
+										<SelectValue
+											placeholder={t("automation.nodeConfig.condition.value")}
+										>
+											{leaf?.value
+												? t(
+														`automation.nodeConfig.condition.docautoStatus.${leaf.value as (typeof DOCAUTO_STATUSES)[number]}`,
+													)
+												: undefined}
+										</SelectValue>
+									</SelectTrigger>
+									<SelectContent>
+										{DOCAUTO_STATUSES.map((status) => (
+											<SelectItem key={status} value={status}>
+												{t(
+													`automation.nodeConfig.condition.docautoStatus.${status}`,
+												)}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+							) : field === "story_points" ||
+								field === "child_count" ||
+								field === "docauto_issue_count" ||
+								field === "docauto_disagreement_count" ? (
 								<Input
 									type="number"
-									min={field === "child_count" ? 0 : undefined}
+									min={field === "story_points" ? undefined : 0}
 									value={(leaf?.value as string | number | undefined) ?? ""}
 									onChange={(e) =>
 										updateLeaf(i, {
@@ -2373,31 +2468,34 @@ function ConditionConfigForm({
 									className="h-7 text-xs"
 								/>
 							))}
-						{/* A sprint-scoped field (see SPRINT_CONDITION_FIELDS) always
-						 * evaluates against the walk's own sprint — Target has no
-						 * effect on it server-side, so the picker is hidden rather
-						 * than shown non-functional. */}
-						{!SPRINT_CONDITION_FIELDS.includes(field) && (
-							<div className="space-y-1">
-								<Label className="text-[10px] text-muted-foreground">
-									{t("automation.nodeConfig.target.label")}
-								</Label>
-								<TaskTargetSelector
-									projectId={projectId}
-									target={leaf?.target}
-									onChange={(target) => updateLeaf(i, { target })}
-									canEdit={canEdit}
-								/>
-								{leaf?.target &&
-									MULTI_VALUED_TARGET_KINDS.includes(leaf.target.kind) && (
-										<MatchModeSelector
-											value={leaf?.match_mode}
-											onChange={(mode) => updateLeaf(i, { match_mode: mode })}
-											canEdit={canEdit}
-										/>
-									)}
-							</div>
-						)}
+						{/* A run-scoped field — a sprint-scoped one (see
+						 * SPRINT_CONDITION_FIELDS) or a document-scoped one (see
+						 * DOCAUTO_CONDITION_FIELDS) — always evaluates against the
+						 * walk's own sprint/document; Target has no effect on it
+						 * server-side, so the picker is hidden rather than shown
+						 * non-functional. */}
+						{!SPRINT_CONDITION_FIELDS.includes(field) &&
+							!DOCAUTO_CONDITION_FIELDS.includes(field) && (
+								<div className="space-y-1">
+									<Label className="text-[10px] text-muted-foreground">
+										{t("automation.nodeConfig.target.label")}
+									</Label>
+									<TaskTargetSelector
+										projectId={projectId}
+										target={leaf?.target}
+										onChange={(target) => updateLeaf(i, { target })}
+										canEdit={canEdit}
+									/>
+									{leaf?.target &&
+										MULTI_VALUED_TARGET_KINDS.includes(leaf.target.kind) && (
+											<MatchModeSelector
+												value={leaf?.match_mode}
+												onChange={(mode) => updateLeaf(i, { match_mode: mode })}
+												canEdit={canEdit}
+											/>
+										)}
+								</div>
+							)}
 					</div>
 				);
 			})}
@@ -2798,6 +2896,33 @@ function ActionConfigForm({
 	// model for the rest (auto, the default), never the model, or always it.
 	const [docautoStrategy, setDocautoStrategy] =
 		useState<DocautoExtractionStrategy>(config.docauto?.strategy ?? "auto");
+	// docauto_send_document: what goes on the wire and where. The method stays
+	// empty until the user picks one, so the panel can show the block's own
+	// default (POST for JSON, PUT for a file) rather than pretending to know.
+	const [sendSource, setSendSource] = useState<DocautoSendSource>(
+		config.docauto_send?.source ?? "json",
+	);
+	const [sendMethod, setSendMethod] = useState(
+		config.docauto_send?.method ?? "",
+	);
+	const [sendUrl, setSendUrl] = useState(config.docauto_send?.url ?? "");
+	const [sendHeaderRows, setSendHeaderRows] = useState<
+		{ key: string; value: string }[]
+	>(
+		config.docauto_send?.headers
+			? Object.entries(config.docauto_send.headers).map(([key, value]) => ({
+					key,
+					value,
+				}))
+			: [],
+	);
+	const [sendBody, setSendBody] = useState(config.docauto_send?.body ?? "");
+	const [sendFieldName, setSendFieldName] = useState(
+		config.docauto_send?.field_name ?? "",
+	);
+	const [sendFileName, setSendFileName] = useState(
+		config.docauto_send?.file_name ?? "",
+	);
 	const docautoForms = useQuery({
 		...docautoFormsQueryOptions(projectId),
 		enabled:
@@ -2805,6 +2930,96 @@ function ActionConfigForm({
 			type === "docauto_fill_form" ||
 			type === "docauto_verify_document",
 	});
+
+	// drive_folder_files: which folder, read with whose eyes. The folder is
+	// picked by browsing the very access the block will save, so a folder a
+	// person can see here is a folder the run can read. The trail holds the
+	// folders walked down to the selection (root first) rather than computing
+	// a parent: a share link and a disk path disagree about what that is.
+	const driveCfg = config.drive;
+	const [driveMode, setDriveMode] = useState<DriveAccessMode>(
+		driveCfg?.access.mode ?? "public",
+	);
+	const [drivePublicKey, setDrivePublicKey] = useState(
+		driveCfg?.access.public_key ?? "",
+	);
+	const [driveConnectionId, setDriveConnectionId] = useState(
+		driveCfg?.access.connection_id ?? "",
+	);
+	const [driveAccountId, setDriveAccountId] = useState(
+		driveCfg?.access.user_account_id ?? "",
+	);
+	// The member a personal block is bound to. Kept as it is even when somebody
+	// else opens the panel, so saving from another account cannot quietly move
+	// the block onto that person's drive.
+	const [driveOwnerId, setDriveOwnerId] = useState(
+		driveCfg?.access.owner_user_id ?? "",
+	);
+	const [driveTrail, setDriveTrail] = useState<string[]>(
+		driveCfg?.path ? [driveCfg.path] : [],
+	);
+	const [driveRecursive, setDriveRecursive] = useState(
+		driveCfg?.recursive ?? false,
+	);
+	const [driveExtensions, setDriveExtensions] = useState(
+		(driveCfg?.extensions ?? []).join(", "),
+	);
+	const [driveBackfill, setDriveBackfill] = useState(
+		driveCfg?.backfill ?? false,
+	);
+	const [drivePortion, setDrivePortion] = useState(
+		String(driveCfg?.portion || DRIVE_PORTION_DEFAULT),
+	);
+	const [driveMaxFileMB, setDriveMaxFileMB] = useState(
+		String(driveCfg?.max_file_mb || DRIVE_MAX_FILE_MB_DEFAULT),
+	);
+	const isDriveBlock = type === "drive_folder_files";
+	const driveConnections = useQuery({
+		...driveConnectionsQueryOptions(projectId),
+		enabled: isDriveBlock,
+	});
+	const driveAccounts = useQuery({
+		...driveAccountsQueryOptions(),
+		enabled: isDriveBlock,
+	});
+	const currentUser = useQuery({
+		...currentUserQueryOptions,
+		enabled: isDriveBlock,
+	});
+	const drivePath = driveTrail[driveTrail.length - 1] ?? "";
+	// A personal block belongs to the member it was bound to. The API refuses to
+	// list another member's account, so the picker says whose access this is and
+	// leaves the folder alone instead of offering somebody else's.
+	const driveMine = !driveOwnerId || driveOwnerId === currentUser.data?.id;
+	const driveAccess: DriveAccessQuery =
+		driveMode === "public"
+			? { mode: "public", public_key: drivePublicKey.trim() }
+			: driveMode === "connection"
+				? { mode: "connection", connection_id: driveConnectionId }
+				: { mode: "personal", account_id: driveAccountId };
+	const driveAccessReady =
+		driveMode === "public"
+			? drivePublicKey.trim() !== ""
+			: driveMode === "connection"
+				? driveConnectionId !== ""
+				: driveAccountId !== "";
+	// A block bound to another member still saves — whoever edits the file
+	// types or the limits should not be blocked by the folder being somebody
+	// else's — but it cannot be browsed: the API only lists one's own accounts.
+	const driveBrowsable =
+		driveAccessReady && (driveMode !== "personal" || driveMine);
+	const driveListing = useQuery({
+		...driveBrowseQueryOptions(
+			driveAccess,
+			drivePath,
+			projectId,
+			isDriveBlock && driveBrowsable,
+		),
+	});
+
+	function clearDriveFolder() {
+		setDriveTrail([]);
+	}
 
 	// update_task's fields, each independently enabled — an unset field is
 	// left untouched on the task; only enabled fields are sent.
@@ -3480,6 +3695,231 @@ function ActionConfigForm({
 		);
 	}
 
+	if (type === "docauto_send_document") {
+		const sendHeadersObject = () => {
+			const obj: Record<string, string> = {};
+			for (const row of sendHeaderRows) {
+				if (row.key.trim()) obj[row.key.trim()] = row.value;
+			}
+			return obj;
+		};
+		return (
+			<div className="space-y-3">
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.action.docautoSendHint")}
+				</p>
+				<div className="space-y-1.5">
+					<Label>
+						{t("automation.nodeConfig.action.docautoSendSourceLabel")}
+					</Label>
+					<Select
+						value={sendSource}
+						onValueChange={(v) => v && setSendSource(v as DocautoSendSource)}
+						disabled={!canEdit}
+					>
+						<SelectTrigger className="w-full">
+							<SelectValue>
+								{t(
+									`automation.nodeConfig.action.docautoSendSource.${sendSource}`,
+								)}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{DOCAUTO_SEND_SOURCES.map((source) => (
+								<SelectItem key={source} value={source}>
+									{t(
+										`automation.nodeConfig.action.docautoSendSource.${source}`,
+									)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</div>
+				<div className="grid grid-cols-[6rem_1fr] gap-1.5">
+					<div className="space-y-1.5">
+						<Label>{t("automation.nodeConfig.action.methodLabel")}</Label>
+						<Select
+							value={sendMethod || DOCAUTO_SEND_METHOD_DEFAULT}
+							onValueChange={(v) =>
+								setSendMethod(
+									v === DOCAUTO_SEND_METHOD_DEFAULT ? "" : (v ?? ""),
+								)
+							}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="w-full">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={DOCAUTO_SEND_METHOD_DEFAULT}>
+									{t("automation.nodeConfig.action.docautoSendMethodDefault")}
+								</SelectItem>
+								{["POST", "PUT", "PATCH"].map((m) => (
+									<SelectItem key={m} value={m}>
+										{m}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					</div>
+					<div className="space-y-1.5">
+						<Label>{t("automation.nodeConfig.action.urlLabel")}</Label>
+						<Input
+							value={sendUrl}
+							onChange={(e) => setSendUrl(e.target.value)}
+							placeholder={t("automation.nodeConfig.action.urlPlaceholder")}
+							disabled={!canEdit}
+						/>
+					</div>
+				</div>
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.action.variablesHint")}
+				</p>
+				<div className="space-y-1.5">
+					<Label>{t("automation.nodeConfig.action.headersLabel")}</Label>
+					{sendHeaderRows.map((row, i) => (
+						<div
+							// biome-ignore lint/suspicious/noArrayIndexKey: header rows aren't stable input keys until saved
+							key={i}
+							className="flex items-center gap-1.5"
+						>
+							<Input
+								value={row.key}
+								onChange={(e) =>
+									setSendHeaderRows((prev) =>
+										prev.map((r, idx) =>
+											idx === i ? { ...r, key: e.target.value } : r,
+										),
+									)
+								}
+								placeholder={t(
+									"automation.nodeConfig.action.headerKeyPlaceholder",
+								)}
+								disabled={!canEdit}
+								className="h-7 text-xs"
+							/>
+							<Input
+								value={row.value}
+								onChange={(e) =>
+									setSendHeaderRows((prev) =>
+										prev.map((r, idx) =>
+											idx === i ? { ...r, value: e.target.value } : r,
+										),
+									)
+								}
+								placeholder={t(
+									"automation.nodeConfig.action.headerValuePlaceholder",
+								)}
+								disabled={!canEdit}
+								className="h-7 text-xs"
+							/>
+							{canEdit && (
+								<button
+									type="button"
+									onClick={() =>
+										setSendHeaderRows((prev) =>
+											prev.filter((_, idx) => idx !== i),
+										)
+									}
+									className="shrink-0 text-muted-foreground hover:text-destructive"
+								>
+									<Trash2 className="size-3.5" />
+								</button>
+							)}
+						</div>
+					))}
+					{canEdit && (
+						<Button
+							variant="outline"
+							size="sm"
+							className="w-full gap-1.5"
+							onClick={() =>
+								setSendHeaderRows((prev) => [...prev, { key: "", value: "" }])
+							}
+						>
+							<Plus className="size-3.5" />
+							{t("automation.nodeConfig.action.addHeader")}
+						</Button>
+					)}
+				</div>
+				{sendSource === "json" ? (
+					<div className="space-y-1.5">
+						<Label>{t("automation.nodeConfig.action.bodyLabel")}</Label>
+						<Textarea
+							value={sendBody}
+							onChange={(e) => setSendBody(e.target.value)}
+							rows={4}
+							className="font-mono text-xs"
+							disabled={!canEdit}
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.docautoSendBodyHint")}
+						</p>
+					</div>
+				) : null}
+				<div className="grid grid-cols-2 gap-1.5">
+					<div className="space-y-1.5">
+						<Label>
+							{t("automation.nodeConfig.action.docautoSendFieldLabel")}
+						</Label>
+						<Input
+							value={sendFieldName}
+							onChange={(e) => setSendFieldName(e.target.value)}
+							placeholder="file"
+							disabled={!canEdit}
+							className="h-7 text-xs"
+						/>
+					</div>
+					<div className="space-y-1.5">
+						<Label>
+							{t("automation.nodeConfig.action.docautoSendFileNameLabel")}
+						</Label>
+						<Input
+							value={sendFileName}
+							onChange={(e) => setSendFileName(e.target.value)}
+							disabled={!canEdit || !sendFieldName.trim()}
+							className="h-7 text-xs"
+						/>
+					</div>
+				</div>
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.action.docautoSendFieldHint")}
+				</p>
+				<ActionTargetField
+					projectId={projectId}
+					target={target}
+					onChange={setTarget}
+					canEdit={canEdit}
+				/>
+				{canEdit && (
+					<SaveButton
+						saving={saving}
+						disabled={!sendUrl.trim()}
+						onClick={() =>
+							onSave({
+								target,
+								docauto_send: {
+									source: sendSource,
+									method: sendMethod || undefined,
+									url: sendUrl.trim(),
+									headers: sendHeadersObject(),
+									body: sendBody,
+									field_name: sendFieldName.trim() || undefined,
+									file_name: sendFieldName.trim()
+										? sendFileName.trim() || undefined
+										: undefined,
+									...(config.docauto_send?.document_id
+										? { document_id: config.docauto_send.document_id }
+										: {}),
+								},
+							})
+						}
+					/>
+				)}
+			</div>
+		);
+	}
+
 	if (type === "call_api") {
 		const headersObject = () => {
 			const obj: Record<string, string> = {};
@@ -3608,6 +4048,392 @@ function ActionConfigForm({
 								url: url.trim(),
 								headers: headersObject(),
 								body,
+							})
+						}
+					/>
+				)}
+			</div>
+		);
+	}
+
+	if (type === "drive_folder_files") {
+		const folders = (driveListing.data ?? []).filter((entry) => entry.is_dir);
+		const connectionItems = driveConnections.data ?? [];
+		const myAccounts = (driveAccounts.data ?? []).filter(
+			(account) => account.has_credential || account.id === driveAccountId,
+		);
+		// Clamped here rather than on save, so the number the form shows is the
+		// number the block stores.
+		const portion = Math.min(
+			DRIVE_PORTION_MAX,
+			Math.max(1, Number.parseInt(drivePortion, 10) || DRIVE_PORTION_DEFAULT),
+		);
+		const maxFileMB = Math.min(
+			DRIVE_MAX_FILE_MB_LIMIT,
+			Math.max(
+				1,
+				Number.parseInt(driveMaxFileMB, 10) || DRIVE_MAX_FILE_MB_DEFAULT,
+			),
+		);
+		const extensions = driveExtensions
+			.split(",")
+			.map((part) => part.trim().replace(/^\./, "").toLowerCase())
+			.filter(Boolean)
+			.slice(0, DRIVE_EXTENSIONS_MAX);
+		const rootLabel = t("automation.nodeConfig.action.driveFolderRoot");
+		const accessModes: DriveAccessMode[] = ["public", "connection", "personal"];
+		return (
+			<div className="space-y-3">
+				<div className="space-y-1.5">
+					<Label>{t("automation.nodeConfig.action.driveAccessLabel")}</Label>
+					<Select
+						value={driveMode}
+						onValueChange={(v) => {
+							if (!v) return;
+							setDriveMode(v as DriveAccessMode);
+							// The folder lives inside one access, so a new access starts
+							// again at its root rather than keeping a path that may not
+							// exist there.
+							clearDriveFolder();
+						}}
+						disabled={!canEdit}
+					>
+						<SelectTrigger className="h-8 w-full text-xs">
+							<SelectValue>
+								{t(
+									`automation.nodeConfig.action.driveAccessModes.${driveMode}`,
+								)}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							{accessModes.map((mode) => (
+								<SelectItem key={mode} value={mode}>
+									{t(`automation.nodeConfig.action.driveAccessModes.${mode}`)}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<p className="text-xs text-muted-foreground">
+						{t(`automation.nodeConfig.action.driveAccessHints.${driveMode}`)}
+					</p>
+				</div>
+
+				{driveMode === "public" && (
+					<div className="space-y-1.5">
+						<Label htmlFor="automation-drive-link">
+							{t("automation.nodeConfig.action.drivePublicKeyLabel")}
+						</Label>
+						<Input
+							id="automation-drive-link"
+							value={drivePublicKey}
+							onChange={(e) => {
+								setDrivePublicKey(e.target.value);
+								clearDriveFolder();
+							}}
+							placeholder={t(
+								"automation.nodeConfig.action.drivePublicKeyPlaceholder",
+							)}
+							disabled={!canEdit}
+							className="h-7 text-xs"
+						/>
+					</div>
+				)}
+
+				{driveMode === "connection" && (
+					<div className="space-y-1.5">
+						<Label>
+							{t("automation.nodeConfig.action.driveConnectionLabel")}
+						</Label>
+						<Select
+							value={driveConnectionId}
+							onValueChange={(v) => {
+								if (!v) return;
+								setDriveConnectionId(v);
+								clearDriveFolder();
+							}}
+							disabled={!canEdit || connectionItems.length === 0}
+						>
+							<SelectTrigger className="h-8 w-full text-xs">
+								<SelectValue>
+									{
+										connectionItems.find((c) => c.id === driveConnectionId)
+											?.name
+									}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								{connectionItems.map((connection) => (
+									<SelectItem key={connection.id} value={connection.id}>
+										{connection.name}
+										{connection.has_credential
+											? ""
+											: ` (${t("automation.nodeConfig.action.driveConnectionSignIn")})`}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+						{connectionItems.length === 0 && (
+							<p className="text-xs text-muted-foreground">
+								{t("automation.nodeConfig.action.driveConnectionEmpty")}
+							</p>
+						)}
+					</div>
+				)}
+
+				{driveMode === "personal" && (
+					<div className="space-y-1.5">
+						<Label>{t("automation.nodeConfig.action.driveAccountLabel")}</Label>
+						{driveMine ? (
+							<>
+								<Select
+									value={driveAccountId}
+									onValueChange={(v) => {
+										if (!v) return;
+										setDriveAccountId(v);
+										// The block now reads as this account, so it is bound to
+										// the member saving it.
+										setDriveOwnerId(currentUser.data?.id ?? "");
+										clearDriveFolder();
+									}}
+									disabled={!canEdit || myAccounts.length === 0}
+								>
+									<SelectTrigger className="h-8 w-full text-xs">
+										<SelectValue>
+											{myAccounts.find((a) => a.id === driveAccountId)?.name}
+										</SelectValue>
+									</SelectTrigger>
+									<SelectContent>
+										{myAccounts.map((account) => (
+											<SelectItem key={account.id} value={account.id}>
+												{account.account_login
+													? `${account.name} (${account.account_login})`
+													: account.name}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								{myAccounts.length === 0 && (
+									<p className="text-xs text-muted-foreground">
+										{t("automation.nodeConfig.action.driveAccountEmpty")}{" "}
+										<Link
+											to="/account/drive"
+											className="underline underline-offset-2 hover:text-foreground"
+										>
+											{t("automation.nodeConfig.action.driveAccountManage")}
+										</Link>
+									</p>
+								)}
+							</>
+						) : (
+							<>
+								<div className="rounded-lg border border-border/60 px-2 py-1.5 text-xs">
+									{t("automation.nodeConfig.action.driveAccountOtherMember")}
+								</div>
+								<p className="text-xs text-muted-foreground">
+									{t("automation.nodeConfig.action.driveAccountForeign")}
+								</p>
+							</>
+						)}
+					</div>
+				)}
+
+				<div className="space-y-1.5">
+					<div className="flex items-baseline justify-between gap-2">
+						<Label>{t("automation.nodeConfig.action.driveFolderLabel")}</Label>
+						{driveAccessReady && (
+							<span className="truncate text-xs text-muted-foreground">
+								{t("automation.nodeConfig.action.driveFolderSelected", {
+									path: drivePath || rootLabel,
+								})}
+							</span>
+						)}
+					</div>
+					<div className="rounded-lg border border-border/60">
+						<div className="flex items-center gap-1.5 border-b border-border/60 px-1.5 py-1">
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="h-6 gap-1 px-1.5 text-xs"
+								disabled={!canEdit || driveTrail.length === 0}
+								onClick={() => setDriveTrail((prev) => prev.slice(0, -1))}
+							>
+								<ArrowUp className="size-3.5" />
+								{t("automation.nodeConfig.action.driveBrowseUp")}
+							</Button>
+							<span className="truncate text-xs text-muted-foreground">
+								{drivePath || rootLabel}
+							</span>
+						</div>
+						<div className="max-h-52 overflow-y-auto p-1">
+							{!driveBrowsable ? (
+								<p className="px-2 py-3 text-xs text-muted-foreground">
+									{t("automation.nodeConfig.action.driveAccessIncomplete")}
+								</p>
+							) : driveListing.isPending ? (
+								<div className="flex items-center gap-2 px-2 py-3 text-xs text-muted-foreground">
+									<Spinner />
+									{t("automation.nodeConfig.action.driveBrowseLoading")}
+								</div>
+							) : driveListing.isError ? (
+								<p className="px-2 py-3 text-xs text-destructive">
+									{t("automation.nodeConfig.action.driveBrowseFailed")}
+								</p>
+							) : folders.length === 0 ? (
+								<p className="px-2 py-3 text-xs text-muted-foreground">
+									{t("automation.nodeConfig.action.driveBrowseEmpty")}
+								</p>
+							) : (
+								folders.map((entry) => (
+									<button
+										key={entry.path}
+										type="button"
+										disabled={!canEdit}
+										onClick={() =>
+											setDriveTrail((prev) => [...prev, entry.path])
+										}
+										className="flex w-full items-center gap-1.5 rounded px-2 py-1 text-left text-xs hover:bg-accent disabled:opacity-60"
+									>
+										<FolderOpen className="size-3.5 shrink-0 text-muted-foreground" />
+										<span className="truncate">{entry.name}</span>
+										<ChevronRight className="ml-auto size-3.5 shrink-0 text-muted-foreground" />
+									</button>
+								))
+							)}
+						</div>
+					</div>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.drivePathHint")}
+					</p>
+				</div>
+
+				<div className="flex items-start justify-between gap-2">
+					<div className="space-y-0.5">
+						<Label className="text-xs font-normal">
+							{t("automation.nodeConfig.action.driveRecursiveLabel")}
+						</Label>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.driveRecursiveHint")}
+						</p>
+					</div>
+					<Switch
+						checked={driveRecursive}
+						onCheckedChange={setDriveRecursive}
+						disabled={!canEdit}
+					/>
+				</div>
+
+				<div className="flex items-start justify-between gap-2">
+					<div className="space-y-0.5">
+						<Label className="text-xs font-normal">
+							{t("automation.nodeConfig.action.driveBackfillLabel")}
+						</Label>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.driveBackfillHint")}
+						</p>
+					</div>
+					<Switch
+						checked={driveBackfill}
+						onCheckedChange={setDriveBackfill}
+						disabled={!canEdit}
+					/>
+				</div>
+
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-drive-extensions">
+						{t("automation.nodeConfig.action.driveExtensionsLabel")}
+					</Label>
+					<Input
+						id="automation-drive-extensions"
+						value={driveExtensions}
+						onChange={(e) => setDriveExtensions(e.target.value)}
+						placeholder={t(
+							"automation.nodeConfig.action.driveExtensionsPlaceholder",
+						)}
+						disabled={!canEdit}
+						className="h-7 text-xs"
+					/>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.driveExtensionsHint")}
+					</p>
+				</div>
+
+				<div className="grid grid-cols-2 gap-1.5">
+					<div className="space-y-1">
+						<Label htmlFor="automation-drive-portion" className="text-xs">
+							{t("automation.nodeConfig.action.drivePortionLabel")}
+						</Label>
+						<Input
+							id="automation-drive-portion"
+							type="number"
+							min={1}
+							max={DRIVE_PORTION_MAX}
+							value={drivePortion}
+							onChange={(e) => setDrivePortion(e.target.value)}
+							disabled={!canEdit}
+							className="h-7 text-xs"
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.drivePortionHint")}
+						</p>
+					</div>
+					<div className="space-y-1">
+						<Label htmlFor="automation-drive-max-size" className="text-xs">
+							{t("automation.nodeConfig.action.driveMaxSizeLabel")}
+						</Label>
+						<Input
+							id="automation-drive-max-size"
+							type="number"
+							min={1}
+							max={DRIVE_MAX_FILE_MB_LIMIT}
+							value={driveMaxFileMB}
+							onChange={(e) => setDriveMaxFileMB(e.target.value)}
+							disabled={!canEdit}
+							className="h-7 text-xs"
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.driveMaxSizeHint")}
+						</p>
+					</div>
+				</div>
+
+				<ActionTargetField
+					projectId={projectId}
+					target={target}
+					onChange={setTarget}
+					canEdit={canEdit}
+				/>
+				{canEdit && (
+					<SaveButton
+						saving={saving}
+						disabled={!driveAccessReady}
+						onClick={() =>
+							onSave({
+								drive: {
+									access: {
+										mode: driveMode,
+										...(driveMode === "public"
+											? { public_key: drivePublicKey.trim() }
+											: {}),
+										...(driveMode === "connection"
+											? { connection_id: driveConnectionId }
+											: {}),
+										...(driveMode === "personal"
+											? {
+													user_account_id: driveAccountId,
+													owner_user_id:
+														driveOwnerId || currentUser.data?.id || undefined,
+												}
+											: {}),
+									},
+									path: drivePath,
+									recursive: driveRecursive,
+									extensions,
+									backfill: driveBackfill,
+									portion,
+									max_file_mb: maxFileMB,
+								},
+								target,
 							})
 						}
 					/>

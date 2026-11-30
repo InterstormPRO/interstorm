@@ -101,7 +101,10 @@ const artifactBuilderSkillName = "artifact-builder"
 const artifactBuilderInstruction = "When a request is best answered with a file - a report, a spreadsheet, a chart, " +
 	"an HTML page, an export - call `load_skill` with `artifact-builder` before you start: state the numbered " +
 	"plan in your reply, build the file in this working directory with the installed libraries, read it back " +
-	"to check it, and leave it here so it is attached to the conversation."
+	"to check it, and leave it here so it is attached to the conversation. A Word/PDF document, xlsx/csv sheet " +
+	"or pptx deck that needs no computation is faster through the `create_document`, `create_spreadsheet` and " +
+	"`create_presentation` tools, which attach the file directly - use them alone for a simple deliverable and " +
+	"together with the sandbox when the content has to be computed or drawn first."
 
 // sandboxPythonLibraries are the import names of the Python packages the
 // sandbox image preinstalls — the pins live in

@@ -21,6 +21,7 @@ import (
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	docdom "github.com/Paca-AI/api/internal/domain/doc"
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	drivedom "github.com/Paca-AI/api/internal/domain/drive"
 	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
@@ -864,6 +865,30 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeOnecRequestFailed
 	case errors.Is(err, onecdom.ErrRequestFailed):
 		return http.StatusBadGateway, apierr.CodeOnecRequestFailed
+	// --- Cloud-drive connector (drive feature, slice A) --------------------
+	case errors.Is(err, drivedom.ErrNotFound):
+		return http.StatusNotFound, apierr.CodeDriveConnectionNotFound
+	case errors.Is(err, drivedom.ErrAccountNotOwned):
+		// Another member's personal account is not this caller's to use,
+		// but its existence is not a secret either: the node panel has to
+		// explain why the node it referenced stopped working.
+		return http.StatusForbidden, apierr.CodeDriveAccountNotOwned
+	case errors.Is(err, drivedom.ErrNameTaken):
+		return http.StatusConflict, apierr.CodeDriveConnectionNameTaken
+	case errors.Is(err, drivedom.ErrCredentialUnreadable):
+		return http.StatusConflict, apierr.CodeDriveCredentialUnreadable
+	case errors.Is(err, drivedom.ErrAccessRevoked):
+		return http.StatusConflict, apierr.CodeDriveAccessRevoked
+	case errors.Is(err, drivedom.ErrFolderNotFound):
+		return http.StatusNotFound, apierr.CodeDriveFolderNotFound
+	case errors.Is(err, drivedom.ErrOAuthNotConfigured):
+		return http.StatusConflict, apierr.CodeDriveOAuthNotConfigured
+	case errors.Is(err, drivedom.ErrOAuthStateInvalid):
+		return http.StatusBadRequest, apierr.CodeDriveOAuthStateInvalid
+	case errors.Is(err, drivedom.ErrNodePaused):
+		return http.StatusConflict, apierr.CodeDriveNodePaused
+	case drivedom.IsValidationError(err):
+		return http.StatusBadRequest, apierr.CodeDriveConnectionInvalid
 	default:
 		return http.StatusInternalServerError, apierr.CodeInternalError
 	}
@@ -1181,6 +1206,18 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusBadRequest
 	case apierr.CodeMeetingsDisabled:
 		return http.StatusServiceUnavailable
+	case apierr.CodeDriveConnectionNotFound, apierr.CodeDriveFolderNotFound:
+		return http.StatusNotFound
+	case apierr.CodeDriveAccountNotOwned:
+		return http.StatusForbidden
+	case apierr.CodeDriveConnectionNameTaken,
+		apierr.CodeDriveCredentialUnreadable,
+		apierr.CodeDriveAccessRevoked,
+		apierr.CodeDriveOAuthNotConfigured,
+		apierr.CodeDriveNodePaused:
+		return http.StatusConflict
+	case apierr.CodeDriveConnectionInvalid, apierr.CodeDriveOAuthStateInvalid:
+		return http.StatusBadRequest
 	case apierr.CodeBadRequest:
 		return http.StatusBadRequest
 	case apierr.CodeTooManyRequests:

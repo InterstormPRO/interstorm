@@ -2960,7 +2960,8 @@
 				"taskActions": "タスク",
 				"flowActions": "フローと連携",
 				"sprintActions": "スプリント",
-				"documentActions": "ドキュメント"
+				"documentActions": "ドキュメント",
+				"dataActions": "データ"
 			}
 		},
 		"nodeKind": {
@@ -3005,7 +3006,9 @@
 			"notify": "通知を送信",
 			"docauto_parse_scan": "スキャンをフォームに解析",
 			"docauto_fill_form": "フォームから文書を作成",
-			"docauto_verify_document": "入力済み文書を検証"
+			"docauto_verify_document": "入力済み文書を検証",
+			"docauto_send_document": "文書を送信",
+			"drive_folder_files": "フォルダー内のファイル"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3102,7 +3105,18 @@
 					"sprint_goal": "スプリントの目標",
 					"sprint_start_date": "スプリント開始日",
 					"sprint_end_date": "スプリント終了日",
-					"child_count": "サブタスク数"
+					"child_count": "サブタスク数",
+					"docauto_status": "ドキュメントのステータス",
+					"docauto_issue_count": "指摘の件数",
+					"docauto_disagreement_count": "不一致の件数"
+				},
+				"docautoStatus": {
+					"parsed": "解析済み",
+					"review_required": "確認が必要",
+					"approved": "承認済み",
+					"filled": "記入済み",
+					"failed": "失敗",
+					"disputed": "異議あり"
 				},
 				"dateMode": {
 					"fixed": "特定の日付",
@@ -3237,7 +3251,62 @@
 					"llm": "マスクで足りる場合でも、モデルがすべてのフィールドを解析します。"
 				},
 				"docautoFormLoading": "フォームを読み込み中…",
-				"docautoFormMeta": "{{format}} · {{count}} 項目"
+				"docautoFormMeta": "{{format}} · {{count}} 項目",
+				"docautoSendHint": "文書を外部システムへ渡します。入力済みファイルそのもの、または値・指摘・最後の検査で見つかった不一致を含む JSON として送信します。2xx 以外の応答はステップの失敗になります。",
+				"docautoSendSourceLabel": "送信内容",
+				"docautoSendSource": {
+					"json": "文書を JSON で",
+					"filled": "入力済みファイル"
+				},
+				"docautoSendMethodDefault": "ブロックの既定（JSON は POST、ファイルは PUT）",
+				"docautoSendFieldLabel": "multipart フィールド",
+				"docautoSendFieldHint": "空欄の場合はペイロードをリクエスト本文として送信します。フィールド名を指定すると multipart/form-data として送信します。",
+				"docautoSendFileNameLabel": "ファイル名",
+				"docautoSendBodyHint": "JSON のみ。空欄の場合は文書自身のペイロード（document_id、status、values、issues、disagreements）を送信します。本文テンプレートを指定すると置き換わります。{{変数}} の値は JSON 文字列として挿入されます。",
+				"driveAccessLabel": "アクセス",
+				"driveAccessModes": {
+					"public": "公開リンク",
+					"connection": "接続",
+					"personal": "自分のアカウント"
+				},
+				"driveAccessHints": {
+					"public": "フォルダーはリンクで全員に公開されているため、アカウントは不要です。Yandex がそのまま提供します。",
+					"connection": "プロジェクトまたは共有の接続アカウントとしてフォルダーを読みます。すべての自動化が見るべき受信箱に向いています。",
+					"personal": "このブロックが紐づいたメンバーとして読みます。全員ではなく一人に共有されたフォルダー向けです。"
+				},
+				"drivePublicKeyLabel": "フォルダーのリンク",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "接続",
+				"driveConnectionPlaceholder": "接続を選択",
+				"driveConnectionEmpty": "接続がまだありません。管理者が「データ」で追加します。",
+				"driveAccountLabel": "アカウント",
+				"driveAccountPlaceholder": "アカウントを選択",
+				"driveAccountEmpty": "接続済みのアカウントがまだありません。",
+				"driveAccountManage": "自分のアカウントを接続",
+				"driveAccountForeign": "このブロックは他のメンバーのアカウントでフォルダーを読みます。アクセスが取り消されると一時停止します。",
+				"driveFolderLabel": "フォルダー",
+				"driveFolderRoot": "ルート",
+				"driveFolderSelected": "選択中: {{path}}",
+				"driveBrowseLoading": "フォルダーを表示中…",
+				"driveBrowseFailed": "フォルダーを表示できませんでした。アクセスを確認して再試行してください。",
+				"driveBrowseEmpty": "このフォルダーにサブフォルダーはありません。",
+				"driveBrowseUp": "上へ",
+				"driveAccessIncomplete": "上のアクセスを設定するとフォルダーを参照できます。",
+				"driveRecursiveLabel": "サブフォルダーを含める",
+				"driveRecursiveHint": "最大5階層までたどります。オフならこのフォルダーだけを読みます。",
+				"driveExtensionsLabel": "ファイル種別",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "カンマ区切り、ドットなし。空ならすべてのファイル。",
+				"driveBackfillLabel": "既存ファイルも処理",
+				"driveBackfillHint": "オフの場合、最初の実行時点で既にあったファイルは確認済みとして残され、新規と変更分だけが添付されます。",
+				"drivePortionLabel": "1回あたりのファイル数",
+				"drivePortionHint": "1回の実行で添付するファイル数です。残りは古い順に次の実行で処理されます。",
+				"driveMaxSizeLabel": "ファイルサイズ上限 (MB)",
+				"driveMaxSizeHint": "それより大きいファイルは除外され、ブロックの統計に数えられます。",
+				"driveAccountOtherMember": "他のメンバーのアカウント",
+				"drivePathHint": "このブロックはこのフォルダーを読みます。ファイルはタスクに添付され、ディスクには何も書き込まれません。",
+				"driveNotConfigured": "先にアクセス方法とフォルダーを選んでください。",
+				"driveConnectionSignIn": "サインインが必要"
 			},
 			"target": {
 				"label": "適用先",

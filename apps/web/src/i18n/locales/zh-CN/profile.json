@@ -123,7 +123,8 @@
 		"profile": "个人资料",
 		"security": "安全",
 		"apiKeys": "API 密钥",
-		"preferences": "通知"
+		"preferences": "通知",
+		"drive": "云盘"
 	},
 	"preferences": {
 		"title": "通知",
@@ -207,6 +208,48 @@
 				"invalid": "无法验证通行密钥，请重试。",
 				"generic": "出了点问题，请重试。"
 			}
+		}
+	},
+	"drive": {
+		"title": "云盘",
+		"subtitle": "你自己的磁盘账户。绑定到你账户的自动化区块会以你的身份读取文件夹,只有你能查看或撤销这个授权。",
+		"loading": "正在加载账户…",
+		"loadFailed": "无法加载账户,请重试。",
+		"emptyTitle": "尚未连接账户",
+		"emptyDescription": "连接一个磁盘账户,让自动化通过它读取文件夹。单独共享给你的文件夹会以你的身份读取,而不是用某个公共账户。",
+		"accountUnknown": "账户尚未验证",
+		"kindOauth": "已登录",
+		"kindToken": "访问令牌",
+		"delete": "断开账户",
+		"connectTitle": "连接账户",
+		"connectHint": "名称是给你自己看的:自动化列出你的账户时会显示它。",
+		"nameLabel": "名称",
+		"namePlaceholder": "我的 Yandex Disk",
+		"signIn": "登录 Yandex",
+		"tokenLabel": "访问令牌",
+		"tokenPlaceholder": "粘贴令牌",
+		"tokenHint": "在 Yandex ID 为具有磁盘读取权限的应用创建。令牌加密保存,Yandex 使其过期后即失效。",
+		"connectToken": "用令牌连接",
+		"connecting": "正在连接…",
+		"privacyNote": "凭据只属于你:管理员和其他成员都无法查看或使用。如果你撤销它,绑定到你账户的自动化区块会暂停,而不会去读别人的文件夹。",
+		"oauthNotConfigured": "此构建未配置 OAuth 应用,无法登录。请改为粘贴访问令牌。",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "正在连接磁盘…",
+			"workingHint": "Yandex 已确认授权,正在保存令牌。",
+			"doneTitle": "磁盘已连接",
+			"doneHint": "自动化现在可以通过该账户读取文件夹。",
+			"failedTitle": "无法连接磁盘",
+			"failedHint": "授权链接已过期、被取消,或返回的应答未通过校验。请回到原来的页面重新开始。",
+			"back": "返回"
+		},
+		"errors": {
+			"tokenRefused": "磁盘拒绝了这个令牌。请确认它有效并且具有磁盘读取权限。",
+			"tokenRequired": "请粘贴访问令牌以连接账户。",
+			"deleteFailed": "无法断开账户,请重试。",
+			"generic": "出了点问题,请重试。"
 		}
 	}
 }

@@ -2960,7 +2960,8 @@
 				"taskActions": "Công việc",
 				"flowActions": "Luồng & tích hợp",
 				"sprintActions": "Sprint",
-				"documentActions": "Tài liệu"
+				"documentActions": "Tài liệu",
+				"dataActions": "Dữ liệu"
 			}
 		},
 		"nodeKind": {
@@ -3005,7 +3006,9 @@
 			"notify": "Gửi thông báo",
 			"docauto_parse_scan": "Phân tích bản quét vào biểu mẫu",
 			"docauto_fill_form": "Điền tài liệu theo biểu mẫu",
-			"docauto_verify_document": "Kiểm tra tài liệu đã điền"
+			"docauto_verify_document": "Kiểm tra tài liệu đã điền",
+			"docauto_send_document": "Gửi tài liệu",
+			"drive_folder_files": "Tệp từ thư mục"
 		},
 		"nodeConfig": {
 			"save": "Lưu",
@@ -3102,7 +3105,18 @@
 					"sprint_goal": "Mục tiêu sprint",
 					"sprint_start_date": "Ngày bắt đầu sprint",
 					"sprint_end_date": "Ngày kết thúc sprint",
-					"child_count": "Số công việc con"
+					"child_count": "Số công việc con",
+					"docauto_status": "Trạng thái tài liệu",
+					"docauto_issue_count": "Số vấn đề",
+					"docauto_disagreement_count": "Số điểm không khớp"
+				},
+				"docautoStatus": {
+					"parsed": "Đã phân tích",
+					"review_required": "Cần xem lại",
+					"approved": "Đã duyệt",
+					"filled": "Đã điền",
+					"failed": "Thất bại",
+					"disputed": "Có tranh chấp"
 				},
 				"dateMode": {
 					"fixed": "Ngày cụ thể",
@@ -3237,7 +3251,62 @@
 					"llm": "Mô hình phân tích mọi trường, kể cả khi mặt nạ đã đủ."
 				},
 				"docautoFormLoading": "Đang tải biểu mẫu…",
-				"docautoFormMeta": "{{format}} · {{count}} trường"
+				"docautoFormMeta": "{{format}} · {{count}} trường",
+				"docautoSendHint": "Chuyển tài liệu sang hệ thống khác: chính tệp đã điền, hoặc tài liệu dưới dạng JSON gồm giá trị, vấn đề và các sai lệch của lần kiểm tra cuối. Phản hồi không phải 2xx sẽ làm bước thất bại.",
+				"docautoSendSourceLabel": "Gửi gì",
+				"docautoSendSource": {
+					"json": "Tài liệu dưới dạng JSON",
+					"filled": "Tệp đã điền"
+				},
+				"docautoSendMethodDefault": "Mặc định của khối (POST cho JSON, PUT cho tệp)",
+				"docautoSendFieldLabel": "Trường multipart",
+				"docautoSendFieldHint": "Để trống sẽ gửi dữ liệu làm nội dung yêu cầu. Nhập tên trường để tải lên dạng multipart/form-data.",
+				"docautoSendFileNameLabel": "Tên tệp",
+				"docautoSendBodyHint": "Chỉ với JSON. Để trống sẽ gửi dữ liệu của chính tài liệu: document_id, status, values, issues, disagreements. Mẫu nội dung sẽ thay thế nó; giá trị {{biến}} được chèn dưới dạng chuỗi JSON.",
+				"driveAccessLabel": "Quyền truy cập",
+				"driveAccessModes": {
+					"public": "Liên kết công khai",
+					"connection": "Kết nối",
+					"personal": "Tài khoản của tôi"
+				},
+				"driveAccessHints": {
+					"public": "Thư mục mở cho mọi người qua liên kết nên không cần tài khoản: Yandex phục vụ nguyên trạng.",
+					"connection": "Thư mục được đọc bằng tài khoản của một kết nối — của dự án hoặc dùng chung. Phù hợp với hộp thư đến mà mọi tự động hóa đều cần thấy.",
+					"personal": "Thư mục được đọc dưới danh nghĩa thành viên mà khối được gắn, dành cho thư mục chia sẻ riêng cho một người."
+				},
+				"drivePublicKeyLabel": "Liên kết thư mục",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Kết nối",
+				"driveConnectionPlaceholder": "Chọn một kết nối",
+				"driveConnectionEmpty": "Chưa có kết nối nào — quản trị viên thêm trong «Dữ liệu».",
+				"driveAccountLabel": "Tài khoản",
+				"driveAccountPlaceholder": "Chọn một tài khoản",
+				"driveAccountEmpty": "Bạn chưa có tài khoản nào được kết nối.",
+				"driveAccountManage": "Kết nối tài khoản của tôi",
+				"driveAccountForeign": "Khối này đọc thư mục bằng tài khoản của thành viên khác. Nó sẽ tạm dừng nếu quyền đó bị thu hồi.",
+				"driveFolderLabel": "Thư mục",
+				"driveFolderRoot": "Gốc",
+				"driveFolderSelected": "Đã chọn: {{path}}",
+				"driveBrowseLoading": "Đang xem thư mục…",
+				"driveBrowseFailed": "Không xem được thư mục. Hãy kiểm tra quyền truy cập và thử lại.",
+				"driveBrowseEmpty": "Thư mục này không có thư mục con.",
+				"driveBrowseUp": "Lên trên",
+				"driveAccessIncomplete": "Hãy điền quyền truy cập ở trên để duyệt thư mục.",
+				"driveRecursiveLabel": "Bao gồm thư mục con",
+				"driveRecursiveHint": "Đi sâu tối đa năm cấp. Nếu tắt, chỉ đọc thư mục này.",
+				"driveExtensionsLabel": "Loại tệp",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Phân tách bằng dấu phẩy, không có dấu chấm. Để trống là mọi tệp.",
+				"driveBackfillLabel": "Xử lý cả tệp đã có",
+				"driveBackfillHint": "Khi tắt, những tệp đã có trong thư mục ở lần chạy đầu được đánh dấu là đã xét và để nguyên — chỉ tệp mới và tệp thay đổi được đính kèm.",
+				"drivePortionLabel": "Số tệp mỗi lần chạy",
+				"drivePortionHint": "Một lần chạy đính kèm bao nhiêu tệp. Phần còn lại theo các lần chạy sau, cũ nhất trước.",
+				"driveMaxSizeLabel": "Giới hạn kích thước, MB",
+				"driveMaxSizeHint": "Tệp lớn hơn bị bỏ qua và được tính trong thống kê của khối.",
+				"driveAccountOtherMember": "Tài khoản của thành viên khác",
+				"drivePathHint": "Khối này đọc thư mục này. Tệp được đính kèm vào công việc; không ghi gì lên ổ đĩa.",
+				"driveNotConfigured": "Hãy chọn quyền truy cập và thư mục trước.",
+				"driveConnectionSignIn": "cần đăng nhập"
 			},
 			"target": {
 				"label": "Áp dụng cho",

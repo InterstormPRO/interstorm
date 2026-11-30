@@ -27,12 +27,15 @@ This document lists all MCP tools implemented for the Paca API server.
 - `delete_sprint` - Delete a sprint
 - `complete_sprint` - Mark a sprint as completed
 
-### 4. Documents (5 tools)
-- `list_documents` - List all documents in a project
-- `get_document` - Get details of a specific document
-- `create_document` - Create a new document
-- `update_document` - Update an existing document
-- `delete_document` - Delete a document
+### 4. Documents (7 tools)
+Paca pages inside a project's Docs tab - not files. `write_doc`/`edit_doc` change a page in the workspace, while the office tools below hand the person a Word/Excel/PowerPoint file.
+- `list_docs` - List pages of a project (paged)
+- `read_doc` - Read one page as Markdown
+- `grep_docs` - Search across a project's pages
+- `edit_doc` - Edit one page's Markdown
+- `write_doc` - Create a page
+- `delete_doc` - Delete a page
+- `move_doc` - Move or rename a page
 
 ### Search (2 tools)
 - `search_docs` - Keyword search over document titles and body text; returns path, match location and an excerpt
@@ -267,6 +270,15 @@ git_push({ projectId: "project-id", repoId: "repository-id" })
 ### Image generation (1 tool)
 The workspace-wide image provider an administrator configures in Admin -> Settings -> Image generation: an OpenAI-compatible `/images/generations` endpoint. The API renders the picture server-side and stores it as a conversation attachment, so the key never reaches the model and no image bytes travel through the tool result. See the admin section's "Test connection" button — it really renders one image.
 - `generate_image` - Draw a picture and attach it to the current conversation, where the person you are chatting with sees it as an image card: `generate_image({ prompt: "a red fox in fresh snow, watercolour", size?: "1792x1024", fileName?: "fox.png" })`. The prompt must be self-contained — the generator cannot see the conversation. A `IMAGE_PROVIDER_NOT_CONFIGURED` failure means no administrator has filled the settings page in yet.
+
+### Office files (3 tools)
+Word, PDF, Excel, CSV and PowerPoint files, rendered inside the MCP server and attached to the current conversation: no sandbox, no filesystem, no code execution. The writers are `docx`, `pdfkit` (with the bundled DejaVu Sans, so Cyrillic and Latin both render), `exceljs` and `pptxgenjs` (see `src/office/`). The file appears in the thread as a downloadable card, exactly like an artifact a sandbox turn attached; calling a tool again under a new `fileName` revises it and keeps the earlier file. A request for a документ, отчёт, таблицу or презентацию is a request for one of these - `write_doc` writes a Paca page, not a file.
+
+- `create_document` - Word (.docx) or PDF from blocks: `create_document({ fileName: "Q3 report", title: "Q3", format: "docx", blocks: [{ type: "heading", text: "What shipped", level: 2 }, { type: "paragraph", text: "…" }, { type: "bullets", items: ["…"] }, { type: "table", header: ["Line", "Plan"], rows: [["Infra", "1200"]] }] })`. Blocks: `heading` (level 1-3), `paragraph`, `bullets`, `numbered`, `quote`, `table`, `page_break`; every string is plain text. At most 200 blocks and 60 000 characters.
+- `create_spreadsheet` - Excel (.xlsx, up to 20 sheets) or CSV (exactly one sheet, UTF-8 with a BOM so Excel opens it, cells that start with `=`, `+`, `-` or `@` prefixed with `'`): `create_spreadsheet({ fileName: "Budget 2026", sheets: [{ name: "Budget", header: ["Line", "Plan", "Actual"], rows: [["Infrastructure", 1200, 1180]] }] })`. JSON numbers stay numeric in the workbook; every row must be as wide as the header.
+- `create_presentation` - PowerPoint (.pptx, 16:9, at most 60 slides and 12 bullets per slide): `create_presentation({ title: "Quarterly review", subtitle: "Q3 2026", accentColor: "2563EB", slides: [{ layout: "section", title: "Where we are" }, { title: "Revenue", bullets: ["ARR grew 18%"], notes: "Speaker notes" }] })`
+
+A rendered file over the 10 MB conversation attachment limit is refused with a message saying so: shorten the content or split it into several files.
 
 ### Memory (3 tools)
 The agent's own long-term memory, scoped to the conversation's project (`PACA_PROJECT_ID`; absent in a global chat). See `docs/ai-agent/chat-agent.md`.

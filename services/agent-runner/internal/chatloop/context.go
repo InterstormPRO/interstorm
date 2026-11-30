@@ -61,6 +61,14 @@ func buildSystemPrompt(cfg agent.Config, trigger agent.Trigger) string {
 	b.WriteString("You are running as a Paca chat agent: this reply is produced directly by Paca's backend, " +
 		"not inside a workspace container, so you have no shell, no filesystem and no repository checkout. " +
 		"Everything you can do, you do through the tools provided to you.\n")
+	// Files are the one thing a chat agent still delivers: the create_* tools
+	// render the bytes in-process and attach them, so a request for a real
+	// document must not be redirected to write_doc or answered with prose.
+	b.WriteString("Files are still yours to deliver: when the person asks for a Word document, PDF, spreadsheet, " +
+		"CSV or slide deck, call `create_document`, `create_spreadsheet` or `create_presentation` — they build " +
+		"the file here and attach it to the conversation. Never answer such a request with a Paca doc " +
+		"(`write_doc`) or by describing the file instead of making it. When the job needs computation over " +
+		"data files, charts or pictures, say so and suggest switching the Code Interpreter (sandbox) on.\n")
 
 	if trigger.ProjectID == uuid.Nil {
 		b.WriteString("\n## Current Context\n")

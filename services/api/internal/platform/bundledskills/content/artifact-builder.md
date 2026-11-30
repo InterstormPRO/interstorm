@@ -5,7 +5,15 @@ triggers:
   - /artifact-builder
 ---
 
-Some answers are worth more as a file than as prose: a quarterly report, a sales chart, a sheet of computed figures, a slide deck, a one-page PDF. This sandbox can produce that file for real, and Paca puts whatever this turn writes into the conversation as an attachment the user can preview and download.
+Some answers are worth more as a file than as prose: a quarterly report, a sales chart, a sheet of computed figures, a slide deck, a one-page PDF. Paca can produce that file for real, and puts it into the conversation as an attachment the user can preview and download.
+
+## Two ways to produce the file
+
+**Without the sandbox (the fast path).** `create_document` (Word `.docx` or `.pdf`), `create_spreadsheet` (`.xlsx` or `.csv`) and `create_presentation` (`.pptx`) build the file inside the chat process and attach it to the conversation. No filesystem and no code execution are involved, so they work in every conversation, including the ones where the sandbox toggle is off. Content is passed as structured blocks/sheets/slides — not as a script. Use them for a report, a letter, an instruction, a price list, a budget, a table or a deck built from what you already know or were told.
+
+**In the sandbox.** When the file needs real computation — data from an attached file or a query, charts, images, a deck that embeds plots — escalate to the sandbox (Code Interpreter toggle) and follow this skill: plan, script the file with the Python libraries below, read it back, refine. The `create_*` tools stay available there too, so a first draft from the fast path can be improved with computed numbers or pictures.
+
+Do not answer either request with a Paca doc (`write_doc`) or a Markdown file: the person asked for a file, so the deliverable is the file.
 
 ## When this applies
 

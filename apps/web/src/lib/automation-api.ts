@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import axios from "axios";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
+import type { DriveAccessMode } from "./drive-api";
 import type { CronSchedule } from "./schedule-next";
 
 // ── API shapes ────────────────────────────────────────────────────────────────
@@ -89,6 +90,8 @@ export const ACTION_TYPES = [
 	"docauto_parse_scan",
 	"docauto_fill_form",
 	"docauto_verify_document",
+	"docauto_send_document",
+	"drive_folder_files",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -112,7 +115,12 @@ export const ACTION_TYPE_GROUPS = [
 			"docauto_parse_scan",
 			"docauto_fill_form",
 			"docauto_verify_document",
+			"docauto_send_document",
 		],
+	},
+	{
+		labelKey: "dataActions",
+		types: ["drive_folder_files"],
 	},
 ] as const satisfies readonly {
 	labelKey: string;
@@ -319,7 +327,15 @@ export type ConditionField =
 	| "sprint_status"
 	| "sprint_goal"
 	| "sprint_start_date"
-	| "sprint_end_date";
+	| "sprint_end_date"
+	/** The three fields below evaluate against the run's document blocks
+	 * (their published `docauto.*` values) rather than the task — this is how
+	 * a graph branches on the outcome of a document: "ok → send it on",
+	 * "problems → tag someone". A run with no document behind it only
+	 * satisfies is_empty. */
+	| "docauto_status"
+	| "docauto_issue_count"
+	| "docauto_disagreement_count";
 
 /** Which task a condition leaf or action operates on, relative to the
  * walk's own bound task — "self" (or omitted) is the walk's own task, the
@@ -581,6 +597,40 @@ export interface ActionConfig {
 	/** docauto_*: the form the block works on. The verification block may
 	 * leave it out and check whichever document the fill produced. */
 	docauto?: DocautoAction;
+	/** docauto_send_document: where the finished document goes. */
+	docauto_send?: DocautoSendAction;
+	/** drive_folder_files: which folder, whose eyes, and which files count. */
+	drive?: DriveAction;
+}
+
+/** Whose access a drive folder is read with. `public` needs only the share
+ * link; `connection` reads through a project/workspace connector; `personal`
+ * reads as the member the node was bound to, recorded as owner_user_id so the
+ * panel can say "от имени X" and the run can refuse to fall back to anyone
+ * else when that member revokes it. */
+export interface DriveAccess {
+	mode: DriveAccessMode;
+	public_key?: string;
+	connection_id?: string;
+	user_account_id?: string;
+	owner_user_id?: string;
+}
+
+/** The cloud-drive block's config. `path` is the folder inside the owner's
+ * disk (a public link addresses its own folder, so it may be empty).
+ * `recursive` walks subfolders; `extensions` keeps only those file types;
+ * `backfill` processes the files that were already there when the block was
+ * first enabled — without it they are recorded as skipped, so switching a block
+ * on does not fire hundreds of runs. `portion` caps one run (0 = default) and
+ * `max_file_mb` caps one file (0 = default). */
+export interface DriveAction {
+	access: DriveAccess;
+	path?: string;
+	recursive?: boolean;
+	extensions?: string[];
+	backfill?: boolean;
+	portion?: number;
+	max_file_mb?: number;
 }
 
 /** Shared config of the document blocks. `version_id` pins an exact
@@ -594,6 +644,33 @@ export interface DocautoAction {
 	version_id?: string;
 	document_id?: string;
 	strategy?: DocautoExtractionStrategy;
+}
+
+/** What docauto_send_document transmits: the document as JSON (its values,
+ * issues and the last check's disagreements) or the file the fill block
+ * produced. */
+export type DocautoSendSource = "json" | "filled";
+
+export const DOCAUTO_SEND_SOURCES: readonly DocautoSendSource[] = [
+	"json",
+	"filled",
+];
+
+/** The "send document" block's config. `url`, `headers` and `body` are
+ * {{variable}} templates, so a request can carry the receiving system's own
+ * id from a task custom field ({{task.custom_field.<key>}}) and
+ * {{automation.run_id}} as an idempotency key. `body` replaces the document's
+ * own JSON payload; `field_name` sends the payload as one multipart part
+ * instead of the raw request body, and `file_name` names that part. */
+export interface DocautoSendAction {
+	source?: DocautoSendSource;
+	document_id?: string;
+	method?: string;
+	url?: string;
+	headers?: Record<string, string>;
+	body?: string;
+	field_name?: string;
+	file_name?: string;
 }
 
 /** `auto` is the default when the block does not name a strategy. */

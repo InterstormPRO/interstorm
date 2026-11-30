@@ -2960,7 +2960,8 @@
 				"taskActions": "Tarea",
 				"flowActions": "Flujo e integraciones",
 				"sprintActions": "Sprint",
-				"documentActions": "Documentos"
+				"documentActions": "Documentos",
+				"dataActions": "Datos"
 			}
 		},
 		"nodeKind": {
@@ -3005,7 +3006,9 @@
 			"notify": "Enviar notificación",
 			"docauto_parse_scan": "Analizar escaneo en un formulario",
 			"docauto_fill_form": "Rellenar documento según el formulario",
-			"docauto_verify_document": "Verificar el documento rellenado"
+			"docauto_verify_document": "Verificar el documento rellenado",
+			"docauto_send_document": "Enviar documento",
+			"drive_folder_files": "Archivos de una carpeta"
 		},
 		"nodeConfig": {
 			"save": "Guardar",
@@ -3102,7 +3105,18 @@
 					"sprint_goal": "Objetivo del sprint",
 					"sprint_start_date": "Fecha de inicio del sprint",
 					"sprint_end_date": "Fecha de fin del sprint",
-					"child_count": "Número de subtareas"
+					"child_count": "Número de subtareas",
+					"docauto_status": "Estado del documento",
+					"docauto_issue_count": "Cantidad de incidencias",
+					"docauto_disagreement_count": "Cantidad de discrepancias"
+				},
+				"docautoStatus": {
+					"parsed": "Analizado",
+					"review_required": "Requiere revisión",
+					"approved": "Aprobado",
+					"filled": "Completado",
+					"failed": "Fallido",
+					"disputed": "En disputa"
 				},
 				"dateMode": {
 					"fixed": "Fecha concreta",
@@ -3237,7 +3251,62 @@
 					"llm": "El modelo analiza todos los campos, incluso cuando la máscara bastaría."
 				},
 				"docautoFormLoading": "Cargando formularios…",
-				"docautoFormMeta": "{{format}} · {{count}} campos"
+				"docautoFormMeta": "{{format}} · {{count}} campos",
+				"docautoSendHint": "Entrega el documento a otro sistema: el archivo rellenado tal cual, o el documento como JSON con sus valores, incidencias y las discrepancias de la última verificación. Una respuesta que no sea 2xx hace fallar el paso.",
+				"docautoSendSourceLabel": "Qué enviar",
+				"docautoSendSource": {
+					"json": "El documento como JSON",
+					"filled": "El archivo rellenado"
+				},
+				"docautoSendMethodDefault": "Predeterminado (POST para JSON, PUT para archivo)",
+				"docautoSendFieldLabel": "Campo multipart",
+				"docautoSendFieldHint": "Vacío envía la carga como cuerpo de la petición. Indica un nombre de campo para subirla como multipart/form-data.",
+				"docautoSendFileNameLabel": "Nombre del archivo",
+				"docautoSendBodyHint": "Solo JSON. Vacío envía la carga propia del documento: document_id, status, values, issues, disagreements. Una plantilla de cuerpo la sustituye; los valores {{variable}} se insertan como cadenas JSON.",
+				"driveAccessLabel": "Acceso",
+				"driveAccessModes": {
+					"public": "Enlace público",
+					"connection": "Conexión",
+					"personal": "Mi cuenta"
+				},
+				"driveAccessHints": {
+					"public": "La carpeta está abierta a todos por un enlace, así que no hace falta cuenta: Yandex la sirve tal cual.",
+					"connection": "La carpeta se lee con la cuenta de una conexión — del proyecto o compartida. Útil para una bandeja que deben ver todas las automatizaciones.",
+					"personal": "La carpeta se lee como el miembro al que se vinculó el bloque, para una carpeta compartida con una sola persona."
+				},
+				"drivePublicKeyLabel": "Enlace de la carpeta",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Conexión",
+				"driveConnectionPlaceholder": "Elija una conexión",
+				"driveConnectionEmpty": "Aún no hay conexiones: un administrador las añade en «Datos».",
+				"driveAccountLabel": "Cuenta",
+				"driveAccountPlaceholder": "Elija una cuenta",
+				"driveAccountEmpty": "Todavía no tiene una cuenta conectada.",
+				"driveAccountManage": "Conectar mi cuenta",
+				"driveAccountForeign": "Este bloque lee la carpeta con la cuenta de otro miembro. Se pausa si se revoca ese acceso.",
+				"driveFolderLabel": "Carpeta",
+				"driveFolderRoot": "Raíz",
+				"driveFolderSelected": "Seleccionada: {{path}}",
+				"driveBrowseLoading": "Listando la carpeta…",
+				"driveBrowseFailed": "No se pudo listar la carpeta. Revise el acceso e inténtelo de nuevo.",
+				"driveBrowseEmpty": "Esta carpeta no tiene subcarpetas.",
+				"driveBrowseUp": "Subir",
+				"driveAccessIncomplete": "Complete el acceso de arriba para explorar la carpeta.",
+				"driveRecursiveLabel": "Incluir subcarpetas",
+				"driveRecursiveHint": "Recorre hasta cinco niveles. Sin esto solo se lee esta carpeta.",
+				"driveExtensionsLabel": "Tipos de archivo",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Separados por comas, sin puntos. Vacío significa todos los archivos.",
+				"driveBackfillLabel": "Procesar archivos existentes",
+				"driveBackfillHint": "Desactivado, los archivos que ya estaban en la carpeta en la primera ejecución se marcan como vistos y no se tocan: solo se adjuntan los nuevos y modificados.",
+				"drivePortionLabel": "Archivos por ejecución",
+				"drivePortionHint": "Cuántos archivos adjunta una ejecución. El resto llega en ejecuciones posteriores, empezando por los más antiguos.",
+				"driveMaxSizeLabel": "Límite de tamaño, MB",
+				"driveMaxSizeHint": "Los archivos mayores se omiten y se cuentan en las estadísticas del bloque.",
+				"driveAccountOtherMember": "Cuenta de otro miembro",
+				"drivePathHint": "El bloque lee esta carpeta. Los archivos se adjuntan a la tarea; no se escribe nada en el disco.",
+				"driveNotConfigured": "Elija primero el acceso y la carpeta.",
+				"driveConnectionSignIn": "hay que iniciar sesión"
 			},
 			"target": {
 				"label": "Se aplica a",

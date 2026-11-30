@@ -416,6 +416,16 @@ services:
       DOCAUTO_LLM_TIMEOUT: ${DOCAUTO_LLM_TIMEOUT:-120s}
       DOCAUTO_VISION_MODEL: ${DOCAUTO_VISION_MODEL:-}
       DOCAUTO_VISION_TIMEOUT: ${DOCAUTO_VISION_TIMEOUT:-120s}
+      # Cloud-drive blocks ("Files from a folder"). Nothing is required: a fully
+      # public folder is read by its link and a member's pasted token needs no
+      # application. These OAuth variables turn the "sign in" button on; the
+      # redirect URL is the web page the browser lands on.
+      DRIVE_API_BASE_URL: ${DRIVE_API_BASE_URL:-}
+      DRIVE_OAUTH_CLIENT_ID: ${DRIVE_OAUTH_CLIENT_ID:-}
+      DRIVE_OAUTH_CLIENT_SECRET: ${DRIVE_OAUTH_CLIENT_SECRET:-}
+      DRIVE_OAUTH_REDIRECT_URL: ${DRIVE_OAUTH_REDIRECT_URL:-}
+      DRIVE_OAUTH_AUTHORIZE_URL: ${DRIVE_OAUTH_AUTHORIZE_URL:-}
+      DRIVE_OAUTH_TOKEN_URL: ${DRIVE_OAUTH_TOKEN_URL:-}
       MEETING_TOKEN_TTL: ${MEETING_TOKEN_TTL:-10m}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required — set it in your .env file}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}

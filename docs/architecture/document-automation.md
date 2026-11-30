@@ -5,7 +5,9 @@ Three automation blocks turn a scanned document into a filled, checked file:
 validated field values, **Fill document form** (`docauto_fill_form`) renders
 those values into the form's Word/Excel template or writes them out as JSON,
 and **Verify filled document** (`docauto_verify_document`) compares the filled
-file with the scan it came from and reports every disagreement.
+file with the scan it came from and reports every disagreement. A fourth,
+**Send document** (`docauto_send_document`), takes the result out of Paca —
+the finished file or the document as JSON — into an external system.
 Everything else about automations (triggers, conditions, graph, runs) is
 described in [automation-workflows.md](automation-workflows.md); this page
 covers the document slice only.
@@ -44,7 +46,7 @@ instead of silently blanking a value.
 
 ## The blocks
 
-All three blocks take the same config:
+The parse, fill and verify blocks take the same config:
 
 ```json
 { "target": "<optional task>", "docauto": { "form_id": "…", "version_id": "…", "document_id": "…" } }
@@ -113,6 +115,105 @@ so a review task can follow. The automation only ever sees
 `ParseTaskDocument`/`FillTaskDocument`/`VerifyTaskDocument`; OCR, the model,
 the comparison and the file formats live behind the docauto service.
 
+## Sending the document on
+
+**Send document** (`docauto_send_document`) takes the result out of Paca. It
+resolves the document the same way the other blocks do — the node's pinned
+`document_id`, else the newest document the earlier blocks produced on the
+task — and puts it on the wire in one of two shapes:
+
+| `source` | What is sent | Default method |
+| --- | --- | --- |
+| `json` (default) | values, issues, the last check's disagreements and the status | `POST` |
+| `filled` | the file the fill block produced (`document.docx` / `.xlsx` / `.json`, with the form's own content type) | `PUT` |
+
+```json
+{
+  "docauto_send": {
+    "source": "json",
+    "method": "POST",
+    "url": "https://erp.example/api/payments/{{task.custom_field.payment_id}}",
+    "headers": { "Authorization": "Bearer …" },
+    "body": "",
+    "field_name": "",
+    "file_name": ""
+  }
+}
+```
+
+- `url`, every header value and `body` are `{{variable}}` templates rendered
+  exactly like `call_api`'s: substituted URL values are escaped, header values
+  lose their newlines, and `body` interpolates as a JSON string, so a task
+  title carrying a quote cannot break the payload.
+- Without `body`, a `json` request carries `document_id`, `task_id`,
+  `form_version_id`, `status`, `values`, `issues`, `disagreements`,
+  `output_file_id` and `verified_at` — empty lists as `[]`, never `null`. A
+  body template replaces that payload entirely, for a receiving system that
+  wants its own shape ("accepted": true/false plus its own problem list).
+- `field_name` turns the request into `multipart/form-data` with the payload as
+  one part (`file_name` names it); empty sends the payload as the raw body.
+- A non-2xx answer fails the run step with the response body, like `call_api`:
+  a document the other system refused must not look delivered. An applied step
+  records the source, the document and the status code.
+- Idempotency is the receiving system's call: `{{automation.run_id}}` is stable
+  per run, so a header or a body field can carry it.
+
+The block sends what the chain produced and does not re-check it. The check
+block before it is what turns "problems" into the payload's own
+`disagreements` and `status`, which is how the receiving system learns that a
+document needs attention. A Yandex Disk destination needs the provider's
+two-step upload-href flow and is left to the drive feature; a plain `PUT` or
+`POST` covers S3 presigned URLs, WebDAV and customer APIs today.
+
+### Template variables from the document blocks
+
+After any document block runs, the nodes that follow can template
+`{{docauto.*}}`: `document_id`, `status`, `issue_count`, `issues` (a
+`field: message; …` line), `disagreement_count`, `disagreements`
+(`label: message [value]`), `output_file_id`, `source_file_id`, and every
+field as `docauto.field.<key>`. `automation.run_id` and
+`task.custom_field.<key>` are always available — the latter is how an outside
+system's own id travels from the task into a request. These values live in the
+run's saved walk context, so they survive a `wait` or an agent wait in the
+middle of a graph.
+
+### Branching on the document result
+
+A condition node offers three document-scoped fields next to the task and
+sprint ones:
+
+| Field | Compares |
+| --- | --- |
+| `docauto_status` | the document's status: `parsed`, `review_required`, `approved`, `filled`, `failed` or `disputed` |
+| `docauto_issue_count` | how many issues the parse found |
+| `docauto_disagreement_count` | how many disagreements the check recorded |
+
+They read the values the run's document blocks published (the `{{docauto.*}}`
+variables above). When the walk has not produced a document of its own, the
+task's newest document is used, so a document filled by hand or by an earlier
+automation still branches correctly. A run with no document behind it at all
+only satisfies `is_empty` — "no document" never reads as "clean". Like a
+sprint-scoped field, a document-scoped one ignores the leaf's task target.
+
+That makes both business flows expressible as a graph rather than as a
+convention:
+
+```json
+{
+  "branches": [
+    { "handle": "ok", "tree": { "field": "docauto_issue_count", "operator": "equals", "value": 0 } },
+    { "handle": "problems", "tree": { "field": "docauto_issue_count", "operator": "greater_than", "value": 0 } }
+  ]
+}
+```
+
+The `ok` branch sends the document on (`docauto_send_document` with `source:
+"json"`); the `problems` branch comments on the task naming what is wrong —
+`{{docauto.issues}}` is already a `field: message; …` line — and tags the
+person responsible. A check block's disagreements are the same kind of signal,
+counted by `docauto_disagreement_count` and spelled out by
+`{{docauto.disagreements}}`.
+
 ## Review
 
 Reviewing does not need a re-run of the automation:
@@ -166,10 +267,11 @@ superadmin setting, not a per-project one:
   **A missing row means enabled** — the switch exists to take a block away, not
   to configure every block that ships.
 - Every built-in block is toggleable — all 18 triggers, both conditions
-  (`condition`, `jev_condition`) and all 13 actions, including the three
-  docauto blocks — and the page groups them the way the builder's palette
-  does: **Triggers**, **Conditions**, **Actions**. Plugin-contributed actions
-  are governed by the plugin's own enable/disable switch.
+  (`condition`, `jev_condition`) and all 15 actions, including the four
+  docauto blocks and the drive block — and the page groups them the way the
+  builder's palette does: **Triggers**, **Conditions**, **Actions**.
+  Plugin-contributed actions are governed by the plugin's own enable/disable
+  switch.
 - Routes: `GET /api/v1/admin/automation-blocks` and
   `PUT /api/v1/admin/automation-blocks/{blockType}`, gated by
   `settings.blocks:write` on the `settings` platform root. SUPER_ADMIN holds

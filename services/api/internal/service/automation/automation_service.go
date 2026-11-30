@@ -17,6 +17,7 @@ import (
 	"github.com/robfig/cron/v3"
 
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
+	drivedom "github.com/Paca-AI/api/internal/domain/drive"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
@@ -1041,6 +1042,95 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 			}
 			return nil
 		}
+	case automationdom.ActionDriveFolderFiles:
+		return validateDriveAction(cfg.Drive, strict)
+	case automationdom.ActionDocautoSendDocument:
+		return validateDocautoSendAction(cfg.DocautoSend, strict)
+	}
+	return nil
+}
+
+// validateDocautoSendAction checks the "Отправить документ" block's shape:
+// where the payload goes and which document file it is. The URL is required
+// only at strict (activate) time, like every other action's config, so a node
+// can be placed in a draft before its endpoint exists.
+func validateDocautoSendAction(cfg *automationdom.DocautoSendAction, strict bool) error {
+	if cfg == nil {
+		if strict {
+			return fmt.Errorf("%w: %s requires a url", automationdom.ErrNodeConfigInvalid, automationdom.ActionDocautoSendDocument)
+		}
+		return nil
+	}
+	switch cfg.Source {
+	case "", automationdom.DocautoSendJSON, automationdom.DocautoSendFilled:
+	default:
+		return fmt.Errorf("%w: unknown docauto send source %q", automationdom.ErrNodeConfigInvalid, cfg.Source)
+	}
+	switch strings.ToUpper(cfg.Method) {
+	case "", "POST", "PUT", "PATCH":
+	default:
+		return fmt.Errorf("%w: unsupported docauto send method %q", automationdom.ErrNodeConfigInvalid, cfg.Method)
+	}
+	if cfg.FieldName != "" && strings.ContainsAny(cfg.FieldName, "\r\n") {
+		return fmt.Errorf("%w: the multipart field name must be a single line", automationdom.ErrNodeConfigInvalid)
+	}
+	if strict && strings.TrimSpace(cfg.URL) == "" {
+		return fmt.Errorf("%w: %s requires a url", automationdom.ErrNodeConfigInvalid, automationdom.ActionDocautoSendDocument)
+	}
+	return nil
+}
+
+// validateDriveAction validates the "Файлы из папки" block's config. It checks
+// the shape only — which folder, whose access, how much — because whether a
+// connector or a personal account actually belongs to this project and this
+// caller is settled by the drive service when the node reads (the panel always
+// picks from lists it was given) and the credential itself is verified against
+// the provider when it is stored. strict mode is activation/create time, where
+// a node without a folder is certainly a mistake.
+func validateDriveAction(cfg *automationdom.DriveAction, strict bool) error {
+	if cfg == nil {
+		if strict {
+			return fmt.Errorf("%w: drive_folder_files requires a folder", automationdom.ErrNodeConfigInvalid)
+		}
+		return nil
+	}
+	mode := drivedom.AccessMode(strings.TrimSpace(cfg.Access.Mode))
+	if !mode.Valid() {
+		if strict || cfg.Access.Mode != "" {
+			return fmt.Errorf("%w: drive access mode must be public, connection or personal", automationdom.ErrNodeConfigInvalid)
+		}
+		return nil
+	}
+	switch mode {
+	case drivedom.AccessPublic:
+		key := strings.TrimSpace(cfg.Access.PublicKey)
+		if key == "" {
+			if strict {
+				return fmt.Errorf("%w: a public folder requires its share link", automationdom.ErrNodeConfigInvalid)
+			}
+		} else if len(key) > drivedom.MaxPublicKeyLength {
+			return fmt.Errorf("%w: the share link is longer than %d characters", automationdom.ErrNodeConfigInvalid, drivedom.MaxPublicKeyLength)
+		}
+	case drivedom.AccessConnection:
+		if cfg.Access.ConnectionID == nil && strict {
+			return fmt.Errorf("%w: the connector access mode requires a connection", automationdom.ErrNodeConfigInvalid)
+		}
+	case drivedom.AccessPersonal:
+		if cfg.Access.UserAccountID == nil && strict {
+			return fmt.Errorf("%w: the personal access mode requires an account", automationdom.ErrNodeConfigInvalid)
+		}
+	}
+	if len(cfg.Path) > drivedom.MaxPathLength {
+		return fmt.Errorf("%w: the folder path is longer than %d characters", automationdom.ErrNodeConfigInvalid, drivedom.MaxPathLength)
+	}
+	if cfg.Portion < 0 || cfg.Portion > drivedom.MaxPortion {
+		return fmt.Errorf("%w: portion must be between 1 and %d files", automationdom.ErrNodeConfigInvalid, drivedom.MaxPortion)
+	}
+	if cfg.MaxFileMB < 0 || cfg.MaxFileMB > 1024 {
+		return fmt.Errorf("%w: the file size cap must be between 1 and 1024 MB", automationdom.ErrNodeConfigInvalid)
+	}
+	if len(cfg.Extensions) > 20 {
+		return fmt.Errorf("%w: at most 20 file types can be listed", automationdom.ErrNodeConfigInvalid)
 	}
 	return nil
 }

@@ -2960,7 +2960,8 @@
 				"taskActions": "작업",
 				"flowActions": "흐름 및 연동",
 				"sprintActions": "스프린트",
-				"documentActions": "문서"
+				"documentActions": "문서",
+				"dataActions": "데이터"
 			}
 		},
 		"nodeKind": {
@@ -3005,7 +3006,9 @@
 			"notify": "알림 보내기",
 			"docauto_parse_scan": "스캔을 양식으로 분석",
 			"docauto_fill_form": "양식으로 문서 채우기",
-			"docauto_verify_document": "작성된 문서 검증"
+			"docauto_verify_document": "작성된 문서 검증",
+			"docauto_send_document": "문서 보내기",
+			"drive_folder_files": "폴더의 파일"
 		},
 		"nodeConfig": {
 			"save": "저장",
@@ -3102,7 +3105,18 @@
 					"sprint_goal": "스프린트 목표",
 					"sprint_start_date": "스프린트 시작일",
 					"sprint_end_date": "스프린트 종료일",
-					"child_count": "하위 작업 수"
+					"child_count": "하위 작업 수",
+					"docauto_status": "문서 상태",
+					"docauto_issue_count": "문제 수",
+					"docauto_disagreement_count": "불일치 수"
+				},
+				"docautoStatus": {
+					"parsed": "분석됨",
+					"review_required": "검토 필요",
+					"approved": "승인됨",
+					"filled": "작성됨",
+					"failed": "실패",
+					"disputed": "이의 있음"
 				},
 				"dateMode": {
 					"fixed": "특정 날짜",
@@ -3237,7 +3251,62 @@
 					"llm": "마스크로 충분한 경우에도 모델이 모든 필드를 분석합니다."
 				},
 				"docautoFormLoading": "양식 불러오는 중…",
-				"docautoFormMeta": "{{format}} · 필드 {{count}}개"
+				"docautoFormMeta": "{{format}} · 필드 {{count}}개",
+				"docautoSendHint": "문서를 외부 시스템으로 넘깁니다. 채워진 파일 자체 또는 값·문제·마지막 검사에서 발견된 불일치를 담은 JSON으로 보냅니다. 2xx가 아닌 응답은 단계 실패로 처리됩니다.",
+				"docautoSendSourceLabel": "보낼 내용",
+				"docautoSendSource": {
+					"json": "문서를 JSON으로",
+					"filled": "채워진 파일"
+				},
+				"docautoSendMethodDefault": "블록 기본값(JSON은 POST, 파일은 PUT)",
+				"docautoSendFieldLabel": "multipart 필드",
+				"docautoSendFieldHint": "비워 두면 페이로드를 요청 본문으로 보냅니다. 필드 이름을 지정하면 multipart/form-data로 업로드합니다.",
+				"docautoSendFileNameLabel": "파일 이름",
+				"docautoSendBodyHint": "JSON 전용. 비워 두면 문서 자체의 페이로드(document_id, status, values, issues, disagreements)를 보냅니다. 본문 템플릿을 지정하면 대체됩니다. {{변수}} 값은 JSON 문자열로 삽입됩니다.",
+				"driveAccessLabel": "접근",
+				"driveAccessModes": {
+					"public": "공개 링크",
+					"connection": "연결",
+					"personal": "내 계정"
+				},
+				"driveAccessHints": {
+					"public": "폴더가 링크로 모두에게 공개되어 있어 계정이 필요 없습니다. Yandex가 그대로 제공합니다.",
+					"connection": "프로젝트 또는 공용 연결 계정으로 폴더를 읽습니다. 모든 자동화가 봐야 하는 수신 폴더에 적합합니다.",
+					"personal": "이 블록이 연결된 구성원으로 읽습니다. 모두가 아니라 한 사람에게 공유된 폴더용입니다."
+				},
+				"drivePublicKeyLabel": "폴더 링크",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "연결",
+				"driveConnectionPlaceholder": "연결 선택",
+				"driveConnectionEmpty": "아직 연결이 없습니다. 관리자가 «데이터»에서 추가합니다.",
+				"driveAccountLabel": "계정",
+				"driveAccountPlaceholder": "계정 선택",
+				"driveAccountEmpty": "아직 연결된 계정이 없습니다.",
+				"driveAccountManage": "내 계정 연결",
+				"driveAccountForeign": "이 블록은 다른 구성원의 계정으로 폴더를 읽습니다. 접근이 취소되면 일시 중지됩니다.",
+				"driveFolderLabel": "폴더",
+				"driveFolderRoot": "루트",
+				"driveFolderSelected": "선택됨: {{path}}",
+				"driveBrowseLoading": "폴더를 보는 중…",
+				"driveBrowseFailed": "폴더를 볼 수 없습니다. 접근 권한을 확인하고 다시 시도하세요.",
+				"driveBrowseEmpty": "이 폴더에는 하위 폴더가 없습니다.",
+				"driveBrowseUp": "위로",
+				"driveAccessIncomplete": "위에서 접근을 설정하면 폴더를 볼 수 있습니다.",
+				"driveRecursiveLabel": "하위 폴더 포함",
+				"driveRecursiveHint": "최대 다섯 단계까지 들어갑니다. 끄면 이 폴더만 읽습니다.",
+				"driveExtensionsLabel": "파일 형식",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "쉼표로 구분하고 점은 쓰지 않습니다. 비우면 모든 파일입니다.",
+				"driveBackfillLabel": "기존 파일도 처리",
+				"driveBackfillHint": "끄면 블록이 처음 실행될 때 이미 있던 파일은 확인된 것으로 표시해 그대로 두고, 새 파일과 변경된 파일만 첨부합니다.",
+				"drivePortionLabel": "실행당 파일 수",
+				"drivePortionHint": "한 번의 실행에서 첨부할 파일 수입니다. 나머지는 오래된 것부터 다음 실행에서 처리됩니다.",
+				"driveMaxSizeLabel": "파일 크기 제한(MB)",
+				"driveMaxSizeHint": "더 큰 파일은 건너뛰고 블록 통계에 집계됩니다.",
+				"driveAccountOtherMember": "다른 멤버의 계정",
+				"drivePathHint": "이 블록은 이 폴더를 읽습니다. 파일은 작업에 첨부되며 디스크에는 아무것도 기록되지 않습니다.",
+				"driveNotConfigured": "먼저 접근 방식과 폴더를 선택하세요.",
+				"driveConnectionSignIn": "로그인 필요"
 			},
 			"target": {
 				"label": "적용 대상",

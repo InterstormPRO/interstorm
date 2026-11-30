@@ -123,7 +123,8 @@
 		"profile": "Profil",
 		"security": "Sécurité",
 		"apiKeys": "Clés d'API",
-		"preferences": "Notifications"
+		"preferences": "Notifications",
+		"drive": "Disques"
 	},
 	"preferences": {
 		"title": "Notifications",
@@ -207,6 +208,48 @@
 				"invalid": "La clé d'accès n'a pas pu être vérifiée. Veuillez réessayer.",
 				"generic": "Une erreur s'est produite. Veuillez réessayer."
 			}
+		}
+	},
+	"drive": {
+		"title": "Disques cloud",
+		"subtitle": "Vos propres comptes de disque. Un bloc d'automatisation lié à votre compte lit un dossier en votre nom, et vous seul pouvez voir ou révoquer cet accès.",
+		"loading": "Chargement des comptes…",
+		"loadFailed": "Impossible de charger les comptes. Réessayez.",
+		"emptyTitle": "Aucun compte connecté",
+		"emptyDescription": "Connectez un compte de disque pour qu'une automatisation lise un dossier à travers lui. Un dossier partagé avec vous est lu en votre nom, pas via un compte commun.",
+		"accountUnknown": "Compte pas encore vérifié",
+		"kindOauth": "Connecté",
+		"kindToken": "Jeton d'accès",
+		"delete": "Déconnecter le compte",
+		"connectTitle": "Connecter un compte",
+		"connectHint": "Le nom est pour vous : les automatisations l'affichent dans la liste de vos comptes.",
+		"nameLabel": "Nom",
+		"namePlaceholder": "Mon Yandex Disk",
+		"signIn": "Se connecter à Yandex",
+		"tokenLabel": "Jeton d'accès",
+		"tokenPlaceholder": "Collez le jeton",
+		"tokenHint": "Créé dans Yandex ID pour une application autorisée à lire le disque. Il est stocké chiffré et cesse de fonctionner quand Yandex l'expire.",
+		"connectToken": "Connecter avec un jeton",
+		"connecting": "Connexion…",
+		"privacyNote": "L'identifiant n'appartient qu'à vous : ni un administrateur ni un autre membre ne peut le voir ou l'utiliser. Si vous le révoquez, les blocs d'automatisation liés à votre compte se mettent en pause au lieu de lire le dossier de quelqu'un d'autre.",
+		"oauthNotConfigured": "Cette installation n'a pas d'application OAuth configurée : la connexion est indisponible. Collez plutôt un jeton d'accès.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Connexion du disque…",
+			"workingHint": "Yandex a confirmé l'accès ; le jeton est en cours d'enregistrement.",
+			"doneTitle": "Le disque est connecté",
+			"doneHint": "Les automatisations peuvent désormais lire des dossiers via ce compte.",
+			"failedTitle": "Impossible de connecter le disque",
+			"failedHint": "Le lien de consentement a expiré, a été annulé ou la réponse n'a pas pu être vérifiée. Recommencez depuis la page d'origine.",
+			"back": "Retour"
+		},
+		"errors": {
+			"tokenRefused": "Le disque a refusé ce jeton. Vérifiez qu'il est valide et autorise la lecture du disque.",
+			"tokenRequired": "Collez un jeton d'accès pour connecter le compte.",
+			"deleteFailed": "Impossible de déconnecter le compte. Réessayez.",
+			"generic": "Un problème est survenu. Réessayez."
 		}
 	}
 }

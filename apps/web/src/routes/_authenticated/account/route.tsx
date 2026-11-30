@@ -1,5 +1,5 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { Bell, Key, ShieldCheck, User } from "lucide-react";
+import { Bell, HardDrive, Key, ShieldCheck, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { usePluginAccess } from "@/lib/plugins/access";
@@ -24,6 +24,7 @@ function AccountLayout() {
 	const items = [
 		{ to: "/account", icon: User, label: t("nav.profile"), exact: true },
 		{ to: "/account/security", icon: ShieldCheck, label: t("nav.security") },
+		{ to: "/account/drive", icon: HardDrive, label: t("nav.drive") },
 		{ to: "/account/api-keys", icon: Key, label: t("nav.apiKeys") },
 		...(hasPreferences
 			? [

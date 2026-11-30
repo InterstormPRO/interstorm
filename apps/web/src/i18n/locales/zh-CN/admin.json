@@ -916,6 +916,51 @@
 			"loading": "正在加载区块…",
 			"loadError": "无法加载区块列表。",
 			"saveError": "无法保存更改，请重试。"
+		},
+		"drive": {
+			"title": "云盘",
+			"description": "自动化读取文件夹所用的磁盘账户。区块也可以按链接读取完全公开的文件夹，或以成员本人的账户读取——这些在区块和账户页面中设置，而不是这里。",
+			"newConnection": "新建云盘连接",
+			"emptyTitle": "还没有云盘连接",
+			"emptyDescription": "添加一个供自动化读取文件夹的磁盘账户：登录一次，或粘贴访问令牌。完全公开的文件夹无需连接。",
+			"kindOauth": "已登录",
+			"kindToken": "访问令牌",
+			"needsSignIn": "尚未连接——请登录以完成",
+			"accountUnknown": "账户尚未验证",
+			"signIn": "登录",
+			"signInFailed": "无法开始登录，请重试。",
+			"oauthNotConfigured": "此构建未配置 OAuth 应用，无法登录。请改为粘贴访问令牌。",
+			"bindingNote": "「文件夹中的文件」区块会选用其中一个连接。以本人身份读取文件夹的成员在账户页面连接自己的账户。",
+			"deleteTitle": "删除云盘连接",
+			"deleteDescription": "删除「{{name}}」？所有使用它的自动化区块将停止读取该文件夹，已保存的凭据会被清除。此操作无法撤销。",
+			"deleteError": "无法删除云盘连接，请重试。",
+			"testOk": "已以 {{login}} 身份连接。",
+			"testFailed": "磁盘未响应：{{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Paca 以该账户读取文件夹，绝不会向磁盘写入任何内容。",
+				"editDescription": "修改名称，或粘贴新的访问令牌。令牌留空则保留已保存的令牌。",
+				"namePlaceholder": "项目文件、共享磁盘",
+				"providerLabel": "磁盘",
+				"credentialLabel": "连接方式",
+				"credentialKinds": {
+					"oauth": "登录账户",
+					"token": "粘贴访问令牌"
+				},
+				"credentialHints": {
+					"oauth": "浏览器会打开一次 Yandex；Paca 保存刷新令牌并自行续期。",
+					"token": "令牌按原样使用，Yandex 使其过期后将失效，届时需要更新连接。"
+				},
+				"tokenLabel": "访问令牌",
+				"tokenHint": "在 Yandex ID 为具有磁盘读取权限的应用创建。令牌加密保存，且不再显示。",
+				"tokenPlaceholderNew": "粘贴令牌",
+				"tokenPlaceholderEdit": "已保存——留空则保持不变",
+				"invalid": "请检查各字段：名称必填，粘贴的令牌不能为空。",
+				"accessRevoked": "Yandex 拒绝了这个凭据。请重新登录或粘贴新令牌。",
+				"createAndSignIn": "创建并登录"
+			}
 		}
 	},
 	"serviceAccounts": {

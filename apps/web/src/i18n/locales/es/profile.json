@@ -123,7 +123,8 @@
 		"profile": "Perfil",
 		"security": "Seguridad",
 		"apiKeys": "Claves de API",
-		"preferences": "Notificaciones"
+		"preferences": "Notificaciones",
+		"drive": "Discos"
 	},
 	"preferences": {
 		"title": "Notificaciones",
@@ -207,6 +208,48 @@
 				"invalid": "No se pudo verificar la llave de acceso. Inténtalo de nuevo.",
 				"generic": "Algo salió mal. Inténtalo de nuevo."
 			}
+		}
+	},
+	"drive": {
+		"title": "Discos en la nube",
+		"subtitle": "Sus propias cuentas de disco. Un bloque de automatización vinculado a su cuenta lee una carpeta como usted, y solo usted puede ver o revocar ese acceso.",
+		"loading": "Cargando cuentas…",
+		"loadFailed": "No se pudieron cargar las cuentas. Inténtelo de nuevo.",
+		"emptyTitle": "No hay cuentas conectadas",
+		"emptyDescription": "Conecte una cuenta de disco para que una automatización lea una carpeta a través de ella. Una carpeta compartida con usted se lee como usted, no como una cuenta común.",
+		"accountUnknown": "Cuenta aún no verificada",
+		"kindOauth": "Con sesión",
+		"kindToken": "Token de acceso",
+		"delete": "Desconectar cuenta",
+		"connectTitle": "Conectar una cuenta",
+		"connectHint": "El nombre es para usted: las automatizaciones lo muestran al listar sus cuentas.",
+		"nameLabel": "Nombre",
+		"namePlaceholder": "Mi Yandex Disk",
+		"signIn": "Iniciar sesión en Yandex",
+		"tokenLabel": "Token de acceso",
+		"tokenPlaceholder": "Pegue el token",
+		"tokenHint": "Se crea en Yandex ID para una aplicación con permiso de lectura del disco. Se guarda cifrado y deja de funcionar cuando Yandex lo caduca.",
+		"connectToken": "Conectar con token",
+		"connecting": "Conectando…",
+		"privacyNote": "La credencial es solo suya: ni un administrador ni otro miembro puede verla ni usarla. Si la revoca, los bloques de automatización vinculados a su cuenta se pausan en lugar de leer la carpeta de otra persona.",
+		"oauthNotConfigured": "Esta instalación no tiene una aplicación OAuth configurada, así que no se puede iniciar sesión. Pegue un token de acceso.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Conectando el disco…",
+			"workingHint": "Yandex confirmó el acceso; se está guardando el token.",
+			"doneTitle": "El disco está conectado",
+			"doneHint": "Las automatizaciones ya pueden leer carpetas a través de esta cuenta.",
+			"failedTitle": "No se pudo conectar el disco",
+			"failedHint": "El enlace de consentimiento caducó, se canceló o la respuesta no se pudo verificar. Empiece de nuevo donde estaba.",
+			"back": "Volver"
+		},
+		"errors": {
+			"tokenRefused": "El disco rechazó este token. Compruebe que es válido y permite leer el disco.",
+			"tokenRequired": "Pegue un token de acceso para conectar la cuenta.",
+			"deleteFailed": "No se pudo desconectar la cuenta. Inténtelo de nuevo.",
+			"generic": "Algo salió mal. Inténtelo de nuevo."
 		}
 	}
 }

@@ -139,6 +139,24 @@ var openRouteGroups = []struct {
 		},
 	},
 	{
+		reason: "cloud-drive connector: any signed-in member reads the connector list " +
+			"because the automation \"Файлы из папки\" node panel draws its choice " +
+			"from it, while creating, editing, testing or linking a connector needs " +
+			"settings:write; a member's own drive accounts belong to that member, so " +
+			"no workspace permission gates them, and the consent finish call is " +
+			"authorized by its signed state rather than by a permission",
+		routes: []string{
+			"GET /api/v1/drive/connections",
+			"GET /api/v1/drive/connections/{connectionId}",
+			"GET /api/v1/drive/accounts",
+			"POST /api/v1/drive/accounts",
+			"DELETE /api/v1/drive/accounts/{accountId}",
+			"POST /api/v1/drive/accounts/oauth",
+			"POST /api/v1/drive/oauth/finish",
+			"GET /api/v1/drive/browse",
+		},
+	},
+	{
 		reason: "global agents and chat: any authenticated human may chat with a " +
 			"global agent, like any project member may with a project agent; " +
 			"the /agents/me/* routes are the agent API key's own self-service",
@@ -264,6 +282,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		LLMCatalog:      handler.NewLLMCatalogHandler(nil),
 		Knowledge:       handler.NewKnowledgeHandler(nil),
 		SQLConn:         handler.NewSQLConnectionHandler(nil),
+		Drive:           handler.NewDriveHandler(nil),
 		Log:             log,
 	})
 	routes, ok := router.(chi.Routes)

@@ -1,6 +1,7 @@
 package postgres
 
 import (
+	"context"
 	"net/url"
 	"os"
 	"strings"
@@ -44,7 +45,9 @@ func newIAMPGTestDB(t *testing.T) *sqlx.DB {
 	}
 	t.Cleanup(func() {
 		_ = db.Close()
-		_, _ = admin.ExecContext(t.Context(), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
+		// The test context is already cancelled by the time cleanups run, so the
+		// drop must not inherit it or a failing test leaves its database behind.
+		_, _ = admin.ExecContext(context.WithoutCancel(t.Context()), "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)")
 	})
 	if err := database.RunMigrationsFS(db.DB, migrations.FS); err != nil {
 		t.Fatalf("apply migrations: %v", err)

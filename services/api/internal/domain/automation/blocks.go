@@ -73,6 +73,8 @@ func BuiltinBlocks() []BlockInfo {
 		{Type: string(ActionDocautoParseScan), Kind: KindAction},
 		{Type: string(ActionDocautoFillForm), Kind: KindAction},
 		{Type: string(ActionDocautoVerifyDocument), Kind: KindAction},
+		{Type: string(ActionDocautoSendDocument), Kind: KindAction},
+		{Type: string(ActionDriveFolderFiles), Kind: KindAction},
 	}
 }
 

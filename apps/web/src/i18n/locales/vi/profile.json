@@ -123,7 +123,8 @@
 		"profile": "Hồ sơ",
 		"security": "Bảo mật",
 		"apiKeys": "Khóa API",
-		"preferences": "Thông báo"
+		"preferences": "Thông báo",
+		"drive": "Ổ đĩa"
 	},
 	"preferences": {
 		"title": "Thông báo",
@@ -207,6 +208,48 @@
 				"invalid": "Không thể xác minh khóa truy cập. Vui lòng thử lại.",
 				"generic": "Đã xảy ra lỗi. Vui lòng thử lại."
 			}
+		}
+	},
+	"drive": {
+		"title": "Ổ đĩa đám mây",
+		"subtitle": "Tài khoản ổ đĩa của riêng bạn. Khối tự động hóa gắn với tài khoản của bạn sẽ đọc thư mục dưới danh nghĩa bạn, và chỉ bạn mới xem hay thu hồi được quyền đó.",
+		"loading": "Đang tải tài khoản…",
+		"loadFailed": "Không tải được tài khoản. Vui lòng thử lại.",
+		"emptyTitle": "Chưa kết nối tài khoản nào",
+		"emptyDescription": "Kết nối một tài khoản ổ đĩa để tự động hóa đọc thư mục qua nó. Thư mục được chia sẻ riêng cho bạn sẽ được đọc dưới danh nghĩa bạn, không phải tài khoản chung.",
+		"accountUnknown": "Tài khoản chưa được xác minh",
+		"kindOauth": "Đã đăng nhập",
+		"kindToken": "Token truy cập",
+		"delete": "Ngắt kết nối tài khoản",
+		"connectTitle": "Kết nối tài khoản",
+		"connectHint": "Tên dành cho bạn: tự động hóa hiển thị tên này khi liệt kê tài khoản của bạn.",
+		"nameLabel": "Tên",
+		"namePlaceholder": "Yandex Disk của tôi",
+		"signIn": "Đăng nhập Yandex",
+		"tokenLabel": "Token truy cập",
+		"tokenPlaceholder": "Dán token",
+		"tokenHint": "Tạo trong Yandex ID cho ứng dụng có quyền đọc ổ đĩa. Token được lưu mã hóa và sẽ ngừng hoạt động khi Yandex hết hạn nó.",
+		"connectToken": "Kết nối bằng token",
+		"connecting": "Đang kết nối…",
+		"privacyNote": "Thông tin xác thực chỉ thuộc về bạn: không quản trị viên hay thành viên nào khác xem hay dùng được. Nếu bạn thu hồi, các khối tự động hóa gắn với tài khoản của bạn sẽ tạm dừng thay vì đọc thư mục của người khác.",
+		"oauthNotConfigured": "Bản dựng này chưa cấu hình ứng dụng OAuth nên không thể đăng nhập. Hãy dán token truy cập.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Đang kết nối ổ đĩa…",
+			"workingHint": "Yandex đã xác nhận quyền truy cập; đang lưu token.",
+			"doneTitle": "Ổ đĩa đã được kết nối",
+			"doneHint": "Tự động hóa giờ có thể đọc thư mục qua tài khoản này.",
+			"failedTitle": "Không kết nối được ổ đĩa",
+			"failedHint": "Liên kết đồng ý đã hết hạn, bị hủy hoặc câu trả lời không xác minh được. Hãy bắt đầu lại từ nơi bạn xuất phát.",
+			"back": "Quay lại"
+		},
+		"errors": {
+			"tokenRefused": "Ổ đĩa từ chối token này. Hãy kiểm tra token còn hiệu lực và có quyền đọc ổ đĩa.",
+			"tokenRequired": "Hãy dán token truy cập để kết nối tài khoản.",
+			"deleteFailed": "Không ngắt kết nối được tài khoản. Vui lòng thử lại.",
+			"generic": "Đã xảy ra lỗi. Vui lòng thử lại."
 		}
 	}
 }

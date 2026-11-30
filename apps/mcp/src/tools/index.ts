@@ -61,6 +61,11 @@ import {
 	handleMemoryTool,
 	MEMORY_TOOL_NAMES,
 } from "./memory-tools.js";
+import {
+	getOfficeTools,
+	handleOfficeTool,
+	OFFICE_TOOL_NAMES,
+} from "./office-tools.js";
 import { getOnecTools, handleOnecTool, ONEC_TOOL_NAMES } from "./onec-tools.js";
 import { getProjectTools, handleProjectTool } from "./project-tools.js";
 import { getRAGTools, handleRAGTool, RAG_TOOL_NAMES } from "./rag-tools.js";
@@ -116,6 +121,7 @@ export function getAllTools(): Tool[] {
 		...getWorkspaceTools(),
 		...getGitTools(),
 		...getConversationTools(),
+		...getOfficeTools(),
 		...getImageTools(),
 		...getAnnotationTools(),
 		...getAskTools(),
@@ -352,6 +358,12 @@ export async function handleToolCall(
 		// Image generation through the workspace's configured provider
 		if ((IMAGE_TOOL_NAMES as readonly string[]).includes(name)) {
 			return handleImageTool(name, args, clients.conversationClient);
+		}
+
+		// Office files (docx/pdf/xlsx/csv/pptx) built here and attached to the
+		// conversation — the fast path has no filesystem to write them to.
+		if ((OFFICE_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleOfficeTool(name, args, clients.conversationClient);
 		}
 
 		// Page annotation ("comment") tools

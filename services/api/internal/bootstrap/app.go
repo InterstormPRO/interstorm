@@ -21,6 +21,7 @@ import (
 	"github.com/Paca-AI/api/internal/platform/cache"
 	"github.com/Paca-AI/api/internal/platform/database"
 	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+	platformdrive "github.com/Paca-AI/api/internal/platform/drive"
 	"github.com/Paca-AI/api/internal/platform/kbdb"
 	livekitadapter "github.com/Paca-AI/api/internal/platform/livekit"
 	"github.com/Paca-AI/api/internal/platform/llm"
@@ -42,6 +43,7 @@ import (
 	automationsvc "github.com/Paca-AI/api/internal/service/automation"
 	docsvc "github.com/Paca-AI/api/internal/service/doc"
 	docautosvc "github.com/Paca-AI/api/internal/service/docauto"
+	drivesvc "github.com/Paca-AI/api/internal/service/drive"
 	embeddingsvc "github.com/Paca-AI/api/internal/service/embedding"
 	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
@@ -460,6 +462,26 @@ func New(cfg *config.Config) (*App, error) {
 		Extractor: docautoExtractor,
 	})
 	automationConsumer.WithDocauto(docautoService)
+
+	// Cloud-drive connector (drive feature, slice A). The client speaks one
+	// provider (Yandex Disk), reads public links and pasted tokens with no
+	// OAuth application at all, and adds the consent flow when the
+	// application's id, secret and redirect URL are configured. Secrets are
+	// sealed with the same encryptor as the SQL and 1C connectors.
+	driveClient := platformdrive.New(platformdrive.Config{
+		APIBaseURL:        cfg.Drive.APIBaseURL,
+		OAuthAuthorizeURL: cfg.Drive.OAuthAuthorizeURL,
+		OAuthTokenURL:     cfg.Drive.OAuthTokenURL,
+		ClientID:          cfg.Drive.OAuthClientID,
+		ClientSecret:      cfg.Drive.OAuthClientSecret,
+		RedirectURL:       cfg.Drive.OAuthRedirectURL,
+	})
+	driveService := drivesvc.New(pgRepo.NewDriveRepository(db), encryptor, driveClient).
+		WithOAuth(driveClient).
+		WithAttacher(attachmentService).
+		WithLogger(log)
+	driveHandler := handler.NewDriveHandler(driveService)
+	automationConsumer.WithDrive(driveService)
 
 	// Office documents (docx/xlsx/pptx) have no rendering of their own in a
 	// browser; the attachment preview endpoints convert them to PDF with the
@@ -891,6 +913,7 @@ func New(cfg *config.Config) (*App, error) {
 		Knowledge:          knowledgeHandler,
 		SQLConn:            sqlConnectionHandler,
 		Onec:               onecConnectionHandler,
+		Drive:              driveHandler,
 		Log:                log,
 		CORSAllowedOrigins: cfg.Server.CORSAllowedOrigins,
 		AuthRateLimit:      cfg.Server.AuthRateLimit,

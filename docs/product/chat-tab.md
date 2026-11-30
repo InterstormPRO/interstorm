@@ -118,6 +118,7 @@ An answer can hand back more than text — a diagram, a page, a file. What the t
 | a ` ```mermaid ` fence | the diagram itself, drawn from the code with Mermaid's `securityLevel: strict`; the source stays hidden |
 | a ` ```html ` fence | the page in a sandboxed iframe, with a **Preview** button for the full-size view |
 | files the agent produced | a card per file under the reply — name, size and kind, with **Preview** (images, SVG, PDF, HTML, Markdown, text, JSON, and Office documents as a converted PDF) or **Download** |
+| a request for a document, a table or a deck | the file itself, built on the spot — Word, PDF, Excel, CSV or PowerPoint — and attached as one of those cards; no sandbox needed (see [Asking for a file](#asking-for-a-file)) |
 
 Every card carries its own **Download** link, and the preview offers it too. It points at the API's content endpoint, so the bytes travel with the reader's own session; the response says whether the browser may show the file inline or must save it. An Office document (`.docx`, `.xlsx`, `.pptx` and their legacy/ODF siblings) is converted to PDF by LibreOffice inside the API, cached in the object store and shown in the same viewer — the conversion happens once per file, on first preview. A failed or unsupported conversion says so in the dialog and leaves the download link in place.
 
@@ -131,6 +132,15 @@ Every card carries its own **Download** link, and the preview offers it too. It 
 
 With **Code Interpreter** on, that directive is the "plan, then build" workflow: the reply opens with a numbered plan, the tool blocks show each step, and the results arrive as attachment cards under the same reply. The sandbox-side instructions come from the bundled `artifact-builder` skill — see [chat-agent.md](../ai-agent/chat-agent.md#artifacts).
 
+### Asking for a file
+
+*"Сделай презентацию для инвестора"*, *"собери отчёт в Word"*, *"выгрузи бюджет в Excel"* — ask in the dialog and the file comes back attached to the answer. The agent builds it with its office tools (`create_document`, `create_spreadsheet`, `create_presentation`), which render the bytes inside the agent runtime and attach them to the same thread as any other artifact: a card with the name, the kind, a preview and a direct download. No switch is needed and nothing is executed: it works in a plain dialog, in a sandbox dialog and in a run alike.
+
+- **Formats.** Word (`.docx`) and PDF from headings, paragraphs, bullet and numbered lists, quotes, tables and page breaks; Excel (`.xlsx`, several sheets, real numbers so formulas work) or CSV (UTF-8 with a BOM, so Excel opens it without a locale dance); PowerPoint (`.pptx`, 16:9, speaker notes). Russian and English text both render — the PDF writer ships its own Cyrillic-capable font.
+- **It is a file, not a page.** The request never becomes a document in the project's **Docs** tab: that is what `write_doc` does, and a deliverable you hand over is not that. If you want a Paca page *and* a file, ask for both.
+- **Revising.** Ask for changes in the same dialog: the agent builds the file again under a new name, so the earlier version stays in the thread. A file over the 10 MB attachment limit is refused with an explanation rather than silently truncated.
+- **When the sandbox is still the better tool.** Content that has to be computed or drawn first — numbers from a database, a matplotlib chart, a picture to embed — is built in the sandbox and attached from there; the office tools remain available in that turn for the final packaging. Turn **Code Interpreter** on for that kind of request (see [Plan mode](#plan-mode)).
+
 ## Roles
 
 - **Chat operator** is the project role for someone who only talks to agents: it grants `projects:read`, `agents:read`, `conversations:read`, `conversations:write` and `docs:read` inside the project — and nothing else: no tasks, no sprints, no Git, no environments, no agent configuration. Assign it on **Project → Team** or **Project → Roles**. Anyone who may already edit project content (Editor, Admin) does not need it.
@@ -143,7 +153,7 @@ With **Code Interpreter** on, that directive is the "plan, then build" workflow:
 - Escalation applies to **chat agents only**. `llm` and `acp` agents already run in a sandbox or an environment and are started from tasks, not from the dialogs composer.
 - The turn's timeout, iteration budget and parallelism come from the chat agent's settings, snapshotted into the twin when it is created.
 - A sandbox answer costs more and takes longer than a fast one; keep the switch on for questions that need a calculation, a file or a verification, and off for reading Paca's own data.
-- Answers are text, tool output and artifacts: diagrams and HTML pages render from the reply itself, files the sandbox produced arrive as attachment cards with a preview and a download link (see [Artifacts](#artifacts)). A fast answer has no filesystem, so it can only return text — a diagram or an HTML fence still renders, but a `.docx` needs the switch on.
+- Answers are text, tool output and artifacts: diagrams and HTML pages render from the reply itself, files the agent produced arrive as attachment cards with a preview and a download link (see [Artifacts](#artifacts)). A fast answer has no filesystem, but it can still build a document, a workbook or a deck on the fly (see [Asking for a file](#asking-for-a-file)) — what it cannot do is compute over data or run code, so a chart drawn from live numbers needs the switch on.
 - **A skill's files need the sandbox too.** Without **Code Interpreter** the agent gets the instructions and nothing else; a skill whose value is a script or a template only works escalated.
 - **An answer without a Sources block is not a sourced answer.** The block lists what the automatic search retrieved, so a reply with no block was built from the agent's tools and its own knowledge — check it where the answer must be traceable, and turn on **Answer from the knowledge base** for questions the library should settle.
 

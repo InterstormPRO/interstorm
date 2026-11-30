@@ -916,6 +916,51 @@
 			"loading": "Đang tải khối…",
 			"loadError": "Không tải được danh sách khối.",
 			"saveError": "Không lưu được thay đổi. Hãy thử lại."
+		},
+		"drive": {
+			"title": "Ổ đĩa đám mây",
+			"description": "Tài khoản ổ đĩa mà các tự động hóa dùng để đọc thư mục. Một khối cũng có thể đọc thư mục công khai hoàn toàn qua liên kết, hoặc đọc bằng tài khoản của chính thành viên — điều đó được đặt trên khối và trong khu vực tài khoản, không phải ở đây.",
+			"newConnection": "Kết nối ổ đĩa mới",
+			"emptyTitle": "Chưa có kết nối ổ đĩa nào",
+			"emptyDescription": "Thêm một tài khoản ổ đĩa để tự động hóa đọc thư mục: đăng nhập một lần hoặc dán token truy cập. Thư mục công khai hoàn toàn không cần kết nối.",
+			"kindOauth": "Đã đăng nhập",
+			"kindToken": "Token truy cập",
+			"needsSignIn": "Chưa kết nối — hãy đăng nhập để hoàn tất",
+			"accountUnknown": "Tài khoản chưa được xác minh",
+			"signIn": "Đăng nhập",
+			"signInFailed": "Không bắt đầu được việc đăng nhập. Vui lòng thử lại.",
+			"oauthNotConfigured": "Bản dựng này chưa cấu hình ứng dụng OAuth nên không thể đăng nhập. Hãy dán token truy cập.",
+			"bindingNote": "Khối «Tệp từ thư mục» chọn một trong các kết nối này. Thành viên đọc thư mục dưới danh nghĩa của mình sẽ kết nối tài khoản riêng trong khu vực tài khoản.",
+			"deleteTitle": "Xóa kết nối ổ đĩa",
+			"deleteDescription": "Xóa «{{name}}»? Mọi khối tự động hóa đang dùng nó sẽ ngừng đọc thư mục và thông tin xác thực đã lưu sẽ bị xóa. Không thể hoàn tác.",
+			"deleteError": "Không xóa được kết nối ổ đĩa. Vui lòng thử lại.",
+			"testOk": "Đã kết nối với tư cách {{login}}.",
+			"testFailed": "Ổ đĩa không phản hồi: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Paca đọc thư mục bằng tài khoản này. Không có gì được ghi lên ổ đĩa.",
+				"editDescription": "Đổi tên hoặc dán token truy cập mới. Token để trống sẽ giữ lại token đã lưu.",
+				"namePlaceholder": "Tệp dự án, ổ đĩa chung",
+				"providerLabel": "Ổ đĩa",
+				"credentialLabel": "Cách kết nối",
+				"credentialKinds": {
+					"oauth": "Đăng nhập vào tài khoản",
+					"token": "Dán token truy cập"
+				},
+				"credentialHints": {
+					"oauth": "Trình duyệt mở Yandex một lần; Paca lưu refresh token và tự gia hạn quyền truy cập.",
+					"token": "Token được dùng nguyên trạng và sẽ ngừng hoạt động khi Yandex hết hạn nó — khi đó phải cập nhật kết nối."
+				},
+				"tokenLabel": "Token truy cập",
+				"tokenHint": "Tạo trong Yandex ID cho một ứng dụng có quyền đọc ổ đĩa. Token được lưu mã hóa và không hiển thị lại.",
+				"tokenPlaceholderNew": "Dán token",
+				"tokenPlaceholderEdit": "Đã lưu — để trống nếu không đổi",
+				"invalid": "Hãy kiểm tra các trường: tên là bắt buộc và token dán vào không được để trống.",
+				"accessRevoked": "Yandex từ chối thông tin xác thực này. Hãy đăng nhập lại hoặc dán token mới.",
+				"createAndSignIn": "Tạo và đăng nhập"
+			}
 		}
 	},
 	"serviceAccounts": {

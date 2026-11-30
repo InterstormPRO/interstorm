@@ -30,6 +30,11 @@ type Config struct {
 	// OfficePreview drives the in-app PDF rendering of Office documents
 	// (docx/xlsx/pptx preview in the chat and task attachments).
 	OfficePreview OfficePreviewConfig
+	// Drive configures the cloud-drive connector behind the automation
+	// "Файлы из папки" node. Everything is optional: public links and pasted
+	// tokens work with no configuration at all, and the consent flow turns on
+	// once an OAuth application is registered.
+	Drive DriveConfig
 	// KB points at the vector knowledge base, which lives in its own database
 	// (kb-db) — see KBConfig. Both DSNs empty means the RAG feature is off.
 	KB         KBConfig
@@ -202,6 +207,30 @@ type StorageConfig struct {
 	AccessKeyID     string
 	SecretAccessKey string
 	UseSSL          bool // set true when Endpoint is HTTPS
+}
+
+// DriveConfig holds the cloud-drive connector settings.
+//
+// The OAuth application is optional by design: a self-hosted installation can
+// read a fully public folder and a folder shared with a member who pasted a
+// token without registering anything at the provider. The consent flow appears
+// in the UI only when the three application fields are set.
+type DriveConfig struct {
+	// APIBaseURL overrides the provider's REST root (DRIVE_API_BASE_URL):
+	// the e2e stack points it at a stub, and a proxied installation keeps the
+	// traffic local.
+	APIBaseURL string
+	// OAuthClientID, OAuthClientSecret and OAuthRedirectURL identify the
+	// application registered at the provider. Redirect URL is the web page
+	// the provider sends the browser back to, e.g.
+	// https://paca.example.com/drive/callback.
+	OAuthClientID     string
+	OAuthClientSecret string
+	OAuthRedirectURL  string
+	// OAuthAuthorizeURL and OAuthTokenURL override the consent and token
+	// endpoints (DRIVE_OAUTH_AUTHORIZE_URL / DRIVE_OAUTH_TOKEN_URL).
+	OAuthAuthorizeURL string
+	OAuthTokenURL     string
 }
 
 // OfficePreviewConfig holds the settings of the LibreOffice-backed preview of

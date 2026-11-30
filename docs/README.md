@@ -14,6 +14,7 @@ This directory is the main documentation home for Paca.
 - [architecture/knowledge-base.md](architecture/knowledge-base.md): the separate pgvector database behind RAG — roles, schema, ingestion pipeline, start-up provisioning.
 - [architecture/automation-workflows.md](architecture/automation-workflows.md): triggers, conditions and actions of the workflow engine, including triggering an AI agent.
 - [architecture/document-automation.md](architecture/document-automation.md): the two docauto automation blocks (parse a scan into a validated form, fill a Word/Excel/JSON document), review flow, and the superadmin block registry.
+- [architecture/cloud-drive.md](architecture/cloud-drive.md): the **Files from a folder** automation block — connectors and member accounts, the three access modes (public link, shared connector, personal), the file ledger that makes "only new and changed" work, and the OAuth round trip.
 - [architecture/manual-sort-algorithm.md](architecture/manual-sort-algorithm.md): ordering rules behind drag-and-drop lists.
 - [ai-agent/overview.md](ai-agent/overview.md): how the agent types fit together and which document covers which part.
 - [ai-agent/agent-runner-service.md](ai-agent/agent-runner-service.md): the runner service — dispatch, sandbox lifecycle, environments, configuration.
@@ -53,6 +54,9 @@ This directory is the main documentation home for Paca.
 - [plugins/skills-plugin-system.md](plugins/skills-plugin-system.md): skills — `SKILL.md`, the workspace catalog, upload and Git import, refresh, per-agent attachment.
 - [plugins/mcp-plugin-system.md](plugins/mcp-plugin-system.md): plugin-contributed MCP tools and how the Paca MCP server loads them.
 - [plugins/git-provider-spi.md](plugins/git-provider-spi.md): the interface a plugin implements to add a Git host.
+- [spikes/tool-loop.md](spikes/tool-loop.md): spike 0.2 — how a tool call is shaped in the OpenAI and Anthropic streams, and what the chat loop does with it.
+- [spikes/kb-db-pgvector.md](spikes/kb-db-pgvector.md): spike 0.3 — the knowledge-base database: separate container, two roles, extensions, schema and the embedding dimension check.
+- [spikes/odata-1c.md](spikes/odata-1c.md): spike 0.4 — the read-only 1C OData connector: what is already guaranteed, and the measurement plan deferred to phase 5.
 
 ## Principles
 

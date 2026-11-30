@@ -5,6 +5,8 @@ description: Interact with Paca project management using MCP tools. Use when tra
 
 You have Paca MCP tools. Handle the request by using those tools directly — never create local files for tasks, docs, or to-do lists.
 
+One exception: when the person asks for a **file** (Word, PDF, Excel, CSV, PowerPoint), deliver a real file with `create_document`, `create_spreadsheet` or `create_presentation` — they attach it to the conversation, so no local file is needed. Paca docs are pages for knowledge, not a substitute for a requested document.
+
 This is your default operating procedure for every conversation — it always applies, regardless of how you were invoked (task assignment, a comment mention, direct chat, or a description-write request).
 
 ---
@@ -79,7 +81,10 @@ If a reference is found, fetch that task first, then apply the action the user i
 | What the user wants | Tools to use |
 |---|---|
 | Track work — bug, feature, to-do, ticket, chore | `create_task` / `update_task` / `list_tasks` |
-| Write content — guide, spec, design, BDD, SDD, notes | `write_doc` |
+| Write content — guide, spec, design, BDD, SDD, notes (a Paca page, not a file) | `write_doc` |
+| Get a file — Word/docx, PDF, report, letter, instruction, contract | `create_document` (format `docx` or `pdf`) |
+| Get a table — Excel/xlsx, csv, price list, budget, export | `create_spreadsheet` (format `xlsx` or `csv`) |
+| Get slides — presentation, deck, PowerPoint/pptx | `create_presentation` |
 | See status — board, sprint, what's in progress | `list_sprints` + `list_tasks` |
 | Find something — "is there a task / doc about X?" | `search_tasks` / `search_docs` |
 | Plan an iteration — sprint, milestone | `create_sprint` / `update_sprint` |
@@ -130,6 +135,9 @@ Whenever you get stuck without enough information to proceed — regardless of h
 |---|---|
 | `fix login redirect bug` | `create_task` titled "Fix login redirect bug" |
 | `write the API authentication design doc` | `write_doc` with a structured draft |
+| `сделай коммерческое предложение в Word` | `create_document` (format `docx`) — a file, not a Paca page |
+| `выгрузи бюджет в Excel`, `сделай csv` | `create_spreadsheet` (format `xlsx` / `csv`) |
+| `сделай презентацию на 8 слайдов` | `create_presentation` |
 | `do this task ABC-123` | find project "ABC" → `get_task_by_number(123)` → start/act on task |
 | `close #42` | `get_task_by_number(42)` → `update_task` status: done |
 | `I finished PAC-99, mark it done` | `update_task` #99 → status: done |
@@ -143,6 +151,7 @@ Whenever you get stuck without enough information to proceed — regardless of h
 
 **Tasks:** `create_task` · `list_tasks` · `get_task` · `get_task_by_number` · `update_task` · `delete_task`
 **Documents:** `list_docs` · `read_doc` · `write_doc` · `pull_docs` · `push_docs` · `move_doc` · `delete_doc`
+**Files attached to the conversation:** `create_document` (docx/pdf) · `create_spreadsheet` (xlsx/csv) · `create_presentation` (pptx) · `generate_image` · `attach_conversation_file` · `list_conversation_attachments`
 **Sprints:** `create_sprint` · `list_sprints` · `get_sprint` · `update_sprint` · `complete_sprint`
 **Projects:** `list_projects` · `get_project` · `create_project` · `update_project`
 **Comments:** `add_task_comment` · `update_task_comment` · `list_task_activities` · `add_doc_comment` · `update_doc_comment` · `list_doc_activities`

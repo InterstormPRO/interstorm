@@ -256,7 +256,11 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The MCP server provides **81 tools** across **16 categories** for comprehensive project management.
+The server registers **131 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
+catalog. The sections below cover the task, document and git families, and the same
+file also lists the data connectors (SQL, 1C), knowledge bases, memory, conversation
+attachments, document mirrors, annotations, image generation, ask-the-user and the
+office writers.
 
 
 > **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
@@ -284,12 +288,21 @@ The MCP server provides **81 tools** across **16 categories** for comprehensive 
 - `delete_sprint` - Delete a sprint
 - `complete_sprint` - Mark a sprint as completed
 
-### 📄 Document Management (5 tools)
-- `list_documents` - List all documents in a project
-- `get_document` - Get details of a specific document
-- `create_document` - Create a new document
-- `update_document` - Update an existing document
-- `delete_document` - Delete a document
+### 📄 Documents (7 tools)
+Paca pages inside a project's Docs tab — not files.
+- `list_docs` - List one folder of a project's documents (folders first, then documents; paged)
+- `read_doc` - Read a document, or one part of it (`outline`, `section`, `lines`), with line numbers and its ETag
+- `grep_docs` - Find lines across documents, literal or regex, with context
+- `edit_doc` - Replace an exact string, rewriting only the blocks it touches
+- `write_doc` - Create a document from Markdown, or replace one at a path
+- `move_doc` - Move or rename a document or folder
+- `delete_doc` - Delete a document or an empty folder
+
+### 📄 Office files (3 tools)
+Word/PDF, Excel/CSV and PowerPoint files, rendered by the server itself (no sandbox, no code execution) and attached to the conversation as a downloadable card.
+- `create_document` - Word (.docx) or PDF from typed blocks (headings, paragraphs, lists, quotes, tables, page breaks); at most 200 blocks and 60 000 characters
+- `create_spreadsheet` - Excel (.xlsx, up to 20 named sheets) or CSV (one sheet, UTF-8 with a BOM)
+- `create_presentation` - PowerPoint (.pptx, 16:9, up to 60 slides and 12 bullets each, with speaker notes)
 
 ### 👥 Project Members (5 tools)
 - `list_project_members` - List the members of a project (paged)

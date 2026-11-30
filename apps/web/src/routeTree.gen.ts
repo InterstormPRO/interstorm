@@ -25,6 +25,7 @@ import { Route as AuthenticatedProjectsProjectIdRouteImport } from './routes/_au
 import { Route as AuthenticatedConversationsConversationIdRouteImport } from './routes/_authenticated/conversations/$conversationId'
 import { Route as AuthenticatedAccountSecurityRouteImport } from './routes/_authenticated/account/security'
 import { Route as AuthenticatedAccountPreferencesRouteImport } from './routes/_authenticated/account/preferences'
+import { Route as AuthenticatedAccountDriveRouteImport } from './routes/_authenticated/account/drive'
 import { Route as AuthenticatedAccountApiKeysRouteImport } from './routes/_authenticated/account/api-keys'
 import { Route as AuthenticatedProjectsProjectIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/index'
 import { Route as AuthenticatedAdminUsersIndexRouteImport } from './routes/_authenticated/admin/users/index'
@@ -37,6 +38,7 @@ import { Route as AuthenticatedAdminAgentsIndexRouteImport } from './routes/_aut
 import { Route as AuthenticatedProjectsProjectIdConversationsRouteImport } from './routes/_authenticated/projects/$projectId/conversations'
 import { Route as AuthenticatedPluginPagesPluginIdSlugRouteImport } from './routes/_authenticated/plugin-pages/$pluginId/$slug'
 import { Route as AuthenticatedGitSetupCallbackRouteImport } from './routes/_authenticated/git/setup/callback'
+import { Route as AuthenticatedDriveSetupCallbackRouteImport } from './routes/_authenticated/drive/setup/callback'
 import { Route as AuthenticatedProjectsProjectIdTeamIndexRouteImport } from './routes/_authenticated/projects/$projectId/team/index'
 import { Route as AuthenticatedProjectsProjectIdSettingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/settings/index'
 import { Route as AuthenticatedProjectsProjectIdMeetingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/meetings/index'
@@ -153,6 +155,12 @@ const AuthenticatedAccountPreferencesRoute =
     path: '/preferences',
     getParentRoute: () => AuthenticatedAccountRouteRoute,
   } as any)
+const AuthenticatedAccountDriveRoute =
+  AuthenticatedAccountDriveRouteImport.update({
+    id: '/drive',
+    path: '/drive',
+    getParentRoute: () => AuthenticatedAccountRouteRoute,
+  } as any)
 const AuthenticatedAccountApiKeysRoute =
   AuthenticatedAccountApiKeysRouteImport.update({
     id: '/api-keys',
@@ -223,6 +231,12 @@ const AuthenticatedGitSetupCallbackRoute =
   AuthenticatedGitSetupCallbackRouteImport.update({
     id: '/git/setup/callback',
     path: '/git/setup/callback',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
+const AuthenticatedDriveSetupCallbackRoute =
+  AuthenticatedDriveSetupCallbackRouteImport.update({
+    id: '/drive/setup/callback',
+    path: '/drive/setup/callback',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
 const AuthenticatedProjectsProjectIdTeamIndexRoute =
@@ -414,6 +428,7 @@ export interface FileRoutesByFullPath {
   '/login/mfa': typeof LoginMfaRoute
   '/meet/$token': typeof MeetTokenRoute
   '/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
+  '/account/drive': typeof AuthenticatedAccountDriveRoute
   '/account/preferences': typeof AuthenticatedAccountPreferencesRoute
   '/account/security': typeof AuthenticatedAccountSecurityRoute
   '/conversations/$conversationId': typeof AuthenticatedConversationsConversationIdRoute
@@ -421,6 +436,7 @@ export interface FileRoutesByFullPath {
   '/account/': typeof AuthenticatedAccountIndexRoute
   '/conversations/': typeof AuthenticatedConversationsIndexRoute
   '/home/': typeof AuthenticatedHomeIndexRoute
+  '/drive/setup/callback': typeof AuthenticatedDriveSetupCallbackRoute
   '/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsRouteWithChildren
@@ -469,12 +485,14 @@ export interface FileRoutesByTo {
   '/login/mfa': typeof LoginMfaRoute
   '/meet/$token': typeof MeetTokenRoute
   '/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
+  '/account/drive': typeof AuthenticatedAccountDriveRoute
   '/account/preferences': typeof AuthenticatedAccountPreferencesRoute
   '/account/security': typeof AuthenticatedAccountSecurityRoute
   '/conversations/$conversationId': typeof AuthenticatedConversationsConversationIdRoute
   '/account': typeof AuthenticatedAccountIndexRoute
   '/conversations': typeof AuthenticatedConversationsIndexRoute
   '/home': typeof AuthenticatedHomeIndexRoute
+  '/drive/setup/callback': typeof AuthenticatedDriveSetupCallbackRoute
   '/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/admin/agents': typeof AuthenticatedAdminAgentsIndexRoute
@@ -526,6 +544,7 @@ export interface FileRoutesById {
   '/login/mfa': typeof LoginMfaRoute
   '/meet/$token': typeof MeetTokenRoute
   '/_authenticated/account/api-keys': typeof AuthenticatedAccountApiKeysRoute
+  '/_authenticated/account/drive': typeof AuthenticatedAccountDriveRoute
   '/_authenticated/account/preferences': typeof AuthenticatedAccountPreferencesRoute
   '/_authenticated/account/security': typeof AuthenticatedAccountSecurityRoute
   '/_authenticated/conversations/$conversationId': typeof AuthenticatedConversationsConversationIdRoute
@@ -533,6 +552,7 @@ export interface FileRoutesById {
   '/_authenticated/account/': typeof AuthenticatedAccountIndexRoute
   '/_authenticated/conversations/': typeof AuthenticatedConversationsIndexRoute
   '/_authenticated/home/': typeof AuthenticatedHomeIndexRoute
+  '/_authenticated/drive/setup/callback': typeof AuthenticatedDriveSetupCallbackRoute
   '/_authenticated/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/_authenticated/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/_authenticated/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsRouteWithChildren
@@ -585,6 +605,7 @@ export interface FileRouteTypes {
     | '/login/mfa'
     | '/meet/$token'
     | '/account/api-keys'
+    | '/account/drive'
     | '/account/preferences'
     | '/account/security'
     | '/conversations/$conversationId'
@@ -592,6 +613,7 @@ export interface FileRouteTypes {
     | '/account/'
     | '/conversations/'
     | '/home/'
+    | '/drive/setup/callback'
     | '/git/setup/callback'
     | '/plugin-pages/$pluginId/$slug'
     | '/projects/$projectId/conversations'
@@ -640,12 +662,14 @@ export interface FileRouteTypes {
     | '/login/mfa'
     | '/meet/$token'
     | '/account/api-keys'
+    | '/account/drive'
     | '/account/preferences'
     | '/account/security'
     | '/conversations/$conversationId'
     | '/account'
     | '/conversations'
     | '/home'
+    | '/drive/setup/callback'
     | '/git/setup/callback'
     | '/plugin-pages/$pluginId/$slug'
     | '/admin/agents'
@@ -696,6 +720,7 @@ export interface FileRouteTypes {
     | '/login/mfa'
     | '/meet/$token'
     | '/_authenticated/account/api-keys'
+    | '/_authenticated/account/drive'
     | '/_authenticated/account/preferences'
     | '/_authenticated/account/security'
     | '/_authenticated/conversations/$conversationId'
@@ -703,6 +728,7 @@ export interface FileRouteTypes {
     | '/_authenticated/account/'
     | '/_authenticated/conversations/'
     | '/_authenticated/home/'
+    | '/_authenticated/drive/setup/callback'
     | '/_authenticated/git/setup/callback'
     | '/_authenticated/plugin-pages/$pluginId/$slug'
     | '/_authenticated/projects/$projectId/conversations'
@@ -868,6 +894,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAccountPreferencesRouteImport
       parentRoute: typeof AuthenticatedAccountRouteRoute
     }
+    '/_authenticated/account/drive': {
+      id: '/_authenticated/account/drive'
+      path: '/drive'
+      fullPath: '/account/drive'
+      preLoaderRoute: typeof AuthenticatedAccountDriveRouteImport
+      parentRoute: typeof AuthenticatedAccountRouteRoute
+    }
     '/_authenticated/account/api-keys': {
       id: '/_authenticated/account/api-keys'
       path: '/api-keys'
@@ -950,6 +983,13 @@ declare module '@tanstack/react-router' {
       path: '/git/setup/callback'
       fullPath: '/git/setup/callback'
       preLoaderRoute: typeof AuthenticatedGitSetupCallbackRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/drive/setup/callback': {
+      id: '/_authenticated/drive/setup/callback'
+      path: '/drive/setup/callback'
+      fullPath: '/drive/setup/callback'
+      preLoaderRoute: typeof AuthenticatedDriveSetupCallbackRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/projects/$projectId/team/': {
@@ -1153,6 +1193,7 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedAccountRouteRouteChildren {
   AuthenticatedAccountApiKeysRoute: typeof AuthenticatedAccountApiKeysRoute
+  AuthenticatedAccountDriveRoute: typeof AuthenticatedAccountDriveRoute
   AuthenticatedAccountPreferencesRoute: typeof AuthenticatedAccountPreferencesRoute
   AuthenticatedAccountSecurityRoute: typeof AuthenticatedAccountSecurityRoute
   AuthenticatedAccountIndexRoute: typeof AuthenticatedAccountIndexRoute
@@ -1161,6 +1202,7 @@ interface AuthenticatedAccountRouteRouteChildren {
 const AuthenticatedAccountRouteRouteChildren: AuthenticatedAccountRouteRouteChildren =
   {
     AuthenticatedAccountApiKeysRoute: AuthenticatedAccountApiKeysRoute,
+    AuthenticatedAccountDriveRoute: AuthenticatedAccountDriveRoute,
     AuthenticatedAccountPreferencesRoute: AuthenticatedAccountPreferencesRoute,
     AuthenticatedAccountSecurityRoute: AuthenticatedAccountSecurityRoute,
     AuthenticatedAccountIndexRoute: AuthenticatedAccountIndexRoute,
@@ -1298,6 +1340,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedConversationsRoute: typeof AuthenticatedConversationsRouteWithChildren
   AuthenticatedProjectsProjectIdRoute: typeof AuthenticatedProjectsProjectIdRouteWithChildren
   AuthenticatedHomeIndexRoute: typeof AuthenticatedHomeIndexRoute
+  AuthenticatedDriveSetupCallbackRoute: typeof AuthenticatedDriveSetupCallbackRoute
   AuthenticatedGitSetupCallbackRoute: typeof AuthenticatedGitSetupCallbackRoute
   AuthenticatedPluginPagesPluginIdSlugRoute: typeof AuthenticatedPluginPagesPluginIdSlugRoute
   AuthenticatedAdminAgentsIndexRoute: typeof AuthenticatedAdminAgentsIndexRoute
@@ -1318,6 +1361,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedProjectsProjectIdRoute:
     AuthenticatedProjectsProjectIdRouteWithChildren,
   AuthenticatedHomeIndexRoute: AuthenticatedHomeIndexRoute,
+  AuthenticatedDriveSetupCallbackRoute: AuthenticatedDriveSetupCallbackRoute,
   AuthenticatedGitSetupCallbackRoute: AuthenticatedGitSetupCallbackRoute,
   AuthenticatedPluginPagesPluginIdSlugRoute:
     AuthenticatedPluginPagesPluginIdSlugRoute,

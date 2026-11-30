@@ -27,6 +27,76 @@ the released version with its date.
 
 ### Added
 
+- **A chat agent can build the Word, Excel or PowerPoint file itself.** The Paca
+  MCP server gained three writers — `create_document` (Word, PDF),
+  `create_spreadsheet` (Excel, CSV) and `create_presentation` (PowerPoint) —
+  rendered in-process (`apps/mcp/src/office/`) and attached to the conversation
+  through the same attachment endpoint a sandbox turn uses, so the file appears in
+  the thread as a normal downloadable card. A fast chat turn has no filesystem and
+  cannot run code, which until now meant it could only answer in text or write a
+  Paca page; asking for a document, a table or a deck now produces the file, and a
+  PDF keeps Cyrillic readable because the writer embeds DejaVu. Both ways to a file
+  remain, and the skills, the fast turn's own system prompt and `paca-doc` now say
+  which is which: content that needs no computation goes straight through the office
+  tools, computed or drawn content goes to the sandbox (Code Interpreter), and
+  `write_doc` is never the answer to "make me a file". Limits: 200 blocks and
+  60 000 characters per document, 20 sheets, 60 slides at 12 bullets each, and a
+  rendered file over the 10 MB attachment limit is refused with an explanation.
+
+- **Files from a folder: documents on Yandex Disk can feed a task.** A new
+  **Files from a folder** (`drive_folder_files`) action walks a cloud folder and
+  attaches every file it has not seen before to the task the automation runs on.
+  One selector says how the folder is reached: a fully public share link (no
+  account at all), a **connection** of the project or installation, or a
+  member's own account — the last records "от имени X" and pauses the node with
+  the reason if that access is revoked rather than silently reading as somebody
+  else. Connectors and member accounts hold either an OAuth refresh token (the
+  "sign in" button appears once `DRIVE_OAUTH_CLIENT_*` is set; the browser lands
+  on `/drive/setup/callback` and the signed state carries the authorization) or
+  a pasted access token, and the secret is stored encrypted and never returned
+  by the API. The first run over an existing folder only records what is there
+  and attaches nothing unless **backfill** is on; after that the ledger keyed by
+  the provider path and md5 makes "only files added or changed since the last
+  run" exact. A run downloads a portion (10 default, 50 max) oldest-first, a
+  file above the size cap (50 MB default) is skipped and counted, three failed
+  attempts retire a file, a queue past 500 rows pauses the node, and subfolders
+  are read only when asked (five levels). The folder is picked by browsing the
+  same access the block will save. Yandex Disk ships today behind
+  `internal/platform/drive`'s `Provider` interface. Connectors live in
+  **Admin → Settings → Data → Cloud drives** and a member's own accounts in
+  **Account → Drives**; see
+  [docs/architecture/cloud-drive.md](docs/architecture/cloud-drive.md).
+
+- **A finished document can be handed on to another system, and the document
+  blocks' findings are available to the rest of the graph.** A new **Send
+  document** (`docauto_send_document`) action takes the document the earlier
+  blocks produced — the pinned one, else the newest on the task — and sends it
+  either as JSON (`document_id`, `task_id`, `form_version_id`, `status`,
+  `values`, `issues`, `disagreements`, `output_file_id`, `verified_at`; empty
+  lists as `[]`, never `null`) or as the filled file itself with the form's own
+  content type. `url`, header values and `body` are `{{variable}}` templates
+  rendered like `call_api`'s, with JSON-string escaping in `body`;
+  `field_name`/`file_name` switch to `multipart/form-data`, and a non-2xx
+  answer fails the step with the response body so a refused document never
+  looks delivered. After any document block runs, later nodes can template
+  `{{docauto.document_id}}`, `{{docauto.status}}`, `{{docauto.issue_count}}`,
+  `{{docauto.issues}}`, `{{docauto.disagreement_count}}`,
+  `{{docauto.disagreements}}`, `{{docauto.output_file_id}}`,
+  `{{docauto.source_file_id}}` and `{{docauto.field.<key>}}`; those values live
+  in the run's saved walk context, so they survive a `wait` in the middle of a
+  graph. `{{automation.run_id}}` and `{{task.custom_field.<key>}}` are now
+  available too — the way an outside system's own id travels from the task into
+  a request without a custom field being read by the sender.
+
+- **A graph can branch on the document's result.** A condition node now offers
+  three document-scoped fields — `docauto_status` (`equals`, `not_equals`,
+  `is_empty`, `is_not_empty`), `docauto_issue_count` and
+  `docauto_disagreement_count` (numeric comparisons too). They read the
+  `{{docauto.*}}` values the run's document blocks published, falling back to
+  the task's newest document when the walk has not produced one, so "clean →
+  send it on, problems → tag someone" is expressible without a custom field; a
+  run with no document behind it only satisfies `is_empty`.
+
 - **The cron trigger is now a schedule builder, in the node's own time zone.**
   The trigger formerly called "Cron" reads "Schedule" and opens on a form
   instead of a bare expression: day chips with every-day / weekdays / weekends

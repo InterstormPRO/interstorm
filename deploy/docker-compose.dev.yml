@@ -263,6 +263,16 @@ services:
       DOCAUTO_LLM_TIMEOUT: ${DOCAUTO_LLM_TIMEOUT:-120s}
       DOCAUTO_VISION_MODEL: ${DOCAUTO_VISION_MODEL:-}
       DOCAUTO_VISION_TIMEOUT: ${DOCAUTO_VISION_TIMEOUT:-120s}
+      # Cloud-drive blocks ("Files from a folder"). Nothing is required: a fully
+      # public folder is read by its link and a member's pasted token needs no
+      # application. These OAuth variables turn the "sign in" button on; the
+      # redirect URL is the web page the browser lands on.
+      DRIVE_API_BASE_URL: ${DRIVE_API_BASE_URL:-}
+      DRIVE_OAUTH_CLIENT_ID: ${DRIVE_OAUTH_CLIENT_ID:-}
+      DRIVE_OAUTH_CLIENT_SECRET: ${DRIVE_OAUTH_CLIENT_SECRET:-}
+      DRIVE_OAUTH_REDIRECT_URL: ${DRIVE_OAUTH_REDIRECT_URL:-}
+      DRIVE_OAUTH_AUTHORIZE_URL: ${DRIVE_OAUTH_AUTHORIZE_URL:-}
+      DRIVE_OAUTH_TOKEN_URL: ${DRIVE_OAUTH_TOKEN_URL:-}
       # Knowledge base (RAG). Both must be set together; leave both empty to
       # disable RAG. kb_reader is SELECT-only -- see internal/platform/kbdb.
       KB_APP_DSN: postgres://kb_app:${KB_APP_PASSWORD:-kb-app-dev}@kb:5432/paca_kb?sslmode=disable

@@ -2960,7 +2960,8 @@
 				"taskActions": "Task",
 				"flowActions": "Flow & integrations",
 				"sprintActions": "Sprint",
-				"documentActions": "Documents"
+				"documentActions": "Documents",
+				"dataActions": "Data"
 			}
 		},
 		"nodeKind": {
@@ -3005,7 +3006,9 @@
 			"notify": "Send notification",
 			"docauto_parse_scan": "Parse scan into a form",
 			"docauto_fill_form": "Fill document form",
-			"docauto_verify_document": "Verify filled document"
+			"docauto_verify_document": "Verify filled document",
+			"docauto_send_document": "Send document",
+			"drive_folder_files": "Files from a folder"
 		},
 		"conditionTypes": {
 			"jev_condition": "Jev Condition"
@@ -3105,7 +3108,18 @@
 					"sprint_goal": "Sprint goal",
 					"sprint_start_date": "Sprint start date",
 					"sprint_end_date": "Sprint end date",
-					"child_count": "Subtask count"
+					"child_count": "Subtask count",
+					"docauto_status": "Document status",
+					"docauto_issue_count": "Document issue count",
+					"docauto_disagreement_count": "Disagreement count"
+				},
+				"docautoStatus": {
+					"parsed": "Parsed",
+					"review_required": "Needs review",
+					"approved": "Approved",
+					"filled": "Filled",
+					"failed": "Failed",
+					"disputed": "Disputed"
 				},
 				"dateMode": {
 					"fixed": "Specific date",
@@ -3265,7 +3279,62 @@
 					"llm": "The model extracts every field, even those a mask could have resolved."
 				},
 				"docautoFormLoading": "Loading forms…",
-				"docautoFormMeta": "{{format}} · {{count}} fields"
+				"docautoFormMeta": "{{format}} · {{count}} fields",
+				"docautoSendHint": "Hands the document on to another system: the filled file itself, or the document as JSON with its values, issues and the last check's disagreements. A non-2xx answer fails the step.",
+				"docautoSendSourceLabel": "What to send",
+				"docautoSendSource": {
+					"json": "The document as JSON",
+					"filled": "The filled file"
+				},
+				"docautoSendMethodDefault": "Block default (POST for JSON, PUT for a file)",
+				"docautoSendFieldLabel": "Multipart field",
+				"docautoSendFieldHint": "Empty sends the payload as the raw request body. Set a field name to upload it as multipart/form-data instead.",
+				"docautoSendFileNameLabel": "File name",
+				"docautoSendBodyHint": "JSON only. Empty sends the document's own payload: document_id, status, values, issues, disagreements. A body template overrides it; {{variable}} values are inserted as JSON strings.",
+				"driveAccessLabel": "Access",
+				"driveAccessModes": {
+					"public": "Public link",
+					"connection": "Connection",
+					"personal": "My account"
+				},
+				"driveAccessHints": {
+					"public": "The folder is open to everyone by a link, so no account is needed: Yandex serves it as is.",
+					"connection": "The folder is read as the account a connector holds — a project's or a shared one. Use it for an inbox every automation should see.",
+					"personal": "The folder is read as the member this block is bound to — for a folder shared with one person rather than with everyone."
+				},
+				"drivePublicKeyLabel": "Folder link",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Connection",
+				"driveConnectionPlaceholder": "Choose a connection",
+				"driveConnectionEmpty": "No connections yet — an administrator adds them under «Data».",
+				"driveAccountLabel": "Account",
+				"driveAccountPlaceholder": "Choose an account",
+				"driveAccountEmpty": "You have no connected account yet.",
+				"driveAccountManage": "Connect my account",
+				"driveAccountForeign": "This block reads the folder as another member's account. It pauses if that access is revoked.",
+				"driveFolderLabel": "Folder",
+				"driveFolderRoot": "Root",
+				"driveFolderSelected": "Selected: {{path}}",
+				"driveBrowseLoading": "Listing the folder…",
+				"driveBrowseFailed": "The folder could not be listed. Check the access and try again.",
+				"driveBrowseEmpty": "This folder has no subfolders.",
+				"driveBrowseUp": "Up",
+				"driveAccessIncomplete": "Fill in the access above to browse the folder.",
+				"driveRecursiveLabel": "Include subfolders",
+				"driveRecursiveHint": "Walks up to five levels deep. Without it only this folder is read.",
+				"driveExtensionsLabel": "File types",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Comma-separated, without dots. Empty means every file.",
+				"driveBackfillLabel": "Process existing files",
+				"driveBackfillHint": "Off, the files already in the folder when the block first ran are marked as seen and left alone — only new and changed ones are attached.",
+				"drivePortionLabel": "Files per run",
+				"drivePortionHint": "How many files one run attaches. The rest follow in later runs, oldest first.",
+				"driveMaxSizeLabel": "File size limit, MB",
+				"driveMaxSizeHint": "Larger files are skipped and counted in the block's statistics.",
+				"driveAccountOtherMember": "Another member's account",
+				"drivePathHint": "The block reads this folder. Files are attached to the task; nothing is written to the disk.",
+				"driveNotConfigured": "Choose the access and the folder first.",
+				"driveConnectionSignIn": "sign-in required"
 			},
 			"target": {
 				"label": "Applies to",

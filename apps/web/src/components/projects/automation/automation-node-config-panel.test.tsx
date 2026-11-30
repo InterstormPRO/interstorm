@@ -114,6 +114,55 @@ describe("condition branch value picker", () => {
 		expect(saved.branches[0].tree.field).toBe("task_type_id");
 		expect(saved.branches[0].tree.value).toBeUndefined();
 	});
+
+	it("picks a document status and drops the task target", async () => {
+		const onSave = vi.fn();
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<AutomationNodeConfigPanel
+					node={node}
+					projectId="p1"
+					automationId="a1"
+					statuses={[{ id: "s1", name: "Todo" } as never]}
+					customFields={[]}
+					taskTypes={[]}
+					canEdit
+					onSave={onSave}
+					onClose={vi.fn()}
+					onRemove={vi.fn()}
+				/>
+			</QueryClientProvider>,
+		);
+		// field, operator, value, and — for a task field — the target picker.
+		expect(screen.getAllByRole("combobox")).toHaveLength(4);
+
+		await userEvent.click(screen.getAllByRole("combobox")[0]);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: /document status/i,
+			}),
+		);
+		// A document-scoped leaf reads the run's document, so there is no
+		// task to retarget: field, operator, value only.
+		expect(screen.getAllByRole("combobox")).toHaveLength(3);
+
+		await userEvent.click(screen.getAllByRole("combobox")[2]);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: "Filled",
+			}),
+		);
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+		const saved = onSave.mock.calls[0][0] as {
+			branches: {
+				tree: { field: string; value?: unknown; target?: unknown };
+			}[];
+		};
+		expect(saved.branches[0].tree.field).toBe("docauto_status");
+		expect(saved.branches[0].tree.value).toBe("filled");
+		expect(saved.branches[0].tree.target).toBeUndefined();
+	});
 });
 
 function actionNode(type: string, config: Record<string, unknown>) {
@@ -620,5 +669,177 @@ describe("cron schedule builder", () => {
 		};
 		expect(saved.cron_expression).toBe("*/30 * * * *");
 		expect(saved).not.toHaveProperty("schedule");
+	});
+});
+
+describe("drive folder block", () => {
+	/** Answers the panel's four reads: the connections, the caller's accounts,
+	 * who the caller is, and one folder's listing. */
+	function mockDriveGet(routes: Record<string, unknown> = {}) {
+		return vi.spyOn(apiClient.instance, "get").mockImplementation((async (
+			url: string,
+		) => {
+			for (const [prefix, payload] of Object.entries(routes)) {
+				if (url.startsWith(prefix)) return payload;
+			}
+			return { data: { data: { items: [] } } };
+		}) as never);
+	}
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("saves the link, the folder and the limits a public block was given", async () => {
+		mockDriveGet();
+		const onSave = renderAction("drive_folder_files", {
+			drive: {
+				access: { mode: "public", public_key: "https://disk.yandex.ru/d/abc" },
+				path: "disk:/Inbox",
+				extensions: ["PDF"],
+				portion: 5,
+				max_file_mb: 20,
+			},
+		});
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+		const saved = onSave.mock.calls[0][0] as {
+			drive: { access: Record<string, unknown> };
+		};
+		expect(saved.drive).toMatchObject({
+			access: { mode: "public", public_key: "https://disk.yandex.ru/d/abc" },
+			path: "disk:/Inbox",
+			extensions: ["pdf"],
+			backfill: false,
+			portion: 5,
+			max_file_mb: 20,
+		});
+		// Only the key of the chosen access is carried, so a later change of
+		// mode cannot leave a stale connection behind.
+		expect(saved.drive.access).not.toHaveProperty("connection_id");
+		expect(saved.drive.access).not.toHaveProperty("user_account_id");
+	});
+
+	it("browses only folders and saves the one walked into", async () => {
+		mockDriveGet({
+			"/projects/p1/drive/browse": {
+				data: {
+					data: {
+						items: [
+							{
+								path: "disk:/Inbox",
+								name: "Inbox",
+								is_dir: true,
+								checksum: "",
+								size: 0,
+								modified: "",
+							},
+							{
+								path: "disk:/report.pdf",
+								name: "report.pdf",
+								is_dir: false,
+								checksum: "abc",
+								size: 10,
+								modified: "",
+							},
+						],
+					},
+				},
+			},
+		});
+		const onSave = renderAction("drive_folder_files", {
+			drive: {
+				access: { mode: "public", public_key: "https://disk.yandex.ru/d/abc" },
+			},
+		});
+
+		const folder = await screen.findByRole("button", { name: /inbox/i });
+		expect(screen.queryByText("report.pdf")).toBeNull();
+		await userEvent.click(folder);
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+		const saved = onSave.mock.calls[0][0] as { drive: { path: string } };
+		expect(saved.drive.path).toBe("disk:/Inbox");
+	});
+
+	it("binds a personal block to the member who picked the account", async () => {
+		mockDriveGet({
+			"/drive/accounts": {
+				data: {
+					data: {
+						items: [
+							{
+								id: "d1",
+								provider: "yandex_disk",
+								name: "My disk",
+								credential_kind: "token",
+								has_credential: true,
+								account_login: "ivan",
+								token_expires_at: null,
+								status: "active",
+								created_at: "",
+								updated_at: "",
+							},
+						],
+					},
+				},
+			},
+			"/users/me": { data: { data: { id: "u1" } } },
+		});
+		const onSave = renderAction("drive_folder_files", {});
+
+		await userEvent.click(screen.getAllByRole("combobox")[0]);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: /my account/i,
+			}),
+		);
+		await userEvent.click(screen.getAllByRole("combobox")[1]);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: /ivan/i,
+			}),
+		);
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+		const saved = onSave.mock.calls[0][0] as {
+			drive: { access: Record<string, unknown> };
+		};
+		expect(saved.drive.access).toEqual({
+			mode: "personal",
+			user_account_id: "d1",
+			owner_user_id: "u1",
+		});
+	});
+
+	it("keeps another member's account and says whose access it is", async () => {
+		mockDriveGet({ "/users/me": { data: { data: { id: "u1" } } } });
+		const onSave = renderAction("drive_folder_files", {
+			drive: {
+				access: {
+					mode: "personal",
+					user_account_id: "d2",
+					owner_user_id: "u2",
+				},
+				path: "disk:/Shared",
+			},
+		});
+
+		expect(
+			await screen.findByText("Another member's account"),
+		).toBeInTheDocument();
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+
+		const saved = onSave.mock.calls[0][0] as {
+			drive: { access: Record<string, unknown>; path: string };
+		};
+		// Saving from another account must not move the block onto it.
+		expect(saved.drive.access).toEqual({
+			mode: "personal",
+			user_account_id: "d2",
+			owner_user_id: "u2",
+		});
+		expect(saved.drive.path).toBe("disk:/Shared");
 	});
 });

@@ -823,6 +823,44 @@ const (
 	// CodeOnecRequestFailed indicates the publication accepted the request
 	// and then failed it: a timeout, a 5xx, an unparsable answer.
 	CodeOnecRequestFailed Code = "ONEC_REQUEST_FAILED"
+
+	// --- Cloud-drive connector errors (drive feature, slice A) ----------------
+
+	// CodeDriveConnectionNotFound indicates the requested drive connector or
+	// member account does not exist (or was already deleted).
+	CodeDriveConnectionNotFound Code = "DRIVE_CONNECTION_NOT_FOUND"
+	// CodeDriveConnectionNameTaken indicates another drive connector in the
+	// same scope uses the name. Names are unique case-insensitively.
+	CodeDriveConnectionNameTaken Code = "DRIVE_CONNECTION_NAME_TAKEN"
+	// CodeDriveConnectionInvalid indicates the connector or folder settings
+	// are malformed: an unknown provider or credential kind, an empty name,
+	// a folder path that is missing, too long or not addressed at all.
+	CodeDriveConnectionInvalid Code = "DRIVE_CONNECTION_INVALID"
+	// CodeDriveCredentialUnreadable indicates the stored credential cannot be
+	// decrypted with the current ENCRYPTION_KEY; the token has to be entered
+	// again.
+	CodeDriveCredentialUnreadable Code = "DRIVE_CREDENTIAL_UNREADABLE"
+	// CodeDriveAccessRevoked indicates the provider refused the stored
+	// credential: it expired or the person revoked the application. The
+	// account has to be reconnected.
+	CodeDriveAccessRevoked Code = "DRIVE_ACCESS_REVOKED"
+	// CodeDriveFolderNotFound indicates the folder is gone, was renamed, or
+	// is not visible to the account the node reads with.
+	CodeDriveFolderNotFound Code = "DRIVE_FOLDER_NOT_FOUND"
+	// CodeDriveAccountNotOwned indicates the request names another member's
+	// personal drive account, which a node may only be saved with by its
+	// owner.
+	CodeDriveAccountNotOwned Code = "DRIVE_ACCOUNT_NOT_OWNED"
+	// CodeDriveOAuthNotConfigured indicates this deployment has no drive
+	// OAuth application, so only pasted tokens can be connected.
+	CodeDriveOAuthNotConfigured Code = "DRIVE_OAUTH_NOT_CONFIGURED"
+	// CodeDriveOAuthStateInvalid indicates the consent callback carried a
+	// state that is unsigned, expired or belongs to another application.
+	CodeDriveOAuthStateInvalid Code = "DRIVE_OAUTH_STATE_INVALID"
+	// CodeDriveNodePaused indicates the drive node is paused: its queue grew
+	// past the cap or its access was revoked. It resumes from the retry
+	// action.
+	CodeDriveNodePaused Code = "DRIVE_NODE_PAUSED"
 )
 
 // Error carries a machine-readable Code alongside a human-readable Message.

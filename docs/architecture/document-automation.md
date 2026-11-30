@@ -18,7 +18,19 @@ covers the document slice only.
   a field list, validation rules and (for Word/Excel) the uploaded template.
   A field carries `key`, `label`, `type` (`text`/`number`/`date`/`bool`),
   `hint` (the native hint the extraction model reads), `placeholder`,
-  `required`, and optionally a `mask` and a `search` pattern.
+  `required`, and optionally a `mask` and a `search` pattern. Once the template
+  is marked up (see below) a field also carries the `path` it fills in a JSON
+  template and the `repeat` group it belongs to; the form keeps
+  `coverage_threshold` (the fill percentage that lets a document through,
+  default 100) and `source_file_id` — the original upload, kept so the markup can
+  be reset without asking for the file again. A field's `anchor` (a label plus a
+  direction and a distance) is stored for text fields that have neither mask nor
+  search; extraction by anchor is not implemented yet.
+- **Repeat group** — a named block whose row is repeated once per record: a
+  `<w:tr>` in Word, a row in Excel, an element of an array in a JSON template.
+  The form lists them in `repeats`; the markup marks the row with
+  `{{#group}}`/`{{/group}}` markers, and a field names its group so the filler
+  knows which record it belongs to.
 - **Mask** — the value's format, written as the value looks: `#` is a digit,
   `@` a Cyrillic letter, `&` a Latin one, everything else is a literal. A mask
   both *finds* and *normalizes*: `@ ### @@ ###` finds `А111АА777` in the text
@@ -39,10 +51,57 @@ covers the document slice only.
 
 Output formats: `docx`, `xlsx`, `json`. Word and Excel are filled in place —
 `{{field}}` tokens become text and the rest of the archive (styles, tables,
-headers, footers, sheets) stays byte-identical. JSON needs no template: one
-object is built in the form's field order, with numbers and booleans typed.
-Unknown `{{tokens}}` are left untouched on purpose, so a typo stays visible
-instead of silently blanking a value.
+headers, footers, sheets) stays byte-identical. JSON keeps the structure the
+user uploaded: the output repeats its keys, their order, the nesting and the
+arrays, with each field's value written at its `path` and each repeat group
+rendered as one array element per record. A JSON form without an uploaded
+structure (the older behaviour, still supported) produces one flat object in
+field order, with numbers and booleans typed. Unknown `{{tokens}}` are left
+untouched on purpose, so a typo stays visible instead of silently blanking a
+value.
+
+## Marking a template up (Studio)
+
+A template is a file; what a form needs to know is *which paragraph or cell*
+each field lands in. That mapping is the markup, and it is made on the template
+itself in **Studio** — `/projects/{id}/settings/forms/{formId}`, reachable from
+the form editor and from the forms list — under the same `workflows:write` key.
+
+- **Document map.** The API renders the template to PDF (the existing
+  `service/preview` pipeline), reads the words and their boxes with
+  `ledongthuc/pdf`, and walks the OOXML body: paragraphs (including paragraphs
+  inside tables) and sheet cells, each with a stable id (`p:12`,
+  `tbl:3/r:2/c:1/p:0`, `Sheet1!B7`). Block text is aligned against the run of
+  words on the page; an aligned block gets a rectangle, an unaligned one gets
+  none.
+- **Two modes, one editor.** The canvas draws the PDF through pdf.js and lays
+  the server's text over it, so a click lands on a block and a selection is
+  expressed as rune offsets into that block's text — the offsets the token
+  endpoints take. A block the alignment could not place is still editable in the
+  structural tree next to the canvas, which lists paragraphs and cells in body
+  order. The editor falls back to the tree by itself when the preview cannot be
+  produced at all.
+- **Inserting a token.** `POST …/markup/token` splits the run a paragraph
+  consists of into "before / token / after", copying `rPr` to both halves, and
+  leaves the rest of the zip byte-identical. In Excel the token is written into
+  the cell's string; a cell holding a formula is refused rather than overwritten.
+- **Nothing is hidden.** `GET …/markup` reports the tokens the template already
+  contains, so a file that was marked up by hand — or by an older version of the
+  product — opens with its fields already placed. Reset restores the template
+  from the original upload (`source_file_id`); rebind moves a token to another
+  block; deleting a token takes the placeholder out of the file again.
+- **Mask from a sample.** The field panel derives a mask from a value copied off
+  the document (`А 111 АА 777` → `@ ### @@ ###`) and shows what the sample
+  normalizes to before the mask is saved. There are no mask presets.
+- **JSON forms.** The uploaded JSON is kept as an ordered structure and shown as
+  a tree next to the field list: clicking a leaf binds the active field to that
+  path. Paths may cross arrays (`items[].price`); an array path is a repeat
+  group.
+- **Publishing is where markup becomes binding.** A draft is refused unless every
+  field has a place — a token for Word/Excel, a path for JSON — and every
+  repeat group's row carries its markers and holds only its own fields. The
+  diagnostic list of field keys the template has no token for
+  (`missing_template_tokens`) is kept for older forms.
 
 ## The blocks
 
@@ -237,6 +296,16 @@ GET    /forms/:formId               get
 PATCH  /forms/:formId               edit the draft (multipart; replace/clear template)
 POST   /forms/:formId/publish       publish → immutable version
 
+GET    /forms/:formId/markup              document map: blocks, tokens, fields, preview
+GET    /forms/:formId/markup/preview      the template rendered to PDF
+POST   /forms/:formId/markup/token        {field_key, block_id, offset, length}
+DELETE /forms/:formId/markup/token        ?field_key= — take the placeholder out
+POST   /forms/:formId/markup/rebind       move an existing token to another block
+POST   /forms/:formId/markup/repeat       mark a table row (or a sheet row) as a repeat
+DELETE /forms/:formId/markup/repeat       ?group= — unmark it
+POST   /forms/:formId/markup/json         {field_key, path} — bind to a JSON template path
+POST   /forms/:formId/markup/reset        restore the template from the original upload
+
 GET    /documents/:documentId               get a parsed document
 PATCH  /documents/:documentId/values        correct values, re-validate
 POST   /documents/:documentId/approve       approve (override reason when blocking)
@@ -247,14 +316,15 @@ POST   /documents/:documentId/verify        check the filled file against the sc
 Forms are authored in **Project settings → Documents**
 (`/projects/{id}/settings#documents`), gated by the same automation keys: a
 native, template-first editor for the name, the output format (fixed once the
-form exists), the uploaded template, the field rows with their masks and search
-patterns, and the validation rules. Saving keeps a draft; publishing creates the
-version and reports which `{{placeholders}}` the template is missing, so a typo
-is caught before a block runs. The automation node panel lists published forms,
-links to that tab when there are none, and carries the `strategy` switch for the
-parse block and the optional form for the check block ("any form" is the
-default there). Typical error codes: `DOCAUTO_NOT_PUBLISHED`,
-`DOCAUTO_TEMPLATE_MISSING`, `DOCAUTO_BLOCKING_ISSUES`,
+form exists), the uploaded template (a docx/xlsx file or, for a JSON form, the
+JSON structure), the field rows with their masks and search patterns, and the
+validation rules. Saving keeps a draft; publishing creates the version and
+refuses a draft whose markup is incomplete, naming the fields that have no token
+or no path. The automation node panel lists published forms, links to that tab
+when there are none, and carries the `strategy` switch for the parse block and
+the optional form for the check block ("any form" is the default there).
+Typical error codes: `DOCAUTO_NOT_PUBLISHED`, `DOCAUTO_TEMPLATE_MISSING`,
+`DOCAUTO_TEMPLATE_NOT_MARKED` (publish refused), `DOCAUTO_BLOCKING_ISSUES`,
 `DOCAUTO_OVERRIDE_REASON_REQUIRED`, `DOCAUTO_PROVIDER_NOT_CONFIGURED`,
 `DOCAUTO_NOT_FILLED` (a check of a document that has no filled file yet, 409).
 
@@ -302,3 +372,30 @@ Without an extractor the parse block fails with
 `DOCAUTO_PROVIDER_NOT_CONFIGURED` instead of guessing; OCR and vision are
 optional per provider and escalate to the fallback only when the classic
 engine returns nothing usable.
+
+### The cheap first pass: `services/doc-worker`
+
+Reading a clean scan does not need a paid engine. A separate Python service does
+the first pass with Tesseract and answers with the same word-and-box contract the
+API's recogniser speaks, so nothing downstream changes:
+
+| Variable | Purpose |
+| --- | --- |
+| `DOC_WORKER_URL` | base URL of the worker (`http://doc-worker:8080` in compose). Empty skips it entirely and the API starts at the paid engine |
+| `DOC_WORKER_TOKEN` | bearer token the API presents; the worker rejects a request without it when set |
+| `DOC_WORKER_TIMEOUT` | request timeout for one document, default `180s` |
+
+The service exposes `POST /ocr` (Pillow/numpy deskew, denoise and contrast, then
+Tesseract via `pytesseract`), `POST /pdf-text` (words and boxes from a digital
+PDF through `pdfminer.six`, no OCR at all) and `GET /health`, and carries the
+page number on every word so a document map can be built from it. Compose files
+(dev, prod, e2e) and the Helm chart ship it behind `docWorker.enabled`; the
+worker's own README lists its `DOC_WORKER_OCR_LANG`, `DOC_WORKER_PSM` and
+`DOC_WORKER_MAX_BYTES` knobs.
+
+The order is fixed for now: the worker is tried first, and an error or an empty
+result falls through to the existing chain (classic OCR, then the vision model).
+Escalating on the *fill percentage* — the `coverage_threshold` stored on the
+form — and extracting values by anchor are designed but not implemented; both
+belong to the automation nodes and will be worked out separately before they are
+built.

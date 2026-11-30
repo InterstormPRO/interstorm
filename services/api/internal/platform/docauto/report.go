@@ -38,13 +38,13 @@ type ReportRow struct {
 // template at all — gets the same protocol as a docx one.
 func BuildReportDOCX(title string, header []string, rows []ReportRow, footer string) ([]byte, error) {
 	var body strings.Builder
-	body.WriteString(docxParagraph(title, true, 32))
+	body.WriteString(docxParagraphXML(title, true, 32))
 	for _, line := range header {
-		body.WriteString(docxParagraph(line, false, 20))
+		body.WriteString(docxParagraphXML(line, false, 20))
 	}
 	body.WriteString(docxTable(rows))
 	if footer != "" {
-		body.WriteString(docxParagraph(footer, false, 20))
+		body.WriteString(docxParagraphXML(footer, false, 20))
 	}
 	// Word wants the body to end with a paragraph once a table has been
 	// written; an empty one keeps the table from touching the section mark.
@@ -91,7 +91,7 @@ const docxRootRelsXML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 	`<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>` +
 	`</Relationships>`
 
-func docxParagraph(text string, bold bool, size int) string {
+func docxParagraphXML(text string, bold bool, size int) string {
 	if strings.TrimSpace(text) == "" {
 		return "<w:p/>"
 	}
@@ -129,7 +129,7 @@ func docxTableRow(cells []string, header bool) string {
 	b.WriteString("<w:tr>")
 	for _, cell := range cells {
 		b.WriteString(`<w:tc><w:tcPr><w:tcW w:w="0" w:type="auto"/></w:tcPr>`)
-		b.WriteString(docxParagraph(cell, header, 18))
+		b.WriteString(docxParagraphXML(cell, header, 18))
 		b.WriteString("</w:tc>")
 	}
 	b.WriteString("</w:tr>")

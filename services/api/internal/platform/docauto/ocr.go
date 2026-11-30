@@ -19,10 +19,17 @@ import (
 // Word is one recognised token with its page geometry. Confidence is -1 when
 // the provider does not report a per-word score (Yandex Vision OCR does not),
 // which the review UI treats as "geometry known, confidence unknown".
+//
+// Page is one-based. Providers that read a whole document in one call (Yandex
+// Vision) report page 1 for every word: their geometry arrives per document,
+// not per page, and pretending otherwise would move a box onto the wrong
+// sheet. Only recognisers that really iterate pages — the document worker —
+// fill it per page, which is what anchors and highlighting need.
 type Word struct {
 	Text       string
 	Confidence float64
 	X, Y, W, H float64
+	Page       int
 }
 
 // OCRResult is the provider-independent contract every recogniser returns.
@@ -193,7 +200,9 @@ func (r *YandexRecognizer) Recognize(ctx context.Context, data []byte, mimeType 
 				lines = append(lines, line.Text)
 			}
 			for _, w := range line.Words {
-				word := Word{Text: w.Text, Confidence: -1, X: -1, Y: -1, W: -1, H: -1}
+				// One call reads the whole document, so every box belongs to
+				// page 1 as far as this API can tell.
+				word := Word{Text: w.Text, Confidence: -1, X: -1, Y: -1, W: -1, H: -1, Page: 1}
 				if w.Confidence != nil {
 					word.Confidence = *w.Confidence
 				}

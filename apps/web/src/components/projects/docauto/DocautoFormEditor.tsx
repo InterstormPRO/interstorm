@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { FileUp, Plus, Trash2 } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { FileUp, Plus, ScanLine, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
@@ -33,6 +34,7 @@ import {
 	type DocautoRuleKind,
 	docautoFormsQueryOptions,
 	publishDocautoForm,
+	type UpdateDocautoFormInput,
 	updateDocautoForm,
 } from "@/lib/docauto-api";
 
@@ -97,6 +99,22 @@ function rulePayload(rows: RuleDraft[]): DocautoRule[] {
 }
 
 /**
+ * jsonTemplatePayload carries a json form's structure in a patch only when there
+ * is something to say: a document picked in this session, or an explicit clear.
+ * Omitting both keeps the stored structure untouched.
+ */
+function jsonTemplatePayload(
+	format: DocautoOutputFormat,
+	template: unknown | null,
+	clear: boolean,
+): Pick<UpdateDocautoFormInput, "json_template" | "clear_json_template"> {
+	if (format !== "json") return {};
+	if (clear) return { clear_json_template: true };
+	if (template === null) return {};
+	return { json_template: template };
+}
+
+/**
  * The form editor: the template a scan is filled into, the fields the parse
  * block pulls out of it, the masks that make a field resolvable without a
  * model, and the rules a filled document must satisfy before it is accepted.
@@ -136,6 +154,13 @@ export function DocautoFormEditor({
 			? t("settings.docauto.editor.templateCurrent")
 			: null,
 	);
+	// A json form's template is a structure, not a file: the uploaded document is
+	// kept as is so the output repeats its key order, nesting and arrays.
+	const [jsonTemplate, setJsonTemplate] = useState<unknown | null>(
+		form?.json_template ?? null,
+	);
+	const [jsonTemplateName, setJsonTemplateName] = useState<string | null>(null);
+	const [clearJsonTemplate, setClearJsonTemplate] = useState(false);
 	const [published, setPublished] = useState<DocautoFormVersion | null>(null);
 	const [error, setError] = useState<string | null>(null);
 
@@ -151,6 +176,7 @@ export function DocautoFormEditor({
 				description: description.trim(),
 				fields: fieldPayload(fields),
 				rules: rulePayload(rules),
+				...jsonTemplatePayload(format, jsonTemplate, clearJsonTemplate),
 			};
 			if (formId) {
 				return updateDocautoForm(projectId, formId, payload, template);
@@ -177,6 +203,11 @@ export function DocautoFormEditor({
 			if (saved.template_file_id) {
 				setTemplateName(t("settings.docauto.editor.templateCurrent"));
 			}
+			// The server echoed the stored structure back: keep local state in step
+			// so a second save does not resend it.
+			setJsonTemplate(saved.json_template ?? null);
+			setJsonTemplateName(null);
+			setClearJsonTemplate(false);
 			await queryClient.invalidateQueries({
 				queryKey: docautoFormsQueryOptions(projectId).queryKey,
 			});
@@ -336,7 +367,80 @@ export function DocautoFormEditor({
 									{t("settings.docauto.editor.templateHint")}
 								</p>
 							</div>
-						) : null}
+						) : (
+							<div className="space-y-1.5">
+								<Label htmlFor="docauto-form-json-template">
+									{t("settings.docauto.editor.jsonTemplateLabel")}
+								</Label>
+								<div className="flex items-center gap-2">
+									<label
+										htmlFor="docauto-form-json-template"
+										className="flex flex-1 cursor-pointer items-center gap-2 rounded-lg border border-dashed border-border/70 px-3 py-2 text-xs text-muted-foreground hover:bg-muted/30"
+									>
+										<FileUp className="size-3.5" />
+										{jsonTemplateName ? (
+											<span className="truncate text-foreground">
+												{jsonTemplateName}
+											</span>
+										) : (
+											<span>
+												{jsonTemplate
+													? t("settings.docauto.editor.jsonTemplateReplace")
+													: t("settings.docauto.editor.jsonTemplateChoose")}
+											</span>
+										)}
+									</label>
+									{jsonTemplate ? (
+										<Button
+											type="button"
+											size="icon-sm"
+											variant="ghost"
+											aria-label={t(
+												"settings.docauto.editor.jsonTemplateClear",
+											)}
+											onClick={() => {
+												setJsonTemplate(null);
+												setJsonTemplateName(null);
+												setClearJsonTemplate(true);
+												setError(null);
+											}}
+										>
+											<Trash2 className="size-3.5" />
+										</Button>
+									) : null}
+								</div>
+								<input
+									id="docauto-form-json-template"
+									type="file"
+									className="hidden"
+									accept=".json,application/json"
+									onChange={(event) => {
+										const file = event.target.files?.[0];
+										if (!file) return;
+										void file
+											.text()
+											.then((text) => {
+												setJsonTemplate(JSON.parse(text));
+												setJsonTemplateName(file.name);
+												setClearJsonTemplate(false);
+												setError(null);
+											})
+											.catch(() => {
+												setJsonTemplate(null);
+												setJsonTemplateName(null);
+												setError(
+													t("settings.docauto.editor.jsonTemplateInvalid"),
+												);
+											});
+										// The same file can be picked again after a failure.
+										event.target.value = "";
+									}}
+								/>
+								<p className="text-xs text-muted-foreground">
+									{t("settings.docauto.editor.jsonTemplateHint")}
+								</p>
+							</div>
+						)}
 					</div>
 
 					{needsTemplate ? (
@@ -345,7 +449,11 @@ export function DocautoFormEditor({
 								token: "{{ключ}}",
 							})}
 						</p>
-					) : null}
+					) : (
+						<p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+							{t("settings.docauto.editor.jsonMarkupHint")}
+						</p>
+					)}
 
 					<div className="space-y-2">
 						<div className="flex items-center justify-between">
@@ -704,6 +812,16 @@ export function DocautoFormEditor({
 							: t("settings.docauto.editor.createHint")}
 					</p>
 					<div className="flex items-center gap-2">
+						{formId ? (
+							<Link
+								to="/projects/$projectId/settings/forms/$formId"
+								params={{ projectId, formId }}
+								className={buttonVariants({ variant: "ghost", size: "sm" })}
+							>
+								<ScanLine className="size-3.5" />
+								{t("settings.docauto.studio.open")}
+							</Link>
+						) : null}
 						<Button
 							variant="outline"
 							size="sm"

@@ -5,6 +5,8 @@
 package docauto
 
 import (
+	"encoding/json"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -28,9 +30,16 @@ var ValidOutputFormats = map[OutputFormat]bool{
 }
 
 // NeedsTemplate reports whether the format is filled from an uploaded file.
-// JSON forms have no template — the mapping alone describes the result.
+// Only docx/xlsx work that way; a JSON form's template is a structure stored on
+// the form itself, not an OOXML package to write into.
 func (f OutputFormat) NeedsTemplate() bool {
 	return f == FormatDOCX || f == FormatXLSX
+}
+
+// NeedsJSONTemplate reports whether the format keeps an uploaded JSON
+// structure as its template.
+func (f OutputFormat) NeedsJSONTemplate() bool {
+	return f == FormatJSON
 }
 
 // FieldType is a coarse type hint used by extraction and validation.
@@ -43,6 +52,50 @@ const (
 	FieldDate   FieldType = "date"
 	FieldBool   FieldType = "bool"
 )
+
+// AnchorDirection says where a value sits relative to its label. Right is the
+// usual "Итого: 1200" layout; below is the stacked "Грузополучатель" / value
+// form many waybills use.
+type AnchorDirection string
+
+// Anchor directions.
+const (
+	AnchorRight AnchorDirection = "right"
+	AnchorBelow AnchorDirection = "below"
+)
+
+// ValidAnchorDirections is the set the API accepts.
+var ValidAnchorDirections = map[AnchorDirection]bool{
+	AnchorRight: true,
+	AnchorBelow: true,
+}
+
+// Anchor locates a field by the label printed next to it instead of by its own
+// pattern. This is what separates values that look identical but belong to
+// different parties: "Грузополучатель" and "Грузоотправитель" carry the same
+// kind of text with no distinguishing mask, so the only durable difference is
+// which label they follow. Label is matched case-insensitively among the words
+// the reader produced; Direction and MaxDistance bound the search; Page pins
+// the lookup to one page when the label repeats on every page (0 = any page).
+//
+// The metadata is written by the markup editor now; resolving a field through
+// its anchor is executed by the parse block's anchor extraction, which is
+// designed together with the automation nodes.
+type Anchor struct {
+	Label       string          `json:"label"`
+	Direction   AnchorDirection `json:"direction,omitempty"`
+	MaxDistance float64         `json:"max_distance,omitempty"`
+	Page        int             `json:"page,omitempty"`
+}
+
+// Repeat is a repeating group: one array of the output. In docx/xlsx it is the
+// template row whose cells carry the group's fields; in JSON it is the array at
+// JSONPath. Label is what the editor shows ("Строки таблицы").
+type Repeat struct {
+	Name     string `json:"name"`
+	Label    string `json:"label,omitempty"`
+	JSONPath string `json:"json_path,omitempty"`
+}
 
 // Field is one value the parse block pulls out of a scan.
 //
@@ -58,6 +111,13 @@ const (
 // character is a literal. A masked value is normalised — separators inserted,
 // case folded, lookalike letters folded to the mask's alphabet — so
 // "А111АА777" becomes "А 111 АА 777" and reaches the template that way.
+//
+// Path, Anchor and Repeat come from the visual markup:
+//   - Path is where the field lands in a JSON template ("invoice.number",
+//     "items[].price"); it replaces token placement for JSON forms.
+//   - Anchor tells the reader where to look when the value has no pattern.
+//   - Repeat names the group this field belongs to, so the filler knows which
+//     template row (docx/xlsx) or array element (JSON) the value repeats in.
 type Field struct {
 	Key         string    `json:"key"`
 	Label       string    `json:"label,omitempty"`
@@ -67,6 +127,9 @@ type Field struct {
 	Required    bool      `json:"required,omitempty"`
 	Mask        string    `json:"mask,omitempty"`
 	Search      string    `json:"search,omitempty"`
+	Path        string    `json:"path,omitempty"`
+	Anchor      *Anchor   `json:"anchor,omitempty"`
+	Repeat      string    `json:"repeat,omitempty"`
 }
 
 // Deterministic reports whether the field can be resolved from the recognised
@@ -183,35 +246,146 @@ const (
 	FormPublished FormStatus = "published"
 )
 
+// DefaultCoverageThreshold is the fill percentage a form starts with: every
+// field has to be read. It is a constructor default, not an INSERT default, so
+// the value a form was created with stays visible even if the product default
+// changes later.
+const DefaultCoverageThreshold = 100
+
 // Form is the reusable definition a docauto block references.
 type Form struct {
-	ID             uuid.UUID
-	ProjectID      uuid.UUID
-	Name           string
-	Description    string
-	OutputFormat   OutputFormat
-	ParentFormID   *uuid.UUID
-	Status         FormStatus
+	ID           uuid.UUID
+	ProjectID    uuid.UUID
+	Name         string
+	Description  string
+	OutputFormat OutputFormat
+	ParentFormID *uuid.UUID
+	Status       FormStatus
+	// TemplateFileID is the marked template the filler writes into: for a
+	// docx/xlsx form it holds the {{tokens}} the editor placed.
 	TemplateFileID *uuid.UUID
-	Fields         []Field
-	Rules          []Rule
-	CreatedBy      *uuid.UUID
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
+	// SourceFileID is the file exactly as the user uploaded it. Marking up
+	// rewrites the template body, so this is what "reset markup" restores.
+	SourceFileID *uuid.UUID
+	// JSONTemplate is a JSON form's uploaded structure: key order, nesting
+	// and arrays the output repeats.
+	JSONTemplate json.RawMessage
+	// CoverageThreshold is the fill percentage at which the reading is
+	// considered good enough. Configured here; executed on the automation
+	// nodes' escalation.
+	CoverageThreshold int
+	Fields            []Field
+	// Repeats are the form's repeating groups, referenced by Field.Repeat.
+	Repeats   []Repeat
+	Rules     []Rule
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// EffectiveCoverageThreshold reads a form's threshold, falling back to the
+// product default for rows that predate the column.
+func (f *Form) EffectiveCoverageThreshold() int {
+	if f == nil || f.CoverageThreshold <= 0 {
+		return DefaultCoverageThreshold
+	}
+	return f.CoverageThreshold
 }
 
 // FormVersion is an immutable snapshot published from a form. Automations pin
 // a version, never the mutable draft.
 type FormVersion struct {
-	ID             uuid.UUID
-	FormID         uuid.UUID
-	Version        int
-	OutputFormat   OutputFormat
-	TemplateFileID *uuid.UUID
-	Fields         []Field
-	Rules          []Rule
-	PublishedBy    *uuid.UUID
-	PublishedAt    time.Time
+	ID                uuid.UUID
+	FormID            uuid.UUID
+	Version           int
+	OutputFormat      OutputFormat
+	TemplateFileID    *uuid.UUID
+	JSONTemplate      json.RawMessage
+	CoverageThreshold int
+	Fields            []Field
+	Repeats           []Repeat
+	Rules             []Rule
+	PublishedBy       *uuid.UUID
+	PublishedAt       time.Time
+}
+
+// EffectiveCoverageThreshold reads a version's threshold, falling back to the
+// product default.
+func (v *FormVersion) EffectiveCoverageThreshold() int {
+	if v == nil || v.CoverageThreshold <= 0 {
+		return DefaultCoverageThreshold
+	}
+	return v.CoverageThreshold
+}
+
+// RepeatGroupPath reports the array a JSON path reads through: "items[].price"
+// reads through "items[]", "lines[].totals.net" through "lines[]", and
+// "invoice.number" through nothing.
+func RepeatGroupPath(path string) string {
+	segments := strings.Split(path, ".")
+	if len(segments) < 2 {
+		return ""
+	}
+	for i := len(segments) - 2; i >= 0; i-- {
+		if strings.HasSuffix(segments[i], "[]") {
+			return strings.Join(segments[:i+1], ".")
+		}
+	}
+	return ""
+}
+
+// RepeatGroupName is the group an array path reads as: the array's own key, so
+// "items[]" and "lines[].totals" never end up as two groups for one array.
+func RepeatGroupName(groupPath string) string {
+	segments := strings.Split(groupPath, ".")
+	last := strings.TrimSuffix(segments[len(segments)-1], "[]")
+	if last != "" {
+		return last
+	}
+	return strings.TrimSuffix(groupPath, "[]")
+}
+
+// DeriveRepeats restores the form's repeating groups from the fields that point
+// into them.
+//
+// A group is not a stored definition: what the user wrote down is the field's
+// group name (or, for a json form, the path of the array it reads). Storing the
+// groups separately would let the two drift apart, so they are derived on every
+// read instead, and a group exists exactly as long as a field belongs to it.
+func (f *Form) DeriveRepeats() {
+	f.Repeats = deriveRepeats(f.Repeats, f.Fields)
+}
+
+// DeriveRepeats restores a version's repeating groups the same way: the
+// published snapshot holds fields, and the groups follow from them.
+func (v *FormVersion) DeriveRepeats() {
+	v.Repeats = deriveRepeats(v.Repeats, v.Fields)
+}
+
+// deriveRepeats adds the groups the fields point into to the ones already
+// listed. An existing entry keeps its label and array path: it was written by
+// the editor, and renaming a group must survive the round trip through storage.
+func deriveRepeats(repeats []Repeat, fields []Field) []Repeat {
+	out := repeats
+	seen := make(map[string]bool, len(repeats))
+	for _, rep := range repeats {
+		seen[rep.Name] = true
+	}
+	for _, f := range fields {
+		if f.Repeat == "" || seen[f.Repeat] {
+			continue
+		}
+		group := Repeat{Name: f.Repeat, Label: f.Repeat}
+		if path := RepeatGroupPath(f.Path); path != "" {
+			group.JSONPath = path
+		}
+		seen[f.Repeat] = true
+		out = append(out, group)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 // DocumentStatus is the lifecycle of one parsed scan.
@@ -286,11 +460,16 @@ type Document struct {
 	// SourceText is the recognised text the values were read from. It is kept
 	// so the verification block can compare a value with what the scan
 	// actually said without paying the provider to read the scan twice.
-	SourceText   string
-	Values       map[string]string
-	Issues       []Issue
-	Evidence     map[string]string
-	Confidence   map[string]float64
+	SourceText string
+	Values     map[string]string
+	Issues     []Issue
+	Evidence   map[string]string
+	Confidence map[string]float64
+	// RepeatRows holds the rows read for each repeating group ("items" → one
+	// map per row). The filler duplicates the group's template row once per
+	// record; an empty list drops the row. It is stored with the document
+	// because filling runs later, often as a second block.
+	RepeatRows   map[string][]map[string]string
 	Status       DocumentStatus
 	OutputFileID *uuid.UUID
 	// Disagreements is the last verification's findings — empty means the
@@ -298,6 +477,9 @@ type Document struct {
 	// verification block has run on the document.
 	Disagreements []Disagreement
 	VerifiedAt    *time.Time
+	// OCRTrace records which reading tiers ran for this scan and what each
+	// said, so "why is this value empty" is answerable without re-reading.
+	OCRTrace json.RawMessage
 	// ApprovedBy/ApprovedAt record the human decision. They are also set
 	// when blocking issues were overridden with a reason, so "who let this
 	// through and when" does not live only inside a warning message.

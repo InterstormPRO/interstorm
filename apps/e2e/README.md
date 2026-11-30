@@ -125,6 +125,7 @@ apps/e2e/
 │   ├── stack-up.sh         # build + boot the dedicated E2E docker stack
 │   └── stack-down.sh       # tear the stack down (including volumes)
 ├── fixtures/
+│   ├── docauto/            # template and scan files the docauto specs upload
 │   └── index.ts            # extended `test` fixture with LoginPage injected
 ├── pages/
 │   └── login.page.ts       # Page Object Model for the login page
@@ -139,7 +140,8 @@ apps/e2e/
     │                       # role scope rules, role editor, badges, plugin legacy warning
     ├── profile/            # profile editing, personal API keys
     ├── projects/           # project management, tasks, sprints, views, roles,
-    │                       # agents, automation, conversations, environments
+    │                       # agents, automation, conversations, environments,
+    │                       # docauto template Studio and scan parse/fill
     ├── realtime/           # live events: per-event authorization, access changes on
     │                       # open sockets, token lifetime, the web app following them,
     │                       # and the resumable sync feed (sync-*.spec.ts)
@@ -165,7 +167,7 @@ Playwright-BDD adapter is wired in.
 | `docs/` | `docs` |
 | `iam/` | `evaluation`, `scoped-access`, `list-scoping`, `roles-assign`, `role-scope-rules`, `role-editor`, `role-badges-selector`, `plugin-legacy-warning`, `docs-guide-examples` |
 | `profile/` | `profile`, `api-keys` |
-| `projects/` | `agents`, `automation`, `conversations`, `custom-fields`, `environments`, `interaction-sidebar`, `interaction-views`, `management`, `roles`, `sprint-lifecycle`, `task-detail`, `task-statuses`, `task-types`, `timeline`, `view-settings`, `view-settings-fields` |
+| `projects/` | `agents`, `automation`, `conversations`, `custom-fields`, `docauto-parse`, `docauto-studio`, `environments`, `interaction-sidebar`, `interaction-views`, `management`, `roles`, `sprint-lifecycle`, `task-detail`, `task-statuses`, `task-types`, `timeline`, `view-settings`, `view-settings-fields` |
 | `realtime/` | `event-authorization`, `iam-changes`, `token-lifecycle`, `live-updates-ui`, `sync-protocol` |
 | `security/` | `login` |
 | `session/` | `management` |

@@ -1761,7 +1761,14 @@
 				"templateReplace": "Thay mẫu",
 				"templateCurrent": "Đã tải mẫu",
 				"templateHint": "Tệp docx hoặc xlsx trong đó giá trị được thay bằng giữ chỗ.",
+				"jsonTemplateLabel": "Mẫu JSON",
+				"jsonTemplateChoose": "Chọn tệp JSON",
+				"jsonTemplateReplace": "Thay tệp JSON",
+				"jsonTemplateClear": "Xóa mẫu JSON",
+				"jsonTemplateHint": "Tài liệu tải lên trở thành mẫu: thứ tự khóa, lồng nhau và mảng được giữ nguyên, và đầu ra lặp lại chúng.",
+				"jsonTemplateInvalid": "Tệp không phải JSON hợp lệ.",
 				"placeholdersHint": "Trong mẫu, mỗi giá trị phải nằm ở vị trí giữ chỗ {{token}} (hoặc giữ chỗ riêng nếu trường đặt). Khi công bố sẽ thấy mẫu thiếu những giữ chỗ nào.",
+				"jsonMarkupHint": "Đánh dấu cấu trúc trong Studio: mỗi trường gắn với một đường dẫn và mảng trở thành nhóm lặp. Khi xuất bản, trường không có đường dẫn sẽ bị từ chối.",
 				"fieldsLabel": "Trường",
 				"fieldsHint": "Khóa là tên giá trị trong mẫu và trong JSON. Nhãn và gợi ý giúp mô hình khi không còn cách nào khác.",
 				"addField": "Thêm trường",
@@ -1817,6 +1824,108 @@
 				"cancel": "Đóng",
 				"save": "Lưu bản nháp",
 				"publish": "Công bố"
+			},
+			"studio": {
+				"title": "Đánh dấu mẫu",
+				"open": "Đánh dấu",
+				"back": "Về danh sách biểu mẫu",
+				"modes": {
+					"canvas": "Trang",
+					"structure": "Cấu trúc",
+					"tokens": "Token",
+					"structureHint": "Chọn một khối trong cây bên trái, rồi chọn đoạn văn bản nơi giá trị sẽ nằm.",
+					"pickBlock": "Chọn một khối bên trái để xem văn bản."
+				},
+				"reset": "Đặt lại đánh dấu",
+				"resetConfirm": "Trả mẫu về tệp bạn đã tải lên? Các token và dấu lặp sẽ mất.",
+				"publish": "Xuất bản",
+				"publishBlocked": "Mọi trường phải được đánh dấu trên mẫu, và một hàng lặp chỉ được chứa các trường cùng nhóm.",
+				"ready": "Mọi trường đã được đánh dấu — có thể xuất bản.",
+				"gapsTitle": "Chưa sẵn sàng:",
+				"previewUnavailable": "Không tạo được bản xem trước ({{reason}}), nên trình soạn thảo làm việc trong cây cấu trúc.",
+				"canvas": {
+					"previousPage": "Trang trước",
+					"nextPage": "Trang sau",
+					"zoomIn": "Phóng to",
+					"zoomOut": "Thu nhỏ"
+				},
+				"tree": {
+					"search": "Tìm văn bản trong mẫu",
+					"empty": "Không có kết quả.",
+					"blank": "đoạn trống",
+					"row": "Hàng {{row}}",
+					"repeats": "lặp {{group}}"
+				},
+				"fields": {
+					"title": "Trường",
+					"placedCount": "Đã đánh dấu {{placed}} trên {{total}}",
+					"pickField": "Chọn một trường để đánh dấu.",
+					"noBlock": "chưa chọn khối",
+					"label": "Nhãn",
+					"type": "Kiểu",
+					"required": "bắt buộc",
+					"hint": "Gợi ý cho mô hình",
+					"types": {
+						"text": "văn bản",
+						"number": "số",
+						"date": "ngày",
+						"bool": "có/không"
+					},
+					"status": {
+						"placed": "đã đánh dấu",
+						"missing": "chưa đánh dấu",
+						"duplicated": "đánh dấu hai lần",
+						"bound": "gắn với đường dẫn"
+					},
+					"orphans": "Mẫu còn token không có trường: {{tokens}}.",
+					"tokenHint": "Giá trị được ghi vào chỗ của {{token}}.",
+					"placeholderWarning": "Token của trường này không phải dạng {{key}}, nên phải khớp chính xác văn bản của mẫu.",
+					"save": "Lưu trường"
+				},
+				"place": {
+					"title": "Đánh dấu",
+					"selection": "Đã chọn: «{{text}}»",
+					"hint": "Chọn một đoạn của mẫu, hoặc đánh dấu trường cho cả khối.",
+					"selectionAction": "Đánh dấu đoạn chọn",
+					"blockAction": "Đánh dấu cả khối",
+					"remove": "Bỏ token",
+					"useJsonTree": "Chọn đường dẫn trong cây JSON."
+				},
+				"mask": {
+					"title": "Mặt nạ",
+					"fromSample": "Từ ví dụ",
+					"samplePlaceholder": "Dán giá trị thật, ví dụ А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Chuẩn hoá: {{value}}",
+					"short": "Giá trị lấp {{filled}} trên {{total}} vị trí.",
+					"letters": "# là chữ số, @ là chữ Cyrillic, & là chữ Latinh, còn lại là ký tự cố định."
+				},
+				"anchor": {
+					"title": "Mốc",
+					"labelPlaceholder": "Nhãn in cạnh giá trị",
+					"right": "bên phải",
+					"below": "bên dưới",
+					"hint": "Trường văn bản không có mặt nạ được tìm theo nhãn bên cạnh. Tự động hoá áp dụng mốc; phần đánh dấu chỉ ghi lại."
+				},
+				"repeat": {
+					"title": "Nhóm lặp",
+					"none": "không thuộc nhóm",
+					"groupPlaceholder": "tên nhóm, ví dụ items",
+					"markRow": "Lặp hàng này",
+					"clearRow": "Bỏ lặp",
+					"hint": "Hàng lặp được nhân bản một lần cho mỗi phần tử mảng trong kết quả."
+				},
+				"json": {
+					"path": "Đường dẫn JSON",
+					"bind": "Gắn đường dẫn",
+					"available": "{{count}} đường dẫn, {{unbound}} còn trống",
+					"empty": "Biểu mẫu chưa có mẫu JSON. Hãy tải lên trong trình soạn thảo để gắn trường với đường dẫn."
+				},
+				"errors": {
+					"action": "Không đổi được đánh dấu.",
+					"reset": "Không đặt lại được đánh dấu.",
+					"publish": "Không xuất bản được biểu mẫu."
+				}
 			}
 		},
 		"protocolTemplates": {

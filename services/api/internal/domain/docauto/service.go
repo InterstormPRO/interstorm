@@ -44,31 +44,44 @@ type VerifyInput struct {
 }
 
 // FormInput creates a draft form. Template is the uploaded docx/xlsx file; it
-// is required for docx/xlsx formats and ignored for json.
+// is required for docx/xlsx formats and ignored for json. JSONTemplate is the
+// uploaded JSON structure a json form's output repeats, so the two are
+// alternatives chosen by OutputFormat.
 type FormInput struct {
-	Name         string
-	Description  string
-	OutputFormat OutputFormat
-	ParentFormID *uuid.UUID
-	Fields       []Field
-	Rules        []Rule
+	Name              string
+	Description       string
+	OutputFormat      OutputFormat
+	ParentFormID      *uuid.UUID
+	Fields            []Field
+	Repeats           []Repeat
+	Rules             []Rule
+	CoverageThreshold int
 
 	TemplateFileName    string
 	TemplateContentType string
 	Template            []byte
+
+	JSONTemplate []byte
 }
 
 // FormDraftInput updates a draft form. Nil fields stay untouched.
 type FormDraftInput struct {
-	Name        *string
-	Description *string
-	Fields      *[]Field
-	Rules       *[]Rule
+	Name              *string
+	Description       *string
+	Fields            *[]Field
+	Repeats           *[]Repeat
+	Rules             *[]Rule
+	CoverageThreshold *int
 
 	TemplateFileName    string
 	TemplateContentType string
 	Template            []byte
 	ClearTemplate       bool
+
+	// JSONTemplate replaces a json form's structure; ClearJSONTemplate drops
+	// it, which makes the filler fall back to a flat key → value object.
+	JSONTemplate      []byte
+	ClearJSONTemplate bool
 }
 
 // Service is the docauto feature's public surface: the HTTP API and the two
@@ -121,4 +134,31 @@ type Service interface {
 	// auditable on the document itself.
 	ApproveDocument(ctx context.Context, projectID, documentID, actorID uuid.UUID, overrideReason string) (*Document, error)
 	UpdateDocumentValues(ctx context.Context, projectID, documentID uuid.UUID, values map[string]string) (*Document, error)
+
+	// GetFormMarkup returns the template's blocks — in body order, with the
+	// tokens already in it and, when the preview could be rendered, the box
+	// each block occupies on the page. It is the Studio editor's read.
+	GetFormMarkup(ctx context.Context, projectID, formID uuid.UUID) (*MarkupMap, error)
+	// FormMarkupPreview renders the template to PDF for the editor's canvas.
+	// ErrProviderNotConfigured means office conversion is unavailable: the
+	// editor then shows the structure tree only.
+	FormMarkupPreview(ctx context.Context, projectID, formID uuid.UUID) (*MarkupPreview, error)
+	// MarkFormField writes a field's placeholder over a selection of a block.
+	// ErrMarkupStale means the block or the field is gone.
+	MarkFormField(ctx context.Context, projectID, formID, actorID uuid.UUID, edit MarkupTokenEdit) (*Form, error)
+	// UnmarkFormField removes a field's placeholder from the template.
+	UnmarkFormField(ctx context.Context, projectID, formID, actorID uuid.UUID, fieldKey string) (*Form, error)
+	// RebindFormField moves a field's placeholder: the old one is removed and a
+	// new one is written at the given position.
+	RebindFormField(ctx context.Context, projectID, formID, actorID uuid.UUID, edit MarkupTokenEdit) (*Form, error)
+	// MarkFormRepeat turns a template row into a repeating group.
+	MarkFormRepeat(ctx context.Context, projectID, formID, actorID uuid.UUID, edit MarkupRepeatEdit) (*Form, error)
+	// UnmarkFormRepeat removes a group's markers from the template.
+	UnmarkFormRepeat(ctx context.Context, projectID, formID, actorID uuid.UUID, group string) (*Form, error)
+	// BindFormFieldPath points a field at a path of the JSON template, which is
+	// how a json form is marked up instead of tokens.
+	BindFormFieldPath(ctx context.Context, projectID, formID, actorID uuid.UUID, binding MarkupJSONBinding) (*Form, error)
+	// ResetFormMarkup restores the template from the original upload, dropping
+	// every token and repeat marker the editor wrote.
+	ResetFormMarkup(ctx context.Context, projectID, formID, actorID uuid.UUID) (*Form, error)
 }

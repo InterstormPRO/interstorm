@@ -29,22 +29,26 @@ func NewDocautoRepository(db *sqlx.DB) *DocautoRepository {
 }
 
 const docautoFormColumns = `id, project_id, name, description, output_format, parent_form_id,
-	status, template_file_id, fields, rules, created_by, created_at, updated_at`
+	status, template_file_id, source_file_id, json_template, coverage_threshold,
+	fields, rules, created_by, created_at, updated_at`
 
 type docautoFormRecord struct {
-	ID             string    `db:"id"`
-	ProjectID      string    `db:"project_id"`
-	Name           string    `db:"name"`
-	Description    string    `db:"description"`
-	OutputFormat   string    `db:"output_format"`
-	ParentFormID   *string   `db:"parent_form_id"`
-	Status         string    `db:"status"`
-	TemplateFileID *string   `db:"template_file_id"`
-	Fields         []byte    `db:"fields"`
-	Rules          []byte    `db:"rules"`
-	CreatedBy      *string   `db:"created_by"`
-	CreatedAt      time.Time `db:"created_at"`
-	UpdatedAt      time.Time `db:"updated_at"`
+	ID                string    `db:"id"`
+	ProjectID         string    `db:"project_id"`
+	Name              string    `db:"name"`
+	Description       string    `db:"description"`
+	OutputFormat      string    `db:"output_format"`
+	ParentFormID      *string   `db:"parent_form_id"`
+	Status            string    `db:"status"`
+	TemplateFileID    *string   `db:"template_file_id"`
+	SourceFileID      *string   `db:"source_file_id"`
+	JSONTemplate      []byte    `db:"json_template"`
+	CoverageThreshold int       `db:"coverage_threshold"`
+	Fields            []byte    `db:"fields"`
+	Rules             []byte    `db:"rules"`
+	CreatedBy         *string   `db:"created_by"`
+	CreatedAt         time.Time `db:"created_at"`
+	UpdatedAt         time.Time `db:"updated_at"`
 }
 
 func (r *docautoFormRecord) toDomain() (*docautodom.Form, error) {
@@ -60,33 +64,42 @@ func (r *docautoFormRecord) toDomain() (*docautodom.Form, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &docautodom.Form{
-		ID:             id,
-		ProjectID:      projectID,
-		Name:           r.Name,
-		Description:    r.Description,
-		OutputFormat:   docautodom.OutputFormat(r.OutputFormat),
-		ParentFormID:   stringPtrToUUIDPtr(r.ParentFormID),
-		Status:         docautodom.FormStatus(r.Status),
-		TemplateFileID: stringPtrToUUIDPtr(r.TemplateFileID),
-		Fields:         fields,
-		Rules:          rules,
-		CreatedBy:      stringPtrToUUIDPtr(r.CreatedBy),
-		CreatedAt:      r.CreatedAt,
-		UpdatedAt:      r.UpdatedAt,
-	}, nil
+	form := &docautodom.Form{
+		ID:                id,
+		ProjectID:         projectID,
+		Name:              r.Name,
+		Description:       r.Description,
+		OutputFormat:      docautodom.OutputFormat(r.OutputFormat),
+		ParentFormID:      stringPtrToUUIDPtr(r.ParentFormID),
+		Status:            docautodom.FormStatus(r.Status),
+		TemplateFileID:    stringPtrToUUIDPtr(r.TemplateFileID),
+		SourceFileID:      stringPtrToUUIDPtr(r.SourceFileID),
+		JSONTemplate:      docautoRawJSON(r.JSONTemplate),
+		CoverageThreshold: r.CoverageThreshold,
+		Fields:            fields,
+		Rules:             rules,
+		CreatedBy:         stringPtrToUUIDPtr(r.CreatedBy),
+		CreatedAt:         r.CreatedAt,
+		UpdatedAt:         r.UpdatedAt,
+	}
+	// Repeating groups are not a column: they follow from the fields, which is
+	// why the read has to rebuild them.
+	form.DeriveRepeats()
+	return form, nil
 }
 
 type docautoVersionRecord struct {
-	ID             string    `db:"id"`
-	FormID         string    `db:"form_id"`
-	Version        int       `db:"version"`
-	OutputFormat   string    `db:"output_format"`
-	TemplateFileID *string   `db:"template_file_id"`
-	Fields         []byte    `db:"fields"`
-	Rules          []byte    `db:"rules"`
-	PublishedBy    *string   `db:"published_by"`
-	PublishedAt    time.Time `db:"published_at"`
+	ID                string    `db:"id"`
+	FormID            string    `db:"form_id"`
+	Version           int       `db:"version"`
+	OutputFormat      string    `db:"output_format"`
+	TemplateFileID    *string   `db:"template_file_id"`
+	JSONTemplate      []byte    `db:"json_template"`
+	CoverageThreshold int       `db:"coverage_threshold"`
+	Fields            []byte    `db:"fields"`
+	Rules             []byte    `db:"rules"`
+	PublishedBy       *string   `db:"published_by"`
+	PublishedAt       time.Time `db:"published_at"`
 }
 
 func (r *docautoVersionRecord) toDomain() (*docautodom.FormVersion, error) {
@@ -102,22 +115,47 @@ func (r *docautoVersionRecord) toDomain() (*docautodom.FormVersion, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &docautodom.FormVersion{
-		ID:             id,
-		FormID:         formID,
-		Version:        r.Version,
-		OutputFormat:   docautodom.OutputFormat(r.OutputFormat),
-		TemplateFileID: stringPtrToUUIDPtr(r.TemplateFileID),
-		Fields:         fields,
-		Rules:          rules,
-		PublishedBy:    stringPtrToUUIDPtr(r.PublishedBy),
-		PublishedAt:    r.PublishedAt,
-	}, nil
+	version := &docautodom.FormVersion{
+		ID:                id,
+		FormID:            formID,
+		Version:           r.Version,
+		OutputFormat:      docautodom.OutputFormat(r.OutputFormat),
+		TemplateFileID:    stringPtrToUUIDPtr(r.TemplateFileID),
+		JSONTemplate:      docautoRawJSON(r.JSONTemplate),
+		CoverageThreshold: r.CoverageThreshold,
+		Fields:            fields,
+		Rules:             rules,
+		PublishedBy:       stringPtrToUUIDPtr(r.PublishedBy),
+		PublishedAt:       r.PublishedAt,
+	}
+	version.DeriveRepeats()
+	return version, nil
+}
+
+// docautoRawJSON copies a nullable jsonb column into a raw message. An empty
+// template stays nil rather than becoming the JSON literal "null".
+func docautoRawJSON(raw []byte) json.RawMessage {
+	if len(raw) == 0 {
+		return nil
+	}
+	out := make(json.RawMessage, len(raw))
+	copy(out, raw)
+	return out
+}
+
+// docautoJSONParam passes a raw template to jsonb, or SQL NULL when the form
+// has none.
+func docautoJSONParam(raw json.RawMessage) any {
+	if len(raw) == 0 {
+		return nil
+	}
+	return []byte(raw)
 }
 
 const docautoDocumentColumns = `id, project_id, form_version_id, task_id, source_file_id,
-	source_text, values, issues, evidence, confidence, disagreements, verified_at,
-	status, output_file_id, approved_by, approved_at, created_at, updated_at`
+	source_text, values, issues, evidence, confidence, disagreements, repeat_rows,
+	verified_at, ocr_trace, status, output_file_id, approved_by, approved_at,
+	created_at, updated_at`
 
 type docautoDocumentRecord struct {
 	ID            string     `db:"id"`
@@ -131,7 +169,9 @@ type docautoDocumentRecord struct {
 	Evidence      []byte     `db:"evidence"`
 	Confidence    []byte     `db:"confidence"`
 	Disagreements []byte     `db:"disagreements"`
+	RepeatRows    []byte     `db:"repeat_rows"`
 	VerifiedAt    *time.Time `db:"verified_at"`
+	OCRTrace      []byte     `db:"ocr_trace"`
 	Status        string     `db:"status"`
 	OutputFileID  *string    `db:"output_file_id"`
 	ApprovedBy    *string    `db:"approved_by"`
@@ -195,7 +235,9 @@ func (r *docautoDocumentRecord) toDomain() (*docautodom.Document, error) {
 		Evidence:      evidence,
 		Confidence:    confidence,
 		Disagreements: disagreements,
+		RepeatRows:    decodeDocautoRepeatRows(r.RepeatRows),
 		VerifiedAt:    r.VerifiedAt,
+		OCRTrace:      docautoRawJSON(r.OCRTrace),
 		Status:        docautodom.DocumentStatus(r.Status),
 		OutputFileID:  stringPtrToUUIDPtr(r.OutputFileID),
 		ApprovedBy:    stringPtrToUUIDPtr(r.ApprovedBy),
@@ -203,6 +245,21 @@ func (r *docautoDocumentRecord) toDomain() (*docautodom.Document, error) {
 		CreatedAt:     r.CreatedAt,
 		UpdatedAt:     r.UpdatedAt,
 	}, nil
+}
+
+// decodeDocautoRepeatRows reads the repeat rows a parse stored: one list of
+// records per repeating group.
+func decodeDocautoRepeatRows(raw []byte) map[string][]map[string]string {
+	rows := map[string][]map[string]string{}
+	if len(raw) == 0 {
+		return rows
+	}
+	if err := json.Unmarshal(raw, &rows); err != nil {
+		// A row set that cannot be decoded must not fail reading the document:
+		// the values are still usable and the reporter will show the miss.
+		return map[string][]map[string]string{}
+	}
+	return rows
 }
 
 func decodeDocautoDefinition(rawFields, rawRules []byte) ([]docautodom.Field, []docautodom.Rule, error) {
@@ -291,13 +348,15 @@ func (r *DocautoRepository) CreateForm(ctx context.Context, form *docautodom.For
 	var rec docautoFormRecord
 	err = r.db.GetContext(ctx, &rec, `INSERT INTO docauto_forms
 		(project_id, name, description, output_format, parent_form_id, status,
-		 template_file_id, fields, rules, created_by)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10)
+		 template_file_id, source_file_id, json_template, coverage_threshold,
+		 fields, rules, created_by)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11::jsonb,$12::jsonb,$13)
 		RETURNING `+docautoFormColumns,
 		form.ProjectID, form.Name, form.Description, string(form.OutputFormat),
 		docautoUUIDOrNil(form.ParentFormID), string(form.Status),
-		docautoUUIDOrNil(form.TemplateFileID), rawFields, rawRules,
-		docautoUUIDOrNil(form.CreatedBy))
+		docautoUUIDOrNil(form.TemplateFileID), docautoUUIDOrNil(form.SourceFileID),
+		docautoJSONParam(form.JSONTemplate), form.EffectiveCoverageThreshold(),
+		rawFields, rawRules, docautoUUIDOrNil(form.CreatedBy))
 	if err != nil {
 		if isDocautoUniqueViolation(err) {
 			return docautodom.ErrFormNameTaken
@@ -320,11 +379,13 @@ func (r *DocautoRepository) UpdateForm(ctx context.Context, form *docautodom.For
 	}
 	res, err := r.db.ExecContext(ctx, `UPDATE docauto_forms SET
 		name = $3, description = $4, parent_form_id = $5, template_file_id = $6,
-		fields = $7::jsonb, rules = $8::jsonb, updated_at = NOW()
+		source_file_id = $7, json_template = $8::jsonb, coverage_threshold = $9,
+		fields = $10::jsonb, rules = $11::jsonb, updated_at = NOW()
 		WHERE project_id = $1 AND id = $2`,
 		form.ProjectID, form.ID, form.Name, form.Description,
 		docautoUUIDOrNil(form.ParentFormID), docautoUUIDOrNil(form.TemplateFileID),
-		rawFields, rawRules)
+		docautoUUIDOrNil(form.SourceFileID), docautoJSONParam(form.JSONTemplate),
+		form.EffectiveCoverageThreshold(), rawFields, rawRules)
 	if err != nil {
 		if isDocautoUniqueViolation(err) {
 			return docautodom.ErrFormNameTaken
@@ -355,10 +416,14 @@ func (r *DocautoRepository) PublishForm(ctx context.Context, form *docautodom.Fo
 		}
 		var rec docautoVersionRecord
 		err := tx.GetContext(ctx, &rec, `INSERT INTO docauto_form_versions
-			(form_id, version, output_format, template_file_id, fields, rules, published_by)
-			VALUES ($1,$2,$3,$4,$5::jsonb,$6::jsonb,$7)
-			RETURNING id, form_id, version, output_format, template_file_id, fields, rules, published_by, published_at`,
+			(form_id, version, output_format, template_file_id, json_template,
+			 coverage_threshold, fields, rules, published_by)
+			VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7::jsonb,$8::jsonb,$9)
+			RETURNING id, form_id, version, output_format, template_file_id,
+				json_template, coverage_threshold, fields, rules, published_by,
+				published_at`,
 			form.ID, next, string(form.OutputFormat), docautoUUIDOrNil(form.TemplateFileID),
+			docautoJSONParam(form.JSONTemplate), form.EffectiveCoverageThreshold(),
 			rawFields, rawRules, docautoUUIDOrNil(version.PublishedBy))
 		if err != nil {
 			if isDocautoUniqueViolation(err) {
@@ -379,11 +444,15 @@ func (r *DocautoRepository) PublishForm(ctx context.Context, form *docautodom.Fo
 	})
 }
 
+// docautoVersionColumns is the read list for a published version; the insert
+// in PublishForm returns the same order.
+const docautoVersionColumns = `id, form_id, version, output_format, template_file_id,
+	json_template, coverage_threshold, fields, rules, published_by, published_at`
+
 // GetVersion loads one published version of a form.
 func (r *DocautoRepository) GetVersion(ctx context.Context, formID, versionID uuid.UUID) (*docautodom.FormVersion, error) {
 	var rec docautoVersionRecord
-	err := r.db.GetContext(ctx, &rec, `SELECT id, form_id, version, output_format,
-		template_file_id, fields, rules, published_by, published_at
+	err := r.db.GetContext(ctx, &rec, `SELECT `+docautoVersionColumns+`
 		FROM docauto_form_versions WHERE form_id = $1 AND id = $2`, formID, versionID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, docautodom.ErrFormNotFound
@@ -397,8 +466,7 @@ func (r *DocautoRepository) GetVersion(ctx context.Context, formID, versionID uu
 // GetVersionByID loads a version without knowing its form.
 func (r *DocautoRepository) GetVersionByID(ctx context.Context, versionID uuid.UUID) (*docautodom.FormVersion, error) {
 	var rec docautoVersionRecord
-	err := r.db.GetContext(ctx, &rec, `SELECT id, form_id, version, output_format,
-		template_file_id, fields, rules, published_by, published_at
+	err := r.db.GetContext(ctx, &rec, `SELECT `+docautoVersionColumns+`
 		FROM docauto_form_versions WHERE id = $1`, versionID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, docautodom.ErrFormNotFound
@@ -412,8 +480,7 @@ func (r *DocautoRepository) GetVersionByID(ctx context.Context, versionID uuid.U
 // LatestVersion returns the newest published version of a form.
 func (r *DocautoRepository) LatestVersion(ctx context.Context, formID uuid.UUID) (*docautodom.FormVersion, error) {
 	var rec docautoVersionRecord
-	err := r.db.GetContext(ctx, &rec, `SELECT id, form_id, version, output_format,
-		template_file_id, fields, rules, published_by, published_at
+	err := r.db.GetContext(ctx, &rec, `SELECT `+docautoVersionColumns+`
 		FROM docauto_form_versions WHERE form_id = $1
 		ORDER BY version DESC LIMIT 1`, formID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -434,14 +501,15 @@ func (r *DocautoRepository) CreateDocument(ctx context.Context, doc *docautodom.
 	var rec docautoDocumentRecord
 	err = r.db.GetContext(ctx, &rec, `INSERT INTO docauto_documents
 		(project_id, form_version_id, task_id, source_file_id, source_text,
-		 values, issues, evidence, confidence, disagreements, verified_at,
-		 status, output_file_id, approved_by, approved_at)
-		VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11,$12,$13,$14,$15)
+		 values, issues, evidence, confidence, disagreements, repeat_rows,
+		 verified_at, ocr_trace, status, output_file_id, approved_by, approved_at)
+		VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,$8::jsonb,$9::jsonb,$10::jsonb,$11::jsonb,$12,$13::jsonb,$14,$15,$16,$17)
 		RETURNING `+docautoDocumentColumns,
 		doc.ProjectID, doc.FormVersionID, docautoUUIDOrNil(doc.TaskID),
 		docautoUUIDOrNil(doc.SourceFileID), doc.SourceText,
 		payload.values, payload.issues, payload.evidence, payload.confidence,
-		payload.disagreements, doc.VerifiedAt,
+		payload.disagreements, payload.repeatRows, doc.VerifiedAt,
+		docautoJSONParam(doc.OCRTrace),
 		string(doc.Status), docautoUUIDOrNil(doc.OutputFileID),
 		docautoUUIDOrNil(doc.ApprovedBy), doc.ApprovedAt)
 	if err != nil {
@@ -465,12 +533,14 @@ func (r *DocautoRepository) UpdateDocument(ctx context.Context, doc *docautodom.
 	res, err := r.db.ExecContext(ctx, `UPDATE docauto_documents SET
 		source_text = $3, values = $4::jsonb, issues = $5::jsonb,
 		evidence = $6::jsonb, confidence = $7::jsonb,
-		disagreements = $8::jsonb, verified_at = $9, status = $10,
-		output_file_id = $11, approved_by = $12, approved_at = $13,
-		updated_at = NOW()
+		disagreements = $8::jsonb, repeat_rows = $9::jsonb, verified_at = $10,
+		ocr_trace = $11::jsonb, status = $12, output_file_id = $13,
+		approved_by = $14, approved_at = $15, updated_at = NOW()
 		WHERE project_id = $1 AND id = $2`,
 		doc.ProjectID, doc.ID, doc.SourceText, payload.values, payload.issues,
-		payload.evidence, payload.confidence, payload.disagreements, doc.VerifiedAt,
+		payload.evidence, payload.confidence, payload.disagreements,
+		payload.repeatRows, doc.VerifiedAt,
+		docautoJSONParam(doc.OCRTrace),
 		string(doc.Status), docautoUUIDOrNil(doc.OutputFileID),
 		docautoUUIDOrNil(doc.ApprovedBy), doc.ApprovedAt)
 	if err != nil {
@@ -520,6 +590,7 @@ type docautoDocumentPayload struct {
 	evidence      []byte
 	confidence    []byte
 	disagreements []byte
+	repeatRows    []byte
 }
 
 func encodeDocumentPayload(doc *docautodom.Document) (docautoDocumentPayload, error) {
@@ -543,6 +614,14 @@ func encodeDocumentPayload(doc *docautodom.Document) (docautoDocumentPayload, er
 	disagreements := doc.Disagreements
 	if disagreements == nil {
 		disagreements = []docautodom.Disagreement{}
+	}
+	repeatRows := doc.RepeatRows
+	if repeatRows == nil {
+		repeatRows = map[string][]map[string]string{}
+	}
+	rawRepeatRows, err := json.Marshal(repeatRows)
+	if err != nil {
+		return out, fmt.Errorf("docauto repo: encode repeat rows: %w", err)
 	}
 	rawValues, err := json.Marshal(values)
 	if err != nil {
@@ -569,6 +648,7 @@ func encodeDocumentPayload(doc *docautodom.Document) (docautoDocumentPayload, er
 	out.evidence = rawEvidence
 	out.confidence = rawConfidence
 	out.disagreements = rawDisagreements
+	out.repeatRows = rawRepeatRows
 	return out, nil
 }
 

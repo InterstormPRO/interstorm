@@ -1761,7 +1761,14 @@
 				"templateReplace": "템플릿 교체",
 				"templateCurrent": "템플릿 업로드됨",
 				"templateHint": "값 대신 자리표시자가 있는 docx 또는 xlsx 파일입니다.",
+				"jsonTemplateLabel": "JSON 템플릿",
+				"jsonTemplateChoose": "JSON 파일 선택",
+				"jsonTemplateReplace": "JSON 파일 교체",
+				"jsonTemplateClear": "JSON 템플릿 제거",
+				"jsonTemplateHint": "업로드한 문서가 템플릿이 됩니다. 키 순서, 중첩, 배열이 유지되고 출력도 이를 따릅니다.",
+				"jsonTemplateInvalid": "이 파일은 올바른 JSON 이 아닙니다.",
 				"placeholdersHint": "템플릿에서 각 값의 위치에 자리표시자 {{token}}(필드에 별도 지정이 있으면 그것)이 있어야 합니다. 게시하면 템플릿에 없는 자리표시자가 표시됩니다.",
+				"jsonMarkupHint": "Studio 에서 구조를 표시하세요. 각 필드는 경로에 연결되고 배열은 반복 그룹이 됩니다. 경로가 없는 필드는 게시가 거부됩니다.",
 				"fieldsLabel": "필드",
 				"fieldsHint": "키는 템플릿과 JSON에서 값의 이름입니다. 라벨과 힌트는 꼭 필요할 때 모델을 돕습니다.",
 				"addField": "필드 추가",
@@ -1817,6 +1824,108 @@
 				"cancel": "닫기",
 				"save": "초안 저장",
 				"publish": "게시"
+			},
+			"studio": {
+				"title": "템플릿 마크업",
+				"open": "마크업",
+				"back": "양식 목록으로",
+				"modes": {
+					"canvas": "페이지",
+					"structure": "구조",
+					"tokens": "토큰",
+					"structureHint": "왼쪽 트리에서 블록을 선택한 뒤 값이 들어갈 부분을 선택하세요.",
+					"pickBlock": "왼쪽에서 블록을 선택하면 본문이 표시됩니다."
+				},
+				"reset": "마크업 초기화",
+				"resetConfirm": "업로드한 파일로 되돌릴까요? 토큰과 반복 표시가 사라집니다.",
+				"publish": "게시",
+				"publishBlocked": "모든 필드를 템플릿에 배치해야 하며, 반복 행에는 같은 그룹의 필드만 둘 수 있습니다.",
+				"ready": "모든 필드가 배치되었습니다. 게시할 수 있습니다.",
+				"gapsTitle": "준비되지 않음:",
+				"previewUnavailable": "미리보기를 만들 수 없어 ({{reason}}) 편집기는 구조 트리에서 동작합니다.",
+				"canvas": {
+					"previousPage": "이전 페이지",
+					"nextPage": "다음 페이지",
+					"zoomIn": "확대",
+					"zoomOut": "축소"
+				},
+				"tree": {
+					"search": "템플릿에서 텍스트 찾기",
+					"empty": "일치하는 항목이 없습니다.",
+					"blank": "빈 단락",
+					"row": "행 {{row}}",
+					"repeats": "반복 {{group}}"
+				},
+				"fields": {
+					"title": "필드",
+					"placedCount": "{{total}}개 중 {{placed}}개 배치",
+					"pickField": "마크업할 필드를 선택하세요.",
+					"noBlock": "선택된 블록 없음",
+					"label": "레이블",
+					"type": "유형",
+					"required": "필수",
+					"hint": "모델용 힌트",
+					"types": {
+						"text": "텍스트",
+						"number": "숫자",
+						"date": "날짜",
+						"bool": "예/아니오"
+					},
+					"status": {
+						"placed": "배치됨",
+						"missing": "배치 안 됨",
+						"duplicated": "두 번 배치됨",
+						"bound": "경로에 연결됨"
+					},
+					"orphans": "필드가 없는 토큰이 템플릿에 있습니다: {{tokens}}.",
+					"tokenHint": "값은 {{token}} 자리에 기록됩니다.",
+					"placeholderWarning": "이 필드의 토큰은 {{key}} 형식이 아니므로 템플릿 본문과 정확히 일치해야 합니다.",
+					"save": "필드 저장"
+				},
+				"place": {
+					"title": "배치",
+					"selection": "선택됨: «{{text}}»",
+					"hint": "템플릿의 일부를 선택하거나 블록 전체에 필드를 배치하세요.",
+					"selectionAction": "선택 영역 배치",
+					"blockAction": "블록 전체 배치",
+					"remove": "토큰 제거",
+					"useJsonTree": "JSON 트리에서 경로를 선택하세요."
+				},
+				"mask": {
+					"title": "마스크",
+					"fromSample": "예시에서",
+					"samplePlaceholder": "실제 값을 붙여넣으세요 (예: А 123 АА 777)",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "정규화: {{value}}",
+					"short": "값이 {{total}}자리 중 {{filled}}자리를 채웁니다.",
+					"letters": "#은 숫자, @는 키릴 문자, &는 라틴 문자, 나머지는 리터럴입니다."
+				},
+				"anchor": {
+					"title": "앵커",
+					"labelPlaceholder": "값 옆에 인쇄된 레이블",
+					"right": "오른쪽",
+					"below": "아래",
+					"hint": "마스크가 없는 텍스트 필드는 옆의 레이블로 찾습니다. 앵커를 적용하는 것은 자동화이며 마크업은 기록만 합니다."
+				},
+				"repeat": {
+					"title": "반복 그룹",
+					"none": "그룹 없음",
+					"groupPlaceholder": "그룹 이름 (예: items)",
+					"markRow": "이 행 반복",
+					"clearRow": "반복 제거",
+					"hint": "반복 행은 출력 배열의 요소마다 한 번씩 복제됩니다."
+				},
+				"json": {
+					"path": "JSON 경로",
+					"bind": "경로 연결",
+					"available": "경로 {{count}}개, 미사용 {{unbound}}개",
+					"empty": "이 양식에는 JSON 템플릿이 없습니다. 양식 편집기에서 업로드하면 경로에 연결할 수 있습니다."
+				},
+				"errors": {
+					"action": "마크업을 변경하지 못했습니다.",
+					"reset": "마크업을 초기화하지 못했습니다.",
+					"publish": "양식을 게시하지 못했습니다."
+				}
 			}
 		},
 		"protocolTemplates": {

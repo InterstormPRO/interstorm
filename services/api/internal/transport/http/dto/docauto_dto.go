@@ -1,6 +1,7 @@
 package dto
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,18 +15,26 @@ import (
 // DocautoFormResponse is one form of the builder. Fields and rules are the
 // editable draft; a block only ever runs a published version of them.
 type DocautoFormResponse struct {
-	ID             uuid.UUID          `json:"id"`
-	Name           string             `json:"name"`
-	Description    string             `json:"description"`
-	OutputFormat   string             `json:"output_format"`
-	Status         string             `json:"status"`
-	ParentFormID   *uuid.UUID         `json:"parent_form_id,omitempty"`
-	TemplateFileID *uuid.UUID         `json:"template_file_id,omitempty"`
-	Fields         []docautodom.Field `json:"fields"`
-	Rules          []docautodom.Rule  `json:"rules"`
-	CreatedBy      *uuid.UUID         `json:"created_by,omitempty"`
-	CreatedAt      time.Time          `json:"created_at"`
-	UpdatedAt      time.Time          `json:"updated_at"`
+	ID           uuid.UUID  `json:"id"`
+	Name         string     `json:"name"`
+	Description  string     `json:"description"`
+	OutputFormat string     `json:"output_format"`
+	Status       string     `json:"status"`
+	ParentFormID *uuid.UUID `json:"parent_form_id,omitempty"`
+	// TemplateFileID is the marked-up template the filler writes into;
+	// SourceFileID is the original upload the editor can reset back to.
+	TemplateFileID    *uuid.UUID          `json:"template_file_id,omitempty"`
+	SourceFileID      *uuid.UUID          `json:"source_file_id,omitempty"`
+	Fields            []docautodom.Field  `json:"fields"`
+	Repeats           []docautodom.Repeat `json:"repeats"`
+	Rules             []docautodom.Rule   `json:"rules"`
+	CoverageThreshold int                 `json:"coverage_threshold"`
+	// JSONTemplate is the uploaded JSON structure a json form's output
+	// repeats, as the user uploaded it (key order is the output's order).
+	JSONTemplate json.RawMessage `json:"json_template,omitempty"`
+	CreatedBy    *uuid.UUID      `json:"created_by,omitempty"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
 }
 
 // DocautoFormFromEntity projects a form onto its API shape.
@@ -38,19 +47,27 @@ func DocautoFormFromEntity(f *docautodom.Form) DocautoFormResponse {
 	if rules == nil {
 		rules = []docautodom.Rule{}
 	}
+	repeats := f.Repeats
+	if repeats == nil {
+		repeats = []docautodom.Repeat{}
+	}
 	return DocautoFormResponse{
-		ID:             f.ID,
-		Name:           f.Name,
-		Description:    f.Description,
-		OutputFormat:   string(f.OutputFormat),
-		Status:         string(f.Status),
-		ParentFormID:   f.ParentFormID,
-		TemplateFileID: f.TemplateFileID,
-		Fields:         fields,
-		Rules:          rules,
-		CreatedBy:      f.CreatedBy,
-		CreatedAt:      f.CreatedAt,
-		UpdatedAt:      f.UpdatedAt,
+		ID:                f.ID,
+		Name:              f.Name,
+		Description:       f.Description,
+		OutputFormat:      string(f.OutputFormat),
+		Status:            string(f.Status),
+		ParentFormID:      f.ParentFormID,
+		TemplateFileID:    f.TemplateFileID,
+		SourceFileID:      f.SourceFileID,
+		Fields:            fields,
+		Repeats:           repeats,
+		Rules:             rules,
+		CoverageThreshold: f.CoverageThreshold,
+		JSONTemplate:      f.JSONTemplate,
+		CreatedBy:         f.CreatedBy,
+		CreatedAt:         f.CreatedAt,
+		UpdatedAt:         f.UpdatedAt,
 	}
 }
 
@@ -105,14 +122,18 @@ type DocautoTemplateUpload struct {
 
 // CreateDocautoFormRequest is the draft a user (or an agent through MCP)
 // submits. A docx/xlsx form needs the template in the same request; a JSON
-// form needs only the field mapping.
+// form needs only the field mapping and, optionally, the JSON structure its
+// output has to repeat.
 type CreateDocautoFormRequest struct {
-	Name         string             `json:"name"`
-	Description  string             `json:"description"`
-	OutputFormat string             `json:"output_format"`
-	ParentFormID *uuid.UUID         `json:"parent_form_id"`
-	Fields       []docautodom.Field `json:"fields"`
-	Rules        []docautodom.Rule  `json:"rules"`
+	Name              string              `json:"name"`
+	Description       string              `json:"description"`
+	OutputFormat      string              `json:"output_format"`
+	ParentFormID      *uuid.UUID          `json:"parent_form_id"`
+	Fields            []docautodom.Field  `json:"fields"`
+	Repeats           []docautodom.Repeat `json:"repeats"`
+	Rules             []docautodom.Rule   `json:"rules"`
+	CoverageThreshold int                 `json:"coverage_threshold"`
+	JSONTemplate      json.RawMessage     `json:"json_template"`
 }
 
 // ToInput combines the JSON body with the uploaded template.
@@ -123,21 +144,28 @@ func (r CreateDocautoFormRequest) ToInput(tpl DocautoTemplateUpload) docautodom.
 		OutputFormat:        docautodom.OutputFormat(r.OutputFormat),
 		ParentFormID:        r.ParentFormID,
 		Fields:              r.Fields,
+		Repeats:             r.Repeats,
 		Rules:               r.Rules,
+		CoverageThreshold:   r.CoverageThreshold,
 		TemplateFileName:    tpl.FileName,
 		TemplateContentType: tpl.ContentType,
 		Template:            tpl.Data,
+		JSONTemplate:        r.JSONTemplate,
 	}
 }
 
 // UpdateDocautoFormRequest patches the draft. Nil members stay untouched, so
 // renaming a form does not have to resend its whole field list.
 type UpdateDocautoFormRequest struct {
-	Name          *string             `json:"name"`
-	Description   *string             `json:"description"`
-	Fields        *[]docautodom.Field `json:"fields"`
-	Rules         *[]docautodom.Rule  `json:"rules"`
-	ClearTemplate bool                `json:"clear_template"`
+	Name              *string              `json:"name"`
+	Description       *string              `json:"description"`
+	Fields            *[]docautodom.Field  `json:"fields"`
+	Repeats           *[]docautodom.Repeat `json:"repeats"`
+	Rules             *[]docautodom.Rule   `json:"rules"`
+	CoverageThreshold *int                 `json:"coverage_threshold"`
+	JSONTemplate      json.RawMessage      `json:"json_template"`
+	ClearJSONTemplate bool                 `json:"clear_json_template"`
+	ClearTemplate     bool                 `json:"clear_template"`
 }
 
 // ToInput combines the patch with the uploaded template.
@@ -146,12 +174,97 @@ func (r UpdateDocautoFormRequest) ToInput(tpl DocautoTemplateUpload) docautodom.
 		Name:                r.Name,
 		Description:         r.Description,
 		Fields:              r.Fields,
+		Repeats:             r.Repeats,
 		Rules:               r.Rules,
+		CoverageThreshold:   r.CoverageThreshold,
 		TemplateFileName:    tpl.FileName,
 		TemplateContentType: tpl.ContentType,
 		Template:            tpl.Data,
 		ClearTemplate:       r.ClearTemplate,
+		JSONTemplate:        r.JSONTemplate,
+		ClearJSONTemplate:   r.ClearJSONTemplate,
 	}
+}
+
+// --- markup (Studio) -------------------------------------------------------
+
+// DocautoMarkupResponse is the editor's view of a template: every addressable
+// block in body order, the fields it can place, and whether the canvas has a
+// rendered page to draw on.
+type DocautoMarkupResponse struct {
+	OutputFormat string                   `json:"output_format"`
+	Blocks       []docautodom.MarkupBlock `json:"blocks"`
+	Fields       []docautodom.Field       `json:"fields"`
+	Repeats      []docautodom.Repeat      `json:"repeats"`
+	Preview      bool                     `json:"preview"`
+	Aligned      bool                     `json:"aligned"`
+}
+
+// DocautoMarkupFromEntity projects a markup map.
+func DocautoMarkupFromEntity(m *docautodom.MarkupMap) DocautoMarkupResponse {
+	blocks := m.Blocks
+	if blocks == nil {
+		blocks = []docautodom.MarkupBlock{}
+	}
+	fields := m.Fields
+	if fields == nil {
+		fields = []docautodom.Field{}
+	}
+	repeats := m.Repeats
+	if repeats == nil {
+		repeats = []docautodom.Repeat{}
+	}
+	return DocautoMarkupResponse{
+		OutputFormat: string(m.Format),
+		Blocks:       blocks,
+		Fields:       fields,
+		Repeats:      repeats,
+		Preview:      m.Preview,
+		Aligned:      m.Aligned,
+	}
+}
+
+// DocautoMarkFieldRequest places a field's placeholder over a selection.
+// Offset and Length are rune positions in the block's text, which is what the
+// browser's selection gives.
+type DocautoMarkFieldRequest struct {
+	FieldKey string `json:"field_key"`
+	BlockID  string `json:"block_id"`
+	Offset   int    `json:"offset"`
+	Length   int    `json:"length"`
+}
+
+// ToEdit converts the request into a domain edit.
+func (r DocautoMarkFieldRequest) ToEdit() docautodom.MarkupTokenEdit {
+	return docautodom.MarkupTokenEdit{
+		FieldKey: r.FieldKey,
+		BlockID:  r.BlockID,
+		Offset:   r.Offset,
+		Length:   r.Length,
+	}
+}
+
+// DocautoBindPathRequest points a json form's field at a JSON template path.
+type DocautoBindPathRequest struct {
+	FieldKey string `json:"field_key"`
+	Path     string `json:"path"`
+}
+
+// ToBinding converts the request into a domain binding.
+func (r DocautoBindPathRequest) ToBinding() docautodom.MarkupJSONBinding {
+	return docautodom.MarkupJSONBinding{FieldKey: r.FieldKey, Path: r.Path}
+}
+
+// DocautoMarkRepeatRequest turns a template row into a repeating group. Group
+// is created in the draft when it does not exist yet.
+type DocautoMarkRepeatRequest struct {
+	Group   string `json:"group"`
+	BlockID string `json:"block_id"`
+}
+
+// ToEdit converts the request into a domain edit.
+func (r DocautoMarkRepeatRequest) ToEdit() docautodom.MarkupRepeatEdit {
+	return docautodom.MarkupRepeatEdit{Group: r.Group, BlockID: r.BlockID}
 }
 
 // --- documents -------------------------------------------------------------

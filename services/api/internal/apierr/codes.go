@@ -728,6 +728,10 @@ const (
 	CodeDocautoProviderFailed Code = "DOCAUTO_PROVIDER_FAILED"
 	// CodeDocautoNotFilled indicates verification was asked of a document that has no filled output yet.
 	CodeDocautoNotFilled Code = "DOCAUTO_NOT_FILLED"
+	// CodeDocautoMarkupStale indicates the editor's block or token no longer exists in the template.
+	CodeDocautoMarkupStale Code = "DOCAUTO_MARKUP_STALE"
+	// CodeDocautoTemplateNotMarked indicates the template has no place for some of the form's fields.
+	CodeDocautoTemplateNotMarked Code = "DOCAUTO_TEMPLATE_NOT_MARKED"
 
 	// CodeAnnotationNotFound indicates the requested page annotation does not exist.
 	CodeAnnotationNotFound Code = "ANNOTATION_NOT_FOUND"

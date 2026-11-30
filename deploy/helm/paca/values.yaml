@@ -473,6 +473,36 @@ realtime:
   corsOrigins: ""
 
 # ---------------------------------------------------------------------------
+# Document worker — the cheap first reading tier of document automation
+# ---------------------------------------------------------------------------
+docWorker:
+  # Off by default: the image is built from services/doc-worker rather than
+  # published next to the app images, so an installation opts in once it has
+  # pushed that image somewhere the cluster can pull from. When enabled, the
+  # API reads scans through it first (deskew + Tesseract locally) and only
+  # escalates to the paid OCR engine when it had nothing to say. When disabled,
+  # document automation starts at the paid engine exactly as before.
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/paca-ai/paca-doc-worker
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  # Shared bearer token between the API and the worker. Empty means a random
+  # one is generated per release; either way it lives in a Secret, never in a
+  # ConfigMap, and the API is the only consumer.
+  token: ""
+  # Tesseract language packs installed in the image; rus+eng covers the scans
+  # this feature is meant for.
+  ocrLang: "rus+eng"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# ---------------------------------------------------------------------------
 # Agent Runner — the AI agent conversation executor, and its sandbox
 # ---------------------------------------------------------------------------
 agentRunner:

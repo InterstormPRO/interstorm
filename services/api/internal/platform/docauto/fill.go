@@ -19,21 +19,74 @@ import (
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
 )
 
+// FillRequest is everything one fill needs. Repeats carries the rows extracted
+// per repeating group ("items" → one map per row); a form without repeats fills
+// exactly like before.
+type FillRequest struct {
+	Format       docautodom.OutputFormat
+	Template     []byte
+	JSONTemplate []byte
+	Fields       []docautodom.Field
+	Values       map[string]string
+	Repeats      map[string][]map[string]string
+}
+
 // Fill writes values into a template of the given format. DOCX and XLSX are
 // edited in place (placeholders become text, the rest of the file — styles,
 // tables, headers, footers — stays byte-identical); JSON is built from the
-// field list.
-func Fill(format docautodom.OutputFormat, template []byte, fields []docautodom.Field, values map[string]string) ([]byte, error) {
-	switch format {
+// uploaded structure when the form has one, and from the field list otherwise,
+// so a form created before templates were stored keeps working.
+func Fill(req FillRequest) ([]byte, error) {
+	switch req.Format {
 	case docautodom.FormatDOCX:
-		return fillDOCX(template, values)
+		template := req.Template
+		if len(req.Repeats) > 0 {
+			expanded, err := rewriteArchivePart(template, docxBodyPart, func(part []byte) ([]byte, error) {
+				return docxExpandRepeats(part, req.Fields, req.Repeats), nil
+			})
+			if err != nil {
+				return nil, err
+			}
+			template = expanded
+		}
+		return fillDOCX(template, req.Values)
 	case docautodom.FormatXLSX:
-		return fillXLSX(template, values)
+		template := req.Template
+		if len(req.Repeats) > 0 {
+			expanded, err := xlsxExpandRepeats(template, req.Fields, req.Repeats)
+			if err != nil {
+				return nil, err
+			}
+			template = expanded
+		}
+		return fillXLSX(template, req.Values)
 	case docautodom.FormatJSON:
-		return buildJSON(fields, values)
+		if len(req.JSONTemplate) > 0 {
+			return BuildFromTemplate(req.JSONTemplate, req.Fields, req.Values, req.Repeats)
+		}
+		return buildJSON(req.Fields, req.Values)
 	default:
-		return nil, fmt.Errorf("%w: unsupported output format %q", docautodom.ErrInvalidInput, format)
+		return nil, fmt.Errorf("%w: unsupported output format %q", docautodom.ErrInvalidInput, req.Format)
 	}
+}
+
+// expandRecordValues merges one repeat record with the fields' custom
+// placeholders, so a template row that uses {{custom}} receives the row's value
+// exactly like a scalar token does.
+func expandRecordValues(fields []docautodom.Field, record map[string]string) map[string]string {
+	out := make(map[string]string, len(record)*2)
+	for key, value := range record {
+		out[key] = value
+	}
+	for _, f := range fields {
+		if f.Placeholder == "" {
+			continue
+		}
+		if value, ok := record[f.Key]; ok {
+			out[f.Placeholder] = value
+		}
+	}
+	return out
 }
 
 // MissingTokens reports which of the given tokens do not occur anywhere in the

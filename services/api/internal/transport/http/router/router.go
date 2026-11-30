@@ -945,6 +945,20 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Patch("/forms/{formId}", deps.Docauto.UpdateForm)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/publish", deps.Docauto.PublishForm)
 
+						// Visual markup (the Studio page): the map of the
+						// template, its rendered preview, and the edits that
+						// write a field's placeholder or a repeat's markers
+						// into the file.
+						r.With(require.Project(iam.ActionWorkflowsRead)).Get("/forms/{formId}/markup", deps.Docauto.GetFormMarkup)
+						r.With(require.Project(iam.ActionWorkflowsRead)).Get("/forms/{formId}/markup/preview", deps.Docauto.GetFormMarkupPreview)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/token", deps.Docauto.MarkFormField)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Delete("/forms/{formId}/markup/token", deps.Docauto.UnmarkFormField)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/rebind", deps.Docauto.RebindFormField)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/repeat", deps.Docauto.MarkFormRepeat)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Delete("/forms/{formId}/markup/repeat", deps.Docauto.UnmarkFormRepeat)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/json", deps.Docauto.BindFormFieldPath)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/reset", deps.Docauto.ResetFormMarkup)
+
 						r.With(require.Project(iam.ActionWorkflowsRead)).Get("/documents/{documentId}", deps.Docauto.GetDocument)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Patch("/documents/{documentId}/values", deps.Docauto.UpdateDocument)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/documents/{documentId}/approve", deps.Docauto.ApproveDocument)

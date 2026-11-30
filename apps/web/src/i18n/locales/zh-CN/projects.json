@@ -1761,7 +1761,14 @@
 				"templateReplace": "替换模板",
 				"templateCurrent": "模板已上传",
 				"templateHint": "用占位符代替值的 docx 或 xlsx 文件。",
+				"jsonTemplateLabel": "JSON 模板",
+				"jsonTemplateChoose": "选择 JSON 文件",
+				"jsonTemplateReplace": "更换 JSON 文件",
+				"jsonTemplateClear": "移除 JSON 模板",
+				"jsonTemplateHint": "上传的文档将成为模板：保留键顺序、嵌套和数组，输出会照此重复。",
+				"jsonTemplateInvalid": "该文件不是有效的 JSON。",
 				"placeholdersHint": "模板中每个值都应位于占位符 {{token}} 处（如果字段单独设置则用自己的占位符）。发布时会显示模板缺少哪些占位符。",
+				"jsonMarkupHint": "在 Studio 中标记结构：每个字段绑定到一个路径，数组成为重复组。发布时会拒绝没有路径的字段。",
 				"fieldsLabel": "字段",
 				"fieldsHint": "键是值在模板和 JSON 中的名称。标签和提示用于在无法避免时帮助模型。",
 				"addField": "添加字段",
@@ -1817,6 +1824,108 @@
 				"cancel": "关闭",
 				"save": "保存草稿",
 				"publish": "发布"
+			},
+			"studio": {
+				"title": "模板标注",
+				"open": "标注",
+				"back": "返回表单列表",
+				"modes": {
+					"canvas": "页面",
+					"structure": "结构",
+					"tokens": "占位符",
+					"structureHint": "在左侧树中选择一个块，再选中值应出现的那段文字。",
+					"pickBlock": "在左侧选择一个块以查看其文本。"
+				},
+				"reset": "重置标注",
+				"resetConfirm": "将模板恢复为上传的文件？已写入的占位符和重复标记会丢失。",
+				"publish": "发布",
+				"publishBlocked": "每个字段都必须标注在模板上，且重复行只能包含同一组的字段。",
+				"ready": "所有字段均已标注，可以发布。",
+				"gapsTitle": "尚未就绪：",
+				"previewUnavailable": "无法生成预览（{{reason}}），编辑器将在结构树中工作。",
+				"canvas": {
+					"previousPage": "上一页",
+					"nextPage": "下一页",
+					"zoomIn": "放大",
+					"zoomOut": "缩小"
+				},
+				"tree": {
+					"search": "在模板中查找文本",
+					"empty": "没有匹配项。",
+					"blank": "空段落",
+					"row": "第 {{row}} 行",
+					"repeats": "重复 {{group}}"
+				},
+				"fields": {
+					"title": "字段",
+					"placedCount": "已标注 {{placed}} / {{total}}",
+					"pickField": "选择一个字段进行标注。",
+					"noBlock": "未选择块",
+					"label": "标签",
+					"type": "类型",
+					"required": "必填",
+					"hint": "给模型的提示",
+					"types": {
+						"text": "文本",
+						"number": "数字",
+						"date": "日期",
+						"bool": "是/否"
+					},
+					"status": {
+						"placed": "已标注",
+						"missing": "未标注",
+						"duplicated": "标注了两次",
+						"bound": "已绑定路径"
+					},
+					"orphans": "模板中还有没有对应字段的占位符：{{tokens}}。",
+					"tokenHint": "值将写入 {{token}} 的位置。",
+					"placeholderWarning": "该字段的占位符不是 {{key}} 形式，必须与模板文本完全一致。",
+					"save": "保存字段"
+				},
+				"place": {
+					"title": "标注位置",
+					"selection": "已选中：“{{text}}”",
+					"hint": "选中模板中的一段文字，或将字段标注到整个块。",
+					"selectionAction": "标注所选内容",
+					"blockAction": "标注整个块",
+					"remove": "移除占位符",
+					"useJsonTree": "在 JSON 树中选择一个路径。"
+				},
+				"mask": {
+					"title": "掩码",
+					"fromSample": "从示例生成",
+					"samplePlaceholder": "粘贴真实值，例如 А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "规范化后：{{value}}",
+					"short": "该值填充了 {{filled}} / {{total}} 个位置。",
+					"letters": "# 表示数字，@ 表示西里尔字母，& 表示拉丁字母，其他为字面字符。"
+				},
+				"anchor": {
+					"title": "锚点",
+					"labelPlaceholder": "值旁边印刷的标签",
+					"right": "右侧",
+					"below": "下方",
+					"hint": "没有掩码的文本字段按旁边的标签查找。锚点由自动化执行，标注只负责记录。"
+				},
+				"repeat": {
+					"title": "重复组",
+					"none": "不属于组",
+					"groupPlaceholder": "组名，例如 items",
+					"markRow": "重复此行",
+					"clearRow": "取消重复",
+					"hint": "重复行在输出中按数组元素各复制一次。"
+				},
+				"json": {
+					"path": "JSON 路径",
+					"bind": "绑定路径",
+					"available": "共 {{count}} 个路径，{{unbound}} 个未绑定",
+					"empty": "该表单没有 JSON 模板。在表单编辑器中上传后即可把字段绑定到路径。"
+				},
+				"errors": {
+					"action": "无法修改标注。",
+					"reset": "无法重置标注。",
+					"publish": "无法发布表单。"
+				}
 			}
 		},
 		"protocolTemplates": {

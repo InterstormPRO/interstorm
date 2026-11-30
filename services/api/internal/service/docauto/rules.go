@@ -31,6 +31,11 @@ func Evaluate(fields []docautodom.Field, rules []docautodom.Rule, values map[str
 		if !f.Required {
 			continue
 		}
+		if f.Repeat != "" {
+			// A repeating group's value is per row, not one value per document;
+			// the pipeline reports a missing group itself.
+			continue
+		}
 		if strings.TrimSpace(values[f.Key]) == "" {
 			seenMissing[f.Key] = true
 			issues = append(issues, docautodom.Issue{
@@ -41,6 +46,9 @@ func Evaluate(fields []docautodom.Field, rules []docautodom.Rule, values map[str
 	}
 
 	for _, f := range fields {
+		if f.Repeat != "" {
+			continue
+		}
 		n, ok := confidences[f.Key]
 		if !ok || n < 0 {
 			continue

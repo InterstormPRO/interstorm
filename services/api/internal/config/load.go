@@ -482,12 +482,22 @@ func loadDocautoConfig() (DocautoConfig, error) {
 	if err != nil || visionTimeout <= 0 {
 		return DocautoConfig{}, fmt.Errorf("config: DOCAUTO_VISION_TIMEOUT must be a positive duration")
 	}
+	// The worker reads a whole document locally before any paid engine is
+	// asked, so it needs room for a long scan; the value is generous on
+	// purpose and still bounded.
+	workerTimeout, err := parseDuration(env("DOC_WORKER_TIMEOUT", "180s"))
+	if err != nil || workerTimeout <= 0 {
+		return DocautoConfig{}, fmt.Errorf("config: DOC_WORKER_TIMEOUT must be a positive duration")
+	}
 	return DocautoConfig{
 		OCREndpoint:   env("DOCAUTO_OCR_ENDPOINT", ""),
 		OCRAPIKey:     env("DOCAUTO_OCR_API_KEY", ""),
 		OCRFolderID:   env("DOCAUTO_OCR_FOLDER_ID", ""),
 		OCRModel:      env("DOCAUTO_OCR_MODEL", ""),
 		OCRTimeout:    ocrTimeout,
+		WorkerURL:     env("DOC_WORKER_URL", ""),
+		WorkerToken:   env("DOC_WORKER_TOKEN", ""),
+		WorkerTimeout: workerTimeout,
 		LLMBaseURL:    env("DOCAUTO_LLM_BASE_URL", ""),
 		LLMAPIKey:     env("DOCAUTO_LLM_API_KEY", ""),
 		LLMModel:      env("DOCAUTO_LLM_MODEL", ""),

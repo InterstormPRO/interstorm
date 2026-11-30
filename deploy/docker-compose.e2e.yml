@@ -70,6 +70,24 @@ services:
       timeout: 5s
       retries: 20
 
+  # Document worker: the cheap first OCR tier. The e2e suite reads a fixture
+  # scan through it, so the run exercises the same chain production does
+  # (deskew + Tesseract first, paid engines only as a fallback) and asserts the
+  # document came out of the local tier rather than a provider stub.
+  doc-worker:
+    build:
+      context: ../services/doc-worker
+      dockerfile: Dockerfile
+    environment:
+      DOC_WORKER_TOKEN: e2e-doc-worker-token
+      DOC_WORKER_OCR_LANG: rus+eng
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
   # Local OpenAI-compatible chat stub. The perf agents in docs/perf/chat-tab.md
   # point at it (llm_provider=openai, llm_base_url=http://mock-llm:8000/v1), so
   # the load test measures the chat tab and not a provider's queue.
@@ -197,6 +215,10 @@ services:
       MEETING_STT_BASE_URL: http://mock-stt:8000/v1
       MEETING_STT_API_KEY: e2e-stt-key
       MEETING_STT_MODEL: whisper-1
+      # Document automation: the local worker is the first reading tier, so the
+      # scan fixtures are read without any paid provider being configured.
+      DOC_WORKER_URL: http://doc-worker:8080
+      DOC_WORKER_TOKEN: e2e-doc-worker-token
       # Protocols are written by the same local chat stub the perf tests use.
       # The admin settings take precedence; the environment is the fallback.
       MEETING_LLM_BASE_URL: http://mock-llm:8000/v1

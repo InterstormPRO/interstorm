@@ -1,0 +1,69 @@
+{{- if .Values.docWorker.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "paca.fullname" . }}-doc-worker
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "paca.componentLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
+spec:
+  replicas: {{ .Values.docWorker.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "paca.selectorLabels" (dict "root" . "component" "docWorker") | nindent 6 }}
+  template:
+    metadata:
+      annotations:
+        checksum/secret: {{ include (print $.Template.BasePath "/docworker/secret.yaml") . | sha256sum }}
+      labels:
+        {{- include "paca.componentLabels" (dict "root" . "component" "docWorker") | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+      containers:
+        - name: doc-worker
+          image: "{{ .Values.docWorker.image.repository }}:{{ .Values.docWorker.image.tag }}"
+          imagePullPolicy: {{ .Values.docWorker.image.pullPolicy }}
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: DOC_WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.fullname" . }}-doc-worker
+                  key: token
+            - name: DOC_WORKER_OCR_LANG
+              value: {{ .Values.docWorker.ocrLang | quote }}
+          # Tesseract loading its language data is the slow part of a cold
+          # start, so the readiness probe gets a generous window while the
+          # liveness probe stays strict: a hung worker is restarted, a slow
+          # one is merely kept out of the service.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.docWorker.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+{{- end }}

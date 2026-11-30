@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 	"strings"
 
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
@@ -42,11 +43,13 @@ func (c LLMCompleter) Chat(ctx context.Context, system, user string, maxTokens i
 
 // Extraction is what the model returned for one document: the value per field,
 // its self-reported confidence (0..1, -1 when absent) and the verbatim snippet
-// that evidences it.
+// that evidences it. Rows carries one list of records per repeating group —
+// the table rows a scan shows, which no single-value field can hold.
 type Extraction struct {
 	Values     map[string]string
 	Confidence map[string]float64
 	Evidence   map[string]string
+	Rows       map[string][]map[string]string
 }
 
 // Extractor turns recognised text into field values.
@@ -107,6 +110,17 @@ func (e *LLMExtractor) Extract(ctx context.Context, version *docautodom.FormVers
 		text = text[:maxExtractChars]
 	}
 	user := "Поля:\n" + string(fieldsJSON) + "\n\nТекст документа:\n" + text
+	if groups := repeatGroupSpecs(version.Fields); len(groups) > 0 {
+		groupsJSON, err := json.Marshal(groups)
+		if err != nil {
+			return Extraction{}, fmt.Errorf("docauto: encode repeat groups: %w", err)
+		}
+		user = "Поля:\n" + string(fieldsJSON) +
+			"\n\nПовторяющиеся группы (строки таблиц):\n" + string(groupsJSON) +
+			"\nСтроки каждой группы верни массивом в repeats, ключи — из fields группы:" +
+			" {\"repeats\":{\"<group>\":[{\"<ключ>\":\"<значение>\"}]}}." +
+			"\n\nТекст документа:\n" + text
+	}
 
 	answer, err := e.client.Chat(ctx, extractSystemPrompt, user, 4000)
 	if err != nil {
@@ -115,12 +129,40 @@ func (e *LLMExtractor) Extract(ctx context.Context, version *docautodom.FormVers
 	return parseExtraction(answer, version.Fields)
 }
 
+// repeatGroupSpec is one table the model is asked to return row by row.
+type repeatGroupSpec struct {
+	Group  string   `json:"group"`
+	Fields []string `json:"fields"`
+}
+
+// repeatGroupSpecs groups the repeat fields by their group, in form order.
+func repeatGroupSpecs(fields []docautodom.Field) []repeatGroupSpec {
+	index := map[string]int{}
+	var specs []repeatGroupSpec
+	for _, f := range fields {
+		if f.Repeat == "" {
+			continue
+		}
+		at, ok := index[f.Repeat]
+		if !ok {
+			index[f.Repeat] = len(specs)
+			specs = append(specs, repeatGroupSpec{Group: f.Repeat})
+			at = len(specs) - 1
+		}
+		specs[at].Fields = append(specs[at].Fields, f.Key)
+	}
+	return specs
+}
+
 type extractionAnswer struct {
 	Values map[string]struct {
 		Value      string   `json:"value"`
 		Confidence *float64 `json:"confidence"`
 		Evidence   string   `json:"evidence"`
 	} `json:"values"`
+	// Repeats is decoded loosely: models sometimes answer a row value as
+	// {"value": "..."} instead of a bare string.
+	Repeats map[string][]map[string]any `json:"repeats"`
 }
 
 // parseExtraction decodes the model output, tolerating markdown fences and
@@ -164,7 +206,69 @@ func parseExtraction(answer string, fields []docautodom.Field) (Extraction, erro
 			res.Evidence[f.Key] = truncateRunes(got.Evidence, 200)
 		}
 	}
+	res.Rows = repeatRowsOf(parsed.Repeats, fields)
 	return res, nil
+}
+
+// repeatRowsOf keeps only the groups the form declares and coerces every cell
+// to text, so a model that answered numbers or objects still yields rows the
+// filler can place.
+func repeatRowsOf(raw map[string][]map[string]any, fields []docautodom.Field) map[string][]map[string]string {
+	if len(raw) == 0 {
+		return nil
+	}
+	known := map[string]bool{}
+	for _, spec := range repeatGroupSpecs(fields) {
+		known[spec.Group] = true
+	}
+	rows := map[string][]map[string]string{}
+	for group, records := range raw {
+		if !known[group] {
+			continue
+		}
+		out := make([]map[string]string, 0, len(records))
+		for _, record := range records {
+			row := make(map[string]string, len(record))
+			empty := true
+			for key, value := range record {
+				text := strings.TrimSpace(coerceCellValue(value))
+				row[key] = text
+				if text != "" {
+					empty = false
+				}
+			}
+			if empty {
+				continue
+			}
+			out = append(out, row)
+		}
+		rows[group] = out
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	return rows
+}
+
+// coerceCellValue turns whatever the model wrote for a cell into text.
+func coerceCellValue(value any) string {
+	switch typed := value.(type) {
+	case nil:
+		return ""
+	case string:
+		return typed
+	case float64:
+		return strconv.FormatFloat(typed, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(typed)
+	case map[string]any:
+		if inner, ok := typed["value"]; ok {
+			return coerceCellValue(inner)
+		}
+		return ""
+	default:
+		return fmt.Sprint(typed)
+	}
 }
 
 func truncateRunes(s string, n int) string {

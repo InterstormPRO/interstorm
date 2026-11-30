@@ -60,6 +60,7 @@ import { Route as AuthenticatedAdminPluginsPluginIdSlugRouteImport } from './rou
 import { Route as AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/meetings/$meetingId/index'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/$environmentId/index'
 import { Route as AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport } from './routes/_authenticated/projects/$projectId/agents/$agentId/index'
+import { Route as AuthenticatedProjectsProjectIdSettingsFormsFormIdRouteImport } from './routes/_authenticated/projects/$projectId/settings/forms/$formId'
 import { Route as AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport } from './routes/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
 import { Route as AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRouteImport } from './routes/_authenticated/projects/$projectId/meetings/$meetingId/room'
 import { Route as AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRouteImport } from './routes/_authenticated/projects/$projectId/interactions/sprints/$sprintId'
@@ -367,6 +368,12 @@ const AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute =
     path: '/agents/$agentId/',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
   } as any)
+const AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute =
+  AuthenticatedProjectsProjectIdSettingsFormsFormIdRouteImport.update({
+    id: '/settings/forms/$formId',
+    path: '/settings/forms/$formId',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
 const AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute =
   AuthenticatedProjectsProjectIdPluginsPluginIdSlugRouteImport.update({
     id: '/plugins/$pluginId/$slug',
@@ -471,6 +478,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/interactions/sprints/$sprintId': typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
   '/projects/$projectId/meetings/$meetingId/room': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   '/projects/$projectId/plugins/$pluginId/$slug': typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
+  '/projects/$projectId/settings/forms/$formId': typeof AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute
   '/projects/$projectId/agents/$agentId/': typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   '/projects/$projectId/environments/$environmentId/': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
   '/projects/$projectId/meetings/$meetingId/': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
@@ -526,6 +534,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/interactions/sprints/$sprintId': typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
   '/projects/$projectId/meetings/$meetingId/room': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   '/projects/$projectId/plugins/$pluginId/$slug': typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
+  '/projects/$projectId/settings/forms/$formId': typeof AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute
   '/projects/$projectId/agents/$agentId': typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   '/projects/$projectId/environments/$environmentId': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
   '/projects/$projectId/meetings/$meetingId': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
@@ -587,6 +596,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$projectId/interactions/sprints/$sprintId': typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
   '/_authenticated/projects/$projectId/meetings/$meetingId/room': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   '/_authenticated/projects/$projectId/plugins/$pluginId/$slug': typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
+  '/_authenticated/projects/$projectId/settings/forms/$formId': typeof AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute
   '/_authenticated/projects/$projectId/agents/$agentId/': typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   '/_authenticated/projects/$projectId/environments/$environmentId/': typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
   '/_authenticated/projects/$projectId/meetings/$meetingId/': typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
@@ -648,6 +658,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/interactions/sprints/$sprintId'
     | '/projects/$projectId/meetings/$meetingId/room'
     | '/projects/$projectId/plugins/$pluginId/$slug'
+    | '/projects/$projectId/settings/forms/$formId'
     | '/projects/$projectId/agents/$agentId/'
     | '/projects/$projectId/environments/$environmentId/'
     | '/projects/$projectId/meetings/$meetingId/'
@@ -703,6 +714,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/interactions/sprints/$sprintId'
     | '/projects/$projectId/meetings/$meetingId/room'
     | '/projects/$projectId/plugins/$pluginId/$slug'
+    | '/projects/$projectId/settings/forms/$formId'
     | '/projects/$projectId/agents/$agentId'
     | '/projects/$projectId/environments/$environmentId'
     | '/projects/$projectId/meetings/$meetingId'
@@ -763,6 +775,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$projectId/interactions/sprints/$sprintId'
     | '/_authenticated/projects/$projectId/meetings/$meetingId/room'
     | '/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
+    | '/_authenticated/projects/$projectId/settings/forms/$formId'
     | '/_authenticated/projects/$projectId/agents/$agentId/'
     | '/_authenticated/projects/$projectId/environments/$environmentId/'
     | '/_authenticated/projects/$projectId/meetings/$meetingId/'
@@ -1139,6 +1152,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
     }
+    '/_authenticated/projects/$projectId/settings/forms/$formId': {
+      id: '/_authenticated/projects/$projectId/settings/forms/$formId'
+      path: '/settings/forms/$formId'
+      fullPath: '/projects/$projectId/settings/forms/$formId'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdSettingsFormsFormIdRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
     '/_authenticated/projects/$projectId/plugins/$pluginId/$slug': {
       id: '/_authenticated/projects/$projectId/plugins/$pluginId/$slug'
       path: '/plugins/$pluginId/$slug'
@@ -1269,6 +1289,7 @@ interface AuthenticatedProjectsProjectIdRouteChildren {
   AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute: typeof AuthenticatedProjectsProjectIdInteractionsSprintsSprintIdRoute
   AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute: typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute
   AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute: typeof AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute
+  AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute: typeof AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute
   AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute: typeof AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute
   AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute: typeof AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute
   AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute: typeof AuthenticatedProjectsProjectIdMeetingsMeetingIdIndexRoute
@@ -1318,6 +1339,8 @@ const AuthenticatedProjectsProjectIdRouteChildren: AuthenticatedProjectsProjectI
       AuthenticatedProjectsProjectIdMeetingsMeetingIdRoomRoute,
     AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute:
       AuthenticatedProjectsProjectIdPluginsPluginIdSlugRoute,
+    AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute:
+      AuthenticatedProjectsProjectIdSettingsFormsFormIdRoute,
     AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute:
       AuthenticatedProjectsProjectIdAgentsAgentIdIndexRoute,
     AuthenticatedProjectsProjectIdEnvironmentsEnvironmentIdIndexRoute:

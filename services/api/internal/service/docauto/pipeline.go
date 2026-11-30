@@ -51,6 +51,7 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 	}
 	values, maskIssues := normalizeValues(version.Fields, extraction.Values)
 	issues := append(maskIssues, Evaluate(version.Fields, version.Rules, values, extraction.Confidence)...)
+	issues = append(issues, repeatIssues(version.Fields, extraction.Rows)...)
 	sortIssues(issues)
 	doc := &docautodom.Document{
 		ProjectID:     in.ProjectID,
@@ -63,6 +64,7 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 		Values:     values,
 		Confidence: extraction.Confidence,
 		Evidence:   extraction.Evidence,
+		RepeatRows: extraction.Rows,
 		Issues:     issues,
 		Status:     docautodom.DocumentParsed,
 	}
@@ -150,13 +152,32 @@ func isImageContentType(contentType string) bool {
 	return strings.HasPrefix(ct, "image/")
 }
 
-// recognise runs the classic OCR engine and escalates to the vision model when
-// the engine has nothing to say about an image. A PDF is never sent to the
-// vision model: rendering pages to images is out of this slice, and sending
-// the PDF file itself would be rejected by every vision endpoint.
+// recognise reads the scan through the tiers in order of cost: the document
+// worker first (local, level it and run Tesseract), then the paid classic OCR
+// engine, then the vision model for images. A tier that returns text ends the
+// chain; the words with their boxes travel with the text, because the markup
+// editor and the anchor extraction both need them.
+//
+// A PDF is never sent to the vision model: rendering pages to images is out of
+// this slice, and sending the PDF file itself would be rejected by every vision
+// endpoint.
 func (s *Service) recognise(ctx context.Context, data []byte, contentType string) (platformdocauto.OCRResult, error) {
+	var workerErr error
+	if s.worker != nil && s.worker.Configured() {
+		res, err := s.worker.Recognize(ctx, data, contentType)
+		switch {
+		case err == nil && strings.TrimSpace(res.Text) != "":
+			return res, nil
+		case err != nil:
+			workerErr = err
+		default:
+			workerErr = fmt.Errorf("%w: document worker returned no text", docautodom.ErrProviderFailed)
+		}
+	}
+
+	ocrConfigured := s.ocr != nil && s.ocr.Configured()
 	var ocrErr error
-	if s.ocr != nil && s.ocr.Configured() {
+	if ocrConfigured {
 		res, err := s.ocr.Recognize(ctx, data, contentType)
 		if err == nil && strings.TrimSpace(res.Text) != "" {
 			return res, nil
@@ -176,6 +197,12 @@ func (s *Service) recognise(ctx context.Context, data []byte, contentType string
 		if strings.TrimSpace(text) != "" {
 			return platformdocauto.OCRResult{Text: text, Pages: 1}, nil
 		}
+	}
+	// When the cheap tier actually ran, its failure is the more actionable
+	// report: it names the local service an operator can restart, while "OCR
+	// not configured" only says the paid engine was never set up.
+	if workerErr != nil && !ocrConfigured {
+		return platformdocauto.OCRResult{}, workerErr
 	}
 	return platformdocauto.OCRResult{}, ocrErr
 }
@@ -222,6 +249,7 @@ func (s *Service) extractFields(ctx context.Context, version *docautodom.FormVer
 		}
 		pending = missingFields(version.Fields, hits)
 	}
+	pending = append(pending, repeatFieldsOf(version.Fields, pending)...)
 	if len(pending) == 0 {
 		return out, nil
 	}
@@ -247,7 +275,67 @@ func (s *Service) extractFields(ctx context.Context, version *docautodom.FormVer
 	for key, evidence := range llm.Evidence {
 		out.Evidence[key] = evidence
 	}
+	// A repeat field's value lives in its rows, not in the scalar value map: a
+	// single value would be silently written outside the table it belongs to.
+	for _, f := range version.Fields {
+		if f.Repeat == "" {
+			continue
+		}
+		delete(out.Values, f.Key)
+		delete(out.Confidence, f.Key)
+		delete(out.Evidence, f.Key)
+	}
+	out.Rows = llm.Rows
 	return out, nil
+}
+
+// repeatFieldsOf collects the repeat-group fields a model still has to answer:
+// a pattern can resolve one scalar value, not a table's rows, so those fields
+// always go to the model even when the rest of the form was resolved by rules.
+func repeatFieldsOf(fields []docautodom.Field, pending []docautodom.Field) []docautodom.Field {
+	if len(fields) == 0 {
+		return nil
+	}
+	present := make(map[string]bool, len(pending))
+	for _, f := range pending {
+		present[f.Key] = true
+	}
+	var extra []docautodom.Field
+	for _, f := range fields {
+		if f.Repeat == "" || present[f.Key] {
+			continue
+		}
+		extra = append(extra, f)
+	}
+	return extra
+}
+
+// repeatIssues reports a repeating group the scan produced no rows for. It is
+// the row-level counterpart of a missing required field: the group's fields are
+// checked per row, so an empty group would otherwise pass silently.
+func repeatIssues(fields []docautodom.Field, rows map[string][]map[string]string) []docautodom.Issue {
+	required := map[string]bool{}
+	label := map[string]string{}
+	for _, f := range fields {
+		if f.Repeat == "" || !f.Required {
+			continue
+		}
+		required[f.Repeat] = true
+		if label[f.Repeat] == "" {
+			label[f.Repeat] = fieldLabel(f)
+		}
+	}
+	var issues []docautodom.Issue
+	for group := range required {
+		if len(rows[group]) > 0 {
+			continue
+		}
+		issues = append(issues, docautodom.Issue{
+			Field: group, Code: "missing_repeat_rows", Severity: docautodom.SeverityBlocking,
+			Message: fmt.Sprintf("Строки группы «%s» не найдены в документе.", label[group]),
+		})
+	}
+	return issues
 }
 
 // reviewSummary is the JSON attached to a task when a scan needs a human.
@@ -340,7 +428,14 @@ func (s *Service) fillVersion(ctx context.Context, projectID, taskID, actorID uu
 	if err != nil {
 		return nil, err
 	}
-	filled, err := platformdocauto.Fill(version.OutputFormat, template, version.Fields, fillValues(version.Fields, doc.Values))
+	filled, err := platformdocauto.Fill(platformdocauto.FillRequest{
+		Format:       version.OutputFormat,
+		Template:     template,
+		JSONTemplate: version.JSONTemplate,
+		Fields:       version.Fields,
+		Values:       fillValues(version.Fields, doc.Values),
+		Repeats:      doc.RepeatRows,
+	})
 	if err != nil {
 		return nil, err
 	}

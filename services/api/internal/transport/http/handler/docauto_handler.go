@@ -161,6 +161,177 @@ func (h *DocautoHandler) PublishForm(w http.ResponseWriter, r *http.Request) {
 	presenter.Created(w, r, resp)
 }
 
+// --- markup (Studio) -------------------------------------------------------
+
+// GetFormMarkup handles GET /projects/{projectId}/docauto/forms/{formId}/markup.
+//
+// It is the editor's read: every addressable block of the template in body
+// order, the tokens already written into it, and — when the preview could be
+// rendered — the box each block occupies on the page.
+func (h *DocautoHandler) GetFormMarkup(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, ok := docautoFormIDs(w, r)
+	if !ok {
+		return
+	}
+	markup, err := h.svc.GetFormMarkup(r.Context(), projectID, formID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoMarkupFromEntity(markup))
+}
+
+// GetFormMarkupPreview handles GET /projects/{projectId}/docauto/forms/{formId}/markup/preview.
+//
+// The canvas draws this PDF. It is the same LibreOffice rendering the
+// attachment preview uses, cached by the template's file id, so the editor's
+// second open costs nothing.
+func (h *DocautoHandler) GetFormMarkupPreview(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, ok := docautoFormIDs(w, r)
+	if !ok {
+		return
+	}
+	previewFile, err := h.svc.FormMarkupPreview(r.Context(), projectID, formID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", previewFile.ContentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "sandbox; frame-ancestors 'self'")
+	w.Header().Set("Content-Disposition", "inline; filename=\""+previewFile.FileName+"\"")
+	// A markup edit stores new bytes and repoints the form, so the PDF behind
+	// this URL changes: it must not be cached by the browser.
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(previewFile.Data)
+}
+
+// MarkFormField handles POST .../forms/{formId}/markup/token.
+func (h *DocautoHandler) MarkFormField(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	var req dto.DocautoMarkFieldRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	form, err := h.svc.MarkFormField(r.Context(), projectID, formID, actorID, req.ToEdit())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
+// UnmarkFormField handles DELETE .../forms/{formId}/markup/token?field_key=.
+func (h *DocautoHandler) UnmarkFormField(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	fieldKey := strings.TrimSpace(r.URL.Query().Get("field_key"))
+	if fieldKey == "" {
+		presenter.Error(w, r, fmt.Errorf("%w: field_key is required", docautodom.ErrInvalidInput))
+		return
+	}
+	form, err := h.svc.UnmarkFormField(r.Context(), projectID, formID, actorID, fieldKey)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
+// RebindFormField handles POST .../forms/{formId}/markup/rebind.
+func (h *DocautoHandler) RebindFormField(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	var req dto.DocautoMarkFieldRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	form, err := h.svc.RebindFormField(r.Context(), projectID, formID, actorID, req.ToEdit())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
+// MarkFormRepeat handles POST .../forms/{formId}/markup/repeat.
+func (h *DocautoHandler) MarkFormRepeat(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	var req dto.DocautoMarkRepeatRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	form, err := h.svc.MarkFormRepeat(r.Context(), projectID, formID, actorID, req.ToEdit())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
+// UnmarkFormRepeat handles DELETE .../forms/{formId}/markup/repeat?group=.
+func (h *DocautoHandler) UnmarkFormRepeat(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	group := strings.TrimSpace(r.URL.Query().Get("group"))
+	if group == "" {
+		presenter.Error(w, r, fmt.Errorf("%w: group is required", docautodom.ErrInvalidInput))
+		return
+	}
+	form, err := h.svc.UnmarkFormRepeat(r.Context(), projectID, formID, actorID, group)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
+// BindFormFieldPath handles POST .../forms/{formId}/markup/json.
+func (h *DocautoHandler) BindFormFieldPath(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	var req dto.DocautoBindPathRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	form, err := h.svc.BindFormFieldPath(r.Context(), projectID, formID, actorID, req.ToBinding())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
+// ResetFormMarkup handles POST .../forms/{formId}/markup/reset: the template
+// goes back to the bytes the user uploaded.
+func (h *DocautoHandler) ResetFormMarkup(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	form, err := h.svc.ResetFormMarkup(r.Context(), projectID, formID, actorID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
 // --- documents -------------------------------------------------------------
 
 // GetDocument handles GET /projects/{projectId}/docauto/documents/{documentId}.
@@ -355,4 +526,34 @@ func parseDocautoID(r *http.Request, param string) (uuid.UUID, error) {
 		return uuid.Nil, apierr.New(apierr.CodeBadRequest, "invalid "+param)
 	}
 	return id, nil
+}
+
+// docautoFormIDs reads the project and form ids of a form route, writing the
+// error response itself.
+func docautoFormIDs(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, bool) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return uuid.Nil, uuid.Nil, false
+	}
+	formID, err := parseDocautoID(r, "formId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return uuid.Nil, uuid.Nil, false
+	}
+	return projectID, formID, true
+}
+
+// docautoFormActor additionally reads the acting account, which markup edits
+// record on the artifacts they store.
+func docautoFormActor(w http.ResponseWriter, r *http.Request) (uuid.UUID, uuid.UUID, uuid.UUID, bool) {
+	projectID, formID, ok := docautoFormIDs(w, r)
+	if !ok {
+		return uuid.Nil, uuid.Nil, uuid.Nil, false
+	}
+	actorID, ok := requireAccountID(w, r)
+	if !ok {
+		return uuid.Nil, uuid.Nil, uuid.Nil, false
+	}
+	return projectID, formID, actorID, true
 }

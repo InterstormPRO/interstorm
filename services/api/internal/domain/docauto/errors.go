@@ -40,4 +40,12 @@ var (
 	// ErrNotFilled is returned by verification when the document has not been
 	// filled yet, so there is nothing to check against the template.
 	ErrNotFilled = errors.New("docauto: document is not filled yet")
+	// ErrMarkupStale means the editor's block id or token no longer exists in
+	// the template — it was re-uploaded or reset in another tab, so the page
+	// has to reload its map before marking anything else.
+	ErrMarkupStale = errors.New("docauto: the template changed, refresh the editor")
+	// ErrTemplateNotMarked blocks publishing a form whose template does not
+	// carry a place for every field: the value would be parsed and never reach
+	// the file, which is worse than refusing to publish.
+	ErrTemplateNotMarked = errors.New("docauto: the template has no place for some fields")
 )

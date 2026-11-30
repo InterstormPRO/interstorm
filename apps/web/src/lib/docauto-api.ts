@@ -26,6 +26,36 @@ export interface DocautoField {
 	required?: boolean;
 	mask?: string;
 	search?: string;
+	/** Where the field lands in a JSON template ("invoice.number"). */
+	path?: string;
+	/** How to find a value that has no pattern of its own, by its label. */
+	anchor?: DocautoFieldAnchor;
+	/** The repeating group this field's value repeats in. */
+	repeat?: string;
+}
+
+export type DocautoAnchorDirection = "right" | "below";
+
+/**
+ * Anchor metadata: the label printed next to a value, the side the value sits
+ * on and how far away it may be. Written by the markup editor; resolving a
+ * field through it is the parse block's job.
+ */
+export interface DocautoFieldAnchor {
+	label: string;
+	direction?: DocautoAnchorDirection;
+	max_distance?: number;
+	page?: number;
+}
+
+/**
+ * A repeating group: one array of the output. In docx/xlsx it is the template
+ * row the group's fields sit in; in JSON it is the array at `json_path`.
+ */
+export interface DocautoRepeat {
+	name: string;
+	label?: string;
+	json_path?: string;
 }
 
 export type DocautoRuleKind =
@@ -64,9 +94,17 @@ export interface DocautoForm {
 	output_format: DocautoOutputFormat;
 	status: DocautoFormStatus;
 	parent_form_id?: string | null;
+	/** The marked-up template the filler writes into. */
 	template_file_id?: string | null;
+	/** The file exactly as the user uploaded it: "reset markup" restores it. */
+	source_file_id?: string | null;
 	fields: DocautoField[];
+	repeats: DocautoRepeat[];
 	rules: DocautoRule[];
+	/** The fill percentage that lets a document through (plan item, queue 2). */
+	coverage_threshold: number;
+	/** A json form's uploaded structure: key order, nesting and arrays. */
+	json_template?: unknown;
 	created_by: string | null;
 	created_at: string;
 	updated_at: string;
@@ -92,7 +130,10 @@ export interface CreateDocautoFormInput {
 	output_format: DocautoOutputFormat;
 	parent_form_id?: string | null;
 	fields: DocautoField[];
+	repeats?: DocautoRepeat[];
 	rules: DocautoRule[];
+	coverage_threshold?: number;
+	json_template?: unknown;
 }
 
 /** A patch: omitted members stay untouched on the server. */
@@ -100,7 +141,11 @@ export interface UpdateDocautoFormInput {
 	name?: string;
 	description?: string;
 	fields?: DocautoField[];
+	repeats?: DocautoRepeat[];
 	rules?: DocautoRule[];
+	coverage_threshold?: number;
+	json_template?: unknown;
+	clear_json_template?: boolean;
 	clear_template?: boolean;
 }
 
@@ -127,6 +172,12 @@ export const docautoFormsQueryOptions = (projectId: string) =>
 	queryOptions({
 		queryKey: ["projects", projectId, "docauto", "forms"],
 		queryFn: () => getDocautoForms(projectId),
+	});
+
+export const docautoFormQueryOptions = (projectId: string, formId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "docauto", "forms", formId],
+		queryFn: () => getDocautoForm(projectId, formId),
 	});
 
 /** A docx/xlsx form carries its template in the same multipart request — the
@@ -186,6 +237,193 @@ export async function publishDocautoForm(
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<DocautoFormVersion>
 	>(`/projects/${projectId}/docauto/forms/${formId}/publish`);
+	return data.data;
+}
+
+// ── Visual markup (Studio) ───────────────────────────────────────────────────
+//
+// The Studio reads a template as blocks and writes a field's placeholder into
+// the block the user selected. Every edit returns the whole form, so the editor
+// never has to guess what the server did.
+
+/**
+ * A block's box in PDF points, origin at the page's bottom-left — the text
+ * layer's own coordinates. The canvas flips it against the page height pdf.js
+ * measured.
+ */
+export interface DocautoMarkupRect {
+	x: number;
+	y: number;
+	w: number;
+	h: number;
+}
+
+/**
+ * One addressable piece of a template. `id` is what the editor sends back:
+ * "p:12" or "tbl:3/r:2/c:1/p:0" for docx, "Sheet1!B7" for xlsx. A block without
+ * a rect could not be placed on the rendered page and is shown in the structure
+ * tree instead.
+ */
+export interface DocautoMarkupBlock {
+	id: string;
+	kind: string;
+	text: string;
+	table?: string;
+	row?: string;
+	row_index?: number;
+	sheet?: string;
+	cell?: string;
+	/** The repeating group whose markers this block's row carries. */
+	repeat?: string;
+	/** Placeholders already written into the block, repeat markers included. */
+	tokens?: string[];
+	page?: number;
+	rect?: DocautoMarkupRect;
+}
+
+/** The editor's whole view of one template. */
+export interface DocautoMarkupMap {
+	output_format: DocautoOutputFormat;
+	blocks: DocautoMarkupBlock[];
+	fields: DocautoField[];
+	repeats: DocautoRepeat[];
+	/** A rendered PDF exists at the preview route; the canvas can draw it. */
+	preview: boolean;
+	/** The blocks carry rects, i.e. text was matched against the PDF layer. */
+	aligned: boolean;
+}
+
+/** Writes a field's placeholder over a text selection of one block. */
+export interface DocautoMarkFieldInput {
+	field_key: string;
+	block_id: string;
+	/** Rune offset into the block's text — what the browser's selection gives. */
+	offset: number;
+	/** Runes to replace; 0 inserts at the caret. */
+	length: number;
+}
+
+export async function getDocautoMarkup(
+	projectId: string,
+	formId: string,
+): Promise<DocautoMarkupMap> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<DocautoMarkupMap>
+	>(`/projects/${projectId}/docauto/forms/${formId}/markup`);
+	return data.data;
+}
+
+export const docautoMarkupQueryOptions = (projectId: string, formId: string) =>
+	queryOptions({
+		queryKey: ["projects", projectId, "docauto", "forms", formId, "markup"],
+		queryFn: () => getDocautoMarkup(projectId, formId),
+	});
+
+/** The rendered template, for pdf.js to draw. */
+export async function getDocautoMarkupPreview(
+	projectId: string,
+	formId: string,
+): Promise<ArrayBuffer> {
+	const { data } = await apiClient.instance.get<ArrayBuffer>(
+		`/projects/${projectId}/docauto/forms/${formId}/markup/preview`,
+		{ responseType: "arraybuffer" },
+	);
+	return data;
+}
+
+/** Places, or moves, a field's placeholder. Returns the updated form. */
+export async function markDocautoField(
+	projectId: string,
+	formId: string,
+	input: DocautoMarkFieldInput,
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<DocautoForm>>(
+		`/projects/${projectId}/docauto/forms/${formId}/markup/token`,
+		input,
+	);
+	return data.data;
+}
+
+/** Removes a field's placeholder from the template. */
+export async function unmarkDocautoField(
+	projectId: string,
+	formId: string,
+	fieldKey: string,
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.delete<
+		SuccessEnvelope<DocautoForm>
+	>(`/projects/${projectId}/docauto/forms/${formId}/markup/token`, {
+		params: { field_key: fieldKey },
+	});
+	return data.data;
+}
+
+/** Moves a field's placeholder to a new block without a separate delete. */
+export async function rebindDocautoField(
+	projectId: string,
+	formId: string,
+	input: DocautoMarkFieldInput,
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<DocautoForm>>(
+		`/projects/${projectId}/docauto/forms/${formId}/markup/rebind`,
+		input,
+	);
+	return data.data;
+}
+
+/**
+ * Marks a template row as a repeating group. The group is created in the draft
+ * when it does not exist yet, so this is one request.
+ */
+export async function markDocautoRepeat(
+	projectId: string,
+	formId: string,
+	group: string,
+	blockId: string,
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<DocautoForm>>(
+		`/projects/${projectId}/docauto/forms/${formId}/markup/repeat`,
+		{ group, block_id: blockId },
+	);
+	return data.data;
+}
+
+/** Drops a group's repeat markers; the group itself stays in the draft. */
+export async function unmarkDocautoRepeat(
+	projectId: string,
+	formId: string,
+	group: string,
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.delete<
+		SuccessEnvelope<DocautoForm>
+	>(`/projects/${projectId}/docauto/forms/${formId}/markup/repeat`, {
+		params: { group },
+	});
+	return data.data;
+}
+
+/** Points a json form's field at a path of its JSON template. */
+export async function bindDocautoFieldPath(
+	projectId: string,
+	formId: string,
+	fieldKey: string,
+	path: string,
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<DocautoForm>>(
+		`/projects/${projectId}/docauto/forms/${formId}/markup/json`,
+		{ field_key: fieldKey, path },
+	);
+	return data.data;
+}
+
+/** Puts the template back to the bytes the user uploaded. */
+export async function resetDocautoMarkup(
+	projectId: string,
+	formId: string,
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<DocautoForm>>(
+		`/projects/${projectId}/docauto/forms/${formId}/markup/reset`,
+	);
 	return data.data;
 }
 

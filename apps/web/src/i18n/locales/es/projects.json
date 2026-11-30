@@ -1761,7 +1761,14 @@
 				"templateReplace": "Sustituir la plantilla",
 				"templateCurrent": "Plantilla cargada",
 				"templateHint": "Archivo docx o xlsx en el que los valores se sustituyen por marcadores.",
+				"jsonTemplateLabel": "Plantilla JSON",
+				"jsonTemplateChoose": "Elegir un archivo JSON",
+				"jsonTemplateReplace": "Sustituir el archivo JSON",
+				"jsonTemplateClear": "Quitar la plantilla JSON",
+				"jsonTemplateHint": "El documento cargado se convierte en la plantilla: se conservan el orden de las claves, el anidamiento y los arrays, y la salida los repite.",
+				"jsonTemplateInvalid": "El archivo no es un JSON válido.",
 				"placeholdersHint": "En la plantilla, cada valor debe estar en el lugar de un marcador {{token}} (o uno propio si el campo lo define). Al publicar se verá qué marcadores faltan en la plantilla.",
+				"jsonMarkupHint": "Marca la estructura en Studio: cada campo se vincula a una ruta y los arrays se convierten en grupos de repetición. La publicación rechaza un campo sin ruta.",
 				"fieldsLabel": "Campos",
 				"fieldsHint": "La clave es el nombre del valor en la plantilla y en el JSON. La etiqueta y la pista ayudan al modelo cuando no hay otra opción.",
 				"addField": "Añadir campo",
@@ -1817,6 +1824,108 @@
 				"cancel": "Cerrar",
 				"save": "Guardar borrador",
 				"publish": "Publicar"
+			},
+			"studio": {
+				"title": "Marcado de la plantilla",
+				"open": "Marcar",
+				"back": "Volver a los formularios",
+				"modes": {
+					"canvas": "Página",
+					"structure": "Estructura",
+					"tokens": "Marcadores",
+					"structureHint": "Seleccione un bloque en el árbol de la izquierda y luego el fragmento donde va el valor.",
+					"pickBlock": "Seleccione un bloque a la izquierda para ver su texto."
+				},
+				"reset": "Restablecer el marcado",
+				"resetConfirm": "¿Volver la plantilla al archivo que subió? Se perderán los marcadores y los repetidores.",
+				"publish": "Publicar",
+				"publishBlocked": "Todo campo debe estar marcado en la plantilla, y una fila repetida solo puede contener campos de su grupo.",
+				"ready": "Todos los campos están marcados: el formulario se puede publicar.",
+				"gapsTitle": "No está listo:",
+				"previewUnavailable": "No se pudo generar la vista previa ({{reason}}), así que el editor trabaja en el árbol de estructura.",
+				"canvas": {
+					"previousPage": "Página anterior",
+					"nextPage": "Página siguiente",
+					"zoomIn": "Acercar",
+					"zoomOut": "Alejar"
+				},
+				"tree": {
+					"search": "Buscar texto en la plantilla",
+					"empty": "Sin coincidencias.",
+					"blank": "párrafo vacío",
+					"row": "Fila {{row}}",
+					"repeats": "repite {{group}}"
+				},
+				"fields": {
+					"title": "Campos",
+					"placedCount": "{{placed}} de {{total}} marcados",
+					"pickField": "Seleccione un campo para marcarlo.",
+					"noBlock": "ningún bloque seleccionado",
+					"label": "Etiqueta",
+					"type": "Tipo",
+					"required": "obligatorio",
+					"hint": "Pista para el modelo",
+					"types": {
+						"text": "texto",
+						"number": "número",
+						"date": "fecha",
+						"bool": "sí/no"
+					},
+					"status": {
+						"placed": "marcado",
+						"missing": "sin marcar",
+						"duplicated": "marcado dos veces",
+						"bound": "vinculado a una ruta"
+					},
+					"orphans": "La plantilla también tiene marcadores sin campo: {{tokens}}.",
+					"tokenHint": "El valor se escribe en lugar de {{token}}.",
+					"placeholderWarning": "El marcador de este campo no es del tipo {{key}}, así que debe coincidir exactamente con el texto de la plantilla.",
+					"save": "Guardar el campo"
+				},
+				"place": {
+					"title": "Marcado",
+					"selection": "Seleccionado: «{{text}}»",
+					"hint": "Seleccione un fragmento de la plantilla o marque el campo en todo un bloque.",
+					"selectionAction": "Marcar la selección",
+					"blockAction": "Marcar todo el bloque",
+					"remove": "Quitar el marcador",
+					"useJsonTree": "Elija una ruta en el árbol JSON."
+				},
+				"mask": {
+					"title": "Máscara",
+					"fromSample": "Desde un ejemplo",
+					"samplePlaceholder": "Pegue un valor real, p. ej. А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Normalizado: {{value}}",
+					"short": "El valor llena {{filled}} de {{total}} posiciones.",
+					"letters": "# es un dígito, @ una letra cirílica, & una latina, lo demás es literal."
+				},
+				"anchor": {
+					"title": "Ancla",
+					"labelPlaceholder": "La etiqueta impresa junto al valor",
+					"right": "a la derecha",
+					"below": "debajo",
+					"hint": "Un campo de texto sin máscara se busca por la etiqueta que lo acompaña. El ancla la aplican las automatizaciones; el marcado solo la registra."
+				},
+				"repeat": {
+					"title": "Grupo repetido",
+					"none": "fuera de un grupo",
+					"groupPlaceholder": "nombre del grupo, p. ej. items",
+					"markRow": "Repetir esta fila",
+					"clearRow": "Quitar la repetición",
+					"hint": "Una fila repetida se duplica una vez por elemento del arreglo en la salida."
+				},
+				"json": {
+					"path": "Ruta JSON",
+					"bind": "Vincular la ruta",
+					"available": "{{count}} rutas, {{unbound}} libres",
+					"empty": "El formulario no tiene plantilla JSON. Súbala en el editor para vincular campos a rutas."
+				},
+				"errors": {
+					"action": "No se pudo cambiar el marcado.",
+					"reset": "No se pudo restablecer el marcado.",
+					"publish": "No se pudo publicar el formulario."
+				}
 			}
 		},
 		"protocolTemplates": {

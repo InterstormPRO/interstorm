@@ -1763,7 +1763,14 @@
 				"templateReplace": "Remplacer le modèle",
 				"templateCurrent": "Modèle téléversé",
 				"templateHint": "Un fichier docx ou xlsx avec des espaces réservés à la place des valeurs.",
+				"jsonTemplateLabel": "Gabarit JSON",
+				"jsonTemplateChoose": "Choisir un fichier JSON",
+				"jsonTemplateReplace": "Remplacer le fichier JSON",
+				"jsonTemplateClear": "Retirer le gabarit JSON",
+				"jsonTemplateHint": "Le document importé devient le gabarit : l'ordre des clés, l'imbrication et les tableaux sont conservés, et la sortie les reprend.",
+				"jsonTemplateInvalid": "Ce fichier n'est pas un JSON valide.",
 				"placeholdersHint": "Le modèle doit contenir l'espace réservé {{token}} partout où une valeur doit apparaître (ou celui propre au champ). La publication signale les espaces réservés absents du modèle.",
+				"jsonMarkupHint": "Marquez la structure dans Studio : chaque champ est lié à un chemin et les tableaux deviennent des groupes répétés. La publication refuse un champ sans chemin.",
 				"fieldsLabel": "Champs",
 				"fieldsHint": "La clé nomme la valeur dans le modèle et dans le JSON. Le libellé et l'indice aident le modèle quand il est nécessaire.",
 				"addField": "Ajouter un champ",
@@ -1819,6 +1826,108 @@
 				"cancel": "Fermer",
 				"save": "Enregistrer le brouillon",
 				"publish": "Publier"
+			},
+			"studio": {
+				"title": "Balisage du modèle",
+				"open": "Baliser",
+				"back": "Retour aux formulaires",
+				"modes": {
+					"canvas": "Page",
+					"structure": "Structure",
+					"tokens": "Jetons",
+					"structureHint": "Sélectionnez un bloc dans l'arborescence à gauche, puis le fragment où va la valeur.",
+					"pickBlock": "Sélectionnez un bloc à gauche pour voir son texte."
+				},
+				"reset": "Réinitialiser le balisage",
+				"resetConfirm": "Revenir au fichier téléversé ? Les jetons et les marqueurs de répétition seront perdus.",
+				"publish": "Publier",
+				"publishBlocked": "Chaque champ doit être balisé sur le modèle, et une ligne répétée ne peut contenir que les champs de son groupe.",
+				"ready": "Tous les champs sont balisés — le formulaire peut être publié.",
+				"gapsTitle": "Pas prêt :",
+				"previewUnavailable": "L'aperçu n'a pas pu être généré ({{reason}}), l'éditeur travaille donc dans l'arborescence.",
+				"canvas": {
+					"previousPage": "Page précédente",
+					"nextPage": "Page suivante",
+					"zoomIn": "Zoom avant",
+					"zoomOut": "Zoom arrière"
+				},
+				"tree": {
+					"search": "Rechercher dans le modèle",
+					"empty": "Aucun résultat.",
+					"blank": "paragraphe vide",
+					"row": "Ligne {{row}}",
+					"repeats": "répète {{group}}"
+				},
+				"fields": {
+					"title": "Champs",
+					"placedCount": "{{placed}} sur {{total}} balisés",
+					"pickField": "Choisissez un champ à baliser.",
+					"noBlock": "aucun bloc sélectionné",
+					"label": "Libellé",
+					"type": "Type",
+					"required": "obligatoire",
+					"hint": "Indication pour le modèle",
+					"types": {
+						"text": "texte",
+						"number": "nombre",
+						"date": "date",
+						"bool": "oui/non"
+					},
+					"status": {
+						"placed": "balisé",
+						"missing": "non balisé",
+						"duplicated": "balisé deux fois",
+						"bound": "lié à un chemin"
+					},
+					"orphans": "Le modèle contient aussi des jetons sans champ : {{tokens}}.",
+					"tokenHint": "La valeur s'écrit à la place de {{token}}.",
+					"placeholderWarning": "Le jeton de ce champ n'est pas de la forme {{key}}, il doit donc correspondre exactement au texte du modèle.",
+					"save": "Enregistrer le champ"
+				},
+				"place": {
+					"title": "Balisage",
+					"selection": "Sélection : « {{text}} »",
+					"hint": "Sélectionnez un fragment du modèle, ou balisez le champ sur tout un bloc.",
+					"selectionAction": "Baliser la sélection",
+					"blockAction": "Baliser tout le bloc",
+					"remove": "Retirer le jeton",
+					"useJsonTree": "Choisissez un chemin dans l'arborescence JSON."
+				},
+				"mask": {
+					"title": "Masque",
+					"fromSample": "Depuis un exemple",
+					"samplePlaceholder": "Collez une valeur réelle, p. ex. А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Normalisé : {{value}}",
+					"short": "La valeur remplit {{filled}} positions sur {{total}}.",
+					"letters": "# est un chiffre, @ une lettre cyrillique, & une lettre latine, le reste est littéral."
+				},
+				"anchor": {
+					"title": "Ancre",
+					"labelPlaceholder": "Le libellé imprimé à côté de la valeur",
+					"right": "à droite",
+					"below": "en dessous",
+					"hint": "Un champ texte sans masque se trouve par le libellé qui l'accompagne. L'ancre est appliquée par les automatisations ; le balisage l'enregistre seulement."
+				},
+				"repeat": {
+					"title": "Groupe répété",
+					"none": "hors groupe",
+					"groupPlaceholder": "nom du groupe, p. ex. items",
+					"markRow": "Répéter cette ligne",
+					"clearRow": "Retirer la répétition",
+					"hint": "Une ligne répétée est dupliquée une fois par élément du tableau en sortie."
+				},
+				"json": {
+					"path": "Chemin JSON",
+					"bind": "Lier le chemin",
+					"available": "{{count}} chemins, {{unbound}} libres",
+					"empty": "Le formulaire n'a pas de modèle JSON. Téléversez-en un dans l'éditeur pour lier des champs à des chemins."
+				},
+				"errors": {
+					"action": "Impossible de modifier le balisage.",
+					"reset": "Impossible de réinitialiser le balisage.",
+					"publish": "Impossible de publier le formulaire."
+				}
 			}
 		},
 		"protocolTemplates": {

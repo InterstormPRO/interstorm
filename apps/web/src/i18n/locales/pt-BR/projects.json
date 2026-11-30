@@ -1761,7 +1761,14 @@
 				"templateReplace": "Substituir modelo",
 				"templateCurrent": "Modelo carregado",
 				"templateHint": "Arquivo docx ou xlsx em que os valores são substituídos por marcadores.",
+				"jsonTemplateLabel": "Modelo JSON",
+				"jsonTemplateChoose": "Escolher um arquivo JSON",
+				"jsonTemplateReplace": "Substituir o arquivo JSON",
+				"jsonTemplateClear": "Remover o modelo JSON",
+				"jsonTemplateHint": "O documento enviado vira o modelo: a ordem das chaves, o aninhamento e os arrays são mantidos, e a saída os repete.",
+				"jsonTemplateInvalid": "O arquivo não é um JSON válido.",
 				"placeholdersHint": "No modelo, cada valor deve estar no lugar de um marcador {{token}} (ou próprio, se definido no campo). Ao publicar será possível ver quais marcadores faltam no modelo.",
+				"jsonMarkupHint": "Marque a estrutura no Studio: cada campo é vinculado a um caminho e os arrays viram grupos de repetição. A publicação recusa um campo sem caminho.",
 				"fieldsLabel": "Campos",
 				"fieldsHint": "A chave é o nome do valor no modelo e no JSON. O rótulo e a dica ajudam o modelo quando sem eles não dá para resolver.",
 				"addField": "Adicionar campo",
@@ -1817,6 +1824,108 @@
 				"cancel": "Fechar",
 				"save": "Salvar rascunho",
 				"publish": "Publicar"
+			},
+			"studio": {
+				"title": "Marcação do modelo",
+				"open": "Marcar",
+				"back": "Voltar aos formulários",
+				"modes": {
+					"canvas": "Página",
+					"structure": "Estrutura",
+					"tokens": "Tokens",
+					"structureHint": "Selecione um bloco na árvore à esquerda e depois o trecho onde o valor entra.",
+					"pickBlock": "Selecione um bloco à esquerda para ver o texto."
+				},
+				"reset": "Redefinir a marcação",
+				"resetConfirm": "Voltar o modelo ao arquivo enviado? Tokens e marcadores de repetição serão perdidos.",
+				"publish": "Publicar",
+				"publishBlocked": "Todo campo precisa estar marcado no modelo, e uma linha repetida só pode conter campos do próprio grupo.",
+				"ready": "Todos os campos estão marcados — o formulário pode ser publicado.",
+				"gapsTitle": "Não está pronto:",
+				"previewUnavailable": "Não foi possível gerar a prévia ({{reason}}), então o editor trabalha na árvore de estrutura.",
+				"canvas": {
+					"previousPage": "Página anterior",
+					"nextPage": "Próxima página",
+					"zoomIn": "Ampliar",
+					"zoomOut": "Reduzir"
+				},
+				"tree": {
+					"search": "Buscar texto no modelo",
+					"empty": "Nada encontrado.",
+					"blank": "parágrafo vazio",
+					"row": "Linha {{row}}",
+					"repeats": "repete {{group}}"
+				},
+				"fields": {
+					"title": "Campos",
+					"placedCount": "{{placed}} de {{total}} marcados",
+					"pickField": "Escolha um campo para marcar.",
+					"noBlock": "nenhum bloco selecionado",
+					"label": "Rótulo",
+					"type": "Tipo",
+					"required": "obrigatório",
+					"hint": "Dica para o modelo",
+					"types": {
+						"text": "texto",
+						"number": "número",
+						"date": "data",
+						"bool": "sim/não"
+					},
+					"status": {
+						"placed": "marcado",
+						"missing": "não marcado",
+						"duplicated": "marcado duas vezes",
+						"bound": "ligado a um caminho"
+					},
+					"orphans": "O modelo também tem tokens sem campo: {{tokens}}.",
+					"tokenHint": "O valor é escrito no lugar de {{token}}.",
+					"placeholderWarning": "O token deste campo não é do tipo {{key}}, então precisa coincidir exatamente com o texto do modelo.",
+					"save": "Salvar o campo"
+				},
+				"place": {
+					"title": "Marcação",
+					"selection": "Selecionado: «{{text}}»",
+					"hint": "Selecione um trecho do modelo ou marque o campo no bloco inteiro.",
+					"selectionAction": "Marcar a seleção",
+					"blockAction": "Marcar o bloco inteiro",
+					"remove": "Remover o token",
+					"useJsonTree": "Escolha um caminho na árvore JSON."
+				},
+				"mask": {
+					"title": "Máscara",
+					"fromSample": "A partir de um exemplo",
+					"samplePlaceholder": "Cole um valor real, ex.: А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Normalizado: {{value}}",
+					"short": "O valor preenche {{filled}} de {{total}} posições.",
+					"letters": "# é um dígito, @ uma letra cirílica, & uma latina, o resto é literal."
+				},
+				"anchor": {
+					"title": "Âncora",
+					"labelPlaceholder": "O rótulo impresso ao lado do valor",
+					"right": "à direita",
+					"below": "abaixo",
+					"hint": "Um campo de texto sem máscara é encontrado pelo rótulo ao lado. As automações aplicam a âncora; a marcação apenas a registra."
+				},
+				"repeat": {
+					"title": "Grupo repetido",
+					"none": "fora de um grupo",
+					"groupPlaceholder": "nome do grupo, ex.: items",
+					"markRow": "Repetir esta linha",
+					"clearRow": "Remover a repetição",
+					"hint": "Uma linha repetida é duplicada uma vez por elemento do array na saída."
+				},
+				"json": {
+					"path": "Caminho JSON",
+					"bind": "Vincular o caminho",
+					"available": "{{count}} caminhos, {{unbound}} livres",
+					"empty": "O formulário não tem modelo JSON. Envie um no editor para vincular campos a caminhos."
+				},
+				"errors": {
+					"action": "Não foi possível alterar a marcação.",
+					"reset": "Não foi possível redefinir a marcação.",
+					"publish": "Não foi possível publicar o formulário."
+				}
 			}
 		},
 		"protocolTemplates": {

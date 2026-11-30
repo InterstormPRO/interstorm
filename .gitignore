@@ -43,6 +43,7 @@ plugins/local
 
 # Python artifacts
 __pycache__/
+.pytest_cache/
 
 # Helm dependency charts fetched by `helm dependency update` (see
 # deploy/helm/paca/Chart.yaml's "dependencies" and the committed Chart.lock)

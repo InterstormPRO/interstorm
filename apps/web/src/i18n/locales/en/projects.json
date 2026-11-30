@@ -1761,7 +1761,14 @@
 				"templateReplace": "Replace the template",
 				"templateCurrent": "Template uploaded",
 				"templateHint": "A docx or xlsx file with placeholders where the values go.",
+				"jsonTemplateLabel": "JSON template",
+				"jsonTemplateChoose": "Choose a JSON file",
+				"jsonTemplateReplace": "Replace the JSON file",
+				"jsonTemplateClear": "Remove the JSON template",
+				"jsonTemplateHint": "The uploaded document becomes the template: key order, nesting and arrays are kept, and the output repeats them.",
+				"jsonTemplateInvalid": "That file is not valid JSON.",
 				"placeholdersHint": "The template must carry the placeholder {{token}} wherever a value belongs (or the field's own placeholder). Publishing reports any placeholder the template lacks.",
+				"jsonMarkupHint": "Mark the structure up in Studio: every field is bound to a path, and arrays become repeat groups. Publishing refuses a field without a path.",
 				"fieldsLabel": "Fields",
 				"fieldsHint": "The key names the value in the template and in JSON. The label and hint help the model when it is needed at all.",
 				"addField": "Add a field",
@@ -1817,6 +1824,108 @@
 				"cancel": "Close",
 				"save": "Save the draft",
 				"publish": "Publish"
+			},
+			"studio": {
+				"title": "Template markup",
+				"open": "Mark up",
+				"back": "Back to the forms",
+				"modes": {
+					"canvas": "Page",
+					"structure": "Structure",
+					"tokens": "Placeholders",
+					"structureHint": "Select a block in the tree on the left, then select the fragment a value belongs to.",
+					"pickBlock": "Pick a block on the left to see its text."
+				},
+				"reset": "Reset markup",
+				"resetConfirm": "Reset the template to the file you uploaded? Placeholders and repeat markers will be lost.",
+				"publish": "Publish",
+				"publishBlocked": "Every field must be placed on the template, and a repeating row may only hold its own group's fields.",
+				"ready": "Every field is placed — the form can be published.",
+				"gapsTitle": "Not ready:",
+				"previewUnavailable": "The preview could not be rendered ({{reason}}), so the editor works in the structure tree.",
+				"canvas": {
+					"previousPage": "Previous page",
+					"nextPage": "Next page",
+					"zoomIn": "Zoom in",
+					"zoomOut": "Zoom out"
+				},
+				"tree": {
+					"search": "Find text in the template",
+					"empty": "Nothing matches.",
+					"blank": "empty paragraph",
+					"row": "Row {{row}}",
+					"repeats": "repeats {{group}}"
+				},
+				"fields": {
+					"title": "Fields",
+					"placedCount": "{{placed}} of {{total}} placed",
+					"pickField": "Pick a field to mark it up.",
+					"noBlock": "no block selected",
+					"label": "Label",
+					"type": "Type",
+					"required": "required",
+					"hint": "Hint for the model",
+					"types": {
+						"text": "text",
+						"number": "number",
+						"date": "date",
+						"bool": "yes/no"
+					},
+					"status": {
+						"placed": "placed",
+						"missing": "not placed",
+						"duplicated": "placed twice",
+						"bound": "bound to a path"
+					},
+					"orphans": "The template also carries placeholders with no field: {{tokens}}.",
+					"tokenHint": "The value is written in place of {{token}}.",
+					"placeholderWarning": "This field's placeholder is not a {{key}} token, so it must match the template text exactly.",
+					"save": "Save the field"
+				},
+				"place": {
+					"title": "Placement",
+					"selection": "Selected: «{{text}}»",
+					"hint": "Select a fragment of the template, or place the field on a whole block.",
+					"selectionAction": "Mark the selection",
+					"blockAction": "Mark the whole block",
+					"remove": "Remove the placeholder",
+					"useJsonTree": "Pick a path in the JSON tree."
+				},
+				"mask": {
+					"title": "Mask",
+					"fromSample": "From a sample",
+					"samplePlaceholder": "Paste a real value, e.g. А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Normalised: {{value}}",
+					"short": "The value fills {{filled}} of {{total}} slots.",
+					"letters": "# is a digit, @ a Cyrillic letter, & a Latin letter, anything else is literal."
+				},
+				"anchor": {
+					"title": "Anchor",
+					"labelPlaceholder": "The label printed next to the value",
+					"right": "to the right",
+					"below": "below",
+					"hint": "An unmasked text field is found by the label printed next to it. Automations apply the anchor; the markup only records it."
+				},
+				"repeat": {
+					"title": "Repeating group",
+					"none": "not in a group",
+					"groupPlaceholder": "group name, e.g. items",
+					"markRow": "Repeat this row",
+					"clearRow": "Remove the repeat",
+					"hint": "A repeating row is duplicated once per array element of the output."
+				},
+				"json": {
+					"path": "JSON path",
+					"bind": "Bind the path",
+					"available": "{{count}} paths, {{unbound}} unbound",
+					"empty": "The form has no JSON template. Upload one in the form editor to bind fields to paths."
+				},
+				"errors": {
+					"action": "Could not change the markup.",
+					"reset": "Could not reset the markup.",
+					"publish": "Could not publish the form."
+				}
 			}
 		},
 		"protocolTemplates": {

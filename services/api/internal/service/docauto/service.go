@@ -15,6 +15,7 @@ import (
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
 	"github.com/Paca-AI/api/internal/platform/docauto"
+	previewsvc "github.com/Paca-AI/api/internal/service/preview"
 )
 
 // Files is the slice of the attachment service docauto needs: reading the
@@ -34,6 +35,14 @@ type Recognizer interface {
 	Recognize(ctx context.Context, data []byte, mimeType string) (docauto.OCRResult, error)
 }
 
+// PDFTextReader returns the words of a PDF's own text layer. The document
+// worker implements it; a recogniser that cannot read text layers leaves the
+// field nil, and the markup editor falls back to the structural view.
+type PDFTextReader interface {
+	Configured() bool
+	PDFWords(ctx context.Context, data []byte) (docauto.OCRResult, error)
+}
+
 // Transcriber is the vision-model fallback used when the classic engine
 // returns nothing usable on an image.
 type Transcriber interface {
@@ -41,13 +50,27 @@ type Transcriber interface {
 	Transcribe(ctx context.Context, data []byte, mimeType string) (string, error)
 }
 
+// Previewer renders a template to PDF for the markup canvas. It is the
+// attachment preview service: the conversion is cached per file id, so a
+// template is rendered once — until a markup edit stores new bytes and the form
+// points at a new id.
+type Previewer interface {
+	Enabled() bool
+	PDF(ctx context.Context, fileID uuid.UUID, fileName, contentType string, load previewsvc.Loader) ([]byte, error)
+}
+
 // Options wires the service.
 type Options struct {
 	Repo      docautodom.Repository
 	Files     Files
+	Worker    Recognizer
+	WorkerPDF PDFTextReader
 	OCR       Recognizer
 	Vision    Transcriber
 	Extractor Extractor
+	// Previews may be nil: the markup editor then works in structure mode,
+	// because the canvas has no PDF to draw.
+	Previews Previewer
 }
 
 // Service is the docauto feature: form management, the parse pipeline and
@@ -55,22 +78,37 @@ type Options struct {
 type Service struct {
 	repo      docautodom.Repository
 	files     Files
+	worker    Recognizer
+	workerPDF PDFTextReader
 	ocr       Recognizer
 	vision    Transcriber
 	extractor Extractor
+	previews  Previewer
 }
 
-// New builds the service. OCR, vision and the extractor may each be nil: the
-// blocks then fail with ErrProviderNotConfigured when actually used, while
-// form management keeps working.
+// New builds the service. The worker, OCR, vision and the extractor may each
+// be nil: the blocks then fail with ErrProviderNotConfigured when actually
+// used, while form management keeps working.
 func New(opts Options) *Service {
 	return &Service{
 		repo:      opts.Repo,
 		files:     opts.Files,
+		worker:    opts.Worker,
+		workerPDF: opts.WorkerPDF,
 		ocr:       opts.OCR,
 		vision:    opts.Vision,
 		extractor: opts.Extractor,
+		previews:  opts.Previews,
 	}
+}
+
+// WithPreviews wires the office preview service after construction. Bootstrap
+// builds the preview service late (it needs the object store), while the docauto
+// service is built early (the automation engine needs it), so the editor's
+// dependency is attached here rather than through New.
+func (s *Service) WithPreviews(p Previewer) *Service {
+	s.previews = p
+	return s
 }
 
 // GetDocument implements docautodom.Service.

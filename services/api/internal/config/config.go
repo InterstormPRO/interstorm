@@ -292,12 +292,18 @@ type ImageGenConfig struct {
 // (Yandex Vision today, DOCAUTO_OCR_*); LLM is one OpenAI-compatible chat
 // endpoint (DOCAUTO_LLM_*) used for field extraction, and with VisionModel set
 // also as the image escalation path.
+//
+// WorkerURL points at the document worker — the cheap first OCR tier
+// (DOC_WORKER_*). Empty means the installation starts at the paid engine.
 type DocautoConfig struct {
 	OCREndpoint   string
 	OCRAPIKey     string
 	OCRFolderID   string
 	OCRModel      string
 	OCRTimeout    time.Duration
+	WorkerURL     string
+	WorkerToken   string
+	WorkerTimeout time.Duration
 	LLMBaseURL    string
 	LLMAPIKey     string
 	LLMModel      string

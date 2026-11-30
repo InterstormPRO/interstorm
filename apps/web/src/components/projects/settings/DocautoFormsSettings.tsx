@@ -1,11 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { FileSpreadsheet, FileText, Pencil, Plus } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+	FileSpreadsheet,
+	FileText,
+	Pencil,
+	Plus,
+	ScanLine,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DocautoFormEditor } from "@/components/projects/docauto/DocautoFormEditor";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
 	Empty,
 	EmptyContent,
@@ -185,8 +192,20 @@ export function DocautoFormsSettings({
 											</Badge>
 										</TableCell>
 										<TableCell className="px-5">
-											{canWrite ? (
-												<div className="flex items-center justify-end">
+											<div className="flex items-center justify-end gap-0.5">
+												<Link
+													to="/projects/$projectId/settings/forms/$formId"
+													params={{ projectId, formId: form.id }}
+													title={t("settings.docauto.studio.open")}
+													aria-label={t("settings.docauto.studio.open")}
+													className={buttonVariants({
+														variant: "ghost",
+														size: "icon-sm",
+													})}
+												>
+													<ScanLine className="size-3.5" />
+												</Link>
+												{canWrite ? (
 													<Button
 														variant="ghost"
 														size="icon-sm"
@@ -196,8 +215,8 @@ export function DocautoFormsSettings({
 													>
 														<Pencil className="size-3.5" />
 													</Button>
-												</div>
-											) : null}
+												) : null}
+											</div>
 										</TableCell>
 									</TableRow>
 								);

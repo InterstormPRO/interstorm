@@ -14,7 +14,9 @@ spec:
     metadata:
       {{- if not .Values.secrets.existingSecret }}
       annotations:
-        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}{{ if .Values.docWorker.enabled }}
+        checksum/doc-worker-secret: {{ include (print $.Template.BasePath "/docworker/secret.yaml") . | sha256sum }}
+        {{- end }}
       {{- end }}
       labels:
         {{- include "paca.componentLabels" (dict "root" . "component" "api") | nindent 8 }}
@@ -194,6 +196,18 @@ spec:
                 secretKeyRef:
                   name: {{ include "paca.secretName" . }}
                   key: INTERNAL_API_KEY
+            {{- end }}
+            # The cheap first reading tier of document automation. Empty when
+            # the worker is not deployed, which makes the API start at the paid
+            # OCR engine exactly as it did before the worker existed.
+            - name: DOC_WORKER_URL
+              value: {{ ternary (printf "http://%s-doc-worker:8080" (include "paca.fullname" .)) "" .Values.docWorker.enabled | quote }}
+            {{- if .Values.docWorker.enabled }}
+            - name: DOC_WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "paca.fullname" . }}-doc-worker
+                  key: token
             {{- end }}
             # Purely descriptive (see values.yaml's environments.sshBastionHost/
             # environments.portForwardHost doc comments) — GET

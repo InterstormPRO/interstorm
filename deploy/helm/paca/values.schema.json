@@ -325,6 +325,18 @@
         "corsOrigins": { "type": "string" }
       }
     },
+    "docWorker": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "replicaCount": { "type": "integer", "minimum": 0 },
+        "image": { "$ref": "#/definitions/image" },
+        "token": { "type": "string" },
+        "ocrLang": { "type": "string" },
+        "resources": { "$ref": "#/definitions/resources" }
+      }
+    },
     "agentRunner": {
       "type": "object",
       "additionalProperties": true,

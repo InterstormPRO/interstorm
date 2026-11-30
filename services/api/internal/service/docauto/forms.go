@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"path"
 	"regexp"
@@ -52,14 +53,16 @@ func (s *Service) CreateForm(ctx context.Context, projectID, actorID uuid.UUID, 
 		return nil, fmt.Errorf("%w: unsupported output format %q", docautodom.ErrInvalidInput, in.OutputFormat)
 	}
 	form := &docautodom.Form{
-		ProjectID:    projectID,
-		Name:         name,
-		Description:  strings.TrimSpace(in.Description),
-		OutputFormat: in.OutputFormat,
-		Status:       docautodom.FormDraft,
-		Fields:       in.Fields,
-		Rules:        in.Rules,
-		CreatedBy:    &actorID,
+		ProjectID:         projectID,
+		Name:              name,
+		Description:       strings.TrimSpace(in.Description),
+		OutputFormat:      in.OutputFormat,
+		Status:            docautodom.FormDraft,
+		Fields:            in.Fields,
+		Repeats:           in.Repeats,
+		Rules:             in.Rules,
+		CoverageThreshold: in.CoverageThreshold,
+		CreatedBy:         &actorID,
 	}
 	if err := validateDefinition(form, len(in.Template) > 0); err != nil {
 		return nil, err
@@ -70,6 +73,13 @@ func (s *Service) CreateForm(ctx context.Context, projectID, actorID uuid.UUID, 
 		}
 	} else if len(in.Template) > 0 {
 		return nil, fmt.Errorf("%w: a json form has no template to fill", docautodom.ErrInvalidInput)
+	}
+	if form.OutputFormat.NeedsJSONTemplate() && len(in.JSONTemplate) > 0 {
+		template, err := parseJSONTemplate(in.JSONTemplate)
+		if err != nil {
+			return nil, err
+		}
+		form.JSONTemplate = template
 	}
 	if err := s.repo.CreateForm(ctx, form); err != nil {
 		return nil, err
@@ -101,14 +111,21 @@ func (s *Service) UpdateForm(ctx context.Context, projectID, formID, actorID uui
 	if in.Fields != nil {
 		form.Fields = *in.Fields
 	}
+	if in.Repeats != nil {
+		form.Repeats = *in.Repeats
+	}
 	if in.Rules != nil {
 		form.Rules = *in.Rules
+	}
+	if in.CoverageThreshold != nil {
+		form.CoverageThreshold = *in.CoverageThreshold
 	}
 	if in.ClearTemplate {
 		if !form.OutputFormat.NeedsTemplate() {
 			return nil, fmt.Errorf("%w: a json form has no template", docautodom.ErrInvalidInput)
 		}
 		form.TemplateFileID = nil
+		form.SourceFileID = nil
 	}
 	if len(in.Template) > 0 {
 		if !form.OutputFormat.NeedsTemplate() {
@@ -116,6 +133,18 @@ func (s *Service) UpdateForm(ctx context.Context, projectID, formID, actorID uui
 		}
 		if err := s.storeTemplate(ctx, actorID, form, in.TemplateFileName, in.TemplateContentType, in.Template); err != nil {
 			return nil, err
+		}
+	}
+	if form.OutputFormat.NeedsJSONTemplate() {
+		switch {
+		case in.ClearJSONTemplate:
+			form.JSONTemplate = nil
+		case len(in.JSONTemplate) > 0:
+			template, err := parseJSONTemplate(in.JSONTemplate)
+			if err != nil {
+				return nil, err
+			}
+			form.JSONTemplate = template
 		}
 	}
 	if err := validateDefinition(form, len(in.Template) > 0); err != nil {
@@ -127,10 +156,13 @@ func (s *Service) UpdateForm(ctx context.Context, projectID, formID, actorID uui
 	return form, nil
 }
 
-// PublishForm freezes the current draft as the next immutable version. It also
-// reports the fields whose placeholder the template does not contain: the
-// version is still published, but the editor warns that those values will not
-// appear in the filled file.
+// PublishForm freezes the current draft as the next immutable version.
+//
+// Publishing is the point where markup becomes binding: a field with no place
+// in the template (no token, no JSON path) is refused, because the value would
+// be parsed on every run and never reach the file. The returned missing list is
+// the old diagnostics channel — the field keys whose token the template lacks —
+// and stays empty whenever the publish succeeds.
 func (s *Service) PublishForm(ctx context.Context, projectID, formID, actorID uuid.UUID) (*docautodom.FormVersion, []string, error) {
 	form, err := s.repo.GetForm(ctx, projectID, formID)
 	if err != nil {
@@ -139,35 +171,109 @@ func (s *Service) PublishForm(ctx context.Context, projectID, formID, actorID uu
 	if err := validateDefinition(form, false); err != nil {
 		return nil, nil, err
 	}
+	missing, gaps, err := s.markupGaps(ctx, form)
+	if err != nil {
+		return nil, nil, err
+	}
+	if len(gaps) > 0 {
+		return nil, missing, fmt.Errorf("%w: %s", docautodom.ErrTemplateNotMarked, strings.Join(gaps, "; "))
+	}
 	publisher := actorID
 	version := &docautodom.FormVersion{PublishedBy: &publisher}
 	if err := s.repo.PublishForm(ctx, form, version); err != nil {
 		return nil, nil, err
 	}
-	missing, err := s.missingTemplateTokens(ctx, version)
-	if err != nil {
-		// The version is published; reporting the template problem must not
-		// turn a successful publish into a failed request.
-		return version, nil, nil
-	}
 	return version, missing, nil
 }
 
-// missingTemplateTokens reads the published template and lists the field
-// placeholders it does not contain. A JSON form has no template.
-func (s *Service) missingTemplateTokens(ctx context.Context, version *docautodom.FormVersion) ([]string, error) {
-	if !version.OutputFormat.NeedsTemplate() || version.TemplateFileID == nil {
-		return nil, nil
+// markupGaps lists what stops a draft from being published: a field with no
+// place in the template, a field of one repeat group inside another group's
+// row, and a group whose row carries no markers. missing carries the field keys
+// the template has no token for, which is what the editor shows as diagnostics.
+func (s *Service) markupGaps(ctx context.Context, form *docautodom.Form) (missing, gaps []string, err error) {
+	if !form.OutputFormat.NeedsTemplate() {
+		return nil, s.jsonMarkupGaps(form), nil
 	}
-	template, err := s.readTemplate(ctx, version)
+	if form.TemplateFileID == nil {
+		return nil, nil, docautodom.ErrTemplateMissing
+	}
+	data, err := s.readArtifact(ctx, *form.TemplateFileID)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	tokens := make([]string, 0, len(version.Fields))
-	for _, f := range version.Fields {
-		tokens = append(tokens, f.Token())
+	blocks, err := platformdocauto.Blocks(form.OutputFormat, data)
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", docautodom.ErrInvalidInput, err)
 	}
-	return platformdocauto.MissingTokens(version.OutputFormat, template, tokens)
+	// One pass over the template: which tokens exist, which group each token's
+	// row belongs to, and which groups have a marked row at all.
+	groupOf := make(map[string]string, len(blocks))
+	marked := make(map[string]bool, len(form.Repeats))
+	for _, b := range blocks {
+		if b.Repeat != "" {
+			marked[b.Repeat] = true
+		}
+		for _, token := range b.Tokens {
+			if _, ok := groupOf[token]; !ok {
+				groupOf[token] = b.Repeat
+			}
+		}
+	}
+	used := make(map[string]bool, len(form.Repeats))
+	for _, f := range form.Fields {
+		group, ok := groupOf[f.Token()]
+		if !ok {
+			missing = append(missing, f.Key)
+			gaps = append(gaps, fmt.Sprintf("field %q has no place in the template", f.Key))
+			continue
+		}
+		if f.Repeat == "" {
+			continue
+		}
+		used[f.Repeat] = true
+		if group != f.Repeat {
+			gaps = append(gaps, fmt.Sprintf("field %q of group %q sits in another group's row", f.Key, f.Repeat))
+		}
+	}
+	for _, r := range form.Repeats {
+		if used[r.Name] && !marked[r.Name] {
+			gaps = append(gaps, fmt.Sprintf("group %q has no marked row in the template", r.Name))
+		}
+	}
+	return missing, gaps, nil
+}
+
+// jsonMarkupGaps is the same check for a json form, where a field's place is a
+// path into the JSON template instead of a token. A field of a repeating group
+// has to read an element of that group's array: a group whose field points
+// outside it would repeat one row while writing another.
+func (s *Service) jsonMarkupGaps(form *docautodom.Form) []string {
+	var gaps []string
+	probe := make([]docautodom.Field, 0, len(form.Fields))
+	for _, f := range form.Fields {
+		path := strings.TrimSpace(f.Path)
+		if path == "" {
+			gaps = append(gaps, fmt.Sprintf("field %q has no JSON path", f.Key))
+			continue
+		}
+		if f.Repeat != "" {
+			if group := platformdocauto.JSONGroupPath(path); docautodom.RepeatGroupName(group) != f.Repeat {
+				gaps = append(gaps, fmt.Sprintf("field %q of group %q reads %q, outside the group", f.Key, f.Repeat, path))
+			}
+		}
+		probe = append(probe, f)
+	}
+	if len(form.JSONTemplate) == 0 || len(probe) == 0 {
+		return gaps
+	}
+	absent, err := platformdocauto.MissingJSONPaths(form.JSONTemplate, probe)
+	if err != nil {
+		return append(gaps, err.Error())
+	}
+	for _, key := range absent {
+		gaps = append(gaps, fmt.Sprintf("field %q points outside the JSON template", key))
+	}
+	return gaps
 }
 
 // storeTemplate validates and stores an uploaded template on the form.
@@ -192,8 +298,25 @@ func (s *Service) storeTemplate(ctx context.Context, actorID uuid.UUID, form *do
 	if err != nil {
 		return err
 	}
+	// The uploaded bytes become both the original and the starting markup:
+	// marking up rewrites template_file_id, and "reset markup" restores from
+	// source_file_id without asking the user to upload again.
 	form.TemplateFileID = &file.ID
+	form.SourceFileID = &file.ID
 	return nil
+}
+
+// parseJSONTemplate validates an uploaded JSON structure and keeps it as the
+// form's template. Storing the raw bytes (rather than a re-encoded structure)
+// preserves key order, which is what the output must repeat.
+func parseJSONTemplate(data []byte) (json.RawMessage, error) {
+	if len(data) > maxTemplateBytes {
+		return nil, fmt.Errorf("%w: template exceeds %d bytes", docautodom.ErrInvalidInput, maxTemplateBytes)
+	}
+	if _, err := platformdocauto.ParseJSONTemplate(data); err != nil {
+		return nil, fmt.Errorf("%w: %v", docautodom.ErrInvalidInput, err)
+	}
+	return json.RawMessage(data), nil
 }
 
 // validateDefinition checks a form's field map and rules as a whole: keys must
@@ -212,6 +335,30 @@ func validateDefinition(form *docautodom.Form, templateProvided bool) error {
 	}
 	if !form.OutputFormat.NeedsTemplate() && form.TemplateFileID != nil {
 		return fmt.Errorf("%w: a json form has no template", docautodom.ErrInvalidInput)
+	}
+	if form.CoverageThreshold < 0 || form.CoverageThreshold > 100 {
+		return fmt.Errorf("%w: coverage threshold must be between 0 and 100", docautodom.ErrInvalidInput)
+	}
+	// Repeating groups follow from the fields, not from storage: deriving them
+	// here keeps a definition valid whether it was just edited or reloaded.
+	form.DeriveRepeats()
+	repeats := make(map[string]bool, len(form.Repeats))
+	for i := range form.Repeats {
+		rep := &form.Repeats[i]
+		rep.Name = strings.TrimSpace(rep.Name)
+		if !fieldKeyRE.MatchString(rep.Name) {
+			return fmt.Errorf("%w: repeat name %q must be 1-64 characters without spaces or braces", docautodom.ErrInvalidInput, rep.Name)
+		}
+		if repeats[rep.Name] {
+			return fmt.Errorf("%w: duplicate repeat %q", docautodom.ErrInvalidInput, rep.Name)
+		}
+		repeats[rep.Name] = true
+		if path := strings.TrimSpace(rep.JSONPath); path != "" {
+			if err := platformdocauto.ValidateJSONPath(path); err != nil {
+				return fmt.Errorf("%w: repeat %q: %v", docautodom.ErrInvalidInput, rep.Name, err)
+			}
+			rep.JSONPath = path
+		}
 	}
 	keys := make(map[string]bool, len(form.Fields))
 	placeholders := make(map[string]bool, len(form.Fields))
@@ -254,6 +401,31 @@ func validateDefinition(form *docautodom.Form, templateProvided bool) error {
 			if _, err := regexp.Compile(search); err != nil {
 				return fmt.Errorf("%w: search pattern of field %q does not compile: %v", docautodom.ErrInvalidInput, f.Key, err)
 			}
+		}
+		if f.Path != "" {
+			if err := platformdocauto.ValidateJSONPath(f.Path); err != nil {
+				return fmt.Errorf("%w: field %q: %v", docautodom.ErrInvalidInput, f.Key, err)
+			}
+		}
+		if f.Anchor != nil {
+			f.Anchor.Label = strings.TrimSpace(f.Anchor.Label)
+			if f.Anchor.Label == "" {
+				return fmt.Errorf("%w: field %q has an anchor without a label", docautodom.ErrInvalidInput, f.Key)
+			}
+			if f.Anchor.Direction == "" {
+				f.Anchor.Direction = docautodom.AnchorRight
+			}
+			if !docautodom.ValidAnchorDirections[f.Anchor.Direction] {
+				return fmt.Errorf("%w: field %q has unknown anchor direction %q", docautodom.ErrInvalidInput, f.Key, f.Anchor.Direction)
+			}
+			if f.Anchor.MaxDistance < 0 {
+				return fmt.Errorf("%w: field %q has a negative anchor distance", docautodom.ErrInvalidInput, f.Key)
+			}
+		}
+		if f.Repeat != "" && !repeats[f.Repeat] {
+			// DeriveRepeats registers every group a field names, so this only
+			// fires for a caller that built the form without it.
+			return fmt.Errorf("%w: field %q belongs to unknown repeat %q", docautodom.ErrInvalidInput, f.Key, f.Repeat)
 		}
 	}
 	for i := range form.Rules {

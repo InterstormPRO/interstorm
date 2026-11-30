@@ -1,0 +1,25 @@
+# Runtime dependencies of the document worker.
+#
+# The worker is the cheap first OCR tier of document automation: it renders
+# and cleans up a scan locally and reads it with Tesseract, so the paid
+# providers are only asked about the pages this tier could not read. Pinned
+# exactly: two deployments a week apart must behave the same, and every pin
+# ships a manylinux wheel so nothing is compiled at image-build time.
+#
+# tesseract itself is a system package (see Dockerfile): the Russian and
+# English traineddata files are what `lang="rus+eng"` needs.
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+
+# OCR and image preparation. Pillow does the deskew/contrast work together
+# with numpy; pypdfium2 rasterises PDF pages without poppler or any other
+# system library.
+pytesseract==0.3.13
+Pillow==10.4.0
+numpy==1.26.4
+pypdfium2==4.30.0
+
+# The text layer of a digital PDF, used when the API asks for word boxes of a
+# rendered template instead of reading the file itself.
+pdfminer.six==20240706

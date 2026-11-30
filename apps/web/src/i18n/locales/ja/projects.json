@@ -1761,7 +1761,14 @@
 				"templateReplace": "テンプレートを差し替え",
 				"templateCurrent": "テンプレートを読み込み済み",
 				"templateHint": "値の代わりにプレースホルダーがある docx または xlsx ファイル。",
+				"jsonTemplateLabel": "JSON テンプレート",
+				"jsonTemplateChoose": "JSON ファイルを選択",
+				"jsonTemplateReplace": "JSON ファイルを差し替え",
+				"jsonTemplateClear": "JSON テンプレートを削除",
+				"jsonTemplateHint": "アップロードした文書がテンプレートになります。キーの順序・入れ子・配列が保持され、出力もそれを繰り返します。",
+				"jsonTemplateInvalid": "このファイルは有効な JSON ではありません。",
 				"placeholdersHint": "テンプレートでは、各値の位置にプレースホルダー {{token}}（フィールドで個別に指定した場合はそれ）が必要です。公開時に、テンプレートに無いプレースホルダーが表示されます。",
+				"jsonMarkupHint": "Studio で構造をマークアップします。各フィールドはパスに紐づき、配列は繰り返しグループになります。パスのないフィールドは公開時に拒否されます。",
 				"fieldsLabel": "フィールド",
 				"fieldsHint": "キーはテンプレートと JSON での値の名前です。ラベルとヒントは、やむを得ないときにモデルを助けます。",
 				"addField": "フィールドを追加",
@@ -1817,6 +1824,108 @@
 				"cancel": "閉じる",
 				"save": "下書きを保存",
 				"publish": "公開"
+			},
+			"studio": {
+				"title": "テンプレートのマークアップ",
+				"open": "マークアップ",
+				"back": "フォーム一覧へ",
+				"modes": {
+					"canvas": "ページ",
+					"structure": "構造",
+					"tokens": "トークン",
+					"structureHint": "左のツリーでブロックを選び、値が入る位置の文字列を選択してください。",
+					"pickBlock": "左でブロックを選ぶと本文が表示されます。"
+				},
+				"reset": "マークアップをリセット",
+				"resetConfirm": "アップロードしたファイルに戻しますか？ トークンと繰り返しマーカーは失われます。",
+				"publish": "公開",
+				"publishBlocked": "すべてのフィールドをテンプレート上に配置する必要があります。また、繰り返し行には同じグループのフィールドだけを置けます。",
+				"ready": "すべてのフィールドが配置済みです。公開できます。",
+				"gapsTitle": "未完了:",
+				"previewUnavailable": "プレビューを生成できませんでした（{{reason}}）。エディターは構造ツリーで動作します。",
+				"canvas": {
+					"previousPage": "前のページ",
+					"nextPage": "次のページ",
+					"zoomIn": "拡大",
+					"zoomOut": "縮小"
+				},
+				"tree": {
+					"search": "テンプレート内を検索",
+					"empty": "一致する項目がありません。",
+					"blank": "空の段落",
+					"row": "行 {{row}}",
+					"repeats": "繰り返し {{group}}"
+				},
+				"fields": {
+					"title": "フィールド",
+					"placedCount": "{{total}} 件中 {{placed}} 件を配置",
+					"pickField": "マークアップするフィールドを選んでください。",
+					"noBlock": "ブロック未選択",
+					"label": "ラベル",
+					"type": "種類",
+					"required": "必須",
+					"hint": "モデルへのヒント",
+					"types": {
+						"text": "テキスト",
+						"number": "数値",
+						"date": "日付",
+						"bool": "はい/いいえ"
+					},
+					"status": {
+						"placed": "配置済み",
+						"missing": "未配置",
+						"duplicated": "二重に配置",
+						"bound": "パスにバインド済み"
+					},
+					"orphans": "フィールドのないトークンがテンプレートにあります: {{tokens}}。",
+					"tokenHint": "値は {{token}} の位置に書き込まれます。",
+					"placeholderWarning": "このフィールドのトークンは {{key}} 形式ではないため、テンプレートの本文と完全に一致する必要があります。",
+					"save": "フィールドを保存"
+				},
+				"place": {
+					"title": "配置",
+					"selection": "選択中: 「{{text}}」",
+					"hint": "テンプレートの一部を選択するか、ブロック全体にフィールドを配置してください。",
+					"selectionAction": "選択範囲を配置",
+					"blockAction": "ブロック全体を配置",
+					"remove": "トークンを外す",
+					"useJsonTree": "JSON ツリーでパスを選んでください。"
+				},
+				"mask": {
+					"title": "マスク",
+					"fromSample": "サンプルから",
+					"samplePlaceholder": "実際の値を貼り付け（例: А 123 АА 777）",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "正規化: {{value}}",
+					"short": "値は {{total}} 桁中 {{filled}} 桁を満たしています。",
+					"letters": "# は数字、@ はキリル文字、& はラテン文字、それ以外はリテラルです。"
+				},
+				"anchor": {
+					"title": "アンカー",
+					"labelPlaceholder": "値の隣に印字されたラベル",
+					"right": "右",
+					"below": "下",
+					"hint": "マスクのないテキストフィールドは、隣のラベルで探します。アンカーを解釈するのは自動化で、マークアップは記録だけです。"
+				},
+				"repeat": {
+					"title": "繰り返しグループ",
+					"none": "グループなし",
+					"groupPlaceholder": "グループ名（例: items）",
+					"markRow": "この行を繰り返す",
+					"clearRow": "繰り返しを外す",
+					"hint": "繰り返し行は、出力の配列要素ごとに 1 回複製されます。"
+				},
+				"json": {
+					"path": "JSON パス",
+					"bind": "パスをバインド",
+					"available": "パス {{count}} 件、未使用 {{unbound}} 件",
+					"empty": "このフォームには JSON テンプレートがありません。フォームエディターでアップロードするとパスにバインドできます。"
+				},
+				"errors": {
+					"action": "マークアップを変更できませんでした。",
+					"reset": "マークアップをリセットできませんでした。",
+					"publish": "フォームを公開できませんでした。"
+				}
 			}
 		},
 		"protocolTemplates": {

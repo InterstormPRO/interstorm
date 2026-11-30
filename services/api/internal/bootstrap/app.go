@@ -21,6 +21,7 @@ import (
 	"github.com/Paca-AI/api/internal/platform/cache"
 	"github.com/Paca-AI/api/internal/platform/database"
 	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+	"github.com/Paca-AI/api/internal/platform/docworker"
 	platformdrive "github.com/Paca-AI/api/internal/platform/drive"
 	"github.com/Paca-AI/api/internal/platform/kbdb"
 	livekitadapter "github.com/Paca-AI/api/internal/platform/livekit"
@@ -443,9 +444,21 @@ func New(cfg *config.Config) (*App, error) {
 			Timeout: cfg.Docauto.LLMTimeout,
 		})))
 	}
+	// The document worker is the cheap first tier: it levels the scan and reads
+	// it locally, and the paid engines are only asked about what it could not
+	// read. One client serves both roles it implements — the OCR chain and the
+	// text layer the markup editor aligns its blocks against — because they are
+	// the same service over one contract.
+	docWorker := docworker.New(docworker.Config{
+		BaseURL: cfg.Docauto.WorkerURL,
+		Token:   cfg.Docauto.WorkerToken,
+		Timeout: cfg.Docauto.WorkerTimeout,
+	})
 	docautoService := docautosvc.New(docautosvc.Options{
-		Repo:  pgRepo.NewDocautoRepository(db),
-		Files: attachmentService,
+		Repo:      pgRepo.NewDocautoRepository(db),
+		Files:     attachmentService,
+		Worker:    docWorker,
+		WorkerPDF: docWorker,
 		OCR: platformdocauto.NewYandexRecognizer(platformdocauto.YandexConfig{
 			Endpoint: cfg.Docauto.OCREndpoint,
 			APIKey:   cfg.Docauto.OCRAPIKey,
@@ -494,6 +507,10 @@ func New(cfg *config.Config) (*App, error) {
 		Concurrency: cfg.OfficePreview.Concurrency,
 	})
 	previewService := previewsvc.New(storageClient, cfg.Storage.Bucket, officeConverter, log)
+	// The markup editor's canvas is the same rendering: attaching it here keeps
+	// one conversion path (and one cache) for every Office document the API
+	// hands to a browser.
+	docautoService.WithPreviews(previewService)
 
 	// Meetings remain mounted when disabled so the client can read the
 	// capability endpoint and hide the feature without a build-time flag.

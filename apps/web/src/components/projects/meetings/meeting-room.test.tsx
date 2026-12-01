@@ -29,7 +29,29 @@ vi.mock("@livekit/components-react", () => ({
 	),
 	useConnectionState: () => "connected",
 	useRoomContext: () => mocks.room,
+	useLocalParticipant: () => ({
+		isMicrophoneEnabled: true,
+		isCameraEnabled: true,
+		isScreenShareEnabled: false,
+	}),
+	useLocalParticipantPermissions: () => ({
+		canPublish: true,
+		canPublishSources: [],
+	}),
+	usePersistentUserChoices: () => ({
+		saveAudioInputEnabled: vi.fn(),
+		saveVideoInputEnabled: vi.fn(),
+		saveAudioInputDeviceId: vi.fn(),
+		saveVideoInputDeviceId: vi.fn(),
+	}),
 	VideoConference: () => <div>Video conference</div>,
+	// The control bar is exercised through the labels it exposes; the real
+	// toggles need a live room, which only a browser test can provide.
+	TrackToggle: ({ title }: { title?: string }) => (
+		<button type="button" aria-label={title} />
+	),
+	MediaDeviceMenu: () => null,
+	StartMediaButton: () => null,
 }));
 
 import { MeetingRoom } from "./meeting-room";
@@ -46,6 +68,12 @@ beforeEach(() => {
 	mocks.room.disconnect.mockReset();
 	mocks.room.on.mockReset();
 	mocks.room.off.mockReset();
+	// jsdom has no mediaDevices at all, and the control bar only offers screen
+	// sharing where getDisplayMedia exists.
+	Object.defineProperty(navigator, "mediaDevices", {
+		value: { getDisplayMedia: () => Promise.resolve({}) },
+		configurable: true,
+	});
 });
 
 describe("MeetingRoom", () => {
@@ -56,6 +84,25 @@ describe("MeetingRoom", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Leave meeting" }));
 		expect(mocks.room.disconnect).toHaveBeenCalledOnce();
 		expect(onLeave).toHaveBeenCalledOnce();
+	});
+
+	it("offers microphone, camera and screen sharing controls", () => {
+		render(
+			<MeetingRoom
+				joinResult={joinResult}
+				recording={false}
+				onLeave={vi.fn()}
+			/>,
+		);
+		expect(
+			screen.getByRole("button", { name: "Mute microphone" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Turn off camera" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Share screen" }),
+		).toBeInTheDocument();
 	});
 
 	it("shows and dismisses room errors", () => {

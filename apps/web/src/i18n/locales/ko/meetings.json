@@ -218,6 +218,19 @@
 		"back": "회의 세부 정보로 돌아가기",
 		"recording": "오디오 녹음 진행 중",
 		"leave": "회의 나가기",
+		"controls": {
+			"microphone": "마이크",
+			"muteMicrophone": "마이크 끄기",
+			"unmuteMicrophone": "마이크 켜기",
+			"camera": "카메라",
+			"disableCamera": "카메라 끄기",
+			"enableCamera": "카메라 켜기",
+			"shareScreen": "화면 공유",
+			"stopScreenShare": "공유 중지",
+			"selectMicrophone": "마이크 선택",
+			"selectCamera": "카메라 선택",
+			"startMedia": "오디오 시작"
+		},
 		"mediaError": "카메라, 마이크 또는 연결 오류가 발생했습니다.",
 		"dismissError": "닫기",
 		"connection": {

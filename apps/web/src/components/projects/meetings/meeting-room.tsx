@@ -6,10 +6,10 @@ import {
 	VideoConference,
 } from "@livekit/components-react";
 import { ConnectionState, type Room, RoomEvent } from "livekit-client";
-import { Circle, PhoneOff } from "lucide-react";
+import { Circle } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { MeetingControlBar } from "@/components/projects/meetings/meeting-control-bar";
 import type { MeetingJoinResult } from "@/lib/meeting-api";
 
 function RoomStatus({
@@ -57,37 +57,16 @@ function RoomStatus({
 	);
 }
 
-function RoomContextBridge({
+function RoomStatusBridge({
 	recording,
 	onError,
-	onLeave,
 }: {
 	recording: boolean;
 	onError: (message: string) => void;
-	onLeave: () => void;
 }) {
 	const room = useRoomContext();
-	const { t } = useTranslation("meetings");
 
-	return (
-		<>
-			<RoomStatus room={room} recording={recording} onError={onError} />
-			<div className="pointer-events-auto absolute right-4 bottom-24 z-20">
-				<Button
-					size="icon"
-					variant="destructive"
-					aria-label={t("room.leave")}
-					title={t("room.leave")}
-					onClick={() => {
-						room.disconnect();
-						onLeave();
-					}}
-				>
-					<PhoneOff className="size-4" />
-				</Button>
-			</div>
-		</>
-	);
+	return <RoomStatus room={room} recording={recording} onError={onError} />;
 }
 
 export function MeetingRoom({
@@ -108,7 +87,7 @@ export function MeetingRoom({
 		// variables on; without it the prefab's markup is laid out but unstyled.
 		<div
 			data-lk-theme="default"
-			className="relative h-full min-h-[480px] overflow-hidden bg-black"
+			className="meeting-room relative h-full min-h-[480px] overflow-hidden bg-black"
 		>
 			<LiveKitRoom
 				token={joinResult.token}
@@ -122,16 +101,13 @@ export function MeetingRoom({
 				}
 			>
 				<VideoConference />
-				<RoomContextBridge
-					recording={recording}
-					onError={handleError}
-					onLeave={onLeave}
-				/>
+				<RoomStatusBridge recording={recording} onError={handleError} />
+				<MeetingControlBar onError={handleError} onLeave={onLeave} />
 			</LiveKitRoom>
 			{error && (
 				<div
 					role="alert"
-					className="absolute bottom-4 left-1/2 z-30 flex max-w-lg -translate-x-1/2 items-center gap-3 rounded-lg bg-destructive px-4 py-2 text-center text-sm text-white shadow-lg"
+					className="absolute bottom-24 left-1/2 z-30 flex max-w-lg -translate-x-1/2 items-center gap-3 rounded-lg bg-destructive px-4 py-2 text-center text-sm text-white shadow-lg"
 				>
 					<span>{error}</span>
 					<button

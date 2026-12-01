@@ -329,6 +329,19 @@ the released version with its date.
 - `kb/init-kb-db.sh` is now a published release asset, so a release-based
   install and upgrade can always provision the `kb_app`/`kb_reader` roles and
   the `vector`/`pg_trgm` extensions.
+- **A meeting is operated from a translated control bar.** Microphone, camera
+  and screen sharing had always worked — the access token grants every source
+  and the LiveKit prefab draws the buttons — but the prefab labels are hardcoded
+  English (`Microphone`, `Share screen`, `Leave`), there is no translation API
+  in `@livekit/components-react` 2.9.26, and the room already showed a second,
+  duplicated leave button of its own. `meeting-control-bar.tsx` now draws the
+  strip: state-aware mic/camera toggles with persistent user choices, screen
+  sharing offered to every participant (a source restriction would mean
+  `canPublishSources` in the token, which stays empty), device pickers,
+  "start audio" for browsers that block playback, and one design-system leave
+  button. The prefab's own `ControlBar` is hidden by a single scoped rule in
+  `index.css` — the grid, focus layout and pinning stay the prefab's. Recording
+  is unchanged and still audio-only (`AudioOnly: true` egress).
 
 ### Changed
 

@@ -218,6 +218,19 @@
 		"back": "会議の詳細に戻る",
 		"recording": "音声を録音中",
 		"leave": "会議を退出",
+		"controls": {
+			"microphone": "マイク",
+			"muteMicrophone": "マイクをオフ",
+			"unmuteMicrophone": "マイクをオン",
+			"camera": "カメラ",
+			"disableCamera": "カメラをオフ",
+			"enableCamera": "カメラをオン",
+			"shareScreen": "画面を共有",
+			"stopScreenShare": "共有を停止",
+			"selectMicrophone": "マイクを選択",
+			"selectCamera": "カメラを選択",
+			"startMedia": "音声を開始"
+		},
 		"mediaError": "カメラ、マイク、または接続エラーが発生しました。",
 		"dismissError": "閉じる",
 		"connection": {

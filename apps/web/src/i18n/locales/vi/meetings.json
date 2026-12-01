@@ -218,6 +218,19 @@
 		"back": "Quay lại chi tiết cuộc họp",
 		"recording": "Đang ghi âm",
 		"leave": "Rời cuộc họp",
+		"controls": {
+			"microphone": "Micrô",
+			"muteMicrophone": "Tắt micrô",
+			"unmuteMicrophone": "Bật micrô",
+			"camera": "Máy ảnh",
+			"disableCamera": "Tắt máy ảnh",
+			"enableCamera": "Bật máy ảnh",
+			"shareScreen": "Chia sẻ màn hình",
+			"stopScreenShare": "Dừng chia sẻ",
+			"selectMicrophone": "Chọn micrô",
+			"selectCamera": "Chọn máy ảnh",
+			"startMedia": "Bật âm thanh"
+		},
 		"mediaError": "Đã xảy ra lỗi camera, micro hoặc kết nối.",
 		"dismissError": "Đóng",
 		"connection": {

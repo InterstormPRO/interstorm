@@ -218,6 +218,19 @@
 		"back": "Back to meeting details",
 		"recording": "Audio recording in progress",
 		"leave": "Leave meeting",
+		"controls": {
+			"microphone": "Microphone",
+			"muteMicrophone": "Mute microphone",
+			"unmuteMicrophone": "Unmute microphone",
+			"camera": "Camera",
+			"disableCamera": "Turn off camera",
+			"enableCamera": "Turn on camera",
+			"shareScreen": "Share screen",
+			"stopScreenShare": "Stop sharing",
+			"selectMicrophone": "Select microphone",
+			"selectCamera": "Select camera",
+			"startMedia": "Start audio"
+		},
 		"mediaError": "A camera, microphone, or connection error occurred.",
 		"dismissError": "Dismiss",
 		"connection": {

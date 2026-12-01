@@ -218,6 +218,19 @@
 		"back": "Volver a los detalles de la reunión",
 		"recording": "Grabación de audio en curso",
 		"leave": "Salir de la reunión",
+		"controls": {
+			"microphone": "Micrófono",
+			"muteMicrophone": "Silenciar micrófono",
+			"unmuteMicrophone": "Activar micrófono",
+			"camera": "Cámara",
+			"disableCamera": "Desactivar cámara",
+			"enableCamera": "Activar cámara",
+			"shareScreen": "Compartir pantalla",
+			"stopScreenShare": "Detener la compartición",
+			"selectMicrophone": "Elegir micrófono",
+			"selectCamera": "Elegir cámara",
+			"startMedia": "Iniciar audio"
+		},
 		"mediaError": "Se produjo un error de cámara, micrófono o conexión.",
 		"dismissError": "Descartar",
 		"connection": {

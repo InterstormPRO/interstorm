@@ -588,6 +588,17 @@ a {
 	fill: currentColor;
 }
 
+/*
+ * The meeting room draws its own control strip (meeting-control-bar.tsx) so the
+ * buttons can be translated, share one design-system leave button and drop the
+ * prefab's chat toggle. The LiveKit `VideoConference` prefab still renders its
+ * English-only `ControlBar` underneath, so hide just that element — the grid,
+ * focus layout and pinning behaviour all stay the prefab's own.
+ */
+.meeting-room .lk-control-bar {
+	display: none;
+}
+
 /* Honour the OS "reduce motion" setting: collapse animations/transitions. */
 @media (prefers-reduced-motion: reduce) {
 	*,

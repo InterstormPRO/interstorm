@@ -218,6 +218,19 @@
 		"back": "Назад к деталям встречи",
 		"recording": "Идёт аудиозапись",
 		"leave": "Покинуть встречу",
+		"controls": {
+			"microphone": "Микрофон",
+			"muteMicrophone": "Выключить микрофон",
+			"unmuteMicrophone": "Включить микрофон",
+			"camera": "Камера",
+			"disableCamera": "Выключить камеру",
+			"enableCamera": "Включить камеру",
+			"shareScreen": "Показать экран",
+			"stopScreenShare": "Остановить показ",
+			"selectMicrophone": "Выбрать микрофон",
+			"selectCamera": "Выбрать камеру",
+			"startMedia": "Включить звук"
+		},
 		"mediaError": "Произошла ошибка камеры, микрофона или соединения.",
 		"dismissError": "Закрыть",
 		"connection": {

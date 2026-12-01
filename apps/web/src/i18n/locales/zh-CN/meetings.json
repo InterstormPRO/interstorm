@@ -218,6 +218,19 @@
 		"back": "返回会议详情",
 		"recording": "正在录制音频",
 		"leave": "离开会议",
+		"controls": {
+			"microphone": "麦克风",
+			"muteMicrophone": "关闭麦克风",
+			"unmuteMicrophone": "打开麦克风",
+			"camera": "摄像头",
+			"disableCamera": "关闭摄像头",
+			"enableCamera": "打开摄像头",
+			"shareScreen": "共享屏幕",
+			"stopScreenShare": "停止共享",
+			"selectMicrophone": "选择麦克风",
+			"selectCamera": "选择摄像头",
+			"startMedia": "开始播放音频"
+		},
 		"mediaError": "发生摄像头、麦克风或连接错误。",
 		"dismissError": "关闭",
 		"connection": {

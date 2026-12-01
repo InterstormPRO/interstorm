@@ -99,7 +99,6 @@
 		"retryFailed": "文字起こしを再試行できませんでした。もう一度お試しください。",
 		"downloadFailed": "ダウンロードを準備できませんでした。もう一度お試しください。",
 		"recording": "音声録音",
-		"consentHint": "現在の参加者全員が明示的に同意した後にのみ録音が始まります。",
 		"startRecording": "録音を開始",
 		"stopRecording": "録音を停止",
 		"downloadAudio": "音声をダウンロード",
@@ -233,10 +232,6 @@
 		"unmutePreview": "プレビューのマイクを有効化",
 		"cameraOffPreview": "プレビューのカメラをオフ",
 		"cameraOnPreview": "プレビューのカメラをオン",
-		"consent": "音声録音に同意します",
-		"consentHint": "会議を退出することで同意を撤回できます。録音は主催者が手動で開始します。",
-		"consentRequiredHint": "録音中です。ルームトークンを受け取る前に同意が必要です。",
-		"consentRequired": "録音中に参加するには同意が必要です。",
 		"submit": "参加",
 		"failed": "会議に参加できませんでした。もう一度お試しください。"
 	},

@@ -61,9 +61,6 @@ func (r *meetingRepoStub) UpsertParticipant(_ context.Context, p *meetingdom.Mee
 				existing.DisplayName = p.DisplayName
 				existing.JoinedAt = p.JoinedAt
 				existing.LeftAt = nil
-				if existing.RecordingConsentAt == nil {
-					existing.RecordingConsentAt = p.RecordingConsentAt
-				}
 				return existing, nil
 			}
 		}
@@ -415,35 +412,47 @@ func TestCreateStoresANewMeetingWithoutAProtocolRequest(t *testing.T) {
 	}
 }
 
-func TestJoinDuringRecordingRequiresConsentBeforeToken(t *testing.T) {
+func TestJoinDuringRecordingIsAllowedAndReportsActive(t *testing.T) {
 	projectID, actorID, meetingID := uuid.New(), uuid.New(), uuid.New()
 	repo := &meetingRepoStub{meeting: &meetingdom.Meeting{ID: meetingID, ProjectID: projectID, Status: meetingdom.MeetingLive, RecordingStatus: meetingdom.RecordingRecording}}
 	livekit := &liveKitStub{}
 	members := &memberRepoStub{member: &projectdom.ProjectMember{AccountID: actorID, FullName: "Alice", MemberType: "human"}}
 	svc := testService(repo, livekit, &taskRepoStub{}, members, &artifactsStub{}, &activityStub{})
-	_, err := svc.Join(context.Background(), meetingdom.JoinInput{ProjectID: projectID, MeetingID: meetingID, ActorID: actorID})
-	if !errors.Is(err, meetingdom.ErrConsentRequired) {
-		t.Fatalf("Join error = %v, want ErrConsentRequired", err)
+	// Nobody opts in any more: the join succeeds and the result says the room
+	// is being recorded, which is what the badge in the room is built from.
+	result, err := svc.Join(context.Background(), meetingdom.JoinInput{ProjectID: projectID, MeetingID: meetingID, ActorID: actorID})
+	if err != nil {
+		t.Fatalf("Join during a recording: %v", err)
 	}
-	if livekit.tokens != 0 || repo.upserts != 0 {
-		t.Fatalf("join without consent issued token or persisted participant: tokens=%d upserts=%d", livekit.tokens, repo.upserts)
+	if !result.RecordingActive {
+		t.Fatal("join result must report that a recording is running")
+	}
+	if livekit.tokens == 0 || repo.upserts == 0 {
+		t.Fatalf("join issued no token or persisted no participant: tokens=%d upserts=%d", livekit.tokens, repo.upserts)
 	}
 }
 
-func TestStartRecordingRequiresOrganizerAndConsensus(t *testing.T) {
-	projectID, organizerID, meetingID := uuid.New(), uuid.New(), uuid.New()
+func TestStartRecordingNeedsSomeoneInRoomNotTheOrganizer(t *testing.T) {
+	projectID, organizerID, memberID, meetingID := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	repo := &meetingRepoStub{meeting: &meetingdom.Meeting{ID: meetingID, ProjectID: projectID, CreatedBy: &organizerID, Status: meetingdom.MeetingLive, RecordingStatus: meetingdom.RecordingIdle}}
 	livekit := &liveKitStub{}
 	svc := testService(repo, livekit, &taskRepoStub{}, &memberRepoStub{}, &artifactsStub{}, &activityStub{})
-	if _, err := svc.StartRecording(context.Background(), projectID, meetingID, uuid.New()); !errors.Is(err, meetingdom.ErrNotOrganizer) {
-		t.Fatalf("non-organizer error = %v", err)
-	}
-	repo.participants = []*meetingdom.MeetingParticipant{{ID: uuid.New()}}
-	if _, err := svc.StartRecording(context.Background(), projectID, meetingID, organizerID); !errors.Is(err, meetingdom.ErrConsentMissing) {
-		t.Fatalf("missing-consent error = %v", err)
+	// An empty room only produces silence that is still transcribed and
+	// summarized, so it is refused before the egress starts.
+	if _, err := svc.StartRecording(context.Background(), projectID, meetingID, memberID); !errors.Is(err, meetingdom.ErrNoActiveParticipant) {
+		t.Fatalf("empty-room error = %v, want ErrNoActiveParticipant", err)
 	}
 	if livekit.starts != 0 {
-		t.Fatal("recording started without all participants consenting")
+		t.Fatal("recording started on an empty room")
+	}
+	// The route already checked meetings:write, so a member may record too.
+	repo.participants = []*meetingdom.MeetingParticipant{{ID: uuid.New()}}
+	m, err := svc.StartRecording(context.Background(), projectID, meetingID, memberID)
+	if err != nil {
+		t.Fatalf("StartRecording as a member: %v", err)
+	}
+	if m.RecordingStatus != meetingdom.RecordingStarting || livekit.starts != 1 {
+		t.Fatalf("recording did not start: status=%q starts=%d", m.RecordingStatus, livekit.starts)
 	}
 }
 
@@ -451,7 +460,7 @@ func TestStartRecordingPreservesWebhookTransition(t *testing.T) {
 	projectID, organizerID, meetingID := uuid.New(), uuid.New(), uuid.New()
 	repo := &meetingRepoStub{
 		meeting:      &meetingdom.Meeting{ID: meetingID, ProjectID: projectID, CreatedBy: &organizerID, Status: meetingdom.MeetingLive, RecordingStatus: meetingdom.RecordingIdle},
-		participants: []*meetingdom.MeetingParticipant{{ID: uuid.New(), RecordingConsentAt: &time.Time{}}},
+		participants: []*meetingdom.MeetingParticipant{{ID: uuid.New()}},
 	}
 	livekit := &liveKitStub{onStart: func() {
 		current := *repo.meeting
@@ -478,7 +487,7 @@ func TestStartRecordingUsesUniqueStagingObjectKey(t *testing.T) {
 	projectID, organizerID, meetingID := uuid.New(), uuid.New(), uuid.New()
 	repo := &meetingRepoStub{
 		meeting:      &meetingdom.Meeting{ID: meetingID, ProjectID: projectID, CreatedBy: &organizerID, Status: meetingdom.MeetingLive, RecordingStatus: meetingdom.RecordingIdle},
-		participants: []*meetingdom.MeetingParticipant{{ID: uuid.New(), RecordingConsentAt: &time.Time{}}},
+		participants: []*meetingdom.MeetingParticipant{{ID: uuid.New()}},
 	}
 	livekit := &liveKitStub{}
 	svc := testService(repo, livekit, &taskRepoStub{}, &memberRepoStub{}, &artifactsStub{}, &activityStub{})

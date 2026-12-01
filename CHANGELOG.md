@@ -392,6 +392,19 @@ the released version with its date.
 
 ### Changed
 
+- **A recording starts without asking permission.** Starting one used to be
+  blocked until everyone in the room had opted in, which turned a meeting's
+  first minutes into paperwork. The room already paints a live **recording**
+  badge for everyone inside it, and that badge is now the notice: joining is
+  never blocked, and `POST /meetings/{id}/recording/start` (and `stop`) is
+  allowed for anyone the project lets manage meetings — `meetings:write`, so
+  members as well as the organizer — while ending the meeting stays with the
+  host. The refusal kept is a practical one: an empty room still produces
+  audio, a transcription and a protocol, so it answers
+  `MEETING_NO_PARTICIPANT` (409) instead of spending on silence.
+  `consent` leaves the join payload, `recording_consent_at` leaves the
+  participant, the join form loses its switch, and migration
+  `000120_drop_meeting_recording_consent.sql` drops the column.
 - `install.sh` and `upgrade.sh` end with a **Verifying databases** step that
   checks each database separately: reachable, roles present, `vector`
   installed. Failures name the exact command to run. `upgrade.sh` re-applies

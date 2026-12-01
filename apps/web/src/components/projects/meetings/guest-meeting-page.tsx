@@ -26,13 +26,8 @@ export function GuestMeetingPage({ token }: { token: string }) {
 	> | null>(null);
 	const [joinError, setJoinError] = useState<string | null>(null);
 	const joinMutation = useMutation({
-		mutationFn: ({
-			displayName,
-			consent,
-		}: {
-			displayName: string;
-			consent: boolean;
-		}) => joinGuestMeeting(token, displayName, consent),
+		mutationFn: ({ displayName }: { displayName: string }) =>
+			joinGuestMeeting(token, displayName),
 		onSuccess: setJoinResult,
 		onError: (error) => {
 			// The invitation may have filled up between loading the page and
@@ -184,12 +179,9 @@ export function GuestMeetingPage({ token }: { token: string }) {
 						<MeetingJoinForm
 							guest
 							defaultName={data.guest_name}
-							recordingActive={data.recording_active}
 							pending={joinMutation.isPending}
 							error={joinError}
-							onJoin={(displayName, consent) =>
-								joinMutation.mutate({ displayName, consent })
-							}
+							onJoin={(displayName) => joinMutation.mutate({ displayName })}
 						/>
 					</>
 				)}

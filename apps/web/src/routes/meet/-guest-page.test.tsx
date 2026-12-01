@@ -22,9 +22,9 @@ vi.mock("@/components/projects/meetings/meeting-join-form", () => ({
 				onClick={() =>
 					(
 						props as {
-							onJoin: (name: string, consent: boolean) => void;
+							onJoin: (name: string) => void;
 						}
-					).onJoin("Guest", true)
+					).onJoin("Guest")
 				}
 			>
 				Join as guest
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 
 describe("guest meeting page", () => {
-	it("renders outside the project shell and forwards explicit recording consent", async () => {
+	it("renders outside the project shell and joins a running recording", async () => {
 		mocks.invite.mockResolvedValue({ ...invite, recording_active: true });
 		mocks.join.mockResolvedValue({
 			token: "guest-token",
@@ -78,10 +78,15 @@ describe("guest meeting page", () => {
 		await userEvent.click(
 			await screen.findByRole("button", { name: "Join as guest" }),
 		);
-		expect(mocks.join).toHaveBeenCalledWith("protected-token", "Guest", true);
+		expect(mocks.join).toHaveBeenCalledWith("protected-token", "Guest");
 		expect(await screen.findByText("Guest room")).toBeInTheDocument();
 		expect(mocks.joinForm).toHaveBeenLastCalledWith(
-			expect.objectContaining({ guest: true, recordingActive: true }),
+			expect.objectContaining({ guest: true }),
+		);
+		// The form is handed no recording state, because there is nothing left
+		// to opt into.
+		expect(mocks.joinForm).not.toHaveBeenLastCalledWith(
+			expect.objectContaining({ recordingActive: true }),
 		);
 	});
 

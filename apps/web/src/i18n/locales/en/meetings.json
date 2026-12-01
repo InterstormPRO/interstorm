@@ -106,7 +106,6 @@
 		"retryFailed": "Could not retry transcription. Please try again.",
 		"downloadFailed": "Could not prepare the download. Please try again.",
 		"recording": "Audio recording",
-		"consentHint": "Recording starts only after every current participant explicitly agrees.",
 		"startRecording": "Start recording",
 		"stopRecording": "Stop recording",
 		"downloadAudio": "Download audio",
@@ -233,10 +232,6 @@
 		"unmutePreview": "Unmute preview microphone",
 		"cameraOffPreview": "Turn off preview camera",
 		"cameraOnPreview": "Turn on preview camera",
-		"consent": "I agree to audio recording",
-		"consentHint": "You can withdraw consent by leaving the meeting. Recording is started manually by the organizer.",
-		"consentRequiredHint": "Recording is active. You must agree before you can receive a room token.",
-		"consentRequired": "Your consent is required to join while recording is active.",
 		"submit": "Join",
 		"failed": "Could not join the meeting. Please try again."
 	},

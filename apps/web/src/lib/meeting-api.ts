@@ -89,7 +89,6 @@ export interface MeetingParticipant {
 	role: "host" | "participant" | "guest";
 	joined_at?: string | null;
 	left_at?: string | null;
-	recording_consent_at?: string | null;
 }
 
 export type MeetingInviteKind = "member" | "guest" | "guest_link";
@@ -505,12 +504,10 @@ export async function joinMeeting(
 	projectId: string,
 	meetingId: string,
 	displayName: string,
-	consent: boolean,
 ): Promise<MeetingJoinResult> {
 	return unwrap<MeetingJoinResult>(
 		apiClient.instance.post(`${meetingPath(projectId, meetingId)}/join`, {
 			display_name: displayName,
-			consent,
 		}),
 	);
 }
@@ -518,12 +515,11 @@ export async function joinMeeting(
 export async function joinGuestMeeting(
 	token: string,
 	displayName: string,
-	consent: boolean,
 ): Promise<MeetingJoinResult> {
 	return unwrap<MeetingJoinResult>(
 		apiClient.instance.post(
 			`/meeting-invites/${encodeURIComponent(token)}/join`,
-			{ display_name: displayName, consent },
+			{ display_name: displayName },
 		),
 	);
 }

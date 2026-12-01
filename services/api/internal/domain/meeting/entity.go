@@ -167,14 +167,13 @@ type MeetingParticipant struct {
 	InviteID  *uuid.UUID
 	// GuestSessionID distinguishes several people who joined through one
 	// shared link; it is also the LiveKit identity suffix for them.
-	GuestSessionID     *uuid.UUID
-	DisplayName        string
-	Role               ParticipantRole
-	JoinedAt           *time.Time
-	LeftAt             *time.Time
-	RecordingConsentAt *time.Time
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	GuestSessionID *uuid.UUID
+	DisplayName    string
+	Role           ParticipantRole
+	JoinedAt       *time.Time
+	LeftAt         *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type ProtocolAttachment struct {
@@ -243,7 +242,6 @@ type JoinInput struct {
 	MeetingID   uuid.UUID
 	ActorID     uuid.UUID
 	DisplayName string
-	Consent     bool
 	InviteToken string
 }
 
@@ -263,8 +261,7 @@ var (
 	ErrMeetingNotLive        = errors.New("meeting is not live")
 	ErrMeetingEnded          = errors.New("meeting has ended")
 	ErrNotOrganizer          = errors.New("only the meeting organizer may perform this action")
-	ErrConsentRequired       = errors.New("recording consent is required")
-	ErrConsentMissing        = errors.New("all current participants must consent before recording")
+	ErrNoActiveParticipant   = errors.New("no participant is in the meeting room")
 	ErrInvalidMeeting        = errors.New("invalid meeting")
 	ErrProtocolNotReady      = errors.New("meeting protocol is not ready")
 	ErrSourceTaskInvalid     = errors.New("source task must belong to the meeting project")
@@ -313,7 +310,6 @@ type Repository interface {
 	FindParticipant(ctx context.Context, meetingID uuid.UUID, accountID, inviteID *uuid.UUID) (*MeetingParticipant, error)
 	ListParticipants(ctx context.Context, meetingID uuid.UUID) ([]*MeetingParticipant, error)
 	SetParticipantLeft(ctx context.Context, participantID uuid.UUID, at time.Time) error
-	SetConsent(ctx context.Context, meetingID uuid.UUID, accountID, inviteID *uuid.UUID, at time.Time) error
 	ClaimProcessing(ctx context.Context) (*Meeting, error)
 	ClaimProtocolAttachmentRetry(ctx context.Context) (*Meeting, error)
 	ReclaimStaleProcessing(ctx context.Context, staleBefore time.Time) (int64, error)

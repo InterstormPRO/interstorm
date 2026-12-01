@@ -99,7 +99,6 @@
 		"retryFailed": "전사를 다시 시도하지 못했습니다. 다시 시도하세요.",
 		"downloadFailed": "다운로드를 준비하지 못했습니다. 다시 시도하세요.",
 		"recording": "오디오 녹음",
-		"consentHint": "현재 참가자 모두가 명시적으로 동의한 후에만 녹음이 시작됩니다.",
 		"startRecording": "녹음 시작",
 		"stopRecording": "녹음 중지",
 		"downloadAudio": "오디오 다운로드",
@@ -233,10 +232,6 @@
 		"unmutePreview": "미리보기 마이크 음소거 해제",
 		"cameraOffPreview": "미리보기 카메라 끄기",
 		"cameraOnPreview": "미리보기 카메라 켜기",
-		"consent": "오디오 녹음에 동의합니다",
-		"consentHint": "회의를 나가면 동의를 철회할 수 있습니다. 녹음은 주최자가 수동으로 시작합니다.",
-		"consentRequiredHint": "녹음 중입니다. 회의실 토큰을 받으려면 동의해야 합니다.",
-		"consentRequired": "녹음 중에는 참가하려면 동의가 필요합니다.",
 		"submit": "참가",
 		"failed": "회의에 참가하지 못했습니다. 다시 시도하세요."
 	},

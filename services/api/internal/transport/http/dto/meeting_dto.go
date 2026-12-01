@@ -74,7 +74,6 @@ type UpdateMeetingRequest struct {
 
 type JoinMeetingRequest struct {
 	DisplayName string `json:"display_name"`
-	Consent     bool   `json:"consent"`
 }
 
 type MeetingCapabilitiesResponse struct {
@@ -89,20 +88,19 @@ type MeetingCapabilitiesResponse struct {
 }
 
 type MeetingParticipantResponse struct {
-	ID                 uuid.UUID                  `json:"id"`
-	AccountID          *uuid.UUID                 `json:"account_id,omitempty"`
-	InviteID           *uuid.UUID                 `json:"invite_id,omitempty"`
-	DisplayName        string                     `json:"display_name"`
-	Role               meetingdom.ParticipantRole `json:"role"`
-	JoinedAt           *time.Time                 `json:"joined_at,omitempty"`
-	LeftAt             *time.Time                 `json:"left_at,omitempty"`
-	RecordingConsentAt *time.Time                 `json:"recording_consent_at,omitempty"`
+	ID          uuid.UUID                  `json:"id"`
+	AccountID   *uuid.UUID                 `json:"account_id,omitempty"`
+	InviteID    *uuid.UUID                 `json:"invite_id,omitempty"`
+	DisplayName string                     `json:"display_name"`
+	Role        meetingdom.ParticipantRole `json:"role"`
+	JoinedAt    *time.Time                 `json:"joined_at,omitempty"`
+	LeftAt      *time.Time                 `json:"left_at,omitempty"`
 }
 
 func MeetingParticipantFromEntity(p *meetingdom.MeetingParticipant) MeetingParticipantResponse {
 	return MeetingParticipantResponse{
 		ID: p.ID, AccountID: p.AccountID, InviteID: p.InviteID, DisplayName: p.DisplayName,
-		Role: p.Role, JoinedAt: p.JoinedAt, LeftAt: p.LeftAt, RecordingConsentAt: p.RecordingConsentAt,
+		Role: p.Role, JoinedAt: p.JoinedAt, LeftAt: p.LeftAt,
 	}
 }
 

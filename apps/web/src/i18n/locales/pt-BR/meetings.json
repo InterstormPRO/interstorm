@@ -99,7 +99,6 @@
 		"retryFailed": "Não foi possível tentar a transcrição novamente. Tente novamente.",
 		"downloadFailed": "Não foi possível preparar o download. Tente novamente.",
 		"recording": "Gravação de áudio",
-		"consentHint": "A gravação só começa depois que todos os participantes atuais concordam explicitamente.",
 		"startRecording": "Iniciar gravação",
 		"stopRecording": "Parar gravação",
 		"downloadAudio": "Baixar áudio",
@@ -233,10 +232,6 @@
 		"unmutePreview": "Ativar microfone da pré-visualização",
 		"cameraOffPreview": "Desligar câmera da pré-visualização",
 		"cameraOnPreview": "Ligar câmera da pré-visualização",
-		"consent": "Concordo com a gravação de áudio",
-		"consentHint": "Você pode retirar o consentimento saindo da reunião. O organizador inicia a gravação manualmente.",
-		"consentRequiredHint": "Uma gravação está ativa. Você deve concordar antes de receber o token da sala.",
-		"consentRequired": "Seu consentimento é necessário para entrar durante a gravação.",
 		"submit": "Entrar",
 		"failed": "Não foi possível entrar na reunião. Tente novamente."
 	},

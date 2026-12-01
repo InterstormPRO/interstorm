@@ -118,7 +118,7 @@ const (
 	CodeMeetingNotLive           Code = "MEETING_NOT_LIVE"
 	CodeMeetingEnded             Code = "MEETING_ENDED"
 	CodeMeetingOrganizerRequired Code = "MEETING_ORGANIZER_REQUIRED"
-	CodeMeetingConsentRequired   Code = "MEETING_CONSENT_REQUIRED"
+	CodeMeetingNoParticipant     Code = "MEETING_NO_PARTICIPANT"
 	CodeMeetingInvalid           Code = "MEETING_INVALID"
 	CodeMeetingProtocolNotReady  Code = "MEETING_PROTOCOL_NOT_READY"
 	// CodeMeetingProtocolBusy means a generation for the same meeting is

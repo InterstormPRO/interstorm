@@ -243,8 +243,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusGone, apierr.CodeMeetingEnded
 	case errors.Is(err, meetingdom.ErrNotOrganizer):
 		return http.StatusForbidden, apierr.CodeMeetingOrganizerRequired
-	case errors.Is(err, meetingdom.ErrConsentRequired), errors.Is(err, meetingdom.ErrConsentMissing):
-		return http.StatusForbidden, apierr.CodeMeetingConsentRequired
+	case errors.Is(err, meetingdom.ErrNoActiveParticipant):
+		return http.StatusConflict, apierr.CodeMeetingNoParticipant
 	case errors.Is(err, meetingdom.ErrProtocolNotReady):
 		return http.StatusConflict, apierr.CodeMeetingProtocolNotReady
 	case errors.Is(err, meetingdom.ErrProtocolBusy):
@@ -1200,13 +1200,14 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeMeetingNotFound, apierr.CodeMeetingInviteNotFound, apierr.CodeMeetingInviteInvalid:
 		return http.StatusNotFound
 	case apierr.CodeMeetingNotLive, apierr.CodeMeetingProtocolNotReady, apierr.CodeMeetingRecordingNotActive, apierr.CodeMeetingInviteExhausted,
-		apierr.CodeMeetingProtocolBusy, apierr.CodeMeetingProtocolTemplateNameTaken, apierr.CodeMeetingProviderNotConfigured:
+		apierr.CodeMeetingProtocolBusy, apierr.CodeMeetingProtocolTemplateNameTaken, apierr.CodeMeetingProviderNotConfigured,
+		apierr.CodeMeetingNoParticipant:
 		return http.StatusConflict
 	case apierr.CodeMeetingProtocolTemplateNotFound:
 		return http.StatusNotFound
 	case apierr.CodeMeetingEnded:
 		return http.StatusGone
-	case apierr.CodeMeetingOrganizerRequired, apierr.CodeMeetingConsentRequired:
+	case apierr.CodeMeetingOrganizerRequired:
 		return http.StatusForbidden
 	case apierr.CodeMeetingInvalid, apierr.CodeMeetingSourceTaskInvalid:
 		return http.StatusBadRequest

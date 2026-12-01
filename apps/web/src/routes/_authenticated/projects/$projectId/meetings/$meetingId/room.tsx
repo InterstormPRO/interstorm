@@ -15,6 +15,7 @@ import {
 	startRecording,
 	stopRecording,
 	useMeeting,
+	useMeetingCapabilities,
 } from "@/lib/meeting-api";
 import { notifyError } from "@/lib/notify";
 
@@ -28,6 +29,7 @@ function MeetingRoomPage() {
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const meeting = useMeeting(projectId, meetingId);
+	const capabilities = useMeetingCapabilities(projectId);
 	const currentUser = useQuery(currentUserQueryOptions);
 	const [joinResult, setJoinResult] = useState<Awaited<
 		ReturnType<typeof joinMeeting>
@@ -35,18 +37,16 @@ function MeetingRoomPage() {
 	const [joinError, setJoinError] = useState<string | null>(null);
 	const isHost =
 		!!currentUser.data?.id && meeting.data?.created_by === currentUser.data.id;
+	// Recording is a room decision, not an owner decision: whoever the project
+	// lets manage meetings may turn it on and off. Ending stays with the host.
+	const canRecord = capabilities.data?.can_write === true;
 	const recordingActive =
 		meeting.data?.recording_status === "recording" ||
 		meeting.data?.recording_status === "starting";
 
 	const joinMutation = useMutation({
-		mutationFn: ({
-			displayName,
-			consent,
-		}: {
-			displayName: string;
-			consent: boolean;
-		}) => joinMeeting(projectId, meetingId, displayName, consent),
+		mutationFn: ({ displayName }: { displayName: string }) =>
+			joinMeeting(projectId, meetingId, displayName),
 		onSuccess: setJoinResult,
 		onError: (error) => {
 			setJoinError(error instanceof Error ? error.message : t("join.failed"));
@@ -110,37 +110,40 @@ function MeetingRoomPage() {
 					<p className="text-xs text-zinc-400">{t("room.title")}</p>
 				</div>
 				<div className="ml-auto flex gap-2">
-					{isHost &&
-						joinResult &&
+					{joinResult &&
 						(meeting.data.status === "live" ||
 							meeting.data.status === "scheduled") && (
 							<>
-								<Button
-									size="sm"
-									variant="secondary"
-									disabled={recordingMutation.isPending}
-									onClick={() => recordingMutation.mutate()}
-								>
-									{recordingActive ? (
-										<Square className="size-3.5" />
-									) : (
-										<Mic className="size-3.5" />
-									)}
-									{t(
-										recordingActive
-											? "detail.stopRecording"
-											: "detail.startRecording",
-									)}
-								</Button>
-								<Button
-									size="sm"
-									variant="destructive"
-									disabled={endMutation.isPending}
-									onClick={() => endMutation.mutate()}
-								>
-									<PhoneOff className="size-3.5" />
-									{t("detail.end")}
-								</Button>
+								{canRecord && (
+									<Button
+										size="sm"
+										variant="secondary"
+										disabled={recordingMutation.isPending}
+										onClick={() => recordingMutation.mutate()}
+									>
+										{recordingActive ? (
+											<Square className="size-3.5" />
+										) : (
+											<Mic className="size-3.5" />
+										)}
+										{t(
+											recordingActive
+												? "detail.stopRecording"
+												: "detail.startRecording",
+										)}
+									</Button>
+								)}
+								{isHost && (
+									<Button
+										size="sm"
+										variant="destructive"
+										disabled={endMutation.isPending}
+										onClick={() => endMutation.mutate()}
+									>
+										<PhoneOff className="size-3.5" />
+										{t("detail.end")}
+									</Button>
+								)}
 							</>
 						)}
 				</div>
@@ -155,12 +158,9 @@ function MeetingRoomPage() {
 				) : (
 					<div className="h-full overflow-y-auto bg-background p-6">
 						<MeetingJoinForm
-							recordingActive={recordingActive}
 							pending={joinMutation.isPending}
 							error={joinError}
-							onJoin={(displayName, consent) =>
-								joinMutation.mutate({ displayName, consent })
-							}
+							onJoin={(displayName) => joinMutation.mutate({ displayName })}
 						/>
 					</div>
 				)}

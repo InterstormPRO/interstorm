@@ -984,8 +984,8 @@ func New(deps Deps) http.Handler {
 				}
 
 				// Meetings use project-wide read access. Management actions use the
-				// dedicated meetings:write action; the service additionally restricts
-				// recording, ending and deletion to the meeting organizer.
+				// dedicated meetings:write action, so any member the project grants it
+				// may start a recording; ending and deleting stay with the organizer.
 				if deps.Meeting != nil {
 					r.Route("/meetings", func(r chi.Router) {
 						r.With(require.Project(iam.ActionProjectsRead)).Get("/capabilities", deps.Meeting.Capabilities)

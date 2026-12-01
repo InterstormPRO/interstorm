@@ -99,7 +99,6 @@
 		"retryFailed": "No se pudo reintentar la transcripción. Inténtalo de nuevo.",
 		"downloadFailed": "No se pudo preparar la descarga. Inténtalo de nuevo.",
 		"recording": "Grabación de audio",
-		"consentHint": "La grabación solo comienza después de que todos los participantes actuales den su consentimiento explícito.",
 		"startRecording": "Iniciar grabación",
 		"stopRecording": "Detener grabación",
 		"downloadAudio": "Descargar audio",
@@ -233,10 +232,6 @@
 		"unmutePreview": "Activar micrófono de la vista previa",
 		"cameraOffPreview": "Apagar cámara de la vista previa",
 		"cameraOnPreview": "Encender cámara de la vista previa",
-		"consent": "Acepto la grabación de audio",
-		"consentHint": "Puedes retirar el consentimiento saliendo de la reunión. El organizador inicia la grabación manualmente.",
-		"consentRequiredHint": "La grabación está activa. Debes aceptar antes de recibir el token de la sala.",
-		"consentRequired": "Tu consentimiento es necesario para unirte durante la grabación.",
 		"submit": "Unirse",
 		"failed": "No se pudo unir a la reunión. Inténtalo de nuevo."
 	},

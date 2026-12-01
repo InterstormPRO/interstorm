@@ -39,7 +39,7 @@ test.use({
 });
 
 test.describe("project meetings", () => {
-	test("records consented audio and produces an idempotent task protocol", async ({
+	test("records audio the room is told about and produces an idempotent task protocol", async ({
 		page,
 		request,
 		browser,
@@ -63,7 +63,7 @@ test.describe("project meetings", () => {
 			{
 				data: {
 					title: `Runtime meeting ${run}`,
-					description: "Consent, Egress, STT and protocol verification",
+					description: "Egress, STT and protocol verification",
 					source_task_id: sourceTaskId,
 					duration_minutes: 30,
 				},
@@ -86,9 +86,8 @@ test.describe("project meetings", () => {
 		await page.getByLabel("Display name").fill(`Host ${run}`);
 		await page.getByRole("button", { name: "Enable preview" }).click();
 		await expect(page.getByLabel("Turn off preview camera")).toBeVisible();
-		await page
-			.getByRole("switch", { name: "I agree to audio recording" })
-			.check();
+		// No opt-in stands between a participant and the room: the recording
+		// notice lives in the room itself.
 		await page.getByRole("button", { name: "Join", exact: true }).click();
 		await expect(
 			page.getByRole("button", { name: "Leave meeting" }),
@@ -144,12 +143,14 @@ test.describe("project meetings", () => {
 			expect([401, 403]).toContain(response.status());
 		}
 		await guestPage.getByLabel("Display name").fill(`Guest ${run}`);
-		await guestPage
-			.getByRole("switch", { name: "I agree to audio recording" })
-			.check();
 		await guestPage.getByRole("button", { name: "Join", exact: true }).click();
 		await expect(
 			guestPage.getByRole("button", { name: "Leave meeting" }),
+		).toBeVisible();
+		// The guest walks into a running recording without being asked first,
+		// and the badge is what tells them.
+		await expect(
+			guestPage.getByText("Audio recording in progress").first(),
 		).toBeVisible();
 		await expect
 			.poll(

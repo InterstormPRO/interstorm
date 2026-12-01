@@ -1,37 +1,26 @@
-import {
-	Camera,
-	CameraOff,
-	Mic,
-	MicOff,
-	ShieldCheck,
-	Video,
-} from "lucide-react";
+import { Camera, CameraOff, Mic, MicOff, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { Switch } from "@/components/ui/switch";
 
 export function MeetingJoinForm({
-	recordingActive,
 	guest,
 	defaultName,
 	pending,
 	error,
 	onJoin,
 }: {
-	recordingActive: boolean;
 	guest?: boolean;
 	defaultName?: string;
 	pending: boolean;
 	error?: string | null;
-	onJoin: (displayName: string, consent: boolean) => void;
+	onJoin: (displayName: string) => void;
 }) {
 	const { t } = useTranslation("meetings");
 	const [displayName, setDisplayName] = useState(defaultName ?? "");
-	const [consent, setConsent] = useState(false);
 	const [preview, setPreview] = useState<MediaStream | null>(null);
 	const [previewPending, setPreviewPending] = useState(false);
 	const [previewError, setPreviewError] = useState<string | null>(null);
@@ -104,7 +93,7 @@ export function MeetingJoinForm({
 			onSubmit={(event) => {
 				event.preventDefault();
 				stopPreview();
-				onJoin(displayName.trim(), consent);
+				onJoin(displayName.trim());
 			}}
 		>
 			<div className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
@@ -192,34 +181,8 @@ export function MeetingJoinForm({
 				<p className="text-xs text-destructive">{previewError}</p>
 			)}
 
-			<div className="flex items-start justify-between gap-4 rounded-xl bg-muted/40 p-4">
-				<div className="flex gap-2.5">
-					<ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
-					<div>
-						<p className="text-sm font-medium">{t("join.consent")}</p>
-						<p className="mt-0.5 text-xs text-muted-foreground">
-							{recordingActive
-								? t("join.consentRequiredHint")
-								: t("join.consentHint")}
-						</p>
-					</div>
-				</div>
-				<Switch
-					checked={consent}
-					onCheckedChange={setConsent}
-					aria-label={t("join.consent")}
-				/>
-			</div>
-			{recordingActive && !consent ? (
-				<p className="text-xs text-destructive">{t("join.consentRequired")}</p>
-			) : null}
 			{error ? <p className="text-sm text-destructive">{error}</p> : null}
-			<Button
-				type="submit"
-				disabled={
-					pending || !displayName.trim() || (recordingActive && !consent)
-				}
-			>
+			<Button type="submit" disabled={pending || !displayName.trim()}>
 				{pending ? (
 					<Spinner className="size-4" />
 				) : (

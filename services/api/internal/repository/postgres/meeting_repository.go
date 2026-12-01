@@ -72,18 +72,17 @@ type meetingInviteRecord struct {
 }
 
 type meetingParticipantRecord struct {
-	ID                 string     `db:"id"`
-	MeetingID          string     `db:"meeting_id"`
-	AccountID          *string    `db:"account_id"`
-	InviteID           *string    `db:"invite_id"`
-	GuestSessionID     *string    `db:"guest_session_id"`
-	DisplayName        string     `db:"display_name"`
-	Role               string     `db:"role"`
-	JoinedAt           *time.Time `db:"joined_at"`
-	LeftAt             *time.Time `db:"left_at"`
-	RecordingConsentAt *time.Time `db:"recording_consent_at"`
-	CreatedAt          time.Time  `db:"created_at"`
-	UpdatedAt          time.Time  `db:"updated_at"`
+	ID             string     `db:"id"`
+	MeetingID      string     `db:"meeting_id"`
+	AccountID      *string    `db:"account_id"`
+	InviteID       *string    `db:"invite_id"`
+	GuestSessionID *string    `db:"guest_session_id"`
+	DisplayName    string     `db:"display_name"`
+	Role           string     `db:"role"`
+	JoinedAt       *time.Time `db:"joined_at"`
+	LeftAt         *time.Time `db:"left_at"`
+	CreatedAt      time.Time  `db:"created_at"`
+	UpdatedAt      time.Time  `db:"updated_at"`
 }
 
 type protocolAttachmentRecord struct {
@@ -355,10 +354,10 @@ func (r *MeetingRepository) ReserveInviteSeat(ctx context.Context, inviteID uuid
 	p.UpdatedAt = p.CreatedAt
 	var row meetingParticipantRecord
 	if err := tx.GetContext(ctx, &row, `INSERT INTO meeting_participants
-		(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, recording_consent_at, created_at, updated_at)
-		VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,NULL,$8,$9,$9)
+		(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, created_at, updated_at)
+		VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,NULL,$8,$8)
 		RETURNING `+participantColumns, p.ID.String(), p.MeetingID.String(), inviteID.String(), uuidPtrToStringPtr(p.GuestSessionID),
-		p.DisplayName, string(p.Role), p.JoinedAt, p.RecordingConsentAt, p.CreatedAt); err != nil {
+		p.DisplayName, string(p.Role), p.JoinedAt, p.CreatedAt); err != nil {
 		return nil, fmt.Errorf("meeting repo: reserve invite seat: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE meeting_invites SET used_count = used_count + 1 WHERE id=$1`, inviteID.String()); err != nil {
@@ -397,38 +396,38 @@ func (r *MeetingRepository) CountActiveInviteParticipants(ctx context.Context, i
 	return active, nil
 }
 
-const participantColumns = `id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, recording_consent_at, created_at, updated_at`
+const participantColumns = `id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, created_at, updated_at`
 
 func (r *MeetingRepository) UpsertParticipant(ctx context.Context, p *meetingdom.MeetingParticipant) (*meetingdom.MeetingParticipant, error) {
 	var row meetingParticipantRecord
 	var err error
 	if p.AccountID != nil {
 		err = r.db.GetContext(ctx, &row, `INSERT INTO meeting_participants
-			(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, recording_consent_at, created_at, updated_at)
-			VALUES ($1,$2,$3,NULL,NULL,$4,$5,$6,NULL,$7,$8,$8)
+			(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, created_at, updated_at)
+			VALUES ($1,$2,$3,NULL,NULL,$4,$5,$6,NULL,$7,$7)
 			ON CONFLICT (meeting_id, account_id) WHERE account_id IS NOT NULL DO UPDATE SET
 			display_name=EXCLUDED.display_name, joined_at=COALESCE(meeting_participants.joined_at, EXCLUDED.joined_at),
-			left_at=NULL, recording_consent_at=COALESCE(meeting_participants.recording_consent_at, EXCLUDED.recording_consent_at), updated_at=NOW()
+			left_at=NULL, updated_at=NOW()
 			RETURNING `+participantColumns, p.ID.String(), p.MeetingID.String(), p.AccountID.String(),
-			p.DisplayName, string(p.Role), p.JoinedAt, p.RecordingConsentAt, p.CreatedAt)
+			p.DisplayName, string(p.Role), p.JoinedAt, p.CreatedAt)
 	} else if p.InviteID != nil && p.GuestSessionID != nil {
 		err = r.db.GetContext(ctx, &row, `INSERT INTO meeting_participants
-			(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, recording_consent_at, created_at, updated_at)
-			VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,NULL,$8,$9,$9)
+			(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, created_at, updated_at)
+			VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,NULL,$8,$8)
 			ON CONFLICT (meeting_id, guest_session_id) WHERE guest_session_id IS NOT NULL DO UPDATE SET
 			display_name=EXCLUDED.display_name, joined_at=COALESCE(meeting_participants.joined_at, EXCLUDED.joined_at),
-			left_at=NULL, recording_consent_at=COALESCE(meeting_participants.recording_consent_at, EXCLUDED.recording_consent_at), updated_at=NOW()
+			left_at=NULL, updated_at=NOW()
 			RETURNING `+participantColumns, p.ID.String(), p.MeetingID.String(), p.InviteID.String(), p.GuestSessionID.String(),
-			p.DisplayName, string(p.Role), p.JoinedAt, p.RecordingConsentAt, p.CreatedAt)
+			p.DisplayName, string(p.Role), p.JoinedAt, p.CreatedAt)
 	} else if p.InviteID != nil {
 		err = r.db.GetContext(ctx, &row, `INSERT INTO meeting_participants
-			(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, recording_consent_at, created_at, updated_at)
-			VALUES ($1,$2,NULL,$3,NULL,$4,$5,$6,NULL,$7,$8,$8)
+			(id, meeting_id, account_id, invite_id, guest_session_id, display_name, role, joined_at, left_at, created_at, updated_at)
+			VALUES ($1,$2,NULL,$3,NULL,$4,$5,$6,NULL,$7,$7)
 			ON CONFLICT (meeting_id, invite_id) WHERE invite_id IS NOT NULL AND guest_session_id IS NULL DO UPDATE SET
 			display_name=EXCLUDED.display_name, joined_at=COALESCE(meeting_participants.joined_at, EXCLUDED.joined_at),
-			left_at=NULL, recording_consent_at=COALESCE(meeting_participants.recording_consent_at, EXCLUDED.recording_consent_at), updated_at=NOW()
+			left_at=NULL, updated_at=NOW()
 			RETURNING `+participantColumns, p.ID.String(), p.MeetingID.String(), p.InviteID.String(),
-			p.DisplayName, string(p.Role), p.JoinedAt, p.RecordingConsentAt, p.CreatedAt)
+			p.DisplayName, string(p.Role), p.JoinedAt, p.CreatedAt)
 	} else {
 		return nil, meetingdom.ErrInvalidMeeting
 	}
@@ -471,18 +470,6 @@ func (r *MeetingRepository) ListParticipants(ctx context.Context, meetingID uuid
 
 func (r *MeetingRepository) SetParticipantLeft(ctx context.Context, participantID uuid.UUID, at time.Time) error {
 	_, err := r.db.ExecContext(ctx, `UPDATE meeting_participants SET left_at=$2, updated_at=NOW() WHERE id=$1`, participantID.String(), at)
-	return err
-}
-
-func (r *MeetingRepository) SetConsent(ctx context.Context, meetingID uuid.UUID, accountID, inviteID *uuid.UUID, at time.Time) error {
-	var err error
-	if accountID != nil {
-		_, err = r.db.ExecContext(ctx, `UPDATE meeting_participants SET recording_consent_at=COALESCE(recording_consent_at,$3), updated_at=NOW() WHERE meeting_id=$1 AND account_id=$2`, meetingID.String(), accountID.String(), at)
-	} else if inviteID != nil {
-		_, err = r.db.ExecContext(ctx, `UPDATE meeting_participants SET recording_consent_at=COALESCE(recording_consent_at,$3), updated_at=NOW() WHERE meeting_id=$1 AND invite_id=$2`, meetingID.String(), inviteID.String(), at)
-	} else {
-		return meetingdom.ErrInvalidMeeting
-	}
 	return err
 }
 
@@ -809,7 +796,7 @@ func participantFromRecord(r *meetingParticipantRecord) *meetingdom.MeetingParti
 		AccountID: stringPtrToUUIDPtr(r.AccountID), InviteID: stringPtrToUUIDPtr(r.InviteID),
 		GuestSessionID: stringPtrToUUIDPtr(r.GuestSessionID), DisplayName: r.DisplayName,
 		Role: meetingdom.ParticipantRole(r.Role), JoinedAt: r.JoinedAt, LeftAt: r.LeftAt,
-		RecordingConsentAt: r.RecordingConsentAt, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func protocolAttachmentFromRecord(r *protocolAttachmentRecord) *meetingdom.ProtocolAttachment {

@@ -99,7 +99,6 @@
 		"retryFailed": "Không thể thử phiên dịch lại. Vui lòng thử lại.",
 		"downloadFailed": "Không thể chuẩn bị tải xuống. Vui lòng thử lại.",
 		"recording": "Bản ghi âm thanh",
-		"consentHint": "Việc ghi âm chỉ bắt đầu sau khi mọi người tham dự hiện tại đồng ý rõ ràng.",
 		"startRecording": "Bắt đầu ghi âm",
 		"stopRecording": "Dừng ghi âm",
 		"downloadAudio": "Tải âm thanh",
@@ -233,10 +232,6 @@
 		"unmutePreview": "Bật micro xem trước",
 		"cameraOffPreview": "Tắt camera xem trước",
 		"cameraOnPreview": "Bật camera xem trước",
-		"consent": "Tôi đồng ý với việc ghi âm",
-		"consentHint": "Bạn có thể rút lại sự đồng ý bằng cách rời cuộc họp. Người tổ chức bắt đầu ghi âm thủ công.",
-		"consentRequiredHint": "Đang ghi âm. Bạn phải đồng ý trước khi nhận mã thông báo phòng.",
-		"consentRequired": "Bạn cần đồng ý để tham gia khi đang ghi âm.",
 		"submit": "Tham gia",
 		"failed": "Không thể tham gia cuộc họp. Vui lòng thử lại."
 	},

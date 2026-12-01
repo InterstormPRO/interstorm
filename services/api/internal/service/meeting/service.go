@@ -330,7 +330,7 @@ func (s *Service) Join(ctx context.Context, in meetingdom.JoinInput) (*meetingdo
 	return s.joinRoom(ctx, m, &meetingdom.MeetingParticipant{
 		ID: uuid.New(), MeetingID: m.ID, AccountID: &accountID,
 		Role: meetingdom.ParticipantRole(memberRole(m, in.ActorID)),
-	}, displayName, in.Consent)
+	}, displayName)
 }
 
 func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meetingdom.JoinResult, error) {
@@ -364,7 +364,7 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.joinRoom(ctx, m, seat, name, in.Consent)
+		result, err := s.joinRoom(ctx, m, seat, name)
 		if err != nil {
 			// The seat is only worth keeping if the guest actually joined.
 			_ = s.repo.CancelSeatReservation(ctx, invite.ID, seat.ID)
@@ -381,7 +381,7 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 	result, err := s.joinRoom(ctx, m, &meetingdom.MeetingParticipant{
 		ID: uuid.New(), MeetingID: m.ID, InviteID: &invite.ID, DisplayName: name,
 		Role: meetingdom.ParticipantGuest, JoinedAt: timePtr(time.Now()),
-	}, name, in.Consent)
+	}, name)
 	if err != nil {
 		return nil, err
 	}
@@ -397,12 +397,11 @@ func (s *Service) joinGuest(ctx context.Context, in meetingdom.JoinInput) (*meet
 
 // joinRoom issues the LiveKit token for an already-reserved participant. A
 // participant whose row is nil (project members) is upserted here; a guest
-// seat was inserted by ReserveInviteSeat before the token is minted.
-func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, participant *meetingdom.MeetingParticipant, displayName string, consent bool) (*meetingdom.JoinResult, error) {
+// seat was inserted by ReserveInviteSeat before the token is minted. Joining a
+// meeting whose recording is already running is allowed: the room shows the
+// recording badge, and that is the notice.
+func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, participant *meetingdom.MeetingParticipant, displayName string) (*meetingdom.JoinResult, error) {
 	recording := m.RecordingStatus == meetingdom.RecordingStarting || m.RecordingStatus == meetingdom.RecordingRecording
-	if recording && !consent {
-		return nil, meetingdom.ErrConsentRequired
-	}
 	now := time.Now()
 	identity := "guest-" + participant.ID.String()
 	if participant.AccountID != nil {
@@ -421,15 +420,8 @@ func (s *Service) joinRoom(ctx context.Context, m *meetingdom.Meeting, participa
 	if err != nil {
 		return nil, err
 	}
-	var consentAt *time.Time
-	if consent {
-		consentAt = &now
-	}
 	participant.DisplayName = displayName
 	participant.JoinedAt = &now
-	if participant.RecordingConsentAt == nil {
-		participant.RecordingConsentAt = consentAt
-	}
 	if participant.CreatedAt.IsZero() {
 		participant.CreatedAt = now
 	}
@@ -487,15 +479,15 @@ func (s *Service) endMeeting(ctx context.Context, m *meetingdom.Meeting, actorID
 	return errors.Join(stopErr, roomErr)
 }
 
+// StartRecording opens an audio egress for the room. Anyone the project lets
+// manage meetings may start it — the route already requires meetings:write —
+// so recording is not the organizer's private decision.
 func (s *Service) StartRecording(ctx context.Context, projectID, meetingID, actorID uuid.UUID) (*meetingdom.Meeting, error) {
 	if err := s.enabled(); err != nil {
 		return nil, err
 	}
 	m, err := s.repo.FindByID(ctx, projectID, meetingID)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.requireOrganizer(m, actorID); err != nil {
 		return nil, err
 	}
 	if m.Status != meetingdom.MeetingLive {
@@ -508,17 +500,17 @@ func (s *Service) StartRecording(ctx context.Context, projectID, meetingID, acto
 	if err != nil {
 		return nil, err
 	}
-	active := 0
+	// An empty room still produces audio, a transcription and a protocol, so
+	// it is refused before the spend rather than after it.
+	inRoom := false
 	for _, p := range participants {
 		if p.LeftAt == nil {
-			active++
-			if p.RecordingConsentAt == nil {
-				return nil, meetingdom.ErrConsentMissing
-			}
+			inRoom = true
+			break
 		}
 	}
-	if active == 0 {
-		return nil, meetingdom.ErrConsentMissing
+	if !inRoom {
+		return nil, meetingdom.ErrNoActiveParticipant
 	}
 	now := time.Now()
 	m.RecordingStatus = meetingdom.RecordingStarting
@@ -566,9 +558,6 @@ func (s *Service) StopRecording(ctx context.Context, projectID, meetingID, actor
 	}
 	m, err := s.repo.FindByID(ctx, projectID, meetingID)
 	if err != nil {
-		return nil, err
-	}
-	if err := s.requireOrganizer(m, actorID); err != nil {
 		return nil, err
 	}
 	if m.EgressID == nil || (m.RecordingStatus != meetingdom.RecordingStarting && m.RecordingStatus != meetingdom.RecordingRecording) {

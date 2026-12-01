@@ -359,7 +359,9 @@ export const ApiErrorCode = {
 	MeetingEnded: "MEETING_ENDED",
 	MeetingNotLive: "MEETING_NOT_LIVE",
 	MeetingOrganizerRequired: "MEETING_ORGANIZER_REQUIRED",
-	MeetingConsentRequired: "MEETING_CONSENT_REQUIRED",
+	// Starting a recording while nobody is in the room would capture silence
+	// that still gets transcribed and summarized.
+	MeetingNoParticipant: "MEETING_NO_PARTICIPANT",
 	MeetingInviteNotFound: "MEETING_INVITE_NOT_FOUND",
 	MeetingInviteInvalid: "MEETING_INVITE_INVALID",
 	// Every simultaneous-connection seat of a shared guest link is taken; a

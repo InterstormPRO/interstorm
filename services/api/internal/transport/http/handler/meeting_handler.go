@@ -267,7 +267,7 @@ func (h *MeetingHandler) Join(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := h.svc.Join(r.Context(), meetingdom.JoinInput{
-		ProjectID: projectID, MeetingID: meetingID, ActorID: actorID, DisplayName: req.DisplayName, Consent: req.Consent,
+		ProjectID: projectID, MeetingID: meetingID, ActorID: actorID, DisplayName: req.DisplayName,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -586,7 +586,7 @@ func (h *MeetingHandler) JoinGuest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	result, err := h.svc.Join(r.Context(), meetingdom.JoinInput{
-		DisplayName: req.DisplayName, Consent: req.Consent, InviteToken: chi.URLParam(r, "token"),
+		DisplayName: req.DisplayName, InviteToken: chi.URLParam(r, "token"),
 	})
 	if err != nil {
 		presenter.Error(w, r, err)

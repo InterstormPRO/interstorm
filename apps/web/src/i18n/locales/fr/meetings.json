@@ -99,7 +99,6 @@
 		"retryFailed": "Impossible de relancer la transcription. Veuillez réessayer.",
 		"downloadFailed": "Impossible de préparer le téléchargement. Veuillez réessayer.",
 		"recording": "Enregistrement audio",
-		"consentHint": "L'enregistrement démarre uniquement après le consentement explicite de tous les participants actuels.",
 		"startRecording": "Démarrer l'enregistrement",
 		"stopRecording": "Arrêter l'enregistrement",
 		"downloadAudio": "Télécharger l'audio",
@@ -233,10 +232,6 @@
 		"unmutePreview": "Activer le microphone de l'aperçu",
 		"cameraOffPreview": "Désactiver la caméra de l'aperçu",
 		"cameraOnPreview": "Activer la caméra de l'aperçu",
-		"consent": "J'accepte l'enregistrement audio",
-		"consentHint": "Vous pouvez retirer votre consentement en quittant la réunion. L'organisateur démarre l'enregistrement manuellement.",
-		"consentRequiredHint": "Un enregistrement est en cours. Vous devez accepter avant de recevoir le jeton de la salle.",
-		"consentRequired": "Votre consentement est requis pour rejoindre pendant l'enregistrement.",
 		"submit": "Rejoindre",
 		"failed": "Impossible de rejoindre la réunion. Veuillez réessayer."
 	},

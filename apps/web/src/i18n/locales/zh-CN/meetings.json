@@ -99,7 +99,6 @@
 		"retryFailed": "无法重试转录，请重试。",
 		"downloadFailed": "无法准备下载，请重试。",
 		"recording": "音频录制",
-		"consentHint": "只有当前所有参与者明确同意后，录制才会开始。",
 		"startRecording": "开始录制",
 		"stopRecording": "停止录制",
 		"downloadAudio": "下载音频",
@@ -233,10 +232,6 @@
 		"unmutePreview": "取消静音预览麦克风",
 		"cameraOffPreview": "关闭预览摄像头",
 		"cameraOnPreview": "打开预览摄像头",
-		"consent": "我同意音频录制",
-		"consentHint": "您可以通过离开会议撤回同意。录制由主持人手动开始。",
-		"consentRequiredHint": "正在录制。您必须先同意才能获得会议室令牌。",
-		"consentRequired": "录制期间加入需要您的同意。",
 		"submit": "加入",
 		"failed": "无法加入会议，请重试。"
 	},

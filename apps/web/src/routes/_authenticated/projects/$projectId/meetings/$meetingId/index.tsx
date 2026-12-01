@@ -435,11 +435,8 @@ function MeetingDetailPage() {
 						<div className="mt-3">
 							<RecordingStatusBadge status={meeting.recording_status} />
 						</div>
-						<p className="mt-3 text-xs text-muted-foreground">
-							{t("detail.consentHint")}
-						</p>
 						<div className="mt-4 flex flex-wrap gap-2">
-							{isHost && meeting.status === "live" && (
+							{canWrite && meeting.status === "live" && (
 								<Button
 									size="sm"
 									variant={recordingActive ? "destructive" : "default"}

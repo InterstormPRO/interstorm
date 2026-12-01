@@ -381,6 +381,34 @@ the released version with its date.
   start, prints `ps -a` and exits non-zero instead of announcing a successful
   upgrade; it now validates `LIVEKIT_API_KEY` as alphanumeric before starting,
   the same rule `install.sh` already enforced.
+- **A meeting opened its window and never connected.** `LIVEKIT_PUBLIC_URL` was
+  derived from `PUBLIC_URL` by substituting its scheme and appending `/livekit`,
+  so an install whose public URL was still `localhost` — one set up before its
+  domain existed, or a `PUBLIC_URL` left at its default — wrote
+  `ws://localhost/livekit`. That value passes every check the API makes (it only
+  requires the four LiveKit keys to be non-empty), LiveKit still creates the
+  room over the compose network, and the browser is handed a URL it can never
+  reach: Chrome refuses a `ws://localhost` connection from a public origin as
+  the `loopback` address space, so no signalling runs, the room stays empty,
+  and both scripts reported success. `install.sh` now detects a loopback host in
+  `LIVEKIT_PUBLIC_URL` and replaces it with the value derived from the site's
+  own `PUBLIC_URL` (only when the site itself is not loopback, so localhost
+  installs keep working), warning loudly; `upgrade.sh` repairs an existing
+  `.env` the same way, falling back to `wss://<SITE_ADDRESS>/livekit` when
+  `PUBLIC_URL` is still `localhost` — the address Caddy actually serves — and
+  otherwise says exactly what to set. A private/LAN address is left alone: a
+  single-network install behind `ws://192.168.x.x/livekit` is legitimate.
+- **The meeting room rendered as raw, unstyled markup.**
+  `@livekit/components-styles` was never a dependency and nothing imported it,
+  so `VideoConference` emitted its `lk-*` markup with no CSS behind it: tiles
+  without size or `object-fit`, the grid not filling the frame, the control bar
+  sitting in normal flow instead of overlaid on the video. LiveKit's own
+  `warnAboutMissingStyles()` only speaks under `NODE_ENV=development` (it looks
+  for the `--lk-has-imported-styles` variable), which is why the room looked
+  merely ugly in `bun dev` and the defect was silent in a production build. The
+  package is a pinned dependency now, imported once by `meeting-room.tsx`, and
+  the room wrapper carries `data-lk-theme="default"` — the attribute the
+  stylesheet scopes its `--lk-*` variables and colours to.
 
 ### Security
 

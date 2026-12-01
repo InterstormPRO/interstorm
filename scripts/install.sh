@@ -222,6 +222,45 @@ is_noninteractive() {
     return 0
 }
 
+# derive_bare_host URL
+# Strips scheme (http(s) and ws(s), so a browser-facing LiveKit URL can be
+# checked the same way), path, and port from a URL, leaving just the bare
+# hostname/IP.
+derive_bare_host() {
+    local host="$1"
+    host="${host#http://}"
+    host="${host#https://}"
+    host="${host#ws://}"
+    host="${host#wss://}"
+    host="${host%%/*}"
+    host="${host%%:*}"
+    echo "$host"
+}
+
+# is_loopback_host HOST
+# True for names that only resolve on the machine asking for them. A browser on
+# any other host can never reach these, so a URL built on one is silently
+# unusable rather than visibly wrong.
+is_loopback_host() {
+    case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+        localhost|localhost.*|127.*|0.0.0.0|::1|\[::1\]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# derive_livekit_public_url URL
+# The browser-facing LiveKit signalling URL for a site URL: same origin and
+# scheme, plus the /livekit path the gateway proxies to the media server (see
+# deploy/caddy/Caddyfile). Prints nothing when URL is not http(s).
+derive_livekit_public_url() {
+    local url="${1%/}"
+    case "$url" in
+        https://*) printf 'wss://%s/livekit\n' "${url#https://}" ;;
+        http://*)  printf 'ws://%s/livekit\n' "${url#http://}" ;;
+        *)         return 0 ;;
+    esac
+}
+
 # ask VAR "Question" "default"
 # Reads from /dev/tty when stdin is a pipe (curl | bash).
 ask() {
@@ -975,8 +1014,8 @@ if [[ "$ENABLE_MEETINGS" == "yes" ]]; then
     # Inside the compose network the API and the recorder reach LiveKit directly;
     # browsers use the gateway, which proxies /livekit/* to the same container.
     LIVEKIT_URL_VALUE="${LIVEKIT_URL:-http://livekit:7880}"
-    _livekit_public_default="${PUBLIC_URL/https:\/\//wss://}"
-    _livekit_public_default="${_livekit_public_default/http:\/\//ws://}/livekit"
+    # Same origin as the site plus the path the gateway proxies to LiveKit.
+    _livekit_public_default="$(derive_livekit_public_url "$PUBLIC_URL")"
     ask LIVEKIT_PUBLIC_URL_VALUE "LiveKit signalling URL for browsers (must end in /livekit)" \
         "${LIVEKIT_PUBLIC_URL:-$_livekit_public_default}"
     unset _livekit_public_default
@@ -985,6 +1024,20 @@ if [[ "$ENABLE_MEETINGS" == "yes" ]]; then
     fi
     if [[ "$LIVEKIT_PUBLIC_URL_VALUE" != */livekit ]]; then
         die "LIVEKIT_PUBLIC_URL (\"${LIVEKIT_PUBLIC_URL_VALUE}\") must end in /livekit — Caddy only proxies that path."
+    fi
+    # A loopback signalling URL passes every check above - the API stores any
+    # ws(s) URL - but no browser outside this machine can open it: the meeting
+    # page then never connects while LiveKit keeps creating empty rooms. When
+    # the site itself has a real address that address is the only sane answer,
+    # so use it rather than shipping the value that cannot work.
+    if is_loopback_host "$(derive_bare_host "$LIVEKIT_PUBLIC_URL_VALUE")" &&
+        ! is_loopback_host "$(derive_bare_host "$PUBLIC_URL")"; then
+        _livekit_public_derived="$(derive_livekit_public_url "$PUBLIC_URL")"
+        if [[ -n "$_livekit_public_derived" ]]; then
+            warn "LIVEKIT_PUBLIC_URL was ${LIVEKIT_PUBLIC_URL_VALUE}, which only works on this machine — using ${_livekit_public_derived} instead."
+            LIVEKIT_PUBLIC_URL_VALUE="$_livekit_public_derived"
+        fi
+        unset _livekit_public_derived
     fi
 
     ask LIVEKIT_NODE_IP_VALUE "Host IP LiveKit should advertise for media (blank = auto-detect)" "${LIVEKIT_NODE_IP:-}"

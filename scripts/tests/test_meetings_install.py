@@ -161,6 +161,15 @@ class MeetingsInstallTests(unittest.TestCase):
     def assert_env(self, name, expected):
         self.assertEqual(self.env_value(name), expected)
 
+    def set_env(self, name, value):
+        """Rewrite one key in the kept .env, the way an operator's edit would."""
+        path = self.install_dir / ".env"
+        lines = [
+            f"{name}={value}" if line.startswith(f"{name}=") else line
+            for line in path.read_text().splitlines()
+        ]
+        path.write_text("\n".join(lines) + "\n")
+
     def up_call(self):
         for line in self.calls.read_text().splitlines():
             if line.startswith("compose ") and " up " in line:
@@ -324,6 +333,22 @@ class MeetingsInstallTests(unittest.TestCase):
         self.assertIn("must end in /livekit", result.stderr)
         self.assertFalse((self.install_dir / ".env").exists())
 
+    def test_install_repairs_a_loopback_livekit_url_for_a_public_site(self):
+        """A ws://localhost/livekit value passes every format check the API
+        makes, yet no browser outside this host can open it: the meeting page
+        never connects while LiveKit keeps creating empty rooms. The site's own
+        address is the only value that can work."""
+        output = self.install_with_meetings(
+            PACA_ADDRESS="paca.example.com",
+            LIVEKIT_PUBLIC_URL="ws://localhost/livekit",
+        )
+        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://paca.example.com/livekit")
+        self.assertIn("only works on this machine", output)
+
+    def test_install_keeps_a_loopback_livekit_url_on_a_localhost_site(self):
+        self.install_with_meetings(LIVEKIT_PUBLIC_URL="ws://localhost/livekit")
+        self.assert_env("LIVEKIT_PUBLIC_URL", "ws://localhost/livekit")
+
     def test_install_drops_pull_for_locally_built_images(self):
         self.run_script("install.sh", PACA_API_IMAGE="paca-fork-api:local-abc1234")
         self.assertNotIn("--pull always", self.up_call())
@@ -380,6 +405,35 @@ class MeetingsInstallTests(unittest.TestCase):
         self.assertIn("Meetings enabled", output)
         self.assertIn("admin settings", output)
         self.assertIn("--profile meetings", self.up_call())
+
+    def test_upgrade_repairs_a_loopback_livekit_url(self):
+        """The install that shipped the broken value only ever checked it was
+        non-empty, so upgrading has to fix it in place: a loopback URL means an
+        empty room and a page that never connects, never an error."""
+        self.install_with_meetings(PACA_ADDRESS="paca.example.com")
+        self.set_env("LIVEKIT_PUBLIC_URL", "ws://localhost/livekit")
+        output = self.run_script("upgrade.sh")
+        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://paca.example.com/livekit")
+        self.assertIn("no browser outside this host can reach that", output)
+
+    def test_upgrade_derives_the_livekit_url_from_site_address(self):
+        """An install first set up on localhost and later pointed at a domain
+        keeps PUBLIC_URL=http://localhost, so SITE_ADDRESS — the address Caddy
+        actually serves — is the only usable source of a host name."""
+        self.install_with_meetings()
+        self.set_env("SITE_ADDRESS", "agent.interstorm.site")
+        self.run_script("upgrade.sh")
+        self.assert_env(
+            "LIVEKIT_PUBLIC_URL", "wss://agent.interstorm.site/livekit"
+        )
+
+    def test_upgrade_keeps_an_explicit_livekit_host(self):
+        """A media server on its own host is a supported setup, so a value that
+        is already reachable must survive untouched."""
+        self.install_with_meetings(PACA_ADDRESS="paca.example.com")
+        self.set_env("LIVEKIT_PUBLIC_URL", "wss://meet.example.net/livekit")
+        self.run_script("upgrade.sh")
+        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://meet.example.net/livekit")
 
     def test_upgrade_skips_pull_and_repin_for_local_images(self):
         self.run_script("install.sh")

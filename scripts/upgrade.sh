@@ -253,7 +253,8 @@ get_env_var() {
 }
 
 # derive_bare_host URL
-# Strips scheme, path, and port from a URL, leaving just the bare
+# Strips scheme (http(s) and ws(s), so a browser-facing LiveKit URL can be
+# checked the same way), path, and port from a URL, leaving just the bare
 # hostname/IP. Used wherever a plain host is needed as a default to show the
 # user (SITE_ADDRESS's own backfill below, the SSH bastion host prompt) —
 # PUBLIC_URL is the one place the real reachable address survives even on a
@@ -264,9 +265,36 @@ derive_bare_host() {
     local host="$1"
     host="${host#http://}"
     host="${host#https://}"
+    host="${host#ws://}"
+    host="${host#wss://}"
     host="${host%%/*}"
     host="${host%%:*}"
     echo "$host"
+}
+
+# is_loopback_host HOST
+# True for names that only resolve on the machine asking for them. A browser on
+# any other host can never reach these, so a URL built on one is silently
+# unusable rather than visibly wrong — and a private/LAN address is NOT among
+# them: a single-network install behind ws://192.168.x.x/livekit is legitimate.
+is_loopback_host() {
+    case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+        localhost|localhost.*|127.*|0.0.0.0|::1|\[::1\]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# derive_livekit_public_url URL
+# The browser-facing LiveKit signalling URL for a site URL: same origin and
+# scheme, plus the /livekit path the gateway proxies to the media server (see
+# deploy/caddy/Caddyfile). Prints nothing when URL is not http(s).
+derive_livekit_public_url() {
+    local url="${1%/}"
+    case "$url" in
+        https://*) printf 'wss://%s/livekit\n' "${url#https://}" ;;
+        http://*)  printf 'ws://%s/livekit\n' "${url#http://}" ;;
+        *)         return 0 ;;
+    esac
 }
 
 # ── Preflight ─────────────────────────────────────────────────────────────────
@@ -442,6 +470,35 @@ if [[ "$(get_env_var .env MEETINGS_ENABLED)" == "true" ]]; then
     if [[ ! "$(get_env_var .env LIVEKIT_API_KEY)" =~ ^[A-Za-z0-9]{3,}$ ]]; then
         die "LIVEKIT_API_KEY in .env must be alphanumeric — LiveKit rejects anything else, and the livekit container writes it into its config file."
     fi
+    # A signalling URL on loopback is unreachable from every browser that is
+    # not on this host, and nothing else complains: the API accepts any ws(s)
+    # URL, LiveKit still creates the room over the compose network, and the
+    # only symptom is a meeting page that never connects. Installs set up
+    # before their domain existed keep such a value, so repair it from the
+    # site's own origin instead of shipping a stack that cannot hold a meeting.
+    _livekit_public="$(get_env_var .env LIVEKIT_PUBLIC_URL)"
+    if is_loopback_host "$(derive_bare_host "$_livekit_public")"; then
+        _livekit_derived="$(derive_livekit_public_url "$(get_env_var .env PUBLIC_URL)")"
+        if [[ -z "$_livekit_derived" ]] || is_loopback_host "$(derive_bare_host "$_livekit_derived")"; then
+            # PUBLIC_URL may still say localhost on an install that was later
+            # pointed at a domain: SITE_ADDRESS is what Caddy actually serves,
+            # and a bare address (anything but ":<port>") gets HTTPS by itself.
+            _livekit_site_address="$(get_env_var .env SITE_ADDRESS)"
+            case "$_livekit_site_address" in
+                ""|:*) _livekit_derived="" ;;
+                *)     _livekit_derived="wss://${_livekit_site_address}/livekit" ;;
+            esac
+            unset _livekit_site_address
+        fi
+        if [[ -n "$_livekit_derived" ]] && ! is_loopback_host "$(derive_bare_host "$_livekit_derived")"; then
+            set_env_var .env LIVEKIT_PUBLIC_URL "$_livekit_derived"
+            warn "LIVEKIT_PUBLIC_URL was ${_livekit_public} — no browser outside this host can reach that. Replaced with ${_livekit_derived} in .env."
+        else
+            warn "LIVEKIT_PUBLIC_URL is ${_livekit_public}, which only works on this machine, and neither PUBLIC_URL nor SITE_ADDRESS names a reachable host. Set it to wss://<your domain>/livekit or meetings will never connect."
+        fi
+        unset _livekit_derived
+    fi
+    unset _livekit_public
     if [[ -z "$(get_env_var .env MEETING_STT_API_KEY)" ]]; then
         info "No STT key in .env — the transcription provider is configured in the admin settings."
     fi

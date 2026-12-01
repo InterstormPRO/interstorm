@@ -1,3 +1,4 @@
+import "@livekit/components-styles";
 import {
 	LiveKitRoom,
 	useConnectionState,
@@ -103,7 +104,12 @@ export function MeetingRoom({
 	const handleError = useCallback((message: string) => setError(message), []);
 
 	return (
-		<div className="relative h-full min-h-[480px] overflow-hidden bg-black">
+		// data-lk-theme is what @livekit/components-styles hangs its --lk-*
+		// variables on; without it the prefab's markup is laid out but unstyled.
+		<div
+			data-lk-theme="default"
+			className="relative h-full min-h-[480px] overflow-hidden bg-black"
+		>
 			<LiveKitRoom
 				token={joinResult.token}
 				serverUrl={joinResult.server_url}

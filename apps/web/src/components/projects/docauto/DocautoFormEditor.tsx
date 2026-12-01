@@ -37,6 +37,12 @@ import {
 	type UpdateDocautoFormInput,
 	updateDocautoForm,
 } from "@/lib/docauto-api";
+import {
+	type FieldDraft,
+	fieldPayload,
+	fieldRowProblem,
+	isKeyedField,
+} from "@/lib/docauto-form-rows";
 
 const FIELD_TYPES: DocautoFieldType[] = ["text", "number", "date", "bool"];
 const RULE_KINDS: DocautoRuleKind[] = [
@@ -51,7 +57,6 @@ const RULE_KINDS: DocautoRuleKind[] = [
 ];
 
 /** A row keeps a local key so React state follows it while rows move. */
-type FieldDraft = DocautoField & { rowKey: string };
 type RuleDraft = DocautoRule & { rowKey: string };
 
 function newField(): FieldDraft {
@@ -74,17 +79,6 @@ function toFieldDrafts(fields: DocautoField[]): FieldDraft[] {
 
 function toRuleDrafts(rules: DocautoRule[]): RuleDraft[] {
 	return rules.map((rule) => ({ ...rule, rowKey: crypto.randomUUID() }));
-}
-
-function fieldPayload(rows: FieldDraft[]): DocautoField[] {
-	return rows.map(({ rowKey: _rowKey, ...field }) => ({
-		...field,
-		key: field.key.trim(),
-		label: field.label?.trim() || undefined,
-		mask: field.mask?.trim() || undefined,
-		search: field.search?.trim() || undefined,
-		hint: field.hint?.trim() || undefined,
-	}));
 }
 
 function rulePayload(rows: RuleDraft[]): DocautoRule[] {
@@ -167,8 +161,24 @@ export function DocautoFormEditor({
 
 	const needsTemplate = format !== "json";
 	const hasTemplate = template !== null || templateName !== null;
+	/*
+	 * A row only becomes a field once it carries a key the server will take, so
+	 * the scaffold row a new draft starts with neither counts toward the form nor
+	 * blocks the save — but a row the author filled in without a key does, and
+	 * says why right on the row instead of waiting for a rejected request.
+	 */
+	const fieldProblems = fields.map(fieldRowProblem);
+	const keyedRows = fields.filter(isKeyedField);
+	const keyedFields = keyedRows.map((row) => row.key.trim());
+	const orphanRule = rules.some(
+		(rule) => !keyedFields.includes(rule.field.trim()),
+	);
 	const canSubmit =
-		name.trim() !== "" && fields.length > 0 && (!needsTemplate || hasTemplate);
+		name.trim() !== "" &&
+		keyedFields.length > 0 &&
+		!fieldProblems.some((problem) => problem !== null) &&
+		!orphanRule &&
+		(!needsTemplate || hasTemplate);
 
 	const saveMutation = useMutation({
 		mutationFn: async (): Promise<DocautoForm> => {
@@ -490,7 +500,12 @@ export function DocautoFormEditor({
 									<div className="flex items-start gap-2">
 										<Input
 											value={field.key}
-											className="w-40"
+											aria-invalid={fieldProblems[index] ? true : undefined}
+											className={
+												fieldProblems[index]
+													? "w-40 border-destructive"
+													: "w-40"
+											}
 											placeholder={t("settings.docauto.editor.fieldKey")}
 											onChange={(event) =>
 												patchField(index, { key: event.target.value })
@@ -552,6 +567,15 @@ export function DocautoFormEditor({
 											<Trash2 className="size-3.5" />
 										</Button>
 									</div>
+									{fieldProblems[index] ? (
+										<p className="text-xs text-destructive">
+											{t(
+												fieldProblems[index] === "missing"
+													? "settings.docauto.editor.fieldKeyMissing"
+													: "settings.docauto.editor.fieldKeyInvalid",
+											)}
+										</p>
+									) : null}
 									<div className="flex items-start gap-2">
 										<Input
 											value={field.mask ?? ""}
@@ -600,12 +624,9 @@ export function DocautoFormEditor({
 								type="button"
 								size="sm"
 								variant="ghost"
-								disabled={fields.length === 0}
+								disabled={keyedFields.length === 0}
 								onClick={() =>
-									setRules((current) => [
-										...current,
-										newRule(fields[0]?.key ?? ""),
-									])
+									setRules((current) => [...current, newRule(keyedFields[0])])
 								}
 							>
 								<Plus className="size-3.5" />
@@ -624,18 +645,24 @@ export function DocautoFormEditor({
 									<div className="flex items-start gap-2">
 										<Select
 											value={rule.field}
+											aria-invalid={orphanRule ? true : undefined}
 											onValueChange={(next) =>
 												patchRule(index, { field: next ?? "" })
 											}
 										>
 											<SelectTrigger className="w-44">
 												<SelectValue>
-													{rule.field || t("settings.docauto.editor.ruleField")}
+													{keyedFields.includes(rule.field.trim())
+														? rule.field
+														: t("settings.docauto.editor.ruleFieldMissing")}
 												</SelectValue>
 											</SelectTrigger>
 											<SelectContent>
-												{fields.map((field) => (
-													<SelectItem key={field.rowKey} value={field.key}>
+												{keyedRows.map((field) => (
+													<SelectItem
+														key={field.rowKey}
+														value={field.key.trim()}
+													>
 														{field.label || field.key}
 													</SelectItem>
 												))}

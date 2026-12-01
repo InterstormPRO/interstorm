@@ -542,20 +542,87 @@ test.describe("Docauto template Studio", () => {
 		).toBeVisible();
 
 		await expect
-			.poll(async () => {
-				const resp = await request.get(
-					`${BASE_URL}/api/v1/projects/${projectId}/docauto/forms`,
-				);
-				const body = await resp.json();
-				const forms: Array<{
-					name: string;
-					template_file_id?: string | null;
-				}> = body?.data ?? [];
-				return (
-					forms.find((form) => form.name === "E2E editor form")
-						?.template_file_id ?? null
-				);
-			}, { message: "the form and its template file must be stored" })
+			.poll(
+				async () => {
+					const resp = await request.get(
+						`${BASE_URL}/api/v1/projects/${projectId}/docauto/forms`,
+					);
+					const body = await resp.json();
+					const forms: Array<{
+						name: string;
+						template_file_id?: string | null;
+					}> = body?.data ?? [];
+					return (
+						forms.find((form) => form.name === "E2E editor form")
+							?.template_file_id ?? null
+					);
+				},
+				{ message: "the form and its template file must be stored" },
+			)
 			.toBeTruthy();
+	});
+
+	// The editor opens with one empty field row so the author sees what a field
+	// looks like. That row is scaffolding, not a field: sending it made the server
+	// reject the whole form over an empty key, so publishing a form with nothing
+	// typed in was impossible - and the button looked enabled while it did.
+	test("does not send the empty field row the editor starts with", async ({
+		page,
+		request,
+	}) => {
+		test.setTimeout(180_000);
+		await signIn(request);
+		const projectId = await createProject(
+			request,
+			`${PROJECT_PREFIX}${RUN_ID}`,
+		);
+
+		await signInToStudio(page);
+		await page.goto(`${BASE_URL}/projects/${projectId}/settings#documents`);
+		await page.getByRole("button", { name: "Create a form" }).click();
+		const editor = page.getByRole("dialog");
+		await editor
+			.getByPlaceholder("For example: Handover act")
+			.fill("E2E scaffold row form");
+		await editor.locator("#docauto-form-template").setInputFiles({
+			name: "purchase-order.docx",
+			mimeType:
+				"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+			buffer: DOCX_TEMPLATE,
+		});
+
+		const save = editor.getByRole("button", { name: "Save the draft" });
+		await expect(save).toBeDisabled();
+
+		// A row the author did fill in, but forgot the key of, is named on the spot
+		// instead of coming back as a rejected request.
+		await editor.getByPlaceholder("Label").fill("Contract number");
+		await expect(editor.getByText("Give the field a key")).toBeVisible();
+		await expect(save).toBeDisabled();
+
+		// Give it a key, then add a second untouched row: the save goes through and
+		// only the keyed field is stored.
+		await editor.getByPlaceholder("key").fill("contract_number");
+		await editor.getByRole("button", { name: "Add a field" }).click();
+		await expect(save).toBeEnabled();
+		await save.click();
+
+		await expect
+			.poll(
+				async () => {
+					const resp = await request.get(
+						`${BASE_URL}/api/v1/projects/${projectId}/docauto/forms`,
+					);
+					const body = await resp.json();
+					const forms: Array<{ name: string; fields?: unknown[] }> =
+						body?.data ?? [];
+					return (
+						forms.find((form) => form.name === "E2E scaffold row form")?.fields
+							?.length ?? null
+					);
+				},
+				{ message: "only the keyed field may reach the stored form" },
+			)
+			.toBe(1);
 	});
 });

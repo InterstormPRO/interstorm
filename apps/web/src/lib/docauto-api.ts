@@ -181,17 +181,17 @@ export const docautoFormQueryOptions = (projectId: string, formId: string) =>
 	});
 
 /** A docx/xlsx form carries its template in the same multipart request — the
- * backend refuses to create one without it. */
-function docautoFormBody(
+ * backend refuses to create one without it. The payload goes in as a plain
+ * field rather than a Blob: a nameless Blob is serialized with
+ * filename="blob", which makes the server read that part as a file and the
+ * form never sees its own JSON. */
+export function docautoFormBody(
 	payload: unknown,
 	template?: File | null,
 ): FormData | unknown {
 	if (!template) return payload;
 	const body = new FormData();
-	body.append(
-		"payload",
-		new Blob([JSON.stringify(payload)], { type: "application/json" }),
-	);
+	body.append("payload", JSON.stringify(payload));
 	body.append("template", template);
 	return body;
 }

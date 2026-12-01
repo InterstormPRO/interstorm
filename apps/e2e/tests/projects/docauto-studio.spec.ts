@@ -16,6 +16,9 @@
 // labels the template already prints and fills in only what is unambiguous.
 // The last case is the way in — the forms list and the editor's own action, both
 // of which land on the Studio rather than on a field list.
+//
+// The editor also has to create a form, which no other case does: a form saved
+// with its template goes out as multipart, and only a browser builds that body.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -499,5 +502,60 @@ test.describe("Docauto template Studio", () => {
 		).toBeVisible();
 		await editor.getByRole("button", { name: "Mark up the template" }).click();
 		await expect(page).toHaveURL(studio);
+	});
+
+	// Creating a form is the one docauto write the browser sends as multipart, so
+	// it is the one route the API-level cases above never exercise: the payload
+	// has to arrive as a form field next to the template file, or the server
+	// answers that the payload part is empty and no Word form can be made.
+	test("creates a Word form with its template from the editor", async ({
+		page,
+		request,
+	}) => {
+		test.setTimeout(180_000);
+		await signIn(request);
+		const projectId = await createProject(
+			request,
+			`${PROJECT_PREFIX}${RUN_ID}`,
+		);
+
+		await signInToStudio(page);
+		await page.goto(`${BASE_URL}/projects/${projectId}/settings#documents`);
+		await page.getByRole("button", { name: "Create a form" }).click();
+		const editor = page.getByRole("dialog");
+		await editor
+			.getByPlaceholder("For example: Handover act")
+			.fill("E2E editor form");
+		await editor.locator("#docauto-form-template").setInputFiles({
+			name: "purchase-order.docx",
+			mimeType:
+				"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+			buffer: DOCX_TEMPLATE,
+		});
+		await editor.getByPlaceholder("key").fill("contract_number");
+		await editor.getByPlaceholder("Label").fill("Contract number");
+		await editor.getByRole("button", { name: "Save the draft" }).click();
+
+		// The footer hint flips once the draft has an id: the save came back OK.
+		await expect(
+			editor.getByText("Draft edits reach automations only after you publish"),
+		).toBeVisible();
+
+		await expect
+			.poll(async () => {
+				const resp = await request.get(
+					`${BASE_URL}/api/v1/projects/${projectId}/docauto/forms`,
+				);
+				const body = await resp.json();
+				const forms: Array<{
+					name: string;
+					template_file_id?: string | null;
+				}> = body?.data ?? [];
+				return (
+					forms.find((form) => form.name === "E2E editor form")
+						?.template_file_id ?? null
+				);
+			}, { message: "the form and its template file must be stored" })
+			.toBeTruthy();
 	});
 });

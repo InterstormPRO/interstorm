@@ -521,6 +521,9 @@ func bindDocautoForm(w http.ResponseWriter, r *http.Request, dst any) (dto.Docau
 	}
 	payload := r.FormValue("payload")
 	if strings.TrimSpace(payload) == "" {
+		payload = multipartPartBody(r, "payload")
+	}
+	if strings.TrimSpace(payload) == "" {
 		presenter.Error(w, r, fmt.Errorf("%w: the payload part is empty", docautodom.ErrInvalidInput))
 		return upload, false
 	}
@@ -555,6 +558,24 @@ func bindDocautoForm(w http.ResponseWriter, r *http.Request, dst any) (dto.Docau
 		Data:        data,
 	}
 	return upload, true
+}
+
+// multipartPartBody returns a part that arrived as a file rather than as a
+// form field. A browser gives a nameless Blob the filename "blob", and Go
+// sorts any part carrying a filename into the file set, where FormValue never
+// looks — so a payload sent as a Blob has to be read this way. Empty means the
+// part is not there at all.
+func multipartPartBody(r *http.Request, name string) string {
+	file, _, err := r.FormFile(name)
+	if err != nil {
+		return ""
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, docautoFormBodyLimit))
+	if err != nil {
+		return ""
+	}
+	return string(data)
 }
 
 // parseDocautoID reads a UUID path parameter of the docauto routes.

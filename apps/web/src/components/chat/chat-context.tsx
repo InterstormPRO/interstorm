@@ -1,12 +1,15 @@
 import { createContext, useContext } from "react";
+import type { StagedSend } from "@/lib/chat-attachments-store";
 
 export type ChatContextValue = {
 	/** The agent is mid-turn. */
 	isRunning: boolean;
 	/** Id of the newest message, for "only the latest question is answerable". */
 	lastMessageId: string | undefined;
-	/** Sends `text` as the user's next message. */
-	send: (text: string) => Promise<void> | void;
+	/** Sends `text` as the user's next message. `staged` carries the files the
+	 *  composer uploaded for this turn, and the draft dialog it had to create
+	 *  to hold them (absent when nothing went along). */
+	send: (text: string, staged?: StagedSend) => Promise<void> | void;
 };
 
 const ChatContext = createContext<ChatContextValue | null>(null);

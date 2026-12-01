@@ -143,6 +143,18 @@ func (r *fakeRepo) CreateConversationAttachment(_ context.Context, a *attachment
 	return nil
 }
 
+// DeleteConversationAttachment mirrors the postgres row: the join is dropped
+// and a second call reports not-found, so tests see the same double-delete
+// behaviour the service's author check relies on.
+func (r *fakeRepo) DeleteConversationAttachment(_ context.Context, conversationID, attachmentID uuid.UUID) error {
+	a, ok := r.convAtts[attachmentID]
+	if !ok || a.ConversationID != conversationID {
+		return attachmentdom.ErrAttachmentNotFound
+	}
+	delete(r.convAtts, attachmentID)
+	return nil
+}
+
 var _ attachmentdom.Repository = (*fakeRepo)(nil)
 
 // fakeStore is a minimal storage.Client whose GetObject mimics the real

@@ -328,9 +328,9 @@ Table agent_conversation_events {
 }
 ```
 
-### `conversation_attachments` (000101)
+### `conversation_attachments` (000101, extended by 000119)
 
-The files an agent left in a conversation — a chart, a report, a generated page. A join table rather than a column on `files`, because one file may also be a task attachment, and the conversation side needs its own audit columns. The bytes stay in the shared `files` registry (and the object store behind it).
+The files carried by a conversation — a chart, a report, a generated page, and since `000119` a file a person uploaded from their own disk. A join table rather than a column on `files`, because one file may also be a task attachment, and the conversation side needs its own audit columns. The bytes stay in the shared `files` registry (and the object store behind it).
 
 ```dbml
 Table conversation_attachments {
@@ -339,6 +339,8 @@ Table conversation_attachments {
   file_id uuid [not null, ref: > files.id, note: 'ON DELETE CASCADE']
   created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL — a human attaching by hand; NULL for the agent-runner/MCP path']
   created_at timestamp [not null]
+  extract_text text [null, note: '000119. Text read out of the file at upload time, kept up to 200k characters; the runner trims it to the per-file and per-turn budgets. This is the whole substrate for a chat turn, which has no filesystem.']
+  extract_status text [not null, default: 'none', note: "000119. none|ready|failed|skipped|too_large (CHECK conversation_attachments_extract_status_check) — 'none' is an agent artifact never offered for extraction, 'skipped' means the deployment has no extractor configured, 'too_large' a presigned file past the inline read ceiling. AttachConversationFile writes the column explicitly: these repositories list every enum column in the INSERT rather than leaning on the DEFAULT."]
 
   indexes {
     (conversation_id, file_id) [unique, name: 'uq_conversation_attachments_conversation_file']
@@ -349,6 +351,8 @@ Table conversation_attachments {
 ```
 
 Only `conversation_id` is the scope: a global-chat conversation (`project_id IS NULL`) uses the same table and is authorized through `actor_account_id`, exactly like its events.
+
+Which message carried which files is deliberately not a column here. The `user_message` event is written by `services/agent-runner`, so its id does not exist at the moment the person sends; the ids travel in that event's `payload.attachment_ids`, and the row above stays conversation-scoped — a file remains listed and downloadable after the turn, and reaches a sandbox started later. The upload policy (`attachment_blocked_extensions`, `attachment_max_file_bytes`, `attachment_max_files_per_turn`, `attachment_max_turn_bytes`, `attachment_presigned_enabled`, `attachment_presigned_max_file_bytes`, each CHECK-bounded) lives on the single `workspace_settings` row (see the [architecture schema](../architecture/database-schema.md)), and `agents.vision_enabled` decides whether uploaded pictures are sent to the model as image content parts.
 
 ---
 

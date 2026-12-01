@@ -448,6 +448,19 @@ func New(deps Deps) http.Handler {
 					r.With(cost).Put("/settings/cost-display", deps.Settings.UpdateCostDisplay)
 				}
 
+				// What a person may bring into a dialog from their own disk
+				// (migration 000119). The read is open to any signed-in member — the
+				// composer needs it to reject a blocked extension before uploading,
+				// and the numbers are discoverable by trying anyway — while the write
+				// sits on settings.security:write beside the MFA and CIDRS policy: what
+				// reaches a sandbox that executes code is a security decision, not a
+				// branding one. Pinned in authorization_test.go's open-route ledger.
+				if deps.Settings != nil {
+					r.Get("/settings/attachment-limits", deps.Settings.GetAttachmentLimits)
+					r.With(require.Global(iam.ActionSettingsSecurityWrite)).
+						Put("/settings/attachment-limits", deps.Settings.UpdateAttachmentLimits)
+				}
+
 				// Embedding provider for the RAG knowledge base (phase 4, 4.1).
 				// Read is gated like write: the row says how every KB document in
 				// the instance is vectorised, and the test endpoint reaches the
@@ -666,6 +679,12 @@ func New(deps Deps) http.Handler {
 							// agentdom.Service.AuthorizeConversationArtifacts.
 							r.Post("/me/conversations/{conversationId}/attachments", deps.Conversation.AttachConversationFileForAgent)
 							r.Get("/me/conversations/{conversationId}/attachments", deps.Conversation.ListConversationAttachmentsForAgent)
+							// Reading a file's bytes back out — the runner copies them into
+							// the sandbox working directory before the turn runs, so the
+							// agent sees the user's file as a file. Same agent-identity
+							// contract as the two tools above: an agent may read exactly the
+							// attachments of the dialog it is answering.
+							r.Get("/me/conversations/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetConversationAttachmentContentForAgent)
 							// generate_image: the provider runs server-side and the result is
 							// stored as a regular conversation attachment, so the thread
 							// shows it exactly like any other artifact.
@@ -693,12 +712,22 @@ func New(deps Deps) http.Handler {
 							r.Get("/conversations", deps.Conversation.ListGlobalConversations)
 							r.Get("/conversations/{conversationId}", deps.Conversation.GetGlobalConversation)
 							r.Get("/conversations/{conversationId}/events", deps.Conversation.GetGlobalConversationEvents)
-							// Conversation artifacts (phase 4.8) тАФ the files an agent
-							// produced for this chat. Read-only for the browser: files are
-							// uploaded by the agent-runner / MCP server through
-							// /agents/me/conversations/{conversationId}/attachments.
+							// Conversation artifacts (phase 4.8) — the files an agent
+							// produced for this chat, plus the files its owner attached from
+							// their own disk. No IAM gate: a workspace dialog is
+							// owner_private, and GetGlobalConversation above scopes the row to
+							// the caller's own actor account, so reaching the conversation at
+							// all is the authorization. Deletion additionally requires the
+							// caller to be the account that uploaded the file.
 							r.Get("/conversations/{conversationId}/attachments", deps.Conversation.ListGlobalConversationAttachments)
 							r.Get("/conversations/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetGlobalConversationAttachmentContent)
+							r.Post("/conversations/{conversationId}/attachments", deps.Conversation.UploadGlobalConversationAttachment)
+							// The direct path past the inline ceiling: the same
+							// conversations-owner rule, two JSON endpoints, and the bytes
+							// go to the object store instead of here.
+							r.Post("/conversations/{conversationId}/attachments/initiate-upload", deps.Conversation.InitiateGlobalConversationAttachmentUpload)
+							r.Post("/conversations/{conversationId}/attachments/complete-upload", deps.Conversation.CompleteGlobalConversationAttachmentUpload)
+							r.Delete("/conversations/{conversationId}/attachments/{attachmentId}", deps.Conversation.DeleteGlobalConversationAttachment)
 							r.Post("/conversations/{conversationId}/stop", deps.Conversation.StopGlobalConversation)
 							r.Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
 							r.Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
@@ -1536,12 +1565,21 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionConversationsRead)).Get("/", deps.Conversation.ListConversations)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}", deps.Conversation.GetConversation)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/events", deps.Conversation.ListConversationEvents)
-						// Conversation artifacts (phase 4.8) тАФ see the global-chat
-						// siblings above. Read access follows the transcript's own
-						// conversations:read rule; uploads only come from the agent
-						// side (/agents/me/conversations/{conversationId}/attachments).
+						// Conversation artifacts (phase 4.8) — see the global-chat
+						// siblings above. Reading follows the transcript's own
+						// conversations:read rule: whoever may read the thread may see
+						// the files it produced. Uploading a file of one's own is taking
+						// part in the dialog, so it sits on conversations:write; so does
+						// removing one, and the service narrows that to the author.
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/attachments", deps.Conversation.ListConversationAttachments)
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsRead)).Get("/{conversationId}/attachments/{attachmentId}/content", deps.Conversation.GetConversationAttachmentContent)
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/attachments", deps.Conversation.UploadConversationAttachment)
+						// A file bigger than the form can carry goes to the object store
+						// directly; the gate is the same conversations:write, because
+						// taking part in the dialog is what decides it.
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/attachments/initiate-upload", deps.Conversation.InitiateConversationAttachmentUpload)
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/attachments/complete-upload", deps.Conversation.CompleteConversationAttachmentUpload)
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Delete("/{conversationId}/attachments/{attachmentId}", deps.Conversation.DeleteConversationAttachment)
 						// Put an artifact into a task: reading the transcript is enough on
 						// the conversation side, and the task side needs tasks:write. The
 						// service links the existing files row (nothing is re-uploaded) and

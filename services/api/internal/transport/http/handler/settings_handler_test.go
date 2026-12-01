@@ -40,6 +40,19 @@ type fakeSettingsSvc struct {
 	// actually reaches the service rather than being silently dropped.
 	lastCompleteUpdatedBy uuid.UUID
 	lastRemoveUpdatedBy   uuid.UUID
+
+	// attachmentErr makes the service reject an attachment-limit write the way
+	// the real validation does, so the handler's error mapping is covered.
+	attachmentErr error
+
+	// The attachment-limit PUT the handler forwarded, verbatim.
+	lastAttachmentBlocked        []string
+	lastAttachmentFileBytes      int64
+	lastAttachmentFiles          int
+	lastAttachmentTurnBytes      int64
+	lastAttachmentPresigned      bool
+	lastAttachmentPresignedBytes int64
+	lastAttachmentUpdatedBy      uuid.UUID
 }
 
 func (f *fakeSettingsSvc) Get(context.Context) (*settingsdom.WorkspaceSettings, error) {
@@ -79,6 +92,24 @@ func (f *fakeSettingsSvc) UpdateCostDisplay(_ context.Context, currency settings
 	return &settingsdom.WorkspaceSettings{CostCurrency: currency, CostUSDFactor: factor, CostRubPerUSD: rub}, nil
 }
 
+func (f *fakeSettingsSvc) UpdateAttachmentLimits(_ context.Context, in settingsdom.AttachmentLimitsInput, updatedBy uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
+	if f.attachmentErr != nil {
+		return nil, f.attachmentErr
+	}
+	f.lastAttachmentBlocked, f.lastAttachmentFileBytes = in.BlockedExtensions, in.MaxFileBytes
+	f.lastAttachmentFiles, f.lastAttachmentTurnBytes = in.MaxFilesPerTurn, in.MaxTurnBytes
+	f.lastAttachmentPresigned, f.lastAttachmentPresignedBytes = in.PresignedEnabled, in.PresignedMaxFileBytes
+	f.lastAttachmentUpdatedBy = updatedBy
+	return &settingsdom.WorkspaceSettings{
+		AttachmentBlockedExtensions:     in.BlockedExtensions,
+		AttachmentMaxFileBytes:          in.MaxFileBytes,
+		AttachmentMaxFilesPerTurn:       in.MaxFilesPerTurn,
+		AttachmentMaxTurnBytes:          in.MaxTurnBytes,
+		AttachmentPresignedEnabled:      in.PresignedEnabled,
+		AttachmentPresignedMaxFileBytes: in.PresignedMaxFileBytes,
+	}, nil
+}
+
 var _ settingsdom.Service = (*fakeSettingsSvc)(nil)
 
 // ---------------------------------------------------------------------------
@@ -109,6 +140,8 @@ func newSettingsRouter(svc settingsdom.Service, authed bool) chi.Router {
 		r.Delete("/favicon/avatar", h.DeleteFavicon)
 		r.Get("/cost-display", h.GetCostDisplay)
 		r.Put("/cost-display", h.UpdateCostDisplay)
+		r.Get("/attachment-limits", h.GetAttachmentLimits)
+		r.Put("/attachment-limits", h.UpdateAttachmentLimits)
 	})
 	return r
 }
@@ -256,6 +289,7 @@ func newSettingsRouterWithSubject(svc settingsdom.Service, sub string) chi.Route
 		r.Post("/logo/avatar/complete-upload", h.CompleteLogoUpload)
 		r.Delete("/favicon/avatar", h.DeleteFavicon)
 		r.Put("/cost-display", h.UpdateCostDisplay)
+		r.Put("/attachment-limits", h.UpdateAttachmentLimits)
 	})
 	return r
 }
@@ -394,5 +428,141 @@ func TestUpdateCostDisplay_PassesActingUserAndNormalizesCurrency(t *testing.T) {
 	}
 	if svc.lastCostUpdatedBy != userID {
 		t.Errorf("expected UpdateCostDisplay to receive acting user %s, got %s", userID, svc.lastCostUpdatedBy)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Attachment limits
+// ---------------------------------------------------------------------------
+
+// The composer reads this before it uploads anything, so the read must not ask
+// for a privilege the ordinary member does not hold — while still answering the
+// two numbers that decide which transport a file goes through.
+func TestGetAttachmentLimits_ReturnsBothTransports(t *testing.T) {
+	svc := &fakeSettingsSvc{ws: &settingsdom.WorkspaceSettings{
+		AttachmentBlockedExtensions:     []string{"exe", "zip"},
+		AttachmentMaxFileBytes:          8 << 20,
+		AttachmentMaxFilesPerTurn:       4,
+		AttachmentMaxTurnBytes:          20 << 20,
+		AttachmentPresignedEnabled:      true,
+		AttachmentPresignedMaxFileBytes: 30 << 20,
+	}}
+	r := newSettingsRouter(svc, true)
+
+	w := doSettingsRequest(t, r, http.MethodGet, "/admin/settings/attachment-limits", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var body struct {
+		Data struct {
+			BlockedExtensions     []string `json:"blocked_extensions"`
+			MaxFileBytes          int64    `json:"max_file_bytes"`
+			MaxFilesPerTurn       int      `json:"max_files_per_turn"`
+			MaxTurnBytes          int64    `json:"max_turn_bytes"`
+			PresignedEnabled      bool     `json:"presigned_enabled"`
+			PresignedMaxFileBytes int64    `json:"presigned_max_file_bytes"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v (%s)", err, w.Body)
+	}
+	if len(body.Data.BlockedExtensions) != 2 || body.Data.MaxFileBytes != 8<<20 ||
+		body.Data.MaxFilesPerTurn != 4 || body.Data.MaxTurnBytes != 20<<20 {
+		t.Fatalf("multipart limits = %+v", body.Data)
+	}
+	if !body.Data.PresignedEnabled || body.Data.PresignedMaxFileBytes != 30<<20 {
+		t.Fatalf("direct limits = %+v", body.Data)
+	}
+}
+
+// Every field is required: the body is the whole new state of the section, so a
+// half-filled PUT must not silently reset the rest of it.
+func TestUpdateAttachmentLimits_RequiresEveryField(t *testing.T) {
+	full := map[string]any{
+		"blocked_extensions":       []string{"exe"},
+		"max_file_bytes":           int64(10 << 20),
+		"max_files_per_turn":       10,
+		"max_turn_bytes":           int64(40 << 20),
+		"presigned_enabled":        true,
+		"presigned_max_file_bytes": int64(50 << 20),
+	}
+
+	for _, drop := range []string{"max_file_bytes", "max_files_per_turn", "max_turn_bytes", "presigned_enabled", "presigned_max_file_bytes"} {
+		svc := &fakeSettingsSvc{}
+		r := newSettingsRouter(svc, true)
+
+		body := map[string]any{}
+		for k, v := range full {
+			if k != drop {
+				body[k] = v
+			}
+		}
+		w := doSettingsRequest(t, r, http.MethodPut, "/admin/settings/attachment-limits", body)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("dropping %q: status = %d, want 400 (%s)", drop, w.Code, w.Body)
+		}
+		if svc.lastAttachmentUpdatedBy != uuid.Nil {
+			t.Fatalf("dropping %q still reached the service", drop)
+		}
+	}
+}
+
+// The five limits are three byte counts, a count and a flag — all forwarded in
+// one struct precisely so they cannot be transposed by a positional call, and
+// the acting user has to arrive for the "changed by" line in the form.
+func TestUpdateAttachmentLimits_ForwardsTheWholeSection(t *testing.T) {
+	svc := &fakeSettingsSvc{}
+	userID := uuid.New()
+	r := newSettingsRouterWithSubject(svc, userID.String())
+
+	w := doSettingsRequest(t, r, http.MethodPut, "/admin/settings/attachment-limits", map[string]any{
+		"blocked_extensions":       []string{"exe", "7z"},
+		"max_file_bytes":           int64(6 << 20),
+		"max_files_per_turn":       3,
+		"max_turn_bytes":           int64(18 << 20),
+		"presigned_enabled":        false,
+		"presigned_max_file_bytes": int64(44 << 20),
+	})
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if len(svc.lastAttachmentBlocked) != 2 || svc.lastAttachmentFileBytes != 6<<20 ||
+		svc.lastAttachmentFiles != 3 || svc.lastAttachmentTurnBytes != 18<<20 {
+		t.Fatalf("multipart limits = %v %d %d %d",
+			svc.lastAttachmentBlocked, svc.lastAttachmentFileBytes, svc.lastAttachmentFiles, svc.lastAttachmentTurnBytes)
+	}
+	if svc.lastAttachmentPresigned || svc.lastAttachmentPresignedBytes != 44<<20 {
+		t.Fatalf("direct limits = %v %d", svc.lastAttachmentPresigned, svc.lastAttachmentPresignedBytes)
+	}
+	if svc.lastAttachmentUpdatedBy != userID {
+		t.Fatalf("acting user = %s, want %s", svc.lastAttachmentUpdatedBy, userID)
+	}
+	// An off switch is reported back as off: the composer reads the same shape the
+	// admin wrote, so a save that loses the flag would re-open the big path.
+	if !bytes.Contains(w.Body.Bytes(), []byte(`"presigned_enabled":false`)) {
+		t.Fatalf("response lost the switch: %s", w.Body)
+	}
+}
+
+// A rejected value must reach the form as the service's own message, not as a
+// saved section.
+func TestUpdateAttachmentLimits_ServiceRejects_ReturnsError(t *testing.T) {
+	svc := &fakeSettingsSvc{attachmentErr: apierr.New(apierr.CodeBadRequest,
+		"presigned_max_file_bytes must be between 1048576 and 52428800")}
+	r := newSettingsRouter(svc, true)
+
+	w := doSettingsRequest(t, r, http.MethodPut, "/admin/settings/attachment-limits", map[string]any{
+		"blocked_extensions":       []string{},
+		"max_file_bytes":           int64(10 << 20),
+		"max_files_per_turn":       10,
+		"max_turn_bytes":           int64(40 << 20),
+		"presigned_enabled":        true,
+		"presigned_max_file_bytes": int64(256 << 20),
+	})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if !bytes.Contains(w.Body.Bytes(), []byte("between 1048576 and 52428800")) {
+		t.Fatalf("the service message did not surface: %s", w.Body)
 	}
 }

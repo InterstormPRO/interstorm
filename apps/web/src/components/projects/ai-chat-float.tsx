@@ -23,6 +23,7 @@ import {
 	startChatSession,
 	stopConversation,
 } from "@/lib/agent-api";
+import type { StagedSend } from "@/lib/chat-attachments-store";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
 import { cn } from "@/lib/utils";
 import { ConversationErrorBox } from "./agents/conversation-error-box";
@@ -154,15 +155,45 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 		});
 	};
 
-	const onNew = async (text: string) => {
+	// A file has to be uploaded into a conversation that already exists, so
+	// staging one in an empty floating chat opens that conversation first, as a
+	// draft (no turn dispatched). Setting conversationId makes it the chat the
+	// person is now in: the tray keeps its chips (see the store's bind) and the
+	// first real message resumes the paused conversation through the ordinary
+	// reply path below, naming the ids of the files inside it.
+	const createDraft = async (hint: string): Promise<string> => {
+		if (conversationId) return conversationId;
+		if (!agentId) throw new Error(t("aiChat.selectAgentFirst"));
+		// "Auto" resolves an agent from the opening message, and there isn't one
+		// yet — the text typed so far is the best hint of what this chat is for.
+		const question = hint || t("agents.thread.attach.autoHint");
+		const resolvedAgentId =
+			agentId === AUTO_AGENT_ID
+				? (await resolveAutoAgent(projectId, question)).agent_id
+				: agentId;
+		const result = await startChatSession(projectId, resolvedAgentId, {
+			draft: true,
+		});
+		qc.setQueryData(
+			conversationQueryOptions(projectId, result.conversation.id).queryKey,
+			result.conversation,
+		);
+		setConversationId(result.conversation.id);
+		return result.conversation.id;
+	};
+
+	const onNew = async (text: string, staged?: StagedSend) => {
 		// Snapshot now (not read again after any await) so a badge staged
 		// mid-send can't sneak into this message or get cleared under it.
 		const contextItems = useContextInjectionStore.getState().items;
+		// The files the composer uploaded into this chat; only ids go into the
+		// turn, agent-runner reads the bytes back through the agent's route.
+		const attachmentIds = staged?.attachmentIds ?? [];
 
 		// Guards against a fast double-Enter firing two requests (e.g. two
 		// chat sessions) before the first one resolves and flips isRunning.
 		setIsSubmitting(true);
-		optimistic.begin({ text, contextItems });
+		optimistic.begin({ text, contextItems, attachmentIds });
 		setSendError(null);
 		try {
 			if (!conversationId) {
@@ -205,6 +236,8 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 					conversation.id,
 					text,
 					contextItems,
+					undefined,
+					attachmentIds,
 				);
 				useContextInjectionStore.getState().clear();
 				invalidate();
@@ -214,7 +247,7 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 				projectId,
 				conversation.agent_id,
 				conversation.chat_session_id,
-				{ message: text, contextItems },
+				{ message: text, contextItems, attachment_ids: attachmentIds },
 			);
 			useContextInjectionStore.getState().clear();
 			// The previous conversation may have already ended (explicitly
@@ -394,6 +427,17 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 									onCancel={onCancel}
 									components={THREAD_COMPONENTS}
 									environmentReady={environmentReady}
+									// Attaching is part of taking part: whoever may post here
+									// may put a file in (the upload route is gated by the same
+									// conversations:write), and a project chat is shared, so the
+									// composer says so before the bytes leave the machine.
+									attachments={{
+										projectId,
+										conversationId,
+										canUpload: canReply,
+										shared: true,
+										createDraft,
+									}}
 									// A chat_message trigger always persists the user's own
 									// message before the agent runs (see handler.Handle), so
 									// a failed/recoverable turn almost never has

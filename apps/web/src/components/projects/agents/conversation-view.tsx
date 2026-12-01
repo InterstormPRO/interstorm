@@ -42,6 +42,7 @@ import {
 } from "@/lib/agent-api";
 import { useAgentDirectory } from "@/lib/agent-directory";
 import { isForbiddenError } from "@/lib/api-error";
+import type { StagedSend } from "@/lib/chat-attachments-store";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
 import { cn } from "@/lib/utils";
 import { useAgentBusyPrompt } from "./agent-busy-dialog";
@@ -355,20 +356,23 @@ export function ConversationView({
 		},
 	});
 
-	const onNew = async (text: string) => {
+	const onNew = async (text: string, staged?: StagedSend) => {
 		if (!conversation) {
 			throw new Error(t("agents.conversationView.conversationEnded"));
 		}
 		// Snapshot now (not read again after any await) so a badge staged
 		// mid-send can't sneak into this message or get cleared under it.
 		const contextItems = useContextInjectionStore.getState().items;
+		// The files the composer already uploaded into this dialog. The ids are
+		// what the message names; agent-runner reads the bytes back.
+		const attachmentIds = staged?.attachmentIds ?? [];
 
 		setSendError(null);
-		optimistic.begin({ text, contextItems });
+		optimistic.begin({ text, contextItems, attachmentIds });
 		// While the busy dialog is open the message hasn't been sent yet.
 		const busyHooks = {
 			onAsk: optimistic.discard,
-			onResume: () => optimistic.begin({ text, contextItems }),
+			onResume: () => optimistic.begin({ text, contextItems, attachmentIds }),
 		};
 		// Sending is the reader asking to see the reply: without this a reader
 		// who had scrolled up keeps `following` off, and everything that
@@ -393,12 +397,14 @@ export function ConversationView({
 									text,
 									contextItems,
 									onBusy,
+									attachmentIds,
 								)
 							: sendGlobalConversationMessage(
 									conversation.id,
 									text,
 									contextItems,
 									onBusy,
+									attachmentIds,
 								),
 					busyHooks,
 				);
@@ -415,11 +421,13 @@ export function ConversationView({
 								message: text,
 								contextItems,
 								on_busy: onBusy,
+								attachment_ids: attachmentIds,
 							})
 						: sendGlobalChatMessage(chatSessionId, {
 								message: text,
 								contextItems,
 								on_busy: onBusy,
+								attachment_ids: attachmentIds,
 							}),
 				busyHooks,
 			);
@@ -699,6 +707,16 @@ export function ConversationView({
 						turnAnchor="bottom"
 						environmentReady={environmentReady}
 						artifactTaskLink={artifactTaskLink}
+						attachments={{
+							// A dialog this view can post to is a dialog it can put a
+							// file into: the upload route is gated by the same
+							// conversations:write (and a global dialog by ownership,
+							// which reaching this view already proves).
+							projectId: projectId ?? null,
+							conversationId,
+							canUpload: canControl,
+							shared: !!projectId,
+						}}
 						pendingLabel={
 							codeInterpreterEnabled && !environmentReady
 								? t("agents.thread.sandboxStarting")

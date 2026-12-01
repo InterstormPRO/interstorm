@@ -40,7 +40,9 @@ import {
 // handlers): the reader's cookies authorize it, and the response's CSP decides
 // what the browser may do with the bytes.
 
-const KIND_ICONS: Record<ChatAttachmentKind, LucideIcon> = {
+// Exported because the composer's staged chips file the same shape with the
+// same icon: a file looks like the same thing before it is sent as after.
+export const ATTACHMENT_KIND_ICONS: Record<ChatAttachmentKind, LucideIcon> = {
 	image: FileImageIcon,
 	pdf: FileTextIcon,
 	html: Code2Icon,
@@ -79,7 +81,7 @@ function AttachmentCard({
 }) {
 	const { t } = useTranslation("projects");
 	const kind = chatAttachmentKind(attachment);
-	const Icon = KIND_ICONS[kind];
+	const Icon = ATTACHMENT_KIND_ICONS[kind];
 	const previewable = chatAttachmentPreviewKind(attachment) !== null;
 	const description = [
 		formatAttachmentSize(attachment.fileSize),
@@ -142,14 +144,23 @@ function AttachmentCard({
 	);
 }
 
-/** The cards under one assistant reply, plus the shared preview dialog. */
+/** The cards under one assistant reply, plus the shared preview dialog.
+ *  Also used for the files a person attached themselves, which are the same
+ *  rows in the same dialog — only the heading differs, so the caller may say
+ *  which one it wants. */
 export const AttachmentCards = memo(function AttachmentCards({
 	attachments,
 	taskLink,
+	titleKey = "agents.artifacts.attachmentsTitle",
 }: {
 	attachments: readonly ChatAttachment[];
 	/** Set when this thread belongs to a project conversation. */
 	taskLink?: ArtifactsTaskLink | undefined;
+	/** Heading key, pluralized by count. The literal union (rather than string)
+	 *  is what keeps `t` type-checked on the call below. */
+	titleKey?:
+		| "agents.artifacts.attachmentsTitle"
+		| "agents.artifacts.user.attachmentsTitle";
 }) {
 	const { t } = useTranslation("projects");
 	const [preview, setPreview] = useState<ChatAttachment | null>(null);
@@ -171,7 +182,7 @@ export const AttachmentCards = memo(function AttachmentCards({
 	return (
 		<div className="my-2 flex flex-col gap-1.5">
 			<p className="text-xs font-medium text-muted-foreground">
-				{t("agents.artifacts.attachmentsTitle", { count: attachments.length })}
+				{t(titleKey, { count: attachments.length })}
 			</p>
 			<div className="flex flex-wrap gap-2">
 				{attachments.map((attachment) => (

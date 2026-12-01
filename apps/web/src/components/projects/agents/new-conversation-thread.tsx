@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Thread } from "@/components/chat/thread";
 import type { ChatMessage } from "@/components/chat/types";
@@ -13,10 +13,17 @@ import {
 	globalConversationQueryOptions,
 	resolveAutoAgent,
 	resolveGlobalAutoAgent,
+	sendChatMessage,
+	sendConversationMessage,
+	sendGlobalChatMessage,
+	sendGlobalConversationMessage,
 	startChatSession,
 	startGlobalChatSession,
+	updateConversationChatMode,
+	updateGlobalConversationChatMode,
 } from "@/lib/agent-api";
 import { useAgentDirectory } from "@/lib/agent-directory";
+import type { StagedSend } from "@/lib/chat-attachments-store";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
 import { useAgentBusyPrompt } from "./agent-busy-dialog";
 import {
@@ -61,6 +68,22 @@ import { useConversationsTab } from "./conversations-tab";
 // per-member chat session. The two are told apart by the conversation's
 // source_channel, and answered/renamed/deleted through the same routes either
 // way, so only this creation call branches.
+// The dialog a staged file forced into existence before the first message was
+// ever typed (see ThreadProps.attachments' `createDraft`): the bytes need a
+// conversation id to be uploaded against, so the composer opens a draft turn
+// (dto.CreateChatDialogRequest.Draft / StartChatSessionRequest.Draft — a real
+// conversation row, no trigger dispatched) and the opening message then resumes
+// it. Held in a ref, not state: both the upload and the send read it, and a send
+// can land in the same tick the draft was created.
+type DraftConversation = {
+	conversation: AgentConversation;
+	/** Only a runs-tab chat session replies through
+	 *  /agents/:agentId/chat-sessions/:sessionId/messages; a dialog has no session
+	 *  of its own and is answered by conversation id. */
+	sessionId: string | null;
+	agentId: string;
+};
+
 export function NewConversationThread({
 	projectId,
 }: {
@@ -142,70 +165,174 @@ export function NewConversationThread({
 	const { dialog: agentBusyDialog, send: sendWithBusyPrompt } =
 		useAgentBusyPrompt();
 
-	const onNew = async (text: string) => {
+	const draftRef = useRef<DraftConversation | null>(null);
+
+	// A file can only be uploaded into a conversation that already exists, so
+	// staging one on a blank composer creates that conversation first — without
+	// dispatching a turn. Returns its id for the store to upload against; the
+	// first real message then names the file inside it.
+	const createDraft = async (hint: string): Promise<string> => {
+		const held = draftRef.current;
+		if (held) return held.conversation.id;
 		if (!agentId) throw new Error(t("aiChat.selectAgentFirst"));
+		// "Auto" picks an agent from the opening message, and there isn't one yet:
+		// resolve against what was typed so far, or against the fact that the
+		// person is attaching a file, which is the whole of their intent here.
+		const question = hint || t("agents.thread.attach.autoHint");
+		const resolvedAgentId =
+			agentId === AUTO_AGENT_ID
+				? projectId
+					? (await resolveAutoAgent(projectId, question)).agent_id
+					: (await resolveGlobalAutoAgent(question)).agent_id
+				: agentId;
+		let conversation: AgentConversation;
+		if (projectId) {
+			if (isDialog) {
+				conversation = await createChatDialog(projectId, resolvedAgentId, {
+					message: "",
+					draft: true,
+				});
+			} else {
+				conversation = (
+					await startChatSession(projectId, resolvedAgentId, {
+						draft: true,
+						...(environmentId ? { environment_id: environmentId } : {}),
+						...(folderId ? { folder_id: folderId } : {}),
+					})
+				).conversation;
+			}
+		} else if (isDialog) {
+			conversation = await createGlobalChatDialog(resolvedAgentId, {
+				message: "",
+				draft: true,
+			});
+		} else {
+			conversation = (
+				await startGlobalChatSession(resolvedAgentId, { draft: true })
+			).conversation;
+		}
+		draftRef.current = {
+			conversation,
+			// Read back off the row rather than the session payload: every draft
+			// path above links the two server-side, and this is the one field name
+			// both of them are guaranteed to fill.
+			sessionId: conversation.chat_session_id ?? null,
+			agentId: resolvedAgentId,
+		};
+		qc.setQueryData(
+			(projectId
+				? conversationQueryOptions(projectId, conversation.id)
+				: globalConversationQueryOptions(conversation.id)
+			).queryKey,
+			conversation,
+		);
+		return conversation.id;
+	};
+
+	const onNew = async (text: string, staged?: StagedSend) => {
+		const held = draftRef.current;
+		if (!agentId && !held) throw new Error(t("aiChat.selectAgentFirst"));
 		// Snapshot now (not read again after any await) so a badge staged
 		// mid-send can't sneak into this message or get cleared under it.
 		const contextItems = useContextInjectionStore.getState().items;
+		// Files the composer already uploaded — into the draft above, or into the
+		// dialog this page had open. Only ids travel; agent-runner reads bytes.
+		const attachmentIds = staged?.attachmentIds ?? [];
 
 		// Guards against a fast double-Enter firing two chat sessions before
 		// the first request resolves and this component navigates away.
 		setIsSubmitting(true);
 		setSendError(null);
+		let usedDraft = false;
 		try {
-			// "Auto" isn't a real agent — resolve it to one via Jev, based on
-			// this opening message, before starting the session. Any failure
-			// here (e.g. no agents to choose from) surfaces through the same
-			// catch block below as an ordinary send failure.
-			const resolvedAgentId =
-				agentId === AUTO_AGENT_ID
-					? projectId
-						? (await resolveAutoAgent(projectId, text)).agent_id
-						: (await resolveGlobalAutoAgent(text)).agent_id
-					: agentId;
-			if (projectId) {
-				let conversation: AgentConversation;
-				if (isDialog) {
-					// A dialog's environment is resolved server-side from the agent's
-					// own defaults (see agent.CreateChatDialog), so the
-					// environment/folder pickers are only offered for chat sessions.
-					conversation = await sendWithBusyPrompt((onBusy) =>
-						createChatDialog(projectId, resolvedAgentId, {
-							message: text,
-							contextItems,
-							...(codeInterpreter ? { code_interpreter: true } : {}),
-							on_busy: onBusy,
-						}),
-					);
-				} else {
-					const result = await sendWithBusyPrompt((onBusy) =>
-						startChatSession(projectId, resolvedAgentId, {
-							message: text,
-							...(environmentId ? { environment_id: environmentId } : {}),
-							...(folderId ? { folder_id: folderId } : {}),
-							contextItems,
-							on_busy: onBusy,
-						}),
-					);
-					conversation = result.conversation;
+			let conversation: AgentConversation;
+			if (held) {
+				usedDraft = true;
+				// A draft was only ever opened to hold a file, so this message is its
+				// first turn: resume it instead of starting a second conversation
+				// whose attachments would be sitting in the first one.
+				if (codeInterpreter && isDialog) {
+					// createChatDialog deliberately ignores code_interpreter for a draft
+					// (there is no turn to start a sandbox for), so the toggle is
+					// applied here — before the message, so the turn runs escalated.
+					await (projectId
+						? updateConversationChatMode(projectId, held.conversation.id, true)
+						: updateGlobalConversationChatMode(held.conversation.id, true));
 				}
-				useContextInjectionStore.getState().clear();
-				qc.setQueryData(
-					conversationQueryOptions(projectId, conversation.id).queryKey,
-					conversation,
-				);
-				// Covers both lists on this page — see dialogsQueryOptions's
-				// deliberately shared key prefix.
-				void qc.invalidateQueries({
-					queryKey: ["projects", projectId, "conversations"],
+				conversation = await sendWithBusyPrompt(async (onBusy) => {
+					if (held.sessionId) {
+						return projectId
+							? await sendChatMessage(projectId, held.agentId, held.sessionId, {
+									message: text,
+									contextItems,
+									on_busy: onBusy,
+									attachment_ids: attachmentIds,
+								})
+							: await sendGlobalChatMessage(held.sessionId, {
+									message: text,
+									contextItems,
+									on_busy: onBusy,
+									attachment_ids: attachmentIds,
+								});
+					}
+					if (projectId) {
+						await sendConversationMessage(
+							projectId,
+							held.conversation.id,
+							text,
+							contextItems,
+							onBusy,
+							attachmentIds,
+						);
+					} else {
+						await sendGlobalConversationMessage(
+							held.conversation.id,
+							text,
+							contextItems,
+							onBusy,
+							attachmentIds,
+						);
+					}
+					return held.conversation;
 				});
-				navigate({
-					to: "/projects/$projectId/conversations/$conversationId",
-					params: { projectId, conversationId: conversation.id },
-				});
+				draftRef.current = null;
 			} else {
-				let conversation: AgentConversation;
-				if (isDialog) {
+				// "Auto" isn't a real agent — resolve it to one via Jev, based on
+				// this opening message, before starting the session. Any failure
+				// here (e.g. no agents to choose from) surfaces through the same
+				// catch block below as an ordinary send failure.
+				const resolvedAgentId =
+					agentId === AUTO_AGENT_ID
+						? projectId
+							? (await resolveAutoAgent(projectId, text)).agent_id
+							: (await resolveGlobalAutoAgent(text)).agent_id
+						: agentId;
+				if (projectId) {
+					if (isDialog) {
+						// A dialog's environment is resolved server-side from the agent's
+						// own defaults (see agent.CreateChatDialog), so the
+						// environment/folder pickers are only offered for chat sessions.
+						conversation = await sendWithBusyPrompt((onBusy) =>
+							createChatDialog(projectId, resolvedAgentId, {
+								message: text,
+								contextItems,
+								...(codeInterpreter ? { code_interpreter: true } : {}),
+								on_busy: onBusy,
+							}),
+						);
+					} else {
+						const result = await sendWithBusyPrompt((onBusy) =>
+							startChatSession(projectId, resolvedAgentId, {
+								message: text,
+								...(environmentId ? { environment_id: environmentId } : {}),
+								...(folderId ? { folder_id: folderId } : {}),
+								contextItems,
+								on_busy: onBusy,
+							}),
+						);
+						conversation = result.conversation;
+					}
+				} else if (isDialog) {
 					conversation = await sendWithBusyPrompt((onBusy) =>
 						createGlobalChatDialog(resolvedAgentId, {
 							message: text,
@@ -224,19 +351,38 @@ export function NewConversationThread({
 					);
 					conversation = result.conversation;
 				}
-				useContextInjectionStore.getState().clear();
+			}
+			useContextInjectionStore.getState().clear();
+			if (!usedDraft) {
+				// Seed the cache before navigating. A draft is skipped: it was seeded
+				// when it was created, and by now the row is running, so re-seeding the
+				// pre-send copy would put a stale status back on screen.
 				qc.setQueryData(
-					globalConversationQueryOptions(conversation.id).queryKey,
+					(projectId
+						? conversationQueryOptions(projectId, conversation.id)
+						: globalConversationQueryOptions(conversation.id)
+					).queryKey,
 					conversation,
 				);
-				void qc.invalidateQueries({
-					queryKey: ["global-chat", "conversations"],
-				});
-				navigate({
-					to: "/conversations/$conversationId",
-					params: { conversationId: conversation.id },
-				});
 			}
+			// Covers both lists on this page — see dialogsQueryOptions's
+			// deliberately shared key prefix.
+			void qc.invalidateQueries({
+				queryKey: projectId
+					? ["projects", projectId, "conversations"]
+					: ["global-chat", "conversations"],
+			});
+			navigate(
+				projectId
+					? {
+							to: "/projects/$projectId/conversations/$conversationId",
+							params: { projectId, conversationId: conversation.id },
+						}
+					: {
+							to: "/conversations/$conversationId",
+							params: { conversationId: conversation.id },
+						},
+			);
 		} catch (err) {
 			const key = chatSessionAccessDeniedKey(err);
 			if (key) {
@@ -292,6 +438,15 @@ export function NewConversationThread({
 								<ConversationErrorBox message={sendError} />
 							) : undefined
 						}
+						attachments={{
+							// Attaching a file is part of taking part in the dialog, so the
+							// same gate that lets this composer start one lets it upload.
+							projectId: projectId ?? null,
+							conversationId: null,
+							canUpload: canStartConversation,
+							shared: !!projectId,
+							createDraft,
+						}}
 					/>
 				</CodeInterpreterContext.Provider>
 			</EnvironmentPickerContext.Provider>

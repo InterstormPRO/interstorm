@@ -984,6 +984,25 @@
 				"loadFailed": "비용 설정을 불러올 수 없습니다.",
 				"saveFailed": "비용 설정을 저장할 수 없습니다."
 			}
+		},
+		"attachLimits": {
+			"title": "첨부 파일 제한",
+			"description": "사용자가 자신의 기기에서 대화에 가져올 수 있는 내용입니다. 파일은 코드를 실행하는 샌드박스에 전달되므로 로그인 정책과 같은 자리에 있습니다.",
+			"extensions": "차단된 확장자",
+			"extensionsHint": "쉼표 또는 줄바꿈으로 구분, 점 제외: exe는 report.exe를 차단합니다.",
+			"maxFile": "파일 최대 크기",
+			"maxFiles": "메시지당 파일 수",
+			"maxTurn": "메시지당 총 크기 한도",
+			"unitMiB": "MiB",
+			"direct": "직접 업로드",
+			"directHint": "위의 제한보다 큰 파일은 브라우저에서 개체 저장소로 5 MiB씩 바로 전송되므로 API가 이를 보관하지 않습니다. 텍스트는 추출되지 않지만 파일 자체는 샌드박스의 에이전트에 전달됩니다.",
+			"directMax": "직접 업로드 최대 크기",
+			"tooManyExtensions": "확장자는 최대 {{count}}개입니다.",
+			"outOfRange": "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",
+			"errors": {
+				"loadFailed": "첨부 정책을 불러오지 못했습니다.",
+				"saveFailed": "첨부 정책을 저장하지 못했습니다."
+			}
 		}
 	},
 	"serviceAccounts": {

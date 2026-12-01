@@ -984,6 +984,25 @@
 				"loadFailed": "Couldn't load the cost settings.",
 				"saveFailed": "Couldn't save the cost settings."
 			}
+		},
+		"attachLimits": {
+			"title": "Attachment limits",
+			"description": "What people may bring into an agent dialog from their own machine. Files reach a sandbox that runs code on them, which is why this sits with the sign-in policy.",
+			"extensions": "Blocked extensions",
+			"extensionsHint": "Comma- or newline-separated, without the dot: exe blocks report.exe.",
+			"maxFile": "Largest file",
+			"maxFiles": "Files per message",
+			"maxTurn": "Largest total per message",
+			"unitMiB": "MiB",
+			"direct": "Direct upload",
+			"directHint": "Files larger than the limit above travel from the browser straight to the file store in 5 MiB parts, so the API never buffers them. Their text is not extracted — the agent still gets the whole file in the sandbox.",
+			"directMax": "Largest direct file",
+			"tooManyExtensions": "At most {{count}} extensions.",
+			"outOfRange": "Enter a whole number between {{min}} and {{max}}.",
+			"errors": {
+				"loadFailed": "Could not load the attachment policy.",
+				"saveFailed": "Could not save the attachment policy."
+			}
 		}
 	},
 	"serviceAccounts": {

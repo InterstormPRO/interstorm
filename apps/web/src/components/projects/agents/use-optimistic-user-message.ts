@@ -12,6 +12,9 @@ type PendingMessage = {
 	conversationId: string | null;
 	text: string;
 	contextItems: ContextItem[];
+	/** The dialog files the message carries, so its bubble can show their cards
+	 *  before the server's own `user_message` row lands. */
+	attachmentIds: string[];
 	/** Highest event_index on screen when the message was sent: only a
 	 *  `user_message` past it can be this message's persisted echo. */
 	baseIndex: number;
@@ -23,7 +26,11 @@ export type UseOptimisticUserMessage = {
 	events: AgentConversationEvent[];
 	/** True from send until the server's own `user_message` event arrives. */
 	pending: boolean;
-	begin: (message: { text: string; contextItems: ContextItem[] }) => void;
+	begin: (message: {
+		text: string;
+		contextItems: ContextItem[];
+		attachmentIds?: string[];
+	}) => void;
 	/** Drops the optimistic message (the send failed or was cancelled). */
 	discard: () => void;
 	/** Re-scopes the overlay to the conversation the reply actually landed in
@@ -111,12 +118,13 @@ export function useOptimisticUserMessage(
 	lastIndexRef.current = events.at(-1)?.event_index ?? -1;
 
 	const begin = useCallback<UseOptimisticUserMessage["begin"]>(
-		({ text, contextItems }) => {
+		({ text, contextItems, attachmentIds }) => {
 			setPendingMessage({
 				conversationId,
 				// The server persists the trimmed text; match and render that.
 				text: text.trim(),
 				contextItems,
+				attachmentIds: attachmentIds ?? [],
 				baseIndex: lastIndexRef.current,
 				createdAt: new Date().toISOString(),
 			});
@@ -146,6 +154,11 @@ export function useOptimisticUserMessage(
 			payload: {
 				content: { type: "text", text: pending.text },
 				context_items: toWireContextItems(pending.contextItems),
+				// Same shape agent-runner writes on the real row (see its
+				// handler.go), so the transcript reads one field either way.
+				...(pending.attachmentIds.length > 0
+					? { attachment_ids: pending.attachmentIds }
+					: {}),
 			},
 			created_at: pending.createdAt,
 		};

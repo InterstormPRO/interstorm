@@ -39,6 +39,24 @@ var (
 	// asked to read a file larger than MaxAttachmentContentSize into memory.
 	ErrAttachmentContentTooLarge = errors.New("attachment exceeds the maximum size that can be read inline")
 
+	// ErrAttachmentTypeBlocked is returned when a human upload carries an
+	// extension the workspace blacklist refuses. A file lands in the sandbox
+	// working directory, so this is the guard that keeps an executable or an
+	// archive out of a place where the agent runs code.
+	ErrAttachmentTypeBlocked = errors.New("attachment type is not allowed in a conversation")
+	// ErrAttachmentQuotaExceeded is returned when one message carries more
+	// attached files, or more bytes of them, than the workspace allows per turn.
+	ErrAttachmentQuotaExceeded = errors.New("conversation attachment limit exceeded for this message")
+	// ErrAttachmentTooLarge is returned when one human upload exceeds the
+	// configured per-file ceiling (distinct from ErrAttachmentContentTooLarge,
+	// which is the inline-read ceiling a download hits).
+	ErrAttachmentTooLarge = errors.New("attachment exceeds the maximum allowed upload size")
+	// ErrAttachmentNotAuthor is returned when someone other than the account
+	// that uploaded a file tries to remove it from the conversation. A project
+	// dialog is shared, so every member may read and attach; only the author
+	// may take the file away from the others.
+	ErrAttachmentNotAuthor = errors.New("only the account that attached this file may remove it")
+
 	// ErrAvatarTooLarge is returned when an avatar upload exceeds MaxAvatarUploadSize.
 	ErrAvatarTooLarge = errors.New("avatar file exceeds the maximum allowed size")
 	// ErrAvatarContentTypeInvalid is returned when an avatar upload's content

@@ -31,6 +31,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000066_unified_accounts.sql` | Introduces `accounts` (one row per user, agent or service account) as the single home for identity, name, avatar and soft-delete; `users` and `agents` become extension tables keyed by the account id; `role_attachments`, `project_members`, `api_keys` and the audit columns reference `accounts`; the duplicated and legacy columns are dropped. See [Accounts model](#accounts-model). |
 | `000096_skill_packages.sql` | Multi-file skills. Adds the workspace catalog `skill_packages` (name, version, provenance `builtin`/`uploaded`/`git`, source URL/ref/path) and `skill_package_files` (one BYTEA row per file with its Unix mode), plus a nullable `agent_skills.package_id` (`ON DELETE SET NULL`) so an agent still attaches a skill with an ordinary `agent_skills` row. See [AI agent schema](../ai-agent/database-schema.md#skill_packages--skill_package_files-000096). |
 | `000101_conversation_attachments.sql` | Artifacts in chat. Adds `conversation_attachments` — the files an agent produced for a conversation — as a join table to the shared `files` registry, with a unique `(conversation_id, file_id)`. See [AI agent schema](../ai-agent/database-schema.md#conversation_attachments-000101). |
+| `000119_conversation_upload_attachments.sql` | Files a person uploads into a conversation. Adds `conversation_attachments.extract_text` and `extract_status` (`none\|ready\|failed\|skipped\|too_large`) — the text read out of the file at upload time, which is how a turn with no sandbox sees it at all. Adds the upload policy to `workspace_settings`: `attachment_blocked_extensions`, `attachment_max_file_bytes` (10 MiB), `attachment_max_files_per_turn` (10), `attachment_max_turn_bytes` (40 MiB), `attachment_presigned_enabled` and `attachment_presigned_max_file_bytes` (50 MiB), each CHECK-bounded; and `agents.vision_enabled`. Which message carried which files is the `user_message` event's `attachment_ids` payload rather than a column: that event row is written by the runner, so its id does not exist when the message is sent. See [AI agent schema](../ai-agent/database-schema.md#conversation_attachments-000101). |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -505,6 +506,8 @@ Table agents {
   system_prompt text [not null, default: '']
   max_iterations integer [not null, default: 50]
   timeout_minutes integer [not null, default: 30]
+  self_verify_enabled boolean [not null, default: true, note: 'Chat-mode switch (000097): the runner re-reads it per turn, so a settings change applies to the next turn of a live dialog.']
+  vision_enabled boolean [not null, default: false, note: 'Whether this agent\'s model takes image content parts (000119). Explicit rather than guessed from llm_model, because a provider can serve a text-only endpoint under a vision-looking name; off means uploaded pictures are sent as their stored transcript.']
   git_committer_name varchar [not null, default: 'paca-agent']
   git_committer_email varchar [not null]
   indexes {
@@ -656,15 +659,18 @@ Table agent_conversation_events {
   }
 }
 
-// The files an agent left in a conversation (000101). A join table to the
-// shared files registry rather than a column on files: one file may also be
+// The files in a conversation (000101): artifacts the agent produced and,
+// since 000119, files a person uploaded from their own disk. A join table to
+// the shared files registry rather than a column on files: one file may also be
 // a task attachment, and the conversation side carries its own audit columns.
 Table conversation_attachments {
   id uuid [primary key]
   conversation_id uuid [not null, ref: > agent_conversations.id, note: 'ON DELETE CASCADE']
   file_id uuid [not null, ref: > files.id, note: 'ON DELETE CASCADE']
-  created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL']
+  created_by uuid [null, ref: > accounts.id, note: 'ON DELETE SET NULL. Set for a human upload, NULL for the agent-runner path.']
   created_at timestamp [not null]
+  extract_text text [null, note: 'Text read out of the file at upload time (000119), stored up to 200k characters; the runner trims it to the per-turn budget. NULL when nothing was read.']
+  extract_status varchar [not null, default: 'none', note: 'none | ready | failed | skipped | too_large (000119), CHECK conversation_attachments_extract_status_check. Repos list enum columns explicitly, so the insert sets it rather than relying on the default.']
 
   indexes {
     (conversation_id, file_id) [unique]

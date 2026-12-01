@@ -8,7 +8,10 @@ import {
 	chatAttachmentKind,
 	chatAttachmentPreviewKind,
 	formatAttachmentSize,
+	namePastedFile,
+	parseAttachmentIds,
 	parseChatAttachments,
+	pastedFilesForTray,
 } from "@/lib/chat-attachments";
 
 const EVENT_ATTACHMENT = {
@@ -205,5 +208,60 @@ describe("attachment urls and sizes", () => {
 		expect(formatAttachmentSize(1024)).toBe("1.0 KB");
 		expect(formatAttachmentSize(20480)).toBe("20 KB");
 		expect(formatAttachmentSize(3 * 1024 * 1024)).toBe("3.0 MB");
+	});
+});
+
+describe("namePastedFile", () => {
+	it("renames a screenshot the clipboard left anonymous", () => {
+		const renamed = namePastedFile(
+			new File(["x"], "image.png", { type: "image/png" }),
+		);
+
+		expect(renamed.name).toMatch(
+			/^screenshot-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}\.png$/,
+		);
+		expect(renamed.type).toBe("image/png");
+		expect(renamed.size).toBe(1);
+		// A pasted file that arrived nameless is renamed just the same.
+		expect(namePastedFile(new File(["x"], "blob")).name).toMatch(
+			/^screenshot-/,
+		);
+	});
+
+	it("keeps a name the person gave the file", () => {
+		expect(
+			namePastedFile(new File(["x"], "diagram.svg", { type: "image/svg+xml" }))
+				.name,
+		).toBe("diagram.svg");
+	});
+
+	it("spells jpeg the way the file list does", () => {
+		expect(
+			namePastedFile(new File(["x"], "", { type: "image/jpeg" })).name,
+		).toMatch(/\.jpg$/);
+	});
+});
+
+describe("pastedFilesForTray", () => {
+	const clipboard = {
+		files: [new File(["x"], "image.png", { type: "image/png" })],
+	};
+
+	it("takes the files only when the dialog accepts uploads", () => {
+		expect(pastedFilesForTray(clipboard, true)).toHaveLength(1);
+		// Without the write gate the paste keeps its old meaning: a link, not a
+		// file the server would refuse anyway.
+		expect(pastedFilesForTray(clipboard, false)).toEqual([]);
+		expect(pastedFilesForTray(null, true)).toEqual([]);
+	});
+});
+
+describe("parseAttachmentIds", () => {
+	it("reads a payload array and the same array encoded as a string", () => {
+		expect(parseAttachmentIds(["a", "b"])).toEqual(["a", "b"]);
+		expect(parseAttachmentIds('["a",42,""]')).toEqual(["a"]);
+		expect(parseAttachmentIds(undefined)).toEqual([]);
+		expect(parseAttachmentIds("not json")).toEqual([]);
+		expect(parseAttachmentIds({ a: 1 })).toEqual([]);
 	});
 });

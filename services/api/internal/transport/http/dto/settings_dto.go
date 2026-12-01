@@ -69,6 +69,63 @@ type UpdateCostDisplayRequest struct {
 	CostRubPerUSD *float64 `json:"cost_rub_per_usd"`
 }
 
+// AttachmentLimitsResponse is the human-upload policy: what a person may bring
+// into a dialog from their own disk. It backs two callers at once — the
+// superadmin's card in the security section, and the composer, which reads it to
+// reject a blocked extension before the request goes out. The values are not
+// secret (a user learns them by trying), which is why the read needs no
+// permission while the write is root-equivalent.
+type AttachmentLimitsResponse struct {
+	BlockedExtensions []string `json:"blocked_extensions"`
+	MaxFileBytes      int64    `json:"max_file_bytes"`
+	MaxFilesPerTurn   int      `json:"max_files_per_turn"`
+	MaxTurnBytes      int64    `json:"max_turn_bytes"`
+	// PresignedEnabled says whether the browser may hand its bytes straight to the
+	// object store; PresignedMaxFileBytes is that path's per-file ceiling. The
+	// composer needs both: it picks the transport by file size and has to know
+	// which ceiling to quote when it refuses a file.
+	PresignedEnabled      bool      `json:"presigned_enabled"`
+	PresignedMaxFileBytes int64     `json:"presigned_max_file_bytes"`
+	UpdatedAt             time.Time `json:"updated_at"`
+	UpdatedByName         *string   `json:"updated_by_name,omitempty"`
+}
+
+// AttachmentLimitsFromDomain maps the settings row to its response shape.
+func AttachmentLimitsFromDomain(ws *settingsdom.WorkspaceSettings, updatedByName *string) AttachmentLimitsResponse {
+	blocked := ws.AttachmentBlockedExtensions
+	if blocked == nil {
+		// An empty list is a state, not a missing value: the composer has to be
+		// able to tell "nothing is blocked" apart from "no answer".
+		blocked = []string{}
+	}
+	return AttachmentLimitsResponse{
+		BlockedExtensions: blocked,
+		MaxFileBytes:      ws.AttachmentMaxFileBytes,
+		MaxFilesPerTurn:   ws.AttachmentMaxFilesPerTurn,
+		MaxTurnBytes:      ws.AttachmentMaxTurnBytes,
+		PresignedEnabled:  ws.AttachmentPresignedEnabled,
+		// The stored ceiling, which the repository already keeps inside the domain's
+		// bounds. Not PresignedLimit(): that answers 0 when the path is switched off,
+		// and the admin form would then show and send back a 0 it never typed,
+		// silently dropping the admin's number the next time they switch it on.
+		PresignedMaxFileBytes: ws.AttachmentPresignedMaxFileBytes,
+		UpdatedAt:             ws.UpdatedAt,
+		UpdatedByName:         updatedByName,
+	}
+}
+
+// UpdateAttachmentLimitsRequest is the body for
+// PUT /admin/settings/attachment-limits. Every field is required — the whole
+// section is written at once, so clearing the blacklist means sending [].
+type UpdateAttachmentLimitsRequest struct {
+	BlockedExtensions     []string `json:"blocked_extensions"`
+	MaxFileBytes          *int64   `json:"max_file_bytes"`
+	MaxFilesPerTurn       *int     `json:"max_files_per_turn"`
+	MaxTurnBytes          *int64   `json:"max_turn_bytes"`
+	PresignedEnabled      *bool    `json:"presigned_enabled"`
+	PresignedMaxFileBytes *int64   `json:"presigned_max_file_bytes"`
+}
+
 // AvatarShapedImageResponse is the response body for the logo/favicon
 // initiate/complete/delete endpoints. It's deliberately shaped as
 // {avatar_url, avatar_thumb_url} — the same generic shape every other

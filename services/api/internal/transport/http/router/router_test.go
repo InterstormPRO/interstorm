@@ -167,6 +167,9 @@ func (f *fakeSettingsSvc) UpdateSettings(context.Context, *string, *string, *str
 func (f *fakeSettingsSvc) UpdateCostDisplay(context.Context, settingsdom.CostCurrency, float64, *float64, uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
 	return &settingsdom.WorkspaceSettings{}, nil
 }
+func (f *fakeSettingsSvc) UpdateAttachmentLimits(context.Context, settingsdom.AttachmentLimitsInput, uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
+	return &settingsdom.WorkspaceSettings{}, nil
+}
 
 // The router tests describe callers as a platform role holding these
 // actions and a project role holding those, served to the IAM engine shaped

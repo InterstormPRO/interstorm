@@ -189,7 +189,13 @@ type ConversationService interface {
 	// in place (see the implementation's doc comment): every other
 	// conversation must already be "running" to accept a reply at all, so
 	// there's no capacity decision to make there.
-	SendConversationMessage(ctx context.Context, projectID, conversationID uuid.UUID, message string, memberID uuid.UUID, contextItems []ContextItemRef, onBusy string) error
+	//
+	// attachmentIDs names the conversation's own attachments this message
+	// carries — files the user brought from their own disk. The caller has
+	// already validated them (authorship, per-turn count and volume: see
+	// attachmentdom.Service.ResolveTurnAttachments); the service only puts the
+	// ids on the trigger, because the bytes are the runner's to read.
+	SendConversationMessage(ctx context.Context, projectID, conversationID uuid.UUID, message string, memberID uuid.UUID, contextItems []ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error
 
 	// -- Global chat conversations (ProjectID == uuid.Nil). Thin siblings of
 	// the methods above with the ownership check inverted (ProjectID must be
@@ -221,8 +227,8 @@ type ConversationService interface {
 	DeleteGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
 	GlobalHeartbeat(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
 	// SendGlobalConversationMessage is SendConversationMessage's global-chat
-	// sibling — see its doc comment for onBusy.
-	SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, contextItems []ContextItemRef, onBusy string) error
+	// sibling — see its doc comment for onBusy and attachmentIDs.
+	SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, contextItems []ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error
 
 	// -- Chat dialogs ("Диалоги", source_channel = 'chat'). Creation only:
 	// a dialog is an ordinary conversation once it exists, so reading its
@@ -235,6 +241,12 @@ type ConversationService interface {
 	// "Chat dialogs" doc comment. title, when empty, is derived from
 	// firstMessage. codeInterpreter starts the dialog with its sandbox mode
 	// already on, so its opening turn executes in the escalated sandbox.
+	//
+	// An empty firstMessage creates a draft dialog and dispatches nothing: that
+	// is how the composer attaches a file to a dialog that does not exist yet —
+	// upload needs a conversation_id, so the dialog is created empty first, the
+	// files are uploaded into it, and the user's real first message then names
+	// them through SendConversationMessage.
 	CreateChatDialog(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, firstMessage string, contextItems []ContextItemRef, codeInterpreter bool, onBusy string) (*AgentConversation, error)
 	// CreateGlobalChatDialog is CreateChatDialog's workspace-level sibling:
 	// outside any project and private to actorAccountID.
@@ -253,7 +265,7 @@ type ChatSessionService interface {
 	// see OnBusyQueue's doc comment for what each does when agentID is
 	// already at ParallelismLimit running conversations.
 	StartChatSession(ctx context.Context, projectID, agentID, memberID uuid.UUID, message string, environmentID, folderID *uuid.UUID, contextItems []ContextItemRef, onBusy string) (*AgentChatSession, *AgentConversation, error)
-	SendChatMessage(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID, message string, contextItems []ContextItemRef, onBusy string) (*AgentConversation, error)
+	SendChatMessage(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID, message string, contextItems []ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) (*AgentConversation, error)
 	ListChatMessages(ctx context.Context, sessionID, memberID uuid.UUID, offset, limit int) ([]*AgentConversationEvent, int64, error)
 
 	// -- Global chat sessions (chatting with a global agent from the home
@@ -262,7 +274,7 @@ type ChatSessionService interface {
 
 	ListGlobalChatSessions(ctx context.Context, agentID, actorAccountID uuid.UUID) ([]*AgentChatSession, error)
 	StartGlobalChatSession(ctx context.Context, agentID, actorAccountID uuid.UUID, message string, contextItems []ContextItemRef, onBusy string) (*AgentChatSession, *AgentConversation, error)
-	SendGlobalChatMessage(ctx context.Context, sessionID, actorAccountID uuid.UUID, message string, contextItems []ContextItemRef, onBusy string) (*AgentConversation, error)
+	SendGlobalChatMessage(ctx context.Context, sessionID, actorAccountID uuid.UUID, message string, contextItems []ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) (*AgentConversation, error)
 }
 
 // --- Input types ---
@@ -382,6 +394,10 @@ type UpdateAgentInput struct {
 	// bundled self-verify skill (phase 3.3); silently ignored on every
 	// other agent type, same as the other type-specific fields above.
 	SelfVerifyEnabled *bool
+	// VisionEnabled: nil means unchanged. Only meaningful for a chat agent — it
+	// decides whether an image attached to a turn reaches the model as a picture
+	// or only as its stored description (see Agent.VisionEnabled).
+	VisionEnabled *bool
 	// RagMode: nil means unchanged. Only meaningful for a chat agent —
 	// "auto" makes the runner search the agent's bound knowledge bases
 	// before every turn (phase 4, task 4.4). Rejected on every other type.

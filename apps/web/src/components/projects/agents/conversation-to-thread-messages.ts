@@ -11,6 +11,7 @@ import {
 } from "@/lib/api-error";
 import {
 	type ChatAttachment,
+	parseAttachmentIds,
 	parseChatAttachments,
 } from "@/lib/chat-attachments";
 import { type ChatSource, parseChatSources } from "@/lib/chat-sources";
@@ -466,11 +467,20 @@ export function eventsToThreadMessages(
 			// camelCase ContextItem[] shape here so thread.tsx's UserMessage
 			// can render a read-only badge row via metadata.custom.contextItems.
 			const contextItems = parseContextItems(p.context_items);
+			// The files the person attached to this turn. Only ids are stored, so
+			// thread.tsx resolves them against the conversation's attachment list
+			// and renders the same cards an artifact gets.
+			const attachmentIds = parseAttachmentIds(p.attachment_ids);
 			// A turn with attached context but no typed text still shows its
 			// badges (the bubble hides itself when empty); only a turn with
 			// neither is dropped.
-			if (!text && contextItems.length === 0) continue;
+			if (!text && contextItems.length === 0 && attachmentIds.length === 0) {
+				continue;
+			}
 			flushCurrent();
+			const custom: Record<string, unknown> = {};
+			if (contextItems.length > 0) custom.contextItems = contextItems;
+			if (attachmentIds.length > 0) custom.attachmentIds = attachmentIds;
 			messages.push({
 				id: ev.id,
 				role: "user",
@@ -478,9 +488,7 @@ export function eventsToThreadMessages(
 				// No part at all for a context-only turn: an empty text part still
 				// renders a <p>, which would defeat the bubble's empty:hidden.
 				content: text ? [{ type: "text", text }] : [],
-				...(contextItems.length > 0
-					? { metadata: { custom: { contextItems } } }
-					: {}),
+				...(Object.keys(custom).length > 0 ? { metadata: { custom } } : {}),
 			});
 			continue;
 		}

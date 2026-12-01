@@ -222,6 +222,16 @@ const (
 	CodeAttachmentInvalid Code = "ATTACHMENT_INVALID"
 	// CodeAttachmentTooLarge indicates the attachment exceeds the size that can be read inline.
 	CodeAttachmentTooLarge Code = "ATTACHMENT_TOO_LARGE"
+	// CodeAttachmentTypeBlocked reports a conversation upload whose extension is
+	// on the workspace blacklist. The UI needs it separately from a generic
+	// bad request because the only fix is a different file.
+	CodeAttachmentTypeBlocked Code = "ATTACHMENT_TYPE_BLOCKED"
+	// CodeAttachmentQuotaExceeded reports a message carrying more attached files,
+	// or more bytes of them, than the workspace allows per turn.
+	CodeAttachmentQuotaExceeded Code = "ATTACHMENT_QUOTA_EXCEEDED"
+	// CodeAttachmentNotAuthor reports an attempt to remove a conversation file
+	// someone else uploaded.
+	CodeAttachmentNotAuthor Code = "ATTACHMENT_NOT_AUTHOR"
 	// CodeMultipartUploadIDRequired indicates that a multipart upload_id was not provided.
 	CodeMultipartUploadIDRequired Code = "ATTACHMENT_MULTIPART_UPLOAD_ID_REQUIRED"
 	// CodeNotMultipartUpload indicates that an upload_id was provided for a non-multipart file.

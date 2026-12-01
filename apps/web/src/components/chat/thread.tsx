@@ -1,5 +1,6 @@
 "use client";
 
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	ArrowUpIcon,
 	CheckIcon,
@@ -7,6 +8,7 @@ import {
 	DownloadIcon,
 	ListChecksIcon,
 	MoreHorizontalIcon,
+	PaperclipIcon,
 	SquareIcon,
 } from "lucide-react";
 import {
@@ -25,6 +27,7 @@ import {
 	type ArtifactsTaskLink,
 	AttachmentCards,
 } from "@/components/chat/attachment-cards";
+import { StagedAttachmentRow } from "@/components/chat/attachment-row";
 import { ChatProvider } from "@/components/chat/chat-context";
 import {
 	ContextInjectionRow,
@@ -71,7 +74,15 @@ import {
 	isAskQuestionTool,
 	parseAskQuestionFromCall,
 } from "@/lib/ask-question";
-import { parseChatAttachments } from "@/lib/chat-attachments";
+import {
+	type ChatAttachment,
+	namePastedFile,
+	parseAttachmentIds,
+	parseChatAttachments,
+	pastedFilesForTray,
+} from "@/lib/chat-attachments";
+import type { StagedSend, StageFilesInput } from "@/lib/chat-attachments-store";
+import { useChatAttachmentsStore } from "@/lib/chat-attachments-store";
 import { linkCitations, parseChatSources } from "@/lib/chat-sources";
 import { copyToClipboard } from "@/lib/clipboard";
 import {
@@ -81,6 +92,14 @@ import {
 } from "@/lib/composer-draft";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
 import { parseContextItems } from "@/lib/context-items";
+import {
+	ATTACHMENT_FALLBACK_LIMITS,
+	attachmentLimitsQueryOptions,
+	type ConversationUploadScope,
+	conversationAttachmentsQueryKey,
+	conversationAttachmentsQueryOptions,
+	conversationAttachmentToChatAttachment,
+} from "@/lib/conversation-upload-api";
 import { excerptOf } from "@/lib/mention-api";
 import { cn } from "@/lib/utils";
 
@@ -92,6 +111,31 @@ export type ThreadComponents = {
 	ComposerStart?: ComponentType | undefined;
 };
 
+/**
+ * What the composer needs to offer a file from the person's own disk. The
+ * dialog's other attachments (the agent's artifacts) need nothing here: they are
+ * already resolved through `conversationId`.
+ */
+export type ThreadAttachments = {
+	/** Whose conversation routes the upload uses — null is the workspace's. */
+	projectId: string | null;
+	/** The dialog the files go into, null while it does not exist yet. */
+	conversationId: string | null;
+	/** The reader may put files into this dialog (`conversations:write`, or
+	 *  ownership of their own chat). False hides the control entirely. */
+	canUpload: boolean;
+	/** Project dialogs are readable by the whole team, so the tray says so
+	 *  before the bytes leave the machine rather than after. */
+	shared?: boolean | undefined;
+	/** Makes the dialog to upload into when `conversationId` is null, without
+	 *  dispatching a turn (the draft-dialog contract, see
+	 *  dto.CreateChatDialogRequest.Draft): the first message of a brand-new
+	 *  dialog still has to name files that already live somewhere. Receives the
+	 *  text typed so far, which is what an "Auto" agent pick has to resolve
+	 *  itself against before there is a message to send. */
+	createDraft?: ((hint: string) => Promise<string>) | undefined;
+};
+
 export type ThreadProps = {
 	messages: readonly ChatMessage[];
 	/** The agent is mid-turn: shows the working indicator and a stop button. */
@@ -100,10 +144,14 @@ export type ThreadProps = {
 	disabled?: boolean | undefined;
 	/** The composer is shown but sending is blocked. */
 	sendDisabled?: boolean | undefined;
-	/** Sends the typed text as the user's next message. */
-	onSend: (text: string) => Promise<void> | void;
+	/** Sends the typed text as the user's next message. `staged` names the files
+	 *  the composer uploaded for this turn, plus the draft dialog it had to
+	 *  create to hold them — absent when nothing went along. */
+	onSend: (text: string, staged?: StagedSend) => Promise<void> | void;
 	onCancel?: (() => Promise<void> | void) | undefined;
 	components?: ThreadComponents | undefined;
+	/** Offered only where the composer may take a file from disk. */
+	attachments?: ThreadAttachments | undefined;
 	/** Rendered inside the viewport, above the messages. */
 	viewportHeader?: ReactNode | undefined;
 	/** Rendered inside the viewport, below the messages. */
@@ -153,6 +201,7 @@ export const Thread: FC<ThreadProps> = ({
 	environmentReady = false,
 	pendingLabel,
 	artifactTaskLink,
+	attachments,
 }) => {
 	const { Welcome = ThreadWelcome, ComposerStart } = components ?? {};
 	const isEmpty = messages.length === 0;
@@ -168,6 +217,42 @@ export const Thread: FC<ThreadProps> = ({
 		() => ({ isRunning, lastMessageId, send: onSend }),
 		[isRunning, lastMessageId, onSend],
 	);
+
+	// A user turn carries only the ids of the files attached to it, so its cards
+	// are resolved here against the dialog's own file list — which also survives
+	// a reload, because the ids are persisted on the event.
+	const projectId = attachments?.projectId ?? null;
+	const fileConversationId = attachments?.conversationId ?? null;
+	const scope = useMemo<ConversationUploadScope>(
+		() => ({ projectId }),
+		[projectId],
+	);
+	// A chat nobody attached a file to never asks for the list. The optimistic
+	// message names the same ids, so a send turns this on before its echo lands.
+	const mentionsFiles = useMemo(
+		() =>
+			messages.some(
+				(message) =>
+					message.role === "user" &&
+					parseAttachmentIds(message.metadata?.custom?.attachmentIds).length >
+						0,
+			),
+		[messages],
+	);
+	const fileList = useQuery(
+		conversationAttachmentsQueryOptions(
+			scope,
+			fileConversationId,
+			attachments !== undefined && mentionsFiles,
+		),
+	);
+	const attachmentIndex = useMemo(() => {
+		const map = new Map<string, ChatAttachment>();
+		for (const dto of fileList.data ?? []) {
+			map.set(dto.id, conversationAttachmentToChatAttachment(dto, scope));
+		}
+		return map;
+	}, [fileList.data, scope]);
 
 	return (
 		<ChatProvider value={chat}>
@@ -200,7 +285,11 @@ export const Thread: FC<ThreadProps> = ({
 										scrollAnchor={message.role === "user"}
 									>
 										{message.role === "user" ? (
-											<UserMessage message={message} />
+											<UserMessage
+												message={message}
+												attachmentIndex={attachmentIndex}
+												taskLink={artifactTaskLink}
+											/>
 										) : (
 											<AssistantMessage
 												message={message}
@@ -241,6 +330,8 @@ export const Thread: FC<ThreadProps> = ({
 								onCancel={onCancel}
 								ComposerStart={ComposerStart}
 								banner={composerBanner}
+								attachments={attachments}
+								scope={scope}
 							/>
 						</div>
 					)}
@@ -356,17 +447,123 @@ function useComposerDraft(text: string, setText: (text: string) => void) {
 const Composer: FC<{
 	isRunning: boolean;
 	sendDisabled: boolean;
-	onSend: (text: string) => Promise<void> | void;
+	onSend: (text: string, staged?: StagedSend) => Promise<void> | void;
 	onCancel: (() => Promise<void> | void) | undefined;
 	ComposerStart: ComponentType | undefined;
 	banner: ReactNode;
-}> = ({ isRunning, sendDisabled, onSend, onCancel, ComposerStart, banner }) => {
+	attachments: ThreadAttachments | undefined;
+	scope: ConversationUploadScope;
+}> = ({
+	isRunning,
+	sendDisabled,
+	onSend,
+	onCancel,
+	ComposerStart,
+	banner,
+	attachments,
+	scope,
+}) => {
 	const { t } = useTranslation("projects");
 	const [text, setText] = useState("");
+	const [dragging, setDragging] = useState(false);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
+	const fileInputRef = useRef<HTMLInputElement>(null);
+	// Depth instead of enter/leave: crossing a child of the input group fires a
+	// leave, which would blank the drop overlay mid-drag.
+	const dragDepth = useRef(0);
+	// The text as of right now, for the draft creation an upload may trigger.
+	// A ref, so staging a file does not depend on the composer's keystrokes.
+	const textRef = useRef("");
+	textRef.current = text;
+	const queryClient = useQueryClient();
 	useComposerDraft(text, setText);
 
-	const canSend = text.trim().length > 0 && !sendDisabled;
+	const canUpload = attachments?.canUpload === true;
+	// The policy is only wanted in order to refuse a file before its bytes leave
+	// the machine; the server enforces the same numbers either way, so a failed
+	// read of it must not cost the person the button.
+	const limits = useQuery({
+		...attachmentLimitsQueryOptions,
+		enabled: canUpload,
+	});
+	const policy = limits.data ?? ATTACHMENT_FALLBACK_LIMITS;
+
+	// The tray belongs to exactly one dialog. One that does not exist yet is
+	// keyed by the surface that would create it, so switching chats (or
+	// remounting the composer) cannot carry a previous dialog's files along.
+	const targetKey = attachments
+		? (attachments.conversationId ?? `new:${scope.projectId ?? "global"}`)
+		: null;
+	useEffect(() => {
+		if (targetKey === null) return;
+		useChatAttachmentsStore.getState().bind(targetKey, scope.projectId);
+	}, [targetKey, scope.projectId]);
+	// A tray left behind would point at a dialog the next composer may not be
+	// able to write into at all.
+	useEffect(() => () => useChatAttachmentsStore.getState().reset(), []);
+
+	const staged = useChatAttachmentsStore((state) => state.items);
+	const uploading = staged.some((item) => item.status === "uploading");
+	const canSend = text.trim().length > 0 && !sendDisabled && !uploading;
+
+	// What the staging needs: the policy, the dialog, and how to make one when the
+	// surface has none yet. Built by a function rather than a memo because a retry
+	// of one chip reads them at the moment it is clicked, not when the composer
+	// rendered — the policy may have been refreshed in between.
+	const stageInput = useCallback(
+		(): StageFilesInput | null =>
+			attachments
+				? {
+						limits: policy,
+						conversationId: attachments.conversationId,
+						createConversation: async () => {
+							if (!attachments.createDraft) {
+								throw new Error("no dialog to upload the file into");
+							}
+							return attachments.createDraft(textRef.current.trim());
+						},
+					}
+				: null,
+		[attachments, policy],
+	);
+
+	/** A finished or abandoned upload changes what the dialog holds, so the thread
+	 *  gets refetched: the transcript turns the ids it names back into cards. */
+	const refreshDialogFiles = useCallback(() => {
+		queryClient.invalidateQueries({
+			queryKey: conversationAttachmentsQueryKey(
+				scope,
+				useChatAttachmentsStore.getState().conversationId,
+			),
+		});
+	}, [queryClient, scope]);
+
+	const stageFiles = useCallback(
+		(files: File[]) => {
+			const input = stageInput();
+			if (!input || files.length === 0) return;
+			void (async () => {
+				await useChatAttachmentsStore.getState().addFiles(files, input);
+				refreshDialogFiles();
+			})();
+		},
+		[stageInput, refreshDialogFiles],
+	);
+
+	// Sends one refused chip again. The store resumes a direct upload from the
+	// parts the object store already acknowledged, so retrying a 50 MiB file that
+	// broke near the end costs the tail of it, not the whole transfer.
+	const retryStaged = useCallback(
+		(key: string) => {
+			const input = stageInput();
+			if (!input) return;
+			void (async () => {
+				await useChatAttachmentsStore.getState().retry(key, input);
+				refreshDialogFiles();
+			})();
+		},
+		[stageInput, refreshDialogFiles],
+	);
 
 	// "Request a plan" is a directive, not an API call (phase 4.8): it appends
 	// the artifact-builder instruction to whatever the reader already typed, so
@@ -383,13 +580,34 @@ const Composer: FC<{
 
 	const submit = useCallback(() => {
 		const value = text.trim();
-		if (!value || sendDisabled) return;
+		// Sending while a file is still going up would silently drop it from the
+		// turn, which is the one outcome the tray exists to prevent.
+		if (!value || sendDisabled || uploading) return;
+		const store = useChatAttachmentsStore.getState();
+		const attachmentIds = store.readyIds();
+		// A draft dialog must be named even when every upload of the batch
+		// failed: otherwise the message starts a second dialog and leaves the
+		// empty first one orphaned in the list.
+		const carried =
+			attachmentIds.length > 0 || store.isDraft
+				? { attachmentIds, conversationId: store.conversationId }
+				: undefined;
 		setText("");
 		// A rejected send is the caller's to report (each surface renders its own
 		// error box); swallowing here keeps it from becoming an unhandled
-		// rejection.
-		void Promise.resolve(onSend(value)).catch(() => {});
-	}, [text, sendDisabled, onSend]);
+		// rejection. The tray is emptied only once the message actually went out,
+		// so a failed send can be retried with its files still attached.
+		void Promise.resolve(onSend(value, carried))
+			.then(() => {
+				if (!carried) return;
+				const leftover = useChatAttachmentsStore
+					.getState()
+					.items.filter((item) => item.status !== "ready")
+					.map((item) => item.key);
+				store.discard([...carried.attachmentIds, ...leftover]);
+			})
+			.catch(() => {});
+	}, [text, sendDisabled, uploading, onSend]);
 
 	const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
 		// Never send mid-IME-composition (Enter confirms the candidate).
@@ -398,17 +616,65 @@ const Composer: FC<{
 		if (!isRunning) submit();
 	};
 
+	/** Files on the clipboard mean a screenshot or a copied file, and those go to
+	 *  the tray. A text paste keeps its existing meaning (an annotation link). */
+	const onPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+		const files = pastedFilesForTray(event.clipboardData, canUpload);
+		if (files.length > 0) {
+			event.preventDefault();
+			stageFiles(files.map(namePastedFile));
+			return;
+		}
+		handleComposerPaste(event);
+	};
+
+	const hasFiles = (dataTransfer: DataTransfer) =>
+		Array.from(dataTransfer.types).includes("Files");
+
+	const onDragEnter = (event: React.DragEvent<HTMLDivElement>) => {
+		if (!canUpload || !hasFiles(event.dataTransfer)) return;
+		event.preventDefault();
+		dragDepth.current += 1;
+		setDragging(true);
+	};
+
+	const onDragLeave = () => {
+		dragDepth.current = Math.max(0, dragDepth.current - 1);
+		if (dragDepth.current === 0) setDragging(false);
+	};
+
+	const onDrop = (event: React.DragEvent<HTMLDivElement>) => {
+		dragDepth.current = 0;
+		setDragging(false);
+		if (!canUpload || !hasFiles(event.dataTransfer)) return;
+		event.preventDefault();
+		stageFiles(Array.from(event.dataTransfer.files).map(namePastedFile));
+	};
+
 	return (
 		<div className="flex w-full flex-col gap-2">
 			<ContextInjectionRow />
 			{banner}
-			<InputGroup className="rounded-xl bg-muted/30 shadow-sm dark:bg-muted/30">
+			{attachments ? (
+				<StagedAttachmentRow
+					scope={scope}
+					shared={attachments.shared === true}
+					onRetry={retryStaged}
+				/>
+			) : null}
+			<InputGroup
+				className="rounded-xl bg-muted/30 shadow-sm dark:bg-muted/30"
+				onDragEnter={onDragEnter}
+				onDragOver={canUpload ? (event) => event.preventDefault() : undefined}
+				onDragLeave={canUpload ? onDragLeave : undefined}
+				onDrop={onDrop}
+			>
 				<InputGroupTextarea
 					ref={textareaRef}
 					value={text}
 					onChange={(e) => setText(e.target.value)}
 					onKeyDown={onKeyDown}
-					onPaste={handleComposerPaste}
+					onPaste={onPaste}
 					placeholder={t("agents.thread.composerPlaceholder")}
 					aria-label={t("agents.thread.messageInputAriaLabel")}
 					className="max-h-32 min-h-10 px-3 py-2.5 text-sm"
@@ -416,8 +682,28 @@ const Composer: FC<{
 					autoFocus
 					enterKeyHint="send"
 				/>
+				{dragging ? (
+					<div className="bg-background/85 pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-ring text-xs font-medium text-muted-foreground">
+						{t("agents.thread.attach.dropHere")}
+					</div>
+				) : null}
 				<InputGroupAddon align="block-end" className="justify-between">
 					<div className="flex min-w-0 items-center gap-1">
+						{canUpload ? (
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								className="text-muted-foreground"
+								onClick={() => fileInputRef.current?.click()}
+								aria-label={t("agents.thread.attach.button")}
+							>
+								<PaperclipIcon />
+								<span className="hidden sm:inline">
+									{t("agents.thread.attach.button")}
+								</span>
+							</Button>
+						) : null}
 						{ComposerStart ? <ComposerStart /> : null}
 						<Button
 							type="button"
@@ -446,7 +732,11 @@ const Composer: FC<{
 						</Button>
 					) : (
 						<TooltipIconButton
-							tooltip={t("agents.thread.sendMessage")}
+							tooltip={
+								uploading
+									? t("agents.thread.attach.waitingForUpload")
+									: t("agents.thread.sendMessage")
+							}
 							side="bottom"
 							type="button"
 							size="icon-sm"
@@ -460,17 +750,48 @@ const Composer: FC<{
 					)}
 				</InputGroupAddon>
 			</InputGroup>
+			{canUpload ? (
+				// Outside the input group on purpose: the group's own click handler
+				// focuses the first `input` it finds, which would be this one.
+				<input
+					ref={fileInputRef}
+					type="file"
+					multiple
+					hidden
+					onChange={(event) => {
+						const picked = Array.from(event.target.files ?? []);
+						// Cleared first: choosing the same file twice must stage it again,
+						// and a stale value reports nothing changed.
+						event.target.value = "";
+						stageFiles(picked);
+					}}
+				/>
+			) : null}
 		</div>
 	);
 };
 
 // ── Messages ────────────────────────────────────────────────────────────────
 
-const UserMessage: FC<{ message: ChatMessage }> = ({ message }) => {
+const UserMessage: FC<{
+	message: ChatMessage;
+	/** The dialog's files by id: the turn names only ids, so the cards are put
+	 *  back together here (and disappear once the list says a file is gone). */
+	attachmentIndex?: Map<string, ChatAttachment> | undefined;
+	/** Same target the artifact cards get: attach-to-task is offered for a
+	 *  person's own file too, since it is a row of the same table. */
+	taskLink?: ArtifactsTaskLink | undefined;
+}> = ({ message, attachmentIndex, taskLink }) => {
 	const contextItems = useMemo(
 		() => parseContextItems(message.metadata?.custom?.contextItems),
 		[message.metadata],
 	);
+	const files = useMemo(() => {
+		if (!attachmentIndex) return [];
+		return parseAttachmentIds(message.metadata?.custom?.attachmentIds)
+			.map((id) => attachmentIndex.get(id))
+			.filter((file): file is ChatAttachment => file !== undefined);
+	}, [message.metadata, attachmentIndex]);
 	const text = message.content
 		.filter((p): p is Extract<ChatPart, { type: "text" }> => p.type === "text")
 		.map((p) => p.text)
@@ -491,6 +812,11 @@ const UserMessage: FC<{ message: ChatMessage }> = ({ message }) => {
 						</BubbleContent>
 					</Bubble>
 				)}
+				<AttachmentCards
+					attachments={files}
+					taskLink={taskLink}
+					titleKey="agents.artifacts.user.attachmentsTitle"
+				/>
 			</MessageContent>
 		</Message>
 	);

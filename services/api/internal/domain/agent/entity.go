@@ -178,6 +178,14 @@ type Agent struct {
 	// sandbox is told to check its own result before answering; when false
 	// the runner leaves that skill out. Meaningless on other agent types.
 	SelfVerifyEnabled bool
+	// VisionEnabled is the chat agent's multimodal switch (migration 000119):
+	// when true, the runner sends an attached image as an image part on the turn
+	// that carries it, so the model sees the picture itself. When false the
+	// runner never sends image parts and falls back to the stored visual
+	// description (conversation_attachments.extract_text), which every text-only
+	// provider can still read. Meaningless on other agent types, where it is
+	// rejected rather than stored.
+	VisionEnabled bool
 	// RagMode is the chat agent's knowledge-base mode (see the RagMode*
 	// constants): "off" (the default) searches only when the model calls
 	// rag_search, "auto" searches the bound bases before every turn.

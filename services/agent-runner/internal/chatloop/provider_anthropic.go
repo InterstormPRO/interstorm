@@ -29,6 +29,17 @@ type anthropicBlock struct {
 	// ToolUseID/Content are a tool_result block's own fields.
 	ToolUseID string `json:"tool_use_id,omitempty"`
 	Content   string `json:"content,omitempty"`
+	// Source is an image block's own field: the bytes inline, since this API
+	// has no upload that a conversation turn can reference.
+	Source *anthropicImageSource `json:"source,omitempty"`
+}
+
+// anthropicImageSource is an image block's base64 source — Anthropic's shape
+// for "the bytes are in this request".
+type anthropicImageSource struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      string `json:"data"`
 }
 
 type anthropicMessage struct {
@@ -242,7 +253,28 @@ func toAnthropicMessages(msgs []Message) []anthropicMessage {
 				Content:   m.Text,
 			}})
 		default:
-			appendBlocks("user", []anthropicBlock{{Type: "text", Text: m.Text}})
+			var blocks []anthropicBlock
+			// Pictures come first, then the text: the model reads the image as
+			// what the message is about, and the caption (the user's own words
+			// plus the extracted-file block) as the question about it.
+			for _, img := range m.Images {
+				mime := img.Mime
+				if mime == "" {
+					mime = "application/octet-stream"
+				}
+				blocks = append(blocks, anthropicBlock{
+					Type:   "image",
+					Source: &anthropicImageSource{Type: "base64", MediaType: mime, Data: img.Data},
+				})
+			}
+			if strings.TrimSpace(m.Text) != "" || len(blocks) == 0 {
+				// A turn with pictures only adds a text block when there is
+				// something to say — Anthropic rejects an empty one. A text-only
+				// turn emits its block unconditionally, unchanged from before
+				// images existed.
+				blocks = append(blocks, anthropicBlock{Type: "text", Text: m.Text})
+			}
+			appendBlocks("user", blocks)
 		}
 	}
 	return out

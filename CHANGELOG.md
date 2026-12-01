@@ -389,6 +389,34 @@ the released version with its date.
   only while the meeting is still scheduled, so no protocol is ever left behind
   on the previous task), and the task detail's **Related meetings** block now
   prints when each meeting starts.
+- **A dialog can start with a file from your own disk.** Attaching was the agent's
+  privilege: `POST /agents/me/conversations/{id}/attachments` existed and a person
+  had read-only routes. The composer now takes files three ways — the paperclip, a
+  drag onto the input, a screenshot from the clipboard — and the bytes reach both
+  places an agent works. Migration `000119_conversation_upload_attachments.sql` adds
+  `conversation_attachments.extract_text`/`extract_status`, the upload policy on
+  `workspace_settings` and `agents.vision_enabled`. Two transports: a form POST up to
+  10 MiB, and a presigned path up to 50 MiB where the browser sends 5 MiB parts
+  straight to the object store, so a big scan survives a dropped connection (its chip
+  resumes from the parts that landed) and its bytes never pass through the API
+  process. Text is read synchronously at upload — plain text, HTML, docx and xlsx, PDF
+  through the doc-worker, pictures through the vision client — and a failure is a
+  status (`failed`, `skipped`, `too_large`), never a refused upload, because the file
+  itself already arrived. In a sandbox turn the runner copies the originals into
+  `.attachments/` of the working directory — a delivered-id manifest makes it
+  incremental and restart-safe — names them in `.goosehints`, and keeps the directory
+  out of artifact collection; in a chat turn with no filesystem the extracted text
+  rides the prompt under its own budget (8 000 characters a file, 24 000 a turn), and a
+  picture rides as an image content part only when the agent is marked
+  `vision_enabled`. Which message carried what lives in that event's `attachment_ids`
+  payload: the event row is written by the runner, so its id cannot be a column at send
+  time. `GET|PUT /admin/settings/attachment-limits` holds the policy — blocked
+  extensions, the size and count ceilings per turn, the presigned switch — readable by
+  any signed-in member, because the composer rejects a blocked extension before it
+  uploads, and writable on `settings.security:write` beside the MFA policy, which is
+  where the admin card sits (`?section=security`). Only the uploader can remove a file
+  (`ATTACHMENT_NOT_AUTHOR`), a project dialog warns that the file becomes visible to
+  the whole team, and a card can be pushed onto a task.
 
 ### Changed
 

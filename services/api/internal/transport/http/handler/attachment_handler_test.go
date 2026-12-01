@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -77,8 +78,34 @@ func (f *fakeAttachmentSvc) ReadConversationAttachment(_ context.Context, _, _ u
 	}
 	return f.contentData, "artifact.txt", f.contentType, nil
 }
+func (f *fakeAttachmentSvc) OpenConversationAttachment(_ context.Context, _, _ uuid.UUID) (io.ReadCloser, string, string, int64, error) {
+	if f.contentErr != nil {
+		return nil, "", "", 0, f.contentErr
+	}
+	return io.NopCloser(bytes.NewReader(f.contentData)), "artifact.txt", f.contentType, int64(len(f.contentData)), nil
+}
 func (f *fakeAttachmentSvc) AttachConversationAttachmentToTask(_ context.Context, _, _, _, _, _ uuid.UUID) (*attachmentdom.TaskAttachment, error) {
 	return nil, attachmentdom.ErrAttachmentNotFound
+}
+
+// DeleteConversationAttachment and ResolveTurnAttachments complete the Service
+// double: the upload/delete routes exercise the author path through the real
+// service, so these only need to satisfy the interface here.
+func (f *fakeAttachmentSvc) DeleteConversationAttachment(_ context.Context, _, _, _ uuid.UUID) error {
+	return nil
+}
+func (f *fakeAttachmentSvc) InitiateConversationUpload(_ context.Context, _ attachmentdom.InitiateConversationUploadInput) (*attachmentdom.UploadSession, error) {
+	return &attachmentdom.UploadSession{FileID: uuid.New()}, nil
+}
+func (f *fakeAttachmentSvc) CompleteConversationUpload(_ context.Context, _ attachmentdom.CompleteConversationUploadInput) (*attachmentdom.ConversationAttachment, error) {
+	return &attachmentdom.ConversationAttachment{}, nil
+}
+func (f *fakeAttachmentSvc) ResolveTurnAttachments(_ context.Context, _ uuid.UUID, ids []uuid.UUID) ([]*attachmentdom.ConversationAttachment, error) {
+	out := make([]*attachmentdom.ConversationAttachment, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, &attachmentdom.ConversationAttachment{ID: id})
+	}
+	return out, nil
 }
 
 var _ attachmentdom.Service = (*fakeAttachmentSvc)(nil)

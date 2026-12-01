@@ -143,6 +143,56 @@ export function formatAttachmentSize(bytes: number): string {
 }
 
 /**
+ * Names a clipboard image carries no usable name under: a pasted screenshot
+ * arrives as `image.png` (or nothing at all), which is worthless once there is
+ * a second one. Renaming happens client-side, so the dialog's file list reads
+ * as what the person actually gave the agent.
+ */
+const ANONYMOUS_PASTE_NAMES = new Set(["", "image.png", "blob", "image"]);
+
+export function namePastedFile(file: File): File {
+	if (!ANONYMOUS_PASTE_NAMES.has(file.name)) return file;
+	const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+	const subtype = (file.type.split("/")[1] ?? "png").replace("jpeg", "jpg");
+	return new File([file], `screenshot-${stamp}.${subtype}`, {
+		type: file.type,
+	});
+}
+
+/**
+ * What a paste means to the composer: files go to the tray, anything else keeps
+ * the meaning it already had (an annotation link). `canUpload` gates the whole
+ * feature, so a dialog the person cannot write to never hijacks their clipboard.
+ */
+export function pastedFilesForTray(
+	clipboardData: { files: ArrayLike<File> } | null,
+	canUpload: boolean,
+): File[] {
+	if (!canUpload || !clipboardData) return [];
+	return Array.from(clipboardData.files);
+}
+
+/**
+ * The attachment ids one outgoing message named, as persisted on a
+ * `user_message` event's payload (see services/agent-runner's handler.go).
+ * Tolerates the two shapes a flat-appended field travels in — a real JSON array
+ * and the same array encoded as a string — because the trigger payload runs
+ * through AppendFlat while the event row does not.
+ */
+export function parseAttachmentIds(raw: unknown): string[] {
+	let value = raw;
+	if (typeof value === "string") {
+		try {
+			value = JSON.parse(value);
+		} catch {
+			return [];
+		}
+	}
+	if (!Array.isArray(value)) return [];
+	return value.filter((id): id is string => typeof id === "string" && !!id);
+}
+
+/**
  * Parses an arbitrary JSON value into ChatAttachment[], dropping malformed
  * entries rather than throwing. Accepts both the snake_case event payload
  * (straight from the persisted "attachment" event) and the camelCase shape

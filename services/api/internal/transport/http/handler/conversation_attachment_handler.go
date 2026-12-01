@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -30,9 +31,11 @@ import (
 //     agent-authenticated /agents/me/conversations route;
 //   - the MCP server, through the same agent-authenticated route.
 //
-// Uploads are multipart and written server-side: unlike task attachments,
-// the caller already holds the bytes, so there is no presigned-PUT step for a
-// client to skip validation on.
+// Uploads come in two shapes. An agent's own artifact and a person's file up to
+// the inline-read ceiling arrive as multipart and are written server-side — the
+// caller already holds the bytes. Anything larger goes through the same
+// presigned-PUT dance task attachments use, so the API validates the name and the
+// extension but never buffers the body.
 
 // conversationAttachmentUploadOverhead leaves room for the multipart
 // envelope (boundaries, part headers) on top of the one file the request may
@@ -63,7 +66,144 @@ func (h *ConversationHandler) ListConversationAttachments(w http.ResponseWriter,
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationAttachments(w, r, h.attachmentSvc, convID)
+	writeConversationAttachments(w, r, h.attachmentSvc, convID, false)
+}
+
+// UploadConversationAttachment handles
+// POST /projects/:projectId/conversations/:conversationId/attachments — a person
+// attaching a file from their own disk to a project dialog. The route is gated
+// by conversations:write (attaching is part of taking part in the dialog), and
+// the handler authorizes the conversation read the same way every other
+// attachment route does, so a member who may see the transcript may add a file
+// to it.
+//
+// The workspace policy (blocked extensions, per-file ceiling) and the
+// synchronous text extraction are applied by the service, which knows the
+// caller is a human through ActorIsHuman.
+func (h *ConversationHandler) UploadConversationAttachment(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetConversation(r.Context(), projectID, convID, memberID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	// The membership id authorizes the dialog; the author recorded on the file is
+	// the account, because conversation_attachments.created_by references
+	// accounts(id) and the delete path has to recognize the same identity.
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.uploadConversationAttachment(w, r, convID, accountID)
+}
+
+// InitiateConversationAttachmentUpload handles
+// POST /projects/:projectId/conversations/:conversationId/attachments/initiate-upload
+// — the direct browser-to-object-store path for a file past the ceiling the
+// multipart form can carry. Same gate and same identity rules as the form upload.
+func (h *ConversationHandler) InitiateConversationAttachmentUpload(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetConversation(r.Context(), projectID, convID, memberID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.initiateConversationAttachmentUpload(w, r, convID, accountID)
+}
+
+// CompleteConversationAttachmentUpload handles
+// POST /projects/:projectId/conversations/:conversationId/attachments/complete-upload.
+func (h *ConversationHandler) CompleteConversationAttachmentUpload(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetConversation(r.Context(), projectID, convID, memberID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.completeConversationAttachmentUpload(w, r, convID, accountID)
+}
+
+// DeleteConversationAttachment handles
+// DELETE /projects/:projectId/conversations/:conversationId/attachments/:attachmentId.
+// conversations:write is the gate, but the service refuses anyone who is not the
+// author: a project dialog is shared, so taking a colleague's file away from
+// them is not what writing to the dialog means.
+func (h *ConversationHandler) DeleteConversationAttachment(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetConversation(r.Context(), projectID, convID, memberID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.deleteConversationAttachment(w, r, convID, accountID)
 }
 
 // GetConversationAttachmentContent handles
@@ -109,7 +249,90 @@ func (h *ConversationHandler) ListGlobalConversationAttachments(w http.ResponseW
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationAttachments(w, r, h.attachmentSvc, convID)
+	writeConversationAttachments(w, r, h.attachmentSvc, convID, false)
+}
+
+// UploadGlobalConversationAttachment handles
+// POST /agents/conversations/:conversationId/attachments — the workspace-dialog
+// sibling of UploadConversationAttachment. There is no project permission to
+// check: GetGlobalConversation already scopes the conversation to the caller's
+// own actor_account_id (owner_private), so only its owner can reach it.
+func (h *ConversationHandler) UploadGlobalConversationAttachment(w http.ResponseWriter, r *http.Request) {
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetGlobalConversation(r.Context(), convID, accountID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.uploadConversationAttachment(w, r, convID, accountID)
+}
+
+// InitiateGlobalConversationAttachmentUpload handles
+// POST /agents/conversations/:conversationId/attachments/initiate-upload.
+func (h *ConversationHandler) InitiateGlobalConversationAttachmentUpload(w http.ResponseWriter, r *http.Request) {
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetGlobalConversation(r.Context(), convID, accountID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.initiateConversationAttachmentUpload(w, r, convID, accountID)
+}
+
+// CompleteGlobalConversationAttachmentUpload handles
+// POST /agents/conversations/:conversationId/attachments/complete-upload.
+func (h *ConversationHandler) CompleteGlobalConversationAttachmentUpload(w http.ResponseWriter, r *http.Request) {
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetGlobalConversation(r.Context(), convID, accountID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.completeConversationAttachmentUpload(w, r, convID, accountID)
+}
+
+// DeleteGlobalConversationAttachment handles
+// DELETE /agents/conversations/:conversationId/attachments/:attachmentId.
+func (h *ConversationHandler) DeleteGlobalConversationAttachment(w http.ResponseWriter, r *http.Request) {
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if _, err := h.svc.GetGlobalConversation(r.Context(), convID, accountID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.deleteConversationAttachment(w, r, convID, accountID)
 }
 
 // GetGlobalConversationAttachmentContent handles
@@ -152,7 +375,35 @@ func (h *ConversationHandler) ListConversationAttachmentsForAgent(w http.Respons
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationAttachments(w, r, h.attachmentSvc, convID)
+	// The runner gets the extracted text here: it is what a turn without a
+	// sandbox puts in the prompt, and the runner is the only caller that has a
+	// use for it.
+	writeConversationAttachments(w, r, h.attachmentSvc, convID, true)
+}
+
+// GetConversationAttachmentContentForAgent handles
+// GET /agents/me/conversations/:conversationId/attachments/:attachmentId/content
+// — the runner's read of a file's bytes, so it can copy them into the sandbox
+// working directory before the turn runs. The agent's own API key is the
+// authorization (AuthorizeConversationArtifacts fails closed unless the caller
+// IS this conversation's agent), the same contract as the list and upload tools
+// above: an agent may read exactly the files of the dialog it is answering.
+func (h *ConversationHandler) GetConversationAttachmentContentForAgent(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.AuthorizeConversationArtifacts(r.Context(), convID, agentID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	writeConversationAttachmentContent(w, r, h.attachmentSvc, h.previewSvc, convID)
 }
 
 // AttachConversationFileForAgent handles
@@ -315,7 +566,9 @@ func (h *ConversationHandler) AttachConversationAttachmentToTask(w http.Response
 // --- shared helpers ---------------------------------------------------------
 
 // writeConversationAttachments lists convID's attachments as a JSON array.
-func writeConversationAttachments(w http.ResponseWriter, r *http.Request, svc attachmentdom.Service, convID uuid.UUID) {
+// withText adds the extracted text, which only the runner's read asks for — a
+// browser list of a hundred files would otherwise carry megabytes of document.
+func writeConversationAttachments(w http.ResponseWriter, r *http.Request, svc attachmentdom.Service, convID uuid.UUID, withText bool) {
 	if svc == nil {
 		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "attachment service is not configured"))
 		return
@@ -325,7 +578,148 @@ func writeConversationAttachments(w http.ResponseWriter, r *http.Request, svc at
 		presenter.Error(w, r, err)
 		return
 	}
+	if withText {
+		presenter.OK(w, r, dto.ConversationAttachmentsForAgentFromEntities(items))
+		return
+	}
 	presenter.OK(w, r, dto.ConversationAttachmentsFromEntities(items))
+}
+
+// uploadConversationAttachment reads the multipart body of a human upload and
+// hands it to the service. The hard ceiling here is the inline-read limit, which
+// is the largest value the configured policy may hold; the configured (possibly
+// smaller) ceiling and the extension blacklist are the service's, so an admin
+// tightening the policy does not need a router change.
+func (h *ConversationHandler) uploadConversationAttachment(w http.ResponseWriter, r *http.Request, convID, accountID uuid.UUID) {
+	if h.attachmentSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "attachment service is not configured"))
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, attachmentdom.MaxAttachmentContentSize+conversationAttachmentUploadOverhead)
+	file, header, err := r.FormFile("file")
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			presenter.Error(w, r, attachmentdom.ErrAttachmentTooLarge)
+			return
+		}
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, `a multipart "file" field is required`))
+		return
+	}
+	defer func() { _ = file.Close() }()
+
+	// One byte past the limit, so an oversized file is detected rather than
+	// silently truncated into a corrupt stored object.
+	data, err := io.ReadAll(io.LimitReader(file, attachmentdom.MaxAttachmentContentSize+1))
+	if err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			presenter.Error(w, r, attachmentdom.ErrAttachmentTooLarge)
+			return
+		}
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "the uploaded file could not be read"))
+		return
+	}
+
+	// A browser labels almost everything application/octet-stream, which says
+	// nothing; let the service infer the type from the extension instead.
+	contentType := strings.TrimSpace(header.Header.Get("Content-Type"))
+	if strings.EqualFold(contentType, "application/octet-stream") {
+		contentType = ""
+	}
+
+	a, err := h.attachmentSvc.AttachConversationFile(r.Context(), attachmentdom.AttachConversationFileInput{
+		ConversationID: convID,
+		FileName:       header.Filename,
+		ContentType:    contentType,
+		Data:           data,
+		CreatedBy:      &accountID,
+		ActorIsHuman:   true,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.ConversationAttachmentFromEntity(a))
+}
+
+// initiateConversationAttachmentUpload is the shared body of the two
+// initiate-upload routes: it hands the browser a presigned session for a file the
+// API will never see. The name and type come from the JSON body, so a client
+// cannot negotiate a session for one name and store another — the service records
+// what it was told, and the object key is derived from the fresh file id.
+func (h *ConversationHandler) initiateConversationAttachmentUpload(w http.ResponseWriter, r *http.Request, convID, accountID uuid.UUID) {
+	if h.attachmentSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "attachment service is not configured"))
+		return
+	}
+	var req dto.InitiateUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	session, err := h.attachmentSvc.InitiateConversationUpload(r.Context(), attachmentdom.InitiateConversationUploadInput{
+		ConversationID: convID,
+		FileName:       req.FileName,
+		ContentType:    req.ContentType,
+		FileSize:       req.FileSize,
+		UploadedBy:     accountID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.UploadSessionFromDomain(session))
+}
+
+// completeConversationAttachmentUpload confirms a session above and links the
+// stored object to the dialog. The multipart bookkeeping (which parts landed) is
+// the client's, exactly as in the task flow; what the service refuses is a
+// session belonging to somebody else or to another dialog.
+func (h *ConversationHandler) completeConversationAttachmentUpload(w http.ResponseWriter, r *http.Request, convID, accountID uuid.UUID) {
+	if h.attachmentSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "attachment service is not configured"))
+		return
+	}
+	var req dto.CompleteUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	parts := make([]attachmentdom.CompletedPart, 0, len(req.Parts))
+	for _, p := range req.Parts {
+		parts = append(parts, attachmentdom.CompletedPart{PartNumber: p.PartNumber, ETag: p.ETag})
+	}
+	a, err := h.attachmentSvc.CompleteConversationUpload(r.Context(), attachmentdom.CompleteConversationUploadInput{
+		ConversationID: convID,
+		FileID:         req.FileID,
+		CreatedBy:      accountID,
+		UploadID:       req.UploadID,
+		Parts:          parts,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.ConversationAttachmentFromEntity(a))
+}
+
+// deleteConversationAttachment removes one of the caller's own files from the
+// conversation. Authorship is checked by the service, which answers
+// ATTACHMENT_NOT_AUTHOR (403) for anybody else's upload.
+func (h *ConversationHandler) deleteConversationAttachment(w http.ResponseWriter, r *http.Request, convID, accountID uuid.UUID) {
+	if h.attachmentSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "attachment service is not configured"))
+		return
+	}
+	attachmentID, err := parseParamUUID(r, "attachmentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.attachmentSvc.DeleteConversationAttachment(r.Context(), convID, attachmentID, accountID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.NoContent(w)
 }
 
 // writeConversationAttachmentContent streams an attachment's bytes. The
@@ -349,11 +743,51 @@ func writeConversationAttachmentContent(w http.ResponseWriter, r *http.Request, 
 		return
 	}
 	data, fileName, contentType, err := svc.ReadConversationAttachment(r.Context(), convID, attachmentID)
+	if errors.Is(err, attachmentdom.ErrAttachmentContentTooLarge) {
+		// The presigned path lets a file in that this process must not hold in
+		// memory, and it still has to reach the person's disk and the sandbox —
+		// stream it from the store instead of answering 413.
+		body, streamedName, streamedType, size, openErr := svc.OpenConversationAttachment(r.Context(), convID, attachmentID)
+		if openErr != nil {
+			presenter.Error(w, r, openErr)
+			return
+		}
+		streamAttachmentBytes(w, streamedName, streamedType, r.URL.Query().Get("download") == "1", body, size)
+		return
+	}
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
 	writeAttachmentBytes(w, fileName, contentType, r.URL.Query().Get("download") == "1", data)
+}
+
+// streamAttachmentBytes is writeAttachmentBytes for a body too large to buffer:
+// the same headers, and the object store's reader copied straight into the
+// response. Content-Length comes from the stored size, so the browser's download
+// reports real progress rather than an endless spinner.
+func streamAttachmentBytes(w http.ResponseWriter, fileName, contentType string, forceDownload bool, body io.ReadCloser, size int64) {
+	defer func() { _ = body.Close() }()
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	inline, csp := conversationAttachmentResponsePolicy(contentType, forceDownload)
+	disposition := "attachment"
+	if inline {
+		disposition = "inline"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", conversationAttachmentContentDisposition(disposition, fileName))
+	w.Header().Set("Cache-Control", attachmentPreviewCacheControl)
+	if csp != "" {
+		w.Header().Set("Content-Security-Policy", csp)
+	}
+	if size > 0 {
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	}
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, body)
 }
 
 // writeConversationAttachmentPreview serves a document's PDF rendering — the

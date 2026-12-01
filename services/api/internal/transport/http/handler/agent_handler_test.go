@@ -203,7 +203,7 @@ func (m *mockAgentSvc) DeleteConversation(ctx context.Context, projectID, conver
 	return nil
 }
 func (m *mockAgentSvc) Heartbeat(_ context.Context, _, _, _ uuid.UUID) error { return nil }
-func (m *mockAgentSvc) SendConversationMessage(_ context.Context, _, _ uuid.UUID, _ string, _ uuid.UUID, _ []agentdom.ContextItemRef, _ string) error {
+func (m *mockAgentSvc) SendConversationMessage(_ context.Context, _, _ uuid.UUID, _ string, _ uuid.UUID, _ []agentdom.ContextItemRef, _ []uuid.UUID, _ string) error {
 	return nil
 }
 func (m *mockAgentSvc) ListChatSessions(_ context.Context, _, _, _ uuid.UUID) ([]*agentdom.AgentChatSession, error) {
@@ -215,7 +215,7 @@ func (m *mockAgentSvc) StartChatSession(ctx context.Context, projectID, agentID,
 	}
 	return &agentdom.AgentChatSession{ID: uuid.New()}, &agentdom.AgentConversation{ID: uuid.New()}, nil
 }
-func (m *mockAgentSvc) SendChatMessage(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID, _ string, _ []agentdom.ContextItemRef, _ string) (*agentdom.AgentConversation, error) {
+func (m *mockAgentSvc) SendChatMessage(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID, _ string, _ []agentdom.ContextItemRef, _ []uuid.UUID, _ string) (*agentdom.AgentConversation, error) {
 	if m.sendChatMessage != nil {
 		return m.sendChatMessage(ctx, projectID, agentID, sessionID, memberID)
 	}
@@ -307,7 +307,7 @@ func (m *mockAgentSvc) GlobalHeartbeat(ctx context.Context, conversationID, acto
 	}
 	return nil
 }
-func (m *mockAgentSvc) SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, _ []agentdom.ContextItemRef, onBusy string) error {
+func (m *mockAgentSvc) SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, _ []agentdom.ContextItemRef, _ []uuid.UUID, onBusy string) error {
 	if m.sendGlobalConversationMessage != nil {
 		return m.sendGlobalConversationMessage(ctx, conversationID, message, actorAccountID, onBusy)
 	}
@@ -357,7 +357,7 @@ func (m *mockAgentSvc) UpdateGlobalConversationChatMode(_ context.Context, conve
 func (m *mockAgentSvc) StartGlobalChatSession(_ context.Context, _, _ uuid.UUID, _ string, _ []agentdom.ContextItemRef, _ string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
 	return &agentdom.AgentChatSession{ID: uuid.New()}, &agentdom.AgentConversation{ID: uuid.New()}, nil
 }
-func (m *mockAgentSvc) SendGlobalChatMessage(_ context.Context, _, _ uuid.UUID, _ string, _ []agentdom.ContextItemRef, _ string) (*agentdom.AgentConversation, error) {
+func (m *mockAgentSvc) SendGlobalChatMessage(_ context.Context, _, _ uuid.UUID, _ string, _ []agentdom.ContextItemRef, _ []uuid.UUID, _ string) (*agentdom.AgentConversation, error) {
 	return &agentdom.AgentConversation{ID: uuid.New()}, nil
 }
 func (m *mockAgentSvc) InitiateAvatarUpload(_ context.Context, _, _ uuid.UUID, _, _ string, _ int64, _ uuid.UUID) (*attachmentdom.UploadSession, error) {

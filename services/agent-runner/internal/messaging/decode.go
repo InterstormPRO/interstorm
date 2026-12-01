@@ -78,6 +78,23 @@ func decodeTrigger(values map[string]interface{}) (agent.Trigger, error) {
 		}
 	}
 
+	// attachment_ids follows the identical contract as context_items above — a
+	// JSON array of id strings in one flat field (services/api's
+	// putAttachmentIDs), malformed input left at nil rather than failing the
+	// decode. Ids only: the bytes stay in the object store and come back through
+	// the agent attachment endpoint, which is what keeps a queue message small
+	// whatever the user uploaded.
+	if raw, ok := values["attachment_ids"].(string); ok && raw != "" {
+		var ids []string
+		if err := json.Unmarshal([]byte(raw), &ids); err == nil {
+			for _, s := range ids {
+				if id, err := uuid.Parse(s); err == nil {
+					t.AttachmentIDs = append(t.AttachmentIDs, id)
+				}
+			}
+		}
+	}
+
 	return t, nil
 }
 

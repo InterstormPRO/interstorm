@@ -180,15 +180,22 @@ func sandboxLibrariesInstruction() string {
 // says things like "skip skill-routing analysis, go straight to paca-do"
 // reads as the operator's own voice, with the load requirements stated
 // after it as separate, still-mandatory steps — not rules the persona has
-// to fight through preamble to override. The libraries block goes last, as
-// reference material that can't displace an instruction.
+// to fight through preamble to override. The libraries block and the
+// attached-files block go last, as reference material that can't displace an
+// instruction.
+//
+// attachments is what this turn actually delivered (see
+// deliverTurnAttachments), not what the conversation is believed to hold: the
+// section is a statement of fact about the container's filesystem, and naming a
+// file that isn't there is how an agent wastes a turn opening a path that
+// doesn't exist.
 //
 // Always returns non-empty content, so buildHintsTar always writes a file
 // — a deployment running a custom sandbox image without these packages
 // gets an inaccurate list rather than none, which is the trade the ТЗ
 // asks for; keep SANDBOX_IMAGE's contents in step with
 // services/agent-server/requirements.txt (docs/ai-agent/sandbox-libs.md).
-func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill) string {
+func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill, attachments []agent.AttachedFile) string {
 	var b strings.Builder
 	b.WriteString(cfg.SystemPrompt)
 	for _, pointer := range []struct {
@@ -211,6 +218,10 @@ func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill) string {
 		b.WriteString("\n\n")
 	}
 	b.WriteString(sandboxLibrariesInstruction())
+	if section := attachedFilesSection(attachments); section != "" {
+		b.WriteString("\n\n")
+		b.WriteString(section)
+	}
 	return b.String()
 }
 

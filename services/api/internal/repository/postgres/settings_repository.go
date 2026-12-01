@@ -15,7 +15,7 @@ import (
 
 // settingsColumns is shared between Get and WithLock's locked read so the
 // two queries can't drift apart.
-const settingsColumns = `logo_key, logo_thumb_key, favicon_key, favicon_thumb_key, primary_color_light, primary_color_dark, brand_name, feedback_enabled, cost_currency, cost_usd_factor, cost_rub_per_usd, updated_at, updated_by`
+const settingsColumns = `logo_key, logo_thumb_key, favicon_key, favicon_thumb_key, primary_color_light, primary_color_dark, brand_name, feedback_enabled, cost_currency, cost_usd_factor, cost_rub_per_usd, attachment_blocked_extensions, attachment_max_file_bytes, attachment_max_files_per_turn, attachment_max_turn_bytes, attachment_presigned_enabled, attachment_presigned_max_file_bytes, updated_at, updated_by`
 
 // workspaceSettingsRecord is the sqlx write model for the singleton
 // workspace_settings row.
@@ -37,6 +37,19 @@ type workspaceSettingsRecord struct {
 	CostRubPerUSD *float64  `db:"cost_rub_per_usd"`
 	UpdatedAt     time.Time `db:"updated_at"`
 	UpdatedBy     *string   `db:"updated_by"`
+	// Attachment upload limits (migration 000119). The extensions are stored as
+	// one comma-separated text column — the same shape the migration's default
+	// literal has — and parsed back into the domain list here, so the admin form
+	// and the attachment service both see a list and only the row is a string.
+	AttachmentBlockedExtensions string `db:"attachment_blocked_extensions"`
+	AttachmentMaxFileBytes      *int64 `db:"attachment_max_file_bytes"`
+	AttachmentMaxFilesPerTurn   *int   `db:"attachment_max_files_per_turn"`
+	AttachmentMaxTurnBytes      *int64 `db:"attachment_max_turn_bytes"`
+	// The direct-to-store path. Both are pointers because a row written before the
+	// columns existed reads back NULL, and the migration's own defaults are the
+	// answer for that case.
+	AttachmentPresignedEnabled      *bool  `db:"attachment_presigned_enabled"`
+	AttachmentPresignedMaxFileBytes *int64 `db:"attachment_presigned_max_file_bytes"`
 }
 
 func workspaceSettingsToEntity(r *workspaceSettingsRecord) (*settingsdom.WorkspaceSettings, error) {
@@ -60,9 +73,68 @@ func workspaceSettingsToEntity(r *workspaceSettingsRecord) (*settingsdom.Workspa
 		CostCurrency:      costCurrencyFromRecord(r.CostCurrency),
 		CostUSDFactor:     costUSDFactorFromRecord(r.CostUSDFactor),
 		CostRubPerUSD:     r.CostRubPerUSD,
-		UpdatedAt:         r.UpdatedAt,
-		UpdatedBy:         updatedBy,
+		// A row written before migration 000119 (or a fixture that inserts the
+		// old column list) reads back NULLs; each helper substitutes the
+		// migration's own default so an unconfigured instance behaves exactly as
+		// the column default says it does.
+		AttachmentBlockedExtensions:     settingsdom.ParseBlockedExtensions(r.AttachmentBlockedExtensions),
+		AttachmentMaxFileBytes:          attachmentFileBytesFromRecord(r.AttachmentMaxFileBytes),
+		AttachmentMaxFilesPerTurn:       attachmentFilesFromRecord(r.AttachmentMaxFilesPerTurn),
+		AttachmentMaxTurnBytes:          attachmentTurnBytesFromRecord(r.AttachmentMaxTurnBytes),
+		AttachmentPresignedEnabled:      attachmentPresignedEnabledFromRecord(r.AttachmentPresignedEnabled),
+		AttachmentPresignedMaxFileBytes: attachmentPresignedBytesFromRecord(r.AttachmentPresignedMaxFileBytes),
+		UpdatedAt:                       r.UpdatedAt,
+		UpdatedBy:                       updatedBy,
 	}, nil
+}
+
+// attachmentPresignedEnabledFromRecord reads the direct-path switch, defaulting
+// to on: that is what migration 000119 seeds the column with, and a row written
+// before the column existed must keep the behaviour the instance was installed
+// with rather than silently closing the path.
+func attachmentPresignedEnabledFromRecord(v *bool) bool {
+	if v == nil {
+		return true
+	}
+	return *v
+}
+
+// attachmentPresignedBytesFromRecord is the same guard for the direct path's
+// ceiling, defaulting to the domain's hard 50 MiB.
+func attachmentPresignedBytesFromRecord(v *int64) int64 {
+	if v == nil || !settingsdom.AttachmentPresignedFileBytesInRange(*v) {
+		return settingsdom.MaxAttachmentPresignedFileBytes
+	}
+	return *v
+}
+
+// attachmentFileBytesFromRecord substitutes the default for a missing or
+// out-of-range per-file ceiling. A value the column's CHECK would refuse must
+// never reach the entity, because updateRow writes the whole row back and would
+// turn a stale row into an unhandled 500 on the next unrelated save.
+func attachmentFileBytesFromRecord(v *int64) int64 {
+	if v == nil || !settingsdom.AttachmentFileBytesInRange(*v) {
+		return settingsdom.DefaultAttachmentMaxFileBytes
+	}
+	return *v
+}
+
+// attachmentTurnBytesFromRecord is the same guard for the per-message volume,
+// whose usable range is wider.
+func attachmentTurnBytesFromRecord(v *int64) int64 {
+	if v == nil || !settingsdom.AttachmentTurnBytesInRange(*v) {
+		return settingsdom.DefaultAttachmentMaxTurnBytes
+	}
+	return *v
+}
+
+// attachmentFilesFromRecord substitutes the default for a missing or
+// out-of-range per-message file count.
+func attachmentFilesFromRecord(v *int) int {
+	if v == nil || !settingsdom.AttachmentFilesPerTurnInRange(*v) {
+		return settingsdom.DefaultAttachmentMaxFilesPerTurn
+	}
+	return *v
 }
 
 // costCurrencyFromRecord turns the stored string into the domain type,
@@ -173,9 +245,30 @@ func updateRow(ctx context.Context, tx *sqlx.Tx, s *settingsdom.WorkspaceSetting
 		// to the neutral 1 rather than trusting the bogus value.
 		factor = 1
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE workspace_settings SET logo_key = $1, logo_thumb_key = $2, favicon_key = $3, favicon_thumb_key = $4, primary_color_light = $5, primary_color_dark = $6, brand_name = $7, feedback_enabled = $8, cost_currency = $9, cost_usd_factor = $10, cost_rub_per_usd = $11, updated_at = $12, updated_by = $13 WHERE id = true`,
+	maxFile, maxTurn := s.AttachmentMaxFileBytes, s.AttachmentMaxTurnBytes
+	maxFiles := s.AttachmentMaxFilesPerTurn
+	if !settingsdom.AttachmentFileBytesInRange(maxFile) {
+		maxFile = settingsdom.DefaultAttachmentMaxFileBytes
+	}
+	if !settingsdom.AttachmentFilesPerTurnInRange(maxFiles) {
+		maxFiles = settingsdom.DefaultAttachmentMaxFilesPerTurn
+	}
+	if !settingsdom.AttachmentTurnBytesInRange(maxTurn) {
+		maxTurn = settingsdom.DefaultAttachmentMaxTurnBytes
+	}
+	presignedEnabled := s.AttachmentPresignedEnabled
+	presignedBytes := s.AttachmentPresignedMaxFileBytes
+	if !settingsdom.AttachmentPresignedFileBytesInRange(presignedBytes) {
+		// Same reason as the three above: the column's CHECK would turn a stale
+		// entity into an unhandled 500 on an unrelated save.
+		presignedBytes = settingsdom.MaxAttachmentPresignedFileBytes
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE workspace_settings SET logo_key = $1, logo_thumb_key = $2, favicon_key = $3, favicon_thumb_key = $4, primary_color_light = $5, primary_color_dark = $6, brand_name = $7, feedback_enabled = $8, cost_currency = $9, cost_usd_factor = $10, cost_rub_per_usd = $11, attachment_blocked_extensions = $12, attachment_max_file_bytes = $13, attachment_max_files_per_turn = $14, attachment_max_turn_bytes = $15, attachment_presigned_enabled = $16, attachment_presigned_max_file_bytes = $17, updated_at = $18, updated_by = $19 WHERE id = true`,
 		s.LogoKey, s.LogoThumbKey, s.FaviconKey, s.FaviconThumbKey, s.PrimaryColorLight, s.PrimaryColorDark, s.BrandName, s.FeedbackEnabled,
-		string(currency), factor, s.CostRubPerUSD, s.UpdatedAt, updatedBy,
+		string(currency), factor, s.CostRubPerUSD,
+		settingsdom.FormatBlockedExtensions(s.AttachmentBlockedExtensions), maxFile, maxFiles, maxTurn,
+		presignedEnabled, presignedBytes,
+		s.UpdatedAt, updatedBy,
 	)
 	if err != nil {
 		return fmt.Errorf("settings repo: update: %w", err)

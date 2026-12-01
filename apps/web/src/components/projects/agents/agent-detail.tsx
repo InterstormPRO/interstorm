@@ -216,6 +216,13 @@ function OverviewTab({
 	const [knowledgeAnswer, setKnowledgeAnswer] = useState(
 		agent.rag_mode === "auto",
 	);
+	// Chat agents only — whether the model behind this agent is declared able to
+	// see, which is what lets an attached picture travel as an image part instead
+	// of only as the text extracted from it (see agentdom.Agent.VisionEnabled).
+	// The column defaults to false, so a missing field means off.
+	const [visionEnabled, setVisionEnabled] = useState(
+		agent.vision_enabled === true,
+	);
 	// Older APIs predate docker_in_sandbox and always allowed it, so only an
 	// explicit false hides the toggle.
 	const { data: deploymentConfig } = useQuery(environmentConfigQueryOptions());
@@ -335,6 +342,7 @@ function OverviewTab({
 					(isChatAgent &&
 						selfVerifyEnabled !== (agent.self_verify_enabled ?? true)) ||
 					(isChatAgent && knowledgeAnswer !== (agent.rag_mode === "auto")) ||
+					(isChatAgent && visionEnabled !== (agent.vision_enabled === true)) ||
 					(!isChatAgent &&
 						(committerName !== agent.git_committer_name ||
 							committerEmail !== agent.git_committer_email ||
@@ -383,6 +391,7 @@ function OverviewTab({
 								...(isChatAgent
 									? {
 											self_verify_enabled: selfVerifyEnabled,
+											vision_enabled: visionEnabled,
 											rag_mode: knowledgeAnswer
 												? ("auto" as const)
 												: ("off" as const),
@@ -634,6 +643,28 @@ function OverviewTab({
 								aria-label={t("agents.detail.overview.knowledgeAnswerLabel")}
 								checked={knowledgeAnswer}
 								onCheckedChange={setKnowledgeAnswer}
+								disabled={!canWrite}
+							/>
+						</div>
+					)}
+					{/* Nothing here guesses at the model's abilities: an endpoint that
+					    cannot see answers such a request with an error that costs the
+					    whole turn, so the switch stays explicit (see chatloop's image
+					    parts and handler.resolveChatAttachments). */}
+					{isChatAgent && (
+						<div className="flex items-center justify-between gap-3 mt-4">
+							<div>
+								<p className="text-sm font-medium">
+									{t("agents.detail.overview.visionLabel")}
+								</p>
+								<p className="text-xs text-muted-foreground">
+									{t("agents.detail.overview.visionHint")}
+								</p>
+							</div>
+							<Switch
+								aria-label={t("agents.detail.overview.visionLabel")}
+								checked={visionEnabled}
+								onCheckedChange={setVisionEnabled}
 								disabled={!canWrite}
 							/>
 						</div>

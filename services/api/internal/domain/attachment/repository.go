@@ -45,4 +45,10 @@ type ConversationAttachmentRepository interface {
 	// attachment id from another conversation can never be read through it.
 	FindConversationAttachmentByID(ctx context.Context, conversationID, attachmentID uuid.UUID) (*ConversationAttachment, error)
 	CreateConversationAttachment(ctx context.Context, a *ConversationAttachment) error
+	// DeleteConversationAttachment removes the conversation→file join row only.
+	// The files row stays: the same object may be linked to a task, and the
+	// object store's cleanup path owns deletion. Reports ErrAttachmentNotFound
+	// when the row was not there (so a double delete is not a silent success on
+	// someone else's file).
+	DeleteConversationAttachment(ctx context.Context, conversationID, attachmentID uuid.UUID) error
 }

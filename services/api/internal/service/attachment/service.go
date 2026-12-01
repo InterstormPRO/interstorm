@@ -31,6 +31,13 @@ type Service struct {
 	docChecker  attachmentdom.DocOwnerChecker
 	store       storage.Client
 	bucket      string
+	// uploadPolicy reads the superadmin's human-upload limits (workspace
+	// settings). Nil means the domain defaults, so an instance whose settings
+	// row is unreachable still accepts files instead of rejecting them.
+	uploadPolicy PolicyProvider
+	// extract turns a human upload's bytes into the text a sandbox-less turn
+	// can show the model. Nil means no extraction is attempted.
+	extract *Extractor
 }
 
 // New returns a configured attachment service.

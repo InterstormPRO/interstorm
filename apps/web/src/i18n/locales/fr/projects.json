@@ -252,6 +252,10 @@
 				"json": "JSON",
 				"office": "Document Office",
 				"file": "Fichier"
+			},
+			"user": {
+				"attachmentsTitle_one": "Fichier joint",
+				"attachmentsTitle_other": "Fichiers joints"
 			}
 		},
 		"createDialog": {
@@ -457,6 +461,8 @@
 				"apiKeyUpdateHint": "(laisser vide pour conserver l'actuelle)",
 				"selfVerifyLabel": "Auto-vérification",
 				"selfVerifyHint": "Dans le bac à sable, l'agent vérifie sa réponse par une exécution réelle avant de répondre. Ne le désactivez que pour les agents dont les réponses n'ont pas besoin d'être vérifiées.",
+				"visionLabel": "Compréhension des images",
+				"visionHint": "Les images jointes parviennent au modèle en tant qu'images sur ce tour, il peut donc les voir. À activer seulement pour un modèle déclaré capable de lire les images, sinon le tour entier est rejeté.",
 				"baseUrlLabel": "URL de base",
 				"gitCommitterIdentity": "Identité du committer Git",
 				"gitCommitterHint": "Nom et e-mail utilisés pour les commits effectués par cet agent.",
@@ -932,6 +938,30 @@
 				"dialogDescription": "Recherchez et sélectionnez des éléments à partager avec l’agent. Ils seront envoyés avec votre prochain message.",
 				"done": "Terminé",
 				"attachedCount": "{{count}} joint(s)"
+			},
+			"attach": {
+				"button": "Joindre un fichier",
+				"dropHere": "Déposez les fichiers ici",
+				"waitingForUpload": "En attente du téléversement…",
+				"uploading": "Téléversement… {{percent}} %",
+				"uploadingParts": "Envoi… {{percent}} % · partie {{done}} sur {{total}}",
+				"remove": "Retirer {{name}}",
+				"retry": "Renvoyer {{name}}",
+				"removeFailed": "Impossible de supprimer le fichier.",
+				"sharedWarning": "Cette conversation est partagée avec votre projet : toute personne qui y a accès verra le fichier.",
+				"autoHint": "La personne a joint un fichier à une nouvelle conversation.",
+				"extract": {
+					"failed": "Impossible de lire le texte de ce fichier.",
+					"skipped": "Aucun texte n'a été extrait de ce fichier.",
+					"tooLarge": "Fichier trop volumineux pour en lire le texte."
+				},
+				"error": {
+					"blocked": "Ce type de fichier n'est pas autorisé.",
+					"tooLarge": "Le fichier dépasse la taille autorisée.",
+					"tooMany": "Trop de fichiers dans un message.",
+					"turnTooLarge": "Ensemble, les fichiers dépassent la taille autorisée.",
+					"uploadFailed": "Le téléversement a échoué. Réessayez."
+				}
 			}
 		},
 		"acpModelEffort": {
@@ -1778,6 +1808,8 @@
 				"fieldKey": "clé",
 				"fieldLabel": "Libellé",
 				"fieldRequired": "obligatoire",
+				"fieldKeyMissing": "Donnez une clé au champ : sans elle, la valeur n'a pas de destination.",
+				"fieldKeyInvalid": "1 à 64 caractères sans espaces ni accolades.",
 				"fieldTypes": {
 					"text": "texte",
 					"number": "nombre",
@@ -1795,6 +1827,7 @@
 				"addRule": "Ajouter un contrôle",
 				"removeRule": "Supprimer le contrôle",
 				"ruleField": "champ",
+				"ruleFieldMissing": "La vérification vise un champ sans clé.",
 				"ruleKinds": {
 					"required": "obligatoire",
 					"regex": "correspond à une expression",

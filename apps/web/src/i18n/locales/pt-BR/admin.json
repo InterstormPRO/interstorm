@@ -984,6 +984,25 @@
 				"loadFailed": "Não foi possível carregar as configurações de custo.",
 				"saveFailed": "Não foi possível salvar as configurações de custo."
 			}
+		},
+		"attachLimits": {
+			"title": "Limites de anexos",
+			"description": "O que as pessoas podem trazer para uma conversa a partir do próprio computador. Os arquivos chegam a um sandbox que executa código, por isso isto fica junto da política de acesso.",
+			"extensions": "Extensões bloqueadas",
+			"extensionsHint": "Separadas por vírgula ou linha, sem o ponto: exe bloqueia report.exe.",
+			"maxFile": "Arquivo mais grande",
+			"maxFiles": "Arquivos por mensagem",
+			"maxTurn": "Total máximo por mensagem",
+			"unitMiB": "MiB",
+			"direct": "Envio direto",
+			"directHint": "Arquivos maiores que o limite acima vão do navegador direto para o armazenamento em partes de 5 MiB, então a API não os guarda. O texto não é extraído — o agente recebe o arquivo completo no sandbox.",
+			"directMax": "Maior arquivo direto",
+			"tooManyExtensions": "No máximo {{count}} extensões.",
+			"outOfRange": "Informe um número inteiro entre {{min}} e {{max}}.",
+			"errors": {
+				"loadFailed": "Não foi possível carregar a política de anexos.",
+				"saveFailed": "Não foi possível salvar a política de anexos."
+			}
 		}
 	},
 	"serviceAccounts": {

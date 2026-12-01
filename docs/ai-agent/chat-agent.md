@@ -208,6 +208,29 @@ Migration `000097_chat_mode.sql`:
 
 The same migration adds a partial index for the runner's per-turn read of the dialog's chat mode. `POST` on a dialog accepts `code_interpreter`, so a dialog created with the switch already on has the twin bound **before** its opening trigger is published: the runner reads the flag while consuming that trigger, and a PATCH afterwards would race it and answer the opening message in fast mode.
 
+### Files a person uploads
+
+Migration `000119_conversation_upload_attachments.sql` adds `extract_text` / `extract_status` to `conversation_attachments`, the upload policy to `workspace_settings` and `agents.vision_enabled` (see [database-schema.md](database-schema.md#conversation_attachments-000101)). A person's file and an agent's artifact are the same row in the same table: what differs is `created_by`, and whether the API managed to read the text.
+
+How the bytes reach the sandbox:
+
+1. The browser uploads the file — a multipart `POST …/attachments`, or the presigned path above the API's buffer ceiling — and the API extracts the text inside that same request, so the turn that first names the file already has something readable.
+2. The message names its files: the `user_message` event's payload carries `attachment_ids`, and the trigger passes the same list on. No bytes go through the queue.
+3. Before the turn runs, the runner lists the dialog's attachments over the agent API (`GET /agents/me/conversations/{id}/attachments`), downloads each undelivered one (`…/attachments/{attachmentId}/content` — the same fail-closed per-conversation binding as the list) and writes them under `.attachments/`: `CopyToContainer` for the sandbox, `CopyToEnvironment` for an environment container.
+4. `.attachments/paca-delivered.json` in the container lists the ids already written. One `Exec cat` reads it and only new ids are copied, so a restarted runner and a sandbox woken from idle neither re-download nor duplicate anything.
+5. `.goosehints` carries an `## Attached files` section — relative path, size, MIME type, extraction status — so the agent knows the files are there before it thinks to look.
+
+Two things make that path safe rather than merely convenient:
+
+- **Names are built, never trusted.** `filepath.Base` with `..`, separators and absolute paths cut out, and a collision gaining the attachment id's first 8 characters. No path inside the container is a directive taken from a filename a browser supplied.
+- **`.attachments` is excluded from artifact collection** (`excludeDirs` in `artifactFindScript`, on top of the dot-file rule), so a file the person brought is never reported back as a file the agent produced.
+
+Failing to deliver does not fail the turn: the thread already shows the card, and the transcript has the extracted text. That text is what a fast turn gets at all — `internal/chatloop/context.go` puts an `## Attached files` block over the history with its own budget (8 000 characters per file, 24 000 per turn, the oldest files dropping first), and a truncated block names the file's path in the sandbox.
+
+Pictures take a second route when the agent has `vision_enabled`: the original rides the last user message as a content part (`image_url` for OpenAI-compatible providers, an `image` block for Anthropic). With the flag off, and for every picture older than the current turn, the runner sends the stored vision transcript instead. The flag is a setting rather than a guess from the model name: a provider can serve a text-only endpoint under a vision-looking name, and silently sending image parts to it fails the turn.
+
+The MCP side needs no new tool: `list_conversation_attachments` already covers the list, and once escalated the files are on the disk. The bundled `artifact-builder` skill points at `.attachments/` so the agent looks there for its inputs.
+
 ### Toggling
 
 `PATCH /projects/{id}/conversations/{id}` (and the global sibling) sets `code_interpreter` through `updateConversationChatMode`:

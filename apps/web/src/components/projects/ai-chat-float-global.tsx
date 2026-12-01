@@ -24,6 +24,7 @@ import {
 	stopGlobalConversation,
 } from "@/lib/agent-api";
 import { useAgentDirectory } from "@/lib/agent-directory";
+import type { StagedSend } from "@/lib/chat-attachments-store";
 import { useContextInjectionStore } from "@/lib/context-injection-store";
 import { cn } from "@/lib/utils";
 import { ConversationErrorBox } from "./agents/conversation-error-box";
@@ -141,13 +142,37 @@ export function GlobalAIChatFloat() {
 		});
 	};
 
-	const onNew = async (text: string) => {
+	// See AIChatFloat's identical createDraft: a staged file needs a conversation
+	// to be uploaded against, so an empty global chat opens one as a draft (no
+	// turn dispatched) and the first real message resumes it, naming the ids of
+	// the files that went in.
+	const createDraft = async (hint: string): Promise<string> => {
+		if (conversationId) return conversationId;
+		if (!agentId) throw new Error(t("aiChat.selectAgentFirst"));
+		const question = hint || t("agents.thread.attach.autoHint");
+		const resolvedAgentId =
+			agentId === AUTO_AGENT_ID
+				? (await resolveGlobalAutoAgent(question)).agent_id
+				: agentId;
+		const result = await startGlobalChatSession(resolvedAgentId, {
+			draft: true,
+		});
+		qc.setQueryData(
+			globalConversationQueryOptions(result.conversation.id).queryKey,
+			result.conversation,
+		);
+		setConversationId(result.conversation.id);
+		return result.conversation.id;
+	};
+
+	const onNew = async (text: string, staged?: StagedSend) => {
 		// Snapshot now (not read again after any await) so a badge staged
 		// mid-send can't sneak into this message or get cleared under it.
 		const contextItems = useContextInjectionStore.getState().items;
+		const attachmentIds = staged?.attachmentIds ?? [];
 
 		setIsSubmitting(true);
-		optimistic.begin({ text, contextItems });
+		optimistic.begin({ text, contextItems, attachmentIds });
 		try {
 			if (!conversationId) {
 				if (!agentId) throw new Error(t("aiChat.selectAgentFirst"));
@@ -185,6 +210,8 @@ export function GlobalAIChatFloat() {
 					conversation.id,
 					text,
 					contextItems,
+					undefined,
+					attachmentIds,
 				);
 				useContextInjectionStore.getState().clear();
 				invalidate();
@@ -193,6 +220,7 @@ export function GlobalAIChatFloat() {
 			const result = await sendGlobalChatMessage(conversation.chat_session_id, {
 				message: text,
 				contextItems,
+				attachment_ids: attachmentIds,
 			});
 			useContextInjectionStore.getState().clear();
 			if (result.id !== conversationId) {
@@ -325,6 +353,16 @@ export function GlobalAIChatFloat() {
 									onCancel={onCancel}
 									components={THREAD_COMPONENTS}
 									environmentReady={environmentReady}
+									// A workspace dialog is the caller's own, so no shared-
+									// dialog warning: attaching only ever exposes the file to
+									// themselves and the agent.
+									attachments={{
+										projectId: null,
+										conversationId,
+										canUpload: canReply,
+										shared: false,
+										createDraft,
+									}}
 									// A chat_message trigger always persists the user's own
 									// message before the agent runs (see handler.Handle), so
 									// a failed/recoverable turn almost never has

@@ -362,6 +362,8 @@ type conversationAttachmentWithFileRow struct {
 	FileID         string    `db:"file_id"`
 	CreatedBy      *string   `db:"created_by"`
 	CreatedAt      time.Time `db:"created_at"`
+	ExtractText    *string   `db:"extract_text"`
+	ExtractStatus  *string   `db:"extract_status"`
 	// files columns (prefixed)
 	FileIDJoin          string    `db:"file_id_join"`
 	FileStorageKey      string    `db:"file_storage_key"`
@@ -379,6 +381,7 @@ type conversationAttachmentWithFileRow struct {
 const conversationAttachmentJoinSQL = `
 	SELECT
 		ca.id, ca.conversation_id, ca.file_id, ca.created_by, ca.created_at,
+		ca.extract_text, ca.extract_status,
 		f.id AS file_id_join, f.storage_key AS file_storage_key, f.bucket AS file_bucket,
 		f.file_name AS file_file_name, f.content_type AS file_content_type,
 		f.file_size AS file_file_size, f.upload_status AS file_upload_status,
@@ -418,15 +421,41 @@ func (r *AttachmentRepository) FindConversationAttachmentByID(ctx context.Contex
 }
 
 // CreateConversationAttachment inserts the conversation→file join record.
+// Every column the table has a CHECK on is listed explicitly: a NOT NULL
+// DEFAULT never applies through this INSERT, so an unset ExtractStatus would
+// arrive as "" and be rejected by the migration's constraint.
 func (r *AttachmentRepository) CreateConversationAttachment(ctx context.Context, a *attachmentdom.ConversationAttachment) error {
+	status := a.ExtractStatus
+	if status == "" {
+		status = attachmentdom.ExtractNone
+	}
+	var extractText *string
+	if a.ExtractText != "" {
+		extractText = &a.ExtractText
+	}
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO conversation_attachments (id, conversation_id, file_id, created_by, created_at)
-		VALUES ($1, $2, $3, $4, $5)`,
+		INSERT INTO conversation_attachments (id, conversation_id, file_id, created_by, created_at, extract_text, extract_status)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
 		a.ID.String(), a.ConversationID.String(), a.FileID.String(),
-		uuidPtrToStringPtr(a.CreatedBy), a.CreatedAt,
+		uuidPtrToStringPtr(a.CreatedBy), a.CreatedAt, extractText, string(status),
 	)
 	if err != nil {
 		return fmt.Errorf("attachment repo: create conversation attachment: %w", err)
+	}
+	return nil
+}
+
+// DeleteConversationAttachment drops the join row, leaving the files record
+// (and therefore any task link sharing the same object) in place.
+func (r *AttachmentRepository) DeleteConversationAttachment(ctx context.Context, conversationID, attachmentID uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM conversation_attachments WHERE conversation_id = $1 AND id = $2`,
+		conversationID.String(), attachmentID.String())
+	if err != nil {
+		return fmt.Errorf("attachment repo: delete conversation attachment: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return attachmentdom.ErrAttachmentNotFound
 	}
 	return nil
 }
@@ -438,6 +467,13 @@ func conversationAttachmentWithFileRowToEntity(row *conversationAttachmentWithFi
 		FileID:         mustParseUUID(row.FileID),
 		CreatedBy:      stringPtrToUUIDPtr(row.CreatedBy),
 		CreatedAt:      row.CreatedAt,
+		ExtractStatus:  attachmentdom.ExtractNone,
+	}
+	if row.ExtractText != nil {
+		a.ExtractText = *row.ExtractText
+	}
+	if row.ExtractStatus != nil && *row.ExtractStatus != "" {
+		a.ExtractStatus = attachmentdom.ExtractStatus(*row.ExtractStatus)
 	}
 	a.File = &attachmentdom.File{
 		ID:                mustParseUUID(row.FileIDJoin),

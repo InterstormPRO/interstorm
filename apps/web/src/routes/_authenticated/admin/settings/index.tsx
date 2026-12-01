@@ -13,6 +13,7 @@ import {
 	Video,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { AttachmentLimitsSettings } from "@/components/admin/settings/AttachmentLimitsSettings";
 import { AutomationBlocksSettings } from "@/components/admin/settings/AutomationBlocksSettings";
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSettings";
@@ -220,7 +221,16 @@ function SettingsPage() {
 					{active === "blocks" ? <AutomationBlocksSettings /> : null}
 					{active === "cost" ? <CostDisplaySettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
-					{active === "security" ? <LoginSecuritySettings /> : null}
+					{/* What may be uploaded into a dialog is a security question —
+						a file lands in a sandbox that runs code on it — so the policy
+						shares this section's settings.security:write gate rather than
+						getting a nav item of its own. */}
+					{active === "security" ? (
+						<div className="flex flex-col gap-6">
+							<LoginSecuritySettings />
+							<AttachmentLimitsSettings />
+						</div>
+					) : null}
 				</main>
 			</div>
 		</div>

@@ -49,6 +49,16 @@ type ToolSpec struct {
 	InputSchema json.RawMessage
 }
 
+// Image is one picture handed to a multimodal model as a content part rather
+// than as text. Data is the file's bytes base64-encoded, ready for both
+// providers' inline-source shape (OpenAI's data: URL, Anthropic's
+// base64 source) — neither API takes an upload here, so the bytes have to
+// travel in the request.
+type Image struct {
+	Mime string
+	Data string
+}
+
 // Message is one turn of the loop's own conversation model. It is
 // deliberately provider-agnostic: the provider implementations translate it
 // into OpenAI's tool_calls/tool messages or Anthropic's tool_use/tool_result
@@ -59,6 +69,11 @@ type Message struct {
 	ToolCalls []ToolCall
 	// ToolCallID is set only for Role == roleTool.
 	ToolCallID string
+	// Images is set only on a user turn that carries files, and only when the
+	// agent's model is declared vision-capable (agents.vision_enabled) — see
+	// handler.resolveChatAttachments. Every other message, and every reply the
+	// loop appends, has none.
+	Images []Image
 }
 
 // Request is one provider call.

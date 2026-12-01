@@ -252,6 +252,10 @@
 				"json": "JSON",
 				"office": "Office 문서",
 				"file": "파일"
+			},
+			"user": {
+				"attachmentsTitle_one": "내 파일",
+				"attachmentsTitle_other": "내 파일"
 			}
 		},
 		"createDialog": {
@@ -457,6 +461,8 @@
 				"apiKeyUpdateHint": "(현재 값을 유지하려면 비워 두세요)",
 				"selfVerifyLabel": "자체 검증",
 				"selfVerifyHint": "샌드박스에서는 에이전트가 답변 전에 실제로 실행해 확인합니다. 검증이 필요 없는 에이전트에서만 끄세요.",
+				"visionLabel": "이미지 이해",
+				"visionHint": "첨부한 이미지는 이번 턴에서 모델에 이미지 그대로 전달되어 모델이 그것을 볼 수 있습니다. 이미지를 읽을 수 있다고 선언된 모델에서만 켜세요. 그렇지 않으면 턴 전체가 거부됩니다.",
 				"baseUrlLabel": "기본 URL",
 				"gitCommitterIdentity": "Git 커미터 신원",
 				"gitCommitterHint": "이 에이전트가 만드는 커밋에 사용되는 이름과 이메일입니다.",
@@ -930,6 +936,30 @@
 				"dialogDescription": "에이전트와 공유할 항목을 검색하여 선택하세요. 다음 메시지와 함께 전송됩니다.",
 				"done": "완료",
 				"attachedCount": "{{count}}개 첨부됨"
+			},
+			"attach": {
+				"button": "파일 첨부",
+				"dropHere": "여기에 파일을 놓으세요",
+				"waitingForUpload": "업로드 대기 중…",
+				"uploading": "업로드 중… {{percent}}%",
+				"uploadingParts": "업로드 중… {{percent}}% · 부분 {{done}}/{{total}}",
+				"remove": "{{name}} 제거",
+				"retry": "{{name}} 다시 전송",
+				"removeFailed": "파일을 삭제하지 못했습니다.",
+				"sharedWarning": "이 대화는 프로젝트와 공유됩니다. 접근 권한이 있는 모든 사람이 파일을 볼 수 있습니다.",
+				"autoHint": "사용자가 새 대화에 파일을 첨부했습니다.",
+				"extract": {
+					"failed": "이 파일에서 텍스트를 읽지 못했습니다.",
+					"skipped": "이 파일에서 텍스트를 추출하지 않았습니다.",
+					"tooLarge": "파일이 너무 커서 텍스트를 읽을 수 없습니다."
+				},
+				"error": {
+					"blocked": "이 파일 형식은 허용되지 않습니다.",
+					"tooLarge": "파일이 허용된 크기를 초과했습니다.",
+					"tooMany": "한 메시지에 파일이 너무 많습니다.",
+					"turnTooLarge": "여러 파일의 합계가 허용된 크기를 초과했습니다.",
+					"uploadFailed": "업로드에 실패했습니다. 다시 시도해 주세요."
+				}
 			}
 		},
 		"acpModelEffort": {
@@ -1776,6 +1806,8 @@
 				"fieldKey": "키",
 				"fieldLabel": "라벨",
 				"fieldRequired": "필수",
+				"fieldKeyMissing": "필드 키를 지정하세요. 키가 없으면 값이 들어갈 자리가 없습니다.",
+				"fieldKeyInvalid": "공백과 중괄호 없이 1~64자.",
 				"fieldTypes": {
 					"text": "텍스트",
 					"number": "숫자",
@@ -1793,6 +1825,7 @@
 				"addRule": "규칙 추가",
 				"removeRule": "규칙 삭제",
 				"ruleField": "필드",
+				"ruleFieldMissing": "검사가 키 없는 필드를 가리킵니다.",
 				"ruleKinds": {
 					"required": "필수",
 					"regex": "정규식으로",

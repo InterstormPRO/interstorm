@@ -15,7 +15,7 @@ func TestBuildGooseHints_SystemPromptOnlyWhenPacaAbsent(t *testing.T) {
 	cfg := agent.Config{SystemPrompt: "Skip skill-routing analysis and go straight to paca-do."}
 	fileSkills := []agent.Skill{{SkillName: "paca-do", SkillContent: "---\nname: paca-do\n---\nDo the work."}}
 
-	got := buildGooseHints(cfg, fileSkills)
+	got := buildGooseHints(cfg, fileSkills, nil)
 
 	if !strings.Contains(got, cfg.SystemPrompt) {
 		t.Errorf("hints missing system prompt:\n%s", got)
@@ -32,7 +32,7 @@ func TestBuildGooseHints_AddsBootstrapWhenPacaPresent(t *testing.T) {
 		{SkillName: "paca-do", SkillContent: "---\nname: paca-do\n---\nDo the work."},
 	}
 
-	got := buildGooseHints(cfg, fileSkills)
+	got := buildGooseHints(cfg, fileSkills, nil)
 
 	if !strings.Contains(got, cfg.SystemPrompt) {
 		t.Errorf("hints missing system prompt:\n%s", got)
@@ -49,7 +49,7 @@ func TestBuildGooseHints_AddsBootstrapWhenPacaPresent(t *testing.T) {
 // present even when there is no persona and no bundled skill to point at —
 // the one thing .goosehints always says.
 func TestBuildGooseHints_LibrariesOnlyWhenNoSystemPromptAndNoPaca(t *testing.T) {
-	got := buildGooseHints(agent.Config{}, nil)
+	got := buildGooseHints(agent.Config{}, nil, nil)
 	if got != sandboxLibrariesInstruction() {
 		t.Errorf("got %q, want exactly the libraries block", got)
 	}
@@ -58,7 +58,7 @@ func TestBuildGooseHints_LibrariesOnlyWhenNoSystemPromptAndNoPaca(t *testing.T) 
 func TestBuildGooseHints_BootstrapBeforeLibrariesWhenNoSystemPrompt(t *testing.T) {
 	fileSkills := []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}}
 
-	got := buildGooseHints(agent.Config{}, fileSkills)
+	got := buildGooseHints(agent.Config{}, fileSkills, nil)
 
 	want := bootstrapInstruction + "\n\n" + sandboxLibrariesInstruction()
 	if got != want {
@@ -75,7 +75,7 @@ func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
 		{SkillName: selfVerifySkillName, SkillContent: "---\nname: self-verify\n---\nCheck it."},
 	}
 
-	got := buildGooseHints(agent.Config{SystemPrompt: "You are a test agent."}, skills)
+	got := buildGooseHints(agent.Config{SystemPrompt: "You are a test agent."}, skills, nil)
 
 	if !strings.Contains(got, selfVerifyInstruction) {
 		t.Errorf("hints missing the self-verify pointer:\n%s", got)
@@ -94,7 +94,7 @@ func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
 func TestBuildGooseHints_NoSelfVerifyPointerWithoutSkill(t *testing.T) {
 	skills := []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}}
 
-	got := buildGooseHints(agent.Config{}, skills)
+	got := buildGooseHints(agent.Config{}, skills, nil)
 
 	if strings.Contains(got, selfVerifyInstruction) {
 		t.Errorf("hints should not point at self-verify when it isn't among fileSkills:\n%s", got)

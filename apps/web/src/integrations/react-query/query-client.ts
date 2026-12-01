@@ -85,6 +85,8 @@ export const SUCCESS_SUBJECTS = [
 	"serviceAccountRoles",
 	"branding",
 	"loginSecurity",
+	// The attachment policy card in the same security section.
+	"attachmentLimits",
 	"costDisplay",
 	"ssoProvider",
 	"user",

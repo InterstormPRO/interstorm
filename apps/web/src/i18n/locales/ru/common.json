@@ -79,7 +79,8 @@
 				"teamMember": "Участник команды",
 				"memberRoles": "Роли участника",
 				"memberDescription": "Описание участника",
-				"generic": "Элемент"
+				"generic": "Элемент",
+				"attachmentLimits": "Лимиты вложений"
 			}
 		},
 		"copyFailed": "Не удалось скопировать в буфер обмена"

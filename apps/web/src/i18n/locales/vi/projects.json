@@ -252,6 +252,10 @@
 				"json": "JSON",
 				"office": "Tài liệu Office",
 				"file": "Tệp"
+			},
+			"user": {
+				"attachmentsTitle_one": "Tệp của bạn",
+				"attachmentsTitle_other": "Tệp của bạn"
 			}
 		},
 		"createDialog": {
@@ -457,6 +461,8 @@
 				"apiKeyUpdateHint": "(để trống để giữ khóa hiện tại)",
 				"selfVerifyLabel": "Tự kiểm chứng",
 				"selfVerifyHint": "Trong sandbox, agent kiểm tra câu trả lời bằng cách chạy thật trước khi trả lời. Chỉ tắt với những agent không cần kiểm chứng câu trả lời.",
+				"visionLabel": "Đọc hiểu hình ảnh",
+				"visionHint": "Ảnh đính kèm sẽ gửi cho mô hình dưới dạng hình ảnh ngay ở lượt này, nên mô hình nhìn thấy được. Chỉ bật cho mô hình được khai báo là đọc được hình ảnh; mô hình khác sẽ từ chối cả lượt.",
 				"baseUrlLabel": "URL cơ sở",
 				"gitCommitterIdentity": "Danh tính committer Git",
 				"gitCommitterHint": "Tên và email dùng cho các commit do agent này thực hiện.",
@@ -930,6 +936,30 @@
 				"dialogDescription": "Tìm và chọn các mục để chia sẻ với tác tử. Chúng sẽ được gửi cùng tin nhắn tiếp theo của bạn.",
 				"done": "Xong",
 				"attachedCount": "Đã đính kèm {{count}}"
+			},
+			"attach": {
+				"button": "Đính kèm tệp",
+				"dropHere": "Thả tệp vào đây",
+				"waitingForUpload": "Đang chờ tải lên…",
+				"uploading": "Đang tải lên… {{percent}}%",
+				"uploadingParts": "Đang tải… {{percent}}% · phần {{done}}/{{total}}",
+				"remove": "Bỏ {{name}}",
+				"retry": "Gửi lại {{name}}",
+				"removeFailed": "Không xóa được tệp.",
+				"sharedWarning": "Cuộc trò chuyện này được chia sẻ với dự án — mọi người có quyền truy cập sẽ thấy tệp.",
+				"autoHint": "Người dùng đã đính kèm một tệp vào cuộc trò chuyện mới.",
+				"extract": {
+					"failed": "Không đọc được văn bản từ tệp này.",
+					"skipped": "Tệp này không được trích xuất văn bản.",
+					"tooLarge": "Tệp quá lớn để đọc văn bản."
+				},
+				"error": {
+					"blocked": "Loại tệp này không được phép.",
+					"tooLarge": "Tệp vượt quá kích thước cho phép.",
+					"tooMany": "Quá nhiều tệp trong một tin nhắn.",
+					"turnTooLarge": "Tổng kích thước các tệp vượt quá giới hạn.",
+					"uploadFailed": "Tải lên thất bại. Hãy thử lại."
+				}
 			}
 		},
 		"acpModelEffort": {
@@ -1776,6 +1806,8 @@
 				"fieldKey": "khóa",
 				"fieldLabel": "Nhãn",
 				"fieldRequired": "bắt buộc",
+				"fieldKeyMissing": "Hãy đặt khóa cho trường: không có khóa thì giá trị không có chỗ ghi.",
+				"fieldKeyInvalid": "1–64 ký tự, không có dấu cách hay dấu ngoặc nhọn.",
 				"fieldTypes": {
 					"text": "văn bản",
 					"number": "số",
@@ -1793,6 +1825,7 @@
 				"addRule": "Thêm quy tắc",
 				"removeRule": "Xóa quy tắc",
 				"ruleField": "trường",
+				"ruleFieldMissing": "Kiểm tra trỏ tới trường không có khóa.",
 				"ruleKinds": {
 					"required": "bắt buộc",
 					"regex": "theo biểu thức chính quy",

@@ -50,6 +50,9 @@ type agentRecord struct {
 	// SelfVerifyEnabled is phase 3's chat-agent switch — only a chat agent
 	// ever sets it meaningfully; see agent.Config.SelfVerifyEnabled.
 	SelfVerifyEnabled bool `db:"self_verify_enabled"`
+	// VisionEnabled is the chat agent's multimodal switch (migration 000119) —
+	// see agent.Config.LLMVisionEnabled.
+	VisionEnabled bool `db:"vision_enabled"`
 	// RagMode is the chat agent's knowledge-base mode (phase 4, task 4.4)
 	// — "off" or "auto" in practice; see agent.Config.RagMode.
 	RagMode string `db:"rag_mode"`
@@ -117,7 +120,7 @@ func (r *AgentRepository) FindByID(ctx context.Context, id uuid.UUID) (*agent.Co
 		       a.max_iterations, a.timeout_minutes,
 		       a.git_committer_name, a.git_committer_email, a.docker_enabled,
 		       a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret,
-		       a.self_verify_enabled, a.rag_mode
+		       a.self_verify_enabled, a.rag_mode, a.vision_enabled
 		FROM agents a
 		JOIN accounts ac ON ac.id = a.id
 		WHERE a.id = $1 AND ac.deleted_at IS NULL
@@ -163,6 +166,7 @@ func (r *AgentRepository) FindByID(ctx context.Context, id uuid.UUID) (*agent.Co
 		GitCommitterEmail: rec.GitCommitterEmail,
 		DockerEnabled:     rec.DockerEnabled,
 		SelfVerifyEnabled: rec.SelfVerifyEnabled,
+		LLMVisionEnabled:  rec.VisionEnabled,
 		RagMode:           rec.RagMode,
 		MCPServers:        mcpServers,
 		Skills:            skills,

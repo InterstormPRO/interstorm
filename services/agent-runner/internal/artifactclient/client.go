@@ -41,6 +41,15 @@ type Attachment struct {
 	FileID         uuid.UUID `json:"file_id"`
 	CreatedAt      time.Time `json:"created_at"`
 	File           *File     `json:"file"`
+	// ExtractStatus is "none" | "ready" | "failed" | "skipped" | "too_large"
+	// (services/api migration 000119). Only a human upload gets extracted, so an
+	// agent's own artifact reports "none".
+	ExtractStatus string `json:"extract_status,omitempty"`
+	// ExtractText is the text the API pulled out of the file at upload time.
+	// The agent-facing list carries it and the browser's does not, which is why
+	// this client is the only reader that can build a prompt from a file without
+	// a filesystem.
+	ExtractText string `json:"extract_text,omitempty"`
 }
 
 // File is the attachment's file metadata.
@@ -163,6 +172,53 @@ func (c *Client) List(ctx context.Context, agentID, conversationID uuid.UUID) ([
 		return nil, fmt.Errorf("artifactclient: decode list response: %w", err)
 	}
 	return out.Data, nil
+}
+
+// maxDownloadBytes bounds what one read will buffer. The API already refuses to
+// inline a file past its own content cap, so hitting this means a newer server
+// allowed more than this runner can hold; failing loudly beats growing without
+// limit on a turn that has several files.
+const maxDownloadBytes = 64 << 20
+
+// Download reads one attachment's bytes back through the agent content route.
+//
+// Bytes deliberately do not travel in the trigger payload: a turn can name
+// several files and a queue message is the wrong place for megabytes. The
+// payload carries ids, and the runner fetches what it is about to deliver —
+// same endpoint the agent's own MCP tool uses, so the same per-conversation
+// binding authorizes it.
+func (c *Client) Download(ctx context.Context, agentID, conversationID, attachmentID uuid.UUID) ([]byte, error) {
+	if !c.Enabled() {
+		return nil, errors.New("artifactclient: not configured (PacaAPIURL and an agent key issuer are required)")
+	}
+	key, err := c.keys.APIKeyFor(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: agent %s api key: %w", agentID, err)
+	}
+	url := fmt.Sprintf("%s/api/v1/agents/me/conversations/%s/attachments/%s/content", c.baseURL, conversationID, attachmentID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: build download request: %w", err)
+	}
+	req.Header.Set("X-API-Key", key)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: download attachment %s: %w", attachmentID, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("artifactclient: download failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: read attachment %s: %w", attachmentID, err)
+	}
+	if len(data) > maxDownloadBytes {
+		return nil, fmt.Errorf("artifactclient: attachment %s exceeds the %d byte download cap", attachmentID, maxDownloadBytes)
+	}
+	return data, nil
 }
 
 // createFilePart adds the "file" form part with the name's own media type,

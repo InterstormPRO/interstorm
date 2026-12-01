@@ -679,7 +679,7 @@ func (h *ConversationHandler) SendConversationMessage(w http.ResponseWriter, r *
 		return
 	}
 
-	if err := h.svc.SendConversationMessage(r.Context(), projectID, convID, req.Message, memberID, req.ContextItems, req.OnBusy); err != nil {
+	if err := h.svc.SendConversationMessage(r.Context(), projectID, convID, req.Message, memberID, req.ContextItems, req.AttachmentIDs, req.OnBusy); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
@@ -880,7 +880,7 @@ func (h *ConversationHandler) SendGlobalConversationMessage(w http.ResponseWrite
 		return
 	}
 
-	if err := h.svc.SendGlobalConversationMessage(r.Context(), convID, req.Message, accountID, req.ContextItems, req.OnBusy); err != nil {
+	if err := h.svc.SendGlobalConversationMessage(r.Context(), convID, req.Message, accountID, req.ContextItems, req.AttachmentIDs, req.OnBusy); err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
@@ -960,6 +960,11 @@ func (h *ConversationHandler) ListGlobalChatDialogs(w http.ResponseWriter, r *ht
 // CreateChatDialog/CreateGlobalChatDialog. The message is trimmed before the
 // emptiness check so a body of only whitespace is rejected here rather than
 // starting a dialog with an empty opening turn.
+//
+// Draft is the one case where an empty message is wanted: the composer uses it
+// to get a conversation id to upload into before the first turn exists (see
+// dto.CreateChatDialogRequest.Draft). Setting both at once is rejected, so a
+// body can't ask for an opening turn and its absence in the same breath.
 func decodeChatDialogRequest(r *http.Request) (dto.CreateChatDialogRequest, error) {
 	var req dto.CreateChatDialogRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -969,7 +974,11 @@ func decodeChatDialogRequest(r *http.Request) (dto.CreateChatDialogRequest, erro
 		return req, apierr.New(apierr.CodeBadRequest, "agent_id is required")
 	}
 	req.Message = strings.TrimSpace(req.Message)
-	if req.Message == "" {
+	if req.Draft {
+		if req.Message != "" {
+			return req, apierr.New(apierr.CodeBadRequest, "draft must not carry a message")
+		}
+	} else if req.Message == "" {
 		return req, apierr.New(apierr.CodeBadRequest, "message is required")
 	}
 	req.Title = strings.TrimSpace(req.Title)

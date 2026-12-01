@@ -83,6 +83,19 @@ type Trigger struct {
 	// Rendered into the prompt as a "## Attached Context" hint block by
 	// FormatAttachedContext. nil/empty when no items were attached.
 	ContextItems []ContextItemRef
+	// AttachmentIDs are the conversation attachments this message carries, from
+	// the flat attachment_ids JSON-string stream field. Decoded here; the bytes
+	// themselves are fetched separately by handler.Handle (see Attachments).
+	AttachmentIDs []uuid.UUID
+	// Attachments is the resolved content of AttachmentIDs, filled in by
+	// handler.Handle before the turn runs: metadata plus the bytes, read back
+	// through the agent attachment endpoints. Not decoded from the stream — the
+	// payload deliberately carries ids only, so a queue message never holds a
+	// megabyte file.
+	//
+	// A handler that could not resolve the files leaves this nil: the turn still
+	// runs, and the agent is simply told nothing about them.
+	Attachments []AttachedFile
 	// ConversationContext is the chat transcript so far, rendered as
 	// Markdown — set by handler.Handle on the first turn of a Code
 	// Interpreter conversation (the one that escalates a chat thread into
@@ -92,4 +105,41 @@ type Trigger struct {
 	// first prompt at it; empty on every other turn and for every other
 	// agent type.
 	ConversationContext string
+}
+
+// Extract status values, mirroring services/api's
+// conversation_attachments.extract_status CHECK constraint (migration 000119).
+// Named here rather than reused because this module cannot import
+// services/api's internal domain package (see this file's own package comment).
+const (
+	// ExtractStatusNone is a file that was never offered for extraction — an
+	// agent's own artifact, in practice.
+	ExtractStatusNone = "none"
+	// ExtractStatusReady means ExtractText holds the file's text.
+	ExtractStatusReady = "ready"
+	// ExtractStatusFailed means an extraction step ran and errored.
+	ExtractStatusFailed = "failed"
+	// ExtractStatusSkipped means the deployment has nothing configured to
+	// extract the type with.
+	ExtractStatusSkipped = "skipped"
+	// ExtractStatusTooLarge means the file is above the inline-read ceiling.
+	ExtractStatusTooLarge = "too_large"
+)
+
+// AttachedFile is one conversation file the runner has already fetched.
+type AttachedFile struct {
+	ID          uuid.UUID
+	FileName    string
+	ContentType string
+	Size        int64
+	// ExtractStatus is one of the constants above.
+	ExtractStatus string
+	// ExtractText is the text the API pulled out of the file when it was
+	// uploaded, present only on the agent-facing list. The chat loop budgets and
+	// truncates it (chatloop's attachment budgets); the sandbox path only names
+	// the file, since there the agent reads the original itself.
+	ExtractText string
+	// Data is the file's bytes, for the sandbox delivery path. Nil for a turn
+	// that only needs the text.
+	Data []byte
 }

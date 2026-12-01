@@ -984,6 +984,25 @@
 				"loadFailed": "Không tải được thiết lập chi phí.",
 				"saveFailed": "Không lưu được thiết lập chi phí."
 			}
+		},
+		"attachLimits": {
+			"title": "Giới hạn tệp đính kèm",
+			"description": "Những gì mọi người có thể mang vào cuộc trò chuyện từ máy của mình. Tệp được đưa vào sandbox chạy mã, nên mục này nằm cạnh chính sách đăng nhập.",
+			"extensions": "Phần mở rộng bị chặn",
+			"extensionsHint": "Phân tách bằng dấu phẩy hoặc dòng mới, không có dấu chấm: exe chặn report.exe.",
+			"maxFile": "Kích thước tệp tối đa",
+			"maxFiles": "Số tệp mỗi tin nhắn",
+			"maxTurn": "Tổng kích thước tối đa mỗi tin nhắn",
+			"unitMiB": "MiB",
+			"direct": "Tải trực tiếp",
+			"directHint": "Tệp lớn hơn giới hạn ở trên đi từ trình duyệt thẳng vào kho tệp theo từng phần 5 MiB, nên API không lưu chúng. Văn bản không được trích xuất — agent vẫn nhận tệp đầy đủ trong sandbox.",
+			"directMax": "Tệp trực tiếp lớn nhất",
+			"tooManyExtensions": "Tối đa {{count}} phần mở rộng.",
+			"outOfRange": "Nhập số nguyên từ {{min}} đến {{max}}.",
+			"errors": {
+				"loadFailed": "Không tải được chính sách đính kèm.",
+				"saveFailed": "Không lưu được chính sách đính kèm."
+			}
 		}
 	},
 	"serviceAccounts": {

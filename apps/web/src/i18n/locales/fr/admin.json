@@ -987,6 +987,25 @@
 				"loadFailed": "Impossible de charger les paramètres de coût.",
 				"saveFailed": "Impossible d'enregistrer les paramètres de coût."
 			}
+		},
+		"attachLimits": {
+			"title": "Limites des pièces jointes",
+			"description": "Ce que les personnes peuvent apporter dans une conversation depuis leur propre machine. Les fichiers arrivent dans un bac sable qui exécute du code, d'où leur place près de la politique de connexion.",
+			"extensions": "Extensions bloquées",
+			"extensionsHint": "Séparées par virgule ou saut de ligne, sans le point : exe bloque report.exe.",
+			"maxFile": "Fichier le plus volumineux",
+			"maxFiles": "Fichiers par message",
+			"maxTurn": "Volume maximal par message",
+			"unitMiB": "Mio",
+			"direct": "Envoi direct",
+			"directHint": "Au-delà de la limite ci-dessus, le fichier part du navigateur vers le magasin de fichiers par blocs de 5 MiB, sans que l’API le garde. Son texte n’est pas extrait — l’agent reçoit quand même le fichier complet dans le bac à sable.",
+			"directMax": "Plus gros fichier direct",
+			"tooManyExtensions": "{{count}} extensions au maximum.",
+			"outOfRange": "Saisissez un entier entre {{min}} et {{max}}.",
+			"errors": {
+				"loadFailed": "Impossible de charger la politique des pièces jointes.",
+				"saveFailed": "Impossible d'enregistrer la politique des pièces jointes."
+			}
 		}
 	},
 	"serviceAccounts": {

@@ -252,6 +252,10 @@
 				"json": "JSON",
 				"office": "Office document",
 				"file": "File"
+			},
+			"user": {
+				"attachmentsTitle_one": "Attached file",
+				"attachmentsTitle_other": "Attached files"
 			}
 		},
 		"createDialog": {
@@ -460,6 +464,8 @@
 				"apiKeyUpdateHint": "(leave blank to keep current)",
 				"selfVerifyLabel": "Self-verification",
 				"selfVerifyHint": "In the sandbox the agent checks its answer with a real run before replying. Turn this off only for agents whose answers need no verification.",
+				"visionLabel": "Picture understanding",
+				"visionHint": "Attached pictures go to the model as pictures on this turn, so it can see them. Enable only for a model that is declared able to read pictures — another model rejects the whole turn.",
 				"baseUrlLabel": "Base URL",
 				"gitCommitterIdentity": "Git committer identity",
 				"gitCommitterHint": "Name and email used for commits made by this agent.",
@@ -930,6 +936,30 @@
 				"dialogDescription": "Search and select items to share with the agent. They are sent along with your next message.",
 				"done": "Done",
 				"attachedCount": "{{count}} attached"
+			},
+			"attach": {
+				"button": "Attach file",
+				"dropHere": "Drop files here",
+				"waitingForUpload": "Waiting for upload…",
+				"uploading": "Uploading… {{percent}}%",
+				"uploadingParts": "Uploading… {{percent}}% · part {{done}} of {{total}}",
+				"remove": "Remove {{name}}",
+				"retry": "Send {{name}} again",
+				"removeFailed": "Could not remove the file.",
+				"sharedWarning": "This dialog is shared with your project — everyone with access will see the file.",
+				"autoHint": "The person attached a file to a new conversation.",
+				"extract": {
+					"failed": "The text of this file could not be read.",
+					"skipped": "No text was extracted from this file.",
+					"tooLarge": "The file is too large to read its text."
+				},
+				"error": {
+					"blocked": "This kind of file is not allowed.",
+					"tooLarge": "The file is bigger than the allowed size.",
+					"tooMany": "Too many files in one message.",
+					"turnTooLarge": "Together these files are bigger than the allowed size.",
+					"uploadFailed": "The upload failed. Try again."
+				}
 			}
 		},
 		"acpModelEffort": {
@@ -1776,6 +1806,8 @@
 				"fieldKey": "key",
 				"fieldLabel": "Label",
 				"fieldRequired": "required",
+				"fieldKeyMissing": "Give the field a key — the value has nowhere to go without it.",
+				"fieldKeyInvalid": "1-64 characters without spaces or braces.",
 				"fieldTypes": {
 					"text": "text",
 					"number": "number",
@@ -1793,6 +1825,7 @@
 				"addRule": "Add a check",
 				"removeRule": "Remove the check",
 				"ruleField": "field",
+				"ruleFieldMissing": "The check points at a field with no key.",
 				"ruleKinds": {
 					"required": "required",
 					"regex": "matches a regex",

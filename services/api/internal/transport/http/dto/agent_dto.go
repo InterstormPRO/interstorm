@@ -83,6 +83,10 @@ type AgentResponse struct {
 	// self-verify skill its escalated sandbox runs — see
 	// agentdom.Agent.SelfVerifyEnabled.
 	SelfVerifyEnabled bool `json:"self_verify_enabled"`
+	// VisionEnabled is the chat agent's multimodal switch — whether an attached
+	// image goes to the model as a picture or only as its stored description.
+	// See agentdom.Agent.VisionEnabled.
+	VisionEnabled bool `json:"vision_enabled"`
 	// RagMode is the chat agent's knowledge-base mode ("off" or "auto") —
 	// see agentdom.Agent.RagMode.
 	RagMode    string                   `json:"rag_mode"`
@@ -188,6 +192,11 @@ type UpdateAgentRequest struct {
 	// agent's escalated sandbox runs — chat agents only; setting it on any
 	// other type is rejected (AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE).
 	SelfVerifyEnabled *bool `json:"self_verify_enabled"`
+	// VisionEnabled toggles sending attached images to the model as pictures on
+	// the turn that carries them — chat agents only; setting it on any other
+	// type is rejected (AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE). Off, an image is
+	// still usable: the runner passes the stored visual description instead.
+	VisionEnabled *bool `json:"vision_enabled"`
 	// RagMode selects the chat agent's knowledge-base mode: "off" searches
 	// only on an explicit rag_search call, "auto" also searches before every
 	// turn — chat agents only; setting it on any other type is rejected
@@ -292,6 +301,7 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 		DefaultFolderID:      a.DefaultFolderID,
 		EscalationAgentID:    a.EscalationAgentID,
 		SelfVerifyEnabled:    a.SelfVerifyEnabled,
+		VisionEnabled:        a.VisionEnabled,
 		RagMode:              a.RagMode,
 		CreatedBy:            a.CreatedBy,
 		CreatedAt:            a.CreatedAt,
@@ -645,6 +655,13 @@ type SendMessageRequest struct {
 	// attached to this message via the frontend composer's context-item
 	// picker — see agentdom.ContextItemRef.
 	ContextItems []agentdom.ContextItemRef `json:"context_items,omitempty"`
+	// AttachmentIDs are conversation attachments this message carries — files the
+	// user brought from their own disk (or an earlier artifact of the dialog).
+	// The handler validates them against the workspace's per-turn limits and the
+	// trigger then names only the ids; the runner reads the bytes back through
+	// the agent attachment-content route, so a large file never sits in a queue
+	// message.
+	AttachmentIDs []uuid.UUID `json:"attachment_ids,omitempty"`
 	// OnBusy is one of "" (ask, the default) | "queue" | "force" — see
 	// agentdom.OnBusyQueue's doc comment. Only takes effect when this
 	// reply resumes an ACP or environment-attached conversation in place;
@@ -675,12 +692,17 @@ type CreateChatDialogRequest struct {
 	// Title is optional; when empty the server derives one from Message
 	// (see agent.CreateChatDialog).
 	Title string `json:"title"`
-	// Message is the dialog's opening turn — required, and held to the same
-	// rune limit as a follow-up SendMessageRequest.
+	// Message is the dialog's opening turn — required unless Draft asks for an
+	// empty dialog instead.
 	Message string `json:"message"`
 	// ContextItems are optional Task/Doc/Conversation/Automation references
 	// attached to the opening turn — see agentdom.ContextItemRef.
 	ContextItems []agentdom.ContextItemRef `json:"context_items,omitempty"`
+	// Draft creates an empty dialog and dispatches nothing. The chat composer
+	// needs it to put a file in the very first message: an upload is bound to a
+	// conversation, so the dialog has to exist before the file can go into it.
+	// The user's real first message then names the uploaded files.
+	Draft bool `json:"draft,omitempty"`
 	// CodeInterpreter starts this dialog with its sandbox mode already on —
 	// see agentdom.AgentConversation.CodeInterpreter. Writing it at creation
 	// (rather than via a follow-up PATCH) is what makes the very first
@@ -827,7 +849,14 @@ type AgentChatSessionResponse struct {
 // the environment's sole folder, or fails if that's ambiguous — see
 // agentdom.ChatSessionService.StartChatSession's doc comment.
 type StartChatSessionRequest struct {
-	Message       string     `json:"message" binding:"required"`
+	// Message is the session's opening turn — required unless Draft asks for an
+	// empty session instead.
+	Message string `json:"message"`
+	// Draft creates the session and its conversation and dispatches nothing. The
+	// chat composer needs it to put a file in the very first message: an upload
+	// is bound to a conversation, so the conversation has to exist before the
+	// file can go into it. See dto.CreateChatDialogRequest.Draft.
+	Draft         bool       `json:"draft,omitempty"`
 	EnvironmentID *uuid.UUID `json:"environment_id"`
 	FolderID      *uuid.UUID `json:"folder_id"`
 	// ContextItems are Task/Doc/Conversation/Automation references the user
@@ -866,6 +895,9 @@ type SendChatMessageRequest struct {
 	// attached to this message via the frontend composer's context-item
 	// picker — see agentdom.ContextItemRef.
 	ContextItems []agentdom.ContextItemRef `json:"context_items,omitempty"`
+	// AttachmentIDs are the dialog attachments this message carries — see
+	// SendMessageRequest.AttachmentIDs.
+	AttachmentIDs []uuid.UUID `json:"attachment_ids,omitempty"`
 	// OnBusy: see StartChatSessionRequest.OnBusy's doc comment.
 	OnBusy string `json:"on_busy,omitempty"`
 }

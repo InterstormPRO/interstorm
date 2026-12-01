@@ -454,6 +454,12 @@ func New(cfg *config.Config) (*App, error) {
 		Token:   cfg.Docauto.WorkerToken,
 		Timeout: cfg.Docauto.WorkerTimeout,
 	})
+	docautoVision := platformdocauto.NewVisionClient(platformdocauto.VisionConfig{
+		BaseURL: cfg.Docauto.LLMBaseURL,
+		APIKey:  cfg.Docauto.LLMAPIKey,
+		Model:   cfg.Docauto.VisionModel,
+		Timeout: cfg.Docauto.VisionTimeout,
+	})
 	docautoService := docautosvc.New(docautosvc.Options{
 		Repo:      pgRepo.NewDocautoRepository(db),
 		Files:     attachmentService,
@@ -466,15 +472,26 @@ func New(cfg *config.Config) (*App, error) {
 			Model:    cfg.Docauto.OCRModel,
 			Timeout:  cfg.Docauto.OCRTimeout,
 		}),
-		Vision: platformdocauto.NewVisionClient(platformdocauto.VisionConfig{
-			BaseURL: cfg.Docauto.LLMBaseURL,
-			APIKey:  cfg.Docauto.LLMAPIKey,
-			Model:   cfg.Docauto.VisionModel,
-			Timeout: cfg.Docauto.VisionTimeout,
-		}),
+		Vision:    docautoVision,
 		Extractor: docautoExtractor,
 	})
 	automationConsumer.WithDocauto(docautoService)
+
+	// A file a person brings into a dialog from their own disk (migration
+	// 000119). The workspace policy decides what is refused; the text underneath
+	// it reuses the two clients document automation already built, because they
+	// already know how to read a PDF text layer and describe an image. Both are
+	// optional by construction: an unconfigured instance still stores the file
+	// and marks the extraction skipped rather than failing the upload.
+	attachmentService.
+		WithUploadPolicy(settingsService).
+		WithExtractor(attachmentsvc.NewExtractor(docWorker, docautoVision))
+	// A message can name the files it carries, and the agent service is the one
+	// that knows the conversation id on every send path — including a chat
+	// session, which the composer reaches without a conversation in hand. It
+	// checks the names against the same limits the upload route enforced, so a
+	// turn can't quote an attachment from another dialog or blow past the cap.
+	agentService = agentService.WithTurnAttachments(attachmentService)
 
 	// Cloud-drive connector (drive feature, slice A). The client speaks one
 	// provider (Yandex Disk), reads public links and pasted tokens with no

@@ -10,6 +10,7 @@ The same image backs both container kinds a turn can run in: the disposable per-
 - [Where the list lives](#where-the-list-lives)
 - [How it is installed](#how-it-is-installed)
 - [Measured cost](#measured-cost)
+- [Where the person's own files are](#where-the-persons-own-files-are)
 - [How the agent learns about it](#how-the-agent-learns-about-it)
 - [Runtime installs](#runtime-installs)
 - [Deliberately absent](#deliberately-absent)
@@ -121,6 +122,19 @@ fig, ax = plt.subplots(); ax.plot([1, 2, 3], [2, 4, 9]); fig.savefig('smoke.png'
 All eleven original pins were checked the same way (`importlib.import_module` over the full list), and `pip3 list` reports every pin at exactly the requested version.
 
 > The `python-pptx`, `reportlab` and `Pillow` pins were added after this measurement, when the sandbox gained slide decks, generated PDFs and image work. They are subject to the same budget: re-measure with the method above and update this table before a release claims a number.
+
+## Where the person's own files are
+
+A turn often starts from a file rather than from a library: the person uploaded a contract, a spreadsheet, a screenshot into the conversation. The runner copies those bytes into the working directory under `.attachments/` — `/home/goose/.attachments` in a conversation sandbox, the folder's checkout in an environment-backed conversation, which is where that ACP session actually runs. The same image serves both, so a delivered file is readable by exactly the libraries above.
+
+| | |
+|---|---|
+| Naming | the upload's base name with letters and digits of any script kept (`Отчёт.pdf` and `报告.docx` arrive intact — the product is not English-only), spaces, dots, `-` and `_` allowed, everything else folded to `_`, leading and trailing `.`/`-` trimmed, capped at 120 characters without ever splitting a character in half and with the extension kept, plus a `-<first 8 of the attachment id>` suffix. Nothing in the name is trusted: it is never assembled into a path as if it were a directive, and the suffix is why two files that sanitize to the same string cannot overwrite each other |
+| Delivery | incremental and restart-safe. `.attachments/paca-delivered.json` records the ids already written and is read back with a single `cat`, so a kept-alive sandbox receives only this turn's new files and a runner that restarted mid-conversation does not re-upload the dialog's whole set. The manifest travels in the same tar as the files it describes, so a write that failed partway can never be believed |
+| Announcement | an `## Attached files` section in `.goosehints` — path, size, MIME type, and the extraction outcome when text could not be read — the same treatment the library list gets, so the agent knows what is on disk without spending a turn on `ls` |
+| Artifact collection | `artifactFindScript` excludes `./.attachments`, and the dot-prefix already keeps the subtree out of the `! -name '.*'` rule: a person's input file must not come back into the conversation as an "artifact the agent produced" |
+
+Delivery failure is never fatal to the turn. A file the runner could not download or write is simply missing from the list the agent is given — the upload itself stays in the conversation, visible and downloadable there regardless. And a turn that runs without a sandbox never sees this directory at all: it gets the extracted text in the prompt instead. Both paths are described in [chat-agent.md](chat-agent.md)'s section on uploaded files.
 
 ## How the agent learns about it
 

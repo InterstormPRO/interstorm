@@ -323,6 +323,11 @@ export interface Agent {
 	// turn and the passages become the reply's sources. Chat agents only;
 	// defaults to "off".
 	rag_mode?: "off" | "auto";
+	// Whether this chat agent's model is declared able to see pictures, so an
+	// image the person attaches travels as an image part on the turn that sends
+	// it. Chat agents only; defaults to false — a text-only endpoint would
+	// reject the part and cost the whole turn (see agents.vision_enabled).
+	vision_enabled?: boolean;
 	// Which folder inside default_environment_id this agent's conversations
 	// work in by default — null unless default_environment_id is also set.
 	default_folder_id?: string | null;
@@ -576,6 +581,9 @@ export async function updateAgent(
 		// Chat agents only — "auto" makes every turn search the bound knowledge
 		// bases first (see Agent.rag_mode). Ignored for every other type.
 		rag_mode?: "off" | "auto";
+		// Chat agents only — send attached pictures to the model as image parts
+		// (see Agent.vision_enabled).
+		vision_enabled?: boolean;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 	},
@@ -673,6 +681,8 @@ export interface UpdateGlobalAgentPayload {
 	self_verify_enabled?: boolean;
 	// Chat agents only — see Agent.rag_mode.
 	rag_mode?: "off" | "auto";
+	// Chat agents only — see Agent.vision_enabled.
+	vision_enabled?: boolean;
 	// See CreateGlobalAgentPayload.default_environment_id above — unused at
 	// global scope, kept only for DTO type parity.
 	default_environment_id?: string | null;
@@ -738,8 +748,13 @@ export async function resolveGlobalAutoAgent(
 export async function startGlobalChatSession(
 	agentId: string,
 	payload: {
-		message: string;
+		/** Omitted (or empty) only together with `draft`. */
+		message?: string;
 		title?: string;
+		/** Creates the session and its conversation without dispatching a turn —
+		 *  see dto.StartChatSessionRequest.Draft. This is how a file reaches the
+		 *  very first message: the dialog has to exist to be uploaded into. */
+		draft?: boolean;
 		contextItems?: ContextItem[];
 		on_busy?: "queue" | "force";
 	},
@@ -757,6 +772,8 @@ export async function sendGlobalChatMessage(
 		message: string;
 		contextItems?: ContextItem[];
 		on_busy?: "queue" | "force";
+		/** The dialog files this turn carries — see sendChatMessage's own field. */
+		attachment_ids?: string[];
 	},
 ): Promise<AgentConversation> {
 	const { contextItems, ...rest } = payload;
@@ -919,16 +936,20 @@ export async function deleteGlobalConversation(
 // sendGlobalConversationMessage is sendConversationMessage's global-chat
 // sibling — replies to a global conversation directly by id (the ACP resume
 // path), rather than through a chat session. See sendConversationMessage's
-// own doc comment for onBusy.
+// own doc comment for onBusy and attachmentIds.
 export async function sendGlobalConversationMessage(
 	conversationId: string,
 	message: string,
 	contextItems?: ContextItem[],
 	onBusy?: "queue" | "force",
+	attachmentIds?: string[],
 ): Promise<void> {
 	await apiClient.instance.post(
 		`/agents/conversations/${conversationId}/messages`,
-		withContextItems({ message, on_busy: onBusy }, contextItems),
+		withContextItems(
+			{ message, on_busy: onBusy, attachment_ids: attachmentIds },
+			contextItems,
+		),
 	);
 }
 
@@ -1678,9 +1699,13 @@ export async function listGlobalConversations(
 // creating them differ, which is all the four functions below add.
 
 export interface CreateChatDialogOptions {
-	message: string;
+	/** Empty (or omitted) is only valid with `draft`. */
+	message?: string;
 	/** Optional — the server derives one from `message` when this is empty. */
 	title?: string;
+	/** Creates the dialog and dispatches nothing, so the composer has a
+	 *  conversation to upload a file into before its first message. */
+	draft?: boolean;
 	contextItems?: ContextItem[];
 	/** Starts the dialog with its sandbox mode on, so the opening turn runs
 	 *  in the escalated sandbox too — see AgentConversation.code_interpreter. */
@@ -1843,10 +1868,14 @@ export async function sendConversationMessage(
 	message: string,
 	contextItems?: ContextItem[],
 	onBusy?: "queue" | "force",
+	attachmentIds?: string[],
 ): Promise<void> {
 	await apiClient.instance.post(
 		`/projects/${projectId}/conversations/${conversationId}/messages`,
-		withContextItems({ message, on_busy: onBusy }, contextItems),
+		withContextItems(
+			{ message, on_busy: onBusy, attachment_ids: attachmentIds },
+			contextItems,
+		),
 	);
 }
 
@@ -1917,8 +1946,12 @@ export async function startChatSession(
 	projectId: string,
 	agentId: string,
 	payload: {
-		message: string;
+		/** Omitted (or empty) only together with `draft`. */
+		message?: string;
 		title?: string;
+		/** Creates the session and its conversation without dispatching a turn —
+		 *  see dto.StartChatSessionRequest.Draft. */
+		draft?: boolean;
 		// Static environment (and, when it has more than one folder, which
 		// folder) to attach this conversation to instead of the default
 		// ephemeral per-conversation sandbox — see environment-api.ts and
@@ -1953,6 +1986,11 @@ export async function sendChatMessage(
 		message: string;
 		contextItems?: ContextItem[];
 		on_busy?: "queue" | "force";
+		/** Conversation attachments this message carries, in the order they were
+		 *  picked — the files the person put in the composer (see
+		 *  lib/conversation-upload-api.ts). Only ids go: agent-runner reads the
+		 *  bytes back through the agent's attachment-content route. */
+		attachment_ids?: string[];
 	},
 ): Promise<AgentConversation> {
 	const { contextItems, ...rest } = payload;

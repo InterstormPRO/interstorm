@@ -219,6 +219,84 @@ func (s *Service) UpdateCostDisplay(ctx context.Context, currency settingsdom.Co
 	})
 }
 
+// UpdateAttachmentLimits implements settingsdom.Service. Validated here rather
+// than left to the column's CHECK so the admin form gets a message naming the
+// field instead of a 500; the bounds themselves live in the domain, which the
+// migration, this service and the form all read from.
+func (s *Service) UpdateAttachmentLimits(ctx context.Context, in settingsdom.AttachmentLimitsInput, updatedBy uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
+	normalized, ok := settingsdom.NormalizeBlockedExtensions(in.BlockedExtensions)
+	if !ok {
+		return nil, apierr.New(apierr.CodeBadRequest, "blocked extensions must be file extensions such as exe or 7z")
+	}
+	if len(normalized) > maxAttachmentBlockedExtensions {
+		return nil, apierr.New(apierr.CodeBadRequest,
+			fmt.Sprintf("blocked_extensions accepts at most %d entries", maxAttachmentBlockedExtensions))
+	}
+	if !settingsdom.AttachmentFileBytesInRange(in.MaxFileBytes) {
+		return nil, apierr.New(apierr.CodeBadRequest,
+			fmt.Sprintf("max_file_bytes must be between %d and %d", settingsdom.MinAttachmentFileBytes, settingsdom.MaxAttachmentFileBytes))
+	}
+	if !settingsdom.AttachmentFilesPerTurnInRange(in.MaxFilesPerTurn) {
+		return nil, apierr.New(apierr.CodeBadRequest,
+			fmt.Sprintf("max_files_per_turn must be between %d and %d", settingsdom.MinAttachmentFilesPerTurn, settingsdom.MaxAttachmentFilesPerTurn))
+	}
+	if !settingsdom.AttachmentTurnBytesInRange(in.MaxTurnBytes) {
+		return nil, apierr.New(apierr.CodeBadRequest,
+			fmt.Sprintf("max_turn_bytes must be between %d and %d", settingsdom.MinAttachmentTurnBytes, settingsdom.MaxAttachmentTurnBytes))
+	}
+	// The direct path's ceiling is only checked when the path is on: an instance
+	// that switched it off may keep a stale number in the row, and refusing the
+	// save would block turning the feature off for the reason it is being turned
+	// off for.
+	if in.PresignedEnabled && !settingsdom.AttachmentPresignedFileBytesInRange(in.PresignedMaxFileBytes) {
+		return nil, apierr.New(apierr.CodeBadRequest,
+			fmt.Sprintf("presigned_max_file_bytes must be between %d and %d",
+				settingsdom.MinAttachmentPresignedFileBytes, settingsdom.MaxAttachmentPresignedFileBytes))
+	}
+	// A direct ceiling below the inline one would be a trap: the form path stays
+	// usable up to max_file_bytes regardless, so the number is raised to match it
+	// rather than making the two paths disagree about what a file may be — and then
+	// clamped back to the direct path's own bound, which the column's CHECK
+	// enforces too.
+	presignedBytes := in.PresignedMaxFileBytes
+	if presignedBytes < in.MaxFileBytes {
+		presignedBytes = in.MaxFileBytes
+	}
+	if presignedBytes > settingsdom.MaxAttachmentPresignedFileBytes {
+		presignedBytes = settingsdom.MaxAttachmentPresignedFileBytes
+	}
+
+	return s.repo.WithLock(ctx, func(ws *settingsdom.WorkspaceSettings) (*settingsdom.WorkspaceSettings, error) {
+		ws.AttachmentBlockedExtensions = normalized
+		ws.AttachmentMaxFileBytes = in.MaxFileBytes
+		ws.AttachmentMaxFilesPerTurn = in.MaxFilesPerTurn
+		ws.AttachmentMaxTurnBytes = in.MaxTurnBytes
+		ws.AttachmentPresignedEnabled = in.PresignedEnabled
+		ws.AttachmentPresignedMaxFileBytes = presignedBytes
+		ws.UpdatedAt = time.Now().UTC()
+		ws.UpdatedBy = &updatedBy
+		return ws, nil
+	})
+}
+
+// maxAttachmentBlockedExtensions bounds the stored list so the comma-separated
+// column stays a human-editable field rather than an unbounded blob. Roughly an
+// order of magnitude past the shipped default is already far beyond any real
+// policy.
+const maxAttachmentBlockedExtensions = 200
+
+// UploadPolicy answers the attachment service's policy port: what a person may
+// bring into a dialog from their own disk. It reads the same singleton row the
+// admin form writes, so a limit change applies to the next upload with nothing
+// to invalidate. The out-of-range fallbacks live on the entity.
+func (s *Service) UploadPolicy(ctx context.Context) (attachmentdom.UploadPolicy, error) {
+	ws, err := s.Get(ctx)
+	if err != nil {
+		return attachmentdom.UploadPolicy{}, err
+	}
+	return ws.UploadPolicy(), nil
+}
+
 // normalizeColor treats nil/empty as "clear this override" (returned as
 // nil), and otherwise requires a "#rrggbb" hex string.
 func normalizeColor(c *string) (*string, error) {

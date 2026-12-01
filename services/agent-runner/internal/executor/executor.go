@@ -84,6 +84,16 @@ type AgentKeyIssuer interface {
 	APIKeyFor(ctx context.Context, agentID uuid.UUID) (string, error)
 }
 
+// AttachmentSource reads the files a conversation holds back from services/api.
+// *artifactclient.Client implements it, through the same agent attachment
+// endpoints the model's own MCP tool uses — so the per-conversation binding that
+// authorizes that tool authorizes this too, and nothing here needs a credential
+// of its own. See attachments.go for what the runner does with the result.
+type AttachmentSource interface {
+	Enabled() bool
+	Resolve(ctx context.Context, agentID, conversationID uuid.UUID, ids []uuid.UUID, wantBytes func(agent.AttachedFile) bool) ([]agent.AttachedFile, error)
+}
+
 // Options holds service-level settings shared across every conversation
 // this process runs — the Go analog of services/ai-agent's config.Settings,
 // scoped to just the fields the executor itself needs.
@@ -112,6 +122,12 @@ type Options struct {
 	// still described, just without an address (see that function's own
 	// doc comment).
 	PortForwardHost string
+	// Attachments reads the conversation's uploaded files so coldStart and
+	// coldStartEnvironment can put them in the session's working directory.
+	// nil, or a client whose Enabled is false (no PACA_API_URL), leaves a turn
+	// running with no delivered files: the prompt simply never names any, which
+	// is exactly the pre-feature behavior rather than an error.
+	Attachments AttachmentSource
 }
 
 // Executor runs conversations for one process — holds the shared sandbox
@@ -254,6 +270,18 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 	case resume != nil:
 		handle, client, sessionID = resume.Handle, resume.Client, resume.SessionID
 		message = trigger.Message
+		// A kept-alive sandbox got its "## Attached files" section in the
+		// .goosehints written on the turn that created it, which has no way to
+		// know about files uploaded since. Say so in this turn's own message
+		// instead — and only for what this turn brings, so an agent doesn't
+		// re-read a file it was already shown. A provider_cli conversation resumes
+		// with no Handle at all (its client is kept alive, not a sandbox this
+		// process owns), so the target comes from the environment instead.
+		if t, ok := e.resumedAttachmentTarget(ctx, trigger, handle); ok {
+			if files := e.deliverTurnAttachments(ctx, t, cfg, trigger, true); len(files) > 0 {
+				message += "\n\n" + attachedFilesSection(files)
+			}
+		}
 	case trigger.EnvironmentID != nil:
 		// A static environment's conversations never populate ChatSandboxes
 		// in the first place (see handler.Handler.keepSandboxAlive's own
@@ -405,12 +433,22 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 		}
 	}
 
+	// Delivered before .goosehints is assembled, so the hints' "## Attached
+	// files" section can only name files that are actually in the container —
+	// and before Initialize, like the tars around it, since Goose renders the
+	// hints into the system message as soon as the session exists.
+	//
+	// The whole conversation's set, not just this turn's: a fresh container has
+	// nothing on disk, so a file uploaded on an earlier turn of a conversation
+	// that has since lost its sandbox would otherwise never come back.
+	delivered := e.deliverTurnAttachments(turnCtx, attachmentsTarget{ref: handle.ContainerID, workdir: sandboxWorkdir}, cfg, trigger, false)
+
 	// Same "before Initialize" timing as the skills tar above, and for the
 	// same reason: goose's default system.md template renders .goosehints
 	// unconditionally into the real system-role message on every turn (see
 	// hints.go's buildGooseHints doc comment for how this was verified),
 	// so it has to exist before anything that might trigger a render.
-	hints := buildGooseHints(cfg, fileSkills)
+	hints := buildGooseHints(cfg, fileSkills, delivered)
 	hintsTar, err := buildHintsTar(hints)
 	if err != nil {
 		return handle, nil, "", fmt.Errorf("executor: build goosehints tar: %w", err)
@@ -901,6 +939,18 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 				return nil, "", "", fmt.Errorf("executor: write skills to environment %s: %w", environmentID, err)
 			}
 		}
+	}
+
+	// The environment's own cwd is the folder's git checkout, which is where its
+	// ACP session runs — so that, not sandboxWorkdir, is the directory a file has
+	// to be in for the agent's tools to find it. Its volume persists across the
+	// idle reaper's stops and restarts, so the manifest on disk (not an in-memory
+	// set) is what keeps a re-attach from re-uploading the same bytes; the
+	// section rides envNote rather than a .goosehints file because an environment
+	// deliberately gets no hints file at all (see this function's own doc
+	// comment).
+	if delivered := e.deliverTurnAttachments(turnCtx, environmentAttachmentTarget(handle.BackendRef, *trigger.Workdir), cfg, trigger, false); len(delivered) > 0 {
+		envNote += attachedFilesSection(delivered)
 	}
 
 	client := acp.NewClient(handle.BaseURL, secretKey, nil)

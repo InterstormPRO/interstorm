@@ -161,6 +161,12 @@ func artifactFindScript(since time.Time) string {
 	excludeDirs := []string{
 		"./.git", "./.agents", "./.goose", "./.config", "./.local", "./.cache", "./.npm",
 		"./node_modules", "./.venv", "./venv", "./__pycache__", "./.pytest_cache", "./.mypy_cache",
+		// Delivered user uploads. The `! -name '.*'` rule above already hides the
+		// directory itself, but the delivery manifest inside it is deliberately
+		// dot-free (see attachments.go) — this is what keeps that bookkeeping file,
+		// and anything the agent's own tools write in there, from coming back to
+		// the conversation as an "artifact the agent produced".
+		"./.attachments",
 	}
 	var b strings.Builder
 	b.WriteString("cd " + shellQuote(sandboxWorkdir) + " 2>/dev/null || exit 0\n")

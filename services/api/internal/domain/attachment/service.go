@@ -2,6 +2,7 @@ package attachmentdom
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/google/uuid"
@@ -70,7 +71,47 @@ type Service interface {
 	// (as opposed to the task-attachment presigned-PUT flow): the caller already
 	// holds the bytes — an agent's sandbox file, or a multipart upload — so the
 	// API writes them itself. Bounded by MaxAttachmentContentSize.
+	//
+	// When the input says the caller is a human (ActorIsHuman), the workspace
+	// upload policy applies instead of only the hard ceiling: a blocked
+	// extension and an over-limit size are rejected, and the stored bytes get
+	// their text extracted synchronously so a turn that runs without a sandbox
+	// can still show the file's content to the model.
 	AttachConversationFile(ctx context.Context, in AttachConversationFileInput) (*ConversationAttachment, error)
+
+	// InitiateConversationUpload opens the direct upload path for one file a
+	// person brings into a dialog: a pending files row plus a presigned session.
+	// The bytes go from the browser to the object store without passing through
+	// the API, which is why the ceiling here is UploadPolicy.PresignedLimit()
+	// rather than MaxAttachmentContentSize. The extension blacklist still
+	// applies — the file reaches a sandbox either way.
+	InitiateConversationUpload(ctx context.Context, in InitiateConversationUploadInput) (*UploadSession, error)
+
+	// CompleteConversationUpload confirms a session started above: it finishes
+	// the multipart upload when there was one, marks the file uploaded, links it
+	// to the conversation and extracts its text from the stored object — a file
+	// past the inline-read ceiling stays available to the sandbox and to download
+	// with the status saying its text was not read. Only the account the session
+	// was issued to may complete it.
+	CompleteConversationUpload(ctx context.Context, in CompleteConversationUploadInput) (*ConversationAttachment, error)
+
+	// DeleteConversationAttachment removes one file from the conversation.
+	// Only the account that attached it may (ErrAttachmentNotAuthor otherwise);
+	// agent-created artifacts carry an agent id in created_by, so their author
+	// is the only caller who can clear them here too. The join row goes, the
+	// stored object is left to the existing file-cleanup path, because the same
+	// files row may also be linked to a task.
+	DeleteConversationAttachment(ctx context.Context, conversationID, attachmentID, actorID uuid.UUID) error
+
+	// ResolveTurnAttachments validates the attachment ids one outgoing message
+	// carries: every id must belong to the conversation, and the batch must fit
+	// the per-turn count and volume caps. Returns the resolved rows in the
+	// caller's order so the caller can put the ids straight into the trigger.
+	//
+	// Authorship is deliberately not checked here: anyone allowed to post in the
+	// dialog can already read every file in it, so naming one in a turn grants
+	// nothing new. Removing a file is the author-gated operation.
+	ResolveTurnAttachments(ctx context.Context, conversationID uuid.UUID, attachmentIDs []uuid.UUID) ([]*ConversationAttachment, error)
 
 	// ListConversationAttachments returns every file attached to the
 	// conversation, oldest first.
@@ -87,6 +128,14 @@ type Service interface {
 	// rather than a presigned URL (which a private object store would not let a
 	// browser reach).
 	ReadConversationAttachment(ctx context.Context, conversationID, attachmentID uuid.UUID) (data []byte, fileName, contentType string, err error)
+
+	// OpenConversationAttachment hands back the same file as a stream, together
+	// with its name, type and stored size. It exists for what the presigned path
+	// allows in and the inline read cannot hold: a 50 MiB upload still has to
+	// reach the person's disk and the sandbox working directory, and buffering it
+	// here would make one download cost the API the whole file in memory. The
+	// caller owns the reader and must close it.
+	OpenConversationAttachment(ctx context.Context, conversationID, attachmentID uuid.UUID) (body io.ReadCloser, fileName, contentType string, size int64, err error)
 
 	// AttachConversationAttachmentToTask links an artifact of a conversation
 	// to a task by reusing its files row — conversation_attachments and
@@ -147,4 +196,33 @@ type AttachConversationFileInput struct {
 	// own account); optional so a service-account caller without one still
 	// works.
 	CreatedBy *uuid.UUID
+	// ActorIsHuman marks the upload as coming from a person through the
+	// browser rather than from an agent's own tool call. It switches on the
+	// workspace upload policy and the synchronous text extraction; an agent
+	// artifact skips both, because collecting a sandbox workspace must stay one
+	// cheap write per file and its content is already the model's own.
+	ActorIsHuman bool
+}
+
+// InitiateConversationUploadInput carries the metadata of a file a browser is
+// about to put into the object store on its own.
+type InitiateConversationUploadInput struct {
+	ConversationID uuid.UUID
+	FileName       string
+	ContentType    string
+	FileSize       int64
+	// UploadedBy is the account the session is issued to; completing it is
+	// limited to that account, so a file id cannot be finished by somebody else.
+	UploadedBy uuid.UUID
+}
+
+// CompleteConversationUploadInput carries the parameters for finishing a direct
+// conversation upload.
+type CompleteConversationUploadInput struct {
+	ConversationID uuid.UUID
+	FileID         uuid.UUID
+	CreatedBy      uuid.UUID
+	// UploadID and Parts are required only for multipart uploads.
+	UploadID *string
+	Parts    []CompletedPart
 }

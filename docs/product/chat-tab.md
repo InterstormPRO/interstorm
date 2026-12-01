@@ -141,6 +141,25 @@ With **Code Interpreter** on, that directive is the "plan, then build" workflow:
 - **Revising.** Ask for changes in the same dialog: the agent builds the file again under a new name, so the earlier version stays in the thread. A file over the 10 MB attachment limit is refused with an explanation rather than silently truncated.
 - **When the sandbox is still the better tool.** Content that has to be computed or drawn first — numbers from a database, a matplotlib chart, a picture to embed — is built in the sandbox and attached from there; the office tools remain available in that turn for the final packaging. Turn **Code Interpreter** on for that kind of request (see [Plan mode](#plan-mode)).
 
+## Files from your own machine
+
+The composer's **paperclip** takes a file off your disk into the dialog — by the button, by dragging it onto the input, or by pasting a screenshot. It then behaves like any other file in the conversation: a card with the name, the size, a preview and a download; visible to everyone who can read the dialog; and readable by the agent.
+
+| Where the file turns up | |
+|---|---|
+| **In the thread** | a card under your message, rendered by the same viewer as an agent's artifact — image, PDF, Office, Markdown, text |
+| **In what the model reads** | its text is extracted while the file goes up: plain text, Markdown, CSV/TSV/JSON, HTML, the paragraphs of a `.docx`, the cells of an `.xlsx`, the text layer of a PDF, and a picture's description when the agent may use a vision model. A fast answer has no filesystem, so this text is the only thing it sees; the card says so when nothing was read. |
+| **In the sandbox** | with **Code Interpreter** on, the bytes are copied into `.attachments/` in the working directory before the turn runs, so `pd.read_excel(".attachments/budget.xlsx")` works. See [sandbox-libs.md](../ai-agent/sandbox-libs.md). |
+
+**Two ways up.** Up to the policy's per-file limit the browser posts the file to the API, which stores and reads it in one request. A larger file goes straight from the browser to the file store in 5 MiB parts, so the API never buffers it — that transfer is resumable (a part the store already accepted is not sent again, and the chip's **retry** continues where it stopped) and reaches a second, higher ceiling. Such a file is past the inline read, so its text is not extracted: the agent gets the file itself instead.
+
+**What is allowed is a policy.** A superadmin sets the blocked extensions, the largest file on each path, how many files one message may carry and their combined size — in **Admin → Settings → Security → Attachment limits**. The composer refuses a forbidden file before its bytes leave the machine, and the server refuses it again anyway.
+
+- **Removal is the author's.** Only the person who attached a file can delete it from the dialog; the rest see it.
+- **A project dialog is shared**, so the tray says the file will be visible to the team before the upload starts.
+- **A pasted screenshot** is an ordinary file, named `screenshot-<date>.png`.
+- **A file can go to a task.** Each card offers **Attach to task**, which puts the same file on a task without copying its bytes.
+
 ## Roles
 
 - **Chat operator** is the project role for someone who only talks to agents: it grants `projects:read`, `agents:read`, `conversations:read`, `conversations:write` and `docs:read` inside the project — and nothing else: no tasks, no sprints, no Git, no environments, no agent configuration. Assign it on **Project → Team** or **Project → Roles**. Anyone who may already edit project content (Editor, Admin) does not need it.
@@ -155,6 +174,7 @@ With **Code Interpreter** on, that directive is the "plan, then build" workflow:
 - A sandbox answer costs more and takes longer than a fast one; keep the switch on for questions that need a calculation, a file or a verification, and off for reading Paca's own data.
 - Answers are text, tool output and artifacts: diagrams and HTML pages render from the reply itself, files the agent produced arrive as attachment cards with a preview and a download link (see [Artifacts](#artifacts)). A fast answer has no filesystem, but it can still build a document, a workbook or a deck on the fly (see [Asking for a file](#asking-for-a-file)) — what it cannot do is compute over data or run code, so a chart drawn from live numbers needs the switch on.
 - **A skill's files need the sandbox too.** Without **Code Interpreter** the agent gets the instructions and nothing else; a skill whose value is a script or a template only works escalated.
+- **Your own file is read, not opened.** A fast answer sees the extracted text within a per-file and per-message budget — the whole file, and anything the extraction could not read, is only reachable with **Code Interpreter** on, in `.attachments/` (see [Files from your own machine](#files-from-your-own-machine)).
 - **An answer without a Sources block is not a sourced answer.** The block lists what the automatic search retrieved, so a reply with no block was built from the agent's tools and its own knowledge — check it where the answer must be traceable, and turn on **Answer from the knowledge base** for questions the library should settle.
 
 ## Where the programme stands

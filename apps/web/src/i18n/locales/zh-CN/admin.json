@@ -984,6 +984,25 @@
 				"loadFailed": "无法加载费用设置。",
 				"saveFailed": "无法保存费用设置。"
 			}
+		},
+		"attachLimits": {
+			"title": "附件限制",
+			"description": "允许用户从自己电脑带入对话的内容。文件会进入运行代码的沙箱，因此此项与登录策略放在一起。",
+			"extensions": "禁用的扩展名",
+			"extensionsHint": "以逗号或换行分隔，不含点号：exe 会阻止 report.exe。",
+			"maxFile": "单个文件大小上限",
+			"maxFiles": "每条消息的文件数",
+			"maxTurn": "每条消息的总大小上限",
+			"unitMiB": "MiB",
+			"direct": "直接上传",
+			"directHint": "超过上方限制的文件会按 5 MiB 分块从浏览器直接传到文件存储，API 不再缓存它。这类文件不会提取文本——但智能体仍能在沙箱中获得完整文件。",
+			"directMax": "直接上传最大文件",
+			"tooManyExtensions": "最多 {{count}} 个扩展名。",
+			"outOfRange": "请输入 {{min}} 到 {{max}} 之间的整数。",
+			"errors": {
+				"loadFailed": "无法加载附件策略。",
+				"saveFailed": "无法保存附件策略。"
+			}
 		}
 	},
 	"serviceAccounts": {

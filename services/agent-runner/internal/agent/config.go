@@ -106,6 +106,13 @@ type Config struct {
 	// toggling it in settings affects the twin's very next turn without
 	// any extra synchronization. Ignored for every other agent type.
 	SelfVerifyEnabled bool
+	// LLMVisionEnabled is the chat agent's multimodal switch (database column
+	// agents.vision_enabled, migration 000119). Off, chatloop never puts an
+	// image part on a request and a picture reaches the model only through the
+	// description stored under its attachment. Read from cfg, the *chat* agent,
+	// exactly like SelfVerifyEnabled above, so flipping it in settings takes
+	// effect on the next turn.
+	LLMVisionEnabled bool
 	// RagMode is the chat agent's knowledge-base mode (agents.rag_mode):
 	// "off" (the default) searches only when the model calls rag_search,
 	// "auto" also searches before every turn — see chatloop's

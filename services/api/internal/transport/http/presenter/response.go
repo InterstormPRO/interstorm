@@ -452,8 +452,15 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAttachmentInvalid
 	case errors.Is(err, attachmentdom.ErrAvatarOwnerMismatch):
 		return http.StatusNotFound, apierr.CodeFileNotFound
-	case errors.Is(err, attachmentdom.ErrAttachmentContentTooLarge):
+	case errors.Is(err, attachmentdom.ErrAttachmentContentTooLarge),
+		errors.Is(err, attachmentdom.ErrAttachmentTooLarge):
 		return http.StatusRequestEntityTooLarge, apierr.CodeAttachmentTooLarge
+	case errors.Is(err, attachmentdom.ErrAttachmentTypeBlocked):
+		return http.StatusUnsupportedMediaType, apierr.CodeAttachmentTypeBlocked
+	case errors.Is(err, attachmentdom.ErrAttachmentQuotaExceeded):
+		return http.StatusRequestEntityTooLarge, apierr.CodeAttachmentQuotaExceeded
+	case errors.Is(err, attachmentdom.ErrAttachmentNotAuthor):
+		return http.StatusForbidden, apierr.CodeAttachmentNotAuthor
 	case errors.Is(err, taskdom.ErrActivityNotFound):
 		return http.StatusNotFound, apierr.CodeActivityNotFound
 	case errors.Is(err, taskdom.ErrActivityForbidden):
@@ -952,6 +959,15 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeFileNotFound,
 		apierr.CodeAttachmentNotFound:
 		return http.StatusNotFound
+	// Conversation upload limits (migration 000119). A refused extension is not
+	// a malformed request, and a per-turn quota is a size problem rather than a
+	// permission one; the composer branches on each of the three statuses.
+	case apierr.CodeAttachmentTypeBlocked:
+		return http.StatusUnsupportedMediaType
+	case apierr.CodeAttachmentTooLarge, apierr.CodeAttachmentQuotaExceeded:
+		return http.StatusRequestEntityTooLarge
+	case apierr.CodeAttachmentNotAuthor:
+		return http.StatusForbidden
 	case apierr.CodeUploadNotPending,
 		apierr.CodeAttachmentInvalid,
 		apierr.CodeMultipartUploadIDRequired,

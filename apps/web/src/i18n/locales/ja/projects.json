@@ -252,6 +252,10 @@
 				"json": "JSON",
 				"office": "Office 文書",
 				"file": "ファイル"
+			},
+			"user": {
+				"attachmentsTitle_one": "添付したファイル",
+				"attachmentsTitle_other": "添付したファイル"
 			}
 		},
 		"createDialog": {
@@ -457,6 +461,8 @@
 				"apiKeyUpdateHint": "（変更しない場合は空欄のまま）",
 				"selfVerifyLabel": "自己検証",
 				"selfVerifyHint": "サンドボックスでは、エージェントは回答前に実際に実行して答えを確認します。検証が不要なエージェントのみオフにしてください。",
+				"visionLabel": "画像の理解",
+				"visionHint": "添付した画像は今のターンでモデルに画像としてそのまま渡され、モデルはそれを見られます。画像を読めると宣言されているモデルでのみ有効にしてください。それ以外のモデルではターン全体が拒否されます。",
 				"baseUrlLabel": "ベースURL",
 				"gitCommitterIdentity": "Gitコミッターの情報",
 				"gitCommitterHint": "このエージェントによるコミットで使用される名前とメールアドレスです。",
@@ -930,6 +936,30 @@
 				"dialogDescription": "エージェントと共有する項目を検索して選択します。次のメッセージと一緒に送信されます。",
 				"done": "完了",
 				"attachedCount": "{{count}}件を添付中"
+			},
+			"attach": {
+				"button": "ファイルを添付",
+				"dropHere": "ここにファイルをドロップ",
+				"waitingForUpload": "アップロード待ち…",
+				"uploading": "アップロード中… {{percent}}%",
+				"uploadingParts": "アップロード中… {{percent}}% · パート {{done}} / {{total}}",
+				"remove": "{{name}} を外す",
+				"retry": "{{name}} を再送する",
+				"removeFailed": "ファイルを削除できませんでした。",
+				"sharedWarning": "この会話はプロジェクトで共有されています。アクセスできる全員がこのファイルを見られます。",
+				"autoHint": "ユーザーが新しい会話にファイルを添付しました。",
+				"extract": {
+					"failed": "このファイルからテキストを読み取れませんでした。",
+					"skipped": "このファイルからテキストを抽出していません。",
+					"tooLarge": "ファイルが大きすぎてテキストを読み取れません。"
+				},
+				"error": {
+					"blocked": "この種類のファイルは許可されていません。",
+					"tooLarge": "ファイルが許可されたサイズを超えています。",
+					"tooMany": "1つのメッセージのファイルが多すぎます。",
+					"turnTooLarge": "ファイルの合計が許可されたサイズを超えています。",
+					"uploadFailed": "アップロードに失敗しました。もう一度お試しください。"
+				}
 			}
 		},
 		"acpModelEffort": {
@@ -1776,6 +1806,8 @@
 				"fieldKey": "キー",
 				"fieldLabel": "ラベル",
 				"fieldRequired": "必須",
+				"fieldKeyMissing": "フィールドにキーを設定してください。キーがないと値の行き先がありません。",
+				"fieldKeyInvalid": "空白と波括弧を除く1〜64文字。",
 				"fieldTypes": {
 					"text": "テキスト",
 					"number": "数値",
@@ -1793,6 +1825,7 @@
 				"addRule": "ルールを追加",
 				"removeRule": "ルールを削除",
 				"ruleField": "フィールド",
+				"ruleFieldMissing": "チェックがキーのないフィールドを指しています。",
 				"ruleKinds": {
 					"required": "必須",
 					"regex": "正規表現で",

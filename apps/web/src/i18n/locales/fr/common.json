@@ -79,7 +79,8 @@
 				"teamMember": "Membre de l’équipe",
 				"memberRoles": "Rôles du membre",
 				"memberDescription": "Description du membre",
-				"generic": "Élément"
+				"generic": "Élément",
+				"attachmentLimits": "Limites des pièces jointes"
 			}
 		},
 		"copyFailed": "Impossible de copier dans le presse-papiers"

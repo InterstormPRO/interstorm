@@ -51,4 +51,28 @@ type Service interface {
 	// is legal alongside USD and clears the stored one — like every other PUT in
 	// this API, the request body is the whole new state of the section.
 	UpdateCostDisplay(ctx context.Context, currency CostCurrency, usdFactor float64, rubPerUSD *float64, updatedBy uuid.UUID) (*WorkspaceSettings, error)
+
+	// UpdateAttachmentLimits sets the human-upload limits together: the refused
+	// extension list, the per-file ceiling and the per-message count and volume
+	// caps, and the direct-to-store path's own switch and ceiling (migration
+	// 000119). Like every other PUT in this API the body is the whole new state of
+	// the section, so an empty extension list means "no blacklist configured"
+	// rather than "leave it alone". Anything outside the documented bounds comes
+	// back as an apierr BAD_REQUEST naming the field; an extension that is not
+	// purely alphanumeric is refused the same way, because the value is matched
+	// against a file name.
+	UpdateAttachmentLimits(ctx context.Context, in AttachmentLimitsInput, updatedBy uuid.UUID) (*WorkspaceSettings, error)
+}
+
+// AttachmentLimitsInput is one whole write of the upload-limits section. A
+// struct rather than six positional parameters: three of the values are byte
+// counts and one is a flag, and a call site that swapped two of them would still
+// compile while silently raising what a person may upload into a sandbox.
+type AttachmentLimitsInput struct {
+	BlockedExtensions     []string
+	MaxFileBytes          int64
+	MaxFilesPerTurn       int
+	MaxTurnBytes          int64
+	PresignedEnabled      bool
+	PresignedMaxFileBytes int64
 }

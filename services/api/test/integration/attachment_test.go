@@ -203,6 +203,20 @@ func (r *fakeAttachmentRepo) CreateConversationAttachment(_ context.Context, a *
 	return nil
 }
 
+// DeleteConversationAttachment drops the join row and reports not-found when it
+// was already gone, matching the postgres implementation the service's
+// author-only delete path is written against.
+func (r *fakeAttachmentRepo) DeleteConversationAttachment(_ context.Context, conversationID, attachmentID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.convAtts[attachmentID]
+	if !ok || a.ConversationID != conversationID {
+		return attachmentdom.ErrAttachmentNotFound
+	}
+	delete(r.convAtts, attachmentID)
+	return nil
+}
+
 // ---------------------------------------------------------------------------
 // Fake storage client
 // ---------------------------------------------------------------------------

@@ -224,6 +224,54 @@ func (h *SettingsHandler) UpdateCostDisplay(w http.ResponseWriter, r *http.Reque
 	presenter.OK(w, r, dto.CostDisplayFromDomain(ws, h.updaterName(r.Context(), ws.UpdatedBy)))
 }
 
+// GetAttachmentLimits handles GET /admin/settings/attachment-limits. It needs no
+// permission beyond a live session: the chat composer reads the limits to refuse
+// a blocked extension or an oversized file before the upload goes out, so the
+// user gets an inline message instead of a failed request. The numbers are not a
+// secret — anyone can learn them by trying — while writing them is root-equivalent.
+func (h *SettingsHandler) GetAttachmentLimits(w http.ResponseWriter, r *http.Request) {
+	ws, err := h.svc.Get(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.AttachmentLimitsFromDomain(ws, h.updaterName(r.Context(), ws.UpdatedBy)))
+}
+
+// UpdateAttachmentLimits handles PUT /admin/settings/attachment-limits, gated by
+// settings.security:write — the same privilege as the rest of the security
+// section, because what may be uploaded into a sandbox that runs code is a
+// login-and-execution boundary question, not a branding one.
+func (h *SettingsHandler) UpdateAttachmentLimits(w http.ResponseWriter, r *http.Request) {
+	id, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+	var req dto.UpdateAttachmentLimitsRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if req.MaxFileBytes == nil || req.MaxFilesPerTurn == nil || req.MaxTurnBytes == nil ||
+		req.PresignedEnabled == nil || req.PresignedMaxFileBytes == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest,
+			"max_file_bytes, max_files_per_turn, max_turn_bytes, presigned_enabled and presigned_max_file_bytes are all required"))
+		return
+	}
+	ws, err := h.svc.UpdateAttachmentLimits(r.Context(), settingsdom.AttachmentLimitsInput{
+		BlockedExtensions:     req.BlockedExtensions,
+		MaxFileBytes:          *req.MaxFileBytes,
+		MaxFilesPerTurn:       *req.MaxFilesPerTurn,
+		MaxTurnBytes:          *req.MaxTurnBytes,
+		PresignedEnabled:      *req.PresignedEnabled,
+		PresignedMaxFileBytes: *req.PresignedMaxFileBytes,
+	}, id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.AttachmentLimitsFromDomain(ws, h.updaterName(r.Context(), ws.UpdatedBy)))
+}
+
 // updaterName resolves the updated_by uuid to a display name via userRepo.
 // Returns nil when userRepo is unconfigured or the account is unreachable.
 func (h *SettingsHandler) updaterName(ctx context.Context, updatedBy *uuid.UUID) *string {

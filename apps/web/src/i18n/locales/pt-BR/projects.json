@@ -252,6 +252,10 @@
 				"json": "JSON",
 				"office": "Documento do Office",
 				"file": "Arquivo"
+			},
+			"user": {
+				"attachmentsTitle_one": "Arquivo anexado",
+				"attachmentsTitle_other": "Arquivos anexados"
 			}
 		},
 		"createDialog": {
@@ -457,6 +461,8 @@
 				"apiKeyUpdateHint": "(deixe em branco para manter a atual)",
 				"selfVerifyLabel": "Autoverificação",
 				"selfVerifyHint": "No sandbox, o agente confere a resposta com uma execução real antes de responder. Desative apenas para agentes cujas respostas não precisam de verificação.",
+				"visionLabel": "Compreensão de imagens",
+				"visionHint": "As imagens anexadas vão ao modelo como imagens neste turno, então ele pode vê-las. Ative apenas para um modelo declarado capaz de ler imagens; em outro modelo o turno inteiro é rejeitado.",
 				"baseUrlLabel": "URL base",
 				"gitCommitterIdentity": "Identidade de committer do Git",
 				"gitCommitterHint": "Nome e e-mail usados nos commits feitos por este agente.",
@@ -930,6 +936,30 @@
 				"dialogDescription": "Pesquise e selecione itens para compartilhar com o agente. Eles serão enviados com a sua próxima mensagem.",
 				"done": "Concluído",
 				"attachedCount": "{{count}} anexado(s)"
+			},
+			"attach": {
+				"button": "Anexar arquivo",
+				"dropHere": "Solte os arquivos aqui",
+				"waitingForUpload": "Aguardando o envio…",
+				"uploading": "Enviando… {{percent}}%",
+				"uploadingParts": "Enviando… {{percent}}% · parte {{done}} de {{total}}",
+				"remove": "Remover {{name}}",
+				"retry": "Enviar {{name}} novamente",
+				"removeFailed": "Não foi possível remover o arquivo.",
+				"sharedWarning": "Esta conversa é compartilhada com o projeto: quem tiver acesso verá o arquivo.",
+				"autoHint": "A pessoa anexou um arquivo a uma nova conversa.",
+				"extract": {
+					"failed": "Não foi possível ler o texto deste arquivo.",
+					"skipped": "Nenhum texto foi extraído deste arquivo.",
+					"tooLarge": "Arquivo grande demais para ler o texto."
+				},
+				"error": {
+					"blocked": "Esse tipo de arquivo não é permitido.",
+					"tooLarge": "O arquivo excede o tamanho permitido.",
+					"tooMany": "Arquivos demais em uma mensagem.",
+					"turnTooLarge": "Juntos os arquivos excedem o tamanho permitido.",
+					"uploadFailed": "O envio falhou. Tente novamente."
+				}
 			}
 		},
 		"acpModelEffort": {
@@ -1776,6 +1806,8 @@
 				"fieldKey": "chave",
 				"fieldLabel": "Rótulo",
 				"fieldRequired": "obrigatório",
+				"fieldKeyMissing": "Dê uma chave ao campo: sem ela o valor não tem destino.",
+				"fieldKeyInvalid": "De 1 a 64 caracteres sem espaços nem chaves.",
 				"fieldTypes": {
 					"text": "texto",
 					"number": "número",
@@ -1793,6 +1825,7 @@
 				"addRule": "Adicionar regra",
 				"removeRule": "Remover regra",
 				"ruleField": "campo",
+				"ruleFieldMissing": "A verificação aponta para um campo sem chave.",
 				"ruleKinds": {
 					"required": "obrigatório",
 					"regex": "por expressão regular",

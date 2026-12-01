@@ -79,7 +79,8 @@
 				"teamMember": "Thành viên nhóm",
 				"memberRoles": "Vai trò thành viên",
 				"memberDescription": "Mô tả thành viên",
-				"generic": "Mục"
+				"generic": "Mục",
+				"attachmentLimits": "Giới hạn tệp đính kèm"
 			}
 		},
 		"copyFailed": "Không thể sao chép vào bộ nhớ tạm"

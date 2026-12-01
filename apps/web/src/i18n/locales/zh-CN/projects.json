@@ -252,6 +252,10 @@
 				"json": "JSON",
 				"office": "Office 文档",
 				"file": "文件"
+			},
+			"user": {
+				"attachmentsTitle_one": "已添加的文件",
+				"attachmentsTitle_other": "已添加的文件"
 			}
 		},
 		"createDialog": {
@@ -457,6 +461,8 @@
 				"apiKeyUpdateHint": "（留空以保留当前密钥）",
 				"selfVerifyLabel": "自我验证",
 				"selfVerifyHint": "在沙盒中，智能体会在回答前实际运行以验证答案。仅对无需验证答案的智能体关闭此功能。",
+				"visionLabel": "图片理解",
+				"visionHint": "附带的图片会在本轮以图片形式直接发给模型，模型因此能看到它们。只对已声明能读图片的模型开启，否则整个请求会被直接拒绝。",
 				"baseUrlLabel": "基础 URL",
 				"gitCommitterIdentity": "Git 提交者身份",
 				"gitCommitterHint": "该智能体提交代码时使用的姓名和邮箱。",
@@ -930,6 +936,30 @@
 				"dialogDescription": "搜索并选择要与智能体共享的项目。它们将随你的下一条消息一起发送。",
 				"done": "完成",
 				"attachedCount": "已附加 {{count}} 项"
+			},
+			"attach": {
+				"button": "添加文件",
+				"dropHere": "将文件拖到此处",
+				"waitingForUpload": "等待上传…",
+				"uploading": "上传中… {{percent}}%",
+				"uploadingParts": "上传中… {{percent}}% · 第 {{done}}/共 {{total}} 块",
+				"remove": "移除 {{name}}",
+				"retry": "重新发送 {{name}}",
+				"removeFailed": "无法移除该文件。",
+				"sharedWarning": "此对话与项目共享，有访问权限的人都能看到该文件。",
+				"autoHint": "用户在新对话中附加了一个文件。",
+				"extract": {
+					"failed": "无法读取该文件的文本。",
+					"skipped": "未从此文件提取文本。",
+					"tooLarge": "文件过大，无法读取文本。"
+				},
+				"error": {
+					"blocked": "不允许该类型的文件。",
+					"tooLarge": "文件超出允许的大小。",
+					"tooMany": "一条消息中的文件过多。",
+					"turnTooLarge": "文件总大小超出允许范围。",
+					"uploadFailed": "上传失败，请重试。"
+				}
 			}
 		},
 		"acpModelEffort": {
@@ -1776,6 +1806,8 @@
 				"fieldKey": "键",
 				"fieldLabel": "标签",
 				"fieldRequired": "必填",
+				"fieldKeyMissing": "请为字段指定键；没有键，值就无处可写。",
+				"fieldKeyInvalid": "1–64 个字符，不含空格或花括号。",
 				"fieldTypes": {
 					"text": "文本",
 					"number": "数字",
@@ -1793,6 +1825,7 @@
 				"addRule": "添加规则",
 				"removeRule": "删除规则",
 				"ruleField": "字段",
+				"ruleFieldMissing": "校验指向了一个没有键的字段。",
 				"ruleKinds": {
 					"required": "必填",
 					"regex": "按正则表达式",

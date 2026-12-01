@@ -80,8 +80,15 @@ type TaskAttachmentResponse struct {
 	File      *FileResponse `json:"file,omitempty"`
 }
 
-// ConversationAttachmentResponse is the list/create response for a file an
-// agent produced for a conversation (phase 4.8 artifacts).
+// ConversationAttachmentResponse is the list/create response for a file in a
+// conversation (phase 4.8's artifacts, plus a person's own upload).
+//
+// ExtractStatus is the outcome of the text extraction an upload ran
+// synchronously (none|ready|failed|skipped|too_large) and drives the composer
+// chip and the thread card. ExtractText itself is deliberately absent from the
+// browser shape — a two-hundred-page dump would turn the list into megabytes —
+// and is only filled by ConversationAttachmentsForAgentFromEntities, the
+// runner's read of the same rows.
 type ConversationAttachmentResponse struct {
 	ID             uuid.UUID     `json:"id"`
 	ConversationID uuid.UUID     `json:"conversation_id"`
@@ -89,6 +96,8 @@ type ConversationAttachmentResponse struct {
 	CreatedBy      *uuid.UUID    `json:"created_by,omitempty"`
 	CreatedAt      time.Time     `json:"created_at"`
 	File           *FileResponse `json:"file,omitempty"`
+	ExtractStatus  string        `json:"extract_status,omitempty"`
+	ExtractText    string        `json:"extract_text,omitempty"`
 }
 
 // DownloadURLResponse wraps a short-lived presigned download URL.
@@ -152,12 +161,27 @@ func ConversationAttachmentFromEntity(a *attachmentdom.ConversationAttachment) C
 		FileID:         a.FileID,
 		CreatedBy:      a.CreatedBy,
 		CreatedAt:      a.CreatedAt,
+		ExtractStatus:  string(a.ExtractStatus),
 	}
 	if a.File != nil {
 		f := fileFromEntity(a.File)
 		resp.File = &f
 	}
 	return resp
+}
+
+// ConversationAttachmentsForAgentFromEntities maps the list the agent-runner
+// reads before a turn. Unlike the browser's, it carries the extracted text: a
+// chat-loop turn has no filesystem to open the file in, so the stored text is
+// the only way the model sees the document at all.
+func ConversationAttachmentsForAgentFromEntities(items []*attachmentdom.ConversationAttachment) []ConversationAttachmentResponse {
+	out := make([]ConversationAttachmentResponse, 0, len(items))
+	for _, a := range items {
+		resp := ConversationAttachmentFromEntity(a)
+		resp.ExtractText = a.ExtractText
+		out = append(out, resp)
+	}
+	return out
 }
 
 // ConversationAttachmentsFromEntities maps a batch of conversation

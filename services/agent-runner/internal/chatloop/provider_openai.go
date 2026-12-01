@@ -24,10 +24,51 @@ type openAIProvider struct {
 // openAIMessage/openAIToolCall/openAITool render the loop's provider-
 // agnostic Message/ToolSpec model into OpenAI's wire shape.
 type openAIMessage struct {
-	Role       string           `json:"role"`
-	Content    string           `json:"content,omitempty"`
+	Role string `json:"role"`
+	// Content is a plain string for a text-only message and an array of typed
+	// parts for one carrying images — the field is genuinely both shapes in the
+	// chat-completions API, so `any` here is the wire format, not a shortcut.
+	Content    any              `json:"content,omitempty"`
 	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string           `json:"tool_call_id,omitempty"`
+}
+
+// openAIContentPart is one entry of a multimodal message's content array.
+type openAIContentPart struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
+	// ImageURL is set only on an "image_url" part.
+	ImageURL *openAIImageURL `json:"image_url,omitempty"`
+}
+
+type openAIImageURL struct {
+	URL string `json:"url"`
+}
+
+// messageContent renders one message's text and pictures into OpenAI's content
+// field. A message without images keeps the plain-string form, which is what
+// every text-only deployment (and every tool call) sends today; only a message
+// that actually carries a picture switches to the parts array, so nothing about
+// an existing conversation's request changes.
+func messageContent(m Message) any {
+	if len(m.Images) == 0 {
+		return m.Text
+	}
+	parts := make([]openAIContentPart, 0, len(m.Images)+1)
+	if strings.TrimSpace(m.Text) != "" {
+		parts = append(parts, openAIContentPart{Type: "text", Text: m.Text})
+	}
+	for _, img := range m.Images {
+		mime := img.Mime
+		if mime == "" {
+			mime = "application/octet-stream"
+		}
+		parts = append(parts, openAIContentPart{
+			Type:     "image_url",
+			ImageURL: &openAIImageURL{URL: "data:" + mime + ";base64," + img.Data},
+		})
+	}
+	return parts
 }
 
 type openAIToolCall struct {
@@ -112,7 +153,7 @@ func (p openAIProvider) Stream(ctx context.Context, req Request, onText func(str
 	for _, m := range req.Messages {
 		body.Messages = append(body.Messages, openAIMessage{
 			Role:       m.Role,
-			Content:    m.Text,
+			Content:    messageContent(m),
 			ToolCalls:  toOpenAIToolCalls(m.ToolCalls),
 			ToolCallID: m.ToolCallID,
 		})

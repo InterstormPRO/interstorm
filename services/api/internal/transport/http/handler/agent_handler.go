@@ -405,6 +405,7 @@ func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		DefaultEnvironmentID: req.DefaultEnvironmentID,
 		DefaultFolderID:      req.DefaultFolderID,
 		SelfVerifyEnabled:    req.SelfVerifyEnabled,
+		VisionEnabled:        req.VisionEnabled,
 		RagMode:              req.RagMode,
 	})
 	if err != nil {
@@ -596,6 +597,7 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		GitCommitterEmail: req.GitCommitterEmail,
 		DockerEnabled:     req.DockerEnabled,
 		SelfVerifyEnabled: req.SelfVerifyEnabled,
+		VisionEnabled:     req.VisionEnabled,
 		RagMode:           req.RagMode,
 	})
 	if err != nil {
@@ -1545,6 +1547,32 @@ func (h *AgentHandler) ListChatSessions(w http.ResponseWriter, r *http.Request) 
 	presenter.OK(w, r, map[string]any{"items": resp})
 }
 
+// decodeChatSessionRequest reads a chat-session start body, project or global.
+//
+// Draft is the one case where an empty opening message is wanted: the chat
+// composer needs a conversation id to upload a file into before its first turn
+// exists (see dto.StartChatSessionRequest.Draft), mirroring
+// decodeChatDialogRequest for dialogs. Naming both a draft and a message is
+// rejected, so a body cannot ask for a turn and its absence at once.
+func decodeChatSessionRequest(r *http.Request) (dto.StartChatSessionRequest, error) {
+	var req dto.StartChatSessionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return req, apierr.New(apierr.CodeBadRequest, "invalid request body")
+	}
+	req.Message = strings.TrimSpace(req.Message)
+	if req.Draft {
+		if req.Message != "" {
+			return req, apierr.New(apierr.CodeBadRequest, "draft must not carry a message")
+		}
+	} else if req.Message == "" {
+		return req, apierr.New(apierr.CodeBadRequest, "message is required")
+	}
+	if err := agentdom.ValidateContextItems(req.ContextItems); err != nil {
+		return req, apierr.New(apierr.CodeBadRequest, err.Error())
+	}
+	return req, nil
+}
+
 // StartChatSession handles POST /projects/:projectId/agents/:agentId/chat-sessions.
 func (h *AgentHandler) StartChatSession(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
@@ -1557,17 +1585,9 @@ func (h *AgentHandler) StartChatSession(w http.ResponseWriter, r *http.Request) 
 		presenter.Error(w, r, err)
 		return
 	}
-	var req dto.StartChatSessionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	req, err := decodeChatSessionRequest(r)
+	if err != nil {
 		presenter.Error(w, r, err)
-		return
-	}
-	if req.Message == "" {
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "message is required"))
-		return
-	}
-	if err := agentdom.ValidateContextItems(req.ContextItems); err != nil {
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
 		return
 	}
 	memberID, err := callerMemberID(r, h.memberRepo, projectID)
@@ -1724,7 +1744,7 @@ func (h *AgentHandler) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	conv, err := h.svc.SendChatMessage(r.Context(), projectID, agentID, sessionID, memberID, req.Message, req.ContextItems, req.OnBusy)
+	conv, err := h.svc.SendChatMessage(r.Context(), projectID, agentID, sessionID, memberID, req.Message, req.ContextItems, req.AttachmentIDs, req.OnBusy)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1802,17 +1822,9 @@ func (h *AgentHandler) StartGlobalChatSession(w http.ResponseWriter, r *http.Req
 		presenter.Error(w, r, err)
 		return
 	}
-	var req dto.StartChatSessionRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	req, err := decodeChatSessionRequest(r)
+	if err != nil {
 		presenter.Error(w, r, err)
-		return
-	}
-	if req.Message == "" {
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "message is required"))
-		return
-	}
-	if err := agentdom.ValidateContextItems(req.ContextItems); err != nil {
-		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
 		return
 	}
 	accountID, err := callerAccountID(r)
@@ -1856,7 +1868,7 @@ func (h *AgentHandler) SendGlobalChatMessage(w http.ResponseWriter, r *http.Requ
 		presenter.Error(w, r, err)
 		return
 	}
-	conv, err := h.svc.SendGlobalChatMessage(r.Context(), sessionID, accountID, req.Message, req.ContextItems, req.OnBusy)
+	conv, err := h.svc.SendGlobalChatMessage(r.Context(), sessionID, accountID, req.Message, req.ContextItems, req.AttachmentIDs, req.OnBusy)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

@@ -1808,7 +1808,7 @@ func TestSendChatMessage_WrongMember(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, otherMemberID, "Hello", nil, "")
+	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, otherMemberID, "Hello", nil, nil, "")
 
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, agentdom.ErrChatSessionNotFound)
@@ -1826,7 +1826,7 @@ func TestSendChatMessage_SessionOfAnotherAgent_NotFound(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	_, err := svc.SendChatMessage(context.Background(), projectID, urlAgent, sessionID, memberID, "Hello", nil, "")
+	_, err := svc.SendChatMessage(context.Background(), projectID, urlAgent, sessionID, memberID, "Hello", nil, nil, "")
 	assert.ErrorIs(t, err, agentdom.ErrChatSessionNotFound)
 }
 
@@ -1946,7 +1946,7 @@ func TestGlobalConversationMutators_RejectWrongActor(t *testing.T) {
 		assert.ErrorIs(t, err, agentdom.ErrConversationNotFound)
 	})
 	t.Run("send message", func(t *testing.T) {
-		err := svc.SendGlobalConversationMessage(context.Background(), conversationID, "hi", attacker, nil, "")
+		err := svc.SendGlobalConversationMessage(context.Background(), conversationID, "hi", attacker, nil, nil, "")
 		assert.ErrorIs(t, err, agentdom.ErrConversationNotFound)
 	})
 }
@@ -2016,7 +2016,7 @@ func TestSendConversationMessage_Success(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "test message", uuid.New(), nil, "")
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "test message", uuid.New(), nil, nil, "")
 
 	assert.NoError(t, err)
 }
@@ -2040,7 +2040,7 @@ func TestSendConversationMessage_NotRunning(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "test message", uuid.New(), nil, "")
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "test message", uuid.New(), nil, nil, "")
 
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, agentdom.ErrConversationNotRunning)
@@ -2081,7 +2081,7 @@ func TestSendConversationMessage_ACPResumesAnyTriggerType(t *testing.T) {
 			pluginRepo := &mockPluginRepo{}
 			svc := New(repo, projRepo, nil, pluginRepo)
 
-			err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
+			err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, nil, "")
 
 			assert.NoError(t, err)
 			assert.Equal(t, status, claimedFrom)
@@ -2115,7 +2115,7 @@ func TestSendConversationMessage_ACPBusyWhenRunning(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "are you there?", uuid.New(), nil, "")
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "are you there?", uuid.New(), nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrConversationBusy)
 	assert.False(t, claimCalled, "must not attempt to claim/dispatch on top of an in-flight turn")
@@ -2141,7 +2141,7 @@ func TestSendConversationMessage_ACPBusyWhenQueued(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "are you there?", uuid.New(), nil, "")
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "are you there?", uuid.New(), nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrConversationBusy)
 }
@@ -2170,7 +2170,7 @@ func TestSendConversationMessage_ACPResumeRaceLoses(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrConversationBusy)
 }
@@ -2210,7 +2210,7 @@ func TestSendConversationMessage_ACPResumeBlockedAtCapacity(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, nil, "")
 
 	var apiErr *apierr.Error
 	if assert.ErrorAs(t, err, &apiErr) {
@@ -2259,7 +2259,7 @@ func TestSendConversationMessage_ACPResumeQueuesAtCapacity(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, agentdom.OnBusyQueue)
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, nil, agentdom.OnBusyQueue)
 
 	assert.NoError(t, err)
 	assert.Equal(t, "finished", claimedFrom)
@@ -2311,7 +2311,7 @@ func TestSendConversationMessage_EnvironmentAttachedResumeBlockedByFolderCapacit
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, "")
+	err := svc.SendConversationMessage(context.Background(), projectID, conversationID, "keep going", uuid.New(), nil, nil, "")
 
 	var apiErr *apierr.Error
 	if assert.ErrorAs(t, err, &apiErr) {
@@ -2351,7 +2351,7 @@ func TestSendGlobalConversationMessage_ACPResumeBlockedAtCapacity(t *testing.T) 
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	err := svc.SendGlobalConversationMessage(context.Background(), conversationID, "keep going", actorAccountID, nil, "")
+	err := svc.SendGlobalConversationMessage(context.Background(), conversationID, "keep going", actorAccountID, nil, nil, "")
 
 	var apiErr *apierr.Error
 	if assert.ErrorAs(t, err, &apiErr) {
@@ -2870,7 +2870,7 @@ func TestSendChatMessage_Success(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello", nil, "")
+	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello", nil, nil, "")
 
 	assert.NoError(t, err)
 	assert.NotNil(t, resultConv)
@@ -2928,7 +2928,7 @@ func TestSendChatMessage_ResumesPausedConversation(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
+	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, nil, "")
 
 	assert.NoError(t, err)
 	assert.False(t, createCalled, "resuming a paused conversation must not create a new one")
@@ -2992,7 +2992,7 @@ func TestSendChatMessage_ACPResumesTerminalConversation(t *testing.T) {
 			pluginRepo := &mockPluginRepo{}
 			svc := New(repo, projRepo, nil, pluginRepo)
 
-			resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
+			resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, nil, "")
 
 			assert.NoError(t, err)
 			assert.False(t, createCalled, "resuming a terminal ACP conversation must not create a new one")
@@ -3043,7 +3043,7 @@ func TestSendChatMessage_ACPResumeRaceLoses(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
+	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrConversationBusy)
 }
@@ -3107,7 +3107,7 @@ func TestSendChatMessage_LLMTerminalCreatesNewConversation(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello again", nil, "")
+	resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello again", nil, nil, "")
 
 	assert.NoError(t, err)
 	assert.True(t, createCalled, "a terminal LLM conversation must create a new conversation")
@@ -3176,7 +3176,7 @@ func TestSendChatMessage_EnvironmentBackedLLMResumesTerminalConversation(t *test
 			pluginRepo := &mockPluginRepo{}
 			svc := New(repo, projRepo, nil, pluginRepo)
 
-			resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
+			resultConv, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, nil, "")
 
 			assert.NoError(t, err)
 			assert.False(t, createCalled, "resuming a terminal environment-backed conversation must not create a new one")
@@ -3226,7 +3226,7 @@ func TestSendChatMessage_ResumeRaceLoses(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, "")
+	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Continuing…", nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrConversationBusy)
 }
@@ -3263,7 +3263,7 @@ func TestSendChatMessage_BusyWhenQueued(t *testing.T) {
 
 	// A conversation that hasn't been dequeued yet must not let a second
 	// message create a duplicate conversation/sandbox for the same session.
-	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Are you there?", nil, "")
+	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Are you there?", nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrConversationBusy)
 }
@@ -3298,7 +3298,7 @@ func TestSendChatMessage_BusyWhenRunning(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Are you there?", nil, "")
+	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Are you there?", nil, nil, "")
 
 	assert.ErrorIs(t, err, agentdom.ErrConversationBusy)
 }
@@ -3324,7 +3324,7 @@ func TestSendChatMessage_WrongProject(t *testing.T) {
 	pluginRepo := &mockPluginRepo{}
 	svc := New(repo, projRepo, nil, pluginRepo)
 
-	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello", nil, "")
+	_, err := svc.SendChatMessage(context.Background(), projectID, agentID, sessionID, memberID, "Hello", nil, nil, "")
 
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, agentdom.ErrChatSessionNotFound)
@@ -4878,7 +4878,7 @@ func TestSendChatMessage_RejectsInvalidOnBusy(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	_, err := svc.SendChatMessage(context.Background(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), "hi", nil, "explode")
+	_, err := svc.SendChatMessage(context.Background(), uuid.New(), uuid.New(), uuid.New(), uuid.New(), "hi", nil, nil, "explode")
 
 	assert.ErrorIs(t, err, agentdom.ErrOnBusyInvalid)
 }
@@ -4920,7 +4920,7 @@ func TestSendGlobalChatMessage_RejectsInvalidOnBusy(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	_, err := svc.SendGlobalChatMessage(context.Background(), uuid.New(), uuid.New(), "hi", nil, "explode")
+	_, err := svc.SendGlobalChatMessage(context.Background(), uuid.New(), uuid.New(), "hi", nil, nil, "explode")
 
 	assert.ErrorIs(t, err, agentdom.ErrOnBusyInvalid)
 }
@@ -4934,7 +4934,7 @@ func TestSendConversationMessage_RejectsInvalidOnBusy(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	err := svc.SendConversationMessage(context.Background(), uuid.New(), uuid.New(), "hi", uuid.New(), nil, "explode")
+	err := svc.SendConversationMessage(context.Background(), uuid.New(), uuid.New(), "hi", uuid.New(), nil, nil, "explode")
 
 	assert.ErrorIs(t, err, agentdom.ErrOnBusyInvalid)
 }
@@ -4948,7 +4948,7 @@ func TestSendGlobalConversationMessage_RejectsInvalidOnBusy(t *testing.T) {
 	}
 	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
 
-	err := svc.SendGlobalConversationMessage(context.Background(), uuid.New(), "hi", uuid.New(), nil, "explode")
+	err := svc.SendGlobalConversationMessage(context.Background(), uuid.New(), "hi", uuid.New(), nil, nil, "explode")
 
 	assert.ErrorIs(t, err, agentdom.ErrOnBusyInvalid)
 }

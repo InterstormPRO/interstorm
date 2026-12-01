@@ -107,6 +107,10 @@ func run(log *slog.Logger) error {
 	// sandbox path, the chat loop's Paca MCP server and the chat loop's
 	// knowledge search, so all three act as the same identity.
 	agentKeys := postgres.NewAgentKeyRepository(db, keyBytes)
+	// One artifact client serves both halves of a conversation: the executor
+	// reads a turn's uploaded files through it, and the handler announces the
+	// turn's artifacts with it. Same agent identity either way, and one key cache.
+	artifacts := artifactclient.NewClient(settings.PacaAPIURL, agentKeys)
 
 	exec := executor.New(sandboxBackend, envRepo, convRepo, portForwardRepo, encryptor, executor.Options{
 		Image:           settings.AgentServerImage,
@@ -115,6 +119,7 @@ func run(log *slog.Logger) error {
 		PacaGatewayURL:  settings.PacaGatewayURL,
 		MCPDevSourceDir: settings.MCPDevSourceDir,
 		PortForwardHost: settings.PortForwardHost,
+		Attachments:     artifacts,
 	}, log)
 
 	chatSandboxes := chatsandbox.New()
@@ -172,7 +177,7 @@ func run(log *slog.Logger) error {
 		ACPDispatcher:         acpDispatcher,
 		ACPRegistry:           acpRegistry,
 		EnvironmentRepo:       envRepo,
-		Artifacts:             artifactclient.NewClient(settings.PacaAPIURL, agentKeys),
+		Artifacts:             artifacts,
 		Log:                   log,
 	}
 

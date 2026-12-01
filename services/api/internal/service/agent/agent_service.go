@@ -81,7 +81,13 @@ type Service struct {
 	// kbBindings drops an agent's knowledge-base bindings when it is deleted.
 	// Nil is the normal state on a deployment without kb-db.
 	kbBindings knowledgedom.BindingCleaner
-	log        *slog.Logger
+	// turnAttachments validates the conversation files an outgoing message names
+	// (per-turn count and volume caps, membership in the dialog) before their ids
+	// reach the trigger payload. Nil means a message cannot carry attachments at
+	// all — the send then fails loudly rather than silently dropping the user's
+	// file, which is the one outcome a composer cannot recover from.
+	turnAttachments attachmentdom.Service
+	log             *slog.Logger
 }
 
 // New returns a configured agent service.
@@ -98,6 +104,13 @@ func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
 // WithAvatarService configures avatar upload support.
 func (s *Service) WithAvatarService(svc attachmentdom.AvatarService) *Service {
 	s.avatarSvc = svc
+	return s
+}
+
+// WithTurnAttachments configures the validation a message's attachment ids get
+// before they are put on its trigger.
+func (s *Service) WithTurnAttachments(svc attachmentdom.Service) *Service {
+	s.turnAttachments = svc
 	return s
 }
 
@@ -767,6 +780,15 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		}
 		a.SelfVerifyEnabled = *in.SelfVerifyEnabled
 	}
+	if in.VisionEnabled != nil {
+		// Chat-only like the two switches around it: only the chat loop reads it
+		// (agent-runner's agent.Config.LLMVisionEnabled), so anywhere else it
+		// would be a stored setting that changes nothing.
+		if a.AgentType != agentdom.AgentTypeChat {
+			return nil, &agentdom.FieldNotSupportedError{Fields: []string{"vision_enabled"}}
+		}
+		a.VisionEnabled = *in.VisionEnabled
+	}
 	if in.RagMode != nil {
 		// Same chat-only rule as self_verify_enabled above: only
 		// internal/chatloop reads the mode, so storing it anywhere else
@@ -1202,6 +1224,12 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 		a.SelfVerifyEnabled = *in.SelfVerifyEnabled
 	}
 	// See UpdateAgent's identical block for why this is chat-only.
+	if in.VisionEnabled != nil {
+		if a.AgentType != agentdom.AgentTypeChat {
+			return nil, &agentdom.FieldNotSupportedError{Fields: []string{"vision_enabled"}}
+		}
+		a.VisionEnabled = *in.VisionEnabled
+	}
 	if in.RagMode != nil {
 		if a.AgentType != agentdom.AgentTypeChat {
 			return nil, &agentdom.FieldNotSupportedError{Fields: []string{"rag_mode"}}
@@ -2216,9 +2244,13 @@ func (s *Service) ensureEscalationAgent(ctx context.Context, a *agentdom.Agent) 
 		TimeoutMinutes:    a.TimeoutMinutes,
 		ParallelismLimit:  a.ParallelismLimit,
 		SelfVerifyEnabled: a.SelfVerifyEnabled,
-		CreatedBy:         a.CreatedBy,
-		CreatedAt:         now,
-		UpdatedAt:         now,
+		// The twin runs the escalated turn that sends the images, so it needs the
+		// chat agent's own switch — otherwise Code Interpreter would silently stay
+		// text-only on a vision-enabled agent.
+		VisionEnabled: a.VisionEnabled,
+		CreatedBy:     a.CreatedBy,
+		CreatedAt:     now,
+		UpdatedAt:     now,
 	}
 	id, err := s.repo.EnsureEscalationAgent(ctx, a.ID, twin)
 	if err != nil {
@@ -2305,7 +2337,7 @@ func (s *Service) Heartbeat(ctx context.Context, projectID, conversationID, memb
 // that resume path — see resumeConversationMessage's doc comment — since
 // the plain running-conversation branch below never has a capacity
 // decision to make (it requires the conversation to already be running).
-func (s *Service) SendConversationMessage(ctx context.Context, projectID, conversationID uuid.UUID, message string, memberID uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) error {
+func (s *Service) SendConversationMessage(ctx context.Context, projectID, conversationID uuid.UUID, message string, memberID uuid.UUID, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error {
 	if err := validateOnBusy(onBusy); err != nil {
 		return err
 	}
@@ -2326,7 +2358,7 @@ func (s *Service) SendConversationMessage(ctx context.Context, projectID, conver
 	// after the first one.
 	if agent.AgentType == agentdom.AgentTypeACP || c.EnvironmentID != nil ||
 		c.SourceChannel == agentdom.SourceChannelChat {
-		return s.resumeConversationMessage(ctx, projectID, c, message, memberID, contextItems, onBusy)
+		return s.resumeConversationMessage(ctx, projectID, c, message, memberID, contextItems, attachmentIDs, onBusy)
 	}
 
 	if agentdom.ConversationStatus(c.Status) != agentdom.ConversationStatusRunning {
@@ -2341,6 +2373,9 @@ func (s *Service) SendConversationMessage(ctx context.Context, projectID, conver
 	if len(contextItems) > 0 {
 		b, _ := json.Marshal(contextItems)
 		payload["context_items"] = string(b)
+	}
+	if err := s.putAttachmentIDs(ctx, payload, conversationID, attachmentIDs); err != nil {
+		return err
 	}
 	return s.publishTrigger(ctx, events.TopicAgentChatMessage, payload)
 }
@@ -2360,7 +2395,7 @@ func (s *Service) SendConversationMessage(ctx context.Context, projectID, conver
 // to ParallelismLimit=1 by requiresSerialDispatch) could have a reply-in-
 // place resume race a second concurrent turn straight past that limit. See
 // onBusy's own doc comment (agentdom.OnBusyQueue) for "" | queue | force.
-func (s *Service) resumeConversationMessage(ctx context.Context, projectID uuid.UUID, c *agentdom.AgentConversation, message string, memberID uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) error {
+func (s *Service) resumeConversationMessage(ctx context.Context, projectID uuid.UUID, c *agentdom.AgentConversation, message string, memberID uuid.UUID, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error {
 	status := agentdom.ConversationStatus(c.Status)
 	if status == agentdom.ConversationStatusRunning || status == agentdom.ConversationStatusQueued {
 		// Still mid-turn (or not yet picked up by the worker) — reject
@@ -2438,6 +2473,9 @@ func (s *Service) resumeConversationMessage(ctx context.Context, projectID uuid.
 	if len(contextItems) > 0 {
 		b, _ := json.Marshal(contextItems)
 		payload["context_items"] = string(b)
+	}
+	if err := s.putAttachmentIDs(ctx, payload, c.ID, attachmentIDs); err != nil {
+		return err
 	}
 	// needsClaim=false: already claimed atomically above, straight to
 	// targetStatus — never left at "queued" without a pending-trigger row
@@ -2570,7 +2608,7 @@ func (s *Service) GlobalHeartbeat(ctx context.Context, conversationID, actorAcco
 }
 
 // SendGlobalConversationMessage publishes a chat message to an active global conversation.
-func (s *Service) SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) error {
+func (s *Service) SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error {
 	if err := validateOnBusy(onBusy); err != nil {
 		return err
 	}
@@ -2588,7 +2626,7 @@ func (s *Service) SendGlobalConversationMessage(ctx context.Context, conversatio
 	// rather than the running-only branch below.
 	if agent.AgentType == agentdom.AgentTypeACP ||
 		c.SourceChannel == agentdom.SourceChannelChat {
-		return s.resumeGlobalConversationMessage(ctx, c, message, actorAccountID, contextItems, onBusy)
+		return s.resumeGlobalConversationMessage(ctx, c, message, actorAccountID, contextItems, attachmentIDs, onBusy)
 	}
 
 	if agentdom.ConversationStatus(c.Status) != agentdom.ConversationStatusRunning {
@@ -2604,6 +2642,9 @@ func (s *Service) SendGlobalConversationMessage(ctx context.Context, conversatio
 		b, _ := json.Marshal(contextItems)
 		payload["context_items"] = string(b)
 	}
+	if err := s.putAttachmentIDs(ctx, payload, conversationID, attachmentIDs); err != nil {
+		return err
+	}
 	return s.publishTrigger(ctx, events.TopicAgentChatMessage, payload)
 }
 
@@ -2616,7 +2657,7 @@ func (s *Service) SendGlobalConversationMessage(ctx context.Context, conversatio
 // environment (see agentdom.Agent.DefaultEnvironmentID's doc comment), so a
 // global conversation's EnvironmentID is always nil and only the agent-level
 // check (checkParallelismCapacity, not checkDispatchCapacity) applies.
-func (s *Service) resumeGlobalConversationMessage(ctx context.Context, c *agentdom.AgentConversation, message string, actorAccountID uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) error {
+func (s *Service) resumeGlobalConversationMessage(ctx context.Context, c *agentdom.AgentConversation, message string, actorAccountID uuid.UUID, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error {
 	status := agentdom.ConversationStatus(c.Status)
 	if status == agentdom.ConversationStatusRunning || status == agentdom.ConversationStatusQueued {
 		return agentdom.ErrConversationBusy
@@ -2649,6 +2690,9 @@ func (s *Service) resumeGlobalConversationMessage(ctx context.Context, c *agentd
 		b, _ := json.Marshal(contextItems)
 		payload["context_items"] = string(b)
 	}
+	if err := s.putAttachmentIDs(ctx, payload, c.ID, attachmentIDs); err != nil {
+		return err
+	}
 	// needsClaim=false: already claimed atomically above. envID/folderID
 	// nil: see this function's own doc comment.
 	return s.deliverTrigger(ctx, c.AgentID, c.ID, dispatchNow, false, events.TopicAgentChatMessage, payload, nil, nil)
@@ -2672,6 +2716,10 @@ func (s *Service) ListChatSessions(ctx context.Context, projectID, agentID, memb
 // resolveChatEnvironment); folderID nil auto-selects the environment's sole
 // folder, or fails with ErrFolderNotFound if that's ambiguous — the caller
 // must ask the user to pick.
+//
+// An empty message creates a draft session and dispatches nothing — see
+// CreateChatDialog's draft branch for why the composer needs that (a file has
+// to live in a conversation before the message that names it exists).
 func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memberID uuid.UUID, message string, environmentID, folderID *uuid.UUID, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, nil, err
@@ -2689,13 +2737,19 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 	if err != nil {
 		return nil, nil, err
 	}
+	// A draft has no opening turn, so it has no capacity decision to make
+	// either — checkDispatchCapacity is about who may start a turn now.
+	draft := strings.TrimSpace(message) == ""
 	// Starting a session always creates a brand new conversation (there is
 	// no existing one yet to be "busy"), so the capacity check applies
 	// unconditionally here — decided once, before anything is persisted, so
 	// an "ask" rejection leaves no chat session or conversation behind.
-	dispatchNow, err := s.checkDispatchCapacity(ctx, agentID, envID, resolvedFolderID, onBusy)
-	if err != nil {
-		return nil, nil, err
+	dispatchNow := true
+	if !draft {
+		dispatchNow, err = s.checkDispatchCapacity(ctx, agentID, envID, resolvedFolderID, onBusy)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 
 	now := time.Now()
@@ -2723,9 +2777,24 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 		return nil, nil, err
 	}
 
+	if draft {
+		// paused rather than the queued status createConversation writes: nothing
+		// will claim a queued session that has no trigger behind it, and the web
+		// would show a turn that never starts. The composer's next call — a real
+		// first message naming the files it uploaded into this session — resumes it
+		// through SendChatMessage like any other reply.
+		if err := s.repo.UpdateConversationStatus(ctx, conv.ID, string(agentdom.ConversationStatusPaused)); err != nil {
+			return nil, nil, err
+		}
+		conv.Status = string(agentdom.ConversationStatusPaused)
+		return session, conv, nil
+	}
+
 	// needsClaim=true: this conversation was just created fresh above, still
-	// "queued", never claimed by anything else.
-	if err := s.publishChatTrigger(ctx, agentID, conv.ID, &session.ID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, resolvedFolderID, workdir, contextItems, dispatchNow, true); err != nil {
+	// "queued", never claimed by anything else. No attachment ids: a conversation
+	// this call only now created cannot hold any file yet — the draft above is
+	// how a first message gets its files.
+	if err := s.publishChatTrigger(ctx, agentID, conv.ID, &session.ID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, resolvedFolderID, workdir, contextItems, nil, dispatchNow, true); err != nil {
 		return nil, nil, err
 	}
 
@@ -2855,7 +2924,7 @@ func (s *Service) resolveWorkdirForConversation(ctx context.Context, projectID u
 // is nothing left to attach to." Only an ordinary (non-environment) LLM
 // conversation going terminal still falls through to a brand-new
 // conversation_id below — its ephemeral sandbox really is gone for good.
-func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentConversation, error) {
+func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessionID, memberID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) (*agentdom.AgentConversation, error) {
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, err
 	}
@@ -3010,7 +3079,7 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	if err != nil {
 		return nil, err
 	}
-	if err := s.publishChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, conv.EnvironmentFolderID, workdir, contextItems, dispatchNow, freshConversation); err != nil {
+	if err := s.publishChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, conv.EnvironmentFolderID, workdir, contextItems, attachmentIDs, dispatchNow, freshConversation); err != nil {
 		return nil, err
 	}
 
@@ -3045,7 +3114,8 @@ func (s *Service) ListGlobalChatSessions(ctx context.Context, agentID, actorAcco
 }
 
 // StartGlobalChatSession creates a new global chat session and publishes
-// the initial message trigger.
+// the initial message trigger. An empty message leaves a draft session with
+// nothing dispatched — see StartChatSession's draft branch.
 func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentChatSession, *agentdom.AgentConversation, error) {
 	// validateOnBusy runs before requireGlobalAgent: a malformed onBusy
 	// value is a client-input error that shouldn't depend on the target
@@ -3057,11 +3127,16 @@ func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAcco
 	if err := s.requireGlobalAgent(ctx, agentID); err != nil {
 		return nil, nil, err
 	}
+	draft := strings.TrimSpace(message) == ""
+	var err error
 	// See StartChatSession's identical check for why this runs unconditionally
-	// and before anything is persisted.
-	dispatchNow, err := s.checkParallelismCapacity(ctx, agentID, onBusy)
-	if err != nil {
-		return nil, nil, err
+	// and before anything is persisted — a draft excepted: it starts no turn.
+	dispatchNow := true
+	if !draft {
+		dispatchNow, err = s.checkParallelismCapacity(ctx, agentID, onBusy)
+		if err != nil {
+			return nil, nil, err
+		}
 	}
 
 	now := time.Now()
@@ -3086,9 +3161,21 @@ func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAcco
 		return nil, nil, err
 	}
 
+	if draft {
+		// paused, exactly as the project draft session leaves it: no trigger will
+		// ever claim this conversation, so a queued status would only make the web
+		// wait for a turn nobody is coming to run.
+		if err := s.repo.UpdateConversationStatus(ctx, conv.ID, string(agentdom.ConversationStatusPaused)); err != nil {
+			return nil, nil, err
+		}
+		conv.Status = string(agentdom.ConversationStatusPaused)
+		return session, conv, nil
+	}
+
 	// needsClaim=true: this conversation was just created fresh above, still
-	// "queued", never claimed by anything else.
-	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, &session.ID, actorAccountID, message, contextItems, dispatchNow, true); err != nil {
+	// "queued", never claimed by anything else. No attachment ids: see
+	// StartChatSession's note on the same call.
+	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, &session.ID, actorAccountID, message, contextItems, nil, dispatchNow, true); err != nil {
 		return nil, nil, err
 	}
 
@@ -3098,7 +3185,7 @@ func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAcco
 // SendGlobalChatMessage sends a message to an existing global chat session
 // and publishes the trigger. Mirrors SendChatMessage's resume/terminal
 // handling — see its doc comment for the pause/resume rationale.
-func (s *Service) SendGlobalChatMessage(ctx context.Context, sessionID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, onBusy string) (*agentdom.AgentConversation, error) {
+func (s *Service) SendGlobalChatMessage(ctx context.Context, sessionID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) (*agentdom.AgentConversation, error) {
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, err
 	}
@@ -3187,7 +3274,7 @@ func (s *Service) SendGlobalChatMessage(ctx context.Context, sessionID, actorAcc
 	// else: resume — reuse the same conversation_id so ai-agent reattaches
 	// to the sandbox it kept alive rather than cold-starting a new one.
 
-	if err := s.publishGlobalChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, actorAccountID, message, contextItems, dispatchNow, freshConversation); err != nil {
+	if err := s.publishGlobalChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, actorAccountID, message, contextItems, attachmentIDs, dispatchNow, freshConversation); err != nil {
 		return nil, err
 	}
 
@@ -3281,6 +3368,9 @@ func deriveChatDialogTitle(message string) string {
 // deriveChatDialogTitle); either way it is written through
 // SetConversationTitleIfUnset, so a chat agent's own later auto-title (or a
 // user rename) still wins over this initial guess.
+//
+// An empty firstMessage creates a draft dialog and dispatches nothing — see
+// CreateChatDialog's interface doc comment for why the composer needs that.
 func (s *Service) CreateChatDialog(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, firstMessage string, contextItems []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error) {
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, err
@@ -3298,9 +3388,15 @@ func (s *Service) CreateChatDialog(ctx context.Context, projectID, agentID, memb
 	if err != nil {
 		return nil, err
 	}
-	dispatchNow, err := s.checkDispatchCapacity(ctx, agentID, envID, folderID, onBusy)
-	if err != nil {
-		return nil, err
+	// A draft has no opening turn, so it has no capacity decision to make
+	// either — checkDispatchCapacity is about who may start a turn now.
+	draft := strings.TrimSpace(firstMessage) == ""
+	dispatchNow := true
+	if !draft {
+		dispatchNow, err = s.checkDispatchCapacity(ctx, agentID, envID, folderID, onBusy)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	conv, err := s.createConversation(ctx, projectID, agentID, &memberID, agentdom.AgentConversation{
@@ -3325,13 +3421,30 @@ func (s *Service) CreateChatDialog(ctx context.Context, projectID, agentID, memb
 		}
 	}
 
+	if draft {
+		// paused rather than the queued status createConversation writes: nothing
+		// will ever claim a queued conversation that has no trigger behind it, and
+		// the web would show a turn that never starts. The composer's next call —
+		// a real first message naming the files it uploaded into this dialog —
+		// resumes it through resumeConversationMessage like any other dialog.
+		//
+		// codeInterpreter is deliberately not applied here: starting the escalated
+		// sandbox is about running a turn, and the PATCH the composer already has
+		// (UpdateConversationChatMode) covers a draft.
+		if err := s.repo.UpdateConversationStatus(ctx, conv.ID, string(agentdom.ConversationStatusPaused)); err != nil {
+			return nil, err
+		}
+		conv.Status = string(agentdom.ConversationStatusPaused)
+		return conv, nil
+	}
+
 	if codeInterpreter {
 		if err := s.startConversationInSandbox(ctx, chatAgent, conv); err != nil {
 			return nil, err
 		}
 	}
 
-	if err := s.publishChatTrigger(ctx, agentID, conv.ID, nil, projectID, memberID, firstMessage, s.gatherRepoPluginIDs(ctx), envID, folderID, workdir, contextItems, dispatchNow, true); err != nil {
+	if err := s.publishChatTrigger(ctx, agentID, conv.ID, nil, projectID, memberID, firstMessage, s.gatherRepoPluginIDs(ctx), envID, folderID, workdir, contextItems, nil, dispatchNow, true); err != nil {
 		return nil, err
 	}
 	return s.reloadConversation(ctx, conv), nil
@@ -3340,7 +3453,8 @@ func (s *Service) CreateChatDialog(ctx context.Context, projectID, agentID, memb
 // CreateGlobalChatDialog is CreateChatDialog's workspace-level sibling: no
 // project context, actor identified by actor_account_id (mirroring
 // StartGlobalChatSession). See the "Chat dialogs" section doc comment above
-// for how that makes the dialog private to its creator.
+// for how that makes the dialog private to its creator, and CreateChatDialog's
+// for what an empty firstMessage (a draft) means.
 func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAccountID uuid.UUID, title, firstMessage string, contextItems []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error) {
 	if err := validateOnBusy(onBusy); err != nil {
 		return nil, err
@@ -3351,9 +3465,14 @@ func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAcco
 	if err := s.requireGlobalAgent(ctx, agentID); err != nil {
 		return nil, err
 	}
-	dispatchNow, err := s.checkParallelismCapacity(ctx, agentID, onBusy)
-	if err != nil {
-		return nil, err
+	draft := strings.TrimSpace(firstMessage) == ""
+	dispatchNow := true
+	if !draft {
+		var err error
+		dispatchNow, err = s.checkParallelismCapacity(ctx, agentID, onBusy)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	conv, err := s.createGlobalConversation(ctx, agentID, actorAccountID, agentdom.AgentConversation{
@@ -3373,6 +3492,15 @@ func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAcco
 		}
 	}
 
+	if draft {
+		// See CreateChatDialog's identical draft branch.
+		if err := s.repo.UpdateConversationStatus(ctx, conv.ID, string(agentdom.ConversationStatusPaused)); err != nil {
+			return nil, err
+		}
+		conv.Status = string(agentdom.ConversationStatusPaused)
+		return conv, nil
+	}
+
 	if codeInterpreter {
 		globalAgent, err := s.repo.FindAgentByID(ctx, agentID)
 		if err != nil {
@@ -3383,7 +3511,7 @@ func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAcco
 		}
 	}
 
-	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, nil, actorAccountID, firstMessage, contextItems, dispatchNow, true); err != nil {
+	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, nil, actorAccountID, firstMessage, contextItems, nil, dispatchNow, true); err != nil {
 		return nil, err
 	}
 	return s.reloadConversation(ctx, conv), nil
@@ -4485,6 +4613,32 @@ func (s *Service) dispatchOrEnqueue(ctx context.Context, agentID, convID uuid.UU
 	return s.deliverTrigger(ctx, agentID, convID, dispatchNow, true, topic, payload, envID, folderID)
 }
 
+// putAttachmentIDs validates the ids a turn names against the conversation's own
+// attachments and the workspace's per-turn caps, then records them on the
+// trigger payload. Only the ids travel: agent-runner reads the bytes back through
+// GET /agents/me/conversations/{id}/attachments/{aid}/content, so a ten-megabyte
+// upload never becomes a NATS message, and a file named on an earlier turn is
+// not re-sent with every follow-up.
+func (s *Service) putAttachmentIDs(ctx context.Context, payload map[string]any, conversationID uuid.UUID, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if s.turnAttachments == nil {
+		return apierr.New(apierr.CodeInternalError, "conversation attachments are not configured")
+	}
+	resolved, err := s.turnAttachments.ResolveTurnAttachments(ctx, conversationID, ids)
+	if err != nil {
+		return err
+	}
+	out := make([]string, 0, len(resolved))
+	for _, a := range resolved {
+		out = append(out, a.ID.String())
+	}
+	b, _ := json.Marshal(out)
+	payload["attachment_ids"] = string(b)
+	return nil
+}
+
 // environmentID/workdir, when non-nil/non-empty, tell agent-runner which
 // static environment (and folder within it) this conversation is attached
 // to — see resolveChatEnvironment/resolveWorkdirForConversation's doc
@@ -4502,7 +4656,7 @@ func (s *Service) dispatchOrEnqueue(ctx context.Context, agentID, convID uuid.UU
 // trigger records which folder it's waiting on (see that method's doc
 // comment); it plays no role in the payload itself, which only ever named
 // the resolved workdir path.
-func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, projectID, memberID uuid.UUID, message string, repoPluginIDs []string, environmentID, folderID *uuid.UUID, workdir string, contextItems []agentdom.ContextItemRef, dispatchNow, needsClaim bool) error {
+func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, projectID, memberID uuid.UUID, message string, repoPluginIDs []string, environmentID, folderID *uuid.UUID, workdir string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, dispatchNow, needsClaim bool) error {
 	payload := map[string]any{
 		"conversation_id": convID.String(),
 		"project_id":      projectID.String(),
@@ -4527,6 +4681,9 @@ func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.U
 		b, _ := json.Marshal(contextItems)
 		payload["context_items"] = string(b)
 	}
+	if err := s.putAttachmentIDs(ctx, payload, convID, attachmentIDs); err != nil {
+		return err
+	}
 	return s.deliverTrigger(ctx, agentID, convID, dispatchNow, needsClaim, events.TopicAgentChatMessage, payload, environmentID, folderID)
 }
 
@@ -4535,7 +4692,7 @@ func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.U
 // omitted entirely (repo/PR tools are excluded from global-chat
 // conversations; see the Global Conversations section's doc comment).
 // needsClaim: see publishChatTrigger's identical doc comment.
-func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, dispatchNow, needsClaim bool) error {
+func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, dispatchNow, needsClaim bool) error {
 	payload := map[string]any{
 		"conversation_id":  convID.String(),
 		"agent_id":         agentID.String(),
@@ -4551,6 +4708,9 @@ func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID 
 	if len(contextItems) > 0 {
 		b, _ := json.Marshal(contextItems)
 		payload["context_items"] = string(b)
+	}
+	if err := s.putAttachmentIDs(ctx, payload, convID, attachmentIDs); err != nil {
+		return err
 	}
 	// envID/folderID both nil: global chat never attaches to a static
 	// environment (a global-scope agent can't have DefaultEnvironmentID —

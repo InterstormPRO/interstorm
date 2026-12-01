@@ -443,6 +443,13 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 		if len(trigger.ContextItems) > 0 {
 			fields["context_items"] = trigger.ContextItems
 		}
+		if len(trigger.AttachmentIDs) > 0 {
+			// Ids only: the bytes live in the API's object store and the thread's
+			// own attachment cards read names back from the conversation's
+			// attachment list. Putting a file in a transcript row would be the
+			// megabyte-in-the-queue mistake the trigger payload deliberately avoids.
+			fields["attachment_ids"] = trigger.AttachmentIDs
+		}
 		userPayload, _ := json.Marshal(fields)
 		persistAndPublish("user_message", "user", userPayload)
 	}
@@ -901,8 +908,43 @@ func (h *Handler) runTurn(ctx context.Context, cfg agent.Config, trigger agent.T
 	if h.ChatLoop == nil {
 		return executor.Result{}, fmt.Errorf("agent %s is agent_type=chat but no chat loop is configured", cfg.ID)
 	}
+	trigger.Attachments = h.resolveChatAttachments(ctx, cfg, trigger)
 	chatResult, err := h.ChatLoop.Run(ctx, cfg, trigger, onEvent, onReady)
 	return executor.Result{StopReason: chatResult.StopReason, Usage: chatResult.Usage}, err
+}
+
+// resolveChatAttachments reads the conversation's files for a turn that runs
+// with no sandbox at all — a chat-loop turn has nowhere to put bytes on disk, so
+// what the model gets instead is the text services/api extracted from each file
+// at upload time, plus the original image as a content part when the agent is
+// flagged vision-capable.
+//
+// The whole conversation is listed, not just this message's files: an earlier
+// turn's file is still something the user expects the agent to remember the
+// contents of, and its transcript is cheap to carry.
+//
+// Best-effort by design. A chat agent must still answer when the API can't be
+// reached — the person already sees the file card in the thread, and "I couldn't
+// open that file" is a better outcome than a failed turn.
+func (h *Handler) resolveChatAttachments(ctx context.Context, cfg agent.Config, trigger agent.Trigger) []agent.AttachedFile {
+	if h.Artifacts == nil || !h.Artifacts.Enabled() {
+		return nil
+	}
+	current := make(map[uuid.UUID]bool, len(trigger.AttachmentIDs))
+	for _, id := range trigger.AttachmentIDs {
+		current[id] = true
+	}
+	files, err := h.Artifacts.Resolve(ctx, cfg.ID, trigger.ConversationID, nil, func(f agent.AttachedFile) bool {
+		// Only this turn's images, and only when the model is declared
+		// vision-capable: an older file's picture is already represented by its
+		// transcript, and a model that can't see would reject the part outright.
+		return cfg.LLMVisionEnabled && current[f.ID] && artifactclient.IsImage(f.ContentType, f.FileName)
+	})
+	if err != nil {
+		h.Log.Warn("agent-runner: failed to read conversation attachments",
+			"conversation_id", trigger.ConversationID, "error", err)
+	}
+	return files
 }
 
 // selfVerifySkillName is the bundled skill (services/api's

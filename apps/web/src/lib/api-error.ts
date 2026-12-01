@@ -144,6 +144,19 @@ export const ApiErrorCode = {
 	// Attachment domain errors.
 	AttachmentNotFound: "ATTACHMENT_NOT_FOUND",
 	AttachmentInvalid: "ATTACHMENT_INVALID",
+	// A file a person brings into a dialog (migration 000119). The composer
+	// branches on all four: a blocked extension and an oversized file are
+	// refused before the upload goes out, but the server is the authority, so
+	// each answer still needs its own message.
+	AttachmentTooLarge: "ATTACHMENT_TOO_LARGE",
+	AttachmentTypeBlocked: "ATTACHMENT_TYPE_BLOCKED",
+	AttachmentQuotaExceeded: "ATTACHMENT_QUOTA_EXCEEDED",
+	AttachmentNotAuthor: "ATTACHMENT_NOT_AUTHOR",
+	// The presigned path answered twice to the same completion, because the
+	// browser retried a request whose response never arrived. The file is already
+	// in the dialog, so the composer treats it as uploaded instead of showing an
+	// error over a transfer that worked.
+	AttachmentUploadNotPending: "ATTACHMENT_UPLOAD_NOT_PENDING",
 
 	// GitHub integration errors.
 	GitHubIntegrationNotFound: "GITHUB_INTEGRATION_NOT_FOUND",

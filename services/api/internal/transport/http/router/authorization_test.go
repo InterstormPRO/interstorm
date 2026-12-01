@@ -157,6 +157,16 @@ var openRouteGroups = []struct {
 		},
 	},
 	{
+		reason: "attachment upload limits: the composer reads them to refuse a blocked " +
+			"extension before uploading a file the server would reject anyway, and the " +
+			"numbers are discoverable by trying. Nothing in the response is private — it " +
+			"is a policy the caller is about to be held to — while changing it stays on " +
+			"settings.security:write in router.go, beside the MFA and CIDR policy",
+		routes: []string{
+			"GET /api/v1/admin/settings/attachment-limits",
+		},
+	},
+	{
 		reason: "global agents and chat: any authenticated human may chat with a " +
 			"global agent, like any project member may with a project agent; " +
 			"the /agents/me/* routes are the agent API key's own self-service",
@@ -198,6 +208,20 @@ var openRouteGroups = []struct {
 			// conversation, exactly like the events read above.
 			"GET /api/v1/agents/conversations/{conversationId}/attachments",
 			"GET /api/v1/agents/conversations/{conversationId}/attachments/{attachmentId}/content",
+			// A person attaching a file of their own to a workspace dialog: the
+			// same owner_private scoping as the reads above — the handler resolves
+			// the conversation through GetGlobalConversation(actorAccountID), so a
+			// dialog that is not the caller's own answers 404 before the file is
+			// stored, and the delete path additionally requires the caller to be
+			// the account that uploaded it.
+			"POST /api/v1/agents/conversations/{conversationId}/attachments",
+			"DELETE /api/v1/agents/conversations/{conversationId}/attachments/{attachmentId}",
+			// The same owner_private contract on the direct-to-store path: both
+			// endpoints resolve the dialog through GetGlobalConversation(actorAccountID)
+			// before a session is issued or a file is claimed, and complete-upload
+			// additionally refuses anyone who is not the uploading account.
+			"POST /api/v1/agents/conversations/{conversationId}/attachments/initiate-upload",
+			"POST /api/v1/agents/conversations/{conversationId}/attachments/complete-upload",
 			// Agent self-service file tools (attach_conversation_file /
 			// list_conversation_attachments): the agent's own API key is the
 			// authorization. The service fails closed unless the caller IS the
@@ -207,6 +231,9 @@ var openRouteGroups = []struct {
 			// hold by default.
 			"GET /api/v1/agents/me/conversations/{conversationId}/attachments",
 			"POST /api/v1/agents/me/conversations/{conversationId}/attachments",
+			// The runner's byte read for sandbox delivery: same agent-key contract,
+			// scoped by AuthorizeConversationArtifacts.
+			"GET /api/v1/agents/me/conversations/{conversationId}/attachments/{attachmentId}/content",
 			// generate_image: the same agent self-service contract as the file
 			// tools above. The agent's own API key authorizes; the handler
 			// resolves the conversation through AuthorizeConversationArtifacts

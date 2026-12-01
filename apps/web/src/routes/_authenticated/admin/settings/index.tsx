@@ -4,6 +4,7 @@ import {
 	BookOpen,
 	Bot,
 	BrainCircuit,
+	Coins,
 	Database,
 	Images,
 	KeyRound,
@@ -15,6 +16,7 @@ import { useTranslation } from "react-i18next";
 import { AutomationBlocksSettings } from "@/components/admin/settings/AutomationBlocksSettings";
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSettings";
+import { CostDisplaySettings } from "@/components/admin/settings/CostDisplaySettings";
 import { EmbeddingSettings } from "@/components/admin/settings/EmbeddingSettings";
 import { ImageProviderSettings } from "@/components/admin/settings/ImageProviderSettings";
 import { KnowledgeSettings } from "@/components/admin/settings/KnowledgeSettings";
@@ -36,6 +38,7 @@ type Section =
 	| "image"
 	| "llm"
 	| "blocks"
+	| "cost"
 	| "sso"
 	| "security";
 
@@ -48,6 +51,7 @@ const SECTIONS: Section[] = [
 	"image",
 	"llm",
 	"blocks",
+	"cost",
 	"sso",
 	"security",
 ];
@@ -86,6 +90,10 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			// block is a workspace-wide decision, so it sits on its own
 			// superadmin action rather than the general settings tier.
 			blocks: hasPermission(permissions, "settings.blocks:write"),
+			// The cost modifiers are the company's own numbers, so they sit on
+			// their own superadmin action rather than the general settings tier —
+			// ADMIN changes branding without ever reading the purchase rate.
+			cost: hasPermission(permissions, "settings.cost:write"),
 			sso: hasPermission(permissions, "settings.sso:write"),
 			security: hasPermission(permissions, "settings.security:write"),
 		};
@@ -95,6 +103,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			!can.image &&
 			!can.llm &&
 			!can.blocks &&
+			!can.cost &&
 			!can.sso &&
 			!can.security
 		) {
@@ -117,6 +126,7 @@ const ICONS = {
 	image: Images,
 	llm: Bot,
 	blocks: Blocks,
+	cost: Coins,
 	sso: KeyRound,
 	security: Lock,
 } as const;
@@ -142,7 +152,8 @@ function SettingsPage() {
 					s === "meetings" ||
 					s === "image" ||
 					s === "llm" ||
-					s === "blocks",
+					s === "blocks" ||
+					s === "cost",
 			),
 		},
 		{
@@ -207,6 +218,7 @@ function SettingsPage() {
 					{active === "image" ? <ImageProviderSettings /> : null}
 					{active === "llm" ? <LLMCatalogSettings /> : null}
 					{active === "blocks" ? <AutomationBlocksSettings /> : null}
+					{active === "cost" ? <CostDisplaySettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}
 					{active === "security" ? <LoginSecuritySettings /> : null}
 				</main>

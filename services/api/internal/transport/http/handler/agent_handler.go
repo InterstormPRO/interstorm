@@ -69,6 +69,7 @@ type AgentHandler struct {
 	projectSvc         agentProjectJevReader
 	encryptor          *secret.Encryptor
 	listScoper         ListScoper
+	costShaper         *costShaper
 }
 
 // NewAgentHandler returns an AgentHandler wired to the agent service.
@@ -1582,7 +1583,7 @@ func (h *AgentHandler) StartChatSession(w http.ResponseWriter, r *http.Request) 
 	}
 	presenter.Created(w, r, map[string]any{
 		"session":      dto.ChatSessionFromEntity(session),
-		"conversation": dto.ConversationFromEntity(conv),
+		"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)),
 	})
 }
 
@@ -1728,7 +1729,7 @@ func (h *AgentHandler) SendChatMessage(w http.ResponseWriter, r *http.Request) {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv)})
+	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv))})
 }
 
 // --- Global Chat Sessions -----------------------------------------------------
@@ -1826,7 +1827,7 @@ func (h *AgentHandler) StartGlobalChatSession(w http.ResponseWriter, r *http.Req
 	}
 	presenter.Created(w, r, map[string]any{
 		"session":      dto.ChatSessionFromEntity(session),
-		"conversation": dto.ConversationFromEntity(conv),
+		"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)),
 	})
 }
 
@@ -1860,7 +1861,7 @@ func (h *AgentHandler) SendGlobalChatMessage(w http.ResponseWriter, r *http.Requ
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv)})
+	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv))})
 }
 
 // --- Write with AI ----------------------------------------------------------
@@ -1926,7 +1927,7 @@ func (h *AgentHandler) WriteTaskDescriptionWithAI(w http.ResponseWriter, r *http
 		})
 	}
 
-	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv)})
+	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv))})
 }
 
 // --- helpers ----------------------------------------------------------------

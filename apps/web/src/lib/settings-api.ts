@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { queryOptions } from "@tanstack/react-query";
-
+import type { CostCurrency } from "./agent-api";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
 
@@ -87,6 +87,47 @@ export const brandingQueryOptions = queryOptions({
 	// …then always refetch in the background right after mount (default
 	// refetchOnMount behavior) so that cache never stays stale for long.
 	staleTime: 0,
+});
+
+/**
+ * The cost-display modifiers, as the admin form shows them. Deliberately not
+ * part of BrandingResponse and never cached in localStorage: /branding answers
+ * without authenticating, and the purchase rate is a company number, so this
+ * reads its own gated endpoint and only while the section is open.
+ */
+export interface CostDisplayResponse {
+	cost_currency: CostCurrency;
+	cost_usd_factor: number;
+	/** Null until the admin supplies one, which is what keeps RUB refused. */
+	cost_rub_per_usd: number | null;
+	updated_at: string;
+	/** Null when no account is recorded or it is gone. */
+	updated_by_name?: string | null;
+}
+
+export async function getCostDisplay(): Promise<CostDisplayResponse> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<CostDisplayResponse>
+	>("/admin/settings/cost-display");
+	return data.data;
+}
+
+/** PUT: the body is the whole new state of the section, so clearing the rate
+ *  means sending null while the currency stays USD. */
+export async function updateCostDisplay(payload: {
+	cost_currency: CostCurrency;
+	cost_usd_factor: number;
+	cost_rub_per_usd: number | null;
+}): Promise<CostDisplayResponse> {
+	const { data } = await apiClient.instance.put<
+		SuccessEnvelope<CostDisplayResponse>
+	>("/admin/settings/cost-display", payload);
+	return data.data;
+}
+
+export const costDisplayQueryOptions = queryOptions({
+	queryKey: ["admin", "settings", "cost-display"],
+	queryFn: getCostDisplay,
 });
 
 // Locally patching the React Query branding cache (e.g. after a settings

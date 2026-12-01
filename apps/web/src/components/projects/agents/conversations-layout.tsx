@@ -57,6 +57,7 @@ import {
 	CONVERSATION_STATUS_COLORS,
 	CONVERSATION_STATUS_LABELS,
 	type ConversationFilters as ConversationFiltersState,
+	type CostCurrency,
 	conversationEventWindowKey,
 	conversationQueryOptions,
 	conversationsQueryOptions,
@@ -149,6 +150,22 @@ function ConversationListItem({
 	// this list already showed before conversations could have a name at
 	// all, so an unnamed conversation renders identically to today.
 	const displayName = conv.title || agent?.name || conv.agent_id.slice(0, 8);
+	// The backend decides what money this caller may see: cost_display is the
+	// workspace's currency with the admin's modifier on it, cost_usd only reaches
+	// someone holding settings.cost:write. A member whose workspace chose ₽
+	// before any rate was entered gets neither, so the pill reads «—» rather than
+	// falling back to the dollars that were hidden from them.
+	const costAmount = conv.cost_display ?? conv.cost_usd ?? null;
+	// Only cost_display is in cost_currency: the raw figure this falls back to
+	// exists before any modifier was ever configured, so it is always dollars.
+	const costCurrency: CostCurrency =
+		conv.cost_display != null ? (conv.cost_currency ?? "USD") : "USD";
+	const costLabel =
+		costAmount != null
+			? formatUsageCost(costAmount, costCurrency)
+			: conv.cost_currency
+				? "—"
+				: null;
 
 	const href = projectId
 		? `/projects/${projectId}/conversations/${conv.id}`
@@ -210,16 +227,12 @@ function ConversationListItem({
 								className="flex items-center gap-1 shrink-0"
 								title={t("conversationsPage.usageTitle", {
 									tokens: conv.total_tokens.toLocaleString(),
-									cost:
-										conv.cost_usd != null
-											? formatUsageCost(conv.cost_usd)
-											: "—",
+									cost: costLabel ?? "—",
 								})}
 							>
 								<Coins className="size-3" />
 								{formatCompactTokens(conv.total_tokens)}
-								{conv.cost_usd != null &&
-									` · ${formatUsageCost(conv.cost_usd)}`}
+								{costLabel && ` · ${costLabel}`}
 							</span>
 						</>
 					)}

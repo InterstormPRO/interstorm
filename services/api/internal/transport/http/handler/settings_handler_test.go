@@ -11,8 +11,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
+	"github.com/Paca-AI/api/internal/apierr"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
+	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 )
 
@@ -23,6 +25,15 @@ import (
 type fakeSettingsSvc struct {
 	ws              *settingsdom.WorkspaceSettings
 	updateColorsErr error
+	// costErr makes the service reject a cost-display write the way the real
+	// validation does, so the handler's error mapping is covered.
+	costErr error
+
+	// The cost-display PUT the handler forwarded, verbatim.
+	lastCostCurrency  settingsdom.CostCurrency
+	lastCostFactor    float64
+	lastCostRub       *float64
+	lastCostUpdatedBy uuid.UUID
 
 	// lastCompleteUpdatedBy/lastRemoveUpdatedBy record the updatedBy the
 	// handler passed through, so tests can assert the acting user's ID
@@ -59,6 +70,15 @@ func (f *fakeSettingsSvc) UpdateSettings(_ context.Context, brandName, light, da
 	return &settingsdom.WorkspaceSettings{BrandName: brandName, PrimaryColorLight: light, PrimaryColorDark: dark, FeedbackEnabled: feedbackEnabled == nil || *feedbackEnabled}, nil
 }
 
+func (f *fakeSettingsSvc) UpdateCostDisplay(_ context.Context, currency settingsdom.CostCurrency, factor float64, rub *float64, updatedBy uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
+	if f.costErr != nil {
+		return nil, f.costErr
+	}
+	f.lastCostCurrency, f.lastCostFactor, f.lastCostRub = currency, factor, rub
+	f.lastCostUpdatedBy = updatedBy
+	return &settingsdom.WorkspaceSettings{CostCurrency: currency, CostUSDFactor: factor, CostRubPerUSD: rub}, nil
+}
+
 var _ settingsdom.Service = (*fakeSettingsSvc)(nil)
 
 // ---------------------------------------------------------------------------
@@ -87,6 +107,8 @@ func newSettingsRouter(svc settingsdom.Service, authed bool) chi.Router {
 		r.Post("/favicon/avatar/initiate-upload", h.InitiateFaviconUpload)
 		r.Post("/favicon/avatar/complete-upload", h.CompleteFaviconUpload)
 		r.Delete("/favicon/avatar", h.DeleteFavicon)
+		r.Get("/cost-display", h.GetCostDisplay)
+		r.Put("/cost-display", h.UpdateCostDisplay)
 	})
 	return r
 }
@@ -233,6 +255,7 @@ func newSettingsRouterWithSubject(svc settingsdom.Service, sub string) chi.Route
 		r.Use(injectAuthClaimsMiddleware(sub))
 		r.Post("/logo/avatar/complete-upload", h.CompleteLogoUpload)
 		r.Delete("/favicon/avatar", h.DeleteFavicon)
+		r.Put("/cost-display", h.UpdateCostDisplay)
 	})
 	return r
 }
@@ -269,5 +292,107 @@ func TestDeleteFavicon_PassesActingUserIDToService(t *testing.T) {
 	}
 	if svc.lastRemoveUpdatedBy != userID {
 		t.Errorf("expected RemoveImage to receive acting user %s, got %s", userID, svc.lastRemoveUpdatedBy)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// Cost display — the superadmin's modifiers
+// ---------------------------------------------------------------------------
+
+// TestGetCostDisplay_ReturnsSavedModifiers pins the shape the admin form reads:
+// both numbers and the currency, so reopening the section shows what is in
+// force rather than the defaults.
+func TestGetCostDisplay_ReturnsSavedModifiers(t *testing.T) {
+	rate := 90.5
+	svc := &fakeSettingsSvc{ws: &settingsdom.WorkspaceSettings{
+		CostCurrency:  settingsdom.CostCurrencyRUB,
+		CostUSDFactor: 1.25,
+		CostRubPerUSD: &rate,
+	}}
+	r := newSettingsRouter(svc, true)
+
+	w := doSettingsRequest(t, r, http.MethodGet, "/admin/settings/cost-display", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var envelope struct {
+		Data dto.CostDisplayResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &envelope); err != nil {
+		t.Fatalf("unmarshal response: %v (%s)", err, w.Body.String())
+	}
+	resp := envelope.Data
+	if resp.CostCurrency != "RUB" || resp.CostUSDFactor != 1.25 {
+		t.Errorf("expected RUB/1.25 back, got %q/%g", resp.CostCurrency, resp.CostUSDFactor)
+	}
+	if resp.CostRubPerUSD == nil || *resp.CostRubPerUSD != rate {
+		t.Errorf("expected rate %v back, got %v", rate, resp.CostRubPerUSD)
+	}
+	// No user repo is wired in this router, so the name stays absent instead of
+	// the handler inventing one.
+	if resp.UpdatedByName != nil {
+		t.Errorf("expected no updated_by_name without a user repo, got %q", *resp.UpdatedByName)
+	}
+}
+
+// The read is gated in router.go exactly like the write (the response carries
+// the rate); TestEveryRouteIsGuarded in the router package is what pins that,
+// because this test router has no authentication middleware to be rejected by.
+
+// cost_usd_factor is required rather than defaulting to 1: a body that omits it
+// would silently drop a configured markup back to plain dollars.
+func TestUpdateCostDisplay_MissingFactor_Returns400AndSkipsService(t *testing.T) {
+	svc := &fakeSettingsSvc{}
+	r := newSettingsRouterWithSubject(svc, uuid.NewString())
+
+	w := doSettingsRequest(t, r, http.MethodPut, "/admin/settings/cost-display",
+		map[string]any{"cost_currency": "USD"})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for a missing cost_usd_factor, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.lastCostCurrency != "" {
+		t.Errorf("expected the service not to be called, got currency %q", svc.lastCostCurrency)
+	}
+}
+
+// The service owns the range and RUB-without-rate rules; whatever it rejects has
+// to reach the client as its own error, not as a saved section.
+func TestUpdateCostDisplay_ServiceRejects_ReturnsError(t *testing.T) {
+	svc := &fakeSettingsSvc{costErr: apierr.New(apierr.CodeBadRequest, "cost_usd_factor must be between 0.1 and 10")}
+	r := newSettingsRouter(svc, true)
+
+	factor := 50.0
+	w := doSettingsRequest(t, r, http.MethodPut, "/admin/settings/cost-display",
+		map[string]any{"cost_currency": "USD", "cost_usd_factor": factor})
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected the service error to surface as 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if !bytes.Contains(w.Body.Bytes(), []byte("between 0.1 and 10")) {
+		t.Errorf("expected the validation message in the body, got %s", w.Body.String())
+	}
+}
+
+// TestUpdateCostDisplay_PassesActingUserAndNormalizesCurrency covers the two
+// things easy to lose: the row has to record who changed the rate (the form
+// shows that name), and a lowercase payload must still land as the domain's
+// uppercase value.
+func TestUpdateCostDisplay_PassesActingUserAndNormalizesCurrency(t *testing.T) {
+	svc := &fakeSettingsSvc{}
+	userID := uuid.New()
+	r := newSettingsRouterWithSubject(svc, userID.String())
+
+	w := doSettingsRequest(t, r, http.MethodPut, "/admin/settings/cost-display",
+		map[string]any{"cost_currency": " rub ", "cost_usd_factor": 1.0, "cost_rub_per_usd": 92.5})
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.lastCostCurrency != settingsdom.CostCurrencyRUB {
+		t.Errorf("expected currency normalized to RUB, got %q", svc.lastCostCurrency)
+	}
+	if svc.lastCostRub == nil || *svc.lastCostRub != 92.5 {
+		t.Errorf("expected rate 92.5 forwarded, got %v", svc.lastCostRub)
+	}
+	if svc.lastCostUpdatedBy != userID {
+		t.Errorf("expected UpdateCostDisplay to receive acting user %s, got %s", userID, svc.lastCostUpdatedBy)
 	}
 }

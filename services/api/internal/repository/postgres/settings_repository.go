@@ -15,21 +15,28 @@ import (
 
 // settingsColumns is shared between Get and WithLock's locked read so the
 // two queries can't drift apart.
-const settingsColumns = `logo_key, logo_thumb_key, favicon_key, favicon_thumb_key, primary_color_light, primary_color_dark, brand_name, feedback_enabled, updated_at, updated_by`
+const settingsColumns = `logo_key, logo_thumb_key, favicon_key, favicon_thumb_key, primary_color_light, primary_color_dark, brand_name, feedback_enabled, cost_currency, cost_usd_factor, cost_rub_per_usd, updated_at, updated_by`
 
 // workspaceSettingsRecord is the sqlx write model for the singleton
 // workspace_settings row.
 type workspaceSettingsRecord struct {
-	LogoKey           *string   `db:"logo_key"`
-	LogoThumbKey      *string   `db:"logo_thumb_key"`
-	FaviconKey        *string   `db:"favicon_key"`
-	FaviconThumbKey   *string   `db:"favicon_thumb_key"`
-	PrimaryColorLight *string   `db:"primary_color_light"`
-	PrimaryColorDark  *string   `db:"primary_color_dark"`
-	BrandName         *string   `db:"brand_name"`
-	FeedbackEnabled   bool      `db:"feedback_enabled"`
-	UpdatedAt         time.Time `db:"updated_at"`
-	UpdatedBy         *string   `db:"updated_by"`
+	LogoKey           *string `db:"logo_key"`
+	LogoThumbKey      *string `db:"logo_thumb_key"`
+	FaviconKey        *string `db:"favicon_key"`
+	FaviconThumbKey   *string `db:"favicon_thumb_key"`
+	PrimaryColorLight *string `db:"primary_color_light"`
+	PrimaryColorDark  *string `db:"primary_color_dark"`
+	BrandName         *string `db:"brand_name"`
+	FeedbackEnabled   bool    `db:"feedback_enabled"`
+	// Cost display modifiers (migration 000117). cost_currency is NOT NULL in
+	// the table, but a row written before that migration ran (or a test fixture
+	// that inserts the old column list) reads back empty — hence the pointer
+	// and the normalization in workspaceSettingsToEntity.
+	CostCurrency  *string   `db:"cost_currency"`
+	CostUSDFactor *float64  `db:"cost_usd_factor"`
+	CostRubPerUSD *float64  `db:"cost_rub_per_usd"`
+	UpdatedAt     time.Time `db:"updated_at"`
+	UpdatedBy     *string   `db:"updated_by"`
 }
 
 func workspaceSettingsToEntity(r *workspaceSettingsRecord) (*settingsdom.WorkspaceSettings, error) {
@@ -50,9 +57,31 @@ func workspaceSettingsToEntity(r *workspaceSettingsRecord) (*settingsdom.Workspa
 		PrimaryColorDark:  r.PrimaryColorDark,
 		BrandName:         r.BrandName,
 		FeedbackEnabled:   r.FeedbackEnabled,
+		CostCurrency:      costCurrencyFromRecord(r.CostCurrency),
+		CostUSDFactor:     costUSDFactorFromRecord(r.CostUSDFactor),
+		CostRubPerUSD:     r.CostRubPerUSD,
 		UpdatedAt:         r.UpdatedAt,
 		UpdatedBy:         updatedBy,
 	}, nil
+}
+
+// costCurrencyFromRecord turns the stored string into the domain type,
+// defaulting to USD for anything unrecognized (an empty or stale value must
+// never leave the money pills without a currency to format).
+func costCurrencyFromRecord(v *string) settingsdom.CostCurrency {
+	if v != nil && settingsdom.CostCurrency(*v).Valid() {
+		return settingsdom.CostCurrency(*v)
+	}
+	return settingsdom.CostCurrencyUSD
+}
+
+// costUSDFactorFromRecord defaults a missing factor to 1 — "show exactly what
+// the provider billed" — so a NULL never becomes a zero-dollar cost.
+func costUSDFactorFromRecord(v *float64) float64 {
+	if v == nil || *v <= 0 {
+		return 1
+	}
+	return *v
 }
 
 // SettingsRepository is the sqlx implementation of settingsdom.Repository,
@@ -133,8 +162,20 @@ func updateRow(ctx context.Context, tx *sqlx.Tx, s *settingsdom.WorkspaceSetting
 		id := s.UpdatedBy.String()
 		updatedBy = &id
 	}
-	_, err := tx.ExecContext(ctx, `UPDATE workspace_settings SET logo_key = $1, logo_thumb_key = $2, favicon_key = $3, favicon_thumb_key = $4, primary_color_light = $5, primary_color_dark = $6, brand_name = $7, feedback_enabled = $8, updated_at = $9, updated_by = $10 WHERE id = true`,
-		s.LogoKey, s.LogoThumbKey, s.FaviconKey, s.FaviconThumbKey, s.PrimaryColorLight, s.PrimaryColorDark, s.BrandName, s.FeedbackEnabled, s.UpdatedAt, updatedBy,
+	currency, factor := s.CostCurrency, s.CostUSDFactor
+	if !currency.Valid() {
+		currency = settingsdom.CostCurrencyUSD
+	}
+	if !settingsdom.CostUSDFactorInRange(factor) {
+		// The column's CHECK would refuse this and surface an unhandled 500.
+		// Only reachable if a caller built an entity without reading the row
+		// first (every real mutation goes through WithLock's read), so fall back
+		// to the neutral 1 rather than trusting the bogus value.
+		factor = 1
+	}
+	_, err := tx.ExecContext(ctx, `UPDATE workspace_settings SET logo_key = $1, logo_thumb_key = $2, favicon_key = $3, favicon_thumb_key = $4, primary_color_light = $5, primary_color_dark = $6, brand_name = $7, feedback_enabled = $8, cost_currency = $9, cost_usd_factor = $10, cost_rub_per_usd = $11, updated_at = $12, updated_by = $13 WHERE id = true`,
+		s.LogoKey, s.LogoThumbKey, s.FaviconKey, s.FaviconThumbKey, s.PrimaryColorLight, s.PrimaryColorDark, s.BrandName, s.FeedbackEnabled,
+		string(currency), factor, s.CostRubPerUSD, s.UpdatedAt, updatedBy,
 	)
 	if err != nil {
 		return fmt.Errorf("settings repo: update: %w", err)

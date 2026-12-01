@@ -32,6 +32,7 @@
 				"serviceAccountRoles": "サービスアカウントのロール",
 				"branding": "ブランディング設定",
 				"loginSecurity": "ログインセキュリティ設定",
+				"costDisplay": "コスト表示",
 				"ssoProvider": "SSOプロバイダー",
 				"user": "ユーザー",
 				"userSecurity": "ユーザーのセキュリティ設定",

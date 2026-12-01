@@ -583,7 +583,8 @@
 			"connections": "Bases de données",
 			"meetings": "Fournisseurs de réunion",
 			"image": "Génération d'images",
-			"blocks": "Blocs d'automatisation"
+			"blocks": "Blocs d'automatisation",
+			"cost": "Coûts"
 		},
 		"security": {
 			"roles": {
@@ -963,6 +964,28 @@
 				"invalid": "Vérifiez les champs : le nom est obligatoire et le jeton collé ne peut pas être vide.",
 				"accessRevoked": "Yandex a refusé cet identifiant. Reconnectez-vous ou collez un nouveau jeton.",
 				"createAndSignIn": "Créer et se connecter"
+			}
+		},
+		"cost": {
+			"title": "Affichage des coûts",
+			"description": "Choisissez la seule devise visible par les membres et les valeurs qui convertissent le montant en dollars du fournisseur. Les membres ne voient que le résultat ; le montant brut reste pour vous.",
+			"currencyLabel": "Devise d'affichage",
+			"usd": "Dollars",
+			"rub": "Roubles",
+			"factorLabel": "Coefficient dollar",
+			"factorHint": "Multiplie chaque coût en dollars avant l'affichage. 1 = exactement ce que le fournisseur a facturé. Plage de 0,1 à 10.",
+			"rateLabel": "Roubles par dollar",
+			"rateHint": "Ce qu'un dollar vous coûte réellement. Obligatoire pour afficher des roubles. Plage de 0,01 à 100000.",
+			"preview": "Un dialogue de {{usd}} s'affiche {{amount}}",
+			"updated": "Mis à jour par {{name}} · {{date}}",
+			"updatedNoName": "Mis à jour {{date}}",
+			"errors": {
+				"factorRange": "Le coefficient dollar doit être compris entre {{min}} et {{max}}.",
+				"rateRange": "Les roubles par dollar doivent être compris entre {{min}} et {{max}}.",
+				"rateRequired": "Indiquez les roubles par dollar avant de choisir les roubles.",
+				"rejected": "Le serveur a refusé ces valeurs. Vérifiez les plages.",
+				"loadFailed": "Impossible de charger les paramètres de coût.",
+				"saveFailed": "Impossible d'enregistrer les paramètres de coût."
 			}
 		}
 	},

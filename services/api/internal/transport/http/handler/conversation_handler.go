@@ -78,6 +78,7 @@ type ConversationHandler struct {
 	attachmentSvc attachmentdom.Service
 	previewSvc    *preview.Service
 	imageSvc      imagegendom.Service
+	costShaper    *costShaper
 }
 
 // WithPreviewService attaches the Office-document PDF renderer behind
@@ -196,11 +197,14 @@ func parseConversationListQuery(r *http.Request) (agentdom.ListConversationsFilt
 }
 
 // writeConversationListResponse encodes a conversation page in the shared
-// {items, page_size, next_cursor} envelope used by both list endpoints.
-func writeConversationListResponse(w http.ResponseWriter, r *http.Request, convs []*agentdom.AgentConversation, hasMore bool, pageSize int) {
+// {items, page_size, next_cursor} envelope used by both list endpoints. The
+// cost modifiers are read once here, not per row: a page of fifty
+// conversations is still one settings query and one IAM decision.
+func (h *ConversationHandler) writeConversationListResponse(w http.ResponseWriter, r *http.Request, convs []*agentdom.AgentConversation, hasMore bool, pageSize int) {
+	cost := h.costShaper.shape(r)
 	resp := make([]dto.AgentConversationResponse, 0, len(convs))
 	for _, conv := range convs {
-		resp = append(resp, dto.ConversationFromEntity(conv))
+		resp = append(resp, dto.ConversationFromEntity(conv, cost.view(conv.CostUSD)))
 	}
 
 	var nextCursor *string
@@ -249,7 +253,7 @@ func (h *ConversationHandler) ListConversations(w http.ResponseWriter, r *http.R
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationListResponse(w, r, convs, hasMore, pageSize)
+	h.writeConversationListResponse(w, r, convs, hasMore, pageSize)
 }
 
 // ListGlobalConversations handles GET /agents/conversations. Returns only
@@ -276,7 +280,7 @@ func (h *ConversationHandler) ListGlobalConversations(w http.ResponseWriter, r *
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationListResponse(w, r, convs, hasMore, pageSize)
+	h.writeConversationListResponse(w, r, convs, hasMore, pageSize)
 }
 
 // GetConversation handles GET /projects/:projectId/conversations/:conversationId.
@@ -301,7 +305,7 @@ func (h *ConversationHandler) GetConversation(w http.ResponseWriter, r *http.Req
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.ConversationFromEntity(conv))
+	presenter.OK(w, r, dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)))
 }
 
 // MaxConversationTitleLength bounds UpdateConversationTitleRequest.Title —
@@ -377,7 +381,7 @@ func (h *ConversationHandler) UpdateConversation(w http.ResponseWriter, r *http.
 			return
 		}
 	}
-	presenter.OK(w, r, dto.ConversationFromEntity(conv))
+	presenter.OK(w, r, dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)))
 }
 
 // DeleteConversation handles DELETE /projects/:projectId/conversations/:conversationId.
@@ -427,7 +431,7 @@ func (h *ConversationHandler) GetConversationForAgent(w http.ResponseWriter, r *
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.ConversationFromEntity(conv))
+	presenter.OK(w, r, dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)))
 }
 
 // GetConversationEventsForAgent handles GET
@@ -707,7 +711,7 @@ func (h *ConversationHandler) GetGlobalConversation(w http.ResponseWriter, r *ht
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.ConversationFromEntity(conv))
+	presenter.OK(w, r, dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)))
 }
 
 // UpdateGlobalConversation handles PATCH /agents/conversations/:conversationId.
@@ -742,7 +746,7 @@ func (h *ConversationHandler) UpdateGlobalConversation(w http.ResponseWriter, r 
 			return
 		}
 	}
-	presenter.OK(w, r, dto.ConversationFromEntity(conv))
+	presenter.OK(w, r, dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)))
 }
 
 // DeleteGlobalConversation handles DELETE /agents/conversations/:conversationId.
@@ -925,7 +929,7 @@ func (h *ConversationHandler) ListChatDialogs(w http.ResponseWriter, r *http.Req
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationListResponse(w, r, convs, hasMore, pageSize)
+	h.writeConversationListResponse(w, r, convs, hasMore, pageSize)
 }
 
 // ListGlobalChatDialogs handles GET /agents/chat/dialogs — the caller's own
@@ -949,7 +953,7 @@ func (h *ConversationHandler) ListGlobalChatDialogs(w http.ResponseWriter, r *ht
 		presenter.Error(w, r, err)
 		return
 	}
-	writeConversationListResponse(w, r, convs, hasMore, pageSize)
+	h.writeConversationListResponse(w, r, convs, hasMore, pageSize)
 }
 
 // decodeChatDialogRequest decodes and validates the shared POST body for
@@ -998,7 +1002,7 @@ func (h *ConversationHandler) CreateChatDialog(w http.ResponseWriter, r *http.Re
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, dto.ConversationFromEntity(conv))
+	presenter.Created(w, r, dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)))
 }
 
 // CreateGlobalChatDialog handles POST /agents/chat/dialogs — starts a
@@ -1019,5 +1023,5 @@ func (h *ConversationHandler) CreateGlobalChatDialog(w http.ResponseWriter, r *h
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Created(w, r, dto.ConversationFromEntity(conv))
+	presenter.Created(w, r, dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)))
 }

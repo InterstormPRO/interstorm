@@ -583,7 +583,8 @@
 			"connections": "Cơ sở dữ liệu",
 			"meetings": "Nhà cung cấp cuộc họp",
 			"image": "Tạo hình ảnh",
-			"blocks": "Khối tự động hóa"
+			"blocks": "Khối tự động hóa",
+			"cost": "Chi phí"
 		},
 		"security": {
 			"roles": {
@@ -960,6 +961,28 @@
 				"invalid": "Hãy kiểm tra các trường: tên là bắt buộc và token dán vào không được để trống.",
 				"accessRevoked": "Yandex từ chối thông tin xác thực này. Hãy đăng nhập lại hoặc dán token mới.",
 				"createAndSignIn": "Tạo và đăng nhập"
+			}
+		},
+		"cost": {
+			"title": "Hiển thị chi phí",
+			"description": "Chọn một loại tiền duy nhất mà thành viên nhìn thấy và các con số chuyển số USD của nhà cung cấp sang đó. Thành viên chỉ thấy kết quả; số gốc chỉ dành cho bạn.",
+			"currencyLabel": "Tiền hiển thị",
+			"usd": "Đô la",
+			"rub": "Rúp",
+			"factorLabel": "Hệ số đô la",
+			"factorHint": "Nhân vào mọi chi phí USD trước khi hiển thị. 1 là đúng bằng nhà cung cấp đã tính. Khoảng từ 0,1 đến 10.",
+			"rateLabel": "Rúp mỗi đô la",
+			"rateHint": "Giá bạn thực sự phải trả cho một đô la. Cần có trước khi hiển thị rúp. Khoảng từ 0,01 đến 100000.",
+			"preview": "Một hội thoại tốn {{usd}} sẽ hiện là {{amount}}",
+			"updated": "{{name}} cập nhật · {{date}}",
+			"updatedNoName": "Cập nhật {{date}}",
+			"errors": {
+				"factorRange": "Hệ số đô la phải nằm trong khoảng từ {{min}} đến {{max}}.",
+				"rateRange": "Rúp mỗi đô la phải nằm trong khoảng từ {{min}} đến {{max}}.",
+				"rateRequired": "Hãy nhập rúp mỗi đô la trước khi chọn rúp.",
+				"rejected": "Máy chủ đã từ chối các giá trị này. Hãy kiểm tra khoảng cho phép.",
+				"loadFailed": "Không tải được thiết lập chi phí.",
+				"saveFailed": "Không lưu được thiết lập chi phí."
 			}
 		}
 	},

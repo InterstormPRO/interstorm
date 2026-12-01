@@ -32,6 +32,7 @@
 				"serviceAccountRoles": "Vai trò của tài khoản dịch vụ",
 				"branding": "Cài đặt thương hiệu",
 				"loginSecurity": "Cài đặt bảo mật đăng nhập",
+				"costDisplay": "Hiển thị chi phí",
 				"ssoProvider": "Nhà cung cấp SSO",
 				"user": "Người dùng",
 				"userSecurity": "Cài đặt bảo mật người dùng",

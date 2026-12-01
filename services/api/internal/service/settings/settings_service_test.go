@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Paca-AI/api/internal/apierr"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
 	settingssvc "github.com/Paca-AI/api/internal/service/settings"
@@ -430,3 +431,190 @@ func TestUpdateSettings_FeedbackEnabled(t *testing.T) {
 		t.Fatal("FeedbackEnabled = false after enabling")
 	}
 }
+
+// ---------------------------------------------------------------------------
+// UpdateCostDisplay / DisplayCost — the money modifiers
+// ---------------------------------------------------------------------------
+
+// requireBadRequest asserts the rejection is a client error carrying the
+// message the admin form shows verbatim, not a domain sentinel that the
+// presenter would flatten into a 500.
+func requireBadRequest(t *testing.T, err error, want string) *apierr.Error {
+	t.Helper()
+	var ae *apierr.Error
+	if !errors.As(err, &ae) {
+		t.Fatalf("expected an *apierr.Error, got %v", err)
+	}
+	if ae.Code != apierr.CodeBadRequest {
+		t.Errorf("code = %q, want BAD_REQUEST", ae.Code)
+	}
+	if !strings.Contains(ae.Message, want) {
+		t.Errorf("message = %q, want it to mention %q", ae.Message, want)
+	}
+	return ae
+}
+
+// The pair the section must never reach the database in: rubles displayed with
+// no purchase rate, which is the state where every pill would read "—".
+func TestUpdateCostDisplay_RejectsRubWithoutRate(t *testing.T) {
+	repo := newFakeSettingsRepo(&settingsdom.WorkspaceSettings{CostCurrency: settingsdom.CostCurrencyUSD, CostUSDFactor: 1})
+	svc := settingssvc.New(repo)
+
+	_, err := svc.UpdateCostDisplay(context.Background(), settingsdom.CostCurrencyRUB, 1, nil, uuid.New())
+	requireBadRequest(t, err, "cost_rub_per_usd is required")
+
+	// And nothing was written on the way out.
+	stored, err := repo.Get(context.Background())
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if stored.CostCurrency != settingsdom.CostCurrencyUSD {
+		t.Fatalf("currency = %q after a rejected RUB write, want it unchanged", stored.CostCurrency)
+	}
+}
+
+// A zero rate is the same hole as a missing one, so it fails the range check
+// rather than reaching the RUB guard with a number that yields ₽0.00.
+func TestUpdateCostDisplay_RejectsNonPositiveRate(t *testing.T) {
+	svc := settingssvc.New(newFakeSettingsRepo(&settingsdom.WorkspaceSettings{}))
+	zero := 0.0
+
+	_, err := svc.UpdateCostDisplay(context.Background(), settingsdom.CostCurrencyRUB, 1, &zero, uuid.New())
+	requireBadRequest(t, err, "cost_rub_per_usd must be between")
+}
+
+// The bounds are the migration's CHECK constraints, restated so an out-of-range
+// edit answers 400 instead of a database error answering 500.
+func TestUpdateCostDisplay_Ranges(t *testing.T) {
+	ctx := context.Background()
+	cases := []struct {
+		name     string
+		currency settingsdom.CostCurrency
+		factor   float64
+		rate     *float64
+		wantErr  string
+	}{
+		{name: "factor floor", currency: settingsdom.CostCurrencyUSD, factor: 0.1},
+		{name: "factor ceiling", currency: settingsdom.CostCurrencyUSD, factor: 10},
+		{name: "factor below floor", currency: settingsdom.CostCurrencyUSD, factor: 0.09, wantErr: "cost_usd_factor must be between"},
+		{name: "factor above ceiling", currency: settingsdom.CostCurrencyUSD, factor: 10.5, wantErr: "cost_usd_factor must be between"},
+		{name: "rate ceiling", currency: settingsdom.CostCurrencyRUB, factor: 1, rate: ptr(100000.0)},
+		{name: "rate above ceiling", currency: settingsdom.CostCurrencyRUB, factor: 1, rate: ptr(100001.0), wantErr: "cost_rub_per_usd must be between"},
+		{name: "unknown currency", currency: settingsdom.CostCurrency("EUR"), factor: 1, wantErr: "cost_currency must be"},
+		// Clearing the rate is legal as long as the currency moves back to USD.
+		{name: "usd without a rate", currency: settingsdom.CostCurrencyUSD, factor: 1.4, rate: nil},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := settingssvc.New(newFakeSettingsRepo(&settingsdom.WorkspaceSettings{}))
+
+			_, err := svc.UpdateCostDisplay(ctx, tc.currency, tc.factor, tc.rate, uuid.New())
+			if tc.wantErr == "" {
+				if err != nil {
+					t.Fatalf("UpdateCostDisplay: %v", err)
+				}
+				return
+			}
+			requireBadRequest(t, err, tc.wantErr)
+		})
+	}
+}
+
+// The write is also what stamps who changed the rate: the section shows that
+// name, and an audit trail of a company number without an author is worthless.
+func TestUpdateCostDisplay_PersistsModifiersAndUpdater(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeSettingsRepo(&settingsdom.WorkspaceSettings{CostCurrency: settingsdom.CostCurrencyUSD, CostUSDFactor: 1})
+	svc := settingssvc.New(repo)
+	updatedBy := uuid.New()
+	before := time.Now().UTC().Add(-time.Second)
+
+	ws, err := svc.UpdateCostDisplay(ctx, settingsdom.CostCurrencyRUB, 1.15, ptr(92.5), updatedBy)
+	if err != nil {
+		t.Fatalf("UpdateCostDisplay: %v", err)
+	}
+	if ws.CostCurrency != settingsdom.CostCurrencyRUB || ws.CostUSDFactor != 1.15 {
+		t.Errorf("modifiers = %q/%g, want RUB/1.15", ws.CostCurrency, ws.CostUSDFactor)
+	}
+	if ws.CostRubPerUSD == nil || *ws.CostRubPerUSD != 92.5 {
+		t.Errorf("rate = %v, want 92.5", ws.CostRubPerUSD)
+	}
+	if ws.UpdatedBy == nil || *ws.UpdatedBy != updatedBy {
+		t.Errorf("UpdatedBy = %v, want %s", ws.UpdatedBy, updatedBy)
+	}
+	if !ws.UpdatedAt.After(before) {
+		t.Errorf("UpdatedAt = %v, want it refreshed", ws.UpdatedAt)
+	}
+
+	// The row kept it, not just the returned copy.
+	stored, err := repo.Get(ctx)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if stored.CostCurrency != settingsdom.CostCurrencyRUB || stored.CostRubPerUSD == nil {
+		t.Fatalf("stored row = %+v, want the RUB modifiers persisted", stored)
+	}
+}
+
+// DisplayCost is the single formula every consumer uses, so both its branches
+// and its rounding are pinned here rather than being re-derived per call site.
+func TestDisplayCost(t *testing.T) {
+	spend := 0.85
+	cases := []struct {
+		name string
+		ws   settingsdom.WorkspaceSettings
+		cost *float64
+		want *float64
+	}{
+		{
+			name: "usd applies the markup",
+			ws:   settingsdom.WorkspaceSettings{CostCurrency: settingsdom.CostCurrencyUSD, CostUSDFactor: 1.15},
+			cost: &spend,
+			want: ptr(0.9775), // 0.85 * 1.15, and 0.85 * 1.15 is 0.9774999… in binary floats
+		},
+		{
+			name: "rub applies the purchase rate",
+			ws:   settingsdom.WorkspaceSettings{CostCurrency: settingsdom.CostCurrencyRUB, CostUSDFactor: 1.15, CostRubPerUSD: ptr(92.5)},
+			cost: &spend,
+			want: ptr(78.625),
+		},
+		{
+			name: "rub with no rate shows nothing",
+			ws:   settingsdom.WorkspaceSettings{CostCurrency: settingsdom.CostCurrencyRUB, CostUSDFactor: 1.15},
+			cost: &spend,
+			want: nil,
+		},
+		{
+			name: "no cost at all",
+			ws:   settingsdom.WorkspaceSettings{CostCurrency: settingsdom.CostCurrencyUSD, CostUSDFactor: 1.15},
+			cost: nil,
+			want: nil,
+		},
+		{
+			// Rounded to four decimals server-side: the web's sub-unit rule can
+			// print that, and a float tail would make two consumers disagree.
+			name: "sub-cent rounds to four decimals",
+			ws:   settingsdom.WorkspaceSettings{CostCurrency: settingsdom.CostCurrencyUSD, CostUSDFactor: 1},
+			cost: ptr(0.0000123),
+			want: ptr(0.0),
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ws := tc.ws
+			got := ws.DisplayCost(tc.cost)
+			switch {
+			case tc.want == nil && got != nil:
+				t.Errorf("DisplayCost = %v, want nil", *got)
+			case tc.want != nil && got == nil:
+				t.Errorf("DisplayCost = nil, want %v", *tc.want)
+			case tc.want != nil && *got != *tc.want:
+				t.Errorf("DisplayCost = %v, want %v", *got, *tc.want)
+			}
+		})
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

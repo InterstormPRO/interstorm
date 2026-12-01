@@ -32,6 +32,7 @@
 				"serviceAccountRoles": "Service account roles",
 				"branding": "Branding settings",
 				"loginSecurity": "Login security settings",
+				"costDisplay": "Cost display",
 				"ssoProvider": "SSO provider",
 				"user": "User",
 				"userSecurity": "User security settings",

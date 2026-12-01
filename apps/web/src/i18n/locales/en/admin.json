@@ -547,7 +547,8 @@
 			"llm": "LLM providers & models",
 			"meetings": "Meeting providers",
 			"image": "Image generation",
-			"blocks": "Automation blocks"
+			"blocks": "Automation blocks",
+			"cost": "Cost"
 		},
 		"security": {
 			"roles": {
@@ -960,6 +961,28 @@
 				"invalid": "Check the fields: a name is required, and a pasted token cannot be empty.",
 				"accessRevoked": "Yandex refused this credential. Sign in again or paste a new token.",
 				"createAndSignIn": "Create and sign in"
+			}
+		},
+		"cost": {
+			"title": "Cost display",
+			"description": "Pick the one currency every member sees and the numbers that turn a provider's dollar figure into it. Members see only the result; the raw amount stays with you.",
+			"currencyLabel": "Display currency",
+			"usd": "Dollars",
+			"rub": "Rubles",
+			"factorLabel": "Dollar coefficient",
+			"factorHint": "Multiplies every dollar cost before it is shown. 1 means exactly what the provider billed. Range 0.1 to 10.",
+			"rateLabel": "Rubles per dollar",
+			"rateHint": "What a dollar actually costs you. Required before rubles can be displayed. Range 0.01 to 100000.",
+			"preview": "A dialog that cost {{usd}} reads {{amount}}",
+			"updated": "Updated by {{name}} · {{date}}",
+			"updatedNoName": "Updated {{date}}",
+			"errors": {
+				"factorRange": "The dollar coefficient has to be between {{min}} and {{max}}.",
+				"rateRange": "Rubles per dollar have to be between {{min}} and {{max}}.",
+				"rateRequired": "Enter a rubles-per-dollar rate before choosing rubles.",
+				"rejected": "The server rejected these values. Check the ranges.",
+				"loadFailed": "Couldn't load the cost settings.",
+				"saveFailed": "Couldn't save the cost settings."
 			}
 		}
 	},

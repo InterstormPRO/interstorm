@@ -3,9 +3,14 @@ package handler
 import (
 	"context"
 	"net/http"
+	"strings"
 
+	"github.com/google/uuid"
+
+	"github.com/Paca-AI/api/internal/apierr"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
+	userdom "github.com/Paca-AI/api/internal/domain/user"
 	"github.com/Paca-AI/api/internal/transport/http/dto"
 	"github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
@@ -16,6 +21,9 @@ import (
 type SettingsHandler struct {
 	svc       settingsdom.Service
 	avatarSvc attachmentdom.AvatarService
+	// userRepo names the account that last saved the cost modifiers. Optional:
+	// without it the admin form simply shows no "обновил" line.
+	userRepo userdom.Repository
 }
 
 // NewSettingsHandler returns a SettingsHandler wired to the provided settings service.
@@ -26,6 +34,12 @@ func NewSettingsHandler(svc settingsdom.Service) *SettingsHandler {
 // WithAvatarService configures logo/favicon URL resolution.
 func (h *SettingsHandler) WithAvatarService(svc attachmentdom.AvatarService) *SettingsHandler {
 	h.avatarSvc = svc
+	return h
+}
+
+// WithUserRepo configures the "обновил" name on the cost-display section.
+func (h *SettingsHandler) WithUserRepo(repo userdom.Repository) *SettingsHandler {
+	h.userRepo = repo
 	return h
 }
 
@@ -174,4 +188,58 @@ func (h *SettingsHandler) UpdateSettings(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	presenter.OK(w, r, h.toBrandingResponse(r.Context(), ws))
+}
+
+// GetCostDisplay handles GET /admin/settings/cost-display. Gated by
+// settings.cost:write so only the superadmin form can read the purchase rate.
+func (h *SettingsHandler) GetCostDisplay(w http.ResponseWriter, r *http.Request) {
+	ws, err := h.svc.Get(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.CostDisplayFromDomain(ws, h.updaterName(r.Context(), ws.UpdatedBy)))
+}
+
+// UpdateCostDisplay handles PUT /admin/settings/cost-display.
+func (h *SettingsHandler) UpdateCostDisplay(w http.ResponseWriter, r *http.Request) {
+	id, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+	var req dto.UpdateCostDisplayRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if req.CostUSDFactor == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "cost_usd_factor is required"))
+		return
+	}
+	currency := settingsdom.CostCurrency(strings.ToUpper(strings.TrimSpace(req.CostCurrency)))
+	ws, err := h.svc.UpdateCostDisplay(r.Context(), currency, *req.CostUSDFactor, req.CostRubPerUSD, id)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.CostDisplayFromDomain(ws, h.updaterName(r.Context(), ws.UpdatedBy)))
+}
+
+// updaterName resolves the updated_by uuid to a display name via userRepo.
+// Returns nil when userRepo is unconfigured or the account is unreachable.
+func (h *SettingsHandler) updaterName(ctx context.Context, updatedBy *uuid.UUID) *string {
+	if updatedBy == nil || h.userRepo == nil {
+		return nil
+	}
+	u, err := h.userRepo.FindByID(ctx, *updatedBy)
+	if err != nil || u == nil {
+		return nil
+	}
+	name := strings.TrimSpace(u.FullName)
+	if name == "" {
+		name = strings.TrimSpace(u.Username)
+	}
+	if name == "" {
+		return nil
+	}
+	return &name
 }

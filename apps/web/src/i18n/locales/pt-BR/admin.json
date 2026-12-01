@@ -583,7 +583,8 @@
 			"connections": "Bancos de dados",
 			"meetings": "Provedores de reuniões",
 			"image": "Geração de imagens",
-			"blocks": "Blocos de automação"
+			"blocks": "Blocos de automação",
+			"cost": "Custos"
 		},
 		"security": {
 			"roles": {
@@ -960,6 +961,28 @@
 				"invalid": "Verifique os campos: o nome é obrigatório e o token colado não pode ficar vazio.",
 				"accessRevoked": "O Yandex recusou esta credencial. Entre novamente ou cole um novo token.",
 				"createAndSignIn": "Criar e entrar"
+			}
+		},
+		"cost": {
+			"title": "Exibição de custos",
+			"description": "Escolha a única moeda que os membros veem e os números que convertem o valor em dólar do provedor. Os membros veem só o resultado; o valor bruto fica com você.",
+			"currencyLabel": "Moeda de exibição",
+			"usd": "Dólares",
+			"rub": "Rublos",
+			"factorLabel": "Coeficiente do dólar",
+			"factorHint": "Multiplica cada custo em dólar antes de exibir. 1 é exatamente o que o provedor cobrou. Faixa de 0,1 a 10.",
+			"rateLabel": "Rublos por dólar",
+			"rateHint": "O que um dólar realmente custa para você. Necessário antes de exibir rublos. Faixa de 0,01 a 100000.",
+			"preview": "Um diálogo que custou {{usd}} aparece como {{amount}}",
+			"updated": "Atualizado por {{name}} · {{date}}",
+			"updatedNoName": "Atualizado em {{date}}",
+			"errors": {
+				"factorRange": "O coeficiente do dólar deve estar entre {{min}} e {{max}}.",
+				"rateRange": "Os rublos por dólar devem estar entre {{min}} e {{max}}.",
+				"rateRequired": "Informe os rublos por dólar antes de escolher rublos.",
+				"rejected": "O servidor rejeitou esses valores. Verifique as faixas.",
+				"loadFailed": "Não foi possível carregar as configurações de custo.",
+				"saveFailed": "Não foi possível salvar as configurações de custo."
 			}
 		}
 	},

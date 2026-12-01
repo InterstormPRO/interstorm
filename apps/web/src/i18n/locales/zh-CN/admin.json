@@ -583,7 +583,8 @@
 			"connections": "数据库",
 			"meetings": "会议提供方",
 			"image": "图像生成",
-			"blocks": "自动化区块"
+			"blocks": "自动化区块",
+			"cost": "费用"
 		},
 		"security": {
 			"roles": {
@@ -960,6 +961,28 @@
 				"invalid": "请检查各字段：名称必填，粘贴的令牌不能为空。",
 				"accessRevoked": "Yandex 拒绝了这个凭据。请重新登录或粘贴新令牌。",
 				"createAndSignIn": "创建并登录"
+			}
+		},
+		"cost": {
+			"title": "费用显示",
+			"description": "选择成员看到的唯一货币，以及把服务商的美元金额换算成它的数值。成员只看到结果，原始金额只保留给您。",
+			"currencyLabel": "显示货币",
+			"usd": "美元",
+			"rub": "卢布",
+			"factorLabel": "美元系数",
+			"factorHint": "在显示之前乘每一笔美元费用。1 表示完全按服务商的账单显示。范围为 0.1 到 10。",
+			"rateLabel": "每美元卢布数",
+			"rateHint": "您实际购买一美元支付的价格。选择卢布前必须填写。范围为 0.01 到 100000。",
+			"preview": "花费 {{usd}} 的对话显示为 {{amount}}",
+			"updated": "由 {{name}} 更新 · {{date}}",
+			"updatedNoName": "{{date}} 更新",
+			"errors": {
+				"factorRange": "美元系数必须在 {{min}} 到 {{max}} 之间。",
+				"rateRange": "每美元卢布数必须在 {{min}} 到 {{max}} 之间。",
+				"rateRequired": "请先填写每美元卢布数，再选择卢布。",
+				"rejected": "服务器拒绝了这些数值。请检查范围。",
+				"loadFailed": "无法加载费用设置。",
+				"saveFailed": "无法保存费用设置。"
 			}
 		}
 	},

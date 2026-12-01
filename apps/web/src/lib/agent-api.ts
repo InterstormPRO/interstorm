@@ -358,6 +358,13 @@ export type ConversationTriggerType =
  */
 export type ConversationSourceChannel = "task" | "chat" | "api";
 
+/**
+ * The one currency the workspace shows money in, chosen by the superadmin in
+ * admin settings → «Стоимость». Mirrors settingsdom.CostCurrency and the
+ * migration's CHECK, so exactly one of them is ever rendered.
+ */
+export type CostCurrency = "USD" | "RUB";
+
 export interface AgentConversation {
 	id: string;
 	agent_id: string;
@@ -376,7 +383,18 @@ export interface AgentConversation {
 	input_tokens: number;
 	output_tokens: number;
 	total_tokens: number;
+	// The raw amount the provider billed. A plain member no longer receives it:
+	// it arrives only for someone holding settings.cost:write, which is why the
+	// pill below prefers cost_display.
 	cost_usd?: number | null;
+	/**
+	 * cost_usd converted into cost_currency with the workspace's modifier applied
+	 * (admin settings → «Стоимость»). Null when the active currency has no number
+	 * behind it yet — ₽ selected before a rate was entered — and the list then
+	 * shows an em dash rather than falling back to the hidden dollars.
+	 */
+	cost_display?: number | null;
+	cost_currency?: CostCurrency | null;
 	error_message?: string | null;
 	branch_name?: string | null;
 	pr_url?: string | null;

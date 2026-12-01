@@ -32,6 +32,7 @@
 				"serviceAccountRoles": "服务账号角色",
 				"branding": "品牌设置",
 				"loginSecurity": "登录安全设置",
+				"costDisplay": "费用显示",
 				"ssoProvider": "SSO 提供方",
 				"user": "用户",
 				"userSecurity": "用户安全设置",

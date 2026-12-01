@@ -579,8 +579,20 @@ type AgentConversationResponse struct {
 	InputTokens         int64      `json:"input_tokens"`
 	OutputTokens        int64      `json:"output_tokens"`
 	TotalTokens         int64      `json:"total_tokens"`
-	CostUSD             *float64   `json:"cost_usd,omitempty"`
-	ErrorMessage        *string    `json:"error_message,omitempty"`
+	// CostUSD is the raw amount the provider billed. A plain member no longer
+	// receives it — only a settings.cost:write holder does (see
+	// ConversationCostView.ShowRaw) — because the workspace now publishes a
+	// marked-up figure instead and the purchase rate behind it is not theirs.
+	CostUSD *float64 `json:"cost_usd,omitempty"`
+	// CostDisplay is CostUSD converted into CostCurrency with the admin's
+	// modifier applied. Nil when the active currency has no number behind it
+	// yet (RUB chosen before a rate was entered) — the web then shows "—" and
+	// never silently falls back to the hidden dollars.
+	CostDisplay *float64 `json:"cost_display,omitempty"`
+	// CostCurrency is the one display currency ("USD" | "RUB") CostDisplay is
+	// expressed in, from the admin settings' cost section.
+	CostCurrency string  `json:"cost_currency,omitempty"`
+	ErrorMessage *string `json:"error_message,omitempty"`
 	// BranchName was dropped along with agent_conversations.branch_name
 	// (migration 000042_add_environments.sql) — that column
 	// encoded 1-conversation-owns-1-container, a shape static environments
@@ -680,8 +692,24 @@ type CreateChatDialogRequest struct {
 	OnBusy string `json:"on_busy,omitempty"`
 }
 
-// ConversationFromEntity maps an AgentConversation entity to its DTO.
-func ConversationFromEntity(c *agentdom.AgentConversation) AgentConversationResponse {
+// ConversationCostView is one conversation's money, already shaped for the
+// caller who is reading it. The handler resolves it (see costShaper): the
+// modifiers come from the workspace settings row and ShowRaw from IAM, so the
+// DTO layer is the only place that has both in hand while mapping.
+type ConversationCostView struct {
+	// Currency is the display currency every member sees ("USD" | "RUB").
+	Currency string
+	// Display is the converted amount, nil when it cannot be computed yet.
+	Display *float64
+	// ShowRaw grants cost_usd itself: true only for a settings.cost:write holder.
+	ShowRaw bool
+}
+
+// ConversationFromEntity maps an AgentConversation entity to its DTO. The cost
+// view is a required argument rather than an option on purpose: a call site
+// that forgot it would leak the raw USD amount to a member, so the signature
+// makes every mapping of a conversation state its money policy.
+func ConversationFromEntity(c *agentdom.AgentConversation, cost ConversationCostView) AgentConversationResponse {
 	resp := AgentConversationResponse{
 		ID:                  c.ID,
 		AgentID:             c.AgentID,
@@ -696,7 +724,6 @@ func ConversationFromEntity(c *agentdom.AgentConversation) AgentConversationResp
 		InputTokens:         c.InputTokens,
 		OutputTokens:        c.OutputTokens,
 		TotalTokens:         c.TotalTokens,
-		CostUSD:             c.CostUSD,
 		ErrorMessage:        c.ErrorMessage,
 		PRUrl:               c.PRUrl,
 		Title:               c.Title,
@@ -712,6 +739,15 @@ func ConversationFromEntity(c *agentdom.AgentConversation) AgentConversationResp
 	if c.ProjectID != uuid.Nil {
 		id := c.ProjectID
 		resp.ProjectID = &id
+	}
+	// Money fields only appear once a turn has reported usage: a conversation
+	// that never ran a model has nothing to show in either currency.
+	if c.CostUSD != nil {
+		resp.CostCurrency = cost.Currency
+		resp.CostDisplay = cost.Display
+		if cost.ShowRaw {
+			resp.CostUSD = c.CostUSD
+		}
 	}
 	return resp
 }

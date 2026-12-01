@@ -4,12 +4,14 @@ package settingssvc
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/Paca-AI/api/internal/apierr"
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
 )
@@ -175,6 +177,42 @@ func (s *Service) UpdateSettings(ctx context.Context, brandName, light, dark *st
 		if feedbackEnabled != nil {
 			ws.FeedbackEnabled = *feedbackEnabled
 		}
+		ws.UpdatedAt = time.Now().UTC()
+		ws.UpdatedBy = &updatedBy
+		return ws, nil
+	})
+}
+
+// UpdateCostDisplay sets the currency every member sees a cost in, plus the two
+// modifiers that produce it. The bounds are the migration's CHECK constraints
+// (000117), restated here so an out-of-range edit answers with a readable 400
+// naming the field instead of a database error surfacing as a 500 — and so RUB
+// can never be saved without a rate, which is the state where the pills would
+// have nothing to show.
+//
+// Like UpdateSettings the write runs under Repository.WithLock: this is the same
+// singleton row the logo/favicon uploads mutate, and the lock is what stops one
+// read-modify-write from clobbering another.
+func (s *Service) UpdateCostDisplay(ctx context.Context, currency settingsdom.CostCurrency, usdFactor float64, rubPerUSD *float64, updatedBy uuid.UUID) (*settingsdom.WorkspaceSettings, error) {
+	if !currency.Valid() {
+		return nil, apierr.New(apierr.CodeBadRequest, "cost_currency must be \"USD\" or \"RUB\"")
+	}
+	if !settingsdom.CostUSDFactorInRange(usdFactor) {
+		return nil, apierr.New(apierr.CodeBadRequest,
+			fmt.Sprintf("cost_usd_factor must be between %g and %g", settingsdom.MinCostUSDFactor, settingsdom.MaxCostUSDFactor))
+	}
+	if !settingsdom.CostRubPerUSDInRange(rubPerUSD) {
+		return nil, apierr.New(apierr.CodeBadRequest,
+			fmt.Sprintf("cost_rub_per_usd must be between %g and %g", settingsdom.MinCostRubPerUSD, settingsdom.MaxCostRubPerUSD))
+	}
+	if currency == settingsdom.CostCurrencyRUB && (rubPerUSD == nil || *rubPerUSD <= 0) {
+		return nil, apierr.New(apierr.CodeBadRequest, "cost_rub_per_usd is required before the display currency can be RUB")
+	}
+
+	return s.repo.WithLock(ctx, func(ws *settingsdom.WorkspaceSettings) (*settingsdom.WorkspaceSettings, error) {
+		ws.CostCurrency = currency
+		ws.CostUSDFactor = usdFactor
+		ws.CostRubPerUSD = rubPerUSD
 		ws.UpdatedAt = time.Now().UTC()
 		ws.UpdatedBy = &updatedBy
 		return ws, nil

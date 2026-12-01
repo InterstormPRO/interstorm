@@ -32,6 +32,7 @@
 				"serviceAccountRoles": "서비스 계정 역할",
 				"branding": "브랜딩 설정",
 				"loginSecurity": "로그인 보안 설정",
+				"costDisplay": "비용 표시",
 				"ssoProvider": "SSO 제공자",
 				"user": "사용자",
 				"userSecurity": "사용자 보안 설정",

@@ -42,4 +42,13 @@ type Service interface {
 	// or ErrInvalidColor is returned. A nil feedbackEnabled leaves the
 	// feedback setting unchanged.
 	UpdateSettings(ctx context.Context, brandName, light, dark *string, feedbackEnabled *bool, updatedBy uuid.UUID) (*WorkspaceSettings, error)
+
+	// UpdateCostDisplay sets the three cost-display modifiers together: the one
+	// currency every member sees, the dollar markup and the ruble purchase rate.
+	// Every rejected input comes back as an apierr BAD_REQUEST naming the field,
+	// so the admin form can show it verbatim: an unknown currency, a factor or
+	// rate outside its bounds, and RUB chosen while rubPerUSD is nil. A nil rate
+	// is legal alongside USD and clears the stored one — like every other PUT in
+	// this API, the request body is the whole new state of the section.
+	UpdateCostDisplay(ctx context.Context, currency CostCurrency, usdFactor float64, rubPerUSD *float64, updatedBy uuid.UUID) (*WorkspaceSettings, error)
 }

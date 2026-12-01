@@ -12,6 +12,12 @@ Feature: Workspace branding settings
   instance-wide state, so the scenarios below restore the original values
   afterwards. Logo and favicon uploads are not covered here.
 
+  The same page carries a "Cost" section, gated by its own permission
+  (settings.cost:write) rather than by settings:write: the one display currency
+  every member sees, the dollar coefficient and the rubles-per-dollar purchase
+  rate. Conversion happens on the server, so a member's dialog list reports only
+  the result and never the provider's dollar figure.
+
   @authenticated
   Rule: Access is gated by the settings:write permission
 
@@ -89,3 +95,56 @@ Feature: Workspace branding settings
       Then the page should display "Failed to save. Please try again."
       And no "Saved" confirmation should appear
       And the "Save changes" button should be enabled
+
+  @authenticated
+  Rule: Cost display modifiers
+
+    Background:
+      Given the user already has a stored authenticated session
+      And the workspace displays costs in dollars with coefficient 1 and no ruble rate
+      And the user has navigated to the Settings page "Cost" section
+
+    Scenario: The section shows the stored modifiers with nothing to save
+      Then the page should display the heading "Cost display"
+      And the "Dollars" button should be pressed
+      And the "Dollar coefficient" field should contain "1"
+      And the "Rubles per dollar" field should be empty
+      And the "Save changes" button should be disabled
+
+    Scenario: Rubles without a rate are refused by the form and by the API
+      When the user selects the "Rubles" currency
+      Then the page should display "Enter a rubles-per-dollar rate before choosing rubles."
+      And the "Save changes" button should be disabled
+      And a cost-display write of RUB with no rate should be refused with 400
+      And the stored display currency should still be "USD"
+
+    Scenario: An out-of-range coefficient is refused with its range
+      When the user types "50" into the "Dollar coefficient" field
+      Then the page should explain the coefficient has to be between 0.1 and 10
+      And the "Save changes" button should be disabled
+
+    Scenario: Saving a rate switches the display to rubles and survives a reload
+      Given the user has selected the "Rubles" currency
+      And the user has typed "90" into the "Rubles per dollar" field
+      And the preview line should show a converted amount
+      When the user clicks "Save changes"
+      Then a PUT request should be sent to "/api/v1/admin/settings/cost-display" with RUB, coefficient 1 and rate 90
+      And a "Cost display updated successfully" confirmation should appear
+      And the stored modifiers should read RUB, 1 and 90
+      When the user reloads the Settings page
+      Then the "Rubles" button should be pressed
+      And the "Rubles per dollar" field should contain "90"
+
+    Scenario: Saving reports who last changed the modifiers
+      Given the user has typed "1.2" into the "Dollar coefficient" field
+      When the user clicks "Save changes"
+      Then the section should name who updated it
+
+    Scenario: A member's dialog list carries rubles, never the raw dollars
+      Given the stored modifiers read RUB with rate 90
+      And a user exists whose global role grants only "projects:read"
+      When that user requests the workspace dialog list
+      Then no item should carry a "cost_usd" field
+      And any item with a displayed amount should report the "RUB" currency
+      When the administrator requests the same list
+      Then every priced item should carry both "cost_usd" and the converted amount at the saved rate

@@ -436,6 +436,18 @@ func New(deps Deps) http.Handler {
 					r.With(write).Delete("/settings/favicon/avatar", deps.Settings.DeleteFavicon)
 				}
 
+				// Cost-display modifiers (currency, dollar markup, ₽ per $). A
+				// separate privilege from settings:write — the purchase rate is a
+				// company number, and ADMIN keeps branding rights without it.
+				// Read is gated too: the response carries the rate. The lists
+				// themselves need no endpoint here, the conversion happens in
+				// their DTOs.
+				if deps.Settings != nil {
+					cost := require.Global(iam.ActionSettingsCostWrite)
+					r.With(cost).Get("/settings/cost-display", deps.Settings.GetCostDisplay)
+					r.With(cost).Put("/settings/cost-display", deps.Settings.UpdateCostDisplay)
+				}
+
 				// Embedding provider for the RAG knowledge base (phase 4, 4.1).
 				// Read is gated like write: the row says how every KB document in
 				// the instance is vectorised, and the test endpoint reaches the

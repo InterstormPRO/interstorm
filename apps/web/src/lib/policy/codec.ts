@@ -31,6 +31,7 @@ const PLATFORM_ROOTS: Record<string, readonly string[]> = {
 	plugins: ["plugin", "plugin/*"],
 	settings: ["settings"],
 	"settings.blocks": ["settings"],
+	"settings.cost": ["settings"],
 	"settings.sso": ["sso"],
 	"settings.security": ["sso"],
 	"settings.llm": ["sso"],

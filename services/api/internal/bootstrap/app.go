@@ -795,7 +795,8 @@ func New(cfg *config.Config) (*App, error) {
 		WithGlobalPermissionReader(permissionStore).
 		WithAvatarService(attachmentService).
 		WithTaskChecker(attachmentsvc.NewTaskOwnerChecker(taskRepo)).
-		WithJevProjectService(projectService, encryptor)
+		WithJevProjectService(projectService, encryptor).
+		WithCostDisplay(settingsService, authorizer)
 	// Git integration: linked repositories, webhook ingest and credential
 	// minting. Provider plugins (capability git-provider) are called in-process
 	// through the runtime's internal route, never through the HTTP router.
@@ -832,7 +833,7 @@ func New(cfg *config.Config) (*App, error) {
 		WithAnnotationListScoper(authorizer).
 		WithAvatarService(attachmentService).
 		WithMemberRepo(projectRepo)
-	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer).WithAttachmentService(attachmentService).WithPreviewService(previewService).WithImageService(imageProviderService)
+	convHandler := handler.NewConversationHandler(agentService).WithMemberRepo(projectRepo).WithConversationListScoper(authorizer).WithAttachmentService(attachmentService).WithPreviewService(previewService).WithImageService(imageProviderService).WithCostDisplay(settingsService, authorizer)
 	automationHandler := handler.NewAutomationHandler(automationService).WithPluginRuntime(automationNodes).WithAutomationListScoper(authorizer)
 
 	// --- Handlers -----------------------------------------------------------
@@ -923,7 +924,7 @@ func New(cfg *config.Config) (*App, error) {
 		Automation:         automationHandler,
 		AutomationBlocks:   handler.NewAutomationBlockHandler(blockSettingsService),
 		Docauto:            handler.NewDocautoHandler(docautoService),
-		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService),
+		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithUserRepo(userRepo),
 		LLMCatalog:         handler.NewLLMCatalogHandler(llmCatalogService),
 		Embedding:          handler.NewEmbeddingHandler(embeddingService),
 		Rag:                ragHandler,

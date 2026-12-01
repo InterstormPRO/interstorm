@@ -32,6 +32,7 @@
 				"serviceAccountRoles": "Rôles du compte de service",
 				"branding": "Paramètres de marque",
 				"loginSecurity": "Paramètres de sécurité de connexion",
+				"costDisplay": "Affichage des coûts",
 				"ssoProvider": "Fournisseur SSO",
 				"user": "Utilisateur",
 				"userSecurity": "Paramètres de sécurité de l’utilisateur",

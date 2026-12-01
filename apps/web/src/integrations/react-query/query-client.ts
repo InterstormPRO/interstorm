@@ -85,6 +85,7 @@ export const SUCCESS_SUBJECTS = [
 	"serviceAccountRoles",
 	"branding",
 	"loginSecurity",
+	"costDisplay",
 	"ssoProvider",
 	"user",
 	"userSecurity",

@@ -99,6 +99,13 @@ const (
 	// goes — so it stays under the plain "settings" platform root and only
 	// SUPER_ADMIN holds it by default.
 	ActionSettingsBlocksWrite Action = "settings.blocks:write"
+	// ActionSettingsCostWrite decides what every member sees as their spend:
+	// the display currency and the two modifiers (dollar markup, ruble purchase
+	// rate). Like the block registry it is not root-equivalent — it reveals and
+	// reshapes a number, it never opens a door — so it stays under the plain
+	// "settings" platform root and only SUPER_ADMIN holds it by default. It also
+	// gates reading the raw cost_usd back out of the conversation payloads.
+	ActionSettingsCostWrite Action = "settings.cost:write"
 
 	ActionPluginsRead  Action = "plugins:read"
 	ActionPluginsWrite Action = "plugins:write"
@@ -144,7 +151,7 @@ func BuiltinActions() []Action {
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,
-		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionSettingsBlocksWrite, ActionPluginsRead, ActionPluginsWrite,
+		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionSettingsBlocksWrite, ActionSettingsCostWrite, ActionPluginsRead, ActionPluginsWrite,
 		ActionGitRead, ActionGitWrite, ActionGitApprove, ActionGitMerge, ActionGitConnectionsManage, ActionGitIdentitiesManage,
 	}
 }

@@ -583,7 +583,8 @@
 			"connections": "데이터베이스",
 			"meetings": "회의 공급자",
 			"image": "이미지 생성",
-			"blocks": "자동화 블록"
+			"blocks": "자동화 블록",
+			"cost": "비용"
 		},
 		"security": {
 			"roles": {
@@ -960,6 +961,28 @@
 				"invalid": "입력값을 확인하세요: 이름은 필수이며 붙여 넣은 토큰은 비울 수 없습니다.",
 				"accessRevoked": "Yandex가 이 자격 증명을 거부했습니다. 다시 로그인하거나 새 토큰을 붙여 넣으세요.",
 				"createAndSignIn": "만들고 로그인"
+			}
+		},
+		"cost": {
+			"title": "비용 표시",
+			"description": "구성원에게 표시할 통화 하나와 공급사의 달러 금액을 그것으로 바꾸는 값을 선택합니다. 구성원은 결과만 보고 원본 금액은 관리자만 봅니다.",
+			"currencyLabel": "표시 통화",
+			"usd": "달러",
+			"rub": "루블",
+			"factorLabel": "달러 계수",
+			"factorHint": "표시하기 전에 모든 달러 비용에 곱합니다. 1은 공급사 청구 그대로입니다. 범위는 0.1에서 10.",
+			"rateLabel": "달러당 루블",
+			"rateHint": "실제로 지불하는 1달러의 가격입니다. 루블 표시에 필요합니다. 범위는 0.01에서 100000.",
+			"preview": "{{usd}}이든 대화는 {{amount}}로 표시됩니다",
+			"updated": "{{name}}이(가) 업데이트 · {{date}}",
+			"updatedNoName": "{{date}}에 업데이트",
+			"errors": {
+				"factorRange": "달러 계수는 {{min}}에서 {{max}} 사이여야 합니다.",
+				"rateRange": "달러당 루블은 {{min}}에서 {{max}} 사이여야 합니다.",
+				"rateRequired": "루블을 선택하기 전에 달러당 루블을 입력하세요.",
+				"rejected": "서버가 이 값을 거부했습니다. 범위를 확인하세요.",
+				"loadFailed": "비용 설정을 불러올 수 없습니다.",
+				"saveFailed": "비용 설정을 저장할 수 없습니다."
 			}
 		}
 	},

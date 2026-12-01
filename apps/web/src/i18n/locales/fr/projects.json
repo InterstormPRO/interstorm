@@ -1762,6 +1762,7 @@
 				"templateChoose": "Choisir un fichier",
 				"templateReplace": "Remplacer le modèle",
 				"templateCurrent": "Modèle téléversé",
+				"markTemplate": "Marquer le modèle",
 				"templateHint": "Un fichier docx ou xlsx avec des espaces réservés à la place des valeurs.",
 				"jsonTemplateLabel": "Gabarit JSON",
 				"jsonTemplateChoose": "Choisir un fichier JSON",
@@ -1769,7 +1770,7 @@
 				"jsonTemplateClear": "Retirer le gabarit JSON",
 				"jsonTemplateHint": "Le document importé devient le gabarit : l'ordre des clés, l'imbrication et les tableaux sont conservés, et la sortie les reprend.",
 				"jsonTemplateInvalid": "Ce fichier n'est pas un JSON valide.",
-				"placeholdersHint": "Le modèle doit contenir l'espace réservé {{token}} partout où une valeur doit apparaître (ou celui propre au champ). La publication signale les espaces réservés absents du modèle.",
+				"placeholdersHint": "Inutile de saisir les espaces réservés à la main : sélectionnez l'emplacement dans Studio et choisissez le champ ; les champs avec libellé ou masque sont marqués tout seuls.",
 				"jsonMarkupHint": "Marquez la structure dans Studio : chaque champ est lié à un chemin et les tableaux deviennent des groupes répétés. La publication refuse un champ sans chemin.",
 				"fieldsLabel": "Champs",
 				"fieldsHint": "La clé nomme la valeur dans le modèle et dans le JSON. Le libellé et l'indice aident le modèle quand il est nécessaire.",
@@ -1828,6 +1829,28 @@
 				"publish": "Publier"
 			},
 			"studio": {
+				"auto": {
+					"button": "Automatiquement",
+					"title": "Marquer automatiquement",
+					"loading": "Recherche des emplacements dans le modèle…",
+					"summary": "Trouvés : {{found}} sur {{total}}, déjà marqués : {{placed}}",
+					"apply": "Appliquer ({{picked}})",
+					"cancel": "Annuler",
+					"none": "Seules les correspondances non ambiguës sont retenues : un masque, un motif de recherche ou un libellé présent une seule fois dans le modèle.",
+					"unresolved": "Non trouvés :",
+					"repeat": "la ligne {{group}} deviendra répétée",
+					"empty": "Le modèle ne contient aucun texte auquel se fier.",
+					"allPlaced": "Tous les champs ont déjà une place dans le modèle.",
+					"error": "Marquage automatique impossible",
+					"reasons": {
+						"mask": "masque/recherche",
+						"blank": "blanc après le libellé",
+						"label": "libellé et valeur",
+						"column": "colonne de tableau",
+						"shape": "format de date",
+						"path": "nom JSON"
+					}
+				},
 				"title": "Balisage du modèle",
 				"open": "Baliser",
 				"back": "Retour aux formulaires",

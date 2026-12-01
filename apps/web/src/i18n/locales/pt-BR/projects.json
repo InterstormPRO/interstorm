@@ -1760,6 +1760,7 @@
 				"templateChoose": "Escolher arquivo",
 				"templateReplace": "Substituir modelo",
 				"templateCurrent": "Modelo carregado",
+				"markTemplate": "Marcar o modelo",
 				"templateHint": "Arquivo docx ou xlsx em que os valores são substituídos por marcadores.",
 				"jsonTemplateLabel": "Modelo JSON",
 				"jsonTemplateChoose": "Escolher um arquivo JSON",
@@ -1767,7 +1768,7 @@
 				"jsonTemplateClear": "Remover o modelo JSON",
 				"jsonTemplateHint": "O documento enviado vira o modelo: a ordem das chaves, o aninhamento e os arrays são mantidos, e a saída os repete.",
 				"jsonTemplateInvalid": "O arquivo não é um JSON válido.",
-				"placeholdersHint": "No modelo, cada valor deve estar no lugar de um marcador {{token}} (ou próprio, se definido no campo). Ao publicar será possível ver quais marcadores faltam no modelo.",
+				"placeholdersHint": "Não precisa digitar os marcadores à mão: selecione o lugar no Studio e escolha o campo; campos com rótulo ou máscara são marcados sozinhos.",
 				"jsonMarkupHint": "Marque a estrutura no Studio: cada campo é vinculado a um caminho e os arrays viram grupos de repetição. A publicação recusa um campo sem caminho.",
 				"fieldsLabel": "Campos",
 				"fieldsHint": "A chave é o nome do valor no modelo e no JSON. O rótulo e a dica ajudam o modelo quando sem eles não dá para resolver.",
@@ -1826,6 +1827,28 @@
 				"publish": "Publicar"
 			},
 			"studio": {
+				"auto": {
+					"button": "Automaticamente",
+					"title": "Marcar automaticamente",
+					"loading": "Procurando lugares no modelo…",
+					"summary": "Encontrados {{found}} de {{total}}, já marcados: {{placed}}",
+					"apply": "Aplicar ({{picked}})",
+					"cancel": "Cancelar",
+					"none": "Só entram correspondências sem ambiguidade: máscara, padrão de busca ou um rótulo que aparece uma vez no modelo.",
+					"unresolved": "Não encontrados:",
+					"repeat": "a linha {{group}} passará a se repetir",
+					"empty": "O modelo não tem texto para comparar.",
+					"allPlaced": "Todos os campos já têm lugar no modelo.",
+					"error": "Falha ao marcar automaticamente",
+					"reasons": {
+						"mask": "máscara/busca",
+						"blank": "traço após o rótulo",
+						"label": "rótulo e valor",
+						"column": "coluna da tabela",
+						"shape": "formato de data",
+						"path": "nome JSON"
+					}
+				},
 				"title": "Marcação do modelo",
 				"open": "Marcar",
 				"back": "Voltar aos formulários",

@@ -1760,6 +1760,7 @@
 				"templateChoose": "Elegir archivo",
 				"templateReplace": "Sustituir la plantilla",
 				"templateCurrent": "Plantilla cargada",
+				"markTemplate": "Marcar la plantilla",
 				"templateHint": "Archivo docx o xlsx en el que los valores se sustituyen por marcadores.",
 				"jsonTemplateLabel": "Plantilla JSON",
 				"jsonTemplateChoose": "Elegir un archivo JSON",
@@ -1767,7 +1768,7 @@
 				"jsonTemplateClear": "Quitar la plantilla JSON",
 				"jsonTemplateHint": "El documento cargado se convierte en la plantilla: se conservan el orden de las claves, el anidamiento y los arrays, y la salida los repite.",
 				"jsonTemplateInvalid": "El archivo no es un JSON válido.",
-				"placeholdersHint": "En la plantilla, cada valor debe estar en el lugar de un marcador {{token}} (o uno propio si el campo lo define). Al publicar se verá qué marcadores faltan en la plantilla.",
+				"placeholdersHint": "No hace falta escribir los marcadores a mano: selecciona el lugar en Studio y elige el campo; los campos con etiqueta o máscara se marcan solos.",
 				"jsonMarkupHint": "Marca la estructura en Studio: cada campo se vincula a una ruta y los arrays se convierten en grupos de repetición. La publicación rechaza un campo sin ruta.",
 				"fieldsLabel": "Campos",
 				"fieldsHint": "La clave es el nombre del valor en la plantilla y en el JSON. La etiqueta y la pista ayudan al modelo cuando no hay otra opción.",
@@ -1826,6 +1827,28 @@
 				"publish": "Publicar"
 			},
 			"studio": {
+				"auto": {
+					"button": "Automáticamente",
+					"title": "Marcar automáticamente",
+					"loading": "Buscando lugares en la plantilla…",
+					"summary": "Encontrados {{found}} de {{total}}, ya marcados: {{placed}}",
+					"apply": "Aplicar ({{picked}})",
+					"cancel": "Cancelar",
+					"none": "Solo se usan coincidencias sin ambigüedad: una máscara, un patrón de búsqueda o una etiqueta que aparece una vez en la plantilla.",
+					"unresolved": "No encontrados:",
+					"repeat": "la fila {{group}} pasará a repetirse",
+					"empty": "La plantilla no tiene texto con el que comparar.",
+					"allPlaced": "Todos los campos ya tienen su lugar en la plantilla.",
+					"error": "No se pudo marcar automáticamente",
+					"reasons": {
+						"mask": "máscara/búsqueda",
+						"blank": "espacio tras la etiqueta",
+						"label": "etiqueta y valor",
+						"column": "columna de la tabla",
+						"shape": "formato de fecha",
+						"path": "nombre JSON"
+					}
+				},
 				"title": "Marcado de la plantilla",
 				"open": "Marcar",
 				"back": "Volver a los formularios",

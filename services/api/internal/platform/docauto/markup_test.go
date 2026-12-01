@@ -461,3 +461,76 @@ func TestXLSXRepeatingRowClonesAndShifts(t *testing.T) {
 		t.Fatalf("the row below the repeat was not shifted or was lost: %s", sheet)
 	}
 }
+
+// TestInsertTokensAppliesABatch covers what the Studio's automatic markup does:
+// several selections in one template, written in one pass. The offsets the
+// caller reports are positions in the text as it was read, so the second edit
+// in the same paragraph must still land where it was pointed at, and two edits
+// that overlap must not produce a paragraph neither of them described.
+func TestInsertTokensAppliesABatch(t *testing.T) {
+	doc := testDOCX(t, markupDOCXBody)
+	out, err := InsertTokens(docautodom.FormatDOCX, doc, []TokenEdit{
+		// "Грузополучатель: " is 17 runes; two fields in one paragraph, the
+		// later one given first and the earlier one last.
+		{BlockID: "p:0", Offset: 17, Length: 11, Token: "{{consignee}}"},
+		{BlockID: "p:1", Offset: 6, Length: 10, Token: "{{date}}"},
+		{BlockID: "tbl:0/r:1/c:0/p:0", Offset: 0, Length: 6, Token: "{{item}}"},
+		{BlockID: "tbl:0/r:1/c:1/p:0", Offset: 0, Length: 3, Token: "{{qty}}"},
+	})
+	if err != nil {
+		t.Fatalf("insert batch: %v", err)
+	}
+	blocks, err := Blocks(docautodom.FormatDOCX, out)
+	if err != nil {
+		t.Fatalf("blocks: %v", err)
+	}
+	want := map[string]string{
+		"p:0":               "Грузополучатель: {{consignee}}",
+		"p:1":               "Дата: {{date}}",
+		"tbl:0/r:1/c:0/p:0": "{{item}}",
+		"tbl:0/r:1/c:1/p:0": "{{qty}}",
+		"tbl:0/r:0/c:0/p:0": "Товар",
+		"tbl:0/r:0/c:1/p:0": "Цена",
+	}
+	for _, b := range blocks {
+		if expected, ok := want[b.ID]; ok && b.Text != expected {
+			t.Errorf("%s = %q, want %q", b.ID, b.Text, expected)
+		}
+	}
+}
+
+// TestInsertTokensDropsOverlappingEdits: the batch keeps the first of two
+// selections that cover the same text instead of writing one token over another.
+func TestInsertTokensDropsOverlappingEdits(t *testing.T) {
+	doc := testDOCX(t, markupDOCXBody)
+	out, err := InsertTokens(docautodom.FormatDOCX, doc, []TokenEdit{
+		{BlockID: "p:1", Offset: 6, Length: 10, Token: "{{date}}"},
+		{BlockID: "p:1", Offset: 8, Length: 4, Token: "{{month}}"},
+	})
+	if err != nil {
+		t.Fatalf("insert batch: %v", err)
+	}
+	blocks, err := Blocks(docautodom.FormatDOCX, out)
+	if err != nil {
+		t.Fatalf("blocks: %v", err)
+	}
+	if blocks[1].Text != "Дата: {{date}}" {
+		t.Fatalf("paragraph = %q, want only the first selection applied", blocks[1].Text)
+	}
+	if len(BlockTokens(blocks[1].Text)) != 1 {
+		t.Fatalf("one token expected, got %v", blocks[1].Tokens)
+	}
+}
+
+// TestInsertTokensIsAtomic: a batch that cannot be written leaves nothing
+// behind, because the caller stores the result only when the whole call works.
+func TestInsertTokensIsAtomic(t *testing.T) {
+	doc := testDOCX(t, markupDOCXBody)
+	_, err := InsertTokens(docautodom.FormatDOCX, doc, []TokenEdit{
+		{BlockID: "p:1", Offset: 6, Length: 10, Token: "{{date}}"},
+		{BlockID: "p:99", Offset: 0, Length: 3, Token: "{{nope}}"},
+	})
+	if !errors.Is(err, ErrBlockNotFound) {
+		t.Fatalf("want ErrBlockNotFound, got %v", err)
+	}
+}

@@ -92,6 +92,69 @@ type MarkupRepeatEdit struct {
 	BlockID string `json:"block_id"`
 }
 
+// Markup reasons name the rule that found a place for a field. They are stable
+// identifiers, not text: the editor turns them into a sentence the user can
+// check the guess against.
+const (
+	// MarkupReasonMask: the field's own mask or search pattern hit the text.
+	MarkupReasonMask = "mask"
+	// MarkupReasonBlank: a blank ("____", "00.00.0000") sits after the label.
+	MarkupReasonBlank = "blank"
+	// MarkupReasonLabel: the block reads "<метка>: значение".
+	MarkupReasonLabel = "label"
+	// MarkupReasonColumn: a table header cell is named like the field.
+	MarkupReasonColumn = "column"
+	// MarkupReasonShape: a date-shaped run, the only one in the template.
+	MarkupReasonShape = "shape"
+	// MarkupReasonPath: a leaf of the JSON template named like the field's key.
+	MarkupReasonPath = "path"
+)
+
+// MarkupSuggestion is one field the system found a place for in the template,
+// without a model and without a vision system: masks, search patterns and the
+// labels the form already carry, matched against the template's own text.
+//
+// Offset and Length count runes in MarkupBlock.Text, exactly like
+// MarkupTokenEdit, so an accepted suggestion is written by the same code a
+// hand-made selection uses and leaves nothing behind that a manual mark would
+// not have produced.
+type MarkupSuggestion struct {
+	FieldKey string `json:"field_key"`
+	BlockID  string `json:"block_id"`
+	Offset   int    `json:"offset"`
+	Length   int    `json:"length"`
+
+	// Snippet is the template text the suggestion points at: the user judges the
+	// guess by reading it, not by finding the block on the page.
+	Snippet string `json:"snippet,omitempty"`
+	Reason  string `json:"reason"`
+	// Confidence ranks the guesses, 90 being a mask hit and 55 a shape match.
+	// It is reported so the editor can show the unsure ones apart, never so it
+	// can apply them on its own.
+	Confidence int `json:"confidence"`
+
+	// Repeat is the group the field belongs to and RepeatRow the template row
+	// that has to become it: a positions table gets its tokens and its group in
+	// one accepted action instead of two.
+	Repeat    string `json:"repeat,omitempty"`
+	RepeatRow string `json:"repeat_row,omitempty"`
+
+	// Path is set instead of BlockID for a json form, which has no tokens: the
+	// suggestion then binds the field to a leaf of the JSON template.
+	Path string `json:"path,omitempty"`
+}
+
+// MarkupSuggestions is the preview the editor shows before anything is written.
+// The three lists together are the honest answer to "how much did you figure
+// out": a form with eleven fields reads as "placed 7, 2 already marked, 4 left".
+type MarkupSuggestions struct {
+	Suggestions []MarkupSuggestion `json:"suggestions"`
+	// Placed lists the fields whose placeholder is in the template already.
+	Placed []string `json:"placed"`
+	// Unresolved lists the fields nothing matched, in form order.
+	Unresolved []string `json:"unresolved"`
+}
+
 // MarkupPreview is a rendered template: the PDF the canvas shows plus the name
 // and type it is served under.
 type MarkupPreview struct {

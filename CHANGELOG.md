@@ -51,6 +51,30 @@ the released version with its date.
   Migration `000116_docauto_markup.sql` adds `source_file_id`, `json_template`,
   `coverage_threshold` (default 100) and `ocr_trace` to the form, and `path`,
   `anchor`, `repeat` to a field.
+- **The template marks itself up where it can.** Studio's **Automatically**
+  button (`POST …/forms/{formId}/markup/suggest`, read-only; `…/markup/suggest/apply`
+  writes the accepted ones under `workflows:write`) reads the field list against
+  the file and returns the places the document gives away: a mask or search
+  pattern that occurs exactly once, a label the template prints followed by a
+  separator and a blank (`Дата: 00.00.0000`) or a value (`ИНН: 7707001501`), a
+  table heading whose cell below is still free, and — for a date field with
+  nothing else to go on — a date shape that appears once in the whole document.
+  Ambiguity ends the guess instead of starting one: two identical places name
+  neither field, a label used twice is left to the person, and a field the file
+  never mentions is reported as unresolved rather than placed somewhere likely.
+  Matching runs on a compact view of the text (case-, space- and
+  punctuation-free, `ё`→`е`), so `Грузополучатель` finds `ГРУЗОПОЛУЧАТЕЛЬ:`,
+  while word boundaries are checked on the real text, so `Номер` does not find
+  `Номерной`. The result is a preview — matched snippet, the reason, the repeat
+  row it implies — with everything preselected: unchecking is the only editing,
+  accepted tokens go in as one atomic pass, and a field that already has a place
+  is left alone, so the button can be pressed twice. Nothing in the Studio can be
+  fired against a document map that is still on its way — reading it means
+  rendering the template — so the header actions wait for that read. Getting to
+  Studio is no longer a matter of knowing it exists: the form editor has a
+  **Mark template** action that saves the draft and opens the file, the forms
+  list links to it by name instead of a bare icon, and the placeholder hint stops
+  telling people to type `{{key}}` by hand.
 - **A JSON form's output repeats the structure it was given.** A JSON document can
   be uploaded as the form's template: keys, their order, nesting and arrays are
   kept, each field is bound to a path in a tree beside the field list (paths cross

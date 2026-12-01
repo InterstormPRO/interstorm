@@ -1760,6 +1760,7 @@
 				"templateChoose": "Choose a file",
 				"templateReplace": "Replace the template",
 				"templateCurrent": "Template uploaded",
+				"markTemplate": "Mark up the template",
 				"templateHint": "A docx or xlsx file with placeholders where the values go.",
 				"jsonTemplateLabel": "JSON template",
 				"jsonTemplateChoose": "Choose a JSON file",
@@ -1767,7 +1768,7 @@
 				"jsonTemplateClear": "Remove the JSON template",
 				"jsonTemplateHint": "The uploaded document becomes the template: key order, nesting and arrays are kept, and the output repeats them.",
 				"jsonTemplateInvalid": "That file is not valid JSON.",
-				"placeholdersHint": "The template must carry the placeholder {{token}} wherever a value belongs (or the field's own placeholder). Publishing reports any placeholder the template lacks.",
+				"placeholdersHint": "You don't have to type placeholders by hand: select the place in Studio and pick a field, and fields with a label or a mask get marked up on their own.",
 				"jsonMarkupHint": "Mark the structure up in Studio: every field is bound to a path, and arrays become repeat groups. Publishing refuses a field without a path.",
 				"fieldsLabel": "Fields",
 				"fieldsHint": "The key names the value in the template and in JSON. The label and hint help the model when it is needed at all.",
@@ -1826,6 +1827,28 @@
 				"publish": "Publish"
 			},
 			"studio": {
+				"auto": {
+					"button": "Automatically",
+					"title": "Mark up automatically",
+					"loading": "Looking for places in the template…",
+					"summary": "Found {{found}} of {{total}}, already marked: {{placed}}",
+					"apply": "Apply ({{picked}})",
+					"cancel": "Cancel",
+					"none": "Only unambiguous matches are used: a mask, a search pattern, or a label that appears once in the template.",
+					"unresolved": "Not found:",
+					"repeat": "row {{group}} becomes repeating",
+					"empty": "The template has no text to match against.",
+					"allPlaced": "Every field already has a place in the template.",
+					"error": "Automatic markup failed",
+					"reasons": {
+						"mask": "mask/search",
+						"blank": "blank after the label",
+						"label": "label and value",
+						"column": "table column",
+						"shape": "date format",
+						"path": "JSON name"
+					}
+				},
 				"title": "Template markup",
 				"open": "Mark up",
 				"back": "Back to the forms",

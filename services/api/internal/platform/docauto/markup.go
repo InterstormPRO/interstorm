@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"sort"
 	"strings"
 
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
@@ -197,6 +198,77 @@ func InsertToken(format docautodom.OutputFormat, data []byte, edit TokenEdit) ([
 	default:
 		return nil, fmt.Errorf("%w: %q has no template to mark up", docautodom.ErrInvalidInput, format)
 	}
+}
+
+// InsertTokens writes several placeholders in one pass over the template.
+//
+// The Studio's "mark whatever you can find" produces a batch, and a batch sent
+// through InsertToken one request at a time would both re-render the file per
+// field and shift every offset that follows the first insert inside a block.
+// Edits are therefore applied per block from the last selection to the first,
+// which keeps the offsets the editor reported valid, and an edit that overlaps
+// one already accepted in the same block is dropped instead of cutting the
+// text in half. Nothing is written when any edit fails, so a batch is atomic
+// from the caller's point of view: it either produced a new template or left
+// the form exactly as it was.
+func InsertTokens(format docautodom.OutputFormat, data []byte, edits []TokenEdit) ([]byte, error) {
+	if len(edits) == 0 {
+		return data, nil
+	}
+	out := data
+	for _, edit := range planTokenEdits(edits) {
+		next, err := InsertToken(format, out, edit)
+		if err != nil {
+			return nil, err
+		}
+		out = next
+	}
+	return out, nil
+}
+
+// planTokenEdits orders a batch for application and resolves conflicts. Which
+// edit wins an overlap is decided in the order the caller gave — that is the
+// form's own field order, or the order the editor listed the selections in —
+// and only the application order is reversed, so the offsets stay valid.
+func planTokenEdits(edits []TokenEdit) []TokenEdit {
+	byBlock := make(map[string][]TokenEdit)
+	var order []string
+	for _, edit := range edits {
+		if _, seen := byBlock[edit.BlockID]; !seen {
+			order = append(order, edit.BlockID)
+		}
+		byBlock[edit.BlockID] = append(byBlock[edit.BlockID], edit)
+	}
+	var plan []TokenEdit
+	for _, blockID := range order {
+		group := byBlock[blockID]
+		var taken [][2]int
+		accepted := make([]TokenEdit, 0, len(group))
+		for _, edit := range group {
+			start, length := edit.Offset, edit.Length
+			if start < 0 || length < 0 {
+				continue
+			}
+			end := start + length
+			overlap := false
+			for _, other := range taken {
+				// A zero-length insert is a point: two of them at the same
+				// position would write one token over the other.
+				if start < other[1] && other[0] < end || length == 0 && start == other[0] {
+					overlap = true
+					break
+				}
+			}
+			if overlap {
+				continue
+			}
+			taken = append(taken, [2]int{start, end})
+			accepted = append(accepted, edit)
+		}
+		sort.SliceStable(accepted, func(i, j int) bool { return accepted[i].Offset > accepted[j].Offset })
+		plan = append(plan, accepted...)
+	}
+	return plan
 }
 
 // RemoveToken deletes every occurrence of a token from the template text,

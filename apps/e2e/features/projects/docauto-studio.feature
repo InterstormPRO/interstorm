@@ -10,7 +10,10 @@ Feature: Docauto template Studio
   This feature covers both branches: an uploaded JSON structure is the tree in
   the middle pane and a click binds the active field to a path, while an
   uploaded Word file is the outline of its paragraphs and table cells and
-  marking a block writes the placeholder into the document.
+  marking a block writes the placeholder into the document.  It also covers the
+  automatic pass, which marks only the places the template names outright - a
+  label with a value after it, a blank, a table heading - and asks before it
+  writes anything.
 
   @authenticated
   Rule: Marking up a JSON template
@@ -72,6 +75,49 @@ Feature: Docauto template Studio
       Then the page should confirm that version 1 is published
       And the stored template should contain every field's placeholder
       And the stored template should mark the "items" row as repeating
+
+  @authenticated
+  Rule: The system marks up what the template names
+
+    Background:
+      Given the user already has a stored authenticated session
+      And a Word form exists whose fields are labelled with the words the
+      template itself prints
+
+    Scenario: One click fills in the unambiguous places
+      When the user opens the form's markup page
+      And the user clicks "Automatically"
+      Then the dialog should report "Found 3 of 4, already marked: 0"
+      And the field the template never mentions should be listed as not found
+      When the user clicks "Apply (3)"
+      Then the placed counter should read "3 of 4 placed"
+      And the stored template should hold those three placeholders
+      And the stored template should mark the "items" row as repeating
+
+    Scenario: A field already marked keeps its place
+      When the user clicks "Automatically" again
+      Then the dialog should report "Found 0 of 4, already marked: 3"
+      And the "Apply" button should be disabled
+
+  @authenticated
+  Rule: The Studio is reachable from where the template is made
+
+    Background:
+      Given the user already has a stored authenticated session
+      And a Word form exists in the project's document forms
+
+    Scenario: The forms list names the page it opens
+      When the user opens the project's document forms settings
+      Then the form's row should offer a "Mark up" link
+      When the user clicks "Mark up"
+      Then the markup page for that form should open
+
+    Scenario: The editor enters the Studio without losing the draft
+      When the user opens the form's editor
+      Then the placeholder hint should point at the Studio rather than at typing
+      And the editor should offer a "Mark up the template" action
+      When the user clicks "Mark up the template"
+      Then the draft should be stored and the markup page for that form should open
 
   @authenticated
   Rule: Publishing is gated on the markup

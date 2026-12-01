@@ -196,14 +196,13 @@ export function DocautoFormsSettings({
 												<Link
 													to="/projects/$projectId/settings/forms/$formId"
 													params={{ projectId, formId: form.id }}
-													title={t("settings.docauto.studio.open")}
-													aria-label={t("settings.docauto.studio.open")}
 													className={buttonVariants({
-														variant: "ghost",
-														size: "icon-sm",
+														variant: "link",
+														size: "sm",
 													})}
 												>
 													<ScanLine className="size-3.5" />
+													{t("settings.docauto.studio.open")}
 												</Link>
 												{canWrite ? (
 													<Button

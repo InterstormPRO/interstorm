@@ -1760,6 +1760,7 @@
 				"templateChoose": "Chọn tệp",
 				"templateReplace": "Thay mẫu",
 				"templateCurrent": "Đã tải mẫu",
+				"markTemplate": "Đánh dấu mẫu",
 				"templateHint": "Tệp docx hoặc xlsx trong đó giá trị được thay bằng giữ chỗ.",
 				"jsonTemplateLabel": "Mẫu JSON",
 				"jsonTemplateChoose": "Chọn tệp JSON",
@@ -1767,7 +1768,7 @@
 				"jsonTemplateClear": "Xóa mẫu JSON",
 				"jsonTemplateHint": "Tài liệu tải lên trở thành mẫu: thứ tự khóa, lồng nhau và mảng được giữ nguyên, và đầu ra lặp lại chúng.",
 				"jsonTemplateInvalid": "Tệp không phải JSON hợp lệ.",
-				"placeholdersHint": "Trong mẫu, mỗi giá trị phải nằm ở vị trí giữ chỗ {{token}} (hoặc giữ chỗ riêng nếu trường đặt). Khi công bố sẽ thấy mẫu thiếu những giữ chỗ nào.",
+				"placeholdersHint": "Không cần tự nhập phần giữ chỗ: chọn vị trí trong Studio và chọn trường; những trường có nhãn hoặc mặt nạ được đánh dấu tự động.",
 				"jsonMarkupHint": "Đánh dấu cấu trúc trong Studio: mỗi trường gắn với một đường dẫn và mảng trở thành nhóm lặp. Khi xuất bản, trường không có đường dẫn sẽ bị từ chối.",
 				"fieldsLabel": "Trường",
 				"fieldsHint": "Khóa là tên giá trị trong mẫu và trong JSON. Nhãn và gợi ý giúp mô hình khi không còn cách nào khác.",
@@ -1826,6 +1827,28 @@
 				"publish": "Công bố"
 			},
 			"studio": {
+				"auto": {
+					"button": "Tự động",
+					"title": "Đánh dấu tự động",
+					"loading": "Đang tìm vị trí trong mẫu…",
+					"summary": "Đã tìm {{found}}/{{total}}, đã đánh dấu: {{placed}}",
+					"apply": "Áp dụng ({{picked}})",
+					"cancel": "Hủy",
+					"none": "Chỉ dùng các khớp không mơ hồ: mặt nạ, mẫu tìm kiếm hoặc nhãn xuất hiện đúng một lần trong mẫu.",
+					"unresolved": "Không tìm thấy:",
+					"repeat": "dòng {{group}} sẽ thành lặp lại",
+					"empty": "Trong mẫu không có văn bản để đối chiếu.",
+					"allPlaced": "Mọi trường đều đã có chỗ trong mẫu.",
+					"error": "Không đánh dấu tự động được",
+					"reasons": {
+						"mask": "mặt nạ/tìm kiếm",
+						"blank": "gạch sau nhãn",
+						"label": "nhãn và giá trị",
+						"column": "cột bảng",
+						"shape": "định dạng ngày",
+						"path": "tên JSON"
+					}
+				},
 				"title": "Đánh dấu mẫu",
 				"open": "Đánh dấu",
 				"back": "Về danh sách biểu mẫu",

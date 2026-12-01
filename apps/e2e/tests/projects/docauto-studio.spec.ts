@@ -11,6 +11,11 @@
 // left, and marking a block writes the placeholder into the OOXML. Both run the
 // whole route: create a form, mark it up, publish, and read the result back from
 // the API.
+//
+// The third case is the same Word form marked up by the system: it reads the
+// labels the template already prints and fills in only what is unambiguous.
+// The last case is the way in — the forms list and the editor's own action, both
+// of which land on the Studio rather than on a field list.
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -38,6 +43,15 @@ const TEMPLATE = {
 	contract: { number: "", date: "" },
 	items: [{ name: "", price: "" }],
 };
+
+/** The purchase order's fields, named the way the form's owner names them. */
+const DOCX_FIELDS = [
+	{ key: "contract_number", label: "Contract number", type: "text" },
+	{ key: "contract_date", label: "Contract date", type: "date" },
+	{ key: "item_name", label: "Item name", type: "text", repeat: "items" },
+	{ key: "item_qty", label: "Item quantity", type: "number", repeat: "items" },
+	{ key: "item_price", label: "Item price", type: "number", repeat: "items" },
+];
 
 interface CreatedForm {
 	id: string;
@@ -126,6 +140,7 @@ async function createDocxForm(
 	request: APIRequestContext,
 	projectId: string,
 	name: string,
+	fields: Array<Record<string, unknown>> = DOCX_FIELDS,
 ): Promise<CreatedForm> {
 	const resp = await request.post(
 		`${BASE_URL}/api/v1/projects/${projectId}/docauto/forms`,
@@ -135,28 +150,7 @@ async function createDocxForm(
 					name,
 					description: "",
 					output_format: "docx",
-					fields: [
-						{ key: "contract_number", label: "Contract number", type: "text" },
-						{ key: "contract_date", label: "Contract date", type: "date" },
-						{
-							key: "item_name",
-							label: "Item name",
-							type: "text",
-							repeat: "items",
-						},
-						{
-							key: "item_qty",
-							label: "Item quantity",
-							type: "number",
-							repeat: "items",
-						},
-						{
-							key: "item_price",
-							label: "Item price",
-							type: "number",
-							repeat: "items",
-						},
-					],
+					fields,
 					rules: [],
 				}),
 				template: {
@@ -399,5 +393,111 @@ test.describe("Docauto template Studio", () => {
 				(block) => block.repeat === "items",
 			),
 		).toBe(true);
+	});
+
+	test("marks up the places the template names itself", async ({
+		page,
+		request,
+	}) => {
+		test.setTimeout(180_000);
+		await signIn(request);
+		const projectId = await createProject(
+			request,
+			`${PROJECT_PREFIX}${RUN_ID}`,
+		);
+		// The labels are the words the file itself prints — "Номер: 000000",
+		// "Дата: 00.00.0000" and the table's "Позиция" heading. "Примечание" is
+		// nowhere in it, so the system must leave that one to the person.
+		const form = await createDocxForm(request, projectId, "E2E auto markup", [
+			{ key: "contract_number", label: "Номер", type: "text" },
+			{ key: "contract_date", label: "Дата", type: "date" },
+			{ key: "item_name", label: "Позиция", type: "text", repeat: "items" },
+			{ key: "note", label: "Примечание", type: "text" },
+		]);
+
+		await signInToStudio(page);
+		await page.goto(
+			`${BASE_URL}/projects/${projectId}/settings/forms/${form.id}`,
+		);
+		// The counter is shown twice — in the header and in the field panel.
+		await expect(page.getByText("0 of 4 placed").first()).toBeVisible();
+
+		await page.getByRole("button", { name: "Automatically" }).click();
+		const dialog = page.getByRole("dialog");
+		await expect(
+			dialog.getByText("Found 3 of 4, already marked: 0"),
+		).toBeVisible();
+		// The column rule points at the cell under the heading, and shows it.
+		await expect(dialog.getByText("Наименование товара")).toBeVisible();
+		await expect(dialog.getByText(/Not found:.*Примечание/)).toBeVisible();
+
+		await dialog.getByRole("button", { name: "Apply (3)" }).click();
+		// Applying re-reads the map, and reading it means rendering the template
+		// to PDF again — so this waits for the counter, not for the dialog to go.
+		await expect(page.getByText("3 of 4 placed").first()).toBeVisible({
+			timeout: 20_000,
+		});
+
+		// The placeholders are in the file, and only for the fields it named.
+		const markup = await request.get(
+			`${BASE_URL}/api/v1/projects/${projectId}/docauto/forms/${form.id}/markup`,
+		);
+		expect(markup.ok()).toBeTruthy();
+		const map = await markup.json();
+		const text = (map.data.blocks as Array<{ text: string }>)
+			.map((block) => block.text)
+			.join("\n");
+		expect(text).toContain("{{contract_number}}");
+		expect(text).toContain("{{contract_date}}");
+		expect(text).toContain("{{item_name}}");
+		expect(text).not.toContain("{{note}}");
+		expect(
+			(map.data.blocks as Array<{ repeat?: string }>).some(
+				(block) => block.repeat === "items",
+			),
+		).toBe(true);
+
+		// Asking twice adds nothing: a field with a place keeps it.
+		await page.getByRole("button", { name: "Automatically" }).click();
+		await expect(
+			dialog.getByText("Found 0 of 4, already marked: 3"),
+		).toBeVisible();
+		await expect(
+			dialog.getByRole("button", { name: /Apply \(\d+\)/ }),
+		).toBeDisabled();
+	});
+
+	test("both entry points hand over to the Studio", async ({
+		page,
+		request,
+	}) => {
+		test.setTimeout(180_000);
+		await signIn(request);
+		const projectId = await createProject(
+			request,
+			`${PROJECT_PREFIX}${RUN_ID}`,
+		);
+		const form = await createDocxForm(request, projectId, "E2E entry points");
+
+		await signInToStudio(page);
+		await page.goto(`${BASE_URL}/projects/${projectId}/settings#documents`);
+
+		// The forms list links to the Studio by name, so the page is findable.
+		const studio = new RegExp(`/settings/forms/${form.id}$`);
+		await page.getByRole("link", { name: "Mark up" }).click();
+		await expect(page).toHaveURL(studio);
+		await expect(page.getByText("Template markup").first()).toBeVisible();
+
+		// From the editor the way in saves first: a draft the user never stored
+		// still gets its template marked up, and the hint no longer asks for
+		// placeholders typed by hand.
+		await page.goto(`${BASE_URL}/projects/${projectId}/settings#documents`);
+		await page.getByRole("button", { name: "Open form" }).click();
+		const editor = page.getByRole("dialog");
+		await expect(
+			editor.getByText("You don't have to type placeholders by hand"),
+		).toBeVisible();
+		await editor.getByRole("button", { name: "Mark up the template" }).click();
+		await expect(page).toHaveURL(studio);
 	});
 });

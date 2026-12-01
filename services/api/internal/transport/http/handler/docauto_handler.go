@@ -332,6 +332,44 @@ func (h *DocautoHandler) ResetFormMarkup(w http.ResponseWriter, r *http.Request)
 	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
 }
 
+// SuggestFormMarkup handles POST .../forms/{formId}/markup/suggest.
+//
+// It reports the places the system can work out for itself from the template's
+// own text and the field definitions, and writes nothing: the editor shows the
+// list and only an apply commits it. It is read-permitted because it is a
+// computation over the form, so a viewer can see what the template would get.
+func (h *DocautoHandler) SuggestFormMarkup(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, ok := docautoFormIDs(w, r)
+	if !ok {
+		return
+	}
+	suggestions, err := h.svc.SuggestFormMarkup(r.Context(), projectID, formID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoMarkupSuggestionsFromEntity(suggestions))
+}
+
+// ApplyMarkupSuggestions handles POST .../forms/{formId}/markup/suggest/apply:
+// the guesses the user accepted become the template, in one stored artifact.
+func (h *DocautoHandler) ApplyMarkupSuggestions(w http.ResponseWriter, r *http.Request) {
+	projectID, formID, actorID, ok := docautoFormActor(w, r)
+	if !ok {
+		return
+	}
+	var req dto.DocautoApplySuggestionsRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	form, err := h.svc.ApplyMarkupSuggestions(r.Context(), projectID, formID, actorID, req.FieldKeys)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoFormFromEntity(form))
+}
+
 // --- documents -------------------------------------------------------------
 
 // GetDocument handles GET /projects/{projectId}/docauto/documents/{documentId}.

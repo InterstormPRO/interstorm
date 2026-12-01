@@ -1760,6 +1760,7 @@
 				"templateChoose": "选择文件",
 				"templateReplace": "替换模板",
 				"templateCurrent": "模板已上传",
+				"markTemplate": "标记模板",
 				"templateHint": "用占位符代替值的 docx 或 xlsx 文件。",
 				"jsonTemplateLabel": "JSON 模板",
 				"jsonTemplateChoose": "选择 JSON 文件",
@@ -1767,7 +1768,7 @@
 				"jsonTemplateClear": "移除 JSON 模板",
 				"jsonTemplateHint": "上传的文档将成为模板：保留键顺序、嵌套和数组，输出会照此重复。",
 				"jsonTemplateInvalid": "该文件不是有效的 JSON。",
-				"placeholdersHint": "模板中每个值都应位于占位符 {{token}} 处（如果字段单独设置则用自己的占位符）。发布时会显示模板缺少哪些占位符。",
+				"placeholdersHint": "不必手动输入占位符：在 Studio 中选中位置并选择字段，带有标签或掩码的字段会被自动标记。",
 				"jsonMarkupHint": "在 Studio 中标记结构：每个字段绑定到一个路径，数组成为重复组。发布时会拒绝没有路径的字段。",
 				"fieldsLabel": "字段",
 				"fieldsHint": "键是值在模板和 JSON 中的名称。标签和提示用于在无法避免时帮助模型。",
@@ -1826,6 +1827,28 @@
 				"publish": "发布"
 			},
 			"studio": {
+				"auto": {
+					"button": "自动",
+					"title": "自动标记",
+					"loading": "正在模板中查找位置…",
+					"summary": "找到 {{found}}/{{total}}，已标记：{{placed}}",
+					"apply": "应用（{{picked}}）",
+					"cancel": "取消",
+					"none": "只采用无歧义的匹配：掩码、搜索模式，或在模板中仅出现一次的标签。",
+					"unresolved": "未找到：",
+					"repeat": "行 {{group}} 将变为重复行",
+					"empty": "模板中没有可供匹配的文本。",
+					"allPlaced": "所有字段都已在模板中占好位置。",
+					"error": "自动标记失败",
+					"reasons": {
+						"mask": "掩码/搜索",
+						"blank": "标签后的下划线",
+						"label": "标签与值",
+						"column": "表格列",
+						"shape": "日期格式",
+						"path": "JSON 名称"
+					}
+				},
 				"title": "模板标注",
 				"open": "标注",
 				"back": "返回表单列表",

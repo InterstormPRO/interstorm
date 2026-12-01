@@ -233,7 +233,9 @@ func (s *Service) UnmarkFormRepeat(ctx context.Context, projectID, formID, actor
 }
 
 // BindFormFieldPath implements docautodom.Service: a json form has no tokens,
-// so a field is marked by pointing it at a path of the JSON template.
+// so a field is marked by pointing it at a path of the JSON template. The
+// binding itself is the same one the auto-markup applies, so a suggested path
+// and a chosen path cannot mean different things.
 func (s *Service) BindFormFieldPath(ctx context.Context, projectID, formID, actorID uuid.UUID, binding docautodom.MarkupJSONBinding) (*docautodom.Form, error) {
 	form, err := s.repo.GetForm(ctx, projectID, formID)
 	if err != nil {
@@ -242,44 +244,8 @@ func (s *Service) BindFormFieldPath(ctx context.Context, projectID, formID, acto
 	if form.OutputFormat.NeedsTemplate() {
 		return nil, fmt.Errorf("%w: a %s form is marked up on its template, not by a JSON path", docautodom.ErrInvalidInput, form.OutputFormat)
 	}
-	path := strings.TrimSpace(binding.Path)
-	var field *docautodom.Field
-	for i := range form.Fields {
-		if form.Fields[i].Key == strings.TrimSpace(binding.FieldKey) {
-			field = &form.Fields[i]
-			break
-		}
-	}
-	if field == nil {
-		return nil, fmt.Errorf("%w: unknown field %q", docautodom.ErrInvalidInput, binding.FieldKey)
-	}
-	if path == "" {
-		field.Path = ""
-		field.Repeat = ""
-	} else {
-		if err := platformdocauto.ValidateJSONPath(path); err != nil {
-			return nil, fmt.Errorf("%w: %v", docautodom.ErrInvalidInput, err)
-		}
-		if len(form.JSONTemplate) > 0 {
-			probe := []docautodom.Field{{Key: field.Key, Path: path}}
-			missing, err := platformdocauto.MissingJSONPaths(form.JSONTemplate, probe)
-			if err != nil {
-				return nil, fmt.Errorf("%w: %v", docautodom.ErrInvalidInput, err)
-			}
-			if len(missing) > 0 {
-				return nil, fmt.Errorf("%w: the JSON template has no path %q", docautodom.ErrInvalidInput, path)
-			}
-		}
-		field.Path = path
-		// A path that crosses an array is a repeating block by itself: the filler
-		// expands the group and writes the field inside each element, so the path
-		// and the group are one decision, not two.
-		field.Repeat = ""
-		if group := platformdocauto.JSONGroupPath(path); group != "" {
-			name := jsonRepeatName(group)
-			field.Repeat = name
-			registerJSONRepeat(form, name, group)
-		}
+	if err := bindJSONFieldPath(form, binding.FieldKey, binding.Path); err != nil {
+		return nil, err
 	}
 	if err := s.repo.UpdateForm(ctx, form); err != nil {
 		return nil, err

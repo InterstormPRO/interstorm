@@ -427,6 +427,66 @@ export async function resetDocautoMarkup(
 	return data.data;
 }
 
+/** Which rule found the place. The UI translates these; they are wire values. */
+export type DocautoMarkupReason =
+	| "mask"
+	| "blank"
+	| "label"
+	| "column"
+	| "shape"
+	| "path";
+
+/** One field the system found a place for in the template. `offset` and
+ * `length` are rune positions in the block's text, exactly like a selection
+ * the user made by hand, so applying one is the ordinary mark. */
+export interface DocautoMarkupSuggestion {
+	field_key: string;
+	block_id?: string;
+	/** Set instead of block_id for a json form: the field is bound to a path. */
+	path?: string;
+	offset: number;
+	length: number;
+	/** The template text the guess points at — what makes it checkable. */
+	snippet?: string;
+	reason: DocautoMarkupReason;
+	confidence: number;
+	/** The group the field belongs to, and the row that has to become it. */
+	repeat?: string;
+	repeat_row?: string;
+}
+
+/** The preview of an automatic markup: found, already marked, left over. */
+export interface DocautoMarkupSuggestions {
+	suggestions: DocautoMarkupSuggestion[];
+	placed: string[];
+	unresolved: string[];
+}
+
+/** Asks the server what it can work out by itself. Writes nothing. */
+export async function suggestDocautoMarkup(
+	projectId: string,
+	formId: string,
+): Promise<DocautoMarkupSuggestions> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<DocautoMarkupSuggestions>
+	>(`/projects/${projectId}/docauto/forms/${formId}/markup/suggest`, {});
+	return data.data;
+}
+
+/** Writes the accepted guesses into the template in one pass. An empty list
+ * accepts everything the server still finds. */
+export async function applyDocautoMarkupSuggestions(
+	projectId: string,
+	formId: string,
+	fieldKeys: string[],
+): Promise<DocautoForm> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<DocautoForm>>(
+		`/projects/${projectId}/docauto/forms/${formId}/markup/suggest/apply`,
+		{ field_keys: fieldKeys },
+	);
+	return data.data;
+}
+
 // ── Superadmin automation block registry ─────────────────────────────────────
 
 /** One built-in block and whether the builder still offers it. A block with

@@ -267,6 +267,69 @@ func (r DocautoMarkRepeatRequest) ToEdit() docautodom.MarkupRepeatEdit {
 	return docautodom.MarkupRepeatEdit{Group: r.Group, BlockID: r.BlockID}
 }
 
+// DocautoMarkupSuggestionResponse is one place in the template the system
+// worked out for a field. Reason and Confidence say which rule fired and how
+// much the user should trust it before applying; Snippet is the template text
+// the guess points at, which is what makes the guess checkable.
+type DocautoMarkupSuggestionResponse struct {
+	FieldKey   string `json:"field_key"`
+	BlockID    string `json:"block_id,omitempty"`
+	Path       string `json:"path,omitempty"`
+	Offset     int    `json:"offset"`
+	Length     int    `json:"length"`
+	Snippet    string `json:"snippet,omitempty"`
+	Reason     string `json:"reason"`
+	Confidence int    `json:"confidence"`
+	Repeat     string `json:"repeat,omitempty"`
+	RepeatRow  string `json:"repeat_row,omitempty"`
+}
+
+// DocautoMarkupSuggestionsResponse is the preview of an automatic markup:
+// what was found, what was already marked and what was left for a human or a
+// model. The three together are the honest "7 of 11" the editor shows.
+type DocautoMarkupSuggestionsResponse struct {
+	Suggestions []DocautoMarkupSuggestionResponse `json:"suggestions"`
+	Placed      []string                          `json:"placed"`
+	Unresolved  []string                          `json:"unresolved"`
+}
+
+// DocautoMarkupSuggestionsFromEntity projects the matcher's result. The lists
+// are never nil: the editor reads them as arrays.
+func DocautoMarkupSuggestionsFromEntity(s *docautodom.MarkupSuggestions) DocautoMarkupSuggestionsResponse {
+	out := DocautoMarkupSuggestionsResponse{
+		Suggestions: make([]DocautoMarkupSuggestionResponse, 0, len(s.Suggestions)),
+		Placed:      s.Placed,
+		Unresolved:  s.Unresolved,
+	}
+	if out.Placed == nil {
+		out.Placed = []string{}
+	}
+	if out.Unresolved == nil {
+		out.Unresolved = []string{}
+	}
+	for _, suggestion := range s.Suggestions {
+		out.Suggestions = append(out.Suggestions, DocautoMarkupSuggestionResponse{
+			FieldKey:   suggestion.FieldKey,
+			BlockID:    suggestion.BlockID,
+			Path:       suggestion.Path,
+			Offset:     suggestion.Offset,
+			Length:     suggestion.Length,
+			Snippet:    suggestion.Snippet,
+			Reason:     suggestion.Reason,
+			Confidence: suggestion.Confidence,
+			Repeat:     suggestion.Repeat,
+			RepeatRow:  suggestion.RepeatRow,
+		})
+	}
+	return out
+}
+
+// DocautoApplySuggestionsRequest names the guesses to write. An empty list
+// accepts every suggestion the server still produces.
+type DocautoApplySuggestionsRequest struct {
+	FieldKeys []string `json:"field_keys"`
+}
+
 // --- documents -------------------------------------------------------------
 
 // DocautoDocumentResponse is one processed scan: what was extracted, what is

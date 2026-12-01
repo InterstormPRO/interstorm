@@ -161,4 +161,11 @@ type Service interface {
 	// ResetFormMarkup restores the template from the original upload, dropping
 	// every token and repeat marker the editor wrote.
 	ResetFormMarkup(ctx context.Context, projectID, formID, actorID uuid.UUID) (*Form, error)
+	// SuggestFormMarkup reports the places the system can work out for itself
+	// from the template's own text and the field definitions: it is the preview
+	// the editor shows before anything is written, and it writes nothing.
+	SuggestFormMarkup(ctx context.Context, projectID, formID uuid.UUID) (*MarkupSuggestions, error)
+	// ApplyMarkupSuggestions writes the accepted suggestions in one pass over
+	// the template. fieldKeys selects them by field key; empty accepts all.
+	ApplyMarkupSuggestions(ctx context.Context, projectID, formID, actorID uuid.UUID, fieldKeys []string) (*Form, error)
 }

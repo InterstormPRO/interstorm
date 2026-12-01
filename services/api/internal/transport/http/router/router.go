@@ -958,6 +958,10 @@ func New(deps Deps) http.Handler {
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Delete("/forms/{formId}/markup/repeat", deps.Docauto.UnmarkFormRepeat)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/json", deps.Docauto.BindFormFieldPath)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/reset", deps.Docauto.ResetFormMarkup)
+						// Automatic markup: the guesses the template's own text
+						// supports, previewed first and written only on apply.
+						r.With(require.Project(iam.ActionWorkflowsRead)).Post("/forms/{formId}/markup/suggest", deps.Docauto.SuggestFormMarkup)
+						r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/forms/{formId}/markup/suggest/apply", deps.Docauto.ApplyMarkupSuggestions)
 
 						r.With(require.Project(iam.ActionWorkflowsRead)).Get("/documents/{documentId}", deps.Docauto.GetDocument)
 						r.With(require.Project(iam.ActionWorkflowsWrite)).Patch("/documents/{documentId}/values", deps.Docauto.UpdateDocument)

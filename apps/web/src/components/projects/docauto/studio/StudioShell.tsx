@@ -9,6 +9,7 @@ import {
 	RotateCcw,
 	Tag,
 	Upload,
+	WandSparkles,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,15 +18,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { isForbiddenError } from "@/lib/api-error";
 import {
+	applyDocautoMarkupSuggestions,
 	bindDocautoFieldPath,
 	type DocautoField,
 	type DocautoMarkupMap,
+	type DocautoMarkupSuggestions,
 	docautoFormQueryOptions,
 	docautoMarkupQueryOptions,
 	markDocautoField,
 	markDocautoRepeat,
 	publishDocautoForm,
 	resetDocautoMarkup,
+	suggestDocautoMarkup,
 	unmarkDocautoField,
 	unmarkDocautoRepeat,
 	updateDocautoForm,
@@ -39,6 +43,7 @@ import {
 	markupReducer,
 } from "@/lib/docauto-markup";
 import { notifyError } from "@/lib/notify";
+import { AutoMarkupDialog } from "./AutoMarkupDialog";
 import { FieldPanel } from "./FieldPanel";
 import { JsonTreeEditor } from "./JsonTreeEditor";
 import { StructureTree } from "./StructureTree";
@@ -85,6 +90,10 @@ export function StudioShell({
 	const [canvasFailed, setCanvasFailed] = useState<string | null>(null);
 	const [published, setPublished] = useState<number | null>(null);
 	const [missingTokens, setMissingTokens] = useState<string[]>([]);
+	const [autoOpen, setAutoOpen] = useState(false);
+	const [autoResult, setAutoResult] = useState<DocautoMarkupSuggestions | null>(
+		null,
+	);
 
 	const markup = markupQuery.data;
 	const form = formQuery.data;
@@ -188,14 +197,42 @@ export function StudioShell({
 			notifyError(error, t("settings.docauto.studio.errors.publish")),
 	});
 
+	/** A read-only look at what the template gives away by itself. */
+	const suggest = useMutation({
+		mutationFn: () => suggestDocautoMarkup(projectId, formId),
+		onSuccess: (result) => setAutoResult(result),
+		onError: (error) => {
+			setAutoOpen(false);
+			notifyError(error, t("settings.docauto.studio.auto.error"));
+		},
+	});
+
+	const applyAuto = useMutation({
+		mutationFn: (fieldKeys: string[]) =>
+			applyDocautoMarkupSuggestions(projectId, formId, fieldKeys),
+		onSuccess: async () => {
+			setAutoOpen(false);
+			setAutoResult(null);
+			await refresh();
+		},
+		onError: (error) =>
+			notifyError(error, t("settings.docauto.studio.auto.error")),
+	});
+
 	const busy =
+		// Every write below re-reads the map when it finishes, and an invalidation
+		// that lands on an in-flight read is lost — so a read in flight counts as
+		// busy, and no action starts against a map that is on its way.
+		markupQuery.isFetching ||
 		mark.isPending ||
 		unmark.isPending ||
 		repeat.isPending ||
 		unrepeat.isPending ||
 		bind.isPending ||
 		saveFields.isPending ||
-		reset.isPending;
+		reset.isPending ||
+		suggest.isPending ||
+		applyAuto.isPending;
 
 	const fields = form?.fields ?? [];
 	const blocks = markup?.blocks ?? [];
@@ -308,6 +345,19 @@ export function StudioShell({
 					</Button>
 					{canWrite ? (
 						<>
+							<Button
+								size="sm"
+								variant="outline"
+								disabled={busy}
+								onClick={() => {
+									setAutoResult(null);
+									setAutoOpen(true);
+									suggest.mutate();
+								}}
+							>
+								<WandSparkles className="size-3.5" />
+								{t("settings.docauto.studio.auto.button")}
+							</Button>
 							<Button
 								size="sm"
 								variant="outline"
@@ -488,6 +538,19 @@ export function StudioShell({
 					</div>
 				</div>
 			)}
+
+			<AutoMarkupDialog
+				open={autoOpen}
+				fields={fields}
+				result={autoResult}
+				loading={suggest.isPending}
+				applying={applyAuto.isPending}
+				onOpenChange={(next) => {
+					setAutoOpen(next);
+					if (!next) setAutoResult(null);
+				}}
+				onApply={(fieldKeys) => applyAuto.mutate(fieldKeys)}
+			/>
 		</div>
 	);
 }

@@ -1760,6 +1760,7 @@
 				"templateChoose": "ファイルを選択",
 				"templateReplace": "テンプレートを差し替え",
 				"templateCurrent": "テンプレートを読み込み済み",
+				"markTemplate": "テンプレートをマーク",
 				"templateHint": "値の代わりにプレースホルダーがある docx または xlsx ファイル。",
 				"jsonTemplateLabel": "JSON テンプレート",
 				"jsonTemplateChoose": "JSON ファイルを選択",
@@ -1767,7 +1768,7 @@
 				"jsonTemplateClear": "JSON テンプレートを削除",
 				"jsonTemplateHint": "アップロードした文書がテンプレートになります。キーの順序・入れ子・配列が保持され、出力もそれを繰り返します。",
 				"jsonTemplateInvalid": "このファイルは有効な JSON ではありません。",
-				"placeholdersHint": "テンプレートでは、各値の位置にプレースホルダー {{token}}（フィールドで個別に指定した場合はそれ）が必要です。公開時に、テンプレートに無いプレースホルダーが表示されます。",
+				"placeholdersHint": "プレースホルダーを手で入力する必要はありません。Studio で場所を選択してフィールドを選ぶと、ラベルやマスクのあるフィールドは自動的にマークされます。",
 				"jsonMarkupHint": "Studio で構造をマークアップします。各フィールドはパスに紐づき、配列は繰り返しグループになります。パスのないフィールドは公開時に拒否されます。",
 				"fieldsLabel": "フィールド",
 				"fieldsHint": "キーはテンプレートと JSON での値の名前です。ラベルとヒントは、やむを得ないときにモデルを助けます。",
@@ -1826,6 +1827,28 @@
 				"publish": "公開"
 			},
 			"studio": {
+				"auto": {
+					"button": "自動",
+					"title": "自動的にマーク",
+					"loading": "テンプレート内の場所を探しています…",
+					"summary": "{{total}} 件中 {{found}} 件発見、マーク済み: {{placed}}",
+					"apply": "適用 ({{picked}})",
+					"cancel": "キャンセル",
+					"none": "曖昧でない一致だけを使います：マスク、検索パターン、またはテンプレートに1回しか現れないラベル。",
+					"unresolved": "見つからなかったもの:",
+					"repeat": "行 {{group}} が繰り返し行になります",
+					"empty": "テンプレートに照合できるテキストがありません。",
+					"allPlaced": "すべてのフィールドはすでにテンプレート内の場所を持っています。",
+					"error": "自動マークに失敗しました",
+					"reasons": {
+						"mask": "マスク/検索",
+						"blank": "ラベル後の下線",
+						"label": "ラベルと値",
+						"column": "表の列",
+						"shape": "日付形式",
+						"path": "JSON 名"
+					}
+				},
 				"title": "テンプレートのマークアップ",
 				"open": "マークアップ",
 				"back": "フォーム一覧へ",

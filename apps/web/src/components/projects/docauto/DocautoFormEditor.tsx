@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { FileUp, Plus, ScanLine, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
 	Dialog,
@@ -135,6 +135,7 @@ export function DocautoFormEditor({
 }) {
 	const { t } = useTranslation("projects");
 	const queryClient = useQueryClient();
+	const navigate = useNavigate();
 
 	const [formId, setFormId] = useState<string | null>(form?.id ?? null);
 	const [name, setName] = useState(form?.name ?? "");
@@ -231,6 +232,17 @@ export function DocautoFormEditor({
 		} catch {
 			setError(t("settings.docauto.editor.publishError"));
 		}
+	}
+
+	/** Markup needs a stored form, so the way into the Studio saves first. */
+	async function handleMarkTemplate() {
+		const id = (await handleSave()) ?? formId;
+		if (!id) return;
+		onOpenChange(false);
+		await navigate({
+			to: "/projects/$projectId/settings/forms/$formId",
+			params: { projectId, formId: id },
+		});
 	}
 
 	function patchField(index: number, patch: Partial<FieldDraft>) {
@@ -445,9 +457,7 @@ export function DocautoFormEditor({
 
 					{needsTemplate ? (
 						<p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-							{t("settings.docauto.editor.placeholdersHint", {
-								token: "{{ключ}}",
-							})}
+							{t("settings.docauto.editor.placeholdersHint")}
 						</p>
 					) : (
 						<p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -812,16 +822,15 @@ export function DocautoFormEditor({
 							: t("settings.docauto.editor.createHint")}
 					</p>
 					<div className="flex items-center gap-2">
-						{formId ? (
-							<Link
-								to="/projects/$projectId/settings/forms/$formId"
-								params={{ projectId, formId }}
-								className={buttonVariants({ variant: "ghost", size: "sm" })}
-							>
-								<ScanLine className="size-3.5" />
-								{t("settings.docauto.studio.open")}
-							</Link>
-						) : null}
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={!canSubmit || isPending}
+							onClick={() => void handleMarkTemplate()}
+						>
+							<ScanLine className="size-3.5" />
+							{t("settings.docauto.editor.markTemplate")}
+						</Button>
 						<Button
 							variant="outline"
 							size="sm"

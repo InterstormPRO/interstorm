@@ -1760,6 +1760,7 @@
 				"templateChoose": "파일 선택",
 				"templateReplace": "템플릿 교체",
 				"templateCurrent": "템플릿 업로드됨",
+				"markTemplate": "템플릿 표시",
 				"templateHint": "값 대신 자리표시자가 있는 docx 또는 xlsx 파일입니다.",
 				"jsonTemplateLabel": "JSON 템플릿",
 				"jsonTemplateChoose": "JSON 파일 선택",
@@ -1767,7 +1768,7 @@
 				"jsonTemplateClear": "JSON 템플릿 제거",
 				"jsonTemplateHint": "업로드한 문서가 템플릿이 됩니다. 키 순서, 중첩, 배열이 유지되고 출력도 이를 따릅니다.",
 				"jsonTemplateInvalid": "이 파일은 올바른 JSON 이 아닙니다.",
-				"placeholdersHint": "템플릿에서 각 값의 위치에 자리표시자 {{token}}(필드에 별도 지정이 있으면 그것)이 있어야 합니다. 게시하면 템플릿에 없는 자리표시자가 표시됩니다.",
+				"placeholdersHint": "자리표시자를 직접 입력할 필요는 없습니다. Studio에서 위치를 선택하고 필드를 지정하면, 레이블이나 마스크가 있는 필드는 자동으로 표시됩니다.",
 				"jsonMarkupHint": "Studio 에서 구조를 표시하세요. 각 필드는 경로에 연결되고 배열은 반복 그룹이 됩니다. 경로가 없는 필드는 게시가 거부됩니다.",
 				"fieldsLabel": "필드",
 				"fieldsHint": "키는 템플릿과 JSON에서 값의 이름입니다. 라벨과 힌트는 꼭 필요할 때 모델을 돕습니다.",
@@ -1826,6 +1827,28 @@
 				"publish": "게시"
 			},
 			"studio": {
+				"auto": {
+					"button": "자동",
+					"title": "자동으로 표시",
+					"loading": "템플릿에서 위치를 찾는 중…",
+					"summary": "{{total}}개 중 {{found}}개 찾음, 이미 표시됨: {{placed}}",
+					"apply": "적용 ({{picked}})",
+					"cancel": "취소",
+					"none": "명확한 일치만 사용합니다: 마스크, 검색 패턴, 또는 템플릿에 한 번만 나타나는 레이블.",
+					"unresolved": "찾지 못함:",
+					"repeat": "{{group}} 행이 반복 행이 됩니다",
+					"empty": "템플릿에 비교할 텍스트가 없습니다.",
+					"allPlaced": "모든 필드가 이미 템플릿에 위치를 가지고 있습니다.",
+					"error": "자동 표시에 실패했습니다",
+					"reasons": {
+						"mask": "마스크/검색",
+						"blank": "레이블 뒤 빈칸",
+						"label": "레이블과 값",
+						"column": "표 열",
+						"shape": "날짜 형식",
+						"path": "JSON 이름"
+					}
+				},
 				"title": "템플릿 마크업",
 				"open": "마크업",
 				"back": "양식 목록으로",

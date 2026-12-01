@@ -93,6 +93,30 @@ the form editor and from the forms list — under the same `workflows:write` key
 - **Mask from a sample.** The field panel derives a mask from a value copied off
   the document (`А 111 АА 777` → `@ ### @@ ###`) and shows what the sample
   normalizes to before the mask is saved. There are no mask presets.
+- **The template can mark itself up.** `POST …/markup/suggest` reads the form
+  and the template and returns the places it is sure about, without writing
+  anything; `POST …/markup/suggest/apply` writes the accepted ones in a single
+  pass. The rules are deterministic — no model, no configuration: a field's mask
+  or search pattern that occurs exactly once (`Номер: (\d+)`), a label the file
+  prints followed by a separator and a blank (`Дата: 00.00.0000`) or a value
+  (`ИНН: 7707001501`), a table heading whose cell below is still free, and, for
+  a date field with nothing else to go on, a date shape that occurs once in the
+  whole document. Ambiguity ends the guess rather than starting one: two
+  identical places name neither, and a label used twice is left to the person.
+  Matches are made on a compact view of the text (case-, space- and
+  punctuation-free, `ё`→`е`), so `Грузополучатель` finds `ГРУЗОПОЛУЧАТЕЛЬ:`,
+  while the word-boundary check runs on the real text so it does not find
+  `Номер` inside `Номерной`.
+  Studio shows the result as a preview with the matched snippet and the reason
+  next to each field, everything preselected; unchecking is the only editing, and
+  applying is one write. A field that belongs to a repeat group brings its row
+  along — applying it marks the row as repeating too — and a JSON form gets
+  `path` suggestions instead of block offsets, matched by the field's key or
+  label against the template's leaves. Already-placed fields are reported as
+  placed, not offered again, so a second run adds nothing.
+  The header actions wait for the document map to finish loading: reading it
+  means rendering the template, and a write committed against a map that is
+  still on its way would be reported back stale.
 - **JSON forms.** The uploaded JSON is kept as an ordered structure and shown as
   a tree next to the field list: clicking a leaf binds the active field to that
   path. Paths may cross arrays (`items[].price`); an array path is a repeat
@@ -304,6 +328,8 @@ POST   /forms/:formId/markup/rebind       move an existing token to another bloc
 POST   /forms/:formId/markup/repeat       mark a table row (or a sheet row) as a repeat
 DELETE /forms/:formId/markup/repeat       ?group= — unmark it
 POST   /forms/:formId/markup/json         {field_key, path} — bind to a JSON template path
+POST   /forms/:formId/markup/suggest      what the template gives away by itself (read-only)
+POST   /forms/:formId/markup/suggest/apply {field_keys} — write the accepted guesses in one pass
 POST   /forms/:formId/markup/reset        restore the template from the original upload
 
 GET    /documents/:documentId               get a parsed document
@@ -320,7 +346,12 @@ form exists), the uploaded template (a docx/xlsx file or, for a JSON form, the
 JSON structure), the field rows with their masks and search patterns, and the
 validation rules. Saving keeps a draft; publishing creates the version and
 refuses a draft whose markup is incomplete, naming the fields that have no token
-or no path. The automation node panel lists published forms, links to that tab
+or no path. **Mark template** in that dialog saves the draft and opens Studio —
+a form has to be stored before its file can be marked up — and the forms list
+links to the same page by name rather than by icon. In Studio the
+**Automatically** button runs the suggestions over the template, lists them for
+confirmation and writes the accepted ones in one request; the rest is placed by
+hand. The automation node panel lists published forms, links to that tab
 when there are none, and carries the `strategy` switch for the parse block and
 the optional form for the check block ("any form" is the default there).
 Typical error codes: `DOCAUTO_NOT_PUBLISHED`, `DOCAUTO_TEMPLATE_MISSING`,

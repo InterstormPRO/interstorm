@@ -55,7 +55,7 @@ function PreviewBody({ file }: { file: PreviewableFile }) {
 	const { fileName, url } = file;
 	const isTextKind = kind === "markdown" || kind === "text" || kind === "json";
 	const [text, setText] = useState<string | null>(null);
-	const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+	const [ready, setReady] = useState(false);
 	const [failed, setFailed] = useState(false);
 
 	useEffect(() => {
@@ -80,33 +80,28 @@ function PreviewBody({ file }: { file: PreviewableFile }) {
 	}, [url, isTextKind]);
 
 	// An Office document is not something a browser renders, so the API hands
-	// back a PDF rendering of it. Fetching the bytes - rather than pointing the
-	// frame at the URL - is what turns a 415/503 into a sentence instead of an
-	// error document shown inside the frame.
+	// back a PDF rendering of it. The frame loads that URL itself; this request
+	// only asks whether it exists, which is what turns a 415/503 into a sentence
+	// instead of an error document shown inside the frame.
 	useEffect(() => {
 		if (kind !== "office") return;
 		let cancelled = false;
-		let objectUrl: string | null = null;
-		setPdfUrl(null);
+		setReady(false);
 		setFailed(false);
 		void fetch(attachmentPreviewPdfUrl({ url }), {
 			credentials: "same-origin",
 		})
 			.then((response) => {
+				// The bytes belong to the frame, not to this request.
+				response.body?.cancel().catch(() => {});
 				if (!response.ok) throw new Error(`HTTP ${response.status}`);
-				return response.blob();
-			})
-			.then((blob) => {
-				if (cancelled) return;
-				objectUrl = URL.createObjectURL(blob);
-				setPdfUrl(objectUrl);
+				if (!cancelled) setReady(true);
 			})
 			.catch(() => {
 				if (!cancelled) setFailed(true);
 			});
 		return () => {
 			cancelled = true;
-			if (objectUrl) URL.revokeObjectURL(objectUrl);
 		};
 	}, [url, kind]);
 
@@ -145,7 +140,7 @@ function PreviewBody({ file }: { file: PreviewableFile }) {
 				</p>
 			);
 		}
-		if (pdfUrl === null) {
+		if (!ready) {
 			return (
 				<span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
 					<Spinner aria-hidden="true" className="size-3.5" />
@@ -154,12 +149,13 @@ function PreviewBody({ file }: { file: PreviewableFile }) {
 			);
 		}
 		return (
-			// A blob: URL carries the app's origin, so the frame is sandboxed
-			// explicitly - the server's CSP header does not survive the download.
+			// The response carries its own CSP - `sandbox` keeps the PDF an opaque
+			// origin with scripting off - so the frame needs no `sandbox` attribute
+			// of its own. A blob: URL would have needed one, and a frame without a
+			// same-origin cannot load a blob the app created.
 			<iframe
 				title={fileName}
-				src={pdfUrl}
-				sandbox=""
+				src={attachmentPreviewPdfUrl({ url })}
 				className="h-[60dvh] w-full rounded-md border border-border/40 bg-white sm:h-[70vh]"
 			/>
 		);

@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { FilePreviewDialog } from "@/components/files/file-preview";
 
 // The dialog is the one place both conversation artifacts and task attachments
@@ -21,28 +21,16 @@ function renderDialog(file: Parameters<typeof FilePreviewDialog>[0]["file"]) {
 }
 
 describe("FilePreviewDialog", () => {
-	beforeEach(() => {
-		Object.defineProperty(URL, "createObjectURL", {
-			configurable: true,
-			writable: true,
-			value: vi.fn(() => "blob:preview-1"),
-		});
-		Object.defineProperty(URL, "revokeObjectURL", {
-			configurable: true,
-			writable: true,
-			value: vi.fn(),
-		});
-	});
-
 	afterEach(() => {
 		vi.unstubAllGlobals();
 	});
 
 	it("renders an Office document through the API's PDF conversion", async () => {
+		const cancel = vi.fn(async () => {});
 		const fetchMock = vi.fn(async () => ({
 			ok: true,
 			status: 200,
-			blob: async () => new Blob(["%PDF-1.7"], { type: "application/pdf" }),
+			body: { cancel },
 		}));
 		vi.stubGlobal("fetch", fetchMock);
 
@@ -50,9 +38,13 @@ describe("FilePreviewDialog", () => {
 
 		const frame = await screen.findByTitle(OFFICE.fileName);
 		expect(frame.tagName).toBe("IFRAME");
-		expect(frame).toHaveAttribute("src", "blob:preview-1");
-		// A blob: URL carries the app's origin, so the frame itself is locked.
-		expect(frame).toHaveAttribute("sandbox", "");
+		// The frame loads the rendered PDF itself - the request above only asked
+		// whether it exists, so it drops the body instead of holding two copies.
+		expect(frame).toHaveAttribute("src", `${CONTENT_URL}?preview=pdf`);
+		expect(cancel).toHaveBeenCalled();
+		// The API's own CSP puts the document in an opaque sandbox origin; asking
+		// the frame for one too would leave it unable to load the response.
+		expect(frame).not.toHaveAttribute("sandbox");
 		expect(fetchMock).toHaveBeenCalledWith(`${CONTENT_URL}?preview=pdf`, {
 			credentials: "same-origin",
 		});

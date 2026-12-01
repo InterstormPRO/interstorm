@@ -107,8 +107,17 @@
 		output stdout
 	}
 
+	# -- Framing --------------------------------------------------------------
+	#
+	# The in-app preview dialog embeds the API's content endpoint in an <iframe>,
+	# which a blanket DENY refuses even from our own origin. Same-origin only on
+	# /api/*, matching the CSP `frame-ancestors 'self'` the API sets itself.
+	@api_frame path /api/*
+	@deny_frame not path /api/*
+	header @api_frame X-Frame-Options "SAMEORIGIN"
+	header @deny_frame X-Frame-Options "DENY"
+
 	header {
-		X-Frame-Options "DENY"
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "strict-origin-when-cross-origin"
 		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"

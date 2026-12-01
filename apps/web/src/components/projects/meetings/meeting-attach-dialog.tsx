@@ -1,12 +1,7 @@
-import {
-	useInfiniteQuery,
-	useMutation,
-	useQueryClient,
-} from "@tanstack/react-query";
-import { FileText, Search } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { FileText } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -17,14 +12,8 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import { useTaskPickerSearch } from "@/hooks/use-task-picker-search";
-import {
-	type Task,
-	tasksPickerInfiniteQueryOptions,
-} from "@/lib/interaction-api";
 import {
 	attachProtocolToTask,
 	type Meeting,
@@ -32,10 +21,7 @@ import {
 	meetingQueryKeys,
 } from "@/lib/meeting-api";
 import { notifyError } from "@/lib/notify";
-
-function taskLabel(task: Task): string {
-	return `#${task.task_number} — ${task.title}`;
-}
+import { TaskPicker } from "./task-picker";
 
 export function MeetingAttachDialog({
 	projectId,
@@ -55,24 +41,9 @@ export function MeetingAttachDialog({
 	const { t } = useTranslation("meetings");
 	const queryClient = useQueryClient();
 	const [withAudio, setWithAudio] = useState(false);
-	const search = useTaskPickerSearch(projectId, open);
-	const tasksQuery = useInfiniteQuery({
-		...tasksPickerInfiniteQueryOptions(projectId),
-		enabled: open && !search.isSearching,
-	});
-	const tasks = search.isSearching
-		? search.results
-		: (tasksQuery.data?.pages.flatMap((page) => page.items) ?? []);
 	const attachedIds = new Set(
 		attachments.map((attachment) => attachment.task_id),
 	);
-	const pagination = search.isSearching
-		? search.pagination
-		: {
-				hasMore: !!tasksQuery.hasNextPage,
-				isLoadingMore: tasksQuery.isFetchingNextPage,
-				onLoadMore: () => void tasksQuery.fetchNextPage(),
-			};
 
 	const attachMutation = useMutation({
 		mutationFn: (taskId: string) =>
@@ -100,57 +71,36 @@ export function MeetingAttachDialog({
 					<DialogDescription>{t("attachments.description")}</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-3">
-					<div className="relative">
-						<Search className="pointer-events-none absolute top-2.5 left-3 size-4 text-muted-foreground" />
-						<Input
-							value={search.search}
-							onChange={(event) => search.setSearch(event.target.value)}
-							placeholder={t("attachments.searchTasks")}
-							className="pl-9"
-						/>
-					</div>
-					<div className="max-h-72 divide-y divide-border/50 overflow-y-auto rounded-lg border border-border/60">
-						{tasks.length === 0 ? (
-							<p className="p-6 text-center text-sm text-muted-foreground">
-								{t("attachments.noTasks")}
-							</p>
-						) : (
-							tasks.map((task) => {
-								const attached = attachedIds.has(task.id);
-								return (
-									<div key={task.id} className="flex items-center gap-3 p-3">
-										<div className="min-w-0 flex-1">
-											<p className="truncate text-sm font-medium">
-												{taskLabel(task)}
-											</p>
-											{attached && (
-												<p className="text-xs text-emerald-600 dark:text-emerald-400">
-													{t("attachments.alreadyAttached")}
-												</p>
-											)}
-										</div>
-										<Button
-											size="sm"
-											variant="outline"
-											disabled={attached || attachMutation.isPending}
-											onClick={() => attachMutation.mutate(task.id)}
-										>
-											{attachMutation.isPending &&
-											attachMutation.variables === task.id ? (
-												<Spinner className="size-3.5" />
-											) : null}
-											{t("attachments.attach")}
-										</Button>
-									</div>
-								);
-							})
-						)}
-						<LoadMoreSentinel
-							hasMore={pagination.hasMore}
-							isLoadingMore={pagination.isLoadingMore}
-							onLoadMore={pagination.onLoadMore}
-						/>
-					</div>
+					<TaskPicker
+						projectId={projectId}
+						active={open}
+						searchPlaceholder={t("attachments.searchTasks")}
+						emptyLabel={t("attachments.noTasks")}
+						noteFor={(task) =>
+							attachedIds.has(task.id) ? (
+								<p className="text-xs text-emerald-600 dark:text-emerald-400">
+									{t("attachments.alreadyAttached")}
+								</p>
+							) : null
+						}
+						actionFor={(task) => {
+							const attached = attachedIds.has(task.id);
+							return (
+								<Button
+									size="sm"
+									variant="outline"
+									disabled={attached || attachMutation.isPending}
+									onClick={() => attachMutation.mutate(task.id)}
+								>
+									{attachMutation.isPending &&
+									attachMutation.variables === task.id ? (
+										<Spinner className="size-3.5" />
+									) : null}
+									{t("attachments.attach")}
+								</Button>
+							);
+						}}
+					/>
 					<div className="flex items-start gap-2 rounded-lg bg-muted/30 p-3">
 						<Checkbox
 							id="attach-with-audio"

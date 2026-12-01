@@ -13,6 +13,9 @@ var (
 	ErrTaskCannotBeOwnParent     = errors.New("task: a task cannot be its own parent")
 	ErrTaskParentCycleDetected   = errors.New("task: setting this parent would create a cycle")
 	ErrTaskAssignmentModeInvalid = errors.New("task: assignment_mode must be \"manual\" or \"auto\"")
+	// ErrTaskDueTimeInvalid rejects a due_time that is not "HH:MM" or that
+	// arrives without a due_date to attach it to.
+	ErrTaskDueTimeInvalid = errors.New("task: due_time must be HH:MM and needs a due_date")
 
 	ErrTypeNotFound     = errors.New("task type: not found")
 	ErrTypeNameInvalid  = errors.New("task type: name is empty or invalid")

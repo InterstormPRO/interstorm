@@ -34,7 +34,8 @@
 		"description": "Description",
 		"descriptionPlaceholder": "Add context for the participants",
 		"scheduledAt": "Date and time",
-		"durationMinutes": "Duration (minutes)"
+		"durationMinutes": "Duration (minutes)",
+		"task": "Task"
 	},
 	"meetings": {
 		"create": {
@@ -44,8 +45,27 @@
 			"schedule": "Schedule for later",
 			"scheduleHint": "Turn off to create an instant meeting",
 			"submit": "Create",
-			"failed": "Could not create the meeting. Please try again."
+			"failed": "Could not create the meeting. Please try again.",
+			"changeTask": "Change",
+			"detachTask": "Unlink task",
+			"linkTask": "Link a task",
+			"searchTasks": "Search tasks",
+			"noTasks": "No matching tasks"
 		}
+	},
+	"taskPicker": {
+		"selected": "Selected"
+	},
+	"taskLink": {
+		"title": "Linked task",
+		"description": "Move this meeting to another task's time, or unlink it. The meeting starts at the task's due moment.",
+		"searchTasks": "Search tasks",
+		"noTasks": "No matching tasks",
+		"willStart": "The meeting starts at {{time}} — the due moment of {{task}}.",
+		"noDueDate": "{{task}} has no due date, so the meeting keeps its current start.",
+		"detach": "Unlink task",
+		"save": "Link task",
+		"failed": "Could not link the task. Please try again."
 	},
 	"status": {
 		"meeting": {
@@ -97,7 +117,14 @@
 		"cancel": "Cancel meeting",
 		"cancelConfirm": "Cancel this meeting? Participants will no longer be able to join.",
 		"delete": "Delete meeting",
-		"deleteConfirm": "Delete this meeting and its protocol? Attached task files will not be removed silently."
+		"deleteConfirm": "Delete this meeting and its protocol? Attached task files will not be removed silently.",
+		"task": "Task",
+		"noTask": "Not linked to a task",
+		"changeTask": "Change task",
+		"linkTask": "Link a task",
+		"alignToTask": "Align to task",
+		"alignHint": "Move the meeting's start to the task's due moment",
+		"alignFailed": "Could not move the meeting. Please try again."
 	},
 	"participants": {
 		"title": "Participants",

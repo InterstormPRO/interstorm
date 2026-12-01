@@ -2355,6 +2355,8 @@
 		},
 		"propertyField": {
 			"dateEditor": {
+				"dueTime": "Due time",
+				"clearTime": "Clear time",
 				"datePlaceholder": "Date",
 				"clearDate": "Clear date",
 				"startDate": "Start date",

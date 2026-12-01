@@ -2355,6 +2355,8 @@
 		},
 		"propertyField": {
 			"dateEditor": {
+				"dueTime": "마감 시간",
+				"clearTime": "시간 지우기",
 				"datePlaceholder": "날짜",
 				"clearDate": "날짜 지우기",
 				"startDate": "시작일",

@@ -29,6 +29,7 @@
 		"loadMore": "Tải thêm"
 	},
 	"fields": {
+		"task": "Công việc",
 		"title": "Tiêu đề",
 		"titlePlaceholder": "Cuộc họp này nói về điều gì?",
 		"description": "Mô tả",
@@ -38,6 +39,11 @@
 	},
 	"meetings": {
 		"create": {
+			"changeTask": "Thay đổi",
+			"detachTask": "Bỏ liên kết công việc",
+			"linkTask": "Liên kết công việc",
+			"searchTasks": "Tìm công việc",
+			"noTasks": "Không có công việc phù hợp",
 			"title": "Tạo cuộc họp",
 			"description": "Bắt đầu ngay hoặc lên lịch cho sau này.",
 			"fromTask": "Tạo cuộc họp từ nhiệm vụ “{{title}}”. Biên bản sẽ tự động được đính kèm với nhiệm vụ này.",
@@ -71,6 +77,13 @@
 		}
 	},
 	"detail": {
+		"task": "Công việc",
+		"noTask": "Chưa liên kết công việc",
+		"changeTask": "Đổi công việc",
+		"linkTask": "Liên kết công việc",
+		"alignToTask": "Căn theo công việc",
+		"alignHint": "Chuyển thời gian bắt đầu cuộc họp sang hạn của công việc",
+		"alignFailed": "Không thể chuyển cuộc họp. Vui lòng thử lại.",
 		"notFound": "Không tìm thấy cuộc họp",
 		"join": "Tham gia cuộc họp",
 		"edit": "Chỉnh sửa",
@@ -98,6 +111,20 @@
 		"cancelConfirm": "Hủy cuộc họp này? Người tham dự sẽ không thể tham gia nữa.",
 		"delete": "Xóa cuộc họp",
 		"deleteConfirm": "Xóa cuộc họp và biên bản? Tệp đã đính kèm với nhiệm vụ sẽ không bị xóa âm thầm."
+	},
+	"taskPicker": {
+		"selected": "Đã chọn"
+	},
+	"taskLink": {
+		"title": "Công việc được liên kết",
+		"description": "Chuyển cuộc họp sang thời gian của công việc khác hoặc bỏ liên kết. Cuộc họp bắt đầu vào hạn của công việc.",
+		"searchTasks": "Tìm công việc",
+		"noTasks": "Không có công việc phù hợp",
+		"willStart": "Cuộc họp sẽ bắt đầu lúc {{time}} — hạn của {{task}}.",
+		"noDueDate": "{{task}} không có hạn nên cuộc họp giữ nguyên thời gian bắt đầu.",
+		"detach": "Bỏ liên kết",
+		"save": "Liên kết",
+		"failed": "Không thể liên kết công việc. Vui lòng thử lại."
 	},
 	"participants": {
 		"title": "Người tham dự",

@@ -200,6 +200,17 @@ func (s *Service) Update(ctx context.Context, projectID, meetingID, actorID uuid
 		}
 		m.DurationMinutes = *in.DurationMinutes
 	}
+	if in.SourceTaskID != nil {
+		if *in.SourceTaskID != nil {
+			// Same project check as Create: a meeting may only hang off a task
+			// its own project can see.
+			task, err := s.tasks.FindTaskByID(ctx, **in.SourceTaskID)
+			if err != nil || task.ProjectID != projectID {
+				return nil, meetingdom.ErrSourceTaskInvalid
+			}
+		}
+		m.SourceTaskID = *in.SourceTaskID
+	}
 	if err := s.repo.Update(ctx, m); err != nil {
 		return nil, err
 	}

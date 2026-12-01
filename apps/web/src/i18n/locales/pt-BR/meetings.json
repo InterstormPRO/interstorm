@@ -29,6 +29,7 @@
 		"loadMore": "Carregar mais"
 	},
 	"fields": {
+		"task": "Tarefa",
 		"title": "Título",
 		"titlePlaceholder": "Sobre o que é esta reunião?",
 		"description": "Descrição",
@@ -38,6 +39,11 @@
 	},
 	"meetings": {
 		"create": {
+			"changeTask": "Alterar",
+			"detachTask": "Desvincular tarefa",
+			"linkTask": "Vincular uma tarefa",
+			"searchTasks": "Buscar tarefas",
+			"noTasks": "Nenhuma tarefa correspondente",
 			"title": "Criar reunião",
 			"description": "Inicie uma reunião imediata ou agende para depois.",
 			"fromTask": "Crie uma reunião a partir da tarefa “{{title}}”. A ata será anexada automaticamente a esta tarefa.",
@@ -71,6 +77,13 @@
 		}
 	},
 	"detail": {
+		"task": "Tarefa",
+		"noTask": "Sem tarefa vinculada",
+		"changeTask": "Alterar tarefa",
+		"linkTask": "Vincular uma tarefa",
+		"alignToTask": "Alinhar à tarefa",
+		"alignHint": "Mover o início da reunião para o prazo da tarefa",
+		"alignFailed": "Não foi possível mover a reunião. Tente novamente.",
 		"notFound": "Reunião não encontrada",
 		"join": "Entrar na reunião",
 		"edit": "Editar",
@@ -98,6 +111,20 @@
 		"cancelConfirm": "Cancelar esta reunião? Os participantes não poderão mais entrar.",
 		"delete": "Excluir reunião",
 		"deleteConfirm": "Excluir esta reunião e sua ata? Os arquivos anexados às tarefas não serão excluídos silenciosamente."
+	},
+	"taskPicker": {
+		"selected": "Selecionada"
+	},
+	"taskLink": {
+		"title": "Tarefa vinculada",
+		"description": "Mova esta reunião para o horário de outra tarefa ou desvincule. A reunião começa no prazo da tarefa.",
+		"searchTasks": "Buscar tarefas",
+		"noTasks": "Nenhuma tarefa correspondente",
+		"willStart": "A reunião começa em {{time}} — o prazo de {{task}}.",
+		"noDueDate": "{{task}} não tem prazo, então a reunião mantém o horário atual.",
+		"detach": "Desvincular tarefa",
+		"save": "Vincular tarefa",
+		"failed": "Não foi possível vincular a tarefa. Tente novamente."
 	},
 	"participants": {
 		"title": "Participantes",

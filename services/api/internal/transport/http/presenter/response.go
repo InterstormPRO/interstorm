@@ -367,6 +367,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeTaskParentCycleDetected
 	case errors.Is(err, taskdom.ErrTaskAssignmentModeInvalid):
 		return http.StatusBadRequest, apierr.CodeTaskAssignmentModeInvalid
+	case errors.Is(err, taskdom.ErrTaskDueTimeInvalid):
+		return http.StatusBadRequest, apierr.CodeTaskDueTimeInvalid
 	case errors.Is(err, taskdom.ErrTypeNotFound):
 		return http.StatusNotFound, apierr.CodeTaskTypeNotFound
 	case errors.Is(err, taskdom.ErrTypeNameInvalid):

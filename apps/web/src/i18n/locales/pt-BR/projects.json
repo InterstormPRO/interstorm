@@ -2355,6 +2355,8 @@
 		},
 		"propertyField": {
 			"dateEditor": {
+				"dueTime": "Hora do prazo",
+				"clearTime": "Limpar hora",
 				"datePlaceholder": "Data",
 				"clearDate": "Limpar data",
 				"startDate": "Data de início",

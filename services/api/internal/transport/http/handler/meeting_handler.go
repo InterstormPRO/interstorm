@@ -209,6 +209,7 @@ func (h *MeetingHandler) Update(w http.ResponseWriter, r *http.Request) {
 		Description:     req.Description.Value,
 		ScheduledAt:     req.ScheduledAt.Value,
 		DurationMinutes: req.DurationMinutes,
+		SourceTaskID:    req.SourceTaskID.Ptr(),
 	})
 	if err != nil {
 		presenter.Error(w, r, err)

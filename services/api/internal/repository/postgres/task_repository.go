@@ -62,6 +62,7 @@ type taskRecord struct {
 	CustomFields   []byte           `db:"custom_fields"`
 	StartDate      *time.Time       `db:"start_date"`
 	DueDate        *time.Time       `db:"due_date"`
+	DueTime        *string          `db:"due_time"`
 	Tags           []byte           `db:"tags"`
 	CreatedAt      time.Time        `db:"created_at"`
 	UpdatedAt      time.Time        `db:"updated_at"`
@@ -94,6 +95,7 @@ type taskWithPositionRow struct {
 	CustomFields   []byte           `db:"custom_fields"`
 	StartDate      *time.Time       `db:"start_date"`
 	DueDate        *time.Time       `db:"due_date"`
+	DueTime        *string          `db:"due_time"`
 	Tags           []byte           `db:"tags"`
 	CreatedAt      time.Time        `db:"created_at"`
 	UpdatedAt      time.Time        `db:"updated_at"`
@@ -120,6 +122,7 @@ func (r *taskWithPositionRow) asTaskRecord() taskRecord {
 		CustomFields:   r.CustomFields,
 		StartDate:      r.StartDate,
 		DueDate:        r.DueDate,
+		DueTime:        r.DueTime,
 		Tags:           r.Tags,
 		CreatedAt:      r.CreatedAt,
 		UpdatedAt:      r.UpdatedAt,
@@ -490,7 +493,7 @@ func (r *TaskRepository) FindDefaultTaskStatus(ctx context.Context, projectID uu
 
 const taskCols = `id, project_id, task_number, task_type_id, status_id, sprint_id, parent_task_id,
 	title, description, importance, story_points, reporter_id,
-	custom_fields, start_date, due_date, tags, created_at, updated_at, deleted_at, assignment_mode, version`
+	custom_fields, start_date, due_date, due_time, tags, created_at, updated_at, deleted_at, assignment_mode, version`
 
 // applyTaskFilter adds WHERE predicates for all TaskFilter fields.
 // b is the shared queryBuilder; the base "project_id = $1 AND deleted_at IS NULL" clause is already set.
@@ -1644,14 +1647,14 @@ func (r *TaskRepository) CreateTask(ctx context.Context, t *taskdom.Task) error 
 		_, err := tx.ExecContext(ctx, `
 			INSERT INTO tasks (id, project_id, task_number, task_type_id, status_id, sprint_id, parent_task_id,
 			  title, description, importance, story_points, reporter_id,
-			  custom_fields, start_date, due_date, tags, created_at, updated_at, assignment_mode)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+			  custom_fields, start_date, due_date, due_time, tags, created_at, updated_at, assignment_mode)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
 			t.ID.String(), t.ProjectID.String(), t.TaskNumber,
 			uuidPtrToStrPtr(t.TaskTypeID), uuidPtrToStrPtr(t.StatusID),
 			uuidPtrToStrPtr(t.SprintID), uuidPtrToStrPtr(t.ParentTaskID),
 			t.Title, t.Description, t.Importance, t.StoryPoints,
 			uuidPtrToStrPtr(t.ReporterID),
-			cf, t.StartDate, t.DueDate, tagsJSON, t.CreatedAt, t.UpdatedAt,
+			cf, t.StartDate, t.DueDate, t.DueTime, tagsJSON, t.CreatedAt, t.UpdatedAt,
 			assignmentModeOrDefault(t.AssignmentMode),
 		)
 		if err != nil {
@@ -1717,6 +1720,8 @@ func (r *TaskRepository) UpdateTaskFields(ctx context.Context, t *taskdom.Task, 
 			add("start_date", t.StartDate)
 		case taskdom.TaskFieldDueDate:
 			add("due_date", t.DueDate)
+		case taskdom.TaskFieldDueTime:
+			add("due_time", t.DueTime)
 		case taskdom.TaskFieldTags:
 			tags := t.Tags
 			if tags == nil {
@@ -1778,14 +1783,14 @@ func updateTaskTx(ctx context.Context, tx *sqlx.Tx, t *taskdom.Task) error {
 		  task_type_id=$1, status_id=$2, sprint_id=$3, parent_task_id=$4,
 		  title=$5, description=$6, importance=$7, story_points=$8,
 		  reporter_id=$9, custom_fields=$10,
-		  start_date=$11, due_date=$12, tags=$13, updated_at=$14, assignment_mode=$15
-		WHERE id=$16
+		  start_date=$11, due_date=$12, due_time=$13, tags=$14, updated_at=$15, assignment_mode=$16
+		WHERE id=$17
 		RETURNING version`,
 		uuidPtrToStrPtr(t.TaskTypeID), uuidPtrToStrPtr(t.StatusID),
 		uuidPtrToStrPtr(t.SprintID), uuidPtrToStrPtr(t.ParentTaskID),
 		t.Title, t.Description, t.Importance, t.StoryPoints,
 		uuidPtrToStrPtr(t.ReporterID),
-		cf, t.StartDate, t.DueDate, tagsJSON, t.UpdatedAt,
+		cf, t.StartDate, t.DueDate, t.DueTime, tagsJSON, t.UpdatedAt,
 		assignmentModeOrDefault(t.AssignmentMode), t.ID.String(),
 	).Scan(&t.Version)
 	if err != nil {
@@ -2126,6 +2131,7 @@ func toTaskEntity(r *taskRecord) (*taskdom.Task, error) {
 		CustomFields:   cf,
 		StartDate:      r.StartDate,
 		DueDate:        r.DueDate,
+		DueTime:        r.DueTime,
 		Tags:           tags,
 		CreatedAt:      r.CreatedAt,
 		UpdatedAt:      r.UpdatedAt,

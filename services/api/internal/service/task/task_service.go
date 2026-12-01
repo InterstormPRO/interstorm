@@ -467,6 +467,15 @@ func (s *Service) CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*
 		}
 	}
 
+	// A time of day needs the day it belongs to: ck_tasks_due_time_needs_date
+	// would otherwise reject the insert with a constraint error instead of a
+	// validation message.
+	if in.DueTime != nil {
+		if in.DueDate == nil || !taskdom.ValidDueTime(*in.DueTime) {
+			return nil, taskdom.ErrTaskDueTimeInvalid
+		}
+	}
+
 	taskTypeID := in.TaskTypeID
 	if taskTypeID == nil {
 		if dt, err := s.repo.FindDefaultTaskType(ctx, in.ProjectID); err != nil {
@@ -521,6 +530,7 @@ func (s *Service) CreateTask(ctx context.Context, in taskdom.CreateTaskInput) (*
 		CustomFields:   cf,
 		StartDate:      in.StartDate,
 		DueDate:        in.DueDate,
+		DueTime:        in.DueTime,
 		Tags:           tags,
 		CreatedAt:      now,
 		UpdatedAt:      now,
@@ -699,6 +709,21 @@ func (s *Service) applyTaskUpdate(ctx context.Context, t *taskdom.Task, in taskd
 	if in.DueDate != nil {
 		t.DueDate = *in.DueDate
 		fields = append(fields, taskdom.TaskFieldDueDate)
+		// The date carries the time: clearing it clears the time too, or
+		// ck_tasks_due_time_needs_date refuses the write.
+		if t.DueDate == nil && t.DueTime != nil {
+			t.DueTime = nil
+			fields = append(fields, taskdom.TaskFieldDueTime)
+		}
+	}
+	if in.DueTime != nil {
+		if *in.DueTime != nil {
+			if t.DueDate == nil || !taskdom.ValidDueTime(**in.DueTime) {
+				return nil, taskdom.ErrTaskDueTimeInvalid
+			}
+		}
+		t.DueTime = *in.DueTime
+		fields = append(fields, taskdom.TaskFieldDueTime)
 	}
 	if in.Tags != nil {
 		t.Tags = *in.Tags

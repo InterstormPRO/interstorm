@@ -2355,6 +2355,8 @@
 		},
 		"propertyField": {
 			"dateEditor": {
+				"dueTime": "Giờ hạn",
+				"clearTime": "Xóa giờ",
 				"datePlaceholder": "Ngày",
 				"clearDate": "Xóa ngày",
 				"startDate": "Ngày bắt đầu",

@@ -29,6 +29,7 @@
 		"loadMore": "Charger plus"
 	},
 	"fields": {
+		"task": "Tâche",
 		"title": "Titre",
 		"titlePlaceholder": "Quel est le sujet de cette réunion ?",
 		"description": "Description",
@@ -38,6 +39,11 @@
 	},
 	"meetings": {
 		"create": {
+			"changeTask": "Changer",
+			"detachTask": "Dissocier la tâche",
+			"linkTask": "Associer une tâche",
+			"searchTasks": "Rechercher des tâches",
+			"noTasks": "Aucune tâche correspondante",
 			"title": "Créer une réunion",
 			"description": "Démarrez immédiatement ou planifiez une réunion pour plus tard.",
 			"fromTask": "Créez une réunion depuis la tâche « {{title}} ». Le compte rendu sera automatiquement joint à cette tâche.",
@@ -71,6 +77,13 @@
 		}
 	},
 	"detail": {
+		"task": "Tâche",
+		"noTask": "Aucune tâche associée",
+		"changeTask": "Changer de tâche",
+		"linkTask": "Associer une tâche",
+		"alignToTask": "Aligner sur la tâche",
+		"alignHint": "Déplacer le début de la réunion à l'échéance de la tâche",
+		"alignFailed": "Impossible de déplacer la réunion. Réessayez.",
 		"notFound": "Réunion introuvable",
 		"join": "Rejoindre la réunion",
 		"edit": "Modifier",
@@ -98,6 +111,20 @@
 		"cancelConfirm": "Annuler cette réunion ? Les participants ne pourront plus la rejoindre.",
 		"delete": "Supprimer la réunion",
 		"deleteConfirm": "Supprimer cette réunion et son compte rendu ? Les fichiers joints aux tâches ne seront pas supprimés silencieusement."
+	},
+	"taskPicker": {
+		"selected": "Sélectionnée"
+	},
+	"taskLink": {
+		"title": "Tâche associée",
+		"description": "Déplacez cette réunion à l'heure d'une autre tâche, ou dissociez-la. La réunion commence à l'échéance de la tâche.",
+		"searchTasks": "Rechercher des tâches",
+		"noTasks": "Aucune tâche correspondante",
+		"willStart": "La réunion commence le {{time}} — l'échéance de {{task}}.",
+		"noDueDate": "{{task}} n'a pas d'échéance : la réunion garde son horaire actuel.",
+		"detach": "Dissocier la tâche",
+		"save": "Associer la tâche",
+		"failed": "Impossible d'associer la tâche. Réessayez."
 	},
 	"participants": {
 		"title": "Participants",

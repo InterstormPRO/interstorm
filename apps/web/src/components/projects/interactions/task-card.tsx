@@ -438,6 +438,9 @@ export function TaskCard({
 							{ month: "short", day: "numeric" },
 							{ dateOnly: true },
 						)}
+						{/* The due time is a wall-clock "HH:MM" the server stores
+						    alongside the date, so it is shown verbatim. */}
+						{task.due_time ? ` ${task.due_time}` : ""}
 					</span>
 				) : null;
 

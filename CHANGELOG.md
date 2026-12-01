@@ -366,6 +366,29 @@ the released version with its date.
   button. The prefab's own `ControlBar` is hidden by a single scoped rule in
   `index.css` — the grid, focus layout and pinning stay the prefab's. Recording
   is unchanged and still audio-only (`AudioOnly: true` egress).
+- **A task's deadline can name a time of day.** `tasks.due_time` (migration
+  `000118_task_due_time.sql`) keeps a zone-free `HH:MM` beside `due_date`: a
+  shape check refuses `9:00` and `24:00`, and `ck_tasks_due_time_needs_date`
+  refuses a time without the day it belongs to, so the planner's "the task is
+  due at 14:30" is as real as its date. The properties panel paints the time
+  under the due date, the card appends it, clearing the date clears the time,
+  and the change is logged as `due_time`. Every day-based query — cursors,
+  `due_date_after`/`due_date_before`, the Gantt span, `due_date_reached` — is
+  untouched: the date column still decides the day.
+- **A meeting and a task name the same moment.** A meeting can be planned from
+  a task: the create dialog starts at the task's due moment (`due_time`, or
+  09:00 when the task only has a day) and keeps `source_task_id`, which already
+  routes the protocol, the audio and the system comment back to that task. The
+  same dialog works the other way round — any task in the project is reachable
+  through one search picker, and the link can be dropped — and the meeting
+  detail grew a **Task** row with *change/link*, *unlink* and **Align to task**,
+  which moves the meeting's start onto the task's due moment on demand.
+  Copy-on-link, never a live sync: editing the task afterwards moves the meeting
+  only when asked. `PATCH /meetings/{id}` accepts `source_task_id` (absent =
+  unchanged, `null` = unlink, a value = relink after the same-project check, and
+  only while the meeting is still scheduled, so no protocol is ever left behind
+  on the previous task), and the task detail's **Related meetings** block now
+  prints when each meeting starts.
 
 ### Changed
 

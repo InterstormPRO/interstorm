@@ -1189,6 +1189,7 @@ func (h *TaskHandler) CreateTask(w http.ResponseWriter, r *http.Request) {
 		CustomFields:   req.CustomFields,
 		StartDate:      req.StartDate,
 		DueDate:        req.DueDate,
+		DueTime:        req.DueTime,
 		Tags:           req.Tags,
 		AssignmentMode: req.AssignmentMode,
 	})
@@ -1307,6 +1308,7 @@ func (h *TaskHandler) UpdateTask(w http.ResponseWriter, r *http.Request) {
 		CustomFields:   req.CustomFields,
 		StartDate:      req.StartDate.Ptr(),
 		DueDate:        req.DueDate.Ptr(),
+		DueTime:        req.DueTime.Ptr(),
 		Tags:           req.Tags,
 		AssignmentMode: req.AssignmentMode,
 	})
@@ -1499,6 +1501,14 @@ func (h *TaskHandler) taskChangedFields(ctx context.Context, old *taskdom.Task, 
 		}
 	}
 
+	if req.DueTime.Set {
+		oldVal := strPtrToStr(old.DueTime)
+		newVal := strPtrToStr(req.DueTime.Value)
+		if oldVal != newVal {
+			changes = append(changes, taskdom.FieldChange{Field: "due_time", Old: oldVal, New: newVal})
+		}
+	}
+
 	if req.Description.Set && string(req.Description.Value) != string(old.Description) {
 		changes = append(changes, taskdom.FieldChange{Field: "description", Old: old.Description, New: req.Description.Value})
 	}
@@ -1592,6 +1602,15 @@ func intPtrToStr(n *int) string {
 		return ""
 	}
 	return fmt.Sprintf("%d", *n)
+}
+
+// strPtrToStr dereferences a *string (empty string for nil), so a cleared
+// value and an absent one compare equal in the activity log.
+func strPtrToStr(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // DeleteTask handles DELETE /projects/:projectId/tasks/:taskId.

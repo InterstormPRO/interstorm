@@ -29,6 +29,7 @@
 		"loadMore": "さらに読み込む"
 	},
 	"fields": {
+		"task": "タスク",
 		"title": "タイトル",
 		"titlePlaceholder": "会議のテーマは何ですか？",
 		"description": "説明",
@@ -38,6 +39,11 @@
 	},
 	"meetings": {
 		"create": {
+			"changeTask": "変更",
+			"detachTask": "タスクのリンクを解除",
+			"linkTask": "タスクをリンク",
+			"searchTasks": "タスクを検索",
+			"noTasks": "一致するタスクはありません",
 			"title": "会議を作成",
 			"description": "すぐに会議を始めるか、後日の予定を作成します。",
 			"fromTask": "タスク「{{title}}」から会議を作成します。議事録はこのタスクに自動で添付されます。",
@@ -71,6 +77,13 @@
 		}
 	},
 	"detail": {
+		"task": "タスク",
+		"noTask": "タスクにリンクされていません",
+		"changeTask": "タスクを変更",
+		"linkTask": "タスクをリンク",
+		"alignToTask": "タスクに合わせる",
+		"alignHint": "会議の開始をタスクの期限に合わせる",
+		"alignFailed": "会議を移動できませんでした。もう一度お試しください。",
 		"notFound": "会議が見つかりません",
 		"join": "会議に参加",
 		"edit": "編集",
@@ -98,6 +111,20 @@
 		"cancelConfirm": "この会議をキャンセルしますか？参加者は参加できなくなります。",
 		"delete": "会議を削除",
 		"deleteConfirm": "この会議と議事録を削除しますか？添付済みのタスクファイルは通知なく削除されません。"
+	},
+	"taskPicker": {
+		"selected": "選択中"
+	},
+	"taskLink": {
+		"title": "リンクされたタスク",
+		"description": "この会議を別のタスクの時刻に移動するか、リンクを解除します。会議はタスクの期限に開始します。",
+		"searchTasks": "タスクを検索",
+		"noTasks": "一致するタスクはありません",
+		"willStart": "会議は {{time}} に開始します — {{task}} の期限です。",
+		"noDueDate": "{{task}} に期限がないため、会議の現在の開始時刻が維持されます。",
+		"detach": "リンクを解除",
+		"save": "リンク",
+		"failed": "タスクをリンクできませんでした。もう一度お試しください。"
 	},
 	"participants": {
 		"title": "参加者",

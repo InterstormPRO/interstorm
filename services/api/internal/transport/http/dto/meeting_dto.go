@@ -67,6 +67,9 @@ type UpdateMeetingRequest struct {
 	Description     OptionalString `json:"description"`
 	ScheduledAt     OptionalTime   `json:"scheduled_at"`
 	DurationMinutes *int           `json:"duration_minutes"`
+	// SourceTaskID relinks the meeting: absent leaves the link alone, null
+	// detaches it, a uuid attaches it.
+	SourceTaskID OptionalUUID `json:"source_task_id"`
 }
 
 type JoinMeetingRequest struct {

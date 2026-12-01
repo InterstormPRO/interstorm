@@ -75,7 +75,7 @@ export function TaskDetailModal({
 	canEdit = true,
 }: TaskDetailModalProps) {
 	const { t } = useTranslation("projects");
-	const { t: tMeetings } = useTranslation("meetings");
+	const { t: tMeetings, i18n: meetingsI18n } = useTranslation("meetings");
 	const qc = useQueryClient();
 	const navigate = useNavigate();
 	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
@@ -117,6 +117,16 @@ export function TaskDetailModal({
 	});
 	const relatedMeetings =
 		taskMeetings.data?.pages.flatMap((page) => page.items) ?? [];
+	// A meeting row shows when it starts, so a task's plan reads at a glance as
+	// "the work, then the meeting it leads to".
+	const meetingDateFormat = useMemo(
+		() =>
+			new Intl.DateTimeFormat(meetingsI18n.language, {
+				dateStyle: "medium",
+				timeStyle: "short",
+			}),
+		[meetingsI18n.language],
+	);
 
 	// Fetch subtasks
 	const {
@@ -508,6 +518,11 @@ export function TaskDetailModal({
 										>
 											<span className="min-w-0 flex-1 truncate text-sm font-medium">
 												{meeting.title}
+											</span>
+											<span className="text-xs text-muted-foreground tabular-nums">
+												{meetingDateFormat.format(
+													new Date(meeting.scheduled_at),
+												)}
 											</span>
 											<MeetingStatusBadge status={meeting.status} />
 											<TranscriptionStatusBadge

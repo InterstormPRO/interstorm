@@ -317,6 +317,84 @@ func TestCreateRejectsSourceTaskFromAnotherProject(t *testing.T) {
 	}
 }
 
+// A scheduled meeting can be moved to another task: only the link changes,
+// nothing else on the meeting is rewritten.
+func TestUpdateRelinksAMeetingToAnotherTask(t *testing.T) {
+	projectID := uuid.New()
+	oldTaskID, newTaskID := uuid.New(), uuid.New()
+	repo := &meetingRepoStub{meeting: &meetingdom.Meeting{
+		ID: uuid.New(), ProjectID: projectID, Status: meetingdom.MeetingScheduled, SourceTaskID: &oldTaskID,
+	}}
+	tasks := &taskRepoStub{task: &taskdom.Task{ID: newTaskID, ProjectID: projectID}}
+	svc := testService(repo, &liveKitStub{}, tasks, &memberRepoStub{}, &artifactsStub{}, &activityStub{})
+
+	relink := &newTaskID
+	m, err := svc.Update(context.Background(), projectID, repo.meeting.ID, uuid.New(), meetingdom.UpdateMeetingInput{SourceTaskID: &relink})
+	if err != nil {
+		t.Fatalf("Update error = %v", err)
+	}
+	if m.SourceTaskID == nil || *m.SourceTaskID != newTaskID {
+		t.Fatalf("source task = %v, want %s", m.SourceTaskID, newTaskID)
+	}
+	if repo.updates != 1 {
+		t.Fatalf("repo updates = %d, want 1", repo.updates)
+	}
+}
+
+func TestUpdateDetachesTheSourceTask(t *testing.T) {
+	projectID, taskID := uuid.New(), uuid.New()
+	repo := &meetingRepoStub{meeting: &meetingdom.Meeting{
+		ID: uuid.New(), ProjectID: projectID, Status: meetingdom.MeetingScheduled, SourceTaskID: &taskID,
+	}}
+	svc := testService(repo, &liveKitStub{}, &taskRepoStub{}, &memberRepoStub{}, &artifactsStub{}, &activityStub{})
+
+	var detach *uuid.UUID
+	m, err := svc.Update(context.Background(), projectID, repo.meeting.ID, uuid.New(), meetingdom.UpdateMeetingInput{SourceTaskID: &detach})
+	if err != nil {
+		t.Fatalf("Update error = %v", err)
+	}
+	if m.SourceTaskID != nil {
+		t.Fatalf("source task = %v, want nil", *m.SourceTaskID)
+	}
+}
+
+// An absent source_task_id must leave the existing link alone, or every other
+// field's PATCH would silently detach the meeting.
+func TestUpdateLeavesTheSourceTaskAloneWhenAbsent(t *testing.T) {
+	projectID, taskID := uuid.New(), uuid.New()
+	repo := &meetingRepoStub{meeting: &meetingdom.Meeting{
+		ID: uuid.New(), ProjectID: projectID, Status: meetingdom.MeetingScheduled, SourceTaskID: &taskID,
+	}}
+	svc := testService(repo, &liveKitStub{}, &taskRepoStub{}, &memberRepoStub{}, &artifactsStub{}, &activityStub{})
+
+	title := "Renamed"
+	m, err := svc.Update(context.Background(), projectID, repo.meeting.ID, uuid.New(), meetingdom.UpdateMeetingInput{Title: &title})
+	if err != nil {
+		t.Fatalf("Update error = %v", err)
+	}
+	if m.SourceTaskID == nil || *m.SourceTaskID != taskID {
+		t.Fatalf("source task = %v, want %s", m.SourceTaskID, taskID)
+	}
+}
+
+func TestUpdateRejectsSourceTaskFromAnotherProject(t *testing.T) {
+	projectID, foreignTaskID := uuid.New(), uuid.New()
+	repo := &meetingRepoStub{meeting: &meetingdom.Meeting{
+		ID: uuid.New(), ProjectID: projectID, Status: meetingdom.MeetingScheduled,
+	}}
+	tasks := &taskRepoStub{task: &taskdom.Task{ID: foreignTaskID, ProjectID: uuid.New()}}
+	svc := testService(repo, &liveKitStub{}, tasks, &memberRepoStub{}, &artifactsStub{}, &activityStub{})
+
+	set := &foreignTaskID
+	_, err := svc.Update(context.Background(), projectID, repo.meeting.ID, uuid.New(), meetingdom.UpdateMeetingInput{SourceTaskID: &set})
+	if !errors.Is(err, meetingdom.ErrSourceTaskInvalid) {
+		t.Fatalf("Update error = %v, want ErrSourceTaskInvalid", err)
+	}
+	if repo.updates != 0 {
+		t.Fatalf("repo updates = %d, want 0", repo.updates)
+	}
+}
+
 // A new meeting must be stored with the "no protocol requested" state.
 // protocol_generation_status is NOT NULL behind a check constraint that only
 // accepts none/queued/running/ready/failed, and the repository passes the

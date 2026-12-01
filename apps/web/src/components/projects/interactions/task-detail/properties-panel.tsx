@@ -60,6 +60,8 @@ type UpdatePayload = Partial<{
 	story_points: number | null;
 	start_date: string | null;
 	due_date: string | null;
+	/** "HH:MM" on due_date; null clears the time and keeps the date. */
+	due_time: string | null;
 	tags: string[];
 	sprint_id: string | null;
 	parent_task_id: string | null;
@@ -154,8 +156,13 @@ export function PropertiesPanel({
 					mode="date-range"
 					startDate={task.start_date}
 					dueDate={task.due_date}
-					onDateRangeChange={({ startDate, dueDate }) =>
-						onUpdate?.({ start_date: startDate, due_date: dueDate })
+					dueTime={task.due_time}
+					onDateRangeChange={({ startDate, dueDate, dueTime }) =>
+						onUpdate?.({
+							start_date: startDate,
+							due_date: dueDate,
+							due_time: dueTime,
+						})
 					}
 					canEdit={canEdit}
 				/>

@@ -49,10 +49,13 @@ export interface PropertyFieldProps {
 
 	startDate?: string | null;
 	dueDate?: string | null;
-	/** Both ends change together, in one update. */
+	/** "HH:MM" time of day on the due date, or null for a whole-day deadline. */
+	dueTime?: string | null;
+	/** Both ends and the due time change together, in one update. */
 	onDateRangeChange?: (range: {
 		startDate: string | null;
 		dueDate: string | null;
+		dueTime: string | null;
 	}) => void;
 
 	numberValue?: number | null;

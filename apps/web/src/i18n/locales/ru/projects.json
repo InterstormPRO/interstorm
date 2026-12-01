@@ -2383,6 +2383,8 @@
 		},
 		"propertyField": {
 			"dateEditor": {
+				"dueTime": "Время срока",
+				"clearTime": "Очистить время",
 				"datePlaceholder": "Дата",
 				"clearDate": "Очистить дату",
 				"startDate": "Дата начала",

@@ -66,6 +66,9 @@ export interface Task {
 	custom_fields: Record<string, unknown>;
 	start_date?: string | null;
 	due_date?: string | null;
+	/** "HH:MM" wall-clock time of day on due_date; absent for a whole-day
+	 *  deadline. A meeting scheduled from this task starts at this moment. */
+	due_time?: string | null;
 	tags?: string[];
 	view_position?: number | null;
 	view_group_key?: string | null;
@@ -838,6 +841,9 @@ export async function createTask(
 		task_type_id?: string | null;
 		assignee_ids?: string[];
 		parent_task_id?: string | null;
+		start_date?: string | null;
+		due_date?: string | null;
+		due_time?: string | null;
 	},
 ): Promise<Task> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<Task>>(
@@ -873,6 +879,7 @@ export async function updateTask(
 		story_points?: number | null;
 		start_date: string | null;
 		due_date: string | null;
+		due_time: string | null;
 		tags: string[];
 		custom_fields: Record<string, unknown>;
 		assignment_mode: "manual" | "auto";

@@ -177,7 +177,9 @@ type CreateTaskInput struct {
 	CustomFields map[string]any
 	StartDate    *time.Time
 	DueDate      *time.Time
-	Tags         []string
+	// DueTime is the "HH:MM" time of day on DueDate; nil for a whole-day one.
+	DueTime *string
+	Tags    []string
 	// AssignmentMode: empty defaults to AssignmentModeManual, unless
 	// AssigneeIDs is empty and it's explicitly AssignmentModeAuto (see
 	// CreateTask) — see Task.AssignmentMode's doc comment.
@@ -216,6 +218,7 @@ type UpdateTaskInput struct {
 	CustomFields *map[string]any
 	StartDate    **time.Time
 	DueDate      **time.Time
+	DueTime      **string
 	Tags         *[]string
 	// AssignmentMode: nil means unchanged. When explicitly set to
 	// AssignmentModeManual, also fully overrides AssigneeIDs (even if

@@ -20,6 +20,7 @@ const (
 	TaskFieldCustomFields   TaskField = "custom_fields"
 	TaskFieldStartDate      TaskField = "start_date"
 	TaskFieldDueDate        TaskField = "due_date"
+	TaskFieldDueTime        TaskField = "due_time"
 	TaskFieldTags           TaskField = "tags"
 	TaskFieldAssignmentMode TaskField = "assignment_mode"
 )

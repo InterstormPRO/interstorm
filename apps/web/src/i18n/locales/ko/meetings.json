@@ -29,6 +29,7 @@
 		"loadMore": "더 불러오기"
 	},
 	"fields": {
+		"task": "작업",
 		"title": "제목",
 		"titlePlaceholder": "회의 주제를 입력하세요",
 		"description": "설명",
@@ -38,6 +39,11 @@
 	},
 	"meetings": {
 		"create": {
+			"changeTask": "변경",
+			"detachTask": "작업 연결 해제",
+			"linkTask": "작업 연결",
+			"searchTasks": "작업 검색",
+			"noTasks": "일치하는 작업이 없습니다",
 			"title": "회의 만들기",
 			"description": "즉시 회의를 시작하거나 나중을 위해 예약하세요.",
 			"fromTask": "작업 “{{title}}”에서 회의를 만듭니다. 회의록은 이 작업에 자동으로 첨부됩니다.",
@@ -71,6 +77,13 @@
 		}
 	},
 	"detail": {
+		"task": "작업",
+		"noTask": "작업에 연결되지 않음",
+		"changeTask": "작업 변경",
+		"linkTask": "작업 연결",
+		"alignToTask": "작업에 맞추기",
+		"alignHint": "회의 시작을 작업 마감 시각으로 옮깁니다",
+		"alignFailed": "회의를 옮기지 못했습니다. 다시 시도하세요.",
 		"notFound": "회의를 찾을 수 없습니다",
 		"join": "회의 참가",
 		"edit": "편집",
@@ -98,6 +111,20 @@
 		"cancelConfirm": "이 회의를 취소할까요? 참가자가 더 이상 참가할 수 없습니다.",
 		"delete": "회의 삭제",
 		"deleteConfirm": "이 회의와 회의록을 삭제할까요? 첨부된 작업 파일은 명시적인 조치 없이 삭제되지 않습니다."
+	},
+	"taskPicker": {
+		"selected": "선택됨"
+	},
+	"taskLink": {
+		"title": "연결된 작업",
+		"description": "이 회의를 다른 작업의 시간으로 옮기거나 연결을 해제합니다. 회의는 작업 마감 시각에 시작합니다.",
+		"searchTasks": "작업 검색",
+		"noTasks": "일치하는 작업이 없습니다",
+		"willStart": "회의는 {{time}}에 시작합니다 — {{task}}의 마감입니다.",
+		"noDueDate": "{{task}}에 마감일이 없어 회의는 현재 시작 시간을 유지합니다.",
+		"detach": "연결 해제",
+		"save": "연결",
+		"failed": "작업을 연결하지 못했습니다. 다시 시도하세요."
 	},
 	"participants": {
 		"title": "참가자",

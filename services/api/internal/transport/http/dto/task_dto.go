@@ -325,7 +325,10 @@ type CreateTaskRequest struct {
 	CustomFields map[string]any   `json:"custom_fields"`
 	StartDate    *time.Time       `json:"start_date"`
 	DueDate      *time.Time       `json:"due_date"`
-	Tags         []string         `json:"tags"`
+	// DueTime is a "HH:MM" wall-clock time on DueDate; nil for a whole-day
+	// deadline. It cannot be set without DueDate.
+	DueTime *string  `json:"due_time"`
+	Tags    []string `json:"tags"`
 	// AssignmentMode: omit for the default ("manual"). "auto" asks
 	// worker.TaskAutofillConsumer to resolve AssigneeIDs via Jev — see
 	// taskdom.Task.AssignmentMode's doc comment.
@@ -360,7 +363,10 @@ type UpdateTaskRequest struct {
 	CustomFields *map[string]any   `json:"custom_fields"`
 	StartDate    OptionalTime      `json:"start_date"`
 	DueDate      OptionalTime      `json:"due_date"`
-	Tags         *[]string         `json:"tags"`
+	// DueTime is a "HH:MM" wall-clock time on DueDate: absent means unchanged,
+	// null clears it, a value sets it. Setting a DueDate to null clears it too.
+	DueTime OptionalString `json:"due_time"`
+	Tags    *[]string      `json:"tags"`
 	// AssignmentMode: nil means unchanged. See CreateTaskRequest's own doc
 	// comment.
 	AssignmentMode *string `json:"assignment_mode"`
@@ -387,6 +393,7 @@ type TaskResponse struct {
 	CustomFields map[string]any  `json:"custom_fields"`
 	StartDate    *time.Time      `json:"start_date,omitempty"`
 	DueDate      *time.Time      `json:"due_date,omitempty"`
+	DueTime      *string         `json:"due_time,omitempty"`
 	Tags         []string        `json:"tags"`
 	ViewPosition *float64        `json:"view_position,omitempty"`
 	ViewGroupKey *string         `json:"view_group_key,omitempty"`
@@ -441,6 +448,7 @@ func TaskFromEntity(t *taskdom.Task) TaskResponse {
 		CustomFields:     cf,
 		StartDate:        t.StartDate,
 		DueDate:          t.DueDate,
+		DueTime:          t.DueTime,
 		Tags:             tags,
 		CreatedAt:        t.CreatedAt,
 		UpdatedAt:        t.UpdatedAt,

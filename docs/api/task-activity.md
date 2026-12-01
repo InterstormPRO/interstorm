@@ -78,7 +78,7 @@ Indexes: `(task_id, created_at)` for efficient chronological listing.
 
 Tracked fields: `title`, `status_id`, `assignee_id`, `reporter_id`,
 `task_type_id`, `sprint_id`, `parent_task_id`, `importance`,
-`start_date`, `due_date`.
+`start_date`, `due_date`, `due_time`.
 
 ### `task.deleted`
 ```json

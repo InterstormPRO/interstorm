@@ -32,6 +32,7 @@ export function PropertyField({
 	onDateChange,
 	startDate,
 	dueDate,
+	dueTime,
 	onDateRangeChange,
 	numberValue = 0,
 	onNumberChange,
@@ -108,6 +109,7 @@ export function PropertyField({
 					<DateRangeEditor
 						startDate={startDate}
 						dueDate={dueDate}
+						dueTime={dueTime}
 						canEdit={canEdit}
 						onChange={onDateRangeChange}
 					/>

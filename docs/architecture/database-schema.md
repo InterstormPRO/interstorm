@@ -230,6 +230,7 @@ Table tasks {
   custom_fields jsonb [not null, default: '{}']
   start_date date [null]
   due_date date [null]
+  due_time text [null, note: 'Wall-clock HH:MM on due_date; requires due_date (ck_tasks_due_time_needs_date) and matches ^([01][0-9]|2[0-3]):[0-5][0-9]$']
   tags jsonb [not null, default: '[]']
   created_at timestamp
   updated_at timestamp

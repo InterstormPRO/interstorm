@@ -2355,6 +2355,8 @@
 		},
 		"propertyField": {
 			"dateEditor": {
+				"dueTime": "截止时间",
+				"clearTime": "清除时间",
 				"datePlaceholder": "日期",
 				"clearDate": "清除日期",
 				"startDate": "开始日期",

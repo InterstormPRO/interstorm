@@ -216,10 +216,15 @@ type Task struct {
 	CustomFields map[string]any
 	StartDate    *time.Time
 	DueDate      *time.Time
-	Tags         []string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    *time.Time
+	// DueTime is the time of day on DueDate as "HH:MM", or nil for a whole-day
+	// deadline. It is a wall-clock value with no zone and never exists without
+	// DueDate (enforced by ck_tasks_due_time_needs_date); a meeting scheduled
+	// from this task takes the date and the time together as its own start.
+	DueTime   *string
+	Tags      []string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
 	// Version is bumped by the database on every update of the row. A client
 	// compares it to tell a stale or repeated change from a newer one, and a
 	// writer names the version it saw with If-Match.

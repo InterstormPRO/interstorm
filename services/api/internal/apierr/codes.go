@@ -147,6 +147,9 @@ const (
 	CodeTaskParentCycleDetected Code = "TASK_PARENT_CYCLE_DETECTED"
 	// CodeTaskAssignmentModeInvalid indicates an invalid assignment_mode value.
 	CodeTaskAssignmentModeInvalid Code = "TASK_ASSIGNMENT_MODE_INVALID"
+	// CodeTaskDueTimeInvalid indicates a due_time that is not HH:MM or that has
+	// no due_date to belong to.
+	CodeTaskDueTimeInvalid Code = "TASK_DUE_TIME_INVALID"
 
 	// CodeTaskTypeNotFound indicates the requested task type does not exist.
 	CodeTaskTypeNotFound Code = "TASK_TYPE_NOT_FOUND"

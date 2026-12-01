@@ -7,6 +7,7 @@ import type { Meeting } from "@/lib/meeting-api";
 
 const mocks = vi.hoisted(() => ({
 	createMeeting: vi.fn(),
+	updateMeeting: vi.fn(),
 	attachProtocolToTask: vi.fn(),
 	navigate: vi.fn(),
 }));
@@ -20,7 +21,13 @@ vi.mock("@/hooks/use-task-picker-search", () => ({
 		setSearch: vi.fn(),
 		isSearching: true,
 		results: [
-			{ id: "task-2", task_number: 2, title: "Second task" },
+			{
+				id: "task-2",
+				task_number: 2,
+				title: "Second task",
+				due_date: "2026-02-03",
+				due_time: "14:30",
+			},
 			{ id: "task-1", task_number: 1, title: "Source task" },
 		],
 		pagination: { hasMore: false, isLoadingMore: false, onLoadMore: vi.fn() },
@@ -31,12 +38,14 @@ vi.mock("@/lib/meeting-api", async (importOriginal) => {
 	return {
 		...actual,
 		createMeeting: mocks.createMeeting,
+		updateMeeting: mocks.updateMeeting,
 		attachProtocolToTask: mocks.attachProtocolToTask,
 	};
 });
 
 import { MeetingAttachDialog } from "./meeting-attach-dialog";
 import { MeetingCreateDialog } from "./meeting-create-dialog";
+import { MeetingTaskLinkDialog } from "./meeting-task-link-dialog";
 
 function wrapper({ children }: { children: ReactNode }) {
 	const client = new QueryClient({
@@ -65,6 +74,7 @@ const meeting: Meeting = {
 
 beforeEach(() => {
 	mocks.createMeeting.mockReset();
+	mocks.updateMeeting.mockReset();
 	mocks.attachProtocolToTask.mockReset();
 	mocks.navigate.mockReset();
 });
@@ -99,6 +109,58 @@ describe("meeting forms", () => {
 				params: { projectId: "project-1", meetingId: "meeting-1" },
 			}),
 		);
+	});
+
+	it("starts the meeting at the source task's due moment", async () => {
+		mocks.createMeeting.mockResolvedValue(meeting);
+		render(
+			<MeetingCreateDialog
+				projectId="project-1"
+				open
+				onOpenChange={vi.fn()}
+				sourceTask={{
+					id: "task-1",
+					title: "Source task",
+					due_date: "2026-02-03",
+					due_time: "14:30",
+				}}
+			/>,
+			{ wrapper },
+		);
+		// The schedule switch is already on and the moment comes from the task,
+		// so the form needs no extra click to be realistic.
+		expect(screen.getByLabelText("Date and time")).toHaveValue(
+			"2026-02-03T14:30",
+		);
+		await userEvent.click(screen.getByRole("button", { name: "Create" }));
+		await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledOnce());
+		expect(mocks.createMeeting).toHaveBeenCalledWith(
+			"project-1",
+			expect.objectContaining({
+				source_task_id: "task-1",
+				scheduled_at: new Date("2026-02-03T14:30").toISOString(),
+			}),
+		);
+	});
+
+	it("relinks a meeting to another task and copies its due moment", async () => {
+		mocks.updateMeeting.mockResolvedValue(meeting);
+		render(
+			<MeetingTaskLinkDialog
+				projectId="project-1"
+				meeting={{ ...meeting, status: "scheduled" }}
+				open
+				onOpenChange={vi.fn()}
+			/>,
+			{ wrapper },
+		);
+		await userEvent.click(screen.getByRole("button", { name: /Second task/ }));
+		await userEvent.click(screen.getByRole("button", { name: "Link task" }));
+		await waitFor(() => expect(mocks.updateMeeting).toHaveBeenCalledOnce());
+		expect(mocks.updateMeeting).toHaveBeenCalledWith("project-1", "meeting-1", {
+			source_task_id: "task-2",
+			scheduled_at: new Date("2026-02-03T14:30").toISOString(),
+		});
 	});
 
 	it("attaches the protocol once and disables already attached tasks", async () => {

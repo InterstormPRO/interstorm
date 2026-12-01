@@ -29,6 +29,12 @@ import {
 	RecordingStatusBadge,
 	TranscriptionStatusBadge,
 } from "@/components/projects/meetings/meeting-status-badge";
+import { MeetingTaskLinkDialog } from "@/components/projects/meetings/meeting-task-link-dialog";
+import {
+	dueMomentValue,
+	scheduledLocalValue,
+} from "@/components/projects/meetings/schedule";
+import { taskLabel } from "@/components/projects/meetings/task-picker";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { isForbiddenError } from "@/lib/api-error";
 import { currentUserQueryOptions } from "@/lib/auth-api";
+import { type Task, taskQueryOptions } from "@/lib/interaction-api";
 import {
 	cancelMeeting,
 	deleteMeeting,
@@ -87,12 +94,20 @@ function MeetingDetailPage() {
 	});
 	const [inviteOpen, setInviteOpen] = useState(false);
 	const [attachOpen, setAttachOpen] = useState(false);
+	const [taskLinkOpen, setTaskLinkOpen] = useState(false);
 	const [editing, setEditing] = useState(false);
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [duration, setDuration] = useState(60);
 	const [scheduledAt, setScheduledAt] = useState("");
 	const canWrite = capabilities.data?.can_write === true;
+	// The linked task is only known by id on the meeting, so its number and due
+	// moment are read from the task itself.
+	const sourceTask = useQuery({
+		...taskQueryOptions(projectId, meeting?.source_task_id ?? ""),
+		enabled: !!meeting?.source_task_id,
+	});
+	const linkedTask = sourceTask.data ?? null;
 	const isHost =
 		!!currentUser.data?.id && meeting?.created_by === currentUser.data.id;
 	const canAttach = canWrite && hasProjectPermission("tasks:write");
@@ -106,9 +121,7 @@ function MeetingDetailPage() {
 		setTitle(meeting.title);
 		setDescription(meeting.description);
 		setDuration(meeting.duration_minutes);
-		const date = new Date(meeting.scheduled_at);
-		const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-		setScheduledAt(local.toISOString().slice(0, 16));
+		setScheduledAt(scheduledLocalValue(meeting.scheduled_at));
 	}, [meeting]);
 
 	function invalidate() {
@@ -135,6 +148,19 @@ function MeetingDetailPage() {
 		mutationFn: () => cancelMeeting(projectId, meetingId),
 		onSuccess: invalidate,
 		onError: (error) => notifyError(error, t("detail.cancelFailed")),
+	});
+	// "Line up with the task": copies the task's due moment onto this meeting's
+	// start, one way only — the task is never moved to suit the meeting.
+	const alignMutation = useMutation({
+		mutationFn: (task: Task) => {
+			const due = dueMomentValue(task);
+			if (!due) throw new Error("task has no due date");
+			return updateMeeting(projectId, meetingId, {
+				scheduled_at: new Date(due).toISOString(),
+			});
+		},
+		onSuccess: invalidate,
+		onError: (error) => notifyError(error, t("detail.alignFailed")),
 	});
 	const deleteMutation = useMutation({
 		mutationFn: () => deleteMeeting(projectId, meetingId),
@@ -286,16 +312,55 @@ function MeetingDetailPage() {
 								{t("detail.noDescription")}
 							</p>
 						)}
-						{meeting.source_task_id && (
-							<Link
-								to="/projects/$projectId/tasks/$taskId"
-								params={{ projectId, taskId: meeting.source_task_id }}
-								className="mt-4 inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
-							>
-								<FileText className="size-3.5" />
-								{t("detail.sourceTask")}
-							</Link>
-						)}
+						<div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/40 pt-4">
+							<span className="text-xs font-medium tracking-[0.08em] text-muted-foreground/70 uppercase">
+								{t("detail.task")}
+							</span>
+							{meeting.source_task_id ? (
+								<Link
+									to="/projects/$projectId/tasks/$taskId"
+									params={{ projectId, taskId: meeting.source_task_id }}
+									className="inline-flex min-w-0 items-center gap-1.5 text-sm text-primary hover:underline"
+								>
+									<FileText className="size-3.5 shrink-0" />
+									<span className="truncate">
+										{linkedTask
+											? taskLabel(linkedTask)
+											: t("detail.sourceTask")}
+									</span>
+								</Link>
+							) : (
+								<span className="text-sm text-muted-foreground">
+									{t("detail.noTask")}
+								</span>
+							)}
+							{canWrite && meeting.status === "scheduled" && (
+								<div className="ms-auto flex flex-wrap items-center gap-2">
+									<Button
+										size="sm"
+										variant="ghost"
+										onClick={() => setTaskLinkOpen(true)}
+									>
+										<Pencil className="size-3.5" />
+										{meeting.source_task_id
+											? t("detail.changeTask")
+											: t("detail.linkTask")}
+									</Button>
+									{linkedTask && dueMomentValue(linkedTask) && (
+										<Button
+											size="sm"
+											variant="outline"
+											disabled={alignMutation.isPending}
+											title={t("detail.alignHint")}
+											onClick={() => alignMutation.mutate(linkedTask)}
+										>
+											<CalendarClock className="size-3.5" />
+											{t("detail.alignToTask")}
+										</Button>
+									)}
+								</div>
+							)}
+						</div>
 					</section>
 
 					{meeting.protocol_attachment_status === "failed" && (
@@ -610,6 +675,13 @@ function MeetingDetailPage() {
 				attachments={attachmentItems}
 				open={attachOpen}
 				onOpenChange={setAttachOpen}
+			/>
+			<MeetingTaskLinkDialog
+				projectId={projectId}
+				meeting={meeting}
+				sourceTask={linkedTask}
+				open={taskLinkOpen}
+				onOpenChange={setTaskLinkOpen}
 			/>
 			{editing && (
 				<div

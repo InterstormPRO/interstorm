@@ -29,6 +29,7 @@
 		"loadMore": "Cargar más"
 	},
 	"fields": {
+		"task": "Tarea",
 		"title": "Título",
 		"titlePlaceholder": "¿De qué trata esta reunión?",
 		"description": "Descripción",
@@ -38,6 +39,11 @@
 	},
 	"meetings": {
 		"create": {
+			"changeTask": "Cambiar",
+			"detachTask": "Desvincular tarea",
+			"linkTask": "Vincular una tarea",
+			"searchTasks": "Buscar tareas",
+			"noTasks": "No hay tareas coincidentes",
 			"title": "Crear reunión",
 			"description": "Inicia una reunión inmediata o prográmala para más tarde.",
 			"fromTask": "Crea una reunión desde la tarea «{{title}}». El protocolo se adjuntará automáticamente a esta tarea.",
@@ -71,6 +77,13 @@
 		}
 	},
 	"detail": {
+		"task": "Tarea",
+		"noTask": "Sin tarea vinculada",
+		"changeTask": "Cambiar tarea",
+		"linkTask": "Vincular una tarea",
+		"alignToTask": "Alinear con la tarea",
+		"alignHint": "Mover el inicio de la reunión al plazo de la tarea",
+		"alignFailed": "No se pudo mover la reunión. Inténtalo de nuevo.",
 		"notFound": "Reunión no encontrada",
 		"join": "Unirse a la reunión",
 		"edit": "Editar",
@@ -98,6 +111,20 @@
 		"cancelConfirm": "¿Cancelar esta reunión? Los participantes ya no podrán unirse.",
 		"delete": "Eliminar reunión",
 		"deleteConfirm": "¿Eliminar esta reunión y su protocolo? Los archivos de tareas adjuntos no se eliminarán silenciosamente."
+	},
+	"taskPicker": {
+		"selected": "Seleccionada"
+	},
+	"taskLink": {
+		"title": "Tarea vinculada",
+		"description": "Mueve esta reunión a la hora de otra tarea o desvincúlala. La reunión empieza en el plazo de la tarea.",
+		"searchTasks": "Buscar tareas",
+		"noTasks": "No hay tareas coincidentes",
+		"willStart": "La reunión empieza a las {{time}} — el plazo de {{task}}.",
+		"noDueDate": "{{task}} no tiene plazo, así que la reunión conserva su hora actual.",
+		"detach": "Desvincular tarea",
+		"save": "Vincular tarea",
+		"failed": "No se pudo vincular la tarea. Inténtalo de nuevo."
 	},
 	"participants": {
 		"title": "Participantes",

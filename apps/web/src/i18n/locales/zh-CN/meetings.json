@@ -29,6 +29,7 @@
 		"loadMore": "加载更多"
 	},
 	"fields": {
+		"task": "任务",
 		"title": "标题",
 		"titlePlaceholder": "这次会议讨论什么？",
 		"description": "描述",
@@ -38,6 +39,11 @@
 	},
 	"meetings": {
 		"create": {
+			"changeTask": "更换",
+			"detachTask": "取消关联任务",
+			"linkTask": "关联任务",
+			"searchTasks": "搜索任务",
+			"noTasks": "没有匹配的任务",
 			"title": "创建会议",
 			"description": "立即开始会议，或安排到稍后时间。",
 			"fromTask": "从任务“{{title}}”创建会议。会议记录将自动附加到此任务。",
@@ -71,6 +77,13 @@
 		}
 	},
 	"detail": {
+		"task": "任务",
+		"noTask": "未关联任务",
+		"changeTask": "更换任务",
+		"linkTask": "关联任务",
+		"alignToTask": "按任务对齐",
+		"alignHint": "将会议开始时间移到任务的截止时间",
+		"alignFailed": "无法移动会议。请重试。",
 		"notFound": "未找到会议",
 		"join": "加入会议",
 		"edit": "编辑",
@@ -98,6 +111,20 @@
 		"cancelConfirm": "取消此会议？参与者将无法再加入。",
 		"delete": "删除会议",
 		"deleteConfirm": "删除此会议及其会议记录？已附加的任务文件不会被静默删除。"
+	},
+	"taskPicker": {
+		"selected": "已选择"
+	},
+	"taskLink": {
+		"title": "关联任务",
+		"description": "将此会议移到另一任务的时间，或取消关联。会议将在任务截止时开始。",
+		"searchTasks": "搜索任务",
+		"noTasks": "没有匹配的任务",
+		"willStart": "会议将在 {{time}} 开始 — 即 {{task}} 的截止时间。",
+		"noDueDate": "{{task}} 没有截止日期，因此会议保留当前开始时间。",
+		"detach": "取消关联",
+		"save": "关联",
+		"failed": "无法关联任务。请重试。"
 	},
 	"participants": {
 		"title": "参与者",

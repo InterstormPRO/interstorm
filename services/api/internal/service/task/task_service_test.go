@@ -400,6 +400,8 @@ func (r *fakeTaskRepo) UpdateTaskFields(_ context.Context, t *taskdom.Task, fiel
 			next.StartDate = t.StartDate
 		case taskdom.TaskFieldDueDate:
 			next.DueDate = t.DueDate
+		case taskdom.TaskFieldDueTime:
+			next.DueTime = t.DueTime
 		case taskdom.TaskFieldTags:
 			next.Tags = t.Tags
 		case taskdom.TaskFieldAssignmentMode:
@@ -1069,6 +1071,140 @@ func TestUpdateTask_InvalidAssignmentMode(t *testing.T) {
 	_, err = svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{AssignmentMode: &bogus})
 	if err != taskdom.ErrTaskAssignmentModeInvalid {
 		t.Errorf("expected ErrTaskAssignmentModeInvalid, got %v", err)
+	}
+}
+
+// A "HH:MM" time of day is only meaningful with the day it belongs to, and
+// ck_tasks_due_time_needs_date would otherwise turn the mistake into a raw
+// constraint error instead of a validation message.
+func TestCreateTask_DueTimeNeedsADueDate(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+
+	dueTime := "09:30"
+	_, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
+		ProjectID: uuid.New(),
+		Title:     "Task",
+		DueTime:   &dueTime,
+	})
+	if err != taskdom.ErrTaskDueTimeInvalid {
+		t.Errorf("expected ErrTaskDueTimeInvalid without a due_date, got %v", err)
+	}
+}
+
+func TestCreateTask_RejectsAMalformedDueTime(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+	due := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+
+	for _, bad := range []string{"9:30", "24:00", "09:60", "0930", ""} {
+		bad := bad
+		_, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
+			ProjectID: uuid.New(),
+			Title:     "Task",
+			DueDate:   &due,
+			DueTime:   &bad,
+		})
+		if err != taskdom.ErrTaskDueTimeInvalid {
+			t.Errorf("due_time %q: expected ErrTaskDueTimeInvalid, got %v", bad, err)
+		}
+	}
+}
+
+func TestCreateTask_StoresDueTime(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+	due := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	dueTime := "09:30"
+
+	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
+		ProjectID: uuid.New(),
+		Title:     "Task",
+		DueDate:   &due,
+		DueTime:   &dueTime,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if task.DueTime == nil || *task.DueTime != "09:30" {
+		t.Errorf("expected DueTime=09:30, got %v", task.DueTime)
+	}
+}
+
+func TestUpdateTask_DueTimeWithoutDueDateIsRefused(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+	projectID := uuid.New()
+
+	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Task"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	dueTime := "09:30"
+	ptr := &dueTime
+	_, err = svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{DueTime: &ptr})
+	if err != taskdom.ErrTaskDueTimeInvalid {
+		t.Errorf("expected ErrTaskDueTimeInvalid on a dateless task, got %v", err)
+	}
+}
+
+func TestUpdateTask_ClearingDueDateClearsDueTime(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+	projectID := uuid.New()
+	due := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+	dueTime := "09:30"
+
+	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{
+		ProjectID: projectID, Title: "Task", DueDate: &due, DueTime: &dueTime,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	// The date carries the time, so clearing only the date must not leave a
+	// time behind for ck_tasks_due_time_needs_date to reject.
+	var noDue *time.Time
+	updated, err := svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{DueDate: &noDue})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if updated.DueDate != nil || updated.DueTime != nil {
+		t.Errorf("expected both date and time cleared, got date=%v time=%v", updated.DueDate, updated.DueTime)
+	}
+}
+
+func TestUpdateTask_SetsAndClearsDueTime(t *testing.T) {
+	ctx := context.Background()
+	svc := tasksvc.New(newFakeTaskRepo())
+	projectID := uuid.New()
+	due := time.Date(2026, 3, 2, 0, 0, 0, 0, time.UTC)
+
+	task, err := svc.CreateTask(ctx, taskdom.CreateTaskInput{ProjectID: projectID, Title: "Task", DueDate: &due})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	dueTime := "18:45"
+	set := &dueTime
+	updated, err := svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{DueTime: &set})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if updated.DueTime == nil || *updated.DueTime != "18:45" {
+		t.Errorf("expected DueTime=18:45, got %v", updated.DueTime)
+	}
+
+	var cleared *string
+	updated, err = svc.UpdateTask(ctx, projectID, task.ID, taskdom.UpdateTaskInput{DueTime: &cleared})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if updated.DueTime != nil {
+		t.Errorf("expected DueTime cleared, got %v", updated.DueTime)
+	}
+	if updated.DueDate == nil {
+		t.Error("clearing the time must leave the date alone")
 	}
 }
 

@@ -216,6 +216,13 @@ type UpdateMeetingInput struct {
 	Description     *string
 	ScheduledAt     *time.Time
 	DurationMinutes *int
+	// SourceTaskID relinks the meeting to a task: nil leaves the existing
+	// link alone, &nil detaches it, and a value attaches it after checking
+	// the task belongs to the same project. Only a scheduled meeting can be
+	// relinked — by the time it has a protocol it has ended, and Update
+	// refuses then, so no protocol attachment is ever left pointing at the
+	// previous task.
+	SourceTaskID **uuid.UUID
 }
 
 type CreateInviteInput struct {

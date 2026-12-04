@@ -91,7 +91,22 @@
 				"today": "今日",
 				"emptyMonth": "今月予定されているタスクはありません",
 				"unscheduledTitle": "日付未設定",
-				"unscheduledDescription": "開始日と期限が設定されていないタスク"
+				"unscheduledDescription": "開始日と期限が設定されていないタスク",
+				"laneMeetings": "ミーティング",
+				"laneTasks": "タスク",
+				"partialMonth": "この期間のタスクは一部のみ表示されています。",
+				"day": {
+					"load_one": "{{count}}件 · {{hours}}時間{{minutes}}分",
+					"load_other": "{{count}}件 · {{hours}}時間{{minutes}}分",
+					"taskLoad_one": "{{count}}件のタスク",
+					"taskLoad_other": "{{count}}件のタスク",
+					"newMeeting": "新しいミーティング",
+					"empty": "この日は予定がありません",
+					"allDayTask": "{{title}} — 終日",
+					"createAt": "{{time}} にミーティングを作成",
+					"meetingLabel": "{{start}} から {{title}}",
+					"taskAt": "{{time}} 期限 {{title}}"
+				}
 			},
 			"view": {
 				"label": "タスクの表示"

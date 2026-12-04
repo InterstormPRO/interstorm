@@ -93,7 +93,26 @@
 				"today": "Сегодня",
 				"emptyMonth": "В этом месяце задач нет",
 				"unscheduledTitle": "Без срока",
-				"unscheduledDescription": "Задачи без даты начала или завершения"
+				"unscheduledDescription": "Задачи без даты начала или завершения",
+				"laneMeetings": "Встречи",
+				"laneTasks": "Задачи",
+				"partialMonth": "Показаны не все задачи этого периода.",
+				"day": {
+					"load_one": "{{count}} встреча · {{hours}} ч {{minutes}} мин",
+					"load_few": "{{count}} встречи · {{hours}} ч {{minutes}} мин",
+					"load_many": "{{count}} встреч · {{hours}} ч {{minutes}} мин",
+					"load_other": "{{count}} встречи · {{hours}} ч {{minutes}} мин",
+					"taskLoad_one": "{{count}} задача",
+					"taskLoad_few": "{{count}} задачи",
+					"taskLoad_many": "{{count}} задач",
+					"taskLoad_other": "{{count}} задачи",
+					"newMeeting": "Новая встреча",
+					"empty": "На этот день ничего не запланировано",
+					"allDayTask": "{{title}} — весь день",
+					"createAt": "Создать встречу на {{time}}",
+					"meetingLabel": "{{title}} в {{start}}",
+					"taskAt": "{{title}} — срок к {{time}}"
+				}
 			},
 			"view": {
 				"label": "Представление задач"

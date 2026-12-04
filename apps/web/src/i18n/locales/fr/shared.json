@@ -91,7 +91,22 @@
 				"today": "Aujourd'hui",
 				"emptyMonth": "Aucune tâche prévue ce mois-ci",
 				"unscheduledTitle": "Sans date",
-				"unscheduledDescription": "Tâches sans date de début ni d'échéance"
+				"unscheduledDescription": "Tâches sans date de début ni d'échéance",
+				"laneMeetings": "Réunions",
+				"laneTasks": "Tâches",
+				"partialMonth": "Toutes les tâches de cette période ne sont pas affichées.",
+				"day": {
+					"load_one": "{{count}} réunion · {{hours}} h {{minutes}} min",
+					"load_other": "{{count}} réunions · {{hours}} h {{minutes}} min",
+					"taskLoad_one": "{{count}} tâche",
+					"taskLoad_other": "{{count}} tâches",
+					"newMeeting": "Nouvelle réunion",
+					"empty": "Rien de prévu ce jour-là",
+					"allDayTask": "{{title}} — toute la journée",
+					"createAt": "Créer une réunion à {{time}}",
+					"meetingLabel": "{{title}} à {{start}}",
+					"taskAt": "{{title}} due à {{time}}"
+				}
 			},
 			"view": {
 				"label": "Vue des tâches"

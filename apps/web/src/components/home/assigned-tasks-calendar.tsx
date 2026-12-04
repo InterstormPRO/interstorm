@@ -6,6 +6,7 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Inbox,
+	Video,
 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,14 +18,23 @@ import {
 	taskSpan,
 	unitStart,
 } from "@/components/projects/interactions/gantt-scale";
+import { MeetingCreateDialog } from "@/components/projects/meetings/meeting-create-dialog";
 import { ReportIssueButton } from "@/components/report-issue-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { assignedTasksQueryOptions, type Task } from "@/lib/interaction-api";
+import {
+	assignedTasksQueryOptions,
+	assignedTasksWindowQueryOptions,
+	type Task,
+} from "@/lib/interaction-api";
+import {
+	type Meeting,
+	myMeetingsInfiniteQueryOptions,
+} from "@/lib/meeting-api";
 import { cn } from "@/lib/utils";
-
+import { DayPanel, meetingRangeLabel, minutesOnDay } from "./day-panel";
 import { useProjectsLookup } from "./use-projects-lookup";
 
 interface CalendarDay {
@@ -39,6 +49,20 @@ function previousMonthStart(monthStart: number): number {
 	return Math.floor(
 		Date.UTC(date.getUTCFullYear(), date.getUTCMonth() - 1, 1) / MS_PER_DAY,
 	);
+}
+
+/** Local midnight of a calendar day, as the instant the meetings feed expects.
+ *
+ *  Task dates are stored as UTC midnight, so a grid day is a calendar date; a
+ *  meeting is an absolute instant. Asking for local midnights keeps both lanes on
+ *  the same calendar day the viewer sees on their clock. */
+function dayStartISO(day: number): string {
+	const utc = new Date(day * MS_PER_DAY);
+	return new Date(
+		utc.getUTCFullYear(),
+		utc.getUTCMonth(),
+		utc.getUTCDate(),
+	).toISOString();
 }
 
 function AssignedTasksCalendarSkeleton() {
@@ -94,6 +118,52 @@ function CalendarTaskButton({
 	);
 }
 
+/** A meeting as the grid shows it: its time range, then its title. Status drives
+ *  the accent — live pulses, ended is muted. */
+function CalendarMeetingButton({
+	meeting,
+	range,
+	dateLabel,
+	onClick,
+}: {
+	meeting: Meeting;
+	range: string;
+	dateLabel: string;
+	onClick: () => void;
+}) {
+	const isLive = meeting.status === "live";
+	const isEnded = meeting.status === "ended";
+	return (
+		<button
+			type="button"
+			onClick={onClick}
+			title={`${meeting.title} · ${range}`}
+			aria-label={`${meeting.title}, ${range}, ${dateLabel}`}
+			data-status={meeting.status}
+			className={cn(
+				"flex w-full min-w-0 items-center gap-1.5 rounded-md border border-primary/25 bg-primary/12 px-1.5 py-0.5 text-left transition-colors hover:bg-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+				isLive && "border-primary/60 bg-primary/20",
+				isEnded && "border-border/50 bg-muted/30 opacity-70",
+			)}
+		>
+			{isLive ? (
+				<span
+					aria-hidden="true"
+					className="inline-block size-1.5 shrink-0 animate-pulse rounded-full bg-primary"
+				/>
+			) : (
+				<Video aria-hidden="true" className="size-3 shrink-0 text-primary/70" />
+			)}
+			<span className="shrink-0 text-[10px] font-semibold tabular-nums">
+				{range}
+			</span>
+			<span className="min-w-0 flex-1 truncate text-[11px] leading-4">
+				{meeting.title}
+			</span>
+		</button>
+	);
+}
+
 export function AssignedTasksCalendar() {
 	const { t, i18n } = useTranslation("shared");
 	const navigate = useNavigate();
@@ -102,22 +172,11 @@ export function AssignedTasksCalendar() {
 	const [visibleMonth, setVisibleMonth] = useState(() =>
 		unitStart(localToday(), "month"),
 	);
+	const [selectedDay, setSelectedDay] = useState(() => localToday());
+	const [createAt, setCreateAt] = useState<string | null>(null);
 
-	const {
-		data,
-		isLoading,
-		isError,
-		error,
-		fetchNextPage,
-		hasNextPage,
-		isFetchingNextPage,
-	} = useInfiniteQuery(assignedTasksQueryOptions());
-
-	const tasks = useMemo(
-		() => data?.pages.flatMap((page) => page.items) ?? [],
-		[data],
-	);
-
+	// The grid's own window, shared by both lanes: one request per visible month
+	// instead of a fan-out over projects.
 	const monthStart = unitStart(visibleMonth, "month");
 	const monthDate = useMemo(
 		() => new Date(monthStart * MS_PER_DAY),
@@ -127,6 +186,79 @@ export function AssignedTasksCalendar() {
 	const gridEnd = nextUnit(nextUnit(monthStart, "month"), "week");
 	const dayCount = gridEnd - gridStart;
 	const locale = i18n.resolvedLanguage ?? i18n.language;
+
+	const taskWindow = useMemo(
+		() => ({
+			from: dayToISO(gridStart).slice(0, 10),
+			to: dayToISO(gridEnd - 1).slice(0, 10),
+		}),
+		[gridStart, gridEnd],
+	);
+	const meetingWindow = useMemo(
+		() => ({ from: dayStartISO(gridStart), to: dayStartISO(gridEnd) }),
+		[gridStart, gridEnd],
+	);
+
+	const {
+		data: assignedData,
+		isLoading: assignedLoading,
+		isError: assignedError,
+		error: assignedErrorObject,
+		fetchNextPage,
+		hasNextPage,
+		isFetchingNextPage,
+	} = useInfiniteQuery(assignedTasksQueryOptions());
+	const windowed = useInfiniteQuery(
+		assignedTasksWindowQueryOptions(taskWindow.from, taskWindow.to),
+	);
+	const meetings = useInfiniteQuery(
+		myMeetingsInfiniteQueryOptions(meetingWindow.from, meetingWindow.to),
+	);
+
+	const unscheduledTasks = useMemo(() => {
+		const out: Task[] = [];
+		for (const task of assignedData?.pages.flatMap((page) => page.items) ??
+			[]) {
+			if (!taskSpan(task.start_date, task.due_date)) out.push(task);
+		}
+		return out;
+	}, [assignedData]);
+
+	const windowTasks = useMemo(
+		() => windowed.data?.pages.flatMap((page) => page.items) ?? [],
+		[windowed.data],
+	);
+
+	// Meetings are switched off server-side: the feed says so in its envelope, and
+	// the calendar must fall back to the plain task grid rather than show an error
+	// for a feature nobody turned on. A failed request is treated the same way.
+	const meetingsEnabled =
+		!meetings.isError && (meetings.data?.pages[0]?.enabled ?? false);
+	const meetingsByDay = useMemo(() => {
+		const byDay = new Map<number, Meeting[]>();
+		if (!meetingsEnabled) return byDay;
+		for (const meeting of meetings.data?.pages.flatMap((page) => page.items) ??
+			[]) {
+			const day = localToday(new Date(meeting.scheduled_at));
+			const list = byDay.get(day);
+			if (list) list.push(meeting);
+			else byDay.set(day, [meeting]);
+		}
+		for (const list of byDay.values()) {
+			list.sort(
+				(a, b) =>
+					new Date(a.scheduled_at).getTime() -
+						new Date(b.scheduled_at).getTime() || a.id.localeCompare(b.id),
+			);
+		}
+		return byDay;
+	}, [meetings.data, meetingsEnabled]);
+
+	const isLoading =
+		assignedLoading ||
+		windowed.isLoading ||
+		meetings.isLoading ||
+		meetings.isPending;
 
 	const monthTitle = useMemo(
 		() =>
@@ -171,16 +303,12 @@ export function AssignedTasksCalendar() {
 		);
 	}, [locale]);
 
-	const { tasksByDay, unscheduledTasks } = useMemo(() => {
+	const { tasksByDay } = useMemo(() => {
 		const byDay = new Map<number, Task[]>();
-		const unscheduled: Task[] = [];
 
-		for (const task of tasks) {
+		for (const task of windowTasks) {
 			const span = taskSpan(task.start_date, task.due_date);
-			if (!span) {
-				unscheduled.push(task);
-				continue;
-			}
+			if (!span) continue;
 
 			const firstDay = Math.max(span.start, gridStart);
 			const lastDay = Math.min(span.end, gridEnd - 1);
@@ -191,8 +319,8 @@ export function AssignedTasksCalendar() {
 			}
 		}
 
-		return { tasksByDay: byDay, unscheduledTasks: unscheduled };
-	}, [tasks, gridStart, gridEnd]);
+		return { tasksByDay: byDay };
+	}, [windowTasks, gridStart, gridEnd]);
 
 	const openTask = (task: Task) => {
 		void navigate({
@@ -201,23 +329,59 @@ export function AssignedTasksCalendar() {
 		});
 	};
 
+	const openMeeting = (meeting: Meeting) => {
+		void navigate({
+			to: "/projects/$projectId/meetings/$meetingId",
+			params: { projectId: meeting.project_id, meetingId: meeting.id },
+		});
+	};
+
+	// Moving the grid moves the selection with it: the panel never shows a day that
+	// the queries did not fetch.
+	const showMonth = (monthStartNext: number) => {
+		setVisibleMonth(monthStartNext);
+		const start = unitStart(monthStartNext, "week");
+		const end = nextUnit(nextUnit(monthStartNext, "month"), "week");
+		setSelectedDay((current) =>
+			current >= start && current < end
+				? current
+				: Math.min(end - 1, Math.max(start, today)),
+		);
+	};
+
+	const selectedDate = new Date(selectedDay * MS_PER_DAY);
+	const selectedMeetings = meetingsByDay.get(selectedDay) ?? [];
+	const selectedTasks = tasksByDay.get(selectedDay) ?? [];
+	const timedTasks = selectedTasks.filter((task) => !!task.due_time);
+	const allDayTasks = selectedTasks.filter((task) => !task.due_time);
+
 	if (isLoading) {
 		return <AssignedTasksCalendarSkeleton />;
 	}
 
-	if (isError) {
+	if (assignedError || windowed.error) {
 		return (
 			<div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-destructive/20 bg-destructive/5 py-10 text-center">
 				<AlertCircle className="size-6 text-destructive/40" />
 				<p className="text-sm font-medium text-destructive">
 					{t("home.myTasks.loadError")}
 				</p>
-				<ReportIssueButton error={error} />
+				<ReportIssueButton error={assignedErrorObject ?? windowed.error} />
 			</div>
 		);
 	}
 
-	if (tasks.length === 0) {
+	// An empty month the person navigated to is not "nothing assigned to you":
+	// the grid has to stay so they can keep moving and schedule something. Only
+	// the current month may collapse into the shared empty state. Meetings live
+	// in their own map, so an empty map alongside empty lanes is the honest case.
+	const isViewingCurrentMonth = monthStart === unitStart(today, "month");
+	if (
+		isViewingCurrentMonth &&
+		windowTasks.length === 0 &&
+		unscheduledTasks.length === 0 &&
+		meetingsByDay.size === 0
+	) {
 		return (
 			<div className="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/60 bg-muted/10 py-10 text-center">
 				<CheckCircle2 className="size-6 text-muted-foreground/30" />
@@ -231,6 +395,12 @@ export function AssignedTasksCalendar() {
 		);
 	}
 
+	const meetingCount = selectedMeetings.length;
+	const meetingMinutes = selectedMeetings.reduce(
+		(sum, meeting) => sum + Math.max(0, meeting.duration_minutes),
+		0,
+	);
+
 	return (
 		<div className="space-y-4" data-testid="assigned-tasks-calendar">
 			<div className="flex flex-wrap items-center gap-2">
@@ -239,7 +409,7 @@ export function AssignedTasksCalendar() {
 					variant="outline"
 					size="icon-sm"
 					aria-label={t("home.myTasks.calendar.previousMonth")}
-					onClick={() => setVisibleMonth(previousMonthStart(monthStart))}
+					onClick={() => showMonth(previousMonthStart(monthStart))}
 				>
 					<ChevronLeft className="size-4" />
 				</Button>
@@ -254,7 +424,7 @@ export function AssignedTasksCalendar() {
 					variant="outline"
 					size="icon-sm"
 					aria-label={t("home.myTasks.calendar.nextMonth")}
-					onClick={() => setVisibleMonth(nextUnit(monthStart, "month"))}
+					onClick={() => showMonth(nextUnit(monthStart, "month"))}
 				>
 					<ChevronRight className="size-4" />
 				</Button>
@@ -262,87 +432,167 @@ export function AssignedTasksCalendar() {
 					type="button"
 					variant="outline"
 					size="sm"
-					onClick={() => setVisibleMonth(unitStart(today, "month"))}
+					onClick={() => showMonth(unitStart(today, "month"))}
 				>
 					{t("home.myTasks.calendar.today")}
 				</Button>
 			</div>
 
-			<div className="overflow-x-auto rounded-xl border border-border/60 bg-card">
-				<table className="w-full min-w-[56rem] table-fixed border-collapse">
-					<caption className="sr-only">{monthTitle}</caption>
-					<thead>
-						<tr>
-							{weekdayLabels.map((label) => (
-								<th
-									key={label}
-									scope="col"
-									className="border-b border-r border-border/25 bg-muted/20 px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground last:border-r-0"
-								>
-									{label}
-								</th>
-							))}
-						</tr>
-					</thead>
-					<tbody>
-						{Array.from({ length: dayCount / 7 }, (_, weekIndex) => (
-							<tr key={days[weekIndex * 7].day}>
-								{days
-									.slice(weekIndex * 7, weekIndex * 7 + 7)
-									.map(({ day, date, isCurrentMonth, isToday }) => {
-										const dateKey = dayToISO(day).slice(0, 10);
-										const dayTasks = tasksByDay.get(day) ?? [];
-										return (
-											<td
-												key={dateKey}
-												data-date={dateKey}
-												className={cn(
-													"h-32 border-b border-r border-border/25 p-1.5 align-top last:border-r-0",
-													!isCurrentMonth &&
-														"bg-muted/15 text-muted-foreground/45",
-													isToday && "bg-primary/5",
-												)}
-											>
-												<div className="mb-1 flex justify-end">
-													<time
-														dateTime={dateKey}
+			<div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+				<div className="min-w-0 space-y-2">
+					{meetingsEnabled ? (
+						<div className="flex flex-wrap items-center gap-3 px-1 text-[11px] text-muted-foreground">
+							<span className="inline-flex items-center gap-1.5">
+								<Video aria-hidden="true" className="size-3" />
+								{t("home.myTasks.calendar.laneMeetings")}
+							</span>
+							<span className="inline-flex items-center gap-1.5">
+								<span
+									aria-hidden="true"
+									className="inline-block size-2 rounded-sm border border-primary/25 bg-primary/12"
+								/>
+								{t("home.myTasks.calendar.laneTasks")}
+							</span>
+							{meetingCount > 0 ? (
+								<span className="ml-auto tabular-nums">
+									{t("home.myTasks.calendar.day.load", {
+										count: meetingCount,
+										hours: Math.floor(meetingMinutes / 60),
+										minutes: meetingMinutes % 60,
+									})}
+								</span>
+							) : null}
+						</div>
+					) : null}
+					<div className="overflow-x-auto rounded-xl border border-border/60 bg-card">
+						<table className="w-full min-w-[56rem] table-fixed border-collapse">
+							<caption className="sr-only">{monthTitle}</caption>
+							<thead>
+								<tr>
+									{weekdayLabels.map((label) => (
+										<th
+											key={label}
+											scope="col"
+											className="border-b border-r border-border/25 bg-muted/20 px-2 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground last:border-r-0"
+										>
+											{label}
+										</th>
+									))}
+								</tr>
+							</thead>
+							<tbody>
+								{Array.from({ length: dayCount / 7 }, (_, weekIndex) => (
+									<tr key={days[weekIndex * 7].day}>
+										{days
+											.slice(weekIndex * 7, weekIndex * 7 + 7)
+											.map(({ day, date, isCurrentMonth, isToday }) => {
+												const dateKey = dayToISO(day).slice(0, 10);
+												const dayTasks = tasksByDay.get(day) ?? [];
+												const dayMeetings = meetingsEnabled
+													? (meetingsByDay.get(day) ?? [])
+													: [];
+												const isSelected = day === selectedDay;
+												return (
+													<td
+														key={dateKey}
+														data-date={dateKey}
 														className={cn(
-															"inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums",
-															isToday &&
-																"bg-primary font-semibold text-primary-foreground",
+															"h-32 border-b border-r border-border/25 p-1.5 align-top last:border-r-0",
+															!isCurrentMonth &&
+																"bg-muted/15 text-muted-foreground/45",
+															isToday && "bg-primary/5",
+															isSelected && "ring-2 ring-inset ring-primary/35",
 														)}
 													>
-														{date.getUTCDate()}
-													</time>
-												</div>
-												<div className="max-h-24 space-y-1 overflow-y-auto">
-													{dayTasks.map((task) => (
-														<CalendarTaskButton
-															key={task.id}
-															task={task}
-															projectName={
-																projectsById.get(task.project_id)?.name ??
-																task.project_id
-															}
-															dateLabel={fullDateFormatter.format(date)}
-															onClick={() => openTask(task)}
-														/>
-													))}
-												</div>
-											</td>
-										);
-									})}
-							</tr>
-						))}
-					</tbody>
-				</table>
-			</div>
+														<div className="mb-1 flex justify-end">
+															<button
+																type="button"
+																onClick={() => setSelectedDay(day)}
+																aria-pressed={isSelected}
+																aria-label={fullDateFormatter.format(date)}
+																className={cn(
+																	"inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+																	isToday &&
+																		"bg-primary font-semibold text-primary-foreground hover:bg-primary/90",
+																)}
+															>
+																{date.getUTCDate()}
+															</button>
+														</div>
+														<div className="max-h-24 space-y-1 overflow-y-auto">
+															{dayMeetings.length > 0 ? (
+																<div
+																	data-testid={`day-meetings-${dateKey}`}
+																	className="space-y-1"
+																>
+																	{dayMeetings.map((meeting) => (
+																		<CalendarMeetingButton
+																			key={meeting.id}
+																			meeting={meeting}
+																			range={meetingRangeLabel(meeting, locale)}
+																			dateLabel={fullDateFormatter.format(date)}
+																			onClick={() => openMeeting(meeting)}
+																		/>
+																	))}
+																</div>
+															) : null}
+															{dayTasks.length > 0 ? (
+																<div
+																	data-testid={`day-tasks-${dateKey}`}
+																	className="space-y-1"
+																>
+																	{dayTasks.map((task) => (
+																		<CalendarTaskButton
+																			key={task.id}
+																			task={task}
+																			projectName={
+																				projectsById.get(task.project_id)
+																					?.name ?? task.project_id
+																			}
+																			dateLabel={fullDateFormatter.format(date)}
+																			onClick={() => openTask(task)}
+																		/>
+																	))}
+																</div>
+															) : null}
+														</div>
+													</td>
+												);
+											})}
+									</tr>
+								))}
+							</tbody>
+						</table>
+					</div>
 
-			{tasksByDay.size === 0 ? (
-				<p className="rounded-xl border border-dashed border-border/60 bg-muted/10 px-4 py-6 text-center text-sm text-muted-foreground">
-					{t("home.myTasks.calendar.emptyMonth")}
-				</p>
-			) : null}
+					{tasksByDay.size === 0 && meetingsByDay.size === 0 ? (
+						<p className="rounded-xl border border-dashed border-border/60 bg-muted/10 px-4 py-6 text-center text-sm text-muted-foreground">
+							{t("home.myTasks.calendar.emptyMonth")}
+						</p>
+					) : null}
+
+					{windowed.hasNextPage || meetings.hasNextPage ? (
+						<p className="px-1 text-[11px] text-muted-foreground">
+							{t("home.myTasks.calendar.partialMonth")}
+						</p>
+					) : null}
+				</div>
+
+				<DayPanel
+					dayNumber={selectedDay}
+					title={fullDateFormatter.format(selectedDate)}
+					meetings={selectedMeetings}
+					tasks={timedTasks}
+					allDayTasks={allDayTasks}
+					meetingsEnabled={meetingsEnabled}
+					isBusy={windowed.isFetching || meetings.isFetching}
+					onOpenMeeting={openMeeting}
+					onOpenTask={openTask}
+					onCreateMeeting={(scheduledAt) => {
+						setCreateAt(scheduledAt);
+					}}
+				/>
+			</div>
 
 			{unscheduledTasks.length > 0 ? (
 				<section
@@ -395,6 +645,21 @@ export function AssignedTasksCalendar() {
 						: t("home.myTasks.loadMore")}
 				</Button>
 			) : null}
+
+			{meetingsEnabled ? (
+				<MeetingCreateDialog
+					open={createAt !== null}
+					onOpenChange={(next) => {
+						if (!next) setCreateAt(null);
+					}}
+					initialScheduledAt={createAt ?? undefined}
+					onCreated={() => setCreateAt(null)}
+				/>
+			) : null}
 		</div>
 	);
 }
+
+/** Re-exported so the day panel's slot arithmetic stays testable without rendering
+ *  the whole grid. */
+export { minutesOnDay };

@@ -156,6 +156,10 @@ type TaskService interface {
 	// memberIDs, across their respective projects — see
 	// Repository.ListAssignedTasks for the keyset-pagination contract.
 	ListAssignedTasks(ctx context.Context, memberIDs []uuid.UUID, limit int, cursorAfter *string) ([]*Task, bool, error)
+	// ListAssignedTasksWindow returns the open assigned tasks whose date span
+	// intersects the inclusive [from, to] range ("2006-01-02"), due_date
+	// ascending — see Repository.ListAssignedTasksWindow.
+	ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, from, to string, limit int, cursorAfter *string) ([]*Task, bool, error)
 	// CountOpenTasksByProjects returns the number of non-done tasks across all
 	// of projectIDs in a single query — see Repository.CountOpenTasksByProjects.
 	CountOpenTasksByProjects(ctx context.Context, projectIDs []uuid.UUID) (int64, error)

@@ -23,16 +23,20 @@ export function useProjectsLookup() {
 		}
 	}, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage]);
 
-	const projectsById = useMemo(
-		() =>
-			new Map<string, Project>(
-				(data?.pages.flatMap((page) => page.items) ?? []).map((project) => [
-					project.id,
-					project,
-				]),
-			),
+	const projects = useMemo(
+		() => data?.pages.flatMap((page) => page.items) ?? [],
 		[data],
 	);
 
-	return { projectsById };
+	const projectsById = useMemo(
+		() =>
+			new Map<string, Project>(
+				projects.map((project) => [project.id, project]),
+			),
+		[projects],
+	);
+
+	// `projects` keeps the server order for the places that list them (a project
+	// picker), `projectsById` answers the id lookups the widgets do per row.
+	return { projects, projectsById };
 }

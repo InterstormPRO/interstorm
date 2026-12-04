@@ -261,6 +261,13 @@ func New(deps Deps) http.Handler {
 						r.Get("/me/tasks", deps.Task.ListAssignedToMe)
 					}
 
+					// Cross-project meetings — home page calendar widget. The
+					// caller's own account is the whole scope, so no IAM action
+					// guards it; the repository predicate does the filtering.
+					if deps.Meeting != nil {
+						r.Get("/me/meetings", deps.Meeting.ListForAccount)
+					}
+
 					// API key management — JWT/cookie auth only.
 					if deps.APIKey != nil {
 						r.Group(func(r chi.Router) {

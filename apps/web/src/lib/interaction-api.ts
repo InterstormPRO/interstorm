@@ -796,19 +796,40 @@ export async function listSprintTasks(
 
 export const ASSIGNED_TASKS_PAGE_SIZE = 10;
 
+/** A calendar month is drawn in one request, so the windowed read asks the server
+ *  for a whole grid instead of the list view's ten rows. */
+export const ASSIGNED_TASKS_WINDOW_PAGE_SIZE = 200;
+
 /** Open tasks assigned to the current user across every project they belong
  *  to — backs the home page "My Tasks" widget. Cursor-paginated the same way
  *  as listAllTasks; the server always sorts by importance (highest first,
- *  ties broken by created_at ascending) and excludes done-category tasks. */
+ *  ties broken by created_at ascending) and excludes done-category tasks.
+ *
+ *  With `from`/`to` (YYYY-MM-DD, inclusive) the server switches to the calendar
+ *  read path: tasks whose start→due span intersects the window, sorted by
+ *  due_date. Undated tasks never match a window; they keep coming from the
+ *  plain call, which is what the "no date" bucket reads. */
 export async function listAssignedTasks(
-	opts: { cursor?: string; pageSize?: number } = {},
+	opts: {
+		cursor?: string;
+		pageSize?: number;
+		from?: string;
+		to?: string;
+		sort?: "date";
+	} = {},
 ): Promise<TaskListResult> {
+	const windowed = Boolean(opts.from && opts.to);
 	const { data } = await apiClient.instance.get<
 		SuccessEnvelope<TaskListResult>
 	>("/users/me/tasks", {
 		params: {
 			cursor: opts.cursor,
-			page_size: opts.pageSize ?? ASSIGNED_TASKS_PAGE_SIZE,
+			page_size:
+				opts.pageSize ??
+				(windowed ? ASSIGNED_TASKS_WINDOW_PAGE_SIZE : ASSIGNED_TASKS_PAGE_SIZE),
+			from: opts.from,
+			to: opts.to,
+			sort: windowed ? (opts.sort ?? "date") : opts.sort,
 			include: TASK_INCLUDE,
 		},
 	});
@@ -828,6 +849,23 @@ export const assignedTasksQueryOptions = () =>
 	>({
 		queryKey: ["users", "me", "tasks"],
 		queryFn: ({ pageParam }) => listAssignedTasks({ cursor: pageParam }),
+		initialPageParam: undefined,
+		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
+	});
+
+/** One visible month of the caller's dated tasks, for the home calendar's task
+ *  lane. Keyed by the window so navigating a month re-uses what was already read. */
+export const assignedTasksWindowQueryOptions = (from: string, to: string) =>
+	infiniteQueryOptions<
+		TaskListResult,
+		Error,
+		InfiniteData<TaskListResult>,
+		["users", "me", "tasks", "window", string, string],
+		string | undefined
+	>({
+		queryKey: ["users", "me", "tasks", "window", from, to],
+		queryFn: ({ pageParam }) =>
+			listAssignedTasks({ cursor: pageParam, from, to, sort: "date" }),
 		initialPageParam: undefined,
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});

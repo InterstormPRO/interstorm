@@ -35,7 +35,8 @@
 		"description": "描述",
 		"descriptionPlaceholder": "为参与者添加背景信息",
 		"scheduledAt": "日期和时间",
-		"durationMinutes": "时长（分钟）"
+		"durationMinutes": "时长（分钟）",
+		"project": "项目"
 	},
 	"meetings": {
 		"create": {
@@ -50,7 +51,14 @@
 			"schedule": "稍后安排",
 			"scheduleHint": "关闭以创建即时会议",
 			"submit": "创建",
-			"failed": "无法创建会议，请重试。"
+			"failed": "无法创建会议，请重试。",
+			"pickProject": "选择项目",
+			"pickProjectPlaceholder": "请选择项目",
+			"pickProjectHint": "请选择该会议所属的项目。",
+			"noWriteHint": "您无法在此项目中创建会议，请联系项目管理员获取权限。",
+			"disabledInProject": "此服务器已停用会议功能。",
+			"capabilitiesFailed": "无法检查您在此项目中的权限，请重试。",
+			"checkingProject": "正在检查权限…"
 		}
 	},
 	"status": {

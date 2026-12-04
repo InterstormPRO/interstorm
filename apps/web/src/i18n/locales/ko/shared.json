@@ -91,7 +91,22 @@
 				"today": "오늘",
 				"emptyMonth": "이번 달에 예정된 작업이 없습니다",
 				"unscheduledTitle": "날짜 없음",
-				"unscheduledDescription": "시작일이나 마감일이 설정되지 않은 작업"
+				"unscheduledDescription": "시작일이나 마감일이 설정되지 않은 작업",
+				"laneMeetings": "미팅",
+				"laneTasks": "작업",
+				"partialMonth": "이 기간의 작업이 모두 표시되지 않았습니다.",
+				"day": {
+					"load_one": "미팅 {{count}}건 · {{hours}}시간 {{minutes}}분",
+					"load_other": "미팅 {{count}}건 · {{hours}}시간 {{minutes}}분",
+					"taskLoad_one": "작업 {{count}}건",
+					"taskLoad_other": "작업 {{count}}건",
+					"newMeeting": "새 미팅",
+					"empty": "이 날에는 일정이 없습니다",
+					"allDayTask": "{{title}} — 종일",
+					"createAt": "{{time}}에 미팅 만들기",
+					"meetingLabel": "{{start}} — {{title}}",
+					"taskAt": "{{time}} 마감 — {{title}}"
+				}
 			},
 			"view": {
 				"label": "작업 보기"

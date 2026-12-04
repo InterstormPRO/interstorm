@@ -91,7 +91,22 @@
 				"today": "Hoy",
 				"emptyMonth": "No hay tareas programadas este mes",
 				"unscheduledTitle": "Sin fecha",
-				"unscheduledDescription": "Tareas sin fecha de inicio ni de vencimiento"
+				"unscheduledDescription": "Tareas sin fecha de inicio ni de vencimiento",
+				"laneMeetings": "Reuniones",
+				"laneTasks": "Tareas",
+				"partialMonth": "No se muestran todas las tareas de este periodo.",
+				"day": {
+					"load_one": "{{count}} reunión · {{hours}} h {{minutes}} min",
+					"load_other": "{{count}} reuniones · {{hours}} h {{minutes}} min",
+					"taskLoad_one": "{{count}} tarea",
+					"taskLoad_other": "{{count}} tareas",
+					"newMeeting": "Nueva reunión",
+					"empty": "No hay nada programado para este día",
+					"allDayTask": "{{title}} — todo el día",
+					"createAt": "Crear una reunión a las {{time}}",
+					"meetingLabel": "{{title}} a las {{start}}",
+					"taskAt": "{{title}} vence a las {{time}}"
+				}
 			},
 			"view": {
 				"label": "Vista de tareas"

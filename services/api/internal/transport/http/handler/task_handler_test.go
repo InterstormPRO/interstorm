@@ -37,6 +37,7 @@ type fakeTaskSvc struct {
 	lastFilter            taskdom.TaskFilter
 	customFields          []*taskdom.CustomFieldDefinition
 	lastAssignedMemberIDs []uuid.UUID
+	lastAssignedWindow    [2]string
 	lastColumnsBy         string
 }
 
@@ -190,6 +191,62 @@ func (f *fakeTaskSvc) ListAssignedTasks(_ context.Context, memberIDs []uuid.UUID
 	return out, false, nil
 }
 
+// ListAssignedTasksWindow applies the same span-intersection rule as the
+// repository, and records the bounds so a test can prove the handler forwards
+// from/to instead of silently falling back to the importance feed.
+func (f *fakeTaskSvc) ListAssignedTasksWindow(_ context.Context, memberIDs []uuid.UUID, from, to string, limit int, _ *string) ([]*taskdom.Task, bool, error) {
+	f.mu.Lock()
+	f.lastAssignedMemberIDs = memberIDs
+	f.lastAssignedWindow = [2]string{from, to}
+	f.mu.Unlock()
+
+	fromDay, err := time.Parse("2006-01-02", from)
+	if err != nil {
+		return nil, false, err
+	}
+	toDay, err := time.Parse("2006-01-02", to)
+	if err != nil {
+		return nil, false, err
+	}
+
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	want := make(map[uuid.UUID]bool, len(memberIDs))
+	for _, id := range memberIDs {
+		want[id] = true
+	}
+	var out []*taskdom.Task
+	for _, t := range f.tasks {
+		assigned := false
+		for _, a := range t.AssigneeIDs {
+			if want[a] {
+				assigned = true
+				break
+			}
+		}
+		if !assigned {
+			continue
+		}
+		// An undated task is outside every window; the unscheduled bucket reads
+		// the plain feed.
+		if t.StartDate == nil && t.DueDate == nil {
+			continue
+		}
+		if t.StartDate != nil && t.StartDate.After(toDay) {
+			continue
+		}
+		if t.DueDate != nil && t.DueDate.Before(fromDay) {
+			continue
+		}
+		cp := *t
+		out = append(out, &cp)
+	}
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, false, nil
+}
+
 func (f *fakeTaskSvc) CountOpenTasksByProjects(_ context.Context, _ []uuid.UUID) (int64, error) {
 	return 0, nil
 }
@@ -234,6 +291,9 @@ func (f *fakeTaskSvc) CreateTask(_ context.Context, in taskdom.CreateTaskInput) 
 		StatusID:     in.StatusID,
 		AssigneeIDs:  in.AssigneeIDs,
 		ReporterID:   in.ReporterID,
+		StartDate:    in.StartDate,
+		DueDate:      in.DueDate,
+		DueTime:      in.DueTime,
 		CustomFields: map[string]any{},
 		Tags:         []string{},
 		CreatedAt:    now,
@@ -1160,6 +1220,168 @@ func TestTaskHandler_ListAssignedToMe_UnauthenticatedReturns401(t *testing.T) {
 	w := doTaskRequest(r, http.MethodGet, "/users/me/tasks", nil)
 	if w.Code != http.StatusUnauthorized {
 		t.Fatalf("expected 401, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+// assignedToMeSingleProject wires the handler to one project holding the caller,
+// so the window tests can focus on the query contract rather than member
+// resolution (covered by TestTaskHandler_ListAssignedToMe_ResolvesMemberIDsAcrossProjects).
+func assignedToMeSingleProject(t *testing.T) (*fakeTaskSvc, chi.Router, uuid.UUID, uuid.UUID) {
+	t.Helper()
+	userID := uuid.New()
+	memberID := uuid.New()
+	project := &projectdom.Project{ID: uuid.New(), Name: "P"}
+	projectSvc := &mockProjectSvc{
+		listAccessible: func(context.Context, uuid.UUID, int, int) ([]*projectdom.Project, int64, error) {
+			return []*projectdom.Project{project}, 1, nil
+		},
+		listAllMembers: func(_ context.Context, projectID uuid.UUID) ([]*projectdom.ProjectMember, error) {
+			if projectID != project.ID {
+				return nil, nil
+			}
+			return []*projectdom.ProjectMember{{ID: memberID, ProjectID: project.ID, AccountID: userID}}, nil
+		},
+	}
+	taskSvc := newFakeTaskSvc()
+	return taskSvc, buildAssignedToMeRouter(taskSvc, projectSvc, userID), userID, memberID
+}
+
+func mustDate(t *testing.T, ymd string) *time.Time {
+	t.Helper()
+	at, err := time.Parse("2006-01-02", ymd)
+	if err != nil {
+		t.Fatalf("bad fixture date %q: %v", ymd, err)
+	}
+	return &at
+}
+
+// The calendar asks for a date window; the handler must forward the exact bounds
+// to the window read path, widen the page, and leave the undated remainder to the
+// plain feed's "no date" bucket.
+func TestTaskHandler_ListAssignedToMe_WindowForwardsBoundsToTheDateReadPath(t *testing.T) {
+	taskSvc, r, _, memberID := assignedToMeSingleProject(t)
+
+	seed := func(title, start, due string) {
+		_, err := taskSvc.CreateTask(context.Background(), taskdom.CreateTaskInput{
+			Title: title, AssigneeIDs: []uuid.UUID{memberID},
+			StartDate: mustDate(t, start), DueDate: mustDate(t, due),
+		})
+		if err != nil {
+			t.Fatalf("seed %q: %v", title, err)
+		}
+	}
+	seed("inside", "2026-03-03", "2026-03-05")
+	seed("touches-first-day", "2026-03-08", "2026-03-09")
+	seed("touches-last-day", "2026-03-01", "2026-03-02")
+	seed("before-window", "2026-02-20", "2026-02-27")
+	seed("after-window", "2026-03-12", "2026-03-15")
+	_, err := taskSvc.CreateTask(context.Background(), taskdom.CreateTaskInput{
+		Title: "undated", AssigneeIDs: []uuid.UUID{memberID},
+	})
+	if err != nil {
+		t.Fatalf("seed undated: %v", err)
+	}
+
+	w := doTaskRequest(r, http.MethodGet,
+		"/users/me/tasks?from=2026-03-02&to=2026-03-08&sort=date", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+
+	var env struct {
+		Data struct {
+			Items []struct {
+				Title string `json:"title"`
+			} `json:"items"`
+			PageSize int `json:"page_size"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+
+	if got := taskSvc.lastAssignedWindow; got != [2]string{"2026-03-02", "2026-03-08"} {
+		t.Fatalf("window forwarded to the service = %v, want [2026-03-02 2026-03-08]", got)
+	}
+	if env.Data.PageSize != 200 {
+		t.Errorf("page_size = %d, want 200 for a calendar window", env.Data.PageSize)
+	}
+	got := map[string]bool{}
+	for _, item := range env.Data.Items {
+		got[item.Title] = true
+	}
+	for _, title := range []string{"inside", "touches-first-day", "touches-last-day"} {
+		if !got[title] {
+			t.Errorf("window response is missing %q: %v", title, got)
+		}
+	}
+	for _, title := range []string{"before-window", "after-window", "undated"} {
+		if got[title] {
+			t.Errorf("window response should not contain %q: %v", title, got)
+		}
+	}
+}
+
+// Without the window the list view must receive exactly what it always did: the
+// importance read path, its ten-row page, and undated tasks included.
+func TestTaskHandler_ListAssignedToMe_WithoutWindowKeepsTheListContract(t *testing.T) {
+	taskSvc, r, _, memberID := assignedToMeSingleProject(t)
+	if _, err := taskSvc.CreateTask(context.Background(), taskdom.CreateTaskInput{
+		Title: "undated", AssigneeIDs: []uuid.UUID{memberID},
+	}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	if _, err := taskSvc.CreateTask(context.Background(), taskdom.CreateTaskInput{
+		Title: "dated", AssigneeIDs: []uuid.UUID{memberID},
+		StartDate: mustDate(t, "2026-03-03"), DueDate: mustDate(t, "2026-03-05"),
+	}); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+
+	w := doTaskRequest(r, http.MethodGet, "/users/me/tasks", nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var env struct {
+		Data struct {
+			Items    []any `json:"items"`
+			PageSize int   `json:"page_size"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	if taskSvc.lastAssignedWindow != [2]string{} {
+		t.Fatalf("window read path was called for a plain list request: %v", taskSvc.lastAssignedWindow)
+	}
+	if env.Data.PageSize != 10 {
+		t.Errorf("page_size = %d, want the list view's 10", env.Data.PageSize)
+	}
+	if len(env.Data.Items) != 2 {
+		t.Errorf("expected both dated and undated tasks, got %d items", len(env.Data.Items))
+	}
+}
+
+func TestTaskHandler_ListAssignedToMe_WindowValidation(t *testing.T) {
+	cases := []struct {
+		name  string
+		query string
+	}{
+		{"from without to", "?from=2026-03-02"},
+		{"to without from", "?to=2026-03-08"},
+		{"non-date from", "?from=2026-03&to=2026-03-08"},
+		{"non-date to", "?from=2026-03-02&to=March"},
+		{"sort date needs a window", "?sort=date"},
+		{"unknown sort", "?from=2026-03-02&to=2026-03-08&sort=importance"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			_, r, _, _ := assignedToMeSingleProject(t)
+			w := doTaskRequest(r, http.MethodGet, "/users/me/tasks"+tc.query, nil)
+			if w.Code != http.StatusBadRequest {
+				t.Fatalf("query %q: expected 400, got %d: %s", tc.query, w.Code, w.Body.String())
+			}
+		})
 	}
 }
 

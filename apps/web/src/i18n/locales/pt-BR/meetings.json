@@ -35,7 +35,8 @@
 		"description": "Descrição",
 		"descriptionPlaceholder": "Adicione contexto para os participantes",
 		"scheduledAt": "Data e hora",
-		"durationMinutes": "Duração (minutos)"
+		"durationMinutes": "Duração (minutos)",
+		"project": "Projeto"
 	},
 	"meetings": {
 		"create": {
@@ -50,7 +51,14 @@
 			"schedule": "Agendar para depois",
 			"scheduleHint": "Desative para criar uma reunião imediata",
 			"submit": "Criar",
-			"failed": "Não foi possível criar a reunião. Tente novamente."
+			"failed": "Não foi possível criar a reunião. Tente novamente.",
+			"pickProject": "Selecione um projeto",
+			"pickProjectPlaceholder": "Escolha um projeto",
+			"pickProjectHint": "Escolha o projeto ao qual a reunião pertence.",
+			"noWriteHint": "Você não pode criar reuniões neste projeto. Peça os direitos ao administrador.",
+			"disabledInProject": "As reuniões estão desativadas neste servidor.",
+			"capabilitiesFailed": "Não foi possível verificar seus direitos neste projeto. Tente novamente.",
+			"checkingProject": "Verificando direitos…"
 		}
 	},
 	"status": {

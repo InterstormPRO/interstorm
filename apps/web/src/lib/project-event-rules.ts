@@ -404,6 +404,11 @@ export const EVENT_RULES: EventRule[] = [
 			void ctx.queryClient.invalidateQueries({
 				queryKey: ["projects", ctx.projectId, "meetings"],
 			});
+			// The home calendar reads a cross-project feed, so a meeting changed in
+			// any project has to clear it too.
+			void ctx.queryClient.invalidateQueries({
+				queryKey: ["users", "me", "meetings"],
+			});
 			if (
 				event.type.startsWith("meeting.recording.") ||
 				event.type.startsWith("meeting.transcript.") ||

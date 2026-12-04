@@ -35,7 +35,8 @@
 		"description": "説明",
 		"descriptionPlaceholder": "参加者向けの背景を追加してください",
 		"scheduledAt": "日付と時刻",
-		"durationMinutes": "所要時間（分）"
+		"durationMinutes": "所要時間（分）",
+		"project": "プロジェクト"
 	},
 	"meetings": {
 		"create": {
@@ -50,7 +51,14 @@
 			"schedule": "後日に予約",
 			"scheduleHint": "オフにすると即時の会議を作成します",
 			"submit": "作成",
-			"failed": "会議を作成できませんでした。もう一度お試しください。"
+			"failed": "会議を作成できませんでした。もう一度お試しください。",
+			"pickProject": "プロジェクトを選択",
+			"pickProjectPlaceholder": "プロジェクトを選んでください",
+			"pickProjectHint": "この会議が属するプロジェクトを選択してください。",
+			"noWriteHint": "このプロジェクトでは会議を作成できません。管理者に権限を依頼してください。",
+			"disabledInProject": "このサーバーでは会議が無効になっています。",
+			"capabilitiesFailed": "このプロジェクトでの権限を確認できませんでした。もう一度お試しください。",
+			"checkingProject": "権限を確認中…"
 		}
 	},
 	"status": {

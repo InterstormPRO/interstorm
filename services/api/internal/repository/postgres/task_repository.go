@@ -1363,6 +1363,28 @@ func (r *TaskRepository) ListTasks(ctx context.Context, projectID uuid.UUID, fil
 // project_members), so unlike ListTasks this needs no project_id filter —
 // the caller resolves memberIDs from whichever projects it wants included.
 func (r *TaskRepository) ListAssignedTasks(ctx context.Context, memberIDs []uuid.UUID, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
+	return r.listAssigned(ctx, memberIDs, taskdom.TaskSort{By: "importance"}, limit, cursorAfter, nil)
+}
+
+// assignedTaskWindow is an inclusive [from, to] range of calendar dates in
+// "2006-01-02" form — the same representation the TaskFilter date bounds use, so
+// the parameters bind as DATE and never compare through a session timezone.
+type assignedTaskWindow struct{ from, to string }
+
+// ListAssignedTasksWindow returns open tasks whose date span intersects the
+// inclusive [from, to] range, ordered by due_date ascending. The home calendar
+// needs the whole month grid it renders: the importance-ordered feed pages at
+// ten rows, so a month silently under-reports what is on screen.
+//
+// The range intersects the span rather than testing the deadline alone — a task
+// that started before `from` and is due after `to` occupies days inside the
+// window and must appear. A task with neither date never matches; the caller's
+// "unscheduled" bucket keeps reading ListAssignedTasks.
+func (r *TaskRepository) ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, from, to string, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
+	return r.listAssigned(ctx, memberIDs, taskdom.TaskSort{By: "due_date"}, limit, cursorAfter, &assignedTaskWindow{from: from, to: to})
+}
+
+func (r *TaskRepository) listAssigned(ctx context.Context, memberIDs []uuid.UUID, sort taskdom.TaskSort, limit int, cursorAfter *string, window *assignedTaskWindow) ([]*taskdom.Task, bool, error) {
 	if len(memberIDs) == 0 {
 		return nil, false, nil
 	}
@@ -1392,7 +1414,20 @@ func (r *TaskRepository) ListAssignedTasks(ctx context.Context, memberIDs []uuid
 		baseWhere += " AND " + clause
 	}
 
-	sort := taskdom.TaskSort{By: "importance"}
+	if window != nil {
+		// Span intersection: a task keeps its date columns NULL when it has no
+		// planned date, and a NULL bound never satisfies a comparison, so each
+		// side needs its own IS NULL escape.
+		toP := b.placeholder()
+		b.args = append(b.args, window.to)
+		fromP := b.placeholder()
+		b.args = append(b.args, window.from)
+		b.whereClauses = append(b.whereClauses,
+			"(tasks.start_date IS NOT NULL OR tasks.due_date IS NOT NULL)"+
+				" AND (tasks.start_date IS NULL OR tasks.start_date <= "+toP+")"+
+				" AND (tasks.due_date IS NULL OR tasks.due_date >= "+fromP+")")
+	}
+
 	fromClause, orderByClause, selectCols := applyTaskSort(sort, b)
 
 	if cursorAfter != nil {

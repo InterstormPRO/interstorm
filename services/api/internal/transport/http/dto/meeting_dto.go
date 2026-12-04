@@ -54,6 +54,17 @@ type MeetingListResponse struct {
 	NextCursor *string           `json:"next_cursor,omitempty"`
 }
 
+// MyMeetingListResponse is the cross-project feed behind the home-page calendar.
+// `enabled` is the global meetings flag, carried here so the page can hide the
+// meetings lane without a capabilities call per project; `page_size` is what the
+// server actually applied after clamping.
+type MyMeetingListResponse struct {
+	Items      []MeetingResponse `json:"items"`
+	PageSize   int               `json:"page_size"`
+	NextCursor *string           `json:"next_cursor,omitempty"`
+	Enabled    bool              `json:"enabled"`
+}
+
 type CreateMeetingRequest struct {
 	Title           string     `json:"title"`
 	Description     string     `json:"description"`

@@ -107,6 +107,11 @@ func (h *TaskHandler) toActivityResponse(ctx context.Context, a *taskdom.Activit
 // member IDs.
 const assignedToMeMemberLookupConcurrency = 20
 
+// assignedWindowPageSize is the page size ListAssignedToMe uses in calendar
+// mode. The month grid renders up to 42 days of one user's tasks, and a single
+// request per window is what keeps the grid honest about the load it shows.
+const assignedWindowPageSize = 200
+
 // projectServiceForAssigned is the minimal project-service surface used by
 // ListAssignedToMe to resolve which projects the caller belongs to and their
 // per-project member ID — task_assignees references project_members.id, not
@@ -952,13 +957,55 @@ func (h *TaskHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
 // to, ordered by importance (most important first) then created_at (oldest
 // first), keyset-paginated via the same opaque "cursor" query param used by
 // ListTasks. Powers the cross-project "assigned to me" widget on the home page.
+//
+// With inclusive `from` and `to` (YYYY-MM-DD) it switches to calendar mode:
+// tasks whose start_date/due_date span intersects the window, ordered by
+// due_date ascending, and a page size wide enough for a month grid. `sort=date`
+// names that ordering explicitly and requires the window. Without the params the
+// response is exactly what the list view has always received.
 func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 	accountID, ok := requireAccountID(w, r)
 	if !ok {
 		return
 	}
 
-	pageSize, err := parsePageSize(r, 10, 100)
+	// Calendar window: both bounds or neither, so a half-open range can't quietly
+	// turn into "everything".
+	windowFrom := strings.TrimSpace(r.URL.Query().Get("from"))
+	windowTo := strings.TrimSpace(r.URL.Query().Get("to"))
+	if (windowFrom == "") != (windowTo == "") {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "from and to must be given together"))
+		return
+	}
+	window := windowFrom != ""
+	if window {
+		if !isValidDateString(windowFrom) {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid from"))
+			return
+		}
+		if !isValidDateString(windowTo) {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid to"))
+			return
+		}
+	}
+	rawSort := strings.TrimSpace(r.URL.Query().Get("sort"))
+	if rawSort != "" && rawSort != "date" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid sort"))
+		return
+	}
+	if rawSort == "date" && !window {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "sort=date requires from and to"))
+		return
+	}
+
+	// The list view keeps its ten-row page; the calendar asks for a whole grid at
+	// once, because paging a month through importance order is what made the grid
+	// under-report the workload it was drawing.
+	defaultPageSize, maxPageSize := 10, 100
+	if window {
+		defaultPageSize, maxPageSize = assignedWindowPageSize, assignedWindowPageSize
+	}
+	pageSize, err := parsePageSize(r, defaultPageSize, maxPageSize)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1049,7 +1096,17 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 		}
 		listCtx = iam.WithProjectScopes(listCtx, "task", byProject)
 	}
-	tasks, hasMore, err := h.svc.ListAssignedTasks(listCtx, memberIDs, pageSize, cursor)
+	listSort := taskdom.TaskSort{By: "importance"}
+	var tasks []*taskdom.Task
+	var hasMore bool
+	if window {
+		// The cursor carries its own sort key, so the order and the keyset
+		// predicate stay in step across pages.
+		listSort = taskdom.TaskSort{By: "due_date"}
+		tasks, hasMore, err = h.svc.ListAssignedTasksWindow(listCtx, memberIDs, windowFrom, windowTo, pageSize, cursor)
+	} else {
+		tasks, hasMore, err = h.svc.ListAssignedTasks(listCtx, memberIDs, pageSize, cursor)
+	}
 	if err != nil {
 		presenter.Error(w, r, err)
 		return
@@ -1068,8 +1125,8 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 
 	var nextCursor *string
 	if hasMore && len(tasks) > 0 {
-		s := taskdom.EncodeTaskCursor(tasks[len(tasks)-1], taskdom.TaskSort{By: "importance"})
-		nextCursor = &s
+		encoded := taskdom.EncodeTaskCursor(tasks[len(tasks)-1], listSort)
+		nextCursor = &encoded
 	}
 	presenter.OK(w, r, map[string]any{
 		"items":       resp,

@@ -91,7 +91,22 @@
 				"today": "Today",
 				"emptyMonth": "No tasks scheduled this month",
 				"unscheduledTitle": "Unscheduled",
-				"unscheduledDescription": "Tasks without a start or due date"
+				"unscheduledDescription": "Tasks without a start or due date",
+				"laneMeetings": "Meetings",
+				"laneTasks": "Tasks",
+				"partialMonth": "Not every task in this range is shown.",
+				"day": {
+					"load_one": "{{count}} meeting · {{hours}}h {{minutes}}m",
+					"load_other": "{{count}} meetings · {{hours}}h {{minutes}}m",
+					"taskLoad_one": "{{count}} task",
+					"taskLoad_other": "{{count}} tasks",
+					"newMeeting": "New meeting",
+					"empty": "Nothing scheduled for this day",
+					"allDayTask": "{{title}} — all day",
+					"createAt": "Create a meeting at {{time}}",
+					"meetingLabel": "{{title}} at {{start}}",
+					"taskAt": "{{title}} due at {{time}}"
+				}
 			},
 			"view": {
 				"label": "Task view"

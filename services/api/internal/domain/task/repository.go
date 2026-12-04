@@ -120,6 +120,14 @@ type TaskRepository interface {
 	// (same cursor format as the "importance" ListTasks sort).
 	// Used by the cross-project "assigned to me" home page widget.
 	ListAssignedTasks(ctx context.Context, memberIDs []uuid.UUID, limit int, cursorAfter *string) ([]*Task, bool, error)
+	// ListAssignedTasksWindow is ListAssignedTasks limited to tasks whose
+	// start_date/due_date span intersects the inclusive [from, to] date range
+	// ("2006-01-02"), ordered by due_date ascending. It exists for the home-page
+	// calendar, which renders a 42-day grid and must fetch it in one request:
+	// the importance-ordered feed's ten-row pages would under-report the month.
+	// Tasks with neither date are never returned; the caller reads those from
+	// ListAssignedTasks. Same cursor format as the "due_date" ListTasks sort.
+	ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, from, to string, limit int, cursorAfter *string) ([]*Task, bool, error)
 	// CountOpenTasksByProjects returns the number of non-done tasks across all
 	// of projectIDs in a single query, for cross-project aggregates like the
 	// home page's workspace stats widget — avoids an N-query per-project loop.

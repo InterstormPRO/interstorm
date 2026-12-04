@@ -166,8 +166,36 @@ func (s *Service) Create(ctx context.Context, in meetingdom.CreateMeetingInput) 
 	if err := s.repo.Create(ctx, m); err != nil {
 		return nil, err
 	}
+	s.addOrganizerInvite(ctx, m, in.ActorID)
 	s.publish(ctx, m, events.TopicMeetingCreated, in.ActorID, nil)
 	return m, nil
+}
+
+// addOrganizerInvite records the organizer as an accepted member of the meeting
+// they just created. It writes a meeting_invites row and deliberately not a
+// meeting_participants row: StartRecording treats any participant whose left_at
+// is NULL as somebody in the room, so a pre-created participant would make every
+// fresh meeting look occupied and allow recording an empty room. No notification
+// is sent — that would be the organizer mailing themselves.
+//
+// A failure here is not fatal and is not surfaced: the meeting exists, and the
+// cross-project feed still picks it up through created_by. An account that
+// reaches the project through a role rather than a project_members row simply
+// gets no invite row.
+func (s *Service) addOrganizerInvite(ctx context.Context, m *meetingdom.Meeting, actorID uuid.UUID) {
+	if s.members == nil {
+		return
+	}
+	member, err := s.members.FindMember(ctx, m.ProjectID, actorID)
+	if err != nil || member == nil || member.MemberType != "human" {
+		return
+	}
+	now := time.Now()
+	invite := &meetingdom.MeetingInvite{
+		ID: uuid.New(), MeetingID: m.ID, Kind: meetingdom.InviteMember, MemberID: &member.ID,
+		Status: meetingdom.InviteAccepted, RespondedAt: &now, CreatedBy: &actorID, CreatedAt: now,
+	}
+	_ = s.repo.CreateInvite(ctx, invite)
 }
 
 func (s *Service) Update(ctx context.Context, projectID, meetingID, actorID uuid.UUID, in meetingdom.UpdateMeetingInput) (*meetingdom.Meeting, error) {
@@ -254,6 +282,20 @@ func (s *Service) List(ctx context.Context, projectID uuid.UUID, filter string, 
 		}
 	}
 	return s.repo.List(ctx, projectID, filter, sourceTaskID, limit, cursor, cursorID)
+}
+
+// ListForAccount is the home-page calendar feed: one query across every project
+// the account belongs to, ordered forward in time inside [from, to).
+func (s *Service) ListForAccount(ctx context.Context, accountID uuid.UUID, from, to time.Time, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*meetingdom.Meeting, error) {
+	if !s.cfg.Meetings.Enabled {
+		// Disabled meetings are an empty calendar, not an error: the home page
+		// has no retry or setting the user could reach from a failure state.
+		return []*meetingdom.Meeting{}, nil
+	}
+	if accountID == uuid.Nil || !to.After(from) {
+		return nil, meetingdom.ErrInvalidMeeting
+	}
+	return s.repo.ListForAccount(ctx, accountID, from, to, limit, cursor, cursorID)
 }
 
 func (s *Service) ListParticipants(ctx context.Context, projectID, meetingID uuid.UUID) ([]*meetingdom.MeetingParticipant, error) {

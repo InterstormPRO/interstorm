@@ -35,7 +35,8 @@
 		"description": "Mô tả",
 		"descriptionPlaceholder": "Thêm ngữ cảnh cho người tham dự",
 		"scheduledAt": "Ngày và giờ",
-		"durationMinutes": "Thời lượng (phút)"
+		"durationMinutes": "Thời lượng (phút)",
+		"project": "Dự án"
 	},
 	"meetings": {
 		"create": {
@@ -50,7 +51,14 @@
 			"schedule": "Lên lịch sau",
 			"scheduleHint": "Tắt để tạo cuộc họp ngay lập tức",
 			"submit": "Tạo",
-			"failed": "Không thể tạo cuộc họp. Vui lòng thử lại."
+			"failed": "Không thể tạo cuộc họp. Vui lòng thử lại.",
+			"pickProject": "Chọn dự án",
+			"pickProjectPlaceholder": "Hãy chọn dự án",
+			"pickProjectHint": "Chọn dự án mà cuộc họp thuộc về.",
+			"noWriteHint": "Bạn không thể tạo cuộc họp trong dự án này; hãy xin quyền từ quản trị viên.",
+			"disabledInProject": "Cuộc họp đã bị tắt trên máy chủ này.",
+			"capabilitiesFailed": "Không kiểm tra được quyền của bạn trong dự án này. Vui lòng thử lại.",
+			"checkingProject": "Đang kiểm tra quyền…"
 		}
 	},
 	"status": {

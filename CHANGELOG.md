@@ -418,6 +418,31 @@ the released version with its date.
   (`ATTACHMENT_NOT_AUTHOR`), a project dialog warns that the file becomes visible to
   the whole team, and a card can be pushed onto a task.
 
+- **Meetings live on the home calendar, and the calendar can make one.** The home
+  page opens on **Calendar** rather than the list: every day cell carries two lanes —
+  meetings on top with their `HH:MM–HH:MM` range (a live one pulses, an ended one is
+  muted), tasks below — and the panel beside the grid draws a 00:00–24:00 axis with a
+  block per `scheduled_at + duration_minutes`, a task at its `due_time` or as an
+  all-day marker, and a header that sums the day into hours of meetings and a task
+  count. Clicking a free half-hour slot opens **Create meeting** with that time
+  already filled in. A slot belongs to no project, so the dialog gained a project
+  picker backed by a lazy capability check on the chosen project: **Create** stays
+  disabled until the server says the caller may write there, and switching the
+  project drops the source task, which is what the API's same-project FK rule
+  requires anyway. The lanes read one new endpoint instead of fanning out per
+  project: `GET /api/v1/users/me/meetings?from&to` returns the caller's meetings
+  across every project — as organizer, through an active member invite or as a
+  participant — oldest first with a keyset cursor, `scheduled`/`live`/`ended` only,
+  and an `enabled` flag in the same envelope, so an installation with meetings turned
+  off shows no lanes instead of an error. Creating a meeting now also records the
+  organizer as an accepted `member` invite, which is what makes their own meeting
+  findable by them without touching `meeting_participants` and without a
+  notification. Dated tasks for the visible window come from the existing
+  `/users/me/tasks` with `from`, `to` and `sort=date` under an interval-overlap
+  predicate on `start_date`/`due_date`, so tasks with neither date stay exactly where
+  they were — in the **Unscheduled** section. No migration: the meeting and task
+  columns already carried everything the calendar draws.
+
 ### Changed
 
 - **The protocol button says what the meeting hands over.** The action under a

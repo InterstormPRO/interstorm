@@ -9,16 +9,20 @@ import { AssignedTasksList } from "./assigned-tasks-list";
 
 type HomeTasksView = "list" | "calendar";
 
-export const HOME_TASKS_VIEW_STORAGE_KEY = "paca:home-tasks-view";
+/** Versioned on purpose: the default view changed to the calendar, and a v1 key
+ *  still holding "list" would pin every existing user onto the old default
+ *  forever. Starting fresh at v2 lets the new default land while a deliberate
+ *  switch keeps working exactly as it did. */
+export const HOME_TASKS_VIEW_STORAGE_KEY = "paca:home-tasks-view:v2";
+
+const DEFAULT_VIEW: HomeTasksView = "calendar";
 
 function readStoredView(): HomeTasksView {
 	try {
-		return window.localStorage.getItem(HOME_TASKS_VIEW_STORAGE_KEY) ===
-			"calendar"
-			? "calendar"
-			: "list";
+		const stored = window.localStorage.getItem(HOME_TASKS_VIEW_STORAGE_KEY);
+		return stored === "list" || stored === "calendar" ? stored : DEFAULT_VIEW;
 	} catch {
-		return "list";
+		return DEFAULT_VIEW;
 	}
 }
 

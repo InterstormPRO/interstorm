@@ -235,6 +235,52 @@ func (r *MeetingRepository) List(ctx context.Context, projectID uuid.UUID, filte
 	return out, nil
 }
 
+// ListForAccount returns one account's meetings across every project inside
+// [from, to), oldest first. A meeting is "mine" when I created it, when I hold
+// an active member invite, or when I have a participant row: Service.Create
+// records only created_by, so the first clause is what makes a fresh meeting
+// show up on its organizer's calendar.
+//
+// deleted_at IS NULL is not redundant with the status filter — SoftDelete writes
+// status='cancelled' together with deleted_at, and cancelled rows are excluded
+// anyway, but keeping the predicate explicit means a future status change cannot
+// silently leak deleted meetings into the feed.
+func (r *MeetingRepository) ListForAccount(ctx context.Context, accountID uuid.UUID, from, to time.Time, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*meetingdom.Meeting, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	args := []any{accountID.String(), from, to}
+	where := `deleted_at IS NULL AND status IN ('scheduled','live','ended')
+		AND scheduled_at >= $2 AND scheduled_at < $3
+		AND (created_by = $1
+			OR EXISTS (SELECT 1 FROM meeting_invites mi JOIN project_members pm ON pm.id = mi.member_id
+				WHERE mi.meeting_id = meetings.id AND mi.kind = 'member' AND mi.status <> 'revoked'
+					AND pm.deleted_at IS NULL AND pm.account_id = $1)
+			OR EXISTS (SELECT 1 FROM meeting_participants mp
+				WHERE mp.meeting_id = meetings.id AND mp.account_id = $1))`
+	if cursor != nil && cursorID != nil {
+		args = append(args, *cursor, cursorID.String())
+		where += fmt.Sprintf(` AND (scheduled_at, id) > ($%d, $%d::uuid)`, len(args)-1, len(args))
+	}
+	args = append(args, limit+1)
+	var records []meetingRecord
+	// ASC order (unlike List's DESC) so the calendar can walk a window forward
+	// from `from`; the keyset stays on (scheduled_at, id) either way.
+	if err := r.db.SelectContext(ctx, &records, `SELECT `+meetingColumns+` FROM meetings WHERE `+where+
+		` ORDER BY scheduled_at ASC, id ASC LIMIT $`+fmt.Sprint(len(args)), args...); err != nil {
+		return nil, fmt.Errorf("meeting repo: list for account: %w", err)
+	}
+	out := make([]*meetingdom.Meeting, 0, len(records))
+	for i := range records {
+		m, err := meetingFromRecord(&records[i])
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, nil
+}
+
 func (r *MeetingRepository) SoftDelete(ctx context.Context, projectID, id uuid.UUID) error {
 	result, err := r.db.ExecContext(ctx, `UPDATE meetings SET deleted_at=NOW(), updated_at=NOW(), status='cancelled',
 			egress_id=NULL, recording_file_id=NULL, protocol_file_id=NULL, transcript_text=NULL,

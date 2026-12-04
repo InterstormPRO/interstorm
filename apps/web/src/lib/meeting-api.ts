@@ -1,5 +1,6 @@
 import {
 	infiniteQueryOptions,
+	type QueryClient,
 	queryOptions,
 	useInfiniteQuery,
 	useQuery,
@@ -204,6 +205,9 @@ export const meetingQueryKeys = {
 		["projects", projectId, "meetings", "capabilities"] as const,
 	detail: (projectId: string, meetingId: string) =>
 		["projects", projectId, "meetings", meetingId] as const,
+	/** Cross-project home-page feed. Prefix of the per-window keys, so
+	 *  invalidating it refreshes every cached month at once. */
+	myFeed: ["users", "me", "meetings"] as const,
 };
 
 export function meetingCapabilitiesQueryOptions(projectId: string) {
@@ -261,6 +265,66 @@ export function useMeetings(
 	return useInfiniteQuery({
 		...meetingsInfiniteQueryOptions(projectId, filter, sourceTaskId),
 		enabled: !!projectId,
+	});
+}
+
+/** One page of the cross-project home feed. `enabled` rides along so the calendar
+ *  learns whether meetings are switched on without a second round-trip to a
+ *  project's capabilities endpoint. */
+export interface MyMeetingListPage {
+	items: Meeting[];
+	page_size: number;
+	next_cursor?: string | null;
+	enabled: boolean;
+}
+
+export const MY_MEETINGS_PAGE_SIZE = 200;
+
+/** The caller's meetings across every project inside the inclusive window.
+ *  `from`/`to` are RFC3339 instants: the calendar sends browser-local day
+ *  boundaries, and an instant keeps them exact instead of rounding to UTC. */
+export async function listMyMeetings(opts: {
+	from: string;
+	to: string;
+	cursor?: string;
+	pageSize?: number;
+}): Promise<MyMeetingListPage> {
+	return unwrap<MyMeetingListPage>(
+		apiClient.instance.get("/users/me/meetings", {
+			params: {
+				from: opts.from,
+				to: opts.to,
+				cursor: opts.cursor,
+				page_size: opts.pageSize ?? MY_MEETINGS_PAGE_SIZE,
+			},
+		}),
+	);
+}
+
+export function myMeetingsInfiniteQueryOptions(from: string, to: string) {
+	return infiniteQueryOptions({
+		queryKey: [...meetingQueryKeys.myFeed, from, to] as const,
+		queryFn: ({ pageParam }) => listMyMeetings({ from, to, cursor: pageParam }),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (last) => last.next_cursor ?? undefined,
+	});
+}
+
+/** Every write that can move a meeting off or onto the home calendar has to clear
+ *  both the project's own list and the cross-project feed, or the home page keeps
+ *  a stale month until reload. */
+export function invalidateMeetingFeeds(
+	queryClient: QueryClient,
+	projectId: string,
+): Promise<void> {
+	return queryClient.invalidateQueries({
+		predicate: (query) => {
+			const [root, second, third] = query.queryKey;
+			return (
+				(root === "projects" && second === projectId && third === "meetings") ||
+				(root === "users" && second === "me" && third === "meetings")
+			);
+		},
 	});
 }
 

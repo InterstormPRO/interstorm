@@ -91,7 +91,22 @@
 				"today": "今天",
 				"emptyMonth": "本月没有已安排的任务",
 				"unscheduledTitle": "未安排日期",
-				"unscheduledDescription": "没有开始日期或截止日期的任务"
+				"unscheduledDescription": "没有开始日期或截止日期的任务",
+				"laneMeetings": "会议",
+				"laneTasks": "任务",
+				"partialMonth": "未显示此时间段内的全部任务。",
+				"day": {
+					"load_one": "{{count}} 场会议 · {{hours}} 小时 {{minutes}} 分钟",
+					"load_other": "{{count}} 场会议 · {{hours}} 小时 {{minutes}} 分钟",
+					"taskLoad_one": "{{count}} 个任务",
+					"taskLoad_other": "{{count}} 个任务",
+					"newMeeting": "新建会议",
+					"empty": "这一天没有安排",
+					"allDayTask": "{{title}} — 全天",
+					"createAt": "在 {{time}} 创建会议",
+					"meetingLabel": "{{start}} — {{title}}",
+					"taskAt": "{{time}} 截止 — {{title}}"
+				}
 			},
 			"view": {
 				"label": "任务视图"

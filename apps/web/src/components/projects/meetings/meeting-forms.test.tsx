@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
 	updateMeeting: vi.fn(),
 	attachProtocolToTask: vi.fn(),
 	navigate: vi.fn(),
+	capabilities: vi.fn(),
+	projects: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -40,6 +42,27 @@ vi.mock("@/lib/meeting-api", async (importOriginal) => {
 		createMeeting: mocks.createMeeting,
 		updateMeeting: mocks.updateMeeting,
 		attachProtocolToTask: mocks.attachProtocolToTask,
+		// The dialog checks rights lazily, only for the project it was given, so
+		// the test drives the answer instead of a server.
+		meetingCapabilitiesQueryOptions: (projectId: string) => ({
+			queryKey: ["test", "capabilities", projectId],
+			queryFn: () => mocks.capabilities(projectId),
+			staleTime: 0,
+			retry: false,
+		}),
+	};
+});
+
+vi.mock("@/lib/project-api", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@/lib/project-api")>();
+	return {
+		...actual,
+		projectsLookupInfiniteQueryOptions: () => ({
+			queryKey: ["test", "projects", "lookup"],
+			queryFn: () => mocks.projects(),
+			initialPageParam: 1,
+			getNextPageParam: () => undefined,
+		}),
 	};
 });
 
@@ -77,7 +100,25 @@ beforeEach(() => {
 	mocks.updateMeeting.mockReset();
 	mocks.attachProtocolToTask.mockReset();
 	mocks.navigate.mockReset();
+	mocks.capabilities.mockReset();
+	mocks.projects.mockReset();
+	mocks.projects.mockResolvedValue({
+		items: [
+			{ id: "proj-a", name: "Project Alpha" },
+			{ id: "proj-b", name: "Project Beta" },
+		],
+		next_cursor: null,
+	});
 });
+
+/** Base-UI renders the project picker as a combobox whose popup is a portal, so
+ *  the option only exists after the trigger is clicked. */
+async function pickProject(name: string) {
+	await userEvent.click(screen.getAllByRole("combobox")[0]);
+	await userEvent.click(
+		within(await screen.findByRole("listbox")).getByRole("option", { name }),
+	);
+}
 
 describe("meeting forms", () => {
 	it("creates a scheduled meeting from its source task", async () => {
@@ -197,5 +238,141 @@ describe("meeting forms", () => {
 				false,
 			),
 		);
+	});
+
+	describe("without a project from the caller", () => {
+		it("names what is missing before a project is picked", () => {
+			render(<MeetingCreateDialog open onOpenChange={vi.fn()} />, { wrapper });
+			expect(
+				screen.getByText("Pick the project this meeting belongs to."),
+			).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+			expect(mocks.capabilities).not.toHaveBeenCalled();
+		});
+
+		it("keeps creating blocked where the person has no write rights", async () => {
+			mocks.capabilities.mockResolvedValue({
+				enabled: true,
+				can_write: false,
+			});
+			render(<MeetingCreateDialog open onOpenChange={vi.fn()} />, { wrapper });
+			await pickProject("Project Alpha");
+			await waitFor(() =>
+				expect(mocks.capabilities).toHaveBeenCalledWith("proj-a"),
+			);
+			expect(
+				screen.getByText(
+					"You can't create meetings in this project. Ask its administrator for the rights.",
+				),
+			).toBeInTheDocument();
+			await userEvent.type(screen.getByLabelText("Title"), "Kickoff");
+			expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+			expect(mocks.createMeeting).not.toHaveBeenCalled();
+		});
+
+		it("says when the server runs without meetings", async () => {
+			mocks.capabilities.mockResolvedValue({
+				enabled: false,
+				can_write: false,
+			});
+			render(<MeetingCreateDialog open onOpenChange={vi.fn()} />, { wrapper });
+			await pickProject("Project Alpha");
+			await waitFor(() =>
+				expect(
+					screen.getByText("Meetings are turned off on this server."),
+				).toBeInTheDocument(),
+			);
+		});
+
+		it("says when the rights check itself failed", async () => {
+			mocks.capabilities.mockRejectedValue(new Error("network"));
+			render(<MeetingCreateDialog open onOpenChange={vi.fn()} />, { wrapper });
+			await pickProject("Project Alpha");
+			await waitFor(() =>
+				expect(
+					screen.getByText(
+						"Couldn't check your rights in this project. Please try again.",
+					),
+				).toBeInTheDocument(),
+			);
+		});
+
+		it("creates the meeting in the picked project", async () => {
+			mocks.capabilities.mockResolvedValue({
+				enabled: true,
+				can_write: true,
+			});
+			mocks.createMeeting.mockResolvedValue({
+				...meeting,
+				project_id: "proj-b",
+			});
+			render(<MeetingCreateDialog open onOpenChange={vi.fn()} />, { wrapper });
+			await pickProject("Project Beta");
+			await userEvent.type(screen.getByLabelText("Title"), "Kickoff");
+			await waitFor(() =>
+				expect(screen.getByRole("button", { name: "Create" })).toBeEnabled(),
+			);
+			await userEvent.click(screen.getByRole("button", { name: "Create" }));
+			await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledOnce());
+			expect(mocks.createMeeting).toHaveBeenCalledWith(
+				"proj-b",
+				expect.objectContaining({ title: "Kickoff" }),
+			);
+			expect(mocks.navigate).toHaveBeenCalledWith(
+				expect.objectContaining({
+					params: { projectId: "proj-b", meetingId: "meeting-1" },
+				}),
+			);
+		});
+
+		it("drops the linked task when the project changes", async () => {
+			mocks.capabilities.mockResolvedValue({
+				enabled: true,
+				can_write: true,
+			});
+			mocks.createMeeting.mockResolvedValue(meeting);
+			render(<MeetingCreateDialog open onOpenChange={vi.fn()} />, { wrapper });
+			await pickProject("Project Alpha");
+			await userEvent.click(
+				screen.getByRole("button", { name: "Link a task" }),
+			);
+			await userEvent.click(
+				screen.getByRole("button", { name: /Source task/ }),
+			);
+			expect(screen.getByText("#1 — Source task")).toBeInTheDocument();
+			await pickProject("Project Beta");
+			// A task of the old project would break the foreign key of the new one.
+			expect(screen.queryByText("#1 — Source task")).not.toBeInTheDocument();
+			expect(
+				screen.getByRole("button", { name: "Link a task" }),
+			).toBeInTheDocument();
+			await userEvent.click(screen.getByRole("button", { name: "Create" }));
+			await waitFor(() => expect(mocks.createMeeting).toHaveBeenCalledOnce());
+			expect(mocks.createMeeting).toHaveBeenCalledWith(
+				"proj-b",
+				expect.objectContaining({
+					title: "Source task",
+					source_task_id: null,
+				}),
+			);
+		});
+
+		it("starts at the calendar slot it was opened from", () => {
+			render(
+				<MeetingCreateDialog
+					projectId="project-1"
+					open
+					onOpenChange={vi.fn()}
+					initialScheduledAt="2026-11-24T14:00"
+				/>,
+				{ wrapper },
+			);
+			expect(screen.getByLabelText("Date and time")).toHaveValue(
+				"2026-11-24T14:00",
+			);
+			expect(
+				screen.getByRole("switch", { name: "Schedule for later" }),
+			).toBeChecked();
+		});
 	});
 });

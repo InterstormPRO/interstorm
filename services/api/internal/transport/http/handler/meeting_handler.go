@@ -151,6 +151,100 @@ func (h *MeetingHandler) List(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.MeetingListResponse{Items: items, NextCursor: nextCursor})
 }
 
+// myMeetingsPageSize is what the home calendar asks for: a whole 42-day month
+// grid for one account comfortably fits in one request for normal use.
+const myMeetingsPageSize = 200
+
+// parseWindowBound accepts a full RFC3339 instant or a plain date, which becomes
+// the start of that UTC day. The calendar sends instants so its browser-local
+// day boundaries stay exact; a bare date is allowed for hand-made calls.
+func parseWindowBound(raw, name string) (time.Time, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return time.Time{}, nil
+	}
+	if at, err := time.Parse(time.RFC3339, raw); err == nil {
+		return at, nil
+	}
+	if day, err := time.Parse("2006-01-02", raw); err == nil {
+		return day, nil
+	}
+	return time.Time{}, apierr.New(apierr.CodeBadRequest, "invalid "+name)
+}
+
+// ListForAccount serves GET /api/v1/users/me/meetings, the cross-project feed
+// behind the home-page calendar. There is no project id in the path: the
+// repository predicate (organizer, active member invite, or participant row) is
+// what limits visibility to the caller, exactly like /users/me/tasks.
+func (h *MeetingHandler) ListForAccount(w http.ResponseWriter, r *http.Request) {
+	actorID, ok := meetingActor(w, r)
+	if !ok {
+		return
+	}
+	query := r.URL.Query()
+	from, err := parseWindowBound(query.Get("from"), "from")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	to, err := parseWindowBound(query.Get("to"), "to")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if from.IsZero() || to.IsZero() {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "from and to are required"))
+		return
+	}
+	if !to.After(from) {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "to must be after from"))
+		return
+	}
+	// The widest real window is a month grid plus a week of overflow; anything
+	// larger would turn a page render into a table scan.
+	if to.Sub(from) > 92*24*time.Hour {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "window must not exceed 92 days"))
+		return
+	}
+	limit, err := strconv.Atoi(query.Get("page_size"))
+	if err != nil || limit <= 0 {
+		limit = myMeetingsPageSize
+	}
+	if limit > 500 {
+		limit = 500
+	}
+	cursorAt, cursorID, err := decodeMeetingCursor(query.Get("cursor"))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	meetings, err := h.svc.ListForAccount(r.Context(), actorID, from, to, limit, cursorAt, cursorID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	hasMore := len(meetings) > limit
+	if hasMore {
+		meetings = meetings[:limit]
+	}
+	items := make([]dto.MeetingResponse, 0, len(meetings))
+	for _, m := range meetings {
+		items = append(items, dto.MeetingFromEntity(m))
+	}
+	var nextCursor *string
+	if hasMore && len(meetings) > 0 {
+		last := meetings[len(meetings)-1]
+		encoded := encodeMeetingCursor(last.ScheduledAt, last.ID)
+		nextCursor = &encoded
+	}
+	// Capabilities reads config only, so the global flag costs nothing here and
+	// saves the page a capabilities call per project.
+	capabilities, _ := h.svc.Capabilities(r.Context(), uuid.Nil, actorID)
+	presenter.OK(w, r, dto.MyMeetingListResponse{
+		Items: items, PageSize: limit, NextCursor: nextCursor, Enabled: capabilities.Enabled,
+	})
+}
+
 func (h *MeetingHandler) Create(w http.ResponseWriter, r *http.Request) {
 	projectID, err := parseProjectID(r)
 	if err != nil {

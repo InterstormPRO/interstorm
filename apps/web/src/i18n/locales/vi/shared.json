@@ -91,7 +91,22 @@
 				"today": "Hôm nay",
 				"emptyMonth": "Không có nhiệm vụ nào được lên lịch trong tháng này",
 				"unscheduledTitle": "Chưa có ngày",
-				"unscheduledDescription": "Nhiệm vụ chưa có ngày bắt đầu hoặc ngày hết hạn"
+				"unscheduledDescription": "Nhiệm vụ chưa có ngày bắt đầu hoặc ngày hết hạn",
+				"laneMeetings": "Cuộc họp",
+				"laneTasks": "Tác vụ",
+				"partialMonth": "Không phải mọi tác vụ trong khoảng này đều được hiển thị.",
+				"day": {
+					"load_one": "{{count}} cuộc họp · {{hours}} giờ {{minutes}} phút",
+					"load_other": "{{count}} cuộc họp · {{hours}} giờ {{minutes}} phút",
+					"taskLoad_one": "{{count}} tác vụ",
+					"taskLoad_other": "{{count}} tác vụ",
+					"newMeeting": "Cuộc họp mới",
+					"empty": "Không có lịch cho ngày này",
+					"allDayTask": "{{title}} — cả ngày",
+					"createAt": "Tạo cuộc họp lúc {{time}}",
+					"meetingLabel": "{{title}} lúc {{start}}",
+					"taskAt": "{{title}} đến hạn lúc {{time}}"
+				}
 			},
 			"view": {
 				"label": "Chế độ xem nhiệm vụ"

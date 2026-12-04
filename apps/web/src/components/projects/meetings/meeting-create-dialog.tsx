@@ -1,8 +1,9 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { CalendarClock, FileText, Video, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useProjectsLookup } from "@/components/home/use-projects-lookup";
 import { Button } from "@/components/ui/button";
 import {
 	Dialog,
@@ -14,14 +15,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { Task } from "@/lib/interaction-api";
 import {
 	createMeeting,
+	invalidateMeetingFeeds,
 	type Meeting,
-	meetingQueryKeys,
+	meetingCapabilitiesQueryOptions,
 } from "@/lib/meeting-api";
 import { notifyError } from "@/lib/notify";
 import { defaultScheduledValue, dueMomentValue } from "./schedule";
@@ -37,20 +46,34 @@ export function MeetingCreateDialog({
 	open,
 	onOpenChange,
 	sourceTask: sourceTaskProp,
+	initialScheduledAt,
 	onCreated,
 }: {
-	projectId: string;
+	/** Omitted when the meeting's project is still to be chosen, i.e. when the
+	 *  dialog is opened from the home calendar rather than from a project. */
+	projectId?: string;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	sourceTask?: MeetingSourceTask | null;
+	/** `datetime-local` value of the calendar slot the person clicked. */
+	initialScheduledAt?: string;
 	onCreated?: (meeting: Meeting) => void;
 }) {
 	const { t } = useTranslation("meetings");
 	const navigate = useNavigate();
 	const queryClient = useQueryClient();
+	const { projects } = useProjectsLookup();
+	const [pickedProject, setPickedProject] = useState("");
+	const project = projectId ?? pickedProject;
+	// Without a project id from the caller the meeting belongs to whatever the
+	// person picks here, so its rights are unknown until capabilities answers.
+	const picksProject = !projectId;
 	// A meeting planned from a task starts at that task's due moment, so it is
-	// scheduled by default and the switch is already on.
-	const initialMoment = sourceTaskProp ? dueMomentValue(sourceTaskProp) : null;
+	// scheduled by default and the switch is already on. A calendar slot wins
+	// over the task, because it is the moment the person just clicked.
+	const initialMoment =
+		initialScheduledAt ??
+		(sourceTaskProp ? dueMomentValue(sourceTaskProp) : null);
 	const [sourceTask, setSourceTask] = useState<MeetingSourceTask | null>(
 		sourceTaskProp ?? null,
 	);
@@ -62,6 +85,28 @@ export function MeetingCreateDialog({
 		() => initialMoment ?? defaultScheduledValue(),
 	);
 	const [duration, setDuration] = useState(60);
+
+	// The calendar keeps the dialog mounted and moves it from slot to slot, so a
+	// fresh opening has to re-seed the form instead of keeping the last draft.
+	const seedTaskId = sourceTaskProp?.id ?? null;
+	const seedMoment = initialScheduledAt ?? null;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: reseeding on every render would erase what the person typed; an opening is exactly one seed.
+	useEffect(() => {
+		if (!open) return;
+		setSourceTask(sourceTaskProp ?? null);
+		setTitle(sourceTaskProp?.title ?? "");
+		setDescription("");
+		setPickerOpen(false);
+		setDuration(60);
+		const moment = seedMoment ?? (seedTaskId ? initialMoment : null);
+		setScheduled(moment !== null);
+		setScheduledAt(moment ?? defaultScheduledValue());
+	}, [open, seedTaskId, seedMoment]);
+
+	const capabilities = useQuery({
+		...meetingCapabilitiesQueryOptions(project),
+		enabled: picksProject && open && !!project,
+	});
 
 	/** Linking a task copies its due moment into the meeting's start: "the
 	 *  task's time is the meeting's time". The meeting keeps its own copy from
@@ -86,9 +131,18 @@ export function MeetingCreateDialog({
 		setPickerOpen(false);
 	};
 
+	/** A meeting's project never changes after creation and `source_task_id` has
+	 *  a foreign key into that same project, so picking another one invalidates
+	 *  the task that was linked. */
+	const chooseProject = (next: string) => {
+		setPickedProject(next);
+		setSourceTask(null);
+		setPickerOpen(false);
+	};
+
 	const createMutation = useMutation({
 		mutationFn: () =>
-			createMeeting(projectId, {
+			createMeeting(project, {
 				title: title.trim(),
 				description: description.trim(),
 				duration_minutes: duration,
@@ -96,25 +150,39 @@ export function MeetingCreateDialog({
 				source_task_id: sourceTask?.id ?? null,
 			}),
 		onSuccess: (meeting) => {
-			void queryClient.invalidateQueries({
-				queryKey: meetingQueryKeys.all(projectId),
-			});
+			// The home calendar reads a cross-project feed, so the project's own
+			// list alone would leave the month grid stale until reload.
+			void invalidateMeetingFeeds(queryClient, meeting.project_id);
 			onOpenChange(false);
 			onCreated?.(meeting);
 			navigate({
 				to: "/projects/$projectId/meetings/$meetingId",
-				params: { projectId, meetingId: meeting.id },
+				params: { projectId: meeting.project_id, meetingId: meeting.id },
 			});
 		},
 		onError: (error) => notifyError(error, t("meetings.create.failed")),
 	});
 
+	/** Why creating is not possible here yet, spelled out for the person rather
+	 *  than left to a greyed-out button. */
+	const blockedReason = !project
+		? t("meetings.create.pickProjectHint")
+		: capabilities.isError
+			? t("meetings.create.capabilitiesFailed")
+			: capabilities.data?.enabled === false
+				? t("meetings.create.disabledInProject")
+				: capabilities.data && capabilities.data.can_write !== true
+					? t("meetings.create.noWriteHint")
+					: null;
+
 	const canSubmit =
 		!!title.trim() &&
+		!!project &&
 		Number.isInteger(duration) &&
 		duration >= 5 &&
 		duration <= 480 &&
 		(!scheduled || !!scheduledAt) &&
+		(!picksProject || capabilities.data?.can_write === true) &&
 		!createMutation.isPending;
 
 	return (
@@ -132,6 +200,43 @@ export function MeetingCreateDialog({
 					</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">
+					{picksProject && (
+						<div className="space-y-1.5">
+							<Label htmlFor="meeting-project">{t("fields.project")}</Label>
+							<Select
+								value={project}
+								onValueChange={(next) => {
+									if (next) chooseProject(next);
+								}}
+								disabled={createMutation.isPending}
+							>
+								<SelectTrigger
+									id="meeting-project"
+									className="w-full"
+									aria-label={t("meetings.create.pickProject")}
+								>
+									<SelectValue
+										placeholder={t("meetings.create.pickProjectPlaceholder")}
+									/>
+								</SelectTrigger>
+								<SelectContent>
+									{projects.map((option) => (
+										<SelectItem key={option.id} value={option.id}>
+											{option.name}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							{blockedReason ? (
+								<p className="text-xs text-muted-foreground">{blockedReason}</p>
+							) : capabilities.isPending ? (
+								<p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+									<Spinner className="size-3" />
+									{t("meetings.create.checkingProject")}
+								</p>
+							) : null}
+						</div>
+					)}
 					<div className="space-y-1.5">
 						<Label htmlFor="meeting-title">{t("fields.title")}</Label>
 						<Input
@@ -154,56 +259,59 @@ export function MeetingCreateDialog({
 							rows={3}
 						/>
 					</div>
-					<div className="space-y-1.5">
-						<Label>{t("fields.task")}</Label>
-						{sourceTask ? (
-							<div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/25 px-3 py-2">
-								<FileText className="size-3.5 shrink-0 text-primary" />
-								<span className="min-w-0 flex-1 truncate text-sm">
-									{taskLabel(sourceTask)}
-								</span>
+					{project && (
+						<div className="space-y-1.5">
+							<Label>{t("fields.task")}</Label>
+							{sourceTask ? (
+								<div className="flex items-center gap-2 rounded-lg border border-border/60 bg-muted/25 px-3 py-2">
+									<FileText className="size-3.5 shrink-0 text-primary" />
+									<span className="min-w-0 flex-1 truncate text-sm">
+										{taskLabel(sourceTask)}
+									</span>
+									<Button
+										type="button"
+										size="sm"
+										variant="ghost"
+										onClick={() => setPickerOpen((prev) => !prev)}
+									>
+										{t("meetings.create.changeTask")}
+									</Button>
+									<Button
+										type="button"
+										size="sm"
+										variant="ghost"
+										className="text-destructive"
+										aria-label={t("meetings.create.detachTask")}
+										onClick={detachTask}
+									>
+										<X className="size-3.5" />
+									</Button>
+								</div>
+							) : (
 								<Button
 									type="button"
-									size="sm"
-									variant="ghost"
+									variant="outline"
+									className="w-full justify-start"
 									onClick={() => setPickerOpen((prev) => !prev)}
 								>
-									{t("meetings.create.changeTask")}
+									<FileText className="size-3.5" />
+									{t("meetings.create.linkTask")}
 								</Button>
-								<Button
-									type="button"
-									size="sm"
-									variant="ghost"
-									className="text-destructive"
-									aria-label={t("meetings.create.detachTask")}
-									onClick={detachTask}
-								>
-									<X className="size-3.5" />
-								</Button>
-							</div>
-						) : (
-							<Button
-								type="button"
-								variant="outline"
-								className="w-full justify-start"
-								onClick={() => setPickerOpen((prev) => !prev)}
-							>
-								<FileText className="size-3.5" />
-								{t("meetings.create.linkTask")}
-							</Button>
-						)}
-						{pickerOpen && (
-							<TaskPicker
-								projectId={projectId}
-								active={open && pickerOpen}
-								searchPlaceholder={t("meetings.create.searchTasks")}
-								emptyLabel={t("meetings.create.noTasks")}
-								selectedId={sourceTask?.id}
-								onSelect={chooseTask}
-								listClassName="max-h-48"
-							/>
-						)}
-					</div>
+							)}
+							{pickerOpen && (
+								<TaskPicker
+									key={project}
+									projectId={project}
+									active={open && pickerOpen}
+									searchPlaceholder={t("meetings.create.searchTasks")}
+									emptyLabel={t("meetings.create.noTasks")}
+									selectedId={sourceTask?.id}
+									onSelect={chooseTask}
+									listClassName="max-h-48"
+								/>
+							)}
+						</div>
+					)}
 					<div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 p-3">
 						<div>
 							<p className="text-sm font-medium">

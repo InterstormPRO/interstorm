@@ -35,7 +35,8 @@
 		"descriptionPlaceholder": "Add context for the participants",
 		"scheduledAt": "Date and time",
 		"durationMinutes": "Duration (minutes)",
-		"task": "Task"
+		"task": "Task",
+		"project": "Project"
 	},
 	"meetings": {
 		"create": {
@@ -50,7 +51,14 @@
 			"detachTask": "Unlink task",
 			"linkTask": "Link a task",
 			"searchTasks": "Search tasks",
-			"noTasks": "No matching tasks"
+			"noTasks": "No matching tasks",
+			"pickProject": "Select a project",
+			"pickProjectPlaceholder": "Choose a project",
+			"pickProjectHint": "Pick the project this meeting belongs to.",
+			"noWriteHint": "You can't create meetings in this project. Ask its administrator for the rights.",
+			"disabledInProject": "Meetings are turned off on this server.",
+			"capabilitiesFailed": "Couldn't check your rights in this project. Please try again.",
+			"checkingProject": "Checking your rights…"
 		}
 	},
 	"taskPicker": {

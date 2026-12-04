@@ -293,6 +293,12 @@ type Repository interface {
 	FindByID(ctx context.Context, projectID, id uuid.UUID) (*Meeting, error)
 	FindByIDUnscoped(ctx context.Context, id uuid.UUID) (*Meeting, error)
 	List(ctx context.Context, projectID uuid.UUID, filter string, sourceTaskID *uuid.UUID, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*Meeting, error)
+	// ListForAccount returns one account's meetings across every project inside
+	// [from, to): the organizer, an account with an active member invite, or an
+	// account with a participant row. Cancelled and soft-deleted meetings are
+	// never returned. The home-page calendar has no project context to fan out
+	// over, so this is the single cross-project read path.
+	ListForAccount(ctx context.Context, accountID uuid.UUID, from, to time.Time, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*Meeting, error)
 	SoftDelete(ctx context.Context, projectID, id uuid.UUID) error
 	CreateInvite(ctx context.Context, invite *MeetingInvite) error
 	ListInvites(ctx context.Context, meetingID uuid.UUID) ([]*MeetingInvite, error)
@@ -364,6 +370,10 @@ type Service interface {
 	ListParticipants(ctx context.Context, projectID, meetingID uuid.UUID) ([]*MeetingParticipant, error)
 	ListProtocolAttachments(ctx context.Context, projectID, meetingID uuid.UUID) ([]*ProtocolAttachment, error)
 	List(ctx context.Context, projectID uuid.UUID, filter string, sourceTaskID *uuid.UUID, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*Meeting, error)
+	// ListForAccount backs the home-page calendar. When meetings are disabled it
+	// returns an empty slice rather than ErrMeetingsDisabled, because the home
+	// page must not show an error state for a feature the workspace switched off.
+	ListForAccount(ctx context.Context, accountID uuid.UUID, from, to time.Time, limit int, cursor *time.Time, cursorID *uuid.UUID) ([]*Meeting, error)
 	Delete(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error
 	Join(ctx context.Context, in JoinInput) (*JoinResult, error)
 	End(ctx context.Context, projectID, meetingID, actorID uuid.UUID) error

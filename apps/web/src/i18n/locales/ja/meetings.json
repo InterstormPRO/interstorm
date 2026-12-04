@@ -185,7 +185,7 @@
 		"basedOn": "テンプレート「{{template}}」に基づく",
 		"template": "議事録テンプレート",
 		"baseTemplate": "基本の議事録",
-		"generate": "議事録を作成",
+		"generate": "議事録と文字起こしを作成",
 		"regenerate": "再生成",
 		"generatingHint": "文字起こしから議事録を作成しています。通常1分ほどかかります。ページは自動的に更新されます。",
 		"baseNotice": "基本の議事録を表示しています：{{reason}}",

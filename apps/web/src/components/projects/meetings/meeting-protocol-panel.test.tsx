@@ -132,7 +132,7 @@ describe("meeting protocol panel", () => {
 			).length,
 		).toBeGreaterThan(0);
 		expect(
-			screen.getByRole("button", { name: "Create protocol" }),
+			screen.getByRole("button", { name: "Create protocol and transcript" }),
 		).toBeDisabled();
 	});
 
@@ -140,7 +140,9 @@ describe("meeting protocol panel", () => {
 		mocks.templates = [baseTemplate(), { ...ownTemplate(), is_default: true }];
 		renderPanel(meeting());
 
-		const button = screen.getByRole("button", { name: "Create protocol" });
+		const button = screen.getByRole("button", {
+			name: "Create protocol and transcript",
+		});
 		expect(button).toBeEnabled();
 		await userEvent.click(button);
 
@@ -156,7 +158,7 @@ describe("meeting protocol panel", () => {
 		renderPanel(meeting());
 
 		await userEvent.click(
-			screen.getByRole("button", { name: "Create protocol" }),
+			screen.getByRole("button", { name: "Create protocol and transcript" }),
 		);
 
 		// A null template means "the project default, then the base one".
@@ -178,7 +180,7 @@ describe("meeting protocol panel", () => {
 		// While a generation runs the button carries a spinner, whose own
 		// accessibility label joins the name.
 		expect(
-			screen.getByRole("button", { name: /Create protocol/ }),
+			screen.getByRole("button", { name: /Create protocol and transcript/ }),
 		).toBeDisabled();
 	});
 
@@ -244,7 +246,7 @@ describe("meeting protocol panel", () => {
 		renderPanel(meeting());
 
 		await userEvent.click(
-			screen.getByRole("button", { name: "Create protocol" }),
+			screen.getByRole("button", { name: "Create protocol and transcript" }),
 		);
 
 		expect(

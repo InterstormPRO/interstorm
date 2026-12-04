@@ -185,7 +185,7 @@
 		"basedOn": "Based on the {{template}} template",
 		"template": "Protocol template",
 		"baseTemplate": "Base meeting protocol",
-		"generate": "Create protocol",
+		"generate": "Create protocol and transcript",
 		"regenerate": "Regenerate",
 		"generatingHint": "The protocol is being written from the transcript. This usually takes up to a minute; the page updates by itself.",
 		"baseNotice": "Showing the base protocol: {{reason}}",

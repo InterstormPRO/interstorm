@@ -420,6 +420,12 @@ the released version with its date.
 
 ### Changed
 
+- **The protocol button says what the meeting hands over.** The action under a
+  finished meeting is now named **Create protocol and transcript**
+  («Создать протокол и расшифровку») instead of *Create protocol*, because the
+  pair is what a person is after once the call ends. *Regenerate* keeps its
+  narrower name on purpose: a second run rewrites the protocol from the
+  transcript it already has and does not touch the transcript itself.
 - **A recording starts without asking permission.** Starting one used to be
   blocked until everyone in the room had opted in, which turned a meeting's
   first minutes into paperwork. The room already paints a live **recording**

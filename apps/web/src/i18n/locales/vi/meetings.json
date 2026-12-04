@@ -185,7 +185,7 @@
 		"basedOn": "Dựa trên mẫu {{template}}",
 		"template": "Mẫu biên bản",
 		"baseTemplate": "Biên bản cơ bản",
-		"generate": "Tạo biên bản",
+		"generate": "Tạo biên bản và bản phiên dịch",
 		"regenerate": "Tạo lại",
 		"generatingHint": "Biên bản đang được tạo từ bản ghi lời. Thường mất đến một phút; trang sẽ tự cập nhật.",
 		"baseNotice": "Đang hiển thị biên bản cơ bản: {{reason}}",

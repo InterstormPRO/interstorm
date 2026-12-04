@@ -185,7 +185,7 @@
 		"basedOn": "D'après le modèle {{template}}",
 		"template": "Modèle de compte rendu",
 		"baseTemplate": "Compte rendu de base",
-		"generate": "Créer le compte rendu",
+		"generate": "Créer le compte rendu et la transcription",
 		"regenerate": "Régénérer",
 		"generatingHint": "Le compte rendu est rédigé à partir de la transcription. Cela prend généralement jusqu'à une minute ; la page se met à jour toute seule.",
 		"baseNotice": "Compte rendu de base affiché : {{reason}}",

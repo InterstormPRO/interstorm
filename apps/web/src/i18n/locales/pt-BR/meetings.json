@@ -185,7 +185,7 @@
 		"basedOn": "Com base no modelo {{template}}",
 		"template": "Modelo da ata",
 		"baseTemplate": "Ata básica da reunião",
-		"generate": "Criar ata",
+		"generate": "Criar ata e transcrição",
 		"regenerate": "Gerar novamente",
 		"generatingHint": "A ata está sendo redigida a partir da transcrição. Normalmente leva até um minuto; a página se atualiza sozinha.",
 		"baseNotice": "Exibindo a ata básica: {{reason}}",

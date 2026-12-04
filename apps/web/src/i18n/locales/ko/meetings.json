@@ -185,7 +185,7 @@
 		"basedOn": "{{template}} 템플릿 기반",
 		"template": "회의록 템플릿",
 		"baseTemplate": "기본 회의록",
-		"generate": "회의록 만들기",
+		"generate": "회의록과 전사 만들기",
 		"regenerate": "다시 생성",
 		"generatingHint": "전사 내용으로 회의록을 작성하고 있습니다. 보통 1분 정도 걸리며 페이지는 자동으로 갱신됩니다.",
 		"baseNotice": "기본 회의록을 표시합니다: {{reason}}",

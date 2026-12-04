@@ -185,7 +185,7 @@
 		"basedOn": "Basado en la plantilla {{template}}",
 		"template": "Plantilla del acta",
 		"baseTemplate": "Acta básica de la reunión",
-		"generate": "Crear acta",
+		"generate": "Crear acta y transcripción",
 		"regenerate": "Regenerar",
 		"generatingHint": "El acta se está redactando a partir de la transcripción. Suele tardar hasta un minuto; la página se actualiza sola.",
 		"baseNotice": "Se muestra el acta básica: {{reason}}",

@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
 	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
 )
@@ -18,9 +19,16 @@ import (
 // provider has its own, lower cap.
 const maxScanBytes = 60 << 20
 
-// scanAttachmentLimit is how many of the task's newest attachments are
-// inspected for something the OCR engine can read.
-const scanAttachmentLimit = 50
+// scanAttachmentPage is how many attachments one list call pulls while readScan
+// looks for a readable source, and scanAttachmentPages bounds how many calls it
+// makes. The attachment list is ordered oldest first — that is the cursor
+// contract the UI pages on — so reaching the newest file means walking to the
+// end; the bound keeps a task with thousands of attachments from turning one
+// block run into a hundred queries.
+const (
+	scanAttachmentPage  = 50
+	scanAttachmentPages = 10
+)
 
 // --- parse ---------------------------------------------------------------------
 
@@ -37,11 +45,11 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 	if err != nil {
 		return nil, err
 	}
-	attachment, contentType, data, err := s.readScan(ctx, in.ProjectID, in.TaskID)
+	attachment, data, err := s.readScan(ctx, in.ProjectID, in.TaskID)
 	if err != nil {
 		return nil, err
 	}
-	ocr, err := s.recognise(ctx, data, contentType)
+	ocr, err := s.recogniseSource(ctx, attachment, data)
 	if err != nil {
 		return nil, err
 	}
@@ -93,40 +101,99 @@ func (s *Service) parseVersion(ctx context.Context, form *docautodom.Form, in do
 	return s.repo.LatestVersion(ctx, form.ID)
 }
 
-// readScan finds the newest attachment the OCR engine can read and loads it.
-// A scan the operator already turned into a PDF or a photo is picked up
-// without asking which one to use; the newest wins so re-uploading a better
-// scan before running the block works the way one expects.
-func (s *Service) readScan(ctx context.Context, projectID, taskID uuid.UUID) (*attachmentFile, string, []byte, error) {
-	attachments, _, _, err := s.files.ListTaskAttachments(ctx, projectID, taskID, nil, scanAttachmentLimit)
+// readScan finds the newest attachment the block can get words out of and loads
+// it. A scan the operator already turned into a PDF or a photo is picked up
+// without asking which one to use, and so is a file that carries its own text —
+// a Word contract, a workbook, a CSV. The newest wins, so re-uploading a better
+// source before running the block works the way one expects.
+func (s *Service) readScan(ctx context.Context, projectID, taskID uuid.UUID) (*attachmentFile, []byte, error) {
+	pages, err := s.listScanCandidates(ctx, projectID, taskID)
 	if err != nil {
-		return nil, "", nil, err
+		return nil, nil, err
 	}
-	for _, att := range attachments {
-		if att.File == nil || !isScannable(att.File.ContentType, att.File.FileName) {
-			continue
+	// Each page arrives oldest first, so both walks run back to front and the
+	// first readable file found is the newest one.
+	var sawFile bool
+	for i := len(pages) - 1; i >= 0; i-- {
+		for j := len(pages[i]) - 1; j >= 0; j-- {
+			att := pages[i][j]
+			if att.File == nil {
+				continue
+			}
+			sawFile = true
+			if !s.readableSource(att.File.ContentType, att.File.FileName) {
+				continue
+			}
+			data, contentType, err := s.files.GetAttachmentContent(ctx, projectID, taskID, att.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			if len(data) == 0 {
+				continue
+			}
+			if len(data) > maxScanBytes {
+				return nil, nil, fmt.Errorf("%w: the scan exceeds %d bytes", docautodom.ErrInvalidInput, maxScanBytes)
+			}
+			if contentType == "" {
+				contentType = att.File.ContentType
+			}
+			return &attachmentFile{ID: att.ID, FileID: att.File.ID, FileName: att.File.FileName, ContentType: contentType}, data, nil
 		}
-		data, contentType, err := s.files.GetAttachmentContent(ctx, projectID, taskID, att.ID)
+	}
+	if sawFile {
+		// Naming the formats the block understands is the difference between an
+		// operator re-uploading the right file and one guessing at a bug.
+		return nil, nil, fmt.Errorf(
+			"%w: none of the task's attachments is a PDF, an image, or a text-bearing file (.docx, .xlsx, .csv, .txt, ...)",
+			docautodom.ErrNoSourceFile)
+	}
+	return nil, nil, docautodom.ErrNoSourceFile
+}
+
+// listScanCandidates walks the task's attachments page by page and returns them
+// in the order the repository gave them: oldest page first. The last entry is
+// therefore the task's newest file, which is where readScan starts looking.
+func (s *Service) listScanCandidates(ctx context.Context, projectID, taskID uuid.UUID) ([][]*attachmentdom.TaskAttachment, error) {
+	var (
+		pages  [][]*attachmentdom.TaskAttachment
+		cursor *string
+	)
+	for page := 0; page < scanAttachmentPages; page++ {
+		attachments, hasMore, _, err := s.files.ListTaskAttachments(ctx, projectID, taskID, cursor, scanAttachmentPage)
 		if err != nil {
-			return nil, "", nil, err
+			return nil, err
 		}
-		if len(data) == 0 {
-			continue
+		if len(attachments) == 0 {
+			break
 		}
-		if len(data) > maxScanBytes {
-			return nil, "", nil, fmt.Errorf("%w: the scan exceeds %d bytes", docautodom.ErrInvalidInput, maxScanBytes)
+		pages = append(pages, attachments)
+		if !hasMore {
+			break
 		}
-		if contentType == "" {
-			contentType = att.File.ContentType
-		}
-		return &attachmentFile{ID: att.ID, FileID: att.File.ID}, contentType, data, nil
+		next := attachmentdom.EncodeCursor(attachments[len(attachments)-1])
+		cursor = &next
 	}
-	return nil, "", nil, docautodom.ErrNoSourceFile
+	return pages, nil
 }
 
 type attachmentFile struct {
 	ID     uuid.UUID
 	FileID uuid.UUID
+	// FileName and ContentType are what the digital branch keys on: the same
+	// bytes read as a contract or as a scan depending on how they arrived.
+	FileName    string
+	ContentType string
+}
+
+// readableSource reports whether the block can pull words out of the file: either
+// an OCR tier understands it — a PDF, a photo from a scanner or a phone — or the
+// file carries its own text and the local extractor reads it without calling
+// anything.
+func (s *Service) readableSource(contentType, fileName string) bool {
+	if isScannable(contentType, fileName) {
+		return true
+	}
+	return s.digital != nil && s.digital.Digital(fileName, contentType)
 }
 
 // isScannable reports whether the OCR providers understand the file. PDFs and
@@ -150,6 +217,28 @@ func isScannable(contentType, fileName string) bool {
 func isImageContentType(contentType string) bool {
 	ct := strings.ToLower(strings.TrimSpace(contentType))
 	return strings.HasPrefix(ct, "image/")
+}
+
+// recogniseSource turns the file readScan picked into text. A file that carries
+// its own words is decoded locally, first and without asking an engine: a Word
+// contract already holds the words in its zip parts, and shipping those bytes to
+// an OCR endpoint costs a round trip that ends in a rejection. A scan or a PDF
+// goes through the tiers.
+//
+// An empty digital result is reported rather than handed to the OCR tiers: the
+// tiers cannot read that file either, and "the docx has no text" is the answer.
+func (s *Service) recogniseSource(ctx context.Context, src *attachmentFile, data []byte) (platformdocauto.OCRResult, error) {
+	if s.digital != nil && s.digital.Digital(src.FileName, src.ContentType) {
+		text, status := s.digital.Extract(ctx, src.FileName, src.ContentType, data)
+		if strings.TrimSpace(text) == "" {
+			return platformdocauto.OCRResult{}, fmt.Errorf("%w: %s carries no readable text (extraction status %q)",
+				docautodom.ErrProviderFailed, src.FileName, status)
+		}
+		// There are no word boxes here, so the markup editor keeps its
+		// structural view; the extracted values still come from the text.
+		return platformdocauto.OCRResult{Text: text, Pages: 1}, nil
+	}
+	return s.recognise(ctx, data, src.ContentType)
 }
 
 // recognise reads the scan through the tiers in order of cost: the document

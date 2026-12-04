@@ -101,6 +101,24 @@ var imageExtensions = map[string]bool{
 	".png": true, ".jpg": true, ".jpeg": true, ".webp": true, ".gif": true, ".avif": true,
 }
 
+// Digital reports whether Extract reads the file's own text, without calling
+// anything: a Word contract, a workbook or a CSV export already carries the
+// words. PDFs and pictures are deliberately excluded — their text comes from the
+// doc-worker or a vision model, and whoever serves them keeps its own tier
+// order. The docauto parse block asks this before it asks an engine, so a
+// document that arrived as bytes never gets shipped to an OCR endpoint.
+func (e *Extractor) Digital(fileName, contentType string) bool {
+	if e == nil {
+		return false
+	}
+	ext := strings.ToLower(path.Ext(fileName))
+	if ext == "" {
+		ext = extensionFromContentType(contentType)
+	}
+	return plainTextExtensions[ext] || ext == ".html" || ext == ".htm" ||
+		ext == ".docx" || ext == ".xlsx"
+}
+
 // Extract returns the file's text and the status to store with it. It never
 // returns an error: a failure is a status, because the bytes are already
 // stored by the time this runs and there is nothing a caller could retry.

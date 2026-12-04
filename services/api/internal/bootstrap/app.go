@@ -460,6 +460,11 @@ func New(cfg *config.Config) (*App, error) {
 		Model:   cfg.Docauto.VisionModel,
 		Timeout: cfg.Docauto.VisionTimeout,
 	})
+	// One extractor serves both the chat upload path and the docauto parse block,
+	// so "which files carry their own text" is decided in a single place: a Word
+	// contract or a CSV reads the same way here as it does in a dialog, instead of
+	// the pipeline growing a second table of extensions to drift against it.
+	uploadExtractor := attachmentsvc.NewExtractor(docWorker, docautoVision)
 	docautoService := docautosvc.New(docautosvc.Options{
 		Repo:      pgRepo.NewDocautoRepository(db),
 		Files:     attachmentService,
@@ -474,18 +479,20 @@ func New(cfg *config.Config) (*App, error) {
 		}),
 		Vision:    docautoVision,
 		Extractor: docautoExtractor,
+		Digital:   uploadExtractor,
 	})
 	automationConsumer.WithDocauto(docautoService)
 
 	// A file a person brings into a dialog from their own disk (migration
 	// 000119). The workspace policy decides what is refused; the text underneath
-	// it reuses the two clients document automation already built, because they
-	// already know how to read a PDF text layer and describe an image. Both are
-	// optional by construction: an unconfigured instance still stores the file
-	// and marks the extraction skipped rather than failing the upload.
+	// it is the extractor built above, over the two clients document automation
+	// already created, because they already know how to read a PDF text layer and
+	// describe an image. Both are optional by construction: an unconfigured
+	// instance still stores the file and marks the extraction skipped rather than
+	// failing the upload.
 	attachmentService.
 		WithUploadPolicy(settingsService).
-		WithExtractor(attachmentsvc.NewExtractor(docWorker, docautoVision))
+		WithExtractor(uploadExtractor)
 	// A message can name the files it carries, and the agent service is the one
 	// that knows the conversation id on every send path — including a chat
 	// session, which the composer reaches without a conversation in hand. It

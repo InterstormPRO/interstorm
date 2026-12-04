@@ -457,3 +457,35 @@ func TestExtensionFromContentType(t *testing.T) {
 		t.Errorf("extensionFromContentType(\"image/png\") = %q, want a standard-library extension", got)
 	}
 }
+
+func TestDigitalCoversFilesThatCarryTheirOwnText(t *testing.T) {
+	// Wired or not makes no difference: the predicate describes what Extract
+	// decodes locally, and the docauto parse block relies on that to keep a
+	// Word file away from an OCR endpoint.
+	e := NewExtractor(&fakePDF{configured: true}, &fakeVision{available: true})
+
+	yes := []string{"contract.docx", "sheet.xlsx", "notes.txt", "dump.csv", "readme.md", "page.html", "cfg.yaml", "query.sql"}
+	for _, name := range yes {
+		if !e.Digital(name, "") {
+			t.Errorf("Digital(%q) = false, want true", name)
+		}
+	}
+	// A PDF and a picture do carry words, but only an engine can get them, and
+	// whoever serves them keeps its own tier order.
+	no := []string{"scan.pdf", "photo.png", "photo.jpg", "archive.zip", "mystery"}
+	for _, name := range no {
+		if e.Digital(name, "") {
+			t.Errorf("Digital(%q) = true, want false", name)
+		}
+	}
+	// With no name to read an extension from, the content type decides.
+	if !e.Digital("upload", "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+		t.Error("a docx content type with no file name should still be digital")
+	}
+	if e.Digital("upload", "application/pdf") {
+		t.Error("a PDF is the doc-worker's, not the digital branch's")
+	}
+	if missing := (*Extractor)(nil); missing.Digital("a.docx", "") {
+		t.Error("a nil extractor reads nothing")
+	}
+}

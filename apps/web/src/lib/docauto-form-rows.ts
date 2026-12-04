@@ -67,3 +67,31 @@ export function fieldPayload(rows: FieldDraft[]): DocautoField[] {
 			hint: field.hint?.trim() || undefined,
 		}));
 }
+
+/**
+ * What the editor may send, and what it may freeze into a version.
+ *
+ * Saving needs a name and the document the form will fill — not a finished field
+ * list. The list is what the markup pass reads out of that document, so demanding
+ * a key before the document could be opened meant inventing one without ever
+ * seeing which blocks the template offers. Completeness is a property of the
+ * published version, and the docauto service refuses an empty one the same way.
+ */
+export function formReadiness(input: {
+	name: string;
+	needsTemplate: boolean;
+	hasTemplate: boolean;
+	rowProblems: (FieldRowProblem | null)[];
+	orphanRule: boolean;
+	keyedFields: number;
+}): { canSave: boolean; canPublish: boolean } {
+	const shapeIsSound =
+		input.name.trim() !== "" &&
+		input.rowProblems.every((problem) => problem === null) &&
+		!input.orphanRule &&
+		(!input.needsTemplate || input.hasTemplate);
+	return {
+		canSave: shapeIsSound,
+		canPublish: shapeIsSound && input.keyedFields > 0,
+	};
+}

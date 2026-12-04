@@ -160,9 +160,11 @@ func (s *Service) UpdateForm(ctx context.Context, projectID, formID, actorID uui
 //
 // Publishing is the point where markup becomes binding: a field with no place
 // in the template (no token, no JSON path) is refused, because the value would
-// be parsed on every run and never reach the file. The returned missing list is
-// the old diagnostics channel — the field keys whose token the template lacks —
-// and stays empty whenever the publish succeeds.
+// be parsed on every run and never reach the file. It is also where the draft
+// stops being allowed to be empty — a version with no fields freezes nothing a
+// later run could fill. The returned missing list is the old diagnostics
+// channel — the field keys whose token the template lacks — and stays empty
+// whenever the publish succeeds.
 func (s *Service) PublishForm(ctx context.Context, projectID, formID, actorID uuid.UUID) (*docautodom.FormVersion, []string, error) {
 	form, err := s.repo.GetForm(ctx, projectID, formID)
 	if err != nil {
@@ -170,6 +172,9 @@ func (s *Service) PublishForm(ctx context.Context, projectID, formID, actorID uu
 	}
 	if err := validateDefinition(form, false); err != nil {
 		return nil, nil, err
+	}
+	if len(form.Fields) == 0 {
+		return nil, nil, fmt.Errorf("%w: a form needs at least one field to publish", docautodom.ErrInvalidInput)
 	}
 	missing, gaps, err := s.markupGaps(ctx, form)
 	if err != nil {
@@ -323,12 +328,16 @@ func parseJSONTemplate(data []byte) (json.RawMessage, error) {
 // be unique and token-safe, and every rule must point at fields that exist.
 // templateProvided tells whether the caller is supplying a template right now
 // (so the template-presence check can look past it).
+//
+// A draft is allowed to carry no fields at all, and that is the state a person
+// is actually in after uploading a contract: the document is there, the field
+// list is not, and the markup pass is what fills it in from the blocks the
+// template offers. Demanding a key here forced them to invent one blind before
+// ever seeing the document, so completeness belongs to publishing, where a
+// version stops being a draft.
 func validateDefinition(form *docautodom.Form, templateProvided bool) error {
 	if !docautodom.ValidOutputFormats[form.OutputFormat] {
 		return fmt.Errorf("%w: unsupported output format %q", docautodom.ErrInvalidInput, form.OutputFormat)
-	}
-	if len(form.Fields) == 0 {
-		return fmt.Errorf("%w: a form needs at least one field", docautodom.ErrInvalidInput)
 	}
 	if form.OutputFormat.NeedsTemplate() && form.TemplateFileID == nil && !templateProvided {
 		return fmt.Errorf("%w: %s forms need a template file", docautodom.ErrTemplateMissing, form.OutputFormat)

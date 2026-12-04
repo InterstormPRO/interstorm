@@ -59,6 +59,17 @@ type Previewer interface {
 	PDF(ctx context.Context, fileID uuid.UUID, fileName, contentType string, load previewsvc.Loader) ([]byte, error)
 }
 
+// DigitalReader extracts the text a file carries by itself: a Word contract, an
+// Excel workbook, a CSV export. It is the attachment service's upload extractor,
+// reused rather than reimplemented so the same bytes read the same way here as
+// they do in a chat message. Without it the parse block only understands what an
+// OCR engine can see, and a docx that arrived as bytes gets shipped to an
+// endpoint that would reject it.
+type DigitalReader interface {
+	Digital(fileName, contentType string) bool
+	Extract(ctx context.Context, fileName, contentType string, data []byte) (string, attachmentdom.ExtractStatus)
+}
+
 // Options wires the service.
 type Options struct {
 	Repo      docautodom.Repository
@@ -68,6 +79,9 @@ type Options struct {
 	OCR       Recognizer
 	Vision    Transcriber
 	Extractor Extractor
+	// Digital may be nil: the parse block then reads only what the OCR tiers can
+	// read, and a Word file on the task stays an unreadable attachment.
+	Digital DigitalReader
 	// Previews may be nil: the markup editor then works in structure mode,
 	// because the canvas has no PDF to draw.
 	Previews Previewer
@@ -83,6 +97,7 @@ type Service struct {
 	ocr       Recognizer
 	vision    Transcriber
 	extractor Extractor
+	digital   DigitalReader
 	previews  Previewer
 }
 
@@ -98,6 +113,7 @@ func New(opts Options) *Service {
 		ocr:       opts.OCR,
 		vision:    opts.Vision,
 		extractor: opts.Extractor,
+		digital:   opts.Digital,
 		previews:  opts.Previews,
 	}
 }
@@ -108,6 +124,15 @@ func New(opts Options) *Service {
 // dependency is attached here rather than through New.
 func (s *Service) WithPreviews(p Previewer) *Service {
 	s.previews = p
+	return s
+}
+
+// WithDigital wires the upload text extractor after construction, for the same
+// reason as WithPreviews: the attachment service builds its extractor once the
+// doc-worker and vision clients exist, which is after the docauto service the
+// automation engine already holds.
+func (s *Service) WithDigital(d DigitalReader) *Service {
+	s.digital = d
 	return s
 }
 

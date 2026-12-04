@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+	type FieldRowProblem,
 	fieldKeyProblem,
 	fieldPayload,
 	fieldRowProblem,
+	formReadiness,
 	isFieldRowBlank,
 	isKeyedField,
 } from "./docauto-form-rows";
@@ -85,5 +87,53 @@ describe("fieldPayload", () => {
 
 	it("sends nothing when every row is still scaffolding", () => {
 		expect(fieldPayload([draft(""), draft("")])).toEqual([]);
+	});
+});
+
+describe("formReadiness", () => {
+	// The state right after a template is uploaded: the document is there, the
+	// field list is not, and opening the markup is the only way forward.
+	const uploaded = {
+		name: "Договор",
+		needsTemplate: true,
+		hasTemplate: true,
+		rowProblems: [null] as (FieldRowProblem | null)[],
+		orphanRule: false,
+		keyedFields: 0,
+	};
+
+	it("lets an empty draft save so the markup can be opened", () => {
+		expect(formReadiness(uploaded)).toEqual({
+			canSave: true,
+			canPublish: false,
+		});
+	});
+
+	it("still needs a name and the document it will fill", () => {
+		expect(formReadiness({ ...uploaded, name: "  " }).canSave).toBe(false);
+		expect(formReadiness({ ...uploaded, hasTemplate: false }).canSave).toBe(
+			false,
+		);
+		// A json form carries a structure instead of a file.
+		expect(
+			formReadiness({ ...uploaded, needsTemplate: false, hasTemplate: false })
+				.canSave,
+		).toBe(true);
+	});
+
+	it("keeps the shape rules whichever way the draft goes", () => {
+		expect(
+			formReadiness({ ...uploaded, rowProblems: [null, "invalid"] }).canSave,
+		).toBe(false);
+		expect(
+			formReadiness({ ...uploaded, keyedFields: 2, orphanRule: true })
+				.canPublish,
+		).toBe(false);
+	});
+
+	it("publishes only once a field exists", () => {
+		expect(formReadiness({ ...uploaded, keyedFields: 1 }).canPublish).toBe(
+			true,
+		);
 	});
 });

@@ -41,6 +41,7 @@ import {
 	type FieldDraft,
 	fieldPayload,
 	fieldRowProblem,
+	formReadiness,
 	isKeyedField,
 } from "@/lib/docauto-form-rows";
 
@@ -173,12 +174,20 @@ export function DocautoFormEditor({
 	const orphanRule = rules.some(
 		(rule) => !keyedFields.includes(rule.field.trim()),
 	);
-	const canSubmit =
-		name.trim() !== "" &&
-		keyedFields.length > 0 &&
-		!fieldProblems.some((problem) => problem !== null) &&
-		!orphanRule &&
-		(!needsTemplate || hasTemplate);
+	/*
+	 * Saving and marking up need a name and a template, not a finished field list:
+	 * the list is what the markup pass produces out of the document, and demanding a
+	 * key before the document could be opened meant inventing one without ever
+	 * seeing the blocks the template offers. Only publishing needs completeness.
+	 */
+	const { canSave, canPublish } = formReadiness({
+		name,
+		needsTemplate,
+		hasTemplate,
+		rowProblems: fieldProblems,
+		orphanRule,
+		keyedFields: keyedRows.length,
+	});
 
 	const saveMutation = useMutation({
 		mutationFn: async (): Promise<DocautoForm> => {
@@ -491,6 +500,11 @@ export function DocautoFormEditor({
 						<p className="text-xs text-muted-foreground">
 							{t("settings.docauto.editor.fieldsHint")}
 						</p>
+						{needsTemplate && hasTemplate && keyedFields.length === 0 ? (
+							<p className="rounded-lg bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+								{t("settings.docauto.editor.fieldsFromMarkupHint")}
+							</p>
+						) : null}
 						<div className="space-y-2">
 							{fields.map((field, index) => (
 								<div
@@ -852,7 +866,7 @@ export function DocautoFormEditor({
 						<Button
 							variant="outline"
 							size="sm"
-							disabled={!canSubmit || isPending}
+							disabled={!canSave || isPending}
 							onClick={() => void handleMarkTemplate()}
 						>
 							<ScanLine className="size-3.5" />
@@ -869,7 +883,7 @@ export function DocautoFormEditor({
 						<Button
 							variant="outline"
 							size="sm"
-							disabled={!canSubmit || isPending}
+							disabled={!canSave || isPending}
 							onClick={() => void handleSave()}
 						>
 							{saveMutation.isPending ? (
@@ -879,7 +893,7 @@ export function DocautoFormEditor({
 						</Button>
 						<Button
 							size="sm"
-							disabled={!canSubmit || isPending}
+							disabled={!canPublish || isPending}
 							onClick={() => void handlePublish()}
 						>
 							{publishMutation.isPending ? (

@@ -3613,7 +3613,10 @@
 				"skipped": "건너뜀 (이미 적용됨)"
 			},
 			"startedAt": "{{time}}에 시작됨",
-			"viewSteps": "단계 보기"
+			"viewSteps": "단계 보기",
+			"warning": {
+				"extraction_provider_missing": "일부 필드가 비어 있습니다: 마스크와 패턴으로 읽지 못했고 추출 모델도 설정되지 않았습니다."
+			}
 		},
 		"calls": {
 			"loading": "기록 불러오는 중…",

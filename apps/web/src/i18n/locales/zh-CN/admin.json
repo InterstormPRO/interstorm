@@ -548,6 +548,63 @@
 			"saving": "正在保存…",
 			"save": "保存更改"
 		},
+		"docauto": {
+			"title": "文档",
+			"description": "文档区块用来读取附件并填写表单的提供者。",
+			"loading": "正在加载提供者…",
+			"loadFailed": "无法加载提供者设置。",
+			"extraction": {
+				"title": "提取（模型）",
+				"hint": "掩码和规则能读的会自行读取，只就剩下的字段询问模型。",
+				"sources": {
+					"env": "来自服务器环境",
+					"meetings": "与会议纪要相同的提供者",
+					"own": "区块自己的提供者"
+				},
+				"sourceHints": {
+					"env": "使用部署中已设置的 DOCAUTO_LLM_* 变量。在您改选其他项之前不会有任何变化。",
+					"meetings": "复用会议提供者标签页里的模型和密钥。",
+					"own": "任何兼容 OpenAI 的对话端点：独立的 URL、模型和密钥。"
+				},
+				"baseUrl": "基础 URL",
+				"baseUrlHint": "例如 https://api.openai.com/v1",
+				"model": "模型",
+				"modelHint": "阅读文档文本并以字段值作答。",
+				"apiKey": "API 密钥",
+				"apiKeyPlaceholder": "粘贴密钥以保存",
+				"apiKeySetPlaceholder": "已保存 — 留空则保持不变",
+				"clearKey": "移除已保存的密钥"
+			},
+			"recognition": {
+				"title": "识别",
+				"hint": "扫描件如何变成文本。由环境变量决定，此表只显示状态。",
+				"colTier": "层级",
+				"colState": "状态",
+				"colHow": "如何启用",
+				"configured": "已配置",
+				"notConfigured": "未配置",
+				"tiers": {
+					"doc_worker": "Doc-worker（Tesseract）",
+					"ocr": "云端 OCR",
+					"vision": "视觉模型",
+					"digital": "自带文本的文件"
+				},
+				"notes": {
+					"doc_worker": "启动 compose 的 doc-worker 配置并把 API 指向它。",
+					"ocr": "设置服务商提供的 OCR 端点和密钥。",
+					"vision": "设置能接收页面图像的模型。",
+					"digital": "无需提供者。"
+				},
+				"digitalNote": ".docx、.xlsx、.csv 或 .txt 文件自带文本，因此即使上面所有层级都关闭也能读取。"
+			},
+			"test": "测试",
+			"testOk": "模型在 {{ms}} 毫秒内作答。",
+			"testFailed": "提供者没有响应",
+			"save": "保存",
+			"saving": "正在保存…",
+			"saved": "已保存。",
+			"degradeNote": "没有模型也不会让运行失败：掩码和规则够不到的字段留空，该步骤只给出警告。"
+		},
 		"imageProvider": {
 			"title": "图像生成",
 			"description": "一个 OpenAI 兼容的图像接口，整个工作区只需配置一次。当用户向智能体索要照片或图片时，智能体会在这里生成并附到对话中。",
@@ -573,6 +630,7 @@
 		},
 		"nav": {
 			"llm": "LLM 提供商和模型",
+			"docauto": "文档",
 			"workspace": "工作区",
 			"signIn": "登录",
 			"branding": "品牌",

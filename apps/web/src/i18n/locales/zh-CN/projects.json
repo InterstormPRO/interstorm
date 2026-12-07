@@ -3613,7 +3613,10 @@
 				"skipped": "已跳过（已应用）"
 			},
 			"startedAt": "开始于 {{time}}",
-			"viewSteps": "查看步骤"
+			"viewSteps": "查看步骤",
+			"warning": {
+				"extraction_provider_missing": "部分字段留空：掩码和规则无法读取，且未配置提取模型。"
+			}
 		},
 		"calls": {
 			"loading": "正在加载日志…",

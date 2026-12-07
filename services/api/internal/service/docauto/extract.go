@@ -44,12 +44,14 @@ func (c LLMCompleter) Chat(ctx context.Context, system, user string, maxTokens i
 // Extraction is what the model returned for one document: the value per field,
 // its self-reported confidence (0..1, -1 when absent) and the verbatim snippet
 // that evidences it. Rows carries one list of records per repeating group —
-// the table rows a scan shows, which no single-value field can hold.
+// the table rows a scan shows, which no single-value field can hold. Warnings
+// reports a provider the pass had to do without.
 type Extraction struct {
 	Values     map[string]string
 	Confidence map[string]float64
 	Evidence   map[string]string
 	Rows       map[string][]map[string]string
+	Warnings   []docautodom.Warning
 }
 
 // Extractor turns recognised text into field values.

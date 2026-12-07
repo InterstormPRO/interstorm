@@ -6,6 +6,7 @@ import {
 	BrainCircuit,
 	Coins,
 	Database,
+	Files,
 	Images,
 	KeyRound,
 	Lock,
@@ -18,6 +19,7 @@ import { AutomationBlocksSettings } from "@/components/admin/settings/Automation
 import { BrandingSettings } from "@/components/admin/settings/BrandingSettings";
 import { ConnectionsSettings } from "@/components/admin/settings/ConnectionsSettings";
 import { CostDisplaySettings } from "@/components/admin/settings/CostDisplaySettings";
+import { DocautoProvidersSettings } from "@/components/admin/settings/DocautoProvidersSettings";
 import { EmbeddingSettings } from "@/components/admin/settings/EmbeddingSettings";
 import { ImageProviderSettings } from "@/components/admin/settings/ImageProviderSettings";
 import { KnowledgeSettings } from "@/components/admin/settings/KnowledgeSettings";
@@ -38,6 +40,7 @@ type Section =
 	| "meetings"
 	| "image"
 	| "llm"
+	| "docauto"
 	| "blocks"
 	| "cost"
 	| "sso"
@@ -51,6 +54,7 @@ const SECTIONS: Section[] = [
 	"meetings",
 	"image",
 	"llm",
+	"docauto",
 	"blocks",
 	"cost",
 	"sso",
@@ -87,6 +91,9 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			// URL, set up once for every agent's generate_image tool.
 			image: hasPermission(permissions, "settings:write"),
 			llm: hasPermission(permissions, "settings.llm:write"),
+			// The document block's extraction provider is a model endpoint that
+			// spends the company's money, so it borrows the LLM catalog's tier.
+			docauto: hasPermission(permissions, "settings.llm:write"),
 			// Which built-in blocks the automation builder offers. Retiring a
 			// block is a workspace-wide decision, so it sits on its own
 			// superadmin action rather than the general settings tier.
@@ -103,6 +110,7 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			!can.meetings &&
 			!can.image &&
 			!can.llm &&
+			!can.docauto &&
 			!can.blocks &&
 			!can.cost &&
 			!can.sso &&
@@ -126,6 +134,7 @@ const ICONS = {
 	meetings: Video,
 	image: Images,
 	llm: Bot,
+	docauto: Files,
 	blocks: Blocks,
 	cost: Coins,
 	sso: KeyRound,
@@ -153,6 +162,7 @@ function SettingsPage() {
 					s === "meetings" ||
 					s === "image" ||
 					s === "llm" ||
+					s === "docauto" ||
 					s === "blocks" ||
 					s === "cost",
 			),
@@ -218,6 +228,7 @@ function SettingsPage() {
 					{active === "meetings" ? <MeetingProvidersSettings /> : null}
 					{active === "image" ? <ImageProviderSettings /> : null}
 					{active === "llm" ? <LLMCatalogSettings /> : null}
+					{active === "docauto" ? <DocautoProvidersSettings /> : null}
 					{active === "blocks" ? <AutomationBlocksSettings /> : null}
 					{active === "cost" ? <CostDisplaySettings /> : null}
 					{active === "sso" ? <SsoSettings /> : null}

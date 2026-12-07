@@ -548,6 +548,63 @@
 			"saving": "保存中…",
 			"save": "変更を保存"
 		},
+		"docauto": {
+			"title": "ドキュメント",
+			"description": "ドキュメントブロックが添付ファイルを読み、フォームを入力するために使うもの。",
+			"loading": "プロバイダーを読み込んでいます…",
+			"loadFailed": "プロバイダー設定を読み込めませんでした。",
+			"extraction": {
+				"title": "抽出（モデル）",
+				"hint": "マスクとパターンは自力で読めるものをすべて読み、モデルには残ったフィールドだけを尋ねます。",
+				"sources": {
+					"env": "サーバーの環境変数",
+					"meetings": "会議の議事録と同じプロバイダー",
+					"own": "ブロック専用のプロバイダー"
+				},
+				"sourceHints": {
+					"env": "デプロイが既に設定している DOCAUTO_LLM_* を使います。他を選ぶまで何も変わりません。",
+					"meetings": "会議プロバイダーのタブにあるモデルとキーをそのまま使います。",
+					"own": "OpenAI 互換のチャットエンドポイントなら何でも使えます：URL・モデル・キーを個別に設定します。"
+				},
+				"baseUrl": "ベース URL",
+				"baseUrlHint": "例：https://api.openai.com/v1",
+				"model": "モデル",
+				"modelHint": "ドキュメントのテキストを読み、フィールドの値で応答します。",
+				"apiKey": "API キー",
+				"apiKeyPlaceholder": "キーを貼り付けると保存されます",
+				"apiKeySetPlaceholder": "保存済み — 空欄のままなら変更しません",
+				"clearKey": "保存したキーを削除"
+			},
+			"recognition": {
+				"title": "認識",
+				"hint": "スキャンをテキストに変える方法です。環境変数が決めるもので、この表は状態を表示するだけです。",
+				"colTier": "階層",
+				"colState": "状態",
+				"colHow": "有効にする方法",
+				"configured": "設定済み",
+				"notConfigured": "未設定",
+				"tiers": {
+					"doc_worker": "Doc-worker（Tesseract）",
+					"ocr": "クラウド OCR",
+					"vision": "ビジョンモデル",
+					"digital": "自身のテキストを持つファイル"
+				},
+				"notes": {
+					"doc_worker": "compose の doc-worker プロファイルを起動し、API から見えるようにします。",
+					"ocr": "プロバイダーの OCR エンドポイントとキーを設定します。",
+					"vision": "ページの画像を受け取るモデルを設定します。",
+					"digital": "プロバイダーは不要です。"
+				},
+				"digitalNote": ".docx、.xlsx、.csv、.txt は自身のテキストを持っているため、上の階層がすべてオフでも読めます。"
+			},
+			"test": "テスト",
+			"testOk": "モデルは {{ms}} ms で応答しました。",
+			"testFailed": "プロバイダーが応答しません",
+			"save": "保存",
+			"saving": "保存中…",
+			"saved": "保存しました。",
+			"degradeNote": "モデルがなくても実行は失敗しません：マスクとパターンが届かないフィールドは空のままになり、ステップは警告を出します。"
+		},
 		"imageProvider": {
 			"title": "画像生成",
 			"description": "ワークスペース全体で一度だけ設定する、OpenAI 互換の画像エンドポイントです。ユーザーがエージェントに写真や画像を頼むと、エージェントはここで生成し、結果を会話に添付します。",
@@ -573,6 +630,7 @@
 		},
 		"nav": {
 			"llm": "LLM プロバイダーとモデル",
+			"docauto": "ドキュメント",
 			"workspace": "ワークスペース",
 			"signIn": "サインイン",
 			"branding": "ブランディング",

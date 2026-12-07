@@ -27,6 +27,33 @@ the released version with its date.
 
 ### Added
 
+- **The document blocks' extraction model is a setting, and a missing one degrades
+  instead of failing.** Admin → Settings → Documents (`settings.llm:write`, the LLM
+  catalog's tier, since this endpoint spends the company's money) stores which model
+  turns recognised text into field values in `docauto_provider_settings` (migration
+  `000123_docauto_provider_settings.sql`, one row): the server's own `DOCAUTO_LLM_*`
+  as before, the endpoint already configured for meeting summaries, or the block's
+  own OpenAI-compatible URL, model and key — the key sealed with the same encryptor
+  the agent keys use, written on save and returned by nothing (`has_api_key` only).
+  An installation that never opens the tab is unchanged: the row ships as `env`.
+  Resolution per run is stored row → `DOCAUTO_LLM_*` → nothing, and there is no
+  failover between providers, because a run billed at a rate nobody chose is worse
+  than a run that says it has no model. **Test** asks the endpoint for one short
+  completion and reports the answer and the latency; the same GET lists the
+  recognition tiers (document worker, classic OCR, vision, files carrying their own
+  text) as configured or not with the variable that switches each on — that layer
+  stays deployment-only for now, and the tab says so. What changed inside a
+  workflow: a parse block with text but no model now completes, filling every field
+  a mask or pattern reaches and leaving the rest empty with confidence `-1`, carrying
+  `extraction_provider_missing` in the step's `output_snapshot.warnings` — not in the
+  document's issues, because an issue is what puts a document up for review and a
+  rules-only parse is nobody's mistake. A node that names the `llm` strategy still
+  fails with `DOCAUTO_PROVIDER_NOT_CONFIGURED`, and so does a scan no tier can read,
+  but that error now names the tiers that are off and the file types that need none
+  of them. Both reach the run history: warning lines under a finished step, the
+  error text under a failed one, so a degraded automation is visible without a
+  server log. See
+  [docs/architecture/document-automation.md](docs/architecture/document-automation.md).
 - **A workflow's credential is no longer workflow text, and a replay cannot pay
   twice.** The two outbound blocks (`call_api`, `docauto_send_document`) now share
   one path that carries a stored secret, an author-declared business key and a

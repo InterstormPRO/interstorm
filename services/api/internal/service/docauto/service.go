@@ -70,6 +70,15 @@ type DigitalReader interface {
 	Extract(ctx context.Context, fileName, contentType string, data []byte) (string, attachmentdom.ExtractStatus)
 }
 
+// ExtractorSource hands the pipeline the model for one run: the admin-configured
+// choice resolved fresh, because a settings row the superadmin just saved has to
+// take effect on the next automation rather than after a restart. The source it
+// reports alongside is for logging and the probe endpoint; a nil Extractor with a
+// nil error means "nothing configured", which the parse block degrades on.
+type ExtractorSource interface {
+	Extraction(ctx context.Context) (Extractor, string, error)
+}
+
 // Options wires the service.
 type Options struct {
 	Repo      docautodom.Repository
@@ -79,6 +88,9 @@ type Options struct {
 	OCR       Recognizer
 	Vision    Transcriber
 	Extractor Extractor
+	// Providers may be nil: the parse block then keeps using the startup
+	// Extractor, which is what an installation without migration 000123 has.
+	Providers ExtractorSource
 	// Digital may be nil: the parse block then reads only what the OCR tiers can
 	// read, and a Word file on the task stays an unreadable attachment.
 	Digital DigitalReader
@@ -97,6 +109,7 @@ type Service struct {
 	ocr       Recognizer
 	vision    Transcriber
 	extractor Extractor
+	providers ExtractorSource
 	digital   DigitalReader
 	previews  Previewer
 }
@@ -113,6 +126,7 @@ func New(opts Options) *Service {
 		ocr:       opts.OCR,
 		vision:    opts.Vision,
 		extractor: opts.Extractor,
+		providers: opts.Providers,
 		digital:   opts.Digital,
 		previews:  opts.Previews,
 	}
@@ -133,6 +147,15 @@ func (s *Service) WithPreviews(p Previewer) *Service {
 // automation engine already holds.
 func (s *Service) WithDigital(d DigitalReader) *Service {
 	s.digital = d
+	return s
+}
+
+// WithProviders wires the per-run extraction provider resolver after
+// construction, for the same reason as WithDigital: the meetings provider
+// service it can borrow an LLM from is built after the docauto service the
+// automation engine already holds.
+func (s *Service) WithProviders(p ExtractorSource) *Service {
+	s.providers = p
 	return s
 }
 

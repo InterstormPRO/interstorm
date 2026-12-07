@@ -43,15 +43,19 @@ type Deps struct {
 	// ImageProviders serves the admin image generation provider settings and
 	// its probe; optional.
 	ImageProviders *handler.ImageProviderHandler
-	Sprint         *handler.SprintHandler
-	View           *handler.ViewHandler
-	Attachment     *handler.AttachmentHandler
-	Document       *handler.DocumentHandler
-	DocFile        *handler.DocFileHandler
-	Notification   *handler.NotificationHandler
-	APIKey         *handler.APIKeyHandler
-	Plugin         *handler.PluginHandler
-	Skills         *handler.SkillsHandler
+	// DocautoProviders serves the admin tab that chooses where the document
+	// blocks' extraction model comes from, plus the recognition diagnostics;
+	// optional.
+	DocautoProviders *handler.DocautoProviderHandler
+	Sprint           *handler.SprintHandler
+	View             *handler.ViewHandler
+	Attachment       *handler.AttachmentHandler
+	Document         *handler.DocumentHandler
+	DocFile          *handler.DocFileHandler
+	Notification     *handler.NotificationHandler
+	APIKey           *handler.APIKeyHandler
+	Plugin           *handler.PluginHandler
+	Skills           *handler.SkillsHandler
 	// SkillPackages serves the workspace catalog of multi-file skills; optional.
 	SkillPackages *handler.SkillPackageHandler
 	// PluginAssets streams plugin bundle files out of the plugin store; optional.
@@ -516,6 +520,18 @@ func New(deps Deps) http.Handler {
 					llm := require.Global(iam.ActionSettingsLLMWrite)
 					r.With(llm).Get("/settings/llm-catalog", deps.LLMCatalog.GetAdmin)
 					r.With(llm).Put("/settings/llm-catalog", deps.LLMCatalog.Update)
+				}
+
+				// Which provider the document blocks extract with. The same
+				// privilege as the catalog above: the row sends paid work to an
+				// administrator-chosen endpoint, and the probe reaches it. The
+				// read is gated too — the row says where every parsed document
+				// in the instance goes.
+				if deps.DocautoProviders != nil {
+					docs := require.Global(iam.ActionSettingsLLMWrite)
+					r.With(docs).Get("/settings/docauto-providers", deps.DocautoProviders.GetSettings)
+					r.With(docs).Put("/settings/docauto-providers", deps.DocautoProviders.UpdateSettings)
+					r.With(docs).Post("/settings/docauto-providers/test", deps.DocautoProviders.TestSettings)
 				}
 
 				// Which built-in automation blocks the builder offers. SUPER_ADMIN

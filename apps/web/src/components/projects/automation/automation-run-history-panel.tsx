@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import {
 	type AutomationRun,
+	type AutomationRunStep,
 	automationRunStepsQueryOptions,
 } from "@/lib/automation-api";
 import { timeAgo } from "@/lib/time-ago";
@@ -41,6 +42,44 @@ const STEP_STATUS_ICON = {
 	failed: XCircle,
 	skipped: Circle,
 };
+
+/** One degradation a step worked around, as the snapshot stored it. */
+interface StepWarning {
+	code: string;
+	message: string;
+}
+
+/**
+ * A block that succeeded with less than it wanted leaves its reasons in the
+ * step's output snapshot as `{code, message}`; older runs wrote a bare string.
+ * Both shapes end up here, and a missing code is not worth an empty bullet.
+ */
+function asStepWarning(entry: unknown): StepWarning | null {
+	if (typeof entry === "string") return { code: entry, message: entry };
+	if (!entry || typeof entry !== "object") return null;
+	const record = entry as Record<string, unknown>;
+	const code = typeof record.code === "string" ? record.code : "";
+	const message = typeof record.message === "string" ? record.message : "";
+	return code || message ? { code, message } : null;
+}
+
+function stepWarnings(step: AutomationRunStep): StepWarning[] {
+	const raw = step.output_snapshot?.warnings;
+	if (!Array.isArray(raw)) return [];
+	const seen = new Set<string>();
+	const out: StepWarning[] = [];
+	for (const entry of raw) {
+		const warning = asStepWarning(entry);
+		if (!warning) continue;
+		// A block can degrade the same way on several fields; one bullet per
+		// distinct reason is what an admin has to read.
+		const key = `${warning.code}|${warning.message}`;
+		if (seen.has(key)) continue;
+		seen.add(key);
+		out.push(warning);
+	}
+	return out;
+}
 
 export function AutomationRunHistoryPanel({
 	projectId,
@@ -144,22 +183,48 @@ function RunSteps({
 		<div className="border-t border-border/60 divide-y divide-border/40">
 			{steps.map((step) => {
 				const Icon = STEP_STATUS_ICON[step.status];
+				const warnings = stepWarnings(step);
 				return (
-					<div key={step.id} className="flex items-center gap-2 px-3 py-2">
-						<Icon
-							className={cn(
-								"size-3 shrink-0",
-								step.status === "completed" && "text-success",
-								step.status === "failed" && "text-destructive",
-								step.status === "skipped" && "text-muted-foreground",
-							)}
-						/>
-						<span className="text-xs flex-1 truncate">
-							{nodeLabel(step.node_id)}
-						</span>
-						<span className="text-[10px] font-mono text-muted-foreground">
-							{t(`automation.runHistory.stepStatus.${step.status}`)}
-						</span>
+					<div key={step.id} className="px-3 py-2">
+						<div className="flex items-center gap-2">
+							<Icon
+								className={cn(
+									"size-3 shrink-0",
+									step.status === "completed" && "text-success",
+									step.status === "failed" && "text-destructive",
+									step.status === "skipped" && "text-muted-foreground",
+								)}
+							/>
+							<span className="text-xs flex-1 truncate">
+								{nodeLabel(step.node_id)}
+							</span>
+							<span className="text-[10px] font-mono text-muted-foreground">
+								{t(`automation.runHistory.stepStatus.${step.status}`)}
+							</span>
+						</div>
+						{/* A step that succeeded with less than it wanted says so here:
+							otherwise a rules-only parse looks like a silent gap in the
+							document. Both texts are the server's own sentence, so they
+							wrap instead of being truncated. */}
+						{warnings.length > 0 ? (
+							<ul className="mt-1 space-y-0.5 pl-5">
+								{warnings.map((warning) => (
+									<li
+										key={`${warning.code}|${warning.message}`}
+										className="text-[11px] break-words text-warning"
+									>
+										{t(`automation.runHistory.warning.${warning.code}`, {
+											defaultValue: warning.message || warning.code,
+										})}
+									</li>
+								))}
+							</ul>
+						) : null}
+						{step.error ? (
+							<p className="mt-1 text-[11px] break-words whitespace-pre-line text-destructive">
+								{step.error}
+							</p>
+						) : null}
 					</div>
 				);
 			})}

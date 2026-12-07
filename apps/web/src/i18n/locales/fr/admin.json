@@ -548,6 +548,63 @@
 			"saving": "Enregistrement…",
 			"save": "Enregistrer les modifications"
 		},
+		"docauto": {
+			"title": "Documents",
+			"description": "Ce que le bloc Documents utilise pour lire un fichier joint et remplir le formulaire.",
+			"loading": "Chargement des fournisseurs…",
+			"loadFailed": "Impossible de charger les réglages des fournisseurs.",
+			"extraction": {
+				"title": "Extraction (modèle)",
+				"hint": "Masques et motifs lisent seuls tout ce qu'ils peuvent ; le modèle n'est interrogé que pour les champs restants.",
+				"sources": {
+					"env": "Depuis l'environnement du serveur",
+					"meetings": "Le même fournisseur que les comptes rendus",
+					"own": "Fournisseur propre au bloc"
+				},
+				"sourceHints": {
+					"env": "Utilise les variables DOCAUTO_LLM_* déjà définies par le déploiement. Rien ne change tant que vous ne choisissez pas autre chose.",
+					"meetings": "Réutilise le modèle et la clé de l'onglet des fournisseurs de réunions.",
+					"own": "N'importe quel endpoint de chat compatible OpenAI : sa propre URL, son modèle et sa clé."
+				},
+				"baseUrl": "URL de base",
+				"baseUrlHint": "Par exemple https://api.openai.com/v1",
+				"model": "Modèle",
+				"modelHint": "Lit le texte du document et répond par les valeurs des champs.",
+				"apiKey": "Clé d'API",
+				"apiKeyPlaceholder": "Collez une clé pour l'enregistrer",
+				"apiKeySetPlaceholder": "Enregistrée — laissez vide pour la conserver",
+				"clearKey": "Retirer la clé enregistrée"
+			},
+			"recognition": {
+				"title": "Reconnaissance",
+				"hint": "Comment un scan devient du texte. Ce sont les variables d'environnement qui décident ; ce tableau n'affiche que l'état.",
+				"colTier": "Palier",
+				"colState": "État",
+				"colHow": "Comment l'activer",
+				"configured": "Configuré",
+				"notConfigured": "Non configuré",
+				"tiers": {
+					"doc_worker": "Doc-worker (Tesseract)",
+					"ocr": "OCR cloud",
+					"vision": "Modèle de vision",
+					"digital": "Fichiers avec leur propre texte"
+				},
+				"notes": {
+					"doc_worker": "Lancez le profil compose doc-worker et pointez l'API vers lui.",
+					"ocr": "Renseignez l'endpoint OCR et la clé de votre fournisseur.",
+					"vision": "Renseignez un modèle capable de lire des images de pages.",
+					"digital": "Aucun fournisseur nécessaire."
+				},
+				"digitalNote": "Un fichier .docx, .xlsx, .csv ou .txt porte son propre texte : il est lu même si tous les paliers ci-dessus sont éteints."
+			},
+			"test": "Tester",
+			"testOk": "Le modèle a répondu en {{ms}} ms.",
+			"testFailed": "Le fournisseur n'a pas répondu",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"saved": "Enregistré.",
+			"degradeNote": "Sans modèle, l'exécution n'échoue pas : les champs inaccessibles aux masques et motifs restent vides et l'étape signale un avertissement."
+		},
 		"imageProvider": {
 			"title": "Génération d'images",
 			"description": "Un point d'accès d'images compatible OpenAI, configuré une fois pour tout l'espace de travail. Quand quelqu'un demande une photo ou une image à un agent, celui-ci la génère ici et joint le résultat à la conversation.",
@@ -573,6 +630,7 @@
 		},
 		"nav": {
 			"llm": "Fournisseurs et modèles LLM",
+			"docauto": "Documents",
 			"workspace": "Espace de travail",
 			"signIn": "Connexion",
 			"branding": "Identité visuelle",

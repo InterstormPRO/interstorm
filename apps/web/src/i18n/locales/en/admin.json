@@ -545,6 +545,7 @@
 			"knowledge": "Knowledge bases",
 			"connections": "Databases",
 			"llm": "LLM providers & models",
+			"docauto": "Documents",
 			"meetings": "Meeting providers",
 			"image": "Image generation",
 			"blocks": "Automation blocks",
@@ -879,6 +880,63 @@
 			"discard": "Discard changes",
 			"saving": "Saving…",
 			"save": "Save changes"
+		},
+		"docauto": {
+			"title": "Documents",
+			"description": "What the document block may use to read an attached file and fill the form.",
+			"loading": "Loading providers…",
+			"loadFailed": "Could not load the provider settings.",
+			"extraction": {
+				"title": "Extraction (model)",
+				"hint": "Masks and patterns read on their own whatever they can; the model is asked only about the fields that are left.",
+				"sources": {
+					"env": "Server environment",
+					"meetings": "Same provider as meeting protocols",
+					"own": "The block's own provider"
+				},
+				"sourceHints": {
+					"env": "Uses the DOCAUTO_LLM_* variables the deployment already sets. Nothing changes until you pick another option.",
+					"meetings": "Reuses the model and the key from the Meeting providers tab.",
+					"own": "Any OpenAI-compatible chat endpoint: its own URL, model and key."
+				},
+				"baseUrl": "Base URL",
+				"baseUrlHint": "For example https://api.openai.com/v1",
+				"model": "Model",
+				"modelHint": "Reads the document text and answers with field values.",
+				"apiKey": "API key",
+				"apiKeyPlaceholder": "Paste a key to store it",
+				"apiKeySetPlaceholder": "Stored — leave empty to keep it",
+				"clearKey": "Remove the stored key"
+			},
+			"recognition": {
+				"title": "Recognition",
+				"hint": "How a scan becomes text. Deployment variables decide it; this table only reports the state.",
+				"colTier": "Tier",
+				"colState": "State",
+				"colHow": "How to switch it on",
+				"configured": "Configured",
+				"notConfigured": "Not configured",
+				"tiers": {
+					"doc_worker": "Document worker",
+					"ocr": "Cloud OCR",
+					"vision": "Vision model",
+					"digital": "Files that carry their own text"
+				},
+				"notes": {
+					"doc_worker": "Run the doc-worker compose profile and point the API at it.",
+					"ocr": "Set the OCR endpoint and key from your provider.",
+					"vision": "Set a model that accepts page images.",
+					"digital": "No provider needed."
+				},
+				"digitalNote": "A .docx, .xlsx, .csv or .txt file carries its own text, so it is read even when every tier above is off."
+			},
+			"test": "Test",
+			"testOk": "The model answered in {{ms}} ms.",
+			"testFailed": "The provider did not answer",
+			"save": "Save",
+			"saving": "Saving…",
+			"saved": "Saved.",
+			"degradeNote": "A missing model does not fail the run: the fields masks and patterns cannot reach stay empty and the step reports a warning."
 		},
 		"meetings": {
 			"title": "Meeting providers",

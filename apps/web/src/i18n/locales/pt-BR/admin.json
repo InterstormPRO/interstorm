@@ -548,6 +548,63 @@
 			"saving": "Salvando…",
 			"save": "Salvar alterações"
 		},
+		"docauto": {
+			"title": "Documentos",
+			"description": "O que o bloco de documentos pode usar para ler um arquivo anexado e preencher o formulário.",
+			"loading": "Carregando provedores…",
+			"loadFailed": "Não foi possível carregar as configurações dos provedores.",
+			"extraction": {
+				"title": "Extração (modelo)",
+				"hint": "Máscaras e padrões leem sozinhos tudo o que conseguem; o modelo é perguntado apenas sobre os campos restantes.",
+				"sources": {
+					"env": "Do ambiente do servidor",
+					"meetings": "O mesmo provedor das atas de reunião",
+					"own": "Provedor próprio do bloco"
+				},
+				"sourceHints": {
+					"env": "Usa as variáveis DOCAUTO_LLM_* que a implantação já define. Nada muda até você escolher outra opção.",
+					"meetings": "Reaproveita o modelo e a chave da aba de provedores de reuniões.",
+					"own": "Qualquer endpoint de chat compatível com OpenAI: URL, modelo e chave próprios."
+				},
+				"baseUrl": "URL base",
+				"baseUrlHint": "Por exemplo https://api.openai.com/v1",
+				"model": "Modelo",
+				"modelHint": "Lê o texto do documento e responde com os valores dos campos.",
+				"apiKey": "Chave de API",
+				"apiKeyPlaceholder": "Cole uma chave para salvá-la",
+				"apiKeySetPlaceholder": "Salva — deixe vazio para mantê-la",
+				"clearKey": "Remover a chave salva"
+			},
+			"recognition": {
+				"title": "Reconhecimento",
+				"hint": "Como um escaneado vira texto. As variáveis de ambiente decidem isso; a tabela só informa o estado.",
+				"colTier": "Camada",
+				"colState": "Estado",
+				"colHow": "Como ativar",
+				"configured": "Configurado",
+				"notConfigured": "Não configurado",
+				"tiers": {
+					"doc_worker": "Doc-worker (Tesseract)",
+					"ocr": "OCR na nuvem",
+					"vision": "Modelo de visão",
+					"digital": "Arquivos com texto próprio"
+				},
+				"notes": {
+					"doc_worker": "Execute o perfil doc-worker do compose e aponte a API para ele.",
+					"ocr": "Defina o endpoint de OCR e a chave do seu provedor.",
+					"vision": "Defina um modelo que aceite imagens de páginas.",
+					"digital": "Nenhum provedor é necessário."
+				},
+				"digitalNote": "Um arquivo .docx, .xlsx, .csv ou .txt traz o próprio texto, então ele é lido mesmo com todas as camadas acima desligadas."
+			},
+			"test": "Testar",
+			"testOk": "O modelo respondeu em {{ms}} ms.",
+			"testFailed": "O provedor não respondeu",
+			"save": "Salvar",
+			"saving": "Salvando…",
+			"saved": "Salvo.",
+			"degradeNote": "Sem modelo a execução não falha: os campos que máscaras e padrões não alcançam ficam vazios e a etapa registra um aviso."
+		},
 		"imageProvider": {
 			"title": "Geração de imagens",
 			"description": "Um endpoint de imagens compatível com OpenAI, configurado uma única vez para todo o workspace. Quando alguém pede uma foto ou uma imagem a um agente, ele a gera aqui e anexa o resultado à conversa.",
@@ -573,6 +630,7 @@
 		},
 		"nav": {
 			"llm": "Provedores e modelos de LLM",
+			"docauto": "Documentos",
 			"workspace": "Espaço de trabalho",
 			"signIn": "Login",
 			"branding": "Identidade visual",

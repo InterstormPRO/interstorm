@@ -3613,7 +3613,10 @@
 				"skipped": "Đã bỏ qua (đã áp dụng)"
 			},
 			"startedAt": "Bắt đầu {{time}}",
-			"viewSteps": "Xem các bước"
+			"viewSteps": "Xem các bước",
+			"warning": {
+				"extraction_provider_missing": "Một số trường vẫn trống: mask và mẫu không đọc được, và chưa cấu hình mô hình trích xuất."
+			}
 		},
 		"calls": {
 			"loading": "Đang tải nhật ký…",

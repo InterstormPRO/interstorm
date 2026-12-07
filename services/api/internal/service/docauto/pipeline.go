@@ -82,6 +82,10 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 	if err := s.repo.CreateDocument(ctx, doc); err != nil {
 		return nil, err
 	}
+	// CreateDocument replaces the struct with the row that came back, and a
+	// degradation is not a column: it belongs to this run, so it is attached
+	// after the write and read back by the automation engine for the step.
+	doc.Warnings = extraction.Warnings
 	if len(doc.Issues) > 0 {
 		if err := s.attachReview(ctx, in, form, version, doc); err != nil {
 			return nil, err
@@ -276,7 +280,7 @@ func (s *Service) recognise(ctx context.Context, data []byte, contentType string
 			ocrErr = fmt.Errorf("%w: OCR returned no text", docautodom.ErrProviderFailed)
 		}
 	} else {
-		ocrErr = docautodom.ErrProviderNotConfigured
+		ocrErr = s.missingRecognitionTiers()
 	}
 	if isImageContentType(contentType) && s.vision != nil && s.vision.Available() {
 		text, err := s.vision.Transcribe(ctx, data, contentType)
@@ -296,11 +300,62 @@ func (s *Service) recognise(ctx context.Context, data []byte, contentType string
 	return platformdocauto.OCRResult{}, ocrErr
 }
 
-func (s *Service) extract(ctx context.Context, version *docautodom.FormVersion, text string) (Extraction, error) {
-	if s.extractor == nil {
+// missingRecognitionTiers names the reading tiers that are switched off. The
+// bare sentinel left an operator with "provider is not configured" and no way
+// to tell which of the three to turn on — or that attaching a file carrying its
+// own text answers the problem without any provider at all. This stays an
+// error rather than a degradation: with no words there is nothing to extract,
+// so pretending the block succeeded would only hide the reason.
+func (s *Service) missingRecognitionTiers() error {
+	var off []string
+	if s.worker == nil || !s.worker.Configured() {
+		off = append(off, "document worker (DOC_WORKER_URL)")
+	}
+	if s.ocr == nil || !s.ocr.Configured() {
+		off = append(off, "classic OCR (DOCAUTO_OCR_*)")
+	}
+	if s.vision == nil || !s.vision.Available() {
+		off = append(off, "vision model (DOCAUTO_VISION_MODEL)")
+	}
+	return fmt.Errorf(
+		"%w: no reading tier can open this file — %s; enable one, or attach a file that carries its own text (.docx, .xlsx, .csv, .txt)",
+		docautodom.ErrProviderNotConfigured, strings.Join(off, ", "))
+}
+
+// extractorFor returns the model the extraction pass should use on this run: the
+// administrator's stored choice when the resolver is wired, the value the
+// environment gave at startup otherwise. It is a method rather than a read of
+// the field so the per-run setting has exactly one place to plug into.
+//
+// A resolver failure is an error, not a nil: a settings row this instance cannot
+// read is a broken installation, and running on a model nobody chose would be
+// worse than failing the step.
+func (s *Service) extractorFor(ctx context.Context) (Extractor, error) {
+	if s.providers == nil {
+		return s.extractor, nil
+	}
+	extractor, _, err := s.providers.Extraction(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("docauto: cannot read the extraction provider settings: %w", err)
+	}
+	return extractor, nil
+}
+
+func (s *Service) extract(ctx context.Context, extractor Extractor, version *docautodom.FormVersion, text string) (Extraction, error) {
+	if extractor == nil {
 		return Extraction{}, docautodom.ErrProviderNotConfigured
 	}
-	return s.extractor.Extract(ctx, version, text)
+	return extractor.Extract(ctx, version, text)
+}
+
+// missingExtractionProvider is the degradation reported when the fields a
+// pattern cannot reach have no model to ask either.
+func missingExtractionProvider() docautodom.Warning {
+	return docautodom.Warning{
+		Code: docautodom.WarnExtractionProviderMissing,
+		Message: "Часть полей осталась пустой: маскам и правилам они не поддались, " +
+			"а модель для извлечения не настроена (Админ → Настройки → Документы).",
+	}
 }
 
 // extractFields fills the version's fields with the configured strategy. With
@@ -349,9 +404,35 @@ func (s *Service) extractFields(ctx context.Context, version *docautodom.FormVer
 		}
 		return out, nil
 	}
+	extractor, err := s.extractorFor(ctx)
+	if err != nil {
+		return Extraction{}, err
+	}
+	if extractor == nil {
+		if mode == docautodom.StrategyLLM {
+			// A node explicitly set to extract with a model is not quietly
+			// downgraded to rules: the author chose that strategy, and the
+			// honest report is that it cannot be honoured.
+			return Extraction{}, fmt.Errorf(
+				"%w: this block is set to extract with a model, and none is configured (Admin → Settings → Документы)",
+				docautodom.ErrProviderNotConfigured)
+		}
+		// The default strategy asks the model only for what the deterministic
+		// pass could not reach. With no model the run still has an answer —
+		// every field a mask or a pattern resolved — and the gap rides along as
+		// a degradation on the step instead of failing the automation: the
+		// reviewer sees the empty fields in the document and the reason beside
+		// them in the run history.
+		for _, f := range pending {
+			out.Values[f.Key] = ""
+			out.Confidence[f.Key] = -1
+		}
+		out.Warnings = append(out.Warnings, missingExtractionProvider())
+		return out, nil
+	}
 	subset := *version
 	subset.Fields = pending
-	llm, err := s.extract(ctx, &subset, text)
+	llm, err := s.extract(ctx, extractor, &subset, text)
 	if err != nil {
 		return Extraction{}, err
 	}

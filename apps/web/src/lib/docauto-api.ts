@@ -521,3 +521,82 @@ export async function updateAutomationBlock(
 	>(`/admin/automation-blocks/${encodeURIComponent(type)}`, { enabled });
 	return data.data;
 }
+
+// —— Superadmin document-block providers ——————————————————————————————————————
+
+/**
+ * Where the parse block gets its extraction model. `own` is the block's own
+ * endpoint, `meetings` reuses the protocol provider from the meetings settings,
+ * and `env` keeps the deployment on its DOCAUTO_LLM_* variables — which is also
+ * what a never-edited installation reports, so nothing changes until someone
+ * says so here.
+ */
+export type DocautoExtractSource = "env" | "meetings" | "own";
+
+/**
+ * One recognition tier (the layer that turns a scan into text). This release can
+ * only report it: the tiers are switched on by deployment variables, whose names
+ * the `note` carries. `digital` is not a provider — a file that carries its own
+ * text needs nothing configured.
+ */
+export interface DocautoRecognitionTier {
+	name: "doc_worker" | "ocr" | "vision" | "digital";
+	configured: boolean;
+	note?: string;
+}
+
+/** The stored provider row. The key is write-only: `has_api_key` is all the
+ * client ever learns about it. */
+export interface DocautoProviderSettings {
+	extract_source: DocautoExtractSource;
+	extract_base_url: string;
+	extract_model: string;
+	has_api_key: boolean;
+	updated_at?: string;
+	updated_by?: string | null;
+	recognition: DocautoRecognitionTier[];
+}
+
+/** `api_key: null` keeps the stored key, `""` clears it. */
+export interface DocautoProviderSettingsInput {
+	extract_source: DocautoExtractSource;
+	extract_base_url: string;
+	extract_model: string;
+	api_key: string | null;
+}
+
+/** Probe result: `ok: false` carries the provider's own diagnostic rather than
+ * an HTTP failure, so the card shows it inline. */
+export interface DocautoProviderTestResult {
+	ok: boolean;
+	detail: string;
+	latency_ms: number;
+}
+
+export const docautoProviderSettingsQueryOptions = queryOptions({
+	queryKey: ["admin", "docauto-providers"],
+	queryFn: async (): Promise<DocautoProviderSettings> => {
+		const { data } = await apiClient.instance.get<
+			SuccessEnvelope<DocautoProviderSettings>
+		>("/admin/settings/docauto-providers");
+		return data.data;
+	},
+});
+
+export async function updateDocautoProviderSettings(
+	input: DocautoProviderSettingsInput,
+): Promise<DocautoProviderSettings> {
+	const { data } = await apiClient.instance.put<
+		SuccessEnvelope<DocautoProviderSettings>
+	>("/admin/settings/docauto-providers", input);
+	return data.data;
+}
+
+export async function testDocautoProviderSettings(
+	input: DocautoProviderSettingsInput,
+): Promise<DocautoProviderTestResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<DocautoProviderTestResult>
+	>("/admin/settings/docauto-providers/test", input);
+	return data.data;
+}

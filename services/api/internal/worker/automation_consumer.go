@@ -2527,8 +2527,8 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 		return applied, nil, convID, err
 	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm,
 		automationdom.ActionDocautoVerifyDocument:
-		applied, err := c.applyDocauto(ctx, projectID, task, actionType, cfg.Docauto, automationName)
-		return applied, nil, nil, err
+		applied, detail, err := c.applyDocauto(ctx, projectID, task, actionType, cfg.Docauto, automationName)
+		return applied, detail, nil, err
 	case automationdom.ActionDocautoSendDocument:
 		applied, detail, err := c.applyDocautoSend(ctx, projectID, node, task, runID, actionType, cfg.DocautoSend, automationName, vars)
 		return applied, detail, nil, err
@@ -2549,13 +2549,15 @@ func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID u
 // block compares that file with the scan and attaches a протокол разногласий.
 // Every block reports applied=true once a document exists — review and dispute
 // states are not failures, and the graph keeps walking so the follow-up task
-// can act on them.
-func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, actionType automationdom.ActionType, cfg *automationdom.DocautoAction, automationName string) (bool, error) {
+// can act on them. The returned detail is what the run's step keeps: the
+// document and any degradation the block worked around, so "why is this field
+// empty" is answered in the run history instead of the container logs.
+func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, actionType automationdom.ActionType, cfg *automationdom.DocautoAction, automationName string) (bool, json.RawMessage, error) {
 	if c.docauto == nil {
-		return false, fmt.Errorf("%s: document automation is not configured", actionType)
+		return false, nil, fmt.Errorf("%s: document automation is not configured", actionType)
 	}
 	if actionType != automationdom.ActionDocautoVerifyDocument && (cfg == nil || cfg.FormID == nil) {
-		return false, fmt.Errorf("%s: missing form_id", actionType)
+		return false, nil, fmt.Errorf("%s: missing form_id", actionType)
 	}
 
 	var (
@@ -2593,17 +2595,33 @@ func (c *AutomationConsumer) applyDocauto(ctx context.Context, projectID uuid.UU
 			DocumentID: documentID,
 		})
 	default:
-		return false, fmt.Errorf("docauto: unexpected action type %q", actionType)
+		return false, nil, fmt.Errorf("docauto: unexpected action type %q", actionType)
 	}
 	if err != nil {
-		return false, fmt.Errorf("%s: %w", actionType, err)
+		return false, nil, fmt.Errorf("%s: %w", actionType, err)
 	}
 
+	detail, _ := json.Marshal(docautoStepDetail(doc))
 	c.recordAppliedActivity(ctx, projectID, task.ID, automationName, map[string]any{
 		"docauto_document_id": doc.ID.String(),
 		"docauto_status":      string(doc.Status),
 	})
-	return true, nil
+	return true, detail, nil
+}
+
+// docautoStepDetail is the step output a document block leaves behind. The
+// warnings are the degradations the pipeline worked around — a missing
+// extraction model, chiefly — which a run's reader needs next to the status
+// rather than buried in the API process log.
+func docautoStepDetail(doc *docautodom.Document) map[string]any {
+	detail := map[string]any{
+		"docauto_document_id": doc.ID.String(),
+		"docauto_status":      string(doc.Status),
+	}
+	if len(doc.Warnings) > 0 {
+		detail["warnings"] = doc.Warnings
+	}
+	return detail
 }
 
 // docautoSendPayload is the JSON the send block puts on the wire when the node

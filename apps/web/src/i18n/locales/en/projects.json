@@ -3616,7 +3616,10 @@
 				"skipped": "Skipped (already applied)"
 			},
 			"startedAt": "Started {{time}}",
-			"viewSteps": "View steps"
+			"viewSteps": "View steps",
+			"warning": {
+				"extraction_provider_missing": "Some fields were left empty: masks and patterns could not reach them, and no extraction model is configured."
+			}
 		},
 		"calls": {
 			"loading": "Loading the journal…",

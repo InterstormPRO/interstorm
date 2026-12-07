@@ -3613,7 +3613,10 @@
 				"skipped": "Ignorado (já aplicado)"
 			},
 			"startedAt": "Iniciado {{time}}",
-			"viewSteps": "Ver etapas"
+			"viewSteps": "Ver etapas",
+			"warning": {
+				"extraction_provider_missing": "Alguns campos ficaram vazios: máscaras e padrões não os alcançaram e não há modelo de extração configurado."
+			}
 		},
 		"calls": {
 			"loading": "Carregando o registro…",

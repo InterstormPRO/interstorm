@@ -237,6 +237,24 @@ type Issue struct {
 	Severity Severity `json:"severity,omitempty"`
 }
 
+// Warning is one degradation a block ran through: it did the work with less
+// than the ideal set of providers, so the result is usable but incomplete.
+// Unlike an Issue it says nothing about the document's content — it says what
+// the pipeline could not do — which is why it never pushes a document into
+// review and travels with the run's step instead.
+type Warning struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// Degradation codes. A code is stable and localizable; the Message is what the
+// operator sees when no translation exists for it.
+const (
+	// WarnExtractionProviderMissing means the model that fills what rules and
+	// masks cannot was not configured: the remaining fields were left empty.
+	WarnExtractionProviderMissing = "extraction_provider_missing"
+)
+
 // FormStatus is draft (editable, not usable by blocks) or published.
 type FormStatus string
 
@@ -480,6 +498,13 @@ type Document struct {
 	// OCRTrace records which reading tiers ran for this scan and what each
 	// said, so "why is this value empty" is answerable without re-reading.
 	OCRTrace json.RawMessage
+	// Warnings reports what the pipeline could not do on this run (a provider
+	// that was missing). It is deliberately NOT a column: a degradation belongs
+	// to the run that hit it, and the step's output snapshot keeps it. Because
+	// CreateDocument replaces the struct with the stored row, the parse
+	// pipeline assigns Warnings after that call — moving the assignment earlier
+	// loses it silently.
+	Warnings []Warning
 	// ApprovedBy/ApprovedAt record the human decision. They are also set
 	// when blocking issues were overridden with a reason, so "who let this
 	// through and when" does not live only inside a warning message.

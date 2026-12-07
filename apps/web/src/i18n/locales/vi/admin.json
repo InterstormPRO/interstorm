@@ -548,6 +548,63 @@
 			"saving": "Đang lưu…",
 			"save": "Lưu thay đổi"
 		},
+		"docauto": {
+			"title": "Tài liệu",
+			"description": "Những gì khối tài liệu có thể dùng để đọc tệp đính kèm và điền biểu mẫu.",
+			"loading": "Đang tải nhà cung cấp…",
+			"loadFailed": "Không tải được cấu hình nhà cung cấp.",
+			"extraction": {
+				"title": "Trích xuất (mô hình)",
+				"hint": "Mask và mẫu tự đọc mọi thứ chúng có thể; chỉ hỏi mô hình về những trường còn lại.",
+				"sources": {
+					"env": "Từ môi trường máy chủ",
+					"meetings": "Cùng nhà cung cấp với biên bản họp",
+					"own": "Nhà cung cấp riêng của khối"
+				},
+				"sourceHints": {
+					"env": "Dùng các biến DOCAUTO_LLM_* mà bản triển khai đã đặt. Không gì thay đổi cho đến khi bạn chọn tùy chọn khác.",
+					"meetings": "Dùng lại mô hình và khóa từ tab nhà cung cấp cuộc họp.",
+					"own": "Bất kỳ endpoint chat tương thích OpenAI: URL, mô hình và khóa riêng."
+				},
+				"baseUrl": "URL cơ sở",
+				"baseUrlHint": "Ví dụ https://api.openai.com/v1",
+				"model": "Mô hình",
+				"modelHint": "Đọc văn bản tài liệu và trả về giá trị các trường.",
+				"apiKey": "Khóa API",
+				"apiKeyPlaceholder": "Dán khóa để lưu",
+				"apiKeySetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+				"clearKey": "Xóa khóa đã lưu"
+			},
+			"recognition": {
+				"title": "Nhận dạng",
+				"hint": "Cách biến ảnh scan thành văn bản. Biến môi trường quyết định; bảng này chỉ cho biết trạng thái.",
+				"colTier": "Tầng",
+				"colState": "Trạng thái",
+				"colHow": "Cách bật",
+				"configured": "Đã cấu hình",
+				"notConfigured": "Chưa cấu hình",
+				"tiers": {
+					"doc_worker": "Doc-worker (Tesseract)",
+					"ocr": "OCR đám mây",
+					"vision": "Mô hình thị giác",
+					"digital": "Tệp có văn bản riêng"
+				},
+				"notes": {
+					"doc_worker": "Chạy profile doc-worker của compose rồi trỏ API tới đó.",
+					"ocr": "Đặt endpoint OCR và khóa từ nhà cung cấp của bạn.",
+					"vision": "Đặt mô hình chấp nhận ảnh trang.",
+					"digital": "Không cần nhà cung cấp."
+				},
+				"digitalNote": "Tệp .docx, .xlsx, .csv hoặc .txt mang theo văn bản riêng nên vẫn được đọc khi mọi tầng trên đều tắt."
+			},
+			"test": "Thử",
+			"testOk": "Mô hình đã trả lời trong {{ms}} ms.",
+			"testFailed": "Nhà cung cấp không trả lời",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu.",
+			"degradeNote": "Không có mô hình thì quy trình vẫn chạy: những trường mask và mẫu không với tới bị để trống, và bước chỉ cảnh báo."
+		},
 		"imageProvider": {
 			"title": "Tạo hình ảnh",
 			"description": "Một điểm cuối hình ảnh tương thích OpenAI, chỉ cần cấu hình một lần cho toàn bộ không gian làm việc. Khi ai đó nhờ trợ lý tạo ảnh, trợ lý sẽ tạo ở đây và đính kèm kết quả vào cuộc trò chuyện.",
@@ -573,6 +630,7 @@
 		},
 		"nav": {
 			"llm": "Nhà cung cấp và mô hình LLM",
+			"docauto": "Tài liệu",
 			"workspace": "Không gian làm việc",
 			"signIn": "Đăng nhập",
 			"branding": "Thương hiệu",

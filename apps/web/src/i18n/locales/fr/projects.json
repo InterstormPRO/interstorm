@@ -3615,7 +3615,10 @@
 				"skipped": "Ignoré (déjà appliqué)"
 			},
 			"startedAt": "Démarré {{time}}",
-			"viewSteps": "Voir les étapes"
+			"viewSteps": "Voir les étapes",
+			"warning": {
+				"extraction_provider_missing": "Certains champs sont restés vides : masques et motifs ne les atteignaient pas, et aucun modèle d'extraction n'est configuré."
+			}
 		},
 		"calls": {
 			"loading": "Chargement du journal…",

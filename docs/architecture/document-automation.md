@@ -393,20 +393,75 @@ superadmin setting, not a per-project one:
   enabled: the switch is an administrative preference and must not make the
   builder read-only.
 
+## Providers and degradation
+
+Reading a document is two independent layers, and they are configured in
+different places:
+
+| Layer | What it does | Where it is set |
+| --- | --- | --- |
+| **Recognition** — a scan becomes text | document worker (Tesseract) → classic OCR → vision model. A `.docx`, `.xlsx`, `.csv` or `.txt` carries its own text and skips the layer entirely | deployment variables only: `DOC_WORKER_URL`, `DOCAUTO_OCR_*`, `DOCAUTO_VISION_MODEL` |
+| **Extraction** — text becomes field values | masks and patterns first, then the model for whatever is left | **Admin → Settings → Documents**, falling back to `DOCAUTO_LLM_*` |
+
+**The extraction provider is a stored setting.** `docauto_provider_settings`
+(migration `000123_docauto_provider_settings.sql`) holds one row: `extract_source`
+of `env`, `meetings` or `own`, the base URL and model for `own`, and the key as
+ciphertext (`internal/platform/secret`, the same encryptor the agent keys use). The
+API never returns the key — the form sees `has_api_key` and can clear it.
+
+- Resolution order per run: **the stored row → `DOCAUTO_LLM_*` → nothing**. The row
+  ships as `env`, so an installation that never opens the tab behaves exactly as it
+  did before this setting existed.
+- `env` uses the deployment variables; `meetings` borrows the model from
+  **Admin → Settings → Meeting providers** (`EffectiveLLM`); `own` is the block's
+  own OpenAI-compatible endpoint. Nothing fails over between them — the admin
+  chooses, because a run that silently costs money at someone else's rate is worse
+  than a run that says which provider it used.
+- `internal/service/docauto/providers.go` resolves it once per automation run; the
+  step that cannot read the row at all fails rather than running on a model nobody
+  chose.
+
+**What a missing provider does.** The rule is that a step degrades only where there
+is something to degrade to:
+
+| Situation | Result |
+| --- | --- |
+| No model, strategy `auto` (the default) | masks and patterns still fill what they reach; the rest gets `""` with confidence `-1` and the step **completes with a warning** (`extraction_provider_missing`) |
+| No model, strategy explicitly `llm` | the step fails with `DOCAUTO_PROVIDER_NOT_CONFIGURED` — the node asked for something this instance cannot do, and a silent downgrade would hide it from the author |
+| Strategy `rules` | never calls a model, so no warning either: an uncovered field is the author's choice, and the required-rule check reports it |
+| No text at all (a scan, every recognition tier off) | the step fails, naming the tiers that are off and the file types that need none of them |
+
+Warnings ride in `automation_run_steps.output_snapshot.warnings` as
+`{code, message}` — deliberately **not** in `doc.Issues`, because any issue puts the
+document up for review and a rules-only run is not a document that needs a person.
+The code is what the client translates; the message is the fallback. The run-history
+panel renders both the warning bullets under a completed step and the error text
+under a failed one, which is what makes a degraded run visible without opening logs.
+
+Routes: `GET`/`PUT /api/v1/admin/settings/docauto-providers` and
+`POST …/docauto-providers/test` (one short completion, the same probe the meeting
+settings use), all gated by `settings.llm:write` — the LLM catalog's tier, since
+this is a model endpoint that spends the company's money. The recognition layer is
+reported by the same GET and is not editable yet.
+
 ## Configuration
 
-The blocks are driven by `DOCAUTO_*` environment variables; form management
-works without them and the blocks then fail with
-`DOCAUTO_PROVIDER_NOT_CONFIGURED`:
+The blocks read their providers from `DOCAUTO_*` environment variables. For
+extraction those variables are the fallback behind Admin → Settings →
+Documents ([Providers and degradation](#providers-and-degradation)); form
+management works with none of them set:
 
 | Variable | Purpose |
 | --- | --- |
 | `DOCAUTO_OCR_ENDPOINT`, `DOCAUTO_OCR_API_KEY`, `DOCAUTO_OCR_FOLDER_ID`, `DOCAUTO_OCR_MODEL`, `DOCAUTO_OCR_TIMEOUT` | classic OCR engine (Yandex Vision today) |
-| `DOCAUTO_LLM_BASE_URL`, `DOCAUTO_LLM_API_KEY`, `DOCAUTO_LLM_MODEL`, `DOCAUTO_LLM_TIMEOUT` | OpenAI-compatible endpoint for field extraction (and the vision fallback) |
+| `DOCAUTO_LLM_BASE_URL`, `DOCAUTO_LLM_API_KEY`, `DOCAUTO_LLM_MODEL`, `DOCAUTO_LLM_TIMEOUT` | OpenAI-compatible endpoint for field extraction (and the vision fallback); used as-is only while the stored source is `env` |
 | `DOCAUTO_VISION_MODEL`, `DOCAUTO_VISION_TIMEOUT` | vision model used to transcribe an image the OCR engine could not read |
 
-Without an extractor the parse block fails with
-`DOCAUTO_PROVIDER_NOT_CONFIGURED` instead of guessing; OCR and vision are
+Without an extractor the parse block does not fail on the spot: it fills what
+the masks and patterns reach and completes with a warning, as
+[above](#providers-and-degradation). It only fails with
+`DOCAUTO_PROVIDER_NOT_CONFIGURED` when the node names the `llm` strategy
+explicitly, or when there is no text to read at all. OCR and vision are
 optional per provider and escalate to the fallback only when the classic
 engine returns nothing usable.
 

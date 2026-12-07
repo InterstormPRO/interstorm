@@ -275,7 +275,7 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 	t.Helper()
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	router := New(Deps{
+	deps := Deps{
 		TokenManager:    jwttoken.New("test-secret", 15*time.Minute, 24*time.Hour),
 		IAM:             authorizer,
 		Health:          handler.NewHealthHandler(),
@@ -312,7 +312,11 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		SQLConn:         handler.NewSQLConnectionHandler(nil),
 		Drive:           handler.NewDriveHandler(nil),
 		Log:             log,
-	})
+	}
+	// Registered so the document-block provider routes appear as gated routes: the
+	// handler is never called by these assertions, only its middleware chain is.
+	deps.DocautoProviders = handler.NewDocautoProviderHandler(nil)
+	router := New(deps)
 	routes, ok := router.(chi.Routes)
 	if !ok {
 		t.Fatalf("router is %T, not chi.Routes", router)
@@ -546,6 +550,12 @@ func TestLLMCatalogUsesDedicatedPermission(t *testing.T) {
 	routes := []string{
 		"GET /api/v1/admin/settings/llm-catalog",
 		"PUT /api/v1/admin/settings/llm-catalog",
+		// The document blocks' extraction provider sends paid work to an
+		// administrator-chosen endpoint, so it lives behind the same privilege
+		// rather than gaining a new action.
+		"GET /api/v1/admin/settings/docauto-providers",
+		"PUT /api/v1/admin/settings/docauto-providers",
+		"POST /api/v1/admin/settings/docauto-providers/test",
 	}
 	candidates := []struct {
 		grants   []iam.Action

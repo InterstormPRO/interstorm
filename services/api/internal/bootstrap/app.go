@@ -445,6 +445,11 @@ func New(cfg *config.Config) (*App, error) {
 			Timeout: cfg.Docauto.LLMTimeout,
 		})))
 	}
+	// The same provider, now resolvable per run: the stored row decides between
+	// these environment values, the meetings protocol provider, or an endpoint of
+	// the block's own. Until the settings tab is touched the row says "env", so
+	// an existing installation keeps the behaviour above unchanged.
+	docautoProviders := docautosvc.NewProviders(pgRepo.NewDocautoProviderRepository(db), encryptor, cfg.Docauto)
 	// The document worker is the cheap first tier: it levels the scan and reads
 	// it locally, and the paid engines are only asked about what it could not
 	// read. One client serves both roles it implements — the OCR chain and the
@@ -480,6 +485,7 @@ func New(cfg *config.Config) (*App, error) {
 		}),
 		Vision:    docautoVision,
 		Extractor: docautoExtractor,
+		Providers: docautoProviders,
 		Digital:   uploadExtractor,
 	})
 	automationConsumer.WithDocauto(docautoService)
@@ -575,6 +581,10 @@ func New(cfg *config.Config) (*App, error) {
 	// MEETING_STT_* / MEETING_LLM_* environment as the fallback; the resolver
 	// also owns the two connection probes behind the settings page.
 	meetingProviders := meetingsvc.NewProviders(meetingRepo, encryptor, cfg.Meetings)
+	// The document blocks may be pointed at the meetings protocol provider, which
+	// exists only from here on — hence the late wiring, same as the preview
+	// service's.
+	docautoProviders.WithMeetings(meetingProviders)
 	meetingService := meetingsvc.New(meetingRepo, meetingLiveKit, attachmentService, taskRepo, projectRepo,
 		notificationService, activityService, publisher, meetingsvc.Config{Meetings: cfg.Meetings}).
 		WithProviders(meetingProviders)
@@ -967,6 +977,7 @@ func New(cfg *config.Config) (*App, error) {
 		Automation:         automationHandler,
 		AutomationBlocks:   handler.NewAutomationBlockHandler(blockSettingsService),
 		Docauto:            handler.NewDocautoHandler(docautoService),
+		DocautoProviders:   handler.NewDocautoProviderHandler(docautoProviders),
 		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithUserRepo(userRepo),
 		LLMCatalog:         handler.NewLLMCatalogHandler(llmCatalogService),
 		Embedding:          handler.NewEmbeddingHandler(embeddingService),

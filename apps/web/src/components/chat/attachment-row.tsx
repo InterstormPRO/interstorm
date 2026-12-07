@@ -2,6 +2,7 @@
 
 import {
 	AlertTriangleIcon,
+	BotIcon,
 	PaperclipIcon,
 	RotateCcwIcon,
 	XIcon,
@@ -234,12 +235,17 @@ function Chip({
  *
  * `onRetry` sends one refused chip again; the store resumes whatever parts the
  * object store already took, so it is cheap even for a 50 MiB file.
+ *
+ * `agentAutoPicked` marks the case where these uploads have to create the dialog
+ * and the picker has chosen its default agent for it: the agent cannot be changed
+ * after the conversation exists, so the tray says it while there is still time.
  */
 export const StagedAttachmentRow: FC<{
 	scope: ConversationUploadScope;
 	shared: boolean;
+	agentAutoPicked?: boolean;
 	onRetry: (key: string) => void;
-}> = ({ scope, shared, onRetry }) => {
+}> = ({ scope, shared, agentAutoPicked, onRetry }) => {
 	const { t } = useTranslation("projects");
 	const items = useChatAttachmentsStore((state) => state.items);
 	const conversationId = useChatAttachmentsStore(
@@ -254,6 +260,12 @@ export const StagedAttachmentRow: FC<{
 				<p className="text-xs text-muted-foreground">
 					<PaperclipIcon className="mr-1 inline size-3" aria-hidden="true" />
 					{t("agents.thread.attach.sharedWarning")}
+				</p>
+			) : null}
+			{agentAutoPicked ? (
+				<p className="text-xs text-muted-foreground">
+					<BotIcon className="mr-1 inline size-3" aria-hidden="true" />
+					{t("agents.thread.attach.defaultAgentNotice")}
 				</p>
 			) : null}
 			<div className="flex flex-wrap gap-2">

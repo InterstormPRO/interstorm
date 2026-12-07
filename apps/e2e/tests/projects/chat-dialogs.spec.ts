@@ -144,9 +144,11 @@ function composerInput(page: Page): Locator {
 }
 
 async function selectAgent(page: Page, agentName: string): Promise<void> {
-	// The agent picker is a popover button in the composer's action row; its
-	// label is the placeholder until an agent is chosen.
-	await page.getByRole("button", { name: "Select an agent…" }).click();
+	// The agent picker is a popover button in the composer's action row. Its label
+	// is the placeholder only while nothing is picked, and a fresh composer now
+	// picks a default agent of its own, so the control is addressed by its slot
+	// rather than by that text (see agent-picker.tsx's defaultAgentId).
+	await page.locator('[data-slot="agent-picker"]').click();
 	await page.getByRole("option", { name: agentName, exact: true }).click();
 }
 
@@ -349,7 +351,8 @@ test.describe("Workspace dialogs", () => {
 		page,
 		request,
 	}) => {
-		// A second global agent keeps the picker from auto-selecting.
+		// A second global agent so the picker really has a choice to make: the
+		// composer picks a default on its own now, and this names one explicitly.
 		await createGlobalAgent(
 			request,
 			`${GLOBAL_AGENT_PREFIX}OTHER_${RUN_ID}${++counter}`,

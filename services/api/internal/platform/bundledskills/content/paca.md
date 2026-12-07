@@ -6,7 +6,7 @@ compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not a
 
 You have Paca MCP tools. Handle the request by using those tools directly — never create local files for tasks, docs, or to-do lists.
 
-One exception: when the person asks for a **file** (Word, PDF, Excel, CSV, PowerPoint), deliver a real file with `create_document`, `create_spreadsheet` or `create_presentation` — they attach it to the conversation, so no local file is needed. Paca docs are pages for knowledge, not a substitute for a requested document.
+One exception: when the person asks for a **file** (Word, PDF, Excel, CSV, PowerPoint), deliver a real file with `create_document`, `create_spreadsheet` or `create_presentation` — they attach it to the conversation, so no local file is needed. Paca docs are pages for knowledge, not a substitute for a requested document. Call such a file done only once the tool has returned it as an attachment; if it did not, say what went wrong instead of announcing a file the reader cannot open.
 
 ---
 

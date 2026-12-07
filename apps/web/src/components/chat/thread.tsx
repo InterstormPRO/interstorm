@@ -9,7 +9,9 @@ import {
 	ListChecksIcon,
 	MoreHorizontalIcon,
 	PaperclipIcon,
+	RotateCcwIcon,
 	SquareIcon,
+	TriangleAlertIcon,
 } from "lucide-react";
 import {
 	type ComponentType,
@@ -68,6 +70,7 @@ import {
 	MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { Spinner } from "@/components/ui/spinner";
+import { useRegenerateTurn } from "@/hooks/use-regenerate-turn";
 import { getAnnotation } from "@/lib/annotation-api";
 import { matchAnnotationLinkOnly } from "@/lib/annotation-link";
 import {
@@ -78,8 +81,11 @@ import {
 	splitAskAnswers,
 } from "@/lib/ask-question";
 import {
+	type ArtifactProblem,
 	type ChatAttachment,
+	formatAttachmentSize,
 	namePastedFile,
+	parseArtifactProblem,
 	parseAttachmentIds,
 	parseChatAttachments,
 	pastedFilesForTray,
@@ -130,6 +136,11 @@ export type ThreadAttachments = {
 	/** Project dialogs are readable by the whole team, so the tray says so
 	 *  before the bytes leave the machine rather than after. */
 	shared?: boolean | undefined;
+	/** True when the agent about to be named by `createDraft` is the picker's
+	 *  own default rather than one the reader clicked. Uploading fixes the agent
+	 *  for the dialog's whole lifetime, so that has to be said out loud instead of
+	 *  discovered after the fact. */
+	agentAutoPicked?: boolean | undefined;
 	/** Makes the dialog to upload into when `conversationId` is null, without
 	 *  dispatching a turn (the draft-dialog contract, see
 	 *  dto.CreateChatDialogRequest.Draft): the first message of a brand-new
@@ -137,6 +148,14 @@ export type ThreadAttachments = {
 	 *  text typed so far, which is what an "Auto" agent pick has to resolve
 	 *  itself against before there is a message to send. */
 	createDraft?: ((hint: string) => Promise<string>) | undefined;
+};
+
+/** How to replay this dialog's last turn, once the thread knows which dialog it
+ *  is and that the reader may post to it. Absent otherwise — a brand-new draft
+ *  has no turn to replay, a viewer has no write right. */
+type ThreadTurnReplay = {
+	run: () => void;
+	pending: boolean;
 };
 
 export type ThreadProps = {
@@ -259,6 +278,29 @@ export const Thread: FC<ThreadProps> = ({
 		return map;
 	}, [fileList.data, scope]);
 
+	// Replay of the last turn needs the same two facts the upload tray already
+	// carries — which dialog this is, and whether the reader may post to it (a
+	// reply and a regenerate are gated by one and the same `conversations:write`,
+	// or by ownership in a workspace chat). Keyed off the primitive fields so a
+	// surface passing a fresh `attachments` literal every render doesn't recreate
+	// the target, and with it the callback, every render.
+	const canRegenerate =
+		!!fileConversationId && attachments?.canUpload === true && !disabled;
+	const regenerateTarget = useMemo(
+		() =>
+			canRegenerate && fileConversationId
+				? { projectId, conversationId: fileConversationId }
+				: null,
+		[canRegenerate, projectId, fileConversationId],
+	);
+	const { regenerate, isPending: regenerating } =
+		useRegenerateTurn(regenerateTarget);
+	const replay = useMemo<ThreadTurnReplay | undefined>(
+		() =>
+			canRegenerate ? { run: regenerate, pending: regenerating } : undefined,
+		[canRegenerate, regenerate, regenerating],
+	);
+
 	return (
 		<ChatProvider value={chat}>
 			<MessageScrollerProvider
@@ -302,6 +344,7 @@ export const Thread: FC<ThreadProps> = ({
 												environmentReady={environmentReady}
 												pendingLabel={pendingLabel}
 												artifactTaskLink={artifactTaskLink}
+												replay={replay}
 												askAnswers={answersAfter[index]}
 												askActive={index === lastAskIndex}
 											/>
@@ -666,6 +709,11 @@ const Composer: FC<{
 				<StagedAttachmentRow
 					scope={scope}
 					shared={attachments.shared === true}
+					// Only while the dialog still has to be created: once it exists, the
+					// agent is already chosen and saying so is just noise.
+					agentAutoPicked={
+						attachments.agentAutoPicked === true && !attachments.conversationId
+					}
 					onRetry={retryStaged}
 				/>
 			) : null}
@@ -971,6 +1019,7 @@ const AssistantMessage: FC<{
 	environmentReady: boolean;
 	pendingLabel: string | undefined;
 	artifactTaskLink?: ArtifactsTaskLink | undefined;
+	replay?: ThreadTurnReplay | undefined;
 	/** Answers the user sent below this message: they lock and fill its ask card. */
 	askAnswers?: AskAnswer[] | undefined;
 	/** Whether this message carries the newest ask card, the only answerable one. */
@@ -981,6 +1030,7 @@ const AssistantMessage: FC<{
 	environmentReady,
 	pendingLabel,
 	artifactTaskLink,
+	replay,
 	askAnswers = [],
 	askActive = false,
 }) => {
@@ -1006,6 +1056,13 @@ const AssistantMessage: FC<{
 	// Files this turn produced (phase 4.8), carried by its "attachment" events.
 	const attachments = useMemo(
 		() => parseChatAttachments(message.metadata?.custom?.attachments),
+		[message.metadata],
+	);
+	// A file the turn promised and never delivered, carried by its
+	// "artifacts_missing" event. Rendered below, next to the cards it failed to
+	// fill.
+	const artifactProblem = useMemo(
+		() => parseArtifactProblem(message.metadata?.custom?.artifactProblem),
 		[message.metadata],
 	);
 
@@ -1083,22 +1140,87 @@ const AssistantMessage: FC<{
 								{"●"}
 							</span>
 						))}
-					{!running && text && <AssistantActions text={text} isLast={isLast} />}
+					{!running && text && (
+						<AssistantActions text={text} isLast={isLast} replay={replay} />
+					)}
 					<SourcesBlock sources={sources} />
 					<AttachmentCards
 						attachments={attachments}
 						taskLink={artifactTaskLink}
 					/>
+					{/* Only the newest turn gets a notice: older ones already moved the
+					    conversation on, and a page of red banners over a file the person
+					    has long since stopped waiting for is noise. */}
+					{isLast && !running && artifactProblem && (
+						<ArtifactProblemNotice problem={artifactProblem} replay={replay} />
+					)}
 				</SourcesProvider>
 			</MessageContent>
 		</Message>
 	);
 };
 
-const AssistantActions: FC<{ text: string; isLast: boolean }> = ({
-	text,
-	isLast,
-}) => {
+/**
+ * The honest failure notice for a turn that left a file behind: what went wrong,
+ * which files it concerns, and a way to try the turn again. Deliberately phrased
+ * as "the file did not arrive" rather than as blame — `claimed_no_file` in
+ * particular is a reading of the reply's wording, not a fact about the agent's
+ * intent, and nothing here retries on its own.
+ */
+const ArtifactProblemNotice: FC<{
+	problem: ArtifactProblem;
+	replay?: ThreadTurnReplay | undefined;
+}> = ({ problem, replay }) => {
+	const { t } = useTranslation("projects");
+
+	return (
+		<div
+			role="alert"
+			className="mt-2 flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2.5 text-sm"
+		>
+			<div className="flex items-start gap-2">
+				<TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
+				<span className="text-destructive">
+					{t(`agents.thread.artifacts.problem.${problem.reason}` as never)}
+				</span>
+			</div>
+			{problem.files.length > 0 && (
+				<ul className="ms-6 flex flex-col gap-0.5 text-xs text-muted-foreground">
+					{problem.files.map((file) => (
+						<li key={`${file.name}:${file.size}`} className="truncate">
+							<span className="font-medium text-foreground">{file.name}</span>
+							{file.size > 0 ? ` — ${formatAttachmentSize(file.size)}` : ""}
+						</li>
+					))}
+				</ul>
+			)}
+			{replay && (
+				<div className="ms-6">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onClick={replay.run}
+						disabled={replay.pending}
+					>
+						{replay.pending ? (
+							<Spinner aria-hidden="true" />
+						) : (
+							<RotateCcwIcon />
+						)}
+						{t("agents.thread.artifacts.retryTurn")}
+					</Button>
+				</div>
+			)}
+		</div>
+	);
+};
+
+const AssistantActions: FC<{
+	text: string;
+	isLast: boolean;
+	replay?: ThreadTurnReplay | undefined;
+}> = ({ text, isLast, replay }) => {
 	const { t } = useTranslation("projects");
 	const [copied, setCopied] = useState(false);
 
@@ -1139,6 +1261,18 @@ const AssistantActions: FC<{ text: string; isLast: boolean }> = ({
 					<CopyIcon />
 				)}
 			</TooltipIconButton>
+			{/* Replay of the turn, newest answer only: an older message's reply is
+			    already superseded by what came after it, and re-running it would
+			    rewrite the middle of the transcript. */}
+			{isLast && replay && (
+				<TooltipIconButton
+					tooltip={t("agents.thread.regenerate")}
+					onClick={replay.run}
+					disabled={replay.pending}
+				>
+					{replay.pending ? <Spinner className="size-4" /> : <RotateCcwIcon />}
+				</TooltipIconButton>
+			)}
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					render={

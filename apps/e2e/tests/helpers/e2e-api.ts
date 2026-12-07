@@ -670,10 +670,17 @@ export async function updateProjectAgent(
 export async function createGlobalAgent(
 	request: APIRequestContext,
 	name: string,
-	kind: "llm" | "acp" = "llm",
+	kind: SeededAgentKind = "llm",
+	opts: {
+		llmProvider?: string;
+		llmModel?: string;
+		llmApiKey?: string;
+		llmBaseURL?: string;
+		acpProvider?: string;
+	} = {},
 ): Promise<SeededAgent> {
 	const response = await request.post(`${API_URL}/admin/agents`, {
-		data: { name, handle: handleFor(name), ...agentTypeFields(kind, {}) },
+		data: { name, handle: handleFor(name), ...agentTypeFields(kind, opts) },
 	});
 	expect(response.ok()).toBeTruthy();
 	const agent = (await response.json()).data;
@@ -1324,6 +1331,18 @@ export async function listConversationEvents(
 ): Promise<ChatConversationEvent[]> {
 	const response = await request.get(
 		`${API_URL}/projects/${projectId}/conversations/${conversationId}/events?page_size=200`,
+	);
+	expect(response.ok()).toBeTruthy();
+	return (await response.json()).data.items ?? [];
+}
+
+/** A workspace dialog's own transcript — same window as the project route's. */
+export async function listGlobalConversationEvents(
+	request: APIRequestContext,
+	conversationId: string,
+): Promise<ChatConversationEvent[]> {
+	const response = await request.get(
+		`${API_URL}/agents/conversations/${conversationId}/events?page_size=200`,
 	);
 	expect(response.ok()).toBeTruthy();
 	return (await response.json()).data.items ?? [];

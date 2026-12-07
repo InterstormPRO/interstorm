@@ -222,6 +222,16 @@ type ConversationRepository interface {
 	// total event count.
 	ListConversationEvents(ctx context.Context, conversationID uuid.UUID, window ConversationEventWindow) ([]*AgentConversationEvent, int64, error)
 	CreateConversationEvent(ctx context.Context, e *AgentConversationEvent) error
+	// FindLastConversationEventOfType returns the newest event of the given
+	// type in the conversation, reporting false when it holds none. Regenerate
+	// needs it to replay the user's own message: that row is written by
+	// agent-runner, not by the API, so no request-side data names it.
+	FindLastConversationEventOfType(ctx context.Context, conversationID uuid.UUID, eventType string) (*AgentConversationEvent, bool, error)
+	// NextConversationEventIndex returns MAX(event_index)+1 for the
+	// conversation, 0 when it has no events yet — the index a caller must
+	// stamp the event it is about to append with, since
+	// uq_agent_conversation_events_index rejects a guess.
+	NextConversationEventIndex(ctx context.Context, conversationID uuid.UUID) (int, error)
 
 	// -- Parallelism queue (agent_pending_triggers) — see
 	// Agent.ParallelismLimit and PendingTrigger's doc comments.

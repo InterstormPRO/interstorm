@@ -880,6 +880,19 @@
 			"previous": "Anterior",
 			"next": "Próximo",
 			"exportAsMarkdown": "Exportar como Markdown",
+			"regenerate": "Regenerar",
+			"regenerateBusy": "O agente ainda está respondendo — aguarde ou interrompa antes.",
+			"regenerateFailed": "Não foi possível regenerar a resposta.",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "Este turno gerou mais arquivos do que uma mensagem suporta, então alguns ficaram de fora.",
+					"skipped_too_large": "Um arquivo gerado neste turno é grande demais para ser anexado aqui.",
+					"collection_failed": "A pasta de trabalho não pôde ser lida, então o arquivo não foi entregue.",
+					"claimed_no_file": "A resposta menciona um arquivo, mas nenhum arquivo chegou junto.",
+					"turn_failed": "O turno terminou antes de entregar o arquivo."
+				},
+				"retryTurn": "Repetir este turno"
+			},
 			"requestPlan": "Solicitar um plano",
 			"requestPlanDirective": "Trabalhe no modo de plano: primeiro apresente um plano numerado das etapas, depois execute uma a uma no sandbox, verifique o resultado e anexe os arquivos gerados.",
 			"scrollToBottom": "Rolar até o fim",
@@ -948,6 +961,7 @@
 				"removeFailed": "Não foi possível remover o arquivo.",
 				"sharedWarning": "Esta conversa é compartilhada com o projeto: quem tiver acesso verá o arquivo.",
 				"autoHint": "A pessoa anexou um arquivo a uma nova conversa.",
+				"defaultAgentNotice": "Nenhum agente foi selecionado ainda: enviar aqui fixa o agente padrão da conversa.",
 				"extract": {
 					"failed": "Não foi possível ler o texto deste arquivo.",
 					"skipped": "Nenhum texto foi extraído deste arquivo.",

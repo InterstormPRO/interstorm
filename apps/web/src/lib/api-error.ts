@@ -341,6 +341,12 @@ export const ApiErrorCode = {
 	// see agent-detail.tsx's MemoryTab.
 	AgentMemoryContentInvalid: "AGENT_MEMORY_CONTENT_INVALID",
 	AgentMemoryNotFound: "AGENT_MEMORY_NOT_FOUND",
+	// Sent from POST .../conversations/{id}/regenerate when there is no finished
+	// turn to replay — the dialog is still running/queued, or it never held a
+	// user_message. Distinct from AgentConversationBusy on purpose: the remedy
+	// differs (wait or stop it, rather than queue behind it). See
+	// use-regenerate-turn.ts and thread.tsx's regenerate action.
+	AgentConversationNotRegenerable: "AGENT_CONVERSATION_NOT_REGENERABLE",
 	// Sent instead of dispatching a chat turn when the agent itself is
 	// access_mode=restricted and the caller holds no grant for it. See
 	// conversation-to-thread-messages.ts's chatSessionAccessDeniedKey.

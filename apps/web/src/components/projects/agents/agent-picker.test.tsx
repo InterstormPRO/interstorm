@@ -2,13 +2,14 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Environment } from "@/lib/environment-api";
 import {
 	AgentPickerContext,
 	AgentPickerInline,
 	type AgentPickerState,
 	AUTO_AGENT_ID,
+	defaultAgentId,
 	EnvironmentPickerContext,
 	EnvironmentPickerInline,
 	type EnvironmentPickerState,
@@ -177,5 +178,48 @@ describe("AgentPickerInline", () => {
 		expect(within(option).getByText("agent-v3")).toBeVisible();
 		await user.click(option);
 		expect(onAgentChange).toHaveBeenCalledWith("agent-2");
+	});
+});
+
+// The composer's default agent, behind the attach control's need to create a
+// dialog (a draft names an agent, and the agent is fixed for the dialog's whole
+// life). useAgentPicker's effect only calls this, so the chain it falls back
+// through — Auto, the remembered agent, the first listed one — is pinned here.
+describe("defaultAgentId", () => {
+	const roster = [{ id: "a" }, { id: "b" }];
+
+	beforeEach(() => localStorage.clear());
+
+	it("picks nothing when there is nothing to pick", () => {
+		expect(defaultAgentId("p1", [], false)).toBe("");
+	});
+
+	it("leaves the choice to Jev once Jev is configured", () => {
+		localStorage.setItem("paca:chat:lastAgent:p1", "b");
+		// The remembered agent loses: Auto resolves a better one per message.
+		expect(defaultAgentId("p1", roster, true)).toBe(AUTO_AGENT_ID);
+	});
+
+	it("prefers the agent this scope used last", () => {
+		localStorage.setItem("paca:chat:lastAgent:p1", "b");
+		expect(defaultAgentId("p1", roster, false)).toBe("b");
+	});
+
+	it("ignores a remembered agent that is no longer on the roster", () => {
+		// Deleted or newly unreachable: selecting it would fail at send time.
+		localStorage.setItem("paca:chat:lastAgent:p1", "gone");
+		expect(defaultAgentId("p1", roster, false)).toBe("a");
+	});
+
+	it("falls back to the first listed agent, which the server orders by name", () => {
+		expect(defaultAgentId("p1", roster, false)).toBe("a");
+	});
+
+	it("keeps the two picker scopes' memories apart", () => {
+		// A global roster is a different set of agents than a project's, so the
+		// global picker must not offer an id the project cannot use.
+		localStorage.setItem("paca:chat:lastAgent:global", "b");
+		expect(defaultAgentId("p1", roster, false)).toBe("a");
+		expect(defaultAgentId("global", roster, false)).toBe("b");
 	});
 });

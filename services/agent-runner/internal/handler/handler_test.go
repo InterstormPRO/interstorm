@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Paca-AI/agent-runner/internal/agent"
 	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
 	"github.com/Paca-AI/agent-runner/internal/registry"
 )
@@ -108,5 +109,50 @@ func TestResumeLock_LazilyInitializedAndSafeForConcurrentFirstUse(t *testing.T) 
 
 	if h.resumeLocks == nil {
 		t.Fatal("resumeLocks was never initialized")
+	}
+}
+
+// TestTurnUserMessage pins what Handle writes as the transcript's user_message
+// row before the agent replies. The regenerate case is the point: services/api
+// already appended a turn_restarted boundary above the question it is replaying
+// and told the transcript to hide only the answer, so echoing the message again
+// would show the person their own question twice.
+func TestTurnUserMessage(t *testing.T) {
+	cases := []struct {
+		name      string
+		trigger   agent.Trigger
+		wantText  string
+		wantWrite bool
+	}{
+		{
+			name:      "an ordinary chat turn",
+			trigger:   agent.Trigger{TriggerType: agent.TriggerChatMessage, Message: "Привет "},
+			wantText:  "Привет",
+			wantWrite: true,
+		},
+		{
+			name:      "a regenerated turn",
+			trigger:   agent.Trigger{TriggerType: agent.TriggerChatMessage, Message: "Привет", Regenerate: true},
+			wantWrite: false,
+		},
+		{
+			name:      "a task assignment nobody typed",
+			trigger:   agent.Trigger{TriggerType: agent.TriggerTaskAssigned},
+			wantWrite: false,
+		},
+		{
+			name:      "whitespace only",
+			trigger:   agent.Trigger{TriggerType: agent.TriggerChatMessage, Message: "  \n"},
+			wantWrite: false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			text, write := turnUserMessage(tc.trigger)
+			if write != tc.wantWrite || text != tc.wantText {
+				t.Fatalf("turnUserMessage() = (%q, %v), want (%q, %v)", text, write, tc.wantText, tc.wantWrite)
+			}
+		})
 	}
 }

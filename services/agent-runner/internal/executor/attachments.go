@@ -367,7 +367,22 @@ func (e *Executor) resumedAttachmentTarget(ctx context.Context, trigger agent.Tr
 	if err != nil || env.BackendRef == nil || *env.BackendRef == "" {
 		return attachmentsTarget{}, false
 	}
-	return environmentAttachmentTarget(*env.BackendRef, *trigger.Workdir), true
+	return resumedAttachmentTargetFor(handle, *env.BackendRef, *trigger.Workdir)
+}
+
+// resumedAttachmentTargetFor is the decision above without the round trip: given
+// the handle this process owns (or doesn't) and the environment's own backend
+// reference, which filesystem does a resumed turn read and write? Split out
+// because the nil-handle branch is exactly what artifact collection used to get
+// wrong, and it should be testable without a database behind the executor.
+func resumedAttachmentTargetFor(handle *sandbox.Handle, backendRef, workdir string) (attachmentsTarget, bool) {
+	if handle != nil && handle.ContainerID != "" {
+		return attachmentsTarget{ref: handle.ContainerID, workdir: sandboxWorkdir}, true
+	}
+	if backendRef == "" || workdir == "" {
+		return attachmentsTarget{}, false
+	}
+	return environmentAttachmentTarget(backendRef, workdir), true
 }
 
 // attachedFilesSection is the ".goosehints" block naming the files sitting in

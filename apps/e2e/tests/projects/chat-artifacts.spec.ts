@@ -29,9 +29,11 @@ import {
 	cleanupProjectsByPrefix,
 	createProject,
 	createProjectAgent,
+	listConversationEvents,
 	newRunId,
 	signIn,
 	startProjectChat,
+	waitForConversationTerminal,
 } from "../helpers/e2e-api";
 import { FakeBridge } from "../helpers/fake-bridge";
 import { asAgent, createAgentKey } from "../helpers/iam";
@@ -125,8 +127,28 @@ test.describe("Artifacts in a chat reply", () => {
 		message: string,
 	): Promise<string> {
 		const { id } = await startProjectChat(request, projectId, agentId, message);
-		await bridge.next("start_turn", id);
+		const dispatched = await bridge.next("start_turn", id);
+		// Record the question the way the real daemon does (apps/acp-bridge), so
+		// a later replay has an original to keep rather than a transcript with no
+		// user_message at all.
+		emitUserMessage(id, dispatched);
 		return id;
+	}
+
+	/** Writes the turn's user_message, unless the dispatch marks a replay -
+	 *  regenerate's contract: the question is reused, never duplicated. */
+	function emitUserMessage(
+		conversationId: string,
+		dispatched: Record<string, unknown>,
+	): void {
+		if (dispatched.regenerate === true) return;
+		bridge.sendEvent(
+			conversationId,
+			projectId,
+			"user_message",
+			"user",
+			String(dispatched.display_message ?? ""),
+		);
 	}
 
 	async function openConversation(
@@ -347,5 +369,95 @@ test.describe("Artifacts in a chat reply", () => {
 			"attachment",
 		);
 		expect((await downloadResponse.body()).length).toBe(DOCX.length);
+	});
+
+	test("A turn that delivered no file says so, and offers the turn again", async ({
+		page,
+		request,
+	}) => {
+		// This stack has no sandbox, so the collector's own verdict is played by
+		// the bridge: the artifacts_missing event is exactly what
+		// services/agent-runner publishes when a turn left a file behind that never
+		// reached the conversation. What is under test is that the thread shows the
+		// failure instead of a confident sentence and an empty gap.
+		const conversationId = await startTurn(
+			request,
+			"Plot monthly sales and save the report.",
+		);
+		bridge.sendEvent(
+			conversationId,
+			projectId,
+			"agent_message_chunk",
+			"agent",
+			"I created the sales-report.docx for you.",
+		);
+		bridge.sendRawEvent(
+			conversationId,
+			projectId,
+			"artifacts_missing",
+			"agent",
+			{
+				reason: "skipped_too_large",
+				files: [
+					{
+						name: "sales-report.docx",
+						size: 11 * 1024 * 1024,
+						why: "over_file_limit",
+					},
+				],
+				turn_started_at: new Date().toISOString(),
+			},
+		);
+		bridge.reportTurnStatus(conversationId, "finished");
+
+		await openConversation(page, conversationId);
+
+		const notice = page
+			.locator('[data-role="assistant"]')
+			.last()
+			.getByRole("alert");
+		await expect(notice).toBeVisible();
+		await expect(
+			notice.getByText(
+				"A file this turn produced is too large to attach here.",
+			),
+		).toBeVisible();
+		await expect(notice.getByText("sales-report.docx")).toBeVisible();
+		// No card appeared next to the notice: the file never reached the dialog.
+		await expect(page.getByText("Attached files")).toHaveCount(0);
+
+		// The way out is the replay of this turn (the same regenerate the thread's
+		// own action uses), not a silent retry nobody asked for.
+		await notice.getByRole("button", { name: "Try this turn again" }).click();
+		const replay = await bridge.next("start_turn", conversationId);
+		// The daemon writes the question from the dispatch it is given, so the
+		// replay flag is what keeps this turn from appending a second copy.
+		expect(replay.regenerate, "the retry must be marked as a replay").toBe(
+			true,
+		);
+		emitUserMessage(conversationId, replay);
+		bridge.sendEvent(
+			conversationId,
+			projectId,
+			"agent_message_chunk",
+			"agent",
+			"Here is the report, smaller this time.",
+		);
+		bridge.reportTurnStatus(conversationId, "finished");
+		await waitForConversationTerminal(
+			request,
+			`/projects/${projectId}/conversations/${conversationId}`,
+		);
+
+		// Retrying the turn repeats it, it does not repeat the question.
+		const events = await listConversationEvents(
+			request,
+			projectId,
+			conversationId,
+		);
+		expect(
+			events.filter((event) => event.event_type === "user_message"),
+			"a replay must not append a second user_message",
+		).toHaveLength(1);
 	});
 });

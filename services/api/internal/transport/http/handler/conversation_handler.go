@@ -686,6 +686,34 @@ func (h *ConversationHandler) SendConversationMessage(w http.ResponseWriter, r *
 	presenter.OK(w, r, map[string]any{"message": "message sent"})
 }
 
+// RegenerateConversation handles POST /projects/:projectId/conversations/:conversationId/regenerate.
+// There is no request body on purpose: everything the replay needs — the
+// question, its context chips, its files — is read back out of the
+// conversation's own transcript, so a regenerate can never disagree with what
+// the person actually asked (see agentdom.Service.RegenerateConversation).
+func (h *ConversationHandler) RegenerateConversation(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.RegenerateConversation(r.Context(), projectID, convID, memberID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "turn restarted"})
+}
+
 // --- Global Conversations ------------------------------------------------
 //
 // Siblings of the methods above, scoped to a global-chat conversation
@@ -885,6 +913,27 @@ func (h *ConversationHandler) SendGlobalConversationMessage(w http.ResponseWrite
 		return
 	}
 	presenter.OK(w, r, map[string]any{"message": "message sent"})
+}
+
+// RegenerateGlobalConversation handles POST /agents/conversations/:conversationId/regenerate.
+// RegenerateConversation's workspace sibling — same no-body replay, ownership
+// judged by the service against the account that owns the dialog.
+func (h *ConversationHandler) RegenerateGlobalConversation(w http.ResponseWriter, r *http.Request) {
+	convID, err := parseParamUUID(r, "conversationId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.RegenerateGlobalConversation(r.Context(), convID, accountID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "turn restarted"})
 }
 
 // --- Chat dialogs ("Диалоги") --------------------------------------------

@@ -762,6 +762,11 @@ func New(deps Deps) http.Handler {
 							r.Post("/conversations/{conversationId}/pause", deps.Conversation.PauseGlobalConversation)
 							r.Post("/conversations/{conversationId}/heartbeat", deps.Conversation.GlobalConversationHeartbeat)
 							r.Post("/conversations/{conversationId}/messages", deps.Conversation.SendGlobalConversationMessage)
+							// Replay of the dialog's last turn. Ungated like its neighbors
+							// above: a workspace dialog is owner_private and the service
+							// resolves the row through GetGlobalConversation, which fails
+							// closed for anyone but its owner.
+							r.Post("/conversations/{conversationId}/regenerate", deps.Conversation.RegenerateGlobalConversation)
 							r.Patch("/conversations/{conversationId}", deps.Conversation.UpdateGlobalConversation)
 							r.Delete("/conversations/{conversationId}", deps.Conversation.DeleteGlobalConversation)
 
@@ -1662,6 +1667,10 @@ func New(deps Deps) http.Handler {
 						// only) must not be able to steer a conversation just
 						// because they can see it.
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/messages", deps.Conversation.SendConversationMessage)
+						// Replay of the last turn — Write tier, same as the message
+						// that started it: it dispatches a real agent turn and rewrites
+						// what the transcript shows as the answer.
+						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite)).Post("/{conversationId}/regenerate", deps.Conversation.RegenerateConversation)
 						// Rename/delete — same Write tier as stop/pause/messages above.
 						r.With(require.ProjectEntity("conversation", "conversationId", resConversation, iam.ActionConversationsWrite), httpmw.RequireJSONContentType()).
 							Patch("/{conversationId}", deps.Conversation.UpdateConversation)

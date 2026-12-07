@@ -229,9 +229,11 @@ function composerInput(page: Page): Locator {
 }
 
 async function selectAgent(page: Page, agentName: string): Promise<void> {
-	// The agent picker is a popover button in the composer's action row; its
-	// label is the placeholder until an agent is chosen.
-	await page.getByRole("button", { name: "Select an agent…" }).click();
+	// The agent picker is a popover button in the composer's action row. Its label
+	// is the placeholder only while nothing is picked, and a fresh composer now
+	// picks a default agent of its own, so the control is addressed by its slot
+	// rather than by that text (see agent-picker.tsx's defaultAgentId).
+	await page.locator('[data-slot="agent-picker"]').click();
 	await page.getByRole("option", { name: agentName, exact: true }).click();
 }
 
@@ -321,9 +323,15 @@ test.describe("Project-scoped conversations list", () => {
 
 		await expect(composerInput(page)).toBeVisible();
 		await expect(composerInput(page)).toBeEnabled();
+		// A composer never waits for a pick: it names one of the project's agents
+		// itself, which is what lets the attach control create a dialog (see
+		// agent-picker.tsx's defaultAgentId).
 		await expect(
 			page.getByRole("button", { name: "Select an agent…" }),
-		).toBeVisible();
+		).toHaveCount(0);
+		await expect(page.locator('[data-slot="agent-picker"]')).not.toHaveText(
+			/Select an agent/,
+		);
 	});
 
 	test("A conversation list item shows the agent name, status badge, and trigger label", async ({
@@ -573,11 +581,16 @@ test.describe("Starting a new project-scoped conversation", () => {
 		await signIn(page);
 	});
 
-	test("The send action is disabled until an agent is selected", async ({
+	test("The send action is disabled while the project has no agent", async ({
 		page,
+		request,
 	}) => {
-		await page.goto(projectConversationsUrl(projectId));
+		// The one case with nothing to default to: a project without agents. With
+		// an agent on the roster the composer names one itself (agent-picker.tsx's
+		// defaultAgentId), which is what lets the attach control work at all.
+		const emptyProjectId = await seedProject(request, "START_NOAGENT");
 
+		await page.goto(projectConversationsUrl(emptyProjectId));
 		await composerInput(page).fill("Please review the open pull requests");
 
 		await expect(
@@ -652,9 +665,14 @@ test.describe("Starting a new project-scoped conversation", () => {
 		);
 		await expect(composerInput(page)).toBeEnabled();
 		await expect(composerInput(page)).toHaveValue("");
+		// Blank means no message and no conversation, not an empty picker: the
+		// composer names an agent as soon as the roster arrives.
 		await expect(
 			page.getByRole("button", { name: "Select an agent…" }),
-		).toBeVisible();
+		).toHaveCount(0);
+		await expect(page.locator('[data-slot="agent-picker"]')).not.toHaveText(
+			/Select an agent/,
+		);
 	});
 });
 

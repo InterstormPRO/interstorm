@@ -880,6 +880,19 @@
 			"previous": "Previous",
 			"next": "Next",
 			"exportAsMarkdown": "Export as Markdown",
+			"regenerate": "Regenerate",
+			"regenerateBusy": "The agent is still answering — wait for it, or stop it first.",
+			"regenerateFailed": "Could not regenerate the answer.",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "This turn produced more files than one message can carry, so some were left out.",
+					"skipped_too_large": "A file this turn produced is too large to attach here.",
+					"collection_failed": "The workspace could not be read, so the turn's file was not delivered.",
+					"claimed_no_file": "The reply mentions a file, but no file arrived with it.",
+					"turn_failed": "The turn ended before it could deliver its file."
+				},
+				"retryTurn": "Try this turn again"
+			},
 			"requestPlan": "Request a plan",
 			"requestPlanDirective": "Work in plan mode: first give me a numbered plan of the steps, then execute them one by one in the sandbox, check the result and attach the files you produced.",
 			"scrollToBottom": "Scroll to bottom",
@@ -948,6 +961,7 @@
 				"removeFailed": "Could not remove the file.",
 				"sharedWarning": "This dialog is shared with your project — everyone with access will see the file.",
 				"autoHint": "The person attached a file to a new conversation.",
+				"defaultAgentNotice": "No agent is chosen yet — uploading here pins the conversation to the default agent.",
 				"extract": {
 					"failed": "The text of this file could not be read.",
 					"skipped": "No text was extracted from this file.",

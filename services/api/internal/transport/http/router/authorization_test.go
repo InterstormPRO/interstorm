@@ -194,6 +194,11 @@ var openRouteGroups = []struct {
 			"POST /api/v1/agents/conversations/{conversationId}/pause",
 			"POST /api/v1/agents/conversations/{conversationId}/heartbeat",
 			"POST /api/v1/agents/conversations/{conversationId}/messages",
+			// Replays the dialog's last turn. Open by the same rule as the
+			// message above, not a new one: Service.RegenerateGlobalConversation
+			// resolves the row through GetGlobalConversation, which fails closed
+			// unless the caller's own account owns the dialog.
+			"POST /api/v1/agents/conversations/{conversationId}/regenerate",
 			"PATCH /api/v1/agents/conversations/{conversationId}",
 			"DELETE /api/v1/agents/conversations/{conversationId}",
 			// Workspace dialogs ("Диалоги"): project-less and scoped to the

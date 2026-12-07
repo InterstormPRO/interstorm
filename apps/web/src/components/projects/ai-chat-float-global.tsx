@@ -362,6 +362,10 @@ export function GlobalAIChatFloat() {
 										canUpload: canReply,
 										shared: false,
 										createDraft,
+										// Same as the project float: an upload before any pick has
+										// to name an agent, so the tray warns while the picker is
+										// still on its own default.
+										agentAutoPicked: pickerState.autoSelected,
 									}}
 									// A chat_message trigger always persists the user's own
 									// message before the agent runs (see handler.Handle), so

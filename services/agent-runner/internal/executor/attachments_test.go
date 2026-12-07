@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/Paca-AI/agent-runner/internal/sandbox"
 )
 
 // The delivery path is the one place a name from the user's disk becomes a path
@@ -236,9 +237,64 @@ func TestAttachedFilesSectionNamesTheDeliveredPath(t *testing.T) {
 func TestArtifactFindScriptSkipsTheDeliveryDir(t *testing.T) {
 	// The manifest inside `.attachments/` is deliberately dot-free, so the
 	// blanket `! -name '.*'` rule would not hide it: the exclude list must.
-	script := artifactFindScript(time.Unix(1700000000, 0))
+	script := artifactFindScript(sandboxWorkdir, time.Unix(1700000000, 0), turnArtifactLimits)
 	if !strings.Contains(script, "! -path './.attachments/*'") {
 		t.Fatalf("artifact collection would return delivered uploads:\n%s", script)
+	}
+}
+
+func TestArtifactFindScriptUsesTheTurnsOwnDirectory(t *testing.T) {
+	// A conversation attached to a static environment works in the folder's
+	// checkout, not in sandboxWorkdir. Collecting from a constant is what made
+	// every file such a turn produced invisible.
+	const dir = "/home/paca/workspace/project"
+	script := artifactFindScript(dir, time.Unix(1700000000, 0), turnArtifactLimits)
+	if !strings.Contains(script, "cd '"+dir+"'") {
+		t.Fatalf("collection would search the wrong directory:\n%s", script)
+	}
+	// Newest first, so a workspace an earlier turn filled cannot crowd this
+	// turn's file out of the candidate window the listing is capped to.
+	if !strings.Contains(script, "-printf '%T@\\t%s\\t%p\\n'") || !strings.Contains(script, "| sort -rn | head -n ") {
+		t.Fatalf("candidates are not ordered by freshness:\n%s", script)
+	}
+	// The per-file cap is applied in Go, not by find: a file too big to attach
+	// has to come back as a named candidate for the reader to be told about it.
+	if strings.Contains(script, " -size -") {
+		t.Fatalf("an oversized file would be filtered out of the listing silently:\n%s", script)
+	}
+}
+
+func TestResumedAttachmentTargetFallsBackToTheEnvironment(t *testing.T) {
+	// A provider_cli conversation resumes its client only: the container belongs
+	// to an environment this process doesn't own, so the handle is nil. This is
+	// the branch that made every file such a turn produced invisible to artifact
+	// collection, so it has to be testable without a database behind the
+	// executor.
+	const workdir = "/home/paca/workspace/project"
+	got, ok := resumedAttachmentTargetFor(nil, "env-backend-ref", workdir)
+	if !ok {
+		t.Fatal("an environment-backed turn must resolve a target even with no handle")
+	}
+	if !got.environment || got.ref != "env-backend-ref" || got.workdir != workdir {
+		t.Fatalf("target = %+v, want the environment's backend ref and its own workdir", got)
+	}
+
+	// A sandbox this turn owns is described by the handle alone; the environment
+	// fields must not leak into it.
+	got, ok = resumedAttachmentTargetFor(&sandbox.Handle{ContainerID: "abc123"}, "", "")
+	if !ok {
+		t.Fatal("a live sandbox handle is a target")
+	}
+	if got.environment || got.ref != "abc123" || got.workdir != sandboxWorkdir {
+		t.Fatalf("target = %+v, want the container in sandboxWorkdir", got)
+	}
+
+	// With neither, there is no filesystem to collect from — a fast chat turn.
+	if _, ok := resumedAttachmentTargetFor(nil, "", workdir); ok {
+		t.Error("no backend ref means no target")
+	}
+	if _, ok := resumedAttachmentTargetFor(nil, "env-backend-ref", ""); ok {
+		t.Error("an environment without a workdir means no target")
 	}
 }
 

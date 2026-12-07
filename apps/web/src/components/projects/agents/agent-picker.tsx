@@ -80,6 +80,12 @@ export interface AgentPickerState {
 	};
 	agentId: string;
 	onAgentChange: (id: string) => void;
+	/** True while the selection came from the picker's own default rather than
+	 *  from the person. A surface that is about to create a conversation with it
+	 *  (the composer's file tray, which needs a dialog to upload into) says so
+	 *  before the bytes leave the machine, because the agent is fixed for the
+	 *  dialog's whole lifetime. */
+	autoSelected?: boolean;
 	/** Once a conversation has started, the agent is fixed for its lifetime —
 	 * lock the picker instead of implying a switch would do anything. */
 	disabled?: boolean;
@@ -104,11 +110,66 @@ export const AgentPickerContext = createContext<AgentPickerState | null>(null);
 // handlers' own "Auto" branch.
 export const AUTO_AGENT_ID = "__auto__";
 
+// ── Default agent ────────────────────────────────────────────────────────────
+//
+// The composer's attach control needs a dialog to upload into, and making one
+// names an agent. With Auto unavailable (Jev unconfigured — the common case for
+// a self-hosted instance) and more than one agent in scope, nothing was ever
+// selected, so the first file a person dropped failed with "select an agent
+// first" on a button that had looked available. The picker therefore always
+// resolves a default: the agent this surface last used, else the first one the
+// list offers. The server orders agents by name (`ORDER BY LOWER(ac.name)`, see
+// services/api's agent_repository), so the fallback is stable across reloads
+// rather than whatever page 1 happened to return.
+const LAST_AGENT_KEY_PREFIX = "paca:chat:lastAgent:";
+
+/** Scope key of the picker that isn't project-scoped (the cross-project roster). */
+const GLOBAL_PICKER_SCOPE = "global";
+
+/** The remembered agent id for one picker scope (a project id, or "global"). */
+function readLastAgentId(scopeKey: string): string {
+	try {
+		return localStorage.getItem(LAST_AGENT_KEY_PREFIX + scopeKey) ?? "";
+	} catch {
+		// Disabled storage (private mode) costs the memory, not the composer.
+		return "";
+	}
+}
+
+function rememberLastAgentId(scopeKey: string, agentId: string): void {
+	// The Auto sentinel isn't an agent and an empty selection isn't a choice, so
+	// neither is worth remembering as this surface's default.
+	if (!agentId || agentId === AUTO_AGENT_ID) return;
+	try {
+		localStorage.setItem(LAST_AGENT_KEY_PREFIX + scopeKey, agentId);
+	} catch {
+		// Same as above: remembering is an optimization the send path works without.
+	}
+}
+
+/** What to select before the person has picked anything: "" while there is
+ *  nothing to pick, Auto where Jev can really resolve it, otherwise this scope's
+ *  remembered agent — but only while it is still on the roster, since a deleted
+ *  or newly unreachable agent would be a selection the send then fails on — and
+ *  failing that the first listed one. Exported for its own test, which is the
+ *  only place the fallback order is pinned down. */
+export function defaultAgentId(
+	scopeKey: string,
+	realAgents: readonly { id: string }[],
+	jevEnabled: boolean,
+): string {
+	if (realAgents.length === 0) return "";
+	if (jevEnabled) return AUTO_AGENT_ID;
+	const remembered = realAgents.find(
+		(agent) => agent.id === readLastAgentId(scopeKey),
+	);
+	return (remembered ?? realAgents[0])?.id ?? "";
+}
+
 // Fetches the project's agents and owns the selected-agent state that feeds
 // `AgentPickerState` — shared by the floating chat widget and the
 // Conversations page's inline "new conversation" thread so neither duplicates
-// the query + selection wiring (or the single-agent auto-select behavior
-// below) on its own.
+// the query + selection wiring (or the default-agent behavior below) on its own.
 export function useAgentPicker(
 	projectId: string,
 	options?: { disabled?: boolean; enabled?: boolean },
@@ -133,19 +194,32 @@ export function useAgentPicker(
 				: realAgents,
 		[realAgents, jevEnabled, browsing, t],
 	);
-	const [agentId, setAgentId] = useState("");
+	const [agentId, setSelectedAgentId] = useState("");
+	// Whether the current selection is this hook's default rather than a click.
+	const [autoSelected, setAutoSelected] = useState(false);
 
-	// Default to Auto once Jev is available; otherwise fall back to the
-	// pre-Auto behavior — auto-select the project's only agent instead of
-	// forcing an explicit choice before the composer will send.
+	// Every selection a person makes themselves is also this surface's next
+	// default, so a returning user attaches files into the agent they actually
+	// use instead of the alphabetically first one.
+	const setAgentId = useCallback(
+		(id: string) => {
+			setSelectedAgentId(id);
+			setAutoSelected(false);
+			rememberLastAgentId(projectId, id);
+		},
+		[projectId],
+	);
+
+	// Never leave the composer without an agent: Auto once Jev is configured,
+	// otherwise the remembered-or-first agent. An unselected picker is a dead end
+	// for the attach control, whose upload has to create a dialog first.
 	useEffect(() => {
 		if (agentId || !browsing) return;
-		if (jevEnabled && realAgents.length > 0) {
-			setAgentId(AUTO_AGENT_ID);
-		} else if (realAgents.length === 1 && !search.hasMore && realAgents[0]) {
-			setAgentId(realAgents[0].id);
-		}
-	}, [realAgents, agentId, jevEnabled, browsing, search.hasMore]);
+		const next = defaultAgentId(projectId, realAgents, jevEnabled);
+		if (!next) return;
+		setSelectedAgentId(next);
+		setAutoSelected(true);
+	}, [realAgents, agentId, jevEnabled, browsing, projectId]);
 
 	const disabled = options?.disabled;
 	const selectedName =
@@ -165,6 +239,7 @@ export function useAgentPicker(
 			},
 			agentId,
 			onAgentChange: setAgentId,
+			autoSelected,
 			disabled,
 			emptyStateLink: {
 				to: "/projects/$projectId/agents",
@@ -183,8 +258,10 @@ export function useAgentPicker(
 			search.isError,
 			search.onLoadMore,
 			agentId,
+			autoSelected,
 			disabled,
 			projectId,
+			setAgentId,
 		],
 	);
 
@@ -216,16 +293,25 @@ export function useGlobalAgentPicker(options?: {
 				: realAgents,
 		[realAgents, jevEnabled, browsing, t],
 	);
-	const [agentId, setAgentId] = useState("");
+	const [agentId, setSelectedAgentId] = useState("");
+	const [autoSelected, setAutoSelected] = useState(false);
 
+	const setAgentId = useCallback((id: string) => {
+		setSelectedAgentId(id);
+		setAutoSelected(false);
+		rememberLastAgentId(GLOBAL_PICKER_SCOPE, id);
+	}, []);
+
+	// Same default as the project picker, under its own storage key: a global
+	// agent roster is a different set of agents, so remembering one across both
+	// scopes would offer an id the other cannot use.
 	useEffect(() => {
 		if (agentId || !browsing) return;
-		if (jevEnabled && realAgents.length > 0) {
-			setAgentId(AUTO_AGENT_ID);
-		} else if (realAgents.length === 1 && !search.hasMore && realAgents[0]) {
-			setAgentId(realAgents[0].id);
-		}
-	}, [realAgents, agentId, jevEnabled, browsing, search.hasMore]);
+		const next = defaultAgentId(GLOBAL_PICKER_SCOPE, realAgents, jevEnabled);
+		if (!next) return;
+		setSelectedAgentId(next);
+		setAutoSelected(true);
+	}, [realAgents, agentId, jevEnabled, browsing]);
 
 	const disabled = options?.disabled;
 	const canCreate = hasPermission("agents:write");
@@ -246,6 +332,7 @@ export function useGlobalAgentPicker(options?: {
 			},
 			agentId,
 			onAgentChange: setAgentId,
+			autoSelected,
 			disabled,
 			emptyStateLink: canCreate
 				? { to: "/admin/agents", search: { create: true } }
@@ -262,8 +349,10 @@ export function useGlobalAgentPicker(options?: {
 			search.isError,
 			search.onLoadMore,
 			agentId,
+			autoSelected,
 			disabled,
 			canCreate,
+			setAgentId,
 		],
 	);
 
@@ -325,6 +414,10 @@ function AgentPickerPopover({ picker }: { picker: AgentPickerState }) {
 			<PopoverTrigger
 				type="button"
 				disabled={disabled}
+				// The trigger's label is the placeholder only until an agent is
+				// selected, and the composer now selects one by default, so anything
+				// addressing it (the e2e specs) needs a stable hook rather than text.
+				data-slot="agent-picker"
 				className="flex h-7 items-center gap-1 rounded-full border-none bg-transparent pl-2.5 pr-1.5 text-xs font-medium text-muted-foreground outline-none transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-100"
 			>
 				<MiddleTruncate

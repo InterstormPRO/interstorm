@@ -894,6 +894,20 @@ export async function pauseGlobalConversation(
 	);
 }
 
+// regenerateGlobalConversation replays the dialog's last user message — the
+// workspace-dialog sibling of regenerateConversation below. The server appends a
+// turn_restarted boundary that hides the replaced answer and re-dispatches the
+// question, so the transcript keeps exactly one user bubble. A dialog that is
+// still running answers AGENT_CONVERSATION_NOT_REGENERABLE.
+export async function regenerateGlobalConversation(
+	conversationId: string,
+): Promise<{ message: string }> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ message: string }>
+	>(`/agents/conversations/${conversationId}/regenerate`);
+	return data.data;
+}
+
 export async function heartbeatGlobalConversation(
 	conversationId: string,
 ): Promise<void> {
@@ -1809,6 +1823,22 @@ export async function pauseConversation(
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<{ message: string }>
 	>(`/projects/${projectId}/conversations/${conversationId}/pause`);
+	return data.data;
+}
+
+// regenerateConversation replays the dialog's last user message: the server
+// appends a turn_restarted boundary that hides the answer it replaces and
+// re-dispatches the same question, attachments and context items — so the
+// transcript keeps exactly one user bubble instead of two. Only a terminal
+// dialog can be replayed; a running or queued one answers
+// AGENT_CONVERSATION_NOT_REGENERABLE.
+export async function regenerateConversation(
+	projectId: string,
+	conversationId: string,
+): Promise<{ message: string }> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ message: string }>
+	>(`/projects/${projectId}/conversations/${conversationId}/regenerate`);
 	return data.data;
 }
 

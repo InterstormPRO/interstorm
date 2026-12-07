@@ -9,6 +9,7 @@ import {
 	chatAttachmentPreviewKind,
 	formatAttachmentSize,
 	namePastedFile,
+	parseArtifactProblem,
 	parseAttachmentIds,
 	parseChatAttachments,
 	pastedFilesForTray,
@@ -263,5 +264,46 @@ describe("parseAttachmentIds", () => {
 		expect(parseAttachmentIds(undefined)).toEqual([]);
 		expect(parseAttachmentIds("not json")).toEqual([]);
 		expect(parseAttachmentIds({ a: 1 })).toEqual([]);
+	});
+});
+
+describe("parseArtifactProblem", () => {
+	it("reads the runner's snake_case payload", () => {
+		expect(
+			parseArtifactProblem({
+				reason: "skipped_too_large",
+				files: [
+					{ name: "dump.iso", size: 40 * 1024 * 1024, why: "too_large" },
+					{ name: "", size: 1, why: "too_large" },
+				],
+				turn_started_at: "2026-01-01T00:00:00.000Z",
+			}),
+		).toEqual({
+			reason: "skipped_too_large",
+			files: [{ name: "dump.iso", size: 40 * 1024 * 1024, why: "too_large" }],
+			turnStartedAt: "2026-01-01T00:00:00.000Z",
+		});
+	});
+
+	it("survives the round trip through metadata.custom", () => {
+		const problem = parseArtifactProblem({
+			reason: "claimed_no_file",
+			files: [],
+		});
+		expect(parseArtifactProblem(problem)).toEqual({
+			reason: "claimed_no_file",
+			files: [],
+		});
+	});
+
+	it("says nothing about a reason it does not know", () => {
+		// A future runner must not buy a banner in words that do not fit it.
+		expect(
+			parseArtifactProblem({ reason: "disk_on_fire", files: [] }),
+		).toBeNull();
+		expect(parseArtifactProblem({ files: [] })).toBeNull();
+		expect(parseArtifactProblem(undefined)).toBeNull();
+		expect(parseArtifactProblem("not json")).toBeNull();
+		expect(parseArtifactProblem([])).toBeNull();
 	});
 });

@@ -437,6 +437,10 @@ export function AIChatFloat({ projectId }: AIChatFloatProps) {
 										canUpload: canReply,
 										shared: true,
 										createDraft,
+										// The attach button may appear before anyone has chosen an
+										// agent, and the upload it starts has to name one: say so
+										// while the agent is still this surface's own default.
+										agentAutoPicked: pickerState.autoSelected,
 									}}
 									// A chat_message trigger always persists the user's own
 									// message before the agent runs (see handler.Handle), so

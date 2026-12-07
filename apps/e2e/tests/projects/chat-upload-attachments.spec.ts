@@ -44,6 +44,7 @@ import {
 	createUserWithProjectPermissions,
 	getProjectConversation,
 	listConversationEvents,
+	listProjectChatDialogIds,
 	newRunId,
 	type SeededAgent,
 	signIn,
@@ -88,11 +89,10 @@ function userBubble(page: Page): Locator {
 }
 
 async function selectAgent(page: Page, agentName: string): Promise<void> {
-	const placeholder = page.getByRole("button", { name: "Select an agent…" });
-	if (!(await placeholder.isVisible().catch(() => false))) {
-		return;
-	}
-	await placeholder.click();
+	// The picker's trigger is addressed by its slot: its label is the placeholder
+	// only while nothing is picked, and a fresh composer picks a default agent on
+	// its own now (see agent-picker.tsx's defaultAgentId).
+	await page.locator('[data-slot="agent-picker"]').click();
 	await page.getByRole("option", { name: agentName, exact: true }).click();
 }
 
@@ -246,6 +246,72 @@ test.describe("A person's own files in a chat dialog", () => {
 		await expect(
 			userBubble(page).getByText(NOTES_NAME, { exact: true }),
 		).toBeVisible();
+	});
+
+	test("The first file picks an agent itself instead of failing", async ({
+		page,
+		request,
+	}) => {
+		test.setTimeout(180_000);
+		// Two agents, and Jev is unconfigured in this stack, so neither of the
+		// picker's older auto-selection rules can fire. This is the case that used
+		// to make the attach control throw: an upload has to create a draft, and a
+		// draft names an agent.
+		const other = await createMockChatAgent(
+			request,
+			projectId,
+			`${PROJECT_PREFIX}BEE_${RUN_ID}`,
+		);
+
+		await signIn(page);
+		await page.goto(`${BASE_URL}/projects/${projectId}/conversations`);
+		await expect(
+			page.getByRole("button", { name: "Select an agent…" }),
+		).toHaveCount(0);
+
+		await pickFiles(page, [{ name: NOTES_NAME, buffer: NOTES_BODY }]);
+
+		const tray = stagedTray(page);
+		await expect(
+			tray.getByText(NOTES_NAME, { exact: true }).first(),
+		).toBeVisible();
+		// The agent the file just fixed for this dialog was picked by the composer,
+		// not by the person, so the tray says so while it is still news.
+		await expect(
+			tray.getByText("pins the conversation to the default agent"),
+		).toBeVisible();
+		await expect(tray.getByText("Uploading…")).toHaveCount(0, {
+			timeout: 30_000,
+		});
+
+		// The draft exists and is bound to one of the project's agents — the upload
+		// could not have happened without naming one.
+		const dialogIds = await listProjectChatDialogIds(request, projectId);
+		expect(dialogIds).toHaveLength(1);
+		const conversationId = dialogIds[0];
+		const detail = await getProjectConversation(
+			request,
+			projectId,
+			conversationId,
+		);
+		expect([agent.id, other.id]).toContain(detail.agent_id);
+
+		// And that agent really answers: the reply is the pinned agent's own turn,
+		// with the staged file in front of it.
+		await composerInput(page).fill("Summarize the file I attached.");
+		await page.getByRole("button", { name: "Send message" }).click();
+		await page.waitForURL(/\/conversations\/[0-9a-f-]{36}/, {
+			timeout: 30_000,
+		});
+		await waitForConversationTerminal(
+			request,
+			`/projects/${projectId}/conversations/${conversationId}`,
+		);
+		expect(
+			conversationReplyText(
+				await listConversationEvents(request, projectId, conversationId),
+			),
+		).toContain(NEEDLE);
 	});
 
 	test("The attached file is visible to the agent that answers the turn", async ({

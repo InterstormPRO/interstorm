@@ -504,6 +504,18 @@ the released version with its date.
   predicate on `start_date`/`due_date`, so tasks with neither date stay exactly where
   they were — in the **Unscheduled** section. No migration: the meeting and task
   columns already carried everything the calendar draws.
+- **A finished turn can be run again.** The newest answer in an agent dialog now
+  carries **Regenerate** («Перегенерить»), and it replays the turn instead of adding
+  one: `POST /api/v1/projects/{id}/conversations/{c}/regenerate` and its global twin
+  `POST /api/v1/agents/conversations/{c}/regenerate` take the last `user_message` —
+  its text, its `context_items` and its attachments — mark the transcript with a
+  `turn_restarted` event holding `supersede_after`, and publish a trigger flagged
+  `regenerate`. The events table stays append-only and no migration ships:
+  superseded rows are hidden by a predicate in `ListConversationEvents`, applied to
+  the page *and* to `COUNT(*)` so history pagination cannot start lying, while the
+  flag keeps both writers of `user_message` — the runner and the ACP daemon — from
+  recording the question a second time. A dialog that is still running, or has no
+  finished turn to repeat, answers `409 AGENT_CONVERSATION_NOT_REGENERABLE`.
 
 ### Changed
 
@@ -627,6 +639,30 @@ the released version with its date.
   package is a pinned dependency now, imported once by `meeting-room.tsx`, and
   the room wrapper carries `data-lk-theme="default"` — the attribute the
   stylesheet scopes its `--lk-*` variables and colours to.
+- **Attaching a file no longer waits on choosing an agent.** The clip button is
+  offered whenever the person may reply, but staging an upload has to create the draft
+  conversation first and `createDraft` refused without an agent
+  (`aiChat.selectAgentFirst`) — so with JEV off and several agents in the project the
+  tray was dead until someone noticed the picker. The picker now falls back the way a
+  person would: the agent last used in this project (`paca:chat:lastAgent:<projectId>`,
+  `paca:chat:lastAgent:global` outside a project) while it still exists, otherwise the
+  first in the list, and only while nobody has clicked. Because an agent is fixed for
+  the life of a conversation, the tray says so under the file chips
+  (`agents.thread.attach.defaultAgentNotice`) instead of letting an upload pick silently.
+- **A file the agent promised is either delivered or explained.** Turn artifacts were
+  collected only when this process owned the sandbox handle, so a conversation bound to
+  a static environment — where `Result.Handle` is deliberately `nil` — attached nothing
+  at all, and every other shortfall ended as a `Warn` line in a log. Collection now
+  resolves the target exactly the way an incoming upload does (sandbox `Exec`, or
+  `ExecEnvironment` with `trigger.Workdir`), walks a newest-first candidate list under
+  one `artifactLimits` block (200 files, 8 MiB per file, 32 MiB per turn), runs even
+  when the turn itself errored, and reports whatever it could not attach as an
+  `artifacts_missing` event: `skipped_over_limit`, `skipped_too_large`,
+  `collection_failed`, `turn_failed`, or `claimed_no_file` when the reply announces a
+  document that never appeared. The thread renders that payload as a red block with the
+  file names, their sizes, the reason and a **Try this turn again** button that runs the
+  regenerate above; the two bundled skills state the same rule to the model — a file is
+  not done until it is among the attachments.
 
 ### Security
 

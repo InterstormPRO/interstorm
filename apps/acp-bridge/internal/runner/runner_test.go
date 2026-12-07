@@ -612,6 +612,34 @@ func TestBlankDisplayMessageStillRecordsContextItems(t *testing.T) {
 	}
 }
 
+// TestRegenerateTurnRecordsNoUserMessage covers the ACP half of services/api's
+// regenerate: the replayed turn's question is already in the transcript (the
+// boundary event hides only the replaced answer), so a start_turn carrying
+// regenerate must not write a second user_message - while the reply itself is
+// still recorded normally.
+func TestRegenerateTurnRecordsNoUserMessage(t *testing.T) {
+	if testing.Short() {
+		t.Skip("spawns a real subprocess")
+	}
+	sent := runDisplayMessageTurn(t, map[string]any{
+		"message":         "/paca wrapped prompt",
+		"display_message": "what I typed the first time",
+		"regenerate":      true,
+	})
+	if _, ok := userMessagePayload(t, sent); ok {
+		t.Fatal("a replayed turn must not record the question again")
+	}
+	var sawReply bool
+	for _, m := range sent.all() {
+		if m["type"] == "event" && m["event_type"] == "agent_message_chunk" {
+			sawReply = true
+		}
+	}
+	if !sawReply {
+		t.Fatal("the replayed turn's reply must still be recorded")
+	}
+}
+
 // TestEndToEndTurnEmitsTurnUsageWithTokensAndCost covers the full pipeline
 // this feature adds: a real subprocess reporting both a "usage_update"
 // session/update notification (cost) and a session/prompt result usage

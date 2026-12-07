@@ -55,6 +55,19 @@ func decodeTrigger(values map[string]interface{}) (agent.Trigger, error) {
 		t.RepoPluginIDs = strings.Split(raw, ",")
 	}
 
+	// regenerate is the one flag of its kind in this stream: services/api's
+	// publishChatTrigger omits it entirely for a normal turn and writes "true"
+	// for a replayed one (see agent.Trigger.Regenerate). Both shapes are
+	// accepted because a Valkey stream entry's values are strings, while a
+	// publisher that ever sends a real bool should still mean the same thing —
+	// anything else, absent included, leaves the turn normal.
+	switch v := values["regenerate"].(type) {
+	case bool:
+		t.Regenerate = v
+	case string:
+		t.Regenerate = v == "true"
+	}
+
 	// environment_id/workdir are both resolved server-side by services/api
 	// (see agent.Trigger.EnvironmentID's doc comment) and, like every other
 	// optional field decoded above, simply absent from values entirely for

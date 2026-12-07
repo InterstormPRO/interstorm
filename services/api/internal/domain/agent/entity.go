@@ -656,6 +656,25 @@ type AgentConversation struct {
 	TaskTitle   *string
 }
 
+// Event types of agent_conversation_events the API itself reads or appends.
+// The transcript is mostly agent-runner's to write (its handler uses the same
+// literal names — see services/agent-runner/internal/handler/handler.go), so
+// these are the two regenerate depends on rather than a full list.
+const (
+	// EventUserMessage carries the person's own message, and is the row
+	// regenerate replays: the API never sees the text again after the turn, so
+	// the transcript is the only place the question still exists.
+	EventUserMessage = "user_message"
+	// EventTurnRestarted is regenerate's boundary marker. Appended once per
+	// regenerate with payload {"supersede_after": <event_index of the
+	// user_message being replayed>}; every event written between that message
+	// and the marker — the answer being replaced, but not the question, which
+	// stays the transcript's only user_message — is hidden by
+	// ListConversationEvents rather than deleted, so the table stays
+	// append-only and what the model actually said first survives.
+	EventTurnRestarted = "turn_restarted"
+)
+
 // AgentConversationEvent is a single event emitted by the OpenHands SDK.
 type AgentConversationEvent struct {
 	ID             uuid.UUID

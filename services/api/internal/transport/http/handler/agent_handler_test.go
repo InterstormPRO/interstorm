@@ -56,6 +56,8 @@ type mockAgentSvc struct {
 	verifyCLILogin                func(ctx context.Context, projectID, agentID uuid.UUID) (bool, error)
 	createChatDialog              func(ctx context.Context, projectID, agentID, memberID uuid.UUID, title, message string, items []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error)
 	createGlobalChatDialog        func(ctx context.Context, agentID, actorAccountID uuid.UUID, title, message string, items []agentdom.ContextItemRef, codeInterpreter bool, onBusy string) (*agentdom.AgentConversation, error)
+	regenerateConversation        func(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error
+	regenerateGlobalConversation  func(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
 
 	// recorded by ListAgents / ListGlobalAgents
 	listFilter       agentdom.AgentFilter
@@ -206,6 +208,12 @@ func (m *mockAgentSvc) Heartbeat(_ context.Context, _, _, _ uuid.UUID) error { r
 func (m *mockAgentSvc) SendConversationMessage(_ context.Context, _, _ uuid.UUID, _ string, _ uuid.UUID, _ []agentdom.ContextItemRef, _ []uuid.UUID, _ string) error {
 	return nil
 }
+func (m *mockAgentSvc) RegenerateConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error {
+	if m.regenerateConversation != nil {
+		return m.regenerateConversation(ctx, projectID, conversationID, memberID)
+	}
+	return nil
+}
 func (m *mockAgentSvc) ListChatSessions(_ context.Context, _, _, _ uuid.UUID) ([]*agentdom.AgentChatSession, error) {
 	return nil, nil
 }
@@ -310,6 +318,12 @@ func (m *mockAgentSvc) GlobalHeartbeat(ctx context.Context, conversationID, acto
 func (m *mockAgentSvc) SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, _ []agentdom.ContextItemRef, _ []uuid.UUID, onBusy string) error {
 	if m.sendGlobalConversationMessage != nil {
 		return m.sendGlobalConversationMessage(ctx, conversationID, message, actorAccountID, onBusy)
+	}
+	return nil
+}
+func (m *mockAgentSvc) RegenerateGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error {
+	if m.regenerateGlobalConversation != nil {
+		return m.regenerateGlobalConversation(ctx, conversationID, actorAccountID)
 	}
 	return nil
 }

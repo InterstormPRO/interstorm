@@ -1769,6 +1769,30 @@ func (r *AgentRepository) UpdateConversation(ctx context.Context, c *agentdom.Ag
 	return err
 }
 
+// supersededEventsHidden is the transcript's strike-out rule, and the reason
+// `agent_conversation_events` can stay append-only: a regenerate appends one
+// `turn_restarted` marker naming, in its payload, the event_index of the
+// user_message it replayed, and every event written *between* that message and
+// the marker is the answer being replaced. The question itself is NOT hidden —
+// it stays as the one visible user_message, which is why the replayed turn is
+// told not to write it again. Nothing is deleted, so the model's earlier reply
+// survives for a direct table read.
+//
+// It must be applied to the page query AND to the COUNT(*) below — the total
+// is what the frontend paginates on, and a count that still includes struck
+// events would keep promising rows that never arrive. The marker itself is
+// deliberately left in the result set (it is above the boundary it draws); the
+// web renderer skips it. Requires the events table to be aliased `e`.
+const supersededEventsHidden = `NOT EXISTS (
+			SELECT 1
+			FROM agent_conversation_events marker
+			WHERE marker.conversation_id = e.conversation_id
+			  AND marker.event_type = 'turn_restarted'
+			  AND marker.event_index > e.event_index
+			  AND jsonb_typeof(marker.payload -> 'supersede_after') = 'number'
+			  AND (marker.payload ->> 'supersede_after')::int < e.event_index
+		)`
+
 // ListConversationEvents returns one keyset-paginated page of a
 // conversation's events (see agentdom.ConversationEventWindow), always
 // ascending by event_index, plus the conversation's current total event
@@ -1784,7 +1808,10 @@ func (r *AgentRepository) UpdateConversation(ctx context.Context, c *agentdom.Ag
 // asymmetry.
 func (r *AgentRepository) ListConversationEvents(ctx context.Context, conversationID uuid.UUID, window agentdom.ConversationEventWindow) ([]*agentdom.AgentConversationEvent, int64, error) {
 	var total int64
-	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM agent_conversation_events WHERE conversation_id = $1`, conversationID.String()); err != nil {
+	if err := r.db.GetContext(ctx, &total, `
+		SELECT COUNT(*)
+		FROM agent_conversation_events e
+		WHERE e.conversation_id = $1 AND `+supersededEventsHidden, conversationID.String()); err != nil {
 		return nil, 0, err
 	}
 
@@ -1801,9 +1828,10 @@ func (r *AgentRepository) ListConversationEvents(ctx context.Context, conversati
 		}
 		query = `
 			SELECT id, conversation_id, event_index, event_type, event_source, payload, created_at
-			FROM agent_conversation_events
-			WHERE conversation_id = $1 AND event_index > $2
-			ORDER BY event_index ASC LIMIT $3`
+			FROM agent_conversation_events e
+			WHERE e.conversation_id = $1 AND e.event_index > $2
+			  AND ` + supersededEventsHidden + `
+			ORDER BY e.event_index ASC LIMIT $3`
 		args = []any{conversationID.String(), cur.EventIndex, window.Limit}
 	case window.Before != nil:
 		cur, err := agentdom.DecodeConversationEventCursor(*window.Before)
@@ -1815,18 +1843,20 @@ func (r *AgentRepository) ListConversationEvents(ctx context.Context, conversati
 		// below to the ascending order every caller expects.
 		query = `
 			SELECT id, conversation_id, event_index, event_type, event_source, payload, created_at
-			FROM agent_conversation_events
-			WHERE conversation_id = $1 AND event_index < $2
-			ORDER BY event_index DESC LIMIT $3`
+			FROM agent_conversation_events e
+			WHERE e.conversation_id = $1 AND e.event_index < $2
+			  AND ` + supersededEventsHidden + `
+			ORDER BY e.event_index DESC LIMIT $3`
 		args = []any{conversationID.String(), cur.EventIndex, window.Limit}
 	default:
 		// Neither bound: the newest page, so a conversation can be opened on
 		// its tail without a separate round trip to learn its length first.
 		query = `
 			SELECT id, conversation_id, event_index, event_type, event_source, payload, created_at
-			FROM agent_conversation_events
-			WHERE conversation_id = $1
-			ORDER BY event_index DESC LIMIT $2`
+			FROM agent_conversation_events e
+			WHERE e.conversation_id = $1
+			  AND ` + supersededEventsHidden + `
+			ORDER BY e.event_index DESC LIMIT $2`
 		args = []any{conversationID.String(), window.Limit}
 	}
 	if err := r.db.SelectContext(ctx, &recs, query, args...); err != nil {
@@ -1859,6 +1889,51 @@ func (r *AgentRepository) CreateConversationEvent(ctx context.Context, e *agentd
 		rec.ID, rec.ConversationID, rec.EventIndex, rec.EventType, rec.EventSource, rec.Payload, rec.CreatedAt,
 	)
 	return err
+}
+
+// FindLastConversationEventOfType implements
+// agentdom.Repository.FindLastConversationEventOfType — newest first by
+// event_index, which is the transcript's own ordering (uq_agent_conversation_
+// events_index is per conversation, gapless and ascending).
+//
+// Deliberately does not apply supersededEventsHidden: regenerate looks for the
+// last message the person actually sent, and the strike-out range starts only
+// *after* it, so a visible-forbidden event can never be the one this returns.
+func (r *AgentRepository) FindLastConversationEventOfType(ctx context.Context, conversationID uuid.UUID, eventType string) (*agentdom.AgentConversationEvent, bool, error) {
+	var rec agentConversationEventRecord
+	err := r.db.GetContext(ctx, &rec, `
+		SELECT id, conversation_id, event_index, event_type, event_source, payload, created_at
+		FROM agent_conversation_events
+		WHERE conversation_id = $1 AND event_type = $2
+		ORDER BY event_index DESC LIMIT 1`,
+		conversationID.String(), eventType)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, false, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	e, err := conversationEventFromRecord(rec)
+	if err != nil {
+		return nil, false, err
+	}
+	return e, true, nil
+}
+
+// NextConversationEventIndex implements
+// agentdom.Repository.NextConversationEventIndex. MAX over an empty set is
+// NULL, hence the pointer: the first event of a conversation is index 0, not 1.
+func (r *AgentRepository) NextConversationEventIndex(ctx context.Context, conversationID uuid.UUID) (int, error) {
+	var maxIndex *int
+	if err := r.db.GetContext(ctx, &maxIndex, `
+		SELECT MAX(event_index) FROM agent_conversation_events WHERE conversation_id = $1`,
+		conversationID.String()); err != nil {
+		return 0, err
+	}
+	if maxIndex == nil {
+		return 0, nil
+	}
+	return *maxIndex + 1, nil
 }
 
 // -------------------------------------------------------------------------

@@ -446,6 +446,10 @@ export function NewConversationThread({
 							canUpload: canStartConversation,
 							shared: !!projectId,
 							createDraft,
+							// This composer never holds a conversation id of its own, so the
+							// tray is what tells the person which agent the draft it creates
+							// will be pinned to.
+							agentAutoPicked: pickerState.autoSelected,
 						}}
 					/>
 				</CodeInterpreterContext.Provider>

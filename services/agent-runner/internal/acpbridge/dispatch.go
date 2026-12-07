@@ -69,34 +69,7 @@ func (d *Dispatcher) DispatchTrigger(ctx context.Context, trigger agent.Trigger,
 	gen := d.genCounter.Add(1)
 	d.dispatchGen.Store(trigger.ConversationID, gen)
 
-	dispatched, err := d.Registry.Dispatch(ctx, cfg.ID, map[string]any{
-		"type":            "start_turn",
-		"conversation_id": trigger.ConversationID.String(),
-		"project_id":      projectIDOrEmpty(trigger.ProjectID),
-		"message":         BuildACPMessage(trigger, cfg.ACPProvider),
-		// The user's own text, shown in the transcript instead of the
-		// prompt-wrapped message above. Always send the key, even when empty:
-		// the bridge reads a missing key as "older server" and falls back to
-		// the wrapped message, so never add omitempty here.
-		"display_message": trigger.Message,
-		// Persisted with the user_message event so the transcript can render
-		// attached-context badges (the prompt-wrapped message still carries
-		// the "## Attached Context" section for the agent itself).
-		"context_items": trigger.ContextItems,
-		"trigger_type":  string(trigger.TriggerType),
-		"acp_provider":  cfg.ACPProvider,
-		"acp_command":   cfg.ACPCommand,
-		"acp_model":     cfg.ACPModel,
-		"acp_effort":    cfg.ACPEffort,
-		// Task/comment/chat linkage the bridge uses to group conversations
-		// into per-task (or per-chat) sessions. Empty when the trigger has no
-		// such link (e.g. project-global chat, or an automation message with
-		// no task); an older bridge simply ignores these keys.
-		"task_id":         uuidPtrOrEmpty(trigger.TaskID),
-		"document_id":     uuidPtrOrEmpty(trigger.DocumentID),
-		"comment_id":      uuidPtrOrEmpty(trigger.CommentID),
-		"chat_session_id": uuidPtrOrEmpty(trigger.ChatSessionID),
-	})
+	dispatched, err := d.Registry.Dispatch(ctx, cfg.ID, startTurnDispatch(trigger, cfg))
 	if err != nil {
 		d.dispatchGen.CompareAndDelete(trigger.ConversationID, gen)
 		return err
@@ -116,6 +89,46 @@ func (d *Dispatcher) DispatchTrigger(ctx context.Context, trigger agent.Trigger,
 	}
 	go d.watchdog(trigger.ConversationID, trigger.ProjectID, time.Duration(timeoutMinutes)*time.Minute, trigger.ActorAccountID, gen)
 	return nil
+}
+
+// startTurnDispatch is the message a connected bridge is handed for one chat
+// turn, kept apart from DispatchTrigger so the contract the daemon reads
+// (apps/acp-bridge's runner.go) is checkable without a registry or a database.
+func startTurnDispatch(trigger agent.Trigger, cfg *agent.ACPConfig) map[string]any {
+	return map[string]any{
+		"type":            "start_turn",
+		"conversation_id": trigger.ConversationID.String(),
+		"project_id":      projectIDOrEmpty(trigger.ProjectID),
+		"message":         BuildACPMessage(trigger, cfg.ACPProvider),
+		// The user's own text, shown in the transcript instead of the
+		// prompt-wrapped message above. Always send the key, even when empty:
+		// the bridge reads a missing key as "older server" and falls back to
+		// the wrapped message, so never add omitempty here.
+		"display_message": trigger.Message,
+		// The ACP path records user_message on the daemon side (apps/acp-bridge
+		// reads display_message), so handler.go's regenerate rule has to be
+		// carried here too or a replayed turn would show the person's question
+		// twice. Absent means an older daemon, which always records - the same
+		// way the llm path's own skip lives in handler.go.
+		"regenerate": trigger.Regenerate,
+		// Persisted with the user_message event so the transcript can render
+		// attached-context badges (the prompt-wrapped message still carries
+		// the "## Attached Context" section for the agent itself).
+		"context_items": trigger.ContextItems,
+		"trigger_type":  string(trigger.TriggerType),
+		"acp_provider":  cfg.ACPProvider,
+		"acp_command":   cfg.ACPCommand,
+		"acp_model":     cfg.ACPModel,
+		"acp_effort":    cfg.ACPEffort,
+		// Task/comment/chat linkage the bridge uses to group conversations
+		// into per-task (or per-chat) sessions. Empty when the trigger has no
+		// such link (e.g. project-global chat, or an automation message with
+		// no task); an older bridge simply ignores these keys.
+		"task_id":         uuidPtrOrEmpty(trigger.TaskID),
+		"document_id":     uuidPtrOrEmpty(trigger.DocumentID),
+		"comment_id":      uuidPtrOrEmpty(trigger.CommentID),
+		"chat_session_id": uuidPtrOrEmpty(trigger.ChatSessionID),
+	}
 }
 
 func (d *Dispatcher) failOffline(ctx context.Context, trigger agent.Trigger) error {

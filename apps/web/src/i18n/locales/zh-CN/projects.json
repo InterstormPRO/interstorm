@@ -880,6 +880,19 @@
 			"previous": "上一个",
 			"next": "下一个",
 			"exportAsMarkdown": "导出为 Markdown",
+			"regenerate": "重新生成",
+			"regenerateBusy": "智能体仍在回答——请先等待其完成或停止它。",
+			"regenerateFailed": "无法重新生成回答。",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "本轮生成的文件超过一条消息能附带的数量，部分文件未附上。",
+					"skipped_too_large": "本轮生成的文件太大，无法在这里附带。",
+					"collection_failed": "无法读取工作目录，因此文件没有送达。",
+					"claimed_no_file": "回复提到了文件，但没有随附任何文件。",
+					"turn_failed": "本轮在送出文件之前就结束了。"
+				},
+				"retryTurn": "重试本轮"
+			},
 			"requestPlan": "请求计划",
 			"requestPlanDirective": "请以计划模式工作：先给出带编号的步骤计划，然后在沙箱中逐步执行，检查结果并附上生成的文件。",
 			"scrollToBottom": "滚动到底部",
@@ -948,6 +961,7 @@
 				"removeFailed": "无法移除该文件。",
 				"sharedWarning": "此对话与项目共享，有访问权限的人都能看到该文件。",
 				"autoHint": "用户在新对话中附加了一个文件。",
+				"defaultAgentNotice": "尚未选择智能体——在此上传会将该对话固定为默认智能体。",
 				"extract": {
 					"failed": "无法读取该文件的文本。",
 					"skipped": "未从此文件提取文本。",

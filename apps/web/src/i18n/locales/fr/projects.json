@@ -881,6 +881,19 @@
 			"previous": "Précédent",
 			"next": "Suivant",
 			"exportAsMarkdown": "Exporter en Markdown",
+			"regenerate": "Régénérer",
+			"regenerateBusy": "L'agent répond encore : attendez la fin ou arrêtez-le d'abord.",
+			"regenerateFailed": "Impossible de régénérer la réponse.",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "Ce tour a produit plus de fichiers qu'un message ne peut en contenir ; certains ont été omis.",
+					"skipped_too_large": "Un fichier produit par ce tour est trop volumineux pour être joint ici.",
+					"collection_failed": "Le dossier de travail n'a pas pu être lu ; le fichier n'a donc pas été livré.",
+					"claimed_no_file": "La réponse mentionne un fichier, mais aucun n'est arrivé avec elle.",
+					"turn_failed": "Le tour s'est terminé avant de pouvoir livrer son fichier."
+				},
+				"retryTurn": "Recommencer ce tour"
+			},
 			"requestPlan": "Demander un plan",
 			"requestPlanDirective": "Travaille en mode plan : donne d'abord un plan numéroté des étapes, puis exécute-les une par une dans le sandbox, vérifie le résultat et joins les fichiers produits.",
 			"scrollToBottom": "Faire défiler vers le bas",
@@ -950,6 +963,7 @@
 				"removeFailed": "Impossible de supprimer le fichier.",
 				"sharedWarning": "Cette conversation est partagée avec votre projet : toute personne qui y a accès verra le fichier.",
 				"autoHint": "La personne a joint un fichier à une nouvelle conversation.",
+				"defaultAgentNotice": "Aucun agent n'est encore choisi : ce téléversement fixe l'agent par défaut de la conversation.",
 				"extract": {
 					"failed": "Impossible de lire le texte de ce fichier.",
 					"skipped": "Aucun texte n'a été extrait de ce fichier.",

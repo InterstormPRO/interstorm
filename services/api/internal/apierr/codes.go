@@ -484,6 +484,10 @@ const (
 	CodeAgentConversationAlreadyStopped Code = "AGENT_CONVERSATION_ALREADY_STOPPED"
 	// CodeAgentConversationBusy indicates a chat reply was sent while the agent is still responding to the previous one.
 	CodeAgentConversationBusy Code = "AGENT_CONVERSATION_BUSY"
+	// CodeAgentConversationNotRegenerable indicates there is no finished turn to
+	// replay: the conversation is still running/queued, or it never held a
+	// user_message (see agentdom.Service.RegenerateConversation).
+	CodeAgentConversationNotRegenerable Code = "AGENT_CONVERSATION_NOT_REGENERABLE"
 	// CodeAgentParallelismLimitReached indicates a new chat message would
 	// exceed the agent's parallelism_limit of simultaneously running
 	// conversations. Carries Details["running"]/["limit"] (see

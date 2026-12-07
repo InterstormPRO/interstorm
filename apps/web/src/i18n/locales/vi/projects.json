@@ -880,6 +880,19 @@
 			"previous": "Trước",
 			"next": "Tiếp theo",
 			"exportAsMarkdown": "Xuất dưới dạng Markdown",
+			"regenerate": "Tạo lại",
+			"regenerateBusy": "Agent vẫn đang trả lời — hãy chờ hoặc dừng nó trước.",
+			"regenerateFailed": "Không thể tạo lại câu trả lời.",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "Lượt này tạo ra nhiều tệp hơn mức một tin nhắn đính kèm được, nên một số bị bỏ lại.",
+					"skipped_too_large": "Một tệp lượt này tạo ra quá lớn để đính kèm ở đây.",
+					"collection_failed": "Không đọc được thư mục làm việc nên tệp đã không được gửi.",
+					"claimed_no_file": "Câu trả lời nhắc đến một tệp, nhưng không có tệp nào đi kèm.",
+					"turn_failed": "Lượt đã kết thúc trước khi kịp gửi tệp."
+				},
+				"retryTurn": "Thử lại lượt này"
+			},
 			"requestPlan": "Yêu cầu kế hoạch",
 			"requestPlanDirective": "Hãy làm việc theo chế độ kế hoạch: trước tiên nêu kế hoạch từng bước có đánh số, sau đó thực hiện từng bước trong sandbox, kiểm tra kết quả và đính kèm các tệp đã tạo.",
 			"scrollToBottom": "Cuộn xuống cuối",
@@ -948,6 +961,7 @@
 				"removeFailed": "Không xóa được tệp.",
 				"sharedWarning": "Cuộc trò chuyện này được chia sẻ với dự án — mọi người có quyền truy cập sẽ thấy tệp.",
 				"autoHint": "Người dùng đã đính kèm một tệp vào cuộc trò chuyện mới.",
+				"defaultAgentNotice": "Chưa chọn agent nào: tải tệp lên đây sẽ cố định agent mặc định cho cuộc trò chuyện.",
 				"extract": {
 					"failed": "Không đọc được văn bản từ tệp này.",
 					"skipped": "Tệp này không được trích xuất văn bản.",

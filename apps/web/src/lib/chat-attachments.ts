@@ -231,3 +231,82 @@ export function parseChatAttachments(raw: unknown): ChatAttachment[] {
 	}
 	return attachments;
 }
+
+/**
+ * Why a file the turn was expected to produce never reached the conversation, as
+ * the agent-runner named it in its "artifacts_missing" event (see
+ * services/agent-runner/internal/handler/artifacts.go). The banner is worded per
+ * reason, because "too big to attach" and "the sandbox could not be read" ask
+ * different things of the person reading it.
+ */
+export type ArtifactProblemReason =
+	| "skipped_over_limit"
+	| "skipped_too_large"
+	| "collection_failed"
+	| "claimed_no_file"
+	| "turn_failed";
+
+/** One file the turn produced and could not deliver. */
+export interface ArtifactProblemFile {
+	name: string;
+	size: number;
+	/** The collector's narrower cause, kept for the detail line under the banner. */
+	why: string;
+}
+
+export interface ArtifactProblem {
+	reason: ArtifactProblemReason;
+	files: ArtifactProblemFile[];
+	/** The start of the turn the missing file belongs to, as the runner stamped it. */
+	turnStartedAt?: string;
+}
+
+const ARTIFACT_PROBLEM_REASONS: ReadonlySet<string> = new Set([
+	"skipped_over_limit",
+	"skipped_too_large",
+	"collection_failed",
+	"claimed_no_file",
+	"turn_failed",
+]);
+
+/**
+ * Reads an "artifacts_missing" payload into the banner's model, tolerating both
+ * the snake_case event payload and the camelCase form the thread stores on
+ * metadata.custom.artifactProblem — the same round trip parseChatAttachments
+ * survives. An unknown reason returns null rather than a banner in words that do
+ * not fit it: a future runner reason must fall silent here, not mislead.
+ */
+export function parseArtifactProblem(raw: unknown): ArtifactProblem | null {
+	let value = raw;
+	if (typeof value === "string") {
+		try {
+			value = JSON.parse(value);
+		} catch {
+			return null;
+		}
+	}
+	if (!value || typeof value !== "object") return null;
+	const rec = value as Record<string, unknown>;
+	const reason = str(rec.reason);
+	if (!reason || !ARTIFACT_PROBLEM_REASONS.has(reason)) return null;
+	const files: ArtifactProblemFile[] = [];
+	if (Array.isArray(rec.files)) {
+		for (const entry of rec.files) {
+			if (!entry || typeof entry !== "object") continue;
+			const file = entry as Record<string, unknown>;
+			const name = str(file.name);
+			if (!name) continue;
+			files.push({
+				name,
+				size: typeof file.size === "number" ? file.size : 0,
+				why: str(file.why) ?? "",
+			});
+		}
+	}
+	const turnStartedAt = str(rec.turn_started_at) ?? str(rec.turnStartedAt);
+	return {
+		reason: reason as ArtifactProblemReason,
+		files,
+		...(turnStartedAt ? { turnStartedAt } : {}),
+	};
+}

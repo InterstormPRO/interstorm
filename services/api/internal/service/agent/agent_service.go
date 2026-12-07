@@ -2484,6 +2484,198 @@ func (s *Service) resumeConversationMessage(ctx context.Context, projectID uuid.
 }
 
 // -------------------------------------------------------------------------
+// Regenerate — replaying a conversation's last user turn
+// -------------------------------------------------------------------------
+
+// RegenerateConversation implements agentdom.Service.RegenerateConversation.
+func (s *Service) RegenerateConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error {
+	c, err := s.GetConversation(ctx, projectID, conversationID, memberID)
+	if err != nil {
+		return err
+	}
+
+	message, items, ids, supersedeAfter, err := s.regenerateTurn(ctx, c)
+	if err != nil {
+		return err
+	}
+
+	// A conversation attached to a static environment still has to resolve
+	// that environment before anything moves it off its terminal status — the
+	// same validate-before-claim ordering resumeConversationMessage uses, for
+	// the same reason: a claim that then failed validation would be stranded.
+	var envID *uuid.UUID
+	var workdir string
+	if c.EnvironmentID != nil {
+		if envID, workdir, err = s.resolveWorkdirForConversation(ctx, projectID, c); err != nil {
+			return err
+		}
+	}
+
+	// onBusy is deliberately "": this is a human clicking a button on a dialog
+	// that already answered, so silently queueing it behind another turn would
+	// look like the click did nothing. At capacity the caller gets the same
+	// rejection a reply gets and can decide.
+	dispatchNow, err := s.checkDispatchCapacity(ctx, c.AgentID, c.EnvironmentID, c.EnvironmentFolderID, "")
+	if err != nil {
+		return err
+	}
+	status := agentdom.ConversationStatus(c.Status)
+	targetStatus := string(agentdom.ConversationStatusRunning)
+	if !dispatchNow {
+		targetStatus = string(agentdom.ConversationStatusQueued)
+	}
+
+	// The claim is what serializes regenerate: a second concurrent click loses
+	// here and never reaches the marker write below, so one replay can't get two
+	// boundaries — and nothing writes events while the turn being superseded is
+	// still the conversation's own writer.
+	claimed, err := s.repo.ClaimConversationStatus(ctx, c.ID, string(status), targetStatus)
+	if err != nil {
+		return err
+	}
+	if !claimed {
+		return agentdom.ErrConversationBusy
+	}
+	if err := s.appendTurnRestartMarker(ctx, c.ID, supersedeAfter); err != nil {
+		// Undo the claim: with no marker and no trigger there is nothing for the
+		// worker to run, and a conversation left "running" would sit there until
+		// the idle timeout stopped it.
+		_, _ = s.repo.ClaimConversationStatus(ctx, c.ID, targetStatus, string(status))
+		return err
+	}
+
+	// needsClaim=false: claimed atomically just above.
+	return s.publishChatTrigger(ctx, c.AgentID, c.ID, c.ChatSessionID, projectID, memberID, message,
+		s.gatherRepoPluginIDs(ctx), envID, c.EnvironmentFolderID, workdir, items, ids, dispatchNow, false, true)
+}
+
+// RegenerateGlobalConversation implements
+// agentdom.Service.RegenerateGlobalConversation — the workspace-dialog sibling
+// of RegenerateConversation above. No environment branch: a global agent can
+// never have a default environment (see Agent.DefaultEnvironmentID), so only
+// the agent-level parallelism check applies, as in
+// resumeGlobalConversationMessage.
+func (s *Service) RegenerateGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error {
+	c, err := s.GetGlobalConversation(ctx, conversationID, actorAccountID)
+	if err != nil {
+		return err
+	}
+
+	message, items, ids, supersedeAfter, err := s.regenerateTurn(ctx, c)
+	if err != nil {
+		return err
+	}
+
+	dispatchNow, err := s.checkParallelismCapacity(ctx, c.AgentID, "")
+	if err != nil {
+		return err
+	}
+	status := agentdom.ConversationStatus(c.Status)
+	targetStatus := string(agentdom.ConversationStatusRunning)
+	if !dispatchNow {
+		targetStatus = string(agentdom.ConversationStatusQueued)
+	}
+	claimed, err := s.repo.ClaimConversationStatus(ctx, c.ID, string(status), targetStatus)
+	if err != nil {
+		return err
+	}
+	if !claimed {
+		return agentdom.ErrConversationBusy
+	}
+	if err := s.appendTurnRestartMarker(ctx, c.ID, supersedeAfter); err != nil {
+		_, _ = s.repo.ClaimConversationStatus(ctx, c.ID, targetStatus, string(status))
+		return err
+	}
+	return s.publishGlobalChatTrigger(ctx, c.AgentID, c.ID, c.ChatSessionID, actorAccountID, message,
+		items, ids, dispatchNow, false, true)
+}
+
+// regenerateTurn is the read half both regenerate methods share: refuse anything
+// that has no finished turn to replay, and hand back exactly what the original
+// turn carried. No writes happen here — the caller claims the conversation first
+// (see RegenerateConversation), so two clicks cannot both append a boundary.
+func (s *Service) regenerateTurn(ctx context.Context, c *agentdom.AgentConversation) (string, []agentdom.ContextItemRef, []uuid.UUID, int, error) {
+	switch agentdom.ConversationStatus(c.Status) {
+	case agentdom.ConversationStatusRunning, agentdom.ConversationStatusQueued:
+		// The turn that would be superseded hasn't ended, so its events are still
+		// being written and drawing a boundary through them would cut off a reply
+		// in progress. Refusing here is also the race guard on event_index.
+		return "", nil, nil, 0, agentdom.ErrConversationNotRegenerable
+	}
+	last, ok, err := s.repo.FindLastConversationEventOfType(ctx, c.ID, agentdom.EventUserMessage)
+	if err != nil {
+		return "", nil, nil, 0, err
+	}
+	// No question means there is nothing to replay — a dialog whose only turns
+	// were automation- or task-triggered never recorded a user_message.
+	if !ok {
+		return "", nil, nil, 0, agentdom.ErrConversationNotRegenerable
+	}
+	message, items, ids := userMessageTurn(last.Payload)
+	if strings.TrimSpace(message) == "" {
+		return "", nil, nil, 0, agentdom.ErrConversationNotRegenerable
+	}
+	return message, items, ids, last.EventIndex, nil
+}
+
+// appendTurnRestartMarker writes the boundary that strikes the replaced answer out
+// of the transcript (see agentdom.EventTurnRestarted and the repository's
+// supersededEventsHidden predicate). It is the only event the API itself appends
+// to a conversation: everything else in the transcript comes from agent-runner.
+func (s *Service) appendTurnRestartMarker(ctx context.Context, conversationID uuid.UUID, supersedeAfter int) error {
+	index, err := s.repo.NextConversationEventIndex(ctx, conversationID)
+	if err != nil {
+		return err
+	}
+	return s.repo.CreateConversationEvent(ctx, &agentdom.AgentConversationEvent{
+		ID:             uuid.New(),
+		ConversationID: conversationID,
+		EventIndex:     index,
+		EventType:      agentdom.EventTurnRestarted,
+		// "system": nobody typed this row, and an agent source would make the
+		// renderer treat it as another reply.
+		EventSource: "system",
+		Payload:     map[string]any{"supersede_after": supersedeAfter},
+		CreatedAt:   time.Now().UTC(),
+	})
+}
+
+// userMessageTurn reads a persisted user_message event back into the pieces a
+// replay needs: its text, the context items that were attached to it, and the
+// attachment ids it named (the same three the turn originally published, which is
+// why regenerate adds no data of its own to the trigger). Shapes are agent-runner's
+// (see its handler's user_message write); anything unreadable degrades to the
+// values that row was stored without rather than failing the decode — a reply
+// written by an older runner still regenerates with its text alone.
+func userMessageTurn(payload map[string]any) (string, []agentdom.ContextItemRef, []uuid.UUID) {
+	var message string
+	if content, ok := payload["content"].(map[string]any); ok {
+		if text, ok := content["text"].(string); ok {
+			message = text
+		}
+	}
+	var items []agentdom.ContextItemRef
+	if raw, ok := payload["context_items"]; ok {
+		if b, err := json.Marshal(raw); err == nil {
+			_ = json.Unmarshal(b, &items)
+		}
+	}
+	var ids []uuid.UUID
+	if raw, ok := payload["attachment_ids"]; ok {
+		var strs []string
+		if b, err := json.Marshal(raw); err == nil {
+			_ = json.Unmarshal(b, &strs)
+		}
+		for _, s := range strs {
+			if id, err := uuid.Parse(s); err == nil {
+				ids = append(ids, id)
+			}
+		}
+	}
+	return message, items, ids
+}
+
+// -------------------------------------------------------------------------
 // Global Conversations (ProjectID == uuid.Nil) — siblings of the
 // Conversations methods above, scoped to "no project" instead of a given
 // projectID, with the actor identified by ActorAccountID instead of a
@@ -2794,7 +2986,7 @@ func (s *Service) StartChatSession(ctx context.Context, projectID, agentID, memb
 	// "queued", never claimed by anything else. No attachment ids: a conversation
 	// this call only now created cannot hold any file yet — the draft above is
 	// how a first message gets its files.
-	if err := s.publishChatTrigger(ctx, agentID, conv.ID, &session.ID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, resolvedFolderID, workdir, contextItems, nil, dispatchNow, true); err != nil {
+	if err := s.publishChatTrigger(ctx, agentID, conv.ID, &session.ID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, resolvedFolderID, workdir, contextItems, nil, dispatchNow, true, false); err != nil {
 		return nil, nil, err
 	}
 
@@ -3079,7 +3271,7 @@ func (s *Service) SendChatMessage(ctx context.Context, projectID, agentID, sessi
 	if err != nil {
 		return nil, err
 	}
-	if err := s.publishChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, conv.EnvironmentFolderID, workdir, contextItems, attachmentIDs, dispatchNow, freshConversation); err != nil {
+	if err := s.publishChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, projectID, memberID, message, s.gatherRepoPluginIDs(ctx), envID, conv.EnvironmentFolderID, workdir, contextItems, attachmentIDs, dispatchNow, freshConversation, false); err != nil {
 		return nil, err
 	}
 
@@ -3175,7 +3367,7 @@ func (s *Service) StartGlobalChatSession(ctx context.Context, agentID, actorAcco
 	// needsClaim=true: this conversation was just created fresh above, still
 	// "queued", never claimed by anything else. No attachment ids: see
 	// StartChatSession's note on the same call.
-	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, &session.ID, actorAccountID, message, contextItems, nil, dispatchNow, true); err != nil {
+	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, &session.ID, actorAccountID, message, contextItems, nil, dispatchNow, true, false); err != nil {
 		return nil, nil, err
 	}
 
@@ -3274,7 +3466,7 @@ func (s *Service) SendGlobalChatMessage(ctx context.Context, sessionID, actorAcc
 	// else: resume — reuse the same conversation_id so ai-agent reattaches
 	// to the sandbox it kept alive rather than cold-starting a new one.
 
-	if err := s.publishGlobalChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, actorAccountID, message, contextItems, attachmentIDs, dispatchNow, freshConversation); err != nil {
+	if err := s.publishGlobalChatTrigger(ctx, session.AgentID, conv.ID, &sessionID, actorAccountID, message, contextItems, attachmentIDs, dispatchNow, freshConversation, false); err != nil {
 		return nil, err
 	}
 
@@ -3444,7 +3636,7 @@ func (s *Service) CreateChatDialog(ctx context.Context, projectID, agentID, memb
 		}
 	}
 
-	if err := s.publishChatTrigger(ctx, agentID, conv.ID, nil, projectID, memberID, firstMessage, s.gatherRepoPluginIDs(ctx), envID, folderID, workdir, contextItems, nil, dispatchNow, true); err != nil {
+	if err := s.publishChatTrigger(ctx, agentID, conv.ID, nil, projectID, memberID, firstMessage, s.gatherRepoPluginIDs(ctx), envID, folderID, workdir, contextItems, nil, dispatchNow, true, false); err != nil {
 		return nil, err
 	}
 	return s.reloadConversation(ctx, conv), nil
@@ -3511,7 +3703,7 @@ func (s *Service) CreateGlobalChatDialog(ctx context.Context, agentID, actorAcco
 		}
 	}
 
-	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, nil, actorAccountID, firstMessage, contextItems, nil, dispatchNow, true); err != nil {
+	if err := s.publishGlobalChatTrigger(ctx, agentID, conv.ID, nil, actorAccountID, firstMessage, contextItems, nil, dispatchNow, true, false); err != nil {
 		return nil, err
 	}
 	return s.reloadConversation(ctx, conv), nil
@@ -4656,7 +4848,13 @@ func (s *Service) putAttachmentIDs(ctx context.Context, payload map[string]any, 
 // trigger records which folder it's waiting on (see that method's doc
 // comment); it plays no role in the payload itself, which only ever named
 // the resolved workdir path.
-func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, projectID, memberID uuid.UUID, message string, repoPluginIDs []string, environmentID, folderID *uuid.UUID, workdir string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, dispatchNow, needsClaim bool) error {
+// regenerate marks a replay of a turn the conversation already answered (see
+// RegenerateConversation): agent-runner then records no second user_message for
+// it, because the transcript's boundary keeps the original question as the only
+// visible one. Every other publisher of a chat trigger passes false, and the
+// field is left out of the payload entirely rather than sent as "false" — the
+// flat trigger stream has no use for a key that means "nothing happened".
+func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, projectID, memberID uuid.UUID, message string, repoPluginIDs []string, environmentID, folderID *uuid.UUID, workdir string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, dispatchNow, needsClaim, regenerate bool) error {
 	payload := map[string]any{
 		"conversation_id": convID.String(),
 		"project_id":      projectID.String(),
@@ -4684,6 +4882,9 @@ func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.U
 	if err := s.putAttachmentIDs(ctx, payload, convID, attachmentIDs); err != nil {
 		return err
 	}
+	if regenerate {
+		payload["regenerate"] = "true"
+	}
 	return s.deliverTrigger(ctx, agentID, convID, dispatchNow, needsClaim, events.TopicAgentChatMessage, payload, environmentID, folderID)
 }
 
@@ -4692,7 +4893,9 @@ func (s *Service) publishChatTrigger(ctx context.Context, agentID, convID uuid.U
 // omitted entirely (repo/PR tools are excluded from global-chat
 // conversations; see the Global Conversations section's doc comment).
 // needsClaim: see publishChatTrigger's identical doc comment.
-func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, dispatchNow, needsClaim bool) error {
+// regenerate: see publishChatTrigger's doc comment — same contract, and
+// RegenerateGlobalConversation is the only caller that ever sets it.
+func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID uuid.UUID, sessionID *uuid.UUID, actorAccountID uuid.UUID, message string, contextItems []agentdom.ContextItemRef, attachmentIDs []uuid.UUID, dispatchNow, needsClaim, regenerate bool) error {
 	payload := map[string]any{
 		"conversation_id":  convID.String(),
 		"agent_id":         agentID.String(),
@@ -4711,6 +4914,9 @@ func (s *Service) publishGlobalChatTrigger(ctx context.Context, agentID, convID 
 	}
 	if err := s.putAttachmentIDs(ctx, payload, convID, attachmentIDs); err != nil {
 		return err
+	}
+	if regenerate {
+		payload["regenerate"] = "true"
 	}
 	// envID/folderID both nil: global chat never attaches to a static
 	// environment (a global-scope agent can't have DefaultEnvironmentID —

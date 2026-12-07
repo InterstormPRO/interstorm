@@ -122,6 +122,26 @@ func (h *Handler) resumeLock() *convlock.Locks {
 	return h.resumeLocks
 }
 
+// turnUserMessage is the user_message text this trigger should record, and
+// whether it should record one at all.
+//
+// Two cases say no. A regenerate replay: services/api has already appended the
+// turn_restarted boundary that hides the answer being replaced, and the original
+// question is still in the transcript, so writing the message again would show
+// the person's own message twice. And an empty message — the task-assigned
+// fallback prompt no human ever typed (see
+// prompt.buildInitialMessage's taskAssignedDefault).
+func turnUserMessage(trigger agent.Trigger) (string, bool) {
+	if trigger.Regenerate {
+		return "", false
+	}
+	msg := strings.TrimSpace(trigger.Message)
+	if msg == "" {
+		return "", false
+	}
+	return msg, true
+}
+
 // Handle runs one conversation turn for trigger, dispatching to the ACP
 // bridge instead when the trigger's agent is an acp-type agent.
 func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
@@ -438,7 +458,13 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// prompt.buildInitialMessage's taskAssignedDefault) is deliberately
 	// NOT recorded here, since no human actually said anything in that
 	// case.
-	if msg := strings.TrimSpace(trigger.Message); msg != "" {
+	// A regenerate is the exception: services/api already appended its
+	// turn_restarted boundary above this turn's question and told the transcript
+	// to hide the answer that follows it, so writing the message again would put
+	// the person's own question in the thread twice. The prompt still carries the
+	// text (buildInitialMessage reads trigger.Message unchanged) — only the
+	// duplicate row is skipped.
+	if msg, record := turnUserMessage(trigger); record {
 		fields := map[string]any{"content": map[string]any{"type": "text", "text": msg}}
 		if len(trigger.ContextItems) > 0 {
 			fields["context_items"] = trigger.ContextItems
@@ -465,6 +491,29 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// agent_message_chunk parts into one block regardless of how many rows
 	// they came from.
 	var chunkBuf strings.Builder
+	// The turn's reply text, kept only as a tail: artifact reporting needs to know
+	// whether the reply promised a file (claimsFile), and a long answer's earlier
+	// paragraphs say nothing about the file it ended up naming. Bounded so a turn
+	// never holds a second copy of its own output.
+	var replyTail strings.Builder
+	appendReply := func(s string) {
+		if s == "" {
+			return
+		}
+		replyTail.WriteString(s)
+		const replyTailLimit = 8 << 10
+		if replyTail.Len() > replyTailLimit {
+			all := replyTail.String()
+			tail := all[len(all)-replyTailLimit:]
+			// Trim to a rune boundary — a cut mid-sequence would put U+FFFD in
+			// the middle of a word claimsFile is matching on.
+			for len(tail) > 0 && tail[0]&0xC0 == 0x80 {
+				tail = tail[1:]
+			}
+			replyTail.Reset()
+			replyTail.WriteString(tail)
+		}
+	}
 	flushChunkBuf := func() {
 		if chunkBuf.Len() == 0 {
 			return
@@ -532,6 +581,7 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 				return
 			}
 			chunkBuf.WriteString(chunk.Content.Text)
+			appendReply(chunk.Content.Text)
 			// "\n\n" is the paragraph boundary — the same one Markdown
 			// itself uses to separate blocks, so this lines up with how
 			// the reply actually reads once rendered, not an arbitrary
@@ -576,16 +626,22 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	// state to discard; flush it unconditionally before any of the
 	// branches below run, so it's never silently lost.
 	flushChunkBuf()
-	// Artifacts (phase 4.8): a successful turn can have produced files on
-	// either path — a sandbox turn through its workspace, a fast chat turn
-	// through the model's own MCP tools (attach_conversation_file,
-	// generate_image). result.Handle is nil for the chat loop, which only
-	// means there is no workspace to collect; the conversation's attachment
-	// list is still checked so those files get their thread card too. Runs
-	// before any teardown below and before turn_end is recorded, keeping the
-	// thread's last event the turn boundary.
-	if runErr == nil {
-		h.publishTurnArtifacts(runCtx, trigger, runCfg.ID, result.Handle, turnStartedAt, persistAndPublish)
+	// Artifacts (phase 4.8): a turn can have produced files on either path — a
+	// sandbox or environment turn through its workspace, a fast chat turn through
+	// the model's own MCP tools (attach_conversation_file, generate_image).
+	// result.Handle is nil for the chat loop and for a conversation attached to a
+	// static environment; the collector resolves the real target from the trigger
+	// either way, which is what makes an environment-backed turn's files get
+	// collected at all. Runs on a failed turn too — a turn that died halfway may
+	// still have left a finished file behind — and it runs before any teardown
+	// below and before turn_end is recorded, keeping the thread's last event the
+	// turn boundary.
+	//
+	// An interrupted turn is the exception, and it is skipped rather than
+	// reported: runCtx is already canceled, so nothing could be collected or
+	// uploaded anyway, and a person who pressed Stop was never promised a file.
+	if !errors.Is(runErr, context.Canceled) {
+		h.publishTurnArtifacts(runCtx, trigger, runCfg.ID, result.Handle, turnStartedAt, runErr != nil, replyTail.String(), persistAndPublish)
 	}
 	if runErr != nil {
 		// A canceled runCtx means HandleControl's Interrupt actually fired

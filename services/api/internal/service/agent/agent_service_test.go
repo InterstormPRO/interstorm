@@ -110,6 +110,8 @@ type mockAgentRepo struct {
 	updateConversation                   func(ctx context.Context, conv *agentdom.AgentConversation) error
 	listConversationEvents               func(ctx context.Context, conversationID uuid.UUID, window agentdom.ConversationEventWindow) ([]*agentdom.AgentConversationEvent, int64, error)
 	createConversationEvent              func(ctx context.Context, event *agentdom.AgentConversationEvent) error
+	findLastConversationEventOfType      func(ctx context.Context, conversationID uuid.UUID, eventType string) (*agentdom.AgentConversationEvent, bool, error)
+	nextConversationEventIndex           func(ctx context.Context, conversationID uuid.UUID) (int, error)
 	listChatSessions                     func(ctx context.Context, agentID, memberID uuid.UUID) ([]*agentdom.AgentChatSession, error)
 	findChatSessionByID                  func(ctx context.Context, id uuid.UUID) (*agentdom.AgentChatSession, error)
 	createChatSession                    func(ctx context.Context, session *agentdom.AgentChatSession) error
@@ -510,6 +512,23 @@ func (m *mockAgentRepo) CreateConversationEvent(ctx context.Context, event *agen
 		return m.createConversationEvent(ctx, event)
 	}
 	return nil
+}
+
+// FindLastConversationEventOfType defaults to "the conversation holds none",
+// which is what a test that never exercises regenerate should see.
+func (m *mockAgentRepo) FindLastConversationEventOfType(ctx context.Context, conversationID uuid.UUID, eventType string) (*agentdom.AgentConversationEvent, bool, error) {
+	if m.findLastConversationEventOfType != nil {
+		return m.findLastConversationEventOfType(ctx, conversationID, eventType)
+	}
+	return nil, false, nil
+}
+
+// NextConversationEventIndex defaults to 0 — the index a first event gets.
+func (m *mockAgentRepo) NextConversationEventIndex(ctx context.Context, conversationID uuid.UUID) (int, error) {
+	if m.nextConversationEventIndex != nil {
+		return m.nextConversationEventIndex(ctx, conversationID)
+	}
+	return 0, nil
 }
 
 // CountRunningConversations defaults to 0 — most tests never populate

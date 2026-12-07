@@ -165,6 +165,13 @@ var (
 	// mode — only a chat agent has an llm-type sandbox twin to escalate to
 	// (see Agent.EscalationAgentID).
 	ErrCodeInterpreterRequiresChatAgent = errors.New("code interpreter mode is only available for chat agents")
+	// ErrConversationNotRegenerable is returned when there is no completed turn
+	// to replay: the conversation is still running or queued (its turn has not
+	// ended, and it is the only concurrent writer of the transcript's
+	// event_index), or it holds no user_message at all. Distinct from
+	// ErrConversationBusy on purpose — the UI can offer "wait, then retry" for
+	// one and has nothing to offer for a dialog that never had a question.
+	ErrConversationNotRegenerable = errors.New("conversation has no finished turn to regenerate")
 )
 
 // Chat session errors

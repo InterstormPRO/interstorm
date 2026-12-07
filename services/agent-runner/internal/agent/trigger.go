@@ -105,6 +105,14 @@ type Trigger struct {
 	// first prompt at it; empty on every other turn and for every other
 	// agent type.
 	ConversationContext string
+	// Regenerate marks a replay of a turn this conversation already answered,
+	// published by services/api's RegenerateConversation (flat stream field
+	// "regenerate", absent on every other trigger). The transcript still holds
+	// the original user_message and the API appended a turn_restarted boundary
+	// above it, so recording the message a second time would show the person
+	// their own question twice — this turn therefore writes no user_message and
+	// changes nothing else about how it runs.
+	Regenerate bool
 }
 
 // Extract status values, mirroring services/api's

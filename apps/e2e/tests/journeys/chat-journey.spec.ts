@@ -86,14 +86,10 @@ function lastReply(page: Page): Locator {
 }
 
 async function selectAgent(page: Page, agentName: string): Promise<void> {
-	// A project with one agent has it selected already, and the composer shows
-	// its name instead of the "Select an agent…" trigger; the picker is only
-	// there when there is more than one candidate.
-	const placeholder = page.getByRole("button", { name: "Select an agent…" });
-	if (!(await placeholder.isVisible().catch(() => false))) {
-		return;
-	}
-	await placeholder.click();
+	// The picker's trigger is addressed by its slot: its label is the placeholder
+	// only while nothing is picked, and a fresh composer picks a default agent on
+	// its own now (see agent-picker.tsx's defaultAgentId).
+	await page.locator('[data-slot="agent-picker"]').click();
 	await page.getByRole("option", { name: agentName, exact: true }).click();
 }
 
@@ -293,14 +289,15 @@ test.describe("A project dialog end to end", () => {
 		});
 	});
 
-	test("The sandbox pill stays visible before an agent is picked", async ({
+	test("The sandbox pill stays visible on a fresh composer", async ({
 		page,
 		request,
 	}) => {
-		// A second agent means the picker keeps its "Select an agent…"
-		// placeholder instead of auto-selecting: the sandbox pill has to stay
-		// on screen (disabled, with its own hint) rather than disappear — that
-		// silent disappearance is exactly what made the control undiscoverable.
+		// The pill must never disappear unexplained. It used to be disabled here
+		// because a second agent left the picker on its "Select an agent…"
+		// placeholder; the composer now names a default agent itself, so what is
+		// left to prove is that the control is there, off, and usable for a chat
+		// agent (see agent-picker.tsx's defaultAgentId).
 		await createMockChatAgent(
 			request,
 			fixture.projectId,
@@ -310,11 +307,13 @@ test.describe("A project dialog end to end", () => {
 
 		const sandbox = page.getByRole("button", { name: "Sandbox" });
 		await expect(sandbox).toBeVisible();
-		await expect(sandbox).toBeDisabled();
 		// Off by default: a simple dialog must not pay for a sandbox.
 		await expect(sandbox).toHaveAttribute("aria-pressed", "false");
+		// The default agent is one of this project's chat agents, so escalating
+		// is available without any manual pick.
+		await expect(sandbox).toBeEnabled();
 
-		// Picking a chat agent without a static environment makes it usable.
+		// Picking the other agent explicitly changes nothing about the pill.
 		await selectAgent(page, fixture.agent.name);
 		await expect(sandbox).toBeEnabled();
 	});
@@ -336,8 +335,13 @@ test.describe("A project dialog end to end", () => {
 		await expect
 			.poll(
 				async () =>
-					(await getProjectConversation(request, fixture.projectId, conversationId))
-						.escalated_agent_id ?? null,
+					(
+						await getProjectConversation(
+							request,
+							fixture.projectId,
+							conversationId,
+						)
+					).escalated_agent_id ?? null,
 				{ timeout: 60_000, intervals: [500, 1_000] },
 			)
 			.not.toBeNull();

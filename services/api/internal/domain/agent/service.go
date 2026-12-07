@@ -196,6 +196,17 @@ type ConversationService interface {
 	// attachmentdom.Service.ResolveTurnAttachments); the service only puts the
 	// ids on the trigger, because the bytes are the runner's to read.
 	SendConversationMessage(ctx context.Context, projectID, conversationID uuid.UUID, message string, memberID uuid.UUID, contextItems []ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error
+	// RegenerateConversation replays the conversation's last user message as a
+	// fresh turn and strikes the answer it is replacing out of the transcript:
+	// a `turn_restarted` boundary event is appended, and ListConversationEvents
+	// then hides everything at or below the message the replay reuses. Nothing
+	// is deleted — agent_conversation_events stays append-only.
+	//
+	// Refuses with ErrConversationNotRegenerable unless the conversation sits
+	// in a terminal status (running/queued would mean the turn to be superseded
+	// has not ended, and it is the only concurrent writer of event_index) and
+	// has a user_message to replay.
+	RegenerateConversation(ctx context.Context, projectID, conversationID, memberID uuid.UUID) error
 
 	// -- Global chat conversations (ProjectID == uuid.Nil). Thin siblings of
 	// the methods above with the ownership check inverted (ProjectID must be
@@ -229,6 +240,10 @@ type ConversationService interface {
 	// SendGlobalConversationMessage is SendConversationMessage's global-chat
 	// sibling — see its doc comment for onBusy and attachmentIDs.
 	SendGlobalConversationMessage(ctx context.Context, conversationID uuid.UUID, message string, actorAccountID uuid.UUID, contextItems []ContextItemRef, attachmentIDs []uuid.UUID, onBusy string) error
+	// RegenerateGlobalConversation is RegenerateConversation's global-chat
+	// sibling — same boundary-event semantics, ownership gated by
+	// GetGlobalConversation instead of a project.
+	RegenerateGlobalConversation(ctx context.Context, conversationID, actorAccountID uuid.UUID) error
 
 	// -- Chat dialogs ("Диалоги", source_channel = 'chat'). Creation only:
 	// a dialog is an ordinary conversation once it exists, so reading its

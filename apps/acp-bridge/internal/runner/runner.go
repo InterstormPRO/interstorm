@@ -267,6 +267,11 @@ func (r *Runner) StartTurn(ctx context.Context, msg map[string]any) {
 		displayMessage = message
 	}
 	contextItems, _ := msg["context_items"].([]any)
+	// A replay of the turn the person already asked (services/api's regenerate).
+	// The question is still in the transcript from the original turn - the
+	// boundary event only hides the answer - so recording it again would show
+	// the same message twice. The prompt itself is unchanged.
+	regenerate, _ := msg["regenerate"].(bool)
 	if conversationID == "" {
 		return
 	}
@@ -340,7 +345,7 @@ func (r *Runner) StartTurn(ctx context.Context, msg map[string]any) {
 	state.finishRequested = false
 	state.mu.Unlock()
 
-	go r.runTurn(turnCtx, state, conversationID, projectID, message, displayMessage, contextItems)
+	go r.runTurn(turnCtx, state, conversationID, projectID, message, displayMessage, contextItems, !regenerate)
 }
 
 // Interrupt handles a stop_turn/pause_turn message — both just interrupt
@@ -414,7 +419,7 @@ func (r *Runner) Interrupt(conversationID string, pause bool) {
 	}()
 }
 
-func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversationID, projectID, message, displayMessage string, contextItems []any) {
+func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversationID, projectID, message, displayMessage string, contextItems []any, recordUserMessage bool) {
 	defer r.finishTurn(state)
 
 	state.mu.Lock()
@@ -437,7 +442,13 @@ func (r *Runner) runTurn(ctx context.Context, state *conversationState, conversa
 		return
 	}
 
-	r.emitUserMessage(state, conversationID, projectID, displayMessage, contextItems)
+	// The replayed turn's question is already in the transcript; recording it
+	// again would duplicate the person's own message (see StartTurn's
+	// regenerate key). Everything the turn produces after this is written as
+	// usual - the server's boundary hides the replaced answer, not this turn.
+	if recordUserMessage {
+		r.emitUserMessage(state, conversationID, projectID, displayMessage, contextItems)
+	}
 
 	stopReason, usage, err := client.Prompt(ctx, sessionID, message)
 	// Whatever's still buffered when the turn ends — successfully,

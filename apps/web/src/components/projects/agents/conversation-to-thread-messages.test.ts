@@ -1560,3 +1560,104 @@ describe("rag_sources", () => {
 		expect(messages[1].metadata).toBeUndefined();
 	});
 });
+
+function agentEvent(
+	eventType: string,
+	payload: Record<string, unknown>,
+): AgentConversationEvent {
+	return {
+		id: `evt-${nextIndex}`,
+		conversation_id: "conv-1",
+		event_index: nextIndex++,
+		event_type: eventType,
+		event_source: "agent",
+		payload,
+		created_at: "2026-01-01T00:00:05.000Z",
+	};
+}
+
+describe("artifacts_missing and turn_restarted", () => {
+	it("puts the reason on the assistant message that promised the file", () => {
+		const messages = eventsToThreadMessages(
+			[
+				userMessage("сделай отчёт"),
+				agentMessageChunk("Готово, файл report.xlsx прикреплён."),
+				agentEvent("artifacts_missing", {
+					reason: "claimed_no_file",
+					files: [],
+					turn_started_at: "2026-01-01T00:00:04.000Z",
+				}),
+			],
+			false,
+		);
+
+		expect(messages).toHaveLength(2);
+		expect(messages[1].metadata?.custom?.artifactProblem).toEqual({
+			reason: "claimed_no_file",
+			files: [],
+			turnStartedAt: "2026-01-01T00:00:04.000Z",
+		});
+	});
+
+	it("lists the files it could not deliver next to the ones it did", () => {
+		const messages = eventsToThreadMessages(
+			[
+				userMessage("и график тоже"),
+				agentMessageChunk("Готово."),
+				agentEvent("attachment", {
+					attachment_id: "att-1",
+					file_id: "file-1",
+					file_name: "summary.docx",
+					content_type:
+						"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+					file_size: 1024,
+					created_at: "2026-01-01T00:00:05.000Z",
+					url: "/api/v1/projects/p/conversations/c/attachments/att-1/content",
+				}),
+				agentEvent("artifacts_missing", {
+					reason: "skipped_too_large",
+					files: [
+						{ name: "chart.png", size: 40 * 1024 * 1024, why: "too_large" },
+					],
+				}),
+			],
+			false,
+		);
+
+		const custom = messages[1].metadata?.custom as Record<string, unknown>;
+		expect(custom.attachments).toHaveLength(1);
+		expect(custom.artifactProblem).toMatchObject({
+			reason: "skipped_too_large",
+			files: [{ name: "chart.png" }],
+		});
+	});
+
+	it("raises no banner for a reason it does not recognise", () => {
+		const messages = eventsToThreadMessages(
+			[
+				userMessage("hi"),
+				agentMessageChunk("It's 4."),
+				agentEvent("artifacts_missing", { reason: "disk_on_fire", files: [] }),
+			],
+			false,
+		);
+
+		expect(messages[1].metadata).toBeUndefined();
+	});
+
+	it("renders no message for the regenerate boundary itself", () => {
+		const marker = agentEvent("turn_restarted", { supersede_after: 0 });
+		const messages = eventsToThreadMessages(
+			[
+				userMessage("hi"),
+				agentMessageChunk("First answer."),
+				marker,
+				agentMessageChunk("Second answer."),
+			],
+			false,
+		);
+
+		expect(messages).toHaveLength(2);
+		expect(messages.map((m) => m.id)).not.toContain(marker.id);
+	});
+});

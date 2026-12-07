@@ -10,7 +10,9 @@ import {
 	isForbiddenError,
 } from "@/lib/api-error";
 import {
+	type ArtifactProblem,
 	type ChatAttachment,
+	parseArtifactProblem,
 	parseAttachmentIds,
 	parseChatAttachments,
 } from "@/lib/chat-attachments";
@@ -245,6 +247,10 @@ interface InProgressMessage {
 	// collected from the sandbox by the agent-runner or uploaded by the model's
 	// own MCP attach tool. Rendered as cards under the reply.
 	attachments?: ChatAttachment[];
+	// A file this turn was expected to produce and did not deliver, as carried by
+	// its "artifacts_missing" event. Rendered as an honest failure notice under
+	// the cards, never as a silent gap.
+	artifactProblem?: ArtifactProblem;
 }
 
 function startAssistantMessage(id: string, createdAt: Date): InProgressMessage {
@@ -288,6 +294,7 @@ function toThreadMessage(
 	const custom: Record<string, unknown> = {};
 	if (msg.sources?.length) custom.sources = msg.sources;
 	if (msg.attachments?.length) custom.attachments = msg.attachments;
+	if (msg.artifactProblem) custom.artifactProblem = msg.artifactProblem;
 	return {
 		id: msg.id,
 		role: "assistant",
@@ -433,11 +440,18 @@ export function eventsToThreadMessages(
 		// environment_ready never renders as a bubble either — it's a marker
 		// consumed separately via hasEnvironmentReadyEvent below, not part of
 		// the transcript.
+		//
+		// turn_restarted is the regenerate boundary the API appends before
+		// replaying the last turn. The events route already hides everything it
+		// supersedes; the marker itself carries no text and must not become a
+		// message of its own (an unfiltered page — a stale cache mid-turn — would
+		// otherwise show a stray empty bubble).
 		if (
 			t === "ConversationStateUpdateEvent" ||
 			t === "SystemPromptEvent" ||
 			t === "StreamingDeltaEvent" ||
-			t === "environment_ready"
+			t === "environment_ready" ||
+			t === "turn_restarted"
 		) {
 			continue;
 		}
@@ -647,6 +661,21 @@ export function eventsToThreadMessages(
 			if (!current.attachments.some((a) => (a.attachmentId || a.url) === key)) {
 				current.attachments.push(attachment);
 			}
+			continue;
+		}
+
+		// artifacts_missing: the turn said, or plainly should have said, that it
+		// made a file and no file reached the conversation. The runner names the
+		// reason (services/agent-runner's handler/artifacts.go); the thread turns
+		// it into a notice under the reply's own cards, so a promised document
+		// never leaves the reader guessing. Ordered after the turn's attachments,
+		// which it belongs to the same assistant message as.
+		if (t === "artifacts_missing") {
+			const problem = parseArtifactProblem(p);
+			if (!problem) continue;
+			if (!current)
+				current = startAssistantMessage(ev.id, new Date(ev.created_at));
+			current.artifactProblem = problem;
 			continue;
 		}
 

@@ -3108,6 +3108,7 @@
 			"expandSidebar": "Expand panel",
 			"tabGraph": "Graph",
 			"tabRuns": "Run history",
+			"tabCalls": "Calls",
 			"tabDependencyMap": "Dependency map"
 		},
 		"palette": {
@@ -3338,6 +3339,18 @@
 				"headerValuePlaceholder": "Value",
 				"addHeader": "Add header",
 				"bodyLabel": "Body",
+				"secretMenuTitle": "Secret",
+				"noSecrets": "No secrets stored yet",
+				"newSecret": "New secret…",
+				"idempotencyKeyLabel": "Idempotency key",
+				"idempotencyKeyHint": "What identifies the same case: {{task.id}} or a custom field. Left empty, the key is the run — a second walk of the same run is suppressed, a replayed trigger sends again.",
+				"idempotencyKeyTooLong": "The key must stay under {{max}} characters.",
+				"saveResponseLabel": "Keep the response body",
+				"saveResponseHint": "Stores the callee's answer for a day, readable only with the connector permission. An answer often carries personal data.",
+				"credentialInConfig": "\"{{name}}\" holds the credential itself, so activating this workflow would be refused — everyone who reads it would see the token.",
+				"migrateToSecret": "Move to a secret",
+				"secretPointsAt": "References \"{{name}}\"",
+				"secretUnresolved": "a secret that is no longer available",
 				"waitMinutesLabel": "Wait (minutes)",
 				"waitMinutesHint": "How long to pause here before continuing to the next node.",
 				"updateSprintHint": "Only the fields you fill in below are changed — everything else on the sprint is left untouched.",
@@ -3604,6 +3617,35 @@
 			},
 			"startedAt": "Started {{time}}",
 			"viewSteps": "View steps"
+		},
+		"calls": {
+			"loading": "Loading the journal…",
+			"loadFailed": "The call journal could not be loaded.",
+			"empty": "Nothing has been sent from this workflow yet.",
+			"filterStatus": "Status",
+			"filterKind": "Block",
+			"filterAll": "All",
+			"status": {
+				"pending": "Pending",
+				"sent": "Sent",
+				"failed": "Failed",
+				"unknown": "Unknown"
+			},
+			"kind": {
+				"call_api": "Call API",
+				"docauto_send": "Send document"
+			},
+			"attempts": "Attempts: {{count}}",
+			"duplicates": "Suppressed: {{count}}",
+			"keyLabel": "Key",
+			"showBody": "Show the response",
+			"hideBody": "Hide the response",
+			"bodyEmpty": "The stored copy has already aged out.",
+			"bodyFailed": "The response could not be loaded.",
+			"reset": "Let it send again",
+			"resetReasonPlaceholder": "What you checked (optional)",
+			"resetConfirm": "Release",
+			"resetFailed": "The call could not be released."
 		},
 		"dependencyMap": {
 			"title": "Dependency map",

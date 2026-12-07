@@ -9,6 +9,7 @@ package netguard
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -18,6 +19,15 @@ import (
 
 	"golang.org/x/net/idna"
 )
+
+// ErrBlocked is the guard's own refusal: it stopped the dial before a socket was
+// opened, so not one byte of the request reached the destination. It is wrapped
+// rather than returned bare because the message has to name the host, and a
+// caller that needs to tell "we never connected" from "the connection died
+// mid-request" — the automation call ledger, which must not auto-retry what the
+// callee may already have applied — matches it with errors.Is instead of reading
+// error text.
+var ErrBlocked = errors.New("safe dial")
 
 // IsPrivateOrInternalIP reports whether ip is a loopback, link-local,
 // private-range, unspecified, or otherwise non-publicly-routable address
@@ -151,12 +161,12 @@ func newGuardedDialer(hosts *PrivateHosts) guardedDialer {
 func (d guardedDialer) dialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
-		return nil, fmt.Errorf("safe dial: invalid address %q: %w", addr, err)
+		return nil, fmt.Errorf("%w: invalid address %q: %w", ErrBlocked, addr, err)
 	}
 
 	ips, err := d.lookup(ctx, host)
 	if err != nil {
-		return nil, fmt.Errorf("safe dial: resolve %q: %w", host, err)
+		return nil, fmt.Errorf("%w: resolve %q: %w", ErrBlocked, host, err)
 	}
 
 	hosts := d.hosts
@@ -167,7 +177,7 @@ func (d guardedDialer) dialContext(ctx context.Context, network, addr string) (n
 	var lastErr error
 	for _, ipAddr := range ips {
 		if hosts.Blocks(host, ipAddr.IP) {
-			lastErr = fmt.Errorf("safe dial: %q resolves to private/internal IP address: %s", host, ipAddr.IP.String())
+			lastErr = fmt.Errorf("%w: %q resolves to private/internal IP address: %s", ErrBlocked, host, ipAddr.IP.String())
 			continue
 		}
 		conn, dialErr := d.dial(ctx, network, net.JoinHostPort(ipAddr.IP.String(), port))
@@ -177,7 +187,7 @@ func (d guardedDialer) dialContext(ctx context.Context, network, addr string) (n
 		lastErr = dialErr
 	}
 	if lastErr == nil {
-		lastErr = fmt.Errorf("safe dial: no addresses found for %q", host)
+		lastErr = fmt.Errorf("%w: no addresses found for %q", ErrBlocked, host)
 	}
 	return nil, lastErr
 }

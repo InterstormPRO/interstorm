@@ -3,6 +3,7 @@ import axios from "axios";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
 import type { DriveAccessMode } from "./drive-api";
+import { isSecretRef } from "./http-secrets-api";
 import type { CronSchedule } from "./schedule-next";
 
 // ── API shapes ────────────────────────────────────────────────────────────────
@@ -574,6 +575,12 @@ export interface ActionConfig {
 	url?: string;
 	headers?: Record<string, string>;
 	body?: string;
+	/** Every outbound block also carries the pair of repeat-protection
+	 * settings: the business key that identifies "this same call again", and
+	 * whether to keep the callee's answer. Empty key = the run id, which
+	 * suppresses a re-walk of one run but not a replayed trigger. */
+	idempotency_key?: string;
+	save_response?: boolean;
 	/** Retargets this action onto a task other than the walk's own bound
 	 * task (omitted/self = today's behavior). Not supported by call_api,
 	 * which doesn't operate on a task at all. When target resolves to more
@@ -671,6 +678,10 @@ export interface DocautoSendAction {
 	body?: string;
 	field_name?: string;
 	file_name?: string;
+	/** The same pair of repeat-protection settings call_api has, inlined into
+	 * this object by the API's embedded OutboundPolicy. */
+	idempotency_key?: string;
+	save_response?: boolean;
 }
 
 /** `auto` is the default when the block does not name a strategy. */
@@ -1025,4 +1036,167 @@ export const webhookTokenQueryOptions = (
 		queryKey: webhookTokenKey(projectId, automationId, nodeId),
 		queryFn: () => getWebhookToken(projectId, automationId, nodeId),
 		retry: false,
+	});
+
+// ── Outbound-call journal ─────────────────────────────────────────────────────
+//
+// One row per (node, business key). Its metadata is readable with
+// workflows:read; the callee's answer is a separate endpoint behind
+// connections:read, so `response_body` never appears in the list or the row —
+// only `has_body` does, which is what lets the screen offer the answer without
+// fetching it.
+
+export type APICallStatus = "pending" | "sent" | "failed" | "unknown";
+export type APICallKind = "call_api" | "docauto_send";
+
+export interface APICall {
+	id: string;
+	automation_id: string;
+	node_id: string;
+	kind: APICallKind;
+	/** The rendered business key, never a secret reference — the API refuses a
+	 * node whose idempotency key points at a secret row. */
+	dedup_key: string;
+	run_id: string | null;
+	status: APICallStatus;
+	/** How many runs claimed the row, and how many were suppressed: the two
+	 * numbers that show the guard doing its job. */
+	attempts: number;
+	duplicates: number;
+	method: string;
+	/** Host and path without the query string, so a token configured into a URL
+	 * cannot reappear in a table workflows:read may list. */
+	host: string;
+	path: string;
+	/** Null while the call has not been answered. */
+	response_status: number | null;
+	/** Why the attempt failed or stayed unknown — never the callee's body. */
+	last_error: string;
+	expires_at: string;
+	body_expires_at: string | null;
+	has_body: boolean;
+	created_at: string;
+	updated_at: string;
+}
+
+/** The only shape that carries an answer, and only for a node that opted in. */
+export interface APICallBody {
+	id: string;
+	/** Empty when the block never opted in or the copy already aged out;
+	 * body_expires_at says which of the two the operator is looking at. */
+	response_body: string;
+	body_expires_at: string | null;
+}
+
+export const API_CALLS_PAGE_SIZE = 50;
+/** The note's bound mirrors the handler's trimAPICallNote. */
+export const API_CALL_RESET_NOTE_MAX = 400;
+/** Mirrors automationdom.MaxDedupKeyLength: the rendered key's bound, which the
+ * API measures after trimming, so a padded template can still overflow. */
+export const IDEMPOTENCY_KEY_MAX = 512;
+/** The header names the API refuses to activate with a literal value. Kept in
+ * sync with service/automation's literalCredentialHeaders — a narrow list,
+ * because a wrong guess turns a working integration into an error. */
+export const LITERAL_CREDENTIAL_HEADERS: readonly string[] = [
+	"authorization",
+	"proxy-authorization",
+	"x-api-key",
+	"x-apikey",
+	"api-key",
+	"apikey",
+	"x-token",
+	"token",
+	"x-auth-token",
+];
+
+/** True when a header value is a credential sitting in the config: not empty,
+ * not already a secret reference, and not a {{variable}} template that only
+ * carries a token at run time. Mirrors the API's looksLikeLiteralCredential. */
+export function isLiteralCredentialHeader(
+	name: string,
+	value: string,
+): boolean {
+	if (!LITERAL_CREDENTIAL_HEADERS.includes(name.trim().toLowerCase())) {
+		return false;
+	}
+	const trimmed = value.trim();
+	return trimmed.length > 0 && !isSecretRef(trimmed) && !trimmed.includes("{{");
+}
+
+export async function listApiCalls(
+	projectId: string,
+	automationId: string,
+	opts: {
+		status?: APICallStatus;
+		kind?: APICallKind;
+		nodeId?: string;
+		runId?: string;
+		page?: number;
+		pageSize?: number;
+	} = {},
+): Promise<APICall[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: APICall[] }>
+	>(`/projects/${projectId}/automations/${automationId}/api-calls`, {
+		params: {
+			...(opts.status ? { status: opts.status } : {}),
+			...(opts.kind ? { kind: opts.kind } : {}),
+			...(opts.nodeId ? { node: opts.nodeId } : {}),
+			...(opts.runId ? { run: opts.runId } : {}),
+			...(opts.page ? { page: opts.page } : {}),
+			page_size: opts.pageSize ?? API_CALLS_PAGE_SIZE,
+		},
+	});
+	return data.data.items;
+}
+
+export async function getApiCallBody(
+	projectId: string,
+	automationId: string,
+	callId: string,
+): Promise<APICallBody> {
+	const { data } = await apiClient.instance.get<SuccessEnvelope<APICallBody>>(
+		`/projects/${projectId}/automations/${automationId}/api-calls/${callId}/body`,
+	);
+	return data.data;
+}
+
+/** Lets the node send this business case again. The operator is attesting they
+ * checked the receiving system, so the reason is stored on the row. A row
+ * already sent answers AUTOMATION_API_CALL_RESET_REFUSED — resetting it would
+ * let the next run send the same call twice. */
+export async function resetApiCall(
+	projectId: string,
+	automationId: string,
+	callId: string,
+	reason: string,
+): Promise<APICall> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<APICall>>(
+		`/projects/${projectId}/automations/${automationId}/api-calls/${callId}/reset`,
+		{ reason },
+	);
+	return data.data;
+}
+
+export const apiCallsQueryOptions = (
+	projectId: string,
+	automationId: string,
+	filters: {
+		status?: APICallStatus;
+		kind?: APICallKind;
+		nodeId?: string;
+		runId?: string;
+		page?: number;
+	} = {},
+) =>
+	queryOptions({
+		queryKey: [
+			"projects",
+			projectId,
+			"automations",
+			automationId,
+			"api-calls",
+			filters,
+		],
+		queryFn: () => listApiCalls(projectId, automationId, filters),
 	});

@@ -966,6 +966,40 @@
 				"createAndSignIn": "Créer et se connecter"
 			}
 		},
+		"secrets": {
+			"title": "Secrets HTTP",
+			"description": "Des valeurs nommées qu'un bloc d'automatisation référence au lieu de stocker l'identifiant dans le scénario, où toute personne pouvant le lire le verrait.",
+			"newSecret": "Nouveau secret",
+			"emptyTitle": "Aucun secret pour l'instant",
+			"emptyDescription": "Enregistrez ici une clé d'API ou un jeton, puis référencez-le depuis un bloc d'appel d'API ou d'envoi de document sous la forme secret:<id>.",
+			"loading": "Chargement des secrets…",
+			"loadFailed": "Impossible de charger les secrets. Réessayez.",
+			"updated": "Mis à jour le {{date}}",
+			"copyReference": "Copier la référence",
+			"copied": "Copié",
+			"deleteTitle": "Supprimer le secret",
+			"deleteDescription": "Supprimer « {{name}} » ? Tout bloc qui le référence échouera lors de sa prochaine exécution.",
+			"deleteError": "Impossible de supprimer le secret.",
+			"usageNote": "Une valeur enregistrée peut être remplacée mais jamais relue. Renommer un secret ne la redemande pas.",
+			"form": {
+				"editTitle": "Modifier le secret",
+				"createTitle": "Nouveau secret",
+				"create": "Créer le secret",
+				"description": "Le nom est ce que choisit l'auteur de l'automatisation ; la valeur est envoyée telle quelle et n'est plus jamais affichée.",
+				"nameLabel": "Nom",
+				"namePlaceholder": "EDI, API de facturation…",
+				"valueLabel": "Valeur",
+				"valuePlaceholderNew": "Collez le jeton",
+				"valuePlaceholderEdit": "Laissez vide pour conserver la valeur enregistrée",
+				"valueHintNew": "Stockée chiffrée. Personne ne peut la relire.",
+				"valueHintEdit": "Saisissez une nouvelle valeur uniquement pour remplacer l'existante.",
+				"nameTaken": "Un secret porte déjà ce nom ici.",
+				"valueUnreadable": "La valeur enregistrée ne se déchiffre pas avec la clé actuelle — saisissez-la de nouveau.",
+				"notFound": "Ce secret n'existe plus.",
+				"invalid": "Le nom ou la valeur dépasse sa limite.",
+				"generic": "Impossible d'enregistrer le secret."
+			}
+		},
 		"cost": {
 			"title": "Affichage des coûts",
 			"description": "Choisissez la seule devise visible par les membres et les valeurs qui convertissent le montant en dollars du fournisseur. Les membres ne voient que le résultat ; le montant brut reste pour vous.",

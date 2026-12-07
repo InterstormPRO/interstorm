@@ -15,6 +15,7 @@ This directory is the main documentation home for Paca.
 - [architecture/automation-workflows.md](architecture/automation-workflows.md): triggers, conditions and actions of the workflow engine, including triggering an AI agent.
 - [architecture/document-automation.md](architecture/document-automation.md): the two docauto automation blocks (parse a scan into a validated form, fill a Word/Excel/JSON document), review flow, and the superadmin block registry.
 - [architecture/cloud-drive.md](architecture/cloud-drive.md): the **Files from a folder** automation block — connectors and member accounts, the three access modes (public link, shared connector, personal), the file ledger that makes "only new and changed" work, and the OAuth round trip.
+- [architecture/outbound-calls.md](architecture/outbound-calls.md): what governs the two outbound automation blocks — stored secret values referenced as `secret:<uuid>`, the author-declared business key that stops a redelivery from sending twice, and the call journal with its split visibility.
 - [architecture/manual-sort-algorithm.md](architecture/manual-sort-algorithm.md): ordering rules behind drag-and-drop lists.
 - [ai-agent/overview.md](ai-agent/overview.md): how the agent types fit together and which document covers which part.
 - [ai-agent/agent-runner-service.md](ai-agent/agent-runner-service.md): the runner service — dispatch, sandbox lifecycle, environments, configuration.

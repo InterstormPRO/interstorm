@@ -25,6 +25,7 @@ import (
 	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
 	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
 	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
 	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
 	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
@@ -902,6 +903,27 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeDriveNodePaused
 	case drivedom.IsValidationError(err):
 		return http.StatusBadRequest, apierr.CodeDriveConnectionInvalid
+	// --- HTTP secret values and the outbound-call journal -----------------
+	case errors.Is(err, httpsecretdom.ErrValueInConfig):
+		// Ordered before IsValidationError, which also matches this sentinel:
+		// the builder needs its own code to offer "перенести в секрет" rather
+		// than a generic invalid-config notice.
+		return http.StatusBadRequest, apierr.CodeAutomationCredentialInConfig
+	case errors.Is(err, httpsecretdom.ErrNotFound):
+		// Also the answer a node gets when the secret it references was
+		// deleted: the reason is in the run step, not in the status code.
+		return http.StatusNotFound, apierr.CodeHTTPSecretNotFound
+	case errors.Is(err, httpsecretdom.ErrNameTaken):
+		return http.StatusConflict, apierr.CodeHTTPSecretNameTaken
+	case errors.Is(err, httpsecretdom.ErrValueUnreadable):
+		return http.StatusConflict, apierr.CodeHTTPSecretValueUnreadable
+	case errors.Is(err, automationdom.ErrAPICallNotFound):
+		return http.StatusNotFound, apierr.CodeAPICallNotFound
+	case errors.Is(err, automationdom.ErrAPICallResetRefused):
+		// The row says the call went out; resetting it would send it again.
+		return http.StatusConflict, apierr.CodeAPICallResetRefused
+	case httpsecretdom.IsValidationError(err):
+		return http.StatusBadRequest, apierr.CodeHTTPSecretInvalid
 	default:
 		return http.StatusInternalServerError, apierr.CodeInternalError
 	}
@@ -1240,6 +1262,13 @@ func httpStatusForCode(code apierr.Code) int {
 		apierr.CodeDriveNodePaused:
 		return http.StatusConflict
 	case apierr.CodeDriveConnectionInvalid, apierr.CodeDriveOAuthStateInvalid:
+		return http.StatusBadRequest
+	case apierr.CodeHTTPSecretNotFound, apierr.CodeAPICallNotFound:
+		return http.StatusNotFound
+	case apierr.CodeHTTPSecretNameTaken, apierr.CodeHTTPSecretValueUnreadable,
+		apierr.CodeAPICallResetRefused:
+		return http.StatusConflict
+	case apierr.CodeHTTPSecretInvalid, apierr.CodeAutomationCredentialInConfig:
 		return http.StatusBadRequest
 	case apierr.CodeBadRequest:
 		return http.StatusBadRequest

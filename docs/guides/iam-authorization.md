@@ -125,7 +125,7 @@ A few consequences worth knowing:
 | `sprints` | `sprints:read`, `sprints:write` | View / manage sprints. |
 | `views` | `views:read`, `views:write` | View / manage board, backlog and timeline views. |
 | `docs` | `docs:read`, `docs:write` | View / manage documents and folders. |
-| `workflows` | `workflows:read`, `workflows:write` | View / manage automations. |
+| `workflows` | `workflows:read`, `workflows:write` | View / manage automations. `read` also lists an automation's outbound-call journal (never a stored answer), `write` releases a call whose outcome is unknown. |
 | `annotations` | `annotations:read` | View page annotations. |
 | | `annotations:write` | Create and edit annotations. |
 | | `annotations:resolve` | Resolve annotations. |
@@ -134,8 +134,8 @@ A few consequences worth knowing:
 | `environments` | `environments:read` | View environments. |
 | | `environments:write` | Create and edit environments. |
 | | `environments:connect` | Open an interactive shell or manage SSH keys on an environment. |
-| `connections` | `connections:read` | See the knowledge bases, SQL databases and 1C publications a project can use, and probe a connection. |
-| | `connections:write` | Create, edit and delete the project's own knowledge bases, databases and 1C publications. Workspace-wide rows stay read-only here. |
+| `connections` | `connections:read` | See the knowledge bases, SQL databases, 1C publications and HTTP secrets a project can use, probe a connection, and read an outbound call's stored answer. |
+| | `connections:write` | Create, edit and delete the project's own knowledge bases, databases, 1C publications and HTTP secret values. A stored secret can be replaced, never read back. Workspace-wide rows stay read-only here. |
 | `settings` | `settings:write` | Change workspace settings. |
 | `settings.sso` | `settings.sso:write` | Configure SSO providers. **Root-equivalent.** |
 | `settings.security` | `settings.security:write` | Set the login policy (MFA requirement, IP allow-lists, SSO-only mode) and reset an account's MFA or allow-list. **Root-equivalent.** Checked on `sso`. |

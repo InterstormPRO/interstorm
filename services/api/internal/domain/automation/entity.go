@@ -590,6 +590,30 @@ type TaskTarget struct {
 	OtherTaskID *uuid.UUID `json:"other_task_id,omitempty"`
 }
 
+// OutboundPolicy is the pair of settings every block that calls another system
+// carries: how to recognize "this same call again", and whether to keep the
+// answer. It is embedded in ActionConfig (call_api) and in DocautoSendAction so
+// the two blocks cannot drift apart, and it is inlined into their JSON so the
+// builder sees the same two fields under either block.
+type OutboundPolicy struct {
+	// IdempotencyKey declares what identifies the business case, as a
+	// template: {{task.id}}, {{task.custom_field.order_no}},
+	// {{event.delivery_id}}. The rendered value plus the node id is the
+	// ledger's unique key, so a second run of the same graph over the same
+	// order does not send the payment twice.
+	//
+	// Empty means "the run id", which keeps today's behavior: it still
+	// suppresses a re-walk of the same run and still journals the call, but a
+	// replayed trigger message starts a new run_id, so it would send again.
+	// Any node whose call has a side effect outside Paca should set a key.
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+	// SaveResponse keeps the callee's response body on the ledger row instead
+	// of only its status code. Off by default: an answer from 1С or a МИС
+	// carries personal data, so the copy is opt-in, kept for a short window,
+	// and readable only through the connector permission.
+	SaveResponse bool `json:"save_response,omitempty"`
+}
+
 // ActionConfig carries every action-type-specific field. Only the fields
 // relevant to a node's Type are set. Marshaled into Node.Config for
 // kind=action nodes.
@@ -628,22 +652,25 @@ type ActionConfig struct {
 	Notify  *NotifyAction  `json:"notify,omitempty"`
 	Link    *LinkAction    `json:"link,omitempty"`
 
-	// call_api: the outbound request to make when the walk reaches this
-	// node. Headers/Body are stored and returned verbatim like every other
-	// config field today (e.g. TaskFieldUpdate's CustomFields values) —
-	// anyone with project read access to the automation can see them,
-	// including any secret a user puts in an Authorization header. Not a
-	// new gap, but worth noting since this is the first action whose
-	// config plausibly holds a live secret.
+	// call_api: the outbound request to make when the walk reaches this node.
+	//
+	// A credential no longer belongs here. Headers/Body/URL are still stored
+	// and returned verbatim to anyone with workflows:read (dto.AutomationNode
+	// Response passes Config through as raw JSON, so masking on output cannot
+	// work), which is why a secret is written as a reference —
+	// httpsecret.RefPrefix plus a row id — and the worker substitutes the
+	// plaintext only at request time, inside its own process.
+	// OutboundPolicy adds this node's idempotency key and response-retention
+	// choice, enforced through automation_api_calls (see api_call.go).
+	OutboundPolicy
 	Method  string            `json:"method,omitempty"`  // call_api: GET/POST/PUT/PATCH/DELETE
 	URL     string            `json:"url,omitempty"`     // call_api
 	Headers map[string]string `json:"headers,omitempty"` // call_api
 	Body    string            `json:"body,omitempty"`    // call_api: sent verbatim
 
 	// DocautoSend is docauto_send_document's payload: which document file to
-	// send and where. The same "config is visible to anyone who can read the
-	// automation" caveat as call_api's Headers applies — a token belongs there
-	// only if that audience is acceptable.
+	// send and where. Its URL/Headers/Body take secret: references exactly
+	// like call_api's, and its own OutboundPolicy governs the send.
 	DocautoSend *DocautoSendAction `json:"docauto_send,omitempty"`
 
 	// Target retargets this action onto a task other than the walk's own
@@ -760,6 +787,12 @@ const (
 // {{automation.run_id}} as an idempotency key, alongside the document's own
 // {{docauto.*}} values.
 type DocautoSendAction struct {
+	// OutboundPolicy is this send's idempotency key and response retention.
+	// A document pushed to an ЭДО gateway twice is the case the ledger exists
+	// for, so the block gets the same guard call_api has rather than a
+	// separate one it could drift from.
+	OutboundPolicy
+
 	// Source is DocautoSendJSON or DocautoSendFilled; empty means json.
 	Source string `json:"source,omitempty"`
 	// DocumentID pins a document; nil sends the newest one on the target task.

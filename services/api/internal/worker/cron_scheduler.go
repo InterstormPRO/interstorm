@@ -22,7 +22,19 @@ const (
 	// (see CronSchedule.Next); this cap exists so a legacy expression that
 	// somehow fails to advance can never spin the tick forever.
 	maxCollapseSteps = 10_000
+	// apiCallPurgeInterval throttles the call-ledger retention sweep. Rows
+	// expire on hour-scale windows, so sweeping once a minute would be two
+	// full-table statements per tick for no benefit.
+	apiCallPurgeInterval = time.Hour
 )
+
+// apiCallPurger is the sweep's whole view of the call ledger: delete journal
+// rows past their retention and clear stored response bodies past theirs. It is
+// narrower than automationdom.APICallLedger so the scheduler stays testable
+// without a database.
+type apiCallPurger interface {
+	Purge(ctx context.Context, now time.Time) (int, int, error)
+}
 
 // CronScheduler periodically polls for cron trigger nodes whose schedule has
 // come due, and fires them through the same graph-walk engine the stream
@@ -39,6 +51,12 @@ type CronScheduler struct {
 	log       *slog.Logger
 	stopCh    chan struct{}
 	doneCh    chan struct{}
+	// apiCalls, when set, gets the retention sweep. Nil leaves the journal
+	// growing forever, which is the pre-ledger behavior and what tests get.
+	apiCalls apiCallPurger
+	// lastPurge is safe without a mutex: only the leader-locked tick reads it,
+	// and that tick never runs concurrently with itself in one process.
+	lastPurge time.Time
 }
 
 // NewCronScheduler creates a scheduler that fires due cron nodes through
@@ -71,6 +89,17 @@ func (s *CronScheduler) WithInterval(d time.Duration) *CronScheduler {
 // because it lost the race to an unrelated test's tick.
 func (s *CronScheduler) WithLeaderKey(key string) *CronScheduler {
 	s.leaderKey = key
+	return s
+}
+
+// WithAPICallPurge enlists the scheduler in the call journal's retention: rows
+// older than automationdom.APICallRowRetention are deleted and stored response
+// bodies older than their own (much shorter) expiry are cleared. It rides this
+// scheduler rather than getting its own loop because the work must happen once
+// per interval across the whole deployment, and this is the one place that
+// already holds a leader lock for exactly that reason.
+func (s *CronScheduler) WithAPICallPurge(ledger apiCallPurger) *CronScheduler {
+	s.apiCalls = ledger
 	return s
 }
 
@@ -124,6 +153,11 @@ func (s *CronScheduler) tick(ctx context.Context) {
 			s.log.Warn("cron scheduler: release leader lock", "err", delErr)
 		}
 	}()
+
+	// Retention runs before the candidate scan, and its failure is logged
+	// rather than returned: a journal that keeps rows an hour too long is a
+	// nuisance, a cron trigger that skips its window is a lost business event.
+	s.purgeAPICalls(ctx)
 
 	candidates, err := s.consumer.repo.ListCronCandidates(ctx)
 	if err != nil {
@@ -191,6 +225,31 @@ func (s *CronScheduler) tick(ctx context.Context) {
 		if err := s.consumer.executeRun(ctx, automation.ProjectID, cand.Node, targetTask); err != nil {
 			s.log.Error("cron scheduler: run failed", "node_id", cand.Node.ID, "err", err)
 		}
+	}
+}
+
+// purgeAPICalls runs the call journal's retention sweep at most once per
+// apiCallPurgeInterval. Only the replica holding the leader lock reaches it, so
+// the throttle needs no coordination beyond this process-local timestamp.
+func (s *CronScheduler) purgeAPICalls(ctx context.Context) {
+	if s.apiCalls == nil {
+		return
+	}
+	now := time.Now().UTC()
+	if !s.lastPurge.IsZero() && now.Sub(s.lastPurge) < apiCallPurgeInterval {
+		return
+	}
+	// Stamped before the work, not after: a sweep that times out and is retried
+	// every minute would otherwise become the tick's slowest statement.
+	s.lastPurge = now
+	rowsDeleted, bodiesCleared, err := s.apiCalls.Purge(ctx, now)
+	if err != nil {
+		s.log.Warn("cron scheduler: purge api call journal", "err", err)
+		return
+	}
+	if rowsDeleted > 0 || bodiesCleared > 0 {
+		s.log.Info("cron scheduler: purged api call journal",
+			"rows_deleted", rowsDeleted, "bodies_cleared", bodiesCleared)
 	}
 }
 

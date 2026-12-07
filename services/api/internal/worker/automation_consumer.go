@@ -5,12 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"io"
 	"log/slog"
 	"math"
 	"mime/multipart"
 	"net/http"
-	"net/url"
 	"os"
 	"slices"
 	"strconv"
@@ -240,15 +238,23 @@ type AutomationConsumer struct {
 	sprintRepo     automationSprintReader
 	sprintSvc      automationSprintUpdater
 	projectSvc     projectSettingsReader
-	encryptor      *secret.Encryptor
-	publisher      *messaging.Publisher
-	httpClient     *http.Client
-	log            *slog.Logger
-	groupName      string
-	groupStartID   string
-	consumerName   string
-	stopCh         chan struct{}
-	doneCh         chan struct{}
+	// secrets resolves the secret: references an outbound block's url, headers
+	// or body may hold. nil makes a reference a hard failure rather than a
+	// literal token on the wire.
+	secrets automationSecretResolver
+	// apiCalls is the repeat guard and journal of the two outbound blocks.
+	// Without it they send ungoverned, which is the behavior a deployment
+	// without migration 000122 keeps.
+	apiCalls     automationdom.APICallLedger
+	encryptor    *secret.Encryptor
+	publisher    *messaging.Publisher
+	httpClient   *http.Client
+	log          *slog.Logger
+	groupName    string
+	groupStartID string
+	consumerName string
+	stopCh       chan struct{}
+	doneCh       chan struct{}
 }
 
 // WithPluginRuntime attaches the plugin runtime so plugin-contributed
@@ -2343,7 +2349,7 @@ func (c *AutomationConsumer) logFailedStep(runID, nodeID uuid.UUID, automationNa
 // up-to-date state. Every handler checks "already in target state" before
 // mutating, which is what keeps a graph walk safe to retry after a crash.
 // detail is extra output-snapshot data a handler wants recorded alongside
-// "applied" (call_api's status_code/response_body, or a retargeted
+// "applied" (call_api's status_code/api_call_id, or a retargeted
 // action's per-task results — see below); every other case leaves it nil,
 // unchanged from before.
 //
@@ -2370,7 +2376,7 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 			// empty method/url while the automation stays active.
 			return false, nil, fmt.Errorf("call_api: missing method or url")
 		}
-		return c.applyCallAPI(ctx, cfg, vars)
+		return c.applyCallAPI(ctx, projectID, node, runID, cfg, vars)
 	}
 
 	// update_sprint/complete_sprint resolve their own sprint from context
@@ -2404,11 +2410,14 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 	if cfg.Target == nil || cfg.Target.Kind == "" || cfg.Target.Kind == automationdom.TaskTargetSelf {
 		// No explicit retarget — exactly today's behavior: one task, no
 		// aggregated detail.
-		applied, convID, err := c.applyActionForTask(ctx, projectID, node, actionType, cfg, task, task, automationName, vars, runID)
+		applied, taskDetail, convID, err := c.applyActionForTask(ctx, projectID, node, actionType, cfg, task, task, automationName, vars, runID)
 		if err != nil {
 			return applied, nil, err
 		}
-		return applied, conversationDetail(convID), nil
+		if taskDetail == nil {
+			taskDetail = conversationDetail(convID)
+		}
+		return applied, taskDetail, nil
 	}
 	if task == nil {
 		// Defense in depth: every non-call_api, non-task-less-trigger_ai_agent
@@ -2429,6 +2438,10 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 		Applied bool   `json:"applied"`
 	}
 	results := make([]targetResult, 0, len(targets))
+	// Per-task handler detail (an outbound block's api_call_id / duplicate
+	// marker), keyed by task so a fanned-out send can still be traced to its
+	// journal record. Nil unless some target reported something.
+	var taskDetails map[string]any
 	var convIDs []string
 	anyApplied := false
 	for _, t := range targets {
@@ -2439,18 +2452,31 @@ func (c *AutomationConsumer) runAction(ctx context.Context, projectID uuid.UUID,
 		// throughout the fan-out (not rebuilt per resolved task) — a
 		// {{task.title}} reference reflects the walk's own task, not each
 		// individual fanned-out one.
-		a, convID, applyErr := c.applyActionForTask(ctx, projectID, node, actionType, cfg, task, t, automationName, vars, runID)
+		a, taskDetail, convID, applyErr := c.applyActionForTask(ctx, projectID, node, actionType, cfg, task, t, automationName, vars, runID)
 		if applyErr != nil {
 			detailBytes, _ := json.Marshal(map[string]any{"targets": results, "conversation_ids": convIDs})
 			return anyApplied, detailBytes, fmt.Errorf("task %s: %w", t.ID, applyErr)
 		}
 		anyApplied = anyApplied || a
 		results = append(results, targetResult{TaskID: t.ID.String(), Applied: a})
+		if len(taskDetail) > 0 {
+			var extra map[string]any
+			if json.Unmarshal(taskDetail, &extra) == nil && len(extra) > 0 {
+				if taskDetails == nil {
+					taskDetails = map[string]any{}
+				}
+				taskDetails[t.ID.String()] = extra
+			}
+		}
 		if convID != nil {
 			convIDs = append(convIDs, convID.String())
 		}
 	}
-	detailBytes, _ := json.Marshal(map[string]any{"targets": results, "conversation_ids": convIDs})
+	agg := map[string]any{"targets": results, "conversation_ids": convIDs}
+	if taskDetails != nil {
+		agg["task_details"] = taskDetails
+	}
+	detailBytes, _ := json.Marshal(agg)
 	return anyApplied, detailBytes, nil
 }
 
@@ -2472,42 +2498,46 @@ func conversationDetail(convID *uuid.UUID) json.RawMessage {
 // direct-message path are handled directly in runAction before this is
 // ever reached, since neither operates on a task at all. The *uuid.UUID
 // return is trigger_ai_agent's started conversation ID (nil for every other
-// action type, or on failure/skip) — see runAction's callers.
-func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID uuid.UUID, node *automationdom.Node, actionType automationdom.ActionType, cfg automationdom.ActionConfig, walkTask, task *taskdom.Task, automationName string, vars map[string]string, runID uuid.UUID) (bool, *uuid.UUID, error) {
+// action type, or on failure/skip) — see runAction's callers. The
+// json.RawMessage return is the handler's own step detail (the outbound
+// blocks report their journal record there); it is nil for every handler
+// that has nothing to add beyond "applied".
+func (c *AutomationConsumer) applyActionForTask(ctx context.Context, projectID uuid.UUID, node *automationdom.Node, actionType automationdom.ActionType, cfg automationdom.ActionConfig, walkTask, task *taskdom.Task, automationName string, vars map[string]string, runID uuid.UUID) (bool, json.RawMessage, *uuid.UUID, error) {
 	switch actionType {
 	case automationdom.ActionUpdateTask:
 		applied, err := c.applyUpdateTask(ctx, projectID, walkTask, task, cfg.Update, automationName, vars)
-		return applied, nil, err
+		return applied, nil, nil, err
 	case automationdom.ActionCreateTask:
 		applied, err := c.applyCreateTask(ctx, projectID, walkTask, task, cfg.Create, automationName, vars)
-		return applied, nil, err
+		return applied, nil, nil, err
 	case automationdom.ActionAddComment:
 		applied, err := c.applyAddComment(ctx, projectID, task, cfg.Comment, automationName, vars)
-		return applied, nil, err
+		return applied, nil, nil, err
 	case automationdom.ActionNotify:
 		applied, err := c.applyNotify(ctx, projectID, task, cfg.Notify, vars)
-		return applied, nil, err
+		return applied, nil, nil, err
 	case automationdom.ActionLinkTask:
 		applied, err := c.applyLinkTask(ctx, projectID, walkTask, task, cfg.Link, automationName)
-		return applied, nil, err
+		return applied, nil, nil, err
 	case automationdom.ActionTriggerAIAgent:
 		if cfg.MemberID == nil {
-			return false, nil, fmt.Errorf("trigger_ai_agent: missing member_id")
+			return false, nil, nil, fmt.Errorf("trigger_ai_agent: missing member_id")
 		}
-		return c.applyTriggerAIAgentOnTask(ctx, projectID, task, *cfg.MemberID, automationName, renderAgentMessage(cfg.Message, vars), cfg.CodeInterpreter)
+		applied, convID, err := c.applyTriggerAIAgentOnTask(ctx, projectID, task, *cfg.MemberID, automationName, renderAgentMessage(cfg.Message, vars), cfg.CodeInterpreter)
+		return applied, nil, convID, err
 	case automationdom.ActionDocautoParseScan, automationdom.ActionDocautoFillForm,
 		automationdom.ActionDocautoVerifyDocument:
 		applied, err := c.applyDocauto(ctx, projectID, task, actionType, cfg.Docauto, automationName)
-		return applied, nil, err
+		return applied, nil, nil, err
 	case automationdom.ActionDocautoSendDocument:
-		applied, err := c.applyDocautoSend(ctx, projectID, task, actionType, cfg.DocautoSend, automationName, vars)
-		return applied, nil, err
+		applied, detail, err := c.applyDocautoSend(ctx, projectID, node, task, runID, actionType, cfg.DocautoSend, automationName, vars)
+		return applied, detail, nil, err
 	case automationdom.ActionDriveFolderFiles:
 		applied, err := c.applyDriveFolder(ctx, projectID, node, task, cfg.Drive, automationName, runID)
-		return applied, nil, err
+		return applied, nil, nil, err
 	default:
 		applied, err := c.runPluginAction(ctx, projectID, node, task, runID)
-		return applied, nil, err
+		return applied, nil, nil, err
 	}
 }
 
@@ -2642,17 +2672,19 @@ func jsonStringEscape(s string) string {
 // next to the document's own {{docauto.*}} values. A FileName/FieldName turns
 // the payload into one multipart part instead of the raw body.
 //
-// A non-2xx answer fails the step with the response body, exactly like
-// call_api: a document the receiving system refused must not look delivered.
-func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uuid.UUID, task *taskdom.Task, actionType automationdom.ActionType, cfg *automationdom.DocautoSendAction, automationName string, vars map[string]string) (bool, error) {
+// The request goes out through the same governed path as call_api, so a document
+// an ЭДО gateway already accepted is not handed to it twice by a replayed
+// trigger, and a non-2xx answer fails the step without carrying the callee's
+// body into run history: the record in the call journal holds it.
+func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uuid.UUID, node *automationdom.Node, task *taskdom.Task, runID uuid.UUID, actionType automationdom.ActionType, cfg *automationdom.DocautoSendAction, automationName string, vars map[string]string) (bool, json.RawMessage, error) {
 	if c.docauto == nil {
-		return false, fmt.Errorf("%s: document automation is not configured", actionType)
+		return false, nil, fmt.Errorf("%s: document automation is not configured", actionType)
 	}
 	if task == nil {
-		return false, fmt.Errorf("%s: a task is required to resolve the document to send", actionType)
+		return false, nil, fmt.Errorf("%s: a task is required to resolve the document to send", actionType)
 	}
 	if cfg == nil || strings.TrimSpace(cfg.URL) == "" {
-		return false, fmt.Errorf("%s: missing url", actionType)
+		return false, nil, fmt.Errorf("%s: missing url", actionType)
 	}
 	source := cfg.Source
 	if source == "" {
@@ -2661,7 +2693,7 @@ func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uui
 
 	doc, err := c.docauto.TaskDocument(ctx, projectID, task.ID, cfg.DocumentID)
 	if err != nil {
-		return false, fmt.Errorf("%s: %w", actionType, err)
+		return false, nil, fmt.Errorf("%s: %w", actionType, err)
 	}
 
 	var (
@@ -2673,7 +2705,7 @@ func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uui
 	case automationdom.DocautoSendFilled:
 		fileName, fileType, data, err := c.docauto.DocumentOutputFile(ctx, projectID, doc.ID)
 		if err != nil {
-			return false, fmt.Errorf("%s: %w", actionType, err)
+			return false, nil, fmt.Errorf("%s: %w", actionType, err)
 		}
 		payload, contentType, partName = data, fileType, fileName
 	case automationdom.DocautoSendJSON:
@@ -2681,13 +2713,20 @@ func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uui
 		// parses ("accepted": bool, "problems": [...] out of the values the
 		// document already holds); without one, the document's own payload goes.
 		if strings.TrimSpace(cfg.Body) != "" {
-			payload = []byte(vartemplate.RenderEscaped(cfg.Body, vars, jsonStringEscape))
+			// Rendered here rather than by sendOutbound because the payload may
+			// still be wrapped in a multipart part below, and the wrapped bytes
+			// are what the request carries.
+			rendered, err := c.renderOutboundText(ctx, projectID, cfg.Body, vars, jsonStringEscape)
+			if err != nil {
+				return false, nil, fmt.Errorf("%s: body: %w", actionType, err)
+			}
+			payload = []byte(rendered)
 		} else if payload, err = json.Marshal(docautoSendPayloadFor(doc)); err != nil {
-			return false, fmt.Errorf("%s: encode document: %w", actionType, err)
+			return false, nil, fmt.Errorf("%s: encode document: %w", actionType, err)
 		}
 		contentType, partName = "application/json", "document.json"
 	default:
-		return false, fmt.Errorf("%s: unknown source %q", actionType, source)
+		return false, nil, fmt.Errorf("%s: unknown source %q", actionType, source)
 	}
 	if cfg.FileName != "" {
 		partName = cfg.FileName
@@ -2699,13 +2738,13 @@ func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uui
 		mw := multipart.NewWriter(&buf)
 		part, err := mw.CreateFormFile(cfg.FieldName, partName)
 		if err != nil {
-			return false, fmt.Errorf("%s: build multipart body: %w", actionType, err)
+			return false, nil, fmt.Errorf("%s: build multipart body: %w", actionType, err)
 		}
 		if _, err := part.Write(payload); err != nil {
-			return false, fmt.Errorf("%s: build multipart body: %w", actionType, err)
+			return false, nil, fmt.Errorf("%s: build multipart body: %w", actionType, err)
 		}
 		if err := mw.Close(); err != nil {
-			return false, fmt.Errorf("%s: build multipart body: %w", actionType, err)
+			return false, nil, fmt.Errorf("%s: build multipart body: %w", actionType, err)
 		}
 		data, contentType = buf.Bytes(), mw.FormDataContentType()
 	}
@@ -2717,37 +2756,52 @@ func (c *AutomationConsumer) applyDocautoSend(ctx context.Context, projectID uui
 			method = http.MethodPut
 		}
 	}
-	reqURL := vartemplate.RenderEscaped(cfg.URL, vars, url.QueryEscape)
-	req, err := http.NewRequestWithContext(ctx, method, reqURL, bytes.NewReader(data))
-	if err != nil {
-		return false, fmt.Errorf("%s: build request: %w", actionType, err)
-	}
-	req.Header.Set("Content-Type", contentType)
-	for k, v := range cfg.Headers {
-		req.Header.Set(k, vartemplate.RenderEscaped(v, vars, vartemplate.StripNewlines))
-	}
 
-	resp, err := c.httpClient.Do(req)
+	res, err := c.sendOutbound(ctx, outboundCall{
+		Kind:         automationdom.APICallKindDocautoSend,
+		Label:        string(actionType),
+		ProjectID:    projectID,
+		AutomationID: node.AutomationID,
+		NodeID:       node.ID,
+		RunID:        runID,
+		Policy:       cfg.OutboundPolicy,
+		Method:       method,
+		URL:          cfg.URL,
+		Headers:      cfg.Headers,
+		RawBody:      data,
+		ContentType:  contentType,
+		Vars:         vars,
+	})
 	if err != nil {
-		return false, fmt.Errorf("%s: request failed: %w", actionType, err)
+		return false, nil, err
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxCallAPIResponseBody+1))
-	respBody := string(raw)
-	if len(raw) > maxCallAPIResponseBody {
-		respBody = respBody[:maxCallAPIResponseBody] + "…(truncated)"
+	out := map[string]any{
+		"docauto_send_source":      source,
+		"docauto_send_document_id": doc.ID.String(),
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return false, fmt.Errorf("%s: unexpected status %d: %s", actionType, resp.StatusCode, respBody)
+	if res.CallID != nil {
+		out["api_call_id"] = *res.CallID
 	}
+	if res.Suppressed {
+		// The document is already with the receiving system for this business
+		// key: report the step as skipped, do not claim a second delivery.
+		out["api_call"] = "duplicate"
+		out["reason"] = res.Reason
+		detail, _ := json.Marshal(out)
+		return false, detail, nil
+	}
+	out["docauto_send_status_code"] = res.StatusCode
+	if cfg.SaveResponse {
+		out["response_saved"] = true
+	}
+	detail, _ := json.Marshal(out)
 
 	c.recordAppliedActivity(ctx, projectID, task.ID, automationName, map[string]any{
 		"docauto_send_source":      source,
 		"docauto_send_document_id": doc.ID.String(),
-		"docauto_send_status_code": resp.StatusCode,
+		"docauto_send_status_code": res.StatusCode,
 	})
-	return true, nil
+	return true, detail, nil
 }
 
 // applyDriveFolder runs the "Файлы из папки" block: the drive service walks
@@ -2951,55 +3005,59 @@ func createdUserSetKeys(fu *automationdom.TaskFieldUpdate) []string {
 	return keys
 }
 
-// maxCallAPIResponseBody caps how much of an outbound call_api response body
-// gets stored in the run step's output_snapshot — independent of (smaller
-// than) the hard cap the http.Client's body read itself applies, so a
-// malicious/misbehaving external API can't bloat run history.
+// maxCallAPIResponseBody caps how much of an outbound call's answer is kept —
+// in the ledger row, never in the run step. It is smaller than any cap the
+// http.Client's body read itself applies, so a misbehaving external API cannot
+// bloat the journal.
 const maxCallAPIResponseBody = 4096
 
-// applyCallAPI makes the outbound HTTP request configured on a call_api
-// action node. Unlike every other action, it has no task-state equivalent
-// to check before running, so it always executes when the walk reaches it.
-// A non-2xx response is treated as a Go error (walk-stopping, same as any
-// other action's failure), not a "skipped" no-op.
-func (c *AutomationConsumer) applyCallAPI(ctx context.Context, cfg automationdom.ActionConfig, vars map[string]string) (bool, json.RawMessage, error) {
-	// URL-escape substituted values (not the static template text around
-	// them) so an interpolated task title or sprint name containing '&',
-	// '#', spaces, etc. can't alter the URL's structure — e.g. add query
-	// parameters the template didn't intend. Body is left as plain Render:
-	// it's the request payload, not something that affects request
-	// routing/headers, so raw substitution there isn't a protocol-level risk.
-	reqURL := vartemplate.RenderEscaped(cfg.URL, vars, url.QueryEscape)
-	body := vartemplate.Render(cfg.Body, vars)
-	var bodyReader io.Reader
-	if body != "" {
-		bodyReader = strings.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, strings.ToUpper(cfg.Method), reqURL, bodyReader)
+// applyCallAPI makes the outbound HTTP request configured on a call_api action
+// node. Unlike every other action, it has no task-state equivalent to check
+// before running, so the ledger (see outbound.go) is what stands between a
+// replayed trigger message and a second payment request.
+//
+// A non-2xx response fails the step, as it always did — but the answer itself no
+// longer travels with the error or into the step's output_snapshot. Anyone with
+// workflows:read can see run history, and an external API's body is not that
+// audience's; the record keeps it behind the connector permission.
+func (c *AutomationConsumer) applyCallAPI(ctx context.Context, projectID uuid.UUID, node *automationdom.Node, runID uuid.UUID, cfg automationdom.ActionConfig, vars map[string]string) (bool, json.RawMessage, error) {
+	body := cfg.Body
+	res, err := c.sendOutbound(ctx, outboundCall{
+		Kind:         automationdom.APICallKindCallAPI,
+		Label:        "call_api",
+		ProjectID:    projectID,
+		AutomationID: node.AutomationID,
+		NodeID:       node.ID,
+		RunID:        runID,
+		Policy:       cfg.OutboundPolicy,
+		Method:       strings.ToUpper(cfg.Method),
+		URL:          cfg.URL,
+		Headers:      cfg.Headers,
+		Body:         &body,
+		Vars:         vars,
+	})
 	if err != nil {
-		return false, nil, fmt.Errorf("call_api: build request: %w", err)
+		return false, nil, err
 	}
-	for k, v := range cfg.Headers {
-		req.Header.Set(k, vartemplate.RenderEscaped(v, vars, vartemplate.StripNewlines))
+	if res.Suppressed {
+		// applied=false records the step as skipped, and walkAction walks the
+		// node's outgoing edges anyway: a call the ledger already saw is not a
+		// failure, it is this run arriving late at work already done.
+		detail, _ := json.Marshal(map[string]any{
+			"api_call":    "duplicate",
+			"api_call_id": res.CallID,
+			"reason":      res.Reason,
+		})
+		return false, detail, nil
 	}
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return false, nil, fmt.Errorf("call_api: request failed: %w", err)
+	out := map[string]any{"status_code": res.StatusCode}
+	if res.CallID != nil {
+		out["api_call_id"] = *res.CallID
 	}
-	defer func() { _ = resp.Body.Close() }()
-
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxCallAPIResponseBody+1))
-	respBody := string(raw)
-	if len(raw) > maxCallAPIResponseBody {
-		respBody = respBody[:maxCallAPIResponseBody] + "…(truncated)"
+	if cfg.SaveResponse {
+		out["response_saved"] = true
 	}
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return false, nil, fmt.Errorf("call_api: unexpected status %d: %s", resp.StatusCode, respBody)
-	}
-
-	detail, _ := json.Marshal(map[string]any{"status_code": resp.StatusCode, "response_body": respBody})
+	detail, _ := json.Marshal(out)
 	return true, detail, nil
 }
 

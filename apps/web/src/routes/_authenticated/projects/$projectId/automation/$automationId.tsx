@@ -5,9 +5,18 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowLeft, History, Pencil, Save, Workflow, X } from "lucide-react";
+import {
+	ArrowLeft,
+	History,
+	Pencil,
+	Save,
+	Send,
+	Workflow,
+	X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AutomationApiCallsPanel } from "@/components/projects/automation/automation-api-calls-panel";
 import { AutomationCanvas } from "@/components/projects/automation/automation-canvas";
 import { AutomationNodeConfigPanel } from "@/components/projects/automation/automation-node-config-panel";
 import { AutomationNodePalette } from "@/components/projects/automation/automation-node-palette";
@@ -95,6 +104,9 @@ function AutomationBuilderPage() {
 	const qc = useQueryClient();
 	const { hasProjectPermission } = useProjectPermissions(projectId);
 	const canManage = hasProjectPermission("workflows:write");
+	// The journal lists a call's outcome under workflows:read, but the callee's
+	// answer is the credential's data, so it stays behind the connector read.
+	const canReadCallBodies = hasProjectPermission("connections:read");
 
 	const { data: graph } = useQuery(
 		automationQueryOptions(projectId, automationId),
@@ -138,7 +150,7 @@ function AutomationBuilderPage() {
 		pluginNodeTypesQueryOptions(projectId),
 	);
 
-	const [tab, setTab] = useState<"graph" | "runs">("graph");
+	const [tab, setTab] = useState<"graph" | "runs" | "calls">("graph");
 	const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 	const [renaming, setRenaming] = useState(false);
 	const [nameDraft, setNameDraft] = useState("");
@@ -711,10 +723,10 @@ function AutomationBuilderPage() {
 
 			<Tabs
 				value={tab}
-				onValueChange={(v) => setTab(v as "graph" | "runs")}
+				onValueChange={(v) => setTab(v as "graph" | "runs" | "calls")}
 				className="min-h-0 flex-1 gap-0"
 			>
-				{/* View tabs (Graph / Run History) + view-specific actions */}
+				{/* View tabs (Graph / Run History / Outbound calls) + view-specific actions */}
 				<div className="border-b border-border/50 px-4 shrink-0">
 					<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
 						<TabsList variant="line" className="h-10">
@@ -725,6 +737,10 @@ function AutomationBuilderPage() {
 							<TabsTrigger value="runs" className="flex-none px-3">
 								<History />
 								{t("automation.builder.tabRuns")}
+							</TabsTrigger>
+							<TabsTrigger value="calls" className="flex-none px-3">
+								<Send />
+								{t("automation.builder.tabCalls")}
 							</TabsTrigger>
 						</TabsList>
 
@@ -819,6 +835,15 @@ function AutomationBuilderPage() {
 							onLoadMore: () => void fetchMoreRuns(),
 						}}
 						nodeLabel={nodeLabel}
+					/>
+				</TabsContent>
+				<TabsContent value="calls" className="flex min-h-0 flex-1 flex-col">
+					<AutomationApiCallsPanel
+						projectId={projectId}
+						automationId={automationId}
+						nodeLabel={nodeLabel}
+						canReset={canManage}
+						canReadBody={canReadCallBodies}
 					/>
 				</TabsContent>
 			</Tabs>

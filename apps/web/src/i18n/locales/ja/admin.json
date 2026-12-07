@@ -963,6 +963,40 @@
 				"createAndSignIn": "作成してサインイン"
 			}
 		},
+		"secrets": {
+			"title": "HTTP シークレット",
+			"description": "自動化ブロックが、読める人全員に表示されるワークフロー内に認証情報を保存する代わりに参照する、名前付きの値です。",
+			"newSecret": "新しいシークレット",
+			"emptyTitle": "シークレットはまだありません",
+			"emptyDescription": "API キーやトークンをここに保存し、API 呼び出しやドキュメント送信のブロックで secret:<id> として参照してください。",
+			"loading": "シークレットを読み込み中…",
+			"loadFailed": "シークレットを読み込めませんでした。もう一度お試しください。",
+			"updated": "更新: {{date}}",
+			"copyReference": "参照をコピー",
+			"copied": "コピーしました",
+			"deleteTitle": "シークレットを削除",
+			"deleteDescription": "「{{name}}」を削除しますか?これを参照しているブロックは次の実行で失敗します。",
+			"deleteError": "シークレットを削除できませんでした。",
+			"usageNote": "保存された値は置き換えできますが、読み返すことはできません。名前の変更だけなら値の入力を求められません。",
+			"form": {
+				"editTitle": "シークレットを編集",
+				"createTitle": "新しいシークレット",
+				"create": "シークレットを作成",
+				"description": "名前は自動化の作成者が一覧から選ぶラベルで、値はそのまま送信され、二度と表示されません。",
+				"nameLabel": "名前",
+				"namePlaceholder": "EDI、請求 API…",
+				"valueLabel": "値",
+				"valuePlaceholderNew": "トークンを貼り付け",
+				"valuePlaceholderEdit": "空欄のままなら保存済みの値を維持します",
+				"valueHintNew": "暗号化して保存します。読み返すことはできません。",
+				"valueHintEdit": "既存の値を置き換えるときだけ入力してください。",
+				"nameTaken": "同じ名前のシークレットが既にあります。",
+				"valueUnreadable": "保存済みの値は現在の鍵で復号できません。もう一度入力してください。",
+				"notFound": "このシークレットは存在しません。",
+				"invalid": "名前または値が長さの上限を超えています。",
+				"generic": "シークレットを保存できませんでした。"
+			}
+		},
 		"cost": {
 			"title": "コストの表示",
 			"description": "メンバーに表示する単一の通貨と、プロバイダーのドル金額をそれへ変換する数値を選択します。メンバーは結果だけを見られ、生の金額は管理者だけに残ります。",

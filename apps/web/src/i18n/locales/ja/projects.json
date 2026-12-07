@@ -3108,6 +3108,7 @@
 			"expandSidebar": "パネルを展開する",
 			"tabGraph": "グラフ",
 			"tabRuns": "実行履歴",
+			"tabCalls": "送信履歴",
 			"tabDependencyMap": "依存関係マップ"
 		},
 		"palette": {
@@ -3310,6 +3311,18 @@
 				"headerValuePlaceholder": "値",
 				"addHeader": "ヘッダーを追加",
 				"bodyLabel": "本文",
+				"secretMenuTitle": "シークレット",
+				"noSecrets": "保存済みのシークレットはありません",
+				"newSecret": "新しいシークレット…",
+				"idempotencyKeyLabel": "べき等性キー",
+				"idempotencyKeyHint": "同じ案件を何で識別するか: {{task.id}} やカスタムフィールド。空の実行 ID が使われ、同じ実行の再巡回は抑止されますが、トリガーの再送ではもう一度送信されます。",
+				"idempotencyKeyTooLong": "キーは {{max}} 文字未満にしてください。",
+				"saveResponseLabel": "応答ボディを保存",
+				"saveResponseHint": "相手方の応答を 1 日間保持し、接続子の権限でのみ読めます。応答には個人データが含まれることが多くあります。",
+				"credentialInConfig": "「{{name}}」に認証情報がそのまま入っているため、ワークフローの有効化は拒否されます。読める人全員にトークンが見えてしまいます。",
+				"migrateToSecret": "シークレットへ移動",
+				"secretPointsAt": "「{{name}}」を参照しています",
+				"secretUnresolved": "利用できなくなったシークレット",
 				"waitMinutesLabel": "待機時間(分)",
 				"waitMinutesHint": "次のノードに進む前にここで待機する時間です。",
 				"updateSprintHint": "以下で入力したフィールドのみが変更されます。スプリントの他の項目はそのまま維持されます。",
@@ -3601,6 +3614,35 @@
 			},
 			"startedAt": "{{time}}に開始",
 			"viewSteps": "ステップを表示"
+		},
+		"calls": {
+			"loading": "履歴を読み込み中…",
+			"loadFailed": "呼び出し履歴を読み込めませんでした。",
+			"empty": "このワークフローはまだ送信を行っていません。",
+			"filterStatus": "状態",
+			"filterKind": "ブロック",
+			"filterAll": "すべて",
+			"status": {
+				"pending": "待機中",
+				"sent": "送信済み",
+				"failed": "失敗",
+				"unknown": "不明"
+			},
+			"kind": {
+				"call_api": "API 呼び出し",
+				"docauto_send": "ドキュメント送信"
+			},
+			"attempts": "試行: {{count}}",
+			"duplicates": "抑制: {{count}}",
+			"keyLabel": "キー",
+			"showBody": "応答を表示",
+			"hideBody": "応答を隠す",
+			"bodyEmpty": "保存されたコピーは既に削除されています。",
+			"bodyFailed": "応答を読み込めませんでした。",
+			"reset": "再送信を許可する",
+			"resetReasonPlaceholder": "確認した内容（任意）",
+			"resetConfirm": "解除",
+			"resetFailed": "呼び出しを解除できませんでした。"
 		},
 		"dependencyMap": {
 			"title": "依存関係マップ",

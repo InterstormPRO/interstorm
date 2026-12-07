@@ -963,6 +963,40 @@
 				"createAndSignIn": "Crear e iniciar sesión"
 			}
 		},
+		"secrets": {
+			"title": "Secretos HTTP",
+			"description": "Valores con nombre a los que un bloque de automatización hace referencia en lugar de guardar la credencial en el flujo, donde la vería cualquiera que pueda leerlo.",
+			"newSecret": "Nuevo secreto",
+			"emptyTitle": "Aún no hay secretos",
+			"emptyDescription": "Guarde aquí una clave de API o un token y refiérase a él desde un bloque de llamada a la API o de envío de documento como secret:<id>.",
+			"loading": "Cargando secretos…",
+			"loadFailed": "No se pudieron cargar los secretos. Inténtelo de nuevo.",
+			"updated": "Actualizado el {{date}}",
+			"copyReference": "Copiar referencia",
+			"copied": "Copiado",
+			"deleteTitle": "Eliminar secreto",
+			"deleteDescription": "¿Eliminar «{{name}}»? Todo bloque que lo referencie fallará en su próxima ejecución.",
+			"deleteError": "No se pudo eliminar el secreto.",
+			"usageNote": "Un valor guardado se puede reemplazar, pero nunca volver a leer. Renombrar un secreto no lo pide de nuevo.",
+			"form": {
+				"editTitle": "Editar secreto",
+				"createTitle": "Nuevo secreto",
+				"create": "Crear secreto",
+				"description": "El nombre es lo que elige quien configura la automatización; el valor se envía tal cual y no vuelve a mostrarse.",
+				"nameLabel": "Nombre",
+				"namePlaceholder": "EDI, API de facturación…",
+				"valueLabel": "Valor",
+				"valuePlaceholderNew": "Pega el token",
+				"valuePlaceholderEdit": "Déjalo vacío para conservar el valor guardado",
+				"valueHintNew": "Se guarda cifrado. Nadie puede volver a leerlo.",
+				"valueHintEdit": "Escribe un valor nuevo solo para reemplazar el guardado.",
+				"nameTaken": "Ya existe un secreto con este nombre.",
+				"valueUnreadable": "El valor guardado no se descifra con la clave actual; escríbelo de nuevo.",
+				"notFound": "Este secreto ya no existe.",
+				"invalid": "El nombre o el valor no respeta su límite.",
+				"generic": "No se pudo guardar el secreto."
+			}
+		},
 		"cost": {
 			"title": "Visualización de costes",
 			"description": "Elige la única moneda que ven los miembros y las cifras que convierten el importe en dólares del proveedor. Los miembros solo ven el resultado; el importe bruto queda para ti.",

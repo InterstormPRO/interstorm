@@ -1773,7 +1773,29 @@ func TestHandlePluginTriggerEvent_MissingProjectIDSkipsWithoutRunning(t *testing
 
 // --- call_api action ---------------------------------------------------------
 
-func TestApplyCallAPI_SuccessRecordsStatusAndBody(t *testing.T) {
+// callAPIFixture is the identity a call_api node needs on its way into the
+// governed send path: the project scopes secret resolution, and the node/
+// automation pair keys the ledger row. Tests that don't wire a ledger never see
+// those ids again, so fresh ones are enough.
+type callAPIFixture struct {
+	projectID uuid.UUID
+	node      *automationdom.Node
+	runID     uuid.UUID
+}
+
+func newCallAPIFixture() callAPIFixture {
+	return callAPIFixture{
+		projectID: uuid.New(),
+		node:      &automationdom.Node{ID: uuid.New(), AutomationID: uuid.New()},
+		runID:     uuid.New(),
+	}
+}
+
+func (f callAPIFixture) apply(c *AutomationConsumer, cfg automationdom.ActionConfig, vars map[string]string) (bool, json.RawMessage, error) {
+	return c.applyCallAPI(context.Background(), f.projectID, f.node, f.runID, cfg, vars)
+}
+
+func TestApplyCallAPI_SuccessRecordsStatusWithoutBody(t *testing.T) {
 	var gotMethod, gotBody string
 	var gotHeader string
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1795,7 +1817,7 @@ func TestApplyCallAPI_SuccessRecordsStatusAndBody(t *testing.T) {
 		Headers: map[string]string{"X-Custom": "hello"},
 		Body:    `{"hi":"there"}`,
 	}
-	applied, detail, err := c.applyCallAPI(context.Background(), cfg, nil)
+	applied, detail, err := newCallAPIFixture().apply(c, cfg, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -1818,8 +1840,11 @@ func TestApplyCallAPI_SuccessRecordsStatusAndBody(t *testing.T) {
 	if result["status_code"] != float64(http.StatusCreated) {
 		t.Fatalf("expected status_code=201 in detail, got %v", result["status_code"])
 	}
-	if result["response_body"] != `{"ok":true}` {
-		t.Fatalf("expected response_body in detail, got %v", result["response_body"])
+	// The callee's answer belongs to the journal row, not to the step: run
+	// history is readable with workflows:read, and an external API's body may
+	// carry anything the callee knows about a person.
+	if _, leaked := result["response_body"]; leaked {
+		t.Fatalf("expected no response_body in the step detail, got %v", result["response_body"])
 	}
 }
 
@@ -1832,7 +1857,7 @@ func TestApplyCallAPI_NonSuccessStatusIsAnError(t *testing.T) {
 
 	c := newTestConsumer(&fakeTaskUpdater{})
 	c.httpClient = http.DefaultClient
-	applied, _, err := c.applyCallAPI(context.Background(), automationdom.ActionConfig{Method: "GET", URL: server.URL}, nil)
+	applied, _, err := newCallAPIFixture().apply(c, automationdom.ActionConfig{Method: "GET", URL: server.URL}, nil)
 	if err == nil {
 		t.Fatal("expected a non-2xx response to be treated as an error")
 	}
@@ -1841,6 +1866,11 @@ func TestApplyCallAPI_NonSuccessStatusIsAnError(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "500") {
 		t.Fatalf("expected error to mention the status code, got %v", err)
+	}
+	// The step error is what anyone with workflows:read sees. The callee's own
+	// text stays on the journal row, behind the connector permission.
+	if strings.Contains(err.Error(), "boom") {
+		t.Fatalf("expected the callee's body out of the step error, got %v", err)
 	}
 }
 
@@ -1851,13 +1881,17 @@ func TestApplyCallAPI_NetworkErrorIsAnError(t *testing.T) {
 
 	c := newTestConsumer(&fakeTaskUpdater{})
 	c.httpClient = http.DefaultClient
-	_, _, err := c.applyCallAPI(context.Background(), automationdom.ActionConfig{Method: "GET", URL: closedURL}, nil)
+	_, _, err := newCallAPIFixture().apply(c, automationdom.ActionConfig{Method: "GET", URL: closedURL}, nil)
 	if err == nil {
 		t.Fatal("expected an error for a request that fails at the network level")
 	}
 }
 
-func TestApplyCallAPI_TruncatesLongResponseBody(t *testing.T) {
+// TestApplyCallAPI_LongBodyStaysOutOfRunHistory is the run-step half of the
+// truncation rule: however large the callee's answer, the step carries none of
+// it. Where the bounded copy does go — the ledger row, and only when the node
+// opted in — is outbound_test.go's TestSendOutbound_SaveResponseTruncatesBody.
+func TestApplyCallAPI_LongBodyStaysOutOfRunHistory(t *testing.T) {
 	longBody := strings.Repeat("a", maxCallAPIResponseBody+500)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(longBody))
@@ -1866,18 +1900,15 @@ func TestApplyCallAPI_TruncatesLongResponseBody(t *testing.T) {
 
 	c := newTestConsumer(&fakeTaskUpdater{})
 	c.httpClient = http.DefaultClient
-	_, detail, err := c.applyCallAPI(context.Background(), automationdom.ActionConfig{Method: "GET", URL: server.URL}, nil)
+	_, detail, err := newCallAPIFixture().apply(c, automationdom.ActionConfig{Method: "GET", URL: server.URL}, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	var result map[string]any
 	_ = json.Unmarshal(detail, &result)
 	body, _ := result["response_body"].(string)
-	if !strings.HasSuffix(body, "(truncated)") {
-		t.Fatalf("expected a truncated response body, got a body of length %d", len(body))
-	}
-	if len(body) >= len(longBody) {
-		t.Fatalf("expected the stored body to be shorter than the original %d bytes, got %d", len(longBody), len(body))
+	if len(body) != 0 {
+		t.Fatalf("expected no response body in the step detail, got %d bytes", len(body))
 	}
 }
 
@@ -1954,7 +1985,7 @@ func TestApplyCallAPI_DefaultClientRejectsPrivateTarget(t *testing.T) {
 	defer server.Close()
 
 	c := NewAutomationConsumer(nil, nil, nil, &fakeTaskUpdater{}, nil, nil, discardLogger())
-	_, _, err := c.applyCallAPI(context.Background(), automationdom.ActionConfig{Method: "GET", URL: server.URL}, nil)
+	_, _, err := newCallAPIFixture().apply(c, automationdom.ActionConfig{Method: "GET", URL: server.URL}, nil)
 	if err == nil {
 		t.Fatal("expected the default SSRF-safe client to reject a request to a private/loopback address")
 	}
@@ -2573,7 +2604,7 @@ func TestApplyCallAPI_RendersURLBodyAndHeaders(t *testing.T) {
 		Body:    `{"title":"{{task.title}}"}`,
 		Headers: map[string]string{"X-Task-Id": "{{task.id}}"},
 	}
-	applied, _, err := c.applyCallAPI(context.Background(), cfg, vars)
+	applied, _, err := newCallAPIFixture().apply(c, cfg, vars)
 	if err != nil || !applied {
 		t.Fatalf("expected applied=true, got %v, %v", applied, err)
 	}

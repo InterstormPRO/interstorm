@@ -281,6 +281,26 @@ export const ApiErrorCode = {
 	DriveOAuthNotConfigured: "DRIVE_OAUTH_NOT_CONFIGURED",
 	DriveOAuthStateInvalid: "DRIVE_OAUTH_STATE_INVALID",
 	DriveNodePaused: "DRIVE_NODE_PAUSED",
+	// Sent by the HTTP secrets store (migration 000121): a missing secret, a
+	// duplicate name in the same scope, settings the domain refuses (an empty
+	// name, a name or value past its limit), or a stored value that cannot be
+	// decrypted with the current key — the value has to be typed again (see
+	// admin settings' Connections section and the automation builder's secret
+	// picker).
+	HTTPSecretNotFound: "HTTP_SECRET_NOT_FOUND",
+	HTTPSecretNameTaken: "HTTP_SECRET_NAME_TAKEN",
+	HTTPSecretInvalid: "HTTP_SECRET_INVALID",
+	HTTPSecretValueUnreadable: "HTTP_SECRET_VALUE_UNREADABLE",
+	// Sent when activating an outbound node whose config still holds a literal
+	// credential instead of a `secret:<uuid>` reference. The workflow is readable
+	// by everyone in the project, so the token has to move into the secrets store
+	// first — see the automation builder's "перенести в секрет" action.
+	AutomationCredentialInConfig: "AUTOMATION_CREDENTIAL_IN_CONFIG",
+	// Sent by the outbound-call journal: a row that does not exist in this
+	// project (or belongs to another automation), or a reset refused because the
+	// call was already sent — resetting it would let the next run send twice.
+	APICallNotFound: "AUTOMATION_API_CALL_NOT_FOUND",
+	APICallResetRefused: "AUTOMATION_API_CALL_RESET_REFUSED",
 	// Sent from AddEnvVar when the key is already set on this agent, or
 	// collides with a name reserved for the sandbox itself — see
 	// agent-detail.tsx's AddEnvVarDialog.

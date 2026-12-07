@@ -12,19 +12,23 @@ import {
 	Copy,
 	ExternalLink,
 	FolderOpen,
+	KeyRound,
 	Plus,
 	Search,
+	ShieldAlert,
 	Trash2,
 	X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { HttpSecretDialog } from "@/components/admin/settings/HttpSecretDialog";
 import { sandboxUnavailableHintKey } from "@/components/projects/agents/code-interpreter";
 import {
 	getImportanceBucket,
 	IMPORTANCE_BUCKET_VALUES,
 	PRIORITY_LEVELS,
 } from "@/components/projects/interactions/priority";
+import { InlineNotice } from "@/components/shared/inline-notice";
 import { MemberSelect } from "@/components/shared/member-select";
 import { SprintSelect } from "@/components/shared/sprint-select";
 import { Badge } from "@/components/ui/badge";
@@ -80,6 +84,8 @@ import {
 	DYNAMIC_FIELD_SOURCES,
 	type DynamicValue,
 	generateWebhookToken,
+	IDEMPOTENCY_KEY_MAX,
+	isLiteralCredentialHeader,
 	JEV_ANSWER_TYPES,
 	JEV_CONDITION_NODE_TYPE,
 	type JevAnswerType,
@@ -113,6 +119,11 @@ import {
 	driveConnectionsQueryOptions,
 } from "@/lib/drive-api";
 import {
+	type HttpSecret,
+	httpSecretsQueryOptions,
+	isSecretRef,
+} from "@/lib/http-secrets-api";
+import {
 	type Task,
 	taskQueryOptions,
 	tasksPickerInfiniteQueryOptions,
@@ -130,6 +141,7 @@ import {
 	validateSchedule,
 } from "@/lib/schedule-next";
 import { createLoadMoreScrollHandler } from "@/lib/scroll-pagination";
+import { cn } from "@/lib/utils";
 import { ScheduleBuilder } from "./automation-schedule-editor";
 
 interface AutomationNodeConfigPanelProps {
@@ -2826,6 +2838,421 @@ function optionsToRows(
 	}));
 }
 
+// ── Outbound secret references ───────────────────────────────────────────────
+//
+// A credential never belongs in a node config: the builder round-trips the whole
+// config to everyone with workflows:read, so an Authorization header written here
+// is published to the project. What is stored instead is a reference —
+// "secret:" plus a row from the secrets table — and the worker swaps in the
+// plaintext inside its own process, immediately before the request.
+
+/** Splices `insert` over the caret's selection in a still-mounted field.
+ * `selectionStart` survives a blur, which matters because opening the menu moves
+ * focus away from the input before the pick lands. */
+function insertAtCaret(
+	el: HTMLInputElement | HTMLTextAreaElement | null,
+	current: string,
+	insert: string,
+	apply: (next: string) => void,
+): void {
+	const start = el?.selectionStart ?? current.length;
+	const end = el?.selectionEnd ?? start;
+	apply(current.slice(0, start) + insert + current.slice(end));
+	// Leave the caret after the reference so a second pick doesn't nest.
+	requestAnimationFrame(() => {
+		el?.setSelectionRange(start + insert.length, start + insert.length);
+	});
+}
+
+interface SecretRefMenuProps {
+	secrets: HttpSecret[];
+	projectId: string;
+	disabled?: boolean;
+	/** A label to pre-fill the create form with — the header name it goes under. */
+	suggestedName?: string;
+	/** Hands the chosen reference back to whichever field opened the menu. */
+	onPick: (secret: HttpSecret) => void;
+}
+
+/**
+ * The "секрет" control beside a url, header value or body: pick a stored secret
+ * to insert its reference, or store a new one without leaving the node.
+ *
+ * An empty list is still worth rendering — the block's author is the person who
+ * knows which value belongs in the vault, and the create path is the whole point.
+ */
+function SecretRefMenu({
+	secrets,
+	projectId,
+	disabled,
+	suggestedName,
+	onPick,
+}: SecretRefMenuProps) {
+	const { t } = useTranslation("projects");
+	const [createOpen, setCreateOpen] = useState(false);
+
+	return (
+		<>
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					disabled={disabled}
+					title={t("automation.nodeConfig.action.secretMenuTitle")}
+					className="flex h-7 shrink-0 items-center gap-1 rounded-lg border border-input bg-transparent px-2 text-xs outline-none transition-colors hover:bg-accent focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30"
+				>
+					<KeyRound className="size-3.5" />
+					{t("automation.nodeConfig.action.secretMenuTitle")}
+				</DropdownMenuTrigger>
+				<DropdownMenuContent
+					align="end"
+					className="max-h-64 w-56 overflow-y-auto"
+				>
+					{secrets.length === 0 ? (
+						<DropdownMenuItem disabled>
+							{t("automation.nodeConfig.action.noSecrets")}
+						</DropdownMenuItem>
+					) : (
+						secrets.map((secret) => (
+							<DropdownMenuItem
+								key={secret.id}
+								onClick={() => onPick(secret)}
+								className="flex flex-col items-start gap-0.5"
+							>
+								<span className="truncate text-xs">{secret.name}</span>
+								<span className="truncate font-mono text-[10px] text-muted-foreground">
+									{secret.reference}
+								</span>
+							</DropdownMenuItem>
+						))
+					)}
+					<DropdownMenuSeparator />
+					<DropdownMenuItem
+						onClick={() => setCreateOpen(true)}
+						className="text-xs"
+					>
+						{t("automation.nodeConfig.action.newSecret")}
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+
+			<HttpSecretDialog
+				open={createOpen}
+				projectId={projectId}
+				suggestedName={suggestedName}
+				onStored={onPick}
+				onOpenChange={setCreateOpen}
+			/>
+		</>
+	);
+}
+
+/**
+ * A field whose value may carry a secret reference — the url or the body — with
+ * the menu beside it. The reference is spliced in at the caret, so writing
+ * `?token=…` or `{"token":"…"}` means typing around the placeholder rather than
+ * retyping the field after picking it.
+ */
+function SecretField({
+	label,
+	value,
+	onChange,
+	secrets,
+	projectId,
+	disabled,
+	multiline,
+	placeholder,
+	textareaClassName,
+}: {
+	label: string;
+	value: string;
+	onChange: (next: string) => void;
+	secrets: HttpSecret[];
+	projectId: string;
+	disabled: boolean;
+	multiline?: boolean;
+	placeholder?: string;
+	textareaClassName?: string;
+}) {
+	const ref = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+	const fieldId = useId();
+	const pick = (secret: HttpSecret) =>
+		insertAtCaret(ref.current, value, secret.reference, onChange);
+
+	return (
+		<div className="space-y-1.5">
+			<Label htmlFor={fieldId}>{label}</Label>
+			<div className="flex items-start gap-1.5">
+				{multiline ? (
+					<Textarea
+						id={fieldId}
+						ref={ref}
+						value={value}
+						rows={4}
+						placeholder={placeholder}
+						disabled={disabled}
+						className={cn("font-mono text-xs", textareaClassName)}
+						onChange={(e) => onChange(e.target.value)}
+					/>
+				) : (
+					<Input
+						id={fieldId}
+						ref={ref}
+						value={value}
+						placeholder={placeholder}
+						disabled={disabled}
+						onChange={(e) => onChange(e.target.value)}
+					/>
+				)}
+				<SecretRefMenu
+					secrets={secrets}
+					projectId={projectId}
+					disabled={disabled}
+					onPick={pick}
+				/>
+			</div>
+		</div>
+	);
+}
+
+/**
+ * The header rows of an outbound block, each with its own secret menu.
+ *
+ * A row whose name is one the API treats as a credential and whose value is a
+ * literal gets the warning underneath it: activating the workflow would be
+ * refused, and the fix belongs here rather than in an error the author only sees
+ * on the activation click.
+ */
+function OutboundHeaderRows({
+	rows,
+	onChange,
+	secrets,
+	projectId,
+	disabled,
+}: {
+	rows: { key: string; value: string }[];
+	onChange: (next: { key: string; value: string }[]) => void;
+	secrets: HttpSecret[];
+	projectId: string;
+	disabled: boolean;
+}) {
+	const { t } = useTranslation("projects");
+	const valueRefs = useRef<Record<number, HTMLInputElement | null>>({});
+	const setRow = (
+		index: number,
+		patch: Partial<{ key: string; value: string }>,
+	) =>
+		onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+
+	return (
+		<div className="space-y-1.5">
+			<Label>{t("automation.nodeConfig.action.headersLabel")}</Label>
+			{rows.map((row, i) => (
+				<div
+					// biome-ignore lint/suspicious/noArrayIndexKey: header rows aren't stable input keys until saved
+					key={i}
+					className="flex flex-col gap-1"
+				>
+					<div className="flex items-center gap-1.5">
+						<Input
+							value={row.key}
+							onChange={(e) => setRow(i, { key: e.target.value })}
+							placeholder={t(
+								"automation.nodeConfig.action.headerKeyPlaceholder",
+							)}
+							disabled={disabled}
+							className="h-7 text-xs"
+						/>
+						<Input
+							ref={(el) => {
+								valueRefs.current[i] = el;
+							}}
+							value={row.value}
+							onChange={(e) => setRow(i, { value: e.target.value })}
+							placeholder={t(
+								"automation.nodeConfig.action.headerValuePlaceholder",
+							)}
+							disabled={disabled}
+							className="h-7 text-xs"
+						/>
+						<SecretRefMenu
+							secrets={secrets}
+							projectId={projectId}
+							disabled={disabled}
+							suggestedName={row.key.trim() || undefined}
+							onPick={(secret) =>
+								insertAtCaret(
+									valueRefs.current[i] ?? null,
+									row.value,
+									secret.reference,
+									(next) => setRow(i, { value: next }),
+								)
+							}
+						/>
+						{!disabled && (
+							<button
+								type="button"
+								onClick={() => onChange(rows.filter((_, idx) => idx !== i))}
+								className="shrink-0 text-muted-foreground hover:text-destructive"
+							>
+								<Trash2 className="size-3.5" />
+							</button>
+						)}
+					</div>
+					{isSecretRef(row.value) ? (
+						<p className="truncate text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.secretPointsAt", {
+								name:
+									secrets.find((s) => s.reference === row.value.trim())?.name ??
+									t("automation.nodeConfig.action.secretUnresolved"),
+							})}
+						</p>
+					) : null}
+					{isLiteralCredentialHeader(row.key, row.value) ? (
+						<LiteralCredentialNotice
+							projectId={projectId}
+							name={row.key.trim()}
+							onMigrated={(secret) => setRow(i, { value: secret.reference })}
+						/>
+					) : null}
+				</div>
+			))}
+			{!disabled && (
+				<Button
+					variant="outline"
+					size="sm"
+					className="w-full gap-1.5"
+					onClick={() => onChange([...rows, { key: "", value: "" }])}
+				>
+					<Plus className="size-3.5" />
+					{t("automation.nodeConfig.action.addHeader")}
+				</Button>
+			)}
+		</div>
+	);
+}
+
+/**
+ * The two repeat-protection settings every outbound block carries.
+ *
+ * `idempotency_key` declares what identifies the business case as a template.
+ * Left empty, the ledger keys the call on the run id — which still suppresses a
+ * re-walk of one run but lets a replayed trigger send again, so a block with a
+ * side effect outside Paca should name its own key.
+ */
+function OutboundPolicyFields({
+	idempotencyKey,
+	onIdempotencyKey,
+	saveResponse,
+	onSaveResponse,
+	canEdit,
+}: {
+	idempotencyKey: string;
+	onIdempotencyKey: (value: string) => void;
+	saveResponse: boolean;
+	onSaveResponse: (value: boolean) => void;
+	canEdit: boolean;
+}) {
+	const { t } = useTranslation("projects");
+	const keyId = useId();
+	const switchId = useId();
+	const over = idempotencyKey.trim().length > IDEMPOTENCY_KEY_MAX;
+
+	return (
+		<div className="space-y-2 rounded-lg border p-3">
+			<div className="space-y-1.5">
+				<Label htmlFor={keyId}>
+					{t("automation.nodeConfig.action.idempotencyKeyLabel")}
+				</Label>
+				<Input
+					id={keyId}
+					value={idempotencyKey}
+					onChange={(e) => onIdempotencyKey(e.target.value)}
+					disabled={!canEdit}
+					placeholder="{{task.custom_field.order_no}}"
+					className="h-7 font-mono text-xs"
+				/>
+				<p className="text-xs text-muted-foreground">
+					{over
+						? t("automation.nodeConfig.action.idempotencyKeyTooLong", {
+								max: IDEMPOTENCY_KEY_MAX,
+							})
+						: t("automation.nodeConfig.action.idempotencyKeyHint")}
+				</p>
+			</div>
+			<div className="flex items-start justify-between gap-3">
+				<div className="min-w-0">
+					<Label htmlFor={switchId}>
+						{t("automation.nodeConfig.action.saveResponseLabel")}
+					</Label>
+					<p className="mt-0.5 text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.saveResponseHint")}
+					</p>
+				</div>
+				<Switch
+					id={switchId}
+					checked={saveResponse}
+					onCheckedChange={onSaveResponse}
+					disabled={!canEdit}
+				/>
+			</div>
+		</div>
+	);
+}
+
+/**
+ * Shown while a header still holds a literal token. Activating the workflow
+ * would fail with AUTOMATION_CREDENTIAL_IN_CONFIG; this offers the way out in the
+ * place the mistake was made — store the value, put its reference back here.
+ * The row's own "секрет" menu covers picking a secret that is already stored.
+ */
+function LiteralCredentialNotice({
+	projectId,
+	name,
+	onMigrated,
+}: {
+	projectId: string;
+	name: string;
+	onMigrated: (secret: HttpSecret) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const [open, setOpen] = useState(false);
+
+	return (
+		<>
+			<InlineNotice tone="warning">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<span>
+						{t("automation.nodeConfig.action.credentialInConfig", { name })}
+					</span>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="h-6 gap-1 text-xs"
+						onClick={() => setOpen(true)}
+					>
+						<ShieldAlert className="size-3.5" />
+						{t("automation.nodeConfig.action.migrateToSecret")}
+					</Button>
+				</div>
+			</InlineNotice>
+
+			{/* The value is typed into the create form rather than prefilled: it
+			    is already on screen in the header row, and copying it into a
+			    second field only spreads the same exposure. */}
+			<HttpSecretDialog
+				open={open}
+				projectId={projectId}
+				suggestedName={name}
+				onStored={(secret) => {
+					onMigrated(secret);
+					setOpen(false);
+				}}
+				onOpenChange={setOpen}
+			/>
+		</>
+	);
+}
+
 // ── Action config form ───────────────────────────────────────────────────────
 
 function ActionConfigForm({
@@ -2865,6 +3292,15 @@ function ActionConfigForm({
 			: [],
 	);
 	const [body, setBody] = useState(config.body ?? "");
+	// call_api's ledger key and response-retention choice. docauto_send keeps its
+	// own pair below: the API embeds one OutboundPolicy per block, so a node is
+	// only ever one of the two types and the two never have to be kept in sync.
+	const [idempotencyKey, setIdempotencyKey] = useState(
+		config.idempotency_key ?? "",
+	);
+	const [saveResponse, setSaveResponse] = useState(
+		config.save_response ?? false,
+	);
 	const [waitMinutes, setWaitMinutes] = useState(
 		config.wait_minutes?.toString() ?? "",
 	);
@@ -2923,6 +3359,20 @@ function ActionConfigForm({
 	const [sendFileName, setSendFileName] = useState(
 		config.docauto_send?.file_name ?? "",
 	);
+	const [sendIdempotencyKey, setSendIdempotencyKey] = useState(
+		config.docauto_send?.idempotency_key ?? "",
+	);
+	const [sendSaveResponse, setSendSaveResponse] = useState(
+		config.docauto_send?.save_response ?? false,
+	);
+	// The secrets a reference may point at: this project's rows plus the
+	// workspace's, which every project is allowed to use. Loaded only for the two
+	// blocks that put a value on the wire.
+	const httpSecrets = useQuery({
+		...httpSecretsQueryOptions(projectId),
+		enabled: type === "call_api" || type === "docauto_send_document",
+	});
+	const secrets = httpSecrets.data ?? [];
 	const docautoForms = useQuery({
 		...docautoFormsQueryOptions(projectId),
 		enabled:
@@ -3762,100 +4212,41 @@ function ActionConfigForm({
 							</SelectContent>
 						</Select>
 					</div>
-					<div className="space-y-1.5">
-						<Label>{t("automation.nodeConfig.action.urlLabel")}</Label>
-						<Input
-							value={sendUrl}
-							onChange={(e) => setSendUrl(e.target.value)}
-							placeholder={t("automation.nodeConfig.action.urlPlaceholder")}
-							disabled={!canEdit}
-						/>
-					</div>
+					<SecretField
+						label={t("automation.nodeConfig.action.urlLabel")}
+						value={sendUrl}
+						onChange={setSendUrl}
+						secrets={secrets}
+						projectId={projectId}
+						disabled={!canEdit}
+						placeholder={t("automation.nodeConfig.action.urlPlaceholder")}
+					/>
 				</div>
 				<p className="text-xs text-muted-foreground">
 					{t("automation.nodeConfig.action.variablesHint")}
 				</p>
-				<div className="space-y-1.5">
-					<Label>{t("automation.nodeConfig.action.headersLabel")}</Label>
-					{sendHeaderRows.map((row, i) => (
-						<div
-							// biome-ignore lint/suspicious/noArrayIndexKey: header rows aren't stable input keys until saved
-							key={i}
-							className="flex items-center gap-1.5"
-						>
-							<Input
-								value={row.key}
-								onChange={(e) =>
-									setSendHeaderRows((prev) =>
-										prev.map((r, idx) =>
-											idx === i ? { ...r, key: e.target.value } : r,
-										),
-									)
-								}
-								placeholder={t(
-									"automation.nodeConfig.action.headerKeyPlaceholder",
-								)}
-								disabled={!canEdit}
-								className="h-7 text-xs"
-							/>
-							<Input
-								value={row.value}
-								onChange={(e) =>
-									setSendHeaderRows((prev) =>
-										prev.map((r, idx) =>
-											idx === i ? { ...r, value: e.target.value } : r,
-										),
-									)
-								}
-								placeholder={t(
-									"automation.nodeConfig.action.headerValuePlaceholder",
-								)}
-								disabled={!canEdit}
-								className="h-7 text-xs"
-							/>
-							{canEdit && (
-								<button
-									type="button"
-									onClick={() =>
-										setSendHeaderRows((prev) =>
-											prev.filter((_, idx) => idx !== i),
-										)
-									}
-									className="shrink-0 text-muted-foreground hover:text-destructive"
-								>
-									<Trash2 className="size-3.5" />
-								</button>
-							)}
-						</div>
-					))}
-					{canEdit && (
-						<Button
-							variant="outline"
-							size="sm"
-							className="w-full gap-1.5"
-							onClick={() =>
-								setSendHeaderRows((prev) => [...prev, { key: "", value: "" }])
-							}
-						>
-							<Plus className="size-3.5" />
-							{t("automation.nodeConfig.action.addHeader")}
-						</Button>
-					)}
-				</div>
+				<OutboundHeaderRows
+					rows={sendHeaderRows}
+					onChange={setSendHeaderRows}
+					secrets={secrets}
+					projectId={projectId}
+					disabled={!canEdit}
+				/>
 				{sendSource === "json" ? (
-					<div className="space-y-1.5">
-						<Label>{t("automation.nodeConfig.action.bodyLabel")}</Label>
-						<Textarea
+					<>
+						<SecretField
+							label={t("automation.nodeConfig.action.bodyLabel")}
 							value={sendBody}
-							onChange={(e) => setSendBody(e.target.value)}
-							rows={4}
-							className="font-mono text-xs"
+							onChange={setSendBody}
+							secrets={secrets}
+							projectId={projectId}
 							disabled={!canEdit}
+							multiline
 						/>
 						<p className="text-xs text-muted-foreground">
 							{t("automation.nodeConfig.action.docautoSendBodyHint")}
 						</p>
-					</div>
+					</>
 				) : null}
 				<div className="grid grid-cols-2 gap-1.5">
 					<div className="space-y-1.5">
@@ -3885,6 +4276,13 @@ function ActionConfigForm({
 				<p className="text-xs text-muted-foreground">
 					{t("automation.nodeConfig.action.docautoSendFieldHint")}
 				</p>
+				<OutboundPolicyFields
+					idempotencyKey={sendIdempotencyKey}
+					onIdempotencyKey={setSendIdempotencyKey}
+					saveResponse={sendSaveResponse}
+					onSaveResponse={setSendSaveResponse}
+					canEdit={canEdit}
+				/>
 				<ActionTargetField
 					projectId={projectId}
 					target={target}
@@ -3908,6 +4306,10 @@ function ActionConfigForm({
 									file_name: sendFieldName.trim()
 										? sendFileName.trim() || undefined
 										: undefined,
+									...(sendIdempotencyKey.trim()
+										? { idempotency_key: sendIdempotencyKey.trim() }
+										: {}),
+									...(sendSaveResponse ? { save_response: true } : {}),
 									...(config.docauto_send?.document_id
 										? { document_id: config.docauto_send.document_id }
 										: {}),
@@ -3950,94 +4352,42 @@ function ActionConfigForm({
 							</SelectContent>
 						</Select>
 					</div>
-					<div className="space-y-1.5">
-						<Label>{t("automation.nodeConfig.action.urlLabel")}</Label>
-						<Input
-							value={url}
-							onChange={(e) => setUrl(e.target.value)}
-							placeholder={t("automation.nodeConfig.action.urlPlaceholder")}
-							disabled={!canEdit}
-						/>
-					</div>
+					<SecretField
+						label={t("automation.nodeConfig.action.urlLabel")}
+						value={url}
+						onChange={setUrl}
+						secrets={secrets}
+						projectId={projectId}
+						disabled={!canEdit}
+						placeholder={t("automation.nodeConfig.action.urlPlaceholder")}
+					/>
 				</div>
 				<p className="text-xs text-muted-foreground">
 					{t("automation.nodeConfig.action.variablesHint")}
 				</p>
-				<div className="space-y-1.5">
-					<Label>{t("automation.nodeConfig.action.headersLabel")}</Label>
-					{headerRows.map((row, i) => (
-						<div
-							// biome-ignore lint/suspicious/noArrayIndexKey: header rows aren't stable input keys until saved
-							key={i}
-							className="flex items-center gap-1.5"
-						>
-							<Input
-								value={row.key}
-								onChange={(e) =>
-									setHeaderRows((prev) =>
-										prev.map((r, idx) =>
-											idx === i ? { ...r, key: e.target.value } : r,
-										),
-									)
-								}
-								placeholder={t(
-									"automation.nodeConfig.action.headerKeyPlaceholder",
-								)}
-								disabled={!canEdit}
-								className="h-7 text-xs"
-							/>
-							<Input
-								value={row.value}
-								onChange={(e) =>
-									setHeaderRows((prev) =>
-										prev.map((r, idx) =>
-											idx === i ? { ...r, value: e.target.value } : r,
-										),
-									)
-								}
-								placeholder={t(
-									"automation.nodeConfig.action.headerValuePlaceholder",
-								)}
-								disabled={!canEdit}
-								className="h-7 text-xs"
-							/>
-							{canEdit && (
-								<button
-									type="button"
-									onClick={() =>
-										setHeaderRows((prev) => prev.filter((_, idx) => idx !== i))
-									}
-									className="shrink-0 text-muted-foreground hover:text-destructive"
-								>
-									<Trash2 className="size-3.5" />
-								</button>
-							)}
-						</div>
-					))}
-					{canEdit && (
-						<Button
-							variant="outline"
-							size="sm"
-							className="w-full gap-1.5"
-							onClick={() =>
-								setHeaderRows((prev) => [...prev, { key: "", value: "" }])
-							}
-						>
-							<Plus className="size-3.5" />
-							{t("automation.nodeConfig.action.addHeader")}
-						</Button>
-					)}
-				</div>
-				<div className="space-y-1.5">
-					<Label>{t("automation.nodeConfig.action.bodyLabel")}</Label>
-					<Textarea
-						value={body}
-						onChange={(e) => setBody(e.target.value)}
-						rows={4}
-						className="font-mono text-xs"
-						disabled={!canEdit}
-					/>
-				</div>
+				<OutboundHeaderRows
+					rows={headerRows}
+					onChange={setHeaderRows}
+					secrets={secrets}
+					projectId={projectId}
+					disabled={!canEdit}
+				/>
+				<SecretField
+					label={t("automation.nodeConfig.action.bodyLabel")}
+					value={body}
+					onChange={setBody}
+					secrets={secrets}
+					projectId={projectId}
+					disabled={!canEdit}
+					multiline
+				/>
+				<OutboundPolicyFields
+					idempotencyKey={idempotencyKey}
+					onIdempotencyKey={setIdempotencyKey}
+					saveResponse={saveResponse}
+					onSaveResponse={setSaveResponse}
+					canEdit={canEdit}
+				/>
 				{canEdit && (
 					<SaveButton
 						saving={saving}
@@ -4048,6 +4398,10 @@ function ActionConfigForm({
 								url: url.trim(),
 								headers: headersObject(),
 								body,
+								...(idempotencyKey.trim()
+									? { idempotency_key: idempotencyKey.trim() }
+									: {}),
+								...(saveResponse ? { save_response: true } : {}),
 							})
 						}
 					/>

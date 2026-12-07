@@ -27,6 +27,41 @@ the released version with its date.
 
 ### Added
 
+- **A workflow's credential is no longer workflow text, and a replay cannot pay
+  twice.** The two outbound blocks (`call_api`, `docauto_send_document`) now share
+  one path that carries a stored secret, an author-declared business key and a
+  journal. An **HTTP secret** is one named value scoped to the workspace
+  (`settings:write`) or to one project (`connections:write`), sealed with the same
+  encryptor the 1C and drive credentials use, addressed as `secret:<uuid>` in `url`,
+  in any header value or in `body` — and returned by no route, so the settings table
+  shows a name and a reference. The worker resolves a reference *before* the
+  `{{variable}}` render, which is what makes it safe: a reference can only come from
+  the node's own configuration, so a task title or a webhook payload quoting
+  someone's id cannot attach that credential to a request its author never meant.
+  Activation rejects an outbound node whose credential header carries the secret
+  itself (`400 AUTOMATION_CREDENTIAL_IN_CONFIG`), and the node panel flags a token
+  still sitting in an older graph with **Move to a secret**, so the migration path is
+  a button rather than a rewrite. `idempotency_key` declares the business case as a
+  `{{variable}}` template (`{{task.custom_field.order_no}}`, falling back to
+  `run:<run_id>`); one row per `(node, key)` is taken in a single statement, so a
+  replay that lands minutes later is suppressed — the step is recorded as skipped and
+  the graph walks on — while a 5xx or a transport failure that proves nothing lands as
+  `unknown`, holds the key for 24 hours and blocks the retry until someone releases
+  it from the journal. Resetting a row that was actually `sent` is refused
+  (`AUTOMATION_API_CALL_RESET_REFUSED`): releasing a completed call is exactly how an
+  order gets booked twice. A DNS failure, `ECONNREFUSED` or an SSRF block proves the
+  request never left, so those record `failed` and are retried at once, and an
+  unreachable ledger stops the call instead of sending it unchecked. **Calls** is the
+  automation's new third tab — method, host and path without the query string, the
+  status, the attempt and suppression counters — with the callee's answer behind its
+  own route: `workflows:read` lists a row, only `connections:read` reads a body, and a
+  body is kept 24 hours (always for a failure, for a success only when the node set
+  `save_response`) inside rows purged after 30 days. This also changes what the
+  **Send document** entry below promised: a non-2xx answer still fails the step, but
+  the step now names the status and points at the journal instead of quoting the
+  callee's body into run history. No new IAM actions; migrations
+  `000121_http_secret_values.sql` and `000122_automation_api_calls.sql`; see
+  [docs/architecture/outbound-calls.md](docs/architecture/outbound-calls.md).
 - **A template is marked up where you see it: Studio.** The uploaded docx/xlsx no
   longer sits unused next to a hand-kept field list — the file itself now carries
   the markup. **Studio** (`/projects/{id}/settings/forms/{formId}`, reachable from

@@ -109,7 +109,14 @@ type Deps struct {
 	// connectors, a member's own accounts, the OAuth consent round trip and
 	// the folder browser of the automation node panel; optional.
 	Drive *handler.DriveHandler
-	SSO   *handler.SSOHandler
+	// HTTPSecret serves the named secret values an outbound automation block
+	// references instead of embedding into its config; optional, because the
+	// routes only exist once migration 000121 is applied.
+	HTTPSecret *handler.HttpSecretHandler
+	// APICalls serves the journal of the two outbound blocks: the repeat guard's
+	// record of what a workflow actually sent; optional.
+	APICalls *handler.APICallHandler
+	SSO      *handler.SSOHandler
 	// MFA serves TOTP enrollment and the admin login-security endpoints; optional.
 	MFA             *handler.MFAHandler
 	ProjectActivity *handler.ProjectActivityHandler
@@ -976,6 +983,20 @@ func New(deps Deps) http.Handler {
 
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsRead)).Get("/{automationId}/runs", deps.Automation.ListAutomationRuns)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsRead)).Get("/{automationId}/runs/{runId}/steps", deps.Automation.ListAutomationRunSteps)
+
+						// The outbound-call journal of this automation's blocks.
+						// Metadata (where it went, what status came back, how many
+						// repeats were stopped) is run history, so it reads under
+						// workflows:read. The callee's answer is not: it has its own
+						// route under connections:read, the permission that already
+						// covers the credential the call was signed with. Unblocking a
+						// row whose outcome is unknown is a write.
+						if deps.APICalls != nil {
+							r.With(require.Project(iam.ActionWorkflowsRead)).Get("/{automationId}/api-calls", deps.APICalls.List)
+							r.With(require.Project(iam.ActionWorkflowsRead)).Get("/{automationId}/api-calls/{callId}", deps.APICalls.Get)
+							r.With(require.Project(iam.ActionConnectionsRead)).Get("/{automationId}/api-calls/{callId}/body", deps.APICalls.Body)
+							r.With(require.Project(iam.ActionWorkflowsWrite)).Post("/{automationId}/api-calls/{callId}/reset", deps.APICalls.Reset)
+						}
 					})
 					r.With(require.Project(iam.ActionWorkflowsRead)).Get("/automation-dependency-map", deps.Automation.GetAutomationDependencyMap)
 					r.With(require.Project(iam.ActionWorkflowsRead)).Get("/automation-plugin-node-types", deps.Automation.ListPluginNodeTypes)
@@ -1302,6 +1323,23 @@ func New(deps Deps) http.Handler {
 						})
 					})
 					r.With(require.Project(iam.ActionConnectionsRead)).Get("/drive/browse", deps.Drive.ProjectBrowse)
+				}
+				// Named secret values the outbound blocks reference. Same shape and
+				// the same two actions as every other connector: the list is what the
+				// node panel's picker reads, and a value can only be replaced or
+				// deleted, never read back.
+				if deps.HTTPSecret != nil {
+					r.Route("/http-secrets", func(r chi.Router) {
+						read := require.Project(iam.ActionConnectionsRead)
+						write := require.Project(iam.ActionConnectionsWrite)
+						r.With(read).Get("/", deps.HTTPSecret.ProjectList)
+						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.HTTPSecret.ProjectCreate)
+						r.Route("/{secretId}", func(r chi.Router) {
+							r.With(read).Get("/", deps.HTTPSecret.ProjectGet)
+							r.With(write, httpmw.RequireJSONContentType()).Patch("/", deps.HTTPSecret.ProjectUpdate)
+							r.With(write).Delete("/", deps.HTTPSecret.ProjectDelete)
+						})
+					})
 				}
 
 				// Agents
@@ -1753,6 +1791,24 @@ func New(deps Deps) http.Handler {
 					r.With(httpmw.RequireJSONContentType()).Post("/drive/oauth/finish", deps.Drive.FinishOAuth)
 
 					r.Get("/drive/browse", deps.Drive.Browse)
+				})
+			}
+
+			// Workspace secret values. Reading the list is open to any signed-in
+			// member, because a project's node panel offers the shared rows in its
+			// picker; nothing here returns a value, so what a member can read is a
+			// name and a reference string. Writing one takes settings:write, the
+			// same gate that already covers a workspace 1C or SQL credential.
+			if deps.HTTPSecret != nil {
+				r.Group(func(r chi.Router) {
+					r.Use(httpmw.Authn(deps.TokenManager, deps.APIKeyAuth))
+					r.Use(httpmw.RequireFreshPassword())
+					secretWrite := require.Global(iam.ActionSettingsWrite)
+					r.Get("/http-secrets", deps.HTTPSecret.List)
+					r.Get("/http-secrets/{secretId}", deps.HTTPSecret.Get)
+					r.With(secretWrite, httpmw.RequireJSONContentType()).Post("/http-secrets", deps.HTTPSecret.Create)
+					r.With(secretWrite, httpmw.RequireJSONContentType()).Patch("/http-secrets/{secretId}", deps.HTTPSecret.Update)
+					r.With(secretWrite).Delete("/http-secrets/{secretId}", deps.HTTPSecret.Delete)
 				})
 			}
 

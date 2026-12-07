@@ -3108,6 +3108,7 @@
 			"expandSidebar": "Mở rộng bảng",
 			"tabGraph": "Sơ đồ",
 			"tabRuns": "Lịch sử chạy",
+			"tabCalls": "Lời gọi",
 			"tabDependencyMap": "Bản đồ phụ thuộc"
 		},
 		"palette": {
@@ -3310,6 +3311,18 @@
 				"headerValuePlaceholder": "Giá trị",
 				"addHeader": "Thêm tiêu đề",
 				"bodyLabel": "Nội dung",
+				"secretMenuTitle": "Secret",
+				"noSecrets": "Chưa lưu secret nào",
+				"newSecret": "Secret mới…",
+				"idempotencyKeyLabel": "Khóa idempotency",
+				"idempotencyKeyHint": "Điều nhận diện cùng một nghiệp vụ: {{task.id}} hoặc một trường tùy chỉnh. Để trống nghĩa là theo lượt chạy — một lượt đi lại đồ thị sẽ bị chặn, nhưng trigger gửi lại vẫn gửi tiếp.",
+				"idempotencyKeyTooLong": "Khóa phải ngắn hơn {{max}} ký tự.",
+				"saveResponseLabel": "Giữ nội dung phản hồi",
+				"saveResponseHint": "Giữ phản hồi của hệ thống kia trong một ngày, chỉ đọc được với quyền connector. Phản hồi thường chứa dữ liệu cá nhân.",
+				"credentialInConfig": "\"{{name}}\" đang chứa chính thông tin xác thực, nên việc bật quy trình sẽ bị từ chối — ai đọc được quy trình đều thấy token.",
+				"migrateToSecret": "Chuyển vào secret",
+				"secretPointsAt": "Tham chiếu tới \"{{name}}\"",
+				"secretUnresolved": "một secret không còn khả dụng",
 				"waitMinutesLabel": "Thời gian chờ (phút)",
 				"waitMinutesHint": "Thời gian tạm dừng tại đây trước khi tiếp tục sang node kế tiếp.",
 				"updateSprintHint": "Chỉ những trường bạn điền bên dưới mới được thay đổi — mọi thứ khác trên sprint vẫn giữ nguyên.",
@@ -3601,6 +3614,35 @@
 			},
 			"startedAt": "Bắt đầu {{time}}",
 			"viewSteps": "Xem các bước"
+		},
+		"calls": {
+			"loading": "Đang tải nhật ký…",
+			"loadFailed": "Không tải được nhật ký lời gọi.",
+			"empty": "Quy trình này chưa gửi đi gì.",
+			"filterStatus": "Trạng thái",
+			"filterKind": "Khối",
+			"filterAll": "Tất cả",
+			"status": {
+				"pending": "Đang chờ",
+				"sent": "Đã gửi",
+				"failed": "Lỗi",
+				"unknown": "Không rõ"
+			},
+			"kind": {
+				"call_api": "Gọi API",
+				"docauto_send": "Gửi tài liệu"
+			},
+			"attempts": "Lượt thử: {{count}}",
+			"duplicates": "Bị chặn: {{count}}",
+			"keyLabel": "Khóa",
+			"showBody": "Hiện phản hồi",
+			"hideBody": "Ẩn phản hồi",
+			"bodyEmpty": "Bản sao đã lưu hết hạn và bị xóa.",
+			"bodyFailed": "Không tải được phản hồi.",
+			"reset": "Cho gửi lại",
+			"resetReasonPlaceholder": "Bạn đã kiểm tra gì (không bắt buộc)",
+			"resetConfirm": "Giải phóng",
+			"resetFailed": "Không giải phóng được lời gọi."
 		},
 		"dependencyMap": {
 			"title": "Bản đồ phụ thuộc",

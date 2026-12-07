@@ -3108,6 +3108,7 @@
 			"expandSidebar": "展开面板",
 			"tabGraph": "图谱",
 			"tabRuns": "运行历史",
+			"tabCalls": "调用",
 			"tabDependencyMap": "依赖关系图"
 		},
 		"palette": {
@@ -3310,6 +3311,18 @@
 				"headerValuePlaceholder": "值",
 				"addHeader": "添加请求头",
 				"bodyLabel": "请求体",
+				"secretMenuTitle": "密钥",
+				"noSecrets": "尚未保存任何密钥",
+				"newSecret": "新建密钥…",
+				"idempotencyKeyLabel": "幂等键",
+				"idempotencyKeyHint": "用什么标识同一笔业务：{{task.id}} 或自定义字段。留空时按运行计——同一次运行的重复遍历会被抑制，但重放的触发仍会再发一次。",
+				"idempotencyKeyTooLong": "幂等键必须少于 {{max}} 个字符。",
+				"saveResponseLabel": "保存响应正文",
+				"saveResponseHint": "把对方的响应保留一天，只有连接器权限才能读取。响应中常常含有个人数据。",
+				"credentialInConfig": "“{{name}}”里存放的是凭据本身，因此启用该工作流会被拒绝——能读取它的人都会看到这个令牌。",
+				"migrateToSecret": "移入密钥",
+				"secretPointsAt": "引用“{{name}}”",
+				"secretUnresolved": "一个已不可用的密钥",
 				"waitMinutesLabel": "等待时间（分钟）",
 				"waitMinutesHint": "在继续下一个节点之前，在此暂停多长时间。",
 				"updateSprintHint": "仅更改下方填写的字段——冲刺的其余部分保持不变。",
@@ -3601,6 +3614,35 @@
 			},
 			"startedAt": "开始于 {{time}}",
 			"viewSteps": "查看步骤"
+		},
+		"calls": {
+			"loading": "正在加载日志…",
+			"loadFailed": "无法加载调用日志。",
+			"empty": "该工作流还没有向外部发送任何请求。",
+			"filterStatus": "状态",
+			"filterKind": "区块",
+			"filterAll": "全部",
+			"status": {
+				"pending": "等待中",
+				"sent": "已发送",
+				"failed": "失败",
+				"unknown": "未知"
+			},
+			"kind": {
+				"call_api": "调用 API",
+				"docauto_send": "发送文档"
+			},
+			"attempts": "尝试次数：{{count}}",
+			"duplicates": "已抑制：{{count}}",
+			"keyLabel": "键",
+			"showBody": "显示响应",
+			"hideBody": "隐藏响应",
+			"bodyEmpty": "保存的副本已过期删除。",
+			"bodyFailed": "无法加载响应。",
+			"reset": "允许重新发送",
+			"resetReasonPlaceholder": "您核实了什么（可选）",
+			"resetConfirm": "放行",
+			"resetFailed": "无法放行该调用。"
 		},
 		"dependencyMap": {
 			"title": "依赖关系图",

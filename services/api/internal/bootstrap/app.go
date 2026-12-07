@@ -49,6 +49,7 @@ import (
 	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
 	exportsvc "github.com/Paca-AI/api/internal/service/export"
 	gitsvc "github.com/Paca-AI/api/internal/service/git"
+	"github.com/Paca-AI/api/internal/service/httpsecret"
 	imagegensvc "github.com/Paca-AI/api/internal/service/imagegen"
 	knowledgesvc "github.com/Paca-AI/api/internal/service/knowledge"
 	llmcatalogsvc "github.com/Paca-AI/api/internal/service/llmcatalog"
@@ -520,6 +521,24 @@ func New(cfg *config.Config) (*App, error) {
 	driveHandler := handler.NewDriveHandler(driveService)
 	automationConsumer.WithDrive(driveService)
 
+	// Outbound HTTP credentials and the ledger that guards the two blocks that
+	// use them. A call_api or docauto_send_document node now stores a
+	// "secret:<uuid>" reference in its config instead of a token, so the token
+	// never reaches anyone with workflows:read; the value lives here, sealed with
+	// the same key as every other connector credential. The ledger is the same
+	// blocks' repeat guard and their journal: see migrations 000121 and 000122.
+	httpSecretRepo := pgRepo.NewHttpSecretRepository(db)
+	httpSecretService := httpsecretsvc.New(httpSecretRepo, encryptor)
+	httpSecretHandler := handler.NewHttpSecretHandler(httpSecretService)
+	automationConsumer.WithHTTPSecrets(httpSecretService)
+	apiCallLedger := pgRepo.NewAutomationAPICallRepository(db)
+	apiCallHandler := handler.NewAPICallHandler(apiCallLedger)
+	automationConsumer.WithAPICallLedger(apiCallLedger)
+	automationService.WithHTTPSecrets(httpSecretService)
+	// The journal's own retention (30 days of rows, 24 hours for a stored answer)
+	// is enforced by the same leader-locked sweep that cleans run history.
+	cronScheduler.WithAPICallPurge(apiCallLedger)
+
 	// Office documents (docx/xlsx/pptx) have no rendering of their own in a
 	// browser; the attachment preview endpoints convert them to PDF with the
 	// LibreOffice binary baked into this image and cache the result in the
@@ -956,6 +975,8 @@ func New(cfg *config.Config) (*App, error) {
 		SQLConn:            sqlConnectionHandler,
 		Onec:               onecConnectionHandler,
 		Drive:              driveHandler,
+		HTTPSecret:         httpSecretHandler,
+		APICalls:           apiCallHandler,
 		Log:                log,
 		CORSAllowedOrigins: cfg.Server.CORSAllowedOrigins,
 		AuthRateLimit:      cfg.Server.AuthRateLimit,

@@ -963,6 +963,40 @@
 				"createAndSignIn": "Criar e entrar"
 			}
 		},
+		"secrets": {
+			"title": "Segredos HTTP",
+			"description": "Valores nomeados que um bloco de automação referencia em vez de guardar a credencial no fluxo, onde qualquer pessoa que o leia a veria.",
+			"newSecret": "Novo segredo",
+			"emptyTitle": "Nenhum segredo ainda",
+			"emptyDescription": "Guarde aqui uma chave de API ou um token e referencie-o num bloco de chamada de API ou de envio de documento como secret:<id>.",
+			"loading": "Carregando segredos…",
+			"loadFailed": "Não foi possível carregar os segredos. Tente novamente.",
+			"updated": "Atualizado em {{date}}",
+			"copyReference": "Copiar referência",
+			"copied": "Copiado",
+			"deleteTitle": "Excluir segredo",
+			"deleteDescription": "Excluir \"{{name}}\"? Todo bloco que o referencia falhará na próxima execução.",
+			"deleteError": "Não foi possível excluir o segredo.",
+			"usageNote": "Um valor guardado pode ser substituído, mas nunca lido de volta. Renomear um segredo não pede o valor de novo.",
+			"form": {
+				"editTitle": "Editar segredo",
+				"createTitle": "Novo segredo",
+				"create": "Criar segredo",
+				"description": "O nome é o que quem monta a automação escolhe na lista; o valor é enviado como está e nunca é exibido novamente.",
+				"nameLabel": "Nome",
+				"namePlaceholder": "EDI, API de faturamento…",
+				"valueLabel": "Valor",
+				"valuePlaceholderNew": "Cole o token",
+				"valuePlaceholderEdit": "Deixe vazio para manter o valor guardado",
+				"valueHintNew": "Guardado criptografado. Ninguém consegue lê-lo de volta.",
+				"valueHintEdit": "Digite um valor novo apenas para substituir o guardado.",
+				"nameTaken": "Já existe um segredo com este nome.",
+				"valueUnreadable": "O valor guardado não pode ser decifrado com a chave atual — digite-o novamente.",
+				"notFound": "Este segredo não existe mais.",
+				"invalid": "O nome ou o valor não respeita o seu limite.",
+				"generic": "Não foi possível salvar o segredo."
+			}
+		},
 		"cost": {
 			"title": "Exibição de custos",
 			"description": "Escolha a única moeda que os membros veem e os números que convertem o valor em dólar do provedor. Os membros veem só o resultado; o valor bruto fica com você.",

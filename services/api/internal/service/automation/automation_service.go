@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	drivedom "github.com/Paca-AI/api/internal/domain/drive"
+	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
@@ -38,6 +40,14 @@ type memberLookup interface {
 	FindMember(ctx context.Context, projectID, accountID uuid.UUID) (*projectdom.ProjectMember, error)
 }
 
+// secretAvailability is the validation's view of the secret store: the one
+// question a node config can ask about a reference, which is whether this
+// project may use it. It cannot read a value, so no validation path — including
+// an error message a builder renders — can ever carry a credential.
+type secretAvailability interface {
+	Available(ctx context.Context, projectID, id uuid.UUID) error
+}
+
 // Service implements automationdom.Service.
 type Service struct {
 	repo           automationdom.Repository
@@ -47,6 +57,10 @@ type Service struct {
 	activity       activitysvc.Recorder
 	pluginResolver automationdom.PluginNodeResolver
 	blocks         automationdom.BlockSettingsService
+	// secrets resolves secret: references at activation time. Without it (as in
+	// tests) a reference's shape is still checked and its scope is not, which is
+	// the same degradation the plugin resolver documents.
+	secrets secretAvailability
 }
 
 // New returns a Service backed by repo, taskRepo, and memberRepo.
@@ -68,6 +82,15 @@ func (s *Service) WithPluginNodeResolver(resolver automationdom.PluginNodeResolv
 // in tests) every built-in block is accepted.
 func (s *Service) WithBlockSettings(blocks automationdom.BlockSettingsService) *Service {
 	s.blocks = blocks
+	return s
+}
+
+// WithHTTPSecrets configures the secret store the outbound blocks reference, so
+// activation can say "this project cannot use that secret" before a run finds it
+// out one step at a time. Without it a reference is still checked for shape, but
+// not for scope.
+func (s *Service) WithHTTPSecrets(secrets secretAvailability) *Service {
+	s.secrets = secrets
 	return s
 }
 
@@ -1009,6 +1032,7 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 				return fmt.Errorf("%w: call_api requires url", automationdom.ErrNodeConfigInvalid)
 			}
 		}
+		return s.validateOutbound(ctx, projectID, string(t), cfg.OutboundPolicy, cfg.URL, cfg.Headers, cfg.Body, strict)
 	case automationdom.ActionWait:
 		if cfg.WaitMinutes != nil && *cfg.WaitMinutes <= 0 {
 			return fmt.Errorf("%w: wait_minutes must be greater than 0", automationdom.ErrNodeConfigInvalid)
@@ -1045,7 +1069,14 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 	case automationdom.ActionDriveFolderFiles:
 		return validateDriveAction(cfg.Drive, strict)
 	case automationdom.ActionDocautoSendDocument:
-		return validateDocautoSendAction(cfg.DocautoSend, strict)
+		if err := validateDocautoSendAction(cfg.DocautoSend, strict); err != nil {
+			return err
+		}
+		if cfg.DocautoSend == nil {
+			return nil
+		}
+		return s.validateOutbound(ctx, projectID, string(t), cfg.DocautoSend.OutboundPolicy,
+			cfg.DocautoSend.URL, cfg.DocautoSend.Headers, cfg.DocautoSend.Body, strict)
 	}
 	return nil
 }
@@ -1078,6 +1109,113 @@ func validateDocautoSendAction(cfg *automationdom.DocautoSendAction, strict bool
 		return fmt.Errorf("%w: %s requires a url", automationdom.ErrNodeConfigInvalid, automationdom.ActionDocautoSendDocument)
 	}
 	return nil
+}
+
+// literalCredentialHeaders are the header names whose value is a credential, so a
+// literal (non-referenced, non-templated) one is a secret sitting in a config the
+// builder round-trips to everyone with workflows:read. Names are matched
+// case-insensitively; the list is deliberately narrow, because a wrong guess turns
+// a working integration into an activation error.
+var literalCredentialHeaders = map[string]bool{
+	"authorization":       true,
+	"proxy-authorization": true,
+	"x-api-key":           true,
+	"x-apikey":            true,
+	"api-key":             true,
+	"apikey":              true,
+	"x-token":             true,
+	"token":               true,
+	"x-auth-token":        true,
+}
+
+// validateOutbound checks what the two outbound blocks have in common: the
+// secret references in the fields that reach the wire, and the ledger key.
+//
+// It is strict-mode only for the same reason the rest of the validation is — a
+// node is saved on every keystroke while its author is still writing it, and a
+// half-typed integration must not be unsavable. Activation is where a graph
+// promises it can actually run, so that is where a missing or foreign secret
+// stops it. The worker enforces the same rules again at send time (see
+// internal/worker/outbound.go), because a node on a live automation can be
+// edited without re-running Activate.
+func (s *Service) validateOutbound(ctx context.Context, projectID uuid.UUID, label string, policy automationdom.OutboundPolicy, rawURL string, headers map[string]string, body string, strict bool) error {
+	if !strict {
+		return nil
+	}
+	if err := s.validateSecretRefs(ctx, projectID, label, "url", rawURL); err != nil {
+		return err
+	}
+	// Sorted so a config with two bad headers reports the same problem on the
+	// same request, instead of a message that changes between saves.
+	names := make([]string, 0, len(headers))
+	for name := range headers {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	for _, name := range names {
+		value := headers[name]
+		if err := s.validateSecretRefs(ctx, projectID, label, "header "+name, value); err != nil {
+			return err
+		}
+		if literalCredentialHeaders[strings.ToLower(strings.TrimSpace(name))] && looksLikeLiteralCredential(value) {
+			return fmt.Errorf("%w: %s header %q holds a credential in the node config, where everyone who can read the workflow can see it — store it as a secret and reference it",
+				httpsecretdom.ErrValueInConfig, label, name)
+		}
+	}
+	if err := s.validateSecretRefs(ctx, projectID, label, "body", body); err != nil {
+		return err
+	}
+	// A business key is stored rendered and listed to workflows:read, so a
+	// reference in it would put the credential itself in the journal — which is
+	// the leak this whole change exists to close. Rejected rather than resolved.
+	if strings.Contains(policy.IdempotencyKey, httpsecretdom.RefPrefix) {
+		return fmt.Errorf("%w: %s idempotency_key must not reference a secret: the journal stores the rendered key",
+			automationdom.ErrNodeConfigInvalid, label)
+	}
+	if len(strings.TrimSpace(policy.IdempotencyKey)) > automationdom.MaxDedupKeyLength {
+		return fmt.Errorf("%w: %s idempotency_key is longer than %d characters",
+			automationdom.ErrNodeConfigInvalid, label, automationdom.MaxDedupKeyLength)
+	}
+	return nil
+}
+
+// validateSecretRefs checks the secret: references of one config field: each one
+// has to name a real secret id, and (when the store is wired) one this project may
+// use. It runs before the {{variable}} render at send time for exactly the same
+// reason it runs here: a reference is part of the node's configuration, never
+// something a task value can bring with it.
+func (s *Service) validateSecretRefs(ctx context.Context, projectID uuid.UUID, label, field, raw string) error {
+	for strings.Contains(raw, httpsecretdom.RefPrefix) {
+		tail := raw[strings.Index(raw, httpsecretdom.RefPrefix)+len(httpsecretdom.RefPrefix):]
+		const idLen = 36 // a canonical UUID string, which is all a reference may hold
+		if len(tail) < idLen {
+			return fmt.Errorf("%w: %s %s holds an incomplete secret reference", automationdom.ErrNodeConfigInvalid, label, field)
+		}
+		id, err := uuid.Parse(tail[:idLen])
+		if err != nil {
+			return fmt.Errorf("%w: %s %s has a secret reference that is not a secret id", automationdom.ErrNodeConfigInvalid, label, field)
+		}
+		if s.secrets != nil {
+			if err := s.secrets.Available(ctx, projectID, id); err != nil {
+				return fmt.Errorf("%w: %s %s references a secret that does not exist in this project", automationdom.ErrNodeConfigInvalid, label, field)
+			}
+		}
+		raw = tail[idLen:]
+	}
+	return nil
+}
+
+// looksLikeLiteralCredential reports a header value that carries a secret in
+// plain text: non-empty, not a reference, and not a template that will supply the
+// real value at run time. A static non-secret ("application/json") under one of
+// the credential header names is possible but rare enough to be worth the error,
+// which names the fix instead of guessing at it.
+func looksLikeLiteralCredential(value string) bool {
+	value = strings.TrimSpace(value)
+	if value == "" || strings.HasPrefix(value, httpsecretdom.RefPrefix) {
+		return false
+	}
+	return !strings.Contains(value, "{{")
 }
 
 // validateDriveAction validates the "Файлы из папки" block's config. It checks

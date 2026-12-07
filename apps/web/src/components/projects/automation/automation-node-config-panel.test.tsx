@@ -843,3 +843,161 @@ describe("drive folder block", () => {
 		expect(saved.drive.path).toBe("disk:/Shared");
 	});
 });
+
+// A credential never belongs in the node config: the builder round-trips the
+// whole thing to everyone with workflows:read. What the block stores is a
+// reference, and the warning below is the only way an author learns that before
+// the activation click refuses.
+describe("outbound credential handling", () => {
+	const stored = {
+		id: "s1",
+		project_id: "p1",
+		name: "EDI",
+		reference: "secret:s1",
+		created_at: "2026-12-04T10:00:00Z",
+		updated_at: "2026-12-04T10:00:00Z",
+	};
+
+	function mockSecrets(secrets: Record<string, unknown>[] = []) {
+		vi.spyOn(apiClient.instance, "get").mockImplementation((async (
+			url: string,
+		) => {
+			if (url.startsWith("/projects/p1/http-secrets")) {
+				return { data: { data: { items: secrets } } };
+			}
+			return { data: { data: { items: [] } } };
+		}) as never);
+		const post = vi.spyOn(apiClient.instance, "post").mockResolvedValue({
+			data: { data: stored },
+		} as never);
+		return post;
+	}
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("flags a literal token sitting in a credential header", async () => {
+		mockSecrets();
+		renderAction("call_api", {
+			method: "POST",
+			url: "https://edi.example.test/orders",
+			headers: { Authorization: "Bearer super-secret" },
+		});
+
+		expect(
+			await screen.findByText(/holds the credential itself/i),
+		).toBeInTheDocument();
+	});
+
+	it("moves the token into a secret and keeps only its reference", async () => {
+		const post = mockSecrets();
+		const onSave = renderAction("call_api", {
+			method: "POST",
+			url: "https://edi.example.test/orders",
+			headers: { Authorization: "Bearer super-secret" },
+		});
+
+		await userEvent.click(
+			await screen.findByRole("button", { name: /move to a secret/i }),
+		);
+		// The header's name seeds the label; the token itself is typed again
+		// rather than copied, so it is not spread into a second field.
+		expect(screen.getByLabelText("Name")).toHaveValue("Authorization");
+		await userEvent.type(screen.getByLabelText("Value"), "Bearer super-secret");
+		await userEvent.click(
+			screen.getByRole("button", { name: /create secret/i }),
+		);
+
+		await waitFor(() => expect(post).toHaveBeenCalled());
+		expect(post.mock.calls[0][0]).toBe("/projects/p1/http-secrets");
+		expect(post.mock.calls[0][1]).toEqual({
+			name: "Authorization",
+			value: "Bearer super-secret",
+		});
+
+		await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+		const saved = onSave.mock.calls[0][0] as {
+			headers: Record<string, string>;
+		};
+		expect(saved.headers).toEqual({ Authorization: "secret:s1" });
+	});
+
+	it("names the secret a reference points at and stays quiet", async () => {
+		mockSecrets([stored]);
+		renderAction("call_api", {
+			method: "GET",
+			url: "https://edi.example.test/orders",
+			headers: { "X-Api-Key": "secret:s1" },
+		});
+
+		expect(await screen.findByText('References "EDI"')).toBeInTheDocument();
+		expect(screen.queryByText(/holds the credential itself/i)).toBeNull();
+	});
+
+	it("stores the ledger key and the response choice on the node", async () => {
+		mockSecrets();
+		const onSave = renderAction("call_api", {
+			method: "POST",
+			url: "https://edi.example.test/orders",
+		});
+
+		// fireEvent rather than userEvent.type: the template's braces are typing
+		// syntax for userEvent, and 500 keystrokes are slow besides.
+		fireEvent.change(screen.getByLabelText("Idempotency key"), {
+			target: { value: "{{task.custom_field.order_no}}" },
+		});
+		await userEvent.click(screen.getByRole("switch"));
+		await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+		const saved = onSave.mock.calls[0][0] as Record<string, unknown>;
+		expect(saved.idempotency_key).toBe("{{task.custom_field.order_no}}");
+		expect(saved.save_response).toBe(true);
+	});
+
+	it("leaves both policy fields out when the block was given neither", async () => {
+		mockSecrets();
+		const onSave = renderAction("call_api", {
+			method: "GET",
+			url: "https://edi.example.test/orders",
+		});
+
+		await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+		const saved = onSave.mock.calls[0][0] as Record<string, unknown>;
+		expect(saved).not.toHaveProperty("idempotency_key");
+		expect(saved).not.toHaveProperty("save_response");
+	});
+
+	it("keeps a stored key and switch when the block is reopened", async () => {
+		mockSecrets();
+		const onSave = renderAction("call_api", {
+			method: "POST",
+			url: "https://edi.example.test/orders",
+			idempotency_key: "{{task.id}}",
+			save_response: true,
+		});
+
+		expect(screen.getByLabelText("Idempotency key")).toHaveValue("{{task.id}}");
+		expect(screen.getByRole("switch")).toBeChecked();
+
+		await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+		const saved = onSave.mock.calls[0][0] as Record<string, unknown>;
+		expect(saved.idempotency_key).toBe("{{task.id}}");
+		expect(saved.save_response).toBe(true);
+	});
+
+	it("warns past the key's length instead of silently truncating", async () => {
+		mockSecrets();
+		renderAction("call_api", {
+			method: "POST",
+			url: "https://edi.example.test/orders",
+		});
+
+		fireEvent.change(screen.getByLabelText("Idempotency key"), {
+			target: { value: "x".repeat(513) },
+		});
+		expect(
+			await screen.findByText(/must stay under 512 characters/i),
+		).toBeInTheDocument();
+	});
+});

@@ -216,10 +216,12 @@ task — and puts it on the wire in one of two shapes:
     "source": "json",
     "method": "POST",
     "url": "https://erp.example/api/payments/{{task.custom_field.payment_id}}",
-    "headers": { "Authorization": "Bearer …" },
+    "headers": { "Authorization": "secret:6f0c…" },
     "body": "",
     "field_name": "",
-    "file_name": ""
+    "file_name": "",
+    "idempotency_key": "{{task.custom_field.order_no}}",
+    "save_response": false
   }
 }
 ```
@@ -235,11 +237,15 @@ task — and puts it on the wire in one of two shapes:
   wants its own shape ("accepted": true/false plus its own problem list).
 - `field_name` turns the request into `multipart/form-data` with the payload as
   one part (`file_name` names it); empty sends the payload as the raw body.
-- A non-2xx answer fails the run step with the response body, like `call_api`:
-  a document the other system refused must not look delivered. An applied step
-  records the source, the document and the status code.
-- Idempotency is the receiving system's call: `{{automation.run_id}}` is stable
-  per run, so a header or a body field can carry it.
+- A non-2xx answer fails the run step. The step says the status code and points at
+  the call journal, it does not quote the callee's body: that copy is readable only
+  under `connections:read`. A document the other system refused must still not look
+  delivered, and the answer is kept in the journal row for whoever debugs it.
+- Repeats are stopped by the ledger, not by the receiving system: `idempotency_key`
+  declares the business case, and a redelivery of the same one never sends twice.
+  `save_response` decides whether a successful answer is kept. See
+  [outbound calls](outbound-calls.md) — both outbound blocks share that path, its
+  validation and its retention.
 
 The block sends what the chain produced and does not re-check it. The check
 block before it is what turns "problems" into the payload's own

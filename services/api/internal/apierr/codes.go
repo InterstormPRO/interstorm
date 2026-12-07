@@ -878,6 +878,33 @@ const (
 	// past the cap or its access was revoked. It resumes from the retry
 	// action.
 	CodeDriveNodePaused Code = "DRIVE_NODE_PAUSED"
+
+	// --- HTTP secret values (automation outbound credentials) ----------------
+
+	// CodeHTTPSecretNotFound indicates the secret does not exist, was deleted,
+	// or belongs to another project — all one answer, so the list cannot be
+	// used to probe other projects for ids.
+	CodeHTTPSecretNotFound Code = "HTTP_SECRET_NOT_FOUND"
+	// CodeHTTPSecretNameTaken indicates another secret in the same scope
+	// already uses the name. Names are unique case-insensitively.
+	CodeHTTPSecretNameTaken Code = "HTTP_SECRET_NAME_TAKEN"
+	// CodeHTTPSecretInvalid indicates an empty or oversized name or value.
+	CodeHTTPSecretInvalid Code = "HTTP_SECRET_INVALID"
+	// CodeHTTPSecretValueUnreadable indicates the stored value cannot be
+	// decrypted with the current ENCRYPTION_KEY, so it has to be entered again.
+	CodeHTTPSecretValueUnreadable Code = "HTTP_SECRET_VALUE_UNREADABLE"
+	// CodeAutomationCredentialInConfig indicates an outbound node still keeps a
+	// literal credential in the field that should hold a secret reference, so
+	// activating it would publish the token to everyone who can read the
+	// workflow. The fix is named by the message: store it, reference it.
+	CodeAutomationCredentialInConfig Code = "AUTOMATION_CREDENTIAL_IN_CONFIG"
+	// CodeAPICallNotFound indicates the outbound-call journal row does not
+	// exist in this project (or belongs to another automation).
+	CodeAPICallNotFound Code = "AUTOMATION_API_CALL_NOT_FOUND"
+	// CodeAPICallResetRefused indicates the row was already sent: resetting it
+	// would let the next run send the same call twice, which is the one thing
+	// the ledger exists to prevent.
+	CodeAPICallResetRefused Code = "AUTOMATION_API_CALL_RESET_REFUSED"
 )
 
 // Error carries a machine-readable Code alongside a human-readable Message.

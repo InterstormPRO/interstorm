@@ -47,11 +47,16 @@ func recordServer(t *testing.T, status int, respBody string) (*httptest.Server, 
 	return srv, rec
 }
 
-// runSend invokes the send block the way applyActionForTask does.
+// runSend invokes the send block the way applyActionForTask does. The node is a
+// fresh identity per call: without a ledger wired, its id only has to exist for
+// the governed path to build the request.
 func runSend(t *testing.T, srv *httptest.Server, stub *docautoVarsStub, task *taskdom.Task, cfg *automationdom.DocautoSendAction, vars map[string]string) (bool, error) {
 	t.Helper()
 	consumer := (&AutomationConsumer{docauto: stub}).WithHTTPClient(srv.Client())
-	return consumer.applyDocautoSend(context.Background(), uuid.New(), task, automationdom.ActionDocautoSendDocument, cfg, "Отправить документ", vars)
+	applied, _, err := consumer.applyDocautoSend(context.Background(), uuid.New(),
+		&automationdom.Node{ID: uuid.New(), AutomationID: uuid.New()}, task, uuid.New(),
+		automationdom.ActionDocautoSendDocument, cfg, "Отправить документ", vars)
+	return applied, err
 }
 
 func TestApplyDocautoSendPostsTheDocumentAsJSON(t *testing.T) {
@@ -204,6 +209,10 @@ func TestApplyDocautoSendEscapesBodyTemplateValues(t *testing.T) {
 	}
 }
 
+// TestApplyDocautoSendFailsOnNon2xx is the leak check as much as the status
+// check: the refusal has to reach the run step, the ЭДО gateway's own body does
+// not — it belongs to the journal row, which only the connector permission can
+// read.
 func TestApplyDocautoSendFailsOnNon2xx(t *testing.T) {
 	srv, _ := recordServer(t, http.StatusUnprocessableEntity, `{"error":"payment not found"}`)
 	stub := &docautoVarsStub{doc: &docautodom.Document{ID: uuid.New(), Status: docautodom.DocumentFilled}}
@@ -213,8 +222,11 @@ func TestApplyDocautoSendFailsOnNon2xx(t *testing.T) {
 	if applied {
 		t.Fatalf("a refused delivery must not count as applied")
 	}
-	if err == nil || !strings.Contains(err.Error(), "422") || !strings.Contains(err.Error(), "payment not found") {
-		t.Fatalf("err = %v, want the status and the response body", err)
+	if err == nil || !strings.Contains(err.Error(), "422") {
+		t.Fatalf("err = %v, want the status code", err)
+	}
+	if strings.Contains(err.Error(), "payment not found") {
+		t.Fatalf("the callee's body must stay out of run history, got %v", err)
 	}
 }
 

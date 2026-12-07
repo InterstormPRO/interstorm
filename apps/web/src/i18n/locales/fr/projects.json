@@ -3110,6 +3110,7 @@
 			"expandSidebar": "Déployer le panneau",
 			"tabGraph": "Graphe",
 			"tabRuns": "Historique des exécutions",
+			"tabCalls": "Appels",
 			"tabDependencyMap": "Carte des dépendances"
 		},
 		"palette": {
@@ -3312,6 +3313,18 @@
 				"headerValuePlaceholder": "Valeur",
 				"addHeader": "Ajouter un en-tête",
 				"bodyLabel": "Corps",
+				"secretMenuTitle": "Secret",
+				"noSecrets": "Aucun secret enregistré",
+				"newSecret": "Nouveau secret…",
+				"idempotencyKeyLabel": "Clé d'idempotence",
+				"idempotencyKeyHint": "Ce qui définit le même cas : {{task.id}} ou un champ personnalisé. Vide = l'exécution : un second passage est bloqué, mais un déclencheur rejoué renverra.",
+				"idempotencyKeyTooLong": "La clé doit rester sous {{max}} caractères.",
+				"saveResponseLabel": "Conserver le corps de la réponse",
+				"saveResponseHint": "Garde la réponse un jour, lisible seulement avec la permission connecteurs. Une réponse contient souvent des données personnelles.",
+				"credentialInConfig": "« {{name}} » contient l'identifiant lui-même : l'activation serait refusée, car toute personne lisant le scénario verrait le jeton.",
+				"migrateToSecret": "Placer dans un secret",
+				"secretPointsAt": "Référence « {{name}} »",
+				"secretUnresolved": "un secret qui n'est plus disponible",
 				"waitMinutesLabel": "Attente (minutes)",
 				"waitMinutesHint": "Durée de la pause ici avant de passer au nœud suivant.",
 				"updateSprintHint": "Seuls les champs renseignés ci-dessous sont modifiés — le reste du sprint reste inchangé.",
@@ -3603,6 +3616,35 @@
 			},
 			"startedAt": "Démarré {{time}}",
 			"viewSteps": "Voir les étapes"
+		},
+		"calls": {
+			"loading": "Chargement du journal…",
+			"loadFailed": "Impossible de charger le journal des appels.",
+			"empty": "Ce scénario n'a encore rien envoyé.",
+			"filterStatus": "Statut",
+			"filterKind": "Bloc",
+			"filterAll": "Tous",
+			"status": {
+				"pending": "En attente",
+				"sent": "Envoyé",
+				"failed": "Échec",
+				"unknown": "Inconnu"
+			},
+			"kind": {
+				"call_api": "Appel d'API",
+				"docauto_send": "Envoi de document"
+			},
+			"attempts": "Tentatives : {{count}}",
+			"duplicates": "Supprimées : {{count}}",
+			"keyLabel": "Clé",
+			"showBody": "Afficher la réponse",
+			"hideBody": "Masquer la réponse",
+			"bodyEmpty": "La copie enregistrée a déjà expiré.",
+			"bodyFailed": "Impossible de charger la réponse.",
+			"reset": "Autoriser un nouvel envoi",
+			"resetReasonPlaceholder": "Ce que vous avez vérifié (facultatif)",
+			"resetConfirm": "Libérer",
+			"resetFailed": "Impossible de libérer l'appel."
 		},
 		"dependencyMap": {
 			"title": "Carte des dépendances",

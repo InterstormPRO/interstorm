@@ -963,6 +963,40 @@
 				"createAndSignIn": "Tạo và đăng nhập"
 			}
 		},
+		"secrets": {
+			"title": "Secret HTTP",
+			"description": "Các giá trị có tên để khối tự động hóa tham chiếu thay vì lưu thông tin xác thực vào quy trình, nơi bất kỳ ai đọc được quy trình đều nhìn thấy.",
+			"newSecret": "Secret mới",
+			"emptyTitle": "Chưa có secret nào",
+			"emptyDescription": "Lưu khóa API hoặc token ở đây, rồi tham chiếu từ khối gọi API hoặc gửi tài liệu dưới dạng secret:<id>.",
+			"loading": "Đang tải secrets…",
+			"loadFailed": "Không tải được secrets. Vui lòng thử lại.",
+			"updated": "Đã cập nhật {{date}}",
+			"copyReference": "Sao chép tham chiếu",
+			"copied": "Đã sao chép",
+			"deleteTitle": "Xóa secret",
+			"deleteDescription": "Xóa \"{{name}}\"? Mọi khối đang tham chiếu tới nó sẽ thất bại ở lần chạy kế tiếp.",
+			"deleteError": "Không xóa được secret.",
+			"usageNote": "Giá trị đã lưu chỉ có thể thay thế, không thể đọc lại. Đổi tên secret sẽ không hỏi lại giá trị.",
+			"form": {
+				"editTitle": "Sửa secret",
+				"createTitle": "Secret mới",
+				"create": "Tạo secret",
+				"description": "Tên là nhãn người soạn tự động hóa chọn trong danh sách; giá trị được gửi nguyên văn và không bao giờ hiển thị lại.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "EDI, API thanh toán…",
+				"valueLabel": "Giá trị",
+				"valuePlaceholderNew": "Dán token vào",
+				"valuePlaceholderEdit": "Để trống nếu giữ giá trị đã lưu",
+				"valueHintNew": "Được lưu dưới dạng mã hóa, không ai đọc lại được.",
+				"valueHintEdit": "Chỉ nhập giá trị mới khi bạn muốn thay giá trị đã lưu.",
+				"nameTaken": "Đã có secret với tên này.",
+				"valueUnreadable": "Giá trị đã lưu không giải mã được bằng khóa hiện tại — hãy nhập lại.",
+				"notFound": "Secret này không còn tồn tại.",
+				"invalid": "Tên hoặc giá trị vượt quá giới hạn cho phép.",
+				"generic": "Không lưu được secret."
+			}
+		},
 		"cost": {
 			"title": "Hiển thị chi phí",
 			"description": "Chọn một loại tiền duy nhất mà thành viên nhìn thấy và các con số chuyển số USD của nhà cung cấp sang đó. Thành viên chỉ thấy kết quả; số gốc chỉ dành cho bạn.",

@@ -25,6 +25,7 @@ import {
 } from "@/lib/sql-connections-api";
 
 import { DriveConnectionsSection } from "./DriveConnectionsSection";
+import { HttpSecretsSection } from "./HttpSecretsSection";
 import { OnecConnectionsSection } from "./OnecConnectionsSection";
 import { SqlConnectionDialog } from "./SqlConnectionDialog";
 
@@ -260,6 +261,8 @@ export function ConnectionsSettings({
 			<OnecConnectionsSection projectId={projectId} canWrite={canWrite} />
 
 			<DriveConnectionsSection projectId={projectId} canWrite={canWrite} />
+
+			<HttpSecretsSection projectId={projectId} canWrite={canWrite} />
 
 			<SqlConnectionDialog
 				open={formOpen}

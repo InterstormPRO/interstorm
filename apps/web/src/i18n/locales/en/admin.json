@@ -963,6 +963,40 @@
 				"createAndSignIn": "Create and sign in"
 			}
 		},
+		"secrets": {
+			"title": "HTTP secrets",
+			"description": "Named values an outbound block references instead of keeping the credential in the workflow, where everyone who can read it would see it.",
+			"newSecret": "New secret",
+			"emptyTitle": "No secrets yet",
+			"emptyDescription": "Store an API key or a token here, then reference it from a call-API or send-document block as secret:<id>.",
+			"loading": "Loading secrets…",
+			"loadFailed": "Secrets could not be loaded. Please try again.",
+			"updated": "Updated {{date}}",
+			"copyReference": "Copy reference",
+			"copied": "Copied",
+			"deleteTitle": "Delete secret",
+			"deleteDescription": "Delete \"{{name}}\"? Every block that references it will fail on its next run.",
+			"deleteError": "Couldn't delete the secret.",
+			"usageNote": "A stored value can be replaced but never read back. Renaming a secret does not ask for it again.",
+			"form": {
+				"editTitle": "Edit secret",
+				"createTitle": "New secret",
+				"create": "Create secret",
+				"description": "The name is what an automation author picks from the list; the value is sent as-is and is never shown again.",
+				"nameLabel": "Name",
+				"namePlaceholder": "EDI, billing API…",
+				"valueLabel": "Value",
+				"valuePlaceholderNew": "Paste the token",
+				"valuePlaceholderEdit": "Leave empty to keep the stored value",
+				"valueHintNew": "Stored encrypted. Nothing in the interface reads it back.",
+				"valueHintEdit": "Type a new value only to replace the stored one.",
+				"nameTaken": "A secret with this name already exists here.",
+				"valueUnreadable": "The stored value can't be decrypted with the current key — type it again.",
+				"notFound": "This secret no longer exists.",
+				"invalid": "The name or the value doesn't fit its limit.",
+				"generic": "Couldn't save the secret."
+			}
+		},
 		"cost": {
 			"title": "Cost display",
 			"description": "Pick the one currency every member sees and the numbers that turn a provider's dollar figure into it. Members see only the result; the raw amount stays with you.",

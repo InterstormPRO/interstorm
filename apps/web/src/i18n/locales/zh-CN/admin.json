@@ -963,6 +963,40 @@
 				"createAndSignIn": "创建并登录"
 			}
 		},
+		"secrets": {
+			"title": "HTTP 密钥",
+			"description": "自动化节点引用的具名值，用来代替把凭据写在工作流里——工作流的内容对所有能读取它的人可见。",
+			"newSecret": "新建密钥",
+			"emptyTitle": "还没有密钥",
+			"emptyDescription": "在这里保存 API 密钥或令牌，然后在调用 API 或发送文档节点里以 secret:<id> 的形式引用它。",
+			"loading": "正在加载密钥…",
+			"loadFailed": "无法加载密钥，请重试。",
+			"updated": "更新于 {{date}}",
+			"copyReference": "复制引用",
+			"copied": "已复制",
+			"deleteTitle": "删除密钥",
+			"deleteDescription": "删除“{{name}}”？所有引用它的节点在下次运行时都会失败。",
+			"deleteError": "无法删除该密钥。",
+			"usageNote": "已保存的值只能替换，无法读回。仅重命名不会再次索要原值。",
+			"form": {
+				"editTitle": "编辑密钥",
+				"createTitle": "新建密钥",
+				"create": "创建密钥",
+				"description": "名称是编排自动化的人在列表里选择的标签；值会原样发送，并且不再显示。",
+				"nameLabel": "名称",
+				"namePlaceholder": "电子单据系统、计费 API…",
+				"valueLabel": "值",
+				"valuePlaceholderNew": "粘贴令牌",
+				"valuePlaceholderEdit": "留空表示保留已保存的值",
+				"valueHintNew": "加密保存，任何人都无法再读取。",
+				"valueHintEdit": "只有在要替换已保存的值时才输入新值。",
+				"nameTaken": "此处已存在同名的密钥。",
+				"valueUnreadable": "已保存的值无法用当前密钥解密，请重新输入。",
+				"notFound": "该密钥已不存在。",
+				"invalid": "名称或值超出了长度限制。",
+				"generic": "无法保存该密钥。"
+			}
+		},
 		"cost": {
 			"title": "费用显示",
 			"description": "选择成员看到的唯一货币，以及把服务商的美元金额换算成它的数值。成员只看到结果，原始金额只保留给您。",

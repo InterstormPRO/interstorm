@@ -12,8 +12,10 @@ import (
 	"github.com/Paca-AI/api/internal/apierr"
 	agentdom "github.com/Paca-AI/api/internal/domain/agent"
 	domainauth "github.com/Paca-AI/api/internal/domain/auth"
+	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	docdom "github.com/Paca-AI/api/internal/domain/doc"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
@@ -364,5 +366,34 @@ func TestStatusAndCodeFor_DocPathChanged(t *testing.T) {
 	status, code := statusAndCodeFor(docdom.ErrDocPathChanged)
 	if status != http.StatusConflict || code != apierr.CodeDocPathChanged {
 		t.Errorf("expected (409,%s), got (%d,%s)", apierr.CodeDocPathChanged, status, code)
+	}
+}
+
+// TestStatusAndCodeFor_HTTPSecretsAndJournal pins the codes the builder branches
+// on. Two of them are load-bearing beyond a readable status:
+// CodeAutomationCredentialInConfig is what makes the node panel offer "перенести
+// в секрет", and it is only reachable because ErrValueInConfig is matched before
+// the IsValidationError case that also claims it; CodeAPICallResetRefused tells
+// an operator that the callee already answered, which no other code can.
+func TestStatusAndCodeFor_HTTPSecretsAndJournal(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		err        error
+		wantStatus int
+		wantCode   apierr.Code
+	}{
+		{"credential left in a node config", httpsecretdom.ErrValueInConfig, http.StatusBadRequest, apierr.CodeAutomationCredentialInConfig},
+		{"a secret that is not this project's", httpsecretdom.ErrNotFound, http.StatusNotFound, apierr.CodeHTTPSecretNotFound},
+		{"a taken label", httpsecretdom.ErrNameTaken, http.StatusConflict, apierr.CodeHTTPSecretNameTaken},
+		{"ciphertext the current key cannot open", httpsecretdom.ErrValueUnreadable, http.StatusConflict, apierr.CodeHTTPSecretValueUnreadable},
+		{"an empty label", fmt.Errorf("%w: x", httpsecretdom.ErrNameRequired), http.StatusBadRequest, apierr.CodeHTTPSecretInvalid},
+		{"an empty value", httpsecretdom.ErrValueRequired, http.StatusBadRequest, apierr.CodeHTTPSecretInvalid},
+		{"a journal row of another project", automationdom.ErrAPICallNotFound, http.StatusNotFound, apierr.CodeAPICallNotFound},
+		{"a reset that would send twice", automationdom.ErrAPICallResetRefused, http.StatusConflict, apierr.CodeAPICallResetRefused},
+	} {
+		status, code := statusAndCodeFor(tc.err)
+		if status != tc.wantStatus || code != tc.wantCode {
+			t.Errorf("%s: expected (%d,%s), got (%d,%s)", tc.name, tc.wantStatus, tc.wantCode, status, code)
+		}
 	}
 }

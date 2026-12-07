@@ -3108,6 +3108,7 @@
 			"expandSidebar": "Expandir panel",
 			"tabGraph": "Gráfico",
 			"tabRuns": "Historial de ejecuciones",
+			"tabCalls": "Llamadas",
 			"tabDependencyMap": "Mapa de dependencias"
 		},
 		"palette": {
@@ -3310,6 +3311,18 @@
 				"headerValuePlaceholder": "Valor",
 				"addHeader": "Añadir cabecera",
 				"bodyLabel": "Cuerpo",
+				"secretMenuTitle": "Secreto",
+				"noSecrets": "Todavía no hay secretos guardados",
+				"newSecret": "Nuevo secreto…",
+				"idempotencyKeyLabel": "Clave de idempotencia",
+				"idempotencyKeyHint": "Qué identifica el mismo caso: {{task.id}} o un campo personalizado. Vacía significa la ejecución: se suprime un segundo recorrido, pero un disparador repetido volverá a enviar.",
+				"idempotencyKeyTooLong": "La clave debe quedar por debajo de {{max}} caracteres.",
+				"saveResponseLabel": "Guardar el cuerpo de la respuesta",
+				"saveResponseHint": "Almacena la respuesta del destinatario durante un día, legible solo con el permiso de conectores. Una respuesta suele contener datos personales.",
+				"credentialInConfig": "«{{name}}» contiene la credencial en sí, así que activar el flujo se rechazaría: cualquiera que lo lea vería el token.",
+				"migrateToSecret": "Mover a un secreto",
+				"secretPointsAt": "Referencia a «{{name}}»",
+				"secretUnresolved": "un secreto que ya no está disponible",
 				"waitMinutesLabel": "Espera (minutos)",
 				"waitMinutesHint": "Cuánto tiempo pausar aquí antes de continuar al siguiente nodo.",
 				"updateSprintHint": "Solo se cambian los campos que rellenes a continuación — el resto del sprint permanece intacto.",
@@ -3601,6 +3614,35 @@
 			},
 			"startedAt": "Iniciado {{time}}",
 			"viewSteps": "Ver pasos"
+		},
+		"calls": {
+			"loading": "Cargando el registro…",
+			"loadFailed": "No se pudo cargar el registro de llamadas.",
+			"empty": "Este flujo todavía no ha enviado nada.",
+			"filterStatus": "Estado",
+			"filterKind": "Bloque",
+			"filterAll": "Todos",
+			"status": {
+				"pending": "Pendiente",
+				"sent": "Enviada",
+				"failed": "Fallida",
+				"unknown": "Desconocido"
+			},
+			"kind": {
+				"call_api": "Llamada a API",
+				"docauto_send": "Envío de documento"
+			},
+			"attempts": "Intentos: {{count}}",
+			"duplicates": "Suprimidos: {{count}}",
+			"keyLabel": "Clave",
+			"showBody": "Mostrar la respuesta",
+			"hideBody": "Ocultar la respuesta",
+			"bodyEmpty": "La copia guardada ya se eliminó.",
+			"bodyFailed": "No se pudo cargar la respuesta.",
+			"reset": "Permitir reenviarla",
+			"resetReasonPlaceholder": "Qué comprobó (opcional)",
+			"resetConfirm": "Liberar",
+			"resetFailed": "No se pudo liberar la llamada."
 		},
 		"dependencyMap": {
 			"title": "Mapa de dependencias",

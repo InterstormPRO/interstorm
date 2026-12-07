@@ -9,6 +9,11 @@ import type {
 // renders a comment carrying this payload as a clickable question.
 const ASK_QUESTION_MARKER = "paca-ask-question";
 
+// A batch is capped so the card stays answerable at a glance — the same
+// ceiling paca-clarify recommends for clarifying questions.
+const MAX_QUESTIONS = 6;
+const MAX_OPTIONS = 10;
+
 const OptionSchema = z.union([
 	z.string().min(1),
 	z.object({
@@ -17,56 +22,136 @@ const OptionSchema = z.union([
 	}),
 ]);
 
-const AskUserQuestionSchema = z.object({
+/** One question with its choices, standalone or inside `questions[]`. */
+const QuestionSchema = z.object({
 	question: z.string().min(1),
-	options: z.array(OptionSchema).min(1).max(10),
+	options: z.array(OptionSchema).min(1).max(MAX_OPTIONS),
 	multiSelect: z.boolean().optional(),
-	mention: z.string().optional(),
-	projectId: z.string().optional(),
-	taskId: z.string().optional(),
-	docId: z.string().optional(),
 });
+
+// Either a single question (`question` + `options`) or a batch (`questions[]`).
+// The single form stays accepted because skills, agents and already-stored tool
+// calls were written before batching existed and pass only it.
+const AskUserQuestionSchema = z
+	.object({
+		question: z.string().min(1).optional(),
+		options: z.array(OptionSchema).min(1).max(MAX_OPTIONS).optional(),
+		multiSelect: z.boolean().optional(),
+		questions: z.array(QuestionSchema).min(1).max(MAX_QUESTIONS).optional(),
+		mention: z.string().optional(),
+		projectId: z.string().optional(),
+		taskId: z.string().optional(),
+		docId: z.string().optional(),
+	})
+	.refine((input) => Boolean(input.questions) !== Boolean(input.question), {
+		message:
+			"Pass either question + options, or a questions[] batch — not both, and not neither",
+	});
+
+type AskItem = {
+	question: string;
+	options: { label: string; description?: string }[];
+	multiSelect: boolean;
+};
+
+function toAskItem(raw: z.infer<typeof QuestionSchema>): AskItem {
+	return {
+		question: raw.question,
+		options: raw.options.map((o) => (typeof o === "string" ? { label: o } : o)),
+		multiSelect: raw.multiSelect === true,
+	};
+}
+
+/** The questions to show: one item for the legacy form, N for `questions[]`. */
+function askItems(input: z.infer<typeof AskUserQuestionSchema>): AskItem[] {
+	if (input.questions) return input.questions.map(toAskItem);
+	return [
+		toAskItem({
+			question: input.question ?? "",
+			options: input.options ?? [],
+			multiSelect: input.multiSelect,
+		}),
+	];
+}
+
+/** The payload the web turns into a question card. `questions` carries the
+ *  batch; the first question is also spread at the top level so a web build
+ *  older than batching still renders something instead of dropping the card. */
+function askPayload(items: AskItem[]) {
+	return { type: ASK_QUESTION_MARKER, ...items[0], questions: items };
+}
+
+const OPTION_ITEMS_SCHEMA = {
+	anyOf: [
+		{ type: "string" },
+		{
+			type: "object",
+			properties: {
+				label: { type: "string" },
+				description: { type: "string" },
+			},
+			required: ["label"],
+		},
+	],
+};
 
 export function getAskTools(): Tool[] {
 	return [
 		{
 			name: "ask_user_question",
 			description:
-				"Ask the user a multiple-choice question and let them pick the answer with a click instead of typing. " +
-				"Use it when you need a decision you can't make yourself (which approach, which file, confirm a risky step) and the choices are a short, known list. " +
-				"In a chat conversation, omit projectId/taskId/docId: the question is shown in the chat and the user's choice arrives as their next message. " +
-				"When working from a task or document, pass projectId plus taskId (or docId): the question is posted as a comment there and the user's choice comes back as a reply comment that @-mentions you. " +
-				"The tool returns immediately without an answer — after calling it, stop and wait; do not guess an answer or keep working on the blocked part. " +
+				"Ask the user one or several multiple-choice questions and let them pick answers with clicks instead of typing. " +
+				"Use it when you need decisions you can't make yourself (which approach, which format, confirm a risky step) and the choices are a short, known list. " +
+				"Batch EVERY question you need into a single call with questions[] (up to 6): the user then answers them all in one message. " +
+				"Calling this tool several times in one turn is a mistake — only the first answer gets through, the rest of the questions are lost and you have to ask again. " +
+				"In a chat conversation, omit projectId/taskId/docId: the questions are shown in the chat and the user's answers arrive as their next message. " +
+				"When working from a task or document, pass projectId plus taskId (or docId): all questions go into ONE comment there and the answers come back as a single reply comment that @-mentions you. " +
+				"The tool returns immediately without answers — after calling it, stop and wait; do not guess an answer or keep working on the blocked part. " +
+				"For one question, the legacy question + options form works too. " +
 				"The user can always type a custom answer too, so don't add an 'Other' option yourself.",
 			inputSchema: {
 				type: "object",
 				properties: {
+					questions: {
+						type: "array",
+						description:
+							"The questions to ask together, 1-6 of them. Preferred over question/options: one call, one card, one combined answer message.",
+						items: {
+							type: "object",
+							properties: {
+								question: {
+									type: "string",
+									description: "The complete question, ending with '?'.",
+								},
+								options: {
+									type: "array",
+									description: "2-10 short, distinct choices.",
+									items: OPTION_ITEMS_SCHEMA,
+								},
+								multiSelect: {
+									type: "boolean",
+									description:
+										"Allow choosing several options for this question (answers joined with commas). Default false.",
+								},
+							},
+							required: ["question", "options"],
+						},
+					},
 					question: {
 						type: "string",
-						description: "The complete question to ask, ending with '?'.",
+						description:
+							"A single question to ask, ending with '?'. Use instead of questions when there is only one.",
 					},
 					options: {
 						type: "array",
 						description:
-							"2-10 short, distinct choices. Each is a label string or an object with a label and an optional description explaining the trade-off.",
-						items: {
-							anyOf: [
-								{ type: "string" },
-								{
-									type: "object",
-									properties: {
-										label: { type: "string" },
-										description: { type: "string" },
-									},
-									required: ["label"],
-								},
-							],
-						},
+							"2-10 short, distinct choices for the single `question`. Each is a label string or an object with a label and an optional description explaining the trade-off.",
+						items: OPTION_ITEMS_SCHEMA,
 					},
 					multiSelect: {
 						type: "boolean",
 						description:
-							"Allow choosing several options (answers are joined with commas). Default false.",
+							"For the single `question`: allow choosing several options (answers are joined with commas). Default false.",
 					},
 					mention: {
 						type: "string",
@@ -89,7 +174,6 @@ export function getAskTools(): Tool[] {
 							"The technical UUID of the document to ask on. Requires projectId.",
 					},
 				},
-				required: ["question", "options"],
 			},
 		},
 	];
@@ -124,10 +208,8 @@ export async function handleAskTool(
 		throw new Error(`Unknown ask tool: ${toolName}`);
 	}
 	const input = AskUserQuestionSchema.parse(args);
-	const options = input.options.map((o) =>
-		typeof o === "string" ? { label: o } : o,
-	);
-	const multiSelect = input.multiSelect === true;
+	const items = askItems(input);
+	const label = items.length > 1 ? `${items.length} questions` : "A question";
 
 	if (input.taskId || input.docId) {
 		if (!input.projectId) {
@@ -136,16 +218,9 @@ export async function handleAskTool(
 		if (input.taskId && input.docId) {
 			throw new Error("Pass either taskId or docId, not both");
 		}
-		const payload = JSON.stringify(
-			{
-				type: ASK_QUESTION_MARKER,
-				question: input.question,
-				options,
-				multiSelect,
-			},
-			null,
-			2,
-		);
+		// One comment for the whole batch: N comments would split the answer
+		// across N reply threads and the agent would get only some of them.
+		const payload = JSON.stringify(askPayload(items), null, 2);
 		const mention =
 			input.mention?.trim().replace(/^@/, "") ||
 			conversationOwnerMention(ownerMemberId);
@@ -162,7 +237,7 @@ export async function handleAskTool(
 			content: [
 				{
 					type: "text",
-					text: "Question posted as a comment. Stop now and wait: the user's choice will arrive as a reply comment that mentions you.",
+					text: `${label} posted as one comment. Stop now and wait: the user's answers will arrive as a reply comment that mentions you.`,
 				},
 			],
 		};
@@ -171,17 +246,12 @@ export async function handleAskTool(
 	// Some agent runtimes (e.g. Goose-wrapped CLIs) report tool input as an
 	// empty object, so the chat UI could not show the question from the call
 	// alone. Echo it in the result too, where it always reaches the client.
-	const payload = JSON.stringify({
-		type: ASK_QUESTION_MARKER,
-		question: input.question,
-		options,
-		multiSelect,
-	});
+	const payload = JSON.stringify(askPayload(items));
 	return {
 		content: [
 			{
 				type: "text",
-				text: `Question shown to the user. Stop now and wait: their choice will arrive as their next message.\n\n\`\`\`paca-ask\n${payload}\n\`\`\``,
+				text: `${label} shown to the user. Stop now and wait: their answers will arrive together as their next message.\n\n\`\`\`paca-ask\n${payload}\n\`\`\``,
 			},
 		],
 	};

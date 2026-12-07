@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { parseAskAnswers } from "@/lib/ask-question";
 import { ChatProvider } from "./chat-context";
-import { ToolFallback } from "./tool-fallback";
+import { AskGroupCard, ToolFallback } from "./tool-fallback";
 import type { ChatToolCallPart } from "./types";
 
 function baseProps(overrides: Partial<ChatToolCallPart> = {}) {
@@ -15,7 +16,6 @@ function baseProps(overrides: Partial<ChatToolCallPart> = {}) {
 			...overrides,
 		} as ChatToolCallPart,
 		status: { type: "complete" } as const,
-		isLastMessage: true,
 	};
 }
 
@@ -78,5 +78,88 @@ describe("ToolFallback expand state", () => {
 		expect(getTrigger(/push_branch/i).getAttribute("aria-expanded")).toBe(
 			"false",
 		);
+	});
+});
+
+function askPart(n: number): ChatToolCallPart {
+	return {
+		type: "tool-call",
+		toolCallId: `ask-${n}`,
+		toolName: "mcp__paca__ask_user_question",
+		// The legacy one-question-per-call shape, as an agent that never learned
+		// about questions[] still sends it.
+		argsText: JSON.stringify({
+			question: `Q${n}?`,
+			options: [{ label: `A${n}` }],
+		}),
+		result: "",
+	} as ChatToolCallPart;
+}
+
+function renderGroup(
+	parts: ChatToolCallPart[],
+	options: {
+		answered?: null | { question: string; answer: string | null }[];
+		active?: boolean;
+	} = {},
+) {
+	const send = vi.fn();
+	render(
+		<ChatProvider value={{ isRunning: false, lastMessageId: "m", send }}>
+			<AskGroupCard
+				parts={parts}
+				answered={options.answered ?? null}
+				active={options.active ?? true}
+			/>
+		</ChatProvider>,
+	);
+	return send;
+}
+
+describe("AskGroupCard", () => {
+	it("shows every question of the turn as one card", () => {
+		renderGroup([askPart(1), askPart(2), askPart(3)]);
+		for (const q of ["Q1?", "Q2?", "Q3?"]) {
+			expect(screen.getByText(q)).toBeInTheDocument();
+		}
+		expect(
+			screen.getAllByRole("button", { name: /Send answers/ }),
+		).toHaveLength(1);
+	});
+
+	it("sends one message carrying all answers", () => {
+		const send = renderGroup([askPart(1), askPart(2), askPart(3)]);
+		fireEvent.click(screen.getByRole("button", { name: "A1" }));
+		// A single click is not an answer for the whole batch.
+		expect(send).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: /Send answers/ }));
+		expect(send).toHaveBeenCalledTimes(1);
+		expect(parseAskAnswers(String(send.mock.calls[0][0]))).toEqual([
+			{ question: "Q1?", answer: "A1" },
+			{ question: "Q2?", answer: null },
+			{ question: "Q3?", answer: null },
+		]);
+	});
+
+	it("keeps a lone question answering with one click", () => {
+		const send = renderGroup([askPart(1)]);
+		fireEvent.click(screen.getByRole("button", { name: "A1" }));
+		expect(parseAskAnswers(String(send.mock.calls[0][0]))).toEqual([
+			{ question: "Q1?", answer: "A1" },
+		]);
+	});
+
+	it("renders the answers it already sent instead of a fresh card", () => {
+		renderGroup([askPart(1), askPart(2)], {
+			answered: [{ question: "Q1?", answer: "A1" }],
+		});
+		expect(screen.getByText("Q1? — A1")).toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "A2" })).toBeNull();
+		expect(screen.queryByRole("button", { name: /Send answers/ })).toBeNull();
+	});
+
+	it("locks the questions once the turn is no longer the answerable one", () => {
+		renderGroup([askPart(1)], { active: false });
+		expect(screen.getByRole("button", { name: "A1" })).toBeDisabled();
 	});
 });

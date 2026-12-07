@@ -228,6 +228,9 @@
 	"askQuestion": {
 		"otherPlaceholder": "또는 직접 답변을 입력하세요…",
 		"submit": "답변 보내기",
+		"submitAll": "답변 보내기({{answered}}/{{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "답변 없음",
 		"answered": "답변함: {{answer}}"
 	},
 	"paneResize": {

@@ -228,6 +228,9 @@
 	"askQuestion": {
 		"otherPlaceholder": "または自分の回答を入力…",
 		"submit": "回答を送信",
+		"submitAll": "回答を送信（{{answered}}/{{total}}件）",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "回答なし",
 		"answered": "回答しました: {{answer}}"
 	},
 	"paneResize": {

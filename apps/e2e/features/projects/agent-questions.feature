@@ -1,15 +1,17 @@
 @projects @agent-questions
 Feature: Agent questions and mentions
-  An agent can ask the user a multiple-choice question with the
-  ask_user_question MCP tool. In a chat conversation the question is shown as
-  a card under the tool call and the picked answer is sent as the user's next
-  message. On a task or document it is posted as a comment carrying a
-  `paca-ask` code block; the activity pane renders that comment as the same
-  card and posts the answer as a reply that @-mentions the asking member, which
-  is what wakes an agent. Plain-text @mentions in task and document comments
-  (what agents write) are turned into real mention badges by the API, and a
-  person mentioned in a document comment gets an in-app notification that
-  opens the document.
+  An agent can ask the user one or several multiple-choice questions with the
+  ask_user_question MCP tool, and a batch is answered together: one card, one
+  submit, one answer. In a chat conversation the questions are shown as a card
+  under the tool call — calls made one after another in the same turn are folded
+  into that single card too — and the answers go out as the user's next message,
+  a `paca-ask-answer` block the agent parses. On a task or document it is posted
+  as one comment carrying a `paca-ask` code block; the activity pane renders that
+  comment as the same card and posts the answers as one reply that @-mentions the
+  asking member, which is what wakes an agent. Plain-text @mentions in task and
+  document comments (what agents write) are turned into real mention badges by
+  the API, and a person mentioned in a document comment gets an in-app
+  notification that opens the document.
 
   The e2e stack has no LLM credentials, so the agent side is simulated: the
   question comments are posted over the API (as the admin, so the answer's
@@ -75,8 +77,8 @@ Feature: Agent questions and mentions
     Scenario Outline: Picking an option posts a reply that mentions the asker
       Given a <target> comment carrying a "paca-ask" question with options "Test 1", "Test 2" is posted over the API
       When the user opens the <target> and clicks "Test 2"
-      Then "You answered: Test 2" should be shown
-      And a reply comment "Test 2" with a mention of the asker should be stored
+      Then "Test 123? — Test 2" should be shown
+      And a reply comment with a "paca-ask-answer" block and a mention of the asker should be stored
 
       Examples:
         | target   |
@@ -86,8 +88,8 @@ Feature: Agent questions and mentions
     Scenario Outline: A multi-select question collects several options
       Given a <target> comment carrying a question that allows several answers is posted over the API
       When the user opens the <target>, picks "Test 1" and "Test 3" and clicks "Send answer"
-      Then "You answered: Test 1, Test 3" should be shown
-      And a reply comment "Test 1, Test 3" should be stored
+      Then "Which? — Test 1, Test 3" should be shown
+      And a reply comment answering "Which?" with "Test 1, Test 3" should be stored
 
       Examples:
         | target   |
@@ -97,8 +99,21 @@ Feature: Agent questions and mentions
     Scenario Outline: The user can type their own answer
       Given a <target> comment carrying a "paca-ask" question is posted over the API
       When the user opens the <target>, types "Something else" and clicks "Send answer"
-      Then "You answered: Something else" should be shown
-      And a reply comment "Something else" should be stored
+      Then "Which? — Something else" should be shown
+      And a reply comment answering "Which?" with "Something else" should be stored
+
+      Examples:
+        | target   |
+        | task     |
+        | document |
+
+    Scenario Outline: A batch of questions is one card and one reply
+      Given a <target> comment carrying the "paca-ask" questions "Test 1?", "Test 2?", "Test 3?" is posted over the API
+      When the user opens the <target> and answers "Test 1?" and "Test 2?"
+      Then the third question should still be answerable
+      When the user clicks "Send answers"
+      Then one reply comment should carry the three answers, the last one empty
+      And a skipped question should be shown as "Test 3? — no answer"
 
       Examples:
         | target   |
@@ -113,3 +128,10 @@ Feature: Agent questions and mentions
       When the user opens the conversation
       Then the question and its options should be visible without expanding anything
       And clicking "Test 1" should send "Test 1" as a message in that conversation
+
+    Scenario: Several calls of one turn share a card and one answer message
+      Given a conversation whose transcript holds three ask_user_question calls
+      When the user opens the conversation
+      Then the three questions should be shown in a single card
+      When the user answers two of them and clicks "Send answers"
+      Then exactly one message should be sent, carrying all three answers

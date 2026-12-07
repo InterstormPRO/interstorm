@@ -228,6 +228,9 @@
 	"askQuestion": {
 		"otherPlaceholder": "O escribe tu propia respuesta…",
 		"submit": "Enviar respuesta",
+		"submitAll": "Enviar respuestas ({{answered}} de {{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "sin respuesta",
 		"answered": "Respondiste: {{answer}}"
 	},
 	"paneResize": {

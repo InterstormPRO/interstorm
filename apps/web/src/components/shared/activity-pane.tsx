@@ -5,6 +5,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import {
+	Check,
 	Cog,
 	GitBranch,
 	MessageSquare,
@@ -55,7 +56,12 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useActorAvatar } from "@/hooks/use-actor-avatar";
-import { extractAskQuestion } from "@/lib/ask-question";
+import {
+	type AskAnswer,
+	encodeAskAnswerBlock,
+	extractAskAnswers,
+	extractAskQuestion,
+} from "@/lib/ask-question";
 import { searchMentionableMembers } from "@/lib/mention-api";
 import { timeAgo } from "@/lib/time-ago";
 import { cn } from "@/lib/utils";
@@ -199,23 +205,33 @@ export function ActivityPane<T extends ActivityEntry>({
 		[data],
 	);
 
-	// An agent's multiple-choice comment counts as answered once anyone else
-	// has commented after it.
-	const answeredAskIds = useMemo(() => {
+	// An agent's question comment counts as answered once anyone else has
+	// commented after it. When that reply carries the structured batch answers,
+	// they are shown on the card instead of only locking it.
+	const askState = useMemo(() => {
 		const answered = new Set<string>();
+		const picked = new Map<string, AskAnswer[]>();
 		sorted.forEach((entry, i) => {
 			if (entry.activity_type !== "comment") return;
 			if (!extractAskQuestion(getCommentBlocks(entry.content))) return;
-			const replied = sorted
+			const replies = sorted
 				.slice(i + 1)
-				.some(
+				.filter(
 					(later) =>
 						later.activity_type === "comment" &&
 						later.actor_id !== entry.actor_id,
 				);
-			if (replied) answered.add(entry.id);
+			if (replies.length === 0) return;
+			answered.add(entry.id);
+			for (const reply of replies) {
+				const found = extractAskAnswers(getCommentBlocks(reply.content));
+				if (found) {
+					picked.set(entry.id, found.answers);
+					break;
+				}
+			}
 		});
-		return answered;
+		return { answered, picked };
 	}, [sorted, getCommentBlocks]);
 
 	const hasNonCommentActivity = useMemo(
@@ -283,38 +299,38 @@ export function ActivityPane<T extends ActivityEntry>({
 		},
 	});
 
-	// Posts the chosen answer as a reply that @-mentions the asking agent, so
-	// the comment-mention trigger wakes it up with the answer.
-	const answerAsk = async (entry: T, answer: string) => {
+	// Posts the whole batch as one reply that @-mentions the asking agent, so the
+	// comment-mention trigger wakes it up with every answer at once. The answers
+	// ride on a `paca-ask-answer` block: read as fenced JSON by the agent (the
+	// activity feed converts comment blocks to Markdown), rendered as a list.
+	const answerAsk = async (entry: T, answers: AskAnswer[]) => {
 		if (!addComment) return;
 		const members = await searchMentionableMembers(
 			projectId,
 			entry.actor_username,
 		).catch(() => []);
 		const agent = members.find((m) => m.username === entry.actor_username);
-		const content: unknown[] = [];
+		const blocks: unknown[] = [];
 		if (agent) {
-			content.push(
-				{
-					type: "teamMention",
-					props: { id: agent.id, name: agent.name, avatar: "" },
-				},
-				{ type: "text", text: " ", styles: {} },
-			);
-		}
-		content.push({ type: "text", text: answer, styles: {} });
-		await addMutation.mutateAsync([
-			{
+			blocks.push({
 				type: "paragraph",
 				props: {
 					textColor: "default",
 					backgroundColor: "default",
 					textAlignment: "left",
 				},
-				content,
+				content: [
+					{
+						type: "teamMention",
+						props: { id: agent.id, name: agent.name, avatar: "" },
+					},
+					{ type: "text", text: " ", styles: {} },
+				],
 				children: [],
-			},
-		]);
+			});
+		}
+		blocks.push(encodeAskAnswerBlock(answers));
+		await addMutation.mutateAsync(blocks);
 	};
 
 	const updateMutation = useMutation({
@@ -492,7 +508,8 @@ export function ActivityPane<T extends ActivityEntry>({
 							queryKey={queryKey}
 							currentUserId={currentUserId}
 							editingCommentId={editingCommentId}
-							askAnswered={answeredAskIds.has(entry.id)}
+							askAnswered={askState.answered.has(entry.id)}
+							askPicked={askState.picked.get(entry.id) ?? null}
 							onAnswerAsk={addComment ? answerAsk : undefined}
 							onStartEdit={(commentId) => {
 								setEditingCommentId(commentId);
@@ -586,7 +603,10 @@ interface ActivityItemInnerProps<T extends ActivityEntry> {
 	editingCommentId: string | null;
 	onStartEdit: (commentId: string) => void;
 	askAnswered: boolean;
-	onAnswerAsk?: (entry: T, answer: string) => Promise<void>;
+	/** The batch answers already posted under this question comment, if the
+	 *  reply that answered it was a structured one. */
+	askPicked: AskAnswer[] | null;
+	onAnswerAsk?: (entry: T, answers: AskAnswer[]) => Promise<void>;
 }
 
 function ActivityItemInner<T extends ActivityEntry>({
@@ -605,6 +625,7 @@ function ActivityItemInner<T extends ActivityEntry>({
 	editingCommentId,
 	onStartEdit,
 	askAnswered,
+	askPicked,
 	onAnswerAsk,
 }: ActivityItemInnerProps<T>) {
 	const { t } = useTranslation("shared");
@@ -612,7 +633,11 @@ function ActivityItemInner<T extends ActivityEntry>({
 	const qc = useQueryClient();
 	const rawCommentBlocks = getCommentBlocks(entry.content);
 	const askComment = extractAskQuestion(rawCommentBlocks);
-	const commentBlocks = askComment ? askComment.rest : rawCommentBlocks;
+	// A reply carrying answers shows them as a list, never as the raw JSON block.
+	const answerComment = askComment ? null : extractAskAnswers(rawCommentBlocks);
+	const commentBlocks = answerComment
+		? answerComment.rest
+		: (askComment?.rest ?? rawCommentBlocks);
 	const [diffOpen, setDiffOpen] = useState(false);
 	const [revertPending, setRevertPending] = useState(false);
 	const [revertError, setRevertError] = useState<string | null>(null);
@@ -723,18 +748,38 @@ function ActivityItemInner<T extends ActivityEntry>({
 								<CommentDisplay blocks={commentBlocks} />
 							</div>
 						) : (
-							!askComment && (
+							!askComment &&
+							!answerComment && (
 								<p className="text-sm text-foreground leading-relaxed">
 									{blocksToText(commentBlocks ?? [])}
 								</p>
 							)
 						)}
+						{answerComment && (
+							<ul
+								data-slot="ask-answer-list"
+								className="mt-2 flex flex-col gap-1 rounded-md border border-border/50 bg-muted/30 p-2.5 text-xs"
+							>
+								{answerComment.answers.map((answer) => (
+									<li key={answer.question} className="flex items-start gap-2">
+										<Check className="mt-0.5 size-3.5 shrink-0 text-primary" />
+										<span className="min-w-0 break-words">
+											{t("askQuestion.answerLine", {
+												question: answer.question,
+												answer: answer.answer ?? t("askQuestion.skipped"),
+											})}
+										</span>
+									</li>
+								))}
+							</ul>
+						)}
 						{askComment && (
 							<AskQuestionCard
-								ask={askComment.ask}
+								asks={askComment.asks}
+								answered={askPicked}
 								className="mt-2"
 								disabled={askAnswered || !onAnswerAsk}
-								onAnswer={(answer) => onAnswerAsk?.(entry, answer)}
+								onAnswer={(answers) => onAnswerAsk?.(entry, answers)}
 							/>
 						)}
 					</div>

@@ -228,6 +228,9 @@
 	"askQuestion": {
 		"otherPlaceholder": "Or type your own answer…",
 		"submit": "Send answer",
+		"submitAll": "Send answers ({{answered}} of {{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "no answer",
 		"answered": "You answered: {{answer}}"
 	},
 	"paneResize": {

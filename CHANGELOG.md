@@ -549,6 +549,30 @@ the released version with its date.
 
 ### Fixed
 
+- **Answering one of an agent's questions no longer locks the others.** An agent
+  that needed four clarifications asked four questions and the card accepted the
+  first click: the answer went out immediately, the card locked and the remaining
+  three were lost, so the agent had to ask again. A question now travels as a
+  **batch** end to end. The MCP tool takes `questions[]` — 1 to 6 questions, 2 to
+  10 options each, `question`/`options` still accepted for a single one, both at
+  once refused — and writes the whole batch into ONE comment on a task or
+  document; in chat, several `ask_user_question` calls made in the same turn are
+  folded into the one card that is already there. The card collects an answer per
+  question and sends them together: one **Send answers (N of M)** click, one
+  message, one reply comment that @-mentions the agent (a mention is what wakes
+  it). Answers go as a `paca-ask-answer` block rather than translated prose — a
+  fenced JSON payload the web, the comment renderer and the agent all read, and
+  nothing a localization can break; a question the person skipped comes back as
+  `null` and is shown as *no answer* instead of quietly becoming one. A card is
+  locked by the history rather than by a turn being over: answered state is
+  derived from the messages (or reply comments) that already carry the answers,
+  and only the newest ask card is answerable, so a reload cannot be clicked
+  twice. Backwards compatible both ways — an older MCP payload renders its single
+  question and still submits on one click, a newer payload renders in a web build
+  that predates batching — and text the person types themselves is never decoded
+  as an answer. See the `ask_user_question` section of
+  `apps/mcp/ALL_TOOLS.md`; `apps/e2e/features/projects/agent-questions.feature`
+  and `ask-question.test.ts` cover the batch, the skip and the folded calls.
 - Saving a chat agent's settings from the **Overview** tab failed with
   `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`: the form sent the git committer,
   Docker and default environment/folder fields the server rejects for a

@@ -208,8 +208,8 @@ router table. Its content defines the behavior below.
 - Start in plain language; switch to technical detail (paths, APIs, data model)
   when the user writes technically or asks. Honor "explain simply" / "go
   technical" at any time.
-- One question at a time; play back understanding before drafting. Use
-  `ask_user_question` when an answer is required.
+- All clarifying questions in one `ask_user_question` call (`questions[]`), so the
+  user answers them together; play back understanding before drafting.
 - Read code only when it changes the answer: `workspace_inspect`, then
   `workspace_prepare` with `strategy: "clone"`, then read files.
 

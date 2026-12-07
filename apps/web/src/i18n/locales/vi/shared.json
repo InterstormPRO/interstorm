@@ -228,6 +228,9 @@
 	"askQuestion": {
 		"otherPlaceholder": "Hoặc nhập câu trả lời của bạn…",
 		"submit": "Gửi câu trả lời",
+		"submitAll": "Gửi câu trả lời ({{answered}}/{{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "không có câu trả lời",
 		"answered": "Bạn đã trả lời: {{answer}}"
 	},
 	"paneResize": {

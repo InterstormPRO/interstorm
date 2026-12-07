@@ -36,7 +36,7 @@ import {
 import { MarkdownText } from "@/components/chat/markdown-text";
 import { ReasoningGroup } from "@/components/chat/reasoning";
 import { SourcesBlock, SourcesProvider } from "@/components/chat/sources";
-import { ToolFallback } from "@/components/chat/tool-fallback";
+import { AskGroupCard, ToolFallback } from "@/components/chat/tool-fallback";
 import { ToolGroup } from "@/components/chat/tool-group";
 import { TooltipIconButton } from "@/components/chat/tooltip-icon-button";
 import {
@@ -71,8 +71,11 @@ import { Spinner } from "@/components/ui/spinner";
 import { getAnnotation } from "@/lib/annotation-api";
 import { matchAnnotationLinkOnly } from "@/lib/annotation-link";
 import {
+	type AskAnswer,
 	isAskQuestionTool,
-	parseAskQuestionFromCall,
+	parseAskAnswers,
+	parseAskQuestionsFromCall,
+	splitAskAnswers,
 } from "@/lib/ask-question";
 import {
 	type ChatAttachment,
@@ -217,6 +220,8 @@ export const Thread: FC<ThreadProps> = ({
 		() => ({ isRunning, lastMessageId, send: onSend }),
 		[isRunning, lastMessageId, onSend],
 	);
+	// Which ask cards the person already answered, and which one is still open.
+	const { answersAfter, lastAskIndex } = useAskAnswerState(messages);
 
 	// A user turn carries only the ids of the files attached to it, so its cards
 	// are resolved here against the dialog's own file list — which also survives
@@ -297,6 +302,8 @@ export const Thread: FC<ThreadProps> = ({
 												environmentReady={environmentReady}
 												pendingLabel={pendingLabel}
 												artifactTaskLink={artifactTaskLink}
+												askAnswers={answersAfter[index]}
+												askActive={index === lastAskIndex}
 											/>
 										)}
 									</MessageScrollerItem>
@@ -782,6 +789,7 @@ const UserMessage: FC<{
 	 *  person's own file too, since it is a row of the same table. */
 	taskLink?: ArtifactsTaskLink | undefined;
 }> = ({ message, attachmentIndex, taskLink }) => {
+	const { t } = useTranslation("shared");
 	const contextItems = useMemo(
 		() => parseContextItems(message.metadata?.custom?.contextItems),
 		[message.metadata],
@@ -796,6 +804,12 @@ const UserMessage: FC<{
 		.filter((p): p is Extract<ChatPart, { type: "text" }> => p.type === "text")
 		.map((p) => p.text)
 		.join("\n");
+	// An answer to an agent's questions travels as a fenced JSON block the agent
+	// parses; the person gets a readable list instead of raw JSON.
+	const { answers: sentAnswers, rest } = useMemo(
+		() => splitAskAnswers(text),
+		[text],
+	);
 
 	return (
 		<Message
@@ -805,10 +819,28 @@ const UserMessage: FC<{
 		>
 			<MessageContent>
 				<ContextItemReadOnlyRow items={contextItems} />
-				{text && (
+				{sentAnswers && (
+					<ul
+						data-slot="ask-answer-list"
+						className="flex flex-col gap-1 rounded-md border border-border/50 bg-muted/30 p-2.5 text-xs"
+					>
+						{sentAnswers.map((answer) => (
+							<li key={answer.question} className="flex items-start gap-2">
+								<CheckIcon className="mt-0.5 size-3.5 shrink-0 text-primary" />
+								<span className="min-w-0 break-words">
+									{t("askQuestion.answerLine", {
+										question: answer.question,
+										answer: answer.answer ?? t("askQuestion.skipped"),
+									})}
+								</span>
+							</li>
+						))}
+					</ul>
+				)}
+				{rest && (
 					<Bubble align="end" variant="muted">
 						<BubbleContent className="whitespace-pre-wrap">
-							{text}
+							{rest}
 						</BubbleContent>
 					</Bubble>
 				)}
@@ -831,7 +863,9 @@ type PartBlock =
 			key: string;
 			running: boolean;
 	  }
-	| { kind: "ask"; part: ChatToolCallPart; key: string };
+	/** Every ask call of one run: the agent may still ask once per question, and
+	 *  those calls have to be answered together, so they fold into one card. */
+	| { kind: "ask"; parts: ChatToolCallPart[]; key: string };
 
 /** An ask_user_question call is a prompt for the user, not background work: it
  * stays outside the collapsible tool group so its answer buttons are visible
@@ -839,7 +873,7 @@ type PartBlock =
 function isAskPart(part: ChatToolCallPart): boolean {
 	return (
 		isAskQuestionTool(part.toolName) &&
-		parseAskQuestionFromCall(part.argsText, part.result) !== null
+		parseAskQuestionsFromCall(part.argsText, part.result) !== null
 	);
 }
 
@@ -867,7 +901,11 @@ function groupParts(
 				});
 			}
 		} else if (isAskPart(part)) {
-			blocks.push({ kind: "ask", part, key: part.toolCallId });
+			if (last?.kind === "ask") {
+				last.parts.push(part);
+			} else {
+				blocks.push({ kind: "ask", parts: [part], key: `a${part.toolCallId}` });
+			}
 		} else if (last?.kind === "tools") {
 			last.parts.push(part);
 			last.running ||= toolCallStatus(part, messageRunning).type === "running";
@@ -890,18 +928,61 @@ function messageText(message: ChatMessage): string {
 		.join("\n\n");
 }
 
+function hasAskPart(message: ChatMessage): boolean {
+	return (
+		message.role === "assistant" &&
+		message.content.some(
+			(p) => p.type === "tool-call" && isAskPart(p as ChatToolCallPart),
+		)
+	);
+}
+
+/**
+ * Which ask cards are already answered and which one may still be answered.
+ *
+ * Derived from the conversation rather than from the card's local state, so a
+ * reload shows the same thing and an answered card cannot be clicked twice:
+ * `answersAfter[i]` holds every answer sent below message i, and only the newest
+ * ask message is active — an older one was superseded by the agent's next turn.
+ */
+function useAskAnswerState(messages: readonly ChatMessage[]) {
+	return useMemo(() => {
+		const answersAfter: AskAnswer[][] = new Array(messages.length);
+		const merged = new Map<string, AskAnswer>();
+		let lastAskIndex = -1;
+		for (let i = messages.length - 1; i >= 0; i--) {
+			answersAfter[i] = [...merged.values()];
+			const message = messages[i];
+			if (message.role === "user") {
+				for (const answer of parseAskAnswers(messageText(message)) ?? []) {
+					merged.set(answer.question, answer);
+				}
+			} else if (lastAskIndex === -1 && hasAskPart(message)) {
+				lastAskIndex = i;
+			}
+		}
+		return { answersAfter, lastAskIndex };
+	}, [messages]);
+}
+
 const AssistantMessage: FC<{
 	message: ChatMessage;
 	isLast: boolean;
 	environmentReady: boolean;
 	pendingLabel: string | undefined;
 	artifactTaskLink?: ArtifactsTaskLink | undefined;
+	/** Answers the user sent below this message: they lock and fill its ask card. */
+	askAnswers?: AskAnswer[] | undefined;
+	/** Whether this message carries the newest ask card, the only answerable one. */
+	askActive?: boolean | undefined;
 }> = ({
 	message,
 	isLast,
 	environmentReady,
 	pendingLabel,
 	artifactTaskLink,
+	askAnswers = [],
+	askActive = false,
 }) => {
 	const { t } = useTranslation("projects");
 	const running = message.status === "running";
@@ -954,11 +1035,11 @@ const AssistantMessage: FC<{
 								);
 							case "ask":
 								return (
-									<ToolFallback
+									<AskGroupCard
 										key={block.key}
-										part={block.part}
-										status={toolCallStatus(block.part, running)}
-										isLastMessage={isLast}
+										parts={block.parts}
+										answered={askAnswers}
+										active={askActive}
 									/>
 								);
 							case "tools":
@@ -973,7 +1054,6 @@ const AssistantMessage: FC<{
 												key={part.toolCallId}
 												part={part}
 												status={toolCallStatus(part, running)}
-												isLastMessage={isLast}
 											/>
 										))}
 									</ToolGroup>

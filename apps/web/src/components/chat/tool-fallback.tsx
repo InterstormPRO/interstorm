@@ -1,7 +1,7 @@
 "use client";
 
 import { CheckIcon, LoaderIcon, XCircleIcon } from "lucide-react";
-import { memo, useEffect, useMemo, useState } from "react";
+import { type FC, memo, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useChat } from "@/components/chat/chat-context";
 import type { ChatToolCallPart, ToolCallStatus } from "@/components/chat/types";
@@ -20,8 +20,10 @@ import {
 	TraceTitle,
 } from "@/components/ui/trace";
 import {
-	isAskQuestionTool,
-	parseAskQuestionFromCall,
+	type AskAnswer,
+	encodeAskAnswers,
+	mergeAskQuestions,
+	parseAskQuestionsFromCall,
 } from "@/lib/ask-question";
 import { collapseUnchangedContext, computeLineDiff } from "@/lib/diff-utils";
 import { cn } from "@/lib/utils";
@@ -233,58 +235,56 @@ function ToolFallbackResult({
 	);
 }
 
-// Chat-side rendering of the `ask_user_question` MCP tool: the question
-// arrives as the tool call's input, and picking an answer sends it as the
-// user's next message in the thread.
-function ToolFallbackAskQuestion({
-	toolCallId,
-	argsText,
-	result,
-	isLastMessage,
-}: {
-	toolCallId: string;
-	argsText?: string;
-	result?: unknown;
-	isLastMessage: boolean;
-}) {
+/**
+ * Chat-side rendering of the `ask_user_question` MCP tool for a whole turn: the
+ * questions arrive as the tool calls' input, and one or several calls are folded
+ * into a single card whose answers go back as ONE user message. Folding matters
+ * because an agent (or an older skill) may still call the tool once per question
+ * — as separate cards, the first click ends the turn and locks the rest.
+ */
+export const AskGroupCard: FC<{
+	parts: readonly ChatToolCallPart[];
+	/** Answers already sent for these questions, decoded from later messages. */
+	answered?: AskAnswer[] | null;
+	/** False once another ask group took the turn's place. */
+	active?: boolean;
+}> = ({ parts, answered = null, active = true }) => {
 	const { isRunning, send } = useChat();
-	const ask = parseAskQuestionFromCall(argsText, result);
-	if (!ask) return null;
+	const asks = useMemo(
+		() =>
+			mergeAskQuestions(
+				parts.map((part) =>
+					parseAskQuestionsFromCall(part.argsText, part.result),
+				),
+			),
+		[parts],
+	);
+	if (asks.length === 0) return null;
 
 	return (
-		<AskQuestionCard
-			key={toolCallId}
-			ask={ask}
-			// Only the latest question can be answered: an older one has
-			// already been followed by more conversation, and while the agent
-			// is still mid-turn a reply would just be queued behind it.
-			disabled={!isLastMessage || isRunning}
-			onAnswer={(answer) => send(answer)}
-		/>
+		<div data-slot="tool-fallback-ask" className="w-full min-w-0 py-1.5">
+			<AskQuestionCard
+				asks={asks}
+				answered={answered}
+				disabled={!active || isRunning}
+				onAnswer={(answers) => send(encodeAskAnswers(answers))}
+			/>
+		</div>
 	);
-}
+};
 
 type ToolFallbackProps = {
 	part: ChatToolCallPart;
 	status: ToolCallStatus;
-	/** Whether the message this call belongs to is the newest one. */
-	isLastMessage: boolean;
 };
 
-const ToolFallbackImpl = ({
-	part,
-	status,
-	isLastMessage,
-}: ToolFallbackProps) => {
+const ToolFallbackImpl = ({ part, status }: ToolFallbackProps) => {
 	const { t } = useTranslation("projects");
 	const { toolCallId, toolName, argsText, result, isError, artifact } = part;
 	const isRunning = status.type === "running";
 	const isCancelled =
 		status.type === "incomplete" && status.reason === "cancelled";
 	const diffs = getToolDiffs(artifact);
-	const isAskQuestion =
-		isAskQuestionTool(toolName) &&
-		parseAskQuestionFromCall(argsText, result) !== null;
 	const elapsedMs = useRunningElapsed(isRunning);
 
 	const [open, setOpenState] = useState(() => openToolCallIds.has(toolCallId));
@@ -293,19 +293,6 @@ const ToolFallbackImpl = ({
 		if (next) openToolCallIds.add(toolCallId);
 		else openToolCallIds.delete(toolCallId);
 	};
-
-	if (isAskQuestion) {
-		return (
-			<div data-slot="tool-fallback-ask" className="w-full min-w-0 py-1.5">
-				<ToolFallbackAskQuestion
-					toolCallId={toolCallId}
-					argsText={argsText}
-					result={result}
-					isLastMessage={isLastMessage}
-				/>
-			</div>
-		);
-	}
 
 	const lineStatus = isError ? "error" : isRunning ? "running" : undefined;
 	const Icon = isError ? XCircleIcon : isRunning ? LoaderIcon : CheckIcon;

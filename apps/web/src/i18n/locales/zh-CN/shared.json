@@ -228,6 +228,9 @@
 	"askQuestion": {
 		"otherPlaceholder": "或输入你自己的答案…",
 		"submit": "发送答案",
+		"submitAll": "发送答案（已答 {{answered}}/{{total}}）",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "未回答",
 		"answered": "你已回答:{{answer}}"
 	},
 	"paneResize": {

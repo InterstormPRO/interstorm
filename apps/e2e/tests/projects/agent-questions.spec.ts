@@ -66,21 +66,90 @@ function askBlock(
 	options: string[],
 	multiSelect = false,
 ): Json {
+	return askBatch([{ question, options, multiSelect }]);
+}
+
+/** The payload a batched ask_user_question call sends: `questions` carries every
+ *  question, and the first one also sits at the top level for a web build older
+ *  than batching. */
+function askPayload(
+	asks: { question: string; options: string[]; multiSelect?: boolean }[],
+): Json {
+	const shaped = asks.map((a) => ({
+		question: a.question,
+		options: a.options.map((label) => ({ label })),
+		multiSelect: a.multiSelect === true,
+	}));
+	return { type: "paca-ask-question", ...shaped[0], questions: shaped };
+}
+
+/** One comment for the whole batch, as the tool posts it. */
+function askBatch(
+	asks: { question: string; options: string[]; multiSelect?: boolean }[],
+): Json {
 	return {
 		type: "codeBlock",
 		props: { language: "paca-ask" },
-		content: [
-			text(
-				JSON.stringify({
-					type: "paca-ask-question",
-					question,
-					options: options.map((label) => ({ label })),
-					multiSelect,
-				}),
-			),
-		],
+		content: [text(JSON.stringify(askPayload(asks)))],
 		children: [],
 	};
+}
+
+/** The two events of one ask call whose input the runtime reported empty (as
+ *  Goose-wrapped CLIs do): the questions have to come from the tool result. */
+function askEvents(toolCallId: string, payload: Json): [string, Json][] {
+	return [
+		[
+			"tool_call",
+			{
+				sessionUpdate: "tool_call",
+				toolCallId,
+				title: "mcp: paca  ask user question",
+				rawInput: {},
+			},
+		],
+		[
+			"tool_call_update",
+			{
+				sessionUpdate: "tool_call_update",
+				toolCallId,
+				status: "completed",
+				content: [
+					{
+						type: "content",
+						content: {
+							type: "text",
+							text: `Question shown to the user. Stop now and wait.\n\n\`\`\`paca-ask\n${JSON.stringify(
+								payload,
+							)}\n\`\`\``,
+						},
+					},
+				],
+			},
+		],
+	];
+}
+
+/** The answers a reply comment carries, in the shape the agent parses. */
+function replyAnswers(blocks: Block[] | null): Json[] | null {
+	for (const block of blocks ?? []) {
+		if (block.type !== "codeBlock") continue;
+		const raw = inlineNodes([block])
+			.map((n) => n.text as string)
+			.join("");
+		try {
+			const payload = JSON.parse(raw) as Json;
+			if (
+				payload.type === "paca-ask-answer" &&
+				Array.isArray(payload.answers)
+			) {
+				return payload.answers as Json[];
+			}
+		} catch {
+			// An ordinary code block.
+		}
+	}
+	return null;
 }
 
 async function seedTask(
@@ -408,12 +477,15 @@ for (const kind of ["task", "doc"] as const) {
 
 			await askCard(page).getByRole("button", { name: "Test 2" }).click();
 
-			await expect(askCard(page)).toContainText("You answered: Test 2");
+			await expect(askCard(page)).toContainText("Test 123? — Test 2");
 			const reply = await waitForReply(
 				request,
 				target,
-				(c) => plainText(c.content).trim() === "Test 2",
+				(c) => replyAnswers(c.content) !== null,
 			);
+			expect(replyAnswers(reply.content)).toEqual([
+				{ question: "Test 123?", answer: "Test 2" },
+			]);
 			expect(mentions(reply.content).map((m) => m.props)).toEqual([
 				{ id: admin.id, name: admin.full_name, avatar: "" },
 			]);
@@ -433,11 +505,11 @@ for (const kind of ["task", "doc"] as const) {
 			await card.getByRole("button", { name: "Test 3" }).click();
 			await card.getByRole("button", { name: "Send answer" }).click();
 
-			await expect(card).toContainText("You answered: Test 1, Test 3");
+			await expect(card).toContainText("Which? — Test 1, Test 3");
 			await waitForReply(
 				request,
 				target,
-				(c) => plainText(c.content).trim() === "Test 1, Test 3",
+				(c) => replyAnswers(c.content)?.[0]?.answer === "Test 1, Test 3",
 			);
 		});
 
@@ -451,114 +523,156 @@ for (const kind of ["task", "doc"] as const) {
 				.fill("Something else");
 			await card.getByRole("button", { name: "Send answer" }).click();
 
-			await expect(card).toContainText("You answered: Something else");
+			await expect(card).toContainText("Which? — Something else");
 			await waitForReply(
 				request,
 				target,
-				(c) => plainText(c.content).trim() === "Something else",
+				(c) => replyAnswers(c.content)?.[0]?.answer === "Something else",
 			);
+		});
+
+		test("A batch of questions is one card answered with one reply", async ({
+			page,
+			request,
+		}) => {
+			await postComment(request, target, [
+				askBatch([
+					{ question: "Test 1?", options: ["A", "B"] },
+					{ question: "Test 2?", options: ["C", "D"] },
+					{ question: "Test 3?", options: ["E", "F"] },
+				]),
+			]);
+			await openTarget(page, target);
+			const card = askCard(page);
+			await expect(card).toHaveCount(1);
+			for (const question of ["Test 1?", "Test 2?", "Test 3?"]) {
+				await expect(card).toContainText(question);
+			}
+
+			// Answering the first question must not post anything yet: the whole
+			// batch goes out together, or the agent loses the remaining questions.
+			await card.getByRole("button", { name: "A" }).click();
+			await expect(card.getByRole("button", { name: "C" })).toBeEnabled();
+			await card.getByRole("button", { name: "D" }).click();
+			await card.getByRole("button", { name: /Send answers/ }).click();
+
+			await expect(card).toContainText("Test 1? — A");
+			await expect(card).toContainText("Test 2? — D");
+			const reply = await waitForReply(
+				request,
+				target,
+				(c) => (replyAnswers(c.content)?.length ?? 0) === 3,
+			);
+			expect(replyAnswers(reply.content)).toEqual([
+				{ question: "Test 1?", answer: "A" },
+				{ question: "Test 2?", answer: "D" },
+				{ question: "Test 3?", answer: null },
+			]);
 		});
 	});
 }
 
 // ─── A question in a chat conversation is shown as a card ────────────────────
 
+/** Serves `events` as the conversation's transcript and records every message
+ *  the UI posts. The stack has no LLM credentials, so the agent side is canned. */
+async function mockTranscript(
+	page: Page,
+	projectId: string,
+	conversationId: string,
+	events: [string, Json][],
+): Promise<string[]> {
+	const items = events.map(([type, payload], i) => ({
+		id: `00000000-0000-4000-8000-000000000${String(i + 1).padStart(3, "0")}`,
+		conversation_id: conversationId,
+		event_index: i + 1,
+		event_type: type,
+		event_source: type === "user_message" ? "user" : "agent",
+		payload,
+		created_at: new Date(Date.now() - 10_000 + i * 100).toISOString(),
+	}));
+	await page.route(
+		new RegExp(
+			`/api/v1/projects/${projectId}/conversations/${conversationId}/events(\\?.*)?$`,
+		),
+		async (route) => {
+			if (route.request().method() !== "GET") return route.fallback();
+			await route.fulfill({
+				json: {
+					success: true,
+					data: {
+						items,
+						total: items.length,
+						next_cursor: null,
+						prev_cursor: null,
+					},
+				},
+			});
+		},
+	);
+	const sent: string[] = [];
+	// Replying to a chat goes through its chat session, so match any
+	// project message POST rather than one exact path.
+	await page.route(
+		new RegExp(`/api/v1/projects/${projectId}/.*/messages$`),
+		async (route) => {
+			if (route.request().method() !== "POST") return route.fallback();
+			sent.push(route.request().postData() ?? "");
+			await route.fulfill({
+				status: 200,
+				json: { success: true, data: {} },
+			});
+		},
+	);
+	return sent;
+}
+
+/** A project with an agent, a conversation and a mocked agent reply, ready to
+ *  be opened. Returns the posted messages so an answer can be asserted. */
+async function openChatTranscript(
+	page: Page,
+	request: APIRequestContext,
+	events: [string, Json][],
+): Promise<string[]> {
+	await authRequest(request);
+	await cleanup(request);
+	const projectId = await createProject(request, uniqueName("CHAT"));
+	const agent = await createProjectAgent(
+		request,
+		projectId,
+		uniqueName("AGENT"),
+		"llm",
+	);
+	const conversationId = (
+		await startProjectChat(request, projectId, agent.id, "Ask me something")
+	).id;
+	await signIn(page);
+	const sent = await mockTranscript(page, projectId, conversationId, [
+		["user_message", { content: { type: "text", text: "Ask me something" } }],
+		...events,
+	]);
+	await page.goto(
+		`${BASE_URL}/projects/${projectId}/conversations/${conversationId}`,
+	);
+	return sent;
+}
+
+const askCall = (toolCallId: string, question: string, options: string[]) =>
+	askEvents(toolCallId, {
+		type: "paca-ask-question",
+		question,
+		options: options.map((label) => ({ label })),
+		multiSelect: false,
+	});
+
 test.describe("A question in a chat conversation is shown as a card", () => {
 	test("The card is visible without expanding the tool calls and sends the answer as a message", async ({
 		page,
 		request,
 	}) => {
-		await authRequest(request);
-		await cleanup(request);
-		const projectId = await createProject(request, uniqueName("CHAT"));
-		const agent = await createProjectAgent(
-			request,
-			projectId,
-			uniqueName("AGENT"),
-			"llm",
-		);
-		const conversationId = (
-			await startProjectChat(request, projectId, agent.id, "Ask me something")
-		).id;
-		await signIn(page);
-
-		// The stack cannot run an agent, so serve the transcript an agent that
-		// called ask_user_question would have produced. The call's input is
-		// empty on purpose (as with Goose-wrapped CLIs): the question must come
-		// from the tool result.
-		const askResult = `Question shown to the user. Stop now and wait.\n\n\`\`\`paca-ask\n${JSON.stringify(
-			{
-				type: "paca-ask-question",
-				question: "Test 123?",
-				options: [{ label: "Test 1" }, { label: "Test 2" }],
-				multiSelect: false,
-			},
-		)}\n\`\`\``;
-		const event = (index: number, type: string, payload: Json) => ({
-			id: `00000000-0000-4000-8000-00000000000${index}`,
-			conversation_id: conversationId,
-			event_index: index,
-			event_type: type,
-			event_source: type === "user_message" ? "user" : "agent",
-			payload,
-			created_at: new Date(Date.now() - 10_000 + index * 100).toISOString(),
-		});
-		await page.route(
-			new RegExp(
-				`/api/v1/projects/${projectId}/conversations/${conversationId}/events(\\?.*)?$`,
-			),
-			async (route) => {
-				if (route.request().method() !== "GET") return route.fallback();
-				const items = [
-					event(1, "user_message", {
-						content: { type: "text", text: "Ask me something" },
-					}),
-					event(2, "tool_call", {
-						sessionUpdate: "tool_call",
-						toolCallId: "tc-ask",
-						title: "mcp: paca  ask user question",
-						rawInput: {},
-					}),
-					event(3, "tool_call_update", {
-						sessionUpdate: "tool_call_update",
-						toolCallId: "tc-ask",
-						status: "completed",
-						content: [
-							{ type: "content", content: { type: "text", text: askResult } },
-						],
-					}),
-				];
-				await route.fulfill({
-					json: {
-						success: true,
-						data: {
-							items,
-							total: items.length,
-							next_cursor: null,
-							prev_cursor: null,
-						},
-					},
-				});
-			},
-		);
-		const sent: string[] = [];
-		// Replying to a chat goes through its chat session, so match any
-		// project message POST rather than one exact path.
-		await page.route(
-			new RegExp(`/api/v1/projects/${projectId}/.*/messages$`),
-			async (route) => {
-				if (route.request().method() !== "POST") return route.fallback();
-				sent.push(route.request().postData() ?? "");
-				await route.fulfill({
-					status: 200,
-					json: { success: true, data: {} },
-				});
-			},
-		);
-
-		await page.goto(
-			`${BASE_URL}/projects/${projectId}/conversations/${conversationId}`,
-		);
+		const sent = await openChatTranscript(page, request, [
+			...askCall("tc-ask", "Test 123?", ["Test 1", "Test 2"]),
+		]);
 
 		// Visible without opening the "N tool calls" group.
 		const card = askCard(page);
@@ -566,6 +680,36 @@ test.describe("A question in a chat conversation is shown as a card", () => {
 		await card.getByRole("button", { name: "Test 1" }).click();
 
 		await expect.poll(() => sent.length).toBeGreaterThan(0);
+		expect(sent[0]).toContain("paca-ask-answer");
 		expect(sent[0]).toContain("Test 1");
+	});
+
+	test("Several calls of one turn become one card with one answer message", async ({
+		page,
+		request,
+	}) => {
+		// An agent that still asks once per question must not cost the user one
+		// message per answer, and the first click must not lock the rest.
+		const sent = await openChatTranscript(page, request, [
+			...askCall("tc-ask-1", "Test 1?", ["A", "B"]),
+			...askCall("tc-ask-2", "Test 2?", ["C", "D"]),
+			...askCall("tc-ask-3", "Test 3?", ["E", "F"]),
+		]);
+
+		const card = askCard(page);
+		await expect(card).toHaveCount(1);
+		for (const question of ["Test 1?", "Test 2?", "Test 3?"]) {
+			await expect(card).toContainText(question);
+		}
+
+		await card.getByRole("button", { name: "B" }).click();
+		await expect(card.getByRole("button", { name: "D" })).toBeEnabled();
+		await card.getByRole("button", { name: "D" }).click();
+		await card.getByRole("button", { name: /Send answers/ }).click();
+
+		await expect.poll(() => sent.length).toBe(1);
+		expect(sent[0]).toContain("Test 1?");
+		expect(sent[0]).toContain("Test 2?");
+		expect(sent[0]).toContain("Test 3?");
 	});
 });

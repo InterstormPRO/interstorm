@@ -236,6 +236,9 @@
 	"askQuestion": {
 		"otherPlaceholder": "Или введите свой ответ…",
 		"submit": "Отправить ответ",
+		"submitAll": "Отправить ответы ({{answered}} из {{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "без ответа",
 		"answered": "Вы ответили: {{answer}}"
 	},
 	"paneResize": {

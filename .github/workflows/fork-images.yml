@@ -1,6 +1,6 @@
 name: fork-images
 
-# Builds the five Paca images from THIS fork and publishes them to GitHub
+# Builds the six Paca images from THIS fork and publishes them to GitHub
 # Container Registry, so a self-hosted install can run this fork's code without
 # building anything on the deploy host.
 #
@@ -8,17 +8,18 @@ name: fork-images
 # `release: published`, hardcodes ghcr.io/paca-ai in its promote-release and
 # helm-chart jobs, and needs DOCKERHUB_* secrets — none of which exists in a
 # fork, so it fails there. This workflow covers just what a fork deployment
-# needs: the five runtime images.
+# needs: the six runtime images.
 #
 # Published on every push to master (and on demand, workflow_dispatch):
 #   ghcr.io/<owner>/paca-api:sha-<7>          … plus paca-web, paca-realtime,
-#   ghcr.io/<owner>/paca-api:latest              paca-agent-runner and
-#                                                paca-agent-server-goose
+#   ghcr.io/<owner>/paca-api:latest              paca-agent-runner,
+#                                                paca-agent-server-goose and
+#                                                paca-doc-worker
 # <owner> is github.repository_owner lowercased (GHCR rejects uppercase repo
 # paths; the account is "ChupaUps"). Every image is pushed under its immutable
-# sha-<7> tag first; the `latest` tag is moved only once all five succeeded, so
+# sha-<7> tag first; the `latest` tag is moved only once all six succeeded, so
 # one broken service can never leave `latest` on a half-updated set (an install
-# pulls all five at `latest` in a single upgrade). sha-<7> still pins and rolls
+# pulls all six at `latest` in a single upgrade). sha-<7> still pins and rolls
 # back one exact commit.
 #
 # Consuming this from an install — the deployment files stay in branch mode,
@@ -28,9 +29,9 @@ name: fork-images
 #   PACA_IMAGE_PREFIX=ghcr.io/<owner>/paca
 #   PACA_AGENT_SERVER_IMAGE_PREFIX=ghcr.io/<owner>/paca
 #   PACA_API_IMAGE=ghcr.io/<owner>/paca-api:latest   (idem web, realtime,
-#     agent-runner; AGENT_SERVER_IMAGE=...-agent-server-goose:latest)
+#     agent-runner and doc-worker; AGENT_SERVER_IMAGE=...-agent-server-goose:latest)
 #
-# One-time setup after the first successful run: make the five packages public
+# One-time setup after the first successful run: make the six packages public
 # (profile → Packages → paca-* → Settings → Change visibility → Public), or a
 # deploy host has to `docker login ghcr.io` with a read:packages token. Packages
 # published by a public repository normally inherit that visibility, and an
@@ -75,7 +76,7 @@ jobs:
 
     strategy:
       # One failing image must not cancel the others — a single broken service
-      # should not block the four that are fine.
+      # should not block the five that are fine.
       fail-fast: false
       matrix:
         include:
@@ -108,6 +109,15 @@ jobs:
           - image: agent-server-goose
             context: services/agent-server
             dockerfile: services/agent-server/Dockerfile
+            build_args: ""
+          # The local reading tier of document automation (Tesseract plus
+          # pypdfium2 page rasterising). Upstream never publishes this image and
+          # leaves the compose service behind a profile, so a host that wants the
+          # tier has to build it; publishing it here is what lets install.sh and
+          # upgrade.sh turn the tier on without any build on the deploy host.
+          - image: doc-worker
+            context: services/doc-worker
+            dockerfile: services/doc-worker/Dockerfile
             build_args: ""
 
     steps:
@@ -184,7 +194,7 @@ jobs:
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.title=paca-${{ matrix.image }}
-          # Per-image scope: one shared GHA cache namespace would make the five
+          # Per-image scope: one shared GHA cache namespace would make the six
           # parallel builds evict each other's layers.
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
@@ -230,7 +240,7 @@ jobs:
           set -euo pipefail
           owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           short="${GITHUB_SHA::7}"
-          for image in api web realtime agent-runner agent-server-goose; do
+          for image in api web realtime agent-runner agent-server-goose doc-worker; do
             docker buildx imagetools create \
               -t "${REGISTRY}/${owner}/paca-${image}:latest" \
               "${REGISTRY}/${owner}/paca-${image}:sha-${short}"
@@ -253,7 +263,7 @@ jobs:
             echo ""
             echo "| repository | tags |"
             echo "|---|---|"
-            for image in api web realtime agent-runner agent-server-goose; do
+            for image in api web realtime agent-runner agent-server-goose doc-worker; do
               echo "| paca-${image} | \`latest\`, \`sha-${short}\` |"
             done
             echo ""

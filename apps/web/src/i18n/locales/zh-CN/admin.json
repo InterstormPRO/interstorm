@@ -404,6 +404,66 @@
 		}
 	},
 	"settings": {
+		"webSearch": {
+			"title": "网页搜索",
+			"description": "代理的网页工具向哪个搜索引擎提问、可以花费多少。整个环境只选择一个服务商。",
+			"loading": "正在加载设置…",
+			"loadFailed": "无法加载网页搜索设置。",
+			"saved": "已保存。",
+			"save": "保存",
+			"saving": "正在保存…",
+			"test": "用一次搜索测试",
+			"testNote": "测试会用表单里的当前值（包括未保存的修改）向引擎发送一次真实查询。",
+			"testOk": "在 {{ms}} 毫秒内响应。",
+			"testFailed": "引擎拒绝响应",
+			"accessLabel": "代理的网页访问",
+			"accessHint": "默认对所有代理开启。这里的开关和代理上的开关都只是总闸，不是授权。",
+			"accessOffWarning": "网页访问已关闭：web_search、web_fetch 和 save_page_to_knowledge 对所有代理返回“已禁用”。",
+			"providerTitle": "搜索服务商",
+			"providerHint": "每个代理的查询发往何处。增加新的服务商需要修改代码。",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG（自有实例）",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "无需密钥、不计费。来自 html.duckduckgo.com 的 HTML 结果。",
+				"searxng": "指向你自己的 SearXNG 实例；查询不会离开内网边界。",
+				"yandex": "按请求以 ₽ 计费。带 ru、tr、world 索引的 XML API。"
+			},
+			"paidBadge": "付费",
+			"paidWarning": "{{provider}} 按每次搜索计费：在代理发出流量前请确认下面的限额。",
+			"ddgLocale": "结果语言区域",
+			"ddgLocaleHint": "DuckDuckGo 的 kl 参数，例如 ru-ru。留空表示不发送语言。",
+			"searxngBaseUrl": "实例地址",
+			"searxngBaseUrlHint": "SearXNG 的完整 http(s) URL。私有主机需要 WEB_SEARCH_ALLOWED_HOSTS。",
+			"testAddress": "检查",
+			"searxngLanguages": "语言",
+			"searxngLanguagesHint": "以逗号分隔、传给实例的语言代码，例如 ru,en。",
+			"yandexApiKey": "API 密钥",
+			"yandexApiKeyPlaceholder": "粘贴密钥",
+			"yandexApiKeySetPlaceholder": "已保存——粘贴新密钥以替换",
+			"yandexApiKeyHint": "密钥用 ENCRYPTION_KEY 加密存储，绝不会返回到此页面。",
+			"yandexApiKeyStoredHint": "已存有密钥。留空即保留现有密钥。",
+			"yandexClearKey": "删除已保存的密钥",
+			"yandexIndex": "索引",
+			"yandexIndexes": {
+				"ru": "ru —— 俄语",
+				"tr": "tr —— 土耳其语",
+				"world": "world —— 其他"
+			},
+			"yandexIndexHint": "在哪个 Yandex 索引中搜索。",
+			"yandexFolder": "文件夹 ID",
+			"yandexFolderHint": "可选的 Yandex Cloud 计费文件夹 x-folder-id 请求头。",
+			"budgetTitle": "限额",
+			"budgetHint": "按代理计：每分钟搜索与抓取页数；每天保存到知识库的页数。",
+			"searchPerMinute": "搜索 / 分钟",
+			"fetchPerMinute": "抓取 / 分钟",
+			"savePerDay": "保存 / 天",
+			"fallback": "回退到 DuckDuckGo",
+			"fallbackHint": "所选引擎失败时改用 DuckDuckGo 重试。那样查询会离开内网边界。",
+			"fixedLimits": "由平台固定：最多 {{results}} 条结果（默认 {{default}}），抓取 {{fetch}} 页，每页 {{runes}} 字符，缓存 {{cache}} 分钟。"
+		},
 		"title": "工作区设置",
 		"description": "此工作区的品牌与登录选项。",
 		"images": {
@@ -576,26 +636,82 @@
 				"clearKey": "移除已保存的密钥"
 			},
 			"recognition": {
-				"title": "识别",
-				"hint": "扫描件如何变成文本。由环境变量决定，此表只显示状态。",
-				"colTier": "层级",
-				"colState": "状态",
-				"colHow": "如何启用",
-				"configured": "已配置",
-				"notConfigured": "未配置",
-				"tiers": {
-					"doc_worker": "Doc-worker（Tesseract）",
-					"ocr": "云端 OCR",
-					"vision": "视觉模型",
-					"digital": "自带文本的文件"
+				"title": "识别（扫描件怎样变成文本）",
+				"hint": "按这个顺序尝试三层：本地 worker、付费 OCR、最后是多模态模型。每一层要么跟随部署环境，要么用自有配置，要么关闭。某个层不可达时不会悄悄把文档交给另一家服务商，运行记录会写明是谁读出来的。",
+				"state": {
+					"ready": "就绪",
+					"off": "已关闭",
+					"incomplete": "缺少取值"
 				},
-				"notes": {
-					"doc_worker": "启动 compose 的 doc-worker 配置并把 API 指向它。",
-					"ocr": "设置服务商提供的 OCR 端点和密钥。",
-					"vision": "设置能接收页面图像的模型。",
-					"digital": "无需提供者。"
+				"sources": {
+					"env": "部署环境",
+					"own": "自有配置",
+					"extraction": "与模型同一端点",
+					"off": "不使用这一层"
 				},
-				"digitalNote": ".docx、.xlsx、.csv 或 .txt 文件自带文本，因此即使上面所有层级都关闭也能读取。"
+				"sourceHints": {
+					"env": "使用状态旁标出的变量。在你改选其他选项之前不会有任何变化。",
+					"own": "本行里密封保存的自有 URL、密钥和模型。",
+					"extraction": "借用抽取服务商的 URL 和密钥，只有模型名称属于这一层。",
+					"off": "这一层退出链，需要它的运行会直说，而不是悄悄失败。"
+				},
+				"secretPlaceholder": "粘贴后即保存",
+				"secretSetPlaceholder": "已保存 — 留空表示保持不变",
+				"timeout": "超时，秒",
+				"timeoutHint": "0 表示沿用部署自身的取值。",
+				"probeOk": "在 {{ms}} 毫秒内应答：",
+				"probeFailed": "未应答：",
+				"offNote": "当没有任何一层读到扫描件时，运行会把这一层列为在此关闭。",
+				"worker": {
+					"title": "文档 worker",
+					"hint": "在你自己的技术栈里运行 Tesseract，扫描件不会离开服务器。容器由部署启动，而不是这个页面。",
+					"url": "worker 地址",
+					"urlHint": "例如 http://doc-worker:8080 —— API 在其网络中能访问的地址。",
+					"secret": "worker 令牌",
+					"clearSecret": "移除已保存的令牌",
+					"test": "测试 worker"
+				},
+				"ocr": {
+					"title": "云端 OCR",
+					"hint": "按请求计费的引擎，用于 worker 读得差的扫描件。花钱的就是这一层。",
+					"url": "端点",
+					"urlHint": "留空则使用服务商的公开端点。",
+					"folderId": "文件夹 ID",
+					"folderIdHint": "部分服务商必填，并决定向哪个账号计费。",
+					"model": "模型",
+					"modelHint": "调用哪个引擎变体。留空保留部署的取值。",
+					"secret": "API 密钥",
+					"clearSecret": "移除已保存的 OCR 密钥",
+					"test": "测试 OCR"
+				},
+				"vision": {
+					"title": "多模态模型",
+					"hint": "最后一层：它像人一样读一页。只给它图像，所以 PDF 页面要先由 worker 栅格化。",
+					"url": "基础 URL",
+					"urlHint": "兼容 OpenAI 的端点，例如 https://api.openai.com/v1。",
+					"model": "模型",
+					"modelHint": "必须接受图像。指向自有端点时必填。",
+					"secret": "API 密钥",
+					"clearSecret": "移除已保存的多模态密钥",
+					"test": "测试多模态",
+					"borrowedNote": "URL 和密钥取自上面的抽取区块；这里只读取这个名称。"
+				},
+				"digital": {
+					"title": "自带文本的文件",
+					"hint": ".docx、.xlsx、.csv 和 .txt 无需任何一层就能读取，即使上面三层全部关闭。"
+				},
+				"escalation": {
+					"title": "升级阈值",
+					"hint": "便宜的一次读得多差才值得再读一次。每个数值置 0 同时也关掉它自己那道检查。",
+					"minAvg": "最低平均置信度",
+					"minAvgHint": "引擎按词给出的置信度在整页上的均值。只有 Tesseract 逐词返回；服务商没返回的指标按“未知”处理，绝不按“差”处理。",
+					"maxShare": "可疑词比例上限",
+					"maxShareHint": "置信度低于 0.50 的词所占比例。0.35 表示允许三分之一页面读得不稳。",
+					"minWords": "最少词数",
+					"minWordsHint": "一页至少要给出多少词，才值得调用下一层。",
+					"budget": "一个步骤最多升级一次：读得更好的那个胜出，已经填好的内容不会回退。",
+					"coverageNote": "表单应填到多满是按文档设的数值，它在该表单本身上配置。"
+				}
 			},
 			"test": "测试",
 			"testOk": "模型在 {{ms}} 毫秒内作答。",

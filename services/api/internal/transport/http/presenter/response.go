@@ -43,6 +43,7 @@ import (
 	ssodom "github.com/Paca-AI/api/internal/domain/sso"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
+	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
 	"github.com/Paca-AI/api/internal/transport/http/httpx"
 )
 
@@ -272,6 +273,32 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeImageGenPromptInvalid
 	case errors.Is(err, imagegendom.ErrInvalidSettings), errors.Is(err, imagegendom.ErrEncryptionUnavailable):
 		return http.StatusBadRequest, apierr.CodeImageGenInvalidSettings
+	// --- Agent web tools ----------------------------------------------------
+	//
+	// Only the infrastructure-level failures arrive here as errors. The outcomes a
+	// model has to read (empty, blocked, not configured, limited) ride in the
+	// response body's status field, so a tool result never forces the agent to
+	// interpret an HTTP code. What is mapped below is the administrator's problem
+	// (a rejected form, a key this instance cannot decrypt) and the cases where
+	// the call itself could not be answered.
+	case errors.Is(err, websearchdom.ErrInvalidInput):
+		return http.StatusBadRequest, apierr.CodeWebSearchInvalidSettings
+	case errors.Is(err, websearchdom.ErrNotConfigured):
+		return http.StatusServiceUnavailable, apierr.CodeWebSearchNotConfigured
+	case errors.Is(err, websearchdom.ErrDisabled):
+		return http.StatusForbidden, apierr.CodeWebSearchDisabled
+	case errors.Is(err, websearchdom.ErrBlocked):
+		return http.StatusBadGateway, apierr.CodeWebSearchBlocked
+	case errors.Is(err, websearchdom.ErrLimited), errors.Is(err, websearchdom.ErrQuotaExceeded):
+		return http.StatusTooManyRequests, apierr.CodeWebSearchRateLimited
+	case errors.Is(err, websearchdom.ErrNotBound):
+		// The binding is a human's decision, so this is a refusal rather than a
+		// status the agent can act on — the same rule as rag search.
+		return http.StatusForbidden, apierr.CodeForbidden
+	case errors.Is(err, websearchdom.ErrQueryRequired),
+		errors.Is(err, websearchdom.ErrURLRequired),
+		errors.Is(err, websearchdom.ErrKBRequired):
+		return http.StatusBadRequest, apierr.CodeBadRequest
 	case errors.Is(err, meetingdom.ErrMeetingsDisabled):
 		return http.StatusServiceUnavailable, apierr.CodeMeetingsDisabled
 	case errors.Is(err, userdom.ErrForbidden):
@@ -1107,6 +1134,18 @@ func httpStatusForCode(code apierr.Code) int {
 	case apierr.CodeImageGenFailed:
 		return http.StatusBadGateway
 	case apierr.CodeImageGenPromptInvalid, apierr.CodeImageGenInvalidSettings:
+		return http.StatusBadRequest
+	// An unconfigured provider is 503 rather than 400: the agent's call was
+	// well-formed, and the deployment is the part that is missing something.
+	case apierr.CodeWebSearchNotConfigured:
+		return http.StatusServiceUnavailable
+	case apierr.CodeWebSearchDisabled:
+		return http.StatusForbidden
+	case apierr.CodeWebSearchBlocked, apierr.CodeWebSearchFailed:
+		return http.StatusBadGateway
+	case apierr.CodeWebSearchRateLimited:
+		return http.StatusTooManyRequests
+	case apierr.CodeWebSearchInvalidSettings:
 		return http.StatusBadRequest
 	case apierr.CodeKnowledgeFileEmpty:
 		return http.StatusUnprocessableEntity

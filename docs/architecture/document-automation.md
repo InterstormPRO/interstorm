@@ -400,7 +400,7 @@ different places:
 
 | Layer | What it does | Where it is set |
 | --- | --- | --- |
-| **Recognition** — a scan becomes text | document worker (Tesseract) → classic OCR → vision model. A `.docx`, `.xlsx`, `.csv` or `.txt` carries its own text and skips the layer entirely | deployment variables only: `DOC_WORKER_URL`, `DOCAUTO_OCR_*`, `DOCAUTO_VISION_MODEL` |
+| **Recognition** — a scan becomes text | document worker (Tesseract) → classic OCR → vision model. A `.docx`, `.xlsx`, `.csv` or `.txt` carries its own text and skips the layer entirely | **Admin → Settings → Documents**, one source per tier, falling back to `DOC_WORKER_URL`, `DOCAUTO_OCR_*`, `DOCAUTO_VISION_MODEL` |
 | **Extraction** — text becomes field values | masks and patterns first, then the model for whatever is left | **Admin → Settings → Documents**, falling back to `DOCAUTO_LLM_*` |
 
 **The extraction provider is a stored setting.** `docauto_provider_settings`
@@ -429,6 +429,8 @@ is something to degrade to:
 | No model, strategy `auto` (the default) | masks and patterns still fill what they reach; the rest gets `""` with confidence `-1` and the step **completes with a warning** (`extraction_provider_missing`) |
 | No model, strategy explicitly `llm` | the step fails with `DOCAUTO_PROVIDER_NOT_CONFIGURED` — the node asked for something this instance cannot do, and a silent downgrade would hide it from the author |
 | Strategy `rules` | never calls a model, so no warning either: an uncovered field is the author's choice, and the required-rule check reports it |
+| A recognition tier switched `off` | not dialed; if nothing else reads the scan it is named in the failure |
+| A recognition tier on but unreachable | the step goes on to the next tier and carries a `tier_unavailable` warning |
 | No text at all (a scan, every recognition tier off) | the step fails, naming the tiers that are off and the file types that need none of them |
 
 Warnings ride in `automation_run_steps.output_snapshot.warnings` as
@@ -438,18 +440,29 @@ The code is what the client translates; the message is the fallback. The run-his
 panel renders both the warning bullets under a completed step and the error text
 under a failed one, which is what makes a degraded run visible without opening logs.
 
-Routes: `GET`/`PUT /api/v1/admin/settings/docauto-providers` and
+Routes: `GET`/`PUT /api/v1/admin/settings/docauto-providers`,
 `POST …/docauto-providers/test` (one short completion, the same probe the meeting
-settings use), all gated by `settings.llm:write` — the LLM catalog's tier, since
-this is a model endpoint that spends the company's money. The recognition layer is
-reported by the same GET and is not editable yet.
+settings use) and `POST …/docauto-providers/recognition-test` (one tier asked about a
+picture the API drew itself), all gated by `settings.llm:write` — the LLM catalog's
+tier, since this is a model endpoint that spends the company's money.
+
+**The recognition tiers are stored settings as well.** The same row carries one
+source per tier — `env`, `own` or `off`, plus `extraction` for vision, which reuses
+the extraction provider's endpoint and key and changes only the model — with its own
+URL or endpoint, folder, model, timeout in seconds and sealed key. Resolution is per
+tier and strictly `stored row → environment → absent`: nothing fails over between
+tiers, and `off` leaves the chain rather than being tried and excused. A key is
+written once and never returned; the form sees `*_api_key_set` and clears it by
+sending an empty string. Three numbers sit beside them — `min_avg_confidence`,
+`max_low_confidence_share`, `min_word_count` — and they are what
+[the quality gate](#reading-the-same-scan-twice) measures a reading against.
 
 ## Configuration
 
-The blocks read their providers from `DOCAUTO_*` environment variables. For
-extraction those variables are the fallback behind Admin → Settings →
-Documents ([Providers and degradation](#providers-and-degradation)); form
-management works with none of them set:
+The variables below are the fallback. Both the reading tiers and the extraction
+model are chosen on Admin → Settings → Documents
+([Providers and degradation](#providers-and-degradation)); form management works
+with none of them set:
 
 | Variable | Purpose |
 | --- | --- |
@@ -461,9 +474,11 @@ Without an extractor the parse block does not fail on the spot: it fills what
 the masks and patterns reach and completes with a warning, as
 [above](#providers-and-degradation). It only fails with
 `DOCAUTO_PROVIDER_NOT_CONFIGURED` when the node names the `llm` strategy
-explicitly, or when there is no text to read at all. OCR and vision are
-optional per provider and escalate to the fallback only when the classic
-engine returns nothing usable.
+explicitly, or when there is no text to read at all. Each reading tier is optional
+and can be switched off from the panel; the chain steps past a tier that returns
+nothing usable, and reads the paper once more when a returning answer misses the
+quality thresholds or the form misses its coverage threshold
+([below](#reading-the-same-scan-twice)).
 
 ### The cheap first pass: `services/doc-worker`
 
@@ -483,11 +498,66 @@ PDF through `pdfminer.six`, no OCR at all) and `GET /health`, and carries the
 page number on every word so a document map can be built from it. Compose files
 (dev, prod, e2e) and the Helm chart ship it behind `docWorker.enabled`; the
 worker's own README lists its `DOC_WORKER_OCR_LANG`, `DOC_WORKER_PSM` and
-`DOC_WORKER_MAX_BYTES` knobs.
+`DOC_WORKER_MAX_BYTES` knobs — those are read once when the Python module is
+imported, so changing one means restarting the container, and they are deliberately
+not part of the settings page.
 
-The order is fixed for now: the worker is tried first, and an error or an empty
-result falls through to the existing chain (classic OCR, then the vision model).
-Escalating on the *fill percentage* — the `coverage_threshold` stored on the
-form — and extracting values by anchor are designed but not implemented; both
-belong to the automation nodes and will be worked out separately before they are
-built.
+Upstream publishes no image for it, so the production compose service stays behind
+the `doc-worker` profile and the install scripts decide whether to turn it on:
+`scripts/install.sh` and `scripts/upgrade.sh` resolve
+`${PACA_DOC_WORKER_IMAGE:-${PACA_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}`, check the
+host can obtain it, and only then write the profile, the URL and a generated token
+into `.env`. A fork gets the image from its own
+[`.github/workflows/fork-images.yml`](../../.github/workflows/fork-images.yml) run,
+which builds it as the sixth image; `scripts/build-images.sh doc-worker` builds it on
+the host. See [Deployment → Document worker](../deployment/README.md#document-worker-the-local-reading-tier).
+The container's life cycle belongs to compose either way: the settings page reports
+which source each tier follows and offers a probe that asks the worker `GET /health`,
+but it never starts or stops anything.
+
+The order is fixed: the worker is tried first, and an error or an empty result falls
+through to the existing chain (classic OCR, then the vision model). What happens after
+a tier answers is in [Reading the same scan twice](#reading-the-same-scan-twice).
+Extracting values by anchor is still designed but not built; it belongs to the
+automation nodes and will be worked out separately before it is implemented.
+
+### Reading the same scan twice
+
+Two gates, looking at two different things.
+
+**The quality gate runs before the model is asked.** The reading a tier returned is
+measured from its own words: their number, their mean confidence, and the share of
+them scoring under `0.5`. A reading that misses any of the three thresholds on the
+settings row is not accepted, and the step dials the next switched-on tier instead of
+stopping. A threshold of `0` switches its own check off, and a tier that reports no
+per-word confidence — the classic OCR engine answers `-1`, a vision model returns
+prose without scores — measures as unknown rather than bad, so it never buys a second
+opinion it cannot be compared with. An installation that never opened the panel has no
+thresholds of its own and stops at the first tier that spoke.
+
+**The coverage gate runs after the extraction.** Reaching the fields is not the same as
+reading the paper: a scan can score well by every number an engine reports and still be
+the wrong sheet, and the fields that stayed empty are the measurement that says so. When
+the share of the version's single (non-repeating) fields filled falls below that form's
+`coverage_threshold`, the step re-reads with the next tier and extracts again, keeping
+whichever answer filled more fields. An answer is its text and its values together, so a
+repeat that filled fewer is thrown away with its text — a reviewer never sees values
+that are not in the source text printed beside them.
+
+**One step spends one repeat, not one per gate.** A scan already pushed one tier further
+by the quality gate has used its second read, and a third engine on one page is how an
+unreadable scan ends up costing three calls to say the same thing. Rules-only strategies
+leave uncovered fields empty on purpose, and a run with no extraction model would get the
+same blanks back from a better scan — neither enters the coverage branch.
+
+Nothing is rolled back and no document is failed for being read twice: the run keeps the
+best answer it has and says so. The step carries a `recognition_escalated` warning
+naming which tier read what and why, and the run history renders it under the completed
+block beside the `tier_unavailable` ones. Both codes ride the existing
+`output_snapshot.warnings` channel, translated client-side.
+
+A chat upload is read by `internal/service/attachment` instead, which keeps its own
+environment-configured doc-worker and vision clients: the panel's tiers govern the
+automation blocks, not the prompt-side extractor. That is a visible limit rather than an
+oversight — the upload path runs inside one request, has a fifteen-second budget and no
+form in front of it, so there is no threshold or field count for it to escalate on.

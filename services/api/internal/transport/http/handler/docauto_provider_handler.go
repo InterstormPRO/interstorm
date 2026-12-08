@@ -9,12 +9,12 @@ import (
 	"github.com/Paca-AI/api/internal/transport/http/presenter"
 )
 
-// DocautoProviderHandler serves the admin tab that decides where the document
-// blocks' extraction model comes from, its connection probe, and the read-only
-// recognition diagnostics. Every route is gated by settings.llm:write in the
-// router — the same privilege as the LLM catalog, because this row sends work to
-// a paid endpoint just like that one does, and the base URL is administrator-
-// supplied, so a lower-privileged writer could turn it into an SSRF pivot.
+// DocautoProviderHandler serves the admin tab that decides where the document blocks'
+// extraction model comes from and which tiers may read a scan, plus the connection
+// probe of each. Every route is gated by settings.llm:write in the router — the same
+// privilege as the LLM catalog, because this row sends work to a paid endpoint just
+// like that one does, and the base URLs are administrator-supplied, so a
+// lower-privileged writer could turn them into an SSRF pivot.
 type DocautoProviderHandler struct {
 	svc docautodom.ProviderAdmin
 }
@@ -24,6 +24,18 @@ func NewDocautoProviderHandler(svc docautodom.ProviderAdmin) *DocautoProviderHan
 	return &DocautoProviderHandler{svc: svc}
 }
 
+// settings answers with the stored row and the tier states resolved from it. Both reads
+// hit the same settings row, and a tier list the row contradicts would be worse than an
+// error, so a failure of either is the response.
+func (h *DocautoProviderHandler) settings(w http.ResponseWriter, r *http.Request, stored *docautodom.ProviderSettings) {
+	tiers, err := h.svc.RecognitionStatus(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoProviderSettingsFromEntity(stored, tiers))
+}
+
 // GetSettings handles GET /admin/settings/docauto-providers.
 func (h *DocautoProviderHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	stored, err := h.svc.Settings(r.Context())
@@ -31,7 +43,7 @@ func (h *DocautoProviderHandler) GetSettings(w http.ResponseWriter, r *http.Requ
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.DocautoProviderSettingsFromEntity(stored, h.svc.RecognitionStatus(r.Context())))
+	h.settings(w, r, stored)
 }
 
 // UpdateSettings handles PUT /admin/settings/docauto-providers.
@@ -49,7 +61,7 @@ func (h *DocautoProviderHandler) UpdateSettings(w http.ResponseWriter, r *http.R
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.OK(w, r, dto.DocautoProviderSettingsFromEntity(stored, h.svc.RecognitionStatus(r.Context())))
+	h.settings(w, r, stored)
 }
 
 // TestSettings handles POST /admin/settings/docauto-providers/test.
@@ -63,6 +75,25 @@ func (h *DocautoProviderHandler) TestSettings(w http.ResponseWriter, r *http.Req
 		return
 	}
 	result, err := h.svc.TestSettings(r.Context(), req.ToInput())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DocautoProviderTestFromEntity(result))
+}
+
+// TestRecognition handles POST /admin/settings/docauto-providers/recognition-test.
+//
+// One tier is probed, about the values on the screen rather than the saved row: the
+// worker is pinged and the two paid tiers read an image this server drew. A tier that
+// cannot answer comes back ok:false with its own words, for the same reason the
+// extraction probe does — the diagnostic belongs next to the field that caused it.
+func (h *DocautoProviderHandler) TestRecognition(w http.ResponseWriter, r *http.Request) {
+	var req dto.TestDocautoRecognitionRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	result, err := h.svc.TestRecognition(r.Context(), req.Tier, req.ToInput())
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

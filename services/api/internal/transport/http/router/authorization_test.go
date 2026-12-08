@@ -256,6 +256,16 @@ var openRouteGroups = []struct {
 			"GET /api/v1/agents/me/sql/{connectionId}/tables",
 			"GET /api/v1/agents/me/sql/{connectionId}/columns",
 			"POST /api/v1/agents/me/sql/{connectionId}/query",
+			// Agent self-service web tools (web_search / web_fetch /
+			// save_page_to_knowledge): the agent's own API key is the
+			// authorization, same as above. What replaces a permission is the pair
+			// of switches the service reads on every call — the deployment's
+			// web_search_settings row and this agent's agents.web_enabled — plus
+			// its per-minute and per-day budgets, and netguard's address rule for
+			// the page reads.
+			"POST /api/v1/agents/me/web/search",
+			"POST /api/v1/agents/me/web/fetch",
+			"POST /api/v1/agents/me/rag/sources",
 		},
 	},
 }
@@ -321,6 +331,11 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 	// Registered so the document-block provider routes appear as gated routes: the
 	// handler is never called by these assertions, only its middleware chain is.
 	deps.DocautoProviders = handler.NewDocautoProviderHandler(nil)
+	// The same for the agents' web tools: /me/web/* and /me/rag/sources are open by
+	// identity (listed in openRouteGroups), while the admin row keeps its
+	// settings.llm:write gate — both assertions need to see the real chain.
+	deps.WebSearch = handler.NewWebSearchHandler(nil)
+	deps.WebSearchSettings = handler.NewWebSearchSettingsHandler(nil)
 	router := New(deps)
 	routes, ok := router.(chi.Routes)
 	if !ok {
@@ -557,10 +572,12 @@ func TestLLMCatalogUsesDedicatedPermission(t *testing.T) {
 		"PUT /api/v1/admin/settings/llm-catalog",
 		// The document blocks' extraction provider sends paid work to an
 		// administrator-chosen endpoint, so it lives behind the same privilege
-		// rather than gaining a new action.
+		// rather than gaining a new action. The recognition tiers do too, and the
+		// probe route must be listed here or the guard test cannot see it.
 		"GET /api/v1/admin/settings/docauto-providers",
 		"PUT /api/v1/admin/settings/docauto-providers",
 		"POST /api/v1/admin/settings/docauto-providers/test",
+		"POST /api/v1/admin/settings/docauto-providers/recognition-test",
 	}
 	candidates := []struct {
 		grants   []iam.Action

@@ -75,6 +75,7 @@ type mockAgentRepo struct {
 	listAgents                           func(ctx context.Context, projectID uuid.UUID, filter agentdom.AgentFilter, cursor *string, limit int) ([]*agentdom.Agent, bool, error)
 	createAgent                          func(ctx context.Context, agent *agentdom.Agent) error
 	createAgentWithMembership            func(ctx context.Context, agent *agentdom.Agent, memberID, projectID, projectRoleID uuid.UUID) error
+	ensureEscalationAgent                func(ctx context.Context, chatAgentID uuid.UUID, sandbox *agentdom.Agent) (uuid.UUID, error)
 	updateAgent                          func(ctx context.Context, agent *agentdom.Agent) error
 	softDeleteAgent                      func(ctx context.Context, id uuid.UUID) error
 	softDeleteAgentWithMembership        func(ctx context.Context, projectID, agentID uuid.UUID) error
@@ -464,7 +465,10 @@ func (m *mockAgentRepo) UpdateConversationChatMode(_ context.Context, _ uuid.UUI
 	return nil
 }
 
-func (m *mockAgentRepo) EnsureEscalationAgent(_ context.Context, _ uuid.UUID, sandbox *agentdom.Agent) (uuid.UUID, error) {
+func (m *mockAgentRepo) EnsureEscalationAgent(ctx context.Context, chatAgentID uuid.UUID, sandbox *agentdom.Agent) (uuid.UUID, error) {
+	if m.ensureEscalationAgent != nil {
+		return m.ensureEscalationAgent(ctx, chatAgentID, sandbox)
+	}
 	return sandbox.ID, nil
 }
 
@@ -996,6 +1000,163 @@ func TestUpdateAgent_Success(t *testing.T) {
 	assert.Equal(t, newName, result.Name)
 	assert.Equal(t, newHandle, result.Handle)
 	assert.Equal(t, newModel, result.LLMModel)
+}
+
+// The postgres repository names web_enabled in its INSERT, so migration 000125's
+// DEFAULT TRUE never applies to an agent created through the API — the service
+// constructor is the only place the default can come from. Forget it there and
+// every new agent silently loses its web tools.
+func TestCreateAgent_WebEnabledDefaultsOn(t *testing.T) {
+	projectID := uuid.New()
+	projectRoleID := uuid.New()
+	var stored *agentdom.Agent
+
+	repo := &mockAgentRepo{
+		findAgentByHandle: func(_ context.Context, _ uuid.UUID, _ string) (*agentdom.Agent, error) {
+			return nil, agentdom.ErrAgentNotFound
+		},
+		createAgentWithMembership: func(_ context.Context, a *agentdom.Agent, _ uuid.UUID, _ uuid.UUID, _ uuid.UUID) error {
+			stored = a
+			return nil
+		},
+	}
+	svc := New(repo, projectRepoWithRole(projectID), nil, &mockPluginRepo{})
+
+	_, err := svc.CreateAgent(context.Background(), projectID, agentdom.CreateAgentInput{
+		Name: "Web Agent", Handle: "web-agent",
+		LLMProvider: "openai", LLMModel: "gpt-4", LLMAPIKey: "sk-test",
+		RoleIDs: []uuid.UUID{projectRoleID},
+	})
+
+	assert.NoError(t, err)
+	if stored == nil {
+		t.Fatal("the agent was never stored")
+	}
+	assert.True(t, stored.WebEnabled)
+}
+
+func TestCreateGlobalAgent_WebEnabledDefaultsOn(t *testing.T) {
+	var stored *agentdom.Agent
+	repo := &mockAgentRepo{
+		findGlobalAgentByHandle: func(_ context.Context, _ string) (*agentdom.Agent, error) {
+			return nil, agentdom.ErrAgentNotFound
+		},
+		createGlobalAgent: func(_ context.Context, a *agentdom.Agent) error {
+			stored = a
+			return nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	_, err := svc.CreateGlobalAgent(context.Background(), agentdom.CreateGlobalAgentInput{
+		Name: "Global Web Bot", Handle: "global-web-bot",
+		AgentType:   agentdom.AgentTypeLLM,
+		LLMProvider: "openai", LLMModel: "gpt-4", LLMAPIKey: "sk-test",
+	})
+
+	assert.NoError(t, err)
+	if stored == nil {
+		t.Fatal("the agent was never stored")
+	}
+	assert.True(t, stored.WebEnabled)
+}
+
+// web_enabled is a kill switch over a capability every agent type has — the API
+// authorizes a web call against the calling agent's own row — so unlike
+// vision_enabled and rag_mode it must be accepted on a non-chat agent rather than
+// rejected as a chat-only field.
+func TestUpdateAgent_WebEnabledIsNotChatOnly(t *testing.T) {
+	projectID := uuid.New()
+	agentID := uuid.New()
+	off := false
+	var stored *agentdom.Agent
+
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id, ProjectID: projectID, AgentType: agentdom.AgentTypeLLM, WebEnabled: true}, nil
+		},
+		updateAgent: func(_ context.Context, a *agentdom.Agent) error {
+			stored = a
+			return nil
+		},
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	result, err := svc.UpdateAgent(context.Background(), projectID, agentID, agentdom.UpdateAgentInput{WebEnabled: &off})
+
+	assert.NoError(t, err)
+	assert.False(t, result.WebEnabled)
+	if stored == nil {
+		t.Fatal("the update was never stored")
+	}
+	assert.False(t, stored.WebEnabled)
+
+	// Omitting the field leaves the switch exactly as it was.
+	keepRepo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{ID: id, ProjectID: projectID, AgentType: agentdom.AgentTypeACP, WebEnabled: true}, nil
+		},
+		updateAgent: func(_ context.Context, a *agentdom.Agent) error {
+			stored = a
+			return nil
+		},
+	}
+	result, err = New(keepRepo, &mockProjectRepo{}, nil, &mockPluginRepo{}).
+		UpdateAgent(context.Background(), projectID, agentID, agentdom.UpdateAgentInput{})
+	assert.NoError(t, err)
+	assert.True(t, result.WebEnabled)
+}
+
+func TestUpdateGlobalAgent_WebEnabledIsNotChatOnly(t *testing.T) {
+	agentID := uuid.New()
+	off := false
+	repo := &mockAgentRepo{
+		findAgentByID: func(_ context.Context, id uuid.UUID) (*agentdom.Agent, error) {
+			return &agentdom.Agent{
+				ID: id, AgentScope: agentdom.AgentScopeGlobal,
+				AgentType: agentdom.AgentTypeProviderCLI, WebEnabled: true,
+			}, nil
+		},
+		updateAgent: func(_ context.Context, _ *agentdom.Agent) error { return nil },
+	}
+	svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+
+	result, err := svc.UpdateGlobalAgent(context.Background(), agentID, agentdom.UpdateAgentInput{WebEnabled: &off})
+
+	assert.NoError(t, err)
+	assert.False(t, result.WebEnabled)
+}
+
+// The escalated sandbox authenticates with the twin's own key, so the chat
+// agent's switch has to travel with it: otherwise turning the web off on a chat
+// agent would keep working through Code Interpreter.
+func TestEnsureEscalationAgent_InheritsWebEnabled(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		chatID := uuid.New()
+		var twin *agentdom.Agent
+		repo := &mockAgentRepo{
+			ensureEscalationAgent: func(_ context.Context, id uuid.UUID, sandbox *agentdom.Agent) (uuid.UUID, error) {
+				if id != chatID {
+					t.Fatalf("chat agent id = %s, want %s", id, chatID)
+				}
+				twin = sandbox
+				return sandbox.ID, nil
+			},
+		}
+		svc := New(repo, &mockProjectRepo{}, nil, &mockPluginRepo{})
+		chat := &agentdom.Agent{
+			ID: chatID, AgentType: agentdom.AgentTypeChat, Name: "Bot",
+			WebEnabled: enabled, VisionEnabled: true,
+		}
+
+		_, err := svc.ensureEscalationAgent(context.Background(), chat)
+
+		assert.NoError(t, err)
+		if twin == nil {
+			t.Fatal("no twin was created")
+		}
+		assert.Equal(t, enabled, twin.WebEnabled)
+	}
 }
 
 func TestUpdateAgent_ACPAgentIgnoresLLMFields(t *testing.T) {

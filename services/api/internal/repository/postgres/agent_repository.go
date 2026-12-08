@@ -76,12 +76,15 @@ type agentRecord struct {
 	// see agentdom.Agent.VisionEnabled.
 	VisionEnabled bool `db:"vision_enabled"`
 	// RagMode is the chat agent's knowledge-base mode (phase 4, task 4.4).
-	RagMode   string     `db:"rag_mode"`
-	CreatedBy *string    `db:"created_by"`
-	CreatedAt time.Time  `db:"created_at"`
-	UpdatedAt time.Time  `db:"updated_at"`
-	DeletedAt *time.Time `db:"deleted_at"`
-	MemberID  *string    `db:"member_id"` // populated when joining with project_members
+	RagMode string `db:"rag_mode"`
+	// WebEnabled is the agent's own internet switch (migration 000125) — see
+	// agentdom.Agent.WebEnabled.
+	WebEnabled bool       `db:"web_enabled"`
+	CreatedBy  *string    `db:"created_by"`
+	CreatedAt  time.Time  `db:"created_at"`
+	UpdatedAt  time.Time  `db:"updated_at"`
+	DeletedAt  *time.Time `db:"deleted_at"`
+	MemberID   *string    `db:"member_id"` // populated when joining with project_members
 }
 
 type agentMCPServerRecord struct {
@@ -210,7 +213,7 @@ const agentSelectColsBase = `a.id, a.project_id,
 	a.max_iterations, a.timeout_minutes, a.parallelism_limit,
 	a.git_committer_name, a.git_committer_email, a.docker_enabled, a.default_environment_id, a.default_folder_id, ac.created_by, ac.created_at, ac.updated_at, ac.deleted_at,
 	a.cli_provider, a.cli_model, a.cli_auth_mode, a.cli_api_key_secret, a.cli_login_verified_at, ac.description,
-	a.escalation_agent_id, a.self_verify_enabled, a.rag_mode, a.vision_enabled`
+	a.escalation_agent_id, a.self_verify_enabled, a.rag_mode, a.vision_enabled, a.web_enabled`
 
 // agentFrom is the FROM clause of every agent read: the extension row joined
 // to its account.
@@ -624,8 +627,8 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		  max_iterations, timeout_minutes, parallelism_limit,
 		  git_committer_name, git_committer_email, docker_enabled, default_environment_id, default_folder_id,
 		  cli_provider, cli_model, cli_auth_mode, cli_api_key_secret, cli_login_verified_at,
-		  acp_model, acp_effort, vision_enabled)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)`,
+		  acp_model, acp_effort, vision_enabled, web_enabled)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)`,
 		rec.ID, rec.ProjectID, rec.Handle, rec.AgentType,
 		rec.LLMProvider, rec.LLMModel, rec.LLMAPIKeySecret, rec.LLMBaseURL,
 		rec.ACPProvider, rec.ACPCommand,
@@ -634,7 +637,7 @@ func insertAgentTx(ctx context.Context, tx *sqlx.Tx, a *agentdom.Agent) error {
 		rec.GitCommitterName, rec.GitCommitterEmail, rec.DockerEnabled, rec.DefaultEnvironmentID, rec.DefaultFolderID,
 		rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, rec.CLIAPIKeySecret, rec.CLILoginVerifiedAt,
 		rec.ACPModel, rec.ACPEffort,
-		rec.VisionEnabled,
+		rec.VisionEnabled, rec.WebEnabled,
 	)
 	return err
 }
@@ -660,8 +663,8 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			  git_committer_name=$10, git_committer_email=$11, docker_enabled=$12,
 			  default_environment_id=$13, default_folder_id=$14,
 			  cli_provider=$15, cli_model=$16, cli_auth_mode=$17, parallelism_limit=$18,
-			  acp_model=$19, acp_effort=$20, self_verify_enabled=$21, rag_mode=$22, vision_enabled=$23
-			WHERE id=$24`,
+			  acp_model=$19, acp_effort=$20, self_verify_enabled=$21, rag_mode=$22, vision_enabled=$23, web_enabled=$24
+			WHERE id=$25`,
 			a.Handle, a.LLMProvider, a.LLMModel, a.LLMBaseURL,
 			rec.ACPProvider, rec.ACPCommand,
 			a.SystemPrompt,
@@ -669,7 +672,7 @@ func (r *AgentRepository) UpdateAgent(ctx context.Context, a *agentdom.Agent) er
 			a.GitCommitterName, a.GitCommitterEmail, a.DockerEnabled,
 			rec.DefaultEnvironmentID, rec.DefaultFolderID,
 			rec.CLIProvider, rec.CLIModel, rec.CLIAuthMode, a.ParallelismLimit,
-			rec.ACPModel, rec.ACPEffort, a.SelfVerifyEnabled, ragModeOrDefault(a.RagMode), a.VisionEnabled, a.ID.String(),
+			rec.ACPModel, rec.ACPEffort, a.SelfVerifyEnabled, ragModeOrDefault(a.RagMode), a.VisionEnabled, a.WebEnabled, a.ID.String(),
 		)
 		if err != nil {
 			return err
@@ -2293,6 +2296,7 @@ func agentFromReadRow(row agentRecord) (*agentdom.Agent, error) {
 	a.SelfVerifyEnabled = row.SelfVerifyEnabled
 	a.VisionEnabled = row.VisionEnabled
 	a.RagMode = ragModeOrDefault(row.RagMode)
+	a.WebEnabled = row.WebEnabled
 	return a, nil
 }
 
@@ -2358,6 +2362,7 @@ func agentToRecord(a *agentdom.Agent) (agentRecord, error) {
 		DockerEnabled:      a.DockerEnabled,
 		VisionEnabled:      a.VisionEnabled,
 		RagMode:            ragModeOrDefault(a.RagMode),
+		WebEnabled:         a.WebEnabled,
 		CreatedAt:          a.CreatedAt,
 		UpdatedAt:          a.UpdatedAt,
 	}

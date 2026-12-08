@@ -98,6 +98,13 @@ type Deps struct {
 	// Rag serves the knowledge-base tools an agent calls with its own key
 	// (rag_search / rag_list_documents); optional, absent without kb-db.
 	Rag *handler.RAGHandler
+	// WebSearch serves the agents' web tools (web_search / web_fetch /
+	// save_page_to_knowledge) on the same agent-key contract as Rag above;
+	// optional, absent when no search client could be built.
+	WebSearch *handler.WebSearchHandler
+	// WebSearchSettings serves the admin row that chooses which search provider
+	// the agents ask, and the live probe of it; optional for the same reason.
+	WebSearchSettings *handler.WebSearchSettingsHandler
 	// Knowledge serves the workspace knowledge-base management API and the
 	// per-agent bindings of the agent settings' "Знания и данные" section;
 	// optional, absent without kb-db.
@@ -522,16 +529,31 @@ func New(deps Deps) http.Handler {
 					r.With(llm).Put("/settings/llm-catalog", deps.LLMCatalog.Update)
 				}
 
-				// Which provider the document blocks extract with. The same
-				// privilege as the catalog above: the row sends paid work to an
-				// administrator-chosen endpoint, and the probe reaches it. The
-				// read is gated too — the row says where every parsed document
-				// in the instance goes.
+				// Which provider the document blocks extract with, and which tiers may
+				// read a scan. The same privilege as the catalog above: the row sends
+				// paid work to an administrator-chosen endpoint, and the probes reach it.
+				// The read is gated too — the row says where every parsed document in the
+				// instance goes.
 				if deps.DocautoProviders != nil {
 					docs := require.Global(iam.ActionSettingsLLMWrite)
 					r.With(docs).Get("/settings/docauto-providers", deps.DocautoProviders.GetSettings)
 					r.With(docs).Put("/settings/docauto-providers", deps.DocautoProviders.UpdateSettings)
 					r.With(docs).Post("/settings/docauto-providers/test", deps.DocautoProviders.TestSettings)
+					// One tier at a time, on a synthetic image this server drew: the
+					// button never puts a user's document on an endpoint somebody typed.
+					r.With(docs).Post("/settings/docauto-providers/recognition-test", deps.DocautoProviders.TestRecognition)
+				}
+
+				// Which search engine the agents' web tools ask, and the probe that
+				// proves it answers. The same privilege as the two rows above: this one
+				// sends the deployment's outbound traffic to an administrator-chosen
+				// endpoint, and the test call reaches it. The read is gated too — the row
+				// says which provider sees every query every agent types.
+				if deps.WebSearchSettings != nil {
+					web := require.Global(iam.ActionSettingsLLMWrite)
+					r.With(web).Get("/settings/web-search", deps.WebSearchSettings.GetSettings)
+					r.With(web).Put("/settings/web-search", deps.WebSearchSettings.UpdateSettings)
+					r.With(web).Post("/settings/web-search/test", deps.WebSearchSettings.TestSettings)
 				}
 
 				// Which built-in automation blocks the builder offers. SUPER_ADMIN
@@ -660,6 +682,25 @@ func New(deps Deps) http.Handler {
 						if deps.Rag != nil {
 							r.Post("/me/rag/search", deps.Rag.Search)
 							r.Get("/me/rag/documents", deps.Rag.ListDocuments)
+						}
+
+						// Agent self-service web tools — the web_search / web_fetch /
+						// save_page_to_knowledge MCP tools. Same contract again: the agent's
+						// own API key is the whole authorization. The outbound call is made
+						// by this process rather than by the agent's own code, which is what
+						// makes the per-minute and per-day budgets, the result cache and the
+						// address guard (internal/platform/netguard) apply to all three
+						// planes of execution — chat loop, Goose sandbox, provider CLI —
+						// instead of being a suggestion. Two switches gate them: the
+						// deployment's row in web_search_settings and the agent's own
+						// agents.web_enabled.
+						if deps.WebSearch != nil {
+							r.Post("/me/web/search", deps.WebSearch.Search)
+							r.Post("/me/web/fetch", deps.WebSearch.Fetch)
+							// Saving a page is the knowledge base's own link ingest, so it
+							// lives under /me/rag with the other base-writing tools: the only
+							// bases reachable are the ones bound to this agent.
+							r.Post("/me/rag/sources", deps.WebSearch.SaveSource)
 						}
 
 						// Agent self-service SQL tools — the sql_list_connections /

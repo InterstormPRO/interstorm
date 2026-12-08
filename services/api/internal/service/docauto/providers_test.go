@@ -269,10 +269,13 @@ func TestUpdateSettingsRefusesWhatCannotWork(t *testing.T) {
 }
 
 func TestRecognitionStatusNamesTheVariableForEachOffTier(t *testing.T) {
-	// The first layer stays environment-only in this release, so the page's whole
-	// job is to say what is missing and where to set it.
+	// An installation that never opened the tab follows the environment, and the
+	// page's job is to say what is missing and where to set it.
 	p, _ := providerService(&fakeProviderRepo{}, config.DocautoConfig{}, nil)
-	tiers := p.RecognitionStatus(context.Background())
+	tiers, err := p.RecognitionStatus(context.Background())
+	if err != nil {
+		t.Fatalf("RecognitionStatus: %v", err)
+	}
 
 	byName := map[string]docautodom.RecognitionTier{}
 	for _, tier := range tiers {
@@ -292,6 +295,14 @@ func TestRecognitionStatusNamesTheVariableForEachOffTier(t *testing.T) {
 		if tier.Configured {
 			t.Fatalf("%s = configured, want off on an empty environment", name)
 		}
+		// Chosen by the environment and unusable is a different sentence from
+		// switched off, and only the first one points an operator at a variable.
+		if tier.Source != docautodom.ProviderSourceEnv {
+			t.Fatalf("%s source = %q, want env on an untouched row", name, tier.Source)
+		}
+		if tier.State != docautodom.TierStateIncomplete {
+			t.Fatalf("%s state = %q, want incomplete rather than an administrator's off", name, tier.State)
+		}
 		if !strings.Contains(tier.Note, "DOC") {
 			t.Fatalf("%s note = %q, want the variable to set", name, tier.Note)
 		}
@@ -301,9 +312,23 @@ func TestRecognitionStatusNamesTheVariableForEachOffTier(t *testing.T) {
 		WorkerURL: "http://doc-worker:8000", OCREndpoint: "https://vision.api.yclouds.com",
 		OCRAPIKey: "k", LLMBaseURL: "https://llm.example/v1", VisionModel: "vision",
 	}, nil)
-	for _, tier := range on.RecognitionStatus(context.Background()) {
-		if tier.Name != "digital" && !tier.Configured {
+	onTiers, err := on.RecognitionStatus(context.Background())
+	if err != nil {
+		t.Fatalf("RecognitionStatus: %v", err)
+	}
+	for _, tier := range onTiers {
+		if tier.Name == docautodom.TierDigital {
+			// Not a provider: nothing was configured anywhere, so there is no
+			// variable to name and no probe to run.
+			continue
+		}
+		if !tier.Configured {
 			t.Fatalf("tier %s = off, want every engine reported on", tier.Name)
+		}
+		// An 'env' tier is configured on the command line, not on this page: the
+		// note is the only place the operator learns where to look.
+		if tier.Note == "" {
+			t.Fatalf("tier %s = no note, want the variables named", tier.Name)
 		}
 	}
 }

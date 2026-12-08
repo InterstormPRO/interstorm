@@ -407,6 +407,7 @@ func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
 		SelfVerifyEnabled:    req.SelfVerifyEnabled,
 		VisionEnabled:        req.VisionEnabled,
 		RagMode:              req.RagMode,
+		WebEnabled:           req.WebEnabled,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -599,6 +600,7 @@ func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request)
 		SelfVerifyEnabled: req.SelfVerifyEnabled,
 		VisionEnabled:     req.VisionEnabled,
 		RagMode:           req.RagMode,
+		WebEnabled:        req.WebEnabled,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)

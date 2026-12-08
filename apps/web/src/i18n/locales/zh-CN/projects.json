@@ -450,6 +450,9 @@
 				}
 			},
 			"overview": {
+				"webAccessSection": "网页访问",
+				"webAccessLabel": "互联网访问",
+				"webAccessHint": "允许该代理使用 web_search、web_fetch 和 save_page_to_knowledge。默认开启；关闭只影响该代理。",
 				"knowledgeAnswerHint": "每轮都会在调用模型前检索绑定到该智能体的知识库，并基于检索到的片段作答。",
 				"knowledgeAnswerLabel": "基于知识库回答",
 				"nameLabel": "名称",
@@ -3629,7 +3632,9 @@
 			"startedAt": "开始于 {{time}}",
 			"viewSteps": "查看步骤",
 			"warning": {
-				"extraction_provider_missing": "部分字段留空：掩码和规则无法读取，且未配置提取模型。"
+				"extraction_provider_missing": "部分字段留空：掩码和规则无法读取，且未配置提取模型。",
+				"recognition_escalated": "此扫描件被读取了多次：首次读取未达到质量或覆盖率阈值。请将字段值与原件核对。",
+				"tier_unavailable": "某个识别层级已启用但未返回文本，因此由另一个层级读取了此扫描件。"
 			}
 		},
 		"calls": {

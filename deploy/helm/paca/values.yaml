@@ -476,12 +476,18 @@ realtime:
 # Document worker — the cheap first reading tier of document automation
 # ---------------------------------------------------------------------------
 docWorker:
-  # Off by default: the image is built from services/doc-worker rather than
-  # published next to the app images, so an installation opts in once it has
-  # pushed that image somewhere the cluster can pull from. When enabled, the
-  # API reads scans through it first (deskew + Tesseract locally) and only
-  # escalates to the paid OCR engine when it had nothing to say. When disabled,
-  # document automation starts at the paid engine exactly as before.
+  # Off by default for one concrete reason: nothing publishes the repository
+  # below. Upstream's release workflow builds api/web/realtime/agent-runner/
+  # agent-server-goose only, so a chart installed with stock values and this
+  # flipped on gets a Deployment stuck in ImagePullBackOff. A fork running
+  # .github/workflows/fork-images.yml does publish it, and then this is the
+  # cheap first reading tier: the API reads scans through the worker (PDF pages
+  # rasterised, deskew, local Tesseract) and only escalates to the paid OCR
+  # engine when it had nothing to say. So, to run it:
+  #   docWorker.enabled: true
+  #   docWorker.image.repository: ghcr.io/<your-fork>/paca-doc-worker
+  # With this off, document automation starts at the paid engine exactly as
+  # before; a document that carries its own text needs neither.
   enabled: false
   replicaCount: 1
   image:

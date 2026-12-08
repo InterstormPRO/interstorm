@@ -27,6 +27,7 @@ import { LLMCatalogSettings } from "@/components/admin/settings/LLMCatalogSettin
 import { LoginSecuritySettings } from "@/components/admin/settings/LoginSecuritySettings";
 import { MeetingProvidersSettings } from "@/components/admin/settings/MeetingProvidersSettings";
 import { SsoSettings } from "@/components/admin/settings/SsoSettings";
+import { WebSearchSettings } from "@/components/admin/settings/WebSearchSettings";
 import { myPermissionsQueryOptions } from "@/lib/admin-api";
 import { hasPermission } from "@/lib/permissions";
 import { brandingQueryOptions } from "@/lib/settings-api";
@@ -227,7 +228,16 @@ function SettingsPage() {
 					{active === "connections" ? <ConnectionsSettings /> : null}
 					{active === "meetings" ? <MeetingProvidersSettings /> : null}
 					{active === "image" ? <ImageProviderSettings /> : null}
-					{active === "llm" ? <LLMCatalogSettings /> : null}
+					{/* Which engine every agent's web tools query is a model-provider
+						decision that spends the company's money, so it rides the LLM
+						catalog's settings.llm:write tier and this section instead of a
+						nav item of its own. */}
+					{active === "llm" ? (
+						<div className="flex flex-col gap-6">
+							<LLMCatalogSettings />
+							<WebSearchSettings />
+						</div>
+					) : null}
 					{active === "docauto" ? <DocautoProvidersSettings /> : null}
 					{active === "blocks" ? <AutomationBlocksSettings /> : null}
 					{active === "cost" ? <CostDisplaySettings /> : null}

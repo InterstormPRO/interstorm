@@ -534,35 +534,160 @@ export async function updateAutomationBlock(
 export type DocautoExtractSource = "env" | "meetings" | "own";
 
 /**
- * One recognition tier (the layer that turns a scan into text). This release can
- * only report it: the tiers are switched on by deployment variables, whose names
- * the `note` carries. `digital` is not a provider — a file that carries its own
- * text needs nothing configured.
+ * Where a reading tier gets its endpoint. `off` is a decision rather than an empty
+ * field: the tier leaves the chain, and a run that needed it says so instead of
+ * quietly spending on the next one.
+ */
+export type DocautoTierSource = "env" | "own" | "off";
+
+/** A vision tier has one more choice: read through the extraction provider's
+ * endpoint, with a model name of its own. */
+export type DocautoVisionSource = DocautoTierSource | "extraction";
+
+/** Whether the chosen source is usable. `incomplete` means it was picked on this
+ * page and is missing something; `off` means it was declined here. */
+export type DocautoTierState = "ready" | "off" | "incomplete";
+
+/** The tiers the row reports. `digital` is not a provider: a file that carries its
+ * own text needs nothing switched on. */
+export type DocautoRecognitionTierName =
+	| "doc_worker"
+	| "ocr"
+	| "vision"
+	| "digital";
+
+/** The tiers a probe button can press — everything above except `digital`. */
+export type DocautoRecognitionProbe = Exclude<
+	DocautoRecognitionTierName,
+	"digital"
+>;
+
+/**
+ * One recognition tier's resolved state — what the next run will do, not what the
+ * form holds. `source` is the administrator's choice, `state` says whether that
+ * choice is usable, and the two are reported apart on purpose: `own` with an empty
+ * URL was chosen and does not work, which is a different sentence than `off`.
+ *
+ * `note` names the environment variables behind an `env` tier. It is technical
+ * text, not prose, so the page renders it as-is and localises around it.
  */
 export interface DocautoRecognitionTier {
-	name: "doc_worker" | "ocr" | "vision" | "digital";
+	name: DocautoRecognitionTierName;
+	source: string;
+	state: DocautoTierState;
 	configured: boolean;
 	note?: string;
 }
 
-/** The stored provider row. The key is write-only: `has_api_key` is all the
- * client ever learns about it. */
+/** What the row stores for the worker tier. `token_set` is all the client learns
+ * about the secret; the container's address is not a secret on its own. */
+export interface DocautoWorkerTierSettings {
+	source: DocautoTierSource;
+	url: string;
+	token_set: boolean;
+	timeout_seconds: number;
+}
+
+export interface DocautoOCRTierSettings {
+	source: DocautoTierSource;
+	endpoint: string;
+	api_key_set: boolean;
+	folder_id: string;
+	model: string;
+	timeout_seconds: number;
+}
+
+export interface DocautoVisionTierSettings {
+	source: DocautoVisionSource;
+	/** Empty for `extraction`, which borrows the extraction provider's URL and key
+	 * and differs only in the model name. */
+	base_url: string;
+	api_key_set: boolean;
+	model: string;
+	timeout_seconds: number;
+}
+
+/** The quality gate. Each number is also the switch for its own check: 0 was typed
+ * on purpose by someone who wants that gate off, so it never refuses a scan. */
+export interface DocautoEscalationSettings {
+	min_avg_confidence: number;
+	max_low_confidence_share: number;
+	min_word_count: number;
+}
+
+export interface DocautoRecognitionSettings {
+	/** Resolved states, the picture a run acts on. */
+	tiers: DocautoRecognitionTier[];
+	worker: DocautoWorkerTierSettings;
+	ocr: DocautoOCRTierSettings;
+	vision: DocautoVisionTierSettings;
+	escalation: DocautoEscalationSettings;
+}
+
+/** The stored provider row: both layers. No secret is ever returned — each section
+ * carries a `*_set` flag instead, which is what makes "leave the key alone" (omit
+ * the field) and "erase it" (send "") distinguishable on the way back in. */
 export interface DocautoProviderSettings {
 	extract_source: DocautoExtractSource;
 	extract_base_url: string;
 	extract_model: string;
 	has_api_key: boolean;
+	extract_timeout_seconds: number;
+	recognition: DocautoRecognitionSettings;
 	updated_at?: string;
 	updated_by?: string | null;
-	recognition: DocautoRecognitionTier[];
 }
 
-/** `api_key: null` keeps the stored key, `""` clears it. */
+/**
+ * One tier's writable fields. A secret follows the extraction rule — `null` keeps
+ * the stored one, `""` clears it. A timeout left out keeps the stored number;
+ * carrying 0 is an answer, not a blank: it means "fall back to the environment".
+ */
+export interface DocautoWorkerTierInput {
+	source: DocautoTierSource;
+	url?: string;
+	token?: string | null;
+	timeout_seconds?: number | null;
+}
+
+export interface DocautoOCRTierInput {
+	source: DocautoTierSource;
+	endpoint?: string;
+	api_key?: string | null;
+	folder_id?: string;
+	model?: string;
+	timeout_seconds?: number | null;
+}
+
+export interface DocautoVisionTierInput {
+	source: DocautoVisionSource;
+	base_url?: string;
+	api_key?: string | null;
+	model?: string;
+	timeout_seconds?: number | null;
+}
+
+export interface DocautoEscalationInput {
+	min_avg_confidence?: number | null;
+	max_low_confidence_share?: number | null;
+	min_word_count?: number | null;
+}
+
+export interface DocautoRecognitionInput {
+	worker: DocautoWorkerTierInput;
+	ocr: DocautoOCRTierInput;
+	vision: DocautoVisionTierInput;
+	escalation: DocautoEscalationInput;
+}
+
+/** One PUT writes the whole row, so both layers travel together. */
 export interface DocautoProviderSettingsInput {
 	extract_source: DocautoExtractSource;
 	extract_base_url: string;
 	extract_model: string;
 	api_key: string | null;
+	extract_timeout_seconds?: number | null;
+	recognition: DocautoRecognitionInput;
 }
 
 /** Probe result: `ok: false` carries the provider's own diagnostic rather than
@@ -598,5 +723,24 @@ export async function testDocautoProviderSettings(
 	const { data } = await apiClient.instance.post<
 		SuccessEnvelope<DocautoProviderTestResult>
 	>("/admin/settings/docauto-providers/test", input);
+	return data.data;
+}
+
+/**
+ * Probes one reading tier about the values on the screen rather than the saved row,
+ * because "Test" is pressed while typing. The server answers the worker's health
+ * endpoint or feeds the two paid tiers an image it drew itself, so no button on this
+ * page can put a real document in front of an endpoint somebody just typed in.
+ */
+export async function testDocautoRecognition(
+	tier: DocautoRecognitionProbe,
+	input: DocautoProviderSettingsInput,
+): Promise<DocautoProviderTestResult> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<DocautoProviderTestResult>
+	>("/admin/settings/docauto-providers/recognition-test", {
+		tier,
+		...input,
+	});
 	return data.data;
 }

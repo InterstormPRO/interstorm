@@ -450,6 +450,9 @@
 				}
 			},
 			"overview": {
+				"webAccessSection": "웹 접근",
+				"webAccessLabel": "인터넷 접근",
+				"webAccessHint": "이 에이전트가 web_search, web_fetch, save_page_to_knowledge를 쓰도록 합니다. 기본은 켜짐, 끄면 이 에이전트에만 적용됩니다.",
 				"knowledgeAnswerHint": "매 턴 모델을 호출하기 전에 이 에이전트에 연결된 지식 베이스를 검색하고, 찾은 발췌를 근거로 답합니다.",
 				"knowledgeAnswerLabel": "지식 베이스 기반 답변",
 				"nameLabel": "이름",
@@ -3629,7 +3632,9 @@
 			"startedAt": "{{time}}에 시작됨",
 			"viewSteps": "단계 보기",
 			"warning": {
-				"extraction_provider_missing": "일부 필드가 비어 있습니다: 마스크와 패턴으로 읽지 못했고 추출 모델도 설정되지 않았습니다."
+				"extraction_provider_missing": "일부 필드가 비어 있습니다: 마스크와 패턴으로 읽지 못했고 추출 모델도 설정되지 않았습니다.",
+				"recognition_escalated": "이 스캔은 두 번 이상 읽혔습니다. 첫 읽기가 품질 또는 커버리지 임계값을 넘기지 못했습니다. 값을 문서와 대조해 확인하세요.",
+				"tier_unavailable": "켜져 있던 인식 티어가 텍스트를 반환하지 못해 다른 티어가 이 스캔을 읽었습니다."
 			}
 		},
 		"calls": {

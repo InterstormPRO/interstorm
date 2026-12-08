@@ -253,6 +253,17 @@ const (
 	// WarnExtractionProviderMissing means the model that fills what rules and
 	// masks cannot was not configured: the remaining fields were left empty.
 	WarnExtractionProviderMissing = "extraction_provider_missing"
+	// WarnTierUnavailable means a reading tier the administrator switched on did
+	// not answer, so the chain went on without it. The document was read — by a
+	// later tier, or this warning names the one that failed — which is why it is
+	// a warning and not the step's error.
+	WarnTierUnavailable = "tier_unavailable"
+	// WarnRecognitionEscalated means the reading that was kept came from a tier
+	// the previous one could not satisfy, or that no tier satisfied the
+	// thresholds at all and the best answer was taken anyway. A run history line
+	// saying "the scan was difficult" is what tells a reviewer to trust the
+	// numbers less without re-reading the paper.
+	WarnRecognitionEscalated = "recognition_escalated"
 )
 
 // FormStatus is draft (editable, not usable by blocks) or published.

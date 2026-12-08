@@ -62,6 +62,62 @@ func (c *Client) Configured() bool {
 	return c != nil && strings.TrimSpace(c.cfg.BaseURL) != ""
 }
 
+// Health asks the worker whether it is up and which engine it reads with. The
+// endpoint carries no document and no user data, which is what makes it safe as the
+// settings page's probe: pressing "test" cannot send anything to anything.
+//
+// The token is still sent when one is configured. /health itself does not require it,
+// but a worker reached through an authenticating proxy has to answer the probe the
+// same way it will answer /ocr, or the green badge means nothing.
+func (c *Client) Health(ctx context.Context) (string, error) {
+	if !c.Configured() {
+		return "", docautodom.ErrProviderNotConfigured
+	}
+	endpoint, err := url.JoinPath(strings.TrimRight(c.cfg.BaseURL, "/"), "/health")
+	if err != nil {
+		return "", fmt.Errorf("%w: invalid worker URL", docautodom.ErrProviderNotConfigured)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", fmt.Errorf("docworker: create request: %w", err)
+	}
+	if c.cfg.Token != "" {
+		req.Header.Set("Authorization", "Bearer "+c.cfg.Token)
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("%w: worker unreachable: %v", docautodom.ErrProviderFailed, err)
+	}
+	defer resp.Body.Close()
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return "", fmt.Errorf("%w: read worker health: %v", docautodom.ErrProviderFailed, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("%w: worker status %d: %s", docautodom.ErrProviderFailed, resp.StatusCode, snippet(payload, 200))
+	}
+	var parsed struct {
+		Status  string `json:"status"`
+		Engine  string `json:"engine"`
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(payload, &parsed); err != nil {
+		return "", fmt.Errorf("%w: decode worker health: %v", docautodom.ErrProviderFailed, err)
+	}
+	if !strings.EqualFold(strings.TrimSpace(parsed.Status), "ok") {
+		return "", fmt.Errorf("%w: worker reported status %q", docautodom.ErrProviderFailed, snippet(payload, 200))
+	}
+	// The answer is one line for the settings page: what reads the scan, and which
+	// build of it the image carries.
+	if version := strings.TrimSpace(parsed.Version); version != "" {
+		if engine := strings.TrimSpace(parsed.Engine); engine != "" && !strings.Contains(version, engine) {
+			return engine + " " + version, nil
+		}
+		return version, nil
+	}
+	return strings.TrimSpace(parsed.Engine), nil
+}
+
 // Recognize reads a document with the worker's Tesseract.
 func (c *Client) Recognize(ctx context.Context, data []byte, mimeType string) (platformdocauto.OCRResult, error) {
 	if !c.Configured() {

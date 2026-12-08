@@ -370,13 +370,18 @@ services:
           cpus: "2.00"
           memory: 2G
 
-  # Document worker: the cheap first reading tier (deskew, contrast, Tesseract).
-  # Behind a profile because the image is built from services/doc-worker rather
-  # than pulled from a registry: an installation that wants the cheap tier runs
-  #   docker build -t paca-doc-worker:latest services/doc-worker
-  #   doc-worker profile on, DOC_WORKER_URL=http://doc-worker:8080 in .env
+  # Document worker: the cheap first reading tier (deskew, contrast, Tesseract,
+  # and PDF pages rasterised inside the worker, so a scanned PDF reads too).
+  # Still behind a profile: the published image only exists for a fork that runs
+  # its own image workflow — upstream has no paca-doc-worker repository — so
+  # starting it unconditionally would break `docker compose pull` everywhere
+  # else. scripts/install.sh and scripts/upgrade.sh check that the image is
+  # reachable and then write COMPOSE_PROFILES=doc-worker, PACA_DOC_WORKER_IMAGE,
+  # DOC_WORKER_URL and a generated DOC_WORKER_TOKEN into `.env`. To stop the
+  # tier on a running install without editing anything:
+  #   docker compose --env-file .env up -d --scale doc-worker=0
   doc-worker:
-    image: ${DOC_WORKER_IMAGE:-paca-doc-worker:latest}
+    image: ${PACA_DOC_WORKER_IMAGE:-${DOC_WORKER_IMAGE:-pacaai/paca-doc-worker:latest}}
     profiles: [doc-worker]
     restart: unless-stopped
     environment:
@@ -445,9 +450,12 @@ services:
       # optional: form management works without them and the blocks report
       # "provider not configured" until the ones they need are set.
       # The document worker is the cheap first reading tier (local Tesseract).
-      # Empty URL is the default here on purpose: the worker image is built from
-      # services/doc-worker and is not on a public registry, so an installation
-      # turns it on by enabling the `doc-worker` profile and setting the URL.
+      # An empty URL keeps the tier off, which is the right default for an
+      # install whose registry has no paca-doc-worker image; install.sh and
+      # upgrade.sh set it to http://doc-worker:8080 together with the profile and
+      # a generated token once they have seen that the image is pullable. The
+      # Administrator settings tab shows whether the worker answers, and the
+      # tier's own source can be switched off there without touching this file.
       DOC_WORKER_URL: ${DOC_WORKER_URL:-}
       DOC_WORKER_TOKEN: ${DOC_WORKER_TOKEN:-}
       DOC_WORKER_TIMEOUT: ${DOC_WORKER_TIMEOUT:-180s}

@@ -246,6 +246,11 @@ Available when a Git provider is installed. Credentials are minted per command f
 - GET /api/v1/agents/me/sql/:connectionId/columns?schema=&table=
 - POST /api/v1/agents/me/sql/:connectionId/query
 
+### Web search
+- POST /api/v1/agents/me/web/search
+- POST /api/v1/agents/me/web/fetch
+- POST /api/v1/agents/me/rag/sources
+
 ### Git
 
 ```typescript
@@ -308,6 +313,14 @@ Read-only access to a team's own 1C through its OData publication, through publi
 - `onec_entity_data` - Read one page of one entity set as a Markdown table, with an optional OData `$filter` and a `top`/`skip` window (`top` defaults to 100, at most 1000): `onec_entity_data({ connection_id: "…", entity: "Catalog_Номенклатура", filter: "Description eq 'Кофе'", top: 50 })`
 
 A reference field (`Владелец`, `Номенклатура`) arrives as JSON with `Ref_Key` and `Description`: the Description is what to show, the Ref_Key is what `$filter` compares. Nothing is written to 1C — the publication's account should be read-only too.
+
+### Web (3 tools)
+Searching and reading the open web. The **platform** makes every request (`services/api`, not the sandbox), so the result is the same whether the agent runs in a chat turn, a goose sandbox or a provider CLI — and the guards (rate limit, cache, private-address refusal, size cap) are the ones that make the answer citable instead of lucky. Access is on for every agent by default; the agent's own "Доступ в интернет" switch and the deployment-wide switch in Admin → Settings → LLM turn it off, and an off switch answers `disabled` rather than hiding the tool. The engine (DuckDuckGo, SearXNG or Yandex) is picked by a superadmin on the same page.
+- `web_search` - Titled, linked snippets, citable as `[N]`: `web_search({ query: "SearXNG release notes 2026", top?: 5, fetch_top?: 0 })` — `top` at most 10, `fetch_top` (0-2) also reads those pages' text in the same call. A page that could not be read does not fail the search: it is marked, the rest still arrive.
+- `web_fetch` - The text of one specific page: `web_fetch({ url: "https://example.com/spec" })`. Private and internal addresses are refused, and a long page comes back cut at a fixed cap with `truncated` set, so a half-read page is never quoted as a whole one.
+- `save_page_to_knowledge` - Store one page as a source of a knowledge base bound to this agent, so `rag_search` finds it later: `save_page_to_knowledge({ kb_id: "…", url: "https://example.com/spec" })`. A base the agent is not bound to is a 403, a daily save budget applies, ingestion is queued rather than instant — and the tool is for being asked, never for archiving a search that happened to work.
+
+Every web call answers with a `status` that the tool text spells out as the next action, because the three ways to get nothing are three different problems: `empty` (the engine answered and found nothing — rephrase), `blocked` (rate limit, captcha or an empty results page — do not retry in a loop), `not_configured` (no engine is set up on this deployment — say so, searching cannot fix it), plus `disabled`, `limited`, `failed`. Successful results are cached for 15 minutes per engine, query and locale.
 
 ## Notes
 

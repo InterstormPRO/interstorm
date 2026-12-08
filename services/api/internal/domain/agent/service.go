@@ -417,6 +417,11 @@ type UpdateAgentInput struct {
 	// "auto" makes the runner search the agent's bound knowledge bases
 	// before every turn (phase 4, task 4.4). Rejected on every other type.
 	RagMode *string
+	// WebEnabled: nil means unchanged. Unlike the chat-only switches above it is
+	// accepted on every agent type — the web tools authorize a call against the
+	// calling agent's own row, so the flag means the same thing everywhere (see
+	// Agent.WebEnabled).
+	WebEnabled *bool
 	// ParallelismLimit: nil means unchanged, same convention as every other
 	// pointer field here. See Agent.ParallelismLimit's doc comment.
 	ParallelismLimit *int

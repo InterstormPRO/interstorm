@@ -66,6 +66,83 @@ interface Block {
 	text: string;
 }
 
+/**
+ * The admin route the settings tab writes the reading layer through. One row
+ * covers the whole instance, which is why the spec below restores it.
+ */
+const PROVIDERS_ROUTE = "/api/v1/admin/settings/docauto-providers";
+
+interface RecognitionSection {
+	tiers: Array<{ name: string; source: string; state: string }>;
+	worker: {
+		source: string;
+		url: string;
+		token_set: boolean;
+		timeout_seconds: number;
+	};
+	ocr: {
+		source: string;
+		endpoint: string;
+		api_key_set: boolean;
+		folder_id: string;
+		model: string;
+		timeout_seconds: number;
+	};
+	vision: {
+		source: string;
+		base_url: string;
+		api_key_set: boolean;
+		model: string;
+		timeout_seconds: number;
+	};
+	escalation: {
+		min_avg_confidence: number;
+		max_low_confidence_share: number;
+		min_word_count: number;
+	};
+}
+
+interface ProviderSettings {
+	extract_source: string;
+	extract_base_url: string;
+	extract_model: string;
+	extract_timeout_seconds: number;
+	recognition: RecognitionSection;
+}
+
+/** What one tier's probe answers: a verdict, the provider's words, the wait. */
+interface ProbeResult {
+	ok: boolean;
+	detail: string;
+	latency_ms: number;
+}
+
+/** One probe call: the HTTP status, the verdict the route carried, the raw body. */
+interface Probe {
+	status: number;
+	data?: ProbeResult;
+	text: string;
+}
+
+/**
+ * The PUT body this spec sends. The extraction half is carried over untouched —
+ * one PUT writes the whole form, and an omitted secret keeps the stored one
+ * rather than clearing it, which is what lets a test of the reading tiers say
+ * nothing about the model.
+ */
+function providerForm(
+	current: ProviderSettings,
+	recognition: Record<string, unknown>,
+): Record<string, unknown> {
+	return {
+		extract_source: current.extract_source,
+		extract_base_url: current.extract_base_url,
+		extract_model: current.extract_model,
+		extract_timeout_seconds: current.extract_timeout_seconds,
+		recognition,
+	};
+}
+
 async function signIn(request: APIRequestContext): Promise<void> {
 	const resp = await request.post(`${BASE_URL}/api/v1/auth/login`, {
 		data: { username: USERNAME, password: PASSWORD, rememberMe: false },
@@ -414,5 +491,147 @@ test.describe("Docauto parse and fill", () => {
 		expect(
 			files.some((item) => (item.file?.file_name ?? "").endsWith(".docx")),
 		).toBeTruthy();
+	});
+
+	test("the reading tiers are settings, and a probe answers instead of throwing", async ({
+		request,
+	}) => {
+		// The dead OCR endpoint is a closed port on the API's own loopback, so the
+		// failing probe returns at once. The worker probe waits on a container that
+		// may still be cold, which is the same budget the run above needs.
+		test.setTimeout(180_000);
+
+		await signIn(request);
+		const read = await request.get(`${BASE_URL}${PROVIDERS_ROUTE}`);
+		expect(read.ok(), await read.text()).toBeTruthy();
+		const before = (await read.json()).data as ProviderSettings;
+		// Nothing sets this row in the stack's compose file, so an untouched
+		// installation follows the environment. That is the promise the migration
+		// makes, and it is only worth making because of tests like the one above:
+		// they read a scan on a stack where nobody configured a tier anywhere.
+		expect(before.recognition.worker.source).toBe("env");
+
+		const secret = `e2e-ocr-key-${RUN_ID}`;
+		const written = {
+			worker: { source: "env", url: "", token: null, timeout_seconds: 0 },
+			ocr: {
+				source: "own",
+				endpoint: "http://127.0.0.1:1",
+				api_key: secret,
+				folder_id: "e2e-folder",
+				model: "",
+				timeout_seconds: 5,
+			},
+			vision: {
+				source: "off",
+				base_url: "",
+				api_key: null,
+				model: "",
+				timeout_seconds: 0,
+			},
+			escalation: {
+				min_avg_confidence: 0.7,
+				max_low_confidence_share: 0.25,
+				min_word_count: 12,
+			},
+		};
+
+		const saved = await request.put(`${BASE_URL}${PROVIDERS_ROUTE}`, {
+			data: providerForm(before, written),
+		});
+		expect(saved.ok(), await saved.text()).toBeTruthy();
+		const after = (await saved.json()).data as ProviderSettings;
+		expect(after.recognition.worker.source).toBe("env");
+		expect(after.recognition.ocr.source).toBe("own");
+		expect(after.recognition.ocr.endpoint).toBe("http://127.0.0.1:1");
+		expect(after.recognition.ocr.api_key_set).toBe(true);
+		expect(after.recognition.vision.source).toBe("off");
+		expect(after.recognition.escalation).toEqual(written.escalation);
+		// The tiers are named the way the domain names them, because that name is what
+		// the probe endpoint takes back and what the escalation warning quotes.
+		const states = new Map(
+			after.recognition.tiers.map((tier) => [tier.name, tier]),
+		);
+		expect(states.get("doc_worker")?.state).toBe("ready");
+		expect(states.get("vision")?.state).toBe("off");
+
+		// The row says where every parsed document in the instance goes and which
+		// account pays for it, so its key is not part of the answer. Asserted on the
+		// serialised body rather than on one field: the leak that matters is a
+		// response that added the ciphertext, or a detail string quoting it back.
+		expect(JSON.stringify(after)).not.toContain(secret);
+
+		const probe = async (tier: string): Promise<Probe> => {
+			const resp = await request.post(
+				`${BASE_URL}${PROVIDERS_ROUTE}/recognition-test`,
+				{ data: { tier, ...providerForm(before, written) } },
+			);
+			const text = await resp.text();
+			const parsed = resp.ok()
+				? (JSON.parse(text) as { data?: ProbeResult })
+				: undefined;
+			return { status: resp.status(), data: parsed?.data, text };
+		};
+
+		// The local tier is up in this stack, so the honest answer about it is yes.
+		const worker = await probe("doc_worker");
+		expect(worker.status, worker.text).toBe(200);
+		expect(worker.data?.ok, worker.data?.detail ?? "").toBe(true);
+		expect((worker.data?.detail ?? "").length).toBeGreaterThan(0);
+
+		// The OCR tier points at a port nobody listens on. What is being verified is
+		// not that the call fails — it is that a failure comes back as an answer the
+		// page can show: 200 with ok=false and the provider's own words, rather than
+		// a 502 that the settings tab would render as "something went wrong".
+		const ocr = await probe("ocr");
+		expect(ocr.status, ocr.text).toBe(200);
+		expect(ocr.data?.ok).toBe(false);
+		expect((ocr.data?.detail ?? "").length).toBeGreaterThan(0);
+		expect(ocr.text).not.toContain(secret);
+
+		// A tier switched off is not dialed even when the button asks for it: the
+		// probe reports the decision instead of reaching out to an endpoint the
+		// administrator excluded from the chain.
+		const vision = await probe("vision");
+		expect(vision.status, vision.text).toBe(200);
+		expect(vision.data?.ok).toBe(false);
+		expect(vision.data?.detail).toContain("off");
+
+		// One row serves the whole instance, so it goes back the way it was found:
+		// sources on env, the thresholds at their stored values, and the key this
+		// test wrote erased rather than merely unreferenced ("" is the erase
+		// request; leaving api_key out would have kept it).
+		const restored = await request.put(`${BASE_URL}${PROVIDERS_ROUTE}`, {
+			data: providerForm(before, {
+				worker: {
+					source: "env",
+					url: "",
+					token: null,
+					timeout_seconds: 0,
+				},
+				ocr: {
+					source: "env",
+					endpoint: "",
+					api_key: "",
+					folder_id: "",
+					model: "",
+					timeout_seconds: 0,
+				},
+				vision: {
+					source: "env",
+					base_url: "",
+					api_key: "",
+					model: "",
+					timeout_seconds: 0,
+				},
+				escalation: before.recognition.escalation,
+			}),
+		});
+		expect(restored.ok(), await restored.text()).toBeTruthy();
+		const back = (await restored.json()).data as ProviderSettings;
+		expect(back.recognition.ocr.api_key_set).toBe(false);
+		expect(back.recognition.vision.api_key_set).toBe(false);
+		expect(back.recognition.ocr.source).toBe("env");
+		expect(back.recognition.vision.source).toBe("env");
 	});
 });

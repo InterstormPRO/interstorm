@@ -12,6 +12,7 @@ import type {
 	PacaAPISQLClient,
 	PacaAPITaskExtendedClient,
 	PacaAPIViewsClient,
+	PacaAPIWebClient,
 } from "../api/index.js";
 import { convertersReady, formatToolError } from "../utils/index.js";
 import {
@@ -89,6 +90,7 @@ import {
 	getViewTools,
 	handleViewTool,
 } from "./view-tools.js";
+import { getWebTools, handleWebTool, WEB_TOOL_NAMES } from "./web-tools.js";
 import {
 	getWorkspaceTools,
 	handleWorkspaceTool,
@@ -129,6 +131,7 @@ export function getAllTools(): Tool[] {
 		...getRAGTools(),
 		...getSQLTools(),
 		...getOnecTools(),
+		...getWebTools(),
 	];
 }
 
@@ -151,6 +154,7 @@ export async function handleToolCall(
 		ragClient: PacaAPIRAGClient;
 		sqlClient: PacaAPISQLClient;
 		onecClient: PacaAPIOnecClient;
+		webClient: PacaAPIWebClient;
 	},
 ): Promise<any> {
 	// The Markdown editor the document tools convert with loads in the
@@ -401,6 +405,13 @@ export async function handleToolCall(
 		// onec_entity_data)
 		if ((ONEC_TOOL_NAMES as readonly string[]).includes(name)) {
 			return handleOnecTool(name, args, clients.onecClient);
+		}
+
+		// The web (web_search / web_fetch / save_page_to_knowledge). The API
+		// process makes every request, so the switch that turns these off can
+		// live there rather than in the sandbox.
+		if ((WEB_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleWebTool(name, args, clients.webClient);
 		}
 
 		throw new Error(`Unknown tool: ${name}`);

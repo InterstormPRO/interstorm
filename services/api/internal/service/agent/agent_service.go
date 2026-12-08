@@ -400,9 +400,14 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 		MaxIterations:    in.MaxIterations,
 		TimeoutMinutes:   in.TimeoutMinutes,
 		ParallelismLimit: in.ParallelismLimit,
-		CreatedBy:        in.CreatedBy,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		// The column's DEFAULT TRUE never applies here: the postgres
+		// repository names every column in its INSERT, so the value has to
+		// come from the entity. Web access is on for every new agent of
+		// every type (the flag is a kill switch, not a grant).
+		WebEnabled: true,
+		CreatedBy:  in.CreatedBy,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 
 	switch agentType {
@@ -802,6 +807,12 @@ func (s *Service) UpdateAgent(ctx context.Context, projectID, agentID uuid.UUID,
 		}
 		a.RagMode = mode
 	}
+	if in.WebEnabled != nil {
+		// Deliberately not chat-gated like the three switches above: the API
+		// checks the calling agent's own row on every web tool call, so the
+		// flag has the same meaning for an LLM, ACP and provider_cli agent.
+		a.WebEnabled = *in.WebEnabled
+	}
 	if in.DefaultEnvironmentID != nil {
 		envID, err := s.validateDefaultEnvironment(ctx, projectID, *in.DefaultEnvironmentID, a.AgentScope)
 		if err != nil {
@@ -999,9 +1010,12 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 		MaxIterations:    in.MaxIterations,
 		TimeoutMinutes:   in.TimeoutMinutes,
 		ParallelismLimit: in.ParallelismLimit,
-		CreatedBy:        in.CreatedBy,
-		CreatedAt:        now,
-		UpdatedAt:        now,
+		// See CreateAgent: the repository's INSERT names every column, so the
+		// migration's DEFAULT TRUE has to be mirrored here.
+		WebEnabled: true,
+		CreatedBy:  in.CreatedBy,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 
 	if agentType == agentdom.AgentTypeACP {
@@ -1239,6 +1253,10 @@ func (s *Service) UpdateGlobalAgent(ctx context.Context, agentID uuid.UUID, in a
 			return nil, err
 		}
 		a.RagMode = mode
+	}
+	// See UpdateAgent's identical block: every agent type can use the web tools.
+	if in.WebEnabled != nil {
+		a.WebEnabled = *in.WebEnabled
 	}
 	// See UpdateAgent's identical check: a chat agent can't be left without a
 	// complete LLM configuration.
@@ -2248,9 +2266,14 @@ func (s *Service) ensureEscalationAgent(ctx context.Context, a *agentdom.Agent) 
 		// chat agent's own switch — otherwise Code Interpreter would silently stay
 		// text-only on a vision-enabled agent.
 		VisionEnabled: a.VisionEnabled,
-		CreatedBy:     a.CreatedBy,
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		// Same reasoning for the web tools: the escalated sandbox authenticates
+		// as the twin, so the chat agent's internet switch has to travel with it
+		// or turning web off on the chat agent would leak access through the
+		// twin.
+		WebEnabled: a.WebEnabled,
+		CreatedBy:  a.CreatedBy,
+		CreatedAt:  now,
+		UpdatedAt:  now,
 	}
 	id, err := s.repo.EnsureEscalationAgent(ctx, a.ID, twin)
 	if err != nil {

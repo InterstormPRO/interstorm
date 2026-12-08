@@ -220,6 +220,11 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 
+	webSearch, err := loadWebSearchConfig()
+	if err != nil {
+		return nil, err
+	}
+
 	officePreviewTimeout, err := parseDuration(env("OFFICE_PREVIEW_TIMEOUT", "60s"))
 	if err != nil || officePreviewTimeout <= 0 {
 		return nil, fmt.Errorf("config: OFFICE_PREVIEW_TIMEOUT must be a positive duration")
@@ -331,9 +336,10 @@ func Load() (*Config, error) {
 			SecretAccessKey: storageSecretKey,
 			UseSSL:          storageUseSSL,
 		},
-		Meetings: meetings,
-		ImageGen: imageGen,
-		Docauto:  docauto,
+		Meetings:  meetings,
+		ImageGen:  imageGen,
+		Docauto:   docauto,
+		WebSearch: webSearch,
 		OfficePreview: OfficePreviewConfig{
 			Binary:      env("OFFICE_PREVIEW_BIN", "soffice"),
 			Timeout:     officePreviewTimeout,
@@ -504,5 +510,36 @@ func loadDocautoConfig() (DocautoConfig, error) {
 		LLMTimeout:    llmTimeout,
 		VisionModel:   env("DOCAUTO_VISION_MODEL", ""),
 		VisionTimeout: visionTimeout,
+	}, nil
+}
+
+// loadWebSearchConfig reads the operators' web-search environment. Nothing here
+// is required: an installation that sets no WEB_SEARCH_* variable gets
+// DuckDuckGo, which needs no credential, exactly as the settings row defaults
+// to it. Only a value that could silently misroute traffic is refused — an
+// unknown provider name, an unparsable switch.
+func loadWebSearchConfig() (WebSearchConfig, error) {
+	provider := strings.ToLower(strings.TrimSpace(env("WEB_SEARCH_PROVIDER", "")))
+	switch provider {
+	case "", "ddg", "searxng", "yandex":
+	default:
+		return WebSearchConfig{}, fmt.Errorf("config: WEB_SEARCH_PROVIDER must be ddg, searxng or yandex")
+	}
+	enabled, err := strconv.ParseBool(env("WEB_SEARCH_ENABLED", "true"))
+	if err != nil {
+		return WebSearchConfig{}, fmt.Errorf("config: WEB_SEARCH_ENABLED must be true or false")
+	}
+	return WebSearchConfig{
+		Provider:         provider,
+		DDGLocale:        env("WEB_SEARCH_LOCALE", "ru-ru"),
+		SearXNGBaseURL:   env("SEARXNG_URL", ""),
+		SearXNGLanguages: env("WEB_SEARCH_LANGUAGES", "ru"),
+		YandexAPIKey:     env("YANDEX_SEARCH_API_KEY", ""),
+		YandexFolderID:   env("YANDEX_SEARCH_FOLDER_ID", ""),
+		YandexIndex:      strings.ToLower(strings.TrimSpace(env("YANDEX_SEARCH_INDEX", "ru"))),
+		ProxyURL:         env("WEB_SEARCH_PROXY_URL", ""),
+		AllowedHosts:     parseCommaList(env("WEB_SEARCH_ALLOWED_HOSTS", "")),
+		UserAgent:        env("WEB_SEARCH_USER_AGENT", ""),
+		Disabled:         !enabled,
 	}, nil
 }

@@ -404,6 +404,66 @@
 		}
 	},
 	"settings": {
+		"webSearch": {
+			"title": "Pesquisa na web",
+			"description": "Qual mecanismo as ferramentas web dos agentes consultam e quanto podem gastar. Um provedor para todo o ambiente.",
+			"loading": "Carregando configurações…",
+			"loadFailed": "Não foi possível carregar as configurações de busca.",
+			"saved": "Salvo.",
+			"save": "Salvar",
+			"saving": "Salvando…",
+			"test": "Testar com uma busca",
+			"testNote": "O teste envia uma consulta real ao mecanismo com os valores do formulário, inclusive alterações não salvas.",
+			"testOk": "Respondeu em {{ms}} ms.",
+			"testFailed": "O mecanismo recusou",
+			"accessLabel": "Acesso web dos agentes",
+			"accessHint": "Ligado por padrão em todos os agentes. Este interruptor e o do agente são desligamentos, não permissões.",
+			"accessOffWarning": "Acesso desligado: web_search, web_fetch e save_page_to_knowledge respondem “desativado” a todos os agentes.",
+			"providerTitle": "Provedor de busca",
+			"providerHint": "Para onde vai a consulta de cada agente. Um novo provedor exige mudança de código.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (instância própria)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "Sem chave e sem cobrança. Resultados HTML de html.duckduckgo.com.",
+				"searxng": "Aponta para sua instância SearXNG; as consultas não saem do perímetro.",
+				"yandex": "Pago por consulta, em ₽. API XML com índices ru, tr e world."
+			},
+			"paidBadge": "Pago",
+			"paidWarning": "{{provider}} cobra cada busca: confira o limite abaixo antes de um agente enviar tráfego.",
+			"ddgLocale": "Idioma dos resultados",
+			"ddgLocaleHint": "Parâmetro kl do DuckDuckGo, por exemplo ru-ru. Vazio significa não enviar idioma.",
+			"searxngBaseUrl": "Endereço da instância",
+			"searxngBaseUrlHint": "URL http(s) completa do seu SearXNG. Host privado exige WEB_SEARCH_ALLOWED_HOSTS.",
+			"testAddress": "Verificar",
+			"searxngLanguages": "Idiomas",
+			"searxngLanguagesHint": "Códigos de idioma separados por vírgula passados à instância, por exemplo ru,en.",
+			"yandexApiKey": "Chave de API",
+			"yandexApiKeyPlaceholder": "Cole a chave",
+			"yandexApiKeySetPlaceholder": "Armazenada — cole uma nova para substituir",
+			"yandexApiKeyHint": "A chave é criptografada com ENCRYPTION_KEY e nunca volta para esta página.",
+			"yandexApiKeyStoredHint": "Há uma chave armazenada. Deixe o campo vazio para mantê-la.",
+			"yandexClearKey": "Remover a chave armazenada",
+			"yandexIndex": "Índice",
+			"yandexIndexes": {
+				"ru": "ru — russo",
+				"tr": "tr — turco",
+				"world": "world — os demais"
+			},
+			"yandexIndexHint": "Em qual índice do Yandex a pesquisa roda.",
+			"yandexFolder": "ID da pasta",
+			"yandexFolderHint": "Cabeçalho x-folder-id opcional da pasta de cobrança do Yandex Cloud.",
+			"budgetTitle": "Limites",
+			"budgetHint": "Por agente: buscas e downloads de página por minuto; salvamentos na base de conhecimento por dia.",
+			"searchPerMinute": "Buscas / min",
+			"fetchPerMinute": "Downloads / min",
+			"savePerDay": "Salvamentos / dia",
+			"fallback": "Recorrer ao DuckDuckGo",
+			"fallbackHint": "Se o mecanismo escolhido falhar, tentar de novo no DuckDuckGo. As consultas saem do perímetro.",
+			"fixedLimits": "Fixos da plataforma: {{results}} resultados no máximo ({{default}} por padrão), {{fetch}} páginas baixadas, {{runes}} caracteres por página, {{cache}} min de cache."
+		},
 		"title": "Configurações do espaço de trabalho",
 		"description": "Opções de marca e de login deste espaço de trabalho.",
 		"images": {
@@ -576,26 +636,82 @@
 				"clearKey": "Remover a chave salva"
 			},
 			"recognition": {
-				"title": "Reconhecimento",
-				"hint": "Como um escaneado vira texto. As variáveis de ambiente decidem isso; a tabela só informa o estado.",
-				"colTier": "Camada",
-				"colState": "Estado",
-				"colHow": "Como ativar",
-				"configured": "Configurado",
-				"notConfigured": "Não configurado",
-				"tiers": {
-					"doc_worker": "Doc-worker (Tesseract)",
-					"ocr": "OCR na nuvem",
-					"vision": "Modelo de visão",
-					"digital": "Arquivos com texto próprio"
+				"title": "Reconhecimento (como um scan vira texto)",
+				"hint": "Três camadas, nesta ordem: o worker local, depois o OCR pago e por fim um modelo de visão. Cada uma segue o ambiente do deployment, suas próprias credenciais ou fica desligada. Uma camada inacessível nunca muda o documento para outro provedor em silêncio: a execução informa quem leu.",
+				"state": {
+					"ready": "Pronto",
+					"off": "Desligada",
+					"incomplete": "Falta um valor"
 				},
-				"notes": {
-					"doc_worker": "Execute o perfil doc-worker do compose e aponte a API para ele.",
-					"ocr": "Defina o endpoint de OCR e a chave do seu provedor.",
-					"vision": "Defina um modelo que aceite imagens de páginas.",
-					"digital": "Nenhum provedor é necessário."
+				"sources": {
+					"env": "Ambiente do deployment",
+					"own": "Credenciais próprias",
+					"extraction": "Mesmo endpoint do modelo",
+					"off": "Não usar esta camada"
 				},
-				"digitalNote": "Um arquivo .docx, .xlsx, .csv ou .txt traz o próprio texto, então ele é lido mesmo com todas as camadas acima desligadas."
+				"sourceHints": {
+					"env": "Usa as variáveis indicadas ao lado do estado. Nada muda até você escolher outra opção.",
+					"own": "URL, chave e modelo próprios, selados nesta linha.",
+					"extraction": "Empresta a URL e a chave do provedor de extração; só o nome do modelo é da camada.",
+					"off": "A camada sai da cadeia, e uma execução que precisava dela diz isso em vez de falhar em silêncio."
+				},
+				"secretPlaceholder": "Cole para guardar",
+				"secretSetPlaceholder": "Guardado — deixe vazio para manter",
+				"timeout": "Tempo-limite, segundos",
+				"timeoutHint": "0 usa o valor do próprio deployment.",
+				"probeOk": "Respondeu em {{ms}} ms:",
+				"probeFailed": "Não respondeu:",
+				"offNote": "Quando nada mais lê um scan, a execução cita esta camada como desligada aqui.",
+				"worker": {
+					"title": "Worker de documentos",
+					"hint": "Tesseract dentro da sua própria stack: um scan nunca sai do servidor. O container é iniciado pelo deployment, não por esta página.",
+					"url": "URL do worker",
+					"urlHint": "Por exemplo http://doc-worker:8080 — o endereço que a API alcança na sua rede.",
+					"secret": "Token do worker",
+					"clearSecret": "Remover o token guardado",
+					"test": "Testar worker"
+				},
+				"ocr": {
+					"title": "OCR na nuvem",
+					"hint": "Um motor cobrado por requisição para os scans que o worker lê mal. É esta a camada que gasta dinheiro.",
+					"url": "Endpoint",
+					"urlHint": "Deixado vazio, usa o endpoint público do provedor.",
+					"folderId": "ID da pasta",
+					"folderIdHint": "Alguns provedores exigem, e decide qual conta é cobrada.",
+					"model": "Modelo",
+					"modelHint": "Qual variante do motor chamar. Vazio mantém o valor do deployment.",
+					"secret": "Chave de API",
+					"clearSecret": "Remover a chave de OCR guardada",
+					"test": "Testar OCR"
+				},
+				"vision": {
+					"title": "Modelo de visão",
+					"hint": "A última camada: lê uma página como uma pessoa faria. Só recebe imagens, então a página de um PDF precisa ser rasterizada pelo worker antes.",
+					"url": "URL base",
+					"urlHint": "Um endpoint compatível com OpenAI, por exemplo https://api.openai.com/v1.",
+					"model": "Modelo",
+					"modelHint": "Precisa aceitar imagens. Obrigatório quando a camada aponta para o próprio endpoint.",
+					"secret": "Chave de API",
+					"clearSecret": "Remover a chave de visão guardada",
+					"test": "Testar visão",
+					"borrowedNote": "URL e chave vêm do bloco de extração acima; aqui só este nome é lido."
+				},
+				"digital": {
+					"title": "Arquivos que trazem o próprio texto",
+					"hint": "Um .docx, .xlsx, .csv ou .txt é lido sem nenhuma camada, mesmo com as três acima desligadas."
+				},
+				"escalation": {
+					"title": "Limiares de escalada",
+					"hint": "Quando uma leitura barata é ruim o bastante para valer uma melhor. Cada número também desliga a própria checagem em 0.",
+					"minAvg": "Confiança média mínima",
+					"minAvgHint": "A confiança por palavra do motor, média na página. Só o Tesseract a dá palavra por palavra; uma métrica que o provedor não devolve é lida como desconhecida, nunca como ruim.",
+					"maxShare": "Máximo de palavras incertas",
+					"maxShareHint": "A fatia de palavras lidas abaixo de 0,50. 0,35 permite que um terço da página seja instável.",
+					"minWords": "Mínimo de palavras",
+					"minWordsHint": "Quantas palavras a página precisa render antes de chamar a próxima camada.",
+					"budget": "Um passo escala no máximo uma vez: a melhor leitura vence e nada do que já foi preenchido é revertido.",
+					"coverageNote": "O quanto o formulário deve ficar preenchido é um número por documento, definido no próprio formulário."
+				}
 			},
 			"test": "Testar",
 			"testOk": "O modelo respondeu em {{ms}} ms.",

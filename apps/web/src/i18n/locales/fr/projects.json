@@ -450,6 +450,9 @@
 				}
 			},
 			"overview": {
+				"webAccessSection": "Accès web",
+				"webAccessLabel": "Accès à internet",
+				"webAccessHint": "Autorise cet agent à utiliser web_search, web_fetch et save_page_to_knowledge. Activé par défaut ; le couper ne concerne que cet agent.",
 				"knowledgeAnswerHint": "Chaque tour interroge les bases de connaissances liées à l'agent avant l'appel au modèle, et la réponse s'appuie sur les extraits trouvés.",
 				"knowledgeAnswerLabel": "Réponses issues des bases de connaissances",
 				"nameLabel": "Nom",
@@ -3631,7 +3634,9 @@
 			"startedAt": "Démarré {{time}}",
 			"viewSteps": "Voir les étapes",
 			"warning": {
-				"extraction_provider_missing": "Certains champs sont restés vides : masques et motifs ne les atteignaient pas, et aucun modèle d'extraction n'est configuré."
+				"extraction_provider_missing": "Certains champs sont restés vides : masques et motifs ne les atteignaient pas, et aucun modèle d'extraction n'est configuré.",
+				"recognition_escalated": "Le scan a été lu plus d'une fois : la première lecture restait sous les seuils de qualité ou de couverture. Comparez les valeurs au document.",
+				"tier_unavailable": "Un palier de reconnaissance était activé mais n'a pas renvoyé de texte ; un autre palier a lu ce scan."
 			}
 		},
 		"calls": {

@@ -259,3 +259,4 @@ Each template also carries a set of trigger keywords (e.g. `developer` triggers 
 - [agent-runner-service.md](agent-runner-service.md) — `services/agent-runner` implementation details
 - [git-agent-workflow.md](git-agent-workflow.md) — How agents work with Git platforms: providers, credentials, triggers, tools, workspace
 - [realtime-events.md](realtime-events.md) — Socket.IO events emitted during conversations
+- [web-tools.md](web-tools.md) — `web_search`, `web_fetch` and `save_page_to_knowledge`: what an agent is told to reach for, what its answer looks like, and the two kill switches

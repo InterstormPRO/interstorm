@@ -38,6 +38,21 @@ func (f *fakeTranscriber) Transcribe(context.Context, []byte, string) (string, e
 	return f.text, nil
 }
 
+// readChain and readSource are the two recognition entry points in the shape the ordering
+// tests read them: the text, the notices, the error. The parse step gets the run's reading
+// instead, because after the fields come out it has to know which tier is still ahead —
+// a question these tests never ask, and answering it here would mean the tests assert on
+// a field they do not care about.
+func readChain(s *Service, ctx context.Context, data []byte, contentType string) (platformdocauto.OCRResult, []docautodom.Warning, error) {
+	rd, err := s.recogniseWithEscalation(ctx, data, contentType)
+	return rd.result, rd.notices(), err
+}
+
+func readSource(s *Service, ctx context.Context, src *attachmentFile, data []byte) (platformdocauto.OCRResult, []docautodom.Warning, error) {
+	rd, err := s.recogniseSource(ctx, src, data)
+	return rd.result, rd.notices(), err
+}
+
 func TestRecogniseTriesWorkerFirst(t *testing.T) {
 	worker := &fakeRecognizer{configured: true, result: platformdocauto.OCRResult{
 		Text:  "worker text",
@@ -47,7 +62,7 @@ func TestRecogniseTriesWorkerFirst(t *testing.T) {
 	ocr := &fakeRecognizer{configured: true, result: platformdocauto.OCRResult{Text: "paid text", Pages: 1}}
 
 	s := &Service{worker: worker, ocr: ocr}
-	res, err := s.recognise(context.Background(), []byte("scan"), "application/pdf")
+	res, _, err := readChain(s, context.Background(), []byte("scan"), "application/pdf")
 	if err != nil {
 		t.Fatalf("recognise: %v", err)
 	}
@@ -67,7 +82,7 @@ func TestRecogniseFallsBackWhenWorkerReturnsNoText(t *testing.T) {
 	ocr := &fakeRecognizer{configured: true, result: platformdocauto.OCRResult{Text: "paid text", Pages: 1}}
 
 	s := &Service{worker: worker, ocr: ocr}
-	res, err := s.recognise(context.Background(), []byte("scan"), "application/pdf")
+	res, _, err := readChain(s, context.Background(), []byte("scan"), "application/pdf")
 	if err != nil {
 		t.Fatalf("recognise: %v", err)
 	}
@@ -84,7 +99,7 @@ func TestRecogniseFallsBackWhenWorkerFails(t *testing.T) {
 	ocr := &fakeRecognizer{configured: true, result: platformdocauto.OCRResult{Text: "paid text"}}
 
 	s := &Service{worker: worker, ocr: ocr}
-	res, err := s.recognise(context.Background(), []byte("scan"), "application/pdf")
+	res, _, err := readChain(s, context.Background(), []byte("scan"), "application/pdf")
 	if err != nil {
 		t.Fatalf("recognise: %v", err)
 	}
@@ -97,7 +112,7 @@ func TestRecogniseReportsWorkerFailureWhenNothingElseIsConfigured(t *testing.T) 
 	worker := &fakeRecognizer{configured: true, err: docautodom.ErrProviderFailed}
 
 	s := &Service{worker: worker, ocr: &fakeRecognizer{configured: false}}
-	_, err := s.recognise(context.Background(), []byte("scan"), "application/pdf")
+	_, _, err := readChain(s, context.Background(), []byte("scan"), "application/pdf")
 	if !errors.Is(err, docautodom.ErrProviderFailed) {
 		t.Fatalf("err = %v, want the worker's failure to surface", err)
 	}
@@ -105,7 +120,7 @@ func TestRecogniseReportsWorkerFailureWhenNothingElseIsConfigured(t *testing.T) 
 
 func TestRecogniseWithoutAnyTierReportsNotConfigured(t *testing.T) {
 	s := &Service{}
-	_, err := s.recognise(context.Background(), []byte("scan"), "application/pdf")
+	_, _, err := readChain(s, context.Background(), []byte("scan"), "application/pdf")
 	if !errors.Is(err, docautodom.ErrProviderNotConfigured) {
 		t.Fatalf("err = %v, want ErrProviderNotConfigured", err)
 	}
@@ -115,7 +130,7 @@ func TestRecogniseUsesVisionOnlyForImages(t *testing.T) {
 	vision := &fakeTranscriber{available: true, text: "vision text"}
 	s := &Service{ocr: &fakeRecognizer{configured: true, result: platformdocauto.OCRResult{}}, vision: vision}
 
-	res, err := s.recognise(context.Background(), []byte("scan"), "image/png")
+	res, _, err := readChain(s, context.Background(), []byte("scan"), "image/png")
 	if err != nil {
 		t.Fatalf("recognise: %v", err)
 	}
@@ -123,7 +138,7 @@ func TestRecogniseUsesVisionOnlyForImages(t *testing.T) {
 		t.Fatalf("text = %q", res.Text)
 	}
 
-	if _, err := s.recognise(context.Background(), []byte("scan"), "application/pdf"); err == nil {
+	if _, _, err := readChain(s, context.Background(), []byte("scan"), "application/pdf"); err == nil {
 		t.Fatal("a PDF with nothing readable should fail rather than go to the vision model")
 	}
 	if vision.calls != 1 {

@@ -450,6 +450,9 @@
 				}
 			},
 			"overview": {
+				"webAccessSection": "Acesso web",
+				"webAccessLabel": "Acesso à internet",
+				"webAccessHint": "Permite a este agente usar web_search, web_fetch e save_page_to_knowledge. Ligado por padrão; desligar afeta só este agente.",
 				"knowledgeAnswerHint": "A cada turno, busca nas bases de conhecimento vinculadas a este agente antes de chamar o modelo, e a resposta se apoia nos trechos encontrados.",
 				"knowledgeAnswerLabel": "Respostas com base de conhecimento",
 				"nameLabel": "Nome",
@@ -3629,7 +3632,9 @@
 			"startedAt": "Iniciado {{time}}",
 			"viewSteps": "Ver etapas",
 			"warning": {
-				"extraction_provider_missing": "Alguns campos ficaram vazios: máscaras e padrões não os alcançaram e não há modelo de extração configurado."
+				"extraction_provider_missing": "Alguns campos ficaram vazios: máscaras e padrões não os alcançaram e não há modelo de extração configurado.",
+				"recognition_escalated": "Esta digitalização foi lida mais de uma vez: a primeira leitura ficou abaixo dos limiares de qualidade ou de cobertura. Compare os valores com o documento.",
+				"tier_unavailable": "Um nível de reconhecimento estava ativado, mas não devolveu texto; outro nível leu esta digitalização."
 			}
 		},
 		"calls": {

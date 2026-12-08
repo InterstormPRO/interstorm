@@ -220,7 +220,7 @@ func TestRecogniseSourceReadsDigitalTextWithoutAnEngine(t *testing.T) {
 	}
 	s := &Service{worker: worker, ocr: ocr, digital: digital}
 
-	res, err := s.recogniseSource(context.Background(), &attachmentFile{
+	res, _, err := readSource(s, context.Background(), &attachmentFile{
 		FileName:    "contract.docx",
 		ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	}, []byte("PK"))
@@ -243,7 +243,7 @@ func TestRecogniseSourceKeepsTheTierOrderForScans(t *testing.T) {
 	digital := &fakeDigital{readable: map[string]bool{}, text: "wrong path"}
 	s := &Service{worker: worker, digital: digital}
 
-	res, err := s.recogniseSource(context.Background(), &attachmentFile{
+	res, _, err := readSource(s, context.Background(), &attachmentFile{
 		FileName:    "scan.pdf",
 		ContentType: "application/pdf",
 	}, []byte("%PDF"))
@@ -266,7 +266,7 @@ func TestRecogniseSourceReportsAnEmptyDigitalFile(t *testing.T) {
 	}
 	s := &Service{worker: worker, digital: digital}
 
-	_, err := s.recogniseSource(context.Background(), &attachmentFile{
+	_, _, err := readSource(s, context.Background(), &attachmentFile{
 		FileName:    "empty.docx",
 		ContentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
 	}, []byte("PK"))

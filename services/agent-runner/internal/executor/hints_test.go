@@ -45,13 +45,43 @@ func TestBuildGooseHints_AddsBootstrapWhenPacaPresent(t *testing.T) {
 	}
 }
 
-// The libraries block describes the image rather than the turn, so it is
-// present even when there is no persona and no bundled skill to point at —
-// the one thing .goosehints always says.
-func TestBuildGooseHints_LibrariesOnlyWhenNoSystemPromptAndNoPaca(t *testing.T) {
+// The libraries block describes the image rather than the turn, and the web
+// block describes the platform's tools rather than the turn, so both are
+// present even when there is no persona and no bundled skill to point at — the
+// only two things .goosehints always says.
+func TestBuildGooseHints_ReferenceBlocksOnlyWhenNoSystemPromptAndNoPaca(t *testing.T) {
 	got := buildGooseHints(agent.Config{}, nil, nil)
-	if got != sandboxLibrariesInstruction() {
-		t.Errorf("got %q, want exactly the libraries block", got)
+	if want := webToolsInstruction + "\n\n" + sandboxLibrariesInstruction(); got != want {
+		t.Errorf("got %q, want exactly the web block then the libraries block", got)
+	}
+}
+
+// The web tools exist for a sandbox turn too, and an agent that does not know
+// it has them reaches for curl: no rate limit, no cache, nothing to cite.
+func TestBuildGooseHints_AlwaysMentionsWebTools(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		cfg    agent.Config
+		skills []agent.Skill
+	}{
+		{name: "nothing but the image"},
+		{name: "with a persona", cfg: agent.Config{SystemPrompt: "You are a test agent."}},
+		{
+			name:   "with the paca skill",
+			skills: []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := buildGooseHints(tc.cfg, tc.skills, nil)
+			for _, want := range []string{"web_search", "web_fetch", "rather than `curl`"} {
+				if !strings.Contains(got, want) {
+					t.Errorf("hints missing %q:\n%s", want, got)
+				}
+			}
+			if strings.Index(got, webToolsInstruction) > strings.Index(got, sandboxLibrariesInstruction()) {
+				t.Errorf("the libraries block stays last:\n%s", got)
+			}
+		})
 	}
 }
 
@@ -60,9 +90,9 @@ func TestBuildGooseHints_BootstrapBeforeLibrariesWhenNoSystemPrompt(t *testing.T
 
 	got := buildGooseHints(agent.Config{}, fileSkills, nil)
 
-	want := bootstrapInstruction + "\n\n" + sandboxLibrariesInstruction()
+	want := bootstrapInstruction + "\n\n" + webToolsInstruction + "\n\n" + sandboxLibrariesInstruction()
 	if got != want {
-		t.Errorf("got %q, want exactly the bootstrap instruction then the libraries block", got)
+		t.Errorf("got %q, want exactly the bootstrap instruction, the web block, then the libraries block", got)
 	}
 }
 

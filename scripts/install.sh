@@ -60,7 +60,9 @@
 #     PACA_SOURCE_REF             Git branch or tag for raw assets;     (default: unset = releases)
 #                                  when set, deploy/ paths are read from raw.githubusercontent.com
 #     PACA_IMAGE_PREFIX           Docker repository prefix for the    (default: pacaai/paca)
-#                                  API, web, realtime, and agent-runner images
+#                                  API, web, realtime, agent-runner and
+#                                  doc-worker images
+#     PACA_DOC_WORKER_IMAGE       Overrides just the document-worker image
 #     PACA_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix (default: ghcr.io/paca-ai/paca)
 #     PACA_YES                    Skip prompts, use defaults           (set to 1)
 #     PACA_START                  Pull images and start after writing  (default: yes)
@@ -155,9 +157,21 @@
 #     MEETING_STT_MODEL                   transcription model             (default: whisper-1)
 #     MEETING_STT_LANGUAGE                ISO code; blank auto-detects     (default: blank)
 #
+#   Document automation (the local reading tier)
+#     PACA_DOC_WORKER                   yes/no for the doc-worker container (default: yes;
+#                                       switched off only when its image is unreachable)
+#     DOC_WORKER_URL / DOC_WORKER_TOKEN address inside the compose network and  (default: the
+#                                       the token the API presents               service name /
+#                                                                                 auto-generated)
+#     Cloud OCR and the vision model are deliberately not asked here: Admin →
+#     Settings → Documents stores them per installation, and DOCAUTO_OCR_* /
+#     DOCAUTO_LLM_* are only read while that page keeps a tier on "env".
+#
 #   Re-running install.sh with PACA_MEETINGS=yes against a kept .env turns
 #   meetings on there and fills in only the empty LIVEKIT_*/MEETING_STT_*
-#   keys — values already set are left alone.
+#   keys — values already set are left alone. The document worker behaves the
+#   same way: a kept .env gains PACA_DOC_WORKER_IMAGE, and the profile plus URL
+#   and token only when the image can actually be pulled.
 #
 #   PACA_WEB and PACA_AGENT_RUNNER are also written to .env, so upgrade.sh
 #   can read the choice back and keep these services scaled to 0 automatically
@@ -390,6 +404,24 @@ set_env_var() {
         printf '%s=%s\n' "$var" "$value" >>"$tmp"
     fi
     mv "$tmp" "$file"
+}
+
+# image_is_reachable IMAGE
+# True when this host can actually obtain IMAGE: it is already in the local
+# image store (scripts/build-images.sh tags its builds `local-<rev>`, and a
+# registry never has those) or a registry answers a manifest request for it.
+# Nothing is downloaded — the caller only wants to know whether starting the
+# service would work, and pulling a multi-gigabyte image to find out is not a
+# cheap probe. Best effort by design: a registry that refuses an anonymous
+# manifest request reads as unreachable, which leaves the service off rather
+# than leaving behind a container that can never be (re)pulled.
+image_is_reachable() {
+    local _image="$1" _timeout=()
+    [[ -n "$_image" ]] || return 1
+    docker image inspect "$_image" >/dev/null 2>&1 && return 0
+    # A registry that simply doesn't answer must not stall the installer.
+    command -v timeout >/dev/null 2>&1 && _timeout=(timeout 25)
+    ${_timeout[@]+"${_timeout[@]}"} docker manifest inspect "$_image" >/dev/null 2>&1
 }
 
 # ── Version / URL resolution ──────────────────────────────────────────────────
@@ -1073,6 +1105,35 @@ else
     info "Video meetings will be left disabled."
 fi
 
+# ── Document worker (local reading tier) ──────────────────────────────────────
+
+heading "Document worker"
+
+echo "  Local OCR service for document automation: PDF page rasterising plus a"
+echo "  Tesseract read. It is the tier that makes a scanned PDF or photo readable"
+echo "  at all without a paid cloud OCR call, so it runs whenever its image can"
+echo "  be obtained. The container is always on once enabled (it idles at tens of"
+echo "  megabytes); which reading tiers a run may use is configured afterwards in"
+echo "  Admin -> Settings -> Documents, not here."
+echo ""
+
+# On by default. PACA_DOC_WORKER=no (or an image that isn't reachable) is the
+# only way off: the compose service sits behind the `doc-worker` profile because
+# upstream publishes no image for it, and starting it unconditionally would
+# break `compose pull` on every installation whose registry doesn't have it.
+# Whether the image is really there is settled below, once the effective .env is
+# known — a kept .env carries this installation's own registry prefix.
+_doc_worker_choice="auto"
+case "$(printf '%s' "${PACA_DOC_WORKER:-}" | tr '[:upper:]' '[:lower:]')" in
+    0 | n | no | false | off) _doc_worker_choice="no" ;;
+esac
+DOC_WORKER_IMAGE_VALUE="${PACA_DOC_WORKER_IMAGE:-${PACA_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}"
+if [[ "$_doc_worker_choice" == "no" ]]; then
+    info "Document worker will be left off (PACA_DOC_WORKER=${PACA_DOC_WORKER})."
+else
+    info "Looking for ${DOC_WORKER_IMAGE_VALUE} when the configuration is written."
+fi
+
 # ── Download release assets ───────────────────────────────────────
 
 heading "Downloading release assets"
@@ -1181,6 +1242,93 @@ if [[ "$KEEP_ENV" == "yes" && "$ENABLE_MEETINGS" == "yes" ]]; then
     unset _meetings_changed
 fi
 
+# ── Document worker: decide against the effective .env ────────────────────────
+#
+# Settled here rather than in the prompt above because a kept .env carries this
+# installation's own registry: the image worth probing is the one this file will
+# actually pull, not the installer's default guess. An installation that already
+# has the profile switched on is left on without a probe — a registry refusing an
+# anonymous manifest request is not a reason to turn a working tier off.
+if [[ "$KEEP_ENV" == "yes" ]]; then
+    _dw_prefix="$(get_env_var .env PACA_IMAGE_PREFIX)"
+    [[ -n "$_dw_prefix" ]] || _dw_prefix="$PACA_IMAGE_PREFIX"
+    _dw_api="$(get_env_var .env PACA_API_IMAGE)"
+    _dw_tag="${_dw_api##*:}"
+    if [[ -z "$_dw_tag" || "$_dw_tag" == "$_dw_api" ]]; then
+        _dw_tag="$IMAGE_TAG"
+    fi
+    _dw_image="$(get_env_var .env PACA_DOC_WORKER_IMAGE)"
+    if [[ -z "$_dw_image" ]]; then
+        _dw_image="${_dw_prefix}-doc-worker:${_dw_tag}"
+        set_env_var .env PACA_DOC_WORKER_IMAGE "$_dw_image"
+        info "Added PACA_DOC_WORKER_IMAGE to the kept .env (${_dw_image})."
+    fi
+    case ",$(get_env_var .env COMPOSE_PROFILES)," in
+        *,doc-worker,*) _dw_enabled="yes" ;;
+        *) _dw_enabled="no" ;;
+    esac
+    _dw_profiles_base="$(get_env_var .env COMPOSE_PROFILES)"
+else
+    _dw_image="$DOC_WORKER_IMAGE_VALUE"
+    _dw_enabled="no"
+    _dw_profiles_base="${COMPOSE_PROFILES:-}"
+fi
+
+if [[ "$_dw_enabled" == "no" && "$_doc_worker_choice" != "no" ]] &&
+    image_is_reachable "$_dw_image"; then
+    _dw_enabled="yes"
+    info "Document worker will run (${_dw_image})."
+fi
+
+if [[ "$_dw_enabled" == "no" ]]; then
+    if [[ "$_doc_worker_choice" == "no" ]]; then
+        info "Document worker will be left off (PACA_DOC_WORKER=no)."
+    else
+        warn "No image ${_dw_image} on this host or in its registry, so the document worker stays off."
+        warn "A document with its own text still parses; a scanned PDF or photo then needs cloud OCR or a vision model."
+        echo "    To turn it on later, give the host an image and re-run scripts/upgrade.sh:"
+        echo "      docker build -t paca-doc-worker:latest services/doc-worker"
+        echo "      or point PACA_DOC_WORKER_IMAGE at a registry that publishes it"
+        echo "      (a fork builds one with .github/workflows/fork-images.yml)"
+    fi
+fi
+
+# The container address is fixed by the compose service name, and the token only
+# has to match on both sides of one internal network hop, so a fresh random value
+# per install is all it needs. A value that is already set is never replaced.
+DOC_WORKER_URL_VALUE=""
+DOC_WORKER_TOKEN_VALUE=""
+if [[ "$_dw_enabled" == "yes" ]]; then
+    if [[ "$KEEP_ENV" == "yes" ]]; then
+        DOC_WORKER_URL_VALUE="$(get_env_var .env DOC_WORKER_URL)"
+        DOC_WORKER_TOKEN_VALUE="$(get_env_var .env DOC_WORKER_TOKEN)"
+    fi
+    [[ -n "$DOC_WORKER_URL_VALUE" ]] || DOC_WORKER_URL_VALUE="${DOC_WORKER_URL:-http://doc-worker:8080}"
+    [[ -n "$DOC_WORKER_TOKEN_VALUE" ]] || DOC_WORKER_TOKEN_VALUE="${DOC_WORKER_TOKEN:-$(rand_alnum 32)}"
+    # Appended, never overwritten: COMPOSE_PROFILES is shared with any profile the
+    # operator or the meetings feature set by hand. The emptiness test runs on the
+    # value itself — the comma-wrapped form only says whether doc-worker is in it.
+    case ",${_dw_profiles_base}," in
+        *,doc-worker,*) ;;
+        *)
+            if [[ -z "$_dw_profiles_base" ]]; then
+                _dw_profiles_base="doc-worker"
+            else
+                _dw_profiles_base="${_dw_profiles_base},doc-worker"
+            fi
+            ;;
+    esac
+fi
+COMPOSE_PROFILES_VALUE="$_dw_profiles_base"
+unset _dw_image _dw_prefix _dw_api _dw_tag _dw_enabled _dw_profiles_base _doc_worker_choice
+
+if [[ "$KEEP_ENV" == "yes" && -n "$DOC_WORKER_URL_VALUE" ]]; then
+    set_env_var .env DOC_WORKER_URL "$DOC_WORKER_URL_VALUE"
+    set_env_var .env DOC_WORKER_TOKEN "$DOC_WORKER_TOKEN_VALUE"
+    set_env_var .env COMPOSE_PROFILES "$COMPOSE_PROFILES_VALUE"
+    info "Document worker enabled in the kept .env; it starts with the rest of the stack."
+fi
+
 if [[ "$KEEP_ENV" == "no" ]]; then
     JWT_SECRET="${JWT_SECRET:-$(rand_hex 32)}"
 
@@ -1204,6 +1352,9 @@ PACA_API_IMAGE=${PACA_API_IMAGE:-${PACA_IMAGE_PREFIX}-api:${IMAGE_TAG}}
 PACA_WEB_IMAGE=${PACA_WEB_IMAGE:-${PACA_IMAGE_PREFIX}-web:${IMAGE_TAG}}
 PACA_REALTIME_IMAGE=${PACA_REALTIME_IMAGE:-${PACA_IMAGE_PREFIX}-realtime:${IMAGE_TAG}}
 PACA_AGENT_RUNNER_IMAGE=${PACA_AGENT_RUNNER_IMAGE:-${PACA_IMAGE_PREFIX}-agent-runner:${IMAGE_TAG}}
+# Only pulled when the doc-worker profile below is on; install.sh leaves that
+# profile off when this image can't be obtained on the deploy host.
+PACA_DOC_WORKER_IMAGE=${DOC_WORKER_IMAGE_VALUE}
 
 ENVIRONMENT=production
 GATEWAY_PORT=${GATEWAY_PORT}
@@ -1315,6 +1466,22 @@ MEETING_STT_API_KEY=${MEETING_STT_API_KEY_VALUE}
 MEETING_STT_MODEL=${MEETING_STT_MODEL_VALUE}
 MEETING_STT_LANGUAGE=${MEETING_STT_LANGUAGE_VALUE}
 
+# ── Document automation ───────────────────────────────────────────────────────
+# The document worker is the cheap local reading tier: it rasterises PDF pages
+# and runs Tesseract over them, which is what makes a scanned PDF or photo
+# readable without a paid OCR call. Its service is behind the doc-worker
+# compose profile because the image only exists where something publishes it, so
+# the profile key below decides whether the container runs at all:
+#   COMPOSE_PROFILES=          -> the worker is not started
+#   COMPOSE_PROFILES=doc-worker -> the worker runs, and the API is told where
+# See Admin → Settings → Documents for which reading tiers a run is allowed to
+# use; that page switches tiers on and off per run without stopping the
+# container. DOCAUTO_OCR_* and DOCAUTO_VISION_* cloud keys are set there too.
+COMPOSE_PROFILES=${COMPOSE_PROFILES_VALUE}
+DOC_WORKER_URL=${DOC_WORKER_URL_VALUE}
+DOC_WORKER_TOKEN=${DOC_WORKER_TOKEN_VALUE}
+# DOC_WORKER_TIMEOUT=180s
+
 # ── Service topology ─────────────────────────────────────────────────────────
 # Recorded so upgrade.sh can keep these services scaled to 0 automatically on
 # future upgrades, instead of you having to re-pass --scale flags every time.
@@ -1375,7 +1542,7 @@ unset _var _meetings_missing
 # only on this host: `--pull always` would fail trying to fetch them from a
 # registry that never had them.
 PULL_OPTS=(--pull always)
-for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
     case "$(get_env_var .env "$_image_var")" in
         *:local-*) PULL_OPTS=(); break ;;
     esac
@@ -1400,6 +1567,7 @@ echo -e "  ${BOLD}Storage     ${RESET}$( [[ "$STORAGE_PROVIDER" == "s3" ]] && ec
 echo -e "  ${BOLD}Web app     ${RESET}$( [[ -n "$SCALE_WEB" ]] && echo "External / CDN (container skipped)" || echo "Bundled container" )"
 echo -e "  ${BOLD}Agent Runner${RESET}$( [[ -n "$SCALE_AGENT_RUNNER" ]] && echo "Disabled" || echo "Enabled" )"
 echo -e "  ${BOLD}Meetings    ${RESET}$( [[ "${#PROFILE_OPTS[@]}" -gt 0 ]] && echo "Enabled (LiveKit + recorder)" || echo "Disabled" )"
+echo -e "  ${BOLD}Doc worker  ${RESET}$( [[ -n "$DOC_WORKER_URL_VALUE" ]] && echo "Enabled ($(get_env_var .env PACA_DOC_WORKER_IMAGE))" || echo "Off (scans need cloud OCR or vision)" )"
 echo -e "  ${BOLD}Admin user  ${RESET}${ADMIN_USERNAME}"
 echo ""
 

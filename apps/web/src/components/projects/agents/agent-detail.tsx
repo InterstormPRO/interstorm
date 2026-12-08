@@ -223,6 +223,11 @@ function OverviewTab({
 	const [visionEnabled, setVisionEnabled] = useState(
 		agent.vision_enabled === true,
 	);
+	// Every agent type — the web tools answer through the API process, so the
+	// switch means the same thing for a chat, sandbox and CLI agent alike (see
+	// agentdom.Agent.WebEnabled). The column defaults to true, so a response from
+	// an older API that omits it reads as on.
+	const [webEnabled, setWebEnabled] = useState(agent.web_enabled !== false);
 	// Older APIs predate docker_in_sandbox and always allowed it, so only an
 	// explicit false hides the toggle.
 	const { data: deploymentConfig } = useQuery(environmentConfigQueryOptions());
@@ -324,6 +329,9 @@ function OverviewTab({
 		name !== agent.name ||
 		description !== agent.description ||
 		effectiveParallelismLimit !== agent.parallelism_limit ||
+		// Not inside the type branches below: the web switch belongs to every
+		// agent type, so it marks the form dirty wherever it is changed.
+		webEnabled !== (agent.web_enabled !== false) ||
 		(isAcp
 			? acpProviderSelect !== (agent.acp_provider ?? "claude-code") ||
 				acpCommandParts.join(" ") !== (agent.acp_command ?? []).join(" ") ||
@@ -358,6 +366,10 @@ function OverviewTab({
 				name: name.trim(),
 				description: description.trim(),
 				parallelism_limit: effectiveParallelismLimit,
+				// Sent for every agent type: the tools authorize against the calling
+				// agent's own row, so the flag means the same thing everywhere (the
+				// server accepts it on all three branches below).
+				web_enabled: webEnabled,
 				...(isAcp
 					? {
 							acp_provider: acpProviderSelect,
@@ -813,6 +825,33 @@ function OverviewTab({
 			)}
 
 			<Separator />
+
+			{/* Not gated on the agent type: web_search, web_fetch and
+			    save_page_to_knowledge are answered by services/api, so a chat agent,
+			    a sandbox agent and a CLI agent all reach them the same way. Off is a
+			    kill switch — the tools stay listed and answer that access is
+			    switched off (see websearchsvc.Service.AgentMayUseWeb). */}
+			<div>
+				<p className="text-sm font-medium mb-3">
+					{t("agents.detail.overview.webAccessSection")}
+				</p>
+				<div className="flex items-center justify-between gap-3">
+					<div>
+						<p className="text-sm font-medium">
+							{t("agents.detail.overview.webAccessLabel")}
+						</p>
+						<p className="text-xs text-muted-foreground">
+							{t("agents.detail.overview.webAccessHint")}
+						</p>
+					</div>
+					<Switch
+						aria-label={t("agents.detail.overview.webAccessLabel")}
+						checked={webEnabled}
+						onCheckedChange={setWebEnabled}
+						disabled={!canWrite}
+					/>
+				</div>
+			</div>
 
 			{isAcp && (
 				<>

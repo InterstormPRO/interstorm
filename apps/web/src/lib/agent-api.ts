@@ -328,6 +328,12 @@ export interface Agent {
 	// it. Chat agents only; defaults to false — a text-only endpoint would
 	// reject the part and cost the whole turn (see agents.vision_enabled).
 	vision_enabled?: boolean;
+	// Whether this agent may reach the web through web_search / web_fetch /
+	// save_page_to_knowledge. Unlike the switches above it is not chat-only: the
+	// tools run in the API process, so they work for every agent type, and the
+	// column defaults to true — the switch is a kill switch, not a grant (see
+	// agents.web_enabled).
+	web_enabled?: boolean;
 	// Which folder inside default_environment_id this agent's conversations
 	// work in by default — null unless default_environment_id is also set.
 	default_folder_id?: string | null;
@@ -584,6 +590,8 @@ export async function updateAgent(
 		// Chat agents only — send attached pictures to the model as image parts
 		// (see Agent.vision_enabled).
 		vision_enabled?: boolean;
+		// Every agent type — the web tools' kill switch (see Agent.web_enabled).
+		web_enabled?: boolean;
 		default_environment_id?: string | null;
 		default_folder_id?: string | null;
 	},
@@ -683,6 +691,8 @@ export interface UpdateGlobalAgentPayload {
 	rag_mode?: "off" | "auto";
 	// Chat agents only — see Agent.vision_enabled.
 	vision_enabled?: boolean;
+	// Every agent type — see Agent.web_enabled.
+	web_enabled?: boolean;
 	// See CreateGlobalAgentPayload.default_environment_id above — unused at
 	// global scope, kept only for DTO type parity.
 	default_environment_id?: string | null;

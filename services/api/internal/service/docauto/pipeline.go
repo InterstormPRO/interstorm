@@ -13,6 +13,7 @@ import (
 	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
 	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+	"github.com/Paca-AI/api/internal/platform/docworker"
 )
 
 // maxScanBytes caps what the parse block reads from a task attachment; the OCR
@@ -49,14 +50,19 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 	if err != nil {
 		return nil, err
 	}
-	ocr, err := s.recogniseSource(ctx, attachment, data)
+	rd, err := s.recogniseSource(ctx, attachment, data)
 	if err != nil {
 		return nil, err
 	}
-	extraction, err := s.extractFields(ctx, version, ocr.Text, in.Strategy)
+	extraction, err := s.extractFields(ctx, version, rd.result.Text, in.Strategy)
 	if err != nil {
 		return nil, err
 	}
+	// The second half of the escalation: the thresholds judged what the engine said
+	// about its own reading, and this judges what the form says about it. It runs
+	// before the values are normalised, because a re-read that filled more fields has
+	// to be the answer the document is built from.
+	extraction = s.escalateOnCoverage(ctx, version, in.Strategy, &rd, extraction)
 	values, maskIssues := normalizeValues(version.Fields, extraction.Values)
 	issues := append(maskIssues, Evaluate(version.Fields, version.Rules, values, extraction.Confidence)...)
 	issues = append(issues, repeatIssues(version.Fields, extraction.Rows)...)
@@ -68,7 +74,7 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 		SourceFileID:  &attachment.FileID,
 		// The recognised text is what the verification block later compares
 		// each value against; keeping it here means the scan is read once.
-		SourceText: ocr.Text,
+		SourceText: rd.result.Text,
 		Values:     values,
 		Confidence: extraction.Confidence,
 		Evidence:   extraction.Evidence,
@@ -84,8 +90,12 @@ func (s *Service) ParseTaskDocument(ctx context.Context, in docautodom.ParseInpu
 	}
 	// CreateDocument replaces the struct with the row that came back, and a
 	// degradation is not a column: it belongs to this run, so it is attached
-	// after the write and read back by the automation engine for the step.
-	doc.Warnings = extraction.Warnings
+	// after the write and read back by the automation engine for the step. The
+	// reading notices come first because they describe the earlier half of the run,
+	// and a reviewer reading the list top to bottom sees the reason before the
+	// consequence: a field left empty by a model is clearer once the tier that
+	// half-read the scan is named.
+	doc.Warnings = append(rd.notices(), extraction.Warnings...)
 	if len(doc.Issues) > 0 {
 		if err := s.attachReview(ctx, in, form, version, doc); err != nil {
 			return nil, err
@@ -231,95 +241,523 @@ func isImageContentType(contentType string) bool {
 //
 // An empty digital result is reported rather than handed to the OCR tiers: the
 // tiers cannot read that file either, and "the docx has no text" is the answer.
-func (s *Service) recogniseSource(ctx context.Context, src *attachmentFile, data []byte) (platformdocauto.OCRResult, error) {
+func (s *Service) recogniseSource(ctx context.Context, src *attachmentFile, data []byte) (reading, error) {
 	if s.digital != nil && s.digital.Digital(src.FileName, src.ContentType) {
 		text, status := s.digital.Extract(ctx, src.FileName, src.ContentType, data)
 		if strings.TrimSpace(text) == "" {
-			return platformdocauto.OCRResult{}, fmt.Errorf("%w: %s carries no readable text (extraction status %q)",
+			return reading{}, fmt.Errorf("%w: %s carries no readable text (extraction status %q)",
 				docautodom.ErrProviderFailed, src.FileName, status)
 		}
 		// There are no word boxes here, so the markup editor keeps its
-		// structural view; the extracted values still come from the text.
-		return platformdocauto.OCRResult{Text: text, Pages: 1}, nil
+		// structural view; the extracted values still come from the text. And there
+		// is no chain to escalate along: no engine was used, so no engine can be
+		// asked for a better answer.
+		return reading{result: platformdocauto.OCRResult{Text: text, Pages: 1}}, nil
 	}
-	return s.recognise(ctx, data, src.ContentType)
+	return s.recogniseWithEscalation(ctx, data, src.ContentType)
 }
 
-// recognise reads the scan through the tiers in order of cost: the document
-// worker first (local, level it and run Tesseract), then the paid classic OCR
-// engine, then the vision model for images. A tier that returns text ends the
-// chain; the words with their boxes travel with the text, because the markup
-// editor and the anchor extraction both need them.
+// reading is what the recognition step hands the rest of the parse: the text with its
+// boxes, the chain that produced it, and how far along that chain the run got.
+//
+// The chain travels with the answer because the parse later asks a question the reader
+// itself cannot answer: when the fields come out too empty, is there a tier left to
+// dial? A run that stopped at the worker because the worker spoke is not the run that
+// stopped there because nothing else is switched on, and only the first one has a
+// repeat worth paying for.
+type reading struct {
+	result platformdocauto.OCRResult
+	// chain is nil for a file that carries its own text.
+	chain *readingTiers
+	// used is the index in the chain of the tier whose text is in hand.
+	used int
+	// repeats counts how often this step re-read the paper past the first tier that
+	// spoke. It is a counter rather than a flag because both gates ask the same
+	// question — is a tier still ahead? — and the answer must cost the installation
+	// one repeat in total, not one per gate.
+	repeats int
+	// reasons tells, in the order they happened, what made this run read the paper
+	// more than once. They ride as one notice rather than several: three lines saying
+	// "escalated" read like a counter that broke, and one sentence names both tiers.
+	reasons []string
+}
+
+// notices is the run's reading report: the tiers that were in the chain and could not
+// take part, and one escalation line telling what the thresholds or the form complained
+// about. Both are computed when asked rather than when they happen, so a tier that
+// failed during the repeat is not missing from the notice.
+func (r reading) notices() []docautodom.Warning {
+	var out []docautodom.Warning
+	if r.chain != nil {
+		out = append(out, tierWarnings(r.chain.degraded)...)
+	}
+	if len(r.reasons) > 0 {
+		out = append(out, docautodom.Warning{
+			Code: docautodom.WarnRecognitionEscalated,
+			Message: "Скан читался не в один проход: " + strings.Join(r.reasons, "; ") +
+				". Значения стоит сверить с документом.",
+		})
+	}
+	return out
+}
+
+// askNext dials the tier after the one that answered and moves the run onto it,
+// reporting whether a better reading arrived. It is one tier per call, and the run's
+// own counter is what keeps the step's budget: a caller that cannot see the chain must
+// still be unable to spend two repeats.
+func (r *reading) askNext() bool {
+	if r.chain == nil || r.used+1 >= len(r.chain.steps) {
+		return false
+	}
+	r.used++
+	res, ok := r.chain.steps[r.used].read()
+	if !ok {
+		return false
+	}
+	r.result = res
+	r.repeats++
+	return true
+}
+
+// nextName is the tier askNext would dial, empty when the chain has nothing left. The
+// escalation notice needs it either way: "the next tier gave no text" and "there was no
+// next tier" are different things for an administrator to hear.
+func (r reading) nextName() string {
+	if r.chain == nil || r.used+1 >= len(r.chain.steps) {
+		return ""
+	}
+	return r.chain.steps[r.used+1].name
+}
+
+// The three tier names are what an operator reads in a failure or a degradation
+// notice, and they have to match the words on the settings page or the sentence
+// sends them looking for something that is not there.
+const (
+	tierNameWorker = "document worker"
+	tierNameOCR    = "classic OCR"
+	tierNameVision = "vision model"
+)
+
+// tierLabel names a tier and where it is set: the variables for a tier that follows
+// the environment, the settings page for one the administrator points themselves.
+// "OCR is not configured" on its own is not actionable on an installation that has
+// both kinds of tier.
+func tierLabel(name, vars, source string) string {
+	if source == docautodom.ProviderSourceEnv {
+		return name + " (" + vars + ")"
+	}
+	return name + " (Settings → Documents)"
+}
+
+// readingTiers is one run's chain: the clients to call in order of cost, and the
+// reasons the tiers not in it are absent.
+//
+// The lists are kept apart because each has its own answer. off is a choice the
+// administrator made, and mentioning it in a warning would call a decision a problem.
+// absent is a tier switched on with nothing to call — it belongs in the failure text,
+// and only the ones the panel itself configured are worth a notice on a run that read
+// the file anyway, because an 'env' tier nobody ever set up is the ordinary state of
+// an installation that does not use that engine. failedNames/failures are filled while
+// the chain runs, for a tier that was asked and did not answer; the error is kept next
+// to the name so the sentinel it carries still answers errors.Is.
+type readingTiers struct {
+	worker   Recognizer
+	ocr      Recognizer
+	vision   Transcriber
+	off      []string
+	absent   []string
+	degraded []string
+	// failedNames is in chain order, parallel to failures.
+	failedNames []string
+	failures    []error
+	// cfg is the same resolution's thresholds, so the chain and the gate that judges
+	// its readings come from one place and cannot drift apart.
+	cfg docautodom.RecognitionConfig
+	// steps is the chain in the order a run tries it, filled by
+	// recogniseWithEscalation. It is a list rather than three if-blocks because an
+	// escalation has to be able to ask "who is after this one".
+	steps []readingStep
+}
+
+// readingStep is one tier as the chain can dial it: the name an operator reads in a
+// notice, and a closure that returns the tier's text or records why it did not.
+type readingStep struct {
+	name string
+	read func() (platformdocauto.OCRResult, bool)
+}
+
+// fail records that a tier was called and returned an error: it was in the chain, it
+// could not take part, and a run that read the file through a later tier says so as
+// tier_unavailable rather than looking like an installation that never had it.
+func (t *readingTiers) fail(name string, err error) {
+	t.failedNames = append(t.failedNames, name)
+	t.failures = append(t.failures, err)
+	t.degraded = append(t.degraded, name+": "+err.Error())
+}
+
+// empty records a tier that answered fine and found no words. The chain goes on, but no
+// degradation is reported: an unreadable-looking scan is what the next tier exists for,
+// and warning on every blank page would train the operator to ignore the notice.
+func (t *readingTiers) empty(name string) {
+	t.failedNames = append(t.failedNames, name)
+	t.failures = append(t.failures, fmt.Errorf("%s: %w: returned no text", name, docautodom.ErrProviderFailed))
+}
+
+// recognitionFor resolves the reading tiers for one run.
+//
+// The row is read per step and the clients are rebuilt every time, deliberately: a
+// settings change the superadmin just saved has to apply to the next automation
+// rather than after a restart, and construction costs three structs and opens nothing
+// — the first byte goes out when a tier is actually asked to read a scan. Caching it
+// on the Service would trade that for a page whose saves arrive late.
+//
+// Without a resolver the chain is exactly what bootstrap built from the environment,
+// which is what an installation whose row never named a tier has.
+func (s *Service) recognitionFor(ctx context.Context) (readingTiers, error) {
+	tiers := readingTiers{}
+	if s.recognition == nil {
+		// The environment's clients are the whole story here: nothing was switched
+		// off by hand, so an unusable tier is absent rather than declined, and it is
+		// never reported as a degradation of a run that read its file.
+		tiers.worker, tiers.ocr, tiers.vision = s.worker, s.ocr, s.vision
+		if !recognizerReady(s.worker) {
+			tiers.worker = nil
+			tiers.absent = append(tiers.absent, tierLabel(tierNameWorker, "DOC_WORKER_URL", docautodom.ProviderSourceEnv))
+		}
+		if !recognizerReady(s.ocr) {
+			tiers.ocr = nil
+			tiers.absent = append(tiers.absent, tierLabel(tierNameOCR, "DOCAUTO_OCR_*", docautodom.ProviderSourceEnv))
+		}
+		if !transcriberReady(s.vision) {
+			tiers.vision = nil
+			tiers.absent = append(tiers.absent, tierLabel(tierNameVision, "DOCAUTO_VISION_MODEL", docautodom.ProviderSourceEnv))
+		}
+		return tiers, nil
+	}
+	cfg, err := s.recognition.Recognition(ctx)
+	if err != nil {
+		return readingTiers{}, fmt.Errorf("docauto: cannot read the recognition provider settings: %w", err)
+	}
+	tiers.cfg = cfg
+
+	// The three states are the predicates the settings page paints its dots with, so
+	// a tier the page calls ready is a tier this run calls, and one it calls
+	// incomplete is one this run skips for the reason already shown on screen.
+	switch {
+	case docautodom.TierOff(cfg.WorkerSource):
+		tiers.off = append(tiers.off, tierNameWorker)
+	case workerTierState(cfg) != docautodom.TierStateReady:
+		label := tierLabel(tierNameWorker, "DOC_WORKER_URL", cfg.WorkerSource)
+		tiers.absent = append(tiers.absent, label)
+		// Same rule as the two paid tiers: an 'env' worker on an installation that
+		// has no DOC_WORKER_URL is not a degradation, it is a deployment that reads
+		// its scans elsewhere.
+		if cfg.WorkerSource != docautodom.ProviderSourceEnv {
+			tiers.degraded = append(tiers.degraded, label)
+		}
+	default:
+		tiers.worker = docworker.New(docworker.Config{
+			BaseURL: cfg.WorkerURL, Token: cfg.WorkerToken, Timeout: cfg.WorkerTimeout,
+		})
+	}
+	switch {
+	case docautodom.TierOff(cfg.OCRSource):
+		tiers.off = append(tiers.off, tierNameOCR)
+	case ocrTierState(cfg) != docautodom.TierStateReady:
+		label := tierLabel(tierNameOCR, "DOCAUTO_OCR_*", cfg.OCRSource)
+		tiers.absent = append(tiers.absent, label)
+		// An 'env' OCR engine with no key is the usual state of an installation that
+		// reads its scans locally, so only a tier configured on this page degrades a
+		// successful run by being unusable.
+		if cfg.OCRSource != docautodom.ProviderSourceEnv {
+			tiers.degraded = append(tiers.degraded, label)
+		}
+	default:
+		tiers.ocr = platformdocauto.NewYandexRecognizer(platformdocauto.YandexConfig{
+			Endpoint: cfg.OCREndpoint, APIKey: cfg.OCRAPIKey, FolderID: cfg.OCRFolderID,
+			Model: cfg.OCRModel, Timeout: cfg.OCRTimeout,
+		})
+	}
+	switch {
+	case docautodom.TierOff(cfg.VisionSource):
+		tiers.off = append(tiers.off, tierNameVision)
+	case visionTierState(cfg) != docautodom.TierStateReady:
+		label := tierLabel(tierNameVision, "DOCAUTO_VISION_MODEL", cfg.VisionSource)
+		tiers.absent = append(tiers.absent, label)
+		if cfg.VisionSource != docautodom.ProviderSourceEnv {
+			tiers.degraded = append(tiers.degraded, label)
+		}
+	default:
+		tiers.vision = platformdocauto.NewVisionClient(platformdocauto.VisionConfig{
+			BaseURL: cfg.VisionBaseURL, APIKey: cfg.VisionAPIKey, Model: cfg.VisionModel, Timeout: cfg.VisionTimeout,
+		})
+	}
+	return tiers, nil
+}
+
+func recognizerReady(r Recognizer) bool { return r != nil && r.Configured() }
+
+func transcriberReady(t Transcriber) bool { return t != nil && t.Available() }
+
+// recogniseWithEscalation reads the scan through the tiers in order of cost: the
+// document worker first (local, level it and run Tesseract), then the paid classic OCR
+// engine, then the vision model for images. A tier that returns text ends the chain —
+// unless its own numbers say that text is not to be trusted and a tier is still ahead,
+// in which case that one tier is asked, and the run stops there whatever it answered.
+//
+// A tier switched off is not in the chain at all. A tier that is in it and cannot
+// answer does not fail the step: the next one is asked, and a run that read the
+// file anyway carries a tier_unavailable notice naming the tier — otherwise a
+// document that stopped being read locally because the container died looks
+// exactly like one that was always read in the cloud. Only "nobody found text" is
+// an error, and that sentence lists every tier with the reason it did not read.
+//
+// This gate only has numbers to work with when the settings row named them, so an
+// installation that never opened the panel stops at the first tier that spoke: no
+// thresholds of its own, no second call to a paid engine nobody asked to escalate. The
+// coverage half below is driven by the form instead, which every form has always had.
 //
 // A PDF is never sent to the vision model: rendering pages to images is out of
 // this slice, and sending the PDF file itself would be rejected by every vision
 // endpoint.
-func (s *Service) recognise(ctx context.Context, data []byte, contentType string) (platformdocauto.OCRResult, error) {
-	var workerErr error
-	if s.worker != nil && s.worker.Configured() {
-		res, err := s.worker.Recognize(ctx, data, contentType)
-		switch {
-		case err == nil && strings.TrimSpace(res.Text) != "":
-			return res, nil
-		case err != nil:
-			workerErr = err
-		default:
-			workerErr = fmt.Errorf("%w: document worker returned no text", docautodom.ErrProviderFailed)
-		}
+func (s *Service) recogniseWithEscalation(ctx context.Context, data []byte, contentType string) (reading, error) {
+	tiers, err := s.recognitionFor(ctx)
+	if err != nil {
+		return reading{}, err
 	}
 
-	ocrConfigured := s.ocr != nil && s.ocr.Configured()
-	var ocrErr error
-	if ocrConfigured {
-		res, err := s.ocr.Recognize(ctx, data, contentType)
-		if err == nil && strings.TrimSpace(res.Text) != "" {
-			return res, nil
-		}
-		ocrErr = err
-		if ocrErr == nil {
-			ocrErr = fmt.Errorf("%w: OCR returned no text", docautodom.ErrProviderFailed)
-		}
-	} else {
-		ocrErr = s.missingRecognitionTiers()
+	// step wraps one classic recogniser: it returns the tier's text and records what
+	// it answered on the run's chain. It closes over tiers rather than taking a copy,
+	// because the lists it fills are what the notices and the failure sentence are
+	// built from — and because an escalation calls it after the loop has moved on.
+	step := func(name string, recognize func() (platformdocauto.OCRResult, error)) readingStep {
+		return readingStep{name: name, read: func() (platformdocauto.OCRResult, bool) {
+			res, err := recognize()
+			switch {
+			case err != nil:
+				tiers.fail(name, err)
+				return platformdocauto.OCRResult{}, false
+			case strings.TrimSpace(res.Text) == "":
+				tiers.empty(name)
+				return platformdocauto.OCRResult{}, false
+			default:
+				return res, true
+			}
+		}}
 	}
-	if isImageContentType(contentType) && s.vision != nil && s.vision.Available() {
-		text, err := s.vision.Transcribe(ctx, data, contentType)
-		if err != nil {
-			return platformdocauto.OCRResult{}, fmt.Errorf("%w: vision fallback: %v", docautodom.ErrProviderFailed, err)
-		}
-		if strings.TrimSpace(text) != "" {
-			return platformdocauto.OCRResult{Text: text, Pages: 1}, nil
-		}
+
+	if tiers.worker != nil {
+		tiers.steps = append(tiers.steps, step(tierNameWorker, func() (platformdocauto.OCRResult, error) {
+			return tiers.worker.Recognize(ctx, data, contentType)
+		}))
 	}
-	// When the cheap tier actually ran, its failure is the more actionable
-	// report: it names the local service an operator can restart, while "OCR
-	// not configured" only says the paid engine was never set up.
-	if workerErr != nil && !ocrConfigured {
-		return platformdocauto.OCRResult{}, workerErr
+	if tiers.ocr != nil {
+		tiers.steps = append(tiers.steps, step(tierNameOCR, func() (platformdocauto.OCRResult, error) {
+			return tiers.ocr.Recognize(ctx, data, contentType)
+		}))
 	}
-	return platformdocauto.OCRResult{}, ocrErr
+	if isImageContentType(contentType) && tiers.vision != nil {
+		// A transcription has no boxes and no confidence of its own, so it answers
+		// the same question in its own shape: text, or the reason there is none.
+		tiers.steps = append(tiers.steps, readingStep{name: tierNameVision, read: func() (platformdocauto.OCRResult, bool) {
+			text, err := tiers.vision.Transcribe(ctx, data, contentType)
+			switch {
+			case err != nil:
+				tiers.fail(tierNameVision, err)
+			case strings.TrimSpace(text) != "":
+				return platformdocauto.OCRResult{Text: text, Pages: 1}, true
+			}
+			return platformdocauto.OCRResult{}, false
+		}})
+	}
+
+	for i, st := range tiers.steps {
+		res, ok := st.read()
+		if !ok {
+			continue
+		}
+		rd := reading{result: res, chain: &tiers, used: i}
+		if tiers.cfg.Accepts(readingStats(res)) {
+			return rd, nil
+		}
+		// The words are on the page and the engine's own numbers say they are not to
+		// be trusted. One tier further, once: the more expensive reader is being paid
+		// for because it reads worse paper, and if it reads no better, the run still
+		// has an answer to put in front of a reviewer — with the notice saying so.
+		if next := rd.nextName(); next == "" {
+			rd.reasons = append(rd.reasons, fmt.Sprintf(
+				"ярус «%s» прочитал ниже порогов качества, других включённых ярусов нет", st.name))
+		} else if rd.askNext() {
+			rd.reasons = append(rd.reasons, fmt.Sprintf(
+				"ярус «%s» прочитал ниже порогов качества, скан перечитал ярус «%s»", st.name, next))
+		} else {
+			rd.reasons = append(rd.reasons, fmt.Sprintf(
+				"ярус «%s» прочитал ниже порогов качества, ярус «%s» текста не дал", st.name, next))
+		}
+		return rd, nil
+	}
+	return reading{}, tiers.noReading()
 }
 
-// missingRecognitionTiers names the reading tiers that are switched off. The
-// bare sentinel left an operator with "provider is not configured" and no way
-// to tell which of the three to turn on — or that attaching a file carrying its
-// own text answers the problem without any provider at all. This stays an
-// error rather than a degradation: with no words there is nothing to extract,
+// readingStats measures one tier's answer the way the gate reads it. The domain owns the
+// thresholds and the arithmetic (RecognitionConfig.Accepts), so all this does is turn the
+// provider's words into the numbers it asks for:
+//
+//   - the per-word scores, where a negative is that provider's way of saying it reports
+//     none — Yandex OCR answers with -1 and a vision model answers with no words at all;
+//   - the word count, taken from the text when there are no boxes, because eight words a
+//     model transcribed are eight words and treating them as none would escalate every
+//     vision reading to a tier that cannot read better.
+func readingStats(res platformdocauto.OCRResult) docautodom.ReadingStats {
+	confidences := make([]float64, len(res.Words))
+	for i, w := range res.Words {
+		confidences[i] = w.Confidence
+	}
+	words := len(res.Words)
+	if words == 0 {
+		words = len(strings.Fields(res.Text))
+	}
+	return docautodom.ReadingStatsOf(words, confidences)
+}
+
+// escalateOnCoverage is the escalation the thresholds cannot see: a scan can score well
+// by every number an engine reports and still be the wrong paper, and the fields that
+// stayed empty are the measurement that says so. One repeat, one tier further along the
+// chain, and the answer that filled more fields wins — a re-read that filled fewer is
+// not an improvement anyone could defend to a reviewer.
+//
+// Three runs are not in this branch at all. A rules-only strategy leaves the fields no
+// mask reached empty on purpose, so an empty form is the strategy answering rather than
+// a scan read badly; a run whose extraction model is missing would pay for a second read
+// of the paper and get the same blanks back from it; and a step whose quality gate already
+// sent it one tier further has spent its repeat — the empty fields are then the same bad
+// scan counted twice, and a third engine on one page is how an unreadable scan ends up
+// costing three calls to say the same thing.
+func (s *Service) escalateOnCoverage(
+	ctx context.Context,
+	version *docautodom.FormVersion,
+	strategy docautodom.ExtractionStrategy,
+	rd *reading,
+	extraction Extraction,
+) Extraction {
+	if rd.chain == nil || strategy.EffectiveStrategy() == docautodom.StrategyRules || rd.repeats > 0 {
+		return extraction
+	}
+	for _, w := range extraction.Warnings {
+		if w.Code == docautodom.WarnExtractionProviderMissing {
+			return extraction
+		}
+	}
+	filled, total := filledSingleFields(version.Fields, extraction.Values)
+	threshold := version.EffectiveCoverageThreshold()
+	// total == 0 is a form of nothing but repeating groups: there is no single-field
+	// answer to be short of, so 100 % of nothing is a full form here.
+	if total == 0 || filled*100/total >= threshold {
+		return extraction
+	}
+	asked := rd.nextName()
+	if asked == "" {
+		return extraction
+	}
+	// A variant is its text and its values together, so the pair is what gets set aside
+	// here and put back below if the repeat turns out to be the worse one: a document of
+	// the first answer sitting on the second tier's words would show a reviewer values
+	// they cannot find in the text the verification block prints beside them.
+	first, firstUsed := rd.result, rd.used
+	if !rd.askNext() {
+		rd.result, rd.used = first, firstUsed
+		return extraction
+	}
+	alt, err := s.extractFields(ctx, version, rd.result.Text, strategy)
+	if err != nil {
+		// The first answer stands. A re-read that cannot be extracted is not a
+		// reason to lose the document the run already had.
+		rd.result, rd.used = first, firstUsed
+		rd.reasons = append(rd.reasons, fmt.Sprintf(
+			"полей заполнено %d из %d (порог %d %%), перечитывание ярусом «%s» не дало значений",
+			filled, total, threshold, asked))
+		return extraction
+	}
+	altFilled, _ := filledSingleFields(version.Fields, alt.Values)
+	if altFilled > filled {
+		rd.reasons = append(rd.reasons, fmt.Sprintf(
+			"полей заполнено %d из %d (порог %d %%), перечитывание ярусом «%s» дало %d",
+			filled, total, threshold, asked, altFilled))
+		return alt
+	}
+	rd.result, rd.used = first, firstUsed
+	rd.reasons = append(rd.reasons, fmt.Sprintf(
+		"полей заполнено %d из %d (порог %d %%), перечитывание ярусом «%s» дало %d — оставлен первый вариант",
+		filled, total, threshold, asked, altFilled))
+	return extraction
+}
+
+// filledSingleFields counts the form's non-repeating fields that came out with a value.
+//
+// Repeating groups are out of both sides of the fraction deliberately: a group is one
+// answer whose row count the model decides, so a scan whose table came out empty would
+// pull the percentage down for a shape of question no single field can be short of. The
+// denominator is the same list the run wrote values for, which is what makes the
+// threshold the panel shows next to a form mean what it says.
+func filledSingleFields(fields []docautodom.Field, values map[string]string) (filled, total int) {
+	for _, f := range fields {
+		if f.Repeat != "" {
+			continue
+		}
+		total++
+		if strings.TrimSpace(values[f.Key]) != "" {
+			filled++
+		}
+	}
+	return filled, total
+}
+
+// tierWarnings turns the run's degraded tiers into notices. They only ever travel
+// with a reading that succeeded: when nothing read the file the step fails, and the
+// error already says which tier did what.
+func tierWarnings(degraded []string) []docautodom.Warning {
+	var warnings []docautodom.Warning
+	for _, reason := range degraded {
+		warnings = append(warnings, docautodom.Warning{
+			Code: docautodom.WarnTierUnavailable,
+			Message: "Ярус распознавания «" + reason + "» был включён, но не дал текст — " +
+				"скан прочитал другой ярус. Проверьте контейнер, ключ или эндпоинт этого яруса.",
+		})
+	}
+	return warnings
+}
+
+// noReading says that this run could not turn the file into words. Every list belongs
+// in one sentence, because the fix differs per list: a tier switched off is a click on
+// the settings page, a tier that cannot be called is a variable or a key, a tier that
+// failed is a service to restart. The bare sentinel left an operator with "provider is
+// not configured" and no way to tell which of the three to turn on — or that attaching
+// a file carrying its own text answers the problem without any provider at all. This
+// stays an error rather than a degradation: with no words there is nothing to extract,
 // so pretending the block succeeded would only hide the reason.
-func (s *Service) missingRecognitionTiers() error {
-	var off []string
-	if s.worker == nil || !s.worker.Configured() {
-		off = append(off, "document worker (DOC_WORKER_URL)")
+func (t readingTiers) noReading() error {
+	var parts []string
+	if len(t.off) > 0 {
+		parts = append(parts, "switched off: "+strings.Join(t.off, ", "))
 	}
-	if s.ocr == nil || !s.ocr.Configured() {
-		off = append(off, "classic OCR (DOCAUTO_OCR_*)")
+	if len(t.absent) > 0 {
+		parts = append(parts, "cannot be called: "+strings.Join(t.absent, ", "))
 	}
-	if s.vision == nil || !s.vision.Available() {
-		off = append(off, "vision model (DOCAUTO_VISION_MODEL)")
+	state := ""
+	if len(parts) > 0 {
+		state = " — " + strings.Join(parts, "; ")
+	}
+	// The failure of the last tier that actually ran is the report an operator can act
+	// on: it names a service to restart or a quota to check, while "no tier is
+	// configured" only says the engine was never set up. Wrapping it keeps its
+	// sentinel answering errors.Is at the call site the run history reads.
+	if len(t.failures) > 0 {
+		return fmt.Errorf("%w: no reading tier produced text%s; enable another tier, or attach a file that carries its own text (.docx, .xlsx, .csv, .txt)",
+			t.failures[len(t.failures)-1], state)
 	}
 	return fmt.Errorf(
-		"%w: no reading tier can open this file — %s; enable one, or attach a file that carries its own text (.docx, .xlsx, .csv, .txt)",
-		docautodom.ErrProviderNotConfigured, strings.Join(off, ", "))
+		"%w: no reading tier can open this file%s; enable one, or attach a file that carries its own text (.docx, .xlsx, .csv, .txt)",
+		docautodom.ErrProviderNotConfigured, state)
 }
 
 // extractorFor returns the model the extraction pass should use on this run: the

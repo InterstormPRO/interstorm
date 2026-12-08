@@ -116,6 +116,11 @@ The built-in Paca server (`apps/mcp`, `@paca-ai/paca-mcp`, `paca` bin) is added 
 
 **Authorization is not implemented in `chatloop`.** The MCP server calls `services/api` with the agent's own key, so a chat agent has exactly the permissions its account has — a tool it may not use fails server-side, identically to a sandbox agent. This is the same IAM path for both agent types; `chatloop` neither widens nor narrows it.
 
+Three of the built-in server's tools read the internet — `web_search`, `web_fetch`,
+`save_page_to_knowledge`. A chat agent has no shell and no network of its own, so they are its
+only way past the model's cutoff, and `buildSystemPrompt` says both what they are and when to
+reach for them. See [web-tools.md](web-tools.md).
+
 Set `MCP_DEV_SOURCE_DIR` to run the Paca server from a local `apps/mcp` checkout (`node <dir>/build/index.js`) instead of the image's installed package.
 
 ## Context assembly

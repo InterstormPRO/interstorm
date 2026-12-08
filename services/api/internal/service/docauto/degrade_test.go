@@ -30,6 +30,11 @@ type fakeParseRepo struct {
 	form      *docautodom.Form
 	version   *docautodom.FormVersion
 	createdID uuid.UUID
+	// received is the document as the pipeline handed it over, kept because this fake
+	// stores fewer columns than the real repository does: source_text is a column there
+	// and a reviewed document is read against it, so a test of the recognition step has
+	// to ask the snapshot rather than the row that comes back.
+	received docautodom.Document
 }
 
 func (f *fakeParseRepo) GetForm(context.Context, uuid.UUID, uuid.UUID) (*docautodom.Form, error) {
@@ -42,6 +47,7 @@ func (f *fakeParseRepo) LatestVersion(context.Context, uuid.UUID) (*docautodom.F
 
 func (f *fakeParseRepo) CreateDocument(_ context.Context, doc *docautodom.Document) error {
 	f.createdID = uuid.New()
+	f.received = *doc
 	// The row has no warnings column, so nothing comes back with it.
 	stored := &docautodom.Document{
 		ID:         f.createdID,
@@ -155,7 +161,7 @@ func TestScanWithNoReadingTierNamesWhatToTurnOn(t *testing.T) {
 	// message: "provider is not configured", across three possible providers.
 	s := &Service{}
 
-	_, err := s.recogniseSource(context.Background(), &attachmentFile{
+	_, _, err := readSource(s, context.Background(), &attachmentFile{
 		FileName:    "scan.pdf",
 		ContentType: "application/pdf",
 	}, []byte("%PDF"))
@@ -175,7 +181,7 @@ func TestMissingTierListOnlyNamesWhatIsOff(t *testing.T) {
 	// asked to read.
 	s := &Service{ocr: &fakeRecognizer{}, vision: &fakeTranscriber{available: true}}
 
-	_, err := s.recognise(context.Background(), []byte("%PDF"), "application/pdf")
+	_, _, err := readChain(s, context.Background(), []byte("%PDF"), "application/pdf")
 	if !errors.Is(err, docautodom.ErrProviderNotConfigured) {
 		t.Fatalf("err = %v, want ErrProviderNotConfigured", err)
 	}

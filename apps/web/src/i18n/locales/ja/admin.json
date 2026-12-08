@@ -404,6 +404,66 @@
 		}
 	},
 	"settings": {
+		"webSearch": {
+			"title": "Web 検索",
+			"description": "エージェントの Web ツールがどの検索エンジンに質問し、どこまで消費するか。環境全体で1プロバイダーです。",
+			"loading": "設定を読み込み中…",
+			"loadFailed": "Web 検索の設定を読み込めませんでした。",
+			"saved": "保存しました。",
+			"save": "保存",
+			"saving": "保存中…",
+			"test": "検索でテスト",
+			"testNote": "テストでは、未保存の内容も含め、このフォームの入力値で実際のクエリを1件エンジンに送ります。",
+			"testOk": "{{ms}} ms で応答しました。",
+			"testFailed": "エンジンが拒否しました",
+			"accessLabel": "エージェントの Web アクセス",
+			"accessHint": "すべてのエージェントで既定で有効です。ここでもエージェント側でもスイッチは停止用で、許可の付与ではありません。",
+			"accessOffWarning": "Web アクセスがオフです。web_search、web_fetch、save_page_to_knowledge はすべてのエージェントに「無効」と返します。",
+			"providerTitle": "検索プロバイダー",
+			"providerHint": "各エージェントのクエリが送先です。新しいプロバイダーはコード変更が必要です。",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG（自分のインスタンス）",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "キー不要・課金なし。html.duckduckgo.com の HTML 結果。",
+				"searxng": "自分の SearXNG インスタンスを指します。クエリは境界外に出ません。",
+				"yandex": "リクエストごとに ₽ で課金。ru / tr / world インデックスの XML API。"
+			},
+			"paidBadge": "有料",
+			"paidWarning": "{{provider}} は検索ごとに課金されます。エージェントが通信する前に下の制限を確認してください。",
+			"ddgLocale": "検索結果の言語",
+			"ddgLocaleHint": "DuckDuckGo の kl パラメータ（例: ru-ru）。空の場合は送りません。",
+			"searxngBaseUrl": "インスタンスのアドレス",
+			"searxngBaseUrlHint": "SearXNG の完全な http(s) URL。プライベートホストは WEB_SEARCH_ALLOWED_HOSTS が必要です。",
+			"testAddress": "確認",
+			"searxngLanguages": "言語",
+			"searxngLanguagesHint": "インスタンスに渡すカンマ区切りの言語コード（例: ru,en）。",
+			"yandexApiKey": "API キー",
+			"yandexApiKeyPlaceholder": "キーを貼り付け",
+			"yandexApiKeySetPlaceholder": "保存済み — 置き換えるには新しいキーを貼り付け",
+			"yandexApiKeyHint": "キーは ENCRYPTION_KEY で暗号化保存され、このページには返りません。",
+			"yandexApiKeyStoredHint": "キーは保存済みです。空のままなら現在のキーを維持します。",
+			"yandexClearKey": "保存したキーを削除",
+			"yandexIndex": "インデックス",
+			"yandexIndexes": {
+				"ru": "ru — ロシア語",
+				"tr": "tr — トルコ語",
+				"world": "world — その他"
+			},
+			"yandexIndexHint": "どの Yandex インデックスを検索するか。",
+			"yandexFolder": "フォルダ ID",
+			"yandexFolderHint": "任意の x-folder-id ヘッダー（Yandex Cloud の請求フォルダ）。",
+			"budgetTitle": "制限",
+			"budgetHint": "エージェント単位：1分あたりの検索とページ取得、1日あたりのナレッジベース保存。",
+			"searchPerMinute": "検索 / 分",
+			"fetchPerMinute": "取得 / 分",
+			"savePerDay": "保存 / 日",
+			"fallback": "DuckDuckGo にフォールバック",
+			"fallbackHint": "選んだエンジンが失敗したら DuckDuckGo で再試行します。クエリは境界外に出ます。",
+			"fixedLimits": "プラットフォーム固定：最大 {{results}} 件（既定 {{default}}）、取得 {{fetch}} ページ、1ページ {{runes}} 文字、キャッシュ {{cache}} 分。"
+		},
 		"title": "ワークスペース設定",
 		"description": "このワークスペースのブランディングとサインインのオプションです。",
 		"images": {
@@ -576,26 +636,82 @@
 				"clearKey": "保存したキーを削除"
 			},
 			"recognition": {
-				"title": "認識",
-				"hint": "スキャンをテキストに変える方法です。環境変数が決めるもので、この表は状態を表示するだけです。",
-				"colTier": "階層",
-				"colState": "状態",
-				"colHow": "有効にする方法",
-				"configured": "設定済み",
-				"notConfigured": "未設定",
-				"tiers": {
-					"doc_worker": "Doc-worker（Tesseract）",
-					"ocr": "クラウド OCR",
-					"vision": "ビジョンモデル",
-					"digital": "自身のテキストを持つファイル"
+				"title": "読み取り（スキャンをテキストに変える方法）",
+				"hint": "3つの階層をこの順に試します：ローカルの worker、次に有料の OCR、最後に vision モデル。それぞれデプロイの環境設定、独自の設定、または無効のいずれかです。届かない階層が他のプロバイダーへこっそり文章を移すことはなく、実行ログはどれが読んだかを書き残します。",
+				"state": {
+					"ready": "準備完了",
+					"off": "無効",
+					"incomplete": "値が必要です"
 				},
-				"notes": {
-					"doc_worker": "compose の doc-worker プロファイルを起動し、API から見えるようにします。",
-					"ocr": "プロバイダーの OCR エンドポイントとキーを設定します。",
-					"vision": "ページの画像を受け取るモデルを設定します。",
-					"digital": "プロバイダーは不要です。"
+				"sources": {
+					"env": "デプロイの環境設定",
+					"own": "独自の設定",
+					"extraction": "モデルと同じエンドポイント",
+					"off": "この階層を使わない"
 				},
-				"digitalNote": ".docx、.xlsx、.csv、.txt は自身のテキストを持っているため、上の階層がすべてオフでも読めます。"
+				"sourceHints": {
+					"env": "状態の横に書かれた変数を使います。他を選ぶまで何も変わりません。",
+					"own": "この行に封印された形の URL・キー・モデルです。",
+					"extraction": "抽出プロバイダーの URL とキーを借り、モデル名だけを独自に持ちます。",
+					"off": "階層が連鎖から外れます。必要だった実行は、黙って失敗する代わりにそれを報告します。"
+				},
+				"secretPlaceholder": "貼り付けると保存されます",
+				"secretSetPlaceholder": "保存済み — 空欄ならそのまま残ります",
+				"timeout": "タイムアウト（秒）",
+				"timeoutHint": "0 はデプロイ自身の値に従います。",
+				"probeOk": "{{ms}} ms で応答：",
+				"probeFailed": "応答なし：",
+				"offNote": "ほかに何も読めなかった場合、実行はこの階層ここで無効だったと名前を挙げます。",
+				"worker": {
+					"title": "ドキュメント worker",
+					"hint": "自社スタックの中の Tesseract なので、スキャンがサーバーを出ることはありません。コンテナはデプロイが起動し、このページは起動しません。",
+					"url": "worker の URL",
+					"urlHint": "例：http://doc-worker:8080 — API が同じネットワークで到達できるアドレス。",
+					"secret": "worker トークン",
+					"clearSecret": "保存したトークンを削除",
+					"test": "worker を確認"
+				},
+				"ocr": {
+					"title": "クラウド OCR",
+					"hint": "worker がうまく読めないスキャン用の従量課金エンジン。お金を使うのはこの階層です。",
+					"url": "エンドポイント",
+					"urlHint": "空欄のままならプロバイダーの公開エンドポイントを使います。",
+					"folderId": "フォルダ ID",
+					"folderIdHint": "必須のプロバイダーもあり、請求されるアカウントが決まります。",
+					"model": "モデル",
+					"modelHint": "どのエンジン版を呼ぶか。空欄はデプロイの値を残します。",
+					"secret": "API キー",
+					"clearSecret": "保存した OCR キーを削除",
+					"test": "OCR を確認"
+				},
+				"vision": {
+					"title": "vision モデル",
+					"hint": "最後の階層です。ページを人のように読みます。送るのは画像だけなので、PDF のページはまず worker がラスタライズします。",
+					"url": "ベース URL",
+					"urlHint": "OpenAI 互換のエンドポイント。例：https://api.openai.com/v1",
+					"model": "モデル",
+					"modelHint": "画像を受け付けるものが必要です。独自エンドポイントを選ぶ場合は必須です。",
+					"secret": "API キー",
+					"clearSecret": "保存した vision キーを削除",
+					"test": "vision を確認",
+					"borrowedNote": "URL とキーは上の抽出ブロックのものを借り、ここで読まれるのはこの名前だけです。"
+				},
+				"digital": {
+					"title": "自分のテキストを持つファイル",
+					"hint": ".docx、.xlsx、.csv、.txt は階層なしで読めます。上の3つを全て無効にしても同じです。"
+				},
+				"escalation": {
+					"title": "エスカレーションの閾値",
+					"hint": "安い読み取りがどれほど悪ければより良い読み直すか。各数値は 0 でそのチェック自体も無効になります。",
+					"minAvg": "平均信頼度の下限",
+					"minAvgHint": "エンジンが単語ごとに返す信頼度の平均です。単語単位で返すのは Tesseract だけで、プロバイダーが返さない指標は「不明」として扱い、「悪い」とは扱いません。",
+					"maxShare": "不確かな単語の割合の上限",
+					"maxShareHint": "信頼度 0.50 未満で読まれた単語の割合。0.35 はページの 3 分の 1 まで不安定な読みを許します。",
+					"minWords": "単語数の下限",
+					"minWordsHint": "次の階層を呼ぶ前に、ページが稼がなければならない単語数。",
+					"budget": "1 ステップでエスカレーションは最大 1 回：より良い読みが勝ち、埋まった内容を戻しません。",
+					"coverageNote": "フォームがどれだけ埋まるべきかは文書ごとの数値で、フォーム自身で設定します。"
+				}
 			},
 			"test": "テスト",
 			"testOk": "モデルは {{ms}} ms で応答しました。",

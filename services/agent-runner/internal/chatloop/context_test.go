@@ -178,3 +178,24 @@ func TestBuildSystemPromptFoldsEnabledSkillsOnly(t *testing.T) {
 		t.Fatalf("prompt = %q, want disabled/empty skills left out", prompt)
 	}
 }
+
+// A chat agent that is never told it can search answers the web-shaped part of
+// a conversation from memory. The paragraph has to name the tools, say when to
+// reach for them and keep the citation rule, since an uncited search result is
+// indistinguishable from a guess.
+func TestBuildSystemPromptTellsTheAgentItCanSearchTheWeb(t *testing.T) {
+	prompt := buildSystemPrompt(agent.Config{Handle: "helper"}, agent.Trigger{})
+	for _, want := range []string{"`web_search`", "`web_fetch`", "`save_page_to_knowledge`", "Cite the URL"} {
+		if !strings.Contains(prompt, want) {
+			t.Fatalf("prompt = %q, want the web-tools guidance %q", prompt, want)
+		}
+	}
+	// The tools reach the web through the platform, so the "no filesystem"
+	// statement must not have been quietly widened into "no web".
+	if !strings.Contains(prompt, "no shell, no filesystem and no repository checkout") {
+		t.Fatalf("prompt = %q, want the sandbox limitation still stated", prompt)
+	}
+	if i, j := strings.Index(prompt, "no shell, no filesystem"), strings.Index(prompt, "`web_search`"); i > j {
+		t.Fatalf("prompt = %q, want the web tools after the limitations they work around", prompt)
+	}
+}

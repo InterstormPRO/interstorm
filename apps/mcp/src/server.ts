@@ -16,6 +16,7 @@ import {
 	PacaAPISQLClient,
 	PacaAPITaskExtendedClient,
 	PacaAPIViewsClient,
+	PacaAPIWebClient,
 } from "./api/index.js";
 import { loadPlugins, type PluginContextSection } from "./plugin-loader.js";
 import { GIT_TOOL_NAMES } from "./tools/git-tools.js";
@@ -52,6 +53,7 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 	const ragClient = new PacaAPIRAGClient(config);
 	const sqlClient = new PacaAPISQLClient(config);
 	const onecClient = new PacaAPIOnecClient(config);
+	const webClient = new PacaAPIWebClient(config);
 
 	// Load plugin MCP modules from the Paca API.
 	// Failures for individual plugins are logged and skipped.
@@ -70,6 +72,7 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 		ragClient,
 		sqlClient,
 		onecClient,
+		webClient,
 	};
 
 	const server = new Server(

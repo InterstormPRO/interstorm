@@ -165,6 +165,21 @@ func sandboxLibrariesInstruction() string {
 		"sandbox is recycled — prefer the list above whenever it can do the job."
 }
 
+// webToolsInstruction tells a sandboxed agent that the platform has its own
+// web tools and that they beat reaching out with curl or requests. The sandbox
+// has always had unrestricted egress and still does (restricting it is a
+// separate, deferred decision — see docs/ai-agent/environment-management.md),
+// so this is not a permission notice; it is a quality one. Going through
+// `web_search` / `web_fetch` is what gives the answer a rate limit, a cache, a
+// refusal of internal addresses and — the part the model otherwise skips —
+// numbered sources it can cite, which a curl dump into stdout does not.
+const webToolsInstruction = "## Web access\n\n" +
+	"To read the web, call `web_search` (results as citable [N] snippets) and `web_fetch` (one page's text) " +
+	"rather than `curl` or `requests`: the platform makes that request, keeps a copy of what it found, refuses " +
+	"internal addresses and hands back titles and URLs you can cite. Shell is still right for a download you " +
+	"have to parse or save as a file, and for an address inside this deployment. If a web tool says access is " +
+	"switched off or the engine refused, report that instead of working around it with curl."
+
 // buildGooseHints assembles the .goosehints content for one conversation:
 // the agent's own system prompt, then the mandatory pointers — paca's, then
 // self-verify's — each only when that skill is actually among fileSkills
@@ -217,6 +232,10 @@ func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill, attachments []a
 	if b.Len() > 0 {
 		b.WriteString("\n\n")
 	}
+	// Unconditional like the libraries block: it describes the platform's tools,
+	// which every sandbox turn has through the paca MCP server, not this turn.
+	b.WriteString(webToolsInstruction)
+	b.WriteString("\n\n")
 	b.WriteString(sandboxLibrariesInstruction())
 	if section := attachedFilesSection(attachments); section != "" {
 		b.WriteString("\n\n")

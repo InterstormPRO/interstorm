@@ -17,6 +17,7 @@ For the full workspace-wide schema (users, projects, tasks, etc.), see [`docs/ar
 | `000095_agent_memories.sql` | Adds `agent_memories`: what an agent remembers across conversations, scoped to one project or to the project-less (global chat) scope. `embedding vector(768)` is added only where the `vector` extension is available. |
 | `000096_skill_packages.sql` | Multi-file skills: adds the workspace catalog `skill_packages` + `skill_package_files`, and a nullable `agent_skills.package_id` so attaching to an agent is still an `agent_skills` row — see below. |
 | `000101_conversation_attachments.sql` | Artifacts in chat (phase 4.8): adds `conversation_attachments`, the join between a conversation and an ordinary `files` row, plus its two indexes. See below. |
+| `000125_agent_web_switch.sql` | Adds `agents.web_enabled`: whether this agent's `web_search` / `web_fetch` / `save_page_to_knowledge` calls are answered at all. `true` by default, so the column is a kill switch and not a grant; the other switch is the deployment's `web_search_settings.enabled` row (see [`000124`](../architecture/database-schema.md)). See [web tools](web-tools.md). |
 
 ---
 
@@ -78,6 +79,7 @@ Table agents {
   system_prompt text [not null, default: '']
   max_iterations integer [not null, default: 50, note: 'Hard cap on agent reasoning steps per conversation']
   timeout_minutes integer [not null, default: 30, note: 'Wall-clock timeout for a single conversation']
+  web_enabled boolean [not null, default: true, note: '000125. Kill switch for web_search / web_fetch / save_page_to_knowledge, read beside the deployment\'s web_search_settings.enabled row. True for every agent, including the ones created before it: the switch refuses, it never grants.']
   git_committer_name varchar [not null, default: 'paca-agent']
   git_committer_email varchar [not null]
 

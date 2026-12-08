@@ -182,6 +182,7 @@ const stubClients = {
 	conversationClient: {} as any,
 	sqlClient: {} as any,
 	onecClient: {} as any,
+	webClient: {} as any,
 };
 
 function makeRequest(name: string, args: Record<string, unknown> = {}) {
@@ -215,6 +216,9 @@ describe("getAllTools", () => {
 		expect(names).toContain("list_repositories");
 		expect(names).toContain("workspace_prepare");
 		expect(names).toContain("read_conversation");
+		expect(names).toContain("web_search");
+		expect(names).toContain("web_fetch");
+		expect(names).toContain("save_page_to_knowledge");
 	});
 });
 
@@ -665,5 +669,85 @@ describe("handleToolCall – workspace tool routing", () => {
 			{ projectId: "p1" },
 			stubClients.apiClient,
 		);
+	});
+});
+
+// The web tools run their real handler here (like rag/sql/onec above) and only
+// fake the API client: what this has to prove is that the three names reach the
+// web client at all, since a tool that is listed but never routed would fail
+// every agent's first search with "Unknown tool".
+describe("handleToolCall – web tool routing", () => {
+	function fakeWebClient() {
+		return {
+			search: vi.fn(async () => ({
+				status: "ok",
+				provider: "ddg",
+				results: [
+					{
+						title: "First hit",
+						url: "https://example.com/a",
+						snippet: "alpha",
+					},
+				],
+			})),
+			fetchPage: vi.fn(async () => ({
+				status: "ok",
+				url: "https://example.com/a",
+				title: "A page",
+				text: "body text",
+				truncated: false,
+			})),
+			savePage: vi.fn(async () => ({
+				status: "ok",
+				document_id: "doc-1",
+				kb_id: "kb-1",
+				changed: true,
+				remaining: 19,
+			})),
+		};
+	}
+
+	it("routes web_search to the web client", async () => {
+		const webClient = fakeWebClient();
+		const result = await handleToolCall(
+			makeRequest("web_search", { query: "paca release notes", top: 3 }),
+			{ ...stubClients, webClient },
+		);
+
+		expect(result.isError).toBeUndefined();
+		expect(webClient.search).toHaveBeenCalledWith("paca release notes", 3, 0);
+		expect(result.content[0].text).toContain(
+			"[1] First hit — https://example.com/a",
+		);
+	});
+
+	it("routes web_fetch to the web client", async () => {
+		const webClient = fakeWebClient();
+		const result = await handleToolCall(
+			makeRequest("web_fetch", { url: "https://example.com/a" }),
+			{ ...stubClients, webClient },
+		);
+
+		expect(result.isError).toBeUndefined();
+		expect(webClient.fetchPage).toHaveBeenCalledWith("https://example.com/a");
+		expect(result.content[0].text).toContain("body text");
+	});
+
+	it("routes save_page_to_knowledge to the web client", async () => {
+		const webClient = fakeWebClient();
+		const result = await handleToolCall(
+			makeRequest("save_page_to_knowledge", {
+				kb_id: "kb-1",
+				url: "https://example.com/a",
+			}),
+			{ ...stubClients, webClient },
+		);
+
+		expect(result.isError).toBeUndefined();
+		expect(webClient.savePage).toHaveBeenCalledWith(
+			"kb-1",
+			"https://example.com/a",
+		);
+		expect(result.content[0].text).toContain("document_id: doc-1");
 	});
 });

@@ -404,6 +404,66 @@
 		}
 	},
 	"settings": {
+		"webSearch": {
+			"title": "Tìm kiếm web",
+			"description": "Các công cụ web của agent hỏi tìm kiếm nào và được chi bao nhiêu. Một nhà cung cấp cho toàn bộ môi trường.",
+			"loading": "Đang tải cài đặt…",
+			"loadFailed": "Không tải được cài đặt tìm kiếm.",
+			"saved": "Đã lưu.",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"test": "Thử bằng một tìm kiếm",
+			"testNote": "Thử nghiệm gửi một truy vấn thật tới công cụ tìm kiếm với các giá trị trong biểu mẫu, kể cả thay đổi chưa lưu.",
+			"testOk": "Đã trả lời sau {{ms}} ms.",
+			"testFailed": "Công cụ từ chối",
+			"accessLabel": "Truy cập web của agent",
+			"accessHint": "Bật mặc định cho mọi agent. Cả công tắc này và công tắc trên agent là để tắt, không phải để cấp quyền.",
+			"accessOffWarning": "Truy cập web đang tắt: web_search, web_fetch và save_page_to_knowledge trả lời “đã tắt” với mọi agent.",
+			"providerTitle": "Nhà cung cấp tìm kiếm",
+			"providerHint": "Nơi truy vấn của mọi agent được gửi tới. Thêm nhà cung cấp cần sửa mã.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (instance riêng)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "Không cần khóa, không mất phí. Kết quả HTML từ html.duckduckgo.com.",
+				"searxng": "Trỏ tới instance SearXNG của bạn; truy vấn không rời khỏi vành đai.",
+				"yandex": "Tính phí theo truy vấn bằng ₽. API XML với chỉ mục ru, tr và world."
+			},
+			"paidBadge": "Trả phí",
+			"paidWarning": "{{provider}} tính phí mỗi lần tìm: kiểm tra giới hạn bên dưới trước khi agent gửi lưu lượng.",
+			"ddgLocale": "Ngôn ngữ kết quả",
+			"ddgLocaleHint": "Tham số kl của DuckDuckGo, ví dụ ru-ru. Để trống nghĩa là không gửi ngôn ngữ.",
+			"searxngBaseUrl": "Địa chỉ instance",
+			"searxngBaseUrlHint": "URL http(s) đầy đủ của SearXNG. Host riêng tư cần WEB_SEARCH_ALLOWED_HOSTS.",
+			"testAddress": "Kiểm tra",
+			"searxngLanguages": "Ngôn ngữ",
+			"searxngLanguagesHint": "Mã ngôn ngữ phân tách bằng dấu phẩy gửi cho instance, ví dụ ru,en.",
+			"yandexApiKey": "Khóa API",
+			"yandexApiKeyPlaceholder": "Dán khóa",
+			"yandexApiKeySetPlaceholder": "Đã lưu — dán khóa mới để thay thế",
+			"yandexApiKeyHint": "Khóa được mã hóa bằng ENCRYPTION_KEY và không bao giờ trở lại trang này.",
+			"yandexApiKeyStoredHint": "Đã có khóa được lưu. Để trống để giữ khóa hiện tại.",
+			"yandexClearKey": "Xóa khóa đã lưu",
+			"yandexIndex": "Chỉ mục",
+			"yandexIndexes": {
+				"ru": "ru — tiếng Nga",
+				"tr": "tr — tiếng Thổ Nhĩ Kỳ",
+				"world": "world — phần còn lại"
+			},
+			"yandexIndexHint": "Tìm trên chỉ mục Yandex nào.",
+			"yandexFolder": "ID thư mục",
+			"yandexFolderHint": "Tiêu đề x-folder-id tùy chọn của thư mục thanh toán Yandex Cloud.",
+			"budgetTitle": "Giới hạn",
+			"budgetHint": "Theo agent: tìm kiếm và tải trang mỗi phút; lưu vào cơ sở tri thức mỗi ngày.",
+			"searchPerMinute": "Tìm kiếm / phút",
+			"fetchPerMinute": "Tải trang / phút",
+			"savePerDay": "Lưu / ngày",
+			"fallback": "Dự phòng sang DuckDuckGo",
+			"fallbackHint": "Nếu công cụ đã chọn lỗi, thử lại qua DuckDuckGo. Khi đó truy vấn rời khỏi vành đai.",
+			"fixedLimits": "Nền tảng cố định: tối đa {{results}} kết quả (mặc định {{default}}), {{fetch}} trang được tải, {{runes}} ký tự mỗi trang, {{cache}} phút bộ nhớ đệm."
+		},
 		"title": "Cài đặt không gian làm việc",
 		"description": "Tùy chọn thương hiệu và đăng nhập cho không gian làm việc này.",
 		"images": {
@@ -576,26 +636,82 @@
 				"clearKey": "Xóa khóa đã lưu"
 			},
 			"recognition": {
-				"title": "Nhận dạng",
-				"hint": "Cách biến ảnh scan thành văn bản. Biến môi trường quyết định; bảng này chỉ cho biết trạng thái.",
-				"colTier": "Tầng",
-				"colState": "Trạng thái",
-				"colHow": "Cách bật",
-				"configured": "Đã cấu hình",
-				"notConfigured": "Chưa cấu hình",
-				"tiers": {
-					"doc_worker": "Doc-worker (Tesseract)",
-					"ocr": "OCR đám mây",
-					"vision": "Mô hình thị giác",
-					"digital": "Tệp có văn bản riêng"
+				"title": "Nhận diện (cách một ảnh quét thành văn bản)",
+				"hint": "Ba tầng, theo đúng thứ tự này: worker nội bộ, rồi OCR trả phí, rồi mô hình vision. Mỗi tầng theo môi trường triển khai, theo thông tin riêng, hoặc tắt. Một tầng không kết nối được không âm thầm chuyển tài liệu sang nhà cung cấp khác: lần chạy ghi rõ tầng nào đã đọc.",
+				"state": {
+					"ready": "Sẵn sàng",
+					"off": "Đã tắt",
+					"incomplete": "Cần một giá trị"
 				},
-				"notes": {
-					"doc_worker": "Chạy profile doc-worker của compose rồi trỏ API tới đó.",
-					"ocr": "Đặt endpoint OCR và khóa từ nhà cung cấp của bạn.",
-					"vision": "Đặt mô hình chấp nhận ảnh trang.",
-					"digital": "Không cần nhà cung cấp."
+				"sources": {
+					"env": "Môi trường triển khai",
+					"own": "Thông tin riêng",
+					"extraction": "Cùng endpoint với mô hình",
+					"off": "Không dùng tầng này"
 				},
-				"digitalNote": "Tệp .docx, .xlsx, .csv hoặc .txt mang theo văn bản riêng nên vẫn được đọc khi mọi tầng trên đều tắt."
+				"sourceHints": {
+					"env": "Dùng các biến ghi cạnh trạng thái. Chưa gì thay đổi cho đến khi bạn chọn cách khác.",
+					"own": "URL, key và mô hình riêng, được niêm phong trong dòng này.",
+					"extraction": "Mượn URL và key của nhà cung cấp trích xuất; chỉ tên mô hình là của tầng này.",
+					"off": "Tầng rời khỏi chuỗi, và một lần chạy cần nó sẽ nói rõ thay vì thất bại im lặng."
+				},
+				"secretPlaceholder": "Dán vào để lưu",
+				"secretSetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+				"timeout": "Thời gian chờ, giây",
+				"timeoutHint": "0 nghĩa là dùng giá trị của bản triển khai.",
+				"probeOk": "Đã trả lời sau {{ms}} ms:",
+				"probeFailed": "Không trả lời:",
+				"offNote": "Khi không gì khác đọc ảnh quét, lần chạy kể tầng này đã bị tắt ở đây.",
+				"worker": {
+					"title": "Worker tài liệu",
+					"hint": "Tesseract ngay trong stack của bạn nên ảnh quét không rời khỏi máy chủ. Container do bản triển khai khởi động, không phải trang này.",
+					"url": "URL của worker",
+					"urlHint": "Ví dụ http://doc-worker:8080 — địa chỉ API tới được trong mạng của nó.",
+					"secret": "Token của worker",
+					"clearSecret": "Xóa token đã lưu",
+					"test": "Kiểm tra worker"
+				},
+				"ocr": {
+					"title": "OCR trên mây",
+					"hint": "Engine tính phí theo yêu cầu cho những ảnh quét mà worker đọc kém. Đây là tầng tiêu tiền.",
+					"url": "Endpoint",
+					"urlHint": "Để trống thì dùng endpoint công khai của nhà cung cấp.",
+					"folderId": "ID thư mục",
+					"folderIdHint": "Một số nhà cung cấp bắt buộc, và nó quyết định tài khoản nào bị tính phí.",
+					"model": "Mô hình",
+					"modelHint": "Gọi biến thể engine nào. Để trống là giữ giá trị của bản triển khai.",
+					"secret": "API key",
+					"clearSecret": "Xóa key OCR đã lưu",
+					"test": "Kiểm tra OCR"
+				},
+				"vision": {
+					"title": "Mô hình vision",
+					"hint": "Tầng cuối: đọc trang như một người đọc. Chỉ ảnh được gửi tới nó, nên trang PDF phải được worker raster trước.",
+					"url": "URL gốc",
+					"urlHint": "Endpoint tương thích OpenAI, ví dụ https://api.openai.com/v1.",
+					"model": "Mô hình",
+					"modelHint": "Phải nhận ảnh. Bắt buộc khi tầng trỏ tới endpoint riêng.",
+					"secret": "API key",
+					"clearSecret": "Xóa key vision đã lưu",
+					"test": "Kiểm tra vision",
+					"borrowedNote": "URL và key lấy từ khối trích xuất ở trên; ở đây chỉ đọc tên này."
+				},
+				"digital": {
+					"title": "Tệp mang sẵn văn bản",
+					"hint": ".docx, .xlsx, .csv hay .txt được đọc mà không cần tầng nào, kể cả khi tắt cả ba tầng trên."
+				},
+				"escalation": {
+					"title": "Ngưỡng leo thang",
+					"hint": "Khi nào một lần đọc rẻ tệ đến mức đáng thử lần đọc tốt hơn. Mỗi con số ở 0 cũng tắt chính phép kiểm tra đó.",
+					"minAvg": "Độ tin cậy trung bình tối thiểu",
+					"minAvgHint": "Độ tin cậy theo từng từ của engine, tính trung bình trên trang. Chỉ Tesseract trả nó theo từng từ; một chỉ số nhà cung cấp không trả được hiểu là 'không rõ', không phải 'tệ'.",
+					"maxShare": "Tỷ lệ từ không chắc chắn tối đa",
+					"maxShareHint": "Phần từ đọc được dưới 0,50. 0,35 cho phép một phần ba trang còn mờ.",
+					"minWords": "Số từ tối thiểu",
+					"minWordsHint": "Trang phải trả bao nhiêu từ mới gọi tầng kế tiếp.",
+					"budget": "Mỗi bước leo thang tối đa một lần: lần đọc tốt hơn thắng và không hoàn tác những gì đã điền.",
+					"coverageNote": "Biểu mẫu điền được bao nhiêu là con số theo từng tài liệu, đặt ngay trên biểu mẫu."
+				}
 			},
 			"test": "Thử",
 			"testOk": "Mô hình đã trả lời trong {{ms}} ms.",

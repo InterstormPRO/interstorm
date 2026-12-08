@@ -262,6 +262,32 @@ const (
 	// (unreachable host, rejected key, empty answer).
 	CodeImageGenFailed Code = "IMAGE_GENERATION_FAILED"
 
+	// --- Agent web tools (web_search / web_fetch / save_page_to_knowledge) ---
+	//
+	// The three "why nothing came back" codes are deliberately separate: a model
+	// told NOT_CONFIGURED tells the human to open admin settings, a model told
+	// BLOCKED stops retrying, and a search that genuinely found nothing is not an
+	// error at all — it answers 200 with status "empty".
+
+	// CodeWebSearchNotConfigured means the chosen provider has no key or base URL
+	// behind it, or a stored key cannot be decrypted on this instance.
+	CodeWebSearchNotConfigured Code = "WEB_SEARCH_NOT_CONFIGURED"
+	// CodeWebSearchDisabled means the deployment switch or this agent's own
+	// switch is off, so no outbound search is allowed at all.
+	CodeWebSearchDisabled Code = "WEB_SEARCH_DISABLED"
+	// CodeWebSearchBlocked means the engine refused this deployment — a 429, a
+	// captcha page, or an address the network guard will not dial.
+	CodeWebSearchBlocked Code = "WEB_SEARCH_BLOCKED"
+	// CodeWebSearchInvalidSettings indicates the admin form was rejected (an
+	// unknown provider, a non-http URL, a limit outside its bounds).
+	CodeWebSearchInvalidSettings Code = "WEB_SEARCH_INVALID_SETTINGS"
+	// CodeWebSearchRateLimited means the agent spent its per-minute search or
+	// page budget; the caller may retry later.
+	CodeWebSearchRateLimited Code = "WEB_SEARCH_RATE_LIMITED"
+	// CodeWebSearchFailed means the engine or the page could not be reached, or
+	// answered with something unreadable.
+	CodeWebSearchFailed Code = "WEB_SEARCH_FAILED"
+
 	// CodeActivityNotFound indicates the requested activity entry does not exist.
 	CodeActivityNotFound Code = "ACTIVITY_NOT_FOUND"
 	// CodeActivityForbidden indicates the caller is not the author of the comment.

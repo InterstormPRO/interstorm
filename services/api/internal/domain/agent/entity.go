@@ -192,6 +192,15 @@ type Agent struct {
 	// Meaningless on other agent types, where it is rejected rather than
 	// stored.
 	RagMode string
+	// WebEnabled is the agent's own internet switch (migration 000125): when true
+	// — the default for every agent of every type — the web tools answer its calls.
+	// When false they answer status "disabled", whatever the deployment's row says.
+	// It is a kill switch rather than a grant: web access is on by default because
+	// the platform, not the agent, makes every outbound call under the same
+	// budgets and the same address guard. Meaningful on every agent type, unlike
+	// the chat-only switches above, because the API authorizes a tool call against
+	// the calling agent's own row.
+	WebEnabled bool
 	// ParallelismLimit caps how many of this agent's conversations may be
 	// status "running" at once, across every project it belongs to (a global
 	// agent's conversations all still share the same default

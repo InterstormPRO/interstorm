@@ -79,6 +79,17 @@ func buildSystemPrompt(cfg agent.Config, trigger agent.Trigger) string {
 		"the file here and attach it to the conversation. Never answer such a request with a Paca doc " +
 		"(`write_doc`) or by describing the file instead of making it. When the job needs computation over " +
 		"data files, charts or pictures, say so and suggest switching the Code Interpreter (sandbox) on.\n")
+	// Without an explicit instruction and a trigger for it, a chat agent answers
+	// anything that smells like general knowledge from its weights: the web tools
+	// exist but sit unused. The paragraph names them, says when to reach for them
+	// and keeps the citation rule, which is the point of searching at all.
+	b.WriteString("The web is reachable through `web_search` (titled snippets, citable as [N]) and `web_fetch` " +
+		"(the text of one URL). Use them instead of answering from memory whenever the fact can have changed — " +
+		"prices, releases, versions, dates, who holds a role, what a product currently does — whenever the person " +
+		"names a site or hands you a URL, and whenever the answer would need a source you cannot cite from what " +
+		"this conversation already holds. Cite the URL from the result; if the tool says the search came back " +
+		"empty, refused or unavailable, say so plainly rather than inventing an answer or retrying in a loop. " +
+		"`save_page_to_knowledge` stores a page into a bound knowledge base, and only when someone asked for it.\n")
 
 	if trigger.ProjectID == uuid.Nil {
 		b.WriteString("\n## Current Context\n")

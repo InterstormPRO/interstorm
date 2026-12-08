@@ -15,6 +15,7 @@ import (
 	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
 	"github.com/Paca-AI/api/internal/config"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
+	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
 	"github.com/Paca-AI/api/internal/events"
 	"github.com/Paca-AI/api/internal/ingest"
 	"github.com/Paca-AI/api/internal/platform/authz/iam"
@@ -70,11 +71,13 @@ import (
 	ssosvc "github.com/Paca-AI/api/internal/service/sso"
 	tasksvc "github.com/Paca-AI/api/internal/service/task"
 	usersvc "github.com/Paca-AI/api/internal/service/user"
+	websearchsvc "github.com/Paca-AI/api/internal/service/websearch"
 	"github.com/Paca-AI/api/internal/transport/http/handler"
 	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
 	"github.com/Paca-AI/api/internal/transport/http/router"
 	"github.com/Paca-AI/api/internal/transport/triggergate"
 	"github.com/Paca-AI/api/internal/webfetch"
+	"github.com/Paca-AI/api/internal/websearch"
 	"github.com/Paca-AI/api/internal/worker"
 	"github.com/Paca-AI/api/migrations"
 )
@@ -486,7 +489,13 @@ func New(cfg *config.Config) (*App, error) {
 		Vision:    docautoVision,
 		Extractor: docautoExtractor,
 		Providers: docautoProviders,
-		Digital:   uploadExtractor,
+		// The same resolver answers for the reading tiers: the clients above stay as
+		// the environment's chain, and a run rebuilds its own from the row so a
+		// setting saved on the page applies to the next automation, not the next
+		// restart. The chat attachment extractor keeps the clients above — its tiers
+		// are the deployment's, not the panel's.
+		Recognition: docautoProviders,
+		Digital:     uploadExtractor,
 	})
 	automationConsumer.WithDocauto(docautoService)
 
@@ -638,6 +647,59 @@ func New(cfg *config.Config) (*App, error) {
 		kbSyncWorker = worker.NewKnowledgeSyncWorker(redisClient, knowledgeService, log).
 			WithMirrorInterval(cfg.KB.SyncInterval)
 		knowledgeHandler = handler.NewKnowledgeHandler(knowledgeService)
+	}
+
+	// --- Agents' web tools (web_search / web_fetch / save_page_to_knowledge) ---
+	//
+	// Every outbound read is made by this process, so the engine, the budgets and
+	// the address guard apply to all three planes an agent runs in — the chat loop
+	// without a sandbox, a Goose container, a provider CLI — instead of being a
+	// suggestion each of them could route around.
+	//
+	// The settings row wins over the environment and the environment over
+	// DuckDuckGo, so a stand that has never opened the admin tab keeps the
+	// behaviour its .env describes. A SearXNG inside the perimeter is reachable
+	// only through WEB_SEARCH_ALLOWED_HOSTS, an operator's list read here and never
+	// extended by an agent's or a project's settings; an allowlisted name still
+	// cannot reach loopback, link-local, CGNAT or a metadata address.
+	var (
+		webSearchHandler         *handler.WebSearchHandler
+		webSearchSettingsHandler *handler.WebSearchSettingsHandler
+	)
+	if cfg.WebSearch.Disabled {
+		log.Info("agents' web tools disabled by configuration")
+	} else if engine, engineErr := websearch.NewEngine(websearch.Options{
+		PrivateHosts: cfg.WebSearch.AllowedHosts,
+		ProxyURL:     cfg.WebSearch.ProxyURL,
+		UserAgent:    cfg.WebSearch.UserAgent,
+	}); engineErr != nil {
+		// A bad WEB_SEARCH_ALLOWED_HOSTS entry is an operator's mistake in a
+		// deployment setting. Refusing to boot would take the whole product down
+		// for a feature no human uses, so the tools stay off and say why.
+		log.Error("agents' web tools disabled: could not build the search client", "error", engineErr)
+	} else {
+		var store websearchdom.Store = websearchsvc.NewMemoryStore()
+		if redisClient != nil {
+			// Two API replicas must share one budget; an in-process counter would
+			// silently double it.
+			store = websearchsvc.NewRedisStore(redisClient)
+		}
+		webSearchService := websearchsvc.New(engine, pgRepo.NewWebSearchRepository(db), cfg.WebSearch, log).
+			WithSecrets(encryptor).
+			// The same guarded page reader the knowledge base's web sources use, so
+			// a fetched page and a saved one are read by one code under one rule.
+			WithPages(webfetch.New()).
+			WithAgentGate(pgRepo.NewAgentWebGate(db)).
+			WithStore(store)
+		if knowledgeService != nil {
+			// save_page_to_knowledge is the knowledge base's own link ingest, and
+			// only into a base this agent is bound to — the same binding rag_search
+			// reads. Without kb-db the tool answers "not configured" rather than
+			// pretending the page was stored.
+			webSearchService = webSearchService.WithKnowledge(knowledgeService, pgRepo.NewKnowledgeReader(kbDB.Reader))
+		}
+		webSearchHandler = handler.NewWebSearchHandler(webSearchService)
+		webSearchSettingsHandler = handler.NewWebSearchSettingsHandler(webSearchService)
 	}
 	// projectExportService builds asynchronous project exports (a zip of tasks,
 	// task comments/activities and docs):
@@ -958,30 +1020,35 @@ func New(cfg *config.Config) (*App, error) {
 			WithDocChanges(docsvc.NewChangesService(docRepo)).
 			WithDocAvatarService(attachmentService).
 			WithDocNotificationService(notificationService),
-		DocFile:            handler.NewDocFileHandler(attachmentService),
-		Notification:       handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
-		Meeting:            meetingHandler,
-		MeetingProviders:   meetingProviderHandler,
-		ImageProviders:     imageProviderHandler,
-		APIKey:             handler.NewAPIKeyHandler(apiKeyService),
-		ServiceAccount:     handler.NewServiceAccountHandler(serviceAccountService, apiKeyService).WithAvatarService(attachmentService),
-		Skills:             handler.NewSkillsHandler(pluginService, pluginStore),
-		SkillPackages:      handler.NewSkillPackageHandler(skillPackageService),
-		PluginAssets:       handler.NewPluginAssetsHandler(pluginStore),
-		Plugin:             pluginHandler,
-		Agent:              agentHandler,
-		Environment:        environmentHandler,
-		Git:                gitHandler,
-		Annotation:         annotationHandler,
-		Conversation:       convHandler,
-		Automation:         automationHandler,
-		AutomationBlocks:   handler.NewAutomationBlockHandler(blockSettingsService),
-		Docauto:            handler.NewDocautoHandler(docautoService),
-		DocautoProviders:   handler.NewDocautoProviderHandler(docautoProviders),
-		Settings:           handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithUserRepo(userRepo),
-		LLMCatalog:         handler.NewLLMCatalogHandler(llmCatalogService),
-		Embedding:          handler.NewEmbeddingHandler(embeddingService),
-		Rag:                ragHandler,
+		DocFile:          handler.NewDocFileHandler(attachmentService),
+		Notification:     handler.NewNotificationHandler(notificationService, handler.WithNotificationAvatarService(attachmentService)),
+		Meeting:          meetingHandler,
+		MeetingProviders: meetingProviderHandler,
+		ImageProviders:   imageProviderHandler,
+		APIKey:           handler.NewAPIKeyHandler(apiKeyService),
+		ServiceAccount:   handler.NewServiceAccountHandler(serviceAccountService, apiKeyService).WithAvatarService(attachmentService),
+		Skills:           handler.NewSkillsHandler(pluginService, pluginStore),
+		SkillPackages:    handler.NewSkillPackageHandler(skillPackageService),
+		PluginAssets:     handler.NewPluginAssetsHandler(pluginStore),
+		Plugin:           pluginHandler,
+		Agent:            agentHandler,
+		Environment:      environmentHandler,
+		Git:              gitHandler,
+		Annotation:       annotationHandler,
+		Conversation:     convHandler,
+		Automation:       automationHandler,
+		AutomationBlocks: handler.NewAutomationBlockHandler(blockSettingsService),
+		Docauto:          handler.NewDocautoHandler(docautoService),
+		DocautoProviders: handler.NewDocautoProviderHandler(docautoProviders),
+		Settings:         handler.NewSettingsHandler(settingsService).WithAvatarService(attachmentService).WithUserRepo(userRepo),
+		LLMCatalog:       handler.NewLLMCatalogHandler(llmCatalogService),
+		Embedding:        handler.NewEmbeddingHandler(embeddingService),
+		Rag:              ragHandler,
+		// The agents' web tools and the admin row that configures them. Both nil
+		// when the search client could not be built, which leaves the routes
+		// unregistered rather than answering an error for every query.
+		WebSearch:          webSearchHandler,
+		WebSearchSettings:  webSearchSettingsHandler,
 		Knowledge:          knowledgeHandler,
 		SQLConn:            sqlConnectionHandler,
 		Onec:               onecConnectionHandler,

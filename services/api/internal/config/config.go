@@ -27,6 +27,11 @@ type Config struct {
 	// authored and published without any provider, and the blocks fail with
 	// "provider not configured" until an operator sets them.
 	Docauto DocautoConfig
+	// WebSearch is the operator's half of the agents' web tools: the fallback
+	// values behind the web_search_settings row, plus the two knobs that can
+	// only come from the environment (which private names the search client may
+	// dial, and whether the feature may run at all). See WebSearchConfig.
+	WebSearch WebSearchConfig
 	// OfficePreview drives the in-app PDF rendering of Office documents
 	// (docx/xlsx/pptx preview in the chat and task attachments).
 	OfficePreview OfficePreviewConfig
@@ -286,6 +291,46 @@ type ImageGenConfig struct {
 	Model       string
 	DefaultSize string
 	Timeout     time.Duration
+}
+
+// WebSearchConfig is the environment's half of the agents' web tools.
+//
+// Every value here is a fallback for the web_search_settings row, so an
+// installation that configures its search engine through the deployment keeps
+// working without anyone opening the admin UI, and one that configures it in
+// the UI is not silently overridden at the next restart. The two exceptions
+// are the fields that must never come from a database an application user can
+// influence through a form: AllowedHosts, which decides which private names the
+// search client may dial, and Disabled, the air-gap switch.
+type WebSearchConfig struct {
+	// Provider is WEB_SEARCH_PROVIDER: ddg | searxng | yandex.
+	Provider string
+	// DDGLocale is WEB_SEARCH_LOCALE, DuckDuckGo's kl region code ("ru-ru").
+	DDGLocale string
+	// SearXNGBaseURL is SEARXNG_URL, the operator's own instance.
+	SearXNGBaseURL string
+	// SearXNGLanguages is WEB_SEARCH_LANGUAGES, the instance's languages filter.
+	SearXNGLanguages string
+	// YandexAPIKey is YANDEX_SEARCH_API_KEY, YANDEX_SEARCH_FOLDER_ID and
+	// YANDEX_SEARCH_INDEX the paid index's three knobs. The key here is stored
+	// in the process's memory only, never written to the settings row.
+	YandexAPIKey   string
+	YandexFolderID string
+	YandexIndex    string
+	// ProxyURL is WEB_SEARCH_PROXY_URL: where the search client exits from.
+	ProxyURL string
+	// AllowedHosts is WEB_SEARCH_ALLOWED_HOSTS, exact hostnames that may resolve
+	// to a private address — a SearXNG inside the perimeter, typically.
+	AllowedHosts []string
+	// UserAgent is WEB_SEARCH_USER_AGENT — what the engines see. Empty keeps the
+	// client's own browser-like default, without which the keyless HTML endpoint
+	// answers a challenge page instead of results; an operator sets this to name
+	// the deployment.
+	UserAgent string
+	// Disabled is WEB_SEARCH_ENABLED=false. It refuses the tools even when the
+	// row says otherwise, because a stand that must not reach the internet
+	// cannot depend on nobody having ticked a box.
+	Disabled bool
 }
 
 // DocautoConfig configures the docauto providers. OCR is the classic engine

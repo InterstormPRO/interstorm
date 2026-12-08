@@ -71,9 +71,16 @@
 #   PACA_SOURCE_REF             Git branch or tag for raw assets;      (default: .env, then releases)
 #                                when set, deploy/ paths are read from raw.githubusercontent.com
 #   PACA_IMAGE_PREFIX           Docker repository prefix for pinned   (default: .env, then pacaai/paca)
-#                                API, web, realtime, and agent-runner images
+#                                API, web, realtime, agent-runner and
+#                                doc-worker images
 #   PACA_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix     (default: .env, then
 #                                ghcr.io/paca-ai/paca)
+#   PACA_DOC_WORKER             Switch the local document-reading tier on for   (default: yes)
+#                                installs that don't run it yet (yes/no). It is
+#                                only ever added, never removed: a worker already
+#                                enabled in .env stays enabled whatever this says,
+#                                and a "no" won't turn off a tier the install runs.
+#                                "yes" still needs the image to be reachable.
 #   Both image prefixes follow a fork's branch: with PACA_SOURCE_REF set and
 #   PACA_SOURCE_REPO other than Paca-AI/paca they default to
 #   ghcr.io/<owner>/paca, so the images match the deployment files this run
@@ -229,6 +236,26 @@ set_env_var() {
 # rand_hex [LEN]
 # LEN random lowercase hex characters (default 32). Same helper as install.sh.
 rand_hex() { ( set +o pipefail; LC_ALL=C tr -dc 'a-f0-9' </dev/urandom | head -c "${1:-32}"; ); }
+
+# rand_alnum [LEN]
+# LEN random alphanumeric characters (default 24). Same helper as install.sh;
+# used for tokens whose consumers only require a matching opaque string.
+rand_alnum() { ( set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-24}"; ); }
+
+# image_is_reachable IMAGE
+# True when this host can actually obtain IMAGE: it is already in the local
+# image store (scripts/build-images.sh tags its builds `local-<rev>`, and no
+# registry has those) or a registry answers a manifest request for it. Nothing
+# is downloaded — pulling a multi-gigabyte image to learn whether a service can
+# start is not a cheap probe — and a registry that doesn't answer at all is
+# cut off after a few seconds rather than stalling the upgrade.
+image_is_reachable() {
+    local _image="$1" _timeout=()
+    [[ -n "$_image" ]] || return 1
+    docker image inspect "$_image" >/dev/null 2>&1 && return 0
+    command -v timeout >/dev/null 2>&1 && _timeout=(timeout 25)
+    ${_timeout[@]+"${_timeout[@]}"} docker manifest inspect "$_image" >/dev/null 2>&1
+}
 
 # has_env_var FILE VAR
 has_env_var() {
@@ -511,7 +538,7 @@ fi
 # only on this host: pulling would fail on them, and re-pinning would point
 # .env at a tag no registry has.
 LOCAL_IMAGES="no"
-for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
     case "$(get_env_var .env "$_image_var")" in
         *:local-*) LOCAL_IMAGES="yes" ;;
     esac
@@ -698,7 +725,7 @@ if [[ "${PACA_SOURCE_REPO,,}" != "paca-ai/paca" ]] && [[ -n "$PACA_SOURCE_REF" ]
     fi
 
     _fork_switched=0
-    for _fork_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+    for _fork_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
         case "$(get_env_var .env "$_fork_var")" in
             "${_fork_prefix}"-*)
                 continue
@@ -830,7 +857,7 @@ fi
 # deliberately-pinned install onto floating tags, or vice versa.
 if [[ "$PACA_VERSION" != "latest" ]]; then
     backup_env_once
-    for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE; do
+    for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
         current_image="$(get_env_var .env "$var")"
         case "$current_image" in
             *:local-*)
@@ -1149,6 +1176,109 @@ if [[ "$(get_env_var .env PACA_AGENT_RUNNER)" != "no" ]] && ! has_env_var .env S
         info "SSH access left disabled. Enable later by setting SSH_BASTION_PORT_RANGE_START/_END (and optionally SSH_BASTION_HOST) in .env, then re-running docker compose up -d."
     fi
 fi
+
+# ── Document worker ───────────────────────────────────────────────────────────
+# The local reading tier of document automation: it rasterises PDF pages and runs
+# Tesseract over them, which is what makes a scanned PDF or photo readable at all
+# without a paid cloud OCR call. Upstream publishes no image for it, so the
+# service lives behind the `doc-worker` compose profile and an install written
+# before the tier existed has none of these keys. This runs after the fork switch
+# and the version re-pin above, so the image it probes is the one the pull below
+# is actually going to use.
+#
+# Which tiers a run may *use* is a separate question and is answered in
+# Admin → Settings → Documents; that page cannot start or stop this container.
+heading "Document worker"
+
+_dw_image="$(get_env_var .env PACA_DOC_WORKER_IMAGE)"
+if [[ -z "$_dw_image" ]]; then
+    # Derived from what this .env already pins rather than from the installer's
+    # defaults, so a fork on its own GHCR prefix keeps looking there and a
+    # version-pinned install stays on the same tag as the other images.
+    _dw_prefix="$(get_env_var .env PACA_IMAGE_PREFIX)"
+    [[ -n "$_dw_prefix" ]] || _dw_prefix="$PACA_IMAGE_PREFIX"
+    _dw_api="$(get_env_var .env PACA_API_IMAGE)"
+    _dw_tag="${_dw_api##*:}"
+    if [[ -z "$_dw_tag" || "$_dw_tag" == "$_dw_api" ]]; then
+        _dw_tag="$IMAGE_TAG"
+    fi
+    _dw_image="${_dw_prefix}-doc-worker:${_dw_tag}"
+    unset _dw_prefix _dw_api _dw_tag
+fi
+
+case ",$(get_env_var .env COMPOSE_PROFILES)," in
+    *,doc-worker,*) _dw_now="yes" ;;
+    *) _dw_now="no" ;;
+esac
+
+case "$(printf '%s' "${PACA_DOC_WORKER:-yes}" | tr '[:upper:]' '[:lower:]')" in
+    0 | n | no | false | off) _dw_refused="yes" ;;
+    *) _dw_refused="no" ;;
+esac
+
+_dw_enable="no"
+if [[ "$_dw_refused" == "yes" ]]; then
+    # Dropping the profile is how an upgrade would switch a service off, and
+    # doing that silently because of a variable in the caller's environment is
+    # not this script's business: PACA_DOC_WORKER=no only refuses to *add* it.
+    # Set COMPOSE_PROFILES yourself (or scale it to 0) to turn it off.
+    if [[ "$_dw_now" == "yes" ]]; then
+        info "PACA_DOC_WORKER=no, but the worker is already enabled in .env — leaving it as it is."
+    else
+        info "Document worker left off (PACA_DOC_WORKER=no)."
+    fi
+elif [[ "$_dw_now" == "yes" ]]; then
+    # Already on: no probe. A registry refusing an anonymous manifest request
+    # must not be a reason to switch a working tier off mid-upgrade.
+    _dw_enable="yes"
+    info "Document worker already enabled (${_dw_image})."
+elif image_is_reachable "$_dw_image"; then
+    _dw_enable="yes"
+    info "Found ${_dw_image} — turning the local reading tier on."
+else
+    warn "No image ${_dw_image} on this host or in its registry, so the document worker stays off."
+    warn "Documents that carry their own text still parse; a scanned PDF or photo then needs cloud OCR or a vision model."
+    echo "    To get the tier, give this host an image and re-run:"
+    echo "      docker build -t paca-doc-worker:latest services/doc-worker   (then PACA_DOC_WORKER_IMAGE=paca-doc-worker:latest)"
+    echo "      or publish one with .github/workflows/fork-images.yml and point PACA_DOC_WORKER_IMAGE at it"
+fi
+
+if [[ "$_dw_enable" == "yes" ]]; then
+    # Appended, never overwritten: COMPOSE_PROFILES is shared with the meetings
+    # profile and anything else the operator turned on by hand.
+    _dw_profiles="$(get_env_var .env COMPOSE_PROFILES)"
+    case ",${_dw_profiles}," in
+        *,doc-worker,*) ;;
+        *)
+            if [[ -z "$_dw_profiles" ]]; then
+                _dw_profiles="doc-worker"
+            else
+                _dw_profiles="${_dw_profiles},doc-worker"
+            fi
+            ;;
+    esac
+    _dw_url="$(get_env_var .env DOC_WORKER_URL)"
+    _dw_token="$(get_env_var .env DOC_WORKER_TOKEN)"
+    if [[ "$_dw_profiles" != "$(get_env_var .env COMPOSE_PROFILES)" ]] ||
+        [[ "$_dw_image" != "$(get_env_var .env PACA_DOC_WORKER_IMAGE)" ]] ||
+        [[ -z "$_dw_url" ]] || [[ -z "$_dw_token" ]]; then
+        backup_env_once
+        set_env_var .env PACA_DOC_WORKER_IMAGE "$_dw_image"
+        set_env_var .env COMPOSE_PROFILES "$_dw_profiles"
+        # The container address follows the compose service name, and the token
+        # only has to match on both sides of one internal hop. Existing values
+        # are never replaced: DOC_WORKER_URL may point at a worker this compose
+        # file does not manage, and a new token would desync an existing one.
+        [[ -n "$_dw_url" ]] || set_env_var .env DOC_WORKER_URL "http://doc-worker:8080"
+        [[ -n "$_dw_token" ]] || set_env_var .env DOC_WORKER_TOKEN "$(rand_alnum 32)"
+        info "Document worker written to .env; the pull and restart below start it with the rest of the stack."
+    fi
+    if [[ -z "$_dw_url" ]]; then
+        warn "DOC_WORKER_URL was empty and is now http://doc-worker:8080 — without it the API never asks the running worker anything."
+    fi
+    unset _dw_url _dw_token _dw_profiles
+fi
+unset _dw_image _dw_now _dw_refused _dw_enable
 
 # ── Pull and restart ──────────────────────────────────────────────────────────
 

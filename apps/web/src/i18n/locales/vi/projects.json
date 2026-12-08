@@ -450,6 +450,9 @@
 				}
 			},
 			"overview": {
+				"webAccessSection": "Truy cập web",
+				"webAccessLabel": "Truy cập internet",
+				"webAccessHint": "Cho phép agent này dùng web_search, web_fetch và save_page_to_knowledge. Bật mặc định; tắt chỉ ảnh hưởng agent này.",
 				"knowledgeAnswerHint": "Mỗi lượt đều tìm trong các cơ sở tri thức đã gắn với agent này trước khi gọi mô hình, và câu trả lời dựa trên các đoạn tìm được.",
 				"knowledgeAnswerLabel": "Câu trả lời từ cơ sở tri thức",
 				"nameLabel": "Tên",
@@ -3629,7 +3632,9 @@
 			"startedAt": "Bắt đầu {{time}}",
 			"viewSteps": "Xem các bước",
 			"warning": {
-				"extraction_provider_missing": "Một số trường vẫn trống: mask và mẫu không đọc được, và chưa cấu hình mô hình trích xuất."
+				"extraction_provider_missing": "Một số trường vẫn trống: mask và mẫu không đọc được, và chưa cấu hình mô hình trích xuất.",
+				"recognition_escalated": "Bản quét được đọc nhiều lần: lần đọc đầu tiên thấp hơn ngưỡng chất lượng hoặc độ phủ. Hãy đối chiếu các giá trị với tài liệu.",
+				"tier_unavailable": "Một tầng nhận dạng đã bật nhưng không trả về văn bản; tầng khác đã đọc bản quét này."
 			}
 		},
 		"calls": {

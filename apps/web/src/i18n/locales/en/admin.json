@@ -404,6 +404,66 @@
 		"empty": "No release notes available yet."
 	},
 	"settings": {
+		"webSearch": {
+			"title": "Web Search",
+			"description": "Which search engine the agents' web tools ask, and what they may spend. One provider for the whole workspace.",
+			"loading": "Loading settings…",
+			"loadFailed": "Could not load the web-search settings.",
+			"saved": "Saved.",
+			"save": "Save",
+			"saving": "Saving…",
+			"test": "Test with a search",
+			"testNote": "The test sends one live query to the engine with the values in this form, unsaved changes included.",
+			"testOk": "Answered in {{ms}} ms.",
+			"testFailed": "The engine refused",
+			"accessLabel": "Web access for agents",
+			"accessHint": "On by default for every agent. This switch and the one on an agent are kill switches, not grants.",
+			"accessOffWarning": "Web access is off: web_search, web_fetch and save_page_to_knowledge answer “disabled” for every agent.",
+			"providerTitle": "Search provider",
+			"providerHint": "Where every agent's query is sent. A new provider is a code change, not an option here.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (your instance)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "No key, no bill. HTML results from html.duckduckgo.com.",
+				"searxng": "Point it at your own SearXNG instance; queries never leave your perimeter.",
+				"yandex": "Paid per request, billed in ₽. XML API with the ru, tr and world indexes."
+			},
+			"paidBadge": "Paid",
+			"paidWarning": "{{provider}} bills every search: check the limit below before an agent sends traffic.",
+			"ddgLocale": "Result locale",
+			"ddgLocaleHint": "DuckDuckGo's kl parameter, for example ru-ru. Empty means no locale is sent.",
+			"searxngBaseUrl": "Instance address",
+			"searxngBaseUrlHint": "Full http(s) URL of your SearXNG. A private host needs WEB_SEARCH_ALLOWED_HOSTS.",
+			"testAddress": "Check",
+			"searxngLanguages": "Languages",
+			"searxngLanguagesHint": "Comma-separated language codes passed to the instance, for example ru,en.",
+			"yandexApiKey": "API key",
+			"yandexApiKeyPlaceholder": "Paste the key",
+			"yandexApiKeySetPlaceholder": "Stored — paste a new key to replace it",
+			"yandexApiKeyHint": "The key is encrypted at rest with ENCRYPTION_KEY and never sent back to this page.",
+			"yandexApiKeyStoredHint": "A key is stored. Leave the field empty to keep it.",
+			"yandexClearKey": "Remove the stored key",
+			"yandexIndex": "Index",
+			"yandexIndexes": {
+				"ru": "ru — Russian",
+				"tr": "tr — Turkish",
+				"world": "world — everything else"
+			},
+			"yandexIndexHint": "Which Yandex index the search runs against.",
+			"yandexFolder": "Folder ID",
+			"yandexFolderHint": "Optional x-folder-id header of the Yandex Cloud billing folder.",
+			"budgetTitle": "Limits",
+			"budgetHint": "Per agent: searches and page fetches per minute; pages saved into a knowledge base per day.",
+			"searchPerMinute": "Searches / minute",
+			"fetchPerMinute": "Fetches / minute",
+			"savePerDay": "Saves / day",
+			"fallback": "Fall back to DuckDuckGo",
+			"fallbackHint": "When the chosen engine fails, retry on DuckDuckGo. Results then leave your perimeter.",
+			"fixedLimits": "Fixed by the platform: {{results}} results at most ({{default}} by default), {{fetch}} fetched pages, {{runes}} characters per page, {{cache}} minutes of cache."
+		},
 		"title": "Workspace Settings",
 		"description": "Branding and sign-in options for this workspace.",
 		"images": {
@@ -909,26 +969,82 @@
 				"clearKey": "Remove the stored key"
 			},
 			"recognition": {
-				"title": "Recognition",
-				"hint": "How a scan becomes text. Deployment variables decide it; this table only reports the state.",
-				"colTier": "Tier",
-				"colState": "State",
-				"colHow": "How to switch it on",
-				"configured": "Configured",
-				"notConfigured": "Not configured",
-				"tiers": {
-					"doc_worker": "Document worker",
-					"ocr": "Cloud OCR",
-					"vision": "Vision model",
-					"digital": "Files that carry their own text"
+				"title": "Recognition (how a scan becomes text)",
+				"hint": "Three tiers, tried in this order: the local worker, then the paid OCR, then a vision model. Each one follows the deployment environment, its own credentials, or is switched off. A tier that cannot be reached never quietly moves the document to another provider — the run reports what read it.",
+				"state": {
+					"ready": "Ready",
+					"off": "Switched off",
+					"incomplete": "Needs a value"
 				},
-				"notes": {
-					"doc_worker": "Run the doc-worker compose profile and point the API at it.",
-					"ocr": "Set the OCR endpoint and key from your provider.",
-					"vision": "Set a model that accepts page images.",
-					"digital": "No provider needed."
+				"sources": {
+					"env": "Deployment environment",
+					"own": "Own credentials",
+					"extraction": "Same endpoint as the model",
+					"off": "Do not use this tier"
 				},
-				"digitalNote": "A .docx, .xlsx, .csv or .txt file carries its own text, so it is read even when every tier above is off."
+				"sourceHints": {
+					"env": "Uses the variables named next to the state. Nothing changes until you pick another option.",
+					"own": "Its own URL, key and model, kept sealed in this row.",
+					"extraction": "Borrows the extraction provider's URL and key; only the model name is this tier's.",
+					"off": "The tier leaves the chain, and a run that needed it says so instead of failing quietly."
+				},
+				"secretPlaceholder": "Paste to store",
+				"secretSetPlaceholder": "Saved — leave empty to keep it",
+				"timeout": "Timeout, seconds",
+				"timeoutHint": "0 means the deployment's own value.",
+				"probeOk": "Answered in {{ms}} ms:",
+				"probeFailed": "Did not answer:",
+				"offNote": "When nothing else reads a scan, the run names this tier as switched off here.",
+				"worker": {
+					"title": "Document worker",
+					"hint": "Tesseract inside your own stack, so a scan never leaves the server. The container is started by the deployment, not by this page.",
+					"url": "Worker URL",
+					"urlHint": "For example http://doc-worker:8080 — the address the API reaches on its network.",
+					"secret": "Worker token",
+					"clearSecret": "Remove the stored token",
+					"test": "Test worker"
+				},
+				"ocr": {
+					"title": "Cloud OCR",
+					"hint": "A per-request engine for the scans the worker reads badly. This is the tier that spends money.",
+					"url": "Endpoint",
+					"urlHint": "Left empty, the provider's public endpoint is used.",
+					"folderId": "Folder ID",
+					"folderIdHint": "Some providers require it, and it decides which account is billed.",
+					"model": "Model",
+					"modelHint": "Which engine variant to call. Empty keeps the deployment's value.",
+					"secret": "API key",
+					"clearSecret": "Remove the stored OCR key",
+					"test": "Test OCR"
+				},
+				"vision": {
+					"title": "Vision model",
+					"hint": "The last tier: it reads a page the way a person does. Only images are sent to it, so a PDF page has to be rasterised by the worker first.",
+					"url": "Base URL",
+					"urlHint": "An OpenAI-compatible endpoint, for example https://api.openai.com/v1.",
+					"model": "Model",
+					"modelHint": "Must accept images. Required when the tier points at its own endpoint.",
+					"secret": "API key",
+					"clearSecret": "Remove the stored vision key",
+					"test": "Test vision",
+					"borrowedNote": "The URL and the key are the extraction block's above; only this name is read here."
+				},
+				"digital": {
+					"title": "Files that carry their own text",
+					"hint": "A .docx, .xlsx, .csv or .txt file is read without any tier, even when all three above are switched off."
+				},
+				"escalation": {
+					"title": "Escalation thresholds",
+					"hint": "When a cheap read is bad enough to be worth a better one. Each number also switches its own check off at 0.",
+					"minAvg": "Minimum average confidence",
+					"minAvgHint": "The engine's per-word confidence, averaged over the page. Only Tesseract reports it word by word; a metric a provider does not return is read as unknown, never as bad.",
+					"maxShare": "Maximum unsure words",
+					"maxShareHint": "The share of words read below 0.50. 0.35 allows a third of the page to be shaky.",
+					"minWords": "Minimum words",
+					"minWordsHint": "How few words a page has to yield before the next tier is called.",
+					"budget": "A step escalates at most once: the better read wins and nothing already filled in is rolled back.",
+					"coverageNote": "How full the form ends up is a per-document number, set on the form itself."
+				}
 			},
 			"test": "Test",
 			"testOk": "The model answered in {{ms}} ms.",

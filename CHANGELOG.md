@@ -27,6 +27,99 @@ the released version with its date.
 
 ### Added
 
+- **Agents can read the web, and the platform is the one that does it.** Three tools on the
+  built-in Paca MCP server: `web_search` (titled, citable snippets, optionally with the text of
+  the top one or two hits), `web_fetch` (one page as readable text) and
+  `save_page_to_knowledge` (a page into a knowledge base the agent is bound to). Every call is
+  made by `services/api` — `POST /agents/me/web/search`, `/agents/me/web/fetch` and
+  `/agents/me/rag/sources`, authorized by the agent's own key like the memory, rag and SQL tools
+  — so the address guard (`internal/platform/netguard`, reusing `internal/webfetch`), the
+  15-minute result cache and the per-agent budgets apply to a chat loop with no sandbox, a Goose
+  container and a provider CLI alike, instead of being a suggestion an agent can rewrite as
+  `curl`. One provider for the whole deployment, chosen by a superadmin in the settings section
+  that now sits under the LLM catalog: DuckDuckGo (no key, the default), SearXNG (your instance,
+  whose private address needs `WEB_SEARCH_ALLOWED_HOSTS`), or the paid Yandex Search API (key
+  sealed in `web_search_settings.api_key_ciphertext`). Access is on for every agent — the new
+  `agents.web_enabled` and the row's `enabled` are both kill switches, not grants — and a refusal
+  still answers with a status, because a model told "no results" stops looking while a model told
+  "not configured" tells the human to configure it: `empty`, `blocked`, `not_configured`,
+  `disabled`, `limited`, `failed` stay six different sentences. Cross-provider fallback is
+  opt-in, since it changes where the deployment's queries are sent. Bing is not on the list: its
+  search API closed on 11.08.2025. See
+  [docs/ai-agent/web-tools.md](docs/ai-agent/web-tools.md) and
+  [docs/api/web-tools.md](docs/api/web-tools.md).
+- **The document worker is a real service of the stack now, and the installer turns it
+  on by itself.** `services/doc-worker` always had a Dockerfile and never had a way to
+  run: the compose service hid behind a `doc-worker` profile that nothing enabled, the
+  image name pointed at a tag no registry published, and `DOC_WORKER_URL` was empty in
+  a generated `.env`, so a scanned PDF could not be read on a default install and only a
+  file carrying its own text survived the first tier. `.github/workflows/fork-images.yml`
+  builds it as the sixth fork image, `deploy/docker-compose.prod.yml` takes its ref from
+  `${PACA_DOC_WORKER_IMAGE}`, and `install.sh`/`upgrade.sh` resolve that ref, ask the
+  deploy host whether it can obtain it (local image store first, then an anonymous
+  manifest request) and, when the answer is yes, write `COMPOSE_PROFILES=doc-worker`,
+  `DOC_WORKER_URL=http://doc-worker:8080` and a generated `DOC_WORKER_TOKEN` into `.env`.
+  The profile stays, because an installation whose registry has never heard of the image
+  must still come up: with nothing to pull, the installer says so in one line and changes
+  nothing else. An upgrade never removes a profile it did not add and never re-probes a
+  worker that is already running — a registry refusing an anonymous request is not a
+  reason to switch a working tier off. `PACA_DOC_WORKER=no` skips even the check, and
+  `scripts/build-images.sh doc-worker` covers a checkout with no registry at all. The
+  container idles at tens of megabytes and under one percent CPU, which is why it runs
+  rather than starting per document; the admin panel decides which tiers a run may use,
+  but starting and stopping containers is not a web UI's job. See
+  [docs/deployment/README.md](docs/deployment/README.md).
+- **Reading a scan is configured where the rest of the document blocks are.** The three
+  recognition tiers were deployment variables or nothing: `DOC_WORKER_URL` named a
+  container, `DOCAUTO_OCR_*` an OCR key, `DOCAUTO_VISION_MODEL` a model, and moving one
+  meant editing `.env` and restarting the API. Admin → Settings → Documents now holds
+  each tier as its own block with a source — `env` (the variables, still the default, so
+  an installation that never opens the tab reads scans exactly as it did before this
+  migration), `own` (a URL, a key and a model typed here) or `off` (this tier is not part
+  of the chain) — vision additionally offering `extraction`, which borrows the extraction
+  provider's endpoint and key and differs only in the model. Migration
+  `000126_docauto_recognition_providers.sql` adds the columns to the same single row;
+  a key is sealed with the encryptor the agent keys use, written on save and returned by
+  nothing (`*_api_key_set` only, and an empty string clears it). Resolution runs per tier
+  as stored row → environment → absent, with no failover between tiers or between
+  providers: a scan read by an engine nobody selected is both a surprise bill and a copy
+  of the document in a place nobody pointed it. **Test** is the part a screenshot cannot
+  prove: the worker is asked `GET /health`, while the two paid tiers are sent a picture
+  this server draws itself (`image/draw`, the words `PROBE 1234`) and are asked to read
+  those words back, so no user's document leaves the instance because someone pressed a
+  button — and the panel says what the provider actually saw, not just that it answered.
+  A tier switched `off` is not dialed and is named in the failure sentence when nothing
+  else reads the file; a tier that is on but cannot be called is skipped with a
+  `tier_unavailable` warning on the step, because one dead endpoint should not stop a
+  scan another engine can read. `GET`/`PUT …/docauto-providers` and the new
+  `POST …/docauto-providers/recognition-test` stay under `settings.llm:write`. The
+  chat-attachment extractor keeps its environment clients: it reads an upload inside the
+  request, with no form in front of it to escalate against. See
+  [docs/architecture/document-automation.md](docs/architecture/document-automation.md).
+- **A scan that reads badly is read again, once.** The chain stopped at the first tier
+  that returned any text, which is the wrong question: a reading at forty percent
+  confidence is a suggestion, not an answer, and the empty fields were the only place a
+  person found out. Two gates decide now. Before the extraction model is called, the
+  reading is measured against three numbers stored beside the tiers —
+  `min_avg_confidence` (`0.60`), `max_low_confidence_share` (`0.35`) and `min_word_count`
+  (`8`) — each of which is also the switch for its own check, so a `0` turns that check
+  off and an installation that never opened the panel stops where it always stopped. A
+  tier that reports no per-word confidence (Yandex OCR answers `-1`, a vision model
+  returns prose without boxes) measures as unknown rather than bad, because escalating
+  every one of its answers would buy a second opinion that cannot be compared with the
+  first. After the extraction, the form gets its say: fill below that version's
+  `coverage_threshold` — a column that has been stored since the beginning and read by
+  nothing — and the step re-reads with the next tier and keeps whichever answer filled
+  more single fields, discarding the loser together with its text, so a reviewer never
+  sees values that are not in the source text printed beside them. **One repeat per
+  step, across both gates**: a scan already pushed one tier further by the quality gate
+  is not sent to a third engine for coming up short, and neither a rules-only strategy
+  nor a run with no extraction model enters the coverage branch, because an empty field
+  there is the strategy answering rather than the paper being unreadable. Nothing is
+  rolled back and no document is failed for being read twice: the step keeps the better
+  answer and carries a `recognition_escalated` warning naming the tiers and the counts,
+  which the run history renders beside the warning lines that already worked. See
+  [Document automation → Reading the same scan twice](docs/architecture/document-automation.md#reading-the-same-scan-twice).
 - **The document blocks' extraction model is a setting, and a missing one degrades
   instead of failing.** Admin → Settings → Documents (`settings.llm:write`, the LLM
   catalog's tier, since this endpoint spends the company's money) stores which model
@@ -41,8 +134,7 @@ the released version with its date.
   than a run that says it has no model. **Test** asks the endpoint for one short
   completion and reports the answer and the latency; the same GET lists the
   recognition tiers (document worker, classic OCR, vision, files carrying their own
-  text) as configured or not with the variable that switches each on — that layer
-  stays deployment-only for now, and the tab says so. What changed inside a
+  text) as configured or not. What changed inside a
   workflow: a parse block with text but no model now completes, filling every field
   a mask or pattern reaches and leaving the rest empty with confidence `-1`, carrying
   `extraction_provider_missing` in the step's `output_snapshot.warnings` — not in the

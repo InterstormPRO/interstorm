@@ -201,6 +201,19 @@ func NewSafeHTTPTransport() *http.Transport {
 	return base
 }
 
+// NewSafeHTTPTransportWithPrivateHosts is NewSafeHTTPTransport with the
+// PrivateHosts exception bound to the dialer, for callers that need to set
+// Proxy, Timeout or CheckRedirect on the transport themselves and so cannot take
+// a ready-made client. A nil or empty hosts behaves exactly like
+// NewSafeHTTPTransport. The per-request rule still applies: the exception is
+// granted only to a dial whose context names the host through
+// WithAllowedPrivateHosts.
+func NewSafeHTTPTransportWithPrivateHosts(hosts *PrivateHosts) *http.Transport {
+	transport := NewSafeHTTPTransport()
+	transport.DialContext = newGuardedDialer(hosts).dialContext
+	return transport
+}
+
 // NewSafeHTTPClient is a convenience constructor for the common case of just
 // wanting a ready-to-use SSRF-safe client with a fixed timeout.
 func NewSafeHTTPClient(timeout time.Duration) *http.Client {
@@ -209,17 +222,16 @@ func NewSafeHTTPClient(timeout time.Duration) *http.Client {
 
 // NewSafeHTTPClientWithPrivateHosts is NewSafeHTTPClient with the exception
 // described on PrivateHosts. The dial stays pinned to the IP it just checked.
-// A nil or empty hosts behaves exactly like NewSafeHTTPClient. Only the
-// paca.fetch client should use this: the exception is an operator opt-in for
-// plugin traffic, not a general relaxation of the guard.
+// A nil or empty hosts behaves exactly like NewSafeHTTPClient. Only an
+// operator-facing client should use this: the exception is an opt-in for a
+// specific deployment's traffic (the paca.fetch plugin client, the agents' web
+// tools), not a general relaxation of the guard.
 //
 // The exception further requires the request's context to name the host via
 // WithAllowedPrivateHosts. One client serves every plugin, so this is how a
 // dial learns which plugin it is for; a request without it gets no exception.
 func NewSafeHTTPClientWithPrivateHosts(timeout time.Duration, hosts *PrivateHosts) *http.Client {
-	transport := NewSafeHTTPTransport()
-	transport.DialContext = newGuardedDialer(hosts).dialContext
-	return &http.Client{Timeout: timeout, Transport: transport}
+	return &http.Client{Timeout: timeout, Transport: NewSafeHTTPTransportWithPrivateHosts(hosts)}
 }
 
 type allowedPrivateHostsKey struct{}

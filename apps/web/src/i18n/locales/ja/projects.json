@@ -450,6 +450,9 @@
 				}
 			},
 			"overview": {
+				"webAccessSection": "Web アクセス",
+				"webAccessLabel": "インターネットアクセス",
+				"webAccessHint": "このエージェントに web_search、web_fetch、save_page_to_knowledge を使わせます。既定はオン、オフにするとこのエージェントだけに影響します。",
 				"knowledgeAnswerHint": "毎ターン、モデルを呼び出す前にこのエージェントに紐づけたナレッジベースを検索し、見つかった抜粋を根拠に回答します。",
 				"knowledgeAnswerLabel": "ナレッジベースに基づく回答",
 				"nameLabel": "名前",
@@ -3629,7 +3632,9 @@
 			"startedAt": "{{time}}に開始",
 			"viewSteps": "ステップを表示",
 			"warning": {
-				"extraction_provider_missing": "一部のフィールドが空のままです：マスクとパターンでは届かず、抽出モデルも設定されていません。"
+				"extraction_provider_missing": "一部のフィールドが空のままです：マスクとパターンでは届かず、抽出モデルも設定されていません。",
+				"recognition_escalated": "このスキャンは複数回読み取られました。最初の読み取りが品質またはカバレッジの閾値を下回っていたため、値は書類と照らし合わせて確認してください。",
+				"tier_unavailable": "認識ティアが有効でしたがテキストを返さなかったため、別のティアがこのスキャンを読み取りました。"
 			}
 		},
 		"calls": {

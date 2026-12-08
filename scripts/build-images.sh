@@ -2,10 +2,11 @@
 # Paca – build the application images from a local checkout
 #
 # The production compose file never builds anything: it pulls PACA_API_IMAGE,
-# PACA_WEB_IMAGE, PACA_REALTIME_IMAGE, PACA_AGENT_RUNNER_IMAGE and
-# AGENT_SERVER_IMAGE from a registry. An install created from a fork therefore
-# runs the upstream images unless the fork's own images are built and pinned —
-# this script does both, from a checkout of that fork.
+# PACA_WEB_IMAGE, PACA_REALTIME_IMAGE, PACA_AGENT_RUNNER_IMAGE,
+# PACA_DOC_WORKER_IMAGE and AGENT_SERVER_IMAGE from a registry. An install
+# created from a fork therefore runs the upstream images unless the fork's own
+# images are built and pinned — this script does both, from a checkout of that
+# fork.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   scripts/build-images.sh                          # api web realtime agent-runner
@@ -31,6 +32,10 @@
 #   agent-runner  services/agent-runner/Dockerfile   → PACA_AGENT_RUNNER_IMAGE
 #   agent-server  services/agent-server/Dockerfile   → AGENT_SERVER_IMAGE
 #                 (pulled lazily by agent-runner; not built by default)
+#   doc-worker    services/doc-worker/Dockerfile     → PACA_DOC_WORKER_IMAGE
+#                 (behind the `doc-worker` compose profile, so install.sh and
+#                 upgrade.sh only turn the tier on once the image exists; not
+#                 built by default — pass `doc-worker` explicitly)
 #
 # After pinning, restart the stack (install.sh records --pull always, so a
 # locally built install is restarted without it):
@@ -53,7 +58,7 @@ ENV_DIR=""
 NO_CACHE=()
 SERVICES=()
 
-usage() { sed -n '2,38p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,42p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (( $# )); do
     case "$1" in
@@ -74,6 +79,7 @@ dockerfile_for() {
         realtime)     echo "services/realtime/Dockerfile" ;;
         agent-runner) echo "services/agent-runner/Dockerfile" ;;
         agent-server) echo "services/agent-server/Dockerfile" ;;
+        doc-worker)   echo "services/doc-worker/Dockerfile" ;;
         *)            echo "" ;;
     esac
 }
@@ -95,6 +101,7 @@ env_var_for() {
         realtime)     echo "PACA_REALTIME_IMAGE" ;;
         agent-runner) echo "PACA_AGENT_RUNNER_IMAGE" ;;
         agent-server) echo "AGENT_SERVER_IMAGE" ;;
+        doc-worker)   echo "PACA_DOC_WORKER_IMAGE" ;;
     esac
 }
 
@@ -122,7 +129,7 @@ BUILT=()
 for _service in "${SERVICES[@]}"; do
     _dockerfile="$(dockerfile_for "$_service")"
     [[ -n "$_dockerfile" ]] \
-        || die "Unknown image '${_service}'. Known: api, web, realtime, agent-runner, agent-server."
+        || die "Unknown image '${_service}'. Known: api, web, realtime, agent-runner, agent-server, doc-worker."
     [[ -f "$ROOT/$_dockerfile" ]] \
         || die "Missing ${_dockerfile} — run this script from inside a Paca checkout."
 
@@ -170,6 +177,15 @@ info "Pinned the images in ${ENV_DIR}/.env (previous file backed up)."
 PROFILE=""
 if grep -q '^MEETINGS_ENABLED=true' "$ENV_DIR/.env"; then
     PROFILE=" --profile meetings"
+fi
+# A worker image built here is new to this host, so install.sh could not have
+# found it when it wrote .env and left the profile off. Without the flag the
+# restart below recreates everything except the worker, quietly keeping the tier
+# off; the profile in .env is what makes it stick past this command.
+if printf '%s\n' "${BUILT[@]}" | grep -q '^PACA_DOC_WORKER_IMAGE=' &&
+    ! grep -E '^COMPOSE_PROFILES=.*doc-worker' "$ENV_DIR/.env" >/dev/null; then
+    PROFILE="${PROFILE} --profile doc-worker"
+    warn "Add COMPOSE_PROFILES=doc-worker to ${ENV_DIR}/.env so later restarts keep the document worker running."
 fi
 
 echo ""

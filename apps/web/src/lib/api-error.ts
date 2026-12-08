@@ -424,6 +424,19 @@ export const ApiErrorCode = {
 	ImageGenPromptInvalid: "IMAGE_GENERATION_PROMPT_INVALID",
 	ImageGenFailed: "IMAGE_GENERATION_FAILED",
 
+	// Agents' web tools (web_search / web_fetch / save_page_to_knowledge) and the
+	// admin settings row that configures them. NotConfigured means an
+	// administrator has to choose a provider or type a key; Disabled means the
+	// deployment or this agent is switched off; Blocked means the engine refused
+	// us, so retrying now will not help. A search that found nothing is NOT an
+	// error — it answers 200 with `status: "empty"` (see web-search-api.ts).
+	WebSearchNotConfigured: "WEB_SEARCH_NOT_CONFIGURED",
+	WebSearchDisabled: "WEB_SEARCH_DISABLED",
+	WebSearchBlocked: "WEB_SEARCH_BLOCKED",
+	WebSearchInvalidSettings: "WEB_SEARCH_INVALID_SETTINGS",
+	WebSearchRateLimited: "WEB_SEARCH_RATE_LIMITED",
+	WebSearchFailed: "WEB_SEARCH_FAILED",
+
 	// Generic / request errors.
 	BadRequest: "BAD_REQUEST",
 	InternalError: "INTERNAL_ERROR",

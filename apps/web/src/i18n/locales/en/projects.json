@@ -450,6 +450,9 @@
 				}
 			},
 			"overview": {
+				"webAccessSection": "Web access",
+				"webAccessLabel": "Internet access",
+				"webAccessHint": "Lets this agent use web_search, web_fetch and save_page_to_knowledge. On by default; switching it off affects this agent only.",
 				"knowledgeAnswerHint": "Every turn searches the knowledge bases bound to this agent before the model is called, and the reply builds on the passages it found.",
 				"knowledgeAnswerLabel": "Knowledge base answers",
 				"nameLabel": "Name",
@@ -3632,7 +3635,9 @@
 			"startedAt": "Started {{time}}",
 			"viewSteps": "View steps",
 			"warning": {
-				"extraction_provider_missing": "Some fields were left empty: masks and patterns could not reach them, and no extraction model is configured."
+				"extraction_provider_missing": "Some fields were left empty: masks and patterns could not reach them, and no extraction model is configured.",
+				"recognition_escalated": "This scan was read more than once: the first reading fell below the quality or the coverage threshold. Compare the values with the document.",
+				"tier_unavailable": "A recognition tier was switched on but gave no text, so another tier read this scan."
 			}
 		},
 		"calls": {

@@ -89,7 +89,11 @@ type AgentResponse struct {
 	VisionEnabled bool `json:"vision_enabled"`
 	// RagMode is the chat agent's knowledge-base mode ("off" or "auto") —
 	// see agentdom.Agent.RagMode.
-	RagMode    string                   `json:"rag_mode"`
+	RagMode string `json:"rag_mode"`
+	// WebEnabled is the agent's own internet switch — false makes the web tools
+	// answer status "disabled" for it. On for every agent type, unlike the
+	// chat-only switches above. See agentdom.Agent.WebEnabled.
+	WebEnabled bool                     `json:"web_enabled"`
 	CreatedBy  *uuid.UUID               `json:"created_by,omitempty"`
 	CreatedAt  time.Time                `json:"created_at"`
 	UpdatedAt  time.Time                `json:"updated_at"`
@@ -202,6 +206,10 @@ type UpdateAgentRequest struct {
 	// turn — chat agents only; setting it on any other type is rejected
 	// (AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE).
 	RagMode *string `json:"rag_mode"`
+	// WebEnabled toggles the agent's access to the web tools. Unlike the three
+	// fields above it is accepted on every agent type — the API authorizes each
+	// web call against the calling agent's own row.
+	WebEnabled *bool `json:"web_enabled"`
 }
 
 // CreateGlobalAgentRequest is the body for POST /admin/agents. Mirrors
@@ -303,6 +311,7 @@ func AgentFromEntity(a *agentdom.Agent) AgentResponse {
 		SelfVerifyEnabled:    a.SelfVerifyEnabled,
 		VisionEnabled:        a.VisionEnabled,
 		RagMode:              a.RagMode,
+		WebEnabled:           a.WebEnabled,
 		CreatedBy:            a.CreatedBy,
 		CreatedAt:            a.CreatedAt,
 		UpdatedAt:            a.UpdatedAt,

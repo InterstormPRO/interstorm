@@ -40,6 +40,53 @@ The production compose file is intentionally self-hostable:
 
 That makes it a better open-source baseline: users can run the full platform immediately, while operators with managed infrastructure can still swap the bundled services for externally hosted equivalents by changing the connection settings.
 
+## Document worker (the local reading tier)
+
+`services/doc-worker` is the cheap first pass over a scan: it rasterises PDF pages,
+deskews and contrasts the image and runs a local Tesseract over it, so a scanned PDF
+or a photo of a form can be read without any paid OCR call. It idles at tens of
+megabytes and under one percent CPU, which is why it is left running rather than
+started per document.
+
+The service sits behind the `doc-worker` compose **profile**, and that is not going
+away: upstream publishes no `paca-doc-worker` image ([`cd.yml`](../.github/workflows/cd.yml)
+builds api, web, realtime, agent-runner and agent-server-goose), so starting the
+service unconditionally would break `docker compose pull` on every installation whose
+registry has never heard of it. What was missing was anything *turning it on*, which
+is what the installer does now:
+
+- **`scripts/install.sh`** resolves the image as `${PACA_DOC_WORKER_IMAGE:-${PACA_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}`,
+  checks that the deploy host can actually obtain it (`docker image inspect`, then an
+  anonymous `docker manifest inspect`), and only then writes `COMPOSE_PROFILES=doc-worker`,
+  `DOC_WORKER_URL=http://doc-worker:8080` and a generated `DOC_WORKER_TOKEN` into `.env`.
+  With no image to be found it says so and leaves the tier off; nothing else changes.
+  `PACA_DOC_WORKER=no` skips even the check.
+- **`scripts/upgrade.sh`** does the same for an install whose `.env` predates the tier,
+  deriving the image from the prefix and tag that file already pins. It never removes
+  a profile it did not add, and it never re-probes one that is already on — a registry
+  refusing an anonymous manifest request is not a reason to switch off a working tier.
+- **`scripts/build-images.sh doc-worker --env-file <install dir>`** builds it on the host
+  instead, for a checkout that has no registry at all.
+- A fork publishes it as its sixth image with
+  [`.github/workflows/fork-images.yml`](../.github/workflows/fork-images.yml); after the
+  first green run the package needs making public once (Profile → Packages →
+  `paca-doc-worker` → Settings → Change visibility), the same as the other five.
+
+To stop the container without editing anything, scale it away:
+
+```bash
+docker compose --env-file .env up -d --scale doc-worker=0
+```
+
+To turn it off permanently, drop `doc-worker` from `COMPOSE_PROFILES` in `.env` and
+re-run `up -d`. `DOC_WORKER_URL` left empty has the same effect from the API's side:
+the tier is skipped and reading starts at the paid engine.
+
+**The admin panel does not start or stop this container.** Admin → Settings →
+Documents decides which reading tiers a run is *allowed* to use and shows whether the
+worker answers; the container's life cycle belongs to compose. See
+[Document automation → The cheap first pass](../architecture/document-automation.md#the-cheap-first-pass-servicesdoc-worker).
+
 ## Upgrading to IAM authorization (migrations 000064-000068)
 
 The release that introduced IAM-style roles ships five migrations that apply automatically the first time the new API starts: `000064_iam_roles.sql` (converts every role and membership, then self-checks before committing), `000065_plugin_manifest_actions.sql` (rewrites installed plugin manifests), `000066_relax_legacy_role_columns.sql` and `000067_project_role_resources.sql` (rewrites project-owned role policies to name only their own project) and `000068_add_roles_assign.sql` (adds `roles:assign` next to `project.members:write` so roles that could change a member's roles still can). They are up-only: **there is no down migration and no application downgrade**, so take and verify a database dump first (the bundled `db-backup` container's last dump may be hours old; see [Database backups](../../deploy/README.md#database-backups)). If the 000064 self-check finds any difference between the old and new access rules it aborts and rolls back, and the API does not start. Restricted agents and environments are **not** migrated and become open until an administrator recreates the restriction with a `Deny` role.

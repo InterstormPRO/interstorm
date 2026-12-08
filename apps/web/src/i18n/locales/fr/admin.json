@@ -404,6 +404,66 @@
 		}
 	},
 	"settings": {
+		"webSearch": {
+			"title": "Recherche web",
+			"description": "Quel moteur interrogent les outils web des agents et ce qu'ils peuvent dépenser. Un fournisseur pour tout l'environnement.",
+			"loading": "Chargement des réglages…",
+			"loadFailed": "Impossible de charger les réglages de recherche.",
+			"saved": "Enregistré.",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"test": "Tester par une recherche",
+			"testNote": "Le test envoie une requête réelle au moteur avec les valeurs du formulaire, modifications non enregistrées comprises.",
+			"testOk": "Réponse en {{ms}} ms.",
+			"testFailed": "Le moteur a refusé",
+			"accessLabel": "Accès web des agents",
+			"accessHint": "Activé par défaut pour tous les agents. Cet interrupteur et celui de l'agent sont des coupures, pas des autorisations.",
+			"accessOffWarning": "Accès coupé : web_search, web_fetch et save_page_to_knowledge répondent « désactivé » à tous les agents.",
+			"providerTitle": "Fournisseur de recherche",
+			"providerHint": "Destinataire de la requête de chaque agent. Ajouter un fournisseur demande une modification du code.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (votre instance)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "Sans clé ni facture. Résultats HTML de html.duckduckgo.com.",
+				"searxng": "Pointe vers votre instance SearXNG ; les requêtes ne quittent pas votre périmètre.",
+				"yandex": "Payant à la requête, en ₽. API XML avec les indices ru, tr et world."
+			},
+			"paidBadge": "Payant",
+			"paidWarning": "{{provider}} facture chaque recherche : vérifiez la limite ci-dessous avant qu'un agent envoie du trafic.",
+			"ddgLocale": "Langue des résultats",
+			"ddgLocaleHint": "Paramètre kl de DuckDuckGo, par exemple ru-ru. Vide : aucune langue envoyée.",
+			"searxngBaseUrl": "Adresse de l'instance",
+			"searxngBaseUrlHint": "URL http(s) complète de votre SearXNG. Un hôte privé exige WEB_SEARCH_ALLOWED_HOSTS.",
+			"testAddress": "Vérifier",
+			"searxngLanguages": "Langues",
+			"searxngLanguagesHint": "Codes de langue séparés par des virgules transmis à l'instance, par exemple ru,en.",
+			"yandexApiKey": "Clé d'API",
+			"yandexApiKeyPlaceholder": "Collez la clé",
+			"yandexApiKeySetPlaceholder": "Enregistrée — collez-en une nouvelle pour la remplacer",
+			"yandexApiKeyHint": "La clé est chiffrée via ENCRYPTION_KEY et ne revient jamais sur cette page.",
+			"yandexApiKeyStoredHint": "Une clé est enregistrée. Laissez le champ vide pour la garder.",
+			"yandexClearKey": "Supprimer la clé enregistrée",
+			"yandexIndex": "Index",
+			"yandexIndexes": {
+				"ru": "ru — russe",
+				"tr": "tr — turc",
+				"world": "world — les autres"
+			},
+			"yandexIndexHint": "Sur quel index Yandex porte la recherche.",
+			"yandexFolder": "ID du dossier",
+			"yandexFolderHint": "En-tête x-folder-id facultatif du dossier de facturation Yandex Cloud.",
+			"budgetTitle": "Limites",
+			"budgetHint": "Par agent : recherches et téléchargements par minute ; enregistrements en base de connaissances par jour.",
+			"searchPerMinute": "Recherches / min",
+			"fetchPerMinute": "Téléchargements / min",
+			"savePerDay": "Enregistrements / jour",
+			"fallback": "Repli sur DuckDuckGo",
+			"fallbackHint": "Si le moteur choisi échoue, réessayer via DuckDuckGo. Les requêtes quittent alors le périmètre.",
+			"fixedLimits": "Fixés par la plateforme : {{results}} résultats maximum ({{default}} par défaut), {{fetch}} pages téléchargées, {{runes}} caractères par page, {{cache}} min de cache."
+		},
 		"title": "Paramètres de l'espace de travail",
 		"description": "Options d'image de marque et de connexion de cet espace de travail.",
 		"images": {
@@ -576,26 +636,82 @@
 				"clearKey": "Retirer la clé enregistrée"
 			},
 			"recognition": {
-				"title": "Reconnaissance",
-				"hint": "Comment un scan devient du texte. Ce sont les variables d'environnement qui décident ; ce tableau n'affiche que l'état.",
-				"colTier": "Palier",
-				"colState": "État",
-				"colHow": "Comment l'activer",
-				"configured": "Configuré",
-				"notConfigured": "Non configuré",
-				"tiers": {
-					"doc_worker": "Doc-worker (Tesseract)",
-					"ocr": "OCR cloud",
-					"vision": "Modèle de vision",
-					"digital": "Fichiers avec leur propre texte"
+				"title": "Reconnaissance (comment une analyse devient du texte)",
+				"hint": "Trois niveaux, dans cet ordre : le worker local, puis l'OCR payant, puis un modèle de vision. Chacun suit l'environnement du déploiement, ses propres identifiants, ou est désactivé. Un niveau injoignable ne déplace jamais le document vers un autre provider en silence : l'exécution dit qui l'a lu.",
+				"state": {
+					"ready": "Prêt",
+					"off": "Désactivé",
+					"incomplete": "Valeur manquante"
 				},
-				"notes": {
-					"doc_worker": "Lancez le profil compose doc-worker et pointez l'API vers lui.",
-					"ocr": "Renseignez l'endpoint OCR et la clé de votre fournisseur.",
-					"vision": "Renseignez un modèle capable de lire des images de pages.",
-					"digital": "Aucun fournisseur nécessaire."
+				"sources": {
+					"env": "Environnement du déploiement",
+					"own": "Identifiants propres",
+					"extraction": "Le même endpoint que le modèle",
+					"off": "Ne pas utiliser ce niveau"
 				},
-				"digitalNote": "Un fichier .docx, .xlsx, .csv ou .txt porte son propre texte : il est lu même si tous les paliers ci-dessus sont éteints."
+				"sourceHints": {
+					"env": "Utilise les variables indiquées près de l'état. Rien ne change tant que vous ne choisissez pas autre chose.",
+					"own": "Sa propre URL, sa clé et son modèle, scellés dans cette ligne.",
+					"extraction": "Emprunte l'URL et la clé du provider d'extraction ; seul le nom du modèle lui appartient.",
+					"off": "Le niveau quitte la chaîne, et une exécution qui en avait besoin le dira au lieu d'échouer en silence."
+				},
+				"secretPlaceholder": "Collez pour enregistrer",
+				"secretSetPlaceholder": "Enregistré — laissez vide pour le conserver",
+				"timeout": "Délai d'attente, secondes",
+				"timeoutHint": "0 reprend la valeur du déploiement.",
+				"probeOk": "A répondu en {{ms}} ms :",
+				"probeFailed": "N'a pas répondu :",
+				"offNote": "Quand rien d'autre ne lit une analyse, l'exécution nomme ce niveau comme désactivé ici.",
+				"worker": {
+					"title": "Worker documents",
+					"hint": "Tesseract dans votre propre pile : une analyse ne quitte jamais le serveur. Le conteneur est lancé par le déploiement, pas par cette page.",
+					"url": "URL du worker",
+					"urlHint": "Par exemple http://doc-worker:8080 — l'adresse joignable par l'API sur son réseau.",
+					"secret": "Jeton du worker",
+					"clearSecret": "Retirer le jeton enregistré",
+					"test": "Tester le worker"
+				},
+				"ocr": {
+					"title": "OCR cloud",
+					"hint": "Un moteur facturé à la requête pour les analyses mal lues par le worker. C'est le niveau qui dépense de l'argent.",
+					"url": "Endpoint",
+					"urlHint": "Laissé vide, l'endpoint public du provider est utilisé.",
+					"folderId": "ID du dossier",
+					"folderIdHint": "Certains providers l'exigent ; il décide quel compte est facturé.",
+					"model": "Modèle",
+					"modelHint": "Quelle variante du moteur appeler. Vide conserve la valeur du déploiement.",
+					"secret": "Clé d'API",
+					"clearSecret": "Retirer la clé OCR enregistrée",
+					"test": "Tester l'OCR"
+				},
+				"vision": {
+					"title": "Modèle de vision",
+					"hint": "Le dernier niveau : il lit une page comme le ferait une personne. On ne lui envoie que des images, donc une page PDF doit d'être rastérisée par le worker.",
+					"url": "URL de base",
+					"urlHint": "Un endpoint compatible OpenAI, par exemple https://api.openai.com/v1.",
+					"model": "Modèle",
+					"modelHint": "Doit accepter les images. Obligatoire quand le niveau vise son propre endpoint.",
+					"secret": "Clé d'API",
+					"clearSecret": "Retirer la clé vision enregistrée",
+					"test": "Tester la vision",
+					"borrowedNote": "L'URL et la clé viennent du bloc d'extraction ci-dessus ; seul ce nom est lu ici."
+				},
+				"digital": {
+					"title": "Fichiers portant leur propre texte",
+					"hint": "Un .docx, .xlsx, .csv ou .txt se lit sans aucun niveau, même si les trois ci-dessus sont désactivés."
+				},
+				"escalation": {
+					"title": "Seuils d'escalade",
+					"hint": "Quand une lecture bon marché est assez mauvaise pour en tenter une meilleure. Chaque nombre désactive aussi son propre contrôle à 0.",
+					"minAvg": "Confiance moyenne minimale",
+					"minAvgHint": "La confiance par mot du moteur, moyennée sur la page. Seul Tesseract la donne mot à mot ; une métrique qu'un provider ne renvoie pas se lit comme inconnue, jamais comme mauvaise.",
+					"maxShare": "Mots incertains maximaux",
+					"maxShareHint": "La part des mots lus sous 0,50. 0,35 laisse un tiers de la page être fragile.",
+					"minWords": "Mots minimaux",
+					"minWordsHint": "Combien de mots une page doit donner avant d'appeler le niveau suivant.",
+					"budget": "Une étape escalade au plus une fois : la meilleure lecture gagne, rien de déjà rempli n'est annulé.",
+					"coverageNote": "À quel point le formulaire doit être rempli est un nombre par document, réglé sur le formulaire lui-même."
+				}
 			},
 			"test": "Tester",
 			"testOk": "Le modèle a répondu en {{ms}} ms.",

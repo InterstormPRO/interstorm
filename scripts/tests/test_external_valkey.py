@@ -21,7 +21,12 @@ set -euo pipefail
 printf '%s\n' "$*" >> "$DOCKER_CALLS"
 case "$1" in
   info|pull|rmi) exit 0 ;;
-  image) exit 1 ;;
+  # `docker image inspect` / `docker manifest inspect` are how install.sh and
+  # upgrade.sh decide whether the document worker's image exists here.
+  image|manifest)
+    if [[ "${DOCKER_IMAGE_EXISTS:-0}" == "1" ]]; then exit 0; fi
+    exit 1
+    ;;
   compose)
     shift
     [[ "${1:-}" != "--env-file" ]] || shift 2
@@ -52,7 +57,10 @@ SOURCE_DOCKER_STUB = r"""#!/usr/bin/env bash
 set -euo pipefail
 case "$1" in
   info|pull|rmi) exit 0 ;;
-  image) exit 1 ;;
+  image|manifest)
+    if [[ "${DOCKER_IMAGE_EXISTS:-0}" == "1" ]]; then exit 0; fi
+    exit 1
+    ;;
   compose)
     shift
     [[ "${1:-}" != "--env-file" ]] || shift 2
@@ -474,6 +482,14 @@ class DownloadSourceTests(unittest.TestCase):
             self.env_value("AGENT_SERVER_IMAGE"),
             "ghcr.io/chupaups/paca-agent-server-goose:latest",
         )
+        # The sixth image follows the same prefix, and stays unpulled: the stub
+        # reports no image here, so the profile must not be switched on.
+        self.assertEqual(
+            self.env_value("PACA_DOC_WORKER_IMAGE"),
+            "ghcr.io/chupaups/paca-doc-worker:latest",
+        )
+        self.assertEqual(self.env_value("COMPOSE_PROFILES"), "")
+        self.assertEqual(self.env_value("DOC_WORKER_URL"), "")
         self.assertEqual(self.env_value("PACA_SOURCE_REPO"), "ChupaUps/paca")
         self.assertEqual(self.env_value("PACA_SOURCE_REF"), "master")
 
@@ -552,6 +568,7 @@ class DownloadSourceTests(unittest.TestCase):
             ("PACA_REALTIME_IMAGE", "ghcr.io/chupaups/paca-realtime:latest"),
             ("PACA_AGENT_RUNNER_IMAGE", "ghcr.io/chupaups/paca-agent-runner:latest"),
             ("AGENT_SERVER_IMAGE", "ghcr.io/chupaups/paca-agent-server-goose:latest"),
+            ("PACA_DOC_WORKER_IMAGE", "ghcr.io/chupaups/paca-doc-worker:latest"),
             ("PACA_IMAGE_PREFIX", "ghcr.io/chupaups/paca"),
             ("PACA_AGENT_SERVER_IMAGE_PREFIX", "ghcr.io/chupaups/paca"),
         ):
@@ -584,6 +601,152 @@ class DownloadSourceTests(unittest.TestCase):
                 )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertEqual(self.downloaded_urls(), [])
+
+
+class DocWorkerTests(unittest.TestCase):
+    """The local reading tier: enabled only where its image actually exists."""
+
+    def setUp(self):
+        self.real_docker = shutil.which("docker")
+        if not self.real_docker:
+            raise RuntimeError("Docker Compose v2 is required (no daemon needed)")
+        self.tmp = tempfile.TemporaryDirectory(prefix="paca-doc-worker-")
+        self.addCleanup(self.tmp.cleanup)
+        self.work = Path(self.tmp.name)
+        self.install_dir = self.work / "install"
+        (self.install_dir / "caddy").mkdir(parents=True)
+        shutil.copy(
+            ROOT / "deploy/docker-compose.prod.yml",
+            self.install_dir / "docker-compose.yml",
+        )
+        shutil.copy(
+            ROOT / "deploy/caddy/Caddyfile", self.install_dir / "caddy/Caddyfile"
+        )
+        self.bin_dir = self.work / "bin"
+        self.bin_dir.mkdir()
+        for name, source in (("docker", DOCKER_STUB), ("curl", CURL_STUB)):
+            script = self.bin_dir / name
+            script.write_text(source)
+            script.chmod(0o755)
+        self.config = self.work / "compose.json"
+        self.env = {
+            "PATH": f"{self.bin_dir}:{os.environ['PATH']}",
+            "PACA_SOURCE": str(ROOT),
+            "REAL_DOCKER": self.real_docker,
+            "DOCKER_CALLS": str(self.work / "docker-calls.log"),
+            "COMPOSE_CONFIG": str(self.config),
+            "CURL_CALLS": str(self.work / "curl-calls.log"),
+            "PACA_DIR": str(self.install_dir),
+            "PACA_YES": "1",
+            "PACA_START": "yes",
+            "PACA_AGENT_RUNNER": "no",
+            "PACA_PRUNE_IMAGES": "no",
+            "ADMIN_PASSWORD": "fixture-password",
+            "ENCRYPTION_KEY": "0" * 64,
+        }
+        for key in ("HOME", "DOCKER_CONFIG", "TMPDIR"):
+            if key in os.environ:
+                self.env[key] = os.environ[key]
+
+    def run_script(self, name, **overrides):
+        result = subprocess.run(
+            ["bash", str(ROOT / "scripts" / name)],
+            env={**self.env, **overrides},
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout + result.stderr
+
+    def env_value(self, name):
+        for line in (self.install_dir / ".env").read_text().splitlines():
+            if line.startswith(f"{name}="):
+                return line.split("=", 1)[1]
+        return None
+
+    def compose_services(self):
+        return json.loads(self.config.read_text())["services"]
+
+    def test_image_present_enables_the_tier_end_to_end(self):
+        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="1")
+        self.assertEqual(self.env_value("COMPOSE_PROFILES"), "doc-worker")
+        self.assertEqual(self.env_value("DOC_WORKER_URL"), "http://doc-worker:8080")
+        self.assertRegex(self.env_value("DOC_WORKER_TOKEN"), r"^[A-Za-z0-9]{32}$")
+        services = self.compose_services()
+        self.assertIn("doc-worker", services)
+        self.assertEqual(
+            services["doc-worker"]["image"], "pacaai/paca-doc-worker:latest"
+        )
+        # The api only asks the worker anything if the URL reached its env.
+        self.assertEqual(
+            services["api"]["environment"]["DOC_WORKER_URL"], "http://doc-worker:8080"
+        )
+
+    def test_image_absent_keeps_the_tier_off(self):
+        output = self.run_script("install.sh", DOCKER_IMAGE_EXISTS="0")
+        self.assertIn("stays off", output)
+        self.assertEqual(self.env_value("COMPOSE_PROFILES"), "")
+        self.assertEqual(self.env_value("DOC_WORKER_URL"), "")
+        self.assertNotIn("doc-worker", self.compose_services())
+        # The key is still recorded, so the next publish can be found by
+        # upgrade.sh without anyone naming the image again.
+        self.assertEqual(
+            self.env_value("PACA_DOC_WORKER_IMAGE"), "pacaai/paca-doc-worker:latest"
+        )
+
+    def test_paca_doc_worker_no_refuses_even_when_the_image_exists(self):
+        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="1", PACA_DOC_WORKER="no")
+        self.assertEqual(self.env_value("COMPOSE_PROFILES"), "")
+        self.assertNotIn("doc-worker", self.compose_services())
+
+    def test_upgrade_backfills_an_install_that_predates_the_tier(self):
+        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="0")
+        env_file = self.install_dir / ".env"
+        # Exactly the shape of an .env written before these keys existed.
+        env_file.write_text(
+            "".join(
+                line
+                for line in env_file.read_text().splitlines(keepends=True)
+                if not line.startswith(
+                    ("PACA_DOC_WORKER_IMAGE=", "COMPOSE_PROFILES=", "DOC_WORKER_")
+                )
+            )
+        )
+        self.assertIsNone(self.env_value("PACA_DOC_WORKER_IMAGE"))
+        output = self.run_script("upgrade.sh", DOCKER_IMAGE_EXISTS="1")
+        self.assertIn("turning the local reading tier on", output)
+        self.assertEqual(self.env_value("COMPOSE_PROFILES"), "doc-worker")
+        self.assertEqual(self.env_value("DOC_WORKER_URL"), "http://doc-worker:8080")
+        self.assertRegex(self.env_value("DOC_WORKER_TOKEN"), r"^[A-Za-z0-9]{32}$")
+
+    def test_upgrade_appends_to_a_profile_the_operator_set(self):
+        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="0")
+        env_file = self.install_dir / ".env"
+        env_file.write_text(
+            env_file.read_text().replace(
+                "COMPOSE_PROFILES=\n", "COMPOSE_PROFILES=somewhere-else\n"
+            )
+        )
+        self.run_script("upgrade.sh", DOCKER_IMAGE_EXISTS="1")
+        self.assertEqual(
+            self.env_value("COMPOSE_PROFILES"), "somewhere-else,doc-worker"
+        )
+
+    def test_upgrade_never_switches_a_running_worker_off(self):
+        # A registry that stops answering an anonymous manifest request must not
+        # be a reason to drop a tier this install is already running on.
+        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="1")
+        token = self.env_value("DOC_WORKER_TOKEN")
+        self.run_script("upgrade.sh", DOCKER_IMAGE_EXISTS="0")
+        self.assertEqual(self.env_value("COMPOSE_PROFILES"), "doc-worker")
+        self.assertEqual(self.env_value("DOC_WORKER_TOKEN"), token)
+
+    def test_upgrade_keeps_a_refused_worker_that_is_already_on(self):
+        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="1")
+        output = self.run_script("upgrade.sh", DOCKER_IMAGE_EXISTS="1", PACA_DOC_WORKER="no")
+        self.assertIn("leaving it as it is", output)
+        self.assertEqual(self.env_value("COMPOSE_PROFILES"), "doc-worker")
 
 
 if __name__ == "__main__":

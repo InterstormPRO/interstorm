@@ -10,3 +10,4 @@ export * from "./rag-client.js";
 export * from "./sql-client.js";
 export * from "./task-extended-client.js";
 export * from "./views-client.js";
+export * from "./web-client.js";

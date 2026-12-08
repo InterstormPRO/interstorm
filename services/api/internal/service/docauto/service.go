@@ -79,6 +79,14 @@ type ExtractorSource interface {
 	Extraction(ctx context.Context) (Extractor, string, error)
 }
 
+// RecognitionSource hands the pipeline the reading chain for one run. It is read per
+// step for the same reason as ExtractorSource, and constructing from it is cheap: a
+// settings row becomes three structs, and no connection is opened until a tier is
+// actually asked to read a scan.
+type RecognitionSource interface {
+	Recognition(ctx context.Context) (docautodom.RecognitionConfig, error)
+}
+
 // Options wires the service.
 type Options struct {
 	Repo      docautodom.Repository
@@ -91,6 +99,10 @@ type Options struct {
 	// Providers may be nil: the parse block then keeps using the startup
 	// Extractor, which is what an installation without migration 000123 has.
 	Providers ExtractorSource
+	// Recognition may be nil: the parse block then reads with the Worker/OCR/Vision
+	// above, which is what an installation whose tiers were never pointed anywhere
+	// but the environment has.
+	Recognition RecognitionSource
 	// Digital may be nil: the parse block then reads only what the OCR tiers can
 	// read, and a Word file on the task stays an unreadable attachment.
 	Digital DigitalReader
@@ -102,16 +114,17 @@ type Options struct {
 // Service is the docauto feature: form management, the parse pipeline and
 // filling. It satisfies docautodom.Service.
 type Service struct {
-	repo      docautodom.Repository
-	files     Files
-	worker    Recognizer
-	workerPDF PDFTextReader
-	ocr       Recognizer
-	vision    Transcriber
-	extractor Extractor
-	providers ExtractorSource
-	digital   DigitalReader
-	previews  Previewer
+	repo        docautodom.Repository
+	files       Files
+	worker      Recognizer
+	workerPDF   PDFTextReader
+	ocr         Recognizer
+	vision      Transcriber
+	extractor   Extractor
+	providers   ExtractorSource
+	recognition RecognitionSource
+	digital     DigitalReader
+	previews    Previewer
 }
 
 // New builds the service. The worker, OCR, vision and the extractor may each
@@ -119,16 +132,17 @@ type Service struct {
 // used, while form management keeps working.
 func New(opts Options) *Service {
 	return &Service{
-		repo:      opts.Repo,
-		files:     opts.Files,
-		worker:    opts.Worker,
-		workerPDF: opts.WorkerPDF,
-		ocr:       opts.OCR,
-		vision:    opts.Vision,
-		extractor: opts.Extractor,
-		providers: opts.Providers,
-		digital:   opts.Digital,
-		previews:  opts.Previews,
+		repo:        opts.Repo,
+		files:       opts.Files,
+		worker:      opts.Worker,
+		workerPDF:   opts.WorkerPDF,
+		ocr:         opts.OCR,
+		vision:      opts.Vision,
+		extractor:   opts.Extractor,
+		providers:   opts.Providers,
+		recognition: opts.Recognition,
+		digital:     opts.Digital,
+		previews:    opts.Previews,
 	}
 }
 

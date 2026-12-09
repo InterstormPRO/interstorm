@@ -471,3 +471,114 @@ func TestIsDocautoField(t *testing.T) {
 		}
 	}
 }
+
+func TestIsEventField(t *testing.T) {
+	if !IsEventField(FieldEvent) {
+		t.Fatal("expected event_field to be an event field")
+	}
+	// The task- and sprint-scoped groups must not answer to the event branch,
+	// or a condition would read the wrong run context.
+	for _, f := range []Field{FieldStatus, FieldCustomField, FieldSprintName, FieldDocautoStatus} {
+		if IsEventField(f) {
+			t.Fatalf("expected %q to NOT be an event field", f)
+		}
+	}
+}
+
+// eventLeaf builds an event-scoped leaf, which always needs a FieldKey naming
+// the {{event.<key>}} variable to read.
+func eventLeaf(key string, op Operator, value any) *ConditionLeaf {
+	return &ConditionLeaf{Field: FieldEvent, FieldKey: key, Operator: op, Value: value}
+}
+
+func TestConditionLeaf_EvaluateEvent_TextOperators(t *testing.T) {
+	vars := map[string]string{"order_id": "ORD-42", "status": "paid"}
+
+	if !eventLeaf("order_id", OpEquals, "ORD-42").EvaluateEvent(vars) {
+		t.Fatal("expected equals to match the supplied field")
+	}
+	if eventLeaf("order_id", OpEquals, "ORD-1").EvaluateEvent(vars) {
+		t.Fatal("expected equals not to match a different order")
+	}
+	if !eventLeaf("order_id", OpNotEquals, "ORD-1").EvaluateEvent(vars) {
+		t.Fatal("expected not_equals to match a different order")
+	}
+	if !eventLeaf("status", OpContains, "ai").EvaluateEvent(vars) {
+		t.Fatal("expected contains to match inside the value")
+	}
+	if eventLeaf("status", OpContains, "ship").EvaluateEvent(vars) {
+		t.Fatal("expected contains not to match a value that lacks the substring")
+	}
+	if !eventLeaf("status", OpIsNotEmpty, nil).EvaluateEvent(vars) {
+		t.Fatal("expected is_not_empty for a field the caller sent")
+	}
+}
+
+func TestConditionLeaf_EvaluateEvent_NumericOperators(t *testing.T) {
+	// Event values always arrive as text — a declared "number" field included —
+	// so the numeric operators have to parse rather than compare lexically.
+	vars := map[string]string{"amount": "15000", "small": "9000", "shape": "not a number"}
+
+	if !eventLeaf("amount", OpGreaterThan, float64(10000)).EvaluateEvent(vars) {
+		t.Fatal("expected 15000 to be greater than 10000")
+	}
+	// "9000" sorts after "10000" as text; as a number it is smaller, which is
+	// what an author writing "amount < 10000" means.
+	if !eventLeaf("small", OpLessThan, float64(10000)).EvaluateEvent(vars) {
+		t.Fatal("expected numeric comparison, not lexical")
+	}
+	if !eventLeaf("amount", OpEquals, "15000").EvaluateEvent(vars) {
+		t.Fatal("expected an equals comparison against the web form's text value")
+	}
+	if eventLeaf("shape", OpGreaterThan, float64(1)).EvaluateEvent(vars) {
+		t.Fatal("a non-numeric value must not satisfy a numeric operator")
+	}
+}
+
+func TestConditionLeaf_EvaluateEvent_RawBodyKey(t *testing.T) {
+	// {{event.raw}} is reachable by key, which is how one webhook routes
+	// several message shapes without declaring every field of every one.
+	vars := map[string]string{RawEventVarKey: `{"meta":{"channel":"email"}}`}
+	if !eventLeaf(RawEventVarKey, OpContains, `"channel":"email"`).EvaluateEvent(vars) {
+		t.Fatal("expected raw to expose the verbatim body")
+	}
+}
+
+func TestConditionLeaf_EvaluateEvent_MissingFieldOnlyMatchesIsEmpty(t *testing.T) {
+	vars := map[string]string{"order_id": "ORD-42", "blank": "  "}
+	var noVars map[string]string
+
+	if eventLeaf("customer", OpEquals, "").EvaluateEvent(noVars) {
+		t.Fatal("a run activated without any event fields must not satisfy equals")
+	}
+	if eventLeaf("customer", OpIsNotEmpty, nil).EvaluateEvent(noVars) {
+		t.Fatal("a missing field is not non-empty")
+	}
+	if !eventLeaf("customer", OpIsEmpty, nil).EvaluateEvent(noVars) {
+		t.Fatal("is_empty is how a field nobody sent is expressed")
+	}
+	if !eventLeaf("blank", OpIsEmpty, nil).EvaluateEvent(vars) {
+		t.Fatal("a field sent empty is the same as one not sent")
+	}
+	if eventLeaf("order_id", OpIsEmpty, nil).EvaluateEvent(vars) {
+		t.Fatal("a field the caller sent is not empty")
+	}
+	var nilLeaf *ConditionLeaf
+	if !nilLeaf.EvaluateEvent(vars) {
+		t.Fatal("a nil leaf matches everything, like Evaluate")
+	}
+}
+
+func TestConditionLeaf_Validate_EventField(t *testing.T) {
+	for _, op := range []Operator{OpEquals, OpNotEquals, OpContains, OpGreaterThan, OpLessThan, OpIsEmpty, OpIsNotEmpty} {
+		if err := eventLeaf("order_id", op, "ORD-42").Validate(); err != nil {
+			t.Fatalf("expected event_field + %s to validate, got %v", op, err)
+		}
+	}
+	if err := (&ConditionLeaf{Field: FieldEvent, Operator: OpEquals, Value: "x"}).Validate(); err == nil {
+		t.Fatal("an event leaf with no field_key names no variable and must be rejected")
+	}
+	if err := eventLeaf("order_id", "starts_with", "ORD").Validate(); err == nil {
+		t.Fatal("an unknown operator must be rejected")
+	}
+}

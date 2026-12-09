@@ -9,6 +9,7 @@ import {
 	ArrowLeft,
 	History,
 	Pencil,
+	Play,
 	Save,
 	Send,
 	Workflow,
@@ -20,6 +21,7 @@ import { AutomationApiCallsPanel } from "@/components/projects/automation/automa
 import { AutomationCanvas } from "@/components/projects/automation/automation-canvas";
 import { AutomationNodeConfigPanel } from "@/components/projects/automation/automation-node-config-panel";
 import { AutomationNodePalette } from "@/components/projects/automation/automation-node-palette";
+import { AutomationRunDialog } from "@/components/projects/automation/automation-run-dialog";
 import { AutomationRunHistoryPanel } from "@/components/projects/automation/automation-run-history-panel";
 import { scheduleShortSummary } from "@/components/projects/automation/automation-schedule-editor";
 import { getPriority } from "@/components/projects/interactions/priority";
@@ -154,6 +156,7 @@ function AutomationBuilderPage() {
 	const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
 	const [renaming, setRenaming] = useState(false);
 	const [nameDraft, setNameDraft] = useState("");
+	const [runDialogOpen, setRunDialogOpen] = useState(false);
 
 	const graphKey = automationQueryOptions(projectId, automationId).queryKey;
 	const invalidate = () => qc.invalidateQueries({ queryKey: graphKey });
@@ -638,6 +641,12 @@ function AutomationBuilderPage() {
 	}
 
 	const selectedNode = graph.nodes.find((n) => n.id === selectedNodeId) ?? null;
+	// An external activation can only enter through a webhook trigger, so the Run
+	// button appears on graphs that have one and asks for that node's declared
+	// input fields — the same contract the public webhook enforces.
+	const apiTriggers = graph.nodes.filter(
+		(n) => n.kind === "trigger" && n.type === "api_trigger",
+	);
 
 	return (
 		<div className="flex flex-col min-h-0 flex-1">
@@ -699,6 +708,17 @@ function AutomationBuilderPage() {
 					</div>
 
 					<div className="flex items-center gap-2 shrink-0">
+						{canManage && apiTriggers.length > 0 && (
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								onClick={() => setRunDialogOpen(true)}
+							>
+								<Play className="size-3.5" />
+								{t("automation.builder.runButton")}
+							</Button>
+						)}
 						<span className="text-xs text-muted-foreground">
 							{t(`automation.status.${graph.automation.status}`)}
 						</span>
@@ -847,6 +867,15 @@ function AutomationBuilderPage() {
 					/>
 				</TabsContent>
 			</Tabs>
+			<AutomationRunDialog
+				projectId={projectId}
+				automationId={automationId}
+				triggers={apiTriggers}
+				nodeLabel={nodeLabel}
+				open={runDialogOpen}
+				onOpenChange={setRunDialogOpen}
+				onStarted={invalidate}
+			/>
 		</div>
 	);
 }

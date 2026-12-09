@@ -212,6 +212,13 @@ func (c *CachedRepository) CreateRun(ctx context.Context, r *automationdom.Run) 
 	return c.repo.CreateRun(ctx, r)
 }
 
+// ClaimRun delegates to the underlying repository. Never cached: its whole
+// purpose is to be correct about what is in the database at this instant, and a
+// stale answer is precisely a duplicated run.
+func (c *CachedRepository) ClaimRun(ctx context.Context, r *automationdom.Run) (*automationdom.Run, bool, error) {
+	return c.repo.ClaimRun(ctx, r)
+}
+
 // UpdateRun delegates to the underlying repository.
 func (c *CachedRepository) UpdateRun(ctx context.Context, r *automationdom.Run) error {
 	return c.repo.UpdateRun(ctx, r)

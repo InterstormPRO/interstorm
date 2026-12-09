@@ -3119,6 +3119,7 @@
 		},
 		"builder": {
 			"toggleActiveLabel": "Ativar ou desativar esta automação",
+			"runButton": "Executar",
 			"genericError": "Algo deu errado. Tente novamente.",
 			"taskLessTriggerConnectionError": "Este gatilho não tem uma tarefa alvo definida, então só pode se conectar a uma ação Chamar API ou Acionar agente de IA — condições e as demais ações precisam de uma tarefa para agir.",
 			"collapseSidebar": "Recolher painel",
@@ -3236,6 +3237,33 @@
 				"copy": "Copiar",
 				"copied": "Copiado",
 				"webhookTokenHeaderHint": "Envie este token no cabeçalho X-Webhook-Token ao chamar o webhook.",
+				"inputFieldsLabel": "Campos da ativação",
+				"inputFieldsHint": "As chaves que quem chama envia como objeto JSON. Cada uma vira {{event.<chave>}} para o grafo inteiro e um campo de condição; o corpo completo chega como {{event.raw}}.",
+				"inputKeyLabel": "Chave do campo",
+				"inputKeyMissing": "Todo campo precisa de uma chave",
+				"inputKeyInvalid": "A chave aceita apenas letras, dígitos e sublinhados",
+				"inputKeyReserved": "“raw” está reservado para o corpo da requisição",
+				"inputKeyDuplicate": "Essa chave está declarada duas vezes",
+				"inputEnumNeedsString": "Valores permitidos só valem para texto",
+				"inputIdempotencyUnknown": "O campo-chave de repetição deve ser um dos campos declarados",
+				"inputTypes": {
+					"string": "Texto",
+					"number": "Número",
+					"bool": "Sim / Não"
+				},
+				"inputRemove": "Remover campo",
+				"inputRequiredLabel": "Obrigatório",
+				"inputEnumLabel": "Valores permitidos",
+				"inputEnumPlaceholder": "valores separados por vírgula",
+				"inputLabelLabel": "Título do campo",
+				"inputLabelHint": "Um nome legível (opcional)",
+				"inputAdd": "Adicionar campo",
+				"idempotencyLabel": "Campo-chave de repetição",
+				"idempotencyPlaceholder": "Escolha um campo",
+				"idempotencyNone": "Sem deduplicação",
+				"idempotencyHint": "Uma segunda chamada com o mesmo valor dentro de 24 horas devolve a execução já iniciada em vez de criar outra.",
+				"curlLabel": "Chamada de exemplo",
+				"curlHint": "O token aparece uma única vez, ao ser gerado. Uma chamada sem campo obrigatório é recusada antes de qualquer execução.",
 				"tokenSavedHint": "Token salvo. Por segurança, o token completo é mostrado apenas uma vez; gere-o novamente se não tiver mais uma cópia.",
 				"loadingToken": "Carregando o token salvo…",
 				"noTokenYet": "Nenhum token gerado ainda",
@@ -3294,8 +3322,10 @@
 					"child_count": "Número de subtarefas",
 					"docauto_status": "Status do documento",
 					"docauto_issue_count": "Quantidade de problemas",
-					"docauto_disagreement_count": "Quantidade de divergências"
+					"docauto_disagreement_count": "Quantidade de divergências",
+					"event_field": "Campo da ativação"
 				},
+				"eventFieldKeyPlaceholder": "chave do campo, ex. order_id",
 				"docautoStatus": {
 					"parsed": "Analisado",
 					"review_required": "Precisa de revisão",
@@ -3616,6 +3646,26 @@
 				}
 			}
 		},
+		"runDialog": {
+			"title": "Executar esta automação",
+			"description": "Preenche os campos declarados pela entrada de API e inicia um percurso do grafo.",
+			"triggerLabel": "Ponto de entrada",
+			"noFields": "Esta entrada não declara campos — a execução começa com um corpo vazio.",
+			"notSet": "Não definido",
+			"boolTrue": "Sim",
+			"boolFalse": "Não",
+			"idempotencyLabel": "Chave de repetição",
+			"idempotencyPlaceholder": "ex. order-1042",
+			"idempotencyHint": "A mesma chave dentro de 24 horas devolve a execução já iniciada.",
+			"waitForOutcome": "Aguardar o resultado",
+			"waitForOutcomeHint": "Acompanha o percurso por no máximo {{ms}} ms; um grafo com pausa responde com o id da execução.",
+			"missingFields": "Falta campo obrigatório: {{keys}}",
+			"outcome": "Status: {{status}}",
+			"duplicateNote": "Uma chamada com essa chave já tinha iniciado esta execução.",
+			"stillRunning": "Ainda em andamento — acompanhe na aba «Histórico de execuções» (execução {{runId}}).",
+			"close": "Fechar",
+			"run": "Executar"
+		},
 		"runHistory": {
 			"title": "Histórico de execuções",
 			"empty": "Nenhuma execução ainda",
@@ -3630,6 +3680,7 @@
 				"skipped": "Ignorado (já aplicado)"
 			},
 			"startedAt": "Iniciado {{time}}",
+			"externalKeyHint": "Chave de negócio {{key}} — uma reentrega da mesma chave é esta mesma execução.",
 			"viewSteps": "Ver etapas",
 			"warning": {
 				"extraction_provider_missing": "Alguns campos ficaram vazios: máscaras e padrões não os alcançaram e não há modelo de extração configurado.",

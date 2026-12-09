@@ -421,6 +421,15 @@ type Run struct {
 	Status        RunStatus
 	StartedAt     time.Time
 	FinishedAt    *time.Time
+	// ExternalKey is the business key an external activation claimed for this
+	// run (see TriggerConfig.IdempotencyField and the request's
+	// Idempotency-Key header). Nil for every run started by any other trigger,
+	// and for an api_trigger call that sent no key. While
+	// ExternalKeyExpiresAt is in the future, a repeat of the same key on the
+	// same node returns this run instead of starting another one.
+	ExternalKey *string
+	// ExternalKeyExpiresAt bounds that window.
+	ExternalKeyExpiresAt *time.Time
 }
 
 // RunStepStatus is the outcome of a single node visited during a Run.
@@ -444,6 +453,78 @@ type RunStep struct {
 	OutputSnapshot json.RawMessage
 	Error          string
 	ExecutedAt     time.Time
+}
+
+// Input types an external activation can declare for one of its fields, and
+// the size/count caps that keep an unauthenticated caller from inflating a run
+// row or a paused walk's stored context. The per-value cap is the worker's own
+// maxEventVarBytes (see eventVarsFromPayload), so the two stay one budget.
+const (
+	InputTypeString = "string"
+	InputTypeNumber = "number"
+	InputTypeBool   = "bool"
+
+	// MaxInputFields caps how many fields one api_trigger node can declare.
+	MaxInputFields = 30
+	// MaxEventBodyBytes caps the request body an external activation reads.
+	// A form/order payload is a few kilobytes; anything larger is refused
+	// before it is buffered.
+	MaxEventBodyBytes = 1 << 20
+	// MaxRawEventVarBytes caps {{event.raw}} — the body stored verbatim so a
+	// block can forward what the author did not declare. Kept well under the
+	// body cap because it travels into every paused run's WalkContext.
+	MaxRawEventVarBytes = 16 << 10
+	// MaxEventVarValueBytes caps one {{event.*}} value, so a long text field
+	// cannot bloat a paused run's stored context. The worker truncates plugin
+	// event values to the same length (see worker.maxEventVarBytes), which
+	// keeps declared and plugin-sourced fields under one budget.
+	MaxEventVarValueBytes = 4000
+	// RawEventVarKey is the {{event.*}} name carrying the whole request body.
+	RawEventVarKey = "raw"
+	// DefaultIdempotencyWindowHours is how long an external key blocks a
+	// second run for the same node — long enough to swallow an integrator's
+	// retry storm, short enough that a legitimately repeated case can re-run
+	// the next day without an operator clearing anything.
+	DefaultIdempotencyWindowHours = 24
+)
+
+// ValidInputTypes is the set of TriggerInputField.Type values.
+var ValidInputTypes = map[string]bool{
+	InputTypeString: true,
+	InputTypeNumber: true,
+	InputTypeBool:   true,
+}
+
+// TriggerInputField declares one field an external activation accepts. The
+// declaration is a contract for the caller, not a filter: a required field
+// that is missing or a value of the wrong shape is refused with
+// ErrInputInvalid before any run exists, while fields nobody declared still
+// arrive as {{event.*}} when they are scalars and inside {{event.raw}} always.
+type TriggerInputField struct {
+	// Key is the field name in the JSON body and the {{event.<Key>}} variable.
+	Key string `json:"key"`
+	// Type is one of ValidInputTypes; empty means string.
+	Type string `json:"type,omitempty"`
+	// Required makes a missing or empty value a refusal rather than an
+	// unsubstituted placeholder downstream.
+	Required bool `json:"required,omitempty"`
+	// Enum, when set, restricts the value to these options (string fields
+	// only — the builder offers it for those).
+	Enum []string `json:"enum,omitempty"`
+	// Label is the human-readable name shown in the builder and the run
+	// dialog. Purely cosmetic.
+	Label string `json:"label,omitempty"`
+	// Description tells the integrator what the field is for. Cosmetic in the
+	// builder, surfaced in the generated request example.
+	Description string `json:"description,omitempty"`
+}
+
+// EffectiveType returns Type, defaulting to InputTypeString when unset.
+func (f TriggerInputField) EffectiveType() string {
+	if f.Type == "" {
+		return InputTypeString
+	}
+	return f.Type
 }
 
 // TriggerConfig carries every trigger-type-specific field. Only the fields
@@ -502,6 +583,20 @@ type TriggerConfig struct {
 	// for this one sprint. Nil means "any sprint in the project" — the same
 	// optional-narrowing shape as StatusID above.
 	SprintID *uuid.UUID `json:"sprint_id,omitempty"`
+	// InputFields configures TriggerAPITrigger: the fields the external
+	// caller is expected to send, validated at the entry point and published
+	// as {{event.<key>}} for the walk's blocks and condition leaves. Empty
+	// means the node accepts any JSON object body (or none at all), which is
+	// exactly how every api_trigger node saved before this field existed
+	// behaves.
+	InputFields []TriggerInputField `json:"input_fields,omitempty"`
+	// IdempotencyField configures TriggerAPITrigger: the key of one declared
+	// InputFields entry whose value identifies the business case, so a
+	// redelivered call (an integrator's retry, an at-least-once queue) reuses
+	// the run it already started instead of creating a second one. Empty
+	// means no deduplication. A request's Idempotency-Key header wins over
+	// this field — see automationsvc.Service.startExternalRun.
+	IdempotencyField string `json:"idempotency_field,omitempty"`
 }
 
 // ValidChangedFields is the set of task fields TriggerFieldChanged can watch.

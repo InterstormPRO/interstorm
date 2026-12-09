@@ -1034,6 +1034,12 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Post("/{automationId}/activate", deps.Automation.ActivateAutomation)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Post("/{automationId}/deactivate", deps.Automation.DeactivateAutomation)
 
+						// An authenticated external activation: the same run the
+						// token-authenticated webhook starts, reached through
+						// workflows:write so the builder's Run button and a
+						// server-side caller exercise one path.
+						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Post("/{automationId}/run", deps.Automation.RunAutomation)
+
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Post("/{automationId}/nodes", deps.Automation.AddAutomationNode)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Patch("/{automationId}/nodes/{nodeId}", deps.Automation.UpdateAutomationNode)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Delete("/{automationId}/nodes/{nodeId}", deps.Automation.RemoveAutomationNode)
@@ -1044,6 +1050,9 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsWrite)).Delete("/{automationId}/edges/{edgeId}", deps.Automation.RemoveAutomationEdge)
 
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsRead)).Get("/{automationId}/runs", deps.Automation.ListAutomationRuns)
+						// One run by id: the read a caller that was handed a
+						// run_id polls once its wait window closed.
+						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsRead)).Get("/{automationId}/runs/{runId}", deps.Automation.GetAutomationRun)
 						r.With(require.ProjectEntity("workflow", "automationId", resWorkflow, iam.ActionWorkflowsRead)).Get("/{automationId}/runs/{runId}/steps", deps.Automation.ListAutomationRunSteps)
 
 						// The outbound-call journal of this automation's blocks.
@@ -1930,8 +1939,13 @@ func New(deps Deps) http.Handler {
 			// a logged-in user, so it authenticates with its own secret
 			// token (X-Webhook-Token header) checked inline by the handler
 			// rather than router-level session/API-key middleware.
+			//
+			// Rate-limited per client IP because the token is the only thing
+			// between an anonymous caller and a graph that sends mail or bills a
+			// model: a node's secret can leak, and a budget sized for an
+			// integrator's retry storm is far cheaper than an unthrottled loop.
 			if deps.Automation != nil {
-				r.Post("/webhooks/automations/{nodeId}", deps.Automation.ReceiveWebhook)
+				r.With(authLimit(60*deps.AuthRateLimit)).Post("/webhooks/automations/{nodeId}", deps.Automation.ReceiveWebhook)
 			}
 
 			// Git platform webhooks — public for the same reason: the caller

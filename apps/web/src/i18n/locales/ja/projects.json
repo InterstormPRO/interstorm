@@ -3119,6 +3119,7 @@
 		},
 		"builder": {
 			"toggleActiveLabel": "この自動化の有効/無効を切り替える",
+			"runButton": "実行",
 			"genericError": "問題が発生しました。もう一度お試しください。",
 			"taskLessTriggerConnectionError": "このトリガーには対象タスクが設定されていないため、「API呼び出し」または「AIエージェントを起動」アクションにしか接続できません — 条件やその他のアクションは実行対象となるタスクが必要です。",
 			"collapseSidebar": "パネルを折りたたむ",
@@ -3236,6 +3237,33 @@
 				"copy": "コピー",
 				"copied": "コピーしました",
 				"webhookTokenHeaderHint": "Webhookを呼び出す際は、このトークンを X-Webhook-Token ヘッダーに設定してください。",
+				"inputFieldsLabel": "起動フィールド",
+				"inputFieldsHint": "呼び出し側が JSON オブジェクトで送るキーです。各キーはグラフ全体で {{event.<key>}} として、また条件フィールドとして使えます。本文そのものは {{event.raw}} として届きます。",
+				"inputKeyLabel": "フィールドキー",
+				"inputKeyMissing": "すべてのフィールドにキーが必要です",
+				"inputKeyInvalid": "キーは英数字とアンダースコアのみ使用できます",
+				"inputKeyReserved": "「raw」はリクエスト本文用の予約語です",
+				"inputKeyDuplicate": "このキーは二重に宣言されています",
+				"inputEnumNeedsString": "許可値はテキスト型のフィールドのみ指定できます",
+				"inputIdempotencyUnknown": "重複抑止のキーフィールドは宣言済みのフィールドから選んでください",
+				"inputTypes": {
+					"string": "テキスト",
+					"number": "数値",
+					"bool": "はい / いいえ"
+				},
+				"inputRemove": "フィールドを削除",
+				"inputRequiredLabel": "必須",
+				"inputEnumLabel": "許可値",
+				"inputEnumPlaceholder": "カンマ区切りの値",
+				"inputLabelLabel": "フィールド名",
+				"inputLabelHint": "人が読む名前（任意）",
+				"inputAdd": "フィールドを追加",
+				"idempotencyLabel": "重複抑止のキーフィールド",
+				"idempotencyPlaceholder": "フィールドを選択",
+				"idempotencyNone": "重複抑止なし",
+				"idempotencyHint": "24時間以内に同じ値で再度起動すると、新しい実行ではなく既に始まった実行が返されます。",
+				"curlLabel": "呼び出し例",
+				"curlHint": "トークンは生成時に一度だけ表示されます。必須フィールドが欠けた呼び出しは実行が作られる前に拒否されます。",
 				"tokenSavedHint": "トークンは保存されています。セキュリティのため、完全なトークンは一度だけ表示されます。コピーが残っていない場合は再生成してください。",
 				"loadingToken": "保存されたトークンを読み込んでいます…",
 				"noTokenYet": "トークンはまだ生成されていません",
@@ -3294,8 +3322,10 @@
 					"child_count": "サブタスク数",
 					"docauto_status": "ドキュメントのステータス",
 					"docauto_issue_count": "指摘の件数",
-					"docauto_disagreement_count": "不一致の件数"
+					"docauto_disagreement_count": "不一致の件数",
+					"event_field": "起動フィールド"
 				},
+				"eventFieldKeyPlaceholder": "フィールドキー（例 order_id）",
 				"docautoStatus": {
 					"parsed": "解析済み",
 					"review_required": "確認が必要",
@@ -3616,6 +3646,26 @@
 				}
 			}
 		},
+		"runDialog": {
+			"title": "この自動化を実行",
+			"description": "API 入力が宣言したフィールドを入力し、グラフを一度走らせます。",
+			"triggerLabel": "入口",
+			"noFields": "この入口はフィールドを宣言していないため、空の本文で実行が始まります。",
+			"notSet": "設定しない",
+			"boolTrue": "はい",
+			"boolFalse": "いいえ",
+			"idempotencyLabel": "重複抑止キー",
+			"idempotencyPlaceholder": "例 order-1042",
+			"idempotencyHint": "24時間以内に同じキーを使えば、既に始まった実行が返ります。",
+			"waitForOutcome": "結果を待つ",
+			"waitForOutcomeHint": "実行を最大 {{ms}} ms 見届けます。停止があるグラフは実行 ID を返します。",
+			"missingFields": "必須フィールドがありません: {{keys}}",
+			"outcome": "状態: {{status}}",
+			"duplicateNote": "このキーの呼び出しで実行は既に始まっていました。",
+			"stillRunning": "実行中です — 「実行履歴」タブで追ってください（実行 {{runId}}）。",
+			"close": "閉じる",
+			"run": "実行"
+		},
 		"runHistory": {
 			"title": "実行履歴",
 			"empty": "実行履歴はまだありません",
@@ -3630,6 +3680,7 @@
 				"skipped": "スキップ（適用済み）"
 			},
 			"startedAt": "{{time}}に開始",
+			"externalKeyHint": "ビジネスキー {{key}} — 同じキーの再配信は同じ実行になります。",
 			"viewSteps": "ステップを表示",
 			"warning": {
 				"extraction_provider_missing": "一部のフィールドが空のままです：マスクとパターンでは届かず、抽出モデルも設定されていません。",

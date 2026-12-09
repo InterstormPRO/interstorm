@@ -3119,6 +3119,7 @@
 		},
 		"builder": {
 			"toggleActiveLabel": "切换此自动化的启用状态",
+			"runButton": "运行",
 			"genericError": "出了点问题，请重试。",
 			"taskLessTriggerConnectionError": "该触发器未设置目标任务，因此只能连接到“调用 API”或“触发 AI 代理”操作 — 条件和其他操作都需要一个任务才能运行。",
 			"collapseSidebar": "收起面板",
@@ -3236,6 +3237,33 @@
 				"copy": "复制",
 				"copied": "已复制",
 				"webhookTokenHeaderHint": "调用 Webhook 时，请在 X-Webhook-Token 请求头中携带此令牌。",
+				"inputFieldsLabel": "调用字段",
+				"inputFieldsHint": "调用方以 JSON 对象发送的键。每个键在整个图中成为 {{event.<键>}}，也可作为条件字段；请求体本身作为 {{event.raw}} 传入。",
+				"inputKeyLabel": "字段键",
+				"inputKeyMissing": "每个字段都需要一个键",
+				"inputKeyInvalid": "键只能包含字母、数字和下划线",
+				"inputKeyReserved": "“raw” 保留给请求体",
+				"inputKeyDuplicate": "这个键被声明了两次",
+				"inputEnumNeedsString": "允许取值只对文本字段有效",
+				"inputIdempotencyUnknown": "去重键字段必须是已声明字段之一",
+				"inputTypes": {
+					"string": "文本",
+					"number": "数字",
+					"bool": "是 / 否"
+				},
+				"inputRemove": "删除字段",
+				"inputRequiredLabel": "必填",
+				"inputEnumLabel": "允许取值",
+				"inputEnumPlaceholder": "用逗号分隔的取值",
+				"inputLabelLabel": "字段名称",
+				"inputLabelHint": "可读的名称（可选）",
+				"inputAdd": "添加字段",
+				"idempotencyLabel": "去重键字段",
+				"idempotencyPlaceholder": "选择字段",
+				"idempotencyNone": "不去重",
+				"idempotencyHint": "24 小时内用同样的值再次调用，返回已经开始的运行，而不会新起一个。",
+				"curlLabel": "调用示例",
+				"curlHint": "令牌只在生成时显示一次。缺少必填字段的调用会在创建运行之前被拒绝。",
 				"tokenSavedHint": "令牌已保存。出于安全考虑，完整令牌仅显示一次；如果没有保留副本，请重新生成。",
 				"loadingToken": "正在加载已保存的令牌…",
 				"noTokenYet": "尚未生成令牌",
@@ -3294,8 +3322,10 @@
 					"child_count": "子任务数量",
 					"docauto_status": "文档状态",
 					"docauto_issue_count": "问题数量",
-					"docauto_disagreement_count": "不一致数量"
+					"docauto_disagreement_count": "不一致数量",
+					"event_field": "调用字段"
 				},
+				"eventFieldKeyPlaceholder": "字段键，例如 order_id",
 				"docautoStatus": {
 					"parsed": "已解析",
 					"review_required": "需要复核",
@@ -3616,6 +3646,26 @@
 				}
 			}
 		},
+		"runDialog": {
+			"title": "运行此自动化",
+			"description": "填写 API 入口声明的字段，并启动一次图遍历。",
+			"triggerLabel": "入口",
+			"noFields": "该入口没有声明字段 — 运行时请求体为空。",
+			"notSet": "不设置",
+			"boolTrue": "是",
+			"boolFalse": "否",
+			"idempotencyLabel": "去重键",
+			"idempotencyPlaceholder": "例如 order-1042",
+			"idempotencyHint": "24 小时内使用同样的键会返回已经开始的运行。",
+			"waitForOutcome": "等待结果",
+			"waitForOutcomeHint": "最多关注本次遍历 {{ms}} 毫秒；含暂停的图会返回运行标识。",
+			"missingFields": "缺少必填字段：{{keys}}",
+			"outcome": "状态：{{status}}",
+			"duplicateNote": "用这个键的调用已经启动过本次运行。",
+			"stillRunning": "仍在运行 — 请在「运行历史」标签中跟踪（运行 {{runId}}）。",
+			"close": "关闭",
+			"run": "运行"
+		},
 		"runHistory": {
 			"title": "运行历史",
 			"empty": "暂无运行记录",
@@ -3630,6 +3680,7 @@
 				"skipped": "已跳过（已应用）"
 			},
 			"startedAt": "开始于 {{time}}",
+			"externalKeyHint": "业务键 {{key}} — 同一个键的重复投递属于同一次运行。",
 			"viewSteps": "查看步骤",
 			"warning": {
 				"extraction_provider_missing": "部分字段留空：掩码和规则无法读取，且未配置提取模型。",

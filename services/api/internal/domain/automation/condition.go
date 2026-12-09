@@ -72,6 +72,14 @@ const (
 	FieldDocautoStatus            Field = "docauto_status"
 	FieldDocautoIssueCount        Field = "docauto_issue_count"
 	FieldDocautoDisagreementCount Field = "docauto_disagreement_count"
+
+	// FieldEvent evaluates against the fields the external caller sent when it
+	// activated the run (see TriggerConfig.InputFields and the worker's
+	// walker.eventVars) rather than against the task. Leaf.FieldKey names the
+	// field, so "order_no" reads the {{event.order_no}} value; "raw" reads the
+	// whole request body as text. This is what lets one webhook serve several
+	// kinds of message instead of forcing a node per scenario.
+	FieldEvent Field = "event_field"
 )
 
 // IsSprintField reports whether f evaluates against a Sprint (via Evaluate's
@@ -83,6 +91,12 @@ func IsSprintField(f Field) bool {
 	default:
 		return false
 	}
+}
+
+// IsEventField reports whether f evaluates against the activating request's
+// {{event.*}} fields (via EvaluateEvent) rather than against a Task or Sprint.
+func IsEventField(f Field) bool {
+	return f == FieldEvent
 }
 
 // IsDocautoField reports whether f evaluates against the run's published
@@ -111,7 +125,8 @@ var docautoVarKeys = map[Field]string{
 type ConditionLeaf struct {
 	Field Field `json:"field"`
 	// FieldKey names the custom-field definition key when Field is
-	// FieldCustomField; unused otherwise.
+	// FieldCustomField, or the {{event.<key>}} suffix when Field is FieldEvent;
+	// unused otherwise.
 	FieldKey string   `json:"field_key,omitempty"`
 	Operator Operator `json:"operator,omitempty"`
 	Value    any      `json:"value,omitempty"`
@@ -238,6 +253,38 @@ func (l *ConditionLeaf) EvaluateDocauto(vars map[string]string) bool {
 	}
 }
 
+// EvaluateEvent reports whether an event-scoped leaf is satisfied by the
+// request fields the activation supplied. vars is the walk's bare event
+// variable map (keys WITHOUT the "event." prefix — the same map the worker's
+// template vars are built from), looked up by the leaf's FieldKey.
+//
+// A field the caller did not send — or sent empty — satisfies only is_empty,
+// the same posture EvaluateDocauto takes for a document that never ran: it
+// keeps "this message carries no such field" expressible without making every
+// other comparison accidentally true. Numeric operators compare the value as a
+// number, so a declared "number" field (or a numeric string from a system that
+// quotes everything) routes "amount > 10000" correctly instead of falling back
+// to text comparison.
+func (l *ConditionLeaf) EvaluateEvent(vars map[string]string) bool {
+	if l == nil {
+		return true
+	}
+	raw, ok := vars[l.FieldKey]
+	if !ok || strings.TrimSpace(raw) == "" {
+		return l.Operator == OpIsEmpty
+	}
+	switch l.Operator {
+	case OpGreaterThan, OpLessThan:
+		f, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
+		if err != nil {
+			return false
+		}
+		return compareFloat(f, l.Operator, l.Value)
+	default:
+		return compareAny(raw, l.Operator, l.Value)
+	}
+}
+
 // EvaluateAgainstTasks combines Evaluate across every task in tasks
 // according to matchMode: "all" requires every task to satisfy the leaf;
 // anything else (including "" and "any") requires only one. An empty tasks
@@ -300,12 +347,17 @@ var validOperatorsByField = map[Field]map[Operator]bool{
 	FieldDocautoStatus:            {OpEquals: true, OpNotEquals: true, OpIsEmpty: true, OpIsNotEmpty: true},
 	FieldDocautoIssueCount:        {OpEquals: true, OpNotEquals: true, OpGreaterThan: true, OpLessThan: true, OpIsEmpty: true, OpIsNotEmpty: true},
 	FieldDocautoDisagreementCount: {OpEquals: true, OpNotEquals: true, OpGreaterThan: true, OpLessThan: true, OpIsEmpty: true, OpIsNotEmpty: true},
+
+	// Event-scoped fields read the activating request's {{event.*}} values
+	// (see EvaluateEvent), which always arrive as text: text comparisons for
+	// every field, numeric ones because a "number" field's text still parses.
+	FieldEvent: {OpEquals: true, OpNotEquals: true, OpContains: true, OpGreaterThan: true, OpLessThan: true, OpIsEmpty: true, OpIsNotEmpty: true},
 }
 
 // Validate reports whether the leaf is well-formed: it has a recognized
-// field, a field_key when the field is custom_field, a recognized operator,
-// and that operator is actually implemented for that field (see
-// validOperatorsByField).
+// field, a field_key when the field needs one to name its source (custom_field,
+// event_field), a recognized operator, and that operator is actually implemented
+// for that field (see validOperatorsByField).
 func (l *ConditionLeaf) Validate() error {
 	if l == nil {
 		return nil
@@ -313,8 +365,8 @@ func (l *ConditionLeaf) Validate() error {
 	if l.Field == "" {
 		return fmt.Errorf("automation: condition leaf requires a field")
 	}
-	if l.Field == FieldCustomField && strings.TrimSpace(l.FieldKey) == "" {
-		return fmt.Errorf("automation: custom_field leaf requires field_key")
+	if (l.Field == FieldCustomField || l.Field == FieldEvent) && strings.TrimSpace(l.FieldKey) == "" {
+		return fmt.Errorf("automation: %s leaf requires field_key", l.Field)
 	}
 	switch l.Operator {
 	case OpEquals, OpNotEquals, OpContains, OpGreaterThan, OpLessThan, OpIsEmpty, OpIsNotEmpty:
@@ -383,6 +435,39 @@ func compareInt(field int, op Operator, value any) bool {
 		return f > target
 	case OpLessThan:
 		return f < target
+	default:
+		return false
+	}
+}
+
+// compareFloat is compareInt for a field that is already a number parsed from
+// text (see EvaluateEvent), accepting the same value shapes the UI and JSON
+// produce: a number, or the text a number input stores.
+func compareFloat(field float64, op Operator, value any) bool {
+	var target float64
+	switch v := value.(type) {
+	case float64:
+		target = v
+	case int:
+		target = float64(v)
+	case string:
+		n, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil {
+			return false
+		}
+		target = n
+	default:
+		return false
+	}
+	switch op {
+	case OpEquals:
+		return field == target
+	case OpNotEquals:
+		return field != target
+	case OpGreaterThan:
+		return field > target
+	case OpLessThan:
+		return field < target
 	default:
 		return false
 	}

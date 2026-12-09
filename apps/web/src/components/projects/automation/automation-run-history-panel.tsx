@@ -132,6 +132,20 @@ export function AutomationRunHistoryPanel({
 							<span className="text-xs font-medium flex-1">
 								{t(`automation.runHistory.status.${run.status}`)}
 							</span>
+							{/* The business key an external activation was deduplicated
+							 * under: two deliveries of the same order id are the same run,
+							 * and this is what makes that visible instead of looking like a
+							 * missing row. */}
+							{run.external_key && (
+								<code
+									title={t("automation.runHistory.externalKeyHint", {
+										key: run.external_key,
+									})}
+									className="max-w-40 shrink-0 truncate rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+								>
+									{run.external_key}
+								</code>
+							)}
 							<span className="text-xs text-muted-foreground">
 								{t("automation.runHistory.startedAt", {
 									time: timeAgo(run.started_at, tCommon),

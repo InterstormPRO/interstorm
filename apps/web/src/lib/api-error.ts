@@ -301,6 +301,15 @@ export const ApiErrorCode = {
 	// call was already sent — resetting it would let the next run send twice.
 	APICallNotFound: "AUTOMATION_API_CALL_NOT_FOUND",
 	APICallResetRefused: "AUTOMATION_API_CALL_RESET_REFUSED",
+	// Sent by an external activation (the webhook and the builder's Run button)
+	// whose body broke the trigger node's declared field contract, so no run was
+	// started; and by a run request against an automation that cannot serve it —
+	// not active, no webhook trigger, or several triggers and no node_id saying
+	// which. See the run dialog in the automation builder.
+	AutomationInputInvalid: "AUTOMATION_INPUT_INVALID",
+	AutomationNotActive: "AUTOMATION_NOT_ACTIVE",
+	AutomationNoAPITrigger: "AUTOMATION_NO_API_TRIGGER",
+	AutomationAmbiguousAPITrigger: "AUTOMATION_AMBIGUOUS_API_TRIGGER",
 	// Sent from AddEnvVar when the key is already set on this agent, or
 	// collides with a name reserved for the sandbox itself — see
 	// agent-detail.tsx's AddEnvVarDialog.

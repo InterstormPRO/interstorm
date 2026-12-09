@@ -3121,6 +3121,7 @@
 		},
 		"builder": {
 			"toggleActiveLabel": "Activer ou désactiver cette automatisation",
+			"runButton": "Exécuter",
 			"genericError": "Une erreur est survenue. Veuillez réessayer.",
 			"taskLessTriggerConnectionError": "Ce déclencheur n'a pas de tâche cible définie ; il ne peut donc se connecter qu'à une action Appeler l'API ou Déclencher l'agent IA — les conditions et les autres actions ont besoin d'une tâche pour s'exécuter.",
 			"collapseSidebar": "Réduire le panneau",
@@ -3238,6 +3239,33 @@
 				"copy": "Copier",
 				"copied": "Copié",
 				"webhookTokenHeaderHint": "Envoyez ce jeton dans l’en-tête X-Webhook-Token lors de l’appel au webhook.",
+				"inputFieldsLabel": "Champs d'activation",
+				"inputFieldsHint": "Les clés que l'appelant envoie en objet JSON. Chacune devient {{event.<clé>}} pour tout le graphe et un champ de condition ; le corps entier arrive via {{event.raw}}.",
+				"inputKeyLabel": "Clé du champ",
+				"inputKeyMissing": "Chaque champ a besoin d'une clé",
+				"inputKeyInvalid": "Une clé ne prend que des lettres, des chiffres et des tirets bas",
+				"inputKeyReserved": "« raw » est réservé au corps de la requête",
+				"inputKeyDuplicate": "Cette clé est déclarée deux fois",
+				"inputEnumNeedsString": "Les valeurs autorisées ne valent que pour le texte",
+				"inputIdempotencyUnknown": "Le champ-clé de répétition doit être l'un des champs déclarés",
+				"inputTypes": {
+					"string": "Texte",
+					"number": "Nombre",
+					"bool": "Oui / Non"
+				},
+				"inputRemove": "Retirer le champ",
+				"inputRequiredLabel": "Obligatoire",
+				"inputEnumLabel": "Valeurs autorisées",
+				"inputEnumPlaceholder": "valeurs séparées par des virgules",
+				"inputLabelLabel": "Intitulé du champ",
+				"inputLabelHint": "Un nom lisible (facultatif)",
+				"inputAdd": "Ajouter un champ",
+				"idempotencyLabel": "Champ-clé de répétition",
+				"idempotencyPlaceholder": "Choisir un champ",
+				"idempotencyNone": "Pas de déduplication",
+				"idempotencyHint": "Un second appel avec la même valeur dans les 24 heures renvoie l'exécution déjà lancée au lieu d'en créer une autre.",
+				"curlLabel": "Appel d'exemple",
+				"curlHint": "Le jeton n'est affiché qu'à la génération. Un appel sans champ obligatoire est refusé avant toute exécution.",
 				"tokenSavedHint": "Jeton enregistré. Pour des raisons de sécurité, le jeton complet n’est affiché qu’une seule fois ; régénérez-le si vous n’en avez plus de copie.",
 				"loadingToken": "Chargement du jeton enregistré…",
 				"noTokenYet": "Aucun jeton généré pour l'instant",
@@ -3296,8 +3324,10 @@
 					"child_count": "Nombre de sous-tâches",
 					"docauto_status": "Statut du document",
 					"docauto_issue_count": "Nombre d'anomalies",
-					"docauto_disagreement_count": "Nombre de divergences"
+					"docauto_disagreement_count": "Nombre de divergences",
+					"event_field": "Champ d'activation"
 				},
+				"eventFieldKeyPlaceholder": "clé du champ, par ex. order_id",
 				"docautoStatus": {
 					"parsed": "Analysé",
 					"review_required": "À vérifier",
@@ -3618,6 +3648,26 @@
 				}
 			}
 		},
+		"runDialog": {
+			"title": "Exécuter cette automatisation",
+			"description": "Remplit les champs déclarés par l'entrée API et lance un parcours du graphe.",
+			"triggerLabel": "Point d'entrée",
+			"noFields": "Cette entrée ne déclare aucun champ — l'exécution démarre avec un corps vide.",
+			"notSet": "Non défini",
+			"boolTrue": "Oui",
+			"boolFalse": "Non",
+			"idempotencyLabel": "Clé de répétition",
+			"idempotencyPlaceholder": "par ex. order-1042",
+			"idempotencyHint": "La même clé dans les 24 heures renvoie l'exécution déjà lancée.",
+			"waitForOutcome": "Attendre le résultat",
+			"waitForOutcomeHint": "Surveille le parcours au plus {{ms}} ms ; un graphe avec pause répond par son id d'exécution.",
+			"missingFields": "Champ obligatoire manquant : {{keys}}",
+			"outcome": "Statut : {{status}}",
+			"duplicateNote": "Un appel avec cette clé avait déjà lancé cette exécution.",
+			"stillRunning": "En cours — suivez-la dans l'onglet « Historique d'exécution » (exécution {{runId}}).",
+			"close": "Fermer",
+			"run": "Exécuter"
+		},
 		"runHistory": {
 			"title": "Historique des exécutions",
 			"empty": "Aucune exécution pour l'instant",
@@ -3632,6 +3682,7 @@
 				"skipped": "Ignoré (déjà appliqué)"
 			},
 			"startedAt": "Démarré {{time}}",
+			"externalKeyHint": "Clé métier {{key}} — une nouvelle livraison de la même clé, c'est cette même exécution.",
 			"viewSteps": "Voir les étapes",
 			"warning": {
 				"extraction_provider_missing": "Certains champs sont restés vides : masques et motifs ne les atteignaient pas, et aucun modèle d'extraction n'est configuré.",

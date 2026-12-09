@@ -2,6 +2,7 @@
 package automationsvc
 
 import (
+	"bytes"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
@@ -9,6 +10,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -643,55 +645,475 @@ func (s *Service) GenerateWebhookToken(ctx context.Context, projectID, automatio
 
 // HandleWebhookTrigger verifies rawToken against nodeID's active webhook
 // token and, if valid, dispatches an async graph-walk run against the
-// node's configured target task. Every failure path deliberately returns
-// the same class of error (ErrNotFound or ErrWebhookTokenInvalid)
-// regardless of which specific thing was wrong — an unauthenticated caller
-// can't use this to probe whether a webhook exists, or is just misconfigured.
-func (s *Service) HandleWebhookTrigger(ctx context.Context, nodeID uuid.UUID, rawToken string) error {
+// node's configured target task, carrying body's declared fields into the
+// walk as {{event.*}}. It returns the id of the run that started, which is
+// the same id an idempotent retry returns.
+//
+// Every authentication failure path deliberately returns the same class of
+// error (ErrNotFound or ErrWebhookTokenInvalid) regardless of which specific
+// thing was wrong — an unauthenticated caller can't use this to probe whether
+// a webhook exists, or is just misconfigured. A body that breaks the node's
+// declared field contract is the caller's mistake and is reported as
+// ErrInputInvalid, but only once the token has already been accepted: the
+// token check comes first so an unauthenticated caller cannot use validation
+// detail to explore a node's configuration.
+func (s *Service) HandleWebhookTrigger(ctx context.Context, nodeID uuid.UUID, rawToken string, body []byte) (uuid.UUID, error) {
 	node, err := s.repo.FindNodeByID(ctx, nodeID)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	if node.Kind != automationdom.KindTrigger || automationdom.TriggerType(node.Type) != automationdom.TriggerAPITrigger {
-		return automationdom.ErrNotFound
+		return uuid.Nil, automationdom.ErrNotFound
 	}
 	automation, err := s.repo.FindAutomationByNodeID(ctx, nodeID)
 	if err != nil {
-		return err
+		return uuid.Nil, err
 	}
 	if automation.Status != automationdom.StatusActive {
-		return automationdom.ErrNotFound
+		return uuid.Nil, automationdom.ErrNotFound
 	}
 
 	hash := sha256.Sum256([]byte(rawToken))
 	tokenHash := hex.EncodeToString(hash[:])
 	tok, err := s.repo.VerifyWebhookToken(ctx, nodeID, tokenHash)
 	if err != nil {
-		return err
-	}
-
-	var cfg automationdom.TriggerConfig
-	if err := json.Unmarshal(node.Config, &cfg); err != nil {
-		// Not the caller's fault, so don't leak it as a 4xx.
-		return fmt.Errorf("automation: api_trigger node %s has invalid config: %w", nodeID, err)
+		return uuid.Nil, err
 	}
 
 	// Best-effort — a failure to record usage shouldn't block the trigger.
 	_ = s.repo.RecordWebhookTokenUsed(ctx, tok.ID, time.Now())
+
+	// A webhook never waits: it is the entry an integrator calls from a queue
+	// or another service's retry loop, and holding that connection open for a
+	// graph that may pause on an agent conversation is not what it is for.
+	outcome, err := s.startExternalRun(ctx, automation, node, body, nil, 0)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return outcome.RunID, nil
+}
+
+// RunAutomation starts a run from an authenticated caller. It is the same
+// activation as the webhook, reached through the session/API-key instead of a
+// node token, so it reuses startExternalRun entirely; what differs is only who
+// may call it and that it can wait for the outcome.
+func (s *Service) RunAutomation(ctx context.Context, in automationdom.RunAutomationInput) (*automationdom.RunOutcome, error) {
+	automation, err := s.findOwnedAutomation(ctx, in.ProjectID, in.AutomationID)
+	if err != nil {
+		return nil, err
+	}
+	// Unlike the webhook, an inactive automation is reported as such rather
+	// than as "not found": the caller is authenticated and owns this graph, so
+	// "activate it first" is actionable information instead of a leak.
+	if automation.Status != automationdom.StatusActive {
+		return nil, automationdom.ErrAutomationInactive
+	}
+
+	node, err := s.resolveAPITriggerNode(ctx, automation.ID, in.NodeID)
+	if err != nil {
+		return nil, err
+	}
+	return s.startExternalRun(ctx, automation, node, in.Body, in.IdempotencyKey, in.Wait)
+}
+
+// GetRun returns one run of an automation, for a caller that was handed a
+// run_id and timed out waiting for it.
+func (s *Service) GetRun(ctx context.Context, projectID, automationID, runID uuid.UUID) (*automationdom.Run, error) {
+	if _, err := s.findOwnedAutomation(ctx, projectID, automationID); err != nil {
+		return nil, err
+	}
+	return s.findOwnedRun(ctx, automationID, runID)
+}
+
+// resolveAPITriggerNode picks the api_trigger node an authenticated run
+// request should execute: the one it named, or the graph's only such node when
+// it named none. Naming a node that isn't an api_trigger is rejected the same
+// way the webhook-path lookups reject it.
+func (s *Service) resolveAPITriggerNode(ctx context.Context, automationID uuid.UUID, nodeID *uuid.UUID) (*automationdom.Node, error) {
+	if nodeID != nil {
+		node, err := s.findOwnedNode(ctx, automationID, *nodeID)
+		if err != nil {
+			return nil, err
+		}
+		if node.Kind != automationdom.KindTrigger || automationdom.TriggerType(node.Type) != automationdom.TriggerAPITrigger {
+			return nil, automationdom.ErrNodeInvalidType
+		}
+		return node, nil
+	}
+
+	nodes, err := s.repo.ListNodesByAutomation(ctx, automationID)
+	if err != nil {
+		return nil, err
+	}
+	var found *automationdom.Node
+	for _, n := range nodes {
+		if n.Kind == automationdom.KindTrigger && automationdom.TriggerType(n.Type) == automationdom.TriggerAPITrigger {
+			if found != nil {
+				return nil, automationdom.ErrAmbiguousAPITrigger
+			}
+			found = n
+		}
+	}
+	if found == nil {
+		return nil, automationdom.ErrNoAPITrigger
+	}
+	return found, nil
+}
+
+// startExternalRun is the single mechanism behind both external entries. It
+// validates the caller's body against the node's declared fields, turns it
+// into the {{event.*}} variables the walk will read, claims the run row (which
+// is what makes a retried call reuse a run instead of starting a second one)
+// and publishes the walk event carrying all of that.
+//
+// The run row is created here rather than by the worker precisely because the
+// caller is handed its id before the walk has been picked up.
+func (s *Service) startExternalRun(ctx context.Context, automation *automationdom.Automation, node *automationdom.Node, body []byte, idempotencyKey *string, wait time.Duration) (*automationdom.RunOutcome, error) {
+	var cfg automationdom.TriggerConfig
+	if err := json.Unmarshal(node.Config, &cfg); err != nil {
+		// Not the caller's fault, so don't leak it as a 4xx.
+		return nil, fmt.Errorf("automation: api_trigger node %s has invalid config: %w", node.ID, err)
+	}
+
+	eventVars, err := buildEventVars(cfg.InputFields, body)
+	if err != nil {
+		return nil, err
+	}
+
+	key := externalRunKey(cfg, idempotencyKey, body)
+	now := time.Now()
+	run := &automationdom.Run{
+		ID:            uuid.New(),
+		AutomationID:  automation.ID,
+		TriggerNodeID: node.ID,
+		TaskID:        cfg.TargetTaskID,
+		Status:        automationdom.RunStatusRunning,
+		StartedAt:     now,
+		ExternalKey:   key,
+	}
+	if key != nil {
+		expires := now.Add(time.Duration(automationdom.DefaultIdempotencyWindowHours) * time.Hour)
+		run.ExternalKeyExpiresAt = &expires
+	}
+
+	claimed, won, err := s.repo.ClaimRun(ctx, run)
+	if err != nil {
+		return nil, err
+	}
+	outcome := &automationdom.RunOutcome{RunID: claimed.ID, Status: claimed.Status, StartedAt: claimed.StartedAt}
+	if !won {
+		// A redelivery of a call that already started this work. Publishing
+		// again would run the whole graph twice, which is the exact thing the
+		// key exists to prevent.
+		outcome.Duplicate = true
+		if wait > 0 {
+			s.awaitRun(ctx, outcome, claimed.ID, wait)
+		}
+		return outcome, nil
+	}
 
 	// task_id is optional — TargetTaskID may be unset (validateTaskReachability
 	// guarantees that's only possible when this node has no downstream nodes
 	// other than call_api actions), in which case the consumer runs the walk
 	// with no task at all.
 	payload := map[string]any{
-		"node_id":       nodeID.String(),
+		"node_id":       node.ID.String(),
 		"automation_id": automation.ID.String(),
 		"project_id":    automation.ProjectID.String(),
+		"run_id":        claimed.ID.String(),
 	}
 	if cfg.TargetTaskID != nil {
 		payload["task_id"] = cfg.TargetTaskID.String()
 	}
-	return s.publisher.Append(ctx, events.StreamAutomationExternalTriggers, events.TopicAutomationAPITriggerFired, payload)
+	if len(eventVars) > 0 {
+		payload["event_vars"] = eventVars
+	}
+	if err := s.publisher.Append(ctx, events.StreamAutomationExternalTriggers, events.TopicAutomationAPITriggerFired, payload); err != nil {
+		// The run row exists and will never be walked. Marking it failed keeps
+		// the history honest and, more practically, stops a caller that is
+		// polling its run_id from waiting on a "running" row forever.
+		failed := *claimed
+		failed.Status = automationdom.RunStatusFailed
+		finished := time.Now()
+		failed.FinishedAt = &finished
+		_ = s.repo.UpdateRun(ctx, &failed)
+		return nil, err
+	}
+	outcome.Status = automationdom.RunStatusRunning
+	if wait > 0 {
+		s.awaitRun(ctx, outcome, claimed.ID, wait)
+	}
+	return outcome, nil
+}
+
+// awaitRun polls a run until it reaches a terminal status or wait elapses,
+// whichever comes first. There is no callback from the worker back to this
+// request, so polling is how "I clicked and want to see the result" is served
+// without turning the walk synchronous: a graph that pauses on a wait node or
+// an agent conversation simply returns while still running, and the caller
+// keeps the run_id it was given.
+func (s *Service) awaitRun(ctx context.Context, outcome *automationdom.RunOutcome, runID uuid.UUID, wait time.Duration) {
+	deadline := time.Now().Add(wait)
+	for {
+		run, err := s.repo.FindRunByID(ctx, runID)
+		if err == nil && run.Status != automationdom.RunStatusRunning {
+			outcome.Status = run.Status
+			if steps, stepErr := s.repo.ListRunStepsByRun(ctx, runID); stepErr == nil {
+				outcome.Steps = steps
+			}
+			return
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			if err == nil {
+				outcome.Status = run.Status
+			}
+			return
+		}
+		if remaining > runPollInterval {
+			remaining = runPollInterval
+		}
+		timer := time.NewTimer(remaining)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+	}
+}
+
+// runPollInterval is how often awaitRun re-reads the run. Comfortable for a
+// single integrator's page and cheap enough that the wait a caller can ask for
+// (capped at the transport) stays a handful of queries.
+const runPollInterval = 150 * time.Millisecond
+
+// externalRunKey decides the business key a run is claimed under: an explicit
+// Idempotency-Key from the caller wins over the value of the field the node
+// declared as its key, because the header is the more specific statement of
+// "this is the same case" — the caller may be retrying a request whose body it
+// is no longer sure about. Nil from both means no deduplication at all.
+func externalRunKey(cfg automationdom.TriggerConfig, idempotencyKey *string, body []byte) *string {
+	if idempotencyKey != nil {
+		if trimmed := strings.TrimSpace(*idempotencyKey); trimmed != "" {
+			return &trimmed
+		}
+	}
+	if cfg.IdempotencyField == "" {
+		return nil
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil
+	}
+	raw, ok := fields[cfg.IdempotencyField]
+	if !ok {
+		return nil
+	}
+	// Numbers and booleans identify a case just as well as strings; the
+	// variable's own text form is what the key becomes.
+	var s string
+	if err := json.Unmarshal(raw, &s); err != nil {
+		s = strings.TrimSpace(string(raw))
+	}
+	if s == "" || s == "null" {
+		return nil
+	}
+	// Bounded so a caller can't claim a run under a whole paragraph: the key is
+	// stored in an indexed column and compared on every retry.
+	if len(s) > automationdom.MaxEventVarValueBytes {
+		s = strings.ToValidUTF8(s[:automationdom.MaxEventVarValueBytes], "")
+	}
+	return &s
+}
+
+// buildEventVars validates body against the node's declared fields and renders
+// the variables the walk will substitute.
+//
+// Declared fields are a contract, not a filter: an undeclared key is never
+// rejected (integrators add fields; the graph shouldn't break because of it),
+// it just isn't type-checked. Every scalar key of the body becomes
+// {{event.<key>}} whether it was declared or not, and the body verbatim becomes
+// {{event.raw}}, so a block can forward a payload whose shape the author never
+// anticipated.
+func buildEventVars(declared []automationdom.TriggerInputField, body []byte) (map[string]string, error) {
+	if len(bytes.TrimSpace(body)) == 0 {
+		if len(declared) > 0 {
+			for _, f := range declared {
+				if f.Required {
+					return nil, fmt.Errorf("%w: field %q is required", automationdom.ErrInputInvalid, f.Key)
+				}
+			}
+		}
+		return nil, nil
+	}
+
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(body, &fields); err != nil {
+		return nil, fmt.Errorf("%w: body must be a JSON object", automationdom.ErrInputInvalid)
+	}
+
+	for _, f := range declared {
+		raw, ok := fields[f.Key]
+		if err := validateInputValue(f, raw, ok); err != nil {
+			return nil, err
+		}
+	}
+
+	vars := make(map[string]string, len(fields)+1)
+	for k, raw := range fields {
+		v, ok := scalarEventVar(raw)
+		if !ok {
+			continue
+		}
+		if len(v) > automationdom.MaxEventVarValueBytes {
+			v = strings.ToValidUTF8(v[:automationdom.MaxEventVarValueBytes], "") // drops a rune cut in half
+		}
+		vars[k] = v
+	}
+	// Set last and unconditionally: a body that happens to carry its own "raw"
+	// key must not be able to hide the verbatim body from a {{event.raw}}
+	// template, and a key nobody declared named "raw" is not worth refusing a
+	// whole call over.
+	raw := strings.ToValidUTF8(string(body), "")
+	if len(raw) > automationdom.MaxRawEventVarBytes {
+		raw = strings.ToValidUTF8(raw[:automationdom.MaxRawEventVarBytes], "")
+	}
+	vars[automationdom.RawEventVarKey] = raw
+	return vars, nil
+}
+
+// validateInputValue reports whether one declared field's submitted value
+// satisfies its type and options. ok is false when the key was absent.
+func validateInputValue(f automationdom.TriggerInputField, raw json.RawMessage, ok bool) error {
+	missing := !ok || string(bytes.TrimSpace(raw)) == "null"
+	if missing {
+		if f.Required {
+			return fmt.Errorf("%w: field %q is required", automationdom.ErrInputInvalid, f.Key)
+		}
+		return nil
+	}
+
+	switch f.EffectiveType() {
+	case automationdom.InputTypeNumber:
+		var n float64
+		if err := json.Unmarshal(raw, &n); err != nil {
+			return fmt.Errorf("%w: field %q must be a number", automationdom.ErrInputInvalid, f.Key)
+		}
+		return nil
+	case automationdom.InputTypeBool:
+		var b bool
+		if err := json.Unmarshal(raw, &b); err != nil {
+			return fmt.Errorf("%w: field %q must be a boolean", automationdom.ErrInputInvalid, f.Key)
+		}
+		return nil
+	default:
+		var str string
+		if err := json.Unmarshal(raw, &str); err != nil {
+			return fmt.Errorf("%w: field %q must be a string", automationdom.ErrInputInvalid, f.Key)
+		}
+		if f.Required && strings.TrimSpace(str) == "" {
+			return fmt.Errorf("%w: field %q is required", automationdom.ErrInputInvalid, f.Key)
+		}
+		if len(f.Enum) > 0 && !slices.Contains(f.Enum, str) {
+			return fmt.Errorf("%w: field %q must be one of %s", automationdom.ErrInputInvalid, f.Key, strings.Join(f.Enum, ", "))
+		}
+		return nil
+	}
+}
+
+// scalarEventVar renders one JSON value as the text a template substitutes,
+// reporting false for anything structured — those values reach a template only
+// inside {{event.raw}}.
+func scalarEventVar(raw json.RawMessage) (string, bool) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || string(trimmed) == "null" {
+		return "", false
+	}
+	switch trimmed[0] {
+	case '"':
+		var s string
+		if err := json.Unmarshal(trimmed, &s); err != nil {
+			return "", false
+		}
+		return s, true
+	case 't', 'f':
+		var b bool
+		if err := json.Unmarshal(trimmed, &b); err != nil {
+			return "", false
+		}
+		return strconv.FormatBool(b), true
+	case '{', '[':
+		return "", false
+	default:
+		var n float64
+		if err := json.Unmarshal(trimmed, &n); err != nil {
+			return "", false
+		}
+		return strconv.FormatFloat(n, 'f', -1, 64), true
+	}
+}
+
+// validateInputFieldDeclarations checks an api_trigger node's field contract is
+// itself coherent, at the moment its author saves it rather than at the first
+// caller to trip over it. Keys must be usable as {{event.<key>}} variables, so
+// they are restricted to the identifier shape the template matcher recognises —
+// a key with a space or a dot in it would declare a field nothing could ever
+// substitute.
+func validateInputFieldDeclarations(fields []automationdom.TriggerInputField, idempotencyField string) error {
+	if len(fields) > automationdom.MaxInputFields {
+		return fmt.Errorf("%w: at most %d input fields per trigger", automationdom.ErrNodeConfigInvalid, automationdom.MaxInputFields)
+	}
+	seen := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		key := strings.TrimSpace(f.Key)
+		if key == "" {
+			return fmt.Errorf("%w: an input field has no key", automationdom.ErrNodeConfigInvalid)
+		}
+		if !isEventVarKey(key) {
+			return fmt.Errorf("%w: input field key %q must use letters, digits and underscores", automationdom.ErrNodeConfigInvalid, f.Key)
+		}
+		if key == automationdom.RawEventVarKey {
+			// {{event.raw}} is reserved for the verbatim body; a declared field
+			// of that name could never reach a template.
+			return fmt.Errorf("%w: %q is reserved for the request body", automationdom.ErrNodeConfigInvalid, automationdom.RawEventVarKey)
+		}
+		if seen[key] {
+			return fmt.Errorf("%w: input field %q is declared twice", automationdom.ErrNodeConfigInvalid, key)
+		}
+		seen[key] = true
+		if !automationdom.ValidInputTypes[f.EffectiveType()] {
+			return fmt.Errorf("%w: input field %q has unknown type %q", automationdom.ErrNodeConfigInvalid, key, f.Type)
+		}
+		if len(f.Enum) > 0 && f.EffectiveType() != automationdom.InputTypeString {
+			return fmt.Errorf("%w: only string input fields can list options", automationdom.ErrNodeConfigInvalid)
+		}
+		for _, option := range f.Enum {
+			if strings.TrimSpace(option) == "" {
+				return fmt.Errorf("%w: input field %q has an empty option", automationdom.ErrNodeConfigInvalid, key)
+			}
+		}
+	}
+	if idempotencyField != "" && !seen[strings.TrimSpace(idempotencyField)] {
+		return fmt.Errorf("%w: idempotency field %q is not one of the declared input fields", automationdom.ErrNodeConfigInvalid, idempotencyField)
+	}
+	return nil
+}
+
+// isEventVarKey reports whether key is something the template renderer can
+// substitute: vartemplate.placeholderPattern accepts [\w.], and a dot would make
+// "{{event.a.b}}" read as a nested path, so what survives is letters, digits and
+// underscores. A hyphen is deliberately excluded — the renderer's own character
+// class has none, so a key carrying one could be declared and never substituted.
+func isEventVarKey(key string) bool {
+	for _, r := range key {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_':
+		default:
+			return false
+		}
+	}
+	return len(key) > 0
 }
 
 // --- helpers ----------------------------------------------------------------
@@ -826,6 +1248,11 @@ func (s *Service) validateTriggerConfig(ctx context.Context, projectID uuid.UUID
 	}
 	if cfg.StatusID != nil {
 		if err := s.assertStatusInProject(ctx, projectID, *cfg.StatusID); err != nil {
+			return err
+		}
+	}
+	if t == automationdom.TriggerAPITrigger {
+		if err := validateInputFieldDeclarations(cfg.InputFields, cfg.IdempotencyField); err != nil {
 			return err
 		}
 	}

@@ -3119,6 +3119,7 @@
 		},
 		"builder": {
 			"toggleActiveLabel": "Toggle whether this automation is active",
+			"runButton": "Run",
 			"genericError": "Something went wrong. Please try again.",
 			"taskLessTriggerConnectionError": "This trigger has no target task set, so it can only connect to a Call API or Trigger AI agent action — conditions and every other action need a task to run against.",
 			"collapseSidebar": "Collapse panel",
@@ -3239,6 +3240,33 @@
 				"copy": "Copy",
 				"copied": "Copied",
 				"webhookTokenHeaderHint": "Send this token in the X-Webhook-Token header when calling the webhook.",
+				"inputFieldsLabel": "Activation fields",
+				"inputFieldsHint": "The keys the caller sends as a JSON object. Each one becomes {{event.<key>}} for the whole graph and a condition field; the body itself arrives as {{event.raw}}.",
+				"inputKeyLabel": "Field key",
+				"inputKeyMissing": "Every field needs a key",
+				"inputKeyInvalid": "A key may only contain letters, digits and underscores",
+				"inputKeyReserved": "“raw” is reserved for the request body",
+				"inputKeyDuplicate": "This key is declared twice",
+				"inputEnumNeedsString": "Allowed values only apply to a text field",
+				"inputIdempotencyUnknown": "The repeat key field must be one of the declared fields",
+				"inputTypes": {
+					"string": "Text",
+					"number": "Number",
+					"bool": "Yes / No"
+				},
+				"inputRemove": "Remove field",
+				"inputRequiredLabel": "Required",
+				"inputEnumLabel": "Allowed values",
+				"inputEnumPlaceholder": "values, comma-separated",
+				"inputLabelLabel": "Field caption",
+				"inputLabelHint": "A human-readable name (optional)",
+				"inputAdd": "Add field",
+				"idempotencyLabel": "Repeat key field",
+				"idempotencyPlaceholder": "Pick a field",
+				"idempotencyNone": "No deduplication",
+				"idempotencyHint": "A second call with the same value inside 24 hours returns the run that already started instead of starting another.",
+				"curlLabel": "Example call",
+				"curlHint": "The token is shown once when you generate it. A call missing a required field is refused before any run exists.",
 				"tokenSavedHint": "Token saved. For security, the full token is shown only once; regenerate it if you no longer have a copy.",
 				"loadingToken": "Loading saved token…",
 				"noTokenYet": "No token generated yet",
@@ -3297,8 +3325,10 @@
 					"child_count": "Subtask count",
 					"docauto_status": "Document status",
 					"docauto_issue_count": "Document issue count",
-					"docauto_disagreement_count": "Disagreement count"
+					"docauto_disagreement_count": "Disagreement count",
+					"event_field": "Activation field"
 				},
+				"eventFieldKeyPlaceholder": "field key, e.g. order_id",
 				"docautoStatus": {
 					"parsed": "Parsed",
 					"review_required": "Needs review",
@@ -3619,6 +3649,26 @@
 				}
 			}
 		},
+		"runDialog": {
+			"title": "Run this automation",
+			"description": "Fills the fields the API entry declares and starts one walk of the graph.",
+			"triggerLabel": "Entry point",
+			"noFields": "This entry declares no fields — the run starts with an empty body.",
+			"notSet": "Not set",
+			"boolTrue": "Yes",
+			"boolFalse": "No",
+			"idempotencyLabel": "Repeat key",
+			"idempotencyPlaceholder": "e.g. order-1042",
+			"idempotencyHint": "The same key inside 24 hours returns the run that already started.",
+			"waitForOutcome": "Wait for the outcome",
+			"waitForOutcomeHint": "Watches the walk for at most {{ms}} ms; a graph that pauses answers with its run id.",
+			"missingFields": "Missing required field: {{keys}}",
+			"outcome": "Status: {{status}}",
+			"duplicateNote": "A call with this key had already started this run.",
+			"stillRunning": "Still running — follow it in the Run History tab (run {{runId}}).",
+			"close": "Close",
+			"run": "Run"
+		},
 		"runHistory": {
 			"title": "Run history",
 			"empty": "No runs yet",
@@ -3633,6 +3683,7 @@
 				"skipped": "Skipped (already applied)"
 			},
 			"startedAt": "Started {{time}}",
+			"externalKeyHint": "Business key {{key}} — a repeat delivery of the same key is this same run.",
 			"viewSteps": "View steps",
 			"warning": {
 				"extraction_provider_missing": "Some fields were left empty: masks and patterns could not reach them, and no extraction model is configured.",

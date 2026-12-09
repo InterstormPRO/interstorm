@@ -613,16 +613,26 @@ func (c *AutomationConsumer) handle(msg redis.XMessage) {
 }
 
 // automationExternalTriggerPayload mirrors the payload
-// automationsvc.Service.HandleWebhookTrigger appends to
+// automationsvc.Service.startExternalRun appends to
 // StreamAutomationExternalTriggers — unlike every other trigger source,
 // this one already knows exactly which node and task to run (resolved by
-// the webhook handler before publishing), so there's no type/config
-// matching step here at all.
+// the entry point before publishing), so there's no type/config matching
+// step here at all.
 type automationExternalTriggerPayload struct {
 	NodeID       string `json:"node_id"`
 	AutomationID string `json:"automation_id"`
 	ProjectID    string `json:"project_id"`
 	TaskID       string `json:"task_id"`
+	// RunID is the automation_runs row the entry point already created, which it
+	// had to do before publishing so the caller could be given a handle to poll
+	// or deduplicate against. Absent on messages published before that existed,
+	// where the walk creates its own row as it always did.
+	RunID string `json:"run_id"`
+	// EventVars are the caller's fields, already rendered to text and already
+	// capped, ready to become {{event.*}}. {{event.raw}} — the request body
+	// verbatim — travels in this map under "raw" rather than as its own field,
+	// because that is exactly what a template asks for it as.
+	EventVars map[string]string `json:"event_vars"`
 }
 
 func (c *AutomationConsumer) handleExternalTrigger(msg redis.XMessage) {
@@ -651,6 +661,18 @@ func (c *AutomationConsumer) handleExternalTrigger(msg redis.XMessage) {
 		return
 	}
 
+	// A message published before the entry point started creating run rows
+	// carries no run_id, and an unparseable one is treated the same way: the
+	// only cost of getting this wrong is a row, never a dropped activation.
+	var presetRunID *uuid.UUID
+	if p.RunID != "" {
+		if parsed, parseErr := uuid.Parse(p.RunID); parseErr == nil {
+			presetRunID = &parsed
+		} else {
+			c.log.Warn("automation consumer: external trigger run_id unreadable", "id", msg.ID, "run_id", p.RunID, "err", parseErr)
+		}
+	}
+
 	node, err := c.repo.FindNodeByID(ctx, nodeID)
 	if err != nil {
 		c.log.Error("automation consumer: external trigger find node", "id", msg.ID, "node_id", nodeID, "err", err)
@@ -672,7 +694,7 @@ func (c *AutomationConsumer) handleExternalTrigger(msg redis.XMessage) {
 			return
 		}
 	}
-	if err := c.executeRun(ctx, projectID, node, task); err != nil {
+	if err := c.executeExternalRun(ctx, projectID, node, task, p.EventVars, presetRunID); err != nil {
 		c.log.Error("automation consumer: external trigger run failed", "id", msg.ID, "node_id", nodeID, "err", err)
 		return
 	}
@@ -1061,14 +1083,40 @@ func (c *AutomationConsumer) executeRun(ctx context.Context, projectID uuid.UUID
 // executeRunWithEvent is executeRun for a run started by an event whose fields
 // the graph may use as {{event.*}} placeholders.
 func (c *AutomationConsumer) executeRunWithEvent(ctx context.Context, projectID uuid.UUID, triggerNode *automationdom.Node, task *taskdom.Task, eventVars map[string]string) error {
+	return c.executeExternalRun(ctx, projectID, triggerNode, task, eventVars, nil)
+}
+
+// executeExternalRun is executeRunWithEvent for an activation that arrived
+// through one of the two external entry points. runID is the automation_runs row
+// the entry point already created and claimed under the caller's business key:
+// adopting it rather than minting a new one is what makes the run_id handed back
+// in the response and the deduplication window mean anything. Nil, which is every
+// other trigger source and every message published before that existed, keeps the
+// old behaviour of creating the row here.
+func (c *AutomationConsumer) executeExternalRun(ctx context.Context, projectID uuid.UUID, triggerNode *automationdom.Node, task *taskdom.Task, eventVars map[string]string, runID *uuid.UUID) error {
 	automation, err := c.repo.FindAutomationByNodeID(ctx, triggerNode.ID)
 	if err != nil {
 		return fmt.Errorf("find automation: %w", err)
 	}
 	if automation.Status != automationdom.StatusActive {
+		if runID != nil {
+			// Nothing downstream will ever touch this row, and unlike a run
+			// created here it has a caller waiting on it.
+			c.closeUnusedRun(ctx, *runID)
+		}
 		return nil
 	}
-	return c.runGraphWalk(ctx, projectID, automation, triggerNode, task, nil, eventVars)
+	return c.runGraphWalk(ctx, projectID, automation, triggerNode, task, nil, eventVars, runID)
+}
+
+// closeUnusedRun settles a run row the entry point created but the walk never
+// used, so the caller polling that id learns the truth instead of watching a
+// "running" row that will never move.
+func (c *AutomationConsumer) closeUnusedRun(ctx context.Context, runID uuid.UUID) {
+	now := time.Now()
+	if err := c.repo.UpdateRun(ctx, &automationdom.Run{ID: runID, Status: automationdom.RunStatusCompleted, FinishedAt: &now}); err != nil {
+		c.log.Error("automation consumer: close unused run", "run_id", runID, "err", err)
+	}
 }
 
 // executeRunForSprint is executeRun's Sprint-triggered counterpart, starting
@@ -1082,7 +1130,7 @@ func (c *AutomationConsumer) executeRunForSprint(ctx context.Context, projectID 
 	if automation.Status != automationdom.StatusActive {
 		return nil
 	}
-	return c.runGraphWalk(ctx, projectID, automation, triggerNode, nil, sprint, nil)
+	return c.runGraphWalk(ctx, projectID, automation, triggerNode, nil, sprint, nil, nil)
 }
 
 // runGraphWalk is executeRun/executeRunForSprint's shared core: creates an
@@ -1091,27 +1139,36 @@ func (c *AutomationConsumer) executeRunForSprint(ctx context.Context, projectID 
 // non-nil for any built-in trigger today, though nothing here assumes that
 // — a walk with both nil is simply one where every task/sprint-requiring
 // node fails its own step (see walk's defense-in-depth guard).
-func (c *AutomationConsumer) runGraphWalk(ctx context.Context, projectID uuid.UUID, automation *automationdom.Automation, triggerNode *automationdom.Node, task *taskdom.Task, sprint *sprintdom.Sprint, eventVars map[string]string) error {
+//
+// presetRunID replaces that row with one somebody else already created, which is
+// what an external activation does so it can answer with an id before the walk
+// has even been picked up.
+func (c *AutomationConsumer) runGraphWalk(ctx context.Context, projectID uuid.UUID, automation *automationdom.Automation, triggerNode *automationdom.Node, task *taskdom.Task, sprint *sprintdom.Sprint, eventVars map[string]string, presetRunID *uuid.UUID) error {
 	graph, err := c.repo.LoadGraph(ctx, automation.ID)
 	if err != nil {
 		return fmt.Errorf("load graph: %w", err)
 	}
 	nodesByID, outgoing := indexGraph(graph)
 
-	var taskID *uuid.UUID
-	if task != nil {
-		taskID = &task.ID
-	}
-	run := &automationdom.Run{
-		ID:            uuid.New(),
-		AutomationID:  automation.ID,
-		TriggerNodeID: triggerNode.ID,
-		TaskID:        taskID,
-		Status:        automationdom.RunStatusRunning,
-		StartedAt:     time.Now(),
-	}
-	if err := c.repo.CreateRun(ctx, run); err != nil {
-		return fmt.Errorf("create run: %w", err)
+	runID := uuid.New()
+	if presetRunID != nil {
+		runID = *presetRunID
+	} else {
+		var taskID *uuid.UUID
+		if task != nil {
+			taskID = &task.ID
+		}
+		run := &automationdom.Run{
+			ID:            runID,
+			AutomationID:  automation.ID,
+			TriggerNodeID: triggerNode.ID,
+			TaskID:        taskID,
+			Status:        automationdom.RunStatusRunning,
+			StartedAt:     time.Now(),
+		}
+		if err := c.repo.CreateRun(ctx, run); err != nil {
+			return fmt.Errorf("create run: %w", err)
+		}
 	}
 
 	w := &walker{
@@ -1123,7 +1180,7 @@ func (c *AutomationConsumer) runGraphWalk(ctx context.Context, projectID uuid.UU
 		eventVars:      eventVars,
 		nodesByID:      nodesByID,
 		outgoing:       outgoing,
-		runID:          run.ID,
+		runID:          runID,
 		visited:        map[uuid.UUID]bool{},
 	}
 	for _, e := range outgoing[triggerNode.ID] {
@@ -1134,8 +1191,8 @@ func (c *AutomationConsumer) runGraphWalk(ctx context.Context, projectID uuid.UU
 	// across parallel branches), this leaves the run "running" —
 	// finalizeRunIfDone no-ops until every outstanding pause resolves and
 	// the run can actually be closed out.
-	if err := c.finalizeRunIfDone(ctx, run.ID); err != nil {
-		c.log.Error("automation consumer: finalize run", "run_id", run.ID, "err", err)
+	if err := c.finalizeRunIfDone(ctx, runID); err != nil {
+		c.log.Error("automation consumer: finalize run", "run_id", runID, "err", err)
 	}
 	return nil
 }
@@ -1683,18 +1740,27 @@ func matchedHandleForAnswer(cfg automationdom.JevConditionConfig, ans jev.Answer
 	return automationdom.ElseHandle
 }
 
-// evaluateLeaf evaluates leaf against the walk's own bound task, sprint, or
-// published document result, retargeting first if leaf.Target names something
+// evaluateLeaf evaluates leaf against the walk's own bound task, sprint,
+// triggering event, or published document result, retargeting first if
+// leaf.Target names something
 // other than "self" — see resolveTargetTasks and
 // ConditionLeaf.EvaluateAgainstTasks. Target-based retargeting only applies to
 // task fields — a sprint-scoped Field always evaluates against resolveSprint's
-// result, and a document-scoped Field against the run's {{docauto.*}} block
-// variables, exactly like a walk's own bound task/sprint everywhere else in
-// this node type, with no equivalent "evaluate against a different sprint or
-// document" concept.
+// result, a document-scoped Field against the run's {{docauto.*}} block
+// variables, and an event-scoped Field against the activation's {{event.*}}
+// values, exactly like a walk's own bound task/sprint everywhere else in
+// this node type, with no equivalent "evaluate against a different sprint,
+// document or event" concept.
 func (w *walker) evaluateLeaf(ctx context.Context, leaf *automationdom.ConditionLeaf) (bool, error) {
 	if leaf == nil {
 		return true, nil
+	}
+	// An event-scoped field reads the fields the external activation carried
+	// ({{event.*}} in w.eventVars), so a graph can branch on what the caller
+	// sent rather than only on what the task looks like. Target is meaningless
+	// here for the same reason it is for a sprint or document field.
+	if automationdom.IsEventField(leaf.Field) {
+		return leaf.EvaluateEvent(w.eventVars), nil
 	}
 	// A document-scoped field reads what the document blocks published
 	// earlier in this walk ({{docauto.*}} in w.blockVars, or the task's newest

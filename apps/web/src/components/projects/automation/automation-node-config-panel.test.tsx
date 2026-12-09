@@ -1001,3 +1001,137 @@ describe("outbound credential handling", () => {
 		).toBeInTheDocument();
 	});
 });
+
+/** A trigger node with the given config — the api_trigger form's own surface. */
+function renderTriggerConfig(
+	config: Record<string, unknown>,
+	onSave = vi.fn(),
+) {
+	vi.spyOn(apiClient.instance, "get").mockResolvedValue({
+		data: { data: null },
+	} as never);
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<AutomationNodeConfigPanel
+				node={
+					{
+						id: "n-webhook",
+						automation_id: "a1",
+						kind: "trigger",
+						type: "api_trigger",
+						config,
+						pos_x: 0,
+						pos_y: 0,
+					} as unknown as AutomationNode
+				}
+				projectId="p1"
+				automationId="a1"
+				statuses={[]}
+				customFields={[]}
+				taskTypes={[]}
+				canEdit
+				onSave={onSave}
+				onClose={vi.fn()}
+				onRemove={vi.fn()}
+			/>
+		</QueryClientProvider>,
+	);
+	return onSave;
+}
+
+describe("api_trigger input fields", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("shows the declared contract and a curl example that matches it", () => {
+		renderTriggerConfig({
+			input_fields: [
+				{ key: "order_id", type: "string", required: true, enum: ["a", "b"] },
+				{ key: "amount", type: "number" },
+			],
+			idempotency_field: "order_id",
+		});
+
+		expect(screen.getAllByLabelText("Field key")[0]).toHaveValue("order_id");
+		// A comma-separated list is how the enum is edited, so it has to read back.
+		expect(screen.getByLabelText("Allowed values")).toHaveValue("a, b");
+		expect(screen.getByText("Repeat key field")).toBeInTheDocument();
+		expect(screen.getByText("Example call")).toBeInTheDocument();
+		expect(screen.getByText(/-d '\{"order_id":"a","amount":1\}'/)).toBeTruthy();
+	});
+
+	it("saves a typed field as the trigger's input contract", async () => {
+		const onSave = renderTriggerConfig({});
+
+		await userEvent.click(screen.getByRole("button", { name: /add field/i }));
+		await userEvent.type(screen.getByLabelText("Field key"), "sku");
+		await userEvent.click(screen.getByRole("button", { name: /^save$/i }));
+
+		const saved = onSave.mock.calls[0][0] as {
+			input_fields: { key: string; type: string; required?: boolean }[];
+		};
+		expect(saved.input_fields).toEqual([{ key: "sku", type: "string" }]);
+	});
+
+	it("refuses to save a key the request body already owns", async () => {
+		const onSave = renderTriggerConfig({ input_fields: [{ key: "raw" }] });
+
+		expect(
+			await screen.findByText(/is reserved for the request body/i),
+		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /^save$/i })).toBeDisabled();
+		expect(onSave).not.toHaveBeenCalled();
+	});
+});
+
+describe("condition on an activation field", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("names the field by key and hides the task target", async () => {
+		const onSave = vi.fn();
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<AutomationNodeConfigPanel
+					node={node}
+					projectId="p1"
+					automationId="a1"
+					statuses={[{ id: "s1", name: "Todo" } as never]}
+					customFields={[]}
+					taskTypes={[]}
+					canEdit
+					onSave={onSave}
+					onClose={vi.fn()}
+					onRemove={vi.fn()}
+				/>
+			</QueryClientProvider>,
+		);
+		// field, operator, value, and the target picker a task field needs.
+		expect(screen.getAllByRole("combobox")).toHaveLength(4);
+
+		await userEvent.click(screen.getAllByRole("combobox")[0]);
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: /activation field/i,
+			}),
+		);
+
+		// The value came from the request, not from a task: field and operator
+		// only, with a free-text key beside them.
+		expect(screen.getAllByRole("combobox")).toHaveLength(2);
+		const keyInput = screen.getByPlaceholderText(/field key, e\.g\. order_id/i);
+		fireEvent.change(keyInput, { target: { value: "order_id" } });
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		const saved = onSave.mock.calls[0][0] as {
+			branches: {
+				tree: { field: string; field_key?: string; target?: unknown };
+			}[];
+		};
+		expect(saved.branches[0].tree.field).toBe("event_field");
+		expect(saved.branches[0].tree.field_key).toBe("order_id");
+		expect(saved.branches[0].tree.target).toBeUndefined();
+	});
+});

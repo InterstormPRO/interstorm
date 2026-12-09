@@ -1,8 +1,12 @@
 package handler
 
 import (
+	"bytes"
+	"encoding/json"
+	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -575,6 +579,10 @@ func (h *AutomationHandler) GetAutomationDependencyMap(w http.ResponseWriter, r 
 // entirely inside automationdom.Service.HandleWebhookTrigger. Responds 202
 // as soon as the token is verified and the run is durably queued, without
 // waiting for the graph walk to finish (see events.StreamAutomationExternalTriggers).
+//
+// The JSON body, if any, becomes the activation's {{event.*}} fields; it is
+// capped before being buffered, because this route accepts unauthenticated
+// traffic.
 func (h *AutomationHandler) ReceiveWebhook(w http.ResponseWriter, r *http.Request) {
 	nodeID, err := parseAutomationNodeID(r)
 	if err != nil {
@@ -586,11 +594,118 @@ func (h *AutomationHandler) ReceiveWebhook(w http.ResponseWriter, r *http.Reques
 		presenter.Error(w, r, automationdom.ErrWebhookTokenInvalid)
 		return
 	}
-	if err := h.svc.HandleWebhookTrigger(r.Context(), nodeID, token); err != nil {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, automationdom.MaxEventBodyBytes))
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodePayloadTooLarge, "webhook body is unreadable or too large"))
+		return
+	}
+	runID, err := h.svc.HandleWebhookTrigger(r.Context(), nodeID, token, body)
+	if err != nil {
 		presenter.Error(w, r, err)
 		return
 	}
-	presenter.Accepted(w, r, map[string]any{"accepted": true})
+	presenter.Accepted(w, r, map[string]any{"accepted": true, "run_id": runID})
+}
+
+// maxRunWaitMS bounds how long POST .../automations/:automationId/run will hold
+// the connection for the walk. It exists for the "I pressed run and want to see
+// what happened" case; a graph that pauses on a wait or an agent conversation
+// can't be made synchronous by asking harder, so the response carries the run id
+// and GET .../runs/:runId finishes the story.
+const maxRunWaitMS = 5000
+
+// RunAutomation handles POST /projects/:projectId/automations/:automationId/run.
+// It is the authenticated twin of ReceiveWebhook: same fields, same run, same
+// idempotency window, reached through workflows:write instead of a node token —
+// which is what makes the builder's own "Run" button and a server-side caller
+// exercise one path rather than two that can drift.
+func (h *AutomationHandler) RunAutomation(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	automationID, err := parseAutomationID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, automationdom.MaxEventBodyBytes))
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodePayloadTooLarge, "request body is unreadable or too large"))
+		return
+	}
+	// An absent body is a legitimate run: a trigger that declared no fields
+	// starts the graph with no event variables, exactly as it did before.
+	var req dto.RunAutomationRequest
+	if len(bytes.TrimSpace(body)) > 0 {
+		if err := json.Unmarshal(body, &req); err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "request body must be a JSON object"))
+			return
+		}
+	}
+
+	wait := 0
+	if req.WaitMS != nil {
+		wait = *req.WaitMS
+	}
+	if wait < 0 {
+		wait = 0
+	}
+	if wait > maxRunWaitMS {
+		wait = maxRunWaitMS
+	}
+
+	// The header is the more specific statement of "this is the same case" —
+	// it is what an HTTP client's retry layer sets, independent of the body.
+	key := req.IdempotencyKey
+	if header := strings.TrimSpace(r.Header.Get("Idempotency-Key")); header != "" {
+		key = &header
+	}
+
+	outcome, err := h.svc.RunAutomation(r.Context(), automationdom.RunAutomationInput{
+		ProjectID:      projectID,
+		AutomationID:   automationID,
+		NodeID:         req.NodeID,
+		Body:           req.Fields,
+		IdempotencyKey: key,
+		Wait:           time.Duration(wait) * time.Millisecond,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	// 202 even when the wait succeeded: what this response guarantees is that
+	// the run was accepted, and status merely reports what was known when the
+	// window closed.
+	presenter.Accepted(w, r, dto.NewRunOutcomeResponse(outcome))
+}
+
+// GetAutomationRun handles GET /projects/:projectId/automations/:automationId/runs/:runId —
+// the single-run read a caller holding a run_id polls after its wait window
+// closed. The per-node trace stays on .../runs/:runId/steps.
+func (h *AutomationHandler) GetAutomationRun(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	automationID, err := parseAutomationID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	runID, err := parseAutomationRunID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	run, err := h.svc.GetRun(r.Context(), projectID, automationID, runID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.NewAutomationRunResponse(run))
 }
 
 // --- helpers ----------------------------------------------------------------

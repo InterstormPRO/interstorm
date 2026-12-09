@@ -744,6 +744,18 @@ const (
 	CodeAutomationWebhookTokenInvalid Code = "AUTOMATION_WEBHOOK_TOKEN_INVALID"
 	// CodeAutomationUpdateTaskSelfParent indicates an update_task node would set the triggered task as its own parent.
 	CodeAutomationUpdateTaskSelfParent Code = "AUTOMATION_UPDATE_TASK_SELF_PARENT"
+	// CodeAutomationInputInvalid indicates an external activation's body broke the
+	// trigger node's declared field contract, so nothing was started.
+	CodeAutomationInputInvalid Code = "AUTOMATION_INPUT_INVALID"
+	// CodeAutomationInactive indicates a run was requested of an automation that is
+	// not active.
+	CodeAutomationInactive Code = "AUTOMATION_NOT_ACTIVE"
+	// CodeAutomationNoAPITrigger indicates an authenticated run was requested of an
+	// automation that has no webhook trigger to run.
+	CodeAutomationNoAPITrigger Code = "AUTOMATION_NO_API_TRIGGER"
+	// CodeAutomationAmbiguousAPITrigger indicates the automation has several webhook
+	// triggers and the request did not say which to run.
+	CodeAutomationAmbiguousAPITrigger Code = "AUTOMATION_AMBIGUOUS_API_TRIGGER"
 
 	// --- Document automation (docauto) errors ---------------------------------
 

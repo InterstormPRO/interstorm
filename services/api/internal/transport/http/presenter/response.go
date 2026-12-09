@@ -795,6 +795,14 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeAutomationUpdateTaskSelfParent
 	case errors.Is(err, automationdom.ErrBlockDisabled):
 		return http.StatusConflict, apierr.CodeAutomationBlockDisabled
+	case errors.Is(err, automationdom.ErrInputInvalid):
+		return http.StatusBadRequest, apierr.CodeAutomationInputInvalid
+	case errors.Is(err, automationdom.ErrAutomationInactive):
+		return http.StatusConflict, apierr.CodeAutomationInactive
+	case errors.Is(err, automationdom.ErrNoAPITrigger):
+		return http.StatusBadRequest, apierr.CodeAutomationNoAPITrigger
+	case errors.Is(err, automationdom.ErrAmbiguousAPITrigger):
+		return http.StatusBadRequest, apierr.CodeAutomationAmbiguousAPITrigger
 	// --- Document automation (docauto) errors ------------------------------
 	case errors.Is(err, docautodom.ErrFormNotFound):
 		return http.StatusNotFound, apierr.CodeDocautoFormNotFound

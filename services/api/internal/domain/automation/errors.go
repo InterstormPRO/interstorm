@@ -36,4 +36,20 @@ var (
 	// running (the worker does not consult the registry), but new or edited
 	// nodes of a disabled block are rejected.
 	ErrBlockDisabled = errors.New("automation: this block is disabled by the administrator")
+	// ErrInputInvalid is returned by an external activation before a run is
+	// created, when the caller's body breaks the trigger node's declared
+	// field contract: not a JSON object, a required field missing, or a value
+	// of the wrong type or outside the declared options. The caller's own
+	// mistake, so it surfaces as 400 rather than a failed run.
+	ErrInputInvalid = errors.New("automation: input does not match the trigger's declared fields")
+	// ErrAutomationInactive is returned by the authenticated run endpoint when
+	// the graph is not active. The worker ignores events for inactive
+	// automations, so accepting such a request would answer "accepted" and run
+	// nothing — a refusal is the honest answer instead.
+	ErrAutomationInactive = errors.New("automation: this automation is not active, activate it before triggering a run")
+	// ErrNoAPITrigger is returned when a graph has no api_trigger node to run.
+	ErrNoAPITrigger = errors.New("automation: no webhook trigger to run in this automation")
+	// ErrAmbiguousAPITrigger is returned when the graph has several
+	// api_trigger nodes and the request omitted node_id.
+	ErrAmbiguousAPITrigger = errors.New("automation: this automation has several webhook triggers, specify which node to run")
 )

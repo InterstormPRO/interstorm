@@ -46,6 +46,20 @@ type AddAutomationEdgeRequest struct {
 	TargetNodeID uuid.UUID `json:"target_node_id"`
 }
 
+// RunAutomationRequest is the body of POST .../automations/:automationId/run —
+// an authenticated external activation. Fields is the JSON object whose keys
+// become {{event.*}} for the walk; it is passed through unvalidated so the
+// trigger node's own declared field contract is the single place that contract
+// lives. NodeID picks the trigger when the graph has several. IdempotencyKey is
+// optional here because the request's Idempotency-Key header is the preferred
+// place for it, and it wins when both are given.
+type RunAutomationRequest struct {
+	NodeID         *uuid.UUID      `json:"node_id"`
+	Fields         json.RawMessage `json:"fields"`
+	IdempotencyKey *string         `json:"idempotency_key"`
+	WaitMS         *int            `json:"wait_ms"`
+}
+
 // --- Responses -------------------------------------------------------------
 
 // AutomationResponse is the public representation of an automationdom.Automation.
@@ -155,6 +169,11 @@ type AutomationRunResponse struct {
 	Status     string     `json:"status"`
 	StartedAt  time.Time  `json:"started_at"`
 	FinishedAt *time.Time `json:"finished_at"`
+	// ExternalKey is the business key an external activation claimed this run
+	// under, nil for every run started by another trigger and for an activation
+	// that sent no key. It is what makes a redelivered call visible in the
+	// history rather than invisible as an identical-looking second run.
+	ExternalKey *string `json:"external_key"`
 }
 
 // NewAutomationRunResponse builds an AutomationRunResponse from a domain Run.
@@ -167,7 +186,40 @@ func NewAutomationRunResponse(r *automationdom.Run) AutomationRunResponse {
 		Status:        string(r.Status),
 		StartedAt:     r.StartedAt,
 		FinishedAt:    r.FinishedAt,
+		ExternalKey:   r.ExternalKey,
 	}
+}
+
+// RunOutcomeResponse is what an external activation answers with.
+//
+// Status is "running" whenever the walk did not finish inside the caller's wait
+// window — which is the normal case for a graph that pauses on a wait or an
+// agent conversation, and why RunID is the part of this response worth keeping.
+// Steps is filled only when a wait did reach a terminal status; otherwise read
+// GET .../runs/:runId/steps.
+type RunOutcomeResponse struct {
+	RunID     uuid.UUID                   `json:"run_id"`
+	Status    string                      `json:"status"`
+	StartedAt time.Time                   `json:"started_at"`
+	Duplicate bool                        `json:"duplicate"`
+	Steps     []AutomationRunStepResponse `json:"steps,omitempty"`
+}
+
+// NewRunOutcomeResponse builds a RunOutcomeResponse from a domain RunOutcome.
+func NewRunOutcomeResponse(o *automationdom.RunOutcome) RunOutcomeResponse {
+	resp := RunOutcomeResponse{
+		RunID:     o.RunID,
+		Status:    string(o.Status),
+		StartedAt: o.StartedAt,
+		Duplicate: o.Duplicate,
+	}
+	if len(o.Steps) > 0 {
+		resp.Steps = make([]AutomationRunStepResponse, 0, len(o.Steps))
+		for _, s := range o.Steps {
+			resp.Steps = append(resp.Steps, NewAutomationRunStepResponse(s))
+		}
+	}
+	return resp
 }
 
 // AutomationRunStepResponse is the public representation of an automationdom.RunStep.

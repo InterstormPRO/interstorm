@@ -181,6 +181,10 @@ type runRecord struct {
 	Status        string     `db:"status"`
 	StartedAt     time.Time  `db:"started_at"`
 	FinishedAt    *time.Time `db:"finished_at"`
+	// ExternalKey is set only by an external activation that declared a
+	// business key; see AutomationRepository.ClaimRun.
+	ExternalKey          *string    `db:"external_key"`
+	ExternalKeyExpiresAt *time.Time `db:"external_key_expires_at"`
 }
 
 func (rec *runRecord) toDomain() (*automationdom.Run, error) {
@@ -205,13 +209,15 @@ func (rec *runRecord) toDomain() (*automationdom.Run, error) {
 		taskID = &parsed
 	}
 	return &automationdom.Run{
-		ID:            id,
-		AutomationID:  automationID,
-		TriggerNodeID: triggerNodeID,
-		TaskID:        taskID,
-		Status:        automationdom.RunStatus(rec.Status),
-		StartedAt:     rec.StartedAt,
-		FinishedAt:    rec.FinishedAt,
+		ID:                   id,
+		AutomationID:         automationID,
+		TriggerNodeID:        triggerNodeID,
+		TaskID:               taskID,
+		Status:               automationdom.RunStatus(rec.Status),
+		StartedAt:            rec.StartedAt,
+		FinishedAt:           rec.FinishedAt,
+		ExternalKey:          rec.ExternalKey,
+		ExternalKeyExpiresAt: rec.ExternalKeyExpiresAt,
 	}, nil
 }
 
@@ -740,16 +746,114 @@ func (r *AutomationRepository) FindAutomationByNodeID(ctx context.Context, nodeI
 
 // CreateRun implements automationdom.Repository.CreateRun.
 func (r *AutomationRepository) CreateRun(ctx context.Context, run *automationdom.Run) error {
+	return insertRunRow(ctx, r.db, run)
+}
+
+// runExecer is the slice of sqlx this path needs, so insertRunRow runs
+// unchanged against the pool (CreateRun) and against a transaction (ClaimRun).
+type runExecer interface {
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
+func insertRunRow(ctx context.Context, db runExecer, run *automationdom.Run) error {
 	var taskID any
 	if run.TaskID != nil {
 		taskID = run.TaskID.String()
 	}
-	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO automation_runs (id, automation_id, trigger_node_id, task_id, status, started_at, finished_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		run.ID.String(), run.AutomationID.String(), run.TriggerNodeID.String(), taskID, string(run.Status), run.StartedAt, run.FinishedAt,
+	var externalKey any
+	if run.ExternalKey != nil {
+		externalKey = *run.ExternalKey
+	}
+	_, err := db.ExecContext(ctx, `
+		INSERT INTO automation_runs (id, automation_id, trigger_node_id, task_id, status, started_at, finished_at, external_key, external_key_expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+		run.ID.String(), run.AutomationID.String(), run.TriggerNodeID.String(), taskID, string(run.Status), run.StartedAt, run.FinishedAt, externalKey, run.ExternalKeyExpiresAt,
 	)
 	return err
+}
+
+// claimRunMaxAttempts bounds the retry below. Two is enough for the only race
+// that can happen here, and a third attempt would mean something is wrong with
+// the database rather than with the timing.
+const claimRunMaxAttempts = 2
+
+// ClaimRun implements automationdom.Repository.ClaimRun.
+//
+// With no external key it is an ordinary insert. With one, the run is claimed:
+// the (trigger_node_id, external_key) unique index makes "has this node already
+// started a run for this case?" a constraint rather than a read-then-write that
+// two concurrent retries could both win.
+//
+// The window cannot live in the index — Postgres refuses a predicate over
+// now() — so an expired claim is released first, inside the same transaction as
+// the insert, and the plain index is free to accept the key again. Losing the
+// race is the successful case for a caller: the existing row comes back with
+// won=false.
+func (r *AutomationRepository) ClaimRun(ctx context.Context, run *automationdom.Run) (*automationdom.Run, bool, error) {
+	if run.ExternalKey == nil {
+		if err := insertRunRow(ctx, r.db, run); err != nil {
+			return nil, false, err
+		}
+		return run, true, nil
+	}
+	key := *run.ExternalKey
+	nodeID := run.TriggerNodeID.String()
+
+	lastErr := error(automationdom.ErrRunNotFound)
+	for attempt := 0; attempt < claimRunMaxAttempts; attempt++ {
+		err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
+			if _, err := tx.ExecContext(ctx, `
+				UPDATE automation_runs
+				   SET external_key = NULL, external_key_expires_at = NULL
+				 WHERE trigger_node_id = $1 AND external_key = $2
+				   AND external_key_expires_at IS NOT NULL AND external_key_expires_at <= NOW()`,
+				nodeID, key,
+			); err != nil {
+				return err
+			}
+			return insertRunRow(ctx, tx, run)
+		})
+		if err == nil {
+			return run, true, nil
+		}
+		if _, conflicted := uniqueViolationConstraint(err); !conflicted {
+			return nil, false, err
+		}
+
+		// Someone else holds the key. Their transaction has committed — a
+		// unique-index conflict blocks until it resolves — so the row is
+		// readable now.
+		existing, findErr := r.findRunByExternalKey(ctx, run.TriggerNodeID, key)
+		if findErr != nil {
+			return nil, false, findErr
+		}
+		if existing != nil {
+			return existing, false, nil
+		}
+		// The conflict came from a claim released by a concurrent transaction
+		// in the instant between its commit and ours, so the key is free again.
+		// Loop, and let the next attempt insert.
+		lastErr = err
+	}
+	return nil, false, fmt.Errorf("automation repo: claim run for node %s key %q: %w", nodeID, key, lastErr)
+}
+
+// findRunByExternalKey returns the run currently claiming (nodeID, key), or nil
+// when none is. Only ever called on the conflict path, so the extra round trip
+// costs a redelivered request and never a fresh one.
+func (r *AutomationRepository) findRunByExternalKey(ctx context.Context, nodeID uuid.UUID, key string) (*automationdom.Run, error) {
+	const q = `
+		SELECT id, automation_id, trigger_node_id, task_id, status, started_at, finished_at,
+		       external_key, external_key_expires_at
+		FROM automation_runs WHERE trigger_node_id = $1 AND external_key = $2`
+	var rec runRecord
+	if err := r.db.GetContext(ctx, &rec, q, nodeID.String(), key); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("automation repo: find run by external key: %w", err)
+	}
+	return rec.toDomain()
 }
 
 // UpdateRun implements automationdom.Repository.UpdateRun.
@@ -764,7 +868,8 @@ func (r *AutomationRepository) UpdateRun(ctx context.Context, run *automationdom
 // FindRunByID implements automationdom.Repository.FindRunByID.
 func (r *AutomationRepository) FindRunByID(ctx context.Context, id uuid.UUID) (*automationdom.Run, error) {
 	const q = `
-		SELECT id, automation_id, trigger_node_id, task_id, status, started_at, finished_at
+		SELECT id, automation_id, trigger_node_id, task_id, status, started_at, finished_at,
+		       external_key, external_key_expires_at
 		FROM automation_runs WHERE id = $1`
 	var rec runRecord
 	if err := r.db.GetContext(ctx, &rec, q, id.String()); err != nil {
@@ -783,7 +888,8 @@ func (r *AutomationRepository) ListRunsByAutomation(ctx context.Context, automat
 		limit = 50
 	}
 	q := `
-		SELECT id, automation_id, trigger_node_id, task_id, status, started_at, finished_at
+		SELECT id, automation_id, trigger_node_id, task_id, status, started_at, finished_at,
+		       external_key, external_key_expires_at
 		FROM automation_runs WHERE automation_id = $1`
 	args := []any{automationID.String()}
 	if cursorAfter != nil {

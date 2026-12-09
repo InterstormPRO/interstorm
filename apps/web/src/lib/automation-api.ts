@@ -184,6 +184,11 @@ export interface AutomationRun {
 	status: RunStatus;
 	started_at: string;
 	finished_at: string | null;
+	/** External activations only: the business key this run was claimed under
+	 * (the Idempotency-Key header or the trigger's idempotency_field value).
+	 * Two deliveries of the same key inside the dedup window are the same run,
+	 * and this is what makes that visible in the history. */
+	external_key?: string | null;
 }
 
 export interface AutomationRunStep {
@@ -278,6 +283,38 @@ export interface TriggerConfig {
 	sprint_id?: string;
 	/** field_changed: which field to watch (see CHANGED_FIELDS). */
 	field?: ChangedField;
+	/** api_trigger: the fields an external activation has to carry. Each one
+	 * becomes `{{event.<key>}}` for the whole walk and a condition field; the
+	 * whole body also arrives verbatim as `{{event.raw}}`. Declaring a field
+	 * is what makes a missing or wrongly-typed value fail the call with a 400
+	 * before any run exists. */
+	input_fields?: TriggerInputField[];
+	/** api_trigger: which declared field's value identifies "this same call
+	 * again" — a repeat within the dedup window returns the first run's id
+	 * instead of starting a second one. Omitted means no deduplication. */
+	idempotency_field?: string;
+}
+
+export const INPUT_FIELD_TYPES = ["string", "number", "bool"] as const;
+export type InputFieldType = (typeof INPUT_FIELD_TYPES)[number];
+
+/** Mirrors automationdom.MaxInputFields — the cap on one api_trigger node. */
+export const MAX_TRIGGER_INPUT_FIELDS = 30;
+/** Mirrors automationdom.RawEventVarKey — the whole body arrives under this
+ * one, so no declared field may take its name. */
+export const RESERVED_EVENT_FIELD_KEYS = ["raw"];
+
+/** One declared input of an api_trigger node. `key` is the JSON body key and
+ * the `{{event.<key>}}` variable name, so it has to be a plain identifier and
+ * can never be "raw" (reserved for the whole body). */
+export interface TriggerInputField {
+	key: string;
+	type?: InputFieldType;
+	required?: boolean;
+	/** string only: the values the field may take. */
+	enum?: string[];
+	label?: string;
+	description?: string;
 }
 
 /** The task fields a field_changed trigger can watch — the names the task
@@ -336,7 +373,12 @@ export type ConditionField =
 	 * satisfies is_empty. */
 	| "docauto_status"
 	| "docauto_issue_count"
-	| "docauto_disagreement_count";
+	| "docauto_disagreement_count"
+	/** The field an external activation carried, named by `field_key` (see
+	 * TriggerConfig.input_fields). Evaluated against the run's own event
+	 * variables rather than the task, so a run started by any other trigger
+	 * only satisfies is_empty / is_not_empty. */
+	| "event_field";
 
 /** Which task a condition leaf or action operates on, relative to the
  * walk's own bound task — "self" (or omitted) is the walk's own task, the
@@ -927,6 +969,64 @@ export async function listAutomationRunSteps(
 		SuccessEnvelope<{ items: AutomationRunStep[] }>
 	>(`/projects/${projectId}/automations/${automationId}/runs/${runId}/steps`);
 	return data.data.items;
+}
+
+/** Mirrors the handler's maxRunWaitMS — how long a caller may ask the server to
+ * watch the walk before it has to come back with just the run id. */
+export const MAX_RUN_WAIT_MS = 5000;
+
+/** The body of POST .../automations/:automationId/run — an authenticated
+ * external activation. `fields` is the JSON object whose keys become
+ * `{{event.*}}` for the walk; the trigger node's declared input_fields decide
+ * what is required, so an unmet contract fails with a 400 before any run. */
+export interface RunAutomationPayload {
+	/** Picks the trigger node when the graph has several api_trigger nodes. */
+	node_id?: string;
+	fields?: Record<string, unknown>;
+	/** Wins over the trigger's idempotency_field; the two ask the same question
+	 * — "is this the same call as one I already started?". */
+	idempotency_key?: string;
+	/** How long to watch the walk for, in milliseconds (cap 5000). A graph that
+	 * pauses on a wait or an agent conversation answers "running" at the cap and
+	 * the caller keeps watching through getAutomationRun. */
+	wait_ms?: number;
+}
+
+/** What an external activation returns: the run id first, the walk's result
+ * only if it happened to finish inside the caller's wait window. */
+export interface RunOutcome {
+	run_id: string;
+	status: RunStatus;
+	started_at: string;
+	/** True when this key had already started the run inside the dedup window —
+	 * the same run_id came back and no second walk was published. */
+	duplicate: boolean;
+	steps?: AutomationRunStep[];
+}
+
+export async function runAutomation(
+	projectId: string,
+	automationId: string,
+	payload: RunAutomationPayload,
+): Promise<RunOutcome> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<RunOutcome>>(
+		`/projects/${projectId}/automations/${automationId}/run`,
+		payload,
+	);
+	return data.data;
+}
+
+/** One run's current state — how a caller follows an activation that returned
+ * before its graph finished. */
+export async function getAutomationRun(
+	projectId: string,
+	automationId: string,
+	runId: string,
+): Promise<AutomationRun> {
+	const { data } = await apiClient.instance.get<SuccessEnvelope<AutomationRun>>(
+		`/projects/${projectId}/automations/${automationId}/runs/${runId}`,
+	);
+	return data.data;
 }
 
 export async function getAutomationDependencyMap(

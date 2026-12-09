@@ -85,6 +85,8 @@ import {
 	type DynamicValue,
 	generateWebhookToken,
 	IDEMPOTENCY_KEY_MAX,
+	INPUT_FIELD_TYPES,
+	type InputFieldType,
 	isLiteralCredentialHeader,
 	JEV_ANSWER_TYPES,
 	JEV_CONDITION_NODE_TYPE,
@@ -92,15 +94,18 @@ import {
 	type JevConditionConfig,
 	LINK_TYPES,
 	type LinkType,
+	MAX_TRIGGER_INPUT_FIELDS,
 	MULTI_VALUED_TARGET_KINDS,
 	type NotifyRecipient,
 	type PluginNodeConfigSchema,
 	type PluginNodeConfigSchemaProperty,
+	RESERVED_EVENT_FIELD_KEYS,
 	type TaskFieldUpdate,
 	type TaskTarget,
 	type TaskTargetKind,
 	TRIGGER_TYPES,
 	type TriggerConfig,
+	type TriggerInputField,
 	webhookTokenKey,
 	webhookTokenQueryOptions,
 } from "@/lib/automation-api";
@@ -194,7 +199,8 @@ function fromDateInputValue(value: string): string {
 // importance/story_points (planning), tags, reporter, sprint/epic
 // (organization), the two dates, and custom_field last since it's the
 // generic catch-all that needs a second field_key picker. The run-scoped
-// groups follow: the sprint fields, then the document fields.
+// groups follow: the sprint fields, then the document fields, then the fields
+// an external activation carried (also picked by key, see event_field below).
 const CONDITION_FIELDS: ConditionField[] = [
 	"title",
 	"status_id",
@@ -218,6 +224,7 @@ const CONDITION_FIELDS: ConditionField[] = [
 	"docauto_status",
 	"docauto_issue_count",
 	"docauto_disagreement_count",
+	"event_field",
 ];
 
 // SPRINT_CONDITION_FIELDS evaluate against the walk's current sprint (set
@@ -240,6 +247,12 @@ const DOCAUTO_CONDITION_FIELDS: ConditionField[] = [
 	"docauto_issue_count",
 	"docauto_disagreement_count",
 ];
+
+// EVENT_CONDITION_FIELDS evaluate against the fields the external activation
+// carried (its leaf field_key names one of the trigger's declared input_fields)
+// rather than the task — mirrors IsEventField in domain/automation/condition.go.
+// Like the two groups above, these have no task to point a Target picker at.
+const EVENT_CONDITION_FIELDS: ConditionField[] = ["event_field"];
 
 // The document statuses a docauto condition can compare against — the
 // values of docauto's DocumentStatus.
@@ -328,6 +341,18 @@ const OPERATORS_BY_FIELD: Record<ConditionField, ConditionOperator[]> = {
 	docauto_disagreement_count: [
 		"equals",
 		"not_equals",
+		"greater_than",
+		"less_than",
+		"is_empty",
+		"is_not_empty",
+	],
+	// Event values reach the walk as strings, so comparison behaves like
+	// custom_field: text for equals/not_equals/contains, numeric when both
+	// sides parse as numbers (see ConditionLeaf.EvaluateEvent).
+	event_field: [
+		"equals",
+		"not_equals",
+		"contains",
 		"greater_than",
 		"less_than",
 		"is_empty",
@@ -1206,6 +1231,15 @@ function TriggerConfigForm({
 		config.watched_task_ids ?? [],
 	);
 	const [targetTaskId, setTargetTaskId] = useState(config.target_task_id ?? "");
+	// api_trigger: the declared input fields, as editable rows. Each one is what
+	// an external caller has to carry, so the same list drives the run dialog's
+	// form and the {{event.*}} names available downstream.
+	const [inputFields, setInputFields] = useState<TriggerInputField[]>(
+		config.input_fields ?? [],
+	);
+	const [idempotencyField, setIdempotencyField] = useState(
+		config.idempotency_field ?? "",
+	);
 	const [cronExpression, setCronExpression] = useState(
 		config.cron_expression ?? "",
 	);
@@ -1569,6 +1603,8 @@ function TriggerConfigForm({
 	}
 
 	if (type === "api_trigger") {
+		const fieldsProblem = inputFieldsProblem(inputFields, idempotencyField);
+		const declared = normalizeInputFields(inputFields);
 		return (
 			<div className="space-y-3">
 				<div className="space-y-1.5">
@@ -1583,11 +1619,29 @@ function TriggerConfigForm({
 						{t("automation.nodeConfig.trigger.apiTriggerTargetTaskHint")}
 					</p>
 				</div>
+				<TriggerInputFieldsSection
+					fields={inputFields}
+					idempotencyField={idempotencyField}
+					nodeId={nodeId}
+					canEdit={canEdit}
+					onChange={(next) => {
+						setInputFields(next.fields);
+						setIdempotencyField(next.idempotencyField);
+					}}
+				/>
+				{fieldsProblem && canEdit && (
+					<p className="text-xs text-destructive">{t(fieldsProblem)}</p>
+				)}
 				{canEdit && (
 					<SaveButton
 						saving={saving}
+						disabled={fieldsProblem !== null}
 						onClick={() =>
-							onSave({ target_task_id: targetTaskId.trim() || undefined })
+							onSave({
+								target_task_id: targetTaskId.trim() || undefined,
+								input_fields: declared.length > 0 ? declared : undefined,
+								idempotency_field: idempotencyField.trim() || undefined,
+							})
 						}
 					/>
 				)}
@@ -2122,6 +2176,352 @@ function WebhookTokenSection({
 	);
 }
 
+// ── api_trigger input fields ─────────────────────────────────────────────────
+// The contract an external activation has to satisfy: which body keys the
+// caller sends, what each one is, and which one stands for "this same call
+// again". Everything downstream reads this list — {{event.<key>}} in block
+// templates, the event_field condition group, the builder's run dialog — so it
+// is declared here and nowhere else.
+
+// Mirrors service/automation.isEventVarKey: the key has to survive the template
+// renderer's {{event.*}} matcher, or a template could never substitute it.
+const EVENT_FIELD_KEY_RE = /^[A-Za-z0-9_]+$/;
+
+// Mirrors service/automation.validateInputFieldDeclarations, the check the
+// server runs on save. Kept in step deliberately: the builder should not offer
+// a contract the API would answer with a 400, and the run dialog is built from
+// the same rules. Returns the i18n key of the first problem, or null — the keys
+// are named rather than `string` so `t()` stays checked against the locales.
+type InputFieldsProblem =
+	| "automation.nodeConfig.trigger.inputKeyMissing"
+	| "automation.nodeConfig.trigger.inputKeyInvalid"
+	| "automation.nodeConfig.trigger.inputKeyReserved"
+	| "automation.nodeConfig.trigger.inputKeyDuplicate"
+	| "automation.nodeConfig.trigger.inputEnumNeedsString"
+	| "automation.nodeConfig.trigger.inputIdempotencyUnknown";
+
+function inputFieldsProblem(
+	fields: TriggerInputField[],
+	idempotencyField: string,
+): InputFieldsProblem | null {
+	const seen = new Set<string>();
+	for (const field of fields) {
+		const key = field.key.trim();
+		if (!key) return "automation.nodeConfig.trigger.inputKeyMissing";
+		if (!EVENT_FIELD_KEY_RE.test(key)) {
+			return "automation.nodeConfig.trigger.inputKeyInvalid";
+		}
+		if (RESERVED_EVENT_FIELD_KEYS.includes(key)) {
+			return "automation.nodeConfig.trigger.inputKeyReserved";
+		}
+		if (seen.has(key)) return "automation.nodeConfig.trigger.inputKeyDuplicate";
+		seen.add(key);
+		const type = field.type ?? "string";
+		const options = field.enum ?? [];
+		if (options.length > 0 && type !== "string") {
+			return "automation.nodeConfig.trigger.inputEnumNeedsString";
+		}
+	}
+	if (idempotencyField.trim() && !seen.has(idempotencyField.trim())) {
+		return "automation.nodeConfig.trigger.inputIdempotencyUnknown";
+	}
+	return null;
+}
+
+/** The shape to store: trimmed everywhere, empty strings left out, and a type
+ * always written so an old node's config and a new one read the same way. */
+function normalizeInputFields(
+	fields: TriggerInputField[],
+): TriggerInputField[] {
+	const out: TriggerInputField[] = [];
+	for (const field of fields) {
+		const key = field.key.trim();
+		if (!key) continue;
+		const type = field.type ?? "string";
+		const options =
+			type === "string"
+				? (field.enum ?? []).map((option) => option.trim()).filter(Boolean)
+				: [];
+		out.push({
+			key,
+			type,
+			...(field.required ? { required: true } : {}),
+			...(options.length > 0 ? { enum: options } : {}),
+			...(field.label?.trim() ? { label: field.label.trim() } : {}),
+			...(field.description?.trim()
+				? { description: field.description.trim() }
+				: {}),
+		});
+	}
+	return out;
+}
+
+/** A body that satisfies the declaration, for the copyable curl example. */
+function sampleEventBody(fields: TriggerInputField[]): Record<string, unknown> {
+	const body: Record<string, unknown> = {};
+	for (const field of fields) {
+		const key = field.key.trim();
+		if (!key) continue;
+		const type = field.type ?? "string";
+		if (type === "number") body[key] = 1;
+		else if (type === "bool") body[key] = true;
+		else body[key] = field.enum?.[0]?.trim() || "value";
+	}
+	return body;
+}
+
+function TriggerInputFieldsSection({
+	fields,
+	idempotencyField,
+	nodeId,
+	canEdit,
+	onChange,
+}: {
+	fields: TriggerInputField[];
+	idempotencyField: string;
+	nodeId: string;
+	canEdit: boolean;
+	onChange: (next: {
+		fields: TriggerInputField[];
+		idempotencyField: string;
+	}) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const [copied, setCopied] = useState(false);
+	// The keys a caller actually sends, in declaration order and without
+	// duplicates — what the business-key picker lists.
+	const declaredKeys = [
+		...new Set(fields.map((field) => field.key.trim()).filter(Boolean)),
+	];
+	const webhookUrl = `${window.location.origin}/api/v1/webhooks/automations/${nodeId}`;
+	const curlExample = [
+		`curl -X POST '${webhookUrl}' \\`,
+		"  -H 'Content-Type: application/json' \\",
+		"  -H 'X-Webhook-Token: YOUR_TOKEN' \\",
+		`  -d '${JSON.stringify(sampleEventBody(fields))}'`,
+	].join("\n");
+
+	function update(i: number, patch: Partial<TriggerInputField>) {
+		onChange({
+			fields: fields.map((f, idx) => (idx === i ? { ...f, ...patch } : f)),
+			idempotencyField,
+		});
+	}
+	function remove(i: number) {
+		const removed = fields[i]?.key.trim();
+		onChange({
+			fields: fields.filter((_, idx) => idx !== i),
+			// Losing the field loses the business key with it; leaving a dangling
+			// name would be a contract the server refuses on save.
+			idempotencyField:
+				idempotencyField && idempotencyField === removed
+					? ""
+					: idempotencyField,
+		});
+	}
+	async function handleCopy() {
+		if (await copyToClipboard(curlExample)) setCopied(true);
+	}
+
+	return (
+		<div className="space-y-2 border-t border-border/60 pt-3">
+			<Label>{t("automation.nodeConfig.trigger.inputFieldsLabel")}</Label>
+			<p className="text-xs text-muted-foreground">
+				{t("automation.nodeConfig.trigger.inputFieldsHint")}
+			</p>
+			{fields.map((field, i) => {
+				const type = field.type ?? "string";
+				return (
+					<div
+						// biome-ignore lint/suspicious/noArrayIndexKey: input rows aren't stable keys until saved
+						key={i}
+						className="space-y-1.5 rounded-md border border-border/60 p-2"
+					>
+						<div className="flex items-center gap-1.5">
+							<Input
+								aria-label={t("automation.nodeConfig.trigger.inputKeyLabel")}
+								value={field.key}
+								onChange={(e) => update(i, { key: e.target.value })}
+								placeholder="order_id"
+								disabled={!canEdit}
+								className="h-7 min-w-0 flex-1 font-mono text-xs"
+							/>
+							<Select
+								value={type}
+								onValueChange={(v) => {
+									if (!v) return;
+									const next = v as InputFieldType;
+									update(i, {
+										type: next,
+										// Options mean nothing on a number or a flag, and the
+										// server rejects a contract that says otherwise.
+										enum: next === "string" ? field.enum : undefined,
+									});
+								}}
+								disabled={!canEdit}
+							>
+								<SelectTrigger className="h-7 w-24 shrink-0 text-xs">
+									<SelectValue>
+										{t(`automation.nodeConfig.trigger.inputTypes.${type}`)}
+									</SelectValue>
+								</SelectTrigger>
+								<SelectContent>
+									{INPUT_FIELD_TYPES.map((option) => (
+										<SelectItem key={option} value={option}>
+											{t(`automation.nodeConfig.trigger.inputTypes.${option}`)}
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+							{canEdit && (
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									className="size-7 shrink-0"
+									aria-label={t("automation.nodeConfig.trigger.inputRemove")}
+									onClick={() => remove(i)}
+								>
+									<Trash2 className="size-3.5" />
+								</Button>
+							)}
+						</div>
+						<div className="flex items-center justify-between gap-2">
+							<Label
+								htmlFor={`automation-input-required-${i}`}
+								className="text-xs font-normal text-muted-foreground"
+							>
+								{t("automation.nodeConfig.trigger.inputRequiredLabel")}
+							</Label>
+							<Switch
+								id={`automation-input-required-${i}`}
+								checked={!!field.required}
+								onCheckedChange={(on) => update(i, { required: on })}
+								disabled={!canEdit}
+							/>
+						</div>
+						{type === "string" && (
+							<Input
+								aria-label={t("automation.nodeConfig.trigger.inputEnumLabel")}
+								value={(field.enum ?? []).join(", ")}
+								onChange={(e) =>
+									update(i, {
+										// An empty entry stays while the author is mid-typing the
+										// next comma; normalizeInputFields drops it on save.
+										enum: e.target.value
+											.split(",")
+											.map((option) => option.trim())
+											.filter(
+												(option, idx, all) =>
+													!option || all.indexOf(option) === idx,
+											),
+									})
+								}
+								placeholder={t(
+									"automation.nodeConfig.trigger.inputEnumPlaceholder",
+								)}
+								disabled={!canEdit}
+								className="h-7 text-xs"
+							/>
+						)}
+						<Input
+							aria-label={t("automation.nodeConfig.trigger.inputLabelLabel")}
+							value={field.label ?? ""}
+							onChange={(e) => update(i, { label: e.target.value })}
+							placeholder={t("automation.nodeConfig.trigger.inputLabelHint")}
+							disabled={!canEdit}
+							className="h-7 text-xs"
+						/>
+					</div>
+				);
+			})}
+			{canEdit && fields.length < MAX_TRIGGER_INPUT_FIELDS && (
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					className="w-full"
+					onClick={() =>
+						onChange({
+							fields: [...fields, { key: "", type: "string" }],
+							idempotencyField,
+						})
+					}
+				>
+					<Plus className="size-3.5" />
+					{t("automation.nodeConfig.trigger.inputAdd")}
+				</Button>
+			)}
+			{fields.length > 0 && (
+				<div className="space-y-1.5">
+					<Label>{t("automation.nodeConfig.trigger.idempotencyLabel")}</Label>
+					<Select
+						value={idempotencyField || "__none__"}
+						onValueChange={(v) =>
+							onChange({
+								fields,
+								idempotencyField: !v || v === "__none__" ? "" : v,
+							})
+						}
+						disabled={!canEdit}
+					>
+						<SelectTrigger className="h-7 w-full text-xs">
+							<SelectValue
+								placeholder={t(
+									"automation.nodeConfig.trigger.idempotencyPlaceholder",
+								)}
+							>
+								{idempotencyField}
+							</SelectValue>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="__none__">
+								{t("automation.nodeConfig.trigger.idempotencyNone")}
+							</SelectItem>
+							{/* Only named rows can be the business key — a row still
+							 * being typed has no value to select. */}
+							{declaredKeys.map((key) => (
+								<SelectItem key={key} value={key}>
+									{key}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.trigger.idempotencyHint")}
+					</p>
+				</div>
+			)}
+			<div className="space-y-1.5">
+				<Label>{t("automation.nodeConfig.trigger.curlLabel")}</Label>
+				<div className="flex items-start gap-2">
+					<pre className="flex-1 overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-muted px-2 py-1.5 text-[11px]">
+						{curlExample}
+					</pre>
+					<Button
+						type="button"
+						variant="outline"
+						size="icon"
+						className="size-7 shrink-0"
+						aria-label={t("automation.nodeConfig.trigger.copy")}
+						onClick={handleCopy}
+					>
+						<Copy className="size-3.5" />
+					</Button>
+				</div>
+				{copied && (
+					<p className="text-xs text-success">
+						{t("automation.nodeConfig.trigger.copied")}
+					</p>
+				)}
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.trigger.curlHint")}
+				</p>
+			</div>
+		</div>
+	);
+}
+
 // ── Condition config form ────────────────────────────────────────────────────
 // Each branch is edited as a single leaf comparison (the common case); the
 // backend/domain model supports full nested AND/OR/NOT trees for
@@ -2299,6 +2699,20 @@ function ConditionConfigForm({
 									))}
 								</SelectContent>
 							</Select>
+						)}
+						{/* An event field is named by the trigger node's own declared
+						 * input_fields, which this form can't read — a plain input keeps
+						 * the author typing the key they declared (see EvaluateEvent). */}
+						{field === "event_field" && (
+							<Input
+								value={leaf?.field_key ?? ""}
+								onChange={(e) => updateLeaf(i, { field_key: e.target.value })}
+								placeholder={t(
+									"automation.nodeConfig.condition.eventFieldKeyPlaceholder",
+								)}
+								disabled={!canEdit}
+								className="h-7 font-mono text-xs"
+							/>
 						)}
 						{leaf?.operator !== "is_empty" &&
 							leaf?.operator !== "is_not_empty" &&
@@ -2481,13 +2895,15 @@ function ConditionConfigForm({
 								/>
 							))}
 						{/* A run-scoped field — a sprint-scoped one (see
-						 * SPRINT_CONDITION_FIELDS) or a document-scoped one (see
-						 * DOCAUTO_CONDITION_FIELDS) — always evaluates against the
-						 * walk's own sprint/document; Target has no effect on it
+						 * SPRINT_CONDITION_FIELDS), a document-scoped one (see
+						 * DOCAUTO_CONDITION_FIELDS) or one the activation carried
+						 * (see EVENT_CONDITION_FIELDS) — always evaluates against the
+						 * walk's own sprint/document/request; Target has no effect on it
 						 * server-side, so the picker is hidden rather than shown
 						 * non-functional. */}
 						{!SPRINT_CONDITION_FIELDS.includes(field) &&
-							!DOCAUTO_CONDITION_FIELDS.includes(field) && (
+							!DOCAUTO_CONDITION_FIELDS.includes(field) &&
+							!EVENT_CONDITION_FIELDS.includes(field) && (
 								<div className="space-y-1">
 									<Label className="text-[10px] text-muted-foreground">
 										{t("automation.nodeConfig.target.label")}

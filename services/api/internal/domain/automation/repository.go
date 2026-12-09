@@ -67,6 +67,15 @@ type Repository interface {
 	// --- Runs / run steps ------------------------------------------------------
 
 	CreateRun(ctx context.Context, r *Run) error
+	// ClaimRun inserts a run started by an external activation and reports
+	// whether this call is the one that created it. When r.ExternalKey is nil
+	// it behaves exactly like CreateRun. When it is set, an unexpired run
+	// already claimed for the same (r.TriggerNodeID, r.ExternalKey) means the
+	// caller is a redelivery: the existing row is returned with won=false and
+	// nothing is inserted, so a retried call cannot run the graph twice. Once a
+	// claim's window has expired its key is released, which is what keeps the
+	// plain unique index from blocking the same business case a day later.
+	ClaimRun(ctx context.Context, r *Run) (claimed *Run, won bool, err error)
 	UpdateRun(ctx context.Context, r *Run) error
 	FindRunByID(ctx context.Context, id uuid.UUID) (*Run, error)
 	// ListRunsByAutomation returns up to limit of an automation's runs, newest

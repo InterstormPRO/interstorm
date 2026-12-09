@@ -608,6 +608,46 @@ the released version with its date.
   flag keeps both writers of `user_message` — the runner and the ACP daemon — from
   recording the question a second time. A dialog that is still running, or has no
   finished turn to repeat, answers `409 AGENT_CONVERSATION_NOT_REGENERABLE`.
+- **An automation can be started from outside, and it can be told something.** The
+  `api_trigger` node used to swallow its request: the webhook route read
+  `X-Webhook-Token`, queued a run and discarded the body, so an integration that
+  needed to pass a value had to write it into a task field first. A trigger now
+  declares its input — `input_fields` of `{key, type, required, enum, label,
+  description}`, at most 30 — and the declaration is checked when the node is
+  saved, so a key nothing could ever substitute (`raw`, a space, a dot, a hyphen) or a
+  duplicate is the author's 400 rather than a caller's mystery. At the entry,
+  required fields must be present, types must match and an `enum` value must be
+  listed, or the call answers `400 AUTOMATION_INPUT_INVALID` **before a run row
+  exists**; undeclared keys are never rejected, because integrators add fields and
+  a graph should not break because of it. Every scalar of the body then becomes
+  `{{event.<key>}}` (4000 bytes) and the body verbatim becomes `{{event.raw}}`
+  (16 KiB) for block templates, and a third condition field group (`event_field`)
+  branches on them with the operators a text value can honestly support — a run
+  started by any other trigger satisfies only `is_empty`. `WalkContext.EventVars`
+  is carried through `PendingDelay` and `PendingAgentWait`, so a node reached after
+  a two-hour pause still resolves the call that started it. Two doors, one
+  mechanism: the public `POST /api/v1/webhooks/automations/{nodeId}` — now with a
+  1 MiB body cap, the same per-IP budget the Git platform webhook route carries
+  and the token verified before the body is read — and the authenticated
+  `POST /api/v1/projects/{p}/automations/{a}/run` behind `workflows:write`, which
+  is what lets the builder's own **Run** button and
+  a server-side caller exercise one path. Both answer `202` with a `run_id`
+  generated at the entry rather than inside the walk, which is what makes a repeat
+  deliverable as the same run: `(trigger_node_id, external_key)` is unique while a
+  24-hour window is open (`000127_automation_external_run.sql`, released lazily
+  inside the claiming transaction, since Postgres refuses a `now()` predicate in an
+  index), the key coming from the `Idempotency-Key` header or the node's declared
+  `idempotency_field`, and the caller that loses the race gets the existing run
+  back with `duplicate: true` and publishes nothing. The authenticated door may
+  additionally wait up to 5 s and report the status and per-node trace if the walk
+  finished in that window; a graph that pauses returns `running` and the run id
+  stands on its own via `GET .../runs/{runId}`. No new IAM action: the trusted door
+  is `workflows:write`. In the interface, the trigger panel gains the field table,
+  the repeat-key picker and a copyable `curl`; the condition editor hides
+  **Target** for event fields exactly as it does for sprint and docauto ones; and a
+  Run dialog plus a visible `external_key` in run history make a redelivered call
+  one row instead of two indistinguishable ones. See
+  [docs/architecture/external-automation-activation.md](docs/architecture/external-automation-activation.md).
 
 ### Changed
 

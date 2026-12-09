@@ -3119,6 +3119,7 @@
 		},
 		"builder": {
 			"toggleActiveLabel": "Bật hoặc tắt tự động hóa này",
+			"runButton": "Chạy",
 			"genericError": "Đã xảy ra lỗi. Vui lòng thử lại.",
 			"taskLessTriggerConnectionError": "Trình kích hoạt này chưa đặt công việc mục tiêu nên chỉ có thể kết nối với hành động Gọi API hoặc Kích hoạt tác nhân AI — điều kiện và các hành động khác cần một công việc để thực hiện.",
 			"collapseSidebar": "Thu gọn bảng",
@@ -3236,6 +3237,33 @@
 				"copy": "Sao chép",
 				"copied": "Đã sao chép",
 				"webhookTokenHeaderHint": "Gửi token này trong header X-Webhook-Token khi gọi webhook.",
+				"inputFieldsLabel": "Trường khi kích hoạt",
+				"inputFieldsHint": "Các khóa mà bên gọi gửi dưới dạng JSON object. Mỗi khóa trở thành {{event.<khóa>}} cho toàn đồ thị và là một trường điều kiện; toàn thân body đến dưới dạng {{event.raw}}.",
+				"inputKeyLabel": "Khóa trường",
+				"inputKeyMissing": "Mỗi trường cần một khóa",
+				"inputKeyInvalid": "Khóa chỉ được chứa chữ cái, chữ số và gạch dưới",
+				"inputKeyReserved": "“raw” được dành riêng cho body của yêu cầu",
+				"inputKeyDuplicate": "Khóa này được khai báo hai lần",
+				"inputEnumNeedsString": "Chỉ trường kiểu chữ mới liệt kê giá trị cho phép",
+				"inputIdempotencyUnknown": "Trường khóa trùng lặp phải là một trong các trường đã khai báo",
+				"inputTypes": {
+					"string": "Chữ",
+					"number": "Số",
+					"bool": "Có / Không"
+				},
+				"inputRemove": "Xóa trường",
+				"inputRequiredLabel": "Bắt buộc",
+				"inputEnumLabel": "Giá trị cho phép",
+				"inputEnumPlaceholder": "các giá trị, phân tách bằng dấu phẩy",
+				"inputLabelLabel": "Tên trường",
+				"inputLabelHint": "Tên dễ đọc (không bắt buộc)",
+				"inputAdd": "Thêm trường",
+				"idempotencyLabel": "Trường khóa trùng lặp",
+				"idempotencyPlaceholder": "Chọn một trường",
+				"idempotencyNone": "Không chống trùng",
+				"idempotencyHint": "Lần gọi thứ hai với cùng giá trị trong vòng 24 giờ sẽ trả về lần chạy đã bắt đầu thay vì bắt đầu thêm.",
+				"curlLabel": "Ví dụ lời gọi",
+				"curlHint": "Token chỉ hiện một lần khi tạo. Lời gọi thiếu trường bắt buộc bị từ chối trước khi có lần chạy nào.",
 				"tokenSavedHint": "Đã lưu token. Vì lý do bảo mật, token đầy đủ chỉ được hiển thị một lần; hãy tạo lại nếu bạn không còn bản sao.",
 				"loadingToken": "Đang tải token đã lưu…",
 				"noTokenYet": "Chưa có token nào được tạo",
@@ -3294,8 +3322,10 @@
 					"child_count": "Số công việc con",
 					"docauto_status": "Trạng thái tài liệu",
 					"docauto_issue_count": "Số vấn đề",
-					"docauto_disagreement_count": "Số điểm không khớp"
+					"docauto_disagreement_count": "Số điểm không khớp",
+					"event_field": "Trường kích hoạt"
 				},
+				"eventFieldKeyPlaceholder": "khóa trường, ví dụ order_id",
 				"docautoStatus": {
 					"parsed": "Đã phân tích",
 					"review_required": "Cần xem lại",
@@ -3616,6 +3646,26 @@
 				}
 			}
 		},
+		"runDialog": {
+			"title": "Chạy tự động hóa này",
+			"description": "Điền các trường mà lối vào API đã khai báo và bắt đầu một lượt đi qua đồ thị.",
+			"triggerLabel": "Lối vào",
+			"noFields": "Lối vào này không khai báo trường nào — lần chạy bắt đầu với body trống.",
+			"notSet": "Không đặt",
+			"boolTrue": "Có",
+			"boolFalse": "Không",
+			"idempotencyLabel": "Khóa trùng lặp",
+			"idempotencyPlaceholder": "ví dụ order-1042",
+			"idempotencyHint": "Cùng khóa trong vòng 24 giờ sẽ trả về lần chạy đã bắt đầu.",
+			"waitForOutcome": "Chờ kết quả",
+			"waitForOutcomeHint": "Theo dõi lượt chạy tối đa {{ms}} ms; đồ thị có tạm dừng sẽ trả về id lần chạy.",
+			"missingFields": "Thiếu trường bắt buộc: {{keys}}",
+			"outcome": "Trạng thái: {{status}}",
+			"duplicateNote": "Một lời gọi với khóa này đã bắt đầu lần chạy này.",
+			"stillRunning": "Vẫn đang chạy — hãy theo dõi ở tab «Lịch sử chạy» (lần chạy {{runId}}).",
+			"close": "Đóng",
+			"run": "Chạy"
+		},
 		"runHistory": {
 			"title": "Lịch sử chạy",
 			"empty": "Chưa có lần chạy nào",
@@ -3630,6 +3680,7 @@
 				"skipped": "Đã bỏ qua (đã áp dụng)"
 			},
 			"startedAt": "Bắt đầu {{time}}",
+			"externalKeyHint": "Khóa nghiệp vụ {{key}} — giao lại cùng khóa chính là lần chạy này.",
 			"viewSteps": "Xem các bước",
 			"warning": {
 				"extraction_provider_missing": "Một số trường vẫn trống: mask và mẫu không đọc được, và chưa cấu hình mô hình trích xuất.",

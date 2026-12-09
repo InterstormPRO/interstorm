@@ -3119,6 +3119,7 @@
 		},
 		"builder": {
 			"toggleActiveLabel": "이 자동화의 활성 상태를 전환",
+			"runButton": "실행",
 			"genericError": "문제가 발생했습니다. 다시 시도해 주세요.",
 			"taskLessTriggerConnectionError": "이 트리거에는 대상 태스크가 설정되어 있지 않아 API 호출 또는 AI 에이전트 실행 액션에만 연결할 수 있습니다 — 조건과 그 외 액션은 실행할 태스크가 필요합니다.",
 			"collapseSidebar": "패널 접기",
@@ -3236,6 +3237,33 @@
 				"copy": "복사",
 				"copied": "복사됨",
 				"webhookTokenHeaderHint": "Webhook을 호출할 때 이 토큰을 X-Webhook-Token 헤더에 전달하세요.",
+				"inputFieldsLabel": "실행 필드",
+				"inputFieldsHint": "호출자가 JSON 객체로 보내는 키입니다. 각 키는 전체 그래프에서 {{event.<key>}}와 조건 필드로 사용되고, 본문 자체는 {{event.raw}}로 전달됩니다.",
+				"inputKeyLabel": "필드 키",
+				"inputKeyMissing": "모든 필드에는 키가 필요합니다",
+				"inputKeyInvalid": "키는 문자, 숫자, 언더스코어만 사용할 수 있습니다",
+				"inputKeyReserved": "“raw”는 요청 본문을 위해 예약되었습니다",
+				"inputKeyDuplicate": "이 키는 두 번 선언되었습니다",
+				"inputEnumNeedsString": "허용 값은 텍스트 필드에만 지정할 수 있습니다",
+				"inputIdempotencyUnknown": "중복 방지 키 필드는 선언된 필드 중 하나여야 합니다",
+				"inputTypes": {
+					"string": "텍스트",
+					"number": "숫자",
+					"bool": "예 / 아니오"
+				},
+				"inputRemove": "필드 삭제",
+				"inputRequiredLabel": "필수",
+				"inputEnumLabel": "허용 값",
+				"inputEnumPlaceholder": "쉼표로 구분한 값",
+				"inputLabelLabel": "필드 이름",
+				"inputLabelHint": "사람이 읽는 이름 (선택)",
+				"inputAdd": "필드 추가",
+				"idempotencyLabel": "중복 방지 키 필드",
+				"idempotencyPlaceholder": "필드 선택",
+				"idempotencyNone": "중복 방지 없음",
+				"idempotencyHint": "24시간 안에 같은 값으로 다시 호출하면 새 실행 대신 이미 시작된 실행이 반환됩니다.",
+				"curlLabel": "호출 예시",
+				"curlHint": "토큰은 생성할 때 한 번만 표시됩니다. 필수 필드가 빠진 호출은 실행이 만들어지기 전에 거부됩니다.",
 				"tokenSavedHint": "토큰이 저장되었습니다. 보안을 위해 전체 토큰은 한 번만 표시됩니다. 복사본이 남아 있지 않으면 다시 생성하세요.",
 				"loadingToken": "저장된 토큰을 불러오는 중…",
 				"noTokenYet": "아직 생성된 토큰이 없습니다",
@@ -3294,8 +3322,10 @@
 					"child_count": "하위 작업 수",
 					"docauto_status": "문서 상태",
 					"docauto_issue_count": "문제 수",
-					"docauto_disagreement_count": "불일치 수"
+					"docauto_disagreement_count": "불일치 수",
+					"event_field": "실행 필드"
 				},
+				"eventFieldKeyPlaceholder": "필드 키, 예: order_id",
 				"docautoStatus": {
 					"parsed": "분석됨",
 					"review_required": "검토 필요",
@@ -3616,6 +3646,26 @@
 				}
 			}
 		},
+		"runDialog": {
+			"title": "이 자동화 실행",
+			"description": "API 입력이 선언한 필드를 채워 그래프를 한 번 실행합니다.",
+			"triggerLabel": "진입점",
+			"noFields": "이 입력은 필드를 선언하지 않아 빈 본문으로 실행이 시작됩니다.",
+			"notSet": "설정 안 함",
+			"boolTrue": "예",
+			"boolFalse": "아니요",
+			"idempotencyLabel": "중복 방지 키",
+			"idempotencyPlaceholder": "예: order-1042",
+			"idempotencyHint": "24시간 안에 같은 키를 쓰면 이미 시작된 실행이 반환됩니다.",
+			"waitForOutcome": "결과 기다리기",
+			"waitForOutcomeHint": "최대 {{ms}} ms 동안 실행을 살핍니다. 일시 중지 그래프는 실행 ID를 돌려줍니다.",
+			"missingFields": "필수 필드가 없습니다: {{keys}}",
+			"outcome": "상태: {{status}}",
+			"duplicateNote": "이 키로 이미 실행이 시작되었습니다.",
+			"stillRunning": "아직 실행 중입니다 — «실행 기록» 탭에서 확인하세요 (실행 {{runId}}).",
+			"close": "닫기",
+			"run": "실행"
+		},
 		"runHistory": {
 			"title": "실행 기록",
 			"empty": "아직 실행 기록이 없습니다",
@@ -3630,6 +3680,7 @@
 				"skipped": "건너뜀 (이미 적용됨)"
 			},
 			"startedAt": "{{time}}에 시작됨",
+			"externalKeyHint": "비즈니스 키 {{key}} — 같은 키로 다시 전달되면 같은 실행입니다.",
 			"viewSteps": "단계 보기",
 			"warning": {
 				"extraction_provider_missing": "일부 필드가 비어 있습니다: 마스크와 패턴으로 읽지 못했고 추출 모델도 설정되지 않았습니다.",

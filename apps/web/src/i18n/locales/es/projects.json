@@ -1446,9 +1446,22 @@
 			"gitConnectionsManage": {
 				"label": "Gestionar conexiones Git",
 				"description": "Añadir y quitar las aplicaciones de GitHub y los tokens de acceso que solo usa este proyecto. Vincular repositorios sigue requiriendo acceso de escritura a Git."
+			},
+			"mailRead": {
+				"label": "Ver correo",
+				"description": "Consultar los buzones de equipo del proyecto: solicitudes, mensajes y registro de envíos"
+			},
+			"mailWrite": {
+				"label": "Responder correos",
+				"description": "Cambiar la clasificación de una solicitud, vincularla a una tarea y enviar mensajes desde un buzón conectado"
+			},
+			"mailConnect": {
+				"label": "Conectar buzones",
+				"description": "Añadir, modificar, pausar y eliminar los buzones que lee el proyecto, incluidas sus credenciales"
 			}
 		},
 		"permissionGroups": {
+			"mail": "Correo",
 			"project": "Proyecto",
 			"members": "Miembros",
 			"settings": "Settings",
@@ -3140,7 +3153,8 @@
 				"taskEvents": "Eventos de tareas",
 				"sprintEvents": "Eventos de sprints",
 				"scheduleWebhook": "Programación y webhook",
-				"taskActivity": "Actividad y subtareas"
+				"taskActivity": "Actividad y subtareas",
+				"mailEvents": "Correo"
 			},
 			"git": "Git",
 			"actionGroups": {
@@ -3148,7 +3162,8 @@
 				"flowActions": "Flujo e integraciones",
 				"sprintActions": "Sprint",
 				"documentActions": "Documentos",
-				"dataActions": "Datos"
+				"dataActions": "Datos",
+				"mailActions": "Correo"
 			}
 		},
 		"nodeKind": {
@@ -3178,7 +3193,8 @@
 			"comment_added": "Comentario añadido",
 			"link_added": "Enlace añadido",
 			"attachment_added": "Adjunto añadido",
-			"child_changed": "Subtarea cambiada"
+			"child_changed": "Subtarea cambiada",
+			"mail_new_message": "Llega un correo nuevo"
 		},
 		"actionTypes": {
 			"update_task": "Actualizar tarea",
@@ -3195,7 +3211,9 @@
 			"docauto_fill_form": "Rellenar documento según el formulario",
 			"docauto_verify_document": "Verificar el documento rellenado",
 			"docauto_send_document": "Enviar documento",
-			"drive_folder_files": "Archivos de una carpeta"
+			"drive_folder_files": "Archivos de una carpeta",
+			"mail_send": "Enviar un correo",
+			"mail_wait_reply": "Esperar una respuesta"
 		},
 		"nodeConfig": {
 			"save": "Guardar",
@@ -3283,7 +3301,12 @@
 					"parent_task": "Tarea padre",
 					"description": "Descripción",
 					"custom_fields": "Campos personalizados"
-				}
+				},
+				"mailboxLabel": "Buzón",
+				"mailboxAny": "Cualquier buzón de este proyecto",
+				"mailboxHint": "Con cualquier buzón, cada correo del proyecto inicia una ejecución. Un buzón sin proyecto nunca inicia ninguna.",
+				"mailboxEmpty": "Este proyecto aún no tiene buzón: conecte uno en la pestaña Correo, o este disparador nunca se activará.",
+				"mailNoAccess": "No puede leer el correo de este proyecto, así que la lista de buzones permanece oculta; el disparador sigue activándose para cualquier buzón del proyecto."
 			},
 			"condition": {
 				"branchesTitle": "Ramas",
@@ -3534,7 +3557,35 @@
 				"driveAccountOtherMember": "Cuenta de otro miembro",
 				"drivePathHint": "El bloque lee esta carpeta. Los archivos se adjuntan a la tarea; no se escribe nada en el disco.",
 				"driveNotConfigured": "Elija primero el acceso y la carpeta.",
-				"driveConnectionSignIn": "hay que iniciar sesión"
+				"driveConnectionSignIn": "hay que iniciar sesión",
+				"mailSendHint": "La carta sale de un buzón de este proyecto; lo que deje vacío se toma de la solicitud a la que responde esta ejecución.",
+				"mailMailboxLabel": "Buzón",
+				"mailMailboxAuto": "El buzón de la propia solicitud",
+				"mailMailboxHint": "Solo se ofrecen buzones de este proyecto autorizados para enviar.",
+				"mailNoAccess": "No puede leer el correo de este proyecto, así que el buzón se escribe con su identificador.",
+				"mailToLabel": "Para",
+				"mailToPlaceholder": "Una dirección por línea; también funciona un marcador como {{mail.sender}}",
+				"mailToEmpty": "Sin dirección escrita: la carta va a quien escribió la solicitud.",
+				"mailCcLabel": "CC",
+				"mailSubjectLabel": "Asunto",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Si se deja vacío, se reutiliza el asunto de la solicitud con \"Re: \" delante.",
+				"mailTextLabel": "Texto",
+				"mailBodyRequired": "La carta necesita un cuerpo: texto o HTML.",
+				"mailHtmlLabel": "HTML (opcional)",
+				"mailThreadLabel": "Solicitud",
+				"mailThreadHint": "Un ID de solicitud o un marcador. Vacío significa la solicitud de origen de esta ejecución.",
+				"mailWaitThreadHint": "Vacío significa la solicitud de origen de esta ejecución: se espera su respuesta.",
+				"mailKeyHint": "Vacío significa esta ejecución y este nodo, así que una carta reenviada tras un reinicio no envía dos correos.",
+				"mailBoundsExceeded": "Demasiado largo: una dirección de hasta {{addressMax}} caracteres, un asunto de hasta {{subjectMax}}, una clave de hasta {{keyMax}}.",
+				"mailWaitHint": "La ejecución se detiene aquí. Continúa cuando llega un correo de fuera del equipo, o cuando vence el plazo.",
+				"mailWaitMinutesLabel": "Esperar (minutos)",
+				"mailWaitMinutesHint": "Obligatorio. La pausa termina sola tras estos minutos, como máximo {{max}}.",
+				"mailWaitHandlesLabel": "Dos salidas",
+				"mailHandleReplied": "respondido",
+				"mailHandleRepliedHint": "llegó un correo de fuera del equipo",
+				"mailHandleTimeout": "caducado",
+				"mailHandleTimeoutHint": "el plazo venció sin respuesta"
 			},
 			"target": {
 				"label": "Se aplica a",
@@ -3849,5 +3900,265 @@
 			"comment": "comentó en",
 			"fallback": "realizó {{type}} en"
 		}
+	},
+	"mail": {
+		"title": "Buzones",
+		"description": "Las direcciones desde las responde el proyecto. Las cabeceras se guardan siempre; el texto solo dentro de la ventana de cada buzón.",
+		"connect": "Conectar buzón",
+		"loading": "Cargando buzones…",
+		"loadFailed": "No se pudieron cargar los buzones.",
+		"emptyTitle": "Aún no hay buzones",
+		"emptyDescription": "Conecta una dirección de equipo y sus solicitudes aparecerán aquí. El buzón se lee periódicamente y puede limitarse a una carpeta.",
+		"sharedBadge": "Todos los proyectos",
+		"needsCredentialBadge": "Credencial necesaria",
+		"receiveOnlyBadge": "Solo recepción",
+		"lastSync": "Última sincronización: {{at}}",
+		"neverSynced": "Nunca sincronizado",
+		"test": "Comprobar",
+		"syncNow": "Sincronizar ahora",
+		"pause": "Pausar",
+		"resume": "Reanudar",
+		"revoke": "Revocar",
+		"edit": "Editar",
+		"deleteTitle": "¿Eliminar el buzón?",
+		"deleteDescription": "Las cartas ya guardadas siguen en el proyecto. {{email}} dejará de leerse y de usarse para enviar.",
+		"confirmDelete": "Eliminar",
+		"deleting": "Eliminando…",
+		"cancel": "Cancelar",
+		"testOk": "El proveedor respondió. Carpetas: {{folders}}",
+		"testReadsOnly": "La lectura funciona, el envío no: {{detail}}",
+		"testFailed": "El proveedor rechazó: {{error}}",
+		"testRequestFailed": "La comprobación no llegó al servidor.",
+		"syncFrozen": "El buzón está congelado: su credencial fue rechazada muchas veces seguidas.",
+		"syncDone": "{{letters}} cartas, {{threads}} solicitudes, {{reopened}} reabiertas, {{bodyless}} solo con cabecera.",
+		"errors": {
+			"statusInvalid": "Ese cambio de estado no está permitido para este buzón.",
+			"statusFailed": "No se pudo cambiar el estado.",
+			"deleteFailed": "No se pudo eliminar el buzón."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 para empresas",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "IMAP/SMTP propio"
+		},
+		"statuses": {
+			"active": "Activo",
+			"frozen": "En pausa",
+			"revoked": "Revocado"
+		},
+		"authKinds": {
+			"oauth": "Inicio de sesión del proveedor",
+			"app_password": "Contraseña de aplicación"
+		},
+		"reasons": {
+			"none": "No cerrada",
+			"manual": "Cerrada a mano",
+			"answered": "Respondida",
+			"task_done": "Tarea terminada",
+			"final": "No es nuestra solicitud"
+		},
+		"dialog": {
+			"createTitle": "Conectar un buzón",
+			"createDescription": "Paca lee las carpetas indicadas y guarda las cartas de las solicitudes del proyecto.",
+			"editTitle": "Ajustes del buzón",
+			"editDescription": "La credencial guardada nunca se muestra; deja el campo vacío para conservarla.",
+			"provider": "Proveedor",
+			"email": "Dirección",
+			"displayName": "Mostrar como",
+			"authKind": "Inicio de sesión",
+			"authHints": {
+				"oauth": "Aún no hay flujo de consentimiento en esta instalación: crea el buzón y pega un token de acceso del proveedor.",
+				"app_password": "Una contraseña de aplicación emitida por el proveedor; se guarda cifrada y nunca se muestra."
+			},
+			"accessTokenLabel": "Token de acceso",
+			"appPasswordLabel": "Contraseña de aplicación",
+			"credentialPlaceholderNew": "Pégala una vez",
+			"credentialPlaceholderEdit": "Vacío conserva la guardada",
+			"credentialKept": "Deja el campo vacío para conservar la credencial actual.",
+			"credentialSealed": "Se guarda cifrada; nada puede volver a leerla.",
+			"username": "Usuario",
+			"folders": "Carpetas",
+			"foldersHint": "Separadas por comas, como las nombra el proveedor; INBOX es el valor por defecto.",
+			"bodyWindow": "Conservar cuerpos (días)",
+			"bodyWindowHint": "Las cartas más antiguas conservan su cabecera y aún pueden pedirse al proveedor.",
+			"allowSend": "Permitir envío",
+			"editHosts": "Cambiar los servidores",
+			"imapHost": "Servidor IMAP",
+			"imapPort": "Puerto IMAP",
+			"smtpHost": "Servidor SMTP",
+			"smtpPort": "Puerto SMTP",
+			"save": "Guardar",
+			"saving": "Guardando…",
+			"create": "Conectar",
+			"cancel": "Cancelar",
+			"errors": {
+				"addressTaken": "Esa dirección ya está conectada aquí.",
+				"invalid": "Algunos valores no son válidos para este proveedor.",
+				"encryption": "El servidor ya no puede descifrar la credencial guardada; vuelve a introducirla.",
+				"notFound": "El buzón ya no existe; recarga la lista.",
+				"generic": "No se pudo guardar el buzón."
+			}
+		},
+		"page": {
+			"title": "Correo",
+			"subtitle": "solicitudes que el proyecto atiende"
+		},
+		"tabs": {
+			"requests": "Solicitudes",
+			"sending": "Envíos"
+		},
+		"triage": {
+			"filterAll": "Todas",
+			"statuses": {
+				"new": "Nuevas",
+				"in_progress": "En curso",
+				"resolved": "Resuelta",
+				"skipped": "Descartada"
+			},
+			"allMailboxes": "Todos los buzones",
+			"mailboxFilter": "Buzón",
+			"searchPlaceholder": "Buscar en los asuntos",
+			"compose": "Nueva carta",
+			"noSubject": "(sin asunto)",
+			"hasTask": "vinculada a una tarea",
+			"loadFailed": "No se pudieron cargar las solicitudes.",
+			"empty": {
+				"title": "No hay nada en esta pila",
+				"description": "Las cartas nuevas llegan según el horario del buzón; sincronízalo desde ajustes para leerlas ya."
+			},
+			"noMailbox": {
+				"title": "No hay buzón conectado",
+				"description": "Primero conecta una dirección de equipo en los orígenes de datos del proyecto.",
+				"openSettings": "Abrir ajustes"
+			},
+			"noPermission": {
+				"title": "El correo no es tuyo",
+				"description": "Pide mail:read en este proyecto para ver sus solicitudes."
+			},
+			"messages_one": "{{count}} carta",
+			"messages_other": "{{count}} cartas"
+		},
+		"thread": {
+			"back": "Volver a solicitudes",
+			"loadFailed": "No se pudo cargar la solicitud.",
+			"notFound": "La solicitud ya no existe.",
+			"noPermission": {
+				"title": "El correo no es tuyo",
+				"description": "Pide mail:read en este proyecto para abrir sus solicitudes."
+			},
+			"assignee": "Responsable: {{name}}",
+			"unassigned": "Nadie la ha tomado",
+			"take": "Tomarla",
+			"release": "Liberar",
+			"createTask": "Crear tarea",
+			"linkTask": "Vincular tarea",
+			"openTask": "Abrir tarea",
+			"unlink": "Desvincular",
+			"actions": {
+				"new": "A nueva",
+				"in_progress": "En curso",
+				"resolved": "Resolver",
+				"skipped": "Descartar"
+			},
+			"errors": {
+				"transitionInvalid": "Ese movimiento no está permitido desde el estado actual.",
+				"triageFailed": "No se pudo cambiar el estado.",
+				"taskFailed": "No se pudo crear la tarea.",
+				"taskInProgress": "La tarea ya se está creando; la solicitud la mostrará en breve."
+			},
+			"letters_one": "{{count}} carta",
+			"letters_other": "{{count}} cartas",
+			"bodyPending_one": "{{count}} carta aún no tiene cuerpo; el proveedor puede devolverla.",
+			"bodyPending_other": "{{count}} cartas aún no tienen cuerpo; el proveedor puede devolverlas."
+		},
+		"letter": {
+			"sent": "enviada",
+			"received": "recibida",
+			"to": "Para",
+			"cc": "Cc",
+			"autoSender": "Respuesta automática",
+			"bodyOutsideWindow": "Guardada solo con cabecera",
+			"loadBody": "Cargar el cuerpo",
+			"noBody": "Esta carta no tiene texto.",
+			"htmlRenderedAsText": "El formato de la carta se muestra como texto plano.",
+			"attachments": "Adjuntos",
+			"attachmentStored": "Guardado",
+			"attachmentMissing": "Solo cabecera",
+			"attachmentsFailed": "No se pudieron listar los adjuntos ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "El proveedor ya no tiene el cuerpo de esta carta.",
+				"bodyFailed": "No se pudo cargar el cuerpo."
+			}
+		},
+		"reply": {
+			"title": "Responder",
+			"placeholder": "Escribe la respuesta",
+			"to": "Para",
+			"editRecipients": "Cambiar destinatarios",
+			"send": "Enviar",
+			"queuedHint": "La carta queda en cola y saldrá cuando el emisor esté disponible.",
+			"errors": {
+				"sendRefused": "El proveedor no permite enviar desde este buzón.",
+				"authFailed": "La credencial fue rechazada; reconecta el buzón.",
+				"revoked": "El buzón fue revocado y no puede enviar.",
+				"unreachable": "El servidor de correo no responde; la carta queda en cola.",
+				"generic": "No se pudo enviar la respuesta."
+			}
+		},
+		"linkTask": {
+			"title": "Vincular tarea",
+			"description": "La solicitud se cierra con la tarea y una carta posterior la reabre.",
+			"searchPlaceholder": "Buscar tareas",
+			"noResults": "Ninguna tarea coincide.",
+			"cancel": "Cancelar"
+		},
+		"compose": {
+			"title": "Nueva carta",
+			"description": "La carta sale del buzón elegido y abre su propia solicitud.",
+			"from": "Desde",
+			"to": "Para",
+			"cc": "Cc",
+			"subject": "Asunto",
+			"body": "Mensaje",
+			"send": "Enviar",
+			"sending": "Enviando…",
+			"cancel": "Cancelar",
+			"noMailbox": "Ningún buzón aquí puede enviar.",
+			"errors": {
+				"invalid": "Revisa las direcciones y el asunto.",
+				"sendRefused": "El proveedor no permite enviar desde este buzón.",
+				"revoked": "El buzón fue revocado y no puede enviar.",
+				"authFailed": "La credencial fue rechazada; reconecta el buzón.",
+				"unreachable": "El servidor de correo no responde; inténtalo más tarde.",
+				"generic": "No se pudo enviar la carta."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Buzón",
+			"refresh": "Actualizar",
+			"loadFailed": "No se pudo cargar el registro de envíos.",
+			"empty": {
+				"title": "Aún no se ha enviado nada",
+				"description": "Aquí aparecen todas las cartas enviadas, incluidas las rechazadas por el proveedor."
+			},
+			"statuses": {
+				"queued": "En cola",
+				"sent": "Enviada",
+				"failed": "Fallida"
+			},
+			"attempts_one": "{{count}} intento",
+			"attempts_other": "{{count}} intentos"
+		},
+		"task": {
+			"title": "Solicitudes por correo",
+			"unlink": "Desvincular",
+			"errors": {
+				"threadGone": "Esa solicitud ya no existe.",
+				"unlinkFailed": "No se pudo desvincular la solicitud."
+			}
+		},
+		"failures_one": "{{count}} intento fallido seguido",
+		"failures_other": "{{count}} intentos fallidos seguidos"
 	}
 }

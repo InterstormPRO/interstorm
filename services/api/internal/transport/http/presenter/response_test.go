@@ -16,6 +16,7 @@ import (
 	docdom "github.com/Paca-AI/api/internal/domain/doc"
 	gitdom "github.com/Paca-AI/api/internal/domain/git"
 	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
+	maildom "github.com/Paca-AI/api/internal/domain/mail"
 	roledom "github.com/Paca-AI/api/internal/domain/role"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
 	userdom "github.com/Paca-AI/api/internal/domain/user"
@@ -189,6 +190,70 @@ func TestError_RoleDomainMapping(t *testing.T) {
 		if w.Code != tc.status {
 			t.Errorf("apierr %s: status %d, want %d", tc.code, w.Code, tc.status)
 		}
+	}
+}
+
+// TestError_MailDomainMapping is the mail surface: what a screen branches on when a
+// mailbox, a request or a letter fails. Three of these share 409 and only the code
+// tells them apart — a person must re-enter a password, an administrator must switch
+// sending back on, and the local encryption key is what changed — so a missing case
+// here would answer all three with INTERNAL_ERROR and a scrubbed message. The
+// kinded not-founds unwrap to ErrNotFound, so their order in the switch matters: a
+// vanished request must not be reported as a vanished mailbox.
+func TestError_MailDomainMapping(t *testing.T) {
+	cases := []struct {
+		err    error
+		status int
+		code   apierr.Code
+	}{
+		{maildom.ErrMailboxNotFound, 404, apierr.CodeMailboxNotFound},
+		{maildom.ErrThreadNotFound, 404, apierr.CodeMailThreadNotFound},
+		{maildom.ErrMessageNotFound, 404, apierr.CodeMailMessageNotFound},
+		{maildom.ErrNotFound, 404, apierr.CodeMailNotFound},
+		{fmt.Errorf("load: %w", maildom.ErrThreadNotFound), 404, apierr.CodeMailThreadNotFound},
+		{maildom.ErrEmailTaken, 409, apierr.CodeMailAddressTaken},
+		{maildom.ErrCredentialUnreadable, 409, apierr.CodeMailEncryptionRequired},
+		{maildom.ErrCredentialRejected, 409, apierr.CodeMailAuthFailed},
+		{maildom.ErrMailboxRevoked, 409, apierr.CodeMailboxRevoked},
+		{maildom.ErrBodyUnavailable, 409, apierr.CodeMailBodyUnavailable},
+		{maildom.ErrOAuthNotConfigured, 409, apierr.CodeMailOAuthNotConfigured},
+		{maildom.ErrOAuthStateInvalid, 400, apierr.CodeMailOAuthStateInvalid},
+		{maildom.ErrMessageDuplicate, 409, apierr.CodeMailDuplicateMessage},
+		{maildom.ErrSendRefused, 409, apierr.CodeMailSendRefused},
+		{maildom.ErrSendFailed, 502, apierr.CodeMailSendFailed},
+		{maildom.ErrProviderUnavailable, 503, apierr.CodeMailUnreachable},
+		{maildom.ErrStatusInvalid, 400, apierr.CodeMailStatusInvalid},
+		{maildom.ErrNotSendable, 400, apierr.CodeMailStatusInvalid},
+		{maildom.ErrTriageTransitionInvalid, 400, apierr.CodeMailStatusInvalid},
+		{maildom.ErrReasonInvalid, 400, apierr.CodeMailStatusInvalid},
+		{maildom.ErrEmailInvalid, 400, apierr.CodeMailInvalid},
+		{maildom.ErrHostRequired, 400, apierr.CodeMailInvalid},
+		{maildom.ErrTextTooLong, 400, apierr.CodeMailInvalid},
+	}
+	for _, tc := range cases {
+		w := httptest.NewRecorder()
+		Error(w, newTestRequest(""), tc.err)
+		var env envelope
+		_ = json.Unmarshal(w.Body.Bytes(), &env)
+		if w.Code != tc.status || env.ErrorCode != string(tc.code) {
+			t.Errorf("%v: %d %s, want %d %s", tc.err, w.Code, env.ErrorCode, tc.status, tc.code)
+		}
+		// the same code raised as an *apierr.Error maps to the same status
+		w = httptest.NewRecorder()
+		Error(w, newTestRequest(""), apierr.New(tc.code, "x"))
+		if w.Code != tc.status {
+			t.Errorf("apierr %s: status %d, want %d", tc.code, w.Code, tc.status)
+		}
+	}
+}
+
+// ErrSubjectNormRequired is a thread written without the folded subject the matcher
+// needs: a bug in this product rather than anything a caller can correct, so it keeps
+// the default 500 instead of borrowing a code a screen would act on.
+func TestError_MailProgrammingMistakeIsNotMapped(t *testing.T) {
+	status, code := statusAndCodeFor(maildom.ErrSubjectNormRequired)
+	if status != http.StatusInternalServerError || code != apierr.CodeInternalError {
+		t.Fatalf("%d %s, want 500 INTERNAL_ERROR", status, code)
 	}
 }
 

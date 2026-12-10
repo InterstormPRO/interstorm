@@ -126,6 +126,14 @@ const (
 	TriggerSprintStarted   TriggerType = "sprint_started"
 	TriggerSprintCompleted TriggerType = "sprint_completed"
 	TriggerSprintDeleted   TriggerType = "sprint_deleted"
+
+	// TriggerMailNewMessage starts a walk with a mail request in context instead
+	// of a Task (see the worker's executeRunForMail), fired from
+	// StreamMailActivities rather than the task-activity stream. TriggerConfig's
+	// MailboxID optionally narrows it to one connected address, the same shape
+	// SprintID gives the sprint triggers. A letter is the event: a request can
+	// receive many letters, and each of them is someone waiting.
+	TriggerMailNewMessage TriggerType = "mail_new_message"
 )
 
 // ValidBuiltinTriggerTypes is the set of built-in trigger type values.
@@ -148,6 +156,7 @@ var ValidBuiltinTriggerTypes = map[TriggerType]bool{
 	TriggerSprintStarted:   true,
 	TriggerSprintCompleted: true,
 	TriggerSprintDeleted:   true,
+	TriggerMailNewMessage:  true,
 }
 
 // ConditionNodeType is the sole built-in "type" value for a deterministic,
@@ -269,6 +278,24 @@ const (
 	// multipart part. A non-2xx answer fails the step with the response body,
 	// exactly like call_api.
 	ActionDocautoSendDocument ActionType = "docauto_send_document"
+	// ActionWaitMailReply pauses the graph walk until the customer answers the
+	// request it is working on, or until the node's own deadline passes. It is
+	// the mail counterpart to wait: the walk stops here and takes one of the
+	// node's two handles (MailWaitHandleReplied / MailWaitHandleTimeout), so a
+	// graph can chase a silent requester and file a stale one. Pausing is the
+	// worker's PendingMailWait/walkWaitMailReply, resumed by an arriving letter
+	// or by WaitScheduler once ResumeAt passes.
+	ActionWaitMailReply ActionType = "mail_wait_reply"
+	// ActionSendMail mails a letter through one of the project's mailboxes. It
+	// is the block that turns an automation's output into something a customer
+	// reads: an acknowledgement on arrival, a reminder after a pause timed out,
+	// a reply carrying a task's status. Every field accepts a template, and the
+	// letter answers the request the walk is working on unless the node names
+	// another one — so leaving To empty is the normal case, because the request
+	// already knows who to write to. One run visits the node once per run, and
+	// the run's own id is the send's idempotency key, so a stream replayed after
+	// a restart cannot mail the customer twice.
+	ActionSendMail ActionType = "mail_send"
 )
 
 // ValidBuiltinActionTypes is the set of built-in action type values.
@@ -288,6 +315,8 @@ var ValidBuiltinActionTypes = map[ActionType]bool{
 	ActionDocautoVerifyDocument: true,
 	ActionDocautoSendDocument:   true,
 	ActionDriveFolderFiles:      true,
+	ActionWaitMailReply:         true,
+	ActionSendMail:              true,
 }
 
 // NodeRequiresTask reports whether a node needs a task in context to
@@ -324,7 +353,7 @@ func NodeRequiresTask(kind Kind, nodeType string) bool {
 		return true
 	case KindAction:
 		switch ActionType(nodeType) {
-		case ActionCallAPI, ActionTriggerAIAgent, ActionWait, ActionUpdateSprint, ActionCompleteSprint:
+		case ActionCallAPI, ActionTriggerAIAgent, ActionWait, ActionUpdateSprint, ActionCompleteSprint, ActionWaitMailReply, ActionSendMail:
 			return false
 		default:
 			return true
@@ -376,6 +405,19 @@ const ElseHandle = "else"
 // in automation_consumer.go) and edge-handle validation (validateEdgeHandle
 // in automation_service.go), which must agree on the same string.
 const PluginConditionTrueHandle = "true"
+
+// A mail_wait_reply node ends in one of two ways, and the graph says what each
+// of them means by drawing an edge from the matching handle. Without the split,
+// every graph that waits would have to send its own reminder through a condition
+// on some field nobody can read from the canvas.
+const (
+	// MailWaitHandleReplied is followed when a letter from outside arrived in the
+	// request the node is waiting on.
+	MailWaitHandleReplied = "replied"
+	// MailWaitHandleTimeout is followed when the node's deadline passed with no
+	// answer. A paused run never simply expires otherwise.
+	MailWaitHandleTimeout = "timeout"
+)
 
 // Edge is a directed link between two nodes in the same automation.
 // SourceHandle is nil for Trigger/Action sources (a single outgoing path)
@@ -583,6 +625,10 @@ type TriggerConfig struct {
 	// for this one sprint. Nil means "any sprint in the project" — the same
 	// optional-narrowing shape as StatusID above.
 	SprintID *uuid.UUID `json:"sprint_id,omitempty"`
+	// MailboxID narrows TriggerMailNewMessage to firing only for letters of this
+	// one connected address. Nil means "any mailbox of the project", which is what
+	// a team running several addresses under one triage rule wants.
+	MailboxID *uuid.UUID `json:"mailbox_id,omitempty"`
 	// InputFields configures TriggerAPITrigger: the fields the external
 	// caller is expected to send, validated at the entry point and published
 	// as {{event.<key>}} for the walk's blocks and condition leaves. Empty
@@ -797,6 +843,11 @@ type ActionConfig struct {
 	// Drive carries the drive_folder_files block's config: which folder,
 	// with whose access, and how much of it one run takes.
 	Drive *DriveAction `json:"drive,omitempty"`
+
+	// Mail carries the mail blocks' config: which mailbox and request a pause
+	// watches (see the worker's walkWaitMailReply), and later the letter
+	// mail_send writes.
+	Mail *MailAction `json:"mail,omitempty"`
 }
 
 // DriveAccess is the drive node's "Доступ" choice — one of the three ways a
@@ -1219,6 +1270,17 @@ type CronCandidate struct {
 type WalkContext struct {
 	TaskID   *uuid.UUID `json:"task_id,omitempty"`
 	SprintID *uuid.UUID `json:"sprint_id,omitempty"`
+	// MailThreadID is set for a walk triggered by a letter (see
+	// TriggerMailNewMessage). It is an id rather than a snapshot because a thread's
+	// triage and task move while a run sits paused, and the resumed walk must act on
+	// the state the request reached rather than the state the trigger remembered.
+	MailThreadID *uuid.UUID `json:"mail_thread_id,omitempty"`
+	// MailVars are the triggering letter's own fields ({{mail.subject}},
+	// {{mail.sender}}, {{mail.message_id}}), which no later read of the thread can
+	// reconstruct: the letter that fired the walk is not necessarily its newest one.
+	// A resume that arrives with a different letter replaces them (see the worker's
+	// mail_wait_reply), and a timeout resume keeps the ones the walk paused with.
+	MailVars map[string]string `json:"mail_vars,omitempty"`
 	// EventVars are the {{event.*}} placeholders of the event that started the run.
 	EventVars map[string]string `json:"event_vars,omitempty"`
 	// BlockVars are the placeholders a block published earlier in the walk
@@ -1261,6 +1323,60 @@ type PendingDelay struct {
 	NodeID       uuid.UUID
 	AutomationID uuid.UUID
 	ProjectID    uuid.UUID
+	Context      WalkContext
+	ResumeAt     time.Time
+	CreatedAt    time.Time
+}
+
+// MailAction is a mail block's config. Which fields mean anything depends on the
+// node: a mail_wait_reply pause reads ThreadID and WaitMinutes, a mail_send
+// letter reads the addressing and the body. An ordinary thread is one whose
+// request the walk is already answering, so leaving ThreadID empty is the normal
+// case rather than an incomplete node.
+type MailAction struct {
+	// MailboxID names the mailbox to work through. Empty means the request's own
+	// mailbox, which is what a reply to an incoming letter needs.
+	MailboxID *uuid.UUID `json:"mailbox_id,omitempty"`
+	// ThreadID is the request a pause watches or a letter answers. It accepts a
+	// {{mail.thread_id}} template, and the node falls back to the walk's own
+	// request when empty.
+	ThreadID *string `json:"thread_id,omitempty"`
+	// WaitMinutes is how long a mail_wait_reply pause waits for the answer before
+	// it takes its timeout handle. Required, must be > 0 (validated at
+	// strict/activate time by automationsvc) — a pause nobody can wake is a run
+	// that hangs forever, which is the hole the agent pause left open.
+	WaitMinutes *int `json:"wait_minutes,omitempty"`
+	// To and Cc are the letter's recipients, each a template so a graph can write
+	// to {{mail.sender}} or to a task's reporter. Empty To means "answer whoever
+	// wrote the request", which the mail service resolves from the thread.
+	To []string `json:"to,omitempty"`
+	Cc []string `json:"cc,omitempty"`
+	// Subject, Text and HTML are the letter. Subject falls back to the request's
+	// own when empty; at least one of Text/HTML must be non-empty at activate time.
+	Subject string `json:"subject,omitempty"`
+	Text    string `json:"text,omitempty"`
+	HTML    string `json:"html,omitempty"`
+	// IdempotencyKey is what makes a repeated visit one send. Empty means the
+	// worker's own "run:<run id>:<node id>", which is the whole guarantee an
+	// automation can offer: this run, this node, once.
+	IdempotencyKey string `json:"idempotency_key,omitempty"`
+}
+
+// PendingMailWait is one in-flight "graph walk is paused waiting for a letter"
+// marker, created when a mail_wait_reply node is visited and deleted once either
+// its thread got an answer or its ResumeAt passed — see the worker's
+// walkWaitMailReply, handleMailActivity and WaitScheduler. Same shape as
+// PendingDelay, with ThreadID standing in for a resume_at as the thing being
+// waited on, which is why one row carries both: an answer that arrives a minute
+// before the deadline must win, and one that arrives after it must not resume a
+// walk the timeout already continued.
+type PendingMailWait struct {
+	ID           uuid.UUID
+	RunID        uuid.UUID
+	NodeID       uuid.UUID
+	AutomationID uuid.UUID
+	ProjectID    uuid.UUID
+	ThreadID     uuid.UUID
 	Context      WalkContext
 	ResumeAt     time.Time
 	CreatedAt    time.Time

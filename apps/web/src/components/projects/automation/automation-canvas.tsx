@@ -33,6 +33,9 @@ import {
 	CONDITION_NODE_TYPE,
 	ELSE_HANDLE,
 	JEV_CONDITION_NODE_TYPE,
+	MAIL_WAIT_HANDLE_REPLIED,
+	MAIL_WAIT_HANDLE_TIMEOUT,
+	MAIL_WAIT_NODE_TYPE,
 	PLUGIN_CONDITION_TRUE_HANDLE,
 } from "@/lib/automation-api";
 import { cn } from "@/lib/utils";
@@ -156,6 +159,8 @@ function NodeShell({ data }: NodeProps<Node<BaseNodeData>>) {
 			)}
 			{node.kind === "condition" ? (
 				<ConditionBranchRows node={node} matchLabel={matchLabel} />
+			) : node.type === MAIL_WAIT_NODE_TYPE ? (
+				<MailOutcomeRows />
 			) : (
 				<Handle
 					type="source"
@@ -293,6 +298,64 @@ function ConditionBranchRows({
 }
 
 const nodeTypes = { automationNode: NodeShell };
+
+// MailOutcomeRows draws a mail_wait_reply pause's two endings. The node stays an
+// action — one target handle, no branch editor — but it is the only built-in
+// action the walk leaves by two different doors: an arriving letter takes
+// "replied", a passed deadline takes "timeout" (see the worker's
+// resumeMailWait). Without two source handles an author could not show which
+// downstream node belongs to which ending, so the pause borrows the condition
+// card's row layout.
+//
+// The unstyled "default" handle is not a third outcome and never gets an edge
+// from this canvas. A graph written through the API may still leave an edge
+// unlabelled, which the backend reads as "either ending continues the walk"; an
+// edge anchored to a handle that isn't rendered would simply not be drawn, so
+// the node keeps one invisible anchor for it.
+function MailOutcomeRows() {
+	const { t } = useTranslation("projects");
+	const rows = [
+		{
+			handle: MAIL_WAIT_HANDLE_REPLIED,
+			label: t("automation.nodeConfig.action.mailHandleReplied"),
+		},
+		{
+			handle: MAIL_WAIT_HANDLE_TIMEOUT,
+			label: t("automation.nodeConfig.action.mailHandleTimeout"),
+		},
+	];
+	return (
+		<div className="border-t border-border/40">
+			{rows.map((row) => (
+				<div
+					key={row.handle}
+					className="relative flex items-center gap-2 border-b border-border/20 px-3 py-1.5"
+				>
+					<span
+						className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground"
+						title={row.label}
+					>
+						{row.label}
+					</span>
+					<Handle
+						type="source"
+						position={Position.Right}
+						id={row.handle}
+						className="size-2.5! bg-warning/70! border-2! border-background!"
+					/>
+				</div>
+			))}
+			{/* Not a third outcome: an anchor, so an unlabelled edge from the API still
+			    renders. */}
+			<Handle
+				type="source"
+				position={Position.Right}
+				id="default"
+				className="pointer-events-none size-0! border-0! opacity-0!"
+			/>
+		</div>
+	);
+}
 
 interface AutomationCanvasProps {
 	nodes: AutomationNode[];

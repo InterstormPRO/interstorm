@@ -388,6 +388,18 @@ api:
   # Drives the client address used by IP allow-lists and rate limits.
   trustedProxyHops: 1
 
+  # Connected mailboxes (mail service desk). Nothing here is required to use the
+  # feature: a mailbox and its provider's OAuth application are both rows edited
+  # on the settings screen, so an installation registers its own application in
+  # Entra, Yandex or VK without a redeploy.
+  mail:
+    # Comma-separated exact hostnames a mailbox's IMAP or SMTP server may resolve
+    # to a private address on, e.g. a self-hosted Exchange inside the cluster's
+    # network. Empty (the default) means a mailbox may only be pointed at a public
+    # address. Loopback and link-local addresses, including cloud metadata
+    # endpoints, stay blocked either way.
+    privateHosts: ""
+
   # Installed-plugin storage (backend WASM, frontend bundles, MCP bundles,
   # Agent Skills bundles — deploy/docker-compose.prod.yml's
   # backend_plugins/frontend_plugins/mcp_plugins/skills_plugins volumes).

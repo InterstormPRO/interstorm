@@ -54,6 +54,7 @@ import (
 	imagegensvc "github.com/Paca-AI/api/internal/service/imagegen"
 	knowledgesvc "github.com/Paca-AI/api/internal/service/knowledge"
 	llmcatalogsvc "github.com/Paca-AI/api/internal/service/llmcatalog"
+	mailsvc "github.com/Paca-AI/api/internal/service/mail"
 	meetingsvc "github.com/Paca-AI/api/internal/service/meeting"
 	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
 	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
@@ -106,8 +107,12 @@ type App struct {
 	changeReconciler       *worker.ChangeReconciler
 	docHashBackfill        *worker.DocHashBackfill
 	waitScheduler          *worker.WaitScheduler
-	gitRouter              *gitsvc.Router
-	stopGitRouter          context.CancelFunc
+	// mailSyncWorker runs the mailbox passes and retries the send queue. The feature
+	// needs no configuration to exist, so this worker always runs; a deployment with no
+	// connected mailbox spends one indexed query per tick.
+	mailSyncWorker *worker.MailSyncWorker
+	gitRouter      *gitsvc.Router
+	stopGitRouter  context.CancelFunc
 	// kbDB is the knowledge-base database, nil when RAG is not configured.
 	kbDB *kbdb.DB
 	// kbIngestWorker drains pending kb documents; nil when RAG is off.
@@ -535,6 +540,44 @@ func New(cfg *config.Config) (*App, error) {
 		WithLogger(log)
 	driveHandler := handler.NewDriveHandler(driveService)
 	automationConsumer.WithDrive(driveService)
+
+	// Mail service desk (mail feature, slice 1). One row per connected team address,
+	// its credential sealed by the same encryptor as the drive and SQL connectors. The
+	// provider's OAuth application is a row in mail_oauth_applications that an admin
+	// edits on the settings screen rather than an environment line — which is what lets
+	// a self-hosted installation register its own application in Entra, Yandex or VK
+	// without a redeploy. The one configuration entry is the deployment's own network:
+	// a self-hosted Exchange or Postfix lives on a private address, and only the
+	// operator can say which hostnames mean that.
+	mailPrivateHosts, rejectedMailHosts := netguard.NewPrivateHosts(cfg.Mail.PrivateHosts)
+	for _, entry := range rejectedMailHosts {
+		log.Warn("MAIL_PRIVATE_HOSTS: ignoring entry, only exact ASCII hostnames are accepted (punycode for international names, no leading or trailing dot)", "entry", entry)
+	}
+	if !mailPrivateHosts.Empty() {
+		log.Warn("a connected mailbox may be pointed at a private network address for these hosts", "hosts", mailPrivateHosts.Names())
+	}
+	mailRepository := pgRepo.NewMailRepository(db)
+	mailService := mailsvc.New(mailRepository, encryptor).
+		WithPublisher(publisher).
+		WithPrivateHosts(mailPrivateHosts).
+		// The thread screen's "create a task" writes to the same board the rest of the
+		// product does, through the same cached service the annotation's create-task
+		// uses; the public URL is what the link written into the task's description
+		// points at.
+		WithTaskCreator(taskService).
+		WithPublicURL(cfg.Server.PublicURL).
+		WithLogger(log)
+	mailSyncWorker := worker.NewMailSyncWorker(mailRepository, mailService, redisClient, log)
+	// The member repository is for one route only: creating a task from a request takes
+	// the caller's project_members id, because that is what tasks.reporter_id points at
+	// — the same reason the annotation handler is given the repository.
+	mailHandler := handler.NewMailHandler(mailService).WithMemberRepo(projectRepo)
+	// The two mail blocks of an automation graph run through the same service the screen
+	// does, so a graph's letter is subject to the same rules about who may send, which
+	// request it belongs to and what a repeated idempotency key means. Without this line
+	// the blocks fail their run step with "mail access is not configured" rather than
+	// panicking — the shape every other optional dependency takes.
+	automationConsumer.WithMail(mailService)
 
 	// Outbound HTTP credentials and the ledger that guards the two blocks that
 	// use them. A call_api or docauto_send_document node now stores a
@@ -1053,6 +1096,7 @@ func New(cfg *config.Config) (*App, error) {
 		SQLConn:            sqlConnectionHandler,
 		Onec:               onecConnectionHandler,
 		Drive:              driveHandler,
+		Mail:               mailHandler,
 		HTTPSecret:         httpSecretHandler,
 		APICalls:           apiCallHandler,
 		Log:                log,
@@ -1071,7 +1115,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, mailSyncWorker: mailSyncWorker, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -1122,6 +1166,7 @@ func (a *App) Run() error {
 	}
 	a.docHashBackfill.Start(context.Background())
 	a.waitScheduler.Start(context.Background())
+	a.mailSyncWorker.Start(context.Background())
 	if a.kbIngestWorker != nil {
 		a.kbIngestWorker.Start(context.Background())
 	}
@@ -1163,6 +1208,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	}
 	a.docHashBackfill.Stop()
 	a.waitScheduler.Stop()
+	a.mailSyncWorker.Stop()
 	if a.kbIngestWorker != nil {
 		a.kbIngestWorker.Stop()
 	}

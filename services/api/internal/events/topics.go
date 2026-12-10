@@ -71,6 +71,23 @@ const StreamPluginTriggerEvents = "paca.plugin_trigger_events"
 // worker.AutomationConsumer.handleSprintActivity.
 const StreamSprintActivities = "paca.sprint_activities"
 
+// StreamMailActivities is the Valkey Stream key mailsvc.Service appends to
+// (via AppendFlat: project_id/mailbox_id/thread_id/message_id/event_type plus
+// the letter's own fields) for every letter it stores — in addition to (not
+// instead of) its realtime publish, which is fire-and-forget and bounded by
+// maxPassThreadEvents because a screen cannot read thousands of rows anyway.
+// The stream carries BOTH because the automation engine's promise is different
+// from the UI's: a letter nobody was told about is a request nobody answers,
+// and a pub/sub message lost across an API restart is lost forever. event_type
+// is exactly one of the TriggerMail* constants in domain/automation, so the
+// consumer needs no activity-type-to-trigger-type mapping the way task
+// activities do. The stream also records what this product sent
+// ("mail_message_sent"), which no trigger answers to yet: keeping the write
+// today is what lets a future "outgoing letter" trigger exist without touching
+// the mail service again, and the consumer settles an unmatched event_type by
+// acking it. Consumed by worker.AutomationConsumer.handleMailActivity.
+const StreamMailActivities = "paca.mail_activities"
+
 // StreamEnvironmentCommands is the Valkey Stream key environmentsvc.Service
 // appends to when queuing a static environment's own slow lifecycle
 // operations to run asynchronously instead of on the request path —
@@ -177,6 +194,32 @@ const (
 	TopicMeetingTranscriptReady  = "meeting.transcript.ready"
 	TopicMeetingProtocolAttached = "meeting.protocol.attached"
 	TopicMeetingInviteResponse   = "meeting.invite.response"
+
+	// --- Mail events ---------------------------------------------------------
+	// A connected mailbox is read by a worker rather than written by the person
+	// looking at the screen, so these four say two different things: the thread
+	// ones name a request that changed, and the mailbox one names the connector's
+	// state. Only the mailbox topic carries the sentence a stalled mailbox has to
+	// explain — "why has no mail arrived" is answered by status and last_error, and
+	// a screen that has to poll for it is the reason this feature needs events at
+	// all.
+	//
+	// None of them carries a subject, an address or a body: everyone holding
+	// mail:read in the project receives these, and the ids are enough for a client
+	// to refetch what it is allowed to see through the gated routes.
+	//
+	// A sync pass publishes the two letter-level topics only while the letters it
+	// has stored are few (see maxPassThreadEvents in internal/service/mail): a
+	// first walk of an old mailbox would otherwise write a thousand change-log
+	// entries for a screen nobody has open yet, and the mailbox event below already
+	// tells every client to refetch.
+	TopicMailThreadCreated  = "mail.thread.created"
+	TopicMailThreadUpdated  = "mail.thread.updated"
+	TopicMailMessageCreated = "mail.message.created"
+	// TopicMailboxUpdated covers a mailbox's status, its last_error and the fact a
+	// pass stored something, which is what a client folds into "refetch this
+	// mailbox's threads and counters".
+	TopicMailboxUpdated = "mail.mailbox.updated"
 
 	// --- Notification events ------------------------------------------------
 	// TopicNotificationCreated is published to ChannelRealtime when a new

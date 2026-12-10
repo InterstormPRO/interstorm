@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -475,8 +476,14 @@ type fakePauseResumeRepo struct {
 	edges         []*automationdom.Edge
 	pendingWaits  map[uuid.UUID]*automationdom.PendingAgentWait // keyed by conversation ID
 	pendingDelays map[uuid.UUID]*automationdom.PendingDelay     // keyed by delay ID
-	runSteps      []*automationdom.RunStep
-	runs          map[uuid.UUID]*automationdom.Run
+	// pendingMailWaits is keyed by wait ID, and one row also holds its thread, so the
+	// mail_wait_reply tests can drive both of the pause's endings against one ledger.
+	pendingMailWaits map[uuid.UUID]*automationdom.PendingMailWait
+	// loadGraphErr makes a resume that cannot reload its graph reachable, which is the one
+	// failure path that has to put a claimed pause back.
+	loadGraphErr error
+	runSteps     []*automationdom.RunStep
+	runs         map[uuid.UUID]*automationdom.Run
 }
 
 func (f *fakePauseResumeRepo) ListEnabledTriggerNodesByType(context.Context, uuid.UUID, automationdom.TriggerType) ([]*automationdom.Node, error) {
@@ -495,6 +502,9 @@ func (f *fakePauseResumeRepo) FindNodeByID(context.Context, uuid.UUID) (*automat
 	return nil, automationdom.ErrNodeNotFound
 }
 func (f *fakePauseResumeRepo) LoadGraph(context.Context, uuid.UUID) (*automationdom.Graph, error) {
+	if f.loadGraphErr != nil {
+		return nil, f.loadGraphErr
+	}
 	return &automationdom.Graph{Automation: f.automation, Nodes: f.nodes, Edges: f.edges}, nil
 }
 func (f *fakePauseResumeRepo) CreateRun(_ context.Context, r *automationdom.Run) error {
@@ -503,6 +513,13 @@ func (f *fakePauseResumeRepo) CreateRun(_ context.Context, r *automationdom.Run)
 	}
 	f.runs[r.ID] = r
 	return nil
+}
+
+// ClaimRun inserts the row like CreateRun and always wins: no test here relies on
+// the mail trigger's redelivery guard except the one that drives
+// fakePluginTriggerRepo, which emulates the unique index.
+func (f *fakePauseResumeRepo) ClaimRun(ctx context.Context, r *automationdom.Run) (*automationdom.Run, bool, error) {
+	return r, true, f.CreateRun(ctx, r)
 }
 func (f *fakePauseResumeRepo) UpdateRun(_ context.Context, r *automationdom.Run) error {
 	existing, ok := f.runs[r.ID]
@@ -598,6 +615,46 @@ func (f *fakePauseResumeRepo) CountPendingDelays(_ context.Context, runID uuid.U
 	count := 0
 	for _, d := range f.pendingDelays {
 		if d.RunID == runID {
+			count++
+		}
+	}
+	return count, nil
+}
+func (f *fakePauseResumeRepo) CreatePendingMailWait(_ context.Context, w *automationdom.PendingMailWait) error {
+	if f.pendingMailWaits == nil {
+		f.pendingMailWaits = map[uuid.UUID]*automationdom.PendingMailWait{}
+	}
+	f.pendingMailWaits[w.ID] = w
+	return nil
+}
+func (f *fakePauseResumeRepo) ListDueMailWaits(_ context.Context) ([]*automationdom.PendingMailWait, error) {
+	now := time.Now()
+	var out []*automationdom.PendingMailWait
+	for _, w := range f.pendingMailWaits {
+		if !w.ResumeAt.After(now) {
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+func (f *fakePauseResumeRepo) ListPendingMailWaitsByThread(_ context.Context, threadID uuid.UUID) ([]*automationdom.PendingMailWait, error) {
+	var out []*automationdom.PendingMailWait
+	for _, w := range f.pendingMailWaits {
+		if w.ThreadID == threadID {
+			out = append(out, w)
+		}
+	}
+	return out, nil
+}
+func (f *fakePauseResumeRepo) DeletePendingMailWait(_ context.Context, id uuid.UUID) (bool, error) {
+	_, ok := f.pendingMailWaits[id]
+	delete(f.pendingMailWaits, id)
+	return ok, nil
+}
+func (f *fakePauseResumeRepo) CountPendingMailWaits(_ context.Context, runID uuid.UUID) (int, error) {
+	count := 0
+	for _, w := range f.pendingMailWaits {
+		if w.RunID == runID {
 			count++
 		}
 	}
@@ -1564,6 +1621,26 @@ type fakePluginTriggerRepo struct {
 	automation  *automationdom.Automation
 	listCalls   []string
 	createRuns  int
+	// claimedKeys records every ClaimRun's business key in call order and answers a
+	// repeat like the unique index does — per node, which is what the index is unique
+	// on. The mail trigger's dedup test is about exactly that answer, so it can't be a
+	// stub returning "won" unconditionally.
+	claimedKeys []string
+}
+
+func (f *fakePluginTriggerRepo) ClaimRun(_ context.Context, r *automationdom.Run) (*automationdom.Run, bool, error) {
+	key := ""
+	if r.ExternalKey != nil {
+		// The real constraint is (trigger_node_id, external_key): two automations
+		// answering one letter each get one run, a redelivery of the same node gets none.
+		key = r.TriggerNodeID.String() + "|" + *r.ExternalKey
+	}
+	if key != "" && slices.Contains(f.claimedKeys, key) {
+		return r, false, nil
+	}
+	f.claimedKeys = append(f.claimedKeys, key)
+	f.createRuns++
+	return r, true, nil
 }
 
 func (f *fakePluginTriggerRepo) ListEnabledTriggerNodesByType(_ context.Context, _ uuid.UUID, triggerType automationdom.TriggerType) ([]*automationdom.Node, error) {
@@ -1621,6 +1698,24 @@ func (f *fakePluginTriggerRepo) DeletePendingDelay(context.Context, uuid.UUID) e
 	return nil
 }
 func (f *fakePluginTriggerRepo) CountPendingDelays(context.Context, uuid.UUID) (int, error) {
+	return 0, nil
+}
+
+// The mail_wait_reply ledger is inert here: the pause/resume cycle is exercised through
+// fakePauseResumeRepo, which stores its waits.
+func (f *fakePluginTriggerRepo) CreatePendingMailWait(context.Context, *automationdom.PendingMailWait) error {
+	return nil
+}
+func (f *fakePluginTriggerRepo) ListDueMailWaits(context.Context) ([]*automationdom.PendingMailWait, error) {
+	return nil, nil
+}
+func (f *fakePluginTriggerRepo) ListPendingMailWaitsByThread(context.Context, uuid.UUID) ([]*automationdom.PendingMailWait, error) {
+	return nil, nil
+}
+func (f *fakePluginTriggerRepo) DeletePendingMailWait(context.Context, uuid.UUID) (bool, error) {
+	return false, nil
+}
+func (f *fakePluginTriggerRepo) CountPendingMailWaits(context.Context, uuid.UUID) (int, error) {
 	return 0, nil
 }
 func (f *fakePluginTriggerRepo) ListDueDateCandidates(context.Context) ([]automationdom.DueDateCandidate, error) {

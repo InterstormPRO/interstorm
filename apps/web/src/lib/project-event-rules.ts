@@ -420,6 +420,37 @@ export const EVENT_RULES: EventRule[] = [
 		},
 	},
 	{
+		// Mail. Every mail cache sits under ["projects", id, "mail"], and an event
+		// names the rows it moved: a connector's state clears the mailbox list, a
+		// request or a letter clears the list it belongs to and the open request.
+		// The send ledger is cleared with them because a send settles on the
+		// worker's retry sweep, which announces itself as a request having changed
+		// — the alternative is a client that stops at "Sending" until it is touched.
+		name: "mail",
+		matches: startsWith("mail."),
+		handle: (ctx, event) => {
+			if (event.type === "mail.mailbox.updated") {
+				void ctx.queryClient.invalidateQueries({
+					queryKey: ["projects", ctx.projectId, "mail", "mailboxes"],
+				});
+				return true;
+			}
+			const threadId = str(event.payload.thread_id);
+			if (threadId) {
+				void ctx.queryClient.invalidateQueries({
+					queryKey: ["projects", ctx.projectId, "mail", "thread", threadId],
+				});
+			}
+			void ctx.queryClient.invalidateQueries({
+				queryKey: ["projects", ctx.projectId, "mail", "threads"],
+			});
+			void ctx.queryClient.invalidateQueries({
+				queryKey: ["projects", ctx.projectId, "mail", "outbox"],
+			});
+			return true;
+		},
+	},
+	{
 		// The Local Bridge panel's connected/disconnected badge. The payload
 		// already carries the new state, so it is written straight into the
 		// cache rather than refetched.

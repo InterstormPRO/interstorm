@@ -86,6 +86,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		Annotation:          handler.NewAnnotationHandler(nil),
 		Conversation:        handler.NewConversationHandler(nil),
 		Automation:          handler.NewAutomationHandler(nil),
+		Mail:                handler.NewMailHandler(nil),
 		Settings:            handler.NewSettingsHandler(nil),
 		SSO:                 handler.NewSSOHandler(nil, nil, ""),
 		MFA:                 handler.NewMFAHandler(nil, nil),
@@ -974,6 +975,9 @@ var taskAttrGateRoutes = map[string]bool{
 	"POST /api/v1/projects/{projectId}/tasks/":          true,
 	"PATCH /api/v1/projects/{projectId}/tasks/{taskId}": true,
 	"POST /api/v1/projects/{projectId}/environments/{environmentId}/port-forwards/{portForwardId}/annotations/{annotationId}/create-task": true,
+	// A request turned into a task writes the same row the create dialog does, so it
+	// passes the same judgement on the type, status and assignees its body names.
+	"POST /api/v1/projects/{projectId}/mail/threads/{threadId}/task": true,
 }
 
 func TestRouteCoverage_TaskAttrGates(t *testing.T) {

@@ -43,6 +43,7 @@ import { TaskActivityPane as ActivityPane } from "./activity-pane";
 import { AttachmentsSection } from "./attachments-section";
 import { DescriptionSection } from "./description-section";
 import { mapApiFieldToUi } from "./helpers";
+import { MailThreadsSection } from "./mail-threads-section";
 import { PropertiesPanel } from "./properties-panel";
 import { SubtasksSection } from "./subtasks-section";
 import { TaskGitSection } from "./task-git-section";
@@ -603,6 +604,12 @@ export function TaskDetailModal({
 								taskTitle={task.title}
 								canEdit={canEdit}
 							/>
+						)}
+
+						{/* Requests this task came from (mail): the link closes them when the
+						    task is done, never the other way round */}
+						{projectId && (
+							<MailThreadsSection projectId={projectId} taskId={task.id} />
 						)}
 
 						{/* Plugin extension points */}

@@ -289,6 +289,35 @@ func (c *CachedRepository) CountPendingDelays(ctx context.Context, runID uuid.UU
 	return c.repo.CountPendingDelays(ctx, runID)
 }
 
+// The mail_wait_reply ledger is delegated straight through, like the two pause tables
+// above: a cache that answers "nobody is waiting on this request" about a letter that
+// just arrived would strand the run whose branch was meant to continue.
+
+// CreatePendingMailWait delegates to the underlying repository.
+func (c *CachedRepository) CreatePendingMailWait(ctx context.Context, w *automationdom.PendingMailWait) error {
+	return c.repo.CreatePendingMailWait(ctx, w)
+}
+
+// ListDueMailWaits delegates to the underlying repository.
+func (c *CachedRepository) ListDueMailWaits(ctx context.Context) ([]*automationdom.PendingMailWait, error) {
+	return c.repo.ListDueMailWaits(ctx)
+}
+
+// ListPendingMailWaitsByThread delegates to the underlying repository.
+func (c *CachedRepository) ListPendingMailWaitsByThread(ctx context.Context, threadID uuid.UUID) ([]*automationdom.PendingMailWait, error) {
+	return c.repo.ListPendingMailWaitsByThread(ctx, threadID)
+}
+
+// DeletePendingMailWait delegates to the underlying repository.
+func (c *CachedRepository) DeletePendingMailWait(ctx context.Context, id uuid.UUID) (bool, error) {
+	return c.repo.DeletePendingMailWait(ctx, id)
+}
+
+// CountPendingMailWaits delegates to the underlying repository.
+func (c *CachedRepository) CountPendingMailWaits(ctx context.Context, runID uuid.UUID) (int, error) {
+	return c.repo.CountPendingMailWaits(ctx, runID)
+}
+
 // ListDueDateCandidates delegates to the underlying repository.
 func (c *CachedRepository) ListDueDateCandidates(ctx context.Context) ([]automationdom.DueDateCandidate, error) {
 	return c.repo.ListDueDateCandidates(ctx)

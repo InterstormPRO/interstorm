@@ -6,6 +6,7 @@ import {
 	LayoutGrid,
 	ListTodo,
 	type LucideIcon,
+	Mail,
 	MessageSquare,
 	Pin,
 	Puzzle,
@@ -277,6 +278,28 @@ export const PROJECT_KNOWN_PERMISSIONS = [
 		descriptionKey: "roles.permissions.workflowsWrite.description",
 		domain: "workflows",
 	},
+	// mail — a team mailbox is other people's correspondence and the company's
+	// address, so reading it, answering out of it and connecting it are three
+	// separate grants. None of them reaches a provider's OAuth application: that
+	// registration is server configuration, edited under settings:write.
+	{
+		key: "mail:read",
+		labelKey: "roles.permissions.mailRead.label",
+		descriptionKey: "roles.permissions.mailRead.description",
+		domain: "mail",
+	},
+	{
+		key: "mail:write",
+		labelKey: "roles.permissions.mailWrite.label",
+		descriptionKey: "roles.permissions.mailWrite.description",
+		domain: "mail",
+	},
+	{
+		key: "mail:connect",
+		labelKey: "roles.permissions.mailConnect.label",
+		descriptionKey: "roles.permissions.mailConnect.description",
+		domain: "mail",
+	},
 ] as const satisfies KnownPermission[];
 
 export interface PermissionGroup {
@@ -338,6 +361,11 @@ export const PROJECT_PERMISSION_GROUPS = [
 		domain: "workflows",
 		labelKey: "roles.permissionGroups.workflows",
 		Icon: Workflow,
+	},
+	{
+		domain: "mail",
+		labelKey: "roles.permissionGroups.mail",
+		Icon: Mail,
 	},
 	{
 		domain: "plugins",

@@ -1446,9 +1446,22 @@
 			"gitConnectionsManage": {
 				"label": "Manage Git connections",
 				"description": "Add and remove the GitHub Apps and access tokens that only this project uses. Linking repositories still needs Git write access."
+			},
+			"mailRead": {
+				"label": "View Mail",
+				"description": "Read the project's team mailboxes: the requests they hold, their letters and the send ledger"
+			},
+			"mailWrite": {
+				"label": "Answer Mail",
+				"description": "Move a request along triage, link it to a task, and send letters from a connected mailbox"
+			},
+			"mailConnect": {
+				"label": "Connect Mailboxes",
+				"description": "Add, change, pause and remove the mailboxes this project reads, including their credentials"
 			}
 		},
 		"permissionGroups": {
+			"mail": "Mail",
 			"project": "Project",
 			"members": "Members",
 			"settings": "Settings",
@@ -3140,7 +3153,8 @@
 				"taskEvents": "Task events",
 				"sprintEvents": "Sprint events",
 				"scheduleWebhook": "Schedule & webhook",
-				"taskActivity": "Activity & subtasks"
+				"taskActivity": "Activity & subtasks",
+				"mailEvents": "Mail"
 			},
 			"git": "Git",
 			"actionGroups": {
@@ -3148,7 +3162,8 @@
 				"flowActions": "Flow & integrations",
 				"sprintActions": "Sprint",
 				"documentActions": "Documents",
-				"dataActions": "Data"
+				"dataActions": "Data",
+				"mailActions": "Mail"
 			}
 		},
 		"nodeKind": {
@@ -3178,7 +3193,8 @@
 			"comment_added": "Comment added",
 			"link_added": "Link added",
 			"attachment_added": "Attachment added",
-			"child_changed": "Subtask changed"
+			"child_changed": "Subtask changed",
+			"mail_new_message": "New letter arrives"
 		},
 		"actionTypes": {
 			"update_task": "Update task",
@@ -3195,7 +3211,9 @@
 			"docauto_fill_form": "Fill document form",
 			"docauto_verify_document": "Verify filled document",
 			"docauto_send_document": "Send document",
-			"drive_folder_files": "Files from a folder"
+			"drive_folder_files": "Files from a folder",
+			"mail_send": "Send a letter",
+			"mail_wait_reply": "Wait for a reply"
 		},
 		"conditionTypes": {
 			"jev_condition": "Jev Condition"
@@ -3286,7 +3304,12 @@
 					"parent_task": "Parent task",
 					"description": "Description",
 					"custom_fields": "Custom fields"
-				}
+				},
+				"mailboxLabel": "Mailbox",
+				"mailboxAny": "Any mailbox of this project",
+				"mailboxHint": "With any mailbox, every letter that lands in the project starts a run. A mailbox attached to no project never starts one.",
+				"mailboxEmpty": "This project has no mailbox yet — connect one on its Mail tab, or this trigger can never fire.",
+				"mailNoAccess": "You cannot read this project's mail, so the mailbox list stays hidden; the trigger still fires for every mailbox of the project."
 			},
 			"condition": {
 				"branchesTitle": "Branches",
@@ -3562,7 +3585,35 @@
 				"driveAccountOtherMember": "Another member's account",
 				"drivePathHint": "The block reads this folder. Files are attached to the task; nothing is written to the disk.",
 				"driveNotConfigured": "Choose the access and the folder first.",
-				"driveConnectionSignIn": "sign-in required"
+				"driveConnectionSignIn": "sign-in required",
+				"mailSendHint": "The letter leaves from a mailbox of this project; whatever you leave empty is taken from the request this run answers.",
+				"mailMailboxLabel": "Mailbox",
+				"mailMailboxAuto": "The request's own mailbox",
+				"mailMailboxHint": "Only mailboxes of this project that are allowed to send are offered.",
+				"mailNoAccess": "You cannot read this project's mail, so the mailbox is written as its id.",
+				"mailToLabel": "To",
+				"mailToPlaceholder": "One address per line; a placeholder such as {{mail.sender}} also works",
+				"mailToEmpty": "No address typed: the letter goes to whoever wrote the request.",
+				"mailCcLabel": "Cc",
+				"mailSubjectLabel": "Subject",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Left empty, the request's subject is reused with \"Re: \" in front.",
+				"mailTextLabel": "Text",
+				"mailBodyRequired": "The letter needs a body — text or HTML.",
+				"mailHtmlLabel": "HTML (optional)",
+				"mailThreadLabel": "Request",
+				"mailThreadHint": "A request id or a placeholder. Empty means the request this run came from.",
+				"mailWaitThreadHint": "Empty means the request this run came from — the reply to it is what is waited for.",
+				"mailKeyHint": "Empty means this run and this node, so a letter replayed after a restart cannot mail twice.",
+				"mailBoundsExceeded": "Too long: an address up to {{addressMax}} characters, a subject up to {{subjectMax}}, a key up to {{keyMax}}.",
+				"mailWaitHint": "The run stops here. It continues when a letter arrives from outside the team — or when the deadline passes.",
+				"mailWaitMinutesLabel": "Wait (minutes)",
+				"mailWaitMinutesHint": "Required. The pause ends on its own after this many minutes, at most {{max}}.",
+				"mailWaitHandlesLabel": "Two ways out",
+				"mailHandleReplied": "replied",
+				"mailHandleRepliedHint": "a letter arrived from outside the team",
+				"mailHandleTimeout": "timeout",
+				"mailHandleTimeoutHint": "the deadline passed with no answer"
 			},
 			"target": {
 				"label": "Applies to",
@@ -3849,5 +3900,265 @@
 			"comment": "commented on",
 			"fallback": "did {{type}} on"
 		}
+	},
+	"mail": {
+		"title": "Mailboxes",
+		"description": "The addresses this project answers from. A letter's headers are always stored; its text is kept only inside the window set per mailbox.",
+		"connect": "Connect mailbox",
+		"loading": "Loading mailboxes…",
+		"loadFailed": "Could not load the mailboxes.",
+		"emptyTitle": "No mailbox yet",
+		"emptyDescription": "Connect a team address and its requests appear here. The mailbox is read on a schedule and can be limited to a single folder.",
+		"sharedBadge": "All projects",
+		"needsCredentialBadge": "Credential needed",
+		"receiveOnlyBadge": "Receiving only",
+		"lastSync": "Last sync: {{at}}",
+		"neverSynced": "Never synced",
+		"test": "Check",
+		"syncNow": "Sync now",
+		"pause": "Pause",
+		"resume": "Resume",
+		"revoke": "Revoke",
+		"edit": "Edit",
+		"deleteTitle": "Remove the mailbox?",
+		"deleteDescription": "The letters already stored stay with the project. {{email}} will no longer be read or used to send.",
+		"confirmDelete": "Remove",
+		"deleting": "Removing…",
+		"cancel": "Cancel",
+		"testOk": "The provider answered. Folders: {{folders}}",
+		"testReadsOnly": "Reading works, sending does not: {{detail}}",
+		"testFailed": "The provider refused: {{error}}",
+		"testRequestFailed": "The check did not reach the server.",
+		"syncFrozen": "The mailbox is frozen: its credential was refused too many times in a row.",
+		"syncDone": "{{letters}} letters, {{threads}} requests, {{reopened}} reopened, {{bodyless}} stored as headers.",
+		"errors": {
+			"statusInvalid": "That state change is not allowed for this mailbox.",
+			"statusFailed": "Could not change the status.",
+			"deleteFailed": "Could not remove the mailbox."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 for Business",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "Own IMAP/SMTP"
+		},
+		"statuses": {
+			"active": "Active",
+			"frozen": "Paused",
+			"revoked": "Revoked"
+		},
+		"authKinds": {
+			"oauth": "Provider sign-in",
+			"app_password": "App password"
+		},
+		"reasons": {
+			"none": "Not closed",
+			"manual": "Closed by hand",
+			"answered": "Answered",
+			"task_done": "Task finished",
+			"final": "Not our request"
+		},
+		"dialog": {
+			"createTitle": "Connect a mailbox",
+			"createDescription": "Paca reads the folders you list and stores the letters behind this project's requests.",
+			"editTitle": "Mailbox settings",
+			"editDescription": "The stored credential is never shown back; leave the field empty to keep it.",
+			"provider": "Provider",
+			"email": "Address",
+			"displayName": "Shown as",
+			"authKind": "Login",
+			"authHints": {
+				"oauth": "No sign-in round trip is wired on this installation yet: connect the mailbox, then paste an access token issued by the provider.",
+				"app_password": "A password the provider issues for apps, stored encrypted and never shown back."
+			},
+			"accessTokenLabel": "Access token",
+			"appPasswordLabel": "App password",
+			"credentialPlaceholderNew": "Paste it once",
+			"credentialPlaceholderEdit": "Empty keeps the stored one",
+			"credentialKept": "Leave the field empty to keep the credential already stored.",
+			"credentialSealed": "Stored encrypted; nothing here can read it back.",
+			"username": "Username",
+			"folders": "Folders",
+			"foldersHint": "Comma-separated, as the provider names them; INBOX is the default.",
+			"bodyWindow": "Keep bodies for (days)",
+			"bodyWindowHint": "Older letters keep their headers and can still be fetched from the provider on demand.",
+			"allowSend": "Allow sending",
+			"editHosts": "Change the servers",
+			"imapHost": "IMAP host",
+			"imapPort": "IMAP port",
+			"smtpHost": "SMTP host",
+			"smtpPort": "SMTP port",
+			"save": "Save",
+			"saving": "Saving…",
+			"create": "Connect",
+			"cancel": "Cancel",
+			"errors": {
+				"addressTaken": "That address is already connected here.",
+				"invalid": "Some values are not valid for this provider.",
+				"encryption": "The server can no longer decrypt the stored credential; enter it again.",
+				"notFound": "The mailbox is gone; reload the list.",
+				"generic": "Could not save the mailbox."
+			}
+		},
+		"page": {
+			"title": "Mail",
+			"subtitle": "requests this project answers"
+		},
+		"tabs": {
+			"requests": "Requests",
+			"sending": "Sending"
+		},
+		"triage": {
+			"filterAll": "All",
+			"statuses": {
+				"new": "New",
+				"in_progress": "In progress",
+				"resolved": "Resolved",
+				"skipped": "Skipped"
+			},
+			"allMailboxes": "Every mailbox",
+			"mailboxFilter": "Mailbox",
+			"searchPlaceholder": "Search the subjects",
+			"compose": "New letter",
+			"noSubject": "(no subject)",
+			"hasTask": "linked to a task",
+			"loadFailed": "Could not load the requests.",
+			"empty": {
+				"title": "Nothing in this pile",
+				"description": "New letters arrive on the mailbox's own schedule; sync it from the settings block to read them now."
+			},
+			"noMailbox": {
+				"title": "No mailbox connected",
+				"description": "A team address has to be connected in the project's data sources before its requests appear here.",
+				"openSettings": "Open the settings"
+			},
+			"noPermission": {
+				"title": "Mail is not yours to read",
+				"description": "Ask for mail:read on this project to see its requests."
+			},
+			"messages_one": "{{count}} letter",
+			"messages_other": "{{count}} letters"
+		},
+		"thread": {
+			"back": "Back to requests",
+			"loadFailed": "Could not load the request.",
+			"notFound": "The request is gone.",
+			"noPermission": {
+				"title": "Mail is not yours to read",
+				"description": "Ask for mail:read on this project to open its requests."
+			},
+			"assignee": "Owner: {{name}}",
+			"unassigned": "Nobody has taken it",
+			"take": "Take it",
+			"release": "Release",
+			"createTask": "Create a task",
+			"linkTask": "Link a task",
+			"openTask": "Open the task",
+			"unlink": "Unlink",
+			"actions": {
+				"new": "Back to new",
+				"in_progress": "In progress",
+				"resolved": "Resolve",
+				"skipped": "Skip"
+			},
+			"errors": {
+				"transitionInvalid": "That move is not allowed from the request's current state.",
+				"triageFailed": "Could not change the status.",
+				"taskFailed": "Could not make the task.",
+				"taskInProgress": "The task is already being made; the request shows it in a moment."
+			},
+			"letters_one": "{{count}} letter",
+			"letters_other": "{{count}} letters",
+			"bodyPending_one": "{{count}} letter has no body yet; the provider can still return it.",
+			"bodyPending_other": "{{count}} letters have no body yet; the provider can still return them."
+		},
+		"letter": {
+			"sent": "sent",
+			"received": "received",
+			"to": "To",
+			"cc": "Cc",
+			"autoSender": "Automated reply",
+			"bodyOutsideWindow": "Stored as headers only",
+			"loadBody": "Load the body",
+			"noBody": "This letter has no text.",
+			"htmlRenderedAsText": "The letter's formatting is shown as plain text.",
+			"attachments": "Attachments",
+			"attachmentStored": "Stored",
+			"attachmentMissing": "Headers only",
+			"attachmentsFailed": "Could not list the attachments ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "The provider no longer has this letter's body.",
+				"bodyFailed": "Could not load the body."
+			}
+		},
+		"reply": {
+			"title": "Answer",
+			"placeholder": "Type the answer",
+			"to": "To",
+			"editRecipients": "Change the recipients",
+			"send": "Send",
+			"queuedHint": "The letter is queued and leaves as soon as the sender is available.",
+			"errors": {
+				"sendRefused": "The provider refuses to send from this mailbox.",
+				"authFailed": "The credential was refused; reconnect the mailbox.",
+				"revoked": "The mailbox was revoked and cannot send.",
+				"unreachable": "The mail server is not answering; the letter stays queued.",
+				"generic": "Could not send the answer."
+			}
+		},
+		"linkTask": {
+			"title": "Link a task",
+			"description": "The request is closed when this task is, and a later letter reopens it.",
+			"searchPlaceholder": "Search tasks",
+			"noResults": "No task matches.",
+			"cancel": "Cancel"
+		},
+		"compose": {
+			"title": "New letter",
+			"description": "The letter leaves from the mailbox you pick and opens its own request.",
+			"from": "From",
+			"to": "To",
+			"cc": "Cc",
+			"subject": "Subject",
+			"body": "Message",
+			"send": "Send",
+			"sending": "Sending…",
+			"cancel": "Cancel",
+			"noMailbox": "No mailbox here can send.",
+			"errors": {
+				"invalid": "Check the addresses and the subject.",
+				"sendRefused": "The provider refuses to send from this mailbox.",
+				"revoked": "The mailbox was revoked and cannot send.",
+				"authFailed": "The credential was refused; reconnect the mailbox.",
+				"unreachable": "The mail server is not answering; try again later.",
+				"generic": "Could not send the letter."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Mailbox",
+			"refresh": "Refresh",
+			"loadFailed": "Could not load the send ledger.",
+			"empty": {
+				"title": "Nothing sent yet",
+				"description": "Every letter this project mails appears here, including the ones the provider refused."
+			},
+			"statuses": {
+				"queued": "Queued",
+				"sent": "Sent",
+				"failed": "Failed"
+			},
+			"attempts_one": "{{count}} attempt",
+			"attempts_other": "{{count}} attempts"
+		},
+		"task": {
+			"title": "Mail requests",
+			"unlink": "Unlink",
+			"errors": {
+				"threadGone": "That request is gone.",
+				"unlinkFailed": "Could not unlink the request."
+			}
+		},
+		"failures_one": "{{count}} failed attempt in a row",
+		"failures_other": "{{count}} failed attempts in a row"
 	}
 }

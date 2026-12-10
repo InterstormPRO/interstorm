@@ -231,6 +231,16 @@ func TestProjectTemplateBehaviour(t *testing.T) {
 		// stops at the project boundary.
 		{"meetings:write", project, true, true, false, false},
 		{"meetings:write", "project/" + uuid.NewString(), false, false, false, false},
+		// Mail is the one project capability no template but Admin is given: a
+		// mailbox reads other people's correspondence and answers out of the
+		// company's name, so it is granted on purpose rather than inherited from
+		// being a member. Admin holds all three because its "*" covers the project
+		// and every kind inside it — no mail statement is needed in its policy.
+		{"mail:read", project, true, false, false, false},
+		{"mail:read", project + "/thread/t", true, false, false, false},
+		{"mail:write", project + "/thread/t", true, false, false, false},
+		{"mail:connect", project + "/mailbox/m", true, false, false, false},
+		{"mail:connect", "project/" + uuid.NewString() + "/mailbox/m", false, false, false, false},
 		{"agents:write", project + "/agent/a", true, true, true, false},
 		// Project-owned data connectors: editors connect their own systems,
 		// every member may read the list, and nothing reaches another project.
@@ -297,6 +307,7 @@ func TestAnalystTemplateBehaviour(t *testing.T) {
 		{"git read", "git:read", project, nil, true},
 		{"git write", "git:write", project, nil, false},
 		{"git merge", "git:merge", project, nil, false},
+		{"read mail", "mail:read", project, nil, false},
 		{"sprints write", "sprints:write", project + "/sprint/s", nil, false},
 		{"statuses write", "project.settings.task_statuses:write", project, nil, false},
 		{"members write", "project.members:write", project, nil, false},
@@ -337,6 +348,8 @@ func TestChatOperatorTemplateBehaviour(t *testing.T) {
 		{"configure an agent", "agents:write", project + "/agent/a", false},
 		{"write a task", "tasks:write", project + "/task/t", false},
 		{"read code", "git:read", project, false},
+		{"read mail", "mail:read", project, false},
+		{"answer mail", "mail:write", project + "/thread/t", false},
 		{"open a shell", "environments:connect", project + "/environment/e", false},
 		{"other project", "conversations:read", "project/" + uuid.NewString() + "/agent/a", false},
 	}

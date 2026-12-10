@@ -48,6 +48,9 @@ func (f *fakeCronRepo) LoadGraph(context.Context, uuid.UUID) (*automationdom.Gra
 	return &automationdom.Graph{Automation: f.automation}, nil
 }
 func (f *fakeCronRepo) CreateRun(context.Context, *automationdom.Run) error { return nil }
+func (f *fakeCronRepo) ClaimRun(_ context.Context, r *automationdom.Run) (*automationdom.Run, bool, error) {
+	return r, true, nil
+}
 func (f *fakeCronRepo) UpdateRun(context.Context, *automationdom.Run) error { return nil }
 func (f *fakeCronRepo) CreateRunStep(_ context.Context, s *automationdom.RunStep) error {
 	f.createdRunSteps = append(f.createdRunSteps, s)
@@ -81,6 +84,21 @@ func (f *fakeCronRepo) DeletePendingDelay(context.Context, uuid.UUID) error {
 	return nil
 }
 func (f *fakeCronRepo) CountPendingDelays(context.Context, uuid.UUID) (int, error) {
+	return 0, nil
+}
+func (f *fakeCronRepo) CreatePendingMailWait(context.Context, *automationdom.PendingMailWait) error {
+	return nil
+}
+func (f *fakeCronRepo) ListDueMailWaits(context.Context) ([]*automationdom.PendingMailWait, error) {
+	return nil, nil
+}
+func (f *fakeCronRepo) ListPendingMailWaitsByThread(context.Context, uuid.UUID) ([]*automationdom.PendingMailWait, error) {
+	return nil, nil
+}
+func (f *fakeCronRepo) DeletePendingMailWait(context.Context, uuid.UUID) (bool, error) {
+	return false, nil
+}
+func (f *fakeCronRepo) CountPendingMailWaits(context.Context, uuid.UUID) (int, error) {
 	return 0, nil
 }
 func (f *fakeCronRepo) ListDueDateCandidates(context.Context) ([]automationdom.DueDateCandidate, error) {

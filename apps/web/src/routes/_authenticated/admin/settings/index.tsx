@@ -10,6 +10,7 @@ import {
 	Images,
 	KeyRound,
 	Lock,
+	Mail,
 	Palette,
 	Video,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import { ImageProviderSettings } from "@/components/admin/settings/ImageProvider
 import { KnowledgeSettings } from "@/components/admin/settings/KnowledgeSettings";
 import { LLMCatalogSettings } from "@/components/admin/settings/LLMCatalogSettings";
 import { LoginSecuritySettings } from "@/components/admin/settings/LoginSecuritySettings";
+import { MailOAuthSettings } from "@/components/admin/settings/MailOAuthSettings";
 import { MeetingProvidersSettings } from "@/components/admin/settings/MeetingProvidersSettings";
 import { SsoSettings } from "@/components/admin/settings/SsoSettings";
 import { WebSearchSettings } from "@/components/admin/settings/WebSearchSettings";
@@ -38,6 +40,7 @@ type Section =
 	| "embedding"
 	| "knowledge"
 	| "connections"
+	| "mail"
 	| "meetings"
 	| "image"
 	| "llm"
@@ -52,6 +55,7 @@ const SECTIONS: Section[] = [
 	"embedding",
 	"knowledge",
 	"connections",
+	"mail",
 	"meetings",
 	"image",
 	"llm",
@@ -84,6 +88,10 @@ export const Route = createFileRoute("/_authenticated/admin/settings/")({
 			// tier manages them, **and** every signed-in member reads the list —
 			// the agent settings' databases block draws its checkboxes from it.
 			connections: hasPermission(permissions, "settings:write"),
+			// A mail consent application is the same kind of workspace-wide
+			// configuration: it decides where a member's browser is sent and which
+			// endpoint the server calls, so it sits on settings:write as well.
+			mail: hasPermission(permissions, "settings:write"),
 			// The transcription and protocol providers are administrator-supplied
 			// URLs, so they sit on the same root-equivalent tier as the embedding
 			// provider: the API gates them with settings:write too.
@@ -132,6 +140,7 @@ const ICONS = {
 	embedding: BrainCircuit,
 	knowledge: BookOpen,
 	connections: Database,
+	mail: Mail,
 	meetings: Video,
 	image: Images,
 	llm: Bot,
@@ -160,6 +169,7 @@ function SettingsPage() {
 					s === "embedding" ||
 					s === "knowledge" ||
 					s === "connections" ||
+					s === "mail" ||
 					s === "meetings" ||
 					s === "image" ||
 					s === "llm" ||
@@ -226,6 +236,7 @@ function SettingsPage() {
 					{active === "embedding" ? <EmbeddingSettings /> : null}
 					{active === "knowledge" ? <KnowledgeSettings /> : null}
 					{active === "connections" ? <ConnectionsSettings /> : null}
+					{active === "mail" ? <MailOAuthSettings /> : null}
 					{active === "meetings" ? <MeetingProvidersSettings /> : null}
 					{active === "image" ? <ImageProviderSettings /> : null}
 					{/* Which engine every agent's web tools query is a model-provider

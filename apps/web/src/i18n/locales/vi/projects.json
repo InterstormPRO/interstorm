@@ -1446,9 +1446,22 @@
 			"gitConnectionsManage": {
 				"label": "Quản lý kết nối Git",
 				"description": "Thêm và gỡ các GitHub App và access token chỉ dự án này dùng. Liên kết kho vẫn cần quyền ghi Git."
+			},
+			"mailRead": {
+				"label": "Xem thư",
+				"description": "Đọc hộp thư chung của dự án: các yêu cầu, thư và nhật ký gửi"
+			},
+			"mailWrite": {
+				"label": "Trả lời thư",
+				"description": "Đổi cách phân loại yêu cầu, liên kết với công việc và gửi thư từ hộp thư đã kết nối"
+			},
+			"mailConnect": {
+				"label": "Kết nối hộp thư",
+				"description": "Thêm, sửa, tạm dừng và xóa hộp thư mà dự án đọc, gồm cả thông tin đăng nhập"
 			}
 		},
 		"permissionGroups": {
+			"mail": "Thư",
 			"project": "Dự án",
 			"members": "Thành viên",
 			"settings": "Settings",
@@ -3140,7 +3153,8 @@
 				"taskEvents": "Sự kiện công việc",
 				"sprintEvents": "Sự kiện sprint",
 				"scheduleWebhook": "Lịch và webhook",
-				"taskActivity": "Hoạt động & công việc con"
+				"taskActivity": "Hoạt động & công việc con",
+				"mailEvents": "Thư"
 			},
 			"git": "Git",
 			"actionGroups": {
@@ -3148,7 +3162,8 @@
 				"flowActions": "Luồng & tích hợp",
 				"sprintActions": "Sprint",
 				"documentActions": "Tài liệu",
-				"dataActions": "Dữ liệu"
+				"dataActions": "Dữ liệu",
+				"mailActions": "Thư"
 			}
 		},
 		"nodeKind": {
@@ -3178,7 +3193,8 @@
 			"comment_added": "Đã thêm bình luận",
 			"link_added": "Đã thêm liên kết",
 			"attachment_added": "Đã thêm tệp đính kèm",
-			"child_changed": "Công việc con thay đổi"
+			"child_changed": "Công việc con thay đổi",
+			"mail_new_message": "Có thư mới"
 		},
 		"actionTypes": {
 			"update_task": "Cập nhật công việc",
@@ -3195,7 +3211,9 @@
 			"docauto_fill_form": "Điền tài liệu theo biểu mẫu",
 			"docauto_verify_document": "Kiểm tra tài liệu đã điền",
 			"docauto_send_document": "Gửi tài liệu",
-			"drive_folder_files": "Tệp từ thư mục"
+			"drive_folder_files": "Tệp từ thư mục",
+			"mail_send": "Gửi một lá thư",
+			"mail_wait_reply": "Chờ phản hồi"
 		},
 		"nodeConfig": {
 			"save": "Lưu",
@@ -3283,7 +3301,12 @@
 					"parent_task": "Công việc cha",
 					"description": "Mô tả",
 					"custom_fields": "Trường tùy chỉnh"
-				}
+				},
+				"mailboxLabel": "Hộp thư",
+				"mailboxAny": "Bất kỳ hộp thư nào của dự án này",
+				"mailboxHint": "Với bất kỳ hộp thư nào, mỗi thư đến dự án đều bắt đầu một lượt chạy. Hộp thư không thuộc dự án nào sẽ không bao giờ bắt đầu.",
+				"mailboxEmpty": "Dự án này chưa có hộp thư — hãy kết nối một hộp ở tab Thư, nếu không trình kích hoạt này không bao giờ chạy.",
+				"mailNoAccess": "Bạn không có quyền đọc thư của dự án này, nên danh sách hộp thư bị ẩn; trình kích hoạt vẫn chạy với mọi hộp thư của dự án."
 			},
 			"condition": {
 				"branchesTitle": "Nhánh",
@@ -3534,7 +3557,35 @@
 				"driveAccountOtherMember": "Tài khoản của thành viên khác",
 				"drivePathHint": "Khối này đọc thư mục này. Tệp được đính kèm vào công việc; không ghi gì lên ổ đĩa.",
 				"driveNotConfigured": "Hãy chọn quyền truy cập và thư mục trước.",
-				"driveConnectionSignIn": "cần đăng nhập"
+				"driveConnectionSignIn": "cần đăng nhập",
+				"mailSendHint": "Thư được gửi từ hộp thư của dự án này; những gì bạn để trống sẽ lấy từ yêu cầu mà lượt chạy này trả lời.",
+				"mailMailboxLabel": "Hộp thư",
+				"mailMailboxAuto": "Hộp thư của chính yêu cầu",
+				"mailMailboxHint": "Chỉ những hộp thư của dự án này được phép gửi mới được liệt kê.",
+				"mailNoAccess": "Bạn không thể đọc thư của dự án này, nên hộp thư được nhập bằng định danh.",
+				"mailToLabel": "Người nhận",
+				"mailToPlaceholder": "Mỗi địa chỉ một dòng; biến như {{mail.sender}} cũng dùng được",
+				"mailToEmpty": "Không nhập địa chỉ: thư sẽ gửi cho người đã viết yêu cầu.",
+				"mailCcLabel": "Đồng gửi",
+				"mailSubjectLabel": "Tiêu đề",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Để trống, tiêu đề của yêu cầu được dùng lại với \"Re: \" ở trước.",
+				"mailTextLabel": "Văn bản",
+				"mailBodyRequired": "Thư cần có nội dung — văn bản hoặc HTML.",
+				"mailHtmlLabel": "HTML (không bắt buộc)",
+				"mailThreadLabel": "Yêu cầu",
+				"mailThreadHint": "Định danh yêu cầu hoặc biến. Để trống là yêu cầu đã khởi đầu lượt chạy này.",
+				"mailWaitThreadHint": "Để trống là yêu cầu đã khởi đầu lượt chạy này — chính phản hồi cho nó được chờ đợi.",
+				"mailKeyHint": "Để trống là lượt chạy và nút này, nên thư chạy lại sau khi khởi động sẽ không gửi hai lần.",
+				"mailBoundsExceeded": "Quá dài: địa chỉ tối đa {{addressMax}} ký tự, tiêu đề tối đa {{subjectMax}}, khóa tối đa {{keyMax}}.",
+				"mailWaitHint": "Lượt chạy dừng tại đây. Nó tiếp tục khi có thư từ ngoài nhóm — hoặc khi hết thời hạn.",
+				"mailWaitMinutesLabel": "Chờ (phút)",
+				"mailWaitMinutesHint": "Bắt buộc. Temp dừng tự kết thúc sau số phút này, tối đa {{max}}.",
+				"mailWaitHandlesLabel": "Hai nhánh đi ra",
+				"mailHandleReplied": "đã phản hồi",
+				"mailHandleRepliedHint": "có thư từ ngoài nhóm",
+				"mailHandleTimeout": "hết hạn",
+				"mailHandleTimeoutHint": "hết hạn mà không có phản hồi"
 			},
 			"target": {
 				"label": "Áp dụng cho",
@@ -3849,5 +3900,265 @@
 			"comment": "đã bình luận về",
 			"fallback": "đã thực hiện {{type}} trên"
 		}
+	},
+	"mail": {
+		"title": "Hộp thư",
+		"description": "Các địa chỉ mà dự án trả lời. Tiêu đề luôn được lưu; nội dung chỉ được giữ trong khoảng thời gian của hộp thư.",
+		"connect": "Kết nối hộp thư",
+		"loading": "Đang tải hộp thư…",
+		"loadFailed": "Không tải được hộp thư.",
+		"emptyTitle": "Chưa có hộp thư",
+		"emptyDescription": "Kết nối địa chỉ nhóm và các yêu cầu sẽ xuất hiện ở đây. Hộp thư được đọc theo lịch và có thể giới hạn một thư mục.",
+		"sharedBadge": "Mọi dự án",
+		"needsCredentialBadge": "Cần thông tin đăng nhập",
+		"receiveOnlyBadge": "Chỉ nhận",
+		"lastSync": "Đồng bộ gần nhất: {{at}}",
+		"neverSynced": "从未同步",
+		"test": "Kiểm tra",
+		"syncNow": "Đồng bộ ngay",
+		"pause": "Tạm dừng",
+		"resume": "Tiếp tục",
+		"revoke": "Thu hồi",
+		"edit": "Sửa",
+		"deleteTitle": "Xóa hộp thư?",
+		"deleteDescription": "Các thư đã lưu vẫn thuộc dự án. {{email}} sẽ không được đọc hay dùng để gửi nữa.",
+		"confirmDelete": "Xóa",
+		"deleting": "Đang xóa…",
+		"cancel": "Hủy",
+		"testOk": "Nhà cung cấp đã phản hồi. Thư mục: {{folders}}",
+		"testReadsOnly": "Đọc được nhưng gửi không được: {{detail}}",
+		"testFailed": "Nhà cung cấp từ chối: {{error}}",
+		"testRequestFailed": "Kiểm tra không đến được máy chủ.",
+		"syncFrozen": "Hộp thư đã bị đóng băng: thông tin đăng nhập bị từ chối quá nhiều lần liên tiếp.",
+		"syncDone": "{{letters}} thư, {{threads}} yêu cầu, {{reopened}} mở lại, {{bodyless}} chỉ có tiêu đề.",
+		"errors": {
+			"statusInvalid": "Trạng thái này không được phép thay đổi với hộp thư này.",
+			"statusFailed": "Không thay đổi được trạng thái.",
+			"deleteFailed": "Không xóa được hộp thư."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 cho Doanh nghiệp",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "IMAP/SMTP riêng"
+		},
+		"statuses": {
+			"active": "Đang hoạt động",
+			"frozen": "Tạm dừng",
+			"revoked": "Đã thu hồi"
+		},
+		"authKinds": {
+			"oauth": "Đăng nhập qua nhà cung cấp",
+			"app_password": "Mật khẩu ứng dụng"
+		},
+		"reasons": {
+			"none": "Chưa đóng",
+			"manual": "Đóng thủ công",
+			"answered": "Đã trả lời",
+			"task_done": "Tác vụ hoàn tất",
+			"final": "Không phải yêu cầu của ta"
+		},
+		"dialog": {
+			"createTitle": "Kết nối hộp thư",
+			"createDescription": "Paca đọc các thư mục bạn liệt kê và lưu thư của các yêu cầu trong dự án.",
+			"editTitle": "Cài đặt hộp thư",
+			"editDescription": "Thông tin đăng nhập đã lưu không bao giờ được hiển thị lại; để trống để giữ nguyên.",
+			"provider": "Nhà cung cấp",
+			"email": "Địa chỉ",
+			"displayName": "Hiển thị là",
+			"authKind": "Đăng nhập",
+			"authHints": {
+				"oauth": "Cài đặt này chưa có luồng đồng ý: hãy tạo hộp thư rồi dán access token do nhà cung cấp cấp.",
+				"app_password": "Mật khẩu ứng dụng do nhà cung cấp cấp, được mã hoá và không hiển thị lại."
+			},
+			"accessTokenLabel": "Access token",
+			"appPasswordLabel": "Mật khẩu ứng dụng",
+			"credentialPlaceholderNew": "Dán một lần",
+			"credentialPlaceholderEdit": "Trống để giữ thông tin hiện có",
+			"credentialKept": "Để trống trường này để giữ thông tin đã lưu.",
+			"credentialSealed": "Lưu dưới dạng mã hoá; không thể đọc lại.",
+			"username": "Tên đăng nhập",
+			"folders": "Thư mục",
+			"foldersHint": "Phân tách bằng dấu phẩy theo tên nhà cung cấp; mặc định là INBOX.",
+			"bodyWindow": "Giữ nội dung (ngày)",
+			"bodyWindowHint": "Thư cũ hơn vẫn giữ tiêu đề và có thể được lấy lại từ nhà cung cấp khi cần.",
+			"allowSend": "Cho phép gửi",
+			"editHosts": "Thay đổi máy chủ",
+			"imapHost": "Máy chủ IMAP",
+			"imapPort": "Cổng IMAP",
+			"smtpHost": "Máy chủ SMTP",
+			"smtpPort": "Cổng SMTP",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"create": "Kết nối",
+			"cancel": "Hủy",
+			"errors": {
+				"addressTaken": "Địa chỉ này đã được kết nối.",
+				"invalid": "Một số giá trị không hợp lệ với nhà cung cấp này.",
+				"encryption": "Máy chủ không còn giải mã được thông tin đã lưu; hãy nhập lại.",
+				"notFound": "Hộp thư không còn; hãy tải lại danh sách.",
+				"generic": "Không lưu được hộp thư."
+			}
+		},
+		"page": {
+			"title": "Thư",
+			"subtitle": "các yêu cầu dự án trả lời"
+		},
+		"tabs": {
+			"requests": "Yêu cầu",
+			"sending": "Gửi đi"
+		},
+		"triage": {
+			"filterAll": "Tất cả",
+			"statuses": {
+				"new": "Mới",
+				"in_progress": "Đang xử lý",
+				"resolved": "Đã giải quyết",
+				"skipped": "Bỏ qua"
+			},
+			"allMailboxes": "Mọi hộp thư",
+			"mailboxFilter": "Hộp thư",
+			"searchPlaceholder": "Tìm trong chủ đề",
+			"compose": "Thư mới",
+			"noSubject": "(không chủ đề)",
+			"hasTask": "đã gắn với tác vụ",
+			"loadFailed": "Không tải được yêu cầu.",
+			"empty": {
+				"title": "Không có gì trong danh sách",
+				"description": "Thư mới đến theo lịch của hộp thư; hãy đồng bộ trong phần cài đặt."
+			},
+			"noMailbox": {
+				"title": "Chưa kết nối hộp thư",
+				"description": "Hãy kết nối địa chỉ nhóm trong nguồn dữ liệu của dự án trước.",
+				"openSettings": "Mở cài đặt"
+			},
+			"noPermission": {
+				"title": "Bạn không có quyền đọc thư",
+				"description": "Hãy xin quyền mail:read trong dự án để xem yêu cầu."
+			},
+			"messages_one": "{{count}} thư",
+			"messages_other": "{{count}} thư"
+		},
+		"thread": {
+			"back": "Quay lại danh sách",
+			"loadFailed": "Không tải được yêu cầu.",
+			"notFound": "Yêu cầu không còn.",
+			"noPermission": {
+				"title": "Bạn không có quyền đọc thư",
+				"description": "Hãy xin mail:read để mở yêu cầu trong dự án."
+			},
+			"assignee": "Người phụ trách: {{name}}",
+			"unassigned": "Chưa ai nhận",
+			"take": "Nhận việc",
+			"release": "Bỏ nhận",
+			"createTask": "Tạo tác vụ",
+			"linkTask": "Gắn tác vụ",
+			"openTask": "Mở tác vụ",
+			"unlink": "Bỏ gắn",
+			"actions": {
+				"new": "Về mới",
+				"in_progress": "Đang xử lý",
+				"resolved": "Giải quyết",
+				"skipped": "Bỏ qua"
+			},
+			"errors": {
+				"transitionInvalid": "Không thể chuyển từ trạng thái hiện tại.",
+				"triageFailed": "Không thay đổi được trạng thái.",
+				"taskFailed": "Không tạo được tác vụ.",
+				"taskInProgress": "Tác vụ đang được tạo; yêu cầu sẽ hiển thị sau ít phút."
+			},
+			"letters_one": "{{count}} thư",
+			"letters_other": "{{count}} thư",
+			"bodyPending_one": "{{count}} thư chưa có nội dung; nhà cung cấp vẫn có thể trả về.",
+			"bodyPending_other": "{{count}} thư chưa có nội dung; nhà cung cấp vẫn có thể trả về."
+		},
+		"letter": {
+			"sent": "đã gửi",
+			"received": "đã nhận",
+			"to": "Người nhận",
+			"cc": "Cc",
+			"autoSender": "Phản hồi tự động",
+			"bodyOutsideWindow": "Chỉ lưu tiêu đề",
+			"loadBody": "Tải nội dung",
+			"noBody": "Thư này không có nội dung.",
+			"htmlRenderedAsText": "Định dạng thư hiển thị dưới dạng văn bản thuần.",
+			"attachments": "Đính kèm",
+			"attachmentStored": "Đã lưu",
+			"attachmentMissing": "Chỉ tiêu đề",
+			"attachmentsFailed": "Không liệt kê được tệp đính kèm ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "Nhà cung cấp không còn nội dung thư này.",
+				"bodyFailed": "Không tải được nội dung."
+			}
+		},
+		"reply": {
+			"title": "Trả lời",
+			"placeholder": "Viết câu trả lời",
+			"to": "Người nhận",
+			"editRecipients": "Đổi người nhận",
+			"send": "Gửi",
+			"queuedHint": "Thư đã vào hàng đợi và sẽ gửi khi bộ gửi sẵn sàng.",
+			"errors": {
+				"sendRefused": "Nhà cung cấp từ chối gửi từ hộp thư này.",
+				"authFailed": "Thông tin đăng nhập bị từ chối; hãy kết nối lại hộp thư.",
+				"revoked": "Hộp thư đã bị thu hồi và không thể gửi.",
+				"unreachable": "Máy chủ thư không phản hồi; thư vẫn trong hàng đợi.",
+				"generic": "Không gửi được câu trả lời."
+			}
+		},
+		"linkTask": {
+			"title": "Gắn tác vụ",
+			"description": "Yêu cầu đóng cùng tác vụ và thư sau đó sẽ mở lại.",
+			"searchPlaceholder": "Tìm tác vụ",
+			"noResults": "Không có tác vụ phù hợp.",
+			"cancel": "Hủy"
+		},
+		"compose": {
+			"title": "Thư mới",
+			"description": "Thư gửi từ hộp thư bạn chọn và tạo yêu cầu riêng.",
+			"from": "Từ",
+			"to": "Người nhận",
+			"cc": "Cc",
+			"subject": "Chủ đề",
+			"body": "Nội dung",
+			"send": "Gửi",
+			"sending": "Đang gửi…",
+			"cancel": "Hủy",
+			"noMailbox": "Không hộp thư nào ở đây có thể gửi.",
+			"errors": {
+				"invalid": "Kiểm tra địa chỉ và chủ đề.",
+				"sendRefused": "Nhà cung cấp từ chối gửi từ hộp thư này.",
+				"revoked": "Hộp thư đã bị thu hồi và không thể gửi.",
+				"authFailed": "Thông tin đăng nhập bị từ chối; hãy kết nối lại hộp thư.",
+				"unreachable": "Máy chủ thư không phản hồi; thử lại sau.",
+				"generic": "Không gửi được thư."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Hộp thư",
+			"refresh": "Làm mới",
+			"loadFailed": "Không tải được sổ gửi thư.",
+			"empty": {
+				"title": "Chưa gửi gì",
+				"description": "Mọi thư dự án gửi (kể cả bị từ chối) đều xuất hiện ở đây."
+			},
+			"statuses": {
+				"queued": "Trong hàng đợi",
+				"sent": "Đã gửi",
+				"failed": "Thất bại"
+			},
+			"attempts_one": "{{count}} lần thử",
+			"attempts_other": "{{count}} lần thử"
+		},
+		"task": {
+			"title": "Yêu cầu qua thư",
+			"unlink": "Bỏ gắn",
+			"errors": {
+				"threadGone": "Yêu cầu không còn.",
+				"unlinkFailed": "Không bỏ gắn được yêu cầu."
+			}
+		},
+		"failures_one": "{{count}} lần lỗi liên tiếp",
+		"failures_other": "{{count}} lần lỗi liên tiếp"
 	}
 }

@@ -758,7 +758,8 @@
 			"meetings": "会议提供方",
 			"image": "图像生成",
 			"blocks": "自动化区块",
-			"cost": "费用"
+			"cost": "费用",
+			"mail": "邮件服务商"
 		},
 		"security": {
 			"roles": {
@@ -1210,6 +1211,55 @@
 			"errors": {
 				"loadFailed": "无法加载附件策略。",
 				"saveFailed": "无法保存附件策略。"
+			}
+		},
+		"mail": {
+			"title": "邮件登录应用",
+			"description": "当邮箱通过服务商登录而不是应用密码连接时，浏览器将被前往的地址。每个服务商一个客户端 ID，整个工作区共用。",
+			"loadFailed": "无法加载应用。",
+			"add": "注册",
+			"edit": "编辑",
+			"remove": "删除该注册",
+			"configured": "已注册",
+			"notConfigured": "未注册",
+			"notConfiguredHint": "暂不能通过该服务商登录；应用密码仍然可用。",
+			"secretMissing": "未保存密钥",
+			"lastUpdated": "更新于 {{at}}",
+			"deleteFailed": "无法删除该注册。",
+			"delete": {
+				"title": "删除该注册吗？",
+				"description": "已通过 {{provider}} 连接的邮箱在令牌过期前仍可使用，但不能再连接新邮箱。",
+				"confirm": "删除"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 企业版",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "{{provider}} 应用",
+				"editTitle": "编辑 {{provider}}",
+				"description": "值来自服务商的应用注册。密钥保存在服务端且不再显示。",
+				"clientId": "客户端 ID",
+				"clientIdHint": "服务商在应用注册概览页显示的应用（客户端）ID。",
+				"clientSecret": "客户端密钥",
+				"clientSecretHint": "创建时仅显示一次。静态加密保存，无法读回。",
+				"clientSecretEditHint": "留空即保留现有密钥；仅在服务商轮换后填写新值。",
+				"clientSecretKept": "保留已存密钥",
+				"redirectUrl": "重定向 URI",
+				"redirectUrlHint": "请将该地址原样添加到服务商的应用注册中，否则对方不会返回授权码。",
+				"scopes": "权限范围",
+				"scopesHint": "以空格或逗号分隔，按服务商命名；留空使用默认值。",
+				"authorizeUrl": "授权 URL",
+				"tokenUrl": "令牌 URL",
+				"endpointsHint": "这些服务商的地址已内置；仅在自有网关后的租户才需覆盖。",
+				"save": "保存",
+				"saving": "正在保存…",
+				"cancel": "取消",
+				"errors": {
+					"invalid": "客户端 ID 与 URL 必须格式正确。",
+					"generic": "无法保存该注册。"
+				}
 			}
 		}
 	},

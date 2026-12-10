@@ -758,7 +758,8 @@
 			"meetings": "会議プロバイダー",
 			"image": "画像生成",
 			"blocks": "自動化ブロック",
-			"cost": "コスト"
+			"cost": "コスト",
+			"mail": "メールプロバイダー"
 		},
 		"security": {
 			"roles": {
@@ -1210,6 +1211,55 @@
 			"errors": {
 				"loadFailed": "添付ポリシーを読み込めませんでした。",
 				"saveFailed": "添付ポリシーを保存できませんでした。"
+			}
+		},
+		"mail": {
+			"title": "メールのサインインアプリ",
+			"description": "アプリ用パスワードではなくプロバイダーのサインインでメールボックスを接続する際に、ブラウザーが送られる先です。ワークスペース全体でプロバイダーにつき1つのクライアントIDを使います。",
+			"loadFailed": "アプリケーションを読み込めませんでした。",
+			"add": "登録",
+			"edit": "編集",
+			"remove": "登録を削除",
+			"configured": "登録済み",
+			"notConfigured": "未登録",
+			"notConfiguredHint": "このプロバイダーでのサインインはまだ使えません。アプリ用パスワードは利用可能です。",
+			"secretMissing": "シークレット未保存",
+			"lastUpdated": "更新日時 {{at}}",
+			"deleteFailed": "登録を削除できませんでした。",
+			"delete": {
+				"title": "登録を削除しますか？",
+				"description": "{{provider}}で接続済みのメールボックスはトークンが失効するまで動き続けますが、新規には使えません。",
+				"confirm": "削除"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 Business",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "{{provider}} アプリケーション",
+				"editTitle": "{{provider}} を編集",
+				"description": "値はプロバイダーのアプリ登録から取得します。シークレットはサーバー側に保存され再表示されません.",
+				"clientId": "クライアント ID",
+				"clientIdHint": "プロバイダーの登録概要ページに表示されるアプリケーション（クライアント）ID です。",
+				"clientSecret": "クライアントシークレット",
+				"clientSecretHint": "作成時に一度だけ表示されます。保存時は暗号化され、再取得はできません。",
+				"clientSecretEditHint": "空にする場合は保存済みシークレットを維持します。ローテーション後に入力してください。",
+				"clientSecretKept": "保存済みを維持",
+				"redirectUrl": "リダイレクト URI",
+				"redirectUrlHint": "このアドレスをプロバイダーのアプリ登録にそのまま追加してください。異なる場合はコードが返されません。",
+				"scopes": "スコープ",
+				"scopesHint": "スペースまたはカンマ区切り、プロバイダーの名称どおり。空なら既定値を使います。",
+				"authorizeUrl": "認可 URL",
+				"tokenUrl": "トークン URL",
+				"endpointsHint": "これらのプロバイダーでは既知です。独自ゲートウェイ配下のテナントのみ変更してください。",
+				"save": "保存",
+				"saving": "保存中…",
+				"cancel": "キャンセル",
+				"errors": {
+					"invalid": "クライアントIDとURLは正しい形式である必要があります。",
+					"generic": "登録を保存できませんでした。"
+				}
 			}
 		}
 	},

@@ -29,6 +29,7 @@ import (
 	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
 	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
 	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
+	maildom "github.com/Paca-AI/api/internal/domain/mail"
 	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
 	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
 	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
@@ -961,6 +962,63 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeAPICallResetRefused
 	case httpsecretdom.IsValidationError(err):
 		return http.StatusBadRequest, apierr.CodeHTTPSecretInvalid
+	// --- Project mail: team mailboxes (mail service desk, slice 1) ------------
+	//
+	// Three of these share 409 for a reason: the row is stored correctly and simply
+	// cannot be used until a person acts — re-entering a password, reconnecting a
+	// mailbox, switching SMTP AUTH back on in the tenant. Only the code tells them
+	// apart, which is why MAIL_AUTH_FAILED, MAIL_ENCRYPTION_REQUIRED and
+	// MAIL_SEND_REFUSED are not one code with one sentence.
+	case errors.Is(err, maildom.ErrMailboxNotFound):
+		return http.StatusNotFound, apierr.CodeMailboxNotFound
+	case errors.Is(err, maildom.ErrThreadNotFound):
+		return http.StatusNotFound, apierr.CodeMailThreadNotFound
+	case errors.Is(err, maildom.ErrMessageNotFound):
+		return http.StatusNotFound, apierr.CodeMailMessageNotFound
+	case errors.Is(err, maildom.ErrNotFound):
+		// Ordered after the kinded ones, which unwrap to this: a row mail cannot name —
+		// a ledger entry, one part of a letter.
+		return http.StatusNotFound, apierr.CodeMailNotFound
+	case errors.Is(err, maildom.ErrEmailTaken):
+		return http.StatusConflict, apierr.CodeMailAddressTaken
+	case errors.Is(err, maildom.ErrCredentialUnreadable):
+		// The local key changed, not the provider's opinion of the credential.
+		return http.StatusConflict, apierr.CodeMailEncryptionRequired
+	case errors.Is(err, maildom.ErrCredentialRejected):
+		return http.StatusConflict, apierr.CodeMailAuthFailed
+	case errors.Is(err, maildom.ErrMailboxRevoked):
+		return http.StatusConflict, apierr.CodeMailboxRevoked
+	case errors.Is(err, maildom.ErrBodyUnavailable):
+		// The headers are stored and true; only the text is out of reach.
+		return http.StatusConflict, apierr.CodeMailBodyUnavailable
+	case errors.Is(err, maildom.ErrOAuthNotConfigured):
+		return http.StatusConflict, apierr.CodeMailOAuthNotConfigured
+	case errors.Is(err, maildom.ErrOAuthStateInvalid):
+		return http.StatusBadRequest, apierr.CodeMailOAuthStateInvalid
+	case errors.Is(err, maildom.ErrMessageDuplicate):
+		// The letter is there under another UID, so nothing is missing and nothing is
+		// to store twice: the caller's write is the row that already exists.
+		return http.StatusConflict, apierr.CodeMailDuplicateMessage
+	case errors.Is(err, maildom.ErrSendRefused):
+		return http.StatusConflict, apierr.CodeMailSendRefused
+	case errors.Is(err, maildom.ErrTaskCreationInProgress):
+		// The task may already exist with only its link unwritten, which is the exact
+		// moment a retry must not create a second one. 409 because the screen's move is
+		// to wait and reread, not to send the click again.
+		return http.StatusConflict, apierr.CodeMailTaskInProgress
+	case errors.Is(err, maildom.ErrSendFailed):
+		return http.StatusBadGateway, apierr.CodeMailSendFailed
+	case errors.Is(err, maildom.ErrProviderUnavailable):
+		// A dependency that is not answering, which is neither the caller's mistake nor
+		// the administrator's: the next pass may simply work.
+		return http.StatusServiceUnavailable, apierr.CodeMailUnreachable
+	case errors.Is(err, maildom.ErrStatusInvalid), errors.Is(err, maildom.ErrNotSendable),
+		errors.Is(err, maildom.ErrTriageTransitionInvalid), errors.Is(err, maildom.ErrReasonInvalid):
+		// The row's own state refuses the operation, which the form can fix by asking
+		// for something else.
+		return http.StatusBadRequest, apierr.CodeMailStatusInvalid
+	case maildom.IsValidationError(err):
+		return http.StatusBadRequest, apierr.CodeMailInvalid
 	default:
 		return http.StatusInternalServerError, apierr.CodeInternalError
 	}
@@ -1319,6 +1377,19 @@ func httpStatusForCode(code apierr.Code) int {
 		return http.StatusConflict
 	case apierr.CodeHTTPSecretInvalid, apierr.CodeAutomationCredentialInConfig:
 		return http.StatusBadRequest
+	case apierr.CodeMailboxNotFound, apierr.CodeMailThreadNotFound,
+		apierr.CodeMailMessageNotFound, apierr.CodeMailNotFound:
+		return http.StatusNotFound
+	case apierr.CodeMailAddressTaken, apierr.CodeMailAuthFailed, apierr.CodeMailSendRefused,
+		apierr.CodeMailBodyUnavailable, apierr.CodeMailEncryptionRequired, apierr.CodeMailboxRevoked,
+		apierr.CodeMailOAuthNotConfigured, apierr.CodeMailDuplicateMessage, apierr.CodeMailTaskInProgress:
+		return http.StatusConflict
+	case apierr.CodeMailOAuthStateInvalid, apierr.CodeMailStatusInvalid, apierr.CodeMailInvalid:
+		return http.StatusBadRequest
+	case apierr.CodeMailSendFailed:
+		return http.StatusBadGateway
+	case apierr.CodeMailUnreachable:
+		return http.StatusServiceUnavailable
 	case apierr.CodeBadRequest:
 		return http.StatusBadRequest
 	case apierr.CodeTooManyRequests:

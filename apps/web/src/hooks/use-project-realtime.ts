@@ -59,6 +59,10 @@ const NAMESPACE_QUERY_ROOTS: Record<string, readonly string[]> = {
 	workflows: ["workflows", "automations", "automation-dependency-map"],
 	environments: ["environments"],
 	conversations: ["conversations"],
+	// A project's mailboxes, requests, letters and the send ledger all live under
+	// the "mail" prefix (see lib/mail-api.ts and the mail rule in
+	// lib/project-event-rules.ts).
+	mail: ["mail"],
 	// ["projects", id] itself has no third segment, see holdsDataOf.
 	// Meeting events share this namespace and are readable with projects:read.
 	project: ["meetings"],

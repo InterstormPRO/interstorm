@@ -30,6 +30,7 @@ export const TRIGGER_TYPES = [
 	"sprint_started",
 	"sprint_completed",
 	"sprint_deleted",
+	"mail_new_message",
 ] as const;
 export type TriggerType = (typeof TRIGGER_TYPES)[number];
 
@@ -69,6 +70,10 @@ export const TRIGGER_TYPE_GROUPS = [
 		],
 	},
 	{
+		labelKey: "mailEvents",
+		types: ["mail_new_message"],
+	},
+	{
 		labelKey: "scheduleWebhook",
 		types: ["cron", "api_trigger"],
 	},
@@ -93,6 +98,8 @@ export const ACTION_TYPES = [
 	"docauto_verify_document",
 	"docauto_send_document",
 	"drive_folder_files",
+	"mail_send",
+	"mail_wait_reply",
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -122,6 +129,10 @@ export const ACTION_TYPE_GROUPS = [
 	{
 		labelKey: "dataActions",
 		types: ["drive_folder_files"],
+	},
+	{
+		labelKey: "mailActions",
+		types: ["mail_send", "mail_wait_reply"],
 	},
 ] as const satisfies readonly {
 	labelKey: string;
@@ -293,6 +304,10 @@ export interface TriggerConfig {
 	 * again" — a repeat within the dedup window returns the first run's id
 	 * instead of starting a second one. Omitted means no deduplication. */
 	idempotency_field?: string;
+	/** mail_new_message: narrow the trigger to letters arriving in this one
+	 * mailbox. Omitted means any mailbox of the project — a project with a
+	 * newsletter archive beside its support address names the one it answers. */
+	mailbox_id?: string;
 }
 
 export const INPUT_FIELD_TYPES = ["string", "number", "bool"] as const;
@@ -650,7 +665,50 @@ export interface ActionConfig {
 	docauto_send?: DocautoSendAction;
 	/** drive_folder_files: which folder, whose eyes, and which files count. */
 	drive?: DriveAction;
+	/** mail_send / mail_wait_reply: the letter to write, or the request to wait
+	 * on and how long. */
+	mail?: MailAction;
 }
+
+/** A mail block's config. Which fields mean anything depends on the node: a
+ * `mail_wait_reply` pause reads `thread_id` and `wait_minutes`, a `mail_send`
+ * letter reads the addressing and the body. Every id-shaped field accepts a
+ * `{{…}}` template, and an empty `thread_id` means "the request this walk is
+ * already answering" — which is the normal case, not an unfinished node. */
+export interface MailAction {
+	/** Which mailbox writes the letter. Omitted = the request's own mailbox. */
+	mailbox_id?: string;
+	/** Which request to answer or wait on. Omitted = `{{mail.thread_id}}`. */
+	thread_id?: string;
+	/** mail_wait_reply: minutes before the pause takes its "timeout" branch.
+	 * Required at activation — a pause with no deadline never ends. */
+	wait_minutes?: number;
+	/** mail_send: recipients, each a template. Empty means "whoever wrote the
+	 * request", which the mail service fills from the thread. */
+	to?: string[];
+	cc?: string[];
+	subject?: string;
+	text?: string;
+	html?: string;
+	/** mail_send: what identifies "this same letter again". Empty = the run and
+	 * the node, so a replayed trigger cannot mail the customer twice. */
+	idempotency_key?: string;
+}
+
+/** MAIL_WAIT_NODE_TYPE is the one built-in action that ends two ways, so it is
+ * the one action node the canvas gives a second source handle. Mirrors
+ * automationdom.ActionWaitMailReply. */
+export const MAIL_WAIT_NODE_TYPE = "mail_wait_reply";
+
+/** The pause's two outcomes, mirroring automationdom.MailWaitHandleReplied /
+ * MailWaitHandleTimeout. An edge drawn with neither label (source_handle null)
+ * stays legal and means "either outcome" — see validateEdgeHandle. */
+export const MAIL_WAIT_HANDLE_REPLIED = "replied";
+export const MAIL_WAIT_HANDLE_TIMEOUT = "timeout";
+
+/** The pause's longest deadline, mirrored from the service's maxMailWaitMinutes:
+ * a month of waiting is already a graph nobody meant to leave running. */
+export const MAIL_WAIT_MINUTES_MAX = 43200;
 
 /** Whose access a drive folder is read with. `public` needs only the share
  * link; `connection` reads through a project/workspace connector; `personal`

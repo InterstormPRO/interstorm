@@ -120,6 +120,11 @@ type Deps struct {
 	// connectors, a member's own accounts, the OAuth consent round trip and
 	// the folder browser of the automation node panel; optional.
 	Drive *handler.DriveHandler
+	// Mail serves the mail service desk: a project's team mailboxes, the requests
+	// their letters form, replies and new letters, and — under settings:write — the
+	// administrator's OAuth applications. Optional: the routes only exist once
+	// migrations 000128 to 000130 are applied.
+	Mail *handler.MailHandler
 	// HTTPSecret serves the named secret values an outbound automation block
 	// references instead of embedding into its config; optional, because the
 	// routes only exist once migration 000121 is applied.
@@ -509,6 +514,18 @@ func New(deps Deps) http.Handler {
 					r.With(meetings).Post("/settings/meetings/stt/test", deps.MeetingProviders.TestSTTSettings)
 					r.With(meetings).Put("/settings/meetings/llm", deps.MeetingProviders.UpdateLLMSettings)
 					r.With(meetings).Post("/settings/meetings/llm/test", deps.MeetingProviders.TestLLMSettings)
+				}
+
+				// Mail OAuth applications: the client id, the secret and the endpoints
+				// this installation sends to Microsoft, Yandex and VK. Administrator-only
+				// and workspace-wide, like every other outbound endpoint on this screen —
+				// settings:write rather than a mail action, because what is being edited is
+				// the installation's registration and not anyone's mailbox.
+				if deps.Mail != nil {
+					mailSettings := require.Global(iam.ActionSettingsWrite)
+					r.With(mailSettings).Get("/settings/mail/oauth", deps.Mail.AdminListOAuthApplications)
+					r.With(mailSettings, httpmw.RequireJSONContentType()).Put("/settings/mail/oauth", deps.Mail.AdminPutOAuthApplication)
+					r.With(mailSettings).Delete("/settings/mail/oauth/{provider}", deps.Mail.AdminDeleteOAuthApplication)
 				}
 
 				// Image generation provider: an OpenAI-compatible endpoint the
@@ -1410,6 +1427,69 @@ func New(deps Deps) http.Handler {
 							r.With(write, httpmw.RequireJSONContentType()).Patch("/", deps.HTTPSecret.ProjectUpdate)
 							r.With(write).Delete("/", deps.HTTPSecret.ProjectDelete)
 						})
+					})
+				}
+
+				// Mail service desk. Three actions split the way the connector ones are:
+				// mail:read shows what is already stored, mail:write answers a request and
+				// moves triage, mail:connect touches the mailbox itself. Nothing here has a
+				// platform root — see iam/actions.go — so every route is project-gated, and
+				// whether the row in the path belongs to that project is the handler's
+				// question, answered as "not found" (see handler.MailHandler).
+				if deps.Mail != nil {
+					r.Route("/mailboxes", func(r chi.Router) {
+						read := require.Project(iam.ActionMailRead)
+						connect := require.Project(iam.ActionMailConnect)
+						r.With(read).Get("/", deps.Mail.ListMailboxes)
+						// Connecting an address is a write to the project's
+						// connections rather than to its mail, so it takes
+						// mail:connect and not mail:write.
+						r.With(connect, httpmw.RequireJSONContentType()).Post("/", deps.Mail.CreateMailbox)
+						r.Route("/{mailboxId}", func(r chi.Router) {
+							r.With(read).Get("/", deps.Mail.GetMailbox)
+							r.With(connect, httpmw.RequireJSONContentType()).Patch("/", deps.Mail.UpdateMailbox)
+							r.With(connect).Delete("/", deps.Mail.DeleteMailbox)
+							r.With(connect, httpmw.RequireJSONContentType()).Put("/status", deps.Mail.SetMailboxStatus)
+							// Both of these reach the provider, which is why they
+							// are connect rather than read: a mailbox list is
+							// something anyone with mail:read may do many times a
+							// day, a connection attempt is not.
+							r.With(connect).Post("/test", deps.Mail.TestMailbox)
+							r.With(connect).Post("/sync", deps.Mail.SyncMailbox)
+							r.With(read).Get("/outbox", deps.Mail.ListOutbox)
+						})
+					})
+					r.Route("/mail", func(r chi.Router) {
+						read := require.Project(iam.ActionMailRead)
+						write := require.Project(iam.ActionMailWrite)
+						r.With(read).Get("/threads", deps.Mail.ListThreads)
+						r.Route("/threads/{threadId}", func(r chi.Router) {
+							r.With(read).Get("/", deps.Mail.GetThread)
+							r.With(write, httpmw.RequireJSONContentType()).Patch("/", deps.Mail.UpdateThread)
+							// Reading a request clears its badge, which is a write
+							// nobody refuses: it takes mail:read, not mail:write,
+							// because it says nothing about the request's state.
+							r.With(read).Post("/seen", deps.Mail.MarkThreadSeen)
+							r.With(write, httpmw.RequireJSONContentType()).Post("/messages", deps.Mail.Reply)
+							r.With(write, httpmw.RequireJSONContentType()).Put("/task", deps.Mail.LinkTask)
+							r.With(write).Delete("/task", deps.Mail.UnlinkTask)
+							// Creating the task is a second capability, and the
+							// TaskCreate gate is what keeps a role conditioned on
+							// task attributes from being side-stepped through mail.
+							r.With(require.Project(iam.ActionMailWrite, iam.ActionTasksWrite), require.TaskCreate(), httpmw.RequireJSONContentType()).Post("/task", deps.Mail.CreateTask)
+						})
+						r.With(write, httpmw.RequireJSONContentType()).Post("/send", deps.Mail.Send)
+						r.Route("/messages/{messageId}", func(r chi.Router) {
+							// A body the store does not have is fetched from the
+							// provider, but it is still only reading a letter the
+							// caller could already see the header of.
+							r.With(read).Post("/body", deps.Mail.FetchBody)
+							r.With(read).Get("/attachments", deps.Mail.ListAttachments)
+						})
+						// Which providers can offer a consent flow here. No client id
+						// is carried, so the connect dialog can decide whether to offer
+						// the mode without learning the administrator's registration.
+						r.With(require.Project(iam.ActionMailConnect)).Get("/oauth-statuses", deps.Mail.OAuthStatuses)
 					})
 				}
 

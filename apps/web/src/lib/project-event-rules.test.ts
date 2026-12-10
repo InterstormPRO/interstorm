@@ -54,6 +54,10 @@ describe("EVENT_RULES", () => {
 		["member.added", {}, "member"],
 		["project_agent.updated", {}, "project-agent"],
 		["git.task.updated", { task_id: "t" }, "git"],
+		["mail.mailbox.updated", { mailbox_id: "m" }, "mail"],
+		["mail.thread.created", { thread_id: "t" }, "mail"],
+		["mail.thread.updated", { thread_id: "t" }, "mail"],
+		["mail.message.created", { thread_id: "t" }, "mail"],
 		["agent.acp_bridge.status", {}, "acp-bridge-status"],
 	])("%s is handled by the %s rule", (type, payload, expected) => {
 		expect(route(type, payload as Record<string, unknown>).rule).toBe(expected);
@@ -125,6 +129,29 @@ describe("EVENT_RULES", () => {
 			"projects",
 			"p",
 			"tasks",
+		]);
+	});
+
+	it("routes a mail event to the caches its payload names", () => {
+		const callsFor = (type: string, payload: Record<string, unknown> = {}) =>
+			(
+				route(type, payload).queryClient.invalidateQueries as unknown as {
+					mock: { calls: Array<[{ queryKey?: unknown[] }]> };
+				}
+			).mock.calls.map(([options]) => options.queryKey);
+		// A connector's state is only what the settings block and the sidebar show.
+		expect(callsFor("mail.mailbox.updated", { mailbox_id: "m" })).toEqual([
+			["projects", "p", "mail", "mailboxes"],
+		]);
+		// A letter refreshes its own request and the lists that count it.
+		const arrival = callsFor("mail.message.created", { thread_id: "t" });
+		expect(arrival).toContainEqual(["projects", "p", "mail", "thread", "t"]);
+		expect(arrival).toContainEqual(["projects", "p", "mail", "threads"]);
+		expect(arrival).toContainEqual(["projects", "p", "mail", "outbox"]);
+		// An event that names no request still refreshes the lists, not a guess.
+		expect(callsFor("mail.thread.updated", {})).toEqual([
+			["projects", "p", "mail", "threads"],
+			["projects", "p", "mail", "outbox"],
 		]);
 	});
 

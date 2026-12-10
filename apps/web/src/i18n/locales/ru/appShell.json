@@ -32,7 +32,8 @@
 		"settings": "Настройки",
 		"changelog": "Что нового",
 		"activity": "Активность",
-		"serviceAccounts": "Сервисные аккаунты"
+		"serviceAccounts": "Сервисные аккаунты",
+		"mail": "Почта"
 	},
 	"projectSwitcher": {
 		"projects": "Проекты",

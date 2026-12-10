@@ -25,12 +25,16 @@ func TestBuiltinActionsAreRegisteredAndWellFormed(t *testing.T) {
 	if got := len(r.Actions()); got != len(BuiltinActions()) {
 		t.Errorf("registry has %d actions, BuiltinActions %d", got, len(BuiltinActions()))
 	}
-	// The explicit catalogue (migration 000064 produced exactly these).
+	// The explicit catalogue: migration 000064 produced the first of these, and a domain
+	// added later joins it here as it joins the policies it belongs to — mail:*, which
+	// needs no migration of its own because the project templates' Admin already holds "*"
+	// over project/<id>/*.
 	want := []string{
 		"agents:read", "agents:write", "annotations:read", "annotations:resolve", "annotations:write",
 		"connections:read", "connections:write",
 		"conversations:read", "conversations:write", "docs:read", "docs:write",
 		"environments:connect", "environments:read", "environments:write", "git.connections:manage", "git.identities:manage", "git:approve", "git:merge", "git:read", "git:write",
+		"mail:connect", "mail:read", "mail:write",
 		"meetings:write", "plugins:read", "plugins:write", "project.activities:read", "project.members:read", "project.members:write",
 		"project.settings.custom_fields:write", "project.settings.task_statuses:write", "project.settings.task_types:write",
 		"project:export", "projects:create", "projects:delete", "projects:read", "projects:write",
@@ -48,6 +52,7 @@ func TestRegistryBuiltins(t *testing.T) {
 	r := NewRegistry()
 	for _, a := range []string{
 		"environments:connect", "annotations:resolve", "settings.sso:write", "settings.llm:write", "plugins:write",
+		"mail:read", "mail:write", "mail:connect",
 		"roles:assign", "roles:read", "roles:write", "tasks:*", "roles:*", "*",
 	} {
 		if !r.HasAction(a) {

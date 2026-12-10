@@ -22,6 +22,7 @@ import (
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	drivedom "github.com/Paca-AI/api/internal/domain/drive"
 	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
+	maildom "github.com/Paca-AI/api/internal/domain/mail"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
 	taskdom "github.com/Paca-AI/api/internal/domain/task"
@@ -1413,7 +1414,7 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 			return fmt.Errorf("%w: %v", automationdom.ErrNodeConfigInvalid, err)
 		}
 	}
-	if t == automationdom.ActionCallAPI || t == automationdom.ActionWait || t == automationdom.ActionUpdateSprint || t == automationdom.ActionCompleteSprint {
+	if t == automationdom.ActionCallAPI || t == automationdom.ActionWait || t == automationdom.ActionUpdateSprint || t == automationdom.ActionCompleteSprint || t == automationdom.ActionWaitMailReply || t == automationdom.ActionSendMail {
 		if cfg.Target != nil {
 			return fmt.Errorf("%w: %s does not support a target — it resolves its own sprint/nothing from context instead", automationdom.ErrNodeConfigInvalid, t)
 		}
@@ -1504,9 +1505,63 @@ func (s *Service) validateActionConfig(ctx context.Context, projectID uuid.UUID,
 		}
 		return s.validateOutbound(ctx, projectID, string(t), cfg.DocautoSend.OutboundPolicy,
 			cfg.DocautoSend.URL, cfg.DocautoSend.Headers, cfg.DocautoSend.Body, strict)
+	case automationdom.ActionWaitMailReply, automationdom.ActionSendMail:
+		return validateMailAction(t, cfg.Mail, strict)
 	}
 	return nil
 }
+
+// validateMailAction checks a mail block's config. Both mail blocks name the
+// request they work on through a template rather than through a stored id, so
+// nothing here can be resolved against the database at save time — what can be
+// checked is that the node describes something deliverable: a pause that is
+// capable of ending, a letter capable of arriving. A mail_send's recipients and
+// thread are deliberately not resolved further: an automation is routinely drawn
+// before the letter it will answer exists, so a template is a complete answer at
+// save time and only the walk can say whether it renders.
+func validateMailAction(t automationdom.ActionType, cfg *automationdom.MailAction, strict bool) error {
+	if cfg == nil {
+		if strict {
+			return fmt.Errorf("%w: %s requires its configuration", automationdom.ErrNodeConfigInvalid, t)
+		}
+		return nil
+	}
+	if t != automationdom.ActionSendMail {
+		if cfg.WaitMinutes != nil && (*cfg.WaitMinutes <= 0 || *cfg.WaitMinutes > maxMailWaitMinutes) {
+			return fmt.Errorf("%w: %s wait_minutes must be between 1 and %d", automationdom.ErrNodeConfigInvalid, t, maxMailWaitMinutes)
+		}
+		if strict && cfg.WaitMinutes == nil {
+			return fmt.Errorf("%w: %s requires wait_minutes — a pause with no deadline never ends", automationdom.ErrNodeConfigInvalid, t)
+		}
+		return nil
+	}
+	// mail_send: who receives it and what is in it.
+	if len(cfg.To)+len(cfg.Cc) == 0 && cfg.ThreadID == nil && strict {
+		return fmt.Errorf("%w: %s needs recipients or a request to answer", automationdom.ErrNodeConfigInvalid, t)
+	}
+	for _, addr := range append(append([]string{}, cfg.To...), cfg.Cc...) {
+		if len(strings.TrimSpace(addr)) > maildom.MaxEmailLength {
+			return fmt.Errorf("%w: %s lists a recipient longer than %d characters", automationdom.ErrNodeConfigInvalid, t, maildom.MaxEmailLength)
+		}
+	}
+	if len(strings.TrimSpace(cfg.Subject)) > maildom.MaxSubjectLength {
+		return fmt.Errorf("%w: %s's subject is longer than %d characters", automationdom.ErrNodeConfigInvalid, t, maildom.MaxSubjectLength)
+	}
+	if strict && strings.TrimSpace(cfg.Text) == "" && strings.TrimSpace(cfg.HTML) == "" {
+		return fmt.Errorf("%w: %s needs a body — text or html", automationdom.ErrNodeConfigInvalid, t)
+	}
+	// The key is bounded by the mail service that stores it, not by the API call
+	// ledger's wider cap, so a node accepted here cannot fail at send time.
+	if len(strings.TrimSpace(cfg.IdempotencyKey)) > maildom.MaxIdempotencyKeyLength {
+		return fmt.Errorf("%w: %s's idempotency key is longer than %d characters", automationdom.ErrNodeConfigInvalid, t, maildom.MaxIdempotencyKeyLength)
+	}
+	return nil
+}
+
+// maxMailWaitMinutes bounds a mail pause's deadline. A graph may chase a
+// requester for weeks, but an unbounded number would be a run row that no
+// operator reviewing the ledger can tell an end to.
+const maxMailWaitMinutes = 43200 // 30 days
 
 // validateDocautoSendAction checks the "Отправить документ" block's shape:
 // where the payload goes and which document file it is. The URL is required
@@ -1979,6 +2034,19 @@ func handlesEqual(a, b *string) bool {
 // the only handle it ever follows on a match).
 func validateEdgeHandle(source *automationdom.Node, handle *string) error {
 	if source.Kind != automationdom.KindCondition {
+		// mail_wait_reply is the one built-in action that ends two ways, and which way
+		// a graph continues is what the author is drawing, so its handles are allowed on
+		// an action source. An unlabeled edge from it stays legal and means "either
+		// outcome" — see the worker's resumeMailWait.
+		if source.Type == string(automationdom.ActionWaitMailReply) {
+			if handle == nil || *handle == "" {
+				return nil
+			}
+			if *handle == automationdom.MailWaitHandleReplied || *handle == automationdom.MailWaitHandleTimeout {
+				return nil
+			}
+			return fmt.Errorf("%w: %q is not a handle of a mail_wait_reply node", automationdom.ErrNodeConfigInvalid, *handle)
+		}
 		if handle != nil {
 			return automationdom.ErrEdgeHandleNotAllowed
 		}

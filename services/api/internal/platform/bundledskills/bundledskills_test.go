@@ -297,7 +297,7 @@ func TestList_EngineeringPractices(t *testing.T) {
 // present in both flavors, routed to by the paca skill, reserved as builtin
 // names, and the retired paca-workflow no longer shipped.
 func TestList_PacaFeatureSkills(t *testing.T) {
-	names := []string{"paca-analyst", "paca-automation", "paca-review", "paca-triage", "paca-retro", "paca-feedback", "paca-board", "paca-team"}
+	names := []string{"paca-analyst", "paca-automation", "paca-review", "paca-triage", "paca-retro", "paca-feedback", "paca-board", "paca-team", "paca-mail-triage"}
 	for _, target := range []string{TargetCLI, TargetAgent} {
 		byName := map[string]Skill{}
 		for _, s := range List(target) {
@@ -424,6 +424,29 @@ func TestList_AgentFlavorHasNoCLIOnlyText(t *testing.T) {
 // tool reference against MCP tool names that do not exist: an agent told to
 // call a missing tool fails mid-conversation.
 func TestPacaAnalyst_ToolReferenceNamesRealTools(t *testing.T) {
+	registered := mcpToolNames(t)
+	var content string
+	for _, s := range List(TargetCLI) {
+		if s.Name == "paca-analyst" {
+			content = s.Content
+		}
+	}
+	_, ref, ok := strings.Cut(content, "## Tool reference")
+	if !ok {
+		t.Fatal("paca-analyst has no Tool reference section")
+	}
+	for _, m := range toolNameRe.FindAllStringSubmatch(ref, -1) {
+		if !registered[m[1]] {
+			t.Errorf("tool reference names %q, which is not a Paca MCP tool", m[1])
+		}
+	}
+}
+
+// mcpToolNames scans the MCP server's tool sources for the tool names it
+// registers. The directory lives in another module, so a checkout without
+// apps/mcp skips rather than fails.
+func mcpToolNames(t *testing.T) map[string]bool {
+	t.Helper()
 	dir := filepath.Join("..", "..", "..", "..", "..", "apps", "mcp", "src", "tools")
 	entries, err := os.ReadDir(dir)
 	if err != nil {
@@ -440,19 +463,74 @@ func TestPacaAnalyst_ToolReferenceNamesRealTools(t *testing.T) {
 			registered[m[1]] = true
 		}
 	}
-	var content string
-	for _, s := range List(TargetCLI) {
-		if s.Name == "paca-analyst" {
-			content = s.Content
+	return registered
+}
+
+var toolNameRe = regexp.MustCompile("`([a-z_]+)`")
+
+// TestMailTriageSkill guards the service-desk skill: shipped in both flavors,
+// routed to by the paca skill, reserved as a builtin name, stating the two
+// rules that make an agent safe to point at a customer's inbox — and naming no
+// tool or IAM action that does not exist, since an agent invents nothing beyond
+// what it is told here.
+func TestMailTriageSkill(t *testing.T) {
+	const name = "paca-mail-triage"
+	registered := mcpToolNames(t)
+	reg := iam.NewRegistry()
+
+	for _, target := range []string{TargetCLI, TargetAgent} {
+		var content string
+		for _, s := range List(target) {
+			if s.Name == name {
+				content = s.Content
+			}
+		}
+		if content == "" {
+			t.Fatalf("%s: missing skill %q", target, name)
+		}
+		if !strings.HasPrefix(content, "---\nname: "+name+"\n") {
+			t.Errorf("%s: frontmatter must start with the skill name", target)
+		}
+		if !strings.Contains(content, "description: ") {
+			t.Errorf("%s: missing description", target)
+		}
+		for _, want := range []string{
+			"Never promise a date",
+			"Never write to a customer who did not write first",
+			"body: not stored",
+			"idempotencyKey",
+		} {
+			if !strings.Contains(content, want) {
+				t.Errorf("%s: skill is missing guard %q", target, want)
+			}
+		}
+		_, ref, ok := strings.Cut(content, "## Tool reference")
+		if !ok {
+			t.Fatalf("%s: no Tool reference section", target)
+		}
+		for _, m := range toolNameRe.FindAllStringSubmatch(ref, -1) {
+			if !registered[m[1]] {
+				t.Errorf("%s: tool reference names %q, which is not a Paca MCP tool", target, m[1])
+			}
+		}
+		for _, m := range backtickRe.FindAllStringSubmatch(content, -1) {
+			if !reg.HasAction(m[1]) {
+				t.Errorf("%s: skill mentions %q which is not a registered action", target, m[1])
+			}
 		}
 	}
-	_, ref, ok := strings.Cut(content, "## Tool reference")
-	if !ok {
-		t.Fatal("paca-analyst has no Tool reference section")
+
+	if !IsBuiltinName(name) {
+		t.Errorf("%s should be a reserved builtin name", name)
 	}
-	for _, m := range regexp.MustCompile("`([a-z_]+)`").FindAllStringSubmatch(ref, -1) {
-		if !registered[m[1]] {
-			t.Errorf("tool reference names %q, which is not a Paca MCP tool", m[1])
+	for _, s := range List(TargetCLI) {
+		if s.Name == "paca" && !strings.Contains(s.Content, "/"+name) {
+			t.Error("cli paca router does not route to paca-mail-triage")
+		}
+	}
+	for _, s := range List(TargetAgent) {
+		if s.Name == "paca" && !strings.Contains(s.Content, `load_skill(name: "`+name+`")`) {
+			t.Error("agent paca router does not route to paca-mail-triage")
 		}
 	}
 }

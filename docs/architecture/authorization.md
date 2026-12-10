@@ -58,6 +58,7 @@ Built-in actions:
 | `agents` | `read`, `write` |
 | `conversations` | `read`, `write` |
 | `environments` | `read`, `write`, `connect` |
+| `mail` | `read`, `write`, `connect` |
 | `settings` | `write` |
 | `settings.sso` | `write` |
 | `settings.security` | `write` |
@@ -73,7 +74,7 @@ project                             the project collection (list, create)
 project/<id>                        a project
 project/<id>/<kind>/<id>            a project child; kinds: task, sprint, doc, view,
                                     workflow, annotation, conversation, agent,
-                                    environment, role, plugin
+                                    environment, role, plugin, mailbox, thread
 user/<id>  role/<id>  agent/<id>  plugin/<id>  settings  sso     platform level, outside any project
 ```
 

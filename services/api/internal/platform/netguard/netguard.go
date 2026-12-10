@@ -1,7 +1,7 @@
 // Package netguard provides SSRF-safe outbound HTTP dialing: it re-resolves
 // a destination's DNS at dial time and rejects private/internal IPs,
 // closing the DNS-rebinding gap between an upfront URL check and the actual
-// connection. Originally built for the plugin fetch/marketplace/installer
+// connection. Originally built for the plugin fetch/marketplace/installe
 // clients (internal/platform/plugin); extracted here so other packages
 // (e.g. the automation engine's call_api action) can reuse it without
 // importing the plugin package's much larger dependency graph.
@@ -34,7 +34,7 @@ var ErrBlocked = errors.New("safe dial")
 // (RFC 1918 and CGNAT IPv4 ranges, IPv6 unique local and multicast
 // addresses). It also unwraps IPv6 transition-mechanism literals (6to4,
 // NAT64, Teredo, and the deprecated IPv4-compatible format) and recurses on
-// any IPv4 address they carry — otherwise a caller can smuggle a private or
+// any IPv4 address they carry — otherwise a caller can smuggle a private o
 // internal IPv4 target past every check above by encoding it as a
 // public-looking IPv6 literal.
 func IsPrivateOrInternalIP(ip net.IP) bool {
@@ -81,7 +81,7 @@ func IsPrivateOrInternalIP(ip net.IP) bool {
 // (2001::/32), and the deprecated IPv4-compatible format (::a.b.c.d). These
 // mechanisms exist to route IPv6 traffic to a real IPv4 destination, so a
 // hand-crafted literal that satisfies every check above as "IPv6" can still
-// carry an embedded IPv4 address that routes straight to an internal host or
+// carry an embedded IPv4 address that routes straight to an internal host o
 // a cloud metadata endpoint.
 //
 // Teredo carries two independent, attacker-controlled IPv4 fields — the
@@ -135,11 +135,23 @@ func embeddedIPv4s(ip net.IP) []net.IP {
 }
 
 // SafeDialContext resolves addr's host, rejects any resolved IP that
-// IsPrivateOrInternalIP flags, and dials the checked IP directly (rather
+// IsPrivateOrInternalIP flags, and dials the checked IP directly (rathe
 // than re-resolving inside the dialer) so the address actually connected to
 // is the same one just validated.
 func SafeDialContext(ctx context.Context, network, addr string) (net.Conn, error) {
 	return newGuardedDialer(nil).dialContext(ctx, network, addr)
+}
+
+// SafeDialContextWithPrivateHosts returns a dial function that runs the same
+// checks as SafeDialContext, with a caller-supplied operator allowlist instead
+// of none. The allowlist on the dialer is only half of the exception: a host
+// still has to be allowed by the dial's own context (WithAllowedPrivateHosts),
+// which is what stops a caller from widening its reach by swapping the dialer.
+// Callers that dial a raw socket — an IMAP or SMTP client, rather than an HTTP
+// request — have no other way to reach a mail server on their own network.
+func SafeDialContextWithPrivateHosts(hosts *PrivateHosts) func(ctx context.Context, network, addr string) (net.Conn, error) {
+	dialer := newGuardedDialer(hosts)
+	return dialer.dialContext
 }
 
 // guardedDialer is the implementation behind every dial in this package.
@@ -262,7 +274,7 @@ type PrivateHosts struct {
 // operator chose rather than to an address range. Matching is case-insensitive.
 //
 // Entries must already be in the ASCII form CanonicalHost produces, so names
-// with a leading or trailing dot and non-ASCII names are refused too, rather
+// with a leading or trailing dot and non-ASCII names are refused too, rathe
 // than rewritten: an internationalized name has to be listed in punycode. The
 // set then holds exactly the names that are matched, and Names logs them as
 // the dialer will see them.

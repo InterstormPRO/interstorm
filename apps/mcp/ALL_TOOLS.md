@@ -137,10 +137,19 @@ Available when a Git provider is installed. Credentials are minted per command f
 - `create_branch_for_task` - Create a branch for a task
 - `list_task_branches` - List branches for a task
 
+### 17. Mail service desk (4 tools)
+A project's team mailboxes and the customer requests that arrive in them. Everything here is the same REST the Mail tab uses, so the same `mail:read` / `mail:write` project actions decide what an agent may do; a project without a mailbox simply has nothing to read. See `docs/architecture/mail-service-desk.md`.
+- `mail_list_mailboxes` - List the project's mailboxes, with whether each may send
+- `mail_list_threads` - List requests one page at a time, filtered by triage state, mailbox, task or a subject/subject-line search
+- `mail_get_thread` - Read one request: its letters oldest first, bodies included where the store keeps them
+- `mail_send_reply` - Answer a request through the mailbox it arrived at; `idempotencyKey` is required, so a retry queues one letter and not two
+
+A request is a customer's letter, not a task: `task_id` says whether one was made from it. Letters kept as `headers_only` are reported as "not stored" rather than empty - their contents must not be guessed. Automatic replies (out of office, bounces) are labelled.
+
 ## Statistics
 
-- **Total Tools**: 84 MCP tools
-- **Categories**: 17 different categories
+- **Total Tools**: 138 MCP tools
+- **Categories**: 18 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
 ## API Endpoints by Category
@@ -250,6 +259,12 @@ Available when a Git provider is installed. Credentials are minted per command f
 - POST /api/v1/agents/me/web/search
 - POST /api/v1/agents/me/web/fetch
 - POST /api/v1/agents/me/rag/sources
+
+### Mail service desk
+- GET /api/v1/projects/:projectId/mailboxes
+- GET /api/v1/projects/:projectId/mail/threads?status=&mailbox=&task=&q=&limit=&offset=
+- GET /api/v1/projects/:projectId/mail/threads/:threadId
+- POST /api/v1/projects/:projectId/mail/threads/:threadId/messages
 
 ### Git
 

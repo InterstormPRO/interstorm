@@ -188,6 +188,8 @@ spec:
             {{- end }}
             - name: PLUGIN_FETCH_PRIVATE_HOSTS
               value: {{ .Values.api.plugins.fetchPrivateHosts | quote }}
+            - name: MAIL_PRIVATE_HOSTS
+              value: {{ .Values.api.mail.privateHosts | quote }}
             {{- if .Values.agentRunner.enabled }}
             - name: AI_AGENT_URL
               value: "http://{{ include "paca.fullname" . }}-agent-runner:8080"

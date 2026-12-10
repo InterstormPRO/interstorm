@@ -357,6 +357,13 @@ func Load() (*Config, error) {
 			OAuthAuthorizeURL: env("DRIVE_OAUTH_AUTHORIZE_URL", ""),
 			OAuthTokenURL:     env("DRIVE_OAUTH_TOKEN_URL", ""),
 		},
+		// The mail connector works with no configuration at all: a mailbox and its
+		// provider's OAuth application are both rows edited on a screen. The one
+		// environment line says which mail hosts may resolve inward, which only the
+		// deployment can know.
+		Mail: MailConfig{
+			PrivateHosts: parseCommaList(env("MAIL_PRIVATE_HOSTS", "")),
+		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).

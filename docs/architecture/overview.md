@@ -41,3 +41,5 @@ Paca is a single open-source monorepo with a small set of clearly separated runt
 For the shared sprint, backlog, and timeline view model, see [interaction-views.md](interaction-views.md).
 
 For the automation-workflow dependency graph and execution engine, see [automation-workflows.md](automation-workflows.md).
+
+For the mail service desk — team mailboxes, the request queue, and how a letter reaches an automation, see [mail-service-desk.md](mail-service-desk.md).

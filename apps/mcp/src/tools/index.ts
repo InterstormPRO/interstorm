@@ -6,6 +6,7 @@ import type {
 	PacaAPIConversationClient,
 	PacaAPIDocClient,
 	PacaAPIExtendedClient,
+	PacaAPIMailClient,
 	PacaAPIMemoryClient,
 	PacaAPIOnecClient,
 	PacaAPIRAGClient,
@@ -52,6 +53,7 @@ import {
 	handleImageTool,
 	IMAGE_TOOL_NAMES,
 } from "./image-tools.js";
+import { getMailTools, handleMailTool, MAIL_TOOL_NAMES } from "./mail-tools.js";
 import {
 	getProjectMemberTools,
 	getProjectRoleTools,
@@ -132,6 +134,7 @@ export function getAllTools(): Tool[] {
 		...getSQLTools(),
 		...getOnecTools(),
 		...getWebTools(),
+		...getMailTools(),
 	];
 }
 
@@ -155,6 +158,7 @@ export async function handleToolCall(
 		sqlClient: PacaAPISQLClient;
 		onecClient: PacaAPIOnecClient;
 		webClient: PacaAPIWebClient;
+		mailClient: PacaAPIMailClient;
 	},
 ): Promise<any> {
 	// The Markdown editor the document tools convert with loads in the
@@ -412,6 +416,13 @@ export async function handleToolCall(
 		// live there rather than in the sandbox.
 		if ((WEB_TOOL_NAMES as readonly string[]).includes(name)) {
 			return handleWebTool(name, args, clients.webClient);
+		}
+
+		// The project's mail service desk: reading requests and answering them
+		// through a team mailbox. Gated by mail:read / mail:write server-side, the
+		// same as the screens are.
+		if ((MAIL_TOOL_NAMES as readonly string[]).includes(name)) {
+			return handleMailTool(name, args, clients.mailClient);
 		}
 
 		throw new Error(`Unknown tool: ${name}`);

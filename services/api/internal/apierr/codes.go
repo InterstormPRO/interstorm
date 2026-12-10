@@ -947,6 +947,80 @@ const (
 	// would let the next run send the same call twice, which is the one thing
 	// the ledger exists to prevent.
 	CodeAPICallResetRefused Code = "AUTOMATION_API_CALL_RESET_REFUSED"
+
+	// --- Project mail (team mailboxes) --------------------------------------
+	//
+	// A mailbox is other people's correspondence on the company's address, so the
+	// screen has to say which of three very different problems stopped it: the row
+	// is gone, a person has to redo something (a password, a tenant setting), or the
+	// mail server is simply not answering. Statuses alone cannot tell those apart,
+	// and 409 covers two of them.
+
+	// CodeMailboxNotFound indicates the mailbox was deleted, never existed, or
+	// belongs to another project — all one answer, so an id cannot be probed.
+	CodeMailboxNotFound Code = "MAIL_MAILBOX_NOT_FOUND"
+	// CodeMailThreadNotFound indicates the request is gone: deleted with its
+	// mailbox, or merged away after the screen opened it.
+	CodeMailThreadNotFound Code = "MAIL_THREAD_NOT_FOUND"
+	// CodeMailMessageNotFound indicates the letter is not in this project's mail.
+	CodeMailMessageNotFound Code = "MAIL_MESSAGE_NOT_FOUND"
+	// CodeMailNotFound is the fallthrough for a mail row no screen holds an id for
+	// on its own — a ledger entry, one part of a letter. It exists so a missing row
+	// cannot reach the presenter's default, which would answer a 404-shaped fact
+	// with a 500 and a scrubbed message.
+	CodeMailNotFound Code = "MAIL_NOT_FOUND"
+	// CodeMailAddressTaken indicates another mailbox in the same scope already
+	// reads that address, which would mean two projects answering one inbox.
+	CodeMailAddressTaken Code = "MAIL_ADDRESS_TAKEN"
+	// CodeMailAuthFailed indicates the provider rejected the stored credential — a
+	// wrong app password, an expired token, a locked account. A person has to enter
+	// it again; the next attempt on its own will not fix it.
+	CodeMailAuthFailed Code = "MAIL_AUTH_FAILED"
+	// CodeMailUnreachable indicates the mail server did not answer: connection
+	// refused, DNS failure, a timeout, the folder held by another session. Nothing
+	// anyone changed is wrong, so the screen says "later" rather than "fix this".
+	CodeMailUnreachable Code = "MAIL_UNREACHABLE"
+	// CodeMailSendRefused indicates the tenant refuses to send from this mailbox at
+	// all — a Microsoft 365 account with SMTP AUTH switched off, a mailbox over its
+	// quota. Only an administrator can change it, and a retry says the same thing.
+	CodeMailSendRefused Code = "MAIL_SEND_REFUSED"
+	// CodeMailSendFailed indicates the provider would not mail this letter: it
+	// refused the envelope or the session dropped partway. The ledger row keeps the
+	// provider's own words.
+	CodeMailSendFailed Code = "MAIL_SEND_FAILED"
+	// CodeMailBodyUnavailable indicates the headers are stored but the body is not
+	// there to be fetched: the letter was expunged, it is over the size cap, or the
+	// server would not answer. The request itself is intact.
+	CodeMailBodyUnavailable Code = "MAIL_BODY_UNAVAILABLE"
+	// CodeMailStatusInvalid indicates the row's state does not allow the operation:
+	// a mailbox status this build cannot hold, a send out of a read-only or frozen
+	// mailbox, a triage move its machine has no such arrow for.
+	CodeMailStatusInvalid Code = "MAIL_STATUS_INVALID"
+	// CodeMailEncryptionRequired indicates the stored credential cannot be opened
+	// with the current ENCRYPTION_KEY, so it has to be entered again. Distinct from
+	// MAIL_AUTH_FAILED, where the key is fine and the provider is what said no.
+	CodeMailEncryptionRequired Code = "MAIL_ENCRYPTION_REQUIRED"
+	// CodeMailboxRevoked indicates the mailbox's access was revoked on purpose, and
+	// its threads stay readable until someone reconnects it or deletes it.
+	CodeMailboxRevoked Code = "MAIL_MAILBOX_REVOKED"
+	// CodeMailOAuthNotConfigured indicates this installation has no application
+	// registered for that provider, so the consent flow cannot be offered.
+	CodeMailOAuthNotConfigured Code = "MAIL_OAUTH_NOT_CONFIGURED"
+	// CodeMailOAuthStateInvalid indicates the consent callback carried a state that
+	// is missing, malformed, expired or signed with another key.
+	CodeMailOAuthStateInvalid Code = "MAIL_OAUTH_STATE_INVALID"
+	// CodeMailDuplicateMessage indicates a letter this mailbox already holds under
+	// another UID — the provider re-issued it into a second folder.
+	CodeMailDuplicateMessage Code = "MAIL_MESSAGE_DUPLICATE"
+	// CodeMailInvalid indicates a mailbox, request or letter field the caller sent
+	// that this build refuses: an address with no domain, a generic profile with no
+	// host, a folder list that is empty, a text past the cap.
+	CodeMailInvalid Code = "MAIL_INVALID"
+	// CodeMailTaskInProgress indicates a task is already being created from this
+	// request — the caller's own retry included, which is the case the claim exists
+	// for. The board may already hold the task with the link not yet written, so the
+	// screen's answer is to wait and reread the request, never to click again.
+	CodeMailTaskInProgress Code = "MAIL_TASK_IN_PROGRESS"
 )
 
 // Error carries a machine-readable Code alongside a human-readable Message.

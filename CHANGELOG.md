@@ -27,6 +27,36 @@ the released version with its date.
 
 ### Added
 
+- **A team's mail is now worked inside the project it concerns.** A project connects its
+  shared address — Microsoft 365 (OAuth, because Exchange Online switched basic
+  authentication off), Yandex 360 and VK WorkSpace (an app password), or any raw
+  IMAP/SMTP host — and everything that arrives becomes a **request**: one subject and
+  every letter about it, triaged `new` → `in_progress` → `resolved` / `skipped`. A
+  request is not a task, and the link between them is deliberately one-directional:
+  completing the task the request produced closes it (`resolution_reason = task_done`),
+  reopening that task puts the request back in the queue, while a request closed by
+  hand stays closed. Headers of every letter are always stored; bodies only while the
+  letter falls inside the mailbox's activity window (90 days by default), so a mailbox
+  with ten years of history cannot decide the size of the database — an old letter is
+  still reachable, fetched from the provider when somebody opens it. The consent
+  application each provider needs is registered by an administrator on the new
+  `?section=mail` settings screen; neither it nor a mailbox credential ever reads back
+  out of the API, which answers `has_credential` the way the drive connectors do.
+  Access is three project-scoped actions — `mail:read`, `mail:write`, `mail:connect`
+  — with no platform root, so a workspace role's named permissions never reach a
+  project's correspondence. Mail is wired into the three subsystems that already
+  existed rather than given new ones: an arriving letter is appended to the durable
+  `paca.mail_activities` stream and starts a graph through the new
+  `mail_new_message` trigger, `mail_send` answers the request the run came from with a
+  per-run idempotency key so a replayed node sends once, and `mail_wait_reply` pauses
+  the walk until an outside letter resumes it or its deadline takes the timeout branch;
+  a machine's letter (an out-of-office notice) neither starts a run nor wakes a pause,
+  which is what stops two vacation responders from conversing. Four MCP tools
+  (`mail_list_mailboxes`, `mail_list_threads`, `mail_get_thread`, `mail_send_reply`)
+  call the same REST the screens use, so a project's own mail actions decide what an
+  agent may do, and the bundled `paca-mail-triage` skill says how to work the queue.
+  Migrations `000128`–`000131`; see
+  [docs/architecture/mail-service-desk.md](docs/architecture/mail-service-desk.md).
 - **Agents can read the web, and the platform is the one that does it.** Three tools on the
   built-in Paca MCP server: `web_search` (titled, citable snippets, optionally with the text of
   the top one or two hits), `web_fetch` (one page as readable text) and

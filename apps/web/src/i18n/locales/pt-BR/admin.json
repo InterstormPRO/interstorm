@@ -758,7 +758,8 @@
 			"meetings": "Provedores de reuniões",
 			"image": "Geração de imagens",
 			"blocks": "Blocos de automação",
-			"cost": "Custos"
+			"cost": "Custos",
+			"mail": "Provedores de e-mail"
 		},
 		"security": {
 			"roles": {
@@ -1210,6 +1211,55 @@
 			"errors": {
 				"loadFailed": "Não foi possível carregar a política de anexos.",
 				"saveFailed": "Não foi possível salvar a política de anexos."
+			}
+		},
+		"mail": {
+			"title": "Apps de login de e-mail",
+			"description": "Para onde o navegador é enviado quando uma caixa é conectada pelo provedor, e não por senha de aplicativo. Um ID de cliente por provedor, válido para todo o espaço.",
+			"loadFailed": "Não foi possível carregar os aplicativos.",
+			"add": "Registrar",
+			"edit": "Editar",
+			"remove": "Remover o registro",
+			"configured": "Registrada",
+			"notConfigured": "Não registrada",
+			"notConfiguredHint": "Ninguém pode entrar por este provedor ainda; senhas de aplicativo continuam funcionando.",
+			"secretMissing": "Nenhuma senha guardada",
+			"lastUpdated": "Atualizada {{at}}",
+			"deleteFailed": "Não foi possível remover o registro.",
+			"delete": {
+				"title": "Remover o registro?",
+				"description": "As caixas já conectadas com {{provider}} mantêm o acesso até expirar; nenhuma nova poderá usá-lo.",
+				"confirm": "Remover"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 para empresas",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "Aplicativo {{provider}}",
+				"editTitle": "Editar {{provider}}",
+				"description": "Os valores vêm do registro do aplicativo no provedor. A senha fica no servidor e nunca é exibida.",
+				"clientId": "ID do cliente",
+				"clientIdHint": "O ID de aplicativo (cliente) que o provedor mostra na visão geral do registro.",
+				"clientSecret": "Senha do cliente",
+				"clientSecretHint": "Exibida uma vez na criação. É cifrada em repouso e não pode ser lida de novo.",
+				"clientSecretEditHint": "Deixe vazio para manter a senha atual; digite uma nova após o provedor renová-la.",
+				"clientSecretKept": "Mantém a guardada",
+				"redirectUrl": "URI de redirecionamento",
+				"redirectUrlHint": "Adicione este endereço exato ao registro do provedor, ou ele recusará devolver um código.",
+				"scopes": "Escopos",
+				"scopesHint": "Separados por espaço ou vírgula, como o provedor os nomeia; vazio usa os padrões.",
+				"authorizeUrl": "URL de autorização",
+				"tokenUrl": "URL de token",
+				"endpointsHint": "Já conhecidas para estes provedores; substitua apenas para um locatário atrás do próprio gateway.",
+				"save": "Salvar",
+				"saving": "Salvando…",
+				"cancel": "Cancelar",
+				"errors": {
+					"invalid": "O ID do cliente e as URLs precisam ter formato válido.",
+					"generic": "Não foi possível guardar o registro."
+				}
 			}
 		}
 	},

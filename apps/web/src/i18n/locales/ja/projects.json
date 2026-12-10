@@ -1446,9 +1446,22 @@
 			"gitConnectionsManage": {
 				"label": "Git 接続を管理",
 				"description": "このプロジェクトだけが使う GitHub アプリとアクセストークンを追加・削除します。リポジトリのリンクには引き続き Git の書き込み権限が必要です。"
+			},
+			"mailRead": {
+				"label": "メールを表示",
+				"description": "プロジェクトのチームメールボックスのリクエスト、メッセージ、送信履歴を読む"
+			},
+			"mailWrite": {
+				"label": "メールに返信",
+				"description": "リクエストのトリアージを進め、タスクに紐付け、接続したメールボックスから送信する"
+			},
+			"mailConnect": {
+				"label": "メールボックスを接続",
+				"description": "プロジェクトが読むメールボックスを追加・変更・一時停止・削除し、認証情報を管理する"
 			}
 		},
 		"permissionGroups": {
+			"mail": "メール",
 			"project": "プロジェクト",
 			"members": "メンバー",
 			"settings": "Settings",
@@ -3140,7 +3153,8 @@
 				"taskEvents": "タスクイベント",
 				"sprintEvents": "スプリントイベント",
 				"scheduleWebhook": "スケジュールとWebhook",
-				"taskActivity": "アクティビティとサブタスク"
+				"taskActivity": "アクティビティとサブタスク",
+				"mailEvents": "メール"
 			},
 			"git": "Git",
 			"actionGroups": {
@@ -3148,7 +3162,8 @@
 				"flowActions": "フローと連携",
 				"sprintActions": "スプリント",
 				"documentActions": "ドキュメント",
-				"dataActions": "データ"
+				"dataActions": "データ",
+				"mailActions": "メール"
 			}
 		},
 		"nodeKind": {
@@ -3178,7 +3193,8 @@
 			"comment_added": "コメント追加",
 			"link_added": "リンク追加",
 			"attachment_added": "添付ファイル追加",
-			"child_changed": "サブタスク変更"
+			"child_changed": "サブタスク変更",
+			"mail_new_message": "新しいメールが届いた"
 		},
 		"actionTypes": {
 			"update_task": "タスクを更新",
@@ -3195,7 +3211,9 @@
 			"docauto_fill_form": "フォームから文書を作成",
 			"docauto_verify_document": "入力済み文書を検証",
 			"docauto_send_document": "文書を送信",
-			"drive_folder_files": "フォルダー内のファイル"
+			"drive_folder_files": "フォルダー内のファイル",
+			"mail_send": "メールを送信する",
+			"mail_wait_reply": "返信を待つ"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3283,7 +3301,12 @@
 					"parent_task": "親タスク",
 					"description": "説明",
 					"custom_fields": "カスタムフィールド"
-				}
+				},
+				"mailboxLabel": "メールボックス",
+				"mailboxAny": "このプロジェクトのすべてのメールボックス",
+				"mailboxHint": "どのメールボックスでも、プロジェクトに届いたメールごとに実行が始まります。プロジェクトに属さないメールボックスは実行を開始しません.",
+				"mailboxEmpty": "このプロジェクトにはまだメールボックスがありません。「メール」タブで接続してください。そうでなければこのトリガーは発火しません.",
+				"mailNoAccess": "このプロジェクトのメールを読む権限がないため、メールボックスのリストは非表示です。トリガーはプロジェクトのすべてのメールボックスで発火します."
 			},
 			"condition": {
 				"branchesTitle": "分岐",
@@ -3534,7 +3557,35 @@
 				"driveAccountOtherMember": "他のメンバーのアカウント",
 				"drivePathHint": "このブロックはこのフォルダーを読みます。ファイルはタスクに添付され、ディスクには何も書き込まれません。",
 				"driveNotConfigured": "先にアクセス方法とフォルダーを選んでください。",
-				"driveConnectionSignIn": "サインインが必要"
+				"driveConnectionSignIn": "サインインが必要",
+				"mailSendHint": "手紙はこのプロジェクトのメールボックスから送信されます。空にした項目は、この実行が応答しているリクエストから取得されます.",
+				"mailMailboxLabel": "メールボックス",
+				"mailMailboxAuto": "リクエスト自身のメールボックス",
+				"mailMailboxHint": "送信が許可されたこのプロジェクトのメールボックスのみが表示されます.",
+				"mailNoAccess": "このプロジェクトのメールを読み取れないため、メールボックスはIDで指定されます.",
+				"mailToLabel": "宛先",
+				"mailToPlaceholder": "1行に1アドレス。{{mail.sender}} のようなプレースホルダーも使えます",
+				"mailToEmpty": "アドレスが入力されていない場合、リクエストの差出人に送信されます.",
+				"mailCcLabel": "CC",
+				"mailSubjectLabel": "件名",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "空にすると、リクエストの件名を「Re: 」を付けて再利用されます.",
+				"mailTextLabel": "本文",
+				"mailBodyRequired": "メールには本文が必要です。テキストまたはHTML.",
+				"mailHtmlLabel": "HTML（任意）",
+				"mailThreadLabel": "リクエスト",
+				"mailThreadHint": "リクエストIDまたはプレースホルダー。空はこの実行のもとのリクエストです.",
+				"mailWaitThreadHint": "空はこの実行のもとのリクエストで、その返信を待つ意味です.",
+				"mailKeyHint": "空はこの実行とこのノードを意味するため、再起動後に再処理されても二通は送信されません.",
+				"mailBoundsExceeded": "長すぎます：アドレスは{{addressMax}}文字まで、件名は{{subjectMax}}文字まで、キーは{{keyMax}}文字まで.",
+				"mailWaitHint": "実行はここで停止します。チーム外からメールが届いたとき、または期限を過ぎたときに続行します.",
+				"mailWaitMinutesLabel": "待機（分）",
+				"mailWaitMinutesHint": "必須です。この分数が経過すると停止は自動的に終わり、上限は{{max}}です.",
+				"mailWaitHandlesLabel": "2つの分岐",
+				"mailHandleReplied": "返信",
+				"mailHandleRepliedHint": "チーム外からメールが届いた",
+				"mailHandleTimeout": "期限切れ",
+				"mailHandleTimeoutHint": "期限までに返信がなかった"
 			},
 			"target": {
 				"label": "適用先",
@@ -3849,5 +3900,265 @@
 			"comment": "コメント:",
 			"fallback": "{{type}}:"
 		}
+	},
+	"mail": {
+		"title": "メールボックス",
+		"description": "プロジェクトが応答するアドレスです。ヘッダーは常に保存され、本文は各メールボックスの期間内のみ保存されます。",
+		"connect": "メールボックスを接続",
+		"loading": "メールボックスを読み込み中…",
+		"loadFailed": "メールボックスを読み込めませんでした。",
+		"emptyTitle": "まだメールボックスがありません",
+		"emptyDescription": "チームのアドレスを接続すると、ここに依頼が表示されます。メールボックスは定期読み込みされ、単一フォルダに限定できます。",
+		"sharedBadge": "全プロジェクト",
+		"needsCredentialBadge": "認証が必要です",
+		"receiveOnlyBadge": "受信のみ",
+		"lastSync": "最終同期: {{at}}",
+		"neverSynced": "未同期",
+		"test": "確認",
+		"syncNow": "今すぐ同期",
+		"pause": "一時停止",
+		"resume": "再開",
+		"revoke": "失効させる",
+		"edit": "編集",
+		"deleteTitle": "メールボックスを削除しますか？",
+		"deleteDescription": "保存済みの手紙はプロジェクトに残ります。{{email}} は読み込みも送信にも使われません。",
+		"confirmDelete": "削除",
+		"deleting": "削除中…",
+		"cancel": "キャンセル",
+		"testOk": "プロバイダーが応答しました。フォルダー: {{folders}}",
+		"testReadsOnly": "受信はできますが、送信はできません: {{detail}}",
+		"testFailed": "プロバイダーに拒否されました: {{error}}",
+		"testRequestFailed": "確認はサーバーに届きませんでした。",
+		"syncFrozen": "メールボックスは凍結されました: 認証が連続で多く拒否されました。",
+		"syncDone": "{{letters}} 通、{{threads}} 件の依頼、{{reopened}} 件再開、{{bodyless}} 通はヘッダーのみ保存。",
+		"errors": {
+			"statusInvalid": "このメールボックスではその状態変更はできません。",
+			"statusFailed": "状態を変更できませんでした。",
+			"deleteFailed": "メールボックスを削除できませんでした。"
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 Business",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "独自 IMAP/SMTP"
+		},
+		"statuses": {
+			"active": "有効",
+			"frozen": "一時停止中",
+			"revoked": "失効"
+		},
+		"authKinds": {
+			"oauth": "プロバイダーでサインイン",
+			"app_password": "アプリ用パスワード"
+		},
+		"reasons": {
+			"none": "未クローズ",
+			"manual": "手動でクローズ",
+			"answered": "返信済み",
+			"task_done": "タスク完了",
+			"final": "対象外"
+		},
+		"dialog": {
+			"createTitle": "メールボックスを接続",
+			"createDescription": "Paca は指定フォルダーを読み、プロジェクトの依頼の手紙を保存します。",
+			"editTitle": "メールボックスの設定",
+			"editDescription": "保存された認証情報は再表示されません。そのままなら空にしてください。",
+			"provider": "プロバイダー",
+			"email": "アドレス",
+			"displayName": "表示名",
+			"authKind": "認証方法",
+			"authHints": {
+				"oauth": "このインストールには認可フローがまだ無いので、メールボックス作成後にプロバイダーのアクセストークンを貼り付けてください。",
+				"app_password": "プロバイダーが発行するアプリ用パスワード。暗号化保存され再表示されません。"
+			},
+			"accessTokenLabel": "アクセストークン",
+			"appPasswordLabel": "アプリ用パスワード",
+			"credentialPlaceholderNew": "一度だけ貼り付け",
+			"credentialPlaceholderEdit": "空のままなら保存済みを維持",
+			"credentialKept": "既に保存された認証情報を維持するには空にしてください。",
+			"credentialSealed": "暗号化して保存し、再読み込みはできません。",
+			"username": "ユーザー名",
+			"folders": "フォルダー",
+			"foldersHint": "カンマ区切り、プロバイダーの名称どおり。既定は INBOX です。",
+			"bodyWindow": "本文保存期間（日）",
+			"bodyWindowHint": "期間を過ぎた手紙もヘッダーは残り、必要時にプロバイダーから取得できます。",
+			"allowSend": "送信を許可",
+			"editHosts": "サーバーを変更",
+			"imapHost": "IMAP サーバー",
+			"imapPort": "IMAP ポート",
+			"smtpHost": "SMTP サーバー",
+			"smtpPort": "SMTP ポート",
+			"save": "保存",
+			"saving": "保存中…",
+			"create": "接続",
+			"cancel": "キャンセル",
+			"errors": {
+				"addressTaken": "このアドレスは既に接続済みです。",
+				"invalid": "このプロバイダーで不正な値があります。",
+				"encryption": "サーバーが保存済み認証情報を復号できません。再入力してください。",
+				"notFound": "メールボックスが存在しません。一覧を再読み込みしてください。",
+				"generic": "メールボックスを保存できませんでした。"
+			}
+		},
+		"page": {
+			"title": "メール",
+			"subtitle": "プロジェクトが応答する依頼"
+		},
+		"tabs": {
+			"requests": "依頼",
+			"sending": "送信"
+		},
+		"triage": {
+			"filterAll": "すべて",
+			"statuses": {
+				"new": "新規",
+				"in_progress": "対応中",
+				"resolved": "解決済み",
+				"skipped": "対象外"
+			},
+			"allMailboxes": "すべてのメールボックス",
+			"mailboxFilter": "メールボックス",
+			"searchPlaceholder": "件名を検索",
+			"compose": "新規メール",
+			"noSubject": "(件名なし)",
+			"hasTask": "タスクと連携",
+			"loadFailed": "依頼を読み込めませんでした。",
+			"empty": {
+				"title": "この一覧はありません",
+				"description": "新しいメールはメールボックスの予定で届きます。設定ブロックですぐ同期できます。"
+			},
+			"noMailbox": {
+				"title": "メールボックスがありません",
+				"description": "まずプロジェクトのデータソースでチームアドレスを接続してください。",
+				"openSettings": "設定を開く"
+			},
+			"noPermission": {
+				"title": "メールを閲覧する権限がありません",
+				"description": "このプロジェクトの依頼を見るには mail:read を依頼してください。"
+			},
+			"messages_one": "{{count}}通",
+			"messages_other": "{{count}}通"
+		},
+		"thread": {
+			"back": "依頼一覧へ",
+			"loadFailed": "依頼を読み込めませんでした。",
+			"notFound": "依頼が存在しません。",
+			"noPermission": {
+				"title": "メールを閲覧する権限がありません",
+				"description": "この依頼を開くには mail:read を依頼してください。"
+			},
+			"assignee": "担当: {{name}}",
+			"unassigned": "まだ誰も担当していません",
+			"take": "担当する",
+			"release": "担当解除",
+			"createTask": "タスクを作成",
+			"linkTask": "タスクを関連付け",
+			"openTask": "タスクを開く",
+			"unlink": "関連付け解除",
+			"actions": {
+				"new": "新規に戻す",
+				"in_progress": "対応中に",
+				"resolved": "解決にする",
+				"skipped": "対象外にする"
+			},
+			"errors": {
+				"transitionInvalid": "現在の状態からのその移動はできません。",
+				"triageFailed": "状態を変更できませんでした。",
+				"taskFailed": "タスクを作成できませんでした。",
+				"taskInProgress": "タスクは作成中です。少しすると表示されます。"
+			},
+			"letters_one": "{{count}}通の手紙",
+			"letters_other": "{{count}}通の手紙",
+			"bodyPending_one": "{{count}}通は本文が未取得です。プロバイダーから取得できます。",
+			"bodyPending_other": "{{count}}通は本文が未取得です。プロバイダーから取得できます。"
+		},
+		"letter": {
+			"sent": "送信",
+			"received": "受信",
+			"to": "宛先",
+			"cc": "Cc",
+			"autoSender": "自動返信",
+			"bodyOutsideWindow": "ヘッダーのみ保存",
+			"loadBody": "本文を取得",
+			"noBody": "この手紙に本文はありません。",
+			"htmlRenderedAsText": "書式はプレーンテキストで表示されます。",
+			"attachments": "添付",
+			"attachmentStored": "保存済み",
+			"attachmentMissing": "ヘッダーのみ",
+			"attachmentsFailed": "添付を取得できません ({{size}})。",
+			"errors": {
+				"bodyUnavailable": "プロバイダーにこの手紙の本文がありません。",
+				"bodyFailed": "本文を取得できませんでした。"
+			}
+		},
+		"reply": {
+			"title": "返信",
+			"placeholder": "返信を入力",
+			"to": "宛先",
+			"editRecipients": "宛先を変更",
+			"send": "送信",
+			"queuedHint": "手紙はキューに入り、送信者が利用可能になると送られます。",
+			"errors": {
+				"sendRefused": "プロバイダーがこのメールボックスからの送信を拒否しています。",
+				"authFailed": "認証が拒否されました。メールボックスを再接続してください。",
+				"revoked": "メールボックスは失効しており送信できません。",
+				"unreachable": "メールサーバーが応答しません。手紙はキューに残ります。",
+				"generic": "返信を送信できませんでした。"
+			}
+		},
+		"linkTask": {
+			"title": "タスクを関連付け",
+			"description": "タスクが完了すると依頼も閉じ、後のメールで再オープンします。",
+			"searchPlaceholder": "タスクを検索",
+			"noResults": "一致するタスクがありません。",
+			"cancel": "キャンセル"
+		},
+		"compose": {
+			"title": "新規メール",
+			"description": "選択したメールボックスから送信され、新しい依頼を作成します。",
+			"from": "差出人",
+			"to": "宛先",
+			"cc": "Cc",
+			"subject": "件名",
+			"body": "本文",
+			"send": "送信",
+			"sending": "送信中…",
+			"cancel": "キャンセル",
+			"noMailbox": "送信できるメールボックスがありません。",
+			"errors": {
+				"invalid": "アドレスと件名を確認してください。",
+				"sendRefused": "プロバイダーがこのメールボックスからの送信을拒否しています。",
+				"revoked": "メールボックスは失効しており送信できません。",
+				"authFailed": "認証が拒否されました。メールボックスを再接続してください。",
+				"unreachable": "メールサーバーが応答しません。後で再試行してください。",
+				"generic": "メールを送信できませんでした。"
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "メールボックス",
+			"refresh": "更新",
+			"loadFailed": "送信ログを読み込めませんでした。",
+			"empty": {
+				"title": "まだ送信されていません",
+				"description": "プロジェクトが送信したメール（拒否されたものを含む）がここに表示されます。"
+			},
+			"statuses": {
+				"queued": "キュー待ち",
+				"sent": "送信済み",
+				"failed": "失敗"
+			},
+			"attempts_one": "{{count}}回の試行",
+			"attempts_other": "{{count}}回の試行"
+		},
+		"task": {
+			"title": "メールの依頼",
+			"unlink": "関連付け解除",
+			"errors": {
+				"threadGone": "この依頼は存在しません。",
+				"unlinkFailed": "関連付けを解除できませんでした。"
+			}
+		},
+		"failures_one": "{{count}}回の失敗が連続",
+		"failures_other": "{{count}}回の失敗が連続"
 	}
 }

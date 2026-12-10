@@ -424,6 +424,42 @@ export const ApiErrorCode = {
 	// transcription/protocol provider — see the admin meetings section.
 	MeetingProviderNotConfigured: "MEETING_PROVIDER_NOT_CONFIGURED",
 
+	// Project mail (team mailboxes) — see components/projects/mail/* and
+	// mail-api.ts. Four of these arrive with 409 and mean four different things to
+	// the person looking at the settings block: re-enter the password
+	// (AuthFailed), enter it again because the server's key changed
+	// (EncryptionRequired), reconnect the mailbox (MailboxRevoked), or ask the
+	// tenant's administrator to switch sending back on (SendRefused).
+	MailboxNotFound: "MAIL_MAILBOX_NOT_FOUND",
+	MailThreadNotFound: "MAIL_THREAD_NOT_FOUND",
+	MailMessageNotFound: "MAIL_MESSAGE_NOT_FOUND",
+	// A ledger row or an attachment part that is gone; the mail screens have no
+	// cache to drop for it, so they show the sentence and let the next read settle.
+	MailNotFound: "MAIL_NOT_FOUND",
+	MailAddressTaken: "MAIL_ADDRESS_TAKEN",
+	MailAuthFailed: "MAIL_AUTH_FAILED",
+	// The mail server is not answering. Retry later — nothing here needs fixing.
+	MailUnreachable: "MAIL_UNREACHABLE",
+	MailSendRefused: "MAIL_SEND_REFUSED",
+	MailSendFailed: "MAIL_SEND_FAILED",
+	// The headers are stored and the request is intact; only this letter's text is
+	// out of reach, which the letter pane answers with a "load it again" action.
+	MailBodyUnavailable: "MAIL_BODY_UNAVAILABLE",
+	// The row's state refuses the move: a status this build cannot hold, a send out
+	// of a read-only or frozen mailbox, a triage arrow the machine does not have.
+	MailStatusInvalid: "MAIL_STATUS_INVALID",
+	MailEncryptionRequired: "MAIL_ENCRYPTION_REQUIRED",
+	MailboxRevoked: "MAIL_MAILBOX_REVOKED",
+	// No OAuth application registered for that provider on this installation, so the
+	// connect dialog hides the consent button instead of offering a dead one.
+	MailOAuthNotConfigured: "MAIL_OAUTH_NOT_CONFIGURED",
+	MailOAuthStateInvalid: "MAIL_OAUTH_STATE_INVALID",
+	MailMessageDuplicate: "MAIL_MESSAGE_DUPLICATE",
+	// A task is already being made from this request. The screen waits and refetches the
+	// thread instead of clicking again, because the board may already hold the task.
+	MailTaskInProgress: "MAIL_TASK_IN_PROGRESS",
+	MailInvalid: "MAIL_INVALID",
+
 	// Image generation — see admin settings' image section and
 	// image-provider-api.ts. NotConfigured means no administrator has set the
 	// workspace provider up yet, so an agent asking for a picture must say so

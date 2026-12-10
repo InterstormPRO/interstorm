@@ -163,6 +163,15 @@ function SettingsPage() {
 		hasPermission("connections:read") ||
 		hasProjectPermission("connections:read");
 
+	// Team mailboxes ride on their own grants: mail:read to see which addresses the
+	// project answers from, mail:connect to attach or edit one.
+	const canConnectMail =
+		hasPermission("mail:connect") || hasProjectPermission("mail:connect");
+	const canReadMail =
+		canConnectMail ||
+		hasPermission("mail:read") ||
+		hasProjectPermission("mail:read");
+
 	// Exporting hands over the whole project in one file, so it has its own
 	// permission (project.export) rather than riding on tasks.read — see
 	// authz.PermissionProjectExport's doc comment on the Go side.
@@ -204,7 +213,7 @@ function SettingsPage() {
 		if (i.id === "export") return canExport;
 		if (i.id === "roles") return canReadRoles;
 		if (i.id === "git") return canReadGit;
-		if (i.id === "data") return canReadData;
+		if (i.id === "data") return canReadData || canReadMail;
 		if (i.id === "documents") return canReadDocuments;
 		return true;
 	});
@@ -379,10 +388,11 @@ function SettingsPage() {
 								canWrite={canManageCustomFields}
 							/>
 						)}
-						{activeSection === "data" && canReadData && (
+						{activeSection === "data" && (canReadData || canReadMail) && (
 							<DataSourcesSettings
 								projectId={projectId}
 								canWrite={canWriteData}
+								canConnectMail={canConnectMail}
 							/>
 						)}
 						{activeSection === "git" && canReadGit && (

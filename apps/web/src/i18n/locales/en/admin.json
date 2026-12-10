@@ -609,7 +609,8 @@
 			"meetings": "Meeting providers",
 			"image": "Image generation",
 			"blocks": "Automation blocks",
-			"cost": "Cost"
+			"cost": "Cost",
+			"mail": "Mail providers"
 		},
 		"security": {
 			"roles": {
@@ -1210,6 +1211,55 @@
 			"errors": {
 				"loadFailed": "Could not load the attachment policy.",
 				"saveFailed": "Could not save the attachment policy."
+			}
+		},
+		"mail": {
+			"title": "Mail sign-in apps",
+			"description": "Where a member's browser is sent when a mailbox signs in through the provider instead of an app password. One client id per provider, shared by the whole workspace.",
+			"loadFailed": "Could not load the applications.",
+			"add": "Register",
+			"edit": "Edit",
+			"remove": "Remove the registration",
+			"configured": "Registered",
+			"notConfigured": "Not registered",
+			"notConfiguredHint": "Nobody can sign in through this provider yet; app passwords still work.",
+			"secretMissing": "No secret stored",
+			"lastUpdated": "Updated {{at}}",
+			"deleteFailed": "Could not remove the registration.",
+			"delete": {
+				"title": "Remove the registration?",
+				"description": "Mailboxes already signed in with {{provider}} keep their access until it expires; no new mailbox can use it.",
+				"confirm": "Remove"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 for Business",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "{{provider}} application",
+				"editTitle": "Edit {{provider}}",
+				"description": "The values come from the provider's app registration. The secret is stored on the server and never shown back.",
+				"clientId": "Client id",
+				"clientIdHint": "The application (client) ID the provider shows on the registration's overview page.",
+				"clientSecret": "Client secret",
+				"clientSecretHint": "Shown once when the provider creates it. It is encrypted at rest and cannot be read back.",
+				"clientSecretEditHint": "Leave it empty to keep the stored secret; type a new one only after the provider has rotated it.",
+				"clientSecretKept": "Keeps the stored secret",
+				"redirectUrl": "Redirect URI",
+				"redirectUrlHint": "Add this exact address to the provider's app registration, or the provider refuses to hand back a code.",
+				"scopes": "Scopes",
+				"scopesHint": "Space or comma separated, named as the provider names them; leave empty for its defaults.",
+				"authorizeUrl": "Authorize URL",
+				"tokenUrl": "Token URL",
+				"endpointsHint": "Both are already known for these providers; override them only for a tenant behind its own gateway.",
+				"save": "Save",
+				"saving": "Saving…",
+				"cancel": "Cancel",
+				"errors": {
+					"invalid": "The client id and the URLs must be well formed.",
+					"generic": "Could not save the registration."
+				}
 			}
 		}
 	},

@@ -133,6 +133,33 @@ type Repository interface {
 	// can be finalized yet.
 	CountPendingDelays(ctx context.Context, runID uuid.UUID) (int, error)
 
+	// --- mail_wait_reply pause/resume -----------------------------------------
+
+	// CreatePendingMailWait records that a graph walk is paused at w.NodeID
+	// waiting for a letter in w.ThreadID, until w.ResumeAt at the latest. One row
+	// per (run, thread): a run that waits twice on the same request would be
+	// resumed by one answer and then walk a branch it never paused on.
+	CreatePendingMailWait(ctx context.Context, w *PendingMailWait) error
+	// ListDueMailWaits returns every mail wait whose deadline has passed, without
+	// deleting them — see ListDueDelays for why a claim must survive a failed
+	// resume. WaitScheduler polls this on the same tick as ListDueDelays.
+	ListDueMailWaits(ctx context.Context) ([]*PendingMailWait, error)
+	// ListPendingMailWaitsByThread returns the walks waiting on threadID. An
+	// arriving letter can be the answer several automations are waiting for, and
+	// each of them continues its own graph.
+	ListPendingMailWaitsByThread(ctx context.Context, threadID uuid.UUID) ([]*PendingMailWait, error)
+	// DeletePendingMailWait removes a mail wait and reports whether this call is the
+	// one that deleted it. The answer is the point: a pause has two ways to end and
+	// they run in different processes — the automation consumer when a letter arrives,
+	// the wait scheduler when the deadline passes — so "did I take it" is what decides
+	// which of them continues the walk. A plain delete-then-continue would let both
+	// resume the same run down two different handles.
+	DeletePendingMailWait(ctx context.Context, id uuid.UUID) (bool, error)
+	// CountPendingMailWaits reports how many mail waits are still outstanding for
+	// runID, alongside the two counts above, so a run is not finalized while a
+	// letter is still being waited for.
+	CountPendingMailWaits(ctx context.Context, runID uuid.UUID) (int, error)
+
 	// --- Due-date scheduling ---------------------------------------------------
 
 	// ListDueDateCandidates returns, for every enabled due_date_reached

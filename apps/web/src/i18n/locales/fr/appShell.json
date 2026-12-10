@@ -32,7 +32,8 @@
 		"settings": "Paramètres",
 		"changelog": "Nouveautés",
 		"activity": "Activité",
-		"serviceAccounts": "Comptes de service"
+		"serviceAccounts": "Comptes de service",
+		"mail": "Messagerie"
 	},
 	"projectSwitcher": {
 		"projects": "Projets",

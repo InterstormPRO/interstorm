@@ -59,6 +59,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import { useTaskPickerSearch } from "@/hooks/use-task-picker-search";
 import { useAgentDirectory } from "@/lib/agent-directory";
 import { currentUserQueryOptions } from "@/lib/auth-api";
@@ -94,6 +95,8 @@ import {
 	type JevConditionConfig,
 	LINK_TYPES,
 	type LinkType,
+	MAIL_WAIT_MINUTES_MAX,
+	MAIL_WAIT_NODE_TYPE,
 	MAX_TRIGGER_INPUT_FIELDS,
 	MULTI_VALUED_TARGET_KINDS,
 	type NotifyRecipient,
@@ -133,6 +136,12 @@ import {
 	taskQueryOptions,
 	tasksPickerInfiniteQueryOptions,
 } from "@/lib/interaction-api";
+import {
+	MAIL_ADDRESS_MAX,
+	MAIL_IDEMPOTENCY_KEY_MAX,
+	MAIL_SUBJECT_MAX,
+	mailboxesQueryOptions,
+} from "@/lib/mail-api";
 import { useMemberDirectory } from "@/lib/member-directory";
 import type {
 	CustomFieldDefinition,
@@ -1199,6 +1208,11 @@ function RemoveDialog({
 
 // ── Trigger config form ──────────────────────────────────────────────────────
 
+// An unset TriggerConfig.MailboxID means "any mailbox of this project", which is
+// the useful default. Radix's Select rejects an empty item value, so the option
+// carries a sentinel and the form turns it back into an omitted field.
+const MAILBOX_ANY = "__any__";
+
 function TriggerConfigForm({
 	type,
 	config,
@@ -1262,6 +1276,17 @@ function TriggerConfigForm({
 			...taskQueryOptions(projectId, id),
 			enabled: type === "predecessor_done",
 		})),
+	});
+	// mail_new_message: which mailbox starts the run. The list is a mail:read
+	// resource, and a node narrowed to a mailbox this person may not open is worse
+	// than one that fires for every mailbox of the project — so the picker is
+	// replaced by a sentence rather than shown empty.
+	const [mailboxId, setMailboxId] = useState(config.mailbox_id ?? "");
+	const { hasProjectPermission } = useProjectPermissions(projectId);
+	const canReadMail = hasProjectPermission("mail:read");
+	const mailboxes = useQuery({
+		...mailboxesQueryOptions(projectId),
+		enabled: type === "mail_new_message" && canReadMail,
 	});
 
 	if (type === "field_changed") {
@@ -1651,6 +1676,62 @@ function TriggerConfigForm({
 					nodeId={nodeId}
 					canEdit={canEdit}
 				/>
+			</div>
+		);
+	}
+
+	// mail_new_message fires from the paca.mail_activities stream, one run per
+	// letter that arrives in one of the project's mailboxes.
+	if (type === "mail_new_message") {
+		const items = mailboxes.data ?? [];
+		const named = items.find((m) => m.id === mailboxId);
+		return (
+			<div className="space-y-3">
+				<div className="space-y-1.5">
+					<Label>{t("automation.nodeConfig.trigger.mailboxLabel")}</Label>
+					{canReadMail ? (
+						<Select
+							value={mailboxId || MAILBOX_ANY}
+							onValueChange={(v) =>
+								setMailboxId(!v || v === MAILBOX_ANY ? "" : v)
+							}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="w-full">
+								<SelectValue>
+									{mailboxId
+										? named?.display_name || named?.email || mailboxId
+										: t("automation.nodeConfig.trigger.mailboxAny")}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={MAILBOX_ANY}>
+									{t("automation.nodeConfig.trigger.mailboxAny")}
+								</SelectItem>
+								{items.map((m) => (
+									<SelectItem key={m.id} value={m.id}>
+										{m.display_name || m.email}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					) : (
+						<p className="rounded-lg border border-border/60 px-2 py-1.5 text-xs text-muted-foreground">
+							{t("automation.nodeConfig.trigger.mailNoAccess")}
+						</p>
+					)}
+					<p className="text-xs text-muted-foreground">
+						{canReadMail && items.length === 0
+							? t("automation.nodeConfig.trigger.mailboxEmpty")
+							: t("automation.nodeConfig.trigger.mailboxHint")}
+					</p>
+				</div>
+				{canEdit && (
+					<SaveButton
+						saving={saving}
+						onClick={() => onSave({ mailbox_id: mailboxId || undefined })}
+					/>
+				)}
 			</div>
 		);
 	}
@@ -3671,6 +3752,18 @@ function LiteralCredentialNotice({
 
 // ── Action config form ───────────────────────────────────────────────────────
 
+// splitMailAddresses reads the recipient box the way an author writes it: one
+// address per line, or several on a line separated the way an address bar
+// separates them. Each entry may still be a {{…}} template, so nothing here
+// checks that it looks like an address — the run drops a placeholder that never
+// resolved, and the server bounds the length.
+function splitMailAddresses(raw: string): string[] {
+	return raw
+		.split(/[\n,;]+/)
+		.map((address) => address.trim())
+		.filter((address) => address !== "");
+}
+
 function ActionConfigForm({
 	type,
 	config,
@@ -3881,6 +3974,32 @@ function ActionConfigForm({
 			projectId,
 			isDriveBlock && driveBrowsable,
 		),
+	});
+	// mail_send / mail_wait_reply: the letter to write, or the request to wait on.
+	// Addresses are edited as one box each and split on save, because pasting a
+	// distribution list beats clicking "add" eight times.
+	const mailCfg = config.mail;
+	const [mailMailboxId, setMailMailboxId] = useState(mailCfg?.mailbox_id ?? "");
+	const [mailTo, setMailTo] = useState((mailCfg?.to ?? []).join("\n"));
+	const [mailCc, setMailCc] = useState((mailCfg?.cc ?? []).join("\n"));
+	const [mailSubject, setMailSubject] = useState(mailCfg?.subject ?? "");
+	const [mailText, setMailText] = useState(mailCfg?.text ?? "");
+	const [mailHtml, setMailHtml] = useState(mailCfg?.html ?? "");
+	const [mailThread, setMailThread] = useState(mailCfg?.thread_id ?? "");
+	const [mailKey, setMailKey] = useState(mailCfg?.idempotency_key ?? "");
+	const [mailWait, setMailWait] = useState(
+		mailCfg?.wait_minutes?.toString() ?? "",
+	);
+	const isMailBlock = type === "mail_send" || type === MAIL_WAIT_NODE_TYPE;
+	// The picker reads a mail:read resource. Someone without it still configures
+	// the block — the automation is theirs to build — but from the block's own
+	// fields, not from a list of the team's addresses they may not see.
+	const { hasProjectPermission: mayReadMail } =
+		useProjectPermissions(projectId);
+	const canReadMailboxes = mayReadMail("mail:read");
+	const mailboxRows = useQuery({
+		...mailboxesQueryOptions(projectId),
+		enabled: isMailBlock && canReadMailboxes,
 	});
 
 	function clearDriveFolder() {
@@ -5204,6 +5323,295 @@ function ActionConfigForm({
 									max_file_mb: maxFileMB,
 								},
 								target,
+							})
+						}
+					/>
+				)}
+			</div>
+		);
+	}
+
+	// mail_send: a letter written through one of the project's mailboxes. What the
+	// node leaves empty is filled from the request the walk carries — the mailbox it
+	// arrived at, its subject with "Re: ", its author — so a block placed under a
+	// mail trigger needs a body and nothing else.
+	if (type === "mail_send") {
+		const to = splitMailAddresses(mailTo);
+		const cc = splitMailAddresses(mailCc);
+		const rows = mailboxRows.data ?? [];
+		const picked = rows.find((m) => m.id === mailMailboxId);
+		// A mailbox that has lost the right to send stays listed while the node names
+		// it: hiding it would quietly drop the saved choice on the next save.
+		const listed = rows.filter(
+			(m) => (m.allow_send && m.status === "active") || m.id === mailMailboxId,
+		);
+		const over =
+			[...to, ...cc].some((a) => a.length > MAIL_ADDRESS_MAX) ||
+			mailSubject.trim().length > MAIL_SUBJECT_MAX ||
+			mailKey.trim().length > MAIL_IDEMPOTENCY_KEY_MAX;
+		const noBody = mailText.trim() === "" && mailHtml.trim() === "";
+		// Only a warning: the run answers the request it came from, so an
+		// unaddressed letter is normal under a mail trigger and dead elsewhere.
+		const noAddressee = to.length === 0 && mailThread.trim() === "";
+		return (
+			<div className="space-y-3">
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.action.mailSendHint")}{" "}
+					{t("automation.nodeConfig.action.variablesHint")}
+				</p>
+				<div className="space-y-1.5">
+					<Label>{t("automation.nodeConfig.action.mailMailboxLabel")}</Label>
+					{canReadMailboxes ? (
+						<Select
+							value={mailMailboxId || MAILBOX_ANY}
+							onValueChange={(v) =>
+								setMailMailboxId(!v || v === MAILBOX_ANY ? "" : v)
+							}
+							disabled={!canEdit}
+						>
+							<SelectTrigger className="w-full">
+								<SelectValue>
+									{mailMailboxId
+										? picked?.display_name || picked?.email || mailMailboxId
+										: t("automation.nodeConfig.action.mailMailboxAuto")}
+								</SelectValue>
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value={MAILBOX_ANY}>
+									{t("automation.nodeConfig.action.mailMailboxAuto")}
+								</SelectItem>
+								{listed.map((m) => (
+									<SelectItem key={m.id} value={m.id}>
+										{m.display_name || m.email}
+									</SelectItem>
+								))}
+							</SelectContent>
+						</Select>
+					) : (
+						<p className="rounded-lg border border-border/60 px-2 py-1.5 text-xs text-muted-foreground">
+							{mailMailboxId || t("automation.nodeConfig.action.mailNoAccess")}
+						</p>
+					)}
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.mailMailboxHint")}
+					</p>
+				</div>
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-mail-to">
+						{t("automation.nodeConfig.action.mailToLabel")}
+					</Label>
+					<Textarea
+						id="automation-mail-to"
+						value={mailTo}
+						onChange={(e) => setMailTo(e.target.value)}
+						rows={2}
+						disabled={!canEdit}
+						placeholder={t("automation.nodeConfig.action.mailToPlaceholder")}
+						className="text-xs"
+					/>
+					{noAddressee && (
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.mailToEmpty")}
+						</p>
+					)}
+				</div>
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-mail-cc">
+						{t("automation.nodeConfig.action.mailCcLabel")}
+					</Label>
+					<Textarea
+						id="automation-mail-cc"
+						value={mailCc}
+						onChange={(e) => setMailCc(e.target.value)}
+						rows={1}
+						disabled={!canEdit}
+						className="text-xs"
+					/>
+				</div>
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-mail-subject">
+						{t("automation.nodeConfig.action.mailSubjectLabel")}
+					</Label>
+					<Input
+						id="automation-mail-subject"
+						value={mailSubject}
+						onChange={(e) => setMailSubject(e.target.value)}
+						disabled={!canEdit}
+						placeholder={t(
+							"automation.nodeConfig.action.mailSubjectPlaceholder",
+						)}
+					/>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.mailSubjectHint")}
+					</p>
+				</div>
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-mail-text">
+						{t("automation.nodeConfig.action.mailTextLabel")}
+					</Label>
+					<Textarea
+						id="automation-mail-text"
+						value={mailText}
+						onChange={(e) => setMailText(e.target.value)}
+						rows={6}
+						disabled={!canEdit}
+						className="text-xs"
+					/>
+					{noBody && (
+						<p className="text-xs text-destructive">
+							{t("automation.nodeConfig.action.mailBodyRequired")}
+						</p>
+					)}
+				</div>
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-mail-html">
+						{t("automation.nodeConfig.action.mailHtmlLabel")}
+					</Label>
+					<Textarea
+						id="automation-mail-html"
+						value={mailHtml}
+						onChange={(e) => setMailHtml(e.target.value)}
+						rows={3}
+						disabled={!canEdit}
+						className="font-mono text-xs"
+					/>
+				</div>
+				<div className="grid grid-cols-2 gap-1.5">
+					<div className="space-y-1">
+						<Label htmlFor="automation-mail-thread" className="text-xs">
+							{t("automation.nodeConfig.action.mailThreadLabel")}
+						</Label>
+						<Input
+							id="automation-mail-thread"
+							value={mailThread}
+							onChange={(e) => setMailThread(e.target.value)}
+							disabled={!canEdit}
+							placeholder={"{{mail.thread_id}}"}
+							className="h-7 font-mono text-xs"
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("automation.nodeConfig.action.mailThreadHint")}
+						</p>
+					</div>
+					<div className="space-y-1">
+						<Label htmlFor="automation-mail-key" className="text-xs">
+							{t("automation.nodeConfig.action.idempotencyKeyLabel")}
+						</Label>
+						<Input
+							id="automation-mail-key"
+							value={mailKey}
+							onChange={(e) => setMailKey(e.target.value)}
+							disabled={!canEdit}
+							className="h-7 font-mono text-xs"
+						/>
+						<p className="text-xs text-muted-foreground">
+							{over
+								? t("automation.nodeConfig.action.mailBoundsExceeded", {
+										addressMax: MAIL_ADDRESS_MAX,
+										subjectMax: MAIL_SUBJECT_MAX,
+										keyMax: MAIL_IDEMPOTENCY_KEY_MAX,
+									})
+								: t("automation.nodeConfig.action.mailKeyHint")}
+						</p>
+					</div>
+				</div>
+				{canEdit && (
+					<SaveButton
+						saving={saving}
+						disabled={over}
+						onClick={() =>
+							onSave({
+								mail: {
+									mailbox_id: mailMailboxId || undefined,
+									to: to.length > 0 ? to : undefined,
+									cc: cc.length > 0 ? cc : undefined,
+									subject: mailSubject.trim() || undefined,
+									text: mailText || undefined,
+									html: mailHtml.trim() || undefined,
+									thread_id: mailThread.trim() || undefined,
+									idempotency_key: mailKey.trim() || undefined,
+								},
+							})
+						}
+					/>
+				)}
+			</div>
+		);
+	}
+
+	// mail_wait_reply: the run stops here until a letter arrives or the deadline
+	// passes. The deadline is not optional — unlike a plain wait, this pause is
+	// ended by somebody else's action, so without a ceiling a request that never
+	// gets answered would hold its run open forever.
+	if (type === MAIL_WAIT_NODE_TYPE) {
+		const minutes = Math.floor(Number(mailWait));
+		const usable = minutes > 0 && minutes <= MAIL_WAIT_MINUTES_MAX;
+		return (
+			<div className="space-y-3">
+				<p className="text-xs text-muted-foreground">
+					{t("automation.nodeConfig.action.mailWaitHint")}
+				</p>
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-mail-wait">
+						{t("automation.nodeConfig.action.mailWaitMinutesLabel")}
+					</Label>
+					<Input
+						id="automation-mail-wait"
+						type="number"
+						min={1}
+						max={MAIL_WAIT_MINUTES_MAX}
+						step={1}
+						value={mailWait}
+						onChange={(e) => setMailWait(e.target.value)}
+						disabled={!canEdit}
+					/>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.mailWaitMinutesHint", {
+							max: MAIL_WAIT_MINUTES_MAX,
+						})}
+					</p>
+				</div>
+				<div className="space-y-1.5">
+					<Label htmlFor="automation-mail-wait-thread">
+						{t("automation.nodeConfig.action.mailThreadLabel")}
+					</Label>
+					<Input
+						id="automation-mail-wait-thread"
+						value={mailThread}
+						onChange={(e) => setMailThread(e.target.value)}
+						disabled={!canEdit}
+						placeholder={"{{mail.thread_id}}"}
+						className="h-7 font-mono text-xs"
+					/>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.mailWaitThreadHint")}
+					</p>
+				</div>
+				{/* The node's two endings, named here because they are what the author
+				    draws edges from — an unlabelled edge stays valid and means either. */}
+				<div className="space-y-1 rounded-lg border border-border/60 p-2">
+					<p className="text-xs font-medium">
+						{t("automation.nodeConfig.action.mailWaitHandlesLabel")}
+					</p>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.mailHandleReplied")} —{" "}
+						{t("automation.nodeConfig.action.mailHandleRepliedHint")}
+					</p>
+					<p className="text-xs text-muted-foreground">
+						{t("automation.nodeConfig.action.mailHandleTimeout")} —{" "}
+						{t("automation.nodeConfig.action.mailHandleTimeoutHint")}
+					</p>
+				</div>
+				{canEdit && (
+					<SaveButton
+						saving={saving}
+						disabled={!usable}
+						onClick={() =>
+							onSave({
+								mail: {
+									thread_id: mailThread.trim() || undefined,
+									wait_minutes: minutes,
+								},
 							})
 						}
 					/>

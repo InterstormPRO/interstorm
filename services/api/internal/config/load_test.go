@@ -197,6 +197,30 @@ func TestLoad_PluginFetchPrivateHosts(t *testing.T) {
 	}
 }
 
+// TestLoad_MailPrivateHosts pins the mail connector's one environment line, and with it
+// the rule that an OAuth application is not one: a deployment says which mail hosts live
+// inside its network, and registers its provider application on the settings screen.
+func TestLoad_MailPrivateHosts(t *testing.T) {
+	setLoadDefaults(t)
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(cfg.Mail.PrivateHosts) != 0 {
+		t.Fatalf("expected no private mail hosts by default, got %v", cfg.Mail.PrivateHosts)
+	}
+
+	t.Setenv("MAIL_PRIVATE_HOSTS", " mail.exchangecorp.local , smtp.lan ,,")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := cfg.Mail.PrivateHosts; len(got) != 2 || got[0] != "mail.exchangecorp.local" || got[1] != "smtp.lan" {
+		t.Fatalf("unexpected private mail hosts: %v", got)
+	}
+}
+
 func TestLoad_PluginLimits_Defaults(t *testing.T) {
 	setLoadDefaults(t)
 

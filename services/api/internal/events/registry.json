@@ -208,6 +208,26 @@
       "resource_kind": "task"
     },
     {
+      "topic": "mail.mailbox.updated",
+      "action": "mail:read",
+      "scope": "project"
+    },
+    {
+      "topic": "mail.message.created",
+      "action": "mail:read",
+      "scope": "project"
+    },
+    {
+      "topic": "mail.thread.created",
+      "action": "mail:read",
+      "scope": "project"
+    },
+    {
+      "topic": "mail.thread.updated",
+      "action": "mail:read",
+      "scope": "project"
+    },
+    {
       "topic": "meeting.created",
       "action": "projects:read",
       "scope": "project"

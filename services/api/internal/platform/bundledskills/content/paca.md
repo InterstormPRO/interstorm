@@ -31,6 +31,7 @@ If the request clearly matches one of these, let the user know — they'll get a
 | Automate a process — auto-assignment, status chaining, reacting to events, handing work to an agent | `/paca-automation <goal>` |
 | Review the pull request linked to a task (spec + standards) | `/paca-review #<number>` |
 | Triage new or unsorted tasks — type, duplicates, ready / needs info / decline | `/paca-triage` |
+| Work the project's mail — read new customer requests, answer one, turn it into a task | `/paca-mail-triage` |
 | Run a sprint retrospective and turn improvements into tasks | `/paca-retro` |
 | Turn page comments / UI annotations from an environment into tasks | `/paca-feedback` |
 | Set up or clean up task types, statuses, custom fields and views | `/paca-board` |

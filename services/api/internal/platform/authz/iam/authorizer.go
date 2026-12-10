@@ -370,7 +370,12 @@ func PlatformRootFor(action string) string {
 	return ""
 }
 
-var projectChildKinds = []string{"task", "sprint", "doc", "view", "workflow", "annotation", "agent", "environment", "conversation", "role", "plugin"}
+// projectChildKinds are the resource kinds a project's own entities take, which
+// is what EffectiveActions walks when a grant is too narrow to be seen from the
+// project resource itself. A new entity kind whose routes are gated on it has to
+// be listed here, or a role granted only on it would be reported as holding
+// nothing and its UI would be hidden.
+var projectChildKinds = []string{"task", "sprint", "doc", "view", "workflow", "annotation", "agent", "environment", "conversation", "role", "plugin", "mailbox", "thread"}
 
 func possiblyAllowedOnChild(grants []Grant, action, projectID string) bool {
 	for _, k := range projectChildKinds {

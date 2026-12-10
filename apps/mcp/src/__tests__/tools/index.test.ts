@@ -134,6 +134,23 @@ vi.mock("../../tools/repo-tools.js", () => ({
 		.fn()
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
 }));
+vi.mock("../../tools/mail-tools.js", () => ({
+	MAIL_TOOL_NAMES: [
+		"mail_list_mailboxes",
+		"mail_list_threads",
+		"mail_get_thread",
+		"mail_send_reply",
+	],
+	getMailTools: vi.fn(() => [
+		{ name: "mail_list_mailboxes" },
+		{ name: "mail_list_threads" },
+		{ name: "mail_get_thread" },
+		{ name: "mail_send_reply" },
+	]),
+	handleMailTool: vi
+		.fn()
+		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
+}));
 
 vi.mock("../../tools/workspace-tools.js", () => ({
 	WORKSPACE_TOOL_NAMES: [
@@ -163,6 +180,7 @@ import { getAllTools, handleToolCall } from "../../tools/index.js";
 import { handleProjectMemberTool } from "../../tools/member-tools.js";
 import { handleProjectTool } from "../../tools/project-tools.js";
 import { handleRepoTool } from "../../tools/repo-tools.js";
+import { handleMailTool } from "../../tools/mail-tools.js";
 import { handleSearchTool } from "../../tools/search-tools.js";
 import { handleSprintTool } from "../../tools/sprint-tools.js";
 import { handleTaskActivityTool } from "../../tools/task-activity-tools.js";
@@ -183,6 +201,7 @@ const stubClients = {
 	sqlClient: {} as any,
 	onecClient: {} as any,
 	webClient: {} as any,
+	mailClient: {} as any,
 };
 
 function makeRequest(name: string, args: Record<string, unknown> = {}) {
@@ -219,6 +238,26 @@ describe("getAllTools", () => {
 		expect(names).toContain("web_search");
 		expect(names).toContain("web_fetch");
 		expect(names).toContain("save_page_to_knowledge");
+		expect(names).toContain("mail_list_threads");
+		expect(names).toContain("mail_send_reply");
+	});
+});
+
+describe("handleToolCall – mail tool routing", () => {
+	it("routes every mail tool to the mail client", async () => {
+		for (const name of [
+			"mail_list_mailboxes",
+			"mail_list_threads",
+			"mail_get_thread",
+			"mail_send_reply",
+		]) {
+			await handleToolCall(makeRequest(name, { projectId: "p1" }), stubClients);
+			expect(handleMailTool).toHaveBeenCalledWith(
+				name,
+				{ projectId: "p1" },
+				stubClients.mailClient,
+			);
+		}
 	});
 });
 

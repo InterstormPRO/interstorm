@@ -12,6 +12,7 @@
 //   project:<projectId>:project      — project.updated (name, settings)
 //   project:<projectId>:members      — member.* events
 //   project:<projectId>:agents       — project_agent.* (agent configuration)
+//   project:<projectId>:mail         — mail.* events (threads and connectors)
 //
 // Room membership is a prefilter, not the authorization: the server fetches
 // the account's effective project actions, which include an action allowed
@@ -32,7 +33,8 @@ export type EventNamespace =
 	| "environments"
 	| "project"
 	| "members"
-	| "agents";
+	| "agents"
+	| "mail";
 
 // NAMESPACE_PERMISSIONS maps each namespace to the project permission required
 // to receive events in that namespace.
@@ -47,6 +49,7 @@ export const NAMESPACE_PERMISSIONS: Record<EventNamespace, string> = {
 	project: "projects:read",
 	members: "project.members:read",
 	agents: "agents:read",
+	mail: "mail:read",
 };
 
 // projectRoomName returns the Socket.IO room name for a project + namespace pair.
@@ -134,6 +137,11 @@ export function eventNamespace(type: string): EventNamespace | undefined {
 	if (type === "project.updated" || type.startsWith("meeting."))
 		return "project";
 	if (type.startsWith("member.")) return "members";
+	// mail.* events (a request that changed, a connector that stalled) are read through
+	// mail:read, the same permission the thread and mailbox routes use. The payload names
+	// ids only — no subject, address or body — so the room being wide costs nothing the
+	// route would not already answer.
+	if (type.startsWith("mail.")) return "mail";
 	// project_agent.* is an agent's own configuration; agent.* (above) is
 	// conversation content.
 	if (type.startsWith("project_agent.")) return "agents";

@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+
+	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 )
 
 const (
@@ -211,6 +213,32 @@ func (s *WaitScheduler) tick(ctx context.Context) {
 		// delay as outstanding otherwise (see resumeAfterDelay's docstring).
 		if err := s.consumer.finalizeRunIfDone(ctx, delay.RunID); err != nil {
 			s.log.Error("wait scheduler: finalize run", "run_id", delay.RunID, "err", err)
+		}
+	}
+
+	// The same tick ends the mail pauses whose deadline passed with nobody answering.
+	// One scheduler and one leader lock cover both tables on purpose: a mail_wait_reply
+	// timeout is the delay's twin — a walk that has to be picked up on a clock, by
+	// exactly one replica — and a second ticker would need its own lock and its own
+	// backlog reasoning to buy nothing.
+	//
+	// Unlike the loop above, resumeMailWait claims the row itself before it walks,
+	// because the arriving letter's consumer races this tick for the same pause; the
+	// error branch therefore needs no delete, and a failed resume is put back by
+	// resumeMailWait for the next tick to retry.
+	waits, err := s.consumer.repo.ListDueMailWaits(ctx)
+	if err != nil {
+		s.log.Error("wait scheduler: list due mail waits", "err", err)
+		return
+	}
+	for _, wait := range waits {
+		if !s.renewLock(ctx, token) {
+			s.log.Warn("wait scheduler: lost leader lock mid-tick, stopping early", "remaining", len(waits))
+			return
+		}
+		if err := s.consumer.resumeMailWait(ctx, wait, automationdom.MailWaitHandleTimeout); err != nil {
+			s.log.Error("wait scheduler: resume mail wait", "run_id", wait.RunID, "node_id", wait.NodeID, "err", err)
+			continue
 		}
 	}
 }

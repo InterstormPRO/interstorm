@@ -136,6 +136,9 @@ A few consequences worth knowing:
 | | `environments:connect` | Open an interactive shell or manage SSH keys on an environment. |
 | `connections` | `connections:read` | See the knowledge bases, SQL databases, 1C publications and HTTP secrets a project can use, probe a connection, and read an outbound call's stored answer. |
 | | `connections:write` | Create, edit and delete the project's own knowledge bases, databases, 1C publications and HTTP secret values. A stored secret can be replaced, never read back. Workspace-wide rows stay read-only here. |
+| `mail` | `mail:read` | See the project's team mailboxes and the letters already stored: the request queue, threads, bodies, attachments and the send ledger. Reading a request also clears its unread badge. |
+| | `mail:write` | Answer a request from a mailbox and move it along the triage column. The task created from a request also needs `tasks:write` and passes the normal task-creation gate. |
+| | `mail:connect` | Connect, edit, test, sync, freeze or revoke a mailbox, and start its provider's consent flow. Split from `mail:write` because it hands the installation a credential and points it at a server. The provider's OAuth *application* is not here: it is one workspace-wide row edited under `settings:write`. |
 | `settings` | `settings:write` | Change workspace settings. |
 | `settings.sso` | `settings.sso:write` | Configure SSO providers. **Root-equivalent.** |
 | `settings.security` | `settings.security:write` | Set the login policy (MFA requirement, IP allow-lists, SSO-only mode) and reset an account's MFA or allow-list. **Root-equivalent.** Checked on `sso`. |
@@ -164,6 +167,8 @@ Resource names are paths. A `*` in the middle matches exactly one segment; a tra
 | `project/<id>/environment/<id>` | One environment in a project. |
 | `project/<id>/role/<id>` | One role owned by the project. |
 | `project/<id>/plugin/<pluginId>` | A plugin's own actions inside a project. |
+| `project/<id>/mailbox/<id>` | One team mailbox of a project. |
+| `project/<id>/thread/<id>` | One mail request (thread) inside a project. |
 | `user/<id>`, `role/<id>`, `agent/<id>`, `plugin/<id>` | Platform-level users, roles, global agents and plugins. |
 | `settings`, `sso` | Workspace settings and SSO providers. |
 

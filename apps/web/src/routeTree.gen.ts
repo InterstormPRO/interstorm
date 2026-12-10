@@ -35,6 +35,7 @@ import { Route as AuthenticatedAdminPluginsIndexRouteImport } from './routes/_au
 import { Route as AuthenticatedAdminGlobalRolesIndexRouteImport } from './routes/_authenticated/admin/global-roles/index'
 import { Route as AuthenticatedAdminChangelogIndexRouteImport } from './routes/_authenticated/admin/changelog/index'
 import { Route as AuthenticatedAdminAgentsIndexRouteImport } from './routes/_authenticated/admin/agents/index'
+import { Route as AuthenticatedProjectsProjectIdMailRouteImport } from './routes/_authenticated/projects/$projectId/mail'
 import { Route as AuthenticatedProjectsProjectIdConversationsRouteImport } from './routes/_authenticated/projects/$projectId/conversations'
 import { Route as AuthenticatedPluginPagesPluginIdSlugRouteImport } from './routes/_authenticated/plugin-pages/$pluginId/$slug'
 import { Route as AuthenticatedGitSetupCallbackRouteImport } from './routes/_authenticated/git/setup/callback'
@@ -42,6 +43,7 @@ import { Route as AuthenticatedDriveSetupCallbackRouteImport } from './routes/_a
 import { Route as AuthenticatedProjectsProjectIdTeamIndexRouteImport } from './routes/_authenticated/projects/$projectId/team/index'
 import { Route as AuthenticatedProjectsProjectIdSettingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/settings/index'
 import { Route as AuthenticatedProjectsProjectIdMeetingsIndexRouteImport } from './routes/_authenticated/projects/$projectId/meetings/index'
+import { Route as AuthenticatedProjectsProjectIdMailIndexRouteImport } from './routes/_authenticated/projects/$projectId/mail/index'
 import { Route as AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport } from './routes/_authenticated/projects/$projectId/environments/index'
 import { Route as AuthenticatedProjectsProjectIdDocsIndexRouteImport } from './routes/_authenticated/projects/$projectId/docs/index'
 import { Route as AuthenticatedProjectsProjectIdConversationsIndexRouteImport } from './routes/_authenticated/projects/$projectId/conversations/index'
@@ -51,6 +53,7 @@ import { Route as AuthenticatedProjectsProjectIdActivityIndexRouteImport } from 
 import { Route as AuthenticatedAdminServiceAccountsServiceAccountIdIndexRouteImport } from './routes/_authenticated/admin/service-accounts/$serviceAccountId/index'
 import { Route as AuthenticatedAdminAgentsAgentIdIndexRouteImport } from './routes/_authenticated/admin/agents/$agentId/index'
 import { Route as AuthenticatedProjectsProjectIdTasksTaskIdRouteImport } from './routes/_authenticated/projects/$projectId/tasks/$taskId'
+import { Route as AuthenticatedProjectsProjectIdMailThreadIdRouteImport } from './routes/_authenticated/projects/$projectId/mail/$threadId'
 import { Route as AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport } from './routes/_authenticated/projects/$projectId/interactions/timeline'
 import { Route as AuthenticatedProjectsProjectIdInteractionsBacklogRouteImport } from './routes/_authenticated/projects/$projectId/interactions/backlog'
 import { Route as AuthenticatedProjectsProjectIdDocsDocIdRouteImport } from './routes/_authenticated/projects/$projectId/docs/$docId'
@@ -216,6 +219,12 @@ const AuthenticatedAdminAgentsIndexRoute =
     path: '/admin/agents/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedProjectsProjectIdMailRoute =
+  AuthenticatedProjectsProjectIdMailRouteImport.update({
+    id: '/mail',
+    path: '/mail',
+    getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
 const AuthenticatedProjectsProjectIdConversationsRoute =
   AuthenticatedProjectsProjectIdConversationsRouteImport.update({
     id: '/conversations',
@@ -257,6 +266,12 @@ const AuthenticatedProjectsProjectIdMeetingsIndexRoute =
     id: '/meetings/',
     path: '/meetings/',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdMailIndexRoute =
+  AuthenticatedProjectsProjectIdMailIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedProjectsProjectIdMailRoute,
   } as any)
 const AuthenticatedProjectsProjectIdEnvironmentsIndexRoute =
   AuthenticatedProjectsProjectIdEnvironmentsIndexRouteImport.update({
@@ -311,6 +326,12 @@ const AuthenticatedProjectsProjectIdTasksTaskIdRoute =
     id: '/tasks/$taskId',
     path: '/tasks/$taskId',
     getParentRoute: () => AuthenticatedProjectsProjectIdRoute,
+  } as any)
+const AuthenticatedProjectsProjectIdMailThreadIdRoute =
+  AuthenticatedProjectsProjectIdMailThreadIdRouteImport.update({
+    id: '/$threadId',
+    path: '/$threadId',
+    getParentRoute: () => AuthenticatedProjectsProjectIdMailRoute,
   } as any)
 const AuthenticatedProjectsProjectIdInteractionsTimelineRoute =
   AuthenticatedProjectsProjectIdInteractionsTimelineRouteImport.update({
@@ -447,6 +468,7 @@ export interface FileRoutesByFullPath {
   '/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsRouteWithChildren
+  '/projects/$projectId/mail': typeof AuthenticatedProjectsProjectIdMailRouteWithChildren
   '/admin/agents/': typeof AuthenticatedAdminAgentsIndexRoute
   '/admin/changelog/': typeof AuthenticatedAdminChangelogIndexRoute
   '/admin/global-roles/': typeof AuthenticatedAdminGlobalRolesIndexRoute
@@ -461,6 +483,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/docs/$docId': typeof AuthenticatedProjectsProjectIdDocsDocIdRoute
   '/projects/$projectId/interactions/backlog': typeof AuthenticatedProjectsProjectIdInteractionsBacklogRoute
   '/projects/$projectId/interactions/timeline': typeof AuthenticatedProjectsProjectIdInteractionsTimelineRoute
+  '/projects/$projectId/mail/$threadId': typeof AuthenticatedProjectsProjectIdMailThreadIdRoute
   '/projects/$projectId/tasks/$taskId': typeof AuthenticatedProjectsProjectIdTasksTaskIdRoute
   '/admin/agents/$agentId/': typeof AuthenticatedAdminAgentsAgentIdIndexRoute
   '/admin/service-accounts/$serviceAccountId/': typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute
@@ -470,6 +493,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/conversations/': typeof AuthenticatedProjectsProjectIdConversationsIndexRoute
   '/projects/$projectId/docs/': typeof AuthenticatedProjectsProjectIdDocsIndexRoute
   '/projects/$projectId/environments/': typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRoute
+  '/projects/$projectId/mail/': typeof AuthenticatedProjectsProjectIdMailIndexRoute
   '/projects/$projectId/meetings/': typeof AuthenticatedProjectsProjectIdMeetingsIndexRoute
   '/projects/$projectId/settings/': typeof AuthenticatedProjectsProjectIdSettingsIndexRoute
   '/projects/$projectId/team/': typeof AuthenticatedProjectsProjectIdTeamIndexRoute
@@ -517,6 +541,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/docs/$docId': typeof AuthenticatedProjectsProjectIdDocsDocIdRoute
   '/projects/$projectId/interactions/backlog': typeof AuthenticatedProjectsProjectIdInteractionsBacklogRoute
   '/projects/$projectId/interactions/timeline': typeof AuthenticatedProjectsProjectIdInteractionsTimelineRoute
+  '/projects/$projectId/mail/$threadId': typeof AuthenticatedProjectsProjectIdMailThreadIdRoute
   '/projects/$projectId/tasks/$taskId': typeof AuthenticatedProjectsProjectIdTasksTaskIdRoute
   '/admin/agents/$agentId': typeof AuthenticatedAdminAgentsAgentIdIndexRoute
   '/admin/service-accounts/$serviceAccountId': typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute
@@ -526,6 +551,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsIndexRoute
   '/projects/$projectId/docs': typeof AuthenticatedProjectsProjectIdDocsIndexRoute
   '/projects/$projectId/environments': typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRoute
+  '/projects/$projectId/mail': typeof AuthenticatedProjectsProjectIdMailIndexRoute
   '/projects/$projectId/meetings': typeof AuthenticatedProjectsProjectIdMeetingsIndexRoute
   '/projects/$projectId/settings': typeof AuthenticatedProjectsProjectIdSettingsIndexRoute
   '/projects/$projectId/team': typeof AuthenticatedProjectsProjectIdTeamIndexRoute
@@ -565,6 +591,7 @@ export interface FileRoutesById {
   '/_authenticated/git/setup/callback': typeof AuthenticatedGitSetupCallbackRoute
   '/_authenticated/plugin-pages/$pluginId/$slug': typeof AuthenticatedPluginPagesPluginIdSlugRoute
   '/_authenticated/projects/$projectId/conversations': typeof AuthenticatedProjectsProjectIdConversationsRouteWithChildren
+  '/_authenticated/projects/$projectId/mail': typeof AuthenticatedProjectsProjectIdMailRouteWithChildren
   '/_authenticated/admin/agents/': typeof AuthenticatedAdminAgentsIndexRoute
   '/_authenticated/admin/changelog/': typeof AuthenticatedAdminChangelogIndexRoute
   '/_authenticated/admin/global-roles/': typeof AuthenticatedAdminGlobalRolesIndexRoute
@@ -579,6 +606,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$projectId/docs/$docId': typeof AuthenticatedProjectsProjectIdDocsDocIdRoute
   '/_authenticated/projects/$projectId/interactions/backlog': typeof AuthenticatedProjectsProjectIdInteractionsBacklogRoute
   '/_authenticated/projects/$projectId/interactions/timeline': typeof AuthenticatedProjectsProjectIdInteractionsTimelineRoute
+  '/_authenticated/projects/$projectId/mail/$threadId': typeof AuthenticatedProjectsProjectIdMailThreadIdRoute
   '/_authenticated/projects/$projectId/tasks/$taskId': typeof AuthenticatedProjectsProjectIdTasksTaskIdRoute
   '/_authenticated/admin/agents/$agentId/': typeof AuthenticatedAdminAgentsAgentIdIndexRoute
   '/_authenticated/admin/service-accounts/$serviceAccountId/': typeof AuthenticatedAdminServiceAccountsServiceAccountIdIndexRoute
@@ -588,6 +616,7 @@ export interface FileRoutesById {
   '/_authenticated/projects/$projectId/conversations/': typeof AuthenticatedProjectsProjectIdConversationsIndexRoute
   '/_authenticated/projects/$projectId/docs/': typeof AuthenticatedProjectsProjectIdDocsIndexRoute
   '/_authenticated/projects/$projectId/environments/': typeof AuthenticatedProjectsProjectIdEnvironmentsIndexRoute
+  '/_authenticated/projects/$projectId/mail/': typeof AuthenticatedProjectsProjectIdMailIndexRoute
   '/_authenticated/projects/$projectId/meetings/': typeof AuthenticatedProjectsProjectIdMeetingsIndexRoute
   '/_authenticated/projects/$projectId/settings/': typeof AuthenticatedProjectsProjectIdSettingsIndexRoute
   '/_authenticated/projects/$projectId/team/': typeof AuthenticatedProjectsProjectIdTeamIndexRoute
@@ -627,6 +656,7 @@ export interface FileRouteTypes {
     | '/git/setup/callback'
     | '/plugin-pages/$pluginId/$slug'
     | '/projects/$projectId/conversations'
+    | '/projects/$projectId/mail'
     | '/admin/agents/'
     | '/admin/changelog/'
     | '/admin/global-roles/'
@@ -641,6 +671,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/docs/$docId'
     | '/projects/$projectId/interactions/backlog'
     | '/projects/$projectId/interactions/timeline'
+    | '/projects/$projectId/mail/$threadId'
     | '/projects/$projectId/tasks/$taskId'
     | '/admin/agents/$agentId/'
     | '/admin/service-accounts/$serviceAccountId/'
@@ -650,6 +681,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/conversations/'
     | '/projects/$projectId/docs/'
     | '/projects/$projectId/environments/'
+    | '/projects/$projectId/mail/'
     | '/projects/$projectId/meetings/'
     | '/projects/$projectId/settings/'
     | '/projects/$projectId/team/'
@@ -697,6 +729,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/docs/$docId'
     | '/projects/$projectId/interactions/backlog'
     | '/projects/$projectId/interactions/timeline'
+    | '/projects/$projectId/mail/$threadId'
     | '/projects/$projectId/tasks/$taskId'
     | '/admin/agents/$agentId'
     | '/admin/service-accounts/$serviceAccountId'
@@ -706,6 +739,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/conversations'
     | '/projects/$projectId/docs'
     | '/projects/$projectId/environments'
+    | '/projects/$projectId/mail'
     | '/projects/$projectId/meetings'
     | '/projects/$projectId/settings'
     | '/projects/$projectId/team'
@@ -744,6 +778,7 @@ export interface FileRouteTypes {
     | '/_authenticated/git/setup/callback'
     | '/_authenticated/plugin-pages/$pluginId/$slug'
     | '/_authenticated/projects/$projectId/conversations'
+    | '/_authenticated/projects/$projectId/mail'
     | '/_authenticated/admin/agents/'
     | '/_authenticated/admin/changelog/'
     | '/_authenticated/admin/global-roles/'
@@ -758,6 +793,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$projectId/docs/$docId'
     | '/_authenticated/projects/$projectId/interactions/backlog'
     | '/_authenticated/projects/$projectId/interactions/timeline'
+    | '/_authenticated/projects/$projectId/mail/$threadId'
     | '/_authenticated/projects/$projectId/tasks/$taskId'
     | '/_authenticated/admin/agents/$agentId/'
     | '/_authenticated/admin/service-accounts/$serviceAccountId/'
@@ -767,6 +803,7 @@ export interface FileRouteTypes {
     | '/_authenticated/projects/$projectId/conversations/'
     | '/_authenticated/projects/$projectId/docs/'
     | '/_authenticated/projects/$projectId/environments/'
+    | '/_authenticated/projects/$projectId/mail/'
     | '/_authenticated/projects/$projectId/meetings/'
     | '/_authenticated/projects/$projectId/settings/'
     | '/_authenticated/projects/$projectId/team/'
@@ -977,6 +1014,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminAgentsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/projects/$projectId/mail': {
+      id: '/_authenticated/projects/$projectId/mail'
+      path: '/mail'
+      fullPath: '/projects/$projectId/mail'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdMailRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
     '/_authenticated/projects/$projectId/conversations': {
       id: '/_authenticated/projects/$projectId/conversations'
       path: '/conversations'
@@ -1025,6 +1069,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectId/meetings/'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdMeetingsIndexRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/mail/': {
+      id: '/_authenticated/projects/$projectId/mail/'
+      path: '/'
+      fullPath: '/projects/$projectId/mail/'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdMailIndexRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdMailRoute
     }
     '/_authenticated/projects/$projectId/environments/': {
       id: '/_authenticated/projects/$projectId/environments/'
@@ -1088,6 +1139,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectId/tasks/$taskId'
       preLoaderRoute: typeof AuthenticatedProjectsProjectIdTasksTaskIdRouteImport
       parentRoute: typeof AuthenticatedProjectsProjectIdRoute
+    }
+    '/_authenticated/projects/$projectId/mail/$threadId': {
+      id: '/_authenticated/projects/$projectId/mail/$threadId'
+      path: '/$threadId'
+      fullPath: '/projects/$projectId/mail/$threadId'
+      preLoaderRoute: typeof AuthenticatedProjectsProjectIdMailThreadIdRouteImport
+      parentRoute: typeof AuthenticatedProjectsProjectIdMailRoute
     }
     '/_authenticated/projects/$projectId/interactions/timeline': {
       id: '/_authenticated/projects/$projectId/interactions/timeline'
@@ -1268,8 +1326,27 @@ const AuthenticatedProjectsProjectIdConversationsRouteWithChildren =
     AuthenticatedProjectsProjectIdConversationsRouteChildren,
   )
 
+interface AuthenticatedProjectsProjectIdMailRouteChildren {
+  AuthenticatedProjectsProjectIdMailThreadIdRoute: typeof AuthenticatedProjectsProjectIdMailThreadIdRoute
+  AuthenticatedProjectsProjectIdMailIndexRoute: typeof AuthenticatedProjectsProjectIdMailIndexRoute
+}
+
+const AuthenticatedProjectsProjectIdMailRouteChildren: AuthenticatedProjectsProjectIdMailRouteChildren =
+  {
+    AuthenticatedProjectsProjectIdMailThreadIdRoute:
+      AuthenticatedProjectsProjectIdMailThreadIdRoute,
+    AuthenticatedProjectsProjectIdMailIndexRoute:
+      AuthenticatedProjectsProjectIdMailIndexRoute,
+  }
+
+const AuthenticatedProjectsProjectIdMailRouteWithChildren =
+  AuthenticatedProjectsProjectIdMailRoute._addFileChildren(
+    AuthenticatedProjectsProjectIdMailRouteChildren,
+  )
+
 interface AuthenticatedProjectsProjectIdRouteChildren {
   AuthenticatedProjectsProjectIdConversationsRoute: typeof AuthenticatedProjectsProjectIdConversationsRouteWithChildren
+  AuthenticatedProjectsProjectIdMailRoute: typeof AuthenticatedProjectsProjectIdMailRouteWithChildren
   AuthenticatedProjectsProjectIdIndexRoute: typeof AuthenticatedProjectsProjectIdIndexRoute
   AuthenticatedProjectsProjectIdAutomationAutomationIdRoute: typeof AuthenticatedProjectsProjectIdAutomationAutomationIdRoute
   AuthenticatedProjectsProjectIdDocsDocIdRoute: typeof AuthenticatedProjectsProjectIdDocsDocIdRoute
@@ -1301,6 +1378,8 @@ const AuthenticatedProjectsProjectIdRouteChildren: AuthenticatedProjectsProjectI
   {
     AuthenticatedProjectsProjectIdConversationsRoute:
       AuthenticatedProjectsProjectIdConversationsRouteWithChildren,
+    AuthenticatedProjectsProjectIdMailRoute:
+      AuthenticatedProjectsProjectIdMailRouteWithChildren,
     AuthenticatedProjectsProjectIdIndexRoute:
       AuthenticatedProjectsProjectIdIndexRoute,
     AuthenticatedProjectsProjectIdAutomationAutomationIdRoute:

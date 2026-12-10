@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { GitBranch, Plus, Zap } from "lucide-react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +12,9 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useEffectiveActions } from "@/hooks/use-effective-actions";
 import { useJevEnabled } from "@/hooks/use-jev-enabled";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	ACTION_TYPE_GROUPS,
 	CONDITION_NODE_TYPE,
@@ -24,6 +27,8 @@ import {
 	gitNodeShortLabel,
 	isGitNodeType,
 } from "@/lib/automation-plugin-config";
+import { automationBlocksQueryOptions } from "@/lib/docauto-api";
+import { mailboxesQueryOptions } from "@/lib/mail-api";
 
 interface AutomationNodePaletteProps {
 	projectId: string;
@@ -45,7 +50,46 @@ export function AutomationNodePalette({
 		pluginNodeTypesQueryOptions(projectId),
 	);
 	const jevEnabled = useJevEnabled(projectId);
+	// Two reads decide which of the built-in groups this person is offered.
+	//
+	// The block registry is the superadmin's: only they can read it, so only they
+	// watch a disabled block leave the palette. Everybody else still sees it and is
+	// refused when the node is saved — the server's validateNodeTypeAndConfig is the
+	// authority, and a member has no way to know the switch was thrown.
+	//
+	// A mailbox list is a project read: a mail trigger in a project with no mailbox
+	// can never fire, because the event carries a project only through the mailbox
+	// that received the letter. "Not allowed to ask" is not "has none", so the group
+	// is dropped only for someone who looked and found nothing.
+	const { has: hasGlobalAction } = useEffectiveActions();
+	const { hasProjectPermission } = useProjectPermissions(projectId);
+	const canReadMail = hasProjectPermission("mail:read");
+	const blocks = useQuery({
+		...automationBlocksQueryOptions,
+		enabled: hasGlobalAction("settings.blocks:write"),
+	});
+	const mailboxes = useQuery({
+		...mailboxesQueryOptions(projectId),
+		enabled: canReadMail,
+	});
+	const disabledBlocks = useMemo(
+		() =>
+			new Set((blocks.data ?? []).filter((b) => !b.enabled).map((b) => b.type)),
+		[blocks.data],
+	);
 	if (!canEdit) return null;
+	const offered = (type: string) => !disabledBlocks.has(type);
+	const hasMailboxes = !canReadMail || (mailboxes.data?.length ?? 0) > 0;
+	const triggerGroups = TRIGGER_TYPE_GROUPS.map((group) => ({
+		labelKey: group.labelKey,
+		types: group.types.filter(
+			(type) => offered(type) && (type !== "mail_new_message" || hasMailboxes),
+		),
+	})).filter((group) => group.types.length > 0);
+	const actionGroups = ACTION_TYPE_GROUPS.map((group) => ({
+		labelKey: group.labelKey,
+		types: group.types.filter((type) => offered(type)),
+	})).filter((group) => group.types.length > 0);
 
 	// Core-owned Git node types arrive in the same lists as plugin ones —
 	// they get their own section, not "Plugins".
@@ -74,7 +118,7 @@ export function AutomationNodePalette({
 					}
 				/>
 				<DropdownMenuContent align="start" className="w-56">
-					{TRIGGER_TYPE_GROUPS.map((group, i) => (
+					{triggerGroups.map((group, i) => (
 						<DropdownMenuGroup key={group.labelKey}>
 							{i > 0 && <DropdownMenuSeparator />}
 							<DropdownMenuLabel>
@@ -161,7 +205,7 @@ export function AutomationNodePalette({
 								{t("automation.palette.builtIn")}
 							</DropdownMenuLabel>
 						)}
-						{ACTION_TYPE_GROUPS.map((group, i) => (
+						{actionGroups.map((group, i) => (
 							<div key={group.labelKey}>
 								{i > 0 && <DropdownMenuSeparator />}
 								<DropdownMenuLabel>

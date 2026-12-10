@@ -1446,9 +1446,22 @@
 			"gitConnectionsManage": {
 				"label": "管理 Git 连接",
 				"description": "添加和移除仅此项目使用的 GitHub 应用和访问令牌。关联仓库仍需要 Git 写入权限。"
+			},
+			"mailRead": {
+				"label": "查看邮件",
+				"description": "读取项目的团队邮箱：其中的请求、来信与发送记录"
+			},
+			"mailWrite": {
+				"label": "回复邮件",
+				"description": "调整请求的处理状态、将其关联到任务，并从已连接的邮箱发送邮件"
+			},
+			"mailConnect": {
+				"label": "连接邮箱",
+				"description": "添加、修改、暂停和删除项目读取的邮箱，包括其凭据"
 			}
 		},
 		"permissionGroups": {
+			"mail": "邮件",
 			"project": "项目",
 			"members": "成员",
 			"settings": "Settings",
@@ -3140,7 +3153,8 @@
 				"taskEvents": "任务事件",
 				"sprintEvents": "冲刺事件",
 				"scheduleWebhook": "定时计划和 Webhook",
-				"taskActivity": "活动与子任务"
+				"taskActivity": "活动与子任务",
+				"mailEvents": "邮件"
 			},
 			"git": "Git",
 			"actionGroups": {
@@ -3148,7 +3162,8 @@
 				"flowActions": "流程与集成",
 				"sprintActions": "冲刺",
 				"documentActions": "文档",
-				"dataActions": "数据"
+				"dataActions": "数据",
+				"mailActions": "邮件"
 			}
 		},
 		"nodeKind": {
@@ -3178,7 +3193,8 @@
 			"comment_added": "已添加评论",
 			"link_added": "已添加链接",
 			"attachment_added": "已添加附件",
-			"child_changed": "子任务已变更"
+			"child_changed": "子任务已变更",
+			"mail_new_message": "收到新邮件"
 		},
 		"actionTypes": {
 			"update_task": "更新任务",
@@ -3195,7 +3211,9 @@
 			"docauto_fill_form": "按表单填写文档",
 			"docauto_verify_document": "校验已填写的文档",
 			"docauto_send_document": "发送文档",
-			"drive_folder_files": "文件夹中的文件"
+			"drive_folder_files": "文件夹中的文件",
+			"mail_send": "发送邮件",
+			"mail_wait_reply": "等待回复"
 		},
 		"nodeConfig": {
 			"save": "保存",
@@ -3283,7 +3301,12 @@
 					"parent_task": "父任务",
 					"description": "描述",
 					"custom_fields": "自定义字段"
-				}
+				},
+				"mailboxLabel": "邮箱",
+				"mailboxAny": "该项目的任何邮箱",
+				"mailboxHint": "对于任何邮箱，项目中收到的每封邮件都会启动一次运行。未关联项目的邮箱不会启动运行。",
+				"mailboxEmpty": "该项目还没有邮箱——请在“邮件”选项卡中连接一个，否则此触发器永远不会触发。",
+				"mailNoAccess": "您无法读取该项目的邮件，因此邮箱列表保持隐藏；触发器仍会针对该项目的任何邮箱触发。"
 			},
 			"condition": {
 				"branchesTitle": "分支",
@@ -3534,7 +3557,35 @@
 				"driveAccountOtherMember": "其他成员的账号",
 				"drivePathHint": "该块读取此文件夹。文件会附加到任务，不会向云盘写入任何内容。",
 				"driveNotConfigured": "请先选择访问方式和文件夹。",
-				"driveConnectionSignIn": "需要登录"
+				"driveConnectionSignIn": "需要登录",
+				"mailSendHint": "邮件从该项目的某个邮箱发出；留空的内容取自本次运行所回复的来信。",
+				"mailMailboxLabel": "邮箱",
+				"mailMailboxAuto": "该来信所属的邮箱",
+				"mailMailboxHint": "仅显示该项目中允许发送的邮箱。",
+				"mailNoAccess": "您无法读取该项目的邮件，因此需以 ID 形式填写邮箱。",
+				"mailToLabel": "收件人",
+				"mailToPlaceholder": "每行一个地址，也可以使用 {{mail.sender}} 之类的占位符",
+				"mailToEmpty": "未填写地址：邮件将发给该来信的作者。",
+				"mailCcLabel": "抄送",
+				"mailSubjectLabel": "主题",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "留空时将沿用来信主题并在前面加上“Re: ”。",
+				"mailTextLabel": "正文",
+				"mailBodyRequired": "邮件必须有正文——文本或 HTML。",
+				"mailHtmlLabel": "HTML（可选）",
+				"mailThreadLabel": "来信请求",
+				"mailThreadHint": "来信 ID 或占位符。留空表示本次运行所属的来信。",
+				"mailWaitThreadHint": "留空表示本次运行所属的来信——等待的正是对它的回复。",
+				"mailKeyHint": "留空表示本次运行和此节点，因此重启后重放同一封邮件不会重复发送。",
+				"mailBoundsExceeded": "太长：地址最多 {{addressMax}} 个字符，主题最多 {{subjectMax}} 个，键最多 {{keyMax}} 个。",
+				"mailWaitHint": "运行在此停止。当团队外部回复到达，或截止时间已过，运行将继续。",
+				"mailWaitMinutesLabel": "等待（分钟）",
+				"mailWaitMinutesHint": "必填。暂停会在这么多分钟后自行结束，上限为 {{max}}。",
+				"mailWaitHandlesLabel": "两个出口分支",
+				"mailHandleReplied": "已回复",
+				"mailHandleRepliedHint": "团队外部有邮件到达",
+				"mailHandleTimeout": "超时",
+				"mailHandleTimeoutHint": "截止时仍未收到回复"
 			},
 			"target": {
 				"label": "作用对象",
@@ -3849,5 +3900,265 @@
 			"comment": "评论了",
 			"fallback": "执行了 {{type}}："
 		}
+	},
+	"mail": {
+		"title": "邮箱",
+		"description": "项目回复所用的地址。信头始终保存，正文仅在邮箱设定的时间窗内保存。",
+		"connect": "连接邮箱",
+		"loading": "正在加载邮箱…",
+		"loadFailed": "无法加载邮箱。",
+		"emptyTitle": "尚无邮箱",
+		"emptyDescription": "连接团队地址后，其来信会显示在这里。邮箱按计划读取，并可限制为单个文件夹。",
+		"sharedBadge": "所有项目",
+		"needsCredentialBadge": "需要凭据",
+		"receiveOnlyBadge": "仅接收",
+		"lastSync": "上次同步：{{at}}",
+		"neverSynced": "从未同步",
+		"test": "检查",
+		"syncNow": "立即同步",
+		"pause": "暂停",
+		"resume": "恢复",
+		"revoke": "吊销",
+		"edit": "编辑",
+		"deleteTitle": "删除该邮箱吗？",
+		"deleteDescription": "已保存的信件仍留在项目中。{{email}} 将不再被读取或用于发送。",
+		"confirmDelete": "删除",
+		"deleting": "正在删除…",
+		"cancel": "取消",
+		"testOk": "服务商已响应。文件夹：{{folders}}",
+		"testReadsOnly": "可以读取，不能发送：{{detail}}",
+		"testFailed": "服务商拒绝：{{error}}",
+		"testRequestFailed": "检查请求未到达服务器。",
+		"syncFrozen": "邮箱已冻结：凭据连续被拒绝次数过多。",
+		"syncDone": "{{letters}} 封信件，{{threads}} 个请求，{{reopened}} 个重新打开，{{bodyless}} 个仅存信头。",
+		"errors": {
+			"statusInvalid": "该邮箱不允许此状态变更。",
+			"statusFailed": "无法更改状态。",
+			"deleteFailed": "无法删除邮箱。"
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 企业版",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "自建 IMAP/SMTP"
+		},
+		"statuses": {
+			"active": "启用",
+			"frozen": "已暂停",
+			"revoked": "已吊销"
+		},
+		"authKinds": {
+			"oauth": "服务商登录",
+			"app_password": "应用密码"
+		},
+		"reasons": {
+			"none": "未关闭",
+			"manual": "手动关闭",
+			"answered": "已回复",
+			"task_done": "任务完成",
+			"final": "非本方请求"
+		},
+		"dialog": {
+			"createTitle": "连接邮箱",
+			"createDescription": "Paca 读取您列出的文件夹并保存项目来信。",
+			"editTitle": "邮箱设置",
+			"editDescription": "已保存的凭据不会再显示；留空即保持不变。",
+			"provider": "服务商",
+			"email": "地址",
+			"displayName": "显示名称",
+			"authKind": "登录方式",
+			"authHints": {
+				"oauth": "本安装尚未配置授权流程：先创建邮箱，再粘贴服务商签发的访问令牌。",
+				"app_password": "由服务商签发的应用密码；加密保存且不再显示。"
+			},
+			"accessTokenLabel": "访问令牌",
+			"appPasswordLabel": "应用密码",
+			"credentialPlaceholderNew": "仅粘贴一次",
+			"credentialPlaceholderEdit": "留空则保留已存值",
+			"credentialKept": "留空即保留已保存的凭据。",
+			"credentialSealed": "加密存储，无法读回。",
+			"username": "用户名",
+			"folders": "文件夹",
+			"foldersHint": "以逗号分隔，按服务商命名；默认为 INBOX。",
+			"bodyWindow": "正文保留天数",
+			"bodyWindowHint": "超期的信件仍保留信头，可按需从服务商重新获取。",
+			"allowSend": "允许发送",
+			"editHosts": "更改服务器",
+			"imapHost": "IMAP 服务器",
+			"imapPort": "IMAP 端口",
+			"smtpHost": "SMTP 服务器",
+			"smtpPort": "SMTP 端口",
+			"save": "保存",
+			"saving": "正在保存…",
+			"create": "连接",
+			"cancel": "取消",
+			"errors": {
+				"addressTaken": "该地址已连接。",
+				"invalid": "部分值对此服务商无效。",
+				"encryption": "服务器无法再解密已存凭据，请重新输入。",
+				"notFound": "邮箱已不存在，请刷新列表。",
+				"generic": "无法保存邮箱。"
+			}
+		},
+		"page": {
+			"title": "邮件",
+			"subtitle": "项目处理的来信"
+		},
+		"tabs": {
+			"requests": "来信",
+			"sending": "发件"
+		},
+		"triage": {
+			"filterAll": "全部",
+			"statuses": {
+				"new": "新",
+				"in_progress": "处理中",
+				"resolved": "已解决",
+				"skipped": "已跳过"
+			},
+			"allMailboxes": "所有邮箱",
+			"mailboxFilter": "邮箱",
+			"searchPlaceholder": "搜索主题",
+			"compose": "新邮件",
+			"noSubject": "（无主题）",
+			"hasTask": "已关联任务",
+			"loadFailed": "无法加载来信。",
+			"empty": {
+				"title": "此列表为空",
+				"description": "新来信按邮箱计划到达；可在设置块中立即同步。"
+			},
+			"noMailbox": {
+				"title": "未连接邮箱",
+				"description": "请先在项目的数据源中连接团队地址。",
+				"openSettings": "打开设置"
+			},
+			"noPermission": {
+				"title": "您无权查看邮件",
+				"description": "请申请该项目的 mail:read 权限以查看来信。"
+			},
+			"messages_one": "{{count}} 封信",
+			"messages_other": "{{count}} 封信"
+		},
+		"thread": {
+			"back": "返回来信",
+			"loadFailed": "无法加载该来信。",
+			"notFound": "该来信已不存在。",
+			"noPermission": {
+				"title": "您无权查看邮件",
+				"description": "请申请该项目的 mail:read 权限以打开来信。"
+			},
+			"assignee": "负责人：{{name}}",
+			"unassigned": "尚无人认领",
+			"take": "认领",
+			"release": "取消认领",
+			"createTask": "创建任务",
+			"linkTask": "关联任务",
+			"openTask": "打开任务",
+			"unlink": "取消关联",
+			"actions": {
+				"new": "退回新",
+				"in_progress": "转为处理中",
+				"resolved": "标记解决",
+				"skipped": "标记跳过"
+			},
+			"errors": {
+				"transitionInvalid": "当前状态不允许该转换。",
+				"triageFailed": "无法更改状态。",
+				"taskFailed": "无法创建任务。",
+				"taskInProgress": "任务正在创建中，稍后即在来信中显示。"
+			},
+			"letters_one": "{{count}} 封信件",
+			"letters_other": "{{count}} 封信件",
+			"bodyPending_one": "{{count}} 封信件尚无正文，仍可从服务商获取。",
+			"bodyPending_other": "{{count}} 封信件尚无正文，仍可从服务商获取。"
+		},
+		"letter": {
+			"sent": "已发送",
+			"received": "已接收",
+			"to": "收件人",
+			"cc": "抄送",
+			"autoSender": "自动回复",
+			"bodyOutsideWindow": "仅保存信头",
+			"loadBody": "加载正文",
+			"noBody": "该信件没有正文。",
+			"htmlRenderedAsText": "信件格式以纯文本显示。",
+			"attachments": "附件",
+			"attachmentStored": "已保存",
+			"attachmentMissing": "仅信头",
+			"attachmentsFailed": "无法列出附件（{{size}}）。",
+			"errors": {
+				"bodyUnavailable": "服务商已无该信件正文。",
+				"bodyFailed": "无法加载正文。"
+			}
+		},
+		"reply": {
+			"title": "回复",
+			"placeholder": "输入回复",
+			"to": "收件人",
+			"editRecipients": "更改收件人",
+			"send": "发送",
+			"queuedHint": "信件已入队，发件服务可用时即发出。",
+			"errors": {
+				"sendRefused": "服务商拒绝从该邮箱发送。",
+				"authFailed": "凭据被拒绝，请重新连接邮箱。",
+				"revoked": "邮箱已吊销，无法发送。",
+				"unreachable": "邮件服务器无响应；信件保留在队列中。",
+				"generic": "无法发送回复。"
+			}
+		},
+		"linkTask": {
+			"title": "关联任务",
+			"description": "任务完成时来信一并关闭，后续来信会重新打开。",
+			"searchPlaceholder": "搜索任务",
+			"noResults": "没有匹配的任务。",
+			"cancel": "取消"
+		},
+		"compose": {
+			"title": "新邮件",
+			"description": "信件从所选邮箱发出并创建独立来信。",
+			"from": "发件人",
+			"to": "收件人",
+			"cc": "抄送",
+			"subject": "主题",
+			"body": "正文",
+			"send": "发送",
+			"sending": "正在发送…",
+			"cancel": "取消",
+			"noMailbox": "此处没有可发送的邮箱。",
+			"errors": {
+				"invalid": "请检查地址和主题。",
+				"sendRefused": "服务商拒绝从该邮箱发送。",
+				"revoked": "邮箱已吊销，无法发送。",
+				"authFailed": "凭据被拒绝，请重新连接邮箱。",
+				"unreachable": "邮件服务器无响应，请稍后重试。",
+				"generic": "无法发送信件。"
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "邮箱",
+			"refresh": "刷新",
+			"loadFailed": "无法加载发送记录。",
+			"empty": {
+				"title": "尚未发送",
+				"description": "项目发送的所有信件（含被拒绝的）都会出现在这里。"
+			},
+			"statuses": {
+				"queued": "排队中",
+				"sent": "已发送",
+				"failed": "失败"
+			},
+			"attempts_one": "尝试 {{count}} 次",
+			"attempts_other": "尝试 {{count}} 次"
+		},
+		"task": {
+			"title": "邮件来信",
+			"unlink": "取消关联",
+			"errors": {
+				"threadGone": "该来信已不存在。",
+				"unlinkFailed": "无法取消关联。"
+			}
+		},
+		"failures_one": "连续失败 {{count}} 次",
+		"failures_other": "连续失败 {{count}} 次"
 	}
 }

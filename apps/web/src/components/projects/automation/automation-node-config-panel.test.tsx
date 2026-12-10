@@ -1135,3 +1135,200 @@ describe("condition on an activation field", () => {
 		expect(saved.branches[0].tree.target).toBeUndefined();
 	});
 });
+
+// The mail blocks write through a mailbox the author may not be allowed to read,
+// and the pause they configure is the only one whose deadline the server enforces
+// on the author's behalf. Both facts show up here: the picker degrades to a plain
+// id when mail:read is missing, and an unpaced pause cannot be saved at all — a
+// wait without a ceiling would hold its run open forever.
+describe("mail blocks", () => {
+	const mailboxes = [
+		{
+			id: "mb1",
+			project_id: "p1",
+			email: "help@acme.test",
+			display_name: "Helpdesk",
+			allow_send: true,
+			status: "active",
+		},
+		{
+			id: "mb2",
+			project_id: "p1",
+			email: "muted@acme.test",
+			display_name: "Muted",
+			allow_send: false,
+			status: "active",
+		},
+	];
+
+	/** Answers the panel's reads: the caller's project actions and the mailbox list. */
+	function mockMailGet(actions: string[]) {
+		return vi.spyOn(apiClient.instance, "get").mockImplementation((async (
+			url: string,
+		) => {
+			if (url.startsWith("/projects/p1/members/me/permissions")) {
+				return { data: { data: { actions } } };
+			}
+			if (url.startsWith("/projects/p1/mailboxes")) {
+				return { data: { data: { items: mailboxes } } };
+			}
+			return { data: { data: { items: [] } } };
+		}) as never);
+	}
+
+	function renderTrigger(type: string, config: Record<string, unknown>) {
+		const onSave = vi.fn();
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<AutomationNodeConfigPanel
+					node={
+						{
+							id: "n4",
+							automation_id: "a1",
+							kind: "trigger",
+							type,
+							config,
+							pos_x: 0,
+							pos_y: 0,
+						} as unknown as AutomationNode
+					}
+					projectId="p1"
+					automationId="a1"
+					statuses={[{ id: "s1", name: "Todo" } as never]}
+					customFields={[]}
+					taskTypes={[{ id: "t1", name: "Story" } as never]}
+					canEdit
+					onSave={onSave}
+					onClose={vi.fn()}
+					onRemove={vi.fn()}
+				/>
+			</QueryClientProvider>,
+		);
+		return onSave;
+	}
+
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+
+	it("narrows the trigger to one mailbox and drops the field for any", async () => {
+		mockMailGet(["mail:read", "workflows:write"]);
+		const onSave = renderTrigger("mail_new_message", {});
+
+		// "Any mailbox of this project" is the default, so the saved config carries
+		// no mailbox_id at all rather than an empty one.
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[0][0]).toEqual({});
+
+		await userEvent.click(screen.getByRole("combobox"));
+		await userEvent.click(
+			within(await screen.findByRole("listbox")).getByRole("option", {
+				name: /helpdesk/i,
+			}),
+		);
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[1][0]).toEqual({ mailbox_id: "mb1" });
+	});
+
+	it("hides the mailbox picker without mail:read but still saves", async () => {
+		mockMailGet(["workflows:write"]);
+		const onSave = renderTrigger("mail_new_message", { mailbox_id: "mb1" });
+
+		expect(
+			await screen.findByText(/cannot read this project's mail/i),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("combobox")).toBeNull();
+
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		// The stored id survives without the list: hiding the picker must not
+		// quietly erase which mailbox the block was pointed at.
+		expect(onSave.mock.calls[0][0]).toEqual({ mailbox_id: "mb1" });
+	});
+
+	it("sends to typed addresses and offers only a mailbox allowed to send", async () => {
+		mockMailGet(["mail:read", "workflows:write"]);
+		const onSave = renderAction("mail_send", {
+			mail: {
+				subject: "Re: {{mail.subject}}",
+				text: "We are on it.",
+			},
+		});
+
+		// An empty To is a normal shape under a mail trigger — the letter answers
+		// the request the run came from — so it warns instead of blocking the save.
+		expect(
+			await screen.findByText(/goes to whoever wrote the request/i),
+		).toBeInTheDocument();
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[0][0]).toMatchObject({
+			mail: { subject: "Re: {{mail.subject}}", text: "We are on it." },
+		});
+		expect(onSave.mock.calls[0][0].mail.to).toBeUndefined();
+
+		await userEvent.type(
+			screen.getByLabelText("To"),
+			"a@acme.test, b@acme.test\nc@acme.test",
+		);
+		await userEvent.click(screen.getByRole("combobox"));
+		const options = within(await screen.findByRole("listbox"));
+		expect(options.getByRole("option", { name: /helpdesk/i })).toBeTruthy();
+		// Muted cannot send, so it is not offered as a sender.
+		expect(options.queryByRole("option", { name: /muted/i })).toBeNull();
+		await userEvent.click(options.getByRole("option", { name: /helpdesk/i }));
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[1][0]).toMatchObject({
+			mail: {
+				mailbox_id: "mb1",
+				to: ["a@acme.test", "b@acme.test", "c@acme.test"],
+			},
+		});
+	});
+
+	it("refuses a letter with no body and a key past the service's bound", async () => {
+		mockMailGet(["mail:read", "workflows:write"]);
+		const onSave = renderAction("mail_send", {});
+
+		const save = screen.getByRole("button", { name: /save/i });
+		expect(await screen.findByText(/needs a body/i)).toBeInTheDocument();
+		// No body alone does not block the button: the run may still fill it from
+		// the request. It is the oversized key that has to stop the save.
+		await userEvent.type(
+			screen.getByLabelText("Text"),
+			"Hello there, one moment please.",
+		);
+		fireEvent.change(screen.getByLabelText(/idempotency/i), {
+			target: { value: "k".repeat(300) },
+		});
+		expect(await screen.findByText(/too long/i)).toBeInTheDocument();
+		await userEvent.click(save);
+		expect(onSave).not.toHaveBeenCalled();
+	});
+
+	it("pauses for a reply only with a deadline inside the allowed ceiling", async () => {
+		mockMailGet(["mail:read", "workflows:write"]);
+		const onSave = renderAction("mail_wait_reply", {});
+
+		// The two endings are named where the author draws the edges from.
+		expect(await screen.findByText(/two ways out/i)).toBeInTheDocument();
+		expect(screen.getByText(/replied/i)).toBeTruthy();
+		expect(screen.getByText(/timeout/i)).toBeTruthy();
+		expect(
+			(screen.getByRole("button", { name: /save/i }) as HTMLButtonElement)
+				.disabled,
+		).toBe(true);
+
+		fireEvent.change(screen.getByLabelText("Wait (minutes)"), {
+			target: { value: "120" },
+		});
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave.mock.calls[0][0]).toEqual({
+			mail: { wait_minutes: 120 },
+		});
+
+		fireEvent.change(screen.getByLabelText("Wait (minutes)"), {
+			target: { value: "99999999" },
+		});
+		await userEvent.click(screen.getByRole("button", { name: /save/i }));
+		expect(onSave).toHaveBeenCalledTimes(1);
+	});
+});

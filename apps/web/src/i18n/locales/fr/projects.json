@@ -1448,9 +1448,22 @@
 			"gitConnectionsManage": {
 				"label": "Gérer les connexions Git",
 				"description": "Ajouter et supprimer les applications GitHub et jetons d'accès utilisés uniquement par ce projet. Lier des dépôts nécessite toujours l'accès en écriture Git."
+			},
+			"mailRead": {
+				"label": "Lire la messagerie",
+				"description": "Consulter les boîtes d'équipe du projet : demandes, messages et journal d'envoi"
+			},
+			"mailWrite": {
+				"label": "Répondre aux e-mails",
+				"description": "Faire avancer une demande, la lier à une tâche et envoyer des messages depuis une boîte connectée"
+			},
+			"mailConnect": {
+				"label": "Connecter des boîtes",
+				"description": "Ajouter, modifier, suspendre et supprimer les boîtes lues par le projet, y compris leurs identifiants"
 			}
 		},
 		"permissionGroups": {
+			"mail": "Messagerie",
 			"project": "Projet",
 			"members": "Membres",
 			"settings": "Settings",
@@ -3142,7 +3155,8 @@
 				"taskEvents": "Événements de tâches",
 				"sprintEvents": "Événements de sprints",
 				"scheduleWebhook": "Planification et webhook",
-				"taskActivity": "Activité et sous-tâches"
+				"taskActivity": "Activité et sous-tâches",
+				"mailEvents": "E-mails"
 			},
 			"git": "Git",
 			"actionGroups": {
@@ -3150,7 +3164,8 @@
 				"flowActions": "Flux et intégrations",
 				"sprintActions": "Sprint",
 				"documentActions": "Documents",
-				"dataActions": "Données"
+				"dataActions": "Données",
+				"mailActions": "E-mails"
 			}
 		},
 		"nodeKind": {
@@ -3180,7 +3195,8 @@
 			"comment_added": "Commentaire ajouté",
 			"link_added": "Lien ajouté",
 			"attachment_added": "Pièce jointe ajoutée",
-			"child_changed": "Sous-tâche modifiée"
+			"child_changed": "Sous-tâche modifiée",
+			"mail_new_message": "Un nouveau message arrive"
 		},
 		"actionTypes": {
 			"update_task": "Mettre à jour la tâche",
@@ -3197,7 +3213,9 @@
 			"docauto_fill_form": "Remplir un document selon le formulaire",
 			"docauto_verify_document": "Vérifier le document rempli",
 			"docauto_send_document": "Envoyer le document",
-			"drive_folder_files": "Fichiers d'un dossier"
+			"drive_folder_files": "Fichiers d'un dossier",
+			"mail_send": "Envoyer un message",
+			"mail_wait_reply": "Attendre une réponse"
 		},
 		"nodeConfig": {
 			"save": "Enregistrer",
@@ -3285,7 +3303,12 @@
 					"parent_task": "Tâche parente",
 					"description": "Description",
 					"custom_fields": "Champs personnalisés"
-				}
+				},
+				"mailboxLabel": "Boîte",
+				"mailboxAny": "Toute boîte de ce projet",
+				"mailboxHint": "Avec toute boîte, chaque message du projet lance une exécution. Une boîte sans projet n'en lance jamais.",
+				"mailboxEmpty": "Ce projet n'a pas encore de boîte : connectez-en une dans l'onglet E-mails, sinon ce déclencheur ne se lancera jamais.",
+				"mailNoAccess": "Vous ne pouvez pas lire les e-mails de ce projet, la liste des boîtes reste masquée ; le déclencheur s'active quand même pour toute boîte du projet."
 			},
 			"condition": {
 				"branchesTitle": "Branches",
@@ -3536,7 +3559,35 @@
 				"driveAccountOtherMember": "Compte d'un autre membre",
 				"drivePathHint": "Le bloc lit ce dossier. Les fichiers sont joints à la tâche ; rien n'est écrit sur le disque.",
 				"driveNotConfigured": "Choisissez d'abord l'accès et le dossier.",
-				"driveConnectionSignIn": "connexion requise"
+				"driveConnectionSignIn": "connexion requise",
+				"mailSendHint": "Le courrier part d'une boîte de ce projet ; ce que vous laissez vide est repris de la demande à laquelle cette exécution répond.",
+				"mailMailboxLabel": "Boîte",
+				"mailMailboxAuto": "La boîte de la demande elle-même",
+				"mailMailboxHint": "Seules les boîtes de ce projet autorisées à envoyer sont proposées.",
+				"mailNoAccess": "Vous ne pouvez pas lire les e-mails de ce projet, la boîte est donc indiquée par son identifiant.",
+				"mailToLabel": "À",
+				"mailToPlaceholder": "Une adresse par ligne ; un espace réservé comme {{mail.sender}} fonctionne aussi",
+				"mailToEmpty": "Aucune adresse saisie : le courrier part vers l'auteur de la demande.",
+				"mailCcLabel": "Copie",
+				"mailSubjectLabel": "Objet",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Laissé vide, l'objet de la demande est repris avec « Re: » devant.",
+				"mailTextLabel": "Texte",
+				"mailBodyRequired": "Le courrier doit avoir un corps : du texte ou du HTML.",
+				"mailHtmlLabel": "HTML (facultatif)",
+				"mailThreadLabel": "Demande",
+				"mailThreadHint": "Un ID de demande ou un espace réservé. Vide signifie la demande à l'origine de cette exécution.",
+				"mailWaitThreadHint": "Vide signifie la demande à l'origine de cette exécution : c'est sa réponse qui est attendue.",
+				"mailKeyHint": "Vide signifie cette exécution et ce nœud : un message rejoué après un redémarrage n'enverra pas deux courriers.",
+				"mailBoundsExceeded": "Trop long : une adresse jusqu'à {{addressMax}} caractères, un objet jusqu'à {{subjectMax}}, une clé jusqu'à {{keyMax}}.",
+				"mailWaitHint": "L'exécution s'arrête ici. Elle reprend quand un message extérieur arrive, ou quand le délai est écoulé.",
+				"mailWaitMinutesLabel": "Attendre (minutes)",
+				"mailWaitMinutesHint": "Obligatoire. La pause se termine d'elle-même après ce nombre de minutes, au plus {{max}}.",
+				"mailWaitHandlesLabel": "Deux sorties",
+				"mailHandleReplied": "répondu",
+				"mailHandleRepliedHint": "un message est arrivé de l'extérieur de l'équipe",
+				"mailHandleTimeout": "expiré",
+				"mailHandleTimeoutHint": "le délai est écoulé sans réponse"
 			},
 			"target": {
 				"label": "S'applique à",
@@ -3851,5 +3902,265 @@
 			"comment": "a commenté",
 			"fallback": "a effectué {{type}} sur"
 		}
+	},
+	"mail": {
+		"title": "Boîtes aux lettres",
+		"description": "Les adresses auxquelles le projet répond. Les en-têtes sont toujours stockés ; le texte seulement dans la fenêtre du boîte.",
+		"connect": "Connecter une boîte",
+		"loading": "Chargement des boîtes…",
+		"loadFailed": "Impossible de charger les boîtes.",
+		"emptyTitle": "Aucune boîte pour l’instant",
+		"emptyDescription": "Connectez une adresse d’équipe ; ses demandes apparaîtront ici. La boîte est lue selon un planning et peut se limiter à un dossier.",
+		"sharedBadge": "Tous les projets",
+		"needsCredentialBadge": "Identifiant requis",
+		"receiveOnlyBadge": "Réception uniquement",
+		"lastSync": "Dernière synchro : {{at}}",
+		"neverSynced": "Jamais synchronisée",
+		"test": "Vérifier",
+		"syncNow": "Synchroniser",
+		"pause": "Suspendre",
+		"resume": "Reprendre",
+		"revoke": "Révoquer",
+		"edit": "Modifier",
+		"deleteTitle": "Supprimer la boîte ?",
+		"deleteDescription": "Les lettres déjà stockées restent dans le projet. {{email}} ne sera plus lu ni utilisé pour envoyer.",
+		"confirmDelete": "Supprimer",
+		"deleting": "Suppression…",
+		"cancel": "Annuler",
+		"testOk": "Le fournisseur a répondu. Dossiers : {{folders}}",
+		"testReadsOnly": "La lecture fonctionne, l’envoi non : {{detail}}",
+		"testFailed": "Le fournisseur a refusé : {{error}}",
+		"testRequestFailed": "La vérification n’a pas atteint le serveur.",
+		"syncFrozen": "La boîte est gelée : son identifiant a été refusé trop de fois de suite.",
+		"syncDone": "{{letters}} lettres, {{threads}} demandes, {{reopened}} rouvertes, {{bodyless}} en en-tête seul.",
+		"errors": {
+			"statusInvalid": "Ce changement d’état n’est pas autorisé pour cette boîte.",
+			"statusFailed": "Impossible de changer l’état.",
+			"deleteFailed": "Impossible de supprimer la boîte."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 for Business",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "IMAP/SMTP personnalisé"
+		},
+		"statuses": {
+			"active": "Active",
+			"frozen": "En pause",
+			"revoked": "Révoquée"
+		},
+		"authKinds": {
+			"oauth": "Connexion au fournisseur",
+			"app_password": "Mot de passe d’application"
+		},
+		"reasons": {
+			"none": "Non fermée",
+			"manual": "Fermée manuellement",
+			"answered": "Répondue",
+			"task_done": "Tâche terminée",
+			"final": "Pas notre demande"
+		},
+		"dialog": {
+			"createTitle": "Connecter une boîte",
+			"createDescription": "Paca lit les dossiers indiqués et stocke les lettres des demandes du projet.",
+			"editTitle": "Paramètres de la boîte",
+			"editDescription": "L’identifiant stocké n’est jamais réaffiché ; laissez le champ vide pour le conserver.",
+			"provider": "Fournisseur",
+			"email": "Adresse",
+			"displayName": "Affichée sous",
+			"authKind": "Connexion",
+			"authHints": {
+				"oauth": "Aucun parcours de consentement n’est encore branché ici : créez la boîte puis collez un jeton d’accès du fournisseur.",
+				"app_password": "Un mot de passe d’application émis par le fournisseur ; chiffré et jamais réaffiché."
+			},
+			"accessTokenLabel": "Jeton d’accès",
+			"appPasswordLabel": "Mot de passe d’application",
+			"credentialPlaceholderNew": "Collez-le une fois",
+			"credentialPlaceholderEdit": "Vide : conserver l’existante",
+			"credentialKept": "Laissez le champ vide pour conserver l’identifiant actuel.",
+			"credentialSealed": "Stocké chiffré ; rien ne peut le relire.",
+			"username": "Utilisateur",
+			"folders": "Dossiers",
+			"foldersHint": "Séparés par des virgules, tels que le fournisseur les nomme ; INBOX par défaut.",
+			"bodyWindow": "Conserver les corps (jours)",
+			"bodyWindowHint": "Les lettres plus anciennes gardent leur en-tête et restent récupérables chez le fournisseur.",
+			"allowSend": "Autoriser l’envoi",
+			"editHosts": "Modifier les serveurs",
+			"imapHost": "Hôte IMAP",
+			"imapPort": "Port IMAP",
+			"smtpHost": "Hôte SMTP",
+			"smtpPort": "Port SMTP",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"create": "Connecter",
+			"cancel": "Annuler",
+			"errors": {
+				"addressTaken": "Cette adresse est déjà connectée ici.",
+				"invalid": "Certaines valeurs ne sont pas valides pour ce fournisseur.",
+				"encryption": "Le serveur ne peut plus déchiffrer l’identifiant stocké ; saisissez-le de nouveau.",
+				"notFound": "La boîte n’existe plus ; rechargez la liste.",
+				"generic": "Impossible d’enregistrer la boîte."
+			}
+		},
+		"page": {
+			"title": "Messagerie",
+			"subtitle": "demandes traitées par le projet"
+		},
+		"tabs": {
+			"requests": "Demandes",
+			"sending": "Envois"
+		},
+		"triage": {
+			"filterAll": "Toutes",
+			"statuses": {
+				"new": "Nouvelles",
+				"in_progress": "En cours",
+				"resolved": "Résolue",
+				"skipped": "Ignorée"
+			},
+			"allMailboxes": "Toutes les boîtes",
+			"mailboxFilter": "Boîte",
+			"searchPlaceholder": "Rechercher dans les sujets",
+			"compose": "Nouveau message",
+			"noSubject": "(sans objet)",
+			"hasTask": "liée à une tâche",
+			"loadFailed": "Impossible de charger les demandes.",
+			"empty": {
+				"title": "Rien dans cette pile",
+				"description": "Les nouvelles lettres arrivent selon le planning de la boîte ; synchronisez-la depuis les réglages."
+			},
+			"noMailbox": {
+				"title": "Aucune boîte connectée",
+				"description": "Connectez d’abord une adresse d’équipe dans les sources de données du projet.",
+				"openSettings": "Ouvrir les réglages"
+			},
+			"noPermission": {
+				"title": "La messagerie ne vous est pas ouverte",
+				"description": "Demandez mail:read sur ce projet pour voir ses demandes."
+			},
+			"messages_one": "{{count}} lettre",
+			"messages_other": "{{count}} lettres"
+		},
+		"thread": {
+			"back": "Retour aux demandes",
+			"loadFailed": "Impossible de charger la demande.",
+			"notFound": "La demande n’existe plus.",
+			"noPermission": {
+				"title": "La messagerie ne vous est pas ouverte",
+				"description": "Demandez mail:read sur ce projet pour ouvrir ses demandes."
+			},
+			"assignee": "Responsable : {{name}}",
+			"unassigned": "Personne ne l’a prise",
+			"take": "La prendre",
+			"release": "Libérer",
+			"createTask": "Créer une tâche",
+			"linkTask": "Lier une tâche",
+			"openTask": "Ouvrir la tâche",
+			"unlink": "Détacher",
+			"actions": {
+				"new": "Nouvelle",
+				"in_progress": "En cours",
+				"resolved": "Résoudre",
+				"skipped": "Ignorer"
+			},
+			"errors": {
+				"transitionInvalid": "Ce passage n’est pas autorisé depuis l’état actuel.",
+				"triageFailed": "Impossible de changer l’état.",
+				"taskFailed": "Impossible de créer la tâche.",
+				"taskInProgress": "La tâche est déjà en cours de création ; la demande l’affichera bientôt."
+			},
+			"letters_one": "{{count}} lettre",
+			"letters_other": "{{count}} lettres",
+			"bodyPending_one": "{{count}} lettre n’a pas encore de corps ; le fournisseur peut la rendre.",
+			"bodyPending_other": "{{count}} lettres n’ont pas encore de corps ; le fournisseur peut les rendre."
+		},
+		"letter": {
+			"sent": "envoyée",
+			"received": "reçue",
+			"to": "À",
+			"cc": "Cc",
+			"autoSender": "Réponse automatique",
+			"bodyOutsideWindow": "Stockée en en-tête seul",
+			"loadBody": "Charger le corps",
+			"noBody": "Cette lettre n’a pas de texte.",
+			"htmlRenderedAsText": "La mise en forme est affichée en texte brut.",
+			"attachments": "Pièces jointes",
+			"attachmentStored": "Stockée",
+			"attachmentMissing": "En-tête seul",
+			"attachmentsFailed": "Impossible de lister les pièces jointes ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "Le fournisseur n’a plus le corps de cette lettre.",
+				"bodyFailed": "Impossible de charger le corps."
+			}
+		},
+		"reply": {
+			"title": "Répondre",
+			"placeholder": "Rédigez la réponse",
+			"to": "À",
+			"editRecipients": "Modifier les destinataires",
+			"send": "Envoyer",
+			"queuedHint": "La lettre est en file et partira dès que l’envoyeur sera disponible.",
+			"errors": {
+				"sendRefused": "Le fournisseur refuse l’envoi depuis cette boîte.",
+				"authFailed": "L’identifiant a été refusé ; reconnectez la boîte.",
+				"revoked": "La boîte est révoquée et ne peut plus envoyer.",
+				"unreachable": "Le serveur de courrier ne répond pas ; la lettre reste en file.",
+				"generic": "Impossible d’envoyer la réponse."
+			}
+		},
+		"linkTask": {
+			"title": "Lier une tâche",
+			"description": "La demande se clôture avec la tâche et une lettre ultérieure la rouvre.",
+			"searchPlaceholder": "Rechercher des tâches",
+			"noResults": "Aucune tâche correspondante.",
+			"cancel": "Annuler"
+		},
+		"compose": {
+			"title": "Nouveau message",
+			"description": "La lettre part de la boîte choisie et ouvre sa propre demande.",
+			"from": "De",
+			"to": "À",
+			"cc": "Cc",
+			"subject": "Objet",
+			"body": "Message",
+			"send": "Envoyer",
+			"sending": "Envoi…",
+			"cancel": "Annuler",
+			"noMailbox": "Aucune boîte ici ne peut envoyer.",
+			"errors": {
+				"invalid": "Vérifiez les adresses et l’objet.",
+				"sendRefused": "Le fournisseur refuse l’envoi depuis cette boîte.",
+				"revoked": "La boîte est révoquée et ne peut plus envoyer.",
+				"authFailed": "L’identifiant a été refusé ; reconnectez la boîte.",
+				"unreachable": "Le serveur de courrier ne répond pas ; réessayez plus tard.",
+				"generic": "Impossible d’envoyer la lettre."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Boîte",
+			"refresh": "Actualiser",
+			"loadFailed": "Impossible de charger le journal d’envoi.",
+			"empty": {
+				"title": "Rien d’envoyé pour l’instant",
+				"description": "Toutes les lettres envoyées ici, y compris celles refusées par le fournisseur."
+			},
+			"statuses": {
+				"queued": "En file",
+				"sent": "Envoyée",
+				"failed": "Échouée"
+			},
+			"attempts_one": "{{count}} tentative",
+			"attempts_other": "{{count}} tentatives"
+		},
+		"task": {
+			"title": "Demandes par messagerie",
+			"unlink": "Détacher",
+			"errors": {
+				"threadGone": "Cette demande n’existe plus.",
+				"unlinkFailed": "Impossible de détacher la demande."
+			}
+		},
+		"failures_one": "{{count}} tentative échouée d’affilée",
+		"failures_other": "{{count}} tentatives échouées d’affilée"
 	}
 }

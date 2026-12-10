@@ -201,6 +201,10 @@ func TestAuthzFor_ActionsAndResourcesAreValid(t *testing.T) {
 		{"view reorder names no view", events.Event{Topic: "view.reordered", EntityType: events.EntityView}, iam.ActionViewsRead, "project/%s"},
 		{"automation graph", events.Event{Topic: "automation.node.updated", EntityType: events.EntityAutomation, EntityID: &entity}, iam.ActionWorkflowsRead, "project/%s/workflow/%s"},
 		{"environment", events.Event{Topic: "environment.status_changed", EntityType: events.EntityEnvironment, EntityID: &entity}, iam.ActionEnvironmentsRead, "project/%s/environment/%s"},
+		// Mail is answered on the project rather than on the row the event names, because
+		// the thread list spans a project's mailboxes: see the mail case in AuthzFor.
+		{"mail thread", events.Event{Topic: "mail.thread.updated", EntityType: events.EntityType("mail_thread"), EntityID: &entity}, iam.ActionMailRead, "project/%s"},
+		{"mail mailbox", events.Event{Topic: "mail.mailbox.updated", EntityType: events.EntityType("mailbox"), EntityID: &entity}, iam.ActionMailRead, "project/%s"},
 		{"agent session started is a conversation event", events.Event{Topic: "agent.session.started", EntityType: events.EntityTask, TaskID: &entity, Payload: map[string]any{"conversation_id": "c1"}}, iam.ActionConversationsRead, "project/%s/conversation/c1"},
 		{"task schema change is a tasks:read project event", events.Event{Topic: "project.task_status.reordered", EntityType: events.EntityProject, EntityID: &entity}, iam.ActionTasksRead, "project/%s"},
 		{"custom field change", events.Event{Topic: "project.custom_field.updated", EntityType: events.EntityProject}, iam.ActionTasksRead, "project/%s"},

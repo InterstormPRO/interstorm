@@ -758,7 +758,8 @@
 			"meetings": "Nhà cung cấp cuộc họp",
 			"image": "Tạo hình ảnh",
 			"blocks": "Khối tự động hóa",
-			"cost": "Chi phí"
+			"cost": "Chi phí",
+			"mail": "Nhà cung cấp thư"
 		},
 		"security": {
 			"roles": {
@@ -1210,6 +1211,55 @@
 			"errors": {
 				"loadFailed": "Không tải được chính sách đính kèm.",
 				"saveFailed": "Không lưu được chính sách đính kèm."
+			}
+		},
+		"mail": {
+			"title": "Ứng dụng đăng nhập thư",
+			"description": "Nơi trình duyệt được chuyển đến khi hộp thư đăng nhập qua nhà cung cấp thay vì mật khẩu ứng dụng. Một client id cho mỗi nhà cung cấp, dùng chung cho toàn workspace.",
+			"loadFailed": "Không tải được ứng dụng.",
+			"add": "Đăng ký",
+			"edit": "Sửa",
+			"remove": "Xóa đăng ký",
+			"configured": "Đã đăng ký",
+			"notConfigured": "Chưa đăng ký",
+			"notConfiguredHint": "Chưa ai đăng nhập qua nhà cung cấp này; mật khẩu ứng dụng vẫn dùng được.",
+			"secretMissing": "Chưa lưu secret",
+			"lastUpdated": "Đã cập nhật {{at}}",
+			"deleteFailed": "Không xóa được đăng ký.",
+			"delete": {
+				"title": "Xóa đăng ký?",
+				"description": "Hộp thư đã đăng nhập qua {{provider}} vẫn dùng được đến khi token hết hạn; không kết nối mới được nữa.",
+				"confirm": "Xóa"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 cho Doanh nghiệp",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "Ứng dụng {{provider}}",
+				"editTitle": "Sửa {{provider}}",
+				"description": "Các giá trị lấy từ đăng ký ứng dụng của nhà cung cấp. Secret được lưu trên máy chủ và không hiển thị lại.",
+				"clientId": "Client id",
+				"clientIdHint": "Application (client) ID mà nhà cung cấp hiển thị trên trang tổng quan.",
+				"clientSecret": "Client secret",
+				"clientSecretHint": "Chỉ hiển thị một lần khi tạo. Được mã hoá khi lưu và không thể đọc lại.",
+				"clientSecretEditHint": "Để trống để giữ secret hiện có; chỉ nhập khi nhà cung cấp đã xoay vòng.",
+				"clientSecretKept": "Giữ secret đã lưu",
+				"redirectUrl": "Redirect URI",
+				"redirectUrlHint": "Thêm chính xác địa chỉ này vào đăng ký ứng dụng, nếu không nhà cung cấp sẽ từ chối trả code.",
+				"scopes": "Phạm vi",
+				"scopesHint": "Cách nhau bằng dấu cách hoặc phẩy theo tên nhà cung cấp; để trống dùng mặc định.",
+				"authorizeUrl": "URL authorize",
+				"tokenUrl": "URL token",
+				"endpointsHint": "Đã biết sẵn với các nhà cung cấp này; chỉ ghi đè khi tenant dùng gateway riêng.",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"cancel": "Hủy",
+				"errors": {
+					"invalid": "Client id và các URL phải đúng định dạng.",
+					"generic": "Không lưu được đăng ký."
+				}
 			}
 		}
 	},

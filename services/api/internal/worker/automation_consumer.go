@@ -22,6 +22,7 @@ import (
 	automationdom "github.com/Paca-AI/api/internal/domain/automation"
 	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
 	drivedom "github.com/Paca-AI/api/internal/domain/drive"
+	maildom "github.com/Paca-AI/api/internal/domain/mail"
 	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
 	projectdom "github.com/Paca-AI/api/internal/domain/project"
 	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
@@ -59,6 +60,11 @@ type automationGraphReader interface {
 	FindNodeByID(ctx context.Context, id uuid.UUID) (*automationdom.Node, error)
 	LoadGraph(ctx context.Context, automationID uuid.UUID) (*automationdom.Graph, error)
 	CreateRun(ctx context.Context, r *automationdom.Run) error
+	// ClaimRun is CreateRun for a trigger whose events arrive at-least-once and whose
+	// actions cannot be repeated — see executeRunForMail. The dedup lives in the
+	// (trigger_node_id, external_key) unique index, so the engine asks the database
+	// rather than keeping a set of seen ids.
+	ClaimRun(ctx context.Context, r *automationdom.Run) (claimed *automationdom.Run, won bool, err error)
 	UpdateRun(ctx context.Context, r *automationdom.Run) error
 	CreateRunStep(ctx context.Context, s *automationdom.RunStep) error
 	// ListRunStepsByRun is used both to decide a finished run's overall
@@ -88,6 +94,16 @@ type automationGraphReader interface {
 	ListDueDelays(ctx context.Context) ([]*automationdom.PendingDelay, error)
 	DeletePendingDelay(ctx context.Context, id uuid.UUID) error
 	CountPendingDelays(ctx context.Context, runID uuid.UUID) (int, error)
+	// CreatePendingMailWait, ListDueMailWaits, ListPendingMailWaitsByThread,
+	// DeletePendingMailWait and CountPendingMailWaits back the mail_wait_reply
+	// pause/resume flow — see walkWaitMailReply, handleMailActivity, WaitScheduler and
+	// finalizeRunIfDone. DeletePendingMailWait reports who deleted the row because a
+	// mail pause has two ways to end, from two different processes.
+	CreatePendingMailWait(ctx context.Context, w *automationdom.PendingMailWait) error
+	ListDueMailWaits(ctx context.Context) ([]*automationdom.PendingMailWait, error)
+	ListPendingMailWaitsByThread(ctx context.Context, threadID uuid.UUID) ([]*automationdom.PendingMailWait, error)
+	DeletePendingMailWait(ctx context.Context, id uuid.UUID) (bool, error)
+	CountPendingMailWaits(ctx context.Context, runID uuid.UUID) (int, error)
 	ListDueDateCandidates(ctx context.Context) ([]automationdom.DueDateCandidate, error)
 	RecordDueDateFire(ctx context.Context, automationID, nodeID, taskID uuid.UUID) error
 	ListCronCandidates(ctx context.Context) ([]automationdom.CronCandidate, error)
@@ -154,6 +170,18 @@ type automationDocautoRunner interface {
 // not configured".
 type automationDriveRunner interface {
 	RunFolder(ctx context.Context, in drivedom.FolderRunInput) (*drivedom.FolderRun, error)
+}
+
+// automationMailSender is the mail feature's run-time surface for the two mail
+// blocks: read one mailbox to check which project it belongs to, and hand a
+// letter to the queue. Everything else the block needs — who to answer, whether
+// the mailbox may send, that a repeated key is one letter — is the mail
+// service's own rule, and re-deciding it here would be a second answer.
+// Without the dependency, a mail_send node fails its run step with "mail access
+// is not configured".
+type automationMailSender interface {
+	Send(ctx context.Context, in maildom.SendInput) (*maildom.OutboxEntry, error)
+	GetMailbox(ctx context.Context, id uuid.UUID) (*maildom.Mailbox, error)
 }
 
 // automationPluginRuntime is the minimal plugin-runtime surface the engine
@@ -233,6 +261,7 @@ type AutomationConsumer struct {
 	pluginRuntime  automationPluginRuntime
 	docauto        automationDocautoRunner
 	drive          automationDriveRunner
+	mail           automationMailSender
 	memberRepo     automationMemberReader
 	agentMessenger automationAgentMessenger
 	sprintRepo     automationSprintReader
@@ -290,6 +319,13 @@ func (c *AutomationConsumer) WithDocauto(runner automationDocautoRunner) *Automa
 // fails its run step rather than panicking.
 func (c *AutomationConsumer) WithDrive(runner automationDriveRunner) *AutomationConsumer {
 	c.drive = runner
+	return c
+}
+
+// WithMail attaches the mail blocks. Without them, a mail_send node fails its
+// run step rather than panicking.
+func (c *AutomationConsumer) WithMail(sender automationMailSender) *AutomationConsumer {
+	c.mail = sender
 	return c
 }
 
@@ -387,8 +423,33 @@ func (c *AutomationConsumer) Start(ctx context.Context) {
 	go c.run()
 }
 
+// automationStreams is every stream the engine reads. All three places that join them —
+// ensureGroup, run's read and processPending's read — go through this one list, because a
+// stream left out of any of them fails silently: the group is created without it, or its
+// entries pile up unread forever, and no error is ever reported.
+var automationStreams = []string{
+	events.StreamActivities,
+	events.StreamAutomationExternalTriggers,
+	events.StreamPluginTriggerEvents,
+	events.StreamAgentConversationStatus,
+	events.StreamSprintActivities,
+	events.StreamMailActivities,
+}
+
+// automationReadArgs builds XReadGroup's Streams argument, which is every stream
+// followed by exactly one cursor per stream: ">" to read new entries only, "0" to read
+// what this consumer still owns unacked.
+func automationReadArgs(cursor string) []string {
+	out := make([]string, 0, 2*len(automationStreams))
+	out = append(out, automationStreams...)
+	for range automationStreams {
+		out = append(out, cursor)
+	}
+	return out
+}
+
 func (c *AutomationConsumer) ensureGroup(ctx context.Context) error {
-	for _, stream := range []string{events.StreamActivities, events.StreamAutomationExternalTriggers, events.StreamPluginTriggerEvents, events.StreamAgentConversationStatus, events.StreamSprintActivities} {
+	for _, stream := range automationStreams {
 		err := c.client.XGroupCreateMkStream(ctx, stream, c.groupName, c.groupStartID).Err()
 		if err != nil && err.Error() != "BUSYGROUP Consumer Group name already exists" {
 			return err
@@ -421,7 +482,7 @@ func (c *AutomationConsumer) run() {
 		msgs, err := c.client.XReadGroup(ctx, &redis.XReadGroupArgs{
 			Group:    c.groupName,
 			Consumer: c.consumerName,
-			Streams:  []string{events.StreamActivities, events.StreamAutomationExternalTriggers, events.StreamPluginTriggerEvents, events.StreamAgentConversationStatus, events.StreamSprintActivities, ">", ">", ">", ">", ">"},
+			Streams:  automationReadArgs(">"),
 			Count:    automationReadCount,
 			Block:    automationReadBlock,
 		}).Result()
@@ -453,8 +514,10 @@ func (c *AutomationConsumer) run() {
 // StreamAgentConversationStatus messages report a conversation reaching a
 // terminal status, resuming any graph walk paused waiting on it;
 // StreamSprintActivities messages report a sprint reaching a distinguished
-// event, matched against Sprint trigger nodes; everything else goes through
-// the task-activity trigger-matching path.
+// event, matched against Sprint trigger nodes; StreamMailActivities messages
+// report a letter stored in a project's mailbox, matched against Mail trigger
+// nodes and against the walks paused waiting for that reply; everything else
+// goes through the task-activity trigger-matching path.
 func (c *AutomationConsumer) dispatchMessages(msgs []redis.XStream) {
 	for _, stream := range msgs {
 		for _, msg := range stream.Messages {
@@ -467,6 +530,8 @@ func (c *AutomationConsumer) dispatchMessages(msgs []redis.XStream) {
 				c.handleAgentConversationStatus(msg)
 			case events.StreamSprintActivities:
 				c.handleSprintActivity(msg)
+			case events.StreamMailActivities:
+				c.handleMailActivity(msg)
 			default:
 				c.handle(msg)
 			}
@@ -478,7 +543,7 @@ func (c *AutomationConsumer) processPending(ctx context.Context) {
 	msgs, err := c.client.XReadGroup(ctx, &redis.XReadGroupArgs{
 		Group:    c.groupName,
 		Consumer: c.consumerName,
-		Streams:  []string{events.StreamActivities, events.StreamAutomationExternalTriggers, events.StreamPluginTriggerEvents, events.StreamAgentConversationStatus, events.StreamSprintActivities, "0", "0", "0", "0", "0"},
+		Streams:  automationReadArgs("0"),
 		Count:    automationReadCount,
 	}).Result()
 	if err != nil && err != redis.Nil {
@@ -907,6 +972,169 @@ func (c *AutomationConsumer) handleSprintActivity(msg redis.XMessage) {
 	c.ack(ctx, events.StreamSprintActivities, msg.ID)
 }
 
+// mailOrigin is what a letter-anchored walk runs against: the request the letter
+// belongs to, plus the flat fields the stream entry carried about the letter
+// itself.
+//
+// Both travel inside the entry rather than being read back, for the sprint
+// stream's reason — the record of what happened is already in hand, and a re-read
+// reports whatever state the row reached in between. vars holds the letter's own
+// placeholders ({{mail.message_id}}, {{mail.sender}}) in exactly the shape
+// WalkContext persists, so a walk that pauses on a reply and resumes still
+// templates the letter it started from.
+type mailOrigin struct {
+	thread *maildom.Thread
+	vars   map[string]string
+}
+
+// mailActivity reads one StreamMailActivities entry into a walk's context. The two
+// ids the caller already parsed come in as arguments; every remaining field is
+// optional, because a letter with an empty subject is still somebody's request and
+// an automation must run on it.
+func mailActivity(projectID, threadID uuid.UUID, msg redis.XMessage) *mailOrigin {
+	thread := &maildom.Thread{ID: threadID, ProjectID: &projectID}
+	vars := map[string]string{
+		"mail.thread_id": threadID.String(),
+	}
+	if s, _ := msg.Values["mailbox_id"].(string); s != "" {
+		if id, err := uuid.Parse(s); err == nil {
+			thread.MailboxID = id
+			vars["mail.mailbox_id"] = s
+		}
+	}
+	if s, _ := msg.Values["subject"].(string); s != "" {
+		thread.Subject = s
+		vars["mail.subject"] = s
+	}
+	if s, _ := msg.Values["triage_status"].(string); s != "" {
+		thread.TriageStatus = maildom.TriageStatus(s)
+		vars["mail.triage_status"] = s
+	}
+	if s, _ := msg.Values["task_id"].(string); s != "" {
+		if id, err := uuid.Parse(s); err == nil {
+			thread.TaskID = &id
+			vars["mail.task_id"] = s
+		}
+	}
+	for _, key := range []string{"message_id", "direction", "sender", "auto_sender", "sent_at"} {
+		if s, _ := msg.Values[key].(string); s != "" {
+			vars["mail."+key] = s
+		}
+	}
+	return &mailOrigin{thread: thread, vars: vars}
+}
+
+// handleMailActivity matches a stored letter against every enabled mail trigger
+// node of the letter's project (mailsvc's publishActivity writes one entry per
+// letter, carrying event_type as exactly a TriggerType value), applies each match's
+// optional MailboxID narrowing, and starts a letter-anchored walk per match.
+//
+// An event type no node type answers to is settled rather than retried: the stream
+// records what this product sent as well as what arrived, and today nothing
+// subscribes to the sent half. Keeping the record anyway is what lets that trigger
+// arrive without a second migration of the mail service's write path.
+func (c *AutomationConsumer) handleMailActivity(msg redis.XMessage) {
+	ctx := context.Background()
+
+	projectIDStr, _ := msg.Values["project_id"].(string)
+	threadIDStr, _ := msg.Values["thread_id"].(string)
+	projectID, err := uuid.Parse(projectIDStr)
+	if err != nil {
+		c.ack(ctx, events.StreamMailActivities, msg.ID)
+		return
+	}
+	threadID, err := uuid.Parse(threadIDStr)
+	if err != nil {
+		c.ack(ctx, events.StreamMailActivities, msg.ID)
+		return
+	}
+	mail := mailActivity(projectID, threadID, msg)
+
+	// A letter from a machine is not a request. This is the same rule that keeps an
+	// auto-reply from rolling a resolved thread back and from being answered: a
+	// vacation notice that starts a graph gets a graph's answer, which is how a
+	// mail loop between two tenants starts. It also keeps a mail_wait_reply pause from
+	// being woken by the out-of-office notice that follows our own reminder.
+	if mail.vars["mail.auto_sender"] == "true" {
+		c.ack(ctx, events.StreamMailActivities, msg.ID)
+		return
+	}
+
+	// First of all, this letter may be the answer somebody is waiting for. That happens
+	// before any trigger-node lookup, because a graph that paused on mail_wait_reply is
+	// not required to also own a mail_new_message node — an automation whose only mail
+	// block is the pause would otherwise never wake up. Only a letter that came in counts:
+	// an entry with no direction is one the arrival path wrote, so "out" is the only value
+	// that means this is our own send announcing itself.
+	if mail.vars["mail.direction"] != "out" {
+		if err := c.resumeMailWaitsForReply(ctx, projectID, threadID); err != nil {
+			c.log.Error("automation consumer: resume mail waits", "thread_id", threadID, "err", err)
+			return // not acked — retried via processPending, and a resumed wait is claimed
+			// so the retry cannot run the same walk twice
+		}
+	}
+
+	eventType, _ := msg.Values["event_type"].(string)
+	trigger := automationdom.TriggerType(eventType)
+	if !automationdom.ValidBuiltinTriggerTypes[trigger] {
+		c.ack(ctx, events.StreamMailActivities, msg.ID)
+		return
+	}
+
+	nodes, err := c.repo.ListEnabledTriggerNodesByType(ctx, projectID, trigger)
+	if err != nil {
+		c.log.Error("automation consumer: list mail trigger nodes", "type", eventType, "err", err)
+		return // not acked — retried via processPending
+	}
+	if len(nodes) == 0 {
+		c.ack(ctx, events.StreamMailActivities, msg.ID)
+		return
+	}
+
+	for _, node := range nodes {
+		var cfg automationdom.TriggerConfig
+		if len(node.Config) > 0 {
+			_ = json.Unmarshal(node.Config, &cfg)
+		}
+		if cfg.MailboxID != nil && *cfg.MailboxID != mail.thread.MailboxID {
+			continue
+		}
+		if err := c.executeRunForMail(ctx, projectID, node, mail); err != nil {
+			c.log.Error("automation consumer: mail trigger run failed", "node_id", node.ID, "err", err)
+		}
+	}
+	c.ack(ctx, events.StreamMailActivities, msg.ID)
+}
+
+// resumeMailWaitsForReply continues every graph walk that paused on this request. Several
+// automations in one project can be waiting on the same letter, and each continues its own
+// graph, so one arriving letter fans out.
+//
+// A wait belonging to a different project than the letter's is skipped rather than resumed:
+// a request in one project must not be the event that advances another project's automation,
+// which is what a node configured with someone else's thread id would otherwise allow.
+//
+// An error is returned only while the list itself could not be read, so the entry is retried
+// with every wait still unclaimed. A resume that fails after its claim puts its row back
+// (see resumeMailWait) and is reported in the log rather than retried here — the arriving
+// letter has already been acted on, and the scheduler's deadline scan picks the row up again.
+func (c *AutomationConsumer) resumeMailWaitsForReply(ctx context.Context, projectID, threadID uuid.UUID) error {
+	waits, err := c.repo.ListPendingMailWaitsByThread(ctx, threadID)
+	if err != nil {
+		return fmt.Errorf("list pending mail waits: %w", err)
+	}
+	for _, wait := range waits {
+		if wait.ProjectID != projectID {
+			continue
+		}
+		if err := c.resumeMailWait(ctx, wait, automationdom.MailWaitHandleReplied); err != nil {
+			c.log.Error("automation consumer: resume mail wait on a reply",
+				"run_id", wait.RunID, "node_id", wait.NodeID, "err", err)
+		}
+	}
+	return nil
+}
+
 // processEvent fetches the authoritative task once, then matches it against
 // every candidate trigger type plus (if checkPredecessors) any
 // predecessor_done trigger watching it. Errors applying an individual
@@ -1106,7 +1334,7 @@ func (c *AutomationConsumer) executeExternalRun(ctx context.Context, projectID u
 		}
 		return nil
 	}
-	return c.runGraphWalk(ctx, projectID, automation, triggerNode, task, nil, eventVars, runID)
+	return c.runGraphWalk(ctx, projectID, automation, triggerNode, task, nil, nil, eventVars, runID)
 }
 
 // closeUnusedRun settles a run row the entry point created but the walk never
@@ -1130,20 +1358,68 @@ func (c *AutomationConsumer) executeRunForSprint(ctx context.Context, projectID 
 	if automation.Status != automationdom.StatusActive {
 		return nil
 	}
-	return c.runGraphWalk(ctx, projectID, automation, triggerNode, nil, sprint, nil, nil)
+	return c.runGraphWalk(ctx, projectID, automation, triggerNode, nil, sprint, nil, nil, nil)
 }
 
-// runGraphWalk is executeRun/executeRunForSprint's shared core: creates an
-// automation_runs row and walks the graph from triggerNode, mutating task
-// (or sprint) in place as actions apply. Exactly one of task/sprint is
-// non-nil for any built-in trigger today, though nothing here assumes that
-// — a walk with both nil is simply one where every task/sprint-requiring
-// node fails its own step (see walk's defense-in-depth guard).
+// executeRunForMail is executeRun's letter-triggered counterpart, starting the walk
+// with a request in context instead of a Task — see handleMailActivity, its only
+// caller.
+//
+// The run is claimed rather than created, keyed on the letter: the stream is read
+// at-least-once (a walk cut short before its ack is replayed from the pending
+// list), and for a task trigger a duplicate walk costs one extra no-op run while
+// for a mail graph it costs a letter a customer receives twice. The
+// (trigger_node_id, external_key) constraint is what makes the redelivery answer
+// "already running" instead of mailing again — the same primitive the external
+// activation entry point uses for a retried webhook.
+func (c *AutomationConsumer) executeRunForMail(ctx context.Context, projectID uuid.UUID, triggerNode *automationdom.Node, mail *mailOrigin) error {
+	automation, err := c.repo.FindAutomationByNodeID(ctx, triggerNode.ID)
+	if err != nil {
+		return fmt.Errorf("find automation: %w", err)
+	}
+	if automation.Status != automationdom.StatusActive {
+		return nil
+	}
+
+	messageID := mail.vars["mail.message_id"]
+	if messageID == "" {
+		// An entry written before the letter's id was in it, or by a publisher with
+		// nothing to key on. Running it beats dropping it: the request is real, and
+		// the worst a redelivery can do is one extra walk.
+		return c.runGraphWalk(ctx, projectID, automation, triggerNode, nil, nil, mail, nil, nil)
+	}
+	key := "mail:" + messageID
+	now := time.Now()
+	expires := now.Add(time.Duration(automationdom.DefaultIdempotencyWindowHours) * time.Hour)
+	claimed, won, err := c.repo.ClaimRun(ctx, &automationdom.Run{
+		ID:                   uuid.New(),
+		AutomationID:         automation.ID,
+		TriggerNodeID:        triggerNode.ID,
+		Status:               automationdom.RunStatusRunning,
+		StartedAt:            now,
+		ExternalKey:          &key,
+		ExternalKeyExpiresAt: &expires,
+	})
+	if err != nil {
+		return fmt.Errorf("claim mail run: %w", err)
+	}
+	if !won {
+		return nil
+	}
+	return c.runGraphWalk(ctx, projectID, automation, triggerNode, nil, nil, mail, nil, &claimed.ID)
+}
+
+// runGraphWalk is executeRun/executeRunForSprint/executeRunForMail's shared core:
+// creates an automation_runs row and walks the graph from triggerNode, mutating
+// task (or sprint) in place as actions apply. At most one of task/sprint/mail is
+// non-nil for any built-in trigger today, though nothing here assumes that — a walk
+// with all three nil is simply one where every context-requiring node fails its own
+// step (see walk's defense-in-depth guard).
 //
 // presetRunID replaces that row with one somebody else already created, which is
 // what an external activation does so it can answer with an id before the walk
 // has even been picked up.
-func (c *AutomationConsumer) runGraphWalk(ctx context.Context, projectID uuid.UUID, automation *automationdom.Automation, triggerNode *automationdom.Node, task *taskdom.Task, sprint *sprintdom.Sprint, eventVars map[string]string, presetRunID *uuid.UUID) error {
+func (c *AutomationConsumer) runGraphWalk(ctx context.Context, projectID uuid.UUID, automation *automationdom.Automation, triggerNode *automationdom.Node, task *taskdom.Task, sprint *sprintdom.Sprint, mail *mailOrigin, eventVars map[string]string, presetRunID *uuid.UUID) error {
 	graph, err := c.repo.LoadGraph(ctx, automation.ID)
 	if err != nil {
 		return fmt.Errorf("load graph: %w", err)
@@ -1177,6 +1453,7 @@ func (c *AutomationConsumer) runGraphWalk(ctx context.Context, projectID uuid.UU
 		automationName: automation.Name,
 		task:           task,
 		sprint:         sprint,
+		mail:           mail,
 		eventVars:      eventVars,
 		nodesByID:      nodesByID,
 		outgoing:       outgoing,
@@ -1216,10 +1493,11 @@ func indexGraph(graph *automationdom.Graph) (map[uuid.UUID]*automationdom.Node, 
 // finalizeRunIfDone closes out runID — status Failed if any of its run steps
 // recorded so far failed, Completed otherwise — but only once nothing is
 // still paused waiting on it: neither a trigger_ai_agent conversation
-// (CountPendingAgentWaits) nor a wait node's clock (CountPendingDelays).
+// (CountPendingAgentWaits), nor a wait node's clock (CountPendingDelays), nor a
+// customer's answer (CountPendingMailWaits).
 // Called at the end of executeRun's initial synchronous walk and at the end
-// of every resumeWalk/resumeAfterDelay continuation, since any of them can
-// be the one that finally drains the last outstanding pause.
+// of every resumeWalk/resumeAfterDelay/resumeMailWait continuation, since any of
+// them can be the one that finally drains the last outstanding pause.
 func (c *AutomationConsumer) finalizeRunIfDone(ctx context.Context, runID uuid.UUID) error {
 	pendingWaits, err := c.repo.CountPendingAgentWaits(ctx, runID)
 	if err != nil {
@@ -1229,7 +1507,11 @@ func (c *AutomationConsumer) finalizeRunIfDone(ctx context.Context, runID uuid.U
 	if err != nil {
 		return fmt.Errorf("count pending delays: %w", err)
 	}
-	if pendingWaits+pendingDelays > 0 {
+	pendingMailWaits, err := c.repo.CountPendingMailWaits(ctx, runID)
+	if err != nil {
+		return fmt.Errorf("count pending mail waits: %w", err)
+	}
+	if pendingWaits+pendingDelays+pendingMailWaits > 0 {
 		return nil
 	}
 
@@ -1380,7 +1662,7 @@ func (c *AutomationConsumer) resumeWalk(ctx context.Context, wait *automationdom
 		}
 	}
 
-	if err := c.resumeWalkFrom(ctx, automation, wait.RunID, wait.ProjectID, wait.NodeID, wait.Context); err != nil {
+	if err := c.resumeWalkFrom(ctx, automation, wait.RunID, wait.ProjectID, wait.NodeID, wait.Context, nil); err != nil {
 		c.log.Error("automation consumer: resume walk from", "run_id", wait.RunID, "node_id", wait.NodeID, "err", err)
 		if stepErr := c.repo.CreateRunStep(ctx, &automationdom.RunStep{
 			ID:         uuid.New(),
@@ -1412,21 +1694,75 @@ func (c *AutomationConsumer) resumeAfterDelay(ctx context.Context, delay *automa
 	if automation.Status != automationdom.StatusActive {
 		return nil
 	}
-	return c.resumeWalkFrom(ctx, automation, delay.RunID, delay.ProjectID, delay.NodeID, delay.Context)
+	return c.resumeWalkFrom(ctx, automation, delay.RunID, delay.ProjectID, delay.NodeID, delay.Context, nil)
+}
+
+// resumeMailWait ends one mail_wait_reply pause and continues its walk down handle
+// (MailWaitHandleReplied or MailWaitHandleTimeout). Unlike the two other pauses, this one has
+// two independent endings that can fire at the same instant from different processes — the
+// consumer reading an arriving letter and the wait scheduler reading a passed deadline — so
+// the pause is claimed before anything else happens, and only the caller that claimed it walks
+// on. A second claim of the same wait is a no-op rather than an error, which is what lets
+// handleMailActivity ack a re-delivered entry it has already acted on.
+//
+// A resume that fails puts the row back. The walk is still exactly where it paused, so a
+// dropped pause would leave the run open with nothing left to wake it — the one failure mode
+// the wait node's delete-after-success ordering exists to avoid, which a claim-first design
+// has to buy back explicitly. The restored row keeps its original ResumeAt, already in the
+// past, so the very next tick retries it.
+func (c *AutomationConsumer) resumeMailWait(ctx context.Context, wait *automationdom.PendingMailWait, handle string) error {
+	won, err := c.repo.DeletePendingMailWait(ctx, wait.ID)
+	if err != nil {
+		return fmt.Errorf("claim mail wait: %w", err)
+	}
+	if !won {
+		return nil
+	}
+	if err := c.resumeMailWalk(ctx, wait, handle); err != nil {
+		if restoreErr := c.repo.CreatePendingMailWait(ctx, wait); restoreErr != nil {
+			c.log.Error("automation consumer: restore mail wait after a failed resume",
+				"run_id", wait.RunID, "node_id", wait.NodeID, "err", restoreErr)
+		}
+		return err
+	}
+	// Must run after the claim above, not before — finalizeRunIfDone counts this same
+	// table, so it would still see this now-resolved pause as outstanding.
+	return c.finalizeRunIfDone(ctx, wait.RunID)
+}
+
+// resumeMailWalk continues a claimed mail pause's graph. An automation that went inactive
+// while its run sat waiting is dropped rather than resumed — the same rule resumeAfterDelay
+// applies, since a run of an archived automation has no owner left to observe it finish.
+func (c *AutomationConsumer) resumeMailWalk(ctx context.Context, wait *automationdom.PendingMailWait, handle string) error {
+	automation, err := c.repo.FindAutomationByID(ctx, wait.AutomationID)
+	if err != nil {
+		return fmt.Errorf("find automation: %w", err)
+	}
+	if automation.Status != automationdom.StatusActive {
+		return nil
+	}
+	return c.resumeWalkFrom(ctx, automation, wait.RunID, wait.ProjectID, wait.NodeID, wait.Context, &handle)
 }
 
 // resumeWalkFrom is the shared "reload everything fresh and pick up where a
-// paused node left off" core of both resumeWalk (once a trigger_ai_agent
-// conversation finishes) and resumeAfterDelay (once a wait node's resume_at
-// passes): reload the graph, task, and sprint fresh (an automation can be
+// paused node left off" core of every resume: resumeWalk (once a
+// trigger_ai_agent conversation finishes), resumeAfterDelay (once a wait node's
+// resume_at passes) and resumeMailWalk (once a request was answered or went
+// stale). It reloads the graph, task, and sprint fresh (an automation can be
 // edited, and a task/sprint can be mutated elsewhere, while a run sits
-// paused), seed visited from this run's own recorded steps, and walk
-// nodeID's outgoing edges. walkCtx is the PendingAgentWait/PendingDelay's
+// paused), seeds visited from this run's own recorded steps, and walks nodeID's
+// outgoing edges. walkCtx is the PendingAgentWait/PendingDelay/PendingMailWait's
 // persisted snapshot of the walk's identifiers at the point it paused (see
 // walker.walkContext) — SprintID is only set for a walk that was
-// Sprint-triggered (walker.sprint set directly rather than resolved via a
-// task).
-func (c *AutomationConsumer) resumeWalkFrom(ctx context.Context, automation *automationdom.Automation, runID, projectID, nodeID uuid.UUID, walkCtx automationdom.WalkContext) error {
+// Sprint-triggered (walker.sprint set directly rather than resolved via a task).
+//
+// matchedHandle is nil for a pause with a single outcome, which walks every
+// outgoing edge. A mail_wait_reply pause has two, so it passes the one it took:
+// an edge labeled with the other handle belongs to a branch this run did not go
+// down. An edge with no label at all is followed either way — a graph that drew
+// a pause without naming the outcome meant "continue when the request moves", and
+// both endings are the request moving.
+func (c *AutomationConsumer) resumeWalkFrom(ctx context.Context, automation *automationdom.Automation, runID, projectID, nodeID uuid.UUID, walkCtx automationdom.WalkContext, matchedHandle *string) error {
 	graph, err := c.repo.LoadGraph(ctx, automation.ID)
 	if err != nil {
 		return fmt.Errorf("load graph: %w", err)
@@ -1466,12 +1802,27 @@ func (c *AutomationConsumer) resumeWalkFrom(ctx context.Context, automation *aut
 		visited[s.NodeID] = true
 	}
 
+	// A walk that started from a letter and paused before it reached a mail_send still
+	// has to be able to say {{mail.thread_id}} when it wakes, so the request is rebuilt
+	// from the paused context. It is rebuilt from the stored vars rather than re-read:
+	// a mail pause is keyed on the thread id it already holds, and a thread that has
+	// since been deleted must resume the branch it was waiting on rather than fail a
+	// step nobody asked about.
+	var mail *mailOrigin
+	if walkCtx.MailThreadID != nil {
+		mail = &mailOrigin{thread: &maildom.Thread{ID: *walkCtx.MailThreadID}, vars: walkCtx.MailVars}
+		if id, err := uuid.Parse(mail.vars["mail.mailbox_id"]); err == nil {
+			mail.thread.MailboxID = id
+		}
+	}
+
 	w := &walker{
 		consumer:       c,
 		projectID:      projectID,
 		automationName: automation.Name,
 		task:           task,
 		sprint:         sprint,
+		mail:           mail,
 		eventVars:      walkCtx.EventVars,
 		blockVars:      walkCtx.BlockVars,
 		nodesByID:      nodesByID,
@@ -1480,6 +1831,9 @@ func (c *AutomationConsumer) resumeWalkFrom(ctx context.Context, automation *aut
 		visited:        visited,
 	}
 	for _, e := range outgoing[nodeID] {
+		if matchedHandle != nil && e.SourceHandle != nil && *e.SourceHandle != "" && *e.SourceHandle != *matchedHandle {
+			continue
+		}
 		w.walk(ctx, e.TargetNodeID)
 	}
 
@@ -1497,6 +1851,11 @@ type walker struct {
 	// resolveSprint is what lets a sprint action/condition reachable from a
 	// Task-triggered walk still find a sprint to work with, via task.SprintID.
 	sprint *sprintdom.Sprint
+	// mail is set instead of task for a letter-triggered walk (see
+	// executeRunForMail) — nil for every ordinary walk. It carries the request the
+	// graph answers and the {{mail.*}} placeholders of the letter that started it,
+	// which is the whole of the walk's world until the graph makes a task.
+	mail *mailOrigin
 	// eventVars are the {{event.*}} placeholders of the triggering event (a
 	// plugin or Git event's payload fields); nil for every other trigger.
 	eventVars map[string]string
@@ -1522,6 +1881,10 @@ func (w *walker) walkContext() automationdom.WalkContext {
 	}
 	if w.sprint != nil {
 		walkCtx.SprintID = &w.sprint.ID
+	}
+	if w.mail != nil {
+		walkCtx.MailThreadID = &w.mail.thread.ID
+		walkCtx.MailVars = w.mail.vars
 	}
 	return walkCtx
 }
@@ -1566,9 +1929,14 @@ func (w *walker) walk(ctx context.Context, nodeID uuid.UUID) {
 	case automationdom.KindCondition:
 		w.walkCondition(ctx, node)
 	case automationdom.KindAction:
-		if node.Type == string(automationdom.ActionWait) {
+		switch node.Type {
+		case string(automationdom.ActionWait):
 			w.walkWait(ctx, node)
-		} else {
+		case string(automationdom.ActionWaitMailReply):
+			w.walkWaitMailReply(ctx, node)
+		case string(automationdom.ActionSendMail):
+			w.walkSendMail(ctx, node)
+		default:
 			w.walkAction(ctx, node)
 		}
 	default:
@@ -1910,6 +2278,20 @@ func (w *walker) templateVars(ctx context.Context) map[string]string {
 				continue
 			}
 			vars["task.custom_field."+key] = templateScalar(value)
+		}
+	}
+	if w.mail != nil {
+		// The request the walk answers, read from the entry's own snapshot: its
+		// triage and its task move while a graph runs, and a node later in the walk
+		// templating {{mail.triage_status}} after a mail_send is asking about now.
+		if w.mail.thread.MailboxID != uuid.Nil {
+			vars["mail.mailbox_id"] = w.mail.thread.MailboxID.String()
+		}
+		if w.mail.thread.TaskID != nil {
+			vars["mail.task_id"] = w.mail.thread.TaskID.String()
+		}
+		for k, v := range w.mail.vars {
+			vars[k] = v
 		}
 	}
 	if sprint, err := w.resolveSprint(ctx); err == nil && sprint != nil {
@@ -2276,6 +2658,242 @@ func (w *walker) walkWait(ctx context.Context, node *automationdom.Node) {
 		CreatedAt:    time.Now(),
 	}); err != nil {
 		w.consumer.log.Error("automation consumer: create pending delay", "node_id", node.ID, "err", err)
+	}
+}
+
+// defaultMailThreadTemplate is a mail node's implicit target: the request this walk is already
+// answering. A graph started by a letter is nearly always waiting on that letter's author, so
+// leaving the node's thread field empty is the normal configuration rather than an incomplete
+// one.
+const defaultMailThreadTemplate = "{{mail.thread_id}}"
+
+// resolveMailThread answers which request a mail node works on — the node's own ThreadID
+// template when it carries one, otherwise the walk's request. It returns false when neither
+// resolves to an id, which is a node pointing at nothing rather than a node waiting: a pause
+// on an unresolvable thread would never be found by an arriving letter and would only ever end
+// on its deadline.
+func (w *walker) resolveMailThread(ctx context.Context, mail *automationdom.MailAction) (uuid.UUID, bool) {
+	raw := defaultMailThreadTemplate
+	if mail != nil && mail.ThreadID != nil && strings.TrimSpace(*mail.ThreadID) != "" {
+		raw = strings.TrimSpace(*mail.ThreadID)
+	}
+	value := strings.TrimSpace(vartemplate.Render(raw, w.templateVars(ctx)))
+	id, err := uuid.Parse(value)
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// walkWaitMailReply handles a mail_wait_reply node. Like walkWait there is nothing to apply
+// now — it records its own run step, schedules a PendingMailWait on the request with a
+// deadline WaitMinutes from now, and returns without walking outgoing edges. What it waits on
+// is somebody else's action rather than a clock, so two things can end it: handleMailActivity
+// takes the node's "replied" handle when a letter arrives from outside, WaitScheduler takes
+// "timeout" once resume_at passes. Whichever wins claims the row first (see resumeMailWait),
+// so an answer that arrives a minute before the deadline cannot also be answered late.
+func (w *walker) walkWaitMailReply(ctx context.Context, node *automationdom.Node) {
+	var cfg automationdom.ActionConfig
+	if err := json.Unmarshal(node.Config, &cfg); err != nil {
+		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, fmt.Sprintf("mail_wait_reply: decode config: %v", err))
+		return
+	}
+	if cfg.Mail == nil || cfg.Mail.WaitMinutes == nil || *cfg.Mail.WaitMinutes <= 0 {
+		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, "mail_wait_reply: missing or non-positive wait_minutes")
+		return
+	}
+	threadID, ok := w.resolveMailThread(ctx, cfg.Mail)
+	if !ok {
+		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, "mail_wait_reply: no request to wait for — the walk has none and the node's thread is not a request id")
+		return
+	}
+
+	resumeAt := time.Now().Add(time.Duration(*cfg.Mail.WaitMinutes) * time.Minute)
+	output, _ := json.Marshal(map[string]any{"thread_id": threadID.String(), "resume_at": resumeAt})
+	w.recordStep(ctx, node.ID, automationdom.RunStepCompleted, nil, output, "")
+
+	if err := w.consumer.repo.CreatePendingMailWait(ctx, &automationdom.PendingMailWait{
+		ID:           uuid.New(),
+		RunID:        w.runID,
+		NodeID:       node.ID,
+		AutomationID: node.AutomationID,
+		ProjectID:    w.projectID,
+		ThreadID:     threadID,
+		Context:      w.walkContext(),
+		ResumeAt:     resumeAt,
+		CreatedAt:    time.Now(),
+	}); err != nil {
+		// The step already recorded as completed, and it did pause — what failed is the
+		// durability of the pause. Failing the step instead would tell the reader the
+		// automation ignored the request when it in fact stopped waiting for it.
+		w.consumer.log.Error("automation consumer: create pending mail wait", "node_id", node.ID, "thread_id", threadID, "err", err)
+	}
+}
+
+// defaultMailSendKey is a mail_send node's implicit idempotency key: this run, this
+// node. A run visits a node once per walk, and the stream's at-least-once delivery is
+// held down by executeRunForMail's claim, so the pair is the widest identity that is
+// still true — a replayed letter cannot mail the customer twice, while two separate
+// runs answering two separate letters are meant to send two letters.
+func defaultMailSendKey(runID, nodeID uuid.UUID) string {
+	return "run:" + runID.String() + ":" + nodeID.String()
+}
+
+// renderMailList turns the node's recipient templates into addresses. An entry whose
+// placeholder did not resolve is dropped rather than mailed: {{task.reporter_email}}
+// left verbatim is not an address, and handing it to the provider would bounce a
+// letter whose real recipients were already addressed correctly.
+func (w *walker) renderMailList(ctx context.Context, templates []string) []string {
+	if len(templates) == 0 {
+		return nil
+	}
+	vars := w.templateVars(ctx)
+	out := make([]string, 0, len(templates))
+	for _, tmpl := range templates {
+		value := strings.TrimSpace(vartemplate.Render(tmpl, vars))
+		if value == "" || strings.Contains(value, "{{") {
+			continue
+		}
+		out = append(out, value)
+	}
+	return out
+}
+
+// resolveMailbox picks the mailbox a mail node writes through: the node's own, or the
+// mailbox of the request this walk is answering. There is no third answer — a project
+// may hold several mailboxes and picking one by listing them would be the automation
+// deciding which address a customer is written from.
+func (w *walker) resolveMailbox(cfg *automationdom.MailAction) (uuid.UUID, bool) {
+	if cfg != nil && cfg.MailboxID != nil && *cfg.MailboxID != uuid.Nil {
+		return *cfg.MailboxID, true
+	}
+	if w.mail != nil && w.mail.thread != nil && w.mail.thread.MailboxID != uuid.Nil {
+		return w.mail.thread.MailboxID, true
+	}
+	return uuid.Nil, false
+}
+
+// mailReplySubject is the subject a reply carries when the node left it empty: the
+// request's own, folded into the form the mail service groups letters by, so the
+// answer lands in the same conversation in the customer's client as well as in ours.
+func mailReplySubject(original string) string {
+	original = strings.TrimSpace(original)
+	if original == "" {
+		return ""
+	}
+	if strings.HasPrefix(strings.ToLower(original), "re:") {
+		return original
+	}
+	return "Re: " + original
+}
+
+// walkSendMail handles a mail_send node: it renders the letter out of the walk's own
+// variables, checks the mailbox belongs to this project, and hands it to the mail
+// service, which owns whether it may go at all. A send whose request is not named is
+// still possible — the node can address the letter itself and the service opens a
+// fresh request for it.
+func (w *walker) walkSendMail(ctx context.Context, node *automationdom.Node) {
+	fail := func(reason string) {
+		w.recordStep(ctx, node.ID, automationdom.RunStepFailed, nil, nil, reason)
+	}
+	var cfg automationdom.ActionConfig
+	if err := json.Unmarshal(node.Config, &cfg); err != nil {
+		fail(fmt.Sprintf("mail_send: decode config: %v", err))
+		return
+	}
+	if w.consumer.mail == nil {
+		fail("mail_send: mail access is not configured")
+		return
+	}
+	mail := cfg.Mail
+	if mail == nil {
+		fail("mail_send: the node carries no letter")
+		return
+	}
+
+	vars := w.templateVars(ctx)
+	to := w.renderMailList(ctx, mail.To)
+	cc := w.renderMailList(ctx, mail.Cc)
+	threadID, hasThread := w.resolveMailThread(ctx, mail)
+	if len(to) == 0 && !hasThread {
+		// Named here rather than left to the service's ErrRecipientRequired because the
+		// run's reader has to learn which of the node's two empty fields is the reason.
+		fail("mail_send: no recipients and no request to answer — either address the letter or let the walk carry one")
+		return
+	}
+	subject := strings.TrimSpace(vartemplate.Render(mail.Subject, vars))
+	if subject == "" && hasThread {
+		subject = mailReplySubject(vars["mail.subject"])
+	}
+	text := vartemplate.Render(mail.Text, vars)
+	html := vartemplate.Render(mail.HTML, vars)
+	if strings.TrimSpace(text) == "" && strings.TrimSpace(html) == "" {
+		fail("mail_send: the letter has no body")
+		return
+	}
+	mailboxID, ok := w.resolveMailbox(mail)
+	if !ok {
+		fail("mail_send: no mailbox to write from — the node names none and the walk did not come from a letter")
+		return
+	}
+	mailbox, err := w.consumer.mail.GetMailbox(ctx, mailboxID)
+	if err != nil {
+		fail(fmt.Sprintf("mail_send: %v", err))
+		return
+	}
+	// The project boundary, checked before a byte is queued. A node could be edited to
+	// name another project's mailbox — or a mailbox detached from any project — and the
+	// automation would answer this customer's letter from an address its own team owns
+	// but this project was never given. Failing the step is the whole remedy: the
+	// letter does not go out, and the run history says why.
+	if mailbox.ProjectID == nil || *mailbox.ProjectID != w.projectID {
+		fail(fmt.Sprintf("mail_send: %s does not belong to this project", mailbox.Email))
+		return
+	}
+
+	key := strings.TrimSpace(vartemplate.Render(mail.IdempotencyKey, vars))
+	if key == "" {
+		key = defaultMailSendKey(w.runID, node.ID)
+	}
+	in := maildom.SendInput{
+		MailboxID:      mailboxID,
+		AccountID:      nil,
+		IdempotencyKey: key,
+		To:             to,
+		Cc:             cc,
+		Subject:        subject,
+		Text:           text,
+		HTML:           html,
+	}
+	if hasThread {
+		pinned := threadID
+		in.ThreadID = &pinned
+	}
+	entry, err := w.consumer.mail.Send(ctx, in)
+	if err != nil {
+		// The service's own wording is the useful one — a mailbox that may not send,
+		// a request in another mailbox, a recipient that is not an address are all its
+		// rules, and restating them here would drift from them.
+		fail(fmt.Sprintf("mail_send: %v", err))
+		return
+	}
+	output, _ := json.Marshal(map[string]any{
+		"applied":    true,
+		"outbox_id":  entry.ID,
+		"mailbox_id": mailboxID,
+		"thread_id":  entry.ThreadID,
+		"status":     string(entry.Status),
+		"recipients": entry.ToAddrs,
+		"dedup":      entry.IdempotencyKey,
+	})
+	input, _ := json.Marshal(map[string]any{"to": to, "cc": cc, "subject": subject})
+	w.recordStep(ctx, node.ID, automationdom.RunStepCompleted, input, output, "")
+
+	// Unlike the pause, the send is finished the moment the queue row exists: whatever the
+	// provider does with it later is the outbox worker's business and is visible on the
+	// thread, so the graph walks on rather than holding the run open for a delivery.
+	for _, e := range w.outgoing[node.ID] {
+		w.walk(ctx, e.TargetNodeID)
 	}
 }
 

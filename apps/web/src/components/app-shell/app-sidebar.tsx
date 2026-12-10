@@ -30,6 +30,7 @@ import {
 	Home,
 	KanbanSquare,
 	Lock,
+	Mail,
 	MessageSquare,
 	Monitor,
 	Moon,
@@ -113,6 +114,7 @@ import {
 	updateFolder,
 } from "@/lib/doc-api";
 import { sprintsInfiniteQueryOptions, updateTask } from "@/lib/interaction-api";
+import { mailUntriagedCountQueryOptions } from "@/lib/mail-api";
 import { meetingCapabilitiesQueryOptions } from "@/lib/meeting-api";
 import { notifyError } from "@/lib/notify";
 import { SIDEBAR_PANE, usePaneWidth } from "@/lib/pane-width";
@@ -1379,6 +1381,11 @@ const PROJECT_NAV_ITEMS = [
 		labelKey: "nav.conversations",
 	},
 	{ segment: "automation", icon: Workflow, labelKey: "nav.automation" },
+	{
+		segment: "mail",
+		icon: Mail,
+		labelKey: "nav.mail",
+	},
 	{ segment: "meetings", icon: Video, labelKey: "nav.meetings" },
 	{ segment: "team", icon: Users, labelKey: "nav.team" },
 	{ segment: "activity", icon: Activity, labelKey: "nav.activity" },
@@ -1393,6 +1400,9 @@ const PERMISSION_GATED_SEGMENTS: Partial<Record<string, readonly string[]>> = {
 	environments: ["environments:read"],
 	conversations: ["conversations:read"],
 	automation: ["workflows:read"],
+	// The service desk is its own surface: reading a project's mail is mail:read,
+	// which no other segment implies.
+	mail: ["mail:read"],
 	meetings: ["projects:read"],
 	team: ["project.members:read"],
 	activity: ["project.activities:read"],
@@ -1446,6 +1456,7 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 	const { getRegistrations } = usePluginRegistry();
 	const canOpen = (action: string) =>
 		hasPermission(action) || hasProjectPermission(action);
+	const canReadMail = canOpen("mail:read");
 	// A plugin's own settings tab counts as something to open in Settings.
 	const hasVisiblePluginSettingsTab = getRegistrations(
 		"project.settings.tab",
@@ -1486,6 +1497,15 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 	const { state: sidebarState, isMobile } = useSidebar();
 	const isRail = sidebarState === "collapsed" && !isMobile;
 	const isCollapsed = collapsed && !isRail;
+
+	// How many requests are still waiting to be triaged. It rides on the thread
+	// list's own cache prefix, so a letter arriving by realtime moves this number
+	// without a poll — and it is one capped page rather than a count endpoint. A
+	// hidden section does not ask: there is nothing there to show the answer in.
+	const untriaged = useQuery(
+		mailUntriagedCountQueryOptions(projectId, canReadMail && !isCollapsed),
+	);
+	const untriagedCount = untriaged.data?.items.length ?? 0;
 
 	return (
 		<SidebarGroup>
@@ -1543,6 +1563,11 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 									>
 										<Icon className="size-4" />
 										<span>{label}</span>
+										{segment === "mail" && untriagedCount > 0 ? (
+											<Badge className="ml-auto text-xs" variant="secondary">
+												{untriagedCount}
+											</Badge>
+										) : null}
 									</SidebarMenuButton>
 								</SidebarMenuItem>
 							);

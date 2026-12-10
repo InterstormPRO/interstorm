@@ -758,7 +758,8 @@
 			"meetings": "Proveedores de reuniones",
 			"image": "Generación de imágenes",
 			"blocks": "Bloques de automatización",
-			"cost": "Costes"
+			"cost": "Costes",
+			"mail": "Proveedores de correo"
 		},
 		"security": {
 			"roles": {
@@ -1210,6 +1211,55 @@
 			"errors": {
 				"loadFailed": "No se pudo cargar la política de adjuntos.",
 				"saveFailed": "No se pudo guardar la política de adjuntos."
+			}
+		},
+		"mail": {
+			"title": "Aplicaciones de inicio de correo",
+			"description": "A dónde se envía el navegador cuando un buzón se conecta con el proveedor y no con una contraseña de aplicación. Un id de cliente por proveedor, para todo el espacio.",
+			"loadFailed": "No se pudieron cargar las aplicaciones.",
+			"add": "Registrar",
+			"edit": "Editar",
+			"remove": "Eliminar el registro",
+			"configured": "Registrada",
+			"notConfigured": "Sin registrar",
+			"notConfiguredHint": "Nadie puede iniciar sesión con este proveedor todavía; las contraseñas de aplicación siguen funcionando.",
+			"secretMissing": "Sin contraseña guardada",
+			"lastUpdated": "Actualizada {{at}}",
+			"deleteFailed": "No se pudo eliminar el registro.",
+			"delete": {
+				"title": "¿Eliminar el registro?",
+				"description": "Los buzones ya conectados con {{provider}} conservan su acceso hasta que expire; no se podrá conectar ninguno nuevo.",
+				"confirm": "Eliminar"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 para empresas",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "Aplicación de {{provider}}",
+				"editTitle": "Editar {{provider}}",
+				"description": "Los valores vienen del registro de aplicación del proveedor. La contraseña se guarda en el servidor y nunca se muestra.",
+				"clientId": "Id. de cliente",
+				"clientIdHint": "El id de aplicación (cliente) que el proveedor muestra en la página de resumen.",
+				"clientSecret": "Contraseña de cliente",
+				"clientSecretHint": "Se muestra una vez al crearla. Se cifra en reposo y no se puede volver a leer.",
+				"clientSecretEditHint": "Déjala vacía para conservar la guardada; escribe una nueva solo si el proveedor la rotó.",
+				"clientSecretKept": "Conserva la guardada",
+				"redirectUrl": "URI de redirección",
+				"redirectUrlHint": "Añade esta dirección exacta al registro del proveedor o este se negará a devolver un código.",
+				"scopes": "Ámbitos",
+				"scopesHint": "Separados por espacios o comas, con los nombres del proveedor; vacío usa sus valores por defecto.",
+				"authorizeUrl": "URL de autorización",
+				"tokenUrl": "URL de token",
+				"endpointsHint": "Ya se conocen para estos proveedores; cámbialos solo para un inquilino detrás de su propia pasarela.",
+				"save": "Guardar",
+				"saving": "Guardando…",
+				"cancel": "Cancelar",
+				"errors": {
+					"invalid": "El id de cliente y las URL deben tener un formato válido.",
+					"generic": "No se pudo guardar el registro."
+				}
 			}
 		}
 	},

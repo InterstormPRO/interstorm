@@ -47,6 +47,7 @@ import {
 	deactivateAutomation,
 	JEV_CONDITION_NODE_TYPE,
 	type JevConditionConfig,
+	MAIL_WAIT_NODE_TYPE,
 	type PluginNodeConfigSchema,
 	pluginNodeTypesQueryOptions,
 	removeAutomationEdge,
@@ -235,7 +236,15 @@ function AutomationBuilderPage() {
 	function nodeRequiresTask(node: AutomationNode): boolean {
 		if (node.kind === "condition") return true;
 		if (node.kind === "action") {
-			return node.type !== "call_api" && node.type !== "trigger_ai_agent";
+			// mail_send and mail_wait_reply resolve their request from the letter the
+			// walk already carries, so — like the two below — they run without a task.
+			// Mirrors automationdom.NodeRequiresTask.
+			return (
+				node.type !== "call_api" &&
+				node.type !== "trigger_ai_agent" &&
+				node.type !== "mail_send" &&
+				node.type !== MAIL_WAIT_NODE_TYPE
+			);
 		}
 		return false;
 	}

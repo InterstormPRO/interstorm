@@ -67,6 +67,26 @@ const (
 	ActionConnectionsRead  Action = "connections:read"
 	ActionConnectionsWrite Action = "connections:write"
 
+	// Mail: the team mailboxes a project reads and answers. Three actions because the
+	// three things a mailbox lets you do are separate risks. Read opens the letters,
+	// which are other people's correspondence arriving at an address the project does
+	// not own; write answers from it, which sends a sentence to a client under the
+	// company's name; connect hands the installation someone's credential and points it
+	// at a server, which is why it is not part of write.
+	//
+	// Nothing here reaches a provider's OAuth application: that registration is a row
+	// in mail_oauth_applications, edited on the settings screen under settings:write,
+	// and never an environment variable. A project administrator who can connect a
+	// mailbox therefore uses the application their instance configured, and cannot
+	// redirect its consent flow anywhere.
+	//
+	// None of the three has a platform root: mail is project-scoped like connections and
+	// environments, so a workspace role's named permissions never reach a project's
+	// mailbox, and iam.PlatformRootFor answers "" for them on purpose.
+	ActionMailRead    Action = "mail:read"
+	ActionMailWrite   Action = "mail:write"
+	ActionMailConnect Action = "mail:connect"
+
 	// Environments: Connect (an interactive shell / SSH key) is a separate
 	// capability from configuring the environment (Write).
 	ActionEnvironmentsRead    Action = "environments:read"
@@ -148,6 +168,7 @@ func BuiltinActions() []Action {
 		ActionSprintsRead, ActionSprintsWrite, ActionViewsRead, ActionViewsWrite, ActionDocsRead, ActionDocsWrite,
 		ActionAgentsRead, ActionAgentsWrite, ActionConversationsRead, ActionConversationsWrite,
 		ActionConnectionsRead, ActionConnectionsWrite,
+		ActionMailRead, ActionMailWrite, ActionMailConnect,
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,

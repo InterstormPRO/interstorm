@@ -758,7 +758,8 @@
 			"meetings": "Fournisseurs de réunion",
 			"image": "Génération d'images",
 			"blocks": "Blocs d'automatisation",
-			"cost": "Coûts"
+			"cost": "Coûts",
+			"mail": "Fournisseurs de messagerie"
 		},
 		"security": {
 			"roles": {
@@ -1213,6 +1214,55 @@
 			"errors": {
 				"loadFailed": "Impossible de charger la politique des pièces jointes.",
 				"saveFailed": "Impossible d'enregistrer la politique des pièces jointes."
+			}
+		},
+		"mail": {
+			"title": "Applications de connexion messagerie",
+			"description": "Là où le navigateur est envoyé quand une boîte se connecte via le fournisseur plutôt qu’un mot de passe d’application. Un identifiant client par fournisseur, pour tout l’espace de travail.",
+			"loadFailed": "Impossible de charger les applications.",
+			"add": "Enregistrer",
+			"edit": "Modifier",
+			"remove": "Supprimer l’enregistrement",
+			"configured": "Enregistrée",
+			"notConfigured": "Non enregistrée",
+			"notConfiguredHint": "Aucune connexion via ce fournisseur pour l’instant ; les mots de passe d’application fonctionnent encore.",
+			"secretMissing": "Aucun secret enregistré",
+			"lastUpdated": "Mise à jour {{at}}",
+			"deleteFailed": "Impossible de supprimer l’enregistrement.",
+			"delete": {
+				"title": "Supprimer l’enregistrement ?",
+				"description": "Les boîtes déjà connectées via {{provider}} gardent leur accès jusqu’à expiration ; aucune nouvelle boîte ne pourra l’utiliser.",
+				"confirm": "Supprimer"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 for Business",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "Application {{provider}}",
+				"editTitle": "Modifier {{provider}}",
+				"description": "Les valeurs proviennent de l’enregistrement d’application du fournisseur. Le secret est stocké côté serveur et jamais réaffiché.",
+				"clientId": "ID client",
+				"clientIdHint": "L’ID d’application (client) affiché par le fournisseur sur la page de présentation.",
+				"clientSecret": "Secret client",
+				"clientSecretHint": "Affiché une fois à la création. Chiffré au repos et illisible ensuite.",
+				"clientSecretEditHint": "Laissez-le vide pour conserver l’existant ; n’en saisissez un nouveau qu’après rotation par le fournisseur.",
+				"clientSecretKept": "Conserve l’existant",
+				"redirectUrl": "URI de redirection",
+				"redirectUrlHint": "Ajoutez cette adresse exacte à l’enregistrement du fournisseur, sinon il refusera de renvoyer un code.",
+				"scopes": "Permissions",
+				"scopesHint": "Séparés par espaces ou virgules, tels que le fournisseur les nomme ; vide pour ses valeurs par défaut.",
+				"authorizeUrl": "URL d’autorisation",
+				"tokenUrl": "URL de jeton",
+				"endpointsHint": "Connus pour ces fournisseurs ; ne les remplacez que pour un locataire derrière sa propre passerelle.",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"cancel": "Annuler",
+				"errors": {
+					"invalid": "L’ID client et les URL doivent être valides.",
+					"generic": "Impossible d’enregistrer."
+				}
 			}
 		}
 	},

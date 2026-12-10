@@ -56,6 +56,7 @@ func BuiltinBlocks() []BlockInfo {
 		{Type: string(TriggerSprintStarted), Kind: KindTrigger},
 		{Type: string(TriggerSprintCompleted), Kind: KindTrigger},
 		{Type: string(TriggerSprintDeleted), Kind: KindTrigger},
+		{Type: string(TriggerMailNewMessage), Kind: KindTrigger},
 		// Conditions.
 		{Type: ConditionNodeType, Kind: KindCondition},
 		{Type: JevConditionNodeType, Kind: KindCondition},
@@ -75,6 +76,8 @@ func BuiltinBlocks() []BlockInfo {
 		{Type: string(ActionDocautoVerifyDocument), Kind: KindAction},
 		{Type: string(ActionDocautoSendDocument), Kind: KindAction},
 		{Type: string(ActionDriveFolderFiles), Kind: KindAction},
+		{Type: string(ActionWaitMailReply), Kind: KindAction},
+		{Type: string(ActionSendMail), Kind: KindAction},
 	}
 }
 

@@ -34,6 +34,7 @@ This is your default operating procedure for every conversation — it always ap
 | Automate a process — auto-assignment, status chaining, reacting to events, handing work to an agent | `load_skill(name: "paca-automation")` |
 | Review the pull request linked to a task (spec + standards) | `load_skill(name: "paca-review")` |
 | Triage new or unsorted tasks — type, duplicates, ready / needs info / decline | `load_skill(name: "paca-triage")` |
+| Work the project's mail — read new customer requests, answer one, turn it into a task | `load_skill(name: "paca-mail-triage")` |
 | Run a sprint retrospective and turn improvements into tasks | `load_skill(name: "paca-retro")` |
 | Turn page comments / UI annotations from an environment into tasks | `load_skill(name: "paca-feedback")` |
 | Set up or clean up task types, statuses, custom fields and views | `load_skill(name: "paca-board")` |

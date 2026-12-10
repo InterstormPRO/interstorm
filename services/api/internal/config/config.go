@@ -40,6 +40,10 @@ type Config struct {
 	// tokens work with no configuration at all, and the consent flow turns on
 	// once an OAuth application is registered.
 	Drive DriveConfig
+	// Mail is the deployment's half of the mailbox connector: the one thing an
+	// installation knows and a project does not, which mail hosts sit inside its own
+	// network. See MailConfig.
+	Mail MailConfig
 	// KB points at the vector knowledge base, which lives in its own database
 	// (kb-db) — see KBConfig. Both DSNs empty means the RAG feature is off.
 	KB         KBConfig
@@ -236,6 +240,23 @@ type DriveConfig struct {
 	// endpoints (DRIVE_OAUTH_AUTHORIZE_URL / DRIVE_OAUTH_TOKEN_URL).
 	OAuthAuthorizeURL string
 	OAuthTokenURL     string
+}
+
+// MailConfig holds the deployment-wide knob of the mail connector, and only that
+// one. Everything about a mailbox — hosts, ports, folders, window, credential — is a
+// row in mail_mailboxes, edited per project, and everything about a provider's
+// OAuth application is a row in mail_oauth_applications, edited on the settings
+// screen by an admin. Neither is read from the environment: a self-hosted fork
+// registers its own application in Entra or Yandex and types it in, which is the
+// whole reason the table exists instead of a MAIL_OAUTH_CLIENT_ID.
+type MailConfig struct {
+	// PrivateHosts lists exact hostnames whose mail server may resolve to a private
+	// address (MAIL_PRIVATE_HOSTS): a self-hosted Exchange or Postfix on the same
+	// network as the API. Empty by default, so a mailbox may only be pointed at a
+	// public address. This is an operator's line rather than a project's because
+	// "inside our network" is a fact about the deployment, and letting a project
+	// author it would turn a mailbox setting into an SSRF probe.
+	PrivateHosts []string
 }
 
 // OfficePreviewConfig holds the settings of the LibreOffice-backed preview of

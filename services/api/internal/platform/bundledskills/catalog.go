@@ -65,6 +65,7 @@ var skillEntries = loadEntries([]skillEntry{
 	{Name: "paca-epic"},
 	{Name: "paca-estimate"},
 	{Name: "paca-feedback"},
+	{Name: "paca-mail-triage"},
 	{Name: "paca-prioritize"},
 	{Name: "paca-retro"},
 	{Name: "paca-review"},

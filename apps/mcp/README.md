@@ -256,14 +256,14 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The server registers **131 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
+The server registers **138 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
 catalog. The sections below cover the task, document and git families, and the same
 file also lists the data connectors (SQL, 1C), knowledge bases, memory, conversation
-attachments, document mirrors, annotations, image generation, ask-the-user and the
-office writers.
+attachments, document mirrors, annotations, image generation, ask-the-user, the mail
+service desk and the office writers.
 
 
-> **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
+> **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`, `mail_list_threads`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
 
 ### 📁 Project Management (5 tools)
 - `list_projects` - List accessible projects (paged)
@@ -397,6 +397,13 @@ Word/PDF, Excel/CSV and PowerPoint files, rendered by the server itself (no sand
 - `unlink_pr_from_task` - Unlink a pull request
 - `create_branch_for_task` - Create a branch for a task
 - `list_task_branches` - List branches for a task
+
+### 📬 Mail service desk (4 tools)
+A project's team mailboxes and the customer requests sitting in them, through the same REST the Mail tab uses — so the project's own `mail:read` / `mail:write` decide what an agent may do, and a project with no mailbox has nothing to read.
+- `mail_list_mailboxes` - List the project's mailboxes and whether each may send
+- `mail_list_threads` - List requests, one page per call, by triage state / mailbox / task / search
+- `mail_get_thread` - Read one request with its letters; a body kept only as headers is reported as not stored
+- `mail_send_reply` - Queue an answer on the mailbox the request arrived at, under a required `idempotencyKey`
 
 For a complete list of all tools with detailed descriptions, see [ALL_TOOLS.md](./ALL_TOOLS.md).
 

@@ -1446,9 +1446,22 @@
 			"gitConnectionsManage": {
 				"label": "Gerenciar conexões Git",
 				"description": "Adicionar e remover os aplicativos do GitHub e tokens de acesso usados apenas por este projeto. Vincular repositórios ainda exige acesso de escrita ao Git."
+			},
+			"mailRead": {
+				"label": "Ver e-mails",
+				"description": "Ler as caixas de entrada da equipe do projeto: solicitações, mensagens e o registro de envios"
+			},
+			"mailWrite": {
+				"label": "Responder e-mails",
+				"description": "Mudar a triagem de uma solicitação, vinculá-la a uma tarefa e enviar mensagens de uma caixa conectada"
+			},
+			"mailConnect": {
+				"label": "Conectar caixas de entrada",
+				"description": "Adicionar, alterar, pausar e remover as caixas que o projeto lê, incluindo suas credenciais"
 			}
 		},
 		"permissionGroups": {
+			"mail": "E-mail",
 			"project": "Projeto",
 			"members": "Membros",
 			"settings": "Settings",
@@ -3140,7 +3153,8 @@
 				"taskEvents": "Eventos de tarefas",
 				"sprintEvents": "Eventos de sprints",
 				"scheduleWebhook": "Agendamento e webhook",
-				"taskActivity": "Atividade e subtarefas"
+				"taskActivity": "Atividade e subtarefas",
+				"mailEvents": "E-mail"
 			},
 			"git": "Git",
 			"actionGroups": {
@@ -3148,7 +3162,8 @@
 				"flowActions": "Fluxo e integrações",
 				"sprintActions": "Sprint",
 				"documentActions": "Documentos",
-				"dataActions": "Dados"
+				"dataActions": "Dados",
+				"mailActions": "E-mail"
 			}
 		},
 		"nodeKind": {
@@ -3178,7 +3193,8 @@
 			"comment_added": "Comentário adicionado",
 			"link_added": "Link adicionado",
 			"attachment_added": "Anexo adicionado",
-			"child_changed": "Subtarefa alterada"
+			"child_changed": "Subtarefa alterada",
+			"mail_new_message": "Chegou uma nova mensagem"
 		},
 		"actionTypes": {
 			"update_task": "Atualizar tarefa",
@@ -3195,7 +3211,9 @@
 			"docauto_fill_form": "Preencher documento pelo formulário",
 			"docauto_verify_document": "Verificar documento preenchido",
 			"docauto_send_document": "Enviar documento",
-			"drive_folder_files": "Arquivos de uma pasta"
+			"drive_folder_files": "Arquivos de uma pasta",
+			"mail_send": "Enviar uma mensagem",
+			"mail_wait_reply": "Aguardar uma resposta"
 		},
 		"nodeConfig": {
 			"save": "Salvar",
@@ -3283,7 +3301,12 @@
 					"parent_task": "Tarefa pai",
 					"description": "Descrição",
 					"custom_fields": "Campos personalizados"
-				}
+				},
+				"mailboxLabel": "Caixa de correio",
+				"mailboxAny": "Qualquer caixa deste projeto",
+				"mailboxHint": "Com qualquer caixa, cada mensagem do projeto inicia uma execução. Uma caixa sem projeto nunca inicia uma.",
+				"mailboxEmpty": "Este projeto ainda não tem caixa de correio — conecte uma na aba E-mail, ou este gatilho nunca será acionado.",
+				"mailNoAccess": "Você não pode ler o e-mail deste projeto, então a lista de caixas fica oculta; o gatilho ainda dispara para qualquer caixa do projeto."
 			},
 			"condition": {
 				"branchesTitle": "Ramificações",
@@ -3534,7 +3557,35 @@
 				"driveAccountOtherMember": "Conta de outro membro",
 				"drivePathHint": "O bloco lê esta pasta. Os arquivos são anexados à tarefa; nada é gravado no disco.",
 				"driveNotConfigured": "Escolha primeiro o acesso e a pasta.",
-				"driveConnectionSignIn": "é preciso entrar"
+				"driveConnectionSignIn": "é preciso entrar",
+				"mailSendHint": "A carta sai de uma caixa deste projeto; o que você deixar vazio é obtido da solicitação que esta execução atende.",
+				"mailMailboxLabel": "Caixa de correio",
+				"mailMailboxAuto": "A caixa da própria solicitação",
+				"mailMailboxHint": "Somente caixas deste projeto com permissão de envio são oferecidas.",
+				"mailNoAccess": "Você não pode ler o e-mail deste projeto, então a caixa é indicada pelo seu ID.",
+				"mailToLabel": "Para",
+				"mailToPlaceholder": "Um endereço por linha; um placeholder como {{mail.sender}} também funciona",
+				"mailToEmpty": "Nenhum endereço digitado: a carta vai para quem escreveu a solicitação.",
+				"mailCcLabel": "Cc",
+				"mailSubjectLabel": "Assunto",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Deixado vazio, o assunto da solicitação é reutilizado com \"Re: \" na frente.",
+				"mailTextLabel": "Texto",
+				"mailBodyRequired": "A carta precisa de um corpo: texto ou HTML.",
+				"mailHtmlLabel": "HTML (opcional)",
+				"mailThreadLabel": "Solicitação",
+				"mailThreadHint": "Um ID de solicitação ou um placeholder. Vazio significa a solicitação de origem desta execução.",
+				"mailWaitThreadHint": "Vazio significa a solicitação de origem desta execução — espera-se a resposta a ela.",
+				"mailKeyHint": "Vazio significa esta execução e este nó; uma mensagem reproduzida após reinício não envia duas vezes.",
+				"mailBoundsExceeded": "Long demais: endereço com até {{addressMax}} caracteres, assunto com até {{subjectMax}}, chave com até {{keyMax}}.",
+				"mailWaitHint": "A execução para aqui. Ela continua quando chega uma mensagem de fora da equipe, ou quando o prazo expira.",
+				"mailWaitMinutesLabel": "Aguardar (minutos)",
+				"mailWaitMinutesHint": "Obrigatório. A pausa termina sozinha após esses minutos, no máximo {{max}}.",
+				"mailWaitHandlesLabel": "Duas saídas",
+				"mailHandleReplied": "respondida",
+				"mailHandleRepliedHint": "uma mensagem chegou de fora da equipe",
+				"mailHandleTimeout": "expirado",
+				"mailHandleTimeoutHint": "o prazo expirou sem resposta"
 			},
 			"target": {
 				"label": "Aplica-se a",
@@ -3849,5 +3900,265 @@
 			"comment": "comentou em",
 			"fallback": "realizou {{type}} em"
 		}
+	},
+	"mail": {
+		"title": "Caixas de correio",
+		"description": "Os endereços dos quais o projeto responde. Os cabeçalhos são sempre guardados; o texto apenas dentro da janela da caixa.",
+		"connect": "Conectar caixa",
+		"loading": "Carregando caixas…",
+		"loadFailed": "Não foi possível carregar as caixas.",
+		"emptyTitle": "Nenhuma caixa ainda",
+		"emptyDescription": "Conecte um endereço da equipe e as solicitações aparecerão aqui. A caixa é lida por agenda e pode ser limitada a uma pasta.",
+		"sharedBadge": "Todos os projetos",
+		"needsCredentialBadge": "Credencial necessária",
+		"receiveOnlyBadge": "Somente recebimento",
+		"lastSync": "Última sincronização: {{at}}",
+		"neverSynced": "Nunca sincronizada",
+		"test": "Verificar",
+		"syncNow": "Sincronizar agora",
+		"pause": "Pausar",
+		"resume": "Retomar",
+		"revoke": "Revogar",
+		"edit": "Editar",
+		"deleteTitle": "Remover a caixa?",
+		"deleteDescription": "As cartas já guardadas permanecem no projeto. {{email}} não será mais lida nem usada para enviar.",
+		"confirmDelete": "Remover",
+		"deleting": "Removendo…",
+		"cancel": "Cancelar",
+		"testOk": "O provedor respondeu. Pastas: {{folders}}",
+		"testReadsOnly": "A leitura funciona, o envio não: {{detail}}",
+		"testFailed": "O provedor recusou: {{error}}",
+		"testRequestFailed": "A verificação não chegou ao servidor.",
+		"syncFrozen": "A caixa está congelada: a credencial foi recusada muitas vezes seguidas.",
+		"syncDone": "{{letters}} cartas, {{threads}} solicitações, {{reopened}} reabertas, {{bodyless}} só cabeçalho.",
+		"errors": {
+			"statusInvalid": "Essa mudança de estado não é permitida para esta caixa.",
+			"statusFailed": "Não foi possível alterar o estado.",
+			"deleteFailed": "Não foi possível remover a caixa."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 para empresas",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "IMAP/SMTP próprio"
+		},
+		"statuses": {
+			"active": "Ativa",
+			"frozen": "Em pausa",
+			"revoked": "Revogada"
+		},
+		"authKinds": {
+			"oauth": "Login do provedor",
+			"app_password": "Senha de aplicativo"
+		},
+		"reasons": {
+			"none": "Não fechada",
+			"manual": "Fechada manualmente",
+			"answered": "Respondida",
+			"task_done": "Tarefa concluída",
+			"final": "Não é nossa solicitação"
+		},
+		"dialog": {
+			"createTitle": "Conectar uma caixa",
+			"createDescription": "O Paca lê as pastas listadas e guarda as cartas das solicitações do projeto.",
+			"editTitle": "Configurações da caixa",
+			"editDescription": "A credencial guardada nunca é exibida; deixe o campo vazio para mantê-la.",
+			"provider": "Provedor",
+			"email": "Endereço",
+			"displayName": "Exibir como",
+			"authKind": "Login",
+			"authHints": {
+				"oauth": "Ainda não há fluxo de consentimento nesta instalação: crie a caixa e cole um token de acesso do provedor.",
+				"app_password": "Uma senha de aplicativo emitida pelo provedor; fica cifrada e nunca é exibida."
+			},
+			"accessTokenLabel": "Token de acesso",
+			"appPasswordLabel": "Senha de aplicativo",
+			"credentialPlaceholderNew": "Cole uma vez",
+			"credentialPlaceholderEdit": "Vazio mantém a guardada",
+			"credentialKept": "Deixe o campo vazio para manter a credencial atual.",
+			"credentialSealed": "Guardada cifrada; nada pode lê-la de volta.",
+			"username": "Usuário",
+			"folders": "Pastas",
+			"foldersHint": "Separadas por vírgula, conforme o provedor as nomeia; INBOX é o padrão.",
+			"bodyWindow": "Manter corpos (dias)",
+			"bodyWindowHint": "Cartas antigas mantêm o cabeçalho e ainda podem ser buscadas no provedor.",
+			"allowSend": "Permitir envio",
+			"editHosts": "Alterar os servidores",
+			"imapHost": "Servidor IMAP",
+			"imapPort": "Porta IMAP",
+			"smtpHost": "Servidor SMTP",
+			"smtpPort": "Porta SMTP",
+			"save": "Salvar",
+			"saving": "Salvando…",
+			"create": "Conectar",
+			"cancel": "Cancelar",
+			"errors": {
+				"addressTaken": "Esse endereço já está conectado aqui.",
+				"invalid": "Alguns valores não são válidos para este provedor.",
+				"encryption": "O servidor não consegue mais decifrar a credencial; insira-a novamente.",
+				"notFound": "A caixa não existe mais; recarregue a lista.",
+				"generic": "Não foi possível guardar a caixa."
+			}
+		},
+		"page": {
+			"title": "Correio",
+			"subtitle": "solicitações que o projeto atende"
+		},
+		"tabs": {
+			"requests": "Solicitações",
+			"sending": "Envios"
+		},
+		"triage": {
+			"filterAll": "Todas",
+			"statuses": {
+				"new": "Novas",
+				"in_progress": "Em andamento",
+				"resolved": "Resolvida",
+				"skipped": "Ignorada"
+			},
+			"allMailboxes": "Todas as caixas",
+			"mailboxFilter": "Caixa",
+			"searchPlaceholder": "Buscar nos assuntos",
+			"compose": "Nova carta",
+			"noSubject": "(sem assunto)",
+			"hasTask": "vinculada a uma tarefa",
+			"loadFailed": "Não foi possível carregar as solicitações.",
+			"empty": {
+				"title": "Nada nesta pilha",
+				"description": "Novas cartas chegam pelo agendamento da caixa; sincronize nas configurações."
+			},
+			"noMailbox": {
+				"title": "Nenhuma caixa conectada",
+				"description": "Conecte primeiro um endereço da equipe nas fontes de dados do projeto.",
+				"openSettings": "Abrir configurações"
+			},
+			"noPermission": {
+				"title": "Você não pode ler o correio",
+				"description": "Peça mail:read neste projeto para ver as solicitações."
+			},
+			"messages_one": "{{count}} carta",
+			"messages_other": "{{count}} cartas"
+		},
+		"thread": {
+			"back": "Voltar às solicitações",
+			"loadFailed": "Não foi possível carregar a solicitação.",
+			"notFound": "A solicitação não existe mais.",
+			"noPermission": {
+				"title": "Você não pode ler o correio",
+				"description": "Peça mail:read neste projeto para abrir as solicitações."
+			},
+			"assignee": "Responsável: {{name}}",
+			"unassigned": "Ninguém a assumiu",
+			"take": "Assumir",
+			"release": "Liberar",
+			"createTask": "Criar tarefa",
+			"linkTask": "Vincular tarefa",
+			"openTask": "Abrir tarefa",
+			"unlink": "Desvincular",
+			"actions": {
+				"new": "Para nova",
+				"in_progress": "Em andamento",
+				"resolved": "Resolver",
+				"skipped": "Ignorar"
+			},
+			"errors": {
+				"transitionInvalid": "Esse movimento não é permitido do estado atual.",
+				"triageFailed": "Não foi possível alterar o estado.",
+				"taskFailed": "Não foi possível criar a tarefa.",
+				"taskInProgress": "A tarefa já está sendo criada; a solicitação a mostrará em instantes."
+			},
+			"letters_one": "{{count}} carta",
+			"letters_other": "{{count}} cartas",
+			"bodyPending_one": "{{count}} carta ainda não tem corpo; o provedor pode devolvê-la.",
+			"bodyPending_other": "{{count}} cartas ainda não têm corpo; o provedor pode devolvê-las."
+		},
+		"letter": {
+			"sent": "enviada",
+			"received": "recebida",
+			"to": "Para",
+			"cc": "Cc",
+			"autoSender": "Resposta automática",
+			"bodyOutsideWindow": "Guardada só com cabeçalho",
+			"loadBody": "Carregar o corpo",
+			"noBody": "Esta carta não tem texto.",
+			"htmlRenderedAsText": "A formatação é exibida como texto simples.",
+			"attachments": "Anexos",
+			"attachmentStored": "Guardado",
+			"attachmentMissing": "Só cabeçalho",
+			"attachmentsFailed": "Não foi possível listar os anexos ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "O provedor não tem mais o corpo desta carta.",
+				"bodyFailed": "Não foi possível carregar o corpo."
+			}
+		},
+		"reply": {
+			"title": "Responder",
+			"placeholder": "Escreva a resposta",
+			"to": "Para",
+			"editRecipients": "Alterar destinatários",
+			"send": "Enviar",
+			"queuedHint": "A carta ficou na fila e sairá quando o remetente estiver disponível.",
+			"errors": {
+				"sendRefused": "O provedor recusa o envio desta caixa.",
+				"authFailed": "A credencial foi recusada; reconecte a caixa.",
+				"revoked": "A caixa foi revogada e não pode enviar.",
+				"unreachable": "O servidor de correio não responde; a carta fica na fila.",
+				"generic": "Não foi possível enviar a resposta."
+			}
+		},
+		"linkTask": {
+			"title": "Vincular tarefa",
+			"description": "A solicitação fecha junto com a tarefa e uma carta posterior a reabre.",
+			"searchPlaceholder": "Buscar tarefas",
+			"noResults": "Nenhuma tarefa corresponde.",
+			"cancel": "Cancelar"
+		},
+		"compose": {
+			"title": "Nova carta",
+			"description": "A carta sai da caixa escolhida e abre sua própria solicitação.",
+			"from": "De",
+			"to": "Para",
+			"cc": "Cc",
+			"subject": "Assunto",
+			"body": "Mensagem",
+			"send": "Enviar",
+			"sending": "Enviando…",
+			"cancel": "Cancelar",
+			"noMailbox": "Nenhuma caixa aqui pode enviar.",
+			"errors": {
+				"invalid": "Verifique os endereços e o assunto.",
+				"sendRefused": "O provedor recusa o envio desta caixa.",
+				"revoked": "A caixa foi revogada e não pode enviar.",
+				"authFailed": "A credencial foi recusada; reconecte a caixa.",
+				"unreachable": "O servidor de correio não responde; tente mais tarde.",
+				"generic": "Não foi possível enviar a carta."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Caixa",
+			"refresh": "Atualizar",
+			"loadFailed": "Não foi possível carregar o registro de envios.",
+			"empty": {
+				"title": "Nada enviado ainda",
+				"description": "Todas as cartas enviadas, inclusive as recusadas, aparecem aqui."
+			},
+			"statuses": {
+				"queued": "Na fila",
+				"sent": "Enviada",
+				"failed": "Falhou"
+			},
+			"attempts_one": "{{count}} tentativa",
+			"attempts_other": "{{count}} tentativas"
+		},
+		"task": {
+			"title": "Solicitações por correio",
+			"unlink": "Desvincular",
+			"errors": {
+				"threadGone": "Essa solicitação não existe mais.",
+				"unlinkFailed": "Não foi possível desvincular a solicitação."
+			}
+		},
+		"failures_one": "{{count}} tentativa falha seguida",
+		"failures_other": "{{count}} tentativas falhas seguidas"
 	}
 }

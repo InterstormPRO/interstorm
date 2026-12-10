@@ -102,6 +102,14 @@ func AuthzFor(e Event) (Authz, bool) {
 		return Authz{string(iam.ActionViewsRead), child("view", EntityView, e.EntityID)}, true
 	case strings.HasPrefix(t, "meeting."):
 		return Authz{string(iam.ActionProjectsRead), project}, true
+	case strings.HasPrefix(t, "mail."):
+		// Checked on the project, which is what the thread routes are gated on, and
+		// deliberately not on the mailbox the event names. A mailbox-level Deny is only
+		// worth writing once the letters themselves are filtered by it: the thread list
+		// spans a project's mailboxes and answers with every row a caller may read, so
+		// today a Deny on one mailbox would silence its events while its threads stayed
+		// readable. One rule for both, widened when the read paths grow a scope.
+		return Authz{string(iam.ActionMailRead), project}, true
 	case strings.HasPrefix(t, "environment."):
 		return Authz{string(iam.ActionEnvironmentsRead), child("environment", EntityEnvironment, e.EntityID)}, true
 	}
@@ -129,7 +137,13 @@ func PublishRealtime(ctx context.Context, sink RealtimeSink, e Event) {
 // then sends the legacy Pub/Sub message, stamped with the seq and epoch the
 // log gave it so a reader can tell the two apart and detect a gap. The log
 // comes first: a message that carries a seq must already be replayable.
+//
+// The actor is filled from the request context exactly as Fanout fills it, and
+// for the same reason: a service whose write came from a person's click should
+// not have to thread an account id through its signature to say so, and a
+// worker's pass, which has no caller, stays system-attributed.
 func publishRealtime(ctx context.Context, sink RealtimeSink, e Event) {
+	e = withContextActor(ctx, e)
 	e = withContextClientOp(ctx, e)
 	msg := realtimeMessage(e)
 	if id := CollabSocket(ctx); id != "" {

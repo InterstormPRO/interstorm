@@ -230,7 +230,7 @@ test.describe("Marketplace tab", () => {
 		await expect(pageHeading(page)).toBeVisible();
 		await expect(
 			page.getByText(
-				"Install or uninstall plugins from the public paca-plugins catalog.",
+				"Install or uninstall plugins from the public interstorm-plugins catalog.",
 			),
 		).toBeVisible();
 		await expect(page.getByText("Time Logging", { exact: true })).toBeVisible();

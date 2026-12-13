@@ -1,7 +1,7 @@
 @admin @changelog
 Feature: Changelog
   The Changelog page (Admin > Changelog, route /admin/changelog) is titled
-  "What's New" and lists the published Paca releases fetched from
+  "What's New" and lists the published Interstorm PRO releases fetched from
   GET /api/v1/releases (a backend-cached mirror of the GitHub releases feed).
   Each release is rendered as a card with its name, publish date, a link to
   the release on GitHub, and its release notes — a small, safe subset of
@@ -22,26 +22,26 @@ Feature: Changelog
     Scenario: The changelog page shows its title and description
       When the user navigates to the Changelog page
       Then the page should display the heading "What's New"
-      And the page should display "Follow the improvements and highlights from the latest Paca releases."
+      And the page should display "Follow the improvements and highlights from the latest Interstorm PRO releases."
 
     Scenario: Releases are listed in the order returned by the API
       When the user navigates to the Changelog page
-      Then the release cards should be listed as "Paca 1.2.0" followed by "Paca 1.1.0"
+      Then the release cards should be listed as "Interstorm PRO 1.2.0" followed by "Interstorm PRO 1.1.0"
 
     Scenario: Only the running release carries the "Current version" badge
       When the user navigates to the Changelog page
-      Then the "Paca 1.2.0" card should display a "Current version" badge
-      And the "Paca 1.1.0" card should not display a "Current version" badge
+      Then the "Interstorm PRO 1.2.0" card should display a "Current version" badge
+      And the "Interstorm PRO 1.1.0" card should not display a "Current version" badge
       And exactly one "Current version" badge should be visible on the page
 
     Scenario: A release card shows its publish date and a link to the release
       When the user navigates to the Changelog page
-      Then the "Paca 1.2.0" card should display the publish date "Mar 4, 2026"
-      And the "Paca 1.2.0" card should contain a link labelled "v1.2.0" pointing at the release URL
+      Then the "Interstorm PRO 1.2.0" card should display the publish date "Mar 4, 2026"
+      And the "Interstorm PRO 1.2.0" card should contain a link labelled "v1.2.0" pointing at the release URL
 
     Scenario: Release notes render headings, bullet lists, bold, inline code and links
       When the user navigates to the Changelog page
-      Then the "Paca 1.2.0" card should show a "Features" sub-heading
+      Then the "Interstorm PRO 1.2.0" card should show a "Features" sub-heading
       And the card should list the bullets "Added dark mode" and "Fixed login bug"
       And "dark mode" should be rendered in bold
       And "login" should be rendered as inline code
@@ -56,7 +56,7 @@ Feature: Changelog
     Scenario: A release without notes shows a placeholder
       Given the release "v1.0.0" has an empty body
       When the user navigates to the Changelog page
-      Then the "Paca 1.0.0" card should display "—" in place of release notes
+      Then the "Interstorm PRO 1.0.0" card should display "—" in place of release notes
 
   @authenticated
   Rule: Empty and error states

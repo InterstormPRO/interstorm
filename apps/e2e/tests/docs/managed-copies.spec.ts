@@ -3,7 +3,7 @@
 //
 // A managed copy is a document an agent pushes from a file in a code
 // repository (PUT /docs/by-path with a source). The page says where it comes
-// from; a locked copy is read-only in Paca and cannot be renamed from the
+// from; a locked copy is read-only in Interstorm PRO and cannot be renamed from the
 // tree, and locking a copy while it is open stops further edits everywhere.
 
 import {
@@ -211,7 +211,7 @@ test.describe("Managed copies", () => {
 			page.getByRole("button", { name: new RegExp(`^Plan.*${COPY_OF}`) }),
 		).toBeVisible();
 
-		// A document created in Paca looks as it always did.
+		// A document created in Interstorm PRO looks as it always did.
 		await page.goto(`${BASE_URL}/projects/${projectId}/docs/${plain.id}`);
 		await expect(editorOf(page)).toContainText("Plain text");
 		await expect(page.getByText(/^Copy of /)).toHaveCount(0);
@@ -244,7 +244,7 @@ test.describe("Managed copies", () => {
 		).toBeVisible();
 		await expectEditable(page, true);
 
-		await typeAtEnd(page, " edited-in-paca");
+		await typeAtEnd(page, " edited-in-interstorm");
 		await page.keyboard.press("Control+s");
 		await expect
 			.poll(
@@ -254,7 +254,7 @@ test.describe("Managed copies", () => {
 					timeout: 15_000,
 				},
 			)
-			.toContain("edited-in-paca");
+			.toContain("edited-in-interstorm");
 		expect((await readDoc(request, projectId, copy.id)).source_locked).toBe(
 			false,
 		);

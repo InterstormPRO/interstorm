@@ -47,7 +47,7 @@ const SYNC = process.env.E2E_SYNC === "1";
 test.beforeEach(async ({ request, context, page }) => {
 	if (SYNC) {
 		await page.addInitScript(() => {
-			window.localStorage.setItem("paca.realtime.sync", "1");
+			window.localStorage.setItem("interstorm.realtime.sync", "1");
 		});
 	}
 	await authRequest(request);

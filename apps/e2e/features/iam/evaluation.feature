@@ -1,6 +1,6 @@
 @iam @evaluation
 Feature: How a request is decided
-  Paca decides every request from the roles of the principal that makes it: a
+  Interstorm PRO decides every request from the roles of the principal that makes it: a
   user, or an agent acting as itself. Nothing is allowed by default, a matching
   Deny always wins over any Allow, the statements of all of a principal's roles
   add up, and an edit to a role or to someone's roles applies on their next

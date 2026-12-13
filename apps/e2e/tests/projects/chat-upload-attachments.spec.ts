@@ -13,13 +13,13 @@
 //   - stay removable only by the person who brought it.
 //
 // The reply is produced by mock-llm, which echoes the part of the prompt around
-// a `[[paca-echo-context:<needle>]]` marker (scripts/perf/mock-llm.py). Keeping
+// a `[[interstorm-echo-context:<needle>]]` marker (scripts/perf/mock-llm.py). Keeping
 // that marker inside the file — and nowhere else — is what turns "the agent saw
 // the file" into an assertion: only the runner's own attachment read can carry
 // it into a prompt.
 //
 // The sandbox leg stops where chat-journey.spec.ts stops. The e2e stack ships no
-// paca-agent-server-goose image, so the escalated container cannot start; what is
+// interstorm-agent-server-goose image, so the escalated container cannot start; what is
 // checked is that an escalated turn carries its attachment ids and the file stays
 // on the dialog. Whether the bytes land in <workdir>/.attachments is a container
 // fact, covered by services/agent-runner's own tests and a manual check.
@@ -73,7 +73,7 @@ interface AttachmentRow {
 const NEEDLE = `ATTACH-NEEDLE-${RUN_ID}`;
 const NOTES_NAME = "release-notes.md";
 const NOTES_BODY = Buffer.from(
-	`# Release notes\n\n[[paca-echo-context:${NEEDLE}]]\n\n- fixed the import\n`,
+	`# Release notes\n\n[[interstorm-echo-context:${NEEDLE}]]\n\n- fixed the import\n`,
 	"utf8",
 );
 

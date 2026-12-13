@@ -547,7 +547,7 @@ function valkey(...args: string[]): string | null {
 	try {
 		return execFileSync(
 			"docker",
-			["exec", "paca-e2e-valkey-1", "valkey-cli", ...args],
+			["exec", "interstorm-e2e-valkey-1", "valkey-cli", ...args],
 			{
 				encoding: "utf8",
 				timeout: 10_000,
@@ -565,8 +565,8 @@ test.describe("when the log is lost or trimmed", () => {
 	);
 
 	const keys = (projectId: string) => [
-		`paca:changes:{${projectId}}:meta`,
-		`paca:changes:{${projectId}}:stream`,
+		`interstorm:changes:{${projectId}}:meta`,
+		`interstorm:changes:{${projectId}}:stream`,
 	];
 
 	test("a connected socket is sent a reset when the log is recreated, then follows the new log", async ({

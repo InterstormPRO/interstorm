@@ -196,5 +196,5 @@ Feature: Sidebar navigation
 
     Scenario: Brand logo and app name are visible inside the mobile sheet
       Given the mobile sidebar is open
-      Then the "paca" brand name should be visible
-      And the paca logo should be visible
+      Then the "interstorm" brand name should be visible
+      And the interstorm logo should be visible

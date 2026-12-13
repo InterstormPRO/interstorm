@@ -31,7 +31,7 @@ Call Log:
         - generic [ref=f1e8]:
           - link [ref=f1e9] [cursor=pointer]:
             - /url: /home
-            - img "Paca Logo" [ref=f1e10]
+            - img "Interstorm PRO Logo" [ref=f1e10]
           - generic [ref=f1e11]: Интершторм ПРО
         - button "E E2E_MEETING_3VGAW" [ref=f1e13] [cursor=pointer]:
           - generic [ref=f1e14]: E

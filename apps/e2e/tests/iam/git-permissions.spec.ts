@@ -353,7 +353,7 @@ test.describe("Git integration permissions", () => {
 		}) => {
 			const setup = (api: APIRequestContext) =>
 				api.post(gitUrl(projectId, "/connections/setup"), {
-					data: { provider_id: "com.paca.github" },
+					data: { provider_id: "com.interstorm.github" },
 				});
 			const writer = await memberWith(
 				request,
@@ -401,7 +401,7 @@ test.describe("Git integration permissions", () => {
 				expect(
 					(
 						await api.post(gitUrl(projectId, "/connections/setup"), {
-							data: { provider_id: "com.paca.github" },
+							data: { provider_id: "com.interstorm.github" },
 						})
 					).status(),
 				).toBe(403);

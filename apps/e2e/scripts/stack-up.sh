@@ -2,21 +2,21 @@
 # Boots the dedicated E2E docker stack (deploy/docker-compose.e2e.yml).
 #
 # Two things are built before the stack comes up:
-# - the agent-server sandbox image (paca-agent-server-goose:e2e), which
+# - the agent-server sandbox image (interstorm-agent-server-goose:e2e), which
 #   docker-compose.e2e.yml does not build itself — see the AGENT_SERVER_IMAGE
 #   comment in that file;
 # - apps/mcp, which the compose file mounts into agent-runner as
-#   PACA_MCP_DEV_SOURCE_DIR, so a chat turn runs this checkout's MCP tools
+#   INTERSTORM_MCP_DEV_SOURCE_DIR, so a chat turn runs this checkout's MCP tools
 #   instead of the npm package pinned into the image (build/ is gitignored).
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 COMPOSE_FILE="$ROOT_DIR/deploy/docker-compose.e2e.yml"
 
-echo "==> Building paca-agent-server-goose:e2e"
+echo "==> Building interstorm-agent-server-goose:e2e"
 docker build \
   -f "$ROOT_DIR/services/agent-server/Dockerfile" \
-  -t paca-agent-server-goose:e2e \
+  -t interstorm-agent-server-goose:e2e \
   "$ROOT_DIR/services/agent-server"
 
 echo "==> Building apps/mcp"

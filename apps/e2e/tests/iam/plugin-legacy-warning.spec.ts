@@ -34,7 +34,7 @@ const PREFIX = "E2E_IAMPLUG_";
 const RUN_ID = newRunId();
 const MARKETPLACE_URL = /\/api\/v1\/admin\/plugins\/marketplace(\?.*)?$/;
 const INSTALLED_URL = /\/api\/v1\/plugins(\?.*)?$/;
-const DISMISS_KEY = "paca-legacy-plugins-banner-dismissed";
+const DISMISS_KEY = "interstorm-legacy-plugins-banner-dismissed";
 
 interface StubPlugin {
 	name: string;

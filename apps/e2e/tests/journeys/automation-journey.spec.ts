@@ -99,7 +99,7 @@ async function seed(request: APIRequestContext): Promise<Fixture> {
 		type: "cron",
 		config: { cron_expression: "* * * * *" },
 	});
-	const instruction = `Draft the release notes for run ${RUN_ID}. [[paca-echo-context:${RUN_ID}]]`;
+	const instruction = `Draft the release notes for run ${RUN_ID}. [[interstorm-echo-context:${RUN_ID}]]`;
 	const action = await addAutomationNode(request, projectId, automationId, {
 		kind: "action",
 		type: "trigger_ai_agent",

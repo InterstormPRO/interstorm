@@ -7,7 +7,7 @@
 //
 // Every turn is answered by mock-llm (MOCK_LLM_BASE_URL, see
 // scripts/perf/mock-llm.py), which reads the prompt it was sent and echoes the
-// part carrying a `[[paca-echo-context:<needle>]]` marker back. That is what
+// part carrying a `[[interstorm-echo-context:<needle>]]` marker back. That is what
 // makes the *content* of a turn assertable without a provider key: the marker
 // only steers what the mock replies with, the prompt itself is built by the
 // real agent loop (system prompt with memory, rag_sources, toolset).
@@ -17,7 +17,7 @@
 // desktop and mobile viewports.
 //
 // The sandbox leg stops at the escalation. The e2e stack ships no
-// paca-agent-server-goose image, so the twin's container cannot start; what the
+// interstorm-agent-server-goose image, so the twin's container cannot start; what the
 // backend records before it tries (escalated_agent_id on the conversation and
 // the "in sandbox" chip in the list) is what this spec asserts.
 //
@@ -152,7 +152,7 @@ async function seed(request: APIRequestContext): Promise<Fixture> {
 		request,
 		kb.id,
 		"release-train.txt",
-		"Paca release train notes.\n\n" +
+		"Interstorm PRO release train notes.\n\n" +
 			`The freeze window is recorded under ${RAG_NEEDLE} and applies to every service.\n`,
 	);
 	expect(await waitForKnowledgeDocumentReady(request, kb.id, documentId)).toBe(
@@ -190,7 +190,7 @@ test.describe("A project dialog end to end", () => {
 		await selectAgent(page, fixture.agent.name);
 		await sendMessage(
 			page,
-			`What is the staging deploy key? [[paca-echo-context:${MEMORY_NEEDLE}]]`,
+			`What is the staging deploy key? [[interstorm-echo-context:${MEMORY_NEEDLE}]]`,
 		);
 
 		// The turn's reply is the part of the prompt that carries the memory:
@@ -210,7 +210,7 @@ test.describe("A project dialog end to end", () => {
 		// below both come from.
 		await sendMessage(
 			page,
-			`When is the freeze window? [[paca-echo-context:${RAG_NEEDLE}]]`,
+			`When is the freeze window? [[interstorm-echo-context:${RAG_NEEDLE}]]`,
 		);
 
 		await expect(lastReply(page)).toContainText(RAG_NEEDLE, {
@@ -262,7 +262,7 @@ test.describe("A project dialog end to end", () => {
 			request,
 			fixture.projectId,
 			fixture.agent.id,
-			"Which tools were you offered? [[paca-echo-tools]]",
+			"Which tools were you offered? [[interstorm-echo-tools]]",
 		);
 		await waitForConversationTerminal(
 			request,

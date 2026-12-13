@@ -1468,7 +1468,7 @@ export async function cleanupSkillPackagesByPrefix(
  */
 export const SKILL_GIT_REPOSITORY_URL =
 	process.env.E2E_SKILL_GIT_REPOSITORY_URL ??
-	"https://github.com/Paca-AI/paca-e2e-skills";
+	"https://github.com/InterstormPRO/interstorm-e2e-skills";
 export const SKILL_GIT_REF = process.env.E2E_SKILL_GIT_REF ?? "v1.4.0";
 export const SKILL_GIT_PATH =
 	process.env.E2E_SKILL_GIT_PATH ?? "skills/release-notes";

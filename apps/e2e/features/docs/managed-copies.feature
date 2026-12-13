@@ -1,8 +1,8 @@
 @docs
 Feature: Managed document copies
   A managed copy is a document that a coding agent pushes from a file in a
-  code repository. Paca shows where it comes from. A locked copy is edited in
-  its repository, not in Paca: it is read-only here and cannot be renamed,
+  code repository. Interstorm PRO shows where it comes from. A locked copy is edited in
+  its repository, not in Interstorm PRO: it is read-only here and cannot be renamed,
   but it can still be moved or deleted. A member with docs:write can lock or
   unlock it.
 
@@ -20,7 +20,7 @@ Feature: Managed document copies
       Then a banner says "Copy of docs/plan.md in github.com/acme/app at 0123456"
       And the banner says edits made here are overwritten by the next push
       And the document tree marks the document as a managed copy
-      And a document created in Paca shows no banner and no marker
+      And a document created in Interstorm PRO shows no banner and no marker
 
     Scenario: A locked managed copy is read-only and can be unlocked
       Given a locked copy of "docs/plan.md" was pushed

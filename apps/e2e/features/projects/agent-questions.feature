@@ -5,8 +5,8 @@ Feature: Agent questions and mentions
   submit, one answer. In a chat conversation the questions are shown as a card
   under the tool call — calls made one after another in the same turn are folded
   into that single card too — and the answers go out as the user's next message,
-  a `paca-ask-answer` block the agent parses. On a task or document it is posted
-  as one comment carrying a `paca-ask` code block; the activity pane renders that
+  a `interstorm-ask-answer` block the agent parses. On a task or document it is posted
+  as one comment carrying a `interstorm-ask` code block; the activity pane renders that
   comment as the same card and posts the answers as one reply that @-mentions the
   asking member, which is what wakes an agent. Plain-text @mentions in task and
   document comments (what agents write) are turned into real mention badges by
@@ -64,7 +64,7 @@ Feature: Agent questions and mentions
       And a project named "E2E_AQ_..." exists with a task and a document
 
     Scenario Outline: The comment shows the question and its options, not the raw payload
-      Given a <target> comment carrying a "paca-ask" question with options "Test 1", "Test 2", "Test 3" is posted over the API
+      Given a <target> comment carrying a "interstorm-ask" question with options "Test 1", "Test 2", "Test 3" is posted over the API
       When the user opens the <target>
       Then the question and the three options should be visible
       And the raw JSON payload should not be shown
@@ -75,10 +75,10 @@ Feature: Agent questions and mentions
         | document |
 
     Scenario Outline: Picking an option posts a reply that mentions the asker
-      Given a <target> comment carrying a "paca-ask" question with options "Test 1", "Test 2" is posted over the API
+      Given a <target> comment carrying a "interstorm-ask" question with options "Test 1", "Test 2" is posted over the API
       When the user opens the <target> and clicks "Test 2"
       Then "Test 123? — Test 2" should be shown
-      And a reply comment with a "paca-ask-answer" block and a mention of the asker should be stored
+      And a reply comment with a "interstorm-ask-answer" block and a mention of the asker should be stored
 
       Examples:
         | target   |
@@ -97,7 +97,7 @@ Feature: Agent questions and mentions
         | document |
 
     Scenario Outline: The user can type their own answer
-      Given a <target> comment carrying a "paca-ask" question is posted over the API
+      Given a <target> comment carrying a "interstorm-ask" question is posted over the API
       When the user opens the <target>, types "Something else" and clicks "Send answer"
       Then "Which? — Something else" should be shown
       And a reply comment answering "Which?" with "Something else" should be stored
@@ -108,7 +108,7 @@ Feature: Agent questions and mentions
         | document |
 
     Scenario Outline: A batch of questions is one card and one reply
-      Given a <target> comment carrying the "paca-ask" questions "Test 1?", "Test 2?", "Test 3?" is posted over the API
+      Given a <target> comment carrying the "interstorm-ask" questions "Test 1?", "Test 2?", "Test 3?" is posted over the API
       When the user opens the <target> and answers "Test 1?" and "Test 2?"
       Then the third question should still be answerable
       When the user clicks "Send answers"

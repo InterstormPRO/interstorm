@@ -3,7 +3,7 @@ Feature: Plugin settings
   The Plugins page (Admin > Plugins, route /admin/plugins) is titled "Plugin
   Settings" and has two tabs: "Marketplace" (shown by default) and
   "Extension Point Layout". The Marketplace tab lists plugins from the public
-  paca-plugins catalog (GET /api/v1/admin/plugins/marketplace) as cards with
+  interstorm-plugins catalog (GET /api/v1/admin/plugins/marketplace) as cards with
   name, version, description, feature badges and an Install / Uninstall
   action, and has a "Search plugins" box that filters by name, display name
   or description. The Extension Point Layout tab lets an administrator

@@ -4,7 +4,7 @@ Feature: The sync feed delivers every change in order, once, and only what the a
   as "sync:changes" batches that say which sequence number they follow, can
   resume from its cursor after any absence, and is told to refetch only when
   the history cannot be replayed. The web app uses it behind a flag
-  (localStorage "paca.realtime.sync"); the specs turn it on, or speak the
+  (localStorage "interstorm.realtime.sync"); the specs turn it on, or speak the
   protocol on a bare socket.
 
   Specs: tests/realtime/sync-protocol.spec.ts (basics), sync-entities.spec.ts,

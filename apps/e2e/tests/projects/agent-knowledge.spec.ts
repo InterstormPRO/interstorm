@@ -38,7 +38,7 @@ async function cleanup(request: APIRequestContext) {
 
 /**
  * One project with one agent and one base. `kind` decides whether the agent has
- * a Knowledge tab at all: ACP agents run their own tooling, so Paca never
+ * a Knowledge tab at all: ACP agents run their own tooling, so Interstorm PRO never
  * retrieves for them and the tab is hidden.
  */
 async function seed(

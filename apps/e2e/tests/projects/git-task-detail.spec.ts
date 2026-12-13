@@ -29,7 +29,7 @@ const REPO = {
 	default_branch: "main",
 	clone_url: "https://git.example.test/acme/web.git",
 	identity_id: null,
-	identity_handle: "paca-bot",
+	identity_handle: "interstorm-bot",
 	created_at: "2026-10-01T00:00:00Z",
 };
 

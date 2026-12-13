@@ -334,8 +334,8 @@ test.describe("Sidebar Navigation - Mobile Behavior", () => {
 		await page.getByRole("button", { name: "Toggle Sidebar" }).click();
 
 		// Verify brand elements are visible in mobile sidebar
-		await expect(page.getByText("paca", { exact: true })).toBeVisible();
-		const logo = page.getByRole("img", { name: /Paca Logo/i });
+		await expect(page.getByText("interstorm", { exact: true })).toBeVisible();
+		const logo = page.getByRole("img", { name: /Interstorm PRO Logo/i });
 		await expect(logo).toBeVisible();
 	});
 

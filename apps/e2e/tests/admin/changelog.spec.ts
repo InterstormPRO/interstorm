@@ -22,8 +22,8 @@ interface StubRelease {
 
 const RELEASE_CURRENT: StubRelease = {
 	tag: "v1.2.0",
-	name: "Paca 1.2.0",
-	url: "https://github.com/paca-ai/paca/releases/tag/v1.2.0",
+	name: "Interstorm PRO 1.2.0",
+	url: "https://github.com/InterstormPRO/interstorm/releases/tag/v1.2.0",
 	// Noon UTC keeps the rendered calendar day stable across time zones.
 	publishedAt: "2026-03-04T12:00:00Z",
 	body: [
@@ -38,8 +38,8 @@ const RELEASE_CURRENT: StubRelease = {
 
 const RELEASE_PREVIOUS: StubRelease = {
 	tag: "v1.1.0",
-	name: "Paca 1.1.0",
-	url: "https://github.com/paca-ai/paca/releases/tag/v1.1.0",
+	name: "Interstorm PRO 1.1.0",
+	url: "https://github.com/InterstormPRO/interstorm/releases/tag/v1.1.0",
 	publishedAt: "2026-02-01T12:00:00Z",
 	body: "Maintenance release.",
 	isCurrent: false,
@@ -54,7 +54,7 @@ async function stubReleases(page: Page, releases: StubRelease[]) {
 				success: true,
 				data: {
 					current: releases.find((r) => r.isCurrent)?.tag ?? "",
-					repo: "paca-ai/paca",
+					repo: "InterstormPRO/interstorm",
 					releases,
 				},
 			}),
@@ -86,7 +86,7 @@ test.describe("Changelog release list", () => {
 
 		await expect(
 			page.getByText(
-				"Follow the improvements and highlights from the latest Paca releases.",
+				"Follow the improvements and highlights from the latest Interstorm PRO releases.",
 			),
 		).toBeVisible();
 	});
@@ -98,8 +98,8 @@ test.describe("Changelog release list", () => {
 		await openChangelog(page);
 
 		await expect(page.getByRole("heading", { level: 2 })).toHaveText([
-			"Paca 1.2.0",
-			"Paca 1.1.0",
+			"Interstorm PRO 1.2.0",
+			"Interstorm PRO 1.1.0",
 		]);
 	});
 
@@ -110,10 +110,10 @@ test.describe("Changelog release list", () => {
 		await openChangelog(page);
 
 		await expect(
-			releaseCard(page, "Paca 1.2.0").getByText("Current version"),
+			releaseCard(page, "Interstorm PRO 1.2.0").getByText("Current version"),
 		).toBeVisible();
 		await expect(
-			releaseCard(page, "Paca 1.1.0").getByText("Current version"),
+			releaseCard(page, "Interstorm PRO 1.1.0").getByText("Current version"),
 		).toHaveCount(0);
 		await expect(page.getByText("Current version")).toHaveCount(1);
 	});
@@ -124,7 +124,7 @@ test.describe("Changelog release list", () => {
 		await stubReleases(page, [RELEASE_CURRENT, RELEASE_PREVIOUS]);
 		await openChangelog(page);
 
-		const card = releaseCard(page, "Paca 1.2.0");
+		const card = releaseCard(page, "Interstorm PRO 1.2.0");
 		await expect(card.getByText("Mar 4, 2026")).toBeVisible();
 		await expect(card.getByRole("link", { name: "v1.2.0" })).toHaveAttribute(
 			"href",
@@ -138,7 +138,7 @@ test.describe("Changelog release list", () => {
 		await stubReleases(page, [RELEASE_CURRENT, RELEASE_PREVIOUS]);
 		await openChangelog(page);
 
-		const card = releaseCard(page, "Paca 1.2.0");
+		const card = releaseCard(page, "Interstorm PRO 1.2.0");
 		await expect(
 			card.getByRole("heading", { level: 3, name: "Features" }),
 		).toBeVisible();
@@ -165,7 +165,7 @@ test.describe("Changelog release list", () => {
 		]);
 		await openChangelog(page);
 
-		const card = releaseCard(page, "Paca 1.2.0");
+		const card = releaseCard(page, "Interstorm PRO 1.2.0");
 		await expect(card.getByText("click me", { exact: false })).toBeVisible();
 		await expect(page.getByRole("link", { name: "click me" })).toHaveCount(0);
 	});
@@ -174,8 +174,8 @@ test.describe("Changelog release list", () => {
 		await stubReleases(page, [
 			{
 				tag: "v1.0.0",
-				name: "Paca 1.0.0",
-				url: "https://github.com/paca-ai/paca/releases/tag/v1.0.0",
+				name: "Interstorm PRO 1.0.0",
+				url: "https://github.com/InterstormPRO/interstorm/releases/tag/v1.0.0",
 				publishedAt: "2026-01-01T12:00:00Z",
 				body: "",
 				isCurrent: false,
@@ -184,7 +184,7 @@ test.describe("Changelog release list", () => {
 		await openChangelog(page);
 
 		await expect(
-			releaseCard(page, "Paca 1.0.0").getByText("—", { exact: true }),
+			releaseCard(page, "Interstorm PRO 1.0.0").getByText("—", { exact: true }),
 		).toBeVisible();
 	});
 });

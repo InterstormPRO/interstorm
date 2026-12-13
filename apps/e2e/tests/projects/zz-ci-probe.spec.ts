@@ -60,7 +60,7 @@ test("probe: code interpreter control", async ({ page, request }) => {
 		request,
 		projectId,
 		agent.id,
-		"hello [[paca-echo-tools]]",
+		"hello [[interstorm-echo-tools]]",
 	);
 	await page.goto(
 		`${BASE_URL}/projects/${projectId}/conversations/${conversationId}`,

@@ -6,10 +6,10 @@ Feature: Binding knowledge bases to an agent
   The agent detail page therefore carries a "Knowledge" tab listing every base
   with one checkbox each, and toggling a checkbox replaces the agent's whole
   binding set (PUT .../kb-bindings). That set is the entire authorization story
-  for retrieval — whether Paca retrieves passages automatically or the agent
+  for retrieval — whether Interstorm PRO retrieves passages automatically or the agent
   calls its own rag_search tool, an unbound base is out of reach.
 
-  The tab is hidden for ACP agents because Paca's own chat loop is the only
+  The tab is hidden for ACP agents because Interstorm PRO's own chat loop is the only
   retrieval path: an ACP agent runs its own tooling and never receives
   retrieved passages. Changing the bindings takes agents:write on the agent;
   the "Manage knowledge bases" shortcut to the workspace library only appears

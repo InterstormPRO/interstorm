@@ -3,12 +3,12 @@
 // Task 4.8, the fast path: a chat agent runs inside the backend - no sandbox,
 // no environment, no filesystem, no code execution - and still hands over a
 // real file. The model calls create_document / create_spreadsheet /
-// create_presentation (Paca's own MCP tools, see apps/mcp/src/tools/
+// create_presentation (Interstorm PRO's own MCP tools, see apps/mcp/src/tools/
 // office-tools.ts), the MCP server renders the bytes and uploads them through
 // the agent API, and the runner announces the result as an "attachment" event.
 //
 // Nothing here uploads a file by hand and nothing here is a fixture: the mock
-// model only *names* the call (scripts/perf/mock-llm.py, [[paca-tool:<preset>]]),
+// model only *names* the call (scripts/perf/mock-llm.py, [[interstorm-tool:<preset>]]),
 // and every byte downloaded below was rendered by the office writers. That is
 // the difference from projects/chat-artifacts.spec.ts, which exercises the
 // artifact surface with a fake bridge and pre-uploaded bytes - this leg
@@ -67,7 +67,7 @@ interface GeneratedFile {
 const GENERATED: GeneratedFile[] = [
 	{
 		subject: "a Word document",
-		marker: "[[paca-tool:release-notes]]",
+		marker: "[[interstorm-tool:release-notes]]",
 		fileName: "release-notes.docx",
 		contentType:
 			"application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -75,7 +75,7 @@ const GENERATED: GeneratedFile[] = [
 	},
 	{
 		subject: "an Excel workbook",
-		marker: "[[paca-tool:budget-sheet]]",
+		marker: "[[interstorm-tool:budget-sheet]]",
 		fileName: "budget-2026.xlsx",
 		contentType:
 			"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -83,7 +83,7 @@ const GENERATED: GeneratedFile[] = [
 	},
 	{
 		subject: "a slide deck",
-		marker: "[[paca-tool:quarterly-deck]]",
+		marker: "[[interstorm-tool:quarterly-deck]]",
 		fileName: "quarterly-review.pptx",
 		contentType:
 			"application/vnd.openxmlformats-officedocument.presentationml.presentation",

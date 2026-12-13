@@ -15,8 +15,8 @@ Feature: Linking, unlinking and automating Git in a project's settings
   Rule: Linked repositories
 
     Scenario: A linked repository shows its branch and the bot to mention
-      Given the project has "acme/web" linked, served by "paca-bot"
-      Then the repository is listed with its default branch "main" and "@paca-bot"
+      Given the project has "acme/web" linked, served by "interstorm-bot"
+      Then the repository is listed with its default branch "main" and "@interstorm-bot"
       And the "Using it" tab shows the mention to type
 
     Scenario: Unlinking asks for confirmation

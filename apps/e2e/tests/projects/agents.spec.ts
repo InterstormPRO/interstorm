@@ -592,7 +592,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 			}),
 		).toBeVisible();
 		await expect(
-			setup.getByText(/paca-acp-bridge run --agent-id/),
+			setup.getByText(/interstorm-acp-bridge run --agent-id/),
 		).toBeVisible();
 		await expect(setup.getByText("Not connected")).toBeVisible();
 
@@ -651,7 +651,7 @@ test.describe("Creating an ACP-type agent and setting up its local bridge", () =
 			}),
 		).toBeVisible();
 		await expect(
-			page.getByText(/paca-acp-bridge run --agent-id/),
+			page.getByText(/interstorm-acp-bridge run --agent-id/),
 		).toBeVisible();
 		await expect(page.getByText("Not connected")).toBeVisible();
 	});

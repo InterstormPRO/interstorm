@@ -13,7 +13,7 @@ const COMPOSE_FILE =
 	path.resolve(__dirname, "../../../../deploy/docker-compose.e2e.yml");
 
 /** The stream core appends Git automation events to, and plugins' own events. */
-const TRIGGER_STREAM = "paca.plugin_trigger_events";
+const TRIGGER_STREAM = "interstorm.plugin_trigger_events";
 
 function compose(args: string[]): string {
 	return execFileSync("docker", ["compose", "-f", COMPOSE_FILE, ...args], {
@@ -27,7 +27,7 @@ function compose(args: string[]): string {
 export function stackReachable(): boolean {
 	try {
 		compose(["exec", "-T", "valkey", "valkey-cli", "ping"]);
-		compose(["exec", "-T", "postgres", "pg_isready", "-U", "paca"]);
+		compose(["exec", "-T", "postgres", "pg_isready", "-U", "interstorm"]);
 		return true;
 	} catch {
 		return false;
@@ -41,9 +41,9 @@ function sql(statement: string): string {
 		"postgres",
 		"psql",
 		"-U",
-		"paca",
+		"interstorm",
 		"-d",
-		"paca",
+		"interstorm",
 		"-v",
 		"ON_ERROR_STOP=1",
 		"-tA",

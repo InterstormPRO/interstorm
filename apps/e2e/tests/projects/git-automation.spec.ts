@@ -45,7 +45,7 @@ const LINKED = {
 	default_branch: "main",
 	clone_url: "https://git.example.test/acme/web.git",
 	identity_id: null,
-	identity_handle: "paca-bot",
+	identity_handle: "interstorm-bot",
 	created_at: "2026-10-01T00:00:00Z",
 };
 
@@ -56,8 +56,8 @@ const CONNECTION = {
 	kind: "app",
 	scope: "shared",
 	project_id: null,
-	handle: "paca-bot",
-	display_name: "Paca",
+	handle: "interstorm-bot",
+	display_name: "Interstorm PRO",
 	expires_at: null,
 	created_at: "2026-10-01T00:00:00Z",
 };
@@ -170,7 +170,7 @@ test.describe("Project Git automation", () => {
 
 			await expect(repositoriesPanel(page).getByText("acme/web", { exact: true })).toBeVisible();
 			await expect(repositoriesPanel(page).getByText("main", { exact: true })).toBeVisible();
-			await expect(repositoriesPanel(page).getByText("@paca-bot").first()).toBeVisible();
+			await expect(repositoriesPanel(page).getByText("@interstorm-bot").first()).toBeVisible();
 			await expect(page.getByRole("tab", { name: /^Using it/ })).toBeVisible();
 		});
 

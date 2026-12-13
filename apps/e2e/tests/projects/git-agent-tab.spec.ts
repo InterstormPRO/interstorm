@@ -46,8 +46,8 @@ const IDENTITY = {
 	host: "git.example.test",
 	kind: "app",
 	scope: "agent",
-	handle: "paca-reviewer",
-	display_name: "Paca Reviewer",
+	handle: "interstorm-reviewer",
+	display_name: "Interstorm PRO Reviewer",
 	expires_at: null,
 	created_at: "2026-10-01T00:00:00Z",
 };
@@ -237,7 +237,7 @@ test.describe("Agent Git tab", () => {
 			await expect(
 				page.getByText("Own identity", { exact: true }),
 			).toBeVisible();
-			await expect(page.getByText("@paca-reviewer")).toBeVisible();
+			await expect(page.getByText("@interstorm-reviewer")).toBeVisible();
 			await page.getByRole("button", { name: "Remove" }).click();
 			const dialog = dialogPanel(page);
 			await expect(dialog).toBeVisible();

@@ -23,7 +23,7 @@ import { useSyncScaffold } from "../helpers/sync";
 
 const { name } = useSyncScaffold("E2E_RTREPL_");
 
-const REPLICA_B = "paca-e2e-realtime-b";
+const REPLICA_B = "interstorm-e2e-realtime-b";
 const B_PORT = 3102;
 const EDITOR = {
 	"docs:read": true,
@@ -45,7 +45,7 @@ function startReplicaB(): void {
 	// Same environment as the stack's replica, so the same Valkey and API.
 	const env = docker([
 		"inspect",
-		"paca-e2e-realtime-1",
+		"interstorm-e2e-realtime-1",
 		"--format",
 		"{{range .Config.Env}}{{println .}}{{end}}",
 	])
@@ -54,7 +54,7 @@ function startReplicaB(): void {
 			/^(PORT|NODE_ENV|API_URL|REDIS_URL|CORS_ORIGINS|LOG_LEVEL)=/.test(l),
 		)
 		.concat("REPLICA_ID=replica-b");
-	const dir = mkdtempSync(path.join(tmpdir(), "paca-replica-"));
+	const dir = mkdtempSync(path.join(tmpdir(), "interstorm-replica-"));
 	const file = path.join(dir, "env");
 	writeFileSync(file, `${env.join("\n")}\n`);
 	docker([
@@ -63,12 +63,12 @@ function startReplicaB(): void {
 		"--name",
 		REPLICA_B,
 		"--network",
-		"paca-e2e_default",
+		"interstorm-e2e_default",
 		"-p",
 		`${B_PORT}:3001`,
 		"--env-file",
 		file,
-		"paca-realtime:e2e",
+		"interstorm-realtime:e2e",
 	]);
 }
 

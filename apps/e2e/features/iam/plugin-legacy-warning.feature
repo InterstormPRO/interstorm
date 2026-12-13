@@ -28,7 +28,7 @@ Feature: Plugins on the old permission model
 
     Scenario: Dismissing hides it, remembers the choice, and a newly affected plugin shows it again
       When the banner is dismissed
-      Then it disappears and localStorage "paca-legacy-plugins-banner-dismissed" holds the plugin name
+      Then it disappears and localStorage "interstorm-legacy-plugins-banner-dismissed" holds the plugin name
       And it stays hidden after a reload
       When a second plugin becomes affected
       Then the banner shows again as "Plugins need an update"

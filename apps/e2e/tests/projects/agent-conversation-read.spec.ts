@@ -1,7 +1,7 @@
 // spec: features/projects/agent-conversation-read.feature
 // seed: tests/seed.spec.ts
 //
-// GET /agents/me/conversations/:id is what the Paca MCP's read_conversation
+// GET /agents/me/conversations/:id is what the Interstorm PRO MCP's read_conversation
 // tool calls. The router gates it on conversations:read, judged on the roles
 // of the agent the API key proves (nothing else the client sends counts), over
 // the conversation's own resource; so an IAM condition can limit an agent to

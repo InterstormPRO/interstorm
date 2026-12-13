@@ -73,11 +73,11 @@ test.describe("Feedback", () => {
 		await page.getByRole("menuitem", { name: "Send feedback" }).click();
 		const popup = await popupPromise;
 		// The popup event can fire while the page is still about:blank.
-		await popup.waitForURL(/\/Paca-AI\/paca\/issues\/new\/choose/);
+		await popup.waitForURL(/\/InterstormPRO\/interstorm\/issues\/new\/choose/);
 
 		const url = new URL(popup.url());
 		expect(url.origin).toBe(ISSUES_ORIGIN);
-		expect(url.pathname).toBe("/Paca-AI/paca/issues/new/choose");
+		expect(url.pathname).toBe("/InterstormPRO/interstorm/issues/new/choose");
 		// The app itself stays where it was.
 		await expect(page).toHaveURL(/\/home/);
 	});
@@ -97,11 +97,11 @@ test.describe("Feedback", () => {
 		const popupPromise = page.waitForEvent("popup");
 		await page.getByRole("button", { name: "Report this issue" }).click();
 		const popup = await popupPromise;
-		await popup.waitForURL(/\/Paca-AI\/paca\/issues\/new\?/);
+		await popup.waitForURL(/\/InterstormPRO\/interstorm\/issues\/new\?/);
 
 		const url = new URL(popup.url());
 		expect(url.origin).toBe(ISSUES_ORIGIN);
-		expect(url.pathname).toBe("/Paca-AI/paca/issues/new");
+		expect(url.pathname).toBe("/InterstormPRO/interstorm/issues/new");
 		const params = url.searchParams;
 		expect(params.get("template")).toBe("bug_report.yml");
 		expect(params.get("title")).toMatch(/^\[Bug\] .+/);
@@ -151,7 +151,7 @@ test.describe("Feedback", () => {
 		const popupPromise = page.waitForEvent("popup");
 		await page.getByRole("button", { name: "Report this issue" }).click();
 		const popup = await popupPromise;
-		await popup.waitForURL(/\/Paca-AI\/paca\/issues\/new\?/);
+		await popup.waitForURL(/\/InterstormPRO\/interstorm\/issues\/new\?/);
 		const params = new URL(popup.url()).searchParams;
 		expect(params.get("template")).toBe("bug_report.yml");
 		expect(params.get("logs")).toContain("E2E_FORCED_ERROR");

@@ -99,7 +99,7 @@ test.describe("Git webhook intake", () => {
 		await authRequest(request);
 		for (const op of ["ping", "mint_credential", "verify_and_parse_webhook"]) {
 			const response = await request.post(
-				`${API_URL}/plugins/com.paca.github/_git/${op}`,
+				`${API_URL}/plugins/com.interstorm.github/_git/${op}`,
 				{ data: {} },
 			);
 			expect(response.status(), op).not.toBe(200);

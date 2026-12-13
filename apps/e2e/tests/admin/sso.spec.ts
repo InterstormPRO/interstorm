@@ -91,9 +91,9 @@ async function updateProvider(
 
 /**
  * The browser can't resolve "mock-oidc", and Playwright can't intercept a
- * request the browser reaches by following a redirect. So the Paca sign-in
+ * request the browser reaches by following a redirect. So the Interstorm PRO sign-in
  * redirect itself is rewritten to point at the provider's published port.
- * The provider then redirects straight back to Paca, and the API redeems the
+ * The provider then redirects straight back to Interstorm PRO, and the API redeems the
  * code at mock-oidc:9090 — mock-oauth2-server takes the ID token's issuer
  * from that request's Host, so it still matches the configured issuer.
  */
@@ -252,7 +252,7 @@ test.describe("Single sign-on (SSO)", () => {
 				`${BASE_URL}/api/v1/auth/sso/${SLUG}/callback`,
 			);
 			await dialog.getByLabel("Issuer URL").fill(ISSUER_URL);
-			await dialog.getByLabel("Client ID").fill("paca-e2e");
+			await dialog.getByLabel("Client ID").fill("interstorm-e2e");
 			await dialog.getByLabel("Client secret").fill("e2e-client-secret");
 			await dialog.getByRole("button", { name: "Save" }).click();
 			await expect(dialog).toBeHidden();

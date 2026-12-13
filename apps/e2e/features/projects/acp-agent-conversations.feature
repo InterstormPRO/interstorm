@@ -1,7 +1,7 @@
 @projects @agents @conversations @acp
 Feature: Conversations with an ACP agent
   An ACP agent runs on the user's own machine: a local bridge daemon connects
-  to Paca over the /agent-bridge/ws WebSocket, authenticates with the agent's
+  to Interstorm PRO over the /agent-bridge/ws WebSocket, authenticates with the agent's
   bridge token, and receives "start_turn" / "pause_turn" / "stop_turn"
   messages. The bridge reports progress back as "turn_status" messages.
 

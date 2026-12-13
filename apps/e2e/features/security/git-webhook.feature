@@ -1,6 +1,6 @@
 @security @git
 Feature: The Git webhook intake and internal provider routes
-  Git platforms call POST /git/webhooks/{endpointKey} without any Paca
+  Git platforms call POST /git/webhooks/{endpointKey} without any Interstorm PRO
   credentials; the provider plugin verifies the delivery's signature. Anything
   that does not name a real endpoint is turned away before the body is read. A
   provider's internal operations are never reachable from a browser.

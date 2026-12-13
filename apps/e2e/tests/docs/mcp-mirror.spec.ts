@@ -1,4 +1,4 @@
-// spec: Paca-AI/paca#747 PR 8 — a document edited as a file while a person
+// spec: InterstormPRO/interstorm#747 PR 8 — a document edited as a file while a person
 // edits it in the web editor.
 //
 // The CLI's pull and push (apps/mcp/build: run `bun install` and `bun run
@@ -80,7 +80,7 @@ test.describe("MCP mirror", () => {
 		page,
 		request,
 	}) => {
-		const { PacaAPIDocClient } = await loadMcp("api/index.js");
+		const { InterstormAPIDocClient } = await loadMcp("api/index.js");
 		const { runPull } = await loadMcp("cli/pull.js");
 		const { runPush } = await loadMcp("cli/push.js");
 		const run = newRunId();
@@ -92,7 +92,9 @@ test.describe("MCP mirror", () => {
 		});
 		expect(keyRes.ok()).toBeTruthy();
 		const key = (await keyRes.json()).data as { id: string; key: string };
-		const work = fs.mkdtempSync(path.join(os.tmpdir(), "paca-e2e-mirror-"));
+		const work = fs.mkdtempSync(
+			path.join(os.tmpdir(), "interstorm-e2e-mirror-"),
+		);
 
 		try {
 			const created = await request.post(
@@ -109,7 +111,7 @@ test.describe("MCP mirror", () => {
 				return (await res.json()).data.content as Array<{ id: string }>;
 			};
 
-			const client = new PacaAPIDocClient({
+			const client = new InterstormAPIDocClient({
 				baseURL: BASE_URL,
 				apiKey: key.key,
 			});
@@ -191,7 +193,9 @@ test.describe("MCP mirror", () => {
 			// 3. Push is refused: the document changed since the pull.
 			said.length = 0;
 			expect(await push(), said.join("\n")).toBe(2);
-			expect(said.join("\n")).toContain("the document changed in Paca");
+			expect(said.join("\n")).toContain(
+				"the document changed in Interstorm PRO",
+			);
 			expect(JSON.stringify(await readBlocks())).toBe(
 				JSON.stringify(browserBlocks),
 			);

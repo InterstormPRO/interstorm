@@ -1,4 +1,4 @@
-# paca-e2e-skills
+# interstorm-e2e-skills
 
 A fixture repository for the end-to-end skill-catalog specs
 (`apps/e2e/tests/skills/skill-git-import.spec.ts`). It is served by the

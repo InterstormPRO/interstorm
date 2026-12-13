@@ -67,7 +67,7 @@ const HTML_REPLY = `Here is the card:
 \`\`\`html
 <!doctype html>
 <html>
-  <body><h1>Paca business card</h1></body>
+  <body><h1>Interstorm PRO business card</h1></body>
 </html>
 \`\`\`
 `;
@@ -245,7 +245,10 @@ test.describe("Artifacts in a chat reply", () => {
 		await expect(inline).toHaveCount(1);
 		// The security boundary - see apps/web/src/components/chat/artifacts.tsx.
 		await expect(inline).toHaveAttribute("sandbox", "allow-scripts");
-		await expect(inline).toHaveAttribute("srcdoc", /Paca business card/);
+		await expect(inline).toHaveAttribute(
+			"srcdoc",
+			/Interstorm PRO business card/,
+		);
 
 		await page.getByRole("button", { name: "Preview" }).click();
 		const dialog = page.getByRole("dialog");

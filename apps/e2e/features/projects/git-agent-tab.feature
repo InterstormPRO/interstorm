@@ -28,8 +28,8 @@ Feature: An agent's Git tab
       And the browser is sent to the platform's approval page
 
     Scenario: An own identity shows the bot and can be removed
-      Given the agent has its own identity "paca-reviewer"
-      Then the tab shows "Own identity" and "@paca-reviewer"
+      Given the agent has its own identity "interstorm-reviewer"
+      Then the tab shows "Own identity" and "@interstorm-reviewer"
       When the user clicks "Remove"
       Then the platform is asked to delete that identity
 

@@ -80,7 +80,7 @@ function askPayload(
 		options: a.options.map((label) => ({ label })),
 		multiSelect: a.multiSelect === true,
 	}));
-	return { type: "paca-ask-question", ...shaped[0], questions: shaped };
+	return { type: "interstorm-ask-question", ...shaped[0], questions: shaped };
 }
 
 /** One comment for the whole batch, as the tool posts it. */
@@ -89,7 +89,7 @@ function askBatch(
 ): Json {
 	return {
 		type: "codeBlock",
-		props: { language: "paca-ask" },
+		props: { language: "interstorm-ask" },
 		content: [text(JSON.stringify(askPayload(asks)))],
 		children: [],
 	};
@@ -104,7 +104,7 @@ function askEvents(toolCallId: string, payload: Json): [string, Json][] {
 			{
 				sessionUpdate: "tool_call",
 				toolCallId,
-				title: "mcp: paca  ask user question",
+				title: "mcp: interstorm  ask user question",
 				rawInput: {},
 			},
 		],
@@ -119,7 +119,7 @@ function askEvents(toolCallId: string, payload: Json): [string, Json][] {
 						type: "content",
 						content: {
 							type: "text",
-							text: `Question shown to the user. Stop now and wait.\n\n\`\`\`paca-ask\n${JSON.stringify(
+							text: `Question shown to the user. Stop now and wait.\n\n\`\`\`interstorm-ask\n${JSON.stringify(
 								payload,
 							)}\n\`\`\``,
 						},
@@ -140,7 +140,7 @@ function replyAnswers(blocks: Block[] | null): Json[] | null {
 		try {
 			const payload = JSON.parse(raw) as Json;
 			if (
-				payload.type === "paca-ask-answer" &&
+				payload.type === "interstorm-ask-answer" &&
 				Array.isArray(payload.answers)
 			) {
 				return payload.answers as Json[];
@@ -462,7 +462,7 @@ for (const kind of ["task", "doc"] as const) {
 			for (const option of ["Test 1", "Test 2", "Test 3"]) {
 				await expect(card.getByRole("button", { name: option })).toBeVisible();
 			}
-			await expect(page.getByText("paca-ask-question")).toHaveCount(0);
+			await expect(page.getByText("interstorm-ask-question")).toHaveCount(0);
 		});
 
 		test("Picking an option posts a reply that mentions the asker", async ({
@@ -659,7 +659,7 @@ async function openChatTranscript(
 
 const askCall = (toolCallId: string, question: string, options: string[]) =>
 	askEvents(toolCallId, {
-		type: "paca-ask-question",
+		type: "interstorm-ask-question",
 		question,
 		options: options.map((label) => ({ label })),
 		multiSelect: false,
@@ -680,7 +680,7 @@ test.describe("A question in a chat conversation is shown as a card", () => {
 		await card.getByRole("button", { name: "Test 1" }).click();
 
 		await expect.poll(() => sent.length).toBeGreaterThan(0);
-		expect(sent[0]).toContain("paca-ask-answer");
+		expect(sent[0]).toContain("interstorm-ask-answer");
 		expect(sent[0]).toContain("Test 1");
 	});
 

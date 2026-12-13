@@ -3,7 +3,7 @@ import { BASE_URL } from "./e2e-api";
 
 type BridgeMessage = Record<string, unknown> & { type: string };
 
-/** A minimal stand-in for the local paca-acp-bridge daemon. */
+/** A minimal stand-in for the local interstorm-acp-bridge daemon. */
 export class FakeBridge {
 	private socket: WebSocket;
 	private received: BridgeMessage[] = [];
@@ -60,7 +60,7 @@ export class FakeBridge {
 		return found as BridgeMessage;
 	}
 
-	/** Reports a turn status back to Paca, as the real daemon would. */
+	/** Reports a turn status back to Interstorm PRO, as the real daemon would. */
 	reportTurnStatus(conversationId: string, status: string): void {
 		this.socket.send(
 			JSON.stringify({

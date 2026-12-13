@@ -1,17 +1,17 @@
 # End-to-End Tests
 
-Playwright-based end-to-end tests for the paca web application.
+Playwright-based end-to-end tests for the interstorm web application.
 
 ## Prerequisites
 
 - Bun ≥ 1.0
-- Docker (for the dedicated E2E stack below), or any other running paca stack
+- Docker (for the dedicated E2E stack below), or any other running interstorm stack
   reachable at `E2E_BASE_URL`
 
 ## E2E stack
 
 `deploy/docker-compose.e2e.yml` defines an isolated stack (project name
-`paca-e2e`, admin `admin` / `e2e-admin-password`, gateway on `http://localhost`).
+`interstorm-e2e`, admin `admin` / `e2e-admin-password`, gateway on `http://localhost`).
 Two scripts wrap it:
 
 ```bash
@@ -22,9 +22,9 @@ bun run stack:up
 bun run stack:down
 ```
 
-`stack:up` first builds `paca-agent-server-goose:e2e`, which the compose file
+`stack:up` first builds `interstorm-agent-server-goose:e2e`, which the compose file
 references but does not build itself, and `apps/mcp` — the compose file mounts
-that checkout into `agent-runner` as `PACA_MCP_DEV_SOURCE_DIR`, so a chat turn
+that checkout into `agent-runner` as `INTERSTORM_MCP_DEV_SOURCE_DIR`, so a chat turn
 runs this tree's MCP tools rather than the npm package baked into the image.
 It then runs `docker compose up -d --build --wait`.
 
@@ -188,9 +188,9 @@ SQL connection through `tests/helpers/e2e-api.ts` and clean them up under their
 own prefix.
 
 Two things make them assertable without a real model: `mock-llm` echoes back the
-part of the prompt a message marks with `[[paca-echo-context:<needle>]]` (so the
+part of the prompt a message marks with `[[interstorm-echo-context:<needle>]]` (so the
 system prompt the real loop built — memory, sources — is what gets asserted) and
-`[[paca-echo-tools]]` answers with the tool names that were offered. Waits for a
+`[[interstorm-echo-tools]]` answers with the tool names that were offered. Waits for a
 cron tick are longer than Playwright's default 30 s per-test budget, which is why
 the automation spec sets its own timeout.
 
@@ -202,8 +202,8 @@ on a bare socket (`sync-protocol`, `sync-entities`, `sync-authorization`,
 `sync-resilience`) and in the browser with the feature flag on (`sync-ui`).
 `sync-gaps` covers row versions and `If-Match`, the client op id, the change
 head and the outbox (it repairs changes by writing to the e2e Postgres with
-`docker exec paca-e2e-postgres-1 psql`). `sync-replicas` starts a second
-realtime container (`paca-e2e-realtime-b`, published on port 3102, same network
+`docker exec interstorm-e2e-postgres-1 psql`). `sync-replicas` starts a second
+realtime container (`interstorm-e2e-realtime-b`, published on port 3102, same network
 and Valkey) and checks collaborative editing across the two replicas, including
 killing one; it needs `docker` and removes the container when it finishes.
 Switches:
@@ -212,7 +212,7 @@ Switches:
   protocol; `E2E_SYNC_OFF=1` runs `sync-ui.spec.ts` on the plain protocol, for
   comparison.
 - The "log lost or trimmed" specs delete and trim keys with
-  `docker exec paca-e2e-valkey-1 valkey-cli` and skip themselves when that is
+  `docker exec interstorm-e2e-valkey-1 valkey-cli` and skip themselves when that is
   not available (a stack that is not the local e2e compose project).
 - In Chromium, `context.setOffline` does not close the page's socket, so the browser spec checks in-place delivery after going back online; a real reconnect with a cursor is checked on a bare socket in `sync-resilience`.
 - `sync-resilience` includes slow cases (a replay of 1 010 changes, a 70 second

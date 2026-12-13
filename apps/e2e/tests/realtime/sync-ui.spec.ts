@@ -46,7 +46,7 @@ const joinAcks = new WeakMap<Page, string[]>();
 
 test.beforeEach(async ({ page }) => {
 	await page.addInitScript((flag) => {
-		window.localStorage.setItem("paca.realtime.sync", flag);
+		window.localStorage.setItem("interstorm.realtime.sync", flag);
 	}, FLAG);
 	const acks: string[] = [];
 	joinAcks.set(page, acks);
@@ -608,7 +608,7 @@ test.describe("two people at once", () => {
 async function secondBrowserAsAdmin(browser: Browser, projectId: string) {
 	const context = await browser.newContext();
 	await context.addInitScript(() => {
-		window.localStorage.setItem("paca.realtime.sync", "1");
+		window.localStorage.setItem("interstorm.realtime.sync", "1");
 	});
 	const page = await context.newPage();
 	joinAcks.set(page, []);
@@ -754,7 +754,7 @@ test.describe("the connection", () => {
 
 		const legacyContext = await browser.newContext();
 		await legacyContext.addInitScript(() => {
-			window.localStorage.setItem("paca.realtime.sync", "0");
+			window.localStorage.setItem("interstorm.realtime.sync", "0");
 		});
 		const legacy = await legacyContext.newPage();
 		joinAcks.set(legacy, []);

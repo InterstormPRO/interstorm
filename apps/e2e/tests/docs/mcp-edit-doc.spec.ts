@@ -1,4 +1,4 @@
-// spec: Paca-AI/paca#747 PR 6 — MCP edit_doc against the real API.
+// spec: InterstormPRO/interstorm#747 PR 6 — MCP edit_doc against the real API.
 //
 // API only (the `request` fixture, no page): runs the MCP server's own
 // edit_doc code with an API key, then checks that the nine blocks the edit
@@ -128,8 +128,11 @@ test.describe("MCP edit_doc", () => {
 		test(`changing one line by ${by} leaves the nine other stored blocks identical`, async ({
 			request,
 		}) => {
-			const { PacaAPIClient, PacaAPIDocClient, PacaAPIExtendedClient } =
-				await loadMcp("api/index.js");
+			const {
+				InterstormAPIClient,
+				InterstormAPIDocClient,
+				InterstormAPIExtendedClient,
+			} = await loadMcp("api/index.js");
 			const { handleFilesystemDocTool } = await loadMcp(
 				"tools/filesystem-doc-tools.js",
 			);
@@ -174,9 +177,9 @@ test.describe("MCP edit_doc", () => {
 						new_string: "Push the tag",
 						note: `e2e: one-line edit by ${by}`,
 					},
-					new PacaAPIClient(config),
-					new PacaAPIDocClient(config),
-					new PacaAPIExtendedClient(config),
+					new InterstormAPIClient(config),
+					new InterstormAPIDocClient(config),
+					new InterstormAPIExtendedClient(config),
 				);
 				expect(result.isError, result.content?.[0]?.text).toBeFalsy();
 

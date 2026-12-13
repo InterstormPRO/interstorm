@@ -14,10 +14,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/Paca-AI/api/internal/config"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 // openRouteGroups is the complete list of routes a caller holding NO

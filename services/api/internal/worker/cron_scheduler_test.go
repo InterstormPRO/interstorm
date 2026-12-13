@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // fakeCronRepo implements automationGraphReader with just enough behavior to

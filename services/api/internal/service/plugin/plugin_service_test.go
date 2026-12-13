@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	pluginsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/plugin"
 )
 
 // ---------------------------------------------------------------------------
@@ -205,8 +205,8 @@ func TestListPlugins_Empty(t *testing.T) {
 
 func TestListPlugins_ReturnsAll(t *testing.T) {
 	svc, _ := newSvc(t)
-	seedPlugin(t, svc, "com.paca.checklist", true)
-	seedPlugin(t, svc, "com.paca.bdd", true)
+	seedPlugin(t, svc, "com.interstorm.checklist", true)
+	seedPlugin(t, svc, "com.interstorm.bdd", true)
 
 	got, err := svc.ListPlugins(context.Background())
 	if err != nil {
@@ -224,10 +224,10 @@ func TestListPlugins_ReturnsAll(t *testing.T) {
 func TestInstallPlugin_Success(t *testing.T) {
 	svc, _ := newSvc(t)
 	p, err := svc.InstallPlugin(context.Background(), plugindom.InstallInput{
-		Name:    "com.paca.test",
+		Name:    "com.interstorm.test",
 		Version: "0.1.0",
 		Manifest: plugindom.PluginManifest{
-			ID:      "com.paca.test",
+			ID:      "com.interstorm.test",
 			Version: "0.1.0",
 		},
 		Enabled: true,
@@ -238,8 +238,8 @@ func TestInstallPlugin_Success(t *testing.T) {
 	if p.ID == uuid.Nil {
 		t.Error("expected non-nil ID")
 	}
-	if p.Name != "com.paca.test" {
-		t.Errorf("expected name %q, got %q", "com.paca.test", p.Name)
+	if p.Name != "com.interstorm.test" {
+		t.Errorf("expected name %q, got %q", "com.interstorm.test", p.Name)
 	}
 	if p.InstalledAt.IsZero() {
 		t.Error("expected InstalledAt to be set")
@@ -262,10 +262,10 @@ func TestInstallPlugin_IncompatibleHostVersion_ReturnsError(t *testing.T) {
 	svc := pluginsvc.New(repo).WithHostVersion("1.0.0")
 
 	_, err := svc.InstallPlugin(context.Background(), plugindom.InstallInput{
-		Name:    "com.paca.toonew",
+		Name:    "com.interstorm.toonew",
 		Version: "1.0.0",
 		Manifest: plugindom.PluginManifest{
-			ID:             "com.paca.toonew",
+			ID:             "com.interstorm.toonew",
 			Version:        "1.0.0",
 			MinCoreVersion: "2.0.0",
 		},
@@ -280,10 +280,10 @@ func TestInstallPlugin_CompatibleHostVersion_Succeeds(t *testing.T) {
 	svc := pluginsvc.New(repo).WithHostVersion("2.0.0")
 
 	p, err := svc.InstallPlugin(context.Background(), plugindom.InstallInput{
-		Name:    "com.paca.compatible",
+		Name:    "com.interstorm.compatible",
 		Version: "1.0.0",
 		Manifest: plugindom.PluginManifest{
-			ID:             "com.paca.compatible",
+			ID:             "com.interstorm.compatible",
 			Version:        "1.0.0",
 			MinCoreVersion: "2.0.0",
 		},
@@ -291,7 +291,7 @@ func TestInstallPlugin_CompatibleHostVersion_Succeeds(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if p.Name != "com.paca.compatible" {
+	if p.Name != "com.interstorm.compatible" {
 		t.Errorf("expected plugin to be installed, got %q", p.Name)
 	}
 }
@@ -303,10 +303,10 @@ func TestInstallPlugin_UnsetHostVersion_NeverBlocks(t *testing.T) {
 	svc, _ := newSvc(t)
 
 	_, err := svc.InstallPlugin(context.Background(), plugindom.InstallInput{
-		Name:    "com.paca.anyversion",
+		Name:    "com.interstorm.anyversion",
 		Version: "1.0.0",
 		Manifest: plugindom.PluginManifest{
-			ID:             "com.paca.anyversion",
+			ID:             "com.interstorm.anyversion",
 			Version:        "1.0.0",
 			MinCoreVersion: "99.0.0",
 		},
@@ -327,7 +327,7 @@ func TestCheckHostCompatibility_UsableStandaloneBeforeSideEffects(t *testing.T) 
 	svc := pluginsvc.New(repo).WithHostVersion("1.0.0")
 
 	err := svc.CheckHostCompatibility(plugindom.PluginManifest{
-		ID:             "com.paca.toonew",
+		ID:             "com.interstorm.toonew",
 		Version:        "2.0.0",
 		MinCoreVersion: "2.0.0",
 	})
@@ -350,7 +350,7 @@ func TestCheckHostCompatibility_UsableStandaloneBeforeSideEffects(t *testing.T) 
 	}
 
 	if err := svc.CheckHostCompatibility(plugindom.PluginManifest{
-		ID:             "com.paca.compatible",
+		ID:             "com.interstorm.compatible",
 		Version:        "1.0.0",
 		MinCoreVersion: "1.0.0",
 	}); err != nil {
@@ -360,12 +360,12 @@ func TestCheckHostCompatibility_UsableStandaloneBeforeSideEffects(t *testing.T) 
 
 func TestInstallPlugin_DuplicateName_ReturnsErrNameTaken(t *testing.T) {
 	svc, _ := newSvc(t)
-	seedPlugin(t, svc, "com.paca.dup", true)
+	seedPlugin(t, svc, "com.interstorm.dup", true)
 
 	_, err := svc.InstallPlugin(context.Background(), plugindom.InstallInput{
-		Name:     "com.paca.dup",
+		Name:     "com.interstorm.dup",
 		Version:  "2.0.0",
-		Manifest: plugindom.PluginManifest{ID: "com.paca.dup", Version: "2.0.0"},
+		Manifest: plugindom.PluginManifest{ID: "com.interstorm.dup", Version: "2.0.0"},
 	})
 	if !errors.Is(err, plugindom.ErrNameTaken) {
 		t.Errorf("expected ErrNameTaken, got %v", err)
@@ -378,7 +378,7 @@ func TestInstallPlugin_DuplicateName_ReturnsErrNameTaken(t *testing.T) {
 
 func TestUpdatePlugin_Version(t *testing.T) {
 	svc, _ := newSvc(t)
-	p := seedPlugin(t, svc, "com.paca.update", true)
+	p := seedPlugin(t, svc, "com.interstorm.update", true)
 
 	newVersion := "2.0.0"
 	updated, err := svc.UpdatePlugin(context.Background(), p.ID, plugindom.UpdateInput{
@@ -394,7 +394,7 @@ func TestUpdatePlugin_Version(t *testing.T) {
 
 func TestUpdatePlugin_Disable(t *testing.T) {
 	svc, _ := newSvc(t)
-	p := seedPlugin(t, svc, "com.paca.disable", true)
+	p := seedPlugin(t, svc, "com.interstorm.disable", true)
 
 	disabled := false
 	updated, err := svc.UpdatePlugin(context.Background(), p.ID, plugindom.UpdateInput{
@@ -410,7 +410,7 @@ func TestUpdatePlugin_Disable(t *testing.T) {
 
 func TestUpdatePlugin_UpdatedAt_Advances(t *testing.T) {
 	svc, _ := newSvc(t)
-	p := seedPlugin(t, svc, "com.paca.ts", true)
+	p := seedPlugin(t, svc, "com.interstorm.ts", true)
 	before := p.UpdatedAt
 
 	time.Sleep(time.Millisecond)
@@ -427,10 +427,10 @@ func TestUpdatePlugin_UpdatedAt_Advances(t *testing.T) {
 func TestUpdatePlugin_IncompatibleHostVersion_ReturnsError(t *testing.T) {
 	repo := newFakePluginRepo()
 	svc := pluginsvc.New(repo).WithHostVersion("1.0.0")
-	p := seedPlugin(t, svc, "com.paca.upgrade-gate", true)
+	p := seedPlugin(t, svc, "com.interstorm.upgrade-gate", true)
 
 	newManifest := plugindom.PluginManifest{
-		ID:             "com.paca.upgrade-gate",
+		ID:             "com.interstorm.upgrade-gate",
 		Version:        "2.0.0",
 		MinCoreVersion: "5.0.0",
 	}
@@ -453,7 +453,7 @@ func TestUpdatePlugin_NotFound(t *testing.T) {
 
 func TestUpdatePlugin_NoFields_Idempotent(t *testing.T) {
 	svc, _ := newSvc(t)
-	p := seedPlugin(t, svc, "com.paca.noop", true)
+	p := seedPlugin(t, svc, "com.interstorm.noop", true)
 	updated, err := svc.UpdatePlugin(context.Background(), p.ID, plugindom.UpdateInput{})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -469,7 +469,7 @@ func TestUpdatePlugin_NoFields_Idempotent(t *testing.T) {
 
 func TestDeletePlugin_Success(t *testing.T) {
 	svc, _ := newSvc(t)
-	p := seedPlugin(t, svc, "com.paca.delete", true)
+	p := seedPlugin(t, svc, "com.interstorm.delete", true)
 
 	if err := svc.DeletePlugin(context.Background(), p.ID); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -497,7 +497,7 @@ func TestDeletePlugin_NotFound(t *testing.T) {
 
 func TestUpdateExtensionSetting_CreatesEntry(t *testing.T) {
 	svc, _ := newSvc(t)
-	p := seedPlugin(t, svc, "com.paca.pref", true)
+	p := seedPlugin(t, svc, "com.interstorm.pref", true)
 
 	setting, err := svc.UpdateExtensionSetting(context.Background(), plugindom.UpdateExtensionSettingInput{
 		PluginID:       p.ID,
@@ -517,7 +517,7 @@ func TestUpdateExtensionSetting_CreatesEntry(t *testing.T) {
 
 func TestUpdateExtensionSetting_Upsert_OverwritesExisting(t *testing.T) {
 	svc, _ := newSvc(t)
-	p := seedPlugin(t, svc, "com.paca.pref2", true)
+	p := seedPlugin(t, svc, "com.interstorm.pref2", true)
 	input := plugindom.UpdateExtensionSettingInput{
 		PluginID:       p.ID,
 		ExtensionPoint: "sidebar.project.section",
@@ -544,8 +544,8 @@ func TestUpdateExtensionSetting_Upsert_OverwritesExisting(t *testing.T) {
 
 func TestListExtensionSettings_ScopedToPlugin(t *testing.T) {
 	svc, _ := newSvc(t)
-	p1 := seedPlugin(t, svc, "com.paca.pref3a", true)
-	p2 := seedPlugin(t, svc, "com.paca.pref3b", true)
+	p1 := seedPlugin(t, svc, "com.interstorm.pref3a", true)
+	p2 := seedPlugin(t, svc, "com.interstorm.pref3b", true)
 
 	_, _ = svc.UpdateExtensionSetting(context.Background(), plugindom.UpdateExtensionSettingInput{
 		PluginID: p1.ID, ExtensionPoint: "ep1",
@@ -584,9 +584,9 @@ func TestListExtensionSettingsForPlugins_EmptyInput(t *testing.T) {
 
 func TestListExtensionSettingsForPlugins_MultiplePlugins(t *testing.T) {
 	svc, _ := newSvc(t)
-	p1 := seedPlugin(t, svc, "com.paca.multi1", true)
-	p2 := seedPlugin(t, svc, "com.paca.multi2", true)
-	p3 := seedPlugin(t, svc, "com.paca.multi3", true)
+	p1 := seedPlugin(t, svc, "com.interstorm.multi1", true)
+	p2 := seedPlugin(t, svc, "com.interstorm.multi2", true)
+	p3 := seedPlugin(t, svc, "com.interstorm.multi3", true)
 
 	// Add settings for p1 and p2, but not p3
 	_, _ = svc.UpdateExtensionSetting(context.Background(), plugindom.UpdateExtensionSettingInput{
@@ -625,8 +625,8 @@ func TestListExtensionSettingsForPlugins_MultiplePlugins(t *testing.T) {
 
 func TestListExtensionSettingsForPlugins_PluginsWithNoSettings(t *testing.T) {
 	svc, _ := newSvc(t)
-	p1 := seedPlugin(t, svc, "com.paca.nosettings1", true)
-	p2 := seedPlugin(t, svc, "com.paca.nosettings2", true)
+	p1 := seedPlugin(t, svc, "com.interstorm.nosettings1", true)
+	p2 := seedPlugin(t, svc, "com.interstorm.nosettings2", true)
 
 	grouped, err := svc.ListExtensionSettingsForPlugins(context.Background(), []uuid.UUID{p1.ID, p2.ID})
 	if err != nil {
@@ -647,7 +647,7 @@ func TestListExtensionSettingsForPlugins_PluginsWithNoSettings(t *testing.T) {
 // ---------------------------------------------------------------------------
 
 func timeLoggingManifest(extra ...string) plugindom.PluginManifest {
-	m := plugindom.PluginManifest{ID: "com.paca.time-logging"}
+	m := plugindom.PluginManifest{ID: "com.interstorm.time-logging"}
 	for _, k := range append([]string{"time_logging:manage_all"}, extra...) {
 		m.CustomPermissions = append(m.CustomPermissions, plugindom.CustomPermission{Key: k, Label: k})
 	}
@@ -660,7 +660,7 @@ func TestPluginActions_FollowInstallUpdateAndDelete(t *testing.T) {
 	repo := newFakePluginRepo()
 	svc := pluginsvc.New(repo).WithActionRegistry(reg)
 
-	p, err := svc.InstallPlugin(ctx, plugindom.InstallInput{Name: "com.paca.time-logging", Version: "1.0.0", Manifest: timeLoggingManifest(), Enabled: true})
+	p, err := svc.InstallPlugin(ctx, plugindom.InstallInput{Name: "com.interstorm.time-logging", Version: "1.0.0", Manifest: timeLoggingManifest(), Enabled: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -695,7 +695,7 @@ func TestPluginActions_ClashRefusesInstall(t *testing.T) {
 	ctx := context.Background()
 	reg := iam.NewRegistry()
 	svc := pluginsvc.New(newFakePluginRepo()).WithActionRegistry(reg)
-	if _, err := svc.InstallPlugin(ctx, plugindom.InstallInput{Name: "com.paca.time-logging", Version: "1", Manifest: timeLoggingManifest(), Enabled: true}); err != nil {
+	if _, err := svc.InstallPlugin(ctx, plugindom.InstallInput{Name: "com.interstorm.time-logging", Version: "1", Manifest: timeLoggingManifest(), Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	// A different plugin id whose namespace is the same cannot take the action over.
@@ -714,7 +714,7 @@ func TestPluginActions_ClashRefusesInstall(t *testing.T) {
 func TestPluginActions_SyncAtStartup(t *testing.T) {
 	ctx := context.Background()
 	repo := newFakePluginRepo()
-	if _, err := pluginsvc.New(repo).InstallPlugin(ctx, plugindom.InstallInput{Name: "com.paca.time-logging", Version: "1", Manifest: timeLoggingManifest(), Enabled: true}); err != nil {
+	if _, err := pluginsvc.New(repo).InstallPlugin(ctx, plugindom.InstallInput{Name: "com.interstorm.time-logging", Version: "1", Manifest: timeLoggingManifest(), Enabled: true}); err != nil {
 		t.Fatal(err)
 	}
 	reg := iam.NewRegistry()

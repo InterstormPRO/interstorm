@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
 )
 
 func TestAgentLists_PageByNameFilterAndSearch(t *testing.T) {

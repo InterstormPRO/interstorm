@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
 )
 
 // A push of the same content from a new commit records the new source and
@@ -19,7 +19,7 @@ func TestUpdateDocument_SourceOnlyKeepsUpdatedAt(t *testing.T) {
 	projectID := uuid.New()
 	d := seedDoc(repo, projectID, hashBlocksA, true)
 
-	first := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "abc"}
+	first := &docdom.DocSource{Repository: "interstorm", Path: "docs/plan.md", Commit: "abc"}
 	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{
 		Content: raw(hashBlocksANewIDs), Source: first,
 	})
@@ -48,7 +48,7 @@ func TestUpdateDocument_SourceOnlyKeepsUpdatedAt(t *testing.T) {
 	}
 
 	// A new commit with new content is a normal edit that keeps the new source.
-	next := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "def"}
+	next := &docdom.DocSource{Repository: "interstorm", Path: "docs/plan.md", Commit: "def"}
 	got, change, err = svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Content: raw(hashBlocksB), Source: next})
 	if err != nil || !change.Content || !change.Source {
 		t.Fatalf("edit: change %+v err %v", change, err)

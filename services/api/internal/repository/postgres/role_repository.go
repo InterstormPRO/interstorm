@@ -14,7 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // RoleRepository is the sqlx implementation of roledom.Repository over the
@@ -32,8 +32,8 @@ var _ roledom.Repository = (*RoleRepository)(nil)
 // invariants span rows: the set of platform-wide full-access holders, and the
 // single default role.
 const (
-	lockWildcardHolders = "paca.iam.wildcard_holders"
-	lockDefaultRole     = "paca.iam.default_role"
+	lockWildcardHolders = "interstorm.iam.wildcard_holders"
+	lockDefaultRole     = "interstorm.iam.default_role"
 )
 
 type roleRecord struct {

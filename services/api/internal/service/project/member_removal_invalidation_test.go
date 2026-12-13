@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 )
 
 // countingInvalidator counts Invalidate calls, which recordingInvalidator

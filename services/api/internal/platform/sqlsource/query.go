@@ -47,7 +47,7 @@ func CapStatement(engine, stmt string, wrappable bool, limit int) string {
 	case EnginePostgreSQL, EngineMySQL:
 		// The newlines matter: a trailing "-- comment" in stmt must not
 		// comment out the closing parenthesis.
-		return "SELECT * FROM (\n" + stmt + "\n) AS paca_query LIMIT " + strconv.Itoa(limit+1)
+		return "SELECT * FROM (\n" + stmt + "\n) AS interstorm_query LIMIT " + strconv.Itoa(limit+1)
 	}
 	return stmt
 }

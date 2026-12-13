@@ -32,10 +32,10 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOMAXPROCS=$GOMAXPROCS GOMEM
 FROM alpine:3.21
 
 # Release tag this image was built from (e.g. "v1.2.3"), baked in by CD via
-# --build-arg. Read at startup as PACA_VERSION; defaults to "dev" for local
+# --build-arg. Read at startup as INTERSTORM_VERSION; defaults to "dev" for local
 # builds. See internal/config/load.go and internal/transport/http/handler/version_handler.go.
-ARG PACA_VERSION=dev
-ENV PACA_VERSION=$PACA_VERSION
+ARG INTERSTORM_VERSION=dev
+ENV INTERSTORM_VERSION=$INTERSTORM_VERSION
 
 # ffmpeg converts meeting Egress audio; LibreOffice renders Office documents
 # (docx/xlsx/pptx) to PDF for the in-app attachment preview (see

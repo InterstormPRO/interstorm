@@ -7,12 +7,12 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // GenerateConversationImageForAgent handles

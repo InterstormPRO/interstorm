@@ -10,11 +10,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 // scopeRecordingAnnotationSvc records the scope the handler attached to the

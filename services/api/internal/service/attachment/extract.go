@@ -16,10 +16,10 @@ import (
 	_ "image/jpeg"
 	_ "image/png"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
-	"github.com/Paca-AI/api/internal/webfetch"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/webfetch"
 )
 
 // This file holds the text extraction a human upload runs synchronously,

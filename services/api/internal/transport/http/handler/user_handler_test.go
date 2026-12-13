@@ -14,10 +14,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	domainuser "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	domainuser "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 // ---------------------------------------------------------------------------

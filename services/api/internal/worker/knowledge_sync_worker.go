@@ -3,7 +3,7 @@ package worker
 // Task 4.6's periodic passes. Three cadences, one worker:
 //
 //   - the project mirror, every half minute: the customer's acceptance is that
-//     a document edited in Paca has its new chunks searchable within a minute,
+//     a document edited in Interstorm PRO has its new chunks searchable within a minute,
 //     and thirty seconds plus the ingest worker's two-second poll leaves room
 //     for an embedding call;
 //   - the web refresh scan, every minute: it only asks kb-db which pages are
@@ -24,7 +24,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // Cadence defaults. See the file comment for why each number is what it is.

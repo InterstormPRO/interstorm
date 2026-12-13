@@ -13,10 +13,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 func discardLogger() *slog.Logger {

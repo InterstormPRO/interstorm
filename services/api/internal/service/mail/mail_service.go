@@ -25,10 +25,10 @@ import (
 
 	"github.com/google/uuid"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	mbx "github.com/Paca-AI/api/internal/platform/mailbox"
-	"github.com/Paca-AI/api/internal/platform/netguard"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	mbx "github.com/InterstormPRO/interstorm/services/api/internal/platform/mailbox"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // Transport is one mailbox's mail surface. mbx.Transport is the production

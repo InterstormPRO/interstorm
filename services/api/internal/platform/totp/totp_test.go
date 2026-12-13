@@ -54,8 +54,8 @@ func TestVerifySkewAndReplayStep(t *testing.T) {
 }
 
 func TestProvisioningURI(t *testing.T) {
-	u := ProvisioningURI("Paca", "alice", "ABC")
-	for _, want := range []string{"otpauth://totp/Paca:alice?", "secret=ABC", "issuer=Paca"} {
+	u := ProvisioningURI("Interstorm PRO", "alice", "ABC")
+	for _, want := range []string{"otpauth://totp/Interstorm%20PRO:alice?", "secret=ABC", "issuer=Interstorm+PRO"} {
 		if !strings.Contains(u, want) {
 			t.Errorf("uri %q missing %q", u, want)
 		}

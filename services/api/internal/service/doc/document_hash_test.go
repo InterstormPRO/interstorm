@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
 )
 
 const hashBlocksA = `[{"id":"a1","type":"paragraph","content":[{"type":"text","text":"hello","styles":{}}]}]`

@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/jev"
-	"github.com/Paca-AI/api/internal/worker"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/jev"
+	"github.com/InterstormPRO/interstorm/services/api/internal/worker"
 )
 
 // ---------------------------------------------------------------------------

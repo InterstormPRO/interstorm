@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 func TestCollabSocket_OnlySafeTokensAreKept(t *testing.T) {

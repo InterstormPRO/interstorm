@@ -9,17 +9,17 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
-// AnnotationHandler handles page-annotation endpoints — the Paca browser
+// AnnotationHandler handles page-annotation endpoints — the Interstorm PRO browser
 // extension's on-page comments (apps/extension). See
 // docs/ai-agent/environment-management.md's "Port Forwarding" section for
 // the underlying forwarded-port feature these attach to.

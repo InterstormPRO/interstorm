@@ -43,7 +43,7 @@ formatters:
       simplify: true
     goimports:
       local-prefixes:
-        - github.com/Paca-AI/api
+        - github.com/InterstormPRO/interstorm/services/api
 
 issues:
   max-issues-per-linter: 50

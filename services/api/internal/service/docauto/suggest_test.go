@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
 )
 
 // The matcher is tested as what it is: a pure function over the template's

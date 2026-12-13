@@ -95,7 +95,7 @@ func Load() (*Config, error) {
 		errs = append(errs, fmt.Errorf("config: KB_APP_DSN and KB_READER_DSN must be set together (leave both empty to disable the knowledge base)"))
 	}
 	// The two mirror cadences (task 4.6). Mirroring is a poll of the main
-	// database, so the interval is the worst case for "edited in Paca, found
+	// database, so the interval is the worst case for "edited in Interstorm PRO, found
 	// by the knowledge base"; a page's own refresh period is how often its
 	// site is read at all.
 	kbSyncInterval, err := parseDuration(env("KB_SYNC_INTERVAL", "30s"))
@@ -331,7 +331,7 @@ func Load() (*Config, error) {
 			Endpoint:        env("STORAGE_ENDPOINT", "rustfs:9000"),
 			PublicURL:       env("STORAGE_PUBLIC_URL", ""),
 			Region:          env("STORAGE_REGION", "us-east-1"),
-			Bucket:          env("STORAGE_BUCKET", "paca"),
+			Bucket:          env("STORAGE_BUCKET", "interstorm"),
 			AccessKeyID:     storageAccessKey,
 			SecretAccessKey: storageSecretKey,
 			UseSSL:          storageUseSSL,
@@ -381,7 +381,7 @@ func Load() (*Config, error) {
 			MCPDir:                env("PLUGINS_MCP_DIR", "./plugins/local/mcp"),
 			SkillsDir:             env("PLUGINS_SKILLS_DIR", "./plugins/local/skills"),
 			S3Prefix:              env("PLUGINS_S3_PREFIX", "plugins"),
-			MarketplaceCatalogURL: env("PLUGINS_MARKETPLACE_CATALOG_URL", "https://raw.githubusercontent.com/Paca-AI/paca-plugins/master/catalog/plugins.json"),
+			MarketplaceCatalogURL: env("PLUGINS_MARKETPLACE_CATALOG_URL", "https://raw.githubusercontent.com/InterstormPRO/interstorm-plugins/master/catalog/plugins.json"),
 			MarketplaceTimeout:    marketplaceTimeout,
 			FetchPrivateHosts:     parseCommaList(env("PLUGIN_FETCH_PRIVATE_HOSTS", "")),
 			Limits: PluginLimitsConfig{
@@ -391,8 +391,8 @@ func Load() (*Config, error) {
 			},
 		},
 		Release: ReleaseConfig{
-			Version:      env("PACA_VERSION", "dev"),
-			UpstreamRepo: env("RELEASE_UPSTREAM_REPO", "Paca-AI/paca"),
+			Version:      env("INTERSTORM_VERSION", "dev"),
+			UpstreamRepo: env("RELEASE_UPSTREAM_REPO", "InterstormPRO/interstorm"),
 			ForkRepo:     env("RELEASE_FORK_REPO", ""),
 			CacheTTL:     releaseCacheTTL,
 			Timeout:      releaseTimeout,

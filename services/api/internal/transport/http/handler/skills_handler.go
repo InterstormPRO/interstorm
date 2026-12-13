@@ -5,13 +5,13 @@ import (
 	"net/http"
 	"sort"
 
-	"github.com/Paca-AI/api/internal/platform/bundledskills"
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/bundledskills"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
-// SkillsHandler serves Paca's Agent Skills: its own bundled skills (see the
+// SkillsHandler serves Interstorm PRO's Agent Skills: its own bundled skills (see the
 // bundledskills package for why those are compiled into the binary) plus
 // skills contributed by enabled plugins.
 type SkillsHandler struct {
@@ -32,7 +32,7 @@ func NewSkillsHandler(pluginSvc pluginrt.Lister, skills pluginrt.SkillReader) *S
 //   - GET /api/v1/skills              → "cli" flavor (default): every
 //     bundled skill plus every skill contributed by an enabled plugin (read
 //     from the local skills store — see pluginrt.ListSkills). Consumed by
-//     scripts/install-paca-skills.sh in place of fetching from GitHub, so
+//     scripts/install-interstorm-skills.sh in place of fetching from GitHub, so
 //     installed content always matches the exact version this instance is
 //     running.
 //   - GET /api/v1/skills?target=agent → "agent" flavor: the same set in the
@@ -42,7 +42,7 @@ func NewSkillsHandler(pluginSvc pluginrt.Lister, skills pluginrt.SkillReader) *S
 //     conversation.
 //
 // In both flavors, routes a plugin declares (SkillsManifest.Routes) are added
-// to the `paca` router skill's table only for plugin skills served in the
+// to the `interstorm` router skill's table only for plugin skills served in the
 // same response, so the router never mentions a skill that is not there.
 func (h *SkillsHandler) ListSkills(w http.ResponseWriter, r *http.Request) {
 	target := r.URL.Query().Get("target")
@@ -52,7 +52,7 @@ func (h *SkillsHandler) ListSkills(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.Error("skills: failed to list plugin-contributed skills", "error", err)
 	} else {
-		// Plugin routes become rows of the `paca` router's table, so the
+		// Plugin routes become rows of the `interstorm` router's table, so the
 		// router mentions exactly the plugin skills served here.
 		skills = bundledskills.ListWithRoutes(target, routes)
 		if len(pluginSkills) > 0 {

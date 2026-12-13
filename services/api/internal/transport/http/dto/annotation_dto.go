@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
+	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
 )
 
 // =========================================================================
@@ -13,7 +13,7 @@ import (
 // =========================================================================
 
 // PageAnnotationResponse is the public view of a page annotation — a
-// comment pinned to one element of one page, created via the Paca browser
+// comment pinned to one element of one page, created via the Interstorm PRO browser
 // extension.
 type PageAnnotationResponse struct {
 	ID                uuid.UUID                     `json:"id"`

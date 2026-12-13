@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS embedding_settings (
 	provider TEXT NOT NULL DEFAULT 'native'
 		CHECK (provider IN ('native', 'ollama', 'openai_compatible')),
 	base_url TEXT NOT NULL DEFAULT '',
-	model TEXT NOT NULL DEFAULT 'paca-hash-v1',
+	model TEXT NOT NULL DEFAULT 'interstorm-hash-v1',
 	dimension INTEGER NOT NULL DEFAULT 1536 CHECK (dimension > 0),
 	api_key_ciphertext TEXT,
 	updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),

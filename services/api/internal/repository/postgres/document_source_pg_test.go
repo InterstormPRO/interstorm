@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 func TestDocumentSource_StoredReadAndListed(t *testing.T) {
@@ -17,7 +17,7 @@ func TestDocumentSource_StoredReadAndListed(t *testing.T) {
 	repo := NewDocumentRepository(f.db)
 
 	now := time.Now()
-	src := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "abc123"}
+	src := &docdom.DocSource{Repository: "interstorm", Path: "docs/plan.md", Commit: "abc123"}
 	d := &docdom.Document{
 		ID: uuid.New(), ProjectID: f.p, Title: "managed", Content: json.RawMessage(`[]`),
 		Source: src, SourceLocked: true, CreatedAt: now, UpdatedAt: now,
@@ -38,7 +38,7 @@ func TestDocumentSource_StoredReadAndListed(t *testing.T) {
 	}
 
 	// An update writes the source and the lock; NULL source reads as nil.
-	next := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md"}
+	next := &docdom.DocSource{Repository: "interstorm", Path: "docs/plan.md"}
 	if _, err := repo.UpdateDocumentAtomic(ctx, d.ID, func(cur *docdom.Document) error {
 		cur.Source, cur.SourceLocked = next, false
 		return nil

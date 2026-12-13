@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 func describingSetup(t *testing.T, capable bool) (*Service, *fakeStore, *fakeProv) {
@@ -28,7 +28,7 @@ func TestDescribeNameless_FillsHandleAndPersists(t *testing.T) {
 	exp := time.Now().Add(24 * time.Hour).UTC()
 	id := st.addIdentity("", "tok-1")
 	pr.describe = func(r gitprovider.DescribeIdentityRequest) (gitprovider.Identity, error) {
-		return gitprovider.Identity{Ref: gitprovider.IdentityRef{ID: r.Identity.ID, Handle: "paca-bot"}, DisplayName: "Paca Bot", ExpiresAt: exp}, nil
+		return gitprovider.Identity{Ref: gitprovider.IdentityRef{ID: r.Identity.ID, Handle: "interstorm-bot"}, DisplayName: "Interstorm PRO Bot", ExpiresAt: exp}, nil
 	}
 	for name, list := range map[string]func() ([]*gitdom.Identity, error){
 		"identities":  func() ([]*gitdom.Identity, error) { return svc.ListIdentities(context.Background()) },
@@ -40,7 +40,7 @@ func TestDescribeNameless_FillsHandleAndPersists(t *testing.T) {
 		if err != nil || len(got) != 1 {
 			t.Fatalf("%s: %v %v", name, got, err)
 		}
-		if got[0].Handle != "paca-bot" || got[0].DisplayName != "Paca Bot" || got[0].ExpiresAt == nil || !got[0].ExpiresAt.Equal(exp) {
+		if got[0].Handle != "interstorm-bot" || got[0].DisplayName != "Interstorm PRO Bot" || got[0].ExpiresAt == nil || !got[0].ExpiresAt.Equal(exp) {
 			t.Errorf("%s: response not filled: %+v", name, got[0])
 		}
 		if len(pr.describeLog) != 1 || pr.describeLog[0].Identity.ID != "tok-1" {

@@ -10,7 +10,7 @@ import (
 	"github.com/Paca-AI/go-blocknote2md"
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // maxFolderDepth bounds the walk up a folder's parents, so a corrupt parent

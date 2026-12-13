@@ -15,7 +15,7 @@ import (
 // without key conflicts.
 type Store struct {
 	client *redis.Client
-	ns     string // namespace prefix, e.g. "paca:"
+	ns     string // namespace prefix, e.g. "interstorm:"
 }
 
 // NewStore returns a Store that prepends ns to every Redis key.

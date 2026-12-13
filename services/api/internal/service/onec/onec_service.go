@@ -16,9 +16,9 @@ import (
 
 	"github.com/google/uuid"
 
-	onecdom "github.com/Paca-AI/api/internal/domain/onec"
-	"github.com/Paca-AI/api/internal/platform/odata1c"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	onecdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/onec"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/odata1c"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // Source is what the service needs from a 1C publication: its metadata and one

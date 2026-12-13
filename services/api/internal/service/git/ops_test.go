@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // opsStore adds the comment index and change-request lookup to the shared fake.
@@ -98,7 +98,7 @@ func (o *opsFake) SearchCode(_ context.Context, r gitprovider.CodeSearchRequest)
 func (o *opsFake) OpenChangeRequest(_ context.Context, r gitprovider.OpenCRRequest) (gitprovider.ChangeRequest, error) {
 	o.rec("OpenChangeRequest", r)
 	return gitprovider.ChangeRequest{Number: "9", Title: r.Title, State: gitprovider.CROpen, Head: gitprovider.Branch{Ref: r.Head, SHA: "h1"},
-		Base: gitprovider.Branch{Ref: r.Base}, Author: "paca-bot[bot]", URL: "https://x/pull/9"}, o.err
+		Base: gitprovider.Branch{Ref: r.Base}, Author: "interstorm-bot[bot]", URL: "https://x/pull/9"}, o.err
 }
 func (o *opsFake) UpdateChangeRequest(_ context.Context, r gitprovider.UpdateCRRequest) (gitprovider.ChangeRequest, error) {
 	o.rec("UpdateChangeRequest", r)
@@ -190,8 +190,8 @@ func newOpsFx(t *testing.T) *opsFx {
 	pr := &opsFake{fakeProv: &fakeProv{}}
 	pr.info.Capabilities = gitprovider.Capabilities{ResolveThreads: true, FileRead: true, CodeSearch: true, Labels: true,
 		ReviewerRequests: true, Assignees: true, Merge: true, RerunChecks: true, Reactions: true}
-	svc := New(st, fakeProviders{p: pr}).WithPublicURL("https://paca.example")
-	ident := st.addIdentity("paca-bot", "app-1")
+	svc := New(st, fakeProviders{p: pr}).WithPublicURL("https://interstorm.example")
+	ident := st.addIdentity("interstorm-bot", "app-1")
 	project, agent := uuid.New(), uuid.New()
 	repo := &gitdom.Repository{ProjectID: project, ProviderID: "p", Host: "git.example", FullPath: "acme/web", DefaultBranch: "main", IdentityID: &ident.ID}
 	if err := st.CreateRepository(context.Background(), repo); err != nil {
@@ -305,7 +305,7 @@ func TestOps_PostCommentAddsFooterIndexesAndAudits(t *testing.T) {
 		t.Fatalf("res = %+v %v", res, err)
 	}
 	req := fx.pr.last.(gitprovider.CommentRequest)
-	if !strings.HasPrefix(req.Body, "Looks good") || !strings.Contains(req.Body, "Posted by **Reviewer** via [Paca](https://paca.example/projects/"+fx.sc.ProjectID.String()+"/conversations/"+fx.sc.ConversationID.String()+")") {
+	if !strings.HasPrefix(req.Body, "Looks good") || !strings.Contains(req.Body, "Posted by **Reviewer** via [Interstorm PRO](https://interstorm.example/projects/"+fx.sc.ProjectID.String()+"/conversations/"+fx.sc.ConversationID.String()+")") {
 		t.Fatalf("body = %q", req.Body)
 	}
 	if req.IdempotencyKey == "" || req.Subject.Kind != gitprovider.SubjectChangeRequest || req.Subject.Number != "7" {
@@ -371,7 +371,7 @@ func ptr[T any](v T) *T                  { return &v }
 
 func TestOps_ChangeRequestContextDegradesGracefully(t *testing.T) {
 	fx := newOpsFx(t)
-	fx.pr.cr = gitprovider.ChangeRequest{Number: "7", Title: "t", Head: gitprovider.Branch{Ref: "paca/x", SHA: "abc"}}
+	fx.pr.cr = gitprovider.ChangeRequest{Number: "7", Title: "t", Head: gitprovider.Branch{Ref: "interstorm/x", SHA: "abc"}}
 	fx.pr.files = gitprovider.ChangedFilePage{Items: []gitprovider.ChangedFile{{Path: "a.go"}}, NextCursor: "n2"}
 	fx.pr.threads = gitprovider.ThreadPage{Items: []gitprovider.Thread{{ID: "t1"}, {ID: "t2", Resolved: true}, {ID: "t3", Outdated: true}}}
 	fx.pr.checkErr = errors.New("ci is down")
@@ -415,7 +415,7 @@ func TestOps_ChangeRequestContextDegradesGracefully(t *testing.T) {
 func TestOps_OpenChangeRequestDefaultsBaseOwnsAndLinksTask(t *testing.T) {
 	fx := newOpsFx(t)
 	fx.st.tasks["paca-12"] = uuid.New()
-	cr, err := fx.svc.OpenChangeRequest(context.Background(), fx.sc, OpenInput{Title: "Fix PACA-12", Body: "Because", Head: "paca/PACA-12-fix"})
+	cr, err := fx.svc.OpenChangeRequest(context.Background(), fx.sc, OpenInput{Title: "Fix PACA-12", Body: "Because", Head: "interstorm/PACA-12-fix"})
 	if err != nil || cr.Number != "9" {
 		t.Fatalf("cr = %+v %v", cr, err)
 	}

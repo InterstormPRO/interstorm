@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // Documents addressed by path: see docdom.DocPathRepository.

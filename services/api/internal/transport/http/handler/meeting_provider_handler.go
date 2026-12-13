@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // MeetingProviderHandler serves the admin meeting-provider settings: the

@@ -11,11 +11,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // docautoTemplateMaxBytes caps the template part of a multipart form request.

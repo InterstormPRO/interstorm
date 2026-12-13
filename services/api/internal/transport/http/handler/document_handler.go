@@ -9,14 +9,14 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // DocumentHandler handles documentation endpoints.

@@ -14,10 +14,10 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	"github.com/Paca-AI/api/internal/events"
-	mbx "github.com/Paca-AI/api/internal/platform/mailbox"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	mbx "github.com/InterstormPRO/interstorm/services/api/internal/platform/mailbox"
 )
 
 // fakePublisher is both halves of the announcement layer at once: the pub/sub

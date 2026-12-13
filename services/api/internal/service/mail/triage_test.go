@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 // TestTriageTransitionTable pins the machine cell by cell. The table in domain/mail

@@ -12,8 +12,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 type fakeEnvLookup struct {

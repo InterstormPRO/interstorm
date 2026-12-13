@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
 )
 
 // --- sqlx model -------------------------------------------------------------

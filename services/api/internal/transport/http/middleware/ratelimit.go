@@ -9,8 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // RateLimit allows each client at most limit requests per window and answers

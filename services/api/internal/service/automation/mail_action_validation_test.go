@@ -15,8 +15,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 func validateMail(t *testing.T, svc *Service, actionType automationdom.ActionType, cfg automationdom.ActionConfig, strict bool) error {

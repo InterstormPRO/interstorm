@@ -12,10 +12,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // An environment Deny role as an admin writes it (restricted access is no

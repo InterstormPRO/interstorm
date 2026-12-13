@@ -14,9 +14,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 type mockNotificationSvc struct {
@@ -174,7 +174,7 @@ func TestNotificationHandler_List_Success(t *testing.T) {
 			TaskTitle:          "Do the thing",
 			TaskNumber:         7,
 			ProjectID:          uuid.New(),
-			ProjectName:        "Paca",
+			ProjectName:        "Interstorm PRO",
 			CreatedAt:          now,
 		},
 	}

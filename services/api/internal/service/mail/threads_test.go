@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 // TestRefKeys is the strong matcher's input. Both headers are folded in because a
@@ -60,12 +60,12 @@ func TestRefKeys(t *testing.T) {
 // ends: the row keeps the letter's own Message-ID so a reply one level down can find
 // it, and the header written on the way out must not name the letter it is in.
 func TestThreadRefsAndAncestors(t *testing.T) {
-	own := "own@paca.example"
+	own := "own@interstorm.example"
 	replied := "parent@customer.example"
 	chain := []string{"first@customer.example", replied}
 
 	stored := threadRefs(replied, own, chain)
-	if strings.Join(stored, ",") != "parent@customer.example,first@customer.example,own@paca.example" {
+	if strings.Join(stored, ",") != "parent@customer.example,first@customer.example,own@interstorm.example" {
 		t.Fatalf("stored refs = %v", stored)
 	}
 
@@ -308,7 +308,7 @@ func TestGetThreadCountsTheLettersStillMissingTheirBody(t *testing.T) {
 	if detail.Mailbox == nil || detail.Mailbox.CredentialSecret != "" {
 		t.Errorf("the detail carries a credential: %+v", detail.Mailbox)
 	}
-	if !detail.Mailbox.HasCredential || detail.Mailbox.Email != "support@paca.example" {
+	if !detail.Mailbox.HasCredential || detail.Mailbox.Email != "support@interstorm.example" {
 		t.Errorf("the detail lost the mailbox the screen shows: %+v", detail.Mailbox)
 	}
 }

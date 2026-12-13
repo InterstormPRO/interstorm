@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
-	drv "github.com/Paca-AI/api/internal/platform/drive"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
+	drv "github.com/InterstormPRO/interstorm/services/api/internal/platform/drive"
 )
 
 // Browse lists one folder for the node panel's folder picker. It is a one-page

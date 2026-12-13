@@ -10,9 +10,9 @@ import (
 
 // Chunked fetch lets a plugin read an HTTP response larger than its fixed
 // host-allocation arena. When a request sets "chunked": true and the full
-// response envelope would not fit, paca.fetch parks the body host-side and
+// response envelope would not fit, interstorm.fetch parks the body host-side and
 // returns only status/headers plus a body_handle and body_size. The plugin
-// then calls paca.fetch again with {"body_handle","offset","limit"} to pull
+// then calls interstorm.fetch again with {"body_handle","offset","limit"} to pull
 // the body one piece at a time. Each chunk travels as base64 inside the JSON
 // envelope (binary-safe, unlike a JSON string), and the handle is released
 // when the last byte is read.

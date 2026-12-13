@@ -1,6 +1,6 @@
 // Package annotationdom defines the PageAnnotation aggregate — a comment a
 // user pins to a specific element on a page running inside an
-// environment's forwarded port, created via the Paca browser extension
+// environment's forwarded port, created via the Interstorm PRO browser extension
 // (apps/extension). See docs/ai-agent/environment-management.md's "Port
 // Forwarding" section for the underlying port-forward feature this
 // attaches to, and the extension's own README for the end-to-end flow.

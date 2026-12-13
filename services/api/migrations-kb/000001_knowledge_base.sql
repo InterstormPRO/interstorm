@@ -16,7 +16,7 @@
 
 -- knowledge_bases ---------------------------------------------------------------------------------
 
--- workspace_id: Paca is single-workspace today (workspace_settings is a
+-- workspace_id: Interstorm PRO is single-workspace today (workspace_settings is a
 -- singleton, see migration 000035). The column exists so introducing real
 -- workspaces later is a data migration, not a schema rebuild; every row
 -- carries the zero UUID for now.

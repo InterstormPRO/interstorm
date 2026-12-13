@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
-	drv "github.com/Paca-AI/api/internal/platform/drive"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
+	drv "github.com/InterstormPRO/interstorm/services/api/internal/platform/drive"
 )
 
 func entry(path, name string) drv.Item {

@@ -39,7 +39,7 @@ CREATE TABLE IF NOT EXISTS skill_packages (
     name        VARCHAR(64)  NOT NULL,
     description TEXT         NOT NULL DEFAULT '',
     version     VARCHAR(32)  NOT NULL DEFAULT '1.0.0',
-    -- builtin  — seeded by Paca itself (reserved for a later phase; phase 2
+    -- builtin  — seeded by Interstorm PRO itself (reserved for a later phase; phase 2
     --            only ever writes uploaded/git rows).
     -- uploaded — a .zip or a folder chosen in the browser.
     -- git      — fetched from a public repository archive.

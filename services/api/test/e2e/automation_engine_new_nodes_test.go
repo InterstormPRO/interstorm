@@ -14,10 +14,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/api/internal/events"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
-	"github.com/Paca-AI/api/internal/worker"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	notificationsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/notification"
+	"github.com/InterstormPRO/interstorm/services/api/internal/worker"
 )
 
 // End-to-end coverage for the automation engine's second wave of nodes:

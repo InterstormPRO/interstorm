@@ -22,11 +22,11 @@ import (
 	"github.com/tetratelabs/wazero/api"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // ErrPayloadTooLarge is wrapped into the error callExport returns when a
@@ -73,41 +73,41 @@ type HostServices struct {
 	// Publisher exposes event emission to plugins.
 	Publisher EventPublisher
 	// Config contains host-side config values exposed to plugins via
-	// paca.config_get when explicitly allowlisted in plugin manifest.
+	// interstorm.config_get when explicitly allowlisted in plugin manifest.
 	Config map[string]string
-	// HTTPClient is used by the paca.http_request host function.
+	// HTTPClient is used by the interstorm.http_request host function.
 	HTTPClient *http.Client
-	// FetchPrivateHosts lists the hostnames paca.fetch may reach on a private
+	// FetchPrivateHosts lists the hostnames interstorm.fetch may reach on a private
 	// address when a plugin's manifest names them explicitly. Nil means none.
 	// HTTPClient's dialer must be built from the same set, or the dial refuses
 	// what the check here accepted.
 	FetchPrivateHosts *netguard.PrivateHosts
-	// AllowedOutboundDomains is the allowlist for paca.http_request outbound
+	// AllowedOutboundDomains is the allowlist for interstorm.http_request outbound
 	// calls.  When empty, all outbound HTTP is blocked.
 	AllowedOutboundDomains []string
-	// Authorizer is the IAM authorizer behind the paca.permission_check host
+	// Authorizer is the IAM authorizer behind the interstorm.permission_check host
 	// function, which takes an IAM action (built-in or plugin-declared,
 	// "<domain>:<verb>"). May be nil, in which case permission_check always
 	// returns false. Satisfied by *iam.Authorizer.
 	Authorizer iam.Checker
-	// Cache backs the paca.cache_get/cache_set/cache_delete host functions
+	// Cache backs the interstorm.cache_get/cache_set/cache_delete host functions
 	// with the host's shared Valkey/Redis instance. May be nil, in which case
 	// cache_get always misses and cache_set/cache_delete are no-ops — a
 	// plugin's Cache is meant for recomputable data, so a missing cache
 	// backend degrades to "always recompute" rather than failing calls.
 	Cache *cache.Store
-	// SettingsReader backs the paca.settings_get host function with the
+	// SettingsReader backs the interstorm.settings_get host function with the
 	// workspace's public branding (the same data GET /branding exposes). May
 	// be nil, in which case settings_get always returns an error.
 	SettingsReader SettingsReader
-	// PasswordSetTokenIssuer backs the paca.password_set_token_issue host
+	// PasswordSetTokenIssuer backs the interstorm.password_set_token_issue host
 	// function. May be nil, in which case password_set_token_issue always
 	// returns an error.
 	PasswordSetTokenIssuer PasswordSetTokenIssuer
 }
 
 // SettingsReader resolves the workspace's current public branding for the
-// paca.settings_get host function.
+// interstorm.settings_get host function.
 type SettingsReader interface {
 	GetBranding(ctx context.Context) (BrandingSnapshot, error)
 }
@@ -123,7 +123,7 @@ func (f SettingsReaderFunc) GetBranding(ctx context.Context) (BrandingSnapshot, 
 }
 
 // BrandingSnapshot is the JSON shape returned to a plugin calling
-// paca.settings_get — deliberately the same field set as the public
+// interstorm.settings_get — deliberately the same field set as the public
 // GET /branding response. Empty fields mean the admin hasn't customized that
 // value; callers should fall back to their own defaults.
 type BrandingSnapshot struct {
@@ -307,7 +307,7 @@ func (r *Runtime) Load(ctx context.Context, p plugindom.Plugin) error {
 		return fmt.Errorf("runtime load %q: wasi: %w", p.Name, err)
 	}
 
-	// Register the paca host module with all host function bridges.
+	// Register the interstorm host module with all host function bridges.
 	if err := r.registerHostModule(ctx, wasmRT, p); err != nil {
 		_ = wasmRT.Close(ctx)
 		return fmt.Errorf("runtime load %q: host module: %w", p.Name, err)
@@ -517,7 +517,7 @@ func (r *Runtime) callExport(ctx context.Context, pluginName, exportName string,
 // plugin that has subscribed to the topic. Event payloads only ever carry
 // non-sensitive, denormalized data (IDs, names, etc.) — a value like a
 // password-set token that would let the holder act as another user is never
-// included here; see paca.password_set_token_issue (registerPasswordSetTokenFunction)
+// included here; see interstorm.password_set_token_issue (registerPasswordSetTokenFunction)
 // for how a plugin instead fetches that kind of value on demand, gated by
 // its own manifest permission, only once it has decided it needs it.
 func (r *Runtime) EmitEvent(ctx context.Context, topic string, payload any) {
@@ -716,13 +716,13 @@ func (r *Runtime) LoadedNames() []string {
 }
 
 // -------------------------------------------------------------------------
-// Host module — paca namespace
+// Host module — interstorm namespace
 // -------------------------------------------------------------------------
 
-// registerHostModule builds the "paca" host module that exports all host
+// registerHostModule builds the "interstorm" host module that exports all host
 // functions available to plugin WASM modules.
 func (r *Runtime) registerHostModule(ctx context.Context, rt wazero.Runtime, p plugindom.Plugin) error {
-	builder := rt.NewHostModuleBuilder("paca")
+	builder := rt.NewHostModuleBuilder("interstorm")
 
 	// --- DB host functions (PLUG-BE-04) ------------------------------------
 	r.registerDBFunctions(builder, p)
@@ -765,8 +765,8 @@ type dbQueryResult struct {
 	Rows    [][]any  `json:"rows"`
 }
 
-// registerDBFunctions adds paca.db_query, paca.db_query2, paca.db_exec,
-// paca.storage_get, paca.storage_set, paca.storage_delete to the host
+// registerDBFunctions adds interstorm.db_query, interstorm.db_query2, interstorm.db_exec,
+// interstorm.storage_get, interstorm.storage_set, interstorm.storage_delete to the host
 // module builder.
 //
 // SET LOCAL search_path only changes how *unqualified* identifiers resolve.
@@ -786,23 +786,23 @@ type dbQueryResult struct {
 func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
 	schema := schemaName(p.Name)
 
-	// paca.db_query(sqlPtr, sqlLen, paramsPtr, paramsLen, resultPtrPtr, resultLenPtr)
+	// interstorm.db_query(sqlPtr, sqlLen, paramsPtr, paramsLen, resultPtrPtr, resultLenPtr)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			sqlStr, err := readString(m, stack[0], stack[1])
 			if err != nil {
-				r.log.Error("paca.db_query: read sql", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.db_query: read sql", "plugin", p.Name, "error", err)
 				return
 			}
 			paramsJSON, err := readString(m, stack[2], stack[3])
 			if err != nil {
-				r.log.Error("paca.db_query: read params", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.db_query: read params", "plugin", p.Name, "error", err)
 				return
 			}
 
 			result, err := r.execQuery(ctx, p, schema, sqlStr, paramsJSON)
 			if err != nil {
-				r.log.Error("paca.db_query: exec", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.db_query: exec", "plugin", p.Name, "error", err)
 				return
 			}
 			resultPtrLen := writeJSONResult(m, result)
@@ -812,7 +812,7 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 			nil).
 		Export("db_query")
 
-	// paca.db_query2(sqlPtr, sqlLen, paramsPtr, paramsLen, resultPtrPtr, resultLenPtr, errPtrPtr, errLenPtr)
+	// interstorm.db_query2(sqlPtr, sqlLen, paramsPtr, paramsLen, resultPtrPtr, resultLenPtr, errPtrPtr, errLenPtr)
 	// Same as db_query but also reports execution errors back to the plugin.
 	// db_query's signature has no error channel, so a query that fails to
 	// execute (e.g. references a column that doesn't exist) silently looks
@@ -826,12 +826,12 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			sqlStr, err := readString(m, stack[0], stack[1])
 			if err != nil {
-				r.log.Error("paca.db_query2: read sql", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.db_query2: read sql", "plugin", p.Name, "error", err)
 				return
 			}
 			paramsJSON, err := readString(m, stack[2], stack[3])
 			if err != nil {
-				r.log.Error("paca.db_query2: read params", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.db_query2: read params", "plugin", p.Name, "error", err)
 				return
 			}
 
@@ -839,7 +839,7 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 			if err != nil {
 				errPtrLen, writeErr := writeToMemory(m, []byte(err.Error()))
 				if writeErr != nil {
-					r.log.Error("paca.db_query2: write error", "plugin", p.Name, "error", writeErr)
+					r.log.Error("interstorm.db_query2: write error", "plugin", p.Name, "error", writeErr)
 					errPtrLen = []uint64{0, 0}
 				}
 				m.Memory().WriteUint32Le(uint32(stack[4]), 0)
@@ -870,7 +870,7 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 			nil).
 		Export("db_query2")
 
-	// paca.db_exec(sqlPtr, sqlLen, paramsPtr, paramsLen, rowsAffectedPtr, errPtrPtr, errLenPtr)
+	// interstorm.db_exec(sqlPtr, sqlLen, paramsPtr, paramsLen, rowsAffectedPtr, errPtrPtr, errLenPtr)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			sqlStr, err := readString(m, stack[0], stack[1])
@@ -898,7 +898,7 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 			nil).
 		Export("db_exec")
 
-	// paca.storage_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
+	// interstorm.storage_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			key, err := readString(m, stack[0], stack[1])
@@ -929,7 +929,7 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 			nil).
 		Export("storage_get")
 
-	// paca.storage_set(keyPtr, keyLen, valuePtr, valueLen) -> (ok i32)
+	// interstorm.storage_set(keyPtr, keyLen, valuePtr, valueLen) -> (ok i32)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			key, _ := readString(m, stack[0], stack[1])
@@ -938,7 +938,7 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 				`INSERT INTO `+schema+`.plugin_kv (key, value) VALUES ($1, $2)
 				 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, key, value)
 			if err != nil {
-				r.log.Error("paca.storage_set", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.storage_set", "plugin", p.Name, "error", err)
 				stack[0] = 0
 				return
 			}
@@ -947,14 +947,14 @@ func (r *Runtime) registerDBFunctions(b wazero.HostModuleBuilder, p plugindom.Pl
 			[]api.ValueType{api.ValueTypeI32}).
 		Export("storage_set")
 
-	// paca.storage_delete(keyPtr, keyLen) -> (ok i32)
+	// interstorm.storage_delete(keyPtr, keyLen) -> (ok i32)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			key, _ := readString(m, stack[0], stack[1])
 			_, err := r.services.DB.ExecContext(ctx,
 				`DELETE FROM `+schema+`.plugin_kv WHERE key = $1`, key)
 			if err != nil {
-				r.log.Error("paca.storage_delete", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.storage_delete", "plugin", p.Name, "error", err)
 				stack[0] = 0
 				return
 			}
@@ -984,8 +984,8 @@ func cacheKeyPrefix(pluginName string) string {
 	return "plugin:" + strconv.Itoa(len(pluginName)) + ":" + pluginName + ":"
 }
 
-// registerCacheFunctions adds paca.cache_get, paca.cache_set, and
-// paca.cache_delete to the host module builder — a TTL-based cache backed by
+// registerCacheFunctions adds interstorm.cache_get, interstorm.cache_set, and
+// interstorm.cache_delete to the host module builder — a TTL-based cache backed by
 // the host's shared Valkey/Redis instance (see HostServices.Cache), as
 // opposed to storage_get/set/delete above which persist durably to the
 // plugin's own Postgres schema with no expiry. Intended for recomputable
@@ -994,7 +994,7 @@ func cacheKeyPrefix(pluginName string) string {
 func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
 	prefix := cacheKeyPrefix(p.Name)
 
-	// paca.cache_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
+	// interstorm.cache_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			key, err := readString(m, stack[0], stack[1])
@@ -1007,7 +1007,7 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 			var value string
 			hit, err := r.services.Cache.Get(ctx, prefix+key, &value)
 			if err != nil {
-				r.log.Error("paca.cache_get", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.cache_get", "plugin", p.Name, "error", err)
 			}
 			if !hit {
 				m.Memory().WriteUint32Le(uint32(stack[2]), 0)
@@ -1026,7 +1026,7 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 			nil).
 		Export("cache_get")
 
-	// paca.cache_set(keyPtr, keyLen, valuePtr, valueLen, ttlSeconds i32) -> (ok i32)
+	// interstorm.cache_set(keyPtr, keyLen, valuePtr, valueLen, ttlSeconds i32) -> (ok i32)
 	// A ttlSeconds of 0 stores the value without expiry. A negative
 	// ttlSeconds is rejected (ok=0) rather than forwarded to Redis, which
 	// would otherwise reject it as an invalid expire time.
@@ -1042,7 +1042,7 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 
 			ttl := time.Duration(ttlSeconds) * time.Second
 			if err := r.services.Cache.Set(ctx, prefix+key, value, ttl); err != nil {
-				r.log.Error("paca.cache_set", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.cache_set", "plugin", p.Name, "error", err)
 				stack[0] = 0
 				return
 			}
@@ -1051,7 +1051,7 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 			[]api.ValueType{api.ValueTypeI32}).
 		Export("cache_set")
 
-	// paca.cache_delete(keyPtr, keyLen) -> (ok i32)
+	// interstorm.cache_delete(keyPtr, keyLen) -> (ok i32)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			key, _ := readString(m, stack[0], stack[1])
@@ -1060,7 +1060,7 @@ func (r *Runtime) registerCacheFunctions(b wazero.HostModuleBuilder, p plugindom
 				return
 			}
 			if err := r.services.Cache.Delete(ctx, prefix+key); err != nil {
-				r.log.Error("paca.cache_delete", "plugin", p.Name, "error", err)
+				r.log.Error("interstorm.cache_delete", "plugin", p.Name, "error", err)
 				stack[0] = 0
 				return
 			}
@@ -1079,11 +1079,11 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 	// Allow SELECT and DML statements that use RETURNING.
 	verb, err := validatePluginSQL(sqlStr, sqlModeQuery)
 	if err != nil {
-		return nil, fmt.Errorf("paca.db_query: %w", err)
+		return nil, fmt.Errorf("interstorm.db_query: %w", err)
 	}
 	isDML := verb != "select"
 	if isDML {
-		if err := r.checkWriteAllowed(caller, sqlStr, "paca.db_query"); err != nil {
+		if err := r.checkWriteAllowed(caller, sqlStr, "interstorm.db_query"); err != nil {
 			return nil, err
 		}
 	}
@@ -1095,30 +1095,30 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 	if tables, cols := r.sensitiveReadTables(caller, sqlStr); len(tables) > 0 {
 		aliases, err = checkSensitiveReadShape(sqlStr, cols, tables)
 		if err != nil {
-			return nil, fmt.Errorf("paca.db_query: %w", err)
+			return nil, fmt.Errorf("interstorm.db_query: %w", err)
 		}
 	}
 
 	var queryParams []any
 	if paramsJSON != "" && paramsJSON != "null" {
 		if err := json.Unmarshal([]byte(paramsJSON), &queryParams); err != nil {
-			return nil, fmt.Errorf("paca.db_query: parse params: %w", err)
+			return nil, fmt.Errorf("interstorm.db_query: parse params: %w", err)
 		}
 	}
 
 	tx, err := r.services.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return nil, fmt.Errorf("paca.db_query: %w", err)
+		return nil, fmt.Errorf("interstorm.db_query: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
-		return nil, fmt.Errorf("paca.db_query: set search_path: %w", err)
+		return nil, fmt.Errorf("interstorm.db_query: set search_path: %w", err)
 	}
 
 	rows, err := tx.QueryContext(ctx, sqlStr, queryParams...)
 	if err != nil {
-		return nil, fmt.Errorf("paca.db_query: %w", err)
+		return nil, fmt.Errorf("interstorm.db_query: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 
@@ -1160,7 +1160,7 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 		return nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, fmt.Errorf("paca.db_query: commit: %w", err)
+		return nil, fmt.Errorf("interstorm.db_query: commit: %w", err)
 	}
 
 	if sensitive := r.sensitiveColumnsForQuery(caller, sqlStr); len(sensitive) > 0 {
@@ -1186,8 +1186,8 @@ func (r *Runtime) execQuery(ctx context.Context, caller plugindom.Plugin, schema
 // github_integrations/github_repositories used to live here too (they
 // predate the per-plugin schema model and lived in core `public`), but
 // migrations/000007_remove_github_tables.sql dropped them from public and
-// paca-plugin-github/backend/migrations/0001_create_github_tables.sql
-// recreates them under its own plugin_data_com_paca_github schema — so
+// interstorm-plugin-github/backend/migrations/0001_create_github_tables.sql
+// recreates them under its own plugin_data_com_interstorm_github schema — so
 // they're now an ordinary plugin-owned-schema case, protected via that
 // plugin's own BackendManifest.SensitiveFields instead of this registry.
 var coreSensitiveFields = map[string][]string{
@@ -1212,7 +1212,7 @@ var coreSensitiveFields = map[string][]string{
 // under the coreSensitiveFields model. checkWriteAllowed rejects any DML
 // statement referencing one of these outright, before it ever consults
 // RequestedSensitiveFields. Reads are unaffected: SELECTing role/membership
-// metadata (e.g. for paca.members_list-style dashboards) is still governed
+// metadata (e.g. for interstorm.members_list-style dashboards) is still governed
 // by coreSensitiveFields as before — these tables have no sensitive value
 // column to redact, so an ordinary SELECT already returns everything.
 var alwaysBlockedWriteTables = map[string]struct{}{
@@ -1261,7 +1261,7 @@ func stripSQLComments(sqlStr string) string {
 // optional ONLY keyword (e.g. "DELETE FROM ONLY users") is skipped so it
 // isn't mistaken for the table name itself.
 //
-// Like paca-plugin-dashboard's own query guard, this is a lightweight
+// Like interstorm-plugin-dashboard's own query guard, this is a lightweight
 // pattern match rather than a full SQL parser: adequate as a
 // defense-in-depth signal over plugin-authored SQL, not a guarantee for
 // arbitrarily obfuscated queries. Callers must run stripSQLComments on
@@ -1515,39 +1515,39 @@ func redactColumns(cols []string, rows [][]any, sensitive map[string]struct{}) {
 // execStatement runs a single INSERT/UPDATE/DELETE statement scoped to the plugin schema.
 func (r *Runtime) execStatement(ctx context.Context, caller plugindom.Plugin, schema, sqlStr, paramsJSON string) (int64, error) {
 	if _, err := validatePluginSQL(sqlStr, sqlModeExec); err != nil {
-		return 0, fmt.Errorf("paca.db_exec: %w", err)
+		return 0, fmt.Errorf("interstorm.db_exec: %w", err)
 	}
-	if err := r.checkWriteAllowed(caller, sqlStr, "paca.db_exec"); err != nil {
+	if err := r.checkWriteAllowed(caller, sqlStr, "interstorm.db_exec"); err != nil {
 		return 0, err
 	}
 
 	var queryParams []any
 	if paramsJSON != "" && paramsJSON != "null" {
 		if err := json.Unmarshal([]byte(paramsJSON), &queryParams); err != nil {
-			return 0, fmt.Errorf("paca.db_exec: parse params: %w", err)
+			return 0, fmt.Errorf("interstorm.db_exec: parse params: %w", err)
 		}
 	}
 
 	tx, err := r.services.DB.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, fmt.Errorf("paca.db_exec: %w", err)
+		return 0, fmt.Errorf("interstorm.db_exec: %w", err)
 	}
 	defer func() { _ = tx.Rollback() }()
 
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path TO "+schema+",public"); err != nil {
-		return 0, fmt.Errorf("paca.db_exec: set search_path: %w", err)
+		return 0, fmt.Errorf("interstorm.db_exec: set search_path: %w", err)
 	}
 
 	res, err := tx.ExecContext(ctx, sqlStr, queryParams...)
 	if err != nil {
-		return 0, fmt.Errorf("paca.db_exec: %w", err)
+		return 0, fmt.Errorf("interstorm.db_exec: %w", err)
 	}
 	rowsAffected, err := res.RowsAffected()
 	if err != nil {
 		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, fmt.Errorf("paca.db_exec: commit: %w", err)
+		return 0, fmt.Errorf("interstorm.db_exec: commit: %w", err)
 	}
 	return rowsAffected, nil
 }
@@ -1586,18 +1586,18 @@ func (r *Runtime) loadTaskAssigneeIDs(ctx context.Context, taskIDs []uuid.UUID) 
 	return result, rows.Err()
 }
 
-// registerCoreFunctions adds paca.tasks_list, paca.task_get,
-// paca.project_get, paca.members_list to the host module builder.
+// registerCoreFunctions adds interstorm.tasks_list, interstorm.task_get,
+// interstorm.project_get, interstorm.members_list to the host module builder.
 // All results are scoped to the authorised project extracted from the
 // request context value set by the Gin auth middleware.
 func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.Plugin) {
-	// paca.tasks_list(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
+	// interstorm.tasks_list(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			projectIDStr, _ := readString(m, stack[0], stack[1])
 			projectID, err := uuid.Parse(projectIDStr)
 			if err != nil {
-				copy(stack, writeErrorResult(m, fmt.Errorf("paca.tasks_list: invalid project_id: %w", err)))
+				copy(stack, writeErrorResult(m, fmt.Errorf("interstorm.tasks_list: invalid project_id: %w", err)))
 				return
 			}
 
@@ -1654,7 +1654,7 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			[]api.ValueType{api.ValueTypeI64, api.ValueTypeI64}).
 		Export("tasks_list")
 
-	// paca.task_get(taskIdPtr, taskIdLen) -> (jsonPtr, jsonLen)
+	// interstorm.task_get(taskIdPtr, taskIdLen) -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			taskIDStr, _ := readString(m, stack[0], stack[1])
@@ -1690,7 +1690,7 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			[]api.ValueType{api.ValueTypeI64, api.ValueTypeI64}).
 		Export("task_get")
 
-	// paca.project_get(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
+	// interstorm.project_get(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			projectIDStr, _ := readString(m, stack[0], stack[1])
@@ -1715,7 +1715,7 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 			[]api.ValueType{api.ValueTypeI64, api.ValueTypeI64}).
 		Export("project_get")
 
-	// paca.members_list(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
+	// interstorm.members_list(projectIdPtr, projectIdLen) -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			projectIDStr, _ := readString(m, stack[0], stack[1])
@@ -1763,12 +1763,12 @@ func (r *Runtime) registerCoreFunctions(b wazero.HostModuleBuilder, _ plugindom.
 // Workspace branding read-only function
 // -------------------------------------------------------------------------
 
-// registerSettingsFunction adds paca.settings_get to the host module
+// registerSettingsFunction adds interstorm.settings_get to the host module
 // builder. Follows the same out-pointer-args convention as
 // registerFetchFunction (no WASM result values; the guest passes pointers
 // to where the host should write the response ptr/len).
 func (r *Runtime) registerSettingsFunction(b wazero.HostModuleBuilder, _ plugindom.Plugin) {
-	// paca.settings_get(resPtrPtr, resLenPtr)
+	// interstorm.settings_get(resPtrPtr, resLenPtr)
 	//   resPtrPtr – pointer to uint32 that receives response JSON ptr
 	//   resLenPtr – pointer to uint32 that receives response JSON len
 	//
@@ -1812,8 +1812,8 @@ func (r *Runtime) registerSettingsFunction(b wazero.HostModuleBuilder, _ plugind
 type pluginRequestKey struct{}
 
 // WithPluginRequest attaches the serialised HTTP request payload to a context
-// so that the host functions paca.http_request_body and
-// paca.http_request_headers can retrieve it.
+// so that the host functions interstorm.http_request_body and
+// interstorm.http_request_headers can retrieve it.
 func WithPluginRequest(ctx context.Context, payload *HTTPRequest) context.Context {
 	return context.WithValue(ctx, pluginRequestKey{}, payload)
 }
@@ -1886,7 +1886,7 @@ func (r *Runtime) callerHolds(ctx context.Context, req *HTTPRequest, pluginID st
 
 func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
 	pluginID := p.ID.String()
-	// paca.http_request_body() -> (bodyPtr, bodyLen)
+	// interstorm.http_request_body() -> (bodyPtr, bodyLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			req, _ := ctx.Value(pluginRequestKey{}).(*HTTPRequest)
@@ -1899,7 +1899,7 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 		}), nil, []api.ValueType{api.ValueTypeI64, api.ValueTypeI64}).
 		Export("http_request_body")
 
-	// paca.http_request_headers() -> (jsonPtr, jsonLen)
+	// interstorm.http_request_headers() -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			req, _ := ctx.Value(pluginRequestKey{}).(*HTTPRequest)
@@ -1911,7 +1911,7 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 		}), nil, []api.ValueType{api.ValueTypeI64, api.ValueTypeI64}).
 		Export("http_request_headers")
 
-	// paca.http_caller_identity() -> (jsonPtr, jsonLen)
+	// interstorm.http_caller_identity() -> (jsonPtr, jsonLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			req, _ := ctx.Value(pluginRequestKey{}).(*HTTPRequest)
@@ -1928,14 +1928,14 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 		}), nil, []api.ValueType{api.ValueTypeI64, api.ValueTypeI64}).
 		Export("http_caller_identity")
 
-	// paca.http_respond(statusCode i32, bodyPtr, bodyLen) — no-op; response is
+	// interstorm.http_respond(statusCode i32, bodyPtr, bodyLen) — no-op; response is
 	// returned from HandleRequest by the SDK wrapper.
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(_ context.Context, _ api.Module, _ []uint64) {
 		}), []api.ValueType{api.ValueTypeI32, api.ValueTypeI64, api.ValueTypeI64}, nil).
 		Export("http_respond")
 
-	// paca.permission_check(actionPtr, actionLen) -> (ok i32)
+	// interstorm.permission_check(actionPtr, actionLen) -> (ok i32)
 	//
 	// Checks whether the current caller (from the request context set by
 	// WithPluginRequest) may perform the given IAM action ("<domain>:<verb>",
@@ -1967,7 +1967,7 @@ func (r *Runtime) registerHTTPFunctions(b wazero.HostModuleBuilder, p plugindom.
 // -------------------------------------------------------------------------
 
 func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom.Plugin) {
-	// paca.event_emit(topicPtr, topicLen, payloadPtr, payloadLen) -> (ok i32)
+	// interstorm.event_emit(topicPtr, topicLen, payloadPtr, payloadLen) -> (ok i32)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(ctx context.Context, m api.Module, stack []uint64) {
 			topic, _ := readString(m, stack[0], stack[1])
@@ -1979,12 +1979,12 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 				if v == nil {
 					v = map[string]any{}
 				}
-				if err := r.services.Publisher.Publish(ctx, "paca.events", map[string]any{
+				if err := r.services.Publisher.Publish(ctx, "interstorm.events", map[string]any{
 					"type":    topic,
 					"source":  p.Name,
 					"payload": v,
 				}); err != nil {
-					r.log.Error("paca.event_emit", "plugin", p.Name, "error", err)
+					r.log.Error("interstorm.event_emit", "plugin", p.Name, "error", err)
 					stack[0] = 0
 					return
 				}
@@ -1996,7 +1996,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 				// automates on never touches this stream.
 				if len(r.TriggersForTopic(topic)) > 0 {
 					if err := r.services.Publisher.Append(ctx, events.StreamPluginTriggerEvents, topic, v); err != nil {
-						r.log.Error("paca.event_emit: append to automation trigger stream", "plugin", p.Name, "topic", topic, "error", err)
+						r.log.Error("interstorm.event_emit: append to automation trigger stream", "plugin", p.Name, "topic", topic, "error", err)
 					}
 				}
 			}
@@ -2005,7 +2005,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			[]api.ValueType{api.ValueTypeI32}).
 		Export("event_emit")
 
-	// paca.event_subscribe — no-op; subscriptions are declared in plugin.json.
+	// interstorm.event_subscribe — no-op; subscriptions are declared in plugin.json.
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(_ context.Context, _ api.Module, stack []uint64) {
 			stack[0] = 1
@@ -2013,8 +2013,8 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			[]api.ValueType{api.ValueTypeI32}).
 		Export("event_subscribe")
 
-	// paca.activity_record(payloadPtr i64, payloadLen i64) -> ok i32
-	// Appends a task-activity event to the paca.activities stream so the
+	// interstorm.activity_record(payloadPtr i64, payloadLen i64) -> ok i32
+	// Appends a task-activity event to the interstorm.activities stream so the
 	// ActivityConsumer worker can persist it to PostgreSQL.
 	// Payload JSON shape:
 	//   {"task_id":"uuid","activity_type":"task.checklist.created","content":{...}}
@@ -2029,7 +2029,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 				Content      any    `json:"content"`
 			}
 			if err := json.Unmarshal([]byte(raw), &inp); err != nil || inp.TaskID == "" || inp.ActivityType == "" {
-				r.log.Warn("paca.activity_record: invalid payload", "plugin", p.Name)
+				r.log.Warn("interstorm.activity_record: invalid payload", "plugin", p.Name)
 				stack[0] = 0
 				return
 			}
@@ -2037,7 +2037,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			// Validate task_id is a well-formed UUID.
 			taskID, err := uuid.Parse(inp.TaskID)
 			if err != nil {
-				r.log.Warn("paca.activity_record: invalid task_id", "plugin", p.Name, "task_id", inp.TaskID)
+				r.log.Warn("interstorm.activity_record: invalid task_id", "plugin", p.Name, "task_id", inp.TaskID)
 				stack[0] = 0
 				return
 			}
@@ -2052,13 +2052,13 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			}
 
 			if projectIDStr == "" {
-				r.log.Warn("paca.activity_record: missing project context", "plugin", p.Name)
+				r.log.Warn("interstorm.activity_record: missing project context", "plugin", p.Name)
 				stack[0] = 0
 				return
 			}
 			projectID, err := uuid.Parse(projectIDStr)
 			if err != nil {
-				r.log.Warn("paca.activity_record: invalid project_id in context", "plugin", p.Name)
+				r.log.Warn("interstorm.activity_record: invalid project_id in context", "plugin", p.Name)
 				stack[0] = 0
 				return
 			}
@@ -2067,7 +2067,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			// attributable author; an empty UserID indicates the request
 			// is unauthenticated or the claim is missing.
 			if actorID == "" {
-				r.log.Warn("paca.activity_record: missing actor in context", "plugin", p.Name)
+				r.log.Warn("interstorm.activity_record: missing actor in context", "plugin", p.Name)
 				stack[0] = 0
 				return
 			}
@@ -2075,7 +2075,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			// Verify the task belongs to the project derived from the request
 			// context before writing to the activity stream.
 			if r.services.DB == nil {
-				r.log.Warn("paca.activity_record: DB not available", "plugin", p.Name)
+				r.log.Warn("interstorm.activity_record: DB not available", "plugin", p.Name)
 				stack[0] = 0
 				return
 			}
@@ -2083,13 +2083,13 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			if err := r.services.DB.QueryRowContext(ctx,
 				`SELECT EXISTS(SELECT 1 FROM tasks WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL)`,
 				taskID, projectID).Scan(&exists); err != nil {
-				r.log.Error("paca.activity_record: DB query failed",
+				r.log.Error("interstorm.activity_record: DB query failed",
 					"plugin", p.Name, "task_id", taskID, "project_id", projectID, "error", err)
 				stack[0] = 0
 				return
 			}
 			if !exists {
-				r.log.Warn("paca.activity_record: task not found in project",
+				r.log.Warn("interstorm.activity_record: task not found in project",
 					"plugin", p.Name, "task_id", taskID, "project_id", projectID)
 				stack[0] = 0
 				return
@@ -2132,7 +2132,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 			[]api.ValueType{api.ValueTypeI32}).
 		Export("activity_record")
 
-	// paca.log(level i32, msgPtr, msgLen)
+	// interstorm.log(level i32, msgPtr, msgLen)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(_ context.Context, m api.Module, stack []uint64) {
 			level := int(stack[0])
@@ -2150,7 +2150,7 @@ func (r *Runtime) registerEventFunctions(b wazero.HostModuleBuilder, p plugindom
 		}), []api.ValueType{api.ValueTypeI32, api.ValueTypeI64, api.ValueTypeI64}, nil).
 		Export("log")
 
-	// paca.config_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
+	// interstorm.config_get(keyPtr, keyLen, valuePtrPtr, valueLenPtr)
 	b.NewFunctionBuilder().
 		WithGoModuleFunction(api.GoModuleFunc(func(_ context.Context, m api.Module, stack []uint64) {
 			key, err := readString(m, stack[0], stack[1])
@@ -2199,11 +2199,11 @@ func isAllowedConfigKey(key string, backend *plugindom.BackendManifest) bool {
 // Outbound fetch host function (PLUG-BE-08)
 // -------------------------------------------------------------------------
 
-// registerFetchFunction registers the paca.fetch host function that allows
+// registerFetchFunction registers the interstorm.fetch host function that allows
 // plugins to make outbound HTTP requests to domains listed in their manifest.
 func (r *Runtime) registerFetchFunction(b wazero.HostModuleBuilder, p plugindom.Plugin) {
 	chunks := newFetchChunkStore()
-	// paca.fetch(reqPtr, reqLen, resPtrPtr, resLenPtr)
+	// interstorm.fetch(reqPtr, reqLen, resPtrPtr, resLenPtr)
 	//   reqPtr/reqLen   – JSON-encoded fetchHostRequest in WASM memory
 	//   resPtrPtr       – pointer to uint32 that receives response JSON ptr
 	//   resLenPtr       – pointer to uint32 that receives response JSON len
@@ -2561,17 +2561,17 @@ func writeToMemory(m api.Module, data []byte) ([]uint64, error) {
 	if len(data) == 0 {
 		return []uint64{0, 0}, nil
 	}
-	// Exported as paca_malloc, not malloc: TinyGo-built plugins already
+	// Exported as interstorm_malloc, not malloc: TinyGo-built plugins already
 	// export "malloc"/"free" from their own bundled wasi-libc allocator, so
 	// plugin-sdk-go's exports use a name that can't collide with those.
-	malloc := m.ExportedFunction("paca_malloc")
+	malloc := m.ExportedFunction("interstorm_malloc")
 	if malloc == nil {
 		// Fall back to the pre-rename export so plugins built against the
 		// previous SDK keep working until they're rebuilt.
 		malloc = m.ExportedFunction("malloc")
 	}
 	if malloc == nil {
-		return nil, fmt.Errorf("plugin: paca_malloc or malloc not exported")
+		return nil, fmt.Errorf("plugin: interstorm_malloc or malloc not exported")
 	}
 	results, err := malloc.Call(context.Background(), uint64(len(data)))
 	if err != nil || len(results) == 0 {
@@ -2620,7 +2620,7 @@ const (
 	// remedyLessData fits calls whose result the plugin can shrink by asking
 	// for less (a smaller page, a narrower query).
 	remedyLessData = "request less data (e.g. a smaller page size)"
-	// remedyChunked fits paca.fetch, where the plugin cannot shrink a
+	// remedyChunked fits interstorm.fetch, where the plugin cannot shrink a
 	// third-party response but can read it in pieces.
 	remedyChunked = `repeat the request with "chunked": true to read the body in pieces`
 	// remedySmallerChunk fits a body_handle read that asked for too much.
@@ -2679,7 +2679,7 @@ func writeErrorResult(m api.Module, err error) []uint64 {
 
 // schemaName converts a reverse-DNS plugin name to a valid PostgreSQL schema
 // name by replacing dots with underscores and prepending "plugin_data_".
-// e.g. "com.paca.checklist" → "plugin_data_com_paca_checklist"
+// e.g. "com.interstorm.checklist" → "plugin_data_com_interstorm_checklist"
 func schemaName(pluginName string) string {
 	safe := strings.NewReplacer(".", "_", "-", "_").Replace(pluginName)
 	return "plugin_data_" + safe

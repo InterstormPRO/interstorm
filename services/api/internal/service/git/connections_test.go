@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 func (f *fakeStore) addProjectConnection(project uuid.UUID, handle, ref string) *gitdom.Identity {
@@ -179,7 +179,7 @@ func TestBeginAccessGrant_NeedsAChoiceWhenSeveralConnections(t *testing.T) {
 func TestRepoWebhook_RegisteredOnLinkAndRemovedWithTheLastLink(t *testing.T) {
 	ctx := context.Background()
 	svc, st, pr := setup(t)
-	svc.WithPublicURL("https://paca.example.com")
+	svc.WithPublicURL("https://interstorm.example.com")
 	svc.WithWebhookBaseURL("https://hooks.example.com")
 	pr.info = gitprovider.Info{ID: "p", Capabilities: gitprovider.Capabilities{
 		IdentityKinds: []gitprovider.IdentityKind{gitprovider.IdentityApp, gitprovider.IdentityToken}, WebhookScope: gitprovider.WebhookApp, WebhookManagement: true,
@@ -226,7 +226,7 @@ func TestRepoWebhook_RegisteredOnLinkAndRemovedWithTheLastLink(t *testing.T) {
 func TestRepoWebhook_ListShowsTheURLWhenRegistrationFailed(t *testing.T) {
 	ctx := context.Background()
 	svc, st, pr := setup(t)
-	svc.WithPublicURL("https://paca.example.com")
+	svc.WithPublicURL("https://interstorm.example.com")
 	pr.info = gitprovider.Info{ID: "p", Capabilities: gitprovider.Capabilities{
 		IdentityKinds: []gitprovider.IdentityKind{gitprovider.IdentityToken}, WebhookScope: gitprovider.WebhookRepo, WebhookManagement: true,
 	}}
@@ -245,7 +245,7 @@ func TestRepoWebhook_ListShowsTheURLWhenRegistrationFailed(t *testing.T) {
 		t.Fatalf("a webhook that cannot be registered must not fail the link: %v", err)
 	}
 	repos, err := svc.ListRepositories(ctx, project)
-	if err != nil || len(repos) != 1 || repos[0].WebhookURL != "https://paca.example.com"+WebhookPathPrefix+"key1" {
+	if err != nil || len(repos) != 1 || repos[0].WebhookURL != "https://interstorm.example.com"+WebhookPathPrefix+"key1" {
 		t.Fatalf("listing = %+v %v", repos, err)
 	}
 	if !repos[0].WebhookAttempted {
@@ -357,7 +357,7 @@ func TestFinishIdentity_NeverMergesAcrossHostsOrAgents(t *testing.T) {
 func tokenWebhookSetup(t *testing.T) (*Service, *fakeStore, *fakeProv, *gitdom.Identity) {
 	t.Helper()
 	svc, st, pr := setup(t)
-	svc.WithPublicURL("https://paca.example.com")
+	svc.WithPublicURL("https://interstorm.example.com")
 	pr.info = gitprovider.Info{ID: "p", Capabilities: gitprovider.Capabilities{
 		IdentityKinds: []gitprovider.IdentityKind{gitprovider.IdentityToken}, WebhookScope: gitprovider.WebhookRepo, WebhookManagement: true,
 	}}
@@ -391,7 +391,7 @@ func TestListRepositories_AsksTheProviderOncePerConnection(t *testing.T) {
 }
 
 // A repository carried over from a plugin's own storage never had a webhook
-// registered by Paca: the listing says nobody tried, unlike for one that failed.
+// registered by Interstorm PRO: the listing says nobody tried, unlike for one that failed.
 func TestListRepositories_TellsAWebhookNeverAttemptedFromOneThatFailed(t *testing.T) {
 	ctx := context.Background()
 	svc, st, pr, tok := tokenWebhookSetup(t)
@@ -429,7 +429,7 @@ func TestRegisterWebhook_SaysWhyItCannotBeRegistered(t *testing.T) {
 	if _, err := svc.RegisterWebhook(ctx, project, r.ID); !gitprovider.IsCode(err, gitprovider.CodeUnsupported) {
 		t.Fatalf("no public URL: %v", err)
 	}
-	svc.WithPublicURL("https://paca.example.com")
+	svc.WithPublicURL("https://interstorm.example.com")
 	pr.ensureErr = &gitprovider.Error{Code: gitprovider.CodeTransient}
 	if _, err := svc.RegisterWebhook(ctx, project, r.ID); !gitprovider.IsCode(err, gitprovider.CodeTransient) {
 		t.Fatalf("a provider outage must not read as a permissions problem: %v", err)
@@ -534,7 +534,7 @@ func TestListConnections_CountsTheRepositoriesUsingEach(t *testing.T) {
 func TestReconnectRepository_RemovesThePreviousConnectionsWebhook(t *testing.T) {
 	ctx := context.Background()
 	svc, st, pr := setup(t)
-	svc.WithPublicURL("https://paca.example.com")
+	svc.WithPublicURL("https://interstorm.example.com")
 	pr.info = gitprovider.Info{ID: "p", Capabilities: gitprovider.Capabilities{
 		IdentityKinds: []gitprovider.IdentityKind{gitprovider.IdentityToken}, WebhookScope: gitprovider.WebhookRepo, WebhookManagement: true,
 	}}
@@ -572,7 +572,7 @@ func TestReconnectRepository_RemovesThePreviousConnectionsWebhook(t *testing.T) 
 	if len(pr.removed) != 1 || pr.removed[0].Target.Identity.ID != "tok-a" {
 		t.Fatalf("the old connection's webhook should be removed through the old connection: %+v", pr.removed)
 	}
-	if len(pr.ensured) < 2 || pr.ensured[len(pr.ensured)-1].URL != "https://paca.example.com"+WebhookPathPrefix+"kb" || !hasWebhook(got) {
+	if len(pr.ensured) < 2 || pr.ensured[len(pr.ensured)-1].URL != "https://interstorm.example.com"+WebhookPathPrefix+"kb" || !hasWebhook(got) {
 		t.Fatalf("the new connection's webhook should be registered: %+v", pr.ensured)
 	}
 }

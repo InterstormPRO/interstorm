@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
 )
 
 // HttpSecretResponse is one secret value in the settings screen and in the node

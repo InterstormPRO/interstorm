@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	"github.com/Paca-AI/api/internal/platform/storage"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/storage"
 )
 
 // InitiateDocUpload creates a pending File record for a document and returns a

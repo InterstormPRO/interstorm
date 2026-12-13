@@ -14,9 +14,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // journalLedger is the APICallHandler's whole world: three reads and one write.

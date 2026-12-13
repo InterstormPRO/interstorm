@@ -19,16 +19,16 @@ import (
 	"github.com/google/uuid"
 	"github.com/robfig/cron/v3"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/messaging"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
 
 // taskLookup is the minimal task-domain surface the automation service needs.

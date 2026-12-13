@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // Mail splits into three actions on purpose (see iam/actions.go): mail:read

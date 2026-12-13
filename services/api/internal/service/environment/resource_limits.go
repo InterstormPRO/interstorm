@@ -3,7 +3,7 @@ package environmentsvc
 import (
 	"k8s.io/apimachinery/pkg/api/resource"
 
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 )
 
 // minCPULimitMillicores/minMemoryLimitBytes are floors well above what

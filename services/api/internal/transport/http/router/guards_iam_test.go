@@ -12,10 +12,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // iamUserStore hands every user principal the same grants (the router tests

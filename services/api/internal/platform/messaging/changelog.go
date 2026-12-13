@@ -20,8 +20,8 @@ import (
 // Each project has two keys, sharing a hash tag so they live in one cluster
 // slot and one script can touch both:
 //
-//	paca:changes:{<project>}:meta    hash: seq (last allocated), epoch (ms)
-//	paca:changes:{<project>}:stream  the entries, each carrying seq and epoch
+//	interstorm:changes:{<project>}:meta    hash: seq (last allocated), epoch (ms)
+//	interstorm:changes:{<project>}:stream  the entries, each carrying seq and epoch
 //
 // seq is allocated and appended in a single script, so the stream order is
 // exactly the seq order even with concurrent writers. The entry's stream ID is
@@ -46,7 +46,7 @@ type ChangeRef struct {
 
 // ChangeLogKeys returns the meta and stream keys of a project's change log.
 func ChangeLogKeys(projectID string) (meta, stream string) {
-	base := "paca:changes:{" + projectID + "}"
+	base := "interstorm:changes:{" + projectID + "}"
 	return base + ":meta", base + ":stream"
 }
 
@@ -54,7 +54,7 @@ func ChangeLogKeys(projectID string) (meta, stream string) {
 // whole-entity change was logged. The change reconciler reads it to tell a
 // database change that was announced from one whose announcement was lost.
 func changeLogLastKey(projectID string) string {
-	return "paca:changes:{" + projectID + "}:last"
+	return "interstorm:changes:{" + projectID + "}:last"
 }
 
 // MarkField is the key of the field of an AppendChange map that names the

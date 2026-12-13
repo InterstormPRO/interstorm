@@ -8,8 +8,8 @@
       "api_key_required": false,
       "models": [
         {
-          "id": "paca-hash-v1",
-          "label": "Paca lexical (hashed bag of words)",
+          "id": "interstorm-hash-v1",
+          "label": "Interstorm PRO lexical (hashed bag of words)",
           "dimension": 1536
         }
       ]

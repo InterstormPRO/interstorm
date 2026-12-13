@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // plate is the mask users ask for first: a Russian licence plate written with

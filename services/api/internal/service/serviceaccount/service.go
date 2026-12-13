@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	"github.com/Paca-AI/api/internal/events"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // ErrAvatarServiceRequired indicates a missing AvatarService dependency when

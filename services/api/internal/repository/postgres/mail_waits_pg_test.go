@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
 )
 
 // mailWaitFx seeds the rows a pause points at: a project, an active automation with one
@@ -39,7 +39,7 @@ func mailWaitFx(t *testing.T) (repo *AutomationRepository, ctx context.Context, 
 	pgExec(t, scope.db, `INSERT INTO automations (id, project_id, name, status) VALUES ($1,$2,'mail waits','active')`, fx.automation, fx.projectID)
 	pgExec(t, scope.db, `INSERT INTO automation_nodes (id, automation_id, kind, type, config) VALUES ($1,$2,'action','mail_wait_reply','{}'::jsonb)`, fx.node, fx.automation)
 	pgExec(t, scope.db, `INSERT INTO automation_runs (id, automation_id, trigger_node_id, status, started_at) VALUES ($1,$2,$3,'running',NOW())`, fx.run, fx.automation, fx.node)
-	pgExec(t, scope.db, `INSERT INTO mail_mailboxes (id, project_id, provider, email, auth_kind) VALUES ($1,$2,'generic','waits@paca.test','app_password')`, fx.mailbox, fx.projectID)
+	pgExec(t, scope.db, `INSERT INTO mail_mailboxes (id, project_id, provider, email, auth_kind) VALUES ($1,$2,'generic','waits@interstorm.test','app_password')`, fx.mailbox, fx.projectID)
 	pgExec(t, scope.db, `INSERT INTO mail_threads (id, mailbox_id, project_id, subject) VALUES ($1,$2,$3,'a request')`, fx.thread, fx.mailbox, fx.projectID)
 
 	return NewAutomationRepository(scope.db), ctx, fx

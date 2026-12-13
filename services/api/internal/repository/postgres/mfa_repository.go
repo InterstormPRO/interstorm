@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
 )
 
 // MFARepository is the sqlx implementation of mfadom.Store.

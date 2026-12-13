@@ -43,12 +43,12 @@ func TestClient_ListIssues(t *testing.T) {
 
 func TestClient_CallsTheOperationRoute(t *testing.T) {
 	d := &fakeDoer{status: 200, resp: `{"ok":true,"result":{"username":"x","secret":"s"}}`}
-	c := NewClient(d, "com.paca.github")
+	c := NewClient(d, "com.interstorm.github")
 	cred, err := c.MintCredential(context.Background(), MintRequest{Access: AccessRead})
 	if err != nil || cred.Secret != "s" {
 		t.Fatalf("cred=%+v err=%v", cred, err)
 	}
-	if d.gotURL != "com.paca.github POST /_git/mint_credential" {
+	if d.gotURL != "com.interstorm.github POST /_git/mint_credential" {
 		t.Errorf("called %q", d.gotURL)
 	}
 	var sent MintRequest
@@ -118,12 +118,12 @@ func TestClient_WebhookEventsDecode(t *testing.T) {
 
 func TestClient_AccessGrantOperations(t *testing.T) {
 	d := &fakeDoer{status: 200, resp: `{"ok":true,"result":{"kind":"redirect","url":"https://github.com/apps/x/installations/new","state":"s1"}}`}
-	c := NewClient(d, "com.paca.github")
+	c := NewClient(d, "com.interstorm.github")
 	step, err := c.BeginAccessGrant(context.Background(), BeginAccessRequest{Identity: IdentityRef{ID: "app-1"}, Owner: "acme", ReturnURL: "https://p/r", CallbackURL: "https://p/cb"})
 	if err != nil || step.State != "s1" || step.Kind != StepRedirect {
 		t.Fatalf("begin: %+v %v", step, err)
 	}
-	if d.gotURL != "com.paca.github POST /_git/begin_access_grant" {
+	if d.gotURL != "com.interstorm.github POST /_git/begin_access_grant" {
 		t.Errorf("called %q", d.gotURL)
 	}
 	var sent BeginAccessRequest
@@ -133,7 +133,7 @@ func TestClient_AccessGrantOperations(t *testing.T) {
 
 	d.resp = `{"ok":true,"result":{"owner":"acme"}}`
 	g, err := c.CompleteAccessGrant(context.Background(), CompleteAccessRequest{Identity: IdentityRef{ID: "app-1"}, State: "s1", Params: map[string]string{"installation_id": "9"}})
-	if err != nil || g.Owner != "acme" || d.gotURL != "com.paca.github POST /_git/complete_access_grant" {
+	if err != nil || g.Owner != "acme" || d.gotURL != "com.interstorm.github POST /_git/complete_access_grant" {
 		t.Fatalf("complete: %+v %v %q", g, err, d.gotURL)
 	}
 
@@ -145,12 +145,12 @@ func TestClient_AccessGrantOperations(t *testing.T) {
 
 func TestClient_DescribeIdentity(t *testing.T) {
 	d := &fakeDoer{status: 200, resp: `{"ok":true,"result":{"ref":{"id":"i1","handle":"bot"},"display_name":"Bot"}}`}
-	c := NewClient(d, "com.paca.gitlab")
+	c := NewClient(d, "com.interstorm.gitlab")
 	id, err := c.DescribeIdentity(context.Background(), DescribeIdentityRequest{Identity: IdentityRef{ID: "i1"}})
 	if err != nil || id.Ref.ID != "i1" || id.Ref.Handle != "bot" || id.DisplayName != "Bot" {
 		t.Fatalf("describe: %+v %v", id, err)
 	}
-	if d.gotURL != "com.paca.gitlab POST /_git/describe_identity" {
+	if d.gotURL != "com.interstorm.gitlab POST /_git/describe_identity" {
 		t.Errorf("called %q", d.gotURL)
 	}
 	var sent DescribeIdentityRequest

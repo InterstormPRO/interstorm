@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 func TestUserFromEntity(t *testing.T) {

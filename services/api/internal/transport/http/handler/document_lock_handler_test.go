@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // A person unlocks a managed copy with PATCH source_locked:false. The unlock is
@@ -17,7 +17,7 @@ import (
 func TestUpdateDocument_PatchSourceLocked(t *testing.T) {
 	projectID := uuid.New()
 	d := etagDoc(projectID, true)
-	d.Source = &docdom.DocSource{Repository: "paca", Path: "docs/x.md"}
+	d.Source = &docdom.DocSource{Repository: "interstorm", Path: "docs/x.md"}
 	d.SourceLocked = true
 	after := *d
 	after.SourceLocked = false

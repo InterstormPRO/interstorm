@@ -14,7 +14,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // buildTarGz packages files (relative path -> content) into an in-memory
@@ -64,10 +64,10 @@ func newTestInstaller(t *testing.T, backendDir, frontendDir string) *Installer {
 // runs — before any of that, so a rejected upgrade leaves the previously
 // installed plugin exactly as it was.
 func TestInstall_CheckManifestRejection_LeavesExistingArtifactsUntouched(t *testing.T) {
-	const pluginName = "com.paca.test"
+	const pluginName = "com.interstorm.test"
 
 	manifestTarGz := buildTarGz(t, map[string]string{
-		"plugin.json": `{"id":"com.paca.test","version":"2.0.0","minCoreVersion":"99.0.0"}`,
+		"plugin.json": `{"id":"com.interstorm.test","version":"2.0.0","minCoreVersion":"99.0.0"}`,
 	})
 	backendTarGz := buildTarGz(t, map[string]string{
 		"backend.wasm": "NEW-WASM-BYTES",
@@ -92,7 +92,7 @@ func TestInstall_CheckManifestRejection_LeavesExistingArtifactsUntouched(t *test
 	if err := os.WriteFile(wasmPath, []byte("OLD-WASM-BYTES"), 0o644); err != nil {
 		t.Fatalf("seed old backend.wasm: %v", err)
 	}
-	if err := os.WriteFile(manifestPath, []byte(`{"id":"com.paca.test","version":"1.0.0"}`), 0o644); err != nil {
+	if err := os.WriteFile(manifestPath, []byte(`{"id":"com.interstorm.test","version":"1.0.0"}`), 0o644); err != nil {
 		t.Fatalf("seed old plugin.json: %v", err)
 	}
 
@@ -130,7 +130,7 @@ func TestInstall_CheckManifestRejection_LeavesExistingArtifactsUntouched(t *test
 	if err != nil {
 		t.Fatalf("read plugin.json after rejected install: %v", err)
 	}
-	if string(gotManifest) != `{"id":"com.paca.test","version":"1.0.0"}` {
+	if string(gotManifest) != `{"id":"com.interstorm.test","version":"1.0.0"}` {
 		t.Errorf("plugin.json was modified despite checkManifest rejection: got %q", gotManifest)
 	}
 }
@@ -139,10 +139,10 @@ func TestInstall_CheckManifestRejection_LeavesExistingArtifactsUntouched(t *test
 // happy-path case: when checkManifest allows the manifest, Install proceeds
 // to write the downloaded artifacts as before.
 func TestInstall_CheckManifestAccepted_WritesArtifacts(t *testing.T) {
-	const pluginName = "com.paca.test"
+	const pluginName = "com.interstorm.test"
 
 	manifestTarGz := buildTarGz(t, map[string]string{
-		"plugin.json": `{"id":"com.paca.test","version":"2.0.0"}`,
+		"plugin.json": `{"id":"com.interstorm.test","version":"2.0.0"}`,
 	})
 	backendTarGz := buildTarGz(t, map[string]string{
 		"backend.wasm": "NEW-WASM-BYTES",
@@ -187,10 +187,10 @@ func TestInstall_CheckManifestAccepted_WritesArtifacts(t *testing.T) {
 // TestInstall_NilCheckManifest_StillWrites confirms checkManifest is
 // optional — existing/future callers that don't need a gate can pass nil.
 func TestInstall_NilCheckManifest_StillWrites(t *testing.T) {
-	const pluginName = "com.paca.test"
+	const pluginName = "com.interstorm.test"
 
 	manifestTarGz := buildTarGz(t, map[string]string{
-		"plugin.json": `{"id":"com.paca.test","version":"1.0.0"}`,
+		"plugin.json": `{"id":"com.interstorm.test","version":"1.0.0"}`,
 	})
 
 	mux := http.NewServeMux()
@@ -220,8 +220,8 @@ func TestInstall_NilCheckManifest_StillWrites(t *testing.T) {
 // migrations and frontend exactly as they were, and a fresh install writes
 // nothing.
 func TestInstall_RejectsRequirePermissions_LeavesInstalledPluginUntouched(t *testing.T) {
-	const pluginName = "com.paca.test"
-	badManifest := `{"id":"com.paca.test","version":"2.0.0","backend":{"routes":[` +
+	const pluginName = "com.interstorm.test"
+	badManifest := `{"id":"com.interstorm.test","version":"2.0.0","backend":{"routes":[` +
 		`{"method":"GET","path":"/items","middlewares":[{"name":"requirePermissions","permissions":["tasks.read"]}]}]}}`
 
 	mux := http.NewServeMux()
@@ -254,7 +254,7 @@ func TestInstall_RejectsRequirePermissions_LeavesInstalledPluginUntouched(t *tes
 		pluginDir := filepath.Join(backendDir, pluginName)
 		seed := map[string]string{
 			filepath.Join(pluginDir, "backend.wasm"):              "OLD-WASM-BYTES",
-			filepath.Join(pluginDir, "plugin.json"):               `{"id":"com.paca.test","version":"1.0.0"}`,
+			filepath.Join(pluginDir, "plugin.json"):               `{"id":"com.interstorm.test","version":"1.0.0"}`,
 			filepath.Join(pluginDir, "migrations", "001_old.sql"): "SELECT 0;",
 			filepath.Join(frontendDir, pluginName, "old.js"):      "OLD-JS",
 		}

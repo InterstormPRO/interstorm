@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // LinkGitRepositoryRequest is the body for POST /projects/:projectId/git/repositories.
@@ -16,7 +16,7 @@ type LinkGitRepositoryRequest struct {
 	Host       string `json:"host"`
 	// PathOrURL is "owner/name", a group path, or a repository URL.
 	PathOrURL string `json:"path_or_url"`
-	// IdentityID is the connection to link through; empty lets Paca try every
+	// IdentityID is the connection to link through; empty lets Interstorm PRO try every
 	// connection the project can use.
 	IdentityID *uuid.UUID `json:"identity_id"`
 	// Description says what the repository is for (optional, at most 1000 characters).
@@ -30,7 +30,7 @@ type UpdateGitRepositoryRequest struct {
 
 // ReconnectGitRepositoryRequest is the body for POST …/repositories/:id/reconnect.
 type ReconnectGitRepositoryRequest struct {
-	// IdentityID is the connection to use; empty lets Paca try every connection the project can use.
+	// IdentityID is the connection to use; empty lets Interstorm PRO try every connection the project can use.
 	IdentityID *uuid.UUID `json:"identity_id"`
 }
 
@@ -51,7 +51,7 @@ type GitRepositoryResponse struct {
 	// events for this repository (a token connection whose webhook could not be
 	// registered automatically).
 	WebhookURL string `json:"webhook_url,omitempty"`
-	// WebhookAttempted is false when Paca never tried to register the webhook
+	// WebhookAttempted is false when Interstorm PRO never tried to register the webhook
 	// (a repository carried over from an earlier plugin version).
 	WebhookAttempted bool      `json:"webhook_attempted"`
 	CreatedAt        time.Time `json:"created_at"`

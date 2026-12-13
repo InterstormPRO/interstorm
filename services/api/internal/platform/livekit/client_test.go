@@ -21,7 +21,7 @@ import (
 func testConfig(url string) Config {
 	return Config{
 		URL: url, APIKey: "test-key", APISecret: "test-secret", TokenTTL: 10 * time.Minute,
-		S3Endpoint: "rustfs:9000", S3Region: "us-east-1", S3Bucket: "paca",
+		S3Endpoint: "rustfs:9000", S3Region: "us-east-1", S3Bucket: "interstorm",
 		S3AccessKey: "access", S3SecretKey: "secret",
 	}
 }
@@ -135,7 +135,7 @@ func TestStartAudioRecordingUsesAudioOnlyS3Egress(t *testing.T) {
 		if output.GetFileType() != livekit.EncodedFileType_OGG || output.GetFilepath() != "meetings/project/meeting/egress.ogg" {
 			t.Errorf("egress output = %s %q", output.GetFileType(), output.GetFilepath())
 		}
-		if output.GetS3().GetBucket() != "paca" || output.GetS3().GetEndpoint() != "http://rustfs:9000" {
+		if output.GetS3().GetBucket() != "interstorm" || output.GetS3().GetEndpoint() != "http://rustfs:9000" {
 			t.Errorf("egress S3 output = %#v", output.GetS3())
 		}
 		writeProto(t, w, &livekit.EgressInfo{EgressId: "egress-1"})

@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/events"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // memberLookup resolves an account to its project membership.

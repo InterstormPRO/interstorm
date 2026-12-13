@@ -6,11 +6,11 @@ import (
 
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/messaging"
-	gitsvc "github.com/Paca-AI/api/internal/service/git"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
+	gitsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/git"
 )
 
 // gitAgentLookup tells the Git handler whether an agent id from a URL is one of

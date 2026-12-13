@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
 )
 
 // ImageProviderSettingsResponse is the admin image-provider form. The stored

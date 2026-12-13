@@ -1,7 +1,7 @@
 -- 000063_add_project_exports.sql
 -- Adds project_exports: one row per "export this project" request (a zip
 -- of the tasks, task comments/activities and docs). The API inserts a
--- 'pending' row and appends a message to the paca.project_exports Valkey
+-- 'pending' row and appends a message to the interstorm.project_exports Valkey
 -- stream; worker.ProjectExportConsumer claims the row ('processing'), builds
 -- the zip, uploads it to object storage under
 -- file_key and marks the row 'completed' (or 'failed' with error_message).

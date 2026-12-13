@@ -1,6 +1,6 @@
 // Command legacymallocplugin is a minimal WASI-reactor fixture used by
 // runtime_test.go to pin writeToMemory's backward-compatibility fallback: it
-// exports only "malloc" (the pre-rename name), never "paca_malloc", the same
+// exports only "malloc" (the pre-rename name), never "interstorm_malloc", the same
 // shape as every plugin binary compiled against the plugin-sdk-go version
 // before the allocator export was renamed. If the fallback in writeToMemory
 // ever regresses, every already-deployed plugin like this one stops working

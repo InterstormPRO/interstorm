@@ -13,9 +13,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 // fakeRoleSvc records what the handler passes and returns canned results.

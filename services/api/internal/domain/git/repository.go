@@ -108,7 +108,7 @@ type Store interface {
 	// ── comment index ──
 	IndexComment(ctx context.Context, c *IndexedComment) error
 	FindIndexedComment(ctx context.Context, repositoryID uuid.UUID, commentID string) (*IndexedComment, error)
-	// LatestIndexedForSubject returns the most recent comment Paca posted on a
+	// LatestIndexedForSubject returns the most recent comment Interstorm PRO posted on a
 	// subject, or ErrNotFound.
 	LatestIndexedForSubject(ctx context.Context, repositoryID uuid.UUID, subjectKind, number string) (*IndexedComment, error)
 

@@ -16,10 +16,10 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
-	"github.com/Paca-AI/api/internal/pkg/vartemplate"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/pkg/vartemplate"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // automationSecretResolver is the outbound blocks' view of the secret store: one

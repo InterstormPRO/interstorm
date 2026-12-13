@@ -14,14 +14,14 @@ import (
 
 	"github.com/google/uuid"
 
-	apikeydom "github.com/Paca-AI/api/internal/domain/apikey"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	apikeysvc "github.com/Paca-AI/api/internal/service/apikey"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	apikeydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/apikey"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	apikeysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/apikey"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // ---------------------------------------------------------------------------

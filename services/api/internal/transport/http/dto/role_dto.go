@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // --- IAM role DTOs -----------------------------------------------------------

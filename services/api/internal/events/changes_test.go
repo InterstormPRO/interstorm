@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/messaging"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
 )
 
 // logSink is a Sink that also keeps the change log.

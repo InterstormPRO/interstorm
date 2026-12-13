@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // DefaultMinConfidence is the per-field confidence below which a value is

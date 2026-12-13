@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // readPart pulls the upload out of a multipart request so a test can assert

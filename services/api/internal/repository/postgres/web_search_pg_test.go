@@ -7,12 +7,12 @@ import (
 
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // TestWebSearchSettingsRowPG runs against the disposable migrated database and is
-// skipped without PACA_TEST_PG_DSN. It pins what a fake cannot: that migration
+// skipped without INTERSTORM_TEST_PG_DSN. It pins what a fake cannot: that migration
 // 000124 really seeds the singleton row, that a save replaces it instead of adding
 // a second one, and that the CHECKs guard the resolver's switches at the database
 // level too.

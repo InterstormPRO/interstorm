@@ -15,8 +15,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // KnowledgeSyncSource implements knowledgedom.DocumentSource on top of the
@@ -32,7 +32,7 @@ func NewKnowledgeSyncSource(db *sqlx.DB) *KnowledgeSyncSource {
 
 // ListProjectDocuments returns the project's live documents as text. The
 // flattening uses doc.ContentText — the same function the search index uses —
-// so a mirrored document reads exactly as it does inside Paca.
+// so a mirrored document reads exactly as it does inside Interstorm PRO.
 func (s *KnowledgeSyncSource) ListProjectDocuments(ctx context.Context, projectID uuid.UUID) ([]knowledgedom.ProjectDocument, error) {
 	var rows []struct {
 		ID        uuid.UUID        `db:"id"`

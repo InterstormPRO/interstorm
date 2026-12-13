@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	mentionpkg "github.com/Paca-AI/api/internal/pkg/mention"
+	mentionpkg "github.com/InterstormPRO/interstorm/services/api/internal/pkg/mention"
 )
 
 // newlyMentionedUserIDs returns the deduplicated set of user IDs @mentioned

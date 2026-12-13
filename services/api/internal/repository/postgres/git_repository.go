@@ -12,7 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
 )
 
 // GitRepository is the sqlx implementation of gitdom.Store.

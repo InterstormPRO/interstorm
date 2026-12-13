@@ -14,12 +14,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // Route coverage (spec 6.2): every registered route that is not reviewed as

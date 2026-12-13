@@ -6,7 +6,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
 )
 
 // TestListConversationEvents_HidesSupersededTurn pins what a fake cannot: that

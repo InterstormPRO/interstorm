@@ -421,7 +421,7 @@ const (
 	// CodePluginDowngradeNotAllowed indicates the marketplace version is older than the installed version.
 	CodePluginDowngradeNotAllowed Code = "PLUGIN_DOWNGRADE_NOT_ALLOWED"
 	// CodePluginIncompatibleHostVersion indicates the plugin manifest's
-	// minCoreVersion is newer than the running Paca build.
+	// minCoreVersion is newer than the running Interstorm PRO build.
 	CodePluginIncompatibleHostVersion Code = "PLUGIN_INCOMPATIBLE_HOST_VERSION"
 	// CodePayloadTooLarge indicates the request body exceeds the server's size limit.
 	CodePayloadTooLarge Code = "PAYLOAD_TOO_LARGE"
@@ -493,7 +493,7 @@ const (
 	// be downloaded (missing repository/ref, rate limit, network failure).
 	CodeSkillPackageFetchFailed Code = "SKILL_PACKAGE_FETCH_FAILED"
 	// CodeSkillPackageNameReserved indicates the manifest's name collides with
-	// a name Paca reserves for its own trigger scaffolding.
+	// a name Interstorm PRO reserves for its own trigger scaffolding.
 	CodeSkillPackageNameReserved Code = "SKILL_PACKAGE_NAME_RESERVED"
 	// CodeSkillPackageEmpty indicates the import produced no files.
 	CodeSkillPackageEmpty Code = "SKILL_PACKAGE_EMPTY"

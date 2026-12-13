@@ -18,22 +18,22 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/pkg/vartemplate"
-	"github.com/Paca-AI/api/internal/platform/jev"
-	"github.com/Paca-AI/api/internal/platform/messaging"
-	"github.com/Paca-AI/api/internal/platform/netguard"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/pkg/vartemplate"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/jev"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 const (
@@ -3312,7 +3312,7 @@ func docautoStepDetail(doc *docautodom.Document) map[string]any {
 // has no body template: the values the form ended up with, the issues the parse
 // found, the last check's disagreements and the status — enough for the
 // receiving system to accept the document, or to record why it was rejected
-// without asking Paca again. Empty lists are encoded as [] rather than null so a
+// without asking Interstorm PRO again. Empty lists are encoded as [] rather than null so a
 // receiver can iterate the fields unconditionally.
 type docautoSendPayload struct {
 	DocumentID    string                    `json:"document_id"`

@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 )
 
 func TestAttachmentRepository_ListTaskAttachments_Pages(t *testing.T) {

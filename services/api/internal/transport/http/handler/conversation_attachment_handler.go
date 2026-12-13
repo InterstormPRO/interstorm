@@ -13,13 +13,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	"github.com/Paca-AI/api/internal/service/preview"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/service/preview"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // This file holds phase 4.8's conversation-attachment endpoints тАФ the files
@@ -724,7 +724,7 @@ func (h *ConversationHandler) deleteConversationAttachment(w http.ResponseWriter
 
 // writeConversationAttachmentContent streams an attachment's bytes. The
 // response is inline for types a browser can show without executing as
-// Paca's origin (images, PDF, plain text, JSON, and agent-authored HTML/SVG,
+// Interstorm PRO's origin (images, PDF, plain text, JSON, and agent-authored HTML/SVG,
 // which are sandboxed by CSP тАФ see conversationAttachmentResponsePolicy) and
 // an attachment download otherwise (docx, xlsx, archives); ?download=1
 // forces the download form. ?preview=pdf serves a rendered PDF in its place.
@@ -819,7 +819,7 @@ func writeConversationAttachmentPreview(w http.ResponseWriter, r *http.Request, 
 // Every inline response is framed only by this app, and every document type
 // that could run code (HTML, SVG) is placed in an opaque sandbox origin тАФ
 // `sandbox` without `allow-same-origin` тАФ so even a direct visit to the URL
-// cannot reach Paca's cookies or storage. HTML keeps `allow-scripts` because
+// cannot reach Interstorm PRO's cookies or storage. HTML keeps `allow-scripts` because
 // agent-authored pages need their own charts/interactions to work; SVG does
 // not, since it is only ever shown as an image.
 func conversationAttachmentResponsePolicy(contentType string, forceDownload bool) (inline bool, csp string) {

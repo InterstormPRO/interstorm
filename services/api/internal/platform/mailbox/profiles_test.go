@@ -39,7 +39,7 @@ func TestProfilesIsACopy(t *testing.T) {
 // consent button that cannot complete: an oauth kind only while the provider's
 // endpoints are known and an application is configured.
 func TestAcceptedAuthKinds(t *testing.T) {
-	app := OAuthApplication{ClientID: "id", ClientSecret: "secret", RedirectURL: "https://paca.example/mail/callback"}
+	app := OAuthApplication{ClientID: "id", ClientSecret: "secret", RedirectURL: "https://interstorm.example/mail/callback"}
 
 	o365 := ResolveProfile(ProviderO365)
 	kinds := o365.AcceptedAuthKinds(app)
@@ -143,7 +143,7 @@ func TestTokenEndpointFor(t *testing.T) {
 // what makes a callback ambiguous between two mailboxes being connected at once.
 func TestAuthorizeURL(t *testing.T) {
 	o365 := ResolveProfile(ProviderO365)
-	app := OAuthApplication{ClientID: "client-1", ClientSecret: "secret", RedirectURL: "https://paca.example/mail/callback"}
+	app := OAuthApplication{ClientID: "client-1", ClientSecret: "secret", RedirectURL: "https://interstorm.example/mail/callback"}
 	raw, err := AuthorizeURL(o365, app, "state-7")
 	if err != nil {
 		t.Fatalf("AuthorizeURL: %v", err)
@@ -156,7 +156,7 @@ func TestAuthorizeURL(t *testing.T) {
 	for key, want := range map[string]string{
 		"client_id":     "client-1",
 		"response_type": "code",
-		"redirect_uri":  "https://paca.example/mail/callback",
+		"redirect_uri":  "https://interstorm.example/mail/callback",
 		"state":         "state-7",
 	} {
 		if got := query.Get(key); got != want {
@@ -176,7 +176,7 @@ func TestAuthorizeURL(t *testing.T) {
 // saved before anyone has a working credential, so the connection description has
 // to be complete without contacting the provider.
 func TestNewFillsTheProfileDefaults(t *testing.T) {
-	client, err := New(Config{Provider: ProviderO365, Email: "support@paca.example"})
+	client, err := New(Config{Provider: ProviderO365, Email: "support@interstorm.example"})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestNewFillsTheProfileDefaults(t *testing.T) {
 	// A row on a server inside the installation's own network keeps its hosts.
 	client, err = New(Config{
 		Provider: ProviderGeneric,
-		Email:    "support@paca.example",
+		Email:    "support@interstorm.example",
 		ImapHost: "mail.internal", ImapPort: 1993,
 		SmtpHost: "mail.internal", SmtpPort: 2587,
 	})
@@ -215,7 +215,7 @@ func TestNewFillsTheProfileDefaults(t *testing.T) {
 // there is no server to talk to, and saying so at save time beats a connection
 // error nobody can act on.
 func TestNewRefusesAHostlessProfile(t *testing.T) {
-	if _, err := New(Config{Provider: ProviderGeneric, Email: "support@paca.example"}); err == nil {
+	if _, err := New(Config{Provider: ProviderGeneric, Email: "support@interstorm.example"}); err == nil {
 		t.Error("a client was built with no host on either side")
 	}
 }
@@ -224,10 +224,10 @@ func TestNewRefusesAHostlessProfile(t *testing.T) {
 // is the answer when there is one, because it is a name a receiving server can
 // check and one that matches the letters this mailbox sends.
 func TestHelloName(t *testing.T) {
-	if got := helloName("support@paca.example"); got != "paca.example" {
-		t.Errorf("helloName = %q, want paca.example", got)
+	if got := helloName("support@interstorm.example"); got != "interstorm.example" {
+		t.Errorf("helloName = %q, want interstorm.example", got)
 	}
-	if got := helloName("support"); got != "paca.local" {
+	if got := helloName("support"); got != "interstorm.local" {
 		t.Errorf("helloName without a domain = %q", got)
 	}
 }

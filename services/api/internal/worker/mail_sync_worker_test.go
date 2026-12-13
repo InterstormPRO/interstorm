@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 // fakeMailQueue answers the due list from a fixed page and records the limit and the

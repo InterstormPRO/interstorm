@@ -23,7 +23,7 @@ import (
 	"strings"
 	"time"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // Defaults from the spec's shape: a page is a page, not a download.
@@ -31,7 +31,7 @@ const (
 	defaultMaxBytes = 5 << 20 // 5 MiB of HTML is already a large article
 	defaultTimeout  = 20 * time.Second
 	maxRedirects    = 5
-	defaultUA       = "Paca-KnowledgeBase/1.0 (+https://github.com/Paca-AI/paca)"
+	defaultUA       = "Interstorm-KnowledgeBase/1.0 (+https://github.com/InterstormPRO/interstorm)"
 )
 
 // Options configures a Fetcher. The zero value is the production policy.

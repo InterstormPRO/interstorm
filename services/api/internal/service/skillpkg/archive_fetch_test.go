@@ -7,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
+	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
 )
 
 // TestMirrorFetcherRewritesOntoMirror checks the one thing the mirror has to
@@ -24,14 +24,14 @@ func TestMirrorFetcherRewritesOntoMirror(t *testing.T) {
 	defer srv.Close()
 
 	body, err := NewMirrorFetcher(srv.URL+"/").Fetch(context.Background(),
-		"https://github.com/Paca-AI/skills/archive/v1.2.0.tar.gz")
+		"https://github.com/InterstormPRO/skills/archive/v1.2.0.tar.gz")
 	if err != nil {
 		t.Fatalf("Fetch: %v", err)
 	}
 	if string(body) != "archive-bytes" {
 		t.Fatalf("body = %q, want the mirror's bytes", body)
 	}
-	want := "/github.com/Paca-AI/skills/archive/v1.2.0.tar.gz"
+	want := "/github.com/InterstormPRO/skills/archive/v1.2.0.tar.gz"
 	if gotPath != want {
 		t.Fatalf("mirror path = %q, want %q", gotPath, want)
 	}
@@ -49,7 +49,7 @@ func TestMirrorFetcherMapsMissingArchive(t *testing.T) {
 	defer srv.Close()
 
 	_, err := NewMirrorFetcher(srv.URL).Fetch(context.Background(),
-		"https://github.com/Paca-AI/skills/archive/v9.tar.gz")
+		"https://github.com/InterstormPRO/skills/archive/v9.tar.gz")
 	if !errors.Is(err, skillpkgdom.ErrFetchFailed) {
 		t.Fatalf("err = %v, want ErrFetchFailed", err)
 	}
@@ -60,7 +60,7 @@ func TestMirrorFetcherMapsMissingArchive(t *testing.T) {
 // import into an opaque request error.
 func TestMirrorFetcherRejectsRelativeBase(t *testing.T) {
 	_, err := NewMirrorFetcher("mock-git:8080").Fetch(context.Background(),
-		"https://github.com/Paca-AI/skills/archive/v1.tar.gz")
+		"https://github.com/InterstormPRO/skills/archive/v1.tar.gz")
 	if !errors.Is(err, skillpkgdom.ErrUnsupportedSource) {
 		t.Fatalf("err = %v, want ErrUnsupportedSource", err)
 	}

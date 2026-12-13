@@ -14,11 +14,11 @@ import (
 
 	"github.com/google/uuid"
 
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // ---------------------------------------------------------------------------

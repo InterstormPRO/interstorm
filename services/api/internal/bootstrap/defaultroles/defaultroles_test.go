@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/bootstrap/defaultroles"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 func parse(t *testing.T, r defaultroles.Role) *iam.Policy {

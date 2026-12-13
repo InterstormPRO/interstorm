@@ -125,7 +125,7 @@ type EnvironmentFolder struct {
 	ID            uuid.UUID
 	EnvironmentID uuid.UUID
 	// Path is the absolute path inside the environment's container — e.g.
-	// "/home/paca/workspaces/api". Unique per environment
+	// "/home/interstorm/workspaces/api". Unique per environment
 	// (uq_environment_folders_path).
 	Path      string
 	CreatedBy *uuid.UUID
@@ -145,7 +145,7 @@ type BrowseEntry struct {
 // EnvironmentSSHKey is a user-registered public key, authenticated against
 // by Fingerprint once the SSH bastion (Phase 3 —
 // docs/ai-agent/environment-management.md's Terminal / SSH Access section)
-// exists. No private key material is ever generated or held by Paca — the
+// exists. No private key material is ever generated or held by Interstorm PRO — the
 // same trust model as a GitHub/GitLab deploy key.
 type EnvironmentSSHKey struct {
 	ID            uuid.UUID

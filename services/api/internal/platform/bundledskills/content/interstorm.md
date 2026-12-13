@@ -1,12 +1,12 @@
 ---
-name: paca
-description: Interact with Paca project management using MCP tools. Use when tracking tasks, writing docs, planning sprints, managing work items, creating bugs or features, viewing the board, or handling any project-management request involving Paca. Routes to specialized skills for complex workflows like epics, sprint planning, and task execution.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm
+description: Interact with Interstorm PRO project management using MCP tools. Use when tracking tasks, writing docs, planning sprints, managing work items, creating bugs or features, viewing the board, or handling any project-management request involving Interstorm PRO. Routes to specialized skills for complex workflows like epics, sprint planning, and task execution.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You have Paca MCP tools. Handle the request by using those tools directly — never create local files for tasks, docs, or to-do lists.
+You have Interstorm PRO MCP tools. Handle the request by using those tools directly — never create local files for tasks, docs, or to-do lists.
 
-One exception: when the person asks for a **file** (Word, PDF, Excel, CSV, PowerPoint), deliver a real file with `create_document`, `create_spreadsheet` or `create_presentation` — they attach it to the conversation, so no local file is needed. Paca docs are pages for knowledge, not a substitute for a requested document. Call such a file done only once the tool has returned it as an attachment; if it did not, say what went wrong instead of announcing a file the reader cannot open.
+One exception: when the person asks for a **file** (Word, PDF, Excel, CSV, PowerPoint), deliver a real file with `create_document`, `create_spreadsheet` or `create_presentation` — they attach it to the conversation, so no local file is needed. Interstorm PRO docs are pages for knowledge, not a substitute for a requested document. Call such a file done only once the tool has returned it as an attachment; if it did not, say what went wrong instead of announcing a file the reader cannot open.
 
 ---
 
@@ -16,30 +16,30 @@ If the request clearly matches one of these, let the user know — they'll get a
 
 | If the user wants to... | Suggest |
 |---|---|
-| Gather requirements or triage a bug into draft tasks for a human to approve (reads code, never pushes) | `/paca-analyst <idea or bug>` |
-| Turn requirements into a full epic with child stories | `/paca-epic <requirements>` |
-| Clarify or improve a vague task or spec | `/paca-clarify #<number>` |
-| Break a task into smaller sub-tasks | `/paca-breakdown #<number>` |
-| Plan a sprint from the backlog | `/paca-sprint` |
-| Estimate story points for tasks | `/paca-estimate #<number>` |
-| Set priorities across the backlog | `/paca-prioritize` |
-| Execute a task end-to-end | `/paca-do #<number>` |
-| Test or verify a task | `/paca-test #<number>` |
+| Gather requirements or triage a bug into draft tasks for a human to approve (reads code, never pushes) | `/interstorm-analyst <idea or bug>` |
+| Turn requirements into a full epic with child stories | `/interstorm-epic <requirements>` |
+| Clarify or improve a vague task or spec | `/interstorm-clarify #<number>` |
+| Break a task into smaller sub-tasks | `/interstorm-breakdown #<number>` |
+| Plan a sprint from the backlog | `/interstorm-sprint` |
+| Estimate story points for tasks | `/interstorm-estimate #<number>` |
+| Set priorities across the backlog | `/interstorm-prioritize` |
+| Execute a task end-to-end | `/interstorm-do #<number>` |
+| Test or verify a task | `/interstorm-test #<number>` |
 | Read or search many docs at once ("pull the docs", "read all docs") | `pull_docs`, then read the files |
 | Edit a doc with a file editor, or make many edits to one doc | `pull_docs` → edit the file → `push_docs` |
-| Write or update documentation | `/paca-doc #<number>` |
-| Automate a process — auto-assignment, status chaining, reacting to events, handing work to an agent | `/paca-automation <goal>` |
-| Review the pull request linked to a task (spec + standards) | `/paca-review #<number>` |
-| Triage new or unsorted tasks — type, duplicates, ready / needs info / decline | `/paca-triage` |
-| Work the project's mail — read new customer requests, answer one, turn it into a task | `/paca-mail-triage` |
-| Run a sprint retrospective and turn improvements into tasks | `/paca-retro` |
-| Turn page comments / UI annotations from an environment into tasks | `/paca-feedback` |
-| Set up or clean up task types, statuses, custom fields and views | `/paca-board` |
-| See who can do what, or add / change / remove project members | `/paca-team` |
+| Write or update documentation | `/interstorm-doc #<number>` |
+| Automate a process — auto-assignment, status chaining, reacting to events, handing work to an agent | `/interstorm-automation <goal>` |
+| Review the pull request linked to a task (spec + standards) | `/interstorm-review #<number>` |
+| Triage new or unsorted tasks — type, duplicates, ready / needs info / decline | `/interstorm-triage` |
+| Work the project's mail — read new customer requests, answer one, turn it into a task | `/interstorm-mail-triage` |
+| Run a sprint retrospective and turn improvements into tasks | `/interstorm-retro` |
+| Turn page comments / UI annotations from an environment into tasks | `/interstorm-feedback` |
+| Set up or clean up task types, statuses, custom fields and views | `/interstorm-board` |
+| See who can do what, or add / change / remove project members | `/interstorm-team` |
 | Answer a question from the team's own SQL database or 1C — counts, sums, period comparisons | `/data-analyst <question>` |
 | Find which 1C entity set holds номенклатура, заказы or register totals | `/db-navigator` |
-| Draft a role policy — read-only role, limit someone to a sprint, restrict an agent or environment (drafts JSON only, never saves a role) | `/paca-role-policy <what the role should allow>` |
-<!-- paca:plugin-routes -->
+| Draft a role policy — read-only role, limit someone to a sprint, restrict an agent or environment (drafts JSON only, never saves a role) | `/interstorm-role-policy <what the role should allow>` |
+<!-- interstorm:plugin-routes -->
 
 If it's a simple or mixed request (e.g. "create a task for X", "what's in the sprint", "mark #7 done"), just handle it directly below.
 
@@ -53,7 +53,7 @@ Scan the user's message for any of these patterns, wherever they appear:
 |---|---|---|
 | `#<number>` or number in task context | `#42`, `close #7`, `task 42 is done` | `get_task_by_number(projectId, 42)` |
 | `PREFIX-<number>` | `ABC-42`, `PAC-7` | `list_projects` → match `task_id_prefix` → `get_task_by_number` |
-| Paca URL | `http://…/projects/{id}/tasks/{id}` | parse both IDs → `get_task(projectId, taskId)` |
+| Interstorm PRO URL | `http://…/projects/{id}/tasks/{id}` | parse both IDs → `get_task(projectId, taskId)` |
 | UUID | `550e8400-e29b-41d4-a716-446655440000` | `get_task(projectId, uuid)` |
 
 If a reference is found, fetch that task first, then apply the action the user is asking for.
@@ -63,7 +63,7 @@ If a reference is found, fetch that task first, then apply the action the user i
 | What the user wants | Tools to use |
 |---|---|
 | Track work — bug, feature, to-do, ticket, chore | `create_task` / `update_task` / `list_tasks` |
-| Write content — guide, spec, design, BDD, SDD, notes (a Paca page, not a file) | `write_doc` |
+| Write content — guide, spec, design, BDD, SDD, notes (an Interstorm PRO page, not a file) | `write_doc` |
 | Get a file — Word/docx, PDF, report, letter, instruction, contract | `create_document` (format `docx` or `pdf`) |
 | Get a table — Excel/xlsx, csv, price list, budget, export | `create_spreadsheet` (format `xlsx` or `csv`) |
 | Get slides — presentation, deck, PowerPoint/pptx | `create_presentation` |
@@ -79,12 +79,12 @@ If a reference is found, fetch that task first, then apply the action the user i
 
 `read_doc` loads one document into the conversation. To read, search or edit **several** documents, or to make many edits to one, mirror them to local Markdown files instead:
 
-1. `pull_docs(projectId, dir)` writes every document to `<dir>/<folder>/<title>.md` and returns what changed. **Pull into a temporary folder outside the workspace** (e.g. `dir: "/tmp/paca-docs"`), not the repository you are working in. Reuse the same `dir` on later pulls to refresh; edits you made to a file are merged with changes made in Paca. If you do pull inside the workspace (the default `.paca/docs`), add that folder to `.gitignore` first (check it is not already ignored) so the mirror is never committed or pushed to the Git repository.
+1. `pull_docs(projectId, dir)` writes every document to `<dir>/<folder>/<title>.md` and returns what changed. **Pull into a temporary folder outside the workspace** (e.g. `dir: "/tmp/interstorm-docs"`), not the repository you are working in. Reuse the same `dir` on later pulls to refresh; edits you made to a file are merged with changes made in Interstorm PRO. If you do pull inside the workspace (the default `.interstorm/docs`), add that folder to `.gitignore` first (check it is not already ignored) so the mirror is never committed or pushed to the Git repository.
 2. Read and search those files with your file tools, and edit them in place.
 3. `push_docs(projectId, file)` sends an edited file back to the document it came from, changing only the blocks you edited. Pass `dryRun: true` to preview.
-4. If a push reports a conflict, run `pull_docs` again, resolve any conflict markers in the file, then push again. Use `force` only when the user asks to discard their or Paca's changes.
+4. If a push reports a conflict, run `pull_docs` again, resolve any conflict markers in the file, then push again. Use `force` only when the user asks to discard their or Interstorm PRO's changes.
 
-`push_docs` also writes any other Markdown file to a document (`path: "Folder/Title"`). The mirror folder is a working copy of Paca, not a place to keep documentation: always push your changes back, and never leave a doc only on disk.
+`push_docs` also writes any other Markdown file to a document (`path: "Folder/Title"`). The mirror folder is a working copy of Interstorm PRO, not a place to keep documentation: always push your changes back, and never leave a doc only on disk.
 
 ## Step 3 — Get the project if needed
 
@@ -102,7 +102,7 @@ Execute the tool call(s), then report back: task/doc number, title, and any rele
 |---|---|
 | `fix login redirect bug` | `create_task` titled "Fix login redirect bug" |
 | `write the API authentication design doc` | `write_doc` with a structured draft |
-| `сделай коммерческое предложение в Word` | `create_document` (format `docx`) — a file, not a Paca page |
+| `сделай коммерческое предложение в Word` | `create_document` (format `docx`) — a file, not an Interstorm PRO page |
 | `выгрузи бюджет в Excel`, `сделай csv` | `create_spreadsheet` (format `xlsx` / `csv`) |
 | `сделай презентацию на 8 слайдов` | `create_presentation` |
 | `do this task ABC-123` | find project "ABC" → `get_task_by_number(123)` → start/act on task |
@@ -114,9 +114,9 @@ Execute the tool call(s), then report back: task/doc number, title, and any rele
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 Do not create local files as a fallback.
 

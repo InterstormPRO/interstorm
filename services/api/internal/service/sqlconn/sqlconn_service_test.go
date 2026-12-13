@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	sqlconndom "github.com/Paca-AI/api/internal/domain/sqlconn"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	"github.com/Paca-AI/api/internal/platform/sqlsource"
+	sqlconndom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sqlconn"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/sqlsource"
 )
 
 // testKey is 32 bytes of hex (64 characters), the format ENCRYPTION_KEY
@@ -533,7 +533,7 @@ func TestQuery_CapsTheStatementAndKeepsNulls(t *testing.T) {
 	if err != nil {
 		t.Fatalf("query: %v", err)
 	}
-	if !strings.Contains(seenStmt, "paca_query") || !strings.Contains(seenStmt, "LIMIT 201") {
+	if !strings.Contains(seenStmt, "interstorm_query") || !strings.Contains(seenStmt, "LIMIT 201") {
 		t.Fatalf("statement = %q, want the capped derived table", seenStmt)
 	}
 	if seenLimit != sqlconndom.MaxQueryRows {

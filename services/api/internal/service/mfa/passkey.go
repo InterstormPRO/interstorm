@@ -14,8 +14,8 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 const (

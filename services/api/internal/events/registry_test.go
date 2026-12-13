@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 var updateRegistry = flag.Bool("update-registry", false, "rewrite registry.json")

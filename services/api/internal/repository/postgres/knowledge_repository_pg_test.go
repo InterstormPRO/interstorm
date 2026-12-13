@@ -7,11 +7,11 @@ import (
 
 	"github.com/google/uuid"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	"github.com/Paca-AI/api/internal/platform/kbdb/kbdbtest"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb/kbdbtest"
 )
 
-// These tests run against a disposable pgvector database (PACA_TEST_KB_PG_DSN)
+// These tests run against a disposable pgvector database (INTERSTORM_TEST_KB_PG_DSN)
 // and skip without one; kbdbtest applies migrations-kb first.
 
 func TestKnowledgeRepository_KnowledgeBaseCRUD(t *testing.T) {

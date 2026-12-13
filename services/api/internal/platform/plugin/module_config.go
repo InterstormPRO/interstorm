@@ -17,7 +17,7 @@ import (
 // Randomness is the host's crypto/rand: without WithRandSource wazero seeds a
 // fake generator with a constant, so WASI random_get — and with it a plugin's
 // own crypto/rand and math/rand seeding — returns the same byte stream on every
-// instance of every Paca deployment. Nothing a plugin derives from it (OAuth
+// instance of every Interstorm PRO deployment. Nothing a plugin derives from it (OAuth
 // state, API keys, tokens, nonces) would be unguessable.
 func moduleConfig(name string) wazero.ModuleConfig {
 	return wazero.NewModuleConfig().

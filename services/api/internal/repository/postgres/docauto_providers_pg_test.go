@@ -4,11 +4,11 @@ import (
 	"context"
 	"testing"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // TestDocautoProviderSettingsRow runs against the disposable migrated database
-// and is skipped without PACA_TEST_PG_DSN. It pins what a fake cannot: that
+// and is skipped without INTERSTORM_TEST_PG_DSN. It pins what a fake cannot: that
 // migration 000123 really seeds the singleton row, that 000126 left it readable
 // with the shipped defaults, that a save replaces it instead of adding a second
 // one, and that the source CHECK guards the resolver's switch at the database

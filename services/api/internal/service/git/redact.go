@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // secretPatterns match credentials that commonly leak into CI logs. Masking is

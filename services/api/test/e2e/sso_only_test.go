@@ -79,7 +79,7 @@ func TestSSOOnlyMode(t *testing.T) {
 	t.Run("turns_on_with_an_enabled_provider", func(t *testing.T) {
 		status, out := doJSON(t, env, adminClient, http.MethodPost, "/api/v1/admin/sso/providers", map[string]any{
 			"slug": "corp", "display_name": "Corp SSO", "issuer_url": idp.srv.URL,
-			"client_id": "paca-e2e", "client_secret": "s3cret",
+			"client_id": "interstorm-e2e", "client_secret": "s3cret",
 			"enabled": true, "link_by_email": true,
 		})
 		if status != http.StatusCreated {

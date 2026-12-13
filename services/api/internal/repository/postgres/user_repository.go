@@ -12,9 +12,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 // userReadRow is the result of every user read. The user's roles are not part
@@ -59,7 +59,7 @@ const userNameSortKey = `LOWER(COALESCE(NULLIF(a.name, ''), users.username))`
 // userListWhere builds the WHERE clause (and its args) shared by List and
 // ListAfter.
 func userListWhere(filter userdom.ListFilter) (string, []any) {
-	where := `a.deleted_at IS NULL AND users.username != '_paca_agent_bot'`
+	where := `a.deleted_at IS NULL AND users.username != '_interstorm_agent_bot'`
 	var args []any
 	if filter.Role != "" {
 		args = append(args, filter.Role)
@@ -168,7 +168,7 @@ func escapeLike(s string) string {
 // identity, not a real user — matching List's filter.
 func (r *UserRepository) CountUsers(ctx context.Context) (int64, error) {
 	var total int64
-	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM `+userFrom+` WHERE a.deleted_at IS NULL AND users.username != '_paca_agent_bot'`); err != nil {
+	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM `+userFrom+` WHERE a.deleted_at IS NULL AND users.username != '_interstorm_agent_bot'`); err != nil {
 		return 0, fmt.Errorf("user repo: count users: %w", err)
 	}
 	return total, nil
@@ -179,7 +179,7 @@ func (r *UserRepository) CountUsers(ctx context.Context) (int64, error) {
 // filter (see its doc comment) plus the must_change_password condition.
 func (r *UserRepository) CountUsersMustChangePassword(ctx context.Context) (int64, error) {
 	var total int64
-	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM `+userFrom+` WHERE a.deleted_at IS NULL AND users.username != '_paca_agent_bot' AND users.must_change_password`); err != nil {
+	if err := r.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM `+userFrom+` WHERE a.deleted_at IS NULL AND users.username != '_interstorm_agent_bot' AND users.must_change_password`); err != nil {
 		return 0, fmt.Errorf("user repo: count users must change password: %w", err)
 	}
 	return total, nil

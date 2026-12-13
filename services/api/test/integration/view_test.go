@@ -14,17 +14,17 @@ import (
 
 	"github.com/google/uuid"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	projectsvc "github.com/Paca-AI/api/internal/service/project"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // ---------------------------------------------------------------------------

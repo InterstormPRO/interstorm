@@ -13,14 +13,14 @@ import (
 
 	"github.com/google/uuid"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
-	"github.com/Paca-AI/api/internal/platform/embedding"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/embedding"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // probeText is what the connection test embeds. It is ASCII so the result is
 // comparable across providers; the native embedder is Unicode-aware anyway.
-const probeText = "Paca embedding connection probe"
+const probeText = "Interstorm PRO embedding connection probe"
 
 // previewComponents is how many vector components the test result echoes back.
 const previewComponents = 4

@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/platform/database"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 const pluginManifestMigrationFile = "000064_iam_roles.sql"
@@ -108,7 +108,7 @@ func TestPluginManifestActionsMigration(t *testing.T) {
 	// Persist the fixture manifest in the pre-migration schema before running
 	// the selected operation from the consolidated migration.
 	manifests := map[string]string{
-		"com.paca.time-logging": `{"id":"com.paca.time-logging","version":"1.0.0","backend":{"routes":[
+		"com.interstorm.time-logging": `{"id":"com.interstorm.time-logging","version":"1.0.0","backend":{"routes":[
 			{"method":"GET","path":"/projects/:projectId/logs","middlewares":[{"name":"authn"},{"name":"requirePermissions","scope":"project","projectParam":"projectId","permissions":["tasks.read","time_logging.manage_all"]}]},
 			{"method":"POST","path":"/admin","middlewares":[{"name":"authn"},{"name":"RequirePermissions","scope":"global","permissions":["global_roles.read","project.settings.task_types.write","settings.sso.write"]}]},
 			{"method":"GET","path":"/public","public":true},
@@ -117,10 +117,10 @@ func TestPluginManifestActionsMigration(t *testing.T) {
 		],"eventSubscriptions":["task.created"]},"customPermissions":[{"key":"time_logging.manage_all","scope":"project"},{"key":"time_logging:approve"}],
 			"frontend":{"remoteEntry":"x.js","navItems":[{"label":"Logs","requiredPermission":"time_logging.manage_all"},{"label":"Any"}],
 			"extensions":[{"point":"project.settings.tab","registrations":[{"component":"C","requiredPermission":"project.settings.task_types.write"}]}]}}`,
-		"com.paca.converted": `{"id":"com.paca.converted","backend":{"routes":[{"method":"GET","path":"/x","middlewares":[{"name":"requireActions","actions":["tasks:read"]}]}]}}`,
-		"com.paca.nobackend": `{"id":"com.paca.nobackend","frontend":{"remoteEntry":"x.js"}}`,
-		"com.paca.empty":     `{"id":"com.paca.empty","backend":{"routes":[]}}`,
-		"com.paca.noperms":   `{"id":"com.paca.noperms","backend":{"routes":[{"method":"GET","path":"/y","middlewares":[{"name":"requirePermissions"}]}]}}`,
+		"com.interstorm.converted": `{"id":"com.interstorm.converted","backend":{"routes":[{"method":"GET","path":"/x","middlewares":[{"name":"requireActions","actions":["tasks:read"]}]}]}}`,
+		"com.interstorm.nobackend": `{"id":"com.interstorm.nobackend","frontend":{"remoteEntry":"x.js"}}`,
+		"com.interstorm.empty":     `{"id":"com.interstorm.empty","backend":{"routes":[]}}`,
+		"com.interstorm.noperms":   `{"id":"com.interstorm.noperms","backend":{"routes":[{"method":"GET","path":"/y","middlewares":[{"name":"requirePermissions"}]}]}}`,
 	}
 	for name, m := range manifests {
 		mustExec(t, db, `INSERT INTO plugins (id, name, manifest) VALUES ($1, $2, $3::jsonb)`, uuid.New(), name, m)
@@ -151,7 +151,7 @@ func TestPluginManifestActionsMigration(t *testing.T) {
 
 	// Literal expectations, independent of the Go conversion rule above.
 	var tl string
-	if err := db.QueryRowContext(t.Context(), `SELECT manifest::text FROM plugins WHERE name = 'com.paca.time-logging'`).Scan(&tl); err != nil {
+	if err := db.QueryRowContext(t.Context(), `SELECT manifest::text FROM plugins WHERE name = 'com.interstorm.time-logging'`).Scan(&tl); err != nil {
 		t.Fatal(err)
 	}
 	var tlManifest struct {

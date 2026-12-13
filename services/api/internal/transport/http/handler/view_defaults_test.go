@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // A new sprint's board starts with the columns that hold work not ready for

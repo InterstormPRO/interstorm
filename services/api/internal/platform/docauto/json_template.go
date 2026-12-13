@@ -25,7 +25,7 @@ import (
 	"strings"
 	"unicode"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // ErrJSONTemplate marks a template or a path that cannot be used. Callers wrap

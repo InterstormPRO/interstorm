@@ -6,7 +6,7 @@ import (
 
 	"github.com/coreos/go-oidc/v3/oidc"
 
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
 )
 
 // checkGroupPolicy enforces p's group allow-list against the verified ID
@@ -37,7 +37,7 @@ func groupDenialReason(claims map[string]any, claimPath string, allowed []string
 	raw, found := lookupClaim(claims, claimPath)
 	if !found {
 		// Entra ID replaces an oversized "groups" claim with a pointer to
-		// Microsoft Graph (_claim_names / _claim_sources). Paca doesn't
+		// Microsoft Graph (_claim_names / _claim_sources). Interstorm PRO doesn't
 		// resolve it, so it is denied — but say so in the log.
 		if names, ok := claims["_claim_names"].(map[string]any); ok {
 			if _, overage := names[claimPath]; overage {

@@ -12,7 +12,7 @@ import (
 )
 
 // Documents written and read by path, managed-copy source and lock
-// (Paca-AI/paca#747, PR 3).
+// (InterstormPRO/interstorm#747, PR 3).
 
 // byPathFx is a project owned by one user, with the by-path URL.
 type byPathFx struct {
@@ -73,7 +73,7 @@ func TestUpsertByPath_CreatesFoldersAndDoc(t *testing.T) {
 	t.Parallel()
 	f := newByPathFx(t, "bypath-create")
 
-	st, e, hdr := f.put(t, pushBody(" Plans / 2026 // My plan ", "a", "hello", src("paca", "abc")), nil)
+	st, e, hdr := f.put(t, pushBody(" Plans / 2026 // My plan ", "a", "hello", src("interstorm", "abc")), nil)
 	if st != http.StatusCreated {
 		t.Fatalf("create: %d %s", st, e.Error)
 	}
@@ -82,7 +82,7 @@ func TestUpsertByPath_CreatesFoldersAndDoc(t *testing.T) {
 		t.Fatalf("create: %v ETag %q", d, hdr.Get("ETag"))
 	}
 	source, _ := d["source"].(map[string]any)
-	if source["repository"] != "paca" || source["commit"] != "abc" || d["source_locked"] != false {
+	if source["repository"] != "interstorm" || source["commit"] != "abc" || d["source_locked"] != false {
 		t.Fatalf("source: %v locked %v", d["source"], d["source_locked"])
 	}
 	if n := f.count(t, `SELECT count(*) FROM doc_folders WHERE project_id = $1`, f.projID); n != 2 {
@@ -147,14 +147,14 @@ func TestUpsertByPath_Unchanged(t *testing.T) {
 func TestUpsertByPath_SameContentNewCommitKeepsUpdatedAt(t *testing.T) {
 	t.Parallel()
 	f := newByPathFx(t, "bypath-commit")
-	st, e, _ := f.put(t, pushBody("Plans/Doc", "a", "text", src("paca", "c1")), nil)
+	st, e, _ := f.put(t, pushBody("Plans/Doc", "a", "text", src("interstorm", "c1")), nil)
 	if st != http.StatusCreated {
 		t.Fatalf("create: %d %s", st, e.Error)
 	}
 	first := assertDataMap(t, e)
 	id := first["id"].(string)
 
-	st, e, hdr := f.put(t, pushBody("Plans/Doc", "b", "text", src("paca", "c2")), nil)
+	st, e, hdr := f.put(t, pushBody("Plans/Doc", "b", "text", src("interstorm", "c2")), nil)
 	second := assertDataMap(t, e)
 	if st != http.StatusOK || second["changed"] != false || second["updated_at"] != first["updated_at"] {
 		t.Fatalf("new commit: %d %v", st, second)
@@ -264,7 +264,7 @@ func TestUpsertByPath_ConcurrentCreatesOneDoc(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			codes[i], _, _ = f.put(t, pushBody("Plans/Deep/Same", fmt.Sprintf("id-%d", i), "same text", src("paca", "c")), nil)
+			codes[i], _, _ = f.put(t, pushBody("Plans/Deep/Same", fmt.Sprintf("id-%d", i), "same text", src("interstorm", "c")), nil)
 		}(i)
 	}
 	wg.Wait()
@@ -294,7 +294,7 @@ func TestUpsertByPath_ConcurrentCreatesOneDoc(t *testing.T) {
 func TestUpsertByPath_LockedCopy(t *testing.T) {
 	t.Parallel()
 	f := newByPathFx(t, "bypath-lock")
-	b := pushBody("Plans/Doc", "a", "v1", src("paca", "c1"))
+	b := pushBody("Plans/Doc", "a", "v1", src("interstorm", "c1"))
 	b["lock"] = true
 	st, e, _ := f.put(t, b, nil)
 	if st != http.StatusCreated || assertDataMap(t, e)["source_locked"] != true {
@@ -303,11 +303,11 @@ func TestUpsertByPath_LockedCopy(t *testing.T) {
 	id := assertDataMap(t, e)["id"].(string)
 	doc := f.docs + "/" + id
 
-	st, e, _, _ = docRequest(t, f.env, f.client, f.token, http.MethodPatch, doc, map[string]any{"content": docBlocks("x", "edited in Paca")}, nil)
+	st, e, _, _ = docRequest(t, f.env, f.client, f.token, http.MethodPatch, doc, map[string]any{"content": docBlocks("x", "edited in Interstorm PRO")}, nil)
 	if st != http.StatusConflict || e.ErrorCode != "DOC_LOCKED" {
 		t.Fatalf("plain write: %d %s", st, e.ErrorCode)
 	}
-	if st, e, _ = f.put(t, pushBody("Plans/Doc", "a", "v2", src("paca", "c2")), nil); st != http.StatusOK || assertDataMap(t, e)["changed"] != true {
+	if st, e, _ = f.put(t, pushBody("Plans/Doc", "a", "v2", src("interstorm", "c2")), nil); st != http.StatusOK || assertDataMap(t, e)["changed"] != true {
 		t.Fatalf("same-repository push: %d %s", st, e.Error)
 	}
 	if st, e, _ = f.put(t, pushBody("Plans/Doc", "a", "v3", src("other", "c3")), nil); st != http.StatusConflict || e.ErrorCode != "DOC_LOCKED" {
@@ -324,7 +324,7 @@ func TestUpsertByPath_LockedCopy(t *testing.T) {
 	if st != http.StatusOK || assertDataMap(t, e)["source_locked"] != false {
 		t.Fatalf("unlock: %d %s", st, e.Error)
 	}
-	st, e, _, _ = docRequest(t, f.env, f.client, f.token, http.MethodPatch, doc, map[string]any{"content": docBlocks("x", "edited in Paca")}, nil)
+	st, e, _, _ = docRequest(t, f.env, f.client, f.token, http.MethodPatch, doc, map[string]any{"content": docBlocks("x", "edited in Interstorm PRO")}, nil)
 	if st != http.StatusOK {
 		t.Fatalf("write after unlock: %d %s", st, e.Error)
 	}

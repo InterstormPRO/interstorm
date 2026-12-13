@@ -18,11 +18,11 @@ import (
 	"github.com/fxamacker/cbor/v2"
 	"github.com/google/uuid"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	"github.com/Paca-AI/api/internal/platform/totp"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/totp"
 )
 
-const testOrigin = "https://paca.example.com"
+const testOrigin = "https://interstorm.example.com"
 
 type memPasskeys struct {
 	mu   sync.Mutex
@@ -100,7 +100,7 @@ func newPasskeySvc(t *testing.T) (*Service, *memStore, *memPasskeys) {
 	t.Helper()
 	svc, st, _ := newSvc(t)
 	pk := &memPasskeys{}
-	rp, ok := RelyingPartyFromURL(testOrigin, "", "Paca")
+	rp, ok := RelyingPartyFromURL(testOrigin, "", "Interstorm PRO")
 	if !ok {
 		t.Fatal("relying party")
 	}
@@ -140,7 +140,7 @@ func clientData(t *testing.T, typ, challenge string) []byte {
 	return b
 }
 
-func rpHash() []byte { h := sha256.Sum256([]byte("paca.example.com")); return h[:] }
+func rpHash() []byte { h := sha256.Sum256([]byte("interstorm.example.com")); return h[:] }
 
 // register answers a creation options document.
 func (k *softKey) register(t *testing.T, options json.RawMessage) []byte {
@@ -221,15 +221,15 @@ func (k *softKey) assert(t *testing.T, options json.RawMessage) []byte {
 }
 
 func TestRelyingPartyFromURL(t *testing.T) {
-	rp, ok := RelyingPartyFromURL("https://paca.example.com:8443/", "", "Paca")
-	if !ok || rp.ID != "paca.example.com" || len(rp.Origins) != 1 || rp.Origins[0] != "https://paca.example.com:8443" {
+	rp, ok := RelyingPartyFromURL("https://interstorm.example.com:8443/", "", "Interstorm PRO")
+	if !ok || rp.ID != "interstorm.example.com" || len(rp.Origins) != 1 || rp.Origins[0] != "https://interstorm.example.com:8443" {
 		t.Fatalf("got %+v ok=%v", rp, ok)
 	}
-	if rp, _ := RelyingPartyFromURL("https://a.example.com", "example.com", "Paca"); rp.ID != "example.com" {
+	if rp, _ := RelyingPartyFromURL("https://a.example.com", "example.com", "Interstorm PRO"); rp.ID != "example.com" {
 		t.Fatalf("override ignored: %+v", rp)
 	}
-	for _, bad := range []string{"", "paca.example.com", "://x"} {
-		if _, ok := RelyingPartyFromURL(bad, "", "Paca"); ok {
+	for _, bad := range []string{"", "interstorm.example.com", "://x"} {
+		if _, ok := RelyingPartyFromURL(bad, "", "Interstorm PRO"); ok {
 			t.Errorf("%q accepted", bad)
 		}
 	}

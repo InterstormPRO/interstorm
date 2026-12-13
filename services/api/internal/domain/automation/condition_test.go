@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 func leaf(field Field, op Operator, value any) *ConditionLeaf {

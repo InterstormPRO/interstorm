@@ -1,6 +1,6 @@
 -- 000062_add_oidc_sso.sql
 -- Adds SSO / OpenID Connect sign-in: admin-configured identity providers
--- (oidc_providers) and the link between a Paca account and the identity a
+-- (oidc_providers) and the link between an Interstorm PRO account and the identity a
 -- provider asserts for it (user_identities).
 --
 -- client_secret holds the OAuth client secret encrypted with ENCRYPTION_KEY

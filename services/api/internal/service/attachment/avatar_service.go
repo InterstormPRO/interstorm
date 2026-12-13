@@ -17,7 +17,7 @@ import (
 	"golang.org/x/image/draw"
 	"golang.org/x/image/webp"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 )
 
 const (

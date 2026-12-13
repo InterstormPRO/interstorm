@@ -199,7 +199,7 @@ func TestOAuthConfigured(t *testing.T) {
 	if New(Config{}).OAuthConfigured() {
 		t.Fatal("a client without an application must not offer consent")
 	}
-	client := New(Config{ClientID: "id", ClientSecret: "secret", RedirectURL: "https://paca.example/api/v1/drive/oauth/callback"})
+	client := New(Config{ClientID: "id", ClientSecret: "secret", RedirectURL: "https://interstorm.example/api/v1/drive/oauth/callback"})
 	if !client.OAuthConfigured() {
 		t.Fatal("a configured client must offer consent")
 	}

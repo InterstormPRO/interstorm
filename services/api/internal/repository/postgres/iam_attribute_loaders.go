@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // NewIAMAttributeLoaders returns the Postgres-backed loaders for every

@@ -1,6 +1,6 @@
 // Package mailbox speaks the protocols a team mailbox is read and written with:
 // IMAP4rev1 for the letters and SMTP SUBMISSION for the replies. It knows nothing
-// about Paca's mailboxes, threads, sealing or send ledger — it takes a connection
+// about Interstorm PRO's mailboxes, threads, sealing or send ledger — it takes a connection
 // description and answers with headers, bodies and a send result — so a provider
 // REST API (Graph, Gmail) can land beside it as a second transport in slice 3
 // instead of by rewriting this one.
@@ -20,7 +20,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // Transport is one mailbox's mail surface.

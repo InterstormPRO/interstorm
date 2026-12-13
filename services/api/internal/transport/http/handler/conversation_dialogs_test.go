@@ -12,9 +12,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 // newChatDialogsRouter wires both dialog surfaces behind claims for a fresh

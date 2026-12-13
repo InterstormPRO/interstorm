@@ -23,7 +23,7 @@ import (
 
 	"github.com/google/uuid"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // ErrTooLarge marks a file over MaxInputBytes. It is separate from

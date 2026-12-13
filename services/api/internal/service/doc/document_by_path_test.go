@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
 )
 
 func TestUpsertDocumentByPath_CreateUpdateNoOp(t *testing.T) {
@@ -27,11 +27,11 @@ func TestUpsertDocumentByPath_CreateUpdateNoOp(t *testing.T) {
 		}
 		return nil
 	}
-	src := &docdom.DocSource{Repository: " paca ", Path: "docs/plan.md", Commit: "abc"}
+	src := &docdom.DocSource{Repository: " interstorm ", Path: "docs/plan.md", Commit: "abc"}
 	d, change, created, err := svc.UpsertDocumentByPath(ctx, docdom.UpsertByPathInput{
 		ProjectID: p, Path: " Plans / 2026 //My plan ", Content: json.RawMessage(hashBlocksA), Source: src, Authorize: authz,
 	})
-	if err != nil || !created || !change.Content || d.Title != "My plan" || d.Source.Repository != "paca" {
+	if err != nil || !created || !change.Content || d.Title != "My plan" || d.Source.Repository != "interstorm" {
 		t.Fatalf("create: %+v %+v %v %v", d, change, created, err)
 	}
 	if fid, got, err := svc.ResolveDocPath(ctx, p, "plans/2026/my plan"); err != nil || got.ID != d.ID || fid == nil {
@@ -39,7 +39,7 @@ func TestUpsertDocumentByPath_CreateUpdateNoOp(t *testing.T) {
 	}
 
 	// Same content (new ids) and a new commit: only the source changes.
-	next := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "def"}
+	next := &docdom.DocSource{Repository: "interstorm", Path: "docs/plan.md", Commit: "def"}
 	d2, change, created, err := svc.UpsertDocumentByPath(ctx, docdom.UpsertByPathInput{
 		ProjectID: p, Path: "Plans/2026/My plan", Content: json.RawMessage(hashBlocksANewIDs), Source: next, Authorize: authz,
 	})

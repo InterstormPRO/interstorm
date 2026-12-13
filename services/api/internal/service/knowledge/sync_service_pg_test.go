@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // Task 4.6's acceptance path, run against a disposable kb-db with the real
@@ -189,7 +189,7 @@ func TestSyncProjectDocuments_MirrorsEditsAndForgetsDeletedDocuments(t *testing.
 		t.Fatalf("re-ingest after edit = %+v, want ready with chunks", docs)
 	}
 
-	// Deleting the document in Paca removes its mirror and its stored text.
+	// Deleting the document in Interstorm PRO removes its mirror and its stored text.
 	source.docs[project] = nil
 	if err := svc.SyncProjectDocuments(ctx); err != nil {
 		t.Fatalf("pass after delete: %v", err)

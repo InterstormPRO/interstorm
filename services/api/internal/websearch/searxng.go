@@ -21,7 +21,7 @@ import (
 	"net/url"
 	"strings"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 type searXNG struct {

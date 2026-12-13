@@ -18,11 +18,11 @@ func TestCapStatement(t *testing.T) {
 	const stmt = "SELECT * FROM orders"
 
 	if got, want := CapStatement(EnginePostgreSQL, stmt, true, 200),
-		"SELECT * FROM (\nSELECT * FROM orders\n) AS paca_query LIMIT 201"; got != want {
+		"SELECT * FROM (\nSELECT * FROM orders\n) AS interstorm_query LIMIT 201"; got != want {
 		t.Fatalf("postgres wrap = %q, want %q", got, want)
 	}
 	if got, want := CapStatement(EngineMySQL, stmt, true, 10),
-		"SELECT * FROM (\nSELECT * FROM orders\n) AS paca_query LIMIT 11"; got != want {
+		"SELECT * FROM (\nSELECT * FROM orders\n) AS interstorm_query LIMIT 11"; got != want {
 		t.Fatalf("mysql wrap = %q, want %q", got, want)
 	}
 	// SQL Server derived tables cannot carry ORDER BY, so it is never wrapped
@@ -124,7 +124,7 @@ func TestQueryLivePostgres(t *testing.T) {
 	}
 	defer func() { _ = db.Close() }()
 
-	const table = "paca_sqlsource_probe"
+	const table = "interstorm_sqlsource_probe"
 	if _, err := db.ExecContext(ctx, `DROP TABLE IF EXISTS `+table); err != nil {
 		t.Fatalf("drop: %v", err)
 	}
@@ -167,7 +167,7 @@ func TestQueryLivePostgres(t *testing.T) {
 
 	// A statement the server rejects comes back as an error carrying its own
 	// diagnostic.
-	if _, err := Query(ctx, cfg, "SELECT * FROM paca_sqlsource_missing", 10); err == nil {
+	if _, err := Query(ctx, cfg, "SELECT * FROM interstorm_sqlsource_missing", 10); err == nil {
 		t.Fatal("expected an error for a missing table")
 	}
 
@@ -206,24 +206,24 @@ func TestQueryLivePostgres(t *testing.T) {
 	}
 }
 
-// liveConfig builds a Config from PACA_TEST_PG_DSN, or skips the test.
+// liveConfig builds a Config from INTERSTORM_TEST_PG_DSN, or skips the test.
 func liveConfig(t *testing.T) Config {
 	t.Helper()
-	raw := os.Getenv("PACA_TEST_PG_DSN")
+	raw := os.Getenv("INTERSTORM_TEST_PG_DSN")
 	if raw == "" {
-		t.Skip("PACA_TEST_PG_DSN is not set")
+		t.Skip("INTERSTORM_TEST_PG_DSN is not set")
 	}
 	u, err := url.Parse(raw)
 	if err != nil {
-		t.Fatalf("parse PACA_TEST_PG_DSN: %v", err)
+		t.Fatalf("parse INTERSTORM_TEST_PG_DSN: %v", err)
 	}
 	host, portText, err := net.SplitHostPort(u.Host)
 	if err != nil {
-		t.Fatalf("PACA_TEST_PG_DSN host %q: %v", u.Host, err)
+		t.Fatalf("INTERSTORM_TEST_PG_DSN host %q: %v", u.Host, err)
 	}
 	port, err := strconv.Atoi(portText)
 	if err != nil {
-		t.Fatalf("PACA_TEST_PG_DSN port %q: %v", portText, err)
+		t.Fatalf("INTERSTORM_TEST_PG_DSN port %q: %v", portText, err)
 	}
 	password := ""
 	if u.User != nil {

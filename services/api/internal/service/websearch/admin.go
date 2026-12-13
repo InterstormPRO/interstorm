@@ -19,16 +19,16 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/websearch"
 )
 
 // probeQuery is the shortest query that still proves an engine answers. It is a
 // real word rather than a random string so a paid index is not billed for
 // something an engine would refuse anyway, and it is about the product so nobody
 // mistakes the traffic for a user's question.
-const probeQuery = "Paca AI"
+const probeQuery = "Interstorm PRO AI"
 
 // Settings returns the effective row: the stored values with the environment's
 // filled in under them, and the key reduced to a flag.

@@ -1,9 +1,9 @@
-// Package e2e_test contains end-to-end smoke tests for the Paca API service.
+// Package e2e_test contains end-to-end smoke tests for the Interstorm PRO API service.
 // Tests spin up real Postgres and Redis containers via testcontainers-go,
 // apply migrations, wire the full service stack, and exercise the complete
 // HTTP request flow against an in-process httptest.Server.
 //
-// Run with: PACA_E2E=1 go test ./test/e2e/... -v -timeout 300s
+// Run with: INTERSTORM_E2E=1 go test ./test/e2e/... -v -timeout 300s
 package e2e_test
 
 import (
@@ -30,33 +30,33 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	"github.com/Paca-AI/api/internal/platform/database"
-	"github.com/Paca-AI/api/internal/platform/messaging"
-	"github.com/Paca-AI/api/internal/platform/storage"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	redisRepo "github.com/Paca-AI/api/internal/repository/redis"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
-	agentsvc "github.com/Paca-AI/api/internal/service/agent"
-	apikeysvc "github.com/Paca-AI/api/internal/service/apikey"
-	attachmentsvc "github.com/Paca-AI/api/internal/service/attachment"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	automationsvc "github.com/Paca-AI/api/internal/service/automation"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
-	exportsvc "github.com/Paca-AI/api/internal/service/export"
-	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
-	projectsvc "github.com/Paca-AI/api/internal/service/project"
-	rolesvc "github.com/Paca-AI/api/internal/service/role"
-	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
-	ssosvc "github.com/Paca-AI/api/internal/service/sso"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/storage"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	redisRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/redis"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
+	agentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/agent"
+	apikeysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/apikey"
+	attachmentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/attachment"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	automationsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/automation"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
+	exportsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/export"
+	mfasvc "github.com/InterstormPRO/interstorm/services/api/internal/service/mfa"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
+	rolesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/role"
+	serviceaccountsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/serviceaccount"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
+	ssosvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sso"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // noopMemberCacheInvalidator satisfies agentsvc's projectMemberWriter
@@ -124,8 +124,8 @@ type e2eEnv struct {
 }
 
 func newE2EEnv(t *testing.T) *e2eEnv {
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 
@@ -261,7 +261,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 		if storageErr != nil {
 			t.Fatalf("init storage client: %v", storageErr)
 		}
-		const attachBucket = "paca-attachments-e2e"
+		const attachBucket = "interstorm-attachments-e2e"
 		if err := storageClient.EnsureBucket(ctx, attachBucket); err != nil {
 			t.Fatalf("ensure bucket: %v", err)
 		}
@@ -278,7 +278,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	// default policy restricts no one, so it changes nothing for tests that
 	// never set one. No encryptor: TOTP enrollment is unavailable, as on an
 	// instance without ENCRYPTION_KEY.
-	mfaService := mfasvc.New(pgRepo.NewMFARepository(db), nil, "Paca")
+	mfaService := mfasvc.New(pgRepo.NewMFARepository(db), nil, "Interstorm PRO")
 	authService.WithLoginGate(mfaService)
 	userService.WithPasswordPolicy(mfaService)
 	authHandler := handler.NewAuthHandler(authService, cookieCfg)
@@ -385,7 +385,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 // E2E suite rather than once per test function. This keeps total container
 // startup time proportional to O(1) instead of O(N tests).
 func TestMain(m *testing.M) {
-	if os.Getenv("PACA_E2E") != "1" {
+	if os.Getenv("INTERSTORM_E2E") != "1" {
 		// Guard not set – individual tests will self-skip; just run them.
 		os.Exit(m.Run())
 	}
@@ -572,7 +572,7 @@ func checkDockerAvailable(t *testing.T) {
 		}
 	}
 
-	t.Skip("Docker socket not found; install Docker Desktop or Colima and retry with PACA_E2E=1")
+	t.Skip("Docker socket not found; install Docker Desktop or Colima and retry with INTERSTORM_E2E=1")
 }
 
 func socketFromDockerContext() string {

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // The three mask placeholders. Everything else in a mask is a literal, so a

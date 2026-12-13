@@ -13,7 +13,7 @@ import (
 	"github.com/emersion/go-sasl"
 	"github.com/emersion/go-smtp"
 
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // Which half of the connection failed. The same rejection means two different
@@ -88,7 +88,7 @@ func helloName(email string) string {
 	if _, domain, found := strings.Cut(email, "@"); found && domain != "" {
 		return domain
 	}
-	return "paca.local"
+	return "interstorm.local"
 }
 
 // authenticateSMTP proves who the session is.

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // localStore keeps plugins in folders:

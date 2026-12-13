@@ -186,7 +186,7 @@ func (c *Converter) Convert(ctx context.Context, fileName string, data []byte) (
 		return nil, ctx.Err()
 	}
 
-	dir, err := os.MkdirTemp("", "paca-office-")
+	dir, err := os.MkdirTemp("", "interstorm-office-")
 	if err != nil {
 		return nil, fmt.Errorf("%w: temp dir: %v", ErrConversionFailed, err)
 	}

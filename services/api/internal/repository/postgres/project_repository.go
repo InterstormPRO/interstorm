@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // --- sqlx models ------------------------------------------------------------

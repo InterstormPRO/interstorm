@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	serviceaccountsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/serviceaccount"
 )
 
 type fakeRepo struct {

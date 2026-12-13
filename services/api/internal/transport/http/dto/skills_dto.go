@@ -1,12 +1,12 @@
 package dto
 
-import "github.com/Paca-AI/api/internal/platform/bundledskills"
+import "github.com/InterstormPRO/interstorm/services/api/internal/platform/bundledskills"
 
 // SkillResponse is the JSON representation of one bundled skill.
 type SkillResponse struct {
 	Name string `json:"name"`
 	// Path is this skill's relative path within its source directory (e.g.
-	// "paca-do/SKILL.md", or "paca.md" for the one legacy-format
+	// "interstorm-do/SKILL.md", or "interstorm.md" for the one legacy-format
 	// exception) — see bundledskills.Skill.Path for why this matters to
 	// services/ai-agent specifically.
 	Path    string `json:"path"`

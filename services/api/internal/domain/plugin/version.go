@@ -57,7 +57,7 @@ func CompareSemver(a, b string) (int, error) {
 }
 
 // parseLenientHostVersion extracts the major.minor.patch core from the
-// running build's version string (PACA_VERSION), tolerating a leading "v"
+// running build's version string (INTERSTORM_VERSION), tolerating a leading "v"
 // and any pre-release/build suffix (e.g. "v0.9.4-evup.1"). Returns ok=false
 // for a version with no numeric core to compare, notably the "dev" default
 // used by unreleased/local builds.
@@ -106,7 +106,7 @@ func (m PluginManifest) CheckMinCoreVersion(hostVersion string) error {
 		if hostCore[i] != minCore[i] {
 			if hostCore[i] < minCore[i] {
 				return fmt.Errorf(
-					"plugin %q requires Paca %s or later (running %s)",
+					"plugin %q requires Interstorm PRO %s or later (running %s)",
 					m.ID, m.MinCoreVersion, hostVersion,
 				)
 			}

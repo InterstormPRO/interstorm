@@ -4,10 +4,10 @@ import (
 	"errors"
 	"net/http"
 
-	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // ImageProviderHandler serves the admin image generation provider tab and its

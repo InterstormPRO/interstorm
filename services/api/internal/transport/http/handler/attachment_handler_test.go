@@ -14,10 +14,10 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // ---------------------------------------------------------------------------

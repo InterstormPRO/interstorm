@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 )
 
 // TestEnvironmentToRecord_RoundTrip verifies environmentToRecord/
@@ -15,8 +15,8 @@ import (
 // pointer fields (BackendRef/Image/VolumeRef/ErrorMessage/CreatedBy).
 func TestEnvironmentToRecord_RoundTrip(t *testing.T) {
 	backendRef := "container-abc"
-	image := "ghcr.io/paca-ai/agent-server:latest"
-	volumeRef := "paca-env-abc"
+	image := "ghcr.io/interstormpro/agent-server:latest"
+	volumeRef := "interstorm-env-abc"
 	errMsg := "provisioning failed"
 	createdBy := uuid.New()
 
@@ -111,7 +111,7 @@ func TestEnvFolderToRecord_RoundTrip(t *testing.T) {
 	f := &environmentdom.EnvironmentFolder{
 		ID:            uuid.New(),
 		EnvironmentID: uuid.New(),
-		Path:          "/home/paca/workspaces/api",
+		Path:          "/home/interstorm/workspaces/api",
 		CreatedBy:     &createdBy,
 		CreatedAt:     time.Now(),
 		UpdatedAt:     time.Now(),
@@ -135,7 +135,7 @@ func TestEnvFolderToRecord_NilOptionalFields(t *testing.T) {
 	f := &environmentdom.EnvironmentFolder{
 		ID:            uuid.New(),
 		EnvironmentID: uuid.New(),
-		Path:          "/home/paca/workspaces/scratch",
+		Path:          "/home/interstorm/workspaces/scratch",
 		CreatedAt:     time.Now(),
 		UpdatedAt:     time.Now(),
 	}

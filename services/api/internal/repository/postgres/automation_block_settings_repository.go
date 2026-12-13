@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
 )
 
 // AutomationBlockSettingsRepository persists the superadmin block registry

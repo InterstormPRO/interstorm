@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	settingsdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/settings"
 )
 
 // colorRe validates a "#rrggbb" hex color.

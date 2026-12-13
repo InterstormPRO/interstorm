@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
+	llmcatalogdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/llmcatalog"
 )
 
 type fakeRepository struct {

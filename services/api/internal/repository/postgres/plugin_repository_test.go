@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // TestPluginToModel_RoundTrip_PreservesMCPManifestFields guards against a
@@ -23,10 +23,10 @@ import (
 func TestPluginToModel_RoundTrip_PreservesMCPManifestFields(t *testing.T) {
 	original := &plugindom.Plugin{
 		ID:      uuid.New(),
-		Name:    "com.paca.github",
+		Name:    "com.interstorm.github",
 		Version: "1.0.0",
 		Manifest: plugindom.PluginManifest{
-			ID:      "com.paca.github",
+			ID:      "com.interstorm.github",
 			Version: "1.0.0",
 			MCP: &plugindom.MCPManifest{
 				RemoteEntryURL:   "https://example.com/entry.js",
@@ -67,10 +67,10 @@ func TestPluginToModel_RoundTrip_PreservesMCPManifestFields(t *testing.T) {
 func TestPluginToModel_RoundTrip_NilMCPManifest(t *testing.T) {
 	original := &plugindom.Plugin{
 		ID:      uuid.New(),
-		Name:    "com.paca.no-mcp",
+		Name:    "com.interstorm.no-mcp",
 		Version: "1.0.0",
 		Manifest: plugindom.PluginManifest{
-			ID:      "com.paca.no-mcp",
+			ID:      "com.interstorm.no-mcp",
 			Version: "1.0.0",
 		},
 		InstalledAt: time.Now().UTC().Truncate(time.Second),

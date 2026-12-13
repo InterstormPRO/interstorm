@@ -6,9 +6,9 @@
 -- the two disagree. source records that file as
 -- {"repository": "...", "path": "...", "commit": "..."} (commit is absent when
 -- the pushed file had uncommitted changes). It is NULL on every document that
--- was created in Paca, which is every existing row.
+-- was created in Interstorm PRO, which is every existing row.
 --
--- source_locked marks a managed copy that people should not edit in Paca: a
+-- source_locked marks a managed copy that people should not edit in Interstorm PRO: a
 -- content or title write that does not come from the same repository is
 -- refused, so an edit is made in the file and pushed instead. A person with
 -- docs:write can unlock it.

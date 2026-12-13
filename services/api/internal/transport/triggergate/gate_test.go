@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 type recorder struct{ calls []string }

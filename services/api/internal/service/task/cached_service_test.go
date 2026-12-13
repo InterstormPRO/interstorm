@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
 )
 
 // ---------------------------------------------------------------------------
@@ -32,7 +32,7 @@ func newCacheStore(t *testing.T) *cache.Store {
 	mr := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	return cache.NewStore(client, "paca:")
+	return cache.NewStore(client, "interstorm:")
 }
 
 // ---------------------------------------------------------------------------

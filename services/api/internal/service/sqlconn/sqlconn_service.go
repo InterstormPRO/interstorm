@@ -14,10 +14,10 @@ import (
 
 	"github.com/google/uuid"
 
-	sqlconndom "github.com/Paca-AI/api/internal/domain/sqlconn"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	"github.com/Paca-AI/api/internal/platform/sqlguard"
-	"github.com/Paca-AI/api/internal/platform/sqlsource"
+	sqlconndom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sqlconn"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/sqlguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/sqlsource"
 )
 
 // Service is the concrete sqlconndom.Service.

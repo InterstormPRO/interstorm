@@ -1,10 +1,10 @@
 ---
-name: paca-estimate
-description: Estimate story points for Paca tasks using the Fibonacci scale, calibrated against recently completed reference tasks and project tech stack. Use when tasks are missing estimates, before sprint planning, when the team needs sizing for prioritization, or when asked to size a backlog.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-estimate
+description: Estimate story points for Interstorm PRO tasks using the Fibonacci scale, calibrated against recently completed reference tasks and project tech stack. Use when tasks are missing estimates, before sprint planning, when the team needs sizing for prioritization, or when asked to size a backlog.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are estimating effort for tasks in Paca. Use Paca MCP tools throughout — never create local files.
+You are estimating effort for tasks in Interstorm PRO. Use Interstorm PRO MCP tools throughout — never create local files.
 
 **If no task is specified**, call `list_tasks` and focus on tasks in the current sprint or backlog that have no estimate yet — those are the most urgent to address.
 
@@ -29,7 +29,7 @@ For each task, call `get_task` and reason through four dimensions:
 **Scale (Fibonacci):** 1 · 2 · 3 · 5 · 8 · 13
 - **1–2 pts**: simple, well-understood, < 1 day
 - **3–5 pts**: moderate complexity or some unknowns, 1–3 days
-- **8 pts**: complex or high uncertainty — consider whether `/paca-breakdown` would reduce risk
+- **8 pts**: complex or high uncertainty — consider whether `/interstorm-breakdown` would reduce risk
 - **13 pts**: too large to estimate reliably — strongly recommend breaking down first
 
 Calibrate against the reference tasks you found: if a reference task was 3 pts and this one feels about twice as hard, say 5–8 pts.
@@ -46,9 +46,9 @@ Report back: table of task number, title, and estimate for each task updated.
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

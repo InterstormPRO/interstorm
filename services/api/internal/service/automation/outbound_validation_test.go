@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
 )
 
 // fakeSecretAvailability is the store as validation sees it: it answers the one

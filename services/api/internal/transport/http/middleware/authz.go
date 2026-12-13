@@ -3,9 +3,9 @@ package middleware
 import (
 	"net/http"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // EnforceActions writes the rejection itself and reports whether the caller

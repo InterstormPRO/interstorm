@@ -3,7 +3,7 @@ package gitsvc
 import (
 	"context"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // NodeRuntime is the plugin-runtime surface the automation engine, its node

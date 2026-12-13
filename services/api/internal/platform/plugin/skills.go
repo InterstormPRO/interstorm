@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/bundledskills"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/bundledskills"
 )
 
 // Lister is the subset of plugindom.Service that ListSkills needs — narrowed
@@ -54,7 +54,7 @@ func (d LocalSkillReader) ReadSkill(_ context.Context, pluginName, skill string)
 // docs/plugins/skills-plugin-system.md documents for services/ai-agent's
 // analogous (HTTP-based) load_plugin_skills.
 //
-// A declared name that collides with one of Paca's own bundled skills (see
+// A declared name that collides with one of Interstorm PRO's own bundled skills (see
 // bundledskills.IsBuiltinName) is skipped and logged rather than returned.
 // plugindom.SkillsManifest.validate() already rejects such a name at
 // install/update time, but this is a second line of defense against a
@@ -62,7 +62,7 @@ func (d LocalSkillReader) ReadSkill(_ context.Context, pluginName, skill string)
 // bypassed it — nothing here dedupes by name against the bundled list the
 // caller (skills_handler.go) merges this result into, so letting a
 // collision through would silently shadow a bundled skill both in the API
-// response and in whatever scripts/install-paca-skills.sh writes to disk.
+// response and in whatever scripts/install-interstorm-skills.sh writes to disk.
 func ListSkills(ctx context.Context, svc Lister, skills SkillReader) ([]bundledskills.Skill, error) {
 	result, _, err := ListSkillsAndRoutes(ctx, svc, skills)
 	return result, err
@@ -70,7 +70,7 @@ func ListSkills(ctx context.Context, svc Lister, skills SkillReader) ([]bundleds
 
 // ListSkillsAndRoutes is ListSkills plus the router-table rows the same
 // plugins declare (SkillsManifest.Routes). A route is returned only when its
-// skill was actually returned too, so the `paca` router never points at a
+// skill was actually returned too, so the `interstorm` router never points at a
 // skill that is disabled, unreadable or filtered out.
 func ListSkillsAndRoutes(ctx context.Context, svc Lister, reader SkillReader) ([]bundledskills.Skill, []bundledskills.Route, error) {
 	if reader == nil || svc == nil {

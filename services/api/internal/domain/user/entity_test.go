@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 func TestRoleClaim(t *testing.T) {

@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	"github.com/Paca-AI/api/internal/ingest"
-	"github.com/Paca-AI/api/internal/platform/kbdb/kbdbtest"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	"github.com/Paca-AI/api/internal/service/rag"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	"github.com/InterstormPRO/interstorm/services/api/internal/ingest"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb/kbdbtest"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/internal/service/rag"
 )
 
 // These tests run the management service against a disposable kb-db with the

@@ -11,7 +11,7 @@ import (
 	"github.com/jmoiron/sqlx"
 	_ "github.com/mattn/go-sqlite3"
 
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // openTaskRepoTestDB sets up an in-memory SQLite DB with a minimal tasks

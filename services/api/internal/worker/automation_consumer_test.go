@@ -16,12 +16,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // fakeTaskUpdater records every UpdateTask call so tests can assert whether

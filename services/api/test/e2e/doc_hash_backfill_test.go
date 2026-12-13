@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	"github.com/Paca-AI/api/internal/worker"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/internal/worker"
 )
 
-// The content hash backfill against the real schema (Paca-AI/paca#747, PR 2):
+// The content hash backfill against the real schema (InterstormPRO/interstorm#747, PR 2):
 // it must fill every NULL hash, deleted documents included, without moving
 // seq or updated_at, so it never shows up in the change feed.
 func TestDocHashBackfill_DoesNotBumpSeqOrUpdatedAt(t *testing.T) {
@@ -33,7 +33,7 @@ func TestDocHashBackfill_DoesNotBumpSeqOrUpdatedAt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.ExecContext(env.ctx, `SELECT set_config('paca.skip_doc_seq', 'on', true)`); err != nil {
+	if _, err := tx.ExecContext(env.ctx, `SELECT set_config('interstorm.skip_doc_seq', 'on', true)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tx.ExecContext(env.ctx, `UPDATE documents SET content_hash = NULL, content = CASE WHEN id = $4 THEN NULL ELSE content END WHERE id IN ($1, $2, $4) AND id <> $3`, live, deleted, kept, empty); err != nil {

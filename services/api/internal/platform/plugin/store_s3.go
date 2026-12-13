@@ -16,7 +16,7 @@ import (
 	s3types "github.com/aws/aws-sdk-go-v2/service/s3/types"
 	"github.com/aws/smithy-go"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // S3API is the subset of *s3.Client the s3Store uses. It exists so tests can

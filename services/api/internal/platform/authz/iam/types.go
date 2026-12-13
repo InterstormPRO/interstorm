@@ -1,4 +1,4 @@
-// Package iam implements Paca's IAM-style policy language: JSON policy
+// Package iam implements Interstorm PRO's IAM-style policy language: JSON policy
 // documents (effect, actions, resources, conditions), their validation and
 // their evaluation. It is pure — no database or HTTP — so the same rules can
 // be reasoned about and tested in isolation.

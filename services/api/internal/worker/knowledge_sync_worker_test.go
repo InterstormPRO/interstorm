@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // fakeKnowledgeSync counts the passes it was asked to run, so a test can tell

@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
 )
 
 // ProjectActivityResponse is one entry of the project-wide activity log.

@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	"github.com/Paca-AI/api/internal/platform/stt"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/stt"
 )
 
 const maxMeetingAudioBytes int64 = 2 * 1024 * 1024 * 1024
@@ -69,7 +69,7 @@ func (p *Processor) Process(ctx context.Context, m *meetingdom.Meeting) error {
 	if err != nil {
 		return fmt.Errorf("meeting processor: %w", err)
 	}
-	dir, err := os.MkdirTemp("", "paca-meeting-stt-*")
+	dir, err := os.MkdirTemp("", "interstorm-meeting-stt-*")
 	if err != nil {
 		return fmt.Errorf("meeting processor: create temp directory: %w", err)
 	}

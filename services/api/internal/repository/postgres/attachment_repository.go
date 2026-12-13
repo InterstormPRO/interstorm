@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 )
 
 // --- sqlx models -----------------------------------------------------------

@@ -17,9 +17,9 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/messaging"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
 )
 
 func discardLogger() *slog.Logger {
@@ -362,7 +362,7 @@ func TestResolveConversationWorkdir_AutoSelectsSoleFolder(t *testing.T) {
 	envID := uuid.New()
 	folderID := uuid.New()
 	env := &environmentdom.Environment{ID: envID, ProjectID: projectID}
-	folder := &environmentdom.EnvironmentFolder{ID: folderID, EnvironmentID: envID, Path: "/home/paca/workspaces/api"}
+	folder := &environmentdom.EnvironmentFolder{ID: folderID, EnvironmentID: envID, Path: "/home/interstorm/workspaces/api"}
 
 	repo := &mockRepo{
 		findVisibleEnvironmentInProject: func(_ context.Context, pID, eID uuid.UUID) (*environmentdom.Environment, error) {
@@ -548,7 +548,7 @@ func TestExecuteCreate_Success(t *testing.T) {
 	respond(true, internalCreateEnvironmentResponse{
 		Backend:    "docker",
 		BackendRef: "container-123",
-		VolumeRef:  "paca-env-abc",
+		VolumeRef:  "interstorm-env-abc",
 		BaseURL:    "http://sandbox:8080",
 	}, "")
 
@@ -556,7 +556,7 @@ func TestExecuteCreate_Success(t *testing.T) {
 	assert.Equal(t, environmentdom.StatusRunning, provisioned.status)
 	assert.Equal(t, "docker", provisioned.backend)
 	assert.Equal(t, "container-123", provisioned.backendRef)
-	assert.Equal(t, "paca-env-abc", provisioned.volumeRef)
+	assert.Equal(t, "interstorm-env-abc", provisioned.volumeRef)
 }
 
 // TestExecuteCreate_AgentRunnerFailure verifies a failing agent-runner call
@@ -663,7 +663,7 @@ func TestExecuteCreate_ProvisioningPersistFailureMarksError(t *testing.T) {
 
 	_, respond := awaitEnvironmentCommand(t, client, events.EnvironmentCommandCreate)
 	respond(true, internalCreateEnvironmentResponse{
-		Backend: "docker", BackendRef: "container-123", VolumeRef: "paca-env-abc",
+		Backend: "docker", BackendRef: "container-123", VolumeRef: "interstorm-env-abc",
 	}, "")
 
 	require.Error(t, <-done)
@@ -1015,7 +1015,7 @@ func TestStartEnvironment_RejectsPendingRestartWithNoVolumeRef(t *testing.T) {
 func TestExecuteStart_RestartsPortsWhenPending(t *testing.T) {
 	envID := uuid.New()
 	backendRef := "container-old"
-	volumeRef := "paca-env-abc"
+	volumeRef := "interstorm-env-abc"
 	client := newEnvironmentCommandTestClient(t)
 
 	var statusUpdates []string
@@ -1153,7 +1153,7 @@ func TestExecuteStart_SucceedsWhenTouchFails(t *testing.T) {
 func TestExecuteStart_RestartsPortsWhenPending_ClearsPendingWhenTouchFails(t *testing.T) {
 	envID := uuid.New()
 	backendRef := "container-old"
-	volumeRef := "paca-env-abc"
+	volumeRef := "interstorm-env-abc"
 	client := newEnvironmentCommandTestClient(t)
 
 	var pendingSet *bool
@@ -1552,7 +1552,7 @@ func TestRestartEnvironment_SurvivesCallerContextCancellation(t *testing.T) {
 	envID := uuid.New()
 	projectID := uuid.New()
 	backendRef := "container-old"
-	volumeRef := "paca-env-abc"
+	volumeRef := "interstorm-env-abc"
 	client := newEnvironmentCommandTestClient(t)
 
 	var gotBackendRef *string
@@ -1622,8 +1622,8 @@ func TestAddFolder_PathMustBeUnderWorkspaceRoot(t *testing.T) {
 		{"root", environmentHomeRoot, environmentHomeRoot, false},
 		{"subfolder", environmentHomeRoot + "/api", environmentHomeRoot + "/api", false},
 		{"subfolder with trailing slash", environmentHomeRoot + "/api/", environmentHomeRoot + "/api", false},
-		{"outside the volume", "/home/paca-dev/workspaces", "", true},
-		{"sibling with the root as prefix", "/home/paca/workspaces-other", "", true},
+		{"outside the volume", "/home/interstorm-dev/workspaces", "", true},
+		{"sibling with the root as prefix", "/home/interstorm/workspaces-other", "", true},
 		{"traversal out of the root", environmentHomeRoot + "/../../etc", "", true},
 		{"relative", "workspaces/api", "", true},
 		{"empty", "", "", true},

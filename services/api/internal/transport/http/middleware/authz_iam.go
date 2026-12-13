@@ -4,8 +4,8 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // ActionCheck is one IAM question a gate asks: may the caller perform Action

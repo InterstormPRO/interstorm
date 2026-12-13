@@ -12,9 +12,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	apikeydom "github.com/Paca-AI/api/internal/domain/apikey"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	apikeydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/apikey"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
 )
 
 // stubAPIKeyAuth is a minimal APIKeyAuthenticator for unit tests.

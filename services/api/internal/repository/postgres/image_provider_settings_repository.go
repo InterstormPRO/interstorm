@@ -9,7 +9,7 @@ import (
 
 	"github.com/jmoiron/sqlx"
 
-	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
 )
 
 // ImageProviderRepository persists the singleton image_provider_settings row

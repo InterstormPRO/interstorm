@@ -1,10 +1,10 @@
 ---
-name: paca-triage
-description: Triage new or unsorted Paca tasks — categorise each by task type, check for duplicates and whether the work already exists, reproduce reported bugs, then move it to a clear next state (ready for an agent, needs info, ready for a human, or declined) with a written reason. Use when the backlog has untriaged items, when asked to triage or sort incoming requests, or to decide what an agent can pick up.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-triage
+description: Triage new or unsorted Interstorm PRO tasks — categorise each by task type, check for duplicates and whether the work already exists, reproduce reported bugs, then move it to a clear next state (ready for an agent, needs info, ready for a human, or declined) with a written reason. Use when the backlog has untriaged items, when asked to triage or sort incoming requests, or to decide what an agent can pick up.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are triaging tasks in Paca: each gets a task type, a next state and a written reason. Use Paca MCP tools throughout — never create local files.
+You are triaging tasks in Interstorm PRO: each gets a task type, a next state and a written reason. Use Interstorm PRO MCP tools throughout — never create local files.
 
 Start every comment you post with `> Triage note (AI-generated)` so it is distinguishable from a human decision. Humans can override any call you make.
 
@@ -14,7 +14,7 @@ Start every comment you post with `> Triage note (AI-generated)` so it is distin
 
 ## Step 1 — Learn this project's vocabulary
 
-`list_task_types` and `list_task_statuses`. Triage uses the project's **own** statuses; map the four outcomes below onto them (e.g. "To do" = ready, a "Blocked"/"Waiting" status = needs info). If no suitable status exists, do not invent one silently: use a comment and ask whether to add one (`/paca-board`).
+`list_task_types` and `list_task_statuses`. Triage uses the project's **own** statuses; map the four outcomes below onto them (e.g. "To do" = ready, a "Blocked"/"Waiting" status = needs info). If no suitable status exists, do not invent one silently: use a comment and ask whether to add one (`/interstorm-board`).
 
 ## Step 2 — Per task
 
@@ -48,9 +48,9 @@ Report back, per task: number, task type, outcome, and the new status.
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

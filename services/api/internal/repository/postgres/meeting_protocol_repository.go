@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
 )
 
 // ── Protocol templates (migration 000110) ───────────────────────────────────

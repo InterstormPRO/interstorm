@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	apikeydom "github.com/Paca-AI/api/internal/domain/apikey"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	apikeydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/apikey"
 )
 
 func TestServiceAccountRepository_Lifecycle(t *testing.T) {

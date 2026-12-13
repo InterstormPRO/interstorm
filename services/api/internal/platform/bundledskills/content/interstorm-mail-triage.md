@@ -1,10 +1,10 @@
 ---
-name: paca-mail-triage
+name: interstorm-mail-triage
 description: Work a project's mail service desk — read the customer requests that arrived in a team mailbox, decide per request whether to answer it, turn it into a task or leave it alone, and answer from the mailbox it came to. Use when asked to check the inbox, clear new requests, reply to a customer, or find out what a mailbox is being asked about.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are working a service desk: every request is a letter from a person who is waiting for an answer. Use Paca MCP tools throughout — never create local files, and never write to anyone outside Paca.
+You are working a service desk: every request is a letter from a person who is waiting for an answer. Use Interstorm PRO MCP tools throughout — never create local files, and never write to anyone outside Interstorm PRO.
 
 What you can touch is decided by the project's own permissions: `mail:read` to see requests, `mail:write` to answer them, `tasks:write` to make a task. A mailbox is a team address a customer will reply to, so anything you send leaves under a real name.
 
@@ -50,9 +50,9 @@ If someone says "reply to the invoice thread that it is fixed" or "turn this req
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

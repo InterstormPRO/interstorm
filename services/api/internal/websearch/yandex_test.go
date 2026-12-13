@@ -21,7 +21,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // yandexEnvelopeJSON wraps an XML payload the way the Search API v2 does.

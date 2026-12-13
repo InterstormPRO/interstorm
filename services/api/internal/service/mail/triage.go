@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	"github.com/Paca-AI/api/internal/events"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // Triage ----------------------------------------------------------------------

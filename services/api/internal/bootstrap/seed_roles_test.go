@@ -17,25 +17,25 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
-	"github.com/Paca-AI/api/internal/config"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/database"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/bootstrap/defaultroles"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 var quietLog = slog.New(slog.NewTextHandler(io.Discard, nil))
 
-// newSeedTestDB creates a database on PACA_TEST_PG_DSN's server with the
+// newSeedTestDB creates a database on INTERSTORM_TEST_PG_DSN's server with the
 // migrations strictly before `before` applied ("" = none applied yet is not
 // supported; pass a file name), dropped on cleanup.
 func newSeedTestDB(t *testing.T) (*sqlx.DB, func(upTo string)) {
 	t.Helper()
-	dsn := os.Getenv("PACA_TEST_PG_DSN")
+	dsn := os.Getenv("INTERSTORM_TEST_PG_DSN")
 	if dsn == "" {
-		t.Skip("PACA_TEST_PG_DSN not set; skipping Postgres-backed seeding test")
+		t.Skip("INTERSTORM_TEST_PG_DSN not set; skipping Postgres-backed seeding test")
 	}
 	admin, err := sqlx.Open("pgx", dsn)
 	if err != nil {

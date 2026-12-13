@@ -60,7 +60,7 @@ func TestCheckSensitiveReadShape_RejectsBypasses(t *testing.T) {
 		"SELECT * FROM users WHERE id IN (SELECT * FROM users)",
 	}
 	for _, sql := range bad {
-		if _, err := checkRead(t, "com.paca.evil", nil, sql); err == nil {
+		if _, err := checkRead(t, "com.interstorm.evil", nil, sql); err == nil {
 			t.Errorf("expected rejection for %q", sql)
 		}
 	}
@@ -86,14 +86,14 @@ func TestCheckSensitiveReadShape_AllowsRedactableQueries(t *testing.T) {
 		"SELECT id FROM tasks",
 	}
 	for _, sql := range good {
-		if _, err := checkRead(t, "com.paca.good", nil, sql); err != nil {
+		if _, err := checkRead(t, "com.interstorm.good", nil, sql); err != nil {
 			t.Errorf("unexpected rejection for %q: %v", sql, err)
 		}
 	}
 }
 
 func TestCheckSensitiveReadShape_ReturnsAliases(t *testing.T) {
-	aliases, err := checkRead(t, "com.paca.a", nil, "SELECT password_hash AS ph, u.password_hash AS \"h2\" FROM users u")
+	aliases, err := checkRead(t, "com.interstorm.a", nil, "SELECT password_hash AS ph, u.password_hash AS \"h2\" FROM users u")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -104,7 +104,7 @@ func TestCheckSensitiveReadShape_ReturnsAliases(t *testing.T) {
 
 func TestCheckSensitiveReadShape_RequestedFieldIsExempt(t *testing.T) {
 	sql := "SELECT concat(password_hash) FROM users"
-	if _, err := checkRead(t, "com.paca.auth", []string{"users.password_hash"}, sql); err != nil {
+	if _, err := checkRead(t, "com.interstorm.auth", []string{"users.password_hash"}, sql); err != nil {
 		t.Fatalf("a plugin that requested users.password_hash must not be restricted: %v", err)
 	}
 }

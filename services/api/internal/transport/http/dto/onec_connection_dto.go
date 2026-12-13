@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	onecdom "github.com/Paca-AI/api/internal/domain/onec"
+	onecdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/onec"
 )
 
 // OnecConnectionResponse is one connection in the admin "Подключения" screen.

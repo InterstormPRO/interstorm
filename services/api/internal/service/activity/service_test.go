@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/events"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
 
 var (

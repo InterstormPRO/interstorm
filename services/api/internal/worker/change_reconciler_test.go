@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/domain/changeoutbox"
-	"github.com/Paca-AI/api/internal/platform/messaging"
+	"github.com/InterstormPRO/interstorm/services/api/internal/domain/changeoutbox"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
 )
 
 type fakeOutbox struct {

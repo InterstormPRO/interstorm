@@ -8,12 +8,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // activityLister reads the activity log (activitysvc.Service).

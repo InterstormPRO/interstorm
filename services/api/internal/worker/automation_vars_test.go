@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // docautoVarsStub stands in for the docauto service's run-time surface when a

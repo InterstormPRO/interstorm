@@ -3,7 +3,7 @@ package worker
 import "testing"
 
 func TestIsAskQuestionResult(t *testing.T) {
-	result := `{"content":[{"type":"content","content":{"text":"Question shown to the user. Stop now and wait.\n\n` + "```paca-ask" + `\n{}\n` + "```" + `","type":"text"}}]}`
+	result := `{"content":[{"type":"content","content":{"text":"Question shown to the user. Stop now and wait.\n\n` + "```interstorm-ask" + `\n{}\n` + "```" + `","type":"text"}}]}`
 	cases := []struct {
 		name, eventType, payload string
 		want                     bool

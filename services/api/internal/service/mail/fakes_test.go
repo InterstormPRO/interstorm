@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	mbx "github.com/Paca-AI/api/internal/platform/mailbox"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	mbx "github.com/InterstormPRO/interstorm/services/api/internal/platform/mailbox"
 )
 
 // The doubles one mail service is tested with. Both embed their interface, so an
@@ -79,7 +79,7 @@ func newFakeRepo() *fakeRepo {
 			ID:             uuid.New(),
 			ProjectID:      &project,
 			Provider:       maildom.ProviderYandex360,
-			Email:          "support@paca.example",
+			Email:          "support@interstorm.example",
 			AuthKind:       maildom.AuthAppPassword,
 			Folders:        []string{mbx.InboxFolder},
 			BodyWindowDays: 90,

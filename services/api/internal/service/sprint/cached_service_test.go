@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
 )
 
 // ---------------------------------------------------------------------------
@@ -32,7 +32,7 @@ func newCacheStore(t *testing.T) *cache.Store {
 	mr := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	return cache.NewStore(client, "paca:")
+	return cache.NewStore(client, "interstorm:")
 }
 
 // ---------------------------------------------------------------------------

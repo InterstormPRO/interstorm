@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // searXNGFixture runs a stand-in instance. handler sees the request the provider

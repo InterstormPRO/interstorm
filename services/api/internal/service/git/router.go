@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // AgentRef is an agent a project can route events to.
@@ -39,8 +39,8 @@ type RunStarter interface {
 	StartRun(ctx context.Context, projectID, agentID uuid.UUID, message string) (conversationID uuid.UUID, err error)
 }
 
-// runStatusPrefix starts the name of the check/status Paca shows for a run.
-const runStatusPrefix = "Paca / "
+// runStatusPrefix starts the name of the check/status Interstorm PRO shows for a run.
+const runStatusPrefix = "Interstorm PRO / "
 
 // RouterOptions tunes the router; zero values take the defaults.
 type RouterOptions struct {
@@ -360,9 +360,9 @@ func (r *Router) decide(ctx context.Context, in *gitdom.InboxEvent, repo *gitdom
 			return nil, nil
 		}
 		if strings.HasPrefix(ev.Check.Name, runStatusPrefix) {
-			// The status Paca itself shows for a run: reacting to its failure
+			// The status Interstorm PRO itself shows for a run: reacting to its failure
 			// would start a run about a failed run, forever.
-			out.ignore("check is Paca's own run status")
+			out.ignore("check is Interstorm PRO's own run status")
 			return nil, nil
 		}
 		if ev.Subject == nil || ev.Subject.Kind != gitprovider.SubjectChangeRequest {
@@ -552,15 +552,15 @@ func (r *Router) responder(ctx context.Context, repo *gitdom.Repository, ev *git
 	return AgentRef{}, false, nil
 }
 
-// labelTarget maps the label "paca" to the responder and "paca:<handle>" to that agent.
+// labelTarget maps the label "interstorm" to the responder and "interstorm:<handle>" to that agent.
 func (r *Router) labelTarget(ctx context.Context, repo *gitdom.Repository, label string, st *gitdom.ProjectSettings,
 	byID map[uuid.UUID]AgentRef, agents []AgentRef, endpoint *uuid.UUID) (AgentRef, bool, error) {
 	l := strings.ToLower(strings.TrimSpace(label))
 	switch {
-	case l == "paca":
+	case l == "interstorm":
 		return r.responder(ctx, repo, &gitprovider.Event{}, st, byID, agents, endpoint)
-	case strings.HasPrefix(l, "paca:"):
-		handle := strings.TrimPrefix(l, "paca:")
+	case strings.HasPrefix(l, "interstorm:"):
+		handle := strings.TrimPrefix(l, "interstorm:")
 		for _, a := range agents {
 			if strings.EqualFold(a.Handle, handle) {
 				return a, true, nil
@@ -570,7 +570,7 @@ func (r *Router) labelTarget(ctx context.Context, repo *gitdom.Repository, label
 	return AgentRef{}, false, nil
 }
 
-// crOwner is the agent that opened the pull request through Paca.
+// crOwner is the agent that opened the pull request through Interstorm PRO.
 func (r *Router) crOwner(ctx context.Context, repo *gitdom.Repository, number string, byID map[uuid.UUID]AgentRef) (*AgentRef, error) {
 	cr, err := r.svc.store.FindChangeRequest(ctx, repo.ID, number)
 	if errors.Is(err, gitdom.ErrNotFound) {

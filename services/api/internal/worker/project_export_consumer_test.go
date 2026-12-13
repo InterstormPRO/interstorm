@@ -13,8 +13,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/api/internal/events"
-	exportsvc "github.com/Paca-AI/api/internal/service/export"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	exportsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/export"
 )
 
 type claimFailingExecutor struct{ calls atomic.Int32 }

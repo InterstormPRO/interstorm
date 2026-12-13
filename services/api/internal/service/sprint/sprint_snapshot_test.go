@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
 )
 
 // The snapshot must read exactly like the sprint routes' response, or a client

@@ -5,9 +5,9 @@ import (
 	"strings"
 	"sync"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // DoerFunc adapts a function to gitprovider.Doer; production passes

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
 )
 
 func TestValidateBlockNoteContent_AcceptsAbsentOrNull(t *testing.T) {

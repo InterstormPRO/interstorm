@@ -30,8 +30,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/platform/database"
-	migrationskb "github.com/Paca-AI/api/migrations-kb"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	migrationskb "github.com/InterstormPRO/interstorm/services/api/migrations-kb"
 )
 
 // dimensionPlaceholder is substituted in every migration file before it

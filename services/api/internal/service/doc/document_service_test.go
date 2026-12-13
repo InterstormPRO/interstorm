@@ -15,8 +15,8 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
 )
 
 // ---------------------------------------------------------------------------
@@ -458,7 +458,7 @@ func TestCreateFolder_OK(t *testing.T) {
 type folderSink struct{ msgs []map[string]any }
 
 func (f *folderSink) Publish(_ context.Context, channel string, payload any) error {
-	if m, ok := payload.(map[string]any); ok && channel == "paca.events" {
+	if m, ok := payload.(map[string]any); ok && channel == "interstorm.events" {
 		f.msgs = append(f.msgs, m)
 	}
 	return nil

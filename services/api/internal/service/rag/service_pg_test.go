@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	"github.com/Paca-AI/api/internal/platform/kbdb/kbdbtest"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb/kbdbtest"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 )
 
 // These tests run the real search against a disposable kb-db: the reader is
@@ -118,7 +118,7 @@ func TestSearchRanksBoundChunks(t *testing.T) {
 	agentID := uuid.New()
 	kbID := h.base("Handbook")
 	h.document(kbID, "guide.md", []knowledgedom.ChunkWrite{
-		{Index: 0, Heading: "Setup", Content: "Installing Paca on a laptop", TokenCount: 5, Embedding: unitVector(0)},
+		{Index: 0, Heading: "Setup", Content: "Installing Interstorm PRO on a laptop", TokenCount: 5, Embedding: unitVector(0)},
 		{Index: 1, Heading: "Upgrade", Content: "Upgrading an existing install", TokenCount: 5, Embedding: unitVector(1)},
 	})
 	h.bind(agentID, kbID)

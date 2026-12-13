@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
 )
 
 // ActivityRepository is the one reader and writer of the activities table —

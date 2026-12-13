@@ -11,7 +11,7 @@ import (
 )
 
 // Documents addressed by path ("Folder/Sub folder/Title"): the write and read
-// coding agents use to push a repository file to Paca and read it back in one
+// coding agents use to push a repository file to Interstorm PRO and read it back in one
 // request, instead of one request per folder.
 
 var (

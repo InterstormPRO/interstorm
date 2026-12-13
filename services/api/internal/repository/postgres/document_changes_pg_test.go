@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // changesFx adds document helpers over scopeFx for the change feed queries.

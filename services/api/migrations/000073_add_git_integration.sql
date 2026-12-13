@@ -12,12 +12,12 @@
 -- unique index and CHECK constraints in place.
 
 -- A connection to a platform host: the credential (a GitHub App, an access token)
--- Paca reaches it with. 'shared' ones serve every project, 'project' ones only
+-- Interstorm PRO reaches it with. 'shared' ones serve every project, 'project' ones only
 -- project_id, 'agent' ones one agent; any number per host. The secret behind it
 -- stays with the provider plugin.
 CREATE TABLE IF NOT EXISTS git_identities (
     id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
-    provider_id  TEXT        NOT NULL,            -- plugin id, e.g. com.paca.github
+    provider_id  TEXT        NOT NULL,            -- plugin id, e.g. com.interstorm.github
     host         TEXT        NOT NULL,            -- e.g. github.com, gitlab.acme.com
     -- The provider's own id for this identity (IdentityRef.ID); with provider_ref
     -- it is everything the provider needs handed back on every call.
@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS git_change_requests (
     author        TEXT        NOT NULL DEFAULT '',
     html_url      TEXT        NOT NULL DEFAULT '',
     merged_at     TIMESTAMPTZ,
-    -- The agent run that opened it through Paca owns its feedback and CI failures.
+    -- The agent run that opened it through Interstorm PRO owns its feedback and CI failures.
     opened_by_agent_id     UUID,
     opened_conversation_id UUID,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -206,7 +206,7 @@ CREATE INDEX IF NOT EXISTS idx_git_access_sessions_expires_at ON git_access_sess
 
 -- ── Workflow: attribution, triggers and runs (docs/ai-agent/git-agent-workflow.md §7, §9) ──
 
--- Which comments Paca posted and for whom. The primary way to tell "feedback on
+-- Which comments Interstorm PRO posted and for whom. The primary way to tell "feedback on
 -- my thread" from "someone else's comment" on every platform, and the
 -- loop-prevention record for bot-authored comments.
 CREATE TABLE IF NOT EXISTS git_comment_index (

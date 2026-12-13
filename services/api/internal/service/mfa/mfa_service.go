@@ -19,11 +19,11 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	"github.com/Paca-AI/api/internal/platform/totp"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/totp"
 )
 
 const (
@@ -66,7 +66,7 @@ type SSOProviders interface {
 // installs keep working, but enrollment is refused with ErrUnavailable.
 func New(store mfadom.Store, enc *secret.Encryptor, issuer string) *Service {
 	if issuer == "" {
-		issuer = "Paca"
+		issuer = "Interstorm PRO"
 	}
 	return &Service{store: store, enc: enc, issuer: issuer, now: time.Now}
 }

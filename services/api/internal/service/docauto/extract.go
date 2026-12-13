@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"strings"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	"github.com/Paca-AI/api/internal/platform/llm"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/llm"
 )
 
 // TextCompleter is the slice of the OpenAI-compatible chat client extraction

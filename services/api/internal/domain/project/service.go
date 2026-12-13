@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 )
 
 // CreateProjectInput carries fields required to create a new project.

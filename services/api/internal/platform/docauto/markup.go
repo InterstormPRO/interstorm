@@ -26,7 +26,7 @@ import (
 	"sort"
 	"strings"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // Markup errors. The API maps them to 4xx responses: they describe a request

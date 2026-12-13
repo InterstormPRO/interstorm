@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
+	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
 )
 
 // archiveMaxBytes caps a downloaded repository archive. A skill is a handful
@@ -105,7 +105,7 @@ func (f *mirrorFetcher) Fetch(ctx context.Context, archiveURL string) ([]byte, e
 		return nil, fmt.Errorf("%w: %v", skillpkgdom.ErrUnsupportedSource, err)
 	}
 	req.Header.Set("Accept", "application/x-gzip, application/octet-stream")
-	req.Header.Set("User-Agent", "paca-skill-import")
+	req.Header.Set("User-Agent", "interstorm-skill-import")
 
 	resp, err := f.client.Do(req)
 	if err != nil {
@@ -122,7 +122,7 @@ func (f *httpFetcher) Fetch(ctx context.Context, url string) ([]byte, error) {
 		return nil, fmt.Errorf("%w: %v", skillpkgdom.ErrUnsupportedSource, err)
 	}
 	req.Header.Set("Accept", "application/x-gzip, application/octet-stream")
-	req.Header.Set("User-Agent", "paca-skill-import")
+	req.Header.Set("User-Agent", "interstorm-skill-import")
 
 	resp, err := f.client.Do(req)
 	if err != nil {

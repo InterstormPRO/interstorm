@@ -11,9 +11,9 @@ import (
 )
 
 func TestLoginThrottle_Redis(t *testing.T) {
-	url := os.Getenv("PACA_TEST_REDIS_URL")
+	url := os.Getenv("INTERSTORM_TEST_REDIS_URL")
 	if url == "" {
-		t.Skip("PACA_TEST_REDIS_URL not set; skipping Redis-backed test")
+		t.Skip("INTERSTORM_TEST_REDIS_URL not set; skipping Redis-backed test")
 	}
 	opts, err := redis.ParseURL(url)
 	if err != nil {
@@ -61,9 +61,9 @@ func TestLoginThrottle_Redis(t *testing.T) {
 }
 
 func TestLoginThrottle_Redis_DistributedGuessingSparesKnownAddresses(t *testing.T) {
-	url := os.Getenv("PACA_TEST_REDIS_URL")
+	url := os.Getenv("INTERSTORM_TEST_REDIS_URL")
 	if url == "" {
-		t.Skip("PACA_TEST_REDIS_URL not set; skipping Redis-backed test")
+		t.Skip("INTERSTORM_TEST_REDIS_URL not set; skipping Redis-backed test")
 	}
 	opts, err := redis.ParseURL(url)
 	if err != nil {

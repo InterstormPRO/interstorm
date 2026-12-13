@@ -15,7 +15,7 @@
 --     a new conversation's trigger can't be dispatched immediately because
 --     its agent is already at parallelism_limit running conversations, the
 --     trigger's topic + flat payload (the exact fields publishTrigger would
---     have appended to the paca:agent:triggers stream) are persisted here
+--     have appended to the interstorm:agent:triggers stream) are persisted here
 --     instead, and the conversation is left in status 'queued'.
 --     worker.AgentQueueConsumer replays the oldest row for an agent once a
 --     running slot frees up (a conversation reaches a terminal status), or

@@ -9,8 +9,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // feedMeeting seeds one named meeting at an explicit instant. Unlike seedMeeting,

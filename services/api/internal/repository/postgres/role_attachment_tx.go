@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // The helpers below let the repositories that create a principal (a user, a

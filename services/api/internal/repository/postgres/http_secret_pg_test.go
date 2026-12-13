@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
 )
 
 // TestHttpSecretRepository_ScopeAndNames covers what only a database can: the

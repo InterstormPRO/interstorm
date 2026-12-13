@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/platform/database"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
 )
 
 // ---------------------------------------------------------------------------
@@ -36,8 +36,8 @@ import (
 // exercise database.RunMigrations directly.
 func newMigrationsTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 

@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
 )
 
 // Visual markup, service half: the Studio editor reads a form's template as a

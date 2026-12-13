@@ -10,9 +10,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	"github.com/Paca-AI/api/migrations"
+	llmcatalogdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/llmcatalog"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 // TestLLMCatalogRepositoryPostgres exercises the singleton migration, JSONB

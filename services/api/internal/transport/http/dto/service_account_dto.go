@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
 )
 
 // CreateServiceAccountRequest is the body for POST /admin/service-accounts.

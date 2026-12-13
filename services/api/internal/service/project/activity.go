@@ -6,9 +6,9 @@ import (
 
 	"github.com/google/uuid"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/events"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
 
 // Activity topics for the project itself, its members and its roles. Not in

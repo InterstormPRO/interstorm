@@ -9,7 +9,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
 )
 
 const ssoStatePrefix = "sso:state:"

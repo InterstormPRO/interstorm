@@ -236,7 +236,7 @@ func NewSafeHTTPClient(timeout time.Duration) *http.Client {
 // described on PrivateHosts. The dial stays pinned to the IP it just checked.
 // A nil or empty hosts behaves exactly like NewSafeHTTPClient. Only an
 // operator-facing client should use this: the exception is an opt-in for a
-// specific deployment's traffic (the paca.fetch plugin client, the agents' web
+// specific deployment's traffic (the interstorm.fetch plugin client, the agents' web
 // tools), not a general relaxation of the guard.
 //
 // The exception further requires the request's context to name the host via

@@ -15,11 +15,11 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/messaging"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
 )
 
 // PasswordPolicy decides whether an account may have a working password.
@@ -247,14 +247,14 @@ func (s *Service) Create(ctx context.Context, in userdom.CreateInput) (*userdom.
 // TopicUserPasswordReset (an admin reset an existing account's password) —
 // both leave the account in the same must-change-password state and are
 // meant to trigger the same downstream plugin behavior (e.g. emailing a
-// "set your password" link). Fired unconditionally — paca has no visibility
+// "set your password" link). Fired unconditionally — interstorm has no visibility
 // into what a given plugin does with the event, and a future plugin may
 // have nothing to do with email at all. Deliberately absent: a
 // password-set token or invite link. A token is a bearer credential
 // (whoever holds it can set that user's password), so it is never embedded
 // in an event payload fanned out to every subscriber — a plugin that
 // decides, having received this event, that it wants to deliver an invite
-// link calls back into the host on demand via paca.password_set_token_issue
+// link calls back into the host on demand via interstorm.password_set_token_issue
 // (see platform/plugin.registerPasswordSetTokenFunction), gated by its own
 // manifest permission, to mint one scoped to exactly this user_id.
 // Best-effort: failures here must not fail the caller's own operation, so

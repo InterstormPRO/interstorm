@@ -2,11 +2,11 @@ package bundledskills
 
 import "strings"
 
-const compatibilityLine = "compatibility: Requires Paca MCP server." +
-	" Run /paca-setup if Paca tools are not available.\n"
+const compatibilityLine = "compatibility: Requires Interstorm PRO MCP server." +
+	" Run /interstorm-setup if Interstorm PRO tools are not available.\n"
 
-const fallbackBlock = "\n---\n\n## If Paca MCP is not connected\n\n" +
-	"> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.\n\n" +
+const fallbackBlock = "\n---\n\n## If Interstorm PRO MCP is not connected\n\n" +
+	"> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.\n\n" +
 	"---\n"
 
 // deriveAgentContent mechanically turns cli-flavor content into its

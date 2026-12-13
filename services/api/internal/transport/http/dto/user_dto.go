@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 // CreateUserRequest is the body for POST /admin/users.

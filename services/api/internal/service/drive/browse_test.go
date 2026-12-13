@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
 )
 
 func TestNormalizePublicKey(t *testing.T) {

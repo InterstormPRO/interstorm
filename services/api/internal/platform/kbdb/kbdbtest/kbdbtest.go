@@ -6,7 +6,7 @@
 // pgvector extension are superuser-only operations -- exactly what
 // deploy/kb/init-kb-db.sh does in a real deployment.
 //
-// Point PACA_TEST_KB_PG_DSN at a throwaway cluster only: the helper alters the
+// Point INTERSTORM_TEST_KB_PG_DSN at a throwaway cluster only: the helper alters the
 // passwords of the cluster-wide kb_app and kb_reader roles.
 package kbdbtest
 
@@ -27,7 +27,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib" // register the "pgx" driver
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/platform/kbdb"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb"
 )
 
 const (
@@ -48,9 +48,9 @@ const (
 func New(t *testing.T) *kbdb.DB {
 	t.Helper()
 
-	adminDSN := os.Getenv("PACA_TEST_KB_PG_DSN")
+	adminDSN := os.Getenv("INTERSTORM_TEST_KB_PG_DSN")
 	if adminDSN == "" {
-		t.Skip("PACA_TEST_KB_PG_DSN not set; skipping kb-db integration test")
+		t.Skip("INTERSTORM_TEST_KB_PG_DSN not set; skipping kb-db integration test")
 	}
 
 	admin, err := sqlx.Open("pgx", adminDSN)
@@ -65,7 +65,7 @@ func New(t *testing.T) *kbdb.DB {
 		t.Fatalf("check admin role: %v", err)
 	}
 	if !isSuper {
-		t.Fatalf("PACA_TEST_KB_PG_DSN must connect as a superuser (roles and pgvector need one)")
+		t.Fatalf("INTERSTORM_TEST_KB_PG_DSN must connect as a superuser (roles and pgvector need one)")
 	}
 
 	// Roles are cluster-wide, so they exist after the first test in the

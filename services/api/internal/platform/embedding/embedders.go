@@ -14,7 +14,7 @@ import (
 	"time"
 	"unicode"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
 )
 
 // Config is a provider configuration the service has already validated
@@ -62,7 +62,7 @@ func New(cfg Config) (Embedder, error) {
 // get a cosine similarity proportional to that overlap, which is enough for
 // keyword-ish retrieval with no model, no key, and no network. It is
 // deliberately not presented as a semantic model — the settings page labels it
-// "Paca lexical", and the docs say to switch to a real model for quality.
+// "Interstorm PRO lexical", and the docs say to switch to a real model for quality.
 type nativeEmbedder struct {
 	dim int
 }

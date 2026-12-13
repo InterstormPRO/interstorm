@@ -10,7 +10,7 @@ import (
 	"github.com/emersion/go-imap/client"
 	"github.com/emersion/go-smtp"
 
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // deadlineError is a net.Error that says a command was not answered in time. It is

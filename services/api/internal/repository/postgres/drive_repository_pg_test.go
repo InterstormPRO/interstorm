@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
 )
 
 // driveNode inserts the minimum a drive ledger row hangs off: a project, an

@@ -14,9 +14,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
 )
 
 // The extractor is the only reason a chat turn without a sandbox can say

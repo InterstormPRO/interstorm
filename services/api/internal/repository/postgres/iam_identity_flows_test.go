@@ -10,13 +10,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	projectsvc "github.com/Paca-AI/api/internal/service/project"
-	rolesvc "github.com/Paca-AI/api/internal/service/role"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
+	rolesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/role"
 )
 
 // These tests run the identity and membership flows (project creation, member

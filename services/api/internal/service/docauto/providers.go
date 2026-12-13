@@ -18,12 +18,12 @@ import (
 	"golang.org/x/image/font/basicfont"
 	"golang.org/x/image/math/fixed"
 
-	"github.com/Paca-AI/api/internal/config"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
-	"github.com/Paca-AI/api/internal/platform/docworker"
-	"github.com/Paca-AI/api/internal/platform/llm"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/docworker"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/llm"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // The second layer of document automation — the model that fills what masks and

@@ -1,10 +1,10 @@
 ---
-name: paca-board
-description: Configure how a Paca project models its work — task types, statuses and their order, custom fields, and board/backlog/timeline views — by auditing what exists, proposing a minimal setup that fits the team's process, and applying it after confirmation. Use when starting a new project, when the board does not match how the team works, when asked to add a status, task type, custom field or view, or to clean up an over-grown setup.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-board
+description: Configure how an Interstorm PRO project models its work — task types, statuses and their order, custom fields, and board/backlog/timeline views — by auditing what exists, proposing a minimal setup that fits the team's process, and applying it after confirmation. Use when starting a new project, when the board does not match how the team works, when asked to add a status, task type, custom field or view, or to clean up an over-grown setup.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are configuring a Paca project's work model. This is the one-time setup that the other skills lean on (task types for epics and bugs, statuses for review and waiting, custom fields for estimates). Use Paca MCP tools throughout — never create local files.
+You are configuring an Interstorm PRO project's work model. This is the one-time setup that the other skills lean on (task types for epics and bugs, statuses for review and waiting, custom fields for estimates). Use Interstorm PRO MCP tools throughout — never create local files.
 
 Changing statuses and types affects every task and every automation that references them. **Audit first, propose, get confirmation, then apply.** Deleting a type, status, field or view is destructive — never delete without an explicit yes naming the item.
 
@@ -31,15 +31,15 @@ Summarise current vs. proposed as a table. Principles:
 
 After confirmation, apply with `create_task_status` / `update_task_status`, `create_task_type` / `update_task_type`, `create_custom_field` / `update_custom_field`, `create_view` / `update_view`. Prefer renaming (`update_*`) over delete-and-recreate, which orphans tasks.
 
-If automations reference a status you changed, re-check with `get_automation` and fix them via `/paca-automation`.
+If automations reference a status you changed, re-check with `get_automation` and fix them via `/interstorm-automation`.
 
 Report back: what changed (created / renamed / reordered / deleted), and anything the project still lacks.
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
 )
 
 func seedMeeting(t *testing.T, db *sqlx.DB, projectID uuid.UUID, status meetingdom.MeetingStatus, recording meetingdom.RecordingStatus, transcription meetingdom.TranscriptionStatus) *meetingdom.Meeting {
@@ -40,7 +40,7 @@ func seedMeetingFile(t *testing.T, db *sqlx.DB, key string) uuid.UUID {
 	t.Helper()
 	id := uuid.New()
 	pgExec(t, db, `INSERT INTO files (id, storage_key, bucket, file_name, content_type, file_size, upload_status)
-		VALUES ($1, $2, 'paca', 'artifact', 'application/octet-stream', 10, 'uploaded')`, id, key)
+		VALUES ($1, $2, 'interstorm', 'artifact', 'application/octet-stream', 10, 'uploaded')`, id, key)
 	return id
 }
 

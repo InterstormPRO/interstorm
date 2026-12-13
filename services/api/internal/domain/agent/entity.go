@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // Agent represents an AI agent. A project-scoped agent (AgentScope ==
@@ -78,12 +78,12 @@ type Agent struct {
 	CLIProvider *string
 	// CLIModel is passed through as GOOSE_MODEL when CLIProvider is set —
 	// provider-specific free text (e.g. "sonnet"/"haiku" for claude-code),
-	// not validated against Paca's own LLM model catalog.
+	// not validated against Interstorm PRO's own LLM model catalog.
 	CLIModel string
 	// CLIAuthMode is "api_key" or "login" (default). Goose itself never
 	// brokers auth for a CLI provider — "Goose doesn't handle
 	// authentication, it assumes the underlying CLI is already logged in
-	// and functional" — so this is entirely about how *Paca* gets that CLI
+	// and functional" — so this is entirely about how *Interstorm PRO* gets that CLI
 	// authenticated: "api_key" injects CLIAPIKeySecret under that CLI's own
 	// native non-interactive auth env var (see
 	// CLIProvidersWithAPIKeyAuth); "login" requires the user to run the
@@ -115,7 +115,7 @@ type Agent struct {
 	// SystemPrompt, GitCommitterName, and GitCommitterEmail are LLM-shaped —
 	// an ACP agent runs via the user's own local ACP client (see
 	// ACPProvider), which owns its own system prompt and git identity, so
-	// Paca never forwards these; they stay zero-valued on acp-type agents
+	// Interstorm PRO never forwards these; they stay zero-valued on acp-type agents
 	// (see CreateAgent/UpdateAgent in service/agent). A chat agent has no
 	// sandbox at all, so it accepts SystemPrompt but never the git identity
 	// fields.
@@ -461,11 +461,11 @@ const MaxMemoryContentLength = 4000
 // (AgentContext rejects duplicate skill names). Keep in sync with
 // trigger_skills.py's get_trigger_skill().
 var ReservedSkillNames = map[string]bool{
-	"paca-trigger-task-assigned":     true,
-	"paca-trigger-doc-comment":       true,
-	"paca-trigger-chat":              true,
-	"paca-trigger-description-write": true,
-	"paca-trigger-automation":        true,
+	"interstorm-trigger-task-assigned":     true,
+	"interstorm-trigger-doc-comment":       true,
+	"interstorm-trigger-chat":              true,
+	"interstorm-trigger-description-write": true,
+	"interstorm-trigger-automation":        true,
 }
 
 // IsReservedSkillName reports whether name is one of the fixed trigger-skill

@@ -8,12 +8,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	"github.com/Paca-AI/api/internal/ingest"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	"github.com/InterstormPRO/interstorm/services/api/internal/ingest"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // KnowledgeHandler serves the workspace knowledge-base management API and the

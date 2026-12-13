@@ -12,11 +12,11 @@ import (
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/httpx"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/httpx"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // Deps holds all handler and middleware dependencies.
@@ -636,7 +636,7 @@ func New(deps Deps) http.Handler {
 				r.With(require.Global(iam.ActionProjectsCreate)).Post("/projects", deps.Project.CreateProject)
 			})
 
-			// Port forward resolution — how the Paca browser extension
+			// Port forward resolution — how the Interstorm PRO browser extension
 			// turns "I'm on host:<port>" into "this is environment X in
 			// project Y" before it knows which project-scoped endpoint to
 			// call next. Not project-scoped in the URL (the caller doesn't
@@ -1694,7 +1694,7 @@ func New(deps Deps) http.Handler {
 						r.With(require.Environment(iam.ActionEnvironmentsConnect)).Post("/{environmentId}/terminal-ticket", deps.Environment.TerminalTicket)
 
 						// Page annotations — on-page comments pinned via the
-						// Paca browser extension (apps/extension), created
+						// Interstorm PRO browser extension (apps/extension), created
 						// directly against this API from a content script
 						// running on the environment's own forwarded preview
 						// page (see corsMiddleware's same-hostname branch
@@ -2115,22 +2115,22 @@ func loggerMiddleware(log *slog.Logger) func(http.Handler) http.Handler {
 // Origin has the same hostname as this server's own Host header (port
 // ignored) *and* whose path matches httpmw.AnnotationExtensionPathPattern
 // gets its exact Origin echoed back with Access-Control-Allow-Credentials:
-// true, regardless of CORS_ORIGINS. This is what lets the Paca browser
+// true, regardless of CORS_ORIGINS. This is what lets the Interstorm PRO browser
 // extension's content script — running directly on a forwarded environment
-// port, e.g. paca.example.com:31842 — call this API with `credentials:
+// port, e.g. interstorm.example.com:31842 — call this API with `credentials:
 // "include"` and actually have a token attached: cookies are scoped by
 // hostname, not by port, so the browser already holds one there. Which
 // token depends on scheme, though: SameSite ignores port but NOT scheme
 // (modern browsers' "Schemeful Same-Site"), so access_token/refresh_token
 // (SameSite=Lax/Strict) only ride along when the forwarded port happens to
-// share the Paca app's own scheme; the domainauth.ScopeAnnotation pair
+// share the Interstorm PRO app's own scheme; the domainauth.ScopeAnnotation pair
 // (SameSite=None — see AuthHandler.setAnnotationTokenCookies) is what
 // covers the far more common case where it doesn't. Either way, without
 // this branch the *response* would still be blocked from the extension's
 // own JS by CORS, cookies notwithstanding.
 //
 // The path check matters as much as the hostname check: the forwarded port
-// serves the *user's own dev app*, not code Paca controls, so any script
+// serves the *user's own dev app*, not code Interstorm PRO controls, so any script
 // running there — not just the extension's content script — can make this
 // exact same credentialed request. Scoping the exception to
 // httpmw.AnnotationExtensionPathPattern means that page can, at most, act
@@ -2182,8 +2182,8 @@ func corsMiddleware(allowedOrigins []string) func(http.Handler) http.Handler {
 }
 
 // sameHostnameOrigin reports whether origin (a request's Origin header,
-// e.g. "https://paca.example.com:31842") has the same hostname as host (a
-// request's Host header, e.g. "paca.example.com" or "paca.example.com:443")
+// e.g. "https://interstorm.example.com:31842") has the same hostname as host (a
+// request's Host header, e.g. "interstorm.example.com" or "interstorm.example.com:443")
 // — ignoring port on both sides, and ignoring scheme entirely (a cookie's
 // Secure flag, not this check, is what actually gates whether it's ever
 // sent over plain HTTP in the first place). An unparseable origin never

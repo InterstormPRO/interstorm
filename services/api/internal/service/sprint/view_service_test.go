@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
 )
 
 // ---------------------------------------------------------------------------
@@ -403,7 +403,7 @@ func TestViewService_CreateView_PluginWithPartialConfigReturnsError(t *testing.T
 		SprintID:    uuidPtr(uuid.New()),
 		Name:        "Dashboard",
 		ViewType:    sprintdom.ViewTypePlugin,
-		Config:      sprintdom.ViewConfig{PluginID: "com.paca.dashboard"}, // missing PluginComponent
+		Config:      sprintdom.ViewConfig{PluginID: "com.interstorm.dashboard"}, // missing PluginComponent
 		ViewContext: sprintdom.ViewContextSprint,
 	})
 	if err != sprintdom.ErrViewPluginConfigRequired {
@@ -439,7 +439,7 @@ func TestViewService_CreateView_PluginWithConfig_OK(t *testing.T) {
 		Name:     "Dashboard",
 		ViewType: sprintdom.ViewTypePlugin,
 		Config: sprintdom.ViewConfig{
-			PluginID:        "com.paca.dashboard",
+			PluginID:        "com.interstorm.dashboard",
 			PluginComponent: "DashboardIntegrationView",
 		},
 		ViewContext: sprintdom.ViewContextSprint,
@@ -447,7 +447,7 @@ func TestViewService_CreateView_PluginWithConfig_OK(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if v.Config.PluginID != "com.paca.dashboard" || v.Config.PluginComponent != "DashboardIntegrationView" {
+	if v.Config.PluginID != "com.interstorm.dashboard" || v.Config.PluginComponent != "DashboardIntegrationView" {
 		t.Errorf("plugin config not persisted: %+v", v.Config)
 	}
 }
@@ -481,7 +481,7 @@ func TestViewService_UpdateView_ClearingPluginConfigWithoutTypeChangeReturnsErro
 		Name:     "Dashboard",
 		ViewType: sprintdom.ViewTypePlugin,
 		Config: sprintdom.ViewConfig{
-			PluginID:        "com.paca.dashboard",
+			PluginID:        "com.interstorm.dashboard",
 			PluginComponent: "DashboardIntegrationView",
 		},
 		ViewContext: sprintdom.ViewContextSprint,
@@ -504,7 +504,7 @@ func TestViewService_UpdateView_RenameKeepsExistingPluginConfig(t *testing.T) {
 		Name:     "Dashboard",
 		ViewType: sprintdom.ViewTypePlugin,
 		Config: sprintdom.ViewConfig{
-			PluginID:        "com.paca.dashboard",
+			PluginID:        "com.interstorm.dashboard",
 			PluginComponent: "DashboardIntegrationView",
 		},
 		ViewContext: sprintdom.ViewContextSprint,
@@ -521,7 +521,7 @@ func TestViewService_UpdateView_RenameKeepsExistingPluginConfig(t *testing.T) {
 	if updated.Name != newName {
 		t.Errorf("Name: want %q, got %q", newName, updated.Name)
 	}
-	if updated.Config.PluginID != "com.paca.dashboard" || updated.Config.PluginComponent != "DashboardIntegrationView" {
+	if updated.Config.PluginID != "com.interstorm.dashboard" || updated.Config.PluginComponent != "DashboardIntegrationView" {
 		t.Errorf("plugin config should be preserved untouched, got %+v", updated.Config)
 	}
 }

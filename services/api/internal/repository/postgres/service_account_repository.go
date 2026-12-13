@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // ServiceAccountRepository is the sqlx implementation of

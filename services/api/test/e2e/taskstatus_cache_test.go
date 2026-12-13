@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
 )
 
 // TestE2ETaskStatus_CachedUpdatePreservesPositionAndCategory exercises the
@@ -27,7 +27,7 @@ func TestE2ETaskStatus_CachedUpdatePreservesPositionAndCategory(t *testing.T) {
 	t.Parallel()
 	env := newE2EEnv(t)
 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	cacheStore := cache.NewStore(env.redisClient, "paca:")
+	cacheStore := cache.NewStore(env.redisClient, "interstorm:")
 
 	svc := tasksvc.NewCachedService(tasksvc.New(env.taskRepo), cacheStore, 5*time.Minute, log)
 

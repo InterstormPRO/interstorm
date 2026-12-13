@@ -10,8 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	apikeydom "github.com/Paca-AI/api/internal/domain/apikey"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	apikeydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/apikey"
 )
 
 // apiKeyRecord is the sqlx read model for the api_keys table joined to the

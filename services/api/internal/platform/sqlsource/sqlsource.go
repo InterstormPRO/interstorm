@@ -92,7 +92,7 @@ func DSN(cfg Config) (driver, dsn string, err error) {
 		}
 		// connect_timeout is in seconds; see dialTimeout.
 		q.Set("connect_timeout", strconv.Itoa(int(dialTimeout.Seconds())))
-		q.Set("application_name", "paca-sql-connector")
+		q.Set("application_name", "interstorm-sql-connector")
 		u.RawQuery = q.Encode()
 		return "pgx", u.String(), nil
 

@@ -10,11 +10,11 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 type pluginGrantStore []iam.Grant

@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // csvBOM makes Excel open the file as UTF-8 instead of the system code page.

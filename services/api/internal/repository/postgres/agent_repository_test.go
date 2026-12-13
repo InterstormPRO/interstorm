@@ -7,7 +7,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
 )
 
 // TestAgentFromReadRow_ValidACPCommand verifies the happy path still maps

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // fakeHashStore holds document bodies and the hashes and plain texts filled

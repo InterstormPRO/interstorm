@@ -25,7 +25,7 @@ var (
 	// the repository or ref does not exist, the host rate-limited us, or the
 	// connection failed.
 	ErrFetchFailed = errors.New("skill source could not be downloaded")
-	// ErrNameReserved means the manifest's name collides with a name Paca
+	// ErrNameReserved means the manifest's name collides with a name Interstorm PRO
 	// reserves for its own trigger scaffolding.
 	ErrNameReserved = errors.New("skill name is reserved")
 	// ErrEmpty means the import produced no usable files.

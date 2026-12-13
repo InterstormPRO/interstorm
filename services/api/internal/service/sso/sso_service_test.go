@@ -20,10 +20,10 @@ import (
 	"github.com/go-jose/go-jose/v4"
 	"github.com/google/uuid"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 // ---------------------------------------------------------------------------
@@ -275,7 +275,7 @@ func newFakeIDP(t *testing.T, claims map[string]any) *fakeIDP {
 		idp.mu.Unlock()
 		payload := map[string]any{
 			"iss":   idp.srv.URL,
-			"aud":   "paca-client",
+			"aud":   "interstorm-client",
 			"exp":   time.Now().Add(time.Hour).Unix(),
 			"iat":   time.Now().Unix(),
 			"nonce": nonce,
@@ -348,7 +348,7 @@ func createCorp(t *testing.T, svc *Service, issuer string, mutate func(*ssodom.P
 	t.Helper()
 	secretVal := "shh"
 	in := ssodom.ProviderInput{
-		Slug: "corp", DisplayName: "Corp SSO", IssuerURL: issuer, ClientID: "paca-client",
+		Slug: "corp", DisplayName: "Corp SSO", IssuerURL: issuer, ClientID: "interstorm-client",
 		ClientSecret: &secretVal, Enabled: true, AutoProvision: true,
 	}
 	if mutate != nil {
@@ -372,12 +372,12 @@ func TestLoginFlow_ProvisionsThenSignsBackIn(t *testing.T) {
 	ctx := context.Background()
 
 	for round := 1; round <= 2; round++ {
-		authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://paca.example", true, "/projects/1")
+		authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://interstorm.example", true, "/projects/1")
 		if err != nil {
 			t.Fatalf("BeginLogin: %v", err)
 		}
 		state := idp.authorize(t, authURL)
-		pair, redirect, err := svc.CompleteLogin(ctx, "corp", "https://paca.example", "good-code", state, binding, "203.0.113.9")
+		pair, redirect, err := svc.CompleteLogin(ctx, "corp", "https://interstorm.example", "good-code", state, binding, "203.0.113.9")
 		if err != nil {
 			t.Fatalf("round %d CompleteLogin: %v", round, err)
 		}
@@ -412,12 +412,12 @@ func TestCompleteLogin_SSOOnlyDropsUnmeetablePasswordChange(t *testing.T) {
 		svc.WithPasswordPolicy(fakePasswordPolicy{err: policy})
 		createCorp(t, svc, idp.srv.URL, func(in *ssodom.ProviderInput) { in.LinkByEmail = true })
 		ctx := context.Background()
-		authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://paca.example", false, "")
+		authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://interstorm.example", false, "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		state := idp.authorize(t, authURL)
-		_, _, err = svc.CompleteLogin(ctx, "corp", "https://paca.example", "good-code", state, binding, "203.0.113.9")
+		_, _, err = svc.CompleteLogin(ctx, "corp", "https://interstorm.example", "good-code", state, binding, "203.0.113.9")
 		stored, _ := users.FindByID(ctx, existing.ID)
 		return users, stored, sessions, err
 	}
@@ -463,17 +463,17 @@ func TestCompleteLogin_RejectsWrongBrowserAndReplay(t *testing.T) {
 	createCorp(t, svc, idp.srv.URL, nil)
 	ctx := context.Background()
 
-	authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://paca.example", false, "")
+	authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://interstorm.example", false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	state := idp.authorize(t, authURL)
 
-	if _, _, err := svc.CompleteLogin(ctx, "corp", "https://paca.example", "good-code", state, "other-browser", "203.0.113.9"); !errors.Is(err, ssodom.ErrStateInvalid) {
+	if _, _, err := svc.CompleteLogin(ctx, "corp", "https://interstorm.example", "good-code", state, "other-browser", "203.0.113.9"); !errors.Is(err, ssodom.ErrStateInvalid) {
 		t.Fatalf("wrong binding: err = %v, want ErrStateInvalid", err)
 	}
 	// The failed attempt consumed the state: the real browser can't reuse it.
-	if _, _, err := svc.CompleteLogin(ctx, "corp", "https://paca.example", "good-code", state, binding, "203.0.113.9"); !errors.Is(err, ssodom.ErrStateInvalid) {
+	if _, _, err := svc.CompleteLogin(ctx, "corp", "https://interstorm.example", "good-code", state, binding, "203.0.113.9"); !errors.Is(err, ssodom.ErrStateInvalid) {
 		t.Fatalf("replay: err = %v, want ErrStateInvalid", err)
 	}
 }
@@ -484,9 +484,9 @@ func TestCompleteLogin_BadCodeFails(t *testing.T) {
 	createCorp(t, svc, idp.srv.URL, nil)
 	ctx := context.Background()
 
-	authURL, binding, _ := svc.BeginLogin(ctx, "corp", "https://paca.example", false, "")
+	authURL, binding, _ := svc.BeginLogin(ctx, "corp", "https://interstorm.example", false, "")
 	state := idp.authorize(t, authURL)
-	if _, _, err := svc.CompleteLogin(ctx, "corp", "https://paca.example", "bad-code", state, binding, "203.0.113.9"); !errors.Is(err, ssodom.ErrExchangeFailed) {
+	if _, _, err := svc.CompleteLogin(ctx, "corp", "https://interstorm.example", "bad-code", state, binding, "203.0.113.9"); !errors.Is(err, ssodom.ErrExchangeFailed) {
 		t.Fatalf("err = %v, want ErrExchangeFailed", err)
 	}
 }
@@ -494,7 +494,7 @@ func TestCompleteLogin_BadCodeFails(t *testing.T) {
 func TestBeginLogin_DisabledProviderIsNotFound(t *testing.T) {
 	svc, _, _ := newTestService(t, newFakeUsers())
 	createCorp(t, svc, "https://unused.example", func(in *ssodom.ProviderInput) { in.Enabled = false })
-	if _, _, err := svc.BeginLogin(context.Background(), "corp", "https://paca.example", false, ""); !errors.Is(err, ssodom.ErrProviderNotFound) {
+	if _, _, err := svc.BeginLogin(context.Background(), "corp", "https://interstorm.example", false, ""); !errors.Is(err, ssodom.ErrProviderNotFound) {
 		t.Fatalf("err = %v, want ErrProviderNotFound", err)
 	}
 }
@@ -564,7 +564,7 @@ func TestUpdateProvider_NilSecretKeepsStored(t *testing.T) {
 	svc, repo, _ := newTestService(t, newFakeUsers())
 	p := createCorp(t, svc, "https://idp.example", func(in *ssodom.ProviderInput) { in.Enabled = false })
 	_, err := svc.UpdateProvider(context.Background(), p.ID, ssodom.ProviderInput{
-		Slug: "corp", DisplayName: "Renamed", IssuerURL: "https://idp.example", ClientID: "paca-client",
+		Slug: "corp", DisplayName: "Renamed", IssuerURL: "https://idp.example", ClientID: "interstorm-client",
 	})
 	if err != nil {
 		t.Fatal(err)

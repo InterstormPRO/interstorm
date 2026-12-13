@@ -11,13 +11,13 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // MFAService is what MFAHandler needs from the MFA service.

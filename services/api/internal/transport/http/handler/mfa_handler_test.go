@@ -12,8 +12,8 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 type fakeMFASvc struct {

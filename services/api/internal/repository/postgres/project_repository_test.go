@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 )
 
 func openProjectRepoTestDB(t *testing.T) *sqlx.DB {

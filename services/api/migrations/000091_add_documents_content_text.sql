@@ -1,5 +1,5 @@
 -- 000091_add_documents_content_text.sql
--- Indexed document search that matches across formatting (Paca-AI/paca#747).
+-- Indexed document search that matches across formatting (InterstormPRO/interstorm#747).
 --
 -- pg_trgm comes first, so a database role that may not create it fails here,
 -- before anything else in this file is applied (the file runs in one
@@ -10,7 +10,7 @@
 --
 --     CREATE EXTENSION IF NOT EXISTS pg_trgm;
 --
--- in the Paca database, then start the API again. The stock postgres images
+-- in the Interstorm PRO database, then start the API again. The stock postgres images
 -- (postgres:16-alpine in deploy/) ship pg_trgm with their contrib modules.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 

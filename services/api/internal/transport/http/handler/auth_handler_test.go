@@ -14,9 +14,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/golang-jwt/jwt/v5"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // testCookieConfig is an insecure config suitable for unit tests.
@@ -500,10 +500,10 @@ func TestRefresh_CookieMaxAge_ReflectsServiceTTL(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// paca_port cookie — read by the Paca browser extension (apps/extension)
+// interstorm_port cookie — read by the Interstorm PRO browser extension (apps/extension)
 // from a completely different page (an environment's forwarded preview),
 // so it must never be HttpOnly, and must reflect the port the client
-// actually used even when Paca isn't on 443/80.
+// actually used even when Interstorm PRO isn't on 443/80.
 // ---------------------------------------------------------------------------
 
 func findCookie(t *testing.T, w *httptest.ResponseRecorder, name string) *http.Cookie {
@@ -517,7 +517,7 @@ func findCookie(t *testing.T, w *httptest.ResponseRecorder, name string) *http.C
 	return nil
 }
 
-func TestLogin_SetsPacaPortCookie_NotHttpOnly(t *testing.T) {
+func TestLogin_SetsInterstormPortCookie_NotHttpOnly(t *testing.T) {
 	svc := &mockAuthSvc{
 		login: func(_ context.Context, _, _ string, _ bool) (*domainauth.TokenPair, error) {
 			return &domainauth.TokenPair{AccessToken: "at", RefreshToken: "rt", RefreshTTL: 7 * 24 * time.Hour}, nil
@@ -529,13 +529,13 @@ func TestLogin_SetsPacaPortCookie_NotHttpOnly(t *testing.T) {
 	w := do(t, r, http.MethodPost, "/auth/login",
 		jsonBody(t, map[string]string{"username": "alice", "password": "secret12"}))
 
-	c := findCookie(t, w, "paca_port")
+	c := findCookie(t, w, "interstorm_port")
 	if c.HttpOnly {
-		t.Error("paca_port must not be HttpOnly — the extension reads it via document.cookie")
+		t.Error("interstorm_port must not be HttpOnly — the extension reads it via document.cookie")
 	}
 }
 
-func TestLogin_PacaPortCookie_FromHostHeader(t *testing.T) {
+func TestLogin_InterstormPortCookie_FromHostHeader(t *testing.T) {
 	svc := &mockAuthSvc{
 		login: func(_ context.Context, _, _ string, _ bool) (*domainauth.TokenPair, error) {
 			return &domainauth.TokenPair{AccessToken: "at", RefreshToken: "rt", RefreshTTL: time.Hour}, nil
@@ -547,17 +547,17 @@ func TestLogin_PacaPortCookie_FromHostHeader(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login",
 		jsonBody(t, map[string]string{"username": "alice", "password": "secret12"}))
 	req.Header.Set("Content-Type", "application/json")
-	req.Host = "pc.paca-ai.org:3000"
+	req.Host = "pc.example.com:3000"
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
-	c := findCookie(t, w, "paca_port")
+	c := findCookie(t, w, "interstorm_port")
 	if c.Value != "3000" {
-		t.Errorf("paca_port = %q, want %q (from Host header)", c.Value, "3000")
+		t.Errorf("interstorm_port = %q, want %q (from Host header)", c.Value, "3000")
 	}
 }
 
-func TestLogin_PacaPortCookie_PrefersXForwardedPort(t *testing.T) {
+func TestLogin_InterstormPortCookie_PrefersXForwardedPort(t *testing.T) {
 	svc := &mockAuthSvc{
 		login: func(_ context.Context, _, _ string, _ bool) (*domainauth.TokenPair, error) {
 			return &domainauth.TokenPair{AccessToken: "at", RefreshToken: "rt", RefreshTTL: time.Hour}, nil
@@ -569,18 +569,18 @@ func TestLogin_PacaPortCookie_PrefersXForwardedPort(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/login",
 		jsonBody(t, map[string]string{"username": "alice", "password": "secret12"}))
 	req.Header.Set("Content-Type", "application/json")
-	req.Host = "paca.example.com" // no port -- a reverse proxy fronting on 443 forwarding to an internal port
+	req.Host = "interstorm.example.com" // no port -- a reverse proxy fronting on 443 forwarding to an internal port
 	req.Header.Set("X-Forwarded-Port", "443")
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 
-	c := findCookie(t, w, "paca_port")
+	c := findCookie(t, w, "interstorm_port")
 	if c.Value != "443" {
-		t.Errorf("paca_port = %q, want %q (X-Forwarded-Port should take precedence)", c.Value, "443")
+		t.Errorf("interstorm_port = %q, want %q (X-Forwarded-Port should take precedence)", c.Value, "443")
 	}
 }
 
-func TestLogin_PacaPortCookie_DefaultsWhenHostHasNoPort(t *testing.T) {
+func TestLogin_InterstormPortCookie_DefaultsWhenHostHasNoPort(t *testing.T) {
 	svc := &mockAuthSvc{
 		login: func(_ context.Context, _, _ string, _ bool) (*domainauth.TokenPair, error) {
 			return &domainauth.TokenPair{AccessToken: "at", RefreshToken: "rt", RefreshTTL: time.Hour}, nil
@@ -594,19 +594,19 @@ func TestLogin_PacaPortCookie_DefaultsWhenHostHasNoPort(t *testing.T) {
 	w := do(t, r, http.MethodPost, "/auth/login",
 		jsonBody(t, map[string]string{"username": "alice", "password": "secret12"}))
 
-	c := findCookie(t, w, "paca_port")
+	c := findCookie(t, w, "interstorm_port")
 	if c.Value != "80" {
-		t.Errorf("paca_port = %q, want %q (default for a plain-HTTP request with no explicit port)", c.Value, "80")
+		t.Errorf("interstorm_port = %q, want %q (default for a plain-HTTP request with no explicit port)", c.Value, "80")
 	}
 }
 
 // ---------------------------------------------------------------------------
-// paca_scheme cookie — portCookieName's scheme counterpart. Same reasoning:
+// interstorm_scheme cookie — portCookieName's scheme counterpart. Same reasoning:
 // read from a completely different (forwarded-preview) page, so it must
 // never be HttpOnly.
 // ---------------------------------------------------------------------------
 
-func TestLogin_SetsPacaSchemeCookie_NotHttpOnly(t *testing.T) {
+func TestLogin_SetsInterstormSchemeCookie_NotHttpOnly(t *testing.T) {
 	svc := &mockAuthSvc{
 		login: func(_ context.Context, _, _ string, _ bool) (*domainauth.TokenPair, error) {
 			return &domainauth.TokenPair{AccessToken: "at", RefreshToken: "rt", RefreshTTL: time.Hour}, nil
@@ -618,19 +618,19 @@ func TestLogin_SetsPacaSchemeCookie_NotHttpOnly(t *testing.T) {
 	w := do(t, r, http.MethodPost, "/auth/login",
 		jsonBody(t, map[string]string{"username": "alice", "password": "secret12"}))
 
-	c := findCookie(t, w, "paca_scheme")
+	c := findCookie(t, w, "interstorm_scheme")
 	if c.HttpOnly {
-		t.Error("paca_scheme must not be HttpOnly — the extension reads it via document.cookie")
+		t.Error("interstorm_scheme must not be HttpOnly — the extension reads it via document.cookie")
 	}
 	if c.Value != "http" {
-		t.Errorf("paca_scheme = %q, want %q (testCookieConfig has Secure: false)", c.Value, "http")
+		t.Errorf("interstorm_scheme = %q, want %q (testCookieConfig has Secure: false)", c.Value, "http")
 	}
 }
 
 // TestLogin_PortAndSchemeCookies_NeverSecure_EvenWithCookieSecureTrue is the
 // regression test for a real bug: a deployment with COOKIE_SECURE=true (the
 // main app correctly sitting behind real HTTPS, e.g. via an Ingress) was
-// applying that same Secure flag to paca_port/paca_scheme — but those two
+// applying that same Secure flag to interstorm_port/interstorm_scheme — but those two
 // exist specifically to be read via document.cookie from a forwarded
 // environment preview, which is very commonly plain HTTP (a raw dev-server
 // port, no TLS termination in that path) even when the main app is HTTPS.
@@ -659,23 +659,23 @@ func TestLogin_PortAndSchemeCookies_NeverSecure_EvenWithCookieSecureTrue(t *test
 		t.Fatalf("test setup broken: access_token should be Secure when COOKIE_SECURE=true")
 	}
 
-	if c := findCookie(t, w, "paca_port"); c.Secure {
-		t.Error("paca_port must never be Secure, even when COOKIE_SECURE=true — it would become invisible to document.cookie on a plain-HTTP forwarded preview")
+	if c := findCookie(t, w, "interstorm_port"); c.Secure {
+		t.Error("interstorm_port must never be Secure, even when COOKIE_SECURE=true — it would become invisible to document.cookie on a plain-HTTP forwarded preview")
 	}
-	if c := findCookie(t, w, "paca_scheme"); c.Secure {
-		t.Error("paca_scheme must never be Secure, even when COOKIE_SECURE=true — same reasoning as paca_port")
+	if c := findCookie(t, w, "interstorm_scheme"); c.Secure {
+		t.Error("interstorm_scheme must never be Secure, even when COOKIE_SECURE=true — same reasoning as interstorm_port")
 	}
 }
 
-// TestLogin_PacaSchemeCookie_ReflectsCookieSecure_NotHeaders confirms
-// paca_scheme is derived purely from h.cookie.Secure (COOKIE_SECURE) — not
+// TestLogin_InterstormSchemeCookie_ReflectsCookieSecure_NotHeaders confirms
+// interstorm_scheme is derived purely from h.cookie.Secure (COOKIE_SECURE) — not
 // from X-Forwarded-Proto or any other per-request signal. An earlier
 // version read X-Forwarded-Proto, which broke silently whenever a reverse
 // proxy in front of this service (e.g. Caddy's reverse_proxy, which
 // recomputes that header from its own connection by default) didn't
 // faithfully forward it — see requestScheme's own doc comment for why
 // h.cookie.Secure has no equivalent failure mode.
-func TestLogin_PacaSchemeCookie_ReflectsCookieSecure_NotHeaders(t *testing.T) {
+func TestLogin_InterstormSchemeCookie_ReflectsCookieSecure_NotHeaders(t *testing.T) {
 	cases := []struct {
 		name       string
 		secure     bool
@@ -705,9 +705,9 @@ func TestLogin_PacaSchemeCookie_ReflectsCookieSecure_NotHeaders(t *testing.T) {
 			w := httptest.NewRecorder()
 			r.ServeHTTP(w, req)
 
-			c := findCookie(t, w, "paca_scheme")
+			c := findCookie(t, w, "interstorm_scheme")
 			if c.Value != tc.wantScheme {
-				t.Errorf("paca_scheme = %q, want %q (from h.cookie.Secure=%v, ignoring X-Forwarded-Proto: %q)", c.Value, tc.wantScheme, tc.secure, opposite)
+				t.Errorf("interstorm_scheme = %q, want %q (from h.cookie.Secure=%v, ignoring X-Forwarded-Proto: %q)", c.Value, tc.wantScheme, tc.secure, opposite)
 			}
 		})
 	}

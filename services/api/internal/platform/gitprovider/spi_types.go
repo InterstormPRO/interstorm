@@ -184,7 +184,7 @@ type Terms struct {
 // Info describes a provider. It is static.
 type Info struct {
 	SPIVersion      string       `json:"spi_version"`
-	ID              string       `json:"id"` // the plugin id, e.g. "com.paca.github"
+	ID              string       `json:"id"` // the plugin id, e.g. "com.interstorm.github"
 	DisplayName     string       `json:"display_name"`
 	Icon            string       `json:"icon,omitempty"`
 	Hosts           []string     `json:"hosts"` // default hosts, e.g. ["github.com"]
@@ -291,7 +291,7 @@ type BeginSetupRequest struct {
 	AgentID     string            `json:"agent_id,omitempty"`
 	AgentName   string            `json:"agent_name,omitempty"` // default bot name
 	ReturnURL   string            `json:"return_url"`           // where the browser returns when done
-	CallbackURL string            `json:"callback_url"`         // the Paca page the platform redirects to
+	CallbackURL string            `json:"callback_url"`         // the Interstorm PRO page the platform redirects to
 	WebhookURL  string            `json:"webhook_url"`          // core's endpoint for this identity
 	Params      map[string]string `json:"params,omitempty"`
 }

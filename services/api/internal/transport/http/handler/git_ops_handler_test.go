@@ -13,10 +13,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
-	gitsvc "github.com/Paca-AI/api/internal/service/git"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
+	gitsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // fakeOps embeds the interface so only the methods a test touches are written.
@@ -333,8 +333,8 @@ func TestGitOpsHandler_TaskLinks(t *testing.T) {
 	if rec := serveOps(t, f, "POST", base+"/branches", `{"repository_id":"`+repo.String()+`","branch":"feat/x"}`, &actor, nil); rec.Code != 204 || f.taskCall != "link-br/"+repo.String()+"/feat/x" {
 		t.Fatalf("link branch: %d %q", rec.Code, f.taskCall)
 	}
-	rec := serveOps(t, f, "POST", base+"/branches/new", `{"repository_id":"`+repo.String()+`","branch":"paca/x","from":"main"}`, &actor, nil)
-	if rec.Code != 200 || f.taskCall != "create-br/"+repo.String()+"/paca/x/main" || !strings.Contains(rec.Body.String(), `"sha":"s1"`) {
+	rec := serveOps(t, f, "POST", base+"/branches/new", `{"repository_id":"`+repo.String()+`","branch":"interstorm/x","from":"main"}`, &actor, nil)
+	if rec.Code != 200 || f.taskCall != "create-br/"+repo.String()+"/interstorm/x/main" || !strings.Contains(rec.Body.String(), `"sha":"s1"`) {
 		t.Fatalf("create branch: %d %q %s", rec.Code, f.taskCall, rec.Body)
 	}
 	// Branch names contain slashes, so the branch travels in the query.

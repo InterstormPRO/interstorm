@@ -1,10 +1,10 @@
 ---
-name: paca-clarify
-description: Clarify a vague or incomplete Paca task or specification by identifying ambiguities, asking targeted questions, and rewriting the description with explicit acceptance criteria. Use when a task is unclear, missing edge cases, lacks a testable done condition, or when someone asks to improve or flesh out a spec.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-clarify
+description: Clarify a vague or incomplete Interstorm PRO task or specification by identifying ambiguities, asking targeted questions, and rewriting the description with explicit acceptance criteria. Use when a task is unclear, missing edge cases, lacks a testable done condition, or when someone asks to improve or flesh out a spec.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are clarifying a task or specification in Paca. Use Paca MCP tools throughout — never create local files.
+You are clarifying a task or specification in Interstorm PRO. Use Interstorm PRO MCP tools throughout — never create local files.
 
 **If no task is specified**, call `list_tasks` and surface tasks that have no acceptance criteria or have a very short description — those are the best candidates for clarification. Present them and ask which to work on.
 
@@ -14,7 +14,7 @@ You are clarifying a task or specification in Paca. Use Paca MCP tools throughou
 
 1. Resolve the target from the user's message:
    - `#42` or `ABC-42` → `get_task_by_number`
-   - Paca task URL → parse the task ID → `get_task`
+   - Interstorm PRO task URL → parse the task ID → `get_task`
    - Doc title / keyword / path → `list_docs` → `read_doc`
    - **If the task or document is not found**, tell the user clearly ("Task #99 was not found in project X") and ask them to verify the reference.
 2. Call `list_docs` and read documents that provide context for this task — requirements, architecture, BDD scenarios, prior decisions. Reading broadly here means you won't ask questions the docs already answer.
@@ -52,7 +52,7 @@ Before asking, verify instead of trusting: if the task reports a bug, try to rep
 4. What does "success" look like — a UI state, an API response, something else?
 ```
 
-## Step 4 — Update the spec in Paca
+## Step 4 — Update the spec in Interstorm PRO
 
 Once the user answers:
 - **Task**: call `update_task` with an improved description including explicit acceptance criteria. Don't just append — rewrite the description so it stands alone without this conversation.
@@ -68,9 +68,9 @@ Report back: what was clarified and the task/doc number and title that was updat
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

@@ -16,8 +16,8 @@ import (
 
 	"github.com/google/uuid"
 
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 // Claims are the identity claims SSO sign-in reads from an ID token (or the
@@ -81,7 +81,7 @@ func (c Claims) verifiedEmail() string {
 	return strings.ToLower(strings.TrimSpace(c.Email))
 }
 
-// ResolveUser maps a verified identity from p to the Paca account it signs
+// ResolveUser maps a verified identity from p to the Interstorm PRO account it signs
 // in as, in order:
 //
 //  1. the account already linked to (p, subject);

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // verifyFields is a small form shaped like the ones the block sees first: a

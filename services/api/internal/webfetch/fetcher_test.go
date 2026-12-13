@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // The fetcher is the one place in the product that issues a request shaped by

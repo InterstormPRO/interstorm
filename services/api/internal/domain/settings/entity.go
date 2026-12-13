@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 )
 
 // CostCurrency is the display currency of every money figure the API hands
@@ -72,7 +72,7 @@ type WorkspaceSettings struct {
 	PrimaryColorDark  *string
 	// BrandName overrides the product name instance-wide — used as both the
 	// browser tab title (<title>) and the wordmark text shown next to the
-	// logo — nil meaning "use the app's default ('Paca')".
+	// logo — nil meaning "use the app's default ('Interstorm PRO')".
 	BrandName *string
 	// FeedbackEnabled shows the in-app "Send feedback" / "Report this issue"
 	// entry points. Defaults to true.

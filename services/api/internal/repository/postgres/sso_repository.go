@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
 )
 
 const oidcProviderColumns = `id, slug, display_name, issuer_url, client_id, client_secret, scopes, enabled, auto_provision, link_by_email, allowed_domains, group_policy_enabled, group_claim, allowed_groups, created_at, updated_at`

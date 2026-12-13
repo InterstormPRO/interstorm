@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 type providerRepoStub struct {

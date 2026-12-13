@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // WebSearchRepository persists the singleton web_search_settings row seeded by

@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 func TestListSnapshots_PagesNewestFirstWithoutBodies(t *testing.T) {

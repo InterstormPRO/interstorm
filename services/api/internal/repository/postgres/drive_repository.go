@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
 )
 
 // driveFileColumnsPrefixed is driveFileColumns qualified with the alias the

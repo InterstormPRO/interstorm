@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
 )
 
 // NotificationResponse is the API representation of a notification.

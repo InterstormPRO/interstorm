@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/platform/messaging"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
 )
 
 // MaxSnapshotBytes bounds Event.Snapshot in the change log; a larger one is

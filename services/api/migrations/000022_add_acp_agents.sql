@@ -2,9 +2,9 @@
 -- Adds ACP (Agent Client Protocol) agent support: a second agent "shape"
 -- that delegates to a coding CLI (Claude Code, Codex, Gemini CLI, or a
 -- custom ACP server) the user runs themselves, locally, in their own
--- already-checked-out source folder — connected to Paca via a local bridge
+-- already-checked-out source folder — connected to Interstorm PRO via a local bridge
 -- daemon (apps/acp-bridge) over an authenticated WebSocket. No source code
--- is ever cloned into Paca's infrastructure for this agent type.
+-- is ever cloned into Interstorm PRO's infrastructure for this agent type.
 --
 -- ACP agents don't use llm_provider/llm_model/llm_api_key_secret/llm_base_url
 -- (those columns stay NOT NULL and are simply stored as '' for acp rows,

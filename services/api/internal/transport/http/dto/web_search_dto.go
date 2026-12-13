@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // ---------------------------------------------------------------------------

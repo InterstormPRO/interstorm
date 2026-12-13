@@ -8,10 +8,10 @@ import (
 	"mime/multipart"
 	"net/http"
 
-	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
-	skillpkgsvc "github.com/Paca-AI/api/internal/service/skillpkg"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
+	skillpkgsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/skillpkg"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // SkillPackageHandler serves the workspace skill catalog: multi-file skills

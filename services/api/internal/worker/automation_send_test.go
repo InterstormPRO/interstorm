@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // recordedRequest is the single outbound request a send test makes, captured

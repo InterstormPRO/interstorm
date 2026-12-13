@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	meetingsvc "github.com/Paca-AI/api/internal/service/meeting"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	meetingsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/meeting"
 )
 
 const (

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
 )
 
 func TestGroupDenialReason(t *testing.T) {
@@ -118,12 +118,12 @@ func TestCompleteLogin_GroupPolicy(t *testing.T) {
 	login := func(t *testing.T, svc *Service, idp *fakeIDP) error {
 		t.Helper()
 		ctx := context.Background()
-		authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://paca.example", false, "")
+		authURL, binding, err := svc.BeginLogin(ctx, "corp", "https://interstorm.example", false, "")
 		if err != nil {
 			t.Fatal(err)
 		}
 		state := idp.authorize(t, authURL)
-		_, _, err = svc.CompleteLogin(ctx, "corp", "https://paca.example", "good-code", state, binding, "203.0.113.9")
+		_, _, err = svc.CompleteLogin(ctx, "corp", "https://interstorm.example", "good-code", state, binding, "203.0.113.9")
 		return err
 	}
 

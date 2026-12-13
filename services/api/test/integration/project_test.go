@@ -15,18 +15,18 @@ import (
 
 	"github.com/google/uuid"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	projectsvc "github.com/Paca-AI/api/internal/service/project"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 type fakeProjectRepo struct {

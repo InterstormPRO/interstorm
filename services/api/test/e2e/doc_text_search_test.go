@@ -15,12 +15,12 @@ import (
 
 	"github.com/google/uuid"
 
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	"github.com/Paca-AI/api/internal/worker"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/internal/worker"
 )
 
 // Search across formatting with a plain-text column and trigram indexes
-// (Paca-AI/paca#747, PR 7).
+// (InterstormPRO/interstorm#747, PR 7).
 
 type searchHit struct {
 	ID        string `json:"id"`
@@ -76,7 +76,7 @@ func clearContentText(t *testing.T, env *e2eEnv, ids ...string) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.ExecContext(env.ctx, `SELECT set_config('paca.skip_doc_seq', 'on', true)`); err != nil {
+	if _, err := tx.ExecContext(env.ctx, `SELECT set_config('interstorm.skip_doc_seq', 'on', true)`); err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range ids {
@@ -206,7 +206,7 @@ func TestSearch_LikeWildcardsAreLiteral(t *testing.T) {
 }
 
 // The plain-text backfill must not put documents in the change feed: it runs
-// with paca.skip_doc_seq, so seq, updated_at and the project's counter stay
+// with interstorm.skip_doc_seq, so seq, updated_at and the project's counter stay
 // where they were and a pull after it gets nothing.
 func TestDocTextBackfill_KeepsChangeFeedQuiet(t *testing.T) {
 	t.Parallel()

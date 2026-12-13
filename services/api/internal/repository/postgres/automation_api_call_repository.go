@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
 )
 
 // apiCallColumns is the journal projection: everything about a call except its

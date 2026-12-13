@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
 )
 
 // DriveConnectionResponse is one project- or workspace-owned drive account in

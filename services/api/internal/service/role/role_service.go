@@ -19,11 +19,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 const maxNameLen = 100

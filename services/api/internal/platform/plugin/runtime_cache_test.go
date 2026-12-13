@@ -15,8 +15,8 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/cache"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
 )
 
 const cachePluginName = "test.cache"
@@ -100,7 +100,7 @@ func loadCachePlugin(t *testing.T, services HostServices) *Runtime {
 
 // callCacheSet writes key/value into the fixture's own linear memory (via
 // its malloc export) and calls its CacheSet export, which forwards to
-// paca.cache_set.
+// interstorm.cache_set.
 func callCacheSet(t *testing.T, inst *pluginInstance, key, value string, ttl time.Duration) int64 {
 	t.Helper()
 	ctx := context.Background()
@@ -179,7 +179,7 @@ func resetFixture(t *testing.T, inst *pluginInstance) {
 }
 
 // TestCacheHostFunctions exercises the full WASM<->host round trip for
-// paca.cache_get/cache_set/cache_delete against a real (miniredis-backed)
+// interstorm.cache_get/cache_set/cache_delete against a real (miniredis-backed)
 // cache.Store — not just the SDK's in-memory test double — to prove the new
 // host functions actually reach Valkey/Redis with the right key/value/TTL.
 //
@@ -199,7 +199,7 @@ func TestCacheHostFunctions(t *testing.T) {
 	mr := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	store := cache.NewStore(client, "paca:")
+	store := cache.NewStore(client, "interstorm:")
 
 	rt := loadCachePlugin(t, HostServices{Cache: store})
 	inst := instanceFor(rt, cachePluginName)
@@ -296,10 +296,10 @@ func TestCacheHostFunctions(t *testing.T) {
 // contract: two plugins setting the same logical key must land at different
 // Redis keys.
 func TestCacheKeyPrefix_DifferentPluginsDoNotCollide(t *testing.T) {
-	if cacheKeyPrefix("com.paca.a") == cacheKeyPrefix("com.paca.b") {
+	if cacheKeyPrefix("com.interstorm.a") == cacheKeyPrefix("com.interstorm.b") {
 		t.Fatal("expected different plugins to get different cache key prefixes")
 	}
-	if got, want := cacheKeyPrefix("com.paca.dashboard")+"k", "plugin:18:com.paca.dashboard:k"; got != want {
+	if got, want := cacheKeyPrefix("com.interstorm.dashboard")+"k", "plugin:24:com.interstorm.dashboard:k"; got != want {
 		t.Fatalf("cacheKeyPrefix: got %q, want %q", got, want)
 	}
 }

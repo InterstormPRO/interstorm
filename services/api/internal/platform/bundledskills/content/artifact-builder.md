@@ -1,11 +1,11 @@
 ---
 name: artifact-builder
-description: Build a real file — a Word report, a spreadsheet, a slide deck, a PDF, a chart or picture, an HTML page — instead of describing it. Plan the steps first, produce the files with the sandbox's Python libraries, read them back to check they open, and leave them in the working directory so Paca attaches them to the conversation (and to the task, when the conversation belongs to one). Use when the user asks for a document, report, presentation, chart, sheet, image, page or export.
+description: Build a real file — a Word report, a spreadsheet, a slide deck, a PDF, a chart or picture, an HTML page — instead of describing it. Plan the steps first, produce the files with the sandbox's Python libraries, read them back to check they open, and leave them in the working directory so Interstorm PRO attaches them to the conversation (and to the task, when the conversation belongs to one). Use when the user asks for a document, report, presentation, chart, sheet, image, page or export.
 triggers:
   - /artifact-builder
 ---
 
-Some answers are worth more as a file than as prose: a quarterly report, a sales chart, a sheet of computed figures, a slide deck, a one-page PDF. Paca can produce that file for real, and puts it into the conversation as an attachment the user can preview and download.
+Some answers are worth more as a file than as prose: a quarterly report, a sales chart, a sheet of computed figures, a slide deck, a one-page PDF. Interstorm PRO can produce that file for real, and puts it into the conversation as an attachment the user can preview and download.
 
 ## Two ways to produce the file
 
@@ -13,7 +13,7 @@ Some answers are worth more as a file than as prose: a quarterly report, a sales
 
 **In the sandbox.** When the file needs real computation — data from an attached file or a query, charts, images, a deck that embeds plots — escalate to the sandbox (Code Interpreter toggle) and follow this skill: plan, script the file with the Python libraries below, read it back, refine. The `create_*` tools stay available there too, so a first draft from the fast path can be improved with computed numbers or pictures.
 
-Do not answer either request with a Paca doc (`write_doc`) or a Markdown file: the person asked for a file, so the deliverable is the file.
+Do not answer either request with an Interstorm PRO doc (`write_doc`) or a Markdown file: the person asked for a file, so the deliverable is the file.
 
 ## When this applies
 

@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // fakeRepo stands in for http_secret_values. It keeps whatever the service

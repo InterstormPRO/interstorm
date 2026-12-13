@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
 )
 
 // ---------------------------------------------------------------------------

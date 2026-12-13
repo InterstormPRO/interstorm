@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 const (

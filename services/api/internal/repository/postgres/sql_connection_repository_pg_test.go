@@ -7,11 +7,11 @@ import (
 
 	"github.com/google/uuid"
 
-	sqlconndom "github.com/Paca-AI/api/internal/domain/sqlconn"
+	sqlconndom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sqlconn"
 )
 
 // TestSQLConnectionRepository_CRUD runs against the disposable database
-// newIAMPGTestDB creates on PACA_TEST_PG_DSN's server, and is skipped without
+// newIAMPGTestDB creates on INTERSTORM_TEST_PG_DSN's server, and is skipped without
 // one. It pins what a fake repository cannot: the case-insensitive unique
 // name, the two RETURNING projections (whether the sealed password leaks into
 // a list), and the binding replace's unnest / foreign-key behaviour.

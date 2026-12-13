@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
 )
 
 type meetingRecord struct {

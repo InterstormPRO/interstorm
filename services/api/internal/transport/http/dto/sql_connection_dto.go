@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	sqlconndom "github.com/Paca-AI/api/internal/domain/sqlconn"
+	sqlconndom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sqlconn"
 )
 
 // SQLConnectionResponse is one connection in the admin "Подключения" screen.

@@ -11,18 +11,18 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/platform/database"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
-// newIAMPGTestDB creates a fresh database on PACA_TEST_PG_DSN's server with
+// newIAMPGTestDB creates a fresh database on INTERSTORM_TEST_PG_DSN's server with
 // every embedded migration applied, and drops it on cleanup. Skipped when the
 // env var is unset.
 func newIAMPGTestDB(t *testing.T) *sqlx.DB {
 	t.Helper()
-	dsn := os.Getenv("PACA_TEST_PG_DSN")
+	dsn := os.Getenv("INTERSTORM_TEST_PG_DSN")
 	if dsn == "" {
-		t.Skip("PACA_TEST_PG_DSN not set; skipping Postgres-backed IAM test")
+		t.Skip("INTERSTORM_TEST_PG_DSN not set; skipping Postgres-backed IAM test")
 	}
 	admin, err := sqlx.Open("pgx", dsn)
 	if err != nil {
@@ -36,7 +36,7 @@ func newIAMPGTestDB(t *testing.T) *sqlx.DB {
 	}
 	u, err := url.Parse(dsn)
 	if err != nil {
-		t.Fatalf("PACA_TEST_PG_DSN must be a URL: %v", err)
+		t.Fatalf("INTERSTORM_TEST_PG_DSN must be a URL: %v", err)
 	}
 	u.Path = "/" + name
 	db, err := sqlx.Open("pgx", u.String())

@@ -13,8 +13,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
 )
 
 // The tests here are for the governed send path both outbound blocks share:

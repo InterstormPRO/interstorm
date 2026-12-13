@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
-	"github.com/Paca-AI/api/internal/platform/embedding"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/embedding"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // fakeRepo is an in-memory embeddingdom.Repository.
@@ -61,7 +61,7 @@ func newTestService(t *testing.T, enc *secret.Encryptor) (*Service, *fakeRepo) {
 	t.Helper()
 	repo := &fakeRepo{s: embeddingdom.Settings{
 		Provider:  embeddingdom.ProviderNative,
-		Model:     "paca-hash-v1",
+		Model:     "interstorm-hash-v1",
 		Dimension: 1536,
 	}}
 	svc, err := New(repo, enc)
@@ -217,7 +217,7 @@ func TestUpdateClearsKeyWhenSwitchingToKeylessProvider(t *testing.T) {
 	}
 	if _, err := svc.Update(context.Background(), embeddingdom.UpdateInput{
 		Provider: embeddingdom.ProviderNative,
-		Model:    "paca-hash-v1",
+		Model:    "interstorm-hash-v1",
 	}, uuid.New()); err != nil {
 		t.Fatalf("switch to native: %v", err)
 	}
@@ -271,7 +271,7 @@ func TestTestWithoutOverrideUsesStoredSettings(t *testing.T) {
 	if _, err := svc.Test(context.Background(), nil); err != nil {
 		t.Fatalf("Test: %v", err)
 	}
-	if used.Provider != embeddingdom.ProviderNative || used.Model != "paca-hash-v1" {
+	if used.Provider != embeddingdom.ProviderNative || used.Model != "interstorm-hash-v1" {
 		t.Fatalf("embedder config = %+v, want the stored native default", used)
 	}
 }

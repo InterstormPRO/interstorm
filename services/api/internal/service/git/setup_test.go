@@ -9,11 +9,11 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
-const testPublic = "https://paca.example.com"
+const testPublic = "https://interstorm.example.com"
 
 func setupSvc(t *testing.T) (*Service, *fakeStore, *fakeProv) {
 	t.Helper()
@@ -163,7 +163,7 @@ func TestBeginIdentitySetup_ProviderFailureLeavesNothingBehind(t *testing.T) {
 }
 
 func twoLegProvider(pr *fakeProv) {
-	id := gitprovider.Identity{Ref: gitprovider.IdentityRef{ID: "app-9", Handle: "paca-bot"}, Host: "git.example", Kind: gitprovider.IdentityApp, DisplayName: "Paca"}
+	id := gitprovider.Identity{Ref: gitprovider.IdentityRef{ID: "app-9", Handle: "interstorm-bot"}, Host: "git.example", Kind: gitprovider.IdentityApp, DisplayName: "Interstorm PRO"}
 	pr.complete = func(r gitprovider.CompleteSetupRequest) (gitprovider.Identity, error) {
 		out := id
 		if r.Params["code"] != "" {
@@ -186,7 +186,7 @@ func TestCompleteIdentitySetup_SharedTwoLegs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if first.Next == nil || first.Next.URL != "https://git.example/install" || first.Identity.Handle != "paca-bot" || first.Identity.Scope != gitdom.ScopeShared {
+	if first.Next == nil || first.Next.URL != "https://git.example/install" || first.Identity.Handle != "interstorm-bot" || first.Identity.Scope != gitdom.ScopeShared {
 		t.Fatalf("leg 1 = %+v", first)
 	}
 	if len(st.byID) != 1 || st.sessions["state-1"].CompletedAt != nil {

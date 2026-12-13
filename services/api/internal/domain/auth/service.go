@@ -69,7 +69,7 @@ func NormalizeLoginKey(username string) string {
 
 // dummyHash lets a lookup miss cost the same bcrypt work as a wrong password,
 // so response time doesn't tell which usernames exist.
-var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("paca-dummy-password"), bcrypt.DefaultCost)
+var dummyHash, _ = bcrypt.GenerateFromPassword([]byte("interstorm-dummy-password"), bcrypt.DefaultCost)
 
 // BurnPasswordCheck spends one bcrypt comparison against a throwaway hash.
 func BurnPasswordCheck(password string) {

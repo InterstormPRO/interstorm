@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
 )
 
 // MeetingSTTSettingsResponse is the transcription block of the admin page. The

@@ -7,12 +7,12 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 const (
@@ -23,26 +23,26 @@ const (
 	refreshCookiePath = "/api/v1/auth/refresh"
 	// portCookieName carries no token material — just the port this
 	// request reached the API on (see requestPort) — so unlike the two
-	// above it's deliberately NOT HttpOnly: the Paca browser extension
+	// above it's deliberately NOT HttpOnly: the Interstorm PRO browser extension
 	// (apps/extension) reads it via plain document.cookie, from a
 	// completely different page (an environment's forwarded preview,
 	// reachable on the same hostname but an arbitrary different port —
 	// see corsMiddleware's own doc comment for the same-hostname fact that
 	// makes a cookie set here visible there at all), to know which port to
-	// call this API on even when Paca isn't running on 443/80. Set
+	// call this API on even when Interstorm PRO isn't running on 443/80. Set
 	// alongside the real auth cookies purely so it rides the same
 	// login/refresh cadence already happening for other reasons, not
 	// because it's itself auth state.
-	portCookieName = "paca_port"
+	portCookieName = "interstorm_port"
 	// schemeCookieName is portCookieName's scheme counterpart: the
-	// forwarded preview page shares the Paca app's hostname but not
+	// forwarded preview page shares the Interstorm PRO app's hostname but not
 	// necessarily its scheme (e.g. a dev server the user runs with its own
-	// local HTTPS cert, while Paca itself sits behind a plain-HTTP
+	// local HTTPS cert, while Interstorm PRO itself sits behind a plain-HTTP
 	// self-hosted proxy, or vice versa) — apps/extension used to just
 	// assume location.protocol matched, which broke silently whenever it
 	// didn't. Same non-HttpOnly, same login/refresh cadence as
 	// portCookieName, for the same reason.
-	schemeCookieName = "paca_scheme"
+	schemeCookieName = "interstorm_scheme"
 	// annotationAccessCookieName/annotationRefreshCookieName carry a second,
 	// domainauth.ScopeAnnotation-restricted token pair for the browser
 	// extension specifically — see that constant's doc comment for why
@@ -93,7 +93,7 @@ func NewAuthHandler(svc domainauth.Service, cookie CookieConfig) *AuthHandler {
 // On success, the main access/refresh tokens and the domainauth.
 // ScopeAnnotation pair are all set as HttpOnly cookies (no token values
 // appear in the response body), alongside the two client-readable
-// paca_port/paca_scheme cookies (see portCookieName/schemeCookieName) —
+// interstorm_port/interstorm_scheme cookies (see portCookieName/schemeCookieName) —
 // see setTokenCookies for the full set.
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req dto.LoginRequest
@@ -214,7 +214,7 @@ func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
 }
 
 // setTokenCookies writes both tokens into HttpOnly Set-Cookie headers, plus
-// the client-readable paca_port cookie alongside them (see portCookieName's
+// the client-readable interstorm_port cookie alongside them (see portCookieName's
 // own doc comment for why it travels with these two rather than being set
 // some other way). refreshTTL controls the MaxAge of the refresh cookie
 // and should match the TTL embedded in the refresh JWT (see
@@ -248,7 +248,7 @@ func (h *AuthHandler) setTokenCookies(w http.ResponseWriter, r *http.Request, pa
 		// whole job is to be readable via document.cookie from a
 		// forwarded environment preview, which is very commonly plain
 		// HTTP (a raw dev-server port, no TLS termination in that path)
-		// even when the main Paca app itself sits behind real HTTPS
+		// even when the main Interstorm PRO app itself sits behind real HTTPS
 		// (COOKIE_SECURE=true). A Secure cookie is invisible to
 		// document.cookie — and never attached to any request — on a
 		// non-HTTPS page, full stop, regardless of SameSite or hostname
@@ -337,7 +337,7 @@ func requestPort(r *http.Request) string {
 	return "80"
 }
 
-// requestScheme returns the scheme the Paca app is externally reachable on.
+// requestScheme returns the scheme the Interstorm PRO app is externally reachable on.
 // Deliberately reads h.cookie.Secure rather than trying to detect the
 // current request's own scheme (an earlier version checked X-Forwarded-Proto/
 // r.TLS, mirroring requestPort's own reasoning) — that detection depends on
@@ -349,7 +349,7 @@ func requestPort(r *http.Request) string {
 // no such dependency: it's the operator's own COOKIE_SECURE setting, and it
 // already has to correctly reflect whether the deployment is HTTPS or the
 // access_token/refresh_token cookies above wouldn't work at all — so
-// deriving paca_scheme from the same value costs nothing new and can't be
+// deriving interstorm_scheme from the same value costs nothing new and can't be
 // broken by a proxy hop losing a header.
 func (h *AuthHandler) requestScheme() string {
 	if h.cookie.Secure {

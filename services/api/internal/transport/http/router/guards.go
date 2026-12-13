@@ -3,8 +3,8 @@ package router
 import (
 	"net/http"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // guards builds the authorization middleware that routes are declared with.

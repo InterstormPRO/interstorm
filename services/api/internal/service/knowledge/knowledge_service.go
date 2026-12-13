@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	"github.com/Paca-AI/api/internal/ingest"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	"github.com/InterstormPRO/interstorm/services/api/internal/ingest"
 )
 
 // Service is the concrete knowledgedom.Service.

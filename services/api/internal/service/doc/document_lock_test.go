@@ -7,16 +7,16 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
 )
 
-// seedLocked stores a managed copy of repository "paca", locked.
+// seedLocked stores a managed copy of repository "interstorm", locked.
 func seedLocked(t *testing.T, repo *fakeDocRepo, projectID uuid.UUID) *docdom.Document {
 	t.Helper()
 	d := seedDoc(repo, projectID, hashBlocksA, true)
 	stored, _ := repo.FindDocumentByID(context.Background(), d.ID)
-	stored.Source = &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "abc"}
+	stored.Source = &docdom.DocSource{Repository: "interstorm", Path: "docs/plan.md", Commit: "abc"}
 	stored.SourceLocked = true
 	_ = repo.CreateDocument(context.Background(), stored)
 	return stored
@@ -54,7 +54,7 @@ func TestUpdateDocument_LockedAllowsSameRepositorySource(t *testing.T) {
 	projectID := uuid.New()
 	d := seedLocked(t, repo, projectID)
 
-	src := &docdom.DocSource{Repository: "paca", Path: "docs/plan.md", Commit: "def"}
+	src := &docdom.DocSource{Repository: "interstorm", Path: "docs/plan.md", Commit: "def"}
 	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Content: raw(hashBlocksB), Source: src})
 	if err != nil || !change.Content || !change.Source {
 		t.Fatalf("change %+v err %v", change, err)
@@ -76,7 +76,7 @@ func TestUpdateDocument_LockedRejectsOtherRepository(t *testing.T) {
 		t.Fatalf("err = %v, want ErrDocLocked", err)
 	}
 	stored, _ := repo.FindDocumentByID(ctx, d.ID)
-	if stored.Source.Repository != "paca" || string(stored.Content) != hashBlocksA {
+	if stored.Source.Repository != "interstorm" || string(stored.Content) != hashBlocksA {
 		t.Fatalf("stored = %+v", stored)
 	}
 }
@@ -142,7 +142,7 @@ func TestUpdateDocument_LockNeedsSource(t *testing.T) {
 		t.Fatalf("err = %v, want ErrDocLockNeedsSource", err)
 	}
 	// With a source in the same write it can be locked.
-	src := &docdom.DocSource{Repository: "paca", Path: "x.md"}
+	src := &docdom.DocSource{Repository: "interstorm", Path: "x.md"}
 	got, change, err := svc.UpdateDocument(ctx, projectID, d.ID, docdom.UpdateDocumentInput{Lock: &lock, Source: src})
 	if err != nil || !change.Lock || !change.Source || !got.SourceLocked {
 		t.Fatalf("change %+v err %v got %+v", change, err, got)

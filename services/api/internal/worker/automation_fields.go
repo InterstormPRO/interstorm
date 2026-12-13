@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/pkg/vartemplate"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/pkg/vartemplate"
 )
 
 // materializeFields turns the stored, declarative field config of an

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 func TestList_DefaultsToCLI(t *testing.T) {
@@ -43,7 +43,7 @@ func TestList_SortedAndWellFormed(t *testing.T) {
 				}
 				// Every skill in both flavors declares a frontmatter `name:`
 				// field matching its directory name, except the one legacy
-				// bare-.md exception (the agent flavor of "paca"), which has
+				// bare-.md exception (the agent flavor of "interstorm"), which has
 				// no frontmatter at all.
 				if s.Path == s.Name+".md" {
 					continue
@@ -59,22 +59,22 @@ func TestList_SortedAndWellFormed(t *testing.T) {
 	}
 }
 
-// TestList_CLIOnlySkillHasNoAgentEquivalent guards paca-setup's exclusion
+// TestList_CLIOnlySkillHasNoAgentEquivalent guards interstorm-setup's exclusion
 // from the agent flavor — the in-product agent's MCP server is always
 // auto-configured, so it has nothing to set up.
 func TestList_CLIOnlySkillHasNoAgentEquivalent(t *testing.T) {
 	found := false
 	for _, s := range List(TargetCLI) {
-		if s.Name == "paca-setup" {
+		if s.Name == "interstorm-setup" {
 			found = true
 		}
 	}
 	if !found {
-		t.Fatal("expected paca-setup in the cli flavor")
+		t.Fatal("expected interstorm-setup in the cli flavor")
 	}
 	for _, s := range List(TargetAgent) {
-		if s.Name == "paca-setup" {
-			t.Fatal("paca-setup should not appear in the agent flavor")
+		if s.Name == "interstorm-setup" {
+			t.Fatal("interstorm-setup should not appear in the agent flavor")
 		}
 	}
 }
@@ -84,7 +84,7 @@ func TestList_CLIOnlySkillHasNoAgentEquivalent(t *testing.T) {
 // `compatibility:` frontmatter line becomes `triggers:`, and the
 // "not connected" fallback section is dropped.
 func TestList_DerivedAgentContent(t *testing.T) {
-	const derivedSkillName = "paca-breakdown"
+	const derivedSkillName = "interstorm-breakdown"
 
 	var cliContent, agentContent string
 	for _, s := range List(TargetCLI) {
@@ -111,20 +111,20 @@ func TestList_DerivedAgentContent(t *testing.T) {
 		t.Errorf("expected agent flavor of %q to declare a matching trigger", derivedSkillName)
 	}
 
-	if !strings.Contains(cliContent, "If Paca MCP is not connected") {
+	if !strings.Contains(cliContent, "If Interstorm PRO MCP is not connected") {
 		t.Errorf("expected cli flavor of %q to have the fallback section", derivedSkillName)
 	}
-	if strings.Contains(agentContent, "If Paca MCP is not connected") {
+	if strings.Contains(agentContent, "If Interstorm PRO MCP is not connected") {
 		t.Errorf("expected agent flavor of %q to have the fallback section stripped", derivedSkillName)
 	}
 }
 
 // TestList_HandAuthoredAgentContentDiffersFromCLI guards the two skills
 // whose content genuinely diverges by agent type (not just the mechanical
-// transform every other skill gets) — paca-do's sandboxed clone/push/PR
-// section, and paca's invoke_skill-based routing.
+// transform every other skill gets) — interstorm-do's sandboxed clone/push/PR
+// section, and interstorm's invoke_skill-based routing.
 func TestList_HandAuthoredAgentContentDiffersFromCLI(t *testing.T) {
-	for _, name := range []string{"paca", "paca-do"} {
+	for _, name := range []string{"interstorm", "interstorm-do"} {
 		var cliContent, agentContent string
 		for _, s := range List(TargetCLI) {
 			if s.Name == name {
@@ -145,24 +145,24 @@ func TestList_HandAuthoredAgentContentDiffersFromCLI(t *testing.T) {
 	}
 }
 
-// TestList_PacaAgentFlavorIsLegacyFormat guards the one path exception: the
-// agent flavor of "paca" is the bare-.md legacy format (no frontmatter, so
+// TestList_InterstormAgentFlavorIsLegacyFormat guards the one path exception: the
+// agent flavor of "interstorm" is the bare-.md legacy format (no frontmatter, so
 // the OpenHands SDK treats it as always-active), while the cli flavor is a
 // standard <name>/SKILL.md.
-func TestList_PacaAgentFlavorIsLegacyFormat(t *testing.T) {
+func TestList_InterstormAgentFlavorIsLegacyFormat(t *testing.T) {
 	for _, s := range List(TargetCLI) {
-		if s.Name == "paca" && s.Path != "paca/SKILL.md" {
-			t.Errorf("expected cli paca path %q, got %q", "paca/SKILL.md", s.Path)
+		if s.Name == "interstorm" && s.Path != "interstorm/SKILL.md" {
+			t.Errorf("expected cli interstorm path %q, got %q", "interstorm/SKILL.md", s.Path)
 		}
 	}
 	for _, s := range List(TargetAgent) {
-		if s.Name == "paca" && s.Path != "paca.md" {
-			t.Errorf("expected agent paca path %q, got %q", "paca.md", s.Path)
+		if s.Name == "interstorm" && s.Path != "interstorm.md" {
+			t.Errorf("expected agent interstorm path %q, got %q", "interstorm.md", s.Path)
 		}
 	}
 }
 
-const rolePolicySkillName = "paca-role-policy"
+const rolePolicySkillName = "interstorm-role-policy"
 
 func rolePolicySkill(t *testing.T, target string) Skill {
 	t.Helper()
@@ -176,7 +176,7 @@ func rolePolicySkill(t *testing.T, target string) Skill {
 }
 
 // TestRolePolicySkill_BothFlavorsAndGuard guards that the draft-only role
-// policy skill ships in both flavors, is routed to by the paca router skill,
+// policy skill ships in both flavors, is routed to by the interstorm router skill,
 // and states that it never writes a role.
 func TestRolePolicySkill_BothFlavorsAndGuard(t *testing.T) {
 	for _, target := range []string{TargetCLI, TargetAgent} {
@@ -205,17 +205,17 @@ func TestRolePolicySkill_BothFlavorsAndGuard(t *testing.T) {
 		t.Error("agent flavor should be derived with a matching trigger")
 	}
 	for _, s := range List(TargetCLI) {
-		if s.Name == "paca" && !strings.Contains(s.Content, "/"+rolePolicySkillName) {
-			t.Error("cli paca router skill does not route to paca-role-policy")
+		if s.Name == "interstorm" && !strings.Contains(s.Content, "/"+rolePolicySkillName) {
+			t.Error("cli interstorm router skill does not route to interstorm-role-policy")
 		}
 	}
 	for _, s := range List(TargetAgent) {
-		if s.Name == "paca" && !strings.Contains(s.Content, `load_skill(name: "`+rolePolicySkillName+`")`) {
-			t.Error("agent paca router skill does not route to paca-role-policy")
+		if s.Name == "interstorm" && !strings.Contains(s.Content, `load_skill(name: "`+rolePolicySkillName+`")`) {
+			t.Error("agent interstorm router skill does not route to interstorm-role-policy")
 		}
 	}
 	if !IsBuiltinName(rolePolicySkillName) {
-		t.Error("paca-role-policy should be a reserved builtin name")
+		t.Error("interstorm-role-policy should be a reserved builtin name")
 	}
 }
 
@@ -277,10 +277,10 @@ func TestRolePolicySkill_ExamplesValidate(t *testing.T) {
 // flavors.
 func TestList_EngineeringPractices(t *testing.T) {
 	want := map[string][]string{
-		"paca-do":        {"failing test", "ranked, falsifiable hypotheses", "regression test"},
-		"paca-breakdown": {"tracer bullets", "expand → migrate in batches → contract"},
-		"paca-clarify":   {"recommended answer", "glossary", "standalone brief"},
-		"paca-test":      {"exact reproduction"},
+		"interstorm-do":        {"failing test", "ranked, falsifiable hypotheses", "regression test"},
+		"interstorm-breakdown": {"tracer bullets", "expand → migrate in batches → contract"},
+		"interstorm-clarify":   {"recommended answer", "glossary", "standalone brief"},
+		"interstorm-test":      {"exact reproduction"},
 	}
 	for _, target := range []string{TargetCLI, TargetAgent} {
 		for _, s := range List(target) {
@@ -293,18 +293,18 @@ func TestList_EngineeringPractices(t *testing.T) {
 	}
 }
 
-// TestList_PacaFeatureSkills guards the skills built on Paca's own features:
-// present in both flavors, routed to by the paca skill, reserved as builtin
-// names, and the retired paca-workflow no longer shipped.
-func TestList_PacaFeatureSkills(t *testing.T) {
-	names := []string{"paca-analyst", "paca-automation", "paca-review", "paca-triage", "paca-retro", "paca-feedback", "paca-board", "paca-team", "paca-mail-triage"}
+// TestList_InterstormFeatureSkills guards the skills built on Interstorm PRO's own features:
+// present in both flavors, routed to by the interstorm skill, reserved as builtin
+// names, and the retired interstorm-workflow no longer shipped.
+func TestList_InterstormFeatureSkills(t *testing.T) {
+	names := []string{"interstorm-analyst", "interstorm-automation", "interstorm-review", "interstorm-triage", "interstorm-retro", "interstorm-feedback", "interstorm-board", "interstorm-team", "interstorm-mail-triage"}
 	for _, target := range []string{TargetCLI, TargetAgent} {
 		byName := map[string]Skill{}
 		for _, s := range List(target) {
 			byName[s.Name] = s
 		}
-		if _, ok := byName["paca-workflow"]; ok {
-			t.Errorf("%s: retired skill paca-workflow is still shipped", target)
+		if _, ok := byName["interstorm-workflow"]; ok {
+			t.Errorf("%s: retired skill interstorm-workflow is still shipped", target)
 		}
 		for _, n := range names {
 			s, ok := byName[n]
@@ -319,8 +319,8 @@ func TestList_PacaFeatureSkills(t *testing.T) {
 			if target == TargetAgent {
 				route = `load_skill(name: "` + n + `")`
 			}
-			if !strings.Contains(byName["paca"].Content, route) {
-				t.Errorf("%s: paca router does not route to %s", target, n)
+			if !strings.Contains(byName["interstorm"].Content, route) {
+				t.Errorf("%s: interstorm router does not route to %s", target, n)
 			}
 		}
 	}
@@ -329,19 +329,19 @@ func TestList_PacaFeatureSkills(t *testing.T) {
 			t.Errorf("%s should be a reserved builtin name", n)
 		}
 	}
-	if IsBuiltinName("paca-workflow") {
-		t.Error("paca-workflow should no longer be reserved")
+	if IsBuiltinName("interstorm-workflow") {
+		t.Error("interstorm-workflow should no longer be reserved")
 	}
 }
 
-func pacaRouter(t *testing.T, skills []Skill) string {
+func interstormRouter(t *testing.T, skills []Skill) string {
 	t.Helper()
 	for _, s := range skills {
-		if s.Name == "paca" {
+		if s.Name == "interstorm" {
 			return s.Content
 		}
 	}
-	t.Fatal("paca router skill not found")
+	t.Fatal("interstorm router skill not found")
 	return ""
 }
 
@@ -349,8 +349,8 @@ func pacaRouter(t *testing.T, skills []Skill) string {
 // the router mentions no plugin skill and no marker leaks into the content.
 func TestRouter_NoPluginRoutesLeavesNoTrace(t *testing.T) {
 	for _, target := range []string{TargetCLI, TargetAgent} {
-		c := pacaRouter(t, List(target))
-		if strings.Contains(c, "paca:plugin-routes") {
+		c := interstormRouter(t, List(target))
+		if strings.Contains(c, "interstorm:plugin-routes") {
 			t.Errorf("%s: routes marker leaked into the router", target)
 		}
 	}
@@ -361,34 +361,34 @@ func TestRouter_NoPluginRoutesLeavesNoTrace(t *testing.T) {
 // routing syntax, and are flattened so they cannot break the table.
 func TestRouter_PluginRoutesJoinTheTable(t *testing.T) {
 	routes := []Route{
-		{Skill: "paca-bdd-scenarios", When: "Write Given/When/Then scenarios"},
-		{Skill: "paca-x", When: "Odd | text with `ticks`\nand a newline"},
+		{Skill: "interstorm-bdd-scenarios", When: "Write Given/When/Then scenarios"},
+		{Skill: "interstorm-x", When: "Odd | text with `ticks`\nand a newline"},
 	}
-	cli := pacaRouter(t, ListWithRoutes(TargetCLI, routes))
+	cli := interstormRouter(t, ListWithRoutes(TargetCLI, routes))
 	for _, want := range []string{
-		"| Write Given/When/Then scenarios | `/paca-bdd-scenarios` |\n",
-		"| Odd / text with 'ticks' and a newline | `/paca-x` |\n",
+		"| Write Given/When/Then scenarios | `/interstorm-bdd-scenarios` |\n",
+		"| Odd / text with 'ticks' and a newline | `/interstorm-x` |\n",
 	} {
 		if !strings.Contains(cli, want) {
 			t.Errorf("cli router missing row %q", want)
 		}
 	}
 	// Directly after the last bundled row: no blank line that would end the table.
-	if !strings.Contains(cli, "`/paca-role-policy <what the role should allow>` |\n| Write Given") {
+	if !strings.Contains(cli, "`/interstorm-role-policy <what the role should allow>` |\n| Write Given") {
 		t.Error("plugin rows are not contiguous with the router table")
 	}
-	agent := pacaRouter(t, ListWithRoutes(TargetAgent, routes))
-	if !strings.Contains(agent, "| Write Given/When/Then scenarios | `load_skill(name: \"paca-bdd-scenarios\")` |\n") {
+	agent := interstormRouter(t, ListWithRoutes(TargetAgent, routes))
+	if !strings.Contains(agent, "| Write Given/When/Then scenarios | `load_skill(name: \"interstorm-bdd-scenarios\")` |\n") {
 		t.Error("agent router missing load_skill row")
 	}
-	if strings.Contains(pacaRouter(t, List(TargetCLI)), "paca-bdd-scenarios") {
+	if strings.Contains(interstormRouter(t, List(TargetCLI)), "interstorm-bdd-scenarios") {
 		t.Error("List must not mention plugin skills")
 	}
 }
 
 // TestList_AgentOnlySkillHasNoCLIEquivalent guards self-verify's exclusion
 // from the cli flavor: its instruction is "run your own check with the
-// sandbox's tools", and a Claude Code / Cursor install has no Paca-managed
+// sandbox's tools", and a Claude Code / Cursor install has no Interstorm-managed
 // sandbox for it to point at.
 func TestList_AgentOnlySkillHasNoCLIEquivalent(t *testing.T) {
 	found := false
@@ -412,7 +412,7 @@ func TestList_AgentOnlySkillHasNoCLIEquivalent(t *testing.T) {
 // no-ops and the agent flavor would ship CLI-only instructions.
 func TestList_AgentFlavorHasNoCLIOnlyText(t *testing.T) {
 	for _, s := range List(TargetAgent) {
-		for _, banned := range []string{compatibilityLine, "## If Paca MCP is not connected"} {
+		for _, banned := range []string{compatibilityLine, "## If Interstorm PRO MCP is not connected"} {
 			if strings.Contains(s.Content, banned) {
 				t.Errorf("agent/%s: contains CLI-only text %q", s.Name, banned)
 			}
@@ -420,24 +420,24 @@ func TestList_AgentFlavorHasNoCLIOnlyText(t *testing.T) {
 	}
 }
 
-// TestPacaAnalyst_ToolReferenceNamesRealTools guards the analyst skill's
+// TestInterstormAnalyst_ToolReferenceNamesRealTools guards the analyst skill's
 // tool reference against MCP tool names that do not exist: an agent told to
 // call a missing tool fails mid-conversation.
-func TestPacaAnalyst_ToolReferenceNamesRealTools(t *testing.T) {
+func TestInterstormAnalyst_ToolReferenceNamesRealTools(t *testing.T) {
 	registered := mcpToolNames(t)
 	var content string
 	for _, s := range List(TargetCLI) {
-		if s.Name == "paca-analyst" {
+		if s.Name == "interstorm-analyst" {
 			content = s.Content
 		}
 	}
 	_, ref, ok := strings.Cut(content, "## Tool reference")
 	if !ok {
-		t.Fatal("paca-analyst has no Tool reference section")
+		t.Fatal("interstorm-analyst has no Tool reference section")
 	}
 	for _, m := range toolNameRe.FindAllStringSubmatch(ref, -1) {
 		if !registered[m[1]] {
-			t.Errorf("tool reference names %q, which is not a Paca MCP tool", m[1])
+			t.Errorf("tool reference names %q, which is not an Interstorm PRO MCP tool", m[1])
 		}
 	}
 }
@@ -469,12 +469,12 @@ func mcpToolNames(t *testing.T) map[string]bool {
 var toolNameRe = regexp.MustCompile("`([a-z_]+)`")
 
 // TestMailTriageSkill guards the service-desk skill: shipped in both flavors,
-// routed to by the paca skill, reserved as a builtin name, stating the two
+// routed to by the interstorm skill, reserved as a builtin name, stating the two
 // rules that make an agent safe to point at a customer's inbox — and naming no
 // tool or IAM action that does not exist, since an agent invents nothing beyond
 // what it is told here.
 func TestMailTriageSkill(t *testing.T) {
-	const name = "paca-mail-triage"
+	const name = "interstorm-mail-triage"
 	registered := mcpToolNames(t)
 	reg := iam.NewRegistry()
 
@@ -510,7 +510,7 @@ func TestMailTriageSkill(t *testing.T) {
 		}
 		for _, m := range toolNameRe.FindAllStringSubmatch(ref, -1) {
 			if !registered[m[1]] {
-				t.Errorf("%s: tool reference names %q, which is not a Paca MCP tool", target, m[1])
+				t.Errorf("%s: tool reference names %q, which is not an Interstorm PRO MCP tool", target, m[1])
 			}
 		}
 		for _, m := range backtickRe.FindAllStringSubmatch(content, -1) {
@@ -524,30 +524,30 @@ func TestMailTriageSkill(t *testing.T) {
 		t.Errorf("%s should be a reserved builtin name", name)
 	}
 	for _, s := range List(TargetCLI) {
-		if s.Name == "paca" && !strings.Contains(s.Content, "/"+name) {
-			t.Error("cli paca router does not route to paca-mail-triage")
+		if s.Name == "interstorm" && !strings.Contains(s.Content, "/"+name) {
+			t.Error("cli interstorm router does not route to interstorm-mail-triage")
 		}
 	}
 	for _, s := range List(TargetAgent) {
-		if s.Name == "paca" && !strings.Contains(s.Content, `load_skill(name: "`+name+`")`) {
-			t.Error("agent paca router does not route to paca-mail-triage")
+		if s.Name == "interstorm" && !strings.Contains(s.Content, `load_skill(name: "`+name+`")`) {
+			t.Error("agent interstorm router does not route to interstorm-mail-triage")
 		}
 	}
 }
 
 // A task in Refinement is a draft: the in-product agent's status table must
 // route it to the analyst skill, not to breakdown or implementation.
-func TestPacaAgentRouter_RoutesRefinementToAnalyst(t *testing.T) {
+func TestInterstormAgentRouter_RoutesRefinementToAnalyst(t *testing.T) {
 	for _, s := range List(TargetAgent) {
-		if s.Name != "paca" {
+		if s.Name != "interstorm" {
 			continue
 		}
 		for _, line := range strings.Split(s.Content, "\n") {
-			if strings.HasPrefix(line, "| Refinement") && strings.Contains(line, `"paca-analyst"`) {
+			if strings.HasPrefix(line, "| Refinement") && strings.Contains(line, `"interstorm-analyst"`) {
 				return
 			}
 		}
-		t.Fatal("paca agent router has no Refinement row loading paca-analyst")
+		t.Fatal("interstorm agent router has no Refinement row loading interstorm-analyst")
 	}
-	t.Fatal("no paca skill in the agent flavor")
+	t.Fatal("no interstorm skill in the agent flavor")
 }

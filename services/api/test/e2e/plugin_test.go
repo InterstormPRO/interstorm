@@ -11,11 +11,11 @@ import (
 	"testing"
 	"time"
 
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	pluginsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // ---------------------------------------------------------------------------
@@ -188,8 +188,8 @@ func TestE2EPlugin_Install_RequiresAuth(t *testing.T) {
 	p := newPluginE2EEnv(t)
 
 	payload := map[string]any{
-		"name": "com.paca.test", "version": "1.0.0",
-		"manifest": map[string]any{"id": "com.paca.test", "displayName": "Test", "version": "1.0.0"},
+		"name": "com.interstorm.test", "version": "1.0.0",
+		"manifest": map[string]any{"id": "com.interstorm.test", "displayName": "Test", "version": "1.0.0"},
 		"enabled":  true,
 	}
 	resp := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", "", payload)
@@ -202,7 +202,7 @@ func TestE2EPlugin_Install_Success(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	token := p.issueAdminToken(t)
 
-	id := installPluginViaAPI(t, p, token, "com.paca.e2e-install")
+	id := installPluginViaAPI(t, p, token, "com.interstorm.e2e-install")
 	if id == "" {
 		t.Fatal("expected non-empty plugin id after install")
 	}
@@ -225,11 +225,11 @@ func TestE2EPlugin_Install_DuplicateName_409(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	token := p.issueAdminToken(t)
 
-	installPluginViaAPI(t, p, token, "com.paca.dup-e2e")
+	installPluginViaAPI(t, p, token, "com.interstorm.dup-e2e")
 
 	payload := map[string]any{
-		"name": "com.paca.dup-e2e", "version": "2.0.0",
-		"manifest": map[string]any{"id": "com.paca.dup-e2e", "displayName": "Dup", "version": "2.0.0"},
+		"name": "com.interstorm.dup-e2e", "version": "2.0.0",
+		"manifest": map[string]any{"id": "com.interstorm.dup-e2e", "displayName": "Dup", "version": "2.0.0"},
 		"enabled":  true,
 	}
 	resp := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, payload)
@@ -246,7 +246,7 @@ func TestE2EPlugin_Install_MissingFields_400(t *testing.T) {
 	// Missing 'name' field.
 	payload := map[string]any{
 		"version":  "1.0.0",
-		"manifest": map[string]any{"id": "com.paca.noname", "displayName": "No Name", "version": "1.0.0"},
+		"manifest": map[string]any{"id": "com.interstorm.noname", "displayName": "No Name", "version": "1.0.0"},
 	}
 	resp := p.doPlugin(t, http.MethodPost, "/api/v1/admin/plugins", token, payload)
 	defer func() { _ = resp.Body.Close() }()
@@ -262,7 +262,7 @@ func TestE2EPlugin_Update_Success(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	token := p.issueAdminToken(t)
 
-	id := installPluginViaAPI(t, p, token, "com.paca.update-e2e")
+	id := installPluginViaAPI(t, p, token, "com.interstorm.update-e2e")
 
 	payload := map[string]any{"version": "2.0.0"}
 	resp := p.doPlugin(t, http.MethodPatch, fmt.Sprintf("/api/v1/admin/plugins/%s", id), token, payload)
@@ -295,7 +295,7 @@ func TestE2EPlugin_Update_Disable(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	token := p.issueAdminToken(t)
 
-	id := installPluginViaAPI(t, p, token, "com.paca.disable-e2e")
+	id := installPluginViaAPI(t, p, token, "com.interstorm.disable-e2e")
 
 	disabled := false
 	payload := map[string]any{"enabled": disabled}
@@ -320,7 +320,7 @@ func TestE2EPlugin_Delete_Success(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	token := p.issueAdminToken(t)
 
-	id := installPluginViaAPI(t, p, token, "com.paca.delete-e2e")
+	id := installPluginViaAPI(t, p, token, "com.interstorm.delete-e2e")
 
 	resp := p.doPlugin(t, http.MethodDelete, fmt.Sprintf("/api/v1/admin/plugins/%s", id), token, nil)
 	defer func() { _ = resp.Body.Close() }()
@@ -360,7 +360,7 @@ func TestE2EPlugin_UpdateExtensionSetting_Success(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	adminToken := p.issueAdminToken(t)
 
-	pluginID := installPluginViaAPI(t, p, adminToken, "com.paca.pref-e2e")
+	pluginID := installPluginViaAPI(t, p, adminToken, "com.interstorm.pref-e2e")
 
 	payload := map[string]any{
 		"plugin_id":       pluginID,
@@ -407,7 +407,7 @@ func TestE2EPlugin_FullLifecycle(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	token := p.issueAdminToken(t)
 
-	const pluginName = "com.paca.lifecycle-e2e"
+	const pluginName = "com.interstorm.lifecycle-e2e"
 
 	// 1. Install.
 	id := installPluginViaAPI(t, p, token, pluginName)
@@ -476,9 +476,9 @@ func TestE2EPlugin_ListPlugins_Multiple(t *testing.T) {
 	p := newPluginE2EEnv(t)
 	token := p.issueAdminToken(t)
 
-	installPluginViaAPI(t, p, token, "com.paca.multi-1")
-	installPluginViaAPI(t, p, token, "com.paca.multi-2")
-	installPluginViaAPI(t, p, token, "com.paca.multi-3")
+	installPluginViaAPI(t, p, token, "com.interstorm.multi-1")
+	installPluginViaAPI(t, p, token, "com.interstorm.multi-2")
+	installPluginViaAPI(t, p, token, "com.interstorm.multi-3")
 
 	listResp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins", token, nil)
 	defer func() { _ = listResp.Body.Close() }()

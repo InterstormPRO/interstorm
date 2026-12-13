@@ -14,8 +14,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 // mailWaitNode is a paused walk's node: 30 minutes to answer the request the walk is already

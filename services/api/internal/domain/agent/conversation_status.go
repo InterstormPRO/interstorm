@@ -26,7 +26,7 @@ const (
 // only reuses a conversation when its status is ConversationStatusPaused).
 // ACP-type agents are the exception: SendChatMessage resumes the same
 // conversation_id even from a terminal status, since the local bridge
-// daemon keeps the underlying conversation alive independent of Paca's own
+// daemon keeps the underlying conversation alive independent of Interstorm PRO's own
 // status bookkeeping.
 func (s ConversationStatus) IsTerminal() bool {
 	return s == ConversationStatusFinished || s == ConversationStatusFailed || s == ConversationStatusStopped

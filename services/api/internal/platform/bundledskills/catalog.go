@@ -16,17 +16,17 @@ type skillEntry struct {
 	// as the agent flavor instead of deriveAgentContent's output.
 	AgentVariant bool
 	// AgentPath overrides the default "<name>/SKILL.md" agent-flavor path.
-	// Needed only for the one legacy bare-file exception, paca.md.
+	// Needed only for the one legacy bare-file exception, interstorm.md.
 	AgentPath string
 	// CLIOnly means this skill has no agent-flavor equivalent at all.
 	CLIOnly bool
 	// AgentOnly means this skill has no cli-flavor equivalent at all — the
-	// mirror of CLIOnly, for scaffolding that only makes sense where Paca
+	// mirror of CLIOnly, for scaffolding that only makes sense where Interstorm PRO
 	// owns the execution environment. Today `self-verify` (whose whole
 	// instruction is "run your own check with the sandbox's tools") and
 	// `artifact-builder` (build the deliverable file in that sandbox):
-	// a Claude Code / Cursor install has no Paca-managed sandbox to point
-	// at, and Paca's chat agent only gets them while a conversation is
+	// a Claude Code / Cursor install has no Interstorm-managed sandbox to point
+	// at, and Interstorm PRO's chat agent only gets them while a conversation is
 	// escalated into one (see services/agent-runner's
 	// handler.escalationConfig). Their content/<name>.md files are still
 	// required — they are the single source both flavors would derive from
@@ -54,27 +54,27 @@ func (e skillEntry) agentContent() string {
 
 // skillEntries is the bundled catalog. Order is irrelevant: List sorts.
 var skillEntries = loadEntries([]skillEntry{
-	{Name: "paca", AgentVariant: true, AgentPath: "paca.md"},
-	{Name: "paca-analyst"},
-	{Name: "paca-automation"},
-	{Name: "paca-board"},
-	{Name: "paca-breakdown"},
-	{Name: "paca-clarify"},
-	{Name: "paca-do", AgentVariant: true},
-	{Name: "paca-doc"},
-	{Name: "paca-epic"},
-	{Name: "paca-estimate"},
-	{Name: "paca-feedback"},
-	{Name: "paca-mail-triage"},
-	{Name: "paca-prioritize"},
-	{Name: "paca-retro"},
-	{Name: "paca-review"},
-	{Name: "paca-role-policy"},
-	{Name: "paca-setup", CLIOnly: true},
-	{Name: "paca-sprint"},
-	{Name: "paca-team"},
-	{Name: "paca-test"},
-	{Name: "paca-triage"},
+	{Name: "interstorm", AgentVariant: true, AgentPath: "interstorm.md"},
+	{Name: "interstorm-analyst"},
+	{Name: "interstorm-automation"},
+	{Name: "interstorm-board"},
+	{Name: "interstorm-breakdown"},
+	{Name: "interstorm-clarify"},
+	{Name: "interstorm-do", AgentVariant: true},
+	{Name: "interstorm-doc"},
+	{Name: "interstorm-epic"},
+	{Name: "interstorm-estimate"},
+	{Name: "interstorm-feedback"},
+	{Name: "interstorm-mail-triage"},
+	{Name: "interstorm-prioritize"},
+	{Name: "interstorm-retro"},
+	{Name: "interstorm-review"},
+	{Name: "interstorm-role-policy"},
+	{Name: "interstorm-setup", CLIOnly: true},
+	{Name: "interstorm-sprint"},
+	{Name: "interstorm-team"},
+	{Name: "interstorm-test"},
+	{Name: "interstorm-triage"},
 	// Code Interpreter's bundled self-check instruction — see AgentOnly's
 	// own doc comment. Auto-applied by agent-runner to an escalated
 	// conversation's sandbox, and droppable per chat agent via
@@ -83,12 +83,12 @@ var skillEntries = loadEntries([]skillEntry{
 	// Phase 4.8's artifact workflow: plan the steps, build the file with the
 	// sandbox's Python libraries, read it back to check it, leave it for the
 	// runner to attach. AgentOnly for the same reason as self-verify — there
-	// is no file to build without a sandbox Paca owns.
+	// is no file to build without a sandbox Interstorm PRO owns.
 	{Name: "artifact-builder", AgentOnly: true},
 	// Phase 5's data connectors: the analyst instruction for the sql_*/
 	// onec_* read-only tools, and the 1C entity glossary it refers to.
 	// Both flavors — a Claude Code install reaches the same tools through
-	// the Paca MCP server.
+	// the Interstorm PRO MCP server.
 	{Name: "data-analyst"},
 	{Name: "db-navigator"},
 })

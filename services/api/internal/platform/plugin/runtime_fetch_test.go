@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // stubFetchDNS makes hostnames resolve from a table for the length of the test.
@@ -279,7 +279,7 @@ func TestPrivateHostRedirectGuard_IDNThroughRealTransport(t *testing.T) {
 	}
 }
 
-// TestManifestPrivateHosts pins what paca.fetch tells the dialer per request:
+// TestManifestPrivateHosts pins what interstorm.fetch tells the dialer per request:
 // the hosts the manifest names, in their dialed form, and nothing for "*".
 func TestManifestPrivateHosts(t *testing.T) {
 	cases := []struct {

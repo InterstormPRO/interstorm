@@ -10,9 +10,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 // -- fakeDocSvc by-path methods (configured through byPathSvc) --
@@ -128,7 +128,7 @@ func TestPutByPath_CreatesWith201AndChecksCreate(t *testing.T) {
 	r := newByPathRouter(svc, act, authz)
 
 	body := map[string]any{"path": "Plans/Doc", "content": json.RawMessage(etagBlocks),
-		"source": map[string]string{"repository": "paca", "path": "docs/x.md", "commit": "abc"}, "lock": true}
+		"source": map[string]string{"repository": "interstorm", "path": "docs/x.md", "commit": "abc"}, "lock": true}
 	w := serveAs(r, newReq(t, http.MethodPut, "/projects/"+projectID.String()+"/docs/by-path", body), uuid.New())
 	if w.Code != http.StatusCreated || !strings.Contains(w.Body.String(), `"changed":true`) || w.Header().Get("ETag") == "" {
 		t.Fatalf("got %d %s", w.Code, w.Body.String())
@@ -138,7 +138,7 @@ func TestPutByPath_CreatesWith201AndChecksCreate(t *testing.T) {
 		t.Fatalf("checks %v attrs %v", authz.calls, authz.attrs)
 	}
 	in := svc.lastUpsert
-	if in.Path != "Plans/Doc" || in.Source == nil || in.Source.Repository != "paca" || in.Lock == nil || !*in.Lock {
+	if in.Path != "Plans/Doc" || in.Source == nil || in.Source.Repository != "interstorm" || in.Lock == nil || !*in.Lock {
 		t.Fatalf("input: %+v", in)
 	}
 	if len(act.recorded) != 1 || act.recorded[0].ActivityType != docdom.ActivityTypeDocCreated {

@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // =============================================================================
@@ -44,7 +44,7 @@ type documentRecord struct {
 	CreatedAt   time.Time  `db:"created_at"`
 	UpdatedAt   time.Time  `db:"updated_at"`
 	DeletedAt   *time.Time `db:"deleted_at"`
-	// Source is NULL on documents created in Paca (migration 000089).
+	// Source is NULL on documents created in Interstorm PRO (migration 000089).
 	Source       *json.RawMessage `db:"source"`
 	SourceLocked bool             `db:"source_locked"`
 }
@@ -709,7 +709,7 @@ func updateDocumentLocked(ctx context.Context, tx *sqlx.Tx, id uuid.UUID, decide
 	// This UPDATE fills content_text itself: tell the documents_clear_content_text
 	// trigger (migration 000092) not to clear it. Transaction-local; every
 	// statement in tx that sets content comes through here.
-	if _, err := tx.ExecContext(ctx, `SELECT set_config('paca.content_text_written', 'on', true)`); err != nil {
+	if _, err := tx.ExecContext(ctx, `SELECT set_config('interstorm.content_text_written', 'on', true)`); err != nil {
 		return nil, err
 	}
 	if _, err := tx.ExecContext(ctx, `
@@ -743,7 +743,7 @@ func (r *DocumentRepository) DeleteDocument(ctx context.Context, id uuid.UUID) e
 // hash(content) on up to limit documents whose content_hash is NULL (deleted
 // ones included) and returns how many it filled.
 //
-// The batch runs in one transaction with paca.skip_doc_seq = 'on', which the
+// The batch runs in one transaction with interstorm.skip_doc_seq = 'on', which the
 // documents_bump_seq trigger reads (migration 000088): storing a hash changes
 // nothing a client can see, so the rows keep their seq and stay out of the
 // change feed. The setting is transaction-local, so it never reaches another
@@ -758,7 +758,7 @@ func (r *DocumentRepository) DeleteDocument(ctx context.Context, id uuid.UUID) e
 func (r *DocumentRepository) BackfillContentHashes(ctx context.Context, limit int, hash func(content json.RawMessage) string) (int, error) {
 	filled := 0
 	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		if _, err := tx.ExecContext(ctx, `SELECT set_config('paca.skip_doc_seq', 'on', true)`); err != nil {
+		if _, err := tx.ExecContext(ctx, `SELECT set_config('interstorm.skip_doc_seq', 'on', true)`); err != nil {
 			return err
 		}
 		var rows []struct {
@@ -792,7 +792,7 @@ func (r *DocumentRepository) BackfillContentHashes(ctx context.Context, limit in
 // text(content) as content_text on up to limit documents whose content_text
 // is NULL (deleted ones included) and returns how many it filled. It is
 // BackfillContentHashes for the plain-text column of migration 000091, with
-// the same rules: one transaction with paca.skip_doc_seq = 'on' so the rows
+// the same rules: one transaction with interstorm.skip_doc_seq = 'on' so the rows
 // keep their seq and updated_at and stay out of the change feed (the text is
 // derived from content a client already has), and FOR UPDATE SKIP LOCKED
 // because it takes document rows without the change counter. Empty content
@@ -800,7 +800,7 @@ func (r *DocumentRepository) BackfillContentHashes(ctx context.Context, limit in
 func (r *DocumentRepository) BackfillContentText(ctx context.Context, limit int, text func(content json.RawMessage) string) (int, error) {
 	filled := 0
 	err := WithTx(ctx, r.db, func(tx *sqlx.Tx) error {
-		if _, err := tx.ExecContext(ctx, `SELECT set_config('paca.skip_doc_seq', 'on', true)`); err != nil {
+		if _, err := tx.ExecContext(ctx, `SELECT set_config('interstorm.skip_doc_seq', 'on', true)`); err != nil {
 			return err
 		}
 		var rows []struct {

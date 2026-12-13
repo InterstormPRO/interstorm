@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 )
 
-// The document change feed and batch read (Paca-AI/paca#747, PR 2), against
+// The document change feed and batch read (InterstormPRO/interstorm#747, PR 2), against
 // the real router, authorizer and database.
 
 type feedDoc struct {
@@ -656,7 +656,7 @@ func TestChanges_UnbackfilledRowReportsItsRealHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx.ExecContext(owner.env.ctx, `SELECT set_config('paca.skip_doc_seq', 'on', true)`); err != nil {
+	if _, err := tx.ExecContext(owner.env.ctx, `SELECT set_config('interstorm.skip_doc_seq', 'on', true)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tx.ExecContext(owner.env.ctx, `UPDATE documents SET content_hash = NULL WHERE id = $1`, id); err != nil {

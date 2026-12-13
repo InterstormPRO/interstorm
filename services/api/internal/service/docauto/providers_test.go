@@ -9,10 +9,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	"github.com/Paca-AI/api/internal/platform/llm"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/llm"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // The settings row is the only place an administrator can say which model the

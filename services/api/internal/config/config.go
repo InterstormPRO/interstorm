@@ -83,11 +83,11 @@ type Config struct {
 // the upstream project and (optionally) the fork, caching the result.
 type ReleaseConfig struct {
 	// Version is the version of the running build, e.g. "v0.9.4".
-	// Injected via the PACA_VERSION env var; unset builds report "dev" and
+	// Injected via the INTERSTORM_VERSION env var; unset builds report "dev" and
 	// never show an update banner.
 	Version string
 	// UpstreamRepo is the "owner/name" whose releases represent the original
-	// project's evolution (default: "Paca-AI/paca").
+	// project's evolution (default: "InterstormPRO/interstorm").
 	UpstreamRepo string
 	// ForkRepo is the "owner/name" of the fork whose releases represent the
 	// deployer's own versions. Empty disables the fork check.
@@ -104,7 +104,7 @@ type ReleaseConfig struct {
 type ServerConfig struct {
 	Port         string
 	CookieSecure bool   // set Secure flag on auth cookies; enable when behind an SSL-terminating proxy
-	PublicURL    string // externally reachable base URL (for example, https://paca.example.com)
+	PublicURL    string // externally reachable base URL (for example, https://interstorm.example.com)
 	// WebhookPublicURL is the origin Git providers are told to deliver to.
 	// Empty: PublicURL. Set it when the public edge reaches only the browser
 	// and setup paths, so webhooks need their own host.
@@ -118,7 +118,7 @@ type ServerConfig struct {
 	// compatibility with existing deployments that don't set CORS_ORIGINS)
 	// reflects Access-Control-Allow-Origin: * for every request; any other
 	// value is an exact-match allow-list. Configure via the comma-separated
-	// CORS_ORIGINS environment variable, e.g. "https://paca.example.com".
+	// CORS_ORIGINS environment variable, e.g. "https://interstorm.example.com".
 	CORSAllowedOrigins []string
 	// AuthRateLimit is how many requests per minute one client IP may make
 	// to each credential endpoint under /auth (password login, password set,
@@ -232,7 +232,7 @@ type DriveConfig struct {
 	// OAuthClientID, OAuthClientSecret and OAuthRedirectURL identify the
 	// application registered at the provider. Redirect URL is the web page
 	// the provider sends the browser back to, e.g.
-	// https://paca.example.com/drive/callback.
+	// https://interstorm.example.com/drive/callback.
 	OAuthClientID     string
 	OAuthClientSecret string
 	OAuthRedirectURL  string
@@ -415,14 +415,14 @@ type PluginsConfig struct {
 	S3Prefix string
 
 	// MarketplaceCatalogURL points to a public JSON catalog in a GitHub repository
-	// (for example, the raw URL of paca-plugins/catalog/plugins.json).
+	// (for example, the raw URL of interstorm-plugins/catalog/plugins.json).
 	MarketplaceCatalogURL string
 
 	// MarketplaceTimeout is the HTTP timeout used when fetching marketplace
 	// metadata and artifacts.
 	MarketplaceTimeout time.Duration
 
-	// FetchPrivateHosts lists exact hostnames that paca.fetch may reach on a
+	// FetchPrivateHosts lists exact hostnames that interstorm.fetch may reach on a
 	// private network address, for plugins whose manifest names them
 	// (PLUGIN_FETCH_PRIVATE_HOSTS). Empty by default.
 	FetchPrivateHosts []string

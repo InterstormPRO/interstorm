@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 type fakeNotificationRepo struct {
@@ -1125,7 +1125,7 @@ func TestNotifyDocMentioned_NonMemberIgnored(t *testing.T) {
 	repo := newFakeNotificationRepo()
 	members := newFakeMemberRepo()
 	users := newFakeUserRepo()
-	svc := New(repo, members, nil).WithEventPublishing(users, "https://paca.example")
+	svc := New(repo, members, nil).WithEventPublishing(users, "https://interstorm.example")
 
 	projectID := uuid.New()
 	actorAccountID := uuid.New()
@@ -1143,7 +1143,7 @@ func TestNotifyDocMentioned_MemberNotified(t *testing.T) {
 	repo := newFakeNotificationRepo()
 	members := newFakeMemberRepo()
 	users := newFakeUserRepo()
-	svc := New(repo, members, nil).WithEventPublishing(users, "https://paca.example")
+	svc := New(repo, members, nil).WithEventPublishing(users, "https://interstorm.example")
 
 	projectID := uuid.New()
 	actorAccountID := uuid.New()
@@ -1162,7 +1162,7 @@ func TestNotifyDocMentioned_SelfMentionSuppressed(t *testing.T) {
 	repo := newFakeNotificationRepo()
 	members := newFakeMemberRepo()
 	users := newFakeUserRepo()
-	svc := New(repo, members, nil).WithEventPublishing(users, "https://paca.example")
+	svc := New(repo, members, nil).WithEventPublishing(users, "https://interstorm.example")
 
 	projectID := uuid.New()
 	userID := uuid.New()
@@ -1180,7 +1180,7 @@ func TestNotifyTaskDescriptionMentioned_NonMemberIgnored(t *testing.T) {
 	repo := newFakeNotificationRepo()
 	members := newFakeMemberRepo()
 	users := newFakeUserRepo()
-	svc := New(repo, members, nil).WithEventPublishing(users, "https://paca.example")
+	svc := New(repo, members, nil).WithEventPublishing(users, "https://interstorm.example")
 
 	projectID := uuid.New()
 	actorAccountID := uuid.New()
@@ -1198,7 +1198,7 @@ func TestNotifyTaskDescriptionMentioned_MemberNotified(t *testing.T) {
 	repo := newFakeNotificationRepo()
 	members := newFakeMemberRepo()
 	users := newFakeUserRepo()
-	svc := New(repo, members, nil).WithEventPublishing(users, "https://paca.example")
+	svc := New(repo, members, nil).WithEventPublishing(users, "https://interstorm.example")
 
 	projectID := uuid.New()
 	actorAccountID := uuid.New()
@@ -1290,7 +1290,7 @@ func TestNotifyDocMentioned_ResolvesTitleOnlyForMember(t *testing.T) {
 	members := newFakeMemberRepo()
 	users := newFakeUserRepo()
 	docs := &fakeDocRepo{title: "Q4 roadmap"}
-	svc := New(repo, members, nil).WithEventPublishing(users, "https://paca.example").WithTitleLookup(nil, docs)
+	svc := New(repo, members, nil).WithEventPublishing(users, "https://interstorm.example").WithTitleLookup(nil, docs)
 	mentioned := uuid.New()
 	members.add(&projectdom.ProjectMember{ID: uuid.New(), ProjectID: projectID, UserID: mentioned, Username: "alice"})
 	svc.NotifyDocMentioned(ctx, mentioned, actorAccountID, projectID, uuid.New())
@@ -1300,7 +1300,7 @@ func TestNotifyDocMentioned_ResolvesTitleOnlyForMember(t *testing.T) {
 
 	// Non-member path: membership check short-circuits before any title lookup.
 	docs2 := &fakeDocRepo{title: "Q4 roadmap"}
-	svc2 := New(newFakeNotificationRepo(), newFakeMemberRepo(), nil).WithEventPublishing(newFakeUserRepo(), "https://paca.example").WithTitleLookup(nil, docs2)
+	svc2 := New(newFakeNotificationRepo(), newFakeMemberRepo(), nil).WithEventPublishing(newFakeUserRepo(), "https://interstorm.example").WithTitleLookup(nil, docs2)
 	svc2.NotifyDocMentioned(ctx, uuid.New(), actorAccountID, projectID, uuid.New())
 	if got := docs2.callCount(); got != 0 {
 		t.Errorf("expected no document title lookup for a mention naming a non-member, got %d lookups", got)
@@ -1316,7 +1316,7 @@ func TestNotifyTaskDescriptionMentioned_ResolvesTitleOnlyForMember(t *testing.T)
 	members := newFakeMemberRepo()
 	users := newFakeUserRepo()
 	tasks := &fakeTaskRepo{title: "Ship the landing page"}
-	svc := New(repo, members, nil).WithEventPublishing(users, "https://paca.example").WithTitleLookup(tasks, nil)
+	svc := New(repo, members, nil).WithEventPublishing(users, "https://interstorm.example").WithTitleLookup(tasks, nil)
 	mentioned := uuid.New()
 	members.add(&projectdom.ProjectMember{ID: uuid.New(), ProjectID: projectID, UserID: mentioned, Username: "alice"})
 	svc.NotifyTaskDescriptionMentioned(ctx, mentioned, actorAccountID, projectID, uuid.New())
@@ -1325,7 +1325,7 @@ func TestNotifyTaskDescriptionMentioned_ResolvesTitleOnlyForMember(t *testing.T)
 	}
 
 	tasks2 := &fakeTaskRepo{title: "Ship the landing page"}
-	svc2 := New(newFakeNotificationRepo(), newFakeMemberRepo(), nil).WithEventPublishing(newFakeUserRepo(), "https://paca.example").WithTitleLookup(tasks2, nil)
+	svc2 := New(newFakeNotificationRepo(), newFakeMemberRepo(), nil).WithEventPublishing(newFakeUserRepo(), "https://interstorm.example").WithTitleLookup(tasks2, nil)
 	svc2.NotifyTaskDescriptionMentioned(ctx, uuid.New(), actorAccountID, projectID, uuid.New())
 	if got := tasks2.callCount(); got != 0 {
 		t.Errorf("expected no task title lookup for a mention naming a non-member, got %d lookups", got)
@@ -1343,7 +1343,7 @@ func TestNotifyAssigned_PublishesEntityTitle(t *testing.T) {
 	pub := &fakePublisher{}
 	tasks := &fakeTaskRepo{title: "Ship the landing page"}
 	svc := New(repo, members, pub).
-		WithEventPublishing(users, "https://paca.example").
+		WithEventPublishing(users, "https://interstorm.example").
 		WithTitleLookup(tasks, nil)
 
 	projectID := uuid.New()

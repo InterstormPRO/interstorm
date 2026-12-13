@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 func TestSummarizeChecks(t *testing.T) {
@@ -39,12 +39,12 @@ func TestSummarizeChecks(t *testing.T) {
 		}
 	}
 	// An agent run's own status is not CI.
-	own := summarizeChecks([]gitprovider.Check{ck("Paca / Dev", "failure"), ck("ci/test", "success")})
+	own := summarizeChecks([]gitprovider.Check{ck("Interstorm PRO / Dev", "failure"), ck("ci/test", "success")})
 	if own.State != gitdom.CIPassing || own.Total != 1 || own.Failed != 0 {
-		t.Errorf("Paca's run status must not count: %+v", own)
+		t.Errorf("Interstorm PRO's run status must not count: %+v", own)
 	}
-	if summarizeChecks([]gitprovider.Check{ck("Paca / Dev", "failure")}) != nil {
-		t.Error("only Paca's run status means no CI")
+	if summarizeChecks([]gitprovider.Check{ck("Interstorm PRO / Dev", "failure")}) != nil {
+		t.Error("only Interstorm PRO's run status means no CI")
 	}
 	many := make([]gitprovider.Check, 12)
 	for i := range many {
@@ -87,7 +87,7 @@ func (s *taskStore) UnlinkTaskBranch(_ context.Context, _, _ uuid.UUID, b string
 func newTaskFx(t *testing.T) (*opsFx, *taskStore, *Service, TaskRef) {
 	fx := newOpsFx(t)
 	ts := &taskStore{opsStore: fx.st, taskOK: true, links: &gitdom.TaskGit{}}
-	svc := New(ts, fakeProviders{p: fx.pr}).WithPublicURL("https://paca.example")
+	svc := New(ts, fakeProviders{p: fx.pr}).WithPublicURL("https://interstorm.example")
 	return fx, ts, svc, TaskRef{ProjectID: fx.sc.ProjectID, TaskID: uuid.New(), ActorID: uuid.New()}
 }
 
@@ -210,15 +210,15 @@ func TestTaskGit_Branches(t *testing.T) {
 	}
 	fx.pr.branchMissing = false
 
-	info, err := svc.CreateTaskBranch(ctx, ref, fx.repo.ID, " paca/PACA-1 ", "main")
-	if err != nil || info.Name != "paca/PACA-1" {
+	info, err := svc.CreateTaskBranch(ctx, ref, fx.repo.ID, " interstorm/PACA-1 ", "main")
+	if err != nil || info.Name != "interstorm/PACA-1" {
 		t.Fatalf("create: %+v %v", info, err)
 	}
 	req := fx.pr.last.(gitprovider.CreateBranchRequest)
-	if req.Name != "paca/PACA-1" || req.From != "main" || req.IdempotencyKey == "" {
+	if req.Name != "interstorm/PACA-1" || req.From != "main" || req.IdempotencyKey == "" {
 		t.Fatalf("req = %+v", req)
 	}
-	if fx.st.branches[len(fx.st.branches)-1] != "paca/PACA-1" {
+	if fx.st.branches[len(fx.st.branches)-1] != "interstorm/PACA-1" {
 		t.Fatalf("a created branch is linked: %v", fx.st.branches)
 	}
 

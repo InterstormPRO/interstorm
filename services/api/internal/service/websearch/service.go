@@ -22,11 +22,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	"github.com/Paca-AI/api/internal/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/websearch"
 )
 
 // Engine is the provider-facing half, narrowed to an interface so a test can

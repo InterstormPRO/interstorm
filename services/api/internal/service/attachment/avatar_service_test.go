@@ -10,7 +10,7 @@ import (
 	"image/png"
 	"testing"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 )
 
 func solidImage(w, h int, c color.Color) image.Image {

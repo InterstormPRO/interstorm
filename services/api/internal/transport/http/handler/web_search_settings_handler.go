@@ -3,10 +3,10 @@ package handler
 import (
 	"net/http"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // WebSearchSettingsHandler serves the admin form that decides which search engine

@@ -19,8 +19,8 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // -------------------------------------------------------------------------
@@ -32,7 +32,7 @@ import (
 // stall a plugin call indefinitely.
 const smtpDialTimeout = 15 * time.Second
 
-// smtpSendRequest is the JSON payload a plugin sends to paca.send_email.
+// smtpSendRequest is the JSON payload a plugin sends to interstorm.send_email.
 type smtpSendRequest struct {
 	Host     string `json:"host"`
 	Port     int    `json:"port"`
@@ -74,9 +74,9 @@ func (req smtpSendRequest) validate() error {
 	return nil
 }
 
-// registerEmailFunction adds paca.send_email to the host module builder.
+// registerEmailFunction adds interstorm.send_email to the host module builder.
 // This is the only way a WASM plugin can reach outside the sandbox other
-// than paca.fetch (HTTPS to an allowlisted domain) — genuine SMTP requires a
+// than interstorm.fetch (HTTPS to an allowlisted domain) — genuine SMTP requires a
 // raw TCP/TLS socket, which WASI does not expose to guests, so the host
 // dials it directly, unsandboxed, on the plugin's behalf. The host/port come
 // from the plugin's request JSON, so they are untrusted: the dial goes
@@ -84,7 +84,7 @@ func (req smtpSendRequest) validate() error {
 // and the capability is additionally restricted to plugins that explicitly
 // declare the "email.send" permission in their manifest.
 func (r *Runtime) registerEmailFunction(b wazero.HostModuleBuilder, p plugindom.Plugin) {
-	// paca.send_email(reqPtr, reqLen, resPtrPtr, resLenPtr)
+	// interstorm.send_email(reqPtr, reqLen, resPtrPtr, resLenPtr)
 	// Request JSON: smtpSendRequest.
 	// Response JSON: {"error":""} on success, {"error":"<msg>"} on failure.
 	b.NewFunctionBuilder().
@@ -141,7 +141,7 @@ func hasPermission(perms []string, want string) bool {
 // smtpDialContext opens the TCP connection for send_email. It defaults to
 // netguard.SafeDialContext so a plugin-supplied host can never reach
 // loopback, link-local/cloud-metadata or other private/internal addresses
-// (the same protection paca.fetch gets). Overridable in tests only.
+// (the same protection interstorm.fetch gets). Overridable in tests only.
 var smtpDialContext = netguard.SafeDialContext
 
 // dialAndSendSMTP connects to req.Host:req.Port and sends the message via
@@ -321,7 +321,7 @@ func buildMIMEMessage(req smtpSendRequest) []byte {
 
 	switch {
 	case req.HTMLBody != "" && req.TextBody != "":
-		boundary := "paca-" + randomBoundary()
+		boundary := "interstorm-" + randomBoundary()
 		fmt.Fprintf(&buf, "Content-Type: multipart/alternative; boundary=%q\r\n\r\n", boundary)
 		fmt.Fprintf(&buf, "--%s\r\n", boundary)
 		fmt.Fprintf(&buf, "Content-Type: text/plain; charset=\"utf-8\"\r\nContent-Transfer-Encoding: 8bit\r\n\r\n%s\r\n\r\n", req.TextBody)

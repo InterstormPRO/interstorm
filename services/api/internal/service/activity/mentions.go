@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 )
 
 // memberLister is the optional capability linkMentions needs from the

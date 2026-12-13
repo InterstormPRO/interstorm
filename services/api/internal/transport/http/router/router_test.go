@@ -14,14 +14,14 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	settingsdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/settings"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 type mockAuthSvc struct{}
@@ -288,17 +288,17 @@ func TestNew_CORSAllowList(t *testing.T) {
 		IAM:                newTestIAM(&allowAllPermissionStore{}),
 		Health:             handler.NewHealthHandler(),
 		Log:                slog.New(slog.NewTextHandler(io.Discard, nil)),
-		CORSAllowedOrigins: []string{"https://paca.example.com"},
+		CORSAllowedOrigins: []string{"https://interstorm.example.com"},
 	}
 	r := New(deps)
 
 	t.Run("allowed origin is echoed back", func(t *testing.T) {
 		w := httptest.NewRecorder()
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/healthz", nil)
-		req.Header.Set("Origin", "https://paca.example.com")
+		req.Header.Set("Origin", "https://interstorm.example.com")
 		r.ServeHTTP(w, req)
 
-		if got := w.Header().Get("Access-Control-Allow-Origin"); got != "https://paca.example.com" {
+		if got := w.Header().Get("Access-Control-Allow-Origin"); got != "https://interstorm.example.com" {
 			t.Fatalf("expected allowed origin echoed back, got %q", got)
 		}
 	})

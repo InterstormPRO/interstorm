@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
 )
 
 func TestMFARepository_PG(t *testing.T) {

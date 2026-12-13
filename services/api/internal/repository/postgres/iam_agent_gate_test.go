@@ -10,8 +10,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // The route gate runs over the real IAM store for an agent caller: an agent

@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
 )
 
 // embeddingSettingsColumns is shared by Get and Update's RETURNING clause so

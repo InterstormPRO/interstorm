@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/events"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // userLookup resolves a recipient's name/email for the notification.assigned/
@@ -110,7 +110,7 @@ func (s *Svc) WithTitleLookup(taskRepo taskLookup, docRepo docLookup) *Svc {
 // publishNotificationEvent resolves recipientAccountID's name/email and
 // publishes topic to the plugin event stream with recipient/actor names and
 // a direct link to whatever was mentioned/assigned — the same event fires
-// regardless of whether the recipient has an email on file, since paca has
+// regardless of whether the recipient has an email on file, since interstorm has
 // no visibility into what a subscribing plugin does with it (an email
 // plugin cares about recipient_email; some other plugin might not).
 // recipient_email is simply empty in the payload when unset. Best-effort —

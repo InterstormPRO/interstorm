@@ -1,6 +1,6 @@
 package jev
 
-import "github.com/Paca-AI/api/internal/platform/secret"
+import "github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 
 // ClientForProject builds a Client from a project's stored Jev credentials
 // (see projectdom.Project.JevAPIKeySecret's doc comment). apiKeySecret is

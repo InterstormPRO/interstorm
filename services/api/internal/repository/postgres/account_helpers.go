@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
 )
 
 // The accounts table is the single home of an actor's name, description,

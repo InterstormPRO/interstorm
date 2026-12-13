@@ -3,10 +3,10 @@ package handler
 import (
 	"net/http"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // DocautoProviderHandler serves the admin tab that decides where the document blocks'

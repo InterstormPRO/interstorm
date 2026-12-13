@@ -18,8 +18,8 @@ import (
 
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
 )
 
 // Service implements the catalog use cases.
@@ -264,7 +264,7 @@ func normalizeSkillFiles(raw []skillpkgdom.File) ([]skillpkgdom.File, *skillpkgd
 		return nil, nil, nil, err
 	}
 	if agentdom.IsReservedSkillName(manifest.Name) {
-		return nil, nil, nil, fmt.Errorf("%w: %q is used by Paca's own trigger scaffolding", skillpkgdom.ErrNameReserved, manifest.Name)
+		return nil, nil, nil, fmt.Errorf("%w: %q is used by Interstorm PRO's own trigger scaffolding", skillpkgdom.ErrNameReserved, manifest.Name)
 	}
 	return files, manifest, manifestFile, nil
 }

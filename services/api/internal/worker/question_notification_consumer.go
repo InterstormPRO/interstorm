@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	"github.com/Paca-AI/api/internal/events"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 const (
@@ -22,11 +22,11 @@ const (
 	questionReadCount     = 100
 
 	// The ask_user_question MCP tool (apps/mcp/src/tools/ask-tools.ts) answers
-	// a chat question with this text followed by a ```paca-ask block carrying
+	// a chat question with this text followed by a ```interstorm-ask block carrying
 	// the question — present in the tool call's result whatever the agent
 	// runtime does with the call's own input, so it is what is matched.
 	askResultPrefix = "Question shown to the user"
-	askResultFence  = "```paca-ask"
+	askResultFence  = "```interstorm-ask"
 )
 
 type questionConversationFinder interface {

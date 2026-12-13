@@ -22,8 +22,8 @@ import (
 	"net/url"
 	"strings"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // transport pairs a guarded client with the host set its requests are allowed
@@ -77,7 +77,7 @@ func newTransport(privateHosts []string, proxyURL, userAgent string) (*transport
 const (
 	// defaultUserAgent is what an engine sees. Measured live while building this
 	// feature: DuckDuckGo's HTML surface answers a self-declared bot agent
-	// ("Paca-Agent/1.0 …") with HTTP 202 and an anomaly/challenge form instead of
+	// ("Interstorm-Agent/1.0 …") with HTTP 202 and an anomaly/challenge form instead of
 	// results, and the same request from an ordinary browser agent returns results
 	// — so an honest product name here would make the keyless default provider
 	// refuse every installation. This surface is a web page meant for a browser,

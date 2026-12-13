@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // maxTaskGitEnrich bounds the platform calls one listing may spend filling in
@@ -132,7 +132,7 @@ const maxFailingNames = 5
 // summarizeChecks reduces a ref's checks to one state. A failure or a
 // cancellation makes it failing; otherwise anything unfinished makes it
 // pending; skipped checks count as passed. No checks means no summary. The
-// status Paca itself shows for an agent run is not CI and is left out: a run
+// status Interstorm PRO itself shows for an agent run is not CI and is left out: a run
 // that failed must not make the pull request's tests look broken.
 func summarizeChecks(all []gitprovider.Check) *gitdom.CISummary {
 	checks := make([]gitprovider.Check, 0, len(all))

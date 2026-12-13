@@ -16,8 +16,8 @@ package integration_test
 // probe, so a restricted resource opens up to everyone the roles allow until
 // an admin adds Deny roles.
 //
-// Needs a disposable Postgres: set PACA_TEST_PG_DSN (e.g.
-// postgres://postgres:test@127.0.0.1:5432/paca?sslmode=disable). Each test
+// Needs a disposable Postgres: set INTERSTORM_TEST_PG_DSN (e.g.
+// postgres://postgres:test@127.0.0.1:5432/interstorm?sslmode=disable). Each test
 // creates and drops its own database there. Skipped when unset.
 
 import (
@@ -36,9 +36,9 @@ import (
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/database"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 const iamMigrationFile = "000064_iam_roles.sql"
@@ -47,13 +47,13 @@ const iamMigrationFile = "000064_iam_roles.sql"
 // Database harness
 // ---------------------------------------------------------------------------
 
-// newMigrationTestDB creates a fresh database on PACA_TEST_PG_DSN's server
+// newMigrationTestDB creates a fresh database on INTERSTORM_TEST_PG_DSN's server
 // and returns a handle to it; the database is dropped on cleanup.
 func newMigrationTestDB(t *testing.T) *sql.DB {
 	t.Helper()
-	dsn := os.Getenv("PACA_TEST_PG_DSN")
+	dsn := os.Getenv("INTERSTORM_TEST_PG_DSN")
 	if dsn == "" {
-		t.Skip("PACA_TEST_PG_DSN not set; skipping Postgres migration test")
+		t.Skip("INTERSTORM_TEST_PG_DSN not set; skipping Postgres migration test")
 	}
 	admin, err := sql.Open("pgx", dsn)
 	if err != nil {
@@ -67,7 +67,7 @@ func newMigrationTestDB(t *testing.T) *sql.DB {
 	}
 	u, err := url.Parse(dsn)
 	if err != nil {
-		t.Fatalf("PACA_TEST_PG_DSN must be a URL: %v", err)
+		t.Fatalf("INTERSTORM_TEST_PG_DSN must be a URL: %v", err)
 	}
 	u.Path = "/" + name
 	db, err := sql.Open("pgx", u.String())

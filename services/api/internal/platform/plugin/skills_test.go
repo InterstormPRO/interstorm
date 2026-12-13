@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/bundledskills"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/bundledskills"
 )
 
 type fakePluginLister struct {
@@ -33,16 +33,16 @@ func writeSkillFile(t *testing.T, dir, pluginName, skillName, content string) {
 
 func TestListSkills_ReturnsEnabledPluginSkills(t *testing.T) {
 	dir := t.TempDir()
-	writeSkillFile(t, dir, "com.paca.dashboard", "paca-dashboard-builder", "---\nname: paca-dashboard-builder\n---\nbody")
+	writeSkillFile(t, dir, "com.interstorm.dashboard", "interstorm-dashboard-builder", "---\nname: interstorm-dashboard-builder\n---\nbody")
 
 	svc := &fakePluginLister{plugins: []*plugindom.Plugin{
 		{
-			Name:    "com.paca.dashboard",
+			Name:    "com.interstorm.dashboard",
 			Enabled: true,
 			Manifest: plugindom.PluginManifest{
 				Skills: &plugindom.SkillsManifest{
-					BaseURL: "/plugins-skills/com.paca.dashboard",
-					Names:   []string{"paca-dashboard-builder"},
+					BaseURL: "/plugins-skills/com.interstorm.dashboard",
+					Names:   []string{"interstorm-dashboard-builder"},
 				},
 			},
 		},
@@ -55,10 +55,10 @@ func TestListSkills_ReturnsEnabledPluginSkills(t *testing.T) {
 	if len(skills) != 1 {
 		t.Fatalf("expected 1 skill, got %d: %+v", len(skills), skills)
 	}
-	if skills[0].Name != "paca-dashboard-builder" {
-		t.Errorf("expected paca-dashboard-builder, got %q", skills[0].Name)
+	if skills[0].Name != "interstorm-dashboard-builder" {
+		t.Errorf("expected interstorm-dashboard-builder, got %q", skills[0].Name)
 	}
-	if skills[0].Path != "com.paca.dashboard/paca-dashboard-builder/SKILL.md" {
+	if skills[0].Path != "com.interstorm.dashboard/interstorm-dashboard-builder/SKILL.md" {
 		t.Errorf("unexpected path: %q", skills[0].Path)
 	}
 	if skills[0].Content == "" {
@@ -68,16 +68,16 @@ func TestListSkills_ReturnsEnabledPluginSkills(t *testing.T) {
 
 func TestListSkills_SkipsDisabledPlugins(t *testing.T) {
 	dir := t.TempDir()
-	writeSkillFile(t, dir, "com.paca.dashboard", "paca-dashboard-builder", "content")
+	writeSkillFile(t, dir, "com.interstorm.dashboard", "interstorm-dashboard-builder", "content")
 
 	svc := &fakePluginLister{plugins: []*plugindom.Plugin{
 		{
-			Name:    "com.paca.dashboard",
+			Name:    "com.interstorm.dashboard",
 			Enabled: false,
 			Manifest: plugindom.PluginManifest{
 				Skills: &plugindom.SkillsManifest{
-					BaseURL: "/plugins-skills/com.paca.dashboard",
-					Names:   []string{"paca-dashboard-builder"},
+					BaseURL: "/plugins-skills/com.interstorm.dashboard",
+					Names:   []string{"interstorm-dashboard-builder"},
 				},
 			},
 		},
@@ -95,7 +95,7 @@ func TestListSkills_SkipsDisabledPlugins(t *testing.T) {
 func TestListSkills_SkipsPluginsWithoutSkillsManifest(t *testing.T) {
 	dir := t.TempDir()
 	svc := &fakePluginLister{plugins: []*plugindom.Plugin{
-		{Name: "com.paca.webhook", Enabled: true, Manifest: plugindom.PluginManifest{}},
+		{Name: "com.interstorm.webhook", Enabled: true, Manifest: plugindom.PluginManifest{}},
 	}}
 
 	skills, err := ListSkills(context.Background(), svc, LocalSkillReader(dir))
@@ -109,17 +109,17 @@ func TestListSkills_SkipsPluginsWithoutSkillsManifest(t *testing.T) {
 
 func TestListSkills_SkipsUnreadableSkillFileRatherThanFailing(t *testing.T) {
 	dir := t.TempDir()
-	// paca-a exists on disk, paca-b was declared but never extracted.
-	writeSkillFile(t, dir, "com.paca.example", "paca-a", "content-a")
+	// interstorm-a exists on disk, interstorm-b was declared but never extracted.
+	writeSkillFile(t, dir, "com.interstorm.example", "interstorm-a", "content-a")
 
 	svc := &fakePluginLister{plugins: []*plugindom.Plugin{
 		{
-			Name:    "com.paca.example",
+			Name:    "com.interstorm.example",
 			Enabled: true,
 			Manifest: plugindom.PluginManifest{
 				Skills: &plugindom.SkillsManifest{
-					BaseURL: "/plugins-skills/com.paca.example",
-					Names:   []string{"paca-a", "paca-b"},
+					BaseURL: "/plugins-skills/com.interstorm.example",
+					Names:   []string{"interstorm-a", "interstorm-b"},
 				},
 			},
 		},
@@ -129,8 +129,8 @@ func TestListSkills_SkipsUnreadableSkillFileRatherThanFailing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListSkills: %v", err)
 	}
-	if len(skills) != 1 || skills[0].Name != "paca-a" {
-		t.Fatalf("expected only paca-a to be returned, got %+v", skills)
+	if len(skills) != 1 || skills[0].Name != "interstorm-a" {
+		t.Fatalf("expected only interstorm-a to be returned, got %+v", skills)
 	}
 }
 
@@ -141,17 +141,17 @@ func TestListSkills_SkipsNameCollidingWithBundledSkill(t *testing.T) {
 	// exercises ListSkills' own defense-in-depth for a plugin that was
 	// installed before that check existed.
 	builtinName := bundledskills.List(bundledskills.TargetCLI)[0].Name
-	writeSkillFile(t, dir, "com.paca.example", builtinName, "shadow content")
-	writeSkillFile(t, dir, "com.paca.example", "paca-example", "content")
+	writeSkillFile(t, dir, "com.interstorm.example", builtinName, "shadow content")
+	writeSkillFile(t, dir, "com.interstorm.example", "interstorm-example", "content")
 
 	svc := &fakePluginLister{plugins: []*plugindom.Plugin{
 		{
-			Name:    "com.paca.example",
+			Name:    "com.interstorm.example",
 			Enabled: true,
 			Manifest: plugindom.PluginManifest{
 				Skills: &plugindom.SkillsManifest{
-					BaseURL: "/plugins-skills/com.paca.example",
-					Names:   []string{builtinName, "paca-example"},
+					BaseURL: "/plugins-skills/com.interstorm.example",
+					Names:   []string{builtinName, "interstorm-example"},
 				},
 			},
 		},
@@ -161,7 +161,7 @@ func TestListSkills_SkipsNameCollidingWithBundledSkill(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListSkills: %v", err)
 	}
-	if len(skills) != 1 || skills[0].Name != "paca-example" {
+	if len(skills) != 1 || skills[0].Name != "interstorm-example" {
 		t.Fatalf("expected only the non-colliding skill to be returned, got %+v", skills)
 	}
 }
@@ -186,29 +186,29 @@ func TestListSkills_NoSkillsDirOrService(t *testing.T) {
 
 func TestListSkillsAndRoutes_OnlyRoutesForReturnedSkills(t *testing.T) {
 	dir := t.TempDir()
-	writeSkillFile(t, dir, "com.paca.example", "paca-a", "---\nname: paca-a\n---\nbody")
-	// paca-b is declared and routed but its SKILL.md is missing.
+	writeSkillFile(t, dir, "com.interstorm.example", "interstorm-a", "---\nname: interstorm-a\n---\nbody")
+	// interstorm-b is declared and routed but its SKILL.md is missing.
 	manifest := plugindom.PluginManifest{Skills: &plugindom.SkillsManifest{
-		BaseURL: "/plugins-skills/com.paca.example",
-		Names:   []string{"paca-a", "paca-b"},
+		BaseURL: "/plugins-skills/com.interstorm.example",
+		Names:   []string{"interstorm-a", "interstorm-b"},
 		Routes: []plugindom.SkillRoute{
-			{Skill: "paca-a", When: "Do A"},
-			{Skill: "paca-b", When: "Do B"},
+			{Skill: "interstorm-a", When: "Do A"},
+			{Skill: "interstorm-b", When: "Do B"},
 		},
 	}}
 	svc := &fakePluginLister{plugins: []*plugindom.Plugin{
-		{Name: "com.paca.example", Enabled: true, Manifest: manifest},
-		{Name: "com.paca.off", Enabled: false, Manifest: manifest},
+		{Name: "com.interstorm.example", Enabled: true, Manifest: manifest},
+		{Name: "com.interstorm.off", Enabled: false, Manifest: manifest},
 	}}
 
 	skills, routes, err := ListSkillsAndRoutes(context.Background(), svc, LocalSkillReader(dir))
 	if err != nil {
 		t.Fatalf("ListSkillsAndRoutes: %v", err)
 	}
-	if len(skills) != 1 || skills[0].Name != "paca-a" {
+	if len(skills) != 1 || skills[0].Name != "interstorm-a" {
 		t.Fatalf("unexpected skills: %+v", skills)
 	}
-	if len(routes) != 1 || routes[0].Skill != "paca-a" || routes[0].When != "Do A" {
-		t.Fatalf("expected only paca-a's route, got %+v", routes)
+	if len(routes) != 1 || routes[0].Skill != "interstorm-a" || routes[0].When != "Do A" {
+		t.Fatalf("expected only interstorm-a's route, got %+v", routes)
 	}
 }

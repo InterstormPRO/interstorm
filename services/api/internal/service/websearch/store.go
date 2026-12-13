@@ -117,7 +117,7 @@ type RedisStore struct {
 // NewRedisStore returns a store over the shared client, under its own key
 // namespace so it cannot collide with another feature's counters.
 func NewRedisStore(rdb *redis.Client) *RedisStore {
-	return &RedisStore{rdb: rdb, prefix: "paca:websearch:", now: time.Now}
+	return &RedisStore{rdb: rdb, prefix: "interstorm:websearch:", now: time.Now}
 }
 
 // Allow spends one unit of a per-minute budget.

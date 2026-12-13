@@ -16,9 +16,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // The reading tiers decide whether a scan becomes text at all, so the rules pinned

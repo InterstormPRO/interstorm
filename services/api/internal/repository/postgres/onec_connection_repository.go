@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	onecdom "github.com/Paca-AI/api/internal/domain/onec"
+	onecdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/onec"
 )
 
 // onecConnectionColumns is the list projection: every column a response can

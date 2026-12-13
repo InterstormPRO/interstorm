@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
-	settingssvc "github.com/Paca-AI/api/internal/service/settings"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	settingsdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/settings"
+	settingssvc "github.com/InterstormPRO/interstorm/services/api/internal/service/settings"
 )
 
 // ---------------------------------------------------------------------------

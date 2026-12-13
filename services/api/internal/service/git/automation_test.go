@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 type emitted struct {
@@ -234,12 +234,12 @@ func TestAutomation_EventTriggersReachTheTasksOfTheRequest(t *testing.T) {
 		{"review", gitprovider.Event{Kind: gitprovider.EventReview, Action: "submitted", Actor: human, Text: "lgtm"}, TriggerPRReviewed},
 		{"comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "hi"}, TriggerPRCommented},
 		{"bot comment never triggers", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: bot}, ""},
-		{"automation comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "done\n\n---\n<sub>Posted by a Paca automation</sub>"}, ""},
-		{"agent comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "ok\n\n---\n<sub>Posted by **Dev** via Paca</sub>"}, ""},
-		{"reply quoting a Paca comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "> ok\n> <sub>Posted by **Dev** via Paca</sub>\n\nthanks, but please redo"}, TriggerPRCommented},
+		{"automation comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "done\n\n---\n<sub>Posted by an Interstorm PRO automation</sub>"}, ""},
+		{"agent comment from a user identity", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "ok\n\n---\n<sub>Posted by **Dev** via Interstorm PRO</sub>"}, ""},
+		{"reply quoting an Interstorm PRO comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "created", Actor: human, Text: "> ok\n> <sub>Posted by **Dev** via Interstorm PRO</sub>\n\nthanks, but please redo"}, TriggerPRCommented},
 		{"edited comment", gitprovider.Event{Kind: gitprovider.EventComment, Action: "edited", Actor: human}, ""},
 		{"check", gitprovider.Event{Kind: gitprovider.EventCheck, Actor: bot, Check: &gitprovider.CheckInfo{Name: "ci/test", Conclusion: "failure"}}, TriggerPRCICompleted},
-		{"Paca's own status", gitprovider.Event{Kind: gitprovider.EventCheck, Actor: bot, Check: &gitprovider.CheckInfo{Name: runStatusPrefix + "run", Conclusion: "failure"}}, ""},
+		{"Interstorm PRO's own status", gitprovider.Event{Kind: gitprovider.EventCheck, Actor: bot, Check: &gitprovider.CheckInfo{Name: runStatusPrefix + "run", Conclusion: "failure"}}, ""},
 	}
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

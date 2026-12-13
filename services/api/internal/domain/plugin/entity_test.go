@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/platform/bundledskills"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/bundledskills"
 )
 
 func TestPluginManifestValidate_MinCoreVersion(t *testing.T) {
@@ -25,7 +25,7 @@ func TestPluginManifestValidate_MinCoreVersion(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := PluginManifest{ID: "com.paca.example", MinCoreVersion: tt.version}
+			m := PluginManifest{ID: "com.interstorm.example", MinCoreVersion: tt.version}
 			err := m.Validate()
 			if tt.wantErr && err == nil {
 				t.Fatal("expected validation error, got nil")
@@ -56,7 +56,7 @@ func TestPluginManifestCheckMinCoreVersion(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := PluginManifest{ID: "com.paca.example", MinCoreVersion: tt.minCoreVersion}
+			m := PluginManifest{ID: "com.interstorm.example", MinCoreVersion: tt.minCoreVersion}
 			err := m.CheckMinCoreVersion(tt.hostVersion)
 			if tt.wantErr && err == nil {
 				t.Fatal("expected error, got nil")
@@ -149,7 +149,7 @@ func TestPluginRouteMiddlewares_SurvivesManifestRoundTrip(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			m := PluginManifest{
-				ID: "com.paca.example",
+				ID: "com.interstorm.example",
 				Backend: &BackendManifest{
 					Routes: []PluginRoute{{Method: "GET", Path: "/hello", Middlewares: tt.middlewares}},
 				},
@@ -181,7 +181,7 @@ func TestPluginRouteMiddlewares_SurvivesManifestRoundTrip(t *testing.T) {
 func TestPluginManifestValidate_Skills(t *testing.T) {
 	base := func(skills *SkillsManifest) PluginManifest {
 		return PluginManifest{
-			ID:     "com.paca.example",
+			ID:     "com.interstorm.example",
 			Skills: skills,
 		}
 	}
@@ -198,44 +198,44 @@ func TestPluginManifestValidate_Skills(t *testing.T) {
 		{
 			name: "valid skills block",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-pr-review", "paca-changelog"},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-pr-review", "interstorm-changelog"},
 			},
 		},
 		{
 			name: "missing base url",
 			skills: &SkillsManifest{
-				Names: []string{"paca-pr-review"},
+				Names: []string{"interstorm-pr-review"},
 			},
 			wantErr: true,
 		},
 		{
 			name: "no names",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
+				BaseURL: "/plugins-skills/com.interstorm.example",
 			},
 			wantErr: true,
 		},
 		{
 			name: "duplicate name",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-pr-review", "paca-pr-review"},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-pr-review", "interstorm-pr-review"},
 			},
 			wantErr: true,
 		},
 		{
 			name: "invalid name pattern",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
+				BaseURL: "/plugins-skills/com.interstorm.example",
 				Names:   []string{"PR_Review"},
 			},
 			wantErr: true,
 		},
 		{
-			name: "missing paca- prefix",
+			name: "missing interstorm- prefix",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
+				BaseURL: "/plugins-skills/com.interstorm.example",
 				Names:   []string{"pr-review"},
 			},
 			wantErr: true,
@@ -243,46 +243,46 @@ func TestPluginManifestValidate_Skills(t *testing.T) {
 		{
 			name: "valid route",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-pr-review"},
-				Routes:  []SkillRoute{{Skill: "paca-pr-review", When: "Review a pull request"}},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-pr-review"},
+				Routes:  []SkillRoute{{Skill: "interstorm-pr-review", When: "Review a pull request"}},
 			},
 		},
 		{
 			name: "route for a skill not in names",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-pr-review"},
-				Routes:  []SkillRoute{{Skill: "paca-other", When: "x"}},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-pr-review"},
+				Routes:  []SkillRoute{{Skill: "interstorm-other", When: "x"}},
 			},
 			wantErr: true,
 		},
 		{
 			name: "route with empty when",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-pr-review"},
-				Routes:  []SkillRoute{{Skill: "paca-pr-review", When: "  "}},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-pr-review"},
+				Routes:  []SkillRoute{{Skill: "interstorm-pr-review", When: "  "}},
 			},
 			wantErr: true,
 		},
 		{
 			name: "route with multi-line when",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-pr-review"},
-				Routes:  []SkillRoute{{Skill: "paca-pr-review", When: "a\nb"}},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-pr-review"},
+				Routes:  []SkillRoute{{Skill: "interstorm-pr-review", When: "a\nb"}},
 			},
 			wantErr: true,
 		},
 		{
 			name: "duplicate route",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-pr-review"},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-pr-review"},
 				Routes: []SkillRoute{
-					{Skill: "paca-pr-review", When: "a"},
-					{Skill: "paca-pr-review", When: "b"},
+					{Skill: "interstorm-pr-review", When: "a"},
+					{Skill: "interstorm-pr-review", When: "b"},
 				},
 			},
 			wantErr: true,
@@ -290,18 +290,18 @@ func TestPluginManifestValidate_Skills(t *testing.T) {
 		{
 			name: "reserved trigger name",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
-				Names:   []string{"paca-trigger-chat"},
+				BaseURL: "/plugins-skills/com.interstorm.example",
+				Names:   []string{"interstorm-trigger-chat"},
 			},
 			wantErr: true,
 		},
 		{
-			// A plugin declaring one of Paca's own bundled skill names (e.g.
-			// "paca-setup") would otherwise silently shadow it — see
+			// A plugin declaring one of Interstorm PRO's own bundled skill names (e.g.
+			// "interstorm-setup") would otherwise silently shadow it — see
 			// bundledskills.IsBuiltinName.
 			name: "collides with a bundled skill name",
 			skills: &SkillsManifest{
-				BaseURL: "/plugins-skills/com.paca.example",
+				BaseURL: "/plugins-skills/com.interstorm.example",
 				Names:   []string{bundledskills.List(bundledskills.TargetCLI)[0].Name},
 			},
 			wantErr: true,
@@ -322,7 +322,7 @@ func TestPluginManifestValidate_Skills(t *testing.T) {
 }
 
 func TestValidatePluginName(t *testing.T) {
-	for _, ok := range []string{"com.paca.checklist", "com.paca.time-logging", "test.plugin", "alpha", "a_b.c-d"} {
+	for _, ok := range []string{"com.interstorm.checklist", "com.interstorm.time-logging", "test.plugin", "alpha", "a_b.c-d"} {
 		if err := ValidatePluginName(ok); err != nil {
 			t.Errorf("ValidatePluginName(%q) = %v, want nil", ok, err)
 		}
@@ -337,7 +337,7 @@ func TestValidatePluginName(t *testing.T) {
 
 func TestValidate_RouteMiddlewares(t *testing.T) {
 	withMW := func(mw PluginRouteMiddleware) PluginManifest {
-		return PluginManifest{ID: "com.paca.time-logging", Backend: &BackendManifest{Routes: []PluginRoute{
+		return PluginManifest{ID: "com.interstorm.time-logging", Backend: &BackendManifest{Routes: []PluginRoute{
 			{Method: "GET", Path: "/x", Middlewares: []PluginRouteMiddleware{{Name: "authn"}, mw}},
 		}}}
 	}
@@ -374,7 +374,7 @@ func TestValidate_RouteMiddlewares(t *testing.T) {
 }
 
 func TestManifestCustomPermissionsAreActions(t *testing.T) {
-	base := PluginManifest{ID: "com.paca.time-logging"}
+	base := PluginManifest{ID: "com.interstorm.time-logging"}
 	cases := []struct {
 		name string
 		keys []string
@@ -420,7 +420,7 @@ func TestManifestJSONUsesRequirePermissions(t *testing.T) {
 }
 
 func TestValidate_RejectsMalformedRequiredPermission(t *testing.T) {
-	m := PluginManifest{ID: "com.paca.smtp", Frontend: &FrontendManifest{
+	m := PluginManifest{ID: "com.interstorm.smtp", Frontend: &FrontendManifest{
 		NavItems: []NavItem{{Scope: "admin", Slug: "smtp", RequiredPermission: "settings.write"}},
 	}}
 	if err := m.Validate(); err == nil {

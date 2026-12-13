@@ -12,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // fixtureTransport points a transport at a local httptest server.

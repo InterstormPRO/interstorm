@@ -9,14 +9,14 @@ import (
 
 	"github.com/google/uuid"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/events"
-	mentionpkg "github.com/Paca-AI/api/internal/pkg/mention"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	mentionpkg "github.com/InterstormPRO/interstorm/services/api/internal/pkg/mention"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
 
 // documentLookup is the minimal interface ActivitySvc needs to verify that a

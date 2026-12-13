@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
-	"github.com/Paca-AI/api/internal/platform/docworker"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/docworker"
 )
 
 // maxScanBytes caps what the parse block reads from a task attachment; the OCR

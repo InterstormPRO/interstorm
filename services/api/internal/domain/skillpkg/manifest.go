@@ -7,8 +7,8 @@ import (
 )
 
 // NamePattern is what a skill name may look like: lowercase letters, digits
-// and single hyphens, the same shape the bundled skills use (`paca`,
-// `paca-do`) and the same shape Goose's own loader accepts as a directory
+// and single hyphens, the same shape the bundled skills use (`interstorm`,
+// `interstorm-do`) and the same shape Goose's own loader accepts as a directory
 // name. It is also a skill's directory name inside the sandbox, so anything
 // else would need escaping.
 var NamePattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
@@ -42,7 +42,7 @@ type Manifest struct {
 //
 // Only flat `key: value` pairs are read — `allowed-tools:`, nested maps and
 // multi-line values are left to whatever consumes the body, since nothing on
-// the Paca side interprets them. A missing `version:` falls back to
+// the Interstorm PRO side interprets them. A missing `version:` falls back to
 // 1.0.0; a missing `name:` is an error, because that is the one field the
 // sandbox's directory layout and the attach UI are keyed on.
 func ParseManifest(content []byte) (*Manifest, error) {

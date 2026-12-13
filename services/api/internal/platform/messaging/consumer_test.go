@@ -67,7 +67,7 @@ func TestConsumer_SelfHealsAfterConsumerGroupDisappears(t *testing.T) {
 	client, cleanup := newTestRedisClient(t)
 	defer cleanup()
 
-	const stream = "paca.test_stream"
+	const stream = "interstorm.test_stream"
 	handled := make(chan struct{}, 1)
 	consumer := NewConsumer(client, stream, func(_ context.Context, _ string, _ []byte) error {
 		handled <- struct{}{}

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"testing"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // ddgResults is one page of the html.duckduckgo.com surface, shortened to what

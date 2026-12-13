@@ -3,7 +3,7 @@
 -- 000023): only its SHA-256 hash is persisted, the plaintext is shown once
 -- at generation time, and generating a new one overwrites the old hash so
 -- the previous key immediately stops authenticating. Used by an ACP agent's
--- MCP connect command (PACA_API_KEY) so its tool calls are attributed to
+-- MCP connect command (INTERSTORM_API_KEY) so its tool calls are attributed to
 -- the agent itself, resolved directly from the key via
 -- FindAgentByMCPAPIKeyHash — unlike the old shared AGENT_API_KEY, this key
 -- is bound to exactly one agent and carries no impersonation risk for any

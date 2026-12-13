@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
 )
 
 // --- sqlx model -------------------------------------------------------------

@@ -3,7 +3,7 @@ package middleware
 import (
 	"testing"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
 )
 
 func TestEnforceTokenScope_FullScope_AllowsAnyPath(t *testing.T) {

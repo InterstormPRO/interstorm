@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 const mailOAuthApplicationColumns = `provider, client_id, client_secret, redirect_url, authorize_url,

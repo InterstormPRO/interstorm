@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
+	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
 )
 
 // -------------------------------------------------------------------------

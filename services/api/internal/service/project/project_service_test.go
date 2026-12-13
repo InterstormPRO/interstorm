@@ -10,11 +10,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/bootstrap/defaultroles"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // ---------------------------------------------------------------------------
@@ -415,12 +415,12 @@ func TestCreate_AutoGeneratesPrefix_SingleWord(t *testing.T) {
 	ctx := context.Background()
 	svc := New(newFakeProjectRepo(), nil, nil)
 
-	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "paca"})
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "interstorm"})
 	if err != nil {
 		t.Fatalf("Create error: %v", err)
 	}
-	if p.TaskIDPrefix != "PACA" {
-		t.Errorf("expected prefix PACA, got %q", p.TaskIDPrefix)
+	if p.TaskIDPrefix != "INTE" {
+		t.Errorf("expected prefix INTE, got %q", p.TaskIDPrefix)
 	}
 }
 

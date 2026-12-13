@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // checkSensitiveReadShape is the admission gate for a SELECT that reaches a

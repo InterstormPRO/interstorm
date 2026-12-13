@@ -9,12 +9,12 @@ import (
 
 	"github.com/google/uuid"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	"github.com/Paca-AI/api/internal/platform/totp"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/totp"
 )
 
 type memStore struct {
@@ -107,7 +107,7 @@ func newSvc(t *testing.T) (*Service, *memStore, *time.Time) {
 		t.Fatal(err)
 	}
 	st := newMemStore()
-	svc := New(st, enc, "Paca")
+	svc := New(st, enc, "Interstorm PRO")
 	clock := time.Unix(1700000000, 0)
 	svc.now = func() time.Time { return clock }
 	st.clock = svc.now

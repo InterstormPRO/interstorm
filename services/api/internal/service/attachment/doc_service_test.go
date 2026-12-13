@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // fakeDocRepoForChecker is a minimal docdom.DocumentRepository backing

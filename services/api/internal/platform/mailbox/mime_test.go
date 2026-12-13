@@ -14,15 +14,15 @@ import (
 func TestBuildMessageRoundTrip(t *testing.T) {
 	date := time.Date(2026, 3, 4, 5, 6, 7, 0, time.UTC)
 	raw, err := BuildMessage(OutboundMessage{
-		From:       "support@paca.example",
-		FromName:   "Paca Support",
+		From:       "support@interstorm.example",
+		FromName:   "Interstorm PRO Support",
 		To:         []Address{{Name: "Иван Петров", Addr: "ivan@customer.example"}},
 		Cc:         []Address{{Addr: "qa@customer.example"}},
 		Subject:    "Отчёт по заявкам",
 		Text:       "Здравствуйте,\nвот отчёт.",
 		InReplyTo:  "<parent@customer.example>",
 		References: []string{"<first@customer.example>", "<parent@customer.example>"},
-		MessageID:  "<sent@paca.example>",
+		MessageID:  "<sent@interstorm.example>",
 		Date:       date,
 	})
 	if err != nil {
@@ -36,13 +36,13 @@ func TestBuildMessageRoundTrip(t *testing.T) {
 	if got, want := parsed.Subject, "Отчёт по заявкам"; got != want {
 		t.Errorf("subject = %q, want %q", got, want)
 	}
-	if got, want := parsed.MessageID, "sent@paca.example"; got != want {
+	if got, want := parsed.MessageID, "sent@interstorm.example"; got != want {
 		t.Errorf("message id = %q, want %q", got, want)
 	}
-	if got, want := parsed.FromAddress, "support@paca.example"; got != want {
+	if got, want := parsed.FromAddress, "support@interstorm.example"; got != want {
 		t.Errorf("from = %q, want %q", got, want)
 	}
-	if got, want := parsed.FromName, "Paca Support"; got != want {
+	if got, want := parsed.FromName, "Interstorm PRO Support"; got != want {
 		t.Errorf("from name = %q, want %q", got, want)
 	}
 	if len(parsed.To) != 1 || parsed.To[0].Addr != "ivan@customer.example" {
@@ -85,11 +85,11 @@ func TestBuildMessageRoundTrip(t *testing.T) {
 // this build sends has.
 func TestBuildMessageHeaderOrder(t *testing.T) {
 	raw, err := BuildMessage(OutboundMessage{
-		From:      "support@paca.example",
+		From:      "support@interstorm.example",
 		To:        []Address{{Addr: "ivan@customer.example"}},
 		Subject:   "Заявка",
 		Text:      "тело",
-		MessageID: "<sent@paca.example>",
+		MessageID: "<sent@interstorm.example>",
 	})
 	if err != nil {
 		t.Fatalf("BuildMessage: %v", err)
@@ -119,7 +119,7 @@ func TestBuildMessageHeaderOrder(t *testing.T) {
 // that renders HTML shows it, and one that does not still gets readable text.
 func TestBuildMessageAlternative(t *testing.T) {
 	raw, err := BuildMessage(OutboundMessage{
-		From:    "support@paca.example",
+		From:    "support@interstorm.example",
 		To:      []Address{{Addr: "ivan@customer.example"}},
 		Subject: "Заявка",
 		Text:    "plain text",
@@ -149,7 +149,7 @@ func TestBuildMessageAlternative(t *testing.T) {
 func TestBuildMessageWithAttachment(t *testing.T) {
 	file := []byte("PDF-1.4 binary\x00\x01\x02payload")
 	raw, err := BuildMessage(OutboundMessage{
-		From:    "support@paca.example",
+		From:    "support@interstorm.example",
 		To:      []Address{{Addr: "ivan@customer.example"}},
 		Subject: "Отчёт",
 		Text:    "вложение",
@@ -201,7 +201,7 @@ func TestBuildMessageWithAttachment(t *testing.T) {
 // rather than disappearing from the mailbox.
 func TestParseMessageKeepsHeadersWhenTooLarge(t *testing.T) {
 	raw, err := BuildMessage(OutboundMessage{
-		From:    "support@paca.example",
+		From:    "support@interstorm.example",
 		To:      []Address{{Addr: "ivan@customer.example"}},
 		Subject: "Большое письмо",
 		Text:    strings.Repeat("a", 4096),
@@ -226,7 +226,7 @@ func TestParseMessageKeepsHeadersWhenTooLarge(t *testing.T) {
 // file" is the fact a support team acts on.
 func TestParseMessageKeepsOversizedAttachmentName(t *testing.T) {
 	raw, err := BuildMessage(OutboundMessage{
-		From:    "support@paca.example",
+		From:    "support@interstorm.example",
 		To:      []Address{{Addr: "ivan@customer.example"}},
 		Subject: "Большой файл",
 		Text:    "вложение",
@@ -262,7 +262,7 @@ func TestParseMessageKeepsOversizedAttachmentName(t *testing.T) {
 // else, with no blank line and no body after it.
 func TestParseHeaderBlock(t *testing.T) {
 	raw := []byte("Subject: Заявка\r\nFrom: ivan@customer.example\r\n" +
-		"To: support@paca.example\r\nDate: Wed, 04 Mar 2026 05:06:07 +0000\r\n" +
+		"To: support@interstorm.example\r\nDate: Wed, 04 Mar 2026 05:06:07 +0000\r\n" +
 		"Message-Id: <abc@customer.example>\r\nAuto-Submitted: auto-replied\r\n" +
 		"Content-Type: multipart/mixed; boundary=\"x\"\r\n")
 	summary, err := ParseHeaderBlock(raw)
@@ -361,9 +361,9 @@ func TestIsAutoSender(t *testing.T) {
 		"Subject: t\r\nFrom: someone@else.example\r\nAuto-Submitted: auto-generated\r\n",
 		"Subject: t\r\nFrom: someone@else.example\r\nPrecedence: bulk\r\n",
 		"Subject: t\r\nFrom: someone@else.example\r\nPrecedence: LIST\r\n",
-		"Subject: t\r\nFrom: someone@else.example\r\nList-Id: releases.paca.example\r\n",
-		"Subject: t\r\nFrom: no-reply@paca.example\r\n",
-		"Subject: t\r\nFrom: Mailer-Daemon@paca.example\r\n",
+		"Subject: t\r\nFrom: someone@else.example\r\nList-Id: releases.interstorm.example\r\n",
+		"Subject: t\r\nFrom: no-reply@interstorm.example\r\n",
+		"Subject: t\r\nFrom: Mailer-Daemon@interstorm.example\r\n",
 		"Subject: t\r\nFrom: postmaster@customer.example\r\n",
 	}
 	for _, raw := range automatic {
@@ -381,7 +381,7 @@ func TestIsAutoSender(t *testing.T) {
 		"Subject: t\r\nFrom: ivan@customer.example\r\nAuto-Submitted: no\r\n",
 		"Subject: t\r\nFrom: ivan@customer.example\r\nPrecedence: normal\r\n",
 		"Subject: t\r\nFrom: reactor@customer.example\r\n",
-		"Subject: t\r\nFrom: postmaster.paca@example\r\n",
+		"Subject: t\r\nFrom: postmaster.interstorm@example\r\n",
 	}
 	for _, raw := range notAutomatic {
 		summary, err := ParseHeaderBlock([]byte(raw))
@@ -404,9 +404,9 @@ func TestBuildMessageRejectsUnsendable(t *testing.T) {
 	}{
 		{"no sender", OutboundMessage{To: []Address{{Addr: "a@b.c"}}, Text: "t"}},
 		{"sender without a domain", OutboundMessage{From: "support", To: []Address{{Addr: "a@b.c"}}, Text: "t"}},
-		{"no recipient", OutboundMessage{From: "support@paca.example", Text: "t"}},
-		{"recipient without a domain", OutboundMessage{From: "support@paca.example", To: []Address{{Addr: "ivan"}}, Text: "t"}},
-		{"empty letter", OutboundMessage{From: "support@paca.example", To: []Address{{Addr: "a@b.c"}}}},
+		{"no recipient", OutboundMessage{From: "support@interstorm.example", Text: "t"}},
+		{"recipient without a domain", OutboundMessage{From: "support@interstorm.example", To: []Address{{Addr: "ivan"}}, Text: "t"}},
+		{"empty letter", OutboundMessage{From: "support@interstorm.example", To: []Address{{Addr: "a@b.c"}}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

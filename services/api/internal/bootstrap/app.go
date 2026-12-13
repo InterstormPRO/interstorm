@@ -12,75 +12,75 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
-	"github.com/Paca-AI/api/internal/config"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/ingest"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	"github.com/Paca-AI/api/internal/platform/database"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
-	"github.com/Paca-AI/api/internal/platform/docworker"
-	platformdrive "github.com/Paca-AI/api/internal/platform/drive"
-	"github.com/Paca-AI/api/internal/platform/kbdb"
-	livekitadapter "github.com/Paca-AI/api/internal/platform/livekit"
-	"github.com/Paca-AI/api/internal/platform/llm"
-	"github.com/Paca-AI/api/internal/platform/logger"
-	"github.com/Paca-AI/api/internal/platform/messaging"
-	"github.com/Paca-AI/api/internal/platform/netguard"
-	"github.com/Paca-AI/api/internal/platform/officeconvert"
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	redisRepo "github.com/Paca-AI/api/internal/repository/redis"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
-	agentsvc "github.com/Paca-AI/api/internal/service/agent"
-	annotationsvc "github.com/Paca-AI/api/internal/service/annotation"
-	apikeysvc "github.com/Paca-AI/api/internal/service/apikey"
-	attachmentsvc "github.com/Paca-AI/api/internal/service/attachment"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	automationsvc "github.com/Paca-AI/api/internal/service/automation"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
-	docautosvc "github.com/Paca-AI/api/internal/service/docauto"
-	drivesvc "github.com/Paca-AI/api/internal/service/drive"
-	embeddingsvc "github.com/Paca-AI/api/internal/service/embedding"
-	environmentsvc "github.com/Paca-AI/api/internal/service/environment"
-	exportsvc "github.com/Paca-AI/api/internal/service/export"
-	gitsvc "github.com/Paca-AI/api/internal/service/git"
-	"github.com/Paca-AI/api/internal/service/httpsecret"
-	imagegensvc "github.com/Paca-AI/api/internal/service/imagegen"
-	knowledgesvc "github.com/Paca-AI/api/internal/service/knowledge"
-	llmcatalogsvc "github.com/Paca-AI/api/internal/service/llmcatalog"
-	mailsvc "github.com/Paca-AI/api/internal/service/mail"
-	meetingsvc "github.com/Paca-AI/api/internal/service/meeting"
-	mfasvc "github.com/Paca-AI/api/internal/service/mfa"
-	notificationsvc "github.com/Paca-AI/api/internal/service/notification"
-	onecsvc "github.com/Paca-AI/api/internal/service/onec"
-	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
-	previewsvc "github.com/Paca-AI/api/internal/service/preview"
-	projectsvc "github.com/Paca-AI/api/internal/service/project"
-	"github.com/Paca-AI/api/internal/service/rag"
-	rolesvc "github.com/Paca-AI/api/internal/service/role"
-	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
-	settingssvc "github.com/Paca-AI/api/internal/service/settings"
-	skillpkgsvc "github.com/Paca-AI/api/internal/service/skillpkg"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
-	sqlconnsvc "github.com/Paca-AI/api/internal/service/sqlconn"
-	ssosvc "github.com/Paca-AI/api/internal/service/sso"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
-	websearchsvc "github.com/Paca-AI/api/internal/service/websearch"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/router"
-	"github.com/Paca-AI/api/internal/transport/triggergate"
-	"github.com/Paca-AI/api/internal/webfetch"
-	"github.com/Paca-AI/api/internal/websearch"
-	"github.com/Paca-AI/api/internal/worker"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/bootstrap/defaultroles"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/ingest"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/docworker"
+	platformdrive "github.com/InterstormPRO/interstorm/services/api/internal/platform/drive"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb"
+	livekitadapter "github.com/InterstormPRO/interstorm/services/api/internal/platform/livekit"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/llm"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/logger"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/officeconvert"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	redisRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/redis"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
+	agentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/agent"
+	annotationsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/annotation"
+	apikeysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/apikey"
+	attachmentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/attachment"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	automationsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/automation"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
+	docautosvc "github.com/InterstormPRO/interstorm/services/api/internal/service/docauto"
+	drivesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/drive"
+	embeddingsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/embedding"
+	environmentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/environment"
+	exportsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/export"
+	gitsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/service/httpsecret"
+	imagegensvc "github.com/InterstormPRO/interstorm/services/api/internal/service/imagegen"
+	knowledgesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/knowledge"
+	llmcatalogsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/llmcatalog"
+	mailsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/mail"
+	meetingsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/meeting"
+	mfasvc "github.com/InterstormPRO/interstorm/services/api/internal/service/mfa"
+	notificationsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/notification"
+	onecsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/onec"
+	pluginsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/plugin"
+	previewsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/preview"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/service/rag"
+	rolesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/role"
+	serviceaccountsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/serviceaccount"
+	settingssvc "github.com/InterstormPRO/interstorm/services/api/internal/service/settings"
+	skillpkgsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/skillpkg"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
+	sqlconnsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sqlconn"
+	ssosvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sso"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
+	websearchsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/triggergate"
+	"github.com/InterstormPRO/interstorm/services/api/internal/webfetch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/worker"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 // agentBotUserID is the fixed UUID of the built-in agent bot user seeded on
@@ -144,7 +144,7 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, fmt.Errorf("bootstrap: %w", err)
 	}
 
-	cacheStore := cache.NewStore(redisClient, "paca:")
+	cacheStore := cache.NewStore(redisClient, "interstorm:")
 
 	publisher := messaging.NewPublisher(redisClient, log)
 
@@ -371,14 +371,14 @@ func New(cfg *config.Config) (*App, error) {
 	// IP allow-lists and TOTP second factor, checked after the password. With
 	// no enrollments, CIDRs or policy configured (the default) it is a no-op.
 	// TOTP enrollment needs the encryptor; without it only the allow-lists work.
-	mfaService := mfasvc.New(pgRepo.NewMFARepository(db), encryptor, "Paca")
+	mfaService := mfasvc.New(pgRepo.NewMFARepository(db), encryptor, "Interstorm PRO")
 	// Passkeys need a relying-party identity, taken from PUBLIC_URL; without
 	// one they stay off and accounts keep using TOTP.
 	// The store is installed either way, so accounts that already registered a
 	// passkey keep owing a second factor if the relying party goes missing.
 	passkeyRepo := pgRepo.NewPasskeyRepository(db)
 	mfaService.WithPasskeyStore(passkeyRepo)
-	if rp, ok := mfasvc.RelyingPartyFromURL(cfg.Server.PublicURL, cfg.Server.PasskeyRPID, "Paca"); ok {
+	if rp, ok := mfasvc.RelyingPartyFromURL(cfg.Server.PublicURL, cfg.Server.PasskeyRPID, "Interstorm PRO"); ok {
 		if _, err := mfaService.WithPasskeys(passkeyRepo, redisRepo.NewCeremonyStore(redisClient), rp); err != nil {
 			log.Warn("passkeys disabled: invalid relying-party config; accounts with a passkey cannot sign in until it is fixed", "error", err)
 		}
@@ -750,7 +750,7 @@ func New(cfg *config.Config) (*App, error) {
 	// runs them and uploads the file to the same object store attachments use.
 	projectExportService := exportsvc.New(pgRepo.NewProjectExportRepository(db), projectRepo, projectRepo, taskRepo, sprintRepo, docRepo, pgRepo.NewActivityRepository(db), storageClient, cfg.Storage.Bucket, publisher, log).WithPublicURL(cfg.Server.PublicURL)
 	projectExportConsumer := worker.NewProjectExportConsumer(redisClient, projectExportService, log)
-	// annotationService backs the Paca browser extension's on-page comments
+	// annotationService backs the Interstorm PRO browser extension's on-page comments
 	// (apps/extension) — attachmentRepo satisfies TaskAttachmentLinker
 	// directly (its own CreateTaskAttachment), and taskService/
 	// environmentService/storageClient are the same instances already
@@ -803,7 +803,7 @@ func New(cfg *config.Config) (*App, error) {
 
 	pluginMigrationRunner := pluginrt.NewMigrationRunner(sqlDB, pluginStore, log)
 
-	// settingsReader resolves live branding for the paca.settings_get host
+	// settingsReader resolves live branding for the interstorm.settings_get host
 	// function so plugin-rendered content reflects an admin's logo/color
 	// changes immediately, rather than a value baked in earlier — see
 	// pluginrt.SettingsReader's doc comment.
@@ -828,7 +828,7 @@ func New(cfg *config.Config) (*App, error) {
 		return snap, nil
 	})
 
-	// passwordSetTokenIssuer backs the paca.password_set_token_issue host
+	// passwordSetTokenIssuer backs the interstorm.password_set_token_issue host
 	// function with userService's existing token issuance — a plugin calls
 	// this on demand, per user_id, rather than the raw token ever being
 	// embedded in the user.created event payload every subscriber receives.
@@ -839,7 +839,7 @@ func New(cfg *config.Config) (*App, error) {
 		log.Warn("PLUGIN_FETCH_PRIVATE_HOSTS: ignoring entry, only exact ASCII hostnames are accepted (punycode for international names, no leading or trailing dot)", "entry", entry)
 	}
 	if !fetchPrivateHosts.Empty() {
-		log.Warn("paca.fetch may reach private network addresses for these hosts", "hosts", fetchPrivateHosts.Names())
+		log.Warn("interstorm.fetch may reach private network addresses for these hosts", "hosts", fetchPrivateHosts.Names())
 	}
 
 	pluginRuntime := pluginrt.NewRuntime(pluginStore, pluginrt.HostServices{
@@ -852,7 +852,7 @@ func New(cfg *config.Config) (*App, error) {
 		// answer that differs from (or changes after) the check bypasses it
 		// entirely — the same vulnerability class as GHSA-cj3q-c44j-q8p9,
 		// just a different call site. marketplace.go and installer.go
-		// already use netguard for their own clients; this one (paca.fetch,
+		// already use netguard for their own clients; this one (interstorm.fetch,
 		// used by every installed plugin's outbound calls) was the one
 		// netguard's own package doc says it was built for but never got
 		// wired up. PLUGIN_FETCH_PRIVATE_HOSTS relaxes the IP rule for the

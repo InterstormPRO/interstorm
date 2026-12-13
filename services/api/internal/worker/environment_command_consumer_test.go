@@ -11,7 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
 
-	"github.com/Paca-AI/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // fakeLifecycleExecutor is a function-field-based mock of

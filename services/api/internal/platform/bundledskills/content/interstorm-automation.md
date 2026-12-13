@@ -1,10 +1,10 @@
 ---
-name: paca-automation
-description: Design, build, review and fix an automation in Paca — an event-driven graph of Trigger, Condition and Action nodes (status changed, task created, due date reached, cron, API call; assign, set status, set priority, tag, set custom field, trigger an AI agent, call an API). Use when asked to automate a process, auto-assign work, chain statuses, hand work to an agent when something happens, wire task dependencies, or to edit, pause, activate or archive an existing automation.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-automation
+description: Design, build, review and fix an automation in Interstorm PRO — an event-driven graph of Trigger, Condition and Action nodes (status changed, task created, due date reached, cron, API call; assign, set status, set priority, tag, set custom field, trigger an AI agent, call an API). Use when asked to automate a process, auto-assign work, chain statuses, hand work to an agent when something happens, wire task dependencies, or to edit, pause, activate or archive an existing automation.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are designing an automation in Paca. An automation is a directed acyclic graph: **Trigger** nodes start it, optional **Condition** nodes branch it (an N-way switch on task fields, with an `else` fallback), and **Action** nodes change things. Use Paca MCP tools throughout — never create local files.
+You are designing an automation in Interstorm PRO. An automation is a directed acyclic graph: **Trigger** nodes start it, optional **Condition** nodes branch it (an N-way switch on task fields, with an `else` fallback), and **Action** nodes change things. Use Interstorm PRO MCP tools throughout — never create local files.
 
 Automations act on real tasks and can notify or call external systems. **Design on paper, build as a draft, verify, and only then activate** — and confirm with the user before activating anything that calls an API or triggers an agent.
 
@@ -29,7 +29,7 @@ Automations act on real tasks and can notify or call external systems. **Design 
 | Deadline | Trigger `due_date_reached` (offset in minutes) |
 | Hand-off: start B when A is done | Trigger `predecessor_done` with `watched_task_ids` (fires once all are done) and `target_task_id` |
 | Recurring | Trigger `cron` (5-field, **UTC**) |
-| From outside Paca | Trigger `api_trigger` (the webhook secret can only be generated in the web UI — tell the user) |
+| From outside Interstorm PRO | Trigger `api_trigger` (the webhook secret can only be generated in the web UI — tell the user) |
 | Branch on status / type / priority / assignee / tags / custom field | Condition (`branches` with `handle`, an `else` fallback is shared) |
 | Judgment a field comparison cannot make | Condition `jev_condition` — only if Jev is configured on the project |
 | Change the task | Action `update_task` — set any field; `tags_mode` / `assignees_mode` = `add` / `remove` edit the list instead of replacing it; `clear: [...]` empties a field; `dynamic: {field: {source: task\|parent\|now, offset_days?}}` copies a value (or "today + N days") when it runs |
@@ -62,9 +62,9 @@ Report back: automation name and id, the rule in one sentence, its status, and w
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

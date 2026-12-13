@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
 )
 
 func TestSprintRepository_ListSprints_PagesFiltersAndSorts(t *testing.T) {

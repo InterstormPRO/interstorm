@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 )
 
 // seedProjectAdminUser creates a user and assigns them a platform role that

@@ -131,14 +131,14 @@ func TestEnvWithHomeReplacesTheInheritedValue(t *testing.T) {
 	t.Setenv("HOME", "/root")
 
 	var homes []string
-	for _, kv := range envWithHome("/tmp/paca-office") {
+	for _, kv := range envWithHome("/tmp/interstorm-office") {
 		if strings.HasPrefix(kv, "HOME=") {
 			homes = append(homes, kv)
 		}
 	}
 	// Two entries would make the child read the original value, so the
 	// per-conversion profile would not be isolated.
-	if len(homes) != 1 || homes[0] != "HOME=/tmp/paca-office" {
-		t.Fatalf("HOME entries = %v, want exactly HOME=/tmp/paca-office", homes)
+	if len(homes) != 1 || homes[0] != "HOME=/tmp/interstorm-office" {
+		t.Fatalf("HOME entries = %v, want exactly HOME=/tmp/interstorm-office", homes)
 	}
 }

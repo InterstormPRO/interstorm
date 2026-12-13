@@ -16,9 +16,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 // ---------------------------------------------------------------------------

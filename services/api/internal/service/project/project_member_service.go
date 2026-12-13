@@ -7,11 +7,11 @@ import (
 
 	"github.com/google/uuid"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	"github.com/Paca-AI/api/internal/events"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // ListAllMembers returns all members of the given project.

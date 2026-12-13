@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/events"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // TaskCreator is the slice of the task service "create a task from this request"

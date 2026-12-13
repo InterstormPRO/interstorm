@@ -9,10 +9,10 @@ import (
 type sqlMode int
 
 const (
-	// sqlModeQuery is paca.db_query / db_query2: SELECT, or INSERT/UPDATE/DELETE
+	// sqlModeQuery is interstorm.db_query / db_query2: SELECT, or INSERT/UPDATE/DELETE
 	// carrying a RETURNING clause.
 	sqlModeQuery sqlMode = iota
-	// sqlModeExec is paca.db_exec: INSERT/UPDATE/DELETE, optionally behind a WITH.
+	// sqlModeExec is interstorm.db_exec: INSERT/UPDATE/DELETE, optionally behind a WITH.
 	sqlModeExec
 )
 

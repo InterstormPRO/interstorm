@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 )
 
 // Service defines the workspace branding use-case contract. Logo and
@@ -37,7 +37,7 @@ type Service interface {
 
 	// UpdateSettings sets the brand name and the light/dark primary accent
 	// colors together. A nil/empty brandName clears the override (falling
-	// back to the app default "Paca"); a nil light/dark value clears that
+	// back to the app default "Interstorm PRO"); a nil light/dark value clears that
 	// mode's color override. A non-nil color must be a "#rrggbb" hex string
 	// or ErrInvalidColor is returned. A nil feedbackEnabled leaves the
 	// feedback setting unchanged.

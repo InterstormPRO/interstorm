@@ -18,7 +18,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 const (

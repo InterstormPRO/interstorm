@@ -13,7 +13,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // fixtureEngine is an Engine whose client talks to a local server. The guard is

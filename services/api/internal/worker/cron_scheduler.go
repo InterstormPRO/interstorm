@@ -10,8 +10,8 @@ import (
 	"github.com/redis/go-redis/v9"
 	"github.com/robfig/cron/v3"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 const (

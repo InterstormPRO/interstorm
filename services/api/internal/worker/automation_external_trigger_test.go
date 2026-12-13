@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // externalTriggerRepo adds the one lookup fakePauseResumeRepo lacks — resolving

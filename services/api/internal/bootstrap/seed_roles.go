@@ -10,15 +10,15 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
-	"github.com/Paca-AI/api/internal/config"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/internal/bootstrap/defaultroles"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 )
 
 // agentBotUsername is the login name of the built-in agent bot account.
-const agentBotUsername = "_paca_agent_bot"
+const agentBotUsername = "_interstorm_agent_bot"
 
 // platformRoleSeeder is the write side of startup seeding: the system roles
 // and the bootstrap accounts' attachments. *pgRepo.RoleSeedRepository
@@ -174,7 +174,7 @@ func seedAgentBotUser(ctx context.Context, repo userdom.Repository, seeder platf
 		ID:           agentBotUserID,
 		Username:     agentBotUsername,
 		PasswordHash: "!", // intentionally invalid — bot cannot log in with a password
-		FullName:     "Paca Agent Bot",
+		FullName:     "Interstorm Agent Bot",
 		Roles:        []roledom.Summary{{ID: superAdmin, Name: defaultroles.SuperAdmin}},
 		CreatedAt:    now,
 		UpdatedAt:    now,

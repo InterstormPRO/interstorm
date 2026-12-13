@@ -10,12 +10,12 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
 )
 
 // ---------------------------------------------------------------------------

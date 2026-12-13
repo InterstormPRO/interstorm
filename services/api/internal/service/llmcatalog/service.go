@@ -11,8 +11,8 @@ import (
 
 	"github.com/google/uuid"
 
-	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
-	platformcatalog "github.com/Paca-AI/api/internal/platform/llmcatalog"
+	llmcatalogdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/llmcatalog"
+	platformcatalog "github.com/InterstormPRO/interstorm/services/api/internal/platform/llmcatalog"
 )
 
 const (

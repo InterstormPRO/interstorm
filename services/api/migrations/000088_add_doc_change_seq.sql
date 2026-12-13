@@ -18,7 +18,7 @@
 --    number of its deletion, so a later write to it (the folder foreign key
 --    setting folder_id to NULL, a repeated delete) cannot make the deletion
 --    look newer than it is. And a statement run with the setting
---    paca.skip_doc_seq = 'on' is not numbered at all: only the content hash
+--    interstorm.skip_doc_seq = 'on' is not numbered at all: only the content hash
 --    backfill uses it, because filling in a hash changes nothing a client can
 --    see (see internal/worker/doc_hash_backfill.go).
 --
@@ -79,7 +79,7 @@ ON CONFLICT (project_id) DO UPDATE SET seq = GREATEST(s.seq, EXCLUDED.seq);
 
 CREATE OR REPLACE FUNCTION documents_bump_seq() RETURNS trigger AS $$
 BEGIN
-    IF current_setting('paca.skip_doc_seq', true) = 'on' THEN
+    IF current_setting('interstorm.skip_doc_seq', true) = 'on' THEN
         RETURN NEW;
     END IF;
     IF TG_OP = 'UPDATE' AND OLD.deleted_at IS NOT NULL AND NEW.deleted_at IS NOT NULL THEN

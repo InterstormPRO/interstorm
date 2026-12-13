@@ -17,7 +17,7 @@ import (
 	"regexp"
 	"strings"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 const (

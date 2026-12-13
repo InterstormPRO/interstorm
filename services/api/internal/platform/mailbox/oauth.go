@@ -12,7 +12,7 @@ import (
 
 	"github.com/emersion/go-sasl"
 
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // Mechanisms an oauth mailbox is authenticated with. go-sasl names OAUTHBEARER,

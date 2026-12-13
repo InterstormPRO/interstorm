@@ -8,14 +8,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/domain/changeoutbox"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/platform/messaging"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/worker"
+	"github.com/InterstormPRO/interstorm/services/api/internal/domain/changeoutbox"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/worker"
 )
 
 // newChangeReconciler wires the reconciler that announces database changes

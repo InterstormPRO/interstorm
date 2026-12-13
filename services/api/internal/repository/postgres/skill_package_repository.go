@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	skillpkg "github.com/Paca-AI/api/internal/domain/skillpkg"
+	skillpkg "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
 )
 
 // SkillPackageRepository is the sqlx implementation of skillpkg.Repository.

@@ -1,7 +1,7 @@
 ---
 name: db-navigator
 description: A glossary of what a typical Russian 1C publication exposes over OData — which справочник holds номенклатура or контрагенты, which документ holds orders and shipments, how регистры store movements, and what Ref_Key, DeletionMark and Period actually mean — so a question in business Russian maps to the right entity set before you query it. Use with the onec_ tools when you need to know where the data lives.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
 `onec_list_entities` is the only authority on what a publication exposes: configurations differ, entity sets are renamed, and a publication may be trimmed to a few of them. This skill maps the names you will usually see to the business meaning, so you can pick a candidate — then confirm it against the actual list. **Never query an entity set you have not seen in `onec_list_entities`.**
@@ -96,9 +96,9 @@ Report which entity set and which filters produced the answer — the user can t
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

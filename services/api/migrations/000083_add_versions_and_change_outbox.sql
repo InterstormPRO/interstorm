@@ -10,7 +10,7 @@
 --    change*. Documents are deliberately not captured: they have no row
 --    version, collaborative editing persists them often, and their sync story
 --    (content hash, change feed with tombstones) belongs to the docs
---    pull/push work (Paca-AI/paca discussion 722). The service announces a change
+--    pull/push work (InterstormPRO/interstorm discussion 722). The service announces a change
 --    on the realtime feed just after commit; if the process dies in between, the outbox still holds the
 --    row and a reconciler announces it (see internal/worker/change_reconciler.go).
 --    Rows are transient: the reconciler deletes them once handled.

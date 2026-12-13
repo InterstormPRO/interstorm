@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 // mailFixture builds the rows the mail tables hang off.
@@ -942,7 +942,7 @@ func TestMailOAuthApplications(t *testing.T) {
 		Provider:     maildom.ProviderO365,
 		ClientID:     "client-1",
 		ClientSecret: &secret,
-		RedirectURL:  "https://paca.example/mail/oauth/callback",
+		RedirectURL:  "https://interstorm.example/mail/oauth/callback",
 		Scopes:       []string{"https://graph.microsoft.com/Mail.Read", "offline_access"},
 		UpdatedBy:    &admin,
 	})
@@ -972,7 +972,7 @@ func TestMailOAuthApplications(t *testing.T) {
 	second, err := repo.PutOAuthApplication(ctx, maildom.OAuthApplicationWrite{
 		Provider:    maildom.ProviderO365,
 		ClientID:    "client-2",
-		RedirectURL: "https://paca.example/mail/oauth/callback",
+		RedirectURL: "https://interstorm.example/mail/oauth/callback",
 		Scopes:      []string{"offline_access"},
 		UpdatedBy:   &later,
 	})

@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
 )
 
 // =========================================================================
@@ -253,7 +253,7 @@ type GenerateACPBridgeTokenResponse struct {
 // and cannot be retrieved again — only its hash is persisted, and
 // generating a new one invalidates whatever key was live before (same
 // one-live-key-at-a-time behavior as GenerateACPBridgeTokenResponse). Used
-// as PACA_API_KEY alongside PACA_AGENT_ID in the agent's MCP connect
+// as INTERSTORM_API_KEY alongside INTERSTORM_AGENT_ID in the agent's MCP connect
 // command so tool calls are attributed to the agent, not to whichever human
 // requested this.
 type GenerateMCPAgentKeyResponse struct {

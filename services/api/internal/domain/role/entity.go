@@ -21,7 +21,7 @@ type Role struct {
 	// Policy is the stored policy document, verbatim JSON.
 	Policy    json.RawMessage
 	ProjectID *uuid.UUID
-	// IsSystem roles are managed by Paca and cannot be edited or deleted.
+	// IsSystem roles are managed by Interstorm PRO and cannot be edited or deleted.
 	IsSystem bool
 	// IsDefault marks the role new users (and new global agents) start with.
 	// At most one role is the default; it cannot be deleted.

@@ -1,5 +1,5 @@
 // Command cacheplugin is a minimal WASI-reactor fixture used by
-// runtime_test.go to exercise the paca.cache_get/cache_set/cache_delete host
+// runtime_test.go to exercise the interstorm.cache_get/cache_set/cache_delete host
 // functions against a real wazero module instead of mocks. It talks to the
 // host imports directly (no plugin-sdk-go dependency), the same way
 // testdata/poisonplugin does for malloc/HandleRequest.
@@ -18,7 +18,7 @@ var mallocBuf [4096]byte
 var mallocOffset uint32
 var mallocBase uint32
 
-//go:wasmexport paca_malloc
+//go:wasmexport interstorm_malloc
 func malloc(size uint32) uint32 {
 	if mallocBase == 0 {
 		mallocBase = uint32(uintptr(unsafe.Pointer(&mallocBuf[0])))
@@ -36,19 +36,19 @@ func resetAllocator() {
 	mallocOffset = 0
 }
 
-// paca.cache_get(keyPtr i64, keyLen i64, valuePtrPtr i64, valueLenPtr i64)
+// interstorm.cache_get(keyPtr i64, keyLen i64, valuePtrPtr i64, valueLenPtr i64)
 //
-//go:wasmimport paca cache_get
+//go:wasmimport interstorm cache_get
 func hostCacheGet(keyPtr, keyLen, valuePtrPtr, valueLenPtr int64)
 
-// paca.cache_set(keyPtr i64, keyLen i64, valuePtr i64, valueLen i64, ttlSeconds i32) -> ok i32
+// interstorm.cache_set(keyPtr i64, keyLen i64, valuePtr i64, valueLen i64, ttlSeconds i32) -> ok i32
 //
-//go:wasmimport paca cache_set
+//go:wasmimport interstorm cache_set
 func hostCacheSet(keyPtr, keyLen, valuePtr, valueLen int64, ttlSeconds int32) int32
 
-// paca.cache_delete(keyPtr i64, keyLen i64) -> ok i32
+// interstorm.cache_delete(keyPtr i64, keyLen i64) -> ok i32
 //
-//go:wasmimport paca cache_delete
+//go:wasmimport interstorm cache_delete
 func hostCacheDelete(keyPtr, keyLen int64) int32
 
 // getOutBuf receives the [valuePtr, valueLen] pair the host writes back for

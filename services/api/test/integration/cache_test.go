@@ -13,17 +13,17 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	projectsvc "github.com/Paca-AI/api/internal/service/project"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // ---------------------------------------------------------------------------
@@ -40,7 +40,7 @@ func buildCachedTaskRouter(t *testing.T, taskRepo *fakeTaskRepo, store *projectP
 	mr := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	cacheStore := cache.NewStore(client, "paca:")
+	cacheStore := cache.NewStore(client, "interstorm:")
 
 	tm := jwttoken.New(testSecret, 15*time.Minute, 168*time.Hour)
 	refreshStore := &fakeRefreshStore{}

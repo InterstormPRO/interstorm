@@ -46,7 +46,7 @@ func (c *Client) AuthorizeURL(state string) string {
 // from the application secret, so a deployment without an OAuth application has
 // no state to sign either — and no new environment variable is needed.
 func (c *Client) StateKey() []byte {
-	sum := sha256.Sum256([]byte("paca-drive-oauth-state:" + c.cfg.ClientSecret))
+	sum := sha256.Sum256([]byte("interstorm-drive-oauth-state:" + c.cfg.ClientSecret))
 	return sum[:]
 }
 

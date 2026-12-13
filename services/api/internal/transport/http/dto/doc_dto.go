@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
 // =============================================================================
@@ -176,7 +176,7 @@ type DocumentResponse struct {
 	CreatedAt   time.Time  `json:"created_at"`
 	UpdatedAt   time.Time  `json:"updated_at"`
 	// Source names the repository file a managed copy is pushed from; absent
-	// for a document created in Paca.
+	// for a document created in Interstorm PRO.
 	Source       *DocSourceResponse `json:"source,omitempty"`
 	SourceLocked bool               `json:"source_locked"`
 }

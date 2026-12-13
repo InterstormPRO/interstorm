@@ -11,15 +11,15 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/platform/database"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	rolesvc "github.com/Paca-AI/api/internal/service/role"
-	sprintsvc "github.com/Paca-AI/api/internal/service/sprint"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/router"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	rolesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/role"
+	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 // newViewAPIEnv is the roles API stack plus the real view endpoints (real

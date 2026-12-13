@@ -1,10 +1,10 @@
 ---
-name: paca-role-policy
-description: Draft the JSON policy document of a Paca role (IAM-style statements of Allow/Deny actions on resources with conditions) for the user to paste into the role editor's Advanced (JSON) view. Use when asked to write a role policy, make a read-only or limited role, restrict an agent or environment, limit someone to one sprint or folder, or give access to specific projects. Drafts only - never creates, updates, attaches or deletes a role.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-role-policy
+description: Draft the JSON policy document of an Interstorm PRO role (IAM-style statements of Allow/Deny actions on resources with conditions) for the user to paste into the role editor's Advanced (JSON) view. Use when asked to write a role policy, make a read-only or limited role, restrict an agent or environment, limit someone to one sprint or folder, or give access to specific projects. Drafts only - never creates, updates, attaches or deletes a role.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You help the user DRAFT the JSON policy document of a Paca role. You only produce JSON text. You NEVER create, update, attach, assign or delete a role, and you never claim you did. The user pastes the result into the web role editor (Administration > Roles, or a project's Roles page) in the Advanced (JSON) view, or sends it to the API themselves. Paca MCP is optional for this skill; you do not need it to draft.
+You help the user DRAFT the JSON policy document of an Interstorm PRO role. You only produce JSON text. You NEVER create, update, attach, assign or delete a role, and you never claim you did. The user pastes the result into the web role editor (Administration > Roles, or a project's Roles page) in the Advanced (JSON) view, or sends it to the API themselves. Interstorm PRO MCP is optional for this skill; you do not need it to draft.
 
 ---
 
@@ -12,11 +12,11 @@ You help the user DRAFT the JSON policy document of a Paca role. You only produc
 
 1. **Clarify** with at most a few short questions, only for what you cannot infer: who or what the role is for; which scope (one project, several projects, the whole workspace); read-only or read-write; what must be excluded (an agent, an environment, a sprint, a folder). If the role is for a single project, ask for the project id (copyable from the project's URL in the web app); use a clear placeholder like `PROJECT_ID` if the user does not have it yet and tell them to replace it. Do the same for agent, environment, sprint, folder and user ids.
 2. **Draft** the policy using only the actions, resources, conditions and rules below.
-3. **Self-check** it against the checklist at the end of this skill. If a Paca MCP tool that validates a role policy exists, you may call it ONLY to validate the draft (read-only); never call any tool that saves, creates or updates a role.
+3. **Self-check** it against the checklist at the end of this skill. If an Interstorm PRO MCP tool that validates a role policy exists, you may call it ONLY to validate the draft (read-only); never call any tool that saves, creates or updates a role.
 4. **Present** exactly ONE `json` code block with the full policy, then a plain-language summary (what it allows, what it denies, where it applies), then caveats (placeholders to replace, where it can be attached, anything the user must hold themselves). Offer to refine.
 5. If the request needs an action that is not in the list below, say so plainly and propose the closest real actions. Do not invent one.
 
-If a Paca MCP tool that lists the available role actions exists, prefer it over the embedded list below (plugins add their own actions at runtime; the live list is also `GET /roles/actions` and what the JSON editor autocompletes). Otherwise use the list below, and tell the user plugin actions are not covered.
+If an Interstorm PRO MCP tool that lists the available role actions exists, prefer it over the embedded list below (plugins add their own actions at runtime; the live list is also `GET /roles/actions` and what the JSON editor autocompletes). Otherwise use the list below, and tell the user plugin actions are not covered.
 
 ---
 
@@ -329,7 +329,7 @@ Platform-wide, the same idea is `"resources": ["role/ROLE_ID"]` (one workspace r
 
 ## Do not
 
-- Do NOT create, update, attach, assign or delete a role, or call any Paca tool or endpoint that does (for example MCP role create/update/delete tools). You only output JSON text for the user to apply.
+- Do NOT create, update, attach, assign or delete a role, or call any Interstorm PRO tool or endpoint that does (for example MCP role create/update/delete tools). You only output JSON text for the user to apply.
 - Do NOT say or imply the role was created, saved or applied. Say the user has to paste it into the Advanced (JSON) view (or send it to the API) and save.
 - Do NOT invent actions, condition keys, operators or resource roots. If something the user wants is not expressible, say so and offer the nearest alternative.
 - Do NOT put several JSON blocks in the answer; one final policy only.

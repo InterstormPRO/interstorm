@@ -6,7 +6,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 const allowAllPolicy = `{"version":"1","statements":[{"effect":"Allow","actions":["*"],"resources":["*"]}]}`

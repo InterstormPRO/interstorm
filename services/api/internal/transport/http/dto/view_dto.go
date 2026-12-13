@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
 )
 
 // --- View DTOs --------------------------------------------------------------
@@ -67,7 +67,7 @@ type ViewConfigDTO struct {
 	// GanttDependencies is "shown" or "hidden"; empty means "shown".
 	GanttDependencies string `json:"gantt_dependencies,omitempty"`
 	// PluginManifestID is the reverse-DNS plugin manifest identifier
-	// (for example "com.paca.bdd").
+	// (for example "com.interstorm.bdd").
 	PluginManifestID string `json:"plugin_manifest_id,omitempty"`
 	PluginComponent  string `json:"plugin_component,omitempty"`
 }

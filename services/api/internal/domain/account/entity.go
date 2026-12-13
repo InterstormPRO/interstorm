@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // Kind is the type of an account: the only place an actor's type is stored.

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
 )
 
 // Documents carry two related tokens.

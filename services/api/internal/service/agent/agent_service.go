@@ -18,18 +18,18 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/messaging"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
 
 // projectMemberWriter is the minimal interface this service needs to bust the
@@ -514,10 +514,10 @@ func (s *Service) CreateAgent(ctx context.Context, projectID uuid.UUID, in agent
 		a.GitCommitterEmail = in.GitCommitterEmail
 		a.DockerEnabled = in.DockerEnabled
 		if a.GitCommitterName == "" {
-			a.GitCommitterName = "paca-agent"
+			a.GitCommitterName = "interstorm-agent"
 		}
 		if a.GitCommitterEmail == "" {
-			a.GitCommitterEmail = "280579135+paca-agent@users.noreply.github.com"
+			a.GitCommitterEmail = "280579135+interstorm-agent@users.noreply.github.com"
 		}
 	}
 	const maxIterationsLimit = 500
@@ -1053,10 +1053,10 @@ func (s *Service) CreateGlobalAgent(ctx context.Context, in agentdom.CreateGloba
 			a.GitCommitterEmail = in.GitCommitterEmail
 			a.DockerEnabled = in.DockerEnabled
 			if a.GitCommitterName == "" {
-				a.GitCommitterName = "paca-agent"
+				a.GitCommitterName = "interstorm-agent"
 			}
 			if a.GitCommitterEmail == "" {
-				a.GitCommitterEmail = "280579135+paca-agent@users.noreply.github.com"
+				a.GitCommitterEmail = "280579135+interstorm-agent@users.noreply.github.com"
 			}
 		}
 	}
@@ -1573,7 +1573,7 @@ func (s *Service) removeAvatar(ctx context.Context, a *agentdom.Agent) (*agentdo
 // variable mutations targeting an ACP-type agent (renamed from
 // requireNonACPAgent — the name now reflects what it actually permits, not
 // just what it excludes). ACP agents run entirely in the user's own local
-// CLI via paca-acp-bridge; services/ai-agent's acp_dispatch.py never reads
+// CLI via interstorm-acp-bridge; services/ai-agent's acp_dispatch.py never reads
 // any of these tables when dispatching an ACP turn, so accepting the write
 // here would silently no-op rather than have any effect — better to reject
 // it outright.
@@ -1582,7 +1582,7 @@ func (s *Service) removeAvatar(ctx context.Context, a *agentdom.Agent) (*agentdo
 // agent's skills/MCP servers are read by Goose's own native discovery;
 // a provider_cli agent's are instead synced into the underlying CLI's own
 // config files on every conversation attach (see
-// docs/ai-agent/overview.md's provider_cli section) — Paca-side storage and
+// docs/ai-agent/overview.md's provider_cli section) — Interstorm-side storage and
 // the create/update/delete API are identical for both types, only the
 // *consumer* of that configuration differs at execution time.
 //
@@ -1909,7 +1909,7 @@ func validateEnvVarKey(key string) error {
 		return agentdom.ErrEnvVarKeyInvalid
 	}
 	upperKey := strings.ToUpper(key)
-	if reservedEnvVarKeys[upperKey] || strings.HasPrefix(upperKey, "PACA_") {
+	if reservedEnvVarKeys[upperKey] || strings.HasPrefix(upperKey, "INTERSTORM_") {
 		return agentdom.ErrEnvVarKeyReserved
 	}
 	return nil
@@ -3848,7 +3848,7 @@ func (s *Service) gatherRepoPlugins(ctx context.Context) []*plugindom.Plugin {
 	return plugins
 }
 
-// gatherRepoPluginIDs returns the string Names (e.g. "com.paca.github") of all
+// gatherRepoPluginIDs returns the string Names (e.g. "com.interstorm.github") of all
 // installed Git provider plugins. These are the identifiers
 // used in plugin API paths and published to the agent trigger stream.
 func (s *Service) gatherRepoPluginIDs(ctx context.Context) []string {

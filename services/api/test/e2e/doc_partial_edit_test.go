@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// A partial edit through MCP edit_doc (Paca-AI/paca#747, PR 6): the tool reads
+// A partial edit through MCP edit_doc (InterstormPRO/interstorm#747, PR 6): the tool reads
 // the document, sends every block it did not touch back exactly as it read it
 // and replaces only the touched one, with If-Match set to the ETag of the read.
 // This checks the server half of "changing one line leaves untouched blocks
@@ -85,7 +85,7 @@ func TestDocs_PartialEditKeepsUntouchedBlocksIdentical(t *testing.T) {
 	content := make([]json.RawMessage, len(before))
 	copy(content, before)
 	content[edited] = json.RawMessage(`{"id":"b4","type":"numberedListItem","props":{"textColor":"default","backgroundColor":"default","textAlignment":"left"},"content":[{"type":"text","text":"Push the tag","styles":{}}],"children":[]}`)
-	status, e, _, _ = docRequest(t, env, client, token, http.MethodPatch, url, map[string]any{"content": content, "note": "wording", "client": "paca-mcp/e2e"}, map[string]string{"If-Match": etag})
+	status, e, _, _ = docRequest(t, env, client, token, http.MethodPatch, url, map[string]any{"content": content, "note": "wording", "client": "interstorm-mcp/e2e"}, map[string]string{"If-Match": etag})
 	if status != http.StatusOK {
 		t.Fatalf("patch: %d %s", status, e.Error)
 	}

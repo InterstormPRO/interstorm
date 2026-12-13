@@ -8,7 +8,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
 )
 
 // Manager handles JWT creation and verification.

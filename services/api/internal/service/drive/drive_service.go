@@ -19,9 +19,9 @@ import (
 
 	"github.com/google/uuid"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
-	drv "github.com/Paca-AI/api/internal/platform/drive"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
+	drv "github.com/InterstormPRO/interstorm/services/api/internal/platform/drive"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // Provider is the cloud-drive client the service reads with. *drv.Client is the

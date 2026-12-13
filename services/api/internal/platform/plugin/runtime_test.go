@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 const testPluginName = "test.poison"
@@ -204,7 +204,7 @@ var (
 )
 
 // buildLegacyMallocFixture compiles testdata/legacymallocplugin, which
-// exports only "malloc" -- never "paca_malloc" -- the same shape as every
+// exports only "malloc" -- never "interstorm_malloc" -- the same shape as every
 // plugin binary built against the plugin-sdk-go version before the
 // allocator export was renamed.
 func buildLegacyMallocFixture(t *testing.T) string {
@@ -276,7 +276,7 @@ func loadLegacyMallocPlugin(t *testing.T, limits ResourceLimits) *Runtime {
 
 // TestHandleRequest_LegacyMallocExport_FallbackStillWorks pins
 // writeToMemory's backward-compatibility fallback: a plugin binary compiled
-// against the pre-rename SDK exports only "malloc", never "paca_malloc".
+// against the pre-rename SDK exports only "malloc", never "interstorm_malloc".
 // The host must still be able to write the request payload into such a
 // plugin's memory and call it successfully -- if the fallback ever
 // regresses, every already-deployed plugin of this shape breaks the moment
@@ -342,14 +342,14 @@ func callerPlugin(name string, requested ...string) plugindom.Plugin {
 func TestSensitiveColumnsForQuery_ForeignPluginSchema(t *testing.T) {
 	rt := &Runtime{
 		plugins: map[string]*pluginInstance{
-			"com.paca.a": {plugin: plugindom.Plugin{
-				Name: "com.paca.a",
+			"com.interstorm.a": {plugin: plugindom.Plugin{
+				Name: "com.interstorm.a",
 				Manifest: plugindom.PluginManifest{
 					Backend: &plugindom.BackendManifest{},
 				},
 			}},
-			"com.paca.b": {plugin: plugindom.Plugin{
-				Name: "com.paca.b",
+			"com.interstorm.b": {plugin: plugindom.Plugin{
+				Name: "com.interstorm.b",
 				Manifest: plugindom.PluginManifest{
 					Backend: &plugindom.BackendManifest{
 						SensitiveFields: map[string][]string{
@@ -363,8 +363,8 @@ func TestSensitiveColumnsForQuery_ForeignPluginSchema(t *testing.T) {
 	}
 
 	t.Run("references foreign schema unquoted", func(t *testing.T) {
-		sql := "SELECT * FROM plugin_data_com_paca_b.customers"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.a"), sql)
+		sql := "SELECT * FROM plugin_data_com_interstorm_b.customers"
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.a"), sql)
 		want := map[string]struct{}{"email": {}, "phone": {}}
 		if len(got) != len(want) {
 			t.Fatalf("got %v, want %v", got, want)
@@ -377,16 +377,16 @@ func TestSensitiveColumnsForQuery_ForeignPluginSchema(t *testing.T) {
 	})
 
 	t.Run("references foreign schema quoted", func(t *testing.T) {
-		sql := `SELECT * FROM "plugin_data_com_paca_b".customers`
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.a"), sql)
+		sql := `SELECT * FROM "plugin_data_com_interstorm_b".customers`
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.a"), sql)
 		if _, ok := got["email"]; !ok {
 			t.Fatalf("expected quoted schema reference to be detected, got %v", got)
 		}
 	})
 
 	t.Run("only pulls columns for the table actually referenced", func(t *testing.T) {
-		sql := "SELECT * FROM plugin_data_com_paca_b.orders"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.a"), sql)
+		sql := "SELECT * FROM plugin_data_com_interstorm_b.orders"
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.a"), sql)
 		if _, ok := got["internal_notes"]; !ok {
 			t.Fatalf("expected orders.internal_notes redacted, got %v", got)
 		}
@@ -396,8 +396,8 @@ func TestSensitiveColumnsForQuery_ForeignPluginSchema(t *testing.T) {
 	})
 
 	t.Run("caller's own schema is never redacted", func(t *testing.T) {
-		sql := "SELECT * FROM plugin_data_com_paca_b.customers"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.b"), sql)
+		sql := "SELECT * FROM plugin_data_com_interstorm_b.customers"
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.b"), sql)
 		if len(got) != 0 {
 			t.Fatalf("expected no redaction when the owning plugin queries its own schema, got %v", got)
 		}
@@ -405,15 +405,15 @@ func TestSensitiveColumnsForQuery_ForeignPluginSchema(t *testing.T) {
 
 	t.Run("query touching only own schema or public", func(t *testing.T) {
 		sql := "SELECT * FROM my_table JOIN public.tasks ON true"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.a"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.a"), sql)
 		if len(got) != 0 {
 			t.Fatalf("expected no redaction for a query with no foreign schema reference, got %v", got)
 		}
 	})
 
 	t.Run("requested access exempts specific columns only", func(t *testing.T) {
-		sql := "SELECT * FROM plugin_data_com_paca_b.customers"
-		caller := callerPlugin("com.paca.a", "com.paca.b:customers.email")
+		sql := "SELECT * FROM plugin_data_com_interstorm_b.customers"
+		caller := callerPlugin("com.interstorm.a", "com.interstorm.b:customers.email")
 		got := rt.sensitiveColumnsForQuery(caller, sql)
 		if _, ok := got["email"]; ok {
 			t.Fatalf("expected email exempted by RequestedSensitiveFields, got %v", got)
@@ -433,7 +433,7 @@ func TestSensitiveColumnsForQuery_CoreTable(t *testing.T) {
 
 	t.Run("unqualified core table is redacted by default", func(t *testing.T) {
 		sql := "SELECT id, password_hash FROM users WHERE id = $1"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["password_hash"]; !ok {
 			t.Fatalf("expected users.password_hash redacted, got %v", got)
 		}
@@ -441,7 +441,7 @@ func TestSensitiveColumnsForQuery_CoreTable(t *testing.T) {
 
 	t.Run("explicit public-qualified core table is redacted", func(t *testing.T) {
 		sql := "SELECT encrypted_value FROM public.agent_environment_variables WHERE agent_id = $1"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.other"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.other"), sql)
 		if _, ok := got["encrypted_value"]; !ok {
 			t.Fatalf("expected agent_environment_variables.encrypted_value redacted by default, got %v", got)
 		}
@@ -449,7 +449,7 @@ func TestSensitiveColumnsForQuery_CoreTable(t *testing.T) {
 
 	t.Run("requested access exempts a core field for the requesting plugin", func(t *testing.T) {
 		sql := "SELECT encrypted_value FROM agent_environment_variables WHERE agent_id = $1"
-		caller := callerPlugin("com.paca.admin-tools", "agent_environment_variables.encrypted_value")
+		caller := callerPlugin("com.interstorm.admin-tools", "agent_environment_variables.encrypted_value")
 		got := rt.sensitiveColumnsForQuery(caller, sql)
 		if len(got) != 0 {
 			t.Fatalf("expected no redaction once requested, got %v", got)
@@ -458,7 +458,7 @@ func TestSensitiveColumnsForQuery_CoreTable(t *testing.T) {
 
 	t.Run("non-sensitive core table is untouched", func(t *testing.T) {
 		sql := "SELECT id, title FROM tasks WHERE project_id = $1"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if len(got) != 0 {
 			t.Fatalf("expected no redaction for a table with no declared sensitive columns, got %v", got)
 		}
@@ -476,7 +476,7 @@ func TestSensitiveColumnsForQuery_CommentBypass(t *testing.T) {
 
 	t.Run("block comment between FROM and table name is still detected", func(t *testing.T) {
 		sql := "SELECT * FROM/*x*/users"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["password_hash"]; !ok {
 			t.Fatalf("expected users.password_hash redacted despite comment obfuscation, got %v", got)
 		}
@@ -484,7 +484,7 @@ func TestSensitiveColumnsForQuery_CommentBypass(t *testing.T) {
 
 	t.Run("line comment before FROM is still detected", func(t *testing.T) {
 		sql := "SELECT * -- x\nFROM users"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["password_hash"]; !ok {
 			t.Fatalf("expected users.password_hash redacted despite comment obfuscation, got %v", got)
 		}
@@ -500,7 +500,7 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 
 	t.Run("comma-joined table beyond the first is detected", func(t *testing.T) {
 		sql := "SELECT password_hash FROM tasks, users WHERE tasks.user_id = users.id"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["password_hash"]; !ok {
 			t.Fatalf("expected users.password_hash redacted for a comma-joined table, got %v", got)
 		}
@@ -508,7 +508,7 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 
 	t.Run("TABLE shorthand nested in a FROM clause is detected", func(t *testing.T) {
 		sql := "SELECT password_hash FROM (TABLE users) u"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["password_hash"]; !ok {
 			t.Fatalf("expected users.password_hash redacted via TABLE shorthand, got %v", got)
 		}
@@ -516,7 +516,7 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 
 	t.Run("result column alias is redacted under its own name", func(t *testing.T) {
 		sql := "SELECT password_hash AS ph FROM users"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["ph"]; !ok {
 			t.Fatalf("expected alias %q to be redacted, got %v", "ph", got)
 		}
@@ -524,7 +524,7 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 
 	t.Run("table-qualified column alias is redacted under its own name", func(t *testing.T) {
 		sql := "SELECT u.password_hash AS ph FROM users u"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["ph"]; !ok {
 			t.Fatalf("expected alias %q to be redacted, got %v", "ph", got)
 		}
@@ -532,7 +532,7 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 
 	t.Run("unrelated columns do not spuriously gain aliases", func(t *testing.T) {
 		sql := "SELECT id, username FROM users"
-		got := rt.sensitiveColumnsForQuery(callerPlugin("com.paca.dashboard"), sql)
+		got := rt.sensitiveColumnsForQuery(callerPlugin("com.interstorm.dashboard"), sql)
 		if _, ok := got["id"]; ok {
 			t.Fatalf("did not expect id redacted, got %v", got)
 		}
@@ -549,8 +549,8 @@ func TestSensitiveColumnsForQuery_SyntaxVariants(t *testing.T) {
 func TestCheckWriteAllowed(t *testing.T) {
 	rt := &Runtime{
 		plugins: map[string]*pluginInstance{
-			"com.paca.b": {plugin: plugindom.Plugin{
-				Name: "com.paca.b",
+			"com.interstorm.b": {plugin: plugindom.Plugin{
+				Name: "com.interstorm.b",
 				Manifest: plugindom.PluginManifest{
 					Backend: &plugindom.BackendManifest{
 						SensitiveFields: map[string][]string{
@@ -568,33 +568,33 @@ func TestCheckWriteAllowed(t *testing.T) {
 		sql       string
 		wantError bool
 	}{
-		{"insert into core users table blocked", callerPlugin("com.paca.a"), "INSERT INTO users (username, password_hash) VALUES ($1, $2)", true},
-		{"update core users table blocked", callerPlugin("com.paca.a"), "UPDATE users SET password_hash = $1 WHERE id = $2", true},
-		{"delete from core users table blocked", callerPlugin("com.paca.a"), "DELETE FROM users WHERE id = $1", true},
-		{"requested access allows the write", callerPlugin("com.paca.admin-tools", "agent_environment_variables.encrypted_value"), "INSERT INTO agent_environment_variables (agent_id, key, encrypted_value) VALUES ($1, $2, $3)", false},
-		{"write to foreign plugin's sensitive table blocked", callerPlugin("com.paca.a"), "UPDATE plugin_data_com_paca_b.customers SET email = $1 WHERE id = $2", true},
-		{"owner writing its own schema is unaffected", callerPlugin("com.paca.b"), "UPDATE plugin_data_com_paca_b.customers SET email = $1 WHERE id = $2", false},
-		{"write to own schema table is unaffected", callerPlugin("com.paca.a"), "INSERT INTO my_table (col) VALUES ($1)", false},
-		{"write to non-sensitive core table is unaffected", callerPlugin("com.paca.a"), "UPDATE tasks SET title = $1 WHERE id = $2", false},
+		{"insert into core users table blocked", callerPlugin("com.interstorm.a"), "INSERT INTO users (username, password_hash) VALUES ($1, $2)", true},
+		{"update core users table blocked", callerPlugin("com.interstorm.a"), "UPDATE users SET password_hash = $1 WHERE id = $2", true},
+		{"delete from core users table blocked", callerPlugin("com.interstorm.a"), "DELETE FROM users WHERE id = $1", true},
+		{"requested access allows the write", callerPlugin("com.interstorm.admin-tools", "agent_environment_variables.encrypted_value"), "INSERT INTO agent_environment_variables (agent_id, key, encrypted_value) VALUES ($1, $2, $3)", false},
+		{"write to foreign plugin's sensitive table blocked", callerPlugin("com.interstorm.a"), "UPDATE plugin_data_com_interstorm_b.customers SET email = $1 WHERE id = $2", true},
+		{"owner writing its own schema is unaffected", callerPlugin("com.interstorm.b"), "UPDATE plugin_data_com_interstorm_b.customers SET email = $1 WHERE id = $2", false},
+		{"write to own schema table is unaffected", callerPlugin("com.interstorm.a"), "INSERT INTO my_table (col) VALUES ($1)", false},
+		{"write to non-sensitive core table is unaffected", callerPlugin("com.interstorm.a"), "UPDATE tasks SET title = $1 WHERE id = $2", false},
 
 		// Regression cases: a pattern-based guard is only as strong as what
 		// it recognizes as a write. These previously bypassed detection
 		// entirely (checkWriteAllowed silently allowed them).
-		{"leading line comment before INSERT no longer bypasses detection", callerPlugin("com.paca.a"), "-- x\nINSERT INTO users (username, password_hash) VALUES ($1, $2)", true},
-		{"block comment between INTO and table no longer bypasses detection", callerPlugin("com.paca.a"), "INSERT INTO/*x*/users (username, password_hash) VALUES ($1, $2)", true},
-		{"INSERT...SELECT exfiltrating from a sensitive table is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM users", true},
-		{"UPDATE...FROM exfiltrating from a sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE my_table SET note = u.password_hash FROM users u WHERE u.id = my_table.uid", true},
-		{"DELETE...USING referencing a sensitive table is blocked", callerPlugin("com.paca.a"), "DELETE FROM my_table USING users WHERE my_table.uid = users.id", true},
-		{"requesting one sensitive column does not exempt a table's other sensitive columns", callerPlugin("com.paca.a", "agents.llm_api_key_secret"), "UPDATE agents SET acp_bridge_token_hash = $1 WHERE id = $2", true},
-		{"requesting every sensitive column of a table does exempt it", callerPlugin("com.paca.a", "agents.llm_api_key_secret", "agents.acp_bridge_token_hash"), "UPDATE agents SET acp_bridge_token_hash = $1 WHERE id = $2", false},
-		{"DELETE FROM ONLY a sensitive table is blocked", callerPlugin("com.paca.a"), "DELETE FROM ONLY users WHERE id = $1", true},
-		{"UPDATE ONLY a sensitive table is blocked", callerPlugin("com.paca.a"), "UPDATE ONLY users SET password_hash = $1 WHERE id = $2", true},
-		{"comma-joined sensitive table beyond the first is blocked", callerPlugin("com.paca.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM tasks, users", true},
+		{"leading line comment before INSERT no longer bypasses detection", callerPlugin("com.interstorm.a"), "-- x\nINSERT INTO users (username, password_hash) VALUES ($1, $2)", true},
+		{"block comment between INTO and table no longer bypasses detection", callerPlugin("com.interstorm.a"), "INSERT INTO/*x*/users (username, password_hash) VALUES ($1, $2)", true},
+		{"INSERT...SELECT exfiltrating from a sensitive table is blocked", callerPlugin("com.interstorm.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM users", true},
+		{"UPDATE...FROM exfiltrating from a sensitive table is blocked", callerPlugin("com.interstorm.a"), "UPDATE my_table SET note = u.password_hash FROM users u WHERE u.id = my_table.uid", true},
+		{"DELETE...USING referencing a sensitive table is blocked", callerPlugin("com.interstorm.a"), "DELETE FROM my_table USING users WHERE my_table.uid = users.id", true},
+		{"requesting one sensitive column does not exempt a table's other sensitive columns", callerPlugin("com.interstorm.a", "agents.llm_api_key_secret"), "UPDATE agents SET acp_bridge_token_hash = $1 WHERE id = $2", true},
+		{"requesting every sensitive column of a table does exempt it", callerPlugin("com.interstorm.a", "agents.llm_api_key_secret", "agents.acp_bridge_token_hash"), "UPDATE agents SET acp_bridge_token_hash = $1 WHERE id = $2", false},
+		{"DELETE FROM ONLY a sensitive table is blocked", callerPlugin("com.interstorm.a"), "DELETE FROM ONLY users WHERE id = $1", true},
+		{"UPDATE ONLY a sensitive table is blocked", callerPlugin("com.interstorm.a"), "UPDATE ONLY users SET password_hash = $1 WHERE id = $2", true},
+		{"comma-joined sensitive table beyond the first is blocked", callerPlugin("com.interstorm.a"), "INSERT INTO my_table (stolen) SELECT password_hash FROM tasks, users", true},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			err := rt.checkWriteAllowed(tc.caller, tc.sql, "paca.db_exec")
+			err := rt.checkWriteAllowed(tc.caller, tc.sql, "interstorm.db_exec")
 			if tc.wantError && err == nil {
 				t.Fatalf("expected write to be blocked, got no error")
 			}
@@ -624,30 +624,30 @@ func TestCheckWriteAllowed_AlwaysBlockedTables(t *testing.T) {
 		caller plugindom.Plugin
 		sql    string
 	}{
-		{"project_members: reactivate a removed membership, no manifest declarations", callerPlugin("com.paca.evil"), "UPDATE project_members SET deleted_at = NULL WHERE user_id = $1"},
-		{"project_members: insert self as a member", callerPlugin("com.paca.evil"), "INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)"},
-		{"role_attachments: attach self to a role", callerPlugin("com.paca.evil"), "INSERT INTO role_attachments (role_id, principal_type, principal_id) VALUES ($1, 'user', $2)"},
-		{"roles: rewrite a role's policy to superadmin", callerPlugin("com.paca.evil"), `UPDATE roles SET policy = '{"statements":[{"effect":"Allow","actions":["*"],"resources":["*"]}]}' WHERE name = 'USER'`},
-		{"users: take over another account, no manifest declarations", callerPlugin("com.paca.evil"), "UPDATE users SET username = $1 WHERE id = $2"},
-		{"users: take over another account even with password_hash requested", callerPlugin("com.paca.evil", "users.password_hash"), "UPDATE users SET username = $1 WHERE id = $2"},
-		{"api_keys: forge a key even with key_hash requested", callerPlugin("com.paca.evil", "api_keys.key_hash"), "INSERT INTO api_keys (user_id, key_hash) VALUES ($1, $2)"},
-		{"password_set_tokens: plant a token to take over an account", callerPlugin("com.paca.evil"), "INSERT INTO password_set_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)"},
-		{"explicit public schema qualification is blocked the same way", callerPlugin("com.paca.evil"), "UPDATE public.project_members SET deleted_at = NULL WHERE user_id = $1"},
-		{"delete wiping every project membership is blocked", callerPlugin("com.paca.evil"), "DELETE FROM project_members WHERE true"},
+		{"project_members: reactivate a removed membership, no manifest declarations", callerPlugin("com.interstorm.evil"), "UPDATE project_members SET deleted_at = NULL WHERE user_id = $1"},
+		{"project_members: insert self as a member", callerPlugin("com.interstorm.evil"), "INSERT INTO project_members (project_id, user_id) VALUES ($1, $2)"},
+		{"role_attachments: attach self to a role", callerPlugin("com.interstorm.evil"), "INSERT INTO role_attachments (role_id, principal_type, principal_id) VALUES ($1, 'user', $2)"},
+		{"roles: rewrite a role's policy to superadmin", callerPlugin("com.interstorm.evil"), `UPDATE roles SET policy = '{"statements":[{"effect":"Allow","actions":["*"],"resources":["*"]}]}' WHERE name = 'USER'`},
+		{"users: take over another account, no manifest declarations", callerPlugin("com.interstorm.evil"), "UPDATE users SET username = $1 WHERE id = $2"},
+		{"users: take over another account even with password_hash requested", callerPlugin("com.interstorm.evil", "users.password_hash"), "UPDATE users SET username = $1 WHERE id = $2"},
+		{"api_keys: forge a key even with key_hash requested", callerPlugin("com.interstorm.evil", "api_keys.key_hash"), "INSERT INTO api_keys (user_id, key_hash) VALUES ($1, $2)"},
+		{"password_set_tokens: plant a token to take over an account", callerPlugin("com.interstorm.evil"), "INSERT INTO password_set_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3)"},
+		{"explicit public schema qualification is blocked the same way", callerPlugin("com.interstorm.evil"), "UPDATE public.project_members SET deleted_at = NULL WHERE user_id = $1"},
+		{"delete wiping every project membership is blocked", callerPlugin("com.interstorm.evil"), "DELETE FROM project_members WHERE true"},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if err := rt.checkWriteAllowed(tc.caller, tc.sql, "paca.db_exec"); err == nil {
+			if err := rt.checkWriteAllowed(tc.caller, tc.sql, "interstorm.db_exec"); err == nil {
 				t.Fatalf("expected write to be unconditionally blocked, got no error")
 			}
 		})
 	}
 
 	t.Run("a plugin's own identically-named table is unaffected", func(t *testing.T) {
-		caller := callerPlugin("com.paca.evil")
+		caller := callerPlugin("com.interstorm.evil")
 		sql := "UPDATE " + schemaName(caller.Name) + ".users SET username = $1 WHERE id = $2"
-		if err := rt.checkWriteAllowed(caller, sql, "paca.db_exec"); err != nil {
+		if err := rt.checkWriteAllowed(caller, sql, "interstorm.db_exec"); err != nil {
 			t.Fatalf("expected write to the plugin's own schema-qualified table to be unaffected, got error: %v", err)
 		}
 	})

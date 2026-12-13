@@ -76,7 +76,7 @@ type Statement struct {
 	// Verb is the statement's first word, upper-cased.
 	Verb string
 	// Wrappable reports whether SQL can be used as a derived table —
-	// SELECT * FROM (SQL) AS paca_query LIMIT n — which is how the row cap
+	// SELECT * FROM (SQL) AS interstorm_query LIMIT n — which is how the row cap
 	// reaches the server instead of only the reader. A statement that already
 	// bounds itself with LIMIT/OFFSET/FETCH/TOP, and anything that is not a
 	// plain SELECT (WITH, SHOW, EXPLAIN), is not wrapped.

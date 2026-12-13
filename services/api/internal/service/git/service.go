@@ -18,8 +18,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // credentialCacheTTL bounds how long a minted credential is reused in memory.
@@ -673,7 +673,7 @@ func (s *Service) ListRepositories(ctx context.Context, projectID uuid.UUID) ([]
 }
 
 // UnlinkRepository removes a project's link to a repository. The repository
-// and the connection stay on the platform; a webhook Paca registered for the
+// and the connection stay on the platform; a webhook Interstorm PRO registered for the
 // repository is removed unless another project still links it through the same
 // connection.
 func (s *Service) UnlinkRepository(ctx context.Context, projectID, repositoryID uuid.UUID) error {

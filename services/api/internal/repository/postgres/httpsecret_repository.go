@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	httpsecretdom "github.com/Paca-AI/api/internal/domain/httpsecret"
+	httpsecretdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/httpsecret"
 )
 
 // httpSecretColumns is the list projection: everything a settings screen or a

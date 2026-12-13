@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
 )
 
 // --- Requests ------------------------------------------------------------------

@@ -1,5 +1,5 @@
 -- 000092_clear_stale_content_text.sql
--- Keeps documents.content_text (000091) from going stale (Paca-AI/paca#747).
+-- Keeps documents.content_text (000091) from going stale (InterstormPRO/interstorm#747).
 --
 -- A writer that changes content without filling content_text, such as an API
 -- pod from before 000091 during a rolling upgrade, or a manual UPDATE, would
@@ -10,9 +10,9 @@
 -- This trigger turns content_text back to NULL when content changes, unless
 -- the transaction declared that it wrote content_text itself with
 --
---     SELECT set_config('paca.content_text_written', 'on', true);
+--     SELECT set_config('interstorm.content_text_written', 'on', true);
 --
--- (transaction-local, like paca.skip_doc_seq in 000088). NULL means "not
+-- (transaction-local, like interstorm.skip_doc_seq in 000088). NULL means "not
 -- filled": search finds such a row through the old JSON-path match, and the
 -- background backfill fills it at the next process start
 -- (internal/worker/doc_hash_backfill.go).
@@ -26,7 +26,7 @@
 -- order does not matter.
 CREATE OR REPLACE FUNCTION documents_clear_content_text() RETURNS trigger AS $$
 BEGIN
-    IF current_setting('paca.content_text_written', true) = 'on' THEN
+    IF current_setting('interstorm.content_text_written', true) = 'on' THEN
         RETURN NEW;
     END IF;
     IF NEW.content IS DISTINCT FROM OLD.content THEN

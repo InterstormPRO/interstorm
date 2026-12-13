@@ -12,10 +12,10 @@ import (
 
 	"github.com/google/uuid"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	"github.com/Paca-AI/api/internal/platform/docauto"
-	previewsvc "github.com/Paca-AI/api/internal/service/preview"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
+	previewsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/preview"
 )
 
 // Files is the slice of the attachment service docauto needs: reading the

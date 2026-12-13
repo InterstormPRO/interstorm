@@ -242,7 +242,7 @@ func TestGuardedDial_RebindingOfListedHost(t *testing.T) {
 	}
 }
 
-// allowCtx is the context paca.fetch builds for a plugin whose manifest names
+// allowCtx is the context interstorm.fetch builds for a plugin whose manifest names
 // the given hosts.
 func allowCtx(t *testing.T, names ...string) context.Context {
 	t.Helper()

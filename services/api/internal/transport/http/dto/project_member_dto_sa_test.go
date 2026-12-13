@@ -5,8 +5,8 @@ import (
 
 	"github.com/google/uuid"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
 )
 
 // A service account member is reported by its account id, with its account name

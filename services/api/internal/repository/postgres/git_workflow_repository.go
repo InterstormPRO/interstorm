@@ -12,7 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
 )
 
 // ── comment index ────────────────────────────────────────────────────────────
@@ -36,7 +36,7 @@ func (r gitIndexedCommentRecord) domain() *gitdom.IndexedComment {
 		ThreadID: r.ThreadID, AgentID: parseUUIDPtr(r.AgentID), ConversationID: parseUUIDPtr(r.ConversationID), CreatedAt: r.CreatedAt}
 }
 
-// IndexComment records a comment Paca posted. Indexing the same comment twice is a no-op.
+// IndexComment records a comment Interstorm PRO posted. Indexing the same comment twice is a no-op.
 func (s *GitRepository) IndexComment(ctx context.Context, c *gitdom.IndexedComment) error {
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO git_comment_index (repository_id, comment_id, subject_kind, subject_number, thread_id, agent_id, conversation_id)
@@ -62,7 +62,7 @@ func (s *GitRepository) FindIndexedComment(ctx context.Context, repositoryID uui
 	return rec.domain(), nil
 }
 
-// LatestIndexedForSubject returns the newest comment Paca posted on a subject.
+// LatestIndexedForSubject returns the newest comment Interstorm PRO posted on a subject.
 func (s *GitRepository) LatestIndexedForSubject(ctx context.Context, repositoryID uuid.UUID, subjectKind, number string) (*gitdom.IndexedComment, error) {
 	var rec gitIndexedCommentRecord
 	if err := s.db.GetContext(ctx, &rec, `SELECT `+gitIndexedCols+` FROM git_comment_index

@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // stubExtractor stands in for the model: it records every call so a test can

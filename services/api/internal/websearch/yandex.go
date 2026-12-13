@@ -27,7 +27,7 @@ import (
 	"strconv"
 	"strings"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // yandexEndpoint is the synchronous web-search method of the Search API v2.

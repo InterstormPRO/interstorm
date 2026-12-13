@@ -11,11 +11,11 @@ import (
 	"strings"
 	"testing"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/bundledskills"
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/bundledskills"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
 )
 
 type fakePluginLister struct {
@@ -60,16 +60,16 @@ func hasSkillNamed(skills []dto.SkillResponse, name string) bool {
 
 func TestSkillsHandler_ListSkills_MergesPluginSkillsIntoCLIFlavor(t *testing.T) {
 	dir := t.TempDir()
-	writeSkillFile(t, dir, "com.paca.dashboard", "paca-dashboard-builder", "content")
+	writeSkillFile(t, dir, "com.interstorm.dashboard", "interstorm-dashboard-builder", "content")
 
 	svc := &fakePluginLister{plugins: []*plugindom.Plugin{
 		{
-			Name:    "com.paca.dashboard",
+			Name:    "com.interstorm.dashboard",
 			Enabled: true,
 			Manifest: plugindom.PluginManifest{
 				Skills: &plugindom.SkillsManifest{
-					BaseURL: "/plugins-skills/com.paca.dashboard",
-					Names:   []string{"paca-dashboard-builder"},
+					BaseURL: "/plugins-skills/com.interstorm.dashboard",
+					Names:   []string{"interstorm-dashboard-builder"},
 				},
 			},
 		},
@@ -87,24 +87,24 @@ func TestSkillsHandler_ListSkills_MergesPluginSkillsIntoCLIFlavor(t *testing.T) 
 	if len(skills) != bundledCount+1 {
 		t.Fatalf("expected %d skills (bundled + 1 plugin), got %d", bundledCount+1, len(skills))
 	}
-	if !hasSkillNamed(skills, "paca-dashboard-builder") {
-		t.Errorf("expected plugin skill paca-dashboard-builder in response, got %+v", skills)
+	if !hasSkillNamed(skills, "interstorm-dashboard-builder") {
+		t.Errorf("expected plugin skill interstorm-dashboard-builder in response, got %+v", skills)
 	}
 }
 
 func TestSkillsHandler_ListSkills_RoutesFollowServedPluginSkills(t *testing.T) {
 	dir := t.TempDir()
-	writeSkillFile(t, dir, "com.paca.bdd", "paca-bdd-scenarios", "content")
+	writeSkillFile(t, dir, "com.interstorm.bdd", "interstorm-bdd-scenarios", "content")
 
 	manifest := func(enabled bool) *plugindom.Plugin {
 		return &plugindom.Plugin{
-			Name:    "com.paca.bdd",
+			Name:    "com.interstorm.bdd",
 			Enabled: enabled,
 			Manifest: plugindom.PluginManifest{
 				Skills: &plugindom.SkillsManifest{
-					BaseURL: "/plugins-skills/com.paca.bdd",
-					Names:   []string{"paca-bdd-scenarios"},
-					Routes:  []plugindom.SkillRoute{{Skill: "paca-bdd-scenarios", When: "Write Given/When/Then scenarios"}},
+					BaseURL: "/plugins-skills/com.interstorm.bdd",
+					Names:   []string{"interstorm-bdd-scenarios"},
+					Routes:  []plugindom.SkillRoute{{Skill: "interstorm-bdd-scenarios", When: "Write Given/When/Then scenarios"}},
 				},
 			},
 		}
@@ -119,27 +119,27 @@ func TestSkillsHandler_ListSkills_RoutesFollowServedPluginSkills(t *testing.T) {
 		}
 		skills := decodeSkills(t, w)
 		for _, s := range skills {
-			if s.Name == "paca" {
+			if s.Name == "interstorm" {
 				return s.Content, skills
 			}
 		}
-		t.Fatal("paca router skill missing")
+		t.Fatal("interstorm router skill missing")
 		return "", nil
 	}
 
 	for _, tc := range []struct{ query, row string }{
-		{"", "| Write Given/When/Then scenarios | `/paca-bdd-scenarios` |"},
-		{"?target=agent", "| Write Given/When/Then scenarios | `load_skill(name: \"paca-bdd-scenarios\")` |"},
+		{"", "| Write Given/When/Then scenarios | `/interstorm-bdd-scenarios` |"},
+		{"?target=agent", "| Write Given/When/Then scenarios | `load_skill(name: \"interstorm-bdd-scenarios\")` |"},
 	} {
 		content, skills := routerOf(t, true, tc.query)
 		if !strings.Contains(content, tc.row) {
 			t.Errorf("%q: router missing plugin row %q", tc.query, tc.row)
 		}
-		if !hasSkillNamed(skills, "paca-bdd-scenarios") {
+		if !hasSkillNamed(skills, "interstorm-bdd-scenarios") {
 			t.Errorf("%q: plugin skill itself not served", tc.query)
 		}
 		content, skills = routerOf(t, false, tc.query)
-		if strings.Contains(content, "paca-bdd-scenarios") || hasSkillNamed(skills, "paca-bdd-scenarios") {
+		if strings.Contains(content, "interstorm-bdd-scenarios") || hasSkillNamed(skills, "interstorm-bdd-scenarios") {
 			t.Errorf("%q: disabled plugin must leave no trace in the router or the list", tc.query)
 		}
 	}

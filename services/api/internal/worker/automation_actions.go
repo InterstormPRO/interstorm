@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/pkg/vartemplate"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/pkg/vartemplate"
 )
 
 // automationLinkCreator creates task links on link_task's behalf, through the

@@ -5,7 +5,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 )
 
 func TestValidateCPULimit(t *testing.T) {

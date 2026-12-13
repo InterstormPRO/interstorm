@@ -4,7 +4,7 @@ package websearchsvc
 // a model's context.
 
 import (
-	"github.com/Paca-AI/api/internal/webfetch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/webfetch"
 )
 
 // normalizePageURL is the knowledge base's own link rule, reused rather than

@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 )
 
 // TestDeleteFolder_SucceedsWithPendingTriggerStillReferencingIt is the

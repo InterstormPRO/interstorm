@@ -33,7 +33,7 @@ type SourceType string
 const (
 	// SourceUpload is a file a person uploaded to the knowledge base.
 	SourceUpload SourceType = "upload"
-	// SourceProjectDoc is a Paca project document, mirrored by its id in
+	// SourceProjectDoc is an Interstorm PRO project document, mirrored by its id in
 	// source_ref (task 4.6).
 	SourceProjectDoc SourceType = "project_doc"
 	// SourceWeb is a page fetched by URL, mirrored by the normalised URL in

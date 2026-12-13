@@ -3,7 +3,7 @@ package dto
 import (
 	"time"
 
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
 )
 
 // SSOProviderRequest is the body for POST/PUT /admin/sso/providers. On update

@@ -14,17 +14,17 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/database"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	apikeysvc "github.com/Paca-AI/api/internal/service/apikey"
-	rolesvc "github.com/Paca-AI/api/internal/service/role"
-	serviceaccountsvc "github.com/Paca-AI/api/internal/service/serviceaccount"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	httpmw "github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/router"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	apikeysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/apikey"
+	rolesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/role"
+	serviceaccountsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/serviceaccount"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	httpmw "github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 // roleAPIEnv is the real stack behind the roles API: Postgres (all migrations
@@ -41,7 +41,7 @@ type roleAPIEnv struct {
 
 func newRoleAPIEnv(t *testing.T) *roleAPIEnv {
 	t.Helper()
-	sqlDB := newMigrationTestDB(t) // skips without PACA_TEST_PG_DSN
+	sqlDB := newMigrationTestDB(t) // skips without INTERSTORM_TEST_PG_DSN
 	if err := database.RunMigrationsFS(sqlDB, migrations.FS); err != nil {
 		t.Fatalf("apply migrations: %v", err)
 	}

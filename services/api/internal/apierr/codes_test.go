@@ -24,7 +24,7 @@ func TestErrorImplementsError(t *testing.T) {
 
 func TestNewWithDetails(t *testing.T) {
 	err := NewWithDetails(CodePluginIncompatibleHostVersion, "plugin requires a newer host", map[string]string{
-		"plugin_id":        "com.paca.example",
+		"plugin_id":        "com.interstorm.example",
 		"required_version": "v0.11.2",
 		"host_version":     "v0.10.0",
 	})

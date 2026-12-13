@@ -17,15 +17,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	exportdom "github.com/Paca-AI/api/internal/domain/export"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/storage"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	exportdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/export"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/storage"
 )
 
 const (

@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	consumerGroup = "paca-api-workers"
+	consumerGroup = "interstorm-api-workers"
 	// blockDuration is how long XREADGROUP blocks waiting for new messages.
 	blockDuration = 5 * time.Second
 	// maxMessages is the max batch size per read.
@@ -42,7 +42,7 @@ func NewConsumer(client *redis.Client, stream string, handler StreamHandler, log
 		stream:   stream,
 		handler:  handler,
 		log:      log,
-		consumer: fmt.Sprintf("paca-api-%s", hostname),
+		consumer: fmt.Sprintf("interstorm-api-%s", hostname),
 	}
 }
 

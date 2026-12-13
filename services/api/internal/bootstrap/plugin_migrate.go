@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"io"
 
-	"github.com/Paca-AI/api/internal/config"
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
-	"github.com/Paca-AI/api/internal/platform/storage"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/storage"
 )
 
 // newStorageClient builds the object-storage client from cfg.Storage. It is

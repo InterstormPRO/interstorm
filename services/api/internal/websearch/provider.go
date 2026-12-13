@@ -16,8 +16,8 @@ import (
 	"regexp"
 	"strings"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // Searcher asks one engine for results. settings is passed per call because a

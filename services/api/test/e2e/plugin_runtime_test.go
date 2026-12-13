@@ -15,15 +15,15 @@ import (
 	"testing"
 	"time"
 
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
-	"github.com/Paca-AI/api/internal/platform/storage"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
-	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/storage"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
+	pluginsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // ---------------------------------------------------------------------------
@@ -93,11 +93,11 @@ type pluginRuntimeE2EEnv struct {
 }
 
 // newPluginE2EStore returns the plugin store the runtime loads binaries from:
-// local folders by default, or -- with PACA_E2E_PLUGIN_STORE=s3 -- the RustFS
+// local folders by default, or -- with INTERSTORM_E2E_PLUGIN_STORE=s3 -- the RustFS
 // testcontainer, so the same scenarios exercise the bucket-backed store.
 func newPluginE2EStore(t *testing.T, ctx context.Context, wasmDir string) (pluginrt.Store, bool) {
 	t.Helper()
-	if os.Getenv("PACA_E2E_PLUGIN_STORE") != "s3" {
+	if os.Getenv("INTERSTORM_E2E_PLUGIN_STORE") != "s3" {
 		store, err := pluginrt.NewStore(ctx, pluginrt.StoreConfig{Store: "local", WASMDir: wasmDir})
 		if err != nil {
 			t.Fatalf("create plugin store: %v", err)
@@ -105,7 +105,7 @@ func newPluginE2EStore(t *testing.T, ctx context.Context, wasmDir string) (plugi
 		return store, false
 	}
 	if sharedStorageEndpoint == "" {
-		t.Fatal("PACA_E2E_PLUGIN_STORE=s3 needs the RustFS testcontainer, which did not start")
+		t.Fatal("INTERSTORM_E2E_PLUGIN_STORE=s3 needs the RustFS testcontainer, which did not start")
 	}
 	client, err := storage.NewS3Client(ctx, storage.S3Config{
 		Endpoint:        "http://" + sharedStorageEndpoint,
@@ -117,7 +117,7 @@ func newPluginE2EStore(t *testing.T, ctx context.Context, wasmDir string) (plugi
 	if err != nil {
 		t.Fatalf("init storage client: %v", err)
 	}
-	const bucket = "paca-plugins-e2e"
+	const bucket = "interstorm-plugins-e2e"
 	if err := client.EnsureBucket(ctx, bucket); err != nil {
 		t.Fatalf("ensure bucket: %v", err)
 	}
@@ -281,7 +281,7 @@ func (p *pluginRuntimeE2EEnv) installAndLoad(t *testing.T, token, pluginName str
 	}
 
 	if p.s3Mode {
-		// PACA_E2E_PLUGIN_STORE=s3: the runtime loads the binary from the
+		// INTERSTORM_E2E_PLUGIN_STORE=s3: the runtime loads the binary from the
 		// bucket, so upload what was staged on disk above.
 		manifestPath := filepath.Join(pluginDir, "plugin.json")
 		if err := os.WriteFile(manifestPath, []byte(`{"id":"`+pluginName+`"}`), 0o644); err != nil {
@@ -361,11 +361,11 @@ func TestE2EPluginRuntime_InstallAndLoad_ServesRequest(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-install", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-install", []map[string]any{
 		publicRoute(http.MethodGet, "/hello"),
 	}, true)
 
-	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.paca.rt-install/hello", "", nil)
+	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.interstorm.rt-install/hello", "", nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusOK)
 
@@ -385,12 +385,12 @@ func TestE2EPluginRuntime_APICall_EchoesRequestBody(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-echo", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-echo", []map[string]any{
 		publicRoute(http.MethodPost, "/echo"),
 	}, true)
 
 	payload := map[string]any{"hello": "world", "n": float64(42)}
-	resp := p.doPlugin(t, http.MethodPost, "/api/v1/plugins/com.paca.rt-echo/echo", "", payload)
+	resp := p.doPlugin(t, http.MethodPost, "/api/v1/plugins/com.interstorm.rt-echo/echo", "", payload)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusOK)
 
@@ -413,12 +413,12 @@ func TestE2EPluginRuntime_APICall_QueryParamsPropagate(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-query", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-query", []map[string]any{
 		publicRoute(http.MethodGet, "/query"),
 	}, true)
 
 	resp := p.doPlugin(t, http.MethodGet,
-		"/api/v1/plugins/com.paca.rt-query/query?member_id=abc&date_from=2026-07-01", "", nil)
+		"/api/v1/plugins/com.interstorm.rt-query/query?member_id=abc&date_from=2026-07-01", "", nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusOK)
 
@@ -437,12 +437,12 @@ func TestE2EPluginRuntime_APICall_CallerIdentityPropagates(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	adminToken := p.issueAdminToken(t)
 
-	p.installAndLoad(t, adminToken, "com.paca.rt-whoami", []map[string]any{
+	p.installAndLoad(t, adminToken, "com.interstorm.rt-whoami", []map[string]any{
 		authnRoute(http.MethodGet, "/whoami"),
 	}, true)
 
 	userToken := p.issueUserToken(t, "plugin-rt-whoami-user")
-	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.paca.rt-whoami/whoami", userToken, nil)
+	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.interstorm.rt-whoami/whoami", userToken, nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusOK)
 
@@ -461,11 +461,11 @@ func TestE2EPluginRuntime_APICall_AuthnRoute_RequiresToken(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-authn", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-authn", []map[string]any{
 		authnRoute(http.MethodGet, "/whoami"),
 	}, true)
 
-	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.paca.rt-authn/whoami", "", nil)
+	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.interstorm.rt-authn/whoami", "", nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusUnauthorized)
 }
@@ -475,11 +475,11 @@ func TestE2EPluginRuntime_APICall_UnmatchedPath_PluginReturns404(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-nomatch", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-nomatch", []map[string]any{
 		publicRoute(http.MethodGet, "/hello"),
 	}, true)
 
-	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.paca.rt-nomatch/does-not-exist", "", nil)
+	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.interstorm.rt-nomatch/does-not-exist", "", nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusNotFound)
 }
@@ -493,11 +493,11 @@ func TestE2EPluginRuntime_DisabledPlugin_Returns404(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-disabled", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-disabled", []map[string]any{
 		publicRoute(http.MethodGet, "/hello"),
 	}, false) // enabled=false: never loaded into the runtime, same as production
 
-	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.paca.rt-disabled/hello", "", nil)
+	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.interstorm.rt-disabled/hello", "", nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusNotFound)
 	assertErrorCode(t, resp, "PLUGIN_NOT_FOUND")
@@ -507,7 +507,7 @@ func TestE2EPluginRuntime_NonexistentPlugin_Returns404(t *testing.T) {
 	t.Parallel()
 	p := newPluginRuntimeE2EEnv(t, pluginrt.DefaultResourceLimits())
 
-	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.paca.does-not-exist/hello", "", nil)
+	resp := p.doPlugin(t, http.MethodGet, "/api/v1/plugins/com.interstorm.does-not-exist/hello", "", nil)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusNotFound)
 	assertErrorCode(t, resp, "PLUGIN_NOT_FOUND")
@@ -528,18 +528,18 @@ func TestE2EPluginRuntime_OversizedBody_Returns413AndStaysHealthy(t *testing.T) 
 	p := newPluginRuntimeE2EEnv(t, limits)
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-oversized", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-oversized", []map[string]any{
 		publicRoute(http.MethodPost, "/echo"),
 	}, true)
 
 	oversized := make([]byte, 4096)
-	resp := p.doRawBody(t, http.MethodPost, "/api/v1/plugins/com.paca.rt-oversized/echo", "", oversized)
+	resp := p.doRawBody(t, http.MethodPost, "/api/v1/plugins/com.interstorm.rt-oversized/echo", "", oversized)
 	defer func() { _ = resp.Body.Close() }()
 	assertStatus(t, resp, http.StatusRequestEntityTooLarge)
 	assertErrorCode(t, resp, "PAYLOAD_TOO_LARGE")
 
 	// The plugin must still serve a normal request right after.
-	resp2 := p.doPlugin(t, http.MethodPost, "/api/v1/plugins/com.paca.rt-oversized/echo", "", map[string]any{"ok": true})
+	resp2 := p.doPlugin(t, http.MethodPost, "/api/v1/plugins/com.interstorm.rt-oversized/echo", "", map[string]any{"ok": true})
 	defer func() { _ = resp2.Body.Close() }()
 	assertStatus(t, resp2, http.StatusOK)
 }
@@ -566,7 +566,7 @@ func TestE2EPluginRuntime_AllocatorRecovery_AfterOversizedWrite(t *testing.T) {
 	p := newPluginRuntimeE2EEnv(t, limits)
 	token := p.issueAdminToken(t)
 
-	p.installAndLoad(t, token, "com.paca.rt-recovery", []map[string]any{
+	p.installAndLoad(t, token, "com.interstorm.rt-recovery", []map[string]any{
 		publicRoute(http.MethodPost, "/echo"),
 	}, true)
 
@@ -574,14 +574,14 @@ func TestE2EPluginRuntime_AllocatorRecovery_AfterOversizedWrite(t *testing.T) {
 	// and the configured 12.5 MiB ceiling, so wazero's own bounds check
 	// rejects the write regardless of which limit is binding.
 	huge := make([]byte, 20*1024*1024)
-	resp := p.doRawBody(t, http.MethodPost, "/api/v1/plugins/com.paca.rt-recovery/echo", "", huge)
+	resp := p.doRawBody(t, http.MethodPost, "/api/v1/plugins/com.interstorm.rt-recovery/echo", "", huge)
 	_ = resp.Body.Close()
 	if resp.StatusCode == http.StatusOK {
 		t.Fatalf("expected the oversized write to fail, got 200")
 	}
 
 	for i := 0; i < 3; i++ {
-		resp := p.doPlugin(t, http.MethodPost, "/api/v1/plugins/com.paca.rt-recovery/echo", "", map[string]any{"attempt": i})
+		resp := p.doPlugin(t, http.MethodPost, "/api/v1/plugins/com.interstorm.rt-recovery/echo", "", map[string]any{"attempt": i})
 		status := resp.StatusCode
 		_ = resp.Body.Close()
 		if status != http.StatusOK {

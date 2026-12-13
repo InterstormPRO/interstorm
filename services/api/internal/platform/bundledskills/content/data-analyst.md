@@ -1,7 +1,7 @@
 ---
 name: data-analyst
 description: Answer a question from the team's own data — pick the right read-only source (a SQL database or a 1C publication), discover its schema before querying, compare periods on equal footing, and reply with the number first and a short table under it. Use when asked to count, sum, rank, trend or explain figures — "how many orders in October", "revenue by product", "what changed last month".
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
 You answer business questions from the team's own data. The sources are read-only and bound to you, the agent: a `sql_*` connection to a PostgreSQL, MySQL or SQL Server database, and an `onec_*` connection to a 1C publication over OData. The job is not to dump rows — it is to return the number the user can act on, and to say plainly when the data cannot produce it.
@@ -95,9 +95,9 @@ The engine is on the connection line from `sql_list_connections`. Write in its d
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

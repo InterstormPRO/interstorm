@@ -10,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // MigrationReport lists what [MigrateLocalToStore] found and copied.

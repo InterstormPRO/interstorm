@@ -38,7 +38,7 @@ type Document struct {
 	UpdatedAt   time.Time
 	DeletedAt   *time.Time // non-nil = soft-deleted
 	// Source names the repository file a managed copy is pushed from; nil
-	// for a document created in Paca.
+	// for a document created in Interstorm PRO.
 	Source *DocSource
 	// SourceLocked refuses content and title edits that do not come from
 	// Source's repository (see UpdateDocumentInput.Source).

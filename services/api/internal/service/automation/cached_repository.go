@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	"github.com/Paca-AI/api/internal/platform/cache"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
 )
 
 // CachedRepository decorates an automationdom.Repository with a Redis-backed

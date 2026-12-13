@@ -74,7 +74,7 @@ func newE2EIDP(t *testing.T) *e2eIDP {
 			return
 		}
 		payload := map[string]any{
-			"iss": idp.srv.URL, "aud": "paca-e2e", "nonce": nonce,
+			"iss": idp.srv.URL, "aud": "interstorm-e2e", "nonce": nonce,
 			"iat": time.Now().Unix(), "exp": time.Now().Add(time.Hour).Unix(),
 		}
 		for k, v := range claims {
@@ -102,7 +102,7 @@ func (idp *e2eIDP) signInAs(claims map[string]any) {
 }
 
 // ssoBrowser is a cookie-keeping client that follows the redirect chain
-// Paca → provider → Paca callback, stopping at the first redirect back into
+// Interstorm PRO → provider → Interstorm PRO callback, stopping at the first redirect back into
 // the web app (which this API-only test server does not serve).
 func ssoBrowser(t *testing.T, env *e2eEnv) *http.Client {
 	t.Helper()
@@ -171,7 +171,7 @@ func TestSSOSignIn(t *testing.T) {
 
 	provider := map[string]any{
 		"slug": "corp", "display_name": "Corp SSO", "issuer_url": idp.srv.URL,
-		"client_id": "paca-e2e", "client_secret": "s3cret",
+		"client_id": "interstorm-e2e", "client_secret": "s3cret",
 		"enabled": true, "auto_provision": true,
 	}
 
@@ -336,7 +336,7 @@ func TestSSOSignIn(t *testing.T) {
 		delete(update, "client_secret")
 		update["group_policy_enabled"] = true
 		update["group_claim"] = "realm_access.roles"
-		update["allowed_groups"] = []string{"paca-users"}
+		update["allowed_groups"] = []string{"interstorm-users"}
 		status, out := doJSON(t, env, root, http.MethodPut, "/api/v1/admin/sso/providers/"+providerID, update)
 		if status != http.StatusOK {
 			t.Fatalf("enable group policy: want 200, got %d (%s)", status, out.ErrorCode)
@@ -366,7 +366,7 @@ func TestSSOSignIn(t *testing.T) {
 		}
 		idp.signInAs(map[string]any{
 			"sub": "u-2", "email": "bob@corp.example", "email_verified": true,
-			"realm_access": map[string]any{"roles": []string{"guest", "paca-users"}},
+			"realm_access": map[string]any{"roles": []string{"guest", "interstorm-users"}},
 		})
 		if landed := ssoSignIn(t, env, ssoBrowser(t, env), "corp", ""); landed != "/home" {
 			t.Fatalf("landed on %q, want /home", landed)

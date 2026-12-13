@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	"github.com/Paca-AI/api/internal/events"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 func mailTriggerNode(t *testing.T, mailboxID *uuid.UUID) *automationdom.Node {
@@ -380,7 +380,7 @@ func TestMailTriggerTypeIsRegisteredWithTheBlockCatalog(t *testing.T) {
 // joined, and joining it is three separate places in this file. A missing one is silent —
 // the group exists, the entries pile up, nothing runs.
 func TestStreamMailActivitiesIsReadByTheConsumer(t *testing.T) {
-	if events.StreamMailActivities != "paca.mail_activities" {
+	if events.StreamMailActivities != "interstorm.mail_activities" {
 		t.Fatalf("stream = %q, the mail service and the engine must name the same key", events.StreamMailActivities)
 	}
 	source := automationStreams

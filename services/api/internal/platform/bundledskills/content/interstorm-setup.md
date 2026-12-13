@@ -1,10 +1,10 @@
 ---
-name: paca-setup
-description: Configure the Paca MCP server for use with Claude Code or Claude Desktop. Use when setting up Paca for the first time, adding or editing the MCP server config, troubleshooting connectivity, or installing the Paca skills globally. Walks the user through prerequisites, config file generation, verification, and optional global skill install.
-compatibility: Requires Node.js 18+ and a running Paca instance.
+name: interstorm-setup
+description: Configure the Interstorm PRO MCP server for use with Claude Code or Claude Desktop. Use when setting up Interstorm PRO for the first time, adding or editing the MCP server config, troubleshooting connectivity, or installing the Interstorm PRO skills globally. Walks the user through prerequisites, config file generation, verification, and optional global skill install.
+compatibility: Requires Node.js 18+ and a running Interstorm PRO instance.
 ---
 
-You are helping the user configure the Paca MCP server for their Claude Code environment.
+You are helping the user configure the Interstorm PRO MCP server for their Claude Code environment.
 
 Walk the user through the setup interactively, step by step. Do not dump all instructions at once — confirm each step before proceeding.
 
@@ -15,9 +15,9 @@ Walk the user through the setup interactively, step by step. Do not dump all ins
 ### Step 1 — Check prerequisites
 
 Ask the user to confirm:
-- [ ] Paca is running (local: `http://localhost:8080`, or their hosted URL)
+- [ ] Interstorm PRO is running (local: `http://localhost:8080`, or their hosted URL)
 - [ ] Node.js 18+ is installed (`node --version`)
-- [ ] They have a Paca API key (Settings → API Keys inside Paca UI)
+- [ ] They have an Interstorm PRO API key (Settings → API Keys inside Interstorm PRO UI)
 
 If any prerequisite is missing, guide the user to resolve it before continuing.
 
@@ -29,7 +29,7 @@ Ask which environment they want to configure:
 → Create or edit `.claude/mcp.json` in the project root.
 
 **B. Claude Code (CLI) — global**
-→ Run: `claude mcp add paca --env PACA_API_KEY=<key> --env PACA_API_URL=<url> -- npx -y @paca-ai/paca-mcp`
+→ Run: `claude mcp add interstorm --env INTERSTORM_API_KEY=<key> --env INTERSTORM_API_URL=<url> -- npx -y @interstormpro/interstorm-mcp`
 
 **C. Claude Desktop**
 → Edit the config file for your OS:
@@ -44,12 +44,12 @@ Based on their choice, generate the exact config block. Example for option A (`.
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "<their-api-key>",
-        "PACA_API_URL": "<their-paca-url>"
+        "INTERSTORM_API_KEY": "<their-api-key>",
+        "INTERSTORM_API_URL": "<their-interstorm-url>"
       }
     }
   }
@@ -68,26 +68,26 @@ For options B and C, show the command/snippet and ask the user to apply it.
 
 Once configured, ask the user to restart Claude Code / Claude Desktop, then test with:
 
-> "List my Paca projects"
+> "List my Interstorm PRO projects"
 
-If Paca tools appear and return results, setup is complete. If not, check:
+If Interstorm PRO tools appear and return results, setup is complete. If not, check:
 1. JSON syntax is valid
 2. API key is correct (no extra spaces)
-3. Paca API URL is reachable (`curl <PACA_API_URL>/api/v1/health`)
+3. Interstorm PRO API URL is reachable (`curl <INTERSTORM_API_URL>/api/v1/health`)
 4. Node.js / npx is in PATH
 
-### Step 6 — Install the Paca skills globally (optional)
+### Step 6 — Install the Interstorm PRO skills globally (optional)
 
-Offer to run the skill installer so `/paca` and related skills are always available — not just in Claude Code, but in Gemini CLI, Cursor, and any AGENTS.md-reading tool too. Pass through the `PACA_API_URL` / `PACA_API_KEY` already collected in Step 1 — the installer fetches skill content from that instance's own API (matching the exact version it's running) rather than GitHub, and `PACA_API_URL` is required for this unless the user is running from a local clone of the Paca repo instead:
+Offer to run the skill installer so `/interstorm` and related skills are always available — not just in Claude Code, but in Gemini CLI, Cursor, and any AGENTS.md-reading tool too. Pass through the `INTERSTORM_API_URL` / `INTERSTORM_API_KEY` already collected in Step 1 — the installer fetches skill content from that instance's own API (matching the exact version it's running) rather than GitHub, and `INTERSTORM_API_URL` is required for this unless the user is running from a local clone of the Interstorm PRO repo instead:
 
 ```bash
-PACA_API_URL=<their-paca-url> PACA_API_KEY=<their-api-key> \
-  curl -fsSL https://raw.githubusercontent.com/Paca-AI/paca/master/scripts/install-paca-skills.sh | bash
+INTERSTORM_API_URL=<their-interstorm-url> INTERSTORM_API_KEY=<their-api-key> \
+  curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/install-interstorm-skills.sh | bash
 ```
 
 Review the script before running it — `curl | bash` executes remote code directly. This also requires `jq` to be installed.
 
-If the user has plugins enabled on their Paca instance that contribute their own skills, no extra step is needed — the same `PACA_API_URL`/`PACA_API_KEY` above pulls those in automatically alongside Paca's own bundled set.
+If the user has plugins enabled on their Interstorm PRO instance that contribute their own skills, no extra step is needed — the same `INTERSTORM_API_URL`/`INTERSTORM_API_KEY` above pulls those in automatically alongside Interstorm PRO's own bundled set.
 
 ---
 
@@ -95,5 +95,5 @@ If the user has plugins enabled on their Paca instance that contribute their own
 
 | Variable | Required | Description |
 |---|---|---|
-| `PACA_API_KEY` | Yes | API key from Paca → Settings → API Keys |
-| `PACA_API_URL` | No (default: `http://localhost:8080`) | Your Paca instance URL |
+| `INTERSTORM_API_KEY` | Yes | API key from Interstorm PRO → Settings → API Keys |
+| `INTERSTORM_API_URL` | No (default: `http://localhost:8080`) | Your Interstorm PRO instance URL |

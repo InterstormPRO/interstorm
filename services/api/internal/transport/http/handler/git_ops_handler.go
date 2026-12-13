@@ -10,13 +10,13 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
-	gitsvc "github.com/Paca-AI/api/internal/service/git"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
+	gitsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // GitOps is what the day-to-day Git endpoints need from the Git service.
@@ -62,7 +62,7 @@ type GitOps interface {
 
 // conversationHeader carries the conversation a tool call runs in; the service
 // keeps it only if the calling agent owns it.
-const conversationHeader = "X-Paca-Conversation-Id"
+const conversationHeader = "X-Interstorm-Conversation-Id"
 
 // WithOps enables the change-request, review, comment and CI endpoints.
 func (h *GitHandler) WithOps(o GitOps) *GitHandler {
@@ -539,7 +539,7 @@ func (h *GitHandler) SetAgentTrigger(w http.ResponseWriter, r *http.Request) {
 }
 
 // GetTaskGit handles GET /projects/:projectId/tasks/:taskId/git: the pull/merge
-// requests and branches linked to a task. It reads Paca's own records, not the
+// requests and branches linked to a task. It reads Interstorm PRO's own records, not the
 // platform, so it needs only access to the task.
 func (h *GitHandler) GetTaskGit(w http.ResponseWriter, r *http.Request) {
 	projectID, ok := gitProjectID(w, r)

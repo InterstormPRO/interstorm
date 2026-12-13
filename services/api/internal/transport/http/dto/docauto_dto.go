@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // --- forms -----------------------------------------------------------------

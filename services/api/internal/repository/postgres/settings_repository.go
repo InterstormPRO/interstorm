@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
+	settingsdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/settings"
 )
 
 // settingsColumns is shared between Get and WithLock's locked read so the

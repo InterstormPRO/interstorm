@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
 )
 
 func newTestManager() *jwttoken.Manager {

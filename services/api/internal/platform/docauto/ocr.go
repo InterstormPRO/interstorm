@@ -13,7 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // Word is one recognised token with its page geometry. Confidence is -1 when

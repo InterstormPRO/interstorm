@@ -15,15 +15,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	exportdom "github.com/Paca-AI/api/internal/domain/export"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/storage"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	exportdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/export"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/storage"
 )
 
 // ---- fakes ----
@@ -340,7 +340,7 @@ func newHarness(taskCount int) *harness {
 		store: &fakeStore{objects: map[string][]byte{}}, pub: &fakePublisher{},
 		now: time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC),
 	}
-	h.svc = New(h.repo, fakeProjects{p: &projectdom.Project{ID: pid, Name: "Paca", TaskIDPrefix: "PAC"}},
+	h.svc = New(h.repo, fakeProjects{p: &projectdom.Project{ID: pid, Name: "Interstorm PRO", TaskIDPrefix: "PAC"}},
 		fakeMembers{}, tasks, fakeSprints{}, h.docs, h.acts, h.store, "bucket", h.pub, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	h.svc.now = func() time.Time { return h.now }
 	return h
@@ -464,7 +464,7 @@ func TestExecute_BuildsArchiveWithEverything(t *testing.T) {
 	if got.ExpiresAt == nil || !got.ExpiresAt.Equal(h.now.Add(exportdom.RetentionPeriod)) {
 		t.Errorf("expires_at = %v", got.ExpiresAt)
 	}
-	wantKey := "exports/projects/" + h.pid.String() + "/" + e.ID.String() + "/Paca-export-2026-10-03.zip"
+	wantKey := "exports/projects/" + h.pid.String() + "/" + e.ID.String() + "/Interstorm-PRO-export-2026-10-03.zip"
 	if got.FileKey == nil || *got.FileKey != wantKey {
 		t.Fatalf("file key = %v, want %s", got.FileKey, wantKey)
 	}
@@ -607,7 +607,7 @@ func TestGetAndDownload(t *testing.T) {
 	if err != nil || !strings.HasPrefix(url, "https://files.example/exports/projects/") || ttl <= 0 {
 		t.Fatalf("download = %q %v %v", url, ttl, err)
 	}
-	if got := h.store.presigned[0]; got != `attachment; filename="Paca-export-2026-10-03.zip"` {
+	if got := h.store.presigned[0]; got != `attachment; filename="Interstorm-PRO-export-2026-10-03.zip"` {
 		t.Errorf("content disposition = %q", got)
 	}
 

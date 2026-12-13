@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// The per-project document change sequence (Paca-AI/paca#747, PR 2).
+// The per-project document change sequence (InterstormPRO/interstorm#747, PR 2).
 
 // docSeq reads a document's seq and created_seq straight from the row.
 func docSeq(t *testing.T, env *e2eEnv, docID string) (seq, createdSeq int64) {
@@ -196,7 +196,7 @@ func TestDocSeq_MigrationNumbersExistingRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, q := range []string{
-		`SELECT set_config('paca.skip_doc_seq', 'on', true)`,
+		`SELECT set_config('interstorm.skip_doc_seq', 'on', true)`,
 		`UPDATE documents SET seq = 0, created_seq = 0, created_at = '2026-01-01'::timestamptz + (CASE title WHEN 'first' THEN 1 WHEN 'second' THEN 2 ELSE 3 END) * interval '1 minute'`,
 		`UPDATE documents SET deleted_at = now() WHERE title = 'gone'`,
 		`DELETE FROM doc_sync_state`,

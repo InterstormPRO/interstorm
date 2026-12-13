@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 // passwordSetTokenRow is the sqlx read/write model for password_set_tokens.

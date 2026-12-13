@@ -14,9 +14,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // maxPeekBody bounds how much of a request body a resolver reads to find the

@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // Installer downloads marketplace plugin artifacts and installs them into the
@@ -63,7 +63,7 @@ func (i *Installer) Install(ctx context.Context, item MarketplacePlugin, checkMa
 		return plugindom.PluginManifest{}, err
 	}
 
-	tmpRoot, err := os.MkdirTemp("", "paca-plugin-install-*")
+	tmpRoot, err := os.MkdirTemp("", "interstorm-plugin-install-*")
 	if err != nil {
 		return plugindom.PluginManifest{}, fmt.Errorf("create temp dir: %w", err)
 	}

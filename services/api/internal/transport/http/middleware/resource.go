@@ -7,7 +7,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
 )
 
 // ResourceResolver builds the IAM resource name a request acts on

@@ -275,7 +275,7 @@ DECLARE
 BEGIN
     -- Serialise identifier writes (rare) so two concurrent inserts cannot both
     -- pass the check; the lock is released at transaction end.
-    PERFORM pg_advisory_xact_lock(hashtextextended('paca.account_identifiers', 0));
+    PERFORM pg_advisory_xact_lock(hashtextextended('interstorm.account_identifiers', 0));
     broken := account_identifier_conflict(NEW.id);
     IF broken IS NOT NULL THEN
         RAISE EXCEPTION 'duplicate live account %', broken

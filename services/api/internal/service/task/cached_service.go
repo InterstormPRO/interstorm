@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/platform/cache"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
 )
 
 // CachedService decorates a taskdom.Service with a Valkey/Redis-backed cache.

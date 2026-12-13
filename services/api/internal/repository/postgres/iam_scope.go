@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // scopeAttr is the SQL behind one condition attribute of a resource kind: a

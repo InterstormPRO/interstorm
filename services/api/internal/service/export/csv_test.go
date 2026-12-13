@@ -10,7 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 func TestNeutralizeFormula(t *testing.T) {
@@ -77,7 +77,7 @@ func TestCustomFieldString(t *testing.T) {
 func TestExportFileName(t *testing.T) {
 	now := time.Date(2026, 10, 3, 12, 0, 0, 0, time.UTC)
 	for in, want := range map[string]string{
-		"Paca":                   "Paca-export-2026-10-03.zip",
+		"Interstorm PRO":                   "Interstorm-PRO-export-2026-10-03.zip",
 		"My Project / v2":        "My-Project-v2-export-2026-10-03.zip",
 		`evil"; filename="x.exe`: "evil-filename-x.exe-export-2026-10-03.zip",
 		"!!!":                    "project-export-2026-10-03.zip",

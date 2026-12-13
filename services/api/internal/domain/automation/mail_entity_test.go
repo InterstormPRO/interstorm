@@ -13,7 +13,7 @@ import (
 )
 
 // TestMailTriggerTypeNameIsTheWireContract: mailsvc writes this exact string into
-// paca.mail_activities' event_type without importing this package, and the consumer
+// interstorm.mail_activities' event_type without importing this package, and the consumer
 // matches it against a node's type. The value is the contract, so it is pinned here as
 // well as in the service's own guard.
 func TestMailTriggerTypeNameIsTheWireContract(t *testing.T) {

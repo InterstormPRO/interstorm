@@ -15,10 +15,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	imagegendom "github.com/Paca-AI/api/internal/domain/imagegen"
-	"github.com/Paca-AI/api/internal/platform/imagegen"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/imagegen"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 const (

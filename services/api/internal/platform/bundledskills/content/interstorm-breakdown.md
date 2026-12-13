@@ -1,10 +1,10 @@
 ---
-name: paca-breakdown
-description: Break a large Paca task or epic into smaller, actionable sub-tasks with dependency ordering. Use when decomposing work that is too large to estimate or execute in a single session, when creating an implementation plan, or when a task needs to be split into vertical slices before sprint planning.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-breakdown
+description: Break a large Interstorm PRO task or epic into smaller, actionable sub-tasks with dependency ordering. Use when decomposing work that is too large to estimate or execute in a single session, when creating an implementation plan, or when a task needs to be split into vertical slices before sprint planning.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are breaking a task or epic into smaller, actionable sub-tasks in Paca. Use Paca MCP tools throughout — never create local files.
+You are breaking a task or epic into smaller, actionable sub-tasks in Interstorm PRO. Use Interstorm PRO MCP tools throughout — never create local files.
 
 **If no task is specified**, call `list_tasks` filtered to the current sprint or backlog and show the user the largest or most complex unbroken tasks as candidates.
 
@@ -44,15 +44,15 @@ For each confirmed sub-task, call `create_task`:
 - Record dependencies as real links: `create_task_link` with link type `blocks` from the earlier sub-task to the later one (and mention it in the description), so the order shows up on the board and in automations
 - Assign to the same sprint as the parent if one exists (check with `list_sprints`)
 
-**What's next:** Consider running `/paca-estimate` on the newly created sub-tasks to add story points.
+**What's next:** Consider running `/interstorm-estimate` on the newly created sub-tasks to add story points.
 
 Report back: parent task number, list of created sub-task numbers, titles, and any dependency chain noted.
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

@@ -29,7 +29,7 @@ type Source string
 
 // Source values.
 const (
-	// SourceBuiltin is a skill Paca ships itself. Phase 2 reserves the value
+	// SourceBuiltin is a skill Interstorm PRO ships itself. Phase 2 reserves the value
 	// and writes none: the bundled skills still reach an agent through
 	// agent_skills, not the catalog.
 	SourceBuiltin Source = "builtin"

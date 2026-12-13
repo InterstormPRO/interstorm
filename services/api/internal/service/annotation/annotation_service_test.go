@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // ---------------------------------------------------------------------------

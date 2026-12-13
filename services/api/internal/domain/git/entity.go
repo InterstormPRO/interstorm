@@ -67,7 +67,7 @@ type Repository struct {
 	// when the connection needs a webhook per repository and none could be
 	// registered automatically. Read for listings only; it is not stored.
 	WebhookURL string
-	// WebhookAttempted tells whether Paca ever tried to register a webhook for
+	// WebhookAttempted tells whether Interstorm PRO ever tried to register a webhook for
 	// this repository (a repository carried over from a plugin's own storage
 	// has not). Read for listings only; it is not stored on the repository.
 	WebhookAttempted bool
@@ -124,7 +124,7 @@ type ChangeRequest struct {
 	URL          string
 	MergedAt     *time.Time
 	// OpenedByAgentID/OpenedConversationID name the agent run that opened the
-	// request through Paca; nil for requests opened elsewhere. Feedback and CI
+	// request through Interstorm PRO; nil for requests opened elsewhere. Feedback and CI
 	// failures on such a request go back to that agent.
 	OpenedByAgentID      *uuid.UUID
 	OpenedConversationID *uuid.UUID
@@ -182,7 +182,7 @@ type AccessSession struct {
 	CreatedAt   time.Time
 }
 
-// IndexedComment records a comment Paca posted, so a later reply on its thread
+// IndexedComment records a comment Interstorm PRO posted, so a later reply on its thread
 // can be routed back to the agent that wrote it.
 type IndexedComment struct {
 	RepositoryID   uuid.UUID

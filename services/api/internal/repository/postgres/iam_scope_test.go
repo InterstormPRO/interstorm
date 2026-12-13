@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 func condNode(key, op string, vals ...string) *iam.Node {

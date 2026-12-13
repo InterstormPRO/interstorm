@@ -11,11 +11,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	"github.com/Paca-AI/api/internal/platform/llm"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	"github.com/Paca-AI/api/internal/platform/stt"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/llm"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/stt"
 )
 
 // probeWAV is one second of 16 kHz mono silence. A transcription endpoint
@@ -279,7 +279,7 @@ func (p *ProviderService) TestSTT(ctx context.Context, in meetingdom.STTProvider
 		return nil, fmt.Errorf("%w: base URL and model are required", meetingdom.ErrInvalidProviderSettings)
 	}
 	started := time.Now()
-	if _, err := p.newSTT(cfg).Transcribe(ctx, "paca-probe.wav", "audio/wav", bytes.NewReader(probeWAV)); err != nil {
+	if _, err := p.newSTT(cfg).Transcribe(ctx, "interstorm-probe.wav", "audio/wav", bytes.NewReader(probeWAV)); err != nil {
 		return &meetingdom.ProviderTestResult{OK: false, Detail: err.Error(), LatencyMS: time.Since(started).Milliseconds()}, nil
 	}
 	return &meetingdom.ProviderTestResult{OK: true, Detail: "provider accepted the probe audio", LatencyMS: time.Since(started).Milliseconds()}, nil

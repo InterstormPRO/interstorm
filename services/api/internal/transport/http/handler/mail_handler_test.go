@@ -12,11 +12,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // The mail handler's own contract is the part no router test can reach: a project is
@@ -375,7 +375,7 @@ func TestMailHandlerMailboxOwnership(t *testing.T) {
 			t.Run(route.name+" belonging "+owner.name, func(t *testing.T) {
 				svc := &fakeMailSvc{mailbox: &maildom.Mailbox{
 					ID: mailboxID, ProjectID: owner.owner, Provider: maildom.ProviderYandex360,
-					Email: "support@paca.example", AuthKind: maildom.AuthAppPassword,
+					Email: "support@interstorm.example", AuthKind: maildom.AuthAppPassword,
 					Status: maildom.MailboxActive, AllowSend: true,
 				}}
 				h := newMailTestRouter(svc, &fakeMembers{member: &projectdom.ProjectMember{ID: uuid.New()}})
@@ -551,7 +551,7 @@ func TestMailHandlerNeverAnswersASecretOrACursor(t *testing.T) {
 	svc := &fakeMailSvc{
 		mailbox: &maildom.Mailbox{
 			ID: mailboxID, ProjectID: &project, Provider: maildom.ProviderO365,
-			Email: "support@paca.example", AuthKind: maildom.AuthOAuth,
+			Email: "support@interstorm.example", AuthKind: maildom.AuthOAuth,
 			CredentialSecret: sentinelPassword, HasCredential: true,
 			UIDValidity: 4839201, LastUID: 5748392, HighestModseq: 6657483,
 			Status: maildom.MailboxActive,
@@ -568,7 +568,7 @@ func TestMailHandlerNeverAnswersASecretOrACursor(t *testing.T) {
 	paths := []struct{ name, method, path, body string }{
 		{name: "mailbox list", method: http.MethodGet, path: "/projects/" + project.String() + "/mailboxes"},
 		{name: "mailbox", method: http.MethodGet, path: "/projects/" + project.String() + "/mailboxes/" + mailboxID.String()},
-		{name: "created mailbox", method: http.MethodPost, path: "/projects/" + project.String() + "/mailboxes", body: `{"provider":"o365","email":"support@paca.example","auth_kind":"oauth"}`},
+		{name: "created mailbox", method: http.MethodPost, path: "/projects/" + project.String() + "/mailboxes", body: `{"provider":"o365","email":"support@interstorm.example","auth_kind":"oauth"}`},
 		{name: "updated mailbox", method: http.MethodPatch, path: "/projects/" + project.String() + "/mailboxes/" + mailboxID.String(), body: `{"display_name":"Support"}`},
 		{name: "oauth applications", method: http.MethodGet, path: "/settings/mail/oauth"},
 		{name: "oauth status", method: http.MethodGet, path: "/projects/" + project.String() + "/mail/oauth-statuses"},
@@ -619,7 +619,7 @@ func TestMailHandlerStatusCodes(t *testing.T) {
 	actor := uuid.New()
 
 	svc := &fakeMailSvc{
-		mailbox: &maildom.Mailbox{ID: mailboxID, ProjectID: &project, Provider: maildom.ProviderYandex360, Email: "support@paca.example"},
+		mailbox: &maildom.Mailbox{ID: mailboxID, ProjectID: &project, Provider: maildom.ProviderYandex360, Email: "support@interstorm.example"},
 		thread: &maildom.ThreadDetail{Thread: &maildom.Thread{
 			ID: threadID, MailboxID: mailboxID, ProjectID: &project, TriageStatus: maildom.TriageNew,
 		}},
@@ -636,7 +636,7 @@ func TestMailHandlerStatusCodes(t *testing.T) {
 		body   string
 		want   int
 	}{
-		{name: "connect a mailbox", method: http.MethodPost, path: base + "/mailboxes", body: `{"provider":"yandex360","email":"support@paca.example","auth_kind":"app_password","credential":"abcd"}`, want: http.StatusCreated},
+		{name: "connect a mailbox", method: http.MethodPost, path: base + "/mailboxes", body: `{"provider":"yandex360","email":"support@interstorm.example","auth_kind":"app_password","credential":"abcd"}`, want: http.StatusCreated},
 		{name: "delete a mailbox", method: http.MethodDelete, path: base + "/mailboxes/" + mailboxID.String(), want: http.StatusNoContent},
 		{name: "open a request", method: http.MethodGet, path: base + "/mail/threads/" + threadID.String(), want: http.StatusOK},
 		{name: "clear a badge", method: http.MethodPost, path: base + "/mail/threads/" + threadID.String() + "/seen", want: http.StatusNoContent},
@@ -645,7 +645,7 @@ func TestMailHandlerStatusCodes(t *testing.T) {
 		{name: "test a connection", method: http.MethodPost, path: base + "/mailboxes/" + mailboxID.String() + "/test", want: http.StatusOK},
 		{name: "run a pass", method: http.MethodPost, path: base + "/mailboxes/" + mailboxID.String() + "/sync", want: http.StatusOK},
 		{name: "unlink a task", method: http.MethodDelete, path: base + "/mail/threads/" + threadID.String() + "/task", want: http.StatusOK},
-		{name: "save an oauth app", method: http.MethodPut, path: "/settings/mail/oauth", body: `{"provider":"o365","client_id":"cid","redirect_url":"https://paca.example/cb"}`, want: http.StatusOK},
+		{name: "save an oauth app", method: http.MethodPut, path: "/settings/mail/oauth", body: `{"provider":"o365","client_id":"cid","redirect_url":"https://interstorm.example/cb"}`, want: http.StatusOK},
 		{name: "drop an oauth app", method: http.MethodDelete, path: "/settings/mail/oauth/yandex360", want: http.StatusNoContent},
 	}
 	for _, tc := range cases {
@@ -788,7 +788,7 @@ func TestCreateMailboxIsScopedToThePathProject(t *testing.T) {
 	svc := &fakeMailSvc{mailbox: &maildom.Mailbox{ID: uuid.New(), ProjectID: &project}}
 	h := newMailTestRouter(svc, nil)
 
-	body := `{"provider":" yandex360 ","email":"support@paca.example","auth_kind":" app_password ",` +
+	body := `{"provider":" yandex360 ","email":"support@interstorm.example","auth_kind":" app_password ",` +
 		`"credential":"abcd","project_id":"` + other.String() + `","imap_host":"imap.yandex.ru","imap_port":993,` +
 		`"smtp_host":"smtp.yandex.ru","smtp_port":465,"folders":["INBOX"],"body_window_days":30,"allow_send":true}`
 	rec := doMailRequest(t, h, http.MethodPost, "/projects/"+project.String()+"/mailboxes", body, &actor)
@@ -1193,7 +1193,7 @@ func TestMailHandlerOAuthApplicationsAreWrittenByTheCaller(t *testing.T) {
 	h := newMailTestRouter(svc, nil)
 
 	rec := doMailRequest(t, h, http.MethodPut, "/settings/mail/oauth",
-		`{"provider":" yandex360 ","client_id":"cid","client_secret":"`+secret+`","redirect_url":"https://paca.example/cb","scopes":["mail"]}`, &actor)
+		`{"provider":" yandex360 ","client_id":"cid","client_secret":"`+secret+`","redirect_url":"https://interstorm.example/cb","scopes":["mail"]}`, &actor)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
@@ -1208,7 +1208,7 @@ func TestMailHandlerOAuthApplicationsAreWrittenByTheCaller(t *testing.T) {
 	}
 	// An absent secret keeps the stored one, which is the only way a form that cannot read
 	// the secret back can be saved without erasing it.
-	if rec := doMailRequest(t, h, http.MethodPut, "/settings/mail/oauth", `{"provider":"o365","client_id":"cid2","redirect_url":"https://paca.example/cb"}`, &actor); rec.Code != http.StatusOK {
+	if rec := doMailRequest(t, h, http.MethodPut, "/settings/mail/oauth", `{"provider":"o365","client_id":"cid2","redirect_url":"https://interstorm.example/cb"}`, &actor); rec.Code != http.StatusOK {
 		t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
 	}
 	if svc.oauthIn.ClientSecret != nil {

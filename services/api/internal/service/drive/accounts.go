@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	drivedom "github.com/Paca-AI/api/internal/domain/drive"
+	drivedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/drive"
 )
 
 // oauthStateLifetime bounds how long a consent link stays usable.

@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // fakeStore is an in-memory gitdom.Store covering what the service touches.
@@ -487,7 +487,7 @@ func setup(t *testing.T) (*Service, *fakeStore, *fakeProv) {
 func TestLinkRepository(t *testing.T) {
 	ctx := context.Background()
 	svc, st, pr := setup(t)
-	shared := st.addIdentity("paca-bot", "app-1")
+	shared := st.addIdentity("interstorm-bot", "app-1")
 	pr.resolve = func(r gitprovider.ResolveRepoRequest) (gitprovider.ResolvedRepository, error) {
 		if len(r.Candidates) != 1 || r.Candidates[0].ID != "app-1" {
 			t.Errorf("candidates = %+v", r.Candidates)
@@ -516,7 +516,7 @@ func TestLinkRepository(t *testing.T) {
 func TestLinkRepository_Description(t *testing.T) {
 	ctx := context.Background()
 	svc, st, pr := setup(t)
-	st.addIdentity("paca-bot", "app-1")
+	st.addIdentity("interstorm-bot", "app-1")
 	pr.resolve = func(r gitprovider.ResolveRepoRequest) (gitprovider.ResolvedRepository, error) {
 		return gitprovider.ResolvedRepository{
 			Repository: gitprovider.Repository{Ref: gitprovider.RepoRef{Host: "git.example", FullPath: "acme/web"}},
@@ -1019,9 +1019,9 @@ func TestFindTaskRefs(t *testing.T) {
 	}{
 		{"feat/PACA-12-login", []taskRef{{"PACA", 12}}},
 		{"Fix PACA-12", []taskRef{{"PACA", 12}}},
-		{"paca/PACA-1", []taskRef{{"PACA", 1}}},
+		{"interstorm/PACA-1", []taskRef{{"PACA", 1}}},
 		{"fix-PACA-12-login", []taskRef{{"PACA", 12}}},
-		{"feat-paca-12", []taskRef{{"paca", 12}}},
+		{"feat-interstorm-12", []taskRef{{"interstorm", 12}}},
 		{"TRIM-UI-200", nil},
 		{"fix TRIM-UI-200 and PACA-7", []taskRef{{"PACA", 7}}},
 	}

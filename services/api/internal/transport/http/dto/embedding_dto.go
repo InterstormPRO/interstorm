@@ -3,7 +3,7 @@ package dto
 import (
 	"time"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
 )
 
 // EmbeddingModelResponse is one catalog model row.

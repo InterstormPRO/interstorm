@@ -3,8 +3,8 @@ package dto_test
 import (
 	"testing"
 
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
 )
 
 // TestMarketplacePluginListResponseFromCatalog_ArtifactsRoundtrip verifies
@@ -14,7 +14,7 @@ func TestMarketplacePluginListResponseFromCatalog_ArtifactsRoundtrip(t *testing.
 	catalog := &pluginrt.MarketplaceCatalog{
 		Plugins: []pluginrt.MarketplacePlugin{
 			{
-				Name:    "com.paca.test",
+				Name:    "com.interstorm.test",
 				Version: "1.0.0",
 				Artifacts: pluginrt.MarketplacePluginArtifact{
 					BackendTarGzURL:    "https://example.com/backend.tar.gz",

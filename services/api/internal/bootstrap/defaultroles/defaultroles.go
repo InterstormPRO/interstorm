@@ -1,4 +1,4 @@
-// Package defaultroles holds the roles Paca ships, as embedded IAM policy
+// Package defaultroles holds the roles Interstorm PRO ships, as embedded IAM policy
 // documents.
 //
 // Two kinds exist:

@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 // ActionRegistry is the part of the IAM action registry the service keeps in
@@ -32,7 +32,7 @@ func New(repo plugindom.Repository) *Service {
 	return &Service{repo: repo}
 }
 
-// WithHostVersion sets the running Paca build's version, used to enforce each
+// WithHostVersion sets the running Interstorm PRO build's version, used to enforce each
 // manifest's declared MinCoreVersion at install/update time. Left unset (or
 // set to a non-release string like "dev"), the check never rejects a plugin
 // — see plugindom.PluginManifest.CheckMinCoreVersion.

@@ -12,8 +12,8 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // fakeIAMStore serves fixed grants per principal, or err for every lookup.

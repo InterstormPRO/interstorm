@@ -6,8 +6,8 @@ import (
 
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	"github.com/Paca-AI/api/internal/platform/jev"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/jev"
 )
 
 func TestResolveAutoAgent_NoCandidates(t *testing.T) {

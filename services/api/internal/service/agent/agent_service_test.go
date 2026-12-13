@@ -10,12 +10,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // ---------------------------------------------------------------------------
@@ -1679,10 +1679,10 @@ func TestAddSkill_Success(t *testing.T) {
 
 func TestAddSkill_ReservedName_ReturnsError(t *testing.T) {
 	reservedNames := []string{
-		"paca-trigger-task-assigned",
-		"paca-trigger-doc-comment",
-		"paca-trigger-chat",
-		"paca-trigger-description-write",
+		"interstorm-trigger-task-assigned",
+		"interstorm-trigger-doc-comment",
+		"interstorm-trigger-chat",
+		"interstorm-trigger-description-write",
 	}
 
 	for _, name := range reservedNames {

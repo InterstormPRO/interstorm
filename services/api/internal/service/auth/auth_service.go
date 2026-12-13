@@ -12,11 +12,11 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
 )
 
 // mfaChallengeTTL is how long a user has, after entering the right password,
@@ -386,7 +386,7 @@ func (s *Service) rotateRefreshToken(ctx context.Context, refreshToken, wantScop
 // Also reissues a fresh domainauth.ScopeAnnotation pair on every call (the
 // returned TokenPair's Annotation* fields) — piggybacking the annotation
 // pair's effective lifetime on ordinary web-app usage, the same "ride the
-// main session's cadence" reasoning paca_port/paca_scheme already follow.
+// main session's cadence" reasoning interstorm_port/interstorm_scheme already follow.
 // Without this, a user who mostly works in the main app and only
 // occasionally opens a forwarded preview could find the extension silently
 // logged out the moment more than one refresh-TTL passes between two

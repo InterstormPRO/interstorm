@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // Spreadsheet markup works on cells: a user clicks a cell in the preview, names

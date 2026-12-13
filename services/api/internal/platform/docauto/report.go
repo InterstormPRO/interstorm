@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
 )
 
 // ExtractText returns the visible text of a document the fill block produced.

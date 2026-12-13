@@ -34,8 +34,8 @@ import (
 
 	"github.com/google/uuid"
 
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	platformdocauto "github.com/Paca-AI/api/internal/platform/docauto"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
 )
 
 // Confidence per rule. The editor shows them so a user can see which guesses

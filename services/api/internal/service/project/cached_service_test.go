@@ -14,10 +14,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	projectsvc "github.com/Paca-AI/api/internal/service/project"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	projectsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/project"
 )
 
 // ---------------------------------------------------------------------------
@@ -33,7 +33,7 @@ func newCacheStore(t *testing.T) *cache.Store {
 	mr := miniredis.RunT(t)
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
-	return cache.NewStore(client, "paca:")
+	return cache.NewStore(client, "interstorm:")
 }
 
 const projectTTL = 5 * time.Minute

@@ -9,11 +9,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	"github.com/Paca-AI/api/internal/platform/officeconvert"
-	"github.com/Paca-AI/api/internal/service/preview"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/officeconvert"
+	"github.com/InterstormPRO/interstorm/services/api/internal/service/preview"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // PDF previews of Office documents.
@@ -90,7 +90,7 @@ func writeOfficePreview(
 
 // writeAttachmentBytes writes an attachment with the headers the in-app
 // preview needs: inline when the browser can render the type without
-// executing as Paca's origin (see conversationAttachmentResponsePolicy), a
+// executing as Interstorm PRO's origin (see conversationAttachmentResponsePolicy), a
 // download otherwise. forceDownload also means the caller asked for the file
 // itself, so the safe-inline rule is skipped on purpose.
 func writeAttachmentBytes(w http.ResponseWriter, fileName, contentType string, forceDownload bool, data []byte) {

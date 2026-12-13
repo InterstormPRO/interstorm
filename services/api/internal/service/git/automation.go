@@ -10,9 +10,9 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 // The automation node types the Git integration contributes. They belong to
@@ -37,7 +37,7 @@ const (
 	// TriggerPRCommented fires when someone comments on a task's request.
 	TriggerPRCommented = "git.pr_comment_created"
 	// TriggerPRCICompleted fires when a CI check finishes on a task's request
-	// (Paca's own run status excluded). Follow it with a git.pr_ci_status
+	// (Interstorm PRO's own run status excluded). Follow it with a git.pr_ci_status
 	// condition to react to the overall result.
 	TriggerPRCICompleted = "git.pr_ci_completed"
 
@@ -458,7 +458,7 @@ func (s *Service) automationComment(ctx context.Context, n *automationNode) (boo
 	_, err = run(s, ctx, sc, t, "automation.comment", subject, func() (gitprovider.CommentResult, error) {
 		return t.api.Comment(ctx, gitprovider.CommentRequest{Target: t.target,
 			Subject: gitprovider.SubjectRef{Kind: gitprovider.SubjectChangeRequest, Number: cr.Number},
-			Body:    cfg.Body + "\n\n---\n<sub>Posted by a Paca automation</sub>", IdempotencyKey: key})
+			Body:    cfg.Body + "\n\n---\n<sub>Posted by an Interstorm PRO automation</sub>", IdempotencyKey: key})
 	})
 	if err != nil {
 		return false, fmt.Errorf("comment on pull request: %w", err)
@@ -564,15 +564,15 @@ func isIssueBody(ev *gitprovider.Event) bool {
 		(ev.Location == nil || ev.Location.CommentID == "")
 }
 
-// postedByPaca reports whether text carries the footer Paca appends to what it
+// postedByInterstorm reports whether text carries the footer Interstorm PRO appends to what it
 // posts (an agent's comment, or git.comment_pr). Through a personal access
 // token or OAuth identity such a comment comes back from the platform with a
 // human author, so the footer is what tells it apart from a person's.
 //
 // The footer is always the trailing block, so only text that ends with it
-// counts: a person's reply that quotes a Paca comment keeps its own footer
+// counts: a person's reply that quotes an Interstorm PRO comment keeps its own footer
 // mid-text and still triggers.
-func postedByPaca(text string) bool {
+func postedByInterstorm(text string) bool {
 	text = strings.TrimSpace(text)
 	if !strings.HasSuffix(text, "</sub>") {
 		return false
@@ -582,13 +582,13 @@ func postedByPaca(text string) bool {
 		return false
 	}
 	tail := text[i:]
-	return strings.HasSuffix(tail, "via Paca</sub>") || strings.Contains(tail, "via [Paca](") ||
-		strings.HasSuffix(tail, "a Paca automation</sub>")
+	return strings.HasSuffix(tail, "via Interstorm PRO</sub>") || strings.Contains(tail, "via [Interstorm PRO](") ||
+		strings.HasSuffix(tail, "an Interstorm PRO automation</sub>")
 }
 
 // emitEventTriggers feeds the triggers that come straight from a webhook event
 // (ready for review, a review, a comment, a finished check) to every task the
-// event's request is linked to. A comment or review by a bot, or one Paca
+// event's request is linked to. A comment or review by a bot, or one Interstorm PRO
 // posted itself, never triggers: an automation that comments would otherwise
 // start itself again.
 func (s *Service) emitEventTriggers(ctx context.Context, repo *gitdom.Repository, ev *gitprovider.Event) {
@@ -596,7 +596,7 @@ func (s *Service) emitEventTriggers(ctx context.Context, repo *gitdom.Repository
 		return
 	}
 	sub := ev.Subject
-	human := ev.Actor.Kind != gitprovider.ActorBot && !postedByPaca(ev.Text)
+	human := ev.Actor.Kind != gitprovider.ActorBot && !postedByInterstorm(ev.Text)
 	if sub != nil && sub.Kind == gitprovider.SubjectIssue {
 		if isIssueBody(ev) && human {
 			title, _, _ := strings.Cut(strings.TrimSpace(ev.Text), "\n")
@@ -634,7 +634,7 @@ func (s *Service) emitEventTriggers(ctx context.Context, repo *gitdom.Repository
 	}
 	cr, err := s.store.FindChangeRequest(ctx, repo.ID, sub.Number)
 	if err != nil {
-		return // a request Paca never cached has no linked task
+		return // a request Interstorm PRO never cached has no linked task
 	}
 	tasks, err := s.store.ListChangeRequestTasks(ctx, cr.ID)
 	if err != nil {

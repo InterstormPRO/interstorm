@@ -15,14 +15,14 @@ import (
 
 	"github.com/google/uuid"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	pluginsvc "github.com/Paca-AI/api/internal/service/plugin"
-	usersvc "github.com/Paca-AI/api/internal/service/user"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	pluginsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/plugin"
+	usersvc "github.com/InterstormPRO/interstorm/services/api/internal/service/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // ---------------------------------------------------------------------------
@@ -331,8 +331,8 @@ func TestIntegPlugin_ListPlugins_Empty(t *testing.T) {
 
 func TestIntegPlugin_ListPlugins_ReturnsSeeded(t *testing.T) {
 	env := newPluginTestEnv(t, false)
-	seedPluginViaRepo(t, env.repo, "com.paca.checklist", true)
-	seedPluginViaRepo(t, env.repo, "com.paca.bdd", true)
+	seedPluginViaRepo(t, env.repo, "com.interstorm.checklist", true)
+	seedPluginViaRepo(t, env.repo, "com.interstorm.bdd", true)
 
 	resp := env.do(t, http.MethodGet, "/api/v1/plugins", nil)
 	defer func() { _ = resp.Body.Close() }()
@@ -369,10 +369,10 @@ func TestIntegPlugin_InstallPlugin_RequiresAdminPerm(t *testing.T) {
 	env := newPluginTestEnv(t, false) // no admin perms
 
 	payload := map[string]any{
-		"name":    "com.paca.test",
+		"name":    "com.interstorm.test",
 		"version": "1.0.0",
 		"manifest": map[string]any{
-			"id": "com.paca.test", "displayName": "Test", "version": "1.0.0",
+			"id": "com.interstorm.test", "displayName": "Test", "version": "1.0.0",
 		},
 		"enabled": true,
 	}
@@ -387,10 +387,10 @@ func TestIntegPlugin_InstallPlugin_Success(t *testing.T) {
 	env := newPluginTestEnv(t, true) // admin perms
 
 	payload := map[string]any{
-		"name":    "com.paca.install-test",
+		"name":    "com.interstorm.install-test",
 		"version": "1.0.0",
 		"manifest": map[string]any{
-			"id": "com.paca.install-test", "displayName": "Install Test", "version": "1.0.0",
+			"id": "com.interstorm.install-test", "displayName": "Install Test", "version": "1.0.0",
 		},
 		"enabled": true,
 	}
@@ -401,20 +401,20 @@ func TestIntegPlugin_InstallPlugin_Success(t *testing.T) {
 		t.Fatalf("expected 201, got %d; body: %v", resp.StatusCode, body)
 	}
 	data, _ := body["data"].(map[string]any)
-	if data["name"] != "com.paca.install-test" {
-		t.Errorf("expected name %q, got %v", "com.paca.install-test", data["name"])
+	if data["name"] != "com.interstorm.install-test" {
+		t.Errorf("expected name %q, got %v", "com.interstorm.install-test", data["name"])
 	}
 }
 
 func TestIntegPlugin_InstallPlugin_DuplicateName_Conflict(t *testing.T) {
 	env := newPluginTestEnv(t, true)
-	seedPluginViaRepo(t, env.repo, "com.paca.dup", true)
+	seedPluginViaRepo(t, env.repo, "com.interstorm.dup", true)
 
 	payload := map[string]any{
-		"name":    "com.paca.dup",
+		"name":    "com.interstorm.dup",
 		"version": "1.0.0",
 		"manifest": map[string]any{
-			"id": "com.paca.dup", "displayName": "Dup", "version": "1.0.0",
+			"id": "com.interstorm.dup", "displayName": "Dup", "version": "1.0.0",
 		},
 		"enabled": true,
 	}
@@ -431,7 +431,7 @@ func TestIntegPlugin_InstallPlugin_BadRequest_MissingName(t *testing.T) {
 	payload := map[string]any{
 		"version": "1.0.0",
 		"manifest": map[string]any{
-			"id": "com.paca.noname", "displayName": "No Name", "version": "1.0.0",
+			"id": "com.interstorm.noname", "displayName": "No Name", "version": "1.0.0",
 		},
 	}
 	resp := env.do(t, http.MethodPost, "/api/v1/admin/plugins", payload)
@@ -447,7 +447,7 @@ func TestIntegPlugin_InstallPlugin_BadRequest_MissingName(t *testing.T) {
 
 func TestIntegPlugin_UpdatePlugin_Success(t *testing.T) {
 	env := newPluginTestEnv(t, true)
-	id := seedPluginViaRepo(t, env.repo, "com.paca.upd", true)
+	id := seedPluginViaRepo(t, env.repo, "com.interstorm.upd", true)
 
 	payload := map[string]any{"version": "2.0.0"}
 	resp := env.do(t, http.MethodPatch, fmt.Sprintf("/api/v1/admin/plugins/%s", id), payload)
@@ -490,7 +490,7 @@ func TestIntegPlugin_UpdatePlugin_InvalidID(t *testing.T) {
 
 func TestIntegPlugin_DeletePlugin_Success(t *testing.T) {
 	env := newPluginTestEnv(t, true)
-	id := seedPluginViaRepo(t, env.repo, "com.paca.del", true)
+	id := seedPluginViaRepo(t, env.repo, "com.interstorm.del", true)
 
 	resp := env.do(t, http.MethodDelete, fmt.Sprintf("/api/v1/admin/plugins/%s", id), nil)
 	defer func() { _ = resp.Body.Close() }()
@@ -525,7 +525,7 @@ func TestIntegPlugin_DeletePlugin_NotFound(t *testing.T) {
 
 func TestIntegPlugin_UpdateExtensionSetting_Success(t *testing.T) {
 	env := newPluginTestEnv(t, true) // admin perms required
-	pluginID := seedPluginViaRepo(t, env.repo, "com.paca.pref-integ", true)
+	pluginID := seedPluginViaRepo(t, env.repo, "com.interstorm.pref-integ", true)
 
 	payload := map[string]any{
 		"plugin_id":       pluginID.String(),

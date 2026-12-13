@@ -6,7 +6,7 @@ package gitprovider
 import "reflect"
 
 // WireTypes lists every request, response and event type that crosses the
-// provider wire, by name. It exists for contract tests: Paca core keeps its own
+// provider wire, by name. It exists for contract tests: Interstorm PRO core keeps its own
 // copy of these types (it does not import this module), and both sides assert
 // their JSON shapes against the same golden file (testdata/wire-shapes.golden.json)
 // so a drift in either is caught by a failing test, not by a production error.

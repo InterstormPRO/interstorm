@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	llmcatalogdom "github.com/Paca-AI/api/internal/domain/llmcatalog"
+	llmcatalogdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/llmcatalog"
 )
 
 const llmCatalogColumns = `disabled_providers, model_overrides, updated_at, updated_by`

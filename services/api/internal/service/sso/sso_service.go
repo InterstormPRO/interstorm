@@ -1,6 +1,6 @@
 // Package sso implements SSO / OpenID Connect sign-in: admin management of
 // identity providers, and the authorization-code flow (with PKCE, state and
-// nonce) that turns a provider's verified identity into a Paca session.
+// nonce) that turns a provider's verified identity into an Interstorm PRO session.
 package sso
 
 import (
@@ -26,11 +26,11 @@ import (
 	"golang.org/x/oauth2"
 	"golang.org/x/sync/singleflight"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
-	ssodom "github.com/Paca-AI/api/internal/domain/sso"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/secret"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
+	ssodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sso"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 // CallbackPath returns the path of slug's OIDC redirect URI, relative to the
@@ -50,7 +50,7 @@ const discoveryTTL = time.Hour
 
 var slugRe = regexp.MustCompile(`^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`)
 
-// SessionIssuer starts a Paca session for an authenticated user — see
+// SessionIssuer starts an Interstorm PRO session for an authenticated user — see
 // authsvc.Service.IssueSession.
 type SessionIssuer interface {
 	IssueSession(u *userdom.User, rememberMe bool) (*domainauth.TokenPair, error)
@@ -416,7 +416,7 @@ func (s *Service) BeginLogin(ctx context.Context, slug, baseURL string, remember
 
 // CompleteLogin finishes a sign-in at the provider's callback: it checks the
 // state against this browser, exchanges the code, verifies the ID token,
-// resolves the Paca account and starts a session. It returns the session and
+// resolves the Interstorm PRO account and starts a session. It returns the session and
 // the in-app path to land on.
 func (s *Service) CompleteLogin(ctx context.Context, slug, baseURL, code, state, binding, clientIP string) (*domainauth.TokenPair, string, error) {
 	if state == "" || binding == "" {

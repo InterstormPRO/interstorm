@@ -3,7 +3,7 @@ package middleware
 import (
 	"regexp"
 
-	domainauth "github.com/Paca-AI/api/internal/domain/auth"
+	domainauth "github.com/InterstormPRO/interstorm/services/api/internal/domain/auth"
 )
 
 // This file is entirely about narrow-scope tokens — see
@@ -27,7 +27,7 @@ import (
 // already funnels through means a future route is safe by construction,
 // not by remembering.
 
-// AnnotationExtensionPathPattern matches the exact set of routes the Paca
+// AnnotationExtensionPathPattern matches the exact set of routes the Interstorm PRO
 // browser extension's content script needs to call directly from a
 // forwarded environment port: rotating its own domainauth.ScopeAnnotation
 // session, resolving which project/environment/port-forward it's looking
@@ -40,7 +40,7 @@ import (
 // copies.
 //
 // The path check matters as much as the Scope check: the forwarded port
-// serves the *user's own dev app*, not code Paca controls, so any script
+// serves the *user's own dev app*, not code Interstorm PRO controls, so any script
 // running there — not just the extension's content script — can present
 // whatever cookies the browser attaches. Scoping ScopeAnnotation tokens to
 // this pattern means such a script can, at most, act on page annotations

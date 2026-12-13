@@ -11,9 +11,9 @@ import (
 
 	"github.com/google/uuid"
 
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/platform/jev"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/jev"
 )
 
 type fakeAutoAssignTaskService struct {

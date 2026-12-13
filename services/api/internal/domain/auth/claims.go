@@ -12,7 +12,7 @@ import "github.com/golang-jwt/jwt/v5"
 // middleware.AnnotationExtensionPathPattern, never as a substitute for a
 // full-scope access token elsewhere. This exists because the extension's
 // content script runs on a forwarded environment preview that shares the
-// Paca app's hostname but not necessarily its scheme, and a cross-scheme
+// Interstorm PRO app's hostname but not necessarily its scheme, and a cross-scheme
 // request is "cross-site" under modern browsers' Schemeful Same-Site
 // rules — so the main access_token/refresh_token (SameSite=Lax/Strict)
 // can't reliably reach the API from there. This narrower pair uses

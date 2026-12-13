@@ -13,7 +13,7 @@ import (
 	"context"
 	"strings"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
 )
 
 // Options configures an Engine. Every field is operator-supplied: none of them

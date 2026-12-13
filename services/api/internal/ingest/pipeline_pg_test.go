@@ -1,7 +1,7 @@
 package ingest
 
 // Integration tests for the ingestion pipeline. They need a disposable
-// PostgreSQL with pgvector (see kbdbtest): PACA_TEST_KB_PG_DSN is the
+// PostgreSQL with pgvector (see kbdbtest): INTERSTORM_TEST_KB_PG_DSN is the
 // superuser DSN, and the helper creates and drops a database per test.
 //
 // The tests live in package ingest rather than ingest_test so they can reuse
@@ -22,9 +22,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
-	"github.com/Paca-AI/api/internal/platform/kbdb/kbdbtest"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb/kbdbtest"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 )
 
 func TestPipelineIngestsPDFAndMarkdown(t *testing.T) {

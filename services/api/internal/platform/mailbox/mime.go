@@ -450,7 +450,7 @@ func messageIDHost(from string) string {
 	if _, domain, found := strings.Cut(from, "@"); found && domain != "" {
 		return domain
 	}
-	return "paca.local"
+	return "interstorm.local"
 }
 
 func mailAddresses(addrs []Address) []*mail.Address {

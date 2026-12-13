@@ -13,13 +13,13 @@ func TestSameHostnameOrigin(t *testing.T) {
 		host   string
 		want   bool
 	}{
-		{"same host, different port", "http://paca.example.com:31842", "paca.example.com", true},
-		{"same host, both with explicit ports", "https://paca.example.com:31842", "paca.example.com:443", true},
-		{"same host, no port anywhere", "https://paca.example.com", "paca.example.com", true},
-		{"different host", "https://evil.example.com:31842", "paca.example.com", false},
-		{"subdomain is not the same host", "https://sub.paca.example.com", "paca.example.com", false},
-		{"unparseable origin", "not a url", "paca.example.com", false},
-		{"empty origin", "", "paca.example.com", false},
+		{"same host, different port", "http://interstorm.example.com:31842", "interstorm.example.com", true},
+		{"same host, both with explicit ports", "https://interstorm.example.com:31842", "interstorm.example.com:443", true},
+		{"same host, no port anywhere", "https://interstorm.example.com", "interstorm.example.com", true},
+		{"different host", "https://evil.example.com:31842", "interstorm.example.com", false},
+		{"subdomain is not the same host", "https://sub.interstorm.example.com", "interstorm.example.com", false},
+		{"unparseable origin", "not a url", "interstorm.example.com", false},
+		{"empty origin", "", "interstorm.example.com", false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -54,13 +54,13 @@ func TestCORSMiddleware_SameHostnameGetsCredentialedAccess(t *testing.T) {
 				w.WriteHeader(http.StatusOK)
 			}))
 
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://paca.example.com"+path, nil)
-			req.Host = "paca.example.com"
-			req.Header.Set("Origin", "http://paca.example.com:31842")
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://interstorm.example.com"+path, nil)
+			req.Host = "interstorm.example.com"
+			req.Header.Set("Origin", "http://interstorm.example.com:31842")
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 
-			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "http://paca.example.com:31842" {
+			if got := rec.Header().Get("Access-Control-Allow-Origin"); got != "http://interstorm.example.com:31842" {
 				t.Errorf("Allow-Origin = %q, want exact origin echo", got)
 			}
 			if got := rec.Header().Get("Access-Control-Allow-Credentials"); got != "true" {
@@ -97,9 +97,9 @@ func TestCORSMiddleware_SameHostnameNonExtensionRouteGetsNoCredentials(t *testin
 				w.WriteHeader(http.StatusOK)
 			}))
 
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://paca.example.com"+path, nil)
-			req.Host = "paca.example.com"
-			req.Header.Set("Origin", "http://paca.example.com:31842")
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://interstorm.example.com"+path, nil)
+			req.Host = "interstorm.example.com"
+			req.Header.Set("Origin", "http://interstorm.example.com:31842")
 			rec := httptest.NewRecorder()
 			handler.ServeHTTP(rec, req)
 
@@ -125,8 +125,8 @@ func TestCORSMiddleware_UnrelatedOriginUnaffected(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://paca.example.com/api/v1/projects", nil)
-	req.Host = "paca.example.com"
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://interstorm.example.com/api/v1/projects", nil)
+	req.Host = "interstorm.example.com"
 	req.Header.Set("Origin", "https://evil.example.com")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)
@@ -148,8 +148,8 @@ func TestCORSMiddleware_AllowListedOriginUnaffected(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://paca.example.com/api/v1/projects", nil)
-	req.Host = "paca.example.com"
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "http://interstorm.example.com/api/v1/projects", nil)
+	req.Host = "interstorm.example.com"
 	req.Header.Set("Origin", "https://app.other.com")
 	rec := httptest.NewRecorder()
 	handler.ServeHTTP(rec, req)

@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 
-	"github.com/Paca-AI/api/internal/platform/kbdb"
-	"github.com/Paca-AI/api/internal/platform/kbdb/kbdbtest"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/kbdb/kbdbtest"
 )
 
 // TestMigrateCreatesSchema covers task 4.2's migration criteria: the schema

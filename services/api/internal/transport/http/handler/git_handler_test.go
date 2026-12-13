@@ -13,12 +13,12 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
-	gitsvc "github.com/Paca-AI/api/internal/service/git"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
+	gitsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/git"
 
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 type fakeGitSvc struct {
@@ -218,11 +218,11 @@ func TestGitHandler_LinkListUnlink(t *testing.T) {
 	actor, project := uuid.New(), uuid.New()
 	f := &fakeGitSvc{}
 	rec := serveGit(t, f, "POST", "/projects/"+project.String()+"/git/repositories",
-		`{"provider_id":" com.paca.github ","host":"github.com","path_or_url":" acme/web "}`, &actor)
+		`{"provider_id":" com.interstorm.github ","host":"github.com","path_or_url":" acme/web "}`, &actor)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("link: %d %s", rec.Code, rec.Body)
 	}
-	if f.link.ProjectID != project || f.link.ProviderID != "com.paca.github" || f.link.PathOrURL != "acme/web" || f.link.ActorID == nil || *f.link.ActorID != actor {
+	if f.link.ProjectID != project || f.link.ProviderID != "com.interstorm.github" || f.link.PathOrURL != "acme/web" || f.link.ActorID == nil || *f.link.ActorID != actor {
 		t.Fatalf("input = %+v", f.link)
 	}
 	if strings.Contains(rec.Body.String(), "internal") || strings.Contains(rec.Body.String(), "provider_ref") {
@@ -360,12 +360,12 @@ func TestGitHandler_Webhook(t *testing.T) {
 func TestGitHandler_SharedSetupAndCompletion(t *testing.T) {
 	actor := uuid.New()
 	f := &fakeGitSvc{step: &gitprovider.SetupStep{Kind: gitprovider.StepFormPost, URL: "https://github.com/settings/apps/new", Fields: map[string]string{"manifest": "{}"}, State: "st"}}
-	rec := serveGit(t, f, "POST", "/git/identities/setup", `{"provider_id":" com.paca.github ","host":"github.com","return_url":"https://paca.example.com/x","params":{"name":"Acme"}}`, &actor)
+	rec := serveGit(t, f, "POST", "/git/identities/setup", `{"provider_id":" com.interstorm.github ","host":"github.com","return_url":"https://interstorm.example.com/x","params":{"name":"Acme"}}`, &actor)
 	if rec.Code != 201 {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 	in := f.setupIn
-	if in.ProviderID != "com.paca.github" || in.Scope != gitdom.ScopeShared || in.ActorID != actor || in.AgentID != nil || in.Params["name"] != "Acme" || in.ReturnURL != "https://paca.example.com/x" {
+	if in.ProviderID != "com.interstorm.github" || in.Scope != gitdom.ScopeShared || in.ActorID != actor || in.AgentID != nil || in.Params["name"] != "Acme" || in.ReturnURL != "https://interstorm.example.com/x" {
 		t.Fatalf("input = %+v", in)
 	}
 	if !strings.Contains(rec.Body.String(), `"kind":"form_post"`) || !strings.Contains(rec.Body.String(), `"state":"st"`) {
@@ -379,7 +379,7 @@ func TestGitHandler_SharedSetupAndCompletion(t *testing.T) {
 	}
 
 	id := &gitdom.Identity{ID: uuid.New(), ProviderID: "p", Host: "h", Handle: "bot", Scope: gitdom.ScopeShared, ProviderRef: json.RawMessage(`{"secret":"internal"}`)}
-	f.completion = &gitsvc.SetupCompletion{Identity: id, ReturnURL: "https://paca.example.com/x",
+	f.completion = &gitsvc.SetupCompletion{Identity: id, ReturnURL: "https://interstorm.example.com/x",
 		Next: &gitprovider.SetupStep{Kind: gitprovider.StepRedirect, URL: "https://github.com/apps/bot/installations/new", State: "st"}}
 	rec = serveGit(t, f, "POST", "/git/identities/setup/complete", `{"state":" st ","params":{"code":"c0de"}}`, &actor)
 	if rec.Code != 200 || f.completeBy != actor || f.completeSt != "st" || f.completeP["code"] != "c0de" {
@@ -489,11 +489,11 @@ func TestGitHandler_AccessGrant(t *testing.T) {
 	base := "/projects/" + project.String() + "/git/access/"
 	f := &fakeGitSvc{step: &gitprovider.SetupStep{Kind: gitprovider.StepRedirect, URL: "https://github.com/apps/x/installations/new", State: "g1"}}
 
-	rec := serveGit(t, f, "POST", base+"begin", `{"provider_id":" com.paca.github ","owner":" acme ","return_url":"https://paca.example.com/p"}`, &actor)
+	rec := serveGit(t, f, "POST", base+"begin", `{"provider_id":" com.interstorm.github ","owner":" acme ","return_url":"https://interstorm.example.com/p"}`, &actor)
 	if rec.Code != 201 || !strings.Contains(rec.Body.String(), `"state":"g1"`) {
 		t.Fatalf("begin: %d %s", rec.Code, rec.Body)
 	}
-	if in := f.accessIn; in.ProjectID != project || in.ActorID != actor || in.ProviderID != "com.paca.github" || in.Owner != "acme" || in.ReturnURL != "https://paca.example.com/p" {
+	if in := f.accessIn; in.ProjectID != project || in.ActorID != actor || in.ProviderID != "com.interstorm.github" || in.Owner != "acme" || in.ReturnURL != "https://interstorm.example.com/p" {
 		t.Fatalf("input = %+v", in)
 	}
 	if rec := serveGit(t, f, "POST", base+"begin", `{"owner":"acme"}`, &actor); rec.Code != 400 {
@@ -503,7 +503,7 @@ func TestGitHandler_AccessGrant(t *testing.T) {
 		t.Errorf("unauthenticated: %d", rec.Code)
 	}
 
-	f.accessRes = &gitsvc.AccessCompletion{Owner: "acme", ReturnURL: "https://paca.example.com/p"}
+	f.accessRes = &gitsvc.AccessCompletion{Owner: "acme", ReturnURL: "https://interstorm.example.com/p"}
 	rec = serveGit(t, f, "POST", base+"complete", `{"state":" g1 ","params":{"installation_id":"9"}}`, &actor)
 	if rec.Code != 200 || f.accessBy != [2]uuid.UUID{actor, project} || f.accessSt != "g1" || f.accessP["installation_id"] != "9" {
 		t.Fatalf("complete: %d %s by=%v st=%q", rec.Code, rec.Body, f.accessBy, f.accessSt)
@@ -548,11 +548,11 @@ func TestGitHandler_AgentAccessGrant(t *testing.T) {
 	base := "/projects/" + project.String() + "/agents/" + agent.String() + "/git/identity/access/begin"
 	f := &fakeGitSvc{step: &gitprovider.SetupStep{Kind: gitprovider.StepRedirect, URL: "https://github.com/apps/x/installations/new", State: "ag1"}}
 
-	rec := serveGit(t, f, "POST", base, `{"provider_id":" com.paca.github ","owner":" acme ","return_url":"https://paca.example.com/a"}`, &actor)
+	rec := serveGit(t, f, "POST", base, `{"provider_id":" com.interstorm.github ","owner":" acme ","return_url":"https://interstorm.example.com/a"}`, &actor)
 	if rec.Code != 201 || !strings.Contains(rec.Body.String(), `"state":"ag1"`) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
-	if in := f.accessIn; in.AgentID == nil || *in.AgentID != agent || in.ProjectID != project || in.ActorID != actor || in.ProviderID != "com.paca.github" || in.Owner != "acme" {
+	if in := f.accessIn; in.AgentID == nil || *in.AgentID != agent || in.ProjectID != project || in.ActorID != actor || in.ProviderID != "com.interstorm.github" || in.Owner != "acme" {
 		t.Fatalf("input = %+v", in)
 	}
 	if rec := serveGit(t, f, "POST", base, `{"owner":"acme"}`, &actor); rec.Code != 400 {

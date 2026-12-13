@@ -3,7 +3,7 @@
 // what a second one (Google Drive) plugs into, so nothing above this package
 // knows a provider's request shapes.
 //
-// The client deliberately knows nothing about Paca's connectors, sealing or the
+// The client deliberately knows nothing about Interstorm PRO's connectors, sealing or the
 // file ledger: it takes a source (an access token, a public link, or neither for
 // a public link) and answers with entries and bytes.
 package drive
@@ -19,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // Provider errors. They are what the service turns into a paused node or a
@@ -105,12 +105,12 @@ type Config struct {
 	// endpoints.
 	OAuthAuthorizeURL string
 	OAuthTokenURL     string
-	// ClientID and ClientSecret identify Paca's OAuth application. Empty
+	// ClientID and ClientSecret identify Interstorm PRO's OAuth application. Empty
 	// means the OAuth mode is off and only pasted tokens work.
 	ClientID     string
 	ClientSecret string
 	// RedirectURL is the absolute callback URL registered for the
-	// application, e.g. https://paca.example.com/api/v1/drive/oauth/callback.
+	// application, e.g. https://interstorm.example.com/api/v1/drive/oauth/callback.
 	RedirectURL string
 	// HTTPClient is optional; a timeout-bounded client is used otherwise.
 	HTTPClient *http.Client

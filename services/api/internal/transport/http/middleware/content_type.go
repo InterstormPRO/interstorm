@@ -4,8 +4,8 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // RequireJSONContentType rejects any request whose Content-Type isn't

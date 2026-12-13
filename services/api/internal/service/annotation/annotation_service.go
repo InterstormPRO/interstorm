@@ -1,5 +1,5 @@
 // Package annotationsvc implements the PageAnnotation application service —
-// the use-case layer behind the Paca browser extension's on-page comments
+// the use-case layer behind the Interstorm PRO browser extension's on-page comments
 // (apps/extension). Orchestrates across the annotation, environment, task,
 // and attachment domains the same way environmentsvc.Service orchestrates
 // across environment/agent-runner: this package is where those
@@ -16,12 +16,12 @@ import (
 
 	"github.com/google/uuid"
 
-	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/events"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
+	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
 
 // presignedUploadTTL bounds how long a screenshot upload URL stays valid —

@@ -11,12 +11,12 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 // openUserRepoTestDB returns a migrated Postgres test database and the id of
-// the platform role "USER" (skipped without PACA_TEST_PG_DSN: user creation
+// the platform role "USER" (skipped without INTERSTORM_TEST_PG_DSN: user creation
 // writes role attachments in the same transaction).
 func openUserRepoTestDB(t *testing.T) (*sqlx.DB, uuid.UUID) {
 	t.Helper()

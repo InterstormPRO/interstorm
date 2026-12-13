@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	sqlconndom "github.com/Paca-AI/api/internal/domain/sqlconn"
+	sqlconndom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sqlconn"
 )
 
 // sqlConnectionColumns is the list projection: every column a response can

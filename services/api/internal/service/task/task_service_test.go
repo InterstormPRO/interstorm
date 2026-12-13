@@ -17,8 +17,8 @@ import (
 
 	"github.com/google/uuid"
 
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	tasksvc "github.com/Paca-AI/api/internal/service/task"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	tasksvc "github.com/InterstormPRO/interstorm/services/api/internal/service/task"
 )
 
 // ---------------------------------------------------------------------------

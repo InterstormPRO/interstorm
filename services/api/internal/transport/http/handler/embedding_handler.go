@@ -3,10 +3,10 @@ package handler
 import (
 	"net/http"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // EmbeddingHandler serves the admin embedding-provider settings (phase 4,

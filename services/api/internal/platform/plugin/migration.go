@@ -45,7 +45,7 @@ func (mr *MigrationRunner) Run(ctx context.Context, pluginName string) error {
 		return fmt.Errorf("plugin migration %q: create schema: %w", pluginName, err)
 	}
 
-	// 2. Ensure the plugin KV store table exists (used by paca.storage_* host fns).
+	// 2. Ensure the plugin KV store table exists (used by interstorm.storage_* host fns).
 	if _, err := mr.db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS `+quotedSchema+`.plugin_kv (
 			key   TEXT PRIMARY KEY,

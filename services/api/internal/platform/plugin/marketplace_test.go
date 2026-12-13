@@ -15,19 +15,19 @@ func TestValidateMarketplacePlugin_RejectsPrivateURLs(t *testing.T) {
 	privateURL := "https://127.0.0.1/artifact.tar.gz"
 
 	cases := map[string]MarketplacePlugin{
-		"backend": {Name: "com.paca.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
+		"backend": {Name: "com.interstorm.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
 			ManifestTarGzURL: manifestURL, BackendTarGzURL: privateURL,
 		}},
-		"frontend": {Name: "com.paca.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
+		"frontend": {Name: "com.interstorm.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
 			ManifestTarGzURL: manifestURL, FrontendTarGzURL: privateURL,
 		}},
-		"migrations": {Name: "com.paca.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
+		"migrations": {Name: "com.interstorm.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
 			ManifestTarGzURL: manifestURL, MigrationsTarGzURL: privateURL,
 		}},
-		"mcp": {Name: "com.paca.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
+		"mcp": {Name: "com.interstorm.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
 			ManifestTarGzURL: manifestURL, MCPTarGzURL: privateURL,
 		}},
-		"skills": {Name: "com.paca.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
+		"skills": {Name: "com.interstorm.test", Version: "1.0.0", Artifacts: MarketplacePluginArtifact{
 			ManifestTarGzURL: manifestURL, SkillsTarGzURL: privateURL,
 		}},
 	}
@@ -47,7 +47,7 @@ func TestValidateMarketplacePlugin_RejectsPrivateURLs(t *testing.T) {
 
 func TestValidateMarketplacePlugin_AllowsPublicSkillsURL(t *testing.T) {
 	plugin := MarketplacePlugin{
-		Name:    "com.paca.test",
+		Name:    "com.interstorm.test",
 		Version: "1.0.0",
 		Artifacts: MarketplacePluginArtifact{
 			ManifestTarGzURL: "https://example.com/manifest.tar.gz",

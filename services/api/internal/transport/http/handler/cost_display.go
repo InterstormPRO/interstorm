@@ -3,11 +3,11 @@ package handler
 import (
 	"net/http"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	settingsdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/settings"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
 )
 
 // costShaper reads the workspace cost-display modifiers once per request and

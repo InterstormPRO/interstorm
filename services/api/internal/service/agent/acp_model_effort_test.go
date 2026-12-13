@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
 )
 
 func TestNormalizeACPModelEffort(t *testing.T) {

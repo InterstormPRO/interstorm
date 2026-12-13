@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 type fakeActivityRec struct{ recorded []taskdom.RecordActivityInput }

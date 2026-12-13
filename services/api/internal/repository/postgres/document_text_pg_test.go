@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
 )
 
-// Plain-text column and trigram search (Paca-AI/paca#747, PR 7).
+// Plain-text column and trigram search (InterstormPRO/interstorm#747, PR 7).
 
 func contentTextOf(t *testing.T, f *scopeFx, id uuid.UUID) *string {
 	t.Helper()

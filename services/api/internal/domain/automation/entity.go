@@ -27,7 +27,7 @@ import (
 
 	"github.com/google/uuid"
 
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
 )
 
 // Status is the lifecycle state of an Automation.
@@ -746,7 +746,7 @@ type OutboundPolicy struct {
 	// Empty means "the run id", which keeps today's behavior: it still
 	// suppresses a re-walk of the same run and still journals the call, but a
 	// replayed trigger message starts a new run_id, so it would send again.
-	// Any node whose call has a side effect outside Paca should set a key.
+	// Any node whose call has a side effect outside Interstorm PRO should set a key.
 	IdempotencyKey string `json:"idempotency_key,omitempty"`
 	// SaveResponse keeps the callee's response body on the ledger row instead
 	// of only its status code. Off by default: an answer from 1С or a МИС

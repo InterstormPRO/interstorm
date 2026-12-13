@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/domain/changeoutbox"
+	"github.com/InterstormPRO/interstorm/services/api/internal/domain/changeoutbox"
 )
 
 var _ changeoutbox.Repository = (*ChangeOutboxRepository)(nil)

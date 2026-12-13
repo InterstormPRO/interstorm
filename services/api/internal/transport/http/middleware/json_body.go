@@ -9,7 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/Paca-AI/api/internal/apierr"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
 )
 
 // errTrailingJSON reports data after the one JSON value a request body holds.

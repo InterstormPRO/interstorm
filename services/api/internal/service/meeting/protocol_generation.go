@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	"github.com/Paca-AI/api/internal/events"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 // Protocol template bounds. They keep one LLM request predictable and stop a

@@ -17,9 +17,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/messaging"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/messaging"
 )
 
 // externalRunRepo is the slice of automationdom.Repository one external

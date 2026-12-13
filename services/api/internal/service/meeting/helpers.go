@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
 )
 
 func memberRole(m *meetingdom.Meeting, actorID uuid.UUID) meetingdom.ParticipantRole {

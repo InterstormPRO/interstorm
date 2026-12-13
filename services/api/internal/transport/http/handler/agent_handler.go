@@ -13,19 +13,19 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	"github.com/Paca-AI/api/internal/platform/jev"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	agentsvc "github.com/Paca-AI/api/internal/service/agent"
-	"github.com/Paca-AI/api/internal/transport/http/dto"
-	"github.com/Paca-AI/api/internal/transport/http/middleware"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/jev"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	agentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/agent"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // aiAgentHTTPTimeout bounds every call this handler makes into the
@@ -73,7 +73,7 @@ type AgentHandler struct {
 }
 
 // NewAgentHandler returns an AgentHandler wired to the agent service.
-// publicURL is the externally reachable base URL (e.g. https://paca.example.com)
+// publicURL is the externally reachable base URL (e.g. https://interstorm.example.com)
 // used to build the local-bridge "run this command" snippet. aiAgentInternalKey
 // authenticates calls into agent-runner's internal-only routes and must match
 // agent-runner's own INTERNAL_API_KEY.
@@ -1203,7 +1203,7 @@ func (h *AgentHandler) ListMyMemories(w http.ResponseWriter, r *http.Request) {
 
 // SaveMyMemory handles POST /agents/me/memories — the memory_save MCP tool.
 // The scope comes from the body's project_id, which the MCP server fills from
-// PACA_PROJECT_ID (absent in a global chat).
+// INTERSTORM_PROJECT_ID (absent in a global chat).
 func (h *AgentHandler) SaveMyMemory(w http.ResponseWriter, r *http.Request) {
 	agentID, ok := middleware.AgentIDFromRequest(r)
 	if !ok {
@@ -1988,7 +1988,7 @@ func (h *AgentHandler) GetLLMModels(w http.ResponseWriter, r *http.Request) {
 		if r.Context().Err() != nil {
 			return // the client went away; the runner may be fine, so nothing to log or write
 		}
-		// PACA_AGENT_RUNNER=no scales agent-runner to 0 (scripts/install.sh:776-778).
+		// INTERSTORM_AGENT_RUNNER=no scales agent-runner to 0 (scripts/install.sh:776-778).
 		// Agent pages fetch this list (apps/web/src/routes/_authenticated/projects/$projectId/agents/index.tsx:44-45).
 		// {} matches the expected provider-keyed shape (apps/web/src/lib/agent-api.ts:2073-2079).
 		slog.Warn("llm models: agent-runner unreachable, returning empty list", "error", err)
@@ -2042,7 +2042,7 @@ func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Req
 	// Run in the background (own context, not r.Context()) so a slow or
 	// unreachable ai-agent doesn't add latency to token generation itself.
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
+	runCommand := fmt.Sprintf("interstorm-acp-bridge run --agent-id %s --token %s", agentID, token)
 	if h.publicURL != "" {
 		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
 	}
@@ -2096,7 +2096,7 @@ func (h *AgentHandler) GenerateGlobalACPBridgeToken(w http.ResponseWriter, r *ht
 		return
 	}
 	go h.disconnectACPBridge(agentID)
-	runCommand := fmt.Sprintf("paca-acp-bridge run --agent-id %s --token %s", agentID, token)
+	runCommand := fmt.Sprintf("interstorm-acp-bridge run --agent-id %s --token %s", agentID, token)
 	if h.publicURL != "" {
 		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
 	}

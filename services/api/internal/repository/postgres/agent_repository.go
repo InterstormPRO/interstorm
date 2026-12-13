@@ -13,9 +13,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	accountdom "github.com/Paca-AI/api/internal/domain/account"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
+	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
 // -------------------------------------------------------------------------

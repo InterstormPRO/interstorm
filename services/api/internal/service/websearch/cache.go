@@ -16,8 +16,8 @@ import (
 	"sync"
 	"time"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/websearch"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/websearch"
 )
 
 // cacheEntry is one remembered search.

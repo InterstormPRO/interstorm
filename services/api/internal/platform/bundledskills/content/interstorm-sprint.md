@@ -1,10 +1,10 @@
 ---
-name: paca-sprint
-description: Plan a Paca sprint by selecting tasks from the backlog, detecting carryover from the previous sprint, inferring velocity from past sprints, and assigning tasks to the sprint. Use when starting a new sprint, filling an upcoming sprint, reviewing sprint capacity, or setting the sprint goal.
-compatibility: Requires Paca MCP server. Run /paca-setup if Paca tools are not available.
+name: interstorm-sprint
+description: Plan an Interstorm PRO sprint by selecting tasks from the backlog, detecting carryover from the previous sprint, inferring velocity from past sprints, and assigning tasks to the sprint. Use when starting a new sprint, filling an upcoming sprint, reviewing sprint capacity, or setting the sprint goal.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are planning a sprint in Paca. Use Paca MCP tools throughout — never create local files.
+You are planning a sprint in Interstorm PRO. Use Interstorm PRO MCP tools throughout — never create local files.
 
 **If no sprint is specified**, default to planning the next upcoming sprint for the most active project.
 
@@ -36,7 +36,7 @@ From the user's message and context:
 Rank backlog tasks and recommend a set that fits within capacity:
 - **First**: carryover tasks from the previous sprint
 - **Then**: tasks ranked by explicit priority → unblocking dependencies → business value → estimate size
-- **Flag**: tasks missing estimates or acceptance criteria — offer to run `/paca-estimate` or `/paca-clarify` on them before committing
+- **Flag**: tasks missing estimates or acceptance criteria — offer to run `/interstorm-estimate` or `/interstorm-clarify` on them before committing
 
 Present the proposed list with a total estimated points and the sprint goal. Ask the user to confirm, swap, or adjust before applying.
 
@@ -47,15 +47,15 @@ Once confirmed:
 2. Assign each task to the sprint with `update_task` (set `sprintId`)
 3. Set or update the sprint goal with `update_sprint`
 
-Optionally create or update a sprint planning note in Paca Docs (`write_doc`) with the sprint goal, task list, capacity, and velocity reference.
+Optionally create or update a sprint planning note in Interstorm PRO Docs (`write_doc`) with the sprint goal, task list, capacity, and velocity reference.
 
 Report back: sprint name, dates, task count, total estimate, capacity used, and sprint goal.
 
 ---
 
-## If Paca MCP is not connected
+## If Interstorm PRO MCP is not connected
 
-> Paca MCP tools are not available. Run `/paca-setup` to configure the connection.
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
 
 ---
 

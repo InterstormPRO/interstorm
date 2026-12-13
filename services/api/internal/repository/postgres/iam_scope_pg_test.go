@@ -10,13 +10,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	annotationdom "github.com/Paca-AI/api/internal/domain/annotation"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
-	sprintdom "github.com/Paca-AI/api/internal/domain/sprint"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	annotationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/annotation"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // scopeFx wires a project, a member and an Authorizer over the real schema.

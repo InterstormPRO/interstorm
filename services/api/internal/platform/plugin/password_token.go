@@ -10,12 +10,12 @@ import (
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/api"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
 )
 
 // PasswordSetTokenIssuer issues single-use password-set tokens for the
-// paca.password_set_token_issue host function.
+// interstorm.password_set_token_issue host function.
 type PasswordSetTokenIssuer interface {
 	IssuePasswordSetToken(ctx context.Context, userID uuid.UUID) (token string, expiresAt time.Time, err error)
 }
@@ -31,7 +31,7 @@ func (f PasswordSetTokenIssuerFunc) IssuePasswordSetToken(ctx context.Context, u
 }
 
 // passwordSetTokenIssueRequest is the JSON payload a plugin sends to
-// paca.password_set_token_issue.
+// interstorm.password_set_token_issue.
 type passwordSetTokenIssueRequest struct {
 	UserID string `json:"user_id"`
 }
@@ -44,7 +44,7 @@ type passwordSetTokenIssueResult struct {
 	Error     string `json:"error,omitempty"`
 }
 
-// registerPasswordSetTokenFunction adds paca.password_set_token_issue to the
+// registerPasswordSetTokenFunction adds interstorm.password_set_token_issue to the
 // host module builder. A password-set token is a bearer credential —
 // whoever holds the raw value can set the named user's password — so unlike
 // user.created's other denormalized fields (username, full name, email) it
@@ -56,7 +56,7 @@ type passwordSetTokenIssueResult struct {
 // declare the "users.password_set_token.issue" permission in their
 // manifest, the same convention as email.send.
 func (r *Runtime) registerPasswordSetTokenFunction(b wazero.HostModuleBuilder, p plugindom.Plugin) {
-	// paca.password_set_token_issue(reqPtr, reqLen, resPtrPtr, resLenPtr)
+	// interstorm.password_set_token_issue(reqPtr, reqLen, resPtrPtr, resLenPtr)
 	// Request JSON: passwordSetTokenIssueRequest.
 	// Response JSON: passwordSetTokenIssueResult.
 	b.NewFunctionBuilder().

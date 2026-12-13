@@ -13,7 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
 )
 
 // addMailSendNode seeds a configured mail_send node on the mail-wait fixture's

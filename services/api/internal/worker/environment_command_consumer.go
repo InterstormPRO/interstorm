@@ -13,7 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 const (

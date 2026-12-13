@@ -10,8 +10,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/platform/database"
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 const rolesAssignMigrationFile = "000064_iam_roles.sql"

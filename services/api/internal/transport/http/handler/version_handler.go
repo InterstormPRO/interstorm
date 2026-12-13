@@ -10,13 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Paca-AI/api/internal/config"
-	"github.com/Paca-AI/api/internal/platform/cache"
-	"github.com/Paca-AI/api/internal/transport/http/presenter"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
 )
 
 // VersionHandler reports the running build version and whether newer releases
-// exist upstream (Paca-AI/paca) and on the fork. It powers the "new version
+// exist upstream (InterstormPRO/interstorm) and on the fork. It powers the "new version
 // available" banner on the home screen.
 type VersionHandler struct {
 	current      string
@@ -117,7 +117,7 @@ func (h *VersionHandler) latestRelease(ctx context.Context, repo string) (tag, u
 		return "", "", err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "paca-release-check")
+	req.Header.Set("User-Agent", "interstorm-release-check")
 
 	res, err := h.httpClient.Do(req)
 	if err != nil {
@@ -231,7 +231,7 @@ func (h *VersionHandler) fetchReleases(ctx context.Context, repo string) ([]gith
 		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
-	req.Header.Set("User-Agent", "paca-release-check")
+	req.Header.Set("User-Agent", "interstorm-release-check")
 
 	res, err := h.httpClient.Do(req)
 	if err != nil {

@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	docautodom "github.com/Paca-AI/api/internal/domain/docauto"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	docautodom "github.com/InterstormPRO/interstorm/services/api/internal/domain/docauto"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // The run history is where an operator looks when a document block did something

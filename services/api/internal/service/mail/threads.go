@@ -9,9 +9,9 @@ import (
 
 	"github.com/google/uuid"
 
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
-	"github.com/Paca-AI/api/internal/events"
-	mbx "github.com/Paca-AI/api/internal/platform/mailbox"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	mbx "github.com/InterstormPRO/interstorm/services/api/internal/platform/mailbox"
 )
 
 // Thread matching -------------------------------------------------------------

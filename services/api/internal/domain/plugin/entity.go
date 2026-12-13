@@ -14,14 +14,14 @@ import (
 
 	"github.com/google/uuid"
 
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	"github.com/Paca-AI/api/internal/platform/bundledskills"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/bundledskills"
 )
 
 // Plugin represents one installed plugin in the registry.
 type Plugin struct {
 	ID          uuid.UUID
-	Name        string         // reverse-DNS id, e.g. "com.paca.checklist"
+	Name        string         // reverse-DNS id, e.g. "com.interstorm.checklist"
 	Version     string         // semver, e.g. "1.0.0"
 	Manifest    PluginManifest // parsed plugin.json
 	Enabled     bool
@@ -40,7 +40,7 @@ type PluginManifest struct {
 	Description string `json:"description,omitempty"`
 	// Version is the semver version of the plugin.
 	Version string `json:"version"`
-	// MinCoreVersion is the minimum Paca (host) version required to install or
+	// MinCoreVersion is the minimum Interstorm PRO (host) version required to install or
 	// upgrade to this manifest, as a strict "X.Y.Z" (or "vX.Y.Z") semver
 	// string. The host refuses to install/enable a manifest whose
 	// MinCoreVersion is newer than the running build (see CheckMinCoreVersion).
@@ -93,7 +93,7 @@ type CustomPermission struct {
 // OpenHands SDK (openhands/sdk/skills/utils.py's SKILL_NAME_PATTERN):
 // lowercase alphanumeric segments joined by single hyphens.
 // pluginNamePattern restricts plugin names to dot-separated segments of
-// letters, digits, '_' and '-' (e.g. "com.paca.time-logging"). Names are used
+// letters, digits, '_' and '-' (e.g. "com.interstorm.time-logging"). Names are used
 // as directory names on disk and as Postgres schema names, so path separators
 // and ".." must never be accepted.
 var pluginNamePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9][A-Za-z0-9_-]*)*$`)
@@ -120,7 +120,7 @@ var skillNamePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
 // pluginKeyNamespace derives the required custom-permission key prefix from a
 // plugin's reverse-DNS ID: its last dot-separated segment, snake_cased (e.g.
-// "com.paca.time-logging" -> "time_logging").
+// "com.interstorm.time-logging" -> "time_logging").
 func pluginKeyNamespace(pluginID string) string {
 	parts := strings.Split(pluginID, ".")
 	last := parts[len(parts)-1]
@@ -268,7 +268,7 @@ type AutomationManifest struct {
 // AutomationNodeManifest describes one plugin-contributed node type.
 type AutomationNodeManifest struct {
 	// Type is the node's stable identifier, reverse-DNS namespaced under the
-	// plugin's own ID (e.g. "com.paca.github.pr_merged") — this doubles as
+	// plugin's own ID (e.g. "com.interstorm.github.pr_merged") — this doubles as
 	// the node's own collision-proof registry key, so no separate ID field
 	// is needed.
 	Type string `json:"type"`
@@ -328,12 +328,12 @@ func (a *AutomationManifest) validate(pluginID string) error {
 }
 
 // MCPManifest describes the MCP (Model Context Protocol) side of the plugin.
-// When present, the Paca MCP server loads the module at RemoteEntryURL at
+// When present, the Interstorm PRO MCP server loads the module at RemoteEntryURL at
 // startup and merges the exported tools into the server's tool list.
 type MCPManifest struct {
 	// RemoteEntryURL is the URL to the plugin's MCP entry module.
 	// The module must be a Node.js-compatible ESM bundle that exports a
-	// PluginMCPEntry as its default export (see @paca-ai/plugin-sdk-mcp).
+	// PluginMCPEntry as its default export (see @interstormpro/plugin-sdk-mcp).
 	RemoteEntryURL string `json:"remoteEntryUrl"`
 	// ToolContextHooks lists core tool IDs (e.g. "get_task") this plugin's
 	// getToolContext can contribute to. The MCP server only calls into a
@@ -357,7 +357,7 @@ type SkillsManifest struct {
 	// Declared explicitly because the static file server does not support
 	// directory listing.
 	Names []string `json:"names"`
-	// Routes optionally tells the core `paca` router skill when to send the
+	// Routes optionally tells the core `interstorm` router skill when to send the
 	// user to one of this plugin's skills. Each route becomes one row in the
 	// router's "Route to a specialized skill" table, but only while the
 	// plugin is installed and enabled — so the router never mentions a skill
@@ -382,10 +382,10 @@ const maxSkillRouteWhenLen = 200
 // validate checks that the skills manifest is well-formed: a base URL and at
 // least one uniquely-named skill, each name following the AgentSkills naming
 // convention and none colliding with a reserved trigger-skill name (see
-// agentdom.ReservedSkillNames) or one of Paca's own bundled skill names (see
+// agentdom.ReservedSkillNames) or one of Interstorm PRO's own bundled skill names (see
 // bundledskills.IsBuiltinName) — the latter would otherwise let a plugin
 // silently shadow a bundled skill users already trust, since neither the
-// GET /api/v1/skills merge nor scripts/install-paca-skills.sh's by-name file
+// GET /api/v1/skills merge nor scripts/install-interstorm-skills.sh's by-name file
 // writes dedupe against that list.
 func (m SkillsManifest) validate() error {
 	if strings.TrimSpace(m.BaseURL) == "" {
@@ -397,20 +397,20 @@ func (m SkillsManifest) validate() error {
 	seen := make(map[string]bool, len(m.Names))
 	for _, name := range m.Names {
 		if !skillNamePattern.MatchString(name) {
-			return fmt.Errorf("skills: name %q must be lowercase alphanumeric with single hyphens (e.g. \"paca-my-skill\")", name)
+			return fmt.Errorf("skills: name %q must be lowercase alphanumeric with single hyphens (e.g. \"interstorm-my-skill\")", name)
 		}
-		// Every skill in the Paca ecosystem — bundled or plugin-contributed —
-		// shares the "paca-" namespace (see docs/plugins/skills-plugin-system.md),
+		// Every skill in the Interstorm PRO ecosystem — bundled or plugin-contributed —
+		// shares the "interstorm-" namespace (see docs/plugins/skills-plugin-system.md),
 		// distinct from MCP tool naming, which prefixes with the plugin's own
 		// name instead to avoid inter-plugin tool collisions.
-		if !strings.HasPrefix(name, "paca-") {
-			return fmt.Errorf("skills: name %q must start with \"paca-\"", name)
+		if !strings.HasPrefix(name, "interstorm-") {
+			return fmt.Errorf("skills: name %q must start with \"interstorm-\"", name)
 		}
 		if agentdom.IsReservedSkillName(name) {
 			return fmt.Errorf("skills: name %q is reserved", name)
 		}
 		if bundledskills.IsBuiltinName(name) {
-			return fmt.Errorf("skills: name %q collides with a bundled Paca skill", name)
+			return fmt.Errorf("skills: name %q collides with a bundled Interstorm PRO skill", name)
 		}
 		if seen[name] {
 			return fmt.Errorf("skills: duplicate name %q", name)
@@ -449,14 +449,14 @@ type BackendManifest struct {
 	// EventSubscriptions lists the event topics the plugin subscribes to.
 	EventSubscriptions []string `json:"eventSubscriptions,omitempty"`
 	// AllowedOutboundDomains is the list of hostnames the plugin is permitted to
-	// contact via paca.fetch. Matching is exact, case-insensitive hostname match,
+	// contact via interstorm.fetch. Matching is exact, case-insensitive hostname match,
 	// except for the literal entry "*" which permits any HTTPS host (still
 	// subject to the private/internal IP block). Requests to unlisted domains
 	// are rejected. A host in PLUGIN_FETCH_PRIVATE_HOSTS may resolve to a private
 	// address only if it is listed here by name; "*" does not count.
 	AllowedOutboundDomains []string `json:"allowedOutboundDomains,omitempty"`
 	// AllowedConfigKeys is the list of host config keys the plugin may read via
-	// paca.config_get. Keys not listed here are not exposed to the plugin.
+	// interstorm.config_get. Keys not listed here are not exposed to the plugin.
 	AllowedConfigKeys []string `json:"allowedConfigKeys,omitempty"`
 	// SensitiveFields declares which columns in this plugin's own database
 	// schema contain sensitive data, keyed by unqualified table name. When a

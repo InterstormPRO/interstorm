@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/migrations"
+	"github.com/InterstormPRO/interstorm/services/api/migrations"
 )
 
 // Migration 000119 lands on installations that already carry conversations and
@@ -356,7 +356,7 @@ func TestUploadConversationAttachmentOrderingIndex(t *testing.T) {
 	}
 }
 
-// newIAMPGTestDB skips when PACA_TEST_PG_DSN is unset, so the tests above are
+// newIAMPGTestDB skips when INTERSTORM_TEST_PG_DSN is unset, so the tests above are
 // inert in a database-less run. This one always checks the thing that would
 // otherwise hide a mistyped filename: that the migration is embedded at all.
 func TestUploadMigrationFileExists(t *testing.T) {

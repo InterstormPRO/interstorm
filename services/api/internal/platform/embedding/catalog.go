@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"sync"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
 )
 
 //go:embed embedding_models.json

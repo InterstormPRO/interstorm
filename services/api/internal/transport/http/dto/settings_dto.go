@@ -3,7 +3,7 @@ package dto
 import (
 	"time"
 
-	settingsdom "github.com/Paca-AI/api/internal/domain/settings"
+	settingsdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/settings"
 )
 
 // BrandingResponse is the body for GET /branding (public) and reflects the

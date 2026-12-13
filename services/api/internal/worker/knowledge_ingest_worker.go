@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"time"
 
-	knowledgedom "github.com/Paca-AI/api/internal/domain/knowledge"
+	knowledgedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/knowledge"
 )
 
 // kbIngestPollInterval is how often an idle worker asks kb-db for a document.

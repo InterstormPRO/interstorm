@@ -1,6 +1,6 @@
 // Package ssodom holds the SSO / OpenID Connect sign-in domain: the
 // admin-configured identity providers a user may sign in with, and the link
-// between a Paca account and the identity a provider asserts for it.
+// between an Interstorm PRO account and the identity a provider asserts for it.
 package ssodom
 
 import (
@@ -32,7 +32,7 @@ type Provider struct {
 	ClientSecret string
 	Scopes       []string
 	Enabled      bool
-	// AutoProvision creates a Paca account, with the default global role, the
+	// AutoProvision creates an Interstorm PRO account, with the default global role, the
 	// first time someone signs in through this provider without a linked or
 	// email-matched account.
 	AutoProvision bool
@@ -59,7 +59,7 @@ type Provider struct {
 	UpdatedAt     time.Time
 }
 
-// Identity links a Paca user to the subject a provider asserts for them.
+// Identity links an Interstorm PRO user to the subject a provider asserts for them.
 type Identity struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID

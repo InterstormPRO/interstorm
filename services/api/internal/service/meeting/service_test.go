@@ -12,12 +12,12 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	attachmentdom "github.com/Paca-AI/api/internal/domain/attachment"
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	taskdom "github.com/Paca-AI/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 type meetingRepoStub struct {

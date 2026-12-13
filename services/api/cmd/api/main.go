@@ -1,4 +1,4 @@
-// Command api is the entry point for the Paca API service.
+// Command api is the entry point for the Interstorm PRO API service.
 package main
 
 import (
@@ -16,8 +16,8 @@ import (
 	// slim runtime image has no /usr/share/zoneinfo to load it from.
 	_ "time/tzdata"
 
-	"github.com/Paca-AI/api/internal/bootstrap"
-	"github.com/Paca-AI/api/internal/config"
+	"github.com/InterstormPRO/interstorm/services/api/internal/bootstrap"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
 )
 
 func main() {

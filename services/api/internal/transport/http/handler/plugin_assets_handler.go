@@ -10,7 +10,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
 )
 
 // PluginAssetsHandler streams the frontend, MCP and skills bundle files of

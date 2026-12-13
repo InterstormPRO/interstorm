@@ -14,11 +14,11 @@ import (
 	"github.com/google/uuid"
 	"golang.org/x/crypto/bcrypt"
 
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	jwttoken "github.com/Paca-AI/api/internal/platform/token"
-	authsvc "github.com/Paca-AI/api/internal/service/auth"
-	"github.com/Paca-AI/api/internal/transport/http/handler"
-	"github.com/Paca-AI/api/internal/transport/http/router"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	authsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/auth"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/router"
 )
 
 // -- fakes -------------------------------------------------------------------

@@ -27,7 +27,7 @@ var (
 	// ErrNotSupportedForACPAgent is returned when a caller tries to manage
 	// an MCP server, skill, or environment variable on an ACP-type agent.
 	// ACP agents run entirely in the user's own local CLI via the
-	// paca-acp-bridge daemon — Paca never forwards any of that
+	// interstorm-acp-bridge daemon — Interstorm PRO never forwards any of that
 	// configuration into the ACP conversation (services/ai-agent's
 	// acp_dispatch.py never reads agent_mcp_servers/agent_skills/
 	// agent_environment_variables at all) — so accepting these calls for

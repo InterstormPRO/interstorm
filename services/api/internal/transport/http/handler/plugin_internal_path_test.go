@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
 )
 
 // A Git provider's /_git/* operations carry no manifest policy (a manifest may

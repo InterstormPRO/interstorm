@@ -6,7 +6,7 @@ package integration_test
 // account with its id preserved, that the duplicated columns are gone, and that
 // the live-uniqueness and cleanup triggers hold.
 //
-// Needs a disposable Postgres: set PACA_TEST_PG_DSN (see iam_migration_test.go).
+// Needs a disposable Postgres: set INTERSTORM_TEST_PG_DSN (see iam_migration_test.go).
 
 import (
 	"database/sql"
@@ -15,7 +15,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/platform/database"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
 )
 
 const accountsMigrationFile = "000066_unified_accounts.sql"

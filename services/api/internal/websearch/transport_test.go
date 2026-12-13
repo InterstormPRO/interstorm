@@ -18,8 +18,8 @@ import (
 	"strings"
 	"testing"
 
-	websearchdom "github.com/Paca-AI/api/internal/domain/websearch"
-	"github.com/Paca-AI/api/internal/platform/netguard"
+	websearchdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/websearch"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 )
 
 // privateFixtureAddress finds a hostname that resolves to a non-loopback private

@@ -12,14 +12,14 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
-	"github.com/Paca-AI/api/internal/platform/gitprovider"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/gitprovider"
 )
 
 const (
 	// setupSessionTTL bounds how long a user has to finish a platform round trip.
 	setupSessionTTL = time.Hour
-	// SetupCallbackPath is the Paca web page the platform redirects the browser
+	// SetupCallbackPath is the Interstorm PRO web page the platform redirects the browser
 	// to; it passes the parameters to CompleteIdentitySetup.
 	SetupCallbackPath = "/git/setup/callback"
 	// WebhookPathPrefix is where core receives platform webhooks.
@@ -40,7 +40,7 @@ type SetupInput struct {
 }
 
 // providerScope is the scope a provider is told about. A project connection is
-// a Paca visibility rule; to the platform it is as shared as a workspace one.
+// an Interstorm PRO visibility rule; to the platform it is as shared as a workspace one.
 func providerScope(s gitdom.IdentityScope) gitprovider.SetupScope {
 	if s == gitdom.ScopeAgent {
 		return gitprovider.SetupAgent

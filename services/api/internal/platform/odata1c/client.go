@@ -31,7 +31,7 @@ import (
 	"strconv"
 	"strings"
 
-	onecdom "github.com/Paca-AI/api/internal/domain/onec"
+	onecdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/onec"
 )
 
 // Config is one connection's request parameters with the password in clear.

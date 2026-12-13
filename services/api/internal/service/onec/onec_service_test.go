@@ -8,8 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
-	onecdom "github.com/Paca-AI/api/internal/domain/onec"
-	"github.com/Paca-AI/api/internal/platform/odata1c"
+	onecdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/onec"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/odata1c"
 )
 
 // fakeRepo is an in-memory onecdom.Repository. It stores exactly what the

@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	apikeydom "github.com/Paca-AI/api/internal/domain/apikey"
+	apikeydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/apikey"
 )
 
 // CreateAPIKeyRequest is the body for POST /users/me/api-keys.

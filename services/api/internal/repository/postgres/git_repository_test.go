@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	gitdom "github.com/Paca-AI/api/internal/domain/git"
+	gitdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/git"
 )
 
 func newGitFx(t *testing.T) (*GitRepository, *iamFx) {
@@ -18,8 +18,8 @@ func newGitFx(t *testing.T) (*GitRepository, *iamFx) {
 }
 
 func sharedIdentity(host string) *gitdom.Identity {
-	return &gitdom.Identity{ProviderID: "com.paca.github", Host: host, ProviderIdentityID: "app-1", Kind: "app",
-		Scope: gitdom.ScopeShared, Handle: "paca-bot", DisplayName: "Paca", ProviderRef: json.RawMessage(`{"installation":7}`)}
+	return &gitdom.Identity{ProviderID: "com.interstorm.github", Host: host, ProviderIdentityID: "app-1", Kind: "app",
+		Scope: gitdom.ScopeShared, Handle: "interstorm-bot", DisplayName: "Interstorm PRO", ProviderRef: json.RawMessage(`{"installation":7}`)}
 }
 
 func TestGitStore_SeveralConnectionsPerProviderHost(t *testing.T) {
@@ -40,7 +40,7 @@ func TestGitStore_SeveralConnectionsPerProviderHost(t *testing.T) {
 	if err := s.CreateIdentity(ctx, agentOwn); err != nil {
 		t.Fatalf("agent identity on the same host: %v", err)
 	}
-	list, _ := s.ListSharedIdentities(ctx, "com.paca.github")
+	list, _ := s.ListSharedIdentities(ctx, "com.interstorm.github")
 	if len(list) != 2 {
 		t.Fatalf("shared identities = %d, want 2 (the agent one is not shared)", len(list))
 	}
@@ -59,7 +59,7 @@ func TestGitStore_SeveralConnectionsPerProviderHost(t *testing.T) {
 	if err != nil || len(other) != 2 {
 		t.Fatalf("another project sees only the workspace's: %d %v", len(other), err)
 	}
-	byRef, err := s.FindIdentityByProviderRef(ctx, "com.paca.github", "app-2")
+	byRef, err := s.FindIdentityByProviderRef(ctx, "com.interstorm.github", "app-2")
 	if err != nil || byRef.ID != agentOwn.ID {
 		t.Fatalf("by provider ref: %+v %v", byRef, err)
 	}
@@ -74,13 +74,13 @@ func TestGitStore_AgentIdentityMapping(t *testing.T) {
 	if err := s.CreateIdentity(ctx, mine); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.FindAgentIdentity(ctx, agent, "com.paca.github"); !errors.Is(err, gitdom.ErrNotFound) {
+	if _, err := s.FindAgentIdentity(ctx, agent, "com.interstorm.github"); !errors.Is(err, gitdom.ErrNotFound) {
 		t.Fatalf("before mapping: %v", err)
 	}
-	if err := s.SetAgentIdentity(ctx, agent, "com.paca.github", mine.ID); err != nil {
+	if err := s.SetAgentIdentity(ctx, agent, "com.interstorm.github", mine.ID); err != nil {
 		t.Fatal(err)
 	}
-	got, err := s.FindAgentIdentity(ctx, agent, "com.paca.github")
+	got, err := s.FindAgentIdentity(ctx, agent, "com.interstorm.github")
 	if err != nil || got.ID != mine.ID {
 		t.Fatalf("after mapping: %+v %v", got, err)
 	}
@@ -88,15 +88,15 @@ func TestGitStore_AgentIdentityMapping(t *testing.T) {
 	other := sharedIdentity("github.com")
 	other.Scope, other.ProviderIdentityID = gitdom.ScopeAgent, "agent-app-2"
 	_ = s.CreateIdentity(ctx, other)
-	_ = s.SetAgentIdentity(ctx, agent, "com.paca.github", other.ID)
-	if got, _ := s.FindAgentIdentity(ctx, agent, "com.paca.github"); got.ID != other.ID {
+	_ = s.SetAgentIdentity(ctx, agent, "com.interstorm.github", other.ID)
+	if got, _ := s.FindAgentIdentity(ctx, agent, "com.interstorm.github"); got.ID != other.ID {
 		t.Fatalf("mapping not replaced: %+v", got)
 	}
 	// Deleting the identity drops the mapping.
 	if err := s.DeleteIdentity(ctx, other.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.FindAgentIdentity(ctx, agent, "com.paca.github"); !errors.Is(err, gitdom.ErrNotFound) {
+	if _, err := s.FindAgentIdentity(ctx, agent, "com.interstorm.github"); !errors.Is(err, gitdom.ErrNotFound) {
 		t.Fatalf("mapping should cascade: %v", err)
 	}
 	if err := s.DeleteIdentity(ctx, other.ID); !errors.Is(err, gitdom.ErrNotFound) {
@@ -107,7 +107,7 @@ func TestGitStore_AgentIdentityMapping(t *testing.T) {
 func TestGitStore_WebhookEndpointsBindLater(t *testing.T) {
 	s, _ := newGitFx(t)
 	ctx := t.Context()
-	ep := &gitdom.WebhookEndpoint{Key: "k-" + uuid.NewString(), ProviderID: "com.paca.github"}
+	ep := &gitdom.WebhookEndpoint{Key: "k-" + uuid.NewString(), ProviderID: "com.interstorm.github"}
 	if err := s.CreateWebhookEndpoint(ctx, ep); err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestGitStore_WebhookEndpointsBindLater(t *testing.T) {
 
 func linkRepo(t *testing.T, s *GitRepository, project uuid.UUID, path string, identity *uuid.UUID) *gitdom.Repository {
 	t.Helper()
-	r := &gitdom.Repository{ProjectID: project, ProviderID: "com.paca.github", Host: "github.com", ExternalID: "1", FullPath: path,
+	r := &gitdom.Repository{ProjectID: project, ProviderID: "com.interstorm.github", Host: "github.com", ExternalID: "1", FullPath: path,
 		DefaultBranch: "main", CloneURL: "https://github.com/" + path + ".git", IdentityID: identity, ProviderRef: json.RawMessage(`{"installation":7}`)}
 	if err := s.CreateRepository(t.Context(), r); err != nil {
 		t.Fatalf("link %s: %v", path, err)
@@ -156,17 +156,17 @@ func TestGitStore_RepositoriesAndFanOut(t *testing.T) {
 	if a.ID == uuid.Nil || a.CreatedAt.IsZero() {
 		t.Fatalf("not filled: %+v", a)
 	}
-	if err := s.CreateRepository(ctx, &gitdom.Repository{ProjectID: p1, ProviderID: "com.paca.github", Host: "github.com", FullPath: "Acme/Web"}); !errors.Is(err, gitdom.ErrAlreadyLinked) {
+	if err := s.CreateRepository(ctx, &gitdom.Repository{ProjectID: p1, ProviderID: "com.interstorm.github", Host: "github.com", FullPath: "Acme/Web"}); !errors.Is(err, gitdom.ErrAlreadyLinked) {
 		t.Fatalf("duplicate link: %v", err)
 	}
 	linkRepo(t, s, p2, "acme/web", nil) // the same repository linked by another project, different case
 
 	// An event for acme/web fans out to every project that linked it.
-	hits, err := s.FindLinkedRepositories(ctx, "com.paca.github", "github.com", "ACME/WEB")
+	hits, err := s.FindLinkedRepositories(ctx, "com.interstorm.github", "github.com", "ACME/WEB")
 	if err != nil || len(hits) != 2 {
 		t.Fatalf("fan-out: %d %v", len(hits), err)
 	}
-	if none, _ := s.FindLinkedRepositories(ctx, "com.paca.github", "gitlab.com", "acme/web"); len(none) != 0 {
+	if none, _ := s.FindLinkedRepositories(ctx, "com.interstorm.github", "gitlab.com", "acme/web"); len(none) != 0 {
 		t.Fatal("a different host is a different repository")
 	}
 	list, _ := s.ListProjectRepositories(ctx, p1)
@@ -232,7 +232,7 @@ func TestGitStore_ChangeRequestsAndTaskLinks(t *testing.T) {
 		t.Fatalf("an upsert must report the state it replaced: %q then %q", cr.PreviousState, again.PreviousState)
 	}
 
-	got, ok, err := s.FindTaskByRef(ctx, project, "paca", 12) // case-insensitive prefix
+	got, ok, err := s.FindTaskByRef(ctx, project, "interstorm", 12) // case-insensitive prefix
 	if err != nil || !ok || got != task {
 		t.Fatalf("find task: %v %v %v", got, ok, err)
 	}
@@ -285,17 +285,17 @@ func TestGitStore_SetupSessions(t *testing.T) {
 	ctx := t.Context()
 	user := fx.user(false)
 	agent := fx.agent(nil, false)
-	ep := &gitdom.WebhookEndpoint{Key: "ep-" + uuid.NewString(), ProviderID: "com.paca.github"}
+	ep := &gitdom.WebhookEndpoint{Key: "ep-" + uuid.NewString(), ProviderID: "com.interstorm.github"}
 	if err := s.CreateWebhookEndpoint(ctx, ep); err != nil {
 		t.Fatal(err)
 	}
-	sess := &gitdom.SetupSession{State: "st-" + uuid.NewString(), ProviderID: "com.paca.github", Host: "github.com", Scope: gitdom.ScopeShared,
-		EndpointKey: ep.Key, ReturnURL: "https://paca.test/x", CreatedBy: user, ExpiresAt: time.Now().Add(time.Hour)}
+	sess := &gitdom.SetupSession{State: "st-" + uuid.NewString(), ProviderID: "com.interstorm.github", Host: "github.com", Scope: gitdom.ScopeShared,
+		EndpointKey: ep.Key, ReturnURL: "https://interstorm.test/x", CreatedBy: user, ExpiresAt: time.Now().Add(time.Hour)}
 	if err := s.CreateSetupSession(ctx, sess); err != nil || sess.CreatedAt.IsZero() {
 		t.Fatalf("create: %v", err)
 	}
 	got, err := s.FindSetupSession(ctx, sess.State)
-	if err != nil || got.CreatedBy != user || got.Scope != gitdom.ScopeShared || got.AgentID != nil || got.CompletedAt != nil || got.ReturnURL != "https://paca.test/x" || got.EndpointKey != ep.Key {
+	if err != nil || got.CreatedBy != user || got.Scope != gitdom.ScopeShared || got.AgentID != nil || got.CompletedAt != nil || got.ReturnURL != "https://interstorm.test/x" || got.EndpointKey != ep.Key {
 		t.Fatalf("find: %+v %v", got, err)
 	}
 	if err := s.CompleteSetupSession(ctx, sess.State); err != nil {
@@ -355,17 +355,17 @@ func TestGitStore_DeleteAgentIdentity(t *testing.T) {
 	if err := s.CreateIdentity(ctx, id); err != nil {
 		t.Fatal(err)
 	}
-	_ = s.SetAgentIdentity(ctx, agent, "com.paca.github", id.ID)
-	if err := s.DeleteAgentIdentity(ctx, agent, "com.paca.github"); err != nil {
+	_ = s.SetAgentIdentity(ctx, agent, "com.interstorm.github", id.ID)
+	if err := s.DeleteAgentIdentity(ctx, agent, "com.interstorm.github"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.FindAgentIdentity(ctx, agent, "com.paca.github"); !errors.Is(err, gitdom.ErrNotFound) {
+	if _, err := s.FindAgentIdentity(ctx, agent, "com.interstorm.github"); !errors.Is(err, gitdom.ErrNotFound) {
 		t.Errorf("still mapped: %v", err)
 	}
 	if _, err := s.FindIdentity(ctx, id.ID); err != nil {
 		t.Errorf("the identity itself must survive unmapping: %v", err)
 	}
-	if err := s.DeleteAgentIdentity(ctx, agent, "com.paca.github"); !errors.Is(err, gitdom.ErrNotFound) {
+	if err := s.DeleteAgentIdentity(ctx, agent, "com.interstorm.github"); !errors.Is(err, gitdom.ErrNotFound) {
 		t.Errorf("none left: %v", err)
 	}
 }
@@ -378,8 +378,8 @@ func TestGitStore_AccessSessions(t *testing.T) {
 	if err := s.CreateIdentity(ctx, ident); err != nil {
 		t.Fatal(err)
 	}
-	sess := &gitdom.AccessSession{State: "g-" + uuid.NewString(), ProviderID: "com.paca.github", IdentityID: ident.ID, ProjectID: project,
-		Owner: "acme", ReturnURL: "https://paca.test/p", CreatedBy: user, ExpiresAt: time.Now().Add(time.Hour)}
+	sess := &gitdom.AccessSession{State: "g-" + uuid.NewString(), ProviderID: "com.interstorm.github", IdentityID: ident.ID, ProjectID: project,
+		Owner: "acme", ReturnURL: "https://interstorm.test/p", CreatedBy: user, ExpiresAt: time.Now().Add(time.Hour)}
 	if err := s.CreateAccessSession(ctx, sess); err != nil || sess.CreatedAt.IsZero() {
 		t.Fatalf("create: %v", err)
 	}
@@ -453,14 +453,14 @@ func TestGitStore_CommentIndexAndOwnedChangeRequests(t *testing.T) {
 	}
 
 	cr, err := s.UpsertChangeRequest(ctx, &gitdom.ChangeRequest{RepositoryID: repo.ID, Number: "7", Title: "t", State: "open",
-		HeadRef: "paca/x", HeadSHA: "a1", OpenedByAgentID: &agent, OpenedConversationID: &conv})
+		HeadRef: "interstorm/x", HeadSHA: "a1", OpenedByAgentID: &agent, OpenedConversationID: &conv})
 	if err != nil || cr.OpenedByAgentID == nil || *cr.OpenedByAgentID != agent {
 		t.Fatalf("opened by: %+v %v", cr, err)
 	}
-	// A webhook update knows nothing of Paca: it must not clear the owner, nor
+	// A webhook update knows nothing of Interstorm PRO: it must not clear the owner, nor
 	// blank the title and head it did not carry.
 	after, err := s.UpsertChangeRequest(ctx, &gitdom.ChangeRequest{RepositoryID: repo.ID, Number: "7", State: "open", HeadSHA: "b2"})
-	if err != nil || after.OpenedByAgentID == nil || *after.OpenedByAgentID != agent || after.Title != "t" || after.HeadRef != "paca/x" || after.HeadSHA != "b2" {
+	if err != nil || after.OpenedByAgentID == nil || *after.OpenedByAgentID != agent || after.Title != "t" || after.HeadRef != "interstorm/x" || after.HeadSHA != "b2" {
 		t.Fatalf("webhook update: %+v %v", after, err)
 	}
 	found, err := s.FindChangeRequest(ctx, repo.ID, "7")
@@ -691,7 +691,7 @@ func TestGitStore_ReviewFixes(t *testing.T) {
 
 	// A repository path is case-insensitive: the second spelling is already linked.
 	linkRepo(t, s, project, "Acme/Web", nil)
-	dup := &gitdom.Repository{ProjectID: project, ProviderID: "com.paca.github", Host: "github.com", FullPath: "acme/web"}
+	dup := &gitdom.Repository{ProjectID: project, ProviderID: "com.interstorm.github", Host: "github.com", FullPath: "acme/web"}
 	if err := s.CreateRepository(ctx, dup); !errors.Is(err, gitdom.ErrAlreadyLinked) {
 		t.Fatalf("a path differing only in case must be refused: %v", err)
 	}
@@ -762,7 +762,7 @@ func TestGitStore_ListedRepositoriesCarryTheirBotsHandle(t *testing.T) {
 	for _, r := range list {
 		switch r.ID {
 		case with.ID:
-			if r.IdentityHandle != "paca-bot" {
+			if r.IdentityHandle != "interstorm-bot" {
 				t.Errorf("handle = %q", r.IdentityHandle)
 			}
 		case without.ID:
@@ -874,11 +874,11 @@ func TestGitStore_UpdateIdentityProfile(t *testing.T) {
 	if err := s.CreateIdentity(ctx, i); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.UpdateIdentityProfile(ctx, i.ID, "paca-bot", "Paca Bot", &exp); err != nil {
+	if err := s.UpdateIdentityProfile(ctx, i.ID, "interstorm-bot", "Interstorm PRO Bot", &exp); err != nil {
 		t.Fatalf("update: %v", err)
 	}
 	got, err := s.FindIdentity(ctx, i.ID)
-	if err != nil || got.Handle != "paca-bot" || got.DisplayName != "Paca Bot" || got.ExpiresAt == nil || !got.ExpiresAt.Equal(exp) {
+	if err != nil || got.Handle != "interstorm-bot" || got.DisplayName != "Interstorm PRO Bot" || got.ExpiresAt == nil || !got.ExpiresAt.Equal(exp) {
 		t.Fatalf("after update: %+v %v", got, err)
 	}
 	// A row that already has a handle is left unchanged.
@@ -886,7 +886,7 @@ func TestGitStore_UpdateIdentityProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, _ = s.FindIdentity(ctx, i.ID)
-	if got.Handle != "paca-bot" || got.DisplayName != "Paca Bot" || got.ExpiresAt == nil || !got.ExpiresAt.Equal(exp) {
+	if got.Handle != "interstorm-bot" || got.DisplayName != "Interstorm PRO Bot" || got.ExpiresAt == nil || !got.ExpiresAt.Equal(exp) {
 		t.Errorf("a named identity was overwritten: %+v", got)
 	}
 	// An empty name and no expiry keep what is stored.

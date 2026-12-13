@@ -12,10 +12,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 
-	"github.com/Paca-AI/api/internal/bootstrap/defaultroles"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
-	pgRepo "github.com/Paca-AI/api/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/api/internal/bootstrap/defaultroles"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 )
 
 // envelope mirrors the presenter.envelope shape for JSON decoding.

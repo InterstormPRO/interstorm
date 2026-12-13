@@ -10,14 +10,14 @@ import (
 
 	"github.com/google/uuid"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	agentdom "github.com/Paca-AI/api/internal/domain/agent"
-	docdom "github.com/Paca-AI/api/internal/domain/doc"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
-	docsvc "github.com/Paca-AI/api/internal/service/doc"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	docdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/doc"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
+	docsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/doc"
 )
 
 // ---------------------------------------------------------------------------

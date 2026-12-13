@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	onecdom "github.com/Paca-AI/api/internal/domain/onec"
+	onecdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/onec"
 )
 
 // metadataFixture is the shape a 1C publication answers $metadata with: the

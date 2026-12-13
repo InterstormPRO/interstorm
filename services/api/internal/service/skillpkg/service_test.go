@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
+	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
 )
 
 // fakeRepo is an in-memory catalog. It keeps one package, which is all these

@@ -1,5 +1,5 @@
 // Command fetchplugin is a minimal WASI-reactor fixture used by
-// runtime_fetch_test.go to exercise the paca.fetch host function against a
+// runtime_fetch_test.go to exercise the interstorm.fetch host function against a
 // real wazero module. Like testdata/cacheplugin it talks to the host imports
 // directly, but with a deliberately small, bounds-checked arena (the real
 // SDK's is 1 MiB) so tests can hit the "response does not fit" boundary with
@@ -20,7 +20,7 @@ var mallocBuf [arenaSize]byte
 var mallocOffset uint32
 var mallocBase uint32
 
-//go:wasmexport paca_malloc
+//go:wasmexport interstorm_malloc
 func malloc(size uint32) uint32 {
 	if mallocBase == 0 {
 		mallocBase = uint32(uintptr(unsafe.Pointer(&mallocBuf[0])))
@@ -38,14 +38,14 @@ func resetAllocator() {
 	mallocOffset = 0
 }
 
-// paca.fetch(reqPtr, reqLen, resPtrPtr, resLenPtr)
+// interstorm.fetch(reqPtr, reqLen, resPtrPtr, resLenPtr)
 //
-//go:wasmimport paca fetch
+//go:wasmimport interstorm fetch
 func hostFetch(reqPtr, reqLen, resPtrPtr, resLenPtr int64)
 
 var outBuf [8]byte
 
-// Fetch forwards the JSON request at [reqPtr:reqPtr+reqLen] to paca.fetch and
+// Fetch forwards the JSON request at [reqPtr:reqPtr+reqLen] to interstorm.fetch and
 // returns (resPtr<<32 | resLen) of the envelope the host wrote back; a zero
 // length means the host delivered nothing.
 //

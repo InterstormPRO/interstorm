@@ -3,7 +3,7 @@ package handler
 import (
 	"testing"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
 )
 
 func TestRouteMiddlewares_NilVsEmpty(t *testing.T) {

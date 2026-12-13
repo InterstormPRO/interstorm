@@ -15,10 +15,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	activitydom "github.com/Paca-AI/api/internal/domain/activity"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
-	userdom "github.com/Paca-AI/api/internal/domain/user"
-	"github.com/Paca-AI/api/internal/events"
+	activitydom "github.com/InterstormPRO/interstorm/services/api/internal/domain/activity"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	userdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/user"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
 const (

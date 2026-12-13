@@ -8,10 +8,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
-	notificationdom "github.com/Paca-AI/api/internal/domain/notification"
-	projectdom "github.com/Paca-AI/api/internal/domain/project"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
+	notificationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/notification"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 )
 
 // homeFeedRepo answers only the cross-project read, so a test sees the window

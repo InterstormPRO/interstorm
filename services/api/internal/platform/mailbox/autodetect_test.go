@@ -25,7 +25,7 @@ func TestIsAutoSenderAddress(t *testing.T) {
 		"noreply@x.example":      true,
 		"ivan":                   false,
 		"reactor":                false,
-		"postmaster.paca":        false,
+		"postmaster.interstorm":        false,
 		"noreplyish":             false,
 		"support":                false,
 		"":                       false,
@@ -57,11 +57,11 @@ func TestIsAutoSenderSignalsCombine(t *testing.T) {
 		{"auto-noticed", "From: ivan@customer.example\r\nAuto-Submitted: auto-noticed\r\n", true},
 		{"precedence junk", "From: ivan@customer.example\r\nPrecedence: junk\r\n", true},
 		{"precedence normal", "From: ivan@customer.example\r\nPrecedence: normal\r\n", false},
-		{"list id", "From: ivan@customer.example\r\nList-Id: \"Dev\" <dev.paca.example>\r\n", true},
+		{"list id", "From: ivan@customer.example\r\nList-Id: \"Dev\" <dev.interstorm.example>\r\n", true},
 		{"blank list id", "From: ivan@customer.example\r\nList-Id:\r\n", false},
 		{"daemon sender", "From: MAILER-DAEMON@customer.example\r\n", true},
 		{"tagged daemon sender", "From: no-reply+bounce@yandex.example\r\n", true},
-		{"display name and address", "From: \"Support\" <noreply@paca.example>\r\n", true},
+		{"display name and address", "From: \"Support\" <noreply@interstorm.example>\r\n", true},
 		{"person with a no-like name", "From: nobody@customer.example\r\n", false},
 	}
 	for _, tc := range cases {

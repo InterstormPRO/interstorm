@@ -9,10 +9,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
 
-// Doc content hash, ETag and If-Match (Paca-AI/paca#747, PR 1).
+// Doc content hash, ETag and If-Match (InterstormPRO/interstorm#747, PR 1).
 
 // docBlocks is one paragraph with the given block id: the same document
 // whatever the id, as two pushes of one Markdown file through MCP produce.

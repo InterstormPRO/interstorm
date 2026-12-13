@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	skillpkgdom "github.com/Paca-AI/api/internal/domain/skillpkg"
+	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
 )
 
 // SkillPackageResponse is one entry of the workspace skill catalog.

@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	embeddingdom "github.com/Paca-AI/api/internal/domain/embedding"
+	embeddingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/embedding"
 )
 
 func TestCatalogCarriesTheRequiredModels(t *testing.T) {
@@ -26,7 +26,7 @@ func TestCatalogCarriesTheRequiredModels(t *testing.T) {
 		model    string
 		dim      int
 	}{
-		{embeddingdom.ProviderNative, "paca-hash-v1", 1536},
+		{embeddingdom.ProviderNative, "interstorm-hash-v1", 1536},
 		{embeddingdom.ProviderOllama, "nomic-embed-text", 768},
 		{embeddingdom.ProviderOllama, "bge-m3", 1024},
 		{embeddingdom.ProviderOpenAICompatible, "text-embedding-3-small", 1536},

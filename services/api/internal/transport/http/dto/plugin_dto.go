@@ -5,8 +5,8 @@ import (
 
 	"github.com/google/uuid"
 
-	plugindom "github.com/Paca-AI/api/internal/domain/plugin"
-	pluginrt "github.com/Paca-AI/api/internal/platform/plugin"
+	plugindom "github.com/InterstormPRO/interstorm/services/api/internal/domain/plugin"
+	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
 )
 
 // -------------------------------------------------------------------------
@@ -77,7 +77,7 @@ func PluginListResponseFromEntities(plugins []*plugindom.Plugin) PluginListRespo
 
 // InstallPluginRequest is the JSON body for installing a plugin.
 type InstallPluginRequest struct {
-	// Name is the reverse-DNS plugin identifier, e.g. "com.paca.checklist".
+	// Name is the reverse-DNS plugin identifier, e.g. "com.interstorm.checklist".
 	Name string `json:"name" binding:"required"`
 	// Version is the semver version string, e.g. "1.0.0".
 	Version string `json:"version" binding:"required"`

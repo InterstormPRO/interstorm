@@ -2,16 +2,16 @@ package events
 
 // ChannelRealtime is the Valkey Pub/Sub channel that services/realtime subscribes to for immediate
 // fan-out to connected Socket.IO clients.
-const ChannelRealtime = "paca.events"
+const ChannelRealtime = "interstorm.events"
 
 // IAMEpochKey is the Valkey counter bumped on every announced IAM change (see
 // NotifyIAMChanges). services/realtime polls it, so an iam.changed message it
 // missed (a Pub/Sub gap) is noticed in seconds rather than at its next
 // periodic pass. It never expires and only ever grows.
-const IAMEpochKey = "paca:iam:epoch"
+const IAMEpochKey = "interstorm:iam:epoch"
 
 // StreamAnalytics is the Valkey Stream key used for durable analytics and audit log events.
-const StreamAnalytics = "paca.analytics"
+const StreamAnalytics = "interstorm.analytics"
 
 // StreamActivities is the single Valkey Stream every recorded activity in a
 // project is appended to, whatever it happened to — task, doc, sprint, view,
@@ -22,13 +22,13 @@ const StreamAnalytics = "paca.analytics"
 // api.task_autofill, api.task_auto_assign and api.automation_engine each read
 // the same entries and act on the task ones. None of them is downstream of
 // another — see Fanout.
-const StreamActivities = "paca.activities"
+const StreamActivities = "interstorm.activities"
 
 // StreamTaskAssignments is the Valkey Stream key used to fan out task
 // assignment events (task created/updated with a new assignee) to the
 // NotificationConsumer worker, which creates in-app notifications and
 // publishes real-time push events.
-const StreamTaskAssignments = "paca.task_assignments"
+const StreamTaskAssignments = "interstorm.task_assignments"
 
 // StreamPluginEvents is the Valkey Stream key every activity event (task
 // activities, comments, links, etc.) is appended to so that the plugin
@@ -36,7 +36,7 @@ const StreamTaskAssignments = "paca.task_assignments"
 // The plugin runtime is just another stream subscriber here — the API
 // service that records an activity never calls into the plugin runtime
 // directly.
-const StreamPluginEvents = "paca.plugin_events"
+const StreamPluginEvents = "interstorm.plugin_events"
 
 // StreamAutomationExternalTriggers is the Valkey Stream key the webhook
 // receiver endpoint appends to once it has verified an inbound POST's
@@ -44,7 +44,7 @@ const StreamPluginEvents = "paca.plugin_events"
 // node's graph walk asynchronously — the HTTP handler returns as soon as
 // the token is verified and the event is durably queued, without waiting on
 // the walk to finish.
-const StreamAutomationExternalTriggers = "paca.automation_external_triggers"
+const StreamAutomationExternalTriggers = "interstorm.automation_external_triggers"
 
 // StreamPluginTriggerEvents is the Valkey Stream key a plugin's own
 // EmitEvent call (the plugin SDK's event_emit host function) appends to,
@@ -58,7 +58,7 @@ const StreamAutomationExternalTriggers = "paca.automation_external_triggers"
 // payload (every plugin trigger's payload is expected to carry project_id,
 // and task_id when the event concerns a specific task — see
 // pluginTriggerEventPayload in automation_consumer.go), then execute.
-const StreamPluginTriggerEvents = "paca.plugin_trigger_events"
+const StreamPluginTriggerEvents = "interstorm.plugin_trigger_events"
 
 // StreamSprintActivities is the Valkey Stream key sprintsvc.Service appends
 // to (via AppendFlat: sprint_id/project_id/event_type fields) whenever a
@@ -69,7 +69,7 @@ const StreamPluginTriggerEvents = "paca.plugin_trigger_events"
 // domain/automation, so the consumer needs no separate activity-type-to-
 // trigger-type mapping the way task activities do. Consumed by
 // worker.AutomationConsumer.handleSprintActivity.
-const StreamSprintActivities = "paca.sprint_activities"
+const StreamSprintActivities = "interstorm.sprint_activities"
 
 // StreamMailActivities is the Valkey Stream key mailsvc.Service appends to
 // (via AppendFlat: project_id/mailbox_id/thread_id/message_id/event_type plus
@@ -86,7 +86,7 @@ const StreamSprintActivities = "paca.sprint_activities"
 // today is what lets a future "outgoing letter" trigger exist without touching
 // the mail service again, and the consumer settles an unmatched event_type by
 // acking it. Consumed by worker.AutomationConsumer.handleMailActivity.
-const StreamMailActivities = "paca.mail_activities"
+const StreamMailActivities = "interstorm.mail_activities"
 
 // StreamEnvironmentCommands is the Valkey Stream key environmentsvc.Service
 // appends to when queuing a static environment's own slow lifecycle
@@ -95,14 +95,14 @@ const StreamMailActivities = "paca.mail_activities"
 // agent-runner call. Added for StartEnvironment specifically: starting a
 // real container/Pod can take longer than an HTTP request from a browser
 // should have to stay open for.
-const StreamEnvironmentCommands = "paca.environment_commands"
+const StreamEnvironmentCommands = "interstorm.environment_commands"
 
 // StreamProjectExports is the Valkey Stream key exportsvc.Service appends to
 // when a project export is requested — worker.ProjectExportConsumer reads it,
 // builds the file and uploads it to object storage. The request path only
 // records the export and queues it, so a large project never holds an HTTP
 // request open while its tasks are read and serialized.
-const StreamProjectExports = "paca.project_exports"
+const StreamProjectExports = "interstorm.project_exports"
 
 // Event type constants used in both Pub/Sub messages and Stream entries.
 const (
@@ -315,22 +315,22 @@ const (
 const (
 	// StreamAgentTriggers is the Valkey Stream key that services/api publishes
 	// trigger events to. services/ai-agent consumes with consumer group "ai-agent-workers".
-	StreamAgentTriggers = "paca:agent:triggers"
+	StreamAgentTriggers = "interstorm:agent:triggers"
 
 	// StreamAgentEvents is the Valkey Stream key that services/ai-agent publishes
 	// conversation events to. services/realtime consumes and fans out to Socket.IO.
-	StreamAgentEvents = "paca:agent:events"
+	StreamAgentEvents = "interstorm:agent:events"
 
 	// StreamAgentConversationStatus is the Valkey Stream key that
 	// services/ai-agent appends to whenever a conversation reaches a
 	// terminal status (finished/failed/stopped) — see
 	// stream_store.publish_conversation_status in
 	// services/ai-agent/src/core/streams.py. Durable + consumer-group-based,
-	// unlike the fire-and-forget paca.events pub/sub channel, so a consumer
+	// unlike the fire-and-forget interstorm.events pub/sub channel, so a consumer
 	// never misses a delivery even across its own restart. Consumed by
 	// worker.AutomationConsumer to resume a graph walk paused at a
 	// trigger_ai_agent node once its conversation finishes.
-	StreamAgentConversationStatus = "paca:agent:conversation_status"
+	StreamAgentConversationStatus = "interstorm:agent:conversation_status"
 
 	// StreamAgentEnvironmentCommands is the Valkey Stream key
 	// environmentsvc.Service appends to for its 3 environment-lifecycle
@@ -353,7 +353,7 @@ const (
 	//
 	// Must stay byte-identical with agent-runner's own copy in
 	// internal/messaging/topics.go — see that file's doc comment.
-	StreamAgentEnvironmentCommands = "paca:agent:environment_commands"
+	StreamAgentEnvironmentCommands = "interstorm:agent:environment_commands"
 )
 
 // EnvironmentReplyKey returns the Valkey list key agent-runner RPushes its
@@ -369,7 +369,7 @@ const (
 // Must stay byte-identical with agent-runner's own copy in
 // internal/messaging/topics.go.
 func EnvironmentReplyKey(requestID string) string {
-	return "paca:agent:environment_reply:" + requestID
+	return "interstorm:agent:environment_reply:" + requestID
 }
 
 // Environment command types — the StreamAgentEnvironmentCommands entry's

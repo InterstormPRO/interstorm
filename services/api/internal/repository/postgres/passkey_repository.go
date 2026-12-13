@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jmoiron/sqlx"
 
-	mfadom "github.com/Paca-AI/api/internal/domain/mfa"
+	mfadom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mfa"
 )
 
 // PasskeyRepository is the sqlx implementation of mfadom.PasskeyStore.

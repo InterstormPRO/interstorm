@@ -9,7 +9,7 @@ import (
 func TestPublish_NotInitialized(t *testing.T) {
 	p := &Publisher{}
 
-	err := p.Publish(context.Background(), "paca.events", struct{}{})
+	err := p.Publish(context.Background(), "interstorm.events", struct{}{})
 	if err == nil {
 		t.Fatal("expected not-initialized error")
 	}
@@ -21,7 +21,7 @@ func TestPublish_NotInitialized(t *testing.T) {
 func TestAppend_NotInitialized(t *testing.T) {
 	p := &Publisher{}
 
-	err := p.Append(context.Background(), "paca.analytics", "user.created", struct{}{})
+	err := p.Append(context.Background(), "interstorm.analytics", "user.created", struct{}{})
 	if err == nil {
 		t.Fatal("expected not-initialized error")
 	}

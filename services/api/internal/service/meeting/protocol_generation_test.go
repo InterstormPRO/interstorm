@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/config"
-	meetingdom "github.com/Paca-AI/api/internal/domain/meeting"
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	meetingdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/meeting"
 )
 
 // protocolRepoStub adds the on-demand protocol methods to the meeting stub, so

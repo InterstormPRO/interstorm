@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/api/internal/apierr"
-	roledom "github.com/Paca-AI/api/internal/domain/role"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 )
 
 // ---------------------------------------------------------------- fakes
@@ -529,7 +529,7 @@ func TestReplaceMemberRoles(t *testing.T) {
 type recordingSink struct{ msgs []map[string]any }
 
 func (r *recordingSink) Publish(_ context.Context, channel string, payload any) error {
-	if m, ok := payload.(map[string]any); ok && channel == "paca.events" {
+	if m, ok := payload.(map[string]any); ok && channel == "interstorm.events" {
 		r.msgs = append(r.msgs, m)
 	}
 	return nil

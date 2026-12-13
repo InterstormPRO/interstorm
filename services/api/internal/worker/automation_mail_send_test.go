@@ -14,8 +14,8 @@ import (
 
 	"github.com/google/uuid"
 
-	automationdom "github.com/Paca-AI/api/internal/domain/automation"
-	maildom "github.com/Paca-AI/api/internal/domain/mail"
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	maildom "github.com/InterstormPRO/interstorm/services/api/internal/domain/mail"
 )
 
 // fakeMailSender is the mail feature as the block sees it: what it was asked to send,
@@ -90,7 +90,7 @@ func newMailSendFixture(t *testing.T, action *automationdom.MailAction) *mailSen
 }
 
 func ownedMailbox(id, projectID uuid.UUID) *maildom.Mailbox {
-	mb := &maildom.Mailbox{ID: id, Email: "support@paca.test", AllowSend: true, Status: maildom.MailboxActive}
+	mb := &maildom.Mailbox{ID: id, Email: "support@interstorm.test", AllowSend: true, Status: maildom.MailboxActive}
 	if projectID != uuid.Nil {
 		pinned := projectID
 		mb.ProjectID = &pinned

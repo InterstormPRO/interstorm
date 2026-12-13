@@ -28,10 +28,10 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	environmentdom "github.com/Paca-AI/api/internal/domain/environment"
-	"github.com/Paca-AI/api/internal/events"
-	"github.com/Paca-AI/api/internal/platform/secret"
-	activitysvc "github.com/Paca-AI/api/internal/service/activity"
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
 
 // Default resource limits, mirroring migration 000042_add_environments.sql's
@@ -639,7 +639,7 @@ func (s *Service) ExecuteStart(ctx context.Context, environmentID uuid.UUID) err
 	}
 
 	// respBody.BackendRef is only non-empty when agent-runner had to
-	// self-heal a container removed outside of Paca — see
+	// self-heal a container removed outside of Interstorm PRO — see
 	// internalStartEnvironmentResponse.BackendRef's own doc comment. Same
 	// "persist only if it actually changed" handling restartEnvironmentPorts
 	// already uses for its own (differently triggered) backend_ref change.
@@ -985,7 +985,7 @@ func (s *Service) ListFolders(ctx context.Context, projectID, environmentID uuid
 // environmentHomeRoot is the one directory that survives a container/Pod
 // recreation — the mounted workspace volume every environment folder must
 // live under. Same value agent-runner uses for its own Browse/mkdir guards.
-const environmentHomeRoot = "/home/paca/workspaces"
+const environmentHomeRoot = "/home/interstorm/workspaces"
 
 // AddFolder creates the folder row and asks agent-runner to mkdir it into
 // place inside the environment's container. Folders are path-only — no
@@ -1102,7 +1102,7 @@ func (s *Service) VerifyCLIAuth(ctx context.Context, projectID, environmentID uu
 
 // DeleteFolder unregisters a folder — a folder row is only ever a pointer
 // to a working directory inside the environment's filesystem, not
-// something Paca owns the contents of, so deleting it never touches the
+// something Interstorm PRO owns the contents of, so deleting it never touches the
 // container: no agent-runner round-trip, no filesystem operation, just the
 // row. A user who wants the directory itself gone can do that from a
 // terminal/SSH session like they would for anything else in the
@@ -1438,7 +1438,7 @@ type internalStartEnvironmentResponse struct {
 	// SSHPort — see internalCreateEnvironmentResponse.SSHPort's doc comment.
 	SSHPort int `json:"ssh_port"`
 	// BackendRef is set only when the docker backend had to recreate the
-	// container from scratch because it was removed outside of Paca (see
+	// container from scratch because it was removed outside of Interstorm PRO (see
 	// agent-runner's docker.Manager.recreateGoneEnvironmentContainer) —
 	// empty on an ordinary restart of a still-existing container. Same
 	// "may differ from the request's own" contract as

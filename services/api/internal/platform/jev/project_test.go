@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/api/internal/platform/secret"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 )
 
 func newTestEncryptor(t *testing.T) *secret.Encryptor {

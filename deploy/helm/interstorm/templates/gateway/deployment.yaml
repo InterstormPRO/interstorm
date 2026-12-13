@@ -1,19 +1,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-gateway
+  name: {{ include "interstorm.fullname" . }}-gateway
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "gateway") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "gateway") | nindent 4 }}
 spec:
   replicas: {{ .Values.gateway.replicaCount }}
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "gateway") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "gateway") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "gateway") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "gateway") | nindent 8 }}
       annotations:
         # Forces a rollout when the Caddyfile ConfigMap changes — Caddy
         # doesn't hot-reload a bind-mounted file the way `caddy reload`
@@ -31,7 +31,7 @@ spec:
           ports:
             - containerPort: 80
               name: http
-            {{- if ne (include "paca.gatewaySiteAddress" .) ":80" }}
+            {{- if ne (include "interstorm.gatewaySiteAddress" .) ":80" }}
             - containerPort: 443
               name: https
             {{- end }}
@@ -41,24 +41,24 @@ spec:
             - name: PLUGINS_STORE
               value: {{ .Values.api.plugins.store | default "local" | quote }}
             - name: SITE_ADDRESS
-              value: {{ include "paca.gatewaySiteAddress" . | quote }}
+              value: {{ include "interstorm.gatewaySiteAddress" . | quote }}
             - name: API_UPSTREAM
-              value: "{{ include "paca.fullname" . }}-api:8080"
+              value: "{{ include "interstorm.fullname" . }}-api:8080"
             - name: REALTIME_UPSTREAM
-              value: "{{ include "paca.fullname" . }}-realtime:3001"
+              value: "{{ include "interstorm.fullname" . }}-realtime:3001"
             {{- if .Values.meetings.enabled }}
             - name: LIVEKIT_UPSTREAM
-              value: "{{ include "paca.fullname" . }}-livekit:7880"
+              value: "{{ include "interstorm.fullname" . }}-livekit:7880"
             {{- end }}
             - name: WEB_UPSTREAM
-              value: "{{ include "paca.fullname" . }}-web:3000"
+              value: "{{ include "interstorm.fullname" . }}-web:3000"
             {{- if .Values.agentRunner.enabled }}
             - name: AGENT_RUNNER_UPSTREAM
-              value: "{{ include "paca.fullname" . }}-agent-runner:8080"
+              value: "{{ include "interstorm.fullname" . }}-agent-runner:8080"
             {{- end }}
             {{- if .Values.rustfs.enabled }}
             - name: STORAGE_UPSTREAM
-              value: {{ include "paca.rustfsEndpoint" . | quote }}
+              value: {{ include "interstorm.rustfsEndpoint" . | quote }}
             {{- end }}
           volumeMounts:
             - name: caddyfile
@@ -96,10 +96,10 @@ spec:
       volumes:
         - name: caddyfile
           configMap:
-            name: {{ include "paca.fullname" . }}-gateway
+            name: {{ include "interstorm.fullname" . }}-gateway
         {{- if ne (.Values.api.plugins.store | default "local") "s3" }}
         - name: plugins
-          {{- include "paca.pluginsVolume" . | nindent 10 }}
+          {{- include "interstorm.pluginsVolume" . | nindent 10 }}
         {{- end }}
         # Caddy's own TLS certificate/state storage — see the Caddyfile's
         # SITE_ADDRESS doc comment. emptyDir is fine even for automatic

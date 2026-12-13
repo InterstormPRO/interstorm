@@ -1,4 +1,4 @@
-# Default values for the paca chart.
+# Default values for the interstorm chart.
 #
 # This mirrors deploy/docker-compose.prod.yml component-for-component —
 # same images, same defaults, same "bundled service, or scale it to zero
@@ -8,7 +8,7 @@
 # deploy/helm/README.md for install instructions.
 
 # publicUrl is this deployment's externally reachable base URL (e.g.
-# "https://paca.example.com"), used to derive a few values below
+# "https://interstorm.example.com"), used to derive a few values below
 # (STORAGE_PUBLIC_URL, realtime's CORS_ORIGINS, the gateway's automatic
 # HTTPS). Leave empty for a ClusterIP/NodePort-only deployment with no
 # public URL yet — every derived value below falls back to something
@@ -16,7 +16,7 @@
 publicUrl: ""
 
 # gitWebhookPublicUrl is the origin Git providers deliver webhooks to, when that
-# must not be publicUrl (e.g. "https://paca-hooks.example.com"). Set it when the
+# must not be publicUrl (e.g. "https://interstorm-hooks.example.com"). Set it when the
 # public edge reaches only the browser and setup paths. Route this host to the
 # API separately. Empty: publicUrl, which also serves callbacks and passkeys.
 gitWebhookPublicUrl: ""
@@ -87,8 +87,8 @@ postgres:
   image:
     repository: postgres
     tag: "16-alpine"
-  database: paca
-  username: paca
+  database: interstorm
+  username: interstorm
   persistence:
     enabled: true
     size: 10Gi
@@ -102,7 +102,7 @@ postgres:
 
 # Used instead of the bundled postgres above when postgres.enabled: false —
 # a full connection string, e.g.
-# postgres://user:pass@host:5432/paca?sslmode=require
+# postgres://user:pass@host:5432/interstorm?sslmode=require
 externalDatabaseUrl: ""
 
 # ---------------------------------------------------------------------------
@@ -155,7 +155,7 @@ knowledgeBase:
   image:
     repository: pgvector/pgvector
     tag: "pg17"
-  database: paca_kb
+  database: interstorm_kb
   # Superuser the container is created with. The api connects with the
   # separate, lower-privileged kb_app/kb_reader logins instead.
   username: postgres
@@ -187,8 +187,8 @@ knowledgeBase:
 # Anything not overridden here keeps upstream's own default; see
 # `helm show values` below for the full set this chart doesn't surface.
 #
-#   helm dependency update deploy/helm/paca   # fetches charts/rustfs-*.tgz
-#   helm show values deploy/helm/paca/charts/rustfs-*.tgz
+#   helm dependency update deploy/helm/interstorm   # fetches charts/rustfs-*.tgz
+#   helm show values deploy/helm/interstorm/charts/rustfs-*.tgz
 #
 # Several of upstream's own defaults are deliberately overridden below
 # because they don't fit a single bundled instance mirroring
@@ -222,7 +222,7 @@ rustfs:
       obs_log_directory: ""
       obs_environment: "production"
   # Credentials for the bundled instance only — used to authenticate the
-  # `api` Pod against it (see paca.rustfsSecretName in _helpers.tpl). Same
+  # `api` Pod against it (see interstorm.rustfsSecretName in _helpers.tpl). Same
   # "no guessable default, fail loudly" policy as the `secrets` block above:
   # upstream's own chart refuses to render unless both are set (or
   # secret.existingSecret names a Secret you manage yourself instead).
@@ -260,7 +260,7 @@ storage:
   # Empty defaults to "<publicUrl>/storage".
   publicUrl: ""
   region: us-east-1
-  bucket: paca
+  bucket: interstorm
   useSSL: false
 
 # ---------------------------------------------------------------------------
@@ -357,7 +357,7 @@ meetings:
 api:
   replicaCount: 1
   image:
-    repository: ghcr.io/paca-ai/paca-api
+    repository: ghcr.io/interstormpro/interstorm-api
     tag: "latest"
     pullPolicy: IfNotPresent
   resources:
@@ -423,7 +423,7 @@ api:
     # Switching an existing install does not move its plugins: run
     # `migrate-plugins` first (docs/plugins/backend-plugin-system.md).
     store: local
-    # Comma-separated exact hostnames paca.fetch may reach on a private address,
+    # Comma-separated exact hostnames interstorm.fetch may reach on a private address,
     # e.g. a self-hosted GitLab inside the cluster's network. Empty blocks all
     # private addresses. See docs/plugins/backend-plugin-system.md.
     fetchPrivateHosts: ""
@@ -444,7 +444,7 @@ web:
   enabled: true
   replicaCount: 1
   image:
-    repository: ghcr.io/paca-ai/paca-web
+    repository: ghcr.io/interstormpro/interstorm-web
     tag: "latest"
     pullPolicy: IfNotPresent
   resources:
@@ -467,7 +467,7 @@ realtime:
   # See services/realtime/README.md, "Running more than one replica".
   allowMultipleReplicas: false
   image:
-    repository: ghcr.io/paca-ai/paca-realtime
+    repository: ghcr.io/interstormpro/interstorm-realtime
     tag: "latest"
     pullPolicy: IfNotPresent
   resources:
@@ -497,13 +497,13 @@ docWorker:
   # rasterised, deskew, local Tesseract) and only escalates to the paid OCR
   # engine when it had nothing to say. So, to run it:
   #   docWorker.enabled: true
-  #   docWorker.image.repository: ghcr.io/<your-fork>/paca-doc-worker
+  #   docWorker.image.repository: ghcr.io/<your-fork>/interstorm-doc-worker
   # With this off, document automation starts at the paid engine exactly as
   # before; a document that carries its own text needs neither.
   enabled: false
   replicaCount: 1
   image:
-    repository: ghcr.io/paca-ai/paca-doc-worker
+    repository: ghcr.io/interstormpro/interstorm-doc-worker
     tag: "latest"
     pullPolicy: IfNotPresent
   # Shared bearer token between the API and the worker. Empty means a random
@@ -524,12 +524,12 @@ docWorker:
 # Agent Runner — the AI agent conversation executor, and its sandbox
 # ---------------------------------------------------------------------------
 agentRunner:
-  # Disable to run Paca without the AI agent feature at all — mirrors
+  # Disable to run Interstorm PRO without the AI agent feature at all — mirrors
   # compose's `--scale agent-runner=0`.
   enabled: true
   replicaCount: 1
   image:
-    repository: ghcr.io/paca-ai/paca-agent-runner
+    repository: ghcr.io/interstormpro/interstorm-agent-runner
     tag: "latest"
     pullPolicy: IfNotPresent
   resources:
@@ -568,7 +568,7 @@ agentRunner:
     # GET /environments/config.
     dockerInSandbox: true
     image:
-      repository: ghcr.io/paca-ai/paca-agent-server-goose
+      repository: ghcr.io/interstormpro/interstorm-agent-server-goose
       tag: "latest"
     # Namespace sandbox Jobs/Pods/environment Deployments are created in.
     # Empty (the default) resolves to "<release-name>-sandbox", a
@@ -737,7 +737,7 @@ ingress:
   enabled: false
   className: ""
   annotations: {}
-  # e.g. paca.example.com — required when ingress.enabled.
+  # e.g. interstorm.example.com — required when ingress.enabled.
   host: ""
   tls:
     enabled: false

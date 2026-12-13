@@ -97,10 +97,10 @@ while (($#)); do
 done
 printf '%s\n' "$url" >> "$CURL_CALLS"
 case "$url" in
-  */docker-compose.yml|*/deploy/docker-compose.prod.yml) cp "$PACA_SOURCE/deploy/docker-compose.prod.yml" "$dest" ;;
-  */Caddyfile) cp "$PACA_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
-  */livekit.yaml|*/deploy/livekit/livekit.yaml) cp "$PACA_SOURCE/deploy/livekit/livekit.yaml" "$dest" ;;
-  */init-kb-db.sh|*/deploy/kb/init-kb-db.sh) cp "$PACA_SOURCE/deploy/kb/init-kb-db.sh" "$dest" ;;
+  */docker-compose.yml|*/deploy/docker-compose.prod.yml) cp "$INTERSTORM_SOURCE/deploy/docker-compose.prod.yml" "$dest" ;;
+  */Caddyfile) cp "$INTERSTORM_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
+  */livekit.yaml|*/deploy/livekit/livekit.yaml) cp "$INTERSTORM_SOURCE/deploy/livekit/livekit.yaml" "$dest" ;;
+  */init-kb-db.sh|*/deploy/kb/init-kb-db.sh) cp "$INTERSTORM_SOURCE/deploy/kb/init-kb-db.sh" "$dest" ;;
   *) echo "unexpected download" >&2; exit 1 ;;
 esac
 """
@@ -120,7 +120,7 @@ class ExternalValkeyTests(unittest.TestCase):
         )
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="paca-valkey-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="interstorm-valkey-")
         self.addCleanup(self.tmp.cleanup)
         self.work = Path(self.tmp.name)
         self.install_dir = self.work / "install"
@@ -142,16 +142,16 @@ class ExternalValkeyTests(unittest.TestCase):
         self.config = self.work / "compose.json"
         self.env = {
             "PATH": f"{self.bin_dir}:{os.environ['PATH']}",
-            "PACA_SOURCE": str(ROOT),
+            "INTERSTORM_SOURCE": str(ROOT),
             "REAL_DOCKER": self.real_docker,
             "DOCKER_CALLS": str(self.calls),
             "COMPOSE_CONFIG": str(self.config),
             "CURL_CALLS": str(self.work / "curl-calls.log"),
-            "PACA_DIR": str(self.install_dir),
-            "PACA_YES": "1",
-            "PACA_START": "yes",
-            "PACA_AGENT_RUNNER": "no",
-            "PACA_PRUNE_IMAGES": "no",
+            "INTERSTORM_DIR": str(self.install_dir),
+            "INTERSTORM_YES": "1",
+            "INTERSTORM_START": "yes",
+            "INTERSTORM_AGENT_RUNNER": "no",
+            "INTERSTORM_PRUNE_IMAGES": "no",
             "ADMIN_PASSWORD": "fixture-password",
             "ENCRYPTION_KEY": "0" * 64,
         }
@@ -240,7 +240,7 @@ class ExternalValkeyTests(unittest.TestCase):
                 self.assert_config(url, external=True)
 
     def test_no_start_command_includes_valkey_scaling(self):
-        output = self.run_script("install.sh", REDIS_URL=EXTERNAL_URL, PACA_START="no")
+        output = self.run_script("install.sh", REDIS_URL=EXTERNAL_URL, INTERSTORM_START="no")
         self.assertIn("--scale valkey=0", output)
         self.assertNotIn(EXTERNAL_URL, output)
         self.assertNotIn(" up ", self.calls.read_text())
@@ -371,7 +371,7 @@ class DownloadSourceTests(unittest.TestCase):
     """Cover release, fork-branch, and custom image repository selection."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="paca-source-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="interstorm-source-")
         self.addCleanup(self.tmp.cleanup)
         self.work = Path(self.tmp.name)
         self.install_dir = self.work / "install"
@@ -388,13 +388,13 @@ class DownloadSourceTests(unittest.TestCase):
         self.calls = self.work / "curl-calls.log"
         self.env = {
             "PATH": f"{self.bin_dir}:{os.environ['PATH']}",
-            "PACA_SOURCE": str(ROOT),
+            "INTERSTORM_SOURCE": str(ROOT),
             "CURL_CALLS": str(self.calls),
-            "PACA_DIR": str(self.install_dir),
-            "PACA_YES": "1",
-            "PACA_START": "no",
-            "PACA_AGENT_RUNNER": "no",
-            "PACA_PRUNE_IMAGES": "no",
+            "INTERSTORM_DIR": str(self.install_dir),
+            "INTERSTORM_YES": "1",
+            "INTERSTORM_START": "no",
+            "INTERSTORM_AGENT_RUNNER": "no",
+            "INTERSTORM_PRUNE_IMAGES": "no",
             "ADMIN_PASSWORD": "fixture-password",
             "ENCRYPTION_KEY": "0" * 64,
         }
@@ -425,170 +425,170 @@ class DownloadSourceTests(unittest.TestCase):
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://github.com/Paca-AI/paca/releases/latest/download/docker-compose.yml",
-                "https://github.com/Paca-AI/paca/releases/latest/download/Caddyfile",
-                "https://github.com/Paca-AI/paca/releases/latest/download/livekit.yaml",
-                "https://github.com/Paca-AI/paca/releases/latest/download/init-kb-db.sh",
+                "https://github.com/InterstormPRO/interstorm/releases/latest/download/docker-compose.yml",
+                "https://github.com/InterstormPRO/interstorm/releases/latest/download/Caddyfile",
+                "https://github.com/InterstormPRO/interstorm/releases/latest/download/livekit.yaml",
+                "https://github.com/InterstormPRO/interstorm/releases/latest/download/init-kb-db.sh",
             ],
         )
-        self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:latest")
+        self.assertEqual(self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/interstormpro/interstorm-api:latest")
         self.assertEqual(
             self.env_value("AGENT_SERVER_IMAGE"),
-            "ghcr.io/paca-ai/paca-agent-server-goose:latest",
+            "ghcr.io/interstormpro/interstorm-agent-server-goose:latest",
         )
 
     def test_custom_repository_release_urls(self):
         self.run_script(
             "install.sh",
-            PACA_SOURCE_REPO="Example-Fork/paca",
-            PACA_VERSION="v1.2.3",
+            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_VERSION="v1.2.3",
         )
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/docker-compose.yml",
-                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/Caddyfile",
-                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/livekit.yaml",
-                "https://github.com/Example-Fork/paca/releases/download/v1.2.3/init-kb-db.sh",
+                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/docker-compose.yml",
+                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/Caddyfile",
+                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/livekit.yaml",
+                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/init-kb-db.sh",
             ],
         )
-        self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:1.2.3")
+        self.assertEqual(self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/interstormpro/interstorm-api:1.2.3")
 
     def test_fork_branch_uses_raw_deploy_paths_and_custom_images(self):
         self.run_script(
             "install.sh",
-            PACA_SOURCE_REPO="ChupaUps/paca",
-            PACA_SOURCE_REF="master",
-            PACA_IMAGE_PREFIX="ghcr.io/chupaups/paca",
-            PACA_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REF="master",
+            INTERSTORM_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
+            INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
         )
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/docker-compose.prod.yml",
-                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/caddy/Caddyfile",
-                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/livekit/livekit.yaml",
-                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/kb/init-kb-db.sh",
+                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/docker-compose.prod.yml",
+                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/caddy/Caddyfile",
+                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/livekit/livekit.yaml",
+                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/kb/init-kb-db.sh",
             ],
         )
         self.assertEqual(
-            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:latest"
+            self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/example-fork/interstorm-api:latest"
         )
         self.assertEqual(
-            self.env_value("PACA_AGENT_RUNNER_IMAGE"),
-            "ghcr.io/chupaups/paca-agent-runner:latest",
+            self.env_value("INTERSTORM_AGENT_RUNNER_IMAGE"),
+            "ghcr.io/example-fork/interstorm-agent-runner:latest",
         )
         self.assertEqual(
             self.env_value("AGENT_SERVER_IMAGE"),
-            "ghcr.io/chupaups/paca-agent-server-goose:latest",
+            "ghcr.io/example-fork/interstorm-agent-server-goose:latest",
         )
         # The sixth image follows the same prefix, and stays unpulled: the stub
         # reports no image here, so the profile must not be switched on.
         self.assertEqual(
-            self.env_value("PACA_DOC_WORKER_IMAGE"),
-            "ghcr.io/chupaups/paca-doc-worker:latest",
+            self.env_value("INTERSTORM_DOC_WORKER_IMAGE"),
+            "ghcr.io/example-fork/interstorm-doc-worker:latest",
         )
         self.assertEqual(self.env_value("COMPOSE_PROFILES"), "")
         self.assertEqual(self.env_value("DOC_WORKER_URL"), "")
-        self.assertEqual(self.env_value("PACA_SOURCE_REPO"), "ChupaUps/paca")
-        self.assertEqual(self.env_value("PACA_SOURCE_REF"), "master")
+        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REPO"), "Example-Fork/interstorm")
+        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REF"), "master")
 
     def test_upgrade_reuses_the_installers_persisted_branch(self):
         self.run_script(
             "install.sh",
-            PACA_SOURCE_REPO="ChupaUps/paca",
-            PACA_SOURCE_REF="master",
+            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REF="master",
         )
         self.run_script("upgrade.sh")
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/docker-compose.prod.yml",
-                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/caddy/Caddyfile",
-                "https://raw.githubusercontent.com/ChupaUps/paca/master/deploy/kb/init-kb-db.sh",
+                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/docker-compose.prod.yml",
+                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/caddy/Caddyfile",
+                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/kb/init-kb-db.sh",
             ],
         )
 
     def test_empty_ref_switches_to_releases_and_preserves_fork_images(self):
         self.run_script(
             "install.sh",
-            PACA_SOURCE_REPO="ChupaUps/paca",
-            PACA_SOURCE_REF="master",
-            PACA_IMAGE_PREFIX="ghcr.io/chupaups/paca",
-            PACA_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REF="master",
+            INTERSTORM_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
+            INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
         )
-        self.run_script("upgrade.sh", PACA_SOURCE_REF="", PACA_VERSION="v2.0.0")
+        self.run_script("upgrade.sh", INTERSTORM_SOURCE_REF="", INTERSTORM_VERSION="v2.0.0")
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://github.com/ChupaUps/paca/releases/download/v2.0.0/docker-compose.yml",
-                "https://github.com/ChupaUps/paca/releases/download/v2.0.0/Caddyfile",
-                "https://github.com/ChupaUps/paca/releases/download/v2.0.0/init-kb-db.sh",
+                "https://github.com/Example-Fork/interstorm/releases/download/v2.0.0/docker-compose.yml",
+                "https://github.com/Example-Fork/interstorm/releases/download/v2.0.0/Caddyfile",
+                "https://github.com/Example-Fork/interstorm/releases/download/v2.0.0/init-kb-db.sh",
             ],
         )
         self.assertEqual(
-            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:2.0.0"
+            self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/example-fork/interstorm-api:2.0.0"
         )
         self.assertEqual(
             self.env_value("AGENT_SERVER_IMAGE"),
-            "ghcr.io/chupaups/paca-agent-server-goose:2.0.0",
+            "ghcr.io/example-fork/interstorm-agent-server-goose:2.0.0",
         )
 
     def test_explicit_prefixes_switch_an_existing_install_when_pinning(self):
         self.run_script("install.sh")
         self.run_script(
             "upgrade.sh",
-            PACA_VERSION="v3.0.0",
-            PACA_IMAGE_PREFIX="ghcr.io/chupaups/paca",
-            PACA_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/chupaups/paca",
+            INTERSTORM_VERSION="v3.0.0",
+            INTERSTORM_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
+            INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
         )
         self.assertEqual(
-            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:3.0.0"
+            self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/example-fork/interstorm-api:3.0.0"
         )
         self.assertEqual(
-            self.env_value("PACA_WEB_IMAGE"), "ghcr.io/chupaups/paca-web:3.0.0"
+            self.env_value("INTERSTORM_WEB_IMAGE"), "ghcr.io/example-fork/interstorm-web:3.0.0"
         )
         self.assertEqual(
             self.env_value("AGENT_SERVER_IMAGE"),
-            "ghcr.io/chupaups/paca-agent-server-goose:3.0.0",
+            "ghcr.io/example-fork/interstorm-agent-server-goose:3.0.0",
         )
 
     def test_upgrade_points_a_plain_install_at_the_forks_own_images(self):
         self.run_script("install.sh")
-        self.assertEqual(self.env_value("PACA_API_IMAGE"), "pacaai/paca-api:latest")
+        self.assertEqual(self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/interstormpro/interstorm-api:latest")
         output = self.run_script(
             "upgrade.sh",
-            PACA_SOURCE_REPO="ChupaUps/paca",
-            PACA_SOURCE_REF="master",
+            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REF="master",
         )
         self.assertIn("Fork images", output)
         for name, expected in (
-            ("PACA_API_IMAGE", "ghcr.io/chupaups/paca-api:latest"),
-            ("PACA_WEB_IMAGE", "ghcr.io/chupaups/paca-web:latest"),
-            ("PACA_REALTIME_IMAGE", "ghcr.io/chupaups/paca-realtime:latest"),
-            ("PACA_AGENT_RUNNER_IMAGE", "ghcr.io/chupaups/paca-agent-runner:latest"),
-            ("AGENT_SERVER_IMAGE", "ghcr.io/chupaups/paca-agent-server-goose:latest"),
-            ("PACA_DOC_WORKER_IMAGE", "ghcr.io/chupaups/paca-doc-worker:latest"),
-            ("PACA_IMAGE_PREFIX", "ghcr.io/chupaups/paca"),
-            ("PACA_AGENT_SERVER_IMAGE_PREFIX", "ghcr.io/chupaups/paca"),
+            ("INTERSTORM_API_IMAGE", "ghcr.io/example-fork/interstorm-api:latest"),
+            ("INTERSTORM_WEB_IMAGE", "ghcr.io/example-fork/interstorm-web:latest"),
+            ("INTERSTORM_REALTIME_IMAGE", "ghcr.io/example-fork/interstorm-realtime:latest"),
+            ("INTERSTORM_AGENT_RUNNER_IMAGE", "ghcr.io/example-fork/interstorm-agent-runner:latest"),
+            ("AGENT_SERVER_IMAGE", "ghcr.io/example-fork/interstorm-agent-server-goose:latest"),
+            ("INTERSTORM_DOC_WORKER_IMAGE", "ghcr.io/example-fork/interstorm-doc-worker:latest"),
+            ("INTERSTORM_IMAGE_PREFIX", "ghcr.io/example-fork/interstorm"),
+            ("INTERSTORM_AGENT_SERVER_IMAGE_PREFIX", "ghcr.io/example-fork/interstorm"),
         ):
             with self.subTest(name=name):
                 self.assertEqual(self.env_value(name), expected)
-        self.assertEqual(self.env_value("PACA_SOURCE_REPO"), "ChupaUps/paca")
-        self.assertEqual(self.env_value("PACA_SOURCE_REF"), "master")
+        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REPO"), "Example-Fork/interstorm")
+        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REF"), "master")
 
         # The recorded source keeps a later plain run on the fork's images.
         self.run_script("upgrade.sh")
         self.assertEqual(
-            self.env_value("PACA_API_IMAGE"), "ghcr.io/chupaups/paca-api:latest"
+            self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/example-fork/interstorm-api:latest"
         )
 
     def test_invalid_source_configuration_fails_before_downloading(self):
         for overrides in (
-            {"PACA_SOURCE_REPO": "https://github.com/ChupaUps/paca"},
-            {"PACA_SOURCE_REF": "master?download=1"},
-            {"PACA_IMAGE_PREFIX": "../invalid"},
-            {"PACA_IMAGE_PREFIX": "pacaai/paca:latest"},
+            {"INTERSTORM_SOURCE_REPO": "https://github.com/InterstormPRO/interstorm"},
+            {"INTERSTORM_SOURCE_REF": "master?download=1"},
+            {"INTERSTORM_IMAGE_PREFIX": "../invalid"},
+            {"INTERSTORM_IMAGE_PREFIX": "ghcr.io/interstormpro/interstorm:latest"},
         ):
             with self.subTest(overrides=overrides):
                 self.calls.write_text("")
@@ -610,7 +610,7 @@ class DocWorkerTests(unittest.TestCase):
         self.real_docker = shutil.which("docker")
         if not self.real_docker:
             raise RuntimeError("Docker Compose v2 is required (no daemon needed)")
-        self.tmp = tempfile.TemporaryDirectory(prefix="paca-doc-worker-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="interstorm-doc-worker-")
         self.addCleanup(self.tmp.cleanup)
         self.work = Path(self.tmp.name)
         self.install_dir = self.work / "install"
@@ -631,16 +631,16 @@ class DocWorkerTests(unittest.TestCase):
         self.config = self.work / "compose.json"
         self.env = {
             "PATH": f"{self.bin_dir}:{os.environ['PATH']}",
-            "PACA_SOURCE": str(ROOT),
+            "INTERSTORM_SOURCE": str(ROOT),
             "REAL_DOCKER": self.real_docker,
             "DOCKER_CALLS": str(self.work / "docker-calls.log"),
             "COMPOSE_CONFIG": str(self.config),
             "CURL_CALLS": str(self.work / "curl-calls.log"),
-            "PACA_DIR": str(self.install_dir),
-            "PACA_YES": "1",
-            "PACA_START": "yes",
-            "PACA_AGENT_RUNNER": "no",
-            "PACA_PRUNE_IMAGES": "no",
+            "INTERSTORM_DIR": str(self.install_dir),
+            "INTERSTORM_YES": "1",
+            "INTERSTORM_START": "yes",
+            "INTERSTORM_AGENT_RUNNER": "no",
+            "INTERSTORM_PRUNE_IMAGES": "no",
             "ADMIN_PASSWORD": "fixture-password",
             "ENCRYPTION_KEY": "0" * 64,
         }
@@ -676,7 +676,7 @@ class DocWorkerTests(unittest.TestCase):
         services = self.compose_services()
         self.assertIn("doc-worker", services)
         self.assertEqual(
-            services["doc-worker"]["image"], "pacaai/paca-doc-worker:latest"
+            services["doc-worker"]["image"], "ghcr.io/interstormpro/interstorm-doc-worker:latest"
         )
         # The api only asks the worker anything if the URL reached its env.
         self.assertEqual(
@@ -692,11 +692,11 @@ class DocWorkerTests(unittest.TestCase):
         # The key is still recorded, so the next publish can be found by
         # upgrade.sh without anyone naming the image again.
         self.assertEqual(
-            self.env_value("PACA_DOC_WORKER_IMAGE"), "pacaai/paca-doc-worker:latest"
+            self.env_value("INTERSTORM_DOC_WORKER_IMAGE"), "ghcr.io/interstormpro/interstorm-doc-worker:latest"
         )
 
-    def test_paca_doc_worker_no_refuses_even_when_the_image_exists(self):
-        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="1", PACA_DOC_WORKER="no")
+    def test_interstorm_doc_worker_no_refuses_even_when_the_image_exists(self):
+        self.run_script("install.sh", DOCKER_IMAGE_EXISTS="1", INTERSTORM_DOC_WORKER="no")
         self.assertEqual(self.env_value("COMPOSE_PROFILES"), "")
         self.assertNotIn("doc-worker", self.compose_services())
 
@@ -709,11 +709,11 @@ class DocWorkerTests(unittest.TestCase):
                 line
                 for line in env_file.read_text().splitlines(keepends=True)
                 if not line.startswith(
-                    ("PACA_DOC_WORKER_IMAGE=", "COMPOSE_PROFILES=", "DOC_WORKER_")
+                    ("INTERSTORM_DOC_WORKER_IMAGE=", "COMPOSE_PROFILES=", "DOC_WORKER_")
                 )
             )
         )
-        self.assertIsNone(self.env_value("PACA_DOC_WORKER_IMAGE"))
+        self.assertIsNone(self.env_value("INTERSTORM_DOC_WORKER_IMAGE"))
         output = self.run_script("upgrade.sh", DOCKER_IMAGE_EXISTS="1")
         self.assertIn("turning the local reading tier on", output)
         self.assertEqual(self.env_value("COMPOSE_PROFILES"), "doc-worker")
@@ -744,7 +744,7 @@ class DocWorkerTests(unittest.TestCase):
 
     def test_upgrade_keeps_a_refused_worker_that_is_already_on(self):
         self.run_script("install.sh", DOCKER_IMAGE_EXISTS="1")
-        output = self.run_script("upgrade.sh", DOCKER_IMAGE_EXISTS="1", PACA_DOC_WORKER="no")
+        output = self.run_script("upgrade.sh", DOCKER_IMAGE_EXISTS="1", INTERSTORM_DOC_WORKER="no")
         self.assertIn("leaving it as it is", output)
         self.assertEqual(self.env_value("COMPOSE_PROFILES"), "doc-worker")
 

@@ -14,7 +14,7 @@
 #
 # THIS FILE PREVIOUSLY DRIFTED: the /environments/*/terminal/ws route (the
 # browser terminal's WebSocket) was added to ../caddy/Caddyfile and
-# ../helm/paca/files/Caddyfile when that feature shipped, but not here — a
+# ../helm/interstorm/files/Caddyfile when that feature shipped, but not here — a
 # request to it fell through every handle block to the final catch-all
 # (reverse_proxy web:3000, the Vite dev server), which answers a WebSocket
 # upgrade it doesn't recognize with a plain 200 OK instead of erroring, so
@@ -23,7 +23,7 @@
 # production Caddyfile, add it here too in the same pass — don't rely on
 # noticing the drift later.
 #
-# Single public entrypoint for the Paca stack:
+# Single public entrypoint for the Interstorm PRO stack:
 #
 #   /api/*          →  REST API service       (forwarded as-is, /api kept)
 #   /ws/*           →  Realtime service        (Socket.IO, /ws stripped)

@@ -1,17 +1,17 @@
 apiVersion: v2
-name: paca
-description: Paca — self-hosted AI-powered project management, deployed on Kubernetes.
+name: interstorm
+description: Interstorm PRO — self-hosted AI-powered project management, deployed on Kubernetes.
 type: application
-version: 0.1.0
-# Tracks the latest Paca release these defaults were verified against —
+version: 1.0.0
+# Tracks the latest Interstorm PRO release these defaults were verified against —
 # bump alongside deploy/docker-compose.prod.yml's own image tags, not
 # independently. See .github/workflows/cd.yml for where these images are
 # published.
-appVersion: "latest"
-home: https://github.com/Paca-AI/paca
-icon: https://raw.githubusercontent.com/Paca-AI/paca/master/docs/assets/paca-logo.svg
+appVersion: "1.0.0"
+home: https://github.com/InterstormPRO/interstorm
+icon: https://raw.githubusercontent.com/InterstormPRO/interstorm/master/docs/assets/paca-logo.svg
 sources:
-  - https://github.com/Paca-AI/paca
+  - https://github.com/InterstormPRO/interstorm
 # rustfs's own chart always keeps version == appVersion (see
 # https://charts.rustfs.com/index.yaml), so pinning the dependency version
 # here is also what pins the deployed RustFS image — values.yaml deliberately
@@ -38,10 +38,10 @@ keywords:
   - ai-agents
   - self-hosted
 maintainers:
-  - name: Paca AI
-    url: https://github.com/Paca-AI
+  - name: Interstorm
+    url: https://github.com/InterstormPRO
 annotations:
   artifacthub.io/license: Apache-2.0
   artifacthub.io/links: |
     - name: Documentation
-      url: https://github.com/Paca-AI/paca/blob/master/deploy/helm/README.md
+      url: https://github.com/InterstormPRO/interstorm/blob/master/deploy/helm/README.md

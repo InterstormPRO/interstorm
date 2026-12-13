@@ -4,7 +4,7 @@ A skill import asks a Git host for `{host}/{owner}/{repo}/archive/{ref}.tar.gz`.
 Pointing `SKILL_IMPORT_ARCHIVE_MIRROR` at this service sends that request here
 instead, with the host kept as the first path segment:
 
-    http://mock-git:8080/github.com/Paca-AI/paca-e2e-skills/archive/main.tar.gz
+    http://mock-git:8080/github.com/InterstormPRO/interstorm-e2e-skills/archive/main.tar.gz
 
 The response is a real gzipped tarball of the fixture repository under
 `MOCK_GIT_ROOT`, wrapped in a `<repo>-<ref>/` directory the way GitHub wraps

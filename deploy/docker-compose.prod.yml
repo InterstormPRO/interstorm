@@ -8,13 +8,13 @@
 # ── Quick start ───────────────────────────────────────────────────────────────
 # The recommended way to set this up is via the install script:
 #
-#   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh -o install.sh
+#   curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh -o install.sh
 #   bash install.sh
 #
 # ── Manual setup ──────────────────────────────────────────────────────────────
 # 1. Download the Caddyfile alongside this file:
 #    mkdir -p caddy
-#    curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/Caddyfile -o caddy/Caddyfile
+#    curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/Caddyfile -o caddy/Caddyfile
 #
 # 2. Create a .env file (see .env variables below).
 #
@@ -23,10 +23,10 @@
 #
 # ── Image pinning ─────────────────────────────────────────────────────────────
 # Set these in .env to pin a specific release:
-#   PACA_API_IMAGE=pacaai/paca-api:1.2.3
-#   PACA_WEB_IMAGE=pacaai/paca-web:1.2.3
-#   PACA_REALTIME_IMAGE=pacaai/paca-realtime:1.2.3
-#   PACA_AGENT_RUNNER_IMAGE=pacaai/paca-agent-runner:1.2.3
+#   INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:1.2.3
+#   INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:1.2.3
+#   INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:1.2.3
+#   INTERSTORM_AGENT_RUNNER_IMAGE=ghcr.io/interstormpro/interstorm-agent-runner:1.2.3
 #
 # ── SSH access (optional) ──────────────────────────────────────────────────────
 # Lets a user `ssh -p <port> root@<this-host>` straight into a running
@@ -39,7 +39,7 @@
 # nothing is ever published for it. To opt in:
 #   SSH_BASTION_PORT_RANGE_START=2200
 #   SSH_BASTION_PORT_RANGE_END=2299
-#   SSH_BASTION_HOST=ssh.paca.example.com
+#   SSH_BASTION_HOST=ssh.interstorm.example.com
 # A user registers their public key on the environment's own SSH Keys tab
 # before connecting — it's pushed straight into that environment's own
 # authorized_keys, no server-side change needed there. Each environment's
@@ -65,7 +65,7 @@
 # access. To opt in:
 #   PORT_FORWARD_RANGE_START=2300
 #   PORT_FORWARD_RANGE_END=2399
-#   PORT_FORWARD_HOST=paca.example.com
+#   PORT_FORWARD_HOST=interstorm.example.com
 # A disjoint range from SSH_BASTION_PORT_RANGE_START/_END above so the two
 # can never collide. PORT_FORWARD_HOST is purely descriptive, same
 # reasoning as SSH_BASTION_HOST.
@@ -92,7 +92,7 @@
 # The gateway still handles /api/, /ws/, and /storage/ routes.
 #   docker compose --env-file .env up -d --scale web=0
 
-name: paca
+name: interstorm
 
 services:
   # ── PostgreSQL ──────────────────────────────────────────────────────────────
@@ -101,14 +101,14 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-paca}
-      POSTGRES_USER: ${POSTGRES_USER:-paca}
+      POSTGRES_DB: ${POSTGRES_DB:-interstorm}
+      POSTGRES_USER: ${POSTGRES_USER:-interstorm}
       # WARNING: override this with a strong password in your .env file.
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-paca} -d ${POSTGRES_DB:-paca}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-interstorm} -d ${POSTGRES_DB:-interstorm}"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -127,7 +127,7 @@ services:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${KB_DATABASE:-paca_kb}
+      POSTGRES_DB: ${KB_DATABASE:-interstorm_kb}
       POSTGRES_PASSWORD: ${KB_POSTGRES_PASSWORD:?KB_POSTGRES_PASSWORD is required -- set it in your .env file (openssl rand -hex 32)}
       KB_APP_PASSWORD: ${KB_APP_PASSWORD:?KB_APP_PASSWORD is required -- set it in your .env file (openssl rand -hex 32)}
       KB_READER_PASSWORD: ${KB_READER_PASSWORD:?KB_READER_PASSWORD is required -- set it in your .env file (openssl rand -hex 32)}
@@ -135,7 +135,7 @@ services:
       - kb_data:/var/lib/postgresql/data
       - ./kb/init-kb-db.sh:/docker-entrypoint-initdb.d/10-kb-roles.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kb_app -d ${KB_DATABASE:-paca_kb}"]
+      test: ["CMD-SHELL", "pg_isready -U kb_app -d ${KB_DATABASE:-interstorm_kb}"]
       interval: 10s
       timeout: 5s
       retries: 20
@@ -148,12 +148,12 @@ services:
   # Scheduling is delegated to crond, which blocks until the next due minute
   # (no polling loop), and the container is capped under resources.limits — so
   # it stays near-idle on CPU/memory except for the brief daily dump window.
-  # Restore: gunzip -c <file>.sql.gz | docker compose exec -T postgres psql -U ${POSTGRES_USER:-paca} -d ${POSTGRES_DB:-paca}
+  # Restore: gunzip -c <file>.sql.gz | docker compose exec -T postgres psql -U ${POSTGRES_USER:-interstorm} -d ${POSTGRES_DB:-interstorm}
   db-backup:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-interstorm}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-interstorm}?sslmode=disable}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
       # Standard 5-field cron syntax: minute hour day-of-month month day-of-week.
       # Interpreted in TZ below (UTC by default). Default: 02:00 daily.
@@ -180,12 +180,12 @@ services:
         set -e -o pipefail
         . /etc/backup.env
         ts="$$(date +%Y%m%d-%H%M%S)"
-        tmp="/backups/.paca-$${ts}.sql.gz.tmp"
-        out="/backups/paca-$${ts}.sql.gz"
+        tmp="/backups/.interstorm-$${ts}.sql.gz.tmp"
+        out="/backups/interstorm-$${ts}.sql.gz"
         if pg_dump "$$DATABASE_URL" --no-owner | gzip > "$$tmp"; then
           mv "$$tmp" "$$out"
           echo "Backup written: $$out"
-          find /backups -maxdepth 1 -name 'paca-*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS}" -delete
+          find /backups -maxdepth 1 -name 'interstorm-*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS}" -delete
         else
           echo "Backup failed at $${ts}" >&2
           rm -f "$$tmp"
@@ -373,15 +373,15 @@ services:
   # Document worker: the cheap first reading tier (deskew, contrast, Tesseract,
   # and PDF pages rasterised inside the worker, so a scanned PDF reads too).
   # Still behind a profile: the published image only exists for a fork that runs
-  # its own image workflow — upstream has no paca-doc-worker repository — so
+  # its own image workflow — upstream has no interstorm-doc-worker repository — so
   # starting it unconditionally would break `docker compose pull` everywhere
   # else. scripts/install.sh and scripts/upgrade.sh check that the image is
-  # reachable and then write COMPOSE_PROFILES=doc-worker, PACA_DOC_WORKER_IMAGE,
+  # reachable and then write COMPOSE_PROFILES=doc-worker, INTERSTORM_DOC_WORKER_IMAGE,
   # DOC_WORKER_URL and a generated DOC_WORKER_TOKEN into `.env`. To stop the
   # tier on a running install without editing anything:
   #   docker compose --env-file .env up -d --scale doc-worker=0
   doc-worker:
-    image: ${PACA_DOC_WORKER_IMAGE:-${DOC_WORKER_IMAGE:-pacaai/paca-doc-worker:latest}}
+    image: ${INTERSTORM_DOC_WORKER_IMAGE:-${DOC_WORKER_IMAGE:-ghcr.io/interstormpro/interstorm-doc-worker:latest}}
     profiles: [doc-worker]
     restart: unless-stopped
     environment:
@@ -402,17 +402,17 @@ services:
 
   # ── API (Go backend) ────────────────────────────────────────────────────────
   api:
-    image: ${PACA_API_IMAGE:-pacaai/paca-api:latest}
+    image: ${INTERSTORM_API_IMAGE:-ghcr.io/interstormpro/interstorm-api:latest}
     restart: unless-stopped
     environment:
       ENV: ${ENVIRONMENT:-production}
       PORT: 8080
       # Defaults to the bundled postgres. Set DATABASE_URL explicitly when using
       # an external database (and scale postgres to 0).
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-interstorm}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-interstorm}?sslmode=disable}
       # Knowledge base (RAG). Leave both unset (and scale kb to 0) to disable.
-      KB_APP_DSN: ${KB_APP_DSN:-postgres://kb_app:${KB_APP_PASSWORD:?KB_APP_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-paca_kb}?sslmode=disable}
-      KB_READER_DSN: ${KB_READER_DSN:-postgres://kb_reader:${KB_READER_PASSWORD:?KB_READER_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-paca_kb}?sslmode=disable}
+      KB_APP_DSN: ${KB_APP_DSN:-postgres://kb_app:${KB_APP_PASSWORD:?KB_APP_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-interstorm_kb}?sslmode=disable}
+      KB_READER_DSN: ${KB_READER_DSN:-postgres://kb_reader:${KB_READER_PASSWORD:?KB_READER_PASSWORD is required -- set it in your .env file}@kb:5432/${KB_DATABASE:-interstorm_kb}?sslmode=disable}
       REDIS_URL: ${REDIS_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@valkey:6379/0}
       # Meetings are opt-in. The API fails loudly if enabled without all secrets.
       MEETINGS_ENABLED: ${MEETINGS_ENABLED:-false}
@@ -451,7 +451,7 @@ services:
       # "provider not configured" until the ones they need are set.
       # The document worker is the cheap first reading tier (local Tesseract).
       # An empty URL keeps the tier off, which is the right default for an
-      # install whose registry has no paca-doc-worker image; install.sh and
+      # install whose registry has no interstorm-doc-worker image; install.sh and
       # upgrade.sh set it to http://doc-worker:8080 together with the profile and
       # a generated token once they have seen that the image is pullable. The
       # Administrator settings tab shows whether the worker answers, and the
@@ -498,7 +498,7 @@ services:
       STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:-rustfs:9000}
       STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-http://localhost/storage}
       STORAGE_REGION: ${STORAGE_REGION:-us-east-1}
-      STORAGE_BUCKET: ${STORAGE_BUCKET:-paca}
+      STORAGE_BUCKET: ${STORAGE_BUCKET:-interstorm}
       STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:-rustfsadmin}
       STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:-rustfsadmin}
       STORAGE_USE_SSL: ${STORAGE_USE_SSL:-false}
@@ -565,14 +565,14 @@ services:
 
   # ── Web (React SPA served via Caddy) ────────────────────────────────────────
   web:
-    image: ${PACA_WEB_IMAGE:-pacaai/paca-web:latest}
+    image: ${INTERSTORM_WEB_IMAGE:-ghcr.io/interstormpro/interstorm-web:latest}
     restart: unless-stopped
     depends_on:
       - api
 
   # ── Realtime (Socket.IO event hub) ──────────────────────────────────────────
   realtime:
-    image: ${PACA_REALTIME_IMAGE:-pacaai/paca-realtime:latest}
+    image: ${INTERSTORM_REALTIME_IMAGE:-ghcr.io/interstormpro/interstorm-realtime:latest}
     restart: unless-stopped
     environment:
       PORT: 3001
@@ -596,7 +596,7 @@ services:
       - "${GATEWAY_PORT:-80}:80"
       - "${GATEWAY_HTTPS_PORT:-443}:443"
     environment:
-      # A domain name (e.g. paca.example.com) makes Caddy request and renew
+      # A domain name (e.g. interstorm.example.com) makes Caddy request and renew
       # a Let's Encrypt certificate automatically. Leave unset (or ":80") for
       # IP-only / localhost deployments served over plain HTTP.
       SITE_ADDRESS: ${SITE_ADDRESS:-:80}
@@ -642,7 +642,7 @@ services:
   # this service on a host you're comfortable dedicating to agent
   # execution, not a shared multi-tenant one.
   agent-runner:
-    image: ${PACA_AGENT_RUNNER_IMAGE:-pacaai/paca-agent-runner:latest}
+    image: ${INTERSTORM_AGENT_RUNNER_IMAGE:-ghcr.io/interstormpro/interstorm-agent-runner:latest}
     restart: unless-stopped
     # No ports: block here, deliberately — unlike an earlier in-process
     # relay design, this service's own container never listens on the SSH/
@@ -655,22 +655,22 @@ services:
     # ranges those bindings are picked from.
     environment:
       VALKEY_URL: ${REDIS_URL:-redis://:${VALKEY_PASSWORD:?VALKEY_PASSWORD is required — set it in your .env file (openssl rand -hex 32)}@valkey:6379/0}
-      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-paca}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-paca}?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-interstorm}:${POSTGRES_PASSWORD:-changeme}@postgres:5432/${POSTGRES_DB:-interstorm}?sslmode=disable}
       # Pre-shared key authenticating services/api's calls into this
       # service's internal-only routes (/agent-bridge/status,
       # /agent-bridge/disconnect, /llm/models — see server.go).
       # WARNING: always set this to a strong random secret (e.g. openssl rand -hex 32).
       INTERNAL_API_KEY: ${INTERNAL_API_KEY:-}
-      PACA_API_URL: http://api:8080
-      PACA_GATEWAY_URL: http://gateway:8080
+      INTERSTORM_API_URL: http://api:8080
+      INTERSTORM_GATEWAY_URL: http://gateway:8080
       DOCKER_SOCKET: /var/run/docker.sock
       # The Goose-based sandbox image — built from
-      # services/agent-server/Dockerfile (adds Node.js + the Paca MCP
+      # services/agent-server/Dockerfile (adds Node.js + the Interstorm PRO MCP
       # package on top of upstream Goose), NOT the raw ghcr.io/aaif-goose/goose
-      # image directly: the raw image has no Node.js, so the built-in Paca
+      # image directly: the raw image has no Node.js, so the built-in Interstorm PRO
       # MCP server can never start, and Goose hangs session/new forever
       # rather than surfacing that as an error.
-      AGENT_SERVER_IMAGE: ${AGENT_SERVER_IMAGE:-ghcr.io/paca-ai/paca-agent-server-goose:latest}
+      AGENT_SERVER_IMAGE: ${AGENT_SERVER_IMAGE:-ghcr.io/interstormpro/interstorm-agent-server-goose:latest}
       PORT_POOL_START: ${PORT_POOL_START:-10000}
       PORT_POOL_SIZE: ${PORT_POOL_SIZE:-100}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-10}

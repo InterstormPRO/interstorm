@@ -2,21 +2,21 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-doc-worker
+  name: {{ include "interstorm.fullname" . }}-doc-worker
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
 spec:
   replicas: {{ .Values.docWorker.replicaCount }}
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "docWorker") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "docWorker") | nindent 6 }}
   template:
     metadata:
       annotations:
         checksum/secret: {{ include (print $.Template.BasePath "/docworker/secret.yaml") . | sha256sum }}
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "docWorker") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "docWorker") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -37,7 +37,7 @@ spec:
             - name: DOC_WORKER_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.fullname" . }}-doc-worker
+                  name: {{ include "interstorm.fullname" . }}-doc-worker
                   key: token
             - name: DOC_WORKER_OCR_LANG
               value: {{ .Values.docWorker.ocrLang | quote }}

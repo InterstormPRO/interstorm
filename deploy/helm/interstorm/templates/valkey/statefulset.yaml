@@ -2,16 +2,16 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "paca.fullname" . }}-valkey
+  name: {{ include "interstorm.fullname" . }}-valkey
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "valkey") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "valkey") | nindent 4 }}
 spec:
-  serviceName: {{ include "paca.fullname" . }}-valkey
+  serviceName: {{ include "interstorm.fullname" . }}-valkey
   replicas: 1
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "valkey") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "valkey") | nindent 6 }}
   template:
     metadata:
       {{- if not .Values.secrets.existingSecret }}
@@ -19,7 +19,7 @@ spec:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
       {{- end }}
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "valkey") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "valkey") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -34,7 +34,7 @@ spec:
             - name: VALKEY_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: VALKEY_PASSWORD
           ports:
             - containerPort: 6379

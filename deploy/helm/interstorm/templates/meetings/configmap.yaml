@@ -2,11 +2,11 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "paca.fullname" . }}-livekit
+  name: {{ include "interstorm.fullname" . }}-livekit
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "livekit") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "livekit") | nindent 4 }}
 data:
   livekit.yaml: |-
-{{ include "paca.livekitConfig" (dict "root" . "includeTurn" false) | indent 4 }}
+{{ include "interstorm.livekitConfig" (dict "root" . "includeTurn" false) | indent 4 }}
 {{- end }}

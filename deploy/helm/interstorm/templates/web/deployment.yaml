@@ -2,19 +2,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-web
+  name: {{ include "interstorm.fullname" . }}-web
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "web") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "web") | nindent 4 }}
 spec:
   replicas: {{ .Values.web.replicaCount }}
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "web") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "web") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "web") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "web") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:

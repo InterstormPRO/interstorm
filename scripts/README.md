@@ -1,6 +1,6 @@
 # Local Plugin Management Scripts
 
-This collection of scripts automates the process of building, installing, and removing Paca plugins.
+This collection of scripts automates the process of building, installing, and removing Interstorm PRO plugins.
 
 ## Available Scripts
 
@@ -14,13 +14,13 @@ This collection of scripts automates the process of building, installing, and re
 ### Install a Plugin
 
 ```bash
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example --api-key your-api-key-here
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example --api-key your-api-key-here
 ```
 
 ### Remove a Plugin
 
 ```bash
-./scripts/remove-plugin.sh com.paca.example --api-key your-api-key-here
+./scripts/remove-plugin.sh com.interstorm.example --api-key your-api-key-here
 ```
 
 ### Using Environment Variable
@@ -29,10 +29,10 @@ This collection of scripts automates the process of building, installing, and re
 export API_KEY=your-api-key-here
 
 # Install
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example
 
 # Remove
-./scripts/remove-plugin.sh com.paca.example
+./scripts/remove-plugin.sh com.interstorm.example
 ```
 
 ## Usage
@@ -48,7 +48,7 @@ export API_KEY=your-api-key-here
 ### Options
 
 - `-h, --help`: Show help message
-- `--paca-dir DIR`: Path to Paca project directory (default: auto-detected)
+- `--interstorm-dir DIR`: Path to Interstorm PRO project directory (default: auto-detected)
 - `--api-url URL`: API base URL (default: http://localhost)
 - `--api-key KEY`: API key for authentication (required)
 - `--skip-build`: Skip building (only install via API)
@@ -57,7 +57,7 @@ export API_KEY=your-api-key-here
 
 ### Environment Variables
 
-- `PACA_DIR`: Path to Paca project directory
+- `INTERSTORM_DIR`: Path to Interstorm PRO project directory
 - `API_URL`: API base URL
 - `API_KEY`: API key for authentication (required)
 - `GO_TOOLCHAIN`: Same as `--go-toolchain`
@@ -67,14 +67,14 @@ export API_KEY=your-api-key-here
 ### Basic Installation
 
 ```bash
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example --api-key your-api-key-here
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example --api-key your-api-key-here
 ```
 
 ### Using Environment Variable
 
 ```bash
 export API_KEY=your-api-key-here
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example
 ```
 
 ### Custom API URL
@@ -125,7 +125,7 @@ source ~/.bashrc
 8. **Populates skills store** (if a `skills/` directory exists) - Copies `SKILL.md` files as-is to `plugins/local/skills/<plugin-id>/` — no build step, since skills are plain markdown
 9. **Authenticates with API** - Validates API key
 10. **Checks for existing plugins** - Determines if the plugin is already installed
-11. **Installs or updates plugin** - Calls the Paca API to register the plugin
+11. **Installs or updates plugin** - Calls the Interstorm PRO API to register the plugin
 
 ## Directory Structure
 
@@ -172,7 +172,7 @@ After running the script, artifacts are placed in:
 If the plugin is already installed, the script will ask if you want to update it:
 
 ```
-Plugin com.paca.example already exists in the database
+Plugin com.interstorm.example already exists in the database
 Do you want to update the existing plugin? (y/N)
 ```
 
@@ -185,7 +185,7 @@ Do you want to update the existing plugin? (y/N)
 
 ### API Connection Fails
 
-- Ensure Paca services are running: `docker compose -f deploy/docker-compose.dev.yml up -d`
+- Ensure Interstorm PRO services are running: `docker compose -f deploy/docker-compose.dev.yml up -d`
 - Verify the API URL is correct: `curl http://localhost/api/v1/health`
 - Check API key is valid and not revoked: see [API Key Guide](./API_KEY_GUIDE.md)
 
@@ -199,23 +199,23 @@ The script needs write permissions to the `plugins/local/` directory and its sub
 - **Bun** (for building frontend)
 - **jq** (for JSON parsing, used when checking existing plugins)
 - **curl** (for API calls)
-- **Paca API key** (required - see [API Key Guide](./API_KEY_GUIDE.md))
-- Paca API services running and accessible
+- **Interstorm PRO API key** (required - see [API Key Guide](./API_KEY_GUIDE.md))
+- Interstorm PRO API services running and accessible
 
 ## Integration with Development Workflow
 
 Add this to your `~/.bashrc` or `~/.zshrc` for quick access:
 
 ```bash
-# Paca plugin management helpers
-alias paca-install='/Volumes/HaiSSD/Projects/paca/scripts/install-local-plugin.sh'
-alias paca-remove='/Volumes/HaiSSD/Projects/paca/scripts/remove-plugin.sh'
+# Interstorm PRO plugin management helpers
+alias interstorm-install='/Volumes/HaiSSD/Projects/interstorm/scripts/install-local-plugin.sh'
+alias interstorm-remove='/Volumes/HaiSSD/Projects/interstorm/scripts/remove-plugin.sh'
 ```
 
 Then use:
 ```bash
-paca-install /path/to/plugin
-paca-remove com.paca.example
+interstorm-install /path/to/plugin
+interstorm-remove com.interstorm.example
 ```
 
 ## Removing Plugins
@@ -226,22 +226,22 @@ For detailed information about removing plugins, see [Plugin Removal Guide](./RE
 
 ```bash
 # Basic removal
-./scripts/remove-plugin.sh com.paca.example
+./scripts/remove-plugin.sh com.interstorm.example
 
 # Remove with environment variable
 export API_KEY=your-api-key
-./scripts/remove-plugin.sh com.paca.example
+./scripts/remove-plugin.sh com.interstorm.example
 
 # Remove registration only (keep files)
-./scripts/remove-plugin.sh com.paca.example --unregister-only
+./scripts/remove-plugin.sh com.interstorm.example --unregister-only
 
 # Remove artifacts only (keep registration)
-./scripts/remove-plugin.sh com.paca.example --remove-artifacts-only
+./scripts/remove-plugin.sh com.interstorm.example --remove-artifacts-only
 ```
 
 ### What Gets Removed
 
-- Plugin registration from Paca API
+- Plugin registration from Interstorm PRO API
 - Backend artifacts (WASM binary, migrations, manifest)
 - Frontend artifacts (JS/CSS bundles)
 - MCP artifacts (if present)
@@ -258,5 +258,5 @@ See [Plugin Removal Guide](./REMOVE_PLUGIN_GUIDE.md) for complete documentation.
 Then use:
 
 ```bash
-paca-install /path/to/plugin
+interstorm-install /path/to/plugin
 ```

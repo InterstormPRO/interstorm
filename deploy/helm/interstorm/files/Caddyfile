@@ -7,7 +7,7 @@
 # can only package files that live inside the chart directory (this one
 # can't reference the other by path). Update both together.
 #
-# Single public entrypoint for the Paca stack:
+# Single public entrypoint for the Interstorm PRO stack:
 #
 #   /api/*          →  REST API service       (forwarded as-is, /api kept)
 #   /ws/*           →  Realtime service        (Socket.IO, /ws stripped)
@@ -30,7 +30,7 @@
 #   - Any concrete address — a domain name, an IP address, "localhost", a
 #     "*.localhost" name, etc. — gets HTTPS automatically:
 #       • A real domain name with DNS already pointed here (e.g.
-#         "paca.example.com") gets a trusted Let's Encrypt certificate,
+#         "interstorm.example.com") gets a trusted Let's Encrypt certificate,
 #         renewed automatically. Ports 80 and 443 must both be reachable
 #         from the internet for the ACME challenge to succeed.
 #       • Anything else (an IP address, "localhost", "*.localhost", ...)
@@ -43,7 +43,7 @@
 #
 # Upstream hostnames (*_UPSTREAM) default to Docker Compose's own service
 # names ("api", "web", "realtime", "agent-runner", "rustfs") but can be
-# overridden by env var — deploy/helm/paca sets these to the real
+# overridden by env var — deploy/helm/interstorm sets these to the real
 # Kubernetes Service names (which carry a release-name prefix Compose's
 # bare names don't need), so this one file routes correctly under either
 # deployment without templating its own content.
@@ -246,7 +246,7 @@
 	# -- Agent Runner local ACP bridge ---------------------------------------------
 	#
 	# The only part of agent-runner exposed publicly: the WebSocket a user's
-	# local `paca-acp-bridge` daemon connects to (see
+	# local `interstorm-acp-bridge` daemon connects to (see
 	# internal/acpbridge/server.go's handleWS — the Go replacement for the
 	# old services/ai-agent's routes/bridge.py). WebSocket upgrades are
 	# proxied automatically, same as the realtime service above.
@@ -302,8 +302,8 @@
 #
 # The MCP server and agent-runner fetch plugin MCP/skills bundles via
 # GATEWAY_BASE_URL over plain http:// on the docker-internal network.
-# services/agent-runner reads PACA_GATEWAY_URL directly (see
-# internal/executor/executor.go's Options.PacaGatewayURL) and forwards it to
+# services/agent-runner reads INTERSTORM_GATEWAY_URL directly (see
+# internal/executor/executor.go's Options.InterstormGatewayURL) and forwards it to
 # the spawned MCP subprocess the same way services/ai-agent's
 # src/agent/builder.py used to, which apps/mcp/src/plugin-loader.ts
 # then uses to resolve plugin bundle URLs. When SITE_ADDRESS above is a real

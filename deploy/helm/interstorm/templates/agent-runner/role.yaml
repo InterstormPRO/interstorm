@@ -18,13 +18,13 @@ directly rather than relaying them through agent-runner's own process;
 see docs/ai-agent/environment-management.md's "Terminal / SSH Access" and
 "Port Forwarding" sections).
 
-Scoped to exactly the sandbox namespace (see paca.sandboxNamespace) — no
+Scoped to exactly the sandbox namespace (see interstorm.sandboxNamespace) — no
 cluster-scoped permissions — but NOT scoped by object ownership within
 that namespace: Kubernetes RBAC has no such concept, so
 create/get/list/watch/patch/delete on deployments/services (and
 get/list/watch/pods/exec/pods/log on pods) grants those verbs against
 *every* matching object in the namespace, not only ones this
-ServiceAccount created. This is exactly why paca.sandboxNamespace defaults
+ServiceAccount created. This is exactly why interstorm.sandboxNamespace defaults
 to a dedicated namespace rather than this release's own — granting this
 Role in the namespace api/gateway/web/postgres/valkey/rustfs also run in
 would let this ServiceAccount patch or delete those Deployments/Services
@@ -35,10 +35,10 @@ deploy/helm/README.md's RBAC section.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: {{ include "paca.fullname" . }}-agent-runner-sandbox
-  namespace: {{ include "paca.sandboxNamespace" . }}
+  name: {{ include "interstorm.fullname" . }}-agent-runner-sandbox
+  namespace: {{ include "interstorm.sandboxNamespace" . }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "agent-runner") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "agent-runner") | nindent 4 }}
 rules:
   - apiGroups: ["batch"]
     resources: ["jobs"]

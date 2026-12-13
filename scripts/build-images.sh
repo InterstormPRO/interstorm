@@ -1,38 +1,38 @@
 #!/usr/bin/env bash
-# Paca – build the application images from a local checkout
+# Interstorm PRO – build the application images from a local checkout
 #
-# The production compose file never builds anything: it pulls PACA_API_IMAGE,
-# PACA_WEB_IMAGE, PACA_REALTIME_IMAGE, PACA_AGENT_RUNNER_IMAGE,
-# PACA_DOC_WORKER_IMAGE and AGENT_SERVER_IMAGE from a registry. An install
+# The production compose file never builds anything: it pulls INTERSTORM_API_IMAGE,
+# INTERSTORM_WEB_IMAGE, INTERSTORM_REALTIME_IMAGE, INTERSTORM_AGENT_RUNNER_IMAGE,
+# INTERSTORM_DOC_WORKER_IMAGE and AGENT_SERVER_IMAGE from a registry. An install
 # created from a fork therefore runs the upstream images unless the fork's own
 # images are built and pinned — this script does both, from a checkout of that
 # fork.
 #
 # ── Usage ────────────────────────────────────────────────────────────────────
 #   scripts/build-images.sh                          # api web realtime agent-runner
-#   scripts/build-images.sh --env-file /srv/paca     # ... and pin them in .env
+#   scripts/build-images.sh --env-file /srv/interstorm     # ... and pin them in .env
 #   scripts/build-images.sh web api                  # only these
-#   scripts/build-images.sh --prefix paca-fork --tag local-$(git rev-parse --short HEAD)
+#   scripts/build-images.sh --prefix interstorm-fork --tag local-$(git rev-parse --short HEAD)
 #
 # ── Options ──────────────────────────────────────────────────────────────────
-#   --prefix <repo>        Repository prefix for the built tags   (default: paca-fork)
+#   --prefix <repo>        Repository prefix for the built tags   (default: interstorm-fork)
 #   --tag <tag>            Tag for every built image              (default: local-<short rev>)
 #                          Keep the "local-" prefix: install.sh and upgrade.sh
 #                          treat such tags as host-only images and never try to
 #                          pull or re-pin them to a release version.
 #   --env-file <dir>       Directory holding the installation's docker-compose.yml
-#                          and .env; PACA_*_IMAGE values are written there.
+#                          and .env; INTERSTORM_*_IMAGE values are written there.
 #   --no-cache             Pass --no-cache to docker build.
 #   -h, --help             This text.
 #
 # ── Images ───────────────────────────────────────────────────────────────────
-#   api           services/api/Dockerfile            → PACA_API_IMAGE
-#   web           apps/web/Dockerfile                → PACA_WEB_IMAGE
-#   realtime      services/realtime/Dockerfile       → PACA_REALTIME_IMAGE
-#   agent-runner  services/agent-runner/Dockerfile   → PACA_AGENT_RUNNER_IMAGE
+#   api           services/api/Dockerfile            → INTERSTORM_API_IMAGE
+#   web           apps/web/Dockerfile                → INTERSTORM_WEB_IMAGE
+#   realtime      services/realtime/Dockerfile       → INTERSTORM_REALTIME_IMAGE
+#   agent-runner  services/agent-runner/Dockerfile   → INTERSTORM_AGENT_RUNNER_IMAGE
 #   agent-server  services/agent-server/Dockerfile   → AGENT_SERVER_IMAGE
 #                 (pulled lazily by agent-runner; not built by default)
-#   doc-worker    services/doc-worker/Dockerfile     → PACA_DOC_WORKER_IMAGE
+#   doc-worker    services/doc-worker/Dockerfile     → INTERSTORM_DOC_WORKER_IMAGE
 #                 (behind the `doc-worker` compose profile, so install.sh and
 #                 upgrade.sh only turn the tier on once the image exists; not
 #                 built by default — pass `doc-worker` explicitly)
@@ -52,7 +52,7 @@ die()   { echo -e "${RED}✖${RESET}  $*" >&2; exit 1; }
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-PREFIX="paca-fork"
+PREFIX="interstorm-fork"
 TAG=""
 ENV_DIR=""
 NO_CACHE=()
@@ -84,7 +84,7 @@ dockerfile_for() {
     esac
 }
 
-# The repository name each image gets, matching the names PACA_IMAGE_PREFIX
+# The repository name each image gets, matching the names INTERSTORM_IMAGE_PREFIX
 # produces in install.sh: <prefix>-agent-server-goose is what
 # AGENT_SERVER_IMAGE points at, not <prefix>-agent-server.
 image_name_for() {
@@ -96,12 +96,12 @@ image_name_for() {
 
 env_var_for() {
     case "$1" in
-        api)          echo "PACA_API_IMAGE" ;;
-        web)          echo "PACA_WEB_IMAGE" ;;
-        realtime)     echo "PACA_REALTIME_IMAGE" ;;
-        agent-runner) echo "PACA_AGENT_RUNNER_IMAGE" ;;
+        api)          echo "INTERSTORM_API_IMAGE" ;;
+        web)          echo "INTERSTORM_WEB_IMAGE" ;;
+        realtime)     echo "INTERSTORM_REALTIME_IMAGE" ;;
+        agent-runner) echo "INTERSTORM_AGENT_RUNNER_IMAGE" ;;
         agent-server) echo "AGENT_SERVER_IMAGE" ;;
-        doc-worker)   echo "PACA_DOC_WORKER_IMAGE" ;;
+        doc-worker)   echo "INTERSTORM_DOC_WORKER_IMAGE" ;;
     esac
 }
 
@@ -109,7 +109,7 @@ command -v docker >/dev/null 2>&1 || die "Docker is not installed. Get it at htt
 docker info >/dev/null 2>&1 || die "Docker daemon is not running. Start Docker Desktop (or the daemon) and retry."
 
 [[ "$PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ && "${PREFIX##*/}" != *:* ]] \
-    || die "Invalid --prefix: expected a lowercase Docker repository prefix without a tag (for example paca-fork)."
+    || die "Invalid --prefix: expected a lowercase Docker repository prefix without a tag (for example interstorm-fork)."
 
 if [[ -z "$TAG" ]]; then
     _rev="$(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null || true)"
@@ -131,7 +131,7 @@ for _service in "${SERVICES[@]}"; do
     [[ -n "$_dockerfile" ]] \
         || die "Unknown image '${_service}'. Known: api, web, realtime, agent-runner, agent-server, doc-worker."
     [[ -f "$ROOT/$_dockerfile" ]] \
-        || die "Missing ${_dockerfile} — run this script from inside a Paca checkout."
+        || die "Missing ${_dockerfile} — run this script from inside an Interstorm PRO checkout."
 
     _image="${PREFIX}-$(image_name_for "$_service"):${TAG}"
     info "Building ${_image} from ${_dockerfile}..."
@@ -182,7 +182,7 @@ fi
 # found it when it wrote .env and left the profile off. Without the flag the
 # restart below recreates everything except the worker, quietly keeping the tier
 # off; the profile in .env is what makes it stick past this command.
-if printf '%s\n' "${BUILT[@]}" | grep -q '^PACA_DOC_WORKER_IMAGE=' &&
+if printf '%s\n' "${BUILT[@]}" | grep -q '^INTERSTORM_DOC_WORKER_IMAGE=' &&
     ! grep -E '^COMPOSE_PROFILES=.*doc-worker' "$ENV_DIR/.env" >/dev/null; then
     PROFILE="${PROFILE} --profile doc-worker"
     warn "Add COMPOSE_PROFILES=doc-worker to ${ENV_DIR}/.env so later restarts keep the document worker running."

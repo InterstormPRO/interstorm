@@ -1,6 +1,6 @@
 # Plugin Management Scripts - Summary
 
-I've created a complete solution for building, installing, and removing Paca plugins from local directories. Here's what was added:
+I've created a complete solution for building, installing, and removing Interstorm PRO plugins from local directories. Here's what was added:
 
 ## Created Files
 
@@ -18,24 +18,24 @@ I've created a complete solution for building, installing, and removing Paca plu
 
 ### Install a plugin:
 ```bash
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example --api-key your-api-key
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example --api-key your-api-key
 ```
 
 ### Remove a plugin:
 ```bash
-./scripts/remove-plugin.sh com.paca.example --api-key your-api-key
+./scripts/remove-plugin.sh com.interstorm.example --api-key your-api-key
 ```
 
 ### Or use the wrappers:
 ```bash
 ./scripts/install-plugin.sh /path/to/plugin --api-key your-api-key
-./scripts/uninstall-plugin.sh com.paca.example --api-key your-api-key
+./scripts/uninstall-plugin.sh com.interstorm.example --api-key your-api-key
 ```
 
 ### Using environment variable:
 ```bash
 export API_KEY=your-api-key
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example
 ```
 
 ## What the Script Does
@@ -49,7 +49,7 @@ The script automates the complete plugin installation process:
 5. ✅ **Populates frontend store** - Copies assets to `plugins/local/frontend/<plugin-id>/`
 6. ✅ **Authenticates with API** - Validates API key
 7. ✅ **Checks existing plugins** - Determines if plugin is already installed
-8. ✅ **Installs or updates plugin** - Calls Paca API to register the plugin
+8. ✅ **Installs or updates plugin** - Calls Interstorm PRO API to register the plugin
 
 ## Features
 
@@ -114,8 +114,8 @@ source ~/.bashrc
 - Bun package manager (for building frontend)
 - jq (for JSON parsing)
 - curl (for API calls)
-- Paca API key (required - see [API_KEY_GUIDE.md](./API_KEY_GUIDE.md))
-- Paca services running and accessible
+- Interstorm PRO API key (required - see [API_KEY_GUIDE.md](./API_KEY_GUIDE.md))
+- Interstorm PRO services running and accessible
 
 ## Adding to Your Shell
 
@@ -123,12 +123,12 @@ For convenient access from anywhere, add this alias to your shell config:
 
 ```bash
 # Add to ~/.bashrc or ~/.zshrc
-alias paca-install='/Volumes/HaiSSD/Projects/paca/scripts/install-local-plugin.sh'
+alias interstorm-install='/Volumes/HaiSSD/Projects/interstorm/scripts/install-local-plugin.sh'
 ```
 
 Then use:
 ```bash
-paca-install /path/to/plugin
+interstorm-install /path/to/plugin
 ```
 
 ## Troubleshooting
@@ -137,10 +137,10 @@ See `scripts/README.md` for detailed troubleshooting guide.
 
 Common issues:
 - **Script not executable**: `chmod +x scripts/install-local-plugin.sh`
-- **API connection failed**: Ensure Paca services are running
+- **API connection failed**: Ensure Interstorm PRO services are running
 - **Build failed**: Install dependencies manually in backend/frontend directories
 - **Authentication failed**: Verify API key is valid and not revoked
-- **How to get API key**: Log in to Paca → Settings → API Keys → Create new key (see [API_KEY_GUIDE.md](./API_KEY_GUIDE.md))
+- **How to get API key**: Log in to Interstorm PRO → Settings → API Keys → Create new key (see [API_KEY_GUIDE.md](./API_KEY_GUIDE.md))
 
 ## Documentation
 
@@ -156,5 +156,5 @@ If the automated script doesn't work, see `QUICK_START.md` for the complete manu
 
 The scripts are ready to use. Try running:
 ```bash
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example
 ```

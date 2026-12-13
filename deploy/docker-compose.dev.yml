@@ -13,19 +13,19 @@
 # The application services remain optional so contributors can also run them
 # directly on the host for faster feedback loops.
 
-name: paca-dev
+name: interstorm-dev
 
 services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: paca
-      POSTGRES_PASSWORD: paca
-      POSTGRES_DB: paca
+      POSTGRES_USER: interstorm
+      POSTGRES_PASSWORD: interstorm
+      POSTGRES_DB: interstorm
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U paca -d paca"]
+      test: ["CMD-SHELL", "pg_isready -U interstorm -d interstorm"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -42,15 +42,15 @@ services:
   kb:
     image: pgvector/pgvector:pg17
     environment:
-      POSTGRES_DB: paca_kb
-      POSTGRES_PASSWORD: ${KB_POSTGRES_PASSWORD:-paca-kb-admin}
+      POSTGRES_DB: interstorm_kb
+      POSTGRES_PASSWORD: ${KB_POSTGRES_PASSWORD:-interstorm-kb-admin}
       KB_APP_PASSWORD: ${KB_APP_PASSWORD:-kb-app-dev}
       KB_READER_PASSWORD: ${KB_READER_PASSWORD:-kb-reader-dev}
     volumes:
       - kb_data:/var/lib/postgresql/data
       - ./kb/init-kb-db.sh:/docker-entrypoint-initdb.d/10-kb-roles.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kb_app -d paca_kb"]
+      test: ["CMD-SHELL", "pg_isready -U kb_app -d interstorm_kb"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -67,11 +67,11 @@ services:
   # To test retention pruning, backdate a dump's mtime past the retention
   # window and re-run the script above:
   #   docker compose -f deploy/docker-compose.dev.yml exec db-backup \
-  #     sh -c 'touch -t "$(date -d "@$(($(date +%s)-10*86400))" +%Y%m%d%H%M)" /backups/paca-fake.sql.gz'
+  #     sh -c 'touch -t "$(date -d "@$(($(date +%s)-10*86400))" +%Y%m%d%H%M)" /backups/interstorm-fake.sql.gz'
   db-backup:
     image: postgres:16-alpine
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgres://paca:paca@postgres:5432/paca?sslmode=disable}
+      DATABASE_URL: ${DATABASE_URL:-postgres://interstorm:interstorm@postgres:5432/interstorm?sslmode=disable}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
       # Standard 5-field cron syntax: minute hour day-of-month month day-of-week.
       # Default: 02:00 daily. Override in .env.dev with something like
@@ -97,12 +97,12 @@ services:
         set -e -o pipefail
         . /etc/backup.env
         ts="$$(date +%Y%m%d-%H%M%S)"
-        tmp="/backups/.paca-$${ts}.sql.gz.tmp"
-        out="/backups/paca-$${ts}.sql.gz"
+        tmp="/backups/.interstorm-$${ts}.sql.gz.tmp"
+        out="/backups/interstorm-$${ts}.sql.gz"
         if pg_dump "$$DATABASE_URL" --no-owner | gzip > "$$tmp"; then
           mv "$$tmp" "$$out"
           echo "Backup written: $$out"
-          find /backups -maxdepth 1 -name 'paca-*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS}" -delete
+          find /backups -maxdepth 1 -name 'interstorm-*.sql.gz' -mtime "+$${BACKUP_RETENTION_DAYS}" -delete
         else
           echo "Backup failed at $${ts}" >&2
           rm -f "$$tmp"
@@ -246,7 +246,7 @@ services:
       GOFLAGS: "-p=1"
       ENV: development
       PORT: "8080"
-      DATABASE_URL: postgres://paca:paca@postgres:5432/paca?sslmode=disable
+      DATABASE_URL: postgres://interstorm:interstorm@postgres:5432/interstorm?sslmode=disable
       REDIS_URL: redis://valkey:6379/0
       # Meetings are enabled in development with local LiveKit/Egress/STT.
       MEETINGS_ENABLED: "true"
@@ -305,8 +305,8 @@ services:
       DRIVE_OAUTH_TOKEN_URL: ${DRIVE_OAUTH_TOKEN_URL:-}
       # Knowledge base (RAG). Both must be set together; leave both empty to
       # disable RAG. kb_reader is SELECT-only -- see internal/platform/kbdb.
-      KB_APP_DSN: postgres://kb_app:${KB_APP_PASSWORD:-kb-app-dev}@kb:5432/paca_kb?sslmode=disable
-      KB_READER_DSN: postgres://kb_reader:${KB_READER_PASSWORD:-kb-reader-dev}@kb:5432/paca_kb?sslmode=disable
+      KB_APP_DSN: postgres://kb_app:${KB_APP_PASSWORD:-kb-app-dev}@kb:5432/interstorm_kb?sslmode=disable
+      KB_READER_DSN: postgres://kb_reader:${KB_READER_PASSWORD:-kb-reader-dev}@kb:5432/interstorm_kb?sslmode=disable
       JWT_SECRET: dev-change-in-production
       JWT_ACCESS_TTL: 15m
       JWT_REFRESH_TTL: 168h
@@ -320,7 +320,7 @@ services:
       # through the Caddy gateway instead of the internal Docker hostname.
       STORAGE_PUBLIC_URL: ${PUBLIC_HOST:-http://localhost}/storage
       STORAGE_REGION: us-east-1
-      STORAGE_BUCKET: paca
+      STORAGE_BUCKET: interstorm
       STORAGE_ACCESS_KEY_ID: rustfsadmin
       STORAGE_SECRET_ACCESS_KEY: rustfsadmin
       STORAGE_USE_SSL: "false"
@@ -350,9 +350,9 @@ services:
       # PORT_FORWARD_RANGE_START/_END), so both values here are the same
       # bare host either way. PUBLIC_HOSTNAME (deploy/.env.dev), NOT
       # PUBLIC_HOST above — PUBLIC_HOST is a full URL (scheme + host +
-      # port, e.g. "http://pc.paca-ai.org:3000"); concatenating that whole
+      # port, e.g. "http://pc.example.com:3000"); concatenating that whole
       # string into an ssh/DNS-name context produces garbage like
-      # "env.http://pc.paca-ai.org:3000". PUBLIC_HOSTNAME is the bare-host
+      # "env.http://pc.example.com:3000". PUBLIC_HOSTNAME is the bare-host
       # counterpart kept specifically for this. Defaults to "localhost"
       # unchanged when unset.
       SSH_BASTION_HOST: ${PUBLIC_HOSTNAME:-localhost}
@@ -545,13 +545,13 @@ services:
       # Docker Desktop VMs (mirrors the -p=1 flag used in the production Dockerfile).
       GOFLAGS: "-p=1"
       VALKEY_URL: redis://valkey:6379/0
-      DATABASE_URL: postgres://paca:paca@postgres:5432/paca
+      DATABASE_URL: postgres://interstorm:interstorm@postgres:5432/interstorm
       # Used to authenticate api → agent-runner internal-only routes (e.g.
       # the ACP bridge status check). Must match AI_AGENT_INTERNAL_KEY on
       # the api service.
       INTERNAL_API_KEY: dev-internal-key-change-in-production
-      PACA_API_URL: http://api:8080
-      PACA_GATEWAY_URL: http://gateway:8080
+      INTERSTORM_API_URL: http://api:8080
+      INTERSTORM_GATEWAY_URL: http://gateway:8080
       # Must match ENCRYPTION_KEY on the api service — see internal/secret's
       # package doc comment.
       ENCRYPTION_KEY: "3b4a93a4f2ffa732a5f7cf44b9a37050e49f5f9c3f105c3995432b9dd49e28ac"
@@ -560,24 +560,24 @@ services:
       # MUST be built from services/agent-server/Dockerfile, NOT the
       # raw ghcr.io/aaif-goose/goose image referenced directly — found live,
       # the hard way, while wiring this up: the raw upstream image has no
-      # Node.js at all, so the built-in Paca MCP server (spawned via
-      # `npx -y @paca-ai/paca-mcp` — enabled by PACA_API_URL above) can never start inside the sandbox, and Goose does not surface
+      # Node.js at all, so the built-in Interstorm PRO MCP server (spawned via
+      # `npx -y @interstormpro/interstorm-mcp` — enabled by INTERSTORM_API_URL above) can never start inside the sandbox, and Goose does not surface
       # that MCP-subprocess failure as an ACP error — it just hangs
       # session/new forever. This Dockerfile adds Node.js and
       # pre-installs the MCP package specifically to avoid this.
       #
-      # Defaults to the published image (CD builds ghcr.io/paca-ai/
-      # paca-agent-server-goose from this same Dockerfile), so a fresh
+      # Defaults to the published image (CD builds ghcr.io/interstormpro/
+      # interstorm-agent-server-goose from this same Dockerfile), so a fresh
       # checkout works without building anything. To test local changes to
       # services/agent-server instead, build and point at your own tag
       # (run from the repo root):
       #   docker build -f services/agent-server/Dockerfile \
-      #     -t paca-agent-server-goose:dev services/agent-server
-      #   AGENT_SERVER_IMAGE=paca-agent-server-goose:dev docker compose ... up
-      AGENT_SERVER_IMAGE: ${AGENT_SERVER_IMAGE:-ghcr.io/paca-ai/paca-agent-server-goose:latest}
-      # Runs every sandbox's built-in Paca MCP server from this checkout's
+      #     -t interstorm-agent-server-goose:dev services/agent-server
+      #   AGENT_SERVER_IMAGE=interstorm-agent-server-goose:dev docker compose ... up
+      AGENT_SERVER_IMAGE: ${AGENT_SERVER_IMAGE:-ghcr.io/interstormpro/interstorm-agent-server-goose:latest}
+      # Runs every sandbox's built-in Interstorm PRO MCP server from this checkout's
       # apps/mcp instead of the image's globally npm-installed
-      # @paca-ai/paca-mcp (see services/agent-server/Dockerfile) — so a
+      # @interstormpro/interstorm-mcp (see services/agent-server/Dockerfile) — so a
       # local apps/mcp change is live on the next conversation without
       # publishing a new npm version and rebuilding the sandbox image.
       # Requires `bun install && bun run build` to have been run inside
@@ -590,7 +590,7 @@ services:
       # short of what the documented command actually does — `${PWD}` then
       # resolved to the repo root, and the old `${PWD}/../apps/mcp` landed
       # one level above the repo, on a nonexistent path Docker silently
-      # auto-created as an empty directory. Every sandbox's Paca MCP server
+      # auto-created as an empty directory. Every sandbox's Interstorm PRO MCP server
       # then failed to start against that empty mount, failing every
       # conversation's session/new — see the acp.rpcError.Data fix in
       # internal/acp/types.go that made this failure's real cause visible
@@ -600,7 +600,7 @@ services:
       # Docker-in-Docker), so the daemon resolves this bind mount's source
       # against its own (the host's) filesystem — see
       # sandbox.Config.MCPDevSourceDir.
-      PACA_MCP_DEV_SOURCE_DIR: ${PWD}/apps/mcp
+      INTERSTORM_MCP_DEV_SOURCE_DIR: ${PWD}/apps/mcp
       PORT_POOL_START: "10000"
       PORT_POOL_SIZE: "100"
       WORKER_CONCURRENCY: "5"
@@ -641,7 +641,7 @@ services:
       # not just to echo it back to the web app's Connect page.
       PORT_FORWARD_HOST: ${PUBLIC_HOSTNAME:-localhost}
     volumes:
-      # Sibling-container mode (see PACA_MCP_DEV_SOURCE_DIR's comment
+      # Sibling-container mode (see INTERSTORM_MCP_DEV_SOURCE_DIR's comment
       # above) — this same socket is also how agent-runner spins up each
       # conversation's dedicated `docker:dind` sidecar (see
       # internal/sandbox/docker/dind.go), not just the sandbox container itself.

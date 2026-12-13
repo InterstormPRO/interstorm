@@ -2,10 +2,10 @@
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
-  name: {{ include "paca.fullname" . }}
+  name: {{ include "interstorm.fullname" . }}
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.labels" . | nindent 4 }}
+    {{- include "interstorm.labels" . | nindent 4 }}
   {{- with .Values.ingress.annotations }}
   annotations:
     {{- toYaml . | nindent 4 }}
@@ -18,7 +18,7 @@ spec:
   tls:
     - hosts:
         - {{ required "ingress.host is required when ingress.enabled" .Values.ingress.host | quote }}
-      secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" (include "paca.fullname" .)) }}
+      secretName: {{ .Values.ingress.tls.secretName | default (printf "%s-tls" (include "interstorm.fullname" .)) }}
   {{- end }}
   rules:
     - host: {{ required "ingress.host is required when ingress.enabled" .Values.ingress.host | quote }}
@@ -28,7 +28,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: {{ include "paca.fullname" . }}-gateway
+                name: {{ include "interstorm.fullname" . }}-gateway
                 port:
                   number: {{ .Values.gateway.service.port }}
 {{- end }}

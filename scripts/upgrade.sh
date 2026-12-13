@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Paca – upgrade script
+# Interstorm PRO – upgrade script
 #
-# Updates an existing Paca installation (created by install.sh, or set up
+# Updates an existing Interstorm PRO installation (created by install.sh, or set up
 # manually per deploy/README.md) to a new release: refreshes
 # docker-compose.yml and the Caddyfile, re-pins image versions in .env when a
 # specific version is requested, backfills any .env variables introduced
@@ -15,7 +15,7 @@
 #
 # Upgrading an install that predates Agent Runner (the Go/Goose service that
 # replaced the old Python "ai-agent" service)? See "Agent Runner migration"
-# below — PACA_AI_AGENT/PACA_AI_AGENT_IMAGE and an AGENT_SERVER_IMAGE pointed
+# below — INTERSTORM_AI_AGENT/INTERSTORM_AI_AGENT_IMAGE and an AGENT_SERVER_IMAGE pointed
 # at the old OpenHands-based sandbox are migrated forward automatically,
 # preserving whatever enable/disable choice was already made.
 #
@@ -23,14 +23,14 @@
 # (the directory install.sh created, or wherever you set things up manually).
 #
 # ── Recommended (interactive) ────────────────────────────────────────────────
-#   cd /path/to/your/paca/install
-#   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/upgrade.sh -o upgrade.sh
+#   cd /path/to/your/interstorm/install
+#   curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/upgrade.sh -o upgrade.sh
 #   bash upgrade.sh
 #
 # ── Fork branch ───────────────────────────────────────────────────────────────
 #   Fetch the script and deployment assets from a Git branch instead of a release:
-#   curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/upgrade.sh -o upgrade.sh
-#   PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash upgrade.sh
+#   curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/upgrade.sh -o upgrade.sh
+#   INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh
 #
 #   install.sh records the source in .env, so later upgrades can omit the two
 #   source variables unless you want to switch repositories or branches.
@@ -43,17 +43,17 @@
 #   images from your own fork".
 #
 # ── Non-interactive (CI, scripts, AI coding agents) ──────────────────────────
-#   Set PACA_YES=1. This is REQUIRED for unattended use — without it, any
+#   Set INTERSTORM_YES=1. This is REQUIRED for unattended use — without it, any
 #   prompt this script reaches will block on a `read`, and in a sandbox that
 #   provides a pty but no human to type into it, that read never returns.
-#   PACA_YES=1 alone is enough to guarantee zero prompts: it proceeds with
+#   INTERSTORM_YES=1 alone is enough to guarantee zero prompts: it proceeds with
 #   the upgrade and takes the default (yes) on any conditional .env
 #   migration prompt.
 #
-#   cd /path/to/your/paca/install
-#   PACA_YES=1 bash upgrade.sh
+#   cd /path/to/your/interstorm/install
+#   INTERSTORM_YES=1 bash upgrade.sh
 #   # or, without a local copy of the script at all:
-#   PACA_YES=1 bash <(curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/upgrade.sh)
+#   INTERSTORM_YES=1 bash <(curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/upgrade.sh)
 #
 # ── AI agents: use this script, not a manual `docker compose pull && up` ────
 #   This script backs up docker-compose.yml / Caddyfile / .env before
@@ -64,53 +64,53 @@
 #   half-migrated in a way that's hard to diagnose from outside the repo.
 #
 # ── Environment variable reference ───────────────────────────────────────────
-#   PACA_DIR                    Installation directory to upgrade       (default: .)
-#   PACA_VERSION                Release tag / image tag to upgrade to   (default: the release this
+#   INTERSTORM_DIR                    Installation directory to upgrade       (default: .)
+#   INTERSTORM_VERSION                Release tag / image tag to upgrade to   (default: the release this
 #                                script shipped with, or latest when run from a checkout)
-#   PACA_SOURCE_REPO            GitHub owner/repository for assets     (default: .env, then Paca-AI/paca)
-#   PACA_SOURCE_REF             Git branch or tag for raw assets;      (default: .env, then releases)
+#   INTERSTORM_SOURCE_REPO            GitHub owner/repository for assets     (default: .env, then InterstormPRO/interstorm)
+#   INTERSTORM_SOURCE_REF             Git branch or tag for raw assets;      (default: .env, then releases)
 #                                when set, deploy/ paths are read from raw.githubusercontent.com
-#   PACA_IMAGE_PREFIX           Docker repository prefix for pinned   (default: .env, then pacaai/paca)
+#   INTERSTORM_IMAGE_PREFIX           Docker repository prefix for pinned   (default: .env, then ghcr.io/interstormpro/interstorm)
 #                                API, web, realtime, agent-runner and
 #                                doc-worker images
-#   PACA_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix     (default: .env, then
-#                                ghcr.io/paca-ai/paca)
-#   PACA_DOC_WORKER             Switch the local document-reading tier on for   (default: yes)
+#   INTERSTORM_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix     (default: .env, then
+#                                ghcr.io/interstormpro/interstorm)
+#   INTERSTORM_DOC_WORKER             Switch the local document-reading tier on for   (default: yes)
 #                                installs that don't run it yet (yes/no). It is
 #                                only ever added, never removed: a worker already
 #                                enabled in .env stays enabled whatever this says,
 #                                and a "no" won't turn off a tier the install runs.
 #                                "yes" still needs the image to be reachable.
-#   Both image prefixes follow a fork's branch: with PACA_SOURCE_REF set and
-#   PACA_SOURCE_REPO other than Paca-AI/paca they default to
-#   ghcr.io/<owner>/paca, so the images match the deployment files this run
+#   Both image prefixes follow a fork's branch: with INTERSTORM_SOURCE_REF set and
+#   INTERSTORM_SOURCE_REPO other than InterstormPRO/interstorm they default to
+#   ghcr.io/<owner>/interstorm, so the images match the deployment files this run
 #   downloads from that branch (see "Fork images" below).
-#   PACA_YES                    Skip prompts, use defaults              (set to 1)
-#   PACA_PROCEED                Actually run the upgrade (yes/no).      (default: yes)
+#   INTERSTORM_YES                    Skip prompts, use defaults              (set to 1)
+#   INTERSTORM_PROCEED                Actually run the upgrade (yes/no).      (default: yes)
 #                                "no" prints the current vs. target
 #                                version and exits without changing
 #                                anything — a lightweight version check.
-#   PACA_UPDATE_AGENT_IMAGE     Switch AGENT_SERVER_IMAGE off the old   (default: yes)
+#   INTERSTORM_UPDATE_AGENT_IMAGE     Switch AGENT_SERVER_IMAGE off the old   (default: yes)
 #                                upstream default when found (yes/no).
 #                                Only asked for installs that predate
-#                                Paca's own agent-server image.
-#   PACA_SSH_BASTION            Enable SSH access to environments       (default: no)
+#                                Interstorm PRO's own agent-server image.
+#   INTERSTORM_SSH_BASTION            Enable SSH access to environments       (default: no)
 #                                (yes/no). Only asked once, for installs
 #                                that predate this option.
-#   PACA_SSH_BASTION_PORT_RANGE_START / _END   Only used when enabling  (default: 2200 / 2299)
+#   INTERSTORM_SSH_BASTION_PORT_RANGE_START / _END   Only used when enabling  (default: 2200 / 2299)
 #                                SSH access as above.
-#   PACA_SSH_BASTION_HOST       Only used when enabling SSH access      (default: derived from
+#   INTERSTORM_SSH_BASTION_HOST       Only used when enabling SSH access      (default: derived from
 #                                as above.                                the existing PUBLIC_URL)
-#   PACA_ACKNOWLEDGE_STORAGE_MIGRATION   Proceed even though a real     (default: unset)
+#   INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION   Proceed even though a real     (default: unset)
 #                                bundled MinIO container still exists (see
 #                                "Storage backend migration" below) — set to
 #                                1 only after migrating its data to RustFS
 #                                by hand (docs/deployment/README.md).
-#   PACA_PRUNE_IMAGES           Remove the images the stack ran on      (default: yes)
+#   INTERSTORM_PRUNE_IMAGES           Remove the images the stack ran on      (default: yes)
 #                                before this upgrade once they're no
 #                                longer used (yes/no), so repeated
 #                                upgrades don't slowly fill the disk.
-#   PACA_KEEP_MINIO              Keep STORAGE_PROVIDER=minio instead of   (default: unset)
+#   INTERSTORM_KEEP_MINIO              Keep STORAGE_PROVIDER=minio instead of   (default: unset)
 #                                migrating to rustfs (see "Storage
 #                                backend migration" below) — a stopgap,
 #                                not a long-term choice.
@@ -120,9 +120,9 @@
 # RustFS — see "Storage backend migration" further down in this script and
 # docs/deployment/README.md's "Migrating from MinIO to RustFS" section. This
 # script refuses to proceed until you say which way you want it: migrate the
-# data (PACA_ACKNOWLEDGE_STORAGE_MIGRATION=1, after following the guide
+# data (INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1, after following the guide
 # above) or keep the existing MinIO container running for now
-# (PACA_KEEP_MINIO=1) — it will never silently swap your storage backend out
+# (INTERSTORM_KEEP_MINIO=1) — it will never silently swap your storage backend out
 # from under real attachment data, or silently decide for you which of the
 # two you meant.
 #
@@ -130,7 +130,7 @@
 # for any --scale (or other compose flag) beyond what's already inferred
 # from .env above, e.g.:
 #   bash upgrade.sh --scale <service>=<n>
-#   PACA_YES=1 bash upgrade.sh --scale <service>=<n>
+#   INTERSTORM_YES=1 bash upgrade.sh --scale <service>=<n>
 
 set -euo pipefail
 
@@ -173,7 +173,7 @@ ask() {
     fi
 
     local _input=""
-    if [[ "${PACA_YES:-0}" == "1" ]]; then
+    if [[ "${INTERSTORM_YES:-0}" == "1" ]]; then
         printf -v "$_var" %s "${default}"
         return
     fi
@@ -328,7 +328,7 @@ derive_livekit_public_url() {
 
 echo ""
 bold "╔══════════════════════════════════════════════════════════╗"
-bold "║         Paca  –  upgrade an existing installation        ║"
+bold "║         Interstorm PRO  –  upgrade an existing installation        ║"
 bold "╚══════════════════════════════════════════════════════════╝"
 echo ""
 
@@ -350,12 +350,12 @@ fi
 
 info "Docker OK  (compose: $COMPOSE_CMD)"
 
-PACA_DIR="${PACA_DIR:-.}"
-cd "${PACA_DIR}"
+INTERSTORM_DIR="${INTERSTORM_DIR:-.}"
+cd "${INTERSTORM_DIR}"
 info "Installation directory: $(pwd)"
 
 if [[ ! -f docker-compose.yml || ! -f .env ]]; then
-    die "No existing Paca installation found here (missing docker-compose.yml and/or .env). Use install.sh for a fresh install, or set PACA_DIR to point at your install directory."
+    die "No existing Interstorm PRO installation found here (missing docker-compose.yml and/or .env). Use install.sh for a fresh install, or set INTERSTORM_DIR to point at your install directory."
 fi
 
 # ── Version / URL resolution ──────────────────────────────────────────────────
@@ -366,85 +366,85 @@ fi
 # of whatever :latest happens to resolve to. The source tree keeps "latest"
 # so a checkout run directly still behaves sensibly. Keep this a standalone
 # `NAME="value"` assignment — CD's sed matches on that exact shape.
-PACA_DEFAULT_VERSION="latest"
+INTERSTORM_DEFAULT_VERSION="latest"
 
-PACA_VERSION="${PACA_VERSION:-$PACA_DEFAULT_VERSION}"
+INTERSTORM_VERSION="${INTERSTORM_VERSION:-$INTERSTORM_DEFAULT_VERSION}"
 
 # An install from a fork records its source and image prefixes in .env. Explicit
-# environment values win, including an empty PACA_SOURCE_REF that switches back
+# environment values win, including an empty INTERSTORM_SOURCE_REF that switches back
 # from raw branch assets to GitHub releases.
-if [[ -z "${PACA_SOURCE_REPO+x}" ]]; then
-    PACA_SOURCE_REPO="$(get_env_var .env PACA_SOURCE_REPO)"
+if [[ -z "${INTERSTORM_SOURCE_REPO+x}" ]]; then
+    INTERSTORM_SOURCE_REPO="$(get_env_var .env INTERSTORM_SOURCE_REPO)"
 fi
-if [[ -z "${PACA_SOURCE_REF+x}" ]]; then
-    PACA_SOURCE_REF="$(get_env_var .env PACA_SOURCE_REF)"
+if [[ -z "${INTERSTORM_SOURCE_REF+x}" ]]; then
+    INTERSTORM_SOURCE_REF="$(get_env_var .env INTERSTORM_SOURCE_REF)"
 fi
-PACA_IMAGE_PREFIX_EXPLICIT=0
-if [[ -n "${PACA_IMAGE_PREFIX+x}" ]]; then
-    PACA_IMAGE_PREFIX_EXPLICIT=1
+INTERSTORM_IMAGE_PREFIX_EXPLICIT=0
+if [[ -n "${INTERSTORM_IMAGE_PREFIX+x}" ]]; then
+    INTERSTORM_IMAGE_PREFIX_EXPLICIT=1
 else
-    PACA_IMAGE_PREFIX="$(get_env_var .env PACA_IMAGE_PREFIX)"
+    INTERSTORM_IMAGE_PREFIX="$(get_env_var .env INTERSTORM_IMAGE_PREFIX)"
 fi
-PACA_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT=0
-if [[ -n "${PACA_AGENT_SERVER_IMAGE_PREFIX+x}" ]]; then
-    PACA_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT=1
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT=0
+if [[ -n "${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX+x}" ]]; then
+    INTERSTORM_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT=1
 else
-    PACA_AGENT_SERVER_IMAGE_PREFIX="$(get_env_var .env PACA_AGENT_SERVER_IMAGE_PREFIX)"
+    INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="$(get_env_var .env INTERSTORM_AGENT_SERVER_IMAGE_PREFIX)"
 fi
 
-PACA_SOURCE_REPO="${PACA_SOURCE_REPO:-Paca-AI/paca}"
-PACA_SOURCE_REF="${PACA_SOURCE_REF:-}"
-PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX:-pacaai/paca}"
-PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX%/}"
-PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX:-ghcr.io/paca-ai/paca}"
-PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX%/}"
+INTERSTORM_SOURCE_REPO="${INTERSTORM_SOURCE_REPO:-InterstormPRO/interstorm}"
+INTERSTORM_SOURCE_REF="${INTERSTORM_SOURCE_REF:-}"
+INTERSTORM_IMAGE_PREFIX="${INTERSTORM_IMAGE_PREFIX:-ghcr.io/interstormpro/interstorm}"
+INTERSTORM_IMAGE_PREFIX="${INTERSTORM_IMAGE_PREFIX%/}"
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX:-ghcr.io/interstormpro/interstorm}"
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX%/}"
 
-if [[ ! "$PACA_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-    die "Invalid PACA_SOURCE_REPO: expected GitHub owner/repository (for example ChupaUps/paca)."
+if [[ ! "$INTERSTORM_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    die "Invalid INTERSTORM_SOURCE_REPO: expected GitHub owner/repository (for example Example-Fork/interstorm)."
 fi
-if [[ -n "$PACA_SOURCE_REF" && ! "$PACA_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
-    die "Invalid PACA_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."
+if [[ -n "$INTERSTORM_SOURCE_REF" && ! "$INTERSTORM_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
+    die "Invalid INTERSTORM_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."
 fi
-if [[ ! "$PACA_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_IMAGE_PREFIX##*/}" == *:* ]]; then
-    die "Invalid PACA_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+if [[ ! "$INTERSTORM_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${INTERSTORM_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid INTERSTORM_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
 fi
-if [[ ! "$PACA_AGENT_SERVER_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_AGENT_SERVER_IMAGE_PREFIX##*/}" == *:* ]]; then
-    die "Invalid PACA_AGENT_SERVER_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+if [[ ! "$INTERSTORM_AGENT_SERVER_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid INTERSTORM_AGENT_SERVER_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
 fi
 
-if [[ -n "$PACA_SOURCE_REF" ]]; then
-    RELEASE_BASE="https://raw.githubusercontent.com/${PACA_SOURCE_REPO}/${PACA_SOURCE_REF}"
+if [[ -n "$INTERSTORM_SOURCE_REF" ]]; then
+    RELEASE_BASE="https://raw.githubusercontent.com/${INTERSTORM_SOURCE_REPO}/${INTERSTORM_SOURCE_REF}"
     COMPOSE_ASSET="deploy/docker-compose.prod.yml"
     CADDY_ASSET="deploy/caddy/Caddyfile"
     LIVEKIT_ASSET="deploy/livekit/livekit.yaml"
     KB_INIT_ASSET="deploy/kb/init-kb-db.sh"
-    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}"
-elif [[ "$PACA_VERSION" == "latest" ]]; then
-    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/latest/download"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO}@${INTERSTORM_SOURCE_REF}"
+elif [[ "$INTERSTORM_VERSION" == "latest" ]]; then
+    RELEASE_BASE="https://github.com/${INTERSTORM_SOURCE_REPO}/releases/latest/download"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
     LIVEKIT_ASSET="livekit.yaml"
     KB_INIT_ASSET="init-kb-db.sh"
-    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/latest"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO} releases/latest"
 else
-    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/download/${PACA_VERSION}"
+    RELEASE_BASE="https://github.com/${INTERSTORM_SOURCE_REPO}/releases/download/${INTERSTORM_VERSION}"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
     LIVEKIT_ASSET="livekit.yaml"
     KB_INIT_ASSET="init-kb-db.sh"
-    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/${PACA_VERSION}"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO} releases/${INTERSTORM_VERSION}"
 fi
 
 # Strip leading 'v' for Docker image tags (v1.2.3 → 1.2.3).
-IMAGE_TAG="${PACA_VERSION#v}"
+IMAGE_TAG="${INTERSTORM_VERSION#v}"
 
 # ── Current vs target version ─────────────────────────────────────────────────
 
 heading "Version"
 
 CURRENT_TAG="unknown"
-if grep -q "^PACA_API_IMAGE=" .env; then
-    CURRENT_TAG="$(grep "^PACA_API_IMAGE=" .env | head -1 | sed -e 's/^PACA_API_IMAGE=//' -e 's/.*://')"
+if grep -q "^INTERSTORM_API_IMAGE=" .env; then
+    CURRENT_TAG="$(grep "^INTERSTORM_API_IMAGE=" .env | head -1 | sed -e 's/^INTERSTORM_API_IMAGE=//' -e 's/.*://')"
 fi
 
 info "Current version: ${CURRENT_TAG}"
@@ -460,7 +460,7 @@ if [[ -f nginx/gateway.conf ]]; then
 fi
 
 PROCEED="yes"
-yes_no PROCEED "Proceed with upgrade?" "${PACA_PROCEED:-y}"
+yes_no PROCEED "Proceed with upgrade?" "${INTERSTORM_PROCEED:-y}"
 if [[ "$PROCEED" != "yes" ]]; then
     warn "Upgrade cancelled."
     exit 0
@@ -538,7 +538,7 @@ fi
 # only on this host: pulling would fail on them, and re-pinning would point
 # .env at a tag no registry has.
 LOCAL_IMAGES="no"
-for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
+for _image_var in INTERSTORM_API_IMAGE INTERSTORM_WEB_IMAGE INTERSTORM_REALTIME_IMAGE INTERSTORM_AGENT_RUNNER_IMAGE INTERSTORM_DOC_WORKER_IMAGE; do
     case "$(get_env_var .env "$_image_var")" in
         *:local-*) LOCAL_IMAGES="yes" ;;
     esac
@@ -571,7 +571,7 @@ unset _image_var
 # Three ways forward, in order of preference:
 #   1. Migrate the data to RustFS by hand first (docs/deployment/README.md's
 #      "Migrating from MinIO to RustFS" section), then re-run with
-#      PACA_ACKNOWLEDGE_STORAGE_MIGRATION=1.
+#      INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1.
 #   2. Keep STORAGE_PROVIDER=minio instead — nothing to migrate, nothing
 #      removed: STORAGE_PROVIDER/STORAGE_ENDPOINT in .env are left exactly
 #      as they are, and (when a minio container is actually still running)
@@ -579,10 +579,10 @@ unset _image_var
 #      undisturbed alongside the rest of the upgraded stack. A stopgap, not
 #      a long-term choice — MinIO's own repo is archived and gets no more
 #      security patches, so migrate when you get the chance. Opt in with
-#      PACA_KEEP_MINIO=1, or answer the interactive prompt below.
+#      INTERSTORM_KEEP_MINIO=1, or answer the interactive prompt below.
 #   3. Do neither: this script refuses to proceed. The default when neither
-#      of the above is set, and the only outcome possible under PACA_YES=1
-#      unless PACA_ACKNOWLEDGE_STORAGE_MIGRATION or PACA_KEEP_MINIO is also
+#      of the above is set, and the only outcome possible under INTERSTORM_YES=1
+#      unless INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION or INTERSTORM_KEEP_MINIO is also
 #      set — an unattended run should never silently guess between "already
 #      migrated" and "keep the old one running" on your behalf.
 #
@@ -621,10 +621,10 @@ fi
 
 KEEP_MINIO="no"
 if [[ "$STORAGE_PROVIDER_AT_START" != "s3" ]] && [[ "$STORAGE_MIGRATION_UNRESOLVED" == "yes" ]] \
-    && [[ "${PACA_ACKNOWLEDGE_STORAGE_MIGRATION:-}" != "1" ]]; then
-    if [[ "${PACA_KEEP_MINIO:-}" == "1" ]]; then
+    && [[ "${INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION:-}" != "1" ]]; then
+    if [[ "${INTERSTORM_KEEP_MINIO:-}" == "1" ]]; then
         KEEP_MINIO="yes"
-    elif [[ "${PACA_YES:-0}" != "1" ]]; then
+    elif [[ "${INTERSTORM_YES:-0}" != "1" ]]; then
         if [[ "$HAD_MINIO_CONTAINER" == "yes" ]]; then
             warn "This install still has a bundled MinIO container with real attachment data."
         else
@@ -640,8 +640,8 @@ if [[ "$STORAGE_PROVIDER_AT_START" != "s3" ]] && [[ "$STORAGE_MIGRATION_UNRESOLV
         else
             error "This install's .env still points STORAGE_PROVIDER at minio, with no minio container left to serve it. Nothing has been changed yet."
         fi
-        error "Either migrate first — docs/deployment/README.md's \"Migrating from MinIO to RustFS\" section — then re-run with PACA_ACKNOWLEDGE_STORAGE_MIGRATION=1,"
-        error "or re-run with PACA_KEEP_MINIO=1 to keep STORAGE_PROVIDER=minio for now instead (not recommended long-term)."
+        error "Either migrate first — docs/deployment/README.md's \"Migrating from MinIO to RustFS\" section — then re-run with INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1,"
+        error "or re-run with INTERSTORM_KEEP_MINIO=1 to keep STORAGE_PROVIDER=minio for now instead (not recommended long-term)."
         exit 1
     fi
 
@@ -705,8 +705,8 @@ backup_env_once() {
 
 # ── Fork images ───────────────────────────────────────────────────────────────
 # A fork serves its own docker-compose.yml, Caddyfile and livekit.yaml from its
-# branch, but the runtime images still come from PACA_*_IMAGE in .env. Left
-# alone, `PACA_SOURCE_REPO=you/paca PACA_SOURCE_REF=master bash upgrade.sh` on an
+# branch, but the runtime images still come from INTERSTORM_*_IMAGE in .env. Left
+# alone, `INTERSTORM_SOURCE_REPO=you/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh` on an
 # install created from upstream would download the fork's deployment files and
 # pull upstream's images — reporting success while nothing the fork changed
 # ever runs. The fork publishes its own images (see
@@ -717,15 +717,15 @@ backup_env_once() {
 # Only fork *branch* installs are switched: release mode means upstream's
 # artefact layout, and an explicitly passed prefix (or one already recorded in
 # .env, e.g. a private registry) is respected as-is.
-if [[ "${PACA_SOURCE_REPO,,}" != "paca-ai/paca" ]] && [[ -n "$PACA_SOURCE_REF" ]]; then
+if [[ "${INTERSTORM_SOURCE_REPO,,}" != "InterstormPRO/interstorm" ]] && [[ -n "$INTERSTORM_SOURCE_REF" ]]; then
     heading "Fork images"
-    _fork_prefix="ghcr.io/$(printf '%s' "${PACA_SOURCE_REPO%%/*}" | tr '[:upper:]' '[:lower:]')/paca"
-    if [[ "$PACA_IMAGE_PREFIX_EXPLICIT" == "1" || "$PACA_IMAGE_PREFIX" != "pacaai/paca" ]]; then
-        _fork_prefix="$PACA_IMAGE_PREFIX"
+    _fork_prefix="ghcr.io/$(printf '%s' "${INTERSTORM_SOURCE_REPO%%/*}" | tr '[:upper:]' '[:lower:]')/interstorm"
+    if [[ "$INTERSTORM_IMAGE_PREFIX_EXPLICIT" == "1" || "$INTERSTORM_IMAGE_PREFIX" != "ghcr.io/interstormpro/interstorm" ]]; then
+        _fork_prefix="$INTERSTORM_IMAGE_PREFIX"
     fi
 
     _fork_switched=0
-    for _fork_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
+    for _fork_var in INTERSTORM_API_IMAGE INTERSTORM_WEB_IMAGE INTERSTORM_REALTIME_IMAGE INTERSTORM_AGENT_RUNNER_IMAGE INTERSTORM_DOC_WORKER_IMAGE; do
         case "$(get_env_var .env "$_fork_var")" in
             "${_fork_prefix}"-*)
                 continue
@@ -736,7 +736,7 @@ if [[ "${PACA_SOURCE_REPO,,}" != "paca-ai/paca" ]] && [[ -n "$PACA_SOURCE_REF" ]
                 continue
                 ;;
         esac
-        _fork_image_name="$(printf '%s' "$_fork_var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
+        _fork_image_name="$(printf '%s' "$_fork_var" | sed -e 's/^INTERSTORM_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
         backup_env_once
         set_env_var .env "$_fork_var" "${_fork_prefix}-${_fork_image_name}:latest"
         _fork_switched=1
@@ -753,20 +753,20 @@ if [[ "${PACA_SOURCE_REPO,,}" != "paca-ai/paca" ]] && [[ -n "$PACA_SOURCE_REF" ]
 
     if [[ "$_fork_switched" == "1" ]]; then
         backup_env_once
-        set_env_var .env PACA_IMAGE_PREFIX "$_fork_prefix"
-        set_env_var .env PACA_AGENT_SERVER_IMAGE_PREFIX "$_fork_prefix"
-        info "Runtime images now come from ${_fork_prefix}-*:latest to match ${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}."
+        set_env_var .env INTERSTORM_IMAGE_PREFIX "$_fork_prefix"
+        set_env_var .env INTERSTORM_AGENT_SERVER_IMAGE_PREFIX "$_fork_prefix"
+        info "Runtime images now come from ${_fork_prefix}-*:latest to match ${INTERSTORM_SOURCE_REPO}@${INTERSTORM_SOURCE_REF}."
         info "If that fork has not published them yet the pull below fails; restore the previous values from .env.bak.${TS} to go back."
     else
         info "Runtime images already come from ${_fork_prefix}-*."
     fi
 
-    if [[ "$(get_env_var .env PACA_SOURCE_REPO)" != "$PACA_SOURCE_REPO" ]] \
-        || [[ "$(get_env_var .env PACA_SOURCE_REF)" != "$PACA_SOURCE_REF" ]]; then
+    if [[ "$(get_env_var .env INTERSTORM_SOURCE_REPO)" != "$INTERSTORM_SOURCE_REPO" ]] \
+        || [[ "$(get_env_var .env INTERSTORM_SOURCE_REF)" != "$INTERSTORM_SOURCE_REF" ]]; then
         backup_env_once
-        set_env_var .env PACA_SOURCE_REPO "$PACA_SOURCE_REPO"
-        set_env_var .env PACA_SOURCE_REF "$PACA_SOURCE_REF"
-        info "Recorded PACA_SOURCE_REPO=${PACA_SOURCE_REPO} and PACA_SOURCE_REF=${PACA_SOURCE_REF} in .env so a plain upgrade keeps following this branch."
+        set_env_var .env INTERSTORM_SOURCE_REPO "$INTERSTORM_SOURCE_REPO"
+        set_env_var .env INTERSTORM_SOURCE_REF "$INTERSTORM_SOURCE_REF"
+        info "Recorded INTERSTORM_SOURCE_REPO=${INTERSTORM_SOURCE_REPO} and INTERSTORM_SOURCE_REF=${INTERSTORM_SOURCE_REF} in .env so a plain upgrade keeps following this branch."
     fi
 fi
 
@@ -788,11 +788,11 @@ repoint_storage_to_rustfs() {
 # or the api service is left trying to reach a hostname nothing resolves
 # anymore. Gated the same way as that section (STORAGE_MIGRATION_UNRESOLVED,
 # non-S3) rather than on the ack flag alone, so setting
-# PACA_ACKNOWLEDGE_STORAGE_MIGRATION=1 on an install that was never blocked
+# INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 on an install that was never blocked
 # in the first place (no existing minio container, and nothing stale to
 # recover either) is a harmless no-op.
 if [[ "$STORAGE_PROVIDER_AT_START" != "s3" ]] && [[ "$STORAGE_MIGRATION_UNRESOLVED" == "yes" ]] \
-    && [[ "${PACA_ACKNOWLEDGE_STORAGE_MIGRATION:-}" == "1" ]]; then
+    && [[ "${INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION:-}" == "1" ]]; then
     repoint_storage_to_rustfs
     info "Migration acknowledged — STORAGE_PROVIDER/STORAGE_ENDPOINT in .env now point at rustfs:9000."
 fi
@@ -832,32 +832,32 @@ fi
 
 # ── Agent Runner migration ────────────────────────────────────────────────────
 # Installs from before Agent Runner (the Go/Goose service) replaced the old
-# Python "ai-agent" service still have PACA_AI_AGENT/PACA_AI_AGENT_IMAGE in
-# .env, not the PACA_AGENT_RUNNER/PACA_AGENT_RUNNER_IMAGE docker-compose.yml
+# Python "ai-agent" service still have INTERSTORM_AI_AGENT/INTERSTORM_AI_AGENT_IMAGE in
+# .env, not the INTERSTORM_AGENT_RUNNER/INTERSTORM_AGENT_RUNNER_IMAGE docker-compose.yml
 # now actually reads — silently ignoring the old names would forget whatever
 # enable/disable choice was made at install time and reset it to "enabled".
 # Backfilling once here, before anything below reads either name, means every
 # later step only ever has to deal with the current names.
-if has_env_var .env PACA_AI_AGENT && ! has_env_var .env PACA_AGENT_RUNNER; then
+if has_env_var .env INTERSTORM_AI_AGENT && ! has_env_var .env INTERSTORM_AGENT_RUNNER; then
     backup_env_once
-    set_env_var .env PACA_AGENT_RUNNER "$(get_env_var .env PACA_AI_AGENT)"
-    info "Migrated PACA_AI_AGENT → PACA_AGENT_RUNNER=$(get_env_var .env PACA_AGENT_RUNNER) in .env (preserving your existing choice)."
+    set_env_var .env INTERSTORM_AGENT_RUNNER "$(get_env_var .env INTERSTORM_AI_AGENT)"
+    info "Migrated INTERSTORM_AI_AGENT → INTERSTORM_AGENT_RUNNER=$(get_env_var .env INTERSTORM_AGENT_RUNNER) in .env (preserving your existing choice)."
 fi
-if has_env_var .env PACA_AI_AGENT_IMAGE && ! has_env_var .env PACA_AGENT_RUNNER_IMAGE; then
+if has_env_var .env INTERSTORM_AI_AGENT_IMAGE && ! has_env_var .env INTERSTORM_AGENT_RUNNER_IMAGE; then
     backup_env_once
-    _old_tag="$(get_env_var .env PACA_AI_AGENT_IMAGE)"
+    _old_tag="$(get_env_var .env INTERSTORM_AI_AGENT_IMAGE)"
     _old_tag="${_old_tag##*:}"
-    set_env_var .env PACA_AGENT_RUNNER_IMAGE "${PACA_IMAGE_PREFIX}-agent-runner:${_old_tag}"
-    info "Migrated PACA_AI_AGENT_IMAGE → PACA_AGENT_RUNNER_IMAGE=${PACA_IMAGE_PREFIX}-agent-runner:${_old_tag} in .env."
+    set_env_var .env INTERSTORM_AGENT_RUNNER_IMAGE "${INTERSTORM_IMAGE_PREFIX}-agent-runner:${_old_tag}"
+    info "Migrated INTERSTORM_AI_AGENT_IMAGE → INTERSTORM_AGENT_RUNNER_IMAGE=${INTERSTORM_IMAGE_PREFIX}-agent-runner:${_old_tag} in .env."
 fi
 
 # Only re-pin image tags in .env when a specific version was requested.
 # Installs left on the default ":latest" floating tag are already upgraded
 # by the pull below — rewriting them here would silently switch a
 # deliberately-pinned install onto floating tags, or vice versa.
-if [[ "$PACA_VERSION" != "latest" ]]; then
+if [[ "$INTERSTORM_VERSION" != "latest" ]]; then
     backup_env_once
-    for var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
+    for var in INTERSTORM_API_IMAGE INTERSTORM_WEB_IMAGE INTERSTORM_REALTIME_IMAGE INTERSTORM_AGENT_RUNNER_IMAGE INTERSTORM_DOC_WORKER_IMAGE; do
         current_image="$(get_env_var .env "$var")"
         case "$current_image" in
             *:local-*)
@@ -867,9 +867,9 @@ if [[ "$PACA_VERSION" != "latest" ]]; then
                 continue
                 ;;
         esac
-        if [[ "$PACA_IMAGE_PREFIX_EXPLICIT" == "1" || -z "$current_image" ]]; then
-            image_name="$(echo "$var" | sed -e 's/^PACA_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
-            image_repo="${PACA_IMAGE_PREFIX}-${image_name}"
+        if [[ "$INTERSTORM_IMAGE_PREFIX_EXPLICIT" == "1" || -z "$current_image" ]]; then
+            image_name="$(echo "$var" | sed -e 's/^INTERSTORM_//' -e 's/_IMAGE$//' | tr '[:upper:]' '[:lower:]' | sed 's/_/-/g')"
+            image_repo="${INTERSTORM_IMAGE_PREFIX}-${image_name}"
         else
             # Keep the installation's repository (including a fork's GHCR
             # prefix or a private registry port) and change only its tag.
@@ -883,8 +883,8 @@ if [[ "$PACA_VERSION" != "latest" ]]; then
     # an unrelated custom value. Preserve its repository so a fork-published
     # agent-server follows the same version as the app images.
     current_agent_server_image="$(get_env_var .env AGENT_SERVER_IMAGE)"
-    if [[ "$PACA_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT" == "1" ]]; then
-        set_env_var .env AGENT_SERVER_IMAGE "${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}"
+    if [[ "$INTERSTORM_AGENT_SERVER_IMAGE_PREFIX_EXPLICIT" == "1" ]]; then
+        set_env_var .env AGENT_SERVER_IMAGE "${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}"
     else
         case "$current_agent_server_image" in
             *-agent-server-goose:*)
@@ -900,19 +900,19 @@ fi
 
 # Migrate AGENT_SERVER_IMAGE off an old, OpenHands-based default. Agent
 # Runner executes conversations through Goose over ACP, not OpenHands's
-# agent-server protocol — neither the raw upstream image nor Paca's own
+# agent-server protocol — neither the raw upstream image nor Interstorm PRO's own
 # pre-Agent-Runner build of it works with Agent Runner at all, so an install
 # still on either one needs this value changed for agents to work post
 # upgrade, not just as a nice-to-have. Matched by repo prefix, not an
 # exact-string allowlist of known tags: an earlier version of this check only
-# matched "ghcr.io/paca-ai/paca-agent-server:latest" or the *current*
+# matched "ghcr.io/interstormpro/interstorm-agent-server:latest" or the *current*
 # release's own tag, so an install pinned to any other old version (e.g.
 # ":0.12.2", left over from before this repo existed) sailed through
 # undetected — AGENT_SERVER_IMAGE stayed on the incompatible OpenHands-based
 # image while Agent Runner started fine, and every conversation failed with a
 # sandbox that starts, never answers /status, and is gone (AutoRemove) by the
 # time diagnostics run. A prefix match catches every tag under either old
-# repo, known or not — "ghcr.io/paca-ai/paca-agent-server:" (no trailing
+# repo, known or not — "ghcr.io/interstormpro/interstorm-agent-server:" (no trailing
 # "-goose") never matches the current good default, which is always
 # "...-agent-server-goose:...". Never touches a value the user deliberately
 # customized to something outside both old repos. Asked rather than applied
@@ -922,15 +922,15 @@ _current_agent_server_image="$(get_env_var .env AGENT_SERVER_IMAGE)"
 _agent_server_image_is_old=0
 case "$_current_agent_server_image" in
     ghcr.io/openhands/agent-server:*)   _agent_server_image_is_old=1 ;;
-    ghcr.io/paca-ai/paca-agent-server:*) _agent_server_image_is_old=1 ;;
+    ghcr.io/interstormpro/interstorm-agent-server:*) _agent_server_image_is_old=1 ;;
 esac
 if [[ "$_agent_server_image_is_old" == "1" ]]; then
     heading "Agent-server image"
-    _agent_server_target="${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}"
+    _agent_server_target="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}"
     info "AGENT_SERVER_IMAGE is still set to an OpenHands-based image (${_current_agent_server_image}), which Agent Runner cannot use."
-    info "Paca now ships a Goose-based agent-server image (${_agent_server_target}) with the Paca MCP server pre-installed."
+    info "Interstorm PRO now ships a Goose-based agent-server image (${_agent_server_target}) with the Interstorm PRO MCP server pre-installed."
     UPDATE_AGENT_IMAGE="yes"
-    yes_no UPDATE_AGENT_IMAGE "Switch AGENT_SERVER_IMAGE to ${_agent_server_target}?" "${PACA_UPDATE_AGENT_IMAGE:-y}"
+    yes_no UPDATE_AGENT_IMAGE "Switch AGENT_SERVER_IMAGE to ${_agent_server_target}?" "${INTERSTORM_UPDATE_AGENT_IMAGE:-y}"
     if [[ "$UPDATE_AGENT_IMAGE" == "yes" ]]; then
         backup_env_once
         set_env_var .env AGENT_SERVER_IMAGE "$_agent_server_target"
@@ -943,7 +943,7 @@ fi
 # Backfill variables introduced by the nginx → Caddy gateway migration.
 # Installations from before that release have neither in .env. SITE_ADDRESS
 # defaults to the hostname already in PUBLIC_URL so Caddy requests a
-# certificate for the address Paca is actually reachable at, rather than
+# certificate for the address Interstorm PRO is actually reachable at, rather than
 # silently leaving the upgraded gateway on plain HTTP.
 GATEWAY_VARS_ADDED=0
 if ! has_env_var .env SITE_ADDRESS; then
@@ -1089,59 +1089,59 @@ fi
 PROJECT_EVER_STARTED=0
 [[ -n "$($COMPOSE_CMD --env-file .env ps -a --services 2>/dev/null)" ]] && PROJECT_EVER_STARTED=1
 
-# Web app: PACA_WEB (written to .env by install.sh since this release) is the
+# Web app: INTERSTORM_WEB (written to .env by install.sh since this release) is the
 # source of truth when present. Installs that predate it get a best-effort
 # guess from whether a 'web' container currently exists — only attempted when
 # the project has been started before at all, per PROJECT_EVER_STARTED above.
 # Either way, the value is written back so future upgrades read it instead of
 # re-guessing.
-if has_env_var .env PACA_WEB; then
-    if [[ "$(get_env_var .env PACA_WEB)" == "external" ]]; then
+if has_env_var .env INTERSTORM_WEB; then
+    if [[ "$(get_env_var .env INTERSTORM_WEB)" == "external" ]]; then
         SCALE_OPTS+=(--scale web=0)
-        info "Web app is externally hosted (PACA_WEB=external in .env) — skipping the web service."
+        info "Web app is externally hosted (INTERSTORM_WEB=external in .env) — skipping the web service."
     fi
 elif [[ "$PROJECT_EVER_STARTED" == "1" ]]; then
     backup_env_once
     if service_has_container web; then
-        set_env_var .env PACA_WEB "bundled"
+        set_env_var .env INTERSTORM_WEB "bundled"
     else
-        set_env_var .env PACA_WEB "external"
+        set_env_var .env INTERSTORM_WEB "external"
         SCALE_OPTS+=(--scale web=0)
-        warn "No existing 'web' container found, and this install predates PACA_WEB being tracked in .env — assuming the web app is hosted externally and recording PACA_WEB=external. Wrong? Pass --scale web=1 on this run, then set PACA_WEB=bundled in .env so future upgrades stop guessing."
+        warn "No existing 'web' container found, and this install predates INTERSTORM_WEB being tracked in .env — assuming the web app is hosted externally and recording INTERSTORM_WEB=external. Wrong? Pass --scale web=1 on this run, then set INTERSTORM_WEB=bundled in .env so future upgrades stop guessing."
     fi
 fi
 
-# Agent Runner: same reasoning as the web app above, via PACA_AGENT_RUNNER
-# (already backfilled from the legacy PACA_AI_AGENT above, if present).
-if has_env_var .env PACA_AGENT_RUNNER; then
-    if [[ "$(get_env_var .env PACA_AGENT_RUNNER)" == "no" ]]; then
+# Agent Runner: same reasoning as the web app above, via INTERSTORM_AGENT_RUNNER
+# (already backfilled from the legacy INTERSTORM_AI_AGENT above, if present).
+if has_env_var .env INTERSTORM_AGENT_RUNNER; then
+    if [[ "$(get_env_var .env INTERSTORM_AGENT_RUNNER)" == "no" ]]; then
         SCALE_OPTS+=(--scale agent-runner=0)
-        info "Agent Runner is disabled (PACA_AGENT_RUNNER=no in .env) — skipping the agent-runner service."
+        info "Agent Runner is disabled (INTERSTORM_AGENT_RUNNER=no in .env) — skipping the agent-runner service."
     fi
 elif [[ "$PROJECT_EVER_STARTED" == "1" ]]; then
     backup_env_once
     # Checks for a container under either name: an install old enough to
-    # have neither PACA_AI_AGENT nor PACA_AGENT_RUNNER in .env may still have
+    # have neither INTERSTORM_AI_AGENT nor INTERSTORM_AGENT_RUNNER in .env may still have
     # a running 'ai-agent' container from before the migration above ran.
     if service_has_container agent-runner || service_has_container ai-agent; then
-        set_env_var .env PACA_AGENT_RUNNER "yes"
+        set_env_var .env INTERSTORM_AGENT_RUNNER "yes"
     else
-        set_env_var .env PACA_AGENT_RUNNER "no"
+        set_env_var .env INTERSTORM_AGENT_RUNNER "no"
         SCALE_OPTS+=(--scale agent-runner=0)
-        warn "No existing 'agent-runner' (or 'ai-agent') container found, and this install predates PACA_AGENT_RUNNER being tracked in .env — assuming Agent Runner is disabled and recording PACA_AGENT_RUNNER=no. Wrong? Pass --scale agent-runner=1 on this run, then set PACA_AGENT_RUNNER=yes in .env so future upgrades stop guessing."
+        warn "No existing 'agent-runner' (or 'ai-agent') container found, and this install predates INTERSTORM_AGENT_RUNNER being tracked in .env — assuming Agent Runner is disabled and recording INTERSTORM_AGENT_RUNNER=no. Wrong? Pass --scale agent-runner=1 on this run, then set INTERSTORM_AGENT_RUNNER=yes in .env so future upgrades stop guessing."
     fi
 fi
 
 # Backfill SSH access. Only ever asked once per install: after this block
 # runs, SSH_BASTION_PORT_RANGE_START always exists in .env (empty if
 # declined), so has_env_var short-circuits every later upgrade — same
-# "record the explicit choice" convention as BACKUP_ENABLED/PACA_AGENT_RUNNER
+# "record the explicit choice" convention as BACKUP_ENABLED/INTERSTORM_AGENT_RUNNER
 # above, needed here because these two vars have no separate boolean of their
 # own (docker-compose.yml's own convention is "empty means off"). Skipped
 # entirely when Agent Runner itself is disabled — there's no bastion to
 # enable without it — so an agent-runner-less install is never asked and
 # never gets these keys written at all.
-if [[ "$(get_env_var .env PACA_AGENT_RUNNER)" != "no" ]] && ! has_env_var .env SSH_BASTION_PORT_RANGE_START; then
+if [[ "$(get_env_var .env INTERSTORM_AGENT_RUNNER)" != "no" ]] && ! has_env_var .env SSH_BASTION_PORT_RANGE_START; then
     backup_env_once
     heading "SSH access"
     echo "  Lets a user ssh straight into a running static environment's own sshd"
@@ -1150,12 +1150,12 @@ if [[ "$(get_env_var .env PACA_AGENT_RUNNER)" != "no" ]] && ! has_env_var .env S
     echo ""
 
     ENABLE_SSH_BASTION="no"
-    yes_no ENABLE_SSH_BASTION "Enable SSH access to environments?" "${PACA_SSH_BASTION:-n}"
+    yes_no ENABLE_SSH_BASTION "Enable SSH access to environments?" "${INTERSTORM_SSH_BASTION:-n}"
 
     if [[ "$ENABLE_SSH_BASTION" == "yes" ]]; then
         SSH_PORT_START="" SSH_PORT_END="" SSH_HOST=""
-        ask SSH_PORT_START "SSH bastion port range start" "${PACA_SSH_BASTION_PORT_RANGE_START:-2200}"
-        ask SSH_PORT_END "SSH bastion port range end" "${PACA_SSH_BASTION_PORT_RANGE_END:-2299}"
+        ask SSH_PORT_START "SSH bastion port range start" "${INTERSTORM_SSH_BASTION_PORT_RANGE_START:-2200}"
+        ask SSH_PORT_END "SSH bastion port range end" "${INTERSTORM_SSH_BASTION_PORT_RANGE_END:-2299}"
         # agent-runner's own validatePortRange refuses to boot on a bad
         # range — catch it here instead of at a confusing startup failure.
         if ! [[ "$SSH_PORT_START" =~ ^[0-9]+$ && "$SSH_PORT_END" =~ ^[0-9]+$ ]]; then
@@ -1164,7 +1164,7 @@ if [[ "$(get_env_var .env PACA_AGENT_RUNNER)" != "no" ]] && ! has_env_var .env S
             die "SSH bastion port range end (${SSH_PORT_END}) must be >= start (${SSH_PORT_START})."
         fi
         _SSH_HOST_DEFAULT="$(derive_bare_host "$(get_env_var .env PUBLIC_URL)")"
-        ask SSH_HOST "Public host/IP to show in the ssh connect command" "${PACA_SSH_BASTION_HOST:-${_SSH_HOST_DEFAULT:-localhost}}"
+        ask SSH_HOST "Public host/IP to show in the ssh connect command" "${INTERSTORM_SSH_BASTION_HOST:-${_SSH_HOST_DEFAULT:-localhost}}"
         set_env_var .env SSH_BASTION_PORT_RANGE_START "$SSH_PORT_START"
         set_env_var .env SSH_BASTION_PORT_RANGE_END "$SSH_PORT_END"
         set_env_var .env SSH_BASTION_HOST "$SSH_HOST"
@@ -1190,14 +1190,14 @@ fi
 # Admin → Settings → Documents; that page cannot start or stop this container.
 heading "Document worker"
 
-_dw_image="$(get_env_var .env PACA_DOC_WORKER_IMAGE)"
+_dw_image="$(get_env_var .env INTERSTORM_DOC_WORKER_IMAGE)"
 if [[ -z "$_dw_image" ]]; then
     # Derived from what this .env already pins rather than from the installer's
     # defaults, so a fork on its own GHCR prefix keeps looking there and a
     # version-pinned install stays on the same tag as the other images.
-    _dw_prefix="$(get_env_var .env PACA_IMAGE_PREFIX)"
-    [[ -n "$_dw_prefix" ]] || _dw_prefix="$PACA_IMAGE_PREFIX"
-    _dw_api="$(get_env_var .env PACA_API_IMAGE)"
+    _dw_prefix="$(get_env_var .env INTERSTORM_IMAGE_PREFIX)"
+    [[ -n "$_dw_prefix" ]] || _dw_prefix="$INTERSTORM_IMAGE_PREFIX"
+    _dw_api="$(get_env_var .env INTERSTORM_API_IMAGE)"
     _dw_tag="${_dw_api##*:}"
     if [[ -z "$_dw_tag" || "$_dw_tag" == "$_dw_api" ]]; then
         _dw_tag="$IMAGE_TAG"
@@ -1211,7 +1211,7 @@ case ",$(get_env_var .env COMPOSE_PROFILES)," in
     *) _dw_now="no" ;;
 esac
 
-case "$(printf '%s' "${PACA_DOC_WORKER:-yes}" | tr '[:upper:]' '[:lower:]')" in
+case "$(printf '%s' "${INTERSTORM_DOC_WORKER:-yes}" | tr '[:upper:]' '[:lower:]')" in
     0 | n | no | false | off) _dw_refused="yes" ;;
     *) _dw_refused="no" ;;
 esac
@@ -1220,12 +1220,12 @@ _dw_enable="no"
 if [[ "$_dw_refused" == "yes" ]]; then
     # Dropping the profile is how an upgrade would switch a service off, and
     # doing that silently because of a variable in the caller's environment is
-    # not this script's business: PACA_DOC_WORKER=no only refuses to *add* it.
+    # not this script's business: INTERSTORM_DOC_WORKER=no only refuses to *add* it.
     # Set COMPOSE_PROFILES yourself (or scale it to 0) to turn it off.
     if [[ "$_dw_now" == "yes" ]]; then
-        info "PACA_DOC_WORKER=no, but the worker is already enabled in .env — leaving it as it is."
+        info "INTERSTORM_DOC_WORKER=no, but the worker is already enabled in .env — leaving it as it is."
     else
-        info "Document worker left off (PACA_DOC_WORKER=no)."
+        info "Document worker left off (INTERSTORM_DOC_WORKER=no)."
     fi
 elif [[ "$_dw_now" == "yes" ]]; then
     # Already on: no probe. A registry refusing an anonymous manifest request
@@ -1239,8 +1239,8 @@ else
     warn "No image ${_dw_image} on this host or in its registry, so the document worker stays off."
     warn "Documents that carry their own text still parse; a scanned PDF or photo then needs cloud OCR or a vision model."
     echo "    To get the tier, give this host an image and re-run:"
-    echo "      docker build -t paca-doc-worker:latest services/doc-worker   (then PACA_DOC_WORKER_IMAGE=paca-doc-worker:latest)"
-    echo "      or publish one with .github/workflows/fork-images.yml and point PACA_DOC_WORKER_IMAGE at it"
+    echo "      docker build -t interstorm-doc-worker:latest services/doc-worker   (then INTERSTORM_DOC_WORKER_IMAGE=interstorm-doc-worker:latest)"
+    echo "      or publish one with .github/workflows/fork-images.yml and point INTERSTORM_DOC_WORKER_IMAGE at it"
 fi
 
 if [[ "$_dw_enable" == "yes" ]]; then
@@ -1260,10 +1260,10 @@ if [[ "$_dw_enable" == "yes" ]]; then
     _dw_url="$(get_env_var .env DOC_WORKER_URL)"
     _dw_token="$(get_env_var .env DOC_WORKER_TOKEN)"
     if [[ "$_dw_profiles" != "$(get_env_var .env COMPOSE_PROFILES)" ]] ||
-        [[ "$_dw_image" != "$(get_env_var .env PACA_DOC_WORKER_IMAGE)" ]] ||
+        [[ "$_dw_image" != "$(get_env_var .env INTERSTORM_DOC_WORKER_IMAGE)" ]] ||
         [[ -z "$_dw_url" ]] || [[ -z "$_dw_token" ]]; then
         backup_env_once
-        set_env_var .env PACA_DOC_WORKER_IMAGE "$_dw_image"
+        set_env_var .env INTERSTORM_DOC_WORKER_IMAGE "$_dw_image"
         set_env_var .env COMPOSE_PROFILES "$_dw_profiles"
         # The container address follows the compose service name, and the token
         # only has to match on both sides of one internal hop. Existing values
@@ -1287,7 +1287,7 @@ heading "Pulling images and restarting"
 # Remember which images the stack is running on *before* pulling, so they can
 # be cleaned up once the new ones are up (see "Clean up old images" below).
 OLD_IMAGE_IDS=()
-if [[ "${PACA_PRUNE_IMAGES:-yes}" != "no" ]]; then
+if [[ "${INTERSTORM_PRUNE_IMAGES:-yes}" != "no" ]]; then
     # shellcheck disable=SC2086
     while IFS= read -r _id; do
         [[ -n "$_id" ]] && OLD_IMAGE_IDS+=("$_id")
@@ -1306,7 +1306,7 @@ fi
 # times out entirely on a slow link/large image) instead of just running.
 # Pulling it here too, best-effort: ensureImage's own pull-on-first-use stays
 # the real safety net, so a failure here only costs the win, not correctness.
-if [[ "$(get_env_var .env PACA_AGENT_RUNNER)" != "no" ]]; then
+if [[ "$(get_env_var .env INTERSTORM_AGENT_RUNNER)" != "no" ]]; then
     _agent_server_image="$(get_env_var .env AGENT_SERVER_IMAGE)"
     if [[ -n "$_agent_server_image" ]]; then
         info "Pre-pulling agent-server image (${_agent_server_image})..."
@@ -1404,7 +1404,7 @@ if [[ -z "$(get_env_var .env KB_APP_DSN)" || -z "$(get_env_var .env KB_READER_DS
             DB_CHECK_FAILED="yes"
         fi
         _kb_db="$(get_env_var .env KB_DATABASE)"
-        _kb_db="${_kb_db:-paca_kb}"
+        _kb_db="${_kb_db:-interstorm_kb}"
         _kb_vector="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT extversion FROM pg_extension WHERE extname = 'vector'" 2>/dev/null || true)"
         _kb_vector="${_kb_vector//[[:space:]]/}"
         if [[ -n "$_kb_vector" ]]; then
@@ -1432,10 +1432,10 @@ fi
 # upgrade didn't change, a sandbox still running the old agent-server image),
 # so those are simply skipped. Removing by ID also catches images left
 # untagged when a pull replaced the same tag (e.g. :latest). Set
-# PACA_PRUNE_IMAGES=no to keep them, e.g. to be able to roll back without
+# INTERSTORM_PRUNE_IMAGES=no to keep them, e.g. to be able to roll back without
 # re-pulling.
 
-if [[ "${PACA_PRUNE_IMAGES:-yes}" != "no" && ${#OLD_IMAGE_IDS[@]} -gt 0 ]]; then
+if [[ "${INTERSTORM_PRUNE_IMAGES:-yes}" != "no" && ${#OLD_IMAGE_IDS[@]} -gt 0 ]]; then
     heading "Cleaning up old images"
     _removed=0
     for _id in $(printf '%s\n' "${OLD_IMAGE_IDS[@]}" | sort -u); do
@@ -1450,7 +1450,7 @@ fi
 
 echo ""
 bold "╔══════════════════════════════════════════════════════════╗"
-bold "║              Paca has been upgraded!                     ║"
+bold "║              Interstorm PRO has been upgraded!                     ║"
 bold "╚══════════════════════════════════════════════════════════╝"
 echo ""
 info "Version: ${IMAGE_TAG}"

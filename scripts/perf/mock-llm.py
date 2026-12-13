@@ -27,9 +27,9 @@ tools the turn was offered, which is how the journey spec proves a bound
 connection or plugin reaches the model without the stub having to call
 anything.
 
-A message carrying `[[paca-tool:<preset>]]` is the exception: the reply is a
+A message carrying `[[interstorm-tool:<preset>]]` is the exception: the reply is a
 real tool_calls response for one of TOOL_PRESETS, which the loop then executes
-(Paca's own MCP server runs it - the office presets really render and attach
+(Interstorm PRO's own MCP server runs it - the office presets really render and attach
 the file). The preset is only used when the turn was offered that tool, and
 only until the tool result comes back: the follow-up request, the one whose
 messages end with the tool's output, is answered with the preset's `reply`.
@@ -53,14 +53,14 @@ PARAGRAPH = os.environ.get(
     "Three tasks moved to review this week and nothing is blocked.",
 )
 # "Answer with your instructions": see the module docstring.
-ECHO_MARKER = "[[paca-echo-context]]"
-# [[paca-echo-context:<needle>]] answers with the prompt section holding that
+ECHO_MARKER = "[[interstorm-echo-context]]"
+# [[interstorm-echo-context:<needle>]] answers with the prompt section holding that
 # text instead of the whole prompt: the platform's system prompt is over a
 # hundred kilobytes once every bundled skill is in it, and a journey asserting
 # on one section does not need the rest of it in a chat bubble.
-ECHO_NEEDLE_RE = re.compile(r"\[\[paca-echo-context:([^\]]{1,200})\]\]")
+ECHO_NEEDLE_RE = re.compile(r"\[\[interstorm-echo-context:([^\]]{1,200})\]\]")
 # "Which tools were you offered?": the reply is one name per line.
-ECHO_TOOLS_MARKER = "[[paca-echo-tools]]"
+ECHO_TOOLS_MARKER = "[[interstorm-echo-tools]]"
 # Characters of context kept on each side of the needle.
 ECHO_WINDOW = 2000
 # The echoed prompt is shown in a chat bubble, so it is trimmed to something a
@@ -71,12 +71,12 @@ ECHO_WINDOW = 2000
 ECHO_LIMIT = int(os.environ.get("MOCK_LLM_ECHO_LIMIT", "24000"))
 # See the stream loop: echo mode streams whole paragraphs, not tokens.
 ECHO_SLICE = 2000
-# "Answer by calling a tool": [[paca-tool:<preset>]], see TOOL_PRESETS.
-TOOL_MARKER_RE = re.compile(r"\[\[paca-tool:([a-z0-9_-]{1,40})\]\]")
+# "Answer by calling a tool": [[interstorm-tool:<preset>]], see TOOL_PRESETS.
+TOOL_MARKER_RE = re.compile(r"\[\[interstorm-tool:([a-z0-9_-]{1,40})\]\]")
 # One entry per tool call a journey can ask for. `tool` is the name the model
 # calls; `arguments` is what it passes; `reply` is the answer once the call has
 # run. The office presets are the artifact journey's: the loop hands them to
-# Paca's MCP server, which renders the file and attaches it, so the test ends
+# Interstorm PRO's MCP server, which renders the file and attaches it, so the test ends
 # up downloading bytes this stub never saw.
 TOOL_PRESETS = {
     "release-notes": {
@@ -142,7 +142,7 @@ def _excerpt(prompt: str, needle: str) -> str:
     """The prompt's section around needle, or a marker saying it is absent."""
     index = prompt.find(needle)
     if index < 0:
-        return f"[[paca-echo-miss:{needle}]]"
+        return f"[[interstorm-echo-miss:{needle}]]"
     header_at = prompt.rfind("\n## ", 0, index)
     header = ""
     if header_at >= 0:
@@ -193,7 +193,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(
                 {
                     "object": "list",
-                    "data": [{"id": "mock", "object": "model", "owned_by": "paca"}],
+                    "data": [{"id": "mock", "object": "model", "owned_by": "interstorm"}],
                 }
             )
             return
@@ -267,7 +267,7 @@ class Handler(BaseHTTPRequestHandler):
                 for tool in request.get("tools") or []
             )
             names = [name for name in names if name]
-            return ("\n".join(names) if names else "[[paca-echo-tools:none]]"), True
+            return ("\n".join(names) if names else "[[interstorm-echo-tools:none]]"), True
         needle = ECHO_NEEDLE_RE.search(asked)
         if needle is None and ECHO_MARKER not in asked:
             return PARAGRAPH, False

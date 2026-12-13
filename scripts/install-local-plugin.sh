@@ -9,7 +9,7 @@ BLUE='\033[0;34m'
 NC='\033[0m' # No Color
 
 # Default values
-PACA_DIR="${PACA_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
+INTERSTORM_DIR="${INTERSTORM_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 API_URL="${API_URL:-http://localhost}"
 API_ENDPOINT="${API_URL}/api/v1"
 API_KEY="${API_KEY:-}"
@@ -36,14 +36,14 @@ show_usage() {
     cat << EOF
 Usage: $(basename "$0") <plugin_dir> [options]
 
-Build and install a Paca plugin from a local directory.
+Build and install an Interstorm PRO plugin from a local directory.
 
 Arguments:
   plugin_dir          Path to the plugin directory (must contain plugin.json)
 
 Options:
   -h, --help          Show this help message
-  --paca-dir DIR      Path to Paca project directory (default: auto-detected)
+  --interstorm-dir DIR      Path to Interstorm PRO project directory (default: auto-detected)
   --api-url URL       API base URL (default: http://localhost)
   --api-key KEY       API key for authentication (required)
   --skip-build        Skip building (only install)
@@ -58,14 +58,14 @@ Options:
                       build time.
 
 Environment Variables:
-  PACA_DIR            Same as --paca-dir
+  INTERSTORM_DIR            Same as --interstorm-dir
   API_URL             Same as --api-url
   API_KEY             Same as --api-key (required)
   GO_TOOLCHAIN        Same as --go-toolchain
 
 Examples:
   # Basic usage with API key
-  $(basename "$0") /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example --api-key your-api-key
+  $(basename "$0") /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example --api-key your-api-key
 
   # Custom API URL with API key
   $(basename "$0") /path/to/plugin --api-url http://localhost:8080 --api-key your-api-key
@@ -91,8 +91,8 @@ while [[ $# -gt 0 ]]; do
         -h|--help)
             show_usage
             ;;
-        --paca-dir)
-            PACA_DIR="$2"
+        --interstorm-dir)
+            INTERSTORM_DIR="$2"
             shift 2
             ;;
         --api-url)
@@ -176,20 +176,20 @@ fi
 print_info "Plugin: $PLUGIN_ID"
 print_info "Version: $PLUGIN_VERSION"
 print_info "Plugin directory: $PLUGIN_DIR"
-print_info "Paca directory: $PACA_DIR"
+print_info "Interstorm PRO directory: $INTERSTORM_DIR"
 print_info "API URL: $API_URL"
 echo ""
 
-# Check if Paca directory exists
-if [[ ! -d "$PACA_DIR" ]]; then
-    print_error "Paca directory not found: $PACA_DIR"
+# Check if Interstorm PRO directory exists
+if [[ ! -d "$INTERSTORM_DIR" ]]; then
+    print_error "Interstorm PRO directory not found: $INTERSTORM_DIR"
     exit 1
 fi
 
-BACKEND_DIR="$PACA_DIR/plugins/local/backend/$PLUGIN_ID"
-FRONTEND_DIR="$PACA_DIR/plugins/local/frontend/$PLUGIN_ID"
-MCP_DIR="$PACA_DIR/plugins/local/mcp/$PLUGIN_ID"
-SKILLS_DIR="$PACA_DIR/plugins/local/skills/$PLUGIN_ID"
+BACKEND_DIR="$INTERSTORM_DIR/plugins/local/backend/$PLUGIN_ID"
+FRONTEND_DIR="$INTERSTORM_DIR/plugins/local/frontend/$PLUGIN_ID"
+MCP_DIR="$INTERSTORM_DIR/plugins/local/mcp/$PLUGIN_ID"
+SKILLS_DIR="$INTERSTORM_DIR/plugins/local/skills/$PLUGIN_ID"
 
 # Build backend
 if [[ "$HAS_BACKEND" = true && "$SKIP_BUILD" = false ]]; then
@@ -367,7 +367,7 @@ if [[ "$SKIP_INSTALL" = false ]]; then
         case "$HTTP_CODE" in
             404)
                 print_info "The API endpoint may not exist. Check that:"
-                print_info "  1. Paca API services are running: docker compose -f deploy/docker-compose.dev.yml ps"
+                print_info "  1. Interstorm PRO API services are running: docker compose -f deploy/docker-compose.dev.yml ps"
                 print_info "  2. API URL is correct: $API_ENDPOINT"
                 print_info "  3. Try accessing: curl $API_ENDPOINT/plugins"
                 ;;
@@ -481,4 +481,4 @@ fi
 if [[ -d "$PLUGIN_DIR/skills" ]]; then
     print_info "Skills artifacts: $SKILLS_DIR"
 fi
-print_info "If the plugin is enabled, it will be available after restarting the Paca services"
+print_info "If the plugin is enabled, it will be available after restarting the Interstorm PRO services"

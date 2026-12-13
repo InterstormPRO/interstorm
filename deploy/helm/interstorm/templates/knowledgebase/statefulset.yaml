@@ -2,16 +2,16 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "paca.fullname" . }}-kb
+  name: {{ include "interstorm.fullname" . }}-kb
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "kb") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "kb") | nindent 4 }}
 spec:
-  serviceName: {{ include "paca.fullname" . }}-kb
+  serviceName: {{ include "interstorm.fullname" . }}-kb
   replicas: 1
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "kb") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "kb") | nindent 6 }}
   template:
     metadata:
       # The initdb script is checked into a ConfigMap, so changing it does not
@@ -20,7 +20,7 @@ spec:
       annotations:
         checksum/kb-init: {{ include (print $.Template.BasePath "/knowledgebase/init-configmap.yaml") . | sha256sum }}
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "kb") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "kb") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -40,18 +40,18 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: KB_POSTGRES_PASSWORD
             # Read by the initdb script mounted below, on a first boot only.
             - name: KB_APP_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: KB_APP_PASSWORD
             - name: KB_READER_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: KB_READER_PASSWORD
           readinessProbe:
             exec:
@@ -79,7 +79,7 @@ spec:
       volumes:
         - name: init
           configMap:
-            name: {{ include "paca.fullname" . }}-kb-init
+            name: {{ include "interstorm.fullname" . }}-kb-init
             defaultMode: 0555
         {{- if not .Values.knowledgeBase.persistence.enabled }}
         - name: data

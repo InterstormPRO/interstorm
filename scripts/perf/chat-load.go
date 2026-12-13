@@ -43,7 +43,7 @@ func main() {
 	var (
 		base        = flag.String("base", "http://localhost", "base URL of the deployment (the gateway, not the api container)")
 		username    = flag.String("user", "admin", "login username")
-		password    = flag.String("pass", "", "login password (defaults to $PACA_PASSWORD)")
+		password    = flag.String("pass", "", "login password (defaults to $INTERSTORM_PASSWORD)")
 		projectID   = flag.String("project", "", "project id (default: the first project on the instance)")
 		agentID     = flag.String("agent", "", "comma-separated ids of agent_type=chat agents, round-robined across conversations (default: the project's first chat agent)")
 		convs       = flag.Int("conversations", 50, "how many conversations run in parallel")
@@ -58,10 +58,10 @@ func main() {
 	flag.Parse()
 
 	if *password == "" {
-		*password = os.Getenv("PACA_PASSWORD")
+		*password = os.Getenv("INTERSTORM_PASSWORD")
 	}
 	if *password == "" {
-		fail("-pass or $PACA_PASSWORD is required")
+		fail("-pass or $INTERSTORM_PASSWORD is required")
 	}
 
 	client, err := newClient(*base)

@@ -2,15 +2,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-agent-runner
+  name: {{ include "interstorm.fullname" . }}-agent-runner
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "agent-runner") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "agent-runner") | nindent 4 }}
 spec:
   replicas: {{ .Values.agentRunner.replicaCount }}
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "agent-runner") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "agent-runner") | nindent 6 }}
   template:
     metadata:
       {{- if not .Values.secrets.existingSecret }}
@@ -18,10 +18,10 @@ spec:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
       {{- end }}
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "agent-runner") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "agent-runner") | nindent 8 }}
     spec:
       {{- if eq .Values.agentRunner.sandbox.backend "kubernetes" }}
-      serviceAccountName: {{ include "paca.fullname" . }}-agent-runner
+      serviceAccountName: {{ include "interstorm.fullname" . }}-agent-runner
       {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -44,28 +44,28 @@ spec:
             - name: VALKEY_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: REDIS_URL
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: DATABASE_URL
             - name: INTERNAL_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: INTERNAL_API_KEY
             # Fully-qualified (not bare) service DNS: these are forwarded
             # verbatim into every sandbox Job's env (see executor.go's
-            # Options.PacaAPIURL/PacaGatewayURL), which for the kubernetes
+            # Options.InterstormAPIURL/InterstormGatewayURL), which for the kubernetes
             # sandbox backend may run in a different namespace than this
             # Deployment (agentRunner.sandbox.namespace) — a bare name only
             # resolves within the *same* namespace as the Pod using it.
-            - name: PACA_API_URL
-              value: "http://{{ include "paca.fullname" . }}-api.{{ .Release.Namespace }}.svc:8080"
-            - name: PACA_GATEWAY_URL
-              value: "http://{{ include "paca.fullname" . }}-gateway.{{ .Release.Namespace }}.svc:8080"
+            - name: INTERSTORM_API_URL
+              value: "http://{{ include "interstorm.fullname" . }}-api.{{ .Release.Namespace }}.svc:8080"
+            - name: INTERSTORM_GATEWAY_URL
+              value: "http://{{ include "interstorm.fullname" . }}-gateway.{{ .Release.Namespace }}.svc:8080"
             - name: AGENT_SERVER_IMAGE
               value: "{{ .Values.agentRunner.sandbox.image.repository }}:{{ .Values.agentRunner.sandbox.image.tag }}"
             - name: SANDBOX_BACKEND
@@ -73,7 +73,7 @@ spec:
             {{- if eq .Values.agentRunner.sandbox.backend "kubernetes" }}
             # Always set explicitly (never left to inClusterNamespace()'s
             # own-pod-namespace fallback in internal/config): this must
-            # match paca.sandboxNamespace exactly, since that's the
+            # match interstorm.sandboxNamespace exactly, since that's the
             # namespace role.yaml/rolebinding.yaml/sandbox-namespace.yaml
             # grant RBAC in and create. Leaving this conditional on
             # .Values.agentRunner.sandbox.namespace being explicitly set
@@ -83,7 +83,7 @@ spec:
             # producing exactly the "persistentvolumeclaims is forbidden"
             # error this comment is here to prevent.
             - name: SANDBOX_NAMESPACE
-              value: {{ include "paca.sandboxNamespace" . | quote }}
+              value: {{ include "interstorm.sandboxNamespace" . | quote }}
             - name: SANDBOX_POD_READY_TIMEOUT
               value: {{ .Values.agentRunner.sandbox.podReadyTimeout | quote }}
             - name: SANDBOX_DOCKER_IN_SANDBOX
@@ -115,7 +115,7 @@ spec:
             - name: ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: ENCRYPTION_KEY
             {{- if .Values.agentRunner.sshBastion.enabled }}
             # SSH access (docs/ai-agent/environment-management.md's

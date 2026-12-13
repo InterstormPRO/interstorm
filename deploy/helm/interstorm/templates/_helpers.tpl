@@ -4,11 +4,11 @@ generates, kept unmodified so this chart behaves the way anyone already
 familiar with Helm conventions expects.
 */}}
 
-{{- define "paca.name" -}}
+{{- define "interstorm.name" -}}
 {{- default .Chart.Name .Values.nameOverride | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "paca.fullname" -}}
+{{- define "interstorm.fullname" -}}
 {{- if .Values.fullnameOverride -}}
 {{- .Values.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- else -}}
@@ -21,13 +21,13 @@ familiar with Helm conventions expects.
 {{- end -}}
 {{- end -}}
 
-{{- define "paca.chart" -}}
+{{- define "interstorm.chart" -}}
 {{- printf "%s-%s" .Chart.Name .Chart.Version | replace "+" "_" | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "paca.labels" -}}
-helm.sh/chart: {{ include "paca.chart" . }}
-app.kubernetes.io/name: {{ include "paca.name" . }}
+{{- define "interstorm.labels" -}}
+helm.sh/chart: {{ include "interstorm.chart" . }}
+app.kubernetes.io/name: {{ include "interstorm.name" . }}
 app.kubernetes.io/instance: {{ .Release.Name }}
 {{- if .Chart.AppVersion }}
 app.kubernetes.io/version: {{ .Chart.AppVersion | quote }}
@@ -36,19 +36,19 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end -}}
 
 {{/* Component-scoped labels/selector take a (root-context, component-name) pair via dict, e.g. (dict "root" . "component" "api") — every Deployment/Service/etc. below calls these the same way so a component's own Pods are never accidentally selected by a sibling's Service. */}}
-{{- define "paca.selectorLabels" -}}
-app.kubernetes.io/name: {{ include "paca.name" .root }}
+{{- define "interstorm.selectorLabels" -}}
+app.kubernetes.io/name: {{ include "interstorm.name" .root }}
 app.kubernetes.io/instance: {{ .root.Release.Name }}
 app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
-{{- define "paca.componentLabels" -}}
-{{ include "paca.labels" .root }}
+{{- define "interstorm.componentLabels" -}}
+{{ include "interstorm.labels" .root }}
 app.kubernetes.io/component: {{ .component }}
 {{- end -}}
 
-{{- define "paca.componentFullname" -}}
-{{- printf "%s-%s" (include "paca.fullname" .root) .component | trunc 63 | trimSuffix "-" -}}
+{{- define "interstorm.componentFullname" -}}
+{{- printf "%s-%s" (include "interstorm.fullname" .root) .component | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
 {{/*
@@ -56,11 +56,11 @@ Secret name every component's env reads from — either the chart's own
 generated Secret, or Values.secrets.existingSecret when the caller manages
 one themselves (see values.yaml's own doc comment on that field).
 */}}
-{{- define "paca.secretName" -}}
+{{- define "interstorm.secretName" -}}
 {{- if .Values.secrets.existingSecret -}}
 {{- .Values.secrets.existingSecret -}}
 {{- else -}}
-{{- include "paca.fullname" . -}}-secret
+{{- include "interstorm.fullname" . -}}-secret
 {{- end -}}
 {{- end -}}
 
@@ -70,41 +70,41 @@ that needs one (Secret, Deployments, NOTES.txt) agrees, instead of each
 hand-rolling its own copy that could drift.
 */}}
 
-{{- define "paca.databaseUrl" -}}
+{{- define "interstorm.databaseUrl" -}}
 {{- if not .Values.postgres.enabled -}}
 {{- required "externalDatabaseUrl is required when postgres.enabled is false" .Values.externalDatabaseUrl -}}
 {{- else -}}
-{{- printf "postgres://%s:%s@%s-postgres:5432/%s?sslmode=disable" .Values.postgres.username (required "secrets.postgresPassword is required" .Values.secrets.postgresPassword) (include "paca.fullname" .) .Values.postgres.database -}}
+{{- printf "postgres://%s:%s@%s-postgres:5432/%s?sslmode=disable" .Values.postgres.username (required "secrets.postgresPassword is required" .Values.secrets.postgresPassword) (include "interstorm.fullname" .) .Values.postgres.database -}}
 {{- end -}}
 {{- end -}}
 
-{{- define "paca.redisUrl" -}}
+{{- define "interstorm.redisUrl" -}}
 {{- if not .Values.valkey.enabled -}}
 {{- required "externalRedisUrl is required when valkey.enabled is false" .Values.externalRedisUrl -}}
 {{- else -}}
-{{- printf "redis://:%s@%s-valkey:6379/0" (required "secrets.valkeyPassword is required when valkey.enabled" .Values.secrets.valkeyPassword | urlquery | replace "+" "%20") (include "paca.fullname" .) -}}
+{{- printf "redis://:%s@%s-valkey:6379/0" (required "secrets.valkeyPassword is required when valkey.enabled" .Values.secrets.valkeyPassword | urlquery | replace "+" "%20") (include "interstorm.fullname" .) -}}
 {{- end -}}
 {{- end -}}
 
 {{/*
 Knowledge-base DSNs. Bundled (knowledgeBase.enabled) or external (the two
-values), mirroring paca.databaseUrl/paca.redisUrl above — every template that
+values), mirroring interstorm.databaseUrl/interstorm.redisUrl above — every template that
 needs one (Secret, and through it the api Deployment) reads these instead of
 hand-rolling a copy. urlquery keeps a password with @, /, : or # out of the
 URL's own syntax; pgx percent-decodes it back before authenticating.
 */}}
 
-{{- define "paca.knowledgeBaseAppDsn" -}}
+{{- define "interstorm.knowledgeBaseAppDsn" -}}
 {{- if .Values.knowledgeBase.enabled -}}
-{{- printf "postgres://kb_app:%s@%s-kb:5432/%s?sslmode=disable" (required "secrets.kbAppPassword is required when knowledgeBase.enabled" .Values.secrets.kbAppPassword | urlquery | replace "+" "%20") (include "paca.fullname" .) .Values.knowledgeBase.database -}}
+{{- printf "postgres://kb_app:%s@%s-kb:5432/%s?sslmode=disable" (required "secrets.kbAppPassword is required when knowledgeBase.enabled" .Values.secrets.kbAppPassword | urlquery | replace "+" "%20") (include "interstorm.fullname" .) .Values.knowledgeBase.database -}}
 {{- else -}}
 {{- .Values.knowledgeBase.appDsn -}}
 {{- end -}}
 {{- end -}}
 
-{{- define "paca.knowledgeBaseReaderDsn" -}}
+{{- define "interstorm.knowledgeBaseReaderDsn" -}}
 {{- if .Values.knowledgeBase.enabled -}}
-{{- printf "postgres://kb_reader:%s@%s-kb:5432/%s?sslmode=disable" (required "secrets.kbReaderPassword is required when knowledgeBase.enabled" .Values.secrets.kbReaderPassword | urlquery | replace "+" "%20") (include "paca.fullname" .) .Values.knowledgeBase.database -}}
+{{- printf "postgres://kb_reader:%s@%s-kb:5432/%s?sslmode=disable" (required "secrets.kbReaderPassword is required when knowledgeBase.enabled" .Values.secrets.kbReaderPassword | urlquery | replace "+" "%20") (include "interstorm.fullname" .) .Values.knowledgeBase.database -}}
 {{- else -}}
 {{- .Values.knowledgeBase.readerDsn -}}
 {{- end -}}
@@ -123,7 +123,7 @@ subchart). Keep this in sync if that upstream helper ever changes shape —
 `helm template` catches drift immediately since the predicted Service/Secret
 name would stop matching what the subchart actually renders.
 */}}
-{{- define "paca.rustfsFullname" -}}
+{{- define "interstorm.rustfsFullname" -}}
 {{- if .Values.rustfs.fullnameOverride -}}
 {{- .Values.rustfs.fullnameOverride | trunc 63 | trimSuffix "-" -}}
 {{- else -}}
@@ -141,41 +141,41 @@ In-cluster address of the bundled rustfs dependency's own Service (named
 "<rustfs.fullname>-svc" by that chart's templates/service.yaml, unconditionally
 — i.e. regardless of mode.standalone vs mode.distributed).
 */}}
-{{- define "paca.rustfsEndpoint" -}}
-{{- printf "%s-svc:%v" (include "paca.rustfsFullname" .) (.Values.rustfs.service.endpoint.port | default 9000) -}}
+{{- define "interstorm.rustfsEndpoint" -}}
+{{- printf "%s-svc:%v" (include "interstorm.rustfsFullname" .) (.Values.rustfs.service.endpoint.port | default 9000) -}}
 {{- end -}}
 
 {{/*
 Secret holding the bundled rustfs dependency's own access/secret key —
 either that chart's own generated Secret (mirroring its "rustfs.secretName"
-helper the same way paca.rustfsFullname mirrors "rustfs.fullname" above), or
+helper the same way interstorm.rustfsFullname mirrors "rustfs.fullname" above), or
 rustfs.secret.existingSecret verbatim when the operator brought their own.
 Either way the keys are RUSTFS_ACCESS_KEY/RUSTFS_SECRET_KEY — that chart's
 own envFrom expects those exact names, so api/deployment.yaml reads the same
-two keys from here instead of paca's own Secret, keeping the bundled
+two keys from here instead of interstorm's own Secret, keeping the bundled
 instance's credentials at a single source of truth
 (rustfs.secret.rustfs.access_key/secret_key) instead of asking the operator
 to enter the same value twice.
 */}}
-{{- define "paca.rustfsSecretName" -}}
+{{- define "interstorm.rustfsSecretName" -}}
 {{- if .Values.rustfs.secret.existingSecret -}}
 {{- .Values.rustfs.secret.existingSecret -}}
 {{- else -}}
-{{- printf "%s-secret" (include "paca.rustfsFullname" .) -}}
+{{- printf "%s-secret" (include "interstorm.rustfsFullname" .) -}}
 {{- end -}}
 {{- end -}}
 
-{{- define "paca.storageEndpoint" -}}
+{{- define "interstorm.storageEndpoint" -}}
 {{- if .Values.storage.endpoint -}}
 {{- .Values.storage.endpoint -}}
 {{- else if .Values.rustfs.enabled -}}
-{{- include "paca.rustfsEndpoint" . -}}
+{{- include "interstorm.rustfsEndpoint" . -}}
 {{- else -}}
 {{- required "storage.endpoint is required when rustfs.enabled is false (e.g. s3.amazonaws.com, or a region-specific S3 endpoint)" .Values.storage.endpoint -}}
 {{- end -}}
 {{- end -}}
 
-{{- define "paca.storagePublicUrl" -}}
+{{- define "interstorm.storagePublicUrl" -}}
 {{- if .Values.storage.publicUrl -}}
 {{- .Values.storage.publicUrl -}}
 {{- else if .Values.publicUrl -}}
@@ -203,7 +203,7 @@ start/stop/port-forward management), which Kubernetes RBAC cannot scope to
 own namespace would let agent-runner's ServiceAccount patch or delete this
 chart's own api/gateway/web Deployments/Services, not just sandbox ones.
 */}}
-{{- define "paca.sandboxNamespace" -}}
+{{- define "interstorm.sandboxNamespace" -}}
 {{- default (printf "%s-sandbox" .Release.Name) .Values.agentRunner.sandbox.namespace -}}
 {{- end -}}
 
@@ -222,7 +222,7 @@ proxy (Istio VirtualService, Gateway API route, tunnel); it is redundant
 (already plain HTTP) when ingress.enabled is true. Only a real boolean false
 counts, so a null/unset value keeps automatic HTTPS.
 */}}
-{{- define "paca.gatewaySiteAddress" -}}
+{{- define "interstorm.gatewaySiteAddress" -}}
 {{- if or .Values.ingress.enabled (and (kindIs "bool" .Values.gateway.autoHttps) (not .Values.gateway.autoHttps)) -}}
 :80
 {{- else if .Values.publicUrl -}}
@@ -232,18 +232,18 @@ counts, so a null/unset value keeps automatic HTTPS.
 {{- end -}}
 {{- end -}}
 
-{{/* Meeting coordination uses the same Valkey instance as LiveKit and Paca. */}}
-{{- define "paca.meetingsRedisAddress" -}}
+{{/* Meeting coordination uses the same Valkey instance as LiveKit and Interstorm PRO. */}}
+{{- define "interstorm.meetingsRedisAddress" -}}
 {{- if .Values.meetings.redisAddress -}}
 {{- .Values.meetings.redisAddress -}}
 {{- else if .Values.valkey.enabled -}}
-{{- printf "%s-valkey:6379" (include "paca.fullname" .) -}}
+{{- printf "%s-valkey:6379" (include "interstorm.fullname" .) -}}
 {{- else -}}
 {{- required "meetings.redisAddress is required when valkey.enabled is false" .Values.meetings.redisAddress -}}
 {{- end -}}
 {{- end -}}
 
-{{- define "paca.meetingsRedisPassword" -}}
+{{- define "interstorm.meetingsRedisPassword" -}}
 {{- if .Values.secrets.meetingRedisPassword -}}
 {{- .Values.secrets.meetingRedisPassword -}}
 {{- else if .Values.valkey.enabled -}}
@@ -256,7 +256,7 @@ counts, so a null/unset value keeps automatic HTTPS.
 {{/* LiveKit's non-secret config is shared by Compose-style ConfigMap mounts and
 TURN-enabled Secret mounts. TURN credentials are included only when the caller
 explicitly renders a Secret, never in the ConfigMap. */}}
-{{- define "paca.livekitConfig" -}}
+{{- define "interstorm.livekitConfig" -}}
 port: 7880
 bind_addresses:
   - 0.0.0.0
@@ -276,12 +276,12 @@ rtc:
 webhook:
   api_key: {{ if .webhookAPIKey }}{{ .webhookAPIKey | quote }}{{ else }}__LIVEKIT_API_KEY__{{ end }}
   urls:
-    - http://{{ include "paca.fullname" .root }}-api:8080/api/v1/webhooks/livekit
+    - http://{{ include "interstorm.fullname" .root }}-api:8080/api/v1/webhooks/livekit
 logging:
   level: info
 {{- end -}}
 
-{{- define "paca.meetingsPublicUrl" -}}
+{{- define "interstorm.meetingsPublicUrl" -}}
 {{- if .Values.meetings.publicUrl -}}
 {{- .Values.meetings.publicUrl -}}
 {{- else if .Values.publicUrl -}}
@@ -299,10 +299,10 @@ The plugins volume shared between api (writer) and gateway (reader) — see
 values.yaml's api.plugins.persistence doc comment. One definition so the
 api and gateway Deployments can never reference the volume differently.
 */}}
-{{- define "paca.pluginsVolume" -}}
+{{- define "interstorm.pluginsVolume" -}}
 {{- if .Values.api.plugins.persistence.enabled -}}
 persistentVolumeClaim:
-  claimName: {{ include "paca.fullname" . }}-plugins
+  claimName: {{ include "interstorm.fullname" . }}-plugins
 {{- else -}}
 emptyDir: {}
 {{- end -}}

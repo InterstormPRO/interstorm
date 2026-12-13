@@ -2,19 +2,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-livekit
+  name: {{ include "interstorm.fullname" . }}-livekit
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "livekit") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "livekit") | nindent 4 }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "livekit") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "livekit") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "livekit") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "livekit") | nindent 8 }}
       annotations:
         checksum/config: {{ include (print $.Template.BasePath "/meetings/configmap.yaml") . | sha256sum }}
         {{- if .Values.meetings.livekit.turn.enabled }}
@@ -55,21 +55,21 @@ spec:
             - name: LIVEKIT_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: LIVEKIT_API_KEY
             - name: LIVEKIT_KEYS
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: LIVEKIT_KEYS
             - name: NODE_IP
               value: {{ required "meetings.externalIp is required when meetings are enabled" .Values.meetings.externalIp | quote }}
             - name: REDIS_HOST
-              value: {{ include "paca.meetingsRedisAddress" . | quote }}
+              value: {{ include "interstorm.meetingsRedisAddress" . | quote }}
             - name: REDIS_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: LIVEKIT_REDIS_PASSWORD
           readinessProbe:
             httpGet:
@@ -94,12 +94,12 @@ spec:
         - name: config
           {{- if .Values.meetings.livekit.turn.enabled }}
           secret:
-            secretName: {{ include "paca.secretName" . }}
+            secretName: {{ include "interstorm.secretName" . }}
             items:
               - key: LIVEKIT_CONFIG
                 path: livekit.yaml
           {{- else }}
           configMap:
-            name: {{ include "paca.fullname" . }}-livekit
+            name: {{ include "interstorm.fullname" . }}-livekit
           {{- end }}
 {{- end }}

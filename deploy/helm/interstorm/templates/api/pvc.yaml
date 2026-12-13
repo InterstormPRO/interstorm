@@ -2,10 +2,10 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: {{ include "paca.fullname" . }}-plugins
+  name: {{ include "interstorm.fullname" . }}-plugins
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.labels" . | nindent 4 }}
+    {{- include "interstorm.labels" . | nindent 4 }}
 spec:
   accessModes: [{{ .Values.api.plugins.persistence.accessMode | quote }}]
   {{- $storageClassName := .Values.api.plugins.persistence.storageClassName }}

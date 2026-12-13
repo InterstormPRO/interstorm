@@ -1,6 +1,6 @@
-# Deploying Paca on Kubernetes
+# Deploying Interstorm PRO on Kubernetes
 
-This chart (`deploy/helm/paca`) deploys the same stack as
+This chart (`deploy/helm/interstorm`) deploys the same stack as
 [`deploy/docker-compose.prod.yml`](../docker-compose.prod.yml) — postgres,
 valkey, rustfs, api, web, realtime, a Caddy gateway, and agent-runner — as
 Kubernetes resources. See that file first if you want the non-Kubernetes
@@ -89,11 +89,11 @@ No repository clone required — the chart is published as an OCI artifact to
 GHCR alongside every other release image:
 
 ```bash
-kubectl create namespace paca
-helm install paca oci://ghcr.io/paca-ai/charts/paca --version <release-version> -n paca -f my-values.yaml
+kubectl create namespace interstorm
+helm install interstorm oci://ghcr.io/interstormpro/charts/interstorm --version <release-version> -n interstorm -f my-values.yaml
 ```
 
-`<release-version>` is a [release](https://github.com/Paca-AI/paca/releases)
+`<release-version>` is a [release](https://github.com/InterstormPRO/interstorm/releases)
 tag without its leading `v` (e.g. `0.13.1` for `v0.13.1`); omit `--version` to
 install the newest chart published. To install from a repository checkout
 instead — e.g. to try an unreleased chart change — this chart depends on the
@@ -102,9 +102,9 @@ chart (see `Chart.yaml`), so fetch that into `charts/` first, then point at
 the chart directory itself:
 
 ```bash
-helm dependency update deploy/helm/paca
-kubectl create namespace paca
-helm install paca deploy/helm/paca -n paca -f my-values.yaml
+helm dependency update deploy/helm/interstorm
+kubectl create namespace interstorm
+helm install interstorm deploy/helm/interstorm -n interstorm -f my-values.yaml
 ```
 
 (The published OCI chart above already bundles this dependency — that first
@@ -115,7 +115,7 @@ otherwise refuses to render without (there are no guessable defaults —
 generate real ones):
 
 ```yaml
-publicUrl: "https://paca.example.com"
+publicUrl: "https://interstorm.example.com"
 
 secrets:
   jwtSecret: "<openssl rand -hex 32>"
@@ -155,7 +155,7 @@ Meetings are disabled by default. Enable them explicitly in `my-values.yaml`:
 meetings:
   enabled: true
   externalIp: 203.0.113.10       # required: a node address reachable by browsers
-  publicUrl: wss://paca.example.com/livekit
+  publicUrl: wss://interstorm.example.com/livekit
   audioRetention: 720h
   maxDurationMinutes: 480
 
@@ -214,7 +214,7 @@ pulled in as a real dependency (`Chart.yaml`) — `values.yaml`'s `rustfs:`
 block is that chart's own schema passed straight through, so anything not
 already surfaced there (e.g. `rustfs.mtls`, `rustfs.pools` for horizontal
 scaling) is still configurable via the same key path. See
-`helm show values deploy/helm/paca/charts/rustfs-*.tgz` for its full set
+`helm show values deploy/helm/interstorm/charts/rustfs-*.tgz` for its full set
 once `helm dependency update` has fetched it.
 
 `web.enabled: false` drops the bundled frontend entirely if you're serving
@@ -234,7 +234,7 @@ the object-storage bucket (under `plugins/`) instead: no volume, no
 the gateway forwards plugin files to the api, which streams them out of the
 bucket. Changing the value does not move already-installed plugins — run
 `migrate-plugins` inside the api Pod first (see
-[Plugin Storage Location](https://github.com/Paca-AI/paca/blob/master/docs/plugins/backend-plugin-system.md#plugin-storage-location)).
+[Plugin Storage Location](https://github.com/InterstormPRO/interstorm/blob/master/docs/plugins/backend-plugin-system.md#plugin-storage-location)).
 
 With `local` (the default):
 
@@ -304,7 +304,7 @@ agentRunner:
     portRangeEnd: 30299     # --service-node-port-range (30000-32767 by default)
 
 environments:
-  sshBastionHost: "node.paca.example.com"   # any node's address a client can reach
+  sshBastionHost: "node.interstorm.example.com"   # any node's address a client can reach
 ```
 
 `environments.sshBastionHost` is passed to `services/api` as
@@ -375,7 +375,7 @@ agentRunner:
     portRangeEnd: 30399     # --service-node-port-range constraint
 
 environments:
-  portForwardHost: "node.paca.example.com"   # same idea as sshBastionHost
+  portForwardHost: "node.interstorm.example.com"   # same idea as sshBastionHost
 ```
 
 Unlike `sshBastionHost`, `environments.portForwardHost` isn't purely
@@ -399,9 +399,9 @@ downtime rather than actually restarting anything.
 ## Verifying before you install
 
 ```bash
-helm dependency update deploy/helm/paca   # once per checkout, or after Chart.yaml changes
-helm lint deploy/helm/paca
-helm template paca deploy/helm/paca -f my-values.yaml | less
+helm dependency update deploy/helm/interstorm   # once per checkout, or after Chart.yaml changes
+helm lint deploy/helm/interstorm
+helm template interstorm deploy/helm/interstorm -f my-values.yaml | less
 ```
 
 All three run entirely offline once `charts/` is populated — no cluster
@@ -416,7 +416,7 @@ all ("found in Chart.yaml, but missing in charts/ directory: rustfs" — or
 - **`helm install`/`template` fails with "found in Chart.yaml, but missing
   in charts/ directory: rustfs"** (or `nfs-server-provisioner`, whichever
   dependency's tarball is missing): run `helm dependency update
-  deploy/helm/paca` first — see "Verifying before you install" above. Only
+  deploy/helm/interstorm` first — see "Verifying before you install" above. Only
   affects installing from a repository checkout; the published OCI chart
   already bundles both dependencies.
 - **A sandbox Job never starts a Pod / stays Pending**: check
@@ -446,7 +446,7 @@ all ("found in Chart.yaml, but missing in charts/ directory: rustfs" — or
 - **`ssh` hangs waiting to connect, or connection refused**: confirm
   `agentRunner.sshBastion.enabled` is actually `true` and that the
   environment is `running` — then check
-  `kubectl get svc paca-env-<environment-id> -n <sandbox namespace>`
+  `kubectl get svc interstorm-env-<environment-id> -n <sandbox namespace>`
   exists with the expected `nodePort`, and that whatever address
   `environments.sshBastionHost` points at is actually one of your
   cluster's real node addresses (a `NodePort` is reachable at

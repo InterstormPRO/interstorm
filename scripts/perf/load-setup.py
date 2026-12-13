@@ -60,7 +60,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--user", default="admin")
     parser.add_argument(
         "--password",
-        default=os.environ.get("PACA_PASSWORD") or "e2e-admin-password",
+        default=os.environ.get("INTERSTORM_PASSWORD") or "e2e-admin-password",
     )
     parser.add_argument("--project", default=DEFAULT_PROJECT, help="project name to (re)create")
     parser.add_argument("--agents", type=int, default=5, help="how many chat agents")
@@ -76,7 +76,7 @@ def parse_args() -> argparse.Namespace:
         help="OpenAI-compatible endpoint the agents talk to",
     )
     parser.add_argument("--model", default="mock", help="llm_model")
-    parser.add_argument("--out", default="/tmp/paca-load.json")
+    parser.add_argument("--out", default="/tmp/interstorm-load.json")
     return parser.parse_args()
 
 

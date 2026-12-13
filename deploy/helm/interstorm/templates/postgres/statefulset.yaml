@@ -2,20 +2,20 @@
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
-  name: {{ include "paca.fullname" . }}-postgres
+  name: {{ include "interstorm.fullname" . }}-postgres
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "postgres") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "postgres") | nindent 4 }}
 spec:
-  serviceName: {{ include "paca.fullname" . }}-postgres
+  serviceName: {{ include "interstorm.fullname" . }}-postgres
   replicas: 1
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "postgres") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "postgres") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "postgres") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "postgres") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -35,7 +35,7 @@ spec:
             - name: POSTGRES_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: POSTGRES_PASSWORD
           readinessProbe:
             exec:

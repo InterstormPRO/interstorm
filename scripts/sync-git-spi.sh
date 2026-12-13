@@ -1,5 +1,5 @@
 #!/bin/sh
-# Copies the Git Provider SPI wire types from the plugin SDK into Paca core.
+# Copies the Git Provider SPI wire types from the plugin SDK into Interstorm PRO core.
 #
 # Core does not import plugin-sdk-go (see docs/architecture/service-boundaries.md:
 # shared code stays inside the owning runtime until duplication is proven), so it

@@ -4,15 +4,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-realtime
+  name: {{ include "interstorm.fullname" . }}-realtime
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "realtime") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "realtime") | nindent 4 }}
 spec:
   replicas: {{ .Values.realtime.replicaCount }}
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "realtime") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "realtime") | nindent 6 }}
   template:
     metadata:
       {{- if not .Values.secrets.existingSecret }}
@@ -20,7 +20,7 @@ spec:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
       {{- end }}
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "realtime") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "realtime") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -39,11 +39,11 @@ spec:
             - name: NODE_ENV
               value: "production"
             - name: API_URL
-              value: "http://{{ include "paca.fullname" . }}-api:8080"
+              value: "http://{{ include "interstorm.fullname" . }}-api:8080"
             - name: REDIS_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: REDIS_URL
             - name: CORS_ORIGINS
               value: {{ default (default "http://localhost" .Values.publicUrl) .Values.realtime.corsOrigins | quote }}

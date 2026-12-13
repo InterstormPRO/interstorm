@@ -8,20 +8,20 @@
 #   docker compose -f deploy/docker-compose.e2e.yml up -d --build --wait
 #   docker compose -f deploy/docker-compose.e2e.yml down -v
 
-name: paca-e2e
+name: interstorm-e2e
 
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: paca
-      POSTGRES_USER: paca
+      POSTGRES_DB: interstorm
+      POSTGRES_USER: interstorm
       POSTGRES_PASSWORD: e2e-postgres-password
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U paca -d paca"]
+      test: ["CMD-SHELL", "pg_isready -U interstorm -d interstorm"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -33,7 +33,7 @@ services:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
     environment:
-      POSTGRES_DB: paca_kb
+      POSTGRES_DB: interstorm_kb
       POSTGRES_PASSWORD: e2e-kb-postgres-password
       KB_APP_PASSWORD: e2e-kb-app-password
       KB_READER_PASSWORD: e2e-kb-reader-password
@@ -41,7 +41,7 @@ services:
       - kb_data:/var/lib/postgresql/data
       - ./kb/init-kb-db.sh:/docker-entrypoint-initdb.d/10-kb-roles.sh:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kb_app -d paca_kb"]
+      test: ["CMD-SHELL", "pg_isready -U kb_app -d interstorm_kb"]
       interval: 5s
       timeout: 5s
       retries: 20
@@ -195,17 +195,17 @@ services:
       retries: 20
 
   api:
-    image: paca-api:e2e
+    image: interstorm-api:e2e
     build:
       context: ../services/api
     restart: unless-stopped
     environment:
       ENV: test
       PORT: "8080"
-      DATABASE_URL: postgres://paca:e2e-postgres-password@postgres:5432/paca?sslmode=disable
+      DATABASE_URL: postgres://interstorm:e2e-postgres-password@postgres:5432/interstorm?sslmode=disable
       # Knowledge base (RAG). kb_reader is SELECT-only.
-      KB_APP_DSN: postgres://kb_app:e2e-kb-app-password@kb:5432/paca_kb?sslmode=disable
-      KB_READER_DSN: postgres://kb_reader:e2e-kb-reader-password@kb:5432/paca_kb?sslmode=disable
+      KB_APP_DSN: postgres://kb_app:e2e-kb-app-password@kb:5432/interstorm_kb?sslmode=disable
+      KB_READER_DSN: postgres://kb_reader:e2e-kb-reader-password@kb:5432/interstorm_kb?sslmode=disable
       REDIS_URL: redis://valkey:6379/0
       MEETINGS_ENABLED: "true"
       LIVEKIT_URL: http://livekit:7880
@@ -240,7 +240,7 @@ services:
       STORAGE_ENDPOINT: rustfs:9000
       STORAGE_PUBLIC_URL: http://localhost/storage
       STORAGE_REGION: us-east-1
-      STORAGE_BUCKET: paca
+      STORAGE_BUCKET: interstorm
       STORAGE_ACCESS_KEY_ID: e2e-rustfs-access-key
       STORAGE_SECRET_ACCESS_KEY: e2e-rustfs-secret-key
       STORAGE_USE_SSL: "false"
@@ -308,7 +308,7 @@ services:
       retries: 20
 
   web:
-    image: paca-web:e2e
+    image: interstorm-web:e2e
     build:
       context: ../apps/web
     restart: unless-stopped
@@ -322,7 +322,7 @@ services:
       retries: 20
 
   realtime:
-    image: paca-realtime:e2e
+    image: interstorm-realtime:e2e
     build:
       context: ../services/realtime
     restart: unless-stopped
@@ -429,42 +429,42 @@ services:
       retries: 20
 
   agent-runner:
-    image: paca-agent-runner:e2e
+    image: interstorm-agent-runner:e2e
     build:
       context: ../services/agent-runner
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
       VALKEY_URL: redis://valkey:6379/0
-      DATABASE_URL: postgres://paca:e2e-postgres-password@postgres:5432/paca
+      DATABASE_URL: postgres://interstorm:e2e-postgres-password@postgres:5432/interstorm
       INTERNAL_API_KEY: e2e-internal-api-key
-      PACA_API_URL: http://api:8080
+      INTERSTORM_API_URL: http://api:8080
       # Gateway base URL — the MCP server uses this to resolve plugin MCP bundle
       # URLs (e.g. /plugins-mcp/<id>/mcp.js).  The gateway (Caddy) serves these
       # files, not the API service.
-      PACA_GATEWAY_URL: http://gateway:8080
+      INTERSTORM_GATEWAY_URL: http://gateway:8080
       # Must match ENCRYPTION_KEY in the api service.
       ENCRYPTION_KEY: "3b4a93a4f2ffa732a5f7cf44b9a37050e49f5f9c3f105c3995432b9dd49e28ac"
       DOCKER_SOCKET: /var/run/docker.sock
       # For this local e2e stack, build a locally-tagged image before
-      # starting this service (CD publishes ghcr.io/paca-ai/paca-agent-server-goose
+      # starting this service (CD publishes ghcr.io/interstormpro/interstorm-agent-server-goose
       # from this same Dockerfile for real releases):
       #   docker build -f ../services/agent-server/Dockerfile \
-      #     -t paca-agent-server-goose:e2e ../services/agent-server
-      AGENT_SERVER_IMAGE: "paca-agent-server-goose:e2e"
+      #     -t interstorm-agent-server-goose:e2e ../services/agent-server
+      AGENT_SERVER_IMAGE: "interstorm-agent-server-goose:e2e"
       PORT_POOL_START: "10000"
       PORT_POOL_SIZE: "100"
       WORKER_CONCURRENCY: "5"
       CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES: "3"
       AGENT_RUNNER_ALLOWED_AGENT_IDS: "*"
       LOG_LEVEL: info
-      # A chat-type turn spawns the Paca MCP server as a local subprocess. The
-      # image installs @paca-ai/paca-mcp from npm, which lags behind this tree
+      # A chat-type turn spawns the Interstorm PRO MCP server as a local subprocess. The
+      # image installs @interstormpro/interstorm-mcp from npm, which lags behind this tree
       # (no sql_*/memory/rag tools yet), so e2e runs the checkout mounted
       # below instead — the same build tests/docs/mcp-edit-doc.spec.ts loads.
       # Build it before starting the stack, as e2e-tests.yml already does:
       #   cd apps/mcp && bun install --frozen-lockfile && bun run build
-      PACA_MCP_DEV_SOURCE_DIR: /srv/apps-mcp
+      INTERSTORM_MCP_DEV_SOURCE_DIR: /srv/apps-mcp
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ../apps/mcp:/srv/apps-mcp:ro

@@ -1,15 +1,15 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-api
+  name: {{ include "interstorm.fullname" . }}-api
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "api") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "api") | nindent 4 }}
 spec:
   replicas: {{ .Values.api.replicaCount }}
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "api") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "api") | nindent 6 }}
   template:
     metadata:
       {{- if not .Values.secrets.existingSecret }}
@@ -19,7 +19,7 @@ spec:
         {{- end }}
       {{- end }}
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "api") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "api") | nindent 8 }}
     spec:
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
@@ -44,56 +44,56 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: DATABASE_URL
             - name: REDIS_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: REDIS_URL
             {{- if or .Values.knowledgeBase.enabled .Values.knowledgeBase.appDsn }}
             - name: KB_APP_DSN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: KB_APP_DSN
             - name: KB_READER_DSN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: KB_READER_DSN
             {{- end }}
             - name: MEETINGS_ENABLED
               value: {{ .Values.meetings.enabled | quote }}
             {{- if .Values.meetings.enabled }}
             - name: LIVEKIT_URL
-              value: "http://{{ include "paca.fullname" . }}-livekit:7880"
+              value: "http://{{ include "interstorm.fullname" . }}-livekit:7880"
             - name: LIVEKIT_PUBLIC_URL
-              value: {{ include "paca.meetingsPublicUrl" . | quote }}
+              value: {{ include "interstorm.meetingsPublicUrl" . | quote }}
             - name: LIVEKIT_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: LIVEKIT_API_KEY
             - name: LIVEKIT_API_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: LIVEKIT_API_SECRET
             - name: MEETING_STT_BASE_URL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: MEETING_STT_BASE_URL
             - name: MEETING_STT_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: MEETING_STT_API_KEY
             - name: MEETING_STT_MODEL
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: MEETING_STT_MODEL
             - name: MEETING_STT_LANGUAGE
               value: {{ .Values.meetings.stt.language | quote }}
@@ -109,7 +109,7 @@ spec:
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: JWT_SECRET
             - name: JWT_ACCESS_TTL
               value: {{ .Values.api.jwt.accessTtl | quote }}
@@ -128,14 +128,14 @@ spec:
             - name: ADMIN_PASSWORD
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: ADMIN_PASSWORD
             - name: STORAGE_PROVIDER
               value: {{ .Values.storage.provider | quote }}
             - name: STORAGE_ENDPOINT
-              value: {{ include "paca.storageEndpoint" . | quote }}
+              value: {{ include "interstorm.storageEndpoint" . | quote }}
             - name: STORAGE_PUBLIC_URL
-              value: {{ include "paca.storagePublicUrl" . | quote }}
+              value: {{ include "interstorm.storagePublicUrl" . | quote }}
             - name: STORAGE_REGION
               value: {{ .Values.storage.region | quote }}
             - name: STORAGE_BUCKET
@@ -144,23 +144,23 @@ spec:
             - name: STORAGE_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.rustfsSecretName" . }}
+                  name: {{ include "interstorm.rustfsSecretName" . }}
                   key: RUSTFS_ACCESS_KEY
             - name: STORAGE_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.rustfsSecretName" . }}
+                  name: {{ include "interstorm.rustfsSecretName" . }}
                   key: RUSTFS_SECRET_KEY
             {{- else }}
             - name: STORAGE_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: STORAGE_ACCESS_KEY_ID
             - name: STORAGE_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: STORAGE_SECRET_ACCESS_KEY
             {{- end }}
             - name: STORAGE_USE_SSL
@@ -168,7 +168,7 @@ spec:
             - name: ENCRYPTION_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: ENCRYPTION_KEY
             - name: PUBLIC_URL
               value: {{ .Values.publicUrl | quote }}
@@ -192,23 +192,23 @@ spec:
               value: {{ .Values.api.mail.privateHosts | quote }}
             {{- if .Values.agentRunner.enabled }}
             - name: AI_AGENT_URL
-              value: "http://{{ include "paca.fullname" . }}-agent-runner:8080"
+              value: "http://{{ include "interstorm.fullname" . }}-agent-runner:8080"
             - name: AI_AGENT_INTERNAL_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: INTERNAL_API_KEY
             {{- end }}
             # The cheap first reading tier of document automation. Empty when
             # the worker is not deployed, which makes the API start at the paid
             # OCR engine exactly as it did before the worker existed.
             - name: DOC_WORKER_URL
-              value: {{ ternary (printf "http://%s-doc-worker:8080" (include "paca.fullname" .)) "" .Values.docWorker.enabled | quote }}
+              value: {{ ternary (printf "http://%s-doc-worker:8080" (include "interstorm.fullname" .)) "" .Values.docWorker.enabled | quote }}
             {{- if .Values.docWorker.enabled }}
             - name: DOC_WORKER_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.fullname" . }}-doc-worker
+                  name: {{ include "interstorm.fullname" . }}-doc-worker
                   key: token
             {{- end }}
             # Purely descriptive (see values.yaml's environments.sshBastionHost/
@@ -253,5 +253,5 @@ spec:
       {{- if ne (.Values.api.plugins.store | default "local") "s3" }}
       volumes:
         - name: plugins
-          {{- include "paca.pluginsVolume" . | nindent 10 }}
+          {{- include "interstorm.pluginsVolume" . | nindent 10 }}
       {{- end }}

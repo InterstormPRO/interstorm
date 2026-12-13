@@ -25,7 +25,7 @@
 # after start-up to cover the case Docker's entrypoint never handles — a data
 # directory that already existed, which is when the roles are missing. The
 # Helm chart carries a copy of this script as a ConfigMap
-# (deploy/helm/paca/templates/knowledgebase/init-configmap.yaml) because Helm
+# (deploy/helm/interstorm/templates/knowledgebase/init-configmap.yaml) because Helm
 # cannot read files outside the chart; keep the two identical.
 set -eu
 

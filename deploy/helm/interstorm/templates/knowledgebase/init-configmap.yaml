@@ -9,10 +9,10 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: {{ include "paca.fullname" . }}-kb-init
+  name: {{ include "interstorm.fullname" . }}-kb-init
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "kb") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "kb") | nindent 4 }}
 data:
   10-kb-roles.sh: |
     #!/bin/sh

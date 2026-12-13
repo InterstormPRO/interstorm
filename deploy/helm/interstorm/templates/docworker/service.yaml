@@ -2,10 +2,10 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "paca.fullname" . }}-doc-worker
+  name: {{ include "interstorm.fullname" . }}-doc-worker
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
 spec:
   type: ClusterIP
   # ClusterIP only: the worker holds no user-facing API and must not be
@@ -16,5 +16,5 @@ spec:
       protocol: TCP
       name: http
   selector:
-    {{- include "paca.selectorLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
+    {{- include "interstorm.selectorLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
 {{- end }}

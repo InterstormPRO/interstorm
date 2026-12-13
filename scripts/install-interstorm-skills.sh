@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Paca Skills Installer
+# Interstorm PRO Skills Installer
 #
-# Installs Paca's bundled skills — plus skills contributed by plugins
-# enabled on your Paca instance — into every supported AI coding tool found
+# Installs Interstorm PRO's bundled skills — plus skills contributed by plugins
+# enabled on your Interstorm PRO instance — into every supported AI coding tool found
 # on this machine, in each tool's own native Agent Skills folder format
 # (agentskills.io: a directory per skill containing SKILL.md, frontmatter
 # intact) wherever that's verified to work — non-lossy:
@@ -26,7 +26,7 @@
 # Gemini CLI / Google Antigravity get THREE writes, not one — see below for
 # why this isn't as redundant as it looks:
 #
-#   - ~/.gemini/config/plugins/paca/skills/<name>/SKILL.md
+#   - ~/.gemini/config/plugins/interstorm/skills/<name>/SKILL.md
 #       Verified on a real Google Antigravity IDE install (documented as
 #       Gemini CLI's successor) to be the format that ACTUALLY makes a skill
 #       show up in its skills list and slash-command search. Antigravity's
@@ -37,7 +37,7 @@
 #       same shape as e.g. Google's own bundled ~/.gemini/config/plugins/science/
 #       plugin. This script writes (once) a minimal plugin.json — the only
 #       file that matters for discovery, confirmed above — for a synthetic
-#       "paca" plugin, then each skill verbatim under its skills/ folder.
+#       "interstorm" plugin, then each skill verbatim under its skills/ folder.
 #       It also writes installed_version.json alongside plugin.json:
 #       unverified against any doc or the science plugin (which ships
 #       without one) — presumably app-written bookkeeping — but harmless to
@@ -67,31 +67,31 @@
 # directory; the TOML command because that format has no frontmatter concept
 # at all.
 #
-# All skill content — both Paca's bundled defaults and anything contributed
-# by an installed plugin — is fetched from a running Paca instance's API
+# All skill content — both Interstorm PRO's bundled defaults and anything contributed
+# by an installed plugin — is fetched from a running Interstorm PRO instance's API
 # (GET /api/v1/skills, GET /api/v1/plugins), never from GitHub or any local
 # copy, so installed content always matches the exact version that instance
-# is running. This means PACA_API_URL is *required*; the script prompts for
+# is running. This means INTERSTORM_API_URL is *required*; the script prompts for
 # it interactively if not already set via env var (see below), and errors
 # clearly if it's never provided.
 #
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/Paca-AI/paca/master/scripts/install-paca-skills.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/install-interstorm-skills.sh | bash
 #   OR (from a local clone):
-#   bash scripts/install-paca-skills.sh
+#   bash scripts/install-interstorm-skills.sh
 #
 # Export these first (both picked up automatically — no flags needed):
-#   PACA_API_URL=http://localhost:8080 PACA_API_KEY=<key> bash scripts/install-paca-skills.sh
-# PACA_API_KEY is optional — both endpoints this script calls are publicly
+#   INTERSTORM_API_URL=http://localhost:8080 INTERSTORM_API_KEY=<key> bash scripts/install-interstorm-skills.sh
+# INTERSTORM_API_KEY is optional — both endpoints this script calls are publicly
 # readable — but send it if you have one, in case your deployment locks
-# things down further. If you don't export PACA_API_URL and are running
+# things down further. If you don't export INTERSTORM_API_URL and are running
 # this interactively (i.e. there's a real terminal attached), the script
 # prompts for both.
 #
 # By default, skills are installed to every platform listed above. To
-# install to only some of them, either set PACA_SKILL_PLATFORMS to a
+# install to only some of them, either set INTERSTORM_SKILL_PLATFORMS to a
 # comma/space-separated list of "claude", "gemini", "cursor", "agents",
-# "opencode", "goose" (e.g. PACA_SKILL_PLATFORMS=claude,gemini), or pass --platforms=... as an
+# "opencode", "goose" (e.g. INTERSTORM_SKILL_PLATFORMS=claude,gemini), or pass --platforms=... as an
 # argument (works through a pipe too: curl ... | bash -s -- --platforms=claude).
 # If neither is set and there's a real terminal attached, the script prompts
 # for a selection — press Enter there to install to all of them, matching
@@ -99,7 +99,7 @@
 
 set -euo pipefail
 
-REPO="Paca-AI/paca"
+REPO="InterstormPRO/interstorm"
 BRANCH="master"
 CLAUDE_DIR="${HOME}/.claude/skills"
 GEMINI_DIR="${HOME}/.gemini/skills"
@@ -107,14 +107,14 @@ GEMINI_DIR="${HOME}/.gemini/skills"
 GEMINI_LEGACY_DIR="${HOME}/.gemini/commands"
 # Google Antigravity's actual plugin-based skill mechanism — see the header
 # comment above for how this was found and verified.
-GEMINI_PLUGIN_DIR="${HOME}/.gemini/config/plugins/paca"
+GEMINI_PLUGIN_DIR="${HOME}/.gemini/config/plugins/interstorm"
 GEMINI_PLUGIN_SKILLS_DIR="${GEMINI_PLUGIN_DIR}/skills"
 GEMINI_PLUGIN_VERSION="1.0.0"
 OPENCODE_DIR="${HOME}/.config/opencode/skills"
 GOOSE_DIR="${HOME}/.agents/skills"
 
-PACA_API_URL="${PACA_API_URL:-}"
-PACA_API_KEY="${PACA_API_KEY:-}"
+INTERSTORM_API_URL="${INTERSTORM_API_URL:-}"
+INTERSTORM_API_KEY="${INTERSTORM_API_KEY:-}"
 
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -122,20 +122,20 @@ RED='\033[0;31m'
 CYAN='\033[0;36m'
 NC='\033[0m'
 
-info()    { echo -e "${CYAN}[paca]${NC} $*"; }
-success() { echo -e "${GREEN}[paca]${NC} $*"; }
-warn()    { echo -e "${YELLOW}[paca]${NC} $*" >&2; }
-error()   { echo -e "${RED}[paca] ERROR:${NC} $*" >&2; }
+info()    { echo -e "${CYAN}[interstorm]${NC} $*"; }
+success() { echo -e "${GREEN}[interstorm]${NC} $*"; }
+warn()    { echo -e "${YELLOW}[interstorm]${NC} $*" >&2; }
+error()   { echo -e "${RED}[interstorm] ERROR:${NC} $*" >&2; }
 
 echo ""
-echo "  🦙 Paca Skills Installer"
+echo "  🦙 Interstorm PRO Skills Installer"
 echo "  ────────────────────────────────────"
 echo ""
 
 # fetch_optional URL DEST [API_KEY] — best-effort download; returns nonzero
 # on failure instead of aborting, so callers decide what's fatal.
 #
-# The key is sent as X-API-Key, not "Authorization: Bearer" — a Paca API key
+# The key is sent as X-API-Key, not "Authorization: Bearer" — an Interstorm PRO API key
 # is never a valid JWT, and the API's optional-auth middleware only degrades
 # gracefully (silently ignoring a bad/unrecognized credential) for API-key-
 # shaped auth. An invalid Bearer token fails JWT verification and 401s
@@ -163,9 +163,9 @@ fetch_optional() {
 # fetch_with_status URL DEST [API_KEY] — like fetch_optional, but also
 # records the actual HTTP status code into LAST_FETCH_STATUS ("000" if no
 # response was received at all, e.g. connection refused). Used for the two
-# Paca API list calls (GET /api/v1/skills, GET /api/v1/plugins): unlike
+# Interstorm PRO API list calls (GET /api/v1/skills, GET /api/v1/plugins): unlike
 # every other fetch in this script, those responses tell us whether a
-# *provided* PACA_API_KEY was actually rejected (401) — a real problem worth
+# *provided* INTERSTORM_API_KEY was actually rejected (401) — a real problem worth
 # stopping for — versus the instance simply being unreachable, which is
 # otherwise treated as a soft/hard skip depending on the caller.
 LAST_FETCH_STATUS="000"
@@ -223,7 +223,7 @@ extract_host() {
 # local slash command — so an absolute baseUrl gets the same treatment here,
 # not just on the backends. https:// is rejected for loopback/private/
 # link-local hosts; http:// is allowed only for localhost/loopback or the
-# configured Paca instance's own host. This is a best-effort static check
+# configured Interstorm PRO instance's own host. This is a best-effort static check
 # (no DNS resolution, unlike the TypeScript guard it mirrors), but it stops
 # the obvious case: a plugin declaring an arbitrary external baseUrl.
 plugin_baseurl_allowed() {
@@ -263,16 +263,16 @@ fi
 # ─── Platform selection ─────────────────────────────────────────────────────
 
 ALL_PLATFORMS="claude gemini cursor agents opencode goose"
-PACA_SKILL_PLATFORMS="${PACA_SKILL_PLATFORMS:-}"
+INTERSTORM_SKILL_PLATFORMS="${INTERSTORM_SKILL_PLATFORMS:-}"
 
-# --platforms=... overrides PACA_SKILL_PLATFORMS — only relevant when this
-# script is invoked with args, e.g. `bash scripts/install-paca-skills.sh
+# --platforms=... overrides INTERSTORM_SKILL_PLATFORMS — only relevant when this
+# script is invoked with args, e.g. `bash scripts/install-interstorm-skills.sh
 # --platforms=claude,gemini` or, through a pipe, `curl ... | bash -s --
 # --platforms=claude,gemini` (args after `--` reach the piped script, not
 # the outer `bash` invocation).
 for arg in "$@"; do
   case "${arg}" in
-    --platforms=*) PACA_SKILL_PLATFORMS="${arg#*=}" ;;
+    --platforms=*) INTERSTORM_SKILL_PLATFORMS="${arg#*=}" ;;
   esac
 done
 
@@ -315,16 +315,16 @@ normalize_platforms() {
   printf '%s' "${out}"
 }
 
-if [[ -n "${PACA_SKILL_PLATFORMS}" ]]; then
-  if ! PACA_SKILL_PLATFORMS="$(normalize_platforms "${PACA_SKILL_PLATFORMS}")"; then
-    error "PACA_SKILL_PLATFORMS/--platforms contained no recognized platform (valid: claude, gemini, cursor, agents, opencode, goose, all)."
+if [[ -n "${INTERSTORM_SKILL_PLATFORMS}" ]]; then
+  if ! INTERSTORM_SKILL_PLATFORMS="$(normalize_platforms "${INTERSTORM_SKILL_PLATFORMS}")"; then
+    error "INTERSTORM_SKILL_PLATFORMS/--platforms contained no recognized platform (valid: claude, gemini, cursor, agents, opencode, goose, all)."
     exit 1
   fi
 elif { : < /dev/tty; } 2>/dev/null; then
   echo ""
   info "Which platforms should skills be installed to?"
   info "  1) claude  — Claude Code   (~/.claude/skills/)"
-  info "  2) gemini  — Gemini CLI / Antigravity (~/.gemini/config/plugins/paca/skills/)"
+  info "  2) gemini  — Gemini CLI / Antigravity (~/.gemini/config/plugins/interstorm/skills/)"
   info "  3) cursor  — Cursor        (project-scoped, needs a git working tree)"
   info "  4) agents  — AGENTS.md     (project-scoped, needs a git working tree)"
   info "  5) opencode — OpenCode     (~/.config/opencode/skills/)"
@@ -332,13 +332,13 @@ elif { : < /dev/tty; } 2>/dev/null; then
   read -r -p "  Enter numbers or names, space/comma-separated (Enter for all): " platform_choice < /dev/tty
   echo ""
   if [[ -z "${platform_choice// /}" ]]; then
-    PACA_SKILL_PLATFORMS="${ALL_PLATFORMS}"
-  elif ! PACA_SKILL_PLATFORMS="$(normalize_platforms "${platform_choice}")"; then
+    INTERSTORM_SKILL_PLATFORMS="${ALL_PLATFORMS}"
+  elif ! INTERSTORM_SKILL_PLATFORMS="$(normalize_platforms "${platform_choice}")"; then
     error "No recognized platform in that selection — re-run and choose from: claude, gemini, cursor, agents, opencode, goose (or 1-6)."
     exit 1
   fi
 else
-  PACA_SKILL_PLATFORMS="${ALL_PLATFORMS}"
+  INTERSTORM_SKILL_PLATFORMS="${ALL_PLATFORMS}"
 fi
 
 INSTALL_CLAUDE=false
@@ -347,7 +347,7 @@ INSTALL_CURSOR=false
 INSTALL_AGENTS=false
 INSTALL_OPENCODE=false
 INSTALL_GOOSE=false
-for tok in ${PACA_SKILL_PLATFORMS}; do
+for tok in ${INTERSTORM_SKILL_PLATFORMS}; do
   case "${tok}" in
     claude) INSTALL_CLAUDE=true ;;
     gemini) INSTALL_GEMINI=true ;;
@@ -357,7 +357,7 @@ for tok in ${PACA_SKILL_PLATFORMS}; do
     goose) INSTALL_GOOSE=true ;;
   esac
 done
-info "Installing to: ${PACA_SKILL_PLATFORMS// /, }"
+info "Installing to: ${INTERSTORM_SKILL_PLATFORMS// /, }"
 
 if $INSTALL_CLAUDE; then mkdir -p "${CLAUDE_DIR}"; fi
 if $INSTALL_OPENCODE; then mkdir -p "${OPENCODE_DIR}"; fi
@@ -367,13 +367,13 @@ if $INSTALL_GEMINI; then
   # Written once per run, not per skill — this is the plugin package's own
   # metadata, not a skill. See the header comment for why this file (plus
   # the skills/ subfolder populated below) is what actually makes Antigravity
-  # recognize "paca" as an installed plugin and list its skills.
+  # recognize "interstorm" as an installed plugin and list its skills.
   cat > "${GEMINI_PLUGIN_DIR}/plugin.json" <<PLUGIN_JSON
 {
-  "name": "paca",
+  "name": "interstorm",
   "version": "${GEMINI_PLUGIN_VERSION}",
-  "description": "Paca project management skills, installed by scripts/install-paca-skills.sh.",
-  "author": { "name": "Paca-AI" },
+  "description": "Interstorm PRO project management skills, installed by scripts/install-interstorm-skills.sh.",
+  "author": { "name": "InterstormPRO" },
   "repository": "https://github.com/${REPO}",
   "license": "MIT"
 }
@@ -419,10 +419,10 @@ fi
 cleanup() { rm -f "${AGENTS_TMP:-}" "${AGENTS_SEEN_TMP:-}" "${SUMMARY_TMP}"; }
 trap cleanup EXIT
 
-# ─── PACA_API_URL / PACA_API_KEY (if not already set) ──────────────────────
+# ─── INTERSTORM_API_URL / INTERSTORM_API_KEY (if not already set) ──────────────────────
 
 # Every skill this script installs — bundled and plugin-contributed alike —
-# comes from a running Paca instance's API, so PACA_API_URL is required.
+# comes from a running Interstorm PRO instance's API, so INTERSTORM_API_URL is required.
 #
 # Piped runs (curl | bash) have stdin consumed by the pipe, not the user's
 # keyboard, so read from /dev/tty directly — the classic fix used by
@@ -434,16 +434,16 @@ trap cleanup EXIT
 # test `-r /dev/tty` — the device node's permission bits read as readable
 # even with no controlling terminal attached, so `-r` alone doesn't catch
 # that case.
-if [[ -z "${PACA_API_URL}" ]] && { : < /dev/tty; } 2>/dev/null; then
+if [[ -z "${INTERSTORM_API_URL}" ]] && { : < /dev/tty; } 2>/dev/null; then
   echo ""
-  info "No PACA_API_URL set. This installer needs a running Paca instance to"
+  info "No INTERSTORM_API_URL set. This installer needs a running Interstorm PRO instance to"
   info "fetch skills from."
-  read -r -p "  Paca instance URL (e.g. http://localhost:8080): " PACA_API_URL < /dev/tty
-  if [[ -n "${PACA_API_URL}" ]]; then
-    if [[ -z "${PACA_API_KEY}" ]]; then
+  read -r -p "  Interstorm PRO instance URL (e.g. http://localhost:8080): " INTERSTORM_API_URL < /dev/tty
+  if [[ -n "${INTERSTORM_API_URL}" ]]; then
+    if [[ -z "${INTERSTORM_API_KEY}" ]]; then
       info "API key is optional — both endpoints this script calls are publicly"
       info "readable — but send one in case your deployment locks things down further."
-      read -rs -p "  Paca API key (press Enter to skip): " PACA_API_KEY < /dev/tty
+      read -rs -p "  Interstorm PRO API key (press Enter to skip): " INTERSTORM_API_KEY < /dev/tty
       echo ""
     fi
   fi
@@ -479,7 +479,7 @@ toml_basic_string() {
 # $1 = skill name (from the directory / manifest / plugin declaration —
 #      authoritative, never re-derived from frontmatter)
 # $2 = path to the raw SKILL.md (with frontmatter) on local disk
-# $3 = label for logging/summary (e.g. "bundled" or "plugin:com.paca.example")
+# $3 = label for logging/summary (e.g. "bundled" or "plugin:com.interstorm.example")
 install_one_skill() {
   local name="$1" raw="$2" label="$3"
   local description body
@@ -508,7 +508,7 @@ install_one_skill() {
 
   if $INSTALL_GEMINI; then
     # The verified-working path — see the header comment. plugin.json and
-    # installed_version.json for the enclosing "paca" plugin are already
+    # installed_version.json for the enclosing "interstorm" plugin are already
     # written once, above, before this loop starts.
     mkdir -p "${GEMINI_PLUGIN_SKILLS_DIR}/${name}"
     cp "${raw}" "${GEMINI_PLUGIN_SKILLS_DIR}/${name}/SKILL.md"
@@ -559,43 +559,43 @@ install_one_skill() {
 
 # ─── Bundled skills ─────────────────────────────────────────────────────────
 
-# Bundled skills come from the Paca instance's own API (GET /api/v1/skills),
+# Bundled skills come from the Interstorm PRO instance's own API (GET /api/v1/skills),
 # not GitHub or a local copy, so the content installed always matches the
 # exact version that instance is running. There is nothing else to fall
 # back on if it's missing or fails.
-if [[ -z "${PACA_API_URL}" ]]; then
-  error "PACA_API_URL is required to install skills."
-  error "Export it (and optionally PACA_API_KEY), or answer the prompt above, and re-run."
+if [[ -z "${INTERSTORM_API_URL}" ]]; then
+  error "INTERSTORM_API_URL is required to install skills."
+  error "Export it (and optionally INTERSTORM_API_KEY), or answer the prompt above, and re-run."
   exit 1
 fi
 if ! command -v jq &>/dev/null; then
-  error "jq is required to install skills from the Paca API — install it and re-run."
+  error "jq is required to install skills from the Interstorm PRO API — install it and re-run."
   exit 1
 fi
 
-info "Fetching bundled skills from ${PACA_API_URL}..."
+info "Fetching bundled skills from ${INTERSTORM_API_URL}..."
 skills_json="$(mktemp)"
-if ! fetch_with_status "${PACA_API_URL%/}/api/v1/skills" "${skills_json}" "${PACA_API_KEY}"; then
+if ! fetch_with_status "${INTERSTORM_API_URL%/}/api/v1/skills" "${skills_json}" "${INTERSTORM_API_KEY}"; then
   if [[ "${LAST_FETCH_STATUS}" == "401" ]]; then
-    error "${PACA_API_URL}/api/v1/skills rejected the request (401 Unauthorized)."
-    error "Either PACA_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
-    error "Check the key (Paca → Settings → API Keys) and re-run."
+    error "${INTERSTORM_API_URL}/api/v1/skills rejected the request (401 Unauthorized)."
+    error "Either INTERSTORM_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
+    error "Check the key (Interstorm PRO → Settings → API Keys) and re-run."
   else
-    error "Could not fetch skills from ${PACA_API_URL}/api/v1/skills (status: ${LAST_FETCH_STATUS})."
+    error "Could not fetch skills from ${INTERSTORM_API_URL}/api/v1/skills (status: ${LAST_FETCH_STATUS})."
     error "Check the URL is correct and the instance is reachable, then re-run."
   fi
   rm -f "${skills_json}"
   exit 1
 fi
 
-# paca-workflow was renamed paca-automation; remove every artifact of the
+# interstorm-workflow was renamed interstorm-automation; remove every artifact of the
 # retired skill so a stale copy doesn't keep documenting removed tools.
 for retired_dir in "${CLAUDE_DIR}" "${OPENCODE_DIR}" "${GOOSE_DIR}" "${GEMINI_DIR}" "${GEMINI_PLUGIN_SKILLS_DIR}"; do
-  [[ -f "${retired_dir}/paca-workflow/SKILL.md" ]] && rm -rf "${retired_dir}/paca-workflow"
+  [[ -f "${retired_dir}/interstorm-workflow/SKILL.md" ]] && rm -rf "${retired_dir}/interstorm-workflow"
 done
-rm -f "${GEMINI_LEGACY_DIR}/paca-workflow.toml"
+rm -f "${GEMINI_LEGACY_DIR}/interstorm-workflow.toml"
 if [[ -n "${PROJECT_ROOT}" ]]; then
-  rm -rf "${PROJECT_ROOT}/.cursor/skills/paca-workflow"
+  rm -rf "${PROJECT_ROOT}/.cursor/skills/interstorm-workflow"
 fi
 
 bundled_count=0
@@ -617,7 +617,7 @@ done < <(jq -c '.data.skills[]' "${skills_json}")
 rm -f "${skills_json}"
 
 if [[ "${bundled_count}" -eq 0 ]]; then
-  error "${PACA_API_URL} returned no bundled skills — this looks like a bug on that instance, not something to retry."
+  error "${INTERSTORM_API_URL} returned no bundled skills — this looks like a bug on that instance, not something to retry."
   exit 1
 fi
 
@@ -632,20 +632,20 @@ PLUGIN_SKILLS_NOTE=""
 # Set only on a 401 from GET /api/v1/plugins — unlike every other failure
 # mode here (unreachable instance, missing jq, no plugin skills to install),
 # a 401 means the request *did* reach the server and was explicitly
-# rejected: either PACA_API_KEY is wrong, or this deployment requires
+# rejected: either INTERSTORM_API_KEY is wrong, or this deployment requires
 # authentication that wasn't provided. That's worth stopping for rather than
 # quietly degrading like the rest of this script does — checked at the very
 # end, after bundled skills (already independently complete by this point)
 # get their normal summary, so a bad key doesn't also hide what did work.
 FATAL_ERROR=""
 
-# PACA_API_URL, jq, and curl/wget are all already confirmed present by this
+# INTERSTORM_API_URL, jq, and curl/wget are all already confirmed present by this
 # point (checked above for bundled skills, which are never optional) — the
 # only thing that can still go wrong here is the /api/v1/plugins call itself.
-info "Checking ${PACA_API_URL} for plugin-contributed skills..."
+info "Checking ${INTERSTORM_API_URL} for plugin-contributed skills..."
 plugins_json="$(mktemp)"
-API_HOST="$(to_lower "$(extract_host "${PACA_API_URL}")")"
-if fetch_with_status "${PACA_API_URL%/}/api/v1/plugins" "${plugins_json}" "${PACA_API_KEY}"; then
+API_HOST="$(to_lower "$(extract_host "${INTERSTORM_API_URL}")")"
+if fetch_with_status "${INTERSTORM_API_URL%/}/api/v1/plugins" "${plugins_json}" "${INTERSTORM_API_KEY}"; then
   plugin_skill_count=0
   while IFS=$'\t' read -r plugin_name base_url skill_name; do
     [[ -z "${skill_name}" ]] && continue
@@ -657,7 +657,7 @@ if fetch_with_status "${PACA_API_URL%/}/api/v1/plugins" "${plugins_json}" "${PAC
         fi
         resolved_base="${base_url}"
         ;;
-      *) resolved_base="${PACA_API_URL%/}${base_url}" ;;
+      *) resolved_base="${INTERSTORM_API_URL%/}${base_url}" ;;
     esac
     skill_raw="$(mktemp)"
     if fetch_optional "${resolved_base%/}/${skill_name}/SKILL.md" "${skill_raw}"; then
@@ -680,13 +680,13 @@ if fetch_with_status "${PACA_API_URL%/}/api/v1/plugins" "${plugins_json}" "${PAC
     info "No plugin-contributed skills found (no enabled plugin declares a skills section)."
   fi
 elif [[ "${LAST_FETCH_STATUS}" == "401" ]]; then
-  error "${PACA_API_URL}/api/v1/plugins rejected the request (401 Unauthorized)."
-  error "Either PACA_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
-  error "Check the key (Paca → Settings → API Keys) and re-run."
-  FATAL_ERROR="Authentication to ${PACA_API_URL} failed (401) — plugin-contributed skills were not installed."
+  error "${INTERSTORM_API_URL}/api/v1/plugins rejected the request (401 Unauthorized)."
+  error "Either INTERSTORM_API_KEY is wrong, or this deployment requires authentication that wasn't provided."
+  error "Check the key (Interstorm PRO → Settings → API Keys) and re-run."
+  FATAL_ERROR="Authentication to ${INTERSTORM_API_URL} failed (401) — plugin-contributed skills were not installed."
 else
-  warn "Could not reach ${PACA_API_URL}/api/v1/plugins — skipping plugin-contributed skills."
-  PLUGIN_SKILLS_NOTE="Could not reach ${PACA_API_URL} — plugin-contributed skills were NOT installed, only bundled skills were. Check the URL (and API key, if your deployment needs one) and re-run."
+  warn "Could not reach ${INTERSTORM_API_URL}/api/v1/plugins — skipping plugin-contributed skills."
+  PLUGIN_SKILLS_NOTE="Could not reach ${INTERSTORM_API_URL} — plugin-contributed skills were NOT installed, only bundled skills were. Check the URL (and API key, if your deployment needs one) and re-run."
 fi
 rm -f "${plugins_json}"
 
@@ -694,14 +694,14 @@ rm -f "${plugins_json}"
 
 if [[ -n "${PROJECT_ROOT}" && -n "${AGENTS_TMP}" ]]; then
   agents_file="${PROJECT_ROOT}/AGENTS.md"
-  begin_marker="<!-- BEGIN PACA SKILLS (managed by scripts/install-paca-skills.sh — do not edit this section by hand) -->"
-  end_marker="<!-- END PACA SKILLS -->"
+  begin_marker="<!-- BEGIN INTERSTORM SKILLS (managed by scripts/install-interstorm-skills.sh — do not edit this section by hand) -->"
+  end_marker="<!-- END INTERSTORM SKILLS -->"
   block_tmp="$(mktemp)"
   {
     printf '%s\n\n' "${begin_marker}"
-    printf '# Paca Skills\n\n'
+    printf '# Interstorm PRO Skills\n\n'
     # shellcheck disable=SC2016 # literal backticks for markdown code formatting, not shell expansion
-    printf '%s\n\n' 'Installed by `scripts/install-paca-skills.sh`. Re-run it to refresh this section.'
+    printf '%s\n\n' 'Installed by `scripts/install-interstorm-skills.sh`. Re-run it to refresh this section.'
     cat "${AGENTS_TMP}"
     printf '%s\n' "${end_marker}"
   } > "${block_tmp}"
@@ -740,7 +740,7 @@ echo ""
 echo "  Installed skills:"
 echo "  ──────────────────────────────────────────────────────────────────────"
 # GET /api/v1/skills (the "bundled" fetch above) now also returns plugin-
-# contributed skills alongside Paca's own, so a plugin skill gets installed
+# contributed skills alongside Interstorm PRO's own, so a plugin skill gets installed
 # twice: once here labeled "bundled" (technically installed, but mislabeled
 # — it came from a plugin), then again below labeled "plugin:<name>" (the
 # correct label, from resolving it via GET /api/v1/plugins). Both writes are
@@ -761,15 +761,15 @@ if [[ -n "${PROJECT_ROOT}" ]]; then
   $INSTALL_AGENTS && echo "    AGENTS.md     → ${PROJECT_ROOT}/AGENTS.md"
 fi
 echo ""
-echo "  Next step: configure the Paca MCP server (needed for the /paca* commands to work)."
-echo "  In a Claude Code session, run:  /paca-setup"
+echo "  Next step: configure the Interstorm PRO MCP server (needed for the /interstorm* commands to work)."
+echo "  In a Claude Code session, run:  /interstorm-setup"
 echo ""
 echo "  Or add the MCP server manually:"
 echo ""
-echo "    claude mcp add paca \\"
-echo "      --env PACA_API_KEY=<your-api-key> \\"
-echo "      --env PACA_API_URL=<your-paca-url> \\"
-echo "      -- npx -y @paca-ai/paca-mcp"
+echo "    claude mcp add interstorm \\"
+echo "      --env INTERSTORM_API_KEY=<your-api-key> \\"
+echo "      --env INTERSTORM_API_URL=<your-interstorm-url> \\"
+echo "      -- npx -y @interstormpro/interstorm-mcp"
 echo ""
 echo "  Docs: https://github.com/${REPO}/blob/${BRANCH}/docs/guides/install-skills.md"
 echo ""

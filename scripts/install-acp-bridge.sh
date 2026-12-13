@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# paca-acp-bridge – installs the prebuilt ACP bridge binary
+# interstorm-acp-bridge – installs the prebuilt ACP bridge binary
 #
 # Downloads the release archive matching this machine's OS/arch, extracts
-# it, and drops `paca-acp-bridge` on your PATH. No Python, uv, or Go
+# it, and drops `interstorm-acp-bridge` on your PATH. No Python, uv, or Go
 # toolchain required — only this script and (separately, to actually run
 # one of the built-in providers) Node.js for the `npx`-launched ACP CLI.
 #
-#   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install-acp-bridge.sh | bash
+#   curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install-acp-bridge.sh | bash
 #
 # Environment variables (all optional):
-#   PACA_ACP_BRIDGE_VERSION   Release tag to install (default: latest)
-#   PACA_ACP_BRIDGE_INSTALL_DIR   Directory to install into (default: ~/.local/bin)
+#   INTERSTORM_ACP_BRIDGE_VERSION   Release tag to install (default: latest)
+#   INTERSTORM_ACP_BRIDGE_INSTALL_DIR   Directory to install into (default: ~/.local/bin)
 
 set -euo pipefail
 
@@ -32,15 +32,15 @@ bold()  { echo -e "${BOLD}$*${RESET}"; }
 # keeps "latest" so a checkout run directly still behaves sensibly. Keep this
 # a standalone `NAME="value"` assignment — CD's sed matches on that exact
 # shape (see scripts/install.sh's identical convention).
-PACA_DEFAULT_VERSION="latest"
+INTERSTORM_DEFAULT_VERSION="latest"
 
-VERSION="${PACA_ACP_BRIDGE_VERSION:-$PACA_DEFAULT_VERSION}"
-INSTALL_DIR="${PACA_ACP_BRIDGE_INSTALL_DIR:-$HOME/.local/bin}"
+VERSION="${INTERSTORM_ACP_BRIDGE_VERSION:-$INTERSTORM_DEFAULT_VERSION}"
+INSTALL_DIR="${INTERSTORM_ACP_BRIDGE_INSTALL_DIR:-$HOME/.local/bin}"
 
 if [[ "$VERSION" == "latest" ]]; then
-    RELEASE_BASE="https://github.com/Paca-AI/paca/releases/latest/download"
+    RELEASE_BASE="https://github.com/InterstormPRO/interstorm/releases/latest/download"
 else
-    RELEASE_BASE="https://github.com/Paca-AI/paca/releases/download/${VERSION}"
+    RELEASE_BASE="https://github.com/InterstormPRO/interstorm/releases/download/${VERSION}"
 fi
 
 # ── OS/arch detection ──────────────────────────────────────────────────────────
@@ -48,7 +48,7 @@ fi
 case "$(uname -s)" in
     Linux)  GOOS=linux ;;
     Darwin) GOOS=darwin ;;
-    *)      die "Unsupported OS: $(uname -s). Download a binary manually from https://github.com/Paca-AI/paca/releases/latest — Windows users want the .zip archive." ;;
+    *)      die "Unsupported OS: $(uname -s). Download a binary manually from https://github.com/InterstormPRO/interstorm/releases/latest — Windows users want the .zip archive." ;;
 esac
 
 case "$(uname -m)" in
@@ -57,12 +57,12 @@ case "$(uname -m)" in
     *)             die "Unsupported architecture: $(uname -m)" ;;
 esac
 
-ARCHIVE="paca-acp-bridge_${VERSION#v}_${GOOS}_${GOARCH}.tar.gz"
+ARCHIVE="interstorm-acp-bridge_${VERSION#v}_${GOOS}_${GOARCH}.tar.gz"
 URL="${RELEASE_BASE}/${ARCHIVE}"
 
 # ── Download and install ────────────────────────────────────────────────────────
 
-bold "Installing paca-acp-bridge (${GOOS}/${GOARCH}, ${VERSION})"
+bold "Installing interstorm-acp-bridge (${GOOS}/${GOARCH}, ${VERSION})"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -73,10 +73,10 @@ fi
 tar -xzf "$TMP_DIR/$ARCHIVE" -C "$TMP_DIR"
 
 mkdir -p "$INSTALL_DIR"
-mv "$TMP_DIR/paca-acp-bridge" "$INSTALL_DIR/paca-acp-bridge"
-chmod +x "$INSTALL_DIR/paca-acp-bridge"
+mv "$TMP_DIR/interstorm-acp-bridge" "$INSTALL_DIR/interstorm-acp-bridge"
+chmod +x "$INSTALL_DIR/interstorm-acp-bridge"
 
-info "Installed to $INSTALL_DIR/paca-acp-bridge"
+info "Installed to $INSTALL_DIR/interstorm-acp-bridge"
 
 case ":$PATH:" in
     *":$INSTALL_DIR:"*) ;;
@@ -94,5 +94,5 @@ else
 fi
 
 echo ""
-bold "Next: copy the run command from Paca's Agents UI (or see apps/acp-bridge/README.md), e.g."
-echo "  $INSTALL_DIR/paca-acp-bridge run --agent-id <id> --token <token> --server <your-paca-url>"
+bold "Next: copy the run command from Interstorm PRO's Agents UI (or see apps/acp-bridge/README.md), e.g."
+echo "  $INSTALL_DIR/interstorm-acp-bridge run --agent-id <id> --token <token> --server <your-interstorm-url>"

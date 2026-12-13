@@ -2,16 +2,16 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: {{ include "paca.fullname" . }}-agent-runner-sandbox
-  namespace: {{ include "paca.sandboxNamespace" . }}
+  name: {{ include "interstorm.fullname" . }}-agent-runner-sandbox
+  namespace: {{ include "interstorm.sandboxNamespace" . }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "agent-runner") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "agent-runner") | nindent 4 }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: {{ include "paca.fullname" . }}-agent-runner-sandbox
+  name: {{ include "interstorm.fullname" . }}-agent-runner-sandbox
 subjects:
   - kind: ServiceAccount
-    name: {{ include "paca.fullname" . }}-agent-runner
+    name: {{ include "interstorm.fullname" . }}-agent-runner
     namespace: {{ .Release.Namespace }}
 {{- end }}

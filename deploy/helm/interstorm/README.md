@@ -1,8 +1,8 @@
-# paca
+# interstorm
 
-Paca — self-hosted AI-powered project management, deployed on Kubernetes.
+Interstorm PRO — self-hosted AI-powered project management, deployed on Kubernetes.
 
-This chart mirrors [`deploy/docker-compose.prod.yml`](https://github.com/Paca-AI/paca/blob/master/deploy/docker-compose.prod.yml)
+This chart mirrors [`deploy/docker-compose.prod.yml`](https://github.com/InterstormPRO/interstorm/blob/master/deploy/docker-compose.prod.yml)
 component-for-component: PostgreSQL, Valkey (Redis-compatible), RustFS
 (S3-compatible), the Go API, the React web app served via Caddy, a
 Socket.IO realtime hub, an AI agent runner, and a Caddy gateway in front
@@ -11,7 +11,7 @@ of all of it.
 For deployment details that go beyond this chart's configuration
 reference — the Kubernetes AI agent sandbox, its RBAC scoping, storage
 class requirements, and TLS/ingress guidance — see the full
-[Kubernetes deployment guide](https://github.com/Paca-AI/paca/blob/master/deploy/helm/README.md).
+[Kubernetes deployment guide](https://github.com/InterstormPRO/interstorm/blob/master/deploy/helm/README.md).
 
 ## Prerequisites
 
@@ -29,7 +29,7 @@ This chart is published as an OCI artifact, not a traditional `index.yaml`
 repo — install it directly by reference, no `helm repo add` needed:
 
 ```console
-helm install paca oci://ghcr.io/paca-ai/charts/paca --version <version>
+helm install interstorm oci://ghcr.io/interstormpro/charts/interstorm --version <version>
 ```
 
 Every value under `secrets.*` is required for a real deployment (there's
@@ -44,8 +44,8 @@ them.
 
 | Key | Description | Default |
 |---|---|---|
-| `publicUrl` | Externally reachable base URL for this deployment (e.g. `https://paca.example.com`). Leave empty for a ClusterIP/NodePort-only deployment. | `""` |
-| `gitWebhookPublicUrl` | Optional separate origin for Git webhooks (e.g. `https://paca-hooks.example.com`). Route it to the API separately; the bundled gateway and ingress serve only their configured host. | `""` (use `publicUrl`) |
+| `publicUrl` | Externally reachable base URL for this deployment (e.g. `https://interstorm.example.com`). Leave empty for a ClusterIP/NodePort-only deployment. | `""` |
+| `gitWebhookPublicUrl` | Optional separate origin for Git webhooks (e.g. `https://interstorm-hooks.example.com`). Route it to the API separately; the bundled gateway and ingress serve only their configured host. | `""` (use `publicUrl`) |
 | `imagePullSecrets` | Image pull secrets applied to every Pod this chart creates | `[]` |
 
 ### Secrets
@@ -72,7 +72,7 @@ Generate strong values yourself, e.g. `openssl rand -hex 32`.
 |---|---|---|
 | `postgres.enabled` | Deploy the bundled PostgreSQL. Set `false` and provide `externalDatabaseUrl` to use your own instead. | `true` |
 | `postgres.image.repository` / `.tag` | | `postgres` / `16-alpine` |
-| `postgres.database` / `.username` | | `paca` / `paca` |
+| `postgres.database` / `.username` | | `interstorm` / `interstorm` |
 | `postgres.persistence.enabled` / `.size` / `.storageClassName` | | `true` / `10Gi` / `""` |
 | `postgres.resources` | Requests/limits for the PostgreSQL Pod | see `values.yaml` |
 | `externalDatabaseUrl` | Full connection string used instead of the bundled postgres when `postgres.enabled: false` | `""` |
@@ -94,7 +94,7 @@ from the one above — see `docs/architecture/knowledge-base.md`. This chart can
 run it for you or point at yours:
 
 - `knowledgeBase.enabled: true` — a bundled pgvector StatefulSet (one replica,
-  its own volume) plus a `paca-kb-init` Job that creates the `kb_app` (schema
+  its own volume) plus a `interstorm-kb-init` Job that creates the `kb_app` (schema
   owner, writes) and `kb_reader` (SELECT only) roles and the `vector`/`pg_trgm`
   extensions. The Job runs on install and every upgrade and is idempotent,
   which is also how a volume that predates it gains those roles. Both DSNs are
@@ -114,7 +114,7 @@ with explicit DSNs (they would contradict each other).
 |---|---|---|
 | `knowledgeBase.enabled` | Deploy the bundled pgvector database. When true, `appDsn`/`readerDsn` are ignored. | `false` |
 | `knowledgeBase.image.repository` / `.tag` | | `pgvector/pgvector` / `pg17` |
-| `knowledgeBase.database` / `.username` | Database name and the superuser the container is created with (the api itself connects as `kb_app`/`kb_reader`) | `paca_kb` / `postgres` |
+| `knowledgeBase.database` / `.username` | Database name and the superuser the container is created with (the api itself connects as `kb_app`/`kb_reader`) | `interstorm_kb` / `postgres` |
 | `knowledgeBase.persistence.enabled` / `.size` / `.storageClassName` | | `true` / `20Gi` / `""` |
 | `knowledgeBase.resources` | Requests/limits for the pgvector Pod | see `values.yaml` |
 | `knowledgeBase.initJob.enabled` | Run the roles/extensions Job on install and upgrade. Set `false` only if you provision them yourself. | `true` |
@@ -126,7 +126,7 @@ Bundled mode needs `secrets.kbPostgresPassword`, `secrets.kbAppPassword` and
 `KB_POSTGRES_PASSWORD`, `KB_APP_PASSWORD` and `KB_READER_PASSWORD` keys instead.
 Changing the embedding model's dimension on an existing volume is not something
 an `ALTER` can do — recreate the schema and re-ingest, see
-[deploy/README.md](https://github.com/Paca-AI/paca/blob/master/deploy/README.md).
+[deploy/README.md](https://github.com/InterstormPRO/interstorm/blob/master/deploy/README.md).
 
 ### Object storage
 
@@ -148,9 +148,9 @@ surface, e.g. `rustfs.mtls`/`rustfs.pools`).
 | `storage.provider` | `rustfs` or `s3` | `rustfs` |
 | `storage.endpoint` | Empty defaults to the bundled RustFS's in-cluster Service address | `""` |
 | `storage.publicUrl` | Empty defaults to `<publicUrl>/storage` | `""` |
-| `storage.region` / `.bucket` / `.useSSL` | | `us-east-1` / `paca` / `false` |
+| `storage.region` / `.bucket` / `.useSSL` | | `us-east-1` / `interstorm` / `false` |
 
-**Upgrading a release still running the bundled MinIO?** Unlike the Docker Compose install path, `helm upgrade` has no automatic guard against this — see [docs/deployment/README.md](https://github.com/Paca-AI/paca/blob/master/docs/deployment/README.md#helm-users)'s "Helm users" section before upgrading, or your attachment data will be orphaned on the old release's PVC with no warning.
+**Upgrading a release still running the bundled MinIO?** Unlike the Docker Compose install path, `helm upgrade` has no automatic guard against this — see [docs/deployment/README.md](https://github.com/InterstormPRO/interstorm/blob/master/docs/deployment/README.md#helm-users)'s "Helm users" section before upgrading, or your attachment data will be orphaned on the old release's PVC with no warning.
 
 ### NFS provisioner (optional)
 
@@ -180,7 +180,7 @@ added.
 | Key | Description | Default |
 |---|---|---|
 | `api.replicaCount` | | `1` |
-| `api.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-api` / `latest` / `IfNotPresent` |
+| `api.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/interstormpro/interstorm-api` / `latest` / `IfNotPresent` |
 | `api.resources` | Requests/limits for the API Pod | see `values.yaml` |
 | `api.admin.username` | | `admin` |
 | `api.jwt.accessTtl` / `.refreshTtl` / `.refreshSessionTtl` | | `15m` / `168h` / `24h` |
@@ -195,7 +195,7 @@ added.
 |---|---|---|
 | `web.enabled` | Disable to serve the SPA from an external CDN instead | `true` |
 | `web.replicaCount` | | `1` |
-| `web.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-web` / `latest` / `IfNotPresent` |
+| `web.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/interstormpro/interstorm-web` / `latest` / `IfNotPresent` |
 | `web.resources` | Requests/limits for the web Pod | see `values.yaml` |
 
 ### Realtime (Socket.IO event hub)
@@ -204,7 +204,7 @@ added.
 |---|---|---|
 | `realtime.replicaCount` | More than `1` is refused unless `realtime.allowMultipleReplicas` is set | `1` |
 | `realtime.allowMultipleReplicas` | Allow `replicaCount > 1`. Live updates, the sync feed and collaborative editing work across replicas (a document has one owner replica, found through Valkey). Socket.IO's polling fallback needs sticky sessions at the gateway. See [the realtime README](../../../services/realtime/README.md#running-more-than-one-replica) | `false` |
-| `realtime.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-realtime` / `latest` / `IfNotPresent` |
+| `realtime.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/interstormpro/interstorm-realtime` / `latest` / `IfNotPresent` |
 | `realtime.resources` | Requests/limits for the realtime Pod | see `values.yaml` |
 | `realtime.logLevel` | | `info` |
 | `realtime.corsOrigins` | Empty defaults to `publicUrl` (or `http://localhost` when that's also empty) | `""` |
@@ -213,16 +213,16 @@ added.
 
 | Key | Description | Default |
 |---|---|---|
-| `agentRunner.enabled` | Disable to run Paca without the AI agent feature | `true` |
+| `agentRunner.enabled` | Disable to run Interstorm PRO without the AI agent feature | `true` |
 | `agentRunner.replicaCount` | | `1` |
-| `agentRunner.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/paca-ai/paca-agent-runner` / `latest` / `IfNotPresent` |
+| `agentRunner.image.repository` / `.tag` / `.pullPolicy` | | `ghcr.io/interstormpro/interstorm-agent-runner` / `latest` / `IfNotPresent` |
 | `agentRunner.resources` | Requests/limits for the agent-runner Pod | see `values.yaml` |
 | `agentRunner.allowedAgentIds` | `"*"` for every agent, or a comma-separated list of agent UUIDs to stage a gradual rollout | `"*"` |
 | `agentRunner.workerConcurrency` | | `10` |
 | `agentRunner.chatSandboxIdleTimeoutMinutes` | | `3` |
 | `agentRunner.logLevel` | | `info` |
 | `agentRunner.sandbox.backend` | `kubernetes` (one Job per conversation) or `docker` (needs a mounted Docker socket — most managed clusters don't have one) | `kubernetes` |
-| `agentRunner.sandbox.image.repository` / `.tag` | | `ghcr.io/paca-ai/paca-agent-server-goose` / `latest` |
+| `agentRunner.sandbox.image.repository` / `.tag` | | `ghcr.io/interstormpro/interstorm-agent-server-goose` / `latest` |
 | `agentRunner.sandbox.namespace` | Namespace sandbox Jobs/Pods run in. Empty defaults to this release's own namespace — see the deployment guide's RBAC section before changing this | `""` |
 | `agentRunner.sandbox.podReadyTimeout` | Positive Go duration for Kubernetes Pod-IP startup, including node provisioning (`SANDBOX_POD_READY_TIMEOUT`); separate from HTTP readiness | `5m` |
 | `agentRunner.sandbox.cpuLimit` / `.memoryLimit` | Requests == limits on every sandbox Pod's primary container | `2` / `4Gi` |
@@ -251,7 +251,7 @@ added.
 
 ## Source Code
 
-* <https://github.com/Paca-AI/paca>
+* <https://github.com/InterstormPRO/interstorm>
 
 ### Sandbox startup on autoscaled clusters
 

@@ -2,23 +2,23 @@
 
 ## One-Line Command
 
-Build and install a plugin from `/Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example`:
+Build and install a plugin from `/Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example`:
 
 ```bash
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example --api-key your-api-key
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example --api-key your-api-key
 ```
 
 ## With Environment Variable
 
 ```bash
 export API_KEY=your-api-key
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example
 ```
 
 ## With Custom API URL
 
 ```bash
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example \
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example \
     --api-url http://localhost \
     --api-key your-api-key
 ```
@@ -29,16 +29,16 @@ If the script doesn't work, here are the manual steps:
 
 ```bash
 # Set variables
-PLUGIN_DIR="/Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example"
-PLUGIN_ID="com.paca.example"
-PACA_DIR="/Volumes/HaiSSD/Projects/paca"
+PLUGIN_DIR="/Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example"
+PLUGIN_ID="com.interstorm.example"
+INTERSTORM_DIR="/Volumes/HaiSSD/Projects/interstorm"
 
 # 1. Build backend WASM
 cd "$PLUGIN_DIR/backend"
 tinygo build -target=wasip1 -buildmode=c-shared -o backend.wasm .
 
 # 2. Populate backend store
-BACKEND_DIR="$PACA_DIR/plugins/local/backend/$PLUGIN_ID"
+BACKEND_DIR="$INTERSTORM_DIR/plugins/local/backend/$PLUGIN_ID"
 mkdir -p "$BACKEND_DIR/migrations"
 cp backend.wasm "$BACKEND_DIR/backend.wasm"
 cp "$PLUGIN_DIR"/backend/migrations/*.sql "$BACKEND_DIR/migrations/" 2>/dev/null || true
@@ -49,7 +49,7 @@ cd "$PLUGIN_DIR/frontend"
 bun install && bun run build
 
 # 4. Populate frontend store
-FRONTEND_DIR="$PACA_DIR/plugins/local/frontend/$PLUGIN_ID"
+FRONTEND_DIR="$INTERSTORM_DIR/plugins/local/frontend/$PLUGIN_ID"
 mkdir -p "$FRONTEND_DIR"
 cp -r dist/. "$FRONTEND_DIR/"
 
@@ -70,7 +70,7 @@ curl -X POST http://localhost/api/v1/admin/plugins \
 
 - Go compiler
 - Bun package manager
-- Paca services running
+- Interstorm PRO services running
 - API key (required - see [API Key Guide](./API_KEY_GUIDE.md))
 
 ## Troubleshooting
@@ -89,7 +89,7 @@ docker compose -f deploy/docker-compose.dev.yml ps
 **Build failed:**
 ```bash
 # Install dependencies manually
-cd /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example/backend
+cd /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example/backend
 go mod tidy
 
 cd ../frontend
@@ -100,12 +100,12 @@ bun install
 
 ```bash
 export API_KEY=your-api-key-here
-./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/paca-plugins/paca-plugin-example
+./scripts/install-local-plugin.sh /Volumes/HaiSSD/Projects/interstorm-plugins/interstorm-plugin-example
 ```
 
 ## How to Get an API Key
 
-1. Log in to Paca web interface
+1. Log in to Interstorm PRO web interface
 2. Go to Settings → API Keys
 3. Create a new API key
 4. Copy the key and use it with the `--api-key` option or `API_KEY` environment variable

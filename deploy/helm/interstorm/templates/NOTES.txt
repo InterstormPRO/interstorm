@@ -1,4 +1,4 @@
-Paca has been deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
+Interstorm PRO has been deployed as release "{{ .Release.Name }}" in namespace "{{ .Release.Namespace }}".
 
 {{- if .Values.ingress.enabled }}
 
@@ -7,11 +7,11 @@ Once DNS points {{ .Values.ingress.host }} at your ingress controller, the app w
 {{- else if eq .Values.gateway.service.type "LoadBalancer" }}
 
 Find the gateway's external address with:
-  kubectl get svc {{ include "paca.fullname" . }}-gateway -n {{ .Release.Namespace }} -w
+  kubectl get svc {{ include "interstorm.fullname" . }}-gateway -n {{ .Release.Namespace }} -w
 {{- else }}
 
 The gateway is only reachable inside the cluster (gateway.service.type: {{ .Values.gateway.service.type }}). Port-forward to reach it locally:
-  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "paca.fullname" . }}-gateway 8080:{{ .Values.gateway.service.port }}
+  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "interstorm.fullname" . }}-gateway 8080:{{ .Values.gateway.service.port }}
 then open http://localhost:8080
 {{- end }}
 
@@ -20,8 +20,8 @@ then open http://localhost:8080
 {{- if eq .Values.agentRunner.sandbox.backend "kubernetes" }}
 
 AI agent sandbox: agent-runner runs each conversation as a Kubernetes Job in namespace
-"{{ include "paca.sandboxNamespace" . }}". Watch sandbox Jobs with:
-  kubectl get jobs -n {{ include "paca.sandboxNamespace" . }} -l paca.ai/managed-by=agent-runner -w
+"{{ include "interstorm.sandboxNamespace" . }}". Watch sandbox Jobs with:
+  kubectl get jobs -n {{ include "interstorm.sandboxNamespace" . }} -l interstorm.ai/managed-by=agent-runner -w
 {{- else }}
 
 AI agent sandbox: agentRunner.sandbox.backend is "docker" — agent-runner needs a Docker

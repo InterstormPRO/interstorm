@@ -2,19 +2,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "paca.fullname" . }}-livekit-egress
+  name: {{ include "interstorm.fullname" . }}-livekit-egress
   namespace: {{ .Release.Namespace }}
   labels:
-    {{- include "paca.componentLabels" (dict "root" . "component" "livekit-egress") | nindent 4 }}
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "livekit-egress") | nindent 4 }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      {{- include "paca.selectorLabels" (dict "root" . "component" "livekit-egress") | nindent 6 }}
+      {{- include "interstorm.selectorLabels" (dict "root" . "component" "livekit-egress") | nindent 6 }}
   template:
     metadata:
       labels:
-        {{- include "paca.componentLabels" (dict "root" . "component" "livekit-egress") | nindent 8 }}
+        {{- include "interstorm.componentLabels" (dict "root" . "component" "livekit-egress") | nindent 8 }}
       annotations:
         checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
     spec:
@@ -36,12 +36,12 @@ spec:
             - name: LIVEKIT_API_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: LIVEKIT_API_KEY
             - name: LIVEKIT_API_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: {{ include "paca.secretName" . }}
+                  name: {{ include "interstorm.secretName" . }}
                   key: LIVEKIT_API_SECRET
           readinessProbe:
             httpGet:
@@ -64,7 +64,7 @@ spec:
       volumes:
         - name: egress-config
           secret:
-            secretName: {{ include "paca.secretName" . }}
+            secretName: {{ include "interstorm.secretName" . }}
             items:
               - key: EGRESS_CONFIG
                 path: config.yaml

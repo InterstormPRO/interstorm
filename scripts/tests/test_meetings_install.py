@@ -63,10 +63,10 @@ while (($#)); do
 done
 printf '%s\n' "$url" >> "$CURL_CALLS"
 case "$url" in
-  */docker-compose.yml|*/deploy/docker-compose.prod.yml) cp "$PACA_SOURCE/deploy/docker-compose.prod.yml" "$dest" ;;
-  */Caddyfile) cp "$PACA_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
-  */livekit.yaml|*/deploy/livekit/livekit.yaml) cp "$PACA_SOURCE/deploy/livekit/livekit.yaml" "$dest" ;;
-  */init-kb-db.sh|*/deploy/kb/init-kb-db.sh) cp "$PACA_SOURCE/deploy/kb/init-kb-db.sh" "$dest" ;;
+  */docker-compose.yml|*/deploy/docker-compose.prod.yml) cp "$INTERSTORM_SOURCE/deploy/docker-compose.prod.yml" "$dest" ;;
+  */Caddyfile) cp "$INTERSTORM_SOURCE/deploy/caddy/Caddyfile" "$dest" ;;
+  */livekit.yaml|*/deploy/livekit/livekit.yaml) cp "$INTERSTORM_SOURCE/deploy/livekit/livekit.yaml" "$dest" ;;
+  */init-kb-db.sh|*/deploy/kb/init-kb-db.sh) cp "$INTERSTORM_SOURCE/deploy/kb/init-kb-db.sh" "$dest" ;;
   *) echo "unexpected download" >&2; exit 1 ;;
 esac
 """
@@ -88,7 +88,7 @@ class MeetingsInstallTests(unittest.TestCase):
         )
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="paca-meetings-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="interstorm-meetings-")
         self.addCleanup(self.tmp.cleanup)
         self.work = Path(self.tmp.name)
         self.install_dir = self.work / "install"
@@ -110,17 +110,17 @@ class MeetingsInstallTests(unittest.TestCase):
         self.config = self.work / "compose.json"
         self.env = {
             "PATH": f"{self.bin_dir}:{os.environ['PATH']}",
-            "PACA_SOURCE": str(ROOT),
+            "INTERSTORM_SOURCE": str(ROOT),
             "REAL_DOCKER": self.real_docker,
             "DOCKER_CALLS": str(self.calls),
             "COMPOSE_CONFIG": str(self.config),
             "CURL_CALLS": str(self.work / "curl-calls.log"),
-            "PACA_DIR": str(self.install_dir),
-            "PACA_YES": "1",
-            "PACA_START": "yes",
-            "PACA_ADDRESS": "localhost",
-            "PACA_AGENT_RUNNER": "no",
-            "PACA_PRUNE_IMAGES": "no",
+            "INTERSTORM_DIR": str(self.install_dir),
+            "INTERSTORM_YES": "1",
+            "INTERSTORM_START": "yes",
+            "INTERSTORM_ADDRESS": "localhost",
+            "INTERSTORM_AGENT_RUNNER": "no",
+            "INTERSTORM_PRUNE_IMAGES": "no",
             "ADMIN_PASSWORD": "fixture-password",
             "ENCRYPTION_KEY": "0" * 64,
         }
@@ -195,7 +195,7 @@ class MeetingsInstallTests(unittest.TestCase):
     def install_with_meetings(self, **overrides):
         return self.run_script(
             "install.sh",
-            PACA_MEETINGS="1",
+            INTERSTORM_MEETINGS="1",
             MEETING_STT_API_KEY="sk-fixture",
             **overrides,
         )
@@ -259,7 +259,7 @@ class MeetingsInstallTests(unittest.TestCase):
         output = result.stdout + result.stderr
         self.assertIn("retrying once", output)
         self.assertIn("The stack did not start", output)
-        self.assertNotIn("Paca has been upgraded!", output)
+        self.assertNotIn("Interstorm PRO has been upgraded!", output)
 
     def test_install_leaves_meetings_off_by_default(self):
         output = self.run_script("install.sh")
@@ -271,8 +271,8 @@ class MeetingsInstallTests(unittest.TestCase):
         self.assertIn("Meetings", output)
 
     def test_https_install_derives_a_wss_url(self):
-        self.install_with_meetings(PACA_ADDRESS="paca.example.com")
-        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://paca.example.com/livekit")
+        self.install_with_meetings(INTERSTORM_ADDRESS="interstorm.example.com")
+        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://interstorm.example.com/livekit")
 
     def test_rerunning_install_adds_meetings_to_a_kept_env(self):
         self.run_script("install.sh")
@@ -316,7 +316,7 @@ class MeetingsInstallTests(unittest.TestCase):
         self.assertNotIn(" up ", self.calls.read_text())
 
     def test_install_enables_meetings_without_an_stt_key(self):
-        output = self.run_script("install.sh", PACA_MEETINGS="1")
+        output = self.run_script("install.sh", INTERSTORM_MEETINGS="1")
         self.assert_env("MEETINGS_ENABLED", "true")
         self.assert_env("MEETING_STT_API_KEY", "")
         self.assertIn("admin settings", output)
@@ -325,9 +325,9 @@ class MeetingsInstallTests(unittest.TestCase):
     def test_install_rejects_a_public_url_outside_the_gateway_route(self):
         result = self.run_failing(
             "install.sh",
-            PACA_MEETINGS="1",
+            INTERSTORM_MEETINGS="1",
             MEETING_STT_API_KEY="sk-fixture",
-            LIVEKIT_PUBLIC_URL="wss://paca.example.com/rtc",
+            LIVEKIT_PUBLIC_URL="wss://interstorm.example.com/rtc",
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("must end in /livekit", result.stderr)
@@ -339,10 +339,10 @@ class MeetingsInstallTests(unittest.TestCase):
         never connects while LiveKit keeps creating empty rooms. The site's own
         address is the only value that can work."""
         output = self.install_with_meetings(
-            PACA_ADDRESS="paca.example.com",
+            INTERSTORM_ADDRESS="interstorm.example.com",
             LIVEKIT_PUBLIC_URL="ws://localhost/livekit",
         )
-        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://paca.example.com/livekit")
+        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://interstorm.example.com/livekit")
         self.assertIn("only works on this machine", output)
 
     def test_install_keeps_a_loopback_livekit_url_on_a_localhost_site(self):
@@ -350,7 +350,7 @@ class MeetingsInstallTests(unittest.TestCase):
         self.assert_env("LIVEKIT_PUBLIC_URL", "ws://localhost/livekit")
 
     def test_install_drops_pull_for_locally_built_images(self):
-        self.run_script("install.sh", PACA_API_IMAGE="paca-fork-api:local-abc1234")
+        self.run_script("install.sh", INTERSTORM_API_IMAGE="interstorm-fork-api:local-abc1234")
         self.assertNotIn("--pull always", self.up_call())
 
     def test_install_keeps_pull_for_registry_images(self):
@@ -410,10 +410,10 @@ class MeetingsInstallTests(unittest.TestCase):
         """The install that shipped the broken value only ever checked it was
         non-empty, so upgrading has to fix it in place: a loopback URL means an
         empty room and a page that never connects, never an error."""
-        self.install_with_meetings(PACA_ADDRESS="paca.example.com")
+        self.install_with_meetings(INTERSTORM_ADDRESS="interstorm.example.com")
         self.set_env("LIVEKIT_PUBLIC_URL", "ws://localhost/livekit")
         output = self.run_script("upgrade.sh")
-        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://paca.example.com/livekit")
+        self.assert_env("LIVEKIT_PUBLIC_URL", "wss://interstorm.example.com/livekit")
         self.assertIn("no browser outside this host can reach that", output)
 
     def test_upgrade_derives_the_livekit_url_from_site_address(self):
@@ -430,7 +430,7 @@ class MeetingsInstallTests(unittest.TestCase):
     def test_upgrade_keeps_an_explicit_livekit_host(self):
         """A media server on its own host is a supported setup, so a value that
         is already reachable must survive untouched."""
-        self.install_with_meetings(PACA_ADDRESS="paca.example.com")
+        self.install_with_meetings(INTERSTORM_ADDRESS="interstorm.example.com")
         self.set_env("LIVEKIT_PUBLIC_URL", "wss://meet.example.net/livekit")
         self.run_script("upgrade.sh")
         self.assert_env("LIVEKIT_PUBLIC_URL", "wss://meet.example.net/livekit")
@@ -440,11 +440,11 @@ class MeetingsInstallTests(unittest.TestCase):
         env_file = self.install_dir / ".env"
         env_file.write_text(
             env_file.read_text().replace(
-                "PACA_API_IMAGE=", "PACA_API_IMAGE=paca-fork-api:local-abc1234\n#"
+                "INTERSTORM_API_IMAGE=", "INTERSTORM_API_IMAGE=interstorm-fork-api:local-abc1234\n#"
             )
         )
-        self.run_script("upgrade.sh", PACA_VERSION="v9.9.9")
-        self.assert_env("PACA_API_IMAGE", "paca-fork-api:local-abc1234")
+        self.run_script("upgrade.sh", INTERSTORM_VERSION="v9.9.9")
+        self.assert_env("INTERSTORM_API_IMAGE", "interstorm-fork-api:local-abc1234")
         calls = self.calls.read_text()
         self.assertFalse(
             [line for line in calls.splitlines() if line.endswith(" pull")],
@@ -457,15 +457,15 @@ class BuildImagesTests(unittest.TestCase):
     """scripts/build-images.sh builds from the checkout and pins .env."""
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory(prefix="paca-build-")
+        self.tmp = tempfile.TemporaryDirectory(prefix="interstorm-build-")
         self.addCleanup(self.tmp.cleanup)
         self.work = Path(self.tmp.name)
         self.install_dir = self.work / "install"
         self.install_dir.mkdir()
         self.env_file = self.install_dir / ".env"
         self.env_file.write_text(
-            "PACA_API_IMAGE=pacaai/paca-api:latest\n"
-            "PACA_WEB_IMAGE=pacaai/paca-web:latest\n"
+            "INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:latest\n"
+            "INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:latest\n"
             "MEETINGS_ENABLED=false\n"
         )
         self.bin_dir = self.work / "bin"
@@ -502,7 +502,7 @@ class BuildImagesTests(unittest.TestCase):
                 "api",
                 "web",
                 "--prefix",
-                "paca-fork",
+                "interstorm-fork",
                 "--tag",
                 "local-abc1234",
                 "--env-file",
@@ -512,18 +512,18 @@ class BuildImagesTests(unittest.TestCase):
         calls = self.calls.read_text()
         self.assertIn(f"-f {ROOT}/services/api/Dockerfile", calls)
         self.assertIn(f"-f {ROOT}/apps/web/Dockerfile", calls)
-        self.assertIn("paca-fork-api:local-abc1234", calls)
-        self.assertIn("paca-fork-web:local-abc1234", calls)
+        self.assertIn("interstorm-fork-api:local-abc1234", calls)
+        self.assertIn("interstorm-fork-web:local-abc1234", calls)
         text = self.env_file.read_text()
-        self.assertIn("PACA_API_IMAGE=paca-fork-api:local-abc1234\n", text)
-        self.assertIn("PACA_WEB_IMAGE=paca-fork-web:local-abc1234\n", text)
-        self.assertEqual(text.count("PACA_API_IMAGE="), 1)
+        self.assertIn("INTERSTORM_API_IMAGE=interstorm-fork-api:local-abc1234\n", text)
+        self.assertIn("INTERSTORM_WEB_IMAGE=interstorm-fork-web:local-abc1234\n", text)
+        self.assertEqual(text.count("INTERSTORM_API_IMAGE="), 1)
         self.assertIn("--force-recreate", output)
         self.assertTrue(list(self.install_dir.glob(".env.bak.*")))
 
     def test_mentions_the_meetings_profile_when_enabled(self):
         self.env_file.write_text(
-            "PACA_API_IMAGE=a\nMEETINGS_ENABLED=true\n"
+            "INTERSTORM_API_IMAGE=a\nMEETINGS_ENABLED=true\n"
         )
         output = self.assert_ok(
             self.run_build(
@@ -534,14 +534,14 @@ class BuildImagesTests(unittest.TestCase):
 
     def test_prints_the_env_lines_without_an_install_dir(self):
         output = self.assert_ok(self.run_build("api", "--tag", "local-abc1234"))
-        self.assertIn("PACA_API_IMAGE=paca-fork-api:local-abc1234", output)
+        self.assertIn("INTERSTORM_API_IMAGE=interstorm-fork-api:local-abc1234", output)
 
     def test_agent_server_uses_the_goose_repository_name(self):
         self.assert_ok(
             self.run_build(
                 "agent-server",
                 "--prefix",
-                "paca-fork",
+                "interstorm-fork",
                 "--tag",
                 "local-abc1234",
                 "--env-file",
@@ -549,7 +549,7 @@ class BuildImagesTests(unittest.TestCase):
             )
         )
         self.assertIn(
-            "AGENT_SERVER_IMAGE=paca-fork-agent-server-goose:local-abc1234",
+            "AGENT_SERVER_IMAGE=interstorm-fork-agent-server-goose:local-abc1234",
             self.env_file.read_text(),
         )
 
@@ -570,7 +570,7 @@ class BuildImagesTests(unittest.TestCase):
         self.assertIn("does not start with 'local-'", result.stdout + result.stderr)
 
     def test_rejects_an_invalid_prefix(self):
-        result = self.run_build("api", "--prefix", "Paca/Upper", "--tag", "local-x")
+        result = self.run_build("api", "--prefix", "Interstorm PRO/Upper", "--tag", "local-x")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Invalid --prefix", result.stderr)
 

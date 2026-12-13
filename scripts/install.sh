@@ -1,41 +1,41 @@
 #!/usr/bin/env bash
-# Paca – interactive install script
+# Interstorm PRO – interactive install script
 #
 # Downloads the pre-built release artifacts and walks you through setup.
 #
 # ── Recommended (interactive) ────────────────────────────────────────────────
-#   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh -o install.sh
+#   curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh -o install.sh
 #   bash install.sh
 #
 # ── Fork branch ───────────────────────────────────────────────────────────────
 #   Fetch the script and deployment assets from a Git branch instead of a release:
-#   curl -fsSL https://raw.githubusercontent.com/ChupaUps/paca/master/scripts/install.sh | \
-#     PACA_SOURCE_REPO=ChupaUps/paca PACA_SOURCE_REF=master bash
+#   curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/install.sh | \
+#     INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master bash
 #
 #   Branch mode only changes which deployment files are downloaded — the
-#   containers still come from PACA_IMAGE_PREFIX. To run the fork's own code,
+#   containers still come from INTERSTORM_IMAGE_PREFIX. To run the fork's own code,
 #   build it with scripts/build-images.sh from a checkout and pass the resulting
-#   PACA_API_IMAGE / PACA_WEB_IMAGE / ... values in (see deploy/README.md,
+#   INTERSTORM_API_IMAGE / INTERSTORM_WEB_IMAGE / ... values in (see deploy/README.md,
 #   "Building images from your own fork").
 #
 # ── Non-interactive (CI, scripts, AI coding agents) ──────────────────────────
-#   Set PACA_YES=1. This is REQUIRED for unattended use — without it, any
+#   Set INTERSTORM_YES=1. This is REQUIRED for unattended use — without it, any
 #   prompt this script reaches will block on a `read`, and in a sandbox that
 #   provides a pty but no human to type into it, that read never returns.
-#   PACA_YES=1 alone is enough to guarantee zero prompts (every field falls
+#   INTERSTORM_YES=1 alone is enough to guarantee zero prompts (every field falls
 #   back to a sane default, generating fresh random secrets as needed); add
 #   any of the variables below beforehand to steer specific choices instead
 #   of accepting the default.
 #
-#   PACA_YES=1 bash install.sh
+#   INTERSTORM_YES=1 bash install.sh
 #   # or, without a local copy of the script at all:
-#   PACA_YES=1 bash <(curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh)
+#   INTERSTORM_YES=1 bash <(curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh)
 #
 # ── AI agents: use this script, not a hand-rolled docker-compose/.env ───────
 #   This script is the source of truth for a working deployment — it pins
 #   compatible image tags, generates every required secret with the right
 #   format/length, and writes a `.env` the bundled Caddyfile and compose file
-#   expect. Prefer `PACA_YES=1 bash install.sh` (with env overrides below)
+#   expect. Prefer `INTERSTORM_YES=1 bash install.sh` (with env overrides below)
 #   over reconstructing docker-compose.yml / .env by hand from the README —
 #   it is less likely to drift from what a given release actually needs.
 #
@@ -43,29 +43,29 @@
 #   Variables named after an actual `.env` key (DATABASE_URL, STORAGE_*,
 #   BACKUP_*, PUBLIC_URL, GATEWAY_PORT, ADMIN_*, ENCRYPTION_KEY, JWT_SECRET,
 #   POSTGRES_PASSWORD, INTERNAL_API_KEY) are written to `.env`
-#   verbatim when set. Variables prefixed `PACA_` are installer-only choices
-#   that steer which branch of a prompt is taken. PACA_WEB, PACA_AGENT_RUNNER,
-#   PACA_SOURCE_REPO, PACA_SOURCE_REF, PACA_IMAGE_PREFIX, and
-#   PACA_AGENT_SERVER_IMAGE_PREFIX are also written to `.env` so upgrade.sh can
+#   verbatim when set. Variables prefixed `INTERSTORM_` are installer-only choices
+#   that steer which branch of a prompt is taken. INTERSTORM_WEB, INTERSTORM_AGENT_RUNNER,
+#   INTERSTORM_SOURCE_REPO, INTERSTORM_SOURCE_REF, INTERSTORM_IMAGE_PREFIX, and
+#   INTERSTORM_AGENT_SERVER_IMAGE_PREFIX are also written to `.env` so upgrade.sh can
 #   preserve the selected topology, download source, and image repositories.
 #   Every variable below is optional; unset ones get a generated or default
 #   value. Secrets left unset are auto-generated and printed at the end of a
 #   successful run (and saved in `.env`) — nothing is silently left blank.
 #
 #   General
-#     PACA_DIR                    Installation directory              (default: ./paca)
-#     PACA_VERSION                Release tag / image tag to install    (default: the release this
+#     INTERSTORM_DIR                    Installation directory              (default: ./interstorm)
+#     INTERSTORM_VERSION                Release tag / image tag to install    (default: the release this
 #                                  script shipped with, or latest when run from a checkout)
-#     PACA_SOURCE_REPO            GitHub owner/repository for assets    (default: Paca-AI/paca)
-#     PACA_SOURCE_REF             Git branch or tag for raw assets;     (default: unset = releases)
+#     INTERSTORM_SOURCE_REPO            GitHub owner/repository for assets    (default: InterstormPRO/interstorm)
+#     INTERSTORM_SOURCE_REF             Git branch or tag for raw assets;     (default: unset = releases)
 #                                  when set, deploy/ paths are read from raw.githubusercontent.com
-#     PACA_IMAGE_PREFIX           Docker repository prefix for the    (default: pacaai/paca)
+#     INTERSTORM_IMAGE_PREFIX           Docker repository prefix for the    (default: ghcr.io/interstormpro/interstorm)
 #                                  API, web, realtime, agent-runner and
 #                                  doc-worker images
-#     PACA_DOC_WORKER_IMAGE       Overrides just the document-worker image
-#     PACA_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix (default: ghcr.io/paca-ai/paca)
-#     PACA_YES                    Skip prompts, use defaults           (set to 1)
-#     PACA_START                  Pull images and start after writing  (default: yes)
+#     INTERSTORM_DOC_WORKER_IMAGE       Overrides just the document-worker image
+#     INTERSTORM_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix (default: ghcr.io/interstormpro/interstorm)
+#     INTERSTORM_YES                    Skip prompts, use defaults           (set to 1)
+#     INTERSTORM_START                  Pull images and start after writing  (default: yes)
 #                                  config; yes/no.
 #
 #   Admin account
@@ -93,7 +93,7 @@
 #
 #   Knowledge base (bundled pgvector container)
 #     KB_DATABASE                  Database name inside the kb container
-#                                  (default: paca_kb)
+#                                  (default: interstorm_kb)
 #     KB_POSTGRES_PASSWORD         Superuser password of the kb container
 #                                  (default: auto-generated)
 #     KB_APP_PASSWORD              Password of the kb_app role that owns the
@@ -115,32 +115,32 @@
 #   Object storage
 #     STORAGE_PROVIDER             rustfs/s3                           (default: rustfs)
 #     STORAGE_REGION                                                   (default: us-east-1)
-#     STORAGE_BUCKET                Required if STORAGE_PROVIDER=s3     (default: paca for rustfs)
+#     STORAGE_BUCKET                Required if STORAGE_PROVIDER=s3     (default: interstorm for rustfs)
 #     STORAGE_ACCESS_KEY_ID         Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
 #     STORAGE_SECRET_ACCESS_KEY     Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
 #
 #   Network
-#     PACA_ADDRESS                 Domain or IP Paca is reachable at    (default: localhost)
-#     PACA_HTTPS                   yes/no; ignored for localhost        (default: yes)
+#     INTERSTORM_ADDRESS                 Domain or IP Interstorm PRO is reachable at    (default: localhost)
+#     INTERSTORM_HTTPS                   yes/no; ignored for localhost        (default: yes)
 #     GATEWAY_PORT                 Only used when serving plain HTTP    (default: 80)
 #     PUBLIC_URL                   Full public URL, no trailing slash   (default: derived from the above)
 #     GIT_WEBHOOK_PUBLIC_URL       Optional separate Git webhook origin  (default: PUBLIC_URL)
 #
 #   Web app
-#     PACA_WEB                     bundled/external                    (default: bundled)
+#     INTERSTORM_WEB                     bundled/external                    (default: bundled)
 #
 #   Agent Runner
-#     PACA_AGENT_RUNNER             yes/no                               (default: yes)
+#     INTERSTORM_AGENT_RUNNER             yes/no                               (default: yes)
 #     INTERNAL_API_KEY              (default: auto-generated)
 #
 #   SSH access to environments (optional; requires Agent Runner)
-#     PACA_SSH_BASTION                    yes/no                                 (default: no)
-#     PACA_SSH_BASTION_PORT_RANGE_START   Only asked when PACA_SSH_BASTION=yes    (default: 2200)
-#     PACA_SSH_BASTION_PORT_RANGE_END     Only asked when PACA_SSH_BASTION=yes    (default: 2299)
-#     PACA_SSH_BASTION_HOST               Only asked when PACA_SSH_BASTION=yes    (default: PACA_ADDRESS)
+#     INTERSTORM_SSH_BASTION                    yes/no                                 (default: no)
+#     INTERSTORM_SSH_BASTION_PORT_RANGE_START   Only asked when INTERSTORM_SSH_BASTION=yes    (default: 2200)
+#     INTERSTORM_SSH_BASTION_PORT_RANGE_END     Only asked when INTERSTORM_SSH_BASTION=yes    (default: 2299)
+#     INTERSTORM_SSH_BASTION_HOST               Only asked when INTERSTORM_SSH_BASTION=yes    (default: INTERSTORM_ADDRESS)
 #
 #   Video meetings (optional; adds LiveKit + an audio recorder to the stack)
-#     PACA_MEETINGS                       yes/no                        (default: no;
+#     INTERSTORM_MEETINGS                       yes/no                        (default: no;
 #                                         MEETINGS_ENABLED=true also selects yes)
 #     LIVEKIT_API_KEY / LIVEKIT_API_SECRET  LiveKit credentials           (default: auto-generated)
 #     LIVEKIT_PUBLIC_URL                  Browser-facing signalling URL;   (default: wss://<PUBLIC_URL
@@ -158,7 +158,7 @@
 #     MEETING_STT_LANGUAGE                ISO code; blank auto-detects     (default: blank)
 #
 #   Document automation (the local reading tier)
-#     PACA_DOC_WORKER                   yes/no for the doc-worker container (default: yes;
+#     INTERSTORM_DOC_WORKER                   yes/no for the doc-worker container (default: yes;
 #                                       switched off only when its image is unreachable)
 #     DOC_WORKER_URL / DOC_WORKER_TOKEN address inside the compose network and  (default: the
 #                                       the token the API presents               service name /
@@ -167,13 +167,13 @@
 #     Settings → Documents stores them per installation, and DOCAUTO_OCR_* /
 #     DOCAUTO_LLM_* are only read while that page keeps a tier on "env".
 #
-#   Re-running install.sh with PACA_MEETINGS=yes against a kept .env turns
+#   Re-running install.sh with INTERSTORM_MEETINGS=yes against a kept .env turns
 #   meetings on there and fills in only the empty LIVEKIT_*/MEETING_STT_*
 #   keys — values already set are left alone. The document worker behaves the
-#   same way: a kept .env gains PACA_DOC_WORKER_IMAGE, and the profile plus URL
+#   same way: a kept .env gains INTERSTORM_DOC_WORKER_IMAGE, and the profile plus URL
 #   and token only when the image can actually be pulled.
 #
-#   PACA_WEB and PACA_AGENT_RUNNER are also written to .env, so upgrade.sh
+#   INTERSTORM_WEB and INTERSTORM_AGENT_RUNNER are also written to .env, so upgrade.sh
 #   can read the choice back and keep these services scaled to 0 automatically
 #   on future upgrades — you won't need to re-pass --scale web=0 / --scale
 #   agent-runner=0 by hand each time.
@@ -182,11 +182,11 @@
 #     JWT_SECRET                    (default: auto-generated)
 #
 #   Full example — fully unattended, custom domain, S3, no Agent Runner:
-#     PACA_YES=1 \
-#     PACA_ADDRESS=paca.example.com \
+#     INTERSTORM_YES=1 \
+#     INTERSTORM_ADDRESS=interstorm.example.com \
 #     STORAGE_PROVIDER=s3 STORAGE_BUCKET=my-bucket \
 #     STORAGE_ACCESS_KEY_ID=AKIA... STORAGE_SECRET_ACCESS_KEY=... \
-#     PACA_AGENT_RUNNER=no \
+#     INTERSTORM_AGENT_RUNNER=no \
 #     ADMIN_PASSWORD='a-strong-password' \
 #     bash install.sh
 
@@ -225,12 +225,12 @@ has_ctty() { { : </dev/tty; } 2>/dev/null; }
 
 # is_noninteractive
 # True exactly when ask() below would resolve to its default without ever
-# blocking on real input — PACA_YES=1, or neither stdin nor /dev/tty is
+# blocking on real input — INTERSTORM_YES=1, or neither stdin nor /dev/tty is
 # available to read from. Mirrors ask()'s own branching so fail-fast
 # validation (below) only fires for the cases that would otherwise loop
 # forever; a genuinely interactive session can just be re-prompted instead.
 is_noninteractive() {
-    [[ "${PACA_YES:-0}" == "1" ]] && return 0
+    [[ "${INTERSTORM_YES:-0}" == "1" ]] && return 0
     [[ -t 0 ]] && return 1
     has_ctty && return 1
     return 0
@@ -290,7 +290,7 @@ ask() {
     fi
 
     local _input=""
-    if [[ "${PACA_YES:-0}" == "1" ]]; then
+    if [[ "${INTERSTORM_YES:-0}" == "1" ]]; then
         printf -v "$_var" %s "${default}"
         return
     fi
@@ -312,7 +312,7 @@ ask_secret() {
     local _input=""
     local prompt="${BOLD}→${RESET} ${question} ${DIM}(hidden)${RESET}: "
 
-    if [[ "${PACA_YES:-0}" == "1" ]]; then
+    if [[ "${INTERSTORM_YES:-0}" == "1" ]]; then
         printf -v "$_var" %s ""
         return
     fi
@@ -325,7 +325,7 @@ ask_secret() {
 }
 
 # ask_choice VAR "Question" default_idx option1 option2 ...
-# default_idx is the 1-based option picked under PACA_YES=1 (or a bare
+# default_idx is the 1-based option picked under INTERSTORM_YES=1 (or a bare
 # Enter) — callers compute it from an env var so a choice can be steered
 # non-interactively instead of always landing on option 1.
 # Returns the chosen option string.
@@ -432,60 +432,60 @@ image_is_reachable() {
 # whatever :latest happens to resolve to. The source tree keeps "latest" so a
 # checkout run directly still behaves sensibly. Keep this a standalone
 # `NAME="value"` assignment — CD's sed matches on that exact shape.
-PACA_DEFAULT_VERSION="latest"
+INTERSTORM_DEFAULT_VERSION="latest"
 
-PACA_VERSION="${PACA_VERSION:-$PACA_DEFAULT_VERSION}"
-PACA_SOURCE_REPO="${PACA_SOURCE_REPO:-Paca-AI/paca}"
-PACA_SOURCE_REF="${PACA_SOURCE_REF:-}"
-PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX:-pacaai/paca}"
-PACA_IMAGE_PREFIX="${PACA_IMAGE_PREFIX%/}"
-PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX:-ghcr.io/paca-ai/paca}"
-PACA_AGENT_SERVER_IMAGE_PREFIX="${PACA_AGENT_SERVER_IMAGE_PREFIX%/}"
+INTERSTORM_VERSION="${INTERSTORM_VERSION:-$INTERSTORM_DEFAULT_VERSION}"
+INTERSTORM_SOURCE_REPO="${INTERSTORM_SOURCE_REPO:-InterstormPRO/interstorm}"
+INTERSTORM_SOURCE_REF="${INTERSTORM_SOURCE_REF:-}"
+INTERSTORM_IMAGE_PREFIX="${INTERSTORM_IMAGE_PREFIX:-ghcr.io/interstormpro/interstorm}"
+INTERSTORM_IMAGE_PREFIX="${INTERSTORM_IMAGE_PREFIX%/}"
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX:-ghcr.io/interstormpro/interstorm}"
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX%/}"
 
-if [[ ! "$PACA_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-    die "Invalid PACA_SOURCE_REPO: expected GitHub owner/repository (for example ChupaUps/paca)."
+if [[ ! "$INTERSTORM_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    die "Invalid INTERSTORM_SOURCE_REPO: expected GitHub owner/repository (for example Example-Fork/interstorm)."
 fi
-if [[ -n "$PACA_SOURCE_REF" && ! "$PACA_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
-    die "Invalid PACA_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."
+if [[ -n "$INTERSTORM_SOURCE_REF" && ! "$INTERSTORM_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
+    die "Invalid INTERSTORM_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."
 fi
-if [[ ! "$PACA_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_IMAGE_PREFIX##*/}" == *:* ]]; then
-    die "Invalid PACA_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+if [[ ! "$INTERSTORM_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${INTERSTORM_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid INTERSTORM_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
 fi
-if [[ ! "$PACA_AGENT_SERVER_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${PACA_AGENT_SERVER_IMAGE_PREFIX##*/}" == *:* ]]; then
-    die "Invalid PACA_AGENT_SERVER_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+if [[ ! "$INTERSTORM_AGENT_SERVER_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid INTERSTORM_AGENT_SERVER_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
 fi
 
-if [[ -n "$PACA_SOURCE_REF" ]]; then
-    RELEASE_BASE="https://raw.githubusercontent.com/${PACA_SOURCE_REPO}/${PACA_SOURCE_REF}"
+if [[ -n "$INTERSTORM_SOURCE_REF" ]]; then
+    RELEASE_BASE="https://raw.githubusercontent.com/${INTERSTORM_SOURCE_REPO}/${INTERSTORM_SOURCE_REF}"
     COMPOSE_ASSET="deploy/docker-compose.prod.yml"
     CADDY_ASSET="deploy/caddy/Caddyfile"
     LIVEKIT_ASSET="deploy/livekit/livekit.yaml"
     KB_INIT_ASSET="deploy/kb/init-kb-db.sh"
-    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO}@${PACA_SOURCE_REF}"
-elif [[ "$PACA_VERSION" == "latest" ]]; then
-    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/latest/download"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO}@${INTERSTORM_SOURCE_REF}"
+elif [[ "$INTERSTORM_VERSION" == "latest" ]]; then
+    RELEASE_BASE="https://github.com/${INTERSTORM_SOURCE_REPO}/releases/latest/download"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
     LIVEKIT_ASSET="livekit.yaml"
     KB_INIT_ASSET="init-kb-db.sh"
-    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/latest"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO} releases/latest"
 else
-    RELEASE_BASE="https://github.com/${PACA_SOURCE_REPO}/releases/download/${PACA_VERSION}"
+    RELEASE_BASE="https://github.com/${INTERSTORM_SOURCE_REPO}/releases/download/${INTERSTORM_VERSION}"
     COMPOSE_ASSET="docker-compose.yml"
     CADDY_ASSET="Caddyfile"
     LIVEKIT_ASSET="livekit.yaml"
     KB_INIT_ASSET="init-kb-db.sh"
-    SOURCE_DESCRIPTION="${PACA_SOURCE_REPO} releases/${PACA_VERSION}"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO} releases/${INTERSTORM_VERSION}"
 fi
 
 # Strip leading 'v' for Docker image tags (v1.2.3 → 1.2.3).
-IMAGE_TAG="${PACA_VERSION#v}"
+IMAGE_TAG="${INTERSTORM_VERSION#v}"
 
 # ── Preflight ─────────────────────────────────────────────────────────────────
 
 echo ""
 bold "╔══════════════════════════════════════════════════════════╗"
-bold "║         Paca  –  open-source AI-native project mgmt     ║"
+bold "║         Interstorm PRO  –  open-source AI-native project mgmt     ║"
 bold "╚══════════════════════════════════════════════════════════╝"
 echo ""
 
@@ -511,11 +511,11 @@ info "Docker OK  (compose: $COMPOSE_CMD)"
 
 heading "Installation directory"
 
-PACA_DIR="${PACA_DIR:-./paca}"
-ask PACA_DIR "Where should Paca be installed?" "$PACA_DIR"
+INTERSTORM_DIR="${INTERSTORM_DIR:-./interstorm}"
+ask INTERSTORM_DIR "Where should Interstorm PRO be installed?" "$INTERSTORM_DIR"
 
-mkdir -p "${PACA_DIR}/caddy" "${PACA_DIR}/livekit"
-cd "${PACA_DIR}"
+mkdir -p "${INTERSTORM_DIR}/caddy" "${INTERSTORM_DIR}/livekit"
+cd "${INTERSTORM_DIR}"
 info "Working directory: $(pwd)"
 
 # ── Admin credentials ─────────────────────────────────────────────────────────
@@ -541,7 +541,7 @@ validate_username() {
 }
 
 # Fail fast (rather than looping forever on a `read` nobody will answer) if
-# an env-supplied default is already invalid under PACA_YES=1 or any other
+# an env-supplied default is already invalid under INTERSTORM_YES=1 or any other
 # non-interactive run, where every prompt below just re-returns the same
 # default. A genuinely interactive run still gets re-prompted below instead.
 if is_noninteractive && ! validate_username "$ADMIN_USERNAME"; then
@@ -603,7 +603,7 @@ fi
 heading "Encryption key"
 
 echo "  This key encrypts plugin secrets (OAuth tokens, API keys) stored in the"
-echo "  database. If you are connecting to an existing Paca database you MUST"
+echo "  database. If you are connecting to an existing Interstorm PRO database you MUST"
 echo "  supply the original key — a different key makes all existing encrypted"
 echo "  values permanently unreadable."
 echo ""
@@ -645,7 +645,7 @@ DB_DEFAULT_IDX=1
 [[ -n "${DATABASE_URL:-}" ]] && DB_DEFAULT_IDX=2
 
 DB_CHOICE=""
-ask_choice DB_CHOICE "How should Paca store data?" "$DB_DEFAULT_IDX" \
+ask_choice DB_CHOICE "How should Interstorm PRO store data?" "$DB_DEFAULT_IDX" \
     "Bundled PostgreSQL container (recommended)" \
     "External / managed PostgreSQL (bring your own)"
 
@@ -719,7 +719,7 @@ if [[ -n "$SCALE_POSTGRES" ]]; then
     SCALE_DB_BACKUP="--scale db-backup=0"
     BACKUP_ENABLED="false"
     info "Using an external database — skipping automated backups (its provider"
-    info "likely already handles this). To have Paca back it up instead, set"
+    info "likely already handles this). To have Interstorm PRO back it up instead, set"
     info "BACKUP_DIR/BACKUP_CRON/BACKUP_RETENTION_DAYS in .env and start without"
     info "--scale db-backup=0."
 else
@@ -766,7 +766,7 @@ heading "Cache / event streams"
 CACHE_DEFAULT_IDX=1
 [[ -n "${REDIS_URL:-}" ]] && CACHE_DEFAULT_IDX=2
 CACHE_CHOICE=""
-ask_choice CACHE_CHOICE "How should Paca connect to Redis/Valkey?" "$CACHE_DEFAULT_IDX" \
+ask_choice CACHE_CHOICE "How should Interstorm PRO connect to Redis/Valkey?" "$CACHE_DEFAULT_IDX" \
     "Bundled Valkey container (recommended)" \
     "External / managed Redis or Valkey (bring your own)"
 
@@ -839,7 +839,7 @@ if [[ "$STORAGE_CHOICE" == *"AWS"* ]]; then
 else
     STORAGE_PROVIDER="rustfs"
     STORAGE_REGION="${STORAGE_REGION:-us-east-1}"
-    STORAGE_BUCKET="${STORAGE_BUCKET:-paca}"
+    STORAGE_BUCKET="${STORAGE_BUCKET:-interstorm}"
     STORAGE_ACCESS_KEY_ID="${STORAGE_ACCESS_KEY_ID:-$(rand_alnum 16)}"
     STORAGE_SECRET_ACCESS_KEY="${STORAGE_SECRET_ACCESS_KEY:-$(rand_alnum 32)}"
     info "Self-hosted RustFS will be started."
@@ -858,7 +858,7 @@ echo "  over plain HTTP instead, since it never needs (or can get) a certificate
 echo ""
 
 ADDRESS=""
-ask ADDRESS "Domain name (recommended) or IP address Paca will be accessible at" "${PACA_ADDRESS:-localhost}"
+ask ADDRESS "Domain name (recommended) or IP address Interstorm PRO will be accessible at" "${INTERSTORM_ADDRESS:-localhost}"
 
 GATEWAY_PORT="${GATEWAY_PORT:-80}"
 
@@ -866,7 +866,7 @@ if [[ "$ADDRESS" == "localhost" ]]; then
     USE_HTTPS="no"
     info "Using localhost — serving over plain HTTP."
 else
-    yes_no USE_HTTPS "Serve over HTTPS?" "${PACA_HTTPS:-y}"
+    yes_no USE_HTTPS "Serve over HTTPS?" "${INTERSTORM_HTTPS:-y}"
 fi
 
 if [[ "$USE_HTTPS" == "yes" ]]; then
@@ -878,7 +878,7 @@ if [[ "$USE_HTTPS" == "yes" ]]; then
     warn "Ports 80 and 443 must both be reachable from the internet for Let's Encrypt to succeed."
 else
     SITE_ADDRESS=":80"
-    ask GATEWAY_PORT "Gateway port (the port Paca will be accessible on)" "$GATEWAY_PORT"
+    ask GATEWAY_PORT "Gateway port (the port Interstorm PRO will be accessible on)" "$GATEWAY_PORT"
 
     # Derive a sensible default public URL from the port.
     if [[ "$GATEWAY_PORT" == "80" ]]; then
@@ -887,7 +887,7 @@ else
         _DEFAULT_PUBLIC_URL="http://${ADDRESS}:${GATEWAY_PORT}"
     fi
 
-    ask PUBLIC_URL "Public URL (full URL where Paca will be accessible, no trailing slash)" "${PUBLIC_URL:-$_DEFAULT_PUBLIC_URL}"
+    ask PUBLIC_URL "Public URL (full URL where Interstorm PRO will be accessible, no trailing slash)" "${PUBLIC_URL:-$_DEFAULT_PUBLIC_URL}"
 fi
 
 PUBLIC_URL="${PUBLIC_URL%/}"  # strip trailing slash
@@ -911,7 +911,7 @@ fi
 heading "Web application"
 
 WEB_DEFAULT_IDX=1
-[[ "${PACA_WEB:-}" == "external" ]] && WEB_DEFAULT_IDX=2
+[[ "${INTERSTORM_WEB:-}" == "external" ]] && WEB_DEFAULT_IDX=2
 
 WEB_CHOICE=""
 ask_choice WEB_CHOICE "How do you want to serve the web app?" "$WEB_DEFAULT_IDX" \
@@ -921,7 +921,7 @@ ask_choice WEB_CHOICE "How do you want to serve the web app?" "$WEB_DEFAULT_IDX"
 SCALE_WEB=""
 if [[ "$WEB_CHOICE" == *"External"* ]]; then
     SCALE_WEB="--scale web=0"
-    PACA_WEB="external"
+    INTERSTORM_WEB="external"
     echo ""
     warn "The web container will be skipped."
     warn "Build the SPA from source and deploy the dist/ folder to your CDN."
@@ -929,7 +929,7 @@ if [[ "$WEB_CHOICE" == *"External"* ]]; then
     echo ""
     info "The gateway will still serve /api/, /ws/, and /storage/ routes."
 else
-    PACA_WEB="bundled"
+    INTERSTORM_WEB="bundled"
     info "Bundled web container will be started."
 fi
 
@@ -942,7 +942,7 @@ echo "  It requires access to the Docker socket on the host machine."
 echo ""
 
 INCLUDE_AGENT_RUNNER="yes"
-yes_no INCLUDE_AGENT_RUNNER "Include the Agent Runner service?" "${PACA_AGENT_RUNNER:-y}"
+yes_no INCLUDE_AGENT_RUNNER "Include the Agent Runner service?" "${INTERSTORM_AGENT_RUNNER:-y}"
 
 SCALE_AGENT_RUNNER=""
 INTERNAL_API_KEY="${INTERNAL_API_KEY:-$(rand_hex 32)}"
@@ -978,11 +978,11 @@ if [[ "$INCLUDE_AGENT_RUNNER" == "yes" ]]; then
     echo ""
 
     ENABLE_SSH_BASTION="no"
-    yes_no ENABLE_SSH_BASTION "Enable SSH access to environments?" "${PACA_SSH_BASTION:-n}"
+    yes_no ENABLE_SSH_BASTION "Enable SSH access to environments?" "${INTERSTORM_SSH_BASTION:-n}"
 
     if [[ "$ENABLE_SSH_BASTION" == "yes" ]]; then
-        ask SSH_BASTION_PORT_RANGE_START "SSH bastion port range start" "${PACA_SSH_BASTION_PORT_RANGE_START:-2200}"
-        ask SSH_BASTION_PORT_RANGE_END "SSH bastion port range end" "${PACA_SSH_BASTION_PORT_RANGE_END:-2299}"
+        ask SSH_BASTION_PORT_RANGE_START "SSH bastion port range start" "${INTERSTORM_SSH_BASTION_PORT_RANGE_START:-2200}"
+        ask SSH_BASTION_PORT_RANGE_END "SSH bastion port range end" "${INTERSTORM_SSH_BASTION_PORT_RANGE_END:-2299}"
         # agent-runner's own validatePortRange refuses to boot on a bad
         # range — catch it here instead of at a confusing startup failure.
         if ! [[ "$SSH_BASTION_PORT_RANGE_START" =~ ^[0-9]+$ && "$SSH_BASTION_PORT_RANGE_END" =~ ^[0-9]+$ ]]; then
@@ -990,7 +990,7 @@ if [[ "$INCLUDE_AGENT_RUNNER" == "yes" ]]; then
         elif (( 10#$SSH_BASTION_PORT_RANGE_END < 10#$SSH_BASTION_PORT_RANGE_START )); then
             die "SSH bastion port range end (${SSH_BASTION_PORT_RANGE_END}) must be >= start (${SSH_BASTION_PORT_RANGE_START})."
         fi
-        ask SSH_BASTION_HOST "Public host/IP to show in the ssh connect command" "${PACA_SSH_BASTION_HOST:-$ADDRESS}"
+        ask SSH_BASTION_HOST "Public host/IP to show in the ssh connect command" "${INTERSTORM_SSH_BASTION_HOST:-$ADDRESS}"
         warn "Make sure ports ${SSH_BASTION_PORT_RANGE_START}-${SSH_BASTION_PORT_RANGE_END} are reachable from wherever your users will ssh from (firewall/router forwarding, security group, etc.)."
     else
         info "SSH access will be left disabled. Enable later by setting SSH_BASTION_PORT_RANGE_START/_END in .env and restarting."
@@ -1006,10 +1006,10 @@ echo "  Adds the LiveKit media server and its recorder to this stack; transcript
 echo "  calls an OpenAI-compatible /audio/transcriptions endpoint you provide."
 echo ""
 
-# PACA_MEETINGS is the installer knob; MEETINGS_ENABLED is the .env key, so a
+# INTERSTORM_MEETINGS is the installer knob; MEETINGS_ENABLED is the .env key, so a
 # value of either selects "yes" and a scripted run stays consistent.
 _meetings_default="n"
-case "$(printf '%s' "${PACA_MEETINGS:-${MEETINGS_ENABLED:-}}" | tr '[:upper:]' '[:lower:]')" in
+case "$(printf '%s' "${INTERSTORM_MEETINGS:-${MEETINGS_ENABLED:-}}" | tr '[:upper:]' '[:lower:]')" in
     1|y|yes|true) _meetings_default="y" ;;
 esac
 ENABLE_MEETINGS="no"
@@ -1117,19 +1117,19 @@ echo "  megabytes); which reading tiers a run may use is configured afterwards i
 echo "  Admin -> Settings -> Documents, not here."
 echo ""
 
-# On by default. PACA_DOC_WORKER=no (or an image that isn't reachable) is the
+# On by default. INTERSTORM_DOC_WORKER=no (or an image that isn't reachable) is the
 # only way off: the compose service sits behind the `doc-worker` profile because
 # upstream publishes no image for it, and starting it unconditionally would
 # break `compose pull` on every installation whose registry doesn't have it.
 # Whether the image is really there is settled below, once the effective .env is
 # known — a kept .env carries this installation's own registry prefix.
 _doc_worker_choice="auto"
-case "$(printf '%s' "${PACA_DOC_WORKER:-}" | tr '[:upper:]' '[:lower:]')" in
+case "$(printf '%s' "${INTERSTORM_DOC_WORKER:-}" | tr '[:upper:]' '[:lower:]')" in
     0 | n | no | false | off) _doc_worker_choice="no" ;;
 esac
-DOC_WORKER_IMAGE_VALUE="${PACA_DOC_WORKER_IMAGE:-${PACA_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}"
+DOC_WORKER_IMAGE_VALUE="${INTERSTORM_DOC_WORKER_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}"
 if [[ "$_doc_worker_choice" == "no" ]]; then
-    info "Document worker will be left off (PACA_DOC_WORKER=${PACA_DOC_WORKER})."
+    info "Document worker will be left off (INTERSTORM_DOC_WORKER=${INTERSTORM_DOC_WORKER})."
 else
     info "Looking for ${DOC_WORKER_IMAGE_VALUE} when the configuration is written."
 fi
@@ -1210,7 +1210,7 @@ unset _kb_var
 
 # Video meetings are opt-in, so a kept .env that was written with them off
 # carries MEETINGS_ENABLED=false and empty LiveKit/STT keys. An explicit
-# PACA_MEETINGS=yes turns them on there and fills in only what is empty —
+# INTERSTORM_MEETINGS=yes turns them on there and fills in only what is empty —
 # existing credentials, URLs and models stay exactly as they are.
 if [[ "$KEEP_ENV" == "yes" && "$ENABLE_MEETINGS" == "yes" ]]; then
     _meetings_changed=0
@@ -1250,18 +1250,18 @@ fi
 # has the profile switched on is left on without a probe — a registry refusing an
 # anonymous manifest request is not a reason to turn a working tier off.
 if [[ "$KEEP_ENV" == "yes" ]]; then
-    _dw_prefix="$(get_env_var .env PACA_IMAGE_PREFIX)"
-    [[ -n "$_dw_prefix" ]] || _dw_prefix="$PACA_IMAGE_PREFIX"
-    _dw_api="$(get_env_var .env PACA_API_IMAGE)"
+    _dw_prefix="$(get_env_var .env INTERSTORM_IMAGE_PREFIX)"
+    [[ -n "$_dw_prefix" ]] || _dw_prefix="$INTERSTORM_IMAGE_PREFIX"
+    _dw_api="$(get_env_var .env INTERSTORM_API_IMAGE)"
     _dw_tag="${_dw_api##*:}"
     if [[ -z "$_dw_tag" || "$_dw_tag" == "$_dw_api" ]]; then
         _dw_tag="$IMAGE_TAG"
     fi
-    _dw_image="$(get_env_var .env PACA_DOC_WORKER_IMAGE)"
+    _dw_image="$(get_env_var .env INTERSTORM_DOC_WORKER_IMAGE)"
     if [[ -z "$_dw_image" ]]; then
         _dw_image="${_dw_prefix}-doc-worker:${_dw_tag}"
-        set_env_var .env PACA_DOC_WORKER_IMAGE "$_dw_image"
-        info "Added PACA_DOC_WORKER_IMAGE to the kept .env (${_dw_image})."
+        set_env_var .env INTERSTORM_DOC_WORKER_IMAGE "$_dw_image"
+        info "Added INTERSTORM_DOC_WORKER_IMAGE to the kept .env (${_dw_image})."
     fi
     case ",$(get_env_var .env COMPOSE_PROFILES)," in
         *,doc-worker,*) _dw_enabled="yes" ;;
@@ -1282,13 +1282,13 @@ fi
 
 if [[ "$_dw_enabled" == "no" ]]; then
     if [[ "$_doc_worker_choice" == "no" ]]; then
-        info "Document worker will be left off (PACA_DOC_WORKER=no)."
+        info "Document worker will be left off (INTERSTORM_DOC_WORKER=no)."
     else
         warn "No image ${_dw_image} on this host or in its registry, so the document worker stays off."
         warn "A document with its own text still parses; a scanned PDF or photo then needs cloud OCR or a vision model."
         echo "    To turn it on later, give the host an image and re-run scripts/upgrade.sh:"
-        echo "      docker build -t paca-doc-worker:latest services/doc-worker"
-        echo "      or point PACA_DOC_WORKER_IMAGE at a registry that publishes it"
+        echo "      docker build -t interstorm-doc-worker:latest services/doc-worker"
+        echo "      or point INTERSTORM_DOC_WORKER_IMAGE at a registry that publishes it"
         echo "      (a fork builds one with .github/workflows/fork-images.yml)"
     fi
 fi
@@ -1333,7 +1333,7 @@ if [[ "$KEEP_ENV" == "no" ]]; then
     JWT_SECRET="${JWT_SECRET:-$(rand_hex 32)}"
 
     cat >.env <<EOF
-# ── Paca environment ──────────────────────────────────────────────────────────
+# ── Interstorm PRO environment ──────────────────────────────────────────────────────────
 # Generated by install.sh  $(date -u '+%Y-%m-%dT%H:%M:%SZ')
 #
 # To reconfigure: edit this file, then run:
@@ -1342,19 +1342,19 @@ if [[ "$KEEP_ENV" == "no" ]]; then
 
 # ── Download source and image repositories ───────────────────────────────────
 # Recorded so upgrade.sh can keep using the same fork/branch and repositories.
-PACA_SOURCE_REPO=${PACA_SOURCE_REPO}
-PACA_SOURCE_REF=${PACA_SOURCE_REF}
-PACA_IMAGE_PREFIX=${PACA_IMAGE_PREFIX}
-PACA_AGENT_SERVER_IMAGE_PREFIX=${PACA_AGENT_SERVER_IMAGE_PREFIX}
+INTERSTORM_SOURCE_REPO=${INTERSTORM_SOURCE_REPO}
+INTERSTORM_SOURCE_REF=${INTERSTORM_SOURCE_REF}
+INTERSTORM_IMAGE_PREFIX=${INTERSTORM_IMAGE_PREFIX}
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX=${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}
 
 # ── Image versions ────────────────────────────────────────────────────────────
-PACA_API_IMAGE=${PACA_API_IMAGE:-${PACA_IMAGE_PREFIX}-api:${IMAGE_TAG}}
-PACA_WEB_IMAGE=${PACA_WEB_IMAGE:-${PACA_IMAGE_PREFIX}-web:${IMAGE_TAG}}
-PACA_REALTIME_IMAGE=${PACA_REALTIME_IMAGE:-${PACA_IMAGE_PREFIX}-realtime:${IMAGE_TAG}}
-PACA_AGENT_RUNNER_IMAGE=${PACA_AGENT_RUNNER_IMAGE:-${PACA_IMAGE_PREFIX}-agent-runner:${IMAGE_TAG}}
+INTERSTORM_API_IMAGE=${INTERSTORM_API_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-api:${IMAGE_TAG}}
+INTERSTORM_WEB_IMAGE=${INTERSTORM_WEB_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-web:${IMAGE_TAG}}
+INTERSTORM_REALTIME_IMAGE=${INTERSTORM_REALTIME_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-realtime:${IMAGE_TAG}}
+INTERSTORM_AGENT_RUNNER_IMAGE=${INTERSTORM_AGENT_RUNNER_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-agent-runner:${IMAGE_TAG}}
 # Only pulled when the doc-worker profile below is on; install.sh leaves that
 # profile off when this image can't be obtained on the deploy host.
-PACA_DOC_WORKER_IMAGE=${DOC_WORKER_IMAGE_VALUE}
+INTERSTORM_DOC_WORKER_IMAGE=${DOC_WORKER_IMAGE_VALUE}
 
 ENVIRONMENT=production
 GATEWAY_PORT=${GATEWAY_PORT}
@@ -1383,8 +1383,8 @@ JWT_REFRESH_SESSION_TTL=24h
 COOKIE_SECURE=${COOKIE_SECURE}
 
 # ── Database ─────────────────────────────────────────────────────────────────
-POSTGRES_DB=paca
-POSTGRES_USER=paca
+POSTGRES_DB=interstorm
+POSTGRES_USER=interstorm
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD_VALUE}
 # Override: leave blank to use the bundled postgres container above.
 DATABASE_URL=${DATABASE_URL_OVERRIDE}
@@ -1392,7 +1392,7 @@ DATABASE_URL=${DATABASE_URL_OVERRIDE}
 # ── Knowledge base (vector store) ────────────────────────────────────────────
 # Bundled pgvector container. kb_app owns the schema and performs writes;
 # kb_reader only has SELECT and is what search (rag_search) runs under.
-KB_DATABASE=${KB_DATABASE:-paca_kb}
+KB_DATABASE=${KB_DATABASE:-interstorm_kb}
 KB_POSTGRES_PASSWORD=${KB_POSTGRES_PASSWORD}
 KB_APP_PASSWORD=${KB_APP_PASSWORD}
 KB_READER_PASSWORD=${KB_READER_PASSWORD}
@@ -1435,7 +1435,7 @@ ENCRYPTION_KEY=${ENCRYPTION_KEY}
 # ── Agent Runner ─────────────────────────────────────────────────────────────
 # Must match across api and agent-runner services.
 INTERNAL_API_KEY=${INTERNAL_API_KEY}
-AGENT_SERVER_IMAGE=${AGENT_SERVER_IMAGE:-${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}
+AGENT_SERVER_IMAGE=${AGENT_SERVER_IMAGE:-${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}
 PORT_POOL_START=10000
 PORT_POOL_SIZE=100
 WORKER_CONCURRENCY=10
@@ -1485,8 +1485,8 @@ DOC_WORKER_TOKEN=${DOC_WORKER_TOKEN_VALUE}
 # ── Service topology ─────────────────────────────────────────────────────────
 # Recorded so upgrade.sh can keep these services scaled to 0 automatically on
 # future upgrades, instead of you having to re-pass --scale flags every time.
-PACA_WEB=${PACA_WEB}
-PACA_AGENT_RUNNER=${INCLUDE_AGENT_RUNNER}
+INTERSTORM_WEB=${INTERSTORM_WEB}
+INTERSTORM_AGENT_RUNNER=${INCLUDE_AGENT_RUNNER}
 
 # ── Logging ───────────────────────────────────────────────────────────────────
 LOG_LEVEL=info
@@ -1513,7 +1513,7 @@ fi
 # The livekit services are behind `profiles: [meetings]`; without the profile
 # compose skips them entirely whichever side of the prompt above was taken, so
 # the profile follows the saved .env (a kept .env may disagree with a fresh
-# PACA_MEETINGS choice).
+# INTERSTORM_MEETINGS choice).
 PROFILE_OPTS=()
 case "$(printf '%s' "$(get_env_var .env MEETINGS_ENABLED)" | tr '[:upper:]' '[:lower:]')" in
     true | 1 | yes) PROFILE_OPTS=(--profile meetings) ;;
@@ -1542,7 +1542,7 @@ unset _var _meetings_missing
 # only on this host: `--pull always` would fail trying to fetch them from a
 # registry that never had them.
 PULL_OPTS=(--pull always)
-for _image_var in PACA_API_IMAGE PACA_WEB_IMAGE PACA_REALTIME_IMAGE PACA_AGENT_RUNNER_IMAGE PACA_DOC_WORKER_IMAGE; do
+for _image_var in INTERSTORM_API_IMAGE INTERSTORM_WEB_IMAGE INTERSTORM_REALTIME_IMAGE INTERSTORM_AGENT_RUNNER_IMAGE INTERSTORM_DOC_WORKER_IMAGE; do
     case "$(get_env_var .env "$_image_var")" in
         *:local-*) PULL_OPTS=(); break ;;
     esac
@@ -1556,7 +1556,7 @@ heading "Summary"
 echo ""
 echo -e "  ${BOLD}Directory   ${RESET}$(pwd)"
 echo -e "  ${BOLD}Source      ${RESET}${SOURCE_DESCRIPTION}"
-echo -e "  ${BOLD}Version     ${RESET}${PACA_VERSION}"
+echo -e "  ${BOLD}Version     ${RESET}${INTERSTORM_VERSION}"
 echo -e "  ${BOLD}Public URL  ${RESET}${PUBLIC_URL}"
 echo -e "  ${BOLD}HTTPS       ${RESET}$( [[ "$USE_HTTPS" == "yes" ]] && echo "Enabled (${SITE_ADDRESS})" || echo "Disabled (plain HTTP)" )"
 echo -e "  ${BOLD}Database    ${RESET}$( [[ -n "$SCALE_POSTGRES" ]] && echo "External PostgreSQL" || echo "Bundled PostgreSQL container" )"
@@ -1567,16 +1567,16 @@ echo -e "  ${BOLD}Storage     ${RESET}$( [[ "$STORAGE_PROVIDER" == "s3" ]] && ec
 echo -e "  ${BOLD}Web app     ${RESET}$( [[ -n "$SCALE_WEB" ]] && echo "External / CDN (container skipped)" || echo "Bundled container" )"
 echo -e "  ${BOLD}Agent Runner${RESET}$( [[ -n "$SCALE_AGENT_RUNNER" ]] && echo "Disabled" || echo "Enabled" )"
 echo -e "  ${BOLD}Meetings    ${RESET}$( [[ "${#PROFILE_OPTS[@]}" -gt 0 ]] && echo "Enabled (LiveKit + recorder)" || echo "Disabled" )"
-echo -e "  ${BOLD}Doc worker  ${RESET}$( [[ -n "$DOC_WORKER_URL_VALUE" ]] && echo "Enabled ($(get_env_var .env PACA_DOC_WORKER_IMAGE))" || echo "Off (scans need cloud OCR or vision)" )"
+echo -e "  ${BOLD}Doc worker  ${RESET}$( [[ -n "$DOC_WORKER_URL_VALUE" ]] && echo "Enabled ($(get_env_var .env INTERSTORM_DOC_WORKER_IMAGE))" || echo "Off (scans need cloud OCR or vision)" )"
 echo -e "  ${BOLD}Admin user  ${RESET}${ADMIN_USERNAME}"
 echo ""
 
 START="yes"
-yes_no START "Pull images and start Paca now?" "${PACA_START:-y}"
+yes_no START "Pull images and start Interstorm PRO now?" "${INTERSTORM_START:-y}"
 
 if [[ "$START" != "yes" ]]; then
     echo ""
-    warn "Installation files are ready. Start Paca manually with:"
+    warn "Installation files are ready. Start Interstorm PRO manually with:"
     echo ""
     bold "  cd $(pwd)"
     bold "  ${COMPOSE_CMD} --env-file .env ${PROFILE_OPTS[*]+${PROFILE_OPTS[*]}} up -d ${SCALE_POSTGRES} ${SCALE_VALKEY} ${SCALE_KB} ${SCALE_DB_BACKUP} ${SCALE_RUSTFS} ${SCALE_WEB} ${SCALE_AGENT_RUNNER} ${PULL_OPTS[*]+${PULL_OPTS[*]}}"
@@ -1586,7 +1586,7 @@ fi
 
 # ── Start the stack ───────────────────────────────────────────────────────────
 
-heading "Starting Paca"
+heading "Starting Interstorm PRO"
 
 # AGENT_SERVER_IMAGE isn't a docker-compose service, just an env var
 # agent-runner reads and pulls for itself — lazily, the first time a
@@ -1608,7 +1608,7 @@ heading "Starting Paca"
 # get_env_var-based read of the effective value.
 if [[ "$INCLUDE_AGENT_RUNNER" != "no" ]]; then
     _agent_server_image="$(get_env_var .env AGENT_SERVER_IMAGE)"
-    _agent_server_image="${_agent_server_image:-${PACA_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}"
+    _agent_server_image="${_agent_server_image:-${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}"
     info "Pre-pulling agent-server image (${_agent_server_image})..."
     docker pull "$_agent_server_image" || warn "Could not pre-pull ${_agent_server_image} — agent-runner will pull it on first use instead."
 fi
@@ -1699,7 +1699,7 @@ if [[ -z "$SCALE_KB" ]]; then
     fi
 
     _kb_db="$(get_env_var .env KB_DATABASE)"
-    _kb_db="${_kb_db:-paca_kb}"
+    _kb_db="${_kb_db:-interstorm_kb}"
     _kb_vector="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT extversion FROM pg_extension WHERE extname = 'vector'" 2>/dev/null || true)"
     _kb_roles="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT count(*) FROM pg_roles WHERE rolname IN ('kb_app', 'kb_reader')" 2>/dev/null || true)"
     _kb_vector="${_kb_vector//[[:space:]]/}"
@@ -1734,7 +1734,7 @@ fi
 
 echo ""
 bold "╔══════════════════════════════════════════════════════════╗"
-bold "║               Paca is starting up!                      ║"
+bold "║               Interstorm PRO is starting up!                      ║"
 bold "╚══════════════════════════════════════════════════════════╝"
 echo ""
 info "Web UI:     ${PUBLIC_URL}"

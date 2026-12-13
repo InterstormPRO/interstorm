@@ -145,16 +145,16 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      # cd.yml only publishes paca-agent-server-goose on a tagged release
+      # cd.yml only publishes interstorm-agent-server-goose on a tagged release
       # (no :latest) — CI has to build it fresh. GHA layer caching keys off
       # the Dockerfile's content, so the slow apt/nodesource/npm layer is a
       # cache hit on PRs that don't touch services/agent-server/Dockerfile.
-      - name: Build sandbox image (paca-agent-server-goose:e2e)
+      - name: Build sandbox image (interstorm-agent-server-goose:e2e)
         uses: docker/build-push-action@v7
         with:
           context: services/agent-server
           file: services/agent-server/Dockerfile
-          tags: paca-agent-server-goose:e2e
+          tags: interstorm-agent-server-goose:e2e
           push: false
           load: true
           cache-from: type=gha,scope=agent-server-goose
@@ -162,7 +162,7 @@ jobs:
 
       # TestACPClientAgainstRealGooseContainer and TestSandboxManagerLifecycle
       # (see test/e2e/helpers_test.go's rawUpstreamGooseImage) run the bare
-      # upstream image directly, not paca-agent-server-goose:e2e — and the
+      # upstream image directly, not interstorm-agent-server-goose:e2e — and the
       # build step above doesn't warm the classic Docker image store with it:
       # docker/build-push-action's default buildx driver fetches FROM's base
       # layers into BuildKit's own content store, which docker.Manager's
@@ -189,6 +189,6 @@ jobs:
         # launching several 2-core/4GiB containers at once on a standard
         # runner.
         env:
-          PACA_E2E: "1"
-          AGENT_SERVER_IMAGE: "paca-agent-server-goose:e2e"
+          INTERSTORM_E2E: "1"
+          AGENT_SERVER_IMAGE: "interstorm-agent-server-goose:e2e"
         run: go test -v -timeout 600s -parallel 4 ./test/e2e/...

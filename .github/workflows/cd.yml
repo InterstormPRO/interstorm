@@ -5,26 +5,26 @@ name: cd
 # GitHub registry and DockerHub so that self-hosters can pull pre-built images/packages.
 #
 # Artefacts produced per release:
-#   ghcr.io/paca-ai/paca-api:<tag>        — Go API service Docker image
-#   <dockerhub-username>/paca-api:<tag>   — Go API service Docker image
-#   ghcr.io/paca-ai/paca-realtime:<tag>   — Node realtime service Docker image
-#   <dockerhub-username>/paca-realtime:<tag> — Node realtime service Docker image
-#   ghcr.io/paca-ai/paca-web:<tag>        — Web app Docker image (Caddy)
-#   <dockerhub-username>/paca-web:<tag>   — Web app Docker image (Caddy)
-#   ghcr.io/paca-ai/paca-agent-runner:<tag>   — Agent Runner service Docker image (Go; replaces the old Python "ai-agent")
-#   <dockerhub-username>/paca-agent-runner:<tag> — Agent Runner service Docker image
-#   ghcr.io/paca-ai/paca-agent-server-goose:<tag>   — Sandbox image (Goose + Paca MCP pre-installed)
-#   <dockerhub-username>/paca-agent-server-goose:<tag> — Sandbox image (Goose + Paca MCP pre-installed)
-#   oci://ghcr.io/paca-ai/charts/paca:<tag> — Helm chart (deploy/helm/paca), pushed as an
+#   ghcr.io/interstormpro/interstorm-api:<tag>        — Go API service Docker image
+#   <dockerhub-username>/interstorm-api:<tag>   — Go API service Docker image
+#   ghcr.io/interstormpro/interstorm-realtime:<tag>   — Node realtime service Docker image
+#   <dockerhub-username>/interstorm-realtime:<tag> — Node realtime service Docker image
+#   ghcr.io/interstormpro/interstorm-web:<tag>        — Web app Docker image (Caddy)
+#   <dockerhub-username>/interstorm-web:<tag>   — Web app Docker image (Caddy)
+#   ghcr.io/interstormpro/interstorm-agent-runner:<tag>   — Agent Runner service Docker image (Go; replaces the old Python "ai-agent")
+#   <dockerhub-username>/interstorm-agent-runner:<tag> — Agent Runner service Docker image
+#   ghcr.io/interstormpro/interstorm-agent-server-goose:<tag>   — Sandbox image (Goose + Interstorm PRO MCP pre-installed)
+#   <dockerhub-username>/interstorm-agent-server-goose:<tag> — Sandbox image (Goose + Interstorm PRO MCP pre-installed)
+#   oci://ghcr.io/interstormpro/charts/interstorm:<tag> — Helm chart (deploy/helm/interstorm), pushed as an
 #     OCI artifact so it can be added to Artifact Hub as a "Helm charts (OCI)" repository —
 #     see the helm-chart job below for why OCI instead of a gh-pages index.yaml. Registering
-#     oci://ghcr.io/paca-ai/charts/paca with Artifact Hub itself is a one-time manual step on
+#     oci://ghcr.io/interstormpro/charts/interstorm with Artifact Hub itself is a one-time manual step on
 #     https://artifacthub.io/control-panel/repositories, not something this workflow can do.
-#   oci://ghcr.io/paca-ai/charts/paca:artifacthub.io — Artifact Hub repository metadata
-#     (deploy/helm/paca/artifacthub-repo.yml), lets Artifact Hub mark the repo "verified
+#   oci://ghcr.io/interstormpro/charts/interstorm:artifacthub.io — Artifact Hub repository metadata
+#     (deploy/helm/interstorm/artifacthub-repo.yml), lets Artifact Hub mark the repo "verified
 #     publisher" once its repositoryID matches the one registered above.
-#   registry.npmjs.org @paca-ai/paca-mcp — MCP server npm package
-#   registry.npmjs.org @paca-ai/plugin-sdk-react — Plugin frontend SDK npm package
+#   registry.npmjs.org @interstormpro/interstorm-mcp — MCP server npm package
+#   registry.npmjs.org @interstormpro/plugin-sdk-react — Plugin frontend SDK npm package
 #   GitHub Release assets:
 #     install.sh         — one-shot interactive install script
 #     upgrade.sh         — upgrades an existing installation in place
@@ -32,11 +32,11 @@ name: cd
 #     Caddyfile          — Caddy gateway configuration
 #     livekit.yaml       — optional meetings signaling/media configuration
 #     .env.production.example — environment variable template
-#     install-acp-bridge.sh — installs the paca-acp-bridge binary below
-#     paca-acp-bridge_<version>_<os>_<arch>.{tar.gz,zip} — ACP bridge local
+#     install-acp-bridge.sh — installs the interstorm-acp-bridge binary below
+#     interstorm-acp-bridge_<version>_<os>_<arch>.{tar.gz,zip} — ACP bridge local
 #       daemon (Go binary; end users run this on their own machine, so it
 #       ships as release assets rather than a Docker image)
-#     paca-extension.zip — pre-built Chrome extension (unpacked); not on the
+#     interstorm-extension.zip — pre-built Chrome extension (unpacked); not on the
 #       Chrome Web Store (see build-extension job below for why), so this
 #       fixed-name zip is what apps/extension/README.md's install steps
 #       point users at, same as install.sh/docker-compose.yml above
@@ -106,8 +106,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-api
-            ${{ secrets.DOCKERHUB_USERNAME }}/paca-api
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-api
+            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-api
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -121,7 +121,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           build-args: |
-            PACA_VERSION=${{ github.event.release.tag_name }}
+            INTERSTORM_VERSION=${{ github.event.release.tag_name }}
             GOMAXPROCS=4
             GOMEMLIMIT=6GiB
             GOBUILD_P=4
@@ -163,8 +163,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-realtime
-            ${{ secrets.DOCKERHUB_USERNAME }}/paca-realtime
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-realtime
+            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-realtime
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -218,8 +218,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-web
-            ${{ secrets.DOCKERHUB_USERNAME }}/paca-web
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-web
+            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-web
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -270,8 +270,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-agent-runner
-            ${{ secrets.DOCKERHUB_USERNAME }}/paca-agent-runner
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-agent-runner
+            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-agent-runner
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -291,9 +291,9 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ─────────────────────────────────────────────────────────────────────────────
-  # Agent-server sandbox image (Goose + Paca MCP pre-installed). Must be
+  # Agent-server sandbox image (Goose + Interstorm PRO MCP pre-installed). Must be
   # built from services/agent-server/Dockerfile specifically — the raw
-  # upstream Goose image has no Node.js, so the Paca MCP server can never
+  # upstream Goose image has no Node.js, so the Interstorm PRO MCP server can never
   # start in it.
   # ─────────────────────────────────────────────────────────────────────────────
   agent-server-goose-image:
@@ -326,8 +326,8 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/paca-agent-server-goose
-            ${{ secrets.DOCKERHUB_USERNAME }}/paca-agent-server-goose
+            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-agent-server-goose
+            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-agent-server-goose
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -351,12 +351,12 @@ jobs:
   #
   # Pushed OCI-native (`helm push oci://...`) rather than the more common
   # gh-pages/index.yaml layout, because every other artefact this workflow
-  # produces already lives under ghcr.io/paca-ai — this keeps the chart in
+  # produces already lives under ghcr.io/interstormpro — this keeps the chart in
   # the same place instead of standing up a second, differently-shaped
   # publishing path (GitHub Pages, a gh-pages branch, chart-releaser-action).
   # Artifact Hub's "Helm charts (OCI)" repository kind reads this directly;
   # each chart needs its own OCI ref (one repository entry per chart on
-  # Artifact Hub's side), hence .../charts/paca rather than a shared charts/
+  # Artifact Hub's side), hence .../charts/interstorm rather than a shared charts/
   # index the way the index.yaml layout would allow.
   #
   # Deliberately no :latest tag here unlike the Docker images above — OCI
@@ -385,7 +385,7 @@ jobs:
 
       # Chart.yaml declares rustfs (https://charts.rustfs.com) as a real
       # dependency (see that file's own comment) — fetches it into
-      # deploy/helm/paca/charts/ so lint/package below render/bundle it
+      # deploy/helm/interstorm/charts/ so lint/package below render/bundle it
       # instead of silently skipping it. `update` (not `build`) deliberately:
       # `build` needs the repo already registered via `helm repo add`, which
       # a CI runner (and a fresh contributor checkout) doesn't have, while
@@ -393,10 +393,10 @@ jobs:
       # Chart.yaml pins an exact version, so there's no re-resolution risk
       # from not using the committed Chart.lock's digest here.
       - name: Fetch chart dependencies
-        run: helm dependency update deploy/helm/paca
+        run: helm dependency update deploy/helm/interstorm
 
       - name: Lint chart
-        run: helm lint deploy/helm/paca
+        run: helm lint deploy/helm/interstorm
 
       - name: Log in to GitHub Container Registry
         run: |
@@ -414,7 +414,7 @@ jobs:
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
 
-          # Pin the five paca-built images to this release before
+          # Pin the five interstorm-built images to this release before
           # packaging — values.yaml checks in "latest" for local dev, but
           # a versioned chart install must not depend on whatever :latest
           # happens to point at (promote-release above only retags
@@ -422,13 +422,13 @@ jobs:
           # ahead or behind the release being installed). Postgres/
           # valkey/rustfs/caddy tags are real pinned upstream versions and
           # are deliberately left untouched.
-          for repo in paca-api paca-web paca-realtime paca-agent-runner paca-agent-server-goose; do
-            sed -i "/repository: ghcr.io\/paca-ai\/${repo}\$/{n;s/tag: \"latest\"/tag: \"${VERSION}\"/}" \
-              deploy/helm/paca/values.yaml
+          for repo in interstorm-api interstorm-web interstorm-realtime interstorm-agent-runner interstorm-agent-server-goose; do
+            sed -i "/repository: ghcr.io\/interstormpro\/${repo}\$/{n;s/tag: \"latest\"/tag: \"${VERSION}\"/}" \
+              deploy/helm/interstorm/values.yaml
           done
 
           mkdir -p dist
-          helm package deploy/helm/paca \
+          helm package deploy/helm/interstorm \
             --version "$VERSION" \
             --app-version "$VERSION" \
             --destination dist
@@ -438,12 +438,12 @@ jobs:
           set -euo pipefail
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
-          helm push "dist/paca-${VERSION}.tgz" oci://${{ env.REGISTRY }}/paca-ai/charts
+          helm push "dist/interstorm-${VERSION}.tgz" oci://${{ env.REGISTRY }}/interstormpro/charts
 
       # Lets Artifact Hub mark this repository as a "verified publisher" —
       # it proves control over the OCI ref by matching the repositoryID
       # here against the one shown in Artifact Hub's control panel for
-      # oci://ghcr.io/paca-ai/charts/paca. Pushed under the fixed
+      # oci://ghcr.io/interstormpro/charts/interstorm. Pushed under the fixed
       # "artifacthub.io" tag that Artifact Hub looks for, separate from
       # the chart's own version tags above.
       - name: Set up oras
@@ -466,7 +466,7 @@ jobs:
           set -euo pipefail
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
-          DIGEST=$(oras resolve "${{ env.REGISTRY }}/paca-ai/charts/paca:${VERSION}")
+          DIGEST=$(oras resolve "${{ env.REGISTRY }}/interstormpro/charts/interstorm:${VERSION}")
           echo "digest=${DIGEST}" >> "$GITHUB_ENV"
 
       # Keyless signing (no key material to generate/store/rotate): cosign
@@ -495,13 +495,13 @@ jobs:
 
       - name: Sign chart with cosign
         run: |
-          cosign sign --yes "${{ env.REGISTRY }}/paca-ai/charts/paca@${{ env.digest }}"
+          cosign sign --yes "${{ env.REGISTRY }}/interstormpro/charts/interstorm@${{ env.digest }}"
 
       - name: Push Artifact Hub repository metadata
         run: |
-          oras push ${{ env.REGISTRY }}/paca-ai/charts/paca:artifacthub.io \
+          oras push ${{ env.REGISTRY }}/interstormpro/charts/interstorm:artifacthub.io \
             --config /dev/null:application/vnd.cncf.artifacthub.config.v1+yaml \
-            deploy/helm/paca/artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
+            deploy/helm/interstorm/artifacthub-repo.yml:application/vnd.cncf.artifacthub.repository-metadata.layer.v1.yaml
 
   # ─────────────────────────────────────────────────────────────────────────────
   # MCP server npm package → npmjs.com
@@ -554,7 +554,7 @@ jobs:
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"
-          scope: "@paca-ai"
+          scope: "@interstormpro"
 
       # npm 12.0.0 has a packaging bug: libnpmpublish still requires
       # `sigstore`, but the published 12.0.0 tarball is missing that
@@ -581,11 +581,11 @@ jobs:
   # ACP bridge Go binary → GitHub Release assets
   #
   # apps/acp-bridge is a CLI end users run on their own machine, not a
-  # service Paca deploys — unlike every Docker-image job above, it ships as
+  # service Interstorm PRO deploys — unlike every Docker-image job above, it ships as
   # cross-compiled binaries attached directly to this release rather than a
   # container. scripts/install-acp-bridge.sh (built and uploaded by the
   # "Deployment assets" job below, right alongside install.sh/upgrade.sh)
-  # is what the "Install the ACP bridge" step in Paca's Agents UI actually
+  # is what the "Install the ACP bridge" step in Interstorm PRO's Agents UI actually
   # tells users to run; it detects the caller's OS/arch and downloads
   # whichever archive this job produced matches.
   # ─────────────────────────────────────────────────────────────────────────────
@@ -625,7 +625,7 @@ jobs:
           cache-dependency-path: apps/acp-bridge/go.sum
 
       # Strip the leading 'v' from the release tag (v1.2.3 → 1.2.3) so the
-      # binary's own `paca-acp-bridge version` output — and the archive name
+      # binary's own `interstorm-acp-bridge version` output — and the archive name
       # below — matches every other artefact's version format.
       - name: Build binary
         env:
@@ -636,13 +636,13 @@ jobs:
           set -euo pipefail
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
-          BINARY="paca-acp-bridge"
+          BINARY="interstorm-acp-bridge"
           if [ "${{ matrix.goos }}" = "windows" ]; then
-            BINARY="paca-acp-bridge.exe"
+            BINARY="interstorm-acp-bridge.exe"
           fi
           mkdir -p dist
           go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" \
-            -o "dist/${BINARY}" ./cmd/paca-acp-bridge
+            -o "dist/${BINARY}" ./cmd/interstorm-acp-bridge
 
       # tar.gz for macOS/Linux, zip for Windows — matches what each
       # platform's users actually expect to extract.
@@ -652,13 +652,13 @@ jobs:
           set -euo pipefail
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
-          NAME="paca-acp-bridge_${VERSION}_${{ matrix.goos }}_${{ matrix.goarch }}"
+          NAME="interstorm-acp-bridge_${VERSION}_${{ matrix.goos }}_${{ matrix.goarch }}"
           cd dist
           if [ "${{ matrix.goos }}" = "windows" ]; then
-            zip "../${NAME}.zip" paca-acp-bridge.exe
+            zip "../${NAME}.zip" interstorm-acp-bridge.exe
             echo "asset=${NAME}.zip" >> "$GITHUB_OUTPUT"
           else
-            tar -czf "../${NAME}.tar.gz" paca-acp-bridge
+            tar -czf "../${NAME}.tar.gz" interstorm-acp-bridge
             echo "asset=${NAME}.tar.gz" >> "$GITHUB_OUTPUT"
           fi
 
@@ -674,11 +674,11 @@ jobs:
   #
   # apps/extension is loaded as an unpacked directory in Chrome rather than
   # published to the Chrome Web Store — it needs <all_urls> host permissions
-  # to work against any self-hosted Paca instance (the hostname can't be
+  # to work against any self-hosted Interstorm PRO instance (the hostname can't be
   # known in advance), which doesn't fit through the Store's review model.
   # So this just zips the build output and attaches it as a fixed-name
   # release asset, same pattern as install.sh/docker-compose.yml below, so
-  # /releases/latest/download/paca-extension.zip is a stable URL end users
+  # /releases/latest/download/interstorm-extension.zip is a stable URL end users
   # can download and unzip without cloning the repo or installing Node. See
   # apps/extension/README.md for the full install steps.
   # ─────────────────────────────────────────────────────────────────────────────
@@ -710,27 +710,27 @@ jobs:
       - name: Build
         run: npm run build
 
-      # Zips a named paca-extension/ directory (copied from dist/) rather
+      # Zips a named interstorm-extension/ directory (copied from dist/) rather
       # than dist/'s contents directly, so extracting the archive always
-      # yields a paca-extension/ folder to point "Load unpacked" at,
+      # yields an interstorm-extension/ folder to point "Load unpacked" at,
       # regardless of which unzip tool a user's OS reaches for.
       - name: Package archive
         run: |
           set -euo pipefail
-          cp -r dist paca-extension
-          zip -r paca-extension.zip paca-extension
+          cp -r dist interstorm-extension
+          zip -r interstorm-extension.zip interstorm-extension
 
       - name: Upload archive to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload "${{ github.event.release.tag_name }}" \
-            paca-extension.zip --clobber
+            interstorm-extension.zip --clobber
 
   # ─────────────────────────────────────────────────────────────────────────────
   # Deployment assets → GitHub Release
   #
-  # Uploads the deployment files so users can run or upgrade Paca without cloning the repo:
+  # Uploads the deployment files so users can run or upgrade Interstorm PRO without cloning the repo:
   #   install.sh         — interactive setup wizard (download + configure + start)
   #   upgrade.sh         — upgrades an existing installation in place
   #   docker-compose.yml — standalone compose referencing pre-built DockerHub images
@@ -738,7 +738,7 @@ jobs:
   #   livekit.yaml       — LiveKit configuration for the optional meetings profile
 
   # End-users download and run:
-  #   curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh -o install.sh
+  #   curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh -o install.sh
   #   bash install.sh
   #
   # Waits for every image/package job so these assets — and the exact version
@@ -794,11 +794,11 @@ jobs:
           # a version that's guaranteed to exist, instead of the floating
           # :latest tag, which promote-release only updates once this job
           # has already succeeded. Targets the single
-          # `PACA_DEFAULT_VERSION="latest"` line each script keeps for
+          # `INTERSTORM_DEFAULT_VERSION="latest"` line each script keeps for
           # exactly this purpose — see the comment above it in install.sh /
           # upgrade.sh / install-acp-bridge.sh before changing this pattern.
           VERSION="${{ github.event.release.tag_name }}"
-          sed -i "s/^PACA_DEFAULT_VERSION=\"latest\"$/PACA_DEFAULT_VERSION=\"${VERSION}\"/" \
+          sed -i "s/^INTERSTORM_DEFAULT_VERSION=\"latest\"$/INTERSTORM_DEFAULT_VERSION=\"${VERSION}\"/" \
             install.sh upgrade.sh install-acp-bridge.sh
 
       - name: Upload assets to GitHub Release
@@ -877,10 +877,10 @@ jobs:
           VERSION="${{ github.event.release.tag_name }}"
           TAG="${VERSION#v}"
           # ghcr.io repository paths must be lowercase. github.repository_owner
-          # preserves the org's display casing (Paca-AI), which fails here, so
+          # preserves the org's display casing (InterstormPRO), which fails here, so
           # hardcode the lowercase form instead of deriving it at runtime.
-          OWNER="paca-ai"
-          for image in paca-api paca-realtime paca-web paca-agent-runner paca-agent-server-goose; do
+          OWNER="interstormpro"
+          for image in interstorm-api interstorm-realtime interstorm-web interstorm-agent-runner interstorm-agent-server-goose; do
             docker buildx imagetools create \
               -t "${{ env.REGISTRY }}/${OWNER}/${image}:latest" \
               "${{ env.REGISTRY }}/${OWNER}/${image}:${TAG}"

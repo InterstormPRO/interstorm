@@ -20,7 +20,7 @@ on:
         required: false
         default: "2"
       build_agent_server:
-        description: "Also build the paca-agent-server-goose:e2e sandbox image (large, only needed for real agent runs)"
+        description: "Also build the interstorm-agent-server-goose:e2e sandbox image (large, only needed for real agent runs)"
         type: boolean
         required: false
         default: true
@@ -111,7 +111,7 @@ jobs:
         run: |
           docker build \
             -f services/agent-server/Dockerfile \
-            -t paca-agent-server-goose:e2e \
+            -t interstorm-agent-server-goose:e2e \
             services/agent-server
 
       - name: Start E2E stack

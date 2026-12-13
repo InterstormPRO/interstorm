@@ -1,22 +1,22 @@
 name: fork-images
 
-# Builds the six Paca images from THIS fork and publishes them to GitHub
+# Builds the six Interstorm PRO images from THIS fork and publishes them to GitHub
 # Container Registry, so a self-hosted install can run this fork's code without
 # building anything on the deploy host.
 #
 # Why a separate workflow instead of reusing cd.yml: cd.yml only triggers on
-# `release: published`, hardcodes ghcr.io/paca-ai in its promote-release and
+# `release: published`, hardcodes ghcr.io/interstormpro in its promote-release and
 # helm-chart jobs, and needs DOCKERHUB_* secrets — none of which exists in a
 # fork, so it fails there. This workflow covers just what a fork deployment
 # needs: the six runtime images.
 #
 # Published on every push to master (and on demand, workflow_dispatch):
-#   ghcr.io/<owner>/paca-api:sha-<7>          … plus paca-web, paca-realtime,
-#   ghcr.io/<owner>/paca-api:latest              paca-agent-runner,
-#                                                paca-agent-server-goose and
-#                                                paca-doc-worker
+#   ghcr.io/<owner>/interstorm-api:sha-<7>          … plus interstorm-web, interstorm-realtime,
+#   ghcr.io/<owner>/interstorm-api:latest              interstorm-agent-runner,
+#                                                interstorm-agent-server-goose and
+#                                                interstorm-doc-worker
 # <owner> is github.repository_owner lowercased (GHCR rejects uppercase repo
-# paths; the account is "ChupaUps"). Every image is pushed under its immutable
+# paths; the account is "InterstormPRO"). Every image is pushed under its immutable
 # sha-<7> tag first; the `latest` tag is moved only once all six succeeded, so
 # one broken service can never leave `latest` on a half-updated set (an install
 # pulls all six at `latest` in a single upgrade). sha-<7> still pins and rolls
@@ -25,14 +25,14 @@ name: fork-images
 # Consuming this from an install — the deployment files stay in branch mode,
 # only the image references change (deploy/README.md, "Building images from your
 # own fork"):
-#   PACA_SOURCE_REPO=<owner>/paca  PACA_SOURCE_REF=master
-#   PACA_IMAGE_PREFIX=ghcr.io/<owner>/paca
-#   PACA_AGENT_SERVER_IMAGE_PREFIX=ghcr.io/<owner>/paca
-#   PACA_API_IMAGE=ghcr.io/<owner>/paca-api:latest   (idem web, realtime,
+#   INTERSTORM_SOURCE_REPO=<owner>/interstorm  INTERSTORM_SOURCE_REF=master
+#   INTERSTORM_IMAGE_PREFIX=ghcr.io/<owner>/interstorm
+#   INTERSTORM_AGENT_SERVER_IMAGE_PREFIX=ghcr.io/<owner>/interstorm
+#   INTERSTORM_API_IMAGE=ghcr.io/<owner>/interstorm-api:latest   (idem web, realtime,
 #     agent-runner and doc-worker; AGENT_SERVER_IMAGE=...-agent-server-goose:latest)
 #
 # One-time setup after the first successful run: make the six packages public
-# (profile → Packages → paca-* → Settings → Change visibility → Public), or a
+# (profile → Packages → interstorm-* → Settings → Change visibility → Public), or a
 # deploy host has to `docker login ghcr.io` with a read:packages token. Packages
 # published by a public repository normally inherit that visibility, and an
 # anonymous manifest request returning 200 is the check for it.
@@ -47,7 +47,7 @@ name: fork-images
 # both Dockerfiles install that tarball over the npm package when it is present
 # (mcp-dist/ is empty in a plain checkout, so every other build path — compose
 # dev/prod, e2e, cd.yml, scripts/build-images.sh — keeps the npm install). The
-# promote job then starts both images and reads /opt/paca-mcp-fork-rev, failing
+# promote job then starts both images and reads /opt/interstorm-mcp-fork-rev, failing
 # the run if the baked MCP server is not from this commit.
 
 on:
@@ -83,12 +83,12 @@ jobs:
           - image: api
             context: services/api
             dockerfile: services/api/Dockerfile
-            # services/api/Dockerfile reads PACA_VERSION at startup and shows it
+            # services/api/Dockerfile reads INTERSTORM_VERSION at startup and shows it
             # in the UI and logs. Upstream stamps a release tag here; the fork
             # stamps <branch>-<run number>, so a running version can be traced
             # back to the exact Actions run that produced it.
             build_args: |
-              PACA_VERSION=${{ github.ref_name }}-${{ github.run_number }}
+              INTERSTORM_VERSION=${{ github.ref_name }}-${{ github.run_number }}
               GOMAXPROCS=4
               GOMEMLIMIT=6GiB
               GOBUILD_P=4
@@ -126,7 +126,7 @@ jobs:
 
       # The fork's MCP server is built from apps/mcp for the two images that
       # spawn it: agent-runner for chat turns, agent-server-goose for every
-      # sandboxed conversation (executor.pacaMCPBinPath's /usr/bin/paca).
+      # sandboxed conversation (executor.interstormMCPBinPath's /usr/bin/interstorm).
       - name: Set up Bun for the MCP build
         if: matrix.image == 'agent-runner' || matrix.image == 'agent-server-goose'
         uses: oven-sh/setup-bun@v2
@@ -172,7 +172,7 @@ jobs:
         run: |
           set -euo pipefail
           owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
-          echo "repo=${REGISTRY}/${owner}/paca-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+          echo "repo=${REGISTRY}/${owner}/interstorm-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
           echo "sha_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
 
       - name: Build and push
@@ -193,7 +193,7 @@ jobs:
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
-            org.opencontainers.image.title=paca-${{ matrix.image }}
+            org.opencontainers.image.title=interstorm-${{ matrix.image }}
           # Per-image scope: one shared GHA cache namespace would make the six
           # parallel builds evict each other's layers.
           cache-from: type=gha,scope=${{ matrix.image }}
@@ -226,8 +226,8 @@ jobs:
           owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
           short="${GITHUB_SHA::7}"
           for image in agent-runner agent-server-goose; do
-            ref="${REGISTRY}/${owner}/paca-${image}:sha-${short}"
-            got="$(docker run --rm --entrypoint sh "${ref}" -c 'cat /opt/paca-mcp-fork-rev')"
+            ref="${REGISTRY}/${owner}/interstorm-${image}:sha-${short}"
+            got="$(docker run --rm --entrypoint sh "${ref}" -c 'cat /opt/interstorm-mcp-fork-rev')"
             if [ "${got}" != "${GITHUB_SHA}" ]; then
               echo "::error::${image} carries MCP revision '${got}', expected '${GITHUB_SHA}'"
               exit 1
@@ -242,8 +242,8 @@ jobs:
           short="${GITHUB_SHA::7}"
           for image in api web realtime agent-runner agent-server-goose doc-worker; do
             docker buildx imagetools create \
-              -t "${REGISTRY}/${owner}/paca-${image}:latest" \
-              "${REGISTRY}/${owner}/paca-${image}:sha-${short}"
+              -t "${REGISTRY}/${owner}/interstorm-${image}:latest" \
+              "${REGISTRY}/${owner}/interstorm-${image}:sha-${short}"
           done
 
   summary:
@@ -264,17 +264,17 @@ jobs:
             echo "| repository | tags |"
             echo "|---|---|"
             for image in api web realtime agent-runner agent-server-goose doc-worker; do
-              echo "| paca-${image} | \`latest\`, \`sha-${short}\` |"
+              echo "| interstorm-${image} | \`latest\`, \`sha-${short}\` |"
             done
             echo ""
             echo "Upgrade an install that already points at these repositories:"
             echo ""
             echo '```bash'
-            echo 'cd /path/to/paca/install && bash upgrade.sh'
+            echo 'cd /path/to/interstorm/install && bash upgrade.sh'
             echo '```'
             echo ""
-            echo "Pin or roll back one exact commit: set the matching \`PACA_*_IMAGE\`"
+            echo "Pin or roll back one exact commit: set the matching \`INTERSTORM_*_IMAGE\`"
             echo "(and \`AGENT_SERVER_IMAGE\`) in the install's \`.env\` to"
-            echo "\`${REGISTRY}/${owner}/paca-<image>:sha-${short}\`, then run"
+            echo "\`${REGISTRY}/${owner}/interstorm-<image>:sha-${short}\`, then run"
             echo "\`docker compose --env-file .env up -d\`."
           } >> "$GITHUB_STEP_SUMMARY"

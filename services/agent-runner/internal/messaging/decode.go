@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
-// decodeTrigger parses one paca:agent:triggers stream entry's flat fields
+// decodeTrigger parses one interstorm:agent:triggers stream entry's flat fields
 // (written by Service.publishTrigger/publishChatTrigger/
 // publishGlobalChatTrigger via AppendFlat — no JSON envelope) into an
 // agent.Trigger. A field simply absent from the map (rather than present-

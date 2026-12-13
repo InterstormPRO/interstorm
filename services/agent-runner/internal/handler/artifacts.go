@@ -10,10 +10,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/artifactclient"
-	"github.com/Paca-AI/agent-runner/internal/executor"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/artifactclient"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // Phase 4.8: a Code Interpreter turn's artifacts. Two things can put a file in

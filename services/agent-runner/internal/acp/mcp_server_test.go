@@ -12,11 +12,11 @@ import (
 // of returning an error. See executor.go's buildMCPServers.
 func TestMCPServerConfigWireShape(t *testing.T) {
 	args := []string{}
-	envVal := []EnvVariable{{Name: "PACA_API_KEY", Value: "secret"}}
+	envVal := []EnvVariable{{Name: "INTERSTORM_API_KEY", Value: "secret"}}
 	cfg := MCPServerConfig{
 		Type:    McpServerStdio,
-		Name:    "paca",
-		Command: "/usr/bin/paca",
+		Name:    "interstorm",
+		Command: "/usr/bin/interstorm",
 		Args:    &args,
 		Env:     &envVal,
 	}
@@ -52,8 +52,8 @@ func TestMCPServerConfigWireShape(t *testing.T) {
 		t.Fatalf("env has %d entries, want 1", len(env))
 	}
 	entry, ok := env[0].(map[string]any)
-	if !ok || entry["name"] != "PACA_API_KEY" || entry["value"] != "secret" {
-		t.Errorf("env[0] = %v, want {name: PACA_API_KEY, value: secret}", env[0])
+	if !ok || entry["name"] != "INTERSTORM_API_KEY" || entry["value"] != "secret" {
+		t.Errorf("env[0] = %v, want {name: INTERSTORM_API_KEY, value: secret}", env[0])
 	}
 }
 

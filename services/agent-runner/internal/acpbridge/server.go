@@ -17,9 +17,9 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // helloTimeout bounds how long an unauthenticated WebSocket connection can
@@ -301,7 +301,7 @@ func (s *Server) handleEventMessage(ctx context.Context, agentID uuid.UUID, msg 
 	if eventSource == "" {
 		eventSource = "agent"
 	}
-	// paca_acp_bridge.runner._event_payload serializes the ACP event once
+	// interstorm_acp_bridge.runner._event_payload serializes the ACP event once
 	// with Pydantic and sends it as a JSON *string* (byte-for-byte, so it
 	// never diverges from the SDK's own encoding — see commit 59fea550's
 	// message on apps/acp-bridge). Re-marshaling that string here would

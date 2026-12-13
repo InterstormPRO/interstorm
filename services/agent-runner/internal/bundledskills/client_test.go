@@ -17,8 +17,8 @@ func TestClient_Load_FetchesAndCachesWithinTTL(t *testing.T) {
 			t.Errorf("target query param = %q, want %q", got, "agent")
 		}
 		fmt.Fprint(w, `{"success":true,"data":{"skills":[
-			{"name":"paca","path":"paca.md","content":"# paca routing"},
-			{"name":"paca-do","path":"paca-do/SKILL.md","content":"# paca-do clone/push workflow"}
+			{"name":"interstorm","path":"interstorm.md","content":"# interstorm routing"},
+			{"name":"interstorm-do","path":"interstorm-do/SKILL.md","content":"# interstorm-do clone/push workflow"}
 		]}}`)
 	}))
 	defer srv.Close()
@@ -32,11 +32,11 @@ func TestClient_Load_FetchesAndCachesWithinTTL(t *testing.T) {
 	if len(skills) != 2 {
 		t.Fatalf("len(skills) = %d, want 2", len(skills))
 	}
-	if skills[0].SkillName != "paca" || !skills[0].IsEnabled {
-		t.Errorf("skills[0] = %+v, want name=paca IsEnabled=true", skills[0])
+	if skills[0].SkillName != "interstorm" || !skills[0].IsEnabled {
+		t.Errorf("skills[0] = %+v, want name=interstorm IsEnabled=true", skills[0])
 	}
-	if skills[1].SkillName != "paca-do" || skills[1].SkillContent != "# paca-do clone/push workflow" {
-		t.Errorf("skills[1] = %+v, want name=paca-do with clone/push content", skills[1])
+	if skills[1].SkillName != "interstorm-do" || skills[1].SkillContent != "# interstorm-do clone/push workflow" {
+		t.Errorf("skills[1] = %+v, want name=interstorm-do with clone/push content", skills[1])
 	}
 
 	if _, err := c.Load(context.Background()); err != nil {
@@ -55,7 +55,7 @@ func TestClient_Load_FailureNotCached(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		fmt.Fprint(w, `{"success":true,"data":{"skills":[{"name":"paca","path":"paca.md","content":"x"}]}}`)
+		fmt.Fprint(w, `{"success":true,"data":{"skills":[{"name":"interstorm","path":"interstorm.md","content":"x"}]}}`)
 	}))
 	defer srv.Close()
 
@@ -86,7 +86,7 @@ func TestClient_Load_RefetchesAfterTTLAndServesStaleOnFailure(t *testing.T) {
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		fmt.Fprintf(w, `{"success":true,"data":{"skills":[{"name":"paca","path":"paca.md","content":"v%d"}]}}`, requests)
+		fmt.Fprintf(w, `{"success":true,"data":{"skills":[{"name":"interstorm","path":"interstorm.md","content":"v%d"}]}}`, requests)
 	}))
 	defer srv.Close()
 

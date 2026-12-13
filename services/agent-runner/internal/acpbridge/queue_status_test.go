@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
 )
 
 // An ACP conversation's terminal status has to land on

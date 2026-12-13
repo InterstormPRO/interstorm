@@ -3,7 +3,7 @@ package executor
 import (
 	"strings"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // providerAPIKeyEnvVar maps an agent's llm_provider to the env var Goose
@@ -25,7 +25,7 @@ import (
 // alongside the Goose 1.46.0 -> 1.50.1 bump — see services/agent-server/
 // Dockerfile) so every option the model picker offers actually routes
 // somewhere real; see this table's `gooseProviderID` sibling below for the
-// handful whose GOOSE_PROVIDER id differs from Paca's own llm_provider name.
+// handful whose GOOSE_PROVIDER id differs from Interstorm PRO's own llm_provider name.
 //
 // Deliberately NOT added despite being real, working aaif-goose/goose
 // providers: bedrock, databricks, azure_foundry, snowflake, sagemaker,
@@ -110,14 +110,14 @@ var providerAPIKeyEnvVar = map[string]string{
 	"interstorm": "OPENAI_API_KEY",
 }
 
-// gooseProviderID translates a Paca llm_provider value onto the provider id
+// gooseProviderID translates a Interstorm PRO llm_provider value onto the provider id
 // Goose actually registers it under, for the cases where the two names
 // diverge — an unmapped GOOSE_PROVIDER value here means every conversation
 // for that provider fails to initialize its LLM provider at all. Every
 // entry verified directly against aaif-goose/goose v1.50.1's source, not
 // just its docs (which get this wrong — see the "gemini" entry's own
 // history):
-//   - "gemini" -> "google": Paca accepts "gemini" (matching the model
+//   - "gemini" -> "google": Interstorm PRO accepts "gemini" (matching the model
 //     catalog's naming), but Goose's own provider registry
 //     (crates/goose-providers/src/google.rs's GOOGLE_PROVIDER_NAME) calls it
 //     "google". Confirmed via the provider's own source, not the public
@@ -131,14 +131,14 @@ var providerAPIKeyEnvVar = map[string]string{
 //   - "fireworks_ai" -> "fireworks-ai": declarative/definitions/fireworks.json
 //     registers a hyphen, not an underscore.
 //   - "friendliai" -> "friendli", "together_ai" -> "together",
-//     "nvidia_nim" -> "nvidia": Paca kept its own pre-existing catalog key
+//     "nvidia_nim" -> "nvidia": Interstorm PRO kept its own pre-existing catalog key
 //     (avoiding a churn-only rename of any agent already configured with
 //     the old value) where Goose's declarative definition file registers a
 //     shorter or differently-punctuated id.
-//   - "dashscope" -> "alibaba": Paca's key names the API product
+//   - "dashscope" -> "alibaba": Interstorm PRO's key names the API product
 //     (Alibaba's DashScope), Goose's declarative/definitions/alibaba.json
 //     names the vendor; same DASHSCOPE_API_KEY either way.
-//   - "aiml" -> "aimlapi": declarative/definitions/aimlapi.json; Paca's
+//   - "aiml" -> "aimlapi": declarative/definitions/aimlapi.json; Interstorm PRO's
 //     shorter pre-existing key is kept as-is for the same no-churn reason
 //     as friendliai/together_ai/nvidia_nim above.
 //   - "fluxionai" -> "openai": not a Goose-native provider at all — this is
@@ -160,7 +160,7 @@ var gooseProviderID = map[string]string{
 	"interstorm":   "openai",
 }
 
-// resolveProviderEnv maps a Paca llm_provider value onto the Goose
+// resolveProviderEnv maps a Interstorm PRO llm_provider value onto the Goose
 // GOOSE_PROVIDER value and the env var its API key needs. Providers outside
 // the table above fall back to routing through Goose's own "openai"
 // provider with an explicit base URL — the same "treat as an OpenAI-
@@ -187,7 +187,7 @@ func gooseOpenAIHost(baseURL string) string {
 	return strings.TrimSuffix(host, "/v1")
 }
 
-// gooseCLIProviderID translates a Paca cli_provider value onto the
+// gooseCLIProviderID translates a Interstorm PRO cli_provider value onto the
 // GOOSE_PROVIDER id Goose actually spawns for it, for the two cases where
 // they diverge — the CLI-providers counterpart to gooseProviderID above.
 //
@@ -230,7 +230,7 @@ func gooseOpenAIHost(baseURL string) string {
 //     https://goose-docs.ai/docs/guides/acp-providers's own provider list:
 //     only amp-acp/claude-acp/codex-acp/pi-acp exist).
 //
-// Paca's own cli_provider values ("claude-code", "codex", ...) deliberately
+// Interstorm PRO's own cli_provider values ("claude-code", "codex", ...) deliberately
 // do NOT change — still what's stored in the DB, shown in the UI, and used
 // by providercli's Name()/auth-status/config-sync for all four adapters
 // (all of which still target the same underlying CLI binary and its own

@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // countingStatsBackend implements sandbox.EnvironmentBackend just enough

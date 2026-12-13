@@ -15,7 +15,7 @@ import (
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/utils/ptr"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // Same scoping precedent as manager_test.go's own doc comment: full
@@ -29,7 +29,7 @@ import (
 func TestEnvironmentName_IsDeterministicAndPrefixed(t *testing.T) {
 	const envID = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 	got := environmentName(envID)
-	want := "paca-env-" + envID
+	want := "interstorm-env-" + envID
 	if got != want {
 		t.Errorf("environmentName(%q) = %q, want %q", envID, got, want)
 	}
@@ -47,15 +47,15 @@ func TestEnvironmentName_DifferentEnvironmentsGetDifferentNames(t *testing.T) {
 }
 
 func TestResolveEnvironmentImage_UsesCfgImageWhenSet(t *testing.T) {
-	got := resolveEnvironmentImage("ghcr.io/paca-ai/custom:v1", "ghcr.io/paca-ai/default:latest")
-	if got != "ghcr.io/paca-ai/custom:v1" {
+	got := resolveEnvironmentImage("ghcr.io/interstormpro/custom:v1", "ghcr.io/interstormpro/default:latest")
+	if got != "ghcr.io/interstormpro/custom:v1" {
 		t.Errorf("resolveEnvironmentImage = %q, want the explicit cfg.Image", got)
 	}
 }
 
 func TestResolveEnvironmentImage_FallsBackWhenEmpty(t *testing.T) {
-	got := resolveEnvironmentImage("", "ghcr.io/paca-ai/default:latest")
-	if got != "ghcr.io/paca-ai/default:latest" {
+	got := resolveEnvironmentImage("", "ghcr.io/interstormpro/default:latest")
+	if got != "ghcr.io/interstormpro/default:latest" {
 		t.Errorf("resolveEnvironmentImage = %q, want the fallback platform default", got)
 	}
 }
@@ -127,22 +127,22 @@ func envPodFixture(name, envDeploymentLabel string, phase corev1.PodPhase, ip st
 }
 
 func TestPodNameForEnvironment_ResolvesToTheDeploymentsPod(t *testing.T) {
-	const backendRef = "paca-env-envA"
-	m := managerWithPods("paca", envPodFixture("paca-env-envA-abcde", backendRef, corev1.PodRunning, "10.0.0.9"))
+	const backendRef = "interstorm-env-envA"
+	m := managerWithPods("interstorm", envPodFixture("interstorm-env-envA-abcde", backendRef, corev1.PodRunning, "10.0.0.9"))
 
 	got, err := m.podNameForEnvironment(context.Background(), backendRef)
 	if err != nil {
 		t.Fatalf("podNameForEnvironment: %v", err)
 	}
-	if got != "paca-env-envA-abcde" {
-		t.Errorf("podNameForEnvironment = %q, want %q", got, "paca-env-envA-abcde")
+	if got != "interstorm-env-envA-abcde" {
+		t.Errorf("podNameForEnvironment = %q, want %q", got, "interstorm-env-envA-abcde")
 	}
 }
 
 func TestPodNameForEnvironment_ErrorsWhenNoPodExists(t *testing.T) {
-	m := managerWithPods("paca")
+	m := managerWithPods("interstorm")
 
-	if _, err := m.podNameForEnvironment(context.Background(), "paca-env-missing"); err == nil {
+	if _, err := m.podNameForEnvironment(context.Background(), "interstorm-env-missing"); err == nil {
 		t.Error("podNameForEnvironment: expected an error when no pod matches, got nil")
 	}
 }
@@ -155,19 +155,19 @@ func TestPodNameForEnvironment_ErrorsWhenNoPodExists(t *testing.T) {
 // so this must actively filter the terminating one out rather than rely
 // on happening to see the live one first.
 func TestPodNameForEnvironment_SkipsTerminatingPodDuringRollout(t *testing.T) {
-	const backendRef = "paca-env-envC"
-	terminating := envPodFixture("paca-env-envC-old", backendRef, corev1.PodRunning, "10.0.0.1")
+	const backendRef = "interstorm-env-envC"
+	terminating := envPodFixture("interstorm-env-envC-old", backendRef, corev1.PodRunning, "10.0.0.1")
 	deleting := metav1.NewTime(time.Now())
 	terminating.DeletionTimestamp = &deleting
-	live := envPodFixture("paca-env-envC-new", backendRef, corev1.PodRunning, "10.0.0.2")
-	m := managerWithPods("paca", terminating, live)
+	live := envPodFixture("interstorm-env-envC-new", backendRef, corev1.PodRunning, "10.0.0.2")
+	m := managerWithPods("interstorm", terminating, live)
 
 	got, err := m.podNameForEnvironment(context.Background(), backendRef)
 	if err != nil {
 		t.Fatalf("podNameForEnvironment: %v", err)
 	}
-	if got != "paca-env-envC-new" {
-		t.Errorf("podNameForEnvironment = %q, want the non-terminating pod %q", got, "paca-env-envC-new")
+	if got != "interstorm-env-envC-new" {
+		t.Errorf("podNameForEnvironment = %q, want the non-terminating pod %q", got, "interstorm-env-envC-new")
 	}
 }
 
@@ -177,19 +177,19 @@ func TestPodNameForEnvironment_SkipsTerminatingPodDuringRollout(t *testing.T) {
 // picks the one the rollout is converging toward, not whichever the
 // Kubernetes API happened to list first.
 func TestPodNameForEnvironment_PicksTheNewestRunningPodDuringRollout(t *testing.T) {
-	const backendRef = "paca-env-envD"
-	older := envPodFixture("paca-env-envD-old", backendRef, corev1.PodRunning, "10.0.0.1")
+	const backendRef = "interstorm-env-envD"
+	older := envPodFixture("interstorm-env-envD-old", backendRef, corev1.PodRunning, "10.0.0.1")
 	older.CreationTimestamp = metav1.NewTime(time.Now().Add(-time.Hour))
-	newer := envPodFixture("paca-env-envD-new", backendRef, corev1.PodRunning, "10.0.0.2")
+	newer := envPodFixture("interstorm-env-envD-new", backendRef, corev1.PodRunning, "10.0.0.2")
 	newer.CreationTimestamp = metav1.NewTime(time.Now())
-	m := managerWithPods("paca", older, newer)
+	m := managerWithPods("interstorm", older, newer)
 
 	got, err := m.podNameForEnvironment(context.Background(), backendRef)
 	if err != nil {
 		t.Fatalf("podNameForEnvironment: %v", err)
 	}
-	if got != "paca-env-envD-new" {
-		t.Errorf("podNameForEnvironment = %q, want the newer pod %q", got, "paca-env-envD-new")
+	if got != "interstorm-env-envD-new" {
+		t.Errorf("podNameForEnvironment = %q, want the newer pod %q", got, "interstorm-env-envD-new")
 	}
 }
 
@@ -198,8 +198,8 @@ func TestPodNameForEnvironment_PicksTheNewestRunningPodDuringRollout(t *testing.
 // running the actual container) — a clear "no pod found" error is more
 // useful than one that looks resolved but fails on the very next call.
 func TestPodNameForEnvironment_ErrorsWhenOnlyMatchIsNotRunning(t *testing.T) {
-	const backendRef = "paca-env-envE"
-	m := managerWithPods("paca", envPodFixture("paca-env-envE-pending", backendRef, corev1.PodPending, ""))
+	const backendRef = "interstorm-env-envE"
+	m := managerWithPods("interstorm", envPodFixture("interstorm-env-envE-pending", backendRef, corev1.PodPending, ""))
 
 	if _, err := m.podNameForEnvironment(context.Background(), backendRef); err == nil {
 		t.Error("podNameForEnvironment: expected an error when the only matching pod isn't Running, got nil")
@@ -210,15 +210,15 @@ func TestWaitForPodIP_ResolvesEnvironmentSelector(t *testing.T) {
 	// waitForPodIP itself is generic (see its own doc comment in
 	// manager.go) — this confirms it works with environmentLabel's
 	// selector shape too, not just a Job's job-name one.
-	const backendRef = "paca-env-envB"
-	m := managerWithPods("paca", envPodFixture("paca-env-envB-x1", backendRef, corev1.PodRunning, "10.0.0.7"))
+	const backendRef = "interstorm-env-envB"
+	m := managerWithPods("interstorm", envPodFixture("interstorm-env-envB-x1", backendRef, corev1.PodRunning, "10.0.0.7"))
 
 	podName, podIP, err := m.waitForPodIP(context.Background(), environmentLabel+"="+backendRef)
 	if err != nil {
 		t.Fatalf("waitForPodIP: %v", err)
 	}
-	if podName != "paca-env-envB-x1" || podIP != "10.0.0.7" {
-		t.Errorf("waitForPodIP = (%q, %q), want (%q, %q)", podName, podIP, "paca-env-envB-x1", "10.0.0.7")
+	if podName != "interstorm-env-envB-x1" || podIP != "10.0.0.7" {
+		t.Errorf("waitForPodIP = (%q, %q), want (%q, %q)", podName, podIP, "interstorm-env-envB-x1", "10.0.0.7")
 	}
 }
 
@@ -245,14 +245,14 @@ func deploymentFixture(name string, replicas int32) *appsv1.Deployment {
 }
 
 func TestScaleDeployment_SetsReplicas(t *testing.T) {
-	const name = "paca-env-scale1"
-	m := managerWithDeployment("paca", deploymentFixture(name, 0))
+	const name = "interstorm-env-scale1"
+	m := managerWithDeployment("interstorm", deploymentFixture(name, 0))
 
 	if err := m.scaleDeployment(context.Background(), name, 1); err != nil {
 		t.Fatalf("scaleDeployment: %v", err)
 	}
 
-	got, err := m.clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{})
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get deployment: %v", err)
 	}
@@ -267,8 +267,8 @@ func TestScaleDeployment_SetsReplicas(t *testing.T) {
 // must leave the Deployment's Pod template (the only thing that could
 // trigger a Pod restart) untouched.
 func TestScaleDeployment_IsIdempotentWhenAlreadyAtTargetReplicas(t *testing.T) {
-	const name = "paca-env-scale2"
-	m := managerWithDeployment("paca", deploymentFixture(name, 1))
+	const name = "interstorm-env-scale2"
+	m := managerWithDeployment("interstorm", deploymentFixture(name, 1))
 
 	beforeTemplate := deploymentFixture(name, 1).Spec.Template
 
@@ -279,7 +279,7 @@ func TestScaleDeployment_IsIdempotentWhenAlreadyAtTargetReplicas(t *testing.T) {
 		t.Fatalf("second scaleDeployment(1): %v", err)
 	}
 
-	got, err := m.clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{})
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get deployment: %v", err)
 	}
@@ -294,22 +294,22 @@ func TestScaleDeployment_IsIdempotentWhenAlreadyAtTargetReplicas(t *testing.T) {
 }
 
 func TestScaleDeployment_ErrorsWhenDeploymentMissing(t *testing.T) {
-	m := managerWithPods("paca") // fake clientset, no deployments created
+	m := managerWithPods("interstorm") // fake clientset, no deployments created
 
-	if err := m.scaleDeployment(context.Background(), "paca-env-missing", 1); err == nil {
+	if err := m.scaleDeployment(context.Background(), "interstorm-env-missing", 1); err == nil {
 		t.Error("scaleDeployment: expected an error for a nonexistent deployment, got nil")
 	}
 }
 
 func TestDeleteEnvironment_DeletesDeploymentAndPVC(t *testing.T) {
-	const name = "paca-env-del1"
+	const name = "interstorm-env-del1"
 	clientset := fake.NewClientset()
-	m := &Manager{clientset: clientset, namespace: "paca"}
-	if _, err := clientset.AppsV1().Deployments("paca").Create(context.Background(), deploymentFixture(name, 1), metav1.CreateOptions{}); err != nil {
+	m := &Manager{clientset: clientset, namespace: "interstorm"}
+	if _, err := clientset.AppsV1().Deployments("interstorm").Create(context.Background(), deploymentFixture(name, 1), metav1.CreateOptions{}); err != nil {
 		t.Fatalf("seed deployment: %v", err)
 	}
 	pvc := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: name}}
-	if _, err := clientset.CoreV1().PersistentVolumeClaims("paca").Create(context.Background(), pvc, metav1.CreateOptions{}); err != nil {
+	if _, err := clientset.CoreV1().PersistentVolumeClaims("interstorm").Create(context.Background(), pvc, metav1.CreateOptions{}); err != nil {
 		t.Fatalf("seed pvc: %v", err)
 	}
 
@@ -317,10 +317,10 @@ func TestDeleteEnvironment_DeletesDeploymentAndPVC(t *testing.T) {
 		t.Fatalf("DeleteEnvironment: %v", err)
 	}
 
-	if _, err := clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{}); err == nil {
+	if _, err := clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{}); err == nil {
 		t.Error("DeleteEnvironment: deployment still exists after delete")
 	}
-	if _, err := clientset.CoreV1().PersistentVolumeClaims("paca").Get(context.Background(), name, metav1.GetOptions{}); err == nil {
+	if _, err := clientset.CoreV1().PersistentVolumeClaims("interstorm").Get(context.Background(), name, metav1.GetOptions{}); err == nil {
 		t.Error("DeleteEnvironment: pvc still exists after delete")
 	}
 }
@@ -330,19 +330,19 @@ func TestDeleteEnvironment_DeletesDeploymentAndPVC(t *testing.T) {
 // caller retrying DeleteEnvironment after a partial failure must not get
 // a spurious NotFound error for whichever object it already removed.
 func TestDeleteEnvironment_IsIdempotentOnAlreadyDeletedObjects(t *testing.T) {
-	m := managerWithPods("paca") // nothing seeded at all
+	m := managerWithPods("interstorm") // nothing seeded at all
 
-	if err := m.DeleteEnvironment(context.Background(), "paca-env-nope", "paca-env-nope"); err != nil {
+	if err := m.DeleteEnvironment(context.Background(), "interstorm-env-nope", "interstorm-env-nope"); err != nil {
 		t.Errorf("DeleteEnvironment on already-gone objects = %v, want nil", err)
 	}
 }
 
 func TestDiagnoseUnreadyEnvironment_ReportsPodNameAndPhase(t *testing.T) {
-	const backendRef = "paca-env-envC"
-	m := managerWithPods("paca", envPodFixture("paca-env-envC-zz", backendRef, corev1.PodPending, ""))
+	const backendRef = "interstorm-env-envC"
+	m := managerWithPods("interstorm", envPodFixture("interstorm-env-envC-zz", backendRef, corev1.PodPending, ""))
 
 	got := m.diagnoseUnreadyEnvironment(context.Background(), backendRef)
-	if !strings.Contains(got, "paca-env-envC-zz") {
+	if !strings.Contains(got, "interstorm-env-envC-zz") {
 		t.Errorf("diagnoseUnreadyEnvironment = %q, want it to mention the pod name", got)
 	}
 	if !strings.Contains(got, "Pending") {
@@ -351,9 +351,9 @@ func TestDiagnoseUnreadyEnvironment_ReportsPodNameAndPhase(t *testing.T) {
 }
 
 func TestDiagnoseUnreadyEnvironment_ReportsWhenNoPodFound(t *testing.T) {
-	m := managerWithPods("paca")
+	m := managerWithPods("interstorm")
 
-	got := m.diagnoseUnreadyEnvironment(context.Background(), "paca-env-missing")
+	got := m.diagnoseUnreadyEnvironment(context.Background(), "interstorm-env-missing")
 	if !strings.Contains(got, "no pod found") {
 		t.Errorf("diagnoseUnreadyEnvironment = %q, want it to say no pod was found", got)
 	}
@@ -441,8 +441,8 @@ func managerWithNamespace(namespace string) *Manager {
 // environment (CreateEnvironment's own call site) gets a NodePort Service
 // with the given mappings when none exists yet.
 func TestEnsureEnvironmentService_CreatesWhenMissing(t *testing.T) {
-	const name = "paca-env-svc1"
-	m := managerWithNamespace("paca")
+	const name = "interstorm-env-svc1"
+	m := managerWithNamespace("interstorm")
 	labels := map[string]string{environmentLabel: name}
 
 	err := m.ensureEnvironmentService(context.Background(), name, labels, []sandbox.PortMapping{
@@ -452,7 +452,7 @@ func TestEnsureEnvironmentService_CreatesWhenMissing(t *testing.T) {
 		t.Fatalf("ensureEnvironmentService: %v", err)
 	}
 
-	svc, err := m.clientset.CoreV1().Services("paca").Get(context.Background(), name, metav1.GetOptions{})
+	svc, err := m.clientset.CoreV1().Services("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get service: %v", err)
 	}
@@ -469,8 +469,8 @@ func TestEnsureEnvironmentService_CreatesWhenMissing(t *testing.T) {
 // a user added a forward) replaces spec.ports wholesale rather than
 // erroring on an already-existing Service.
 func TestEnsureEnvironmentService_PatchesPortsWhenExists(t *testing.T) {
-	const name = "paca-env-svc2"
-	m := managerWithNamespace("paca")
+	const name = "interstorm-env-svc2"
+	m := managerWithNamespace("interstorm")
 	labels := map[string]string{environmentLabel: name}
 	ctx := context.Background()
 
@@ -487,7 +487,7 @@ func TestEnsureEnvironmentService_PatchesPortsWhenExists(t *testing.T) {
 		t.Fatalf("second ensureEnvironmentService: %v", err)
 	}
 
-	svc, err := m.clientset.CoreV1().Services("paca").Get(ctx, name, metav1.GetOptions{})
+	svc, err := m.clientset.CoreV1().Services("interstorm").Get(ctx, name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get service: %v", err)
 	}
@@ -501,8 +501,8 @@ func TestEnsureEnvironmentService_PatchesPortsWhenExists(t *testing.T) {
 // existing Service is removed rather than left with an invalid empty
 // spec.ports.
 func TestEnsureEnvironmentService_DeletesWhenMappingsEmpty(t *testing.T) {
-	const name = "paca-env-svc3"
-	m := managerWithNamespace("paca")
+	const name = "interstorm-env-svc3"
+	m := managerWithNamespace("interstorm")
 	labels := map[string]string{environmentLabel: name}
 	ctx := context.Background()
 
@@ -516,7 +516,7 @@ func TestEnsureEnvironmentService_DeletesWhenMappingsEmpty(t *testing.T) {
 		t.Fatalf("ensureEnvironmentService with empty mappings: %v", err)
 	}
 
-	if _, err := m.clientset.CoreV1().Services("paca").Get(ctx, name, metav1.GetOptions{}); err == nil {
+	if _, err := m.clientset.CoreV1().Services("interstorm").Get(ctx, name, metav1.GetOptions{}); err == nil {
 		t.Error("service still exists after ensureEnvironmentService with empty mappings, want it deleted")
 	}
 }
@@ -526,9 +526,9 @@ func TestEnsureEnvironmentService_DeletesWhenMappingsEmpty(t *testing.T) {
 // had any ports configured at all) doesn't error just because there was
 // never a Service to delete.
 func TestEnsureEnvironmentService_NoopWhenAlreadyAbsentAndMappingsEmpty(t *testing.T) {
-	m := managerWithNamespace("paca")
+	m := managerWithNamespace("interstorm")
 
-	if err := m.ensureEnvironmentService(context.Background(), "paca-env-svc4", nil, nil); err != nil {
+	if err := m.ensureEnvironmentService(context.Background(), "interstorm-env-svc4", nil, nil); err != nil {
 		t.Errorf("ensureEnvironmentService on a never-created service = %v, want nil error", err)
 	}
 }
@@ -547,8 +547,8 @@ func deploymentFixtureWithEnv(name string, env []corev1.EnvVar) *appsv1.Deployme
 // agent/LLM context) never got GOOSE_PROVIDER, so goose serve fails every
 // session/new until the first conversation attach backfills it here.
 func TestEnsureEnvironmentEnv_BackfillsMissingProvider(t *testing.T) {
-	const name = "paca-env-env1"
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, nil))
+	const name = "interstorm-env-env1"
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, nil))
 
 	cfg := sandbox.EnvironmentConfig{Env: map[string]string{
 		"GOOSE_PROVIDER":    "anthropic",
@@ -559,7 +559,7 @@ func TestEnsureEnvironmentEnv_BackfillsMissingProvider(t *testing.T) {
 		t.Fatalf("ensureEnvironmentEnv: %v", err)
 	}
 
-	got, err := m.clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{})
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get deployment: %v", err)
 	}
@@ -580,16 +580,16 @@ func TestEnsureEnvironmentEnv_BackfillsMissingProvider(t *testing.T) {
 // provider in cfg.Env) must not overwrite it — the existing value wins,
 // unchanged.
 func TestEnsureEnvironmentEnv_NoopWhenProviderAlreadyPresent(t *testing.T) {
-	const name = "paca-env-env2"
+	const name = "interstorm-env-env2"
 	existing := []corev1.EnvVar{{Name: "GOOSE_PROVIDER", Value: "anthropic"}}
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, existing))
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
 
 	cfg := sandbox.EnvironmentConfig{Env: map[string]string{"GOOSE_PROVIDER": "openai"}}
 	if err := m.ensureEnvironmentEnv(context.Background(), name, cfg); err != nil {
 		t.Fatalf("ensureEnvironmentEnv: %v", err)
 	}
 
-	got, err := m.clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{})
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get deployment: %v", err)
 	}
@@ -603,14 +603,14 @@ func TestEnsureEnvironmentEnv_NoopWhenProviderAlreadyPresent(t *testing.T) {
 // unconfigured case (e.g. a caller that never set up LLM env at all) —
 // nothing to backfill, so the Deployment must be left untouched.
 func TestEnsureEnvironmentEnv_NoopWhenCfgHasNoProvider(t *testing.T) {
-	const name = "paca-env-env3"
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, nil))
+	const name = "interstorm-env-env3"
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, nil))
 
 	if err := m.ensureEnvironmentEnv(context.Background(), name, sandbox.EnvironmentConfig{}); err != nil {
 		t.Fatalf("ensureEnvironmentEnv: %v", err)
 	}
 
-	got, err := m.clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{})
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get deployment: %v", err)
 	}
@@ -622,26 +622,26 @@ func TestEnsureEnvironmentEnv_NoopWhenCfgHasNoProvider(t *testing.T) {
 // TestEnsureEnvironmentInfraEnv_NoopWhenCfgHasNoEnv guards against
 // handleStartEnvironment's plain restart (whose EnvironmentConfig never
 // sets Env at all — see its own doc comment) silently wiping
-// pacaInfraEnvKeys (PACA_API_KEY, GOOSE_PATH_ROOT, etc.) off an
+// interstormInfraEnvKeys (INTERSTORM_API_KEY, GOOSE_PATH_ROOT, etc.) off an
 // already-configured Deployment: a nil/empty cfg.Env must be treated as
 // "nothing to reconcile", not "clear every key" (the staleness diff's
 // cfg.Env[key] != existing[key] would otherwise see every key as newly
 // stale and delete it). The Deployment here already carries
-// GOOSE_PATH_ROOT and PACA_API_KEY, mirroring a container this PR already
+// GOOSE_PATH_ROOT and INTERSTORM_API_KEY, mirroring a container this PR already
 // backfilled once; it must come back unchanged.
 func TestEnsureEnvironmentInfraEnv_NoopWhenCfgHasNoEnv(t *testing.T) {
-	const name = "paca-env-env4"
+	const name = "interstorm-env-env4"
 	existing := []corev1.EnvVar{
-		{Name: "PACA_API_KEY", Value: "secret"},
-		{Name: "GOOSE_PATH_ROOT", Value: "/home/paca/workspaces/.goose"},
+		{Name: "INTERSTORM_API_KEY", Value: "secret"},
+		{Name: "GOOSE_PATH_ROOT", Value: "/home/interstorm/workspaces/.goose"},
 	}
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, existing))
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
 
 	if err := m.ensureEnvironmentInfraEnv(context.Background(), name, sandbox.EnvironmentConfig{}); err != nil {
 		t.Fatalf("ensureEnvironmentInfraEnv: %v", err)
 	}
 
-	got, err := m.clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{})
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get deployment: %v", err)
 	}
@@ -664,21 +664,21 @@ func TestEnsureEnvironmentInfraEnv_NoopWhenCfgHasNoEnv(t *testing.T) {
 // at name's own PVC. Calls buildEnvironmentDeployment directly — it never
 // touches m.clientset, so no fake clientset is needed at all.
 func TestBuildEnvironmentDeployment_CarriesCoreFieldsForwardFromCfg(t *testing.T) {
-	const name = "paca-env-build1"
-	m := &Manager{namespace: "paca", agentServerImage: "paca/agent-server:pinned"}
+	const name = "interstorm-env-build1"
+	m := &Manager{namespace: "interstorm", agentServerImage: "interstorm/agent-server:pinned"}
 	cfg := sandbox.EnvironmentConfig{SecretKey: "sk-test", Env: map[string]string{"FOO": "bar"}}
 
 	dep := m.buildEnvironmentDeployment(name, cfg, corev1.ResourceRequirements{})
 
-	if dep.Name != name || dep.Namespace != "paca" {
-		t.Errorf("deployment ObjectMeta = {Name:%q Namespace:%q}, want {Name:%q Namespace:%q}", dep.Name, dep.Namespace, name, "paca")
+	if dep.Name != name || dep.Namespace != "interstorm" {
+		t.Errorf("deployment ObjectMeta = {Name:%q Namespace:%q}, want {Name:%q Namespace:%q}", dep.Name, dep.Namespace, name, "interstorm")
 	}
 	if len(dep.Spec.Template.Spec.Containers) != 1 {
 		t.Fatalf("deployment containers = %d, want 1 (no dind sidecar without DockerEnabled)", len(dep.Spec.Template.Spec.Containers))
 	}
 	container := dep.Spec.Template.Spec.Containers[0]
-	if container.Image != "paca/agent-server:pinned" {
-		t.Errorf("container image = %q, want the resolved default %q", container.Image, "paca/agent-server:pinned")
+	if container.Image != "interstorm/agent-server:pinned" {
+		t.Errorf("container image = %q, want the resolved default %q", container.Image, "interstorm/agent-server:pinned")
 	}
 	gotEnv := map[string]string{}
 	for _, ev := range container.Env {
@@ -701,8 +701,8 @@ func TestBuildEnvironmentDeployment_CarriesCoreFieldsForwardFromCfg(t *testing.T
 // cfg.DockerEnabled is set — the same conditional CreateEnvironment
 // applied inline before the extraction.
 func TestBuildEnvironmentDeployment_AddsDindSidecarWhenDockerEnabled(t *testing.T) {
-	const name = "paca-env-build2"
-	m := &Manager{namespace: "paca", agentServerImage: "paca/agent-server:pinned"}
+	const name = "interstorm-env-build2"
+	m := &Manager{namespace: "interstorm", agentServerImage: "interstorm/agent-server:pinned"}
 	cfg := sandbox.EnvironmentConfig{SecretKey: "sk-test", DockerEnabled: true}
 
 	dep := m.buildEnvironmentDeployment(name, cfg, corev1.ResourceRequirements{})
@@ -720,7 +720,7 @@ func TestBuildEnvironmentDeployment_AddsDindSidecarWhenDockerEnabled(t *testing.
 }
 
 // TestRecreateGoneEnvironmentDeployment_ErrorsWhenPVCAlsoGone covers the
-// terminal case: a Deployment removed outside of Paca whose PVC is also
+// terminal case: a Deployment removed outside of Interstorm PRO whose PVC is also
 // gone has no data left to recover. This must return an error wrapping
 // sandbox.ErrEnvironmentGone — the same error StartEnvironment's caller
 // used to return unconditionally for every gone-Deployment case — rather
@@ -728,7 +728,7 @@ func TestBuildEnvironmentDeployment_AddsDindSidecarWhenDockerEnabled(t *testing.
 // the same name, which would misrepresent real data loss as a successful
 // resume.
 func TestRecreateGoneEnvironmentDeployment_ErrorsWhenPVCAlsoGone(t *testing.T) {
-	m := managerWithPods("paca") // fake clientset, no deployments or PVCs seeded
+	m := managerWithPods("interstorm") // fake clientset, no deployments or PVCs seeded
 
 	_, err := m.recreateGoneEnvironmentDeployment(context.Background(), sandbox.EnvironmentConfig{EnvironmentID: "gone-envid"})
 	if !errors.Is(err, sandbox.ErrEnvironmentGone) {
@@ -737,7 +737,7 @@ func TestRecreateGoneEnvironmentDeployment_ErrorsWhenPVCAlsoGone(t *testing.T) {
 }
 
 // TestRecreateGoneEnvironmentDeployment_ProceedsPastGoneCheckWhenPVCSurvives
-// covers the actual self-heal path: a Deployment removed outside of Paca
+// covers the actual self-heal path: a Deployment removed outside of Interstorm PRO
 // whose PVC survives must not take the ErrEnvironmentGone shortcut above.
 // Full CreateEnvironment/StartEnvironment-style coverage needs a real Pod
 // to actually get an IP (see this file's own package-level doc comment),
@@ -753,9 +753,9 @@ func TestRecreateGoneEnvironmentDeployment_ProceedsPastGoneCheckWhenPVCSurvives(
 	const envID = "recreate1"
 	name := environmentName(envID)
 	clientset := fake.NewClientset()
-	m := &Manager{clientset: clientset, namespace: "paca", agentServerImage: "paca/agent-server:pinned"}
+	m := &Manager{clientset: clientset, namespace: "interstorm", agentServerImage: "interstorm/agent-server:pinned"}
 	pvc := &corev1.PersistentVolumeClaim{ObjectMeta: metav1.ObjectMeta{Name: name}}
-	if _, err := clientset.CoreV1().PersistentVolumeClaims("paca").Create(context.Background(), pvc, metav1.CreateOptions{}); err != nil {
+	if _, err := clientset.CoreV1().PersistentVolumeClaims("interstorm").Create(context.Background(), pvc, metav1.CreateOptions{}); err != nil {
 		t.Fatalf("seed pvc: %v", err)
 	}
 
@@ -777,8 +777,8 @@ func TestRecreateGoneEnvironmentDeployment_ProceedsPastGoneCheckWhenPVCSurvives(
 // not be fixed. With a matching GOOSE_PROVIDER it must be replaced, while
 // GOOSE_PROVIDER itself stays untouched.
 func TestEnsureEnvironmentInfraEnv_RefreshesGooseModelForSameProvider(t *testing.T) {
-	const name = "paca-env-env5"
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, []corev1.EnvVar{
+	const name = "interstorm-env-env5"
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, []corev1.EnvVar{
 		{Name: "GOOSE_PROVIDER", Value: "codex-acp"},
 		{Name: "GOOSE_MODEL", Value: "old-model"},
 	}))
@@ -796,8 +796,8 @@ func TestEnsureEnvironmentInfraEnv_RefreshesGooseModelForSameProvider(t *testing
 // id from another provider's agent must never be applied to the provider the
 // environment is frozen to.
 func TestEnsureEnvironmentInfraEnv_KeepsGooseModelForDifferentProvider(t *testing.T) {
-	const name = "paca-env-env6"
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, []corev1.EnvVar{
+	const name = "interstorm-env-env6"
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, []corev1.EnvVar{
 		{Name: "GOOSE_PROVIDER", Value: "codex-acp"},
 		{Name: "GOOSE_MODEL", Value: "gpt-6-luna"},
 	}))
@@ -813,7 +813,7 @@ func TestEnsureEnvironmentInfraEnv_KeepsGooseModelForDifferentProvider(t *testin
 
 func deploymentEnvMap(t *testing.T, m *Manager, name string) map[string]string {
 	t.Helper()
-	got, err := m.clientset.AppsV1().Deployments("paca").Get(context.Background(), name, metav1.GetOptions{})
+	got, err := m.clientset.AppsV1().Deployments("interstorm").Get(context.Background(), name, metav1.GetOptions{})
 	if err != nil {
 		t.Fatalf("get deployment: %v", err)
 	}
@@ -844,7 +844,7 @@ func envMapOf(t *testing.T, m *Manager, name string) map[string]string {
 // with while the agent row has moved on, so the next start must reconcile
 // all three — a rotated key is the case that actually breaks the turn.
 func TestEnsureEnvironmentInfraEnv_RefreshesSameProviderLLMKeys(t *testing.T) {
-	const name = "paca-env-env5"
+	const name = "interstorm-env-env5"
 	existing := []corev1.EnvVar{
 		{Name: "GOOSE_PROVIDER", Value: "openai"},
 		{Name: "GOOSE_MODEL", Value: "old-model"},
@@ -852,7 +852,7 @@ func TestEnsureEnvironmentInfraEnv_RefreshesSameProviderLLMKeys(t *testing.T) {
 		{Name: "OPENAI_HOST", Value: "https://gateway.example"},
 		{Name: "GITHUB_TOKEN", Value: "gh-keep"},
 	}
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, existing))
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
 
 	cfg := sandbox.EnvironmentConfig{
 		Env: map[string]string{
@@ -860,7 +860,7 @@ func TestEnsureEnvironmentInfraEnv_RefreshesSameProviderLLMKeys(t *testing.T) {
 			"GOOSE_MODEL":    "new-model",
 			"OPENAI_API_KEY": "sk-fresh",
 			"OPENAI_HOST":    "https://ollama.com",
-			"PACA_API_KEY":   "paca-key",
+			"INTERSTORM_API_KEY":   "interstorm-key",
 			"GITHUB_TOKEN":   "gh-keep",
 		},
 		LLMKeyEnvVar: "OPENAI_API_KEY",
@@ -883,23 +883,23 @@ func TestEnsureEnvironmentInfraEnv_RefreshesSameProviderLLMKeys(t *testing.T) {
 // TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers is the
 // other half of the gate: a model id, key var and base URL belonging to a
 // different provider than the one the Pod is frozen to are meaningless
-// there, so they must not be applied — only the PACA_* keys reconcile.
+// there, so they must not be applied — only the INTERSTORM_* keys reconcile.
 func TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers(t *testing.T) {
-	const name = "paca-env-env6"
+	const name = "interstorm-env-env6"
 	existing := []corev1.EnvVar{
 		{Name: "GOOSE_PROVIDER", Value: "openai"},
 		{Name: "GOOSE_MODEL", Value: "frozen-model"},
 		{Name: "OPENAI_API_KEY", Value: "sk-frozen"},
 		{Name: "OPENAI_HOST", Value: "https://ollama.com"},
 	}
-	m := managerWithDeployment("paca", deploymentFixtureWithEnv(name, existing))
+	m := managerWithDeployment("interstorm", deploymentFixtureWithEnv(name, existing))
 
 	cfg := sandbox.EnvironmentConfig{
 		Env: map[string]string{
 			"GOOSE_PROVIDER":    "anthropic",
 			"GOOSE_MODEL":       "claude-sonnet-5",
 			"ANTHROPIC_API_KEY": "sk-ant",
-			"PACA_API_KEY":      "paca-key",
+			"INTERSTORM_API_KEY":      "interstorm-key",
 		},
 		LLMKeyEnvVar: "ANTHROPIC_API_KEY",
 	}
@@ -913,7 +913,7 @@ func TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers(t *testing.T
 		"GOOSE_MODEL":    "frozen-model",
 		"OPENAI_API_KEY": "sk-frozen",
 		"OPENAI_HOST":    "https://ollama.com",
-		"PACA_API_KEY":   "paca-key",
+		"INTERSTORM_API_KEY":   "interstorm-key",
 	} {
 		if got[k] != want {
 			t.Errorf("deployment env[%q] = %q, want %q", k, got[k], want)
@@ -924,19 +924,19 @@ func TestEnsureEnvironmentInfraEnv_LeavesLLMKeysWhenProviderDiffers(t *testing.T
 	}
 }
 
-// Conversation-scoped keys of the paca MCP server's env must be reconciled on
+// Conversation-scoped keys of the interstorm MCP server's env must be reconciled on
 // every attach to an existing environment (the container's own env is what the
 // MCP subprocess reads), or a later conversation sees the first one's value.
-func TestPacaInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
-	for _, want := range []string{"PACA_WORKDIR", "PACA_REPO_PLUGIN_IDS", "PACA_OWNER_MEMBER_ID"} {
+func TestInterstormInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
+	for _, want := range []string{"INTERSTORM_WORKDIR", "INTERSTORM_REPO_PLUGIN_IDS", "INTERSTORM_OWNER_MEMBER_ID"} {
 		found := false
-		for _, k := range pacaInfraEnvKeys {
+		for _, k := range interstormInfraEnvKeys {
 			if k == want {
 				found = true
 			}
 		}
 		if !found {
-			t.Errorf("pacaInfraEnvKeys is missing %s", want)
+			t.Errorf("interstormInfraEnvKeys is missing %s", want)
 		}
 	}
 }

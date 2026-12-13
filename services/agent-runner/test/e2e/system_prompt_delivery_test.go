@@ -11,10 +11,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/acp"
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/executor"
-	"github.com/Paca-AI/agent-runner/test/e2e/fakellm"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acp"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/test/e2e/fakellm"
 )
 
 // TestExecutorRun_SystemPromptDeliveredViaGooseHints runs Executor.Run
@@ -31,14 +31,14 @@ import (
 // plausible.
 //
 // It also guards the companion claim from skills.go/hints.go: that no
-// skill's full body — `paca` included, and a skill authored with no
+// skill's full body — `interstorm` included, and a skill authored with no
 // frontmatter at all included too, via skills.go's ensureFrontmatter — ever
 // gets folded into either message directly any more, only referenced by
 // name via bootstrapInstruction, with the actual content reachable solely
 // through Goose's own file-based skill discovery + load_skill.
 func TestExecutorRun_SystemPromptDeliveredViaGooseHints(t *testing.T) {
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 	image := agentServerImage(t)
@@ -62,7 +62,7 @@ func TestExecutorRun_SystemPromptDeliveredViaGooseHints(t *testing.T) {
 	exec := executor.New(sandboxMgr, nil, nil, nil, encryptor, executor.Options{Image: image}, log)
 
 	const systemPromptMarker = "MARKER-SYSTEM-PROMPT-9f3a1c"
-	const pacaSkillBodyMarker = "MARKER-PACA-SKILL-BODY-7e21bd-should-never-appear-in-a-message"
+	const interstormSkillBodyMarker = "MARKER-INTERSTORM-SKILL-BODY-7e21bd-should-never-appear-in-a-message"
 	const noFrontmatterSkillName = "custom-no-frontmatter-probe"
 	const noFrontmatterSkillBodyMarker = "MARKER-NO-FRONTMATTER-SKILL-BODY-4c8a02-should-never-appear-in-a-message"
 
@@ -79,9 +79,9 @@ func TestExecutorRun_SystemPromptDeliveredViaGooseHints(t *testing.T) {
 		MaxIterations:   3,
 		Skills: []agent.Skill{
 			{
-				SkillName: "paca",
-				SkillContent: "---\nname: paca\ndescription: routes to specialized skills\n---\n\n" +
-					pacaSkillBodyMarker,
+				SkillName: "interstorm",
+				SkillContent: "---\nname: interstorm\ndescription: routes to specialized skills\n---\n\n" +
+					interstormSkillBodyMarker,
 				IsEnabled: true,
 			},
 			{
@@ -95,7 +95,7 @@ func TestExecutorRun_SystemPromptDeliveredViaGooseHints(t *testing.T) {
 				IsEnabled:    true,
 			},
 		},
-		GitCommitterName:  "paca-agent",
+		GitCommitterName:  "interstorm-agent",
 		GitCommitterEmail: "agent@example.com",
 	}
 	trigger := agent.Trigger{
@@ -142,8 +142,8 @@ func TestExecutorRun_SystemPromptDeliveredViaGooseHints(t *testing.T) {
 			contentBytes, _ := json.Marshal(m.Content)
 			content := string(contentBytes)
 
-			if strings.Contains(content, pacaSkillBodyMarker) {
-				t.Errorf("request %d message %d (role=%s) contains the paca skill's raw body — "+
+			if strings.Contains(content, interstormSkillBodyMarker) {
+				t.Errorf("request %d message %d (role=%s) contains the interstorm skill's raw body — "+
 					"it must only be reachable via load_skill, never folded into a message directly:\n%s",
 					i, j, m.Role, content)
 			}
@@ -162,7 +162,7 @@ func TestExecutorRun_SystemPromptDeliveredViaGooseHints(t *testing.T) {
 			if hasSystemPrompt && m.Role == "system" {
 				sawSystemPromptInSystemRole = true
 			}
-			if m.Role == "system" && strings.Contains(content, "load_skill` with `paca`") {
+			if m.Role == "system" && strings.Contains(content, "load_skill` with `interstorm`") {
 				sawBootstrapInstruction = true
 			}
 		}
@@ -173,8 +173,8 @@ func TestExecutorRun_SystemPromptDeliveredViaGooseHints(t *testing.T) {
 			".goosehints delivery is broken")
 	}
 	if !sawBootstrapInstruction {
-		t.Error("no system-role message told the model to load_skill(paca) — the bootstrap instruction " +
-			"that replaces paca's old always-inlined guarantee is missing")
+		t.Error("no system-role message told the model to load_skill(interstorm) — the bootstrap instruction " +
+			"that replaces interstorm's old always-inlined guarantee is missing")
 	}
 
 	if !discoveredAsSkill(t, events, noFrontmatterSkillName) {

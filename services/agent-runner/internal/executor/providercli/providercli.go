@@ -1,5 +1,5 @@
 // Package providercli describes, one file per CLI, how a provider_cli
-// agent's Paca-configured MCP servers and skills (the same agent_mcp_servers
+// agent's Interstorm-configured MCP servers and skills (the same agent_mcp_servers
 // / agent_skills rows an llm-type agent's own config comes from) get synced
 // into that CLI's OWN on-disk config files.
 //
@@ -12,7 +12,7 @@
 // conflicts" — and automatically filters its own extension info out of the
 // system prompt it builds around that CLI. Writing Goose's own
 // .agents/skills files (see executor/skills.go) for a provider_cli agent
-// would therefore be a harmless but pointless no-op; the only way Paca's
+// would therefore be a harmless but pointless no-op; the only way Interstorm PRO's
 // configured skills/MCP servers ever reach the model is by landing in
 // whatever config file the underlying CLI itself reads.
 //
@@ -49,7 +49,7 @@ package providercli
 import (
 	"sort"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // sandboxHomeDir is $HOME inside the sandbox/environment container —
@@ -66,7 +66,7 @@ const sandboxHomeDir = "/home/goose"
 // match the symlink targets baked into services/agent-server/Dockerfile
 // (~/<HomeDirName()> -> HomeRoot/<Name()>); TestDockerfileCLIHomeSymlinks
 // keeps the two in step.
-const HomeRoot = "/home/paca/workspaces/.cli-home"
+const HomeRoot = "/home/interstorm/workspaces/.cli-home"
 
 // FileEntry is one file to write into a CLI's own config directory,
 // relative to $HOME — not to Adapter.HomeDirName(): the caller's bootstrap

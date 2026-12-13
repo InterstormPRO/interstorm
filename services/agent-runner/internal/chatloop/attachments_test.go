@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // A chat turn has no filesystem, so the extracted text below is the only form a

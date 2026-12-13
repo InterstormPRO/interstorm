@@ -36,7 +36,7 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // environmentDindContainerName and environmentDindNetworkName are
@@ -46,11 +46,11 @@ import (
 // StartEnvironment/RestartEnvironmentPorts can address this environment's
 // own sidecar/network from cfg.EnvironmentID alone.
 func environmentDindContainerName(environmentID string) string {
-	return "paca-env-dind-" + environmentID
+	return "interstorm-env-dind-" + environmentID
 }
 
 func environmentDindNetworkName(environmentID string) string {
-	return "paca-env-dind-net-" + environmentID
+	return "interstorm-env-dind-net-" + environmentID
 }
 
 // environmentDindDockerHost is the DOCKER_HOST value baked into an
@@ -67,7 +67,7 @@ func environmentDindDockerHost(environmentID string) string {
 // volumeRef alone, without inspecting a container that, per
 // DeleteEnvironment's own idempotency contract, may already be gone.
 func environmentIDFromVolumeName(volumeName string) string {
-	return strings.TrimPrefix(volumeName, "paca-env-")
+	return strings.TrimPrefix(volumeName, "interstorm-env-")
 }
 
 // createEnvironmentDindSidecar creates and starts environmentID's dedicated
@@ -75,7 +75,7 @@ func environmentIDFromVolumeName(volumeName string) string {
 // CreateEnvironment, the same "created once, cycled by Stop/Start for the
 // rest of its life" contract the environment's own container follows (see
 // this file's own doc comment) — now also called by startEnvironmentDindSidecar
-// below to self-heal a sidecar removed outside of Paca, so this may run a
+// below to self-heal a sidecar removed outside of Interstorm PRO, so this may run a
 // second (or later) time against an environment whose dind network still
 // exists from before. Idempotent with respect to that network because of
 // it: NetworkInspect first, only NetworkCreate when it's actually missing,
@@ -180,7 +180,7 @@ func (m *Manager) removeEnvironmentDindSidecar(ctx context.Context, environmentI
 // createEnvironmentDindSidecar, mirroring how StartEnvironment itself
 // restarts the environment's own already-created container rather than
 // making a new one, unless that container has been removed outside of
-// Paca, in which case it self-heals via createEnvironmentDindSidecar
+// Interstorm PRO, in which case it self-heals via createEnvironmentDindSidecar
 // instead of failing outright — the same treatment
 // recreateGoneEnvironmentContainer gives the environment's own container
 // (see that function's doc comment for the shared rationale). Safe to

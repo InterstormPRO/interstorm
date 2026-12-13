@@ -12,8 +12,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // The delivery path is the one place a name from the user's disk becomes a path
@@ -178,7 +178,7 @@ func TestBuildAttachmentsTarCarriesTheManifestItDescribes(t *testing.T) {
 	if files[".attachments/a.txt-11111111"] != "hello" {
 		t.Errorf("file entry missing: %v", files)
 	}
-	body, ok := files[".attachments/paca-delivered.json"]
+	body, ok := files[".attachments/interstorm-delivered.json"]
 	if !ok {
 		t.Fatalf("manifest missing from the tar: %v", files)
 	}
@@ -247,7 +247,7 @@ func TestArtifactFindScriptUsesTheTurnsOwnDirectory(t *testing.T) {
 	// A conversation attached to a static environment works in the folder's
 	// checkout, not in sandboxWorkdir. Collecting from a constant is what made
 	// every file such a turn produced invisible.
-	const dir = "/home/paca/workspace/project"
+	const dir = "/home/interstorm/workspace/project"
 	script := artifactFindScript(dir, time.Unix(1700000000, 0), turnArtifactLimits)
 	if !strings.Contains(script, "cd '"+dir+"'") {
 		t.Fatalf("collection would search the wrong directory:\n%s", script)
@@ -270,7 +270,7 @@ func TestResumedAttachmentTargetFallsBackToTheEnvironment(t *testing.T) {
 	// the branch that made every file such a turn produced invisible to artifact
 	// collection, so it has to be testable without a database behind the
 	// executor.
-	const workdir = "/home/paca/workspace/project"
+	const workdir = "/home/interstorm/workspace/project"
 	got, ok := resumedAttachmentTargetFor(nil, "env-backend-ref", workdir)
 	if !ok {
 		t.Fatal("an environment-backed turn must resolve a target even with no handle")

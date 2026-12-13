@@ -36,7 +36,7 @@ import (
 	utilexec "k8s.io/client-go/util/exec"
 	"k8s.io/utils/ptr"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 const (
@@ -49,8 +49,8 @@ const (
 	// labelConvID/labelManaged mirror ../sandbox.go's own Docker labels —
 	// same names in spirit, same purpose (identify/filter this package's
 	// own managed resources), just spelled as valid Kubernetes label keys.
-	labelConvID  = "paca.ai/conversation-id"
-	labelManaged = "paca.ai/managed-by"
+	labelConvID  = "interstorm.ai/conversation-id"
+	labelManaged = "interstorm.ai/managed-by"
 	managedValue = "agent-runner"
 
 	// defaultPodReadyTimeout bounds how long Start waits for the Job's Pod to
@@ -225,7 +225,7 @@ func NewManager(opts Options) (*Manager, error) {
 // Job by reconstructing this name from Handle.ContainerID, without this
 // package having to track any state of its own between calls.
 func jobName(conversationID string) string {
-	return "paca-sbx-" + conversationID
+	return "interstorm-sbx-" + conversationID
 }
 
 // sandboxSecurityContext is the Linux-capabilities hardening applied to
@@ -345,7 +345,7 @@ func (m *Manager) Start(ctx context.Context, cfg sandbox.Config) (*sandbox.Handl
 		// — the same reason services/agent-runner/Dockerfile itself runs
 		// as root), so a namespace enforcing the Restricted Pod Security
 		// Standard still rejects every sandbox Pod outright, not only
-		// DockerEnabled ones — see deploy/helm/paca's own README. A
+		// DockerEnabled ones — see deploy/helm/interstorm's own README. A
 		// per-Pod PID limit (a cheap fork-bomb bound, the other half of
 		// this hardening pass) has no Pod-spec-level field to set here —
 		// see sandboxSecurityContext's doc comment for why.
@@ -473,7 +473,7 @@ func (m *Manager) deleteJob(ctx context.Context, name string) error {
 }
 
 // waitForPodIP polls for a Pod matching selector (a full label-selector
-// string, e.g. "job-name=paca-sbx-xyz" — Kubernetes labels every Pod a Job
+// string, e.g. "job-name=interstorm-sbx-xyz" — Kubernetes labels every Pod a Job
 // creates with job-name=<job name> automatically) until it has been
 // assigned an IP — the earliest point sandbox.WaitForReady's own HTTP
 // polling can even begin. Fails fast (rather than waiting out the full

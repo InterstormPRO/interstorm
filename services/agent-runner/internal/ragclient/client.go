@@ -61,7 +61,7 @@ type Client struct {
 }
 
 // NewClient returns a Client that calls services/api at baseURL — the value of
-// PACA_API_URL (e.g. "http://api:8080", no trailing /api/v1) — acting with
+// INTERSTORM_API_URL (e.g. "http://api:8080", no trailing /api/v1) — acting with
 // each agent's own key from keys.
 func NewClient(baseURL string, keys KeyIssuer) *Client {
 	return &Client{
@@ -88,7 +88,7 @@ type searchResponse struct {
 // an error: 'auto' mode with nothing to search is a normal, free state.
 func (c *Client) Search(ctx context.Context, agentID uuid.UUID, query string, topK int) ([]Fragment, error) {
 	if c == nil || c.baseURL == "" || c.keys == nil {
-		return nil, errors.New("ragclient: not configured (PacaAPIURL and an agent key issuer are required)")
+		return nil, errors.New("ragclient: not configured (InterstormAPIURL and an agent key issuer are required)")
 	}
 	if topK <= 0 {
 		topK = DefaultTopK

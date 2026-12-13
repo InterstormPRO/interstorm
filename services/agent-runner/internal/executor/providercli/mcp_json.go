@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // mcpServerJSON is the "Claude Desktop config"-derived MCP server entry

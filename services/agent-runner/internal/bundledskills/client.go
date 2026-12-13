@@ -1,9 +1,9 @@
-// Package bundledskills fetches Paca's bundled "agent"-flavor skill set
+// Package bundledskills fetches Interstorm PRO's bundled "agent"-flavor skill set
 // (services/api's GET /api/v1/skills?target=agent) — the scaffolding that
 // teaches every llm-type agent how to route a trigger, and for task work,
-// how to discover and clone its project's linked repository via the Paca
+// how to discover and clone its project's linked repository via the Interstorm PRO
 // MCP server's list_repositories/clone_repository tools (see
-// services/api/internal/platform/bundledskills's `paca` and `paca-do`
+// services/api/internal/platform/bundledskills's `interstorm` and `interstorm-do`
 // skills). Every conversation gets this regardless of what's in
 // agent_skills, mirroring services/ai-agent's builder.load_default_skills()
 // from before the Python->Go migration — an agent's own agent_skills rows
@@ -21,7 +21,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 type skillsEnvelope struct {
@@ -34,13 +34,13 @@ type skillsEnvelope struct {
 }
 
 // cacheTTL bounds how long a fetched skill set is reused. The set is not
-// static for the life of the process: it includes skills (and `paca` router
+// static for the life of the process: it includes skills (and `interstorm` router
 // rows) contributed by plugins, which can be installed, enabled or disabled at
 // any time, and that must take effect on a following conversation. A short TTL
 // keeps that promise without an API call per conversation.
 const cacheTTL = 30 * time.Second
 
-// Client fetches the agent-flavor skill set — Paca's bundled skills plus those
+// Client fetches the agent-flavor skill set — Interstorm PRO's bundled skills plus those
 // of enabled plugins — and caches it for cacheTTL. A failed fetch is never
 // cached as a result: it is retried after the TTL elapses, and if an earlier fetch
 // succeeded the last good set is served meanwhile, so a transient failure
@@ -60,7 +60,7 @@ type Client struct {
 }
 
 // NewClient returns a Client that fetches from baseURL — services/api's
-// PACA_API_URL (e.g. "http://api:8080", no trailing /api/v1).
+// INTERSTORM_API_URL (e.g. "http://api:8080", no trailing /api/v1).
 func NewClient(baseURL string) *Client {
 	return &Client{baseURL: baseURL, httpClient: &http.Client{Timeout: 10 * time.Second}, now: time.Now}
 }

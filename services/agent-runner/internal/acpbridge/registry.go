@@ -24,14 +24,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/agent-runner/internal/convlock"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/convlock"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
 )
 
 const (
-	presencePrefix = "paca:acp-bridge:online:"
-	dispatchPrefix = "paca:acp-bridge:dispatch:"
-	controlPrefix  = "paca:acp-bridge:control:"
+	presencePrefix = "interstorm:acp-bridge:online:"
+	dispatchPrefix = "interstorm:acp-bridge:dispatch:"
+	controlPrefix  = "interstorm:acp-bridge:control:"
 
 	// presenceTTL — the daemon must ping (see server.go's "ping" handling)
 	// well within this window; comfortably longer than the daemon's own

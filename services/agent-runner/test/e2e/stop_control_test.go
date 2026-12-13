@@ -9,15 +9,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
-	"github.com/Paca-AI/agent-runner/internal/config"
-	"github.com/Paca-AI/agent-runner/internal/executor"
-	"github.com/Paca-AI/agent-runner/internal/handler"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/registry"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
-	"github.com/Paca-AI/agent-runner/test/e2e/fakellm"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatsandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/config"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/handler"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/registry"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/test/e2e/fakellm"
 )
 
 // TestStopControl verifies that HandleControl's interrupt actually reaches
@@ -60,7 +60,7 @@ func TestStopControl(t *testing.T) {
 		                     llm_api_key_secret, llm_base_url, system_prompt,
 		                     max_iterations, git_committer_name, git_committer_email, agent_type)
 		VALUES ($1, $2, $3, 'openai', 'fake-model', $4, $5,
-		        'You are a test agent.', 1000, 'paca-agent', 'agent@example.com', 'llm')
+		        'You are a test agent.', 1000, 'interstorm-agent', 'agent@example.com', 'llm')
 	`, agentID, env.projectID, "e2e-stop-agent-"+agentID.String()[:8], encryptedKey, llm.BaseURL(gatewayIP))
 	if err != nil {
 		t.Fatalf("seed agent: %v", err)

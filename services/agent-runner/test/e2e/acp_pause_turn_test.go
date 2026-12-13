@@ -14,10 +14,10 @@ import (
 	"github.com/coder/websocket"
 	"github.com/coder/websocket/wsjson"
 
-	"github.com/Paca-AI/agent-runner/internal/acpbridge"
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acpbridge"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 // TestACPPauseTurn covers the composer's stop button for an ACP agent (the

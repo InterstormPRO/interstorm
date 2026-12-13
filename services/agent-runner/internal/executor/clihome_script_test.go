@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/agent-runner/internal/executor/providercli"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor/providercli"
 )
 
 func TestCLIHomeBootstrapScript_NeverDiscardsBeforeCopy(t *testing.T) {

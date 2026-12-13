@@ -35,7 +35,7 @@ import (
 // mounted here — so the host key and authorized_keys below must both live
 // under it, not /etc/ssh, or a Kubernetes-backed environment would show
 // every user a host-key-changed warning on every single stop/start.
-const environmentWorkspaceRoot = "/home/paca/workspaces"
+const environmentWorkspaceRoot = "/home/interstorm/workspaces"
 
 const (
 	environmentSSHHostKeyDir  = environmentWorkspaceRoot + "/.ssh_host_keys"

@@ -305,7 +305,7 @@ func (c *stdioMCPClient) initialize(ctx context.Context) error {
 	_, err := c.request(ctx, "initialize", map[string]any{
 		"protocolVersion": mcpProtocolVersion,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "paca-agent-runner", "version": "1"},
+		"clientInfo":      map[string]any{"name": "interstorm-agent-runner", "version": "1"},
 	})
 	if err != nil {
 		return err
@@ -455,7 +455,7 @@ func (c *httpMCPClient) initialize(ctx context.Context) error {
 	_, err := c.request(ctx, "initialize", map[string]any{
 		"protocolVersion": mcpProtocolVersion,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "paca-agent-runner", "version": "1"},
+		"clientInfo":      map[string]any{"name": "interstorm-agent-runner", "version": "1"},
 	})
 	if err != nil {
 		return err

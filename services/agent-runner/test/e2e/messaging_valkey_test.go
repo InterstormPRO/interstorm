@@ -9,14 +9,14 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
 )
 
 // TestValkeyStreamRoundTrip verifies go-redis client wiring against a real
 // Valkey instance: XGroupCreateMkStream, XAdd, XReadGroup, XAck — the exact
 // primitives internal/messaging.Consumer builds on. Replaces
 // internal/messaging/livecheck. Runs against a throwaway stream/group name
-// scoped to this test, not the real paca:agent:triggers stream (this test's
+// scoped to this test, not the real interstorm:agent:triggers stream (this test's
 // container is ephemeral and isolated per CI run, so the original
 // livecheck's "never touch the real consumer group" rationale no longer
 // applies literally, but a unique name still keeps this test independent of

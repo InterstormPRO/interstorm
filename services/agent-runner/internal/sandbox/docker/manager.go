@@ -7,7 +7,7 @@
 //     ghcr.io/aaif-goose/goose — see that Dockerfile's doc comment) instead
 //     of the OpenHands agent-server image
 //   - no repo_tools injection (that mechanism is being replaced by exposing
-//     list_repositories/clone_repository as more Paca MCP server tools)
+//     list_repositories/clone_repository as more Interstorm PRO MCP server tools)
 //   - health-checks goose serve's /status endpoint instead of OpenHands'
 //     /health
 //
@@ -34,12 +34,12 @@ import (
 	"github.com/moby/moby/client"
 	ocispec "github.com/opencontainers/image-spec/specs-go/v1"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 const (
-	labelConvID  = "paca.conversation_id"
-	labelManaged = "paca.managed"
+	labelConvID  = "interstorm.conversation_id"
+	labelManaged = "interstorm.managed"
 )
 
 // containerPort is the port `goose serve` listens on inside every sandbox
@@ -514,7 +514,7 @@ func (m *Manager) Stop(ctx context.Context, h *sandbox.Handle) error {
 // LiveConversationIDs lists the conversation IDs whose sandbox container on
 // this Docker host is still running — All: false limits the query to running
 // containers, and static environments never carry labelConvID (they carry
-// paca.environment_id instead), so they cannot appear here.
+// interstorm.environment_id instead), so they cannot appear here.
 func (m *Manager) LiveConversationIDs(ctx context.Context) (map[string]struct{}, error) {
 	list, err := m.docker.ContainerList(ctx, client.ContainerListOptions{
 		Filters: client.Filters{}.Add("label", labelManaged+"=true"),

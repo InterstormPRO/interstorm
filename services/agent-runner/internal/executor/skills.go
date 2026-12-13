@@ -12,17 +12,17 @@
 // transport, so this works the same over ACP as it does for the interactive
 // CLI).
 //
-// No skill is exempted from this, `paca` included — an earlier version of
-// this file folded paca's full content directly into the prompt
+// No skill is exempted from this, `interstorm` included — an earlier version of
+// this file folded interstorm's full content directly into the prompt
 // unconditionally instead, on the reasoning that Goose only loads a
 // discovered skill's full body when the model chooses to call `load_skill`
-// (a probabilistic, on-demand mechanism), while paca's own content says it
+// (a probabilistic, on-demand mechanism), while interstorm's own content says it
 // "always applies, regardless of how you were invoked". That guarantee
 // still holds, just delivered differently: hints.go's bootstrapInstruction
 // tells the model, via the real system prompt (not a user-turn message —
 // see hints.go's doc comment on why that distinction turned out to
-// matter), to call load_skill(paca) before anything else. That's a short,
-// durable pointer rather than paca's full routing table competing for
+// matter), to call load_skill(interstorm) before anything else. That's a short,
+// durable pointer rather than interstorm's full routing table competing for
 // attention on equal footing with the rest of the prompt, including the
 // agent's own persona instructions when the two disagree — see hints.go's
 // buildGooseHints doc comment.
@@ -48,7 +48,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // skillsRelDir is where Goose discovers skills relative to the ACP

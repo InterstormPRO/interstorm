@@ -24,14 +24,14 @@ RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOMAXPROCS=$GOMAXPROCS GOMEM
 # ── Runtime stage ─────────────────────────────────────────────────────────────
 FROM alpine:3.21
 
-# nodejs/npm + @paca-ai/paca-mcp: a chat-type turn (internal/chatloop)
-# spawns the Paca MCP server as a plain local subprocess, resolving the
-# `paca` bin off PATH (chatloop.pacaMCPBinName) — it has no sandbox
+# nodejs/npm + @interstormpro/interstorm-mcp: a chat-type turn (internal/chatloop)
+# spawns the Interstorm PRO MCP server as a plain local subprocess, resolving the
+# `interstorm` bin off PATH (chatloop.interstormMCPBinName) — it has no sandbox
 # container to run it in, unlike an llm/provider_cli turn. Without this the
-# agent still answers, but with no Paca tools at all, which is exactly what
+# agent still answers, but with no Interstorm PRO tools at all, which is exactly what
 # a chat agent exists to use.
 RUN apk add --no-cache ca-certificates tzdata nodejs npm \
-	&& npm install -g --no-fund --no-audit @paca-ai/paca-mcp \
+	&& npm install -g --no-fund --no-audit @interstormpro/interstorm-mcp \
 	&& npm cache clean --force
 
 WORKDIR /app
@@ -44,20 +44,20 @@ COPY --from=builder /build/agent-runner .
 # reason to be exercised by anything that runs in CI.
 COPY --from=builder /build/data ./data
 
-# ── Fork overlay: the fork's own Paca MCP server ──────────────────────────────
+# ── Fork overlay: the fork's own Interstorm PRO MCP server ──────────────────────────────
 # Same reason as services/agent-server/Dockerfile's identical block: this
 # image's npm install above comes from the registry, and mcp-dist/ is the only
 # way a fork's apps/mcp source can reach this build context. Empty in a plain
 # checkout (a .gitkeep-only directory), populated by
 # .github/workflows/fork-images.yml before the build — so every other build
 # path keeps the npm-installed server untouched.
-COPY mcp-dist/ /tmp/paca-mcp/
-RUN if ls /tmp/paca-mcp/*.tgz >/dev/null 2>&1; then \
-        npm install -g --force --no-fund --no-audit /tmp/paca-mcp/*.tgz \
-        && command -v paca >/dev/null; \
+COPY mcp-dist/ /tmp/interstorm-mcp/
+RUN if ls /tmp/interstorm-mcp/*.tgz >/dev/null 2>&1; then \
+        npm install -g --force --no-fund --no-audit /tmp/interstorm-mcp/*.tgz \
+        && command -v interstorm >/dev/null; \
     fi \
-    && if [ -f /tmp/paca-mcp/FORK_REV ]; then cp /tmp/paca-mcp/FORK_REV /opt/paca-mcp-fork-rev; fi \
-    && rm -rf /tmp/paca-mcp \
+    && if [ -f /tmp/interstorm-mcp/FORK_REV ]; then cp /tmp/interstorm-mcp/FORK_REV /opt/interstorm-mcp-fork-rev; fi \
+    && rm -rf /tmp/interstorm-mcp \
     && npm cache clean --force
 
 # Runs as root, unlike services/api's runtime image — this process needs

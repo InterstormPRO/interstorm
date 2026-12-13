@@ -40,9 +40,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/executor/providercli"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor/providercli"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // registerEnvironmentRoutes adds the internal environment-provisioning
@@ -327,7 +327,7 @@ type startEnvironmentResponse struct {
 	// SSHPort — see createEnvironmentResponse's own doc comment.
 	SSHPort int `json:"ssh_port"`
 	// BackendRef is only ever different from the request's own when the
-	// docker backend had to self-heal a container removed outside of Paca
+	// docker backend had to self-heal a container removed outside of Interstorm PRO
 	// (see docker.Manager.recreateGoneEnvironmentContainer) — a plain
 	// restart of a still-existing container always echoes req.BackendRef
 	// back unchanged. Empty in that ordinary case so services/api's own
@@ -420,7 +420,7 @@ func (s *Server) ExecuteStartEnvironment(ctx context.Context, req startEnvironme
 // container/Pod ignores it completely (see
 // sandbox.EnvironmentConfig.PortMappings's own doc comment), but a
 // self-heal path on either backend — recreating a container/Deployment
-// removed outside of Paca (see docker.Manager.recreateGoneEnvironmentContainer
+// removed outside of Interstorm PRO (see docker.Manager.recreateGoneEnvironmentContainer
 // and k8s.Manager.recreateGoneEnvironmentDeployment) — builds a brand-new
 // one with no bindings of its own, so without this it would come back
 // reachable over ACP but with none of the environment's real SSH/
@@ -586,12 +586,12 @@ func (s *Server) handleDeleteEnvironment(w http.ResponseWriter, r *http.Request)
 // internal/sandbox/k8s/environment.go (owned by a parallel change; not
 // read here, just relied on as a documented constant both are expected to
 // honor).
-const environmentHomeRoot = "/home/paca/workspaces"
+const environmentHomeRoot = "/home/interstorm/workspaces"
 
 // forbiddenFolderTargets is FORBIDDEN_DELETE_TARGETS
 // (apps/mcp/src/tools/repo-tools.ts) ported for the environment
 // filesystem: the goose sandbox image's own top-level directories, plus
-// /home/paca and /home/paca/workspaces (this environment's actual home and
+// /home/interstorm and /home/interstorm/workspaces (this environment's actual home and
 // its folders root, the direct analogs of that file's own /home/goose
 // entry) — never a valid mkdir target, however a caller's path got there.
 var forbiddenFolderTargets = map[string]bool{
@@ -601,7 +601,7 @@ var forbiddenFolderTargets = map[string]bool{
 	"/dev":              true,
 	"/etc":              true,
 	"/home":             true,
-	"/home/paca":        true,
+	"/home/interstorm":        true,
 	environmentHomeRoot: true,
 	"/lib":              true,
 	"/lib64":            true,

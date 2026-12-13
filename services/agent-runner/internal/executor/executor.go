@@ -13,13 +13,13 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/acp"
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
-	"github.com/Paca-AI/agent-runner/internal/executor/providercli"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
-	"github.com/Paca-AI/agent-runner/internal/secret"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acp"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatsandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor/providercli"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/secret"
 )
 
 // defaultMaxToolCalls caps a turn when an agent has no MaxIterations
@@ -62,7 +62,7 @@ const sandboxWorkdir = "/home/goose"
 // /home/goose/.local/share/goose (or /root/... — see conversation
 // 8b325e33-567f-46d5-8224-8df899429036: verified directly against a live
 // environment container's filesystem, not assumed), which is NOT under the
-// persisted volume — only /home/paca/workspaces itself is. Every
+// persisted volume — only /home/interstorm/workspaces itself is. Every
 // environment container is disposable (idle-reaped, then recreated fresh
 // against the same volume on the next attach — see
 // docker.Manager.recreateGoneEnvironmentContainer's doc comment), so a
@@ -74,9 +74,9 @@ const sandboxWorkdir = "/home/goose"
 // GOOSE_PATH_ROOT (confirmed empirically: it relocates goose's config/data/
 // state dirs, sessions.db included, wholesale) makes LoadSession actually
 // have something to find after a recreate.
-const environmentGooseDataDir = "/home/paca/workspaces/.goose"
+const environmentGooseDataDir = "/home/interstorm/workspaces/.goose"
 
-// AgentKeyIssuer provides the API key an agent's Paca MCP server presents to
+// AgentKeyIssuer provides the API key an agent's Interstorm PRO MCP server presents to
 // services/api. The key authenticates as the agent's own account and is the
 // same on every call for that agent (a sandbox bakes it into its environment, so
 // a key that changed per conversation would force a recreate each time).
@@ -101,17 +101,17 @@ type Options struct {
 	// Image is the pinned goose image reference; callers should pass a
 	// digest- or tag-pinned reference, not a floating one.
 	Image string
-	// AgentKeys/PacaAPIURL/PacaGatewayURL configure the built-in Paca MCP
+	// AgentKeys/InterstormAPIURL/InterstormGatewayURL configure the built-in Interstorm PRO MCP
 	// server appended to every conversation's MCP server list. The server
 	// authenticates as the agent itself, with an API key AgentKeys issues for
-	// it (there is no shared key). Leave AgentKeys nil, or PacaAPIURL empty,
-	// to omit the Paca MCP server entirely.
+	// it (there is no shared key). Leave AgentKeys nil, or InterstormAPIURL empty,
+	// to omit the Interstorm PRO MCP server entirely.
 	AgentKeys      AgentKeyIssuer
-	PacaAPIURL     string
-	PacaGatewayURL string
+	InterstormAPIURL     string
+	InterstormGatewayURL string
 	// MCPDevSourceDir, when set, is forwarded to every sandbox.Config so the
-	// Paca MCP server runs from a local apps/mcp checkout instead of the
-	// image's globally npm-installed @paca-ai/paca-mcp — see
+	// Interstorm PRO MCP server runs from a local apps/mcp checkout instead of the
+	// image's globally npm-installed @interstormpro/interstorm-mcp — see
 	// config.Settings.MCPDevSourceDir and buildMCPServers.
 	MCPDevSourceDir string
 	// PortForwardHost is config.Settings.PortForwardHost (PORT_FORWARD_HOST)
@@ -124,7 +124,7 @@ type Options struct {
 	PortForwardHost string
 	// Attachments reads the conversation's uploaded files so coldStart and
 	// coldStartEnvironment can put them in the session's working directory.
-	// nil, or a client whose Enabled is false (no PACA_API_URL), leaves a turn
+	// nil, or a client whose Enabled is false (no INTERSTORM_API_URL), leaves a turn
 	// running with no delivered files: the prompt simply never names any, which
 	// is exactly the pre-feature behavior rather than an error.
 	Attachments AttachmentSource
@@ -380,7 +380,7 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	}
 
 	// Built before Start, not inline in the NewSession call below, so its
-	// stdio servers' env (e.g. the built-in Paca MCP server's PACA_API_KEY)
+	// stdio servers' env (e.g. the built-in Interstorm PRO MCP server's INTERSTORM_API_KEY)
 	// can also be folded into containerEnv here — session/new's
 	// _meta.enabledExtensions mechanism (see acp.GooseExtension's doc
 	// comment) only accepts a stdio mcp server's env as *names* referencing
@@ -399,11 +399,11 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 
 	gitName := cfg.GitCommitterName
 	if gitName == "" {
-		gitName = "paca-agent"
+		gitName = "interstorm-agent"
 	}
 	gitEmail := cfg.GitCommitterEmail
 	if gitEmail == "" {
-		gitEmail = "280579135+paca-agent@users.noreply.github.com"
+		gitEmail = "280579135+interstorm-agent@users.noreply.github.com"
 	}
 
 	handle, err := e.sandboxMgr.Start(ctx, sandbox.Config{
@@ -676,7 +676,7 @@ func environmentReadyToStart(env *postgres.Environment) bool {
 // writing into trigger.Workdir, the exact git-checkout collision problem
 // above. That still means an environment-backed conversation's agent never
 // gets its own system prompt or the bootstrapInstruction nudge to call
-// load_skill(paca) first — a real, still-open gap, not an oversight (see
+// load_skill(interstorm) first — a real, still-open gap, not an oversight (see
 // docs/ai-agent/environment-management.md's Phase 1 scope). What it DOES
 // get now, via a completely different channel: buildEnvironmentContext's
 // "## Static Environment" note (persistent-environment framing plus the
@@ -755,10 +755,10 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 
 	// See environmentGooseDataDir's own doc comment. Set unconditionally
 	// (not just on first create) so ensureEnvironmentInfraEnv's
-	// pacaInfraEnvKeys staleness check (docker/k8s sandbox packages) can
+	// interstormInfraEnvKeys staleness check (docker/k8s sandbox packages) can
 	// detect a container created before this existed and recreate it once
 	// to backfill this, the same way it already does for
-	// PACA_API_KEY/PACA_WORKDIR/etc.
+	// INTERSTORM_API_KEY/INTERSTORM_WORKDIR/etc.
 	containerEnv["GOOSE_PATH_ROOT"] = environmentGooseDataDir
 
 	// Git identity has no dedicated EnvironmentConfig field (unlike
@@ -770,11 +770,11 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	// identity an ephemeral one would have gotten.
 	gitName := cfg.GitCommitterName
 	if gitName == "" {
-		gitName = "paca-agent"
+		gitName = "interstorm-agent"
 	}
 	gitEmail := cfg.GitCommitterEmail
 	if gitEmail == "" {
-		gitEmail = "280579135+paca-agent@users.noreply.github.com"
+		gitEmail = "280579135+interstorm-agent@users.noreply.github.com"
 	}
 	containerEnv["GIT_AUTHOR_NAME"] = gitName
 	containerEnv["GIT_AUTHOR_EMAIL"] = gitEmail
@@ -880,7 +880,7 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	}
 
 	// handle.BackendRef only differs from *env.BackendRef when the docker
-	// backend had to recreate a container removed outside of Paca (see
+	// backend had to recreate a container removed outside of Interstorm PRO (see
 	// docker.Manager.recreateGoneEnvironmentContainer's doc comment) — pass
 	// it through non-nil so the COALESCE below persists the new value; nil
 	// (leave backend_ref as-is) on the ordinary path where nothing changed.
@@ -1009,7 +1009,7 @@ fi
 // syncs its configured MCP servers (and, for adapters that support it,
 // skills — see providercli.Adapter.SupportsSkillSync) into the CLI's own
 // config files. This is the ONLY channel through which a provider_cli
-// agent's Paca-configured MCP servers/skills ever reach the model: Goose
+// agent's Interstorm-configured MCP servers/skills ever reach the model: Goose
 // ignores its own extension/skill config entirely once a CLI provider is
 // active (see internal/executor/providercli's package doc comment).
 func (e *Executor) syncProviderCLIConfig(ctx context.Context, backendRef string, cfg agent.Config, trigger agent.Trigger) error {
@@ -1049,11 +1049,11 @@ func (e *Executor) syncProviderCLIConfig(ctx context.Context, backendRef string,
 		}
 	}
 
-	// 3. Render + upload. mcpServers appends the built-in Paca MCP server
+	// 3. Render + upload. mcpServers appends the built-in Interstorm PRO MCP server
 	// LAST (same ordering buildMCPServers uses for its ACP-shaped list),
 	// so a same-named user-configured entry can never shadow it once every
 	// adapter's map-keyed-by-name SyncFiles assigns over it. Without this,
-	// a provider_cli agent would have no way to reach Paca's own platform
+	// a provider_cli agent would have no way to reach Interstorm PRO's own platform
 	// tools (task/comment context, read_conversation, repo tools) at all —
 	// Goose's own ACP-level list is ignored entirely once a CLI provider
 	// is active, so this sync is the only channel left. prepareFileSkills
@@ -1061,8 +1061,8 @@ func (e *Executor) syncProviderCLIConfig(ctx context.Context, backendRef string,
 	// sync uses (skills.go) — only run at all when the adapter actually
 	// consumes it.
 	mcpServers := cfg.MCPServers
-	if pacaSrv, ok := e.buildPacaMCPServerForCLI(trigger, cfg); ok {
-		mcpServers = append(append([]agent.MCPServer{}, cfg.MCPServers...), pacaSrv)
+	if interstormSrv, ok := e.buildInterstormMCPServerForCLI(trigger, cfg); ok {
+		mcpServers = append(append([]agent.MCPServer{}, cfg.MCPServers...), interstormSrv)
 	}
 	var skills []agent.Skill
 	if adapter.SupportsSkillSync() {
@@ -1078,8 +1078,8 @@ func (e *Executor) syncProviderCLIConfig(ctx context.Context, backendRef string,
 	// symlink onto that volume): newer Docker daemons resolve an absolute
 	// symlink met while extracting against the extraction directory instead
 	// of the container root, so extracting under /home/goose put the config in
-	// /home/goose/home/paca/workspaces/... where the CLI never read it, and
-	// an agent silently lost its MCP servers (the Paca one included). The
+	// /home/goose/home/interstorm/workspaces/... where the CLI never read it, and
+	// an agent silently lost its MCP servers (the Interstorm PRO one included). The
 	// persisted directories already exist (cliHomeBootstrapScript made them),
 	// so they are excluded from the tar's generated directory entries.
 	tarBuf, err := buildFileTar(entries, persistedDirs)
@@ -1190,18 +1190,18 @@ func (e *Executor) attachEnvironmentSession(ctx context.Context, client *acp.Cli
 	return sessionID, nil
 }
 
-// pacaMCPBinPath is the absolute path to the Paca MCP server's own
+// interstormMCPBinPath is the absolute path to the Interstorm PRO MCP server's own
 // executable inside the pinned Goose sandbox image
-// (services/agent-server/Dockerfile) — `npm install -g @paca-ai/paca-mcp`
+// (services/agent-server/Dockerfile) — `npm install -g @interstormpro/interstorm-mcp`
 // creates this symlink automatically from the package's own `bin` field
-// ({"paca": "./build/index.js"}), since that Dockerfile's npm prefix is
+// ({"interstorm": "./build/index.js"}), since that Dockerfile's npm prefix is
 // /usr. ACP's schema requires McpServerStdio.command to be an absolute
 // path ("Absolute path to the MCP server executable"), not a bare name
 // resolved via PATH lookup. Confirmed by inspecting that exact image; if
 // the image's Node install or the package's bin name ever moves, this
 // must move with it.
 //
-// Deliberately NOT invoked via `npx -y @paca-ai/paca-mcp` (an earlier
+// Deliberately NOT invoked via `npx -y @interstormpro/interstorm-mcp` (an earlier
 // version of this constant pointed at /usr/bin/npx with those args) —
 // measured directly inside a real sandbox container: npx added ~1.2s of
 // its own overhead on top of this binary's own ~1.4s Node/import startup
@@ -1211,10 +1211,10 @@ func (e *Executor) attachEnvironmentSession(ctx context.Context, client *acp.Cli
 // start, for a check that can never find anything to do here — the image
 // is rebuilt to update this package's version, not resolved freshly per
 // session.
-const pacaMCPBinPath = "/usr/bin/paca"
+const interstormMCPBinPath = "/usr/bin/interstorm"
 
 // buildMCPServers mirrors builder.py's build_mcp_config: the agent's own
-// configured servers first, with the built-in Paca MCP server always
+// configured servers first, with the built-in Interstorm PRO MCP server always
 // appended last so it can't be overridden by a same-named user entry.
 //
 // The wire shape here is verified against ACP's real schema.json
@@ -1277,64 +1277,64 @@ func (e *Executor) buildMCPServers(trigger agent.Trigger, cfg agent.Config) []ac
 		}
 	}
 
-	command, args, env, ok := e.pacaMCPServerCommandAndEnv(trigger, cfg)
+	command, args, env, ok := e.interstormMCPServerCommandAndEnv(trigger, cfg)
 	if !ok {
 		return servers
 	}
-	pacaEnv := envMapToList(env)
+	interstormEnv := envMapToList(env)
 	servers = append(servers, acp.MCPServerConfig{
 		Type:    acp.McpServerStdio,
-		Name:    "paca",
+		Name:    "interstorm",
 		Command: command,
 		Args:    &args,
-		Env:     &pacaEnv,
+		Env:     &interstormEnv,
 	})
 	return servers
 }
 
-// pacaMCPServerCommandAndEnv resolves the built-in Paca MCP server's launch
-// command/args and its PACA_*-prefixed env vars — shared between
+// interstormMCPServerCommandAndEnv resolves the built-in Interstorm PRO MCP server's launch
+// command/args and its INTERSTORM_*-prefixed env vars — shared between
 // buildMCPServers' ACP-shaped entry (llm-type agents, appended to Goose's
-// own session/new MCP list) and buildPacaMCPServerForCLI's agent.MCPServer-
+// own session/new MCP list) and buildInterstormMCPServerForCLI's agent.MCPServer-
 // shaped entry (provider_cli agents, synced into the underlying CLI's own
 // config — see syncProviderCLIConfig). ok is false when no AgentKeys issuer
-// or PacaAPIURL is configured, or issuing the agent's key fails: the
+// or InterstormAPIURL is configured, or issuing the agent's key fails: the
 // conditions under which neither caller should include this server.
-func (e *Executor) pacaMCPServerCommandAndEnv(trigger agent.Trigger, cfg agent.Config) (command string, args []string, env map[string]string, ok bool) {
-	if e.opts.AgentKeys == nil || e.opts.PacaAPIURL == "" {
+func (e *Executor) interstormMCPServerCommandAndEnv(trigger agent.Trigger, cfg agent.Config) (command string, args []string, env map[string]string, ok bool) {
+	if e.opts.AgentKeys == nil || e.opts.InterstormAPIURL == "" {
 		return "", nil, nil, false
 	}
 	keyCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	apiKey, err := e.opts.AgentKeys.APIKeyFor(keyCtx, cfg.ID)
 	if err != nil {
-		e.log.Warn("executor: failed to get the agent's API key; the Paca MCP server is omitted",
+		e.log.Warn("executor: failed to get the agent's API key; the Interstorm PRO MCP server is omitted",
 			"agent_id", cfg.ID, "error", err)
 		return "", nil, nil, false
 	}
 	env = map[string]string{
-		"PACA_API_KEY":     apiKey,
-		"PACA_API_URL":     e.opts.PacaAPIURL,
-		"PACA_GATEWAY_URL": e.opts.PacaGatewayURL,
-		"PACA_AGENT_ID":    cfg.ID.String(),
+		"INTERSTORM_API_KEY":     apiKey,
+		"INTERSTORM_API_URL":     e.opts.InterstormAPIURL,
+		"INTERSTORM_GATEWAY_URL": e.opts.InterstormGatewayURL,
+		"INTERSTORM_AGENT_ID":    cfg.ID.String(),
 		// The conversation this MCP server instance is running as part of —
 		// always set (trigger.ConversationID is required, never uuid.Nil).
-		"PACA_CONVERSATION_ID": trigger.ConversationID.String(),
+		"INTERSTORM_CONVERSATION_ID": trigger.ConversationID.String(),
 	}
 	if trigger.ProjectID != uuid.Nil {
-		env["PACA_PROJECT_ID"] = trigger.ProjectID.String()
+		env["INTERSTORM_PROJECT_ID"] = trigger.ProjectID.String()
 	}
 	if trigger.ActorMemberID != nil {
 		// The person who started this run, for ask_user_question's default
 		// "owner" mention. Passed here because the conversation holding it is an
 		// owner-private chat, which the agent API does not return.
-		env["PACA_OWNER_MEMBER_ID"] = trigger.ActorMemberID.String()
+		env["INTERSTORM_OWNER_MEMBER_ID"] = trigger.ActorMemberID.String()
 	}
 	if len(trigger.RepoPluginIDs) > 0 {
 		// Read by apps/mcp's repo-tools.ts to scope list_repositories and
 		// gate whether the repo tool set is shown to the agent at all — see
-		// PacaConfig.repoPluginIds's doc comment there.
-		env["PACA_REPO_PLUGIN_IDS"] = strings.Join(trigger.RepoPluginIDs, ",")
+		// InterstormConfig.repoPluginIds's doc comment there.
+		env["INTERSTORM_REPO_PLUGIN_IDS"] = strings.Join(trigger.RepoPluginIDs, ",")
 	}
 	if trigger.Workdir != nil {
 		// Only set for an environment-attached conversation (trigger.Workdir
@@ -1346,14 +1346,14 @@ func (e *Executor) pacaMCPServerCommandAndEnv(trigger agent.Trigger, cfg agent.C
 		// actually attached to instead. Without this, an agent that calls
 		// clone_repository without an explicit targetDir clones into the
 		// wrong place even though session/new's own cwd was set correctly.
-		env["PACA_WORKDIR"] = *trigger.Workdir
+		env["INTERSTORM_WORKDIR"] = *trigger.Workdir
 	}
-	// Dev override: run the Paca MCP server from a locally-mounted apps/mcp
+	// Dev override: run the Interstorm PRO MCP server from a locally-mounted apps/mcp
 	// checkout (see sandbox.Config.MCPDevSourceDir /
 	// sandbox.EnvironmentConfig.MCPDevSourceDir) instead of the image's
-	// globally npm-installed @paca-ai/paca-mcp, so a local source change is
+	// globally npm-installed @interstormpro/interstorm-mcp, so a local source change is
 	// live on the next conversation without an npm publish + image rebuild.
-	// /usr/bin/node is the same absolute-path requirement pacaMCPBinPath's
+	// /usr/bin/node is the same absolute-path requirement interstormMCPBinPath's
 	// doc comment explains — ACP rejects a bare command name resolved via
 	// PATH lookup.
 	//
@@ -1368,16 +1368,16 @@ func (e *Executor) pacaMCPServerCommandAndEnv(trigger agent.Trigger, cfg agent.C
 	// This used to be ephemeral-only — using the dev command path for an
 	// environment-attached conversation while only the ephemeral path had
 	// the bind mount pointed /usr/bin/node at a file that was never
-	// mounted into that container, so the "paca" MCP subprocess failed to
+	// mounted into that container, so the "interstorm" MCP subprocess failed to
 	// start at all, silently zeroing out its tools with no protocol-level
 	// error (same "Tool 'X' not found" symptom
-	// recreateEnvironmentIfMissingEnv's PACA_API_KEY sibling bug produces,
+	// recreateEnvironmentIfMissingEnv's INTERSTORM_API_KEY sibling bug produces,
 	// for an unrelated reason) — fixed by adding the missing mount instead
 	// of leaving the gate in place, so local apps/mcp iteration works the
 	// same way for both conversation kinds. The npm-installed
-	// pacaMCPBinPath, by contrast, is baked into every image regardless of
+	// interstormMCPBinPath, by contrast, is baked into every image regardless of
 	// backend, so it always exists.
-	command, args = pacaMCPBinPath, []string{}
+	command, args = interstormMCPBinPath, []string{}
 	if e.opts.MCPDevSourceDir != "" {
 		command = "/usr/bin/node"
 		args = []string{sandbox.MCPDevMountPath + "/build/index.js"}
@@ -1385,24 +1385,24 @@ func (e *Executor) pacaMCPServerCommandAndEnv(trigger agent.Trigger, cfg agent.C
 	return command, args, env, true
 }
 
-// buildPacaMCPServerForCLI is buildMCPServers' provider_cli counterpart:
-// the built-in Paca MCP server as an agent.MCPServer entry, ready to append
+// buildInterstormMCPServerForCLI is buildMCPServers' provider_cli counterpart:
+// the built-in Interstorm PRO MCP server as an agent.MCPServer entry, ready to append
 // onto cfg.MCPServers before handing the combined list to a
 // providercli.Adapter's SyncFiles — so a provider_cli agent gets the same
-// Paca-platform tools (task/comment context, read_conversation, repo
+// Interstorm-platform tools (task/comment context, read_conversation, repo
 // tools, etc.) an llm-type agent's ACP session/new list gets, synced into
 // the underlying CLI's own MCP config instead (Goose's own ACP-level list
 // is ignored entirely once a CLI provider is active — see
 // buildMCPServers' short-circuit and internal/executor/providercli's
 // package doc comment). Returns ok=false under the identical condition
-// pacaMCPServerCommandAndEnv does (e.opts.PacaAPIKey unset).
-func (e *Executor) buildPacaMCPServerForCLI(trigger agent.Trigger, cfg agent.Config) (srv agent.MCPServer, ok bool) {
-	command, args, env, ok := e.pacaMCPServerCommandAndEnv(trigger, cfg)
+// interstormMCPServerCommandAndEnv does (e.opts.InterstormAPIKey unset).
+func (e *Executor) buildInterstormMCPServerForCLI(trigger agent.Trigger, cfg agent.Config) (srv agent.MCPServer, ok bool) {
+	command, args, env, ok := e.interstormMCPServerCommandAndEnv(trigger, cfg)
 	if !ok {
 		return agent.MCPServer{}, false
 	}
 	return agent.MCPServer{
-		ServerName: "paca",
+		ServerName: "interstorm",
 		Transport:  "stdio",
 		Command:    command,
 		Args:       args,

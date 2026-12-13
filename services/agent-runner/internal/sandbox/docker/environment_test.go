@@ -4,15 +4,15 @@ import (
 	"context"
 	"testing"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // TestEnvironmentVolumeName_IsDeterministicPerEnvironmentID is a regression
-// test for the paca-env-<id> naming CreateEnvironment/DeleteEnvironment
+// test for the interstorm-env-<id> naming CreateEnvironment/DeleteEnvironment
 // both rely on to agree on the same volume across calls.
 func TestEnvironmentVolumeName_IsDeterministicPerEnvironmentID(t *testing.T) {
 	const id = "11111111-2222-3333-4444-555555555555"
-	want := "paca-env-" + id
+	want := "interstorm-env-" + id
 
 	if got := environmentVolumeName(id); got != want {
 		t.Errorf("environmentVolumeName(%q) = %q, want %q", id, got, want)
@@ -27,7 +27,7 @@ func TestEnvironmentVolumeName_IsDeterministicPerEnvironmentID(t *testing.T) {
 // deliberately share (see environmentContainerName's own doc comment): a
 // user should be able to visually pair the two in `docker ps`/`docker
 // volume ls`, and recreateGoneEnvironmentContainer relies on the container
-// name always resolving to the same paca-env-<id> volume.
+// name always resolving to the same interstorm-env-<id> volume.
 func TestEnvironmentContainerName_MatchesEnvironmentVolumeName(t *testing.T) {
 	const id = "11111111-2222-3333-4444-555555555555"
 
@@ -40,11 +40,11 @@ func TestEnvironmentContainerName_MatchesEnvironmentVolumeName(t *testing.T) {
 // EnvironmentConfig.Image's own doc comment contract: a caller-supplied
 // image always wins over this Manager's own AgentServerImage default.
 func TestResolveEnvironmentImage_PrefersCfgImageOverManagerDefault(t *testing.T) {
-	got, err := resolveEnvironmentImage("ghcr.io/paca/custom:v1", "ghcr.io/paca/agent-server:pinned")
+	got, err := resolveEnvironmentImage("ghcr.io/interstorm/custom:v1", "ghcr.io/interstorm/agent-server:pinned")
 	if err != nil {
 		t.Fatalf("resolveEnvironmentImage: unexpected error: %v", err)
 	}
-	if got != "ghcr.io/paca/custom:v1" {
+	if got != "ghcr.io/interstorm/custom:v1" {
 		t.Errorf("resolveEnvironmentImage = %q, want the caller-supplied image", got)
 	}
 }
@@ -54,11 +54,11 @@ func TestResolveEnvironmentImage_PrefersCfgImageOverManagerDefault(t *testing.T)
 // EnvironmentConfig.Image's doc comment describes — the platform default a
 // bare create-environment call (no image override) should resolve to.
 func TestResolveEnvironmentImage_FallsBackToManagerDefaultWhenCfgImageEmpty(t *testing.T) {
-	got, err := resolveEnvironmentImage("", "ghcr.io/paca/agent-server:pinned")
+	got, err := resolveEnvironmentImage("", "ghcr.io/interstorm/agent-server:pinned")
 	if err != nil {
 		t.Fatalf("resolveEnvironmentImage: unexpected error: %v", err)
 	}
-	if got != "ghcr.io/paca/agent-server:pinned" {
+	if got != "ghcr.io/interstorm/agent-server:pinned" {
 		t.Errorf("resolveEnvironmentImage = %q, want the manager default", got)
 	}
 }
@@ -208,7 +208,7 @@ func TestRecreateEnvironmentIfMissingEnv_NoopWhenCfgHasNoProvider(t *testing.T) 
 // TestEnsureEnvironmentInfraEnv_NoopWhenCfgHasNoEnv guards against
 // handleStartEnvironment's plain restart (whose EnvironmentConfig never
 // sets Env at all — see its own doc comment) silently wiping
-// pacaInfraEnvKeys (PACA_API_KEY, GOOSE_PATH_ROOT, etc.) from an
+// interstormInfraEnvKeys (INTERSTORM_API_KEY, GOOSE_PATH_ROOT, etc.) from an
 // already-configured container: a nil/empty cfg.Env must be treated as
 // "nothing to reconcile", not "clear every key". Same zero-value-Manager
 // technique as TestRecreateEnvironmentIfMissingEnv_NoopWhenCfgHasNoProvider
@@ -247,24 +247,24 @@ func TestInfraEnvKeysFor_GooseModelOnlyForSameProvider(t *testing.T) {
 	if has(infraEnvKeysFor(cfg, map[string]string{"GOOSE_PROVIDER": "anthropic"}), "GOOSE_MODEL") {
 		t.Error("different provider: GOOSE_MODEL must stay frozen")
 	}
-	if has(pacaInfraEnvKeys, "GOOSE_MODEL") {
-		t.Error("infraEnvKeysFor must not mutate pacaInfraEnvKeys")
+	if has(interstormInfraEnvKeys, "GOOSE_MODEL") {
+		t.Error("infraEnvKeysFor must not mutate interstormInfraEnvKeys")
 	}
 }
 
-// Conversation-scoped keys of the paca MCP server's env must be reconciled on
+// Conversation-scoped keys of the interstorm MCP server's env must be reconciled on
 // every attach to an existing environment (the container's own env is what the
 // MCP subprocess reads), or a later conversation sees the first one's value.
-func TestPacaInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
-	for _, want := range []string{"PACA_WORKDIR", "PACA_REPO_PLUGIN_IDS", "PACA_OWNER_MEMBER_ID"} {
+func TestInterstormInfraEnvKeys_IncludeConversationScopedKeys(t *testing.T) {
+	for _, want := range []string{"INTERSTORM_WORKDIR", "INTERSTORM_REPO_PLUGIN_IDS", "INTERSTORM_OWNER_MEMBER_ID"} {
 		found := false
-		for _, k := range pacaInfraEnvKeys {
+		for _, k := range interstormInfraEnvKeys {
 			if k == want {
 				found = true
 			}
 		}
 		if !found {
-			t.Errorf("pacaInfraEnvKeys is missing %s", want)
+			t.Errorf("interstormInfraEnvKeys is missing %s", want)
 		}
 	}
 }

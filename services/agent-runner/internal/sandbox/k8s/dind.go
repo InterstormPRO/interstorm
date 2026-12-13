@@ -16,7 +16,7 @@
 // cluster's own nodes or any other conversation's Pod. Whether a cluster's
 // Pod Security admission configuration actually allows a privileged Pod at
 // all is a deployment-time concern for the Helm chart, not something this
-// package can control — see deploy/helm/paca's own docs on DockerEnabled.
+// package can control — see deploy/helm/interstorm's own docs on DockerEnabled.
 package k8s
 
 import (
@@ -29,7 +29,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/utils/ptr"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 const (

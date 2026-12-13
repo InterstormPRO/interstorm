@@ -25,7 +25,7 @@ import (
 	"github.com/moby/moby/api/types/network"
 	"github.com/moby/moby/client"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 const (
@@ -58,11 +58,11 @@ const (
 // network, which does none) resolves it once the sidecar actually starts,
 // with no IP lookup or startup-ordering dependency needed.
 func dindContainerName(conversationID string) string {
-	return "paca-dind-" + conversationID
+	return "interstorm-dind-" + conversationID
 }
 
 func conversationNetworkName(conversationID string) string {
-	return "paca-sbx-net-" + conversationID
+	return "interstorm-sbx-net-" + conversationID
 }
 
 // dindDockerHost is the DOCKER_HOST value the sandbox container's own

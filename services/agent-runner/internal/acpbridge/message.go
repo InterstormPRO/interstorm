@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 var actionTypeLabels = map[agent.TriggerType]string{
@@ -36,17 +36,17 @@ func actionTypeLabel(t agent.Trigger) string {
 // internal/executor/prompt.go's identical constant for why this exists;
 // duplicated rather than imported since executor is llm-sandbox-specific
 // and acpbridge has no other reason to depend on it.
-const taskAssignedDefault = "You have been assigned a task. Load it via the Paca MCP tool and " +
-	"follow the default `paca` skill's routing to pick the right specialized skill for its status."
+const taskAssignedDefault = "You have been assigned a task. Load it via the Interstorm PRO MCP tool and " +
+	"follow the default `interstorm` skill's routing to pick the right specialized skill for its status."
 
 // acpSkillTrigger mirrors prompt.py's _acp_skill_trigger: the only way to
-// route a local ACP CLI through the Paca skill is the provider's explicit
-// skill syntax, which differs for Codex ($paca) vs everything else (/paca).
+// route a local ACP CLI through the Interstorm PRO skill is the provider's explicit
+// skill syntax, which differs for Codex ($interstorm) vs everything else (/interstorm).
 func acpSkillTrigger(acpProvider string) string {
 	if acpProvider == "codex" {
-		return "$paca"
+		return "$interstorm"
 	}
-	return "/paca"
+	return "/interstorm"
 }
 
 // BuildACPMessage builds the message sent to trigger an ACP agent — mirrors
@@ -55,7 +55,7 @@ func acpSkillTrigger(acpProvider string) string {
 // Conversation, with no separate system-suffix channel (unlike the
 // LLM/sandbox path's AgentContext.system_message_suffix), so project and
 // trigger context are folded directly into this message instead, prefixed
-// with the provider-specific Paca skill trigger. Unlike executor/prompt.go's
+// with the provider-specific Interstorm PRO skill trigger. Unlike executor/prompt.go's
 // buildInitialMessage, this has no repository-setup section: it points at
 // sandbox-only tools like clone_repository, and an ACP agent already has
 // local repo access on the user's own machine.
@@ -83,7 +83,7 @@ func BuildACPMessage(trigger agent.Trigger, acpProvider string) string {
 	} else {
 		// Mirrors prompt.py's _GLOBAL_CONTEXT_SUFFIX verbatim.
 		b.WriteString("\n\n## Current Context\n" +
-			"You are a global Paca agent, not scoped to any single project. You may " +
+			"You are a global Interstorm PRO agent, not scoped to any single project. You may " +
 			"have been invited into one or more projects and can act in any of " +
 			"them, plus admin-level tools (managing users, global roles, projects) " +
 			"if your own role grants them.\n" +
@@ -108,8 +108,8 @@ func BuildACPMessage(trigger agent.Trigger, acpProvider string) string {
 	}
 
 	if trigger.ActorMemberID != nil {
-		// The Paca MCP server an ACP agent runs is the user's own, so it has
-		// no PACA_CONVERSATION_ID to work out whom to @-mention when
+		// The Interstorm PRO MCP server an ACP agent runs is the user's own, so it has
+		// no INTERSTORM_CONVERSATION_ID to work out whom to @-mention when
 		// ask_user_question posts on a task or document. Hand the agent the
 		// mention in the `name (id: <member id>)` form the API resolves.
 		fmt.Fprintf(&b, "\n## Asking the user\n"+

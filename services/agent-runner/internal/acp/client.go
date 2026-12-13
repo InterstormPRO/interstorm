@@ -16,7 +16,7 @@ import (
 // Event is what Prompt hands back to its callback for every session/update
 // notification received during a turn — the Go analog of services/ai-agent's
 // make_event_callback, meant to be forwarded as-is into
-// AgentConversationEvent.Payload on the paca:agent:events stream.
+// AgentConversationEvent.Payload on the interstorm:agent:events stream.
 type Event struct {
 	Kind SessionUpdateKind
 	Raw  json.RawMessage // the full "update" object, e.g. {"sessionUpdate":"tool_call",...}
@@ -280,7 +280,7 @@ func (c *Client) NewSession(ctx context.Context, cwd string, mcpServers []MCPSer
 // of receiving one back). Those replayed notifications are intentionally
 // discarded (this call doesn't accept an onEvent callback the way Prompt
 // does): they're goose's own internal context rebuild, not new activity,
-// and every one of those turns' events is already persisted in Paca's own
+// and every one of those turns' events is already persisted in Interstorm PRO's own
 // agent_conversation_events from when they first actually happened —
 // awaitResponse already skips anything that isn't the matching response
 // id, the same way it does for NewSession.

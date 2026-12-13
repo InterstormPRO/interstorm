@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 func TestMergeJSONKeyPreservesUnrelatedKeys(t *testing.T) {
@@ -299,7 +299,7 @@ func TestDockerfileCLIHomeSymlinks(t *testing.T) {
 			t.Errorf("Dockerfile is missing %q", want)
 		}
 	}
-	if want := "/home/paca/workspaces/.cli-home"; HomeRoot != want || !strings.Contains(df, `"`+want+`/$provider"`) {
+	if want := "/home/interstorm/workspaces/.cli-home"; HomeRoot != want || !strings.Contains(df, `"`+want+`/$provider"`) {
 		t.Errorf("Dockerfile symlink loop does not target HomeRoot %q", HomeRoot)
 	}
 	if want := "dir=\"" + sandboxHomeDir + "/"; !strings.Contains(df, want) {

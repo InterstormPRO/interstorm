@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // Phase 4.8's "plan + sandbox" mode: an escalated (Code Interpreter) chat turn

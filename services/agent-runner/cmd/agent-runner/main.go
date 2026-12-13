@@ -1,6 +1,6 @@
-// Command agent-runner consumes paca:agent:triggers for llm-type agents,
+// Command agent-runner consumes interstorm:agent:triggers for llm-type agents,
 // runs each conversation in a dedicated Goose sandbox container over ACP,
-// and publishes events back to paca:agent:events — the Go replacement for
+// and publishes events back to interstorm:agent:events — the Go replacement for
 // services/ai-agent's llm-type execution path.
 //
 // This file is deliberately thin — it only constructs dependencies and
@@ -23,23 +23,23 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/agent-runner/internal/acpbridge"
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/artifactclient"
-	"github.com/Paca-AI/agent-runner/internal/bundledskills"
-	"github.com/Paca-AI/agent-runner/internal/chatloop"
-	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
-	"github.com/Paca-AI/agent-runner/internal/config"
-	"github.com/Paca-AI/agent-runner/internal/executor"
-	"github.com/Paca-AI/agent-runner/internal/handler"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/ragclient"
-	"github.com/Paca-AI/agent-runner/internal/registry"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
-	dockersandbox "github.com/Paca-AI/agent-runner/internal/sandbox/docker"
-	k8ssandbox "github.com/Paca-AI/agent-runner/internal/sandbox/k8s"
-	"github.com/Paca-AI/agent-runner/internal/secret"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acpbridge"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/artifactclient"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/bundledskills"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatloop"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatsandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/config"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/handler"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/ragclient"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/registry"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
+	dockersandbox "github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox/docker"
+	k8ssandbox "github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox/k8s"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/secret"
 )
 
 // idleReaperInterval is how often the chat-sandbox idle reaper wakes up to
@@ -104,19 +104,19 @@ func run(log *slog.Logger) error {
 	portForwardRepo := postgres.NewPortForwardRepository(db)
 	convRepo := postgres.NewConversationRepository(db)
 	// agentKeys issues each agent's own API key. One instance serves the
-	// sandbox path, the chat loop's Paca MCP server and the chat loop's
+	// sandbox path, the chat loop's Interstorm PRO MCP server and the chat loop's
 	// knowledge search, so all three act as the same identity.
 	agentKeys := postgres.NewAgentKeyRepository(db, keyBytes)
 	// One artifact client serves both halves of a conversation: the executor
 	// reads a turn's uploaded files through it, and the handler announces the
 	// turn's artifacts with it. Same agent identity either way, and one key cache.
-	artifacts := artifactclient.NewClient(settings.PacaAPIURL, agentKeys)
+	artifacts := artifactclient.NewClient(settings.InterstormAPIURL, agentKeys)
 
 	exec := executor.New(sandboxBackend, envRepo, convRepo, portForwardRepo, encryptor, executor.Options{
 		Image:           settings.AgentServerImage,
 		AgentKeys:       agentKeys,
-		PacaAPIURL:      settings.PacaAPIURL,
-		PacaGatewayURL:  settings.PacaGatewayURL,
+		InterstormAPIURL:      settings.InterstormAPIURL,
+		InterstormGatewayURL:  settings.InterstormGatewayURL,
 		MCPDevSourceDir: settings.MCPDevSourceDir,
 		PortForwardHost: settings.PortForwardHost,
 		Attachments:     artifacts,
@@ -126,19 +126,19 @@ func run(log *slog.Logger) error {
 	// chatLoop runs agent_type=chat turns in-process, with no sandbox at all
 	// — see internal/chatloop's package doc comment. It shares Executor's
 	// Options subset (the decryptor for the agent's own LLM key and the
-	// Paca MCP server's wiring), so both paths reach services/api as the
+	// Interstorm PRO MCP server's wiring), so both paths reach services/api as the
 	// same agent identity.
 	chatLoop := chatloop.New(convRepo, chatloop.Options{
 		Encryptor:       encryptor,
 		AgentKeys:       agentKeys,
-		PacaAPIURL:      settings.PacaAPIURL,
-		PacaGatewayURL:  settings.PacaGatewayURL,
+		InterstormAPIURL:      settings.InterstormAPIURL,
+		InterstormGatewayURL:  settings.InterstormGatewayURL,
 		MCPDevSourceDir: settings.MCPDevSourceDir,
 		Memories:        postgres.NewMemoryRepository(db),
 		// Retrieval backs the 'auto' RAG mode: it asks services/api, acting
 		// with the agent's own key, for the passages the agent's bound
 		// knowledge bases hold for the turn.
-		Retrieval: ragclient.NewClient(settings.PacaAPIURL, agentKeys),
+		Retrieval: ragclient.NewClient(settings.InterstormAPIURL, agentKeys),
 	}, log)
 
 	// providerCLIEnvClients is handler.Handler.ProviderCLIEnvClients — see
@@ -167,7 +167,7 @@ func run(log *slog.Logger) error {
 		Gate:                  config.NewGate(settings.AllowedAgentIDs),
 		AgentRepo:             agentRepo,
 		ConvRepo:              convRepo,
-		BundledSkills:         bundledskills.NewClient(settings.PacaAPIURL),
+		BundledSkills:         bundledskills.NewClient(settings.InterstormAPIURL),
 		Publisher:             publisher,
 		Executor:              exec,
 		ChatLoop:              chatLoop,

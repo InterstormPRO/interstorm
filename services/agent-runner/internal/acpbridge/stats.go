@@ -28,7 +28,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // environmentStatsPushInterval matches ENVIRONMENT_STATS_POLL_INTERVAL_MS,

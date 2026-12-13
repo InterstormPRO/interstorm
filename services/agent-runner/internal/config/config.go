@@ -26,8 +26,8 @@ type Settings struct {
 	// floating one, so there is no hardcoded default here.
 	AgentServerImage string
 
-	PacaAPIURL     string
-	PacaGatewayURL string
+	InterstormAPIURL     string
+	InterstormGatewayURL string
 
 	// PortPoolStart/PortPoolSize size the local-dev host-port pool (see
 	// internal/sandbox/docker.Manager).
@@ -80,9 +80,9 @@ type Settings struct {
 	// MCPDevSourceDir, when set, is a HOST filesystem path (not a path
 	// inside this container — see sandbox.Config.MCPDevSourceDir's doc
 	// comment on why) to a locally-built apps/mcp checkout. When empty
-	// (the production/default case), every sandbox runs the Paca MCP server
-	// from the image's globally npm-installed @paca-ai/paca-mcp — see
-	// pacaMCPBinPath. Dev-only: lets a change to apps/mcp source show up in
+	// (the production/default case), every sandbox runs the Interstorm PRO MCP server
+	// from the image's globally npm-installed @interstormpro/interstorm-mcp — see
+	// interstormMCPBinPath. Dev-only: lets a change to apps/mcp source show up in
 	// the next conversation without publishing a new npm version and
 	// rebuilding the sandbox image first.
 	MCPDevSourceDir string
@@ -195,8 +195,8 @@ func Load() (Settings, error) {
 		ValkeyURL:                       os.Getenv("VALKEY_URL"),
 		EncryptionKey:                   os.Getenv("ENCRYPTION_KEY"),
 		AgentServerImage:                os.Getenv("AGENT_SERVER_IMAGE"),
-		PacaAPIURL:                      os.Getenv("PACA_API_URL"),
-		PacaGatewayURL:                  os.Getenv("PACA_GATEWAY_URL"),
+		InterstormAPIURL:                      os.Getenv("INTERSTORM_API_URL"),
+		InterstormGatewayURL:                  os.Getenv("INTERSTORM_GATEWAY_URL"),
 		PortPoolStart:                   envInt("PORT_POOL_START", 10000),
 		PortPoolSize:                    envInt("PORT_POOL_SIZE", 100),
 		WorkerConcurrency:               envInt("WORKER_CONCURRENCY", 5),
@@ -205,7 +205,7 @@ func Load() (Settings, error) {
 		HTTPAddr:                        envOr("HTTP_ADDR", ":8080"),
 		InternalAPIKey:                  os.Getenv("INTERNAL_API_KEY"),
 		LLMModelsPath:                   envOr("LLM_MODELS_PATH", "./data/llm_models.json"),
-		MCPDevSourceDir:                 os.Getenv("PACA_MCP_DEV_SOURCE_DIR"),
+		MCPDevSourceDir:                 os.Getenv("INTERSTORM_MCP_DEV_SOURCE_DIR"),
 		SandboxBackend:                  envOr("SANDBOX_BACKEND", "docker"),
 		SandboxNamespace:                envOr("SANDBOX_NAMESPACE", inClusterNamespace()),
 		SandboxCPULimit:                 os.Getenv("SANDBOX_CPU_LIMIT"),

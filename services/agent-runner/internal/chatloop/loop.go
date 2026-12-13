@@ -11,11 +11,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/acp"
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/ragclient"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
-	"github.com/Paca-AI/agent-runner/internal/secret"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acp"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/ragclient"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/secret"
 )
 
 const (
@@ -27,7 +27,7 @@ const (
 	defaultTurnTimeout = 300 * time.Second
 )
 
-// AgentKeyIssuer provides the API key an agent's Paca MCP server presents to
+// AgentKeyIssuer provides the API key an agent's Interstorm PRO MCP server presents to
 // services/api — the same contract as executor.AgentKeyIssuer.
 type AgentKeyIssuer interface {
 	APIKeyFor(ctx context.Context, agentID uuid.UUID) (string, error)
@@ -35,16 +35,16 @@ type AgentKeyIssuer interface {
 
 // Options are the service-level settings a chat turn needs, mirroring the
 // subset of executor.Options it shares: the portable-encryption decryptor
-// for the agent's own LLM key, and the Paca MCP server's wiring.
+// for the agent's own LLM key, and the Interstorm PRO MCP server's wiring.
 type Options struct {
 	// Encryptor decrypts agents.llm_api_key_secret.
 	Encryptor *secret.Encryptor
-	// AgentKeys/PacaAPIURL/PacaGatewayURL configure the built-in Paca MCP
-	// server. Leave AgentKeys nil, or PacaAPIURL empty, to omit it.
+	// AgentKeys/InterstormAPIURL/InterstormGatewayURL configure the built-in Interstorm PRO MCP
+	// server. Leave AgentKeys nil, or InterstormAPIURL empty, to omit it.
 	AgentKeys      AgentKeyIssuer
-	PacaAPIURL     string
-	PacaGatewayURL string
-	// MCPDevSourceDir, when set, runs the Paca MCP server from a local
+	InterstormAPIURL     string
+	InterstormGatewayURL string
+	// MCPDevSourceDir, when set, runs the Interstorm PRO MCP server from a local
 	// apps/mcp checkout instead of the image's installed package.
 	MCPDevSourceDir string
 
@@ -54,7 +54,7 @@ type Options struct {
 	Memories MemoryStore
 	// Retrieval searches the agent's bound knowledge bases before a turn, which
 	// only a Config.RagMode=="auto" agent does (see retrieveSources). Nil
-	// disables it: the rag_search tool still works — it lives in the Paca MCP
+	// disables it: the rag_search tool still works — it lives in the Interstorm PRO MCP
 	// server — the model just has to call it. *ragclient.Client in production.
 	Retrieval RAGSearcher
 }

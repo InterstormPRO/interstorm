@@ -10,7 +10,7 @@ import (
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // TestSandboxRunsAsRootWithDockerAccess runs docker.Manager against the
@@ -24,8 +24,8 @@ func TestSandboxRunsAsRootWithDockerAccess(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping Docker-heavy test in -short mode")
 	}
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 
@@ -37,7 +37,7 @@ func TestSandboxRunsAsRootWithDockerAccess(t *testing.T) {
 		ConversationID:    "e2e-dind-conv-root",
 		Image:             agentServerImage(t),
 		Env:               map[string]string{"GOOSE_PROVIDER": "openai", "GOOSE_MODEL": "fake-model"},
-		GitCommitterName:  "paca-agent",
+		GitCommitterName:  "interstorm-agent",
 		GitCommitterEmail: "agent@example.com",
 		DockerEnabled:     true,
 	})
@@ -90,8 +90,8 @@ func TestSandboxDindSidecarsAreIsolatedPerConversation(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping Docker-heavy test in -short mode")
 	}
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 
@@ -106,7 +106,7 @@ func TestSandboxDindSidecarsAreIsolatedPerConversation(t *testing.T) {
 			ConversationID:    convID,
 			Image:             image,
 			Env:               map[string]string{"GOOSE_PROVIDER": "openai", "GOOSE_MODEL": "fake-model"},
-			GitCommitterName:  "paca-agent",
+			GitCommitterName:  "interstorm-agent",
 			GitCommitterEmail: "agent@example.com",
 			DockerEnabled:     true,
 		})
@@ -157,8 +157,8 @@ func TestSandboxDindSidecarNotStartedWhenDisabled(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping Docker-heavy test in -short mode")
 	}
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 
@@ -176,7 +176,7 @@ func TestSandboxDindSidecarNotStartedWhenDisabled(t *testing.T) {
 		ConversationID:    convID,
 		Image:             rawUpstreamGooseImage(t),
 		Env:               map[string]string{"GOOSE_PROVIDER": "openai", "GOOSE_MODEL": "fake-model"},
-		GitCommitterName:  "paca-agent",
+		GitCommitterName:  "interstorm-agent",
 		GitCommitterEmail: "agent@example.com",
 		// DockerEnabled intentionally omitted (false, the default) — the
 		// whole point of this test.
@@ -201,10 +201,10 @@ func TestSandboxDindSidecarNotStartedWhenDisabled(t *testing.T) {
 	// is e2e_test, outside package sandbox, so it has no access to those
 	// unexported functions and has to assert black-box, the same as any
 	// other caller would.
-	if _, err := docker.ContainerInspect(ctx, "paca-dind-"+convID, client.ContainerInspectOptions{}); !errdefs.IsNotFound(err) {
+	if _, err := docker.ContainerInspect(ctx, "interstorm-dind-"+convID, client.ContainerInspectOptions{}); !errdefs.IsNotFound(err) {
 		t.Errorf("dind sidecar container exists for a DockerEnabled=false conversation (inspect err=%v, want not-found)", err)
 	}
-	if _, err := docker.NetworkInspect(ctx, "paca-sbx-net-"+convID, client.NetworkInspectOptions{}); !errdefs.IsNotFound(err) {
+	if _, err := docker.NetworkInspect(ctx, "interstorm-sbx-net-"+convID, client.NetworkInspectOptions{}); !errdefs.IsNotFound(err) {
 		t.Errorf("conversation network exists for a DockerEnabled=false conversation (inspect err=%v, want not-found)", err)
 	}
 

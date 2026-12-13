@@ -14,9 +14,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 type emptySandbox struct{ sandbox.Backend }
@@ -25,11 +25,11 @@ func (emptySandbox) LiveConversationIDs(context.Context) (map[string]struct{}, e
 	return map[string]struct{}{}, nil
 }
 
-// Run against an isolated, disposable Postgres database via PACA_RECONCILE_TEST_DSN.
+// Run against an isolated, disposable Postgres database via INTERSTORM_RECONCILE_TEST_DSN.
 func TestReconcileOrphanRealtimeRouting(t *testing.T) {
-	dsn := os.Getenv("PACA_RECONCILE_TEST_DSN")
+	dsn := os.Getenv("INTERSTORM_RECONCILE_TEST_DSN")
 	if dsn == "" {
-		t.Skip("set PACA_RECONCILE_TEST_DSN to an empty disposable Postgres database")
+		t.Skip("set INTERSTORM_RECONCILE_TEST_DSN to an empty disposable Postgres database")
 	}
 	ctx := context.Background()
 	db, err := postgres.Open(dsn)

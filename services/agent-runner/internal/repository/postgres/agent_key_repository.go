@@ -16,7 +16,7 @@ import (
 // told apart from keys a person created for the same agent.
 const agentKeyName = "agent-runner"
 
-// AgentKeyRepository provides the API key an agent's Paca MCP server
+// AgentKeyRepository provides the API key an agent's Interstorm PRO MCP server
 // authenticates to services/api with. The key is an ordinary api_keys row of
 // the agent's account (the same shape services/api's API key service stores and
 // looks up: "paca_" + 64 hex characters, with the row holding its SHA-256 hex
@@ -25,7 +25,7 @@ const agentKeyName = "agent-runner"
 // The key is derived, not random: HMAC-SHA256 of the agent id (and a revocation
 // epoch) under the platform secret, so every call for the same agent returns the
 // same key and only the hash is ever stored. Stability matters because a
-// sandbox bakes PACA_API_KEY into its environment: a key that changed on every
+// sandbox bakes INTERSTORM_API_KEY into its environment: a key that changed on every
 // conversation would make the sandbox look stale and be recreated each time.
 // Revoking the key (in api_keys) moves the agent to the next epoch, whose key
 // is new.

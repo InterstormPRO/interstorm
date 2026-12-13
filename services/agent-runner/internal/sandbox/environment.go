@@ -178,7 +178,7 @@ type EnvironmentBackend interface {
 	// container/Pod doesn't already have it (see
 	// docker.Manager.recreateEnvironmentIfMissingEnv /
 	// k8s.Manager.ensureEnvironmentEnv); the keys that legitimately change
-	// between attaches (PACA_*, GOOSE_MODEL with LLMKeyEnvVar/OPENAI_HOST
+	// between attaches (INTERSTORM_*, GOOSE_MODEL with LLMKeyEnvVar/OPENAI_HOST
 	// for a same-provider agent) are reconciled on every call instead, see
 	// both backends' ensureEnvironmentInfraEnv.
 	StartEnvironment(ctx context.Context, backendRef string, cfg EnvironmentConfig) (*EnvironmentHandle, error)

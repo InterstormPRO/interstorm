@@ -18,8 +18,8 @@ import (
 	"github.com/moby/moby/client"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox/docker"
-	"github.com/Paca-AI/agent-runner/internal/secret"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox/docker"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/secret"
 )
 
 // newE2ERedisClient is newE2EEnv's lighter counterpart for tests that only
@@ -27,8 +27,8 @@ import (
 // database creation and migrations entirely.
 func newE2ERedisClient(t *testing.T) *redis.Client {
 	t.Helper()
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 	client := redis.NewClient(&redis.Options{Addr: sharedRedisAddr})
@@ -220,8 +220,8 @@ func agentServerImage(t *testing.T) string {
 	t.Helper()
 	image := os.Getenv("AGENT_SERVER_IMAGE")
 	if image == "" {
-		t.Skip("set AGENT_SERVER_IMAGE to a built paca-agent-server-goose image to run this test " +
-			"(docker build -f services/agent-server/Dockerfile -t paca-agent-server-goose:e2e services/agent-server)")
+		t.Skip("set AGENT_SERVER_IMAGE to a built interstorm-agent-server-goose image to run this test " +
+			"(docker build -f services/agent-server/Dockerfile -t interstorm-agent-server-goose:e2e services/agent-server)")
 	}
 	return image
 }

@@ -253,11 +253,11 @@ func TestNewSession_Success(t *testing.T) {
 
 // TestNewSession_StdioServerEnvNeverTravelsInline is the regression guard
 // for the actual security-relevant property this conversion depends on:
-// a stdio MCPServerConfig's env VALUES (e.g. a real PACA_API_KEY) must
+// a stdio MCPServerConfig's env VALUES (e.g. a real INTERSTORM_API_KEY) must
 // never appear in the request body at all, only the variable NAMES via
 // envKeys — goose itself enforces this server-side (rejects any inline env
 // value reaching it through _meta.enabledExtensions), but this asserts the
-// client never even attempts to send one, and that the "paca" server's
+// client never even attempts to send one, and that the "interstorm" server's
 // secret survives the round trip as a name, not a value, callers can
 // inspect on the wire.
 func TestNewSession_StdioServerEnvNeverTravelsInline(t *testing.T) {
@@ -276,17 +276,17 @@ func TestNewSession_StdioServerEnvNeverTravelsInline(t *testing.T) {
 		paramsRaw, _ := json.Marshal(req.Params)
 		_ = json.Unmarshal(paramsRaw, &params)
 		if params.Meta == nil || len(params.Meta.EnabledExtensions) != 2 {
-			t.Fatalf("enabledExtensions = %+v, want [skills, paca]", params.Meta)
+			t.Fatalf("enabledExtensions = %+v, want [skills, interstorm]", params.Meta)
 		}
 		mcpExt := params.Meta.EnabledExtensions[1]
-		if mcpExt.Type != "mcp" || mcpExt.Server == nil || mcpExt.Server.Name != "paca" {
-			t.Fatalf("second extension = %+v, want the paca mcp server", mcpExt)
+		if mcpExt.Type != "mcp" || mcpExt.Server == nil || mcpExt.Server.Name != "interstorm" {
+			t.Fatalf("second extension = %+v, want the interstorm mcp server", mcpExt)
 		}
 		if mcpExt.Server.Env == nil || len(*mcpExt.Server.Env) != 0 {
 			t.Errorf("Server.Env = %v, want a present-but-empty array", mcpExt.Server.Env)
 		}
-		if len(mcpExt.EnvKeys) != 1 || mcpExt.EnvKeys[0] != "PACA_API_KEY" {
-			t.Errorf("EnvKeys = %v, want [PACA_API_KEY]", mcpExt.EnvKeys)
+		if len(mcpExt.EnvKeys) != 1 || mcpExt.EnvKeys[0] != "INTERSTORM_API_KEY" {
+			t.Errorf("EnvKeys = %v, want [INTERSTORM_API_KEY]", mcpExt.EnvKeys)
 		}
 		s.enqueueConn(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"sessionId":"s1"}}`, req.ID))
 	}
@@ -298,15 +298,15 @@ func TestNewSession_StdioServerEnvNeverTravelsInline(t *testing.T) {
 	if err := c.Initialize(context.Background()); err != nil {
 		t.Fatalf("Initialize: %v", err)
 	}
-	env := []EnvVariable{{Name: "PACA_API_KEY", Value: secretValue}}
-	pacaServer := MCPServerConfig{
+	env := []EnvVariable{{Name: "INTERSTORM_API_KEY", Value: secretValue}}
+	interstormServer := MCPServerConfig{
 		Type:    McpServerStdio,
-		Name:    "paca",
-		Command: "/usr/bin/paca",
+		Name:    "interstorm",
+		Command: "/usr/bin/interstorm",
 		Args:    &[]string{},
 		Env:     &env,
 	}
-	if _, err := c.NewSession(context.Background(), "/home/goose", []MCPServerConfig{pacaServer}); err != nil {
+	if _, err := c.NewSession(context.Background(), "/home/goose", []MCPServerConfig{interstormServer}); err != nil {
 		t.Fatalf("NewSession: %v", err)
 	}
 	if strings.Contains(capturedBody, secretValue) {
@@ -353,8 +353,8 @@ func TestLoadSession_Success(t *testing.T) {
 			if params.SessionID != sessionID {
 				t.Errorf("session/load sessionId = %q, want %q", params.SessionID, sessionID)
 			}
-			if params.Cwd != "/home/paca/workspaces" {
-				t.Errorf("session/load cwd = %q, want /home/paca/workspaces", params.Cwd)
+			if params.Cwd != "/home/interstorm/workspaces" {
+				t.Errorf("session/load cwd = %q, want /home/interstorm/workspaces", params.Cwd)
 			}
 			if len(params.MCPServers) != 0 {
 				t.Errorf("session/load mcpServers = %+v, want empty — real servers travel in _meta.enabledExtensions", params.MCPServers)
@@ -376,7 +376,7 @@ func TestLoadSession_Success(t *testing.T) {
 	if err := c.Initialize(context.Background()); err != nil {
 		t.Fatalf("Initialize: %v", err)
 	}
-	if err := c.LoadSession(context.Background(), sessionID, "/home/paca/workspaces", nil); err != nil {
+	if err := c.LoadSession(context.Background(), sessionID, "/home/interstorm/workspaces", nil); err != nil {
 		t.Fatalf("LoadSession: %v", err)
 	}
 	if c.sessionID != sessionID {
@@ -412,7 +412,7 @@ func TestLoadSession_RequiresCapability(t *testing.T) {
 	if err := c.Initialize(context.Background()); err != nil {
 		t.Fatalf("Initialize: %v", err)
 	}
-	if err := c.LoadSession(context.Background(), "some-session", "/home/paca/workspaces", nil); err == nil {
+	if err := c.LoadSession(context.Background(), "some-session", "/home/interstorm/workspaces", nil); err == nil {
 		t.Fatal("LoadSession: want an error when the agent never advertised loadSession, got nil")
 	}
 	if posted {
@@ -459,11 +459,11 @@ func TestLoadSession_FailureFallsBackToNewSessionCleanly(t *testing.T) {
 		t.Fatalf("Initialize: %v", err)
 	}
 
-	if err := c.LoadSession(context.Background(), staleSessionID, "/home/paca/workspaces", nil); err == nil {
+	if err := c.LoadSession(context.Background(), staleSessionID, "/home/interstorm/workspaces", nil); err == nil {
 		t.Fatal("LoadSession: want an error for a session goose no longer has, got nil")
 	}
 
-	sessionID, err := c.NewSession(context.Background(), "/home/paca/workspaces", nil)
+	sessionID, err := c.NewSession(context.Background(), "/home/interstorm/workspaces", nil)
 	if err != nil {
 		t.Fatalf("NewSession after a failed LoadSession: %v", err)
 	}

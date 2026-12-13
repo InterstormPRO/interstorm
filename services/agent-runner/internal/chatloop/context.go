@@ -7,9 +7,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/ragclient"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/ragclient"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 const (
@@ -67,8 +67,8 @@ func buildSystemPrompt(cfg agent.Config, trigger agent.Trigger) string {
 		b.WriteString(persona)
 		b.WriteString("\n\n")
 	}
-	fmt.Fprintf(&b, "You are @%s, an agent working on the Paca platform.\n", cfg.Handle)
-	b.WriteString("You are running as a Paca chat agent: this reply is produced directly by Paca's backend, " +
+	fmt.Fprintf(&b, "You are @%s, an agent working on the Interstorm PRO platform.\n", cfg.Handle)
+	b.WriteString("You are running as an Interstorm PRO chat agent: this reply is produced directly by Interstorm PRO's backend, " +
 		"not inside a workspace container, so you have no shell, no filesystem and no repository checkout. " +
 		"Everything you can do, you do through the tools provided to you.\n")
 	// Files are the one thing a chat agent still delivers: the create_* tools
@@ -76,7 +76,7 @@ func buildSystemPrompt(cfg agent.Config, trigger agent.Trigger) string {
 	// document must not be redirected to write_doc or answered with prose.
 	b.WriteString("Files are still yours to deliver: when the person asks for a Word document, PDF, spreadsheet, " +
 		"CSV or slide deck, call `create_document`, `create_spreadsheet` or `create_presentation` — they build " +
-		"the file here and attach it to the conversation. Never answer such a request with a Paca doc " +
+		"the file here and attach it to the conversation. Never answer such a request with an Interstorm PRO doc " +
 		"(`write_doc`) or by describing the file instead of making it. When the job needs computation over " +
 		"data files, charts or pictures, say so and suggest switching the Code Interpreter (sandbox) on.\n")
 	// Without an explicit instruction and a trigger for it, a chat agent answers
@@ -93,7 +93,7 @@ func buildSystemPrompt(cfg agent.Config, trigger agent.Trigger) string {
 
 	if trigger.ProjectID == uuid.Nil {
 		b.WriteString("\n## Current Context\n")
-		b.WriteString("You are a global Paca agent, not scoped to any single project. You may have been invited " +
+		b.WriteString("You are a global Interstorm PRO agent, not scoped to any single project. You may have been invited " +
 			"into one or more projects and can act in any of them, plus admin-level tools if your own role " +
 			"grants them.\n")
 		b.WriteString("**Always pass an explicit `projectId` in any tool call that requires it** — call " +
@@ -258,7 +258,7 @@ func truncateRunes(s string, n int) string {
 // renderSkills renders every enabled skill as a titled section. Skills are
 // plain instructions here (there is no `load_skill` tool without goose's
 // own skill extension), so all of them are always in context — the same
-// "always applies" guarantee the bundled `paca` skill asks for.
+// "always applies" guarantee the bundled `interstorm` skill asks for.
 //
 // A multi-file skill's package files are NOT available to a chat agent: it
 // runs without a sandbox, so nothing it ships can be opened, copied or run.
@@ -452,8 +452,8 @@ func orUnknown(s string) string {
 func buildMessages(history []postgres.ConversationMessage, trigger agent.Trigger) []Message {
 	current := strings.TrimSpace(trigger.Message)
 	if current == "" && trigger.TriggerType == agent.TriggerTaskAssigned {
-		current = "You have been assigned a task. Load it via the Paca MCP tool and follow the default " +
-			"`paca` skill's routing to pick the right specialized skill for its status."
+		current = "You have been assigned a task. Load it via the Interstorm PRO MCP tool and follow the default " +
+			"`interstorm` skill's routing to pick the right specialized skill for its status."
 	}
 	attached := agent.FormatAttachedContext(trigger.ContextItems) + renderAttachments(trigger.Attachments)
 	images := imagesFor(trigger.Attachments)

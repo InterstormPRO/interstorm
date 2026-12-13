@@ -8,16 +8,16 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 const (
-	offlineMessage = "Local ACP bridge is not connected. Run `paca-acp-bridge run --agent-id " +
+	offlineMessage = "Local ACP bridge is not connected. Run `interstorm-acp-bridge run --agent-id " +
 		"<id> --token <token>` in your project folder, then try again."
 	timeoutMessage = "ACP turn timed out waiting for a result from the local bridge. Check " +
-		"that `paca-acp-bridge run` is still running and reachable, then retry."
+		"that `interstorm-acp-bridge run` is still running and reachable, then retry."
 )
 
 // Dispatcher routes triggers for acp-type agents to their connected local
@@ -25,7 +25,7 @@ const (
 // (executor.Run/handler.Handler), but never spins up a sandbox: the ACP CLI
 // runs entirely on the user's own machine via apps/acp-bridge, connected
 // through Registry/server.go. Auth, MCP servers, and skills are all the
-// user's own local responsibility — nothing is forwarded from Paca.
+// user's own local responsibility — nothing is forwarded from Interstorm PRO.
 type Dispatcher struct {
 	Registry  *Registry
 	ConvRepo  *postgres.ConversationRepository

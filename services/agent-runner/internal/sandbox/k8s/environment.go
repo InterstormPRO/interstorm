@@ -36,7 +36,7 @@ import (
 	"k8s.io/client-go/tools/remotecommand"
 	"k8s.io/utils/ptr"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 const (
@@ -50,7 +50,7 @@ const (
 	// auto-sets job-name on every Job's Pods (see manager.go's
 	// labelConvID/labelManaged and waitForPodIP's selector), so this
 	// package sets one explicitly.
-	environmentLabel = "paca.ai/environment"
+	environmentLabel = "interstorm.ai/environment"
 
 	// environmentWorkspaceRoot is where an environment's
 	// PersistentVolumeClaim is mounted inside its Deployment's container —
@@ -58,7 +58,7 @@ const (
 	// sandbox's own home directory (see services/agent-server/Dockerfile),
 	// so an agent that's ever attached to both kinds of sandbox never sees
 	// the two paths collide.
-	environmentWorkspaceRoot = "/home/paca/workspaces"
+	environmentWorkspaceRoot = "/home/interstorm/workspaces"
 
 	// defaultDiskLimitGB backs EnvironmentConfig.DiskLimitGB when unset
 	// (<= 0) — a PersistentVolumeClaim needs a nonzero storage request,
@@ -81,7 +81,7 @@ const (
 // scopes object identity to (namespace, kind, name), not name alone, so a
 // Deployment and a PVC sharing a name never collide.
 func environmentName(environmentID string) string {
-	return "paca-env-" + environmentID
+	return "interstorm-env-" + environmentID
 }
 
 // resolveEnvironmentImage returns cfgImage if set, otherwise fallback (in
@@ -532,7 +532,7 @@ func (m *Manager) ensureEnvironmentEnv(ctx context.Context, backendRef string, c
 // Deployment's entire spec.template.spec.containers with containers.
 // Deliberately a Patch (types.MergePatchType), never Update: this
 // ServiceAccount's RBAC grants "patch" on deployments.apps, not "update"
-// (deploy/helm/paca/templates/agent-runner/role.yaml) — a merge patch and
+// (deploy/helm/interstorm/templates/agent-runner/role.yaml) — a merge patch and
 // a full-object update are different verbs to the API server regardless
 // of how much of the object either one actually changes, so a get-mutate-
 // Update() round trip here 403s no matter how narrow the mutation is.
@@ -556,31 +556,31 @@ func (m *Manager) patchDeploymentContainers(ctx context.Context, name string, co
 	return err
 }
 
-// pacaInfraEnvKeys — see docker/environment.go's own copy of this exact
+// interstormInfraEnvKeys — see docker/environment.go's own copy of this exact
 // list and its doc comment for why these specifically need to stay in sync
 // with this process's own current config on every StartEnvironment call.
 // GOOSE_PROVIDER stays frozen forever to whichever agent's conversation
 // first attached this environment; GOOSE_MODEL, OPENAI_HOST and the model
 // key var follow the attaching agent whenever its provider matches (see
 // infraEnvKeysFor), so an edited model or a rotated key still lands.
-// PACA_API_KEY/PACA_API_URL/PACA_GATEWAY_URL are deployment-level;
-// PACA_WORKDIR/PACA_REPO_PLUGIN_IDS/PACA_OWNER_MEMBER_ID are conversation-
+// INTERSTORM_API_KEY/INTERSTORM_API_URL/INTERSTORM_GATEWAY_URL are deployment-level;
+// INTERSTORM_WORKDIR/INTERSTORM_REPO_PLUGIN_IDS/INTERSTORM_OWNER_MEMBER_ID are conversation-
 // scoped (track trigger.Workdir/RepoPluginIDs/ActorMemberID) but need the
 // same treatment for the same reason: Goose's EnvKeys lookup reads each
 // from the Pod's own env, which is fixed at Pod-creation time.
-// PACA_AGENT_ID/PACA_PROJECT_ID are deliberately excluded — see docker/
+// INTERSTORM_AGENT_ID/INTERSTORM_PROJECT_ID are deliberately excluded — see docker/
 // environment.go's copy of this list for why resyncing those specifically
 // would risk silently reassigning a live environment's frozen identity.
-var pacaInfraEnvKeys = []string{
-	"PACA_API_KEY", "PACA_API_URL", "PACA_GATEWAY_URL",
-	"PACA_WORKDIR", "PACA_REPO_PLUGIN_IDS", "PACA_OWNER_MEMBER_ID",
+var interstormInfraEnvKeys = []string{
+	"INTERSTORM_API_KEY", "INTERSTORM_API_URL", "INTERSTORM_GATEWAY_URL",
+	"INTERSTORM_WORKDIR", "INTERSTORM_REPO_PLUGIN_IDS", "INTERSTORM_OWNER_MEMBER_ID",
 	// GOOSE_PATH_ROOT — see docker/environment.go's copy of this list for
 	// why it's included here rather than getting its own GOOSE_PROVIDER-
 	// style one-time backfill.
 	"GOOSE_PATH_ROOT",
 }
 
-// infraEnvKeysFor is pacaInfraEnvKeys plus the LLM keys that follow the
+// infraEnvKeysFor is interstormInfraEnvKeys plus the LLM keys that follow the
 // attaching agent: GOOSE_MODEL, OPENAI_HOST and the agent's own model key
 // var (cfg.LLMKeyEnvVar). GOOSE_PROVIDER stays frozen to whichever agent
 // attached first (see ensureEnvironmentEnv), and these three are gated on
@@ -594,25 +594,25 @@ var pacaInfraEnvKeys = []string{
 // agent row no longer holds.
 func infraEnvKeysFor(cfg sandbox.EnvironmentConfig, existing map[string]string) []string {
 	if cfg.Env["GOOSE_PROVIDER"] == "" || cfg.Env["GOOSE_PROVIDER"] != existing["GOOSE_PROVIDER"] {
-		return pacaInfraEnvKeys
+		return interstormInfraEnvKeys
 	}
-	keys := append(append([]string(nil), pacaInfraEnvKeys...), "GOOSE_MODEL", "OPENAI_HOST")
+	keys := append(append([]string(nil), interstormInfraEnvKeys...), "GOOSE_MODEL", "OPENAI_HOST")
 	if cfg.LLMKeyEnvVar != "" {
 		keys = append(keys, cfg.LLMKeyEnvVar)
 	}
 	return keys
 }
 
-// ensureEnvironmentInfraEnv keeps pacaInfraEnvKeys in sync with cfg.Env on
+// ensureEnvironmentInfraEnv keeps interstormInfraEnvKeys in sync with cfg.Env on
 // every StartEnvironment call — the Kubernetes counterpart to
 // docker/environment.go's identically-named function; see that function's
 // doc comment for the full "why" (a Deployment baked before the platform's
-// PACA_API_KEY was configured, before a rotation, or before a conversation
-// targeting a different environment_folder set a new PACA_WORKDIR,
-// otherwise carries a stale/missing key forever — a missing PACA_WORKDIR
-// in particular makes Goose refuse to load the "paca" extension at all
-// with "Configuration value not found: PACA_WORKDIR", not just silently
-// zero out its tools the way a stale PACA_API_KEY does).
+// INTERSTORM_API_KEY was configured, before a rotation, or before a conversation
+// targeting a different environment_folder set a new INTERSTORM_WORKDIR,
+// otherwise carries a stale/missing key forever — a missing INTERSTORM_WORKDIR
+// in particular makes Goose refuse to load the "interstorm" extension at all
+// with "Configuration value not found: INTERSTORM_WORKDIR", not just silently
+// zero out its tools the way a stale INTERSTORM_API_KEY does).
 //
 // Only meaningfully differs from ensureEnvironmentEnv's own no-op case
 // right after that function has just backfilled: at that point cfg.Env's
@@ -621,10 +621,10 @@ func infraEnvKeysFor(cfg sandbox.EnvironmentConfig, existing map[string]string) 
 //
 // Unlike ensureEnvironmentEnv's append-only "never touch an existing key"
 // rule (a genuinely one-time patch), this REPLACES an existing
-// pacaInfraEnvKeys entry when its value has changed, and removes one whose
+// interstormInfraEnvKeys entry when its value has changed, and removes one whose
 // current cfg.Env value is now empty — every other env var on the
-// container (GOOSE_PROVIDER, the agent's own PACA_AGENT_ID/
-// PACA_PROJECT_ID, any user-configured env vars) is left untouched, so
+// container (GOOSE_PROVIDER, the agent's own INTERSTORM_AGENT_ID/
+// INTERSTORM_PROJECT_ID, any user-configured env vars) is left untouched, so
 // this can never silently reassign this environment's frozen LLM/agent
 // identity to whichever conversation happens to trigger the sync.
 func (m *Manager) ensureEnvironmentInfraEnv(ctx context.Context, backendRef string, cfg sandbox.EnvironmentConfig) error {
@@ -633,11 +633,11 @@ func (m *Manager) ensureEnvironmentInfraEnv(ctx context.Context, backendRef stri
 		// ExecuteStartEnvironment's plain restart, whose EnvironmentConfig
 		// never sets Env (see its own doc comment: "restarts ... without
 		// touching" what it doesn't own) — has nothing to reconcile
-		// pacaInfraEnvKeys against. Every real attach path (coldStartEnvironment)
+		// interstormInfraEnvKeys against. Every real attach path (coldStartEnvironment)
 		// always populates cfg.Env with at least GOOSE_PROVIDER/GOOSE_MODEL/the
 		// API key, so this only ever fires for that kind of context-free
 		// caller; treating a nil/empty cfg.Env as "clear every key" instead
-		// would strip PACA_API_KEY, GOOSE_PATH_ROOT, etc. from an
+		// would strip INTERSTORM_API_KEY, GOOSE_PATH_ROOT, etc. from an
 		// already-correctly-configured Deployment on every such call. Mirrors
 		// ensureEnvironmentEnv's own cfg.Env["GOOSE_PROVIDER"] == "" guard.
 		return nil
@@ -697,7 +697,7 @@ func (m *Manager) ensureEnvironmentInfraEnv(ctx context.Context, backendRef stri
 
 // recreateGoneEnvironmentDeployment rebuilds backendRef's Deployment from
 // scratch after StartEnvironment discovers it's been removed outside of
-// Paca (a manual `kubectl delete deployment`, or any other cluster
+// Interstorm PRO (a manual `kubectl delete deployment`, or any other cluster
 // operation this Manager wasn't the one to perform) — the kubernetes
 // counterpart to docker.Manager.recreateGoneEnvironmentContainer; see that
 // method's own doc comment for the shared rationale: self-heal from the
@@ -734,7 +734,7 @@ func (m *Manager) recreateGoneEnvironmentDeployment(ctx context.Context, cfg san
 	name := environmentName(cfg.EnvironmentID)
 	if _, err := m.clientset.CoreV1().PersistentVolumeClaims(m.namespace).Get(ctx, name, metav1.GetOptions{}); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil, fmt.Errorf("sandbox/k8s: environment deployment %s no longer exists, and its volume %s is gone too — it was likely removed outside of Paca; delete and recreate this environment: %w",
+			return nil, fmt.Errorf("sandbox/k8s: environment deployment %s no longer exists, and its volume %s is gone too — it was likely removed outside of Interstorm PRO; delete and recreate this environment: %w",
 				name, name, sandbox.ErrEnvironmentGone)
 		}
 		return nil, fmt.Errorf("sandbox/k8s: get environment pvc %s: %w", name, err)
@@ -747,7 +747,7 @@ func (m *Manager) recreateGoneEnvironmentDeployment(ctx context.Context, cfg san
 
 	deployment := m.buildEnvironmentDeployment(name, cfg, resources)
 	if _, err := m.clientset.AppsV1().Deployments(m.namespace).Create(ctx, deployment, metav1.CreateOptions{}); err != nil {
-		return nil, fmt.Errorf("sandbox/k8s: recreate environment deployment removed outside of Paca: create deployment %s: %w", name, err)
+		return nil, fmt.Errorf("sandbox/k8s: recreate environment deployment removed outside of Interstorm PRO: create deployment %s: %w", name, err)
 	}
 
 	labels := map[string]string{environmentLabel: name, labelManaged: managedValue}
@@ -793,7 +793,7 @@ func (m *Manager) recreateGoneEnvironmentDeployment(ctx context.Context, cfg san
 // replica and waits for its Pod — possibly a brand new one, since a
 // stop/start cycle can land on a different Pod/IP than before, see
 // StopEnvironment — to become ready. Does not create a new Deployment,
-// unless that Deployment has been removed outside of Paca (see
+// unless that Deployment has been removed outside of Interstorm PRO (see
 // recreateGoneEnvironmentDeployment above), in which case it self-heals
 // from there rather than failing outright — mirroring the docker backend's
 // own StartEnvironment exactly (see its doc comment).
@@ -812,7 +812,7 @@ func (m *Manager) recreateGoneEnvironmentDeployment(ctx context.Context, cfg san
 // spec.template": backfilling GOOSE_PROVIDER onto a Deployment that
 // predates coldStartEnvironment ever computing it (a one-time patch,
 // guarded by GOOSE_PROVIDER's own presence so it can never fire twice for
-// the same Deployment), and keeping pacaInfraEnvKeys in sync with this
+// the same Deployment), and keeping interstormInfraEnvKeys in sync with this
 // process's own current config (not one-time — re-checked, and re-applied
 // when stale, on every call). Both already no-op and defer to this
 // method's own scaleDeployment not-found branch below when the Deployment
@@ -831,7 +831,7 @@ func (m *Manager) StartEnvironment(ctx context.Context, backendRef string, cfg s
 	}
 	if err := m.scaleDeployment(ctx, backendRef, 1); err != nil {
 		if apierrors.IsNotFound(err) {
-			// The Deployment was removed outside of Paca (a manual
+			// The Deployment was removed outside of Interstorm PRO (a manual
 			// `kubectl delete`, or any cluster operation this Manager
 			// wasn't the one to perform) — self-heal from its PVC if that
 			// survived, rather than dead-ending here the way this used to

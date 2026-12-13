@@ -11,7 +11,7 @@ func TestLoadSandboxPodReadyTimeout(t *testing.T) {
 		"DATABASE_URL": "postgres://test", "VALKEY_URL": "redis://test",
 		"ENCRYPTION_KEY": strings.Repeat("a", 64), "AGENT_SERVER_IMAGE": "test:latest",
 		"INTERNAL_API_KEY": "test", "AGENT_RUNNER_ALLOWED_AGENT_IDS": "*",
-		"SANDBOX_NAMESPACE": "paca-sandbox",
+		"SANDBOX_NAMESPACE": "interstorm-sandbox",
 	} {
 		t.Setenv(key, value)
 	}

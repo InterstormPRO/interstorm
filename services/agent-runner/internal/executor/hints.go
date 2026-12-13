@@ -1,6 +1,6 @@
 // hints.go delivers this conversation's operator-level, must-not-be-
 // forgotten instructions — the agent's own system prompt, plus mandatory
-// pointers that guarantee the `paca` meta-skill gets loaded first and, in a
+// pointers that guarantee the `interstorm` meta-skill gets loaded first and, in a
 // Code Interpreter sandbox, that `self-verify` gets loaded before the answer
 // — via a .goosehints file written into the sandbox, instead of folding any
 // of it into buildInitialMessage's one-time first-turn message the way an
@@ -40,40 +40,40 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
-// pacaSkillName is the bundled routing meta-skill bootstrapInstruction
+// interstormSkillName is the bundled routing meta-skill bootstrapInstruction
 // exists to guarantee gets loaded — see its own doc comment.
-const pacaSkillName = "paca"
+const interstormSkillName = "interstorm"
 
-// bootstrapInstruction is a short, mandatory pointer ensuring the `paca`
-// meta-skill gets loaded before anything else. paca is delivered exactly
+// bootstrapInstruction is a short, mandatory pointer ensuring the `interstorm`
+// meta-skill gets loaded before anything else. interstorm is delivered exactly
 // like every other skill now — a real SKILL.md under the sandbox's
 // .agents/skills/ dir, discoverable via Goose's own `load_skill` tool but
 // not preloaded (see skills.go's package doc comment) — but its own
 // content says it "always applies, regardless of how you were invoked" and
 // is the very thing that decides which other skill to load next. Nothing
-// else guarantees load_skill(paca) actually happens rather than being left
+// else guarantees load_skill(interstorm) actually happens rather than being left
 // to the same on-demand, model-judgement-gated mechanism every other skill
 // relies on — an earlier version of this codebase handled that by folding
-// paca's full content directly into the prompt unconditionally instead of
+// interstorm's full content directly into the prompt unconditionally instead of
 // treating it as discoverable at all (see git history), which worked but
-// meant paca's content competed for the model's attention on equal footing
+// meant interstorm's content competed for the model's attention on equal footing
 // with everything else in that one-time message, including — critically —
 // the agent's own persona instructions when the two disagreed (see
 // buildGooseHints's doc comment on why the persona has to win that). A
 // short pointer in the real system prompt is enough; the routing table
 // itself doesn't need to be unconditionally present, only reachable.
 const bootstrapInstruction = "Before doing anything else in this conversation — before any other tool call, " +
-	"before replying to the user — call `load_skill` with `paca` and follow its instructions. This is " +
+	"before replying to the user — call `load_skill` with `interstorm` and follow its instructions. This is " +
 	"mandatory for every conversation, regardless of how you were invoked or what the request looks like."
 
 // selfVerifySkillName is the bundled skill (services/api's
 // platform/bundledskills catalog) that turns "answer" into "answer, checked".
 // Only ever present in fileSkills on a Code Interpreter turn whose chat agent
 // allows it — handler.Handle drops it otherwise (see its own comment) — so
-// the pointer below is conditional on presence, exactly like paca's.
+// the pointer below is conditional on presence, exactly like interstorm's.
 const selfVerifySkillName = "self-verify"
 
 // selfVerifyInstruction is the same short-pointer treatment for
@@ -181,7 +181,7 @@ const webToolsInstruction = "## Web access\n\n" +
 	"switched off or the engine refused, report that instead of working around it with curl."
 
 // buildGooseHints assembles the .goosehints content for one conversation:
-// the agent's own system prompt, then the mandatory pointers — paca's, then
+// the agent's own system prompt, then the mandatory pointers — interstorm's, then
 // self-verify's — each only when that skill is actually among fileSkills
 // (never unconditionally, so a deployment or test with no bundled skills
 // wired up doesn't tell the model to load something that isn't there, and a
@@ -192,7 +192,7 @@ const webToolsInstruction = "## Web access\n\n" +
 // attached to a persistent environment.
 //
 // The system prompt comes first and un-prefixed so an agent persona that
-// says things like "skip skill-routing analysis, go straight to paca-do"
+// says things like "skip skill-routing analysis, go straight to interstorm-do"
 // reads as the operator's own voice, with the load requirements stated
 // after it as separate, still-mandatory steps — not rules the persona has
 // to fight through preamble to override. The libraries block and the
@@ -217,7 +217,7 @@ func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill, attachments []a
 		skill       string
 		instruction string
 	}{
-		{skill: pacaSkillName, instruction: bootstrapInstruction},
+		{skill: interstormSkillName, instruction: bootstrapInstruction},
 		{skill: selfVerifySkillName, instruction: selfVerifyInstruction},
 		{skill: artifactBuilderSkillName, instruction: artifactBuilderInstruction},
 	} {
@@ -233,7 +233,7 @@ func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill, attachments []a
 		b.WriteString("\n\n")
 	}
 	// Unconditional like the libraries block: it describes the platform's tools,
-	// which every sandbox turn has through the paca MCP server, not this turn.
+	// which every sandbox turn has through the interstorm MCP server, not this turn.
 	b.WriteString(webToolsInstruction)
 	b.WriteString("\n\n")
 	b.WriteString(sandboxLibrariesInstruction())

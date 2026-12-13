@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 type stubMCPClient struct {
@@ -34,7 +34,7 @@ func newToolset() *mcpToolset {
 
 func TestToolsetRegistersEachServersTools(t *testing.T) {
 	tools := newToolset()
-	tools.register(context.Background(), "paca", stubMCPClient{name: "paca", tools: []mcpTool{
+	tools.register(context.Background(), "interstorm", stubMCPClient{name: "interstorm", tools: []mcpTool{
 		{Name: "list_projects", Description: "list"},
 		{Name: "create_task", InputSchema: json.RawMessage(`{"type":"object"}`)},
 	}})
@@ -56,7 +56,7 @@ func TestToolsetRegistersEachServersTools(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Call: %v", err)
 	}
-	if out != "paca:create_task" {
+	if out != "interstorm:create_task" {
 		t.Fatalf("Call result = %q", out)
 	}
 }
@@ -109,7 +109,7 @@ func TestToolsetReportsUnknownTools(t *testing.T) {
 
 func TestToolsetSurfacesToolErrors(t *testing.T) {
 	tools := newToolset()
-	tools.register(context.Background(), "paca", stubMCPClient{name: "paca", tools: []mcpTool{{Name: "boom"}}})
+	tools.register(context.Background(), "interstorm", stubMCPClient{name: "interstorm", tools: []mcpTool{{Name: "boom"}}})
 	// A tool that answered with isError is reported as an error, but its
 	// text still reaches the model — see mcpToolset.Call.
 	byName := tools.byName["boom"]
@@ -141,25 +141,25 @@ func (errorMCPClient) CallTool(context.Context, string, json.RawMessage) (mcpCal
 
 func (errorMCPClient) Close() {}
 
-// ─── paca MCP server wiring ─────────────────────────────────────────────────
+// ─── interstorm MCP server wiring ─────────────────────────────────────────────────
 
 type stubKeys struct{ key string }
 
 func (k stubKeys) APIKeyFor(context.Context, uuid.UUID) (string, error) { return k.key, nil }
 
-func TestPacaServerCommandAndEnv(t *testing.T) {
+func TestInterstormServerCommandAndEnv(t *testing.T) {
 	agentID := uuid.New()
 	conversationID := uuid.New()
 	projectID := uuid.New()
 	memberID := uuid.New()
 	workdir := "/workspace/repo"
 	r := New(nil, Options{
-		AgentKeys:      stubKeys{key: "paca-key"},
-		PacaAPIURL:     "http://api:8080",
-		PacaGatewayURL: "http://gateway:8080",
+		AgentKeys:      stubKeys{key: "interstorm-key"},
+		InterstormAPIURL:     "http://api:8080",
+		InterstormGatewayURL: "http://gateway:8080",
 	}, discardLogger())
 
-	name, command, args, env, ok := r.pacaServerCommandAndEnv(context.Background(), agent.Config{ID: agentID}, agent.Trigger{
+	name, command, args, env, ok := r.interstormServerCommandAndEnv(context.Background(), agent.Config{ID: agentID}, agent.Trigger{
 		ConversationID: conversationID,
 		ProjectID:      projectID,
 		ActorMemberID:  &memberID,
@@ -167,21 +167,21 @@ func TestPacaServerCommandAndEnv(t *testing.T) {
 		Workdir:        &workdir,
 	})
 	if !ok {
-		t.Fatal("pacaServerCommandAndEnv returned ok=false, want the built-in server")
+		t.Fatal("interstormServerCommandAndEnv returned ok=false, want the built-in server")
 	}
-	if name != "paca" || command != pacaMCPBinName || len(args) != 0 {
+	if name != "interstorm" || command != interstormMCPBinName || len(args) != 0 {
 		t.Fatalf("server = %q/%q %v, want the installed binary", name, command, args)
 	}
 	want := map[string]string{
-		"PACA_API_KEY":         "paca-key",
-		"PACA_API_URL":         "http://api:8080",
-		"PACA_GATEWAY_URL":     "http://gateway:8080",
-		"PACA_AGENT_ID":        agentID.String(),
-		"PACA_CONVERSATION_ID": conversationID.String(),
-		"PACA_PROJECT_ID":      projectID.String(),
-		"PACA_OWNER_MEMBER_ID": memberID.String(),
-		"PACA_REPO_PLUGIN_IDS": "repo-a,repo-b",
-		"PACA_WORKDIR":         workdir,
+		"INTERSTORM_API_KEY":         "interstorm-key",
+		"INTERSTORM_API_URL":         "http://api:8080",
+		"INTERSTORM_GATEWAY_URL":     "http://gateway:8080",
+		"INTERSTORM_AGENT_ID":        agentID.String(),
+		"INTERSTORM_CONVERSATION_ID": conversationID.String(),
+		"INTERSTORM_PROJECT_ID":      projectID.String(),
+		"INTERSTORM_OWNER_MEMBER_ID": memberID.String(),
+		"INTERSTORM_REPO_PLUGIN_IDS": "repo-a,repo-b",
+		"INTERSTORM_WORKDIR":         workdir,
 	}
 	for k, v := range want {
 		if env[k] != v {
@@ -190,47 +190,47 @@ func TestPacaServerCommandAndEnv(t *testing.T) {
 	}
 }
 
-func TestPacaServerOmittedWithoutAWiring(t *testing.T) {
+func TestInterstormServerOmittedWithoutAWiring(t *testing.T) {
 	// No AgentKeys (a test/tooling Handler) or no API URL: the turn still
 	// runs, just with the agent's own MCP servers only.
 	for _, opts := range []Options{
-		{PacaAPIURL: "http://api:8080"},
+		{InterstormAPIURL: "http://api:8080"},
 		{AgentKeys: stubKeys{key: "k"}},
 	} {
 		r := New(nil, opts, discardLogger())
-		if _, _, _, _, ok := r.pacaServerCommandAndEnv(context.Background(), agent.Config{ID: uuid.New()}, agent.Trigger{}); ok {
-			t.Fatalf("opts %#v produced a paca server, want it omitted", opts)
+		if _, _, _, _, ok := r.interstormServerCommandAndEnv(context.Background(), agent.Config{ID: uuid.New()}, agent.Trigger{}); ok {
+			t.Fatalf("opts %#v produced an interstorm server, want it omitted", opts)
 		}
 	}
 }
 
-func TestPacaServerDevSourceDirRunsNode(t *testing.T) {
+func TestInterstormServerDevSourceDirRunsNode(t *testing.T) {
 	r := New(nil, Options{
 		AgentKeys:       stubKeys{key: "k"},
-		PacaAPIURL:      "http://api:8080",
-		MCPDevSourceDir: "/home/dev/paca/apps/mcp",
+		InterstormAPIURL:      "http://api:8080",
+		MCPDevSourceDir: "/home/dev/interstorm/apps/mcp",
 	}, discardLogger())
 
-	_, command, args, _, ok := r.pacaServerCommandAndEnv(context.Background(), agent.Config{ID: uuid.New()}, agent.Trigger{
+	_, command, args, _, ok := r.interstormServerCommandAndEnv(context.Background(), agent.Config{ID: uuid.New()}, agent.Trigger{
 		ConversationID: uuid.New(),
 	})
 	if !ok {
-		t.Fatal("pacaServerCommandAndEnv returned ok=false")
+		t.Fatal("interstormServerCommandAndEnv returned ok=false")
 	}
-	if command != "node" || len(args) != 1 || args[0] != "/home/dev/paca/apps/mcp/build/index.js" {
+	if command != "node" || len(args) != 1 || args[0] != "/home/dev/interstorm/apps/mcp/build/index.js" {
 		t.Fatalf("command = %q %v, want the local checkout", command, args)
 	}
 }
 
-func TestPacaServerOmitsProjectScopedEnvForGlobalChats(t *testing.T) {
-	r := New(nil, Options{AgentKeys: stubKeys{key: "k"}, PacaAPIURL: "http://api:8080"}, discardLogger())
-	_, _, _, env, ok := r.pacaServerCommandAndEnv(context.Background(), agent.Config{ID: uuid.New()}, agent.Trigger{
+func TestInterstormServerOmitsProjectScopedEnvForGlobalChats(t *testing.T) {
+	r := New(nil, Options{AgentKeys: stubKeys{key: "k"}, InterstormAPIURL: "http://api:8080"}, discardLogger())
+	_, _, _, env, ok := r.interstormServerCommandAndEnv(context.Background(), agent.Config{ID: uuid.New()}, agent.Trigger{
 		ConversationID: uuid.New(),
 	})
 	if !ok {
-		t.Fatal("pacaServerCommandAndEnv returned ok=false")
+		t.Fatal("interstormServerCommandAndEnv returned ok=false")
 	}
-	if _, set := env["PACA_PROJECT_ID"]; set {
+	if _, set := env["INTERSTORM_PROJECT_ID"]; set {
 		t.Fatalf("env = %#v, want no project for a global chat", env)
 	}
 }

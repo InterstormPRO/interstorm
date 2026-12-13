@@ -6,7 +6,7 @@
 // second, testcontainers-driven reimplementation of it (see
 // helpers_test.go's rawUpstreamGooseImage doc comment).
 //
-// Run with: PACA_E2E=1 go test ./test/e2e/... -v -timeout 600s
+// Run with: INTERSTORM_E2E=1 go test ./test/e2e/... -v -timeout 600s
 //
 // This suite replaces the former cmd/agent-runner/livecheck* and
 // internal/*/livecheck manually-run programs — each ported test file's own
@@ -33,7 +33,7 @@ import (
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
 
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 // sharedPGDSN and sharedRedisAddr are populated once by TestMain so every
@@ -70,8 +70,8 @@ type e2eEnv struct {
 
 func newE2EEnv(t *testing.T) *e2eEnv {
 	t.Helper()
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 
@@ -142,7 +142,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 // suite rather than once per test — see services/api/test/e2e's identical
 // TestMain for the pattern this mirrors.
 func TestMain(m *testing.M) {
-	if os.Getenv("PACA_E2E") != "1" {
+	if os.Getenv("INTERSTORM_E2E") != "1" {
 		// Guard not set – individual tests self-skip via newE2EEnv; just run them.
 		os.Exit(m.Run())
 	}
@@ -288,7 +288,7 @@ func checkDockerAvailable(t *testing.T) {
 		}
 	}
 
-	t.Skip("Docker socket not found; install Docker Desktop or Colima and retry with PACA_E2E=1")
+	t.Skip("Docker socket not found; install Docker Desktop or Colima and retry with INTERSTORM_E2E=1")
 }
 
 func socketFromDockerContext() string {

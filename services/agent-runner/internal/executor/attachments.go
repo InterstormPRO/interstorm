@@ -36,8 +36,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // attachmentsDirName is the directory delivered files live in, relative to the
@@ -51,7 +51,7 @@ const attachmentsDirName = ".attachments"
 // attachment ids already on disk. Its name is dot-free on purpose — the
 // artifact collector's `! -name '.*'` rule would otherwise hide it, and hiding
 // the bookkeeping file is exactly how a stale manifest survives.
-const deliveryManifestName = "paca-delivered.json"
+const deliveryManifestName = "interstorm-delivered.json"
 
 // attachmentsTarget is one filesystem the runner can write into: the
 // conversation's own sandbox container, or a static environment's container.
@@ -136,7 +136,7 @@ func sanitizeAttachmentName(fileName string, id uuid.UUID) string {
 	return name + "-" + id.String()[:8]
 }
 
-// deliveredManifest is `.attachments/paca-delivered.json`. A list rather than a
+// deliveredManifest is `.attachments/interstorm-delivered.json`. A list rather than a
 // map: it is written by this package and read by this package, and the only
 // question ever asked of it is "have I already written this id?".
 type deliveredManifest struct {

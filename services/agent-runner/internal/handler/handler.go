@@ -19,19 +19,19 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/acp"
-	"github.com/Paca-AI/agent-runner/internal/acpbridge"
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/artifactclient"
-	"github.com/Paca-AI/agent-runner/internal/bundledskills"
-	"github.com/Paca-AI/agent-runner/internal/chatloop"
-	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
-	"github.com/Paca-AI/agent-runner/internal/config"
-	"github.com/Paca-AI/agent-runner/internal/convlock"
-	"github.com/Paca-AI/agent-runner/internal/executor"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/registry"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acp"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acpbridge"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/artifactclient"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/bundledskills"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatloop"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatsandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/config"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/convlock"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/registry"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 // sessionInfoTimeout bounds the best-effort SessionInfo call below —
@@ -99,7 +99,7 @@ type Handler struct {
 	// Artifacts uploads the files an escalated (Code Interpreter) turn left
 	// behind in its sandbox and lists the ones the model attached itself
 	// through the MCP tool тАФ phase 4.8's artifacts-in-chat. Nil (or
-	// disabled) in a deployment without PACA_API_URL, in which case no
+	// disabled) in a deployment without INTERSTORM_API_URL, in which case no
 	// attachment events are produced at all.
 	Artifacts *artifactclient.Client
 	Log       *slog.Logger
@@ -147,7 +147,7 @@ func turnUserMessage(trigger agent.Trigger) (string, bool) {
 func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 	if !h.Gate.Allowed(trigger.AgentID) {
 		// Not ours to run — ack (via returning nil) and drop it. agent-runner
-		// is the only consumer of paca:agent:triggers now, so a
+		// is the only consumer of interstorm:agent:triggers now, so a
 		// disallowed agent's trigger is simply never processed by anyone —
 		// see config.Gate's doc comment on what AllowedAgentIDs is actually
 		// for now that it's no longer coordinating against a second
@@ -196,13 +196,13 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 		return fmt.Errorf("mark conversation %s running: %w", trigger.ConversationID, err)
 	}
 
-	// Bundled skills (e.g. `paca`, `paca-do`) are always-active scaffolding
+	// Bundled skills (e.g. `interstorm`, `interstorm-do`) are always-active scaffolding
 	// that mirrors services/ai-agent's builder.load_default_skills() —
 	// without it, an agent has no instructions telling it a linked repo
 	// exists or how to reach it (list_repositories/clone_repository), and
 	// silently starts working against an empty sandbox. Prepended ahead of
 	// cfg.Skills so per-agent customizations still render after it. Nil
-	// only in tooling that doesn't wire a PACA_API_URL (see test/e2e's
+	// only in tooling that doesn't wire a INTERSTORM_API_URL (see test/e2e's
 	// Handler construction) — real deployments always set it.
 	var bundledSkills []agent.Skill
 	if h.BundledSkills != nil {
@@ -402,7 +402,7 @@ func (h *Handler) Handle(ctx context.Context, trigger agent.Trigger) error {
 		// ListConversationEvents (agent_repository.go) — the frontend's
 		// conversation history on page load/reload. Mirrors executor.py's
 		// persist_conversation_event, which writes here directly rather
-		// than via any stream (nothing consumes paca:agent:events for this
+		// than via any stream (nothing consumes interstorm:agent:events for this
 		// purpose — see PublishEvent's own doc comment). Without this call,
 		// a conversation run by this service has no history to show once
 		// nobody is watching it live.
@@ -1122,7 +1122,7 @@ func renderConversationContext(msgs []postgres.ConversationMessage) string {
 
 	var b strings.Builder
 	b.WriteString("# Conversation history\n\n")
-	b.WriteString("This conversation started in Paca's chat tab. Below is what has been said so far, " +
+	b.WriteString("This conversation started in Interstorm PRO's chat tab. Below is what has been said so far, " +
 		"oldest first — continue it, and treat the latest user message as the one you are answering now.\n")
 	for _, m := range msgs {
 		label := "User"

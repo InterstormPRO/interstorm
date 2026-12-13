@@ -3,7 +3,7 @@ package handler
 import (
 	"testing"
 
-	"github.com/Paca-AI/agent-runner/internal/executor"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
 )
 
 // TestClaimsFile covers the "said it, did it" check in both languages a reply

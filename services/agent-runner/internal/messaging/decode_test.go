@@ -5,7 +5,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // TestDecodeTrigger_TaskAssignedByAutomation mirrors the exact field set
@@ -92,7 +92,7 @@ func TestDecodeTrigger_EnvironmentAttach(t *testing.T) {
 		"trigger_type":    "chat_message",
 		"message":         "hi",
 		"environment_id":  envID.String(),
-		"workdir":         "/home/paca/workspaces/my-project",
+		"workdir":         "/home/interstorm/workspaces/my-project",
 	}
 
 	trigger, err := decodeTrigger(values)
@@ -103,8 +103,8 @@ func TestDecodeTrigger_EnvironmentAttach(t *testing.T) {
 	if trigger.EnvironmentID == nil || *trigger.EnvironmentID != envID {
 		t.Errorf("EnvironmentID = %v, want %s", trigger.EnvironmentID, envID)
 	}
-	if trigger.Workdir == nil || *trigger.Workdir != "/home/paca/workspaces/my-project" {
-		t.Errorf("Workdir = %v, want /home/paca/workspaces/my-project", trigger.Workdir)
+	if trigger.Workdir == nil || *trigger.Workdir != "/home/interstorm/workspaces/my-project" {
+		t.Errorf("Workdir = %v, want /home/interstorm/workspaces/my-project", trigger.Workdir)
 	}
 }
 

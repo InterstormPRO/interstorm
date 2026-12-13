@@ -3,7 +3,7 @@ package executor
 import (
 	"testing"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 func TestResolveProviderEnv_KnownProvider(t *testing.T) {
@@ -43,7 +43,7 @@ func TestGooseOpenAIHost_NormalizesVersionedBaseURL(t *testing.T) {
 func TestResolveProviderEnv_GeminiMapsToGoosesGoogleProviderID(t *testing.T) {
 	provider, envVar := resolveProviderEnv("gemini")
 	if provider != "google" || envVar != "GOOGLE_API_KEY" {
-		t.Errorf("got (%q, %q), want (google, GOOGLE_API_KEY) — GOOSE_PROVIDER must be Goose's own provider id, not Paca's llm_provider value", provider, envVar)
+		t.Errorf("got (%q, %q), want (google, GOOGLE_API_KEY) — GOOSE_PROVIDER must be Goose's own provider id, not Interstorm PRO's llm_provider value", provider, envVar)
 	}
 }
 
@@ -69,7 +69,7 @@ func TestResolveProviderEnv_DeepseekMapsToGoosesCustomDeepseekProviderID(t *test
 
 // TestResolveProviderEnv_MistralResolvesToItself confirms mistral needs no
 // alias — verified against declarative/definitions/mistral.json, whose
-// provider id is the plain "mistral", matching Paca's own llm_provider
+// provider id is the plain "mistral", matching Interstorm PRO's own llm_provider
 // value for it.
 func TestResolveProviderEnv_MistralResolvesToItself(t *testing.T) {
 	provider, envVar := resolveProviderEnv("mistral")
@@ -80,10 +80,10 @@ func TestResolveProviderEnv_MistralResolvesToItself(t *testing.T) {
 
 // TestResolveProviderEnv_AliasedToDifferentGooseProviderID covers the
 // providers added alongside the Goose 1.46.0 -> 1.50.1 bump (2026-09-15)
-// whose Goose-registered id differs from Paca's own pre-existing
+// whose Goose-registered id differs from Interstorm PRO's own pre-existing
 // llm_provider value — verified directly against aaif-goose/goose v1.50.1's
 // declarative provider definitions (declarative/definitions/*.json), same
-// as the gemini/deepseek cases above. Paca's own value is kept unchanged in
+// as the gemini/deepseek cases above. Interstorm PRO's own value is kept unchanged in
 // each case (not renamed to match Goose) so an already-configured agent's
 // stored llm_provider keeps resolving correctly.
 func TestResolveProviderEnv_AliasedToDifferentGooseProviderID(t *testing.T) {
@@ -110,7 +110,7 @@ func TestResolveProviderEnv_AliasedToDifferentGooseProviderID(t *testing.T) {
 
 // TestResolveProviderEnv_NewDirectProvidersResolveToThemselves covers
 // providers added alongside the same 1.50.1 bump whose Goose-registered id
-// already matches Paca's llm_provider value verbatim, so no gooseProviderID
+// already matches Interstorm PRO's llm_provider value verbatim, so no gooseProviderID
 // alias is needed — a mirror of TestResolveProviderEnv_MistralResolvesToItself
 // above, verified the same way against declarative/definitions/*.json.
 func TestResolveProviderEnv_NewDirectProvidersResolveToThemselves(t *testing.T) {
@@ -173,14 +173,14 @@ func TestResolveCLIProviderEnv_SetsISSandbox(t *testing.T) {
 }
 
 // TestResolveCLIProviderEnv_ClaudeCodeAndCodexUseACPProviders is a
-// regression test for a live incident: a Paca conversation using the
+// regression test for a live incident: a Interstorm PRO conversation using the
 // claude-code cli_provider lost all memory of prior turns on every new
 // message, and separately never surfaced any tool_call/tool_call_update
 // events even on turns where the agent's own reply made clear it had used
 // tools — both traced directly to Goose 1.46.0's own source for the raw
 // claude-code/codex providers (see gooseCLIProviderID's own doc comment for
 // the full trace and citations) and fixed by aliasing onto their real ACP
-// implementations instead. cfg.CLIProvider itself — Paca's own stable
+// implementations instead. cfg.CLIProvider itself — Interstorm PRO's own stable
 // domain value, used elsewhere for auth-status checks and config sync —
 // must NOT change; only the GOOSE_PROVIDER env value goes through the
 // alias.

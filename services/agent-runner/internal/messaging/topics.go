@@ -9,19 +9,19 @@ const (
 	// already-running conversation, distinguished from a new-conversation
 	// trigger by the stream entry's own "type" field — see decode.go's
 	// decodeTrigger and the Consumer's routing.
-	StreamAgentTriggers = "paca:agent:triggers"
+	StreamAgentTriggers = "interstorm:agent:triggers"
 	// StreamAgentEvents is a durable log this service appends every
 	// conversation event to. Confirmed (by reading the real Python source,
 	// not the docs) that nothing in services/api currently consumes this;
 	// it exists purely as an event history. Live UI updates go through
 	// ChannelRealtime instead, below — don't conflate the two.
-	StreamAgentEvents = "paca:agent:events"
+	StreamAgentEvents = "interstorm:agent:events"
 	// ChannelRealtime is the Valkey Pub/Sub channel services/realtime
 	// subscribes to for immediate WebSocket fan-out — matches
 	// events.ChannelRealtime in services/api. Every individual conversation
 	// event AND every status transition gets published here, not just
 	// terminal ones — see Publisher.PublishRealtime.
-	ChannelRealtime = "paca.events"
+	ChannelRealtime = "interstorm.events"
 	// StreamAgentConversationStatus is a durable stream a conversation's
 	// terminal status (finished/failed/stopped — never "paused", which
 	// isn't terminal) is appended to. Consumed by services/api's automation
@@ -29,7 +29,7 @@ const (
 	// this conversation finishes — unlike ChannelRealtime's fire-and-forget
 	// pub/sub, this survives the automation engine not being connected at
 	// the exact moment it's published (including across its own restart).
-	StreamAgentConversationStatus = "paca:agent:conversation_status"
+	StreamAgentConversationStatus = "interstorm:agent:conversation_status"
 
 	// StreamAgentEnvironmentCommands is written by services/api's
 	// environmentsvc.Service for its 3 environment-lifecycle calls that
@@ -43,7 +43,7 @@ const (
 	//
 	// Must stay byte-identical with services/api's own copy in
 	// internal/events/topics.go — see that file's doc comment.
-	StreamAgentEnvironmentCommands = "paca:agent:environment_commands"
+	StreamAgentEnvironmentCommands = "interstorm:agent:environment_commands"
 )
 
 // EnvironmentReplyKey returns the Valkey list key this service RPushes its
@@ -59,7 +59,7 @@ const (
 // Must stay byte-identical with services/api's own copy in
 // internal/events/topics.go.
 func EnvironmentReplyKey(requestID string) string {
-	return "paca:agent:environment_reply:" + requestID
+	return "interstorm:agent:environment_reply:" + requestID
 }
 
 // Environment command types — must stay byte-identical with services/api's

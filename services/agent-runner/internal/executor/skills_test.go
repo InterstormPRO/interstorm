@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 func TestHasSkillFrontmatter(t *testing.T) {
@@ -15,10 +15,10 @@ func TestHasSkillFrontmatter(t *testing.T) {
 		content string
 		want    bool
 	}{
-		{"well formed", "---\nname: paca-do\ndescription: Execute a task\n---\n\nBody.", true},
-		{"leading whitespace", "  \n---\nname: paca-do\n---\nBody.", true},
+		{"well formed", "---\nname: interstorm-do\ndescription: Execute a task\n---\n\nBody.", true},
+		{"leading whitespace", "  \n---\nname: interstorm-do\n---\nBody.", true},
 		{"no frontmatter", "You are an expert software engineer.", false},
-		{"unterminated fence", "---\nname: paca-do\nBody with no closing fence.", false},
+		{"unterminated fence", "---\nname: interstorm-do\nBody with no closing fence.", false},
 		{"fence with no name field", "---\ndescription: missing a name\n---\nBody.", false},
 	}
 	for _, c := range cases {
@@ -37,8 +37,8 @@ func TestPrepareFileSkills_EveryEnabledSkillGoesToFileDelivery(t *testing.T) {
 	// There is deliberately no second, "fold this one into the prompt
 	// instead" list any more.
 	skills := []agent.Skill{
-		{SkillName: "paca", SkillContent: "---\nname: paca\ndescription: routes to specialized skills\n---\n\nAlways applies.", IsEnabled: true},
-		{SkillName: "paca-do", SkillContent: "---\nname: paca-do\ndescription: Execute a task\n---\n\nDo the work.", IsEnabled: true},
+		{SkillName: "interstorm", SkillContent: "---\nname: interstorm\ndescription: routes to specialized skills\n---\n\nAlways applies.", IsEnabled: true},
+		{SkillName: "interstorm-do", SkillContent: "---\nname: interstorm-do\ndescription: Execute a task\n---\n\nDo the work.", IsEnabled: true},
 		{SkillName: "custom-no-frontmatter", SkillContent: "Just do the thing, no frontmatter here.", IsEnabled: true},
 		{SkillName: "disabled-skill", SkillContent: "---\nname: disabled-skill\ndescription: d\n---\nShould not appear anywhere.", IsEnabled: false},
 	}
@@ -46,7 +46,7 @@ func TestPrepareFileSkills_EveryEnabledSkillGoesToFileDelivery(t *testing.T) {
 	fileSkills := prepareFileSkills(skills)
 
 	names := skillNames(fileSkills)
-	want := map[string]bool{"paca": true, "paca-do": true, "custom-no-frontmatter": true}
+	want := map[string]bool{"interstorm": true, "interstorm-do": true, "custom-no-frontmatter": true}
 	if len(names) != len(want) {
 		t.Fatalf("prepareFileSkills = %v, want %v", names, want)
 	}
@@ -86,8 +86,8 @@ func TestPrepareFileSkills_SynthesizesFrontmatterInsteadOfDroppingBody(t *testin
 }
 
 func TestEnsureFrontmatter_LeavesValidFrontmatterUnchanged(t *testing.T) {
-	content := "---\nname: paca-do\ndescription: d\n---\n\nDo the work."
-	if got := ensureFrontmatter("paca-do", content); got != content {
+	content := "---\nname: interstorm-do\ndescription: d\n---\n\nDo the work."
+	if got := ensureFrontmatter("interstorm-do", content); got != content {
 		t.Errorf("ensureFrontmatter modified already-valid content:\ngot:  %q\nwant: %q", got, content)
 	}
 }
@@ -112,8 +112,8 @@ func TestBuildSkillsTar_EmptyInputReturnsNilBuffer(t *testing.T) {
 
 func TestBuildSkillsTar_WritesOneSKILLMdPerSkillUnderSkillsRelDir(t *testing.T) {
 	skills := []agent.Skill{
-		{SkillName: "paca-do", SkillContent: "---\nname: paca-do\ndescription: d\n---\n\nDo the work."},
-		{SkillName: "paca-test", SkillContent: "---\nname: paca-test\ndescription: d\n---\n\nTest the work."},
+		{SkillName: "interstorm-do", SkillContent: "---\nname: interstorm-do\ndescription: d\n---\n\nDo the work."},
+		{SkillName: "interstorm-test", SkillContent: "---\nname: interstorm-test\ndescription: d\n---\n\nTest the work."},
 	}
 
 	buf, err := buildSkillsTar(skills)
@@ -177,7 +177,7 @@ func TestBuildFileTar_ExcludeDirsOmitsOnlyTheExactPath(t *testing.T) {
 	// ancestors (extraction follows the symlink transparently for those).
 	entries := []fileEntry{
 		{RelPath: ".claude.json", Content: "{}"},
-		{RelPath: ".claude/skills/paca-do/SKILL.md", Content: "---\nname: paca-do\n---\nBody."},
+		{RelPath: ".claude/skills/interstorm-do/SKILL.md", Content: "---\nname: interstorm-do\n---\nBody."},
 	}
 	buf, err := buildFileTar(entries, map[string]bool{".claude": true})
 	if err != nil {
@@ -205,10 +205,10 @@ func TestBuildFileTar_ExcludeDirsOmitsOnlyTheExactPath(t *testing.T) {
 	if dirs[".claude"] {
 		t.Error(`buildFileTar emitted a directory header for ".claude" — this is exactly what collides with the bootstrap symlink and reproduces the live bug`)
 	}
-	if !dirs[".claude/skills"] || !dirs[".claude/skills/paca-do"] {
+	if !dirs[".claude/skills"] || !dirs[".claude/skills/interstorm-do"] {
 		t.Errorf("expected deeper ancestor directories to still be emitted, got dirs=%v", dirs)
 	}
-	if !files[".claude.json"] || !files[".claude/skills/paca-do/SKILL.md"] {
+	if !files[".claude.json"] || !files[".claude/skills/interstorm-do/SKILL.md"] {
 		t.Errorf("expected both file entries to be written, got files=%v", files)
 	}
 }
@@ -240,11 +240,11 @@ func TestBuildFileTar_NilExcludeDirsBehavesLikeEmpty(t *testing.T) {
 
 func TestBuildSkillsTar_SkillNameNotSubstringMismatched(t *testing.T) {
 	// Regression guard: a naive path-join without the trailing "/SKILL.md"
-	// segmentation could let "paca-do" and "paca-doc" collide or shadow one
+	// segmentation could let "interstorm-do" and "interstorm-doc" collide or shadow one
 	// another under the same directory tree.
 	skills := []agent.Skill{
-		{SkillName: "paca-do", SkillContent: "---\nname: paca-do\n---\nA"},
-		{SkillName: "paca-doc", SkillContent: "---\nname: paca-doc\n---\nB"},
+		{SkillName: "interstorm-do", SkillContent: "---\nname: interstorm-do\n---\nA"},
+		{SkillName: "interstorm-doc", SkillContent: "---\nname: interstorm-doc\n---\nB"},
 	}
 	buf, err := buildSkillsTar(skills)
 	if err != nil {
@@ -264,8 +264,8 @@ func TestBuildSkillsTar_SkillNameNotSubstringMismatched(t *testing.T) {
 		names[hdr.Name] = true
 	}
 
-	if !names[skillsRelDir+"/paca-do/SKILL.md"] || !names[skillsRelDir+"/paca-doc/SKILL.md"] {
-		t.Errorf("expected distinct entries for paca-do and paca-doc, got %v", names)
+	if !names[skillsRelDir+"/interstorm-do/SKILL.md"] || !names[skillsRelDir+"/interstorm-doc/SKILL.md"] {
+		t.Errorf("expected distinct entries for interstorm-do and interstorm-doc, got %v", names)
 	}
 	if !strings.Contains(skillsRelDir, ".agents/skills") {
 		t.Fatalf("sanity check on skillsRelDir failed: %q", skillsRelDir)

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // TestSandboxManagerLifecycle exercises docker.Manager against the real
@@ -18,8 +18,8 @@ func TestSandboxManagerLifecycle(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping Docker-heavy test in -short mode")
 	}
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 
@@ -31,7 +31,7 @@ func TestSandboxManagerLifecycle(t *testing.T) {
 		ConversationID:    "e2e-sandbox-conv-1",
 		Image:             rawUpstreamGooseImage(t),
 		Env:               map[string]string{"GOOSE_PROVIDER": "openai", "GOOSE_MODEL": "fake-model"},
-		GitCommitterName:  "paca-agent",
+		GitCommitterName:  "interstorm-agent",
 		GitCommitterEmail: "agent@example.com",
 	})
 	if err != nil {

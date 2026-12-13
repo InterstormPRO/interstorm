@@ -4,7 +4,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// ControlType is one of the paca:agent:triggers stream's control-message
+// ControlType is one of the interstorm:agent:triggers stream's control-message
 // "type" values — directs an already-running conversation rather than
 // starting a new one. Mirrors _CONTROL_TYPES in services/ai-agent's
 // core/streams.py exactly (values included).

@@ -23,7 +23,7 @@
 // -> 1.50.1 bump): still "loadSession":true, same authMethods shape (one
 // "goose-provider" entry), same /status "ok" response (manual curl probe).
 // Separately, test/e2e/acp_client_test.go's
-// TestACPClientAgainstRealGooseContainer (PACA_E2E=1) was actually run
+// TestACPClientAgainstRealGooseContainer (INTERSTORM_E2E=1) was actually run
 // against this same 1.50.1 digest and passed — this package's real
 // Initialize/NewSession/Prompt round trip, tool_call events included,
 // against a fake OpenAI-compatible backend. session/load specifically
@@ -251,7 +251,7 @@ const (
 //     ("Absolute path to the MCP server executable") — a bare command name
 //     like "npx" relying on PATH lookup inside the container is not
 //     guaranteed to resolve. executor.go's buildMCPServers hardcodes the
-//     absolute path for the one command it controls (the built-in Paca MCP
+//     absolute path for the one command it controls (the built-in Interstorm PRO MCP
 //     server); a user-configured agent_mcp_servers.command value is NOT
 //     currently normalized to an absolute path — see that function's doc
 //     comment.
@@ -415,7 +415,7 @@ const (
 	// useful for a "tokens used" total, which is why this package sums
 	// promptResult.Usage across turns instead of reading Used here.
 	UpdateUsage SessionUpdateKind = "usage_update"
-	// UpdateRAGSources is Paca's own extension, not an ACP session update:
+	// UpdateRAGSources is Interstorm PRO's own extension, not an ACP session update:
 	// the passages 'auto' mode retrieved for the turn, so the transcript can
 	// show a "Источники" block whose numbers match the [n] citations in the
 	// reply. Emitted by chatloop before the first reply chunk; the handler

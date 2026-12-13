@@ -30,7 +30,7 @@ data: [DONE]
 
 const openAIToolFixture = `data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_a","function":{"name":"search","arguments":"{\"q\":"}}]}}]}
 
-data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"paca\"}"}}]}}]}
+data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"interstorm\"}"}}]}}]}
 
 data: {"choices":[{"delta":{},"finish_reason":"tool_calls"}]}
 
@@ -189,7 +189,7 @@ func TestOpenAIProviderAssemblesToolCallDeltas(t *testing.T) {
 		Model:   "gpt-4o-mini",
 		BaseURL: server.URL,
 		Messages: []Message{
-			{Role: roleUser, Text: "find paca"},
+			{Role: roleUser, Text: "find interstorm"},
 		},
 	}, func(string) {})
 	if err != nil {
@@ -199,7 +199,7 @@ func TestOpenAIProviderAssemblesToolCallDeltas(t *testing.T) {
 		t.Fatalf("tool calls = %#v, want one", res.ToolCalls)
 	}
 	call := res.ToolCalls[0]
-	if call.ID != "call_a" || call.Name != "search" || string(call.Arguments) != `{"q":"paca"}` {
+	if call.ID != "call_a" || call.Name != "search" || string(call.Arguments) != `{"q":"interstorm"}` {
 		t.Fatalf("tool call = %#v", call)
 	}
 	if res.StopReason != "tool_calls" {

@@ -16,7 +16,7 @@ import (
 	"k8s.io/client-go/kubernetes/fake"
 	utilexec "k8s.io/client-go/util/exec"
 
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
 )
 
 // Unlike ../sandbox_test.go's Docker-backed Manager, Start/Stop/
@@ -33,12 +33,12 @@ import (
 
 func TestLiveConversationIDsIncludesOnlyNonFailedSandboxJobs(t *testing.T) {
 	clientset := fake.NewClientset(
-		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "live", Namespace: "paca-sandbox", Labels: map[string]string{labelManaged: managedValue, labelConvID: "conversation-live"}}},
-		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "failed", Namespace: "paca-sandbox", Labels: map[string]string{labelManaged: managedValue, labelConvID: "conversation-failed"}}, Status: batchv1.JobStatus{Conditions: []batchv1.JobCondition{{Type: batchv1.JobFailed, Status: corev1.ConditionTrue}}}},
-		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "completed", Namespace: "paca-sandbox", Labels: map[string]string{labelManaged: managedValue, labelConvID: "conversation-completed"}}, Status: batchv1.JobStatus{Conditions: []batchv1.JobCondition{{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}}}},
-		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "environment", Namespace: "paca-sandbox", Labels: map[string]string{labelManaged: managedValue, "paca.ai/environment": "paca-env-id"}}},
+		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "live", Namespace: "interstorm-sandbox", Labels: map[string]string{labelManaged: managedValue, labelConvID: "conversation-live"}}},
+		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "failed", Namespace: "interstorm-sandbox", Labels: map[string]string{labelManaged: managedValue, labelConvID: "conversation-failed"}}, Status: batchv1.JobStatus{Conditions: []batchv1.JobCondition{{Type: batchv1.JobFailed, Status: corev1.ConditionTrue}}}},
+		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "completed", Namespace: "interstorm-sandbox", Labels: map[string]string{labelManaged: managedValue, labelConvID: "conversation-completed"}}, Status: batchv1.JobStatus{Conditions: []batchv1.JobCondition{{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}}}},
+		&batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: "environment", Namespace: "interstorm-sandbox", Labels: map[string]string{labelManaged: managedValue, "interstorm.ai/environment": "interstorm-env-id"}}},
 	)
-	mgr := &Manager{clientset: clientset, namespace: "paca-sandbox"}
+	mgr := &Manager{clientset: clientset, namespace: "interstorm-sandbox"}
 
 	got, err := mgr.LiveConversationIDs(context.Background())
 	if err != nil {
@@ -55,7 +55,7 @@ func TestLiveConversationIDsIncludesOnlyNonFailedSandboxJobs(t *testing.T) {
 func TestJobName_IsDeterministicAndPrefixed(t *testing.T) {
 	const convID = "11111111-2222-3333-4444-555555555555"
 	got := jobName(convID)
-	want := "paca-sbx-" + convID
+	want := "interstorm-sbx-" + convID
 	if got != want {
 		t.Errorf("jobName(%q) = %q, want %q", convID, got, want)
 	}
@@ -69,7 +69,7 @@ func TestJobName_IsDeterministicAndPrefixed(t *testing.T) {
 // sidecar must refuse a docker_enabled sandbox up front, rather than submit
 // a Job/Pod that Pod Security Admission rejects.
 func TestDockerInSandboxDisabled_RefusesBeforeSubmittingAnything(t *testing.T) {
-	m := managerWithPods("paca-sandbox")
+	m := managerWithPods("interstorm-sandbox")
 	m.dockerInSandbox = false
 	// A refused call must not fall through to a readiness wait: the guard runs
 	// before any write, so these timeouts are never reached by a passing run —
@@ -92,7 +92,7 @@ func TestDockerInSandboxDisabled_RefusesBeforeSubmittingAnything(t *testing.T) {
 			return err
 		},
 		"StartEnvironment": func() error {
-			_, err := m.StartEnvironment(context.Background(), "paca-env-11111111", sandbox.EnvironmentConfig{
+			_, err := m.StartEnvironment(context.Background(), "interstorm-env-11111111", sandbox.EnvironmentConfig{
 				EnvironmentID: "11111111-2222-3333-4444-555555555555",
 				DockerEnabled: true,
 			})
@@ -108,14 +108,14 @@ func TestDockerInSandboxDisabled_RefusesBeforeSubmittingAnything(t *testing.T) {
 		}
 	}
 
-	jobs, err := m.clientset.BatchV1().Jobs("paca-sandbox").List(context.Background(), metav1.ListOptions{})
+	jobs, err := m.clientset.BatchV1().Jobs("interstorm-sandbox").List(context.Background(), metav1.ListOptions{})
 	if err != nil {
 		t.Fatalf("list jobs: %v", err)
 	}
 	if len(jobs.Items) != 0 {
 		t.Errorf("jobs created = %d, want 0 (the refusal must precede any API write)", len(jobs.Items))
 	}
-	deployments, err := m.clientset.AppsV1().Deployments("paca-sandbox").List(context.Background(), metav1.ListOptions{})
+	deployments, err := m.clientset.AppsV1().Deployments("interstorm-sandbox").List(context.Background(), metav1.ListOptions{})
 	if err != nil {
 		t.Fatalf("list deployments: %v", err)
 	}
@@ -168,9 +168,9 @@ func TestWaitForPodIP_ProvisioningBudget(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				const job = "paca-sbx-cold-node"
-				pod := podFixture("paca-sbx-cold-node-1", job, corev1.PodPending, "")
-				m := managerWithPods("paca", pod)
+				const job = "interstorm-sbx-cold-node"
+				pod := podFixture("interstorm-sbx-cold-node-1", job, corev1.PodPending, "")
+				m := managerWithPods("interstorm", pod)
 				m.podReadyTimeout = tc.timeout
 				done := make(chan struct{})
 				defer close(done)
@@ -184,7 +184,7 @@ func TestWaitForPodIP_ProvisioningBudget(t *testing.T) {
 						ready := pod.DeepCopy()
 						ready.Status.PodIP = "10.0.0.5"
 						ready.Status.Phase = corev1.PodRunning
-						if _, err := m.clientset.CoreV1().Pods("paca").UpdateStatus(context.Background(), ready, metav1.UpdateOptions{}); err != nil {
+						if _, err := m.clientset.CoreV1().Pods("interstorm").UpdateStatus(context.Background(), ready, metav1.UpdateOptions{}); err != nil {
 							t.Error(err)
 						}
 					}()
@@ -209,12 +209,12 @@ func TestWaitForPodIP_ProvisioningBudget(t *testing.T) {
 
 func TestWaitForPodIP_EarlierCallerDeadlineWins(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		m := managerWithPods("paca")
+		m := managerWithPods("interstorm")
 		m.podReadyTimeout = 5 * time.Minute
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		started := time.Now()
-		_, _, err := m.waitForPodIP(ctx, "job-name=paca-sbx-cancelled")
+		_, _, err := m.waitForPodIP(ctx, "job-name=interstorm-sbx-cancelled")
 		if !errors.Is(err, context.DeadlineExceeded) || time.Since(started) != 10*time.Second {
 			t.Fatalf("error = %v after %s, want caller deadline at 10s", err, time.Since(started))
 		}
@@ -222,22 +222,22 @@ func TestWaitForPodIP_EarlierCallerDeadlineWins(t *testing.T) {
 }
 
 func TestNewManager_RejectsNegativePodReadyTimeout(t *testing.T) {
-	_, err := NewManager(Options{Namespace: "paca", PodReadyTimeout: -time.Second})
+	_, err := NewManager(Options{Namespace: "interstorm", PodReadyTimeout: -time.Second})
 	if err == nil || !strings.Contains(err.Error(), "PodReadyTimeout") {
 		t.Fatalf("NewManager() error = %v, want timeout validation error", err)
 	}
 }
 
 func TestWaitForPodIP_ReturnsAssignedIP(t *testing.T) {
-	const job = "paca-sbx-conv1"
-	m := managerWithPods("paca", podFixture("paca-sbx-conv1-x1", job, corev1.PodRunning, "10.0.0.5"))
+	const job = "interstorm-sbx-conv1"
+	m := managerWithPods("interstorm", podFixture("interstorm-sbx-conv1-x1", job, corev1.PodRunning, "10.0.0.5"))
 
 	podName, podIP, err := m.waitForPodIP(context.Background(), "job-name="+job)
 	if err != nil {
 		t.Fatalf("waitForPodIP: %v", err)
 	}
-	if podName != "paca-sbx-conv1-x1" {
-		t.Errorf("podName = %q, want %q", podName, "paca-sbx-conv1-x1")
+	if podName != "interstorm-sbx-conv1-x1" {
+		t.Errorf("podName = %q, want %q", podName, "interstorm-sbx-conv1-x1")
 	}
 	if podIP != "10.0.0.5" {
 		t.Errorf("podIP = %q, want %q", podIP, "10.0.0.5")
@@ -245,8 +245,8 @@ func TestWaitForPodIP_ReturnsAssignedIP(t *testing.T) {
 }
 
 func TestWaitForPodIP_FailsFastOnFailedPhase(t *testing.T) {
-	const job = "paca-sbx-conv2"
-	m := managerWithPods("paca", podFixture("paca-sbx-conv2-x1", job, corev1.PodFailed, ""))
+	const job = "interstorm-sbx-conv2"
+	m := managerWithPods("interstorm", podFixture("interstorm-sbx-conv2-x1", job, corev1.PodFailed, ""))
 
 	_, _, err := m.waitForPodIP(context.Background(), "job-name="+job)
 	if err == nil {
@@ -258,8 +258,8 @@ func TestWaitForPodIP_FailsFastOnFailedPhase(t *testing.T) {
 }
 
 func TestWaitForPodIP_ReturnsContextErrorWhenCancelled(t *testing.T) {
-	const job = "paca-sbx-conv3"
-	m := managerWithPods("paca") // no pods at all — every List comes back empty
+	const job = "interstorm-sbx-conv3"
+	m := managerWithPods("interstorm") // no pods at all — every List comes back empty
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -281,20 +281,20 @@ func TestWaitForPodIP_ReturnsContextErrorWhenCancelled(t *testing.T) {
 // response (unspecified order) won, sometimes handing back an address
 // that was already on its way out.
 func TestWaitForPodIP_SkipsTerminatingPodAndFindsReplacement(t *testing.T) {
-	const job = "paca-sbx-conv5"
-	terminating := podFixture("paca-sbx-conv5-old", job, corev1.PodRunning, "10.0.0.9")
+	const job = "interstorm-sbx-conv5"
+	terminating := podFixture("interstorm-sbx-conv5-old", job, corev1.PodRunning, "10.0.0.9")
 	now := metav1.Now()
 	terminating.DeletionTimestamp = &now
-	fresh := podFixture("paca-sbx-conv5-new", job, corev1.PodRunning, "10.0.0.10")
+	fresh := podFixture("interstorm-sbx-conv5-new", job, corev1.PodRunning, "10.0.0.10")
 
-	m := managerWithPods("paca", terminating, fresh)
+	m := managerWithPods("interstorm", terminating, fresh)
 
 	podName, podIP, err := m.waitForPodIP(context.Background(), "job-name="+job)
 	if err != nil {
 		t.Fatalf("waitForPodIP: %v", err)
 	}
-	if podName != "paca-sbx-conv5-new" {
-		t.Errorf("podName = %q, want the fresh replacement %q, not the terminating Pod", podName, "paca-sbx-conv5-new")
+	if podName != "interstorm-sbx-conv5-new" {
+		t.Errorf("podName = %q, want the fresh replacement %q, not the terminating Pod", podName, "interstorm-sbx-conv5-new")
 	}
 	if podIP != "10.0.0.10" {
 		t.Errorf("podIP = %q, want %q", podIP, "10.0.0.10")
@@ -306,12 +306,12 @@ func TestWaitForPodIP_SkipsTerminatingPodAndFindsReplacement(t *testing.T) {
 // caller should keep polling (and eventually time out) rather than hand
 // back an address on its way out.
 func TestWaitForPodIP_ErrorsWhenOnlyMatchIsTerminating(t *testing.T) {
-	const job = "paca-sbx-conv6"
-	terminating := podFixture("paca-sbx-conv6-old", job, corev1.PodRunning, "10.0.0.9")
+	const job = "interstorm-sbx-conv6"
+	terminating := podFixture("interstorm-sbx-conv6-old", job, corev1.PodRunning, "10.0.0.9")
 	now := metav1.Now()
 	terminating.DeletionTimestamp = &now
 
-	m := managerWithPods("paca", terminating)
+	m := managerWithPods("interstorm", terminating)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -322,22 +322,22 @@ func TestWaitForPodIP_ErrorsWhenOnlyMatchIsTerminating(t *testing.T) {
 }
 
 func TestPodNameForJob_ResolvesToTheJobsPod(t *testing.T) {
-	const job = "paca-sbx-conv4"
-	m := managerWithPods("paca", podFixture("paca-sbx-conv4-abcde", job, corev1.PodRunning, "10.0.0.9"))
+	const job = "interstorm-sbx-conv4"
+	m := managerWithPods("interstorm", podFixture("interstorm-sbx-conv4-abcde", job, corev1.PodRunning, "10.0.0.9"))
 
 	got, err := m.podNameForJob(context.Background(), job)
 	if err != nil {
 		t.Fatalf("podNameForJob: %v", err)
 	}
-	if got != "paca-sbx-conv4-abcde" {
-		t.Errorf("podNameForJob = %q, want %q", got, "paca-sbx-conv4-abcde")
+	if got != "interstorm-sbx-conv4-abcde" {
+		t.Errorf("podNameForJob = %q, want %q", got, "interstorm-sbx-conv4-abcde")
 	}
 }
 
 func TestPodNameForJob_ErrorsWhenNoPodExists(t *testing.T) {
-	m := managerWithPods("paca")
+	m := managerWithPods("interstorm")
 
-	if _, err := m.podNameForJob(context.Background(), "paca-sbx-missing"); err == nil {
+	if _, err := m.podNameForJob(context.Background(), "interstorm-sbx-missing"); err == nil {
 		t.Error("podNameForJob: expected an error when no pod matches, got nil")
 	}
 }
@@ -404,11 +404,11 @@ func TestDindContainer_IsPrivilegedAndUsesPinnedImage(t *testing.T) {
 }
 
 func TestDiagnoseUnready_ReportsPodNameAndPhaseWithoutPanicking(t *testing.T) {
-	const job = "paca-sbx-conv5"
-	m := managerWithPods("paca", podFixture("paca-sbx-conv5-zz", job, corev1.PodPending, ""))
+	const job = "interstorm-sbx-conv5"
+	m := managerWithPods("interstorm", podFixture("interstorm-sbx-conv5-zz", job, corev1.PodPending, ""))
 
 	got := m.diagnoseUnready(context.Background(), job)
-	if !strings.Contains(got, "paca-sbx-conv5-zz") {
+	if !strings.Contains(got, "interstorm-sbx-conv5-zz") {
 		t.Errorf("diagnoseUnready = %q, want it to mention the pod name", got)
 	}
 	if !strings.Contains(got, "Pending") {
@@ -417,9 +417,9 @@ func TestDiagnoseUnready_ReportsPodNameAndPhaseWithoutPanicking(t *testing.T) {
 }
 
 func TestDiagnoseUnready_ReportsWhenNoPodFound(t *testing.T) {
-	m := managerWithPods("paca")
+	m := managerWithPods("interstorm")
 
-	got := m.diagnoseUnready(context.Background(), "paca-sbx-missing")
+	got := m.diagnoseUnready(context.Background(), "interstorm-sbx-missing")
 	if !strings.Contains(got, "no pod found") {
 		t.Errorf("diagnoseUnready = %q, want it to say no pod was found", got)
 	}

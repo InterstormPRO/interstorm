@@ -1,4 +1,4 @@
-module github.com/Paca-AI/agent-runner
+module github.com/InterstormPRO/interstorm/services/agent-runner
 
 go 1.26.4
 

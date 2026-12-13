@@ -8,12 +8,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
-func TestBuildGooseHints_SystemPromptOnlyWhenPacaAbsent(t *testing.T) {
-	cfg := agent.Config{SystemPrompt: "Skip skill-routing analysis and go straight to paca-do."}
-	fileSkills := []agent.Skill{{SkillName: "paca-do", SkillContent: "---\nname: paca-do\n---\nDo the work."}}
+func TestBuildGooseHints_SystemPromptOnlyWhenInterstormAbsent(t *testing.T) {
+	cfg := agent.Config{SystemPrompt: "Skip skill-routing analysis and go straight to interstorm-do."}
+	fileSkills := []agent.Skill{{SkillName: "interstorm-do", SkillContent: "---\nname: interstorm-do\n---\nDo the work."}}
 
 	got := buildGooseHints(cfg, fileSkills, nil)
 
@@ -21,15 +21,15 @@ func TestBuildGooseHints_SystemPromptOnlyWhenPacaAbsent(t *testing.T) {
 		t.Errorf("hints missing system prompt:\n%s", got)
 	}
 	if strings.Contains(got, "load_skill") {
-		t.Errorf("hints should not mention load_skill(paca) when paca isn't among fileSkills:\n%s", got)
+		t.Errorf("hints should not mention load_skill(interstorm) when interstorm isn't among fileSkills:\n%s", got)
 	}
 }
 
-func TestBuildGooseHints_AddsBootstrapWhenPacaPresent(t *testing.T) {
+func TestBuildGooseHints_AddsBootstrapWhenInterstormPresent(t *testing.T) {
 	cfg := agent.Config{SystemPrompt: "You are a test agent."}
 	fileSkills := []agent.Skill{
-		{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."},
-		{SkillName: "paca-do", SkillContent: "---\nname: paca-do\n---\nDo the work."},
+		{SkillName: "interstorm", SkillContent: "---\nname: interstorm\n---\nAlways applies."},
+		{SkillName: "interstorm-do", SkillContent: "---\nname: interstorm-do\n---\nDo the work."},
 	}
 
 	got := buildGooseHints(cfg, fileSkills, nil)
@@ -38,7 +38,7 @@ func TestBuildGooseHints_AddsBootstrapWhenPacaPresent(t *testing.T) {
 		t.Errorf("hints missing system prompt:\n%s", got)
 	}
 	if !strings.Contains(got, bootstrapInstruction) {
-		t.Errorf("hints missing the paca bootstrap instruction:\n%s", got)
+		t.Errorf("hints missing the interstorm bootstrap instruction:\n%s", got)
 	}
 	if strings.Index(got, cfg.SystemPrompt) > strings.Index(got, bootstrapInstruction) {
 		t.Errorf("system prompt should come before the bootstrap instruction:\n%s", got)
@@ -49,7 +49,7 @@ func TestBuildGooseHints_AddsBootstrapWhenPacaPresent(t *testing.T) {
 // block describes the platform's tools rather than the turn, so both are
 // present even when there is no persona and no bundled skill to point at — the
 // only two things .goosehints always says.
-func TestBuildGooseHints_ReferenceBlocksOnlyWhenNoSystemPromptAndNoPaca(t *testing.T) {
+func TestBuildGooseHints_ReferenceBlocksOnlyWhenNoSystemPromptAndNoInterstorm(t *testing.T) {
 	got := buildGooseHints(agent.Config{}, nil, nil)
 	if want := webToolsInstruction + "\n\n" + sandboxLibrariesInstruction(); got != want {
 		t.Errorf("got %q, want exactly the web block then the libraries block", got)
@@ -67,8 +67,8 @@ func TestBuildGooseHints_AlwaysMentionsWebTools(t *testing.T) {
 		{name: "nothing but the image"},
 		{name: "with a persona", cfg: agent.Config{SystemPrompt: "You are a test agent."}},
 		{
-			name:   "with the paca skill",
-			skills: []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}},
+			name:   "with the interstorm skill",
+			skills: []agent.Skill{{SkillName: "interstorm", SkillContent: "---\nname: interstorm\n---\nAlways applies."}},
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -86,7 +86,7 @@ func TestBuildGooseHints_AlwaysMentionsWebTools(t *testing.T) {
 }
 
 func TestBuildGooseHints_BootstrapBeforeLibrariesWhenNoSystemPrompt(t *testing.T) {
-	fileSkills := []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}}
+	fileSkills := []agent.Skill{{SkillName: "interstorm", SkillContent: "---\nname: interstorm\n---\nAlways applies."}}
 
 	got := buildGooseHints(agent.Config{}, fileSkills, nil)
 
@@ -96,12 +96,12 @@ func TestBuildGooseHints_BootstrapBeforeLibrariesWhenNoSystemPrompt(t *testing.T
 	}
 }
 
-// A Code Interpreter turn gets the self-verify pointer on top of paca's, and
+// A Code Interpreter turn gets the self-verify pointer on top of interstorm's, and
 // only while the skill is actually present — handler.Handle drops it for
 // every non-escalated turn and for a chat agent that turned the switch off.
 func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
 	skills := []agent.Skill{
-		{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."},
+		{SkillName: "interstorm", SkillContent: "---\nname: interstorm\n---\nAlways applies."},
 		{SkillName: selfVerifySkillName, SkillContent: "---\nname: self-verify\n---\nCheck it."},
 	}
 
@@ -111,10 +111,10 @@ func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
 		t.Errorf("hints missing the self-verify pointer:\n%s", got)
 	}
 	if !strings.Contains(got, bootstrapInstruction) {
-		t.Errorf("self-verify must not displace the paca bootstrap instruction:\n%s", got)
+		t.Errorf("self-verify must not displace the interstorm bootstrap instruction:\n%s", got)
 	}
 	if strings.Index(got, bootstrapInstruction) > strings.Index(got, selfVerifyInstruction) {
-		t.Errorf("paca's bootstrap should come before self-verify's pointer:\n%s", got)
+		t.Errorf("interstorm's bootstrap should come before self-verify's pointer:\n%s", got)
 	}
 	if strings.Index(got, selfVerifyInstruction) > strings.Index(got, sandboxLibrariesInstruction()) {
 		t.Errorf("the libraries block is reference material and must come last:\n%s", got)
@@ -122,7 +122,7 @@ func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
 }
 
 func TestBuildGooseHints_NoSelfVerifyPointerWithoutSkill(t *testing.T) {
-	skills := []agent.Skill{{SkillName: "paca", SkillContent: "---\nname: paca\n---\nAlways applies."}}
+	skills := []agent.Skill{{SkillName: "interstorm", SkillContent: "---\nname: interstorm\n---\nAlways applies."}}
 
 	got := buildGooseHints(agent.Config{}, skills, nil)
 

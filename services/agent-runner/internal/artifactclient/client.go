@@ -68,7 +68,7 @@ type Client struct {
 }
 
 // NewClient returns a Client that calls services/api at baseURL — the value of
-// PACA_API_URL (e.g. "http://api:8080", no trailing /api/v1) — acting with
+// INTERSTORM_API_URL (e.g. "http://api:8080", no trailing /api/v1) — acting with
 // each agent's own key from keys.
 func NewClient(baseURL string, keys KeyIssuer) *Client {
 	return &Client{
@@ -81,7 +81,7 @@ func NewClient(baseURL string, keys KeyIssuer) *Client {
 }
 
 // Enabled reports whether the client was configured. A runner deployment with
-// no PACA_API_URL simply never produces artifact events rather than failing
+// no INTERSTORM_API_URL simply never produces artifact events rather than failing
 // every turn.
 func (c *Client) Enabled() bool {
 	return c != nil && c.baseURL != "" && c.keys != nil
@@ -92,7 +92,7 @@ func (c *Client) Enabled() bool {
 // type from it when nil is passed for contentType.
 func (c *Client) Attach(ctx context.Context, agentID, conversationID uuid.UUID, fileName string, data []byte) (*Attachment, error) {
 	if !c.Enabled() {
-		return nil, errors.New("artifactclient: not configured (PacaAPIURL and an agent key issuer are required)")
+		return nil, errors.New("artifactclient: not configured (InterstormAPIURL and an agent key issuer are required)")
 	}
 	key, err := c.keys.APIKeyFor(ctx, agentID)
 	if err != nil {
@@ -143,7 +143,7 @@ func (c *Client) Attach(ctx context.Context, agentID, conversationID uuid.UUID, 
 // turn: those never pass through this process, so they are only visible here.
 func (c *Client) List(ctx context.Context, agentID, conversationID uuid.UUID) ([]Attachment, error) {
 	if !c.Enabled() {
-		return nil, errors.New("artifactclient: not configured (PacaAPIURL and an agent key issuer are required)")
+		return nil, errors.New("artifactclient: not configured (InterstormAPIURL and an agent key issuer are required)")
 	}
 	key, err := c.keys.APIKeyFor(ctx, agentID)
 	if err != nil {
@@ -189,7 +189,7 @@ const maxDownloadBytes = 64 << 20
 // binding authorizes it.
 func (c *Client) Download(ctx context.Context, agentID, conversationID, attachmentID uuid.UUID) ([]byte, error) {
 	if !c.Enabled() {
-		return nil, errors.New("artifactclient: not configured (PacaAPIURL and an agent key issuer are required)")
+		return nil, errors.New("artifactclient: not configured (InterstormAPIURL and an agent key issuer are required)")
 	}
 	key, err := c.keys.APIKeyFor(ctx, agentID)
 	if err != nil {

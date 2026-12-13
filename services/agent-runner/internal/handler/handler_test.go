@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
-	"github.com/Paca-AI/agent-runner/internal/registry"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatsandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/registry"
 )
 
 // TestResumeLock_ClosesTheHandleVsTeardownRace is a regression test for the

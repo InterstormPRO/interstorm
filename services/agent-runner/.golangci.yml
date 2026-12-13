@@ -39,7 +39,7 @@ formatters:
       simplify: true
     goimports:
       local-prefixes:
-        - github.com/Paca-AI/agent-runner
+        - github.com/InterstormPRO/interstorm/services/agent-runner
 
 issues:
   max-issues-per-linter: 50

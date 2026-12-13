@@ -21,15 +21,15 @@ import (
 	"github.com/coder/websocket/wsjson"
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/acpbridge"
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/chatsandbox"
-	"github.com/Paca-AI/agent-runner/internal/config"
-	"github.com/Paca-AI/agent-runner/internal/executor"
-	"github.com/Paca-AI/agent-runner/internal/handler"
-	"github.com/Paca-AI/agent-runner/internal/messaging"
-	"github.com/Paca-AI/agent-runner/internal/registry"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acpbridge"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/chatsandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/config"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/executor"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/handler"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/messaging"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/registry"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 const (
@@ -229,7 +229,7 @@ func seedACPAgentAndConversation(t *testing.T, env *e2eEnv) (agentID, convID uui
 		                     system_prompt, max_iterations, timeout_minutes,
 		                     git_committer_name, git_committer_email)
 		VALUES ($1, $2, $3, 'acp', 'claude-code', '[]'::jsonb, $4,
-		        'openai', 'unused', '', '', 5, 1, 'paca-agent', 'agent@example.com')
+		        'openai', 'unused', '', '', 5, 1, 'interstorm-agent', 'agent@example.com')
 	`, agentID, env.projectID, "e2e-acp-agent-"+agentID.String()[:8], tokenHash)
 	if err != nil {
 		t.Fatalf("seed acp agent: %v", err)

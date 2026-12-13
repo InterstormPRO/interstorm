@@ -146,7 +146,7 @@ type MCPServer struct {
 
 // Skill mirrors agentdom.AgentSkill. executor.splitSkills decides per-skill
 // whether it's written to the sandbox as a real SKILL.md for Goose's own
-// skill discovery/`load_skill` tool, or (the `paca` root skill, plus any
+// skill discovery/`load_skill` tool, or (the `interstorm` root skill, plus any
 // skill whose content isn't already a well-formed SKILL.md) folded directly
 // into the initial prompt — see executor/skills.go's package doc comment.
 // Trigger-based (keyword-activated) skills have no direct Goose equivalent

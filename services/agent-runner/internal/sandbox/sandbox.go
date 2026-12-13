@@ -99,17 +99,17 @@ const DindImage = "docker:27-dind@sha256:aa3df78ecf320f5fafdce71c659f1629e96e9de
 // than in the docker package so executor.go's buildMCPServers, which is
 // otherwise backend-agnostic, doesn't need to import a specific backend
 // package just for this one path string. executor.buildMCPServers points
-// the Paca MCP server's stdio command at "<MCPDevMountPath>/build/index.js"
+// the Interstorm PRO MCP server's stdio command at "<MCPDevMountPath>/build/index.js"
 // via the container's own /usr/bin/node when this override is active,
-// instead of the image's globally npm-installed @paca-ai/paca-mcp — see
+// instead of the image's globally npm-installed @interstormpro/interstorm-mcp — see
 // Config's doc comment.
-const MCPDevMountPath = "/opt/paca-mcp-dev"
+const MCPDevMountPath = "/opt/interstorm-mcp-dev"
 
 // Config describes one conversation's sandbox. Env is the full set of
 // environment variables to inject beyond the ones a backend always sets
 // itself (GOOSE_SERVER__SECRET_KEY) — the caller (executor) is responsible
 // for deciding GOOSE_PROVIDER/GOOSE_MODEL/the provider's own API key env
-// var/PACA_* MCP vars, since that mapping is agent-config logic, not
+// var/INTERSTORM_* MCP vars, since that mapping is agent-config logic, not
 // sandbox-lifecycle logic.
 type Config struct {
 	ConversationID    string

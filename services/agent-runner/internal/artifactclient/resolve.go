@@ -17,7 +17,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // maxResolveBytes bounds what one Resolve call buffers across all its files.
@@ -45,7 +45,7 @@ const maxResolveBytes = 96 << 20
 // carry on rather than treating it as "nothing resolved".
 func (c *Client) Resolve(ctx context.Context, agentID, conversationID uuid.UUID, ids []uuid.UUID, wantBytes func(agent.AttachedFile) bool) ([]agent.AttachedFile, error) {
 	if !c.Enabled() {
-		return nil, errors.New("artifactclient: not configured (PacaAPIURL and an agent key issuer are required)")
+		return nil, errors.New("artifactclient: not configured (InterstormAPIURL and an agent key issuer are required)")
 	}
 	listed, err := c.List(ctx, agentID, conversationID)
 	if err != nil {

@@ -10,12 +10,12 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/convlock"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/convlock"
 )
 
 // consumerGroup is this service's own Valkey Stream consumer group name.
-// agent-runner is the only consumer of paca:agent:triggers — see
+// agent-runner is the only consumer of interstorm:agent:triggers — see
 // config.Gate's doc comment for the now-retired Python
 // services/ai-agent counterpart this used to have to coordinate with.
 const consumerGroup = "agent-runner-workers"
@@ -34,7 +34,7 @@ type Handler func(ctx context.Context, t agent.Trigger) error
 // an already-running conversation.
 type ControlHandler func(ctx context.Context, c Control) error
 
-// Consumer reads paca:agent:triggers via consumerGroup and routes each
+// Consumer reads interstorm:agent:triggers via consumerGroup and routes each
 // entry to Handler (a new-conversation trigger) or ControlHandler (a
 // directive for one already running) based on the entry's "type" field —
 // mirrors core/streams.py's read_triggers, which does the same
@@ -60,7 +60,7 @@ type Consumer struct {
 	convLocks      *convlock.Locks
 }
 
-// NewConsumer builds a Consumer that reads paca:agent:triggers via a
+// NewConsumer builds a Consumer that reads interstorm:agent:triggers via a
 // per-hostname consumer name, bounding concurrent trigger handling to
 // maxConcurrency.
 func NewConsumer(client *redis.Client, maxConcurrency int, handler Handler, controlHandler ControlHandler, log *slog.Logger) *Consumer {

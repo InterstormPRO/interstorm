@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 const (
@@ -23,7 +23,7 @@ const (
 // the MCP/skill config shape — the ~/.claude.json config file and its
 // mcpServers key are Claude Code's own well-documented, stable
 // conventions, and Skills-as-SKILL.md-files is the exact format
-// Anthropic's own "Agent Skills" feature uses (the same one Paca already
+// Anthropic's own "Agent Skills" feature uses (the same one Interstorm PRO already
 // generates for Goose's own skill discovery — see executor/skills.go).
 // Auth status (AuthStatusCommand/ParseAuthStatus below) is confidence
 // HIGH — confirmed directly against a real container, after an earlier,

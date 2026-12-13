@@ -11,7 +11,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
 )
 
 // toolConnectTimeout bounds connecting one MCP server during a turn's
@@ -75,7 +75,7 @@ func (t *mcpToolset) Close() {
 	t.clients = nil
 }
 
-// openToolset connects cfg's enabled MCP servers plus the built-in Paca
+// openToolset connects cfg's enabled MCP servers plus the built-in Interstorm PRO
 // server, the same set the sandbox path gives goose (see
 // executor.buildMCPServers) — with the difference that a server which
 // fails to connect is skipped here, since there is no in-sandbox fallback.
@@ -105,7 +105,7 @@ func (r *Runner) openToolset(ctx context.Context, cfg agent.Config, trigger agen
 		}
 		addServer(server.ServerName, server.Transport, server.Command, server.Args, server.URL, server.Env)
 	}
-	if name, command, args, env, ok := r.pacaServerCommandAndEnv(ctx, cfg, trigger); ok {
+	if name, command, args, env, ok := r.interstormServerCommandAndEnv(ctx, cfg, trigger); ok {
 		addServer(name, "stdio", command, args, "", env)
 	}
 	return tools
@@ -114,7 +114,7 @@ func (r *Runner) openToolset(ctx context.Context, cfg agent.Config, trigger agen
 // register lists one server's tools and adds the ones whose names don't
 // already belong to an earlier server. A collision keeps the first server's
 // bare name and exposes the later one as "<server>__<tool>", so a model
-// prompt that names a tool (the bundled `paca` skill does) keeps working.
+// prompt that names a tool (the bundled `interstorm` skill does) keeps working.
 func (t *mcpToolset) register(ctx context.Context, server string, client mcpClient) {
 	listCtx, cancel := context.WithTimeout(ctx, toolConnectTimeout)
 	defer cancel()
@@ -163,49 +163,49 @@ func sanitizeToolName(name string) string {
 	return cleaned
 }
 
-// pacaMCPBinName is the Paca MCP server's executable as installed in the
-// agent-runner image (the Dockerfile puts @paca-ai/paca-mcp's `paca` bin on
-// PATH). The sandbox path uses an absolute /usr/bin/paca for ACP's own
+// interstormMCPBinName is the Interstorm PRO MCP server's executable as installed in the
+// agent-runner image (the Dockerfile puts @interstormpro/interstorm-mcp's `interstorm` bin on
+// PATH). The sandbox path uses an absolute /usr/bin/interstorm for ACP's own
 // schema requirement; exec.Command here resolves via PATH, which is what a
 // locally-spawned child process wants.
-const pacaMCPBinName = "paca"
+const interstormMCPBinName = "interstorm"
 
-// pacaServerCommandAndEnv resolves the built-in Paca MCP server for a chat
-// turn. Mirrors executor.pacaMCPServerCommandAndEnv's env contract exactly —
-// apps/mcp reads PACA_API_KEY/PACA_API_URL/PACA_PROJECT_ID/... and the agent
+// interstormServerCommandAndEnv resolves the built-in Interstorm PRO MCP server for a chat
+// turn. Mirrors executor.interstormMCPServerCommandAndEnv's env contract exactly —
+// apps/mcp reads INTERSTORM_API_KEY/INTERSTORM_API_URL/INTERSTORM_PROJECT_ID/... and the agent
 // acts with its own account's key.
-func (r *Runner) pacaServerCommandAndEnv(ctx context.Context, cfg agent.Config, trigger agent.Trigger) (name, command string, args []string, env map[string]string, ok bool) {
-	if r.opts.AgentKeys == nil || r.opts.PacaAPIURL == "" {
+func (r *Runner) interstormServerCommandAndEnv(ctx context.Context, cfg agent.Config, trigger agent.Trigger) (name, command string, args []string, env map[string]string, ok bool) {
+	if r.opts.AgentKeys == nil || r.opts.InterstormAPIURL == "" {
 		return "", "", nil, nil, false
 	}
 	keyCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	apiKey, err := r.opts.AgentKeys.APIKeyFor(keyCtx, cfg.ID)
 	if err != nil {
-		r.log.Warn("chatloop: failed to get the agent's api key; the Paca MCP server is omitted",
+		r.log.Warn("chatloop: failed to get the agent's api key; the Interstorm PRO MCP server is omitted",
 			"agent_id", cfg.ID, "error", err)
 		return "", "", nil, nil, false
 	}
 	env = map[string]string{
-		"PACA_API_KEY":         apiKey,
-		"PACA_API_URL":         r.opts.PacaAPIURL,
-		"PACA_GATEWAY_URL":     r.opts.PacaGatewayURL,
-		"PACA_AGENT_ID":        cfg.ID.String(),
-		"PACA_CONVERSATION_ID": trigger.ConversationID.String(),
+		"INTERSTORM_API_KEY":         apiKey,
+		"INTERSTORM_API_URL":         r.opts.InterstormAPIURL,
+		"INTERSTORM_GATEWAY_URL":     r.opts.InterstormGatewayURL,
+		"INTERSTORM_AGENT_ID":        cfg.ID.String(),
+		"INTERSTORM_CONVERSATION_ID": trigger.ConversationID.String(),
 	}
 	if trigger.ProjectID != uuid.Nil {
-		env["PACA_PROJECT_ID"] = trigger.ProjectID.String()
+		env["INTERSTORM_PROJECT_ID"] = trigger.ProjectID.String()
 	}
 	if trigger.ActorMemberID != nil {
-		env["PACA_OWNER_MEMBER_ID"] = trigger.ActorMemberID.String()
+		env["INTERSTORM_OWNER_MEMBER_ID"] = trigger.ActorMemberID.String()
 	}
 	if len(trigger.RepoPluginIDs) > 0 {
-		env["PACA_REPO_PLUGIN_IDS"] = strings.Join(trigger.RepoPluginIDs, ",")
+		env["INTERSTORM_REPO_PLUGIN_IDS"] = strings.Join(trigger.RepoPluginIDs, ",")
 	}
 	if trigger.Workdir != nil {
-		env["PACA_WORKDIR"] = *trigger.Workdir
+		env["INTERSTORM_WORKDIR"] = *trigger.Workdir
 	}
-	command, args = pacaMCPBinName, []string{}
+	command, args = interstormMCPBinName, []string{}
 	if r.opts.MCPDevSourceDir != "" {
 		// Dev override: run from a local apps/mcp checkout. Unlike the
 		// sandbox path, this process sees the host directory directly (no
@@ -213,5 +213,5 @@ func (r *Runner) pacaServerCommandAndEnv(ctx context.Context, cfg agent.Config, 
 		command = "node"
 		args = []string{strings.TrimRight(r.opts.MCPDevSourceDir, "/") + "/build/index.js"}
 	}
-	return "paca", command, args, env, true
+	return "interstorm", command, args, env, true
 }

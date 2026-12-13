@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Paca-AI/agent-runner/internal/acp"
-	"github.com/Paca-AI/agent-runner/internal/sandbox"
-	"github.com/Paca-AI/agent-runner/test/e2e/fakellm"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/acp"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/sandbox"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/test/e2e/fakellm"
 )
 
 // TestACPClientAgainstRealGooseContainer verifies acp.Client against a real,
@@ -27,8 +27,8 @@ import (
 // No Node/MCP is needed for a plain ACP handshake, so the raw upstream
 // image is enough.
 func TestACPClientAgainstRealGooseContainer(t *testing.T) {
-	if os.Getenv("PACA_E2E") != "1" {
-		t.Skip("set PACA_E2E=1 to run e2e tests (requires Docker)")
+	if os.Getenv("INTERSTORM_E2E") != "1" {
+		t.Skip("set INTERSTORM_E2E=1 to run e2e tests (requires Docker)")
 	}
 	checkDockerAvailable(t)
 
@@ -56,7 +56,7 @@ func TestACPClientAgainstRealGooseContainer(t *testing.T) {
 			"OPENAI_API_KEY": "fake-key",
 			"OPENAI_HOST":    llm.BaseURL(gatewayIP),
 		},
-		GitCommitterName:  "paca-agent",
+		GitCommitterName:  "interstorm-agent",
 		GitCommitterEmail: "agent@example.com",
 	})
 	if err != nil {

@@ -12,7 +12,7 @@ package agent
 import "github.com/google/uuid"
 
 // TriggerType mirrors the trigger_type values services/api publishes to
-// paca:agent:triggers — see services/api/internal/service/agent/
+// interstorm:agent:triggers — see services/api/internal/service/agent/
 // agent_service.go's publishTrigger call sites.
 type TriggerType string
 
@@ -29,7 +29,7 @@ const (
 	TriggerAutomationMessage TriggerType = "automation_message"
 )
 
-// Trigger is one decoded message off the paca:agent:triggers Valkey Stream.
+// Trigger is one decoded message off the interstorm:agent:triggers Valkey Stream.
 // Field names mirror the flat stream fields written by
 // Service.publishTrigger/publishChatTrigger (AppendFlat — no JSON envelope,
 // see internal/messaging for the decode side).

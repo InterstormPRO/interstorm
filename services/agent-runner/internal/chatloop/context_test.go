@@ -6,15 +6,15 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/Paca-AI/agent-runner/internal/agent"
-	"github.com/Paca-AI/agent-runner/internal/repository/postgres"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/agent"
+	"github.com/InterstormPRO/interstorm/services/agent-runner/internal/repository/postgres"
 )
 
 func TestBuildMessagesDoesNotRepeatThePersistedUserMessage(t *testing.T) {
 	// The handler persists the user's message before calling the loop, so
 	// the newest stored message already is this turn's.
 	history := []postgres.ConversationMessage{
-		{Role: "user", Text: "what is paca?"},
+		{Role: "user", Text: "what is interstorm?"},
 		{Role: "assistant", Text: "a project platform"},
 		{Role: "user", Text: "and tasks?"},
 	}
@@ -165,13 +165,13 @@ func TestBuildSystemPromptFoldsEnabledSkillsOnly(t *testing.T) {
 	cfg := agent.Config{
 		Handle: "helper",
 		Skills: []agent.Skill{
-			{SkillName: "paca", SkillContent: "Always use Paca MCP.", IsEnabled: true},
+			{SkillName: "interstorm", SkillContent: "Always use Interstorm PRO MCP.", IsEnabled: true},
 			{SkillName: "retired", SkillContent: "Never apply this.", IsEnabled: false},
 			{SkillName: "empty", SkillContent: "   ", IsEnabled: true},
 		},
 	}
 	prompt := buildSystemPrompt(cfg, agent.Trigger{})
-	if !strings.Contains(prompt, "Always use Paca MCP.") {
+	if !strings.Contains(prompt, "Always use Interstorm PRO MCP.") {
 		t.Fatalf("prompt = %q, want the enabled skill", prompt)
 	}
 	if strings.Contains(prompt, "Never apply this.") || strings.Contains(prompt, "### empty") {

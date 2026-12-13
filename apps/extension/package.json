@@ -1,7 +1,7 @@
 {
-  "name": "@paca-ai/paca-extension",
-  "version": "0.1.0",
-  "description": "Paca browser extension — comment directly on elements of an environment preview and turn them into tasks.",
+  "name": "@interstormpro/interstorm-extension",
+  "version": "1.0.0",
+  "description": "Interstorm PRO browser extension — comment directly on elements of an environment preview and turn them into tasks.",
   "type": "module",
   "private": true,
   "scripts": {
@@ -18,7 +18,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Paca-AI/paca.git",
+    "url": "https://github.com/InterstormPRO/interstorm.git",
     "directory": "apps/extension"
   },
   "license": "Apache-2.0"

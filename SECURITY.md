@@ -5,7 +5,7 @@
 **Do not open public GitHub issues for security vulnerabilities.**
 
 To report a vulnerability privately:
-1. Open a [GitHub Security Advisory](https://github.com/Paca-AI/paca/security/advisories/new) in the repository.
+1. Open a [GitHub Security Advisory](https://github.com/InterstormPRO/interstorm/security/advisories/new) in the repository.
 2. Include: the affected component, impact assessment, reproduction steps, and any suggested mitigation.
 
 We will acknowledge the report within 5 business days and aim to provide an initial assessment within 10 business days.

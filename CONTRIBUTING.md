@@ -1,11 +1,11 @@
-# Contributing to Paca
+# Contributing to Interstorm PRO
 
-Thanks for contributing to Paca.
+Thanks for contributing to Interstorm PRO.
 
 ## Repository Shape
 
 - `apps/web` — React + TanStack Start + shadcn/ui frontend.
-- `apps/mcp` — MCP server (`@paca-ai/paca-mcp` npm package).
+- `apps/mcp` — MCP server (`@interstormpro/interstorm-mcp` npm package).
 - `apps/e2e` — Playwright end-to-end test suite.
 - `services/api` — Go + Gin application backend.
 - `services/realtime` — Node.js + Socket.IO real-time event fan-out.
@@ -16,9 +16,9 @@ Thanks for contributing to Paca.
 - `plugins` — local plugin store (WASM + frontend bundles).
 - `scripts` — install and plugin management scripts.
 
-## Our Promise to Contributors
+## Open Source and Contributions
 
-Paca is free and non-profit, and it belongs to the community. There will never be paid tiers or paywalled features: every feature is free for everyone, and contributions will not be relicensed into a closed or commercial edition. See [Our Promise](README.md#our-promise-free-forever-owned-by-the-community) in the README.
+Interstorm PRO is open source under the Apache License 2.0, and contributions are accepted under the same license. See [Open Source, Self-Hosted](README.md#open-source-self-hosted) in the README.
 
 ## Development Setup
 

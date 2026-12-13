@@ -1,6 +1,6 @@
-# Paca Roadmap
+# Interstorm PRO Roadmap
 
-This document outlines the planned development trajectory for Paca. It is updated as priorities shift and milestones are reached.
+This document outlines the planned development trajectory for Interstorm PRO. It is updated as priorities shift and milestones are reached.
 
 > **Legend:** ✅ Done &nbsp;·&nbsp; 🚧 In progress &nbsp;·&nbsp; 📋 Planned &nbsp;·&nbsp; 💡 Exploring
 
@@ -55,23 +55,23 @@ _Goal: a working, self-hostable core that a small team can actually use._
 - 📋 Reduce AI agent sandbox container image size and improve startup/runtime performance
 
 ### MCP Server
-- ✅ `@paca-ai/paca-mcp` npm package
+- ✅ `@interstormpro/interstorm-mcp` npm package
 - ✅ Core tool set: projects, tasks, sprints, docs, members
 - ✅ Claude Desktop quick-setup guide
 - ✅ Agent-mode: scoped identity, project-bound context
 - ✅ Plugin tools registered at runtime by installed plugins
 
 ### Agent Skills
-- ✅ `/paca` Agent Skills for Claude Code, Gemini CLI, Cursor, and AGENTS.md-reading tools — served live from the running instance's own API, always in sync with the installed version
+- ✅ `/interstorm` Agent Skills for Claude Code, Gemini CLI, Cursor, and AGENTS.md-reading tools — served live from the running instance's own API, always in sync with the installed version
 - ✅ One-command install script that detects and installs to every supported client on the machine
-- ✅ Full command set: `/paca`, `/paca-epic`, `/paca-clarify`, `/paca-breakdown`, `/paca-sprint`, `/paca-estimate`, `/paca-prioritize`, `/paca-do`, `/paca-test`, `/paca-doc`, `/paca-review`, `/paca-triage`, `/paca-retro`, `/paca-feedback`, `/paca-board`, `/paca-team`, `/paca-automation` (replaces `/paca-workflow`), `/paca-setup`
+- ✅ Full command set: `/interstorm`, `/interstorm-epic`, `/interstorm-clarify`, `/interstorm-breakdown`, `/interstorm-sprint`, `/interstorm-estimate`, `/interstorm-prioritize`, `/interstorm-do`, `/interstorm-test`, `/interstorm-doc`, `/interstorm-review`, `/interstorm-triage`, `/interstorm-retro`, `/interstorm-feedback`, `/interstorm-board`, `/interstorm-team`, `/interstorm-automation` (replaces `/interstorm-workflow`), `/interstorm-setup`
 - ✅ Plugin-contributed skills installed alongside core skills
 
 ---
 
 ## Phase 2 — Beta
 
-_Goal: deliver the features that make Paca meaningfully different from standard project tools._
+_Goal: deliver the features that make Interstorm PRO meaningfully different from standard project tools._
 
 ### Infrastructure & Deployment
 - ✅ ARM64 Docker image support
@@ -101,10 +101,10 @@ _Goal: deliver the features that make Paca meaningfully different from standard 
 ### AI Agent Collaboration
 - ✅ In-app chat with agents — send messages directly to an agent on a task, get replies in the activity feed
 - ✅ Agent-to-human handoff workflow (agent flags tasks it cannot complete, notifies assignee with context)
-- ✅ ACP agent support — connect Claude Code, Codex, Gemini CLI, or any custom Agent Client Protocol server as a Paca agent via a local bridge (`paca-acp-bridge`), streaming over an authenticated WebSocket using your own local auth and git/`gh` credentials
+- ✅ ACP agent support — connect Claude Code, Codex, Gemini CLI, or any custom Agent Client Protocol server as an Interstorm PRO agent via a local bridge (`interstorm-acp-bridge`), streaming over an authenticated WebSocket using your own local auth and git/`gh` credentials
 - ✅ Global agents — agents not bound to a single project, managed from Admin → Agents
 - ✅ Agent-scoped MCP API keys and identity verification for programmatic agent authentication
-- ✅ PM / business analyst agent — discusses requirements in plain or technical terms, reads the code, and drafts tasks in Refinement that only a human can approve (`paca-analyst` skill + Analyst role)
+- ✅ PM / business analyst agent — discusses requirements in plain or technical terms, reads the code, and drafts tasks in Refinement that only a human can approve (`interstorm-analyst` skill + Analyst role)
 - ✅ Unified Conversations — direct, task-triggered, and automation-triggered agent conversations, with project-scoped and global views
 
 ### AI Agent Environments
@@ -112,7 +112,7 @@ _Goal: deliver the features that make Paca meaningfully different from standard 
 - ✅ In-browser terminal and real SSH (per-environment authorized keys, managed from the environment's own settings) for pairing inside an environment
 - ✅ User-managed port forwards to preview a running dev server from an environment
 - ✅ `provider_cli` agent type — drive a CLI you're already logged into (Claude Code, Codex, Gemini CLI, Cursor CLI) inside a static environment, syncing configured MCP servers into its config
-- ✅ Browser extension for page annotations — comment directly on an element of an environment's live preview page and turn the comment into a Paca task in one click, authenticated via the existing Paca session
+- ✅ Browser extension for page annotations — comment directly on an element of an environment's live preview page and turn the comment into an Interstorm PRO task in one click, authenticated via the existing Interstorm PRO session
 
 ### Official Plugins
 - ✅ Webhook plugin (outgoing webhooks for task and sprint events, configurable per project)
@@ -150,7 +150,7 @@ _These are ideas we find compelling but have not yet committed to._
 This is an open-source project — the roadmap is shaped by the community.
 
 - **Vote on issues** — 👍 existing GitHub issues to signal priority
-- **Open a discussion** — propose a feature or share how you use Paca in [GitHub Discussions](https://github.com/Paca-AI/paca/discussions)
+- **Open a discussion** — propose a feature or share how you use Interstorm PRO in [GitHub Discussions](https://github.com/InterstormPRO/interstorm/discussions)
 - **Contribute** — see [CONTRIBUTING.md](CONTRIBUTING.md) to get started
 
 Items marked 📋 are not in any fixed release order. If something here matters to your team, open an issue or pull request — that moves it forward.

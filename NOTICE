@@ -1,0 +1,12 @@
+Interstorm PRO (ИнтерштормПРО)
+Copyright 2026 Интершторм (Interstorm)
+
+This product includes software originally developed by the Paca project
+(https://github.com/Paca-AI/paca), licensed under the Apache License, Version 2.0.
+
+Changes made to the original work: the product was rebranded from "Paca" to
+"ИнтерштормПРО" (Interstorm PRO). All product, package, container, image,
+database, cache, plugin, skill and command identifiers were renamed from
+`paca` to `interstorm`; branding assets, documentation and default external
+endpoints were replaced. The original work remains available at
+https://github.com/Paca-AI/paca under the Apache License, Version 2.0.

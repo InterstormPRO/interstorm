@@ -58,7 +58,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: Paca version, browser, OS, deployment method, and the page where it happened.
+      description: Interstorm PRO version, browser, OS, deployment method, and the page where it happened.
       render: text
   - type: textarea
     id: logs

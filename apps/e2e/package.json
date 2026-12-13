@@ -1,7 +1,7 @@
 {
-  "name": "@paca/e2e",
+  "name": "@interstormpro/e2e",
   "version": "0.0.0",
-  "description": "End-to-end tests for the paca web application using Playwright",
+  "description": "End-to-end tests for the interstorm web application using Playwright",
   "private": true,
   "scripts": {
     "test": "bash scripts/test-all.sh",

@@ -1,15 +1,15 @@
 # Changelog
 
-All notable changes to Paca are recorded here. The format follows
+All notable changes to Interstorm PRO are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
 follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## Versioning in this repository
 
-Paca ships as a single versioned release, not as independently versioned
+Interstorm PRO ships as a single versioned release, not as independently versioned
 packages. There is no version constant to bump by hand:
 
-- `deploy/helm/paca/Chart.yaml`'s `version`/`appVersion` and the
+- `deploy/helm/interstorm/Chart.yaml`'s `version`/`appVersion` and the
   `image.tag: "latest"` defaults in `values.yaml` and
   `deploy/docker-compose.prod.yml` are **placeholders for local development**.
 - Publishing a GitHub release is what assigns a version: `.github/workflows/cd.yml`
@@ -23,7 +23,7 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
-## [Unreleased]
+## [1.0.0] — 2026-12-13
 
 ### Added
 
@@ -46,7 +46,7 @@ the released version with its date.
   — with no platform root, so a workspace role's named permissions never reach a
   project's correspondence. Mail is wired into the three subsystems that already
   existed rather than given new ones: an arriving letter is appended to the durable
-  `paca.mail_activities` stream and starts a graph through the new
+  `interstorm.mail_activities` stream and starts a graph through the new
   `mail_new_message` trigger, `mail_send` answers the request the run came from with a
   per-run idempotency key so a replayed node sends once, and `mail_wait_reply` pauses
   the walk until an outside letter resumes it or its deadline takes the timeout branch;
@@ -54,11 +54,11 @@ the released version with its date.
   which is what stops two vacation responders from conversing. Four MCP tools
   (`mail_list_mailboxes`, `mail_list_threads`, `mail_get_thread`, `mail_send_reply`)
   call the same REST the screens use, so a project's own mail actions decide what an
-  agent may do, and the bundled `paca-mail-triage` skill says how to work the queue.
+  agent may do, and the bundled `interstorm-mail-triage` skill says how to work the queue.
   Migrations `000128`–`000131`; see
   [docs/architecture/mail-service-desk.md](docs/architecture/mail-service-desk.md).
 - **Agents can read the web, and the platform is the one that does it.** Three tools on the
-  built-in Paca MCP server: `web_search` (titled, citable snippets, optionally with the text of
+  built-in Interstorm PRO MCP server: `web_search` (titled, citable snippets, optionally with the text of
   the top one or two hits), `web_fetch` (one page as readable text) and
   `save_page_to_knowledge` (a page into a knowledge base the agent is bound to). Every call is
   made by `services/api` — `POST /agents/me/web/search`, `/agents/me/web/fetch` and
@@ -85,7 +85,7 @@ the released version with its date.
   a generated `.env`, so a scanned PDF could not be read on a default install and only a
   file carrying its own text survived the first tier. `.github/workflows/fork-images.yml`
   builds it as the sixth fork image, `deploy/docker-compose.prod.yml` takes its ref from
-  `${PACA_DOC_WORKER_IMAGE}`, and `install.sh`/`upgrade.sh` resolve that ref, ask the
+  `${INTERSTORM_DOC_WORKER_IMAGE}`, and `install.sh`/`upgrade.sh` resolve that ref, ask the
   deploy host whether it can obtain it (local image store first, then an anonymous
   manifest request) and, when the answer is yes, write `COMPOSE_PROFILES=doc-worker`,
   `DOC_WORKER_URL=http://doc-worker:8080` and a generated `DOC_WORKER_TOKEN` into `.env`.
@@ -93,7 +93,7 @@ the released version with its date.
   must still come up: with nothing to pull, the installer says so in one line and changes
   nothing else. An upgrade never removes a profile it did not add and never re-probes a
   worker that is already running — a registry refusing an anonymous request is not a
-  reason to switch a working tier off. `PACA_DOC_WORKER=no` skips even the check, and
+  reason to switch a working tier off. `INTERSTORM_DOC_WORKER=no` skips even the check, and
   `scripts/build-images.sh doc-worker` covers a checkout with no registry at all. The
   container idles at tens of megabytes and under one percent CPU, which is why it runs
   rather than starting per document; the admin panel decides which tiers a run may use,
@@ -284,16 +284,16 @@ the released version with its date.
   by anchor are stored but not executed yet — they belong to the automation nodes
   and are being designed separately.
 
-- **A chat agent can build the Word, Excel or PowerPoint file itself.** The Paca
+- **A chat agent can build the Word, Excel or PowerPoint file itself.** The Interstorm PRO
   MCP server gained three writers — `create_document` (Word, PDF),
   `create_spreadsheet` (Excel, CSV) and `create_presentation` (PowerPoint) —
   rendered in-process (`apps/mcp/src/office/`) and attached to the conversation
   through the same attachment endpoint a sandbox turn uses, so the file appears in
   the thread as a normal downloadable card. A fast chat turn has no filesystem and
   cannot run code, which until now meant it could only answer in text or write a
-  Paca page; asking for a document, a table or a deck now produces the file, and a
+  Interstorm PRO page; asking for a document, a table or a deck now produces the file, and a
   PDF keeps Cyrillic readable because the writer embeds DejaVu. Both ways to a file
-  remain, and the skills, the fast turn's own system prompt and `paca-doc` now say
+  remain, and the skills, the fast turn's own system prompt and `interstorm-doc` now say
   which is which: content that needs no computation goes straight through the office
   tools, computed or drawn content goes to the sandbox (Code Interpreter), and
   `write_doc` is never the answer to "make me a file". Limits: 200 blocks and
@@ -509,7 +509,7 @@ the released version with its date.
   `auto` retrieval mode of `agents.rag_mode`: with it on, every turn searches
   the bases bound to the agent first and the reply carries a **Sources** block
   with each passage, its document, base, relevance and a preview.
-- **Agent memory**: the Paca MCP server's `memory_save`, `memory_list` and
+- **Agent memory**: the Interstorm PRO MCP server's `memory_save`, `memory_list` and
   `memory_delete` tools, a **Memory** tab per agent to read, add and forget
   facts, and recall of the few most relevant ones into each chat turn.
 - **Read-only data connectors** (`docs/architecture/data-connectors.md`):
@@ -717,7 +717,7 @@ the released version with its date.
   UI and attached; and a cron automation dispatching an agent whose
   conversation lands under **Runs**. The stack answers with `mock-llm`, serves
   the Git archive from `mock-git`, and runs the checkout's `apps/mcp` inside
-  agent-runner (`PACA_MCP_DEV_SOURCE_DIR`) instead of the npm package.
+  agent-runner (`INTERSTORM_MCP_DEV_SOURCE_DIR`) instead of the npm package.
   `docs/perf/chat-tab.md` records a single dialog and a 50 × 5 load run against
   the same stub.
 
@@ -734,7 +734,7 @@ the released version with its date.
   folded into the one card that is already there. The card collects an answer per
   question and sends them together: one **Send answers (N of M)** click, one
   message, one reply comment that @-mentions the agent (a mention is what wakes
-  it). Answers go as a `paca-ask-answer` block rather than translated prose — a
+  it). Answers go as a `interstorm-ask-answer` block rather than translated prose — a
   fenced JSON payload the web, the comment renderer and the agent all read, and
   nothing a localization can break; a question the person skipped comes back as
   `null` and is shown as *no answer* instead of quietly becoming one. A card is
@@ -806,8 +806,8 @@ the released version with its date.
   conversation first and `createDraft` refused without an agent
   (`aiChat.selectAgentFirst`) — so with JEV off and several agents in the project the
   tray was dead until someone noticed the picker. The picker now falls back the way a
-  person would: the agent last used in this project (`paca:chat:lastAgent:<projectId>`,
-  `paca:chat:lastAgent:global` outside a project) while it still exists, otherwise the
+  person would: the agent last used in this project (`interstorm:chat:lastAgent:<projectId>`,
+  `interstorm:chat:lastAgent:global` outside a project) while it still exists, otherwise the
   first in the list, and only while nobody has clicked. Because an agent is fixed for
   the life of a conversation, the tray says so under the file chips
   (`agents.thread.attach.defaultAgentNotice`) instead of letting an upload pick silently.

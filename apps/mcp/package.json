@@ -1,20 +1,20 @@
 {
-  "name": "@paca-ai/paca-mcp",
-  "version": "0.1.0",
-  "description": "Paca MCP server - Complete API access for AI-powered project management",
+  "name": "@interstormpro/interstorm-mcp",
+  "version": "1.0.0",
+  "description": "Interstorm PRO MCP server - Complete API access for AI-powered project management",
   "type": "module",
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
   },
   "bin": {
-    "paca": "./build/index.js"
+    "interstorm": "./build/index.js"
   },
   "files": [
     "build"
   ],
   "scripts": {
-    "build": "tsc && mkdir -p build/git && cp src/git/credential-helper.mjs build/git/credential-helper.mjs && mkdir -p build/office/fonts && cp src/office/fonts/DejaVuSans.ttf src/office/fonts/DejaVuSans-Bold.ttf src/office/fonts/LICENSE-DejaVu.txt build/office/fonts/ && node -e \"const fs=require('fs');fs.chmodSync('build/index.js','755');const p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.scripts;delete p.devDependencies;delete p.files;p.bin={paca:'./index.js'};fs.writeFileSync('build/package.json',JSON.stringify(p,null,2)+'\\n')\"",
+    "build": "tsc && mkdir -p build/git && cp src/git/credential-helper.mjs build/git/credential-helper.mjs && mkdir -p build/office/fonts && cp src/office/fonts/DejaVuSans.ttf src/office/fonts/DejaVuSans-Bold.ttf src/office/fonts/LICENSE-DejaVu.txt build/office/fonts/ && node -e \"const fs=require('fs');fs.chmodSync('build/index.js','755');const p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.scripts;delete p.devDependencies;delete p.files;p.bin={interstorm:'./index.js'};fs.writeFileSync('build/package.json',JSON.stringify(p,null,2)+'\\n')\"",
     "prepare": "npm run build",
     "watch": "tsc --watch",
     "inspector": "npx @modelcontextprotocol/inspector build/index.js",
@@ -50,17 +50,17 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Paca-AI/paca.git",
+    "url": "https://github.com/InterstormPRO/interstorm.git",
     "directory": "apps/mcp"
   },
   "bugs": {
-    "url": "https://github.com/Paca-AI/paca/issues"
+    "url": "https://github.com/InterstormPRO/interstorm/issues"
   },
   "license": "Apache-2.0",
   "keywords": [
     "mcp",
     "model-context-protocol",
-    "paca",
+    "interstorm",
     "project-management",
     "ai",
     "scrum",

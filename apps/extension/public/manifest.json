@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Paca",
+  "name": "Interstorm PRO",
   "version": "0.1.0",
-  "description": "Comment directly on elements of a Paca environment preview and turn comments into Paca tasks.",
+  "description": "Comment directly on elements of an Interstorm PRO environment preview and turn comments into Interstorm PRO tasks.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -11,7 +11,7 @@
   },
   "action": {
     "default_popup": "options/index.html",
-    "default_title": "Paca",
+    "default_title": "Interstorm PRO",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",

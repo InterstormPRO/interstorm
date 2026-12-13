@@ -8,12 +8,12 @@ import type { FailedRequest } from "./types";
 // other piece of extension logic — auth, reading/writing annotations,
 // detection — happens directly in the content script itself (see its own
 // doc comment for why: same-hostname same-site cookies mean it can call
-// the Paca API with no relay needed). Both content scripts are declared
+// the Interstorm PRO API with no relay needed). Both content scripts are declared
 // statically in manifest.json now, so there's no "which sites are
 // enabled" state to notify anyone about either.
 
 export interface CaptureScreenshotRequest {
-	type: "PACA_CAPTURE_SCREENSHOT";
+	type: "INTERSTORM_CAPTURE_SCREENSHOT";
 }
 
 export interface CaptureScreenshotResponse {
@@ -22,7 +22,7 @@ export interface CaptureScreenshotResponse {
 }
 
 export interface GetFailedRequestsRequest {
-	type: "PACA_GET_FAILED_REQUESTS";
+	type: "INTERSTORM_GET_FAILED_REQUESTS";
 }
 
 export interface GetFailedRequestsResponse {
@@ -30,18 +30,18 @@ export interface GetFailedRequestsResponse {
 }
 
 // Reported by the content script once it knows whether THIS page is an
-// actually-activated Paca preview (i.e. resolvePortForward found a match) —
-// not just whether the paca_port cookie is present, which is host-wide and
-// so also true on the Paca app's own tabs. The popup reads this back
+// actually-activated Interstorm PRO preview (i.e. resolvePortForward found a match) —
+// not just whether the interstorm_port cookie is present, which is host-wide and
+// so also true on the Interstorm PRO app's own tabs. The popup reads this back
 // instead of re-deriving (and getting wrong) the same answer from the
 // cookie itself.
 export interface SetActiveStateRequest {
-	type: "PACA_SET_ACTIVE_STATE";
+	type: "INTERSTORM_SET_ACTIVE_STATE";
 	active: boolean;
 }
 
 export interface GetActiveStateRequest {
-	type: "PACA_GET_ACTIVE_STATE";
+	type: "INTERSTORM_GET_ACTIVE_STATE";
 	tabId: number;
 }
 
@@ -57,14 +57,14 @@ export type ExtensionRequest =
 
 export async function captureScreenshot(): Promise<string | null> {
 	const resp = (await chrome.runtime.sendMessage({
-		type: "PACA_CAPTURE_SCREENSHOT",
+		type: "INTERSTORM_CAPTURE_SCREENSHOT",
 	} satisfies CaptureScreenshotRequest)) as CaptureScreenshotResponse;
 	return resp?.dataUrl ?? null;
 }
 
 export async function getFailedRequests(): Promise<FailedRequest[]> {
 	const resp = (await chrome.runtime.sendMessage({
-		type: "PACA_GET_FAILED_REQUESTS",
+		type: "INTERSTORM_GET_FAILED_REQUESTS",
 	} satisfies GetFailedRequestsRequest)) as GetFailedRequestsResponse;
 	return resp?.requests ?? [];
 }
@@ -74,7 +74,7 @@ export async function getFailedRequests(): Promise<FailedRequest[]> {
 export function setActiveState(active: boolean): void {
 	chrome.runtime
 		.sendMessage({
-			type: "PACA_SET_ACTIVE_STATE",
+			type: "INTERSTORM_SET_ACTIVE_STATE",
 			active,
 		} satisfies SetActiveStateRequest)
 		.catch(() => {});
@@ -82,7 +82,7 @@ export function setActiveState(active: boolean): void {
 
 export async function getActiveState(tabId: number): Promise<boolean> {
 	const resp = (await chrome.runtime.sendMessage({
-		type: "PACA_GET_ACTIVE_STATE",
+		type: "INTERSTORM_GET_ACTIVE_STATE",
 		tabId,
 	} satisfies GetActiveStateRequest)) as GetActiveStateResponse;
 	return resp?.active ?? false;

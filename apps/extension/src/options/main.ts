@@ -1,10 +1,10 @@
 // There's nothing left to configure here (see manifest.json — the content
-// script runs everywhere and gates itself on the paca_port cookie) — this
+// script runs everywhere and gates itself on the interstorm_port cookie) — this
 // popup only reports whether the content script actually activated on the
 // current tab. That comes from the background worker's per-tab state (see
 // shared/messages.ts's SetActiveStateRequest/GetActiveStateRequest), not
-// from checking the paca_port cookie directly here: that cookie is
-// host-wide, so it's also present on the Paca app's own tabs, which are
+// from checking the interstorm_port cookie directly here: that cookie is
+// host-wide, so it's also present on the Interstorm PRO app's own tabs, which are
 // never themselves an activated preview.
 
 import { getActiveState } from "../shared/messages";

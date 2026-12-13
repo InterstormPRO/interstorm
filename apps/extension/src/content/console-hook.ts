@@ -8,14 +8,14 @@
 // window.postMessage — relayed to the isolated content script (see
 // content/index.ts), which keeps its own rolling buffer.
 //
-// Gated on the same cheap, synchronous paca_port cookie check the isolated
+// Gated on the same cheap, synchronous interstorm_port cookie check the isolated
 // content script uses before doing anything (see content/index.ts) —
 // without this, every page on the entire internet would have its
 // console.error/console.warn silently overridden and its errors relayed
-// via postMessage, whether or not it's ever going to be a Paca preview.
-import { readPacaPort } from "../shared/paca-port";
+// via postMessage, whether or not it's ever going to be an Interstorm PRO preview.
+import { readInterstormPort } from "../shared/interstorm-port";
 
-if (readPacaPort() !== null) {
+if (readInterstormPort() !== null) {
 	installConsoleHook();
 }
 
@@ -39,7 +39,7 @@ function installConsoleHook(): void {
 			.slice(0, 2000);
 		window.postMessage(
 			{
-				source: "paca-console-hook",
+				source: "interstorm-console-hook",
 				level,
 				message,
 				timestamp: new Date().toISOString(),

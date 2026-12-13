@@ -14,7 +14,7 @@ export default defineConfig({
 		lib: {
 			entry: resolve(import.meta.dirname, "src/content/console-hook.ts"),
 			formats: ["iife"],
-			name: "PacaConsoleHook",
+			name: "InterstormConsoleHook",
 			fileName: () => "console-hook.js",
 		},
 	},

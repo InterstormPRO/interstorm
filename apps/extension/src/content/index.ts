@@ -1,9 +1,13 @@
 import {
+	PORT_COOKIE,
+	readInterstormPort,
+	readInterstormScheme,
+} from "../shared/interstorm-port";
+import {
 	captureScreenshot,
 	getFailedRequests,
 	setActiveState,
 } from "../shared/messages";
-import { PORT_COOKIE, readPacaPort, readPacaScheme } from "../shared/paca-port";
 import type { ConsoleEntry, PageAnnotation } from "../shared/types";
 import * as api from "./api";
 import { copyToClipboard } from "./clipboard";
@@ -13,12 +17,12 @@ import {
 	outerHtmlExcerpt,
 	roleOf,
 } from "./selector";
-import { PacaOverlay } from "./ui";
+import { InterstormOverlay } from "./ui";
 
 // Entry point for the isolated-world content script — declared statically
 // in manifest.json (matches: <all_urls>), so it runs on every http(s)
 // page. Stays completely dormant (no DOM changes, no network calls)
-// unless BOTH: (1) the paca_port cookie is present — cheap, synchronous,
+// unless BOTH: (1) the interstorm_port cookie is present — cheap, synchronous,
 // checked before anything else — and (2) the port-forward resolve call
 // below actually confirms this exact host:port is a real forwarded
 // environment port the current user can see. Both checks matter: (1)
@@ -29,13 +33,13 @@ const MAX_CONSOLE_ENTRIES = 20;
 const consoleBuffer: ConsoleEntry[] = [];
 
 // Every early-return below is otherwise silent by design (most pages this
-// content script loads on are NOT a Paca preview, so most of the time
+// content script loads on are NOT an Interstorm PRO preview, so most of the time
 // there's nothing worth saying) — but that same silence makes a genuine
 // misconfiguration indistinguishable from "not a preview" to anyone
 // debugging it. Logging each decision point at least gives DevTools'
 // console something to grep for.
 function log(...args: unknown[]): void {
-	console.log("[Paca]", ...args);
+	console.log("[Interstorm PRO]", ...args);
 }
 
 // Relayed from the MAIN-world console hook (see console-hook.ts) via
@@ -49,7 +53,7 @@ window.addEventListener("message", (event) => {
 		message?: string;
 		timestamp?: string;
 	};
-	if (data?.source !== "paca-console-hook") return;
+	if (data?.source !== "interstorm-console-hook") return;
 	if (consoleBuffer.length >= MAX_CONSOLE_ENTRIES) return;
 	consoleBuffer.push({
 		level: data.level ?? "error",
@@ -61,7 +65,7 @@ window.addEventListener("message", (event) => {
 // Every comment action below (submit/resolve/reopen/reply/create-task) was
 // previously fire-and-forget with no visible failure path -- a 403 (e.g. a
 // Viewer with only annotations.read) or an expired session did nothing the
-// user could see, only a `[Paca]` log entry in DevTools. Surfaced via
+// user could see, only a `[Interstorm PRO]` log entry in DevTools. Surfaced via
 // overlay.showToast instead so a real failure isn't silently swallowed.
 function describeActionError(err: unknown): string {
 	if (err instanceof api.ApiError) {
@@ -135,27 +139,28 @@ function approxRectFromBoundingBox(annotation: PageAnnotation): DOMRect {
 async function main(): Promise<void> {
 	// Cleared up front, before either check below — the popup must never
 	// see a stale "active" left over from whatever page this tab was on
-	// before this navigation (e.g. leaving a forwarded preview for the Paca
+	// before this navigation (e.g. leaving a forwarded preview for the Interstorm PRO
 	// app's own tab, which has the same host-wide cookie but isn't one).
 	setActiveState(false);
 
-	const pacaPort = readPacaPort();
-	if (pacaPort === null) {
+	const interstormPort = readInterstormPort();
+	if (interstormPort === null) {
 		log(
-			`no ${PORT_COOKIE} cookie on this page — log into Paca at least once in this browser (it's set on every login/session refresh) so this preview page can find it.`,
+			`no ${PORT_COOKIE} cookie on this page — log into Interstorm PRO at least once in this browser (it's set on every login/session refresh) so this preview page can find it.`,
 		);
 		return;
 	}
-	// This page's own hostname is the Paca app's too — the whole design
-	// rests on a forwarded preview and the Paca app sharing a hostname,
-	// differing by port and possibly scheme (see paca-port.ts's own doc
+	// This page's own hostname is the Interstorm PRO app's too — the whole design
+	// rests on a forwarded preview and the Interstorm PRO app sharing a hostname,
+	// differing by port and possibly scheme (see interstorm-port.ts's own doc
 	// comments) — so no separately-configured instance URL is needed at
 	// all; both come fresh from cookies every time, never trusted from an
 	// earlier point in time or assumed to match this page's own
-	// location.protocol (a project's dev server and the Paca app can each
+	// location.protocol (a project's dev server and the Interstorm PRO app can each
 	// independently be HTTP or HTTPS — nothing ties the two together).
-	const pacaScheme = readPacaScheme() ?? location.protocol.replace(":", "");
-	const baseUrl = `${pacaScheme}://${location.hostname}:${pacaPort}`;
+	const interstormScheme =
+		readInterstormScheme() ?? location.protocol.replace(":", "");
+	const baseUrl = `${interstormScheme}://${location.hostname}:${interstormPort}`;
 
 	let match: Awaited<ReturnType<typeof api.resolvePortForward>>;
 	try {
@@ -181,7 +186,7 @@ async function main(): Promise<void> {
 		match.project_id,
 	);
 	setActiveState(true);
-	const overlay = new PacaOverlay();
+	const overlay = new InterstormOverlay();
 
 	async function refreshAnnotations(): Promise<void> {
 		try {
@@ -204,7 +209,7 @@ async function main(): Promise<void> {
 		rect: DOMRect,
 	): Promise<string | null> {
 		// chrome.tabs.captureVisibleTab shoots whatever is actually rendered
-		// in the tab, and Paca's own overlay (toolbar, pins, highlight) is
+		// in the tab, and Interstorm PRO's own overlay (toolbar, pins, highlight) is
 		// very much part of that -- hide it for the capture so the
 		// screenshot shows only the page being commented on, then restore it
 		// regardless of how the capture goes. The double rAF wait is needed

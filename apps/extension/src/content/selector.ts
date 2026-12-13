@@ -155,7 +155,7 @@ export function roleOf(el: Element): string {
 export function outerHtmlExcerpt(el: Element, maxLength = 500): string {
 	const clone = el.cloneNode(true) as Element;
 	// Strip inline event handlers and any nested <script> before this is
-	// ever stored/displayed — it's arbitrary page HTML, not markup Paca
+	// ever stored/displayed — it's arbitrary page HTML, not markup Interstorm PRO
 	// should treat as safe to execute.
 	for (const s of Array.from(clone.querySelectorAll("script"))) s.remove();
 	for (const el2 of [clone, ...Array.from(clone.querySelectorAll("*"))]) {

@@ -7,7 +7,7 @@ import type { FailedRequest } from "../shared/types";
 // scripts are declared statically in manifest.json (matches: <all_urls>),
 // so unlike an earlier version of this file there's no per-host
 // registration to manage here: every page gets the script, and the
-// paca_port cookie check inside it (see content/index.ts) is what decides
+// interstorm_port cookie check inside it (see content/index.ts) is what decides
 // whether it actually does anything on a given page.
 
 // --- Failed-request capture (chrome.webRequest is background-only) -------
@@ -61,11 +61,11 @@ chrome.webRequest.onErrorOccurred.addListener(
 	{ urls: ["<all_urls>"] },
 );
 
-// --- Per-tab "is this an activated Paca preview" state --------------------
+// --- Per-tab "is this an activated Interstorm PRO preview" state --------------------
 // Reported by the content script itself (see content/index.ts and
 // shared/messages.ts's SetActiveStateRequest) rather than derived here from
-// the paca_port cookie, since that cookie is host-wide and so also present
-// on the Paca app's own tabs — only the content script knows whether
+// the interstorm_port cookie, since that cookie is host-wide and so also present
+// on the Interstorm PRO app's own tabs — only the content script knows whether
 // resolvePortForward actually found a match on this exact page.
 const activeByTab = new Map<number, boolean>();
 
@@ -80,7 +80,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 	if (!message || typeof message !== "object") return undefined;
 
 	switch (message.type) {
-		case "PACA_CAPTURE_SCREENSHOT": {
+		case "INTERSTORM_CAPTURE_SCREENSHOT": {
 			const windowId = sender.tab?.windowId;
 			if (windowId === undefined) {
 				sendResponse({ dataUrl: null, error: "no window for sender tab" });
@@ -98,7 +98,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			});
 			return true; // async response
 		}
-		case "PACA_GET_FAILED_REQUESTS": {
+		case "INTERSTORM_GET_FAILED_REQUESTS": {
 			const tabId = sender.tab?.id;
 			sendResponse({
 				requests:
@@ -106,14 +106,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			});
 			return undefined;
 		}
-		case "PACA_SET_ACTIVE_STATE": {
+		case "INTERSTORM_SET_ACTIVE_STATE": {
 			const tabId = sender.tab?.id;
 			if (tabId !== undefined) {
 				const active = message.active === true;
 				activeByTab.set(tabId, active);
 				// The content script calls this with false almost immediately on
-				// every non-Paca page (see content/index.ts's main()), right after
-				// the cheap synchronous paca_port cookie check fails — as soon as
+				// every non-Interstorm PRO page (see content/index.ts's main()), right after
+				// the cheap synchronous interstorm_port cookie check fails — as soon as
 				// we know that, there's no reason to go on holding this tab's
 				// buffered request URLs/statuses (onBeforeRequest/onCompleted/
 				// onErrorOccurred below have to listen on <all_urls> to have any
@@ -124,7 +124,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 			}
 			return undefined;
 		}
-		case "PACA_GET_ACTIVE_STATE": {
+		case "INTERSTORM_GET_ACTIVE_STATE": {
 			const tabId = message.tabId;
 			sendResponse({
 				active:

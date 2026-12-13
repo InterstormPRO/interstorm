@@ -5,12 +5,12 @@ import type {
 } from "../shared/types";
 
 // Every call here runs from the content script itself, directly against
-// the Paca API — credentials: "include" works because this content script
-// only ever runs on the same hostname the Paca app itself is served from
+// the Interstorm PRO API — credentials: "include" works because this content script
+// only ever runs on the same hostname the Interstorm PRO app itself is served from
 // (different port, possibly different scheme too — see services/api's
 // corsMiddleware and the extension's README), so the browser attaches
 // whichever of the two token pairs actually applies: access_token/
-// refresh_token when the forwarded preview happens to share the Paca app's
+// refresh_token when the forwarded preview happens to share the Interstorm PRO app's
 // scheme (SameSite=Lax/Strict — a "same-site" request under modern
 // browsers' Schemeful Same-Site rules only when the schemes match), or the
 // ScopeAnnotation pair (SameSite=None, see auth_handler.go's

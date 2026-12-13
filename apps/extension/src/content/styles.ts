@@ -9,7 +9,7 @@
 // switch by prefers-color-scheme — a shadow root doesn't block that media
 // feature, it's a browser/OS-level signal — matching the extension's
 // options page. This can't follow a signed-in user's explicit in-app
-// theme override (that preference lives in the Paca app's own
+// theme override (that preference lives in the Interstorm PRO app's own
 // localStorage, on a different origin the preview page has no access
 // to); prefers-color-scheme is the closest available signal.
 export const STYLES = /* css */ `
@@ -155,7 +155,7 @@ export const STYLES = /* css */ `
    the commenter's avatar, tinted with a color derived from their identity
    rather than one flat brand color, exactly like Figma tints each
    collaborator's cursor/pin/avatar ring by their assigned color. A small
-   count badge in the corner is a Paca addition (Figma's own pins carry no
+   count badge in the corner is an Interstorm PRO addition (Figma's own pins carry no
    count) for threads with more than one message. --- */
 .pins-layer { position: absolute; inset: 0; pointer-events: none; }
 
@@ -194,7 +194,7 @@ export const STYLES = /* css */ `
    filled with the commenter's avatar, tinted with a color derived from
    their identity rather than one flat brand color, exactly like Figma
    tints each collaborator's cursor/pin/avatar ring by their assigned
-   color. A small count badge in the corner is a Paca addition (Figma's
+   color. A small count badge in the corner is an Interstorm PRO addition (Figma's
    own pins carry no count) for threads with more than one message. --- */
 .pin {
 	width: 28px; height: 28px;

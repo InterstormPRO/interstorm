@@ -54,7 +54,7 @@ export function changeLogKeys(projectId: string): {
 	meta: string;
 	stream: string;
 } {
-	const base = `paca:changes:{${projectId}}`;
+	const base = `interstorm:changes:{${projectId}}`;
 	return { meta: `${base}:meta`, stream: `${base}:stream` };
 }
 

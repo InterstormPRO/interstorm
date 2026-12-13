@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "paca-realtime",
+      "name": "interstorm-realtime",
       "dependencies": {
         "@blocknote/core": "0.48.1",
         "ioredis": "^5.4.2",

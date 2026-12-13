@@ -28,7 +28,7 @@ const logger = pino({
 	}),
 });
 
-logger.info("starting paca realtime service");
+logger.info("starting interstorm realtime service");
 
 const decider = new AccessDecider(config.apiUrl, {
 	ttlMs: config.accessCacheTtlMs,
@@ -76,7 +76,7 @@ function onIamChanged(): void {
 // A missed iam.changed announcement is noticed through the API's counter.
 const iamEpoch = new IamEpochWatcher({
 	read: async () => {
-		const v = await commands.get("paca:iam:epoch"); // events.IAMEpochKey
+		const v = await commands.get("interstorm:iam:epoch"); // events.IAMEpochKey
 		return v === null ? null : Number(v);
 	},
 	onChange: () => {

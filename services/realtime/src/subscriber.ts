@@ -1,6 +1,6 @@
 // Valkey Pub/Sub subscriber.
 //
-// The API publishes every real-time event to the "paca.events" channel as
+// The API publishes every real-time event to the "interstorm.events" channel as
 // JSON-serialised messages with the shape:
 //
 //   { "type": "<event-type>", "payload": { ...event-specific fields... },
@@ -49,7 +49,7 @@ import {
 
 // CHANNEL is the Valkey Pub/Sub channel the API publishes to.
 // Must stay in sync with events.ChannelRealtime in services/api.
-const CHANNEL = "paca.events";
+const CHANNEL = "interstorm.events";
 
 // TOPIC_IAM_CHANGED must stay in sync with events.TopicIAMChanged.
 const TOPIC_IAM_CHANGED = "iam.changed";

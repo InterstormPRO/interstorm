@@ -65,8 +65,8 @@ describe("parseEntry", () => {
 describe("changeLogKeys", () => {
 	it("matches the API's keys, hash tag included", () => {
 		expect(changeLogKeys("p")).toEqual({
-			meta: "paca:changes:{p}:meta",
-			stream: "paca:changes:{p}:stream",
+			meta: "interstorm:changes:{p}:meta",
+			stream: "interstorm:changes:{p}:stream",
 		});
 	});
 });

@@ -1,6 +1,6 @@
 // Backstop for a missed "iam.changed" announcement.
 //
-// The API bumps a counter (paca:iam:epoch) before it announces an IAM change on
+// The API bumps a counter (interstorm:iam:epoch) before it announces an IAM change on
 // Pub/Sub. Pub/Sub keeps nothing, so a replica that was reconnecting when the
 // announcement went out would keep deciding on stale rooms and cached answers
 // until its next periodic pass. Each replica polls the counter instead: a value

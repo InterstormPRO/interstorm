@@ -1,7 +1,7 @@
 # Realtime Service
 
 Socket.IO server that delivers live updates to web clients. `services/api`
-publishes every change on the `paca.events` Valkey Pub/Sub channel and appends
+publishes every change on the `interstorm.events` Valkey Pub/Sub channel and appends
 it to a per-project change log (a capped Valkey Stream); this service pushes
 changes to the sockets whose account may read them, and lets a client resume
 from the last change it applied (see [Sync protocol](#sync-protocol-resumable-change-feed)).
@@ -10,7 +10,7 @@ from the last change it applied (see [Sync protocol](#sync-protocol-resumable-ch
 
 - Accept authenticated Socket.IO client connections (JWT via cookie or handshake auth).
 - Delegate access-token verification to `services/api` (`GET /api/v1/users/me/global-permissions`) — no local JWT validation.
-- Subscribe to the `paca.events` Valkey Pub/Sub channel and read the API's per-project change log, so a client can resume after any absence.
+- Subscribe to the `interstorm.events` Valkey Pub/Sub channel and read the API's per-project change log, so a client can resume after any absence.
 - Place each socket in the namespace-scoped rooms of a project (`project:<projectId>:tasks`, `…:docs`, `…:conversations`, `…:views`, `…:project`, `…:members`, `…:agents`, …) whose `<domain>:read` action the API lists among the account's effective actions. A room only says an account may *possibly* see that kind of event.
 - Deliver every event only to the sockets whose account the API confirms holds the event's action on the event's resource (see [Authorization](#authorization)).
 - Re-check on change: drop cached decisions and re-sync rooms when the API announces an IAM change, and end a socket when its access token expires.
@@ -141,12 +141,12 @@ This service holds no policy. Every decision is the API's IAM engine answering "
 1. **What an event needs.** The API puts an `authz` descriptor in each message (`events.AuthzFor` in `services/api`): `{"action": "tasks:read", "resource": "project/<p>/task/<t>"}`. The project comes from the resource, the room from the action (`NAMESPACE_PERMISSIONS`). `services/agent-runner` attaches `conversations:read` on the conversation to the events of a project-shared conversation, and the API does the same for `agent.session.started`. An owner-private or global conversation is routed to its owner's room and carries none. A project event with no descriptor (a publisher that predates it) is checked as `conversations:read` on the conversation if it is an `agent.*` conversation event, and otherwise falls back to prefix routing and whole-room delivery, logged once per type.
 2. **Rooms prefilter.** On `join` the socket's effective project actions (`GET /projects/:id/members/me/permissions`, which includes an action allowed on only some resource, such as one sprint's tasks) decide which namespace rooms it joins. The optional ack receives `{projectId, namespaces}`.
 3. **Each event is checked.** For every event the sockets of the room are checked on the descriptor (`POST /projects/:id/members/me/permissions/check`, as that socket's own account) and only allowed ones get it. Questions asked in the same turn of the event loop share one request per account and project; answers are cached 30 seconds per account, action and resource; failures are not cached and deliver nothing (fail closed); a 401 disconnects the socket so it reconnects with a fresh token. Events of one resource are delivered in order.
-4. **Changes take effect.** When a role or an attachment changes the API bumps the `paca:iam:epoch` counter and publishes `iam.changed` carrying the new value; this service drops every cached decision, re-syncs the rooms of all open sockets (one request per account and project) and emits `permissions:changed` `{projectId, namespaces}` so the client refetches its permissions. Pub/Sub keeps nothing, so every replica also polls the counter every 5 seconds (`src/iam-epoch.ts`): a value above the last one seen means an announcement went by unseen, and it reacts as it would to the announcement (an announcement that did arrive is recorded, so the poll does not react twice). The same re-sync also runs every 60 seconds as a last backstop.
+4. **Changes take effect.** When a role or an attachment changes the API bumps the `interstorm:iam:epoch` counter and publishes `iam.changed` carrying the new value; this service drops every cached decision, re-syncs the rooms of all open sockets (one request per account and project) and emits `permissions:changed` `{projectId, namespaces}` so the client refetches its permissions. Pub/Sub keeps nothing, so every replica also polls the counter every 5 seconds (`src/iam-epoch.ts`): a value above the last one seen means an announcement went by unseen, and it reacts as it would to the announcement (an announcement that did arrive is recorded, so the poll does not react twice). The same re-sync also runs every 60 seconds as a last backstop.
 5. **A socket ends with its token.** About a minute before the access token's `exp` the server emits `reauth` (refresh the session, then reconnect so the handshake carries the new cookie); at `exp` it disconnects, and the client reconnects on a server-initiated disconnect. One shared scan every 5 seconds handles all sockets, not a timer per socket.
 
 Exceptions: a payload-free `agent.session.started` (`project_id`, `conversation_id` only) also goes to the tasks room so task boards refresh, and `agent.acp_bridge.status` (no conversation content) goes to the tasks room. Owner-private agent events and notifications are routed to the owner's / recipient's own room.
 
-Nothing is persisted: sessions live in memory for the life of the socket. Valkey is used to subscribe to `paca.events` and, for the sync protocol below, to read the API's per-project change log.
+Nothing is persisted: sessions live in memory for the life of the socket. Valkey is used to subscribe to `interstorm.events` and, for the sync protocol below, to read the API's per-project change log.
 
 ## Sync protocol (resumable change feed)
 
@@ -160,7 +160,7 @@ collaborative editing already follows (a delta, resume by state vector, an
 explicit lifecycle), applied to entity data, which needs ordered deltas rather
 than a CRDT.
 
-It is off in the web app unless `localStorage["paca.realtime.sync"] = "1"` (or
+It is off in the web app unless `localStorage["interstorm.realtime.sync"] = "1"` (or
 `VITE_REALTIME_SYNC=true`; `E2E_SYNC=1` turns it on for
 `apps/e2e/tests/realtime/live-updates-ui.spec.ts`), and off on the server with
 `SYNC_ENABLED=false`. A client falls back to `join` when the server refuses.
@@ -174,8 +174,8 @@ hash tag (one cluster slot):
 
 | Key | Content |
 |---|---|
-| `paca:changes:{<project>}:meta` | hash `seq` (last allocated) and `epoch` (ms when the counter was created). Never expires. |
-| `paca:changes:{<project>}:stream` | the entries, id `<seq>-0`, capped at about 10 000 and expiring after 7 days without a write |
+| `interstorm:changes:{<project>}:meta` | hash `seq` (last allocated) and `epoch` (ms when the counter was created). Never expires. |
+| `interstorm:changes:{<project>}:stream` | the entries, id `<seq>-0`, capped at about 10 000 and expiring after 7 days without a write |
 
 One Lua script allocates the `seq` and appends the entry, so stream order is
 exactly `seq` order even with concurrent writers, and there is never a hole. A
@@ -233,7 +233,7 @@ epoch, or ahead of the log is answered with `reset`.
 
 ### Guarantees added on top of the feed
 
-- **Transactional outbox.** Triggers on `tasks` and `sprints` write a row to `change_outbox` in the same transaction as the change, and the API's change reconciler (`internal/worker/change_reconciler.go`) announces what the normal path did not. After the commit the service announces the change itself and the reconciler finds nothing to do; if the process dies in between (or the Valkey write fails), the reconciler announces it a few seconds later. It compares each row's `version` with the version last logged for the entity (`paca:changes:{<project>}:last`, a hash `entity id -> "<ms>:<version>"`), so a second change made right after an announced one is not hidden by the first. Rows are claimed with `FOR UPDATE SKIP LOCKED`, so several API replicas share the work, and a delete is announced as a delete. Rows older than the change log's retention (7 days) are pruned unhandled, so a long Valkey outage cannot grow the table without bound; the reconciler logs a warning when it drops any.
+- **Transactional outbox.** Triggers on `tasks` and `sprints` write a row to `change_outbox` in the same transaction as the change, and the API's change reconciler (`internal/worker/change_reconciler.go`) announces what the normal path did not. After the commit the service announces the change itself and the reconciler finds nothing to do; if the process dies in between (or the Valkey write fails), the reconciler announces it a few seconds later. It compares each row's `version` with the version last logged for the entity (`interstorm:changes:{<project>}:last`, a hash `entity id -> "<ms>:<version>"`), so a second change made right after an announced one is not hidden by the first. Rows are claimed with `FOR UPDATE SKIP LOCKED`, so several API replicas share the work, and a delete is announced as a delete. Rows older than the change log's retention (7 days) are pruned unhandled, so a long Valkey outage cannot grow the table without bound; the reconciler logs a warning when it drops any.
 - **Row versions and `If-Match`.** `tasks` and `sprints` carry a `version` (a `BEFORE UPDATE` trigger adds one on every write; it is in the REST body, the change's snapshot and the realtime payload). `PATCH` on a task or a sprint accepts `If-Match: "<version>"` and answers `412` (`VERSION_CONFLICT`) when the row has moved on, so a save cannot silently overwrite an agent's write. Without the header, behaviour is unchanged. Docs have no version column yet.
 - **Self-echo suppression.** The web client stamps every mutation with `X-Client-Op-Id`; the API copies it into the change (`client_op_id`) and the change reaches every socket with it. The client that sent it already applied its own response and skips the echo (`client-ops.ts`, `cache-patch.ts`); everyone else applies it. A snapshot older than what the cache holds (by `version`) is also dropped.
 - **No window before the first join.** Responses under `/projects/{id}` carry `X-Change-Seq` and `X-Change-Epoch`, the log head read *before* the handler ran (so the data in the body is at least that new). The web client remembers the head of the first response per project (`change-heads.ts`) and seeds its cursor from it, so a change made between that first read and the acknowledged join is replayed instead of missed.
@@ -254,11 +254,11 @@ epoch, or ahead of the log is answered with `reset`.
 
 Every replica reads the same Valkey and holds only its own sockets:
 
-- **Events and the sync protocol.** Each replica subscribes to `paca.events` and reads the change log from each of its own sockets' cursors; replicas never talk to each other for this.
-- **Authorization and IAM changes.** Decisions come from the API; every replica gets `iam.changed` and also polls the `paca:iam:epoch` counter every 5 s, so an announcement a replica missed is noticed in seconds, not at the next 60 s pass.
+- **Events and the sync protocol.** Each replica subscribes to `interstorm.events` and reads the change log from each of its own sockets' cursors; replicas never talk to each other for this.
+- **Authorization and IAM changes.** Decisions come from the API; every replica gets `iam.changed` and also polls the `interstorm:iam:epoch` counter every 5 s, so an announcement a replica missed is noticed in seconds, not at the next 60 s pass.
 - **Collaborative editing.** A room's `Y.Doc` still lives in one process, which keeps seeding and the merge of agent writes as they are, but editors of one document may now be on different replicas (`src/collab-cluster.ts`):
-  - A room has an **owner**: the replica holding its lease (`paca:collab:owner:<room>`, `SET NX` with a 20 s TTL the owner renews every 5 s). The first replica to see a join takes it; a join on another replica makes that socket a *remote member*, whose join, updates, awareness and leave are forwarded to the owner over a per-replica channel (`paca:collab:in:<replica>`), and what the hub sends it goes back the same way. The owner's hub treats it like any member, so access checks, seeding, rate limits and external-write merges are unchanged.
-  - Replicas heartbeat (`paca:collab:replica:<id>`, every 3 s, 10 s TTL). An owner drops the members of a replica that stopped; a member whose room lost its owner is told `collab:error unavailable`, so its client re-joins, finds or takes the lease and re-syncs from the state it holds. Content only the dead owner held is lost, as after a restart of a single replica; clients keep their copy and re-send it.
+  - A room has an **owner**: the replica holding its lease (`interstorm:collab:owner:<room>`, `SET NX` with a 20 s TTL the owner renews every 5 s). The first replica to see a join takes it; a join on another replica makes that socket a *remote member*, whose join, updates, awareness and leave are forwarded to the owner over a per-replica channel (`interstorm:collab:in:<replica>`), and what the hub sends it goes back the same way. The owner's hub treats it like any member, so access checks, seeding, rate limits and external-write merges are unchanged.
+  - Replicas heartbeat (`interstorm:collab:replica:<id>`, every 3 s, 10 s TTL). An owner drops the members of a replica that stopped; a member whose room lost its owner is told `collab:error unavailable`, so its client re-joins, finds or takes the lease and re-syncs from the state it holds. Content only the dead owner held is lost, as after a restart of a single replica; clients keep their copy and re-send it.
   - If Valkey cannot be reached a replica acts as owner of what it is asked about (the old single-process behaviour); `COLLAB_CLUSTER=false` forces it. Give each running replica a distinct `REPLICA_ID` (the default is the hostname plus a random suffix, right for Kubernetes pods).
 
 What still needs care:

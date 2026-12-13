@@ -7,9 +7,9 @@ import type {
 	LeaseStore,
 } from "./collab-cluster.ts";
 
-const OWNER = (room: string) => `paca:collab:owner:${room}`;
-const REPLICA = (id: string) => `paca:collab:replica:${id}`;
-const CHANNEL = (id: string) => `paca:collab:in:${id}`;
+const OWNER = (room: string) => `interstorm:collab:owner:${room}`;
+const REPLICA = (id: string) => `interstorm:collab:replica:${id}`;
+const CHANNEL = (id: string) => `interstorm:collab:in:${id}`;
 
 const CLAIM = `
 local ok = redis.call('SET', KEYS[1], ARGV[1], 'NX', 'PX', ARGV[2])

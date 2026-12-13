@@ -1,6 +1,6 @@
 # AI Agent Feature — Overview
 
-Paca AI Agents are first-class project members, triggered by task assignment, comment @mentions, or direct chat. Agents participate in the project exactly like human members — they appear in member lists, can be assigned tasks, and exchange messages in comments and chats. Depending on `agent_type`, an agent's conversations either run in an isolated Docker container managed by Paca (`llm`, powered by [Goose](https://github.com/block/goose) over [ACP](https://agentclientprotocol.com/)) or on a coding CLI the user runs locally themselves (`acp`) — see [Execution Models](#execution-models).
+Interstorm PRO AI Agents are first-class project members, triggered by task assignment, comment @mentions, or direct chat. Agents participate in the project exactly like human members — they appear in member lists, can be assigned tasks, and exchange messages in comments and chats. Depending on `agent_type`, an agent's conversations either run in an isolated Docker container managed by Interstorm PRO (`llm`, powered by [Goose](https://github.com/block/goose) over [ACP](https://agentclientprotocol.com/)) or on a coding CLI the user runs locally themselves (`acp`) — see [Execution Models](#execution-models).
 
 ## Table of Contents
 
@@ -45,7 +45,7 @@ Paca AI Agents are first-class project members, triggered by task assignment, co
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │  services/api  (Go + Gin)                                                   │
 │  • Agent CRUD (domain: agent)                                               │
-│  • Publishing agent-trigger events → Valkey Stream "paca:agent:triggers"   │
+│  • Publishing agent-trigger events → Valkey Stream "interstorm:agent:triggers"   │
 │  • REST endpoints for conversation history & control                        │
 │  • Writing conversation summaries / replies back to tasks/comments          │
 └──────────┬───────────────────────────────┬──────────────────────────────────┘
@@ -53,10 +53,10 @@ Paca AI Agents are first-class project members, triggered by task assignment, co
            ▼                                ▼
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │  services/agent-runner  (Go)                                                │
-│  • Stream consumer: reads "paca:agent:triggers"                             │
+│  • Stream consumer: reads "interstorm:agent:triggers"                             │
 │  • Spawns one Goose sandbox container per conversation                      │
 │  • Drives the conversation over ACP (initialize / session/new / prompt)     │
-│  • Publishes conversation events → Valkey Stream "paca:agent:events"        │
+│  • Publishes conversation events → Valkey Stream "interstorm:agent:events"        │
 │  • Pause/resume/stop/heartbeat via control messages, not REST endpoints     │
 └──────────────────────────────────────────────────────────────────────────────┘
                   │
@@ -67,7 +67,7 @@ Paca AI Agents are first-class project members, triggered by task assignment, co
 │  • One container per active conversation                                    │
 │  • Completely isolated from other containers                                │
 │  • Repository cloning happens inside the container, via the agent's own     │
-│    Paca MCP tool calls — not pre-cloned by agent-runner                     │
+│    Interstorm PRO MCP tool calls — not pre-cloned by agent-runner                     │
 │  • Destroyed when conversation finishes / is stopped                        │
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
@@ -79,7 +79,7 @@ Paca AI Agents are first-class project members, triggered by task assignment, co
 | `services/api` | Owns agent configuration, triggers agent invocations, stores conversation summaries and replies, exposes control APIs. |
 | `services/agent-runner` | Executes `llm`-type agent conversations via Goose/ACP, manages Docker container lifecycle, streams events back; brokers `acp`-type dispatch to `apps/acp-bridge`. See [agent-runner-service.md](agent-runner-service.md). |
 | `services/realtime` | Delivers real-time conversation events to the web client via Socket.IO (same existing Valkey→Socket.IO fan-out). |
-| Docker host | Provides container isolation. Agent containers cannot reach other Paca service containers on the internal network by default. |
+| Docker host | Provides container isolation. Agent containers cannot reach other Interstorm PRO service containers on the internal network by default. |
 
 ---
 
@@ -89,13 +89,13 @@ Every agent has an `agent_type` of `llm` (default) or `acp`, fixed at creation. 
 
 | | `llm` | `acp` |
 |---|---|---|
-| Runs in | A Paca-managed Docker container (the architecture diagram above) | A coding CLI running as a real local process on the user's own machine |
-| LLM credential | `llm_api_key`, stored encrypted, managed by Paca | The user's own local CLI auth (e.g. `claude setup-token`, `OPENAI_API_KEY`) — Paca never sees, stores, or requests this |
-| MCP servers / skills / env vars | Configured on the agent in Paca, injected into the container at conversation start | Entirely the user's own local CLI configuration — Paca injects nothing |
+| Runs in | An Interstorm-managed Docker container (the architecture diagram above) | A coding CLI running as a real local process on the user's own machine |
+| LLM credential | `llm_api_key`, stored encrypted, managed by Interstorm PRO | The user's own local CLI auth (e.g. `claude setup-token`, `OPENAI_API_KEY`) — Interstorm PRO never sees, stores, or requests this |
+| MCP servers / skills / env vars | Configured on the agent in Interstorm PRO, injected into the container at conversation start | Entirely the user's own local CLI configuration — Interstorm PRO injects nothing |
 | Git / VCS access | Short-lived scoped token from a repository plugin (see [Repository Access & PR Creation](#repository-access--pr-creation)) | Whatever `git`/`gh` credentials are already configured on the user's machine |
-| Connection to Paca | N/A — the container is spawned and controlled by `services/agent-runner` directly | An authenticated WebSocket from the [`paca-acp-bridge`](../../apps/acp-bridge/README.md) daemon to `services/agent-runner`, using a per-agent bridge token generated in the Agents UI (`POST .../agents/:agentId/acp-bridge-token`) |
+| Connection to Interstorm PRO | N/A — the container is spawned and controlled by `services/agent-runner` directly | An authenticated WebSocket from the [`interstorm-acp-bridge`](../../apps/acp-bridge/README.md) daemon to `services/agent-runner`, using a per-agent bridge token generated in the Agents UI (`POST .../agents/:agentId/acp-bridge-token`) |
 
-`acp` exists for users who already have a coding CLI configured the way they want (auth, MCP servers, skills, git access) and would rather point Paca at that setup than duplicate it in a sandboxed container. See [api-design.md](api-design.md) for the full field-level split between the two types, and the bridge's own README for its local setup and auth model.
+`acp` exists for users who already have a coding CLI configured the way they want (auth, MCP servers, skills, git access) and would rather point Interstorm PRO at that setup than duplicate it in a sandboxed container. See [api-design.md](api-design.md) for the full field-level split between the two types, and the bridge's own README for its local setup and auth model.
 
 ---
 
@@ -173,14 +173,14 @@ Spawn a Goose sandbox container (services/agent-server/Dockerfile)
         ▼
 ACP handshake: initialize, then session/new with:
   - Working directory
-  - MCP servers from agent config, plus the built-in Paca MCP server last
+  - MCP servers from agent config, plus the built-in Interstorm PRO MCP server last
   - Conversation ID stored in DB
         │
         ▼
 session/prompt with the turn's message:
   - System prompt + skills + trigger/project context + user message (cold start)
   - Just the new message (resumed chat turn — see Pause/Resume below)
-  - Every session/update notification → publish to Valkey "paca:agent:events"
+  - Every session/update notification → publish to Valkey "interstorm:agent:events"
         │
         ├─── "pause" control message → turn interrupted, sandbox kept alive
         ├─── "heartbeat" control message → paused sandbox's idle deadline extended
@@ -193,7 +193,7 @@ Turn finishes (Goose reports a stop reason)
 Persist summary + outputs
   - Post reply comment / chat message via API
   - Repository access and PR creation happen inside the container itself, via
-    the agent's own Paca MCP tool calls — not orchestrated by agent-runner
+    the agent's own Interstorm PRO MCP tool calls — not orchestrated by agent-runner
         │
         ▼
 Container destroyed (non-chat, or chat conversation fully stopped),
@@ -206,9 +206,9 @@ Note there is no `resume` control message the way `services/ai-agent` had one �
 
 ## Repository Access & PR Creation
 
-This describes the `llm` execution path. `acp` agents don't use Paca's Git credentials for their local `git` — they use whatever `git`/`gh` credentials are already configured on the user's own machine, exactly as if the user were driving the CLI themselves; see the [Execution Models](#execution-models) table.
+This describes the `llm` execution path. `acp` agents don't use Interstorm PRO's Git credentials for their local `git` — they use whatever `git`/`gh` credentials are already configured on the user's own machine, exactly as if the user were driving the CLI themselves; see the [Execution Models](#execution-models) table.
 
-Agents read and write code without ever seeing VCS credentials. `agent-runner` never clones for them: the agent calls the Git tools of the built-in Paca MCP server (`apps/mcp`) inside its sandbox, and those tools go through `services/api`, which resolves the repository's Git provider plugin.
+Agents read and write code without ever seeing VCS credentials. `agent-runner` never clones for them: the agent calls the Git tools of the built-in Interstorm PRO MCP server (`apps/mcp`) inside its sandbox, and those tools go through `services/api`, which resolves the repository's Git provider plugin.
 
 - **Reading and working:** `workspace_inspect` and `workspace_prepare` decide whether the repository is already in the working folder and fetch, check out and fast-forward the branch needed; `git_commit` and `git_push` publish work to a branch. Git itself authenticates through a credential helper that asks core for a short-lived, repository-scoped credential for that one command, so remotes never contain a token.
 - **Pull requests and review:** `change_request_open`, `review_submit`, `comment_post`, `checks_get_logs` and the other `change_request_*` / `review_*` tools are neutral across platforms; the provider plugin turns them into the platform's API calls.
@@ -240,7 +240,7 @@ Each template also carries a set of trigger keywords (e.g. `developer` triggers 
 
 ## Customization
 
-`llm` agents expose the customization axes below; none of them apply to `acp` agents, since the system prompt, git committer identity, MCP servers, and skills for `acp` all live in the user's own local CLI config rather than Paca (see [Execution Models](#execution-models)):
+`llm` agents expose the customization axes below; none of them apply to `acp` agents, since the system prompt, git committer identity, MCP servers, and skills for `acp` all live in the user's own local CLI config rather than Interstorm PRO (see [Execution Models](#execution-models)):
 
 | Axis | Applies to | Description |
 |---|---|---|

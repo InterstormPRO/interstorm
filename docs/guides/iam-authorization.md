@@ -1,6 +1,6 @@
 # IAM authorization
 
-This is the one page to read to understand how Paca decides who may do what, from the concepts to the exact action and resource names. It links out to the deeper references:
+This is the one page to read to understand how Interstorm PRO decides who may do what, from the concepts to the exact action and resource names. It links out to the deeper references:
 
 - [Roles and policies](roles-and-policies.md): writing policies, the editors and worked examples.
 - [Authorization architecture](../architecture/authorization.md): how the API enforces it, and how to add a route safely.
@@ -44,7 +44,7 @@ Key rules:
 ### Platform-wide and project-scoped attachments
 
 - A **platform-wide** attachment (set in Administration on a user or a global agent) applies everywhere the role's resources reach.
-- A **project-scoped** attachment (set on a project's Team page for a member or project agent) applies **only inside that project**. Paca intersects every statement's resources with `project/<that project>`, so a role written on `project/*` or on another project never reaches beyond the project it is attached in.
+- A **project-scoped** attachment (set on a project's Team page for a member or project agent) applies **only inside that project**. Interstorm PRO intersects every statement's resources with `project/<that project>`, so a role written on `project/*` or on another project never reaches beyond the project it is attached in.
 - `project_members` rows record membership (assignees, chat sessions) but carry no permissions. A member with no attached role sees nothing in the project.
 
 ## How a request is decided
@@ -223,7 +223,7 @@ A project's Roles page lists the project's own roles plus the workspace roles al
 
 ## Built-in roles
 
-Paca ships these roles. Startup creates any that is missing and **never overwrites** an existing role's policy or description, so your edits survive restarts and upgrades. Built-in roles are **editable** by anyone allowed to write roles but **cannot be deleted** (`409 ROLE_IS_SYSTEM`).
+Interstorm PRO ships these roles. Startup creates any that is missing and **never overwrites** an existing role's policy or description, so your edits survive restarts and upgrades. Built-in roles are **editable** by anyone allowed to write roles but **cannot be deleted** (`409 ROLE_IS_SYSTEM`).
 
 | Role | Kind | Policy |
 |---|---|---|

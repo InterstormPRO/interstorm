@@ -1,6 +1,6 @@
 # Knowledge Base (kb-db)
 
-Paca stores retrieval-augmented-generation (RAG) data — knowledge bases, their
+Interstorm PRO stores retrieval-augmented-generation (RAG) data — knowledge bases, their
 documents, chunks and chunk embeddings — in a **separate PostgreSQL instance**
 with the `pgvector` extension. This document describes that database, the roles
 that guard it, the ingestion pipeline that fills it, and how the API provisions
@@ -266,7 +266,7 @@ instance and the bundled container is skipped (`--scale kb=0`).
 instance); `upgrade.sh` backfills them on older installations and infers
 `--scale kb=0` from the DSNs.
 
-Helm (`deploy/helm/paca`): the chart does not bundle a pgvector database.
+Helm (`deploy/helm/interstorm`): the chart does not bundle a pgvector database.
 `knowledgeBase.appDsn` / `knowledgeBase.readerDsn` enable RAG against an
 external instance provisioned with the same roles and extensions.
 
@@ -274,13 +274,13 @@ external instance provisioned with the same roles and extensions.
 
 `internal/platform/kbdb/kbdbtest` creates a disposable database owned by
 `kb_app`, with cluster-level `kb_app`/`kb_reader` roles, for integration tests.
-The kbdb, repository and ingestion tests skip unless `PACA_TEST_KB_PG_DSN`
+The kbdb, repository and ingestion tests skip unless `INTERSTORM_TEST_KB_PG_DSN`
 points at a throwaway superuser connection:
 
 ```sh
-docker run -d --name paca-kb-test -p 55432:5432 \
+docker run -d --name interstorm-kb-test -p 55432:5432 \
   -e POSTGRES_PASSWORD=pgvector pgvector/pgvector:pg17
-PACA_TEST_KB_PG_DSN='postgres://postgres:pgvector@127.0.0.1:55432/postgres?sslmode=disable' \
+INTERSTORM_TEST_KB_PG_DSN='postgres://postgres:pgvector@127.0.0.1:55432/postgres?sslmode=disable' \
   go test ./internal/platform/kbdb/... ./internal/repository/postgres/... ./internal/ingest/...
 ```
 

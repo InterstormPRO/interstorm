@@ -192,12 +192,12 @@ Only the original author may delete their comment. Performs a soft-delete
 ## Valkey Event Stream
 
 System-generated activities (task created, updated, BDD changes, etc.) are
-published through `events.Fanout` to the Valkey stream `paca.activities` —
+published through `events.Fanout` to the Valkey stream `interstorm.activities` —
 the single stream every activity in a project goes to, whatever the entity.
 The `ActivityConsumer` worker reads that stream and writes each entry to the
-`activities` table. Fanout also publishes each event to the `paca.events`
+`activities` table. Fanout also publishes each event to the `interstorm.events`
 Pub/Sub channel for immediate fan-out via `services/realtime`, and appends it
-to the project's change log (`paca:changes:{<project>}:stream`), a capped
+to the project's change log (`interstorm:changes:{<project>}:stream`), a capped
 stream with a gapless per-project sequence number that realtime clients resume
 from. The change log entry also carries the task as it is after a create or an
 update (`events.Event.Snapshot`, without its description), which the activity
@@ -213,7 +213,7 @@ existing consumers decode. See the
 ### Stream Entry Format
 
 ```
-Stream: paca.activities
+Stream: interstorm.activities
 Fields:
   type           = "task.created" | "task.updated" | ...
   payload        = <JSON-encoded activity payload>
@@ -251,7 +251,7 @@ before persisting to the database.
 ## Stream Consumer
 
 A background worker (`internal/worker/activity_consumer.go`) reads from
-`paca.activities` using `XREADGROUP`. It:
+`interstorm.activities` using `XREADGROUP`. It:
 
 1. Resolves the stream `actor_id` (user UUID) to `project_members.id`
 2. Writes the activity entry to `activities` in PostgreSQL

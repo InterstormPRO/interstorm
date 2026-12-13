@@ -2,9 +2,9 @@
 
 ## Overview
 
-The Paca MCP server supports **plugin-contributed tools**. Each installed Paca plugin can ship a small Node.js-compatible ESM module that declares MCP tool definitions and handles tool calls. When the MCP server starts, it fetches the list of enabled plugins from the API and dynamically loads any plugin that declares an `mcp.remoteEntryUrl` in its manifest.
+The Interstorm PRO MCP server supports **plugin-contributed tools**. Each installed Interstorm PRO plugin can ship a small Node.js-compatible ESM module that declares MCP tool definitions and handles tool calls. When the MCP server starts, it fetches the list of enabled plugins from the API and dynamically loads any plugin that declares an `mcp.remoteEntryUrl` in its manifest.
 
-From the AI client's perspective, plugin tools appear alongside core Paca tools in a single flat list — there is no visible distinction.
+From the AI client's perspective, plugin tools appear alongside core Interstorm PRO tools in a single flat list — there is no visible distinction.
 
 ## Architecture
 
@@ -13,7 +13,7 @@ MCP Client (Claude, Copilot, Cursor, …)
     │
     │ stdio
     ▼
-Paca MCP Server (apps/mcp)
+Interstorm PRO MCP Server (apps/mcp)
     │
     ├── Startup: GET /api/v1/plugins
     │       │
@@ -26,7 +26,7 @@ Paca MCP Server (apps/mcp)
     │
     └── CallTool → route to plugin registry OR core handlers
                         │
-                        └── plugin handler calls Paca API
+                        └── plugin handler calls Interstorm PRO API
                               /api/v1/plugins/{pluginId}/…
 ```
 
@@ -37,7 +37,7 @@ Paca MCP Server (apps/mcp)
 | `plugin-loader.ts` | `apps/mcp/src/` | Fetches plugin list, imports modules, builds `PluginRegistry` |
 | `PluginRegistry` | `apps/mcp/src/plugin-loader.ts` | Holds loaded plugins, merges tools, routes calls |
 | `server.ts` | `apps/mcp/src/` | Async server factory; integrates plugin registry |
-| `@paca-ai/plugin-sdk-mcp` | `plugin-sdk-mcp/` | SDK for plugin developers |
+| `@interstormpro/plugin-sdk-mcp` | `plugin-sdk-mcp/` | SDK for plugin developers |
 
 ## Plugin Manifest
 
@@ -63,8 +63,8 @@ Add an `mcp` section to your `plugin.json`:
 The module must export a `PluginMCPEntry` object as its **default export**:
 
 ```ts
-import type { PluginMCPEntry } from "@paca-ai/plugin-sdk-mcp";
-import { PluginAPIClient, textResult, errorResult } from "@paca-ai/plugin-sdk-mcp";
+import type { PluginMCPEntry } from "@interstormpro/plugin-sdk-mcp";
+import { PluginAPIClient, textResult, errorResult } from "@interstormpro/plugin-sdk-mcp";
 
 const entry: PluginMCPEntry = {
   tools: [
@@ -104,7 +104,7 @@ export default entry;
 ## Contributing to any core tool's response (`getToolContext`)
 
 A plugin can optionally implement `getToolContext` on its `PluginMCPEntry` to
-attach additional text to the response of **any** core Paca tool call — not
+attach additional text to the response of **any** core Interstorm PRO tool call — not
 just `get_task`. This lets an AI client see a plugin's data (linked
 branches, checklist items, BDD scenarios, …) inline in whatever core tool it
 already called, without separately discovering and calling the plugin's own
@@ -161,9 +161,9 @@ Notes:
   ignore. Prefix your text with a heading (e.g. `## GitHub`) so it reads
   clearly alongside other plugins' sections.
 
-## Plugin SDK (`@paca-ai/plugin-sdk-mcp`)
+## Plugin SDK (`@interstormpro/plugin-sdk-mcp`)
 
-The `@paca-ai/plugin-sdk-mcp` package provides:
+The `@interstormpro/plugin-sdk-mcp` package provides:
 
 - **`PluginMCPEntry`** — interface your default export must implement.
 - **`PluginMCPContext`** — runtime context injected by the host (`pluginId`, `baseURL`, `apiKey`).
@@ -179,15 +179,15 @@ Tool names must be unique across all enabled plugins. Use a short prefix derived
 
 | Plugin ID | Prefix | Example tool name |
 |---|---|---|
-| `com.paca.checklist` | `checklist_` | `checklist_list_items` |
-| `com.paca.bdd` | `bdd_` | `bdd_list_scenarios` |
+| `com.interstorm.checklist` | `checklist_` | `checklist_list_items` |
+| `com.interstorm.bdd` | `bdd_` | `bdd_list_scenarios` |
 | `com.example.timetracking` | `timetracking_` | `timetracking_log_hours` |
 
 Tool names must match `[a-z][a-z0-9_]*`.
 
 ## Loading Behaviour
 
-1. The MCP server fetches `GET /api/v1/plugins` using the configured `PACA_API_KEY`.
+1. The MCP server fetches `GET /api/v1/plugins` using the configured `INTERSTORM_API_KEY`.
 2. Plugins where `enabled: false` are skipped.
 3. Plugins without `manifest.mcp.remoteEntryUrl` are skipped (they may still have frontend or backend extensions).
 4. For each qualifying plugin, the server calls `import(remoteEntryUrl)` and validates the default export.
@@ -197,7 +197,7 @@ Tool names must match `[a-z][a-z0-9_]*`.
 ## Security Considerations
 
 - Plugin MCP modules run in the **same Node.js process** as the MCP server with no sandboxing (v1). Only install plugins from trusted sources.
-- The `PluginAPIClient` authenticates using the MCP server's API key. Plugin access is scoped by Paca's existing authorization model (routes under `/api/v1/plugins/{pluginId}/`).
+- The `PluginAPIClient` authenticates using the MCP server's API key. Plugin access is scoped by Interstorm PRO's existing authorization model (routes under `/api/v1/plugins/{pluginId}/`).
 - The server fetches `remoteEntryUrl` at startup — not at every tool call — so the module is cached for the server's lifetime.
 - `http://` URLs are permitted for local development only. In production, all `remoteEntryUrl` values should use `https://`.
 
@@ -216,7 +216,7 @@ Tool names must match `[a-z][a-z0-9_]*`.
 |---|---|---|
 | Load time | Lazy — on first navigation | Eager — at server startup |
 | Runtime | Browser (ES modules) | Node.js 18+ |
-| SDK | `@paca-ai/plugin-sdk-react` | `@paca-ai/plugin-sdk-mcp` |
+| SDK | `@interstormpro/plugin-sdk-react` | `@interstormpro/plugin-sdk-mcp` |
 | Entry field | `frontend.remoteEntryUrl` | `mcp.remoteEntryUrl` |
 | Sandboxing | Browser origin isolation | Same process (v1) |
 | Lifecycle | Loaded per browser session | Loaded once per server process |

@@ -5,7 +5,7 @@
 verified rather than a plan.
 
 **Question:** can `agent_type=chat` run a tool loop over streaming HTTP alone, with
-no SDK on either side, for both wire formats Paca offers (`llm_provider=openai` and
+no SDK on either side, for both wire formats Interstorm PRO offers (`llm_provider=openai` and
 `anthropic`)?
 
 **Answer:** yes. The two protocols differ in where the arguments live, but both
@@ -64,7 +64,7 @@ the loop needs.
   the retry paths).
 - `loop_test.go` — simple reply, one tool call, two sequential calls, tool failure,
   iteration limit, cancellation, non-chat rejection.
-- `scripts/perf/mock-llm.py` serves the same shape for e2e: the `[[paca-tool:<preset>]]`
+- `scripts/perf/mock-llm.py` serves the same shape for e2e: the `[[interstorm-tool:<preset>]]`
   marker makes it emit a streamed `create_document` / `create_spreadsheet` /
   `create_presentation` call, and the follow-up request (which contains a `tool`
   message) gets a plain text reply. `apps/e2e/tests/projects/chat-office-files.spec.ts`

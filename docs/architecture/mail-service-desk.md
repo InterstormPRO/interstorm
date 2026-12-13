@@ -1,6 +1,6 @@
 # Mail service desk
 
-Paca reads a team's mail and answers it from inside a project. A mailbox is a
+Interstorm PRO reads a team's mail and answers it from inside a project. A mailbox is a
 connector like a SQL database or a Git remote — the product is the queue of
 requests that arrive in it and the answer that goes back.
 
@@ -93,7 +93,7 @@ Two different promises, written separately on purpose.
 `maxPassThreadEvents = 10` letters per pass, and silent for a row with no project,
 because a project room is the only audience.
 
-**`paca.mail_activities`** (`events.StreamMailActivities`) is a durable Valkey
+**`interstorm.mail_activities`** (`events.StreamMailActivities`) is a durable Valkey
 Stream, the same shape the sprint triggers use, read by
 `worker.AutomationConsumer` in its own consumer group. It is a stream rather than
 pub/sub because the engine must survive an API restart with the requests it has
@@ -181,7 +181,7 @@ that difference.
 
 ## Agent surface
 
-Four MCP tools on the built-in Paca MCP server (`apps/mcp/src/tools/mail-tools.ts`)
+Four MCP tools on the built-in Interstorm PRO MCP server (`apps/mcp/src/tools/mail-tools.ts`)
 call the same REST the screens use, so the project's own `mail:read` / `mail:write`
 decide what an agent may do and there is no second authorization path:
 `mail_list_mailboxes`, `mail_list_threads`, `mail_get_thread`, `mail_send_reply`.
@@ -192,7 +192,7 @@ The thread list pages by offset — the server's choice, because rows move betwe
 the status columns a page filters on — and the client turns `next_offset` into the
 same `cursor` shape every other list tool uses.
 
-The bundled skill `paca-mail-triage` (`internal/platform/bundledskills/content`) is
+The bundled skill `interstorm-mail-triage` (`internal/platform/bundledskills/content`) is
 the standing instruction for working the queue: report it as counts, read the whole
 request before writing, pick one outcome per request, and never promise a date or
 write to a customer who did not write first.
@@ -202,7 +202,7 @@ write to a customer who did not write first.
 | Layer | Where |
 |---|---|
 | Domain and service | `internal/domain/mail`, `internal/service/mail` (dedup, triage machine, derivations, announcements per pass) |
-| Persistence | `internal/repository/postgres/mail_*_pg_test.go` under `PACA_TEST_PG_DSN` (windows, claims, the `(run_id, thread_id)` constraint) |
+| Persistence | `internal/repository/postgres/mail_*_pg_test.go` under `INTERSTORM_TEST_PG_DSN` (windows, claims, the `(run_id, thread_id)` constraint) |
 | HTTP | `internal/transport/http/router/mail_guards_test.go`, `handler/mail_handler_test.go` |
 | Engine | `internal/worker/automation_consumer_mail_test.go`, `automation_mail_send_test.go`, `automation_mail_wait_test.go` |
 | Web | `apps/web/src/components/projects/automation/automation-node-config-panel.test.tsx` (the mail blocks' fields and their absence without `mail:read`), `src/i18n/locales.test.ts` (key parity across locales) |

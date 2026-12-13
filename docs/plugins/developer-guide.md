@@ -1,20 +1,20 @@
 # Plugin Developer Guide
 
-This guide walks you through building a complete Paca plugin from scratch. By the end you will have a working plugin with a backend WASM module, a frontend micro-frontend component, and a published manifest.
+This guide walks you through building a complete Interstorm PRO plugin from scratch. By the end you will have a working plugin with a backend WASM module, a frontend micro-frontend component, and a published manifest.
 
-> **Example plugin:** A fully working reference implementation is available at [github.com/Paca-AI/paca-plugin-example](https://github.com/Paca-AI/paca-plugin-example). It demonstrates every backend and frontend SDK feature and can be used as a starting point for new plugins.
+> **Example plugin:** A fully working reference implementation is available at [github.com/InterstormPRO/interstorm-plugin-example](https://github.com/InterstormPRO/interstorm-plugin-example). It demonstrates every backend and frontend SDK feature and can be used as a starting point for new plugins.
 
 ## Prerequisites
 
 - Go 1.21+ with TinyGo 0.32+ for WASM compilation.
 - Node.js 20+ and pnpm 9+ for the frontend.
-- A running local Paca instance (see [local-development.md](../guides/local-development.md)).
+- A running local Interstorm PRO instance (see [local-development.md](../guides/local-development.md)).
 
 ---
 
 ## Plugin Repository Layout
 
-You may develop your plugin in its own repository or as a directory inside the Paca monorepo's `plugins/` folder.
+You may develop your plugin in its own repository or as a directory inside the Interstorm PRO monorepo's `plugins/` folder.
 
 ```
 my-plugin/
@@ -49,7 +49,7 @@ my-plugin/
   "displayName": "My Plugin",
   "description": "A short description of what this plugin does.",
   "version": "0.1.0",
-  "minCoreVersion": "0.9.0",
+  "minCoreVersion": "1.0.0",
   "permissions": ["db.read", "db.write", "events.subscribe"],
 
   "frontend": {
@@ -96,7 +96,7 @@ my-plugin/
 }
 ```
 
-When `middlewares` is omitted on a route, Paca applies an authenticated-only
+When `middlewares` is omitted on a route, Interstorm PRO applies an authenticated-only
 default policy (`authn` + `requireFreshPassword`, no action check). Authorization is
 declared with `requireActions` and IAM actions (`<domain>:<verb>`, e.g.
 `tasks:write` or your plugin's own `time_logging:manage_all`); the legacy
@@ -105,9 +105,9 @@ declared with `requireActions` and IAM actions (`<domain>:<verb>`, e.g.
 Use explicit `middlewares` when you need different behavior (for example,
 webhook endpoints that must accept anonymous requests).
 
-**Choosing an `id`:** Use reverse-domain notation: `com.yourcompany.feature-name`. First-party plugins use `com.paca.*`. The ID becomes part of the API path (`/api/v1/plugins/{id}/...`) and the database schema name, so it must be stable after first release.
+**Choosing an `id`:** Use reverse-domain notation: `com.yourcompany.feature-name`. First-party plugins use `com.interstorm.*`. The ID becomes part of the API path (`/api/v1/plugins/{id}/...`) and the database schema name, so it must be stable after first release.
 
-**`minCoreVersion`:** The minimum Paca (host) version your plugin requires, as a strict `X.Y.Z` (or `vX.Y.Z`) semver string — omit it if your plugin has no minimum. The host checks this on every install and every manifest update (including marketplace upgrades) and rejects the request with `PLUGIN_INCOMPATIBLE_HOST_VERSION` if the running build is older. A self-hosted instance not built from a tagged release (running version `"dev"`) is treated as unconstrained, since there's nothing meaningful to compare against. You can read the running instance's version from `GET /api/v1/version` (`current` field).
+**`minCoreVersion`:** The minimum Interstorm PRO (host) version your plugin requires, as a strict `X.Y.Z` (or `vX.Y.Z`) semver string — omit it if your plugin has no minimum. The host checks this on every install and every manifest update (including marketplace upgrades) and rejects the request with `PLUGIN_INCOMPATIBLE_HOST_VERSION` if the running build is older. A self-hosted instance not built from a tagged release (running version `"dev"`) is treated as unconstrained, since there's nothing meaningful to compare against. You can read the running instance's version from `GET /api/v1/version` (`current` field).
 
 ---
 
@@ -120,7 +120,7 @@ module github.com/example/my-plugin
 
 go 1.21
 
-require github.com/Paca-AI/plugin-sdk-go v0.1.0
+require github.com/InterstormPRO/plugin-sdk-go v0.1.0
 ```
 
 > **Note:** The plugin SDK is now maintained in a separate repository. Use the official package from GitHub.
@@ -132,7 +132,7 @@ require github.com/Paca-AI/plugin-sdk-go v0.1.0
 
 package main
 
-import plugin "github.com/Paca-AI/plugin-sdk-go"
+import plugin "github.com/InterstormPRO/plugin-sdk-go"
 
 type myPlugin struct {
     db  *plugin.DB
@@ -161,7 +161,7 @@ func main() {}
 ```go
 package main
 
-import plugin "github.com/Paca-AI/plugin-sdk-go"
+import plugin "github.com/InterstormPRO/plugin-sdk-go"
 
 type MyItem struct {
     ID     string `json:"id"`
@@ -242,7 +242,7 @@ with `"//go:wasmexport function called before runtime initialization"`.
 If your plugin declares its own `//go:wasmimport` host functions beyond
 what this SDK provides, TinyGo requires them to be called directly by name —
 never passed around as a function value. If you use
-[`plugin.CallHostFunction`](https://pkg.go.dev/github.com/Paca-AI/plugin-sdk-go#CallHostFunction),
+[`plugin.CallHostFunction`](https://pkg.go.dev/github.com/InterstormPRO/plugin-sdk-go#CallHostFunction),
 wrap your import in a small closure instead of passing it directly:
 
 ```go
@@ -275,7 +275,7 @@ GOOS=wasip1 GOARCH=wasm go build -buildmode=c-shared -o ../dist/my-plugin.wasm .
     "build": "vite build"
   },
   "dependencies": {
-    "@paca-ai/plugin-sdk-react": "^0.1.0",
+    "@interstormpro/plugin-sdk-react": "^0.1.0",
     "react": "^18.3.0",
     "react-dom": "^18.3.0"
   },
@@ -307,7 +307,7 @@ export default defineConfig({
       shared: {
         react: { singleton: true, requiredVersion: "^18.3.0" },
         "react-dom": { singleton: true, requiredVersion: "^18.3.0" },
-        "@paca-ai/plugin-sdk-react": { singleton: true },
+        "@interstormpro/plugin-sdk-react": { singleton: true },
       },
     }),
   ],
@@ -322,11 +322,11 @@ export default defineConfig({
 ### `frontend/src/TaskDetailSection.tsx`
 
 ```tsx
-import type { TaskDetailSectionProps } from "@paca-ai/plugin-sdk-react";
+import type { TaskDetailSectionProps } from "@interstormpro/plugin-sdk-react";
 import {
   PluginQueryClientProvider,
   usePluginQuery,
-} from "@paca-ai/plugin-sdk-react";
+} from "@interstormpro/plugin-sdk-react";
 
 export default function TaskDetailSection(props: TaskDetailSectionProps) {
   return (
@@ -378,7 +378,7 @@ Output goes to `dist/remoteEntry.js` (and associated chunks).
 
 ## Step 3b — Write MCP Tools (optional)
 
-If you want your plugin's functionality to be accessible to AI clients (Claude, GitHub Copilot, Cursor, etc.) through the Paca MCP server, add an MCP entry module.
+If you want your plugin's functionality to be accessible to AI clients (Claude, GitHub Copilot, Cursor, etc.) through the Interstorm PRO MCP server, add an MCP entry module.
 
 ### Add `mcp` to your manifest
 
@@ -398,14 +398,14 @@ If you want your plugin's functionality to be accessible to AI clients (Claude, 
 ### Install the SDK
 
 ```sh
-npm install @paca-ai/plugin-sdk-mcp
+npm install @interstormpro/plugin-sdk-mcp
 ```
 
 ### Write `src/mcp.ts`
 
 ```ts
-import type { PluginMCPEntry } from "@paca-ai/plugin-sdk-mcp";
-import { PluginAPIClient, textResult, errorResult } from "@paca-ai/plugin-sdk-mcp";
+import type { PluginMCPEntry } from "@interstormpro/plugin-sdk-mcp";
+import { PluginAPIClient, textResult, errorResult } from "@interstormpro/plugin-sdk-mcp";
 
 const entry: PluginMCPEntry = {
   tools: [
@@ -484,7 +484,7 @@ export default defineConfig({
     },
     outDir: "dist/mcp",
     rollupOptions: {
-      external: ["@paca-ai/plugin-sdk-mcp"],
+      external: ["@interstormpro/plugin-sdk-mcp"],
     },
   },
 });
@@ -503,7 +503,7 @@ Prefix all tool names with a short identifier to avoid collisions with other plu
 | Plugin ID | Prefix | Example |
 |---|---|---|
 | `com.example.my-plugin` | `my_plugin_` | `my_plugin_list_items` |
-| `com.paca.checklist` | `checklist_` | `checklist_list_items` |
+| `com.interstorm.checklist` | `checklist_` | `checklist_list_items` |
 
 See [mcp-plugin-system.md](mcp-plugin-system.md) for the full architecture and security notes.
 
@@ -511,12 +511,12 @@ See [mcp-plugin-system.md](mcp-plugin-system.md) for the full architecture and s
 
 ## Step 4 — Install the Plugin Locally
 
-1. Copy the plugin bundle into your local Paca plugin store path:
+1. Copy the plugin bundle into your local Interstorm PRO plugin store path:
 
 ```sh
-mkdir -p /path/to/paca/plugins/dist/com.example.my-plugin
+mkdir -p /path/to/interstorm/plugins/dist/com.example.my-plugin
 cp dist/my-plugin.wasm dist/remoteEntry.js plugin.json \
-   /path/to/paca/plugins/dist/com.example.my-plugin/
+   /path/to/interstorm/plugins/dist/com.example.my-plugin/
 ```
 
 2. Insert the plugin record into the database (development shortcut; production uses an API):
@@ -566,8 +566,8 @@ package main_test
 import (
     "testing"
 
-    plugin "github.com/Paca-AI/plugin-sdk-go"
-    "github.com/Paca-AI/plugin-sdk-go/plugintest"
+    plugin "github.com/InterstormPRO/plugin-sdk-go"
+    "github.com/InterstormPRO/plugin-sdk-go/plugintest"
 )
 
 func TestListItems(t *testing.T) {
@@ -605,7 +605,7 @@ func TestListItems(t *testing.T) {
 - Follow semver. Increment the **patch** version for bug fixes, **minor** for new extension points, **major** for breaking changes to your API.
 - Database migrations are **additive only**. Never drop or rename columns in a migration; use a new migration file.
 - When you release a new version, update `plugin.json` and re-upload the bundle. The host will detect the version change on next startup and run new migrations.
-- If a release depends on a host capability that only exists in a newer Paca build, bump `minCoreVersion` alongside it — otherwise the manifest change describes something the current host can't provide.
+- If a release depends on a host capability that only exists in a newer Interstorm PRO build, bump `minCoreVersion` alongside it — otherwise the manifest change describes something the current host can't provide.
 
 ---
 
@@ -614,7 +614,7 @@ func TestListItems(t *testing.T) {
 Before sharing your plugin:
 
 - [ ] Plugin ID follows reverse-domain notation.
-- [ ] `minCoreVersion` is set to the minimum Paca version you tested against — installs on older hosts are rejected automatically.
+- [ ] `minCoreVersion` is set to the minimum Interstorm PRO version you tested against — installs on older hosts are rejected automatically.
 - [ ] All DB tables are within your plugin's schema.
 - [ ] No secrets or credentials are hard-coded in the WASM binary or JS bundle.
 - [ ] The WASM binary is signed with your private key (include the public key in `plugin.json` under `publisher.publicKey`).

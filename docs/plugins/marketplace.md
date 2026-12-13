@@ -1,12 +1,12 @@
 # Plugin Marketplace
 
-This document defines the plugin marketplace used by Paca.
+This document defines the plugin marketplace used by Interstorm PRO.
 
 ## Overview
 
-Paca uses a public GitHub repository as the marketplace source of truth:
+Interstorm PRO uses a public GitHub repository as the marketplace source of truth:
 
-- Repository: `Paca-AI/paca-plugins`
+- Repository: `InterstormPRO/interstorm-plugins`
 - Catalog file: `catalog/plugins.json`
 - Delivery model: plugin developers publish by opening pull requests to that repository.
 
@@ -19,21 +19,21 @@ The catalog is a JSON document with this shape:
 ```json
 {
   "schema_version": 1,
-  "source": "https://github.com/Paca-AI/paca-plugins",
+  "source": "https://github.com/InterstormPRO/interstorm-plugins",
   "generated_at": "2026-05-08T00:00:00Z",
   "plugins": [
     {
-      "name": "com.paca.checklist",
+      "name": "com.interstorm.checklist",
       "display_name": "Checklist",
       "description": "Adds named checklists with checkable items to tasks.",
       "version": "0.1.0",
-      "avatar_url": "https://raw.githubusercontent.com/Paca-AI/paca-plugins/main/assets/checklist.png",
-      "repository_url": "https://github.com/Paca-AI/paca-plugin-checklist",
+      "avatar_url": "https://raw.githubusercontent.com/InterstormPRO/interstorm-plugins/main/assets/checklist.png",
+      "repository_url": "https://github.com/InterstormPRO/interstorm-plugin-checklist",
       "artifacts": {
-        "backend_tar_gz_url": "https://github.com/Paca-AI/paca-plugin-checklist/releases/download/v0.1.0/backend.tar.gz",
-        "frontend_tar_gz_url": "https://github.com/Paca-AI/paca-plugin-checklist/releases/download/v0.1.0/frontend.tar.gz",
-        "migrations_tar_gz_url": "https://github.com/Paca-AI/paca-plugin-checklist/releases/download/v0.1.0/migrations.tar.gz",
-        "manifest_tar_gz_url": "https://github.com/Paca-AI/paca-plugin-checklist/releases/download/v0.1.0/manifest.tar.gz"
+        "backend_tar_gz_url": "https://github.com/InterstormPRO/interstorm-plugin-checklist/releases/download/v0.1.0/backend.tar.gz",
+        "frontend_tar_gz_url": "https://github.com/InterstormPRO/interstorm-plugin-checklist/releases/download/v0.1.0/frontend.tar.gz",
+        "migrations_tar_gz_url": "https://github.com/InterstormPRO/interstorm-plugin-checklist/releases/download/v0.1.0/migrations.tar.gz",
+        "manifest_tar_gz_url": "https://github.com/InterstormPRO/interstorm-plugin-checklist/releases/download/v0.1.0/manifest.tar.gz"
       }
     }
   ]
@@ -72,7 +72,7 @@ When an admin clicks Install in the web app:
    - Frontend / MCP / skills: `PLUGINS_FRONTEND_DIR`, `PLUGINS_MCP_DIR`, `PLUGINS_SKILLS_DIR` `/<plugin-id>/...`
 
    With `s3` the same files are uploaded to `{PLUGINS_S3_PREFIX}/<plugin-id>/` in the storage bucket.
-5. API registers plugin record in database (`plugins` table) — rejecting the install with `PLUGIN_INCOMPATIBLE_HOST_VERSION` if the downloaded manifest's `minCoreVersion` (see [backend-plugin-system.md](backend-plugin-system.md#minimum-host-version-mincoreversion)) is newer than the running Paca build.
+5. API registers plugin record in database (`plugins` table) — rejecting the install with `PLUGIN_INCOMPATIBLE_HOST_VERSION` if the downloaded manifest's `minCoreVersion` (see [backend-plugin-system.md](backend-plugin-system.md#minimum-host-version-mincoreversion)) is newer than the running Interstorm PRO build.
 6. API runs plugin migrations.
 7. API loads/reloads runtime module.
 
@@ -102,17 +102,17 @@ Environment variables:
 
 Default catalog URL:
 
-- `https://raw.githubusercontent.com/Paca-AI/paca-plugins/master/catalog/plugins.json`
+- `https://raw.githubusercontent.com/InterstormPRO/interstorm-plugins/master/catalog/plugins.json`
 
 ## Publishing Via PR
 
-Plugin developers publish through PRs to `Paca-AI/paca-plugins`:
+Plugin developers publish through PRs to `InterstormPRO/interstorm-plugins`:
 
 1. Build and publish release artifacts in plugin repository.
 2. Ensure four artifact tar.gz URLs are public and immutable.
 3. Add or update plugin entry in `catalog/plugins.json`.
 4. Open PR with version bump and release notes.
-5. After merge, the plugin appears automatically in Paca marketplace UI.
+5. After merge, the plugin appears automatically in Interstorm PRO marketplace UI.
 
 ## Operational Notes
 

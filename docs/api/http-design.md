@@ -560,7 +560,7 @@ Request body:
 
 Exporting a project is asynchronous so a large project never holds an HTTP request open or makes the web app loop over the task API:
 
-1. `POST .../exports` records a `pending` export and appends a message to the `paca.project_exports` Valkey stream, then returns `202`.
+1. `POST .../exports` records a `pending` export and appends a message to the `interstorm.project_exports` Valkey stream, then returns `202`.
 2. `worker.ProjectExportConsumer` (a stream consumer inside the API service) claims the export (`processing`), reads every task with the keyset cursor, builds the zip, uploads it to object storage (RustFS or S3, the same bucket attachments use) and marks it `completed` — or `failed`.
 3. The client polls `GET .../exports` until the export settles, then calls `GET .../exports/:exportId/download` for a presigned URL (valid for 10 minutes, `Content-Disposition: attachment`).
 
@@ -577,7 +577,7 @@ Only one export per project may be queued or running at a time. Files are kept f
   "requested_by": "a3f4...",
   "kind": "project_archive",
   "status": "completed",
-  "file_name": "Paca-export-2026-10-03.zip",
+  "file_name": "Interstorm-export-2026-10-03.zip",
   "file_size": 18234,
   "row_count": 120,
   "created_at": "2026-10-03T10:00:00Z",
@@ -746,7 +746,7 @@ Plugin view config identifier note:
 
 - In view `config`, `plugin_manifest_id` is the canonical plugin identifier for
   `view_type = "plugin"`; it uses the manifest reverse-DNS format (for example
-  `com.paca.checklist`).
+  `com.interstorm.checklist`).
 - `plugin_component` identifies the frontend component export to render.
 - This is distinct from plugin-extension-settings APIs where `plugin_id` means
   the plugin UUID.

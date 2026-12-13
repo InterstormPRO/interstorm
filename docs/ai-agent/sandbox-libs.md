@@ -72,9 +72,9 @@ Not `services/agent-runner/data/requirements.txt`, which is where one would firs
 One layer, straight after the apt layer that provides `python3-pip`:
 
 ```dockerfile
-COPY requirements.txt /tmp/paca-requirements.txt
-RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/paca-requirements.txt \
-    && rm -f /tmp/paca-requirements.txt \
+COPY requirements.txt /tmp/interstorm-requirements.txt
+RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/interstorm-requirements.txt \
+    && rm -f /tmp/interstorm-requirements.txt \
     && python3 -c "import matplotlib, pandas, openpyxl, docx, pptx, pdfminer, reportlab, PIL, requests; print('sandbox python libraries ok')"
 ```
 
@@ -130,7 +130,7 @@ A turn often starts from a file rather than from a library: the person uploaded 
 | | |
 |---|---|
 | Naming | the upload's base name with letters and digits of any script kept (`Отчёт.pdf` and `报告.docx` arrive intact — the product is not English-only), spaces, dots, `-` and `_` allowed, everything else folded to `_`, leading and trailing `.`/`-` trimmed, capped at 120 characters without ever splitting a character in half and with the extension kept, plus a `-<first 8 of the attachment id>` suffix. Nothing in the name is trusted: it is never assembled into a path as if it were a directive, and the suffix is why two files that sanitize to the same string cannot overwrite each other |
-| Delivery | incremental and restart-safe. `.attachments/paca-delivered.json` records the ids already written and is read back with a single `cat`, so a kept-alive sandbox receives only this turn's new files and a runner that restarted mid-conversation does not re-upload the dialog's whole set. The manifest travels in the same tar as the files it describes, so a write that failed partway can never be believed |
+| Delivery | incremental and restart-safe. `.attachments/interstorm-delivered.json` records the ids already written and is read back with a single `cat`, so a kept-alive sandbox receives only this turn's new files and a runner that restarted mid-conversation does not re-upload the dialog's whole set. The manifest travels in the same tar as the files it describes, so a write that failed partway can never be believed |
 | Announcement | an `## Attached files` section in `.goosehints` — path, size, MIME type, and the extraction outcome when text could not be read — the same treatment the library list gets, so the agent knows what is on disk without spending a turn on `ls` |
 | Artifact collection | `artifactFindScript` excludes `./.attachments`, and the dot-prefix already keeps the subtree out of the `! -name '.*'` rule: a person's input file must not come back into the conversation as an "artifact the agent produced" |
 

@@ -5,20 +5,20 @@
 Runs on any Linux server with Docker. Downloads the release assets, walks you through configuration interactively, and starts the full stack.
 
 ```bash
-curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh | bash
+curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh | bash
 ```
 
 Open `http://your-server-ip` when it finishes.
 
-**Non-interactive (CI, scripts, AI coding agents):** set `PACA_YES=1` — this is
+**Non-interactive (CI, scripts, AI coding agents):** set `INTERSTORM_YES=1` — this is
 required for unattended use, since without it the script can block on a prompt
 nobody is there to answer. Every other setting is also steerable via environment
-variable instead of accepting its default. AI agents installing Paca on someone's
+variable instead of accepting its default. AI agents installing Interstorm PRO on someone's
 behalf should prefer this over hand-writing `docker-compose.yml` / `.env`
 themselves — it stays in sync with what each release actually needs.
 
 ```bash
-PACA_YES=1 bash <(curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install.sh)
+INTERSTORM_YES=1 bash <(curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh)
 ```
 
 See [../../deploy/README.md](../../deploy/README.md#non-interactive-install-ci-scripts-ai-coding-agents)
@@ -42,13 +42,13 @@ Prefer a manual Docker Compose setup, or a local dev environment instead? See
 For an existing Kubernetes cluster instead of a single Docker host. No repository clone required — the chart is published as an OCI artifact alongside every other release image.
 
 ```bash
-kubectl create namespace paca
-helm install paca oci://ghcr.io/paca-ai/charts/paca --version <release-version> -n paca -f my-values.yaml
+kubectl create namespace interstorm
+helm install interstorm oci://ghcr.io/interstormpro/charts/interstorm --version <release-version> -n interstorm -f my-values.yaml
 ```
 
-`<release-version>` is a [release](https://github.com/Paca-AI/paca/releases) tag without its leading `v` (e.g. `0.13.1` for `v0.13.1`); omit `--version` to install the newest chart published. `my-values.yaml` needs `publicUrl` plus the required secrets (`jwtSecret`, `adminPassword`, `encryptionKey`, and others) — there are no guessable defaults.
+`<release-version>` is a [release](https://github.com/InterstormPRO/interstorm/releases) tag without its leading `v` (e.g. `0.13.1` for `v0.13.1`); omit `--version` to install the newest chart published. `my-values.yaml` needs `publicUrl` plus the required secrets (`jwtSecret`, `adminPassword`, `encryptionKey`, and others) — there are no guessable defaults.
 
-See [Artifact Hub](https://artifacthub.io/packages/helm/paca/paca) for the full values reference, Ingress/TLS setup, what's bundled vs. external, and troubleshooting.
+See [Artifact Hub](https://artifacthub.io/packages/helm/interstorm/interstorm) for the full values reference, Ingress/TLS setup, what's bundled vs. external, and troubleshooting.
 
 ---
 
@@ -59,12 +59,12 @@ live. It refreshes `docker-compose.yml` and the Caddyfile (backing up the old on
 first), then pulls and restarts the stack:
 
 ```bash
-curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/upgrade.sh -o upgrade.sh
+curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/upgrade.sh -o upgrade.sh
 bash upgrade.sh
 ```
 
 Database migrations run automatically on API startup — no manual steps are required.
-Non-interactive (CI, AI agents): set `PACA_YES=1`, same as `install.sh`. See
+Non-interactive (CI, AI agents): set `INTERSTORM_YES=1`, same as `install.sh`. See
 [../../deploy/README.md](../../deploy/README.md#upgrading-to-a-new-version) for the full
 env var reference, pinning a specific version, passing through `--scale` flags, or
 upgrading manually.
@@ -73,20 +73,20 @@ upgrading manually.
 
 ## Connect an AI Agent via MCP
 
-After Paca is running:
+After Interstorm PRO is running:
 
 1. Generate an API key: **Settings → API Keys → New Key**
-2. Add the Paca MCP server to your agent config (Claude Desktop example):
+2. Add the Interstorm PRO MCP server to your agent config (Claude Desktop example):
 
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "your-api-key-here",
-        "PACA_API_URL": "http://localhost:8080"
+        "INTERSTORM_API_KEY": "your-api-key-here",
+        "INTERSTORM_API_URL": "http://localhost:8080"
       }
     }
   }

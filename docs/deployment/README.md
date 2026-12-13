@@ -1,6 +1,6 @@
 # Deployment Documentation
 
-Paca ships three Docker Compose entry points under [`deploy/`](../../deploy/README.md):
+Interstorm PRO ships three Docker Compose entry points under [`deploy/`](../../deploy/README.md):
 
 - `docker-compose.dev.yml` for local development;
 - `docker-compose.prod.yml` for production-oriented single-host deployment;
@@ -49,18 +49,18 @@ megabytes and under one percent CPU, which is why it is left running rather than
 started per document.
 
 The service sits behind the `doc-worker` compose **profile**, and that is not going
-away: upstream publishes no `paca-doc-worker` image ([`cd.yml`](../.github/workflows/cd.yml)
+away: upstream publishes no `interstorm-doc-worker` image ([`cd.yml`](../.github/workflows/cd.yml)
 builds api, web, realtime, agent-runner and agent-server-goose), so starting the
 service unconditionally would break `docker compose pull` on every installation whose
 registry has never heard of it. What was missing was anything *turning it on*, which
 is what the installer does now:
 
-- **`scripts/install.sh`** resolves the image as `${PACA_DOC_WORKER_IMAGE:-${PACA_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}`,
+- **`scripts/install.sh`** resolves the image as `${INTERSTORM_DOC_WORKER_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}`,
   checks that the deploy host can actually obtain it (`docker image inspect`, then an
   anonymous `docker manifest inspect`), and only then writes `COMPOSE_PROFILES=doc-worker`,
   `DOC_WORKER_URL=http://doc-worker:8080` and a generated `DOC_WORKER_TOKEN` into `.env`.
   With no image to be found it says so and leaves the tier off; nothing else changes.
-  `PACA_DOC_WORKER=no` skips even the check.
+  `INTERSTORM_DOC_WORKER=no` skips even the check.
 - **`scripts/upgrade.sh`** does the same for an install whose `.env` predates the tier,
   deriving the image from the prefix and tag that file already pins. It never removes
   a profile it did not add, and it never re-probes one that is already on — a registry
@@ -70,7 +70,7 @@ is what the installer does now:
 - A fork publishes it as its sixth image with
   [`.github/workflows/fork-images.yml`](../.github/workflows/fork-images.yml); after the
   first green run the package needs making public once (Profile → Packages →
-  `paca-doc-worker` → Settings → Change visibility), the same as the other five.
+  `interstorm-doc-worker` → Settings → Change visibility), the same as the other five.
 
 To stop the container without editing anything, scale it away:
 
@@ -95,9 +95,9 @@ The release that introduced IAM-style roles ships five migrations that apply aut
 
 Every actor (user, agent, service account) is now one `accounts` row; see [Accounts model](../architecture/database-schema.md#accounts-model) and the [service accounts API](../api/service-accounts.md). Migration `000066_unified_accounts.sql` applies automatically on first start and is **irreversible**: **back up the database first**. It moves name, description, avatar and the soft-delete flag from `users` and `agents` to `accounts`, replaces `role_attachments.principal_type/principal_id` and `project_members.user_id/agent_id/member_type` with `account_id`, and drops the legacy `users.role_id`, `agents.global_role_id` and `project_members.project_role_id`. Role attachments whose principal no longer exists are deleted (reported as a `NOTICE` with the count).
 
-- **`AGENT_API_KEY` is gone** (API, agent-runner `PACA_API_KEY`, Helm `secrets.agentApiKey`, the installer); it is ignored if still set. An agent authenticates with its own API key and is judged by its own roles only; the `X-Agent-ID` and `X-Actor-User-ID` headers are ignored. Anything that called the API with the shared key must use a real account's key.
+- **`AGENT_API_KEY` is gone** (API, agent-runner `INTERSTORM_API_KEY`, Helm `secrets.agentApiKey`, the installer); it is ignored if still set. An agent authenticates with its own API key and is judged by its own roles only; the `X-Agent-ID` and `X-Actor-User-ID` headers are ignored. Anything that called the API with the shared key must use a real account's key.
 - **An agent never borrows a person's permissions.** A global agent chatting with someone used to attribute some actions (for example creating a project) to that person; it now acts, and is attributed, as itself, and needs roles that allow what it does.
-- agent-runner sandboxes get the agent's own key (`PACA_API_KEY`); existing environments are recreated once to pick it up. The `MCP key` an ACP agent already had keeps working.
+- agent-runner sandboxes get the agent's own key (`INTERSTORM_API_KEY`); existing environments are recreated once to pick it up. The `MCP key` an ACP agent already had keeps working.
 - Usernames and emails stay unique among live users, and agent handles unique per project (workspace-wide for global agents), now enforced by a trigger instead of partial indexes.
 - Plugins cannot write the new `accounts` table. First-party plugins that read core tables (time-logging, webhook, dashboard's "Open tasks by assignee" preset) queried `users.full_name`, `agents.name` and `project_members.user_id/agent_id`; their current sources use `accounts` and `project_members.account_id` and need a core that includes this migration (`minCoreVersion`). The dashboard plugin migrates saved panels that still hold the unchanged preset query; a panel edited by hand must be adapted. Plugin SQL naming a dropped column fails with a query error.
 - Built-in `ADMIN` does not get the new `service_accounts:*` actions; grant them through a role if needed.
@@ -128,7 +128,7 @@ In production, RustFS runs by default. To suppress the RustFS container when usi
 | `STORAGE_PROVIDER` | `rustfs` | `rustfs` (bundled) or `s3` (AWS S3) |
 | `STORAGE_ENDPOINT` | `rustfs:9000` | Custom endpoint; leave empty for default AWS regional endpoints |
 | `STORAGE_REGION` | `us-east-1` | S3 region |
-| `STORAGE_BUCKET` | `paca` | Bucket name |
+| `STORAGE_BUCKET` | `interstorm` | Bucket name |
 | `STORAGE_ACCESS_KEY_ID` | — | Access key / RustFS root user |
 | `STORAGE_SECRET_ACCESS_KEY` | — | Secret key / RustFS root password |
 | `STORAGE_USE_SSL` | `false` | Set `true` when connecting over HTTPS |
@@ -139,7 +139,7 @@ Presigned URLs are used for both uploads and downloads, so the object store is n
 
 MinIO removed its own images from Docker Hub and archived its open-source repository, so this project switched its bundled object store to RustFS. New installs are unaffected. **Existing self-hosted installs still running the bundled MinIO container have real attachment data in their `minio_data` volume**, which `scripts/upgrade.sh` does not migrate automatically — it detects this case and refuses to proceed rather than silently pointing the API at a brand-new, empty RustFS container while your old data sits inert in the orphaned `minio_data` volume.
 
-To migrate by hand, using [MinIO Client](https://min.io/docs/minio/linux/reference/minio-mc.html) (`mc`, which speaks plain S3 and works against any S3-compatible endpoint, RustFS included) while your existing stack is still running. Run it as a container on the **same Docker network your compose stack uses** rather than on the host — the compose file never publishes the object store's port to the host (only the gateway's 80/443 are published), so `http://localhost:9000` is not reachable from outside the stack. The network is usually `<project-name>_default` (`paca_default` for a default install; run `docker network ls` if you're not sure).
+To migrate by hand, using [MinIO Client](https://min.io/docs/minio/linux/reference/minio-mc.html) (`mc`, which speaks plain S3 and works against any S3-compatible endpoint, RustFS included) while your existing stack is still running. Run it as a container on the **same Docker network your compose stack uses** rather than on the host — the compose file never publishes the object store's port to the host (only the gateway's 80/443 are published), so `http://localhost:9000` is not reachable from outside the stack. The network is usually `<project-name>_default` (`interstorm_default` for a default install; run `docker network ls` if you're not sure).
 
 From the directory holding your `docker-compose.yml` and `.env`:
 
@@ -149,29 +149,29 @@ From the directory holding your `docker-compose.yml` and `.env`:
    ```
 2. **Back up every object out of the running MinIO container** to a local directory (`quay.io/minio/mc` — MinIO's own Docker Hub images are gone, but this one is still published):
    ```bash
-   docker run --rm --network paca_default -v "$PWD/paca-attachments-backup:/backup" \
+   docker run --rm --network interstorm_default -v "$PWD/interstorm-attachments-backup:/backup" \
      --entrypoint /bin/sh quay.io/minio/mc -c "
        mc alias set old-minio http://minio:9000 '$STORAGE_ACCESS_KEY_ID' '$STORAGE_SECRET_ACCESS_KEY' &&
-       mc mirror old-minio/paca /backup
+       mc mirror old-minio/interstorm /backup
      "
    ```
 3. **Run the upgrade**, explicitly acknowledging that you've handled the migration yourself:
    ```bash
-   PACA_ACKNOWLEDGE_STORAGE_MIGRATION=1 bash upgrade.sh
+   INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 bash upgrade.sh
    ```
 4. **Copy the objects back up** into the new RustFS container once it's running — note the destination bucket needs creating first, unlike the source bucket above which the app already created:
    ```bash
-   docker run --rm --network paca_default -v "$PWD/paca-attachments-backup:/backup" \
+   docker run --rm --network interstorm_default -v "$PWD/interstorm-attachments-backup:/backup" \
      --entrypoint /bin/sh quay.io/minio/mc -c "
        mc alias set new-rustfs http://rustfs:9000 '$STORAGE_ACCESS_KEY_ID' '$STORAGE_SECRET_ACCESS_KEY' &&
-       mc mb new-rustfs/paca &&
-       mc mirror /backup new-rustfs/paca
+       mc mb new-rustfs/interstorm &&
+       mc mirror /backup new-rustfs/interstorm
      "
    ```
 5. Spot-check a few existing attachments load correctly in the app, then remove the backup directory. The old `minio_data` volume is already freed for you to remove — `upgrade.sh`'s final `docker compose up` passes `--remove-orphans`, which stops and removes the now-undefined `minio` container as part of the upgrade itself:
    ```bash
-   docker volume rm paca_minio_data
-   rm -rf ./paca-attachments-backup
+   docker volume rm interstorm_minio_data
+   rm -rf ./interstorm-attachments-backup
    ```
 
 Verified end-to-end (a real object round-tripped byte-for-byte through this exact sequence, against a MinIO container with no published port) before writing it up here.
@@ -183,18 +183,18 @@ If you'd rather not migrate right now, that's fine — the check runs before `up
 You don't have to migrate to upgrade. Run:
 
 ```bash
-PACA_KEEP_MINIO=1 bash upgrade.sh
+INTERSTORM_KEEP_MINIO=1 bash upgrade.sh
 ```
 
-(or, run interactively without `PACA_YES=1`, just answer "yes" when asked.) This gets you every other improvement in the release — nothing about your storage setup changes: `STORAGE_PROVIDER`/`STORAGE_ENDPOINT` in `.env` stay pointed at your existing `minio` container exactly as they are, and this run skips `--remove-orphans` so that container is left running completely undisturbed alongside the rest of the upgraded stack (it's no longer defined in the new `docker-compose.yml`, so it becomes an "orphan" Compose no longer manages — but an orphan that's still running stays reachable by its container/service name on the same Docker network exactly as before, which is all the API needs).
+(or, run interactively without `INTERSTORM_YES=1`, just answer "yes" when asked.) This gets you every other improvement in the release — nothing about your storage setup changes: `STORAGE_PROVIDER`/`STORAGE_ENDPOINT` in `.env` stay pointed at your existing `minio` container exactly as they are, and this run skips `--remove-orphans` so that container is left running completely undisturbed alongside the rest of the upgraded stack (it's no longer defined in the new `docker-compose.yml`, so it becomes an "orphan" Compose no longer manages — but an orphan that's still running stays reachable by its container/service name on the same Docker network exactly as before, which is all the API needs).
 
 This is a stopgap, not a long-term choice: MinIO's own open-source repository is archived, so it receives no more security patches going forward. Migrate whenever you get the chance, using the steps above — nothing about choosing this option now makes that migration any harder later.
 
 ### Helm users
 
-Helm has no equivalent of `upgrade.sh`'s hard-stop or its `PACA_KEEP_MINIO` option — a `helm upgrade` onto this chart version, applied to a release still running the bundled MinIO StatefulSet, deletes that StatefulSet (its template is simply gone from the new chart) and creates a new, empty RustFS object store instead — the upstream [rustfs/rustfs](https://artifacthub.io/packages/helm/rustfs/rustfs) chart, pulled in as a real dependency — with no warning if you never explicitly set `storage.provider` yourself (its default just changed out from under you). The PVC behind the deleted StatefulSet is orphaned, not deleted — your data isn't gone, but nothing points the app at it anymore.
+Helm has no equivalent of `upgrade.sh`'s hard-stop or its `INTERSTORM_KEEP_MINIO` option — a `helm upgrade` onto this chart version, applied to a release still running the bundled MinIO StatefulSet, deletes that StatefulSet (its template is simply gone from the new chart) and creates a new, empty RustFS object store instead — the upstream [rustfs/rustfs](https://artifacthub.io/packages/helm/rustfs/rustfs) chart, pulled in as a real dependency — with no warning if you never explicitly set `storage.provider` yourself (its default just changed out from under you). The PVC behind the deleted StatefulSet is orphaned, not deleted — your data isn't gone, but nothing points the app at it anymore.
 
-**Recommended: migrate first, then upgrade.** Follow the same `mc mirror` approach as the Compose steps above, adapted for Kubernetes — `kubectl port-forward svc/<release>-minio 9000:9000` (or a temporary `mc` Pod on the cluster network) in place of the `docker run --network` step, since there's no Docker network to attach to here, mirroring into `kubectl port-forward svc/<release>-rustfs-svc 9000:9000` once you've upgraded. Then `helm upgrade` normally. Also set `rustfs.secret.rustfs.access_key`/`secret_key` in your values file to whatever `secrets.storageAccessKeyId`/`storageSecretAccessKey` was — the bundled instance's credentials now live there instead (see `deploy/helm/paca/README.md`'s "Object storage" section); getting this one wrong fails loudly rather than silently, since the upstream chart refuses to render at all if both are left empty.
+**Recommended: migrate first, then upgrade.** Follow the same `mc mirror` approach as the Compose steps above, adapted for Kubernetes — `kubectl port-forward svc/<release>-minio 9000:9000` (or a temporary `mc` Pod on the cluster network) in place of the `docker run --network` step, since there's no Docker network to attach to here, mirroring into `kubectl port-forward svc/<release>-rustfs-svc 9000:9000` once you've upgraded. Then `helm upgrade` normally. Also set `rustfs.secret.rustfs.access_key`/`secret_key` in your values file to whatever `secrets.storageAccessKeyId`/`storageSecretAccessKey` was — the bundled instance's credentials now live there instead (see `deploy/helm/interstorm/README.md`'s "Object storage" section); getting this one wrong fails loudly rather than silently, since the upstream chart refuses to render at all if both are left empty.
 
 **Not ready to migrate?** Stay on your current chart version until you are — `helm upgrade` only ever changes what you tell it to. You can still pick up other fixes independently in the meantime by bumping just the application image tags (`--reuse-values --set api.image.tag=<newer>` etc.) without bumping the chart itself, as long as the newer images don't depend on other chart-level changes you'd also be skipping — check each release's notes.
 

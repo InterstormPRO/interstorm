@@ -1,6 +1,6 @@
 # Plugin System Overview
 
-Paca's plugin system lets developers extend the product without forking the core. Plugins can add UI surfaces (views, sidebar sections, task detail panels, project settings tabs), register backend HTTP routes, and run server-side logic with scoped access to the database and event bus.
+Interstorm PRO's plugin system lets developers extend the product without forking the core. Plugins can add UI surfaces (views, sidebar sections, task detail panels, project settings tabs), register backend HTTP routes, and run server-side logic with scoped access to the database and event bus.
 
 ## Goals
 
@@ -16,9 +16,9 @@ Paca's plugin system lets developers extend the product without forking the core
 
 ## Marketplace
 
-Paca includes an admin marketplace UI backed by a public GitHub catalog.
+Interstorm PRO includes an admin marketplace UI backed by a public GitHub catalog.
 
-- Catalog source: `Paca-AI/paca-plugins` (`catalog/plugins.json`)
+- Catalog source: `InterstormPRO/interstorm-plugins` (`catalog/plugins.json`)
 - Publish model: plugin developers contribute via pull requests
 - Install flow: API downloads artifact tarballs, installs assets, runs migrations, and loads the plugin runtime module
 
@@ -29,10 +29,10 @@ See [marketplace.md](marketplace.md) for schema and operational details.
 | Concept | Description |
 |---|---|
 | **Plugin** | A versioned bundle of frontend and/or backend code that declares its extension points in a manifest. |
-| **Extension Point** | A named slot in the Paca UI or backend where a plugin can inject behaviour. |
-| **Plugin Manifest** | A `plugin.json` file that declares the plugin's ID, version, minimum required Paca version (`minCoreVersion`), permissions, and extension point registrations. |
+| **Extension Point** | A named slot in the Interstorm PRO UI or backend where a plugin can inject behaviour. |
+| **Plugin Manifest** | A `plugin.json` file that declares the plugin's ID, version, minimum required Interstorm PRO version (`minCoreVersion`), permissions, and extension point registrations. |
 | **Plugin Registry** | The per-installation record of which plugins are installed, enabled, and at what version. |
-| **Plugin SDK** | The TypeScript (`@paca-ai/plugin-sdk-react`), Go (`github.com/Paca-AI/plugin-sdk-go`), and MCP (`@paca-ai/plugin-sdk-mcp`) packages that provide typed APIs against the Paca host. |
+| **Plugin SDK** | The TypeScript (`@interstormpro/plugin-sdk-react`), Go (`github.com/InterstormPRO/plugin-sdk-go`), and MCP (`@interstormpro/plugin-sdk-mcp`) packages that provide typed APIs against the Interstorm PRO host. |
 
 ## Architecture at a Glance
 
@@ -82,10 +82,10 @@ See [marketplace.md](marketplace.md) for schema and operational details.
 | `project.settings.tab` | Project settings | Adds a tab to the project settings page. |
 | `view` | Main content area | Registers a full view (e.g., Calendar, Workload) as a selectable board view. |
 | `project.page` / `admin.page` | Project / admin sidebar | A full page reached from a `navItems` entry in the project or admin sidebar. |
-| `app.page` | `/plugin-pages/{pluginId}/{slug}` | A full page at a top-level URL on the Paca origin, listed in no sidebar. Use it for an address an external service redirects the browser to (see [Plugin pages and callbacks](frontend-plugin-system.md#plugin-pages-and-callbacks)). |
+| `app.page` | `/plugin-pages/{pluginId}/{slug}` | A full page at a top-level URL on the Interstorm PRO origin, listed in no sidebar. Use it for an address an external service redirects the browser to (see [Plugin pages and callbacks](frontend-plugin-system.md#plugin-pages-and-callbacks)). |
 | `api.route` | Backend | Registers one or more HTTP routes under `/api/v1/plugins/{pluginId}/`. |
 | `event.handler` | Backend | Subscribes to core domain events (task created, sprint closed, etc.). |
-| `mcp.tools` | MCP server | Exposes AI-callable MCP tools through the Paca MCP server. |
+| `mcp.tools` | MCP server | Exposes AI-callable MCP tools through the Interstorm PRO MCP server. |
 
 ## Plugin Lifecycle
 
@@ -132,8 +132,8 @@ plugins/                          ← local plugin store
 
 The Plugin SDKs are now maintained in separate repositories:
 
-- **Backend SDK (Go)**: [github.com/Paca-AI/plugin-sdk-go](https://github.com/Paca-AI/plugin-sdk-go)
-- **Frontend SDK (React/TypeScript)**: [github.com/Paca-AI/plugin-sdk-react](https://github.com/Paca-AI/plugin-sdk-react)
+- **Backend SDK (Go)**: [github.com/InterstormPRO/plugin-sdk-go](https://github.com/InterstormPRO/plugin-sdk-go)
+- **Frontend SDK (React/TypeScript)**: [github.com/InterstormPRO/plugin-sdk-react](https://github.com/InterstormPRO/plugin-sdk-react)
 
 ## Related Documents
 

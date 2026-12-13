@@ -6,7 +6,7 @@ validated field values, **Fill document form** (`docauto_fill_form`) renders
 those values into the form's Word/Excel template or writes them out as JSON,
 and **Verify filled document** (`docauto_verify_document`) compares the filled
 file with the scan it came from and reports every disagreement. A fourth,
-**Send document** (`docauto_send_document`), takes the result out of Paca —
+**Send document** (`docauto_send_document`), takes the result out of Interstorm PRO —
 the finished file or the document as JSON — into an external system.
 Everything else about automations (triggers, conditions, graph, runs) is
 described in [automation-workflows.md](automation-workflows.md); this page
@@ -200,7 +200,7 @@ the comparison and the file formats live behind the docauto service.
 
 ## Sending the document on
 
-**Send document** (`docauto_send_document`) takes the result out of Paca. It
+**Send document** (`docauto_send_document`) takes the result out of Interstorm PRO. It
 resolves the document the same way the other blocks do — the node's pinned
 `document_id`, else the newest document the earlier blocks produced on the
 task — and puts it on the wire in one of two shapes:
@@ -505,7 +505,7 @@ not part of the settings page.
 Upstream publishes no image for it, so the production compose service stays behind
 the `doc-worker` profile and the install scripts decide whether to turn it on:
 `scripts/install.sh` and `scripts/upgrade.sh` resolve
-`${PACA_DOC_WORKER_IMAGE:-${PACA_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}`, check the
+`${INTERSTORM_DOC_WORKER_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}`, check the
 host can obtain it, and only then write the profile, the URL and a generated token
 into `.env`. A fork gets the image from its own
 [`.github/workflows/fork-images.yml`](../../.github/workflows/fork-images.yml) run,

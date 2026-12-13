@@ -59,7 +59,7 @@ docker compose -f deploy/docker-compose.dev.yml up -d postgres valkey
 
 The `kb` service (pgvector) is the separate knowledge-base database used by RAG.
 It is not published on a host port: start it when you need it and point the API
-at it explicitly (`.env`: `KB_APP_DSN=postgres://kb_app:kb-app-dev@localhost:5440/paca_kb?sslmode=disable`
+at it explicitly (`.env`: `KB_APP_DSN=postgres://kb_app:kb-app-dev@localhost:5440/interstorm_kb?sslmode=disable`
 and the matching `KB_READER_DSN`, after publishing the port with
 `-p 5440:5432`), or run the API in its container where the compose file already
 wires it. Leaving both DSNs unset runs the API with RAG disabled. See
@@ -105,13 +105,13 @@ Needs more than `go run` alone: Docker socket access (to spawn Goose sandbox con
 
 ```bash
 docker build -f services/agent-server/Dockerfile \
-  -t paca-agent-server-goose:dev services/agent-server
+  -t interstorm-agent-server-goose:dev services/agent-server
 
 cd services/agent-runner
-DATABASE_URL=postgres://paca:paca@localhost:5432/paca?sslmode=disable \
+DATABASE_URL=postgres://interstorm:interstorm@localhost:5432/interstorm?sslmode=disable \
 VALKEY_URL=redis://localhost:6379/0 \
 ENCRYPTION_KEY=3b4a93a4f2ffa732a5f7cf44b9a37050e49f5f9c3f105c3995432b9dd49e28ac \
-AGENT_SERVER_IMAGE=paca-agent-server-goose:dev \
+AGENT_SERVER_IMAGE=interstorm-agent-server-goose:dev \
 INTERNAL_API_KEY=dev-internal-key-change-in-production \
 AGENT_RUNNER_ALLOWED_AGENT_IDS='*' \
 go run ./cmd/agent-runner
@@ -139,7 +139,7 @@ make migrate-up   # requires DATABASE_URL to be set
 | Resource | Value |
 |---|---|
 | App login | `admin` / `adminpassword` |
-| PostgreSQL | `paca:paca@localhost:5432/paca` |
+| PostgreSQL | `interstorm:interstorm@localhost:5432/interstorm` |
 | RustFS console | `rustfsadmin` / `rustfsadmin` at http://localhost:9001 |
 
 These are intentionally weak defaults — never use them in production.
@@ -151,4 +151,4 @@ These are intentionally weak defaults — never use them in production.
 - `services/api` owns all persistent state changes and publishes domain events to Valkey Streams.
 - `services/realtime` consumes those events and fans them out to Socket.IO clients.
 - `services/agent-runner` reads agent trigger events from a separate Valkey Stream and manages Docker containers running Goose conversations over ACP.
-- `apps/mcp` is stateless; run it with `npx @paca-ai/paca-mcp` pointed at the running API.
+- `apps/mcp` is stateless; run it with `npx @interstormpro/interstorm-mcp` pointed at the running API.

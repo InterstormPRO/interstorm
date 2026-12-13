@@ -1,6 +1,6 @@
 # Service Boundaries
 
-Paca consists of one frontend application, an MCP server, and three backend services.
+Interstorm PRO consists of one frontend application, an MCP server, and three backend services.
 
 ## apps/web
 
@@ -20,7 +20,7 @@ Responsible for AI agent integration via the Model Context Protocol.
 
 Concerns:
 
-- MCP server implementation (`@paca-ai/paca-mcp` npm package);
+- MCP server implementation (`@interstormpro/interstorm-mcp` npm package);
 - translating MCP tool calls into REST calls to `services/api`, which enforces permissions per call (user mode and agent mode alike) and returns 403 for anything the caller isn't allowed to do;
 - dynamic loading of plugin-contributed MCP tools at startup;
 - BlockNote ↔ Markdown format conversion for descriptions and documents.
@@ -60,7 +60,7 @@ Concerns:
 
 - Socket.IO namespaces, rooms, and client connection lifecycle;
 - authentication and authorization of socket connections using contracts from `services/api`;
-- consumption of the `paca.events` Pub/Sub channel and the API's per-project change log (a Valkey Stream), which gives a client an ordered feed it can resume from its last applied change;
+- consumption of the `interstorm.events` Pub/Sub channel and the API's per-project change log (a Valkey Stream), which gives a client an ordered feed it can resume from its last applied change;
 - per-event authorization: the API's IAM engine, not this service, decides whether an account may see an event, and an account with no access to a project gets no feed of it at all;
 - transformation of internal domain events into client-safe real-time payloads;
 - broadcast of updates for boards, tasks, comments, agent conversation events, and collaboration signals (Yjs relay for docs and task descriptions).
@@ -73,13 +73,13 @@ Responsible for AI agent execution. Replaced `services/ai-agent` (Python/OpenHan
 
 Concerns:
 
-- consumption of agent trigger events from the `paca:agent:triggers` Valkey Stream;
+- consumption of agent trigger events from the `interstorm:agent:triggers` Valkey Stream;
 - spawning and managing Docker containers running Goose (one container per active `llm`-type conversation), driven over ACP;
 - brokering `acp`-type agent dispatch to a user's own `apps/acp-bridge` daemon over WebSocket;
 - writing conversation status and events directly to Postgres (`agent_conversations`, `agent_conversation_events`) — see the Boundary Rule below;
-- publishing conversation events to the `paca:agent:events` Valkey Stream and the `paca.events` Pub/Sub channel for real-time delivery;
-- pause/resume/stop/heartbeat via control messages on `paca:agent:triggers`, not REST endpoints;
-- repository access via the repository plugin adapter, mediated by tool calls the agent itself makes against the built-in Paca MCP server (short-lived tokens, no persistent credential storage).
+- publishing conversation events to the `interstorm:agent:events` Valkey Stream and the `interstorm.events` Pub/Sub channel for real-time delivery;
+- pause/resume/stop/heartbeat via control messages on `interstorm:agent:triggers`, not REST endpoints;
+- repository access via the repository plugin adapter, mediated by tool calls the agent itself makes against the built-in Interstorm PRO MCP server (short-lived tokens, no persistent credential storage).
 
 ## Boundary Rule
 
@@ -91,7 +91,7 @@ If a page needs to reflect state that can change from outside the current tab �
 
 The established pattern, followed throughout `apps/web`:
 
-1. `services/api` publishes a domain event at the point a state transition is persisted, through `events.Fanout` (events that also belong in the activity log) or `events.PublishRealtime` (realtime only: a view reorder, an environment status change, a doc folder, a member's role change). Both put it on the `paca.events` Valkey Pub/Sub channel and append it to the project's change log with a `seq` — see `internal/events/topics.go` for the topic convention (`<domain>.<verb>`, e.g. `sprint.updated`, `environment.status_changed`). Where a client can patch its cache with it, the call attaches the entity as it is after the change (`events.Event.Snapshot`).
+1. `services/api` publishes a domain event at the point a state transition is persisted, through `events.Fanout` (events that also belong in the activity log) or `events.PublishRealtime` (realtime only: a view reorder, an environment status change, a doc folder, a member's role change). Both put it on the `interstorm.events` Valkey Pub/Sub channel and append it to the project's change log with a `seq` — see `internal/events/topics.go` for the topic convention (`<domain>.<verb>`, e.g. `sprint.updated`, `environment.status_changed`). Where a client can patch its cache with it, the call attaches the entity as it is after the change (`events.Event.Snapshot`).
 2. `services/realtime` delivers the event to the sockets of a namespace-scoped Socket.IO room whose account the API confirms may read the event's resource, using the `authz` descriptor `events.AuthzFor` derives (`src/subscriber.ts`, `src/access.ts`). A client that joined with `sync:join` gets it from the change log instead, in order and resumable (`src/sync.ts`).
 3. `apps/web` handles it in one place: the ordered rule table `EVENT_RULES` in `src/lib/project-event-rules.ts`, driven by `useProjectRealtime` on the shared project socket — no bespoke socket listener per component. A rule patches the cache from the entity (`src/lib/cache-patch.ts`) or invalidates only the queries the event names.
 

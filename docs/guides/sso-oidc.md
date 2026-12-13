@@ -1,6 +1,6 @@
 # SSO / OpenID Connect
 
-Paca can let people sign in with an external identity provider (IdP) that speaks OpenID Connect: Google Workspace, Microsoft Entra ID, Okta, Keycloak, Authentik, Auth0, GitLab and others. Password sign-in keeps working alongside it unless you turn on [SSO-only mode](#sso-only-mode).
+Interstorm PRO can let people sign in with an external identity provider (IdP) that speaks OpenID Connect: Google Workspace, Microsoft Entra ID, Okta, Keycloak, Authentik, Auth0, GitLab and others. Password sign-in keeps working alongside it unless you turn on [SSO-only mode](#sso-only-mode).
 
 ## Who can configure it
 
@@ -8,16 +8,16 @@ Providers are managed under **Administration → Settings → Single sign-on (SS
 
 ## Before you start
 
-- Set `PUBLIC_URL` on the API to the address users reach Paca at (for example `https://paca.example.com`). The callback URL is built from it. Without it, the API falls back to the request's `Host` header (the bundled Caddy proxy preserves it); `X-Forwarded-Host` is ignored because clients can forge it.
-- Set `ENCRYPTION_KEY` so client secrets are encrypted at rest. Without it they are stored in plaintext, the same as every other secret in Paca.
+- Set `PUBLIC_URL` on the API to the address users reach Interstorm PRO at (for example `https://interstorm.example.com`). The callback URL is built from it. Without it, the API falls back to the request's `Host` header (the bundled Caddy proxy preserves it); `X-Forwarded-Host` is ignored because clients can forge it.
+- Set `ENCRYPTION_KEY` so client secrets are encrypted at rest. Without it they are stored in plaintext, the same as every other secret in Interstorm PRO.
 - The API server must be able to reach the IdP's issuer URL: it fetches the discovery document, signing keys, and token endpoint server-side.
 
 ## Setting up a provider
 
-1. In Paca, click **Add provider** and enter a display name. The slug is derived from the name; it appears in the callback URL, so keep it stable once in use.
+1. In Interstorm PRO, click **Add provider** and enter a display name. The slug is derived from the name; it appears in the callback URL, so keep it stable once in use.
 2. Copy the **Callback URL** shown in the dialog (`{PUBLIC_URL}/api/v1/auth/sso/{slug}/callback`).
 3. At your IdP, create an OpenID Connect / OAuth 2.0 **web application** client with that URL as its redirect URI. Note the client ID and secret.
-4. Back in Paca, fill in the **Issuer URL**, **Client ID** and **Client secret**, then save. An enabled provider is checked against the issuer's discovery document when you save, so a typo shows up immediately.
+4. Back in Interstorm PRO, fill in the **Issuer URL**, **Client ID** and **Client secret**, then save. An enabled provider is checked against the issuer's discovery document when you save, so a typo shows up immediately.
 
 Common issuer URLs:
 
@@ -47,18 +47,18 @@ To limit a provider to members of specific IdP groups or roles, turn on **Requir
 - **Group claim** — the ID token claim that lists the user's groups or roles, such as `groups` or `roles`. A dotted path reads a nested claim (Keycloak realm roles: `realm_access.roles`). A claim whose own name contains dots, such as `https://example.com/groups`, is matched as written first.
 - **Allowed groups** — comma-separated values; the user needs at least one. Use stable identifiers (Entra group object IDs, not display names). Matching is exact and case-sensitive.
 
-The check runs on the **verified ID token** after the code exchange and before any account is looked up, linked or created, so it applies to returning users as well as first-time ones: removing someone from the IdP group locks them out at their next SSO sign-in (existing Paca sessions are not revoked). A denied sign-in creates no account and no identity link. The claim may be a string or a list of strings. It fails closed: a missing, `null`, empty, non-string or otherwise malformed claim is denied, and the user sees the generic `group_not_allowed` error. The API log records the reason (`sso: sign-in denied by group policy`) without printing the claim contents. Userinfo-endpoint claims are not consulted. When the policy is off, the claim settings are ignored and sign-in behaves as before. Mapping groups to Paca roles is not supported.
+The check runs on the **verified ID token** after the code exchange and before any account is looked up, linked or created, so it applies to returning users as well as first-time ones: removing someone from the IdP group locks them out at their next SSO sign-in (existing Interstorm PRO sessions are not revoked). A denied sign-in creates no account and no identity link. The claim may be a string or a list of strings. It fails closed: a missing, `null`, empty, non-string or otherwise malformed claim is denied, and the user sees the generic `group_not_allowed` error. The API log records the reason (`sso: sign-in denied by group policy`) without printing the claim contents. Userinfo-endpoint claims are not consulted. When the policy is off, the claim settings are ignored and sign-in behaves as before. Mapping groups to Interstorm PRO roles is not supported.
 
 ### Microsoft Entra ID
 
 1. In the app registration, open **Token configuration → Add groups claim** and choose the group types you need. To keep tokens small, pick **Groups assigned to the application** and assign only the intended groups to the enterprise application. (Alternatively, define **App roles** and use the `roles` claim.)
-2. In Paca, set **Group claim** to `groups` (or `roles`) and **Allowed groups** to the group object IDs (GUIDs) from Entra.
+2. In Interstorm PRO, set **Group claim** to `groups` (or `roles`) and **Allowed groups** to the group object IDs (GUIDs) from Entra.
 
-**Groups overage.** Entra stops emitting `groups` when a user belongs to too many groups (200 in a JWT) and sends a reference to Microsoft Graph instead (`_claim_names` / `_claim_sources`). Paca does not resolve that reference, so such users are **denied**. Avoid it by emitting only groups assigned to the application, or by using app roles.
+**Groups overage.** Entra stops emitting `groups` when a user belongs to too many groups (200 in a JWT) and sends a reference to Microsoft Graph instead (`_claim_names` / `_claim_sources`). Interstorm PRO does not resolve that reference, so such users are **denied**. Avoid it by emitting only groups assigned to the application, or by using app roles.
 
 ### Other providers
 
-Any OpenID Connect provider that puts groups or roles in the ID token works: configure the provider to include the claim (Okta: a `groups` claim with a filter on the authorization server; Keycloak: a *Group Membership* or *User Realm Role* mapper with *Add to ID token* on, or the built-in `realm_access.roles`), then enter its name and the allowed values in Paca.
+Any OpenID Connect provider that puts groups or roles in the ID token works: configure the provider to include the claim (Okta: a `groups` claim with a filter on the authorization server; Keycloak: a *Group Membership* or *User Realm Role* mapper with *Add to ID token* on, or the built-in `realm_access.roles`), then enter its name and the allowed values in Interstorm PRO.
 
 ## SSO-only mode
 
@@ -77,7 +77,7 @@ SSO sign-in itself is unchanged: the provider options, the [group policy](#restr
 
 ### The default super admin
 
-The default super admin is the account Paca creates at startup from `ADMIN_USERNAME` / `ADMIN_PASSWORD`. Every API start marks that account in the database (`users.bootstrap_admin`), and only one account holds the mark. If you change `ADMIN_USERNAME`, the mark moves to the newly configured account at the next start. The mark is never set through the API, and giving another account a role does not move it. If the marked account is renamed, the next start creates a new account named `ADMIN_USERNAME` and moves the mark to it.
+The default super admin is the account Interstorm PRO creates at startup from `ADMIN_USERNAME` / `ADMIN_PASSWORD`. Every API start marks that account in the database (`users.bootstrap_admin`), and only one account holds the mark. If you change `ADMIN_USERNAME`, the mark moves to the newly configured account at the next start. The mark is never set through the API, and giving another account a role does not move it. If the marked account is renamed, the next start creates a new account named `ADMIN_USERNAME` and moves the mark to it.
 
 Its password sign-in still goes through the rest of the **Login security** policy, so the MFA requirement and IP allow-lists still apply to it. Consider turning them on for its role: in an SSO-only instance it is the only account a password can open.
 
@@ -91,7 +91,7 @@ Disabling or deleting the last enabled provider while SSO-only mode is on leaves
 
 ## How sign-in resolves an account
 
-A returning user is recognised by the provider's stable subject (`sub`) claim, not by email, so changing an email at the IdP does not change which Paca account they land in. For a first-time sign-in:
+A returning user is recognised by the provider's stable subject (`sub`) claim, not by email, so changing an email at the IdP does not change which Interstorm PRO account they land in. For a first-time sign-in:
 
 1. With *Link existing accounts by email* on, a verified email matching an active account signs in as that account.
 2. Otherwise, if an account already owns that email, sign-in is refused (`account_exists`) rather than creating a duplicate.
@@ -106,7 +106,7 @@ The API fetches each issuer's discovery document and signing keys itself. To kee
 
 Like password login, `/auth/sso/{slug}/login` and `/callback` are rate-limited per client IP — `AUTH_RATE_LIMIT_PER_MINUTE`, default 20 per endpoint (the IP is the rightmost `X-Forwarded-For` entry, which the reverse proxy sets). The limit is per API instance.
 
-Deleting a Paca user keeps them out: user deletion is a soft delete, so their SSO link stays attached to the deleted account and they are not re-provisioned. (`user_identities.user_id` cascades on a hard delete, so if Paca ever gains a hard-delete path, the same identity could then provision a fresh account.) Deleting a provider removes its links but keeps the accounts.
+Deleting an Interstorm PRO user keeps them out: user deletion is a soft delete, so their SSO link stays attached to the deleted account and they are not re-provisioned. (`user_identities.user_id` cascades on a hard delete, so if Interstorm PRO ever gains a hard-delete path, the same identity could then provision a fresh account.) Deleting a provider removes its links but keeps the accounts.
 
 ## Security notes
 

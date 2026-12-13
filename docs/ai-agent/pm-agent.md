@@ -1,7 +1,7 @@
 # AI Agent — PM / Business Analyst Agent (design)
 
 > **Status:** implemented — the Analyst role, `task.status_category` and the
-> Refinement status ship in the IAM change; the `paca-analyst` bundled skill
+> Refinement status ship in the IAM change; the `interstorm-analyst` bundled skill
 > ships with the agent change (see [Delivery](#delivery-two-prs)).
 
 ## Summary
@@ -12,7 +12,7 @@ reads the project's linked repositories (read-only), checks requests against
 what already exists on the board and in the code, and writes the outcome as
 **draft** tasks in a **Refinement** status. Drafts are persisted, visible to the
 team and resumable by anyone. Only a human moves a draft out of Refinement
-(approval); from then on the task follows Paca's existing assignment paths and
+(approval); from then on the task follows Interstorm PRO's existing assignment paths and
 developer agents can pick it up.
 
 It reuses existing building blocks rather than adding a subsystem:
@@ -21,19 +21,19 @@ It reuses existing building blocks rather than adding a subsystem:
 |---|---|
 | Chat without a task | `AgentChatSession` / chat-message conversations |
 | Persona preset | `ba` skill template (`service/agent/skill_templates.go`) |
-| Workflow | new bundled skill `paca-analyst` (`platform/bundledskills/content/`) |
-| Task / doc writes | Paca MCP (`create_task`, `update_task`, task links, `write_doc`, `ask_user_question`) |
+| Workflow | new bundled skill `interstorm-analyst` (`platform/bundledskills/content/`) |
+| Task / doc writes | Interstorm PRO MCP (`create_task`, `update_task`, task links, `write_doc`, `ask_user_question`) |
 | Code reading | MCP `workspace_inspect` / `workspace_prepare` (clone uses a **read** credential) |
 | Read-only + "only humans approve" | IAM: new seeded **Analyst** project role, conditioned on a new `task.status_category` attribute |
 | Draft state | existing `refinement` status category (already in `domain/task/entity.go`, not seeded today) |
 
 ## Problem
 
-Paca's agents implement tasks well, but turning a vague idea or bug report into
+Interstorm PRO's agents implement tasks well, but turning a vague idea or bug report into
 a well-specified backlog item is still manual. The pieces exist — BA and PO
-skill templates, `paca-epic`, `paca-clarify`, `ask_user_question` — but:
+skill templates, `interstorm-epic`, `interstorm-clarify`, `ask_user_question` — but:
 
-- the BA/PO templates only produce text; `paca-epic` creates tasks directly with
+- the BA/PO templates only produce text; `interstorm-epic` creates tasks directly with
   no human gate;
 - no agent can be made read-only for code: a `provider_cli` agent runs with
   permission prompts skipped, so the only boundary is IAM, and no seeded role
@@ -169,7 +169,7 @@ is authorized on the task it starts from, so a draft may link to any task.
 
 ### Role-policy skill and docs
 
-- `paca-role-policy` content lists the new condition key in its `## Conditions`
+- `interstorm-role-policy` content lists the new condition key in its `## Conditions`
   table (no test enforces condition keys; its JSON examples are validated).
 - `docs/guides/roles-and-policies.md` documents the Analyst role, the new
   attribute, and the optional Deny recipe below.
@@ -186,9 +186,9 @@ added: skill templates are only served by `GET /agents/skill-templates`, which
 nothing in the web app consumes, and no code links a template to a role. The
 create-agent dialog's **Business Analyst** preset (`AGENT_PRESETS` in
 `apps/web/src/lib/agent-api.ts`, whose prompt is what new agents actually get)
-and the `ba` template both defer to `paca-analyst`, so the persona and the skill
+and the `ba` template both defer to `interstorm-analyst`, so the persona and the skill
 do not drift: drafts go in the refinement-category status, and an assigned task
-routes to `paca-analyst`. `po-assistant` is left as is.
+routes to `interstorm-analyst`. `po-assistant` is left as is.
 
 Supported agent types:
 
@@ -197,10 +197,10 @@ Supported agent types:
   credentials, so read-only is **trust-based** (the skill forbids commit/push).
   Stated in the docs.
 
-### Bundled skill `paca-analyst`
+### Bundled skill `interstorm-analyst`
 
-`content/paca-analyst.md` (plus `paca-analyst.agent.md` only if the agent flavor
-must differ), registered in `catalog.go` and added to the `paca` / `paca.agent`
+`content/interstorm-analyst.md` (plus `interstorm-analyst.agent.md` only if the agent flavor
+must differ), registered in `catalog.go` and added to the `interstorm` / `interstorm.agent`
 router table. Its content defines the behavior below.
 
 #### Conversation style
@@ -217,7 +217,7 @@ router table. Its content defines the behavior below.
 
 1. Understand the problem and who it is for.
 2. **References:** ask whether the user has something similar to point to — an
-   existing Paca feature, another product, a mockup, screenshot or link.
+   existing Interstorm PRO feature, another product, a mockup, screenshot or link.
    Optional; captured under References when given.
 3. **Fit check:** compare the request with the board (`list_tasks`), the code,
    `ROADMAP.md` and project docs, and say which applies:
@@ -258,7 +258,7 @@ title, status), proposing to extend rather than duplicate:
 
 - **Small** request → one task in Refinement.
 - **Large** request → an epic plus 3–8 stories, all in Refinement, plus a spec
-  doc (`paca-epic` shape; stories reference `Part of #<epic>`).
+  doc (`interstorm-epic` shape; stories reference `Part of #<epic>`).
 - The analyst states which shape it chose and why; the user may override.
 - It summarizes what it will create, then creates drafts without a separate
   confirmation (approval is the gate), and reports task numbers plus how to
@@ -353,11 +353,11 @@ check result.
 - Analyst role + policy in the default-roles manifest.
 - Refinement in `seedDefaultTaskStatuses`.
 - Migration `000082_…`.
-- `paca-role-policy` skill and `docs/guides/roles-and-policies.md` updates.
+- `interstorm-role-policy` skill and `docs/guides/roles-and-policies.md` updates.
 
 **PR 2 — `feat(agent)`: PM / Business Analyst agent**
 
-- `paca-analyst` bundled skill, catalog entry, router row.
+- `interstorm-analyst` bundled skill, catalog entry, router row.
 - `ba` template content update.
 - This document (status → implemented), `default-skills.md`, `docs/README.md`
   index, `ROADMAP.md`.
@@ -373,15 +373,15 @@ check result.
   each row as a test, plus read credential allowed / write credential denied.
 - Migration: adds Refinement only where missing, safe to re-run, Analyst role
   present in every project.
-- Existing `paca-role-policy` coverage test and default-roles manifest tests pass.
+- Existing `interstorm-role-policy` coverage test and default-roles manifest tests pass.
 
 **PR 2**
 
-- Bundled-skill catalog tests (`TestList_PacaFeatureSkills` etc.) cover
-  `paca-analyst`.
+- Bundled-skill catalog tests (`TestList_InterstormFeatureSkills` etc.) cover
+  `interstorm-analyst`.
 
-Loader, scope and migration tests need Postgres: they read `PACA_TEST_PG_DSN`
-and skip when it is unset (CI's unit job does not set it; the `PACA_E2E=1`
+Loader, scope and migration tests need Postgres: they read `INTERSTORM_TEST_PG_DSN`
+and skip when it is unset (CI's unit job does not set it; the `INTERSTORM_E2E=1`
 suite applies real migrations).
 - Optional Playwright e2e, if existing agent e2e patterns allow: chat with an
   analyst, a draft appears in Refinement, its approve attempt is refused.

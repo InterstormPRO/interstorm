@@ -1,6 +1,6 @@
 # Roles and policies
 
-Paca controls who can do what with **roles**. A role is a JSON *policy*: a list of statements that allow or deny *actions* on *resources*, optionally under *conditions*. The model is the same as AWS IAM. This guide covers the policy format, the web editor and worked examples. For a one-page overview of the whole model see [IAM authorization](iam-authorization.md). For how the API enforces it see [Authorization architecture](../architecture/authorization.md); for the endpoints see [Roles and policies API](../api/roles-and-policies.md).
+Interstorm PRO controls who can do what with **roles**. A role is a JSON *policy*: a list of statements that allow or deny *actions* on *resources*, optionally under *conditions*. The model is the same as AWS IAM. This guide covers the policy format, the web editor and worked examples. For a one-page overview of the whole model see [IAM authorization](iam-authorization.md). For how the API enforces it see [Authorization architecture](../architecture/authorization.md); for the endpoints see [Roles and policies API](../api/roles-and-policies.md).
 
 > Upgrading from an earlier release? Roles and project roles were converted automatically, but **restricted agents and environments were not**: they are open to everyone who can see the project until you recreate the restriction with a `Deny` role (see [Restrict an agent](#restrict-an-agent)). Read [Upgrading](../deployment/README.md#upgrading-to-iam-authorization-migrations-000064-000068) first, and **back up your database before upgrading**.
 
@@ -18,7 +18,7 @@ Paca controls who can do what with **roles**. A role is a JSON *policy*: a list 
 - **Role names mean nothing.** Only the policy counts. Edits apply on the next request.
 - **A project member with no role sees nothing** in the project.
 
-Built-in roles: platform roles `SUPER_ADMIN` (everything), `ADMIN` (runs users, projects, agents, plugins and settings; can read roles but not define or assign them) and `USER` (the default every new account starts with). Every new project gets the project roles `Admin`, `Editor`, `Analyst`, `Chat operator` and `Viewer`. `Chat operator` is the least a member needs to hold a conversation with the project's agents — read agents, conversations and documents, write conversations — and nothing else; see [Chat tab](../product/chat-tab.md#roles). `Analyst` is meant for PM / business-analyst agents: it reads the project and its code (`git:read`), writes docs and chats, and writes tasks only while they are in a refinement-category status and have no assignee or sprint, so it can draft work but cannot push code, hand a draft to anyone, or move it out of Refinement. Auto-assign skips drafts until they leave Refinement (see [PM / business analyst agent](../ai-agent/pm-agent.md)). Built-in roles marked *system* can be edited like any other role (by anyone allowed to write roles) but cannot be deleted; Paca creates them if missing and never overwrites your edits on restart or upgrade. A project's Roles page lists the project's own roles plus the workspace roles already attached to someone inside that project.
+Built-in roles: platform roles `SUPER_ADMIN` (everything), `ADMIN` (runs users, projects, agents, plugins and settings; can read roles but not define or assign them) and `USER` (the default every new account starts with). Every new project gets the project roles `Admin`, `Editor`, `Analyst`, `Chat operator` and `Viewer`. `Chat operator` is the least a member needs to hold a conversation with the project's agents — read agents, conversations and documents, write conversations — and nothing else; see [Chat tab](../product/chat-tab.md#roles). `Analyst` is meant for PM / business-analyst agents: it reads the project and its code (`git:read`), writes docs and chats, and writes tasks only while they are in a refinement-category status and have no assignee or sprint, so it can draft work but cannot push code, hand a draft to anyone, or move it out of Refinement. Auto-assign skips drafts until they leave Refinement (see [PM / business analyst agent](../ai-agent/pm-agent.md)). Built-in roles marked *system* can be edited like any other role (by anyone allowed to write roles) but cannot be deleted; Interstorm PRO creates them if missing and never overwrites your edits on restart or upgrade. A project's Roles page lists the project's own roles plus the workspace roles already attached to someone inside that project.
 
 ## Policy reference
 
@@ -51,7 +51,7 @@ Unknown fields are rejected.
 
 ### Actions
 
-`domain:verb`, for example `tasks:write`. `*` is every action and `tasks:*` every action of the `tasks` domain. No other wildcard forms exist. An action Paca does not know is rejected when you save.
+`domain:verb`, for example `tasks:write`. `*` is every action and `tasks:*` every action of the `tasks` domain. No other wildcard forms exist. An action Interstorm PRO does not know is rejected when you save.
 
 | Domain | Actions | Controls |
 |---|---|---|

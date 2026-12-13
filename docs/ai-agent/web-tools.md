@@ -1,6 +1,6 @@
 # Web Tools — `web_search`, `web_fetch`, `save_page_to_knowledge`
 
-Three MCP tools that let an agent read the internet. They are offered on the built-in Paca
+Three MCP tools that let an agent read the internet. They are offered on the built-in Interstorm PRO
 server (`apps/mcp`, `src/tools/web-tools.ts`), so all three execution planes get the same tools
 from the same code: the in-process chat loop with no sandbox, a Goose container, and a provider
 CLI reached over the ACP bridge.

@@ -2,7 +2,7 @@
 
 What `services/realtime` delivers to web clients while an agent conversation runs, and how `apps/web` consumes it. The delivery model itself (rooms, per-event authorization, the resumable change feed) is described in the [realtime service README](../../services/realtime/README.md); this page covers the agent-specific messages.
 
-All of them are Socket.IO `event` messages of the shape `{ "type": "<type>", "payload": { ... } }` published by `services/agent-runner` (and, for `agent.session.started`, `services/api`) on the `paca.events` Valkey Pub/Sub channel. They are **ephemeral**: they are not part of the project's change log, so a client that missed one (a dropped connection) learns the final state from the persisted conversation events and a refetch, not from replay. A conversation's history lives in `agent_conversation_events`, written by `agent-runner` directly.
+All of them are Socket.IO `event` messages of the shape `{ "type": "<type>", "payload": { ... } }` published by `services/agent-runner` (and, for `agent.session.started`, `services/api`) on the `interstorm.events` Valkey Pub/Sub channel. They are **ephemeral**: they are not part of the project's change log, so a client that missed one (a dropped connection) learns the final state from the persisted conversation events and a refetch, not from replay. A conversation's history lives in `agent_conversation_events`, written by `agent-runner` directly.
 
 ---
 

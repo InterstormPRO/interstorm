@@ -1,6 +1,6 @@
 # AI Agent — Database Schema
 
-This document describes the tables that support AI Agents in Paca — both **project agents** (owned by a single project) and **global agents** (owned by none, invited into projects on demand). It reflects the actual current schema, not the original design; see `services/api/migrations/` for the authoritative, ordered source of truth.
+This document describes the tables that support AI Agents in Interstorm PRO — both **project agents** (owned by a single project) and **global agents** (owned by none, invited into projects on demand). It reflects the actual current schema, not the original design; see `services/api/migrations/` for the authoritative, ordered source of truth.
 
 For the full workspace-wide schema (users, projects, tasks, etc.), see [`docs/architecture/database-schema.md`](../architecture/database-schema.md), which includes this same DBML alongside everything else.
 
@@ -12,7 +12,7 @@ For the full workspace-wide schema (users, projects, tasks, etc.), see [`docs/ar
 | `000010_add_trigger_prompts_to_agents.sql`, `000019_drop_agent_trigger_prompts.sql` | Added, then dropped, per-trigger system prompt columns on `agents` — superseded by the agent execution service's fixed trigger-context skills. Net effect on the current schema: none. |
 | `000017_add_agent_environment_variables.sql` | Adds `agent_environment_variables`: per-agent secret env vars, encrypted at rest, injected into the sandbox at run time. |
 | `000020_drop_agent_clone_pr_permissions.sql` | Drops `agents.can_clone_repos`/`can_create_prs` — cloning and PR creation became runtime capabilities available to every agent, not a per-agent toggle. |
-| `000022_add_acp_agents.sql` | Adds ACP (Agent Client Protocol) agents: `agent_type` ('llm' \| 'acp'), `acp_provider`, `acp_command`, `acp_bridge_token_hash`. An ACP agent delegates to a coding CLI the user runs locally, connected over an authenticated bridge daemon, instead of running an LLM loop in Paca's own infrastructure. |
+| `000022_add_acp_agents.sql` | Adds ACP (Agent Client Protocol) agents: `agent_type` ('llm' \| 'acp'), `acp_provider`, `acp_command`, `acp_bridge_token_hash`. An ACP agent delegates to a coding CLI the user runs locally, connected over an authenticated bridge daemon, instead of running an LLM loop in Interstorm PRO's own infrastructure. |
 | `000031_add_global_agents.sql` | Adds **global agents** — see below. |
 | `000095_agent_memories.sql` | Adds `agent_memories`: what an agent remembers across conversations, scoped to one project or to the project-less (global chat) scope. `embedding vector(768)` is added only where the `vector` extension is available. |
 | `000096_skill_packages.sql` | Multi-file skills: adds the workspace catalog `skill_packages` + `skill_package_files`, and a nullable `agent_skills.package_id` so attaching to an agent is still an `agent_skills` row — see below. |
@@ -80,7 +80,7 @@ Table agents {
   max_iterations integer [not null, default: 50, note: 'Hard cap on agent reasoning steps per conversation']
   timeout_minutes integer [not null, default: 30, note: 'Wall-clock timeout for a single conversation']
   web_enabled boolean [not null, default: true, note: '000125. Kill switch for web_search / web_fetch / save_page_to_knowledge, read beside the deployment\'s web_search_settings.enabled row. True for every agent, including the ones created before it: the switch refuses, it never grants.']
-  git_committer_name varchar [not null, default: 'paca-agent']
+  git_committer_name varchar [not null, default: 'interstorm-agent']
   git_committer_email varchar [not null]
 
   created_by uuid [null, ref: > users.id]
@@ -206,7 +206,7 @@ Table skill_package_files {
 
 ### `agent_memories` (000095)
 
-Facts an agent chose to remember across conversations — saved by the agent itself through the Paca MCP `memory_save` tool, or written by a human from the agent's Memory tab. A chat agent gets the three most relevant rows added to each turn's system prompt; see [chat-agent.md](chat-agent.md#memory).
+Facts an agent chose to remember across conversations — saved by the agent itself through the Interstorm PRO MCP `memory_save` tool, or written by a human from the agent's Memory tab. A chat agent gets the three most relevant rows added to each turn's system prompt; see [chat-agent.md](chat-agent.md#memory).
 
 Scope is exact, never fuzzy: a row belongs to one project **or** to the project-less scope, and a turn only ever recalls its own scope, so a global agent invited into several projects cannot carry one project's notes into another.
 

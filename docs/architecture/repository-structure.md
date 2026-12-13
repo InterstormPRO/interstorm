@@ -1,9 +1,9 @@
 # Repository Structure
 
-Paca is a monorepo with clearly separated runtime surfaces, tooling, and documentation.
+Interstorm PRO is a monorepo with clearly separated runtime surfaces, tooling, and documentation.
 
 ```text
-paca/
+interstorm/
 ├── README.md
 ├── CONTRIBUTING.md
 ├── CODE_OF_CONDUCT.md
@@ -14,7 +14,7 @@ paca/
 ├── docs/                       # Architecture, guides, API, and plugin documentation
 ├── apps/
 │   ├── web/                    # React + TanStack Start + shadcn/ui frontend
-│   ├── mcp/                    # @paca-ai/paca-mcp MCP server (npm package)
+│   ├── mcp/                    # @interstormpro/interstorm-mcp MCP server (npm package)
 │   └── e2e/                    # Playwright end-to-end test suite
 ├── services/
 │   ├── api/                    # Go + Gin application backend

@@ -55,7 +55,7 @@ Name uniqueness is two partial indexes: `(lower(name)) WHERE project_id IS NULL`
 
 MCP tools (`apps/mcp`), all read-only, all filtered by the caller's bindings: `sql_list_connections` · `sql_list_tables` · `sql_table_schema` · `sql_query`, and `onec_list_connections` · `onec_list_entities` · `onec_entity_data`.
 
-Two bundled skills carry the procedure: `data-analyst` (which source answers which question, discover before you query, one statement per call, row caps and paging, period comparison, answer shape — number, table, caveat — and when to offer a chart) and `db-navigator` (the 1C entity glossary: prefixes, typical entity sets, register records versus balance tables, field glossary). Both are routed from the `paca` router and are in the skill list for both flavors; see [default-skills.md](../ai-agent/default-skills.md).
+Two bundled skills carry the procedure: `data-analyst` (which source answers which question, discover before you query, one statement per call, row caps and paging, period comparison, answer shape — number, table, caveat — and when to offer a chart) and `db-navigator` (the 1C entity glossary: prefixes, typical entity sets, register records versus balance tables, field glossary). Both are routed from the `interstorm` router and are in the skill list for both flavors; see [default-skills.md](../ai-agent/default-skills.md).
 
 ## UI
 

@@ -17,14 +17,14 @@ A dialog is created by sending the first message. Pick the agent in the composer
 
 ## Two ways to answer
 
-A **chat agent** answers in-process: the runner calls the agent's LLM directly and the agent's MCP tools are its only way to touch Paca. That is fast — one provider round-trip, no container — but the agent cannot execute anything.
+A **chat agent** answers in-process: the runner calls the agent's LLM directly and the agent's MCP tools are its only way to touch Interstorm PRO. That is fast — one provider round-trip, no container — but the agent cannot execute anything.
 
 The **Code Interpreter** switch moves an *existing* dialog onto the sandbox path:
 
 | | Fast answer | Sandbox (Code Interpreter) |
 |---|---|---|
 | Runs on | the chat agent, in-process | an ordinary `llm` agent in a container |
-| Can do | read/write Paca through MCP tools | everything above **plus** python, node, bash, files, `pip` — and verifying its own answer |
+| Can do | read/write Interstorm PRO through MCP tools | everything above **plus** python, node, bash, files, `pip` — and verifying its own answer |
 | First answer | immediate | a container start (seconds, longer on a cold image) |
 | History | the dialog's events | the same events — nothing is copied or lost |
 | Cost | one provider call | a sandbox turn |
@@ -44,7 +44,7 @@ A chat agent is only as good as what it is given. Four kinds of context are conf
 
 ### Answers from a knowledge base
 
-A knowledge base is a workspace library. An administrator creates it under **Settings → Knowledge bases**, adds documents (uploads, project docs, or pages by URL) and Paca splits them into passages and embeds them with the provider from **Settings → Embeddings**. The built-in provider works offline and needs no key, but it matches vocabulary rather than meaning; a real embedding model is what lets *"how do we deploy"* find a passage that says *"releases ship on Fridays"*.
+A knowledge base is a workspace library. An administrator creates it under **Settings → Knowledge bases**, adds documents (uploads, project docs, or pages by URL) and Interstorm PRO splits them into passages and embeds them with the provider from **Settings → Embeddings**. The built-in provider works offline and needs no key, but it matches vocabulary rather than meaning; a real embedding model is what lets *"how do we deploy"* find a passage that says *"releases ship on Fridays"*.
 
 Binding is the whole authorization story: on its **Knowledge** tab an agent is given the bases it may search, and it never reads any other. With **Answer from the knowledge base** on — the switch on the agent's **Overview** tab, `auto` in the API — the message is searched against those bases *before* the model is called, and the five best passages, within a character budget, are placed ahead of the question as evidence with the instruction to cite them by number and to treat the question as outranking them. The agent can still call `rag_search` itself when different wording would retrieve more.
 
@@ -124,7 +124,7 @@ Every card carries its own **Download** link, and the preview offers it too. It 
 
 **On a phone** the preview opens as a bottom sheet that is dismissed by swiping it down (or tapping outside); on a desktop it is a centred dialog. The body is the same: an image, a PDF viewer, a sandboxed HTML frame, rendered Markdown or plain text — and, for an Office document, the PDF the API rendered from it. It is sized with `dvh` units so it fits without clipping.
 
-**Sandbox.** HTML — from a fence or from an attached `.html` file — runs in an iframe with `sandbox="allow-scripts"` and without `allow-same-origin`, so it gets an opaque origin: it cannot read Paca's cookies, storage or DOM, navigate the top window or open popups. The API adds the same guarantee with a CSP `sandbox` header, so opening the content URL directly is no looser. Text kinds (Markdown, text, JSON) are fetched by the app and rendered by React, never injected as HTML.
+**Sandbox.** HTML — from a fence or from an attached `.html` file — runs in an iframe with `sandbox="allow-scripts"` and without `allow-same-origin`, so it gets an opaque origin: it cannot read Interstorm PRO's cookies, storage or DOM, navigate the top window or open popups. The API adds the same guarantee with a CSP `sandbox` header, so opening the content URL directly is no looser. Text kinds (Markdown, text, JSON) are fetched by the app and rendered by React, never injected as HTML.
 
 ### Plan mode
 
@@ -137,7 +137,7 @@ With **Code Interpreter** on, that directive is the "plan, then build" workflow:
 *"Сделай презентацию для инвестора"*, *"собери отчёт в Word"*, *"выгрузи бюджет в Excel"* — ask in the dialog and the file comes back attached to the answer. The agent builds it with its office tools (`create_document`, `create_spreadsheet`, `create_presentation`), which render the bytes inside the agent runtime and attach them to the same thread as any other artifact: a card with the name, the kind, a preview and a direct download. No switch is needed and nothing is executed: it works in a plain dialog, in a sandbox dialog and in a run alike.
 
 - **Formats.** Word (`.docx`) and PDF from headings, paragraphs, bullet and numbered lists, quotes, tables and page breaks; Excel (`.xlsx`, several sheets, real numbers so formulas work) or CSV (UTF-8 with a BOM, so Excel opens it without a locale dance); PowerPoint (`.pptx`, 16:9, speaker notes). Russian and English text both render — the PDF writer ships its own Cyrillic-capable font.
-- **It is a file, not a page.** The request never becomes a document in the project's **Docs** tab: that is what `write_doc` does, and a deliverable you hand over is not that. If you want a Paca page *and* a file, ask for both.
+- **It is a file, not a page.** The request never becomes a document in the project's **Docs** tab: that is what `write_doc` does, and a deliverable you hand over is not that. If you want an Interstorm PRO page *and* a file, ask for both.
 - **Revising.** Ask for changes in the same dialog: the agent builds the file again under a new name, so the earlier version stays in the thread. A file over the 10 MB attachment limit is refused with an explanation rather than silently truncated.
 - **When the sandbox is still the better tool.** Content that has to be computed or drawn first — numbers from a database, a matplotlib chart, a picture to embed — is built in the sandbox and attached from there; the office tools remain available in that turn for the final packaging. Turn **Code Interpreter** on for that kind of request (see [Plan mode](#plan-mode)).
 
@@ -171,7 +171,7 @@ The composer's **paperclip** takes a file off your disk into the dialog — by t
 
 - Escalation applies to **chat agents only**. `llm` and `acp` agents already run in a sandbox or an environment and are started from tasks, not from the dialogs composer.
 - The turn's timeout, iteration budget and parallelism come from the chat agent's settings, snapshotted into the twin when it is created.
-- A sandbox answer costs more and takes longer than a fast one; keep the switch on for questions that need a calculation, a file or a verification, and off for reading Paca's own data.
+- A sandbox answer costs more and takes longer than a fast one; keep the switch on for questions that need a calculation, a file or a verification, and off for reading Interstorm PRO's own data.
 - Answers are text, tool output and artifacts: diagrams and HTML pages render from the reply itself, files the agent produced arrive as attachment cards with a preview and a download link (see [Artifacts](#artifacts)). A fast answer has no filesystem, but it can still build a document, a workbook or a deck on the fly (see [Asking for a file](#asking-for-a-file)) — what it cannot do is compute over data or run code, so a chart drawn from live numbers needs the switch on.
 - **A skill's files need the sandbox too.** Without **Code Interpreter** the agent gets the instructions and nothing else; a skill whose value is a script or a template only works escalated.
 - **Your own file is read, not opened.** A fast answer sees the extracted text within a per-file and per-message budget — the whole file, and anything the extraction could not read, is only reachable with **Code Interpreter** on, in `.attachments/` (see [Files from your own machine](#files-from-your-own-machine)).

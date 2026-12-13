@@ -1,6 +1,6 @@
 # Writing a Git provider plugin
 
-A *Git provider* adapts one source-control platform (GitHub, GitLab, Bitbucket, Gitea, …) to Paca's platform-neutral Git integration. Paca core owns triggers, routing, policy, runs, status comments, audit, MCP tools and UI; your plugin only answers platform-specific questions. How the integration works end to end is in [../ai-agent/git-agent-workflow.md](../ai-agent/git-agent-workflow.md); this page is the author's guide. Source: `plugin-sdk-go/gitprovider`.
+A *Git provider* adapts one source-control platform (GitHub, GitLab, Bitbucket, Gitea, …) to Interstorm PRO's platform-neutral Git integration. Interstorm PRO core owns triggers, routing, policy, runs, status comments, audit, MCP tools and UI; your plugin only answers platform-specific questions. How the integration works end to end is in [../ai-agent/git-agent-workflow.md](../ai-agent/git-agent-workflow.md); this page is the author's guide. Source: `plugin-sdk-go/gitprovider`.
 
 ## 1. Skeleton
 
@@ -8,8 +8,8 @@ A *Git provider* adapts one source-control platform (GitHub, GitLab, Bitbucket, 
 package main
 
 import (
-	plugin "github.com/Paca-AI/plugin-sdk-go"
-	"github.com/Paca-AI/plugin-sdk-go/gitprovider/serve"
+	plugin "github.com/InterstormPRO/plugin-sdk-go"
+	"github.com/InterstormPRO/plugin-sdk-go/gitprovider/serve"
 )
 
 type myPlugin struct{}

@@ -2,14 +2,14 @@
 
 This document describes the public REST endpoints added to `services/api` for AI Agent management.
 
-All endpoints follow the existing Paca API conventions: JWT authentication, project-scoped authorization, and standard error envelope `{"error": "..."}`.
+All endpoints follow the existing Interstorm PRO API conventions: JWT authentication, project-scoped authorization, and standard error envelope `{"error": "..."}`.
 
 Every agent has an `agent_type` of `llm` (the default when omitted), `acp`, `chat` or `provider_cli`. The types are mutually exclusive in both configuration and execution:
 
-- **`llm`** — Paca runs the conversation itself, in an isolated Docker container, using the `llm_provider`/`llm_model`/`llm_api_key`/`llm_base_url` fields. See [overview.md](overview.md) for the sandboxed execution model.
-- **`acp`** — the conversation runs on the user's own machine via the [`paca-acp-bridge`](../../apps/acp-bridge/README.md) daemon, connecting to a coding CLI (Claude Code, Codex, Gemini CLI, or a custom [ACP](https://agentclientprotocol.com) server) the user already has installed and authenticated there. Paca never sees, stores, or requests an LLM credential for `acp` agents — `llm_api_key` is neither required nor read for this type. The only credential Paca manages is the bridge connection token described below, which authenticates the WebSocket link, not the LLM.
+- **`llm`** — Interstorm PRO runs the conversation itself, in an isolated Docker container, using the `llm_provider`/`llm_model`/`llm_api_key`/`llm_base_url` fields. See [overview.md](overview.md) for the sandboxed execution model.
+- **`acp`** — the conversation runs on the user's own machine via the [`interstorm-acp-bridge`](../../apps/acp-bridge/README.md) daemon, connecting to a coding CLI (Claude Code, Codex, Gemini CLI, or a custom [ACP](https://agentclientprotocol.com) server) the user already has installed and authenticated there. Interstorm PRO never sees, stores, or requests an LLM credential for `acp` agents — `llm_api_key` is neither required nor read for this type. The only credential Interstorm PRO manages is the bridge connection token described below, which authenticates the WebSocket link, not the LLM.
 - **`chat`** — the conversation is answered in-process by `services/agent-runner`, with no sandbox and no checkout, and the same provider fields as `llm`. Two switches belong to this type only: `self_verify_enabled` and `rag_mode` (`"off"` or `"auto"`). See [chat-agent.md](chat-agent.md).
-- **`provider_cli`** — Paca drives a CLI the user has already logged into, inside one of its static environments; see [environment-management.md](environment-management.md).
+- **`provider_cli`** — Interstorm PRO drives a CLI the user has already logged into, inside one of its static environments; see [environment-management.md](environment-management.md).
 
 ---
 
@@ -83,7 +83,7 @@ Create a new agent. This also creates the corresponding `project_members` row wi
 }
 ```
 
-`acp_provider` (one of `claude-code`, `codex`, `gemini-cli`, `goose`, `opencode`, `custom`) is required when `agent_type` is `acp`. `acp_command` is required only when `acp_provider` is `custom` — built-in providers resolve a default launch command themselves, via a small registry in the bridge daemon itself (`apps/acp-bridge/internal/provider`, e.g. `"goose"` → `["goose", "acp"]`), not anything Paca's own backend knows about. `acp_model` and `acp_effort` are optional strings (`acp` agents only; accepted on create and update, project-scoped and global, and returned on the agent when non-empty). The bridge passes each to the agent exactly as stored when it starts a session, so they take effect on the next session rather than one already running; Paca trims both and rejects a value longer than 200 bytes or containing control characters with `400` and code `AGENT_ACP_MODEL_INVALID`, but does not check that the provider supports it: a value the agent rejects is logged by the bridge and the provider default is used. An empty string clears a value on update. None of the `llm_*` fields apply to `acp` agents, nor do `system_prompt`, `git_committer_name`, or `git_committer_email` — the local ACP client owns its own system prompt and git identity, so Paca rejects a non-empty value for any of those fields on a non-`llm` agent (create and update, project-scoped and global) with `400` and code `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`. The message and `error_details.fields` (comma-separated) name the offending fields, e.g. `field not supported for this agent type: system_prompt, git_committer_email`. Empty values are accepted, so clients that echo defaults keep working. The same applies to `provider_cli` agents (project-scoped only).
+`acp_provider` (one of `claude-code`, `codex`, `gemini-cli`, `goose`, `opencode`, `custom`) is required when `agent_type` is `acp`. `acp_command` is required only when `acp_provider` is `custom` — built-in providers resolve a default launch command themselves, via a small registry in the bridge daemon itself (`apps/acp-bridge/internal/provider`, e.g. `"goose"` → `["goose", "acp"]`), not anything Interstorm PRO's own backend knows about. `acp_model` and `acp_effort` are optional strings (`acp` agents only; accepted on create and update, project-scoped and global, and returned on the agent when non-empty). The bridge passes each to the agent exactly as stored when it starts a session, so they take effect on the next session rather than one already running; Interstorm PRO trims both and rejects a value longer than 200 bytes or containing control characters with `400` and code `AGENT_ACP_MODEL_INVALID`, but does not check that the provider supports it: a value the agent rejects is logged by the bridge and the provider default is used. An empty string clears a value on update. None of the `llm_*` fields apply to `acp` agents, nor do `system_prompt`, `git_committer_name`, or `git_committer_email` — the local ACP client owns its own system prompt and git identity, so Interstorm PRO rejects a non-empty value for any of those fields on a non-`llm` agent (create and update, project-scoped and global) with `400` and code `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`. The message and `error_details.fields` (comma-separated) name the offending fields, e.g. `field not supported for this agent type: system_prompt, git_committer_email`. Empty values are accepted, so clients that echo defaults keep working. The same applies to `provider_cli` agents (project-scoped only).
 
 **Response:** `201 Created` with the created agent object.
 
@@ -149,7 +149,7 @@ Issue a new local-bridge connection token, invalidating any previous one. The pl
 ```json
 {
   "token": "<plaintext-token>",
-  "run_command": "paca-acp-bridge run --agent-id <agent-id> --token <plaintext-token> --server https://your-paca-instance.example.com"
+  "run_command": "interstorm-acp-bridge run --agent-id <agent-id> --token <plaintext-token> --server https://your-interstorm-instance.example.com"
 }
 ```
 
@@ -357,7 +357,7 @@ Two read-only, project-agnostic reference endpoints under `/api/v1/agents`, used
 
 Proxies to `services/agent-runner`'s `/llm/models`, returning the verified LLM models available, grouped by provider.
 
-If agent-runner is unreachable (for example, scaled to 0 with `PACA_AGENT_RUNNER=no`), the endpoint returns `200` with `{}` and logs a warning. A runner that answers with an error still returns `500`.
+If agent-runner is unreachable (for example, scaled to 0 with `INTERSTORM_AGENT_RUNNER=no`), the endpoint returns `200` with `{}` and logs a warning. A runner that answers with an error still returns `500`.
 
 ---
 
@@ -484,7 +484,7 @@ The files an agent left in the conversation (phase 4.8), oldest first — the sa
 
 ### `GET /api/v1/projects/:projectId/conversations/:conversationId/attachments/:attachmentId/content`
 
-Streams one attachment's bytes with the reader's own session (the object store is private; no presigned URL is involved). Inline for the types a browser can show without executing as Paca's origin — images, PDF, plain text, Markdown, JSON, and CSP-sandboxed HTML/SVG — and a download for everything else; `?download=1` always forces a download.
+Streams one attachment's bytes with the reader's own session (the object store is private; no presigned URL is involved). Inline for the types a browser can show without executing as Interstorm PRO's origin — images, PDF, plain text, Markdown, JSON, and CSP-sandboxed HTML/SVG — and a download for everything else; `?download=1` always forces a download.
 
 **Headers:** `Content-Type`, `Content-Disposition` (`inline` or `attachment`, RFC 5987-encoded name), `X-Content-Type-Options: nosniff`, `Cache-Control: private, max-age=300`, and for inline types a CSP — `sandbox; frame-ancestors 'self'`, with `allow-scripts` added for HTML so a generated page keeps its charts working while staying in an opaque origin.
 

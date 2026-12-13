@@ -25,7 +25,7 @@ This document covers the execution model. The agent type's own domains rules (wh
 
 ## Why a separate execution path
 
-A goose sandbox turn is dominated by container work: cold start, image pull, repository clone, skills/MCP sync, then the model call. That is the right trade for an agent that runs code in a repository, and the wrong one for a conversation that only needs to read and write Paca data through MCP tools.
+A goose sandbox turn is dominated by container work: cold start, image pull, repository clone, skills/MCP sync, then the model call. That is the right trade for an agent that runs code in a repository, and the wrong one for a conversation that only needs to read and write Interstorm PRO data through MCP tools.
 
 A chat agent drops everything before the model call:
 
@@ -68,7 +68,7 @@ Trigger shape is unchanged: a chat agent's trigger is the ordinary `trigger_type
 | `provider_openai.go` | OpenAI chat-completions streaming client |
 | `provider_anthropic.go` | Anthropic Messages streaming client |
 | `mcp.go` | MCP clients: stdio and Streamable HTTP transports |
-| `tools.go` | connects the agent's MCP servers plus the built-in Paca server into one tool list |
+| `tools.go` | connects the agent's MCP servers plus the built-in Interstorm PRO server into one tool list |
 | `context.go` | system prompt assembly, history → messages, history trimming |
 
 One turn:
@@ -96,23 +96,23 @@ Errors: `429` and `5xx` are retried up to three attempts with a linear backoff; 
 
 ## Tools (MCP)
 
-`tools.go` connects every enabled row of `agent_mcp_servers` plus the built-in Paca server, and exposes their tools to the model as one flat list:
+`tools.go` connects every enabled row of `agent_mcp_servers` plus the built-in Interstorm PRO server, and exposes their tools to the model as one flat list:
 
 - **Transports**: `stdio` (child process, newline-delimited JSON-RPC on stdin/stdout) and `http` (MCP Streamable HTTP, JSON or SSE responses, `mcp-session-id` kept across calls). `sse` and `oauth` are not implemented for chat agents — such a server is skipped with a warning and the turn continues without it, rather than failing the whole reply.
 - **Handshake**: `initialize` + `notifications/initialized`, then `tools/list` with cursor pagination, then `tools/call` per invocation. A server that fails to connect or initialize within 30 s is skipped (logged); the agent still has its other tools.
 - **Naming**: names are sanitized to `^[a-zA-Z0-9_-]{1,64}$` (OpenAI's grammar), and a collision between two servers keeps the first bare name and exposes the later as `<server>__<tool>`. The server-side original name is what actually gets called.
 - **Results**: `content[].text` is flattened into the tool message, capped at 20 000 characters per result. A tool that answers `isError` is reported to the model as a tool error, and the turn continues — the model apologizes or retries, it does not fail the turn.
 
-The built-in Paca server (`apps/mcp`, `@paca-ai/paca-mcp`, `paca` bin) is added automatically when `PACA_API_URL` is configured, with the same environment contract the sandbox path uses:
+The built-in Interstorm PRO server (`apps/mcp`, `@interstormpro/interstorm-mcp`, `interstorm` bin) is added automatically when `INTERSTORM_API_URL` is configured, with the same environment contract the sandbox path uses:
 
 | Variable | Value |
 |---|---|
-| `PACA_API_KEY` | the agent's own API key (issued by `agent_keys`) |
-| `PACA_API_URL` / `PACA_GATEWAY_URL` | service endpoints |
-| `PACA_AGENT_ID` / `PACA_CONVERSATION_ID` | this turn's identities |
-| `PACA_PROJECT_ID` | the conversation's project, omitted for a global chat |
-| `PACA_OWNER_MEMBER_ID` | the human the agent acts for, when known |
-| `PACA_REPO_PLUGIN_IDS` / `PACA_WORKDIR` | passed through, as in the sandbox |
+| `INTERSTORM_API_KEY` | the agent's own API key (issued by `agent_keys`) |
+| `INTERSTORM_API_URL` / `INTERSTORM_GATEWAY_URL` | service endpoints |
+| `INTERSTORM_AGENT_ID` / `INTERSTORM_CONVERSATION_ID` | this turn's identities |
+| `INTERSTORM_PROJECT_ID` | the conversation's project, omitted for a global chat |
+| `INTERSTORM_OWNER_MEMBER_ID` | the human the agent acts for, when known |
+| `INTERSTORM_REPO_PLUGIN_IDS` / `INTERSTORM_WORKDIR` | passed through, as in the sandbox |
 
 **Authorization is not implemented in `chatloop`.** The MCP server calls `services/api` with the agent's own key, so a chat agent has exactly the permissions its account has — a tool it may not use fails server-side, identically to a sandbox agent. This is the same IAM path for both agent types; `chatloop` neither widens nor narrows it.
 
@@ -121,7 +121,7 @@ Three of the built-in server's tools read the internet — `web_search`, `web_fe
 only way past the model's cutoff, and `buildSystemPrompt` says both what they are and when to
 reach for them. See [web-tools.md](web-tools.md).
 
-Set `MCP_DEV_SOURCE_DIR` to run the Paca server from a local `apps/mcp` checkout (`node <dir>/build/index.js`) instead of the image's installed package.
+Set `MCP_DEV_SOURCE_DIR` to run the Interstorm PRO server from a local `apps/mcp` checkout (`node <dir>/build/index.js`) instead of the image's installed package.
 
 ## Context assembly
 
@@ -150,7 +150,7 @@ A chat agent keeps facts across conversations in `agent_memories` (migration `00
 
 A global agent invited into several projects therefore cannot carry one project's notes into another — the same guarantee the rest of the tool layer gives through an explicit `projectId`. `account_id` records who taught the memory, when a human did; a memory an agent saved itself has none.
 
-**Writing.** The Paca MCP server exposes `memory_save`, `memory_list` and `memory_delete`, which call `services/api`'s `/agents/me/memories*` routes with the agent's own key — the scope comes from `PACA_PROJECT_ID`, absent in a global chat. A human manages the same rows from the agent's **Memory** tab (`/projects/{projectId}/agents/{agentId}/memories`, `/admin/agents/{agentId}/memories`), which is the way to correct or delete something the agent got wrong. Content is trimmed and must be 1–4000 characters; the table has a matching `CHECK`, so no other writer can smuggle in a blank row.
+**Writing.** The Interstorm PRO MCP server exposes `memory_save`, `memory_list` and `memory_delete`, which call `services/api`'s `/agents/me/memories*` routes with the agent's own key — the scope comes from `INTERSTORM_PROJECT_ID`, absent in a global chat. A human manages the same rows from the agent's **Memory** tab (`/projects/{projectId}/agents/{agentId}/memories`, `/admin/agents/{agentId}/memories`), which is the way to correct or delete something the agent got wrong. Content is trimmed and must be 1–4000 characters; the table has a matching `CHECK`, so no other writer can smuggle in a blank row.
 
 **Recall.** `postgres.MemoryRepository.RecallMemories` tokenises the turn's message into up to eight words of four or more characters and matches them with `unnest($n::text[])` + `strpos(lower(content), lower(word))`, ranking rows by how many words they hit and then by recency; the loop takes the top **3**. `strpos` rather than `LIKE` deliberately: it needs no escaping, and a word (not the whole sentence) is what actually occurs inside a memory. Recalled ids are stamped into `last_used_at`, and the section is capped at **3000** characters so three long memories cannot push the persona and skills out of the window. Each line carries its id, which is what makes "forget that" actionable without a second lookup.
 
@@ -222,7 +222,7 @@ How the bytes reach the sandbox:
 1. The browser uploads the file — a multipart `POST …/attachments`, or the presigned path above the API's buffer ceiling — and the API extracts the text inside that same request, so the turn that first names the file already has something readable.
 2. The message names its files: the `user_message` event's payload carries `attachment_ids`, and the trigger passes the same list on. No bytes go through the queue.
 3. Before the turn runs, the runner lists the dialog's attachments over the agent API (`GET /agents/me/conversations/{id}/attachments`), downloads each undelivered one (`…/attachments/{attachmentId}/content` — the same fail-closed per-conversation binding as the list) and writes them under `.attachments/`: `CopyToContainer` for the sandbox, `CopyToEnvironment` for an environment container.
-4. `.attachments/paca-delivered.json` in the container lists the ids already written. One `Exec cat` reads it and only new ids are copied, so a restarted runner and a sandbox woken from idle neither re-download nor duplicate anything.
+4. `.attachments/interstorm-delivered.json` in the container lists the ids already written. One `Exec cat` reads it and only new ids are copied, so a restarted runner and a sandbox woken from idle neither re-download nor duplicate anything.
 5. `.goosehints` carries an `## Attached files` section — relative path, size, MIME type, extraction status — so the agent knows the files are there before it thinks to look.
 
 Two things make that path safe rather than merely convenient:
@@ -298,7 +298,7 @@ On the **first** escalated turn — the twin's sandbox has never seen this conve
 
 ### Self-verify
 
-The bundled `self-verify` skill (`internal/platform/bundledskills`, see [default-skills.md](default-skills.md)) is **AgentOnly**: the CLI catalog never offers it. The handler keeps it in the bundled set only when the turn is actually escalated (`escalatedCfg != nil`) and the *chat agent's* switch allows it, then prepends it to both `cfg.Skills` and `escalatedCfg.Skills`. `executor/hints.go` adds a mandatory "load `self-verify` before the answer" pointer for it the same way it does for `paca` — but only when the skill is in the turn's skill set, so a sandbox run with the switch off carries no dangling instruction. The skill caps itself at three verification attempts and asks for a one-line check in the final answer; its text is a bundled resource, so it changes without rebuilding the sandbox image.
+The bundled `self-verify` skill (`internal/platform/bundledskills`, see [default-skills.md](default-skills.md)) is **AgentOnly**: the CLI catalog never offers it. The handler keeps it in the bundled set only when the turn is actually escalated (`escalatedCfg != nil`) and the *chat agent's* switch allows it, then prepends it to both `cfg.Skills` and `escalatedCfg.Skills`. `executor/hints.go` adds a mandatory "load `self-verify` before the answer" pointer for it the same way it does for `interstorm` — but only when the skill is in the turn's skill set, so a sandbox run with the switch off carries no dangling instruction. The skill caps itself at three verification attempts and asks for a one-line check in the final answer; its text is a bundled resource, so it changes without rebuilding the sandbox image.
 
 What the check itself has to work with is the image's fixed Python list — charts, spreadsheets, PDFs, HTTP — described in [sandbox-libs.md](sandbox-libs.md). The agent learns it from the `.goosehints` block `executor/hints.go` writes (`sandboxLibrariesInstruction`), so it reaches for an installed library instead of spending a turn on `pip`; anything it does install lives only until the sandbox is recycled.
 
@@ -322,7 +322,7 @@ Status transitions are the sandbox ones: `running` → `paused` (a natural finis
 A reply can carry files — a chart, a spreadsheet, a report, a generated page. They are stored per conversation in `conversation_attachments` (migration `000101_conversation_attachments.sql`: one row pointing at a `files` row, unique per conversation and file) and reach the thread through four paths that all end in that table:
 
 - **The runner collects the sandbox workspace.** After every successful turn — and before the sandbox is handed back to `chatsandbox.Registry` — `handler.publishTurnArtifacts` runs; when the turn actually had a sandbox handle it calls `Executor.CollectArtifacts(handle, since)` for the files the turn wrote, uploads each through `artifactclient` (`POST /api/v1/agents/me/conversations/{id}/attachments`, multipart, 10 MB cap, new row per file) and remembers what it attached. A fast chat turn has no handle, so for it only the paths below apply — but its attachments are still announced, which is what puts the card in the thread.
-- **The model attaches a file itself** with the Paca MCP tool `attach_conversation_file` (`list_conversation_attachments` lists them). That call goes straight to `services/api` and never passes through the runner, so the runner re-reads the conversation afterwards and treats every row newer than `since` as this turn's.
+- **The model attaches a file itself** with the Interstorm PRO MCP tool `attach_conversation_file` (`list_conversation_attachments` lists them). That call goes straight to `services/api` and never passes through the runner, so the runner re-reads the conversation afterwards and treats every row newer than `since` as this turn's.
 - **The model builds an office file** with `create_document` (docx/pdf), `create_spreadsheet` (xlsx/csv) or `create_presentation` (pptx), the fast path's answer to "сделай документ/презентацию/таблицу". The MCP server renders the bytes in-process (`apps/mcp/src/office/`, writers `docx`, `pdfkit` with a bundled DejaVu Sans for Cyrillic, `exceljs`, `pptxgenjs`) and uploads them through the same attachment endpoint — no sandbox, no filesystem, no code execution. This is the MCP server's own capability, so the tools are offered to a chat turn, an escalated turn and an `llm` agent alike.
 - **The model generates a picture** with `generate_image`: `services/api` renders it with the workspace-wide image provider (Admin → Settings → Image generation, an OpenAI-compatible `/images/generations` endpoint with a write-only key) and attaches the result with the same `AttachConversationFile` path, so it is an ordinary `conversation_attachments` row. One image per call, the prompt must be self-contained (the generator never sees the conversation), and no image bytes travel through the tool result or reach the model. A deployment without a provider answers `IMAGE_PROVIDER_NOT_CONFIGURED`, which the tool tells the user about instead of retrying.
 
@@ -338,11 +338,11 @@ Each file found is then announced once, oldest first, as an ordinary conversatio
 
 `url` is `/api/v1/projects/<project>/conversations/<conversation>/attachments/<attachment>/content` for a project dialog and `/api/v1/agents/conversations/<conversation>/attachments/<attachment>/content` for a global one, because only the runner knows which applies. `?download=1` forces `Content-Disposition: attachment`; `?preview=pdf` asks for a LibreOffice-rendered PDF of an Office document (converted on the first request, then cached in the object store), and the task-attachment content route also accepts `?preview=1` for the inline form of a file the browser can show.
 
-The web app folds those events into the owning assistant message (`metadata.custom.attachments`, see `conversation-to-thread-messages`) and renders cards under the reply — preview per type, direct download, bottom sheet on a phone — as described in [chat-tab.md](../product/chat-tab.md#artifacts). The content endpoint is read-only for the browser: it authorizes the reader against the conversation, then serves the bytes inline only for types a browser can show without running as Paca's origin, and always with a CSP that frames them (`sandbox`, plus `allow-scripts` for HTML) and `frame-ancestors 'self'`; everything else is a download. The app frames the same bytes again with `sandbox="allow-scripts"` and no `allow-same-origin`, so a generated page cannot reach Paca's cookies, storage or DOM.
+The web app folds those events into the owning assistant message (`metadata.custom.attachments`, see `conversation-to-thread-messages`) and renders cards under the reply — preview per type, direct download, bottom sheet on a phone — as described in [chat-tab.md](../product/chat-tab.md#artifacts). The content endpoint is read-only for the browser: it authorizes the reader against the conversation, then serves the bytes inline only for types a browser can show without running as Interstorm PRO's origin, and always with a CSP that frames them (`sandbox`, plus `allow-scripts` for HTML) and `frame-ancestors 'self'`; everything else is a download. The app frames the same bytes again with `sandbox="allow-scripts"` and no `allow-same-origin`, so a generated page cannot reach Interstorm PRO's cookies, storage or DOM.
 
 The **`artifact-builder` skill** is what turns a request into that file: numbered plan → build in the sandbox → check the result → attach it. Like `self-verify` it is `AgentOnly` and only kept for turns that can actually write files — a plain chat turn drops it from the bundled set, while an escalated turn and every `llm` agent's own conversation keep it, and `executor/hints.go` adds the "load `artifact-builder` before you start" pointer only when the skill is in the turn's set. The composer's **Request a plan** button only prepends the same instruction to the user's message — no endpoint, no separate mode.
 
-**Two ways to the same file.** The skill now spells both out. A deliverable that needs no computation — a letter, a report, a contract draft, a deck, a budget table — goes through `create_document` / `create_spreadsheet` / `create_presentation` directly, and works in a plain chat turn. Content that has to be computed or drawn first (SQL rows, matplotlib charts, an image to embed) is built in the sandbox and attached from the workspace, and the office tools stay available there for the final packaging. Neither path may be answered with a Paca page: `write_doc` writes a document in the project's Docs tab, which is not what "сделай презентацию" asks for. The same rule is stated in three places the model actually reads — the `paca` skill's tool table, `paca-doc`'s "not documentation" note, and the fast turn's own system prompt (`internal/chatloop/context.go`).
+**Two ways to the same file.** The skill now spells both out. A deliverable that needs no computation — a letter, a report, a contract draft, a deck, a budget table — goes through `create_document` / `create_spreadsheet` / `create_presentation` directly, and works in a plain chat turn. Content that has to be computed or drawn first (SQL rows, matplotlib charts, an image to embed) is built in the sandbox and attached from the workspace, and the office tools stay available there for the final packaging. Neither path may be answered with an Interstorm PRO page: `write_doc` writes a document in the project's Docs tab, which is not what "сделай презентацию" asks for. The same rule is stated in three places the model actually reads — the `interstorm` skill's tool table, `interstorm-doc`'s "not documentation" note, and the fast turn's own system prompt (`internal/chatloop/context.go`).
 
 **From file to task.** A file a turn produced is a conversation attachment first; putting it on a task is a *link*, not a copy. When the conversation itself was started from a task (`agent_conversations.task_id`), `AttachConversationFileForAgent` links each uploaded artifact to that task right after storing it: `AttachConversationAttachmentToTask` reuses the same `files` row and `CreateTaskAttachmentIfAbsent` makes a repeat a no-op, so the dialog and the task read one object. A failure there is logged and never fails the upload. For every other dialog the thread's artifact card carries a paperclip: `POST /projects/{projectId}/conversations/{conversationId}/attachments/{attachmentId}/attach-to-task` with `{"task_id": …}` — guarded by `conversations:read` on the conversation and `tasks:write` on the project — answers with the `task_attachments` row, and the picker marks that task as already attached.
 
@@ -358,11 +358,11 @@ The **`artifact-builder` skill** is what turns a request into that file: numbere
 
 **Stop / pause.** `HandleControl` interrupts the turn's context through `registry.Conversations`; `chatloop` passes that context to the provider request and to each tool call, so both abort promptly. The handler then writes `stopped` (stop) or `paused` (pause) exactly as for a sandbox turn. Because the loop is stateless, a stopped turn loses nothing that wasn't already persisted — the next message simply starts from the transcript.
 
-**Questions.** An agent that needs an answer uses the Paca MCP `ask_user_question` tool, which is answered server-side and reaches the conversation through the existing question mechanism; the conversation is `paused` between turns, so the Dialogs list shows it as waiting for the user without any chat-agent-specific state.
+**Questions.** An agent that needs an answer uses the Interstorm PRO MCP `ask_user_question` tool, which is answered server-side and reaches the conversation through the existing question mechanism; the conversation is `paused` between turns, so the Dialogs list shows it as waiting for the user without any chat-agent-specific state.
 
 ## Operations
 
-- The runtime image installs `nodejs`, `npm` and `@paca-ai/paca-mcp` (`services/agent-runner/Dockerfile`) — a chat turn spawns the Paca MCP server as a local child process and resolves the `paca` bin from `PATH`. Without it the agent still answers, but with no Paca tools.
+- The runtime image installs `nodejs`, `npm` and `@interstormpro/interstorm-mcp` (`services/agent-runner/Dockerfile`) — a chat turn spawns the Interstorm PRO MCP server as a local child process and resolves the `interstorm` bin from `PATH`. Without it the agent still answers, but with no Interstorm PRO tools.
 - A chat turn makes one outbound HTTPS request per iteration to the agent's configured provider; no inbound port and no Docker socket access is involved. An agent-runner replica with no sandbox backend can still serve chat agents.
 - Logs carry `agent_id` and `conversation_id`; a skipped MCP server logs `chatloop: skipping an mcp server that failed to connect` with the server name and transport. API keys are never logged.
 - Unit tests (`internal/chatloop/*_test.go`) drive the loop with a scripted provider and a fake toolset, and replay SSE fixtures for both providers. The stdio transport is covered against a real child process (the test binary re-executed as a minimal MCP server), and the HTTP transport against an `httptest` server.
@@ -378,7 +378,7 @@ The **`artifact-builder` skill** is what turns a request into that file: numbere
   connection, and the Code Interpreter escalation — and
   `automation-journey.spec.ts` covers the run a cron automation starts. The
   stack mounts this checkout's `apps/mcp` into agent-runner
-  (`PACA_MCP_DEV_SOURCE_DIR`), so the toolset under test is the one in the tree,
+  (`INTERSTORM_MCP_DEV_SOURCE_DIR`), so the toolset under test is the one in the tree,
   not the npm package in the image. See
   [apps/e2e/README.md](../../apps/e2e/README.md#chat-journeys).
 - **Load.** [perf/chat-tab.md](../perf/chat-tab.md) measures a single dialog

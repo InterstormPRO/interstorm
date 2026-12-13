@@ -12,7 +12,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000002_add_story_points.sql` | Adds `story_points INTEGER` (nullable, >= 0) to `tasks`. |
 | `000003_add_project_is_public.sql` | Adds `is_public BOOLEAN` to `projects` for anonymous read access. Dropped again by `000065_drop_project_is_public.sql`. |
 | `000004_add_plugins.sql` | Adds `plugins` and `plugin_extension_settings` tables for the plugin system. |
-| `000005_migrate_checklists_to_plugin.sql` | Drops legacy `task_checklists` and `task_checklist_items` tables (moved to `com.paca.checklist` plugin). |
+| `000005_migrate_checklists_to_plugin.sql` | Drops legacy `task_checklists` and `task_checklist_items` tables (moved to `com.interstorm.checklist` plugin). |
 | `000006_add_plugin_view_type.sql` | Extends `sprint_views.view_type` CHECK to allow `'plugin'` as a valid view type. |
 | `000007_remove_github_tables.sql` | Drops GitHub integration tables (`github_integrations`, `github_repositories`, `github_pull_requests`, `github_task_pr_links`, `github_task_branches`) — migrated to plugins. |
 | `000008_add_ai_agents.sql` | Adds AI agent tables: `agents`, `agent_mcp_servers`, `agent_skills`, `agent_chat_sessions`, `agent_conversations`, `agent_conversation_events`. Modifies `project_members` to add `member_type` and `agent_id` (makes `user_id` nullable) for agent membership support. |
@@ -109,7 +109,7 @@ Table roles {
   description text [not null, default: '']
   policy jsonb [not null, note: 'IAM policy document: {version, statements[{sid, effect, actions, resources, conditions}]}. Saving needs only roles:write (not bounded by the author\'s own grants); a project-owned role\'s resources must all lie inside project_id.']
   project_id uuid [null, ref: > projects.id, note: 'Owner project; NULL = platform role. ON DELETE CASCADE.']
-  is_system boolean [not null, default: false, note: 'Managed by Paca (SUPER_ADMIN, ADMIN, USER, each project Admin): editable but not deletable.']
+  is_system boolean [not null, default: false, note: 'Managed by Interstorm PRO (SUPER_ADMIN, ADMIN, USER, each project Admin): editable but not deletable.']
   is_default boolean [not null, default: false, note: 'The role new users and global agents start with. At most one row (partial unique index uq_roles_single_default).']
   legacy_kind text [null, note: "Migration provenance: global | global_agent | project"]
   legacy_id uuid [null]
@@ -411,7 +411,7 @@ Table activities {
 // --- PLUGINS ---
 Table plugins {
   id uuid [primary key]
-  name text [unique, not null, note: 'reverse-DNS id, e.g. "com.paca.checklist"']
+  name text [unique, not null, note: 'reverse-DNS id, e.g. "com.interstorm.checklist"']
   version text [not null, default: '0.0.0', note: 'semver, e.g. "1.0.0"']
   manifest jsonb [not null, default: '{}', note: 'Full plugin.json contents (routes, extension points, event subscriptions, etc.). customPermissions[].scope is project, global or both; nav items\' and extension points\' requiredPermission must be <domain>:<verb> (validated at install/update, no schema change).']
   enabled boolean [not null, default: true]
@@ -511,7 +511,7 @@ Table agents {
   self_verify_enabled boolean [not null, default: true, note: 'Chat-mode switch (000097): the runner re-reads it per turn, so a settings change applies to the next turn of a live dialog.']
   vision_enabled boolean [not null, default: false, note: 'Whether this agent\'s model takes image content parts (000119). Explicit rather than guessed from llm_model, because a provider can serve a text-only endpoint under a vision-looking name; off means uploaded pictures are sent as their stored transcript.']
   web_enabled boolean [not null, default: true, note: 'Kill switch for the agents\' web tools (000125), read per call beside web_search_settings.enabled. On by default: this column refuses, it never grants. Set by the service constructor, because repository/postgres lists its INSERT columns explicitly and the DEFAULT would not apply.']
-  git_committer_name varchar [not null, default: 'paca-agent']
+  git_committer_name varchar [not null, default: 'interstorm-agent']
   git_committer_email varchar [not null]
   indexes {
     (project_id) [note: 'Lookups by owning project']

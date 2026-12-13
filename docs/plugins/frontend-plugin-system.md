@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Paca frontend plugin system is built on **Vite Module Federation** (via `@module-federation/vite`). The core `apps/web` application acts as the **host**. Each plugin ships as a **remote entry** — a separately built JavaScript bundle that exposes React components through a well-known contract defined by `@paca-ai/plugin-sdk-react`.
+The Interstorm PRO frontend plugin system is built on **Vite Module Federation** (via `@module-federation/vite`). The core `apps/web` application acts as the **host**. Each plugin ships as a **remote entry** — a separately built JavaScript bundle that exposes React components through a well-known contract defined by `@interstormpro/plugin-sdk-react`.
 
 Plugins are loaded lazily when the user first navigates to a surface that has an active plugin registered for it. No plugin code is fetched until it is needed.
 
@@ -21,7 +21,7 @@ At application startup the host fetches the list of enabled plugins from the API
 
 ```ts
 interface InstalledPlugin {
-  id: string;               // e.g. "com.paca.bdd"
+  id: string;               // e.g. "com.interstorm.bdd"
   version: string;          // semver
   remoteEntryUrl: string;   // CDN URL to remoteEntry.js
   extensionPoints: ExtensionPointRegistration[];
@@ -77,7 +77,7 @@ interface ViewContext {
 }
 ```
 
-The `PluginSDK` object exposes the plugin's backend API client (scoped to `/api/v1/plugins/{pluginId}/`) and a set of UI utility functions (toast, confirmation dialog, navigation). Plugins **cannot** import Paca's internal React Query cache or TanStack Router instances.
+The `PluginSDK` object exposes the plugin's backend API client (scoped to `/api/v1/plugins/{pluginId}/`) and a set of UI utility functions (toast, confirmation dialog, navigation). Plugins **cannot** import Interstorm PRO's internal React Query cache or TanStack Router instances.
 
 ## Host-Side Implementation
 
@@ -153,7 +153,7 @@ A plugin can own whole pages, not just fragments. A page is a component register
 
 The prefix is `/plugin-pages/`, not `/plugins/`: the gateway reserves `/plugins/*` for the plugins' static frontend assets (`/plugins/<id>/assets/remoteEntry.js`), so a page under it would never reach the web app.
 
-An `app` page exists for **callbacks**: an external service (a GitHub App manifest/installation, an OAuth provider) sends the browser back to a URL, and that URL has to be a page on the Paca origin. Pointing the service at a plugin *backend* route instead does not work for a browser redirect — the redirect carries no `Authorization` header and the short-lived access-token cookie may have expired during the detour, so the host answers with a bare `AUTH_UNAUTHENTICATED` JSON document.
+An `app` page exists for **callbacks**: an external service (a GitHub App manifest/installation, an OAuth provider) sends the browser back to a URL, and that URL has to be a page on the Interstorm PRO origin. Pointing the service at a plugin *backend* route instead does not work for a browser redirect — the redirect carries no `Authorization` header and the short-lived access-token cookie may have expired during the detour, so the host answers with a bare `AUTH_UNAUTHENTICATED` JSON document.
 
 An `app` page avoids that because it lives under the authenticated layout:
 
@@ -196,20 +196,20 @@ export default {
   plugins: [
     react(),
     federation({
-      name: "paca-plugin-bdd",
+      name: "interstorm-plugin-bdd",
       filename: "remoteEntry.js",
       exposes: {
         "./TaskDetailSection": "./src/TaskDetailSection.tsx",
         "./ProjectSettingsTab": "./src/ProjectSettingsTab.tsx",
       },
-      shared: ["react", "react-dom", "@paca-ai/plugin-sdk-react"],
+      shared: ["react", "react-dom", "@interstormpro/plugin-sdk-react"],
     }),
   ],
   build: { target: "esnext" },
 };
 ```
 
-Shared libraries (`react`, `react-dom`, `@paca-ai/plugin-sdk-react`) are marked as shared so the host's singleton instances are used. This prevents duplicate React instances and ensures the plugin SDK is the same object the host provides.
+Shared libraries (`react`, `react-dom`, `@interstormpro/plugin-sdk-react`) are marked as shared so the host's singleton instances are used. This prevents duplicate React instances and ensures the plugin SDK is the same object the host provides.
 
 ## Content Security Policy
 
@@ -217,8 +217,8 @@ The server must allowlist plugin CDN origins in the `Content-Security-Policy` he
 
 ```
 Content-Security-Policy:
-  script-src 'self' https://plugins.paca.app https://cdn.example.com;
-  connect-src 'self' https://plugins.paca.app;
+  script-src 'self' https://plugins.example.com https://cdn.example.com;
+  connect-src 'self' https://plugins.example.com;
 ```
 
 Plugin CDN origins are configurable per-installation in the server config.

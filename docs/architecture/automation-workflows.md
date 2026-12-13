@@ -182,7 +182,7 @@ full DDL. Key constraints:
 
 `internal/worker/workflow_consumer.go` (`WorkflowConsumer`) subscribes to the
 same Valkey stream the task-activity pipeline already writes to,
-`paca.activities` (`events.StreamActivities`), under its own
+`interstorm.activities` (`events.StreamActivities`), under its own
 consumer group `api.workflow_engine` — it is a sibling reader, not a special
 case wired into the HTTP handler.
 
@@ -287,8 +287,8 @@ migration (`000064_iam_roles.sql`) kept the grants their old project roles had.
 ## AI agent integration
 
 Workflow management is exposed to AI agents as ordinary MCP tools in the
-existing Paca MCP server (`apps/mcp/src/tools/workflow-tools.ts`) — the same
-mechanism used for every other Paca resource (tasks, sprints, docs, etc.),
+existing Interstorm PRO MCP server (`apps/mcp/src/tools/workflow-tools.ts`) — the same
+mechanism used for every other Interstorm PRO resource (tasks, sprints, docs, etc.),
 not a special-cased sandbox tool or a separate server. The MCP server lists
 these tools unconditionally, the same as every other tool; enforcement of
 the calling agent's own `workflows:read` / `workflows:write` project

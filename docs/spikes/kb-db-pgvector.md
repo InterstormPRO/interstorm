@@ -13,7 +13,7 @@ created by a superuser, which the API's own role deliberately is not.
 ## Decisions
 
 - **A separate container, not an extension of the main `db`.** `pgvector/pgvector:pg17`,
-  database `paca_kb`, volume `kb_data`. Keeping it apart means the main database's
+  database `interstorm_kb`, volume `kb_data`. Keeping it apart means the main database's
   role, backups and migration chain stay free of the extension, and the whole kb-db can
   be dropped and re-ingested without side effects.
 - **Two roles, neither a superuser.** `kb_app` owns the database (so it has `CREATE`

@@ -1,30 +1,30 @@
 # MCP Server Setup Guide
 
-This guide walks you through setting up the Paca MCP (Model Context Protocol) server to integrate with your AI agents, enabling them to interact with Paca projects, tasks, sprints, and documents.
+This guide walks you through setting up the Interstorm PRO MCP (Model Context Protocol) server to integrate with your AI agents, enabling them to interact with Interstorm PRO projects, tasks, sprints, and documents.
 
 ## Prerequisites
 
 Before setting up the MCP server, ensure you have:
 
-- A running Paca API instance (local or deployed)
-- An API key from your Paca instance (generate it in user settings)
+- A running Interstorm PRO API instance (local or deployed)
+- An API key from your Interstorm PRO instance (generate it in user settings)
 - Node.js 18+ installed (required by MCP clients)
 
 ## Quick Start
 
-The Paca MCP server is available as a GitHub package — no installation or build step required. Simply configure your MCP client to pull and run it directly using `npx`.
+The Interstorm PRO MCP server is available as a GitHub package — no installation or build step required. Simply configure your MCP client to pull and run it directly using `npx`.
 
 ### Package Information
 
-- **Package**: `@paca-ai/paca-mcp`
-- **Repository**: [github.com/paca-ai/paca](https://github.com/paca-ai/paca) (MCP server source lives under `apps/mcp`)
+- **Package**: `@interstormpro/interstorm-mcp`
+- **Repository**: [github.com/InterstormPRO/interstorm](https://github.com/InterstormPRO/interstorm) (MCP server source lives under `apps/mcp`)
 
 ### Checking the Package
 
 To inspect the latest version of the MCP package:
 
 ```bash
-npx @paca-ai/paca-mcp --version
+npx @interstormpro/interstorm-mcp --version
 ```
 
 ## Agent-Specific Setup
@@ -33,7 +33,7 @@ The MCP server can be integrated with various AI agents and platforms. Below are
 
 ### Claude Desktop (Recommended)
 
-Claude Desktop provides the most seamless integration with the Paca MCP server.
+Claude Desktop provides the most seamless integration with the Interstorm PRO MCP server.
 
 **Configuration Steps:**
 
@@ -46,15 +46,15 @@ Claude Desktop provides the most seamless integration with the Paca MCP server.
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
       "args": [
         "-y",
-        "@paca-ai/paca-mcp"
+        "@interstormpro/interstorm-mcp"
       ],
       "env": {
-        "PACA_API_KEY": "your-api-key-here",
-        "PACA_API_URL": "http://localhost:8080"
+        "INTERSTORM_API_KEY": "your-api-key-here",
+        "INTERSTORM_API_URL": "http://localhost:8080"
       }
     }
   }
@@ -62,18 +62,18 @@ Claude Desktop provides the most seamless integration with the Paca MCP server.
 ```
 
 3. Replace the placeholder values:
-   - `your-api-key-here` with your actual Paca API key
-   - `http://localhost:8080` with your Paca API URL if different
+   - `your-api-key-here` with your actual Interstorm PRO API key
+   - `http://localhost:8080` with your Interstorm PRO API URL if different
 
 4. Restart Claude Desktop
 
-**Note**: The `npx -y @paca-ai/paca-mcp` command automatically downloads and runs the latest version of the Paca MCP server from npm.
+**Note**: The `npx -y @interstormpro/interstorm-mcp` command automatically downloads and runs the latest version of the Interstorm PRO MCP server from npm.
 
 **Usage in Claude Desktop:**
 
-Once configured, Claude will automatically have access to all 81 Paca tools. You can ask Claude to:
+Once configured, Claude will automatically have access to all 81 Interstorm PRO tools. You can ask Claude to:
 
-- "List all projects in my Paca workspace"
+- "List all projects in my Interstorm PRO workspace"
 - "Create a new task for user authentication"
 - "Create a sprint for the next 2 weeks"
 - "Update the task status to in progress"
@@ -81,14 +81,14 @@ Once configured, Claude will automatically have access to all 81 Paca tools. You
 
 ### Other MCP-Compatible Clients
 
-The Paca MCP server follows the standard MCP protocol and can be used with any MCP-compatible client.
+The Interstorm PRO MCP server follows the standard MCP protocol and can be used with any MCP-compatible client.
 
 **Required Configuration:**
 
-1. **Command**: Use `npx -y @paca-ai/paca-mcp` to automatically download and run the latest version
+1. **Command**: Use `npx -y @interstormpro/interstorm-mcp` to automatically download and run the latest version
 2. **Environment Variables**:
-   - `PACA_API_KEY` (required): Your Paca API key
-   - `PACA_API_URL` (optional): Paca API URL (default: `http://localhost:8080`)
+   - `INTERSTORM_API_KEY` (required): Your Interstorm PRO API key
+   - `INTERSTORM_API_URL` (optional): Interstorm PRO API URL (default: `http://localhost:8080`)
 
 **Example Client Configuration:**
 
@@ -96,15 +96,15 @@ Most MCP clients will accept configuration in this format:
 
 ```json
 {
-  "name": "paca",
+  "name": "interstorm",
   "command": "npx",
   "args": [
     "-y",
-    "@paca-ai/paca-mcp"
+    "@interstormpro/interstorm-mcp"
   ],
   "env": {
-    "PACA_API_KEY": "your-api-key-here",
-    "PACA_API_URL": "http://localhost:8080"
+    "INTERSTORM_API_KEY": "your-api-key-here",
+    "INTERSTORM_API_URL": "http://localhost:8080"
   }
 }
 ```
@@ -119,10 +119,10 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 
 const transport = new StdioClientTransport({
   command: "npx",
-  args: ["-y", "@paca-ai/paca-mcp"],
+  args: ["-y", "@interstormpro/interstorm-mcp"],
   env: {
-    PACA_API_KEY: "your-api-key-here",
-    PACA_API_URL: "http://localhost:8080"
+    INTERSTORM_API_KEY: "your-api-key-here",
+    INTERSTORM_API_URL: "http://localhost:8080"
   }
 });
 
@@ -149,7 +149,7 @@ console.log("Projects:", result.content);
 
 ## Available Tools
 
-The Paca MCP server provides **81 tools** across **16 categories**:
+The Interstorm PRO MCP server provides **81 tools** across **16 categories**:
 
 - 📁 **Project Management** (5 tools): Create, read, update, delete projects
 - ✅ **Task Management** (6 tools): Full task lifecycle management
@@ -177,7 +177,7 @@ The MCP server automatically handles content conversion:
 - **Reading**: Fetches content as BlockNote JSON and converts to Markdown for readability
 - **Writing**: Accepts Markdown input and converts to BlockNote JSON for storage
 
-This allows your AI agent to work with familiar Markdown format while Paca stores content in rich text format.
+This allows your AI agent to work with familiar Markdown format while Interstorm PRO stores content in rich text format.
 
 ## Example Agent Interactions
 
@@ -227,7 +227,7 @@ Once configured, you can test the MCP server directly through your MCP client:
 ### Testing with Claude Desktop
 
 After restarting Claude Desktop, simply ask Claude:
-- "What Paca tools are available?"
+- "What Interstorm PRO tools are available?"
 - "List all my projects"
 - "Create a test task"
 
@@ -243,8 +243,8 @@ Use the client's built-in testing tools to:
 To test with the MCP Inspector, clone the repository and run it locally:
 
 ```bash
-git clone https://github.com/paca-ai/paca.git
-cd paca/apps/mcp
+git clone https://github.com/InterstormPRO/interstorm.git
+cd interstorm/apps/mcp
 npm install
 npm run inspector
 ```
@@ -254,18 +254,18 @@ npm run inspector
 ### Common Issues
 
 **Issue**: "Connection refused" error
-- **Solution**: Ensure Paca API is running and `PACA_API_URL` is correct
+- **Solution**: Ensure Interstorm PRO API is running and `INTERSTORM_API_URL` is correct
 
 **Issue**: "Unauthorized" error
-- **Solution**: Verify `PACA_API_KEY` is valid and that the user or agent behind it has a role allowing the action (`403` means no attached role allows it; see [IAM authorization](iam-authorization.md#troubleshooting-and-faq))
+- **Solution**: Verify `INTERSTORM_API_KEY` is valid and that the user or agent behind it has a role allowing the action (`403` means no attached role allows it; see [IAM authorization](iam-authorization.md#troubleshooting-and-faq))
 
 **Issue**: "npx: command not found" error
 - **Solution**: Ensure Node.js 18+ is installed and npx is in your PATH
 
-**Issue**: Claude Desktop doesn't show Paca tools
+**Issue**: Claude Desktop doesn't show Interstorm PRO tools
 - **Solution**: Check config file path, verify JSON syntax, and restart Claude Desktop
 
-**Issue**: "Cannot find package '@paca-ai/paca-mcp'" error
+**Issue**: "Cannot find package '@interstormpro/interstorm-mcp'" error
 - **Solution**: Ensure you have internet connectivity and npm registry access
 
 ### Debug Mode
@@ -290,11 +290,11 @@ Then run the MCP server to see detailed logs.
 
 - Explore the [complete tool documentation](../../apps/mcp/ALL_TOOLS.md)
 - Learn about the [MCP server architecture](../../apps/mcp/ARCHITECTURE.md)
-- Review [Paca API documentation](../api/README.md) for deeper integration
+- Review [Interstorm PRO API documentation](../api/README.md) for deeper integration
 - Check the [main MCP README](../../apps/mcp/README.md) for development guide
 
 ## Getting Help
 
-- Report issues: [GitHub Issues](https://github.com/paca-ai/paca/issues)
+- Report issues: [GitHub Issues](https://github.com/InterstormPRO/interstorm/issues)
 - Documentation: [docs/README.md](../README.md)
 - Contributing: [CONTRIBUTING.md](../../CONTRIBUTING.md)

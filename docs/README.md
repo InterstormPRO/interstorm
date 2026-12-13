@@ -1,6 +1,6 @@
 # Documentation
 
-This directory is the main documentation home for Paca.
+This directory is the main documentation home for Interstorm PRO.
 
 ## Sections
 
@@ -18,12 +18,12 @@ This directory is the main documentation home for Paca.
 - [architecture/outbound-calls.md](architecture/outbound-calls.md): what governs the two outbound automation blocks — stored secret values referenced as `secret:<uuid>`, the author-declared business key that stops a redelivery from sending twice, and the call journal with its split visibility.
 - [architecture/external-automation-activation.md](architecture/external-automation-activation.md): starting an automation from outside — the webhook and the authenticated run endpoint, the input fields a trigger declares and the `{{event.*}}` / `{{event.raw}}` variables they become, conditions on those fields, the run's business key and its 24-hour window.
 - [architecture/manual-sort-algorithm.md](architecture/manual-sort-algorithm.md): ordering rules behind drag-and-drop lists.
-- [architecture/mail-service-desk.md](architecture/mail-service-desk.md): team mailboxes inside a project — providers and the in-product OAuth registration, request vs task and its one-directional link, the activity window that bounds stored bodies, the three `mail:*` actions, the realtime topics and the durable `paca.mail_activities` stream, the three automation blocks with their pause and its deadline, and the agent's four tools.
+- [architecture/mail-service-desk.md](architecture/mail-service-desk.md): team mailboxes inside a project — providers and the in-product OAuth registration, request vs task and its one-directional link, the activity window that bounds stored bodies, the three `mail:*` actions, the realtime topics and the durable `interstorm.mail_activities` stream, the three automation blocks with their pause and its deadline, and the agent's four tools.
 - [ai-agent/overview.md](ai-agent/overview.md): how the agent types fit together and which document covers which part.
 - [ai-agent/agent-runner-service.md](ai-agent/agent-runner-service.md): the runner service — dispatch, sandbox lifecycle, environments, configuration.
 - [ai-agent/database-schema.md](ai-agent/database-schema.md): agent, conversation, memory and skill tables.
 - [ai-agent/api-design.md](ai-agent/api-design.md): routes for agents, their MCP servers, skills and env vars, the skill catalog, and conversations.
-- [ai-agent/default-skills.md](ai-agent/default-skills.md): the skills bundled with Paca and what each one is for.
+- [ai-agent/default-skills.md](ai-agent/default-skills.md): the skills bundled with Interstorm PRO and what each one is for.
 - [ai-agent/environment-management.md](ai-agent/environment-management.md): static environments — terminal, SSH and port forwards.
 - [ai-agent/git-agent-workflow.md](ai-agent/git-agent-workflow.md): Git-triggered agents on pull requests and issues.
 - [ai-agent/realtime-events.md](ai-agent/realtime-events.md): the event names the runner emits and what the web app does with them.
@@ -31,13 +31,13 @@ This directory is the main documentation home for Paca.
 - [ai-agent/chat-agent.md](ai-agent/chat-agent.md): `agent_type=chat` — the in-process model loop (`internal/chatloop`), its MCP tools, memory, knowledge-base answers, the skill catalog and the Code Interpreter escalation onto a sandbox twin.
 - [ai-agent/sandbox-libs.md](ai-agent/sandbox-libs.md): the Python/Node libraries preinstalled in the agent sandbox image, its size budget, and the policy for adding more.
 - [guides/getting-started.md](guides/getting-started.md): what a new contributor should read first.
-- [guides/mcp-server-setup.md](guides/mcp-server-setup.md): setup guide for integrating AI agents (Claude, custom agents) with Paca via MCP server.
+- [guides/mcp-server-setup.md](guides/mcp-server-setup.md): setup guide for integrating AI agents (Claude, custom agents) with Interstorm PRO via MCP server.
 - [guides/local-development.md](guides/local-development.md): local development intent and future setup direction.
 - [guides/design-system.md](guides/design-system.md): visual language, component patterns, and interaction conventions for the web UI.
 - [guides/iam-authorization.md](guides/iam-authorization.md): start here for authorization: principals, roles, attachments, how a request is decided, the full actions/resources/conditions reference, built-in roles, guard rails, the web UI and troubleshooting.
 - [guides/roles-and-policies.md](guides/roles-and-policies.md): writing roles and policies, the Simple and Advanced editors, and worked examples (read-only, per-project developer, restricting an agent, sprint-limited access).
 - [guides/sso-oidc.md](guides/sso-oidc.md): letting users sign in with an OpenID Connect identity provider (Google, Entra ID, Okta, Keycloak, …).
-- [guides/install-skills.md](guides/install-skills.md): using Paca's `/paca` skills from Claude Code, Cursor, Goose and other AGENTS.md-reading tools.
+- [guides/install-skills.md](guides/install-skills.md): using Interstorm PRO's `/interstorm` skills from Claude Code, Cursor, Goose and other AGENTS.md-reading tools.
 - [api/README.md](api/README.md): API and event contract documentation index.
 - [api/http-design.md](api/http-design.md): HTTP API paths, endpoint responsibilities, and future resource design.
 - [api/roles-and-policies.md](api/roles-and-policies.md): roles, role assignment, validate/simulate and "my permissions" endpoints.
@@ -52,10 +52,10 @@ This directory is the main documentation home for Paca.
 - [plugins/frontend-plugin-system.md](plugins/frontend-plugin-system.md): module federation, extension point registry, and frontend SDK API.
 - [plugins/backend-plugin-system.md](plugins/backend-plugin-system.md): WASM runtime, host function bridge, and route registration.
 - [plugins/marketplace.md](plugins/marketplace.md): public GitHub marketplace catalog schema and install flow.
-- [plugins/sdk-reference.md](plugins/sdk-reference.md): full API reference for `@paca-ai/plugin-sdk-react` (TypeScript) and `github.com/Paca-AI/plugin-sdk` (Go).
-- [plugins/developer-guide.md](plugins/developer-guide.md): step-by-step guide to building and publishing a Paca plugin.
+- [plugins/sdk-reference.md](plugins/sdk-reference.md): full API reference for `@interstormpro/plugin-sdk-react` (TypeScript) and `github.com/InterstormPRO/plugin-sdk` (Go).
+- [plugins/developer-guide.md](plugins/developer-guide.md): step-by-step guide to building and publishing an Interstorm PRO plugin.
 - [plugins/skills-plugin-system.md](plugins/skills-plugin-system.md): skills — `SKILL.md`, the workspace catalog, upload and Git import, refresh, per-agent attachment.
-- [plugins/mcp-plugin-system.md](plugins/mcp-plugin-system.md): plugin-contributed MCP tools and how the Paca MCP server loads them.
+- [plugins/mcp-plugin-system.md](plugins/mcp-plugin-system.md): plugin-contributed MCP tools and how the Interstorm PRO MCP server loads them.
 - [plugins/git-provider-spi.md](plugins/git-provider-spi.md): the interface a plugin implements to add a Git host.
 - [spikes/tool-loop.md](spikes/tool-loop.md): spike 0.2 — how a tool call is shaped in the OpenAI and Anthropic streams, and what the chat loop does with it.
 - [spikes/kb-db-pgvector.md](spikes/kb-db-pgvector.md): spike 0.3 — the knowledge-base database: separate container, two roles, extensions, schema and the embedding dimension check.

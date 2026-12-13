@@ -2,7 +2,7 @@
 
 The measurement behind the chat tab's first-token budget. It is a load test of
 the *whole* path a chat message takes — gateway, api, agent-runner, the built-in
-`paca` MCP server, the model — with no browser in the loop.
+`interstorm` MCP server, the model — with no browser in the loop.
 
 ## What is measured
 
@@ -54,13 +54,13 @@ The two halves are usable on their own:
 
 ```bash
 # a stand: one project, five chat agents pointed at the stub
-python3 scripts/perf/load-setup.py --base http://gateway --out /tmp/paca-load.json
+python3 scripts/perf/load-setup.py --base http://gateway --out /tmp/interstorm-load.json
 
 # the load, against an already prepared stand
 go run scripts/perf/chat-load.go \
   -base http://gateway -user admin -pass e2e-admin-password \
-  -project "$(python3 -c 'import json;print(json.load(open("/tmp/paca-load.json"))["project"])')" \
-  -agent "$(python3 -c 'import json;print(",".join(json.load(open("/tmp/paca-load.json"))["agents"]))')" \
+  -project "$(python3 -c 'import json;print(json.load(open("/tmp/interstorm-load.json"))["project"])')" \
+  -agent "$(python3 -c 'import json;print(",".join(json.load(open("/tmp/interstorm-load.json"))["agents"]))')" \
   -conversations 50 -turns 5 -out /tmp/report.json
 ```
 
@@ -72,28 +72,28 @@ missed the budget — the report is printed either way.
 
 ### Reproducing the "no MCP server at all" floor
 
-The built-in `paca` MCP server is always connected, so the floor is measured by
+The built-in `interstorm` MCP server is always connected, so the floor is measured by
 pointing the runner at a stub that speaks the protocol and offers no tools:
 
 ```bash
-docker run -d --name paca-perf-runner --network paca-e2e_default \
-  -e PACA_MCP_DEV_SOURCE_DIR=/mcp-stub … paca-agent-runner:e2e
+docker run -d --name interstorm-perf-runner --network interstorm-e2e_default \
+  -e INTERSTORM_MCP_DEV_SOURCE_DIR=/mcp-stub … interstorm-agent-runner:e2e
 ```
 
-`PACA_MCP_DEV_SOURCE_DIR` replaces `paca` with `node <dir>/build/index.js`
+`INTERSTORM_MCP_DEV_SOURCE_DIR` replaces `interstorm` with `node <dir>/build/index.js`
 (`services/agent-runner/internal/chatloop/tools.go`), so a directory holding a
 minimal stdio server is enough. `load-run.sh` passes it straight through:
 
 ```bash
-docker run -d --name paca-perf-runner --network paca-e2e_default \
-  -v /path/to/stub:/mcp-stub:ro -e PACA_MCP_DEV_SOURCE_DIR=/mcp-stub …
+docker run -d --name interstorm-perf-runner --network interstorm-e2e_default \
+  -v /path/to/stub:/mcp-stub:ro -e INTERSTORM_MCP_DEV_SOURCE_DIR=/mcp-stub …
 ```
 
 ## Results
 
 ### One conversation, three turns
 
-| `paca` MCP server | p50 | p95 |
+| `interstorm` MCP server | p50 | p95 |
 | --- | --- | --- |
 | published package, `jsdom` + `@blocknote/core` at module load | 5077 ms | 5375 ms |
 | same source, both loaded on first use | **662 ms** | **888 ms** |
@@ -105,7 +105,7 @@ third rows is what is left of the server's own cost when a turn converts nothing
 
 ### 50 conversations × 5 turns
 
-| `paca` MCP server | p50 | p95 | p99 | max | measured | failed | 5xx | elapsed |
+| `interstorm` MCP server | p50 | p95 | p99 | max | measured | failed | 5xx | elapsed |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | empty stub | 1476 ms | 2283 ms | 2476 ms | 2699 ms | 250/250 | 0 | 0 | 13.3 s |
 | source with the lazy converter | 7016 ms | 9696 ms | 10910 ms | 11182 ms | 250/250 | 0 | 0 | 44.1 s |
@@ -121,7 +121,7 @@ Neither run had a failed turn, a 4xx or a 5xx.
 
 The stand, not the chat path, is the ceiling. With the stub, `postgres` runs at
 ~7 cores and the runner is idle; with the real server the runner container drives
-~10 cores and 1.2 GiB, because a chat turn spawns its own `paca` MCP process
+~10 cores and 1.2 GiB, because a chat turn spawns its own `interstorm` MCP process
 (`chatloop` keeps no per-conversation state) — 250 process starts for the run.
 On a 16-vCPU host shared with 15 containers that is the dominant term.
 
@@ -137,9 +137,9 @@ converts no documents pays nothing.
 
 Verified with `tsc --noEmit`, biome, `npm run build` and 422 unit tests across 11
 files (`apps/mcp`). The change is in the source; the runner image installs the
-published `@paca-ai/paca-mcp`, so it reaches images and the e2e stack with the
+published `@interstormpro/interstorm-mcp`, so it reaches images and the e2e stack with the
 next npm release. Until then the numbers above are reproduced with
-`PACA_MCP_DEV_SOURCE_DIR` pointing at `apps/mcp` after `npm run build`.
+`INTERSTORM_MCP_DEV_SOURCE_DIR` pointing at `apps/mcp` after `npm run build`.
 
 ## What would move the 50×5 number next
 
@@ -153,7 +153,7 @@ In the order the data suggests:
 2. **Cheaper process start.** Bundling the MCP server to a single file (esbuild)
    and enabling node's compile cache would cut the per-turn `node` start
    (`NODE_COMPILE_CACHE`) without touching the protocol.
-3. **Fewer starts.** A long-lived `paca` server per conversation would remove
+3. **Fewer starts.** A long-lived `interstorm` server per conversation would remove
    250 spawns from a 50×5 run, at the cost of the stateless runner design
    (`services/agent-runner/internal/chatloop`).
 4. **A bigger runner.** The runner container is at ~10 cores of the 16 the host

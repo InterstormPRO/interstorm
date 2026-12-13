@@ -1,6 +1,6 @@
 # Product Overview
 
-Paca is a lightweight open-source collaborative task management platform for humans and AI agents working on the same board.
+Interstorm PRO is a lightweight open-source collaborative task management platform for humans and AI agents working on the same board.
 
 ## Core Model
 
@@ -32,7 +32,7 @@ An agent is a project member, not a feature button. It gets work in three ways �
 
 What an agent can do is configuration, not code:
 
-- **Tools** — MCP servers, including Paca's own, which is how an agent reads and writes tasks, docs and annotations.
+- **Tools** — MCP servers, including Interstorm PRO's own, which is how an agent reads and writes tasks, docs and annotations.
 - **Knowledge** — workspace knowledge bases it is bound to; answers cite the passages they used.
 - **Memory** — facts it keeps between conversations, visible and correctable by a person.
 - **Skills** — reusable instructions (and, in a sandbox, files), kept in a workspace catalog that can track a Git upstream.

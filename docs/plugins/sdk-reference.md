@@ -1,26 +1,26 @@
 # Plugin SDK Reference
 
-The Paca Plugin SDK consists of three packages:
+The Interstorm PRO Plugin SDK consists of three packages:
 
-- **`@paca-ai/plugin-sdk-react`** — TypeScript/React SDK for frontend plugin components.
-  - Repository: [github.com/Paca-AI/plugin-sdk-react](https://github.com/Paca-AI/plugin-sdk-react)
-- **`github.com/Paca-AI/plugin-sdk-go`** — Go SDK for backend WASM plugins.
-  - Repository: [github.com/Paca-AI/plugin-sdk-go](https://github.com/Paca-AI/plugin-sdk-go)
-- **`@paca-ai/plugin-sdk-mcp`** — TypeScript SDK for MCP tool extensions.
-  - Repository: [github.com/Paca-AI/plugin-sdk-mcp](https://github.com/Paca-AI/plugin-sdk-mcp)
+- **`@interstormpro/plugin-sdk-react`** — TypeScript/React SDK for frontend plugin components.
+  - Repository: [github.com/InterstormPRO/plugin-sdk-react](https://github.com/InterstormPRO/plugin-sdk-react)
+- **`github.com/InterstormPRO/plugin-sdk-go`** — Go SDK for backend WASM plugins.
+  - Repository: [github.com/InterstormPRO/plugin-sdk-go](https://github.com/InterstormPRO/plugin-sdk-go)
+- **`@interstormpro/plugin-sdk-mcp`** — TypeScript SDK for MCP tool extensions.
+  - Repository: [github.com/InterstormPRO/plugin-sdk-mcp](https://github.com/InterstormPRO/plugin-sdk-mcp)
 
 All packages are maintained in separate repositories for better modularity and easier dependency management.
 
-See [paca-plugin-example](https://github.com/Paca-AI/paca-plugin-example) for a working reference implementation that exercises every API documented here.
+See [interstorm-plugin-example](https://github.com/InterstormPRO/interstorm-plugin-example) for a working reference implementation that exercises every API documented here.
 
 ---
 
-## TypeScript SDK (`@paca-ai/plugin-sdk-react`)
+## TypeScript SDK (`@interstormpro/plugin-sdk-react`)
 
 ### Installation
 
 ```sh
-bun add @paca-ai/plugin-sdk-react
+bun add @interstormpro/plugin-sdk-react
 ```
 
 The package is also declared as a `shared` dependency in Module Federation config so the host's singleton instance is used (see [Frontend Plugin System](frontend-plugin-system.md)).
@@ -48,7 +48,7 @@ interface PluginSDK {
 
 ### `PluginApiClient`
 
-The API client provides typed wrappers for common Paca API calls and plugin route helpers. The host creates and injects the instance — plugins must not construct their own.
+The API client provides typed wrappers for common Interstorm PRO API calls and plugin route helpers. The host creates and injects the instance — plugins must not construct their own.
 
 ```ts
 class PluginApiClient {
@@ -72,7 +72,7 @@ class PluginApiClient {
 }
 
 interface PluginApiClientOptions {
-  baseUrl: string;    // e.g. "https://app.paca.dev/api/v1"
+  baseUrl: string;    // e.g. "https://app.example.com/api/v1"
   projectId: string;  // current project ID, injected by the host
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
 }
@@ -130,7 +130,7 @@ interface ConfirmOptions {
 
 ```ts
 interface PluginMeta {
-  pluginId: string;     // e.g. "com.paca.example"
+  pluginId: string;     // e.g. "com.interstorm.example"
   displayName: string;  // human-readable plugin name
   version: string;      // semver version string
 }
@@ -140,7 +140,7 @@ interface PluginMeta {
 
 ### Extension Point Component Contracts
 
-Each extension point has a typed React component interface exported from `@paca-ai/plugin-sdk-react`. All interfaces extend `BaseExtensionProps`, which injects `api`, `ui`, and `meta` as top-level props.
+Each extension point has a typed React component interface exported from `@interstormpro/plugin-sdk-react`. All interfaces extend `BaseExtensionProps`, which injects `api`, `ui`, and `meta` as top-level props.
 
 ```ts
 interface BaseExtensionProps {
@@ -155,7 +155,7 @@ Your exported component **must** match the prop signature for its extension poin
 #### `task.detail.section`
 
 ```ts
-import type { TaskDetailSectionProps } from "@paca-ai/plugin-sdk-react";
+import type { TaskDetailSectionProps } from "@interstormpro/plugin-sdk-react";
 
 export default function MyTaskDetailSection(props: TaskDetailSectionProps) { ... }
 
@@ -168,7 +168,7 @@ interface TaskDetailSectionProps extends BaseExtensionProps {
 #### `sidebar.general.section`
 
 ```ts
-import type { SidebarGeneralSectionProps } from "@paca-ai/plugin-sdk-react";
+import type { SidebarGeneralSectionProps } from "@interstormpro/plugin-sdk-react";
 
 export default function MyGeneralSection(props: SidebarGeneralSectionProps) { ... }
 
@@ -180,7 +180,7 @@ interface SidebarGeneralSectionProps extends BaseExtensionProps {
 #### `sidebar.project.section`
 
 ```ts
-import type { SidebarProjectSectionProps } from "@paca-ai/plugin-sdk-react";
+import type { SidebarProjectSectionProps } from "@interstormpro/plugin-sdk-react";
 
 export default function MyProjectSection(props: SidebarProjectSectionProps) { ... }
 
@@ -193,7 +193,7 @@ interface SidebarProjectSectionProps extends BaseExtensionProps {
 #### `project.settings.tab`
 
 ```ts
-import type { ProjectSettingsTabProps } from "@paca-ai/plugin-sdk-react";
+import type { ProjectSettingsTabProps } from "@interstormpro/plugin-sdk-react";
 
 export default function MySettingsTab(props: ProjectSettingsTabProps) { ... }
 
@@ -205,7 +205,7 @@ interface ProjectSettingsTabProps extends BaseExtensionProps {
 #### `app.page`
 
 ```ts
-import type { AppPageProps } from "@paca-ai/plugin-sdk-react";
+import type { AppPageProps } from "@interstormpro/plugin-sdk-react";
 
 export default function MyCallbackPage(props: AppPageProps) { ... }
 
@@ -217,7 +217,7 @@ A top-level page at `/plugin-pages/{pluginId}/{slug}` (nav item `scope: "app"`),
 #### `view`
 
 ```ts
-import type { ViewExtensionProps } from "@paca-ai/plugin-sdk-react";
+import type { ViewExtensionProps } from "@interstormpro/plugin-sdk-react";
 
 export default function MyView(props: ViewExtensionProps) { ... }
 
@@ -322,7 +322,7 @@ import {
   PluginQueryClientProvider,
   usePluginQuery,
   usePluginQueryClient,
-} from "@paca-ai/plugin-sdk-react";
+} from "@interstormpro/plugin-sdk-react";
 
 // Wrap your root component
 export default function Root(props: TaskDetailSectionProps) {
@@ -353,12 +353,12 @@ function afterMutation(pluginId: string) {
 
 ---
 
-## Go SDK (`github.com/Paca-AI/plugin-sdk-go`)
+## Go SDK (`github.com/InterstormPRO/plugin-sdk-go`)
 
 ### Installation
 
 ```sh
-go get github.com/Paca-AI/plugin-sdk-go
+go get github.com/InterstormPRO/plugin-sdk-go
 ```
 
 Build with TinyGo, targeting `wasip1`:
@@ -395,7 +395,7 @@ Every plugin has a single Go entry file. The SDK exports all required WASM symbo
 
 package main
 
-import plugin "github.com/Paca-AI/plugin-sdk-go"
+import plugin "github.com/InterstormPRO/plugin-sdk-go"
 
 type examplePlugin struct {
     db  *plugin.DB
@@ -501,8 +501,8 @@ import (
     "encoding/json"
     "testing"
 
-    plugin "github.com/Paca-AI/plugin-sdk-go"
-    "github.com/Paca-AI/plugin-sdk-go/plugintest"
+    plugin "github.com/InterstormPRO/plugin-sdk-go"
+    "github.com/InterstormPRO/plugin-sdk-go/plugintest"
 )
 
 func TestListMessages(t *testing.T) {
@@ -559,18 +559,18 @@ Key `plugintest` API:
 
 ---
 
-## MCP SDK (`@paca-ai/plugin-sdk-mcp`)
+## MCP SDK (`@interstormpro/plugin-sdk-mcp`)
 
-Use this SDK to add MCP tools to your plugin. The Paca MCP server loads your plugin's entry module at startup and merges the exported tools into its tool list.
+Use this SDK to add MCP tools to your plugin. The Interstorm PRO MCP server loads your plugin's entry module at startup and merges the exported tools into its tool list.
 
 See [mcp-plugin-system.md](mcp-plugin-system.md) for the full architecture.
 
 ### Installation
 
 ```sh
-npm install @paca-ai/plugin-sdk-mcp
+npm install @interstormpro/plugin-sdk-mcp
 # or
-bun add @paca-ai/plugin-sdk-mcp
+bun add @interstormpro/plugin-sdk-mcp
 ```
 
 ### `PluginMCPEntry`
@@ -600,9 +600,9 @@ Runtime context injected by the host into every `handleToolCall` invocation.
 
 ```ts
 interface PluginMCPContext {
-  pluginId: string;  // e.g. "com.paca.checklist"
+  pluginId: string;  // e.g. "com.interstorm.checklist"
   baseURL:  string;  // e.g. "http://localhost:8080"
-  apiKey:   string;  // Paca API key for authentication
+  apiKey:   string;  // Interstorm PRO API key for authentication
 }
 ```
 
@@ -620,7 +620,7 @@ class PluginAPIClient {
   pluginPatch<T>(path: string, body: unknown): Promise<T>
   pluginDelete(path: string): Promise<void>
 
-  // Core Paca API (prefix: /api/v1/)
+  // Core Interstorm PRO API (prefix: /api/v1/)
   coreGet<T>(path: string): Promise<T>
 }
 ```
@@ -655,8 +655,8 @@ function errorResult(message: string): PluginToolResult
 
 ```ts
 // src/mcp.ts
-import type { PluginMCPEntry } from "@paca-ai/plugin-sdk-mcp";
-import { PluginAPIClient, textResult, errorResult } from "@paca-ai/plugin-sdk-mcp";
+import type { PluginMCPEntry } from "@interstormpro/plugin-sdk-mcp";
+import { PluginAPIClient, textResult, errorResult } from "@interstormpro/plugin-sdk-mcp";
 
 const entry: PluginMCPEntry = {
   tools: [

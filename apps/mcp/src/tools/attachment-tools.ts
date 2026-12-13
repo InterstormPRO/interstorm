@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIViewsClient } from "../api/index.js";
+import type { InterstormAPIViewsClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 import { formatFileSize, formatList } from "../utils/index.js";
 
@@ -364,7 +364,7 @@ Uploaded at: ${attachment.created_at}`;
 export async function handleAttachmentTool(
 	toolName: string,
 	args: any,
-	viewsClient: PacaAPIViewsClient,
+	viewsClient: InterstormAPIViewsClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "upload_task_attachment": {

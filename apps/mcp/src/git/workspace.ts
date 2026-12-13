@@ -106,7 +106,7 @@ async function findCheckoutDirs(workdir: string): Promise<string[]> {
 		if (await hasGit(dir)) {
 			found.push(dir);
 			// A checkout can hold linked worktrees; list them, don't descend further.
-			const wt = join(dir, ".paca-worktrees");
+			const wt = join(dir, ".interstorm-worktrees");
 			if (await isDir(wt)) {
 				for (const e of await readdir(wt)) {
 					const p = join(wt, e);
@@ -184,7 +184,7 @@ async function describeCheckout(
 		dirty: changed > 0,
 		changedFiles: changed,
 		lastFetch,
-		worktree: dir.includes("/.paca-worktrees/"),
+		worktree: dir.includes("/.interstorm-worktrees/"),
 		matches: hit
 			? {
 					providerId: hit.providerId,
@@ -433,7 +433,7 @@ export async function prepareWorkspace(
 
 	// ── worktree ──
 	if (a.worktree) {
-		const root = join(path, ".paca-worktrees");
+		const root = join(path, ".interstorm-worktrees");
 		const dir = join(root, sanitizeSlug(a.createBranch || ref));
 		if (await hasGit(dir)) {
 			actions.push(`reused worktree ${dir}`);
@@ -446,9 +446,10 @@ export async function prepareWorkspace(
 			path,
 		);
 		if (exclude)
-			await appendFile(resolve(path, exclude), "\n/.paca-worktrees/\n").catch(
-				() => undefined,
-			);
+			await appendFile(
+				resolve(path, exclude),
+				"\n/.interstorm-worktrees/\n",
+			).catch(() => undefined);
 		const current = await tryGit(
 			git,
 			["symbolic-ref", "--quiet", "--short", "HEAD"],
@@ -502,7 +503,7 @@ export async function prepareWorkspace(
 					"push",
 					"--include-untracked",
 					"-m",
-					`paca: before switching to ${a.createBranch ?? ref}`,
+					`interstorm: before switching to ${a.createBranch ?? ref}`,
 				],
 				{ cwd: path },
 			);
@@ -724,13 +725,13 @@ export async function commitWorkspace(
 	const name = await tryGit(git, ["config", "user.name"], cwd);
 	const email = await tryGit(git, ["config", "user.email"], cwd);
 	if (!name && !process.env.GIT_AUTHOR_NAME)
-		identity.push("-c", "user.name=Paca Agent");
+		identity.push("-c", "user.name=Interstorm PRO Agent");
 	if (!email && !process.env.GIT_AUTHOR_EMAIL)
-		identity.push("-c", "user.email=agent@paca.invalid");
+		identity.push("-c", "user.email=agent@interstorm.invalid");
 	const msgArgs = [
 		"-m",
 		a.message.trim(),
-		...(a.conversationId ? ["-m", `Paca-Run: ${a.conversationId}`] : []),
+		...(a.conversationId ? ["-m", `Interstorm-Run: ${a.conversationId}`] : []),
 	];
 	try {
 		await git([...identity, "commit", ...msgArgs], { cwd });

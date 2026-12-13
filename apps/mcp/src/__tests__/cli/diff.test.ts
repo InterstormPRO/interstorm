@@ -9,10 +9,10 @@ describe("unifiedDiff", () => {
 	it("shows a changed line with three lines of context", () => {
 		const a = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
 		const b = "1\n2\n3\n4\nFIVE\n6\n7\n8\n9\n";
-		expect(unifiedDiff(a, b, "last push", "Paca copy")).toBe(
+		expect(unifiedDiff(a, b, "last push", "Interstorm PRO copy")).toBe(
 			[
 				"--- last push",
-				"+++ Paca copy",
+				"+++ Interstorm PRO copy",
 				"@@ -2,7 +2,7 @@",
 				" 2",
 				" 3",

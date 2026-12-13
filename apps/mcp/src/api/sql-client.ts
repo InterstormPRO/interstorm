@@ -1,4 +1,4 @@
-import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
 
 /** One database connection the agent may query, as the API lists it. */
@@ -47,10 +47,10 @@ export interface SQLQueryResult {
  * A refused statement comes back as a 400 whose message names the offending
  * keyword.
  */
-export class PacaAPISQLClient {
-	private config: PacaConfig;
+export class InterstormAPISQLClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

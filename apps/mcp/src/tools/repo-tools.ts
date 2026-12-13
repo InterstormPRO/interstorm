@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIClient } from "../api/index.js";
+import type { InterstormAPIClient } from "../api/index.js";
 import { stripCredentials } from "../git/credential-broker.js";
 import {
 	defaultGitExec,
@@ -16,18 +16,19 @@ import type { GitRepository } from "../types/index.js";
 
 export type { GitExec } from "../git/git-runner.js";
 
-// PACA_WORKDIR, when set, is this conversation's actual working directory —
+// INTERSTORM_WORKDIR, when set, is this conversation's actual working directory —
 // set by services/agent-runner's executor.go buildMCPServers only for a
 // conversation attached to a static environment (trigger.Workdir), where
 // it's the environment folder the agent was attached to, e.g.
-// "/home/paca/workspaces/test". Falls back to sandboxWorkdir + "/repo" (that
+// "/home/interstorm/workspaces/test". Falls back to sandboxWorkdir + "/repo" (that
 // Go constant's own value, "/home/goose") for an ephemeral conversation,
-// which never sets PACA_WORKDIR — the Goose sandbox's ACP session cwd, and
+// which never sets INTERSTORM_WORKDIR — the Goose sandbox's ACP session cwd, and
 // the only directory guaranteed writable by the container's unprivileged
 // "goose" user. Used only as this tool set's *default* target/repo dir;
 // nothing here requires it. Read once at module load, matching every other
-// PACA_* config value in this codebase.
-export const DEFAULT_REPO_DIR = process.env.PACA_WORKDIR || "/home/goose/repo";
+// INTERSTORM_* config value in this codebase.
+export const DEFAULT_REPO_DIR =
+	process.env.INTERSTORM_WORKDIR || "/home/goose/repo";
 
 /**
  * Removes an auth token from text before it can reach a log or the LLM's
@@ -189,7 +190,7 @@ export function getRepoTools(): Tool[] {
 export async function handleRepoTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIClient,
+	client: InterstormAPIClient,
 	gitExec: GitExec = defaultGitExec,
 ): Promise<any> {
 	switch (toolName) {
@@ -338,7 +339,7 @@ export interface LoadedRepo {
  * and a read-only grant can never push.
  */
 export async function loadRepo(
-	client: PacaAPIClient,
+	client: InterstormAPIClient,
 	projectId: string,
 	repoId: string,
 ): Promise<LoadedRepo | null> {

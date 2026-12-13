@@ -1,7 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type {
-	PacaAPISQLClient,
+	InterstormAPISQLClient,
 	SQLColumn,
 	SQLConnection,
 	SQLQueryResult,
@@ -121,7 +121,7 @@ export const SQL_TOOL_NAMES = [
 export async function handleSQLTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPISQLClient,
+	client: InterstormAPISQLClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "sql_list_connections": {

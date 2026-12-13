@@ -6,7 +6,7 @@
 // read_doc returns, so `old_string` is matched against what the agent read
 // and line numbers agree with read_doc and grep_docs.
 
-import { PacaAPIError } from "../api/doc-client.js";
+import { InterstormAPIError } from "../api/doc-client.js";
 import type { Document } from "../types/index.js";
 import { blocknoteToMarkdown, markdownToBlocknote } from "../utils/index.js";
 import { diffOps, type LineOp, splitLines } from "../utils/line-diff.js";
@@ -2148,9 +2148,9 @@ function wholeAuditError(
  * returned as the very object read.
  *
  * The result must render to exactly the file (byte order mark, CRLF line
- * ends and newlines at the end aside): a file Paca would write differently
+ * ends and newlines at the end aside): a file Interstorm PRO would write differently
  * (a "-" bullet where it writes "*") is refused with its line, so the file
- * and what Paca holds stay equal after a write.
+ * and what Interstorm PRO holds stay equal after a write.
  *
  * Returns the new top-level blocks, how many top-level blocks are new or
  * rewritten plus how many were removed (`changed`), and the lines of the
@@ -2345,7 +2345,7 @@ export function spliceMarkdown(
 
 	// Spaces or tabs at the start or end of a new block's text: Markdown
 	// cannot show them (the render drops them), so the read-back below would
-	// not see them, and Paca would store text the file does not say.
+	// not see them, and Interstorm PRO would store text the file does not say.
 	const kept = new Set(blocks);
 	const fileLines = file.split("\n");
 	const loose = (b: Block): string | null => {
@@ -2372,13 +2372,13 @@ export function spliceMarkdown(
 		let at = fileLines.findIndex((l) => words !== "" && l.includes(words));
 		if (at < 0) at = (hunks.length > 0 ? fileOf(hunks[0].na + 1) : 1) - 1;
 		throw new SpliceError(
-			`Paca would store the text on line ${at + 1} with spaces at the start or end (${JSON.stringify(text)}), which Markdown cannot show, so the file and the document would differ. Write the line without them. Nothing was changed.`,
+			`Interstorm PRO would store the text on line ${at + 1} with spaces at the start or end (${JSON.stringify(text)}), which Markdown cannot show, so the file and the document would differ. Write the line without them. Nothing was changed.`,
 			"unsafe",
 			[at + 1],
 		);
 	}
 
-	// The file must be what Paca now holds, line for line, but for what
+	// The file must be what Interstorm PRO now holds, line for line, but for what
 	// the normalising rules allow.
 	const now = render(out);
 	const got = normaliseMarkdown(now);
@@ -2399,9 +2399,9 @@ export function spliceMarkdown(
 		const after = want.lines[k + 1];
 		let why: string;
 		if (theirs === "" && mine !== undefined && mine !== "")
-			why = `Paca writes a blank line before line ${line} (${JSON.stringify(fileLines[line - 1])}); add one there`;
+			why = `Interstorm PRO writes a blank line before line ${line} (${JSON.stringify(fileLines[line - 1])}); add one there`;
 		else if (mine === "" && theirs !== undefined && theirs !== "")
-			why = `Paca writes no blank line at line ${line}; remove it`;
+			why = `Interstorm PRO writes no blank line at line ${line}; remove it`;
 		else if (
 			theirs !== undefined &&
 			mine !== undefined &&
@@ -2411,9 +2411,9 @@ export function spliceMarkdown(
 			theirs.startsWith(`${mine.trimEnd()} `) &&
 			theirs.includes(after.trim())
 		)
-			why = `Paca keeps a paragraph on one line: join line ${line} with line ${want.from[k + 1]}`;
+			why = `Interstorm PRO keeps a paragraph on one line: join line ${line} with line ${want.from[k + 1]}`;
 		else
-			why = `Paca would save line ${line} as ${show(nowLines, got.from[k])}, where the file has ${show(fileLines, want.from[k])}. Paca writes Markdown one way (for example "***" for a thematic break); write that line as Paca would`;
+			why = `Interstorm PRO would save line ${line} as ${show(nowLines, got.from[k])}, where the file has ${show(fileLines, want.from[k])}. Interstorm PRO writes Markdown one way (for example "***" for a thematic break); write that line as Interstorm PRO would`;
 		throw new SpliceError(
 			`The file does not read back as written: ${why}, so the file and the document stay the same. Nothing was changed.`,
 			"unsafe",
@@ -2448,7 +2448,7 @@ export interface EditDeps {
 	/** Reads the document (again, on a retry). */
 	load(): Promise<LoadedDoc | { error: string }>;
 	/** Writes the blocks with If-Match `tag`; a 412 or 409 is thrown as a
-	 *  PacaAPIError. */
+	 *  InterstormAPIError. */
 	write(
 		doc: Document,
 		blocks: Block[],
@@ -2551,7 +2551,7 @@ export async function editDocument(deps: EditDeps, edit: EditRequest) {
 		try {
 			await deps.write(doc, spliced.blocks, tag);
 		} catch (err) {
-			if (err instanceof PacaAPIError && err.status === 412) {
+			if (err instanceof InterstormAPIError && err.status === 412) {
 				if (attempt === 1) {
 					conflict = err.details ?? {};
 					continue;
@@ -2562,7 +2562,7 @@ export async function editDocument(deps: EditDeps, edit: EditRequest) {
 				);
 			}
 			if (
-				err instanceof PacaAPIError &&
+				err instanceof InterstormAPIError &&
 				err.status === 409 &&
 				err.code === "DOC_LOCKED"
 			) {

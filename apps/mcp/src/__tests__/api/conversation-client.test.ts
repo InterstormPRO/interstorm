@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIConversationClient } from "../../api/conversation-client.js";
+import { InterstormAPIConversationClient } from "../../api/conversation-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 
@@ -25,7 +25,7 @@ function errorResponse(status = 400, body = "Bad Request") {
 	};
 }
 
-describe("PacaAPIConversationClient", () => {
+describe("InterstormAPIConversationClient", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
@@ -42,13 +42,13 @@ describe("PacaAPIConversationClient", () => {
 	// ---------------------------------------------------------------------------
 
 	it("includes X-API-Key header", async () => {
-		const client = new PacaAPIConversationClient(CONFIG);
+		const client = new InterstormAPIConversationClient(CONFIG);
 		await client.getConversation("c1");
 		expect(fetchMock.mock.calls[0][1].headers["X-API-Key"]).toBe("key123");
 	});
 
 	it("never sends X-Agent-ID, even when agentId is set", async () => {
-		const client = new PacaAPIConversationClient({
+		const client = new InterstormAPIConversationClient({
 			...CONFIG,
 			agentId: "agent-1",
 		});
@@ -57,26 +57,26 @@ describe("PacaAPIConversationClient", () => {
 	});
 
 	it("omits X-Agent-ID when agentId is not configured", async () => {
-		const client = new PacaAPIConversationClient(CONFIG);
+		const client = new InterstormAPIConversationClient(CONFIG);
 		await client.getConversation("c1");
 		expect(fetchMock.mock.calls[0][1].headers["X-Agent-ID"]).toBeUndefined();
 	});
 
 	it("throws on non-OK response", async () => {
 		fetchMock.mockResolvedValue(errorResponse(503, "Service Unavailable"));
-		const client = new PacaAPIConversationClient(CONFIG);
+		const client = new InterstormAPIConversationClient(CONFIG);
 		await expect(client.getConversation("c1")).rejects.toThrow("503");
 	});
 
 	it("returns raw JSON when not a SuccessEnvelope", async () => {
 		fetchMock.mockResolvedValue(rawOk({ id: "c1", status: "running" }));
-		const client = new PacaAPIConversationClient(CONFIG);
+		const client = new InterstormAPIConversationClient(CONFIG);
 		const result = await client.getConversation("c1");
 		expect(result).toEqual({ id: "c1", status: "running" });
 	});
 
 	it("sends only GET requests (no body)", async () => {
-		const client = new PacaAPIConversationClient(CONFIG);
+		const client = new InterstormAPIConversationClient(CONFIG);
 		await client.getConversation("c1");
 		expect(fetchMock.mock.calls[0][1].method).toBe("GET");
 		expect(fetchMock.mock.calls[0][1].body).toBeUndefined();
@@ -92,7 +92,7 @@ describe("PacaAPIConversationClient", () => {
 
 	describe("getConversation", () => {
 		it("calls GET /api/v1/agents/me/conversations/:conversationId", async () => {
-			const client = new PacaAPIConversationClient(CONFIG);
+			const client = new InterstormAPIConversationClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "c1", status: "running" }));
 			const result = await client.getConversation("c1");
 			expect(fetchMock.mock.calls[0][0]).toBe(
@@ -104,7 +104,7 @@ describe("PacaAPIConversationClient", () => {
 
 	describe("listConversationEvents", () => {
 		it("calls GET /api/v1/agents/me/conversations/:conversationId/events with no query string by default", async () => {
-			const client = new PacaAPIConversationClient(CONFIG);
+			const client = new InterstormAPIConversationClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({
 					items: [],
@@ -120,7 +120,7 @@ describe("PacaAPIConversationClient", () => {
 		});
 
 		it("builds after/before/limit query params", async () => {
-			const client = new PacaAPIConversationClient(CONFIG);
+			const client = new InterstormAPIConversationClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({
 					items: [],
@@ -137,7 +137,7 @@ describe("PacaAPIConversationClient", () => {
 		});
 
 		it("URL-encodes cursor values", async () => {
-			const client = new PacaAPIConversationClient(CONFIG);
+			const client = new InterstormAPIConversationClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({
 					items: [],
@@ -152,7 +152,7 @@ describe("PacaAPIConversationClient", () => {
 		});
 
 		it("normalizes the items/total/cursor response shape", async () => {
-			const client = new PacaAPIConversationClient(CONFIG);
+			const client = new InterstormAPIConversationClient(CONFIG);
 			const events = [
 				{
 					id: "e1",
@@ -182,7 +182,7 @@ describe("PacaAPIConversationClient", () => {
 		});
 
 		it("defaults missing fields when the response omits them", async () => {
-			const client = new PacaAPIConversationClient(CONFIG);
+			const client = new InterstormAPIConversationClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({}));
 			const result = await client.listConversationEvents("c1");
 			expect(result).toEqual({

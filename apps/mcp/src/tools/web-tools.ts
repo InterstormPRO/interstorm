@@ -1,7 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type {
-	PacaAPIWebClient,
+	InterstormAPIWebClient,
 	SavePageAnswer,
 	WebFetchAnswer,
 	WebSearchAnswer,
@@ -154,7 +154,7 @@ export const WEB_TOOL_NAMES = [
 export async function handleWebTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPIWebClient,
+	client: InterstormAPIWebClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "web_search": {

@@ -2,7 +2,7 @@
 // converters (only the API clients are mocked), so line numbers and block
 // identity are checked against what BlockNote really renders.
 import { describe, expect, it, vi } from "vitest";
-import { PacaAPIError } from "../../api/doc-client.js";
+import { InterstormAPIError } from "../../api/doc-client.js";
 import { handleFilesystemDocTool } from "../../tools/filesystem-doc-tools.js";
 import {
 	blocknoteToMarkdown,
@@ -296,7 +296,7 @@ describe("grep_docs", () => {
 	});
 
 	it("a single word is narrowed through the server search, once, and scans when search finds nothing", async () => {
-		const snake = docOf("s", "Env", "Set PACA_E2E to 1.\n");
+		const snake = docOf("s", "Env", "Set INTERSTORM_E2E to 1.\n");
 		const c = clients({
 			docs: [snake, a],
 			folders,
@@ -306,12 +306,12 @@ describe("grep_docs", () => {
 		});
 		const res = await call(
 			"grep_docs",
-			{ projectId: "p1", pattern: "PACA_E2E" },
+			{ projectId: "p1", pattern: "INTERSTORM_E2E" },
 			c,
 		);
-		expect(text(res)).toContain("Env:1: Set PACA_E2E to 1.");
+		expect(text(res)).toContain("Env:1: Set INTERSTORM_E2E to 1.");
 		expect(c.docClient.searchDocuments.mock.calls).toEqual([
-			["p1", "PACA_E2E", 50],
+			["p1", "INTERSTORM_E2E", 50],
 		]);
 		expect(c.docClient.batchGet).toHaveBeenCalledWith("p1", ["s"]);
 
@@ -643,7 +643,7 @@ describe("edit_doc", () => {
 			});
 		c.docClient.patchDocument
 			.mockRejectedValueOnce(
-				new PacaAPIError("conflict", 412, "VERSION_CONFLICT", {
+				new InterstormAPIError("conflict", 412, "VERSION_CONFLICT", {
 					content_hash: "hash-newer",
 					updated_at: "2026-11-14T10:05:00Z",
 				}),
@@ -676,14 +676,19 @@ describe("edit_doc", () => {
 		const { c } = setup({}, [
 			{ id: "m1", user_id: "u2", username: "ana", full_name: "Ana Diaz" },
 		]);
-		const conflict = new PacaAPIError("conflict", 412, "VERSION_CONFLICT", {
-			content_hash: "hash-x",
-			updated_at: "2026-11-14T10:05:00Z",
-			updated_by: "u2",
-			note: "rewrote setup",
-			client: "claude-code/s9",
-			task: "PACA-90",
-		});
+		const conflict = new InterstormAPIError(
+			"conflict",
+			412,
+			"VERSION_CONFLICT",
+			{
+				content_hash: "hash-x",
+				updated_at: "2026-11-14T10:05:00Z",
+				updated_by: "u2",
+				note: "rewrote setup",
+				client: "claude-code/s9",
+				task: "PACA-90",
+			},
+		);
 		c.docClient.patchDocument.mockRejectedValue(conflict);
 
 		const res = await call(
@@ -723,7 +728,7 @@ describe("edit_doc", () => {
 			.mockResolvedValueOnce({ status: "found", doc, etag: '"a"' })
 			.mockResolvedValueOnce({ status: "found", doc: newer, etag: '"b"' });
 		c.docClient.patchDocument.mockRejectedValueOnce(
-			new PacaAPIError("conflict", 412, "VERSION_CONFLICT", {
+			new InterstormAPIError("conflict", 412, "VERSION_CONFLICT", {
 				updated_by: "u7",
 				updated_at: "2026-11-14T10:06:00Z",
 				note: "renamed paragraph 2",
@@ -790,7 +795,7 @@ describe("edit_doc", () => {
 
 	it("a locked managed copy is refused without a write, naming the repository file", async () => {
 		const { c } = setup({
-			source: { repository: "paca", path: "docs/spec.md" },
+			source: { repository: "interstorm", path: "docs/spec.md" },
 			source_locked: true,
 		});
 		const res = await call(
@@ -805,17 +810,17 @@ describe("edit_doc", () => {
 		);
 		expect(res.isError).toBe(true);
 		expect(text(res)).toContain("docs/spec.md");
-		expect(text(res)).toContain("paca");
+		expect(text(res)).toContain("interstorm");
 		expect(text(res)).toMatch(/edit the file.*push it/i);
 		expect(c.docClient.patchDocument).not.toHaveBeenCalled();
 	});
 
 	it("409 DOC_LOCKED from the write is not retried", async () => {
 		const { c } = setup({
-			source: { repository: "paca", path: "docs/spec.md" },
+			source: { repository: "interstorm", path: "docs/spec.md" },
 		});
 		c.docClient.patchDocument.mockRejectedValue(
-			new PacaAPIError("locked", 409, "DOC_LOCKED"),
+			new InterstormAPIError("locked", 409, "DOC_LOCKED"),
 		);
 		const res = await call(
 			"edit_doc",
@@ -857,7 +862,7 @@ describe("edit_doc", () => {
 			.mockResolvedValueOnce({ status: "found", doc, etag: '"a"' })
 			.mockResolvedValueOnce({ status: "found", doc: newer, etag: '"b"' });
 		c.docClient.patchDocument.mockRejectedValueOnce(
-			new PacaAPIError("conflict", 412, "VERSION_CONFLICT", {
+			new InterstormAPIError("conflict", 412, "VERSION_CONFLICT", {
 				updated_by: "u7",
 				updated_at: "2026-11-14T10:06:00Z",
 				note: "copied paragraph 2",
@@ -893,14 +898,14 @@ describe("edit_doc", () => {
 		const { doc, c } = setup();
 		const locked = {
 			...doc,
-			source: { repository: "paca", path: "docs/spec.md" },
+			source: { repository: "interstorm", path: "docs/spec.md" },
 			source_locked: true,
 		};
 		c.docClient.getByPath
 			.mockResolvedValueOnce({ status: "found", doc, etag: '"a"' })
 			.mockResolvedValueOnce({ status: "found", doc: locked, etag: '"b"' });
 		c.docClient.patchDocument.mockRejectedValue(
-			new PacaAPIError("locked", 409, "DOC_LOCKED"),
+			new InterstormAPIError("locked", 409, "DOC_LOCKED"),
 		);
 		const res = await call(
 			"edit_doc",
@@ -914,12 +919,12 @@ describe("edit_doc", () => {
 		);
 		expect(res.isError).toBe(true);
 		expect(c.docClient.patchDocument).toHaveBeenCalledTimes(1);
-		expect(text(res)).toContain("docs/spec.md in paca");
+		expect(text(res)).toContain("docs/spec.md in interstorm");
 	});
 
 	it("an unlocked managed copy is edited and the reply warns about the next push", async () => {
 		const { doc, c } = setup({
-			source: { repository: "paca", path: "docs/spec.md" },
+			source: { repository: "interstorm", path: "docs/spec.md" },
 		});
 		c.docClient.patchDocument.mockResolvedValue({ doc });
 		const res = await call(

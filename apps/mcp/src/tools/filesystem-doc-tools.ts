@@ -1,9 +1,9 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type {
-	PacaAPIClient,
-	PacaAPIDocClient,
-	PacaAPIExtendedClient,
+	InterstormAPIClient,
+	InterstormAPIDocClient,
+	InterstormAPIExtendedClient,
 } from "../api/index.js";
 import { pagingFields, pagingProperties } from "../api/paginate.js";
 import type { Document, DocumentFolder } from "../types/index.js";
@@ -83,12 +83,12 @@ const WriteDocSchema = z.object({
 });
 
 /** The note, task and client label a write records with its activity entry:
- *  only the non-empty ones. The client label comes from PACA_CLIENT. */
+ *  only the non-empty ones. The client label comes from INTERSTORM_CLIENT. */
 function writeNote(note?: string, task?: string) {
 	const out: { note?: string; task?: string; client?: string } = {};
 	if (note) out.note = note;
 	if (task) out.task = task;
-	const client = process.env.PACA_CLIENT?.slice(0, 200);
+	const client = process.env.INTERSTORM_CLIENT?.slice(0, 200);
 	if (client) out.client = client;
 	return out;
 }
@@ -130,7 +130,7 @@ async function findFolder(
 	projectId: string,
 	parentId: string | null,
 	name: string,
-	docClient: PacaAPIDocClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<DocumentFolder | undefined> {
 	const page = await docClient.listFolders(projectId, {
 		parentId,
@@ -144,7 +144,7 @@ async function findDoc(
 	projectId: string,
 	folderId: string | null,
 	title: string,
-	apiClient: PacaAPIClient,
+	apiClient: InterstormAPIClient,
 ): Promise<Document | undefined> {
 	const page = await apiClient.listDocuments(projectId, {
 		folderId: folderId ?? "null",
@@ -157,8 +157,8 @@ async function findDoc(
 async function resolvePath(
 	projectId: string,
 	path: string,
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<ResolvedPath | null> {
 	const parts = parsePath(path);
 	if (parts.length === 0) return { type: "root" };
@@ -193,7 +193,7 @@ async function resolvePath(
 async function ensureFolderPath(
 	projectId: string,
 	folderNames: string[],
-	docClient: PacaAPIDocClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<string | null> {
 	let currentFolderId: string | null = null;
 
@@ -220,8 +220,8 @@ async function ensureFolderPath(
 async function resolveDocOrFolder(
 	projectId: string,
 	path: string,
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<ResolvedPath | null> {
 	if (parsePath(path).length === 0) return { type: "root" };
 	const byPath = await docClient.getByPath(projectId, path);
@@ -315,8 +315,8 @@ async function loadDoc(
 	projectId: string,
 	path: string | undefined,
 	docId: string | undefined,
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<LoadedDoc | { error: string }> {
 	if (docId) {
 		const doc = await apiClient.getDocument(projectId, docId);
@@ -349,7 +349,7 @@ async function loadDoc(
 
 /** "Full Name (@username)" for a user id, from the project's members. */
 async function memberName(
-	extendedClient: PacaAPIExtendedClient | undefined,
+	extendedClient: InterstormAPIExtendedClient | undefined,
 	projectId: string,
 	userId: string,
 ): Promise<string | undefined> {
@@ -394,8 +394,8 @@ async function scanFolder(
 	folderId: string | null,
 	prefix: string,
 	cap: number,
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<{ items: GrepCandidate[]; truncated: boolean }> {
 	const items: GrepCandidate[] = [];
 	const queue: Array<{ id: string | null; prefix: string }> = [
@@ -436,8 +436,8 @@ async function scanFolder(
 async function grepScope(
 	projectId: string,
 	path: string,
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<{ items: GrepCandidate[]; truncated: boolean } | { error: string }> {
 	const parts = parsePath(path);
 	if (parts.length === 0) {
@@ -474,8 +474,8 @@ async function grepScope(
 async function fetchDocs(
 	projectId: string,
 	ids: string[],
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<{ docs: Document[]; failed: number }> {
 	const out: Document[] = [];
 	let failed = 0;
@@ -857,9 +857,9 @@ export function getFilesystemDocTools(): Tool[] {
 export async function handleFilesystemDocTool(
 	toolName: string,
 	args: unknown,
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
-	extendedClient?: PacaAPIExtendedClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
+	extendedClient?: InterstormAPIExtendedClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_docs": {

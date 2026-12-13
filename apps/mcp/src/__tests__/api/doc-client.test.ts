@@ -10,7 +10,7 @@ vi.mock("../../utils/index.js", async (importOriginal) => {
 	};
 });
 
-import { PacaAPIDocClient } from "../../api/doc-client.js";
+import { InterstormAPIDocClient } from "../../api/doc-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 
@@ -47,7 +47,7 @@ function noContentResponse() {
 	};
 }
 
-describe("PacaAPIDocClient", () => {
+describe("InterstormAPIDocClient", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
@@ -61,7 +61,7 @@ describe("PacaAPIDocClient", () => {
 
 	it("searchDocuments hits /docs/search with an encoded query and limit", async () => {
 		fetchMock.mockResolvedValue(okEnvelope({ items: [{ id: "d1" }] }));
-		const hits = await new PacaAPIDocClient(CONFIG).searchDocuments(
+		const hits = await new InterstormAPIDocClient(CONFIG).searchDocuments(
 			"p1",
 			"a&b c",
 			5,
@@ -77,20 +77,20 @@ describe("PacaAPIDocClient", () => {
 	// ---------------------------------------------------------------------------
 
 	it("includes X-API-Key header", async () => {
-		const client = new PacaAPIDocClient(CONFIG);
+		const client = new InterstormAPIDocClient(CONFIG);
 		await client.listFolders("p1");
 		expect(fetchMock.mock.calls[0][1].headers["X-API-Key"]).toBe("key123");
 	});
 
 	it("throws on non-OK response", async () => {
 		fetchMock.mockResolvedValue(errorResponse(503, "Service Unavailable"));
-		const client = new PacaAPIDocClient(CONFIG);
+		const client = new InterstormAPIDocClient(CONFIG);
 		await expect(client.listFolders("p1")).rejects.toThrow("503");
 	});
 
 	it("resolves on 204 No Content without parsing JSON", async () => {
 		fetchMock.mockResolvedValue(noContentResponse());
-		const client = new PacaAPIDocClient(CONFIG);
+		const client = new InterstormAPIDocClient(CONFIG);
 		await expect(client.deleteFolder("p1", "f1")).resolves.toBeUndefined();
 	});
 
@@ -98,7 +98,7 @@ describe("PacaAPIDocClient", () => {
 		fetchMock.mockResolvedValueOnce(
 			rawOk({ items: [{ id: "f1" }], next_cursor: null }),
 		);
-		const client = new PacaAPIDocClient(CONFIG);
+		const client = new InterstormAPIDocClient(CONFIG);
 		const result = await client.listFolders("p1");
 		expect(result.items).toEqual([{ id: "f1" }]);
 	});
@@ -109,7 +109,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("listFolders", () => {
 		it("reads one level of the tree in a single request", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ items: [{ id: "f1" }], next_cursor: "c2" }),
 			);
@@ -122,7 +122,7 @@ describe("PacaAPIDocClient", () => {
 		});
 
 		it("lists a subfolder's children and resumes from a cursor", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ items: [], next_cursor: null }));
 			await client.listFolders("p1", {
 				parentId: "f1",
@@ -135,7 +135,7 @@ describe("PacaAPIDocClient", () => {
 		});
 
 		it("looks a folder up by exact name", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ items: [{ id: "f9" }] }));
 			await client.listFolders("p1", { parentId: "f1", name: "Guides" });
 			expect(fetchMock.mock.calls[0][0]).toContain("name=Guides");
@@ -144,7 +144,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("getFolderPath", () => {
 		it("calls GET /docs/folders/:id/path", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "a" }, { id: "b" }]));
 			const result = await client.getFolderPath("p1", "b");
 			expect(fetchMock.mock.calls[0][0]).toContain("/docs/folders/b/path");
@@ -154,7 +154,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("createFolder", () => {
 		it("calls POST /api/v1/projects/:id/docs/folders", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "f2", name: "New Folder" }));
 			const result = await client.createFolder("p1", { name: "New Folder" });
 			expect(fetchMock.mock.calls[0][1].method).toBe("POST");
@@ -162,7 +162,7 @@ describe("PacaAPIDocClient", () => {
 		});
 
 		it("includes parent_id when provided", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "f3" }));
 			await client.createFolder("p1", { name: "Sub", parent_id: "f1" });
 			const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -172,7 +172,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("updateFolder", () => {
 		it("calls PATCH /api/v1/projects/:id/docs/folders/:folderId", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "f1", name: "Renamed" }));
 			await client.updateFolder("p1", "f1", { name: "Renamed" });
 			expect(fetchMock.mock.calls[0][0]).toContain("/docs/folders/f1");
@@ -182,7 +182,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("deleteFolder", () => {
 		it("calls DELETE /api/v1/projects/:id/docs/folders/:folderId", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteFolder("p1", "f1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/docs/folders/f1");
@@ -196,7 +196,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("listSnapshots", () => {
 		it("calls GET /api/v1/projects/:id/docs/:docId/snapshots", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "snap1" }]));
 			const result = await client.listSnapshots("p1", "doc1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/docs/doc1/snapshots");
@@ -204,7 +204,7 @@ describe("PacaAPIDocClient", () => {
 		});
 
 		it("returns one page and the cursor for the next, without fetching it", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ items: [{ id: "s2" }], next_cursor: "older" }),
 			);
@@ -216,7 +216,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("getSnapshot", () => {
 		it("calls GET /api/v1/projects/:id/docs/:docId/snapshots/:snapshotId", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "snap1" }));
 			const result = await client.getSnapshot("p1", "doc1", "snap1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/snapshots/snap1");
@@ -230,7 +230,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("listDocumentActivities", () => {
 		it("calls GET /api/v1/projects/:id/docs/:docId/activities", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ items: [{ id: "act1" }], next_cursor: null }),
 			);
@@ -242,7 +242,7 @@ describe("PacaAPIDocClient", () => {
 		});
 
 		it("returns one newest-first page with the cursor for older ones", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ items: [{ id: "b" }, { id: "a" }], next_cursor: "older" }),
 			);
@@ -263,7 +263,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("addDocumentComment", () => {
 		it("calls POST /api/v1/projects/:id/docs/:docId/comments with content converted to blocknote blocks", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "c1" }));
 			await client.addDocumentComment("p1", "doc1", "Hello world");
 			expect(fetchMock.mock.calls[0][0]).toContain("/docs/doc1/comments");
@@ -277,7 +277,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("updateDocumentComment", () => {
 		it("calls PATCH /api/v1/projects/:id/docs/:docId/comments/:commentId with content converted to blocknote blocks", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "c1" }));
 			await client.updateDocumentComment("p1", "doc1", "c1", "Updated");
 			expect(fetchMock.mock.calls[0][0]).toContain("/comments/c1");
@@ -291,7 +291,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("deleteDocumentComment", () => {
 		it("calls DELETE /api/v1/projects/:id/docs/:docId/comments/:commentId", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteDocumentComment("p1", "doc1", "c1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/comments/c1");
@@ -305,7 +305,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("getDocFileDownloadURL", () => {
 		it("returns .url from response", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ url: "https://cdn.example.com/doc.pdf" }),
 			);
@@ -314,7 +314,7 @@ describe("PacaAPIDocClient", () => {
 		});
 
 		it("returns .downloadUrl as fallback", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ downloadUrl: "https://cdn.example.com/doc2.pdf" }),
 			);
@@ -323,7 +323,7 @@ describe("PacaAPIDocClient", () => {
 		});
 
 		it("returns empty string when no url fields present", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({}));
 			const result = await client.getDocFileDownloadURL("p1", "doc1", "file1");
 			expect(result).toBe("");
@@ -332,7 +332,7 @@ describe("PacaAPIDocClient", () => {
 
 	describe("deleteDocFile", () => {
 		it("calls DELETE /api/v1/projects/:id/docs/:docId/files/:fileId", async () => {
-			const client = new PacaAPIDocClient(CONFIG);
+			const client = new InterstormAPIDocClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteDocFile("p1", "doc1", "file1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/docs/doc1/files/file1");

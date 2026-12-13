@@ -23,7 +23,7 @@ const HEADING_SIZE: Record<1 | 2 | 3, number> = { 1: 18, 2: 14, 3: 12 };
 /** Absolute paths of the bundled faces; overridable for packagers. */
 export function pdfFontPaths(): { regular: string; bold: string } {
 	const dir =
-		process.env.PACA_PDF_FONT_DIR?.trim() ||
+		process.env.INTERSTORM_PDF_FONT_DIR?.trim() ||
 		join(dirname(fileURLToPath(import.meta.url)), "fonts");
 	return {
 		regular: join(dir, "DejaVuSans.ttf"),
@@ -42,9 +42,9 @@ export async function renderPdf(input: {
 			size: "A4",
 			margin: 56,
 			info: {
-				Title: input.title ?? "Paca document",
-				Creator: "Paca",
-				Producer: "Paca",
+				Title: input.title ?? "Interstorm PRO document",
+				Creator: "Interstorm PRO",
+				Producer: "Interstorm PRO",
 			},
 		});
 		doc.registerFont("body", fonts.regular);

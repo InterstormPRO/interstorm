@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIMailClient, ThreadRow } from "../api/index.js";
+import type { InterstormAPIMailClient, ThreadRow } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 import { formatList } from "../utils/index.js";
 
@@ -279,7 +279,7 @@ export function getMailTools(): Tool[] {
 export async function handleMailTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIMailClient,
+	client: InterstormAPIMailClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "mail_list_mailboxes": {
@@ -302,7 +302,7 @@ export async function handleMailTool(
 		case "mail_list_threads": {
 			const { projectId, status, mailboxId, taskId, search, cursor, pageSize } =
 				ListThreadsSchema.parse(args);
-			// The list pages by offset — see PacaAPIMailClient.listThreads for why —
+			// The list pages by offset — see InterstormAPIMailClient.listThreads for why —
 			// so the cursor an agent passes back is the offset itself.
 			const offset = cursor ? Number(cursor) : 0;
 			const page = await client.listThreads(projectId, {

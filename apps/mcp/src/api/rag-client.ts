@@ -1,4 +1,4 @@
-import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
 
 /**
@@ -56,10 +56,10 @@ export const DEFAULT_RAG_TOP_K = 5;
  * agent is not bound to is a 403 — so there is no path by which one agent
  * reads another's knowledge, whatever the user's project permissions are.
  */
-export class PacaAPIRAGClient {
-	private config: PacaConfig;
+export class InterstormAPIRAGClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

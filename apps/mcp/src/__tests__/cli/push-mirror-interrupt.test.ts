@@ -39,7 +39,7 @@ const sha = (x: string) => createHash("sha256").update(x).digest("hex");
 describe("a mirror push killed after each write", () => {
 	const run = async (n: number, change = (md: string) => md) => {
 		const root = fs.realpathSync(
-			fs.mkdtempSync(path.join(os.tmpdir(), "paca-pk-")),
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-pk-")),
 		);
 		const mirror = path.join(root, "m");
 		try {
@@ -64,7 +64,7 @@ describe("a mirror push killed after each write", () => {
 						lock: false,
 						force: false,
 						dryRun: false,
-						client: "paca-cli",
+						client: "interstorm-cli",
 					},
 					server.client as any,
 					{ out: (l) => out.push(l), err: (l) => out.push(l) },
@@ -89,16 +89,16 @@ describe("a mirror push killed after each write", () => {
 			stop.armed = false;
 			if (first === "done") return null;
 			expect(server.client.patchDocument).toHaveBeenCalledTimes(1);
-			fs.rmSync(path.join(mirror, ".paca-pull.lock"), { force: true });
+			fs.rmSync(path.join(mirror, ".interstorm-pull.lock"), { force: true });
 
 			// The restart finds the server already holds the file.
 			const out: string[] = [];
 			const code = await push(out);
 			const state = JSON.parse(
-				fs.readFileSync(path.join(mirror, ".paca-sync.json"), "utf8"),
+				fs.readFileSync(path.join(mirror, ".interstorm-sync.json"), "utf8"),
 			).docs[ID];
 			const base = fs.readFileSync(
-				path.join(mirror, ".paca-base", `${ID}.md`),
+				path.join(mirror, ".interstorm-base", `${ID}.md`),
 				"utf8",
 			);
 			const pulled: string[] = [];

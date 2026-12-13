@@ -55,7 +55,7 @@ const DOC = "# Plan\n\nFirst.\n\nRed one.\n\nThird.\n\nLast.";
 
 async function setup() {
 	const root = fs.realpathSync(
-		fs.mkdtempSync(path.join(os.tmpdir(), "paca-mk-")),
+		fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-mk-")),
 	);
 	const mirror = path.join(root, "m");
 	const server = fakeDocsServer();
@@ -82,7 +82,7 @@ async function setup() {
 				lock: false,
 				force: false,
 				dryRun: false,
-				client: "paca-cli",
+				client: "interstorm-cli",
 			},
 			server.client as any,
 			io,
@@ -95,10 +95,12 @@ async function setup() {
 	const render = (id = ID) =>
 		blocknoteToMarkdown(server.docs.get(id)?.content as any[]);
 	const state = () =>
-		JSON.parse(fs.readFileSync(path.join(mirror, ".paca-sync.json"), "utf8"));
+		JSON.parse(
+			fs.readFileSync(path.join(mirror, ".interstorm-sync.json"), "utf8"),
+		);
 	const leftovers = () =>
 		fs
-			.readdirSync(path.join(mirror, ".paca-base"))
+			.readdirSync(path.join(mirror, ".interstorm-base"))
 			.filter((n) => n.endsWith(".next.md"));
 	expect(await pull()).toBe(0);
 	said();
@@ -133,7 +135,7 @@ async function killed(
 	stop.armed = true;
 	const first = await Promise.race([pull().then(() => "done" as const), hit]);
 	stop.armed = false;
-	fs.rmSync(path.join(mirror, ".paca-pull.lock"), { force: true });
+	fs.rmSync(path.join(mirror, ".interstorm-pull.lock"), { force: true });
 	return { first, writes: [...stop.writes] };
 }
 
@@ -158,7 +160,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 					stops.push(k.writes);
 					const at = `stopped after ${k.writes.join(", ") || "nothing"}`;
 					if (restart === "push") {
-						// Refused either way: mid-merge, or Paca changed.
+						// Refused either way: mid-merge, or Interstorm PRO changed.
 						expect([1, 2], at).toContain(await h.push());
 						expect(h.server.client.patchDocument).not.toHaveBeenCalled();
 						h.said();
@@ -177,14 +179,14 @@ describe("a merging pull stopped at each step of its journal", () => {
 					h.cleanup();
 				}
 			}
-			// Stopped before Paca's version, before the journal, before the
+			// Stopped before Interstorm PRO's version, before the journal, before the
 			// merged file, before the base copy, and before the final state.
 			expect(stops).toEqual([
 				[],
 				[`${ID}.next.md`],
-				[`${ID}.next.md`, ".paca-sync.json"],
-				[`${ID}.next.md`, ".paca-sync.json", "Plan.md"],
-				[`${ID}.next.md`, ".paca-sync.json", "Plan.md", `${ID}.next.md`],
+				[`${ID}.next.md`, ".interstorm-sync.json"],
+				[`${ID}.next.md`, ".interstorm-sync.json", "Plan.md"],
+				[`${ID}.next.md`, ".interstorm-sync.json", "Plan.md", `${ID}.next.md`],
 			]);
 		});
 
@@ -211,7 +213,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 					const text = h.read();
 					expect(opens(text), at).toBe(1);
 					expect(text, at).toContain(
-						"<<<<<<< local\nFirst, mine.\n||||||| base\nFirst.\n=======\nFirst, by Ann.\n>>>>>>> Paca",
+						"<<<<<<< local\nFirst, mine.\n||||||| base\nFirst.\n=======\nFirst, by Ann.\n>>>>>>> Interstorm PRO",
 					);
 					expect(h.state().docs[ID]).toMatchObject({ conflict: true });
 					expect(h.leftovers(), at).toEqual([]);
@@ -223,7 +225,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 					const resolved = h
 						.read()
 						.replace(
-							/<<<<<<< local\n[\s\S]*?>>>>>>> Paca[^\n]*\n/,
+							/<<<<<<< local\n[\s\S]*?>>>>>>> Interstorm PRO[^\n]*\n/,
 							"First, mine and Ann's.\n",
 						);
 					h.write(resolved);
@@ -237,7 +239,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 		});
 	}
 
-	it("a document renamed and edited in Paca while its file is edited here: a stop at any write, then pull, moves and merges it", async () => {
+	it("a document renamed and edited in Interstorm PRO while its file is edited here: a stop at any write, then pull, moves and merges it", async () => {
 		const want =
 			"# Plan\n\nFirst, by Ann.\n\nRed one.\n\nThird, mine.\n\nLast.\n";
 		const stops: string[][] = [];
@@ -263,10 +265,10 @@ describe("a merging pull stopped at each step of its journal", () => {
 			}
 		}
 		expect(stops.length).toBeGreaterThan(3);
-		expect(stops[1]).toEqual([".paca-sync.json"]);
+		expect(stops[1]).toEqual([".interstorm-sync.json"]);
 	});
 
-	it("a file an interrupted pull wrote into stays unmerged when Paca goes back: pull keeps it, push refuses, deleting it and pulling settles it", async () => {
+	it("a file an interrupted pull wrote into stays unmerged when Interstorm PRO goes back: pull keeps it, push refuses, deleting it and pulling settles it", async () => {
 		const h = await setup();
 		try {
 			const before = JSON.parse(JSON.stringify(h.server.docs.get(ID)?.content));
@@ -275,7 +277,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 			});
 			// A plain pull stopped after writing Ann's version into the file.
 			const k = await killed(h.pull, h.mirror, 2);
-			expect(k.writes).toEqual([".paca-sync.json", "Plan.md"]);
+			expect(k.writes).toEqual([".interstorm-sync.json", "Plan.md"]);
 			expect(h.read()).toContain("SECRET");
 			h.write(h.read().replace("Last.", "Last, mine."));
 			expect(await h.pull()).toBe(2);
@@ -283,7 +285,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 				"an interrupted pull may have written into it",
 			);
 			expect(h.read("Plan.remote.md")).toBe(h.render());
-			// Ann reverts: Paca is back at the version recorded.
+			// Ann reverts: Interstorm PRO is back at the version recorded.
 			h.server.edit(ID, (b) => {
 				b.splice(0, b.length, ...JSON.parse(JSON.stringify(before)));
 			});
@@ -321,7 +323,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 			const k = await killed(h.pull, h.mirror, 4);
 			expect(k.writes).toEqual([
 				`${ID}.next.md`,
-				".paca-sync.json",
+				".interstorm-sync.json",
 				"Plan.md",
 				`${ID}.next.md`,
 			]);
@@ -343,20 +345,24 @@ describe("a merging pull stopped at each step of its journal", () => {
 
 	for (const [what, k, spoil] of [
 		[
-			"Paca's version (.next.md) deleted",
+			"Interstorm PRO's version (.next.md) deleted",
 			3,
-			(m: string) => fs.rmSync(path.join(m, ".paca-base", `${ID}.next.md`)),
+			(m: string) =>
+				fs.rmSync(path.join(m, ".interstorm-base", `${ID}.next.md`)),
 		],
 		[
 			"the base copy edited",
 			4,
 			(m: string) =>
-				fs.writeFileSync(path.join(m, ".paca-base", `${ID}.md`), "mine\n"),
+				fs.writeFileSync(
+					path.join(m, ".interstorm-base", `${ID}.md`),
+					"mine\n",
+				),
 		],
 		[
 			"the base copy deleted",
 			4,
-			(m: string) => fs.rmSync(path.join(m, ".paca-base", `${ID}.md`)),
+			(m: string) => fs.rmSync(path.join(m, ".interstorm-base", `${ID}.md`)),
 		],
 	] as Array<[string, number, (m: string) => void]>)
 		it(`a merge stopped after its file write, then ${what} and Ann's revert: the file is kept with its base unknown, and push never re-applies the change`, async () => {
@@ -389,7 +395,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 			}
 		});
 
-	it("a journal whose Paca version is gone and whose base copy was edited by hand is not finished: the base is unknown", async () => {
+	it("a journal whose Interstorm PRO version is gone and whose base copy was edited by hand is not finished: the base is unknown", async () => {
 		const h = await setup();
 		try {
 			h.write(h.read().replace("Third.", "Third, mine."));
@@ -402,11 +408,11 @@ describe("a merging pull stopped at each step of its journal", () => {
 				remote_sha: "c".repeat(64),
 			};
 			fs.writeFileSync(
-				path.join(h.mirror, ".paca-sync.json"),
+				path.join(h.mirror, ".interstorm-sync.json"),
 				JSON.stringify(st),
 			);
 			fs.writeFileSync(
-				path.join(h.mirror, ".paca-base", `${ID}.md`),
+				path.join(h.mirror, ".interstorm-base", `${ID}.md`),
 				"garbage the user typed\n",
 			);
 			expect(await h.pull()).toBe(2);
@@ -419,12 +425,12 @@ describe("a merging pull stopped at each step of its journal", () => {
 		}
 	});
 
-	it("Paca's version next to a file whose base is unknown: recorded before it is written, so a stop after the write still refreshes it when Paca moves on", async () => {
+	it("Interstorm PRO's version next to a file whose base is unknown: recorded before it is written, so a stop after the write still refreshes it when Interstorm PRO moves on", async () => {
 		for (let n = 0; n < 4; n++) {
 			const h = await setup();
 			try {
 				h.write(h.read().replace("Third.", "Third, mine."));
-				fs.rmSync(path.join(h.mirror, ".paca-base", `${ID}.md`));
+				fs.rmSync(path.join(h.mirror, ".interstorm-base", `${ID}.md`));
 				(h.server.client as any).listSnapshots = undefined;
 				h.server.edit(ID, (b) => {
 					b[1].content[0].text = "First, by Ann.";
@@ -437,7 +443,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 				expect(await h.pull()).toBe(2);
 				const said = h.said();
 				expect(said).toContain(
-					"compare it with Paca's version in Plan.remote.md",
+					"compare it with Interstorm PRO's version in Plan.remote.md",
 				);
 				expect(h.read("Plan.remote.md"), `n=${n}`).toBe(h.render());
 				expect(h.read()).toContain("Third, mine.");
@@ -448,26 +454,26 @@ describe("a merging pull stopped at each step of its journal", () => {
 		}
 	});
 
-	it("a file of the user's own at the name of Paca's version is left alone, and the message does not call it Paca's version", async () => {
+	it("a file of the user's own at the name of Interstorm PRO's version is left alone, and the message does not call it Interstorm PRO's version", async () => {
 		const h = await setup();
 		try {
 			fs.writeFileSync(path.join(h.mirror, "Plan.remote.md"), "my notes\n");
 			h.write(h.read().replace("Third.", "Third, mine."));
-			fs.rmSync(path.join(h.mirror, ".paca-base", `${ID}.md`));
+			fs.rmSync(path.join(h.mirror, ".interstorm-base", `${ID}.md`));
 			(h.server.client as any).listSnapshots = undefined;
 			h.server.edit(ID, (b) => {
 				b[1].content[0].text = "First, by Ann.";
 			});
 			expect(await h.pull()).toBe(2);
 			const said = h.said();
-			expect(said).not.toContain("Paca's version in Plan.remote.md");
+			expect(said).not.toContain("Interstorm PRO's version in Plan.remote.md");
 			expect(said).toContain(
-				"Plan.remote.md is not pull's copy (a file of yours, or a copy you edited), so Paca's version is not written there: save your edits elsewhere, then delete Plan.md and pull, or run pull --force",
+				"Plan.remote.md is not pull's copy (a file of yours, or a copy you edited), so Interstorm PRO's version is not written there: save your edits elsewhere, then delete Plan.md and pull, or run pull --force",
 			);
 			expect(h.read("Plan.remote.md")).toBe("my notes\n");
 			expect(await h.push()).toBe(2);
 			expect(h.said()).not.toContain("Plan.remote.md");
-			// Deleting the file and pulling gives Paca's version; the user's
+			// Deleting the file and pulling gives Interstorm PRO's version; the user's
 			// file stays.
 			fs.rmSync(path.join(h.mirror, "Plan.md"));
 			expect(await h.pull()).toBe(0);
@@ -487,14 +493,14 @@ describe("a merging pull stopped at each step of its journal", () => {
 				.read()
 				.replace(
 					"Last.",
-					"Last.\n\n```text\n<<<<<<< local\nx\n=======\ny\n>>>>>>> Paca\n```",
+					"Last.\n\n```text\n<<<<<<< local\nx\n=======\ny\n>>>>>>> Interstorm PRO\n```",
 				);
 			h.write(mine);
 			// As a merge stopped after step 1 leaves it.
 			const next =
 				"# Plan\n\nFirst, by someone.\n\nRed one.\n\nThird.\n\nLast.\n";
 			fs.writeFileSync(
-				path.join(h.mirror, ".paca-base", `${ID}.next.md`),
+				path.join(h.mirror, ".interstorm-base", `${ID}.next.md`),
 				next,
 			);
 			const s = h.state();
@@ -505,7 +511,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 				remote_sha: sha(next),
 			};
 			fs.writeFileSync(
-				path.join(h.mirror, ".paca-sync.json"),
+				path.join(h.mirror, ".interstorm-sync.json"),
 				`${JSON.stringify(s, null, 2)}\n`,
 			);
 			expect(await h.pull(), h.said()).toBe(0);
@@ -529,7 +535,11 @@ describe("a merging pull stopped at each step of its journal", () => {
 				b[1].content[0].text = "First, by Ann.";
 			});
 			const k = await killed(h.pull, h.mirror, 3);
-			expect(k.writes).toEqual([`${ID}.next.md`, ".paca-sync.json", "Plan.md"]);
+			expect(k.writes).toEqual([
+				`${ID}.next.md`,
+				".interstorm-sync.json",
+				"Plan.md",
+			]);
 			h.write(h.read().replace("Last.", "Last, mine."));
 			expect(await h.pull()).toBe(2);
 			h.said();
@@ -537,7 +547,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 			const resolved = h
 				.read()
 				.replace(
-					/<<<<<<< local\n[\s\S]*?>>>>>>> Paca[^\n]*\n/,
+					/<<<<<<< local\n[\s\S]*?>>>>>>> Interstorm PRO[^\n]*\n/,
 					"First, mine and Ann's.\n",
 				);
 			h.write(resolved);
@@ -549,7 +559,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 		}
 	});
 
-	it("a conflicting merge stopped after its base copy, then the conflict resolved to Paca's side: the restart finishes it", async () => {
+	it("a conflicting merge stopped after its base copy, then the conflict resolved to Interstorm PRO's side: the restart finishes it", async () => {
 		const h = await setup();
 		try {
 			h.write(h.read().replace("First.", "First, mine."));
@@ -563,7 +573,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 			const theirs = h
 				.read()
 				.replace(
-					/<<<<<<< local\n[\s\S]*?=======\n([\s\S]*?)>>>>>>> Paca[^\n]*\n/,
+					/<<<<<<< local\n[\s\S]*?=======\n([\s\S]*?)>>>>>>> Interstorm PRO[^\n]*\n/,
 					"$1",
 				);
 			h.write(theirs.replace("Last.", "Last, mine."));
@@ -614,7 +624,7 @@ describe("a merging pull stopped at each step of its journal", () => {
 });
 
 describe("settled", () => {
-	it("drops what waits to be merged, but never the unknown base, nor Paca's version written next to such a file", () => {
+	it("drops what waits to be merged, but never the unknown base, nor Interstorm PRO's version written next to such a file", () => {
 		const unknown: any = {
 			file: "Plan.md",
 			content_hash: "R0",

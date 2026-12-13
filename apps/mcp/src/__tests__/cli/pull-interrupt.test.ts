@@ -97,7 +97,10 @@ function mirrorFiles(root: string): string[] {
 	const walk = (d: string, rel: string) => {
 		for (const e of fs.readdirSync(d, { withFileTypes: true })) {
 			const r = rel ? `${rel}/${e.name}` : e.name;
-			if (!rel && (e.name.startsWith(".paca-") || e.name === ".paca-base"))
+			if (
+				!rel &&
+				(e.name.startsWith(".interstorm-") || e.name === ".interstorm-base")
+			)
 				continue;
 			if (e.isDirectory()) walk(path.join(d, e.name), r);
 			else out.push(r);
@@ -112,7 +115,10 @@ describe("runPull killed between moves and writes", () => {
 	const io = { out: () => {}, err: () => {} };
 
 	beforeEach(() => {
-		dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "paca-kill-")), "m");
+		dir = path.join(
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-kill-")),
+			"m",
+		);
 		stop.armed = false;
 		stop.skip = 0;
 	});
@@ -131,7 +137,7 @@ describe("runPull killed between moves and writes", () => {
 			await runPull({ projectId: "p1", dir, force: false }, client, io),
 		).toBe(0);
 
-		// Renamed and changed in Paca: the pull moves A.md to C.md, then
+		// Renamed and changed in Interstorm PRO: the pull moves A.md to C.md, then
 		// needs to write C.md.
 		docs.set(ID1, { id: ID1, title: "C", folder_id: null, text: "one v2" });
 		const reached = new Promise<void>((r) => {
@@ -145,14 +151,14 @@ describe("runPull killed between moves and writes", () => {
 		// Restarted: the dead pull's lock is removed by hand (it names this
 		// test's process, which is still running).
 		stop.armed = false;
-		fs.rmSync(path.join(dir, ".paca-pull.lock"));
+		fs.rmSync(path.join(dir, ".interstorm-pull.lock"));
 		expect(
 			await runPull({ projectId: "p1", dir, force: false }, client, io),
 		).toBe(0);
 		expect(mirrorFiles(dir)).toEqual(["B.md", "C.md"]);
 		expect(fs.readFileSync(path.join(dir, "C.md"), "utf8")).toContain("one v2");
 		const state = JSON.parse(
-			fs.readFileSync(path.join(dir, ".paca-sync.json"), "utf8"),
+			fs.readFileSync(path.join(dir, ".interstorm-sync.json"), "utf8"),
 		);
 		expect(state.docs[ID1].file).toBe("C.md");
 		expect(state.docs[ID2].file).toBe("B.md");
@@ -176,9 +182,9 @@ describe("runPull killed between moves and writes", () => {
 		// the file is still under its temporary name.
 		fs.renameSync(
 			path.join(dir, "C.md"),
-			path.join(dir, `.paca-tmp-move-${ID1}`),
+			path.join(dir, `.interstorm-tmp-move-${ID1}`),
 		);
-		fs.rmSync(path.join(dir, ".paca-pull.lock"));
+		fs.rmSync(path.join(dir, ".interstorm-pull.lock"));
 		expect(
 			await runPull({ projectId: "p1", dir, force: false }, client, io),
 		).toBe(0);
@@ -204,7 +210,7 @@ describe("runPull killed between moves and writes", () => {
 		void runPull({ projectId: "p1", dir, force: false }, client, io);
 		await reached;
 		stop.armed = false;
-		fs.rmSync(path.join(dir, ".paca-pull.lock"));
+		fs.rmSync(path.join(dir, ".interstorm-pull.lock"));
 		expect(
 			await runPull({ projectId: "p1", dir, force: false }, client, io),
 		).toBe(0);
@@ -212,7 +218,9 @@ describe("runPull killed between moves and writes", () => {
 		expect(fs.readFileSync(path.join(dir, "A.md"), "utf8")).toContain("two v2");
 	});
 	const state = () =>
-		JSON.parse(fs.readFileSync(path.join(dir, ".paca-sync.json"), "utf8"));
+		JSON.parse(
+			fs.readFileSync(path.join(dir, ".interstorm-sync.json"), "utf8"),
+		);
 	const files = () =>
 		Object.fromEntries(
 			Object.entries(state().docs).map(([id, d]) => [
@@ -236,7 +244,7 @@ describe("runPull killed between moves and writes", () => {
 			run.then((code) => code),
 		]);
 		stop.armed = false;
-		fs.rmSync(path.join(dir, ".paca-pull.lock"), { force: true });
+		fs.rmSync(path.join(dir, ".interstorm-pull.lock"), { force: true });
 		return how;
 	};
 	const pull = (client: ReturnType<typeof fakeServer>) =>
@@ -391,7 +399,7 @@ describe("runPull killed between moves and writes", () => {
 			await killAtWrite(t.client, 1);
 			fs.writeFileSync(path.join(dir, "X.md"), "MY EDIT\n");
 			t.set("v3");
-			// Kept; the only write is Paca's version next to it.
+			// Kept; the only write is Interstorm PRO's version next to it.
 			expect(await killAtWrite(t.client, 0)).toBe("killed");
 			expect(t.read()).toBe("MY EDIT\n");
 			expect(await pull(t.client)).toBe(2);

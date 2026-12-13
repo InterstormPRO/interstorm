@@ -1,19 +1,19 @@
 import type { CallToolRequest, Tool } from "@modelcontextprotocol/sdk/types.js";
 import type {
-	PacaAPIAnnotationClient,
-	PacaAPIAutomationClient,
-	PacaAPIClient,
-	PacaAPIConversationClient,
-	PacaAPIDocClient,
-	PacaAPIExtendedClient,
-	PacaAPIMailClient,
-	PacaAPIMemoryClient,
-	PacaAPIOnecClient,
-	PacaAPIRAGClient,
-	PacaAPISQLClient,
-	PacaAPITaskExtendedClient,
-	PacaAPIViewsClient,
-	PacaAPIWebClient,
+	InterstormAPIAnnotationClient,
+	InterstormAPIAutomationClient,
+	InterstormAPIClient,
+	InterstormAPIConversationClient,
+	InterstormAPIDocClient,
+	InterstormAPIExtendedClient,
+	InterstormAPIMailClient,
+	InterstormAPIMemoryClient,
+	InterstormAPIOnecClient,
+	InterstormAPIRAGClient,
+	InterstormAPISQLClient,
+	InterstormAPITaskExtendedClient,
+	InterstormAPIViewsClient,
+	InterstormAPIWebClient,
 } from "../api/index.js";
 import { convertersReady, formatToolError } from "../utils/index.js";
 import {
@@ -145,20 +145,20 @@ export function getAllTools(): Tool[] {
 export async function handleToolCall(
 	request: CallToolRequest,
 	clients: {
-		apiClient: PacaAPIClient;
-		extendedClient: PacaAPIExtendedClient;
-		viewsClient: PacaAPIViewsClient;
-		taskExtendedClient: PacaAPITaskExtendedClient;
-		docClient: PacaAPIDocClient;
-		automationClient: PacaAPIAutomationClient;
-		conversationClient: PacaAPIConversationClient;
-		annotationClient: PacaAPIAnnotationClient;
-		memoryClient: PacaAPIMemoryClient;
-		ragClient: PacaAPIRAGClient;
-		sqlClient: PacaAPISQLClient;
-		onecClient: PacaAPIOnecClient;
-		webClient: PacaAPIWebClient;
-		mailClient: PacaAPIMailClient;
+		apiClient: InterstormAPIClient;
+		extendedClient: InterstormAPIExtendedClient;
+		viewsClient: InterstormAPIViewsClient;
+		taskExtendedClient: InterstormAPITaskExtendedClient;
+		docClient: InterstormAPIDocClient;
+		automationClient: InterstormAPIAutomationClient;
+		conversationClient: InterstormAPIConversationClient;
+		annotationClient: InterstormAPIAnnotationClient;
+		memoryClient: InterstormAPIMemoryClient;
+		ragClient: InterstormAPIRAGClient;
+		sqlClient: InterstormAPISQLClient;
+		onecClient: InterstormAPIOnecClient;
+		webClient: InterstormAPIWebClient;
+		mailClient: InterstormAPIMailClient;
 	},
 ): Promise<any> {
 	// The Markdown editor the document tools convert with loads in the

@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIViewsClient } from "../api/index.js";
+import type { InterstormAPIViewsClient } from "../api/index.js";
 import type { ViewConfig } from "../types/index.js";
 import { formatList } from "../utils/index.js";
 
@@ -202,7 +202,7 @@ export function getViewTools(): Tool[] {
 		{
 			name: "create_view",
 			description:
-				"Create a new view. For a plugin-provided view (e.g. a plugin's custom dashboard/board surfaced via its 'view' extension point), set viewType to 'plugin' and provide pluginManifestId + pluginComponent — check the target plugin's own docs/skill for its exact manifest ID and component name (e.g. the com.paca.dashboard plugin's Dashboard view uses pluginManifestId 'com.paca.dashboard' and pluginComponent 'DashboardIntegrationView'). The returned view's id is what that plugin then expects as its own 'host view id'.",
+				"Create a new view. For a plugin-provided view (e.g. a plugin's custom dashboard/board surfaced via its 'view' extension point), set viewType to 'plugin' and provide pluginManifestId + pluginComponent — check the target plugin's own docs/skill for its exact manifest ID and component name (e.g. the com.interstorm.dashboard plugin's Dashboard view uses pluginManifestId 'com.interstorm.dashboard' and pluginComponent 'DashboardIntegrationView'). The returned view's id is what that plugin then expects as its own 'host view id'.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -231,7 +231,7 @@ export function getViewTools(): Tool[] {
 					pluginManifestId: {
 						type: "string",
 						description:
-							"Required (together with pluginComponent) when viewType is 'plugin'. The reverse-DNS manifest ID of the plugin that provides this view (e.g. 'com.paca.dashboard').",
+							"Required (together with pluginComponent) when viewType is 'plugin'. The reverse-DNS manifest ID of the plugin that provides this view (e.g. 'com.interstorm.dashboard').",
 					},
 					pluginComponent: {
 						type: "string",
@@ -323,7 +323,7 @@ export function getViewTools(): Tool[] {
 					pluginManifestId: {
 						type: ["string", "null"],
 						description:
-							"Required (together with pluginComponent) when viewType is 'plugin'. The reverse-DNS manifest ID of the plugin that provides this view (e.g. 'com.paca.dashboard'). Pass null (together with pluginComponent: null) to clear an existing plugin binding, e.g. when changing viewType away from 'plugin'.",
+							"Required (together with pluginComponent) when viewType is 'plugin'. The reverse-DNS manifest ID of the plugin that provides this view (e.g. 'com.interstorm.dashboard'). Pass null (together with pluginComponent: null) to clear an existing plugin binding, e.g. when changing viewType away from 'plugin'.",
 					},
 					pluginComponent: {
 						type: ["string", "null"],
@@ -670,7 +670,7 @@ Created: ${field.created_at}`;
 export async function handleViewTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIViewsClient,
+	client: InterstormAPIViewsClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_views": {

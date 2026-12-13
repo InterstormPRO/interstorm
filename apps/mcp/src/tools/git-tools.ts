@@ -1,5 +1,5 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import type { PacaAPIClient } from "../api/index.js";
+import type { InterstormAPIClient } from "../api/index.js";
 
 /**
  * Day-to-day Git work through core: read a pull/merge request, its diff,
@@ -232,7 +232,7 @@ export function getGitTools(): Tool[] {
 				"Call this after pushing: a pushed branch without one is unfinished work. " +
 				"You become its owner: reviews, comments and CI failures on it come back " +
 				"to you. Draft is recommended while you are still verifying. Reference " +
-				"the Paca task key (e.g. PACA-12) in the title or branch to link it.",
+				"the Interstorm PRO task key (e.g. PACA-12) in the title or branch to link it.",
 			{
 				title: { type: "string" },
 				body: { type: "string", description: "Description, markdown." },
@@ -433,7 +433,7 @@ function errorText(error: unknown): string {
 export async function handleGitTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIClient,
+	client: InterstormAPIClient,
 ): Promise<any> {
 	const a = (args ?? {}) as Record<string, any>;
 	try {

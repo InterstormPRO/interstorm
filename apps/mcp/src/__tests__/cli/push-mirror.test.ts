@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIError } from "../../api/doc-client.js";
+import { InterstormAPIError } from "../../api/doc-client.js";
 import { runPull } from "../../cli/pull.js";
 import { type PushOptions, runPush } from "../../cli/push.js";
 import { conflictLine } from "../../cli/push-mirror.js";
@@ -45,7 +45,7 @@ describe("push of a mirror file", () => {
 				lock: false,
 				force: false,
 				dryRun: false,
-				client: "paca-cli",
+				client: "interstorm-cli",
 				...extra,
 			},
 			server.client as any,
@@ -55,30 +55,34 @@ describe("push of a mirror file", () => {
 	const file = (rel = "Plan.md") => path.join(mirror, rel);
 	const read = (rel = "Plan.md") => fs.readFileSync(file(rel), "utf8");
 	const state = () =>
-		JSON.parse(fs.readFileSync(path.join(mirror, ".paca-sync.json"), "utf8"));
+		JSON.parse(
+			fs.readFileSync(path.join(mirror, ".interstorm-sync.json"), "utf8"),
+		);
 	const setState = (change: (s: any) => void) => {
 		const s = state();
 		change(s);
 		fs.writeFileSync(
-			path.join(mirror, ".paca-sync.json"),
+			path.join(mirror, ".interstorm-sync.json"),
 			`${JSON.stringify(s, null, 2)}\n`,
 		);
 	};
 	const base = () =>
-		fs.readFileSync(path.join(mirror, ".paca-base", `${ID}.md`), "utf8");
+		fs.readFileSync(path.join(mirror, ".interstorm-base", `${ID}.md`), "utf8");
 	/** Everything push may write, to check that a refusal wrote nothing. */
 	const snapshot = () => ({
-		state: fs.readFileSync(path.join(mirror, ".paca-sync.json"), "utf8"),
+		state: fs.readFileSync(path.join(mirror, ".interstorm-sync.json"), "utf8"),
 		base: base(),
-		lock: fs.existsSync(path.join(mirror, ".paca-pull.lock")),
+		lock: fs.existsSync(path.join(mirror, ".interstorm-pull.lock")),
 	});
 	const stored = () => server.docs.get(ID)?.content as any[];
 	const doc = () =>
 		server.docs.get(ID) as NonNullable<ReturnType<typeof server.docs.get>>;
 
 	beforeEach(async () => {
-		root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "paca-pm-")));
-		mirror = path.join(root, ".paca", "docs");
+		root = fs.realpathSync(
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-pm-")),
+		);
+		mirror = path.join(root, ".interstorm", "docs");
 		lines = [];
 		server = fakeDocsServer();
 		server.add(
@@ -101,7 +105,7 @@ describe("push of a mirror file", () => {
 		fs.writeFileSync(file(), edited);
 
 		expect(
-			await push(".paca/docs/Plan.md", {
+			await push(".interstorm/docs/Plan.md", {
 				note: "tighten the ending",
 				task: "PACA-88",
 				client: "cc/s1",
@@ -135,11 +139,13 @@ describe("push of a mirror file", () => {
 		expect(s.content_hash).toBe(server.docs.get(ID)?.hash);
 		expect(s.file_sha256).toBe(sha(edited));
 		expect(s.remote_hash).toBeUndefined();
-		expect(fs.existsSync(path.join(mirror, ".paca-pull.lock"))).toBe(false);
+		expect(fs.existsSync(path.join(mirror, ".interstorm-pull.lock"))).toBe(
+			false,
+		);
 
 		// The next push and pull have nothing to do.
 		lines = [];
-		expect(await push(".paca/docs/Plan.md")).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(0);
 		expect(output()).toBe("unchanged");
 		expect(server.client.patchDocument).toHaveBeenCalledTimes(1);
 		lines = [];
@@ -150,7 +156,7 @@ describe("push of a mirror file", () => {
 
 	it("unchanged file sends nothing", async () => {
 		server.client.batchGet.mockClear();
-		expect(await push(".paca/docs/Plan.md")).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(0);
 		expect(output()).toBe("unchanged");
 		expect(server.client.batchGet).not.toHaveBeenCalled();
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
@@ -160,13 +166,13 @@ describe("push of a mirror file", () => {
 		const pulled = read();
 		fs.writeFileSync(file(), pulled.replace(/\n/g, "\r\n"));
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md", { dryRun: true })).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md", { dryRun: true })).toBe(0);
 		expect(output()).toBe("unchanged");
 		expect(snapshot()).toEqual(before);
 		expect(read()).toBe(pulled.replace(/\n/g, "\r\n"));
 		lines = [];
-		expect(await push(".paca/docs/Plan.md")).toBe(0);
-		expect(output()).toBe("unchanged\nnormalised .paca/docs/Plan.md");
+		expect(await push(".interstorm/docs/Plan.md")).toBe(0);
+		expect(output()).toBe("unchanged\nnormalised .interstorm/docs/Plan.md");
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
 		// The file is the render again, and counts as what pull wrote.
 		expect(read()).toBe(pulled);
@@ -191,25 +197,26 @@ describe("push of a mirror file", () => {
 			.replace(/\| x +\| y +\|/, "|x|y, longer|");
 		fs.writeFileSync(file("Table.md"), edited);
 		lines = [];
-		expect(await push(".paca/docs/Table.md", { dryRun: true }), output()).toBe(
-			0,
-		);
+		expect(
+			await push(".interstorm/docs/Table.md", { dryRun: true }),
+			output(),
+		).toBe(0);
 		expect(read("Table.md")).toBe(edited);
 		lines = [];
-		expect(await push(".paca/docs/Table.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Table.md"), output()).toBe(0);
 		const now = blocknoteToMarkdown(
 			server.docs.get(docId(5))?.content as any[],
 		);
 		expect(now).toContain("* a\n\n* b\n\n* c");
 		expect(now).toContain("| x   | y, longer |");
 		expect(output()).toBe(
-			"updated Table from .paca/docs/Table.md (2 blocks changed)\nnormalised .paca/docs/Table.md",
+			"updated Table from .interstorm/docs/Table.md (2 blocks changed)\nnormalised .interstorm/docs/Table.md",
 		);
 		expect(read("Table.md")).toBe(now);
 		expect(state().docs[docId(5)].file_sha256).toBe(sha(now));
 		expect(
 			fs.readFileSync(
-				path.join(mirror, ".paca-base", `${docId(5)}.md`),
+				path.join(mirror, ".interstorm-base", `${docId(5)}.md`),
 				"utf8",
 			),
 		).toBe(now);
@@ -217,7 +224,7 @@ describe("push of a mirror file", () => {
 		expect(await pull()).toBe(0);
 		expect(output()).toBe("up to date");
 		lines = [];
-		expect(await push(".paca/docs/Table.md")).toBe(0);
+		expect(await push(".interstorm/docs/Table.md")).toBe(0);
 		expect(output()).toBe("unchanged");
 	});
 
@@ -231,11 +238,11 @@ describe("push of a mirror file", () => {
 		);
 		fs.writeFileSync(file(), read().replace("Last paragraph.", "Last one."));
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md")).toBe(2);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(2);
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
 		expect(output()).toContain("written by ann at 2026-11-15T09:30:00Z");
 		expect(output()).toContain(
-			"the document changed in Paca; pull, then push again",
+			"the document changed in Interstorm PRO; pull, then push again",
 		);
 		expect(snapshot()).toEqual(before);
 	});
@@ -258,67 +265,67 @@ describe("push of a mirror file", () => {
 			return res as any;
 		});
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md")).toBe(2);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(2);
 		expect(output()).toContain("written by ann at 2026-11-15T09:30:00Z");
 		expect(output()).toContain("note: intro");
 		expect(output()).toContain("client: web");
 		expect(output()).toContain("task: PACA-7");
 		expect(output()).toContain(
-			"the document changed in Paca; pull, then push again",
+			"the document changed in Interstorm PRO; pull, then push again",
 		);
 		expect(snapshot()).toEqual(before);
 	});
 
-	it("whether the document changed in Paca is asked of Paca, never taken from what a pull saw", async () => {
-		// A flag an earlier pull left: Paca is back at the version pulled.
+	it("whether the document changed in Interstorm PRO is asked of Interstorm PRO, never taken from what a pull saw", async () => {
+		// A flag an earlier pull left: Interstorm PRO is back at the version pulled.
 		setState((s) => {
 			s.docs[ID].remote_hash = "newer";
 		});
 		fs.writeFileSync(file(), read().replace("Last paragraph.", "Last one."));
-		expect(await push(".paca/docs/Plan.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md"), output()).toBe(0);
 		expect(state().docs[ID].remote_hash).toBeUndefined();
 		// The version a file was edited from not known: refused, with the
-		// ways out, whatever Paca holds.
-		fs.writeFileSync(file("Plan.remote.md"), "Paca's version\n");
+		// ways out, whatever Interstorm PRO holds.
+		fs.writeFileSync(file("Plan.remote.md"), "Interstorm PRO's version\n");
 		setState((s) => {
 			s.docs[ID].unmerged = true;
 			s.docs[ID].remote_copy = {
 				file: "Plan.remote.md",
-				sha256: sha("Paca's version\n"),
+				sha256: sha("Interstorm PRO's version\n"),
 			};
 		});
 		fs.writeFileSync(file(), read().replace("Last one.", "Last one!"));
 		lines = [];
 		const sent = server.client.patchDocument.mock.calls.length;
-		expect(await push(".paca/docs/Plan.md")).toBe(2);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(2);
 		expect(output()).toBe(
-			".paca/docs/Plan.md: the version it was edited from is not known (an interrupted pull may have written into it, or the version it was pulled at is gone), so it cannot be pushed; Paca's version is in .paca/docs/Plan.remote.md to compare with. Save your edits elsewhere, then delete .paca/docs/Plan.md and pull, or run pull --force; either replaces it with Paca's version",
+			".interstorm/docs/Plan.md: the version it was edited from is not known (an interrupted pull may have written into it, or the version it was pulled at is gone), so it cannot be pushed; Interstorm PRO's version is in .interstorm/docs/Plan.remote.md to compare with. Save your edits elsewhere, then delete .interstorm/docs/Plan.md and pull, or run pull --force; either replaces it with Interstorm PRO's version",
 		);
 		// A copy no longer holding what pull wrote is not named.
 		fs.writeFileSync(file("Plan.remote.md"), "my notes\n");
 		lines = [];
-		expect(await push(".paca/docs/Plan.md")).toBe(2);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(2);
 		expect(output()).not.toContain("Plan.remote.md");
 		expect(server.client.patchDocument.mock.calls.length).toBe(sent);
 		setState((s) => {
 			delete s.docs[ID].unmerged;
 			delete s.docs[ID].remote_copy;
 		});
-		// Paca changed: refused, naming the writer.
+		// Interstorm PRO changed: refused, naming the writer.
 		server.edit(ID, (b) => {
 			b[1].content[0].text = "First, by Ann.";
 		});
 		fs.writeFileSync(file(), read().replace("Last one.", "Last two."));
 		lines = [];
-		expect(await push(".paca/docs/Plan.md")).toBe(2);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(2);
 		expect(output()).toContain("written by ann");
 		expect(output()).toContain(
-			"the document changed in Paca; pull, then push again",
+			"the document changed in Interstorm PRO; pull, then push again",
 		);
 	});
 
 	it("an edited file whose base copy is gone or is not the version recorded is refused as base unknown, and nothing is sent", async () => {
-		const basePath = path.join(mirror, ".paca-base", `${ID}.md`);
+		const basePath = path.join(mirror, ".interstorm-base", `${ID}.md`);
 		fs.writeFileSync(file(), read().replace("Last paragraph.", "Last one."));
 		const sent = server.client.patchDocument.mock.calls.length;
 		for (const spoil of [
@@ -327,21 +334,21 @@ describe("push of a mirror file", () => {
 		]) {
 			spoil();
 			lines = [];
-			expect(await push(".paca/docs/Plan.md")).toBe(2);
+			expect(await push(".interstorm/docs/Plan.md")).toBe(2);
 			expect(output()).toBe(
-				".paca/docs/Plan.md: the version it was edited from is not known (its base copy, .paca-base/" +
-					`${ID}.md, is gone or is not the version the last pull or push wrote), so it cannot be pushed. Save your edits elsewhere, then delete .paca/docs/Plan.md and pull, or run pull --force; either replaces it with Paca's version`,
+				".interstorm/docs/Plan.md: the version it was edited from is not known (its base copy, .interstorm-base/" +
+					`${ID}.md, is gone or is not the version the last pull or push wrote), so it cannot be pushed. Save your edits elsewhere, then delete .interstorm/docs/Plan.md and pull, or run pull --force; either replaces it with Interstorm PRO's version`,
 			);
 			expect(server.client.patchDocument.mock.calls.length).toBe(sent);
 		}
-		// A file that already says what Paca holds (here saved with CRLF) is
+		// A file that already says what Interstorm PRO holds (here saved with CRLF) is
 		// recorded again, which writes the base copy back.
 		fs.writeFileSync(
 			file(),
 			blocknoteToMarkdown(stored()).replace(/\n/g, "\r\n"),
 		);
 		lines = [];
-		expect(await push(".paca/docs/Plan.md")).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(0);
 		expect(base()).toBe(blocknoteToMarkdown(stored()));
 	});
 
@@ -356,7 +363,7 @@ describe("push of a mirror file", () => {
 		setState((s) => {
 			s.docs[ID].managed = true;
 		});
-		expect(await push(".paca/docs/Plan.md")).toBe(1);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(1);
 		expect(output()).toContain(
 			"this document is a copy of docs/plan.md in Acme/widgets; edit that file and push it",
 		);
@@ -364,7 +371,7 @@ describe("push of a mirror file", () => {
 		// The orphan cannot be pushed at all; the in-flight markers an
 		// interrupted pull leaves wait for a pull (exit 2, as a conflict).
 		const marks: [string, (d: any) => void, number, string][] = [
-			["orphan", (d) => (d.orphan = true), 1, "was removed in Paca"],
+			["orphan", (d) => (d.orphan = true), 1, "was removed in Interstorm PRO"],
 			[
 				"reserved",
 				(d) => (d.reserved = true),
@@ -394,7 +401,7 @@ describe("push of a mirror file", () => {
 				delete s.docs[ID].pending_sha256;
 				set(s.docs[ID]);
 			});
-			expect(await push(".paca/docs/Plan.md"), flag).toBe(code);
+			expect(await push(".interstorm/docs/Plan.md"), flag).toBe(code);
 			expect(output(), flag).toContain(want);
 		}
 		setState((s) => {
@@ -403,13 +410,13 @@ describe("push of a mirror file", () => {
 
 		lines = [];
 		fs.writeFileSync(file("Notes.md"), "# Mine\n");
-		expect(await push(".paca/docs/Notes.md")).toBe(1);
+		expect(await push(".interstorm/docs/Notes.md")).toBe(1);
 		expect(output()).toBe(
-			".paca/docs/Notes.md: not a pulled document; it is in the pull mirror .paca/docs (the folder that holds .paca-sync.json), where only the files pull wrote are pushed. To push it as a repository file, keep it outside that folder: move it out, or keep the mirror in a folder of its own (pull --dir <folder>)",
+			".interstorm/docs/Notes.md: not a pulled document; it is in the pull mirror .interstorm/docs (the folder that holds .interstorm-sync.json), where only the files pull wrote are pushed. To push it as a repository file, keep it outside that folder: move it out, or keep the mirror in a folder of its own (pull --dir <folder>)",
 		);
 
 		lines = [];
-		expect(await push(`.paca/docs/.paca-base/${ID}.md`)).toBe(1);
+		expect(await push(`.interstorm/docs/.interstorm-base/${ID}.md`)).toBe(1);
 		expect(output()).toContain("not a pulled document");
 
 		lines = [];
@@ -417,11 +424,11 @@ describe("push of a mirror file", () => {
 			await runPush(
 				{
 					projectId: "p2",
-					file: ".paca/docs/Plan.md",
+					file: ".interstorm/docs/Plan.md",
 					lock: false,
 					force: false,
 					dryRun: false,
-					client: "paca-cli",
+					client: "interstorm-cli",
 				},
 				server.client as any,
 				io,
@@ -442,7 +449,7 @@ describe("push of a mirror file", () => {
 			[{ force: true }, "--force"],
 		] as const) {
 			lines = [];
-			expect(await push(".paca/docs/Plan.md", opt)).toBe(1);
+			expect(await push(".interstorm/docs/Plan.md", opt)).toBe(1);
 			expect(output()).toContain(want);
 		}
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
@@ -453,11 +460,11 @@ describe("push of a mirror file", () => {
 			file(),
 			read().replace(
 				"Last paragraph.",
-				"<<<<<<< local\nLast one.\n=======\nLast two.\n>>>>>>> Paca",
+				"<<<<<<< local\nLast one.\n=======\nLast two.\n>>>>>>> Interstorm PRO",
 			),
 		);
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md")).toBe(1);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(1);
 		expect(output()).toMatch(/conflict markers \(line \d+\)/);
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
 		expect(snapshot()).toEqual(before);
@@ -478,7 +485,7 @@ describe("push of a mirror file", () => {
 		// Saved again unchanged: no conflict, and nothing to send.
 		fs.writeFileSync(file("Merge notes.md"), md);
 		lines = [];
-		expect(await push(".paca/docs/Merge notes.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Merge notes.md"), output()).toBe(0);
 		expect(output()).toBe("unchanged");
 		// Edited elsewhere: the markers the document holds are not conflicts.
 		fs.writeFileSync(
@@ -486,7 +493,7 @@ describe("push of a mirror file", () => {
 			md.replace("The end.", "The end, edited."),
 		);
 		lines = [];
-		expect(await push(".paca/docs/Merge notes.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Merge notes.md"), output()).toBe(0);
 		expect(output()).toMatch(/^updated Merge notes/);
 		// New marker lines inside a fence are code, not conflicts.
 		const fenced = read("Merge notes.md").replace(
@@ -495,7 +502,7 @@ describe("push of a mirror file", () => {
 		);
 		fs.writeFileSync(file("Merge notes.md"), fenced);
 		lines = [];
-		expect(await push(".paca/docs/Merge notes.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Merge notes.md"), output()).toBe(0);
 		expect(blocknoteToMarkdown(server.docs.get(CODE)?.content as any[])).toBe(
 			fenced,
 		);
@@ -508,16 +515,16 @@ describe("push of a mirror file", () => {
 		const edited = read().replace("Last paragraph.", "Last, edited.");
 		if (!sensitive) {
 			fs.writeFileSync(upper, edited);
-			expect(await push(".paca/docs/PLAN.md"), output()).toBe(0);
+			expect(await push(".interstorm/docs/PLAN.md"), output()).toBe(0);
 			expect(blocknoteToMarkdown(stored())).toBe(edited);
 			return;
 		}
 		// Another file that only differs by case: not a pulled document.
 		fs.writeFileSync(upper, edited);
 		const before = snapshot();
-		expect(await push(".paca/docs/PLAN.md")).toBe(1);
+		expect(await push(".interstorm/docs/PLAN.md")).toBe(1);
 		expect(output()).toBe(
-			".paca/docs/PLAN.md: not a pulled document; it is in the pull mirror .paca/docs (the folder that holds .paca-sync.json), where only the files pull wrote are pushed. To push it as a repository file, keep it outside that folder: move it out, or keep the mirror in a folder of its own (pull --dir <folder>)",
+			".interstorm/docs/PLAN.md: not a pulled document; it is in the pull mirror .interstorm/docs (the folder that holds .interstorm-sync.json), where only the files pull wrote are pushed. To push it as a repository file, keep it outside that folder: move it out, or keep the mirror in a folder of its own (pull --dir <folder>)",
 		);
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
 		expect(snapshot()).toEqual(before);
@@ -526,7 +533,7 @@ describe("push of a mirror file", () => {
 		fs.writeFileSync(file(), edited);
 		fs.linkSync(file(), upper);
 		lines = [];
-		expect(await push(".paca/docs/PLAN.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/PLAN.md"), output()).toBe(0);
 		expect(blocknoteToMarkdown(stored())).toBe(edited);
 	});
 
@@ -535,21 +542,24 @@ describe("push of a mirror file", () => {
 			fs.writeFileSync(file(), empty);
 			const before = snapshot();
 			lines = [];
-			expect(await push(".paca/docs/Plan.md"), JSON.stringify(empty)).toBe(1);
+			expect(
+				await push(".interstorm/docs/Plan.md"),
+				JSON.stringify(empty),
+			).toBe(1);
 			expect(output()).toBe(
-				".paca/docs/Plan.md is empty; a document is deleted in Paca, not by emptying its file",
+				".interstorm/docs/Plan.md is empty; a document is deleted in Interstorm PRO, not by emptying its file",
 			);
 			expect(server.client.patchDocument).not.toHaveBeenCalled();
 			expect(snapshot()).toEqual(before);
 		}
-		// A document that is empty in Paca: blank lines are no edit.
+		// A document that is empty in Interstorm PRO: blank lines are no edit.
 		server.add(docId(4), "Blank", []);
 		lines = [];
 		expect(await pull()).toBe(0);
 		fs.writeFileSync(file("Blank.md"), "\n\n");
 		lines = [];
-		expect(await push(".paca/docs/Blank.md"), output()).toBe(0);
-		expect(output()).toBe("unchanged\nnormalised .paca/docs/Blank.md");
+		expect(await push(".interstorm/docs/Blank.md"), output()).toBe(0);
+		expect(output()).toBe("unchanged\nnormalised .interstorm/docs/Blank.md");
 		expect(read("Blank.md")).toBe("");
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
 	});
@@ -580,7 +590,7 @@ describe("push of a mirror file", () => {
 					"-L",
 					"base",
 					"-L",
-					"Paca",
+					"Interstorm PRO",
 					ours,
 					baseFile,
 					theirs,
@@ -593,7 +603,7 @@ describe("push of a mirror file", () => {
 		expect(merged).toContain("||||||| base");
 		fs.writeFileSync(file(), merged);
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md")).toBe(1);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(1);
 		const at = merged.split("\n").indexOf("<<<<<<< Plan.md") + 1;
 		expect(output()).toContain(`conflict markers (line ${at})`);
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
@@ -611,9 +621,9 @@ describe("push of a mirror file", () => {
 				.replace("@@", "Blue paragraph."),
 		);
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md")).toBe(1);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(1);
 		expect(output()).toMatch(
-			/cannot push \.paca\/docs\/Plan\.md: .*line [57]/s,
+			/cannot push \.interstorm\/docs\/Plan\.md: .*line [57]/s,
 		);
 		expect(output()).not.toContain("edit_doc");
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
@@ -628,7 +638,7 @@ describe("push of a mirror file", () => {
 				.replace("Last paragraph.", "Last one."),
 		);
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md", { dryRun: true })).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md", { dryRun: true })).toBe(0);
 		expect(output()).toContain("2 blocks would change");
 		expect(output()).toContain("nothing sent");
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
@@ -643,7 +653,7 @@ describe("push of a mirror file", () => {
 		doc().source_locked = true;
 		fs.writeFileSync(file(), read().replace("Last paragraph.", "Last one."));
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md")).toBe(1);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(1);
 		expect(output()).toContain(
 			"this document is a copy of docs/plan.md in Acme/widgets; edit that file and push it",
 		);
@@ -655,29 +665,29 @@ describe("push of a mirror file", () => {
 		doc().source = null;
 		doc().source_locked = false;
 		server.client.patchDocument.mockRejectedValueOnce(
-			new PacaAPIError("locked", 409, "DOC_LOCKED"),
+			new InterstormAPIError("locked", 409, "DOC_LOCKED"),
 		);
-		expect(await push(".paca/docs/Plan.md")).toBe(1);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(1);
 		expect(output()).toContain("managed copy");
 		expect(snapshot()).toEqual(before);
 	});
 
-	it("a document gone from Paca exits 2 and writes nothing", async () => {
+	it("a document gone from Interstorm PRO exits 2 and writes nothing", async () => {
 		server.docs.delete(ID);
 		fs.writeFileSync(file(), read().replace("Last paragraph.", "Last one."));
 		const before = snapshot();
-		expect(await push(".paca/docs/Plan.md")).toBe(2);
-		expect(output()).toContain("no longer in Paca");
+		expect(await push(".interstorm/docs/Plan.md")).toBe(2);
+		expect(output()).toContain("no longer in Interstorm PRO");
 		expect(snapshot()).toEqual(before);
 	});
 
 	it("does not run while a pull holds the mirror", async () => {
 		fs.writeFileSync(file(), read().replace("Last paragraph.", "Last one."));
 		fs.writeFileSync(
-			path.join(mirror, ".paca-pull.lock"),
+			path.join(mirror, ".interstorm-pull.lock"),
 			JSON.stringify({ pid: process.pid, started: "now", token: "x" }),
 		);
-		expect(await push(".paca/docs/Plan.md")).toBe(1);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(1);
 		expect(output()).toContain("another pull is running in");
 		expect(server.client.batchGet).toHaveBeenCalledTimes(1); // the pull's
 		expect(server.client.patchDocument).not.toHaveBeenCalled();
@@ -685,14 +695,14 @@ describe("push of a mirror file", () => {
 
 	it("a pull after the push leaves the pushed file alone; a second edit pushes again", async () => {
 		fs.writeFileSync(file(), read().replace("First paragraph.", "First one."));
-		expect(await push(".paca/docs/Plan.md")).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(0);
 		const pushed = read();
 		lines = [];
 		expect(await pull()).toBe(0);
 		expect(read()).toBe(pushed);
 		fs.writeFileSync(file(), read().replace("Last paragraph.", "Last one."));
 		lines = [];
-		expect(await push(".paca/docs/Plan.md")).toBe(0);
+		expect(await push(".interstorm/docs/Plan.md")).toBe(0);
 		expect(blocknoteToMarkdown(stored())).toBe(read());
 		expect(stored()[2].props.textColor).toBe("red");
 		expect(stored()[3].props.backgroundColor).toBe("blue");
@@ -761,7 +771,7 @@ describe("push of a mirror file", () => {
 			read("Every.md").replace("Last line.", "Last line, edited."),
 		);
 		lines = [];
-		expect(await push(".paca/docs/Every.md")).toBe(0);
+		expect(await push(".interstorm/docs/Every.md")).toBe(0);
 		expect(output()).toContain("(1 block changed)");
 		const now = server.docs.get(ID2)?.content as any[];
 		expect(now).toHaveLength(original.length);
@@ -794,13 +804,13 @@ describe("push of a mirror file", () => {
 			lines = [];
 			const calls = server.client.patchDocument.mock.calls.length;
 			expect(
-				await push(".paca/docs/Plain.md", { dryRun: true }),
+				await push(".interstorm/docs/Plain.md", { dryRun: true }),
 				output(),
 			).toBe(0);
 			expect(output()).toMatch(/[1-9]\d* blocks? would change/);
 			expect(server.client.patchDocument.mock.calls.length).toBe(calls);
 			lines = [];
-			expect(await push(".paca/docs/Plain.md"), output()).toBe(0);
+			expect(await push(".interstorm/docs/Plain.md"), output()).toBe(0);
 			expect(server.client.patchDocument.mock.calls.length).toBe(calls + 1);
 			expect(output()).not.toContain("unchanged");
 			expect(output()).toMatch(/[1-9]\d* blocks? changed/);
@@ -815,7 +825,7 @@ describe("push of a mirror file", () => {
 		}
 	});
 
-	it("a file that differs from what Paca holds is sent or refused, never recorded as unchanged", async () => {
+	it("a file that differs from what Interstorm PRO holds is sent or refused, never recorded as unchanged", async () => {
 		const md = read();
 		const variants = [
 			md.replace("* one\n\n* two", "* two\n\n* one"),
@@ -828,7 +838,7 @@ describe("push of a mirror file", () => {
 			fs.writeFileSync(file(), v);
 			lines = [];
 			const calls = server.client.patchDocument.mock.calls.length;
-			const code = await push(".paca/docs/Plan.md");
+			const code = await push(".interstorm/docs/Plan.md");
 			if (code === 0) {
 				expect(server.client.patchDocument.mock.calls.length, v).toBe(
 					calls + 1,
@@ -838,10 +848,10 @@ describe("push of a mirror file", () => {
 				expect(code, output()).toBe(1);
 				expect(output()).toContain("cannot push");
 			}
-			// Back to what Paca holds for the next variant.
+			// Back to what Interstorm PRO holds for the next variant.
 			fs.writeFileSync(file(), blocknoteToMarkdown(stored()));
 			lines = [];
-			await push(".paca/docs/Plan.md");
+			await push(".interstorm/docs/Plan.md");
 		}
 	});
 
@@ -868,7 +878,7 @@ describe("push of a mirror file", () => {
 			expect(want).not.toBe(was);
 			fs.writeFileSync(file("Code.md"), want);
 			lines = [];
-			expect(await push(".paca/docs/Code.md"), output()).toBe(0);
+			expect(await push(".interstorm/docs/Code.md"), output()).toBe(0);
 			expect(output()).toContain("(1 block changed)");
 			const now = blocknoteToMarkdown(server.docs.get(ID2)?.content as any[]);
 			// The render pads table columns, which the rules allow.
@@ -893,16 +903,17 @@ describe("push of a mirror file", () => {
 			read("Bare.md").replace("Three.", "Three, edited."),
 		);
 		lines = [];
-		expect(await push(".paca/docs/Bare.md", { dryRun: true }), output()).toBe(
-			0,
-		);
+		expect(
+			await push(".interstorm/docs/Bare.md", { dryRun: true }),
+			output(),
+		).toBe(0);
 		expect(output()).toBe(
-			".paca/docs/Bare.md: 1 block would change in Bare (nothing sent)",
+			".interstorm/docs/Bare.md: 1 block would change in Bare (nothing sent)",
 		);
 		lines = [];
-		expect(await push(".paca/docs/Bare.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Bare.md"), output()).toBe(0);
 		expect(output()).toBe(
-			"updated Bare from .paca/docs/Bare.md (1 block changed)",
+			"updated Bare from .interstorm/docs/Bare.md (1 block changed)",
 		);
 	});
 
@@ -946,7 +957,7 @@ describe("push of a mirror file", () => {
 				lock: false,
 				force: false,
 				dryRun: false,
-				client: "paca-cli",
+				client: "interstorm-cli",
 			},
 			{ ...server.client, putByPath, getByPath: vi.fn() } as any,
 			io,
@@ -961,9 +972,9 @@ describe("push of a mirror file", () => {
 describe("conflictLine", () => {
 	it("finds new marker lines outside fenced code", () => {
 		const conflict =
-			"a\n\n<<<<<<< mine\nx\n||||||| base\ny\n=======\nz\n>>>>>>> Paca\n";
+			"a\n\n<<<<<<< mine\nx\n||||||| base\ny\n=======\nz\n>>>>>>> Interstorm PRO\n";
 		expect(conflictLine(conflict, "a\n")).toBe(3);
-		expect(conflictLine("a\n\n>>>>>>> Paca\n", "a\n")).toBe(3);
+		expect(conflictLine("a\n\n>>>>>>> Interstorm PRO\n", "a\n")).toBe(3);
 		expect(conflictLine("a\r\n\r\n||||||| base\r\n", "a\n")).toBe(3);
 		// "=======" alone is a heading underline.
 		expect(conflictLine("Title\n=======\n", "")).toBe(0);
@@ -980,13 +991,13 @@ describe("conflictLine", () => {
 	it("finds the marker lines pull writes anywhere, fenced code included", () => {
 		expect(conflictLine("```\n<<<<<<< local\nx\n```\n", "")).toBe(2);
 		expect(conflictLine("```\nx\n||||||| base\n```\n", "")).toBe(3);
-		expect(conflictLine("~~~\n>>>>>>> Paca\n~~~\n", "")).toBe(2);
-		expect(conflictLine("```\n>>>>>>> Paca (ann, 2026-11-15)\n```\n", "")).toBe(
-			2,
-		);
+		expect(conflictLine("~~~\n>>>>>>> Interstorm PRO\n~~~\n", "")).toBe(2);
+		expect(
+			conflictLine("```\n>>>>>>> Interstorm PRO (ann, 2026-11-15)\n```\n", ""),
+		).toBe(2);
 		// Not pull's labels: other text after the marker, inside a fence.
 		expect(
-			conflictLine("```\n<<<<<<< localhost\n>>>>>>> Pacament\n```\n", ""),
+			conflictLine("```\n<<<<<<< localhost\n>>>>>>> Interstorm\n```\n", ""),
 		).toBe(0);
 		// The same line in the base copy is the document's own.
 		expect(

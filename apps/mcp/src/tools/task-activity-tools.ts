@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPITaskExtendedClient } from "../api/index.js";
+import type { InterstormAPITaskExtendedClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 import { blocknoteToMarkdown } from "../utils/index.js";
 
@@ -169,7 +169,7 @@ Updated: ${comment.updated_at}`;
 export async function handleTaskActivityTool(
 	toolName: string,
 	args: any,
-	client: PacaAPITaskExtendedClient,
+	client: InterstormAPITaskExtendedClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_task_activities": {

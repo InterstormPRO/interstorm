@@ -81,11 +81,14 @@ describe("runPull rollback with a rename that fails", () => {
 	const mirror = () =>
 		fs
 			.readdirSync(dir)
-			.filter((f) => !f.startsWith(".paca-"))
+			.filter((f) => !f.startsWith(".interstorm-"))
 			.sort();
 
 	beforeEach(() => {
-		dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "paca-rb-")), "m");
+		dir = path.join(
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-rb-")),
+			"m",
+		);
 		ren.fail = null;
 	});
 	afterEach(() => {
@@ -105,21 +108,21 @@ describe("runPull rollback with a rename that fails", () => {
 		// fails, so the pull rolls back; moving b.md back fails too.
 		docs.set(ID1, { id: ID1, title: "b", text: "one" });
 		docs.set(ID2, { id: ID2, title: "c", text: "three v2" });
-		fs.rmSync(path.join(dir, ".paca-base"), { recursive: true });
-		fs.writeFileSync(path.join(dir, ".paca-base"), "");
+		fs.rmSync(path.join(dir, ".interstorm-base"), { recursive: true });
+		fs.writeFileSync(path.join(dir, ".interstorm-base"), "");
 		ren.fail = (from, to) =>
 			path.basename(from) === "b.md" &&
-			path.basename(to).startsWith(".paca-tmp-move-");
+			path.basename(to).startsWith(".interstorm-tmp-move-");
 		await expect(pull(client)).rejects.toThrow();
 		ren.fail = null;
 		expect(mirror()).toEqual(["b.md", "c.md"]);
 		const state = JSON.parse(
-			fs.readFileSync(path.join(dir, ".paca-sync.json"), "utf8"),
+			fs.readFileSync(path.join(dir, ".interstorm-sync.json"), "utf8"),
 		);
 		expect(state.docs[ID1].file).toBe("b.md");
 
-		fs.rmSync(path.join(dir, ".paca-base"));
-		// a did not change in Paca, so its edited file is left alone.
+		fs.rmSync(path.join(dir, ".interstorm-base"));
+		// a did not change in Interstorm PRO, so its edited file is left alone.
 		expect(await pull(client)).toBe(0);
 		expect(mirror()).toEqual(["b.md", "c.md"]);
 		expect(fs.readFileSync(path.join(dir, "b.md"), "utf8")).toBe("LOCAL\n");

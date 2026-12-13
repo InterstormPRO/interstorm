@@ -1,9 +1,9 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type {
-	PacaAPIClient,
-	PacaAPITaskExtendedClient,
-	PacaAPIViewsClient,
+	InterstormAPIClient,
+	InterstormAPITaskExtendedClient,
+	InterstormAPIViewsClient,
 } from "../api/index.js";
 import { moreNotice } from "../api/paginate.js";
 import type { Task } from "../types/index.js";
@@ -339,15 +339,15 @@ export function getTaskTools(): Tool[] {
  * Handles task-related tool calls.
  * @param toolName - Name of the tool being called
  * @param args - Tool arguments
- * @param client - Paca API client instance
+ * @param client - Interstorm PRO API client instance
  * @returns Tool response
  */
 export async function handleTaskTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIClient,
-	extendedClient?: PacaAPITaskExtendedClient,
-	viewsClient?: PacaAPIViewsClient,
+	client: InterstormAPIClient,
+	extendedClient?: InterstormAPITaskExtendedClient,
+	viewsClient?: InterstormAPIViewsClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_tasks": {
@@ -514,9 +514,9 @@ const DETAIL_PAGE_SIZE = 20;
 async function getTaskDetail(
 	projectId: string,
 	taskId: string,
-	client: PacaAPIClient,
-	extendedClient?: PacaAPITaskExtendedClient,
-	viewsClient?: PacaAPIViewsClient,
+	client: InterstormAPIClient,
+	extendedClient?: InterstormAPITaskExtendedClient,
+	viewsClient?: InterstormAPIViewsClient,
 ): Promise<any> {
 	const task = await client.getTask(projectId, taskId);
 

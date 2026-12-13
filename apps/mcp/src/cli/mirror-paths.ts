@@ -21,7 +21,7 @@ const MAX_SEGMENT_BYTES = 200;
  * Turns one untrusted name (a document title or folder name from the server)
  * into a safe path segment: path separators, characters Windows forbids and
  * control characters become `_`; `.`, `..`, empty and blank names become `_`;
- * a name starting with `.paca-` (the mirror's own files) gets a `_` prefix;
+ * a name starting with `.interstorm-` (the mirror's own files) gets a `_` prefix;
  * long names are cut.
  */
 export function sanitizeSegment(name: string): string {
@@ -39,7 +39,7 @@ export function sanitizeSegment(name: string): string {
 	// Windows drops trailing dots and spaces, and reserves device names.
 	s = s.replace(/[. ]+$/, (m) => "_".repeat(m.length));
 	if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(s)) s = `_${s}`;
-	if (s.toLowerCase().startsWith(".paca-")) s = `_${s}`;
+	if (s.toLowerCase().startsWith(".interstorm-")) s = `_${s}`;
 	return s;
 }
 

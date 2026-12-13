@@ -120,9 +120,9 @@ export async function renderPptx(input: {
 	const accent = normaliseHexColor(input.accentColor) ?? DEFAULT_ACCENT;
 	const pptx = new PptxGenJS();
 	pptx.layout = "LAYOUT_16x9";
-	pptx.author = "Paca";
-	pptx.company = "Paca";
-	pptx.title = input.title ?? "Paca presentation";
+	pptx.author = "Interstorm PRO";
+	pptx.company = "Interstorm PRO";
+	pptx.title = input.title ?? "Interstorm PRO presentation";
 	pptx.theme = { headFontFace: "Calibri", bodyFontFace: "Calibri" };
 
 	if (input.title || input.subtitle) {

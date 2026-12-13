@@ -263,7 +263,7 @@ describe("markdownToBlocknote", () => {
 		]);
 	});
 
-	it("reads Paca's own render of checklist items back as the blocks it came from", () => {
+	it("reads Interstorm PRO's own render of checklist items back as the blocks it came from", () => {
 		const P = {
 			backgroundColor: "default",
 			textColor: "default",

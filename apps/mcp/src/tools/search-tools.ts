@@ -1,6 +1,9 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIClient, PacaAPIDocClient } from "../api/index.js";
+import type {
+	InterstormAPIClient,
+	InterstormAPIDocClient,
+} from "../api/index.js";
 import type { DocumentFolder } from "../types/index.js";
 
 const SearchDocsSchema = z.object({
@@ -137,8 +140,8 @@ const text = (t: string) => ({ content: [{ type: "text", text: t }] });
 export async function handleSearchTool(
 	toolName: string,
 	args: unknown,
-	apiClient: PacaAPIClient,
-	docClient: PacaAPIDocClient,
+	apiClient: InterstormAPIClient,
+	docClient: InterstormAPIDocClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "search_docs": {

@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIMemoryClient } from "../api/index.js";
+import type { InterstormAPIMemoryClient } from "../api/index.js";
 
 const SaveMemorySchema = z.object({
 	content: z.string().min(1).max(4000),
@@ -91,14 +91,14 @@ export const MEMORY_TOOL_NAMES = [
 
 /**
  * The scope a memory lands in. A pinned project agent gets its project from
- * PACA_PROJECT_ID (the client's own config), so the model never has to repeat
+ * INTERSTORM_PROJECT_ID (the client's own config), so the model never has to repeat
  * it; an unpinned agent must name the project explicitly — the system prompt
  * tells it to, and passing the wrong one is caught server-side by the
  * single-project check in server.ts.
  */
 function resolveProjectId(
 	explicit: string | undefined,
-	client: PacaAPIMemoryClient,
+	client: InterstormAPIMemoryClient,
 ): string | undefined {
 	return explicit ?? client.defaultProjectId;
 }
@@ -106,7 +106,7 @@ function resolveProjectId(
 export async function handleMemoryTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPIMemoryClient,
+	client: InterstormAPIMemoryClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "memory_save": {

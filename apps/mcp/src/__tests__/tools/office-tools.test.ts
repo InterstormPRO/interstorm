@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PacaAPIConversationClient } from "../../api/index.js";
+import type { InterstormAPIConversationClient } from "../../api/index.js";
 import { getOfficeTools, handleOfficeTool } from "../../tools/office-tools.js";
 
 type Upload = {
@@ -9,7 +9,7 @@ type Upload = {
 	bytes: Buffer;
 };
 
-function makeClient(uploads: Upload[]): PacaAPIConversationClient {
+function makeClient(uploads: Upload[]): InterstormAPIConversationClient {
 	return {
 		attachConversationFile: async (
 			conversationId: string,
@@ -30,7 +30,7 @@ function makeClient(uploads: Upload[]): PacaAPIConversationClient {
 				},
 			};
 		},
-	} as unknown as PacaAPIConversationClient;
+	} as unknown as InterstormAPIConversationClient;
 }
 
 describe("office tools", () => {
@@ -169,8 +169,8 @@ describe("office tools", () => {
 	});
 
 	it("falls back to the conversation the server runs inside", async () => {
-		const previous = process.env.PACA_CONVERSATION_ID;
-		process.env.PACA_CONVERSATION_ID = "conv-env";
+		const previous = process.env.INTERSTORM_CONVERSATION_ID;
+		process.env.INTERSTORM_CONVERSATION_ID = "conv-env";
 		try {
 			const uploads: Upload[] = [];
 			await handleOfficeTool(
@@ -182,9 +182,9 @@ describe("office tools", () => {
 			expect(uploads[0]?.fileName).toMatch(/^document-\d{8}-\d{6}\.pptx$/);
 		} finally {
 			if (previous === undefined) {
-				process.env.PACA_CONVERSATION_ID = undefined;
+				process.env.INTERSTORM_CONVERSATION_ID = undefined;
 			} else {
-				process.env.PACA_CONVERSATION_ID = previous;
+				process.env.INTERSTORM_CONVERSATION_ID = previous;
 			}
 		}
 	});

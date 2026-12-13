@@ -1,10 +1,10 @@
-// A fake Paca document API for the mirror tests: documents as stored blocks
+// A fake Interstorm PRO document API for the mirror tests: documents as stored blocks
 // with a content hash, a change feed, batch reads, and content writes with
 // If-Match the way the server answers them.
 
 import { createHash } from "node:crypto";
 import { vi } from "vitest";
-import { PacaAPIError } from "../../api/doc-client.js";
+import { InterstormAPIError } from "../../api/doc-client.js";
 import { markdownToBlocknote } from "../../utils/index.js";
 
 export interface FakeDoc {
@@ -127,17 +127,26 @@ export function fakeDocsServer() {
 			) => {
 				const d = docs.get(id);
 				if (!d)
-					throw new PacaAPIError("document not found", 404, "DOC_NOT_FOUND");
+					throw new InterstormAPIError(
+						"document not found",
+						404,
+						"DOC_NOT_FOUND",
+					);
 				if (d.source_locked)
-					throw new PacaAPIError("document is locked", 409, "DOC_LOCKED");
+					throw new InterstormAPIError("document is locked", 409, "DOC_LOCKED");
 				if (opts.ifMatch && opts.ifMatch !== d.hash) {
-					throw new PacaAPIError("version conflict", 412, "VERSION_CONFLICT", {
-						...(d.updated_by ? { updated_by: d.updated_by } : {}),
-						...(d.updated_at ? { updated_at: d.updated_at } : {}),
-						...(d.note ? { note: d.note } : {}),
-						...(d.client ? { client: d.client } : {}),
-						...(d.task ? { task: d.task } : {}),
-					});
+					throw new InterstormAPIError(
+						"version conflict",
+						412,
+						"VERSION_CONFLICT",
+						{
+							...(d.updated_by ? { updated_by: d.updated_by } : {}),
+							...(d.updated_at ? { updated_at: d.updated_at } : {}),
+							...(d.note ? { note: d.note } : {}),
+							...(d.client ? { client: d.client } : {}),
+							...(d.task ? { task: d.task } : {}),
+						},
+					);
 				}
 				replace(d, copy(input.content));
 				d.updated_by = "agent";
@@ -168,7 +177,8 @@ export function fakeDocsServer() {
 		),
 		getSnapshot: vi.fn(async (_p: string, id: string, snapshotId: string) => {
 			const x = (snapshots.get(id) ?? []).find((y) => y.id === snapshotId);
-			if (!x) throw new PacaAPIError("snapshot not found", 404, "NOT_FOUND");
+			if (!x)
+				throw new InterstormAPIError("snapshot not found", 404, "NOT_FOUND");
 			return {
 				id: x.id,
 				title: docs.get(id)?.title ?? "",

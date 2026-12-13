@@ -21,7 +21,9 @@ const client = {} as never;
 const origCwd = process.cwd();
 let work = "";
 beforeAll(() => {
-	work = realpathSync(mkdtempSync(path.join(os.tmpdir(), "paca-mirror-")));
+	work = realpathSync(
+		mkdtempSync(path.join(os.tmpdir(), "interstorm-mirror-")),
+	);
 	process.chdir(work);
 });
 afterAll(() => process.chdir(origCwd));
@@ -66,7 +68,7 @@ describe("path confinement", () => {
 		const pull = vi.fn(async () => EXIT.ok);
 		await handleDocMirrorTool(
 			"pull_docs",
-			{ projectId: "p", dir: `/tmp/paca-docs-${process.pid}` },
+			{ projectId: "p", dir: `/tmp/interstorm-docs-${process.pid}` },
 			client,
 			{ pull },
 		);
@@ -83,7 +85,7 @@ describe("path confinement", () => {
 	});
 
 	it("git-ignores the mirror folder after a successful pull", async () => {
-		const dir = path.join(os.tmpdir(), `paca-mirror-ig-${process.pid}`);
+		const dir = path.join(os.tmpdir(), `interstorm-mirror-ig-${process.pid}`);
 		await handleDocMirrorTool("pull_docs", { projectId: "p", dir }, client, {
 			pull: async () => {
 				const { mkdirSync } = await import("node:fs");
@@ -119,12 +121,14 @@ describe("handleDocMirrorTool pull_docs", () => {
 			{ pull },
 		);
 		expect(pull).toHaveBeenCalledWith(
-			{ projectId: "p1", dir: ".paca/docs", force: false },
+			{ projectId: "p1", dir: ".interstorm/docs", force: false },
 			client,
 			expect.anything(),
 		);
 		expect(res.isError).toBe(false);
-		expect(res.content[0].text).toContain("Pulled documents to .paca/docs");
+		expect(res.content[0].text).toContain(
+			"Pulled documents to .interstorm/docs",
+		);
 		expect(res.content[0].text).toContain("2 documents written");
 	});
 
@@ -182,7 +186,9 @@ describe("handleDocMirrorTool pull_docs", () => {
 			},
 		);
 		expect(res.isError).toBe(true);
-		expect(res.content[0].text).toContain("Could not reach the Paca server");
+		expect(res.content[0].text).toContain(
+			"Could not reach the Interstorm PRO server",
+		);
 	});
 
 	it("turns an unexpected failure into an error result", async () => {

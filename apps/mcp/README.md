@@ -1,16 +1,16 @@
-# Paca MCP Server
+# Interstorm PRO MCP Server
 
-Model Context Protocol (MCP) server for Paca — an open-source, AI-native project management platform.
+Model Context Protocol (MCP) server for Interstorm PRO — an open-source, AI-native project management platform.
 
-Connect your AI assistant (Claude, Cursor, VS Code Copilot, etc.) to your Paca workspace and manage projects, tasks, sprints, and documents using natural language.
+Connect your AI assistant (Claude, Cursor, VS Code Copilot, etc.) to your Interstorm PRO workspace and manage projects, tasks, sprints, and documents using natural language.
 
 ## Getting Started
 
 ### Prerequisites
 
 - Node.js 18+
-- A running Paca instance (local or deployed)
-- A Paca API key (generate one in your Paca user settings)
+- A running Interstorm PRO instance (local or deployed)
+- An Interstorm PRO API key (generate one in your Interstorm PRO user settings)
 
 ## Setup
 
@@ -20,10 +20,10 @@ No installation or build step required. Configure your AI agent client to use th
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `PACA_API_KEY` | ✅ | — | API key for authentication (see below) |
-| `PACA_API_URL` | ❌ | `http://localhost:8080` | URL of your Paca API instance |
-| `PACA_AGENT_ID` | ❌ | — | Agent UUID — set to connect as a specific ACP agent instead of yourself (see Agent Mode below) |
-| `PACA_PROJECT_ID` | ❌ | — | Project UUID to pin every tool call to a single project. Optional even when `PACA_AGENT_ID` is set — a global agent left unset here runs "unpinned" across every project it's invited into |
+| `INTERSTORM_API_KEY` | ✅ | — | API key for authentication (see below) |
+| `INTERSTORM_API_URL` | ❌ | `http://localhost:8080` | URL of your Interstorm PRO API instance |
+| `INTERSTORM_AGENT_ID` | ❌ | — | Agent UUID — set to connect as a specific ACP agent instead of yourself (see Agent Mode below) |
+| `INTERSTORM_PROJECT_ID` | ❌ | — | Project UUID to pin every tool call to a single project. Optional even when `INTERSTORM_AGENT_ID` is set — a global agent left unset here runs "unpinned" across every project it's invited into |
 
 ### Claude Desktop
 
@@ -35,19 +35,19 @@ Add the following to your Claude Desktop config file:
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "your-api-key-here",
-        "PACA_API_URL": "http://localhost:8080"
+        "INTERSTORM_API_KEY": "your-api-key-here",
+        "INTERSTORM_API_URL": "http://localhost:8080"
       }
     }
   }
 }
 ```
 
-Restart Claude Desktop after saving. Claude will automatically have access to all Paca tools.
+Restart Claude Desktop after saving. Claude will automatically have access to all Interstorm PRO tools.
 
 ### VS Code (GitHub Copilot)
 
@@ -57,12 +57,12 @@ Add to your VS Code `settings.json` or `.vscode/mcp.json`:
 {
   "mcp": {
     "servers": {
-      "paca": {
+      "interstorm": {
         "command": "npx",
-        "args": ["-y", "@paca-ai/paca-mcp"],
+        "args": ["-y", "@interstormpro/interstorm-mcp"],
         "env": {
-          "PACA_API_KEY": "your-api-key-here",
-          "PACA_API_URL": "http://localhost:8080"
+          "INTERSTORM_API_KEY": "your-api-key-here",
+          "INTERSTORM_API_URL": "http://localhost:8080"
         }
       }
     }
@@ -76,12 +76,12 @@ Any MCP-compatible client can use the server with:
 
 ```json
 {
-  "name": "paca",
+  "name": "interstorm",
   "command": "npx",
-  "args": ["-y", "@paca-ai/paca-mcp"],
+  "args": ["-y", "@interstormpro/interstorm-mcp"],
   "env": {
-    "PACA_API_KEY": "your-api-key-here",
-    "PACA_API_URL": "http://localhost:8080"
+    "INTERSTORM_API_KEY": "your-api-key-here",
+    "INTERSTORM_API_URL": "http://localhost:8080"
   }
 }
 ```
@@ -90,7 +90,7 @@ For a full setup walkthrough, see the [MCP Server Setup Guide](../../docs/guides
 
 ## Features
 
-- **API Key Authentication**: Secure access using Paca API keys
+- **API Key Authentication**: Secure access using Interstorm PRO API keys
 - **Comprehensive Project Management**: Full project lifecycle with member and role management
 - **Advanced Task Management**: Tasks with types, statuses, custom fields, and attachments
 - **Sprint Management**: Complete sprint lifecycle management
@@ -103,40 +103,40 @@ For a full setup walkthrough, see the [MCP Server Setup Guide](../../docs/guides
 
 ## Agent Mode vs. User Mode
 
-The MCP server always lists every tool it knows about — it doesn't fetch or check permissions itself. Each tool *call* is authorized by the Paca API, which returns `403` for anything the caller isn't allowed to do; the MCP server turns that into a "Permission denied: ..." error for the calling agent rather than hiding the tool up front. So whether a call succeeds depends on the caller's actual role, not on which mode below you're running in — these modes only control *identity* (who a call is made as) and *scope* (which project a call may target).
+The MCP server always lists every tool it knows about — it doesn't fetch or check permissions itself. Each tool *call* is authorized by the Interstorm PRO API, which returns `403` for anything the caller isn't allowed to do; the MCP server turns that into a "Permission denied: ..." error for the calling agent rather than hiding the tool up front. So whether a call succeeds depends on the caller's actual role, not on which mode below you're running in — these modes only control *identity* (who a call is made as) and *scope* (which project a call may target).
 
 | Mode | Trigger | API Key Source | Scope |
 |---|---|---|---|
-| **Agent Single-Project** | `PACA_AGENT_ID` + `PACA_PROJECT_ID` | That agent's own `PACA_API_KEY` | Every tool call is pinned to the specified project |
-| **Agent Global** | `PACA_AGENT_ID` only (no `PACA_PROJECT_ID`) | That agent's own `PACA_API_KEY` | Each tool call may target any project the agent is invited into |
-| **User Single-Project** | `PACA_PROJECT_ID` only (no `PACA_AGENT_ID`) | User's personal API key | Every tool call is pinned to the specified project |
+| **Agent Single-Project** | `INTERSTORM_AGENT_ID` + `INTERSTORM_PROJECT_ID` | That agent's own `INTERSTORM_API_KEY` | Every tool call is pinned to the specified project |
+| **Agent Global** | `INTERSTORM_AGENT_ID` only (no `INTERSTORM_PROJECT_ID`) | That agent's own `INTERSTORM_API_KEY` | Each tool call may target any project the agent is invited into |
+| **User Single-Project** | `INTERSTORM_PROJECT_ID` only (no `INTERSTORM_AGENT_ID`) | User's personal API key | Every tool call is pinned to the specified project |
 | **User Global** | Neither set | User's personal API key | Each tool call may target any project you're a member of |
 
-**Note**: Each ACP agent has its own `PACA_API_KEY`, generated per-agent — not a key shared across every agent in the deployment. Generate (or regenerate) it from the agent's setup page in the Paca UI; regenerating immediately invalidates whatever key was live before, since only one key is ever active per agent.
+**Note**: Each ACP agent has its own `INTERSTORM_API_KEY`, generated per-agent — not a key shared across every agent in the deployment. Generate (or regenerate) it from the agent's setup page in the Interstorm PRO UI; regenerating immediately invalidates whatever key was live before, since only one key is ever active per agent.
 
 ### Agent Mode
 
-Set `PACA_AGENT_ID` to connect as a specific ACP agent instead of as yourself. Add `PACA_PROJECT_ID` too if you want every tool call pinned to one project (recommended for a project-scoped agent); leave it unset for a global agent, which can then work across any project it's been invited into.
+Set `INTERSTORM_AGENT_ID` to connect as a specific ACP agent instead of as yourself. Add `INTERSTORM_PROJECT_ID` too if you want every tool call pinned to one project (recommended for a project-scoped agent); leave it unset for a global agent, which can then work across any project it's been invited into.
 
-1. **Authentication**: Uses that agent's own `PACA_API_KEY` — the key itself identifies the agent, so no separate impersonation header is needed or honored
-2. **Project Validation**: With `PACA_PROJECT_ID` set, enforces that all tool calls use that project ID
+1. **Authentication**: Uses that agent's own `INTERSTORM_API_KEY` — the key itself identifies the agent, so no separate impersonation header is needed or honored
+2. **Project Validation**: With `INTERSTORM_PROJECT_ID` set, enforces that all tool calls use that project ID
 
 **How to Get the Agent's API Key:**
 
-Generate it from the agent's setup page in the Paca UI (Project → Agents → the agent → "Generate key" under the local bridge setup steps). The plaintext is shown once — copy it immediately, since only its SHA-256 hash is stored server-side. It's also available via the API directly: `POST /projects/:projectId/agents/:agentId/mcp-agent-key` for a project agent, or `POST /admin/agents/:agentId/mcp-agent-key` for a global agent.
+Generate it from the agent's setup page in the Interstorm PRO UI (Project → Agents → the agent → "Generate key" under the local bridge setup steps). The plaintext is shown once — copy it immediately, since only its SHA-256 hash is stored server-side. It's also available via the API directly: `POST /projects/:projectId/agents/:agentId/mcp-agent-key` for a project agent, or `POST /admin/agents/:agentId/mcp-agent-key` for a global agent.
 
 **Configuration (single-project):**
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "agent-mcp-key-from-above",
-        "PACA_API_URL": "http://localhost:8080",
-        "PACA_AGENT_ID": "your-agent-uuid-here",
-        "PACA_PROJECT_ID": "your-project-uuid-here"
+        "INTERSTORM_API_KEY": "agent-mcp-key-from-above",
+        "INTERSTORM_API_URL": "http://localhost:8080",
+        "INTERSTORM_AGENT_ID": "your-agent-uuid-here",
+        "INTERSTORM_PROJECT_ID": "your-project-uuid-here"
       }
     }
   }
@@ -147,13 +147,13 @@ Generate it from the agent's setup page in the Paca UI (Project → Agents → t
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "agent-mcp-key-from-above",
-        "PACA_API_URL": "http://localhost:8080",
-        "PACA_AGENT_ID": "your-agent-uuid-here"
+        "INTERSTORM_API_KEY": "agent-mcp-key-from-above",
+        "INTERSTORM_API_URL": "http://localhost:8080",
+        "INTERSTORM_AGENT_ID": "your-agent-uuid-here"
       }
     }
   }
@@ -164,13 +164,13 @@ Generate it from the agent's setup page in the Paca UI (Project → Agents → t
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "your-api-key-here",
-        "PACA_API_URL": "http://localhost:8080",
-        "PACA_PROJECT_ID": "your-project-uuid-here"
+        "INTERSTORM_API_KEY": "your-api-key-here",
+        "INTERSTORM_API_URL": "http://localhost:8080",
+        "INTERSTORM_PROJECT_ID": "your-project-uuid-here"
       }
     }
   }
@@ -179,7 +179,7 @@ Generate it from the agent's setup page in the Paca UI (Project → Agents → t
 
 ### User Mode (No Agent ID)
 
-When `PACA_AGENT_ID` is not set:
+When `INTERSTORM_AGENT_ID` is not set:
 
 1. **Authentication**: Uses user's personal API key (from Settings → API Keys)
 2. **No Impersonation**: Acts as the authenticated user directly
@@ -188,12 +188,12 @@ When `PACA_AGENT_ID` is not set:
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "your-personal-api-key-here",
-        "PACA_API_URL": "http://localhost:8080"
+        "INTERSTORM_API_KEY": "your-personal-api-key-here",
+        "INTERSTORM_API_URL": "http://localhost:8080"
       }
     }
   }
@@ -204,30 +204,30 @@ When `PACA_AGENT_ID` is not set:
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "your-personal-api-key-here",
-        "PACA_API_URL": "http://localhost:8080",
-        "PACA_PROJECT_ID": "your-project-uuid-here"
+        "INTERSTORM_API_KEY": "your-personal-api-key-here",
+        "INTERSTORM_API_URL": "http://localhost:8080",
+        "INTERSTORM_PROJECT_ID": "your-project-uuid-here"
       }
     }
   }
 }
 ```
 
-**Note**: Without `PACA_PROJECT_ID`, project-scoped tool calls (like `list_tasks`, `create_task`) must pass a `projectId` argument explicitly — the tool is listed either way, but the call still needs a project to act on, and still needs a role attached to the caller in that project that allows the underlying action (e.g. `tasks:read`).
+**Note**: Without `INTERSTORM_PROJECT_ID`, project-scoped tool calls (like `list_tasks`, `create_task`) must pass a `projectId` argument explicitly — the tool is listed either way, but the call still needs a project to act on, and still needs a role attached to the caller in that project that allows the underlying action (e.g. `tasks:read`).
 
 ### Configuring Permissions
 
-Permissions live entirely on the Paca API side, so configuring them is the same regardless of the MCP server:
+Permissions live entirely on the Interstorm PRO API side, so configuring them is the same regardless of the MCP server:
 
 **For Agents:**
 1. **Add the agent to the project** with one or more roles (`add_project_member` / the Team page). A project agent holds only the roles attached inside its project; a global agent holds platform roles attached by an administrator.
 2. **Check the roles' policies**: the attached roles must allow the actions the tools need (for example `tasks:write` for `create_task`).
 
-**Important**: When using agent mode, `PACA_API_KEY` must be that agent's own key (see "How to Get the Agent's API Key" above) — the key itself is what identifies the agent to the server, so `PACA_AGENT_ID` alone is not a claim the server will trust from any other key.
+**Important**: When using agent mode, `INTERSTORM_API_KEY` must be that agent's own key (see "How to Get the Agent's API Key" above) — the key itself is what identifies the agent to the server, so `INTERSTORM_AGENT_ID` alone is not a claim the server will trust from any other key.
 
 **For Users:**
 1. **Attach platform roles**: an administrator attaches one or more roles to the user (Administration, Users). A platform role applies across the workspace.
@@ -241,13 +241,13 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 ```json
 {
   "mcpServers": {
-    "paca": {
+    "interstorm": {
       "command": "npx",
-      "args": ["-y", "@paca-ai/paca-mcp"],
+      "args": ["-y", "@interstormpro/interstorm-mcp"],
       "env": {
-        "PACA_API_KEY": "your-api-key-here",
-        "PACA_API_URL": "http://localhost:8080",
-        "PACA_AGENT_ID": "your-agent-uuid-here"
+        "INTERSTORM_API_KEY": "your-api-key-here",
+        "INTERSTORM_API_URL": "http://localhost:8080",
+        "INTERSTORM_AGENT_ID": "your-agent-uuid-here"
       }
     }
   }
@@ -289,7 +289,7 @@ service desk and the office writers.
 - `complete_sprint` - Mark a sprint as completed
 
 ### 📄 Documents (7 tools)
-Paca pages inside a project's Docs tab — not files.
+Interstorm PRO pages inside a project's Docs tab — not files.
 - `list_docs` - List one folder of a project's documents (folders first, then documents; paged)
 - `read_doc` - Read a document, or one part of it (`outline`, `section`, `lines`), with line numbers and its ETag
 - `grep_docs` - Find lines across documents, literal or regex, with context
@@ -409,36 +409,36 @@ For a complete list of all tools with detailed descriptions, see [ALL_TOOLS.md](
 
 ### 🔌 Plugin Tools
 
-Installed Paca plugins can contribute additional MCP tools. When the server starts it fetches `GET /api/v1/plugins`, and for each enabled plugin that declares an `mcp.remoteEntryUrl` in its manifest, dynamically loads the plugin's tool module and merges its tools into the list above.
+Installed Interstorm PRO plugins can contribute additional MCP tools. When the server starts it fetches `GET /api/v1/plugins`, and for each enabled plugin that declares an `mcp.remoteEntryUrl` in its manifest, dynamically loads the plugin's tool module and merges its tools into the list above.
 
 Plugin tools appear alongside core tools — there is no distinction from the AI client's perspective.
 
-To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@paca-ai/plugin-sdk-mcp`](../../plugin-sdk-mcp/README.md) SDK.
+To add MCP tools to your own plugin, see the [MCP Plugin System](../../docs/plugins/mcp-plugin-system.md) docs and the [`@interstormpro/plugin-sdk-mcp`](../../plugin-sdk-mcp/README.md) SDK.
 
 ## Command line: `pull` and `push`
 
 The package also runs two commands for working with documents as files. They
-read the same environment as the server: `PACA_API_KEY`, `PACA_API_URL` and
-`PACA_PROJECT_ID` (or `--project <id>`). `PACA_CLIENT` sets the client label
-sent with writes (default `paca-cli`). They need a Paca server with the
-document change feed and by-path routes; an older server answers "this Paca
+read the same environment as the server: `INTERSTORM_API_KEY`, `INTERSTORM_API_URL` and
+`INTERSTORM_PROJECT_ID` (or `--project <id>`). `INTERSTORM_CLIENT` sets the client label
+sent with writes (default `interstorm-cli`). They need an Interstorm PRO server with the
+document change feed and by-path routes; an older server answers "this Interstorm PRO
 server is too old for pull/push".
 
 ```bash
-npx @paca-ai/paca-mcp pull [--project <id>] [--dir .paca/docs] [--force]
-npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <id>] [--note "…"] [--task PACA-88] [--lock] [--force] [--dry-run]
+npx @interstormpro/interstorm-mcp pull [--project <id>] [--dir .interstorm/docs] [--force]
+npx @interstormpro/interstorm-mcp push <file> [--path "Folder/Title"] [--project <id>] [--note "…"] [--task PACA-88] [--lock] [--force] [--dry-run]
 ```
 
 The server also has a `pull_docs` tool (`projectId`, optional `dir`, optional
 `force`) that runs the same `pull`, so an agent asked to "pull docs" needs no
-shell. It writes into `dir` (default `.paca/docs`) relative to the server's
+shell. It writes into `dir` (default `.interstorm/docs`) relative to the server's
 working directory and returns the command's output; prefer a temporary `dir` outside the repository, and git-ignore the folder if it is inside one; a conflict is reported but
 is not a tool error. A matching `push_docs` tool (`projectId`, `file`, optional
 `path`, `note`, `task`, `lock`, `force`, `dryRun`) runs `push`; a conflict tells
 the caller to run `pull_docs` and push again.
 
 Both tools only read and write inside the server's working directory, the system
-temp folder and any folder listed in `PACA_MCP_FILE_ROOTS` (path-delimiter
+temp folder and any folder listed in `INTERSTORM_MCP_FILE_ROOTS` (path-delimiter
 separated); anything else is refused. `pull_docs` puts a `.gitignore` of `*` in
 the mirror folder so it is never committed.
 
@@ -475,24 +475,24 @@ to a document, its file is removed on the next pull.
   not reported as edited locally later. A file written at a reserved name
   (a new document's) is overwritten by the next pull, even if you edited it
   in between.
-- One pull at a time per mirror: a pull holds `<dir>/.paca-pull.lock`, and a
+- One pull at a time per mirror: a pull holds `<dir>/.interstorm-pull.lock`, and a
   second one exits 1. A lock left by a process that is no longer running is
   taken over.
 - A mirror file you edited is never overwritten. If its document did not
-  change in Paca, `pull` reports it (`modified locally <file>`) and leaves it
+  change in Interstorm PRO, `pull` reports it (`modified locally <file>`) and leaves it
   for `push`. If the document changed too, `pull` merges the two (see
   "Editing documents as files"). `--force` replaces an edited file with the
-  Paca version only where `pull` would otherwise keep, merge or mark it (its
-  document changed in Paca, or the file still has the conflict markers of an
+  Interstorm PRO version only where `pull` would otherwise keep, merge or mark it (its
+  document changed in Interstorm PRO, or the file still has the conflict markers of an
   earlier merge); a file whose document did not change is left alone. When a document is deleted (or you lose access) while its file
   was edited, the file is kept and every pull reports it and exits 2 until you
   delete the file or run `pull --force`, which removes it. If the document
-  comes back (restored in Paca), the kept file is its file again: it moves
+  comes back (restored in Interstorm PRO), the kept file is its file again: it moves
   with the document like any edited file and is reported as edited locally,
   never overwritten without `--force`.
-- State: `<dir>/.paca-sync.json` (cursor, folders and their directories, and
+- State: `<dir>/.interstorm-sync.json` (cursor, folders and their directories, and
   per document its file, content hash and file hash) and
-  `<dir>/.paca-base/<id>.md` (what the server had at the last pull). During a
+  `<dir>/.interstorm-base/<id>.md` (what the server had at the last pull). During a
   pull the state file is written up to twice: once with the new file names
   (keeping the old cursor and content hashes), and once at the end with the
   new cursor and content hashes, after every file and base copy was written.
@@ -508,56 +508,56 @@ mirror folder edits the document it was pulled from instead of writing a
 repository file.
 
 ```bash
-npx @paca-ai/paca-mcp pull
-$EDITOR .paca/docs/Plans/Roadmap.md
-npx @paca-ai/paca-mcp push .paca/docs/Plans/Roadmap.md --note "move the launch to May"
+npx @interstormpro/interstorm-mcp pull
+$EDITOR .interstorm/docs/Plans/Roadmap.md
+npx @interstormpro/interstorm-mcp push .interstorm/docs/Plans/Roadmap.md --note "move the launch to May"
 ```
 
 - Only the blocks your edit reaches are rewritten. Every other block is sent
-  back exactly as Paca stores it, with formatting Markdown cannot show
+  back exactly as Interstorm PRO stores it, with formatting Markdown cannot show
   (colours, alignment, mentions, underline, table cell colours and widths)
   intact. A block with such formatting can be edited in place; an edit that
   would move or rebuild it is refused with the line it is on, and nothing is
   sent. Make that change in smaller steps, or in the web editor.
 - The push sends `If-Match` with the version you pulled. If the document
-  changed in Paca since, the push stops (exit 2) with who changed it and when:
+  changed in Interstorm PRO since, the push stops (exit 2) with who changed it and when:
   run `pull`, which merges, then push again. Most such conflicts are seen
-  before the write, from the document Paca returns, which carries no note;
-  only when the change lands between that read and the write does Paca's
+  before the write, from the document Interstorm PRO returns, which carries no note;
+  only when the change lands between that read and the write does Interstorm PRO's
   refusal also give the writer's note, client and task.
 - Refused before anything is sent (exit 1): a file `pull` did not write (`not
   a pulled document`), including another file whose name only differs by case
-  or Unicode form. Any file under a folder that holds `.paca-sync.json` is
+  or Unicode form. Any file under a folder that holds `.interstorm-sync.json` is
   taken for a mirror file, so a repository file there (after `pull --dir .`,
   say) is refused rather than pushed as a repository file: keep the mirror in
-  a folder of its own (`pull --dir .paca/docs`), or move the file out of it; a managed copy (`this document is a copy of <path> in
+  a folder of its own (`pull --dir .interstorm/docs`), or move the file out of it; a managed copy (`this document is a copy of <path> in
   <repository>; edit that file and push it`); a document that was deleted; an empty file (a document is deleted
-  in Paca, not by emptying its file); a file with conflict markers
+  in Interstorm PRO, not by emptying its file); a file with conflict markers
   that its pulled version does not have: `<<<<<<<`, `|||||||` or `>>>>>>>`
   lines outside fenced code, and the lines `pull`'s merge writes
-  (`<<<<<<< local`, `||||||| base`, `>>>>>>> Paca …`) anywhere, fenced code
+  (`<<<<<<< local`, `||||||| base`, `>>>>>>> Interstorm PRO …`) anywhere, fenced code
   included); `--path`, `--lock` and `--force`. An unchanged file prints
   `unchanged`.
 - A file an interrupted pull left unfinished is refused before anything is
   read (exit 2, `run pull first`): a document it had not finished recording,
   a file it left in the middle of a merge, or a file it wrote (or was about
-  to write) Paca's version into before it stopped. Only `pull` can tell that
+  to write) Interstorm PRO's version into before it stopped. Only `pull` can tell that
   text from your edits; push never guesses. Pull, then push.
-- An edited file whose base copy (`.paca-base/<id>.md`) is gone or is not
+- An edited file whose base copy (`.interstorm-base/<id>.md`) is gone or is not
   what the last pull or push wrote is refused (exit 2): the version it was
   edited from is not known. Save your edits elsewhere, then delete the file
-  and pull, or run `pull --force`. A file that already says what Paca holds
+  and pull, or run `pull --force`. A file that already says what Interstorm PRO holds
   is recorded again, which writes the base copy back.
-- Whether the document changed in Paca is asked of Paca on every push, never
+- Whether the document changed in Interstorm PRO is asked of Interstorm PRO on every push, never
   taken from what an earlier pull saw.
 - `--dry-run` prints how many blocks would change and sends nothing. The
   count is the same the push prints: blocks edited or replaced, plus blocks
   added or removed, plus blocks moved (one each), so one edited paragraph is
   `1 block changed`.
-- A push holds the mirror's lock (`.paca-pull.lock`), so a push and a pull of
+- A push holds the mirror's lock (`.interstorm-pull.lock`), so a push and a pull of
   the same mirror never run at once.
 
-**How the file is read.** The file is compared with Paca's Markdown line by
+**How the file is read.** The file is compared with Interstorm PRO's Markdown line by
 line, and these differences are not edits:
 
 - a byte order mark, CRLF line ends, and the newlines at the end of the file;
@@ -569,15 +569,15 @@ line, and these differences are not edits:
 - outside fenced code, blank lines between two list items (so `* three`
   added straight under `* two` is one new item, checklist items included);
 - outside fenced code, how a list item is indented, as long as it nests the
-  same: a nested item written with a tab or four spaces is read as Paca
+  same: a nested item written with a tab or four spaces is read as Interstorm PRO
   writes it (two spaces under `* `, three under `1. `), and one space under
   `* ` is a sibling, read as such. Where a line that is not an item would
-  belong somewhere else under the item's own indent than under Paca's (text
+  belong somewhere else under the item's own indent than under Interstorm PRO's (text
   or code inside an item, or a line that continues an item without its
   indent), that list's indents are read as written;
 - outside fenced code, the number of a numbered item after the first in its
   list: Markdown numbers a list from its first item, so `1.` on every item
-  reads as Paca's `1.`, `2.`, `3.` (the first item's number is the list's
+  reads as Interstorm PRO's `1.`, `2.`, `3.` (the first item's number is the list's
   start, and counts);
 - outside fenced code, the padding of table cells, and a table's delimiter
   row (its second row, `| --- | :-: |`) apart from its alignment, for a row
@@ -590,11 +590,11 @@ there).
 
 Inside fenced code only line ends are read loosely: trailing spaces there are
 part of the code. These differences are read as no edit although they are
-one; Paca's own Markdown never has them, so they only matter in a file
+one; Interstorm PRO's own Markdown never has them, so they only matter in a file
 written by hand:
 
 - a run of blank lines inside indented code (code indented four spaces, not
-  fenced) is read as one blank line, like any other run; Paca writes code
+  fenced) is read as one blank line, like any other run; Interstorm PRO writes code
   fenced, so a file with indented code is refused at that line anyway;
 - a line that starts with `|` is read as a table row even outside a table, so
   `| a` and `| a |` on a line of text read the same, and changing one into
@@ -602,32 +602,32 @@ written by hand:
 - blank lines at the end of a fenced code block that is never closed are
   dropped, like the blank lines at the end of any file.
 
-A refusal says what to write: for example that Paca writes a blank line
-before a line, or that Paca keeps a paragraph on one line (join the line
+A refusal says what to write: for example that Interstorm PRO writes a blank line
+before a line, or that Interstorm PRO keeps a paragraph on one line (join the line
 with the one after it).
 
-Anything else must be written as Paca writes it, or the push is refused with
-the line and what Paca would save there (for example `__bold__` where Paca
+Anything else must be written as Interstorm PRO writes it, or the push is refused with
+the line and what Interstorm PRO would save there (for example `__bold__` where Interstorm PRO
 writes `**bold**`). After a push that differed only by these rules (or an
-`unchanged` one), the file is rewritten to Paca's Markdown and the push prints
+`unchanged` one), the file is rewritten to Interstorm PRO's Markdown and the push prints
 `normalised <file>`, so the next `pull` finds nothing to do.
 
 **Merging on pull.** When a file was edited here and its document changed in
-Paca, `pull` runs `git merge-file --diff3` with the version you pulled as the
-base (`.paca-base/<id>.md`, or the snapshot of that version when the base copy
+Interstorm PRO, `pull` runs `git merge-file --diff3` with the version you pulled as the
+base (`.interstorm-base/<id>.md`, or the snapshot of that version when the base copy
 is gone):
 
-- A file that already says what Paca holds, but for the rules above (a push
-  that stopped after its write, say), takes Paca's version; nothing is
+- A file that already says what Interstorm PRO holds, but for the rules above (a push
+  that stopped after its write, say), takes Interstorm PRO's version; nothing is
   reported for it.
 - A clean merge writes the merged file (`merged <file>`), and `push` then
   sends your part.
 - A conflict writes the file with markers (`<<<<<<< local`, `||||||| base`,
-  `=======`, `>>>>>>> Paca (<writer>, <time>)`), lists the file as conflicted
+  `=======`, `>>>>>>> Interstorm PRO (<writer>, <time>)`), lists the file as conflicted
   and exits 2. Every line you wrote is in the file. Resolve the marked lines,
   then push; push refuses the file while the markers are there, and every
   pull reports it as conflicted (exit 2) and never merges it again until they
-  are gone. `pull --force` replaces it with Paca's version, discarding your
+  are gone. `pull --force` replaces it with Interstorm PRO's version, discarding your
   edits in it; deleting the file and pulling does the same for that file
   alone.
 - The file is kept as it is (exit 2, `kept <file>: edited locally …`), with
@@ -640,27 +640,27 @@ is gone):
   - The version it was edited from is not known: neither the base copy nor a
     snapshot of the pulled version is left (the server keeps one snapshot
     per 3 minutes of edits), or an interrupted pull may have written into the
-    file before you edited it (a stopped merge included; see below). Paca's version is written next to the file
-    as `<file>.remote.md` and follows Paca on later pulls. A file at that
+    file before you edited it (a stopped merge included; see below). Interstorm PRO's version is written next to the file
+    as `<file>.remote.md` and follows Interstorm PRO on later pulls. A file at that
     name that pull did not write (one of yours, or a copy you edited) is
     left alone, and the message then says so instead of pointing at it. Nothing settles this file but you: every pull keeps it,
     even when the document goes back to an earlier version, and `push`
     refuses it (exit 2), naming the `.remote.md` copy once a pull has
     written it. Compare the two and
     save your edits elsewhere, then delete the file and pull, or run
-    `pull --force`; either replaces the file with Paca's version, and the
+    `pull --force`; either replaces the file with Interstorm PRO's version, and the
     `.remote.md` copy is then removed (unless you edited it).
 
   Instead of `pull --force`, which replaces every such file, you can delete
-  one file and pull: that file alone is written again from Paca.
+  one file and pull: that file alone is written again from Interstorm PRO.
 - A document that was moved or renamed while you edited its file moves first,
   then merges under its new name.
-- A merge is journalled: Paca's version is written as
-  `.paca-base/<id>.next.md` and recorded in the state, with the hashes of
+- A merge is journalled: Interstorm PRO's version is written as
+  `.interstorm-base/<id>.next.md` and recorded in the state, with the hashes of
   your file before the merge and of the merged file, before the merged file
   is written; then it becomes the base copy. A pull that stops anywhere is
   settled by the next one from what is on disk, in this order:
-  - `.next.md` is gone and the base copy is Paca's version: the merge had
+  - `.next.md` is gone and the base copy is Interstorm PRO's version: the merge had
     finished; its record is completed;
   - `.next.md` is there and the file is as it was before the merge: the
     merge starts over;
@@ -670,16 +670,16 @@ is gone):
   - anything else (you changed the file after the merge wrote it and
     before the next pull, or `.next.md` or the base copy was deleted or
     changed): which version the file was edited from cannot be told, so the
-    file is kept with its base unknown, as above (Paca's version next to it
+    file is kept with its base unknown, as above (Interstorm PRO's version next to it
     as `<file>.remote.md`; delete the file and pull, or `pull --force`).
 
   A file is never merged twice, and markers never nest.
 
   The same holds for a pull that stops or fails after writing a file it was
-  not merging: the next pull knows that file may hold Paca's newer text. If
+  not merging: the next pull knows that file may hold Interstorm PRO's newer text. If
   you edited the file in between, it is kept with its base unknown, even if
   the document has gone back to the version you pulled, so a push can never
-  send a change that was taken back in Paca.
+  send a change that was taken back in Interstorm PRO.
 
 **Limits.** Formatting Markdown cannot show must never move to another block,
 so these edits are refused, or can be, even when the text would be right
@@ -716,17 +716,17 @@ when the file has no uncommitted changes.
   `--force` asks for something new. A push the server finds identical is also
   `unchanged`.
 - Each push after the first sends `If-Match` with what the last push stored.
-  If someone changed the document in Paca since, the push stops (exit 2) and
+  If someone changed the document in Interstorm PRO since, the push stops (exit 2) and
   prints who changed it, when, their note, client and task, and a diff from the
-  last pushed version to the Paca copy. Merge that change into the file and
+  last pushed version to the Interstorm PRO copy. Merge that change into the file and
   push again, or use `--force` to overwrite it.
 - `--note` and `--task` are stored with the change; without `--note`, the note
   is the subject of the file's last commit (when the file is committed).
-- `--lock` makes the document read-only in Paca: only a push from the same
+- `--lock` makes the document read-only in Interstorm PRO: only a push from the same
   repository can change it. A push to a document locked to another repository
   fails and names that repository.
 - Two files never share a document: a push to a document path that
-  `.paca/push.json` records for another file (same project and server) stops
+  `.interstorm/push.json` records for another file (same project and server) stops
   with exit 1 and names that file; pass `--path` to push to another document.
   `--force` does not override this, and `--dry-run` reports it too. If the
   other file is gone (it was moved, as with `git mv`, including a move that
@@ -734,19 +734,19 @@ when the file has no uncommitted changes.
   entry instead and says so: `If-Match` and the conflict diff still use the
   last push from the old name, and the document records the new source path
   even when the content is unchanged. If several gone files claim the
-  document, all their entries are dropped. Paths are compared as Paca
+  document, all their entries are dropped. Paths are compared as Interstorm PRO
   resolves them: without case, with spaces around each segment and empty
   segments ignored (`Plans/plan`, ` plans / PLAN ` and `Plans//plan` are one
-  document), and recorded as you typed them. If Paca still resolves a push to
+  document), and recorded as you typed them. If Interstorm PRO still resolves a push to
   a document another file records, the push says so, records nothing and
   exits 1.
 - `--dry-run` prints what would be sent and sends nothing.
-- State: `.paca/push.json` at the repository root (per file: document path and
+- State: `.interstorm/push.json` at the repository root (per file: document path and
   id, file hash, ETag, and the project and server URL it was pushed to; an
-  entry for another project or server is ignored) and `.paca/push-base/` (the
-  last pushed text of each file as Paca stores it, used for the conflict
+  entry for another project or server is ignored) and `.interstorm/push-base/` (the
+  last pushed text of each file as Interstorm PRO stores it, used for the conflict
   diff). Outside a git repository, the working
-  folder takes the place of the repository root. You may want `.paca/` in
+  folder takes the place of the repository root. You may want `.interstorm/` in
   `.gitignore`.
 
 ### Exit codes
@@ -755,7 +755,7 @@ when the file has no uncommitted changes.
 |---|---|
 | 0 | Done, or nothing to do |
 | 1 | Error (bad arguments, server error, server too old) |
-| 2 | Conflict: the Paca copy changed since the last push or pull; `pull` merged with conflict markers or kept a file edited here that it could not merge; or `push` refused a mirror file until a pull settles it (an interrupted pull left it unfinished, or the version it was edited from is not known) |
+| 2 | Conflict: the Interstorm PRO copy changed since the last push or pull; `pull` merged with conflict markers or kept a file edited here that it could not merge; or `push` refused a mirror file until a pull settles it (an interrupted pull left it unfinished, or the version it was edited from is not known) |
 | 3 | The server could not be reached; nothing was recorded |
 
 ## Markdown/BlockNote Conversion
@@ -769,7 +769,7 @@ This allows AI assistants to work with familiar Markdown format while the API st
 
 ## API Key Authentication
 
-All tools authenticate via the `X-API-Key` header. Generate an API key in your Paca user settings and set it as `PACA_API_KEY` in your MCP client configuration.
+All tools authenticate via the `X-API-Key` header. Generate an API key in your Interstorm PRO user settings and set it as `INTERSTORM_API_KEY` in your MCP client configuration.
 
 ## Examples
 
@@ -798,8 +798,8 @@ Arguments:
 
 ## Notes
 
-- The server requires a running Paca API instance
-- API keys can be created through the Paca web interface under user settings
+- The server requires a running Interstorm PRO API instance
+- API keys can be created through the Interstorm PRO web interface under user settings
 - All descriptions and document contents are automatically converted between Markdown and BlockNote format
 - Date fields should be provided in ISO 8601 format (e.g., `2024-01-01T00:00:00Z`)
 
@@ -808,8 +808,8 @@ Arguments:
 Interested in contributing to the MCP server? Clone the repository and follow the steps below:
 
 ```bash
-git clone https://github.com/paca-ai/paca.git
-cd paca/apps/mcp
+git clone https://github.com/InterstormPRO/interstorm.git
+cd interstorm/apps/mcp
 npm install
 npm run build
 ```

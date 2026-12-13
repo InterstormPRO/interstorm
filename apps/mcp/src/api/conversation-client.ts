@@ -4,7 +4,7 @@ import type {
 	ConversationEventPage,
 	ConversationEventWindow,
 	GeneratedConversationImage,
-	PacaConfig,
+	InterstormConfig,
 	SuccessEnvelope,
 } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
@@ -38,10 +38,10 @@ import { formatApiRequestError } from "../utils/index.js";
  * running inside, not one it's reading for context, so there's no need to
  * mirror those here.
  */
-export class PacaAPIConversationClient {
-	private config: PacaConfig;
+export class InterstormAPIConversationClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

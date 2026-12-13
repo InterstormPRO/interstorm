@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIConversationClient } from "../api/index.js";
+import type { InterstormAPIConversationClient } from "../api/index.js";
 import {
 	assertDocumentBlocks,
 	assertPresentationSlides,
@@ -114,7 +114,7 @@ export function getOfficeTools(): Tool[] {
 			description:
 				"Create a document file — Word (.docx) or PDF — and attach it to the current conversation, so the person gets it as a real, previewable and downloadable file in the thread. " +
 				"Works on the fast path: no sandbox, no filesystem, no code execution needed. " +
-				"Use it whenever someone asks for a Word file, .docx, PDF, report, instruction, letter, contract draft, one-pager or similar deliverable. Requests like 'сделай презентацию/документ/отчёт' mean a FILE: never substitute a Markdown page in Paca docs (write_doc) for it. " +
+				"Use it whenever someone asks for a Word file, .docx, PDF, report, instruction, letter, contract draft, one-pager or similar deliverable. Requests like 'сделай презентацию/документ/отчёт' mean a FILE: never substitute a Markdown page in Interstorm PRO docs (write_doc) for it. " +
 				`${DOCUMENT_BLOCKS_HELP} ` +
 				"One file per call. If the person asks for changes, call it again with a new fileName — the earlier attachment stays in the thread.",
 			inputSchema: {
@@ -190,7 +190,7 @@ export function getOfficeTools(): Tool[] {
 			description:
 				"Create a PowerPoint presentation (.pptx, 16:9) and attach it to the current conversation, so the person gets a real, previewable and downloadable deck in the thread. " +
 				"Works on the fast path: no sandbox, no filesystem, no code execution needed. " +
-				"Use it whenever someone asks for slides, a deck, a presentation, .pptx or PowerPoint. Never substitute a Markdown page in Paca docs (write_doc) for it. " +
+				"Use it whenever someone asks for slides, a deck, a presentation, .pptx or PowerPoint. Never substitute a Markdown page in Interstorm PRO docs (write_doc) for it. " +
 				"Slides: {title, bullets?:[strings], notes?:'speaker notes', layout?:'bullets'|'section'}; at most 12 bullets per slide — split long content across slides. " +
 				"The optional title/subtitle become the cover slide, and accentColor ('#2563EB' or '2563EB') themes the deck.",
 			inputSchema: {
@@ -212,7 +212,7 @@ export function getOfficeTools(): Tool[] {
 					accentColor: {
 						type: "string",
 						description:
-							"Optional accent colour as six hex digits, e.g. 2563EB. Defaults to Paca blue.",
+							"Optional accent colour as six hex digits, e.g. 2563EB. Defaults to Interstorm PRO blue.",
 					},
 					slides: {
 						type: "array",
@@ -236,7 +236,7 @@ export function getOfficeTools(): Tool[] {
 export async function handleOfficeTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPIConversationClient,
+	client: InterstormAPIConversationClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "create_document": {
@@ -306,7 +306,7 @@ export async function handleOfficeTool(
 
 /** Uploads rendered bytes as a conversation attachment and reports it back. */
 async function attachBuiltFile(input: {
-	client: PacaAPIConversationClient;
+	client: InterstormAPIConversationClient;
 	conversationId: string | undefined;
 	bytes: Buffer;
 	format: OfficeFormat;
@@ -320,7 +320,7 @@ async function attachBuiltFile(input: {
 	const conversationId = resolveConversationId(input.conversationId);
 	const fileName = officeFileName(input.fileName, input.format);
 	let attachment: Awaited<
-		ReturnType<PacaAPIConversationClient["attachConversationFile"]>
+		ReturnType<InterstormAPIConversationClient["attachConversationFile"]>
 	>;
 	try {
 		attachment = await input.client.attachConversationFile(conversationId, {

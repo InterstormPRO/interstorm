@@ -1,4 +1,4 @@
-import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
 import type { Page } from "./paginate.js";
 
@@ -109,15 +109,15 @@ export interface ReplyInput {
 	idempotencyKey: string;
 }
 
-export class PacaAPIMailClient {
-	private config: PacaConfig;
+export class InterstormAPIMailClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 
 	/**
-	 * Makes an HTTP request to the Paca API, unwrapping the SuccessEnvelope.
+	 * Makes an HTTP request to the Interstorm PRO API, unwrapping the SuccessEnvelope.
 	 * `headers` carries the Idempotency-Key a send needs.
 	 */
 	private async request(

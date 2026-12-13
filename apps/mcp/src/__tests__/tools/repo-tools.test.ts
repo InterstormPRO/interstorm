@@ -74,7 +74,7 @@ describe("getRepoTools", () => {
 
 const widgets = {
 	id: "r1",
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	host: "github.com",
 	full_path: "acme/widgets",
 	default_branch: "main",
@@ -104,7 +104,7 @@ describe("handleRepoTool – list_repositories", () => {
 		);
 		const text = result.content[0].text;
 		expect(text).toContain("acme/widgets");
-		expect(text).toContain("Provider: com.paca.github (github.com)");
+		expect(text).toContain("Provider: com.interstorm.github (github.com)");
 		expect(text).toContain("Repository ID: r1");
 		expect(text).toContain("repoId: The repository ID");
 		expect(text).not.toContain("pluginId");

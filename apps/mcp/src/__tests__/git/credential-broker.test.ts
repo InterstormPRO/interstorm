@@ -32,7 +32,7 @@ describe("withCredentialBroker – who it answers", () => {
 				getCredential: cred,
 			},
 			async (s) => {
-				const sock = s.env.PACA_GIT_SOCK;
+				const sock = s.env.INTERSTORM_GIT_SOCK;
 				expect(
 					await ask(sock, {
 						protocol: "https",
@@ -56,7 +56,7 @@ describe("withCredentialBroker – who it answers", () => {
 				},
 			},
 			async (s) => {
-				const sock = s.env.PACA_GIT_SOCK;
+				const sock = s.env.INTERSTORM_GIT_SOCK;
 				expect(
 					await ask(sock, {
 						protocol: "http",
@@ -80,7 +80,7 @@ describe("withCredentialBroker – who it answers", () => {
 				getCredential: cred,
 			},
 			async (s) => {
-				const sock = s.env.PACA_GIT_SOCK;
+				const sock = s.env.INTERSTORM_GIT_SOCK;
 				expect(
 					await ask(sock, {
 						protocol: "http",
@@ -107,7 +107,7 @@ describe("withCredentialBroker – who it answers", () => {
 				getCredential: cred,
 			},
 			async (s) => {
-				const sock = s.env.PACA_GIT_SOCK;
+				const sock = s.env.INTERSTORM_GIT_SOCK;
 				expect(
 					await ask(sock, {
 						protocol: "https",
@@ -148,7 +148,7 @@ describe("sanitizeSlug", () => {
 	});
 
 	it("keeps ordinary branch names readable", () => {
-		expect(sanitizeSlug("paca/task-1")).toBe("paca-task-1");
+		expect(sanitizeSlug("interstorm/task-1")).toBe("interstorm-task-1");
 		expect(sanitizeSlug("feat/PACA-12.login")).toBe("feat-PACA-12.login");
 	});
 });

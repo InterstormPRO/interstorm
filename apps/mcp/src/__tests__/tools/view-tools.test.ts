@@ -173,7 +173,7 @@ describe("handleViewTool – create_view", () => {
 				name: "Dashboard",
 				context: "sprint",
 				viewType: "plugin",
-				pluginManifestId: "com.paca.dashboard",
+				pluginManifestId: "com.interstorm.dashboard",
 				pluginComponent: "DashboardIntegrationView",
 			},
 			client,
@@ -183,7 +183,7 @@ describe("handleViewTool – create_view", () => {
 			expect.objectContaining({
 				view_type: "plugin",
 				config: {
-					plugin_manifest_id: "com.paca.dashboard",
+					plugin_manifest_id: "com.interstorm.dashboard",
 					plugin_component: "DashboardIntegrationView",
 				},
 			}),
@@ -216,7 +216,7 @@ describe("handleViewTool – create_view", () => {
 					name: "V",
 					context: "sprint",
 					viewType: "board",
-					pluginManifestId: "com.paca.dashboard",
+					pluginManifestId: "com.interstorm.dashboard",
 				},
 				makeClient(),
 			),
@@ -299,7 +299,7 @@ describe("handleViewTool – get_view", () => {
 			...view,
 			view_type: "plugin",
 			config: {
-				plugin_manifest_id: "com.paca.dashboard",
+				plugin_manifest_id: "com.interstorm.dashboard",
 				plugin_component: "DashboardIntegrationView",
 			},
 		};
@@ -312,7 +312,7 @@ describe("handleViewTool – get_view", () => {
 			client,
 		);
 		expect(result.content[0].text).toContain(
-			"Plugin: com.paca.dashboard (component: DashboardIntegrationView)",
+			"Plugin: com.interstorm.dashboard (component: DashboardIntegrationView)",
 		);
 	});
 
@@ -363,7 +363,7 @@ describe("handleViewTool – update_view", () => {
 				projectId: "p1",
 				viewId: "v1",
 				viewType: "plugin",
-				pluginManifestId: "com.paca.dashboard",
+				pluginManifestId: "com.interstorm.dashboard",
 				pluginComponent: "DashboardIntegrationView",
 			},
 			client,
@@ -374,7 +374,7 @@ describe("handleViewTool – update_view", () => {
 			expect.objectContaining({
 				view_type: "plugin",
 				config: {
-					plugin_manifest_id: "com.paca.dashboard",
+					plugin_manifest_id: "com.interstorm.dashboard",
 					plugin_component: "DashboardIntegrationView",
 				},
 			}),

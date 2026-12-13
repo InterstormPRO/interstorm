@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIAutomationClient } from "../api/index.js";
+import type { InterstormAPIAutomationClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 import type { Automation, AutomationGraph } from "../types/index.js";
 import { formatToolError } from "../utils/index.js";
@@ -315,7 +315,7 @@ interface RefResolution {
 }
 
 async function applyNodeSet(
-	client: PacaAPIAutomationClient,
+	client: InterstormAPIAutomationClient,
 	projectId: string,
 	automationId: string,
 	items: z.infer<typeof NodeSetInputSchema>[] | undefined,
@@ -361,7 +361,7 @@ async function applyNodeSet(
 }
 
 async function applyNodeRemovals(
-	client: PacaAPIAutomationClient,
+	client: InterstormAPIAutomationClient,
 	projectId: string,
 	automationId: string,
 	ids: string[] | undefined,
@@ -380,7 +380,7 @@ async function applyNodeRemovals(
 }
 
 async function applyEdgeAdds(
-	client: PacaAPIAutomationClient,
+	client: InterstormAPIAutomationClient,
 	projectId: string,
 	automationId: string,
 	items: z.infer<typeof EdgeAddInputSchema>[] | undefined,
@@ -406,7 +406,7 @@ async function applyEdgeAdds(
 }
 
 async function applyEdgeRemovals(
-	client: PacaAPIAutomationClient,
+	client: InterstormAPIAutomationClient,
 	projectId: string,
 	automationId: string,
 	ids: string[] | undefined,
@@ -430,7 +430,7 @@ async function applyEdgeRemovals(
 export async function handleAutomationTool(
 	name: string,
 	args: unknown,
-	client: PacaAPIAutomationClient,
+	client: InterstormAPIAutomationClient,
 ): Promise<{
 	content: Array<{ type: "text"; text: string }>;
 	isError?: boolean;

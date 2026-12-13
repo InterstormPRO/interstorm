@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIDocClient, PacaAPIError } from "../../api/doc-client.js";
+import {
+	InterstormAPIDocClient,
+	InterstormAPIError,
+} from "../../api/doc-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 const DOC = {
@@ -39,14 +42,14 @@ const apiError = (
 	...(details ? { error_details: details } : {}),
 });
 
-describe("PacaAPIDocClient batchGet and patchDocument", () => {
+describe("InterstormAPIDocClient batchGet and patchDocument", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
-	let client: PacaAPIDocClient;
+	let client: InterstormAPIDocClient;
 
 	beforeEach(() => {
 		fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
-		client = new PacaAPIDocClient(CONFIG);
+		client = new InterstormAPIDocClient(CONFIG);
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
@@ -78,7 +81,7 @@ describe("PacaAPIDocClient batchGet and patchDocument", () => {
 			respond(403, apiError("FORBIDDEN", "forbidden")),
 		);
 		await expect(client.batchGet("p1", ["d1"])).rejects.toBeInstanceOf(
-			PacaAPIError,
+			InterstormAPIError,
 		);
 	});
 
@@ -121,7 +124,7 @@ describe("PacaAPIDocClient batchGet and patchDocument", () => {
 		const err = await client
 			.patchDocument("p1", "d1", { content: [] }, { ifMatch: "h1" })
 			.catch((e) => e);
-		expect(err).toBeInstanceOf(PacaAPIError);
+		expect(err).toBeInstanceOf(InterstormAPIError);
 		expect(err.status).toBe(412);
 		expect(err.details).toEqual({ content_hash: "h9", updated_by: "u2" });
 

@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIError } from "../../api/doc-client.js";
+import { InterstormAPIError } from "../../api/doc-client.js";
 import { type PushOptions, runPush } from "../../cli/push.js";
 import { UnreachableError } from "../../cli/state.js";
 import { blocknoteToMarkdown, markdownToBlocknote } from "../../utils/index.js";
@@ -72,7 +72,7 @@ describe("runPush", () => {
 				lock: false,
 				force: false,
 				dryRun: false,
-				client: "paca-cli",
+				client: "interstorm-cli",
 				...extra,
 			},
 			client,
@@ -84,13 +84,15 @@ describe("runPush", () => {
 		fs.writeFileSync(path.join(root, rel), text);
 	};
 	const state = () =>
-		JSON.parse(fs.readFileSync(path.join(root, ".paca/push.json"), "utf8"));
+		JSON.parse(
+			fs.readFileSync(path.join(root, ".interstorm/push.json"), "utf8"),
+		);
 	const body = (n = 0) => client.putByPath.mock.calls[n][1];
 	const putOpts = (n = 0) => client.putByPath.mock.calls[n][2];
 
 	beforeEach(() => {
 		root = fs.realpathSync(
-			fs.mkdtempSync(path.join(os.tmpdir(), "paca-push-")),
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-push-")),
 		);
 		lines = [];
 		client = { putByPath: vi.fn(), getByPath: vi.fn() };
@@ -167,10 +169,13 @@ describe("runPush", () => {
 	it("412 prints the other writer's note and a diff, exits 2 and keeps state", async () => {
 		client.putByPath.mockResolvedValue(written({ created: true }));
 		await push("docs/plan.md");
-		const before = fs.readFileSync(path.join(root, ".paca/push.json"), "utf8");
+		const before = fs.readFileSync(
+			path.join(root, ".interstorm/push.json"),
+			"utf8",
+		);
 		write("docs/plan.md", "# Plan\n\nmine\n");
 		client.putByPath.mockRejectedValue(
-			new PacaAPIError("version conflict", 412, "VERSION_CONFLICT", {
+			new InterstormAPIError("version conflict", 412, "VERSION_CONFLICT", {
 				content_hash: "other",
 				updated_at: "2026-11-14T10:00:00Z",
 				updated_by: "user-7",
@@ -182,14 +187,16 @@ describe("runPush", () => {
 		client.getByPath.mockResolvedValue({
 			status: "found",
 			doc: {
-				content: markdownToBlocknote("# Plan\n\nfirst, edited in Paca\n"),
+				content: markdownToBlocknote(
+					"# Plan\n\nfirst, edited in Interstorm PRO\n",
+				),
 			},
 		});
 		lines = [];
 		expect(await push("docs/plan.md")).toBe(2);
 		const out = lines.join("\n");
 		expect(out).toContain(
-			"conflict: the Paca copy changed since the last push",
+			"conflict: the Interstorm PRO copy changed since the last push",
 		);
 		expect(out).toContain("user-7");
 		expect(out).toContain("2026-11-14T10:00:00Z");
@@ -197,16 +204,16 @@ describe("runPush", () => {
 		expect(out).toContain("client: web");
 		expect(out).toContain("task: PACA-90");
 		expect(out).toContain("--- last push");
-		expect(out).toContain("+++ Paca copy");
+		expect(out).toContain("+++ Interstorm PRO copy");
 		expect(out).toContain("-first");
-		expect(out).toContain("+first, edited in Paca");
+		expect(out).toContain("+first, edited in Interstorm PRO");
 		expect(out).toContain(
 			"merge that change into docs/plan.md and push again, or use --force to overwrite",
 		);
 		expect(client.getByPath).toHaveBeenCalledWith("p1", "Plans/plan");
-		expect(fs.readFileSync(path.join(root, ".paca/push.json"), "utf8")).toBe(
-			before,
-		);
+		expect(
+			fs.readFileSync(path.join(root, ".interstorm/push.json"), "utf8"),
+		).toBe(before);
 	});
 
 	it("412 without details says the document is gone and exits 2", async () => {
@@ -214,7 +221,7 @@ describe("runPush", () => {
 		await push("docs/plan.md");
 		write("docs/plan.md", "changed\n");
 		client.putByPath.mockRejectedValue(
-			new PacaAPIError("version conflict", 412, "VERSION_CONFLICT"),
+			new InterstormAPIError("version conflict", 412, "VERSION_CONFLICT"),
 		);
 		lines = [];
 		expect(await push("docs/plan.md")).toBe(2);
@@ -263,7 +270,7 @@ describe("runPush", () => {
 	it("--dry-run sends nothing", async () => {
 		expect(await push("docs/plan.md", { dryRun: true, lock: true })).toBe(0);
 		expect(client.putByPath).not.toHaveBeenCalled();
-		expect(fs.existsSync(path.join(root, ".paca"))).toBe(false);
+		expect(fs.existsSync(path.join(root, ".interstorm"))).toBe(false);
 		const out = lines.join("\n");
 		expect(out).toContain("Plans/plan");
 		expect(out).toContain("Acme/widgets");
@@ -276,7 +283,10 @@ describe("runPush", () => {
 		expect(body().path).toBe("Specifications/api");
 		const s = state();
 		s["docs/specs/api.md"].doc_path = "Elsewhere/API";
-		fs.writeFileSync(path.join(root, ".paca/push.json"), JSON.stringify(s));
+		fs.writeFileSync(
+			path.join(root, ".interstorm/push.json"),
+			JSON.stringify(s),
+		);
 		write("docs/specs/api.md", "spec v2\n");
 		await push("docs/specs/api.md");
 		expect(body(1).path).toBe("Elsewhere/API");
@@ -295,7 +305,7 @@ describe("runPush", () => {
 	it("409 DOC_PATH_CHANGED is retried once", async () => {
 		client.putByPath
 			.mockRejectedValueOnce(
-				new PacaAPIError("path changed", 409, "DOC_PATH_CHANGED"),
+				new InterstormAPIError("path changed", 409, "DOC_PATH_CHANGED"),
 			)
 			.mockResolvedValueOnce(written({ created: true }));
 		expect(await push("docs/plan.md")).toBe(0);
@@ -303,7 +313,7 @@ describe("runPush", () => {
 
 		client.putByPath.mockReset();
 		client.putByPath.mockRejectedValue(
-			new PacaAPIError("path changed", 409, "DOC_PATH_CHANGED"),
+			new InterstormAPIError("path changed", 409, "DOC_PATH_CHANGED"),
 		);
 		write("docs/plan.md", "v2\n");
 		lines = [];
@@ -313,7 +323,7 @@ describe("runPush", () => {
 
 	it("409 DOC_LOCKED names the repository the copy is locked to", async () => {
 		client.putByPath.mockRejectedValue(
-			new PacaAPIError("locked", 409, "DOC_LOCKED"),
+			new InterstormAPIError("locked", 409, "DOC_LOCKED"),
 		);
 		client.getByPath.mockResolvedValue({
 			status: "found",
@@ -330,14 +340,14 @@ describe("runPush", () => {
 		client.putByPath.mockResolvedValue({ status: "unsupported" });
 		expect(await push("docs/plan.md")).toBe(1);
 		expect(lines.join("\n")).toContain(
-			"this Paca server is too old for pull/push",
+			"this Interstorm PRO server is too old for pull/push",
 		);
 	});
 
 	it("an unreachable server records nothing", async () => {
 		client.putByPath.mockRejectedValue(new TypeError("fetch failed"));
 		await expect(push("docs/plan.md")).rejects.toBeInstanceOf(UnreachableError);
-		expect(fs.existsSync(path.join(root, ".paca/push.json"))).toBe(false);
+		expect(fs.existsSync(path.join(root, ".interstorm/push.json"))).toBe(false);
 	});
 
 	it("warns when the document pushed before is gone and a new one was made", async () => {
@@ -418,7 +428,7 @@ describe("runPush", () => {
 		await push("docs/plan.md");
 		write("docs/plan.md", "# T\n\n__bold__ text\n\n1) x\n2) y\n\nmine\n");
 		client.putByPath.mockRejectedValue(
-			new PacaAPIError("version conflict", 412, "VERSION_CONFLICT", {
+			new InterstormAPIError("version conflict", 412, "VERSION_CONFLICT", {
 				content_hash: "other",
 				updated_at: "t",
 			}),
@@ -441,12 +451,12 @@ describe("runPush", () => {
 		expect(changed[1]).toMatch(/^\+.*bold.* text, edited$/);
 	});
 
-	it("a network failure reading the Paca copy after a 412 still exits 2", async () => {
+	it("a network failure reading the Interstorm PRO copy after a 412 still exits 2", async () => {
 		client.putByPath.mockResolvedValue(written({ created: true }));
 		await push("docs/plan.md");
 		write("docs/plan.md", "mine\n");
 		client.putByPath.mockRejectedValue(
-			new PacaAPIError("version conflict", 412, "VERSION_CONFLICT", {
+			new InterstormAPIError("version conflict", 412, "VERSION_CONFLICT", {
 				content_hash: "other",
 				updated_at: "t",
 			}),
@@ -456,9 +466,9 @@ describe("runPush", () => {
 		expect(await push("docs/plan.md")).toBe(2);
 		const out = lines.join("\n");
 		expect(out).toContain(
-			"conflict: the Paca copy changed since the last push",
+			"conflict: the Interstorm PRO copy changed since the last push",
 		);
-		expect(out).toContain("could not read the Paca copy");
+		expect(out).toContain("could not read the Interstorm PRO copy");
 	});
 
 	it("accepts a file whose name starts with two dots", async () => {
@@ -470,7 +480,7 @@ describe("runPush", () => {
 
 	it("outside git, uses the folder name and paths from the working folder", async () => {
 		const plain = fs.realpathSync(
-			fs.mkdtempSync(path.join(os.tmpdir(), "paca-plain-")),
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-plain-")),
 		);
 		try {
 			fs.writeFileSync(path.join(plain, "notes.md"), "n\n");
@@ -482,7 +492,7 @@ describe("runPush", () => {
 					lock: false,
 					force: false,
 					dryRun: false,
-					client: "paca-cli",
+					client: "interstorm-cli",
 				},
 				client,
 				io,
@@ -493,7 +503,9 @@ describe("runPush", () => {
 				repository: path.basename(plain),
 				path: "notes.md",
 			});
-			expect(fs.existsSync(path.join(plain, ".paca/push.json"))).toBe(true);
+			expect(fs.existsSync(path.join(plain, ".interstorm/push.json"))).toBe(
+				true,
+			);
 		} finally {
 			fs.rmSync(plain, { recursive: true, force: true });
 		}
@@ -543,7 +555,7 @@ describe("runPush", () => {
 		const TAKEOVER =
 			"docs/b/plan.md takes over Plans/plan from docs/api/plan.md, which no longer exists";
 		const baseFiles = () =>
-			fs.readdirSync(path.join(root, ".paca/push-base")).sort();
+			fs.readdirSync(path.join(root, ".interstorm/push-base")).sort();
 		const moveApi = () => {
 			fs.mkdirSync(path.join(root, "docs/b"), { recursive: true });
 			fs.renameSync(
@@ -585,7 +597,7 @@ describe("runPush", () => {
 			// the new entry must be recorded anyway.
 			const oldBase = path.join(
 				root,
-				".paca/push-base",
+				".interstorm/push-base",
 				`${createHash("sha256").update("\np1\ndocs/api/plan.md").digest("hex")}.md`,
 			);
 			fs.rmSync(oldBase);
@@ -600,35 +612,37 @@ describe("runPush", () => {
 			moveApi();
 			write("docs/b/plan.md", "# API plan\n\nmine\n");
 			client.putByPath.mockRejectedValue(
-				new PacaAPIError("version conflict", 412, "VERSION_CONFLICT", {
+				new InterstormAPIError("version conflict", 412, "VERSION_CONFLICT", {
 					content_hash: "other",
 					updated_by: "user-7",
 				}),
 			);
 			client.getByPath.mockResolvedValue({
 				status: "found",
-				doc: { content: markdownToBlocknote("# API plan\n\nfrom Paca\n") },
+				doc: {
+					content: markdownToBlocknote("# API plan\n\nfrom Interstorm PRO\n"),
+				},
 			});
 			const before = fs.readFileSync(
-				path.join(root, ".paca/push.json"),
+				path.join(root, ".interstorm/push.json"),
 				"utf8",
 			);
 			expect(await push("docs/b/plan.md")).toBe(2);
 			expect(putOpts()).toEqual({ ifMatch: '"e1-0000"' });
 			const out = lines.join("\n");
 			expect(out).toContain("--- last push");
-			expect(out).toContain("+from Paca");
+			expect(out).toContain("+from Interstorm PRO");
 			expect(out).not.toContain("is not kept here");
 			// Nothing recorded on a conflict: the next push takes over again.
-			expect(fs.readFileSync(path.join(root, ".paca/push.json"), "utf8")).toBe(
-				before,
-			);
+			expect(
+				fs.readFileSync(path.join(root, ".interstorm/push.json"), "utf8"),
+			).toBe(before);
 		});
 
 		it("--dry-run reports a takeover and changes nothing", async () => {
 			moveApi();
 			const before = fs.readFileSync(
-				path.join(root, ".paca/push.json"),
+				path.join(root, ".interstorm/push.json"),
 				"utf8",
 			);
 			const basesBefore = baseFiles();
@@ -636,9 +650,9 @@ describe("runPush", () => {
 			expect(client.putByPath).not.toHaveBeenCalled();
 			expect(lines).toContain(TAKEOVER);
 			expect(lines.join("\n")).toContain('If-Match: "e1-0000"');
-			expect(fs.readFileSync(path.join(root, ".paca/push.json"), "utf8")).toBe(
-				before,
-			);
+			expect(
+				fs.readFileSync(path.join(root, ".interstorm/push.json"), "utf8"),
+			).toBe(before);
 			expect(baseFiles()).toEqual(basesBefore);
 		});
 
@@ -698,7 +712,7 @@ describe("runPush", () => {
 				const st = state();
 				st[file] = { ...st["docs/api/plan.md"], doc_path: "plans/Plan", etag };
 				fs.writeFileSync(
-					path.join(root, ".paca/push.json"),
+					path.join(root, ".interstorm/push.json"),
 					JSON.stringify(st),
 				);
 			};
@@ -747,7 +761,10 @@ describe("runPush", () => {
 	});
 
 	it("refuses a file outside the repository", async () => {
-		const outside = path.join(os.tmpdir(), `paca-outside-${process.pid}.md`);
+		const outside = path.join(
+			os.tmpdir(),
+			`interstorm-outside-${process.pid}.md`,
+		);
 		fs.writeFileSync(outside, "x");
 		try {
 			expect(await push(outside)).toBe(1);

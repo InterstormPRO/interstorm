@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIAnnotationClient } from "../api/index.js";
+import type { InterstormAPIAnnotationClient } from "../api/index.js";
 import type { PageAnnotation } from "../types/index.js";
 
 const ListAnnotationsSchema = z.object({
@@ -147,7 +147,7 @@ function formatAnnotationDetail(a: PageAnnotation): string {
 export async function handleAnnotationTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIAnnotationClient,
+	client: InterstormAPIAnnotationClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_annotations": {

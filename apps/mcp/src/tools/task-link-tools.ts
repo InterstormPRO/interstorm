@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPITaskExtendedClient } from "../api/index.js";
+import type { InterstormAPITaskExtendedClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 
 const ListTaskLinksSchema = z.object({
@@ -119,7 +119,7 @@ function formatTaskLink(link: any): string {
 export async function handleTaskLinkTool(
 	toolName: string,
 	args: any,
-	taskExtendedClient: PacaAPITaskExtendedClient,
+	taskExtendedClient: InterstormAPITaskExtendedClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_task_links": {

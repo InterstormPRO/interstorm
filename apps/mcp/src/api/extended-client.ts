@@ -5,7 +5,7 @@ import type {
 	CreateTaskStatusInput,
 	CreateTaskTypeInput,
 	CustomFieldDefinition,
-	PacaConfig,
+	InterstormConfig,
 	ProjectMember,
 	ProjectRole,
 	ReplaceMemberRolesInput,
@@ -21,18 +21,18 @@ import { formatApiRequestError } from "../utils/index.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 
 /**
- * Extended API client methods for additional Paca endpoints.
- * This extends the base PacaAPIClient with additional functionality.
+ * Extended API client methods for additional Interstorm PRO endpoints.
+ * This extends the base InterstormAPIClient with additional functionality.
  */
-export class PacaAPIExtendedClient {
-	private config: PacaConfig;
+export class InterstormAPIExtendedClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 
 	/**
-	 * Makes an HTTP request to the Paca API.
+	 * Makes an HTTP request to the Interstorm PRO API.
 	 * Handles SuccessEnvelope wrapper by extracting data.data.
 	 */
 	private async request(

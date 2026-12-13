@@ -5,8 +5,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
-	type PacaAPIDocClient,
-	PacaAPIError,
+	type InterstormAPIDocClient,
+	InterstormAPIError,
 	type PatchDocumentInput,
 } from "../api/doc-client.js";
 import { type Block, SpliceError, spliceMarkdown } from "../tools/doc-edit.js";
@@ -35,7 +35,7 @@ import {
 } from "./state.js";
 
 export type MirrorPushClient = Pick<
-	PacaAPIDocClient,
+	InterstormAPIDocClient,
 	"batchGet" | "patchDocument"
 >;
 
@@ -63,7 +63,7 @@ export function conflictLine(text: string, base: string): number {
 	return k + 1;
 }
 
-const AGAIN = "the document changed in Paca; pull, then push again";
+const AGAIN = "the document changed in Interstorm PRO; pull, then push again";
 
 function managedMessage(source: DocSource | null | undefined): string {
 	return source
@@ -82,7 +82,9 @@ function reportConflict(
 		task?: string;
 	},
 ): number {
-	io.err(`conflict: the document changed in Paca since ${label} was pulled`);
+	io.err(
+		`conflict: the document changed in Interstorm PRO since ${label} was pulled`,
+	);
 	if (who.updated_by || who.updated_at)
 		io.err(
 			`  written by ${who.updated_by || "someone"}${who.updated_at ? ` at ${who.updated_at}` : ""}`,
@@ -104,7 +106,7 @@ function reportConflict(
  *      file, conflict markers, an edit that cannot be applied, a missing or
  *      damaged state file, a failed request
  *   2  nothing was sent because a pull, or the user, has to settle the file
- *      first: the document changed or was deleted in Paca; an interrupted
+ *      first: the document changed or was deleted in Interstorm PRO; an interrupted
  *      pull left the file unfinished (`reserved`, `merge_pending`,
  *      `pending_sha256`); the version it was edited from is not known
  *      (`unmerged`, or the base copy is gone or is not what was recorded)
@@ -129,7 +131,7 @@ export async function pushMirrorFile(
 		],
 		[
 			opts.force,
-			`--force cannot be used with a pulled document (${label}): it would overwrite changes made in Paca; pull, then push again`,
+			`--force cannot be used with a pulled document (${label}): it would overwrite changes made in Interstorm PRO; pull, then push again`,
 		],
 	];
 	for (const [on, why] of refused) {
@@ -207,7 +209,7 @@ async function pushLocked(
 	}
 	if (entry.orphan) {
 		io.err(
-			`${label}: the document was removed in Paca (or you can no longer read it), so there is nothing to push it to`,
+			`${label}: the document was removed in Interstorm PRO (or you can no longer read it), so there is nothing to push it to`,
 		);
 		return EXIT.error;
 	}
@@ -233,7 +235,7 @@ async function pushLocked(
 		return EXIT.conflict;
 	}
 	if (entry.unmerged) {
-		// Named only while it holds what pull wrote there: Paca's version.
+		// Named only while it holds what pull wrote there: Interstorm PRO's version.
 		const copy =
 			entry.remote_copy &&
 			(await fileSha256(path.resolve(root, entry.remote_copy.file))) ===
@@ -241,7 +243,7 @@ async function pushLocked(
 				? path.join(path.dirname(label), path.basename(entry.remote_copy.file))
 				: null;
 		io.err(
-			`${label}: the version it was edited from is not known (an interrupted pull may have written into it, or the version it was pulled at is gone), so it cannot be pushed${copy ? `; Paca's version is in ${copy} to compare with` : ""}. Save your edits elsewhere, then delete ${label} and pull, or run pull --force; either replaces it with Paca's version`,
+			`${label}: the version it was edited from is not known (an interrupted pull may have written into it, or the version it was pulled at is gone), so it cannot be pushed${copy ? `; Interstorm PRO's version is in ${copy} to compare with` : ""}. Save your edits elsewhere, then delete ${label} and pull, or run pull --force; either replaces it with Interstorm PRO's version`,
 		);
 		return EXIT.conflict;
 	}
@@ -276,11 +278,11 @@ async function pushLocked(
 	// only blank lines is no edit.
 	if (text.trim() === "" && baseText.trim() !== "") {
 		io.err(
-			`${label} is empty; a document is deleted in Paca, not by emptying its file`,
+			`${label} is empty; a document is deleted in Interstorm PRO, not by emptying its file`,
 		);
 		return EXIT.error;
 	}
-	// Whether the document changed in Paca is asked of Paca below, never
+	// Whether the document changed in Interstorm PRO is asked of Interstorm PRO below, never
 	// taken from what the last pull saw (`remote_hash`): that goes stale
 	// when the document goes back to the version pulled.
 	const read = await call(() => client.batchGet(opts.projectId, [id]));
@@ -291,7 +293,7 @@ async function pushLocked(
 	const doc = read.items.find((d) => d.id === id);
 	if (!doc) {
 		io.err(
-			`conflict: ${entry.title} is no longer in Paca (deleted, or you can no longer read it); pull to update the mirror`,
+			`conflict: ${entry.title} is no longer in Interstorm PRO (deleted, or you can no longer read it); pull to update the mirror`,
 		);
 		return EXIT.conflict;
 	}
@@ -343,7 +345,7 @@ async function pushLocked(
 	// Nothing to send only when the result is the stored array itself:
 	// counts never decide it (a reorder can keep every block as read).
 	if (spliced && spliced.blocks === blocks) {
-		// Paca already holds what the file says (a save that changed only
+		// Interstorm PRO already holds what the file says (a save that changed only
 		// what the normalising rules allow, or a push that stopped before
 		// recording its write).
 		io.out("unchanged");
@@ -360,7 +362,7 @@ async function pushLocked(
 	const baseNow = await fs.readFile(basePath, "utf8").catch(() => null);
 	if (baseNow === null || sha256(baseNow) !== entry.file_sha256) {
 		io.err(
-			`${label}: the version it was edited from is not known (its base copy, ${BASE_DIR}/${id}.md, is gone or is not the version the last pull or push wrote), so it cannot be pushed. Save your edits elsewhere, then delete ${label} and pull, or run pull --force; either replaces it with Paca's version`,
+			`${label}: the version it was edited from is not known (its base copy, ${BASE_DIR}/${id}.md, is gone or is not the version the last pull or push wrote), so it cannot be pushed. Save your edits elsewhere, then delete ${label} and pull, or run pull --force; either replaces it with Interstorm PRO's version`,
 		);
 		return EXIT.conflict;
 	}
@@ -397,7 +399,7 @@ async function pushLocked(
 			}),
 		);
 	} catch (err) {
-		if (!(err instanceof PacaAPIError)) throw err;
+		if (!(err instanceof InterstormAPIError)) throw err;
 		if (err.status === 412) return reportConflict(io, label, err.details ?? {});
 		if (err.status === 409 && err.code === "DOC_LOCKED") {
 			const again = await call(() =>
@@ -412,7 +414,7 @@ async function pushLocked(
 		}
 		if (err.status === 404) {
 			io.err(
-				`conflict: ${entry.title} is no longer in Paca (deleted, or you can no longer read it); pull to update the mirror`,
+				`conflict: ${entry.title} is no longer in Interstorm PRO (deleted, or you can no longer read it); pull to update the mirror`,
 			);
 			return EXIT.conflict;
 		}

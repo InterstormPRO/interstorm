@@ -12,8 +12,8 @@
                          ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │                       index.ts (Entry)                          │
-│  - Load configuration (PACA_API_KEY, PACA_API_URL)             │
-│  - Initialize PacaAPIClient                                     │
+│  - Load configuration (INTERSTORM_API_KEY, INTERSTORM_API_URL)             │
+│  - Initialize InterstormAPIClient                                     │
 │  - Create MCP Server (async — loads plugin modules)            │
 │  - Connect to stdio transport                                   │
 └────────────────────────┬────────────────────────────────────────┘
@@ -40,11 +40,11 @@
   [core tool handlers]           /api/v1/plugins/{pluginId}/…
        │
        ▼
-  api/client.ts (PacaAPIClient)
+  api/client.ts (InterstormAPIClient)
        │
        │ HTTP + X-API-Key
        ▼
-  Paca API (/api/v1/…)
+  Interstorm PRO API (/api/v1/…)
 ```
 
 ## Layer Responsibilities

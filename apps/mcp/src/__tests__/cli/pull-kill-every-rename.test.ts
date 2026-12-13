@@ -96,7 +96,7 @@ function mirrorFiles(root: string): string[] {
 	const walk = (d: string, rel: string) => {
 		for (const e of fs.readdirSync(d, { withFileTypes: true })) {
 			const r = rel ? `${rel}/${e.name}` : e.name;
-			if (!rel && e.name.startsWith(".paca-")) continue;
+			if (!rel && e.name.startsWith(".interstorm-")) continue;
 			if (e.isDirectory()) walk(path.join(d, e.name), r);
 			else out.push(r);
 		}
@@ -112,7 +112,7 @@ describe("a pull killed at any rename", () => {
 	 *  null when the pull finished before reaching that rename. */
 	const run = async (n: number) => {
 		const dir = path.join(
-			fs.mkdtempSync(path.join(os.tmpdir(), "paca-k-")),
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-k-")),
 			"m",
 		);
 		try {
@@ -131,7 +131,7 @@ describe("a pull killed at any rename", () => {
 			kill.left = -1;
 			expect(await pull()).toBe(0);
 
-			// A and B swap names (A edited locally, B changed in Paca), D takes
+			// A and B swap names (A edited locally, B changed in Interstorm PRO), D takes
 			// the name of deleted E, C's folder is renamed, and N is new.
 			fs.appendFileSync(path.join(dir, "A.md"), "local\n");
 			docs.set(ID(1), { ...(docs.get(ID(1)) as ServerDoc), title: "B" });
@@ -156,10 +156,10 @@ describe("a pull killed at any rename", () => {
 			]);
 			kill.left = -1;
 			if (first === "done") return null;
-			fs.rmSync(path.join(dir, ".paca-pull.lock"), { force: true });
+			fs.rmSync(path.join(dir, ".interstorm-pull.lock"), { force: true });
 			const code = await pull();
 			const state = JSON.parse(
-				fs.readFileSync(path.join(dir, ".paca-sync.json"), "utf8"),
+				fs.readFileSync(path.join(dir, ".interstorm-sync.json"), "utf8"),
 			);
 			const files = mirrorFiles(dir);
 			const read = (f: string) =>
@@ -197,7 +197,7 @@ describe("a pull killed at any rename", () => {
 			expect(r.content["A.md"]).toBe("two v2");
 			expect(r.content["E.md"]).toBe("four");
 			expect(r.content["N.md"]).toBe("new");
-			// A did not change in Paca, so its edited file is left alone.
+			// A did not change in Interstorm PRO, so its edited file is left alone.
 			expect({ n, code: r.code }).toEqual({ n, code: 0 });
 		}
 		// Every kill point was reached: the scenario has 14 renames.

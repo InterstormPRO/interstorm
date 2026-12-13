@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Paca git credential helper.
+// Interstorm PRO git credential helper.
 //
 // git runs this as `credential.helper` and speaks its credential protocol on
 // stdin/stdout. `get` asks the one-command broker the MCP process opened (its
-// unix socket path is in PACA_GIT_SOCK) for a credential and prints it for git
+// unix socket path is in INTERSTORM_GIT_SOCK) for a credential and prints it for git
 // to use for that single invocation. `store` and `erase` do nothing, so no
 // credential is ever persisted anywhere. If the broker declines (wrong host or
 // repository, expired, unreachable) this exits silently with no output, which
@@ -25,7 +25,7 @@ process.stdin.on("end", () => {
 		const i = line.indexOf("=");
 		if (i > 0) kv[line.slice(0, i)] = line.slice(i + 1);
 	}
-	const sock = process.env.PACA_GIT_SOCK;
+	const sock = process.env.INTERSTORM_GIT_SOCK;
 	if (!sock) process.exit(0);
 
 	const body = JSON.stringify({

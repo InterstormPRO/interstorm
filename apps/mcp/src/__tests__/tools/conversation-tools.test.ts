@@ -80,7 +80,7 @@ describe("getConversationTools", () => {
 		const [read, attach, list] = getConversationTools();
 		expect(read.inputSchema.required).toEqual(["conversationId"]);
 		expect(attach.inputSchema.required).toEqual(["filePath"]);
-		// The conversation comes from PACA_CONVERSATION_ID inside a turn.
+		// The conversation comes from INTERSTORM_CONVERSATION_ID inside a turn.
 		expect(list.inputSchema.required).toBeUndefined();
 	});
 });

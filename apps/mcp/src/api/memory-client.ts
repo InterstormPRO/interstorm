@@ -1,4 +1,4 @@
-import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
 
 /**
@@ -28,16 +28,16 @@ export interface AgentMemory {
  * is not a permission claim here, it is the memory's *scope*, so one project's
  * notes never surface in another.
  */
-export class PacaAPIMemoryClient {
-	private config: PacaConfig;
+export class InterstormAPIMemoryClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 
 	/**
 	 * The scope a memory defaults to when the model does not name one: the
-	 * project this agent is pinned to (PACA_PROJECT_ID), if any. Undefined for
+	 * project this agent is pinned to (INTERSTORM_PROJECT_ID), if any. Undefined for
 	 * a global agent, where the scope is the project-less one unless the model
 	 * passes an explicit projectId.
 	 */

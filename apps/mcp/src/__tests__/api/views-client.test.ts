@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIViewsClient } from "../../api/views-client.js";
+import { InterstormAPIViewsClient } from "../../api/views-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 const CONFIG_WITH_AGENT = { ...CONFIG, agentId: "agent-1" };
@@ -37,7 +37,7 @@ function noContentResponse() {
 	};
 }
 
-describe("PacaAPIViewsClient", () => {
+describe("InterstormAPIViewsClient", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
@@ -54,32 +54,32 @@ describe("PacaAPIViewsClient", () => {
 	// ---------------------------------------------------------------------------
 
 	it("includes X-API-Key header", async () => {
-		const client = new PacaAPIViewsClient(CONFIG);
+		const client = new InterstormAPIViewsClient(CONFIG);
 		await client.listViews("p1");
 		expect(fetchMock.mock.calls[0][1].headers["X-API-Key"]).toBe("key123");
 	});
 
 	it("never sends X-Agent-ID, even when agentId is set", async () => {
-		const client = new PacaAPIViewsClient(CONFIG_WITH_AGENT);
+		const client = new InterstormAPIViewsClient(CONFIG_WITH_AGENT);
 		await client.listViews("p1");
 		expect(fetchMock.mock.calls[0][1].headers["X-Agent-ID"]).toBeUndefined();
 	});
 
 	it("omits X-Agent-ID when agentId absent", async () => {
-		const client = new PacaAPIViewsClient(CONFIG);
+		const client = new InterstormAPIViewsClient(CONFIG);
 		await client.listViews("p1");
 		expect(fetchMock.mock.calls[0][1].headers["X-Agent-ID"]).toBeUndefined();
 	});
 
 	it("throws on non-OK response", async () => {
 		fetchMock.mockResolvedValue(errorResponse(404, "Not Found"));
-		const client = new PacaAPIViewsClient(CONFIG);
+		const client = new InterstormAPIViewsClient(CONFIG);
 		await expect(client.listViews("p1")).rejects.toThrow("404");
 	});
 
 	it("resolves on 204 No Content without parsing JSON", async () => {
 		fetchMock.mockResolvedValue(noContentResponse());
-		const client = new PacaAPIViewsClient(CONFIG);
+		const client = new InterstormAPIViewsClient(CONFIG);
 		await expect(
 			client.deleteTaskAttachment("p1", "t1", "att1"),
 		).resolves.toBeUndefined();
@@ -87,7 +87,7 @@ describe("PacaAPIViewsClient", () => {
 
 	it("returns raw JSON when not a SuccessEnvelope", async () => {
 		fetchMock.mockResolvedValue(rawOk([{ id: "v1" }]));
-		const client = new PacaAPIViewsClient(CONFIG);
+		const client = new InterstormAPIViewsClient(CONFIG);
 		const result = await client.listViews("p1");
 		expect(result).toEqual([{ id: "v1" }]);
 	});
@@ -98,7 +98,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("listViews", () => {
 		it("calls GET /api/v1/projects/:id/views with no params when none provided", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "v1" }]));
 			await client.listViews("p1");
 			expect(fetchMock.mock.calls[0][0]).toBe(
@@ -107,21 +107,21 @@ describe("PacaAPIViewsClient", () => {
 		});
 
 		it("appends context query param when provided", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([]));
 			await client.listViews("p1", "sprint");
 			expect(fetchMock.mock.calls[0][0]).toContain("context=sprint");
 		});
 
 		it("appends sprint_id query param when provided", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([]));
 			await client.listViews("p1", "sprint", "s1");
 			expect(fetchMock.mock.calls[0][0]).toContain("sprint_id=s1");
 		});
 
 		it("extracts .items when response is an object", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ items: [{ id: "v1" }] }));
 			const result = await client.listViews("p1");
 			expect(result).toEqual([{ id: "v1" }]);
@@ -130,7 +130,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("createView", () => {
 		it("calls POST /api/v1/projects/:id/views", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "v2" }));
 			await client.createView("p1", {
 				name: "Board",
@@ -144,7 +144,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("reorderViews", () => {
 		it("calls PUT /api/v1/projects/:id/views/positions", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.reorderViews("p1", { view_ids: ["v2", "v1"] });
 			expect(fetchMock.mock.calls[0][0]).toContain("/views/positions");
@@ -154,7 +154,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("getView", () => {
 		it("calls GET /api/v1/projects/:id/views/:viewId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "v1" }));
 			const result = await client.getView("p1", "v1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/views/v1");
@@ -164,7 +164,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("updateView", () => {
 		it("calls PATCH /api/v1/projects/:id/views/:viewId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "v1", name: "Updated" }));
 			await client.updateView("p1", "v1", { name: "Updated" });
 			expect(fetchMock.mock.calls[0][0]).toContain("/views/v1");
@@ -174,7 +174,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("deleteView", () => {
 		it("calls DELETE /api/v1/projects/:id/views/:viewId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteView("p1", "v1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/views/v1");
@@ -188,7 +188,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("listTaskPositions", () => {
 		it("calls GET /api/v1/projects/:id/views/:viewId/task-positions", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ task_id: "t1", position: 0 }]));
 			const result = await client.listTaskPositions("p1", "v1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/views/v1/task-positions");
@@ -196,7 +196,7 @@ describe("PacaAPIViewsClient", () => {
 		});
 
 		it("extracts .items from object response", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ items: [{ task_id: "t2", position: 1 }] }),
 			);
@@ -207,7 +207,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("bulkMoveViewTaskPositions", () => {
 		it("calls PUT /api/v1/projects/:id/views/:viewId/task-positions with items", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.bulkMoveViewTaskPositions("p1", "v1", [
 				{ task_id: "t1", position: 2 },
@@ -221,7 +221,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("bulkMoveTasks", () => {
 		it("calls PUT .../task-positions with the API's items body", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.bulkMoveTasks("p1", "v1", {
 				items: [{ task_id: "t1", position: 2, group_key: "todo" }],
@@ -237,7 +237,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("moveTaskPosition", () => {
 		it("calls PUT .../task-positions/:taskId with position and group_key", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.moveTaskPosition("p1", "v1", "t1", {
 				position: 2,
@@ -256,7 +256,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("listCustomFieldDefinitions", () => {
 		it("calls GET /api/v1/projects/:id/custom-fields", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "cf1" }]));
 			const result = await client.listCustomFieldDefinitions("p1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/custom-fields");
@@ -264,7 +264,7 @@ describe("PacaAPIViewsClient", () => {
 		});
 
 		it("extracts .fields from object response", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ fields: [{ id: "cf1" }] }));
 			const result = await client.listCustomFieldDefinitions("p1");
 			expect(result).toEqual([{ id: "cf1" }]);
@@ -273,7 +273,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("getCustomFieldDefinition", () => {
 		it("calls GET /api/v1/projects/:id/custom-fields/:fieldId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "cf1" }));
 			const result = await client.getCustomFieldDefinition("p1", "cf1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/custom-fields/cf1");
@@ -283,7 +283,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("createCustomFieldDefinition", () => {
 		it("calls POST /api/v1/projects/:id/custom-fields", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "cf2" }));
 			await client.createCustomFieldDefinition("p1", {
 				field_key: "status",
@@ -296,7 +296,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("updateCustomFieldDefinition", () => {
 		it("calls PATCH /api/v1/projects/:id/custom-fields/:fieldId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "cf1" }));
 			await client.updateCustomFieldDefinition("p1", "cf1", {
 				display_name: "Status V2",
@@ -308,7 +308,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("deleteCustomFieldDefinition", () => {
 		it("calls DELETE /api/v1/projects/:id/custom-fields/:fieldId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteCustomFieldDefinition("p1", "cf1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/custom-fields/cf1");
@@ -322,7 +322,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("listTaskAttachments", () => {
 		it("calls GET /api/v1/projects/:id/tasks/:taskId/attachments", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "att1" }]));
 			const result = await client.listTaskAttachments("p1", "t1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/tasks/t1/attachments");
@@ -330,7 +330,7 @@ describe("PacaAPIViewsClient", () => {
 		});
 
 		it("returns one page and the cursor for the next, without fetching it", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ items: [{ id: "att1" }], next_cursor: "c2" }),
 			);
@@ -344,7 +344,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("getTaskAttachment", () => {
 		it("calls GET .../attachments/:attachmentId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "att1" }));
 			const result = await client.getTaskAttachment("p1", "t1", "att1");
 			expect(fetchMock.mock.calls[0][0]).toMatch(
@@ -356,7 +356,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("getAttachmentDownloadURL", () => {
 		it("returns .url from response", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ url: "https://cdn.example.com/file.pdf" }),
 			);
@@ -365,7 +365,7 @@ describe("PacaAPIViewsClient", () => {
 		});
 
 		it("returns .downloadUrl as fallback", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ downloadUrl: "https://cdn.example.com/file2.pdf" }),
 			);
@@ -374,7 +374,7 @@ describe("PacaAPIViewsClient", () => {
 		});
 
 		it("returns empty string when no url fields present", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({}));
 			const result = await client.getAttachmentDownloadURL("p1", "t1", "att1");
 			expect(result).toBe("");
@@ -383,7 +383,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("deleteTaskAttachment", () => {
 		it("calls DELETE /api/v1/projects/:id/tasks/:taskId/attachments/:attId", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteTaskAttachment("p1", "t1", "att1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/attachments/att1");
@@ -393,7 +393,7 @@ describe("PacaAPIViewsClient", () => {
 
 	describe("downloadAttachmentContent", () => {
 		it("fetches the content endpoint on baseURL (not a presigned URL) and returns bytes + content type", async () => {
-			const client = new PacaAPIViewsClient(CONFIG_WITH_AGENT);
+			const client = new InterstormAPIViewsClient(CONFIG_WITH_AGENT);
 			fetchMock.mockResolvedValue({
 				ok: true,
 				headers: new Map([["content-type", "text/plain; charset=utf-8"]]),
@@ -415,7 +415,7 @@ describe("PacaAPIViewsClient", () => {
 		});
 
 		it("throws when the content fetch fails", async () => {
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			fetchMock.mockResolvedValue({
 				ok: false,
 				status: 413,
@@ -468,7 +468,7 @@ describe("PacaAPIViewsClient", () => {
 				throw new Error(`unexpected fetch: ${url}`);
 			});
 
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			const result = await client.uploadTaskAttachment("p1", "t1", {
 				fileName: "a.txt",
 				contentType: "text/plain",
@@ -511,7 +511,7 @@ describe("PacaAPIViewsClient", () => {
 				throw new Error(`unexpected fetch: ${url}`);
 			});
 
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			const FIVE_MB = 5 * 1024 * 1024;
 			const data = new Uint8Array(FIVE_MB + 100); // → 5 MiB + a 100-byte tail
 			const result = await client.uploadTaskAttachment("p1", "t1", {
@@ -560,7 +560,7 @@ describe("PacaAPIViewsClient", () => {
 				throw new Error(`unexpected fetch: ${url}`);
 			});
 
-			const client = new PacaAPIViewsClient(CONFIG);
+			const client = new InterstormAPIViewsClient(CONFIG);
 			await expect(
 				client.uploadTaskAttachment("p1", "t1", {
 					fileName: "x.bin",

@@ -54,7 +54,7 @@ export function convertersReady(): Promise<void> {
 function getEditor(): BlockNoteEditor {
 	if (!editor) {
 		throw new Error(
-			"paca mcp: document conversion ran before the Markdown editor was ready",
+			"interstorm mcp: document conversion ran before the Markdown editor was ready",
 		);
 	}
 	return editor;

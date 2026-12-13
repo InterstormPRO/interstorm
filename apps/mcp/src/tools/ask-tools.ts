@@ -1,16 +1,16 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type {
-	PacaAPIDocClient,
-	PacaAPITaskExtendedClient,
+	InterstormAPIDocClient,
+	InterstormAPITaskExtendedClient,
 } from "../api/index.js";
 
 // Must match ASK_QUESTION_MARKER in apps/web/src/lib/ask-question.ts, which
 // renders a comment carrying this payload as a clickable question.
-const ASK_QUESTION_MARKER = "paca-ask-question";
+const ASK_QUESTION_MARKER = "interstorm-ask-question";
 
 // A batch is capped so the card stays answerable at a glance — the same
-// ceiling paca-clarify recommends for clarifying questions.
+// ceiling interstorm-clarify recommends for clarifying questions.
 const MAX_QUESTIONS = 6;
 const MAX_OPTIONS = 10;
 
@@ -184,7 +184,7 @@ export function getAskTools(): Tool[] {
  * question on a task/document reaches them even when the agent does not know
  * their username (and may not be allowed to list project members). Written in
  * the `@Name (id: <member id>)` form the API resolves to a real mention. The
- * member id comes from agent-runner (PACA_OWNER_MEMBER_ID): the conversation
+ * member id comes from agent-runner (INTERSTORM_OWNER_MEMBER_ID): the conversation
  * itself is an owner-private chat, which the agent API does not return.
  * Undefined when there is no such person.
  */
@@ -199,9 +199,9 @@ export const ASK_TOOL_NAMES = ["ask_user_question"] as const;
 export async function handleAskTool(
 	toolName: string,
 	args: unknown,
-	taskClient: PacaAPITaskExtendedClient,
-	docClient: PacaAPIDocClient,
-	ownerMemberId: string | undefined = process.env.PACA_OWNER_MEMBER_ID ||
+	taskClient: InterstormAPITaskExtendedClient,
+	docClient: InterstormAPIDocClient,
+	ownerMemberId: string | undefined = process.env.INTERSTORM_OWNER_MEMBER_ID ||
 		undefined,
 ): Promise<any> {
 	if (toolName !== "ask_user_question") {
@@ -224,7 +224,7 @@ export async function handleAskTool(
 		const mention =
 			input.mention?.trim().replace(/^@/, "") ||
 			conversationOwnerMention(ownerMemberId);
-		const block = `\`\`\`paca-ask\n${payload}\n\`\`\``;
+		const block = `\`\`\`interstorm-ask\n${payload}\n\`\`\``;
 		const content = mention ? `@${mention}\n\n${block}` : block;
 		if (input.taskId) {
 			await taskClient.addTaskComment(input.projectId, input.taskId, {
@@ -251,7 +251,7 @@ export async function handleAskTool(
 		content: [
 			{
 				type: "text",
-				text: `${label} shown to the user. Stop now and wait: their answers will arrive together as their next message.\n\n\`\`\`paca-ask\n${payload}\n\`\`\``,
+				text: `${label} shown to the user. Stop now and wait: their answers will arrive together as their next message.\n\n\`\`\`interstorm-ask\n${payload}\n\`\`\``,
 			},
 		],
 	};

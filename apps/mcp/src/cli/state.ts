@@ -16,13 +16,13 @@ export const EXIT = {
 	unreachable: 3,
 } as const;
 
-export const TOO_OLD = "this Paca server is too old for pull/push";
+export const TOO_OLD = "this Interstorm PRO server is too old for pull/push";
 
-/** Thrown when the Paca server cannot be reached (exit 3). */
+/** Thrown when the Interstorm PRO server cannot be reached (exit 3). */
 export class UnreachableError extends Error {
 	constructor(cause: unknown) {
 		super(
-			`cannot reach the Paca server: ${cause instanceof Error ? (cause.cause instanceof Error ? cause.cause.message : cause.message) : String(cause)}`,
+			`cannot reach the Interstorm PRO server: ${cause instanceof Error ? (cause.cause instanceof Error ? cause.cause.message : cause.message) : String(cause)}`,
 		);
 		this.name = "UnreachableError";
 	}
@@ -57,8 +57,8 @@ export async function fileSha256(file: string): Promise<string | null> {
 }
 
 /** Temporary file of an atomic write: this prefix and 16 hex digits. */
-export const WRITE_TMP_PREFIX = ".paca-tmp-w-";
-export const WRITE_TMP_RE = /^\.paca-tmp-w-[0-9a-f]{16}$/;
+export const WRITE_TMP_PREFIX = ".interstorm-tmp-w-";
+export const WRITE_TMP_RE = /^\.interstorm-tmp-w-[0-9a-f]{16}$/;
 
 /** Writes a file through a temporary file in the same folder and a rename,
  *  so a reader never sees half of it. */
@@ -80,7 +80,7 @@ export async function writeFileAtomic(
 	}
 }
 
-/** Removes Paca's version written next to a mirror file (`remote_copy`),
+/** Removes Interstorm PRO's version written next to a mirror file (`remote_copy`),
  *  unless it was edited since. */
 export async function removeRemoteCopy(
 	root: string,
@@ -149,12 +149,12 @@ export interface PullDocState {
 	pending_sha256?: string[];
 	/** The version the file was edited from is not known: an interrupted
 	 *  pull had written into it, or no copy of the version it was pulled at
-	 *  is left. Pull keeps it, with Paca's version next to it, and push
+	 *  is left. Pull keeps it, with Interstorm PRO's version next to it, and push
 	 *  refuses it, until the user deletes the file and pulls or runs
-	 *  `pull --force`. Paca going back to `content_hash` does not clear it. */
+	 *  `pull --force`. Interstorm PRO going back to `content_hash` does not clear it. */
 	unmerged?: true;
-	/** A merge in progress (its journal): Paca's version is written to
-	 *  `.paca-base/<id>.next.md` and this is recorded before the merged
+	/** A merge in progress (its journal): Interstorm PRO's version is written to
+	 *  `.interstorm-base/<id>.next.md` and this is recorded before the merged
 	 *  file is written; the next pull finishes or drops it (see pull's
 	 *  `settleMerges`). `merged_sha` is the sha256 of the text the file is
 	 *  about to get. */
@@ -163,10 +163,10 @@ export interface PullDocState {
 		merged_sha: string;
 		/** sha256 of the file before the merge. */
 		local_sha?: string | null;
-		/** sha256 of Paca's version (what `.next.md` holds). */
+		/** sha256 of Interstorm PRO's version (what `.next.md` holds). */
 		remote_sha?: string;
 	};
-	/** Paca's version, written next to the file when the two could not be
+	/** Interstorm PRO's version, written next to the file when the two could not be
 	 *  merged (the version the file was pulled at is gone), and its sha256.
 	 *  Removed, unless it was edited, once the entry no longer needs it. */
 	remote_copy?: {
@@ -199,8 +199,8 @@ export interface PullState {
 	vacating?: string[];
 }
 
-export const PULL_STATE_FILE = ".paca-sync.json";
-export const BASE_DIR = ".paca-base";
+export const PULL_STATE_FILE = ".interstorm-sync.json";
+export const BASE_DIR = ".interstorm-base";
 
 /**
  * The mirror folder `file` is in: the nearest folder above it with a pull

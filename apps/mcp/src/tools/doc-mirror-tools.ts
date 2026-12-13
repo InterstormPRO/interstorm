@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIDocClient } from "../api/index.js";
+import type { InterstormAPIDocClient } from "../api/index.js";
 import { type PullOptions, runPull } from "../cli/pull.js";
 import { type PushOptions, runPush } from "../cli/push.js";
 import {
@@ -16,7 +16,7 @@ import { formatToolError } from "../utils/index.js";
 
 const PullDocsSchema = z.object({
 	projectId: z.string(),
-	dir: z.string().min(1).optional().default(".paca/docs"),
+	dir: z.string().min(1).optional().default(".interstorm/docs"),
 	force: z.boolean().optional().default(false),
 });
 
@@ -38,11 +38,11 @@ interface ToolResult {
 }
 
 /** Folders the tools may read from and write to: the server's working
- *  directory, the system temp folder, and any in PACA_MCP_FILE_ROOTS
+ *  directory, the system temp folder, and any in INTERSTORM_MCP_FILE_ROOTS
  *  (path-delimiter separated). Keeps a prompt-injected agent from pushing
  *  e.g. ~/.ssh files into a document or mirroring into arbitrary folders. */
 function allowedRoots(): string[] {
-	const extra = (process.env.PACA_MCP_FILE_ROOTS ?? "")
+	const extra = (process.env.INTERSTORM_MCP_FILE_ROOTS ?? "")
 		.split(path.delimiter)
 		.filter(Boolean);
 	// "/tmp" is the folder the tool help and skills name; on macOS and Windows
@@ -82,7 +82,7 @@ export async function assertAllowedPath(
 		if (rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel))) return;
 	}
 	throw new Error(
-		`${what} "${target}" is outside the folders the Paca MCP server may use (its working directory, the system temp folder ${os.tmpdir()}, /tmp, or PACA_MCP_FILE_ROOTS).`,
+		`${what} "${target}" is outside the folders the Interstorm PRO MCP server may use (its working directory, the system temp folder ${os.tmpdir()}, /tmp, or INTERSTORM_MCP_FILE_ROOTS).`,
 	);
 }
 
@@ -121,10 +121,10 @@ export function getDocMirrorTools(): Tool[] {
 			description:
 				"Pull (mirror) all of a project's documents to Markdown files on disk, one file per document at <dir>/<folder path>/<title>.md. " +
 				"Use this when asked to 'pull docs' or to work on documents as local files; use read_doc / list_docs only to read a few documents into the conversation. " +
-				"Running it again moves only what changed in Paca, and a file edited locally is merged with the changes made in Paca " +
+				"Running it again moves only what changed in Interstorm PRO, and a file edited locally is merged with the changes made in Interstorm PRO " +
 				"(a conflict leaves conflict markers in the file and is reported). " +
-				"Files are written relative to the working directory of the Paca MCP server, and only inside that directory, the system temp folder or PACA_MCP_FILE_ROOTS. " +
-				"Prefer a temporary folder outside the repository (e.g. dir '/tmp/paca-docs'); the mirror folder gets its own .gitignore so it is never committed. " +
+				"Files are written relative to the working directory of the Interstorm PRO MCP server, and only inside that directory, the system temp folder or INTERSTORM_MCP_FILE_ROOTS. " +
+				"Prefer a temporary folder outside the repository (e.g. dir '/tmp/interstorm-docs'); the mirror folder gets its own .gitignore so it is never committed. " +
 				"To send an edited file back, use push_docs on the file.",
 			inputSchema: {
 				type: "object",
@@ -137,12 +137,12 @@ export function getDocMirrorTools(): Tool[] {
 					dir: {
 						type: "string",
 						description:
-							"Mirror folder: an absolute path (preferably a temporary folder like '/tmp/paca-docs') or relative to the server's working directory (default '.paca/docs'). The folder gets its own .gitignore.",
+							"Mirror folder: an absolute path (preferably a temporary folder like '/tmp/interstorm-docs') or relative to the server's working directory (default '.interstorm/docs'). The folder gets its own .gitignore.",
 					},
 					force: {
 						type: "boolean",
 						description:
-							"Replace every mirror file with Paca's version, discarding edits made locally. Default false.",
+							"Replace every mirror file with Interstorm PRO's version, discarding edits made locally. Default false.",
 					},
 				},
 				required: ["projectId"],
@@ -151,12 +151,12 @@ export function getDocMirrorTools(): Tool[] {
 		{
 			name: "push_docs",
 			description:
-				"Push a Markdown file on disk to a Paca document. " +
+				"Push a Markdown file on disk to an Interstorm PRO document. " +
 				"A file written by pull_docs is pushed back to the document it came from, as an edit of only the blocks it changes " +
 				"(path, lock and force do not apply; on a conflict, run pull_docs, resolve, then push again). " +
 				"Any other file is written to the document at `path` (default Plans/<file name>, or Specifications/<name> under a specs folder) as a managed copy. " +
-				"The file is read relative to the working directory of the Paca MCP server, and must be inside that directory, the system temp folder or PACA_MCP_FILE_ROOTS. " +
-				"Pushing a file that is not a pull mirror file records its sync state in .paca/push.json at the file's Git root. Use dryRun to see what would change.",
+				"The file is read relative to the working directory of the Interstorm PRO MCP server, and must be inside that directory, the system temp folder or INTERSTORM_MCP_FILE_ROOTS. " +
+				"Pushing a file that is not a pull mirror file records its sync state in .interstorm/push.json at the file's Git root. Use dryRun to see what would change.",
 			inputSchema: {
 				type: "object",
 				properties: {
@@ -185,12 +185,13 @@ export function getDocMirrorTools(): Tool[] {
 					},
 					lock: {
 						type: "boolean",
-						description: "Lock the document against edits made in Paca.",
+						description:
+							"Lock the document against edits made in Interstorm PRO.",
 					},
 					force: {
 						type: "boolean",
 						description:
-							"Overwrite the document even if it changed in Paca since the last push.",
+							"Overwrite the document even if it changed in Interstorm PRO since the last push.",
 					},
 					dryRun: {
 						type: "boolean",
@@ -236,7 +237,7 @@ async function runCommand(
 			: code === EXIT.conflict
 				? summaries.conflict
 				: code === EXIT.unreachable
-					? "Could not reach the Paca server."
+					? "Could not reach the Interstorm PRO server."
 					: summaries.failed;
 	return {
 		content: [{ type: "text", text: [summary, ...lines].join("\n") }],
@@ -247,16 +248,16 @@ async function runCommand(
 export async function handleDocMirrorTool(
 	toolName: string,
 	args: unknown,
-	docClient: PacaAPIDocClient,
+	docClient: InterstormAPIDocClient,
 	deps: {
 		pull?: (
 			opts: PullOptions,
-			client: PacaAPIDocClient,
+			client: InterstormAPIDocClient,
 			io: CliIO,
 		) => Promise<number>;
 		push?: (
 			opts: PushOptions,
-			client: PacaAPIDocClient,
+			client: InterstormAPIDocClient,
 			io: CliIO,
 		) => Promise<number>;
 	} = {},
@@ -275,7 +276,7 @@ export async function handleDocMirrorTool(
 			(io) => (deps.pull ?? runPull)({ projectId, dir, force }, docClient, io),
 			{
 				ok: `Pulled documents to ${dir}.`,
-				conflict: `Pulled documents to ${dir}, but some files need attention: a file edited locally was kept or has conflict markers. Resolve the markers in those files. Only if the local edits are not needed, pull again with force: that DISCARDS them and takes Paca's version.`,
+				conflict: `Pulled documents to ${dir}, but some files need attention: a file edited locally was kept or has conflict markers. Resolve the markers in those files. Only if the local edits are not needed, pull again with force: that DISCARDS them and takes Interstorm PRO's version.`,
 				failed: "Pull failed; nothing was changed.",
 			},
 		);
@@ -291,15 +292,15 @@ export async function handleDocMirrorTool(
 			lock: a.lock,
 			force: a.force,
 			dryRun: a.dryRun,
-			client: process.env.PACA_CLIENT || "paca-cli",
-			server: process.env.PACA_API_URL || "http://localhost:8080",
+			client: process.env.INTERSTORM_CLIENT || "interstorm-cli",
+			server: process.env.INTERSTORM_API_URL || "http://localhost:8080",
 		};
 		if (a.path) opts.path = a.path;
 		if (a.note !== undefined) opts.note = a.note;
 		if (a.task) opts.task = a.task;
 		return runCommand((io) => (deps.push ?? runPush)(opts, docClient, io), {
 			ok: a.dryRun ? "Dry run done; nothing was written." : `Pushed ${a.file}.`,
-			conflict: `Did not push ${a.file}: Paca changed since the last sync, or the pulled file needs a pull first. Follow the guidance below (a command-line flag such as --force is the force argument, and pull is pull_docs), then push again.`,
+			conflict: `Did not push ${a.file}: Interstorm PRO changed since the last sync, or the pulled file needs a pull first. Follow the guidance below (a command-line flag such as --force is the force argument, and pull is pull_docs), then push again.`,
 			failed: "Push failed; nothing was written.",
 		});
 	}

@@ -1,7 +1,7 @@
 import type {
 	CreateCommentInput,
 	CreateTaskLinkInput,
-	PacaConfig,
+	InterstormConfig,
 	SuccessEnvelope,
 	TaskActivity,
 	TaskLink,
@@ -18,10 +18,10 @@ import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 /**
  * Extended API client for task activities and comments.
  */
-export class PacaAPITaskExtendedClient {
-	private config: PacaConfig;
+export class InterstormAPITaskExtendedClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

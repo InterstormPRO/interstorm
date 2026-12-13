@@ -1,18 +1,18 @@
 // The invariant every path here keeps: a mirror file may hold text that
-// came from Paca only if its state entry names the version that text came
-// from (`content_hash`, with the base copy `.paca-base/<id>.md` holding that
+// came from Interstorm PRO only if its state entry names the version that text came
+// from (`content_hash`, with the base copy `.interstorm-base/<id>.md` holding that
 // version's render, whose sha256 is `file_sha256`), or the entry says the
 // version is not known (`unmerged`), or says a write is in flight
 // (`pending_sha256`, `merge_pending`, `reserved`). No path removes an
 // in-flight marker except by reaching one of the first two: when a stopped
 // pull cannot be told apart from a user's edit, the entry becomes
-// `unmerged`, never a plain local edit, so Paca going back to the recorded
-// version can never make a push send text Paca took back.
+// `unmerged`, never a plain local edit, so Interstorm PRO going back to the recorded
+// version can never make a push send text Interstorm PRO took back.
 import { randomBytes } from "node:crypto";
 import type { Dirent } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import type { PacaAPIDocClient } from "../api/doc-client.js";
+import type { InterstormAPIDocClient } from "../api/doc-client.js";
 import type { Document } from "../types/index.js";
 import { blocknoteToMarkdown } from "../utils/index.js";
 import { normaliseMarkdown } from "../utils/md-normalise.js";
@@ -61,18 +61,18 @@ export interface PullOptions {
 	git?: GitRunner;
 }
 
-export type PullClient = Pick<PacaAPIDocClient, "getChanges" | "batchGet"> &
+export type PullClient = Pick<InterstormAPIDocClient, "getChanges" | "batchGet"> &
 	/** For a merge whose base copy is gone: the snapshot of the version the
 	 *  file was pulled at. */
-	Partial<Pick<PacaAPIDocClient, "listSnapshots" | "getSnapshot">>;
+	Partial<Pick<InterstormAPIDocClient, "listSnapshots" | "getSnapshot">>;
 
 const BATCH = 100;
 /** Ids are used as file names (base copies), so only plain ids are taken. */
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
-/** A file mid-move: `<mirror>/.paca-tmp-move-<doc id>`. */
-const MOVE_TMP = ".paca-tmp-move-";
+/** A file mid-move: `<mirror>/.interstorm-tmp-move-<doc id>`. */
+const MOVE_TMP = ".interstorm-tmp-move-";
 /** Held for the length of a pull, so two pulls never share a mirror. */
-const LOCK_FILE = ".paca-pull.lock";
+const LOCK_FILE = ".interstorm-pull.lock";
 /** An empty or unreadable lock file this old is left by a crash. */
 const UNREADABLE_LOCK_STALE_MS = 10_000;
 
@@ -244,7 +244,7 @@ async function pullLocked(
 			!p ||
 			p.orphan ||
 			p.reserved ||
-			// The version its file was edited from is not known: Paca's
+			// The version its file was edited from is not known: Interstorm PRO's
 			// version is written next to it on every pull.
 			p.unmerged ||
 			// The file holds an earlier interrupted pull's write: write it
@@ -252,7 +252,7 @@ async function pullLocked(
 			p.pending_sha256 ||
 			m.remote_hash !== p.content_hash ||
 			!(await exists(path.resolve(root, p.file))) ||
-			// --force puts Paca's version over a file that still has pull's
+			// --force puts Interstorm PRO's version over a file that still has pull's
 			// conflict markers (its document has not changed since they were
 			// written). A file whose markers are resolved is a local edit.
 			(opts.force &&
@@ -322,7 +322,7 @@ async function pullLocked(
 			next[id] = { ...p, orphan: true };
 			delete next[id].pending_sha256;
 			lines.push(
-				`kept ${p.file}: edited locally; the document was removed in Paca (delete the file, or pull --force to remove it)`,
+				`kept ${p.file}: edited locally; the document was removed in Interstorm PRO (delete the file, or pull --force to remove it)`,
 			);
 			continue;
 		}
@@ -543,11 +543,11 @@ async function pullLocked(
 				next[id] = { ...(p as PullDocState), ...base };
 				delete next[id].orphan;
 				delete next[id].pending_sha256;
-				// Paca holds the version pulled: nothing waits to be merged.
+				// Interstorm PRO holds the version pulled: nothing waits to be merged.
 				if (m.remote_hash === p?.content_hash) settled(next[id]);
 				if (m.managed) next[id].managed = true;
 				else delete next[id].managed;
-				// Edited here, unchanged in Paca: left for push.
+				// Edited here, unchanged in Interstorm PRO: left for push.
 				if (p && !p.reserved && !p.orphan) {
 					const sha = await fileSha256(path.resolve(root, file));
 					const marked = p.conflict
@@ -579,11 +579,11 @@ async function pullLocked(
 				current !== mdSha &&
 				!opts.force
 			) {
-				const discard = `pull --force replaces ${file} with Paca's version, discarding your edits in it`;
+				const discard = `pull --force replaces ${file} with Interstorm PRO's version, discarding your edits in it`;
 				const localText = await fs.readFile(abs, "utf8");
-				// The file says what Paca now holds, but for what the
+				// The file says what Interstorm PRO now holds, but for what the
 				// normalising rules allow (a push that stopped after its
-				// write, say): Paca's version is taken, nothing to report.
+				// write, say): Interstorm PRO's version is taken, nothing to report.
 				if (
 					normaliseMarkdown(localText).text === normaliseMarkdown(markdown).text
 				) {
@@ -635,9 +635,9 @@ async function pullLocked(
 				}
 				// Merged only from a base the file is known to have been
 				// edited from: a merge from any other drops a change made in
-				// Paca or invents a conflict.
+				// Interstorm PRO or invents a conflict.
 				/** Keeps the file with the version it was edited from unknown:
-				 *  Paca's version goes next to it, and only the user settles
+				 *  Interstorm PRO's version goes next to it, and only the user settles
 				 *  it. */
 				const keepUnknown = async (why: string) => {
 					// Never the file of another document.
@@ -683,11 +683,11 @@ async function pullLocked(
 						await writeFileAtomic(remoteAbs, markdown);
 					}
 					const unknown = `kept ${file}: edited locally, ${why}, so the version it was edited from is not known and it is not merged`;
-					const out = `delete ${file} and pull, or run pull --force (either replaces ${file} with Paca's version)`;
+					const out = `delete ${file} and pull, or run pull --force (either replaces ${file} with Interstorm PRO's version)`;
 					keep(
 						ours
-							? `${unknown}; compare it with Paca's version in ${remoteFile} and save your edits elsewhere, then ${out}`
-							: `${unknown}; ${remoteFile} is not pull's copy (a file of yours, or a copy you edited), so Paca's version is not written there: save your edits elsewhere, then ${out}`,
+							? `${unknown}; compare it with Interstorm PRO's version in ${remoteFile} and save your edits elsewhere, then ${out}`
+							: `${unknown}; ${remoteFile} is not pull's copy (a file of yours, or a copy you edited), so Interstorm PRO's version is not written there: save your edits elsewhere, then ${out}`,
 						true,
 					);
 					if (ours) next[id].remote_copy = { file: remoteFile, sha256: mdSha };
@@ -702,7 +702,7 @@ async function pullLocked(
 					);
 					continue;
 				}
-				// Paca holds the version pulled (a server whose feed missed
+				// Interstorm PRO holds the version pulled (a server whose feed missed
 				// the change back): the edit waits for push.
 				if (m.remote_hash === p.content_hash) {
 					next[id] = { ...p, ...base };
@@ -713,7 +713,7 @@ async function pullLocked(
 					lines.push(`modified locally ${file}`);
 					continue;
 				}
-				// Edited here and changed in Paca: merge the two.
+				// Edited here and changed in Interstorm PRO: merge the two.
 				const baseText = await baseFor(root, client, opts.projectId, id, p);
 				if (baseText === null) {
 					await keepUnknown("and the version it was pulled at is gone");
@@ -735,7 +735,7 @@ async function pullLocked(
 					continue;
 				}
 				// Journalled, so a stop anywhere is told apart on the next pull
-				// (settleMerges): (1) Paca's version as `<id>.next.md` and the
+				// (settleMerges): (1) Interstorm PRO's version as `<id>.next.md` and the
 				// journal in the state, (2) the merged file, (3) `.next.md`
 				// over the base copy, (4) the state at the end of the run.
 				const basePath = await safePath(root, `${BASE_DIR}/${id}.md`, {
@@ -775,12 +775,12 @@ async function pullLocked(
 				};
 				if (res.status === "clean") {
 					merged++;
-					lines.push(`merged ${file}: your edits and the changes in Paca`);
+					lines.push(`merged ${file}: your edits and the changes in Interstorm PRO`);
 				} else {
 					conflicted++;
 					next[id].conflict = true;
 					lines.push(
-						`conflict ${file}: edited here and in Paca${who ? ` (${who})` : ""}; resolve the marked lines (${res.conflicts} conflict${res.conflicts === 1 ? "" : "s"}), then push`,
+						`conflict ${file}: edited here and in Interstorm PRO${who ? ` (${who})` : ""}; resolve the marked lines (${res.conflicts} conflict${res.conflicts === 1 ? "" : "s"}), then push`,
 					);
 				}
 				continue;
@@ -846,7 +846,7 @@ async function pullLocked(
 		throw err;
 	}
 
-	// 4. Drop folders the moves and removals emptied, and Paca's versions
+	// 4. Drop folders the moves and removals emptied, and Interstorm PRO's versions
 	// written next to files that no longer need them.
 	for (const f of vacated) await pruneEmpty(root, path.dirname(f));
 	// Folders an earlier, stopped pull was moving files out of.
@@ -883,8 +883,8 @@ async function pullLocked(
 }
 
 /** Drops what an entry says about a newer version waiting to be merged
- *  (Paca holds the version recorded again). Not `unmerged`: the version
- *  the file was edited from is not known, so Paca going back to the
+ *  (Interstorm PRO holds the version recorded again). Not `unmerged`: the version
+ *  the file was edited from is not known, so Interstorm PRO going back to the
  *  recorded version says nothing about the file; only the user settles it
  *  (deleting the file and pulling, or pull --force). Exported for tests. */
 export function settled(d: PullDocState): void {
@@ -1047,14 +1047,14 @@ async function rollBack(
 	}
 }
 
-/** Paca's version of a document mid-merge: `.paca-base/<id>.next.md`. */
+/** Interstorm PRO's version of a document mid-merge: `.interstorm-base/<id>.next.md`. */
 const NEXT_SUFFIX = ".next.md";
 
 /**
  * Finishes or drops merges an interrupted pull journalled
  * (`merge_pending`), deciding by what is on disk, in this order:
  *
- * 1. `.next.md` gone and the base copy is Paca's version recorded
+ * 1. `.next.md` gone and the base copy is Interstorm PRO's version recorded
  *    (`remote_sha`): the merged file and the base copy were written;
  *    the entry is finished for `remote_hash`, whatever the file holds now
  *    (an edit made since is a local edit on the new base).
@@ -1063,12 +1063,12 @@ const NEXT_SUFFIX = ".next.md";
  *    before any marker test, so marker-like lines of the user's own are
  *    never taken for a written merge.
  * 3. `.next.md` there and the file has the merged sha, or holds pull's
- *    conflict marker lines (not in Paca's version): written; `.next.md`
+ *    conflict marker lines (not in Interstorm PRO's version): written; `.next.md`
  *    becomes the base copy and the entry is finished.
  * 4. Otherwise (edited between the stop and now; or `.next.md` gone, or
  *    the base copy changed or gone, without rule 1 holding): which text
  *    the file was edited from cannot be told, so the entry becomes
- *    `unmerged` (the base is unknown: kept, with Paca's version next to
+ *    `unmerged` (the base is unknown: kept, with Interstorm PRO's version next to
  *    it, until the user settles it), never merged again. A file still
  *    holding what it held before the merge (and not the merged text) is
  *    not touched: the merge runs again.
@@ -1115,7 +1115,7 @@ async function settleMerges(
 		const d: PullDocState = { ...p };
 		delete d.merge_pending;
 		// Not finished, and the file may hold what the merge wrote (edited
-		// since, or Paca's version or the base copy gone or changed): the
+		// since, or Interstorm PRO's version or the base copy gone or changed): the
 		// version it was edited from is not known.
 		if (
 			remote === null &&
@@ -1171,14 +1171,14 @@ async function settlePending(
 		else delete docs[id].pending_sha256;
 		// Edited since: it may have been edited from the write the stopped
 		// pull made, so the version it was edited from is not known,
-		// whatever Paca holds now.
+		// whatever Interstorm PRO holds now.
 		if (sha !== null && sha !== p.file_sha256 && !keep && !p.reserved)
 			docs[id].unmerged = true;
 	}
 }
 
 /**
- * Puts back files a crashed pull left mid-move (`.paca-tmp-move-<id>`) at
+ * Puts back files a crashed pull left mid-move (`.interstorm-tmp-move-<id>`) at
  * the path the state file still records, so the local-edit check applies
  * to them as before. One that cannot go back (unknown id, path taken) is
  * renamed to `recovered-<id>.md` and reported, never deleted.

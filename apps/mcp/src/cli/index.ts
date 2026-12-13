@@ -1,18 +1,21 @@
 import { parseArgs } from "node:util";
-import { PacaAPIDocClient, PacaAPIError } from "../api/doc-client.js";
+import {
+	InterstormAPIDocClient,
+	InterstormAPIError,
+} from "../api/doc-client.js";
 import { convertersReady } from "../utils/converters.js";
 import { type PullClient, type PullOptions, runPull } from "./pull.js";
 import { type PushClient, type PushOptions, runPush } from "./push.js";
 import { type CliIO, EXIT, UnreachableError } from "./state.js";
 
 export const USAGE = `Usage:
-  npx @paca-ai/paca-mcp                 start the MCP server (stdio)
-  npx @paca-ai/paca-mcp pull [--project <id>] [--dir .paca/docs] [--force]
+  npx @interstormpro/interstorm-mcp                 start the MCP server (stdio)
+  npx @interstormpro/interstorm-mcp pull [--project <id>] [--dir .interstorm/docs] [--force]
       Mirror the project's documents to Markdown files in --dir.
-      A file edited here is merged with the changes made in Paca.
-      --force replaces every mirror file with Paca's version, discarding
+      A file edited here is merged with the changes made in Interstorm PRO.
+      --force replaces every mirror file with Interstorm PRO's version, discarding
       edits made here (including files pull kept or left conflicted).
-  npx @paca-ai/paca-mcp push <file> [--path "Folder/Title"] [--project <id>]
+  npx @interstormpro/interstorm-mcp push <file> [--path "Folder/Title"] [--project <id>]
       [--note "..."] [--task PACA-88] [--lock] [--force] [--dry-run]
       Write a repository file to the document at --path (default
       Plans/<file name>, or Specifications/<name> under a specs folder).
@@ -20,11 +23,11 @@ export const USAGE = `Usage:
       pulled from, as an edit of only the blocks it changes (--path,
       --lock and --force do not apply; on a conflict, pull, then push).
 
-Environment: PACA_API_KEY (required), PACA_API_URL (default
-http://localhost:8080), PACA_PROJECT_ID (or --project), PACA_CLIENT (client
-label sent with writes, default paca-cli).
+Environment: INTERSTORM_API_KEY (required), INTERSTORM_API_URL (default
+http://localhost:8080), INTERSTORM_PROJECT_ID (or --project), INTERSTORM_CLIENT (client
+label sent with writes, default interstorm-cli).
 
-Exit codes: 0 done or unchanged, 1 error, 2 conflict (the Paca copy changed;
+Exit codes: 0 done or unchanged, 1 error, 2 conflict (the Interstorm PRO copy changed;
 pull merged with conflict markers or kept a file it could not merge; or push
 refused a mirror file until a pull settles it), 3 server unreachable.
 
@@ -65,18 +68,18 @@ export async function runCli(
 	}
 	const { values, positionals } = parsed;
 
-	const apiKey = env.PACA_API_KEY;
+	const apiKey = env.INTERSTORM_API_KEY;
 	if (!apiKey) {
-		io.err("PACA_API_KEY is required (your Paca API key).");
+		io.err("INTERSTORM_API_KEY is required (your Interstorm PRO API key).");
 		return EXIT.error;
 	}
-	const projectId = values.project || env.PACA_PROJECT_ID;
+	const projectId = values.project || env.INTERSTORM_PROJECT_ID;
 	if (!projectId) {
-		io.err("Set PACA_PROJECT_ID or pass --project <id>.");
+		io.err("Set INTERSTORM_PROJECT_ID or pass --project <id>.");
 		return EXIT.error;
 	}
-	const baseURL = env.PACA_API_URL || "http://localhost:8080";
-	const client = new PacaAPIDocClient({ apiKey, baseURL });
+	const baseURL = env.INTERSTORM_API_URL || "http://localhost:8080";
+	const client = new InterstormAPIDocClient({ apiKey, baseURL });
 
 	try {
 		if (command === "pull") {
@@ -87,7 +90,7 @@ export async function runCli(
 			return await (deps.pull ?? runPull)(
 				{
 					projectId,
-					dir: values.dir || ".paca/docs",
+					dir: values.dir || ".interstorm/docs",
 					force: values.force === true,
 				},
 				client,
@@ -110,7 +113,7 @@ export async function runCli(
 				lock: values.lock === true,
 				force: values.force === true,
 				dryRun: values["dry-run"] === true,
-				client: env.PACA_CLIENT || "paca-cli",
+				client: env.INTERSTORM_CLIENT || "interstorm-cli",
 				server: baseURL,
 			};
 			if (values.path) opts.path = values.path;
@@ -127,7 +130,7 @@ export async function runCli(
 			return EXIT.unreachable;
 		}
 		io.err(
-			err instanceof PacaAPIError
+			err instanceof InterstormAPIError
 				? err.message
 				: String((err as Error)?.message ?? err),
 		);

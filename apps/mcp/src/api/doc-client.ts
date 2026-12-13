@@ -6,15 +6,15 @@ import type {
 	DocumentFolder,
 	DocumentSearchHit,
 	DocumentSnapshot,
-	PacaConfig,
+	InterstormConfig,
 	SuccessEnvelope,
 	UpdateFolderInput,
 } from "../types/index.js";
 import { formatApiRequestError, markdownToBlocknote } from "../utils/index.js";
 import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 
-/** An error answer from the Paca API, with its status, code and details. */
-export class PacaAPIError extends Error {
+/** An error answer from the Interstorm PRO API, with its status, code and details. */
+export class InterstormAPIError extends Error {
 	constructor(
 		message: string,
 		readonly status: number,
@@ -22,7 +22,7 @@ export class PacaAPIError extends Error {
 		readonly details?: Record<string, string>,
 	) {
 		super(message);
-		this.name = "PacaAPIError";
+		this.name = "InterstormAPIError";
 	}
 }
 
@@ -96,12 +96,12 @@ export interface PatchDocumentInput {
 
 /**
  * Reports whether an error answer means the server has no by-path route (a
- * Paca from before it). Such a server reads GET /docs/by-path as a document
+ * Interstorm PRO from before it). Such a server reads GET /docs/by-path as a document
  * whose id is "by-path" (400 "invalid document id") and has no PUT on it (405). A
  * 404 without an API error code is a route the server (or a proxy) does not
  * know. A 404 DOC_NOT_FOUND is a real answer from a newer server.
  */
-function isMissingByPathRoute(err: PacaAPIError): boolean {
+function isMissingByPathRoute(err: InterstormAPIError): boolean {
 	if (err.status === 405) return true;
 	if (err.status === 404) return !err.code;
 	return (
@@ -114,10 +114,10 @@ function isMissingByPathRoute(err: PacaAPIError): boolean {
 /**
  * Extended API client for Document features.
  */
-export class PacaAPIDocClient {
-	private config: PacaConfig;
+export class InterstormAPIDocClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 
@@ -173,7 +173,7 @@ export class PacaAPIDocClient {
 	}
 
 	/** Sends a request and returns its status, headers and unwrapped data; an
-	 *  error answer is thrown as a PacaAPIError. */
+	 *  error answer is thrown as an InterstormAPIError. */
 	private async send(
 		method: string,
 		path: string,
@@ -204,7 +204,7 @@ export class PacaAPIDocClient {
 			} catch {
 				// Not the JSON error envelope.
 			}
-			throw new PacaAPIError(
+			throw new InterstormAPIError(
 				formatApiRequestError(response.status, response.statusText, text),
 				response.status,
 				code,
@@ -249,7 +249,7 @@ export class PacaAPIDocClient {
 				etag: res.headers?.get("ETag") ?? undefined,
 			};
 		} catch (err) {
-			if (!(err instanceof PacaAPIError)) throw err;
+			if (!(err instanceof InterstormAPIError)) throw err;
 			if (isMissingByPathRoute(err)) return { status: "unsupported" };
 			if (err.code === "DOC_NOT_FOUND") return { status: "not_found" };
 			if (err.code === "DOC_PATH_IS_FOLDER") return { status: "folder" };
@@ -259,7 +259,7 @@ export class PacaAPIDocClient {
 
 	/** Creates or updates the document at `input.path` (and any missing
 	 *  folder) in one request. `ifMatch` is a content hash or ETag the
-	 *  stored content must still have; a mismatch throws a PacaAPIError with
+	 *  stored content must still have; a mismatch throws an InterstormAPIError with
 	 *  status 412 and the current version in `details`. */
 	async putByPath(
 		projectId: string,
@@ -283,7 +283,7 @@ export class PacaAPIDocClient {
 				etag: res.headers?.get("ETag") ?? undefined,
 			};
 		} catch (err) {
-			if (err instanceof PacaAPIError && isMissingByPathRoute(err))
+			if (err instanceof InterstormAPIError && isMissingByPathRoute(err))
 				return { status: "unsupported" };
 			throw err;
 		}
@@ -291,7 +291,7 @@ export class PacaAPIDocClient {
 
 	/** Writes `input.content` (BlockNote blocks, untouched) to the document.
 	 *  `ifMatch` is a content hash or ETag the stored content must still
-	 *  have; a mismatch throws a PacaAPIError with status 412 and the current
+	 *  have; a mismatch throws an InterstormAPIError with status 412 and the current
 	 *  version in `details`, a locked managed copy one with 409 DOC_LOCKED. */
 	async patchDocument(
 		projectId: string,
@@ -343,7 +343,7 @@ export class PacaAPIDocClient {
 				folders: res.data?.folders ?? null,
 			};
 		} catch (err) {
-			if (err instanceof PacaAPIError && isMissingByPathRoute(err))
+			if (err instanceof InterstormAPIError && isMissingByPathRoute(err))
 				return { status: "unsupported" };
 			throw err;
 		}
@@ -364,7 +364,7 @@ export class PacaAPIDocClient {
 			);
 			return { status: "ok", items: res.data?.items ?? [] };
 		} catch (err) {
-			if (err instanceof PacaAPIError && isMissingByPathRoute(err))
+			if (err instanceof InterstormAPIError && isMissingByPathRoute(err))
 				return { status: "unsupported" };
 			throw err;
 		}

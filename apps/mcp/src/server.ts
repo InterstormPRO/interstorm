@@ -4,26 +4,26 @@ import {
 	ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import {
-	PacaAPIAnnotationClient,
-	PacaAPIAutomationClient,
-	PacaAPIClient,
-	PacaAPIConversationClient,
-	PacaAPIDocClient,
-	PacaAPIExtendedClient,
-	PacaAPIMailClient,
-	PacaAPIMemoryClient,
-	PacaAPIOnecClient,
-	PacaAPIRAGClient,
-	PacaAPISQLClient,
-	PacaAPITaskExtendedClient,
-	PacaAPIViewsClient,
-	PacaAPIWebClient,
+	InterstormAPIAnnotationClient,
+	InterstormAPIAutomationClient,
+	InterstormAPIClient,
+	InterstormAPIConversationClient,
+	InterstormAPIDocClient,
+	InterstormAPIExtendedClient,
+	InterstormAPIMailClient,
+	InterstormAPIMemoryClient,
+	InterstormAPIOnecClient,
+	InterstormAPIRAGClient,
+	InterstormAPISQLClient,
+	InterstormAPITaskExtendedClient,
+	InterstormAPIViewsClient,
+	InterstormAPIWebClient,
 } from "./api/index.js";
 import { loadPlugins, type PluginContextSection } from "./plugin-loader.js";
 import { GIT_TOOL_NAMES } from "./tools/git-tools.js";
 import { getAllTools, handleToolCall } from "./tools/index.js";
 import { WORKSPACE_TOOL_NAMES } from "./tools/workspace-tools.js";
-import type { PacaConfig } from "./types/index.js";
+import type { InterstormConfig } from "./types/index.js";
 
 const REPO_TOOL_NAMES = new Set([
 	"list_repositories",
@@ -34,30 +34,30 @@ const REPO_TOOL_NAMES = new Set([
 ]);
 
 /**
- * Creates and configures the Paca MCP server.
- * Loads plugin MCP modules from the Paca API before returning.
+ * Creates and configures the Interstorm PRO MCP server.
+ * Loads plugin MCP modules from the Interstorm PRO API before returning.
  *
- * @param config - Paca configuration
+ * @param config - Interstorm PRO configuration
  * @returns Configured MCP server
  */
-export async function createServer(config: PacaConfig): Promise<Server> {
+export async function createServer(config: InterstormConfig): Promise<Server> {
 	// Initialize all API clients
-	const apiClient = new PacaAPIClient(config);
-	const extendedClient = new PacaAPIExtendedClient(config);
-	const viewsClient = new PacaAPIViewsClient(config);
-	const taskExtendedClient = new PacaAPITaskExtendedClient(config);
-	const docClient = new PacaAPIDocClient(config);
-	const automationClient = new PacaAPIAutomationClient(config);
-	const conversationClient = new PacaAPIConversationClient(config);
-	const annotationClient = new PacaAPIAnnotationClient(config);
-	const memoryClient = new PacaAPIMemoryClient(config);
-	const ragClient = new PacaAPIRAGClient(config);
-	const sqlClient = new PacaAPISQLClient(config);
-	const onecClient = new PacaAPIOnecClient(config);
-	const webClient = new PacaAPIWebClient(config);
-	const mailClient = new PacaAPIMailClient(config);
+	const apiClient = new InterstormAPIClient(config);
+	const extendedClient = new InterstormAPIExtendedClient(config);
+	const viewsClient = new InterstormAPIViewsClient(config);
+	const taskExtendedClient = new InterstormAPITaskExtendedClient(config);
+	const docClient = new InterstormAPIDocClient(config);
+	const automationClient = new InterstormAPIAutomationClient(config);
+	const conversationClient = new InterstormAPIConversationClient(config);
+	const annotationClient = new InterstormAPIAnnotationClient(config);
+	const memoryClient = new InterstormAPIMemoryClient(config);
+	const ragClient = new InterstormAPIRAGClient(config);
+	const sqlClient = new InterstormAPISQLClient(config);
+	const onecClient = new InterstormAPIOnecClient(config);
+	const webClient = new InterstormAPIWebClient(config);
+	const mailClient = new InterstormAPIMailClient(config);
 
-	// Load plugin MCP modules from the Paca API.
+	// Load plugin MCP modules from the Interstorm PRO API.
 	// Failures for individual plugins are logged and skipped.
 	const pluginRegistry = await loadPlugins(config);
 
@@ -80,7 +80,7 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 
 	const server = new Server(
 		{
-			name: "paca",
+			name: "interstorm",
 			version: "0.1.0",
 		},
 		{
@@ -102,7 +102,7 @@ export async function createServer(config: PacaConfig): Promise<Server> {
 		// the caller's permissions at startup and hiding tools it predicted
 		// would fail, but that duplicated the backend's own authorization
 		// logic and could drift from it — e.g. an unpinned caller (no
-		// PACA_PROJECT_ID) whose permission fetch returned little or nothing
+		// INTERSTORM_PROJECT_ID) whose permission fetch returned little or nothing
 		// saw almost no tools at all, even though many of those calls would
 		// have succeeded.
 		//

@@ -1,6 +1,6 @@
 # All Implemented MCP Tools
 
-This document lists all MCP tools implemented for the Paca API server.
+This document lists all MCP tools implemented for the Interstorm PRO API server.
 
 ## Tool Categories
 
@@ -28,7 +28,7 @@ This document lists all MCP tools implemented for the Paca API server.
 - `complete_sprint` - Mark a sprint as completed
 
 ### 4. Documents (7 tools)
-Paca pages inside a project's Docs tab - not files. `write_doc`/`edit_doc` change a page in the workspace, while the office tools below hand the person a Word/Excel/PowerPoint file.
+Interstorm PRO pages inside a project's Docs tab - not files. `write_doc`/`edit_doc` change a page in the workspace, while the office tools below hand the person a Word/Excel/PowerPoint file.
 - `list_docs` - List pages of a project (paged)
 - `read_doc` - Read one page as Markdown
 - `grep_docs` - Search across a project's pages
@@ -286,14 +286,14 @@ git_push({ projectId: "project-id", repoId: "repository-id" })
 
 ### Ask the user (1 tool)
 Batch every question you need into ONE call. The tool returns immediately without answers - after calling it, stop and wait for them. Several calls in one turn are a mistake: answers arrive only after the first question and the rest are lost, so you have to ask again.
-- `ask_user_question` - Show up to 6 multiple-choice questions (2-10 options each) as one card the user answers together, then sends as one submission: `ask_user_question({ questions: [{ question: "Which format?", options: ["Markdown", "PDF"] }, { question: "Who should review it?", options: ["Alice", "Bob"], multiSelect: true }] })`. In a chat conversation omit `projectId`/`taskId`/`docId`: the card is shown under the tool call (several calls made in one turn are folded into that same card) and the answers arrive as the user's next message, carrying a `paca-ask-answer` block with one entry per question - `null` where the user skipped it. With `projectId` plus `taskId` (or `docId`) all questions go into ONE task or document comment and the answers come back as a single reply comment that @-mentions the agent, which is what wakes it; `mention` names who to ask and defaults to whoever started the conversation. The legacy single form (`question` + `options`) still works. The user can always type their own answer, so do not add an "Other" option.
+- `ask_user_question` - Show up to 6 multiple-choice questions (2-10 options each) as one card the user answers together, then sends as one submission: `ask_user_question({ questions: [{ question: "Which format?", options: ["Markdown", "PDF"] }, { question: "Who should review it?", options: ["Alice", "Bob"], multiSelect: true }] })`. In a chat conversation omit `projectId`/`taskId`/`docId`: the card is shown under the tool call (several calls made in one turn are folded into that same card) and the answers arrive as the user's next message, carrying a `interstorm-ask-answer` block with one entry per question - `null` where the user skipped it. With `projectId` plus `taskId` (or `docId`) all questions go into ONE task or document comment and the answers come back as a single reply comment that @-mentions the agent, which is what wakes it; `mention` names who to ask and defaults to whoever started the conversation. The legacy single form (`question` + `options`) still works. The user can always type their own answer, so do not add an "Other" option.
 
 ### Image generation (1 tool)
 The workspace-wide image provider an administrator configures in Admin -> Settings -> Image generation: an OpenAI-compatible `/images/generations` endpoint. The API renders the picture server-side and stores it as a conversation attachment, so the key never reaches the model and no image bytes travel through the tool result. See the admin section's "Test connection" button — it really renders one image.
 - `generate_image` - Draw a picture and attach it to the current conversation, where the person you are chatting with sees it as an image card: `generate_image({ prompt: "a red fox in fresh snow, watercolour", size?: "1792x1024", fileName?: "fox.png" })`. The prompt must be self-contained — the generator cannot see the conversation. A `IMAGE_PROVIDER_NOT_CONFIGURED` failure means no administrator has filled the settings page in yet.
 
 ### Office files (3 tools)
-Word, PDF, Excel, CSV and PowerPoint files, rendered inside the MCP server and attached to the current conversation: no sandbox, no filesystem, no code execution. The writers are `docx`, `pdfkit` (with the bundled DejaVu Sans, so Cyrillic and Latin both render), `exceljs` and `pptxgenjs` (see `src/office/`). The file appears in the thread as a downloadable card, exactly like an artifact a sandbox turn attached; calling a tool again under a new `fileName` revises it and keeps the earlier file. A request for a документ, отчёт, таблицу or презентацию is a request for one of these - `write_doc` writes a Paca page, not a file.
+Word, PDF, Excel, CSV and PowerPoint files, rendered inside the MCP server and attached to the current conversation: no sandbox, no filesystem, no code execution. The writers are `docx`, `pdfkit` (with the bundled DejaVu Sans, so Cyrillic and Latin both render), `exceljs` and `pptxgenjs` (see `src/office/`). The file appears in the thread as a downloadable card, exactly like an artifact a sandbox turn attached; calling a tool again under a new `fileName` revises it and keeps the earlier file. A request for a документ, отчёт, таблицу or презентацию is a request for one of these - `write_doc` writes an Interstorm PRO page, not a file.
 
 - `create_document` - Word (.docx) or PDF from blocks: `create_document({ fileName: "Q3 report", title: "Q3", format: "docx", blocks: [{ type: "heading", text: "What shipped", level: 2 }, { type: "paragraph", text: "…" }, { type: "bullets", items: ["…"] }, { type: "table", header: ["Line", "Plan"], rows: [["Infra", "1200"]] }] })`. Blocks: `heading` (level 1-3), `paragraph`, `bullets`, `numbered`, `quote`, `table`, `page_break`; every string is plain text. At most 200 blocks and 60 000 characters.
 - `create_spreadsheet` - Excel (.xlsx, up to 20 sheets) or CSV (exactly one sheet, UTF-8 with a BOM so Excel opens it, cells that start with `=`, `+`, `-` or `@` prefixed with `'`): `create_spreadsheet({ fileName: "Budget 2026", sheets: [{ name: "Budget", header: ["Line", "Plan", "Actual"], rows: [["Infrastructure", 1200, 1180]] }] })`. JSON numbers stay numeric in the workbook; every row must be as wide as the header.
@@ -302,7 +302,7 @@ Word, PDF, Excel, CSV and PowerPoint files, rendered inside the MCP server and a
 A rendered file over the 10 MB conversation attachment limit is refused with a message saying so: shorten the content or split it into several files.
 
 ### Memory (3 tools)
-The agent's own long-term memory, scoped to the conversation's project (`PACA_PROJECT_ID`; absent in a global chat). See `docs/ai-agent/chat-agent.md`.
+The agent's own long-term memory, scoped to the conversation's project (`INTERSTORM_PROJECT_ID`; absent in a global chat). See `docs/ai-agent/chat-agent.md`.
 - `memory_save` - Save one fact worth carrying into future conversations (1–4000 characters)
 - `memory_list` - List what this agent remembers in the current scope
 - `memory_delete` - Forget one memory by id

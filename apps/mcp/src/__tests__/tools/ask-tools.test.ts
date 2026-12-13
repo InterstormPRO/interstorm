@@ -22,7 +22,7 @@ describe("ask_user_question", () => {
 			doc,
 		);
 		expect(res.content[0].text).toMatch(/next message/);
-		expect(res.content[0].text).toMatch(/```paca-ask\n.*"Which\?"/);
+		expect(res.content[0].text).toMatch(/```interstorm-ask\n.*"Which\?"/);
 		expect(task.addTaskComment).not.toHaveBeenCalled();
 	});
 
@@ -42,12 +42,12 @@ describe("ask_user_question", () => {
 		);
 		const [projectId, taskId, input] = task.addTaskComment.mock.calls[0];
 		expect([projectId, taskId]).toEqual(["p1", "t1"]);
-		expect(input.content).toMatch(/^```paca-ask\n/);
+		expect(input.content).toMatch(/^```interstorm-ask\n/);
 		const json = JSON.parse(input.content.split("\n").slice(1, -1).join("\n"));
 		// The first question is duplicated at the top level so a web build older
 		// than batching still renders the card.
 		expect(json).toEqual({
-			type: "paca-ask-question",
+			type: "interstorm-ask-question",
 			question: "Which?",
 			options: [{ label: "A" }, { label: "B", description: "slower" }],
 			multiSelect: true,
@@ -104,7 +104,7 @@ describe("ask_user_question", () => {
 		);
 		expect(res.content[0].text).toMatch(/2 questions shown to the user/);
 		const json = JSON.parse(
-			res.content[0].text.split("```paca-ask\n")[1].split("\n```")[0],
+			res.content[0].text.split("```interstorm-ask\n")[1].split("\n```")[0],
 		);
 		expect(json.questions).toHaveLength(2);
 		// The legacy fields carry the first question, not a merged mush.
@@ -152,7 +152,7 @@ describe("ask_user_question", () => {
 			"m-1",
 		);
 		expect(doc.addDocumentComment.mock.calls[0][2]).toMatch(
-			/^@owner \(id: m-1\)\n\n```paca-ask\n/,
+			/^@owner \(id: m-1\)\n\n```interstorm-ask\n/,
 		);
 	});
 
@@ -166,7 +166,7 @@ describe("ask_user_question", () => {
 			undefined,
 		);
 		expect(task.addTaskComment.mock.calls[0][2].content).toMatch(
-			/^```paca-ask\n/,
+			/^```interstorm-ask\n/,
 		);
 	});
 
@@ -181,7 +181,7 @@ describe("ask_user_question", () => {
 		expect(doc.addDocumentComment).toHaveBeenCalledWith(
 			"p1",
 			"d1",
-			expect.stringContaining("paca-ask-question"),
+			expect.stringContaining("interstorm-ask-question"),
 		);
 		expect(task.addTaskComment).not.toHaveBeenCalled();
 	});
@@ -201,7 +201,7 @@ describe("ask_user_question", () => {
 			doc,
 		);
 		expect(task.addTaskComment.mock.calls[0][2].content).toMatch(
-			/^@alice\n\n```paca-ask\n/,
+			/^@alice\n\n```interstorm-ask\n/,
 		);
 	});
 

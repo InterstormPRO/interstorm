@@ -1,10 +1,10 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type {
+	InterstormAPIOnecClient,
 	OnecConnection,
 	OnecData,
 	OnecEntity,
-	PacaAPIOnecClient,
 } from "../api/index.js";
 
 const ListEntitiesSchema = z.object({
@@ -114,7 +114,7 @@ export const ONEC_TOOL_NAMES = [
 export async function handleOnecTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPIOnecClient,
+	client: InterstormAPIOnecClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "onec_list_connections": {

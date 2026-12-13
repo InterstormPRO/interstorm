@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_RAG_TOP_K, PacaAPIRAGClient } from "../../api/rag-client.js";
+import {
+	DEFAULT_RAG_TOP_K,
+	InterstormAPIRAGClient,
+} from "../../api/rag-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 
@@ -22,7 +25,7 @@ function errorResponse(status = 403, body = "Forbidden") {
 	};
 }
 
-describe("PacaAPIRAGClient", () => {
+describe("InterstormAPIRAGClient", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
@@ -35,7 +38,7 @@ describe("PacaAPIRAGClient", () => {
 	});
 
 	it("searches the agent's own endpoint with its API key", async () => {
-		const client = new PacaAPIRAGClient(CONFIG);
+		const client = new InterstormAPIRAGClient(CONFIG);
 		await client.search("how do deploys work?");
 
 		const [url, init] = fetchMock.mock.calls[0];
@@ -45,7 +48,7 @@ describe("PacaAPIRAGClient", () => {
 	});
 
 	it("defaults top_k to the spec's five and omits kb_id when none is given", async () => {
-		const client = new PacaAPIRAGClient(CONFIG);
+		const client = new InterstormAPIRAGClient(CONFIG);
 		await client.search("deploys");
 
 		const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -55,7 +58,7 @@ describe("PacaAPIRAGClient", () => {
 	});
 
 	it("passes an explicit kb_id and top_k through", async () => {
-		const client = new PacaAPIRAGClient(CONFIG);
+		const client = new InterstormAPIRAGClient(CONFIG);
 		await client.search("deploys", "kb-1", 3);
 
 		const body = JSON.parse(fetchMock.mock.calls[0][1].body);
@@ -83,7 +86,7 @@ describe("PacaAPIRAGClient", () => {
 			}),
 		);
 
-		const client = new PacaAPIRAGClient(CONFIG);
+		const client = new InterstormAPIRAGClient(CONFIG);
 		const fragments = await client.search("deploys");
 
 		expect(fragments).toHaveLength(1);
@@ -92,18 +95,18 @@ describe("PacaAPIRAGClient", () => {
 	});
 
 	it("returns an empty list rather than throwing when nothing matched", async () => {
-		const client = new PacaAPIRAGClient(CONFIG);
+		const client = new InterstormAPIRAGClient(CONFIG);
 		await expect(client.search("unknown")).resolves.toEqual([]);
 	});
 
 	it("surfaces the API's 403 as an error — an unbound base is not silently empty", async () => {
 		fetchMock.mockResolvedValue(errorResponse(403, "forbidden"));
-		const client = new PacaAPIRAGClient(CONFIG);
+		const client = new InterstormAPIRAGClient(CONFIG);
 		await expect(client.search("deploys", "kb-other")).rejects.toThrow(/403/);
 	});
 
 	it("lists documents for every bound base, or one base when asked", async () => {
-		const client = new PacaAPIRAGClient(CONFIG);
+		const client = new InterstormAPIRAGClient(CONFIG);
 
 		await client.listDocuments();
 		expect(fetchMock.mock.calls[0][0]).toBe(

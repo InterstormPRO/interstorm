@@ -14,7 +14,7 @@ const MAX_COLUMN_WIDTH = 50;
 /** Renders the sheet model into a real .xlsx workbook. */
 export async function renderXlsx(sheets: SpreadsheetSheet[]): Promise<Buffer> {
 	const workbook = new ExcelJS.Workbook();
-	workbook.creator = "Paca";
+	workbook.creator = "Interstorm PRO";
 	workbook.created = new Date();
 	workbook.modified = new Date();
 

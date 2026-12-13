@@ -1,6 +1,6 @@
 import type {
 	AnnotationListResult,
-	PacaConfig,
+	InterstormConfig,
 	PageAnnotation,
 	SuccessEnvelope,
 } from "../types/index.js";
@@ -16,10 +16,10 @@ import { formatApiRequestError } from "../utils/index.js";
  * services/api/internal/transport/http/router/router.go's
  * `r.Route("/annotations", ...)` block under `/projects/{projectId}`.
  */
-export class PacaAPIAnnotationClient {
-	private config: PacaConfig;
+export class InterstormAPIAnnotationClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

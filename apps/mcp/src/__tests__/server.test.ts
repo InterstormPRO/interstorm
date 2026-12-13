@@ -14,7 +14,7 @@ import { mergePluginContext } from "../server.js";
 // the last existing text block instead.
 
 describe("mergePluginContext", () => {
-	const section = (text: string, pluginId = "com.paca.github") =>
+	const section = (text: string, pluginId = "com.interstorm.github") =>
 		[{ pluginId, text }] satisfies PluginContextSection[];
 
 	it("merges a single section into the last text block", () => {
@@ -35,8 +35,8 @@ describe("mergePluginContext", () => {
 	it("joins multiple sections in the given order before merging", () => {
 		const result = { content: [{ type: "text", text: "# Task" }] };
 		const merged = mergePluginContext(result, [
-			{ pluginId: "com.paca.github", text: "## GitHub" },
-			{ pluginId: "com.paca.checklist", text: "## Checklist" },
+			{ pluginId: "com.interstorm.github", text: "## GitHub" },
+			{ pluginId: "com.interstorm.checklist", text: "## Checklist" },
 		]);
 		expect(merged.content[0].text).toBe("# Task\n\n## GitHub\n\n## Checklist");
 	});

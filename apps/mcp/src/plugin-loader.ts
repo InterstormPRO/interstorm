@@ -15,7 +15,7 @@
 import { resolve4, resolve6 } from "node:dns/promises";
 import { isIPv4, isIPv6 } from "node:net";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
-import type { PacaConfig } from "./types/index.js";
+import type { InterstormConfig } from "./types/index.js";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -151,7 +151,7 @@ export class PluginRegistry {
 	async handleToolCall(
 		toolName: string,
 		args: Record<string, unknown>,
-		config: PacaConfig,
+		config: InterstormConfig,
 	): Promise<PluginToolResult | null> {
 		const pluginId = this.toolOwner.get(toolName);
 		if (!pluginId) return null;
@@ -204,7 +204,7 @@ export class PluginRegistry {
 	async getToolContext(
 		toolId: string,
 		args: Record<string, unknown>,
-		config: PacaConfig,
+		config: InterstormConfig,
 	): Promise<PluginContextSection[]> {
 		const candidates = this.toolContextOwners.get(toolId);
 		if (!candidates || candidates.length === 0) return [];
@@ -243,13 +243,15 @@ export class PluginRegistry {
 // ── Loader ────────────────────────────────────────────────────────────────────
 
 /**
- * Fetch all enabled plugins from the Paca API and load any that declare an
+ * Fetch all enabled plugins from the Interstorm PRO API and load any that declare an
  * `mcp.remoteEntryUrl` in their manifest.
  *
  * Failures for individual plugins are logged and skipped so that a broken
  * third-party plugin does not prevent the server from starting.
  */
-export async function loadPlugins(config: PacaConfig): Promise<PluginRegistry> {
+export async function loadPlugins(
+	config: InterstormConfig,
+): Promise<PluginRegistry> {
 	let plugins: InstalledPlugin[] = [];
 
 	try {
@@ -306,7 +308,7 @@ export async function loadPlugins(config: PacaConfig): Promise<PluginRegistry> {
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 async function fetchInstalledPlugins(
-	config: PacaConfig,
+	config: InterstormConfig,
 ): Promise<InstalledPlugin[]> {
 	const url = `${config.baseURL}/api/v1/plugins`;
 	const response = await fetch(url, {

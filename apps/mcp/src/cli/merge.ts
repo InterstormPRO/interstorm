@@ -1,4 +1,4 @@
-// A three-way merge of a mirror file edited locally with the version Paca
+// A three-way merge of a mirror file edited locally with the version Interstorm PRO
 // now holds, by `git merge-file` on temporary copies in the mirror folder.
 
 import { execFile } from "node:child_process";
@@ -17,10 +17,11 @@ export type MergeResult =
 export const LOCAL_LABEL = "local";
 export const BASE_LABEL = "base";
 export function remoteLabel(who: string): string {
-	return `Paca${who ? ` (${who})` : ""}`;
+	return `Interstorm PRO${who ? ` (${who})` : ""}`;
 }
 /** A marker line pull's merge writes, with pull's labels. */
-const PULL_MARKER = /^(?:<{7} local|\|{7} base|>{7} Paca(?: \(.*\))?)$/;
+const PULL_MARKER =
+	/^(?:<{7} local|\|{7} base|>{7} Interstorm PRO(?: \(.*\))?)$/;
 
 /** Whether `line` is a marker line pull's merge writes. */
 export function isPullMarker(line: string): boolean {
@@ -79,7 +80,7 @@ export const runGit: GitRunner = (args, cwd) =>
 		);
 	});
 
-/** The local file the way the base and Paca's version are written: no byte
+/** The local file the way the base and Interstorm PRO's version are written: no byte
  *  order mark and LF line ends, so an editor's saving habits are not taken
  *  for changes on every line. */
 export function asLF(text: string): string {
@@ -101,7 +102,7 @@ export async function mergeFile(
 	git: GitRunner = runGit,
 ): Promise<MergeResult> {
 	const names = [0, 1, 2].map(() =>
-		path.join(dir, `.paca-tmp-w-${randomBytes(8).toString("hex")}`),
+		path.join(dir, `.interstorm-tmp-w-${randomBytes(8).toString("hex")}`),
 	);
 	try {
 		await fs.writeFile(names[0], asLF(local));

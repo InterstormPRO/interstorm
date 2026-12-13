@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PluginRegistry, resolveImportUrl } from "../plugin-loader.js";
-import type { PacaConfig } from "../types/index.js";
+import type { InterstormConfig } from "../types/index.js";
 
-const config: PacaConfig = {
+const config: InterstormConfig = {
 	apiKey: "test-key",
 	baseURL: "http://localhost:8080",
 };
@@ -26,7 +26,7 @@ describe("PluginRegistry.getToolContext", () => {
 		const getToolContext = vi.fn().mockResolvedValue("should not be called");
 		const registry = new PluginRegistry([
 			{
-				pluginId: "com.paca.no-hook",
+				pluginId: "com.interstorm.no-hook",
 				entry: { tools: [], handleToolCall: vi.fn(), getToolContext },
 				toolContextHooks: [], // implements the method but never declared it
 			},
@@ -47,12 +47,12 @@ describe("PluginRegistry.getToolContext", () => {
 			.mockResolvedValue("should not run for get_task");
 		const registry = new PluginRegistry([
 			{
-				pluginId: "com.paca.github",
+				pluginId: "com.interstorm.github",
 				entry: { tools: [], handleToolCall: vi.fn(), getToolContext: taskHook },
 				toolContextHooks: ["get_task"],
 			},
 			{
-				pluginId: "com.paca.other",
+				pluginId: "com.interstorm.other",
 				entry: {
 					tools: [],
 					handleToolCall: vi.fn(),
@@ -68,7 +68,7 @@ describe("PluginRegistry.getToolContext", () => {
 			config,
 		);
 		expect(sections).toEqual([
-			{ pluginId: "com.paca.github", text: "## GitHub\nBranch: feat/t1" },
+			{ pluginId: "com.interstorm.github", text: "## GitHub\nBranch: feat/t1" },
 		]);
 		expect(taskHook).toHaveBeenCalledTimes(1);
 		expect(sprintOnlyHook).not.toHaveBeenCalled();
@@ -77,7 +77,7 @@ describe("PluginRegistry.getToolContext", () => {
 	it("collects text from every declared plugin that returns a non-empty section", async () => {
 		const registry = new PluginRegistry([
 			{
-				pluginId: "com.paca.github",
+				pluginId: "com.interstorm.github",
 				entry: {
 					tools: [],
 					handleToolCall: vi.fn(),
@@ -88,7 +88,7 @@ describe("PluginRegistry.getToolContext", () => {
 				toolContextHooks: ["get_task"],
 			},
 			{
-				pluginId: "com.paca.checklist",
+				pluginId: "com.interstorm.checklist",
 				entry: {
 					tools: [],
 					handleToolCall: vi.fn(),
@@ -103,15 +103,18 @@ describe("PluginRegistry.getToolContext", () => {
 			config,
 		);
 		expect(sections).toEqual([
-			{ pluginId: "com.paca.github", text: "## GitHub\nBranch: feat/t1" },
-			{ pluginId: "com.paca.checklist", text: "## Checklist\n- [ ] Item" },
+			{ pluginId: "com.interstorm.github", text: "## GitHub\nBranch: feat/t1" },
+			{
+				pluginId: "com.interstorm.checklist",
+				text: "## Checklist\n- [ ] Item",
+			},
 		]);
 	});
 
 	it("omits plugins that resolve to null (nothing to contribute)", async () => {
 		const registry = new PluginRegistry([
 			{
-				pluginId: "com.paca.github",
+				pluginId: "com.interstorm.github",
 				entry: {
 					tools: [],
 					handleToolCall: vi.fn(),
@@ -131,7 +134,7 @@ describe("PluginRegistry.getToolContext", () => {
 	it("logs and contributes nothing when a declared plugin's module has no getToolContext", async () => {
 		const registry = new PluginRegistry([
 			{
-				pluginId: "com.paca.mismatched",
+				pluginId: "com.interstorm.mismatched",
 				entry: { tools: [], handleToolCall: vi.fn() }, // no getToolContext impl
 				toolContextHooks: ["get_task"], // but manifest declares it
 			},
@@ -147,7 +150,7 @@ describe("PluginRegistry.getToolContext", () => {
 	it("swallows a throwing plugin without affecting the others", async () => {
 		const registry = new PluginRegistry([
 			{
-				pluginId: "com.paca.broken",
+				pluginId: "com.interstorm.broken",
 				entry: {
 					tools: [],
 					handleToolCall: vi.fn(),
@@ -156,7 +159,7 @@ describe("PluginRegistry.getToolContext", () => {
 				toolContextHooks: ["get_task"],
 			},
 			{
-				pluginId: "com.paca.bdd",
+				pluginId: "com.interstorm.bdd",
 				entry: {
 					tools: [],
 					handleToolCall: vi.fn(),
@@ -171,7 +174,7 @@ describe("PluginRegistry.getToolContext", () => {
 			config,
 		);
 		expect(sections).toEqual([
-			{ pluginId: "com.paca.bdd", text: "## BDD\nScenario: X" },
+			{ pluginId: "com.interstorm.bdd", text: "## BDD\nScenario: X" },
 		]);
 	});
 
@@ -179,7 +182,7 @@ describe("PluginRegistry.getToolContext", () => {
 		const getToolContext = vi.fn().mockResolvedValue("## GitHub\n...");
 		const registry = new PluginRegistry([
 			{
-				pluginId: "com.paca.github",
+				pluginId: "com.interstorm.github",
 				entry: { tools: [], handleToolCall: vi.fn(), getToolContext },
 				toolContextHooks: ["get_task"],
 			},
@@ -193,7 +196,7 @@ describe("PluginRegistry.getToolContext", () => {
 			"get_task",
 			{ projectId: "p1", taskId: "t1" },
 			{
-				pluginId: "com.paca.github",
+				pluginId: "com.interstorm.github",
 				baseURL: config.baseURL,
 				apiKey: config.apiKey,
 			},
@@ -226,7 +229,7 @@ describe("resolveImportUrl", () => {
 		// Bare *public* IP host: passes the SSRF guard without any DNS lookup.
 		const out = await resolveImportUrl(
 			"https://8.8.8.8/plugins-mcp/x/mcp.js",
-			"https://paca.example.com",
+			"https://interstorm.example.com",
 		);
 
 		// redirect: "error" is required — following a redirect would skip the
@@ -266,7 +269,10 @@ describe("resolveImportUrl", () => {
 		vi.stubGlobal("fetch", fetchMock);
 
 		await expect(
-			resolveImportUrl("https://10.0.0.5/mcp.js", "https://paca.example.com"),
+			resolveImportUrl(
+				"https://10.0.0.5/mcp.js",
+				"https://interstorm.example.com",
+			),
 		).rejects.toThrow(/private\/internal IP/);
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
@@ -274,7 +280,7 @@ describe("resolveImportUrl", () => {
 	it("passes a file:// entry through unchanged (import()-able as-is)", async () => {
 		const out = await resolveImportUrl(
 			"file:///tmp/mcp.js",
-			"https://paca.example.com",
+			"https://interstorm.example.com",
 		);
 		expect(out).toBe("file:///tmp/mcp.js");
 	});
@@ -287,7 +293,10 @@ describe("resolveImportUrl", () => {
 				.mockResolvedValue({ ok: false, status: 404, statusText: "Not Found" }),
 		);
 		await expect(
-			resolveImportUrl("https://8.8.8.8/mcp.js", "https://paca.example.com"),
+			resolveImportUrl(
+				"https://8.8.8.8/mcp.js",
+				"https://interstorm.example.com",
+			),
 		).rejects.toThrow(/Failed to fetch plugin module.*404/);
 	});
 });

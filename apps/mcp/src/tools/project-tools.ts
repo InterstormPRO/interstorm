@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIClient } from "../api/index.js";
+import type { InterstormAPIClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 import { formatList, formatProject } from "../utils/index.js";
 
@@ -118,13 +118,13 @@ export function getProjectTools(): Tool[] {
  * Handles project-related tool calls.
  * @param toolName - Name of the tool being called
  * @param args - Tool arguments
- * @param client - Paca API client instance
+ * @param client - Interstorm PRO API client instance
  * @returns Tool response
  */
 export async function handleProjectTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIClient,
+	client: InterstormAPIClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_projects": {

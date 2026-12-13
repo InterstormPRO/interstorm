@@ -58,7 +58,7 @@ export function scrubSecret(text: string, secret: string): string {
 }
 
 /**
- * Configuration that makes git ask Paca's helper — and nothing else — for a
+ * Configuration that makes git ask Interstorm PRO's helper — and nothing else — for a
  * credential. `credential.helper=` first clears any inherited helper (a
  * system keychain would otherwise cache the credential), `useHttpPath` makes
  * git send the repository path so the broker can authorize that exact

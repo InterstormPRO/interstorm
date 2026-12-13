@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIClient } from "../api/index.js";
+import type { InterstormAPIClient } from "../api/index.js";
 import { defaultGitExec, type GitExec } from "../git/git-runner.js";
 import {
 	commitWorkspace,
@@ -12,7 +12,7 @@ import {
 import { DEFAULT_REPO_DIR, loadRepo } from "./repo-tools.js";
 
 /**
- * Workspace tools: the agent — not Paca — decides whether a repository needs
+ * Workspace tools: the agent — not Interstorm PRO — decides whether a repository needs
  * cloning. It inspects the working directory, then prepares the checkout it
  * needs (reusing one that is already there, fetching and fast-forwarding the
  * right branch first). Network commands authenticate through a per-command
@@ -98,7 +98,7 @@ export function getWorkspaceTools(): Tool[] {
 				"branch (it reports the divergence instead), and refuses to switch a " +
 				"dirty tree unless you pass stash: true or worktree: true " +
 				"(worktree gives this ref its own checkout under " +
-				"`.paca-worktrees/`, so two pull requests never fight over one " +
+				"`.interstorm-worktrees/`, so two pull requests never fight over one " +
 				"directory). Use createBranch to start a new branch from `ref`. Use " +
 				"ref = the pull request's head branch to review or fix an existing " +
 				"pull request. You need the repoId from list_repositories " +
@@ -224,7 +224,7 @@ function json(value: unknown, scrub: (t: string) => string = (t) => t) {
 }
 
 async function linkedRepos(
-	client: PacaAPIClient,
+	client: InterstormAPIClient,
 	projectId: string,
 ): Promise<LinkedRepo[]> {
 	try {
@@ -244,9 +244,9 @@ async function linkedRepos(
 export async function handleWorkspaceTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIClient,
+	client: InterstormAPIClient,
 	gitExec: GitExec = defaultGitExec,
-	conversationId: string | undefined = process.env.PACA_CONVERSATION_ID ||
+	conversationId: string | undefined = process.env.INTERSTORM_CONVERSATION_ID ||
 		undefined,
 ): Promise<any> {
 	switch (toolName) {
@@ -298,7 +298,7 @@ export async function handleWorkspaceTool(
 					conversationId,
 					// Deliberately not a tool argument: an agent must not be able to
 					// unlock CI-config edits itself. Only the operator's environment can.
-					allowCIConfig: process.env.PACA_ALLOW_CI_CONFIG === "1",
+					allowCIConfig: process.env.INTERSTORM_ALLOW_CI_CONFIG === "1",
 				}),
 			);
 		}

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIError } from "../../api/doc-client.js";
+import { InterstormAPIError } from "../../api/doc-client.js";
 import { runCli } from "../../cli/index.js";
 import { UnreachableError } from "../../cli/state.js";
 
@@ -14,9 +14,9 @@ function io() {
 }
 
 const ENV = {
-	PACA_API_KEY: "k",
-	PACA_API_URL: "http://paca.test",
-	PACA_PROJECT_ID: "p-env",
+	INTERSTORM_API_KEY: "k",
+	INTERSTORM_API_URL: "http://interstorm.test",
+	INTERSTORM_PROJECT_ID: "p-env",
 };
 
 describe("runCli", () => {
@@ -25,7 +25,7 @@ describe("runCli", () => {
 		expect(await runCli(["pull", "--help"], {}, o.io)).toBe(0);
 		const text = o.out.join("\n");
 		expect(text).toContain(
-			"pull [--project <id>] [--dir .paca/docs] [--force]",
+			"pull [--project <id>] [--dir .interstorm/docs] [--force]",
 		);
 		expect(text).toContain("push <file>");
 		expect(text).toContain("Exit codes");
@@ -33,10 +33,12 @@ describe("runCli", () => {
 
 	it("needs an API key and a project", async () => {
 		let o = io();
-		expect(await runCli(["pull"], { PACA_PROJECT_ID: "p" }, o.io)).toBe(1);
-		expect(o.err.join("\n")).toContain("PACA_API_KEY");
+		expect(await runCli(["pull"], { INTERSTORM_PROJECT_ID: "p" }, o.io)).toBe(
+			1,
+		);
+		expect(o.err.join("\n")).toContain("INTERSTORM_API_KEY");
 		o = io();
-		expect(await runCli(["pull"], { PACA_API_KEY: "k" }, o.io)).toBe(1);
+		expect(await runCli(["pull"], { INTERSTORM_API_KEY: "k" }, o.io)).toBe(1);
 		expect(o.err.join("\n")).toContain("--project");
 	});
 
@@ -55,12 +57,12 @@ describe("runCli", () => {
 		expect(typeof client.getChanges).toBe("function");
 	});
 
-	it("pull defaults to PACA_PROJECT_ID and .paca/docs", async () => {
+	it("pull defaults to INTERSTORM_PROJECT_ID and .interstorm/docs", async () => {
 		const pull = vi.fn().mockResolvedValue(2);
 		expect(await runCli(["pull"], ENV, io().io, { pull })).toBe(2);
 		expect(pull.mock.calls[0][0]).toEqual({
 			projectId: "p-env",
-			dir: ".paca/docs",
+			dir: ".interstorm/docs",
 			force: false,
 		});
 	});
@@ -81,7 +83,7 @@ describe("runCli", () => {
 				"--force",
 				"--dry-run",
 			],
-			{ ...ENV, PACA_CLIENT: "claude-code/s1" },
+			{ ...ENV, INTERSTORM_CLIENT: "claude-code/s1" },
 			io().io,
 			{ push },
 		);
@@ -95,14 +97,14 @@ describe("runCli", () => {
 			force: true,
 			dryRun: true,
 			client: "claude-code/s1",
-			server: "http://paca.test",
+			server: "http://interstorm.test",
 		});
 	});
 
-	it("push labels the client paca-cli by default and needs a file", async () => {
+	it("push labels the client interstorm-cli by default and needs a file", async () => {
 		const push = vi.fn().mockResolvedValue(0);
 		await runCli(["push", "a.md"], ENV, io().io, { push });
-		expect(push.mock.calls[0][0].client).toBe("paca-cli");
+		expect(push.mock.calls[0][0].client).toBe("interstorm-cli");
 		const o = io();
 		expect(await runCli(["push"], ENV, o.io, { push })).toBe(1);
 		expect(o.err.join("\n")).toContain("push needs a file");
@@ -120,11 +122,13 @@ describe("runCli", () => {
 			.fn()
 			.mockRejectedValue(new UnreachableError(new Error("ECONNREFUSED")));
 		expect(await runCli(["pull"], ENV, o.io, { pull: unreachable })).toBe(3);
-		expect(o.err.join("\n")).toContain("cannot reach the Paca server");
+		expect(o.err.join("\n")).toContain(
+			"cannot reach the Interstorm PRO server",
+		);
 		o = io();
 		const apiErr = vi
 			.fn()
-			.mockRejectedValue(new PacaAPIError("Permission denied", 403));
+			.mockRejectedValue(new InterstormAPIError("Permission denied", 403));
 		expect(await runCli(["pull"], ENV, o.io, { pull: apiErr })).toBe(1);
 		expect(o.err.join("\n")).toContain("Permission denied");
 	});
@@ -153,7 +157,7 @@ describe("index.ts dispatch", () => {
 		const exit = vi.spyOn(process, "exit").mockImplementation((() => {
 			throw new Error("process.exit called");
 		}) as never);
-		process.argv = ["node", "paca", "push", "a.md"];
+		process.argv = ["node", "interstorm", "push", "a.md"];
 		await import("../../index.js");
 		await vi.waitFor(() => expect(process.exitCode).toBe(2));
 		expect(exit).not.toHaveBeenCalled();
@@ -171,8 +175,8 @@ describe("index.ts dispatch", () => {
 			throw new Error("process.exit called");
 		}) as never);
 		const log = vi.spyOn(console, "log").mockImplementation(() => {});
-		vi.stubEnv("PACA_API_KEY", "k");
-		process.argv = ["node", "paca"];
+		vi.stubEnv("INTERSTORM_API_KEY", "k");
+		process.argv = ["node", "interstorm"];
 		await import("../../index.js");
 		await vi.waitFor(() => expect(connect).toHaveBeenCalledTimes(1));
 		expect(createServer.mock.calls[0][0]).toMatchObject({ apiKey: "k" });

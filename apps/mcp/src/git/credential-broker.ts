@@ -134,7 +134,7 @@ export async function withCredentialBroker<T>(
 	});
 	try {
 		return await fn({
-			env: { PACA_GIT_SOCK: sock },
+			env: { INTERSTORM_GIT_SOCK: sock },
 			issuedSecret: () => issued,
 		});
 	} finally {

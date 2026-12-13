@@ -15,15 +15,17 @@ vi.mock("../../utils/index.js", async (importOriginal) => {
 	};
 });
 
-import { PacaAPIClient } from "../../api/client.js";
-import type { PacaConfig } from "../../types/index.js";
+import { InterstormAPIClient } from "../../api/client.js";
+import type { InterstormConfig } from "../../types/index.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function makeClient(overrides: Partial<PacaConfig> = {}): PacaAPIClient {
-	return new PacaAPIClient({
+function makeClient(
+	overrides: Partial<InterstormConfig> = {},
+): InterstormAPIClient {
+	return new InterstormAPIClient({
 		apiKey: "test-key",
 		baseURL: "http://api.test",
 		...overrides,
@@ -77,7 +79,7 @@ afterEach(() => {
 // Request construction
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – request headers", () => {
+describe("InterstormAPIClient – request headers", () => {
 	it("sends X-API-Key header on every request", async () => {
 		vi.stubGlobal("fetch", mockFetchOk([]));
 		const client = makeClient({ apiKey: "my-secret-key" });
@@ -113,7 +115,7 @@ describe("PacaAPIClient – request headers", () => {
 // SuccessEnvelope unwrapping
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – SuccessEnvelope unwrapping", () => {
+describe("InterstormAPIClient – SuccessEnvelope unwrapping", () => {
 	it("issue_list preserves cursors through the real API client", async () => {
 		const fetchMock = mockFetchOk({ items: [], next_cursor: "next" });
 		vi.stubGlobal("fetch", fetchMock);
@@ -159,7 +161,7 @@ describe("PacaAPIClient – SuccessEnvelope unwrapping", () => {
 // Error handling
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – error handling", () => {
+describe("InterstormAPIClient – error handling", () => {
 	it("throws when the server returns a non-ok status", async () => {
 		vi.stubGlobal("fetch", mockFetchError(404, "Not Found"));
 		const client = makeClient();
@@ -185,7 +187,7 @@ describe("PacaAPIClient – error handling", () => {
 // Project methods
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – listProjects", () => {
+describe("InterstormAPIClient – listProjects", () => {
 	const projectsPage = (items: unknown[], total: number) =>
 		({
 			ok: true,
@@ -237,7 +239,7 @@ describe("PacaAPIClient – listProjects", () => {
 	});
 });
 
-describe("PacaAPIClient – getProject", () => {
+describe("InterstormAPIClient – getProject", () => {
 	it("calls GET /api/v1/projects/:id", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "proj-1" }));
 		await makeClient().getProject("proj-1");
@@ -248,7 +250,7 @@ describe("PacaAPIClient – getProject", () => {
 	});
 });
 
-describe("PacaAPIClient – createProject", () => {
+describe("InterstormAPIClient – createProject", () => {
 	it("calls POST /api/v1/projects with the input body", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "new-proj" }));
 		await makeClient().createProject({
@@ -267,7 +269,7 @@ describe("PacaAPIClient – createProject", () => {
 	});
 });
 
-describe("PacaAPIClient – updateProject", () => {
+describe("InterstormAPIClient – updateProject", () => {
 	it("calls PATCH /api/v1/projects/:id", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "proj-1" }));
 		await makeClient().updateProject("proj-1", { name: "Renamed" });
@@ -280,7 +282,7 @@ describe("PacaAPIClient – updateProject", () => {
 	});
 });
 
-describe("PacaAPIClient – deleteProject", () => {
+describe("InterstormAPIClient – deleteProject", () => {
 	it("calls DELETE /api/v1/projects/:id", async () => {
 		vi.stubGlobal("fetch", mockFetchOk(null));
 		await makeClient().deleteProject("proj-1");
@@ -297,7 +299,7 @@ describe("PacaAPIClient – deleteProject", () => {
 // Task methods
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – listTasks", () => {
+describe("InterstormAPIClient – listTasks", () => {
 	it("calls the correct endpoint without filters", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
 		await makeClient().listTasks("proj-1");
@@ -350,7 +352,7 @@ describe("PacaAPIClient – listTasks", () => {
 	});
 });
 
-describe("PacaAPIClient – getTask", () => {
+describe("InterstormAPIClient – getTask", () => {
 	it("calls GET /api/v1/projects/:projectId/tasks/:taskId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "task-1" }));
 		await makeClient().getTask("proj-1", "task-1");
@@ -360,7 +362,7 @@ describe("PacaAPIClient – getTask", () => {
 	});
 });
 
-describe("PacaAPIClient – getTaskByNumber", () => {
+describe("InterstormAPIClient – getTaskByNumber", () => {
 	it("calls GET /api/v1/projects/:projectId/tasks/by-number/:number", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "task-1" }));
 		await makeClient().getTaskByNumber("proj-1", 42);
@@ -370,7 +372,7 @@ describe("PacaAPIClient – getTaskByNumber", () => {
 	});
 });
 
-describe("PacaAPIClient – createTask", () => {
+describe("InterstormAPIClient – createTask", () => {
 	it("calls POST /api/v1/projects/:id/tasks", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "new-task" }));
 		await makeClient().createTask({ project_id: "proj-1", title: "New Task" });
@@ -401,7 +403,7 @@ describe("PacaAPIClient – createTask", () => {
 // Task – update and delete
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – updateTask", () => {
+describe("InterstormAPIClient – updateTask", () => {
 	it("calls PATCH /api/v1/projects/:id/tasks/:taskId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
 		await makeClient().updateTask("proj-1", "t1", { title: "Renamed" });
@@ -453,7 +455,7 @@ describe("PacaAPIClient – updateTask", () => {
 	});
 });
 
-describe("PacaAPIClient – deleteTask", () => {
+describe("InterstormAPIClient – deleteTask", () => {
 	it("calls DELETE /api/v1/projects/:id/tasks/:taskId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk(null));
 		await makeClient().deleteTask("proj-1", "t1");
@@ -470,7 +472,7 @@ describe("PacaAPIClient – deleteTask", () => {
 // Sprint methods
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – listSprints", () => {
+describe("InterstormAPIClient – listSprints", () => {
 	it("calls GET /api/v1/projects/:id/sprints", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ items: [], next_cursor: null }));
 		await makeClient().listSprints("proj-1");
@@ -498,7 +500,7 @@ describe("PacaAPIClient – listSprints", () => {
 	});
 });
 
-describe("PacaAPIClient – getSprint", () => {
+describe("InterstormAPIClient – getSprint", () => {
 	it("calls GET /api/v1/projects/:id/sprints/:sprintId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "sprint-1" }));
 		await makeClient().getSprint("proj-1", "sprint-1");
@@ -508,7 +510,7 @@ describe("PacaAPIClient – getSprint", () => {
 	});
 });
 
-describe("PacaAPIClient – createSprint", () => {
+describe("InterstormAPIClient – createSprint", () => {
 	it("calls POST /api/v1/projects/:id/sprints with body", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "sprint-1" }));
 		await makeClient().createSprint({
@@ -529,7 +531,7 @@ describe("PacaAPIClient – createSprint", () => {
 	});
 });
 
-describe("PacaAPIClient – updateSprint", () => {
+describe("InterstormAPIClient – updateSprint", () => {
 	it("calls PATCH /api/v1/projects/:id/sprints/:sprintId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "sprint-1" }));
 		await makeClient().updateSprint("proj-1", "sprint-1", {
@@ -554,7 +556,7 @@ describe("PacaAPIClient – updateSprint", () => {
 	});
 });
 
-describe("PacaAPIClient – deleteSprint", () => {
+describe("InterstormAPIClient – deleteSprint", () => {
 	it("calls DELETE /api/v1/projects/:id/sprints/:sprintId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk(null));
 		await makeClient().deleteSprint("proj-1", "sprint-1");
@@ -567,7 +569,7 @@ describe("PacaAPIClient – deleteSprint", () => {
 	});
 });
 
-describe("PacaAPIClient – completeSprint", () => {
+describe("InterstormAPIClient – completeSprint", () => {
 	it("calls POST /api/v1/projects/:id/sprints/:sprintId/complete", async () => {
 		vi.stubGlobal(
 			"fetch",
@@ -589,7 +591,7 @@ describe("PacaAPIClient – completeSprint", () => {
 // Document methods
 // ---------------------------------------------------------------------------
 
-describe("PacaAPIClient – listDocuments", () => {
+describe("InterstormAPIClient – listDocuments", () => {
 	it("calls GET /api/v1/projects/:id/docs without folder filter", async () => {
 		vi.stubGlobal("fetch", mockFetchOk([]));
 		await makeClient().listDocuments("proj-1");
@@ -616,7 +618,7 @@ describe("PacaAPIClient – listDocuments", () => {
 	});
 });
 
-describe("PacaAPIClient – getDocument", () => {
+describe("InterstormAPIClient – getDocument", () => {
 	it("calls GET /api/v1/projects/:id/docs/:docId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
 		await makeClient().getDocument("proj-1", "doc-1");
@@ -626,7 +628,7 @@ describe("PacaAPIClient – getDocument", () => {
 	});
 });
 
-describe("PacaAPIClient – createDocument", () => {
+describe("InterstormAPIClient – createDocument", () => {
 	it("calls POST /api/v1/projects/:id/docs with mapped body", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
 		await makeClient().createDocument({
@@ -656,7 +658,7 @@ describe("PacaAPIClient – createDocument", () => {
 	});
 });
 
-describe("PacaAPIClient – updateDocument", () => {
+describe("InterstormAPIClient – updateDocument", () => {
 	it("calls PATCH /api/v1/projects/:id/docs/:docId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
 		await makeClient().updateDocument("proj-1", "doc-1", { title: "Renamed" });
@@ -672,7 +674,7 @@ describe("PacaAPIClient – updateDocument", () => {
 	});
 });
 
-describe("PacaAPIClient – deleteDocument", () => {
+describe("InterstormAPIClient – deleteDocument", () => {
 	it("calls DELETE /api/v1/projects/:id/docs/:docId", async () => {
 		vi.stubGlobal("fetch", mockFetchOk(null));
 		await makeClient().deleteDocument("proj-1", "doc-1");

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PacaAPIWebClient } from "../../api/index.js";
+import type { InterstormAPIWebClient } from "../../api/index.js";
 import {
 	getWebTools,
 	handleWebTool,
@@ -12,8 +12,10 @@ import {
  * status and reads the text a model would see.
  */
 function client(
-	overrides: Partial<Record<keyof PacaAPIWebClient, () => Promise<any>>> = {},
-): PacaAPIWebClient {
+	overrides: Partial<
+		Record<keyof InterstormAPIWebClient, () => Promise<any>>
+	> = {},
+): InterstormAPIWebClient {
 	return {
 		search: vi.fn(async () => ({ status: "ok", results: [] })),
 		fetchPage: vi.fn(async () => ({
@@ -22,7 +24,7 @@ function client(
 		})),
 		savePage: vi.fn(async () => ({ status: "ok" })),
 		...overrides,
-	} as unknown as PacaAPIWebClient;
+	} as unknown as InterstormAPIWebClient;
 }
 
 function text(result: any): string {

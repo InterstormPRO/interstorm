@@ -2,9 +2,9 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
 	DEFAULT_RAG_TOP_K,
+	type InterstormAPIRAGClient,
 	type KnowledgeDocument,
 	type KnowledgeFragment,
-	type PacaAPIRAGClient,
 } from "../api/index.js";
 
 const SearchKnowledgeSchema = z.object({
@@ -23,7 +23,7 @@ export function getRAGTools(): Tool[] {
 			name: "rag_search",
 			description:
 				"Search the knowledge bases bound to you: documentation, uploaded files and web pages your team attached to this agent. " +
-				"Use it whenever the answer may live in those materials rather than in this conversation or in Paca's own data — how a system works, " +
+				"Use it whenever the answer may live in those materials rather than in this conversation or in Interstorm PRO's own data — how a system works, " +
 				"what a policy says, what a PDF the user pointed at contains. " +
 				"Returns the matching passages with their text, a relevance score, and the document they came from. " +
 				"Cite what you use by its source name, and quote sparingly. " +
@@ -76,7 +76,7 @@ export const RAG_TOOL_NAMES = ["rag_search", "rag_list_documents"] as const;
 export async function handleRAGTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPIRAGClient,
+	client: InterstormAPIRAGClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "rag_search": {

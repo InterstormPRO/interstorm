@@ -63,15 +63,15 @@ describe("getImageTools", () => {
 });
 
 describe("handleImageTool generate_image", () => {
-	const previous = process.env.PACA_CONVERSATION_ID;
+	const previous = process.env.INTERSTORM_CONVERSATION_ID;
 
 	beforeEach(() => {
-		process.env.PACA_CONVERSATION_ID = "conv-from-env";
+		process.env.INTERSTORM_CONVERSATION_ID = "conv-from-env";
 	});
 
 	afterEach(() => {
-		if (previous === undefined) delete process.env.PACA_CONVERSATION_ID;
-		else process.env.PACA_CONVERSATION_ID = previous;
+		if (previous === undefined) delete process.env.INTERSTORM_CONVERSATION_ID;
+		else process.env.INTERSTORM_CONVERSATION_ID = previous;
 	});
 
 	it("generates in the conversation the MCP server runs in", async () => {
@@ -150,7 +150,7 @@ describe("handleImageTool generate_image", () => {
 	});
 
 	it("refuses to guess a conversation outside a chat", async () => {
-		delete process.env.PACA_CONVERSATION_ID;
+		delete process.env.INTERSTORM_CONVERSATION_ID;
 		const client = makeClient();
 		await expect(
 			handleImageTool("generate_image", { prompt: "a red fox" }, client),

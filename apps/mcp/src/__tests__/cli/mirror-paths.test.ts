@@ -100,18 +100,18 @@ describe("mirrorFileFor", () => {
 		).toBe("Plans.md");
 	});
 
-	it("keeps names that start with .paca- for the mirror's own files", () => {
-		const folder = { r: { parent_id: null, name: ".PACA-base" } };
+	it("keeps names that start with .interstorm- for the mirror's own files", () => {
+		const folder = { r: { parent_id: null, name: ".INTERSTORM-base" } };
 		expect(
 			mirrorFileFor({ id: ID1, title: "t", folder_id: "r" }, folder, new Set()),
-		).toBe("_.PACA-base/t.md");
+		).toBe("_.INTERSTORM-base/t.md");
 		expect(
 			mirrorFileFor(
-				{ id: ID1, title: ".paca-sync.json", folder_id: null },
+				{ id: ID1, title: ".interstorm-sync.json", folder_id: null },
 				{},
 				new Set(),
 			),
-		).toBe("_.paca-sync.json.md");
+		).toBe("_.interstorm-sync.json.md");
 	});
 
 	it("survives a folder cycle and a missing parent", () => {

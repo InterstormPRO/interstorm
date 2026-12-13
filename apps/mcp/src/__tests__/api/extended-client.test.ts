@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIExtendedClient } from "../../api/extended-client.js";
+import { InterstormAPIExtendedClient } from "../../api/extended-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 const CONFIG_WITH_AGENT = { ...CONFIG, agentId: "agent-1" };
@@ -37,7 +37,7 @@ function noContentResponse() {
 	};
 }
 
-describe("PacaAPIExtendedClient", () => {
+describe("InterstormAPIExtendedClient", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
 
 	beforeEach(() => {
@@ -55,41 +55,41 @@ describe("PacaAPIExtendedClient", () => {
 
 	it("includes X-API-Key header", async () => {
 		fetchMock.mockResolvedValue(okEnvelope([]));
-		const client = new PacaAPIExtendedClient(CONFIG);
+		const client = new InterstormAPIExtendedClient(CONFIG);
 		await client.listProjectMembers("p1");
 		expect(fetchMock.mock.calls[0][1].headers["X-API-Key"]).toBe("key123");
 	});
 
 	it("never sends X-Agent-ID, even when agentId is set", async () => {
 		fetchMock.mockResolvedValue(okEnvelope([]));
-		const client = new PacaAPIExtendedClient(CONFIG_WITH_AGENT);
+		const client = new InterstormAPIExtendedClient(CONFIG_WITH_AGENT);
 		await client.listProjectMembers("p1");
 		expect(fetchMock.mock.calls[0][1].headers["X-Agent-ID"]).toBeUndefined();
 	});
 
 	it("omits X-Agent-ID header when agentId is absent", async () => {
 		fetchMock.mockResolvedValue(okEnvelope([]));
-		const client = new PacaAPIExtendedClient(CONFIG);
+		const client = new InterstormAPIExtendedClient(CONFIG);
 		await client.listProjectMembers("p1");
 		expect(fetchMock.mock.calls[0][1].headers["X-Agent-ID"]).toBeUndefined();
 	});
 
 	it("throws on non-OK response", async () => {
 		fetchMock.mockResolvedValue(errorResponse(500, "Server Error"));
-		const client = new PacaAPIExtendedClient(CONFIG);
+		const client = new InterstormAPIExtendedClient(CONFIG);
 		await expect(client.listProjectMembers("p1")).rejects.toThrow("500");
 	});
 
 	it("resolves on 204 No Content without parsing JSON", async () => {
 		fetchMock.mockResolvedValue(noContentResponse());
-		const client = new PacaAPIExtendedClient(CONFIG);
+		const client = new InterstormAPIExtendedClient(CONFIG);
 		await expect(client.deleteProjectRole("p1", "r1")).resolves.toBeUndefined();
 	});
 
 	it("returns raw JSON when response is not a SuccessEnvelope", async () => {
 		const raw = [{ id: "m1" }];
 		fetchMock.mockResolvedValue(rawOk(raw));
-		const client = new PacaAPIExtendedClient(CONFIG);
+		const client = new InterstormAPIExtendedClient(CONFIG);
 		const result = await client.listProjectMembers("p1");
 		expect(result.items).toEqual(raw);
 	});
@@ -100,7 +100,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("listProjectMembers", () => {
 		it("calls GET /api/v1/projects/:id/members, one page at a time", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({ items: [{ id: "m1" }], next_cursor: null }),
 			);
@@ -113,7 +113,7 @@ describe("PacaAPIExtendedClient", () => {
 		});
 
 		it("returns the next cursor instead of fetching the next page", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(
 				okEnvelope({
 					items: [{ id: "m1" }],
@@ -131,7 +131,7 @@ describe("PacaAPIExtendedClient", () => {
 		});
 
 		it("resumes from a cursor and searches by name", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ items: [] }));
 			await client.listProjectMembers("p1", { cursor: "c2", search: "ann" });
 			const url = fetchMock.mock.calls[0][0] as string;
@@ -142,7 +142,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("addProjectMember", () => {
 		it("calls POST /api/v1/projects/:id/members", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "m2" }));
 			const result = await client.addProjectMember("p1", {
 				user_id: "u1",
@@ -156,14 +156,14 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("getMyProjectPermissions", () => {
 		it("returns actions from response", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ actions: ["tasks:write"] }));
 			const result = await client.getMyProjectPermissions("p1");
 			expect(result).toEqual(["tasks:write"]);
 		});
 
 		it("returns an empty list when actions is missing", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({}));
 			const result = await client.getMyProjectPermissions("p1");
 			expect(result).toEqual([]);
@@ -172,7 +172,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("updateProjectMemberRole", () => {
 		it("calls PUT /api/v1/projects/:id/members/:memberId/roles", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "r2" }]));
 			await client.updateProjectMemberRole("p1", "m1", { role_ids: ["r2"] });
 			expect(fetchMock.mock.calls[0][0]).toContain("/members/m1/roles");
@@ -182,7 +182,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("removeProjectMember", () => {
 		it("calls DELETE /api/v1/projects/:id/members/:userId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.removeProjectMember("p1", "u1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/members/u1");
@@ -196,7 +196,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("listProjectRoles", () => {
 		it("calls GET /api/v1/projects/:id/roles", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "r1" }]));
 			const result = await client.listProjectRoles("p1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/roles");
@@ -204,7 +204,7 @@ describe("PacaAPIExtendedClient", () => {
 		});
 
 		it("extracts .items from object response", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ items: [{ id: "r1" }] }));
 			const result = await client.listProjectRoles("p1");
 			expect(result.items).toEqual([{ id: "r1" }]);
@@ -213,7 +213,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("createProjectRole", () => {
 		it("calls POST /api/v1/projects/:id/roles", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "r2" }));
 			await client.createProjectRole("p1", {
 				name: "Dev",
@@ -225,7 +225,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("updateProjectRole", () => {
 		it("calls PUT /api/v1/projects/:id/roles/:roleId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "r1" }));
 			await client.updateProjectRole("p1", "r1", {
 				name: "Lead",
@@ -239,7 +239,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("deleteProjectRole", () => {
 		it("calls DELETE /api/v1/projects/:id/roles/:roleId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteProjectRole("p1", "r1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/roles/r1");
@@ -253,7 +253,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("listTaskTypes", () => {
 		it("calls GET /api/v1/projects/:id/task-types", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "ty1" }]));
 			const result = await client.listTaskTypes("p1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/task-types");
@@ -263,7 +263,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("createTaskType", () => {
 		it("calls POST /api/v1/projects/:id/task-types", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "ty2" }));
 			await client.createTaskType("p1", { name: "Bug" });
 			expect(fetchMock.mock.calls[0][1].method).toBe("POST");
@@ -272,7 +272,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("updateTaskType", () => {
 		it("calls PATCH /api/v1/projects/:id/task-types/:typeId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "ty1" }));
 			await client.updateTaskType("p1", "ty1", { name: "Epic" });
 			expect(fetchMock.mock.calls[0][0]).toContain("/task-types/ty1");
@@ -282,7 +282,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("deleteTaskType", () => {
 		it("calls DELETE /api/v1/projects/:id/task-types/:typeId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteTaskType("p1", "ty1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/task-types/ty1");
@@ -292,7 +292,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("setDefaultTaskType", () => {
 		it("calls PUT /api/v1/projects/:id/task-types/:typeId/set-default", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "ty1", is_default: true }));
 			await client.setDefaultTaskType("p1", "ty1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/set-default");
@@ -306,7 +306,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("listTaskStatuses", () => {
 		it("calls GET /api/v1/projects/:id/task-statuses", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "st1" }]));
 			const result = await client.listTaskStatuses("p1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/task-statuses");
@@ -316,7 +316,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("createTaskStatus", () => {
 		it("calls POST /api/v1/projects/:id/task-statuses", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "st2" }));
 			await client.createTaskStatus("p1", {
 				name: "Done",
@@ -329,7 +329,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("updateTaskStatus", () => {
 		it("calls PATCH /api/v1/projects/:id/task-statuses/:statusId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "st1" }));
 			await client.updateTaskStatus("p1", "st1", { name: "Closed" });
 			expect(fetchMock.mock.calls[0][0]).toContain("/task-statuses/st1");
@@ -339,7 +339,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("deleteTaskStatus", () => {
 		it("calls DELETE /api/v1/projects/:id/task-statuses/:statusId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteTaskStatus("p1", "st1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/task-statuses/st1");
@@ -349,7 +349,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("setDefaultTaskStatus", () => {
 		it("calls PUT .../set-default for task status", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "st1", is_default: true }));
 			await client.setDefaultTaskStatus("p1", "st1");
 			expect(fetchMock.mock.calls[0][0]).toContain(
@@ -365,7 +365,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("listCustomFieldDefinitions", () => {
 		it("calls GET /api/v1/projects/:id/custom-fields", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope([{ id: "cf1" }]));
 			const result = await client.listCustomFieldDefinitions("p1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/custom-fields");
@@ -375,7 +375,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("getCustomFieldDefinition", () => {
 		it("calls GET /api/v1/projects/:id/custom-fields/:fieldId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "cf1" }));
 			const result = await client.getCustomFieldDefinition("p1", "cf1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/custom-fields/cf1");
@@ -385,7 +385,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("createCustomFieldDefinition", () => {
 		it("calls POST /api/v1/projects/:id/custom-fields", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "cf2" }));
 			await client.createCustomFieldDefinition("p1", {
 				field_key: "priority",
@@ -398,7 +398,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("updateCustomFieldDefinition", () => {
 		it("calls PATCH /api/v1/projects/:id/custom-fields/:fieldId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope({ id: "cf1" }));
 			await client.updateCustomFieldDefinition("p1", "cf1", {
 				display_name: "Priority V2",
@@ -410,7 +410,7 @@ describe("PacaAPIExtendedClient", () => {
 
 	describe("deleteCustomFieldDefinition", () => {
 		it("calls DELETE /api/v1/projects/:id/custom-fields/:fieldId", async () => {
-			const client = new PacaAPIExtendedClient(CONFIG);
+			const client = new InterstormAPIExtendedClient(CONFIG);
 			fetchMock.mockResolvedValue(okEnvelope(null));
 			await client.deleteCustomFieldDefinition("p1", "cf1");
 			expect(fetchMock.mock.calls[0][0]).toContain("/custom-fields/cf1");

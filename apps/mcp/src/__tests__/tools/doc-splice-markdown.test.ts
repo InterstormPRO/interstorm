@@ -147,7 +147,7 @@ describe("spliceMarkdown", () => {
 		// Through the real pull, into a file.
 		const server = fakeDocsServer();
 		server.add(docId(1), "Every type", everyType());
-		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "paca-every-"));
+		const dir = fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-every-"));
 		let md: string;
 		try {
 			const said: string[] = [];
@@ -226,7 +226,7 @@ describe("spliceMarkdown", () => {
 		expect(same.changed).toBe(0);
 		const brk = render.match(/^(\*\*\*|---)$/m)?.[0] ?? "***";
 		const at = render.split("\n").indexOf(brk) + 1;
-		// "* - -" is a list item, and "- - -" the same divider Paca writes
+		// "* - -" is a list item, and "- - -" the same divider Interstorm PRO writes
 		// as it does: neither is read as the other, and both are refused
 		// with their line.
 		for (const other of ["* - -", "- - -"]) {
@@ -263,7 +263,7 @@ describe("spliceMarkdown", () => {
 	it("a refusal over a blank line or a wrapped paragraph says what to write, not that a line would be saved as nothing", () => {
 		const blocks = stored("# T\n\nIntro para.\n\n* a\n\nEnd.\n");
 		const render = pulled(blocks);
-		// A list straight after a paragraph: Paca puts a blank line between.
+		// A list straight after a paragraph: Interstorm PRO puts a blank line between.
 		const e1 = refusal(() =>
 			spliceMarkdown(
 				blocks,
@@ -272,7 +272,7 @@ describe("spliceMarkdown", () => {
 		);
 		expect(e1.lines).toEqual([4]);
 		expect(e1.message).toContain(
-			'Paca writes a blank line before line 4 ("* b")',
+			'Interstorm PRO writes a blank line before line 4 ("* b")',
 		);
 		expect(e1.message).not.toContain('as ""');
 		// A paragraph written on two lines.
@@ -280,7 +280,9 @@ describe("spliceMarkdown", () => {
 			spliceMarkdown(blocks, render.replace("Intro para.", "Intro\nnew para.")),
 		);
 		expect(e2.lines).toEqual([3]);
-		expect(e2.message).toContain("Paca keeps a paragraph on one line");
+		expect(e2.message).toContain(
+			"Interstorm PRO keeps a paragraph on one line",
+		);
 		expect(e2.message).toContain("join line 3 with line 4");
 	});
 
@@ -301,7 +303,7 @@ describe("spliceMarkdown", () => {
 		}
 	});
 
-	it("a block Paca would store with spaces at the start or end of its text, which the render does not show, is refused with its line", () => {
+	it("a block Interstorm PRO would store with spaces at the start or end of its text, which the render does not show, is refused with its line", () => {
 		const blocks = stored("# T\n\nIntro here.\n\nOther.\n");
 		const render = pulled(blocks);
 		for (const file of [
@@ -677,7 +679,7 @@ describe("spliceMarkdown", () => {
 		expect(emptied.lines).toEqual([1]);
 	});
 
-	it("refuses Markdown that Paca would write differently, naming the line", () => {
+	it("refuses Markdown that Interstorm PRO would write differently, naming the line", () => {
 		const blocks = stored("intro\n\n* a\n\n* b");
 		expect(pulled(blocks)).toBe("intro\n\n* a\n\n* b\n");
 		const err = refusal(() =>
@@ -710,7 +712,7 @@ describe("spliceMarkdown", () => {
 		const res = spliceMarkdown(blocks, same);
 		expect(res.blocks).toBe(blocks);
 		expect(res.changed).toBe(0);
-		// With an edit: new "-" items and unpadded rows read as Paca writes
+		// With an edit: new "-" items and unpadded rows read as Interstorm PRO writes
 		// them, and the blocks the rules alone touch stay as read.
 		const edited = same
 			.replace("+ b  ", "+ b\n\n- c")
@@ -1086,7 +1088,7 @@ describe("spliceMarkdown fuzz", () => {
 				lists(unpad(body === "" ? "" : `${body}\n`)),
 			);
 			// And, not taking the rules' word for it, the file parses to what
-			// Paca now holds.
+			// Interstorm PRO now holds.
 			const parsed = (x: string) =>
 				JSON.stringify(markdownToBlocknote(x), (k, v) =>
 					k === "id" ? undefined : v,

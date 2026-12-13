@@ -1,5 +1,5 @@
 // grep_docs's notice when the regex scan stops at the total time budget
-// (bot review on Paca-AI/paca#770): the documents cut off are not reported
+// (bot review on InterstormPRO/interstorm#770): the documents cut off are not reported
 // as slow. regexScan is replaced so the 10 s budget need not elapse.
 import { describe, expect, it, vi } from "vitest";
 import { handleFilesystemDocTool } from "../../tools/filesystem-doc-tools.js";

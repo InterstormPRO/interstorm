@@ -647,7 +647,7 @@ describe("spliceEdit refusal messages", () => {
 // Seeded fuzz (from review): random documents, one marker edited; every
 // block outside the edited list run is the same object, and an edit is
 // either applied as asked or refused as unsafe.
-// Bot review on Paca-AI/paca#770: a block that renders to nothing (an empty
+// Bot review on InterstormPRO/interstorm#770: a block that renders to nothing (an empty
 // paragraph) next to a list detached the edit's insertion from the deletion
 // it pairs with, so the edited block lost its id and props, skipped the loss
 // check, and the empty block moved.
@@ -746,7 +746,7 @@ describe("spliceEdit with empty blocks next to lists", () => {
 	});
 });
 
-// Bot review on Paca-AI/paca#770: a refusal named the wrong line for a
+// Bot review on InterstormPRO/interstorm#770: a refusal named the wrong line for a
 // numbered item, whose own render ("1. beta") is not what the list shows.
 describe("spliceEdit refusal lines inside lists", () => {
 	function refusedLines(blocks: any[], oldString: string, newString: string) {

@@ -7,7 +7,7 @@ import type {
 	Document,
 	GitCredential,
 	GitRepository,
-	PacaConfig,
+	InterstormConfig,
 	Project,
 	Sprint,
 	SuccessEnvelope,
@@ -27,18 +27,18 @@ import {
 } from "./paginate.js";
 
 /**
- * Paca API client for interacting with the Paca backend.
+ * Interstorm PRO API client for interacting with the Interstorm PRO backend.
  * Handles authentication, HTTP requests, and format conversions.
  */
-export class PacaAPIClient {
-	private config: PacaConfig;
+export class InterstormAPIClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 
 	/**
-	 * Makes an HTTP request to the Paca API.
+	 * Makes an HTTP request to the Interstorm PRO API.
 	 * Handles SuccessEnvelope wrapper by extracting data.data.
 	 * @param method - HTTP method
 	 * @param path - API path
@@ -58,7 +58,7 @@ export class PacaAPIClient {
 		// Lets core attribute what the agent posts to this conversation; core
 		// ignores it unless the calling agent owns the conversation.
 		if (this.config.conversationId) {
-			headers["X-Paca-Conversation-Id"] = this.config.conversationId;
+			headers["X-Interstorm-Conversation-Id"] = this.config.conversationId;
 		}
 
 		const options: RequestInit = {

@@ -2,7 +2,7 @@
   "lockfileVersion": 1,
   "workspaces": {
     "": {
-      "name": "@paca-ai/paca-mcp",
+      "name": "@interstormpro/interstorm-mcp",
       "dependencies": {
         "@blocknote/core": "^0.48.1",
         "@modelcontextprotocol/sdk": "1.32.0",

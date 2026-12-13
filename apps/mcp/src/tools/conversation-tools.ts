@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIConversationClient } from "../api/index.js";
+import type { InterstormAPIConversationClient } from "../api/index.js";
 import type {
 	AgentConversation,
 	AgentConversationEvent,
@@ -51,11 +51,11 @@ export const CONVERSATION_TOOL_NAMES = [
 
 /**
  * Resolves the conversation a file tool acts on: the explicit argument, or
- * the conversation this MCP server itself runs inside (PACA_CONVERSATION_ID,
+ * the conversation this MCP server itself runs inside (INTERSTORM_CONVERSATION_ID,
  * set by agent-runner for every sandbox turn).
  */
 export function resolveConversationId(explicit?: string): string {
-	const id = explicit?.trim() || process.env.PACA_CONVERSATION_ID;
+	const id = explicit?.trim() || process.env.INTERSTORM_CONVERSATION_ID;
 	if (!id) {
 		throw new Error(
 			"conversationId is required when this MCP server is not running inside a conversation",
@@ -501,7 +501,7 @@ export function formatConversationTranscript(
 export async function handleConversationTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPIConversationClient,
+	client: InterstormAPIConversationClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "read_conversation": {

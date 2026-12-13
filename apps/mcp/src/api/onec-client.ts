@@ -1,4 +1,4 @@
-import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
 
 /** One 1C publication the agent may read, as the API lists it. */
@@ -51,10 +51,10 @@ export interface OnecDataOptions {
  * enabled (anything else is a 404), and an entity set must appear in the
  * publication's $metadata before it can be read.
  */
-export class PacaAPIOnecClient {
-	private config: PacaConfig;
+export class InterstormAPIOnecClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

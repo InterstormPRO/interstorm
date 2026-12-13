@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIDocClient, PacaAPIError } from "../../api/doc-client.js";
+import {
+	InterstormAPIDocClient,
+	InterstormAPIError,
+} from "../../api/doc-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 
@@ -22,14 +25,14 @@ const apiError = (code: string, error: string) => ({
 	error,
 });
 
-describe("PacaAPIDocClient change feed and batch read", () => {
+describe("InterstormAPIDocClient change feed and batch read", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
-	let client: PacaAPIDocClient;
+	let client: InterstormAPIDocClient;
 
 	beforeEach(() => {
 		fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
-		client = new PacaAPIDocClient(CONFIG);
+		client = new InterstormAPIDocClient(CONFIG);
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
@@ -93,7 +96,7 @@ describe("PacaAPIDocClient change feed and batch read", () => {
 			respond(403, apiError("FORBIDDEN", "permission denied")),
 		);
 		const err = await client.getChanges("p1").catch((e) => e);
-		expect(err).toBeInstanceOf(PacaAPIError);
+		expect(err).toBeInstanceOf(InterstormAPIError);
 		expect(err.status).toBe(403);
 	});
 

@@ -1,8 +1,8 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import {
-	type PacaAPIDocClient,
-	PacaAPIError,
+	type InterstormAPIDocClient,
+	InterstormAPIError,
 	type PutByPathInput,
 	type PutByPathResult,
 } from "../api/doc-client.js";
@@ -38,13 +38,13 @@ export interface PushOptions {
 	dryRun: boolean;
 	/** Client label sent with the write. */
 	client: string;
-	/** The Paca server URL; recorded so a push to another server does not
+	/** The Interstorm PRO server URL; recorded so a push to another server does not
 	 *  reuse this one's state. */
 	server?: string;
 }
 
 export type PushClient = Pick<
-	PacaAPIDocClient,
+	InterstormAPIDocClient,
 	"putByPath" | "getByPath" | "batchGet" | "patchDocument"
 >;
 
@@ -73,7 +73,7 @@ export function docPathKey(docPath: string): string {
 }
 
 /**
- * Writes a repository file to its Paca document by path, or a file pull
+ * Writes a repository file to its Interstorm PRO document by path, or a file pull
  * wrote (in a mirror folder) to the document it came from, as an edit of
  * the blocks it changes (see pushMirrorFile). Returns the exit code: 0
  * written or unchanged, 1 error, 2 conflict. Throws UnreachableError when
@@ -105,12 +105,12 @@ export async function runPush(
 		return EXIT.error;
 	}
 	const rel = src.relPath;
-	const statePath = path.join(src.root, ".paca", "push.json");
+	const statePath = path.join(src.root, ".interstorm", "push.json");
 	const server = opts.server ?? "";
 	const baseFor = (file: string) =>
 		path.join(
 			src.root,
-			".paca",
+			".interstorm",
 			"push-base",
 			`${sha256(`${server}\n${opts.projectId}\n${file}`)}.md`,
 		);
@@ -139,7 +139,7 @@ export async function runPush(
 
 	const docPath = opts.path || entry?.doc_path || defaultDocPath(rel);
 	// Two files pushed to one document would overwrite each other. --force
-	// overwrites the Paca copy; it does not make two files share a document.
+	// overwrites the Interstorm PRO copy; it does not make two files share a document.
 	// The path is recorded as typed (messages show it as the user wrote it)
 	// and compared by its key.
 	const key = docPathKey(docPath);
@@ -153,7 +153,7 @@ export async function runPush(
 		.map(([file]) => file)
 		.sort();
 	// Recorded files that are gone were moved (git mv): this file takes over
-	// their entries, so If-Match still catches a change made in Paca. So does
+	// their entries, so If-Match still catches a change made in Interstorm PRO. So does
 	// a recorded name that is this same file (a move that changed only case,
 	// on a case-insensitive file system). Any other file still there blocks.
 	const gone = new Set<string>();
@@ -219,7 +219,7 @@ export async function runPush(
 
 	input.content = markdownToBlocknote(text);
 	// The base copy is kept as the converter writes it, so the conflict diff
-	// against the Paca copy (also converted) shows only real changes.
+	// against the Interstorm PRO copy (also converted) shows only real changes.
 	const canonical = blocknoteToMarkdown(input.content);
 
 	let res: PutByPathResult | undefined;
@@ -229,7 +229,7 @@ export async function runPush(
 				client.putByPath(opts.projectId, input, ifMatch ? { ifMatch } : {}),
 			);
 		} catch (err) {
-			if (!(err instanceof PacaAPIError)) throw err;
+			if (!(err instanceof InterstormAPIError)) throw err;
 			if (err.code === "DOC_PATH_CHANGED" && attempt < 2) continue;
 			return reportWriteError(err, {
 				opts,
@@ -258,7 +258,7 @@ export async function runPush(
 	);
 	if (twin) {
 		io.err(
-			`${docPath} was written, but Paca resolved it to the document ${twin[0]} is pushed to (${twin[1].doc_path}); nothing was recorded. Push ${twin[0]} with --force to put its content back, and pass --path "Folder/Title" to push ${rel} to another document`,
+			`${docPath} was written, but Interstorm PRO resolved it to the document ${twin[0]} is pushed to (${twin[1].doc_path}); nothing was recorded. Push ${twin[0]} with --force to put its content back, and pass --path "Folder/Title" to push ${rel} to another document`,
 		);
 		return EXIT.error;
 	}
@@ -300,7 +300,7 @@ export async function runPush(
 }
 
 async function reportWriteError(
-	err: PacaAPIError,
+	err: InterstormAPIError,
 	ctx: {
 		opts: PushOptions;
 		client: PushClient;
@@ -321,7 +321,7 @@ async function reportWriteError(
 			io.err("use --force to create it again");
 			return EXIT.conflict;
 		}
-		io.err("conflict: the Paca copy changed since the last push");
+		io.err("conflict: the Interstorm PRO copy changed since the last push");
 		io.err(
 			`  written by ${d.updated_by || "someone"}${d.updated_at ? ` at ${d.updated_at}` : ""}`,
 		);
@@ -330,11 +330,13 @@ async function reportWriteError(
 		if (d.task) io.err(`  task: ${d.task}`);
 		// Any failure here (even an unreachable server) still ends as a
 		// conflict, just without the diff.
-		const paca = await call(() =>
+		const interstorm = await call(() =>
 			client.getByPath(opts.projectId, docPath),
 		).catch(() => null);
-		if (paca?.status === "found") {
-			const pacaText = blocknoteToMarkdown(paca.doc.content as any[] | null);
+		if (interstorm?.status === "found") {
+			const interstormText = blocknoteToMarkdown(
+				interstorm.doc.content as any[] | null,
+			);
 			let base: string | null = null;
 			try {
 				base = await fs.readFile(ctx.basePath, "utf8");
@@ -343,17 +345,17 @@ async function reportWriteError(
 			}
 			if (base === null)
 				io.err(
-					`  (the last pushed version is not kept here; showing ${ctx.rel} against the Paca copy)`,
+					`  (the last pushed version is not kept here; showing ${ctx.rel} against the Interstorm PRO copy)`,
 				);
 			const diff = unifiedDiff(
 				base ?? ctx.text,
-				pacaText,
+				interstormText,
 				base === null ? ctx.rel : "last push",
-				"Paca copy",
+				"Interstorm PRO copy",
 			);
 			for (const line of diff.trimEnd().split("\n")) if (line) io.err(line);
 		} else {
-			io.err("  (could not read the Paca copy to show what changed)");
+			io.err("  (could not read the Interstorm PRO copy to show what changed)");
 		}
 		io.err(
 			`merge that change into ${opts.file} and push again, or use --force to overwrite`,
@@ -373,13 +375,15 @@ async function reportWriteError(
 		const s = cur?.status === "found" ? cur.doc.source : null;
 		io.err(
 			s
-				? `${docPath} is a managed copy locked to ${s.repository} (${s.path}); push it from that repository, or unlock it in Paca`
-				: `${docPath} is locked to another repository; unlock it in Paca to push from here`,
+				? `${docPath} is a managed copy locked to ${s.repository} (${s.path}); push it from that repository, or unlock it in Interstorm PRO`
+				: `${docPath} is locked to another repository; unlock it in Interstorm PRO to push from here`,
 		);
 		return EXIT.error;
 	}
 	if (err.code === "DOC_PATH_IS_FOLDER") {
-		io.err(`${docPath} is a folder in Paca; pass --path "Folder/Title"`);
+		io.err(
+			`${docPath} is a folder in Interstorm PRO; pass --path "Folder/Title"`,
+		);
 		return EXIT.error;
 	}
 	io.err(err.message);

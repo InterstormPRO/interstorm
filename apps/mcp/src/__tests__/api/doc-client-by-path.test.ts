@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PacaAPIDocClient, PacaAPIError } from "../../api/doc-client.js";
+import {
+	InterstormAPIDocClient,
+	InterstormAPIError,
+} from "../../api/doc-client.js";
 
 const CONFIG = { baseURL: "https://api.example.com", apiKey: "key123" };
 const DOC = {
@@ -39,14 +42,14 @@ const apiError = (
 	...(details ? { error_details: details } : {}),
 });
 
-describe("PacaAPIDocClient by-path", () => {
+describe("InterstormAPIDocClient by-path", () => {
 	let fetchMock: ReturnType<typeof vi.fn>;
-	let client: PacaAPIDocClient;
+	let client: InterstormAPIDocClient;
 
 	beforeEach(() => {
 		fetchMock = vi.fn();
 		vi.stubGlobal("fetch", fetchMock);
-		client = new PacaAPIDocClient(CONFIG);
+		client = new InterstormAPIDocClient(CONFIG);
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
@@ -95,7 +98,7 @@ describe("PacaAPIDocClient by-path", () => {
 			),
 		);
 		const err = await client.getByPath("p1", "/").catch((e) => e);
-		expect(err).toBeInstanceOf(PacaAPIError);
+		expect(err).toBeInstanceOf(InterstormAPIError);
 		expect(err.status).toBe(400);
 		expect(err.code).toBe("DOC_PATH_INVALID");
 	});
@@ -109,7 +112,7 @@ describe("PacaAPIDocClient by-path", () => {
 			{
 				path: "Plans/Doc",
 				content: [{ type: "paragraph" }],
-				source: { repository: "paca", path: "x.md" },
+				source: { repository: "interstorm", path: "x.md" },
 				lock: true,
 			},
 			{ ifMatch: '"h-1"' },
@@ -127,7 +130,7 @@ describe("PacaAPIDocClient by-path", () => {
 		expect(JSON.parse(init.body)).toEqual({
 			path: "Plans/Doc",
 			content: [{ type: "paragraph" }],
-			source: { repository: "paca", path: "x.md" },
+			source: { repository: "interstorm", path: "x.md" },
 			lock: true,
 		});
 	});
@@ -150,7 +153,7 @@ describe("PacaAPIDocClient by-path", () => {
 		const err = await client
 			.putByPath("p1", { path: "x", content: [] })
 			.catch((e) => e);
-		expect(err).toBeInstanceOf(PacaAPIError);
+		expect(err).toBeInstanceOf(InterstormAPIError);
 		expect(err.status).toBe(412);
 		expect(err.details).toEqual({ content_hash: "h9", note: "fixed typo" });
 		expect(err.message).toContain("version conflict");

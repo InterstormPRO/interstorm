@@ -629,8 +629,8 @@ describe("handleFilesystemDocTool – by-path server", () => {
 		updated_at: "2026-01-01T00:00:00Z",
 	};
 
-	it("write_doc sends a note, a task and the PACA_CLIENT label", async () => {
-		vi.stubEnv("PACA_CLIENT", "claude-code/s1");
+	it("write_doc sends a note, a task and the INTERSTORM_CLIENT label", async () => {
+		vi.stubEnv("INTERSTORM_CLIENT", "claude-code/s1");
 		try {
 			const putByPath = vi.fn().mockResolvedValue({
 				status: "written",
@@ -666,7 +666,7 @@ describe("handleFilesystemDocTool – by-path server", () => {
 	});
 
 	it("write_doc sends no note fields when none are given", async () => {
-		vi.stubEnv("PACA_CLIENT", "");
+		vi.stubEnv("INTERSTORM_CLIENT", "");
 		try {
 			const putByPath = vi.fn().mockResolvedValue({
 				status: "written",

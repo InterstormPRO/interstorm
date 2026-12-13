@@ -98,7 +98,7 @@ describe.skipIf(!hasGit)("git credential helper (real git)", () => {
 	});
 
 	const repo = () => ({
-		providerId: "com.paca.github",
+		providerId: "com.interstorm.github",
 		repoId: "r1",
 		fullName: "acme/web",
 		cloneUrl: url,
@@ -162,7 +162,7 @@ describe.skipIf(!hasGit)("git credential helper (real git)", () => {
 			strategy: "clone",
 			getCredential: cred("read"),
 		});
-		sh(dir, "checkout", "-q", "-b", "paca/feature");
+		sh(dir, "checkout", "-q", "-b", "interstorm/feature");
 		await writeFile(join(dir, "f.txt"), "x\n");
 		sh(dir, "add", ".");
 		sh(dir, "commit", "-qm", "feat");
@@ -186,7 +186,7 @@ describe.skipIf(!hasGit)("git credential helper (real git)", () => {
 				join(root, "acme/web.git"),
 				"rev-parse",
 				"--verify",
-				"refs/heads/paca/feature",
+				"refs/heads/interstorm/feature",
 			),
 		).toMatch(/^[0-9a-f]{40}$/);
 	});

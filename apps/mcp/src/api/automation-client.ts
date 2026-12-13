@@ -9,7 +9,7 @@ import type {
 	AutomationRunStep,
 	AutomationStatus,
 	CreateAutomationInput,
-	PacaConfig,
+	InterstormConfig,
 	SuccessEnvelope,
 	UpdateAutomationInput,
 	UpdateAutomationNodeInput,
@@ -20,10 +20,10 @@ import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 /**
  * API client for automation-graph endpoints.
  */
-export class PacaAPIAutomationClient {
-	private config: PacaConfig;
+export class InterstormAPIAutomationClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

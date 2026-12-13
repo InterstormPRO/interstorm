@@ -5,7 +5,7 @@ import type {
 	CreateCustomFieldInput,
 	CreateViewInput,
 	CustomFieldDefinition,
-	PacaConfig,
+	InterstormConfig,
 	ReorderViewsInput,
 	SuccessEnvelope,
 	TaskPosition,
@@ -19,10 +19,10 @@ import { type Page, type PageOptions, toPage, withPaging } from "./paginate.js";
 /**
  * Extended API client for Views, Custom Fields, and Attachments.
  */
-export class PacaAPIViewsClient {
-	private config: PacaConfig;
+export class InterstormAPIViewsClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 
@@ -323,7 +323,7 @@ export class PacaAPIViewsClient {
 	}
 
 	/**
-	 * Downloads the raw bytes of an attachment through the Paca API itself,
+	 * Downloads the raw bytes of an attachment through the Interstorm PRO API itself,
 	 * rather than via a presigned object-store URL. Presigned URLs are
 	 * rewritten to a browser-facing public host (see the backend's
 	 * STORAGE_PUBLIC_URL), which server-side callers like this MCP server
@@ -358,7 +358,7 @@ export class PacaAPIViewsClient {
 	}
 
 	/**
-	 * Uploads a file as a task attachment via Paca's three-step flow:
+	 * Uploads a file as a task attachment via Interstorm PRO's three-step flow:
 	 * initiate-upload (reserve a File row + presigned PUT URL[s]) → PUT the
 	 * bytes straight to object storage → complete-upload (mark uploaded +
 	 * create the task-attachment link). Handles both the single-part path
@@ -367,7 +367,7 @@ export class PacaAPIViewsClient {
 	 *
 	 * The PUT goes to a presigned URL, which the backend rewrites to its
 	 * browser-facing public host (STORAGE_PUBLIC_URL) — the same host the web
-	 * client uploads through. An MCP server that can reach the Paca API's
+	 * client uploads through. An MCP server that can reach the Interstorm PRO API's
 	 * public base URL (the usual setup for an external agent) can reach it
 	 * too; one confined to an internal Docker network that only resolves
 	 * `api`/`gateway` may not, and should surface the PUT error rather than

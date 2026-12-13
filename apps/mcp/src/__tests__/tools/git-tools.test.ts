@@ -366,7 +366,7 @@ describe("handleGitTool – writes", () => {
 		const client = makeClient({ number: "9" });
 		await handleGitTool(
 			"change_request_open",
-			{ ...base, title: "T", head: "paca/x" },
+			{ ...base, title: "T", head: "interstorm/x" },
 			client,
 		);
 		expect(client.gitRepo).toHaveBeenCalledWith(
@@ -378,7 +378,7 @@ describe("handleGitTool – writes", () => {
 				body: {
 					title: "T",
 					body: "",
-					head: "paca/x",
+					head: "interstorm/x",
 					base: "",
 					draft: false,
 					labels: [],

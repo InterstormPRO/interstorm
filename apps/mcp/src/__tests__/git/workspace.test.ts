@@ -179,7 +179,7 @@ describe("workspace library (real git, local remotes)", () => {
 
 		it("lists linked worktrees", async () => {
 			await clone();
-			await reuse({ worktree: true, createBranch: "paca/a" });
+			await reuse({ worktree: true, createBranch: "interstorm/a" });
 			const r = await inspectWorkspace({
 				git: defaultGitExec,
 				workdir: work,
@@ -245,8 +245,8 @@ describe("workspace library (real git, local remotes)", () => {
 
 		it("starts a new branch from the ref with createBranch", async () => {
 			await clone();
-			const r = await reuse({ createBranch: "paca/task-1" });
-			expect(r).toMatchObject({ ok: true, branch: "paca/task-1" });
+			const r = await reuse({ createBranch: "interstorm/task-1" });
+			expect(r).toMatchObject({ ok: true, branch: "interstorm/task-1" });
 			expect(git(join(work, "web"), "rev-parse", "HEAD")).toBe(
 				git(join(work, "web"), "rev-parse", "origin/main"),
 			);
@@ -254,8 +254,8 @@ describe("workspace library (real git, local remotes)", () => {
 
 		it("refuses to create a branch that already exists", async () => {
 			await clone();
-			await reuse({ createBranch: "paca/dup" });
-			const r = await reuse({ createBranch: "paca/dup" });
+			await reuse({ createBranch: "interstorm/dup" });
+			const r = await reuse({ createBranch: "interstorm/dup" });
 			expect(r.ok).toBe(false);
 			expect(r.problem).toContain("already exists");
 		});
@@ -283,7 +283,7 @@ describe("workspace library (real git, local remotes)", () => {
 			const r = await reuse({ ref: "feature/x", stash: true });
 			expect(r).toMatchObject({ ok: true, branch: "feature/x" });
 			expect(git(dir, "stash", "list")).toContain(
-				"paca: before switching to feature/x",
+				"interstorm: before switching to feature/x",
 			);
 		});
 
@@ -383,7 +383,7 @@ describe("workspace library (real git, local remotes)", () => {
 			await pushUpstream("feature/pr-42", "pr.txt", "pr");
 			const r = await reuse({ ref: "feature/pr-42", worktree: true });
 			expect(r.ok, JSON.stringify(r)).toBe(true);
-			expect(r.path).toBe(join(dir, ".paca-worktrees", "feature-pr-42"));
+			expect(r.path).toBe(join(dir, ".interstorm-worktrees", "feature-pr-42"));
 			expect(r.branch).toBe("feature/pr-42");
 			expect(existsSync(join(r.path!, "pr.txt"))).toBe(true);
 			expect(git(dir, "rev-parse", "--abbrev-ref", "HEAD")).toBe("main"); // main checkout untouched
@@ -435,7 +435,7 @@ describe("workspace library (real git, local remotes)", () => {
 		const setup = async () => {
 			const dir = join(work, "web");
 			await clone();
-			await reuse({ createBranch: "paca/t" });
+			await reuse({ createBranch: "interstorm/t" });
 			return dir;
 		};
 
@@ -449,9 +449,13 @@ describe("workspace library (real git, local remotes)", () => {
 				paths: ["a.txt"],
 				conversationId: "conv-1",
 			});
-			expect(r).toMatchObject({ ok: true, branch: "paca/t", files: ["a.txt"] });
+			expect(r).toMatchObject({
+				ok: true,
+				branch: "interstorm/t",
+				files: ["a.txt"],
+			});
 			expect(git(dir, "log", "-1", "--format=%B")).toContain(
-				"Paca-Run: conv-1",
+				"Interstorm-Run: conv-1",
 			);
 			expect(git(dir, "status", "--porcelain")).toContain("b.txt"); // not staged
 		});
@@ -482,7 +486,7 @@ describe("workspace library (real git, local remotes)", () => {
 				});
 				expect(r.ok, JSON.stringify(r)).toBe(true);
 				expect(git(dir, "log", "-1", "--format=%an <%ae>")).toBe(
-					"Paca Agent <agent@paca.invalid>",
+					"Interstorm PRO Agent <agent@interstorm.invalid>",
 				);
 			} finally {
 				for (const [k, v] of Object.entries(saved)) {

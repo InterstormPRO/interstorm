@@ -43,7 +43,7 @@ const DOC = "# Plan\n\nFirst.\n\nSecond.\n\nThird.\n\nLast.";
 
 async function setup() {
 	const root = fs.realpathSync(
-		fs.mkdtempSync(path.join(os.tmpdir(), "paca-sr-")),
+		fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-sr-")),
 	);
 	const mirror = path.join(root, "m");
 	const server = fakeDocsServer();
@@ -60,7 +60,7 @@ async function setup() {
 				lock: false,
 				force: false,
 				dryRun: false,
-				client: "paca-cli",
+				client: "interstorm-cli",
 			},
 			server.client as any,
 			io,
@@ -75,7 +75,9 @@ async function setup() {
 		mirror,
 		errs,
 		state: () =>
-			JSON.parse(fs.readFileSync(path.join(mirror, ".paca-sync.json"), "utf8")),
+			JSON.parse(
+				fs.readFileSync(path.join(mirror, ".interstorm-sync.json"), "utf8"),
+			),
 		read: () => fs.readFileSync(file, "utf8"),
 		write: (t: string) => fs.writeFileSync(file, t),
 		render: () => blocknoteToMarkdown(server.docs.get(ID)?.content as any[]),
@@ -104,18 +106,18 @@ async function stopped(
 	]);
 	const done = stop.armed;
 	stop.armed = false;
-	fs.rmSync(path.join(h.mirror, ".paca-pull.lock"), { force: true });
+	fs.rmSync(path.join(h.mirror, ".interstorm-pull.lock"), { force: true });
 	return done ? "done" : first;
 }
 
 // The invariant, from outside: whatever stops a pull, and whatever the user
-// does after, when Paca goes back to the earlier version, Paca never ends up
+// does after, when Interstorm PRO goes back to the earlier version, Interstorm PRO never ends up
 // holding the change that was taken back, and the user's edits are never
-// lost (they are in Paca or in the file). Both orders after the stop: pull
+// lost (they are in Interstorm PRO or in the file). Both orders after the stop: pull
 // then push, and push straight away (which must refuse, or send nothing
 // taken back, and whose "run pull first" must then work).
 const UNKNOWN = "the version it was edited from is not known";
-describe("a stopped pull, then Paca goes back to the earlier version", () => {
+describe("a stopped pull, then Interstorm PRO goes back to the earlier version", () => {
 	for (const kind of ["plain", "merge"] as const)
 		for (const mode of ["kill", "throw"] as const)
 			for (const edit of [false, true])
@@ -135,7 +137,7 @@ describe("a stopped pull, then Paca goes back to the earlier version", () => {
 									b[1].content[0].text = "First.";
 								});
 								const where = () =>
-									`${kind} ${mode} n=${n} edit=${edit} ${order}\nPaca:\n${h.render()}\nfile:\n${h.read()}\nerrors:\n${h.errs.join("\n")}`;
+									`${kind} ${mode} n=${n} edit=${edit} ${order}\nInterstorm:\n${h.render()}\nfile:\n${h.read()}\nerrors:\n${h.errs.join("\n")}`;
 								if (order === "push first") {
 									const code = await h.push();
 									expect(h.render(), where()).not.toContain("First, by Ann.");
@@ -183,7 +185,7 @@ describe("a pull that fails after writing a file but before its base copy", () =
 				if (first === "done") break;
 				if (!h.read().includes("First, by Ann.")) continue;
 				const base = fs.readFileSync(
-					path.join(h.mirror, ".paca-base", `${ID}.md`),
+					path.join(h.mirror, ".interstorm-base", `${ID}.md`),
 					"utf8",
 				);
 				if (base.includes("First, by Ann.")) continue;

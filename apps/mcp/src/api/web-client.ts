@@ -1,4 +1,4 @@
-import type { PacaConfig, SuccessEnvelope } from "../types/index.js";
+import type { InterstormConfig, SuccessEnvelope } from "../types/index.js";
 import { formatApiRequestError } from "../utils/index.js";
 
 /**
@@ -96,10 +96,10 @@ export interface SavePageAnswer {
  * agent is not bound to is a 403 on save_page_to_knowledge — one agent can
  * never write into another's materials.
  */
-export class PacaAPIWebClient {
-	private config: PacaConfig;
+export class InterstormAPIWebClient {
+	private config: InterstormConfig;
 
-	constructor(config: PacaConfig) {
+	constructor(config: InterstormConfig) {
 		this.config = config;
 	}
 

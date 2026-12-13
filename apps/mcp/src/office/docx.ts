@@ -21,7 +21,7 @@ import {
 const BORDER_COLOR = "D0D5DD";
 const HEADER_FILL = "F2F4F7";
 const QUOTE_COLOR = "475467";
-const NUMBERING_REFERENCE = "paca-numbered-list";
+const NUMBERING_REFERENCE = "interstorm-numbered-list";
 
 /** Renders the shared block model into a .docx document. */
 export async function renderDocx(input: {
@@ -42,8 +42,8 @@ export async function renderDocx(input: {
 	}
 
 	const document = new Document({
-		creator: "Paca",
-		title: input.title ?? "Paca document",
+		creator: "Interstorm PRO",
+		title: input.title ?? "Interstorm PRO document",
 		styles: {
 			default: {
 				document: { run: { font: "Calibri", size: 22 } },

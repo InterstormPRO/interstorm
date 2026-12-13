@@ -21,12 +21,12 @@ const DOC = [
 	"Last paragraph.",
 ].join("\n\n");
 
-/** Ann's edit in Paca: the first paragraph's text. */
+/** Ann's edit in Interstorm PRO: the first paragraph's text. */
 const annEdits = (text: string) => (b: any[]) => {
 	b[1].content[0].text = text;
 };
 
-describe("pull merges a file edited here with changes made in Paca", () => {
+describe("pull merges a file edited here with changes made in Interstorm PRO", () => {
 	let root: string;
 	let mirror: string;
 	let lines: string[];
@@ -43,7 +43,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 			io,
 		);
 	const push = (
-		file = ".paca/docs/Plan.md",
+		file = ".interstorm/docs/Plan.md",
 		extra: Partial<PushOptions> = {},
 	) =>
 		runPush(
@@ -53,7 +53,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 				lock: false,
 				force: false,
 				dryRun: false,
-				client: "paca-cli",
+				client: "interstorm-cli",
 				...extra,
 			},
 			server.client as any,
@@ -64,15 +64,20 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 	const read = (rel = "Plan.md") => fs.readFileSync(file(rel), "utf8");
 	const write = (text: string, rel = "Plan.md") =>
 		fs.writeFileSync(file(rel), text);
-	const basePath = (id = ID) => path.join(mirror, ".paca-base", `${id}.md`);
+	const basePath = (id = ID) =>
+		path.join(mirror, ".interstorm-base", `${id}.md`);
 	const state = () =>
-		JSON.parse(fs.readFileSync(path.join(mirror, ".paca-sync.json"), "utf8"));
+		JSON.parse(
+			fs.readFileSync(path.join(mirror, ".interstorm-sync.json"), "utf8"),
+		);
 	const stored = (id = ID) => server.docs.get(id)?.content as any[];
 	const render = (id = ID) => blocknoteToMarkdown(stored(id));
 
 	beforeEach(async () => {
-		root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "paca-pm-")));
-		mirror = path.join(root, ".paca", "docs");
+		root = fs.realpathSync(
+			fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-pm-")),
+		);
+		mirror = path.join(root, ".interstorm", "docs");
 		lines = [];
 		server = fakeDocsServer();
 		server.add(
@@ -95,12 +100,12 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		});
 		expect(await pull(), output()).toBe(0);
 		expect(output()).toBe(
-			"1 merged\nmerged Plan.md: your edits and the changes in Paca",
+			"1 merged\nmerged Plan.md: your edits and the changes in Interstorm PRO",
 		);
 		const both = render().replace("Third paragraph.", "Third paragraph, mine.");
 		expect(both).toContain("First paragraph, by Ann.");
 		expect(read()).toBe(both);
-		// Base and state are Paca's version; the file is a local edit of it.
+		// Base and state are Interstorm PRO's version; the file is a local edit of it.
 		expect(fs.readFileSync(basePath(), "utf8")).toBe(render());
 		expect(state().docs[ID]).toMatchObject({
 			content_hash: server.docs.get(ID)?.hash,
@@ -130,7 +135,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		expect(await pull(), output()).toBe(2);
 		expect(output()).toContain("1 conflicted");
 		expect(output()).toContain(
-			"conflict Plan.md: edited here and in Paca (ann, 2026-11-15T09:30:00Z); resolve the marked lines (1 conflict), then push",
+			"conflict Plan.md: edited here and in Interstorm PRO (ann, 2026-11-15T09:30:00Z); resolve the marked lines (1 conflict), then push",
 		);
 		// Each side, read back from the conflict file: the lines outside the
 		// marked blocks plus that side's lines inside them.
@@ -141,13 +146,16 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 				if (l === "<<<<<<< local") at = 0;
 				else if (l === "||||||| base" && at !== null) at = 1;
 				else if (l === "=======" && at !== null) at = 2;
-				else if (l.startsWith(">>>>>>> Paca") && at !== null) at = null;
+				else if (l.startsWith(">>>>>>> Interstorm PRO") && at !== null)
+					at = null;
 				else if (at === null || at === which) out.push(l);
 			}
 			return out.join("\n");
 		};
-		expect(read()).toContain(">>>>>>> Paca (ann, 2026-11-15T09:30:00Z)\n");
-		// The local file is all there, as written. (The base and Paca's
+		expect(read()).toContain(
+			">>>>>>> Interstorm PRO (ann, 2026-11-15T09:30:00Z)\n",
+		);
+		// The local file is all there, as written. (The base and Interstorm PRO's
 		// sides hold their text where it conflicts; lines only one side
 		// changed are already merged outside the markers.)
 		expect(side(0)).toBe(mine);
@@ -191,15 +199,17 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		});
 		lines = [];
 		expect(await pull(), output()).toBe(2);
-		expect(output()).toContain("conflict Code.md: edited here and in Paca");
+		expect(output()).toContain(
+			"conflict Code.md: edited here and in Interstorm PRO",
+		);
 		expect(read("Code.md")).toContain(
-			"```ts\n<<<<<<< local\nconst a = 10;\n||||||| base\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> Paca",
+			"```ts\n<<<<<<< local\nconst a = 10;\n||||||| base\nconst a = 1;\n=======\nconst a = 2;\n>>>>>>> Interstorm PRO",
 		);
 		expect(state().docs[CODE].conflict).toBe(true);
 		// Push refuses: the markers are inside the fence.
 		const sent = server.client.patchDocument.mock.calls.length;
 		lines = [];
-		expect(await push(".paca/docs/Code.md"), output()).toBe(1);
+		expect(await push(".interstorm/docs/Code.md"), output()).toBe(1);
 		expect(output()).toContain("has conflict markers (line 6)");
 		expect(server.client.patchDocument.mock.calls.length).toBe(sent);
 		expect(JSON.stringify(codeText())).not.toContain("<<<<<<<");
@@ -209,7 +219,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		expect(output()).toBe(
 			"1 conflicted\nconflict Code.md: the conflict markers from an earlier pull are still there (line 6); resolve them, then push",
 		);
-		// Deleting the file and pulling would write Paca's version afresh
+		// Deleting the file and pulling would write Interstorm PRO's version afresh
 		// (checked on a copy of the mirror).
 		const copy = path.join(root, "copy");
 		fs.cpSync(mirror, copy, { recursive: true });
@@ -227,12 +237,13 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 			blocknoteToMarkdown(codeText()),
 		);
 		expect(
-			JSON.parse(fs.readFileSync(path.join(copy, ".paca-sync.json"), "utf8"))
-				.docs[CODE].conflict,
+			JSON.parse(
+				fs.readFileSync(path.join(copy, ".interstorm-sync.json"), "utf8"),
+			).docs[CODE].conflict,
 		).toBeUndefined();
 		// Resolved by hand: pull clears the flag, push stores the resolution.
 		const resolved = read("Code.md").replace(
-			/<<<<<<< local\n[\s\S]*?>>>>>>> Paca[^\n]*\n/,
+			/<<<<<<< local\n[\s\S]*?>>>>>>> Interstorm PRO[^\n]*\n/,
 			"const a = 12;\n",
 		);
 		write(resolved, "Code.md");
@@ -241,7 +252,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		expect(output()).toBe("1 modified locally\nmodified locally Code.md");
 		expect(state().docs[CODE].conflict).toBeUndefined();
 		lines = [];
-		expect(await push(".paca/docs/Code.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Code.md"), output()).toBe(0);
 		expect(blocknoteToMarkdown(codeText())).toBe(resolved);
 	});
 
@@ -266,7 +277,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		expect(await pull(), output()).toBe(2);
 		expect(state().docs[CODE].conflict).toBe(true);
 		lines = [];
-		expect(await push(".paca/docs/Code.md"), output()).toBe(1);
+		expect(await push(".interstorm/docs/Code.md"), output()).toBe(1);
 		expect(output()).toContain("has conflict markers");
 		const md = blocknoteToMarkdown(server.docs.get(CODE)?.content as any[]);
 		expect(md).not.toContain("<<<<<<<");
@@ -302,7 +313,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		);
 	});
 
-	it("with no base copy and no snapshot, the file is kept and Paca's version is written next to it", async () => {
+	it("with no base copy and no snapshot, the file is kept and Interstorm PRO's version is written next to it", async () => {
 		// Two writes within 3 minutes: the server dropped the snapshot of the
 		// version pulled.
 		server.options.real = true;
@@ -313,7 +324,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		fs.rmSync(basePath());
 		expect(await pull(), output()).toBe(2);
 		expect(output()).toContain(
-			"kept Plan.md: edited locally, and the version it was pulled at is gone, so the version it was edited from is not known and it is not merged; compare it with Paca's version in Plan.remote.md and save your edits elsewhere, then delete Plan.md and pull, or run pull --force (either replaces Plan.md with Paca's version)",
+			"kept Plan.md: edited locally, and the version it was pulled at is gone, so the version it was edited from is not known and it is not merged; compare it with Interstorm PRO's version in Plan.remote.md and save your edits elsewhere, then delete Plan.md and pull, or run pull --force (either replaces Plan.md with Interstorm PRO's version)",
 		);
 		expect(read()).toBe(mine);
 		expect(read("Plan.remote.md")).toBe(render());
@@ -325,9 +336,9 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		lines = [];
 		expect(await push(), output()).toBe(2);
 		expect(output()).toContain(
-			"Paca's version is in .paca/docs/Plan.remote.md",
+			"Interstorm PRO's version is in .interstorm/docs/Plan.remote.md",
 		);
-		// --force puts Paca's version in place and removes the copy.
+		// --force puts Interstorm PRO's version in place and removes the copy.
 		lines = [];
 		expect(await pull({ force: true }), output()).toBe(0);
 		expect(read()).toBe(render());
@@ -336,7 +347,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		expect(fs.existsSync(file("Plan.remote.md"))).toBe(false);
 	});
 
-	it("a file whose base is gone stays kept when Paca goes back; Paca's version next to it follows Paca, and an edited copy is left alone", async () => {
+	it("a file whose base is gone stays kept when Interstorm PRO goes back; Interstorm PRO's version next to it follows Interstorm PRO, and an edited copy is left alone", async () => {
 		server.options.real = true;
 		const mine = read().replace("Third paragraph.", "Third paragraph, mine.");
 		write(mine);
@@ -401,7 +412,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		};
 		expect(await pull({ git: noGit }), output()).toBe(2);
 		expect(output()).toContain(
-			"kept Plan.md: edited locally, and it could not be merged: git is not installed (or not on the PATH); pull again once git works, or save your edits elsewhere: pull --force replaces Plan.md with Paca's version, discarding your edits in it",
+			"kept Plan.md: edited locally, and it could not be merged: git is not installed (or not on the PATH); pull again once git works, or save your edits elsewhere: pull --force replaces Plan.md with Interstorm PRO's version, discarding your edits in it",
 		);
 		expect(read()).toBe(mine);
 		// Merged once git is there.
@@ -422,7 +433,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		);
 	});
 
-	it("a document moved and changed in Paca while its file was edited: the file moves, then merges", async () => {
+	it("a document moved and changed in Interstorm PRO while its file was edited: the file moves, then merges", async () => {
 		write(read().replace("Third paragraph.", "Third paragraph, mine."));
 		server.edit(ID, annEdits("First paragraph, by Ann."));
 		(server.docs.get(ID) as any).title = "Roadmap";
@@ -448,7 +459,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		);
 	});
 
-	it("a file edited here and unchanged in Paca is reported and left for push", async () => {
+	it("a file edited here and unchanged in Interstorm PRO is reported and left for push", async () => {
 		const mine = read().replace("Third paragraph.", "Third paragraph, mine.");
 		write(mine);
 		expect(await pull(), output()).toBe(0);
@@ -463,15 +474,15 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 				.replace(/\n/g, "\r\n"),
 		);
 		expect(await push(), output()).toBe(0);
-		expect(output()).toContain("normalised .paca/docs/Plan.md");
+		expect(output()).toContain("normalised .interstorm/docs/Plan.md");
 		lines = [];
 		expect(await pull(), output()).toBe(0);
 		expect(output()).toBe("up to date");
 	});
 
-	it("a file that says what Paca now holds, but for the normalising rules, takes Paca's version and reports nothing", async () => {
+	it("a file that says what Interstorm PRO now holds, but for the normalising rules, takes Interstorm PRO's version and reports nothing", async () => {
 		// As a push stopped after its write leaves it: "-" bullets here,
-		// the same item in Paca.
+		// the same item in Interstorm PRO.
 		write(read().replace("* two\n", "* two\n\n- three\n"));
 		server.edit(ID, (b) => {
 			b.splice(6, 0, {
@@ -518,8 +529,8 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		expect(output()).toContain("modified locally Plan.md");
 	});
 
-	it("a merge journal's leftover copy of Paca's version is removed and never taken for a document", async () => {
-		const stray = path.join(mirror, ".paca-base", `${ID}.next.md`);
+	it("a merge journal's leftover copy of Interstorm PRO's version is removed and never taken for a document", async () => {
+		const stray = path.join(mirror, ".interstorm-base", `${ID}.next.md`);
 		fs.writeFileSync(stray, "left by a pull that stopped\n");
 		expect(await pull(), output()).toBe(0);
 		expect(output()).toBe("up to date");
@@ -552,7 +563,7 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		expect(output()).not.toContain("merged");
 	});
 
-	it("a file an interrupted pull wrote into is not merged; only Paca's version is written, next to it", async () => {
+	it("a file an interrupted pull wrote into is not merged; only Interstorm PRO's version is written, next to it", async () => {
 		const mine = read().replace("Third paragraph.", "Third paragraph, mine.");
 		write(mine);
 		server.edit(ID, annEdits("First paragraph, by Ann."));
@@ -560,13 +571,13 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 		const s = state();
 		s.docs[ID].pending_sha256 = [sha("what that pull wrote\n")];
 		fs.writeFileSync(
-			path.join(mirror, ".paca-sync.json"),
+			path.join(mirror, ".interstorm-sync.json"),
 			`${JSON.stringify(s, null, 2)}\n`,
 		);
 		const base = fs.readFileSync(basePath(), "utf8");
 		expect(await pull(), output()).toBe(2);
 		expect(output()).toContain(
-			"kept Plan.md: edited locally, and an interrupted pull may have written into it, so the version it was edited from is not known and it is not merged; compare it with Paca's version in Plan.remote.md and save your edits elsewhere, then delete Plan.md and pull, or run pull --force (either replaces Plan.md with Paca's version)",
+			"kept Plan.md: edited locally, and an interrupted pull may have written into it, so the version it was edited from is not known and it is not merged; compare it with Interstorm PRO's version in Plan.remote.md and save your edits elsewhere, then delete Plan.md and pull, or run pull --force (either replaces Plan.md with Interstorm PRO's version)",
 		);
 		expect(read()).toBe(mine);
 		expect(fs.readFileSync(basePath(), "utf8")).toBe(base);
@@ -610,13 +621,13 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 			},
 		);
 		lines = [];
-		expect(await push(".paca/docs/Notes.md"), output()).toBe(2);
+		expect(await push(".interstorm/docs/Notes.md"), output()).toBe(2);
 		expect(output()).toContain("written by ann at 2026-11-15T09:30:00Z");
 		lines = [];
 		expect(await pull(), output()).toBe(0);
 		expect(output()).toContain("merged Notes.md");
 		lines = [];
-		expect(await push(".paca/docs/Notes.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Notes.md"), output()).toBe(0);
 		const md = render(NOTES);
 		expect(md).toBe(
 			"# Notes\n\nIntro, by Ann.\n\nMiddle.\n\nThird, mine.\n\n* two\n\n* one\n\nEnd.\n",
@@ -648,25 +659,25 @@ describe("pull merges a file edited here with changes made in Paca", () => {
 			b[2].content[0].text = "Middle, by Ann.";
 		});
 		lines = [];
-		expect(await push(".paca/docs/Notes.md"), output()).toBe(2);
+		expect(await push(".interstorm/docs/Notes.md"), output()).toBe(2);
 		lines = [];
 		expect(await pull(), output()).toBe(2);
 		expect(output()).toContain(
-			"conflict Notes.md: edited here and in Paca (ann, 2026-11-15T09:30:00Z); resolve the marked lines (1 conflict), then push",
+			"conflict Notes.md: edited here and in Interstorm PRO (ann, 2026-11-15T09:30:00Z); resolve the marked lines (1 conflict), then push",
 		);
 		expect(read("Notes.md")).toBe(
-			"# Notes\n\nIntro.\n\n<<<<<<< local\nMiddle, mine.\n||||||| base\nMiddle.\n=======\nMiddle, by Ann.\n>>>>>>> Paca (ann, 2026-11-15T09:30:00Z)\n\nEnd.\n",
+			"# Notes\n\nIntro.\n\n<<<<<<< local\nMiddle, mine.\n||||||| base\nMiddle.\n=======\nMiddle, by Ann.\n>>>>>>> Interstorm PRO (ann, 2026-11-15T09:30:00Z)\n\nEnd.\n",
 		);
 		lines = [];
-		expect(await push(".paca/docs/Notes.md"), output()).toBe(1);
+		expect(await push(".interstorm/docs/Notes.md"), output()).toBe(1);
 		expect(output()).toContain("has conflict markers (line 5)");
 		// Resolved by hand.
 		const resolved = "# Notes\n\nIntro.\n\nMiddle, mine and Ann's.\n\nEnd.\n";
 		write(resolved, "Notes.md");
 		lines = [];
-		expect(await push(".paca/docs/Notes.md"), output()).toBe(0);
+		expect(await push(".interstorm/docs/Notes.md"), output()).toBe(0);
 		expect(output()).toBe(
-			"updated Notes from .paca/docs/Notes.md (1 block changed)",
+			"updated Notes from .interstorm/docs/Notes.md (1 block changed)",
 		);
 		expect(render(NOTES)).toBe(resolved);
 		const now = notes();

@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIExtendedClient } from "../api/index.js";
+import type { InterstormAPIExtendedClient } from "../api/index.js";
 import { formatList } from "../utils/index.js";
 
 const ListTaskTypesSchema = z.object({
@@ -345,7 +345,7 @@ Created: ${status.created_at}`;
 export async function handleTaskTypeTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIExtendedClient,
+	client: InterstormAPIExtendedClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "list_task_types": {

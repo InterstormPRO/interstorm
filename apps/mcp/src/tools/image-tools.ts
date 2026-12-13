@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIConversationClient } from "../api/index.js";
+import type { InterstormAPIConversationClient } from "../api/index.js";
 import { formatFileSize } from "../utils/index.js";
 import { resolveConversationId } from "./conversation-tools.js";
 
@@ -63,7 +63,7 @@ export function getImageTools(): Tool[] {
 export async function handleImageTool(
 	toolName: string,
 	args: unknown,
-	client: PacaAPIConversationClient,
+	client: InterstormAPIConversationClient,
 ): Promise<any> {
 	switch (toolName) {
 		case "generate_image": {

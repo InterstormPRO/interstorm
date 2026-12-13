@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { PacaAPIDocClient } from "../api/index.js";
+import type { InterstormAPIDocClient } from "../api/index.js";
 import { moreNotice, pagingFields, pagingProperties } from "../api/paginate.js";
 import { blocknoteToMarkdown, formatToolError } from "../utils/index.js";
 
@@ -148,7 +148,7 @@ Updated: ${comment.updated_at}`;
 export async function handleDocActivityTool(
 	toolName: string,
 	args: any,
-	client: PacaAPIDocClient,
+	client: InterstormAPIDocClient,
 ): Promise<any> {
 	try {
 		switch (toolName) {

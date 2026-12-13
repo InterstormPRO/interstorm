@@ -749,12 +749,16 @@ describe("handleToolCall – web tool routing", () => {
 	it("routes web_search to the web client", async () => {
 		const webClient = fakeWebClient();
 		const result = await handleToolCall(
-			makeRequest("web_search", { query: "paca release notes", top: 3 }),
+			makeRequest("web_search", { query: "interstorm release notes", top: 3 }),
 			{ ...stubClients, webClient },
 		);
 
 		expect(result.isError).toBeUndefined();
-		expect(webClient.search).toHaveBeenCalledWith("paca release notes", 3, 0);
+		expect(webClient.search).toHaveBeenCalledWith(
+			"interstorm release notes",
+			3,
+			0,
+		);
 		expect(result.content[0].text).toContain(
 			"[1] First hit — https://example.com/a",
 		);

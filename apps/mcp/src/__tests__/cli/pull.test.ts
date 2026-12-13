@@ -18,7 +18,7 @@ interface ServerDoc {
 	source?: { repository: string; path: string };
 }
 
-/** A fake Paca: docs and folders you change between pulls, and a feed you
+/** A fake Interstorm PRO: docs and folders you change between pulls, and a feed you
  *  script per call. batchGet answers from the docs. */
 function fakeServer() {
 	const docs = new Map<string, ServerDoc>();
@@ -83,7 +83,7 @@ function tmpFiles(root: string): string[] {
 	const out: string[] = [];
 	const walk = (d: string) => {
 		for (const e of fs.readdirSync(d, { withFileTypes: true })) {
-			if (e.name.startsWith(".paca-tmp-")) out.push(path.join(d, e.name));
+			if (e.name.startsWith(".interstorm-tmp-")) out.push(path.join(d, e.name));
 			if (e.isDirectory()) walk(path.join(d, e.name));
 		}
 	};
@@ -107,12 +107,12 @@ describe("runPull", () => {
 	const read = (f: string) => fs.readFileSync(path.join(dir, f), "utf8");
 	const exists = (f: string) => fs.existsSync(path.join(dir, f));
 	const state = () =>
-		JSON.parse(fs.readFileSync(path.join(dir, ".paca-sync.json"), "utf8"));
+		JSON.parse(fs.readFileSync(path.join(dir, ".interstorm-sync.json"), "utf8"));
 	const pull = (srv: ReturnType<typeof fakeServer>, force = false) =>
 		runPull({ projectId: "p1", dir, force }, srv.client, io);
 
 	beforeEach(() => {
-		dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "paca-pull-")), "m");
+		dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "interstorm-pull-")), "m");
 		lines = [];
 	});
 	afterEach(() =>
@@ -130,7 +130,7 @@ describe("runPull", () => {
 		srv.resetFeed([{ id: "f1", parent_id: null, name: "Plans" }]);
 		expect(await pull(srv)).toBe(0);
 		expect(read("Plans/A.md")).toContain("alpha");
-		expect(read(`.paca-base/${ID(1)}.md`)).toBe(read("Plans/A.md"));
+		expect(read(`.interstorm-base/${ID(1)}.md`)).toBe(read("Plans/A.md"));
 		const s = state();
 		expect(s.project).toBe("p1");
 		expect(s.cursor).toBe("c1");
@@ -156,7 +156,7 @@ describe("runPull", () => {
 		await pull(srv);
 		const before = fs.statSync(path.join(dir, "A.md")).mtimeMs;
 		const stateBefore = fs.readFileSync(
-			path.join(dir, ".paca-sync.json"),
+			path.join(dir, ".interstorm-sync.json"),
 			"utf8",
 		);
 		srv.client.batchGet.mockClear();
@@ -167,7 +167,7 @@ describe("runPull", () => {
 		expect(srv.client.getChanges.mock.calls[1]).toEqual(["p1", "c1"]);
 		expect(srv.client.batchGet).not.toHaveBeenCalled();
 		expect(fs.statSync(path.join(dir, "A.md")).mtimeMs).toBe(before);
-		expect(fs.readFileSync(path.join(dir, ".paca-sync.json"), "utf8")).toBe(
+		expect(fs.readFileSync(path.join(dir, ".interstorm-sync.json"), "utf8")).toBe(
 			stateBefore,
 		);
 		expect(lines).toEqual(["up to date"]);
@@ -221,7 +221,7 @@ describe("runPull", () => {
 		expect(exists("B.md")).toBe(false);
 		expect(read("B2.md")).toContain("two");
 		expect(exists("C.md")).toBe(false);
-		expect(exists(`.paca-base/${ID(3)}.md`)).toBe(false);
+		expect(exists(`.interstorm-base/${ID(3)}.md`)).toBe(false);
 		// Docs the feed lists are fetched (to refresh title and source), but
 		// the renamed one is moved, not written again.
 		expect(srv.client.batchGet.mock.calls.map((c) => c[1])).toEqual([
@@ -392,7 +392,7 @@ describe("runPull", () => {
 		expect(read(`Notes~${ID(1).slice(0, 8)}.md`)).toContain("one");
 	});
 
-	it("never overwrites a file in the mirror that did not come from Paca", async () => {
+	it("never overwrites a file in the mirror that did not come from Interstorm PRO", async () => {
 		const srv = fakeServer();
 		fs.mkdirSync(dir, { recursive: true });
 		fs.writeFileSync(path.join(dir, "A.md"), "mine");
@@ -408,7 +408,7 @@ describe("runPull", () => {
 		expect(read(`A~${ID(1).slice(0, 8)}.md`)).toContain("one");
 	});
 
-	it("a file edited here and in Paca on the same line gets conflict markers, keeps the local text, and exits 2", async () => {
+	it("a file edited here and in Interstorm PRO on the same line gets conflict markers, keeps the local text, and exits 2", async () => {
 		const srv = fakeServer();
 		srv.docs.set(ID(1), {
 			id: ID(1),
@@ -429,13 +429,13 @@ describe("runPull", () => {
 		lines = [];
 		expect(await pull(srv)).toBe(2);
 		expect(read("A.md")).toBe(
-			"<<<<<<< local\nmy local edit\n||||||| base\none\n=======\none v2\n>>>>>>> Paca\n",
+			"<<<<<<< local\nmy local edit\n||||||| base\none\n=======\none v2\n>>>>>>> Interstorm PRO\n",
 		);
 		expect(lines.join("\n")).toContain(
-			"conflict A.md: edited here and in Paca",
+			"conflict A.md: edited here and in Interstorm PRO",
 		);
-		// Base and state are Paca's version: the file is a local edit of it.
-		expect(read(`.paca-base/${ID(1)}.md`)).toBe("one v2\n");
+		// Base and state are Interstorm PRO's version: the file is a local edit of it.
+		expect(read(`.interstorm-base/${ID(1)}.md`)).toBe("one v2\n");
 		expect(state().docs[ID(1)]).toMatchObject({
 			content_hash: "h:one v2",
 			conflict: true,
@@ -450,7 +450,7 @@ describe("runPull", () => {
 					lock: false,
 					force: false,
 					dryRun: false,
-					client: "paca-cli",
+					client: "interstorm-cli",
 				},
 				srv.client as any,
 				io,
@@ -520,7 +520,7 @@ describe("runPull", () => {
 		lines = [];
 		expect(await pull(srv)).toBe(2);
 		expect(lines.join("\n")).toContain(
-			"kept A.md: edited locally; the document was removed in Paca (delete the file, or pull --force to remove it)",
+			"kept A.md: edited locally; the document was removed in Interstorm PRO (delete the file, or pull --force to remove it)",
 		);
 		fs.rmSync(path.join(dir, "A.md"));
 		srv.feed([]);
@@ -640,12 +640,12 @@ describe("runPull", () => {
 		srv.resetFeed();
 		await pull(srv);
 		const stateBefore = fs.readFileSync(
-			path.join(dir, ".paca-sync.json"),
+			path.join(dir, ".interstorm-sync.json"),
 			"utf8",
 		);
 		// The base copy folder is now a file: writing the base copy fails.
-		fs.rmSync(path.join(dir, ".paca-base"), { recursive: true });
-		fs.writeFileSync(path.join(dir, ".paca-base"), "");
+		fs.rmSync(path.join(dir, ".interstorm-base"), { recursive: true });
+		fs.writeFileSync(path.join(dir, ".interstorm-base"), "");
 		srv.docs.set(ID(1), {
 			id: ID(1),
 			title: "A",
@@ -660,7 +660,7 @@ describe("runPull", () => {
 			sha256("one v2\n"),
 		]);
 		// Once fixed, the half-done write is not mistaken for a local edit.
-		fs.rmSync(path.join(dir, ".paca-base"));
+		fs.rmSync(path.join(dir, ".interstorm-base"));
 		srv.feed([srv.entry(srv.docs.get(ID(1)) as ServerDoc)]);
 		expect(await pull(srv)).toBe(0);
 		expect(read("A.md")).toContain("one v2");
@@ -721,7 +721,7 @@ describe("runPull", () => {
 		srv.client.getChanges.mockResolvedValueOnce({ status: "unsupported" });
 		expect(await pull(srv)).toBe(1);
 		expect(lines.join("\n")).toContain(
-			"this Paca server is too old for pull/push",
+			"this Interstorm PRO server is too old for pull/push",
 		);
 	});
 
@@ -755,7 +755,7 @@ describe("runPull", () => {
 		srv.resetFeed([{ id: "fs", parent_id: null, name: "Sub" }]);
 		await pull(srv);
 		const stateBefore = fs.readFileSync(
-			path.join(dir, ".paca-sync.json"),
+			path.join(dir, ".interstorm-sync.json"),
 			"utf8",
 		);
 		fs.writeFileSync(path.join(dir, "A.md"), "LOCAL EDIT\n");
@@ -774,7 +774,7 @@ describe("runPull", () => {
 		}
 		expect(read("A.md")).toBe("LOCAL EDIT\n");
 		expect(tmpFiles(dir)).toEqual([]);
-		expect(fs.readFileSync(path.join(dir, ".paca-sync.json"), "utf8")).toBe(
+		expect(fs.readFileSync(path.join(dir, ".interstorm-sync.json"), "utf8")).toBe(
 			stateBefore,
 		);
 		srv.feed([srv.entry(srv.docs.get(ID(1)) as ServerDoc)]);
@@ -792,7 +792,7 @@ describe("runPull", () => {
 		});
 		srv.resetFeed();
 		await pull(srv);
-		fs.writeFileSync(path.join(dir, `.paca-tmp-move-${ID(1)}`), "LOCAL EDIT\n");
+		fs.writeFileSync(path.join(dir, `.interstorm-tmp-move-${ID(1)}`), "LOCAL EDIT\n");
 		fs.rmSync(path.join(dir, "A.md"));
 		srv.docs.set(ID(1), {
 			id: ID(1),
@@ -804,30 +804,30 @@ describe("runPull", () => {
 		lines = [];
 		expect(await pull(srv)).toBe(2);
 		expect(read("A.md")).toBe(
-			"<<<<<<< local\nLOCAL EDIT\n||||||| base\none\n=======\none v2\n>>>>>>> Paca\n",
+			"<<<<<<< local\nLOCAL EDIT\n||||||| base\none\n=======\none v2\n>>>>>>> Interstorm PRO\n",
 		);
 		expect(lines.join("\n")).toContain(
-			"conflict A.md: edited here and in Paca",
+			"conflict A.md: edited here and in Interstorm PRO",
 		);
 		expect(tmpFiles(dir)).toEqual([]);
 	});
 
-	it("leftover temporary files are removed, other .paca-tmp files are not", async () => {
+	it("leftover temporary files are removed, other .interstorm-tmp files are not", async () => {
 		const srv = fakeServer();
 		srv.docs.set(ID(1), { id: ID(1), title: "A", folder_id: "f", text: "one" });
 		srv.resetFeed([{ id: "f", parent_id: null, name: "F" }]);
 		await pull(srv);
 		fs.writeFileSync(
-			path.join(dir, "F", ".paca-tmp-w-0123456789abcdef"),
+			path.join(dir, "F", ".interstorm-tmp-w-0123456789abcdef"),
 			"half",
 		);
-		fs.writeFileSync(path.join(dir, ".paca-tmp-notes"), "mine");
-		fs.writeFileSync(path.join(dir, "F", ".paca-tmp-123-abc"), "mine too");
+		fs.writeFileSync(path.join(dir, ".interstorm-tmp-notes"), "mine");
+		fs.writeFileSync(path.join(dir, "F", ".interstorm-tmp-123-abc"), "mine too");
 		srv.feed([]);
 		expect(await pull(srv)).toBe(0);
-		expect(exists("F/.paca-tmp-w-0123456789abcdef")).toBe(false);
-		expect(read(".paca-tmp-notes")).toBe("mine");
-		expect(read("F/.paca-tmp-123-abc")).toBe("mine too");
+		expect(exists("F/.interstorm-tmp-w-0123456789abcdef")).toBe(false);
+		expect(read(".interstorm-tmp-notes")).toBe("mine");
+		expect(read("F/.interstorm-tmp-123-abc")).toBe("mine too");
 	});
 
 	it("rolls back a swap of two files when a later step fails", async () => {
@@ -837,13 +837,13 @@ describe("runPull", () => {
 		srv.resetFeed();
 		await pull(srv);
 		const stateBefore = fs.readFileSync(
-			path.join(dir, ".paca-sync.json"),
+			path.join(dir, ".interstorm-sync.json"),
 			"utf8",
 		);
 		srv.docs.set(ID(1), { id: ID(1), title: "Y", folder_id: null, text: "A2" });
 		srv.docs.set(ID(2), { id: ID(2), title: "X", folder_id: null, text: "B1" });
-		fs.rmSync(path.join(dir, ".paca-base"), { recursive: true });
-		fs.writeFileSync(path.join(dir, ".paca-base"), "");
+		fs.rmSync(path.join(dir, ".interstorm-base"), { recursive: true });
+		fs.writeFileSync(path.join(dir, ".interstorm-base"), "");
 		const changes = () =>
 			srv.feed([
 				srv.entry(srv.docs.get(ID(1)) as ServerDoc),
@@ -858,7 +858,7 @@ describe("runPull", () => {
 		expect(tmpFiles(dir)).toEqual([]);
 		// The old state, but for the writes in flight.
 		expect(withoutPending(state())).toEqual(JSON.parse(stateBefore));
-		fs.rmSync(path.join(dir, ".paca-base"));
+		fs.rmSync(path.join(dir, ".interstorm-base"));
 		changes();
 		lines = [];
 		expect(await pull(srv)).toBe(0);
@@ -883,8 +883,8 @@ describe("runPull", () => {
 			folder_id: null,
 			text: "D1",
 		});
-		fs.rmSync(path.join(dir, ".paca-base"), { recursive: true });
-		fs.writeFileSync(path.join(dir, ".paca-base"), "");
+		fs.rmSync(path.join(dir, ".interstorm-base"), { recursive: true });
+		fs.writeFileSync(path.join(dir, ".interstorm-base"), "");
 		const changes = () =>
 			srv.feed(
 				[1, 2, 3, 4].map((n) => srv.entry(srv.docs.get(ID(n)) as ServerDoc)),
@@ -896,7 +896,7 @@ describe("runPull", () => {
 		expect(read("Z.md").trim()).toBe("C1");
 		expect(exists("New.md")).toBe(false);
 		expect(tmpFiles(dir)).toEqual([]);
-		fs.rmSync(path.join(dir, ".paca-base"));
+		fs.rmSync(path.join(dir, ".interstorm-base"));
 		changes();
 		expect(await pull(srv)).toBe(0);
 		expect(read("Y.md").trim()).toBe("A2");
@@ -912,7 +912,7 @@ describe("runPull", () => {
 		await pull(srv);
 		fs.rmSync(path.join(dir, "F"), { recursive: true });
 		fs.writeFileSync(path.join(dir, "F"), "a file now");
-		fs.writeFileSync(path.join(dir, `.paca-tmp-move-${ID(1)}`), "LOCAL EDIT\n");
+		fs.writeFileSync(path.join(dir, `.interstorm-tmp-move-${ID(1)}`), "LOCAL EDIT\n");
 		srv.feed([]);
 		lines = [];
 		const code = await pull(srv);
@@ -936,7 +936,7 @@ describe("runPull", () => {
 		const codes = await Promise.all([pull(srv), pull(srv)]);
 		expect(codes.sort()).toEqual([0, 1]);
 		expect(lines.join("\n")).toContain("another pull is running in");
-		expect(exists(".paca-pull.lock")).toBe(false);
+		expect(exists(".interstorm-pull.lock")).toBe(false);
 	});
 
 	it("a lock held by a running process stops the pull", async () => {
@@ -946,12 +946,12 @@ describe("runPull", () => {
 			pid: process.pid,
 			started: "2026-11-14T00:00:00Z",
 		});
-		fs.writeFileSync(path.join(dir, ".paca-pull.lock"), lock);
+		fs.writeFileSync(path.join(dir, ".interstorm-pull.lock"), lock);
 		lines = [];
 		expect(await pull(srv)).toBe(1);
 		expect(lines.join("\n")).toContain("another pull is running in");
 		expect(srv.client.getChanges).not.toHaveBeenCalled();
-		expect(read(".paca-pull.lock")).toBe(lock);
+		expect(read(".interstorm-pull.lock")).toBe(lock);
 	});
 
 	it("a stale lock is taken over and reported", async () => {
@@ -964,14 +964,14 @@ describe("runPull", () => {
 		});
 		fs.mkdirSync(dir, { recursive: true });
 		fs.writeFileSync(
-			path.join(dir, ".paca-pull.lock"),
+			path.join(dir, ".interstorm-pull.lock"),
 			JSON.stringify({ pid: 2 ** 22 + 12345, started: "2026-11-14T00:00:00Z" }),
 		);
 		srv.resetFeed();
 		lines = [];
 		expect(await pull(srv)).toBe(0);
 		expect(lines.join("\n")).toContain("stale lock");
-		expect(exists(".paca-pull.lock")).toBe(false);
+		expect(exists(".interstorm-pull.lock")).toBe(false);
 	});
 
 	it("an empty lock file older than 10 seconds is taken over", async () => {
@@ -983,7 +983,7 @@ describe("runPull", () => {
 			text: "one",
 		});
 		fs.mkdirSync(dir, { recursive: true });
-		const lock = path.join(dir, ".paca-pull.lock");
+		const lock = path.join(dir, ".interstorm-pull.lock");
 		fs.writeFileSync(lock, "");
 		const old = new Date(Date.now() - 60_000);
 		fs.utimesSync(lock, old, old);
@@ -991,13 +991,13 @@ describe("runPull", () => {
 		lines = [];
 		expect(await pull(srv)).toBe(0);
 		expect(lines.join("\n")).toContain("stale lock");
-		expect(exists(".paca-pull.lock")).toBe(false);
+		expect(exists(".interstorm-pull.lock")).toBe(false);
 	});
 
 	it("a fresh empty lock file still counts as held", async () => {
 		const srv = fakeServer();
 		fs.mkdirSync(dir, { recursive: true });
-		fs.writeFileSync(path.join(dir, ".paca-pull.lock"), "");
+		fs.writeFileSync(path.join(dir, ".interstorm-pull.lock"), "");
 		lines = [];
 		expect(await pull(srv)).toBe(1);
 		expect(lines.join("\n")).toContain("another pull is running in");
@@ -1007,7 +1007,7 @@ describe("runPull", () => {
 		const srv = fakeServer();
 		srv.client.getChanges.mockRejectedValueOnce(new Error("boom"));
 		await expect(pull(srv)).rejects.toThrow("boom");
-		expect(exists(".paca-pull.lock")).toBe(false);
+		expect(exists(".interstorm-pull.lock")).toBe(false);
 	});
 
 	it("a file at a folder's path gives the folder another name", async () => {
@@ -1163,8 +1163,8 @@ describe("runPull", () => {
 			folder_id: null,
 			text: "two",
 		});
-		fs.rmSync(path.join(dir, ".paca-base"), { recursive: true });
-		fs.writeFileSync(path.join(dir, ".paca-base"), "");
+		fs.rmSync(path.join(dir, ".interstorm-base"), { recursive: true });
+		fs.writeFileSync(path.join(dir, ".interstorm-base"), "");
 		const changes = () =>
 			srv.feed([
 				srv.entry(srv.docs.get(ID(1)) as ServerDoc),
@@ -1172,7 +1172,7 @@ describe("runPull", () => {
 			]);
 		changes();
 		await expect(pull(srv)).rejects.toThrow();
-		fs.rmSync(path.join(dir, ".paca-base"));
+		fs.rmSync(path.join(dir, ".interstorm-base"));
 		changes();
 		expect(await pull(srv)).toBe(0);
 		const mds = fs
@@ -1202,12 +1202,12 @@ describe("runPull", () => {
 		expect(lines.join("\n")).toContain("Plans");
 	});
 
-	it("refuses a symlinked .paca-base", async () => {
+	it("refuses a symlinked .interstorm-base", async () => {
 		const srv = fakeServer();
 		const outside = path.join(path.dirname(dir), "outside");
 		fs.mkdirSync(dir, { recursive: true });
 		fs.mkdirSync(outside);
-		fs.symlinkSync(outside, path.join(dir, ".paca-base"));
+		fs.symlinkSync(outside, path.join(dir, ".interstorm-base"));
 		srv.docs.set(ID(1), {
 			id: ID(1),
 			title: "x",
@@ -1289,7 +1289,7 @@ describe("runPull", () => {
 			content_hash: "x",
 			file_sha256: "y",
 		};
-		fs.writeFileSync(path.join(dir, ".paca-sync.json"), JSON.stringify(s));
+		fs.writeFileSync(path.join(dir, ".interstorm-sync.json"), JSON.stringify(s));
 		srv.resetFeed();
 		lines = [];
 		expect(await pull(srv)).toBe(0);

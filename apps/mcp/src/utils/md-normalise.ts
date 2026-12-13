@@ -16,7 +16,7 @@
 // - outside fenced code, a numbered item after the first in its list reads
 //   with the number its place gives it (the first item's number, the
 //   list's start, counted on), as Markdown reads it: "1." for every item
-//   reads as Paca's "1.", "2.", "3.";
+//   reads as Interstorm PRO's "1.", "2.", "3.";
 // - outside fenced code, a table row reads with its cells trimmed, and a
 //   table's second row, its delimiter row ("| --- | :-: |"), as just its
 //   alignment.

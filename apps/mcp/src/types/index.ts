@@ -1,4 +1,4 @@
-export interface PacaConfig {
+export interface InterstormConfig {
 	apiKey: string;
 	baseURL: string;
 	/**
@@ -28,14 +28,14 @@ export interface PacaConfig {
 	/**
 	 * UUID of the conversation this MCP server instance is running as part
 	 * of — set unconditionally by agent-runner's buildMCPServers
-	 * (PACA_CONVERSATION_ID), unlike projectId. Unset only for a personal API
+	 * (INTERSTORM_CONVERSATION_ID), unlike projectId. Unset only for a personal API
 	 * key running outside any conversation.
 	 */
 	conversationId?: string;
 	/**
-	 * Names (e.g. "com.paca.github") of the Git provider plugins installed,
+	 * Names (e.g. "com.interstorm.github") of the Git provider plugins installed,
 	 * forwarded from the agent-runner trigger's repo_plugin_ids field as
-	 * PACA_REPO_PLUGIN_IDS (comma-separated). Only used to decide whether the
+	 * INTERSTORM_REPO_PLUGIN_IDS (comma-separated). Only used to decide whether the
 	 * Git tools are offered; the tools themselves talk to core. Empty or unset
 	 * means no Git provider is installed, in which case the
 	 * repo tools (list_repositories/clone_repository/push_branch) are hidden
@@ -521,7 +521,7 @@ export interface ViewConfig {
 	field_sum?: string;
 	slice_by?: string;
 	filters?: ViewFilters;
-	/** Required when view_type is "plugin": the reverse-DNS plugin manifest ID that provides this view (e.g. "com.paca.dashboard"). On update_view, null explicitly clears an existing binding. */
+	/** Required when view_type is "plugin": the reverse-DNS plugin manifest ID that provides this view (e.g. "com.interstorm.dashboard"). On update_view, null explicitly clears an existing binding. */
 	plugin_manifest_id?: string | null;
 	/** Required when view_type is "plugin": the component name from that plugin's "view" extension point (e.g. "DashboardIntegrationView"). On update_view, null explicitly clears an existing binding. */
 	plugin_component?: string | null;
@@ -1051,7 +1051,7 @@ export interface GitCredential {
 }
 
 /**
- * A comment pinned to one element of one page, created via the Paca browser
+ * A comment pinned to one element of one page, created via the Interstorm PRO browser
  * extension while viewing a forwarded port of a running environment. Mirrors
  * services/api's PageAnnotationResponse — see
  * services/api/internal/transport/http/dto/annotation_dto.go.

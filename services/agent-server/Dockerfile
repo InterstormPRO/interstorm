@@ -20,15 +20,15 @@
 # `v1.50.1` tag spellings resolve identically) returned this OCI image
 # index's Docker-Content-Digest, and the image was then pulled and run
 # end-to-end against that exact digest — `goose --version` reports 1.50.1,
-# `goose acp --help` still runs (the ACP server subcommand Paca launches via
+# `goose acp --help` still runs (the ACP server subcommand Interstorm PRO launches via
 # apps/acp-bridge's provider registry), and grepping the binary for
 # `load_skill` still finds 8 matches, same count as the 1.46.0 image this
-# replaces — Paca's bundled `paca` skill
+# replaces — Interstorm PRO's bundled `interstorm` skill
 # (services/api/internal/platform/bundledskills.go) keeps working.
 #
 # The E2E suite's raw-upstream-image subset (needs only this digest, no
 # Node/MCP build) was actually run against it, not just this Dockerfile's
-# usual instruction to do so: `PACA_E2E=1 go test ./test/e2e/... -run
+# usual instruction to do so: `INTERSTORM_E2E=1 go test ./test/e2e/... -run
 # 'TestACPClientAgainstRealGooseContainer|TestSandboxManagerLifecycle'`
 # (2026-09-15) — both passed, exercising the real acp.Client handshake
 # (types.go's agentCapabilities.loadSession check included) and
@@ -46,18 +46,18 @@
 # own crates/goose-providers source rather than carried over unverified.
 #
 # When rotating this digest again, run the full E2E suite
-# (services/agent-runner/test/e2e, PACA_E2E=1) against the new one before
+# (services/agent-runner/test/e2e, INTERSTORM_E2E=1) against the new one before
 # changing it here — the ACP wire format and container behavior were only
 # ever verified against this specific digest.
 FROM ghcr.io/aaif-goose/goose@sha256:90ed80a60e11ad23b462b455c8541b3dfca48eba0a34f12b4f124f1fd1c91ec3
 
 # The base image has no Node.js at all (confirmed directly: `node`/`npm` are
-# both "not found") — needed because the Paca MCP server executor.go spawns
-# for every conversation runs via `npx -y @paca-ai/paca-mcp`. Installed from
+# both "not found") — needed because the Interstorm PRO MCP server executor.go spawns
+# for every conversation runs via `npx -y @interstormpro/interstorm-mcp`. Installed from
 # NodeSource since Debian bookworm's own apt repos only carry a much older
-# Node than @paca-ai/paca-mcp's package.json requires.
+# Node than @interstormpro/interstorm-mcp's package.json requires.
 #
-# Also pre-installs the Paca MCP server globally so `npx -y @paca-ai/paca-mcp`
+# Also pre-installs the Interstorm PRO MCP server globally so `npx -y @interstormpro/interstorm-mcp`
 # resolves from the local install instead of downloading the package on
 # every ephemeral sandbox container boot — same rationale as the old
 # OpenHands-based Dockerfile's equivalent step.
@@ -84,7 +84,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates gnupg docker.io \
     && curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
-    && npm install -g @paca-ai/paca-mcp \
+    && npm install -g @interstormpro/interstorm-mcp \
     && rm -rf /home/goose/.npm \
     && apt-get purge -y gnupg \
     && apt-get autoremove -y \
@@ -94,7 +94,7 @@ RUN apt-get update \
 
 # General-purpose developer tools an agent commonly reaches for mid-task
 # that the base image (and the layer above, which only covers what Node/the
-# Paca MCP server itself needs) doesn't provide — installed once here so a
+# Interstorm PRO MCP server itself needs) doesn't provide — installed once here so a
 # conversation never has to `apt-get install` them itself the way one
 # actually did (see the `sudo`/permission-denied failure this whole image's
 # root-user switch above was written to fix): ripgrep and tree specifically
@@ -171,16 +171,16 @@ RUN apt-get update \
 # reportlab and Pillow were added later (slides, generated PDFs, image work)
 # and are subject to the same rule: measure, then update the table in
 # docs/ai-agent/sandbox-libs.md.
-COPY requirements.txt /tmp/paca-requirements.txt
-RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/paca-requirements.txt \
-    && rm -f /tmp/paca-requirements.txt \
+COPY requirements.txt /tmp/interstorm-requirements.txt
+RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/interstorm-requirements.txt \
+    && rm -f /tmp/interstorm-requirements.txt \
     && python3 -c "import matplotlib, pandas, openpyxl, docx, pptx, pdfminer, reportlab, PIL, requests; print('sandbox python libraries ok')"
 
 # Coding CLIs for provider_cli-type agents — Goose's own "CLI providers"
 # feature (GOOSE_PROVIDER=claude-code|codex|cursor-agent|gemini-cli, see
 # https://goose-docs.ai/docs/guides/cli-providers/) shells out to whichever
 # one of these a given agent is configured for; see
-# internal/executor/providercli for how Paca syncs that agent's MCP
+# internal/executor/providercli for how Interstorm PRO syncs that agent's MCP
 # servers/skills into each CLI's own config afterward. Nothing here
 # performs any authentication — every CLI still needs its own login (an
 # injected API-key env var, or an interactive `<cli> login` run in the
@@ -226,14 +226,14 @@ RUN PIP_BREAK_SYSTEM_PACKAGES=1 pip3 install --no-cache-dir -r /tmp/paca-require
 # call the CLI itself makes is silently dropped before it ever reaches
 # Goose, so it can never become an ACP tool_call/tool_call_update
 # notification, and (separately) neither raw provider has any real session-
-# resume mechanism, so Paca's own conversation memory breaks across
+# resume mechanism, so Interstorm PRO's own conversation memory breaks across
 # reconnects. Goose's own provider metadata already marks claude-code
 # "[Deprecated: use claude-acp instead]" for exactly this — claude-acp/
 # codex-acp are real ACP agent implementations that relay their own
 # session/update stream (tool calls included) straight through Goose,
 # instead of Goose trying to re-derive it from a wrapped CLI's raw output.
 # See executor/provider.go's gooseCLIProviderID for where cli_provider
-# "claude-code"/"codex" (Paca's own stable values, unchanged) get translated
+# "claude-code"/"codex" (Interstorm PRO's own stable values, unchanged) get translated
 # to the "claude-acp"/"codex-acp" GOOSE_PROVIDER values these packages
 # register. Verified live (2026-09-04): claude-acp correctly preserved
 # conversation memory across a reconnect where claude-code lost it, using
@@ -250,9 +250,9 @@ RUN npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli \
     && ln -sf /home/goose/.local/bin/cursor-agent /usr/local/bin/cursor-agent
 
 # Provider-CLI login state must live on the environment's persistent volume
-# (/home/paca/workspaces is the only path that survives a container/Pod
+# (/home/interstorm/workspaces is the only path that survives a container/Pod
 # recreate). Each CLI's config dir is therefore a symlink, baked in here,
-# onto /home/paca/workspaces/.cli-home/<cli_provider> — so a login made at any
+# onto /home/interstorm/workspaces/.cli-home/<cli_provider> — so a login made at any
 # time, even from the environment terminal before any conversation has run,
 # is written straight to the volume. (Creating a real directory first and
 # swapping it for a symlink later destroyed a just-completed login: the first
@@ -267,7 +267,7 @@ RUN npm install -g @anthropic-ai/claude-code @openai/codex @google/gemini-cli \
 # lost on recreate. Verified against claude 2.1.284: `claude auth status`
 # reports configDirectory and creates .claude.json under it. Codex/Gemini/
 # Cursor keep all their state inside their one config dir.
-ENV CLAUDE_CONFIG_DIR=/home/paca/workspaces/.cli-home/claude-code
+ENV CLAUDE_CONFIG_DIR=/home/interstorm/workspaces/.cli-home/claude-code
 # `ln -sfn` onto an existing real directory would create the link INSIDE it
 # and still exit 0, so any leftover empty directory is removed first (rmdir
 # fails the build if an installer put real content there), and every link is
@@ -276,8 +276,8 @@ RUN set -e; \
     for pair in claude-code:.claude codex:.codex cursor-agent:.cursor gemini-cli:.gemini; do \
       provider="${pair%%:*}"; dir="/home/goose/${pair#*:}"; \
       if [ -d "$dir" ] && [ ! -L "$dir" ]; then rmdir "$dir"; fi; \
-      ln -sfn "/home/paca/workspaces/.cli-home/$provider" "$dir"; \
-      test "$(readlink "$dir")" = "/home/paca/workspaces/.cli-home/$provider"; \
+      ln -sfn "/home/interstorm/workspaces/.cli-home/$provider" "$dir"; \
+      test "$(readlink "$dir")" = "/home/interstorm/workspaces/.cli-home/$provider"; \
     done
 
 # Real sshd for static environments' layer-4 SSH access (see
@@ -303,17 +303,17 @@ RUN set -e; \
 # pulling in PAM's account/session machinery for a single-user container
 # with no real accounts to manage.
 RUN mkdir -p /etc/ssh/sshd_config.d
-COPY <<'EOF' /etc/ssh/sshd_config.d/paca-environment.conf
+COPY <<'EOF' /etc/ssh/sshd_config.d/interstorm-environment.conf
 Port 2222
 PermitRootLogin prohibit-password
 PasswordAuthentication no
 PubkeyAuthentication yes
 UsePAM no
-AuthorizedKeysFile /home/paca/workspaces/.ssh_authorized_keys
-HostKey /home/paca/workspaces/.ssh_host_keys/ssh_host_ed25519_key
+AuthorizedKeysFile /home/interstorm/workspaces/.ssh_authorized_keys
+HostKey /home/interstorm/workspaces/.ssh_host_keys/ssh_host_ed25519_key
 EOF
 
-# ── Fork overlay: the fork's own Paca MCP server ────────────────────────────
+# ── Fork overlay: the fork's own Interstorm PRO MCP server ────────────────────────────
 # The install above comes from the npm registry, and this image's build
 # context is services/agent-server alone — so apps/mcp is unreachable from
 # here via COPY no matter how often this image is rebuilt. A fork's CI builds
@@ -327,10 +327,10 @@ EOF
 # while a directory install would symlink it into /tmp (deleted below) and
 # would run the package's `prepare` script, which needs the fork's devDeps.
 # --force replaces the same-name npm install above instead of no-op'ing.
-COPY mcp-dist/ /tmp/paca-mcp/
-RUN if ls /tmp/paca-mcp/*.tgz >/dev/null 2>&1; then \
-        npm install -g --force --no-fund --no-audit /tmp/paca-mcp/*.tgz \
-        && command -v paca >/dev/null; \
+COPY mcp-dist/ /tmp/interstorm-mcp/
+RUN if ls /tmp/interstorm-mcp/*.tgz >/dev/null 2>&1; then \
+        npm install -g --force --no-fund --no-audit /tmp/interstorm-mcp/*.tgz \
+        && command -v interstorm >/dev/null; \
     fi \
-    && if [ -f /tmp/paca-mcp/FORK_REV ]; then cp /tmp/paca-mcp/FORK_REV /opt/paca-mcp-fork-rev; fi \
-    && rm -rf /tmp/paca-mcp /home/goose/.npm
+    && if [ -f /tmp/interstorm-mcp/FORK_REV ]; then cp /tmp/interstorm-mcp/FORK_REV /opt/interstorm-mcp-fork-rev; fi \
+    && rm -rf /tmp/interstorm-mcp /home/goose/.npm

@@ -111,7 +111,7 @@ export interface ActivityPaneConfig<T extends ActivityEntry> {
 
 type ActivityFilter = "comments" | "all";
 
-const ACTIVITY_FILTER_STORAGE_KEY = "paca:activity-filter";
+const ACTIVITY_FILTER_STORAGE_KEY = "interstorm:activity-filter";
 
 function readStoredActivityFilter(): ActivityFilter {
 	try {
@@ -301,7 +301,7 @@ export function ActivityPane<T extends ActivityEntry>({
 
 	// Posts the whole batch as one reply that @-mentions the asking agent, so the
 	// comment-mention trigger wakes it up with every answer at once. The answers
-	// ride on a `paca-ask-answer` block: read as fenced JSON by the agent (the
+	// ride on a `interstorm-ask-answer` block: read as fenced JSON by the agent (the
 	// activity feed converts comment blocks to Markdown), rendered as a list.
 	const answerAsk = async (entry: T, answers: AskAnswer[]) => {
 		if (!addComment) return;

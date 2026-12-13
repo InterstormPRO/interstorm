@@ -2,7 +2,7 @@ import { toast } from "@/components/ui/toast";
 import i18n from "@/i18n";
 
 // navigator.clipboard is only defined in a secure context (https or
-// localhost). Paca is commonly served over plain http (LAN IP, internal
+// localhost). Interstorm PRO is commonly served over plain http (LAN IP, internal
 // hostname), where navigator.clipboard is undefined and writeText can't be
 // used. document.execCommand("copy") has no such restriction, so it's the
 // fallback whenever the modern API is unavailable or rejects.

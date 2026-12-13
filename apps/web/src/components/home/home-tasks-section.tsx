@@ -13,7 +13,7 @@ type HomeTasksView = "list" | "calendar";
  *  still holding "list" would pin every existing user onto the old default
  *  forever. Starting fresh at v2 lets the new default land while a deliberate
  *  switch keeps working exactly as it did. */
-export const HOME_TASKS_VIEW_STORAGE_KEY = "paca:home-tasks-view:v2";
+export const HOME_TASKS_VIEW_STORAGE_KEY = "interstorm:home-tasks-view:v2";
 
 const DEFAULT_VIEW: HomeTasksView = "calendar";
 

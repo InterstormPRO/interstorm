@@ -34,7 +34,7 @@ interface ManagedCopyBannerProps {
 
 /**
  * Shown above a document that an agent pushes from a repository file: says
- * where it comes from and whether edits made in Paca are allowed. The page
+ * where it comes from and whether edits made in Interstorm PRO are allowed. The page
  * owns the lock request; `locked` is always the state the server last sent.
  */
 export function ManagedCopyBanner({

@@ -25,7 +25,7 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
 		);
 		const a = document.createElement("a");
 		a.href = url;
-		a.download = "paca-recovery-codes.txt";
+		a.download = "interstorm-recovery-codes.txt";
 		a.click();
 		URL.revokeObjectURL(url);
 	}

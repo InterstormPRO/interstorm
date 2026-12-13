@@ -1476,7 +1476,7 @@ describe("chatSessionApiErrorMessage", () => {
 	});
 });
 
-// The agent-runner's chatloop emits this Paca-only event (not an ACP kind)
+// The agent-runner's chatloop emits this Interstorm-only event (not an ACP kind)
 // before the first reply chunk when an auto-mode knowledge search kept
 // passages — see services/agent-runner's chatloop.emitRAGSources.
 function ragSourcesEvent(

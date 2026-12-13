@@ -111,7 +111,9 @@ describe("useLoginForm", () => {
 		});
 
 		try {
-			renderHook(() => useLoginForm("/plugins/com.paca.github/cb?code=1"));
+			renderHook(() =>
+				useLoginForm("/plugins/com.interstorm.github/cb?code=1"),
+			);
 			await act(async () => {
 				await mocks.capturedOnSubmit?.({
 					value: {
@@ -128,7 +130,9 @@ describe("useLoginForm", () => {
 			});
 		}
 
-		expect(assign).toHaveBeenCalledWith("/plugins/com.paca.github/cb?code=1");
+		expect(assign).toHaveBeenCalledWith(
+			"/plugins/com.interstorm.github/cb?code=1",
+		);
 		expect(mocks.navigateMock).not.toHaveBeenCalled();
 	});
 

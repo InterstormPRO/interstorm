@@ -1,4 +1,4 @@
-export const ACTIVITY_WIDTH_STORAGE_KEY = "paca:activity-pane-width";
+export const ACTIVITY_WIDTH_STORAGE_KEY = "interstorm:activity-pane-width";
 export const ACTIVITY_WIDTH_DEFAULT = 320;
 export const ACTIVITY_WIDTH_MIN = 280;
 export const ACTIVITY_WIDTH_MAX = 760;

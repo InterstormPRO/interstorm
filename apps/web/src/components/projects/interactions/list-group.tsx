@@ -344,7 +344,7 @@ export function ListGroup({
 			onDragStart={(e) => {
 				e.dataTransfer.effectAllowed = "move";
 				e.dataTransfer.setData("text/plain", task.id);
-				e.dataTransfer.setData("application/x-paca-task-id", task.id);
+				e.dataTransfer.setData("application/x-interstorm-task-id", task.id);
 				e.dataTransfer.setData("application/x-source-group-key", groupKey);
 				if (swimKey) {
 					e.dataTransfer.setData("application/x-source-swim-key", swimKey);

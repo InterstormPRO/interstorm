@@ -29,7 +29,7 @@ interface GitConnectionsProps {
 }
 
 /**
- * The credentials (GitHub Apps, access tokens) Paca reaches the project's
+ * The credentials (GitHub Apps, access tokens) Interstorm PRO reaches the project's
  * repositories with. A project can have several, from different organizations
  * or platforms; each is either this project's own or shared by every project.
  * Creating one is the only place a Git platform is set up.

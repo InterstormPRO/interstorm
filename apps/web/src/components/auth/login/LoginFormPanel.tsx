@@ -104,7 +104,7 @@ export function LoginFormPanel({
 						className="h-auto w-8"
 					/>
 					<span className="text-base font-bold tracking-tight text-(--sea-ink)">
-						{brandName ?? "paca"}
+						{brandName ?? "interstorm"}
 					</span>
 				</div>
 

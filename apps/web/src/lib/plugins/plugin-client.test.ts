@@ -75,7 +75,7 @@ describe("plugin api client session renewal", () => {
 			.mockResolvedValue(undefined);
 
 		await expect(
-			createPluginApiClient().pluginPost("com.paca.x", "/apps/callback", {
+			createPluginApiClient().pluginPost("com.interstorm.x", "/apps/callback", {
 				a: 1,
 			}),
 		).resolves.toEqual({ done: true });
@@ -93,7 +93,7 @@ describe("plugin api client session renewal", () => {
 			.mockRejectedValue(new Error("refresh failed"));
 
 		await expect(
-			createPluginApiClient().pluginGet("com.paca.x", "/apps"),
+			createPluginApiClient().pluginGet("com.interstorm.x", "/apps"),
 		).rejects.toThrow(/401/);
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -110,7 +110,7 @@ describe("plugin api client session renewal", () => {
 		const refresh = vi.spyOn(apiClient, "refreshSession");
 
 		await expect(
-			createPluginApiClient().pluginGet("com.paca.x", "/apps"),
+			createPluginApiClient().pluginGet("com.interstorm.x", "/apps"),
 		).rejects.toThrow(/403/);
 
 		expect(refresh).not.toHaveBeenCalled();

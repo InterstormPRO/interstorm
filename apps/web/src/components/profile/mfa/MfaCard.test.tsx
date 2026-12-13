@@ -43,7 +43,7 @@ describe("MfaCard", () => {
 					data: {
 						data: {
 							secret: "JBSWY3DPEHPK3PXP",
-							uri: "otpauth://totp/Paca:alice?secret=JBSWY3DPEHPK3PXP",
+							uri: "otpauth://totp/Interstorm PRO:alice?secret=JBSWY3DPEHPK3PXP",
 						},
 					},
 				};

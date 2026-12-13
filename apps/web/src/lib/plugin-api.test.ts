@@ -4,13 +4,13 @@ import { buildNavItems, buildRegistryMap, type Plugin } from "./plugin-api";
 function makePlugin(overrides: Partial<Plugin> = {}): Plugin {
 	return {
 		id: "uuid-1",
-		name: "com.paca.example",
+		name: "com.interstorm.example",
 		version: "1.0.0",
 		enabled: true,
 		installed_at: "2026-01-01T00:00:00Z",
 		updated_at: "2026-01-01T00:00:00Z",
 		manifest: {
-			id: "com.paca.example",
+			id: "com.interstorm.example",
 			displayName: "Example",
 			version: "1.0.0",
 			frontend: {
@@ -28,7 +28,7 @@ describe("buildRegistryMap", () => {
 	it("carries requiredPermission through from the manifest to the registration", () => {
 		const plugin = makePlugin({
 			manifest: {
-				id: "com.paca.example",
+				id: "com.interstorm.example",
 				displayName: "Example",
 				version: "1.0.0",
 				frontend: {
@@ -69,7 +69,7 @@ describe("buildNavItems", () => {
 	function appPagePlugin(): Plugin {
 		return makePlugin({
 			manifest: {
-				id: "com.paca.example",
+				id: "com.interstorm.example",
 				displayName: "Example",
 				version: "1.0.0",
 				frontend: {
@@ -94,7 +94,7 @@ describe("buildNavItems", () => {
 
 		expect(items).toHaveLength(1);
 		expect(items[0]).toMatchObject({
-			pluginId: "com.paca.example",
+			pluginId: "com.interstorm.example",
 			scope: "app",
 			slug: "callback",
 			requiredPermission: "example:manage",

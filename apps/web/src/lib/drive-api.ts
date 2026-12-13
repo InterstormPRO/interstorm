@@ -303,7 +303,7 @@ export const DRIVE_OAUTH_CALLBACK_PATH = "/drive/setup/callback";
  * say (a browser that lost its note): the "Данные" section. */
 export const DRIVE_SETTINGS_PATH = "/admin/settings?section=connections";
 
-const RETURN_KEY = "paca.drive.oauth.return";
+const RETURN_KEY = "interstorm.drive.oauth.return";
 
 /** Remembers the page that started a consent flow, keyed by its state, so the
  * callback can go back there. Memory-only: a note that outlived the tab would

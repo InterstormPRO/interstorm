@@ -24,10 +24,10 @@ import { copyToClipboard } from "@/lib/clipboard";
 // uv required on the end user's machine, only Node.js for the `npx`-launched
 // ACP CLI itself.
 const BRIDGE_INSTALL_COMMAND =
-	"curl -fsSL https://github.com/Paca-AI/paca/releases/latest/download/install-acp-bridge.sh | bash";
+	"curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install-acp-bridge.sh | bash";
 
 // Claude Code's CLI needs its own one-time interactive login, separate from
-// (and prior to) authenticating the bridge to Paca — the bridge invokes
+// (and prior to) authenticating the bridge to Interstorm PRO — the bridge invokes
 // `claude` non-interactively, so the CLI must already hold valid credentials
 // before the bridge ever starts, or the process it spawns has nothing to
 // authenticate with.
@@ -64,10 +64,10 @@ function localAuthExportCommand(provider: ACPProvider): string | null {
 	}
 }
 
-// PACA_API_URL is required here, not just a nice-to-have — the installer
+// INTERSTORM_API_URL is required here, not just a nice-to-have — the installer
 // fetches bundled skill content from this instance's own API rather than
 // GitHub (so it always matches the exact version running here), and this
-// command is never run from a local clone of the Paca repo. apiKey is
+// command is never run from a local clone of the Interstorm PRO repo. apiKey is
 // optional (the script's own endpoints are publicly readable) but sent when
 // available so a locked-down deployment doesn't 401.
 //
@@ -78,13 +78,13 @@ function localAuthExportCommand(provider: ACPProvider): string | null {
 // interactive prompt for both — even though the values were right there on
 // the command line.
 function skillInstallCommand(apiKey?: string): string {
-	const envVars = [`PACA_API_URL=${window.location.origin}`];
-	if (apiKey) envVars.push(`PACA_API_KEY=${apiKey}`);
-	return `curl -fsSL https://raw.githubusercontent.com/Paca-AI/paca/master/scripts/install-paca-skills.sh | ${envVars.join(" ")} bash`;
+	const envVars = [`INTERSTORM_API_URL=${window.location.origin}`];
+	if (apiKey) envVars.push(`INTERSTORM_API_KEY=${apiKey}`);
+	return `curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/install-interstorm-skills.sh | ${envVars.join(" ")} bash`;
 }
 
 const SKILL_CONTENT_URL =
-	"https://github.com/Paca-AI/paca/blob/master/skills/paca/SKILL.md";
+	"https://github.com/InterstormPRO/interstorm/blob/master/skills/interstorm/SKILL.md";
 
 // The installer has a known integration for these providers — Claude Code
 // and Gemini CLI both get their own global slash-command directory
@@ -96,10 +96,10 @@ function supportsSkillInstaller(provider: ACPProvider): boolean {
 	return provider !== "custom";
 }
 
-// mcpEnvPairs builds the PACA_* environment variables every ACP client's MCP
-// config needs: the agent's own key (not the human's) plus PACA_AGENT_ID so
-// paca-mcp authenticates and attributes tool calls as this agent (see
-// apps/mcp's "Agent Mode"). PACA_PROJECT_ID pins tool calls to a single
+// mcpEnvPairs builds the INTERSTORM_* environment variables every ACP client's MCP
+// config needs: the agent's own key (not the human's) plus INTERSTORM_AGENT_ID so
+// interstorm-mcp authenticates and attributes tool calls as this agent (see
+// apps/mcp's "Agent Mode"). INTERSTORM_PROJECT_ID pins tool calls to a single
 // project — included for project-scoped agents; omitted for a global agent,
 // which runs "unpinned" across every project it's invited into.
 function mcpEnvPairs(
@@ -108,11 +108,11 @@ function mcpEnvPairs(
 	apiKey: string,
 ): [string, string][] {
 	const pairs: [string, string][] = [
-		["PACA_API_KEY", apiKey],
-		["PACA_API_URL", window.location.origin],
-		["PACA_AGENT_ID", agentId],
+		["INTERSTORM_API_KEY", apiKey],
+		["INTERSTORM_API_URL", window.location.origin],
+		["INTERSTORM_AGENT_ID", agentId],
 	];
-	if (projectId) pairs.push(["PACA_PROJECT_ID", projectId]);
+	if (projectId) pairs.push(["INTERSTORM_PROJECT_ID", projectId]);
 	return pairs;
 }
 
@@ -124,7 +124,7 @@ function claudeMcpConnectCommand(
 	const envFlags = mcpEnvPairs(agentId, projectId, apiKey)
 		.map(([key, value]) => `--env ${key}=${value}`)
 		.join(" ");
-	return `claude mcp add paca ${envFlags} -- npx -y @paca-ai/paca-mcp`;
+	return `claude mcp add interstorm ${envFlags} -- npx -y @interstormpro/interstorm-mcp`;
 }
 
 // Provider-agnostic reference: the underlying MCP command/args/env every ACP
@@ -140,12 +140,12 @@ function genericMcpConnectCommand(
 	const envVars = mcpEnvPairs(agentId, projectId, apiKey)
 		.map(([key, value]) => `${key}=${value}`)
 		.join(" ");
-	return `${envVars} npx -y @paca-ai/paca-mcp`;
+	return `${envVars} npx -y @interstormpro/interstorm-mcp`;
 }
 
 // Codex and Gemini CLI each have a real non-interactive "add MCP server"
 // command (syntax verified against codex-cli and gemini-cli 0.46.0) — like
-// Claude Code, running paca-mcp by hand does nothing for them; it has to be
+// Claude Code, running interstorm-mcp by hand does nothing for them; it has to be
 // registered in their own config. Gemini's default scope is "project", so
 // -s user is explicit (the bridge may run from any directory), and `--`
 // keeps npx's own -y from being parsed as a gemini flag.
@@ -157,7 +157,7 @@ function codexMcpConnectCommand(
 	const envFlags = mcpEnvPairs(agentId, projectId, apiKey)
 		.map(([key, value]) => `--env ${key}=${value}`)
 		.join(" ");
-	return `codex mcp add paca ${envFlags} -- npx -y @paca-ai/paca-mcp`;
+	return `codex mcp add interstorm ${envFlags} -- npx -y @interstormpro/interstorm-mcp`;
 }
 
 function geminiMcpConnectCommand(
@@ -168,7 +168,7 @@ function geminiMcpConnectCommand(
 	const envFlags = mcpEnvPairs(agentId, projectId, apiKey)
 		.map(([key, value]) => `-e ${key}=${value}`)
 		.join(" ");
-	return `gemini mcp add -s user ${envFlags} paca npx -- -y @paca-ai/paca-mcp`;
+	return `gemini mcp add -s user ${envFlags} interstorm npx -- -y @interstormpro/interstorm-mcp`;
 }
 
 // Goose's only persistent, non-interactive MCP registration is an entry in
@@ -185,11 +185,11 @@ function gooseMcpConfig(
 		.join("\n");
 	return [
 		"extensions:",
-		"  paca:",
-		"    name: Paca",
+		"  interstorm:",
+		"    name: Interstorm PRO",
 		"    type: stdio",
 		"    cmd: npx",
-		'    args: [-y, "@paca-ai/paca-mcp"]',
+		'    args: [-y, "@interstormpro/interstorm-mcp"]',
 		"    enabled: true",
 		"    timeout: 300",
 		"    envs:",
@@ -199,7 +199,7 @@ function gooseMcpConfig(
 
 // OpenCode has no non-interactive "add MCP server" command (`opencode mcp
 // add` is a prompt wizard) — its MCP servers live in the `mcp` section of
-// opencode.json, and running paca-mcp by hand in a terminal does nothing
+// opencode.json, and running interstorm-mcp by hand in a terminal does nothing
 // for it, so show the config block to merge into
 // ~/.config/opencode/opencode.json instead of the generic command above.
 function opencodeMcpConfig(
@@ -210,9 +210,9 @@ function opencodeMcpConfig(
 	return JSON.stringify(
 		{
 			mcp: {
-				paca: {
+				interstorm: {
 					type: "local",
-					command: ["npx", "-y", "@paca-ai/paca-mcp"],
+					command: ["npx", "-y", "@interstormpro/interstorm-mcp"],
 					enabled: true,
 					environment: Object.fromEntries(
 						mcpEnvPairs(agentId, projectId, apiKey),
@@ -315,7 +315,7 @@ export function CommandBox({
 
 // Three-step guide for bringing an ACP agent's local bridge online, in the
 // order the CLI actually needs them: install the bridge daemon software;
-// install Paca's skill and connect the MCP server (one step — both need the
+// install Interstorm PRO's skill and connect the MCP server (one step — both need the
 // agent's own MCP key, so there's one generate action for both, though the
 // resulting commands are shown separately rather than chained with `&&`,
 // which got too long to read/copy comfortably); and only then start the
@@ -470,7 +470,7 @@ export function AcpBridgeSetup({
 				</div>
 			</div>
 
-			{/* Step 2 — install the Paca skill & connect the MCP server: one
+			{/* Step 2 — install the Interstorm PRO skill & connect the MCP server: one
 			    generate action for both, since they need the same key, but
 			    shown as two separate commands (a single chained `&&` line got
 			    too long to read/copy comfortably) */}

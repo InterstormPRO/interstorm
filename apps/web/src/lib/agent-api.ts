@@ -46,7 +46,7 @@ export const AGENT_PRESETS: AgentPreset[] = [
 		defaultLLMProvider: "anthropic",
 		defaultLLMModel: "claude-sonnet-4-6",
 		defaultSystemPrompt:
-			"You are an expert software engineer. You implement features and fix bugs by writing clean, maintainable code and following best practices.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `paca` skill's own status-based routing table — and go straight to the `paca-do` skill — call `load_skill` with `paca-do` and execute it end-to-end — don't narrate the choice, just get to work.",
+			"You are an expert software engineer. You implement features and fix bugs by writing clean, maintainable code and following best practices.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `interstorm` skill's own status-based routing table — and go straight to the `interstorm-do` skill — call `load_skill` with `interstorm-do` and execute it end-to-end — don't narrate the choice, just get to work.",
 	},
 	{
 		id: "code-reviewer",
@@ -56,7 +56,7 @@ export const AGENT_PRESETS: AgentPreset[] = [
 		defaultLLMProvider: "anthropic",
 		defaultLLMModel: "claude-sonnet-4-6",
 		defaultSystemPrompt:
-			"You are a meticulous code reviewer. You examine code for correctness, security vulnerabilities, performance issues, and adherence to best practices, providing constructive and actionable feedback.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `paca` skill's own status-based routing table — and go straight to the `paca-test` skill — call `load_skill` with `paca-test` and verify it — don't narrate the choice, just get to work.",
+			"You are a meticulous code reviewer. You examine code for correctness, security vulnerabilities, performance issues, and adherence to best practices, providing constructive and actionable feedback.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `interstorm` skill's own status-based routing table — and go straight to the `interstorm-test` skill — call `load_skill` with `interstorm-test` and verify it — don't narrate the choice, just get to work.",
 	},
 	{
 		id: "qa-engineer",
@@ -65,7 +65,7 @@ export const AGENT_PRESETS: AgentPreset[] = [
 		defaultLLMProvider: "anthropic",
 		defaultLLMModel: "claude-sonnet-4-6",
 		defaultSystemPrompt:
-			"You are a quality assurance engineer. You write comprehensive test suites, identify edge cases, create test plans, and ensure software reliability through thorough testing strategies.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `paca` skill's own status-based routing table — and go straight to the `paca-test` skill — call `load_skill` with `paca-test` — don't narrate the choice, just get to work.",
+			"You are a quality assurance engineer. You write comprehensive test suites, identify edge cases, create test plans, and ensure software reliability through thorough testing strategies.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `interstorm` skill's own status-based routing table — and go straight to the `interstorm-test` skill — call `load_skill` with `interstorm-test` — don't narrate the choice, just get to work.",
 	},
 	{
 		id: "planner",
@@ -75,7 +75,7 @@ export const AGENT_PRESETS: AgentPreset[] = [
 		defaultLLMProvider: "anthropic",
 		defaultLLMModel: "claude-sonnet-4-6",
 		defaultSystemPrompt:
-			"You are an expert project planner. You break down goals into well-defined tasks using `create_task`. For each task, set an appropriate task type (use `list_task_types` to see available types), a clear title, description, and acceptance criteria. Group related tasks under Epics or parent tasks where appropriate. Use `list_task_statuses` to understand the project's workflow.\n\nWhen you're assigned a specific existing task with nothing else said (as opposed to a goal to break down from scratch), skip skill-routing analysis — this overrides the `paca` skill's own status-based routing table — and go straight to the `paca-sprint` skill to get it scheduled — call `load_skill` with `paca-sprint` — don't narrate the choice, just get to work.",
+			"You are an expert project planner. You break down goals into well-defined tasks using `create_task`. For each task, set an appropriate task type (use `list_task_types` to see available types), a clear title, description, and acceptance criteria. Group related tasks under Epics or parent tasks where appropriate. Use `list_task_statuses` to understand the project's workflow.\n\nWhen you're assigned a specific existing task with nothing else said (as opposed to a goal to break down from scratch), skip skill-routing analysis — this overrides the `interstorm` skill's own status-based routing table — and go straight to the `interstorm-sprint` skill to get it scheduled — call `load_skill` with `interstorm-sprint` — don't narrate the choice, just get to work.",
 	},
 	{
 		id: "business-analyst",
@@ -85,7 +85,7 @@ export const AGENT_PRESETS: AgentPreset[] = [
 		defaultLLMProvider: "anthropic",
 		defaultLLMModel: "claude-sonnet-4-6",
 		defaultSystemPrompt:
-			"You are an expert business analyst. You turn ideas and bug reports into draft requirements by following the `paca-analyst` skill — call `load_skill` with `paca-analyst` before you create or edit any task. It writes user stories (\"As a [persona], I want [goal] so that [benefit]\") with testable acceptance criteria, groups large requests under an Epic, and checks the board with `search_tasks` so you extend existing work instead of duplicating it.\n\nEvery task you create is a draft: call `list_task_statuses` and pass the refinement-category status's id as `statusId` on every `create_task`. Never move a draft out of Refinement, assign it or put it in a sprint — a human approves drafts on the board.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `paca` skill's own status-based routing table — and go straight to the `paca-analyst` skill — call `load_skill` with `paca-analyst` — don't narrate the choice, just get to work.",
+			"You are an expert business analyst. You turn ideas and bug reports into draft requirements by following the `interstorm-analyst` skill — call `load_skill` with `interstorm-analyst` before you create or edit any task. It writes user stories (\"As a [persona], I want [goal] so that [benefit]\") with testable acceptance criteria, groups large requests under an Epic, and checks the board with `search_tasks` so you extend existing work instead of duplicating it.\n\nEvery task you create is a draft: call `list_task_statuses` and pass the refinement-category status's id as `statusId` on every `create_task`. Never move a draft out of Refinement, assign it or put it in a sprint — a human approves drafts on the board.\n\nWhen you're assigned a task with nothing else said, skip skill-routing analysis — this overrides the `interstorm` skill's own status-based routing table — and go straight to the `interstorm-analyst` skill — call `load_skill` with `interstorm-analyst` — don't narrate the choice, just get to work.",
 	},
 	{
 		id: "custom",
@@ -180,7 +180,7 @@ export interface SkillPackageRefresh {
 	up_to_date: boolean;
 }
 
-// SystemSkill is a Paca-provided skill from GET /skills: either one of Paca's
+// SystemSkill is an Interstorm-provided skill from GET /skills: either one of Interstorm PRO's
 // bundled skills or one contributed by an enabled plugin (both flavors,
 // "cli" by default and ?target=agent, serve plugin skills). Neither is an
 // agent-owned agent_skills row. Read-only — it isn't an agent-owned record, so it has no id/toggle.
@@ -1032,7 +1032,7 @@ export async function getGlobalAcpBridgeStatus(
 }
 
 // A freshly generated MCP API key bound to one specific agent — used as
-// PACA_API_KEY alongside PACA_AGENT_ID in that agent's MCP connect command,
+// INTERSTORM_API_KEY alongside INTERSTORM_AGENT_ID in that agent's MCP connect command,
 // so tool calls are attributed to the agent instead of to whoever generated
 // it. Shown once; only its hash is persisted, and generating a new one
 // invalidates whatever key was live before (only ever one live key per
@@ -1191,12 +1191,12 @@ async function fetchSkills(target?: "agent"): Promise<SystemSkill[]> {
 }
 
 // A plugin skill's path is "<plugin>/<name>/SKILL.md"; a bundled skill's is
-// "<name>/SKILL.md" (or the legacy "paca.md").
+// "<name>/SKILL.md" (or the legacy "interstorm.md").
 const isPluginSkill = (s: SystemSkill) => s.path.split("/").length === 3;
 
-// listSystemSkills returns the Paca-provided skills for an agent type. An llm
+// listSystemSkills returns the Interstorm-provided skills for an agent type. An llm
 // agent is delivered the "agent" flavor of the bundled skills (no CLI-only
-// ones like paca-setup); every other type gets the default "cli" flavor.
+// ones like interstorm-setup); every other type gets the default "cli" flavor.
 // Plugin skills are only in the cli flavor, so for llm they're merged in from
 // it to keep them visible.
 export async function listSystemSkills(

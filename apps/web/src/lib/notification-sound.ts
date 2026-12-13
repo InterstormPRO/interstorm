@@ -1,11 +1,11 @@
-// Plays Paca's signature two-note chime for incoming notifications using the
+// Plays Interstorm PRO's signature two-note chime for incoming notifications using the
 // Web Audio API directly, rather than an <audio> element backed by a shipped
 // sound file — no binary asset to add, license, or fetch.
 
-const MUTE_STORAGE_KEY = "paca:notification-sound-muted";
+const MUTE_STORAGE_KEY = "interstorm:notification-sound-muted";
 
 /** Whether the user has muted the notification chime (persisted per-browser
- * via localStorage, mirroring the "paca:"-prefixed keys used elsewhere for
+ * via localStorage, mirroring the "interstorm:"-prefixed keys used elsewhere for
  * device-local UI preferences, e.g. app-sidebar.tsx's collapsed-section
  * state). Defaults to unmuted. */
 export function isNotificationSoundMuted(): boolean {
@@ -47,7 +47,7 @@ function getAudioContext(): AudioContext | null {
 // Each syllable is a consonant burst (band-passed noise) followed by a vowel
 // "a" (a sawtooth run through two formant filters). "Pa" uses a low, soft
 // labial burst; "ka" a brighter, longer velar burst and a higher pitch.
-// Paca's signature motif: a two-note fall (G4 → D4) that follows the tones
+// Interstorm PRO's signature motif: a two-note fall (G4 → D4) that follows the tones
 // of "pá kà" — a high note, then a lower one. Each note is struck like a
 // wooden mallet instrument (marimba / wood block): inharmonic bar-style
 // overtones that die away much faster than the fundamental, with a light

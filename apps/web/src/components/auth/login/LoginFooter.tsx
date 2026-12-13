@@ -10,7 +10,7 @@ export function LoginFooter() {
 			</span>
 			<span className="opacity-40">·</span>
 			<a
-				href="https://github.com/Paca-AI/paca"
+				href="https://github.com/InterstormPRO/interstorm"
 				target="_blank"
 				rel="noopener noreferrer"
 				className="transition-colors hover:text-(--sea-ink)"
@@ -19,7 +19,7 @@ export function LoginFooter() {
 			</a>
 			<span className="opacity-40">·</span>
 			<a
-				href="https://github.com/Paca-AI/paca/tree/HEAD/docs"
+				href="https://github.com/InterstormPRO/interstorm/tree/HEAD/docs"
 				target="_blank"
 				rel="noopener noreferrer"
 				className="transition-colors hover:text-(--sea-ink)"
@@ -28,7 +28,7 @@ export function LoginFooter() {
 			</a>
 			<span className="opacity-40">·</span>
 			<a
-				href="https://github.com/Paca-AI/paca/blob/HEAD/LICENSE"
+				href="https://github.com/InterstormPRO/interstorm/blob/HEAD/LICENSE"
 				target="_blank"
 				rel="noopener noreferrer"
 				className="transition-colors hover:text-(--sea-ink)"

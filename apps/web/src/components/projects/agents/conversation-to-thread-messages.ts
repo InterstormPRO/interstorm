@@ -372,7 +372,7 @@ export function isEnvironmentReady(
  * ACP conversations and conversations attached to a static environment are
  * always replyable, full stop — regardless of status or trigger type. An
  * ACP conversation's local bridge daemon keeps it alive by conversation_id
- * independent of Paca's own status bookkeeping (see
+ * independent of Interstorm PRO's own status bookkeeping (see
  * SendConversationMessage's ACP branch in services/api), and an
  * environment-attached conversation's reply carries the environment/folder
  * over onto a fresh conversation instead of dead-ending, since the
@@ -630,7 +630,7 @@ export function eventsToThreadMessages(
 		// message key), but skipped explicitly rather than relying on that.
 		if (t === "turn_usage") continue;
 
-		// rag_sources (a Paca extension, not ACP — see the agent-runner's
+		// rag_sources (an Interstorm PRO extension, not ACP — see the agent-runner's
 		// chatloop.emitRAGSources): the passages an auto-mode knowledge search
 		// kept for this turn, numbered exactly as the reply's [n] markers.
 		// Emitted before the first reply chunk, so opening the assistant

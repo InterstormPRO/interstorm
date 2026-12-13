@@ -85,7 +85,7 @@ function askPart(n: number): ChatToolCallPart {
 	return {
 		type: "tool-call",
 		toolCallId: `ask-${n}`,
-		toolName: "mcp__paca__ask_user_question",
+		toolName: "mcp__interstorm__ask_user_question",
 		// The legacy one-question-per-call shape, as an agent that never learned
 		// about questions[] still sends it.
 		argsText: JSON.stringify({

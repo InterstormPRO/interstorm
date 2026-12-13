@@ -794,7 +794,7 @@ function HomePage() {
 									<div className="flex items-center gap-2">
 										<GitMerge className="size-3.5 text-muted-foreground" />
 										<a
-											href="https://github.com/Paca-AI/paca"
+											href="https://github.com/InterstormPRO/interstorm"
 											target="_blank"
 											rel="noopener noreferrer"
 											className="text-xs text-muted-foreground transition-colors hover:text-foreground"

@@ -55,7 +55,7 @@ export function EnvironmentTerminal({
 }: {
 	projectId: string;
 	environmentId: string;
-	// Shown in the terminal's own title bar as "paca@<slug>" — the same
+	// Shown in the terminal's own title bar as "interstorm@<slug>" — the same
 	// vernacular a real terminal window uses for its title, and the one
 	// place in this feature where the environment's identity and "this is
 	// a real shell" both need to read at a glance simultaneously. Optional

@@ -36,9 +36,9 @@ import {
 } from "@/lib/plugin-api";
 import { PACA_AVATAR_LIGHT } from "@/lib/provider-logos";
 
-/** Plugins published under the com.paca namespace are first-party. */
+/** Plugins published under the com.interstorm namespace are first-party. */
 function isOfficialPlugin(name: string): boolean {
-	return name.startsWith("com.paca.");
+	return name.startsWith("com.interstorm.");
 }
 
 /**
@@ -212,7 +212,7 @@ function PluginCard({
 							src={PACA_AVATAR_LIGHT}
 							alt={t("marketplace.card.official")}
 							title={t("marketplace.card.official")}
-							data-testid="paca-plugin-badge"
+							data-testid="interstorm-plugin-badge"
 							className="absolute -right-1 -bottom-1 size-4 rounded-full bg-white object-contain p-px ring-2 ring-white"
 						/>
 					) : null}

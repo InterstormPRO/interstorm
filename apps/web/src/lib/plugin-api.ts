@@ -206,7 +206,7 @@ export type ExtensionPointId =
 
 export interface PluginRegistration {
 	pluginUUID: string; // The database UUID for API calls
-	pluginId: string; // The reverse-DNS identifier (e.g., "com.paca.checklist")
+	pluginId: string; // The reverse-DNS identifier (e.g., "com.interstorm.checklist")
 	pluginName: string;
 	/** Per-registration display label from the manifest; falls back to component name. */
 	label: string;
@@ -276,7 +276,7 @@ const NAV_SCOPE_POINT: Record<PluginNavScope, ExtensionPointId> = {
 };
 
 export interface PluginNavRegistration {
-	pluginId: string; // reverse-DNS identifier, e.g. "com.paca.time-logging"
+	pluginId: string; // reverse-DNS identifier, e.g. "com.interstorm.time-logging"
 	pluginName: string;
 	scope: PluginNavScope;
 	slug: string;

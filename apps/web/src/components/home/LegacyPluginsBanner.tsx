@@ -7,7 +7,7 @@ import { useTranslation } from "react-i18next";
 import { usePermissions } from "@/hooks/use-permissions";
 import { pluginsQueryOptions } from "@/lib/plugin-api";
 
-const DISMISS_KEY = "paca-legacy-plugins-banner-dismissed";
+const DISMISS_KEY = "interstorm-legacy-plugins-banner-dismissed";
 
 function readDismissed(): string | null {
 	try {
@@ -20,7 +20,7 @@ function readDismissed(): string | null {
 /**
  * Home banner for administrators: lists installed plugins whose package still
  * uses the retired requirePermissions middleware. Their stored manifest was
- * converted when Paca was upgraded, but reinstalling or upgrading that build is
+ * converted when Interstorm PRO was upgraded, but reinstalling or upgrading that build is
  * rejected until the plugin's author ships one that uses requireActions.
  * Dismissible per set of plugins (a newly affected plugin re-shows it).
  */

@@ -121,7 +121,7 @@ export const AUTO_AGENT_ID = "__auto__";
 // list offers. The server orders agents by name (`ORDER BY LOWER(ac.name)`, see
 // services/api's agent_repository), so the fallback is stable across reloads
 // rather than whatever page 1 happened to return.
-const LAST_AGENT_KEY_PREFIX = "paca:chat:lastAgent:";
+const LAST_AGENT_KEY_PREFIX = "interstorm:chat:lastAgent:";
 
 /** Scope key of the picker that isn't project-scoped (the cross-project roster). */
 const GLOBAL_PICKER_SCOPE = "global";

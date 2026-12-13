@@ -195,19 +195,19 @@ describe("defaultAgentId", () => {
 	});
 
 	it("leaves the choice to Jev once Jev is configured", () => {
-		localStorage.setItem("paca:chat:lastAgent:p1", "b");
+		localStorage.setItem("interstorm:chat:lastAgent:p1", "b");
 		// The remembered agent loses: Auto resolves a better one per message.
 		expect(defaultAgentId("p1", roster, true)).toBe(AUTO_AGENT_ID);
 	});
 
 	it("prefers the agent this scope used last", () => {
-		localStorage.setItem("paca:chat:lastAgent:p1", "b");
+		localStorage.setItem("interstorm:chat:lastAgent:p1", "b");
 		expect(defaultAgentId("p1", roster, false)).toBe("b");
 	});
 
 	it("ignores a remembered agent that is no longer on the roster", () => {
 		// Deleted or newly unreachable: selecting it would fail at send time.
-		localStorage.setItem("paca:chat:lastAgent:p1", "gone");
+		localStorage.setItem("interstorm:chat:lastAgent:p1", "gone");
 		expect(defaultAgentId("p1", roster, false)).toBe("a");
 	});
 
@@ -218,7 +218,7 @@ describe("defaultAgentId", () => {
 	it("keeps the two picker scopes' memories apart", () => {
 		// A global roster is a different set of agents than a project's, so the
 		// global picker must not offer an id the project cannot use.
-		localStorage.setItem("paca:chat:lastAgent:global", "b");
+		localStorage.setItem("interstorm:chat:lastAgent:global", "b");
 		expect(defaultAgentId("p1", roster, false)).toBe("a");
 		expect(defaultAgentId("global", roster, false)).toBe("b");
 	});

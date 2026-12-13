@@ -7,7 +7,7 @@
 // sessionStorage, not localStorage: a draft only has to outlive a reload in
 // this tab, and a prompt should not be left on disk after the tab is gone.
 // Keyed by pathname so every page restores only what was typed on it.
-const PREFIX = "paca.composer-draft:";
+const PREFIX = "interstorm.composer-draft:";
 
 export function composerDraftKey(pathname: string): string {
 	return `${PREFIX}${pathname}`;

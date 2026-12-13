@@ -4,7 +4,7 @@ import { onStorageKeyChange } from "@/lib/storage-sync";
 export type ThemeMode = "light" | "dark" | "auto";
 
 const THEME_STORAGE_KEY = "theme";
-const THEME_CHANGE_EVENT = "paca-theme-change";
+const THEME_CHANGE_EVENT = "interstorm-theme-change";
 
 function getSystemPrefersDark(): boolean {
 	if (typeof window === "undefined") {

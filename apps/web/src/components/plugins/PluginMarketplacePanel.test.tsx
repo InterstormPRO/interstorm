@@ -66,9 +66,10 @@ function Wrapper({ children }: { children: ReactNode }) {
 }
 
 const examplePlugin: MarketplacePlugin = {
-	name: "com.paca.example",
+	name: "com.interstorm.example",
 	display_name: "Plugin SDK Hello World",
-	description: "Hello world examples for every Paca plugin SDK feature.",
+	description:
+		"Hello world examples for every Interstorm PRO plugin SDK feature.",
 	version: "0.1.0",
 	artifacts: {
 		manifest_tar_gz_url: "https://example.com/manifest.tar.gz",
@@ -103,7 +104,7 @@ describe("PluginMarketplacePanel", () => {
 			expect(mockInstallMarketplacePlugin).toHaveBeenCalled();
 		});
 		expect(mockInstallMarketplacePlugin.mock.calls[0][0]).toEqual({
-			name: "com.paca.example",
+			name: "com.interstorm.example",
 			enabled: true,
 		});
 	});
@@ -114,9 +115,9 @@ describe("PluginMarketplacePanel", () => {
 				data: {
 					error_code: "PLUGIN_INCOMPATIBLE_HOST_VERSION",
 					error:
-						'plugin "com.paca.example" requires Paca v0.11.2 or later (running v0.10.0)',
+						'plugin "com.interstorm.example" requires Interstorm PRO v0.11.2 or later (running v0.10.0)',
 					error_details: {
-						plugin_id: "com.paca.example",
+						plugin_id: "com.interstorm.example",
 						required_version: "v0.11.2",
 						host_version: "v0.10.0",
 					},
@@ -131,7 +132,7 @@ describe("PluginMarketplacePanel", () => {
 		await waitFor(() => {
 			expect(
 				screen.getByText(
-					"This plugin requires Paca v0.11.2 or later — you're running v0.10.0.",
+					"This plugin requires Interstorm PRO v0.11.2 or later — you're running v0.10.0.",
 				),
 			).toBeInTheDocument();
 		});
@@ -142,7 +143,7 @@ describe("PluginMarketplacePanel", () => {
 			response: {
 				data: {
 					error_code: "PLUGIN_INCOMPATIBLE_HOST_VERSION",
-					error: "plugin requires a newer Paca version",
+					error: "plugin requires a newer Interstorm PRO version",
 				},
 			},
 		});
@@ -154,7 +155,7 @@ describe("PluginMarketplacePanel", () => {
 		await waitFor(() => {
 			expect(
 				screen.getByText(
-					"This plugin requires a newer version of Paca than you're running.",
+					"This plugin requires a newer version of Interstorm PRO than you're running.",
 				),
 			).toBeInTheDocument();
 		});
@@ -176,12 +177,12 @@ describe("PluginMarketplacePanel", () => {
 
 	it("clears a previous install error once a retry succeeds", async () => {
 		const errorText =
-			"This plugin requires a newer version of Paca than you're running.";
+			"This plugin requires a newer version of Interstorm PRO than you're running.";
 		mockInstallMarketplacePlugin.mockRejectedValueOnce({
 			response: {
 				data: {
 					error_code: "PLUGIN_INCOMPATIBLE_HOST_VERSION",
-					error: "plugin requires a newer Paca version",
+					error: "plugin requires a newer Interstorm PRO version",
 				},
 			},
 		});
@@ -202,10 +203,10 @@ describe("PluginMarketplacePanel", () => {
 	describe("legacy permissions warning", () => {
 		const installed = (legacy: boolean) => ({
 			id: "pl-1",
-			name: "com.paca.example",
+			name: "com.interstorm.example",
 			version: "0.1.0",
 			manifest: {
-				id: "com.paca.example",
+				id: "com.interstorm.example",
 				displayName: "Example",
 				version: "0.1.0",
 			},

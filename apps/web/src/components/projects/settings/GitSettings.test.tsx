@@ -63,7 +63,7 @@ import { GitSettings } from "./GitSettings";
 
 const PROJECT = "p1";
 const github = {
-	id: "com.paca.github",
+	id: "com.interstorm.github",
 	display_name: "GitHub",
 	hosts: ["github.com"],
 	self_hosted_hosts: false,
@@ -84,19 +84,19 @@ const github = {
 };
 const connection = {
 	id: "i1",
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	host: "github.com",
 	kind: "app",
 	scope: "shared",
 	project_id: null,
-	handle: "paca-bot",
-	display_name: "Paca",
+	handle: "interstorm-bot",
+	display_name: "Interstorm PRO",
 	expires_at: null,
 	created_at: "2026-01-01T00:00:00Z",
 };
 const repo = {
 	id: "r1",
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	host: "github.com",
 	full_path: "acme/web",
 	default_branch: "main",
@@ -233,7 +233,7 @@ describe("GitSettings", () => {
 			},
 		];
 		renderPanel();
-		expect(await screen.findByText("Paca")).toBeInTheDocument();
+		expect(await screen.findByText("Interstorm PRO")).toBeInTheDocument();
 		expect(screen.getByText("CI bot")).toBeInTheDocument();
 		expect(screen.getByText("All projects")).toBeInTheDocument();
 		expect(screen.getByText("This project")).toBeInTheDocument();
@@ -265,7 +265,7 @@ describe("GitSettings", () => {
 			expect(h.post).toHaveBeenCalledWith(
 				`/projects/${PROJECT}/git/repositories`,
 				{
-					provider_id: "com.paca.github",
+					provider_id: "com.interstorm.github",
 					path_or_url: "acme/web",
 					identity_id: "i2",
 				},
@@ -329,7 +329,7 @@ describe("GitSettings", () => {
 		repos = [
 			{
 				...repo,
-				webhook_url: "https://paca.example.com/api/v1/git/webhooks/k",
+				webhook_url: "https://interstorm.example.com/api/v1/git/webhooks/k",
 			},
 		];
 		h.post.mockImplementation(() =>
@@ -348,12 +348,12 @@ describe("GitSettings", () => {
 		expect(screen.queryByText(/most common cause/i)).toBeNull();
 	});
 
-	it("invites registering a webhook that Paca never attempted, without guessing at a cause", async () => {
+	it("invites registering a webhook that Interstorm PRO never attempted, without guessing at a cause", async () => {
 		const user = userEvent.setup();
 		repos = [
 			{
 				...repo,
-				webhook_url: "https://paca.example.com/api/v1/git/webhooks/k",
+				webhook_url: "https://interstorm.example.com/api/v1/git/webhooks/k",
 				webhook_attempted: false,
 			},
 		];
@@ -380,7 +380,7 @@ describe("GitSettings", () => {
 		repos = [
 			{
 				...repo,
-				webhook_url: "https://paca.example.com/api/v1/git/webhooks/k",
+				webhook_url: "https://interstorm.example.com/api/v1/git/webhooks/k",
 				webhook_attempted: true,
 			},
 		];
@@ -401,7 +401,7 @@ describe("GitSettings", () => {
 		repos = [
 			{
 				...repo,
-				webhook_url: "https://paca.example.com/api/v1/git/webhooks/k",
+				webhook_url: "https://interstorm.example.com/api/v1/git/webhooks/k",
 			},
 		];
 		h.post.mockImplementation(() => apiFail("GIT_PROVIDER_REJECTED"));
@@ -450,12 +450,12 @@ describe("GitSettings", () => {
 		expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
 	});
 
-	it("says when Paca could not register a webhook, and retries", async () => {
+	it("says when Interstorm PRO could not register a webhook, and retries", async () => {
 		const user = userEvent.setup();
 		repos = [
 			{
 				...repo,
-				webhook_url: "https://paca.example.com/api/v1/git/webhooks/k",
+				webhook_url: "https://interstorm.example.com/api/v1/git/webhooks/k",
 			},
 		];
 		h.post.mockImplementation(async () => {
@@ -464,10 +464,10 @@ describe("GitSettings", () => {
 		});
 		renderPanel();
 		expect(
-			await screen.findByText(/aren't reaching Paca/i),
+			await screen.findByText(/aren't reaching Interstorm PRO/i),
 		).toBeInTheDocument();
-		// Paca creates the webhook itself: nothing to copy and paste by hand.
-		expect(screen.queryByText(/paca\.example\.com/)).toBeNull();
+		// Interstorm PRO creates the webhook itself: nothing to copy and paste by hand.
+		expect(screen.queryByText(/interstorm\.example\.com/)).toBeNull();
 		await user.click(screen.getByRole("button", { name: "Try again" }));
 		await waitFor(() =>
 			expect(h.post).toHaveBeenCalledWith(
@@ -475,7 +475,7 @@ describe("GitSettings", () => {
 			),
 		);
 		await waitFor(() =>
-			expect(screen.queryByText(/aren't reaching Paca/i)).toBeNull(),
+			expect(screen.queryByText(/aren't reaching Interstorm PRO/i)).toBeNull(),
 		);
 	});
 
@@ -503,7 +503,7 @@ describe("GitSettings", () => {
 		expect(h.post).toHaveBeenCalledWith(
 			`/projects/${PROJECT}/git/repositories`,
 			{
-				provider_id: "com.paca.github",
+				provider_id: "com.interstorm.github",
 				path_or_url: "https://github.com/acme/web",
 			},
 		);
@@ -543,7 +543,7 @@ describe("GitSettings", () => {
 		expect(h.post).toHaveBeenLastCalledWith(
 			`/projects/${PROJECT}/git/access/begin`,
 			{
-				provider_id: "com.paca.github",
+				provider_id: "com.interstorm.github",
 				owner: "other-org",
 				identity_id: "i1",
 				return_url: `${window.location.origin}/projects/${PROJECT}/settings#git`,
@@ -551,16 +551,19 @@ describe("GitSettings", () => {
 		);
 		// The browser remembers which flow this state belongs to, and what was being linked.
 		expect(
-			JSON.parse(window.sessionStorage.getItem("paca.git.flow.g1") ?? "{}"),
+			JSON.parse(
+				window.sessionStorage.getItem("interstorm.git.flow.g1") ?? "{}",
+			),
 		).toEqual({ kind: "access", projectId: PROJECT });
 		expect(
 			JSON.parse(
-				window.sessionStorage.getItem(`paca.git.pendingLink.${PROJECT}`) ??
-					"{}",
+				window.sessionStorage.getItem(
+					`interstorm.git.pendingLink.${PROJECT}`,
+				) ?? "{}",
 			),
 		).toEqual({
 			input: "git@github.com:other-org/lib.git",
-			providerId: "com.paca.github",
+			providerId: "com.interstorm.github",
 		});
 	});
 
@@ -578,14 +581,17 @@ describe("GitSettings", () => {
 
 	it("picks up where the user left off after returning from the platform", async () => {
 		window.sessionStorage.setItem(
-			`paca.git.pendingLink.${PROJECT}`,
-			JSON.stringify({ input: "acme/web", providerId: "com.paca.github" }),
+			`interstorm.git.pendingLink.${PROJECT}`,
+			JSON.stringify({
+				input: "acme/web",
+				providerId: "com.interstorm.github",
+			}),
 		);
 		renderPanel();
 		expect(await screen.findByDisplayValue("acme/web")).toBeInTheDocument();
 		expect(screen.getByRole("status")).toHaveTextContent("acme/web");
 		expect(
-			window.sessionStorage.getItem(`paca.git.pendingLink.${PROJECT}`),
+			window.sessionStorage.getItem(`interstorm.git.pendingLink.${PROJECT}`),
 		).toBeNull(); // shown once
 	});
 
@@ -604,7 +610,7 @@ describe("GitSettings", () => {
 			expect(h.post).toHaveBeenCalledWith(
 				`/projects/${PROJECT}/git/repositories`,
 				{
-					provider_id: "com.paca.github",
+					provider_id: "com.interstorm.github",
 					path_or_url: "acme/web",
 					description: "Web client",
 				},
@@ -725,11 +731,13 @@ describe("GitSettings", () => {
 	});
 
 	it("shows the bot to mention and how to use it once a repository is linked", async () => {
-		repos = [{ ...repo, identity_handle: "paca-bot" }];
+		repos = [{ ...repo, identity_handle: "interstorm-bot" }];
 		settings = { ...settings, default_responder_agent_id: "a1" };
 		renderPanel();
 		await openTab(/^Using it/);
-		expect((await screen.findAllByText("@paca-bot")).length).toBeGreaterThan(0);
+		expect(
+			(await screen.findAllByText("@interstorm-bot")).length,
+		).toBeGreaterThan(0);
 		expect(screen.getByRole("tab", { name: /^Using it/ })).toBeInTheDocument();
 	});
 
@@ -952,7 +960,7 @@ describe("GitSettings", () => {
 			await user.click(screen.getByRole("button", { name: "Link" }));
 			expect(h.post).toHaveBeenCalledWith(
 				`/projects/${PROJECT}/git/repositories`,
-				{ provider_id: "com.paca.github", path_or_url: "acme/api" },
+				{ provider_id: "com.interstorm.github", path_or_url: "acme/api" },
 			);
 		});
 

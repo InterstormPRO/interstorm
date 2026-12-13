@@ -14,7 +14,7 @@ describe("buildIssueUrl", () => {
 			fields: { summary: "It broke", steps: "", area: "Frontend" },
 		});
 		const parsed = new URL(url);
-		expect(parsed.pathname).toBe("/Paca-AI/paca/issues/new");
+		expect(parsed.pathname).toBe("/InterstormPRO/interstorm/issues/new");
 		expect(parsed.searchParams.get("template")).toBe("bug_report.yml");
 		expect(parsed.searchParams.get("title")).toBe("[Bug] Crash");
 		expect(parsed.searchParams.get("summary")).toBe("It broke");

@@ -53,7 +53,7 @@ function renderCallback(search: string) {
 const completion = (over: object = {}) => ({
 	identity: { id: "i1" },
 	next: null,
-	return_url: "https://paca.example.com/admin/git",
+	return_url: "https://interstorm.example.com/admin/git",
 	done: true,
 	...over,
 });
@@ -244,7 +244,9 @@ describe("GitSetupCallback", () => {
 			});
 			expect(mockComplete).not.toHaveBeenCalled();
 			expect(mockFollow).not.toHaveBeenCalled();
-			expect(window.sessionStorage.getItem("paca.git.flow.ga1")).toBeNull();
+			expect(
+				window.sessionStorage.getItem("interstorm.git.flow.ga1"),
+			).toBeNull();
 		} finally {
 			Object.defineProperty(window, "location", {
 				configurable: true,
@@ -276,8 +278,12 @@ describe("GitSetupCallback", () => {
 	describe("an agent's App", () => {
 		const agentCompletion = () =>
 			completion({
-				identity: { id: "i2", scope: "agent", provider_id: "com.paca.github" },
-				return_url: "https://paca.example.com/projects/p1/agents/a1#git",
+				identity: {
+					id: "i2",
+					scope: "agent",
+					provider_id: "com.interstorm.github",
+				},
+				return_url: "https://interstorm.example.com/projects/p1/agents/a1#git",
 			});
 
 		it("goes straight on to installing it once it is created", async () => {
@@ -291,15 +297,17 @@ describe("GitSetupCallback", () => {
 			renderCallback(uniq("?code=c&state=ag1"));
 			await waitFor(() => expect(mockFollow).toHaveBeenCalled());
 			expect(mockBeginAgentAccess).toHaveBeenCalledWith("p1", "a1", {
-				provider_id: "com.paca.github",
+				provider_id: "com.interstorm.github",
 				owner: "",
-				return_url: "https://paca.example.com/projects/p1/agents/a1#git",
+				return_url: "https://interstorm.example.com/projects/p1/agents/a1#git",
 			});
 			// The install's own return trip completes as an access grant.
-			expect(window.sessionStorage.getItem("paca.git.flow.acc1")).toContain(
-				"access",
-			);
-			expect(window.sessionStorage.getItem("paca.git.agentInstall")).toBeNull();
+			expect(
+				window.sessionStorage.getItem("interstorm.git.flow.acc1"),
+			).toContain("access");
+			expect(
+				window.sessionStorage.getItem("interstorm.git.agentInstall"),
+			).toBeNull();
 		});
 
 		it("returns to the agent when the install cannot start", async () => {
@@ -307,7 +315,11 @@ describe("GitSetupCallback", () => {
 			const original = window.location;
 			Object.defineProperty(window, "location", {
 				configurable: true,
-				value: { ...original, origin: "https://paca.example.com", replace },
+				value: {
+					...original,
+					origin: "https://interstorm.example.com",
+					replace,
+				},
 			});
 			try {
 				rememberAgentInstall({ projectId: "p1", agentId: "a1" });
@@ -343,9 +355,9 @@ describe("GitSetupCallback", () => {
 					scope: "project",
 					kind,
 					host: "github.com",
-					provider_id: "com.paca.github",
+					provider_id: "com.interstorm.github",
 				},
-				return_url: "https://paca.example.com/projects/p1/settings#git",
+				return_url: "https://interstorm.example.com/projects/p1/settings#git",
 			});
 
 		it("goes straight on to installing it once it is created", async () => {
@@ -359,15 +371,15 @@ describe("GitSetupCallback", () => {
 			renderCallback(uniq("?code=c&state=pj1"));
 			await waitFor(() => expect(mockFollow).toHaveBeenCalled());
 			expect(mockBeginAccess).toHaveBeenCalledWith("p1", {
-				provider_id: "com.paca.github",
+				provider_id: "com.interstorm.github",
 				host: "github.com",
 				owner: "",
-				return_url: "https://paca.example.com/projects/p1/settings#git",
+				return_url: "https://interstorm.example.com/projects/p1/settings#git",
 				identity_id: "i3",
 			});
-			expect(window.sessionStorage.getItem("paca.git.flow.acc2")).toContain(
-				"access",
-			);
+			expect(
+				window.sessionStorage.getItem("interstorm.git.flow.acc2"),
+			).toContain("access");
 		});
 
 		it("has nothing to install for a token", async () => {

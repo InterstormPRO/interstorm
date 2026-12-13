@@ -70,7 +70,8 @@ interface GitSettingsProps {
 	canWrite: boolean;
 }
 
-const pendingKey = (projectId: string) => `paca.git.pendingLink.${projectId}`;
+const pendingKey = (projectId: string) =>
+	`interstorm.git.pendingLink.${projectId}`;
 
 function readPending(
 	projectId: string,
@@ -948,7 +949,7 @@ function ProviderDetail({ message }: { message: string | null }) {
 
 /**
  * A repository whose platform has not been told where to send events: nothing
- * reaches Paca from it until a webhook exists. Paca registers it itself when
+ * reaches Interstorm PRO from it until a webhook exists. Interstorm PRO registers it itself when
  * the connection may; otherwise this says what is missing and offers a retry
  * for when the token has since been given the right.
  */
@@ -1219,7 +1220,7 @@ function HowToUse({ bot, agentHandle }: { bot: string; agentHandle: string }) {
 			id: "label",
 			title: t("project.git.usage.label.title"),
 			description: t("project.git.usage.label.description"),
-			example: "paca",
+			example: "interstorm",
 		},
 	];
 	return (

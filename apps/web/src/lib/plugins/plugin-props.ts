@@ -5,7 +5,7 @@ import { type PluginRegistration, pluginsQueryOptions } from "@/lib/plugin-api";
 import { createPluginApiClient } from "./plugin-client";
 
 /**
- * Host-side implementation of BaseExtensionProps (@paca-ai/plugin-sdk-react)
+ * Host-side implementation of BaseExtensionProps (@interstormpro/plugin-sdk-react)
  * — every mounted plugin component destructures `{ api, ui, meta }` from its
  * props, but RemoteComponent only forwards whatever componentProps its
  * caller passes in, so each route that mounts a plugin page must build this

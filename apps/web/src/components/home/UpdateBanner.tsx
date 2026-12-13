@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { type ReleaseInfo, versionQueryOptions } from "@/lib/version-api";
 
-const DISMISS_KEY = "paca-update-banner-dismissed";
+const DISMISS_KEY = "interstorm-update-banner-dismissed";
 
 function readDismissed(): string | null {
 	try {

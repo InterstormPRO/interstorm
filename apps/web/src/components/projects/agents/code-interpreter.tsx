@@ -44,7 +44,7 @@ export function sandboxUnavailableHintKey(
 		| undefined,
 ): SandboxUnavailableHintKey {
 	if (!agent) return "agents.thread.codeInterpreterPickAgent";
-	// An ACP agent runs on the user's own machine, so Paca has no sandbox for
+	// An ACP agent runs on the user's own machine, so Interstorm PRO has no sandbox for
 	// it at all.
 	if (agent.agent_type === "acp")
 		return "agents.thread.codeInterpreterAcpAgent";

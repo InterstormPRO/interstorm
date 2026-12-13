@@ -2,7 +2,7 @@
 // zoom level, bar placement, drag-to-reschedule arithmetic and the routing of
 // dependency arrows. Kept free of React so it can be tested on its own.
 //
-// Paca stores task dates as UTC midnight ("2026-03-05T00:00:00Z"), so the UTC
+// Interstorm PRO stores task dates as UTC midnight ("2026-03-05T00:00:00Z"), so the UTC
 // calendar date of a stored value is the date the person picked. Everything
 // here works in whole UTC days ("day numbers": days since the Unix epoch),
 // which keeps the chart free of time-zone and daylight-saving drift.

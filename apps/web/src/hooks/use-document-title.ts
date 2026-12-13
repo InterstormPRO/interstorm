@@ -23,7 +23,7 @@ export function buildDocumentTitle(
 
 /**
  * Keeps the browser tab title in sync with the unread notification count
- * and, when inside a project, that project's name — e.g. "(3) Acme · Paca".
+ * and, when inside a project, that project's name — e.g. "(3) Acme · Interstorm PRO".
  * Mounted from NotificationBell, which already tracks unreadCount — so this
  * only fires for authenticated users, same as the bell itself.
  *

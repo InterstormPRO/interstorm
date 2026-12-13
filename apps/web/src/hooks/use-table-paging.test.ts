@@ -26,7 +26,7 @@ describe("useTablePaging", () => {
 	});
 
 	it("ignores a stored size that is not an option", () => {
-		localStorage.setItem("paca:page-size:t3", "37");
+		localStorage.setItem("interstorm:page-size:t3", "37");
 		const { result } = renderHook(() => useTablePaging("t3"));
 		expect(result.current.pageSize).toBe(20);
 	});

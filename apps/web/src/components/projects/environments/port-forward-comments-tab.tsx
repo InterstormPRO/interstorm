@@ -23,7 +23,7 @@ import {
 } from "@/lib/annotation-api";
 import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 
-// The web app's own view of page annotations — created via the Paca
+// The web app's own view of page annotations — created via the Interstorm PRO
 // browser extension (apps/extension) on a port forward's forwarded
 // preview. Lets anyone browse/resolve/turn-into-tasks without the
 // extension installed; the extension itself renders these as on-page pins

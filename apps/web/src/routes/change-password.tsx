@@ -101,7 +101,7 @@ function ChangePasswordPage() {
 										/>
 									</div>
 									<span className="text-xl font-bold tracking-tight text-white">
-										paca
+										interstorm
 									</span>
 								</div>
 
@@ -156,7 +156,7 @@ function ChangePasswordPage() {
 										<KeyRound className="size-3.5 text-(--lagoon)" />
 									</div>
 									<span className="text-sm font-bold tracking-tight text-(--sea-ink)">
-										paca
+										interstorm
 									</span>
 								</div>
 

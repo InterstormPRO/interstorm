@@ -195,7 +195,7 @@ export const ApiErrorCode = {
 	// can't start: see conversation-to-thread-messages.ts.
 	AgentDefaultEnvironmentRequiredForCLIProvider:
 		"AGENT_DEFAULT_ENVIRONMENT_REQUIRED_FOR_CLI_PROVIDER",
-	// Sent from AddSkill when the skill name collides with one of Paca's own
+	// Sent from AddSkill when the skill name collides with one of Interstorm PRO's own
 	// internal scaffolding names, or is malformed ("."/".."/contains a path
 	// separator) — see agent-detail.tsx's AddSkillDialog.
 	AgentSkillNameReserved: "AGENT_SKILL_NAME_RESERVED",

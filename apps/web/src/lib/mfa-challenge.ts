@@ -7,7 +7,7 @@ import type { MfaMethod } from "./auth-api";
  * only good for POST /auth/mfa/verify; it is not the password and not a
  * session.
  */
-const KEY = "paca.mfa-challenge";
+const KEY = "interstorm.mfa-challenge";
 
 export interface PendingMfa {
 	challenge: string;

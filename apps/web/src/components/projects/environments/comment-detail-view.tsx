@@ -105,7 +105,7 @@ export function CommentDetailView({
 	// Only for the "Open" button below — jumps straight to the exact page
 	// the comment was made on, on the port forward's own live dev server
 	// (an entirely different destination from the back-nav link, which goes
-	// to this comment's page *inside* Paca).
+	// to this comment's page *inside* Interstorm PRO).
 	const { data: config } = useQuery(environmentConfigQueryOptions());
 	const { data: portForward } = useQuery(
 		portForwardQueryOptions(projectId, environmentId, portForwardId),

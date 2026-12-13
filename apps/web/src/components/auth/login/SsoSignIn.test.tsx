@@ -12,7 +12,7 @@ describe("SsoErrorNotice", () => {
 	it("explains a known error code", () => {
 		render(<SsoErrorNotice code="no_account" />);
 		expect(screen.getByRole("alert")).toHaveTextContent(
-			"There is no Paca account for this identity.",
+			"There is no Interstorm PRO account for this identity.",
 		);
 	});
 

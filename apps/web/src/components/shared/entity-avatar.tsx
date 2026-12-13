@@ -51,11 +51,11 @@ export interface EntityAvatarProps {
 }
 
 /**
- * The one avatar component used everywhere in Paca. What it shows:
+ * The one avatar component used everywhere in Interstorm PRO. What it shows:
  *
  *   human            uploaded avatar -> initials
- *   agent            uploaded avatar -> provider logo -> Paca avatar
- *   service account  uploaded avatar -> Paca avatar
+ *   agent            uploaded avatar -> provider logo -> Interstorm PRO avatar
+ *   service account  uploaded avatar -> Interstorm PRO avatar
  *
  * The chain itself lives in lib/provider-logos.ts (resolveAvatarSrc); pass a
  * record through one of its adapters (agentAvatar, memberAvatar, ...) rather
@@ -111,7 +111,7 @@ export function EntityAvatar({
 				{type === "human" ? (
 					getInitials(name) || fallback || <User className="size-1/2" />
 				) : (
-					<PacaMark />
+					<InterstormMark />
 				)}
 			</AvatarFallback>
 			{badge}
@@ -119,8 +119,8 @@ export function EntityAvatar({
 	);
 }
 
-/** The Paca mark, swapped for the light/dark theme with CSS alone. */
-function PacaMark() {
+/** The Interstorm PRO mark, swapped for the light/dark theme with CSS alone. */
+function InterstormMark() {
 	return (
 		<>
 			<img

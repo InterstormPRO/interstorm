@@ -35,7 +35,7 @@ import { AgentGitTab } from "./AgentGitTab";
 const P = "p1";
 const A = "a1";
 const provider = (over: object = {}) => ({
-	id: "com.paca.github",
+	id: "com.interstorm.github",
 	display_name: "GitHub",
 	hosts: ["github.com"],
 	self_hosted_hosts: false,
@@ -49,12 +49,12 @@ const provider = (over: object = {}) => ({
 });
 const identity = {
 	id: "i1",
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	host: "github.com",
 	kind: "app",
 	scope: "agent",
-	handle: "paca-dev",
-	display_name: "Paca Dev",
+	handle: "interstorm-dev",
+	display_name: "Interstorm PRO Dev",
 	expires_at: null,
 	created_at: "2026-01-01T00:00:00Z",
 };
@@ -131,7 +131,7 @@ describe("AgentGitTab", () => {
 		expect(h.post).toHaveBeenCalledWith(
 			`/projects/${P}/agents/${A}/git/identity/setup`,
 			{
-				provider_id: "com.paca.github",
+				provider_id: "com.interstorm.github",
 				host: "github.com",
 				return_url: `${window.location.origin}/projects/${P}/agents/${A}#git`,
 				params: {},
@@ -168,7 +168,7 @@ describe("AgentGitTab", () => {
 	it("shows the agent's own identity", async () => {
 		identities = [identity];
 		renderTab();
-		expect(await screen.findByText("@paca-dev")).toBeInTheDocument();
+		expect(await screen.findByText("@interstorm-dev")).toBeInTheDocument();
 		expect(screen.getByText("Own identity")).toBeInTheDocument();
 		expect(
 			screen.queryByText("Uses the shared identity"),
@@ -205,13 +205,15 @@ describe("AgentGitTab", () => {
 		expect(h.post).toHaveBeenCalledWith(
 			`/projects/${P}/agents/${A}/git/identity/access/begin`,
 			{
-				provider_id: "com.paca.github",
+				provider_id: "com.interstorm.github",
 				owner: "acme",
 				return_url: `${window.location.origin}/projects/${P}/agents/${A}#git`,
 			},
 		);
 		expect(
-			JSON.parse(window.sessionStorage.getItem("paca.git.flow.ag9") ?? "{}"),
+			JSON.parse(
+				window.sessionStorage.getItem("interstorm.git.flow.ag9") ?? "{}",
+			),
 		).toEqual({ kind: "access", projectId: P });
 	});
 
@@ -219,7 +221,7 @@ describe("AgentGitTab", () => {
 		identities = [identity];
 		h.project = new Set();
 		const { unmount } = renderTab();
-		expect(await screen.findByText("@paca-dev")).toBeInTheDocument();
+		expect(await screen.findByText("@interstorm-dev")).toBeInTheDocument();
 		expect(
 			screen.queryByLabelText(/Install on another account/i),
 		).not.toBeInTheDocument();
@@ -227,7 +229,7 @@ describe("AgentGitTab", () => {
 
 		h.project = new Set(["git:write"]);
 		renderTab(false); // no agents:write
-		expect(await screen.findByText("@paca-dev")).toBeInTheDocument();
+		expect(await screen.findByText("@interstorm-dev")).toBeInTheDocument();
 		expect(
 			screen.queryByLabelText(/Install on another account/i),
 		).not.toBeInTheDocument();
@@ -267,7 +269,7 @@ describe("AgentGitTab", () => {
 		await waitFor(() =>
 			expect(h.del).toHaveBeenCalledWith(
 				`/projects/${P}/agents/${A}/git/identity`,
-				{ params: { provider_id: "com.paca.github" } },
+				{ params: { provider_id: "com.interstorm.github" } },
 			),
 		);
 	});
@@ -276,7 +278,7 @@ describe("AgentGitTab", () => {
 		identities = [identity];
 		h.global = new Set();
 		renderTab();
-		expect(await screen.findByText("@paca-dev")).toBeInTheDocument();
+		expect(await screen.findByText("@interstorm-dev")).toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "Remove" }),
 		).not.toBeInTheDocument();

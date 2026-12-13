@@ -44,7 +44,7 @@ function makeExport(over: Partial<ProjectExport> = {}): ProjectExport {
 		project_id: "p1",
 		kind: "project_archive",
 		status: "completed",
-		file_name: "Paca-export-2026-10-03.zip",
+		file_name: "Interstorm-export-2026-10-03.zip",
 		file_size: 2048,
 		row_count: 42,
 		created_at: "2026-10-03T10:00:00.000Z",
@@ -120,7 +120,7 @@ describe("ExportSettings", () => {
 		renderWithQueries(<ExportSettings projectId="p1" canExport />);
 
 		expect(
-			await screen.findByText("Paca-export-2026-10-03.zip"),
+			await screen.findByText("Interstorm-export-2026-10-03.zip"),
 		).toBeInTheDocument();
 		expect(screen.getByText("Ready")).toBeInTheDocument();
 		expect(screen.getByText(/Tasks: 42/)).toBeInTheDocument();

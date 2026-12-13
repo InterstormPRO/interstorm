@@ -728,7 +728,9 @@ describe("agent-api", () => {
 		const AGENT_ID = "agent-1";
 
 		it("generateGlobalAcpBridgeToken posts to /admin/agents/:agentId/acp-bridge-token", async () => {
-			mockPost.mockResolvedValue(ok({ token: "tok", run_command: "paca" }));
+			mockPost.mockResolvedValue(
+				ok({ token: "tok", run_command: "interstorm" }),
+			);
 			await generateGlobalAcpBridgeToken(AGENT_ID);
 			expect(mockPost).toHaveBeenCalledWith(
 				`/admin/agents/${AGENT_ID}/acp-bridge-token`,

@@ -244,7 +244,7 @@ export const PROJECT_KNOWN_PERMISSIONS = [
 		descriptionKey: "roles.permissions.environmentsConnect.description",
 		domain: "environments",
 	},
-	// annotations — page comments pinned via the Paca browser extension.
+	// annotations — page comments pinned via the Interstorm PRO browser extension.
 	// Already enforced server-side; added here so a custom role can
 	// actually configure it instead of only ever getting it from defaults.
 	{

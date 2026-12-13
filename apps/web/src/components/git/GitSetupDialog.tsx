@@ -308,7 +308,7 @@ export function GitSetupDialog({
 											id="git-setup-name"
 											value={name}
 											maxLength={34}
-											placeholder="Paca"
+											placeholder="Interstorm PRO"
 											onChange={(e) => setName(e.target.value)}
 										/>
 										<p className="text-xs text-muted-foreground">

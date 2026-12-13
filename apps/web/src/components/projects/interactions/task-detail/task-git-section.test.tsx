@@ -31,7 +31,7 @@ import { TaskGitSection } from "./task-git-section";
 
 const repo = (id: string, path: string) => ({
 	id,
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	host: "github.com",
 	full_path: path,
 	default_branch: "main",
@@ -45,7 +45,7 @@ const api = repo("r2", "acme/api");
 const cr = (over: Record<string, unknown> = {}) => ({
 	repository_id: "r1",
 	repository: "acme/web",
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	number: "4",
 	title: "Add login",
 	state: "open",
@@ -62,7 +62,7 @@ const cr = (over: Record<string, unknown> = {}) => ({
 const branch = (name: string) => ({
 	repository_id: "r1",
 	repository: "acme/web",
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	branch: name,
 });
 
@@ -142,7 +142,7 @@ describe("TaskGitSection", () => {
 					data: {
 						data: [
 							{
-								id: "com.paca.github",
+								id: "com.interstorm.github",
 								display_name: "GitHub",
 								hosts: ["github.com"],
 								terms: {},

@@ -1,6 +1,6 @@
 /**
  * Host-side implementation of the plugin SDK's PluginApiClient contract
- * (see @paca-ai/plugin-sdk-react's api-client.ts, which every plugin
+ * (see @interstormpro/plugin-sdk-react's api-client.ts, which every plugin
  * frontend bundles its own copy of via Module Federation). apps/web does
  * not depend on that package, so this is duck-typed to match its runtime
  * shape rather than sharing a class — plugin components call `props.api.*`

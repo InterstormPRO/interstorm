@@ -27,15 +27,15 @@ export interface AskAnswer {
 	answer: string | null;
 }
 
-export const ASK_QUESTION_MARKER = "paca-ask-question";
-export const ASK_ANSWER_MARKER = "paca-ask-answer";
+export const ASK_QUESTION_MARKER = "interstorm-ask-question";
+export const ASK_ANSWER_MARKER = "interstorm-ask-answer";
 
 const ASK_TOOL_NAME = "ask_user_question";
 
 /** Matches the MCP tool however the agent runtime prefixes it
- *  (`mcp__paca__ask_user_question`, `paca: ask_user_question`, …). */
+ *  (`mcp__interstorm__ask_user_question`, `interstorm: ask_user_question`, …). */
 export function isAskQuestionTool(toolName: string): boolean {
-	// Some runtimes render the name as a title: "mcp: paca  ask user question".
+	// Some runtimes render the name as a title: "mcp: interstorm  ask user question".
 	return toolName
 		.toLowerCase()
 		.replace(/[\s_-]+/g, "_")
@@ -69,7 +69,7 @@ export function parseAskQuestionsFromCall(
 	const fromArgs = argsText ? parseAskQuestions(safeJsonParse(argsText)) : [];
 	if (fromArgs.length > 0) return fromArgs;
 	if (typeof result !== "string") return null;
-	const match = result.match(/```paca-ask\n([\s\S]*?)\n```/);
+	const match = result.match(/```interstorm-ask\n([\s\S]*?)\n```/);
 	if (!match) return null;
 	const fromResult = parseAskQuestions(safeJsonParse(match[1]));
 	return fromResult.length > 0 ? fromResult : null;
@@ -173,7 +173,7 @@ export function extractAskQuestion(
 
 /** The BlockNote block a task/document reply comment carries the batch answers
  *  in. The agent reads the comment as Markdown, so this reaches it as a fenced
- *  `paca-ask-answer` block — the same shape as the chat message above. */
+ *  `interstorm-ask-answer` block — the same shape as the chat message above. */
 export function encodeAskAnswerBlock(answers: AskAnswer[]): unknown {
 	return {
 		type: "codeBlock",
@@ -217,7 +217,7 @@ export function encodeAskAnswers(answers: AskAnswer[]): string {
 
 /** The fence `encodeAskAnswers` writes. A RegExp cannot interpolate the marker,
  *  so the literal repeats it — the round-trip test keeps the two in step. */
-const ASK_ANSWER_FENCE = /```paca-ask-answer\n([\s\S]*?)\n```/;
+const ASK_ANSWER_FENCE = /```interstorm-ask-answer\n([\s\S]*?)\n```/;
 
 /** The answers the user sent back for a batch, or null for an ordinary message
  *  (a hand-typed reply stays plain text and is never decoded). */

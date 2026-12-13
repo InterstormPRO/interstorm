@@ -261,7 +261,7 @@ export function AgentGitTab({
 /**
  * Installs the agent's identity on an account or organization, so it can reach
  * that owner's repositories. The platform's install page opens (pre-selecting
- * the owner when one is typed) and returns to the Paca callback, which brings
+ * the owner when one is typed) and returns to the Interstorm PRO callback, which brings
  * the user back to this tab.
  */
 function InstallOnAccount({

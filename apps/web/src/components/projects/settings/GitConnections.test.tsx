@@ -38,7 +38,7 @@ import { GitConnections } from "./GitConnections";
 
 const PROJECT = "p1";
 const github: GitProvider = {
-	id: "com.paca.github",
+	id: "com.interstorm.github",
 	display_name: "GitHub",
 	hosts: ["github.com"],
 	self_hosted_hosts: false,
@@ -59,7 +59,7 @@ const github: GitProvider = {
 };
 const gitlab: GitProvider = {
 	...github,
-	id: "com.paca.gitlab",
+	id: "com.interstorm.gitlab",
 	display_name: "GitLab",
 	hosts: ["gitlab.com"],
 	self_hosted_hosts: true,
@@ -71,13 +71,13 @@ const gitlab: GitProvider = {
 };
 const shared = {
 	id: "w1",
-	provider_id: "com.paca.github",
+	provider_id: "com.interstorm.github",
 	host: "github.com",
 	kind: "app",
 	scope: "shared",
 	project_id: null,
-	handle: "paca-bot",
-	display_name: "Paca",
+	handle: "interstorm-bot",
+	display_name: "Interstorm PRO",
 	expires_at: null,
 	created_at: "2026-01-01T00:00:00Z",
 };
@@ -154,7 +154,7 @@ describe("GitConnections", () => {
 			throw new Error(`unexpected GET ${url}`);
 		});
 		renderConnections();
-		const row = (await screen.findByText("Paca")).closest("li");
+		const row = (await screen.findByText("Interstorm PRO")).closest("li");
 		if (!row) throw new Error("row not found");
 		await user.click(within(row).getByRole("button", { name: "Remove" }));
 		const note = await screen.findByRole("note");
@@ -179,7 +179,7 @@ describe("GitConnections", () => {
 		const user = userEvent.setup();
 		h.del.mockResolvedValue({});
 		renderConnections();
-		const row = (await screen.findByText("Paca")).closest("li");
+		const row = (await screen.findByText("Interstorm PRO")).closest("li");
 		if (!row) throw new Error("row not found");
 		await user.click(within(row).getByRole("button", { name: "Remove" }));
 		await user.click(
@@ -193,7 +193,7 @@ describe("GitConnections", () => {
 	it("offers removal only for what the user may manage", async () => {
 		perms.workspace = false; // may manage the project's own, not the shared one
 		renderConnections();
-		const shared = (await screen.findByText("Paca")).closest("li");
+		const shared = (await screen.findByText("Interstorm PRO")).closest("li");
 		const own = screen.getByText("CI bot").closest("li");
 		if (!shared || !own) throw new Error("rows not found");
 		expect(within(shared).queryByRole("button", { name: "Remove" })).toBeNull();
@@ -230,7 +230,7 @@ describe("GitConnections", () => {
 			expect(h.post).toHaveBeenCalledWith(
 				`/projects/${PROJECT}/git/connections/setup`,
 				expect.objectContaining({
-					provider_id: "com.paca.github",
+					provider_id: "com.interstorm.github",
 					host: "github.com",
 					params: { kind: "token" },
 				}),
@@ -268,7 +268,7 @@ describe("GitConnections", () => {
 			"/git/identities/setup",
 			expect.objectContaining({ params: { kind: "app" } }),
 		);
-		expect(window.sessionStorage.getItem("paca.git.flow.g9")).toBe(
+		expect(window.sessionStorage.getItem("interstorm.git.flow.g9")).toBe(
 			JSON.stringify({ kind: "identity" }),
 		);
 	});
@@ -287,7 +287,9 @@ describe("GitConnections", () => {
 		);
 		await waitFor(() => expect(h.follow).toHaveBeenCalled());
 		expect(
-			JSON.parse(window.sessionStorage.getItem("paca.git.flow.g8") ?? "{}"),
+			JSON.parse(
+				window.sessionStorage.getItem("interstorm.git.flow.g8") ?? "{}",
+			),
 		).toEqual({
 			kind: "project-identity",
 			projectId: PROJECT,

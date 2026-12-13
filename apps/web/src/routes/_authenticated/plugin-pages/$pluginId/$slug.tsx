@@ -28,7 +28,7 @@ export const Route = createFileRoute(
  * Full-page route that renders a plugin's `app.page` extension-point
  * component for the given plugin/nav-item slug — a top-level page that
  * belongs to neither a project nor the admin section and is not listed in
- * any sidebar. It exists so a plugin can own a URL on the Paca origin, most
+ * any sidebar. It exists so a plugin can own a URL on the Interstorm PRO origin, most
  * importantly the address an external service redirects the browser back to
  * (an App-installation or OAuth callback).
  *

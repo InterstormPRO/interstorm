@@ -61,7 +61,7 @@ interface PolicyEditorProps {
  */
 /** The guide to writing role policies, linked from the Advanced (JSON) view. */
 export const IAM_DOCS_URL =
-	"https://github.com/Paca-AI/paca/blob/HEAD/docs/guides/iam-authorization.md";
+	"https://github.com/InterstormPRO/interstorm/blob/HEAD/docs/guides/iam-authorization.md";
 
 export function PolicyEditor({
 	editor,

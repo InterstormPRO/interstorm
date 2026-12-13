@@ -32,7 +32,7 @@ export interface GitProvider {
 export type GitConnectionKind = "app" | "bot_user" | "token";
 
 /**
- * A connection: the credential (a GitHub App, an access token) Paca reaches a
+ * A connection: the credential (a GitHub App, an access token) Interstorm PRO reaches a
  * Git platform with. `shared` ones are usable by every project, `project` ones
  * by `project_id` only, `agent` ones by one agent.
  */
@@ -223,7 +223,7 @@ export interface GitRepository {
 	 */
 	webhook_url?: string;
 	/**
-	 * False when Paca never tried to register this repository's webhook (for
+	 * False when Interstorm PRO never tried to register this repository's webhook (for
 	 * example it was carried over from an earlier version of a provider plugin),
 	 * as opposed to having tried and failed.
 	 */
@@ -327,7 +327,7 @@ export async function unlinkGitRepository(
 
 /**
  * Points a repository whose connection was deleted at a connection again. It
- * must see the repository; empty `identityId` lets Paca try every connection
+ * must see the repository; empty `identityId` lets Interstorm PRO try every connection
  * the project can use.
  */
 export async function reconnectGitRepository(
@@ -487,7 +487,7 @@ export type GitFlowHint =
 	| { kind: "project-identity"; projectId: string }
 	| { kind: "access"; projectId: string };
 
-const FLOW_PREFIX = "paca.git.flow.";
+const FLOW_PREFIX = "interstorm.git.flow.";
 
 export function rememberGitFlow(state: string | undefined, hint: GitFlowHint) {
 	if (!state) return;
@@ -524,7 +524,7 @@ export function readGitFlow(state: string): GitFlowHint {
  * straight on to the platform's install page. The note only routes the call:
  * the API authorizes the install itself.
  */
-const AGENT_INSTALL_KEY = "paca.git.agentInstall";
+const AGENT_INSTALL_KEY = "interstorm.git.agentInstall";
 
 export interface AgentInstallNote {
 	projectId: string;

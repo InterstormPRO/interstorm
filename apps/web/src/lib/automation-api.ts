@@ -224,7 +224,7 @@ export interface DependencyMapEntry {
 // A single field within a plugin node's configSchema (JSON Schema, draft-07
 // subset). Only the shape the config-panel's SchemaConfigForm knows how to
 // render is modeled here — plugins are expected to stick to this subset for
-// their automation node configSchema (see paca-plugin-github/time-logging's
+// their automation node configSchema (see interstorm-plugin-github/time-logging's
 // plugin.json for real examples).
 export interface PluginNodeConfigSchemaProperty {
 	type?: "string" | "integer" | "number" | "boolean";

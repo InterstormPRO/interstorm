@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 // doc comment). ENVIRONMENT_HOME_ROOT mirrors agent-runner's own
 // environmentHomeRoot constant (internal/acpbridge/environment_handlers.go)
 // — the fixed root the browse endpoint is scoped to.
-const ENVIRONMENT_HOME_ROOT = "/home/paca/workspaces";
+const ENVIRONMENT_HOME_ROOT = "/home/interstorm/workspaces";
 
 export function FolderCreateDialog({
 	projectId,

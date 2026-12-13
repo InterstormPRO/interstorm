@@ -22,7 +22,7 @@ import {
 	setBrandingQueryData,
 } from "./settings-api";
 
-const CACHE_KEY = "paca:branding-cache";
+const CACHE_KEY = "interstorm:branding-cache";
 
 describe("getBranding", () => {
 	beforeEach(() => {

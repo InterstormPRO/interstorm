@@ -6,7 +6,7 @@
  * query-string parameter of the same name.
  */
 
-export const FEEDBACK_REPO_URL = "https://github.com/Paca-AI/paca";
+export const FEEDBACK_REPO_URL = "https://github.com/InterstormPRO/interstorm";
 
 /** GitHub's template chooser: lets the user pick bug report or feature request. */
 export const FEEDBACK_NEW_ISSUE_URL = `${FEEDBACK_REPO_URL}/issues/new/choose`;

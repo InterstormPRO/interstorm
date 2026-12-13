@@ -1,6 +1,6 @@
 /** Pure helpers for dragging documents and folders around the docs tree. */
 
-export const DOC_NODE_DRAG_TYPE = "application/x-paca-doc-node";
+export const DOC_NODE_DRAG_TYPE = "application/x-interstorm-doc-node";
 
 export interface DocNodeDragPayload {
 	kind: "doc" | "folder";

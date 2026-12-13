@@ -27,7 +27,7 @@ describe("ReportIssueButton", () => {
 
 	it("renders nothing when an admin disabled feedback", () => {
 		window.localStorage.setItem(
-			"paca:branding-cache",
+			"interstorm:branding-cache",
 			JSON.stringify({ feedback_enabled: false }),
 		);
 		const { container } = render(<ReportIssueButton error={new Error("x")} />);

@@ -5,7 +5,7 @@ import {
 } from "./annotation-link";
 
 const url =
-	"https://paca.example.com/projects/p1/environments/e1/port-forwards/pf1/comments/a1";
+	"https://interstorm.example.com/projects/p1/environments/e1/port-forwards/pf1/comments/a1";
 
 describe("matchAnnotationLink", () => {
 	it("finds a link anywhere inside a longer string", () => {

@@ -10,7 +10,7 @@ describe("EntityAvatar fallback", () => {
 		expect(getByText("AL")).toBeInTheDocument();
 	});
 
-	it("shows the Paca mark for a service account", () => {
+	it("shows the Interstorm PRO mark for a service account", () => {
 		const { container, queryByText } = render(
 			<EntityAvatar name="CI Bot" type="service_account" />,
 		);
@@ -21,7 +21,7 @@ describe("EntityAvatar fallback", () => {
 		expect(srcs).toContain("/paca-logo.svg");
 	});
 
-	it("shows the Paca mark for an agent with an unmapped provider", () => {
+	it("shows the Interstorm PRO mark for an agent with an unmapped provider", () => {
 		const { container } = render(
 			<EntityAvatar
 				name="Helper"

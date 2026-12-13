@@ -354,7 +354,7 @@ export function BoardView({
 		setDraggingId(taskId);
 		e.dataTransfer.effectAllowed = "move";
 		e.dataTransfer.setData("text/plain", taskId);
-		e.dataTransfer.setData("application/x-paca-task-id", taskId);
+		e.dataTransfer.setData("application/x-interstorm-task-id", taskId);
 	};
 
 	const handleDragEnd = () => {

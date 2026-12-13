@@ -12,7 +12,7 @@ export interface PaneWidthConfig {
 }
 
 export const SIDEBAR_PANE: PaneWidthConfig = {
-	storageKey: "paca:sidebar-width",
+	storageKey: "interstorm:sidebar-width",
 	defaultWidth: 256,
 	minWidth: 200,
 	maxWidth: 480,
@@ -23,7 +23,7 @@ export const SIDEBAR_PANE: PaneWidthConfig = {
 export const GANTT_TASK_PANE: PaneWidthConfig = {
 	// Named from when the Gantt view was called Roadmap; kept so the width
 	// people already set survives the rename.
-	storageKey: "paca:roadmap-task-column-width",
+	storageKey: "interstorm:roadmap-task-column-width",
 	defaultWidth: 280,
 	minWidth: 200,
 	maxWidth: 640,

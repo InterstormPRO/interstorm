@@ -26,9 +26,9 @@ export interface ChatSource {
  * refers to something in the same message", so linkCitations turns each marker
  * into a link to this in-app path and markdown-text renders that link as a
  * button that opens the passage. A relative URL on purpose: react-markdown's
- * default URL transform strips unknown schemes like `paca-source:`.
+ * default URL transform strips unknown schemes like `interstorm-source:`.
  */
-export const CITATION_HREF_PREFIX = "/paca-source/";
+export const CITATION_HREF_PREFIX = "/interstorm-source/";
 
 const CITATION = /\[(\d{1,3})\]/g;
 // Fenced and inline code, kept verbatim: a `[1]` in a code sample is code,

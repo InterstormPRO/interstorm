@@ -31,8 +31,8 @@ describe("splitGroups", () => {
 	});
 
 	it("keeps spaces inside a group name", () => {
-		expect(splitGroups("Paca Admins, Engineering")).toEqual([
-			"Paca Admins",
+		expect(splitGroups("Interstorm PRO Admins, Engineering")).toEqual([
+			"Interstorm PRO Admins",
 			"Engineering",
 		]);
 	});

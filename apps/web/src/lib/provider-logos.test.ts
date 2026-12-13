@@ -49,7 +49,7 @@ describe("resolveAvatarSrc", () => {
 	});
 
 	it("returns no image for an unmapped provider, a service account or a human", () => {
-		// EntityAvatar renders the Paca mark / initials for these.
+		// EntityAvatar renders the Interstorm PRO mark / initials for these.
 		expect(
 			resolveAvatarSrc("agent", null, {
 				agentType: "llm",

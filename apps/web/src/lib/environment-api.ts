@@ -496,7 +496,7 @@ export async function getEnvironmentConfig(): Promise<EnvironmentDeploymentConfi
 /**
  * Builds the URL to open a forwarded port at, using the current page's own
  * protocol rather than hardcoding http: — a forwarded preview shares the
- * Paca app's own hostname, differing only by port (see services/api's
+ * Interstorm PRO app's own hostname, differing only by port (see services/api's
  * corsMiddleware doc comment and the extension's content script, which
  * builds its own baseUrl the same way), so a deployment fronting previews
  * over TLS via a proxy on PORT_FORWARD_HOST would otherwise get a URL that

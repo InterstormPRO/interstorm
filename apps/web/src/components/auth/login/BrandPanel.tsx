@@ -53,7 +53,7 @@ export function BrandPanel() {
 						/>
 					</div>
 					<span className="text-xl font-bold tracking-tight text-white">
-						{brandName ?? "paca"}
+						{brandName ?? "interstorm"}
 					</span>
 					{brandName ? null : (
 						<span className="rounded-full border border-white/20 bg-white/8 px-2 py-0.5 text-xs font-semibold uppercase tracking-widest text-white/60">
@@ -100,7 +100,7 @@ export function BrandPanel() {
 
 				<div className="flex items-center justify-between">
 					<a
-						href="https://github.com/Paca-AI/paca"
+						href="https://github.com/InterstormPRO/interstorm"
 						target="_blank"
 						rel="noopener noreferrer"
 						className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/6 px-3.5 py-2 text-xs font-medium text-white! transition-all hover:border-white/25 hover:bg-white/12 hover:text-white!"

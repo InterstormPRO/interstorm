@@ -948,8 +948,9 @@ function DocsSidebarSection({ projectId }: { projectId: string }) {
 	const [collapsed, setCollapsed] = useState(() => {
 		try {
 			return (
-				localStorage.getItem(`paca:sidebar-docs-collapsed:${projectId}`) ===
-				"true"
+				localStorage.getItem(
+					`interstorm:sidebar-docs-collapsed:${projectId}`,
+				) === "true"
 			);
 		} catch {
 			return false;
@@ -963,7 +964,9 @@ function DocsSidebarSection({ projectId }: { projectId: string }) {
 			autoExpandedRef.current = true;
 			setCollapsed(false);
 			try {
-				localStorage.removeItem(`paca:sidebar-docs-collapsed:${projectId}`);
+				localStorage.removeItem(
+					`interstorm:sidebar-docs-collapsed:${projectId}`,
+				);
 			} catch {
 				/* ignore */
 			}
@@ -976,7 +979,7 @@ function DocsSidebarSection({ projectId }: { projectId: string }) {
 	const [expandedFolders, setExpandedFolders] = useState<Set<string>>(() => {
 		try {
 			const stored = localStorage.getItem(
-				`paca:sidebar-docs-expanded:${projectId}`,
+				`interstorm:sidebar-docs-expanded:${projectId}`,
 			);
 			return stored ? new Set(JSON.parse(stored)) : new Set();
 		} catch {
@@ -992,7 +995,7 @@ function DocsSidebarSection({ projectId }: { projectId: string }) {
 				else next.add(folderId);
 				try {
 					localStorage.setItem(
-						`paca:sidebar-docs-expanded:${projectId}`,
+						`interstorm:sidebar-docs-expanded:${projectId}`,
 						JSON.stringify([...next]),
 					);
 				} catch {
@@ -1058,11 +1061,13 @@ function DocsSidebarSection({ projectId }: { projectId: string }) {
 			try {
 				if (next) {
 					localStorage.setItem(
-						`paca:sidebar-docs-collapsed:${projectId}`,
+						`interstorm:sidebar-docs-collapsed:${projectId}`,
 						"true",
 					);
 				} else {
-					localStorage.removeItem(`paca:sidebar-docs-collapsed:${projectId}`);
+					localStorage.removeItem(
+						`interstorm:sidebar-docs-collapsed:${projectId}`,
+					);
 				}
 			} catch {
 				/* ignore */
@@ -1469,8 +1474,9 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 	const [collapsed, setCollapsed] = useState(() => {
 		try {
 			return (
-				localStorage.getItem(`paca:sidebar-project-collapsed:${projectId}`) ===
-				"true"
+				localStorage.getItem(
+					`interstorm:sidebar-project-collapsed:${projectId}`,
+				) === "true"
 			);
 		} catch {
 			return false;
@@ -1482,7 +1488,7 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 			const next = !prev;
 			try {
 				localStorage.setItem(
-					`paca:sidebar-project-collapsed:${projectId}`,
+					`interstorm:sidebar-project-collapsed:${projectId}`,
 					String(next),
 				);
 			} catch {
@@ -1660,7 +1666,7 @@ function PluginProjectPages({ projectId }: { projectId: string }) {
 
 	return (
 		<CollapsibleSidebarGroup
-			storageKey={`paca:sidebar-project-plugins-collapsed:${projectId}`}
+			storageKey={`interstorm:sidebar-project-plugins-collapsed:${projectId}`}
 			label={t("nav.plugins")}
 		>
 			<SidebarMenu>
@@ -1727,7 +1733,7 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 		try {
 			return (
 				localStorage.getItem(
-					`paca:sidebar-interactions-collapsed:${projectId}`,
+					`interstorm:sidebar-interactions-collapsed:${projectId}`,
 				) === "true"
 			);
 		} catch {
@@ -1753,7 +1759,7 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 		() => {
 			try {
 				const stored = localStorage.getItem(
-					`paca:sidebar-completed-sprints-collapsed:${projectId}`,
+					`interstorm:sidebar-completed-sprints-collapsed:${projectId}`,
 				);
 				return stored === null ? true : stored === "true";
 			} catch {
@@ -1766,7 +1772,7 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 	const [plannedSprintsCollapsed, setPlannedSprintsCollapsed] = useState(() => {
 		try {
 			const stored = localStorage.getItem(
-				`paca:sidebar-planned-sprints-collapsed:${projectId}`,
+				`interstorm:sidebar-planned-sprints-collapsed:${projectId}`,
 			);
 			return stored === null ? false : stored === "true";
 		} catch {
@@ -1779,7 +1785,7 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 			const next = !prev;
 			try {
 				localStorage.setItem(
-					`paca:sidebar-completed-sprints-collapsed:${projectId}`,
+					`interstorm:sidebar-completed-sprints-collapsed:${projectId}`,
 					String(next),
 				);
 			} catch {
@@ -1794,7 +1800,7 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 			const next = !prev;
 			try {
 				localStorage.setItem(
-					`paca:sidebar-planned-sprints-collapsed:${projectId}`,
+					`interstorm:sidebar-planned-sprints-collapsed:${projectId}`,
 					String(next),
 				);
 			} catch {
@@ -1833,7 +1839,8 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 		interactionId: string,
 	) => {
 		if (!canEditTasks) return;
-		if (!e.dataTransfer.types.includes("application/x-paca-task-id")) return;
+		if (!e.dataTransfer.types.includes("application/x-interstorm-task-id"))
+			return;
 		e.preventDefault();
 		e.dataTransfer.dropEffect = "move";
 		setDragOverInteractionId(interactionId);
@@ -1915,7 +1922,7 @@ function ProjectInteractionsSection({ projectId }: { projectId: string }) {
 			const next = !prev;
 			try {
 				localStorage.setItem(
-					`paca:sidebar-interactions-collapsed:${projectId}`,
+					`interstorm:sidebar-interactions-collapsed:${projectId}`,
 					String(next),
 				);
 			} catch {
@@ -2313,7 +2320,7 @@ export function AppSidebar() {
 						/>
 					)}
 					<span className="font-[Syne] font-bold text-base tracking-tight text-sidebar-foreground group-data-[collapsible=icon]:hidden">
-						{brandName ?? "paca"}
+						{brandName ?? "interstorm"}
 					</span>
 				</div>
 				<div className="group-data-[collapsible=icon]:hidden">
@@ -2434,7 +2441,7 @@ export function AppSidebar() {
 							<>
 								<SidebarSeparator />
 								<CollapsibleSidebarGroup
-									storageKey="paca:sidebar-admin-plugins-collapsed"
+									storageKey="interstorm:sidebar-admin-plugins-collapsed"
 									label={t("nav.plugins")}
 								>
 									<SidebarMenu>

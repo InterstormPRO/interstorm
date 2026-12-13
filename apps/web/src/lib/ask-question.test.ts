@@ -15,15 +15,15 @@ import {
 
 const askBlock = (payload: unknown) => ({
 	type: "codeBlock",
-	props: { language: "paca-ask" },
+	props: { language: "interstorm-ask" },
 	content: [{ type: "text", text: JSON.stringify(payload) }],
 });
 
 describe("ask-question", () => {
 	it("recognises prefixed tool names", () => {
-		expect(isAskQuestionTool("mcp__paca__ask_user_question")).toBe(true);
+		expect(isAskQuestionTool("mcp__interstorm__ask_user_question")).toBe(true);
 		// Some runtimes title-case the name and drop the separators.
-		expect(isAskQuestionTool("mcp: paca  ask user question")).toBe(true);
+		expect(isAskQuestionTool("mcp: interstorm  ask user question")).toBe(true);
 		expect(isAskQuestionTool("Bash")).toBe(false);
 	});
 
@@ -46,7 +46,7 @@ describe("ask-question", () => {
 	it("reads a batch and the legacy single form", () => {
 		expect(
 			parseAskQuestions({
-				type: "paca-ask-question",
+				type: "interstorm-ask-question",
 				question: "Legacy?",
 				options: ["A"],
 				questions: [
@@ -69,7 +69,7 @@ describe("ask-question", () => {
 		// An older MCP build sent only question/options: one question, one card.
 		expect(
 			parseAskQuestions({
-				type: "paca-ask-question",
+				type: "interstorm-ask-question",
 				question: "Legacy?",
 				options: ["A"],
 			}).map((q) => q.question),
@@ -96,7 +96,7 @@ describe("ask-question", () => {
 		const blocks = [
 			{ type: "paragraph", content: [{ type: "text", text: "hi" }] },
 			askBlock({
-				type: "paca-ask-question",
+				type: "interstorm-ask-question",
 				question: "Q?",
 				options: [{ label: "A" }],
 			}),
@@ -112,8 +112,8 @@ describe("ask-question", () => {
 	});
 
 	it("falls back to the payload echoed in the tool result", () => {
-		const result = `Question shown.\n\n\`\`\`paca-ask\n${JSON.stringify({
-			type: "paca-ask-question",
+		const result = `Question shown.\n\n\`\`\`interstorm-ask\n${JSON.stringify({
+			type: "interstorm-ask-question",
 			question: "Test 123?",
 			options: [{ label: "Test 1" }],
 			questions: [
@@ -135,7 +135,7 @@ describe("ask-question answers", () => {
 			{ question: "Deadline?", answer: null },
 		];
 		const text = encodeAskAnswers(answers);
-		expect(text).toMatch(/^```paca-ask-answer\n/);
+		expect(text).toMatch(/^```interstorm-ask-answer\n/);
 		expect(parseAskAnswers(text)).toEqual(answers);
 		expect(splitAskAnswers(`before\n${text}\nafter`)).toEqual({
 			answers,
@@ -150,12 +150,12 @@ describe("ask-question answers", () => {
 		// A payload with no usable row is not an answer message either.
 		expect(
 			parseAskAnswers(
-				'```paca-ask-answer\n{"type":"paca-ask-answer","answers":[]}\n```',
+				'```interstorm-ask-answer\n{"type":"interstorm-ask-answer","answers":[]}\n```',
 			),
 		).toBeNull();
 		expect(
 			parseAskAnswers(
-				'```paca-ask-answer\n{"type":"other","answers":[{"question":"Q","answer":"A"}]}\n```',
+				'```interstorm-ask-answer\n{"type":"other","answers":[{"question":"Q","answer":"A"}]}\n```',
 			),
 		).toBeNull();
 	});
@@ -168,12 +168,12 @@ describe("ask-question answers", () => {
 			},
 			{
 				type: "codeBlock",
-				props: { language: "paca-ask-answer" },
+				props: { language: "interstorm-ask-answer" },
 				content: [
 					{
 						type: "text",
 						text: JSON.stringify({
-							type: "paca-ask-answer",
+							type: "interstorm-ask-answer",
 							answers: [{ question: "Format?", answer: "PDF" }],
 						}),
 					},
@@ -184,7 +184,7 @@ describe("ask-question answers", () => {
 		expect(found?.answers).toEqual([{ question: "Format?", answer: "PDF" }]);
 		expect(found?.rest).toEqual([blocks[0]]);
 		expect(
-			extractAskAnswers([askBlock({ type: "paca-ask-question" })]),
+			extractAskAnswers([askBlock({ type: "interstorm-ask-question" })]),
 		).toBeNull();
 	});
 });

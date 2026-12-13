@@ -11,7 +11,7 @@ import {
 	returnPathOf,
 } from "./git-api";
 
-const ORIGIN = "https://paca.example.com";
+const ORIGIN = "https://interstorm.example.com";
 
 describe("returnPathOf", () => {
 	it("turns a same-origin return URL into a path", () => {
@@ -25,7 +25,7 @@ describe("returnPathOf", () => {
 			"https://evil.example/steal",
 			"//evil.example/x",
 			"javascript:alert(1)",
-			"http://paca.example.com/x", // other scheme = other origin
+			"http://interstorm.example.com/x", // other scheme = other origin
 			"",
 			null,
 			undefined,
@@ -70,7 +70,7 @@ describe("followGitStep", () => {
 		const followed = followGitStep({
 			kind: "form_post",
 			url: "https://github.com/settings/apps/new?state=s",
-			fields: { manifest: '{"name":"Paca"}' },
+			fields: { manifest: '{"name":"Interstorm PRO"}' },
 		});
 		expect(followed).toBe(true);
 		expect(submit).toHaveBeenCalledOnce();
@@ -79,7 +79,7 @@ describe("followGitStep", () => {
 		expect(form?.action).toBe("https://github.com/settings/apps/new?state=s");
 		const input = form?.querySelector<HTMLInputElement>("input[name=manifest]");
 		expect(input?.type).toBe("hidden");
-		expect(input?.value).toBe('{"name":"Paca"}');
+		expect(input?.value).toBe('{"name":"Interstorm PRO"}');
 	});
 
 	it("does nothing for steps that need no navigation", () => {
@@ -146,7 +146,7 @@ describe("git flow hints", () => {
 			'{"kind":"access","projectId":5}',
 			'{"kind":"other"}',
 		]) {
-			window.sessionStorage.setItem("paca.git.flow.bad", raw);
+			window.sessionStorage.setItem("interstorm.git.flow.bad", raw);
 			expect(readGitFlow("bad")).toEqual({ kind: "identity" });
 		}
 	});

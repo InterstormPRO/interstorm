@@ -495,7 +495,9 @@ export function InteractionLayout({
 	);
 	const [preferredViewId, setPreferredViewId] = useState<string>(() => {
 		try {
-			return localStorage.getItem(`paca:active-view:${interactionKey}`) ?? "";
+			return (
+				localStorage.getItem(`interstorm:active-view:${interactionKey}`) ?? ""
+			);
 		} catch {
 			return "";
 		}
@@ -531,7 +533,10 @@ export function InteractionLayout({
 	useEffect(() => {
 		if (!activeViewId) return;
 		try {
-			localStorage.setItem(`paca:active-view:${interactionKey}`, activeViewId);
+			localStorage.setItem(
+				`interstorm:active-view:${interactionKey}`,
+				activeViewId,
+			);
 		} catch {
 			/* ignore */
 		}

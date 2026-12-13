@@ -1,6 +1,6 @@
-# Paca Web App
+# Interstorm PRO Web App
 
-This package contains the Paca web frontend built with TanStack Start, TanStack Router, and ShadCN UI components.
+This package contains the Interstorm PRO web frontend built with TanStack Start, TanStack Router, and ShadCN UI components.
 
 ## Run Locally
 

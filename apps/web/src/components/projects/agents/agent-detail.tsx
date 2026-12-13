@@ -934,7 +934,7 @@ function OverviewTab({
 											value={committerName}
 											onChange={(e) => setCommitterName(e.target.value)}
 											disabled={!canWrite}
-											placeholder="paca-agent"
+											placeholder="interstorm-agent"
 										/>
 									</div>
 									<div className="space-y-1.5">
@@ -946,7 +946,7 @@ function OverviewTab({
 											value={committerEmail}
 											onChange={(e) => setCommitterEmail(e.target.value)}
 											disabled={!canWrite}
-											placeholder="paca-agent@users.noreply.github.com"
+											placeholder="interstorm-agent@users.noreply.github.com"
 										/>
 									</div>
 								</div>
@@ -1197,7 +1197,7 @@ function VerifyCLILoginPanel({
 }
 
 // ── System (read-only) rows ───────────────────────────────────────────────────
-// Paca-provided MCP servers/skills every agent gets regardless of its own
+// Interstorm-provided MCP servers/skills every agent gets regardless of its own
 // configuration. Shown for visibility only: always on, never editable.
 
 function SystemResourceRow({
@@ -1526,8 +1526,8 @@ function MCPServersTab({
 				</div>
 				<SystemResourceRow
 					icon={<Server className="size-4 text-muted-foreground shrink-0" />}
-					name="paca"
-					detail={t("agents.detail.mcp.system.pacaDetail")}
+					name="interstorm"
+					detail={t("agents.detail.mcp.system.interstormDetail")}
 				/>
 			</div>
 
@@ -1665,7 +1665,7 @@ function AddSkillDialog({
 							<Input
 								placeholder={
 									source === "marketplace"
-										? "paca/code-reviewer@1.0.0"
+										? "interstorm/code-reviewer@1.0.0"
 										: "https://github.com/org/skills/blob/main/SKILL.md"
 								}
 								value={sourceUrl}
@@ -2715,9 +2715,9 @@ export function AgentDetailView({
 	};
 
 	// ACP agents run entirely in the user's own local environment (see the
-	// Local Bridge panel on the Overview tab) — Paca never forwards tools,
+	// Local Bridge panel on the Overview tab) — Interstorm PRO never forwards tools,
 	// MCP servers, skills, or environment variables into that local process,
-	// and its knowledge bases are only searched by Paca's own chat loop, so
+	// and its knowledge bases are only searched by Interstorm PRO's own chat loop, so
 	// none of those tabs apply. A global agent's activity is inherently
 	// project-shaped (task/doc activity within one project) and it may be
 	// invited into many projects or none, so Activity has no single feed to

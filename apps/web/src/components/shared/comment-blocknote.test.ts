@@ -111,7 +111,7 @@ describe("convertMermaidCodeBlocks", () => {
 
 describe("convertAnnotationLinks", () => {
 	const url =
-		"https://paca.example.com/projects/p1/environments/e1/port-forwards/pf1/comments/a1";
+		"https://interstorm.example.com/projects/p1/environments/e1/port-forwards/pf1/comments/a1";
 
 	it("rewrites a paragraph containing a comment link into an annotationCard block", () => {
 		const input = [

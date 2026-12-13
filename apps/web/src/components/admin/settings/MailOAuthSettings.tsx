@@ -323,7 +323,7 @@ function ApplicationDialog({
 						<Input
 							id="oauth-redirect-url"
 							value={redirectUrl}
-							placeholder="https://paca.example.com/api/v1/mail/oauth/callback"
+							placeholder="https://interstorm.example.com/api/v1/mail/oauth/callback"
 							autoComplete="off"
 							onChange={(e) => setRedirectUrl(e.target.value)}
 						/>

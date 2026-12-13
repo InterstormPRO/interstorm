@@ -68,7 +68,7 @@ describe("HomeTasksSection", () => {
 	// The key is versioned precisely so a v1 "list" preference cannot veto the new
 	// calendar default for everyone who used the home page before.
 	it("ignores a preference stored under the unversioned key", () => {
-		window.localStorage.setItem("paca:home-tasks-view", "list");
+		window.localStorage.setItem("interstorm:home-tasks-view", "list");
 
 		render(<HomeTasksSection />);
 

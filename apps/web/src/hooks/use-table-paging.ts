@@ -5,7 +5,7 @@ import { PAGE_SIZE_OPTIONS } from "@/components/ui/pagination";
 const DEFAULT_PAGE_SIZE = 20;
 
 function storageKey(key: string) {
-	return `paca:page-size:${key}`;
+	return `interstorm:page-size:${key}`;
 }
 
 function readPageSize(key: string, fallback: number): number {

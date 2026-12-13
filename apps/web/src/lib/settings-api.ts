@@ -29,7 +29,7 @@ export interface BrandingResponse {
 // render use it immediately (see initialData below); staleTime: 0 then
 // forces a background refetch right after mount so the cache never goes
 // stale for long.
-const BRANDING_CACHE_KEY = "paca:branding-cache";
+const BRANDING_CACHE_KEY = "interstorm:branding-cache";
 
 function readCachedBranding(): BrandingResponse | undefined {
 	try {

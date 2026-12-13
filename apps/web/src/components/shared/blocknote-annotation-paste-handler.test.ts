@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createAnnotationPasteHandler } from "./blocknote-annotation-paste-handler";
 
 const url =
-	"https://paca.example.com/projects/p1/environments/e1/port-forwards/pf1/comments/a1";
+	"https://interstorm.example.com/projects/p1/environments/e1/port-forwards/pf1/comments/a1";
 
 function makeContext(text: string) {
 	const insertBlocks = vi.fn();

@@ -37,7 +37,7 @@ import {
 } from "@/lib/environment-api";
 
 // Reached from environment-detail.tsx's PortForwardsTab (each row links
-// here) and from the extension's own "Open in Paca" link. Two tabs —
+// here) and from the extension's own "Open in Interstorm PRO" link. Two tabs —
 // Overview and Comments — hash-selected the same way EnvironmentDetailView
 // does its own tab strip, rather than nested routes: neither tab needs its
 // own deep link, only the port forward and an individual comment do (see

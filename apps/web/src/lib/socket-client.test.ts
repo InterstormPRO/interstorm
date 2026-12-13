@@ -606,8 +606,10 @@ describe("socket-client", () => {
 	});
 
 	describe("sync protocol (flag on)", () => {
-		beforeEach(() => window.localStorage.setItem("paca.realtime.sync", "1"));
-		afterEach(() => window.localStorage.removeItem("paca.realtime.sync"));
+		beforeEach(() =>
+			window.localStorage.setItem("interstorm.realtime.sync", "1"),
+		);
+		afterEach(() => window.localStorage.removeItem("interstorm.realtime.sync"));
 
 		function lastEmit(name: string) {
 			const calls = mockSocket.emit.mock.calls.filter(([n]) => n === name);

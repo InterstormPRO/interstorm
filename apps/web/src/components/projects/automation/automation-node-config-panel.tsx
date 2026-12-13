@@ -1680,7 +1680,7 @@ function TriggerConfigForm({
 		);
 	}
 
-	// mail_new_message fires from the paca.mail_activities stream, one run per
+	// mail_new_message fires from the interstorm.mail_activities stream, one run per
 	// letter that arrives in one of the project's mailboxes.
 	if (type === "mail_new_message") {
 		const items = mailboxes.data ?? [];
@@ -3633,7 +3633,7 @@ function OutboundHeaderRows({
  * `idempotency_key` declares what identifies the business case as a template.
  * Left empty, the ledger keys the call on the run id — which still suppresses a
  * re-walk of one run but lets a replayed trigger send again, so a block with a
- * side effect outside Paca should name its own key.
+ * side effect outside Interstorm PRO should name its own key.
  */
 function OutboundPolicyFields({
 	idempotencyKey,

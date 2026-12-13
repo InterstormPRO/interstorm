@@ -58,7 +58,7 @@ MAX_BYTES = parse_size(os.environ.get("DOC_WORKER_MAX_BYTES", ""), DEFAULT_MAX_B
 # development over the compose network uses; production sets it.
 TOKEN = os.environ.get("DOC_WORKER_TOKEN", "")
 
-app = FastAPI(title="paca-doc-worker", version="0.1.0")
+app = FastAPI(title="interstorm-doc-worker", version="0.1.0")
 
 
 def require_token(authorization: str | None = Header(default=None)) -> None:

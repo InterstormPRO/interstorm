@@ -55,8 +55,8 @@ reader out never touches validation.
 ## Development
 
 ```bash
-docker build -t paca-doc-worker:latest services/doc-worker
-docker run --rm -p 8080:8080 -e DOC_WORKER_TOKEN=dev paca-doc-worker:latest
+docker build -t interstorm-doc-worker:latest services/doc-worker
+docker run --rm -p 8080:8080 -e DOC_WORKER_TOKEN=dev interstorm-doc-worker:latest
 
 # Read a scan:
 curl -s -H 'Authorization: Bearer dev' -F file=@scan.pdf http://localhost:8080/ocr | jq '.text'

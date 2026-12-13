@@ -14,7 +14,7 @@ from pytesseract import Output
 
 from .preprocess import load_pages, prepare
 
-# Russian and English are both on nearly every document Paca sees; a page in
+# Russian and English are both on nearly every document Interstorm PRO sees; a page in
 # another language still reads, only worse, and the paid tier covers it.
 LANG = os.environ.get("DOC_WORKER_OCR_LANG", "rus+eng")
 

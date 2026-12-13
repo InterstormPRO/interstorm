@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Paca-AI/paca/apps/acp-bridge/internal/acpclient"
+	"github.com/InterstormPRO/interstorm/apps/acp-bridge/internal/acpclient"
 )
 
 // testTimeout bounds both this file's message-wait helpers (waitFor and
@@ -347,24 +347,24 @@ func TestStringSlice(t *testing.T) {
 // --- End-to-end tests: a real subprocess, re-exec'ing this test binary -----
 //
 // TestMain intercepts and runs as a scripted fake ACP agent instead of the
-// test suite when PACA_ACPCLIENT_FAKE_AGENT=1 is set — the standard
+// test suite when INTERSTORM_ACPCLIENT_FAKE_AGENT=1 is set — the standard
 // os/exec "TestHelperProcess" pattern, used here so the runner is exercised
 // against a real stdio subprocess (real pipes, real JSON-RPC framing) for
 // at least the two scenarios that matter most: a full turn, and one
 // interrupted mid-flight.
 
 func TestMain(m *testing.M) {
-	if os.Getenv("PACA_ACPCLIENT_FAKE_AGENT") == "1" {
-		runFakeACPAgent(os.Getenv("PACA_ACPCLIENT_FAKE_AGENT_BEHAVIOR"))
+	if os.Getenv("INTERSTORM_ACPCLIENT_FAKE_AGENT") == "1" {
+		runFakeACPAgent(os.Getenv("INTERSTORM_ACPCLIENT_FAKE_AGENT_BEHAVIOR"))
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
 }
 
-// recordFakeMethod appends method to the file named by PACA_FAKE_AGENT_LOG
+// recordFakeMethod appends method to the file named by INTERSTORM_FAKE_AGENT_LOG
 // (if set) so tests can assert which session calls the runner made.
 func recordFakeMethod(method string) {
-	path := os.Getenv("PACA_FAKE_AGENT_LOG")
+	path := os.Getenv("INTERSTORM_FAKE_AGENT_LOG")
 	if path == "" {
 		return
 	}
@@ -472,8 +472,8 @@ func runFakeACPAgent(behavior string) {
 
 func setFakeAgentEnv(t *testing.T, behavior string) {
 	t.Helper()
-	t.Setenv("PACA_ACPCLIENT_FAKE_AGENT", "1")
-	t.Setenv("PACA_ACPCLIENT_FAKE_AGENT_BEHAVIOR", behavior)
+	t.Setenv("INTERSTORM_ACPCLIENT_FAKE_AGENT", "1")
+	t.Setenv("INTERSTORM_ACPCLIENT_FAKE_AGENT_BEHAVIOR", behavior)
 }
 
 func TestEndToEndTurnEmitsEventsAndFinishes(t *testing.T) {
@@ -549,7 +549,7 @@ func TestUserMessageUsesDisplayMessageAndContextItems(t *testing.T) {
 	}
 	items := []any{map[string]any{"type": "task", "id": "t-1", "title": "A task"}}
 	sent := runDisplayMessageTurn(t, map[string]any{
-		"message":         "/paca wrapped prompt ## Current Project Context",
+		"message":         "/interstorm wrapped prompt ## Current Project Context",
 		"display_message": "what I typed",
 		"context_items":   items,
 	})
@@ -585,7 +585,7 @@ func TestBlankDisplayMessageRecordsNoUserMessage(t *testing.T) {
 		t.Skip("spawns a real subprocess")
 	}
 	sent := runDisplayMessageTurn(t, map[string]any{
-		"message":         "/paca wrapped prompt for a bare task assignment",
+		"message":         "/interstorm wrapped prompt for a bare task assignment",
 		"display_message": "",
 	})
 	if _, ok := userMessagePayload(t, sent); ok {
@@ -599,7 +599,7 @@ func TestBlankDisplayMessageStillRecordsContextItems(t *testing.T) {
 	}
 	items := []any{map[string]any{"type": "task", "id": "t-1", "title": "A task"}}
 	sent := runDisplayMessageTurn(t, map[string]any{
-		"message":         "/paca wrapped prompt",
+		"message":         "/interstorm wrapped prompt",
 		"display_message": "",
 		"context_items":   items,
 	})
@@ -622,7 +622,7 @@ func TestRegenerateTurnRecordsNoUserMessage(t *testing.T) {
 		t.Skip("spawns a real subprocess")
 	}
 	sent := runDisplayMessageTurn(t, map[string]any{
-		"message":         "/paca wrapped prompt",
+		"message":         "/interstorm wrapped prompt",
 		"display_message": "what I typed the first time",
 		"regenerate":      true,
 	})

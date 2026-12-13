@@ -22,9 +22,9 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Paca-AI/paca/apps/acp-bridge/internal/acpclient"
-	"github.com/Paca-AI/paca/apps/acp-bridge/internal/bridge"
-	"github.com/Paca-AI/paca/apps/acp-bridge/internal/provider"
+	"github.com/InterstormPRO/interstorm/apps/acp-bridge/internal/acpclient"
+	"github.com/InterstormPRO/interstorm/apps/acp-bridge/internal/bridge"
+	"github.com/InterstormPRO/interstorm/apps/acp-bridge/internal/provider"
 )
 
 // interruptGracePeriod bounds how long Interrupt waits for the agent to
@@ -89,7 +89,7 @@ type conversationState struct {
 	// currentConversationID/currentProjectID identify the conversation whose
 	// turn is running right now. With per-task (or per-agent) session scope a
 	// single conversationState — one ACP subprocess — is reused across MORE
-	// than one Paca conversation, so the conversation an event belongs to
+	// than one Interstorm PRO conversation, so the conversation an event belongs to
 	// changes turn-to-turn and can no longer be captured once in the spawn
 	// closure. runTurn stamps these under mu before doing any work; the ACP
 	// stdout goroutine's onUpdate closure reads them (via currentIDs) so each
@@ -137,7 +137,7 @@ type conversationState struct {
 // Session scope names — how a start_turn is mapped to the ACP subprocess
 // ("session") that serves it. See Runner.sessionKeyFor.
 const (
-	// ScopeConversation is the upstream behavior: one ACP session per Paca
+	// ScopeConversation is the upstream behavior: one ACP session per Interstorm PRO
 	// conversation. Maximum isolation, but no shared memory even between two
 	// conversations on the same task.
 	ScopeConversation = "conversation"
@@ -163,7 +163,7 @@ type Config struct {
 	// IdleTimeout, when > 0, reclaims a session that has had no turn for at
 	// least this long. Zero disables eviction (upstream's behavior).
 	IdleTimeout time.Duration
-	// AgentID scopes persisted session ids to one Paca agent.
+	// AgentID scopes persisted session ids to one Interstorm PRO agent.
 	AgentID string
 	// StateDir is where session ids are persisted ("" = the OS user config
 	// dir). It is never inside the workspace.
@@ -228,7 +228,7 @@ func New(workspace string, cfg Config, log *slog.Logger) func(bridge.SendFunc) b
 
 // sessionKeyFor derives the session key for a start_turn message under the
 // configured scope. The task→chat_session→conversation fallback is what makes
-// the fork safe against an unpatched Paca: a server that doesn't send task_id
+// the fork safe against an unpatched Interstorm PRO: a server that doesn't send task_id
 // yet leaves ScopeTask degrading to exactly ScopeConversation, with no error.
 func (r *Runner) sessionKeyFor(msg map[string]any) string {
 	conversationID, _ := msg["conversation_id"].(string)
@@ -527,7 +527,7 @@ func (r *Runner) ensureSession(
 	// subprocess outlives the turn that spawned it and, under task keying,
 	// serves later turns of other conversations. Read the conversation in
 	// flight from state at each callback instead, so every event is
-	// attributed to the right Paca conversation thread.
+	// attributed to the right Interstorm PRO conversation thread.
 	client, err := acpclient.Spawn(state.command, r.workspace, provider.ModelEnv(state.acpProvider, state.model), func(u acpclient.Update) {
 		if state.loading.Load() {
 			return // history replay from session/load
@@ -666,7 +666,7 @@ func (s *conversationState) currentIDs() (string, string) {
 // abandoned sessions pile up as long-lived CC processes; per-task keying
 // reduces the count but doesn't bound it, so the fork closes the leak. A
 // revisited task simply spawns a fresh session — durable per-task memory
-// across an eviction is a later concern (Paca's persistence_dir + ACP
+// across an eviction is a later concern (Interstorm PRO's persistence_dir + ACP
 // session/load), deliberately out of scope here.
 func (r *Runner) sweepIdle() {
 	interval := r.idleTimeout / 2

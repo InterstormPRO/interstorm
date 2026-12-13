@@ -118,7 +118,7 @@ func TestModelEnv(t *testing.T) {
 }
 
 // The claude-code default must launch an adapter new enough to support the
-// models Paca offers. claude-agent-acp@0.44.0 bundles Claude Code 2.1.170,
+// models Interstorm PRO offers. claude-agent-acp@0.44.0 bundles Claude Code 2.1.170,
 // which rejects claude-opus-5-5 with "version 2.1.280 or newer is required".
 func TestClaudeCodeDefaultUsesCurrentAdapter(t *testing.T) {
 	cmd, err := ResolveCommand("claude-code", nil)

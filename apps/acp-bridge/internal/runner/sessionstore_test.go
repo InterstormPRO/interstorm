@@ -47,7 +47,7 @@ func resumeTurn(t *testing.T, behavior string) (*Runner, *capturedSends, []strin
 	t.Helper()
 	setFakeAgentEnv(t, behavior)
 	logPath := filepath.Join(t.TempDir(), "calls.log")
-	t.Setenv("PACA_FAKE_AGENT_LOG", logPath)
+	t.Setenv("INTERSTORM_FAKE_AGENT_LOG", logPath)
 
 	r, sent := newTestRunner(t)
 	r.sessions.set("custom", "conv-1", "sess-old")

@@ -108,9 +108,9 @@ func handshake(t *testing.T, conn *websocket.Conn) map[string]any {
 
 func TestToBridgeWSURL(t *testing.T) {
 	cases := []struct{ server, want string }{
-		{"https://paca.example.com", "wss://paca.example.com/agent-bridge/ws"},
+		{"https://interstorm.example.com", "wss://interstorm.example.com/agent-bridge/ws"},
 		{"http://localhost:8080", "ws://localhost:8080/agent-bridge/ws"},
-		{"https://paca.example.com/", "wss://paca.example.com/agent-bridge/ws"},
+		{"https://interstorm.example.com/", "wss://interstorm.example.com/agent-bridge/ws"},
 	}
 	for _, c := range cases {
 		if got := toBridgeWSURL(c.server); got != c.want {

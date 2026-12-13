@@ -1,11 +1,11 @@
-// Command paca-acp-bridge connects an ACP-type Paca agent to a coding CLI
+// Command interstorm-acp-bridge connects an ACP-type Interstorm PRO agent to a coding CLI
 // running on your own machine. See apps/acp-bridge/README.md.
 package main
 
 import (
 	"os"
 
-	"github.com/Paca-AI/paca/apps/acp-bridge/internal/cli"
+	"github.com/InterstormPRO/interstorm/apps/acp-bridge/internal/cli"
 )
 
 // version is stamped at release-build time via

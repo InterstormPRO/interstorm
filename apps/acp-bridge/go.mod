@@ -1,4 +1,4 @@
-module github.com/Paca-AI/paca/apps/acp-bridge
+module github.com/InterstormPRO/interstorm/apps/acp-bridge
 
 go 1.26.4
 

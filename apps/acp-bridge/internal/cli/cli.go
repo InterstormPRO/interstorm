@@ -1,4 +1,4 @@
-// Package cli is the `paca-acp-bridge run ...` entrypoint: flag/env
+// Package cli is the `interstorm-acp-bridge run ...` entrypoint: flag/env
 // parsing and signal handling, matching the old Python bridge's cli.py.
 package cli
 
@@ -14,13 +14,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Paca-AI/paca/apps/acp-bridge/internal/bridge"
-	"github.com/Paca-AI/paca/apps/acp-bridge/internal/runner"
+	"github.com/InterstormPRO/interstorm/apps/acp-bridge/internal/bridge"
+	"github.com/InterstormPRO/interstorm/apps/acp-bridge/internal/runner"
 )
 
-const usage = "usage: paca-acp-bridge run --agent-id <id> --token <token> --server <url> " +
+const usage = "usage: interstorm-acp-bridge run --agent-id <id> --token <token> --server <url> " +
 	"[--workspace <path>] [--log-level <level>] [--session-scope <scope>] [--session-idle-minutes <n>]\n" +
-	"       paca-acp-bridge version"
+	"       interstorm-acp-bridge version"
 
 // envOr returns os.Getenv(key) if set and non-empty, else fallback.
 func envOr(key, fallback string) string {
@@ -41,11 +41,11 @@ func envIntOr(key string, fallback int) int {
 }
 
 // Main is the CLI's entrypoint, returning the process exit code. version is
-// this build's version string (see cmd/paca-acp-bridge/main.go), reported
-// by `paca-acp-bridge version` and logged once at startup.
+// this build's version string (see cmd/interstorm-acp-bridge/main.go), reported
+// by `interstorm-acp-bridge version` and logged once at startup.
 func Main(argv []string, version string) int {
 	if len(argv) > 0 && (argv[0] == "version" || argv[0] == "--version") {
-		fmt.Println("paca-acp-bridge " + version)
+		fmt.Println("interstorm-acp-bridge " + version)
 		return 0
 	}
 	if len(argv) == 0 || argv[0] != "run" {
@@ -54,22 +54,22 @@ func Main(argv []string, version string) int {
 	}
 
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
-	agentID := fs.String("agent-id", os.Getenv("PACA_ACP_AGENT_ID"),
-		"The ACP agent's id (or PACA_ACP_AGENT_ID)")
-	token := fs.String("token", os.Getenv("PACA_ACP_TOKEN"),
-		"The agent's local-bridge token, generated in Paca's UI (or PACA_ACP_TOKEN)")
-	server := fs.String("server", os.Getenv("PACA_ACP_SERVER"),
-		"Your Paca instance's base URL, e.g. https://paca.example.com (or PACA_ACP_SERVER)")
+	agentID := fs.String("agent-id", os.Getenv("INTERSTORM_ACP_AGENT_ID"),
+		"The ACP agent's id (or INTERSTORM_ACP_AGENT_ID)")
+	token := fs.String("token", os.Getenv("INTERSTORM_ACP_TOKEN"),
+		"The agent's local-bridge token, generated in Interstorm PRO's UI (or INTERSTORM_ACP_TOKEN)")
+	server := fs.String("server", os.Getenv("INTERSTORM_ACP_SERVER"),
+		"Your Interstorm PRO instance's base URL, e.g. https://interstorm.example.com (or INTERSTORM_ACP_SERVER)")
 	cwd, _ := os.Getwd()
 	workspace := fs.String("workspace", cwd,
 		"Directory the ACP server operates on (default: current directory)")
 	logLevel := fs.String("log-level", "INFO", "Log level: DEBUG, INFO, WARN, or ERROR")
-	sessionScope := fs.String("session-scope", envOr("PACA_SESSION_SCOPE", runner.ScopeTask),
+	sessionScope := fs.String("session-scope", envOr("INTERSTORM_SESSION_SCOPE", runner.ScopeTask),
 		"How conversations map to Claude Code sessions: task (default; one session per task, "+
 			"context shared across a task's conversations), conversation (upstream; one per conversation), "+
-			"or agent (one per agent). Or PACA_SESSION_SCOPE.")
-	idleMinutes := fs.Int("session-idle-minutes", envIntOr("PACA_SESSION_IDLE_MINUTES", 30),
-		"Reclaim a session after this many idle minutes (0 disables). Or PACA_SESSION_IDLE_MINUTES.")
+			"or agent (one per agent). Or INTERSTORM_SESSION_SCOPE.")
+	idleMinutes := fs.Int("session-idle-minutes", envIntOr("INTERSTORM_SESSION_IDLE_MINUTES", 30),
+		"Reclaim a session after this many idle minutes (0 disables). Or INTERSTORM_SESSION_IDLE_MINUTES.")
 
 	if err := fs.Parse(argv[1:]); err != nil {
 		return 2
@@ -78,12 +78,12 @@ func Main(argv []string, version string) int {
 	log := newLogger(*logLevel)
 
 	if *agentID == "" || *token == "" {
-		fmt.Fprintln(os.Stderr, "error: --agent-id and --token are required (or PACA_ACP_AGENT_ID / PACA_ACP_TOKEN)")
+		fmt.Fprintln(os.Stderr, "error: --agent-id and --token are required (or INTERSTORM_ACP_AGENT_ID / INTERSTORM_ACP_TOKEN)")
 		return 2
 	}
 	if *server == "" {
 		fmt.Fprintln(os.Stderr,
-			"error: --server is required (or PACA_ACP_SERVER) — e.g. https://your-paca-instance.example.com")
+			"error: --server is required (or INTERSTORM_ACP_SERVER) — e.g. https://your-interstorm-instance.example.com")
 		return 2
 	}
 
@@ -97,7 +97,7 @@ func Main(argv []string, version string) int {
 	defer stop()
 
 	cfg := runner.Config{AgentID: *agentID, Scope: *sessionScope, IdleTimeout: time.Duration(*idleMinutes) * time.Minute}
-	log.Info("paca-acp-bridge starting", "version", version, "workspace", *workspace,
+	log.Info("interstorm-acp-bridge starting", "version", version, "workspace", *workspace,
 		"session_scope", cfg.Scope, "session_idle_minutes", *idleMinutes)
 
 	client := bridge.New(*server, *agentID, *token, *workspace, log, runner.New(*workspace, cfg, log))

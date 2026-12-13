@@ -1,4 +1,4 @@
-// Package provider resolves an ACP agent's provider id (as sent by Paca in
+// Package provider resolves an ACP agent's provider id (as sent by Interstorm PRO in
 // a start_turn message) into the subprocess command to launch and, where
 // applicable, the session mode that disables interactive permission
 // prompts. Mirrors the old Python bridge's resolve_acp_command, whose

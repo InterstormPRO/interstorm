@@ -43,7 +43,7 @@ func storePath(stateDir, workspace, agentID string) string {
 		if err != nil {
 			return ""
 		}
-		stateDir = filepath.Join(dir, "paca-acp-bridge")
+		stateDir = filepath.Join(dir, "interstorm-acp-bridge")
 	}
 	abs, err := filepath.Abs(workspace)
 	if err != nil {

@@ -1,5 +1,5 @@
 // Package bridge is the WebSocket client half of the daemon: it connects to
-// Paca's ACP bridge endpoint, reconnects with backoff, and dispatches
+// Interstorm PRO's ACP bridge endpoint, reconnects with backoff, and dispatches
 // start_turn/stop_turn/pause_turn messages to a Handler. Port of the old
 // Python bridge's bridge_client.py — none of this depends on OpenHands or
 // even on ACP; it's purely the wire protocol described in
@@ -63,7 +63,7 @@ type Handler interface {
 	Interrupt(conversationID string, pause bool)
 }
 
-// Client is the bridge daemon's connection to one Paca instance.
+// Client is the bridge daemon's connection to one Interstorm PRO instance.
 type Client struct {
 	url       string
 	agentID   string
@@ -76,7 +76,7 @@ type Client struct {
 	outbox chan map[string]any
 }
 
-// New builds a Client for the given Paca server, agent id, and bridge
+// New builds a Client for the given Interstorm PRO server, agent id, and bridge
 // token. newHandler constructs the message handler, given this Client's own
 // Send method — mirrors the old bridge_client.py wiring its
 // ConversationRunner up with `self._send` before the object is otherwise
@@ -97,7 +97,7 @@ func New(server, agentID, token, workspace string, log *slog.Logger, newHandler 
 	return c
 }
 
-// toBridgeWSURL turns a Paca base URL (http(s)://host) into the bridge
+// toBridgeWSURL turns an Interstorm PRO base URL (http(s)://host) into the bridge
 // WebSocket URL, matching bridge_client.py's to_bridge_ws_url exactly
 // (including discarding any path component of server).
 func toBridgeWSURL(server string) string {

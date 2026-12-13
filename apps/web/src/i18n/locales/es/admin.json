@@ -372,7 +372,7 @@
 		},
 		"marketplace": {
 			"title": "Mercado",
-			"description": "Instala o desinstala plugins desde el catálogo público de paca-plugins."
+			"description": "Instala o desinstala plugins desde el catálogo público de interstorm-plugins."
 		},
 		"layout": {
 			"title": "Diseño de puntos de extensión",
@@ -381,7 +381,7 @@
 	},
 	"changelog": {
 		"title": "Novedades",
-		"description": "Sigue las mejoras y novedades de las últimas versiones de Paca.",
+		"description": "Sigue las mejoras y novedades de las últimas versiones de Interstorm PRO.",
 		"current": "Versión actual",
 		"error": "No se pudieron cargar las novedades en este momento. Inténtalo de nuevo más tarde.",
 		"empty": "Aún no hay notas de versión disponibles."
@@ -490,7 +490,7 @@
 		"general": {
 			"title": "General",
 			"brandNameLabel": "Nombre de la marca",
-			"brandNamePlaceholder": "Paca",
+			"brandNamePlaceholder": "Interstorm PRO",
 			"colorsLabel": "Color principal",
 			"colorsDescription": "Elige un color de acento para los botones y elementos destacados de la aplicación; se ajusta automáticamente para el modo claro y oscuro.",
 			"colorPresets": {
@@ -524,7 +524,7 @@
 			"dialog": {
 				"createTitle": "Añadir proveedor SSO",
 				"editTitle": "Editar proveedor SSO",
-				"description": "Registra Paca como cliente OpenID Connect en tu proveedor de identidad y luego introduce los datos que te proporcione.",
+				"description": "Registra Interstorm PRO como cliente OpenID Connect en tu proveedor de identidad y luego introduce los datos que te proporcione.",
 				"cancel": "Cancelar",
 				"save": "Guardar"
 			},
@@ -536,7 +536,7 @@
 				"callbackUrl": "URL de retorno",
 				"callbackUrlHint": "Regístrala como URI de redirección en tu proveedor de identidad.",
 				"issuerUrl": "URL del emisor",
-				"issuerUrlHint": "El emisor OpenID Connect. Su documento de descubrimiento debe ser accesible desde el servidor de Paca.",
+				"issuerUrlHint": "El emisor OpenID Connect. Su documento de descubrimiento debe ser accesible desde el servidor de Interstorm PRO.",
 				"clientId": "ID de cliente",
 				"clientSecret": "Secreto de cliente",
 				"clientSecretKeepHint": "Hay un secreto guardado. Déjalo en blanco para conservarlo.",
@@ -919,7 +919,7 @@
 				"adding": "Descargando...",
 				"cancel": "Cancelar",
 				"dialogTitle": "Añadir página web",
-				"dialogDescription": "Paca descarga la página, conserva su texto legible y lo indexa. La página se vuelve a leer periódicamente para que las respuestas sigan actualizadas.",
+				"dialogDescription": "Interstorm PRO descarga la página, conserva su texto legible y lo indexa. La página se vuelve a leer periódicamente para que las respuestas sigan actualizadas.",
 				"urlLabel": "URL de la página",
 				"urlHint": "Se conserva el texto legible; las imágenes, los scripts y la navegación se omiten.",
 				"invalid": "Eso no parece una dirección web. Incluye http:// o https://.",
@@ -942,7 +942,7 @@
 			},
 			"report": {
 				"title": "Informe de reconciliación",
-				"description": "La base de conocimiento no tiene claves externas al resto de Paca, así que una pasada periódica elimina lo que sobrevivió a su dueño: vínculos a agentes eliminados, copias de documentos eliminados y enlaces a proyectos eliminados.",
+				"description": "La base de conocimiento no tiene claves externas al resto de Interstorm PRO, así que una pasada periódica elimina lo que sobrevivió a su dueño: vínculos a agentes eliminados, copias de documentos eliminados y enlaces a proyectos eliminados.",
 				"runNow": "Ejecutar ahora",
 				"running": "Ejecutando...",
 				"loadFailed": "No se pudo cargar el informe de reconciliación.",
@@ -988,7 +988,7 @@
 			"form": {
 				"createTitle": "Nueva conexión",
 				"editTitle": "Editar conexión",
-				"createDescription": "Paca llega a la base de datos con esta cuenta. Solo se permiten sentencias SELECT, SHOW y EXPLAIN, de una en una.",
+				"createDescription": "Interstorm PRO llega a la base de datos con esta cuenta. Solo se permiten sentencias SELECT, SHOW y EXPLAIN, de una en una.",
 				"editDescription": "Cambia los datos o sustituye la contraseña. Si la dejas vacía se mantiene la guardada.",
 				"nameLabel": "Nombre",
 				"namePlaceholder": "Réplica de facturación",
@@ -1039,7 +1039,7 @@
 			"onecForm": {
 				"createTitle": "Nueva conexión de 1C",
 				"editTitle": "Editar la conexión de 1C",
-				"createDescription": "Paca inicia sesión en la publicación con esta cuenta y lee sus metadatos. Solo se envían solicitudes GET.",
+				"createDescription": "Interstorm PRO inicia sesión en la publicación con esta cuenta y lee sus metadatos. Solo se envían solicitudes GET.",
 				"editDescription": "Cambia los datos o reemplaza la contraseña. Si la dejas vacía, se conserva la guardada.",
 				"namePlaceholder": "Contabilidad, base principal",
 				"urlLabel": "URL de la publicación",
@@ -1116,7 +1116,7 @@
 				"yandex_disk": "Yandex Disk"
 			},
 			"form": {
-				"createDescription": "Paca lee la carpeta con esta cuenta. Nunca se escribe nada en el disco.",
+				"createDescription": "Interstorm PRO lee la carpeta con esta cuenta. Nunca se escribe nada en el disco.",
 				"editDescription": "Cambie el nombre o pegue un nuevo token de acceso. Un token vacío conserva el guardado.",
 				"namePlaceholder": "Archivos del proyecto, disco común",
 				"providerLabel": "Disco",
@@ -1126,7 +1126,7 @@
 					"token": "Pegar un token de acceso"
 				},
 				"credentialHints": {
-					"oauth": "El navegador abre Yandex una vez; Paca guarda el token de actualización y renueva el acceso sola.",
+					"oauth": "El navegador abre Yandex una vez; Interstorm PRO guarda el token de actualización y renueva el acceso sola.",
 					"token": "El token se usa tal cual y deja de funcionar cuando Yandex lo caduca: entonces hay que actualizar la conexión."
 				},
 				"tokenLabel": "Token de acceso",
@@ -1420,7 +1420,7 @@
 		"cancel": "Cancelar",
 		"setup": {
 			"dialogTitle": "Configurar {{provider}} en {{host}}",
-			"dialogDescription": "Paca creará en {{host}} una identidad de bot que los agentes usarán para clonar, enviar cambios y trabajar en {{changeRequests}}. Se te enviará a {{host}} para aprobarla y luego volverás aquí.",
+			"dialogDescription": "Interstorm PRO creará en {{host}} una identidad de bot que los agentes usarán para clonar, enviar cambios y trabajar en {{changeRequests}}. Se te enviará a {{host}} para aprobarla y luego volverás aquí.",
 			"name": "Nombre de la app (opcional)",
 			"nameHelp": "Cómo aparece el bot en la plataforma. Déjalo vacío para usar el valor predeterminado.",
 			"org": "Organización (opcional)",
@@ -1430,18 +1430,18 @@
 			"public": "Permitir instalar en otras cuentas (app pública)",
 			"publicHelp": "Necesario cuando los proyectos usan repositorios de distintos usuarios u organizaciones. Una app privada solo se puede instalar en la cuenta que la posee.",
 			"next": "Siguiente",
-			"tokenDescription": "Paca se conecta a {{host}} con un token de acceso que usted crea allí. En el siguiente paso lo pega.",
+			"tokenDescription": "Interstorm PRO se conecta a {{host}} con un token de acceso que usted crea allí. En el siguiente paso lo pega.",
 			"host": "Host",
 			"hostHelp": "La dirección de su instancia, por ejemplo gitlab.example.com.",
 			"kind": {
 				"label": "Conectar con",
 				"app": {
 					"title": "Aplicación",
-					"help": "Paca crea una aplicación en {{provider}} por usted. El acceso se limita a los repositorios donde la instale."
+					"help": "Interstorm PRO crea una aplicación en {{provider}} por usted. El acceso se limita a los repositorios donde la instale."
 				},
 				"bot_user": {
 					"title": "Token de acceso",
-					"help": "Pegue un token de acceso de proyecto o de grupo. Paca actúa como su usuario bot."
+					"help": "Pegue un token de acceso de proyecto o de grupo. Interstorm PRO actúa como su usuario bot."
 				},
 				"token": {
 					"title": "Token de acceso",

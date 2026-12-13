@@ -7,7 +7,7 @@
 			"installed": "インストール済み",
 			"updateAvailable": "更新があります",
 			"source": "ソース",
-			"official": "Paca 公式プラグイン",
+			"official": "Interstorm PRO 公式プラグイン",
 			"upgrading": "アップグレード中...",
 			"upgradeTo": "{{version}}にアップグレード",
 			"uninstalling": "アンインストール中...",
@@ -22,8 +22,8 @@
 				"skills": "スキル"
 			},
 			"errors": {
-				"incompatibleHostVersion": "このプラグインには Paca {{required}} 以降が必要です（現在のバージョン: {{current}}）。",
-				"incompatibleHostVersionGeneric": "このプラグインには、現在お使いのバージョンより新しいPacaが必要です。",
+				"incompatibleHostVersion": "このプラグインには Interstorm PRO {{required}} 以降が必要です（現在のバージョン: {{current}}）。",
+				"incompatibleHostVersionGeneric": "このプラグインには、現在お使いのバージョンより新しいInterstorm PROが必要です。",
 				"alreadyUpToDate": "このプラグインはすでに最新です。",
 				"downgradeNotAllowed": "インストール済みのバージョンより古いバージョンはインストールできません。",
 				"notFound": "このプラグインはマーケットプレイスで利用できなくなりました。",

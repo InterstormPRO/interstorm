@@ -118,7 +118,7 @@
 				},
 				"label": {
 					"label": "Nhãn",
-					"description": "Nhãn \"paca\" (hoặc \"paca:<handle của tác nhân>\") được thêm vào issue hoặc pull request."
+					"description": "Nhãn \"interstorm\" (hoặc \"interstorm:<handle của tác nhân>\") được thêm vào issue hoặc pull request."
 				},
 				"auto_review": {
 					"label": "Review mọi pull request",
@@ -178,17 +178,17 @@
 				},
 				"label": {
 					"title": "Thêm nhãn",
-					"description": "Thêm nhãn \"paca\" vào issue hoặc pull request."
+					"description": "Thêm nhãn \"interstorm\" vào issue hoặc pull request."
 				},
 				"automatic": "Tác nhân cũng có thể tự khởi động, ví dụ để theo dõi pull request của mình hoặc đánh giá mọi pull request mới. Bật trong thẻ Git của từng tác nhân."
 			},
 			"connections": {
 				"title": "Kết nối",
-				"description": "Các GitHub App và access token mà Paca dùng để truy cập kho của bạn. Một dự án có thể có nhiều kết nối từ các tổ chức khác nhau; mỗi kết nối hoặc được mọi dự án dùng chung, hoặc chỉ giới hạn ở dự án này.",
+				"description": "Các GitHub App và access token mà Interstorm PRO dùng để truy cập kho của bạn. Một dự án có thể có nhiều kết nối từ các tổ chức khác nhau; mỗi kết nối hoặc được mọi dự án dùng chung, hoặc chỉ giới hạn ở dự án này.",
 				"add": "Thêm {{provider}}",
 				"empty": {
 					"title": "Chưa có kết nối",
-					"description": "Thêm một kết nối để Paca truy cập được kho của bạn. Dùng một ứng dụng, hoặc dán access token nếu nền tảng của bạn không có ứng dụng.",
+					"description": "Thêm một kết nối để Interstorm PRO truy cập được kho của bạn. Dùng một ứng dụng, hoặc dán access token nếu nền tảng của bạn không có ứng dụng.",
 					"noPermission": "Hãy nhờ người có quyền quản lý kết nối Git thêm một kết nối."
 				},
 				"scope": {
@@ -200,11 +200,11 @@
 				"remove": "Gỡ"
 			},
 			"webhook": {
-				"title": "Sự kiện từ kho này chưa đến được Paca",
-				"description": "Paca không thể đăng ký webhook trên kho này qua kết nối này.",
+				"title": "Sự kiện từ kho này chưa đến được Interstorm PRO",
+				"description": "Interstorm PRO không thể đăng ký webhook trên kho này qua kết nối này.",
 				"permissionHint": "Nguyên nhân thường gặp nhất là token thiếu quyền quản lý webhook (vai trò Maintainer trên GitLab, quyền Webhooks trên GitHub). Hãy cấp quyền đó cho token (trên GitLab, tạo token mới với vai trò Maintainer và thêm làm kết nối), rồi thử lại.",
 				"retry": "Thử lại",
-				"descriptionNotTried": "Paca chưa đăng ký webhook trên kho này (ví dụ: kho được chuyển từ phiên bản plugin trước đó). Hãy đăng ký để bắt đầu nhận sự kiện.",
+				"descriptionNotTried": "Interstorm PRO chưa đăng ký webhook trên kho này (ví dụ: kho được chuyển từ phiên bản plugin trước đó). Hãy đăng ký để bắt đầu nhận sự kiện.",
 				"register": "Đăng ký webhook",
 				"failed": "Vẫn chưa đăng ký được webhook."
 			},
@@ -273,14 +273,14 @@
 			"projectRoleHint": "Kiểm soát những gì agent có thể đọc và sửa đổi trong dự án này.",
 			"agentTypeLabel": "Loại agent",
 			"agentTypeLLM": "LLM (khóa API)",
-			"agentTypeLLMHint": "Paca gọi trực tiếp API của mô hình và chạy agent trong một container sandbox trên máy chủ lưu trữ Paca.",
+			"agentTypeLLMHint": "Interstorm PRO gọi trực tiếp API của mô hình và chạy agent trong một container sandbox trên máy chủ lưu trữ Interstorm PRO.",
 			"agentTypeACP": "ACP (CLI cục bộ)",
 			"agentTypeACPHint": "Ủy quyền cho một CLI lập trình mà bạn tự chạy — Claude Code, Codex, Gemini CLI hoặc máy chủ ACP tùy chỉnh.",
 			"agentTypeProviderCLI": "CLI nhà cung cấp",
-			"agentTypeProviderCLIHint": "Chạy Claude Code, Codex, Cursor hoặc Gemini CLI trong một môi trường tĩnh do Paca lưu trữ, được điều khiển theo cách giống như một agent LLM.",
+			"agentTypeProviderCLIHint": "Chạy Claude Code, Codex, Cursor hoặc Gemini CLI trong một môi trường tĩnh do Interstorm PRO lưu trữ, được điều khiển theo cách giống như một agent LLM.",
 			"agentTypeChat": "Agent trò chuyện nhanh",
 			"agentTypeChatHint": "Trả lời trong vòng lặp trò chuyện tích hợp bằng khóa mô hình, công cụ MCP và skill của bạn — không cần sandbox hay CLI cục bộ nên phản hồi bắt đầu ngay.",
-			"chatTypeNotice": "Agent trò chuyện: mỗi lượt chạy trực tiếp trong backend của Paca với mô hình, máy chủ MCP và skill của bạn. Không gắn môi trường hay Docker, và không truy cập được tệp trong lượt chạy.",
+			"chatTypeNotice": "Agent trò chuyện: mỗi lượt chạy trực tiếp trong backend của Interstorm PRO với mô hình, máy chủ MCP và skill của bạn. Không gắn môi trường hay Docker, và không truy cập được tệp trong lượt chạy.",
 			"agentTypeProviderCLIGlobalDisabledHint": "Chỉ khả dụng cho agent thuộc dự án. Hãy tạo agent này từ trang Agents của một dự án.",
 			"modelSection": "Mô hình",
 			"providerLabel": "Nhà cung cấp",
@@ -303,7 +303,7 @@
 			"acpCommandLabel": "Lệnh",
 			"acpCommandPlaceholder": "npx -y my-acp-server",
 			"acpCommandHint": "Lệnh cách nhau bằng dấu cách, dùng để khởi chạy máy chủ ACP của bạn.",
-			"acpGuidance": "Công cụ, máy chủ MCP và skill không được cấu hình ở đây — chúng đến từ cấu hình cục bộ của chính client ACP của bạn, chạy với thông tin đăng nhập git/gh của riêng bạn (clone, push và mở PR đều hoạt động gốc). Sau khi tạo agent này, chúng tôi sẽ hướng dẫn bạn kết nối bridge cục bộ, cài đặt skill Paca và thiết lập máy chủ MCP.",
+			"acpGuidance": "Công cụ, máy chủ MCP và skill không được cấu hình ở đây — chúng đến từ cấu hình cục bộ của chính client ACP của bạn, chạy với thông tin đăng nhập git/gh của riêng bạn (clone, push và mở PR đều hoạt động gốc). Sau khi tạo agent này, chúng tôi sẽ hướng dẫn bạn kết nối bridge cục bộ, cài đặt skill Interstorm PRO và thiết lập máy chủ MCP.",
 			"cliSection": "CLI nhà cung cấp",
 			"cliProviderLabel": "Nhà cung cấp CLI",
 			"cliProviderClaudeCode": "Claude Code",
@@ -393,7 +393,7 @@
 			"stepSkillMcpSkillLabel": "Cài đặt skill:",
 			"stepSkillMcpConnectLabel": "Kết nối máy chủ MCP:",
 			"stepSkillMcpConnectLabelConfig": "Thêm đoạn này vào {{file}} (gộp vào mục \"{{section}}\" nếu đã có):",
-			"step3NotAvailable": "Cài đặt tự động khả dụng cho Claude Code, Gemini CLI và Codex. {{provider}} chưa có trình cài đặt prompt tùy chỉnh nào được biết đến — các công cụ MCP của Paca bên dưới vẫn hoạt động mà không cần nó.",
+			"step3NotAvailable": "Cài đặt tự động khả dụng cho Claude Code, Gemini CLI và Codex. {{provider}} chưa có trình cài đặt prompt tùy chỉnh nào được biết đến — các công cụ MCP của Interstorm PRO bên dưới vẫn hoạt động mà không cần nó.",
 			"step3ViewContent": "Xem hướng dẫn skill",
 			"step4NoKeyYet": "Tạo một khóa để hiển thị các lệnh thiết lập.",
 			"step4GenerateButton": "Tạo khóa",
@@ -499,7 +499,7 @@
 				"acpProviderCustom": "Tùy chỉnh…",
 				"acpCommandLabel": "Lệnh",
 				"acpCommandHint": "Lệnh cách nhau bằng dấu cách, dùng để khởi chạy máy chủ ACP của bạn.",
-				"acpGuidanceBanner": "Công cụ, máy chủ MCP và skill của agent này được cấu hình trong client ACP cục bộ của bạn, chạy với thông tin đăng nhập git/gh của riêng bạn — không phải trong Paca.",
+				"acpGuidanceBanner": "Công cụ, máy chủ MCP và skill của agent này được cấu hình trong client ACP cục bộ của bạn, chạy với thông tin đăng nhập git/gh của riêng bạn — không phải trong Interstorm PRO.",
 				"cliConfiguration": "Cấu hình CLI nhà cung cấp",
 				"cliProviderLabel": "Nhà cung cấp CLI",
 				"cliProviderClaudeCode": "Claude Code",
@@ -544,8 +544,8 @@
 				},
 				"system": {
 					"title": "Máy chủ MCP hệ thống",
-					"description": "Do Paca cung cấp cho mọi agent. Không thể chỉnh sửa.",
-					"pacaDetail": "Công cụ tích hợp sẵn của Paca (dự án, tác vụ, tài liệu)"
+					"description": "Do Interstorm PRO cung cấp cho mọi agent. Không thể chỉnh sửa.",
+					"interstormDetail": "Công cụ tích hợp sẵn của Interstorm PRO (dự án, tác vụ, tài liệu)"
 				}
 			},
 			"envVars": {
@@ -590,13 +590,13 @@
 					"urlLabel": "URL",
 					"cancel": "Hủy",
 					"addSkill": "Thêm skill",
-					"nameReserved": "Tên đó được dành riêng cho scaffolding nội bộ của Paca. Hãy chọn một tên khác.",
+					"nameReserved": "Tên đó được dành riêng cho scaffolding nội bộ của Interstorm PRO. Hãy chọn một tên khác.",
 					"nameInvalid": "Tên skill không được là \".\", \"..\" hoặc chứa dấu gạch chéo.",
 					"addFailed": "Không thể thêm skill. Vui lòng thử lại."
 				},
 				"system": {
 					"title": "Kỹ năng hệ thống",
-					"description": "Được đóng gói cùng Paca và có sẵn cho mọi agent. Không thể chỉnh sửa."
+					"description": "Được đóng gói cùng Interstorm PRO và có sẵn cho mọi agent. Không thể chỉnh sửa."
 				},
 				"upload": "Tải kỹ năng lên",
 				"importGit": "Từ Git",
@@ -658,7 +658,7 @@
 					"empty": "Không có gì để nhập: tệp tải lên hoặc đường dẫn đã chọn không có tệp.",
 					"unsupported": "Không đọc được nguồn này. Hãy tải lên .zip hoặc thư mục, hoặc dùng kho https:// của GitHub, GitLab, Bitbucket hoặc Codeberg.",
 					"fetchFailed": "Không tải được kho lưu trữ. Kiểm tra URL, nhánh và việc kho có công khai hay không.",
-					"nameReserved": "Tên trong tệp kê khai được dành cho cấu trúc nội bộ của Paca. Đổi tên kỹ năng rồi thử lại.",
+					"nameReserved": "Tên trong tệp kê khai được dành cho cấu trúc nội bộ của Interstorm PRO. Đổi tên kỹ năng rồi thử lại.",
 					"failed": "Nhập thất bại. Vui lòng thử lại."
 				}
 			},
@@ -690,7 +690,7 @@
 			},
 			"knowledge": {
 				"title": "Tri thức và dữ liệu",
-				"description": "Những cơ sở tri thức mà agent này được phép tìm kiếm. Một cơ sở chứa tài liệu đã tải lên, được Paca chia thành các đoạn và tìm lại theo ý nghĩa.",
+				"description": "Những cơ sở tri thức mà agent này được phép tìm kiếm. Một cơ sở chứa tài liệu đã tải lên, được Interstorm PRO chia thành các đoạn và tìm lại theo ý nghĩa.",
 				"manage": "Quản lý cơ sở tri thức",
 				"loading": "Đang tải cơ sở tri thức…",
 				"loadFailed": "Không tải được cơ sở tri thức. Vui lòng thử lại.",
@@ -700,7 +700,7 @@
 				},
 				"counts_one": "{{count}} tài liệu · {{chunks}} đoạn",
 				"counts_other": "{{count}} tài liệu · {{chunks}} đoạn",
-				"bindingNote": "Agent chỉ tìm kiếm trong những cơ sở đã liên kết với nó. Ở chế độ tự động, Paca thêm những đoạn liên quan nhất vào prompt; agent cũng có thể tự tìm bằng công cụ rag_search.",
+				"bindingNote": "Agent chỉ tìm kiếm trong những cơ sở đã liên kết với nó. Ở chế độ tự động, Interstorm PRO thêm những đoạn liên quan nhất vào prompt; agent cũng có thể tự tìm bằng công cụ rag_search.",
 				"saveFailed": "Không lưu được liên kết. Vui lòng thử lại."
 			},
 			"databases": {
@@ -1112,7 +1112,7 @@
 					"title": "Thêm thư mục",
 					"description": "Thêm một thư mục làm việc mà các agent của môi trường này có thể sử dụng.",
 					"pathLabel": "Đường dẫn",
-					"pathPlaceholder": "/home/paca/workspaces/my-project",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
 					"pathHint": "Phải là đường dẫn tuyệt đối.",
 					"browse": "Duyệt…",
 					"browsing": {
@@ -1195,7 +1195,7 @@
 			},
 			"terminal": {
 				"notRunning": "Khởi động môi trường để mở terminal.",
-				"title": "paca@{{slug}} — bash",
+				"title": "interstorm@{{slug}} — bash",
 				"titleLoading": "bash",
 				"connecting": "Đang kết nối…",
 				"connected": "Đã kết nối",
@@ -2596,7 +2596,7 @@
 			}
 		},
 		"comments": {
-			"empty": "Chưa có bình luận nào. Cài đặt tiện ích mở rộng trình duyệt Paca để bình luận trực tiếp trên các phần tử của bản xem trước chuyển tiếp cổng này.",
+			"empty": "Chưa có bình luận nào. Cài đặt tiện ích mở rộng trình duyệt Interstorm PRO để bình luận trực tiếp trên các phần tử của bản xem trước chuyển tiếp cổng này.",
 			"status": {
 				"open": "Đang mở",
 				"resolved": "Đã giải quyết"
@@ -3960,7 +3960,7 @@
 		},
 		"dialog": {
 			"createTitle": "Kết nối hộp thư",
-			"createDescription": "Paca đọc các thư mục bạn liệt kê và lưu thư của các yêu cầu trong dự án.",
+			"createDescription": "Interstorm PRO đọc các thư mục bạn liệt kê và lưu thư của các yêu cầu trong dự án.",
 			"editTitle": "Cài đặt hộp thư",
 			"editDescription": "Thông tin đăng nhập đã lưu không bao giờ được hiển thị lại; để trống để giữ nguyên.",
 			"provider": "Nhà cung cấp",

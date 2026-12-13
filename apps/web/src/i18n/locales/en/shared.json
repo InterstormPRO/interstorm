@@ -36,7 +36,7 @@
 	"home": {
 		"updateBanner": {
 			"title": "Update available",
-			"upstream": "Paca released {{version}}.",
+			"upstream": "Interstorm PRO released {{version}}.",
 			"fork": "Your version {{version}} is available.",
 			"current": "You're on {{version}}.",
 			"viewRelease": "View release",
@@ -127,7 +127,7 @@
 		"gettingStarted": {
 			"title": "Get started",
 			"progress": "{{completed}} / {{total}}",
-			"subtitle": "Complete these steps to unlock the full power of Paca.",
+			"subtitle": "Complete these steps to unlock the full power of Interstorm PRO.",
 			"steps": {
 				"createProject": {
 					"title": "Create your first project",
@@ -163,7 +163,7 @@
 			}
 		},
 		"about": {
-			"title": "How Paca works",
+			"title": "How Interstorm PRO works",
 			"descriptionLead": "Combine human creativity with AI speed on a shared scrumban board. Tasks flow through",
 			"workflow": "Plan → Act → Check → Adapt",
 			"descriptionTrail": "with full transparency over who — human or AI — did what.",

@@ -118,7 +118,7 @@
 				},
 				"label": {
 					"label": "Étiquette",
-					"description": "L'étiquette « paca » (ou « paca:<identifiant de l'agent> ») est ajoutée à un ticket ou une pull request."
+					"description": "L'étiquette « interstorm » (ou « interstorm:<identifiant de l'agent> ») est ajoutée à un ticket ou une pull request."
 				},
 				"auto_review": {
 					"label": "Relire chaque pull request",
@@ -178,17 +178,17 @@
 				},
 				"label": {
 					"title": "Ajoutez un label",
-					"description": "Ajoutez le label « paca » à une issue ou une pull request."
+					"description": "Ajoutez le label « interstorm » à une issue ou une pull request."
 				},
 				"automatic": "Les agents peuvent aussi démarrer seuls, par exemple pour suivre leurs pull requests ou relire chaque nouvelle. Activez cela dans l'onglet Git de chaque agent."
 			},
 			"connections": {
 				"title": "Connexions",
-				"description": "Les applications GitHub et jetons d'accès que Paca utilise pour atteindre vos dépôts. Un projet peut en avoir plusieurs, issus d'organisations différentes ; chacun est soit partagé par tous les projets, soit limité à celui-ci.",
+				"description": "Les applications GitHub et jetons d'accès que Interstorm PRO utilise pour atteindre vos dépôts. Un projet peut en avoir plusieurs, issus d'organisations différentes ; chacun est soit partagé par tous les projets, soit limité à celui-ci.",
 				"add": "Ajouter {{provider}}",
 				"empty": {
 					"title": "Aucune connexion pour l'instant",
-					"description": "Ajoutez une connexion pour que Paca puisse atteindre vos dépôts. Utilisez une application, ou collez un jeton d'accès si votre plateforme n'en propose pas.",
+					"description": "Ajoutez une connexion pour que Interstorm PRO puisse atteindre vos dépôts. Utilisez une application, ou collez un jeton d'accès si votre plateforme n'en propose pas.",
 					"noPermission": "Demandez à une personne pouvant gérer les connexions Git d'en ajouter une."
 				},
 				"scope": {
@@ -200,11 +200,11 @@
 				"remove": "Supprimer"
 			},
 			"webhook": {
-				"title": "Les événements de ce dépôt n'arrivent pas jusqu'à Paca",
-				"description": "Paca n'a pas pu enregistrer de webhook sur ce dépôt via cette connexion.",
+				"title": "Les événements de ce dépôt n'arrivent pas jusqu'à Interstorm PRO",
+				"description": "Interstorm PRO n'a pas pu enregistrer de webhook sur ce dépôt via cette connexion.",
 				"permissionHint": "La cause la plus fréquente est un jeton sans l'autorisation de gérer les webhooks (le rôle Maintainer sur GitLab, l'autorisation Webhooks sur GitHub). Donnez cette autorisation au jeton (sur GitLab, créez un nouveau jeton avec le rôle Maintainer et ajoutez-le comme connexion), puis réessayez.",
 				"retry": "Réessayer",
-				"descriptionNotTried": "Paca n'a pas encore enregistré de webhook sur ce dépôt (par exemple, il provient d'une version antérieure du plugin). Enregistrez-le pour commencer à recevoir des événements.",
+				"descriptionNotTried": "Interstorm PRO n'a pas encore enregistré de webhook sur ce dépôt (par exemple, il provient d'une version antérieure du plugin). Enregistrez-le pour commencer à recevoir des événements.",
 				"register": "Enregistrer le webhook",
 				"failed": "Impossible d'enregistrer le webhook pour le moment."
 			},
@@ -273,14 +273,14 @@
 			"projectRoleHint": "Contrôle ce que l'agent peut lire et modifier dans ce projet.",
 			"agentTypeLabel": "Type d'agent",
 			"agentTypeLLM": "LLM (clé API)",
-			"agentTypeLLMHint": "Paca appelle directement l'API d'un modèle et exécute l'agent dans un conteneur isolé sur le serveur hébergeant Paca.",
+			"agentTypeLLMHint": "Interstorm PRO appelle directement l'API d'un modèle et exécute l'agent dans un conteneur isolé sur le serveur hébergeant Interstorm PRO.",
 			"agentTypeACP": "ACP (CLI locale)",
 			"agentTypeACPHint": "Délègue à une CLI de code que vous exécutez vous-même — Claude Code, Codex, Gemini CLI ou un serveur ACP personnalisé.",
 			"agentTypeProviderCLI": "CLI fournisseur",
-			"agentTypeProviderCLIHint": "Exécute Claude Code, Codex, Cursor ou Gemini CLI dans un environnement statique hébergé par Paca, contrôlé de la même façon qu'un agent LLM.",
+			"agentTypeProviderCLIHint": "Exécute Claude Code, Codex, Cursor ou Gemini CLI dans un environnement statique hébergé par Interstorm PRO, contrôlé de la même façon qu'un agent LLM.",
 			"agentTypeChat": "Agent de chat rapide",
 			"agentTypeChatHint": "Répond dans une boucle de chat intégrée avec votre clé de modèle, vos outils MCP et vos skills — sans sandbox ni CLI local, la réponse démarre donc immédiatement.",
-			"chatTypeNotice": "Agent de chat : chaque tour s'exécute directement dans le backend de Paca avec votre modèle, vos serveurs MCP et vos skills. Aucun environnement ni Docker n'est attaché, et les fichiers ne sont pas accessibles pendant le tour.",
+			"chatTypeNotice": "Agent de chat : chaque tour s'exécute directement dans le backend de Interstorm PRO avec votre modèle, vos serveurs MCP et vos skills. Aucun environnement ni Docker n'est attaché, et les fichiers ne sont pas accessibles pendant le tour.",
 			"agentTypeProviderCLIGlobalDisabledHint": "Disponible uniquement pour les agents de projet. Créez cet agent depuis la page Agents d'un projet.",
 			"modelSection": "Modèle",
 			"providerLabel": "Fournisseur",
@@ -303,7 +303,7 @@
 			"acpCommandLabel": "Commande",
 			"acpCommandPlaceholder": "npx -y my-acp-server",
 			"acpCommandHint": "Commande séparée par des espaces utilisée pour lancer votre serveur ACP.",
-			"acpGuidance": "Les outils, serveurs MCP et compétences ne sont pas configurés ici — ils proviennent des paramètres locaux propres à votre client ACP, exécuté avec vos propres identifiants git/gh (cloner, pousser et ouvrir des PR fonctionnent nativement). Une fois cet agent créé, nous vous guiderons pour connecter le bridge local, installer la compétence Paca et configurer le serveur MCP.",
+			"acpGuidance": "Les outils, serveurs MCP et compétences ne sont pas configurés ici — ils proviennent des paramètres locaux propres à votre client ACP, exécuté avec vos propres identifiants git/gh (cloner, pousser et ouvrir des PR fonctionnent nativement). Une fois cet agent créé, nous vous guiderons pour connecter le bridge local, installer la compétence Interstorm PRO et configurer le serveur MCP.",
 			"cliSection": "CLI fournisseur",
 			"cliProviderLabel": "Fournisseur de CLI",
 			"cliProviderClaudeCode": "Claude Code",
@@ -393,7 +393,7 @@
 			"stepSkillMcpSkillLabel": "Installer la compétence :",
 			"stepSkillMcpConnectLabel": "Connecter le serveur MCP :",
 			"stepSkillMcpConnectLabelConfig": "Ajoutez ceci à {{file}} (fusionnez-le avec toute section \"{{section}}\" existante) :",
-			"step3NotAvailable": "L'installation automatique est disponible pour Claude Code, Gemini CLI et Codex. {{provider}} n'a pas encore d'installateur de prompts personnalisés connu — les outils MCP de Paca ci-dessous fonctionnent quand même sans elle.",
+			"step3NotAvailable": "L'installation automatique est disponible pour Claude Code, Gemini CLI et Codex. {{provider}} n'a pas encore d'installateur de prompts personnalisés connu — les outils MCP de Interstorm PRO ci-dessous fonctionnent quand même sans elle.",
 			"step3ViewContent": "Voir les instructions de la compétence",
 			"step4NoKeyYet": "Générez une clé pour afficher les commandes de configuration.",
 			"step4GenerateButton": "Générer une clé",
@@ -499,7 +499,7 @@
 				"acpProviderCustom": "Personnalisé…",
 				"acpCommandLabel": "Commande",
 				"acpCommandHint": "Commande séparée par des espaces utilisée pour lancer votre serveur ACP.",
-				"acpGuidanceBanner": "Les outils, serveurs MCP et compétences de cet agent sont configurés dans votre client ACP local, exécuté avec vos propres identifiants git/gh — pas dans Paca.",
+				"acpGuidanceBanner": "Les outils, serveurs MCP et compétences de cet agent sont configurés dans votre client ACP local, exécuté avec vos propres identifiants git/gh — pas dans Interstorm PRO.",
 				"cliConfiguration": "Configuration de la CLI fournisseur",
 				"cliProviderLabel": "Fournisseur de CLI",
 				"cliProviderClaudeCode": "Claude Code",
@@ -544,8 +544,8 @@
 				},
 				"system": {
 					"title": "Serveurs MCP système",
-					"description": "Fournis par Paca à tous les agents. Ils ne peuvent pas être modifiés.",
-					"pacaDetail": "Outils Paca intégrés (projets, tâches, documents)"
+					"description": "Fournis par Interstorm PRO à tous les agents. Ils ne peuvent pas être modifiés.",
+					"interstormDetail": "Outils Interstorm PRO intégrés (projets, tâches, documents)"
 				}
 			},
 			"envVars": {
@@ -590,13 +590,13 @@
 					"urlLabel": "URL",
 					"cancel": "Annuler",
 					"addSkill": "Ajouter la compétence",
-					"nameReserved": "Ce nom est réservé à l'échafaudage interne de Paca. Choisissez-en un autre.",
+					"nameReserved": "Ce nom est réservé à l'échafaudage interne de Interstorm PRO. Choisissez-en un autre.",
 					"nameInvalid": "Le nom de la compétence ne peut pas être « . », « .. » ni contenir de barre oblique.",
 					"addFailed": "Échec de l'ajout de la compétence. Veuillez réessayer."
 				},
 				"system": {
 					"title": "Compétences système",
-					"description": "Fournies avec Paca et disponibles pour tous les agents. Elles ne peuvent pas être modifiées."
+					"description": "Fournies avec Interstorm PRO et disponibles pour tous les agents. Elles ne peuvent pas être modifiées."
 				},
 				"upload": "Importer un skill",
 				"importGit": "Depuis Git",
@@ -658,7 +658,7 @@
 					"empty": "Rien à importer : l'envoi ou le chemin choisi ne contient aucun fichier.",
 					"unsupported": "Cette source est illisible. Importez un .zip ou un dossier, ou utilisez un dépôt https:// GitHub, GitLab, Bitbucket ou Codeberg.",
 					"fetchFailed": "Le dépôt n'a pas pu être téléchargé. Vérifiez l'URL, la branche et que le dépôt est public.",
-					"nameReserved": "Le nom du manifeste est réservé à l'échafaudage interne de Paca. Renommez le skill et réessayez.",
+					"nameReserved": "Le nom du manifeste est réservé à l'échafaudage interne de Interstorm PRO. Renommez le skill et réessayez.",
 					"failed": "L'importation a échoué. Réessayez."
 				}
 			},
@@ -690,7 +690,7 @@
 			},
 			"knowledge": {
 				"title": "Connaissances et données",
-				"description": "Les bases de connaissances que cet agent peut interroger. Une base contient des documents importés que Paca découpe en fragments et retrouve par le sens.",
+				"description": "Les bases de connaissances que cet agent peut interroger. Une base contient des documents importés que Interstorm PRO découpe en fragments et retrouve par le sens.",
 				"manage": "Gérer les bases de connaissances",
 				"loading": "Chargement des bases de connaissances…",
 				"loadFailed": "Impossible de charger les bases de connaissances. Veuillez réessayer.",
@@ -701,7 +701,7 @@
 				"counts_one": "{{count}} document · {{chunks}} fragments",
 				"counts_many": "{{count}} de documents · {{chunks}} fragments",
 				"counts_other": "{{count}} documents · {{chunks}} fragments",
-				"bindingNote": "Un agent n'interroge que les bases auxquelles il est rattaché. En mode automatique, Paca ajoute au prompt les fragments les plus pertinents ; l'agent peut aussi les rechercher lui-même avec son outil rag_search.",
+				"bindingNote": "Un agent n'interroge que les bases auxquelles il est rattaché. En mode automatique, Interstorm PRO ajoute au prompt les fragments les plus pertinents ; l'agent peut aussi les rechercher lui-même avec son outil rag_search.",
 				"saveFailed": "Impossible d'enregistrer le rattachement. Veuillez réessayer."
 			},
 			"databases": {
@@ -1114,7 +1114,7 @@
 					"title": "Ajouter un dossier",
 					"description": "Ajoutez un répertoire de travail que les agents de cet environnement peuvent utiliser.",
 					"pathLabel": "Chemin",
-					"pathPlaceholder": "/home/paca/workspaces/my-project",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
 					"pathHint": "Doit être un chemin absolu.",
 					"browse": "Parcourir…",
 					"browsing": {
@@ -1197,7 +1197,7 @@
 			},
 			"terminal": {
 				"notRunning": "Démarrez l'environnement pour ouvrir un terminal.",
-				"title": "paca@{{slug}} — bash",
+				"title": "interstorm@{{slug}} — bash",
 				"titleLoading": "bash",
 				"connecting": "Connexion…",
 				"connected": "Connecté",
@@ -2598,7 +2598,7 @@
 			}
 		},
 		"comments": {
-			"empty": "Pas encore de commentaires. Installez l'extension de navigateur Paca pour commenter directement les éléments de l'aperçu de cette redirection de port.",
+			"empty": "Pas encore de commentaires. Installez l'extension de navigateur Interstorm PRO pour commenter directement les éléments de l'aperçu de cette redirection de port.",
 			"status": {
 				"open": "Ouvert",
 				"resolved": "Résolu"
@@ -3962,7 +3962,7 @@
 		},
 		"dialog": {
 			"createTitle": "Connecter une boîte",
-			"createDescription": "Paca lit les dossiers indiqués et stocke les lettres des demandes du projet.",
+			"createDescription": "Interstorm PRO lit les dossiers indiqués et stocke les lettres des demandes du projet.",
 			"editTitle": "Paramètres de la boîte",
 			"editDescription": "L’identifiant stocké n’est jamais réaffiché ; laissez le champ vide pour le conserver.",
 			"provider": "Fournisseur",

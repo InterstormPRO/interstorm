@@ -118,7 +118,7 @@
 				},
 				"label": {
 					"label": "标签",
-					"description": "议题或拉取请求被添加了标签“paca”(或“paca:<智能体标识>”)。"
+					"description": "议题或拉取请求被添加了标签“interstorm”(或“interstorm:<智能体标识>”)。"
 				},
 				"auto_review": {
 					"label": "评审每个拉取请求",
@@ -178,17 +178,17 @@
 				},
 				"label": {
 					"title": "添加标签",
-					"description": "为 issue 或拉取请求添加“paca”标签。"
+					"description": "为 issue 或拉取请求添加“interstorm”标签。"
 				},
 				"automatic": "智能体也可以自行启动，例如跟进自己的拉取请求或评审每个新拉取请求。可在各智能体的 Git 标签页中开启。"
 			},
 			"connections": {
 				"title": "连接",
-				"description": "Paca 用来访问您仓库的 GitHub 应用和访问令牌。一个项目可以拥有来自不同组织的多个连接；每个连接要么由所有项目共享，要么仅限此项目使用。",
+				"description": "Interstorm PRO 用来访问您仓库的 GitHub 应用和访问令牌。一个项目可以拥有来自不同组织的多个连接；每个连接要么由所有项目共享，要么仅限此项目使用。",
 				"add": "添加 {{provider}}",
 				"empty": {
 					"title": "尚无连接",
-					"description": "添加一个连接，让 Paca 能够访问您的仓库。可使用应用；如果您的平台没有应用，也可粘贴访问令牌。",
+					"description": "添加一个连接，让 Interstorm PRO 能够访问您的仓库。可使用应用；如果您的平台没有应用，也可粘贴访问令牌。",
 					"noPermission": "请让有权管理 Git 连接的人添加一个。"
 				},
 				"scope": {
@@ -200,11 +200,11 @@
 				"remove": "移除"
 			},
 			"webhook": {
-				"title": "此仓库的事件尚未到达 Paca",
-				"description": "Paca 未能通过此连接在此仓库上注册 Webhook。",
+				"title": "此仓库的事件尚未到达 Interstorm PRO",
+				"description": "Interstorm PRO 未能通过此连接在此仓库上注册 Webhook。",
 				"permissionHint": "最常见的原因是令牌缺少管理 Webhook 的权限（GitLab 需要 Maintainer 角色，GitHub 需要 Webhooks 权限）。请为令牌授予该权限（在 GitLab 上，创建具有 Maintainer 角色的新令牌并将其添加为连接），然后重试。",
 				"retry": "重试",
-				"descriptionNotTried": "Paca 尚未在此仓库上注册 Webhook(例如,它是从旧版本的插件迁移而来)。注册后即可开始接收事件。",
+				"descriptionNotTried": "Interstorm PRO 尚未在此仓库上注册 Webhook(例如,它是从旧版本的插件迁移而来)。注册后即可开始接收事件。",
 				"register": "注册 Webhook",
 				"failed": "仍无法注册 Webhook。"
 			},
@@ -273,14 +273,14 @@
 			"projectRoleHint": "控制智能体在此项目中可以读取和修改的内容。",
 			"agentTypeLabel": "智能体类型",
 			"agentTypeLLM": "LLM（API 密钥）",
-			"agentTypeLLMHint": "Paca 直接调用模型 API，并在托管 Paca 的服务器上的沙箱容器中运行智能体。",
+			"agentTypeLLMHint": "Interstorm PRO 直接调用模型 API，并在托管 Interstorm PRO 的服务器上的沙箱容器中运行智能体。",
 			"agentTypeACP": "ACP（本地 CLI）",
 			"agentTypeACPHint": "委托给您自己运行的编码 CLI — Claude Code、Codex、Gemini CLI 或自定义 ACP 服务器。",
 			"agentTypeProviderCLI": "供应商 CLI",
-			"agentTypeProviderCLIHint": "在 Paca 托管的静态环境中运行 Claude Code、Codex、Cursor 或 Gemini CLI，控制方式与 LLM 智能体相同。",
+			"agentTypeProviderCLIHint": "在 Interstorm PRO 托管的静态环境中运行 Claude Code、Codex、Cursor 或 Gemini CLI，控制方式与 LLM 智能体相同。",
 			"agentTypeChat": "快速聊天智能体",
 			"agentTypeChatHint": "使用你的模型密钥、MCP 工具和技能在内置聊天循环中作答——无需沙箱或本地 CLI，因此会立即开始回复。",
-			"chatTypeNotice": "聊天智能体：每一轮都直接在 Paca 后端使用你的模型、MCP 服务器和技能运行。不会挂载环境或 Docker，轮次中无法访问文件。",
+			"chatTypeNotice": "聊天智能体：每一轮都直接在 Interstorm PRO 后端使用你的模型、MCP 服务器和技能运行。不会挂载环境或 Docker，轮次中无法访问文件。",
 			"agentTypeProviderCLIGlobalDisabledHint": "仅适用于项目智能体。请从项目的智能体页面创建此智能体。",
 			"modelSection": "模型",
 			"providerLabel": "提供方",
@@ -303,7 +303,7 @@
 			"acpCommandLabel": "命令",
 			"acpCommandPlaceholder": "npx -y my-acp-server",
 			"acpCommandHint": "用于启动您的 ACP 服务器的、以空格分隔的命令。",
-			"acpGuidance": "工具、MCP 服务器和技能不在此处配置 — 它们来自您自己的 ACP 客户端本地设置，使用您自己的 git/gh 凭据运行（克隆、push 和创建 PR 都能原生工作）。创建此智能体后，我们将指导您连接本地桥接、安装 Paca 技能并配置 MCP 服务器。",
+			"acpGuidance": "工具、MCP 服务器和技能不在此处配置 — 它们来自您自己的 ACP 客户端本地设置，使用您自己的 git/gh 凭据运行（克隆、push 和创建 PR 都能原生工作）。创建此智能体后，我们将指导您连接本地桥接、安装 Interstorm PRO 技能并配置 MCP 服务器。",
 			"cliSection": "供应商 CLI",
 			"cliProviderLabel": "CLI 供应商",
 			"cliProviderClaudeCode": "Claude Code",
@@ -393,7 +393,7 @@
 			"stepSkillMcpSkillLabel": "安装技能：",
 			"stepSkillMcpConnectLabel": "连接 MCP 服务器：",
 			"stepSkillMcpConnectLabelConfig": "将以下内容添加到 {{file}}（如已有 \"{{section}}\" 部分，请合并）：",
-			"step3NotAvailable": "自动安装目前适用于 Claude Code、Gemini CLI 和 Codex。{{provider}} 尚无已知的自定义提示词安装程序 — 即使没有它，下方的 Paca MCP 工具仍然可以使用。",
+			"step3NotAvailable": "自动安装目前适用于 Claude Code、Gemini CLI 和 Codex。{{provider}} 尚无已知的自定义提示词安装程序 — 即使没有它，下方的 Interstorm PRO MCP 工具仍然可以使用。",
 			"step3ViewContent": "查看技能说明",
 			"step4NoKeyYet": "生成密钥以显示设置命令。",
 			"step4GenerateButton": "生成密钥",
@@ -499,7 +499,7 @@
 				"acpProviderCustom": "自定义…",
 				"acpCommandLabel": "命令",
 				"acpCommandHint": "用于启动您的 ACP 服务器的、以空格分隔的命令。",
-				"acpGuidanceBanner": "该智能体的工具、MCP 服务器和技能是在您本地的 ACP 客户端中配置的，使用您自己的 git/gh 凭据运行 — 而非在 Paca 中配置。",
+				"acpGuidanceBanner": "该智能体的工具、MCP 服务器和技能是在您本地的 ACP 客户端中配置的，使用您自己的 git/gh 凭据运行 — 而非在 Interstorm PRO 中配置。",
 				"cliConfiguration": "供应商 CLI 配置",
 				"cliProviderLabel": "CLI 供应商",
 				"cliProviderClaudeCode": "Claude Code",
@@ -544,8 +544,8 @@
 				},
 				"system": {
 					"title": "系统 MCP 服务器",
-					"description": "由 Paca 提供给所有智能体，无法编辑。",
-					"pacaDetail": "Paca 内置工具（项目、任务、文档）"
+					"description": "由 Interstorm PRO 提供给所有智能体，无法编辑。",
+					"interstormDetail": "Interstorm PRO 内置工具（项目、任务、文档）"
 				}
 			},
 			"envVars": {
@@ -590,13 +590,13 @@
 					"urlLabel": "URL",
 					"cancel": "取消",
 					"addSkill": "添加技能",
-					"nameReserved": "该名称已被 Paca 自身的内部脚手架保留，请选择其他名称。",
+					"nameReserved": "该名称已被 Interstorm PRO 自身的内部脚手架保留，请选择其他名称。",
 					"nameInvalid": "技能名称不能是“.”“..”，也不能包含斜杠。",
 					"addFailed": "添加技能失败，请重试。"
 				},
 				"system": {
 					"title": "系统技能",
-					"description": "随 Paca 内置并对所有智能体可用，无法编辑。"
+					"description": "随 Interstorm PRO 内置并对所有智能体可用，无法编辑。"
 				},
 				"upload": "上传技能",
 				"importGit": "从 Git 导入",
@@ -658,7 +658,7 @@
 					"empty": "没有可导入的内容：上传内容或所选路径中没有文件。",
 					"unsupported": "无法读取此来源。请上传 .zip 或文件夹，或使用 GitHub、GitLab、Bitbucket、Codeberg 的 https:// 仓库。",
 					"fetchFailed": "无法下载仓库。请检查 URL、分支以及仓库是否公开。",
-					"nameReserved": "清单中的名称已被 Paca 内部结构占用。请重命名技能后重试。",
+					"nameReserved": "清单中的名称已被 Interstorm PRO 内部结构占用。请重命名技能后重试。",
 					"failed": "导入失败，请重试。"
 				}
 			},
@@ -690,7 +690,7 @@
 			},
 			"knowledge": {
 				"title": "知识与数据",
-				"description": "此智能体可以搜索的知识库。库中存放已上传的文档，Paca 会将其切分为片段并按语义检索。",
+				"description": "此智能体可以搜索的知识库。库中存放已上传的文档，Interstorm PRO 会将其切分为片段并按语义检索。",
 				"manage": "管理知识库",
 				"loading": "正在加载知识库…",
 				"loadFailed": "无法加载知识库，请重试。",
@@ -700,7 +700,7 @@
 				},
 				"counts_one": "{{count}} 个文档 · {{chunks}} 个片段",
 				"counts_other": "{{count}} 个文档 · {{chunks}} 个片段",
-				"bindingNote": "智能体只搜索绑定到它的库。在自动模式下，Paca 会将最相关的片段加入提示词；智能体也可以使用 rag_search 工具自行搜索。",
+				"bindingNote": "智能体只搜索绑定到它的库。在自动模式下，Interstorm PRO 会将最相关的片段加入提示词；智能体也可以使用 rag_search 工具自行搜索。",
 				"saveFailed": "无法保存绑定，请重试。"
 			},
 			"databases": {
@@ -1112,7 +1112,7 @@
 					"title": "添加文件夹",
 					"description": "添加此环境中的智能体可以使用的工作目录。",
 					"pathLabel": "路径",
-					"pathPlaceholder": "/home/paca/workspaces/my-project",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
 					"pathHint": "必须是绝对路径。",
 					"browse": "浏览…",
 					"browsing": {
@@ -1195,7 +1195,7 @@
 			},
 			"terminal": {
 				"notRunning": "启动环境以打开终端。",
-				"title": "paca@{{slug}} — bash",
+				"title": "interstorm@{{slug}} — bash",
 				"titleLoading": "bash",
 				"connecting": "连接中…",
 				"connected": "已连接",
@@ -2596,7 +2596,7 @@
 			}
 		},
 		"comments": {
-			"empty": "还没有评论。安装 Paca 浏览器扩展程序即可直接在此端口转发预览的元素上添加评论。",
+			"empty": "还没有评论。安装 Interstorm PRO 浏览器扩展程序即可直接在此端口转发预览的元素上添加评论。",
 			"status": {
 				"open": "待处理",
 				"resolved": "已解决"
@@ -3960,7 +3960,7 @@
 		},
 		"dialog": {
 			"createTitle": "连接邮箱",
-			"createDescription": "Paca 读取您列出的文件夹并保存项目来信。",
+			"createDescription": "Interstorm PRO 读取您列出的文件夹并保存项目来信。",
 			"editTitle": "邮箱设置",
 			"editDescription": "已保存的凭据不会再显示；留空即保持不变。",
 			"provider": "服务商",

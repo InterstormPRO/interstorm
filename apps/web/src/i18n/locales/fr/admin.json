@@ -372,7 +372,7 @@
 		},
 		"marketplace": {
 			"title": "Marketplace",
-			"description": "Installez ou désinstallez des plugins depuis le catalogue public paca-plugins."
+			"description": "Installez ou désinstallez des plugins depuis le catalogue public interstorm-plugins."
 		},
 		"layout": {
 			"title": "Disposition des points d'extension",
@@ -381,7 +381,7 @@
 	},
 	"changelog": {
 		"title": "Nouveautés",
-		"description": "Suivez les améliorations et les nouveautés des dernières versions de Paca.",
+		"description": "Suivez les améliorations et les nouveautés des dernières versions de Interstorm PRO.",
 		"current": "Version actuelle",
 		"error": "Impossible de charger les nouveautés pour le moment. Veuillez réessayer plus tard.",
 		"empty": "Aucune note de version disponible pour le moment."
@@ -490,7 +490,7 @@
 		"general": {
 			"title": "Général",
 			"brandNameLabel": "Nom de la marque",
-			"brandNamePlaceholder": "Paca",
+			"brandNamePlaceholder": "Interstorm PRO",
 			"colorsLabel": "Couleur principale",
 			"colorsDescription": "Choisissez une couleur d’accent pour les boutons et les éléments mis en avant de l’application ; elle s’adapte automatiquement au mode clair et au mode sombre.",
 			"colorPresets": {
@@ -524,7 +524,7 @@
 			"dialog": {
 				"createTitle": "Ajouter un fournisseur SSO",
 				"editTitle": "Modifier le fournisseur SSO",
-				"description": "Enregistrez Paca comme client OpenID Connect auprès de votre fournisseur d'identité, puis saisissez les informations qu'il vous fournit.",
+				"description": "Enregistrez Interstorm PRO comme client OpenID Connect auprès de votre fournisseur d'identité, puis saisissez les informations qu'il vous fournit.",
 				"cancel": "Annuler",
 				"save": "Enregistrer"
 			},
@@ -536,7 +536,7 @@
 				"callbackUrl": "URL de retour",
 				"callbackUrlHint": "Enregistrez-la comme URI de redirection auprès de votre fournisseur d'identité.",
 				"issuerUrl": "URL de l'émetteur",
-				"issuerUrlHint": "L'émetteur OpenID Connect. Son document de découverte doit être accessible depuis le serveur Paca.",
+				"issuerUrlHint": "L'émetteur OpenID Connect. Son document de découverte doit être accessible depuis le serveur Interstorm PRO.",
 				"clientId": "ID client",
 				"clientSecret": "Secret client",
 				"clientSecretKeepHint": "Un secret est enregistré. Laissez vide pour le conserver.",
@@ -922,7 +922,7 @@
 				"adding": "Récupération...",
 				"cancel": "Annuler",
 				"dialogTitle": "Ajouter une page web",
-				"dialogDescription": "Paca récupère la page, conserve son texte lisible et l'indexe. La page est relue périodiquement pour que les réponses restent à jour.",
+				"dialogDescription": "Interstorm PRO récupère la page, conserve son texte lisible et l'indexe. La page est relue périodiquement pour que les réponses restent à jour.",
 				"urlLabel": "URL de la page",
 				"urlHint": "Le texte lisible est conservé ; les images, scripts et menus sont ignorés.",
 				"invalid": "Ceci ne ressemble pas à une adresse web. Indiquez http:// ou https://.",
@@ -945,7 +945,7 @@
 			},
 			"report": {
 				"title": "Rapport de réconciliation",
-				"description": "La base de connaissances n'a pas de clés étrangères vers le reste de Paca : une passe périodique supprime donc ce qui a survécu à son propriétaire — liaisons vers des agents supprimés, copies de documents supprimés et liens vers des projets supprimés.",
+				"description": "La base de connaissances n'a pas de clés étrangères vers le reste de Interstorm PRO : une passe périodique supprime donc ce qui a survécu à son propriétaire — liaisons vers des agents supprimés, copies de documents supprimés et liens vers des projets supprimés.",
 				"runNow": "Lancer maintenant",
 				"running": "En cours...",
 				"loadFailed": "Impossible de charger le rapport de réconciliation.",
@@ -991,7 +991,7 @@
 			"form": {
 				"createTitle": "Nouvelle connexion",
 				"editTitle": "Modifier la connexion",
-				"createDescription": "Paca accède à la base de données avec ce compte. Seules les instructions SELECT, SHOW et EXPLAIN sont autorisées, une à la fois.",
+				"createDescription": "Interstorm PRO accède à la base de données avec ce compte. Seules les instructions SELECT, SHOW et EXPLAIN sont autorisées, une à la fois.",
 				"editDescription": "Modifiez les paramètres ou remplacez le mot de passe. Un champ vide conserve celui qui est enregistré.",
 				"nameLabel": "Nom",
 				"namePlaceholder": "Réplique de facturation",
@@ -1042,7 +1042,7 @@
 			"onecForm": {
 				"createTitle": "Nouvelle connexion 1C",
 				"editTitle": "Modifier la connexion 1C",
-				"createDescription": "Paca se connecte à la publication avec ce compte et lit ses métadonnées. Seules des requêtes GET sont envoyées.",
+				"createDescription": "Interstorm PRO se connecte à la publication avec ce compte et lit ses métadonnées. Seules des requêtes GET sont envoyées.",
 				"editDescription": "Modifiez les informations ou remplacez le mot de passe. Un champ vide conserve celui qui est stocké.",
 				"namePlaceholder": "Comptabilité, base principale",
 				"urlLabel": "URL de la publication",
@@ -1119,7 +1119,7 @@
 				"yandex_disk": "Yandex Disk"
 			},
 			"form": {
-				"createDescription": "Paca lit le dossier avec ce compte. Rien n'est jamais écrit sur le disque.",
+				"createDescription": "Interstorm PRO lit le dossier avec ce compte. Rien n'est jamais écrit sur le disque.",
 				"editDescription": "Changez le nom ou collez un nouveau jeton d'accès. Un jeton vide conserve celui qui est stocké.",
 				"namePlaceholder": "Fichiers du projet, disque commun",
 				"providerLabel": "Disque",
@@ -1129,7 +1129,7 @@
 					"token": "Coller un jeton d'accès"
 				},
 				"credentialHints": {
-					"oauth": "Le navigateur ouvre Yandex une fois ; Paca conserve le jeton de rafraîchissement et renouvelle l'accès elle-même.",
+					"oauth": "Le navigateur ouvre Yandex une fois ; Interstorm PRO conserve le jeton de rafraîchissement et renouvelle l'accès elle-même.",
 					"token": "Le jeton est utilisé tel quel et cesse de fonctionner quand Yandex l'expire : la connexion doit alors être mise à jour."
 				},
 				"tokenLabel": "Jeton d'accès",
@@ -1423,7 +1423,7 @@
 		"cancel": "Annuler",
 		"setup": {
 			"dialogTitle": "Configurer {{provider}} sur {{host}}",
-			"dialogDescription": "Paca va créer sur {{host}} une identité de bot que les agents utilisent pour cloner, pousser et travailler sur {{changeRequests}}. Vous serez redirigé vers {{host}} pour l'approuver, puis ramené ici.",
+			"dialogDescription": "Interstorm PRO va créer sur {{host}} une identité de bot que les agents utilisent pour cloner, pousser et travailler sur {{changeRequests}}. Vous serez redirigé vers {{host}} pour l'approuver, puis ramené ici.",
 			"name": "Nom de l'app (facultatif)",
 			"nameHelp": "Nom sous lequel le bot apparaît sur la plateforme. Laissez vide pour utiliser la valeur par défaut.",
 			"org": "Organisation (facultatif)",
@@ -1433,18 +1433,18 @@
 			"public": "Autoriser l'installation sur d'autres comptes (app publique)",
 			"publicHelp": "Nécessaire lorsque les projets utilisent des dépôts de différents utilisateurs ou organisations. Une app privée ne peut être installée que sur le compte qui la possède.",
 			"next": "Suivant",
-			"tokenDescription": "Paca se connecte à {{host}} avec un jeton d'accès que vous y créez. À l'étape suivante, vous le collez.",
+			"tokenDescription": "Interstorm PRO se connecte à {{host}} avec un jeton d'accès que vous y créez. À l'étape suivante, vous le collez.",
 			"host": "Hôte",
 			"hostHelp": "L'adresse de votre instance, par exemple gitlab.example.com.",
 			"kind": {
 				"label": "Se connecter avec",
 				"app": {
 					"title": "Application",
-					"help": "Paca crée une application sur {{provider}} pour vous. L'accès est limité aux dépôts sur lesquels vous l'installez."
+					"help": "Interstorm PRO crée une application sur {{provider}} pour vous. L'accès est limité aux dépôts sur lesquels vous l'installez."
 				},
 				"bot_user": {
 					"title": "Jeton d'accès",
-					"help": "Collez un jeton d'accès de projet ou de groupe. Paca agit comme son utilisateur bot."
+					"help": "Collez un jeton d'accès de projet ou de groupe. Interstorm PRO agit comme son utilisateur bot."
 				},
 				"token": {
 					"title": "Jeton d'accès",

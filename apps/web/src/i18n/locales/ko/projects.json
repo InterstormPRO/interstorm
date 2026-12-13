@@ -118,7 +118,7 @@
 				},
 				"label": {
 					"label": "라벨",
-					"description": "이슈나 풀 리퀘스트에 \"paca\" 라벨(또는 \"paca:<에이전트 핸들>\")이 추가되었을 때."
+					"description": "이슈나 풀 리퀘스트에 \"interstorm\" 라벨(또는 \"interstorm:<에이전트 핸들>\")이 추가되었을 때."
 				},
 				"auto_review": {
 					"label": "모든 풀 리퀘스트 리뷰",
@@ -178,17 +178,17 @@
 				},
 				"label": {
 					"title": "라벨 추가하기",
-					"description": "이슈나 풀 리퀘스트에 \"paca\" 라벨을 추가하세요."
+					"description": "이슈나 풀 리퀘스트에 \"interstorm\" 라벨을 추가하세요."
 				},
 				"automatic": "에이전트는 자신의 풀 리퀘스트를 후속 처리하거나 새 풀 리퀘스트를 모두 리뷰하는 등 스스로 시작할 수도 있습니다. 각 에이전트의 Git 탭에서 켤 수 있습니다."
 			},
 			"connections": {
 				"title": "연결",
-				"description": "Paca가 저장소에 접근할 때 사용하는 GitHub 앱과 액세스 토큰입니다. 한 프로젝트에 여러 조직의 연결을 둘 수 있으며, 각 연결은 모든 프로젝트가 공유하거나 이 프로젝트로 한정됩니다.",
+				"description": "Interstorm PRO가 저장소에 접근할 때 사용하는 GitHub 앱과 액세스 토큰입니다. 한 프로젝트에 여러 조직의 연결을 둘 수 있으며, 각 연결은 모든 프로젝트가 공유하거나 이 프로젝트로 한정됩니다.",
 				"add": "{{provider}} 추가",
 				"empty": {
 					"title": "아직 연결이 없습니다",
-					"description": "Paca가 저장소에 접근할 수 있도록 연결을 추가하세요. 앱을 사용하거나, 플랫폼에 앱이 없다면 액세스 토큰을 붙여넣으세요.",
+					"description": "Interstorm PRO가 저장소에 접근할 수 있도록 연결을 추가하세요. 앱을 사용하거나, 플랫폼에 앱이 없다면 액세스 토큰을 붙여넣으세요.",
 					"noPermission": "Git 연결을 관리할 수 있는 사람에게 추가를 요청하세요."
 				},
 				"scope": {
@@ -200,11 +200,11 @@
 				"remove": "제거"
 			},
 			"webhook": {
-				"title": "이 저장소의 이벤트가 Paca에 도달하지 않습니다",
-				"description": "Paca가 이 연결로 이 저장소에 웹훅을 등록하지 못했습니다.",
+				"title": "이 저장소의 이벤트가 Interstorm PRO에 도달하지 않습니다",
+				"description": "Interstorm PRO가 이 연결로 이 저장소에 웹훅을 등록하지 못했습니다.",
 				"permissionHint": "가장 흔한 원인은 토큰에 웹훅을 관리할 권한이 없는 경우입니다(GitLab은 Maintainer 역할, GitHub는 Webhooks 권한). 토큰에 해당 권한을 부여한 뒤(GitLab은 Maintainer 역할의 새 토큰을 만들어 연결로 추가) 다시 시도하세요.",
 				"retry": "다시 시도",
-				"descriptionNotTried": "Paca가 아직 이 저장소에 웹훅을 등록하지 않았습니다(예: 이전 버전의 플러그인에서 가져온 저장소). 등록하면 이벤트를 받기 시작합니다.",
+				"descriptionNotTried": "Interstorm PRO가 아직 이 저장소에 웹훅을 등록하지 않았습니다(예: 이전 버전의 플러그인에서 가져온 저장소). 등록하면 이벤트를 받기 시작합니다.",
 				"register": "웹훅 등록",
 				"failed": "웹훅을 아직 등록하지 못했습니다."
 			},
@@ -273,14 +273,14 @@
 			"projectRoleHint": "이 프로젝트에서 에이전트가 읽고 수정할 수 있는 항목을 제어합니다.",
 			"agentTypeLabel": "에이전트 유형",
 			"agentTypeLLM": "LLM(API 키)",
-			"agentTypeLLMHint": "Paca가 모델 API를 직접 호출하고 Paca를 호스팅하는 서버의 샌드박스 컨테이너에서 에이전트를 실행합니다.",
+			"agentTypeLLMHint": "Interstorm PRO가 모델 API를 직접 호출하고 Interstorm PRO를 호스팅하는 서버의 샌드박스 컨테이너에서 에이전트를 실행합니다.",
 			"agentTypeACP": "ACP(로컬 CLI)",
 			"agentTypeACPHint": "직접 실행하는 코딩 CLI(Claude Code, Codex, Gemini CLI 또는 사용자 지정 ACP 서버)에 위임합니다.",
 			"agentTypeProviderCLI": "제공자 CLI",
-			"agentTypeProviderCLIHint": "Paca가 호스팅하는 정적 환경에서 Claude Code, Codex, Cursor 또는 Gemini CLI를 실행하며, LLM 에이전트와 동일한 방식으로 제어됩니다.",
+			"agentTypeProviderCLIHint": "Interstorm PRO가 호스팅하는 정적 환경에서 Claude Code, Codex, Cursor 또는 Gemini CLI를 실행하며, LLM 에이전트와 동일한 방식으로 제어됩니다.",
 			"agentTypeChat": "빠른 채팅 에이전트",
 			"agentTypeChatHint": "모델 키, MCP 도구, 스킬을 사용하는 내장 채팅 루프로 응답합니다. 샌드박스나 로컬 CLI가 없어 응답이 즉시 시작됩니다.",
-			"chatTypeNotice": "채팅 에이전트: 각 턴은 Paca 백엔드에서 모델, MCP 서버, 스킬을 사용해 직접 실행됩니다. 환경이나 Docker가 연결되지 않으며 턴 중에는 파일에 접근할 수 없습니다.",
+			"chatTypeNotice": "채팅 에이전트: 각 턴은 Interstorm PRO 백엔드에서 모델, MCP 서버, 스킬을 사용해 직접 실행됩니다. 환경이나 Docker가 연결되지 않으며 턴 중에는 파일에 접근할 수 없습니다.",
 			"agentTypeProviderCLIGlobalDisabledHint": "프로젝트 에이전트에서만 사용할 수 있습니다. 프로젝트의 에이전트 페이지에서 생성해 주세요.",
 			"modelSection": "모델",
 			"providerLabel": "제공자",
@@ -303,7 +303,7 @@
 			"acpCommandLabel": "명령어",
 			"acpCommandPlaceholder": "npx -y my-acp-server",
 			"acpCommandHint": "ACP 서버를 실행하는 데 사용되는, 공백으로 구분된 명령어입니다.",
-			"acpGuidance": "도구, MCP 서버, 스킬은 여기에서 구성되지 않습니다 — 이는 사용자의 git/gh 자격 증명으로 실행되는 ACP 클라이언트 자체의 로컬 설정에서 가져옵니다(클론, push, PR 열기가 모두 네이티브로 작동합니다). 이 에이전트를 생성한 후 로컬 브리지 연결, Paca 스킬 설치, MCP 서버 연동을 단계별로 안내해 드립니다.",
+			"acpGuidance": "도구, MCP 서버, 스킬은 여기에서 구성되지 않습니다 — 이는 사용자의 git/gh 자격 증명으로 실행되는 ACP 클라이언트 자체의 로컬 설정에서 가져옵니다(클론, push, PR 열기가 모두 네이티브로 작동합니다). 이 에이전트를 생성한 후 로컬 브리지 연결, Interstorm PRO 스킬 설치, MCP 서버 연동을 단계별로 안내해 드립니다.",
 			"cliSection": "제공자 CLI",
 			"cliProviderLabel": "CLI 제공자",
 			"cliProviderClaudeCode": "Claude Code",
@@ -393,7 +393,7 @@
 			"stepSkillMcpSkillLabel": "스킬 설치:",
 			"stepSkillMcpConnectLabel": "MCP 서버 연결:",
 			"stepSkillMcpConnectLabelConfig": "다음을 {{file}}에 추가하세요(기존 \"{{section}}\" 섹션이 있으면 병합하세요):",
-			"step3NotAvailable": "자동 설치는 Claude Code, Gemini CLI, Codex에서 사용할 수 있습니다. {{provider}}에는 알려진 사용자 지정 프롬프트 설치 도구가 아직 없습니다 — 아래의 Paca MCP 도구는 이것 없이도 작동합니다.",
+			"step3NotAvailable": "자동 설치는 Claude Code, Gemini CLI, Codex에서 사용할 수 있습니다. {{provider}}에는 알려진 사용자 지정 프롬프트 설치 도구가 아직 없습니다 — 아래의 Interstorm PRO MCP 도구는 이것 없이도 작동합니다.",
 			"step3ViewContent": "스킬 내용 보기",
 			"step4NoKeyYet": "키를 생성하면 설정 명령어들이 표시됩니다.",
 			"step4GenerateButton": "키 생성",
@@ -499,7 +499,7 @@
 				"acpProviderCustom": "사용자 지정…",
 				"acpCommandLabel": "명령어",
 				"acpCommandHint": "ACP 서버를 실행하는 데 사용되는, 공백으로 구분된 명령어입니다.",
-				"acpGuidanceBanner": "이 에이전트의 도구, MCP 서버, 스킬은 Paca가 아닌 사용자의 git/gh 자격 증명으로 실행되는 로컬 ACP 클라이언트에서 구성됩니다.",
+				"acpGuidanceBanner": "이 에이전트의 도구, MCP 서버, 스킬은 Interstorm PRO가 아닌 사용자의 git/gh 자격 증명으로 실행되는 로컬 ACP 클라이언트에서 구성됩니다.",
 				"cliConfiguration": "제공자 CLI 구성",
 				"cliProviderLabel": "CLI 제공자",
 				"cliProviderClaudeCode": "Claude Code",
@@ -544,8 +544,8 @@
 				},
 				"system": {
 					"title": "시스템 MCP 서버",
-					"description": "Paca가 모든 에이전트에 제공합니다. 편집할 수 없습니다.",
-					"pacaDetail": "Paca 내장 도구(프로젝트, 작업, 문서)"
+					"description": "Interstorm PRO가 모든 에이전트에 제공합니다. 편집할 수 없습니다.",
+					"interstormDetail": "Interstorm PRO 내장 도구(프로젝트, 작업, 문서)"
 				}
 			},
 			"envVars": {
@@ -590,13 +590,13 @@
 					"urlLabel": "URL",
 					"cancel": "취소",
 					"addSkill": "스킬 추가",
-					"nameReserved": "해당 이름은 Paca 자체 스캐폴딩용으로 예약되어 있습니다. 다른 이름을 선택하세요.",
+					"nameReserved": "해당 이름은 Interstorm PRO 자체 스캐폴딩용으로 예약되어 있습니다. 다른 이름을 선택하세요.",
 					"nameInvalid": "스킬 이름은 \".\", \"..\"일 수 없으며 슬래시를 포함할 수 없습니다.",
 					"addFailed": "스킬을 추가하지 못했습니다. 다시 시도해 주세요."
 				},
 				"system": {
 					"title": "시스템 스킬",
-					"description": "Paca에 포함되어 모든 에이전트에서 사용할 수 있습니다. 편집할 수 없습니다."
+					"description": "Interstorm PRO에 포함되어 모든 에이전트에서 사용할 수 있습니다. 편집할 수 없습니다."
 				},
 				"upload": "스킬 업로드",
 				"importGit": "Git에서",
@@ -658,7 +658,7 @@
 					"empty": "가져올 것이 없습니다. 업로드나 지정한 경로에 파일이 없습니다.",
 					"unsupported": "이 소스는 읽을 수 없습니다. .zip이나 폴더를 업로드하거나 https:// GitHub, GitLab, Bitbucket, Codeberg 저장소를 사용하세요.",
 					"fetchFailed": "저장소를 다운로드하지 못했습니다. URL, 브랜치, 저장소 공개 여부를 확인하세요.",
-					"nameReserved": "매니페스트의 이름은 Paca 내부 구조용으로 예약되어 있습니다. 스킬 이름을 바꾸고 다시 시도하세요.",
+					"nameReserved": "매니페스트의 이름은 Interstorm PRO 내부 구조용으로 예약되어 있습니다. 스킬 이름을 바꾸고 다시 시도하세요.",
 					"failed": "가져오기에 실패했습니다. 다시 시도하세요."
 				}
 			},
@@ -690,7 +690,7 @@
 			},
 			"knowledge": {
 				"title": "지식과 데이터",
-				"description": "이 에이전트가 검색할 수 있는 지식 베이스입니다. 베이스에는 업로드한 문서가 들어 있고, Paca가 이를 청크로 나누어 의미로 다시 찾아냅니다.",
+				"description": "이 에이전트가 검색할 수 있는 지식 베이스입니다. 베이스에는 업로드한 문서가 들어 있고, Interstorm PRO가 이를 청크로 나누어 의미로 다시 찾아냅니다.",
 				"manage": "지식 베이스 관리",
 				"loading": "지식 베이스를 불러오는 중…",
 				"loadFailed": "지식 베이스를 불러오지 못했습니다. 다시 시도하세요.",
@@ -700,7 +700,7 @@
 				},
 				"counts_one": "문서 {{count}}개 · {{chunks}}개 청크",
 				"counts_other": "문서 {{count}}개 · {{chunks}}개 청크",
-				"bindingNote": "에이전트는 연결된 베이스만 검색합니다. 자동 모드에서 Paca는 가장 관련 있는 청크를 프롬프트에 추가하며, 에이전트가 rag_search 도구로 직접 검색할 수도 있습니다.",
+				"bindingNote": "에이전트는 연결된 베이스만 검색합니다. 자동 모드에서 Interstorm PRO는 가장 관련 있는 청크를 프롬프트에 추가하며, 에이전트가 rag_search 도구로 직접 검색할 수도 있습니다.",
 				"saveFailed": "연결을 저장하지 못했습니다. 다시 시도하세요."
 			},
 			"databases": {
@@ -1112,7 +1112,7 @@
 					"title": "폴더 추가",
 					"description": "이 환경의 에이전트가 사용할 작업 디렉터리를 추가합니다.",
 					"pathLabel": "경로",
-					"pathPlaceholder": "/home/paca/workspaces/my-project",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
 					"pathHint": "절대 경로여야 합니다.",
 					"browse": "찾아보기…",
 					"browsing": {
@@ -1195,7 +1195,7 @@
 			},
 			"terminal": {
 				"notRunning": "터미널을 열려면 환경을 시작하세요.",
-				"title": "paca@{{slug}} — bash",
+				"title": "interstorm@{{slug}} — bash",
 				"titleLoading": "bash",
 				"connecting": "연결 중…",
 				"connected": "연결됨",
@@ -2596,7 +2596,7 @@
 			}
 		},
 		"comments": {
-			"empty": "아직 댓글이 없습니다. Paca 브라우저 확장 프로그램을 설치하면 이 포트 포워드 미리보기의 요소에 직접 댓글을 남길 수 있습니다.",
+			"empty": "아직 댓글이 없습니다. Interstorm PRO 브라우저 확장 프로그램을 설치하면 이 포트 포워드 미리보기의 요소에 직접 댓글을 남길 수 있습니다.",
 			"status": {
 				"open": "열림",
 				"resolved": "해결됨"
@@ -3960,7 +3960,7 @@
 		},
 		"dialog": {
 			"createTitle": "메일함 연결",
-			"createDescription": "Paca는 지정한 폴더를 읽고 프로젝트 요청의 편지를 저장합니다.",
+			"createDescription": "Interstorm PRO는 지정한 폴더를 읽고 프로젝트 요청의 편지를 저장합니다.",
 			"editTitle": "메일함 설정",
 			"editDescription": "저장된 자격 증명은 다시 표시되지 않습니다. 그대로 두려면 비워 두세요.",
 			"provider": "제공자",

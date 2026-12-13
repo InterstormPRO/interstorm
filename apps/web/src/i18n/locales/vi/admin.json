@@ -372,7 +372,7 @@
 		},
 		"marketplace": {
 			"title": "Chợ Plugin",
-			"description": "Cài đặt hoặc gỡ cài đặt plugin từ danh mục công khai paca-plugins."
+			"description": "Cài đặt hoặc gỡ cài đặt plugin từ danh mục công khai interstorm-plugins."
 		},
 		"layout": {
 			"title": "Bố cục điểm mở rộng",
@@ -381,7 +381,7 @@
 	},
 	"changelog": {
 		"title": "Có gì mới",
-		"description": "Theo dõi các cải tiến và điểm nổi bật từ những phiên bản Paca mới nhất.",
+		"description": "Theo dõi các cải tiến và điểm nổi bật từ những phiên bản Interstorm PRO mới nhất.",
 		"current": "Phiên bản hiện tại",
 		"error": "Hiện không thể tải nhật ký thay đổi. Vui lòng thử lại sau.",
 		"empty": "Chưa có ghi chú phát hành nào."
@@ -490,7 +490,7 @@
 		"general": {
 			"title": "Chung",
 			"brandNameLabel": "Tên thương hiệu",
-			"brandNamePlaceholder": "Paca",
+			"brandNamePlaceholder": "Interstorm PRO",
 			"colorsLabel": "Màu chủ đạo",
 			"colorsDescription": "Chọn màu nhấn dùng cho nút bấm và điểm nhấn trên toàn bộ ứng dụng — màu sẽ tự động điều chỉnh cho chế độ sáng và tối.",
 			"colorPresets": {
@@ -524,7 +524,7 @@
 			"dialog": {
 				"createTitle": "Thêm nhà cung cấp SSO",
 				"editTitle": "Sửa nhà cung cấp SSO",
-				"description": "Đăng ký Paca làm ứng dụng OpenID Connect tại nhà cung cấp danh tính của bạn, sau đó nhập các thông tin được cấp.",
+				"description": "Đăng ký Interstorm PRO làm ứng dụng OpenID Connect tại nhà cung cấp danh tính của bạn, sau đó nhập các thông tin được cấp.",
 				"cancel": "Hủy",
 				"save": "Lưu"
 			},
@@ -536,7 +536,7 @@
 				"callbackUrl": "URL callback",
 				"callbackUrlHint": "Đăng ký URL này làm redirect URI tại nhà cung cấp danh tính.",
 				"issuerUrl": "URL issuer",
-				"issuerUrlHint": "Issuer OpenID Connect. Máy chủ Paca phải truy cập được tài liệu discovery của nó.",
+				"issuerUrlHint": "Issuer OpenID Connect. Máy chủ Interstorm PRO phải truy cập được tài liệu discovery của nó.",
 				"clientId": "Client ID",
 				"clientSecret": "Client secret",
 				"clientSecretKeepHint": "Đã lưu một secret. Để trống để giữ nguyên.",
@@ -919,7 +919,7 @@
 				"adding": "Đang tải...",
 				"cancel": "Hủy",
 				"dialogTitle": "Thêm trang web",
-				"dialogDescription": "Paca tải trang, giữ lại phần văn bản đọc được và đánh chỉ mục. Trang được đọc lại định kỳ để câu trả lời luôn mới.",
+				"dialogDescription": "Interstorm PRO tải trang, giữ lại phần văn bản đọc được và đánh chỉ mục. Trang được đọc lại định kỳ để câu trả lời luôn mới.",
 				"urlLabel": "URL trang",
 				"urlHint": "Chỉ giữ văn bản đọc được; hình ảnh, script và điều hướng được bỏ qua.",
 				"invalid": "Đây không giống một địa chỉ web. Hãy bao gồm http:// hoặc https://.",
@@ -942,7 +942,7 @@
 			},
 			"report": {
 				"title": "Báo cáo đối soát",
-				"description": "Cơ sở tri thức không có khóa ngoại tới phần còn lại của Paca, nên một lượt định kỳ sẽ gỡ những gì sống lâu hơn chủ của nó: liên kết tới tác nhân đã xóa, bản sao tài liệu đã xóa và liên kết tới dự án đã xóa.",
+				"description": "Cơ sở tri thức không có khóa ngoại tới phần còn lại của Interstorm PRO, nên một lượt định kỳ sẽ gỡ những gì sống lâu hơn chủ của nó: liên kết tới tác nhân đã xóa, bản sao tài liệu đã xóa và liên kết tới dự án đã xóa.",
 				"runNow": "Chạy ngay",
 				"running": "Đang chạy...",
 				"loadFailed": "Không thể tải báo cáo đối soát.",
@@ -988,7 +988,7 @@
 			"form": {
 				"createTitle": "Kết nối mới",
 				"editTitle": "Sửa kết nối",
-				"createDescription": "Paca truy cập cơ sở dữ liệu bằng tài khoản này. Chỉ cho phép câu lệnh SELECT, SHOW và EXPLAIN, mỗi lần một câu.",
+				"createDescription": "Interstorm PRO truy cập cơ sở dữ liệu bằng tài khoản này. Chỉ cho phép câu lệnh SELECT, SHOW và EXPLAIN, mỗi lần một câu.",
 				"editDescription": "Sửa thông tin hoặc thay mật khẩu. Để trống mật khẩu nghĩa là giữ nguyên mật khẩu đã lưu.",
 				"nameLabel": "Tên",
 				"namePlaceholder": "Bản sao thanh toán",
@@ -1039,7 +1039,7 @@
 			"onecForm": {
 				"createTitle": "Kết nối 1C mới",
 				"editTitle": "Sửa kết nối 1C",
-				"createDescription": "Paca đăng nhập vào bản công bố bằng tài khoản này và đọc metadata. Chỉ có yêu cầu GET được gửi đi.",
+				"createDescription": "Interstorm PRO đăng nhập vào bản công bố bằng tài khoản này và đọc metadata. Chỉ có yêu cầu GET được gửi đi.",
 				"editDescription": "Sửa thông tin hoặc thay mật khẩu. Để trống mật khẩu sẽ giữ nguyên mật khẩu đã lưu.",
 				"namePlaceholder": "Kế toán, cơ sở chính",
 				"urlLabel": "URL bản công bố",
@@ -1116,7 +1116,7 @@
 				"yandex_disk": "Yandex Disk"
 			},
 			"form": {
-				"createDescription": "Paca đọc thư mục bằng tài khoản này. Không có gì được ghi lên ổ đĩa.",
+				"createDescription": "Interstorm PRO đọc thư mục bằng tài khoản này. Không có gì được ghi lên ổ đĩa.",
 				"editDescription": "Đổi tên hoặc dán token truy cập mới. Token để trống sẽ giữ lại token đã lưu.",
 				"namePlaceholder": "Tệp dự án, ổ đĩa chung",
 				"providerLabel": "Ổ đĩa",
@@ -1126,7 +1126,7 @@
 					"token": "Dán token truy cập"
 				},
 				"credentialHints": {
-					"oauth": "Trình duyệt mở Yandex một lần; Paca lưu refresh token và tự gia hạn quyền truy cập.",
+					"oauth": "Trình duyệt mở Yandex một lần; Interstorm PRO lưu refresh token và tự gia hạn quyền truy cập.",
 					"token": "Token được dùng nguyên trạng và sẽ ngừng hoạt động khi Yandex hết hạn nó — khi đó phải cập nhật kết nối."
 				},
 				"tokenLabel": "Token truy cập",
@@ -1420,7 +1420,7 @@
 		"cancel": "Hủy",
 		"setup": {
 			"dialogTitle": "Thiết lập {{provider}} trên {{host}}",
-			"dialogDescription": "Paca sẽ tạo trên {{host}} một danh tính bot để các agent dùng khi clone, push và làm việc với {{changeRequests}}. Bạn sẽ được chuyển đến {{host}} để phê duyệt, rồi quay lại đây.",
+			"dialogDescription": "Interstorm PRO sẽ tạo trên {{host}} một danh tính bot để các agent dùng khi clone, push và làm việc với {{changeRequests}}. Bạn sẽ được chuyển đến {{host}} để phê duyệt, rồi quay lại đây.",
 			"name": "Tên ứng dụng (tùy chọn)",
 			"nameHelp": "Tên bot hiển thị trên nền tảng. Để trống để dùng mặc định.",
 			"org": "Tổ chức (tùy chọn)",
@@ -1430,18 +1430,18 @@
 			"public": "Cho phép cài đặt trên tài khoản khác (ứng dụng công khai)",
 			"publicHelp": "Cần khi các dự án dùng repository của những người dùng hoặc tổ chức khác nhau. Ứng dụng riêng tư chỉ cài được trên tài khoản sở hữu nó.",
 			"next": "Tiếp theo",
-			"tokenDescription": "Paca kết nối tới {{host}} bằng một access token mà bạn tạo ở đó. Ở bước tiếp theo, bạn dán token vào.",
+			"tokenDescription": "Interstorm PRO kết nối tới {{host}} bằng một access token mà bạn tạo ở đó. Ở bước tiếp theo, bạn dán token vào.",
 			"host": "Máy chủ",
 			"hostHelp": "Địa chỉ của hệ thống của bạn, ví dụ gitlab.example.com.",
 			"kind": {
 				"label": "Kết nối bằng",
 				"app": {
 					"title": "Ứng dụng (App)",
-					"help": "Paca tạo một ứng dụng trên {{provider}} cho bạn. Quyền truy cập chỉ giới hạn ở các kho bạn cài ứng dụng vào."
+					"help": "Interstorm PRO tạo một ứng dụng trên {{provider}} cho bạn. Quyền truy cập chỉ giới hạn ở các kho bạn cài ứng dụng vào."
 				},
 				"bot_user": {
 					"title": "Access token",
-					"help": "Dán access token của dự án hoặc nhóm. Paca hoạt động với tư cách người dùng bot của token đó."
+					"help": "Dán access token của dự án hoặc nhóm. Interstorm PRO hoạt động với tư cách người dùng bot của token đó."
 				},
 				"token": {
 					"title": "Access token",

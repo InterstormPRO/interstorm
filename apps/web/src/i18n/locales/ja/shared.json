@@ -36,7 +36,7 @@
 	"home": {
 		"updateBanner": {
 			"title": "アップデートがあります",
-			"upstream": "Paca が {{version}} をリリースしました。",
+			"upstream": "Interstorm PRO が {{version}} をリリースしました。",
 			"fork": "あなたのバージョン {{version}} が利用可能です。",
 			"current": "現在 {{version}} を使用中です。",
 			"viewRelease": "リリースを見る",
@@ -127,7 +127,7 @@
 		"gettingStarted": {
 			"title": "はじめに",
 			"progress": "{{completed}} / {{total}}",
-			"subtitle": "以下のステップを完了して、Pacaの機能をフル活用しましょう。",
+			"subtitle": "以下のステップを完了して、Interstorm PROの機能をフル活用しましょう。",
 			"steps": {
 				"createProject": {
 					"title": "最初のプロジェクトを作成する",
@@ -163,7 +163,7 @@
 			}
 		},
 		"about": {
-			"title": "Pacaの仕組み",
+			"title": "Interstorm PROの仕組み",
 			"descriptionLead": "人間の創造力とAIのスピードを、共有のスクラムバンボード上で組み合わせます。タスクは",
 			"workflow": "計画 → 実行 → 確認 → 適応",
 			"descriptionTrail": "というサイクルを流れ、人間とAIどちらが何を行ったかも完全に可視化されます。",

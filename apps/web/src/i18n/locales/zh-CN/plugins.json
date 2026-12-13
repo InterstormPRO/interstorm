@@ -7,7 +7,7 @@
 			"installed": "已安装",
 			"updateAvailable": "有可用更新",
 			"source": "来源",
-			"official": "Paca 官方插件",
+			"official": "Interstorm PRO 官方插件",
 			"upgrading": "正在升级...",
 			"upgradeTo": "升级到 {{version}}",
 			"uninstalling": "正在卸载...",
@@ -22,8 +22,8 @@
 				"skills": "技能"
 			},
 			"errors": {
-				"incompatibleHostVersion": "此插件需要 Paca {{required}} 或更高版本。您当前运行的是 {{current}}。",
-				"incompatibleHostVersionGeneric": "此插件需要比当前运行版本更新的 Paca 版本。",
+				"incompatibleHostVersion": "此插件需要 Interstorm PRO {{required}} 或更高版本。您当前运行的是 {{current}}。",
+				"incompatibleHostVersionGeneric": "此插件需要比当前运行版本更新的 Interstorm PRO 版本。",
 				"alreadyUpToDate": "此插件已是最新版本。",
 				"downgradeNotAllowed": "无法安装比已安装版本更旧的版本。",
 				"notFound": "此插件在插件市场中已不可用。",

@@ -7,7 +7,7 @@
 			"installed": "Đã cài đặt",
 			"updateAvailable": "Có bản cập nhật",
 			"source": "Nguồn",
-			"official": "Plugin chính thức của Paca",
+			"official": "Plugin chính thức của Interstorm PRO",
 			"upgrading": "Đang nâng cấp...",
 			"upgradeTo": "Nâng cấp lên {{version}}",
 			"uninstalling": "Đang gỡ cài đặt...",
@@ -22,8 +22,8 @@
 				"skills": "Kỹ năng"
 			},
 			"errors": {
-				"incompatibleHostVersion": "Plugin này yêu cầu Paca {{required}} trở lên. Bạn đang chạy phiên bản {{current}}.",
-				"incompatibleHostVersionGeneric": "Plugin này yêu cầu phiên bản Paca mới hơn phiên bản bạn đang chạy.",
+				"incompatibleHostVersion": "Plugin này yêu cầu Interstorm PRO {{required}} trở lên. Bạn đang chạy phiên bản {{current}}.",
+				"incompatibleHostVersionGeneric": "Plugin này yêu cầu phiên bản Interstorm PRO mới hơn phiên bản bạn đang chạy.",
 				"alreadyUpToDate": "Plugin này đã là phiên bản mới nhất.",
 				"downgradeNotAllowed": "Không thể cài đặt phiên bản cũ hơn phiên bản đã cài đặt.",
 				"notFound": "Plugin này không còn khả dụng trong chợ plugin.",

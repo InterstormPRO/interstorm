@@ -7,7 +7,7 @@
 			"installed": "Установлен",
 			"updateAvailable": "Доступно обновление",
 			"source": "Источник",
-			"official": "Официальный плагин Paca",
+			"official": "Официальный плагин ИнтерштормПРО",
 			"upgrading": "Обновление...",
 			"upgradeTo": "Обновить до {{version}}",
 			"uninstalling": "Удаление...",
@@ -22,8 +22,8 @@
 				"skills": "Навыки"
 			},
 			"errors": {
-				"incompatibleHostVersion": "Для этого плагина требуется Paca {{required}} или новее. У вас установлена версия {{current}}.",
-				"incompatibleHostVersionGeneric": "Для этого плагина требуется более новая версия Paca, чем установлена у вас.",
+				"incompatibleHostVersion": "Для этого плагина требуется ИнтерштормПРО {{required}} или новее. У вас установлена версия {{current}}.",
+				"incompatibleHostVersionGeneric": "Для этого плагина требуется более новая версия ИнтерштормПРО, чем установлена у вас.",
 				"alreadyUpToDate": "Этот плагин уже обновлён до последней версии.",
 				"downgradeNotAllowed": "Нельзя установить версию старее уже установленной.",
 				"notFound": "Этот плагин больше не доступен в маркетплейсе.",

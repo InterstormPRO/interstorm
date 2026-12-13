@@ -372,7 +372,7 @@
 		},
 		"marketplace": {
 			"title": "マーケットプレイス",
-			"description": "公開のpaca-pluginsカタログからプラグインをインストール・アンインストールします。"
+			"description": "公開のinterstorm-pluginsカタログからプラグインをインストール・アンインストールします。"
 		},
 		"layout": {
 			"title": "拡張ポイントレイアウト",
@@ -381,7 +381,7 @@
 	},
 	"changelog": {
 		"title": "新着情報",
-		"description": "Paca の最新リリースの改善点やハイライトをチェックしましょう。",
+		"description": "Interstorm PRO の最新リリースの改善点やハイライトをチェックしましょう。",
 		"current": "現在のバージョン",
 		"error": "現在、変更履歴を読み込めませんでした。しばらくしてからもう一度お試しください。",
 		"empty": "まだリリースノートはありません。"
@@ -490,7 +490,7 @@
 		"general": {
 			"title": "一般",
 			"brandNameLabel": "ブランド名",
-			"brandNamePlaceholder": "Paca",
+			"brandNamePlaceholder": "Interstorm PRO",
 			"colorsLabel": "プライマリカラー",
 			"colorsDescription": "アプリ全体のボタンやハイライトに使うアクセントカラーを選択します。ライトモードとダークモードに合わせて自動的に調整されます。",
 			"colorPresets": {
@@ -524,7 +524,7 @@
 			"dialog": {
 				"createTitle": "SSO プロバイダーを追加",
 				"editTitle": "SSO プロバイダーを編集",
-				"description": "ID プロバイダーに Paca を OpenID Connect クライアントとして登録し、発行された情報を入力してください。",
+				"description": "ID プロバイダーに Interstorm PRO を OpenID Connect クライアントとして登録し、発行された情報を入力してください。",
 				"cancel": "キャンセル",
 				"save": "保存"
 			},
@@ -536,7 +536,7 @@
 				"callbackUrl": "コールバック URL",
 				"callbackUrlHint": "これを ID プロバイダーのリダイレクト URI として登録してください。",
 				"issuerUrl": "発行者 URL",
-				"issuerUrlHint": "OpenID Connect の発行者 (issuer) です。Paca サーバーからディスカバリードキュメントにアクセスできる必要があります。",
+				"issuerUrlHint": "OpenID Connect の発行者 (issuer) です。Interstorm PRO サーバーからディスカバリードキュメントにアクセスできる必要があります。",
 				"clientId": "クライアント ID",
 				"clientSecret": "クライアントシークレット",
 				"clientSecretKeepHint": "シークレットは保存済みです。変更しない場合は空欄のままにしてください。",
@@ -919,7 +919,7 @@
 				"adding": "取得中...",
 				"cancel": "キャンセル",
 				"dialogTitle": "Web ページを追加",
-				"dialogDescription": "Paca がページを取得し、読めるテキストだけを保存してインデックスします。回答が古くならないよう、ページは定期的に読み直されます。",
+				"dialogDescription": "Interstorm PRO がページを取得し、読めるテキストだけを保存してインデックスします。回答が古くならないよう、ページは定期的に読み直されます。",
 				"urlLabel": "ページの URL",
 				"urlHint": "読めるテキストのみ保存され、画像・スクリプト・ナビゲーションは除外されます。",
 				"invalid": "Web アドレスの形式ではありません。http:// または https:// を含めてください。",
@@ -942,7 +942,7 @@
 			},
 			"report": {
 				"title": "整合性レポート",
-				"description": "ナレッジデータベースは Paca の他の部分への外部キーを持たないため、定期的なパスが持ち主より長生きしたものを削除します。削除されたエージェントへの紐付け、削除された文書のコピー、削除されたプロジェクトへのリンクです。",
+				"description": "ナレッジデータベースは Interstorm PRO の他の部分への外部キーを持たないため、定期的なパスが持ち主より長生きしたものを削除します。削除されたエージェントへの紐付け、削除された文書のコピー、削除されたプロジェクトへのリンクです。",
 				"runNow": "今すぐ実行",
 				"running": "実行中...",
 				"loadFailed": "整合性レポートを読み込めませんでした。",
@@ -988,7 +988,7 @@
 			"form": {
 				"createTitle": "新しい接続",
 				"editTitle": "接続を編集",
-				"createDescription": "Paca はこのアカウントでデータベースに接続します。SELECT、SHOW、EXPLAIN のみ、1 回に 1 文だけ実行できます。",
+				"createDescription": "Interstorm PRO はこのアカウントでデータベースに接続します。SELECT、SHOW、EXPLAIN のみ、1 回に 1 文だけ実行できます。",
 				"editDescription": "設定を変更するか、パスワードを入れ替えてください。空欄のままにすると保存済みのパスワードが使われます。",
 				"nameLabel": "名前",
 				"namePlaceholder": "請求レプリカ",
@@ -1039,7 +1039,7 @@
 			"onecForm": {
 				"createTitle": "1C 接続を追加",
 				"editTitle": "1C 接続を編集",
-				"createDescription": "Paca はこのアカウントでパブリケーションにサインインし、メタデータを読み取ります。送信されるのは GET リクエストのみです。",
+				"createDescription": "Interstorm PRO はこのアカウントでパブリケーションにサインインし、メタデータを読み取ります。送信されるのは GET リクエストのみです。",
 				"editDescription": "内容の変更やパスワードの再設定ができます。空欄のままにすると保存済みのパスワードを使用します。",
 				"namePlaceholder": "会計、メインベース",
 				"urlLabel": "パブリケーション URL",
@@ -1116,7 +1116,7 @@
 				"yandex_disk": "Yandex Disk"
 			},
 			"form": {
-				"createDescription": "Paca はこのアカウントでフォルダーを読み取ります。ディスクへ書き込むことはありません。",
+				"createDescription": "Interstorm PRO はこのアカウントでフォルダーを読み取ります。ディスクへ書き込むことはありません。",
 				"editDescription": "名前を変更するか、新しいアクセストークンを貼り付けます。空のトークンは保存済みのものを残します。",
 				"namePlaceholder": "プロジェクトのファイル、共通ディスク",
 				"providerLabel": "ディスク",
@@ -1126,7 +1126,7 @@
 					"token": "アクセストークンを貼り付ける"
 				},
 				"credentialHints": {
-					"oauth": "ブラウザーが一度だけ Yandex を開きます。Paca はリフレッシュトークンを保存し、アクセスを自動で更新します。",
+					"oauth": "ブラウザーが一度だけ Yandex を開きます。Interstorm PRO はリフレッシュトークンを保存し、アクセスを自動で更新します。",
 					"token": "トークンはそのまま使われ、Yandex の有効期限が切れると動かなくなります。その場合は接続を更新してください。"
 				},
 				"tokenLabel": "アクセストークン",
@@ -1420,7 +1420,7 @@
 		"cancel": "キャンセル",
 		"setup": {
 			"dialogTitle": "{{host}} で {{provider}} を設定",
-			"dialogDescription": "Paca は {{host}} 上に、エージェントがクローン、プッシュ、{{changeRequests}}の作業に使うボット ID を作成します。承認のため {{host}} に移動し、その後ここに戻ります。",
+			"dialogDescription": "Interstorm PRO は {{host}} 上に、エージェントがクローン、プッシュ、{{changeRequests}}の作業に使うボット ID を作成します。承認のため {{host}} に移動し、その後ここに戻ります。",
 			"name": "アプリ名（任意）",
 			"nameHelp": "プラットフォーム上でのボットの表示名です。空欄の場合は既定の名前になります。",
 			"org": "組織（任意）",
@@ -1430,18 +1430,18 @@
 			"public": "他のアカウントへのインストールを許可（公開アプリ）",
 			"publicHelp": "プロジェクトごとに異なるユーザーや組織のリポジトリを使う場合に必要です。非公開アプリは、所有するアカウントにのみインストールできます。",
 			"next": "次へ",
-			"tokenDescription": "Paca は、{{host}} で作成したアクセストークンで接続します。次の手順でトークンを貼り付けます。",
+			"tokenDescription": "Interstorm PRO は、{{host}} で作成したアクセストークンで接続します。次の手順でトークンを貼り付けます。",
 			"host": "ホスト",
 			"hostHelp": "インスタンスのアドレスです（例: gitlab.example.com）。",
 			"kind": {
 				"label": "接続方法",
 				"app": {
 					"title": "アプリ",
-					"help": "Paca が {{provider}} 上にアプリを作成します。アクセスはアプリをインストールしたリポジトリに限られます。"
+					"help": "Interstorm PRO が {{provider}} 上にアプリを作成します。アクセスはアプリをインストールしたリポジトリに限られます。"
 				},
 				"bot_user": {
 					"title": "アクセストークン",
-					"help": "プロジェクトまたはグループのアクセストークンを貼り付けます。Paca はそのボットユーザーとして動作します。"
+					"help": "プロジェクトまたはグループのアクセストークンを貼り付けます。Interstorm PRO はそのボットユーザーとして動作します。"
 				},
 				"token": {
 					"title": "アクセストークン",

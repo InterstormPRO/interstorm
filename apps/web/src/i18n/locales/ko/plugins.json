@@ -7,7 +7,7 @@
 			"installed": "설치됨",
 			"updateAvailable": "업데이트 가능",
 			"source": "출처",
-			"official": "Paca 공식 플러그인",
+			"official": "Interstorm PRO 공식 플러그인",
 			"upgrading": "업그레이드 중...",
 			"upgradeTo": "{{version}}(으)로 업그레이드",
 			"uninstalling": "제거 중...",
@@ -22,8 +22,8 @@
 				"skills": "스킬"
 			},
 			"errors": {
-				"incompatibleHostVersion": "이 플러그인을 사용하려면 Paca {{required}} 이상이 필요합니다. 현재 버전: {{current}}.",
-				"incompatibleHostVersionGeneric": "이 플러그인을 사용하려면 현재 실행 중인 버전보다 최신 Paca 버전이 필요합니다.",
+				"incompatibleHostVersion": "이 플러그인을 사용하려면 Interstorm PRO {{required}} 이상이 필요합니다. 현재 버전: {{current}}.",
+				"incompatibleHostVersionGeneric": "이 플러그인을 사용하려면 현재 실행 중인 버전보다 최신 Interstorm PRO 버전이 필요합니다.",
 				"alreadyUpToDate": "이 플러그인은 이미 최신 버전입니다.",
 				"downgradeNotAllowed": "이미 설치된 버전보다 이전 버전은 설치할 수 없습니다.",
 				"notFound": "이 플러그인은 더 이상 마켓플레이스에서 사용할 수 없습니다.",

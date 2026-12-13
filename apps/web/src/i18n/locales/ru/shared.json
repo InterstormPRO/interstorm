@@ -36,7 +36,7 @@
 	"home": {
 		"updateBanner": {
 			"title": "Доступно обновление",
-			"upstream": "Paca выпустил версию {{version}}.",
+			"upstream": "ИнтерштормПРО выпустил версию {{version}}.",
 			"fork": "Доступна ваша версия {{version}}.",
 			"current": "У вас установлена {{version}}.",
 			"viewRelease": "Посмотреть выпуск",
@@ -135,7 +135,7 @@
 		"gettingStarted": {
 			"title": "Начало работы",
 			"progress": "{{completed}} / {{total}}",
-			"subtitle": "Выполните эти шаги, чтобы раскрыть возможности Paca.",
+			"subtitle": "Выполните эти шаги, чтобы раскрыть возможности ИнтерштормПРО.",
 			"steps": {
 				"createProject": {
 					"title": "Создайте первый проект",
@@ -171,7 +171,7 @@
 			}
 		},
 		"about": {
-			"title": "Как работает Paca",
+			"title": "Как работает ИнтерштормПРО",
 			"descriptionLead": "Объединяйте человеческую креативность и скорость AI на общей scrumban-доске. Задачи проходят через",
 			"workflow": "Plan → Act → Check → Adapt",
 			"descriptionTrail": "с полной прозрачностью, кто — человек или AI — что сделал.",

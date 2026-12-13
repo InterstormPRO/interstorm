@@ -118,7 +118,7 @@
 				},
 				"label": {
 					"label": "Label",
-					"description": "The label \"paca\" (or \"paca:<agent handle>\") is added to an issue or pull request."
+					"description": "The label \"interstorm\" (or \"interstorm:<agent handle>\") is added to an issue or pull request."
 				},
 				"auto_review": {
 					"label": "Review every pull request",
@@ -178,17 +178,17 @@
 				},
 				"label": {
 					"title": "Add a label",
-					"description": "Add the \"paca\" label to an issue or pull request."
+					"description": "Add the \"interstorm\" label to an issue or pull request."
 				},
 				"automatic": "Agents can also start on their own, for example to follow up on their pull requests or review every new one. Turn these on in each agent's Git tab."
 			},
 			"connections": {
 				"title": "Connections",
-				"description": "The GitHub Apps and access tokens Paca uses to reach your repositories. A project can have several, from different organizations; each is either shared by every project or limited to this one.",
+				"description": "The GitHub Apps and access tokens Interstorm PRO uses to reach your repositories. A project can have several, from different organizations; each is either shared by every project or limited to this one.",
 				"add": "Add {{provider}}",
 				"empty": {
 					"title": "No connection yet",
-					"description": "Add a connection so Paca can reach your repositories. Use an app, or paste an access token if your platform has no apps.",
+					"description": "Add a connection so Interstorm PRO can reach your repositories. Use an app, or paste an access token if your platform has no apps.",
 					"noPermission": "Ask someone who can manage Git connections to add one."
 				},
 				"scope": {
@@ -200,11 +200,11 @@
 				"remove": "Remove"
 			},
 			"webhook": {
-				"title": "Events from this repository aren't reaching Paca",
-				"description": "Paca couldn't register a webhook on this repository through this connection.",
+				"title": "Events from this repository aren't reaching Interstorm PRO",
+				"description": "Interstorm PRO couldn't register a webhook on this repository through this connection.",
 				"permissionHint": "The most common cause is a token without the permission to manage webhooks (the Maintainer role on GitLab, the Webhooks permission on GitHub). Give the token that permission (on GitLab, create a new token with the Maintainer role and add it as a connection), then try again.",
 				"retry": "Try again",
-				"descriptionNotTried": "Paca hasn't registered a webhook on this repository yet (for example, it was carried over from an earlier version of the plugin). Register it to start receiving events.",
+				"descriptionNotTried": "Interstorm PRO hasn't registered a webhook on this repository yet (for example, it was carried over from an earlier version of the plugin). Register it to start receiving events.",
 				"register": "Register webhook",
 				"failed": "Still couldn't register the webhook."
 			},
@@ -273,14 +273,14 @@
 			"projectRoleHint": "Controls what the agent can read and modify in this project.",
 			"agentTypeLabel": "Agent Type",
 			"agentTypeLLM": "LLM (API key)",
-			"agentTypeLLMHint": "Paca calls a model API directly and runs the agent in a sandboxed container on the server hosting Paca.",
+			"agentTypeLLMHint": "Interstorm PRO calls a model API directly and runs the agent in a sandboxed container on the server hosting Interstorm PRO.",
 			"agentTypeACP": "ACP (local CLI)",
 			"agentTypeACPHint": "Delegates to a coding CLI you run yourself — Claude Code, Codex, Gemini CLI, or a custom ACP server.",
 			"agentTypeProviderCLI": "Provider CLI",
-			"agentTypeProviderCLIHint": "Runs Claude Code, Codex, Cursor, or Gemini CLI in a Paca-hosted static environment, controlled the same way as an LLM agent.",
+			"agentTypeProviderCLIHint": "Runs Claude Code, Codex, Cursor, or Gemini CLI in an Interstorm-hosted static environment, controlled the same way as an LLM agent.",
 			"agentTypeChat": "Quick chat agent",
 			"agentTypeChatHint": "Answers in a built-in chat loop with your model key, MCP tools, and skills — no sandbox or local CLI, so replies start immediately.",
-			"chatTypeNotice": "Chat agent: every turn runs directly in Paca's backend with your model, MCP servers, and skills. No environment or Docker is attached, and files are not available inside a turn.",
+			"chatTypeNotice": "Chat agent: every turn runs directly in Interstorm PRO's backend with your model, MCP servers, and skills. No environment or Docker is attached, and files are not available inside a turn.",
 			"agentTypeProviderCLIGlobalDisabledHint": "Only available for project agents. Create this from a project's Agents page instead.",
 			"modelSection": "Model",
 			"providerLabel": "Provider",
@@ -303,7 +303,7 @@
 			"acpCommandLabel": "Command",
 			"acpCommandPlaceholder": "npx -y my-acp-server",
 			"acpCommandHint": "Space-separated command used to launch your ACP server.",
-			"acpGuidance": "Tools, MCP servers, and skills aren't configured here — they come from your ACP client's own local settings, running with your own git/gh credentials (clone, push, and open PRs all work natively). After you create this agent, we'll walk you through connecting the local bridge, installing the Paca skill, and wiring up the MCP server.",
+			"acpGuidance": "Tools, MCP servers, and skills aren't configured here — they come from your ACP client's own local settings, running with your own git/gh credentials (clone, push, and open PRs all work natively). After you create this agent, we'll walk you through connecting the local bridge, installing the Interstorm PRO skill, and wiring up the MCP server.",
 			"cliSection": "Provider CLI",
 			"cliProviderLabel": "CLI provider",
 			"cliProviderClaudeCode": "Claude Code",
@@ -393,7 +393,7 @@
 			"stepSkillMcpSkillLabel": "Install the skill:",
 			"stepSkillMcpConnectLabel": "Connect the MCP server:",
 			"stepSkillMcpConnectLabelConfig": "Add this to {{file}} (merge it into any existing \"{{section}}\" section):",
-			"step3NotAvailable": "Automatic installation is available for Claude Code, Gemini CLI, and Codex. {{provider}} doesn't have a known custom-prompt installer yet — Paca's MCP tools below still work without it.",
+			"step3NotAvailable": "Automatic installation is available for Claude Code, Gemini CLI, and Codex. {{provider}} doesn't have a known custom-prompt installer yet — Interstorm PRO's MCP tools below still work without it.",
 			"step3ViewContent": "View skill instructions",
 			"step4NoKeyYet": "Generate a key to reveal the setup commands.",
 			"step4GenerateButton": "Generate key",
@@ -502,7 +502,7 @@
 				"acpProviderCustom": "Custom…",
 				"acpCommandLabel": "Command",
 				"acpCommandHint": "Space-separated command used to launch your ACP server.",
-				"acpGuidanceBanner": "This agent's tools, MCP servers, and skills are configured in your local ACP client, which runs with your own git/gh credentials — not in Paca.",
+				"acpGuidanceBanner": "This agent's tools, MCP servers, and skills are configured in your local ACP client, which runs with your own git/gh credentials — not in Interstorm PRO.",
 				"cliConfiguration": "Provider CLI Configuration",
 				"cliProviderLabel": "CLI provider",
 				"cliProviderClaudeCode": "Claude Code",
@@ -544,8 +544,8 @@
 				},
 				"system": {
 					"title": "System MCP servers",
-					"description": "Provided by Paca to every agent. These can't be edited.",
-					"pacaDetail": "Built-in Paca tools (projects, tasks, docs)"
+					"description": "Provided by Interstorm PRO to every agent. These can't be edited.",
+					"interstormDetail": "Built-in Interstorm PRO tools (projects, tasks, docs)"
 				}
 			},
 			"envVars": {
@@ -590,13 +590,13 @@
 					"urlLabel": "URL",
 					"cancel": "Cancel",
 					"addSkill": "Add skill",
-					"nameReserved": "That name is reserved for Paca's own scaffolding. Choose another.",
+					"nameReserved": "That name is reserved for Interstorm PRO's own scaffolding. Choose another.",
 					"nameInvalid": "Skill name can't be \".\", \"..\", or contain a slash.",
 					"addFailed": "Failed to add skill. Please try again."
 				},
 				"system": {
 					"title": "System skills",
-					"description": "Bundled with Paca and available to every agent. These can't be edited."
+					"description": "Bundled with Interstorm PRO and available to every agent. These can't be edited."
 				},
 				"upload": "Upload skill",
 				"importGit": "From Git",
@@ -658,7 +658,7 @@
 					"empty": "Nothing to import: the upload or the chosen path contains no files.",
 					"unsupported": "This source can't be read. Upload a .zip or a folder, or use an https:// GitHub, GitLab, Bitbucket or Codeberg repository.",
 					"fetchFailed": "The repository couldn't be downloaded. Check the URL, the branch, and that the repository is public.",
-					"nameReserved": "The manifest's name is reserved for Paca's own scaffolding. Rename the skill and try again.",
+					"nameReserved": "The manifest's name is reserved for Interstorm PRO's own scaffolding. Rename the skill and try again.",
 					"failed": "Import failed. Please try again."
 				}
 			},
@@ -690,7 +690,7 @@
 			},
 			"knowledge": {
 				"title": "Knowledge and data",
-				"description": "Knowledge bases this agent may search. A base holds uploaded documents that Paca splits into passages and finds again by meaning.",
+				"description": "Knowledge bases this agent may search. A base holds uploaded documents that Interstorm PRO splits into passages and finds again by meaning.",
 				"manage": "Manage knowledge bases",
 				"loading": "Loading knowledge bases…",
 				"loadFailed": "Knowledge bases could not be loaded. Please try again.",
@@ -700,7 +700,7 @@
 				},
 				"counts_one": "{{count}} document · {{chunks}} chunks",
 				"counts_other": "{{count}} documents · {{chunks}} chunks",
-				"bindingNote": "An agent searches only the bases bound to it. In auto mode Paca adds the most relevant passages to the prompt; the agent can also search them itself with its rag_search tool.",
+				"bindingNote": "An agent searches only the bases bound to it. In auto mode Interstorm PRO adds the most relevant passages to the prompt; the agent can also search them itself with its rag_search tool.",
 				"saveFailed": "The binding could not be saved. Please try again."
 			},
 			"databases": {
@@ -1112,7 +1112,7 @@
 					"title": "Add Folder",
 					"description": "Add a working directory this environment's agents can use.",
 					"pathLabel": "Path",
-					"pathPlaceholder": "/home/paca/workspaces/my-project",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
 					"pathHint": "Must be an absolute path.",
 					"browse": "Browse…",
 					"browsing": {
@@ -1195,7 +1195,7 @@
 			},
 			"terminal": {
 				"notRunning": "Start the environment to open a terminal.",
-				"title": "paca@{{slug}} — bash",
+				"title": "interstorm@{{slug}} — bash",
 				"titleLoading": "bash",
 				"connecting": "Connecting…",
 				"connected": "Connected",
@@ -2596,7 +2596,7 @@
 			}
 		},
 		"comments": {
-			"empty": "No comments yet. Install the Paca browser extension to comment directly on elements of this port forward's preview.",
+			"empty": "No comments yet. Install the Interstorm PRO browser extension to comment directly on elements of this port forward's preview.",
 			"status": {
 				"open": "Open",
 				"resolved": "Resolved"
@@ -3960,7 +3960,7 @@
 		},
 		"dialog": {
 			"createTitle": "Connect a mailbox",
-			"createDescription": "Paca reads the folders you list and stores the letters behind this project's requests.",
+			"createDescription": "Interstorm PRO reads the folders you list and stores the letters behind this project's requests.",
 			"editTitle": "Mailbox settings",
 			"editDescription": "The stored credential is never shown back; leave the field empty to keep it.",
 			"provider": "Provider",

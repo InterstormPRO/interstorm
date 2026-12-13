@@ -36,7 +36,7 @@
 	"home": {
 		"updateBanner": {
 			"title": "Có bản cập nhật",
-			"upstream": "Paca đã phát hành {{version}}.",
+			"upstream": "Interstorm PRO đã phát hành {{version}}.",
 			"fork": "Phiên bản {{version}} của bạn đã có sẵn.",
 			"current": "Bạn đang dùng {{version}}.",
 			"viewRelease": "Xem bản phát hành",
@@ -127,7 +127,7 @@
 		"gettingStarted": {
 			"title": "Bắt đầu",
 			"progress": "{{completed}} / {{total}}",
-			"subtitle": "Hoàn thành các bước này để khai thác toàn bộ sức mạnh của Paca.",
+			"subtitle": "Hoàn thành các bước này để khai thác toàn bộ sức mạnh của Interstorm PRO.",
 			"steps": {
 				"createProject": {
 					"title": "Tạo dự án đầu tiên của bạn",
@@ -163,7 +163,7 @@
 			}
 		},
 		"about": {
-			"title": "Paca hoạt động như thế nào",
+			"title": "Interstorm PRO hoạt động như thế nào",
 			"descriptionLead": "Kết hợp sự sáng tạo của con người với tốc độ của AI trên một bảng scrumban chung. Nhiệm vụ di chuyển qua",
 			"workflow": "Plan → Act → Check → Adapt",
 			"descriptionTrail": "với sự minh bạch hoàn toàn về việc ai — con người hay AI — đã làm gì.",

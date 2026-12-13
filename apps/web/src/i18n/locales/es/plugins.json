@@ -7,7 +7,7 @@
 			"installed": "Instalado",
 			"updateAvailable": "Actualización disponible",
 			"source": "Origen",
-			"official": "Plugin oficial de Paca",
+			"official": "Plugin oficial de Interstorm PRO",
 			"upgrading": "Actualizando...",
 			"upgradeTo": "Actualizar a {{version}}",
 			"uninstalling": "Desinstalando...",
@@ -22,8 +22,8 @@
 				"skills": "Habilidades"
 			},
 			"errors": {
-				"incompatibleHostVersion": "Este plugin requiere Paca {{required}} o una versión posterior. Actualmente tienes {{current}}.",
-				"incompatibleHostVersionGeneric": "Este plugin requiere una versión de Paca más reciente que la que tienes instalada.",
+				"incompatibleHostVersion": "Este plugin requiere Interstorm PRO {{required}} o una versión posterior. Actualmente tienes {{current}}.",
+				"incompatibleHostVersionGeneric": "Este plugin requiere una versión de Interstorm PRO más reciente que la que tienes instalada.",
 				"alreadyUpToDate": "Este plugin ya está actualizado.",
 				"downgradeNotAllowed": "No se puede instalar una versión anterior a la que ya está instalada.",
 				"notFound": "Este plugin ya no está disponible en el mercado de plugins.",

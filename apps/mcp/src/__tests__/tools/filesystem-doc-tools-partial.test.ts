@@ -600,7 +600,7 @@ describe("edit_doc", () => {
 				old_string: "Paragraph 4 text.",
 				new_string: "Paragraph four.",
 				note: "wording",
-				task: "PACA-88",
+				task: "INT-88",
 			},
 			c,
 		);
@@ -611,7 +611,7 @@ describe("edit_doc", () => {
 		expect([pid, id]).toEqual(["p1", "e1"]);
 		expect(opts).toEqual({ ifMatch: '"hash-e1-m"' });
 		expect(body.note).toBe("wording");
-		expect(body.task).toBe("PACA-88");
+		expect(body.task).toBe("INT-88");
 		expect(body.content).toHaveLength(10);
 		body.content.forEach((b: any, i: number) => {
 			if (i === 3) {
@@ -686,7 +686,7 @@ describe("edit_doc", () => {
 				updated_by: "u2",
 				note: "rewrote setup",
 				client: "claude-code/s9",
-				task: "PACA-90",
+				task: "INT-90",
 			},
 		);
 		c.docClient.patchDocument.mockRejectedValue(conflict);
@@ -710,7 +710,7 @@ describe("edit_doc", () => {
 			"2026-11-14T10:05:00Z",
 			"rewrote setup",
 			"claude-code/s9",
-			"PACA-90",
+			"INT-90",
 			"read_doc",
 		]) {
 			expect(out).toContain(s);
@@ -867,7 +867,7 @@ describe("edit_doc", () => {
 				updated_at: "2026-11-14T10:06:00Z",
 				note: "copied paragraph 2",
 				client: "claude-code/s3",
-				task: "PACA-91",
+				task: "INT-91",
 			}),
 		);
 		const res = await call(
@@ -888,7 +888,7 @@ describe("edit_doc", () => {
 			"2026-11-14T10:06:00Z",
 			"copied paragraph 2",
 			"claude-code/s3",
-			"PACA-91",
+			"INT-91",
 		]) {
 			expect(out).toContain(s);
 		}

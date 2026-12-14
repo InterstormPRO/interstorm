@@ -181,7 +181,7 @@ export function getDocMirrorTools(): Tool[] {
 					},
 					task: {
 						type: "string",
-						description: "Task key to link the change to (e.g. PACA-88).",
+						description: "Task key to link the change to (e.g. INT-88).",
 					},
 					lock: {
 						type: "boolean",

@@ -109,7 +109,7 @@ describe("runPush", () => {
 		expect(
 			await push("docs/plan.md", {
 				lock: true,
-				task: "PACA-88",
+				task: "INT-88",
 				client: "cc/s1",
 			}),
 		).toBe(0);
@@ -123,7 +123,7 @@ describe("runPush", () => {
 				commit: git(root, "rev-parse", "HEAD"),
 			},
 			lock: true,
-			task: "PACA-88",
+			task: "INT-88",
 			client: "cc/s1",
 		});
 		expect(blocknoteToMarkdown(body().content)).toBe(
@@ -181,7 +181,7 @@ describe("runPush", () => {
 				updated_by: "user-7",
 				note: "fixed the intro",
 				client: "web",
-				task: "PACA-90",
+				task: "INT-90",
 			}),
 		);
 		client.getByPath.mockResolvedValue({
@@ -202,7 +202,7 @@ describe("runPush", () => {
 		expect(out).toContain("2026-11-14T10:00:00Z");
 		expect(out).toContain("note: fixed the intro");
 		expect(out).toContain("client: web");
-		expect(out).toContain("task: PACA-90");
+		expect(out).toContain("task: INT-90");
 		expect(out).toContain("--- last push");
 		expect(out).toContain("+++ Interstorm PRO copy");
 		expect(out).toContain("-first");

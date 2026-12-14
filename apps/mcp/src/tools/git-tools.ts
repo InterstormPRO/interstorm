@@ -232,7 +232,7 @@ export function getGitTools(): Tool[] {
 				"Call this after pushing: a pushed branch without one is unfinished work. " +
 				"You become its owner: reviews, comments and CI failures on it come back " +
 				"to you. Draft is recommended while you are still verifying. Reference " +
-				"the Interstorm PRO task key (e.g. PACA-12) in the title or branch to link it.",
+				"the Interstorm PRO task key (e.g. INT-12) in the title or branch to link it.",
 			{
 				title: { type: "string" },
 				body: { type: "string", description: "Description, markdown." },

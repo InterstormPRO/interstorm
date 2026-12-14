@@ -755,7 +755,7 @@ export function getFilesystemDocTools(): Tool[] {
 					task: {
 						type: "string",
 						description:
-							"Optional: the task this change belongs to, such as 'PACA-88' (at most 50 characters).",
+							"Optional: the task this change belongs to, such as 'INT-88' (at most 50 characters).",
 					},
 				},
 				required: ["projectId", "old_string", "new_string"],
@@ -796,7 +796,7 @@ export function getFilesystemDocTools(): Tool[] {
 					task: {
 						type: "string",
 						description:
-							"Optional: the task this change belongs to, such as 'PACA-88' (at most 50 characters).",
+							"Optional: the task this change belongs to, such as 'INT-88' (at most 50 characters).",
 					},
 				},
 				required: ["projectId", "path", "content"],

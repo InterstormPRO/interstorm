@@ -18,7 +18,7 @@ describe("EntityAvatar fallback", () => {
 		const srcs = [...container.querySelectorAll("img")].map((i) =>
 			i.getAttribute("src"),
 		);
-		expect(srcs).toContain("/paca-logo.svg");
+		expect(srcs).toContain("/interstorm-logo.svg");
 	});
 
 	it("shows the Interstorm PRO mark for an agent with an unmapped provider", () => {
@@ -32,7 +32,7 @@ describe("EntityAvatar fallback", () => {
 		const srcs = [...container.querySelectorAll("img")].map((i) =>
 			i.getAttribute("src"),
 		);
-		expect(srcs).toContain("/paca-logo.svg");
+		expect(srcs).toContain("/interstorm-logo.svg");
 	});
 
 	it("uses the given fallback for a nameless human", () => {

@@ -13,7 +13,7 @@ copyFileSync(resolve(root, "public/manifest.json"), resolve(root, "dist/manifest
 console.log("Copied manifest.json to dist/");
 
 // icon16/32/48/128.png (referenced by manifest.json's icons/action.default_icon)
-// — paca-logo-source.png is the original asset they're generated from, kept
+// — interstorm-logo-source.png is the original asset they're generated from, kept
 // alongside them for future re-exports, not itself referenced by the
 // manifest, so it doesn't need to ship, but copying the whole directory is
 // simpler than filtering it out.

@@ -93,8 +93,8 @@ export interface AgentProviderInfo {
 }
 
 /** The Interstorm PRO mark, the last-resort avatar for agents and service accounts. */
-export const PACA_AVATAR_LIGHT = "/paca-logo.svg";
-export const PACA_AVATAR_DARK = "/paca-logo-dark.svg";
+export const INTERSTORM_AVATAR_LIGHT = "/interstorm-logo.svg";
+export const INTERSTORM_AVATAR_DARK = "/interstorm-logo-dark.svg";
 
 /**
  * Resolves the image to show for an avatar, or undefined when the chain ends

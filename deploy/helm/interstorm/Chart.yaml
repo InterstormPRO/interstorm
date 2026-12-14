@@ -9,7 +9,7 @@ version: 1.0.0
 # published.
 appVersion: "1.0.0"
 home: https://github.com/InterstormPRO/interstorm
-icon: https://raw.githubusercontent.com/InterstormPRO/interstorm/master/docs/assets/paca-logo.svg
+icon: https://raw.githubusercontent.com/InterstormPRO/interstorm/master/docs/assets/interstorm-logo.svg
 sources:
   - https://github.com/InterstormPRO/interstorm
 # rustfs's own chart always keeps version == appVersion (see

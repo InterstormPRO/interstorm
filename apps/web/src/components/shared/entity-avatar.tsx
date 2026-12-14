@@ -5,8 +5,8 @@ import { getInitials } from "@/lib/initials";
 import {
 	type AgentProviderInfo,
 	type AvatarSubject,
-	PACA_AVATAR_DARK,
-	PACA_AVATAR_LIGHT,
+	INTERSTORM_AVATAR_DARK,
+	INTERSTORM_AVATAR_LIGHT,
 	resolveAvatarSrc,
 } from "@/lib/provider-logos";
 import { cn } from "@/lib/utils";
@@ -124,12 +124,12 @@ function InterstormMark() {
 	return (
 		<>
 			<img
-				src={PACA_AVATAR_LIGHT}
+				src={INTERSTORM_AVATAR_LIGHT}
 				alt=""
 				className="size-full object-contain dark:hidden"
 			/>
 			<img
-				src={PACA_AVATAR_DARK}
+				src={INTERSTORM_AVATAR_DARK}
 				alt=""
 				className="hidden size-full object-contain dark:block"
 			/>

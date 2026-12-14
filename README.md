@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/paca-logo.svg" alt="Interstorm PRO logo" width="256" />
+  <img src="docs/assets/interstorm-logo.svg" alt="Interstorm PRO logo" width="256" />
 </p>
 
 <h1 align="center">Interstorm PRO</h1>

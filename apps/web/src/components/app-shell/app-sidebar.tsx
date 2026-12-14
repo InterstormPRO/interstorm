@@ -2300,8 +2300,8 @@ export function AppSidebar() {
 								src={
 									logoUrl ??
 									(resolvedMode === "dark"
-										? "/paca-logo-dark.svg"
-										: "/paca-logo.svg")
+										? "/interstorm-logo-dark.svg"
+										: "/interstorm-logo.svg")
 								}
 								alt={t("brand.logoAlt")}
 								className="size-8 shrink-0"
@@ -2312,8 +2312,8 @@ export function AppSidebar() {
 							src={
 								logoUrl ??
 								(resolvedMode === "dark"
-									? "/paca-logo-dark.svg"
-									: "/paca-logo.svg")
+									? "/interstorm-logo-dark.svg"
+									: "/interstorm-logo.svg")
 							}
 							alt={t("brand.logoAlt")}
 							className="size-8 shrink-0"

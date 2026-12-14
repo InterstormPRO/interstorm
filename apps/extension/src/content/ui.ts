@@ -11,7 +11,7 @@ import {
 	SEND_ICON_SVG,
 	SQUARE_CHECK_BIG_ICON_SVG,
 } from "./icons";
-import { PACA_LOGO_DARK_SVG, PACA_LOGO_LIGHT_SVG } from "./logo";
+import { INTERSTORM_LOGO_DARK_SVG, INTERSTORM_LOGO_LIGHT_SVG } from "./logo";
 import { resolveElement } from "./selector";
 import { STYLES } from "./styles";
 
@@ -115,7 +115,7 @@ export class InterstormOverlay {
 
 		const brand = document.createElement("span");
 		brand.className = "brand";
-		brand.innerHTML = `<span class="logo-light">${PACA_LOGO_LIGHT_SVG}</span><span class="logo-dark">${PACA_LOGO_DARK_SVG}</span><span>Interstorm PRO</span>`;
+		brand.innerHTML = `<span class="logo-light">${INTERSTORM_LOGO_LIGHT_SVG}</span><span class="logo-dark">${INTERSTORM_LOGO_DARK_SVG}</span><span>Interstorm PRO</span>`;
 
 		const commentBtn = button("Comment", "btn-ghost", () =>
 			this.setCommentMode(!this.commentMode),

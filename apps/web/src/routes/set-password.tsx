@@ -45,7 +45,7 @@ function SetPasswordPage() {
 								<div className="mb-10 flex items-center gap-3">
 									<div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/6 shadow-sm shadow-black/40">
 										<img
-											src="/paca-logo-dark.svg"
+											src="/interstorm-logo-dark.svg"
 											alt={t("brand.logoAlt")}
 											width={127}
 											height={175}

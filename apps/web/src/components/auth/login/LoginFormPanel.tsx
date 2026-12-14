@@ -55,7 +55,7 @@ export function LoginFormPanel({
 	});
 	const branding = useBranding();
 	const logoUrl = branding?.logo_thumb_url ?? branding?.logo_url;
-	const logoSrc = logoUrl ?? "/paca-logo.svg";
+	const logoSrc = logoUrl ?? "/interstorm-logo.svg";
 	const brandName = branding?.brand_name;
 
 	const rememberMeField = (

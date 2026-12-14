@@ -94,7 +94,7 @@ helm install interstorm oci://ghcr.io/interstormpro/charts/interstorm --version 
 ```
 
 `<release-version>` is a [release](https://github.com/InterstormPRO/interstorm/releases)
-tag without its leading `v` (e.g. `0.13.1` for `v0.13.1`); omit `--version` to
+tag without its leading `v` (e.g. `1.0.0` for `v1.0.0`); omit `--version` to
 install the newest chart published. To install from a repository checkout
 instead — e.g. to try an unreleased chart change — this chart depends on the
 upstream [rustfs/rustfs](https://artifacthub.io/packages/helm/rustfs/rustfs)

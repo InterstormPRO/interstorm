@@ -1,4 +1,16 @@
-repositoryID: 358e897a-d85a-4949-9c20-9c83fef20587
-owners:
-  - name: pikann
-    email: hvhai22@gmail.com
+# Artifact Hub repository metadata for oci://ghcr.io/interstormpro/charts/interstorm.
+#
+# cd.yml pushes this file as a separate artifact tagged "artifacthub.io" with the
+# vnd.cncf.artifacthub.repository-metadata layer media type. Artifact Hub reads it
+# from the repository URL's own path, so it must stay in sync with the chart.
+#
+# repositoryID is NOT free to invent: it is issued when the repository is added on
+# https://artifacthub.io/control-panel/repositories and shown on the repository's
+# card as "ID". Copy that value here — until it matches, the package will not get
+# the "Verified publisher" label.
+repositoryID: REPLACE_WITH_ID_FROM_ARTIFACT_HUB_CONTROL_PANEL
+
+# owners is only needed for the "Claim Ownership" flow on an already-listed
+# repository; a verified publisher does not require it. Keep it empty rather than
+# listing a stale email.
+owners: []

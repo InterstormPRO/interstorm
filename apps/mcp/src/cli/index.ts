@@ -16,7 +16,7 @@ export const USAGE = `Usage:
       --force replaces every mirror file with Interstorm PRO's version, discarding
       edits made here (including files pull kept or left conflicted).
   npx @interstormpro/interstorm-mcp push <file> [--path "Folder/Title"] [--project <id>]
-      [--note "..."] [--task PACA-88] [--lock] [--force] [--dry-run]
+      [--note "..."] [--task INT-88] [--lock] [--force] [--dry-run]
       Write a repository file to the document at --path (default
       Plans/<file name>, or Specifications/<name> under a specs folder).
       A file in a pull mirror is pushed back to the document it was

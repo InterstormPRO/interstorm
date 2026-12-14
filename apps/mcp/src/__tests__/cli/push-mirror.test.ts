@@ -107,7 +107,7 @@ describe("push of a mirror file", () => {
 		expect(
 			await push(".interstorm/docs/Plan.md", {
 				note: "tighten the ending",
-				task: "PACA-88",
+				task: "INT-88",
 				client: "cc/s1",
 			}),
 		).toBe(0);
@@ -119,7 +119,7 @@ describe("push of a mirror file", () => {
 		expect(opts).toEqual({ ifMatch: hash });
 		expect(input).toMatchObject({
 			note: "tighten the ending",
-			task: "PACA-88",
+			task: "INT-88",
 			client: "cc/s1",
 		});
 		const sent = input.content as any[];
@@ -260,7 +260,7 @@ describe("push of a mirror file", () => {
 				(b) => {
 					b[1].content[0].text = "First, by Ann.";
 				},
-				{ note: "intro", client: "web", task: "PACA-7" },
+				{ note: "intro", client: "web", task: "INT-7" },
 			);
 			return res as any;
 		});
@@ -269,7 +269,7 @@ describe("push of a mirror file", () => {
 		expect(output()).toContain("written by ann at 2026-11-15T09:30:00Z");
 		expect(output()).toContain("note: intro");
 		expect(output()).toContain("client: web");
-		expect(output()).toContain("task: PACA-7");
+		expect(output()).toContain("task: INT-7");
 		expect(output()).toContain(
 			"the document changed in Interstorm PRO; pull, then push again",
 		);

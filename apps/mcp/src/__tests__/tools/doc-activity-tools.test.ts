@@ -89,7 +89,7 @@ describe("handleDocActivityTool – list_doc_activities", () => {
 				changes: [{ field: "content", old: [], new: [] }],
 				note: "rewrote step 2",
 				client: "claude-code/s1",
-				task: "PACA-88",
+				task: "INT-88",
 			},
 			created_at: "2026-11-14T00:00:00Z",
 		};
@@ -105,7 +105,7 @@ describe("handleDocActivityTool – list_doc_activities", () => {
 		const text = result.content[0].text;
 		expect(text).toContain("Note: rewrote step 2");
 		expect(text).toContain("Client: claude-code/s1");
-		expect(text).toContain("Task: PACA-88");
+		expect(text).toContain("Task: INT-88");
 		// An entry without them prints no empty lines for them.
 		expect(text.match(/Note:/g)).toHaveLength(1);
 	});

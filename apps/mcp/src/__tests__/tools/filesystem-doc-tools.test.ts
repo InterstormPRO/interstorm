@@ -646,7 +646,7 @@ describe("handleFilesystemDocTool – by-path server", () => {
 					path: "API/Endpoints",
 					content: "# Hi",
 					note: "add the auth section",
-					task: "PACA-88",
+					task: "INT-88",
 				},
 				makeApiClient(),
 				docClient,
@@ -656,7 +656,7 @@ describe("handleFilesystemDocTool – by-path server", () => {
 				expect.objectContaining({
 					path: "API/Endpoints",
 					note: "add the auth section",
-					task: "PACA-88",
+					task: "INT-88",
 					client: "claude-code/s1",
 				}),
 			);

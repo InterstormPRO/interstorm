@@ -149,6 +149,6 @@ describe("sanitizeSlug", () => {
 
 	it("keeps ordinary branch names readable", () => {
 		expect(sanitizeSlug("interstorm/task-1")).toBe("interstorm-task-1");
-		expect(sanitizeSlug("feat/PACA-12.login")).toBe("feat-PACA-12.login");
+		expect(sanitizeSlug("feat/INT-12.login")).toBe("feat-INT-12.login");
 	});
 });

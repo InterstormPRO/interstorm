@@ -94,7 +94,7 @@ describe("InterstormAPIDocClient batchGet and patchDocument", () => {
 				content: [{ type: "paragraph" }],
 				note: "fix",
 				client: "c",
-				task: "PACA-1",
+				task: "INT-1",
 			},
 			{ ifMatch: "h1" },
 		);
@@ -107,7 +107,7 @@ describe("InterstormAPIDocClient batchGet and patchDocument", () => {
 			content: [{ type: "paragraph" }],
 			note: "fix",
 			client: "c",
-			task: "PACA-1",
+			task: "INT-1",
 		});
 	});
 

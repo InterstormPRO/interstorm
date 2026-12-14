@@ -58,7 +58,7 @@ export interface PutByPathInput {
 	note?: string;
 	/** What made it: an opaque label such as "claude-code/<session>" (at most 200). */
 	client?: string;
-	/** The task it belongs to, such as "PACA-88" (at most 50). */
+	/** The task it belongs to, such as "INT-88" (at most 50). */
 	task?: string;
 }
 
@@ -90,7 +90,7 @@ export interface PatchDocumentInput {
 	note?: string;
 	/** What made it: an opaque label (at most 200). */
 	client?: string;
-	/** The task it belongs to, such as "PACA-88" (at most 50). */
+	/** The task it belongs to, such as "INT-88" (at most 50). */
 	task?: string;
 }
 

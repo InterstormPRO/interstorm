@@ -1,0 +1,1494 @@
+{
+	"users": {
+		"header": {
+			"title": "사용자 관리",
+			"description": "사용자 계정과 할당된 역할을 확인하고 관리하세요.",
+			"newUser": "새 사용자"
+		},
+		"stats": {
+			"userCount_one": "사용자 {{count}}명",
+			"userCount_other": "사용자 {{count}}명",
+			"inSystem": "시스템 내",
+			"mustChangePassword": "비밀번호 변경 필요"
+		},
+		"empty": {
+			"title": "사용자를 찾을 수 없습니다",
+			"description": "시작하려면 첫 번째 사용자를 만드세요.",
+			"createUser": "사용자 생성"
+		},
+		"errors": {
+			"loadFailed": "사용자를 불러오지 못했습니다",
+			"tryAgain": "페이지를 새로고침한 후 다시 시도해 주세요."
+		},
+		"noPermission": {
+			"title": "사용자를 볼 권한이 없습니다",
+			"description": "위의 버튼을 사용하여 새 사용자를 만들 수는 있습니다."
+		},
+		"table": {
+			"columnUser": "사용자",
+			"columnRole": "역할",
+			"columnCreated": "생성일",
+			"pwdResetBadge": "비밀번호 재설정",
+			"youBadge": "나",
+			"noFullName": "—",
+			"resetPasswordAction": "비밀번호 재설정",
+			"editAction": "사용자 수정",
+			"changeRoleAction": "역할 변경",
+			"deleteAction": "사용자 삭제",
+			"pwdResetHint": "이 사용자는 다음 로그인 시 새 비밀번호를 설정해야 합니다",
+			"columnActions": "작업",
+			"securityAction": "보안"
+		},
+		"formDialog": {
+			"createdTitle": "사용자가 생성되었습니다",
+			"createdDescriptionSuffix": "님이 생성되었습니다. 아래 임시 비밀번호를 공유해 주세요 — 사용자는 첫 로그인 시 비밀번호를 변경해야 합니다.",
+			"temporaryPasswordLabel": "임시 비밀번호",
+			"hidePassword": "비밀번호 숨기기",
+			"showPassword": "비밀번호 표시",
+			"copyPassword": "비밀번호 복사",
+			"passwordNotShownAgain": "이 비밀번호는 다시 표시되지 않습니다. 지금 꼭 복사해 두세요.",
+			"done": "완료",
+			"editTitle": "사용자 수정",
+			"createTitle": "사용자 생성",
+			"editDescription": "사용자의 표시 이름과 이메일을 업데이트합니다.",
+			"createDescription": "안전한 임시 비밀번호가 자동으로 생성됩니다. 사용자는 첫 로그인 시 비밀번호를 변경해야 합니다.",
+			"roleStepDescription": "{{username}}이(가) {{role}} 역할로 생성되었습니다. 그대로 두거나 다른 역할을 선택하세요.",
+			"stepIndicator": "{{step}} / {{total}}",
+			"usernameLabel": "사용자 이름",
+			"usernamePlaceholder": "예: john.doe",
+			"fullNameLabel": "전체 이름",
+			"fullNamePlaceholder": "예: John Doe",
+			"emailLabel": "이메일",
+			"emailOptionalHint": "(선택 사항 — 비밀번호 설정 링크가 포함된 환영 이메일을 보냅니다)",
+			"emailPlaceholder": "예: john.doe@example.com",
+			"roleStep": {
+				"title": "역할"
+			},
+			"cancel": "취소",
+			"continue": "계속",
+			"saving": "저장 중…",
+			"creating": "생성 중…",
+			"saveChanges": "변경사항 저장",
+			"createUser": "사용자 생성",
+			"errors": {
+				"fullNameRequired": "전체 이름을 입력해 주세요.",
+				"invalidEmail": "올바른 이메일 주소를 입력해 주세요.",
+				"usernameTaken": "이미 사용 중인 사용자 이름입니다.",
+				"emailTaken": "이미 사용 중인 이메일입니다.",
+				"userNotFound": "사용자를 찾을 수 없습니다. 이미 삭제되었을 수 있습니다.",
+				"forbidden": "이 작업을 수행할 권한이 없습니다.",
+				"noDefaultRole": "새 계정에 부여할 기본 역할이 없습니다. 전역 역할 페이지에서 설정한 후 다시 시도하세요.",
+				"internalError": "서버에서 문제가 발생했습니다. 다시 시도해 주세요.",
+				"generic": "문제가 발생했습니다."
+			}
+		},
+		"roleDialog": {
+			"title": "역할 변경",
+			"description": "{{username}}의 역할을 선택하세요. 다음 요청부터 적용됩니다.",
+			"assign": "역할 할당",
+			"assigning": "할당 중…",
+			"fullAccessWarning": "이 역할은 전체 액세스 권한이 있습니다. 사용자와 역할 관리를 포함해 모든 작업을 수행할 수 있습니다.",
+			"selfWarning": "본인 계정입니다. 역할을 변경하면 이 페이지에 대한 접근 권한을 잃을 수 있습니다.",
+			"errors": {
+				"roleNotFound": "해당 역할이 더 이상 존재하지 않습니다. 대화 상자를 닫고 다시 시도하세요."
+			}
+		},
+		"resetPasswordDialog": {
+			"title": "비밀번호 재설정",
+			"descriptionSuccessPrefix": "비밀번호:",
+			"descriptionSuccessSuffix": "님의 비밀번호가 재설정되었습니다. 아래 임시 비밀번호를 공유해 주세요 — 다시 표시되지 않습니다.",
+			"descriptionConfirmPrefix": "강력한 임시 비밀번호가 생성되어",
+			"descriptionConfirmSuffix": "님에게 할당됩니다. 다음 로그인 시 비밀번호를 변경해야 합니다.",
+			"temporaryPasswordLabel": "임시 비밀번호",
+			"hidePassword": "비밀번호 숨기기",
+			"showPassword": "비밀번호 표시",
+			"copyPassword": "비밀번호 복사",
+			"notShownAgain": "⚠ 이 비밀번호는 닫은 후 다시 표시되지 않습니다.",
+			"done": "완료",
+			"cancel": "취소",
+			"resetting": "재설정 중…",
+			"resetButton": "비밀번호 재설정",
+			"errors": {
+				"userNotFound": "이 사용자는 더 이상 존재하지 않습니다.",
+				"forbidden": "이 사용자의 비밀번호를 재설정할 권한이 없습니다.",
+				"passwordLoginDisabled": "비밀번호 로그인이 꺼져 있어(SSO 전용 로그인) 이 사용자의 비밀번호를 재설정할 수 없습니다. 이 사용자는 싱글 사인온으로 로그인합니다.",
+				"internalError": "문제가 발생했습니다. 다시 시도해 주세요.",
+				"generic": "문제가 발생했습니다."
+			}
+		},
+		"deleteDialog": {
+			"title": "사용자 삭제",
+			"confirmTextPrefix": "정말로 삭제하시겠습니까",
+			"confirmTextSuffix": "? 해당 계정은 영구적으로 삭제됩니다.",
+			"cannotBeUndone": "이 작업은 되돌릴 수 없습니다.",
+			"cancel": "취소",
+			"deleting": "삭제 중…",
+			"confirmButton": "사용자 삭제",
+			"errors": {
+				"userNotFound": "이 사용자는 더 이상 존재하지 않습니다.",
+				"forbidden": "이 사용자를 삭제할 권한이 없습니다.",
+				"internalError": "문제가 발생했습니다. 다시 시도해 주세요.",
+				"generic": "문제가 발생했습니다."
+			}
+		},
+		"filters": {
+			"searchPlaceholder": "이름, 사용자 이름 또는 이메일로 검색…",
+			"searchLabel": "사용자 검색",
+			"roleLabel": "역할로 필터링",
+			"allRoles": "모든 역할",
+			"clearSearch": "검색 지우기",
+			"resultsCount": "결과: {{count}}",
+			"clearAll": "필터 지우기"
+		},
+		"noMatch": {
+			"title": "일치하는 사용자가 없습니다",
+			"description": "다른 검색어나 역할 필터를 시도해 보세요.",
+			"clear": "필터 지우기"
+		},
+		"security": {
+			"title": "{{name}}의 로그인 보호",
+			"description": "이 사용자가 로그인할 수 있는 위치를 제어하고 2단계 인증을 해제합니다.",
+			"ip": {
+				"label": "허용된 IP 주소",
+				"hint": "한 줄에 IP 주소 또는 CIDR 범위 하나. 비워 두면 모든 주소를 허용합니다. 비밀번호 로그인에 적용됩니다."
+			},
+			"mfa": {
+				"title": "2단계 인증",
+				"description": "기기와 복구 코드를 모두 잃어버린 경우, 다시 설정할 수 있도록 해제하세요.",
+				"reset": "2단계 인증 초기화",
+				"confirmReset": "예, 초기화",
+				"resetDone": "2단계 인증이 초기화되었습니다. 다음 로그인 때 다시 설정할 수 있습니다.",
+				"resetFailed": "2단계 인증을 초기화하지 못했습니다."
+			},
+			"cancel": "취소",
+			"save": "저장"
+		}
+	},
+	"globalRoles": {
+		"header": {
+			"title": "전역 역할",
+			"description": "시스템 전체 역할과 사용자에게 부여되는 권한을 관리하세요.",
+			"newRole": "새 역할"
+		},
+		"stats": {
+			"roleCount_one": "역할 {{count}}개",
+			"roleCount_other": "역할 {{count}}개",
+			"defined": "정의됨",
+			"permissionGrants": "전체 역할에 부여된 권한"
+		},
+		"empty": {
+			"title": "아직 정의된 역할이 없습니다",
+			"description": "사용자 권한 관리를 시작하려면 첫 번째 역할을 만드세요.",
+			"createRole": "역할 생성"
+		},
+		"errors": {
+			"loadFailed": "역할을 불러오지 못했습니다",
+			"tryAgain": "페이지를 새로고침한 후 다시 시도해 주세요."
+		},
+		"noPermission": {
+			"title": "역할을 볼 권한이 없습니다",
+			"description": "위의 버튼을 사용하여 새 역할을 만들 수는 있습니다."
+		},
+		"table": {
+			"columnName": "이름",
+			"columnDescription": "설명",
+			"columnDefault": "기본값",
+			"noPermissionsAssigned": "할당된 권한 없음",
+			"default": "기본값",
+			"setDefaultAction": "기본 역할로 설정",
+			"editAction": "역할 수정",
+			"deleteAction": "역할 삭제",
+			"deleteDefaultDisabled": "기본 역할은 삭제할 수 없습니다. 먼저 다른 역할을 기본값으로 설정하세요.",
+			"builtIn": "기본 제공 역할",
+			"noDescription": "설명 없음"
+		},
+		"formDialog": {
+			"editTitle": "역할 수정",
+			"createTitle": "역할 생성",
+			"editDescription": "역할 이름과 권한 부여 설정을 업데이트하세요.",
+			"createDescription": "새로운 시스템 전체 역할을 정의하고 권한을 설정하세요.",
+			"roleNameLabel": "역할 이름",
+			"roleNamePlaceholder": "예: SECURITY_ADMIN",
+			"permissionsLabel": "권한",
+			"enabledCount_one": "{{count}}개 활성화됨",
+			"enabledCount_other": "{{count}}개 활성화됨",
+			"cancel": "취소",
+			"saving": "저장 중…",
+			"saveChanges": "변경사항 저장",
+			"createRole": "역할 생성"
+		},
+		"deleteDialog": {
+			"title": "역할 삭제",
+			"confirmTextPrefix": "정말로 삭제하시겠습니까",
+			"confirmTextSuffix": "? 이 역할에 대한 모든 사용자 배정도 함께 제거됩니다.",
+			"cannotBeUndone": "이 작업은 되돌릴 수 없습니다.",
+			"cancel": "취소",
+			"deleting": "삭제 중…",
+			"confirmButton": "역할 삭제",
+			"errors": {
+				"roleNotFound": "이 역할은 더 이상 존재하지 않습니다.",
+				"isDefault": "기본 역할은 삭제할 수 없습니다. 먼저 다른 역할을 기본값으로 설정하세요.",
+				"forbidden": "이 역할을 삭제할 권한이 없습니다.",
+				"internalError": "문제가 발생했습니다. 다시 시도해 주세요.",
+				"generic": "문제가 발생했습니다."
+			}
+		},
+		"permissions": {
+			"globalRolesRead": {
+				"label": "전역 역할 조회",
+				"description": "전역 역할 정의 보기"
+			},
+			"globalRolesWrite": {
+				"label": "전역 역할 작성",
+				"description": "전역 역할 정의 생성 및 업데이트"
+			},
+			"globalRolesAssign": {
+				"label": "전역 역할 할당",
+				"description": "사용자에게 전역 역할 할당"
+			},
+			"usersRead": {
+				"label": "사용자 조회",
+				"description": "사용자 프로필 및 목록 보기"
+			},
+			"usersWrite": {
+				"label": "사용자 작성",
+				"description": "사용자 계정 생성 및 업데이트"
+			},
+			"usersDelete": {
+				"label": "사용자 삭제",
+				"description": "사용자 계정 제거"
+			},
+			"projectsRead": {
+				"label": "모든 프로젝트 조회",
+				"description": "워크스페이스의 모든 프로젝트 보기"
+			},
+			"projectsCreate": {
+				"label": "프로젝트 생성",
+				"description": "새 프로젝트 생성"
+			},
+			"projectsWrite": {
+				"label": "프로젝트 작성",
+				"description": "프로젝트 세부정보 업데이트"
+			},
+			"projectsDelete": {
+				"label": "프로젝트 삭제",
+				"description": "프로젝트 영구 삭제"
+			},
+			"projectMembersRead": {
+				"label": "프로젝트 멤버 조회",
+				"description": "모든 프로젝트의 멤버 보기"
+			},
+			"projectMembersWrite": {
+				"label": "프로젝트 멤버 작성",
+				"description": "모든 프로젝트에서 멤버 추가, 제거, 업데이트"
+			},
+			"projectRolesRead": {
+				"label": "프로젝트 역할 조회",
+				"description": "모든 프로젝트에 정의된 역할 보기"
+			},
+			"projectRolesWrite": {
+				"label": "프로젝트 역할 작성",
+				"description": "모든 프로젝트에서 역할 생성 및 업데이트"
+			},
+			"settingsWrite": {
+				"label": "워크스페이스 설정 쓰기",
+				"description": "워크스페이스 로고, 파비콘, 기본 색상 업데이트"
+			},
+			"settingsSsoWrite": {
+				"label": "SSO 공급자 관리",
+				"description": "사용자가 로그인에 사용하는 ID 공급자를 설정합니다. 다른 사용자로 로그인할 수 있게 되므로 전체 관리자 권한처럼 다루세요."
+			},
+			"agentsRead": {
+				"label": "에이전트 보기",
+				"description": "워크스페이스 수준 AI 에이전트 보기"
+			},
+			"agentsWrite": {
+				"label": "에이전트 관리",
+				"description": "워크스페이스 수준 AI 에이전트 생성, 편집, 삭제"
+			},
+			"pluginsRead": {
+				"label": "플러그인 보기",
+				"description": "설치된 플러그인 보기"
+			},
+			"pluginsWrite": {
+				"label": "플러그인 관리",
+				"description": "플러그인 설치, 업데이트, 활성화, 제거"
+			},
+			"serviceAccountsRead": {
+				"label": "서비스 계정 읽기",
+				"description": "서비스 계정과 API 키 보기"
+			},
+			"serviceAccountsWrite": {
+				"label": "서비스 계정 관리",
+				"description": "서비스 계정을 만들고 편집·삭제하며 API 키를 발급·폐기"
+			},
+			"gitIdentitiesManage": {
+				"label": "워크스페이스 Git 연결 관리",
+				"description": "워크스페이스의 모든 프로젝트가 사용할 수 있는 GitHub 앱과 액세스 토큰을 추가하고 제거합니다"
+			},
+			"settingsSecurityWrite": {
+				"label": "로그인 보안 관리",
+				"description": "2단계 인증을 사용해야 하는 대상과 로그인을 허용할 IP 주소를 설정하고, 다른 사람의 2단계 인증을 초기화합니다. 계정에서 이 보호를 제거하는 것은 계정을 탈취하는 것과 같으므로 전체 관리자 권한처럼 취급하세요."
+			}
+		},
+		"permissionGroups": {
+			"globalRoles": "전역 역할",
+			"users": "사용자",
+			"agents": "AI 에이전트",
+			"projects": "프로젝트",
+			"plugins": "플러그인",
+			"settings": "설정",
+			"serviceAccounts": "서비스 계정",
+			"git": "Git"
+		},
+		"defaultDialog": {
+			"title": "기본 역할 설정",
+			"description": "새 사용자와 새 전역 에이전트는 {{role}} 역할로 시작합니다. 이미 있는 계정은 현재 역할을 유지합니다.",
+			"fullAccessWarning": "이 역할은 모든 권한을 부여하므로 앞으로 만드는 모든 계정이 전체 액세스 권한으로 시작합니다. 의도한 설정인지 확인하세요.",
+			"cancel": "취소",
+			"confirm": "기본값으로 설정",
+			"confirming": "저장 중…",
+			"errors": {
+				"roleNotFound": "이 역할은 더 이상 존재하지 않습니다.",
+				"forbidden": "기본 역할을 변경할 권한이 없습니다.",
+				"generic": "문제가 발생했습니다. 다시 시도해 주세요."
+			}
+		}
+	},
+	"rolePicker": {
+		"current": "현재",
+		"fullAccess": "전체 액세스",
+		"loadFailed": "역할을 불러오지 못했습니다.",
+		"retry": "다시 시도",
+		"empty": "아직 생성된 역할이 없습니다.",
+		"default": "기본값"
+	},
+	"plugins": {
+		"title": "플러그인 설정",
+		"description": "모든 사용자에 대한 시스템 전체 플러그인 패널 순서와 표시 여부를 관리하세요.",
+		"tabs": {
+			"marketplace": "마켓플레이스",
+			"layout": "확장 지점 레이아웃"
+		},
+		"marketplace": {
+			"title": "마켓플레이스",
+			"description": "공개 interstorm-plugins 카탈로그에서 플러그인을 설치하거나 제거하세요."
+		},
+		"layout": {
+			"title": "확장 지점 레이아웃",
+			"description": "각 확장 지점 내에서 플러그인 패널을 드래그하여 순서를 변경하세요. 표시 여부를 전환하여 모든 사용자에게 패널을 보이거나 숨길 수 있습니다."
+		}
+	},
+	"changelog": {
+		"title": "새로운 소식",
+		"description": "Interstorm PRO 최신 릴리스의 개선 사항과 주요 내용을 확인하세요.",
+		"current": "현재 버전",
+		"error": "지금은 변경 내역을 불러올 수 없습니다. 나중에 다시 시도해 주세요.",
+		"empty": "아직 릴리스 노트가 없습니다."
+	},
+	"agents": {
+		"searchPlaceholder": "이름 또는 핸들로 에이전트 검색…",
+		"header": {
+			"title": "전역 에이전트",
+			"description": "홈페이지와 관리 페이지에서 채팅하고 어떤 프로젝트에도 초대할 수 있는 AI 에이전트를 관리합니다.",
+			"newAgent": "새 에이전트"
+		},
+		"empty": {
+			"title": "아직 전역 에이전트가 없습니다",
+			"description": "전역 에이전트를 만들면 채팅과 프로젝트 초대에 사용할 수 있습니다.",
+			"createAgent": "에이전트 생성"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view agents",
+			"description": "You can still create new agents using the button above."
+		}
+	},
+	"settings": {
+		"webSearch": {
+			"title": "웹 검색",
+			"description": "에이전트의 웹 도구가 어떤 검색 엔진에 질문하고 얼마를 쓸 수 있는지. 전체 환경에서 프로바이더는 하나입니다.",
+			"loading": "설정 불러오는 중…",
+			"loadFailed": "웹 검색 설정을 불러오지 못했습니다.",
+			"saved": "저장했습니다.",
+			"save": "저장",
+			"saving": "저장 중…",
+			"test": "검색으로 테스트",
+			"testNote": "테스트는 저장되지 않은 값까지, 이 폼의 값으로 엔진에 실제 질의 하나를 보냅니다.",
+			"testOk": "{{ms}}ms에 응답했습니다.",
+			"testFailed": "엔진이 거부했습니다",
+			"accessLabel": "에이전트 웹 접근",
+			"accessHint": "모든 에이전트에 기본적으로 켜져 있습니다. 여기 것과 에이전트의 것 모두 허용이 아니라 차단 스위치입니다.",
+			"accessOffWarning": "웹 접근이 꺼졌습니다. web_search, web_fetch, save_page_to_knowledge가 모든 에이전트에 '사용 불가'로 응답합니다.",
+			"providerTitle": "검색 프로바이더",
+			"providerHint": "모든 에이전트의 질의가 보내지는 대상입니다. 새 프로바이더는 코드 변경 사항입니다.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (자체 인스턴스)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "키도 청구도 없음. html.duckduckgo.com의 HTML 결과.",
+				"searxng": "자체 SearXNG 인스턴스를 가리킵니다. 질의는 경계를 벗어나지 않습니다.",
+				"yandex": "요청당 ₽ 과금. ru, tr, world 인덱스의 XML API."
+			},
+			"paidBadge": "유료",
+			"paidWarning": "{{provider}}는 검색마다 과금합니다. 에이전트가 트래픽을 보내기 전에 아래 한도를 확인하세요.",
+			"ddgLocale": "결과 언어",
+			"ddgLocaleHint": "DuckDuckGo의 kl 매개변수, 예: ru-ru. 비우면 언어를 보내지 않습니다.",
+			"searxngBaseUrl": "인스턴스 주소",
+			"searxngBaseUrlHint": "SearXNG의 전체 http(s) URL. 프라이빗 호스트는 WEB_SEARCH_ALLOWED_HOSTS가 필요합니다.",
+			"testAddress": "확인",
+			"searxngLanguages": "언어",
+			"searxngLanguagesHint": "인스턴스에 넘기는 쉼표 구분 언어 코드, 예: ru,en.",
+			"yandexApiKey": "API 키",
+			"yandexApiKeyPlaceholder": "키 붙여넣기",
+			"yandexApiKeySetPlaceholder": "저장됨 — 바꾸려면 새 키를 붙여넣으세요",
+			"yandexApiKeyHint": "키는 ENCRYPTION_KEY로 암호화 저장되며 이 페이지로 돌아오지 않습니다.",
+			"yandexApiKeyStoredHint": "키가 저장되어 있습니다. 비워 두면 그대로 유지합니다.",
+			"yandexClearKey": "저장된 키 삭제",
+			"yandexIndex": "인덱스",
+			"yandexIndexes": {
+				"ru": "ru — 러시아어",
+				"tr": "tr — 터키어",
+				"world": "world — 기타"
+			},
+			"yandexIndexHint": "어떤 Yandex 인덱스에서 검색할지.",
+			"yandexFolder": "폴더 ID",
+			"yandexFolderHint": "선택 사항인 Yandex Cloud 청구 폴더의 x-folder-id 헤더.",
+			"budgetTitle": "한도",
+			"budgetHint": "에이전트별: 분당 검색과 페이지 가져오기, 일별 지식 베이스 저장.",
+			"searchPerMinute": "검색 / 분",
+			"fetchPerMinute": "가져오기 / 분",
+			"savePerDay": "저장 / 일",
+			"fallback": "DuckDuckGo로 폴백",
+			"fallbackHint": "선택한 엔진이 실패하면 DuckDuckGo로 다시 시도합니다. 그러면 질의가 경계를 벗어납니다.",
+			"fixedLimits": "플랫폼 고정: 최대 {{results}}개(기본 {{default}}), 가져올 페이지 {{fetch}}개, 페이지당 {{runes}}자, 캐시 {{cache}}분."
+		},
+		"title": "워크스페이스 설정",
+		"description": "이 워크스페이스의 브랜딩 및 로그인 옵션입니다.",
+		"images": {
+			"title": "로고 및 파비콘",
+			"logo": {
+				"label": "로고",
+				"change": "로고 변경",
+				"remove": "로고 제거",
+				"uploading": "업로드 중…"
+			},
+			"favicon": {
+				"label": "파비콘",
+				"change": "파비콘 변경",
+				"remove": "파비콘 제거",
+				"uploading": "업로드 중…"
+			},
+			"errors": {
+				"invalidType": "PNG, JPEG, WEBP 또는 GIF 이미지를 선택해 주세요.",
+				"tooLarge": "이미지는 5MB 이하여야 합니다.",
+				"uploadFailed": "이미지 업로드에 실패했습니다. 다시 시도해 주세요.",
+				"removeFailed": "이미지 제거에 실패했습니다. 다시 시도해 주세요."
+			}
+		},
+		"general": {
+			"title": "일반",
+			"brandNameLabel": "브랜드 이름",
+			"brandNamePlaceholder": "Interstorm PRO",
+			"colorsLabel": "기본 색상",
+			"colorsDescription": "앱 전체의 버튼과 강조 요소에 사용할 강조 색상을 선택하세요. 라이트 모드와 다크 모드에 맞게 자동으로 조정됩니다.",
+			"colorPresets": {
+				"green": "그린",
+				"blue": "블루",
+				"teal": "틸",
+				"indigo": "인디고",
+				"purple": "퍼플",
+				"pink": "핑크",
+				"red": "레드",
+				"orange": "오렌지"
+			},
+			"save": "변경사항 저장",
+			"saved": "저장됨",
+			"errors": {
+				"updateFailed": "저장에 실패했습니다. 다시 시도해 주세요."
+			},
+			"feedbackLabel": "피드백",
+			"feedbackDescription": "사용자 메뉴에 '피드백 보내기'를, 오류 화면에 '이 문제 신고'를 표시하며, 미리 채워진 GitHub 이슈가 열립니다. 비공개 또는 자체 호스팅 인스턴스에서는 끄세요."
+		},
+		"sso": {
+			"title": "싱글 사인온 (SSO)",
+			"description": "Google, Microsoft Entra ID, Okta, Keycloak 같은 OpenID Connect ID 공급자로 로그인할 수 있게 합니다.",
+			"add": "공급자 추가",
+			"empty": "아직 SSO 공급자가 없습니다. 사용자는 사용자 이름과 비밀번호로 로그인합니다.",
+			"enabled": "사용",
+			"disabled": "사용 안 함",
+			"edit": "{{name}} 편집",
+			"delete": "{{name}} 삭제",
+			"copy": "복사",
+			"dialog": {
+				"createTitle": "SSO 공급자 추가",
+				"editTitle": "SSO 공급자 편집",
+				"description": "ID 공급자에 Interstorm PRO를 OpenID Connect 클라이언트로 등록한 뒤, 발급된 정보를 입력하세요.",
+				"cancel": "취소",
+				"save": "저장"
+			},
+			"fields": {
+				"displayName": "표시 이름",
+				"displayNamePlaceholder": "회사 SSO",
+				"slug": "슬러그",
+				"slugHint": "로그인 URL과 콜백 URL에 사용됩니다. 변경하면 공급자에 등록된 콜백 URL이 동작하지 않습니다.",
+				"callbackUrl": "콜백 URL",
+				"callbackUrlHint": "이 주소를 ID 공급자의 리디렉션 URI로 등록하세요.",
+				"issuerUrl": "발급자 URL",
+				"issuerUrlHint": "OpenID Connect 발급자입니다. Interstorm PRO 서버에서 디스커버리 문서에 접근할 수 있어야 합니다.",
+				"clientId": "클라이언트 ID",
+				"clientSecret": "클라이언트 시크릿",
+				"clientSecretKeepHint": "시크릿이 저장되어 있습니다. 유지하려면 비워 두세요.",
+				"scopes": "스코프",
+				"scopesHint": "공백으로 구분합니다. \"openid\"는 항상 포함됩니다.",
+				"allowedDomains": "허용된 이메일 도메인",
+				"allowedDomainsHint": "쉼표로 구분합니다. 비워 두면 모든 도메인을 허용합니다. 인증된 이메일만 허용됩니다.",
+				"groupPolicy": "그룹 또는 역할 필수",
+				"groupPolicyHint": "ID 토큰에 허용된 그룹 또는 역할이 있는 ID만 로그인할 수 있으며, 기존 사용자도 포함됩니다.",
+				"groupClaim": "그룹 클레임",
+				"groupClaimHint": "그룹 또는 역할이 담긴 ID 토큰 클레임입니다(예: groups, roles, realm_access.roles). 없거나 형식이 잘못되면 로그인이 거부됩니다.",
+				"allowedGroups": "허용된 그룹",
+				"allowedGroupsHint": "쉼표로 구분합니다. 하나 이상에 속해야 합니다. Entra 그룹 개체 ID처럼 변하지 않는 값을 사용하세요. 정확히 일치해야 합니다. 그룹 초과가 발생한 Microsoft Entra 토큰은 거부됩니다.",
+				"enabled": "사용",
+				"enabledHint": "로그인 페이지에 이 공급자를 표시합니다.",
+				"autoProvision": "계정 자동 생성",
+				"autoProvisionHint": "처음 로그인하는 사용자에게 기본 역할로 새 계정을 만들어 줍니다.",
+				"linkByEmail": "이메일로 기존 계정 연결",
+				"linkByEmailHint": "인증된 이메일이 기존 계정과 일치하는 신규 사용자는 해당 계정으로 로그인합니다.",
+				"linkByEmailWarning": "완전히 신뢰하는 공급자에서만 켜세요. 공급자를 제어하는 사람은 관리자를 포함해 이메일이 일치하는 모든 계정으로 로그인할 수 있습니다."
+			},
+			"deleteDialog": {
+				"title": "SSO 공급자 삭제",
+				"description": "\"{{name}}\"을(를) 삭제할까요? 더 이상 이 공급자로 로그인할 수 없고, 생성된 계정과의 연결도 해제됩니다. 계정 자체는 유지됩니다.",
+				"confirm": "삭제"
+			},
+			"errors": {
+				"slugTaken": "다른 공급자가 이미 이 슬러그를 사용하고 있습니다.",
+				"discoveryFailed": "발급자의 OpenID Connect 디스커버리 문서에 접근할 수 없습니다. 발급자 URL을 확인하세요.",
+				"invalid": "일부 항목이 올바르지 않습니다. 슬러그, 발급자 URL, 클라이언트 ID, 이메일 도메인을 확인하세요.",
+				"saveFailed": "공급자를 저장하지 못했습니다. 다시 시도하세요.",
+				"loadFailed": "SSO 공급자를 불러오지 못했습니다.",
+				"deleteFailed": "공급자를 삭제하지 못했습니다. 다시 시도하세요."
+			}
+		},
+		"llm": {
+			"title": "LLM 공급자 및 모델",
+			"description": "새 에이전트를 설정할 때 선택할 수 있는 공급자와 모델을 관리합니다.",
+			"existingAgentsNotice": "변경 사항은 새 선택에만 적용됩니다. 기존 에이전트는 현재 공급자와 모델을 유지하며 계속 작동합니다.",
+			"loading": "카탈로그 불러오는 중…",
+			"loadFailed": "LLM 카탈로그를 불러오지 못했습니다.",
+			"searchPlaceholder": "공급자 또는 기본 URL로 검색…",
+			"resetDefaults": "기본값으로 재설정",
+			"needProvider": "하나 이상의 공급자를 활성화해야 합니다.",
+			"needModel": "활성화된 모든 공급자에는 하나 이상의 활성 모델이 필요합니다.",
+			"saveFailed": "LLM 카탈로그를 저장하지 못했습니다. 다시 시도해 주세요.",
+			"saved": "카탈로그를 저장했습니다.",
+			"providersLabel": "공급자",
+			"noProviders": "검색과 일치하는 공급자가 없습니다.",
+			"enabled": "활성화됨",
+			"disabled": "비활성화됨",
+			"modelCount": "활성 모델 {{count}}개",
+			"availability": "사용 가능",
+			"disableProvider": "{{name}} 비활성화",
+			"enableProvider": "{{name}} 활성화",
+			"baseUrlHint": "공급자 이름과 기본 URL은 읽기 전용입니다.",
+			"baseUrl": "기본 URL",
+			"models": "활성 모델",
+			"modelsHint": "이 모델들은 새 에이전트 설정에 제공됩니다.",
+			"modelPlaceholder": "공급자 모델 ID",
+			"addModel": "모델 추가",
+			"invalidModel": "최대 200바이트의 모델 ID를 입력하세요.",
+			"duplicateModel": "이 모델은 이미 이 공급자에 활성화되어 있습니다.",
+			"tooManyModels": "공급자당 최대 500개의 활성 모델을 지정할 수 있습니다.",
+			"noModels": "활성 모델이 없습니다. 이 공급자를 활성화하기 전에 하나 이상 추가하세요.",
+			"removeModel": "{{name}} 제거",
+			"unsavedChanges": "저장하지 않은 변경 사항이 있습니다.",
+			"discard": "변경 사항 폐기",
+			"saving": "저장 중…",
+			"save": "변경 사항 저장"
+		},
+		"docauto": {
+			"title": "문서",
+			"description": "문서 블록이 첨부 파일을 읽고 양식을 채우는 데 사용하는 도구.",
+			"loading": "제공자 정보를 불러오는 중…",
+			"loadFailed": "제공자 설정을 불러올 수 없습니다.",
+			"extraction": {
+				"title": "추출 (모델)",
+				"hint": "마스크와 패턴은 스스로 읽을 수 있는 것을 모두 읽고, 모델에게는 남은 필드만 묻습니다.",
+				"sources": {
+					"env": "서버 환경변수",
+					"meetings": "회의 의사록과 같은 제공자",
+					"own": "블록 전용 제공자"
+				},
+				"sourceHints": {
+					"env": "배포에서 이미 지정한 DOCAUTO_LLM_* 변수를 사용합니다. 다른 옵션을 고를 때까지 아무것도 바뀌지 않습니다.",
+					"meetings": "회의 제공자 탭의 모델과 키를 그대로 사용합니다.",
+					"own": "OpenAI 호환 채팅 엔드포인트라면 무엇이나 가능합니다: URL, 모델, 키를 따로 설정합니다."
+				},
+				"baseUrl": "기본 URL",
+				"baseUrlHint": "예: https://api.openai.com/v1",
+				"model": "모델",
+				"modelHint": "문서 텍스트를 읽고 필드 값으로 응답합니다.",
+				"apiKey": "API 키",
+				"apiKeyPlaceholder": "키를 붙여넣으면 저장됩니다",
+				"apiKeySetPlaceholder": "저장됨 — 비워 두면 유지합니다",
+				"clearKey": "저장된 키 삭제"
+			},
+			"recognition": {
+				"title": "인식(스캔을 텍스트로 바꾸는 방법)",
+				"hint": "세 단계 순서대로 시도합니다: 로컬 worker, 유료 OCR, 비전 모델. 각 단계는 배포 환경 값, 자체 자격 증명 또는 끄기 중 하나를 따릅니다. 도달할 수 없는 단계이 문서를 다른 공급자로 몰래 옮기지 않으며, 실행 기록이 무엇을 읽었는지 적습니다.",
+				"state": {
+					"ready": "준비됨",
+					"off": "꺼짐",
+					"incomplete": "값 필요"
+				},
+				"sources": {
+					"env": "배포 환경",
+					"own": "자체 자격 증명",
+					"extraction": "모델과 같은 엔드포인트",
+					"off": "이 단계 사용하지 않음"
+				},
+				"sourceHints": {
+					"env": "상태 옆에 적힌 변수를 사용합니다. 다른 선택을 할 때까지 아무것도 변하지 않습니다.",
+					"own": "이 행에 봉인된 자체 URL, 키, 모델입니다.",
+					"extraction": "추출 공급자의 URL과 키를 빌리고, 모델 이름만 이 단계의 것입니다.",
+					"off": "단계가 체인에서 빠지고, 그것이 필요했던 실행은 조용히 실패하는 대신 그 사실을 적습니다."
+				},
+				"secretPlaceholder": "붙여넣으면 저장됩니다",
+				"secretSetPlaceholder": "저장됨 — 비워 두면 유지됩니다",
+				"timeout": "타임아웃(초)",
+				"timeoutHint": "0이면 배포 자체 값을 따릅니다.",
+				"probeOk": "{{ms}}ms 만에 응답:",
+				"probeFailed": "응답 없음:",
+				"offNote": "다른 것이 스캔을 읽지 못하면 실행이 이 단계를 여기서 꺼졌다고 지목합니다.",
+				"worker": {
+					"title": "문서 worker",
+					"hint": "자체 스택 안의 Tesseract이므로 스캔이 서버를 벗어나지 않습니다. 컨테이너는 이 페이지가 아니라 배포가 실행합니다.",
+					"url": "worker URL",
+					"urlHint": "예: http://doc-worker:8080 — API가 같은 네트워크에서 닿는 주소.",
+					"secret": "worker 토큰",
+					"clearSecret": "저장된 토큰 제거",
+					"test": "worker 확인"
+				},
+				"ocr": {
+					"title": "클라우드 OCR",
+					"hint": "worker가 잘못 읽는 스캔을 위한 요청당 과금 엔진입니다. 돈을 쓰는 단계는 여기입니다.",
+					"url": "엔드포인트",
+					"urlHint": "비워 두면 공급자의 공개 엔드포인트를 사용합니다.",
+					"folderId": "폴더 ID",
+					"folderIdHint": "일부 공급자가 요구하며, 과금 계정이 이것으로 정해집니다.",
+					"model": "모델",
+					"modelHint": "호출할 엔진 변형. 비워 두면 배포 값을 유지합니다.",
+					"secret": "API 키",
+					"clearSecret": "저장된 OCR 키 제거",
+					"test": "OCR 확인"
+				},
+				"vision": {
+					"title": "비전 모델",
+					"hint": "마지막 단계로, 페이지를 사람이 읽듯 읽습니다. 이미지만 보내므로 PDF 페이지는 먼저 worker가 래스터화해야 합니다.",
+					"url": "기본 URL",
+					"urlHint": "OpenAI 호환 엔드포인트, 예: https://api.openai.com/v1",
+					"model": "모델",
+					"modelHint": "이미지를 받아야 합니다. 자체 엔드포인트를 쓸 때는 필수입니다.",
+					"secret": "API 키",
+					"clearSecret": "저장된 비전 키 제거",
+					"test": "비전 확인",
+					"borrowedNote": "URL과 키는 위 추출 블록 것을 빌리고, 여기서 읽는 것은 이 이름뿐입니다."
+				},
+				"digital": {
+					"title": "자체 텍스트를 가진 파일",
+					"hint": ".docx, .xlsx, .csv, .txt는 단계 없이 읽힙니다. 위 세 단계를 모두 꺼도 같습니다."
+				},
+				"escalation": {
+					"title": "에스컬레이션 임계값",
+					"hint": "싼 읽기가 얼마나 나쁘면 더 나은 읽기를 시도할지. 각 숫자는 0에서 자기 검사도 끕니다.",
+					"minAvg": "평균 신뢰도 최소값",
+					"minAvgHint": "엔진이 단어별로 준 신뢰도의 페이지 평균입니다. 단어별로 주는 것은 Tesseract뿐이며, 공급자가 돌려주지 않는 지표는 '나쁨'이 아니라 '알 수 없음'으로 읽습니다.",
+					"maxShare": "불확실한 단어 비율 최대값",
+					"maxShareHint": "신뢰도 0.50 미만으로 읽힌 단어의 비율. 0.35면 페이지의 3분의 1까지 불안정한 읽기를 허용합니다.",
+					"minWords": "단어 수 최소값",
+					"minWordsHint": "다음 단계를 부르려면 페이지가 만들어야 하는 최소 단어 수.",
+					"budget": "한 단계에서 에스컬레이션은 최대 한 번입니다: 더 나은 읽기가 이기고, 이미 채워진 값은 되돌리지 않습니다.",
+					"coverageNote": "양식이 얼마나 채워져야 하는지는 문서별 값이며, 양식 자체에서 설정합니다."
+				}
+			},
+			"test": "검사",
+			"testOk": "모델이 {{ms}}ms에 응답했습니다.",
+			"testFailed": "제공자가 응답하지 않습니다",
+			"save": "저장",
+			"saving": "저장 중…",
+			"saved": "저장되었습니다.",
+			"degradeNote": "모델이 없어도 실행은 실패하지 않습니다: 마스크와 패턴이 닿지 않은 필드는 비어 남고 단계는 경고만 알립니다."
+		},
+		"imageProvider": {
+			"title": "이미지 생성",
+			"description": "워크스페이스 전체에 한 번만 설정하는 OpenAI 호환 이미지 엔드포인트입니다. 사용자가 에이전트에게 사진이나 이미지를 요청하면 에이전트가 여기서 생성해 대화에 첨부합니다.",
+			"loading": "설정을 불러오는 중…",
+			"loadFailed": "이미지 공급자 설정을 불러오지 못했습니다.",
+			"baseUrl": "기본 URL",
+			"baseUrlHint": "경로를 제외한 API 기본 URL입니다. /images/generations가 붙습니다(예: https://api.openai.com/v1).",
+			"model": "모델",
+			"modelHint": "공급자의 모델 ID입니다(예: gpt-image-1, dall-e-3).",
+			"defaultSize": "기본 크기",
+			"defaultSizeHint": "에이전트가 크기를 지정하지 않을 때 사용합니다(예: 1024x1024). 모든 모델이 모든 크기를 지원하지는 않습니다.",
+			"apiKey": "API 키",
+			"apiKeySetPlaceholder": "저장됨 — 비워 두면 유지됩니다",
+			"apiKeyPlaceholder": "키를 붙여넣으세요",
+			"clearKey": "저장된 키 삭제",
+			"save": "저장",
+			"saving": "저장 중…",
+			"saved": "저장했습니다.",
+			"test": "연결 테스트",
+			"testOk": "연결 OK: {{ms}}ms 만에 이미지를 생성했습니다.",
+			"testFailed": "생성에 실패했습니다",
+			"hint": "저장만 하면 모든 에이전트의 generate_image 도구가 이 값을 사용합니다. 테스트 버튼은 현재 입력값으로 이미지를 한 장 생성하며 저장하지 않습니다."
+		},
+		"nav": {
+			"llm": "LLM 공급자 및 모델",
+			"docauto": "문서",
+			"workspace": "워크스페이스",
+			"signIn": "로그인",
+			"branding": "브랜딩",
+			"sso": "싱글 사인온",
+			"security": "로그인 보안",
+			"embedding": "임베딩",
+			"knowledge": "지식 베이스",
+			"connections": "데이터베이스",
+			"meetings": "회의 공급자",
+			"image": "이미지 생성",
+			"blocks": "자동화 블록",
+			"cost": "비용",
+			"mail": "메일 제공자"
+		},
+		"security": {
+			"roles": {
+				"title": "보호 대상 역할",
+				"description": "아래 규칙은 선택한 역할 중 하나를 가진 사람에게 적용됩니다. '모든 역할'을 켜면 나중에 만들어지는 역할을 포함해 모두에게 적용됩니다.",
+				"all": "모든 역할"
+			},
+			"mfa": {
+				"title": "2단계 인증 필수",
+				"description": "보호 대상 역할을 가진 사람은 비밀번호로 로그인하기 전에 인증 앱을 설정해야 합니다. SSO 로그인은 ID 공급자의 다단계 인증 설정을 따릅니다.",
+				"rolloutNote": "아직 설정하지 않은 사람은 다음 로그인 때 설정 안내를 받습니다."
+			},
+			"ip": {
+				"title": "허용된 IP 주소",
+				"description": "보호 대상 역할의 비밀번호 로그인을 이 주소로 제한합니다. 비워 두면 모든 주소를 허용합니다.",
+				"hint": "한 줄에 IP 주소 또는 CIDR 범위 하나 (예: 203.0.113.0/24). IPv4와 IPv6을 지원합니다.",
+				"lockoutWarning": "본인의 주소를 반드시 포함하세요. 그렇지 않으면 접근할 수 없게 될 수 있습니다. SSO 로그인에는 영향이 없습니다."
+			},
+			"ssoOnly": {
+				"title": "SSO 전용 로그인",
+				"description": "기본 관리자(ADMIN_USERNAME으로 만든 계정)를 제외한 모든 계정의 비밀번호 로그인을 역할과 관계없이 끕니다. 다른 사용자는 싱글 사인온으로 로그인하며, 비밀번호를 설정·재설정·변경할 수 없습니다.",
+				"noProvider": "먼저 SSO 공급자를 활성화하세요.",
+				"adminNote": "로그인 페이지에는 SSO 공급자만 표시됩니다. 기본 관리자는 \"관리자로 로그인\" 링크(또는 /?admin=1)로 로그인합니다. 예를 들어 ID 공급자를 사용할 수 없을 때 이 설정을 끌 수 있습니다."
+			},
+			"noRoles": "보호 대상 역할이 아직 없어 이 규칙은 현재 아무에게도 적용되지 않습니다.",
+			"errors": {
+				"invalidCidr": "항목 중 하나가 올바른 IP 주소 또는 CIDR 범위가 아닙니다.",
+				"selfLockout": "본인의 IP 주소가 목록에 있어야 합니다. 그렇지 않으면 스스로 접근이 차단됩니다. 추가한 후 다시 저장하세요.",
+				"ssoOnlyNoProvider": "SSO 전용 로그인을 사용하려면 활성화된 SSO 공급자가 하나 이상 있어야 합니다.",
+				"saveFailed": "저장하지 못했습니다. 다시 시도하세요.",
+				"loadFailed": "로그인 보안 설정을 불러올 수 없습니다."
+			}
+		},
+		"embedding": {
+			"title": "임베딩 제공자",
+			"description": "지식 베이스 문서를 시맨틱 검색용 벡터로 변환하는 방식입니다. 모든 문서와 질의가 이 모델로 처리됩니다.",
+			"provider": "제공자",
+			"model": "모델",
+			"dimension": "{{count}}차원",
+			"baseUrl": "기본 URL",
+			"baseUrlHint": "API 버전 접두사를 포함하세요(예: https://api.openai.com/v1). Ollama는 http://호스트:11434입니다.",
+			"apiKey": "API 키",
+			"apiKeyPlaceholder": "키를 붙여넣으세요",
+			"apiKeySetPlaceholder": "키가 저장되어 있습니다. 유지하려면 비워 두세요",
+			"clearKey": "저장된 키 삭제",
+			"nativeNote": "내장 제공자는 오프라인이며 키가 필요 없지만, 의미가 아니라 어휘를 비교합니다. 답변 품질이 중요하면 임베딩 모델로 전환하세요.",
+			"test": "연결 테스트",
+			"save": "저장",
+			"saving": "저장 중…",
+			"saved": "저장되었습니다.",
+			"testOk": "연결되었습니다: {{dimension}}차원, {{ms}}ms.",
+			"testFailed": "테스트 실패",
+			"saveFailed": "저장할 수 없습니다",
+			"loading": "불러오는 중…",
+			"loadFailed": "임베딩 설정을 불러올 수 없습니다."
+		},
+		"knowledge": {
+			"title": "지식 베이스",
+			"description": "연결된 에이전트가 공유하는 워크스페이스 라이브러리입니다. 여기에 문서를 업로드한 뒤 에이전트 설정에서 검색을 허용할 베이스를 선택하세요. 에이전트는 연결된 베이스만 읽습니다.",
+			"newBase": "새 베이스",
+			"disabled": "이 배포에는 지식 베이스 데이터베이스가 설정되어 있지 않아 아직 아무것도 저장할 수 없습니다.",
+			"loading": "지식 베이스를 불러오는 중…",
+			"loadFailed": "지식 베이스를 불러오지 못했습니다.",
+			"empty": {
+				"title": "아직 지식 베이스가 없습니다",
+				"description": "베이스를 만들고 에이전트가 답변에 사용할 문서를 업로드하세요."
+			},
+			"counts_one": "문서 {{count}}개 · {{chunks}}개 청크",
+			"counts_other": "문서 {{count}}개 · {{chunks}}개 청크",
+			"chunking": "{{size}}토큰 청크, {{overlap}}토큰 겹침.",
+			"chunkingNote": "지금부터 업로드하는 문서에 적용됩니다. 기존 문서에 새 설정을 적용하려면 다시 처리하세요.",
+			"edit": "베이스 편집",
+			"delete": "베이스 삭제",
+			"deleteDialog": {
+				"title": "지식 베이스를 삭제할까요?",
+				"description_one": "“{{name}}”과 문서 {{count}}개가 삭제되고, 연결된 모든 에이전트가 접근할 수 없게 됩니다. 되돌릴 수 없습니다.",
+				"description_other": "“{{name}}”과 문서 {{count}}개가 삭제되고, 연결된 모든 에이전트가 접근할 수 없게 됩니다. 되돌릴 수 없습니다.",
+				"cancel": "취소",
+				"deleting": "삭제 중…",
+				"confirm": "베이스 삭제",
+				"error": "지식 베이스를 삭제하지 못했습니다."
+			},
+			"formDialog": {
+				"createTitle": "새 지식 베이스",
+				"createDescription": "에이전트가 검색할 문서를 담는 폴더입니다. 청크 설정은 여기에 업로드되는 모든 문서에 적용됩니다.",
+				"editTitle": "지식 베이스 편집",
+				"editDescription": "베이스 이름을 바꾸거나 내용을 설명하고, 새 문서의 청크 분할 방식을 변경하세요.",
+				"nameLabel": "이름",
+				"namePlaceholder": "엔지니어링 핸드북",
+				"descriptionLabel": "설명",
+				"descriptionPlaceholder": "이 베이스는 무엇을 다루며, 에이전트가 어떤 작업에 사용해야 하나요?",
+				"chunkSizeLabel": "청크 크기",
+				"chunkSizeHint": "청크당 토큰 수, {{min}}–{{max}}.",
+				"chunkOverlapLabel": "청크 겹침",
+				"chunkOverlapHint": "이웃한 청크가 공유하는 토큰 수이며, 청크 크기보다 작아야 합니다.",
+				"cancel": "취소",
+				"save": "저장",
+				"saving": "저장 중…",
+				"create": "베이스 만들기",
+				"nameTaken": "같은 이름의 지식 베이스가 이미 있습니다.",
+				"invalidName": "이름이 필요하며 최대 200자입니다.",
+				"invalidChunking": "청크 크기는 {{min}}–{{max}}토큰이어야 하고 겹침은 그보다 작아야 합니다.",
+				"notFound": "이 지식 베이스는 더 이상 존재하지 않습니다.",
+				"generic": "지식 베이스를 저장하지 못했습니다."
+			},
+			"documents": {
+				"title": "문서",
+				"description": "PDF, Word(.docx), HTML, Markdown, 일반 텍스트, CSV, JSON — 각 최대 20MB.",
+				"upload": "문서 업로드",
+				"uploading": "업로드 중…",
+				"dropHint": "여기로 파일을 끌어오거나 선택하세요",
+				"duplicate": "“{{name}}”은(는) 이미 이 베이스에 있습니다. 두 번 업로드되지 않았습니다.",
+				"uploadFailed": "“{{name}}”을(를) 업로드하지 못했습니다: {{reason}}",
+				"uploadFailedGeneric": "업로드에 실패했습니다.",
+				"uploadTooLarge": "파일이 20MB를 초과합니다.",
+				"uploadUnsupported": "이 파일 형식은 읽을 수 없습니다.",
+				"uploadEmpty": "파일에 색인할 텍스트가 없습니다.",
+				"loading": "문서를 불러오는 중…",
+				"loadFailed": "문서를 불러오지 못했습니다.",
+				"empty": {
+					"title": "아직 문서가 없습니다",
+					"description": "파일을 업로드하면 몇 초 안에 검색할 수 있게 됩니다."
+				},
+				"columns": {
+					"name": "문서",
+					"status": "상태",
+					"chunks": "청크",
+					"actions": "작업"
+				},
+				"status": {
+					"pending": "대기 중",
+					"processing": "처리 중",
+					"ready": "준비됨",
+					"failed": "실패"
+				},
+				"reprocess": "다시 처리",
+				"reprocessError": "문서를 다시 처리 대기열에 넣지 못했습니다.",
+				"delete": "문서 삭제",
+				"deleteDialog": {
+					"title": "문서를 삭제할까요?",
+					"description_one": "“{{name}}”과 청크 {{count}}개가 이 베이스에서 삭제됩니다.",
+					"description_other": "“{{name}}”과 청크 {{count}}개가 이 베이스에서 삭제됩니다.",
+					"cancel": "취소",
+					"deleting": "삭제 중…",
+					"confirm": "삭제",
+					"error": "문서를 삭제하지 못했습니다."
+				},
+				"mirrored": "프로젝트 문서의 사본입니다. 삭제하려면 프로젝트 동기화를 끄세요."
+			},
+			"sourceTypes": {
+				"upload": "업로드됨",
+				"project_doc": "프로젝트 문서",
+				"web": "웹 페이지"
+			},
+			"sources": {
+				"add": "링크 추가",
+				"adding": "가져오는 중...",
+				"cancel": "취소",
+				"dialogTitle": "웹 페이지 추가",
+				"dialogDescription": "Interstorm PRO가 페이지를 가져와 읽을 수 있는 텍스트만 저장하고 인덱싱합니다. 답변이 최신 상태로 유지되도록 페이지를 주기적으로 다시 읽습니다.",
+				"urlLabel": "페이지 URL",
+				"urlHint": "읽을 수 있는 텍스트만 저장되며 이미지, 스크립트, 탐색 메뉴는 건너뜁니다.",
+				"invalid": "웹 주소 형식이 아닙니다. http:// 또는 https://를 포함하세요.",
+				"unreachable": "페이지를 가져오지 못했습니다. 주소와 서버에서 접근 가능한지 확인하세요.",
+				"tooLarge": "페이지가 너무 커서 인덱싱할 수 없습니다(HTML 5MB 초과).",
+				"error": "페이지를 추가하지 못했습니다."
+			},
+			"sync": {
+				"title": "프로젝트 문서",
+				"description": "이 베이스를 프로젝트와 맞춰 유지합니다. 프로젝트의 모든 문서가 여기에 인덱싱되고, 편집 내용은 1분 이내에 다시 인덱싱되며, 삭제된 문서는 제거됩니다.",
+				"projectLabel": "프로젝트",
+				"projectPlaceholder": "프로젝트 선택",
+				"toggleLabel": "프로젝트 문서 복사",
+				"toggleHint": "끄면 이미 복사된 문서는 직접 삭제할 때까지 베이스에 남습니다.",
+				"save": "저장",
+				"saving": "저장 중...",
+				"needsProject": "복사를 켜기 전에 프로젝트를 선택하세요.",
+				"unknownProject": "해당 프로젝트는 더 이상 존재하지 않습니다.",
+				"error": "동기화 설정을 저장하지 못했습니다."
+			},
+			"report": {
+				"title": "정합성 보고서",
+				"description": "지식 데이터베이스는 Interstorm PRO의 나머지 부분에 대한 외래 키가 없어, 주기적인 검사가 소유자보다 오래 남은 항목을 제거합니다. 삭제된 에이전트에 대한 연결, 삭제된 문서의 사본, 삭제된 프로젝트에 대한 링크입니다.",
+				"runNow": "지금 실행",
+				"running": "실행 중...",
+				"loadFailed": "정합성 보고서를 불러오지 못했습니다.",
+				"never": "아직 검사가 실행되지 않았습니다.",
+				"lastRun": "마지막 검사: {{when}}",
+				"failed": "검사가 완료되지 않았습니다: {{error}}",
+				"bindings": "고아 연결",
+				"documents": "고아 문서",
+				"bases": "만료된 베이스 링크",
+				"findings": "고아 연결 {{bindings}}개, 고아 문서 {{documents}}개, 만료된 베이스 링크 {{bases}}개를 제거했습니다.",
+				"clean": "모두 일치하며 제거할 것이 없었습니다.",
+				"statuses": {
+					"running": "실행 중",
+					"ok": "정상",
+					"failed": "실패"
+				}
+			}
+		},
+		"connections": {
+			"title": "데이터베이스 연결",
+			"description": "연결된 에이전트가 살펴볼 수 있는 읽기 전용 데이터베이스입니다. 에이전트에는 네 가지 도구가 있습니다: 연결 목록, 테이블 목록, 테이블의 컬럼 조회, 한 번의 SELECT 실행. 더 강한 보장을 위해 데이터베이스 계정도 읽기 전용으로 두는 것이 좋습니다.",
+			"newConnection": "새 연결",
+			"loading": "연결을 불러오는 중…",
+			"loadFailed": "연결을 불러오지 못했습니다. 다시 시도해 주세요.",
+			"emptyTitle": "아직 연결이 없습니다",
+			"emptyDescription": "데이터베이스를 추가한 뒤 해당 에이전트의 지식 탭에서 에이전트에 연결하세요.",
+			"readOnlyBadge": "읽기 전용",
+			"sharedBadge": "공용",
+			"test": "연결 테스트",
+			"testing": "테스트 중…",
+			"testOk": "연결됨: {{ms}}ms · {{version}}",
+			"testOkNoVersion": "연결됨: {{ms}}ms",
+			"testFailed": "연결 실패: {{error}}",
+			"testRequestFailed": "테스트를 실행하지 못했습니다. 서버 로그를 확인하고 다시 시도해 주세요.",
+			"bindingNote": "연결은 에이전트에 연결되며 그 반대가 아닙니다. 연결되지 않은 에이전트는 이름을 알아도 그 연결을 볼 수 없습니다.",
+			"edit": "편집",
+			"deleteTitle": "연결 삭제",
+			"deleteDescription": "“{{name}}”을(를) 삭제할까요? 연결된 모든 에이전트가 접근할 수 없게 되고 저장된 비밀번호도 삭제됩니다. 되돌릴 수 없습니다.",
+			"deleteError": "연결을 삭제하지 못했습니다. 다시 시도해 주세요.",
+			"deleting": "삭제 중…",
+			"confirmDelete": "연결 삭제",
+			"cancel": "취소",
+			"form": {
+				"createTitle": "새 연결",
+				"editTitle": "연결 편집",
+				"createDescription": "Interstorm PRO는 이 계정으로 데이터베이스에 접속합니다. SELECT, SHOW, EXPLAIN만 한 번에 하나씩 허용됩니다.",
+				"editDescription": "설정을 변경하거나 비밀번호를 바꾸세요. 비밀번호를 비워 두면 저장된 값을 그대로 사용합니다.",
+				"nameLabel": "이름",
+				"namePlaceholder": "청구 리플리카",
+				"engineLabel": "엔진",
+				"hostLabel": "호스트",
+				"hostPlaceholder": "db.internal",
+				"portLabel": "포트",
+				"portHint": "기본 포트({{port}})를 쓰려면 비워 두세요.",
+				"portInvalid": "포트는 1~65535 사이여야 합니다.",
+				"databaseLabel": "데이터베이스",
+				"databaseHint": "스키마가 아니라 데이터베이스(카탈로그) 이름입니다.",
+				"usernameLabel": "사용자",
+				"passwordLabel": "비밀번호",
+				"passwordPlaceholderNew": "데이터베이스 로그인에 사용됩니다",
+				"passwordPlaceholderEdit": "저장됨 — 유지하려면 비워 두세요",
+				"tlsLabel": "TLS",
+				"tlsDisable": "사용 안 함",
+				"tlsRequire": "필수",
+				"readOnlyLabel": "읽기 전용",
+				"readOnlyNote": "항상 켜져 있습니다. 에이전트 도구는 SELECT, SHOW, EXPLAIN만 허용하므로 연결이 데이터를 변경할 수 없습니다.",
+				"invalid": "필드를 확인하세요. 이름, 호스트, 포트, 데이터베이스, 사용자는 필수이며 포트는 1~65535입니다.",
+				"nameTaken": "같은 이름의 연결이 이미 있습니다.",
+				"notFound": "이 연결은 더 이상 존재하지 않습니다.",
+				"passwordUnreadable": "저장된 비밀번호를 복호화하지 못했습니다. 다시 입력해 주세요.",
+				"generic": "연결을 저장하지 못했습니다. 다시 시도해 주세요.",
+				"cancel": "취소",
+				"create": "연결 만들기",
+				"save": "저장",
+				"saving": "저장 중…"
+			},
+			"engines": {
+				"postgresql": "PostgreSQL",
+				"mysql": "MySQL",
+				"sqlserver": "SQL Server"
+			},
+			"onecTitle": "1C 게시(OData)",
+			"onecDescription": "팀의 1C를 OData 게시로 열어 둡니다. 에이전트는 게시의 메타데이터에서 엔티티 목록을 가져와 행을 읽기만 하며, 어떤 것도 다시 쓰지 않습니다.",
+			"onecNewConnection": "1C 연결 추가",
+			"onecEmptyTitle": "아직 1C 게시가 없습니다",
+			"onecEmptyDescription": "인포베이스를 OData로 게시한 뒤(표준 1C HTTP 게시로 충분합니다) 여기에 추가하고 에이전트에 연결하세요.",
+			"onecTestOk": "1C가 {{ms}}ms 만에 응답했습니다: 엔티티 {{count}}개(예: {{sample}})",
+			"onecTestEmpty": "1C가 {{ms}}ms 만에 응답했지만 게시에 엔티티가 없습니다.",
+			"onecTestFailed": "1C가 응답하지 않았습니다: {{error}}",
+			"onecBindingNote": "연결은 에이전트의 「지식과 데이터」 → 1C에서 설정합니다. 커넥터는 OData GET만 보내므로 어떤 것도 쓸 수 없으며, 게시 계정도 읽기 전용이어야 합니다.",
+			"onecDeleteTitle": "1C 연결 삭제",
+			"onecDeleteDescription": "「{{name}}」을(를) 삭제할까요? 연결된 모든 에이전트가 접근 권한을 잃고 저장된 비밀번호가 지워집니다. 되돌릴 수 없습니다.",
+			"onecDeleteError": "1C 연결을 삭제하지 못했습니다. 다시 시도해 주세요.",
+			"onecForm": {
+				"createTitle": "1C 연결 추가",
+				"editTitle": "1C 연결 편집",
+				"createDescription": "Interstorm PRO는 이 계정으로 게시에 로그인해 메타데이터를 읽습니다. 전송되는 것은 GET 요청뿐입니다.",
+				"editDescription": "정보를 바꾸거나 비밀번호를 교체하세요. 비워 두면 저장된 비밀번호를 사용합니다.",
+				"namePlaceholder": "회계, 기본 베이스",
+				"urlLabel": "게시 URL",
+				"urlPlaceholder": "https://1c.example.com/accounting/odata/standard.odata",
+				"urlHint": "게시가 $metadata에 응답하는 폴더이며 끝에 슬래시가 없습니다.",
+				"urlInvalid": "URL은 http:// 또는 https://로 시작하고 호스트를 포함해야 합니다.",
+				"databaseLabel": "인포베이스",
+				"databasePlaceholder": "회계 3.0",
+				"databaseHint": "선택 사항이며 사람이 읽기 위한 정보로, 1C로 전송되지 않습니다.",
+				"readOnlyLabel": "읽기 전용",
+				"readOnlyNote": "항상 켜져 있습니다. 커넥터에는 쓰기 경로가 전혀 없고 OData GET만 보내므로 여기서 게시를 변경할 수 없습니다.",
+				"invalid": "입력 내용을 확인하세요. 이름, 게시 URL, 사용자는 필수이며 인포베이스 이름은 128자 이하여야 합니다.",
+				"create": "1C 연결 만들기"
+			}
+		},
+		"meetings": {
+			"title": "회의 공급자",
+			"description": "녹음을 전사하고 회의록을 작성하는 곳입니다. 여기 저장한 값이 서버 환경 변수보다 우선하며, 비어 있으면 환경 변수를 사용합니다.",
+			"baseUrl": "기본 URL",
+			"model": "모델",
+			"apiKey": "API 키",
+			"apiKeyPlaceholder": "키를 붙여넣기",
+			"apiKeySetPlaceholder": "저장됨 — 비워 두면 유지됩니다",
+			"clearKey": "저장된 키 삭제",
+			"save": "저장",
+			"saving": "저장 중…",
+			"saved": "저장했습니다",
+			"test": "연결 테스트",
+			"testOk": "연결에 성공했습니다({{ms}}ms).",
+			"testFailed": "연결에 실패했습니다",
+			"loading": "설정을 불러오는 중…",
+			"loadFailed": "공급자 설정을 불러오지 못했습니다.",
+			"stt": {
+				"title": "전사(STT)",
+				"description": "녹음을 텍스트로 바꾸는 OpenAI 호환 전사 서비스입니다.",
+				"baseUrlHint": "경로를 뺀 API 기본 URL입니다. /audio/transcriptions 가 자동으로 붙습니다.",
+				"language": "언어",
+				"languageHint": "ru, en 같은 두 글자 코드입니다. 비워 두면 자동으로 판별합니다."
+			},
+			"llm": {
+				"title": "회의록(LLM)",
+				"description": "전사 내용으로 회의록을 작성하는 OpenAI 호환 채팅 서비스입니다.",
+				"baseUrlHint": "경로를 뺀 API 기본 URL입니다. /chat/completions 가 자동으로 붙습니다."
+			}
+		},
+		"blocks": {
+			"title": "사용 가능한 자동화 블록",
+			"description": "자동화 빌더가 제공할 기본 블록을 선택하세요. 끈 블록은 모든 프로젝트의 팔레트에서 사라집니다.",
+			"hint": "블록을 꺼도 기존 자동화에는 영향이 없습니다. 해당 노드는 계속 실행됩니다. 다만 그 유형의 노드를 새로 추가하거나 편집할 수 없습니다.",
+			"loading": "블록 불러오는 중…",
+			"loadError": "블록 목록을 불러오지 못했습니다.",
+			"saveError": "변경을 저장하지 못했습니다. 다시 시도하세요."
+		},
+		"drive": {
+			"title": "클라우드 드라이브",
+			"description": "자동화가 폴더를 읽는 데 쓰는 디스크 계정입니다. 블록은 완전 공개 폴더를 링크로 읽거나 구성원 본인의 계정으로 읽을 수도 있으며, 그 설정은 블록과 계정 화면에서 합니다.",
+			"newConnection": "드라이브 연결 추가",
+			"emptyTitle": "아직 드라이브 연결이 없습니다",
+			"emptyDescription": "자동화가 폴더를 읽을 디스크 계정을 추가하세요. 한 번 로그인하거나 액세스 토큰을 붙여 넣습니다. 완전 공개 폴더에는 연결이 필요하지 않습니다.",
+			"kindOauth": "로그인됨",
+			"kindToken": "액세스 토큰",
+			"needsSignIn": "아직 연결되지 않음 — 로그인하여 마무리하세요",
+			"accountUnknown": "아직 확인되지 않은 계정",
+			"signIn": "로그인",
+			"signInFailed": "로그인을 시작하지 못했습니다. 다시 시도하세요.",
+			"oauthNotConfigured": "이 빌드에는 OAuth 애플리케이션이 설정되어 있지 않아 로그인을 쓸 수 없습니다. 액세스 토큰을 붙여 넣으세요.",
+			"bindingNote": "«폴더의 파일» 블록은 이 연결 중 하나를 고릅니다. 본인 자격으로 폴더를 읽는 구성원은 계정 화면에서 자신의 계정을 연결합니다.",
+			"deleteTitle": "드라이브 연결 삭제",
+			"deleteDescription": "«{{name}}»을(를) 삭제할까요? 이 연결을 쓰는 자동화 블록은 폴더를 읽지 못하고 저장된 자격 증명은 지워집니다. 되돌릴 수 없습니다.",
+			"deleteError": "드라이브 연결을 삭제하지 못했습니다. 다시 시도하세요.",
+			"testOk": "{{login}} (으)로 연결되었습니다.",
+			"testFailed": "드라이브가 응답하지 않았습니다: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Interstorm PRO는 이 계정으로 폴더를 읽습니다. 드라이브에 쓰는 일은 없습니다.",
+				"editDescription": "이름을 바꾸거나 새 액세스 토큰을 붙여 넣으세요. 토큰을 비우면 저장된 값이 유지됩니다.",
+				"namePlaceholder": "프로젝트 파일, 공용 드라이브",
+				"providerLabel": "드라이브",
+				"credentialLabel": "연결 방식",
+				"credentialKinds": {
+					"oauth": "계정으로 로그인",
+					"token": "액세스 토큰 붙여 넣기"
+				},
+				"credentialHints": {
+					"oauth": "브라우저가 한 번 Yandex를 엽니다. Interstorm PRO는 리프레시 토큰을 저장하고 스스로 액세스를 갱신합니다.",
+					"token": "토큰은 그대로 쓰이며 Yandex가 만료시키면 동작을 멈춥니다. 그때는 연결을 갱신해야 합니다."
+				},
+				"tokenLabel": "액세스 토큰",
+				"tokenHint": "드라이브 읽기 권한이 있는 애플리케이션으로 Yandex ID에서 만드세요. 암호화되어 저장되고 다시 표시되지 않습니다.",
+				"tokenPlaceholderNew": "토큰 붙여 넣기",
+				"tokenPlaceholderEdit": "저장됨 — 비워 두면 유지됩니다",
+				"invalid": "입력값을 확인하세요: 이름은 필수이며 붙여 넣은 토큰은 비울 수 없습니다.",
+				"accessRevoked": "Yandex가 이 자격 증명을 거부했습니다. 다시 로그인하거나 새 토큰을 붙여 넣으세요.",
+				"createAndSignIn": "만들고 로그인"
+			}
+		},
+		"secrets": {
+			"title": "HTTP 비밀 값",
+			"description": "자동화 블록이 자격 증명을 워크플로에 저장하는 대신 참조하는 이름 지정 값입니다. 워크플로는 읽을 수 있는 사람이 모두 볼 수 있습니다.",
+			"newSecret": "새 비밀 값",
+			"emptyTitle": "저장된 비밀 값이 없습니다",
+			"emptyDescription": "API 키나 토큰을 여기에 저장한 뒤 API 호출 또는 문서 전송 블록에서 secret:<id> 형태로 참조하세요.",
+			"loading": "비밀 값 불러오는 중…",
+			"loadFailed": "비밀 값을 불러올 수 없습니다. 다시 시도해 주세요.",
+			"updated": "{{date}}에 수정됨",
+			"copyReference": "참조 복사",
+			"copied": "복사됨",
+			"deleteTitle": "비밀 값 삭제",
+			"deleteDescription": "\"{{name}}\"을(를) 삭제할까요? 이 값을 참조하는 블록은 다음 실행에서 실패합니다.",
+			"deleteError": "비밀 값을 삭제할 수 없습니다.",
+			"usageNote": "저장된 값은 바꿀 수 있지만 다시 읽을 수는 없습니다. 이름만 바꾸면 값을 다시 묻지 않습니다.",
+			"form": {
+				"editTitle": "비밀 값 수정",
+				"createTitle": "새 비밀 값",
+				"create": "비밀 값 생성",
+				"description": "이름은 자동화 작성자가 목록에서 고르는 레이블이고, 값은 그대로 전송되며 다시 표시되지 않습니다.",
+				"nameLabel": "이름",
+				"namePlaceholder": "EDI, 청구 API…",
+				"valueLabel": "값",
+				"valuePlaceholderNew": "토큰 붙여넣기",
+				"valuePlaceholderEdit": "비워 두면 저장된 값을 유지합니다",
+				"valueHintNew": "암호화하여 저장하며, 다시 읽을 수 없습니다.",
+				"valueHintEdit": "저장된 값을 바꿀 때만 새 값을 입력하세요.",
+				"nameTaken": "같은 이름의 비밀 값이 이미 있습니다.",
+				"valueUnreadable": "저장된 값을 현재 키로 복원할 수 없습니다 — 다시 입력하세요.",
+				"notFound": "이 비밀 값은 더 이상 없습니다.",
+				"invalid": "이름 또는 값이 길이 제한을 넘었습니다.",
+				"generic": "비밀 값을 저장할 수 없습니다."
+			}
+		},
+		"cost": {
+			"title": "비용 표시",
+			"description": "구성원에게 표시할 통화 하나와 공급사의 달러 금액을 그것으로 바꾸는 값을 선택합니다. 구성원은 결과만 보고 원본 금액은 관리자만 봅니다.",
+			"currencyLabel": "표시 통화",
+			"usd": "달러",
+			"rub": "루블",
+			"factorLabel": "달러 계수",
+			"factorHint": "표시하기 전에 모든 달러 비용에 곱합니다. 1은 공급사 청구 그대로입니다. 범위는 0.1에서 10.",
+			"rateLabel": "달러당 루블",
+			"rateHint": "실제로 지불하는 1달러의 가격입니다. 루블 표시에 필요합니다. 범위는 0.01에서 100000.",
+			"preview": "{{usd}}이든 대화는 {{amount}}로 표시됩니다",
+			"updated": "{{name}}이(가) 업데이트 · {{date}}",
+			"updatedNoName": "{{date}}에 업데이트",
+			"errors": {
+				"factorRange": "달러 계수는 {{min}}에서 {{max}} 사이여야 합니다.",
+				"rateRange": "달러당 루블은 {{min}}에서 {{max}} 사이여야 합니다.",
+				"rateRequired": "루블을 선택하기 전에 달러당 루블을 입력하세요.",
+				"rejected": "서버가 이 값을 거부했습니다. 범위를 확인하세요.",
+				"loadFailed": "비용 설정을 불러올 수 없습니다.",
+				"saveFailed": "비용 설정을 저장할 수 없습니다."
+			}
+		},
+		"attachLimits": {
+			"title": "첨부 파일 제한",
+			"description": "사용자가 자신의 기기에서 대화에 가져올 수 있는 내용입니다. 파일은 코드를 실행하는 샌드박스에 전달되므로 로그인 정책과 같은 자리에 있습니다.",
+			"extensions": "차단된 확장자",
+			"extensionsHint": "쉼표 또는 줄바꿈으로 구분, 점 제외: exe는 report.exe를 차단합니다.",
+			"maxFile": "파일 최대 크기",
+			"maxFiles": "메시지당 파일 수",
+			"maxTurn": "메시지당 총 크기 한도",
+			"unitMiB": "MiB",
+			"direct": "직접 업로드",
+			"directHint": "위의 제한보다 큰 파일은 브라우저에서 개체 저장소로 5 MiB씩 바로 전송되므로 API가 이를 보관하지 않습니다. 텍스트는 추출되지 않지만 파일 자체는 샌드박스의 에이전트에 전달됩니다.",
+			"directMax": "직접 업로드 최대 크기",
+			"tooManyExtensions": "확장자는 최대 {{count}}개입니다.",
+			"outOfRange": "{{min}}에서 {{max}} 사이의 정수를 입력하세요.",
+			"errors": {
+				"loadFailed": "첨부 정책을 불러오지 못했습니다.",
+				"saveFailed": "첨부 정책을 저장하지 못했습니다."
+			}
+		},
+		"mail": {
+			"title": "메일 로그인 앱",
+			"description": "앱 비밀번호 대신 제공자 로그인으로 메일함을 연결할 때 브라우저가 이동하는 대상입니다. 전체 워크스페이스에서 제공자별 클라이언트 ID를 하나만 사용합니다.",
+			"loadFailed": "응용 프로그램을 불러오지 못했습니다.",
+			"add": "등록",
+			"edit": "수정",
+			"remove": "등록 삭제",
+			"configured": "등록됨",
+			"notConfigured": "미등록",
+			"notConfiguredHint": "아직 이 제공자로 로그인할 수 없습니다. 앱 비밀번호는 계속 사용할 수 있습니다.",
+			"secretMissing": "시크릿 미저장",
+			"lastUpdated": "업데이트 {{at}}",
+			"deleteFailed": "등록을 삭제하지 못했습니다.",
+			"delete": {
+				"title": "등록을 삭제할까요?",
+				"description": "{{provider}}으로 연결된 메일함은 토큰이 만료될 때까지 동작합니다. 새로 연결할 수는 없습니다.",
+				"confirm": "삭제"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 Business",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "{{provider}} 응용 프로그램",
+				"editTitle": "{{provider}} 수정",
+				"description": "값은 제공자의 앱 등록에서 가져옵니다. 시크릿은 서버에 저장되며 다시 표시되지 않습니다.",
+				"clientId": "클라이언트 ID",
+				"clientIdHint": "제공자의 등록 개요 페이지에 표시되는 애플리케이션(클라이언트) ID입니다.",
+				"clientSecret": "클라이언트 시크릿",
+				"clientSecretHint": "생성 시 한 번만 표시됩니다. 저장 시 암호화되며 다시 읽을 수 없습니다.",
+				"clientSecretEditHint": "비워 두면 저장된 시크릿을 유지합니다. 제공자가 교체한 후에만 입력하세요.",
+				"clientSecretKept": "저장된 값 유지",
+				"redirectUrl": "리디렉션 URI",
+				"redirectUrlHint": "이 주소를 제공자 앱 등록에 그대로 추가하세요. 다르면 코드를 반환하지 않습니다.",
+				"scopes": "범위",
+				"scopesHint": "공백 또는 쉼표로 구분하며 제공자 표기를 사용합니다. 비우면 기본값을 씁니다.",
+				"authorizeUrl": "승인 URL",
+				"tokenUrl": "토큰 URL",
+				"endpointsHint": "이들 제공자는 이미 알려져 있습니다. 자체 게이트웨이 사용 시에만 변경하세요.",
+				"save": "저장",
+				"saving": "저장 중…",
+				"cancel": "취소",
+				"errors": {
+					"invalid": "클라이언트 ID와 URL은 올바른 형식이어야 합니다.",
+					"generic": "등록을 저장하지 못했습니다."
+				}
+			}
+		}
+	},
+	"serviceAccounts": {
+		"searchPlaceholder": "이름 또는 설명으로 검색…",
+		"header": {
+			"title": "서비스 계정",
+			"description": "통합, CI, 자동화를 위한 고유한 API 키와 역할을 가진 비인간 계정입니다.",
+			"newAccount": "새 서비스 계정"
+		},
+		"empty": {
+			"title": "아직 서비스 계정이 없습니다",
+			"description": "통합에 고유한 ID와 API 키를 부여하려면 하나를 만드세요.",
+			"create": "서비스 계정 만들기"
+		},
+		"errors": {
+			"loadFailed": "서비스 계정을 불러오지 못했습니다",
+			"tryAgain": "페이지를 새로고침한 후 다시 시도해 주세요."
+		},
+		"noPermission": {
+			"title": "서비스 계정을 볼 권한이 없습니다",
+			"description": "워크스페이스 관리자에게 접근 권한을 요청하세요."
+		},
+		"table": {
+			"columnAccount": "계정",
+			"columnActions": "작업",
+			"noDescription": "설명 없음",
+			"changeRoleAction": "역할 변경",
+			"editAction": "서비스 계정 편집",
+			"deleteAction": "서비스 계정 삭제",
+			"columnRole": "역할"
+		},
+		"formDialog": {
+			"createTitle": "새 서비스 계정",
+			"editTitle": "서비스 계정 편집",
+			"createDescription": "권한 없이 시작합니다. API 키를 만든 다음 역할을 부여하세요.",
+			"editDescription": "이름, 설명, 아바타를 변경합니다. API 키와 역할은 별도로 관리합니다.",
+			"nameLabel": "이름",
+			"namePlaceholder": "예: CI 배포 봇",
+			"descriptionLabel": "설명",
+			"descriptionPlaceholder": "이 계정은 어떤 용도인가요?",
+			"cancel": "취소",
+			"create": "만들기",
+			"creating": "만드는 중…",
+			"save": "저장",
+			"saving": "저장하는 중…",
+			"avatar": {
+				"change": "아바타 변경",
+				"remove": "아바타 제거",
+				"uploading": "업로드 중…",
+				"errors": {
+					"invalidType": "PNG, JPEG, WebP 또는 GIF 이미지를 사용하세요.",
+					"tooLarge": "이미지는 5MB 이하여야 합니다.",
+					"uploadFailed": "아바타를 업로드하지 못했습니다. 다시 시도하세요.",
+					"removeFailed": "아바타를 제거하지 못했습니다. 다시 시도하세요."
+				}
+			},
+			"errors": {
+				"nameInvalid": "이름은 1~100자여야 합니다.",
+				"descriptionTooLong": "설명이 너무 깁니다(최대 1000자).",
+				"notFound": "이 서비스 계정은 더 이상 존재하지 않습니다.",
+				"generic": "문제가 발생했습니다. 다시 시도하세요."
+			}
+		},
+		"deleteDialog": {
+			"title": "서비스 계정 삭제",
+			"description": "“{{name}}”을(를) 삭제할까요? API 키가 즉시 작동을 멈추고 역할과 프로젝트 멤버십이 제거됩니다. 이 작업은 되돌릴 수 없습니다.",
+			"cancel": "취소",
+			"confirm": "삭제",
+			"deleting": "삭제하는 중…",
+			"error": "서비스 계정을 삭제하지 못했습니다. 다시 시도하세요."
+		},
+		"keys": {
+			"nameLabel": "키 이름",
+			"namePlaceholder": "예: GitHub Actions",
+			"expiryLabel": "만료",
+			"expiryOptional": "(선택)",
+			"create": "키 만들기",
+			"creating": "만드는 중…",
+			"empty": "아직 API 키가 없습니다.",
+			"revokeAria": "키 {{name}} 폐기",
+			"reveal": {
+				"title": "새 API 키를 복사하세요",
+				"description": "전체 키가 표시되는 것은 이번이 유일합니다. 안전한 곳에 보관하세요. 잃어버리면 새로 만들어야 합니다.",
+				"copyAria": "키 복사",
+				"copied": "클립보드에 복사했습니다",
+				"done": "완료"
+			},
+			"errors": {
+				"nameRequired": "키 이름을 입력하세요.",
+				"nameTooLong": "키 이름이 너무 깁니다(최대 100자).",
+				"createFailed": "키를 만들지 못했습니다. API 키가 아닌 계정으로 로그인한 상태에서 다시 시도하세요.",
+				"revokeFailed": "키를 폐기하지 못했습니다. 다시 시도하세요.",
+				"copyFailed": "클립보드에 복사하지 못했습니다. 키를 선택해 직접 복사하세요."
+			},
+			"revoke": {
+				"title": "API 키 폐기",
+				"description": "“{{name}}”을(를) 폐기할까요? 이 키를 사용하는 모든 것이 즉시 작동을 멈춥니다. 이 작업은 되돌릴 수 없습니다.",
+				"cancel": "취소",
+				"confirm": "키 폐기",
+				"revoking": "폐기하는 중…"
+			},
+			"count": "API 키: {{count}}",
+			"newKey": "새 키",
+			"createFirst": "첫 키 만들기",
+			"createDialog": {
+				"title": "API 키 만들기",
+				"description": "이 키는 이 계정으로 인증합니다. 생성 직후 한 번만 표시됩니다.",
+				"cancel": "취소"
+			},
+			"row": {
+				"created": "{{date}} 생성",
+				"expires": "{{date}} 만료",
+				"noExpiry": "만료 없음",
+				"lastUsed": "마지막 사용 {{date}}",
+				"neverUsed": "사용한 적 없음"
+			}
+		},
+		"roleDialog": {
+			"title": "역할 변경",
+			"description": "{{name}}이(가) 가질 워크스페이스 역할을 선택하세요. 이 역할이 허용하는 작업만 수행할 수 있습니다.",
+			"assign": "역할 저장",
+			"assigning": "저장하는 중…",
+			"fullAccessWarning": "이 역할은 모든 권한을 부여합니다. 이 계정의 API 키를 가진 누구든 전체 접근 권한을 갖게 됩니다."
+		},
+		"detail": {
+			"notFound": {
+				"title": "서비스 계정을 찾을 수 없습니다",
+				"description": "삭제되었을 수 있습니다."
+			},
+			"roles": {
+				"description": "이 계정이 워크스페이스에서 할 수 있는 일입니다. 새 계정은 역할이 없습니다.",
+				"none": "역할 없음: 이 계정은 아직 아무것도 할 수 없습니다.",
+				"change": "역할 변경",
+				"noneHint": "역할을 부여해야 작업을 할 수 있습니다.",
+				"readOnly": "이 계정의 역할을 볼 수는 있지만 변경할 수는 없습니다."
+			},
+			"badge": "서비스 계정",
+			"tabs": {
+				"overview": "개요",
+				"apiKeys": "API 키",
+				"roles": "역할"
+			},
+			"overview": {
+				"descriptionHint": "계정 목록과 프로젝트에 초대할 때 표시됩니다.",
+				"saveChanges": "변경 사항 저장",
+				"saved": "저장됨",
+				"saveFailed": "변경 사항을 저장하지 못했습니다. 다시 시도하세요.",
+				"idLabel": "ID",
+				"createdLabel": "생성일",
+				"updatedLabel": "수정일",
+				"deleteTitle": "이 서비스 계정 삭제",
+				"deleteHint": "API 키가 작동을 멈추고 역할과 프로젝트 멤버십이 제거됩니다."
+			}
+		}
+	},
+	"git": {
+		"cancel": "취소",
+		"setup": {
+			"dialogTitle": "{{host}}에서 {{provider}} 설정",
+			"dialogDescription": "Interstorm PRO가 {{host}}에 에이전트가 클론, 푸시, {{changeRequests}} 작업에 사용할 봇 ID를 만듭니다. 승인을 위해 {{host}}로 이동한 뒤 이곳으로 돌아옵니다.",
+			"name": "앱 이름(선택)",
+			"nameHelp": "플랫폼에서 봇이 표시되는 이름입니다. 비워 두면 기본값을 사용합니다.",
+			"org": "조직(선택)",
+			"orgHelp": "비워 두면 내 계정에 만들어집니다.",
+			"start": "{{host}}(으)로 계속",
+			"submitToken": "저장",
+			"public": "다른 계정에 설치 허용(공개 앱)",
+			"publicHelp": "프로젝트마다 서로 다른 사용자나 조직의 저장소를 사용할 때 필요합니다. 비공개 앱은 소유한 계정에만 설치할 수 있습니다.",
+			"next": "다음",
+			"tokenDescription": "Interstorm PRO는 {{host}}에서 직접 만든 액세스 토큰으로 연결합니다. 다음 단계에서 토큰을 붙여넣으세요.",
+			"host": "호스트",
+			"hostHelp": "인스턴스 주소입니다. 예: gitlab.example.com",
+			"kind": {
+				"label": "연결 방식",
+				"app": {
+					"title": "앱",
+					"help": "Interstorm PRO가 {{provider}}에 앱을 대신 만듭니다. 앱을 설치한 저장소로만 접근이 제한됩니다."
+				},
+				"bot_user": {
+					"title": "액세스 토큰",
+					"help": "프로젝트 또는 그룹 액세스 토큰을 붙여넣으세요. Interstorm PRO는 해당 봇 사용자로 동작합니다."
+				},
+				"token": {
+					"title": "액세스 토큰",
+					"help": "개인 액세스 토큰을 붙여넣으세요. 토큰 소유자로 동작하므로 전용 머신 사용자를 사용하세요."
+				}
+			},
+			"scope": {
+				"label": "사용 범위",
+				"project": {
+					"title": "이 프로젝트만",
+					"help": "이 프로젝트만 이 연결로 저장소를 연결할 수 있습니다."
+				},
+				"workspace": {
+					"title": "모든 프로젝트",
+					"help": "워크스페이스의 모든 프로젝트가 이 연결로 저장소를 연결할 수 있습니다.",
+					"noPermission": "Git 연결을 관리하는 워크스페이스 권한이 필요합니다."
+				},
+				"none": "여기에 연결을 추가할 권한이 없습니다."
+			}
+		},
+		"delete": {
+			"button": "제거",
+			"title": "이 연결을 제거할까요?",
+			"description": "{{host}}의 {{name}}을(를) 통해 연결된 저장소는 다른 연결로 다시 연결하기 전까지 동작하지 않습니다. 앱이나 토큰 자체는 플랫폼에서 삭제되지 않으므로, 더 이상 필요 없다면 플랫폼에서 직접 제거하세요.",
+			"confirm": "연결 제거",
+			"usage": {
+				"title": "이 연결을 사용하는 저장소 ({{count}}개):",
+				"others": "그 외 다른 프로젝트에 {{count}}개.",
+				"consequence": "저장소는 연결된 상태로 남지만 자격 증명이 없어 에이전트가 사용할 수 없습니다. 이후 각 저장소를 다른 연결에 다시 연결하세요."
+			}
+		},
+		"callback": {
+			"working": "설정을 마무리하는 중…",
+			"workingHint": "이 페이지를 열어 두세요.",
+			"failedTitle": "설정을 완료할 수 없습니다",
+			"back": "Git 설정으로 돌아가기"
+		},
+		"errors": {
+			"generic": "문제가 발생했습니다. 다시 시도해 주세요.",
+			"setupInvalid": "이 설정 링크가 유효하지 않거나 만료되었거나 이미 사용되었습니다. 설정을 다시 시작하세요.",
+			"identityExists": "이미 ID가 있습니다. 새로 설정하려면 먼저 제거하세요.",
+			"publicUrlRequired": "인스턴스의 공개 URL(PUBLIC_URL)이 설정되지 않아 플랫폼이 접근할 수 없습니다.",
+			"providerUnavailable": "Git 공급자 플러그인을 사용할 수 없습니다. 설치되어 있고 활성화되었는지 확인하세요.",
+			"providerRejected": "플랫폼이 요청을 거부했습니다. 사용한 계정의 권한을 확인하세요.",
+			"notFound": "찾을 수 없습니다."
+		},
+		"copy": "복사",
+		"copied": "복사됨"
+	}
+}

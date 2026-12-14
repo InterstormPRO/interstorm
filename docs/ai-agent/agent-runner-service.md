@@ -1,0 +1,214 @@
+# Agent Runner — `services/agent-runner` Implementation
+
+The `services/agent-runner` service is a Go service responsible for executing `llm`-type agent conversations using [Goose](https://github.com/block/goose) (via [ACP](https://agentclientprotocol.com/), the Agent Client Protocol) as the execution engine, and for brokering `acp`-type agent conversations to a user's own local coding CLI via `apps/acp-bridge`. It consumes trigger events from a Valkey Stream, manages Docker container lifecycles for `llm`-type agents, and streams conversation events back.
+
+It replaced `services/ai-agent` (Python, OpenHands SDK), which has been fully removed from the repository.
+
+## Table of Contents
+
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Valkey Stream Protocol](#valkey-stream-protocol)
+- [Conversation Execution](#conversation-execution)
+- [Artifacts](#artifacts)
+- [Docker Container Strategy](#docker-container-strategy)
+- [Repository Access](#repository-access)
+- [Skills & MCP Server Injection](#skills--mcp-server-injection)
+- [Pause / Resume / Stop / Heartbeat](#pause--resume--stop--heartbeat)
+- [HTTP Surface](#http-surface)
+- [Environment Variables](#environment-variables)
+
+---
+
+## Technology Stack
+
+| Component | Choice | Reason |
+|---|---|---|
+| Execution engine | [Goose](https://github.com/block/goose) `goose serve`, driven over ACP (HTTP + SSE) | No Go SDK equivalent to OpenHands exists; ACP is a stable, documented wire protocol Goose implements natively |
+| Container orchestration | Docker Engine API (`github.com/moby/moby/client`) | Direct control over container lifecycle — no framework wrapper equivalent to OpenHands' `DockerWorkspace` exists for Go |
+| Stream consumer/producer | `github.com/redis/go-redis/v9` (Valkey-compatible) | Consume `interstorm:agent:triggers`, publish `interstorm:agent:events` |
+| DB client | `github.com/jmoiron/sqlx` + `github.com/jackc/pgx/v5` | Read agent config, write conversation status/events |
+| HTTP | Go stdlib `net/http` | Serves the ACP bridge WebSocket + two internal endpoints + `/llm/models`; no framework needed for this small a surface |
+
+---
+
+## Project Structure
+
+```
+services/agent-runner/
+├── go.mod / go.sum
+├── Dockerfile
+├── cmd/agent-runner/
+│   └── main.go                    # wiring: config, repos, executor, consumer, HTTP server
+├── internal/
+│   ├── acp/                       # ACP-over-HTTP+SSE client (initialize, session/new, session/prompt)
+│   ├── acpbridge/                 # acp-type dispatch: WebSocket registry + HTTP server
+│   ├── agent/                     # domain types: Config, Trigger, Skill, MCPServer, EnvVar
+│   ├── artifactclient/            # uploads a turn's files to services/api's agent attachment endpoints
+│   ├── chatsandbox/                # process-local registry of paused chat sandboxes (continuity across turns)
+│   ├── chatloop/                  # agent_type=chat execution: direct LLM loop + MCP tools, no sandbox (see chat-agent.md)
+│   ├── config/                    # env var settings + the per-agent rollout Gate
+│   ├── executor/                  # ties sandbox lifecycle + acp.Client into one conversation turn
+│   ├── handler/                   # per-trigger dispatch: Gate check, executor.Run, event persistence/publishing
+│   ├── messaging/                 # Valkey stream consumer, control-message routing, event/status publisher
+│   ├── registry/                  # process-local map of conversation_id → in-flight turn's cancel func
+│   ├── repository/postgres/       # agent config + conversation status/event repositories
+│   ├── sandbox/                   # Docker container lifecycle for the Goose sandbox
+│   └── secret/                    # AES-256-GCM encrypt/decrypt for LLM API keys and agent env vars
+└── test/e2e/                      # automated E2E suite: real Docker/Postgres/Valkey via testcontainers-go +
+                                    # sandbox.Manager, gated on INTERSTORM_E2E=1, run by the test-e2e CI job
+```
+
+Every real-infra behavior this service has (Docker/Postgres/Valkey/a real `goose serve` container) is covered by `test/e2e/` — see that directory's `common_env_test.go` doc comment and each test file's own doc comment for what it exercises. This used to be a set of manually-run `internal/*/livecheck*` programs, not wired into CI; they were replaced by this automated suite (see `.github/workflows/agent-runner-pr-ci.yml`'s `test-e2e` job).
+
+---
+
+## Valkey Stream Protocol
+
+### Inbound stream: `interstorm:agent:triggers`
+
+`services/api` publishes to this stream. `agent-runner` consumes it via a single consumer group (`agent-runner-workers`) — it is the only consumer of this stream (see [config.Gate's doc comment](../../services/agent-runner/internal/config/gate.go) for why that wasn't always true, back when `services/ai-agent` also read it independently).
+
+Each new-conversation trigger is handled in its own goroutine, up to `WORKER_CONCURRENCY` at a time — but **two triggers for the same `conversation_id` never run concurrently**, regardless of how close together they arrive (e.g. a user sending two chat messages back to back). `internal/messaging.Consumer` acquires a per-`conversation_id` lock before dispatching a trigger to `handler.Handle`, and holds it for that trigger's entire handling — a second trigger for the same conversation queues behind the first rather than racing it. This matters because a turn's `event_index` allocation (`ConversationRepository.NextEventIndex`, read once per turn and then incremented purely in-memory) and the in-flight-turn registry (`internal/registry.Conversations`, below) are both only safe under that guarantee.
+
+The same stream also carries **control messages** (`agent.stop` / `agent.pause` / `agent.heartbeat`) for an already-running conversation, distinguished from a new-conversation trigger by the entry's own `type` field — there is no separate REST endpoint for pause/resume/stop the way `services/ai-agent` exposed one.
+
+**New-conversation trigger fields:**
+
+| Field | Type | Description |
+|---|---|---|
+| `trigger_type` | string | `task_assigned` \| `comment_mention` \| `chat_message` \| `description_write` \| `automation_message` |
+| `conversation_id` | UUID | Pre-allocated by the API |
+| `agent_id` | UUID | |
+| `project_id` | UUID | |
+| `task_id` / `comment_id` / `chat_session_id` | UUID? | Present depending on `trigger_type` |
+| `message` | string | User message text |
+| `actor_member_id` | UUID? | Project member who triggered the agent; absent for automation-originated triggers |
+| `repo_plugin_ids` | string | Comma-separated repo-plugin IDs available to this trigger |
+
+### Outbound stream: `interstorm:agent:events`
+
+`agent-runner` appends every conversation event here as a durable log. Nothing in `services/api` currently consumes this stream directly — conversation history is read from Postgres (`agent_conversation_events`, written by `agent-runner` itself via `ConversationRepository.InsertEvent`/`NextEventIndex`, seeded per-conversation so a resumed chat turn's events continue the same index sequence rather than restarting at 0); live UI updates go through the separate `interstorm.events` Pub/Sub channel below.
+
+### `interstorm.events` (Pub/Sub)
+
+Every individual conversation event *and* every status transition is published here for `services/realtime`'s WebSocket fan-out — not just terminal events.
+
+### `interstorm:agent:conversation_status` (stream)
+
+A terminal status (`finished` / `failed` / `stopped` — never `paused`) is appended here once a conversation ends. `services/api`'s automation engine consumes this to resume a graph walk paused at a `trigger_ai_agent` node.
+
+---
+
+## Conversation Execution
+
+The core flow, in `internal/executor/executor.go`'s `Run`:
+
+1. Decrypt the agent's LLM API key and any per-agent environment variables (`internal/secret.Encryptor`).
+2. Resolve the LLM provider to Goose's own env var shape (`GOOSE_PROVIDER`, `GOOSE_MODEL`, and a provider-specific API key env var — see `resolveProviderEnv`). A handful of Interstorm PRO's `llm_provider` values don't match the provider id Goose actually registers them under (verified directly against `block/goose`'s source, not its docs site — see `gooseProviderID`'s doc comment): `"gemini"` is Goose's `"google"` provider, and `"deepseek"` is Goose's `"custom_deepseek"`. An unmapped mismatch here means every conversation for that provider silently fails to initialize at all, with no ACP-level error to surface — this is why `gooseProviderID` exists as an explicit alias table rather than passing `llm_provider` straight through.
+3. Start a dedicated sandbox container (`sandbox.Manager.Start`) — or, for a resumed chat turn, reuse an existing one (see [Pause / Resume / Stop / Heartbeat](#pause--resume--stop--heartbeat)).
+4. Complete the ACP handshake: `initialize`, then `session/new` with the working directory and the agent's MCP server list (see [Skills & MCP Server Injection](#skills--mcp-server-injection)).
+5. Build the turn's message. For a cold start this folds together the agent's system prompt, its enabled skills' content, project/trigger context, and the user's message into one string — Goose's `session/new` has no system-message-suffix channel the way OpenHands SDK's `AgentContext` did, confirmed empirically against a real `goose serve`, so everything rides in the turn's own message instead (`internal/executor/prompt.go`). A resumed turn sends just the new message — the agent already has full context from earlier turns.
+6. `session/prompt` the message, capped at `MaxIterations` tool calls (default 50) and `TimeoutMinutes` (default 30) — Goose enforces no turn cap of its own, confirmed in the protocol spike where a non-converging reply produced 600+ tool-call cycles with no backoff.
+7. Every `session/update` notification is forwarded to `onEvent`, supplied by the caller (`handler.Handle`) — `Run` itself has no Valkey/Postgres dependency, so it stays testable without either.
+
+`Run` does **not** tear the sandbox down itself, on success or on error — that decision belongs to the caller, since whether to keep a sandbox alive depends on whether the trigger is chat-type and whether an interruption was a pause or a full stop, information `Run` doesn't have. See `Result`'s doc comment.
+
+After `Run` returns, `handler.Handle` makes one more best-effort ACP call before persisting the turn: `_goose/unstable/session/info` (`acp.Client.SessionInfo`) — a Goose-specific extension outside the standard ACP spec, verified directly against a real, pinned Goose container the same way every other wire shape in `internal/acp` is. If Goose has named the session (its `title` is no longer the `"New Chat"` default it starts every session with), that title is copied onto `agent_conversations.title`, unless the user has already renamed the conversation directly. Bounded by its own short timeout independent of the handler's own long-lived context — a stalled peer must not be able to wedge the turn goroutine over what is purely a naming nicety.
+
+---
+
+## Artifacts
+
+A successful **escalated (Code Interpreter)** turn can leave files in its sandbox — a chart, a `.docx`/`.xlsx` report, an HTML page. They become conversation attachments (user guide: [chat-tab.md](../product/chat-tab.md#artifacts); event shape: [chat-agent.md](chat-agent.md#artifacts)). The flow, in `internal/executor/artifacts.go` and `internal/handler/artifacts.go`:
+
+1. `Executor.CollectArtifacts(ctx, handle, since)` runs `find` through `sandbox.Backend.Exec` — the only filesystem access the sandbox contract offers — for files written after the turn started, then reads each one as base64 on stdout. Bounds: **12 files** per turn, **8 MiB** per file (headroom under the API's 10 MiB inline cap), **24 MiB** total. Excluded: what the executor itself wrote at cold start (`.goosehints`, `.agents/skills`, the carried-over conversation-context file), dependency/cache trees (`node_modules`, `.venv`, `__pycache__`, `.cache`, `.npm`, `.git`) and every dotfile anywhere — configuring files must never be served back to a reader.
+2. `handler.publishTurnArtifacts` uploads each file through `internal/artifactclient` — `POST /api/v1/agents/me/conversations/{id}/attachments`, multipart, one file per request, authenticated with the agent's own derived key — and remembers what it attached.
+3. The model may also have attached something itself with the MCP `attach_conversation_file` tool, which talks to `services/api` directly and never passes through this process; so the client then lists the conversation and takes every row newer than `since` as this turn's.
+4. Every file found is persisted as an `attachment` conversation event, oldest first and before `turn_end`, carrying `attachment_id`, `file_id`, name/MIME/size, `created_at` and a browser-facing `url` whose route differs for project and global conversations.
+
+It runs only when the turn succeeded **and** was escalated over a live handle, and it runs before any teardown, so the sandbox is still there. The whole step is best-effort: a failed collection or upload logs a warning and never fails a turn whose reply the user already has. A plain (fast) chat turn has no workspace, so it collects nothing.
+
+---
+
+## Docker Container Strategy
+
+- Each conversation gets a **dedicated Docker container**, started via the Docker Engine API directly (`internal/sandbox.Manager`).
+- The sandbox image is `services/agent-server/Dockerfile` — Goose plus Node.js and the Interstorm PRO MCP package pre-installed. **Must** be this image, not raw upstream Goose: the raw image has no Node.js, so the built-in Interstorm PRO MCP server can never start, and Goose does not surface that failure as an ACP error — `session/new` just hangs forever instead. This is why `executor.Run` derives a bounded `context.WithTimeout` from `cfg.TimeoutMinutes` (falling back to 30 minutes) for the whole ACP handshake/prompt sequence, rather than trusting the call to fail fast on its own.
+- The container is stopped and removed by `sandbox.Manager.Stop`, called explicitly by the caller once it decides teardown is appropriate (see [Conversation Execution](#conversation-execution) above) — not automatically on every turn's end, since a paused chat conversation's container stays alive between turns.
+- Containers are placed on this process's own Docker network, isolated from other Interstorm PRO service containers.
+- Port allocation: a configurable port pool (`PORT_POOL_START`/`PORT_POOL_SIZE`, default `10000`–`10099`) tracked in-process; a port is claimed on `Start` and released on `Stop`.
+- **Container resource limits**, matching `services/ai-agent`'s own defaults:
+  - CPU: 2 cores
+  - Memory: 4 GB
+
+---
+
+## Repository Access
+
+`agent-runner` **never clones a repository itself**. Reading, cloning, committing, pushing and reviewing happen inside the sandbox, driven by the agent's own tool calls against the built-in Interstorm PRO MCP server (`apps/mcp`, running as `npx @interstormpro/interstorm-mcp` inside the container — see [Skills & MCP Server Injection](#skills--mcp-server-injection)). The Git tools call `services/api`, which resolves the repository's provider and mints a short-lived, repository-scoped credential for each git command; git receives it through a credential helper, so no token is ever in a remote URL, a file, the environment or tool output.
+
+See [git-agent-workflow.md](git-agent-workflow.md) for the tools, the credential helper and the workspace protocol.
+
+---
+
+## Skills & MCP Server Injection
+
+### Skills
+
+`internal/repository/postgres/agent_repository.go` reads an agent's skills directly from the `agent_skills` table. **Unlike `services/ai-agent`, this is not merged with Interstorm PRO's default skill set or any plugin-contributed skills** — `services/ai-agent`'s `builder.load_default_skills()` fetched and merged those in at conversation-run time (`merge_skills_by_name`); `agent-runner` has no equivalent step. Every row with `is_enabled = true` is materialized under `.agents/skills/<name>/SKILL.md` for Goose's own skill discovery (`internal/executor/skills.go`) instead of being folded into the prompt; a row attached from the workspace catalog also carries its package's other files, written beside `SKILL.md` at their original relative paths with the mode the import recorded (0755 for scripts), so a manifest that says `./scripts/report.py` finds an executable there. Trigger-based (keyword-activated) skill selection has no Goose analog, so it is still unused. See `agent.Skill`'s doc comment.
+
+Multi-file skills (workspace catalog: `skill_packages` + `skill_package_files`) reach a sandbox agent through the same path — the runner joins `skill_package_files` by the `agent_skills.package_id` of each enabled row. A `chat` agent has no filesystem, so `internal/chatloop/context.go` folds the manifest into the system prompt and lists the package's files with an explicit note that they cannot be opened or executed there: the instructions still apply, the scripts do not run. A Claude Code `provider_cli` agent gets the same files under `~/.claude/skills/<name>/` via `providercli`'s `SyncFiles`.
+
+### MCP Servers
+
+`internal/executor/executor.go`'s `buildMCPServers` sends the agent's own configured `agent_mcp_servers` rows first, then always appends the built-in Interstorm PRO MCP server last (so it can't be shadowed by a same-named user entry) whenever `INTERSTORM_API_URL` is configured. The server authenticates as the agent itself: `internal/repository/postgres/agent_key_repository.go` provides the agent's own API key (an `api_keys` row of its account; derived from `ENCRYPTION_KEY` and the agent id, so it is stable across conversations and only its hash is stored). The wire shape is ACP's real schema (a `type`-discriminated stdio/http/sse enum, `env` as an array of `{name, value}` pairs) — verified against the spec directly after a hand-guessed shape omitting both made `session/new` hang. `oauth`-transport servers (a value the DB schema allows) have no ACP equivalent yet and are skipped.
+
+---
+
+## Pause / Resume / Stop / Heartbeat
+
+There is no REST equivalent to `services/ai-agent`'s `/conversations/:id/pause` etc. — control is entirely message-driven, via `agent.stop` / `agent.pause` / `agent.heartbeat` entries on `interstorm:agent:triggers`, handled by `internal/messaging.Consumer`'s `ControlHandler`:
+
+- **In-flight turn**: `internal/registry.Conversations` is a process-local map of `conversation_id` → the running turn's `context.CancelFunc`, plus which of `stop`/`pause` was requested — read back by the goroutine actually running that turn once its context is cancelled, to decide whether to tear the sandbox down (`stop`) or hand it to `chatsandbox.Registry` to keep alive (`pause`). `Register` returns an ownership token that `Unregister` must present back; this exists specifically so a turn only ever clears the registry entry it itself created, not a newer turn's — belt-and-suspenders alongside the per-`conversation_id` serialization described above.
+- **Paused chat sandbox**: `internal/chatsandbox.Registry` holds live `*acp.Client`s (already past `initialize`) for chat conversations between turns. A `chat_message` trigger for a conversation already in this registry resumes the same container instead of cold-starting a new one. `agent.heartbeat` extends its idle deadline; a background reaper (`cmd/agent-runner/main.go`) tears down any entry that's gone idle past `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES` and isn't currently mid-turn. `agent.stop` for a conversation with no in-flight turn checks this registry directly and tears the sandbox down if found there. `Handler.TeardownPausedChatSandbox` — the shared teardown path both the reaper and `agent.stop` call — re-checks `InFlight.IsRegistered` immediately before popping the sandbox, so a turn that started resuming the same conversation in the meantime (registered before it ever reads the sandbox — see `Handle`'s own comment on that ordering) isn't torn down out from under it.
+- **Multi-replica note** (same limitation `services/ai-agent` had): both registries above are process-local. In a multi-replica deployment, a control message is only actionable on whichever replica actually holds that conversation's turn/sandbox — nothing here routes it to the right one.
+
+---
+
+## HTTP Surface
+
+`internal/acpbridge.Server` (default `:8080`, `HTTP_ADDR`) — this is a much smaller surface than `services/ai-agent`'s REST API, because conversation status/events are read directly from Postgres by `services/api` rather than proxied through this service at all:
+
+| Method | Path | Description |
+|---|---|---|
+| `GET` | `/agent-bridge/ws` | WebSocket endpoint an `apps/acp-bridge` daemon connects to for `acp`-type agent dispatch |
+| `GET` | `/agent-bridge/status/{agentId}` | Internal — is this agent's bridge daemon currently connected? Proxied by `services/api` |
+| `POST` | `/agent-bridge/disconnect/{agentId}` | Internal — force-disconnect an agent's bridge daemon. Proxied by `services/api` |
+| `GET` | `/llm/models` | Static provider/model catalog (`data/llm_models.json`), proxied by `services/api`'s `GetLLMModels` |
+
+The three internal endpoints require `X-Internal-Token` matching `INTERNAL_API_KEY` — `services/api`'s `AI_AGENT_INTERNAL_KEY` must equal this value.
+
+`/agent-bridge/ws` authenticates after the upgrade, with the `hello` frame (agent id plus bridge token). Because that handshake is unauthenticated until the frame arrives, it is bounded: at most `maxPendingHellos` (128) handshakes in flight per agent-runner process — excess upgrades get `503` before the socket is accepted — the `hello` frame may not exceed 1 KiB, and a peer that sends no `hello` within 10 s is closed. The 10 MiB bridge frame limit applies only after the token checks out. Anyone exempting this path from an edge/browser authentication layer inherits that bound and must not remove it.
+
+---
+
+## Environment Variables
+
+| Variable | Required | Description |
+|---|---|---|
+| `VALKEY_URL` | ✅ | e.g. `redis://valkey:6379/0` |
+| `DATABASE_URL` | ✅ | PostgreSQL connection string |
+| `ENCRYPTION_KEY` | ✅ | 64-char hex; must equal `services/api`'s own `ENCRYPTION_KEY` |
+| `AGENT_SERVER_IMAGE` | ✅ | Deliberately no hardcoded default — must be a digest- or tag-pinned reference to `services/agent-server/Dockerfile`, chosen deliberately |
+| `INTERNAL_API_KEY` | ✅ | Shared secret for `services/api`'s calls into the internal HTTP endpoints above; must equal `services/api`'s `AI_AGENT_INTERNAL_KEY` |
+| `AGENT_RUNNER_ALLOWED_AGENT_IDS` | ✅ | Comma-separated agent UUIDs, or `*` for every agent — see `config.Gate`'s doc comment |
+| `INTERSTORM_API_URL` / `INTERSTORM_GATEWAY_URL` | | Internal URLs the Interstorm PRO MCP server calls out to |
+| `PORT_POOL_START` / `PORT_POOL_SIZE` | | Container port pool. Default: `10000` / `100` |
+| `WORKER_CONCURRENCY` | | Trigger goroutines in flight at once. Default: `5` |
+| `CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES` | | Idle timeout before the reaper tears down a paused chat sandbox. Default: `3` |
+| `SANDBOX_POD_READY_TIMEOUT` | | Kubernetes only: positive Go duration for a sandbox Pod to obtain an IP, including node provisioning. Default: `5m`; `60s` restores the old wait. Covers conversation Jobs and static environments, separately from HTTP readiness; caller deadlines still apply. |
+| `HTTP_ADDR` | | Address `internal/acpbridge.Server` listens on. Default: `:8080` |
+| `LLM_MODELS_PATH` | | Path to the static model catalog. Default: `./data/llm_models.json` |
+| `LOG_LEVEL` | | Default: `info` |
+| `INTERSTORM_MCP_DEV_SOURCE_DIR` | | Dev-only: a host path to a local `apps/mcp` checkout. When set, every sandbox runs the built-in Interstorm PRO MCP server from this mount instead of the image's globally npm-installed `@interstormpro/interstorm-mcp` — a local `apps/mcp` change is live on the next conversation with no npm publish or image rebuild. See `sandbox.Config.MCPDevSourceDir`'s doc comment for the sibling-container path-resolution gotcha (this is a *host* path, resolved by the Docker daemon, not a path inside this container). |

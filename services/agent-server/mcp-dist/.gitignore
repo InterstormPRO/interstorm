@@ -1,0 +1,8 @@
+# Populated only at image-build time by .github/workflows/fork-images.yml —
+# it packs apps/mcp/build into a tarball here (plus a FORK_REV marker), which
+# services/agent-server/Dockerfile then installs over the npm one. Nothing in
+# this directory is ever committed: the wildcard keeps a stray local pack from
+# turning into diff noise, and this file is what keeps the directory itself in
+# git (a Dockerfile COPY of a missing directory fails every other build path).
+*
+!.gitignore

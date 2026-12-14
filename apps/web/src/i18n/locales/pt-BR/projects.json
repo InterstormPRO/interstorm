@@ -1,0 +1,4164 @@
+{
+	"project": {
+		"notFound": "Projeto não encontrado ou acesso negado.",
+		"settingsPage": {
+			"title": "Configurações",
+			"subtitle": "Configure as opções, papéis e permissões do projeto",
+			"nav": {
+				"general": "Geral",
+				"roles": "Papéis",
+				"taskStatuses": "Status de tarefas",
+				"taskTypes": "Tipos de tarefa",
+				"customFields": "Campos personalizados",
+				"data": "Dados",
+				"git": "Git",
+				"jev": "Jev IA",
+				"dangerZone": "Zona de perigo",
+				"plugins": "Plugins",
+				"export": "Exportar",
+				"protocols": "Atas de reunião",
+				"documents": "Documentos"
+			},
+			"pluginTab": {
+				"noPermission": {
+					"title": "Você não tem permissão para ver esta aba",
+					"description": "Peça a um proprietário ou administrador do projeto para conceder acesso a {{pluginName}}."
+				}
+			}
+		},
+		"git": {
+			"title": "Repositórios Git",
+			"description": "Repositórios em que os agentes deste projeto podem trabalhar, por meio das conexões abaixo.",
+			"empty": {
+				"title": "Nenhum repositório vinculado",
+				"description": "Vincule um repositório para que os agentes deste projeto leiam o código, abram pull requests e respondam a menções.",
+				"readOnly": "Você precisa de acesso de escrita do Git neste projeto para vincular repositórios.",
+				"noConnection": "Adicione primeiro uma conexão e depois vincule repositórios por meio dela."
+			},
+			"noProviders": "Nenhum provedor Git instalado. Peça a um administrador que instale um.",
+			"link": {
+				"platform": "Plataforma",
+				"repository": "Repositório",
+				"placeholder": "proprietário/nome ou URL do repositório",
+				"button": "Vincular",
+				"open": "Vincular um repositório",
+				"cancel": "Cancelar",
+				"help": "Cole a URL do repositório ou digite proprietário/nome.",
+				"noConnection": "Adicione uma conexão do {{provider}} acima antes de vincular um repositório.",
+				"connection": "Conexão",
+				"anyConnection": "Qualquer conexão que consiga vê-lo",
+				"connectionHelp": "Escolha uma quando várias conexões enxergarem o repositório, por exemplo duas organizações.",
+				"description": "Descrição (opcional)",
+				"descriptionPlaceholder": "ex.: Cliente web do produto",
+				"descriptionHelp": "Diz aos agentes para que serve este repositório, para que escolham o correto. Até 1000 caracteres.",
+				"title": "Vincular um repositório",
+				"dialogDescription": "Escolha a plataforma e o repositório com os quais os agentes deste projeto vão trabalhar."
+			},
+			"picker": {
+				"browse": "Explorar repositórios",
+				"unsupported": "Esta conexão não consegue listar repositórios. Feche esta janela e digite o caminho ou a URL.",
+				"error": "Não foi possível carregar a lista. Feche esta janela e digite o caminho ou a URL.",
+				"empty": "Nenhum repositório encontrado.",
+				"linked": "Vinculado",
+				"private": "Privado",
+				"title": "Explorar repositórios",
+				"description": "Role por tudo o que esta conexão enxerga e escolha um para preencher o repositório."
+			},
+			"unlink": {
+				"button": "Desvincular",
+				"confirm": "Confirmar",
+				"cancel": "Cancelar"
+			},
+			"resumed": "Bem-vindo de volta. Vincule {{repository}} agora.",
+			"access": {
+				"title": "Esta conexão não enxerga este repositório",
+				"description": "O aplicativo do {{provider}} só enxerga repositórios das contas em que está instalado. Instale-o em {{owner}} (você irá à plataforma e voltará aqui) e vincule novamente.",
+				"descriptionNoOwner": "O aplicativo do {{provider}} só enxerga repositórios das contas em que está instalado. Escolha onde instalá-lo (você irá à plataforma e voltará aqui) e vincule novamente.",
+				"button": "Instalar em {{owner}}",
+				"buttonNoOwner": "Escolher onde instalar",
+				"connection": "Conexão a instalar",
+				"choose": "Escolha uma conexão"
+			},
+			"errors": {
+				"generic": "Algo deu errado. Tente novamente.",
+				"setupInvalid": "Este link é inválido, expirou ou já foi usado. Comece de novo.",
+				"identityExists": "Já existe uma identidade aqui.",
+				"publicUrlRequired": "A URL pública da instância (PUBLIC_URL) não está configurada.",
+				"providerUnavailable": "O plugin do provedor Git está indisponível.",
+				"providerRejected": "A plataforma recusou a solicitação.",
+				"providerDetail": "Detalhes da plataforma: {{message}}",
+				"notFound": "Não encontrado.",
+				"accessNotGranted": "A conexão não enxerga este repositório.",
+				"noIdentity": "Ainda não há nenhuma conexão disponível para esta plataforma. Adicione uma em Conexões.",
+				"alreadyLinked": "Este repositório já está vinculado ao projeto.",
+				"identityRequired": "Várias conexões enxergam este repositório. Escolha qual usar.",
+				"notVisible": "Nenhuma das conexões do projeto enxerga este repositório. Adicione uma conexão com acesso a ele (no GitLab, um token desse projeto ou do grupo dele) e tente novamente.",
+				"descriptionTooLong": "A descrição é longa demais (no máximo 1000 caracteres)."
+			},
+			"triggerKinds": {
+				"mention": {
+					"label": "Menção",
+					"description": "Alguém menciona o bot em um comentário, revisão ou descrição."
+				},
+				"own_cr_feedback": {
+					"label": "Feedback no seu pull request",
+					"description": "Uma revisão ou comentário chega a um pull request aberto por este agente."
+				},
+				"ci_failure": {
+					"label": "Falha de CI no seu pull request",
+					"description": "Uma verificação falha no último commit de um pull request aberto por este agente (no máximo algumas tentativas)."
+				},
+				"review_request": {
+					"label": "Revisão solicitada",
+					"description": "O bot é solicitado como revisor, quando a plataforma permite."
+				},
+				"assignment": {
+					"label": "Atribuição",
+					"description": "O bot é atribuído a uma issue ou pull request, quando a plataforma permite."
+				},
+				"label": {
+					"label": "Rótulo",
+					"description": "O rótulo \"interstorm\" (ou \"interstorm:<identificador do agente>\") é adicionado a uma issue ou pull request."
+				},
+				"auto_review": {
+					"label": "Revisar todos os pull requests",
+					"description": "Revisa automaticamente cada novo pull request. Desativado até você ativar; rascunhos e pull requests do próprio agente são ignorados."
+				}
+			},
+			"repositories": {
+				"title": "Repositórios",
+				"description": "Os agentes deste projeto podem trabalhar nestes repositórios.",
+				"mention": "Mencionar nos comentários:",
+				"noDescription": "Sem descrição",
+				"addDescription": "Adicionar uma descrição",
+				"editDescription": "Editar descrição",
+				"saveDescription": "Salvar",
+				"cancelDescription": "Cancelar",
+				"descriptionLabel": "Descrição do repositório"
+			},
+			"automation": {
+				"title": "Automação",
+				"description": "Defina como a atividade do Git inicia seus agentes.",
+				"locked": "Primeiro vincule um repositório. Estas configurações valem para os repositórios vinculados a este projeto.",
+				"responder": {
+					"label": "Respondedor padrão",
+					"none": "Sem respondedor padrão",
+					"help": "Responde a menções, rótulos e pedidos de revisão que não citam nenhum agente. Adicione \"agent:<handle>\" a uma menção para escolher outro agente.",
+					"warning": "Sem respondedor padrão, menções que não citam nenhum agente são ignoradas."
+				},
+				"minPermission": {
+					"label": "Acesso mínimo para iniciar um agente",
+					"help": "Quem tem menos acesso ao repositório pode comentar, mas o agente não será executado."
+				},
+				"permission": {
+					"read": "Leitura",
+					"triage": "Triagem",
+					"write": "Escrita",
+					"maintain": "Manutenção",
+					"admin": "Administrador"
+				},
+				"paused": {
+					"label": "Pausar a automação",
+					"help": "Enquanto pausada, nenhuma atividade do Git inicia um agente. Execuções em andamento terminam."
+				},
+				"save": "Salvar",
+				"saved": "Salvo.",
+				"advanced": "Avançado"
+			},
+			"usage": {
+				"title": "Como usar",
+				"description": "Três maneiras de iniciar um agente a partir da sua plataforma Git.",
+				"mention": {
+					"title": "Mencione o bot",
+					"description": "Comente em um issue ou pull request. O respondedor padrão responde."
+				},
+				"pick": {
+					"title": "Escolha um agente",
+					"description": "Adicione agent:<handle> à menção para escolher qual agente responde."
+				},
+				"label": {
+					"title": "Adicione um rótulo",
+					"description": "Adicione o rótulo \"interstorm\" a um issue ou pull request."
+				},
+				"automatic": "Os agentes também podem iniciar sozinhos, por exemplo para acompanhar seus pull requests ou revisar cada novo. Ative isso na aba Git de cada agente."
+			},
+			"connections": {
+				"title": "Conexões",
+				"description": "Os aplicativos do GitHub e tokens de acesso que o Interstorm PRO usa para alcançar seus repositórios. Um projeto pode ter vários, de organizações diferentes; cada um é compartilhado por todos os projetos ou limitado a este.",
+				"add": "Adicionar {{provider}}",
+				"empty": {
+					"title": "Nenhuma conexão ainda",
+					"description": "Adicione uma conexão para que o Interstorm PRO alcance seus repositórios. Use um aplicativo ou cole um token de acesso se sua plataforma não tiver aplicativos.",
+					"noPermission": "Peça a alguém que possa gerenciar conexões Git para adicionar uma."
+				},
+				"scope": {
+					"shared": "Todos os projetos",
+					"project": "Este projeto"
+				},
+				"expires": "Expira em {{date}}",
+				"expired": "Expirado",
+				"remove": "Remover"
+			},
+			"webhook": {
+				"title": "Os eventos deste repositório não estão chegando ao Interstorm PRO",
+				"description": "O Interstorm PRO não conseguiu registrar um webhook neste repositório por meio desta conexão.",
+				"permissionHint": "A causa mais comum é um token sem permissão para gerenciar webhooks (a função Maintainer no GitLab, a permissão Webhooks no GitHub). Dê essa permissão ao token (no GitLab, crie um novo token com a função Maintainer e adicione-o como conexão) e tente novamente.",
+				"retry": "Tentar novamente",
+				"descriptionNotTried": "O Interstorm PRO ainda não registrou um webhook neste repositório (por exemplo, ele veio de uma versão anterior do plugin). Registre-o para começar a receber eventos.",
+				"register": "Registrar webhook",
+				"failed": "Ainda não foi possível registrar o webhook."
+			},
+			"reconnect": {
+				"title": "Este repositório não tem conexão",
+				"description": "A conexão dele foi excluída, então nada pode usá-lo. Reconecte-o por uma conexão que consiga vê-lo.",
+				"noConnection": "A conexão dele foi excluída. Adicione primeiro uma conexão que consiga vê-lo e depois reconecte.",
+				"button": "Reconectar"
+			}
+		}
+	},
+	"agents": {
+		"artifacts": {
+			"diagramLabel": "Diagrama",
+			"diagramError": "Não foi possível renderizar o diagrama. Exibindo o código-fonte.",
+			"rendering": "Renderizando diagrama…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "Pré-visualização de HTML",
+			"preview": "Pré-visualizar",
+			"download": "Baixar",
+			"attachmentsTitle_one": "Arquivo anexado",
+			"attachmentsTitle_other": "Arquivos anexados",
+			"imageAlt": "{{name}}",
+			"loading": "Carregando…",
+			"loadError": "Não foi possível carregar o arquivo.",
+			"preparingPreview": "Preparando a pré-visualização…",
+			"previewUnavailable": "Não é possível visualizar este arquivo aqui. Baixe-o para abri-lo.",
+			"inTask": "na tarefa",
+			"attachToTask": "Anexar à tarefa",
+			"attachDialog": {
+				"title": "Anexar à tarefa",
+				"description": "Vincule {{fileName}} a uma tarefa deste projeto. A tarefa mostrará o mesmo arquivo — nada é copiado.",
+				"searchTasks": "Pesquisar tarefas…",
+				"noTasks": "Nenhuma tarefa encontrada.",
+				"attach": "Anexar",
+				"alreadyAttached": "Já anexado",
+				"failed": "Não foi possível anexar o arquivo à tarefa."
+			},
+			"kind": {
+				"image": "Imagem",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "Texto",
+				"json": "JSON",
+				"office": "Documento do Office",
+				"file": "Arquivo"
+			},
+			"user": {
+				"attachmentsTitle_one": "Arquivo anexado",
+				"attachmentsTitle_other": "Arquivos anexados"
+			}
+		},
+		"createDialog": {
+			"title": "Criar agente",
+			"step1Description": "Defina a identidade do seu agente",
+			"step2Description": "Configure o modelo de IA que alimenta seu agente",
+			"step3DescriptionGlobal": "{{name}} foi criado com a função global padrão. Mantenha-a, escolha outra ou remova-a.",
+			"step3DescriptionProject": "Escolha o papel do agente neste projeto",
+			"stepIndicator": "{{step}} / {{total}}",
+			"startFromPreset": "Começar a partir de um preset",
+			"nameLabel": "Nome",
+			"handleLabel": "Identificador",
+			"handleHint": "Derivado automaticamente do nome. Usado para @menções em comentários.",
+			"projectRoleLabel": "Papel no projeto",
+			"projectRoleHint": "Controla o que o agente pode ler e modificar neste projeto.",
+			"agentTypeLabel": "Tipo de agente",
+			"agentTypeLLM": "LLM (chave de API)",
+			"agentTypeLLMHint": "O Interstorm PRO chama diretamente a API de um modelo e executa o agente em um contêiner isolado no servidor que hospeda o Interstorm PRO.",
+			"agentTypeACP": "ACP (CLI local)",
+			"agentTypeACPHint": "Delega a uma CLI de código que você mesmo executa — Claude Code, Codex, Gemini CLI ou um servidor ACP personalizado.",
+			"agentTypeProviderCLI": "CLI de provedor",
+			"agentTypeProviderCLIHint": "Executa Claude Code, Codex, Cursor ou Gemini CLI em um ambiente estático hospedado pelo Interstorm PRO, controlado da mesma forma que um agente LLM.",
+			"agentTypeChat": "Agente de chat rápido",
+			"agentTypeChatHint": "Responde em um loop de chat integrado com sua chave do modelo, ferramentas MCP e skills — sem sandbox nem CLI local, então a resposta começa na hora.",
+			"chatTypeNotice": "Agente de chat: cada turno roda direto no backend do Interstorm PRO com seu modelo, servidores MCP e skills. Nenhum ambiente ou Docker é anexado e não há acesso a arquivos durante o turno.",
+			"agentTypeProviderCLIGlobalDisabledHint": "Disponível apenas para agentes de projeto. Crie este agente na página de Agentes de um projeto.",
+			"modelSection": "Modelo",
+			"providerLabel": "Provedor",
+			"modelLabel": "Modelo",
+			"customOption": "Personalizado…",
+			"apiKeyLabel": "Chave de API",
+			"hideApiKey": "Ocultar chave de API",
+			"showApiKey": "Mostrar chave de API",
+			"apiKeyHint": "Armazenada de forma criptografada — nunca exposta nas respostas da API.",
+			"baseUrlLabel": "URL base",
+			"environmentSection": "Ambiente",
+			"acpSection": "Servidor ACP",
+			"acpProviderLabel": "Provedor",
+			"acpProviderClaudeCode": "Claude Code",
+			"acpProviderCodex": "Codex",
+			"acpProviderGeminiCli": "Gemini CLI",
+			"acpProviderGoose": "Goose",
+			"acpProviderOpenCode": "OpenCode",
+			"acpProviderCustom": "Personalizado…",
+			"acpCommandLabel": "Comando",
+			"acpCommandPlaceholder": "npx -y my-acp-server",
+			"acpCommandHint": "Comando separado por espaços usado para iniciar seu servidor ACP.",
+			"acpGuidance": "Ferramentas, servidores MCP e skills não são configurados aqui — eles vêm das configurações locais do seu próprio cliente ACP, executado com suas próprias credenciais de git/gh (clonar, dar push e abrir PRs funcionam nativamente). Depois de criar este agente, vamos te guiar para conectar o bridge local, instalar a skill do Interstorm PRO e configurar o servidor MCP.",
+			"cliSection": "CLI de provedor",
+			"cliProviderLabel": "Provedor de CLI",
+			"cliProviderClaudeCode": "Claude Code",
+			"cliProviderCodex": "Codex",
+			"cliProviderGeminiCli": "Gemini CLI",
+			"cliProviderCursorAgent": "Cursor",
+			"cliModelLabel": "Modelo",
+			"cliModelPlaceholder": "ex.: sonnet, gpt-5.2-codex",
+			"cliGuidance": "Os servidores MCP configurados abaixo são sincronizados com a configuração própria dessa CLI em toda conversa — o Goose só usa essa CLI para rodar o agente, ele não gerencia as ferramentas dela. A sincronização de skills atualmente só funciona com o Claude Code.",
+			"cliEnvironmentHint": "Obrigatório — o login dessa CLI precisa persistir entre conversas, o que só um ambiente estático oferece.",
+			"environmentPlaceholder": "Selecione um ambiente",
+			"cliAuthModeLabel": "Autenticação",
+			"cliLoginModeHint": "Essa CLI precisa do próprio login único dentro do terminal do ambiente do agente — a autenticação por chave de API ainda não está disponível para esse tipo de agente.",
+			"cliLoginCommandLabel": "Comando de login",
+			"cliOpenTerminal": "Abrir terminal",
+			"cliVerifyLogin": "Verificar login",
+			"systemPromptLabel": "Prompt de sistema",
+			"optional": "(opcional)",
+			"charsCount": "{{count}} caracteres",
+			"createFailed": "Falha ao criar o agente. Tente novamente.",
+			"handleTaken": "Este identificador já está em uso. Volte e escolha outro.",
+			"defaultEnvironmentInvalid": "Esse ambiente não está mais disponível. Volte e escolha outro.",
+			"defaultFolderInvalid": "Essa pasta não está mais disponível. Volte e escolha outra.",
+			"cancel": "Cancelar",
+			"continue": "Continuar",
+			"back": "Voltar",
+			"creating": "Criando…",
+			"createAgent": "Criar agente",
+			"finish": "Concluir",
+			"namePlaceholder": "Dev Bot",
+			"systemPromptPlaceholder": "Você é um engenheiro de software sênior…"
+		},
+		"card": {
+			"configure": "Configurar",
+			"delete": "Excluir",
+			"restricted": "Restricted",
+			"acpStatusConnected": "Online",
+			"acpStatusDisconnected": "Offline",
+			"deleteDialog": {
+				"title": "Excluir {{name}}?",
+				"description": "Isso exclui permanentemente o agente e o remove do projeto. As conversas em andamento serão interrompidas.",
+				"descriptionGlobal": "Isso exclui permanentemente o agente e o remove de todos os projetos aos quais foi convidado. As conversas em andamento serão interrompidas.",
+				"deleteFailed": "Falha ao excluir o agente. Tente novamente.",
+				"cancel": "Cancelar",
+				"delete": "Excluir"
+			}
+		},
+		"page": {
+			"searchPlaceholder": "Pesquisar agentes por nome ou identificador…",
+			"title": "Agentes de IA",
+			"subtitle": "Agentes autônomos que trabalham em tarefas e conversam com sua equipe",
+			"newAgent": "Novo agente",
+			"empty": {
+				"title": "Nenhum agente ainda",
+				"description": "Adicione um agente de IA para automatizar tarefas, revisar código, escrever documentação e muito mais.",
+				"createFirstAgent": "Crie seu primeiro agente"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view agents",
+				"description": "Ask a project admin to grant you the agents.read permission."
+			}
+		},
+		"acpSetup": {
+			"dialogTitle": "Conecte seu bridge ACP local",
+			"dialogDescription": "{{name}} está pronto — complete estas etapas na sua própria máquina para colocá-lo online.",
+			"panelTitle": "Bridge local",
+			"panelDescription": "Execute o servidor ACP deste agente na sua própria máquina e conecte-o aqui.",
+			"statusConnected": "Conectado",
+			"statusDisconnected": "Não conectado",
+			"step1Title": "Instale o bridge ACP",
+			"step1Description": "Baixa um binário pré-compilado para o seu PATH — não requer Python, uv ou Go.",
+			"step2Title": "Executar o bridge local",
+			"step2Description": "Gere um token e execute isto na pasta do seu projeto.",
+			"noTokenYet": "Gere um token para revelar o comando de execução.",
+			"generateToken": "Gerar token",
+			"regenerateToken": "Regenerar token",
+			"generating": "Gerando…",
+			"generateFailed": "Não foi possível gerar um token. Tente novamente.",
+			"tokenWarning": "Copie agora — ele não será mostrado novamente.",
+			"claudeSetupTokenHint": "O Claude Code também precisa de seu próprio login único — execute isto antes de iniciar a ponte abaixo, ou a ponte não terá com o que se autenticar:",
+			"claudeOauthExportHint": "Este comando apenas exibe o token — copie-o e exporte-o para que a ponte possa realmente usá-lo:",
+			"localAuthExportHint": "O {{provider}} também precisa de sua própria autenticação local antes que a ponte inicie, ou ela não terá com o que se autenticar:",
+			"copy": "Copiar",
+			"copied": "Copiado!",
+			"stepSkillMcpTitle": "Instalar a skill e conectar o servidor MCP",
+			"stepSkillMcpDescription": "Gere a chave MCP própria deste agente uma vez e execute os dois comandos abaixo — para que as chamadas de ferramentas apareçam como atividade do agente, não sua.",
+			"stepSkillMcpSkillLabel": "Instalar a skill:",
+			"stepSkillMcpConnectLabel": "Conectar o servidor MCP:",
+			"stepSkillMcpConnectLabelConfig": "Adicione isto a {{file}} (mescle com qualquer seção \"{{section}}\" existente):",
+			"step3NotAvailable": "A instalação automática está disponível para Claude Code, Gemini CLI e Codex. O {{provider}} ainda não tem um instalador de prompts personalizados conhecido — as ferramentas MCP do Interstorm PRO abaixo funcionam mesmo sem ele.",
+			"step3ViewContent": "Ver instruções da skill",
+			"step4NoKeyYet": "Gere uma chave para revelar os comandos de configuração.",
+			"step4GenerateButton": "Gerar chave",
+			"step4RegenerateButton": "Regenerar chave",
+			"step4Generating": "Gerando…",
+			"step4GenerateFailed": "Não foi possível gerar a chave. Tente novamente.",
+			"step4KeyWarning": "Copie agora — ela não será mostrada novamente, e a chave anterior deixa de funcionar imediatamente.",
+			"step4GenericHint": "As etapas exatas para registrar um servidor MCP variam de acordo com a CLI — o {{provider}} geralmente lê isso do seu próprio arquivo de configuração. Use este comando como referência:",
+			"customProviderLabel": "seu servidor ACP personalizado",
+			"done": "Concluído"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Visão geral",
+				"mcpServers": "Servidores MCP",
+				"skills": "Skills",
+				"memory": "Memória",
+				"knowledge": "Conhecimento",
+				"envVars": "Ambiente",
+				"globalRole": "Função global",
+				"activity": "Atividade",
+				"git": "Git"
+			},
+			"globalRole": {
+				"title": "Função global",
+				"description": "O que este agente pode fazer no escopo global, por exemplo a partir do chat da página inicial e da administração. O que ele pode fazer dentro de um projeto vem da sua função nesse projeto.",
+				"none": "Sem função global",
+				"noneHint": "Este agente não tem permissões globais.",
+				"assign": "Atribuir função",
+				"change": "Alterar função",
+				"assigning": "Atribuindo…",
+				"remove": "Remover função",
+				"removing": "Removendo…",
+				"removeConfirm": "Remover a função global deste agente? Ele perderá as permissões concedidas pela função.",
+				"cancel": "Cancelar",
+				"readOnly": "Você pode ver a função global deste agente, mas não tem permissão para alterá-la.",
+				"unknownRole": "Há uma função global atribuída. Você não tem permissão para ver funções, então o nome não é exibido.",
+				"fullAccessWarning": "Esta função tem acesso total. O agente poderá fazer tudo, inclusive gerenciar usuários e funções.",
+				"errors": {
+					"generic": "Não foi possível atualizar a função. Tente novamente.",
+					"forbidden": "Você não tem permissão para alterar funções globais.",
+					"roleNotFound": "Essa função não existe mais. Recarregue a página e tente novamente."
+				}
+			},
+			"avatar": {
+				"change": "Alterar avatar",
+				"remove": "Remover avatar",
+				"uploading": "Enviando…",
+				"errors": {
+					"invalidType": "Escolha uma imagem PNG, JPEG, WEBP ou GIF.",
+					"tooLarge": "A imagem deve ter no máximo 5 MB.",
+					"uploadFailed": "Falha ao enviar o avatar. Tente novamente.",
+					"removeFailed": "Falha ao remover o avatar. Tente novamente."
+				}
+			},
+			"overview": {
+				"webAccessSection": "Acesso web",
+				"webAccessLabel": "Acesso à internet",
+				"webAccessHint": "Permite a este agente usar web_search, web_fetch e save_page_to_knowledge. Ligado por padrão; desligar afeta só este agente.",
+				"knowledgeAnswerHint": "A cada turno, busca nas bases de conhecimento vinculadas a este agente antes de chamar o modelo, e a resposta se apoia nos trechos encontrados.",
+				"knowledgeAnswerLabel": "Respostas com base de conhecimento",
+				"nameLabel": "Nome",
+				"llmConfiguration": "Configuração do LLM",
+				"providerLabel": "Provedor",
+				"modelLabel": "Modelo",
+				"customOption": "Personalizado…",
+				"apiKeyUpdateLabel": "Atualizar chave de API",
+				"apiKeyUpdateHint": "(deixe em branco para manter a atual)",
+				"selfVerifyLabel": "Autoverificação",
+				"selfVerifyHint": "No sandbox, o agente confere a resposta com uma execução real antes de responder. Desative apenas para agentes cujas respostas não precisam de verificação.",
+				"visionLabel": "Compreensão de imagens",
+				"visionHint": "As imagens anexadas vão ao modelo como imagens neste turno, então ele pode vê-las. Ative apenas para um modelo declarado capaz de ler imagens; em outro modelo o turno inteiro é rejeitado.",
+				"baseUrlLabel": "URL base",
+				"gitCommitterIdentity": "Identidade de committer do Git",
+				"gitCommitterHint": "Nome e e-mail usados nos commits feitos por este agente.",
+				"committerNameLabel": "Nome do committer",
+				"committerEmailLabel": "E-mail do committer",
+				"dockerEnabledLabel": "Acesso ao Docker",
+				"dockerEnabledHint": "Concede a este agente um daemon Docker privado dentro do seu sandbox. Desativado por padrão — ative apenas para agentes que realmente executam comandos Docker, pois isso adiciona tempo de inicialização a cada conversa.",
+				"parallelismLimitLabel": "Limite de paralelismo",
+				"parallelismLimitHint": "Quantas conversas deste agente podem rodar ao mesmo tempo. O trabalho extra espera em uma fila até que uma vaga se abra — o padrão é 1, para que os tickets sejam processados um de cada vez em vez de disputarem o mesmo diretório de trabalho.",
+				"parallelismLimitFixedHint": "Fixo em 1 para este agente — ele trabalha em um único diretório compartilhado (o checkout local de um agente ACP, ou um ambiente padrão estático), então apenas uma conversa pode rodar com segurança por vez.",
+				"environmentSection": "Ambiente",
+				"defaultEnvironmentLabel": "Ambiente padrão",
+				"defaultEnvironmentHint": "Conecta as conversas deste agente a um ambiente estático em vez de um sandbox descartável novo a cada vez.",
+				"noDefaultEnvironment": "Ambiente temporário",
+				"defaultFolderLabel": "Pasta padrão",
+				"defaultFolderHint": "A pasta dentro do ambiente padrão em que as conversas deste agente vão trabalhar.",
+				"defaultEnvironmentInvalid": "Esse ambiente não está mais disponível. Escolha outro.",
+				"defaultFolderInvalid": "Essa pasta não está mais disponível. Escolha outra.",
+				"noDefaultFolder": "Sem pasta padrão",
+				"saveChanges": "Salvar alterações",
+				"saved": "Salvo",
+				"saveFailed": "Falha ao salvar. Tente novamente.",
+				"systemPromptLabel": "Prompt de sistema",
+				"acpConfiguration": "Configuração ACP",
+				"acpProviderLabel": "Provedor",
+				"acpProviderClaudeCode": "Claude Code",
+				"acpProviderCodex": "Codex",
+				"acpProviderGeminiCli": "Gemini CLI",
+				"acpProviderGoose": "Goose",
+				"acpProviderOpenCode": "OpenCode",
+				"acpProviderCustom": "Personalizado…",
+				"acpCommandLabel": "Comando",
+				"acpCommandHint": "Comando separado por espaços usado para iniciar seu servidor ACP.",
+				"acpGuidanceBanner": "As ferramentas, servidores MCP e skills deste agente são configurados no seu cliente ACP local, executado com suas próprias credenciais de git/gh — não no Interstorm PRO.",
+				"cliConfiguration": "Configuração da CLI de provedor",
+				"cliProviderLabel": "Provedor de CLI",
+				"cliProviderClaudeCode": "Claude Code",
+				"cliProviderCodex": "Codex",
+				"cliProviderGeminiCli": "Gemini CLI",
+				"cliProviderCursorAgent": "Cursor",
+				"cliModelLabel": "Modelo",
+				"cliModelPlaceholder": "ex.: sonnet, gpt-5.2-codex",
+				"cliGuidanceBanner": "Os servidores MCP configurados abaixo são sincronizados com a configuração própria dessa CLI em toda conversa — o Goose só executa a CLI, ele não gerencia as ferramentas dela. A sincronização de skills atualmente só funciona com o Claude Code.",
+				"cliLoginPanelTitle": "Login da CLI",
+				"cliLoginPanelDescription": "Verifique se a CLI deste agente está logada, ou abra o terminal do ambiente dele para fazer login.",
+				"cliLoginOpenTerminal": "Abrir terminal",
+				"cliLoginVerify": "Verificar login",
+				"cliLoginVerifiedNow": "Autenticado.",
+				"cliLoginNotAuthenticated": "Ainda não autenticado — faça login pelo terminal e verifique novamente.",
+				"cliLoginVerifyFailed": "Não foi possível verificar o status de login. Tente novamente.",
+				"cliLoginLastVerified": "Última verificação em {{date}}.",
+				"cliLoginNoEnvironment": "Este agente não tem um ambiente definido — escolha um acima primeiro.",
+				"descriptionLabel": "Descrição",
+				"descriptionPlaceholder": "Para que serve este agente?",
+				"descriptionHint": "Exibido para o Jev ao decidir qual agente deve atender a um chat, ou se deve atribuir uma tarefa a ele, no modo Automático. O provedor e o modelo são adicionados automaticamente."
+			},
+			"mcp": {
+				"serverCount_one": "{{count}} servidor configurado",
+				"serverCount_other": "{{count}} servidores configurados",
+				"addServer": "Adicionar servidor",
+				"empty": {
+					"title": "Nenhum servidor MCP adicionado",
+					"addFirstServer": "Adicione seu primeiro servidor"
+				},
+				"addDialog": {
+					"title": "Adicionar servidor MCP",
+					"description": "Conecte um servidor MCP para ampliar as capacidades do agente.",
+					"serverNameLabel": "Nome do servidor",
+					"transportLabel": "Transporte",
+					"commandLabel": "Comando",
+					"argsLabel": "Argumentos",
+					"argsHint": "(separados por espaço)",
+					"urlLabel": "URL",
+					"cancel": "Cancelar",
+					"addServer": "Adicionar servidor"
+				},
+				"system": {
+					"title": "Servidores MCP do sistema",
+					"description": "Fornecidos pelo Interstorm PRO a todos os agentes. Não podem ser editados.",
+					"interstormDetail": "Ferramentas integradas do Interstorm PRO (projetos, tarefas, documentos)"
+				}
+			},
+			"envVars": {
+				"count_one": "{{count}} variável configurada",
+				"count_other": "{{count}} variáveis configuradas",
+				"addVariable": "Adicionar variável",
+				"empty": {
+					"title": "Nenhuma variável de ambiente adicionada",
+					"addFirst": "Adicione sua primeira variável"
+				},
+				"addDialog": {
+					"title": "Adicionar variável de ambiente",
+					"description": "Valores secretos são criptografados em repouso e injetados no sandbox do agente em tempo de execução. Depois de salvo, um valor nunca mais pode ser visualizado.",
+					"keyLabel": "Chave",
+					"keyPlaceholder": "GITHUB_TOKEN",
+					"keyHint": "(letras, dígitos, underscores — deve começar com uma letra ou underscore)",
+					"valueLabel": "Valor",
+					"cancel": "Cancelar",
+					"addVariable": "Adicionar variável",
+					"keyTaken": "Este agente já tem uma variável de ambiente com essa chave.",
+					"keyReserved": "Essa chave é reservada para o próprio sandbox. Escolha outra.",
+					"addFailed": "Falha ao adicionar a variável de ambiente. Tente novamente."
+				}
+			},
+			"skills": {
+				"skillCount_one": "{{count}} skill anexada",
+				"skillCount_other": "{{count}} skills anexadas",
+				"addSkill": "Adicionar skill",
+				"empty": {
+					"title": "Nenhuma skill ainda",
+					"addFirstSkill": "Adicionar primeira skill"
+				},
+				"addDialog": {
+					"title": "Adicionar skill",
+					"description": "Dê ao agente instruções ou capacidades especializadas.",
+					"skillNameLabel": "Nome da skill",
+					"sourceLabel": "Origem",
+					"sourceInline": "Inline (escreva o conteúdo aqui)",
+					"sourceMarketplace": "Marketplace",
+					"sourceGithubUrl": "URL do GitHub",
+					"skillContentLabel": "Conteúdo da skill (Markdown)",
+					"urlLabel": "URL",
+					"cancel": "Cancelar",
+					"addSkill": "Adicionar skill",
+					"nameReserved": "Esse nome é reservado para o scaffolding interno do Interstorm PRO. Escolha outro.",
+					"nameInvalid": "O nome da skill não pode ser \".\", \"..\" nem conter uma barra.",
+					"addFailed": "Falha ao adicionar a skill. Tente novamente."
+				},
+				"system": {
+					"title": "Habilidades do sistema",
+					"description": "Incluídas no Interstorm PRO e disponíveis para todos os agentes. Não podem ser editadas."
+				},
+				"upload": "Enviar skill",
+				"importGit": "Do Git",
+				"catalog": {
+					"close": "Fechar",
+					"deleteCancel": "Cancelar",
+					"deleteConfirm": "Excluir pacote",
+					"deleteDescription": "Todos os agentes que usam este pacote perdem os arquivos dele. O texto da skill com que cada agente está configurado é mantido.",
+					"deleteTitle": "Excluir “{{name}}”?",
+					"detailDescription": "Os arquivos que este pacote adiciona à sandbox e o seu SKILL.md.",
+					"detailFiles_one": "{{count}} arquivo",
+					"detailFiles_other": "{{count}} arquivos",
+					"detailManifest": "SKILL.md",
+					"preview": "Ver arquivos",
+					"refresh": "Atualizar do Git",
+					"refreshAdded": "Adicionados",
+					"refreshRemoved": "Removidos",
+					"refreshUpToDate": "Já está atualizado — o Git não tem nada mais novo.",
+					"refreshUpdated": "Alterados",
+					"refreshVersion": "Atualizado de v{{before}} para v{{after}}",
+					"remove": "Remover do catálogo",
+					"title": "Catálogo de skills",
+					"description": "Skills do espaço de trabalho que reúnem scripts, modelos e arquivos com suas instruções. Marque um para anexá-lo a este agente.",
+					"empty": "O catálogo está vazio. Envie um .zip ou importe um skill do Git.",
+					"meta_one": "{{count}} arquivo · atualizado {{date}}",
+					"meta_other": "{{count}} arquivos · atualizado {{date}}",
+					"source": {
+						"builtin": "Integrado",
+						"uploaded": "Enviado",
+						"git": "Git"
+					},
+					"chatLimit": "Um agente de chat recebe apenas as instruções: os arquivos deste skill não podem ser abertos nem executados sem um sandbox.",
+					"usage_one": "usado por {{count}} agente",
+					"usage_other": "usado por {{count}} agentes"
+				},
+				"uploadDialog": {
+					"title": "Enviar um skill",
+					"description": "Um skill é uma pasta com SKILL.md (suas instruções) junto a scripts, modelos ou arquivos de referência.",
+					"hint": "Envie um .zip cuja raiz contenha SKILL.md ou escolha a pasta do skill. Reenviar um skill com o mesmo nome o substitui.",
+					"pickZip": "Escolher .zip",
+					"pickFolder": "Escolher pasta",
+					"folderPicked_one": "{{count}} arquivo selecionado",
+					"folderPicked_other": "{{count}} arquivos selecionados",
+					"submit": "Enviar"
+				},
+				"gitDialog": {
+					"title": "Importar um skill do Git",
+					"description": "Instale um skill direto de um repositório público.",
+					"repositoryLabel": "URL do repositório",
+					"pathLabel": "Caminho no repositório",
+					"refLabel": "Branch, tag ou commit",
+					"hint": "Compatível com GitHub, GitLab, Bitbucket e Codeberg via HTTPS. Deixe o caminho vazio se o SKILL.md estiver na raiz; reimportar substitui o skill com o mesmo nome.",
+					"submit": "Importar"
+				},
+				"importErrors": {
+					"manifestMissing": "SKILL.md não encontrado. Coloque o manifesto na raiz do skill e tente novamente.",
+					"manifestInvalid": "SKILL.md é inválido: é preciso frontmatter YAML com name e description.",
+					"tooLarge": "Este skill é grande demais. Os limites são 8 MiB por arquivo e 32 MiB por skill.",
+					"empty": "Nada para importar: o envio ou o caminho escolhido não contém arquivos.",
+					"unsupported": "Esta origem não pode ser lida. Envie um .zip ou uma pasta, ou use um repositório https:// do GitHub, GitLab, Bitbucket ou Codeberg.",
+					"fetchFailed": "Não foi possível baixar o repositório. Verifique a URL, o branch e se o repositório é público.",
+					"nameReserved": "O nome do manifesto é reservado para a estrutura interna do Interstorm PRO. Renomeie o skill e tente novamente.",
+					"failed": "A importação falhou. Tente novamente."
+				}
+			},
+			"memory": {
+				"description": "Fatos que este agente lembra. Os mais relevantes para a sua mensagem são adicionados ao prompt de cada resposta.",
+				"projectScopeHint": "Apenas as memórias aprendidas neste projeto são exibidas — o mesmo conjunto que o agente recorda aqui.",
+				"globalScopeHint": "Estas são as memórias que este agente recorda em conversas sem projeto.",
+				"count_one": "{{count}} memória",
+				"count_other": "{{count}} memórias",
+				"addMemory": "Adicionar memória",
+				"added": "Adicionada em {{date}}",
+				"lastUsed": "Último uso em {{date}}",
+				"forget": "Esquecer",
+				"empty": {
+					"title": "Nada memorizado ainda",
+					"description": "O agente salva memórias sozinho com a ferramenta memory_save. Você também pode escrever uma aqui."
+				},
+				"addDialog": {
+					"title": "Adicionar uma memória",
+					"description": "Um fato que o agente deve levar para conversas futuras. Ele é adicionado como conhecimento de fundo, não como instrução permanente.",
+					"contentLabel": "Memória",
+					"contentPlaceholder": "Os deploys para staging acontecem às sextas…",
+					"contentHint": "Até {{max}} caracteres.",
+					"cancel": "Cancelar",
+					"save": "Salvar memória",
+					"contentInvalid": "Uma memória não pode ficar vazia e deve ter no máximo {{max}} caracteres.",
+					"saveFailed": "Falha ao salvar a memória. Tente novamente."
+				}
+			},
+			"knowledge": {
+				"title": "Conhecimento e dados",
+				"description": "Bases de conhecimento que este agente pode consultar. Uma base guarda documentos enviados que a Interstorm PRO divide em trechos e reencontra pelo significado.",
+				"manage": "Gerenciar as bases de conhecimento",
+				"loading": "Carregando as bases de conhecimento…",
+				"loadFailed": "Não foi possível carregar as bases de conhecimento. Tente novamente.",
+				"empty": {
+					"title": "Ainda não há bases de conhecimento",
+					"description": "Um administrador do espaço de trabalho envia documentos em Configurações → Bases de conhecimento. Quando existir uma base, você poderá vinculá-la aqui."
+				},
+				"counts_one": "{{count}} documento · {{chunks}} trechos",
+				"counts_other": "{{count}} documentos · {{chunks}} trechos",
+				"bindingNote": "Um agente busca apenas nas bases às quais está vinculado. No modo automático a Interstorm PRO adiciona ao prompt os trechos mais relevantes; o agente também pode buscá-los com sua ferramenta rag_search.",
+				"saveFailed": "Não foi possível salvar o vínculo. Tente novamente."
+			},
+			"databases": {
+				"title": "Bancos de dados",
+				"description": "Conexões somente leitura que este agente pode consultar. Ele pode listar tabelas, ler as colunas de uma tabela e executar um SELECT por vez.",
+				"manage": "Gerenciar conexões",
+				"loading": "Carregando conexões…",
+				"loadFailed": "Não foi possível carregar as conexões. Tente novamente.",
+				"empty": {
+					"title": "Nenhuma conexão de banco ainda",
+					"description": "Um administrador do espaço de trabalho as adiciona em Configurações → Bancos de dados. Quando existir uma, você poderá vinculá-la aqui."
+				},
+				"saveFailed": "Não foi possível salvar o vínculo. Tente novamente.",
+				"bindingNote": "Um agente acessa apenas as conexões vinculadas a ele. Tudo o que ele lê passa por uma proteção de somente leitura: uma única instrução, e apenas SELECT, SHOW ou EXPLAIN.",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "Publicações de 1C",
+				"description": "Publicações de 1C que este agente pode ler, somente leitura. Ele lista as entidades dos metadados da publicação e lê suas linhas página por página.",
+				"manage": "Gerenciar conexões de 1C",
+				"loading": "Carregando publicações de 1C…",
+				"loadFailed": "Não foi possível carregar as publicações de 1C. Tente novamente.",
+				"empty": {
+					"title": "Ainda não há publicações de 1C",
+					"description": "Um administrador do espaço de trabalho as adiciona em Configurações → Bancos de dados. Quando existir uma, você pode vinculá-la aqui."
+				},
+				"saveFailed": "Não foi possível salvar a vinculação. Tente novamente.",
+				"bindingNote": "Um agente só alcança as publicações vinculadas a ele. O conector só envia requisições GET do OData: nada pode ser gravado no 1C."
+			},
+			"activity": {
+				"commented": "comentou",
+				"sourceType": {
+					"task": "Tarefa",
+					"doc": "Documento"
+				},
+				"empty": {
+					"title": "Nenhuma atividade ainda",
+					"description": "A atividade em tarefas e documentos realizada por este agente aparecerá aqui."
+				},
+				"emptyFiltered": {
+					"title": "Nenhuma atividade correspondente",
+					"description": "Tente ajustar seus filtros ou busca."
+				},
+				"filters": {
+					"title": "Filtros",
+					"type": "Tipo",
+					"dateRange": "Intervalo de datas",
+					"searchPlaceholder": "Pesquisar atividade…",
+					"dateFrom": "De",
+					"dateTo": "Até",
+					"clearAll": "Limpar filtros"
+				}
+			},
+			"system": {
+				"badge": "Sistema"
+			},
+			"git": {
+				"title": "Identidade Git",
+				"description": "Por padrão este agente atua pela identidade Git compartilhada do workspace. Dê a ele uma identidade própria para que seus commits, pull requests e comentários apareçam sob um bot separado, e instale essa identidade nas contas e organizações cujos repositórios ele usa.",
+				"providersUnavailable": "Não foi possível carregar os provedores Git deste projeto.",
+				"noProviders": {
+					"title": "Nenhuma plataforma Git disponível",
+					"description": "Peça a um administrador que instale um plugin de provedor Git e o conecte. Depois os agentes poderão trabalhar em repositórios."
+				},
+				"ownIdentity": "Identidade própria",
+				"usesShared": "Usa a identidade compartilhada",
+				"singleIdentity": "Esta plataforma tem uma identidade por host, então a compartilhada é usada.",
+				"remove": "Remover",
+				"create": {
+					"title": "Dê a este agente a própria identidade",
+					"description": "Seus commits, pull requests e comentários passam a aparecer com um bot separado e pode-se mencioná-lo pelo nome. Você aprova na plataforma e instala em seguida.",
+					"button": "Criar identidade"
+				},
+				"askAdmin": "Peça a um administrador do workspace que crie uma.",
+				"install": {
+					"label": "Instalar em outra conta ou organização",
+					"placeholder": "conta ou organização (opcional)",
+					"button": "Instalar",
+					"help": "Abre a página de instalação da plataforma. Deixe o nome vazio para escolher a conta lá.",
+					"title": "Instalar em outra conta ou organização"
+				},
+				"triggers": {
+					"title": "Gatilhos do Git",
+					"description": "Quais eventos do Git iniciam este agente. Só aparecem os eventos que os provedores de Git instalados conseguem entregar.",
+					"filters": {
+						"branches": "Somente estas branches de destino",
+						"authors": "Somente estes autores",
+						"help": "Separados por vírgula. Deixe vazio para incluir tudo. Autores que sejam bots precisam estar na lista para serem revisados.",
+						"save": "Salvar filtros"
+					},
+					"unsupported": "Não é compatível com as plataformas Git conectadas.",
+					"groups": {
+						"requests": {
+							"title": "Responder a solicitações",
+							"description": "Inicia quando alguém solicita este agente."
+						},
+						"followUp": {
+							"title": "Acompanhar os próprios pull requests",
+							"description": "Inicia quando algo acontece em um pull request aberto por este agente."
+						},
+						"proactive": {
+							"title": "Agir por conta própria",
+							"description": "Inicia sem que ninguém peça. Desativado por padrão."
+						}
+					}
+				},
+				"identity": {
+					"title": "Identidade",
+					"description": "A conta que este agente usa em cada plataforma Git."
+				},
+				"own": {
+					"description": "Este agente tem o próprio bot, então seus commits, pull requests e comentários aparecem com um nome separado.",
+					"mention": "Mencione com:"
+				},
+				"shared": {
+					"description": "Este agente atua pelo bot compartilhado do workspace, como os demais agentes."
+				},
+				"permissions": "O que este agente pode fazer no Git segue o papel dele no projeto: acesso de leitura e escrita vem das permissões Git do papel. Aprovar e fazer merge de pull requests não é concedido por padrão."
+			}
+		},
+		"conversationView": {
+			"stop": "Parar",
+			"notFound": "Conversa não encontrada",
+			"noPermission": {
+				"title": "You don't have permission to view this conversation",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"chatSession": "Sessão de chat",
+			"taskSession": "Sessão de tarefa",
+			"pr": "PR",
+			"connect": "Conectar",
+			"conversationEnded": "Esta conversa foi encerrada.",
+			"textOnlyMessage": "Apenas mensagens de texto são suportadas.",
+			"chatNoPermission": "Você não tem permissão para enviar mensagens nesta conversa.",
+			"cliProviderNeedsEnvironment": "Este agente usa um provedor CLI e precisa de um ambiente padrão, mas não tem um utilizável. Peça a um administrador do projeto que defina um ambiente padrão para o agente.",
+			"failed": "A conversa falhou",
+			"noOutput": "O agente não produziu nenhuma saída.",
+			"loadingOlder": "Carregando…",
+			"newBelow_one": "{{count}} nova mensagem",
+			"newBelow_other": "{{count}} novas mensagens"
+		},
+		"busyDialog": {
+			"title": "O agente está ocupado",
+			"description": "Este agente já está executando {{running}}/{{limit}} conversa(s). Adicione esta mensagem à fila para que ela comece automaticamente assim que uma vaga se abrir, ou envie agora mesmo assim.",
+			"folderDescription": "Outra conversa já está trabalhando nesta pasta do ambiente. Adicione esta mensagem à fila para que ela comece automaticamente assim que essa conversa terminar, ou envie agora mesmo assim.",
+			"cancel": "Cancelar",
+			"queue": "Adicionar à fila",
+			"force": "Enviar agora",
+			"cancelledError": "Mensagem não enviada."
+		},
+		"thread": {
+			"composerPlaceholder": "Enviar mensagem ao agente…",
+			"welcomeHeading": "Como posso ajudar você hoje?",
+			"messageInputAriaLabel": "Campo de mensagem",
+			"voiceInput": "Entrada de voz",
+			"startVoiceInputAriaLabel": "Iniciar entrada de voz",
+			"stopDictation": "Parar ditado",
+			"stopVoiceInputAriaLabel": "Parar entrada de voz",
+			"sendMessage": "Enviar mensagem",
+			"stopGeneratingAriaLabel": "Parar geração",
+			"assistantWorkingAriaLabel": "O assistente está trabalhando",
+			"environmentInitializing": "Configurando seu ambiente…",
+			"thinking": "Pensando…",
+			"codeInterpreterToggle": "Sandbox",
+			"codeInterpreterHint": "As respostas são executadas e verificadas com código",
+			"codeInterpreterPickAgent": "Escolha um agente de chat para ativar o sandbox",
+			"codeInterpreterAcpAgent": "Um agente ACP roda na sua própria máquina: não há sandbox para ativar",
+			"codeInterpreterStaticEnvironment": "Esta conversa está vinculada a um ambiente estático",
+			"codeInterpreterLlmAgent": "Cada turno deste agente já roda em um sandbox descartável",
+			"codeInterpreterBanner": "Sandbox: as respostas são executadas e verificadas com código",
+			"sandboxStarting": "Iniciando o sandbox…",
+			"copy": "Copiar",
+			"refresh": "Atualizar",
+			"more": "Mais",
+			"edit": "Editar",
+			"previous": "Anterior",
+			"next": "Próximo",
+			"exportAsMarkdown": "Exportar como Markdown",
+			"regenerate": "Regenerar",
+			"regenerateBusy": "O agente ainda está respondendo — aguarde ou interrompa antes.",
+			"regenerateFailed": "Não foi possível regenerar a resposta.",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "Este turno gerou mais arquivos do que uma mensagem suporta, então alguns ficaram de fora.",
+					"skipped_too_large": "Um arquivo gerado neste turno é grande demais para ser anexado aqui.",
+					"collection_failed": "A pasta de trabalho não pôde ser lida, então o arquivo não foi entregue.",
+					"claimed_no_file": "A resposta menciona um arquivo, mas nenhum arquivo chegou junto.",
+					"turn_failed": "O turno terminou antes de entregar o arquivo."
+				},
+				"retryTurn": "Repetir este turno"
+			},
+			"requestPlan": "Solicitar um plano",
+			"requestPlanDirective": "Trabalhe no modo de plano: primeiro apresente um plano numerado das etapas, depois execute uma a uma no sandbox, verifique o resultado e anexe os arquivos gerados.",
+			"scrollToBottom": "Rolar até o fim",
+			"cancel": "Cancelar",
+			"update": "Atualizar",
+			"reasoning": "Raciocínio",
+			"reasoningWithDuration": "Raciocínio ({{duration}}s)",
+			"toolCallCount_one": "{{count}} chamada de ferramenta",
+			"toolCallCount_other": "{{count}} chamadas de ferramenta",
+			"sources": {
+				"title_one": "Fonte ({{count}})",
+				"title_other": "Fontes ({{count}})",
+				"citation": "Fonte {{index}}",
+				"preview": "Prévia de {{name}}",
+				"previewDescription": "{{kb}} · trecho {{chunk}}",
+				"score": "Relevância {{percent}}%",
+				"openOriginal": "Abrir original",
+				"close": "Fechar"
+			},
+			"usedTool": "Ferramenta usada",
+			"cancelledTool": "Ferramenta cancelada",
+			"resultLabel": "Resultado:",
+			"errorLabel": "Erro:",
+			"cancelledReasonLabel": "Motivo do cancelamento:",
+			"approvedByUser": "Aprovado pelo usuário",
+			"deniedByUser": "O usuário negou a execução da ferramenta",
+			"allow": "Permitir",
+			"alwaysAllow": "Permitir sempre",
+			"deny": "Negar",
+			"alwaysDeny": "Negar sempre",
+			"confirm": "Confirmar",
+			"back": "Voltar",
+			"attachmentPreview": "Visualização do anexo",
+			"attachmentTypeImage": "Imagem",
+			"attachmentTypeDocument": "Documento",
+			"attachmentTypeFile": "Arquivo",
+			"removeFile": "Remover arquivo",
+			"imageAttachmentPreviewTitle": "Visualização do anexo de imagem",
+			"attachmentAriaLabel": "Anexo {{type}}",
+			"attachmentAriaLabelError": "Anexo {{type}}, falha no upload",
+			"attachmentAriaLabelUploading": "Anexo {{type}}, enviando",
+			"contextInjection": {
+				"attachContext": "Anexar contexto",
+				"contextSearchPlaceholder": "Buscar tarefas, documentos, conversas, automações…",
+				"removeContextItem": "Remover {{title}}",
+				"addCurrent": "Anexar {{title}}",
+				"contextTypeTask": "Tarefa",
+				"contextTypeDoc": "Documento",
+				"contextTypeConversation": "Conversa",
+				"contextTypeAutomation": "Automação",
+				"contextTypeAnnotation": "Comentário",
+				"noContextResults": "Nenhum resultado encontrado",
+				"contextSearchMinChars": "Digite pelo menos 2 caracteres para buscar",
+				"dialogDescription": "Pesquise e selecione itens para compartilhar com o agente. Eles serão enviados com a sua próxima mensagem.",
+				"done": "Concluído",
+				"attachedCount": "{{count}} anexado(s)"
+			},
+			"attach": {
+				"button": "Anexar arquivo",
+				"dropHere": "Solte os arquivos aqui",
+				"waitingForUpload": "Aguardando o envio…",
+				"uploading": "Enviando… {{percent}}%",
+				"uploadingParts": "Enviando… {{percent}}% · parte {{done}} de {{total}}",
+				"remove": "Remover {{name}}",
+				"retry": "Enviar {{name}} novamente",
+				"removeFailed": "Não foi possível remover o arquivo.",
+				"sharedWarning": "Esta conversa é compartilhada com o projeto: quem tiver acesso verá o arquivo.",
+				"autoHint": "A pessoa anexou um arquivo a uma nova conversa.",
+				"defaultAgentNotice": "Nenhum agente foi selecionado ainda: enviar aqui fixa o agente padrão da conversa.",
+				"extract": {
+					"failed": "Não foi possível ler o texto deste arquivo.",
+					"skipped": "Nenhum texto foi extraído deste arquivo.",
+					"tooLarge": "Arquivo grande demais para ler o texto."
+				},
+				"error": {
+					"blocked": "Esse tipo de arquivo não é permitido.",
+					"tooLarge": "O arquivo excede o tamanho permitido.",
+					"tooMany": "Arquivos demais em uma mensagem.",
+					"turnTooLarge": "Juntos os arquivos excedem o tamanho permitido.",
+					"uploadFailed": "O envio falhou. Tente novamente."
+				}
+			}
+		},
+		"acpModelEffort": {
+			"modelLabel": "Modelo",
+			"modelPlaceholder": "ex.: claude-sonnet-4-5",
+			"modelHint": "Nome de modelo opcional, enviado ao provedor exatamente como digitado. Deixe em branco para usar o padrão do provedor.",
+			"effortLabel": "Esforço de raciocínio",
+			"effortDefault": "Padrão do provedor",
+			"effort_low": "Baixo",
+			"effort_medium": "Médio",
+			"effort_high": "Alto",
+			"effort_xhigh": "Muito alto",
+			"effort_max": "Máximo",
+			"effortHint": "Opcional. Aplicado apenas se o provedor oferecer o nível escolhido."
+		}
+	},
+	"environments": {
+		"status": {
+			"creating": "Criando",
+			"starting": "Iniciando",
+			"running": "Em execução",
+			"stopping": "Parando",
+			"stopped": "Parado",
+			"suspended": "Suspenso",
+			"error": "Erro",
+			"deleting": "Excluindo"
+		},
+		"page": {
+			"title": "Ambientes",
+			"subtitle": "Sandboxes nomeados e de longa duração aos quais seus agentes podem se conectar entre conversas",
+			"newEnvironment": "Novo ambiente",
+			"restricted": "Restricted",
+			"empty": {
+				"title": "Ainda não há ambientes",
+				"description": "Crie um ambiente estático para manter arquivos e processos em segundo plano ativos entre conversas, em vez de um sandbox descartável a cada vez.",
+				"createFirstEnvironment": "Crie seu primeiro ambiente"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view environments",
+				"description": "Ask a project admin to grant you the environments.read permission."
+			}
+		},
+		"createDialog": {
+			"title": "Criar ambiente",
+			"description": "Um sandbox nomeado e de longa duração ao qual seus agentes podem se conectar.",
+			"nameLabel": "Nome",
+			"namePlaceholder": "staging",
+			"dockerEnabledLabel": "Acesso ao Docker",
+			"dockerEnabledHint": "Concede a este ambiente seu próprio daemon Docker privado para que os agentes possam compilar e executar contêineres dentro dele. Desativado por padrão — não pode ser alterado após a criação do ambiente.",
+			"advanced": "Avançado",
+			"imageLabel": "Imagem",
+			"imagePlaceholder": "Usar padrão (agent-server)",
+			"imageHint": "A maioria dos usuários nunca precisa alterar isso — o padrão é a imagem agent-server fixada pela plataforma.",
+			"resourcesHint": "Deixe em branco para usar os padrões da plataforma (2 vCPU, 4Gi de memória, 20GB de disco).",
+			"cpuLimitInvalid": "A CPU deve ser de no mínimo 0,1 (100m).",
+			"memoryLimitInvalid": "A memória deve ser de no mínimo 256Mi.",
+			"diskLimitInvalid": "O disco deve ser um número inteiro positivo de GB.",
+			"nameRequired": "Dê um nome ao ambiente.",
+			"createFailed": "Falha ao criar o ambiente. Tente novamente.",
+			"cancel": "Cancelar",
+			"creating": "Criando…",
+			"create": "Criar ambiente"
+		},
+		"picker": {
+			"placeholder": "Selecionar ambiente…",
+			"temporary": "Ambiente temporário",
+			"createNew": "Criar novo ambiente…",
+			"folderPlaceholder": "Selecione uma pasta…",
+			"folderCreateNew": "Criar nova pasta…"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Visão geral",
+				"folders": "Pastas",
+				"portForwards": "Encaminhamentos de porta"
+			},
+			"busy": "Este ambiente já está iniciando, parando ou reiniciando. Tente novamente em instantes.",
+			"actionFailed": "Isso não funcionou. Tente novamente.",
+			"overview": {
+				"connect": "Conectar",
+				"start": "Iniciar",
+				"stop": "Parar",
+				"delete": "Excluir",
+				"sleepsIn_one": "hiberna em {{count}} minuto",
+				"sleepsIn_other": "hiberna em {{count}} minutos",
+				"keptAliveBySSH": "mantido ativo por uma sessão SSH em andamento",
+				"vitals": {
+					"cpu": "CPU",
+					"cpuValue": "{{value}} vCPU",
+					"memory": "Memória",
+					"disk": "Disco",
+					"diskValue": "{{value}} GB",
+					"lastActive": "Última atividade"
+				},
+				"configuration": "Configuração",
+				"nameLabel": "Nome",
+				"backendLabel": "Backend",
+				"imageLabel": "Imagem",
+				"defaultImage": "Padrão (agent-server)",
+				"dockerEnabledLabel": "Acesso ao Docker",
+				"dockerEnabledOn": "Ativado",
+				"dockerEnabledOff": "Desativado",
+				"idleTimeoutLabel": "Tempo limite de inatividade (minutos)",
+				"idleTimeoutHint": "O ambiente para automaticamente após esse número de minutos sem atividade.",
+				"portsPendingRestart": "Um encaminhamento de porta foi adicionado ou removido. Reinicie o ambiente para aplicá-lo.",
+				"portsPendingRestartLink": "Ver encaminhamentos de porta",
+				"saveChanges": "Salvar alterações",
+				"saved": "Salvo",
+				"nameRequired": "Dê um nome ao ambiente.",
+				"saveFailed": "Falha ao salvar. Tente novamente.",
+				"deleteDialog": {
+					"title": "Excluir {{name}}?",
+					"description": "Isso exclui permanentemente o ambiente, seu contêiner e seu volume. Esta ação não pode ser desfeita.",
+					"deleteFailed": "Falha ao excluir o ambiente. Tente novamente.",
+					"cancel": "Cancelar",
+					"delete": "Excluir"
+				}
+			},
+			"folders": {
+				"count_one": "{{count}} pasta configurada",
+				"count_other": "{{count}} pastas configuradas",
+				"addFolder": "Adicionar pasta",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its folders."
+				},
+				"deleteFailed": "Falha ao excluir a pasta. Tente novamente.",
+				"empty": {
+					"title": "Nenhuma pasta adicionada",
+					"addFirstFolder": "Adicione sua primeira pasta"
+				},
+				"addDialog": {
+					"title": "Adicionar pasta",
+					"description": "Adicione um diretório de trabalho que os agentes deste ambiente possam usar.",
+					"pathLabel": "Caminho",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
+					"pathHint": "Deve ser um caminho absoluto.",
+					"browse": "Procurar…",
+					"browsing": {
+						"empty": "Esta pasta está vazia",
+						"notRunning": "Inicie o ambiente para procurar seus arquivos."
+					},
+					"pathTaken": "Já existe uma pasta com esse caminho neste ambiente.",
+					"pathInvalid": "O caminho deve ser absoluto (começar com /).",
+					"addFailed": "Falha ao adicionar a pasta. Tente novamente.",
+					"cancel": "Cancelar",
+					"addFolder": "Adicionar pasta"
+				}
+			},
+			"portForwards": {
+				"description": "Exponha qualquer porta dentro deste ambiente — geralmente seu próprio servidor de desenvolvimento — em um endereço dedicado.",
+				"count_one": "{{count}} encaminhamento de porta",
+				"count_other": "{{count}} encaminhamentos de porta",
+				"add": "Adicionar encaminhamento de porta",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its port forwards."
+				},
+				"deleteFailed": "Falha ao excluir o encaminhamento de porta. Tente novamente.",
+				"containerPort": "Porta do contêiner {{port}}",
+				"unassigned": "Ainda não atribuída",
+				"open": "Abrir",
+				"restart": "Reiniciar",
+				"pendingRestartRunning": "Um encaminhamento de porta foi adicionado ou removido. Reinicie o ambiente para aplicá-lo.",
+				"pendingRestartStopped": "Um encaminhamento de porta foi adicionado ou removido. Será aplicado na próxima vez que este ambiente for iniciado.",
+				"empty": {
+					"title": "Ainda não há encaminhamentos de porta",
+					"addFirst": "Adicione um encaminhamento de porta"
+				},
+				"addDialog": {
+					"title": "Adicionar encaminhamento de porta",
+					"description": "Exponha uma porta do contêiner em uma porta externa dedicada. Aplicar isso requer um reinício se o ambiente já estiver em execução.",
+					"portLabel": "Porta do contêiner",
+					"portHint": "A porta em que seu processo escuta dentro do ambiente (por exemplo, 3000).",
+					"labelLabel": "Rótulo",
+					"labelPlaceholder": "Servidor de desenvolvimento",
+					"cancel": "Cancelar",
+					"add": "Adicionar",
+					"portTaken": "Esta porta do contêiner já está redirecionada neste ambiente.",
+					"portOutOfRange": "A porta deve estar entre 1 e 65535.",
+					"addFailed": "Falha ao adicionar o encaminhamento de porta. Tente novamente."
+				},
+				"restartDialog": {
+					"title": "Reiniciar o ambiente?",
+					"description": "Isso reinicia o contêiner do ambiente para aplicar os encaminhamentos de porta atualizados. Qualquer processo em execução dentro dele será interrompido; seus arquivos estão seguros — eles ficam em um volume separado.",
+					"cancel": "Cancelar",
+					"confirm": "Reiniciar",
+					"restartFailed": "Falha ao reiniciar o ambiente. Tente novamente."
+				}
+			},
+			"sshKeys": {
+				"connectHint": "Substitua <bastion-host> pelo endereço do bastion SSH configurado nesta implantação.",
+				"connectUnavailable": "O acesso SSH ainda não está configurado nesta implantação.",
+				"count_one": "{{count}} chave configurada",
+				"count_other": "{{count}} chaves configuradas",
+				"addKey": "Adicionar chave",
+				"deleteFailed": "Falha ao excluir a chave SSH. Tente novamente.",
+				"empty": {
+					"title": "Nenhuma chave SSH adicionada",
+					"addFirst": "Adicione sua primeira chave"
+				},
+				"addDialog": {
+					"title": "Adicionar chave SSH",
+					"description": "Autorize uma chave pública para acesso de pair programming via SSH.",
+					"generateHint": "Ainda não tem uma chave SSH? Gere uma:",
+					"generateFollowup": "Depois cole o conteúdo de ~/.ssh/id_ed25519.pub abaixo.",
+					"labelLabel": "Rótulo",
+					"labelPlaceholder": "Meu notebook",
+					"publicKeyLabel": "Chave pública",
+					"cancel": "Cancelar",
+					"addKey": "Adicionar chave",
+					"keyTaken": "Esta chave já está registrada neste ambiente.",
+					"keyInvalid": "Isso não parece uma chave pública SSH válida.",
+					"addFailed": "Falha ao adicionar a chave SSH. Tente novamente."
+				}
+			},
+			"terminal": {
+				"notRunning": "Inicie o ambiente para abrir um terminal.",
+				"title": "interstorm@{{slug}} — bash",
+				"titleLoading": "bash",
+				"connecting": "Conectando…",
+				"connected": "Conectado",
+				"connectionFailed": "Falha na conexão",
+				"disconnected": "Desconectado"
+			}
+		},
+		"connect": {
+			"title": "Conectar a {{name}}",
+			"copy": "Copiar",
+			"copied": "Copiado",
+			"tabs": {
+				"webApp": "Conectar no app web",
+				"ssh": "Conectar via SSH"
+			},
+			"webApp": {
+				"description": "Conecte-se usando um terminal no navegador — nenhum cliente SSH ou chave local necessário.",
+				"connect": "Conectar",
+				"notRunning": "Inicie o ambiente antes de conectar.",
+				"readOnly": "Você não tem permissão para abrir um terminal neste ambiente.",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can open a terminal.",
+				"hint": "Abre em uma nova guia em tela cheia.",
+				"pageTitle": "{{name}} — Terminal",
+				"pageTitleLoading": "Terminal",
+				"closeTab": "Fechar"
+			},
+			"ssh": {
+				"step1Title": "Adicione uma chave pública",
+				"step1Description": "Registre a chave pública do par de chaves SSH com o qual deseja se conectar.",
+				"step2Title": "Conecte-se pelo terminal",
+				"step2Description": "Execute este comando no seu terminal:",
+				"notRunning": "Inicie o ambiente antes de conectar.",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can connect via SSH."
+			}
+		}
+	},
+	"docs": {
+		"editorPage": {
+			"notFound": {
+				"title": "Documento não encontrado",
+				"description": "Este documento pode ter sido excluído ou o link é inválido."
+			},
+			"noPermission": {
+				"title": "You don't have permission to view this document",
+				"description": "Ask a project admin to grant you the docs.read permission."
+			},
+			"unsaved": "Não salvo",
+			"saving": "Salvando…",
+			"saved": "Salvo",
+			"commentsAndActivity": "Comentários e atividade"
+		},
+		"activity": {
+			"created": "criou este documento",
+			"updated": "atualizou o documento",
+			"updatedFields": "atualizou {{fields}}",
+			"deleted": "excluiu o documento",
+			"moved": "moveu o documento",
+			"contentChangeDiff": "Diferença de alteração de conteúdo"
+		},
+		"managedCopy": {
+			"copyOf": "Cópia de {{path}} em {{repository}}",
+			"copyOfAtCommit": "Cópia de {{path}} em {{repository}} no {{commit}}",
+			"locked": "Bloqueado: edite o arquivo no repositório e faça push.",
+			"unlocked": "As edições feitas aqui são sobrescritas no próximo push, a menos que sejam incorporadas ao arquivo.",
+			"lock": "Bloquear",
+			"unlock": "Desbloquear",
+			"editNotSaved": "Sua última edição não foi salva."
+		}
+	},
+	"roles": {
+		"deleteDialog": {
+			"title": "Excluir papel",
+			"confirmTextPrefix": "Tem certeza de que deseja excluir",
+			"confirmTextSuffix": "? Todos os membros atualmente atribuídos a este papel perderão o acesso. Esta ação não pode ser desfeita.",
+			"cancel": "Cancelar",
+			"deleteRole": "Excluir papel",
+			"errors": {
+				"notFound": "Este papel não existe mais.",
+				"forbidden": "Você não tem permissão para excluir este papel.",
+				"internalError": "Algo deu errado. Tente novamente.",
+				"generic": "Algo deu errado."
+			}
+		},
+		"formDialog": {
+			"editTitle": "Editar papel",
+			"createTitle": "Novo papel",
+			"editDescription": "Atualize o nome do papel e configure suas permissões concedidas.",
+			"createDescription": "Defina um novo papel de projeto e configure quais permissões ele concede aos membros.",
+			"roleNameLabel": "Nome do papel",
+			"roleNamePlaceholder": "ex.: PROJECT_REVIEWER",
+			"permissionsLabel": "Permissões",
+			"fullAccessDescription": "Esta função inclui automaticamente todas as permissões, incluindo as adicionadas no futuro. Alterar qualquer opção abaixo irá convertê-la em um conjunto fixo com as permissões atuais.",
+			"enabledCount_one": "{{count}} ativada",
+			"enabledCount_other": "{{count}} ativadas",
+			"cancel": "Cancelar",
+			"saveChanges": "Salvar alterações",
+			"createRole": "Criar papel"
+		},
+		"permissions": {
+			"projectsRead": {
+				"label": "Ver projeto",
+				"description": "Abrir o projeto e ver seus detalhes básicos"
+			},
+			"projectsWrite": {
+				"label": "Editar projeto",
+				"description": "Atualizar nome, descrição e configurações do projeto"
+			},
+			"projectsDelete": {
+				"label": "Excluir projeto",
+				"description": "Excluir permanentemente este projeto"
+			},
+			"membersRead": {
+				"label": "Ver membros",
+				"description": "Listar e visualizar os membros do projeto"
+			},
+			"membersWrite": {
+				"label": "Gerenciar membros",
+				"description": "Adicionar e remover membros do projeto (alterar as funções deles exige Atribuir funções)"
+			},
+			"rolesRead": {
+				"label": "Ver papéis",
+				"description": "Listar e visualizar as definições de papéis do projeto"
+			},
+			"rolesWrite": {
+				"label": "Gerenciar papéis",
+				"description": "Criar, editar e excluir papéis do projeto"
+			},
+			"rolesAssign": {
+				"label": "Atribuir funções",
+				"description": "Dar a membros e agentes qualquer função deste projeto, ou retirá-las"
+			},
+			"settingsTaskTypesWrite": {
+				"label": "Manage Task Types",
+				"description": "Create, edit, delete, and set the default task type"
+			},
+			"settingsTaskStatusesWrite": {
+				"label": "Manage Task Statuses",
+				"description": "Create, edit, delete, reorder, and set the default task status"
+			},
+			"settingsCustomFieldsWrite": {
+				"label": "Manage Custom Fields",
+				"description": "Create, edit, and delete custom field definitions"
+			},
+			"tasksRead": {
+				"label": "Ver tarefas",
+				"description": "Navegar e ler as tarefas do projeto"
+			},
+			"tasksWrite": {
+				"label": "Editar tarefas",
+				"description": "Criar, atualizar e mover tarefas"
+			},
+			"sprintsRead": {
+				"label": "Ver sprints",
+				"description": "Navegar pelos quadros de sprint e backlogs"
+			},
+			"sprintsWrite": {
+				"label": "Gerenciar sprints",
+				"description": "Criar, atualizar e encerrar sprints"
+			},
+			"viewsRead": {
+				"label": "View Boards",
+				"description": "Browse saved board and list views"
+			},
+			"viewsWrite": {
+				"label": "Manage Boards",
+				"description": "Create, edit, delete, and reorder board and list views"
+			},
+			"docsRead": {
+				"label": "Ver documentos",
+				"description": "Navegar e ler os documentos do projeto"
+			},
+			"docsWrite": {
+				"label": "Editar documentos",
+				"description": "Criar, atualizar e excluir documentos e pastas"
+			},
+			"agentsRead": {
+				"label": "Ver agentes",
+				"description": "Navegar pelos agentes de IA e ver suas configurações"
+			},
+			"agentsWrite": {
+				"label": "Gerenciar agentes",
+				"description": "Criar, configurar e excluir agentes de IA"
+			},
+			"conversationsRead": {
+				"label": "Ver conversas",
+				"description": "Navegar pelas conversas dos agentes e acompanhá-las, sem poder iniciar ou responder"
+			},
+			"conversationsWrite": {
+				"label": "Gerenciar conversas",
+				"description": "Iniciar conversas com um agente, responder e interrompê-las ou pausá-las"
+			},
+			"environmentsRead": {
+				"label": "Ver ambientes",
+				"description": "Navegar pelos ambientes e ver suas configurações"
+			},
+			"environmentsWrite": {
+				"label": "Gerenciar ambientes",
+				"description": "Criar, configurar e excluir ambientes, chaves SSH e encaminhamentos de porta"
+			},
+			"environmentsConnect": {
+				"label": "Conectar aos ambientes",
+				"description": "Abrir uma sessão de terminal interativa dentro de um ambiente em execução"
+			},
+			"annotationsRead": {
+				"label": "View Annotations",
+				"description": "View page comments pinned via the browser extension"
+			},
+			"annotationsWrite": {
+				"label": "Manage Annotations",
+				"description": "Create, edit, and delete page annotations"
+			},
+			"annotationsResolve": {
+				"label": "Resolve Annotations",
+				"description": "Mark a page annotation resolved or reopen it, without authoring or deleting one"
+			},
+			"workflowsRead": {
+				"label": "Ver automação",
+				"description": "Navegar pelas automações e suas configurações"
+			},
+			"workflowsWrite": {
+				"label": "Gerenciar automação",
+				"description": "Criar, editar, ativar e excluir automações"
+			},
+			"activitiesRead": {
+				"label": "Ver registro de atividades",
+				"description": "Ver todas as atividades registradas neste projeto"
+			},
+			"projectExport": {
+				"label": "Exportar dados do projeto",
+				"description": "Exportar as tarefas (com comentários e atividades) e a documentação deste projeto"
+			},
+			"gitRead": {
+				"label": "Ver Git",
+				"description": "Ver os repositórios vinculados ao projeto"
+			},
+			"gitWrite": {
+				"label": "Gerenciar Git",
+				"description": "Vincular e desvincular repositórios, conceder acesso a repositórios e permitir que os agentes enviem alterações"
+			},
+			"gitApprove": {
+				"label": "Aprovar solicitações de mudança",
+				"description": "Aprovar pull requests e merge requests, o que pode satisfazer uma revisão obrigatória. Comentar e solicitar mudanças exige apenas Gerenciar Git."
+			},
+			"gitMerge": {
+				"label": "Mesclar solicitações de mudança",
+				"description": "Mesclar pull requests e merge requests na branch de destino. A proteção de branch da plataforma continua valendo."
+			},
+			"gitConnectionsManage": {
+				"label": "Gerenciar conexões Git",
+				"description": "Adicionar e remover os aplicativos do GitHub e tokens de acesso usados apenas por este projeto. Vincular repositórios ainda exige acesso de escrita ao Git."
+			},
+			"mailRead": {
+				"label": "Ver e-mails",
+				"description": "Ler as caixas de entrada da equipe do projeto: solicitações, mensagens e o registro de envios"
+			},
+			"mailWrite": {
+				"label": "Responder e-mails",
+				"description": "Mudar a triagem de uma solicitação, vinculá-la a uma tarefa e enviar mensagens de uma caixa conectada"
+			},
+			"mailConnect": {
+				"label": "Conectar caixas de entrada",
+				"description": "Adicionar, alterar, pausar e remover as caixas que o projeto lê, incluindo suas credenciais"
+			}
+		},
+		"permissionGroups": {
+			"mail": "E-mail",
+			"project": "Projeto",
+			"members": "Membros",
+			"settings": "Settings",
+			"tasks": "Tarefas",
+			"sprints": "Sprints",
+			"views": "Views",
+			"documents": "Documentos",
+			"aiAgents": "Agentes de IA",
+			"conversations": "Conversas",
+			"environments": "Ambientes",
+			"annotations": "Annotations",
+			"workflows": "Automação",
+			"plugins": "Plugins",
+			"git": "Git"
+		}
+	},
+	"settings": {
+		"general": {
+			"title": "Geral",
+			"avatar": {
+				"change": "Alterar avatar",
+				"remove": "Remover avatar",
+				"uploading": "Enviando…",
+				"errors": {
+					"invalidType": "Escolha uma imagem PNG, JPEG, WEBP ou GIF.",
+					"tooLarge": "A imagem deve ter no máximo 5 MB.",
+					"uploadFailed": "Falha ao enviar o avatar. Tente novamente.",
+					"removeFailed": "Falha ao remover o avatar. Tente novamente."
+				}
+			},
+			"projectNameLabel": "Nome do projeto",
+			"projectNamePlaceholder": "Meu projeto incrível",
+			"taskIdPrefixLabel": "Prefixo de ID de tarefa",
+			"taskIdPrefixHint": "ex.: PACA → PACA-1, PACA-2…",
+			"taskIdPrefixPlaceholder": "PROJ",
+			"descriptionLabel": "Descrição",
+			"descriptionPlaceholder": "Descreva sobre o que é este projeto…",
+			"saveChanges": "Salvar alterações",
+			"saved": "Salvo ✓",
+			"noPermission": "Você não tem permissão para editar este projeto.",
+			"errors": {
+				"nameTaken": "Já existe um projeto com este nome.",
+				"nameInvalid": "O nome do projeto está vazio ou inválido.",
+				"prefixInvalid": "O prefixo deve ter de 1 a 10 letras/dígitos maiúsculos (ex.: PACA).",
+				"updateFailed": "Falha ao atualizar o projeto. Tente novamente."
+			}
+		},
+		"roles": {
+			"title": "Papéis do projeto",
+			"description": "Gerencie os papéis e permissões dos membros deste projeto.",
+			"newRole": "Novo papel",
+			"editRole": "Editar papel",
+			"deleteRole": "Excluir papel",
+			"rolesDefined_one": "papel definido",
+			"rolesDefined_other": "papéis definidos",
+			"permissionGrants": "permissões concedidas em todos os papéis",
+			"empty": {
+				"title": "Nenhum papel definido ainda",
+				"description": "Crie seu primeiro papel para começar a atribuir permissões aos membros.",
+				"createRole": "Criar papel"
+			},
+			"table": {
+				"name": "Nome",
+				"description": "Descrição",
+				"created": "Criado em"
+			},
+			"systemRolesNote": "Funções compartilhadas do espaço de trabalho só podem ser alteradas nas configurações de funções do espaço de trabalho.",
+			"noPermission": {
+				"title": "You don't have permission to view roles",
+				"description": "Ask a project admin to grant you the project.roles.read permission."
+			},
+			"noDescription": "Sem descrição"
+		},
+		"taskStatuses": {
+			"title": "Status de tarefas",
+			"description": "Defina os status de fluxo de trabalho pelos quais as tarefas passam neste projeto.",
+			"newStatus": "Novo status",
+			"reorderFailed": "Falha ao salvar a nova ordem. Tente novamente.",
+			"reorderInvalid": "A lista de status foi alterada em outro lugar. Atualize a página e tente novamente.",
+			"empty": {
+				"title": "Nenhum status definido",
+				"description": "Crie status para definir o fluxo de trabalho das tarefas neste projeto.",
+				"createStatus": "Criar status"
+			},
+			"table": {
+				"name": "Nome",
+				"category": "Categoria",
+				"default": "Padrão"
+			},
+			"default": "Padrão",
+			"setAsDefault": "Definir como status padrão",
+			"editStatus": "Editar status",
+			"deleteStatus": "Excluir status",
+			"deleteDefaultDisabled": "O status padrão não pode ser excluído. Defina primeiro outro status como padrão.",
+			"noPermission": {
+				"title": "You don't have permission to view task statuses",
+				"description": "Ask a project admin to grant you the project.settings.task_statuses.read permission."
+			}
+		},
+		"taskTypes": {
+			"title": "Tipos de tarefa",
+			"description": "Categorize tarefas com tipos personalizados (ex.: Bug, Funcionalidade, História).",
+			"newType": "Novo tipo",
+			"empty": {
+				"title": "Nenhum tipo de tarefa definido",
+				"description": "Crie tipos para categorizar tarefas por natureza — ex.: Bug, Funcionalidade, História.",
+				"createType": "Criar tipo"
+			},
+			"table": {
+				"icon": "Ícone",
+				"name": "Nome",
+				"description": "Descrição",
+				"default": "Padrão"
+			},
+			"default": "Padrão",
+			"setAsDefault": "Definir como tipo padrão",
+			"editType": "Editar tipo",
+			"deleteType": "Excluir tipo",
+			"deleteDefaultDisabled": "O tipo padrão não pode ser excluído. Defina primeiro outro tipo como padrão.",
+			"noPermission": {
+				"title": "You don't have permission to view task types",
+				"description": "Ask a project admin to grant you the project.settings.task_types.read permission."
+			}
+		},
+		"customFields": {
+			"title": "Campos personalizados",
+			"description": "Defina campos de tarefa personalizados no nível do projeto que estendem as tarefas com dados adicionais específicos do seu fluxo de trabalho.",
+			"newField": "Novo campo personalizado",
+			"empty": {
+				"title": "Nenhum campo personalizado ainda",
+				"description": "Campos personalizados permitem capturar dados específicos do seu fluxo de trabalho — sprints, níveis de severidade, tags de release e muito mais.",
+				"createFirstField": "Criar primeiro campo"
+			},
+			"table": {
+				"displayName": "Nome de exibição",
+				"fieldKey": "Chave do campo",
+				"type": "Tipo",
+				"required": "Obrigatório",
+				"useInSearch": "Usar na busca"
+			},
+			"yes": "Sim",
+			"no": "Não",
+			"editField": "Editar campo",
+			"deleteField": "Excluir campo",
+			"cancel": "Cancelar",
+			"saveChanges": "Salvar alterações",
+			"displayNameLabel": "Nome de exibição",
+			"displayNamePlaceholder": "ex.: Tag de release",
+			"fieldKeyLabel": "Chave do campo",
+			"fieldKeyHint": "Usada como identificador na API e nas exportações de dados.",
+			"fieldKeyImmutableHint": "A chave do campo não pode ser alterada após a criação.",
+			"fieldTypeLabel": "Tipo de campo",
+			"fieldTypeImmutableHint": "O tipo de campo não pode ser alterado após a criação.",
+			"optionsLabel": "Opções",
+			"addOptionPlaceholder": "Adicionar opção…",
+			"addOption": "Adicionar",
+			"optionColorLabel": "Cor da opção",
+			"noColor": "Sem cor",
+			"requiredLabel": "Obrigatório",
+			"requiredHint": "Os usuários devem preencher este campo ao criar ou editar uma tarefa.",
+			"useInSearchLabel": "Usar na busca",
+			"useInSearchHint": "A busca de tarefas também considera o valor deste campo.",
+			"fieldTypes": {
+				"text": "Texto",
+				"number": "Número",
+				"date": "Data",
+				"checkbox": "Caixa de seleção",
+				"select": "Seleção",
+				"multiSelect": "Seleção múltipla",
+				"url": "URL",
+				"longText": "Texto longo"
+			},
+			"createDialog": {
+				"title": "Criar campo personalizado",
+				"description": "Defina um novo campo para capturar dados adicionais nas tarefas deste projeto.",
+				"createField": "Criar campo",
+				"errors": {
+					"keyTaken": "Já existe um campo com esta chave no projeto.",
+					"keyInvalid": "A chave do campo está vazia ou inválida.",
+					"nameInvalid": "O nome de exibição está vazio ou inválido.",
+					"createFailed": "Falha ao criar o campo. Tente novamente."
+				}
+			},
+			"editDialog": {
+				"title": "Editar campo personalizado",
+				"description": "Atualize as configurações do campo.",
+				"errors": {
+					"nameInvalid": "O nome de exibição está vazio ou inválido.",
+					"saveFailed": "Falha ao salvar as alterações. Tente novamente."
+				}
+			},
+			"deleteDialog": {
+				"title": "Excluir campo personalizado",
+				"confirmTextPrefix": "Excluir",
+				"confirmTextSuffix": "? Os dados de tarefa armazenados neste campo serão perdidos. Esta ação não pode ser desfeita.",
+				"deleteFailed": "Falha ao excluir o campo. Tente novamente.",
+				"deleteField": "Excluir campo"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view custom fields",
+				"description": "Ask a project admin to grant you the project.settings.custom_fields.read permission."
+			},
+			"rowsLabel": "Linhas visíveis",
+			"rowsHint": "Número de linhas exibidas ao editar ({{min}}–{{max}})."
+		},
+		"jev": {
+			"title": "Jev IA",
+			"description": "Configure como o Jev, o mecanismo de decisão de IA, auxilia este projeto.",
+			"credentials": {
+				"title": "Credenciais do provedor",
+				"description": "Conecte seu próprio provedor compatível com o Jev — TypeSafe (padrão), OpenJev ou outro host que implemente a mesma API — para habilitar os recursos abaixo.",
+				"configuredBadge": "Configurado",
+				"notConfiguredBadge": "Não configurado",
+				"apiKeyLabel": "Chave de API",
+				"apiKeyPlaceholder": "Digite uma chave de API",
+				"apiKeyConfiguredPlaceholder": "Deixe em branco para manter a chave atual",
+				"baseUrlLabel": "Host (opcional)",
+				"baseUrlPlaceholder": "https://api.typesafe.ai (padrão)",
+				"modelLabel": "Modelo (opcional)",
+				"modelPlaceholder": "jev-latest (padrão)",
+				"saveButton": "Salvar credenciais",
+				"testButton": "Testar conexão",
+				"advancedLabel": "Avançado",
+				"testSuccess": "Conexão bem-sucedida",
+				"testFailed": "Não foi possível conectar. Verifique suas credenciais e tente novamente."
+			},
+			"autofill": {
+				"title": "Preenchimento automático de tarefas",
+				"description": "Quando uma tarefa é criada, o Jev preenche os campos abaixo que o criador deixou em branco.",
+				"enabledLabel": "Ativar preenchimento automático",
+				"enabledHint": "O Jev sugere valores para campos em branco logo após a criação da tarefa.",
+				"excludedFieldsLabel": "Campos que o Jev pode definir",
+				"excludedFieldsHint": "Desative um campo para impedir que o Jev o defina automaticamente.",
+				"fieldImportance": "Importância",
+				"fieldTaskType": "Tipo de tarefa",
+				"fieldStoryPoints": "Story Points",
+				"fieldTags": "Tags",
+				"fieldEpic": "Épico"
+			},
+			"autoAssign": {
+				"title": "Atribuição automática de tarefas",
+				"description": "Deixe o Jev escolher um responsável para tarefas com atribuição automática.",
+				"scopeLabel": "A quem o Jev pode atribuir",
+				"scopeAll": "Todos os membros",
+				"scopeHuman": "Somente membros humanos",
+				"scopeHumanHint": "Exclui agentes de IA."
+			},
+			"saveChanges": "Salvar alterações",
+			"saved": "Salvo ✓",
+			"noPermission": "Você não tem permissão para editar este projeto.",
+			"errors": {
+				"updateFailed": "Falha ao atualizar as configurações. Tente novamente."
+			},
+			"notConfigured": {
+				"title": "O Jev ainda não foi configurado",
+				"description": "Adicione as credenciais do provedor acima para desbloquear o preenchimento automático de tarefas e a atribuição automática."
+			}
+		},
+		"dangerZone": {
+			"title": "Zona de perigo",
+			"deleteProjectTitle": "Excluir este projeto",
+			"deleteProjectDescription": "Exclua permanentemente o projeto e todos os seus dados. Esta ação não pode ser desfeita.",
+			"deleteProjectButton": "Excluir projeto",
+			"deleteDialog": {
+				"title": "Excluir projeto",
+				"confirmTextPrefix": "Isso excluirá permanentemente",
+				"confirmTextSuffix": "e todos os seus dados, incluindo membros, papéis e interações. Esta ação não pode ser desfeita.",
+				"typeToConfirmPrefix": "Digite",
+				"typeToConfirmSuffix": "para confirmar",
+				"deleteFailed": "Falha ao excluir o projeto. Tente novamente.",
+				"cancel": "Cancelar",
+				"deletePermanently": "Excluir permanentemente"
+			}
+		},
+		"export": {
+			"title": "Exportar",
+			"description": "Baixe os dados do seu projeto. As exportações são geradas em segundo plano e mantidas por 7 dias.",
+			"recent": {
+				"title": "Exportações recentes",
+				"empty": "Nenhuma exportação ainda."
+			},
+			"status": {
+				"pending": "Na fila",
+				"processing": "Gerando…",
+				"completed": "Pronta",
+				"failed": "Falhou",
+				"expired": "Expirada"
+			},
+			"rows": "Tarefas: {{count}}",
+			"availableUntil": "Disponível até {{date}}",
+			"download": "Baixar",
+			"failedMessage": "Não foi possível gerar a exportação. Tente novamente.",
+			"errors": {
+				"inProgress": "Já há uma exportação em andamento para este projeto.",
+				"requestFailed": "Não foi possível iniciar a exportação. Tente novamente.",
+				"downloadFailed": "Não foi possível baixar a exportação. Tente novamente.",
+				"expired": "Esta exportação expirou. Solicite uma nova."
+			},
+			"noPermission": {
+				"title": "Você não tem permissão para exportar este projeto",
+				"description": "Peça a um proprietário ou administrador do projeto que conceda a você a permissão de exportação."
+			},
+			"archive": {
+				"title": "Dados do projeto (ZIP)",
+				"description": "Todas as tarefas em CSV, com seus comentários e atividades em arquivos CSV separados, além da documentação em arquivos Markdown.",
+				"button": "Exportar projeto",
+				"inProgress": "Exportando…"
+			}
+		},
+		"docauto": {
+			"title": "Formulários de documentos",
+			"description": "O modelo do documento e os campos que o bloco «Analisar digitalização em formulário» extrai da digitalização e que o bloco «Preencher documento pelo formulário» grava de volta. As automações usam apenas a versão publicada do formulário.",
+			"newForm": "Novo formulário",
+			"editForm": "Abrir formulário",
+			"noPermission": {
+				"title": "Sem permissão para formulários de documentos",
+				"description": "Os formulários pertencem às automações: peça a um administrador do projeto o direito de alterar automações."
+			},
+			"empty": {
+				"title": "Ainda não há formulários",
+				"description": "Crie um formulário a partir de um modelo: envie um docx ou xlsx, descreva os campos, as máscaras e as regras e publique — ele aparecerá nos blocos de automação.",
+				"createForm": "Criar formulário"
+			},
+			"table": {
+				"name": "Nome",
+				"format": "Formato",
+				"fields": "Campos",
+				"fieldCount": "{{count}}",
+				"status": "Status"
+			},
+			"status": {
+				"draft": "Rascunho",
+				"published": "Publicado"
+			},
+			"editor": {
+				"createTitle": "Novo formulário de documento",
+				"editTitle": "Formulário de documento",
+				"description": "Modelo, campos e regras de validação. Os blocos de automação usam a versão publicada.",
+				"nameLabel": "Nome",
+				"namePlaceholder": "Por exemplo: Termo de entrega",
+				"descriptionLabel": "Descrição",
+				"optional": "(opcional)",
+				"descriptionPlaceholder": "Para que serve este formulário",
+				"formatLabel": "Formato do resultado",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Preenchido pelo modelo Word enviado: os valores dos campos ocupam o lugar dos marcadores.",
+					"xlsx": "Preenchido pelo modelo Excel enviado: os valores dos campos ocupam as células com marcadores.",
+					"json": "O modelo não é necessário: os valores são salvos em JSON pelas chaves dos campos."
+				},
+				"templateLabel": "Modelo do documento",
+				"templateChoose": "Escolher arquivo",
+				"templateReplace": "Substituir modelo",
+				"templateCurrent": "Modelo carregado",
+				"markTemplate": "Marcar o modelo",
+				"templateHint": "Arquivo docx ou xlsx em que os valores são substituídos por marcadores.",
+				"jsonTemplateLabel": "Modelo JSON",
+				"jsonTemplateChoose": "Escolher um arquivo JSON",
+				"jsonTemplateReplace": "Substituir o arquivo JSON",
+				"jsonTemplateClear": "Remover o modelo JSON",
+				"jsonTemplateHint": "O documento enviado vira o modelo: a ordem das chaves, o aninhamento e os arrays são mantidos, e a saída os repete.",
+				"jsonTemplateInvalid": "O arquivo não é um JSON válido.",
+				"placeholdersHint": "Não precisa digitar os marcadores à mão: selecione o lugar no Studio e escolha o campo; campos com rótulo ou máscara são marcados sozinhos.",
+				"jsonMarkupHint": "Marque a estrutura no Studio: cada campo é vinculado a um caminho e os arrays viram grupos de repetição. A publicação recusa um campo sem caminho.",
+				"fieldsLabel": "Campos",
+				"fieldsHint": "A chave é o nome do valor no modelo e no JSON. O rótulo e a dica ajudam o modelo quando sem eles não dá para resolver.",
+				"fieldsFromMarkupHint": "Ainda não há campos: abra a marcação do modelo e os blocos do próprio documento virarão a lista.",
+				"addField": "Adicionar campo",
+				"fieldKey": "chave",
+				"fieldLabel": "Rótulo",
+				"fieldRequired": "obrigatório",
+				"fieldKeyMissing": "Dê uma chave ao campo: sem ela o valor não tem destino.",
+				"fieldKeyInvalid": "De 1 a 64 caracteres sem espaços nem chaves.",
+				"fieldTypes": {
+					"text": "texto",
+					"number": "número",
+					"date": "data",
+					"bool": "sim/não"
+				},
+				"removeField": "Remover campo",
+				"fieldMaskPlaceholder": "máscara: @ ### @@ ###",
+				"fieldMaskHint": "Máscara do formato do valor",
+				"fieldSearchPlaceholder": "expressão regular de busca",
+				"fieldHintPlaceholder": "dica para a IA",
+				"maskHint": "A máscara define o formato: # — dígito, @ — letra russa, & — letra latina, o resto como está. «@ ### @@ ###» encontra A111AA777 e grava como «A 111 AA 777». Um campo com máscara ou expressão é preenchido sem IA.",
+				"rulesLabel": "Regras de validação",
+				"rulesHint": "O que deve ser cumprido no documento extraído. Uma regra bloqueante interrompe o preenchimento até ser corrigida.",
+				"addRule": "Adicionar regra",
+				"removeRule": "Remover regra",
+				"ruleField": "campo",
+				"ruleFieldMissing": "A verificação aponta para um campo sem chave.",
+				"ruleKinds": {
+					"required": "obrigatório",
+					"regex": "por expressão regular",
+					"range": "no intervalo",
+					"date": "data",
+					"equals_field": "igual a outro campo",
+					"in": "um dos valores",
+					"sum": "soma de campos",
+					"llm": "validação por IA"
+				},
+				"rulePattern": "expressão regular",
+				"ruleMin": "mínimo",
+				"ruleMax": "máximo",
+				"ruleOther": "outros campos separados por vírgula",
+				"ruleValues": "valores permitidos separados por vírgula",
+				"rulePrompt": "o que a IA deve verificar",
+				"ruleMessage": "mensagem em caso de violação",
+				"ruleSeverity": {
+					"blocking": "bloqueante",
+					"warning": "aviso"
+				},
+				"published": {
+					"body": "A versão {{version}} foi publicada — os blocos de automação já a usam.",
+					"missing": "Faltam marcadores no modelo: {{tokens}}. Esses valores não entrarão no documento."
+				},
+				"error": "Não foi possível salvar o formulário. Verifique os campos e as regras.",
+				"publishError": "Não foi possível publicar o formulário.",
+				"createHint": "Primeiro salve o rascunho, depois publique.",
+				"publishHint": "As alterações do rascunho chegam às automações apenas depois da publicação.",
+				"cancel": "Fechar",
+				"save": "Salvar rascunho",
+				"publish": "Publicar"
+			},
+			"studio": {
+				"auto": {
+					"button": "Automaticamente",
+					"title": "Marcar automaticamente",
+					"loading": "Procurando lugares no modelo…",
+					"summary": "Encontrados {{found}} de {{total}}, já marcados: {{placed}}",
+					"apply": "Aplicar ({{picked}})",
+					"cancel": "Cancelar",
+					"none": "Só entram correspondências sem ambiguidade: máscara, padrão de busca ou um rótulo que aparece uma vez no modelo.",
+					"unresolved": "Não encontrados:",
+					"repeat": "a linha {{group}} passará a se repetir",
+					"empty": "O modelo não tem texto para comparar.",
+					"allPlaced": "Todos os campos já têm lugar no modelo.",
+					"error": "Falha ao marcar automaticamente",
+					"reasons": {
+						"mask": "máscara/busca",
+						"blank": "traço após o rótulo",
+						"label": "rótulo e valor",
+						"column": "coluna da tabela",
+						"shape": "formato de data",
+						"path": "nome JSON"
+					}
+				},
+				"title": "Marcação do modelo",
+				"open": "Marcar",
+				"back": "Voltar aos formulários",
+				"modes": {
+					"canvas": "Página",
+					"structure": "Estrutura",
+					"tokens": "Tokens",
+					"structureHint": "Selecione um bloco na árvore à esquerda e depois o trecho onde o valor entra.",
+					"pickBlock": "Selecione um bloco à esquerda para ver o texto."
+				},
+				"reset": "Redefinir a marcação",
+				"resetConfirm": "Voltar o modelo ao arquivo enviado? Tokens e marcadores de repetição serão perdidos.",
+				"publish": "Publicar",
+				"publishBlocked": "Todo campo precisa estar marcado no modelo, e uma linha repetida só pode conter campos do próprio grupo.",
+				"ready": "Todos os campos estão marcados — o formulário pode ser publicado.",
+				"gapsTitle": "Não está pronto:",
+				"previewUnavailable": "Não foi possível gerar a prévia ({{reason}}), então o editor trabalha na árvore de estrutura.",
+				"canvas": {
+					"previousPage": "Página anterior",
+					"nextPage": "Próxima página",
+					"zoomIn": "Ampliar",
+					"zoomOut": "Reduzir"
+				},
+				"tree": {
+					"search": "Buscar texto no modelo",
+					"empty": "Nada encontrado.",
+					"blank": "parágrafo vazio",
+					"row": "Linha {{row}}",
+					"repeats": "repete {{group}}"
+				},
+				"fields": {
+					"title": "Campos",
+					"placedCount": "{{placed}} de {{total}} marcados",
+					"pickField": "Escolha um campo para marcar.",
+					"noBlock": "nenhum bloco selecionado",
+					"label": "Rótulo",
+					"type": "Tipo",
+					"required": "obrigatório",
+					"hint": "Dica para o modelo",
+					"types": {
+						"text": "texto",
+						"number": "número",
+						"date": "data",
+						"bool": "sim/não"
+					},
+					"status": {
+						"placed": "marcado",
+						"missing": "não marcado",
+						"duplicated": "marcado duas vezes",
+						"bound": "ligado a um caminho"
+					},
+					"orphans": "O modelo também tem tokens sem campo: {{tokens}}.",
+					"tokenHint": "O valor é escrito no lugar de {{token}}.",
+					"placeholderWarning": "O token deste campo não é do tipo {{key}}, então precisa coincidir exatamente com o texto do modelo.",
+					"save": "Salvar o campo"
+				},
+				"place": {
+					"title": "Marcação",
+					"selection": "Selecionado: «{{text}}»",
+					"hint": "Selecione um trecho do modelo ou marque o campo no bloco inteiro.",
+					"selectionAction": "Marcar a seleção",
+					"blockAction": "Marcar o bloco inteiro",
+					"remove": "Remover o token",
+					"useJsonTree": "Escolha um caminho na árvore JSON."
+				},
+				"mask": {
+					"title": "Máscara",
+					"fromSample": "A partir de um exemplo",
+					"samplePlaceholder": "Cole um valor real, ex.: А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Normalizado: {{value}}",
+					"short": "O valor preenche {{filled}} de {{total}} posições.",
+					"letters": "# é um dígito, @ uma letra cirílica, & uma latina, o resto é literal."
+				},
+				"anchor": {
+					"title": "Âncora",
+					"labelPlaceholder": "O rótulo impresso ao lado do valor",
+					"right": "à direita",
+					"below": "abaixo",
+					"hint": "Um campo de texto sem máscara é encontrado pelo rótulo ao lado. As automações aplicam a âncora; a marcação apenas a registra."
+				},
+				"repeat": {
+					"title": "Grupo repetido",
+					"none": "fora de um grupo",
+					"groupPlaceholder": "nome do grupo, ex.: items",
+					"markRow": "Repetir esta linha",
+					"clearRow": "Remover a repetição",
+					"hint": "Uma linha repetida é duplicada uma vez por elemento do array na saída."
+				},
+				"json": {
+					"path": "Caminho JSON",
+					"bind": "Vincular o caminho",
+					"available": "{{count}} caminhos, {{unbound}} livres",
+					"empty": "O formulário não tem modelo JSON. Envie um no editor para vincular campos a caminhos."
+				},
+				"errors": {
+					"action": "Não foi possível alterar a marcação.",
+					"reset": "Não foi possível redefinir a marcação.",
+					"publish": "Não foi possível publicar o formulário."
+				}
+			}
+		},
+		"protocolTemplates": {
+			"title": "Atas de reunião",
+			"description": "A ata é redigida a partir da transcrição seguindo um modelo: uma instrução para o modelo e as seções que a resposta deve conter.",
+			"newTemplate": "Novo modelo",
+			"builtIn": "Integrado",
+			"builtInName": "Ata básica da reunião",
+			"builtInDescription": "Participantes, discussão, decisões, tarefas e questões abertas. Usado quando a reunião não tem modelo próprio.",
+			"default": "Padrão",
+			"sectionCount": "Seções: {{count}}",
+			"setAsDefault": "Tornar padrão",
+			"editTemplate": "Editar modelo",
+			"deleteTemplate": "Excluir modelo",
+			"noPermission": {
+				"title": "Você não tem permissão para editar os modelos de ata",
+				"description": "Peça a um administrador do projeto o direito de editá-lo."
+			},
+			"empty": {
+				"title": "Ainda não há modelos",
+				"description": "Crie um modelo para obter atas com as seções que sua equipe precisa.",
+				"createTemplate": "Criar modelo"
+			},
+			"table": {
+				"name": "Nome",
+				"description": "Descrição",
+				"sections": "Seções"
+			},
+			"form": {
+				"createTitle": "Novo modelo de ata",
+				"editTitle": "Editar modelo de ata",
+				"description": "O modelo redige a ata a partir da transcrição com esta instrução e estas seções.",
+				"nameLabel": "Nome",
+				"namePlaceholder": "Por exemplo: Planejamento semanal",
+				"descriptionLabel": "Descrição",
+				"descriptionPlaceholder": "Para que serve este modelo",
+				"optional": "(opcional)",
+				"instructionLabel": "Instrução para o modelo",
+				"instructionPlaceholder": "Resuma a reunião a partir da transcrição. Não invente fatos que não estejam nela.",
+				"instructionHint": "Diga como redigir: tom, extensão, no que prestar atenção. Os fatos devem vir apenas da transcrição.",
+				"sectionsLabel": "Seções",
+				"sectionsHint": "O modelo retorna estes títulos nesta ordem. Até 12 seções.",
+				"addSection": "Adicionar seção",
+				"sectionTitlePlaceholder": "Título da seção",
+				"sectionHintPlaceholder": "O que entra nesta seção",
+				"moveUp": "Mover para cima",
+				"moveDown": "Mover para baixo",
+				"removeSection": "Remover seção",
+				"defaultLabel": "Usar por padrão em novas reuniões",
+				"defaultHint": "O modelo padrão vem pré-selecionado ao criar uma ata.",
+				"cancel": "Cancelar",
+				"save": "Salvar",
+				"create": "Criar modelo",
+				"errors": {
+					"nameTaken": "Já existe um modelo com esse nome.",
+					"invalid": "Verifique os campos: nome e instrução são obrigatórios e não pode haver mais de 12 seções.",
+					"saveFailed": "Não foi possível salvar o modelo. Tente novamente."
+				}
+			},
+			"deleteDialog": {
+				"title": "Excluir modelo de ata",
+				"confirmPrefix": "O modelo",
+				"confirmSuffix": "será excluído. As atas já criadas com ele permanecem.",
+				"defaultHint": "Este modelo é o padrão. Até escolher outro, as novas atas usam o modelo básico.",
+				"cancel": "Cancelar",
+				"delete": "Excluir modelo",
+				"deleteFailed": "Não foi possível excluir o modelo. Tente novamente."
+			}
+		}
+	},
+	"taskStatuses": {
+		"deleteDialog": {
+			"title": "Excluir status",
+			"confirmTextPrefix": "Excluir",
+			"confirmTextSuffix": "? As tarefas que usam este status perderão seu status. Esta ação não pode ser desfeita.",
+			"deleteFailed": "Falha ao excluir o status. Tente novamente.",
+			"isDefault": "O status padrão não pode ser excluído. Defina primeiro outro status como padrão.",
+			"inUseByAutomation": "Este status está em uso por uma regra de automação. Atualize ou remova essa regra primeiro.",
+			"cancel": "Cancelar",
+			"deleteStatus": "Excluir status"
+		},
+		"formDialog": {
+			"editTitle": "Editar status",
+			"createTitle": "Criar status",
+			"editDescription": "Atualize este status de fluxo de trabalho.",
+			"createDescription": "Adicione um novo status ao fluxo de trabalho do projeto.",
+			"nameLabel": "Nome",
+			"namePlaceholder": "ex.: Em revisão",
+			"categoryLabel": "Categoria",
+			"colorLabel": "Cor",
+			"customColorTitle": "Cor personalizada",
+			"cancel": "Cancelar",
+			"saveChanges": "Salvar alterações",
+			"createStatus": "Criar status",
+			"errors": {
+				"nameInvalid": "O nome do status está vazio ou inválido.",
+				"categoryInvalid": "Categoria selecionada inválida.",
+				"saveFailed": "Falha ao salvar o status. Tente novamente."
+			}
+		}
+	},
+	"team": {
+		"title": "Equipe",
+		"subtitle": "Gerencie os membros e papéis do projeto",
+		"addMember": "Adicionar membro",
+		"memberCount_one": "{{count}} membro",
+		"memberCount_other": "{{count}} membros",
+		"empty": {
+			"title": "Nenhum membro ainda",
+			"description": "Adicione colegas de equipe ou agentes de IA a este projeto para começar.",
+			"addFirstMember": "Adicionar primeiro membro"
+		},
+		"addMemberDialog": {
+			"title": "Adicionar membro",
+			"description": "Selecione um usuário e atribua um papel a ele neste projeto.",
+			"userLabel": "Usuário",
+			"change": "Alterar",
+			"searchPlaceholder": "Buscar por nome ou usuário…",
+			"noUsersMatch": "Nenhum usuário corresponde à sua busca.",
+			"noUsersAvailable": "Nenhum usuário disponível para adicionar.",
+			"loadingMore": "Carregando…",
+			"roleLabel": "Papel",
+			"cancel": "Cancelar",
+			"addMember": "Adicionar membro",
+			"errors": {
+				"addFailed": "Falha ao adicionar o membro. Tente novamente.",
+				"alreadyAdded": "Este usuário ou agente já é membro do projeto.",
+				"roleForbidden": "Você não tem permissão para atribuir um desses papéis.",
+				"roleNotFound": "Esse papel não existe mais. Escolha outro papel."
+			},
+			"modeUser": "Usuário",
+			"modeAgent": "Agente de IA",
+			"agentLabel": "Agente",
+			"noAgentsAvailable": "Nenhum agente global disponível para convidar.",
+			"modeServiceAccount": "Conta de serviço",
+			"serviceAccountLabel": "Conta de serviço",
+			"noServiceAccountsAvailable": "Não há contas de serviço para adicionar.",
+			"searchAgentsPlaceholder": "Buscar por nome ou identificador…",
+			"noAgentsMatch": "Nenhum agente corresponde à sua busca.",
+			"searchServiceAccountsPlaceholder": "Buscar por nome ou descrição…",
+			"noServiceAccountsMatch": "Nenhuma conta de serviço corresponde à sua busca."
+		},
+		"roleChip": {
+			"changeRole": "Alterar papel",
+			"dialogDescription": "Escolha os papéis de {{name}}. Um membro mantém pelo menos um papel.",
+			"assign": "Atribuir papel",
+			"assigning": "Atribuindo…",
+			"errors": {
+				"memberNotFound": "Este membro não faz mais parte do projeto.",
+				"roleForbidden": "Você não tem permissão para atribuir ou remover um desses papéis.",
+				"roleNotFound": "Esse papel não existe mais.",
+				"changeFailed": "Falha ao alterar o papel."
+			}
+		},
+		"memberRow": {
+			"removeMember": "Remover membro",
+			"agentBadge": "Agente",
+			"actions": "Ações do membro",
+			"serviceAccountBadge": "Conta de serviço"
+		},
+		"removeDialog": {
+			"title": "Remover membro",
+			"removePrefix": "Remover",
+			"fromInfix": "de",
+			"confirmSuffix": "? Ele perderá o acesso imediatamente.",
+			"removeFailed": "Falha ao remover o membro. Tente novamente.",
+			"cancel": "Cancelar",
+			"remove": "Remover"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view members",
+			"description": "Ask a project admin to grant you the project.members.read permission."
+		},
+		"descriptionChip": {
+			"edit": "Editar descrição",
+			"title": "Descrição",
+			"hint": "Exibido para o Jev ao decidir se deve atribuir uma tarefa a esta pessoa no modo Automático.",
+			"placeholder": "Em que esta pessoa trabalha?",
+			"save": "Salvar",
+			"saveFailed": "Falha ao salvar a descrição."
+		},
+		"filters": {
+			"searchPlaceholder": "Pesquisar por nome ou usuário…",
+			"searchLabel": "Pesquisar membros",
+			"roleLabel": "Filtrar por função",
+			"allRoles": "Todos",
+			"clearSearch": "Limpar pesquisa",
+			"showingOf": "Mostrando {{shown}} de {{total}}"
+		},
+		"noMatch": {
+			"title": "Nenhum membro encontrado",
+			"description": "Tente outra pesquisa ou filtro de função.",
+			"clear": "Limpar filtros"
+		}
+	},
+	"aiChat": {
+		"chatWithAgent": "Conversar com o agente de IA",
+		"newConversation": "Nova conversa",
+		"agentLabel": "Agente",
+		"selectAgentPlaceholder": "Selecione um agente…",
+		"selectAgentFirst": "Selecione um agente primeiro.",
+		"noAgentsAvailable": "Ainda não há agentes disponíveis.",
+		"autoAgent": "Automático",
+		"resolvingAgent": "Escolhendo um agente…"
+	},
+	"taskTypes": {
+		"deleteDialog": {
+			"title": "Excluir tipo de tarefa",
+			"confirmTextPrefix": "Excluir",
+			"confirmTextSuffix": "? As tarefas que usam este tipo perderão sua atribuição de tipo. Esta ação não pode ser desfeita.",
+			"deleteFailed": "Falha ao excluir o tipo de tarefa. Tente novamente.",
+			"isDefault": "O tipo padrão não pode ser excluído. Defina primeiro outro tipo como padrão.",
+			"isSystem": "Tipos do sistema não podem ser excluídos.",
+			"cancel": "Cancelar",
+			"deleteType": "Excluir tipo"
+		},
+		"formDialog": {
+			"editTitle": "Editar tipo de tarefa",
+			"createTitle": "Criar tipo de tarefa",
+			"editDescription": "Atualize este tipo de tarefa.",
+			"createDescription": "Adicione um novo tipo para categorizar tarefas neste projeto.",
+			"nameLabel": "Nome",
+			"namePlaceholder": "ex.: Bug, Funcionalidade, História",
+			"iconLabel": "Ícone",
+			"optional": "(opcional)",
+			"clear": "Limpar",
+			"colorLabel": "Cor",
+			"customColorTitle": "Cor personalizada",
+			"descriptionLabel": "Descrição",
+			"descriptionPlaceholder": "Descreva quando usar este tipo…",
+			"cancel": "Cancelar",
+			"saveChanges": "Salvar alterações",
+			"createType": "Criar tipo",
+			"errors": {
+				"nameInvalid": "O nome do tipo está vazio ou inválido.",
+				"nameReserved": "Esse nome está reservado para um tipo integrado.",
+				"saveFailed": "Falha ao salvar o tipo de tarefa. Tente novamente.",
+				"isSystem": "Tipos do sistema não podem ser editados."
+			}
+		}
+	},
+	"taskDetail": {
+		"common": {
+			"empty": "Vazio",
+			"dash": "—",
+			"unassigned": "Sem responsável",
+			"none": "Nenhum"
+		},
+		"notFound": {
+			"title": "Tarefa não encontrada",
+			"description": "Esta tarefa pode ter sido excluída ou o link é inválido.",
+			"ariaLabel": "Detalhe da tarefa",
+			"backToProject": "Voltar ao projeto",
+			"projectFallback": "Projeto"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this task",
+			"description": "Ask a project admin to grant you the tasks.read permission."
+		},
+		"header": {
+			"created": "Criada em {{date}}",
+			"copied": "Copiado!",
+			"share": "Compartilhar",
+			"taskActions": "Ações da tarefa",
+			"delete": "Excluir",
+			"closeTaskDetail": "Fechar detalhe da tarefa",
+			"deleteDialog": {
+				"title": "Excluir tarefa?",
+				"description": "Isso exclui permanentemente \"{{title}}\" e todos os seus dados. Esta ação não pode ser desfeita.",
+				"cancel": "Cancelar",
+				"delete": "Excluir"
+			}
+		},
+		"properties": {
+			"title": "Propriedades",
+			"status": "Status",
+			"dates": "Datas",
+			"type": "Tipo",
+			"assignees": "Responsáveis",
+			"importance": "Importância",
+			"none": "Nenhum",
+			"storyPoints": "Story Points",
+			"tags": "Tags",
+			"reporter": "Relator",
+			"sprint": "Sprint",
+			"productBacklog": "Backlog do produto",
+			"sprintNotStarted": "(não iniciado)",
+			"epic": "Épico",
+			"viewEpic": "Ver épico",
+			"removeEpic": "Remover épico",
+			"parent": "Pai",
+			"viewParent": "Ver pai",
+			"removeParent": "Remover pai",
+			"addFields": "Adicionar campos",
+			"autoAssign": "Automático",
+			"sprintGroup": {
+				"active": "Ativos",
+				"planned": "Próximos",
+				"completed": "Concluídos"
+			}
+		},
+		"description": {
+			"title": "Descrição",
+			"writeWithAI": "Escrever com IA",
+			"writeWithAIDialog": {
+				"searchAgents": "Pesquisar agentes…",
+				"title": "Escrever com IA",
+				"description": "Selecione um agente para escrever a descrição da tarefa.",
+				"noAgents": "Nenhum agente configurado para este projeto.",
+				"cancel": "Cancelar",
+				"starting": "Iniciando...",
+				"writeButton": "Escrever descrição"
+			}
+		},
+		"subtasks": {
+			"title": "Subtarefas",
+			"addButton": "Adicionar subtarefa",
+			"titlePlaceholder": "Título da subtarefa…",
+			"empty": "Nenhuma subtarefa ainda",
+			"loadMore": "Carregar mais subtarefas",
+			"loadingMore": "Carregando mais…"
+		},
+		"links": {
+			"title": "Tarefas vinculadas",
+			"addButton": "Adicionar vínculo",
+			"openTask": "Abrir tarefa",
+			"removeLink": "Remover vínculo",
+			"empty": "Nenhuma tarefa vinculada",
+			"errors": {
+				"alreadyExists": "Este vínculo já existe.",
+				"cannotLinkSelf": "Uma tarefa não pode ser vinculada a si mesma.",
+				"crossProject": "As tarefas só podem ser vinculadas dentro do mesmo projeto.",
+				"createFailed": "Falha ao adicionar o vínculo. Tente novamente.",
+				"notFound": "Este vínculo já havia sido removido.",
+				"deleteFailed": "Falha ao remover o vínculo. Tente novamente."
+			}
+		},
+		"attachments": {
+			"title": "Anexos",
+			"uploadLabel": "Enviar anexo",
+			"dropZoneTitle": "Solte seus arquivos aqui para enviar",
+			"dropZoneSubtitle": "ou clique para navegar",
+			"previewLabel": "Visualizar {{fileName}}",
+			"downloadLabel": "Baixar {{fileName}}",
+			"deleteLabel": "Excluir {{fileName}}",
+			"unitBytes_one": "{{count}} B",
+			"unitBytes_other": "{{count}} B",
+			"unitKilobytes": "{{value}} KB",
+			"unitMegabytes": "{{value}} MB",
+			"errors": {
+				"invalid": "Não é possível enviar esse arquivo. Escolha outro arquivo.",
+				"uploadFailed": "Falha ao enviar o arquivo. Tente novamente.",
+				"notFound": "Este anexo já foi excluído.",
+				"deleteFailed": "Falha ao excluir o anexo. Tente novamente."
+			}
+		},
+		"addFieldDialog": {
+			"title": "Criar campo personalizado",
+			"displayNameLabel": "Nome de exibição",
+			"displayNamePlaceholder": "ex.: Tag de release",
+			"fieldKeyLabel": "Chave do campo",
+			"fieldKeyPlaceholder": "release_tag",
+			"fieldTypeLabel": "Tipo de campo",
+			"requiredLabel": "Obrigatório",
+			"cancel": "Cancelar",
+			"creating": "Criando…",
+			"createField": "Criar campo",
+			"fieldTypes": {
+				"text": "Texto",
+				"number": "Número",
+				"date": "Data",
+				"checkbox": "Caixa de seleção",
+				"select": "Seleção",
+				"multiSelect": "Seleção múltipla",
+				"url": "URL",
+				"longText": "Texto longo"
+			}
+		},
+		"addTaskLinkModal": {
+			"title": "Vincular tarefa",
+			"relationship": "Relacionamento",
+			"searchPlaceholder": "Buscar tarefas por título ou número...",
+			"loadingTasks": "Carregando tarefas…",
+			"noTasksFound": "Nenhuma tarefa encontrada",
+			"loadError": "Não foi possível carregar as tarefas. Tente novamente.",
+			"linkTypes": {
+				"blocks": {
+					"label": "Bloqueia",
+					"description": "Esta tarefa deve ser concluída antes da outra"
+				},
+				"isBlockedBy": {
+					"label": "É bloqueada por",
+					"description": "Esta tarefa não pode começar até que a outra seja concluída"
+				},
+				"relatesTo": {
+					"label": "Relaciona-se com",
+					"description": "Estas tarefas são relacionadas, mas não dependentes"
+				},
+				"duplicates": {
+					"label": "Duplica",
+					"description": "Esta tarefa é uma duplicata da outra"
+				}
+			}
+		},
+		"propertyField": {
+			"dateEditor": {
+				"dueTime": "Hora do prazo",
+				"clearTime": "Limpar hora",
+				"datePlaceholder": "Data",
+				"clearDate": "Limpar data",
+				"startDate": "Data de início",
+				"dueDate": "Data de entrega",
+				"clearDates": "Limpar datas"
+			},
+			"storyPointsEditor": {
+				"decrease": "Diminuir story points",
+				"increase": "Aumentar story points"
+			},
+			"tagsEditor": {
+				"addTag": "Adicionar tag",
+				"addTagPlaceholder": "Adicionar tag..."
+			},
+			"multiSelectEditor": {
+				"addOption": "Adicionar opção"
+			}
+		},
+		"panel": {
+			"priority": "Prioridade",
+			"assignee": "Responsável",
+			"assigned": "Atribuída",
+			"sprint": "Sprint",
+			"created": "Criada",
+			"updated": "Atualizada"
+		},
+		"activity": {
+			"none": "nenhum",
+			"system": "Sistema",
+			"created": "criou esta tarefa",
+			"deleted": "excluiu esta tarefa",
+			"updated": "atualizou esta tarefa",
+			"changedStatus": "alterou o status de \"{{oldVal}}\" para \"{{newVal}}\"",
+			"setStatus": "definiu o status como \"{{newVal}}\"",
+			"clearedStatus": "limpou o status",
+			"changedType": "alterou o tipo de \"{{oldVal}}\" para \"{{newVal}}\"",
+			"setType": "definiu o tipo como \"{{newVal}}\"",
+			"clearedType": "limpou o tipo",
+			"renamed": "renomeou de \"{{oldVal}}\" para \"{{newVal}}\"",
+			"setTitle": "definiu o título como \"{{newVal}}\"",
+			"changedPriority": "alterou a prioridade de {{oldVal}} para {{newVal}}",
+			"setPriority": "definiu a prioridade como {{newVal}}",
+			"changedAssignee": "alterou o responsável de {{oldName}} para {{newName}}",
+			"assignedTo": "atribuída a {{newName}}",
+			"removedAssignee": "removeu o responsável {{oldName}}",
+			"changedReporter": "alterou o relator de {{oldName}} para {{newName}}",
+			"setReporter": "definiu o relator como {{newName}}",
+			"removedReporter": "removeu o relator {{oldName}}",
+			"movedSprint": "moveu do sprint \"{{oldSprint}}\" para \"{{newSprint}}\"",
+			"addedToSprint": "adicionada ao sprint \"{{newSprint}}\"",
+			"removedFromSprint": "removida do sprint \"{{oldSprint}}\"",
+			"setParentTask": "definiu a tarefa pai",
+			"removedParentTask": "removeu a tarefa pai",
+			"changedDueDate": "alterou a data de entrega de {{oldVal}} para {{newVal}}",
+			"setDueDate": "definiu a data de entrega como {{newVal}}",
+			"removedDueDate": "removeu a data de entrega",
+			"changedStartDate": "alterou a data de início de {{oldVal}} para {{newVal}}",
+			"setStartDate": "definiu a data de início como {{newVal}}",
+			"removedStartDate": "removeu a data de início",
+			"updatedDescription": "atualizou a descrição",
+			"updatedTags": "atualizou as tags",
+			"updatedCustomFields": "atualizou os campos personalizados",
+			"updatedField": "atualizou {{field}}",
+			"addedAttachment": "adicionou um anexo",
+			"addedAttachmentNamed": "adicionou anexo: {{fileName}}",
+			"removedAttachment": "removeu um anexo",
+			"removedAttachmentNamed": "removeu anexo: {{fileName}}",
+			"linkTypeBlocks": "bloqueia",
+			"linkTypeRelatedTo": "relacionada a",
+			"linkTypeDuplicates": "duplica",
+			"addedTaskLink": "adicionou vínculo de tarefa ({{linkType}})",
+			"removedTaskLink": "removeu vínculo de tarefa",
+			"startedAiSession": "iniciou uma sessão de IA",
+			"watchSession": "Assistir sessão",
+			"madeChange": "fez uma alteração",
+			"descriptionChangeDiff": "Diferença de alteração da descrição",
+			"autoAssignSkippedLowConfidence": "não conseguiu escolher um responsável com confiança ({{confidence}}% de confiança) — a tarefa permaneceu não atribuída",
+			"autoAssignSkipped": "pulou a atribuição automática — a tarefa permaneceu não atribuída"
+		},
+		"searchableList": {
+			"searchPlaceholder": "Pesquisar…",
+			"noResults": "Nenhum resultado"
+		},
+		"git": {
+			"branches": "Branches",
+			"pullRequests": "Pull requests",
+			"linkBranch": "Vincular branch",
+			"newBranch": "Nova branch",
+			"linkPullRequest": "Vincular pull request",
+			"noBranches": "Nenhuma branch vinculada ainda.",
+			"noPullRequests": "Nenhum pull request vinculado ainda.",
+			"by": "por {{author}}",
+			"unlink": "Desvincular",
+			"unlinkPullRequest": "Desvincular o pull request {{name}}",
+			"unlinkBranch": "Desvincular a branch {{name}}",
+			"copyCheckout": "Copiar comando de checkout",
+			"copy": "Copiar",
+			"copied": "Copiado",
+			"state": {
+				"open": "Aberto",
+				"draft": "Rascunho",
+				"merged": "Mesclado",
+				"closed": "Fechado"
+			},
+			"ci": {
+				"passing": "CI passando",
+				"failing": "CI falhando",
+				"pending": "CI em execução",
+				"failingNames": "Falhando: {{names}}",
+				"counts": "{{passed}} de {{total}} verificações passaram"
+			},
+			"forms": {
+				"selectRepository": "Selecione um repositório…",
+				"cancel": "Cancelar",
+				"pullRequest": "Pull request",
+				"pullRequestHint": "Cole o link do pull request ou informe o número.",
+				"willLink": "Vai vincular {{what}} de {{repository}}",
+				"repository": "Repositório",
+				"linkPullRequest": "Vincular pull request",
+				"existingBranch": "Branch existente",
+				"branchHint": "Informe o nome de uma branch ou cole um link para ela.",
+				"linkBranch": "Vincular branch",
+				"branchType": "Tipo",
+				"branchName": "Nome da branch",
+				"branchFrom": "Criar a partir de",
+				"branchFromHint": "Opcional — por padrão, a branch padrão do repositório.",
+				"createBranch": "Criar branch",
+				"orLocally": "Ou crie localmente"
+			},
+			"errors": {
+				"notFound": "Não foi encontrado nesse repositório.",
+				"rejected": "A plataforma Git recusou a solicitação para este repositório.",
+				"unavailable": "O provedor Git está temporariamente indisponível. Tente novamente.",
+				"noIdentity": "Nenhuma identidade Git pode agir neste repositório.",
+				"forbidden": "Você não tem acesso para fazer isso.",
+				"generic": "Algo deu errado. Tente novamente.",
+				"repoNotLinked": "\"{{repository}}\" não está vinculado a este projeto.",
+				"selectRepository": "Selecione um repositório.",
+				"invalidNumber": "Informe um número ou cole um link.",
+				"branchRequired": "Informe o nome de uma branch ou cole um link.",
+				"createRefused": "A plataforma não conseguiu criar essa branch (o nome pode já existir ou ser inválido)."
+			}
+		}
+	},
+	"portForwardDetail": {
+		"notFound": {
+			"title": "Encaminhamento de porta não encontrado",
+			"description": "Este encaminhamento de porta pode ter sido excluído ou o link é inválido.",
+			"ariaLabel": "Detalhes do encaminhamento de porta",
+			"backToEnvironment": "Voltar ao ambiente"
+		},
+		"noPermission": {
+			"title": "You don't have access to this environment",
+			"description": "Ask a project admin to grant you access before you can view this port forward."
+		},
+		"tabs": {
+			"overview": "Visão geral",
+			"comments": "Comentários"
+		},
+		"overview": {
+			"containerPort": "Porta do contêiner {{port}}",
+			"hostPort": "Porta do host",
+			"unassigned": "Ainda não atribuída",
+			"createdAt": "Criado em {{date}}",
+			"open": "Abrir",
+			"delete": "Excluir",
+			"deleteDialog": {
+				"title": "Excluir encaminhamento de porta?",
+				"description_one": "Isso também exclui {{count}} comentário feito por meio deste encaminhamento de porta. Esta ação não pode ser desfeita.",
+				"description_other": "Isso também exclui {{count}} comentários feitos por meio deste encaminhamento de porta. Esta ação não pode ser desfeita.",
+				"cancel": "Cancelar",
+				"confirm": "Excluir"
+			}
+		},
+		"comments": {
+			"empty": "Ainda não há comentários. Instale a extensão do navegador Interstorm PRO para comentar diretamente nos elementos da pré-visualização deste encaminhamento de porta.",
+			"status": {
+				"open": "Aberto",
+				"resolved": "Resolvido"
+			},
+			"replyCount_one": "{{count}} resposta",
+			"replyCount_other": "{{count}} respostas",
+			"resolve": "Resolver",
+			"reopen": "Reabrir",
+			"createTask": "Criar tarefa",
+			"taskCreated": "Tarefa criada",
+			"errors": {
+				"alreadyHasTask": "Já foi criada uma tarefa para este comentário.",
+				"creationInProgress": "A criação da tarefa para este comentário já está em andamento.",
+				"createTaskFailed": "Falha ao criar a tarefa. Tente novamente."
+			}
+		}
+	},
+	"commentDetail": {
+		"notFound": {
+			"title": "Comentário não encontrado",
+			"description": "Este comentário pode ter sido excluído ou o link é inválido.",
+			"ariaLabel": "Detalhes do comentário",
+			"backToPortForward": "Voltar ao encaminhamento de porta"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this comment",
+			"description": "Ask a project admin to grant you the annotations.read permission."
+		},
+		"header": {
+			"createdAt": "Comentado em {{date}}"
+		},
+		"context": {
+			"title": "Contexto",
+			"pagePath": "Página",
+			"elementSelector": "Seletor de elemento",
+			"accessibleName": "Nome acessível",
+			"consoleErrors": "Erros de console",
+			"noConsoleErrors": "Nenhum erro de console capturado",
+			"failedRequests": "Solicitações com falha",
+			"noFailedRequests": "Nenhuma solicitação com falha capturada"
+		},
+		"thread": {
+			"replyPlaceholder": "Escreva uma resposta…",
+			"reply": "Responder",
+			"errors": {
+				"bodyEmpty": "A resposta não pode estar vazia.",
+				"replyFailed": "Falha ao publicar a resposta. Tente novamente."
+			}
+		},
+		"actions": {
+			"create": "Criar",
+			"createConversation": "Criar conversa",
+			"copyLink": "Copiar link",
+			"linkCopied": "Copiado!"
+		}
+	},
+	"epicPicker": {
+		"searchPlaceholder": "Buscar épicos…",
+		"noEpicsFound": "Nenhum épico encontrado",
+		"noEpicsYet": "Ainda não há épicos neste projeto",
+		"loadingMore": "Carregando…"
+	},
+	"board": {
+		"common": {
+			"none": "Nenhum"
+		},
+		"view": {
+			"noTasks": "Nenhuma tarefa",
+			"loading": "Carregando…",
+			"viewMore": "Ver mais",
+			"expandColumn": "Expandir coluna",
+			"collapseColumn": "Recolher coluna"
+		},
+		"taskCard": {
+			"unassigned": "Sem responsável",
+			"priorityLabel": "Prioridade",
+			"reporterTitle": "Relator",
+			"epicLabel": "Épico",
+			"noEpic": "Sem épico",
+			"storyPointsTitle": "Story Points",
+			"moveLeft": "Mover para a coluna anterior",
+			"moveRight": "Mover para a coluna seguinte"
+		},
+		"taskContextMenu": {
+			"open": "Abrir tarefa",
+			"moveTo": "Mover para",
+			"status": "Status",
+			"assignee": "Responsável",
+			"unassigned": "Sem responsável",
+			"type": "Tipo",
+			"priority": "Prioridade",
+			"epic": "Épico",
+			"noEpic": "Sem épico",
+			"copyId": "Copiar ID da tarefa ({{id}})",
+			"copyLink": "Copiar link",
+			"delete": "Excluir tarefa"
+		},
+		"listGroup": {
+			"columnHeaders": {
+				"id": "ID",
+				"title": "Título"
+			},
+			"loading": "Carregando…",
+			"viewMore": "Ver mais",
+			"startSprint": "Iniciar sprint",
+			"newSprint": "Novo sprint",
+			"noTasks": "Nenhuma tarefa"
+		},
+		"taskRow": {
+			"columnHeaders": {
+				"type": "Tipo",
+				"importance": "Importância",
+				"storyPoints": "SP",
+				"status": "Status",
+				"assignee": "Responsável",
+				"reporter": "Relator",
+				"startDate": "Data de início",
+				"dueDate": "Data de entrega",
+				"epic": "Épico",
+				"created": "Criada",
+				"tags": "Tags"
+			},
+			"unassigned": "Sem responsável",
+			"noEpic": "Sem épico"
+		},
+		"addTaskRow": {
+			"addTask": "Adicionar tarefa",
+			"placeholder": "Título da tarefa…",
+			"cancel": "Cancelar",
+			"create": "Criar"
+		},
+		"taskTypeSelector": {
+			"noType": "—"
+		},
+		"backlog": {
+			"title": "Backlog do produto",
+			"description": "Todos os itens de trabalho não atribuídos a um sprint."
+		},
+		"subtasks": {
+			"expand": "Expandir {{n}} subtarefas",
+			"collapse": "Recolher {{n}} subtarefas",
+			"progress": "{{done}} de {{n}} subtarefas concluídas",
+			"loading": "Carregando subtarefas",
+			"loadError": "Não foi possível carregar as subtarefas.",
+			"retry": "Tentar novamente",
+			"matching": "{{n}} de {{total}} subtarefas correspondem aos filtros atuais",
+			"noMatch": "Nenhuma subtarefa corresponde aos filtros atuais",
+			"loadMore": "Carregar mais subtarefas",
+			"add": "Adicionar subtarefa",
+			"addPlaceholder": "Título da subtarefa"
+		}
+	},
+	"conversationsPage": {
+		"back": "Voltar",
+		"title": "Conversas",
+		"triggerChat": "Chat",
+		"sandboxChip": "no sandbox",
+		"triggerWriteDescription": "Escrever descrição",
+		"triggerTask": "Tarefa",
+		"triggerAutomation": "Automação",
+		"usageTitle": "{{tokens}} tokens · {{cost}}",
+		"prOpened": "PR aberto",
+		"moreActions": "Mais ações",
+		"tabs": {
+			"label": "Lista de conversas",
+			"dialogs": "Diálogos",
+			"runs": "Execuções"
+		},
+		"dialogs": {
+			"new": "Novo diálogo",
+			"empty": {
+				"title": "Ainda não há diálogos",
+				"description": "Faça uma pergunta a um agente para começar — cada diálogo fica nesta lista com todo o histórico."
+			}
+		},
+		"rename": {
+			"menuLabel": "Renomear",
+			"dialogTitle": "Renomear conversa",
+			"placeholder": "Nome da conversa",
+			"cancel": "Cancelar",
+			"confirm": "Renomear",
+			"renaming": "Renomeando…",
+			"error": "Não foi possível renomear a conversa. Tente novamente."
+		},
+		"delete": {
+			"menuLabel": "Excluir",
+			"dialogTitle": "Excluir conversa?",
+			"dialogDescription": "Isso exclui permanentemente \"{{title}}\" e seu histórico. Essa ação não pode ser desfeita.",
+			"cancel": "Cancelar",
+			"confirm": "Excluir",
+			"error": "Não foi possível excluir a conversa. Tente novamente."
+		},
+		"filters": {
+			"searchAgents": "Pesquisar agentes…",
+			"title": "Filtros",
+			"agent": "Agente",
+			"status": "Status",
+			"type": "Tipo",
+			"dateRange": "Intervalo de datas",
+			"searchPlaceholder": "Pesquisar mensagens…",
+			"dateFrom": "De",
+			"dateTo": "Até",
+			"clearAll": "Limpar filtros"
+		},
+		"list": {
+			"noPermission": {
+				"title": "You don't have permission to view conversations",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"empty": {
+				"title": "Nenhuma conversa ainda",
+				"description": "As conversas começam quando uma tarefa é atribuída a um agente ou quando alguém envia uma mensagem a ele."
+			},
+			"emptyFiltered": {
+				"title": "Nenhuma conversa correspondente",
+				"description": "Tente ajustar ou limpar seus filtros."
+			}
+		},
+		"detail": {
+			"empty": {
+				"title": "Nenhuma conversa selecionada",
+				"description": "Selecione uma conversa na lista para visualizá-la."
+			}
+		}
+	},
+	"layout": {
+		"shell": {
+			"newSprint": "Novo sprint",
+			"renameView": "Renomear visão",
+			"deleteView": "Excluir visão",
+			"searchTasksPlaceholder": "Buscar tarefas…",
+			"pluginNotAvailable": "Plugin não disponível",
+			"columnsTruncated": "Somente as primeiras {{max}} colunas são exibidas; algumas tarefas não estão em nenhuma coluna. Restrinja a visualização com um filtro para ver o restante.",
+			"viewErrors": {
+				"isLastView": "Esta é a última visualização e não pode ser excluída.",
+				"deleteFailed": "Falha ao excluir a visualização. Tente novamente.",
+				"reorderInvalid": "A lista de visualizações foi alterada em outro lugar. Atualize a página e tente novamente.",
+				"reorderFailed": "Falha ao reordenar as visualizações. Tente novamente."
+			}
+		},
+		"viewSettings": {
+			"viewSettingsAriaLabel": "Configurações da visão",
+			"title": "Configurações da visão",
+			"onlyVisibleToYou": "Visível somente para você",
+			"chooseFields": "Escolher campos",
+			"back": "← Voltar",
+			"clearFilters": "Limpar filtros",
+			"display": "Exibição",
+			"filters": "Filtros",
+			"noSelection": "—",
+			"titleField": "Título",
+			"fieldsLabel": "Campos",
+			"columnByLabel": "Coluna por",
+			"swimlanesLabel": "Raias",
+			"sortByLabel": "Ordenar por",
+			"fieldSumLabel": "Soma de campo",
+			"initialSizeLabel": "Tamanho inicial",
+			"perPageLabel": "Por página",
+			"sprintsLabel": "Sprints",
+			"statusesLabel": "Status",
+			"assigneesLabel": "Responsáveis",
+			"taskTypesLabel": "Tipos de tarefa",
+			"startDateLabel": "Data de início",
+			"dueDateLabel": "Data de entrega",
+			"importanceLabel": "Importância",
+			"storyPointsLabel": "Story Points",
+			"tagsLabel": "Tags",
+			"reset": "Redefinir",
+			"saving": "Salvando…",
+			"save": "Salvar",
+			"saveOnlyForMe": "Salvar somente para mim",
+			"saveForEveryone": "Salvar para todos",
+			"sprintFilter": {
+				"noSprints": "Nenhum sprint",
+				"allSprints": "Todos os sprints"
+			},
+			"statusFilter": {
+				"noStatuses": "Nenhum status",
+				"allStatuses": "Todos os status",
+				"clear": "Limpar",
+				"all": "Todos"
+			},
+			"assigneeFilter": {
+				"allAssignees": "Todos os responsáveis",
+				"noMembers": "Nenhum membro",
+				"unassigned": "Sem responsável"
+			},
+			"taskTypeFilter": {
+				"normalTypes": "Tipos normais",
+				"allNormalTypesDynamic": "Todos os tipos normais (dinâmico)",
+				"systemTypes": "Tipos de sistema",
+				"noTaskTypes": "Nenhum tipo de tarefa"
+			},
+			"customFieldFilter": {
+				"allValues": "Todos os valores",
+				"noOptions": "Sem opções",
+				"min": "Mín",
+				"max": "Máx",
+				"containsPlaceholder": "Contém…"
+			},
+			"importanceFilter": {
+				"allLevels": "Todos os níveis"
+			},
+			"tagsFilter": {
+				"addTag": "Adicionar etiqueta",
+				"addTagPlaceholder": "Adicionar etiqueta..."
+			},
+			"subtasksLabel": "Subtarefas",
+			"subtasksCollapsed": "Aninhadas, recolhidas",
+			"subtasksExpanded": "Aninhadas, expandidas",
+			"subtasksHidden": "Ocultas (lista plana)",
+			"ganttDependenciesLabel": "Setas de dependência",
+			"ganttDependenciesShown": "Visíveis",
+			"ganttDependenciesHidden": "Ocultas",
+			"unsavedBadge": "Alterações não salvas",
+			"unsavedTitle": "Descartar alterações não salvas?",
+			"unsavedDescription": "Você alterou as configurações desta visualização, mas não as salvou. Salve-as ou descarte para voltar às últimas configurações salvas.",
+			"keepEditing": "Continuar editando",
+			"discard": "Descartar"
+		},
+		"gantt": {
+			"taskColumnLabel": "Tarefa",
+			"noTasksToDisplay": "Nenhuma tarefa para exibir",
+			"noDatesSet": "Nenhuma data definida",
+			"dateRangeTooltip": "{{start}} → {{end}}",
+			"startDateTooltip": "Início: {{date}}",
+			"dueDateTooltip": "Entrega: {{date}}",
+			"loading": "Carregando…",
+			"viewMore": "Ver mais",
+			"zoomLabel": "Zoom",
+			"zoom": {
+				"day": "Dia",
+				"week": "Semana",
+				"month": "Mês",
+				"quarter": "Trimestre",
+				"year": "Ano"
+			},
+			"today": "Hoje",
+			"jumpToToday": "Ir para hoje",
+			"quarterLabel": "T{{n}}",
+			"startsBeforeBlocker": "Começa antes de “{{title}}” terminar",
+			"resizeStart": "Arraste para alterar a data de início",
+			"resizeEnd": "Arraste para alterar a data de entrega",
+			"rescheduled": "“{{title}}” foi reagendada",
+			"undo": "Desfazer",
+			"rescheduleFailed": "Não foi possível reagendar a tarefa"
+		},
+		"newViewPopover": {
+			"addView": "Adicionar visão",
+			"addViewAriaLabel": "Adicionar visão",
+			"title": "Nova visão",
+			"viewNameLabel": "Nome da visão",
+			"defaultName": "Novo {{layout}}",
+			"layoutLabel": "Layout",
+			"creating": "Criando…",
+			"createView": "Criar visão",
+			"layouts": {
+				"board": "Quadro",
+				"table": "Tabela",
+				"gantt": "Gantt",
+				"plugin": "Plugin"
+			}
+		},
+		"renameViewDialog": {
+			"title": "Renomear visão",
+			"cancel": "Cancelar",
+			"renaming": "Renomeando…",
+			"rename": "Renomear"
+		},
+		"startSprintModal": {
+			"title": "Iniciar sprint",
+			"alreadyActiveWarning": "\"{{name}}\" já está ativo neste projeto. Iniciar este sprint não irá interrompê-lo.",
+			"nameLabel": "Nome",
+			"goalLabel": "Objetivo",
+			"optional": "(opcional)",
+			"goalPlaceholder": "O que este sprint deve alcançar?",
+			"startDateLabel": "Data de início",
+			"endDateLabel": "Data de término",
+			"error": "Não foi possível iniciar a sprint. Tente novamente.",
+			"cancel": "Cancelar",
+			"starting": "Iniciando…",
+			"startSprint": "Iniciar sprint"
+		},
+		"timeline": {
+			"title": "Linha do tempo",
+			"description": "Épicos e planejamento de longo prazo em um gráfico de Gantt."
+		},
+		"sprintDetail": {
+			"notFound": "Sprint não encontrado ou acesso negado.",
+			"statusActive": "Ativo",
+			"statusPlanned": "Rascunho",
+			"statusCompleted": "Concluído",
+			"description": "Sprint {{status}}",
+			"descriptionWithStartDate": "Sprint {{status}} · iniciado em {{date}}",
+			"editSprint": "Editar sprint",
+			"startSprint": "Iniciar sprint",
+			"editSprintModal": {
+				"title": "Editar sprint",
+				"nameLabel": "Nome",
+				"goalLabel": "Objetivo",
+				"optional": "(opcional)",
+				"goalPlaceholder": "O que essa sprint deve alcançar?",
+				"startDateLabel": "Data de início",
+				"dueDateLabel": "Data de entrega",
+				"dateRangeError": "A data de entrega não pode ser anterior à data de início.",
+				"error": "Não foi possível atualizar a sprint. Tente novamente.",
+				"cancel": "Cancelar",
+				"saving": "Salvando…",
+				"save": "Salvar alterações",
+				"delete": "Deletar sprint",
+				"deleteError": "Não foi possível deletar a sprint. Tente novamente."
+			},
+			"completeSprint": "Concluir sprint",
+			"completeSprintModal": {
+				"title": "Concluir sprint",
+				"willBeMovedTo_one": "{{count}} tarefa incompleta será movida para:",
+				"willBeMovedTo_other": "{{count}} tarefas incompletas serão movidas para:",
+				"noIncompleteTasks": "Não há tarefas incompletas neste sprint.",
+				"productBacklog": "Backlog do produto",
+				"unassignedHint": "As tarefas serão desatribuídas de qualquer sprint",
+				"cancel": "Cancelar",
+				"completing": "Concluindo…",
+				"completeSprint": "Concluir sprint",
+				"alreadyComplete": "Este sprint já foi concluído.",
+				"completeFailed": "Falha ao concluir o sprint. Tente novamente."
+			},
+			"deleteSprintModal": {
+				"title": "Deletar sprint?",
+				"message": "A sprint \"{{name}}\" será deletada permanentemente. As tarefas dela voltam para o backlog do produto. Esta ação não pode ser desfeita.",
+				"cancel": "Cancelar",
+				"confirm": "Deletar sprint",
+				"deleting": "Deletando…"
+			}
+		},
+		"conversation": {
+			"agentsFallback": "Agentes"
+		}
+	},
+	"priority": {
+		"none": "Nenhuma",
+		"low": "Baixa",
+		"medium": "Média",
+		"high": "Alta",
+		"critical": "Crítica"
+	},
+	"viewUtils": {
+		"groups": {
+			"backlog": "Backlog",
+			"unassigned": "Sem responsável",
+			"noReporter": "Sem relator",
+			"noType": "Sem tipo",
+			"none": "Nenhum",
+			"yes": "Sim",
+			"no": "Não"
+		},
+		"columnBy": {
+			"status": "Status",
+			"sprint": "Sprint",
+			"assignee": "Responsável",
+			"importance": "Importância",
+			"type": "Tipo",
+			"reporter": "Relator",
+			"tags": "Tags"
+		},
+		"sortBy": {
+			"manual": "Manual",
+			"importance": "Importância",
+			"storyPoints": "Story Points",
+			"title": "Título",
+			"created": "Criada",
+			"startDate": "Data de início",
+			"dueDate": "Data de entrega"
+		},
+		"swimlanes": {
+			"none": "Nenhuma",
+			"assignee": "Responsável",
+			"importance": "Importância",
+			"type": "Tipo"
+		},
+		"fieldSum": {
+			"count": "Contagem",
+			"storyPoints": "Story Points"
+		},
+		"fields": {
+			"assignee": "Responsável",
+			"status": "Status",
+			"importance": "Importância",
+			"storyPoints": "Story Points",
+			"type": "Tipo",
+			"epic": "Épico",
+			"reporter": "Relator",
+			"startDate": "Data de início",
+			"dueDate": "Data de entrega",
+			"created": "Criada",
+			"tags": "Tags"
+		}
+	},
+	"automation": {
+		"list": {
+			"title": "Automação",
+			"subtitle": "Reaja a eventos de tarefas com gatilhos, condições e ações",
+			"newAutomation": "Nova automação",
+			"empty": {
+				"title": "Nenhuma automação ainda",
+				"description": "Crie uma automação para reagir a eventos de tarefas com condições e ações.",
+				"createFirst": "Crie sua primeira automação"
+			},
+			"noDescription": "Sem descrição",
+			"updated": "Atualizado {{time}}",
+			"noPermission": {
+				"title": "You don't have permission to view automations",
+				"description": "Ask a project admin to grant you the workflows.read permission."
+			}
+		},
+		"status": {
+			"active": "Ativo",
+			"inactive": "Inativo"
+		},
+		"createDialog": {
+			"title": "Nova automação",
+			"nameLabel": "Nome",
+			"namePlaceholder": "ex.: Triagem de bugs",
+			"descriptionLabel": "Descrição",
+			"descriptionPlaceholder": "Detalhes opcionais sobre esta automação…",
+			"cancel": "Cancelar",
+			"create": "Criar"
+		},
+		"deleteDialog": {
+			"title": "Excluir automação",
+			"body": "Tem certeza de que deseja excluir \"{{name}}\"? Isso não pode ser desfeito.",
+			"cancel": "Cancelar",
+			"confirm": "Excluir"
+		},
+		"builder": {
+			"toggleActiveLabel": "Ativar ou desativar esta automação",
+			"runButton": "Executar",
+			"genericError": "Algo deu errado. Tente novamente.",
+			"taskLessTriggerConnectionError": "Este gatilho não tem uma tarefa alvo definida, então só pode se conectar a uma ação Chamar API ou Acionar agente de IA — condições e as demais ações precisam de uma tarefa para agir.",
+			"collapseSidebar": "Recolher painel",
+			"expandSidebar": "Expandir painel",
+			"tabGraph": "Gráfico",
+			"tabRuns": "Histórico de execuções",
+			"tabCalls": "Chamadas",
+			"tabDependencyMap": "Mapa de dependências"
+		},
+		"palette": {
+			"title": "Adicionar nó",
+			"addTrigger": "Adicionar gatilho",
+			"addCondition": "Adicionar condição",
+			"addAction": "Adicionar ação",
+			"builtIn": "Nativo",
+			"plugins": "Plugins",
+			"triggerGroups": {
+				"taskEvents": "Eventos de tarefas",
+				"sprintEvents": "Eventos de sprints",
+				"scheduleWebhook": "Agendamento e webhook",
+				"taskActivity": "Atividade e subtarefas",
+				"mailEvents": "E-mail"
+			},
+			"git": "Git",
+			"actionGroups": {
+				"taskActions": "Tarefa",
+				"flowActions": "Fluxo e integrações",
+				"sprintActions": "Sprint",
+				"documentActions": "Documentos",
+				"dataActions": "Dados",
+				"mailActions": "E-mail"
+			}
+		},
+		"nodeKind": {
+			"trigger": "Gatilho",
+			"condition": "Condição",
+			"action": "Ação"
+		},
+		"canvas": {
+			"deleteEdge": "Excluir conexão",
+			"deleteNode": "Excluir nó"
+		},
+		"triggerTypes": {
+			"status_changed": "Status alterado",
+			"task_created": "Tarefa criada",
+			"assignee_changed": "Responsável alterado",
+			"priority_changed": "Prioridade alterada",
+			"tag_added": "Tag adicionada",
+			"due_date_reached": "Prazo atingido",
+			"predecessor_done": "Predecessora(s) concluída(s)",
+			"cron": "Agendamento",
+			"api_trigger": "Webhook",
+			"sprint_created": "Sprint criado",
+			"sprint_started": "Sprint iniciado",
+			"sprint_completed": "Sprint concluído",
+			"sprint_deleted": "Sprint excluído",
+			"field_changed": "Campo alterado",
+			"comment_added": "Comentário adicionado",
+			"link_added": "Link adicionado",
+			"attachment_added": "Anexo adicionado",
+			"child_changed": "Subtarefa alterada",
+			"mail_new_message": "Chegou uma nova mensagem"
+		},
+		"actionTypes": {
+			"update_task": "Atualizar tarefa",
+			"trigger_ai_agent": "Acionar agente de IA",
+			"call_api": "Chamar API",
+			"wait": "Aguardar",
+			"update_sprint": "Atualizar sprint",
+			"complete_sprint": "Concluir sprint",
+			"create_task": "Criar subtarefa",
+			"link_task": "Vincular tarefa",
+			"add_comment": "Adicionar comentário",
+			"notify": "Enviar notificação",
+			"docauto_parse_scan": "Analisar digitalização em formulário",
+			"docauto_fill_form": "Preencher documento pelo formulário",
+			"docauto_verify_document": "Verificar documento preenchido",
+			"docauto_send_document": "Enviar documento",
+			"drive_folder_files": "Arquivos de uma pasta",
+			"mail_send": "Enviar uma mensagem",
+			"mail_wait_reply": "Aguardar uma resposta"
+		},
+		"nodeConfig": {
+			"save": "Salvar",
+			"cancel": "Cancelar",
+			"remove": "Remover nó",
+			"removeConfirmTitle": "Remover nó",
+			"removeConfirmBody": "Isso remove o nó do gráfico, junto com todas as suas conexões.",
+			"removeConfirmAction": "Remover",
+			"genericFormHint": "Este tipo de nó vem de um plugin que não declarou um esquema de configuração, então suas configurações são editadas como JSON bruto. Plugins que declaram um configSchema em seu manifesto exibem campos de interface aqui.",
+			"trigger": {
+				"anyStatus": "Qualquer status",
+				"noConfigNeeded": "Este gatilho não precisa de configuração — ele é acionado automaticamente quando o evento ocorre.",
+				"statusLabel": "Status",
+				"tagLabel": "Tag",
+				"anyTag": "Qualquer tag",
+				"dueDateOffsetLabel": "Deslocamento (minutos)",
+				"dueDateOffsetHint": "0 = no prazo, negativo = antes, positivo = depois",
+				"watchedTasksLabel": "Tarefas observadas",
+				"watchedTasksHint": "Dispara quando TODAS estas tarefas estiverem em um status \"concluído\"",
+				"addWatchedTaskPlaceholder": "Adicionar uma tarefa para observar…",
+				"targetTaskLabel": "Tarefa alvo (opcional)",
+				"targetTaskHint": "A tarefa em que esta automação atua assim que todas as tarefas observadas acima estiverem concluídas — uma tarefa diferente de suas predecessoras, reavaliada com base em seu próprio estado atual. Deixe em branco se isso deve alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de uma tarefa.",
+				"selectTaskPlaceholder": "Selecione uma tarefa…",
+				"searchTaskPlaceholder": "Buscar tarefas…",
+				"noTasksFound": "Nenhuma tarefa correspondente",
+				"noTasksYet": "Ainda não há tarefas neste projeto",
+				"loadingMore": "Carregando…",
+				"clearTargetTask": "Limpar tarefa alvo",
+				"cronExpressionLabel": "Expressão cron",
+				"cronExpressionPlaceholder": "*/15 * * * *",
+				"cronExpressionHint": "Cron padrão de 5 campos (minuto hora dia-do-mês mês dia-da-semana), avaliado em UTC",
+				"cronTargetTaskHint": "A tarefa em que esta automação atua a cada disparo agendado. Deixe em branco se isso deve alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de uma tarefa.",
+				"apiTriggerTargetTaskHint": "A tarefa em que esta automação atua sempre que o webhook abaixo é chamado. Deixe em branco se isso deve alcançar apenas uma ação Chamar API ou Acionar agente de IA, que não precisam de uma tarefa.",
+				"webhookUrlLabel": "URL do webhook",
+				"webhookTokenLabel": "Token do webhook",
+				"generateTokenButton": "Gerar token",
+				"regenerateTokenButton": "Regenerar token",
+				"tokenShownOnceWarning": "Copie este token agora — ele não será mostrado novamente.",
+				"copy": "Copiar",
+				"copied": "Copiado",
+				"webhookTokenHeaderHint": "Envie este token no cabeçalho X-Webhook-Token ao chamar o webhook.",
+				"inputFieldsLabel": "Campos da ativação",
+				"inputFieldsHint": "As chaves que quem chama envia como objeto JSON. Cada uma vira {{event.<chave>}} para o grafo inteiro e um campo de condição; o corpo completo chega como {{event.raw}}.",
+				"inputKeyLabel": "Chave do campo",
+				"inputKeyMissing": "Todo campo precisa de uma chave",
+				"inputKeyInvalid": "A chave aceita apenas letras, dígitos e sublinhados",
+				"inputKeyReserved": "“raw” está reservado para o corpo da requisição",
+				"inputKeyDuplicate": "Essa chave está declarada duas vezes",
+				"inputEnumNeedsString": "Valores permitidos só valem para texto",
+				"inputIdempotencyUnknown": "O campo-chave de repetição deve ser um dos campos declarados",
+				"inputTypes": {
+					"string": "Texto",
+					"number": "Número",
+					"bool": "Sim / Não"
+				},
+				"inputRemove": "Remover campo",
+				"inputRequiredLabel": "Obrigatório",
+				"inputEnumLabel": "Valores permitidos",
+				"inputEnumPlaceholder": "valores separados por vírgula",
+				"inputLabelLabel": "Título do campo",
+				"inputLabelHint": "Um nome legível (opcional)",
+				"inputAdd": "Adicionar campo",
+				"idempotencyLabel": "Campo-chave de repetição",
+				"idempotencyPlaceholder": "Escolha um campo",
+				"idempotencyNone": "Sem deduplicação",
+				"idempotencyHint": "Uma segunda chamada com o mesmo valor dentro de 24 horas devolve a execução já iniciada em vez de criar outra.",
+				"curlLabel": "Chamada de exemplo",
+				"curlHint": "O token aparece uma única vez, ao ser gerado. Uma chamada sem campo obrigatório é recusada antes de qualquer execução.",
+				"tokenSavedHint": "Token salvo. Por segurança, o token completo é mostrado apenas uma vez; gere-o novamente se não tiver mais uma cópia.",
+				"loadingToken": "Carregando o token salvo…",
+				"noTokenYet": "Nenhum token gerado ainda",
+				"fieldLabel": "Campo a observar",
+				"fieldPlaceholder": "Escolha um campo…",
+				"fieldChangedHint": "Executa quando este campo é editado em uma tarefa.",
+				"childChangedHint": "Executa na tarefa pai quando uma subtarefa é criada ou muda de status. Adicione uma condição sobre as subtarefas para agir só quando, por exemplo, todas estiverem concluídas.",
+				"childStatusLabel": "Quando uma subtarefa entra em",
+				"changedFields": {
+					"sprint": "Sprint",
+					"due_date": "Data de entrega",
+					"start_date": "Data de início",
+					"title": "Título",
+					"story_points": "Pontos de história",
+					"reporter": "Relator",
+					"task_type": "Tipo de tarefa",
+					"parent_task": "Tarefa pai",
+					"description": "Descrição",
+					"custom_fields": "Campos personalizados"
+				},
+				"mailboxLabel": "Caixa de correio",
+				"mailboxAny": "Qualquer caixa deste projeto",
+				"mailboxHint": "Com qualquer caixa, cada mensagem do projeto inicia uma execução. Uma caixa sem projeto nunca inicia uma.",
+				"mailboxEmpty": "Este projeto ainda não tem caixa de correio — conecte uma na aba E-mail, ou este gatilho nunca será acionado.",
+				"mailNoAccess": "Você não pode ler o e-mail deste projeto, então a lista de caixas fica oculta; o gatilho ainda dispara para qualquer caixa do projeto."
+			},
+			"condition": {
+				"branchesTitle": "Ramificações",
+				"addBranch": "Adicionar ramificação",
+				"branchLabel": "Rótulo da ramificação",
+				"elseLabel": "Senão (nenhuma ramificação correspondeu)",
+				"removeBranch": "Remover ramificação",
+				"field": "Campo",
+				"operator": "Operador",
+				"value": "Valor",
+				"addGroup": "Adicionar grupo",
+				"addCondition": "Adicionar condição",
+				"removeCondition": "Remover",
+				"logicAnd": "E",
+				"logicOr": "OU",
+				"logicNot": "NÃO",
+				"fields": {
+					"status_id": "Status",
+					"task_type_id": "Tipo de tarefa",
+					"importance": "Prioridade",
+					"assignee_ids": "Responsável",
+					"tags": "Tags",
+					"custom_field": "Campo personalizado",
+					"title": "Título",
+					"story_points": "Story points",
+					"sprint_id": "Sprint",
+					"parent_task_id": "Tarefa pai",
+					"reporter_id": "Relator",
+					"start_date": "Data de início",
+					"due_date": "Data de entrega",
+					"sprint_name": "Nome do sprint",
+					"sprint_status": "Status do sprint",
+					"sprint_goal": "Objetivo do sprint",
+					"sprint_start_date": "Data de início do sprint",
+					"sprint_end_date": "Data de término do sprint",
+					"child_count": "Número de subtarefas",
+					"docauto_status": "Status do documento",
+					"docauto_issue_count": "Quantidade de problemas",
+					"docauto_disagreement_count": "Quantidade de divergências",
+					"event_field": "Campo da ativação"
+				},
+				"eventFieldKeyPlaceholder": "chave do campo, ex. order_id",
+				"docautoStatus": {
+					"parsed": "Analisado",
+					"review_required": "Precisa de revisão",
+					"approved": "Aprovado",
+					"filled": "Preenchido",
+					"failed": "Falhou",
+					"disputed": "Contestado"
+				},
+				"dateMode": {
+					"fixed": "Data específica",
+					"relative": "Relativa a hoje"
+				},
+				"relativeHint": "Dias a partir de hoje: 0 = agora, 3 = em 3 dias, -1 = ontem. Use \"antes de\" com 0 para indicar atrasado."
+			},
+			"action": {
+				"memberLabel": "Responsável",
+				"agentLabel": "Agente",
+				"statusLabel": "Status",
+				"importanceLabel": "Prioridade",
+				"tagLabel": "Tag",
+				"fieldKeyLabel": "Campo",
+				"valueLabel": "Valor",
+				"messageLabel": "Instrução para o agente",
+				"messagePlaceholder": "ex.: Resuma esta tarefa e sugira uma prioridade.",
+				"methodLabel": "Método",
+				"urlLabel": "URL",
+				"urlPlaceholder": "https://exemplo.com/webhook",
+				"headersLabel": "Cabeçalhos",
+				"headerKeyPlaceholder": "Nome do cabeçalho",
+				"headerValuePlaceholder": "Valor",
+				"addHeader": "Adicionar cabeçalho",
+				"bodyLabel": "Corpo",
+				"secretMenuTitle": "Segredo",
+				"noSecrets": "Nenhum segredo guardado ainda",
+				"newSecret": "Novo segredo…",
+				"idempotencyKeyLabel": "Chave de idempotência",
+				"idempotencyKeyHint": "O que identifica o mesmo caso: {{task.id}} ou um campo personalizado. Vazia significa a execução: uma nova passada da mesma execução é suprimida, mas um gatilho reenviado enviará de novo.",
+				"idempotencyKeyTooLong": "A chave deve ficar abaixo de {{max}} caracteres.",
+				"saveResponseLabel": "Guardar o corpo da resposta",
+				"saveResponseHint": "Mantém a resposta do destinatário por um dia, legível apenas com a permissão de conectores. Uma resposta costuma conter dados pessoais.",
+				"credentialInConfig": "\"{{name}}\" contém a própria credencial, então ativar o fluxo seria recusado — qualquer pessoa que o leia veria o token.",
+				"migrateToSecret": "Mover para um segredo",
+				"secretPointsAt": "Referencia \"{{name}}\"",
+				"secretUnresolved": "um segredo que não está mais disponível",
+				"waitMinutesLabel": "Espera (minutos)",
+				"waitMinutesHint": "Por quanto tempo pausar aqui antes de continuar para o próximo nó.",
+				"updateSprintHint": "Somente os campos preenchidos abaixo são alterados — o restante do sprint permanece intacto.",
+				"sprintNameLabel": "Nome",
+				"sprintStartDateLabel": "Data de início",
+				"sprintEndDateLabel": "Data de término",
+				"sprintGoalLabel": "Objetivo",
+				"sprintStatusLabel": "Status",
+				"sprintStatusUnchanged": "Não alterar",
+				"sprintStatusPlanned": "Rascunho",
+				"sprintStatusActive": "Ativo",
+				"sprintStatusCompleted": "Concluído",
+				"completeSprintHint": "Marca o sprint como concluído e move suas tarefas não finalizadas.",
+				"moveToSprintLabel": "Mover tarefas não finalizadas para",
+				"moveToSprintBacklog": "Backlog",
+				"moveToSprintHint": "Tarefas não concluídas deste sprint são movidas para cá quando ele é concluído.",
+				"variablesHint": "Suporta {{task.title}}, {{sprint.name}} e outros marcadores {{variable}} semelhantes da execução atual.",
+				"sandboxLabel": "Sandbox",
+				"sandboxHint": "Executar esta etapa em um sandbox: o agente executa código e verifica a resposta.",
+				"updateTaskHint": "Somente os campos habilitados abaixo são alterados — o restante da tarefa permanece intacto.",
+				"addFieldToUpdate": "Adicionar campo para atualizar…",
+				"customFieldsLabel": "Campo personalizado",
+				"enableField": "Definir {{field}}",
+				"titleLabel": "Título",
+				"storyPointsLabel": "Story points",
+				"sprintLabel": "Sprint",
+				"parentTaskLabel": "Tarefa pai",
+				"reporterLabel": "Relator",
+				"startDateLabel": "Data de início",
+				"dueDateLabel": "Data de entrega",
+				"tagsLabel": "Tags",
+				"tagsPlaceholder": "Adicionar uma tag…",
+				"assigneesLabel": "Responsáveis",
+				"noSprint": "Sem sprint",
+				"pluginConditionLabel": "Condição de plugin",
+				"pluginConditionHint": "Delega a correspondência deste ramo a uma condição fornecida por um plugin em vez de comparar um campo da tarefa.",
+				"selectPluginPlaceholder": "Selecione uma condição de plugin…",
+				"addCustomField": "Adicionar campo personalizado…",
+				"createTaskHint": "Cria uma nova tarefa filha da tarefa selecionada abaixo. Adicione os campos que quiser: cada um pode ser fixo ou copiado da tarefa que disparou a automação ou do pai dela. Se o pai já tiver uma subtarefa com exatamente este título, nada é criado.",
+				"createTitlePlaceholder": "{{task.title}} - Revisão",
+				"descriptionLabel": "Descrição",
+				"ops": {
+					"set": "Definir como",
+					"replace": "Substituir por",
+					"add": "Adicionar",
+					"remove": "Remover",
+					"clear": "Limpar",
+					"task": "Copiar desta tarefa",
+					"parent": "Copiar da tarefa pai",
+					"now": "Hoje"
+				},
+				"clearHint": "Esvazia este campo.",
+				"dynamicFieldLabel": "Copiar este campo",
+				"offsetDaysLabel": "Deslocar em (dias)",
+				"offsetDaysHint": "Positivo = depois, negativo = antes.",
+				"dynamicHint": {
+					"task": "Copiado da tarefa que disparou a automação ao executar. Se ela não tiver valor, o campo não muda.",
+					"parent": "Copiado do pai da tarefa que disparou a automação. Sem pai ou sem valor, o campo não muda.",
+					"now": "A data de hoje ao executar a automação, deslocada pelos dias indicados."
+				},
+				"addMember": "Adicionar um membro…",
+				"removeMember": "Remover membro",
+				"commentHint": "Publica um comentário na tarefa, escrito pela automação.",
+				"commentTextLabel": "Comentário",
+				"commentPlaceholder": "ex.: Todas as subtarefas foram concluídas.",
+				"notifyHint": "Envia uma notificação no aplicativo sobre a tarefa às pessoas abaixo.",
+				"notifyRecipientsLabel": "Notificar",
+				"notifyRecipients": {
+					"assignees": "Responsáveis",
+					"reporter": "Relator",
+					"parent_assignees": "Responsáveis da tarefa pai"
+				},
+				"notifyMembersLabel": "Notificar também",
+				"notifyMessageLabel": "Mensagem",
+				"notifyMessagePlaceholder": "ex.: Pronto para revisão.",
+				"linkHint": "Vincula a tarefa a outra. A direção é lida a partir desta tarefa.",
+				"linkTypeLabel": "Tipo de vínculo",
+				"linkTypes": {
+					"blocks": "Bloqueia",
+					"is_blocked_by": "É bloqueada por",
+					"relates_to": "Relaciona-se com",
+					"duplicates": "Duplica",
+					"is_duplicated_by": "É duplicada por"
+				},
+				"linkToLabel": "Vincular a",
+				"createLinkLabel": "Vincular à tarefa pai",
+				"createLinkNone": "Sem vínculo",
+				"createLinkHint": "Opcionalmente vincula a nova tarefa ao pai, lido a partir da nova tarefa (ex.: \"Bloqueia\" = a subtarefa bloqueia o pai).",
+				"opsLabel": "Como aplicar este campo",
+				"docautoParseHint": "Lê o arquivo mais recente da tarefa cujo texto pode ser lido — digitalização, foto, PDF, Word, Excel ou CSV —, extrai os campos do formulário e os valida. Valores duvidosos ou ausentes são marcados para revisão.",
+				"docautoFillHint": "Preenche o modelo Word/Excel do formulário (ou gera um JSON) com os valores analisados e anexa o resultado à tarefa. Não preenche enquanto houver pendências bloqueantes sem aprovação.",
+				"docautoVerifyHint": "Compara o documento preenchido com o formulário e com o texto reconhecido da digitalização: valores ausentes na digitalização ou no arquivo entram no protocolo de divergências anexado à tarefa.",
+				"docautoAnyForm": "Qualquer formulário — pelo documento",
+				"docautoFormLabel": "Formulário",
+				"docautoFormPlaceholder": "Selecione um formulário",
+				"docautoNoForms": "Ainda não há formulários publicados. Crie e publique um primeiro.",
+				"docautoManageForms": "Configurar formulários de documentos",
+				"docautoStrategyLabel": "Extração",
+				"docautoStrategy": {
+					"auto": "Primeiro máscaras e regras, IA para o resto",
+					"rules": "Somente máscaras e regras",
+					"llm": "Somente IA"
+				},
+				"docautoStrategyHint": {
+					"auto": "Campos com máscara ou expressão são preenchidos sem IA; o modelo só recebe os que ficaram, e se não houver nenhum, não é chamado.",
+					"rules": "A IA não é chamada. Campos não preenchidos ficam vazios e aparecem nas pendências.",
+					"llm": "O modelo analisa todos os campos, mesmo quando a máscara bastaria."
+				},
+				"docautoFormLoading": "Carregando formulários…",
+				"docautoFormMeta": "{{format}} · {{count}} campos",
+				"docautoSendHint": "Entrega o documento a outro sistema: o arquivo preenchido em si, ou o documento como JSON com valores, problemas e as divergências da última verificação. Uma resposta fora de 2xx falha a etapa.",
+				"docautoSendSourceLabel": "O que enviar",
+				"docautoSendSource": {
+					"json": "O documento como JSON",
+					"filled": "O arquivo preenchido"
+				},
+				"docautoSendMethodDefault": "Padrão do bloco (POST para JSON, PUT para arquivo)",
+				"docautoSendFieldLabel": "Campo multipart",
+				"docautoSendFieldHint": "Vazio envia a carga como corpo da requisição. Informe um nome de campo para enviá-la como multipart/form-data.",
+				"docautoSendFileNameLabel": "Nome do arquivo",
+				"docautoSendBodyHint": "Somente JSON. Vazio envia a carga do próprio documento: document_id, status, values, issues, disagreements. Um modelo de corpo a substitui; valores {{variável}} entram como strings JSON.",
+				"driveAccessLabel": "Acesso",
+				"driveAccessModes": {
+					"public": "Link público",
+					"connection": "Conexão",
+					"personal": "Minha conta"
+				},
+				"driveAccessHints": {
+					"public": "A pasta está aberta a todos por um link, então não precisa de conta: o Yandex entrega como está.",
+					"connection": "A pasta é lida com a conta de uma conexão — do projeto ou compartilhada. Ideal para uma caixa de entrada que todas as automações devem ver.",
+					"personal": "A pasta é lida como o membro ao qual o bloco foi vinculado, para uma pasta compartilhada com uma pessoa só."
+				},
+				"drivePublicKeyLabel": "Link da pasta",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Conexão",
+				"driveConnectionPlaceholder": "Escolha uma conexão",
+				"driveConnectionEmpty": "Ainda não há conexões — um administrador as adiciona em «Dados».",
+				"driveAccountLabel": "Conta",
+				"driveAccountPlaceholder": "Escolha uma conta",
+				"driveAccountEmpty": "Você ainda não tem uma conta conectada.",
+				"driveAccountManage": "Conectar minha conta",
+				"driveAccountForeign": "Este bloco lê a pasta com a conta de outro membro. Ele pausa se esse acesso for revogado.",
+				"driveFolderLabel": "Pasta",
+				"driveFolderRoot": "Raiz",
+				"driveFolderSelected": "Selecionada: {{path}}",
+				"driveBrowseLoading": "Listando a pasta…",
+				"driveBrowseFailed": "Não foi possível listar a pasta. Verifique o acesso e tente novamente.",
+				"driveBrowseEmpty": "Esta pasta não tem subpastas.",
+				"driveBrowseUp": "Acima",
+				"driveAccessIncomplete": "Preencha o acesso acima para navegar na pasta.",
+				"driveRecursiveLabel": "Incluir subpastas",
+				"driveRecursiveHint": "Percorre até cinco níveis. Sem isso, só esta pasta é lida.",
+				"driveExtensionsLabel": "Tipos de arquivo",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Separados por vírgula, sem pontos. Vazio significa todos os arquivos.",
+				"driveBackfillLabel": "Processar arquivos existentes",
+				"driveBackfillHint": "Desligado, os arquivos que já estavam na pasta na primeira execução são marcados como vistos e não são tocados: só os novos e alterados são anexados.",
+				"drivePortionLabel": "Arquivos por execução",
+				"drivePortionHint": "Quantos arquivos uma execução anexa. O restante vem nas execuções seguintes, dos mais antigos aos mais novos.",
+				"driveMaxSizeLabel": "Limite de tamanho, MB",
+				"driveMaxSizeHint": "Arquivos maiores são ignorados e contados nas estatísticas do bloco.",
+				"driveAccountOtherMember": "Conta de outro membro",
+				"drivePathHint": "O bloco lê esta pasta. Os arquivos são anexados à tarefa; nada é gravado no disco.",
+				"driveNotConfigured": "Escolha primeiro o acesso e a pasta.",
+				"driveConnectionSignIn": "é preciso entrar",
+				"mailSendHint": "A carta sai de uma caixa deste projeto; o que você deixar vazio é obtido da solicitação que esta execução atende.",
+				"mailMailboxLabel": "Caixa de correio",
+				"mailMailboxAuto": "A caixa da própria solicitação",
+				"mailMailboxHint": "Somente caixas deste projeto com permissão de envio são oferecidas.",
+				"mailNoAccess": "Você não pode ler o e-mail deste projeto, então a caixa é indicada pelo seu ID.",
+				"mailToLabel": "Para",
+				"mailToPlaceholder": "Um endereço por linha; um placeholder como {{mail.sender}} também funciona",
+				"mailToEmpty": "Nenhum endereço digitado: a carta vai para quem escreveu a solicitação.",
+				"mailCcLabel": "Cc",
+				"mailSubjectLabel": "Assunto",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Deixado vazio, o assunto da solicitação é reutilizado com \"Re: \" na frente.",
+				"mailTextLabel": "Texto",
+				"mailBodyRequired": "A carta precisa de um corpo: texto ou HTML.",
+				"mailHtmlLabel": "HTML (opcional)",
+				"mailThreadLabel": "Solicitação",
+				"mailThreadHint": "Um ID de solicitação ou um placeholder. Vazio significa a solicitação de origem desta execução.",
+				"mailWaitThreadHint": "Vazio significa a solicitação de origem desta execução — espera-se a resposta a ela.",
+				"mailKeyHint": "Vazio significa esta execução e este nó; uma mensagem reproduzida após reinício não envia duas vezes.",
+				"mailBoundsExceeded": "Long demais: endereço com até {{addressMax}} caracteres, assunto com até {{subjectMax}}, chave com até {{keyMax}}.",
+				"mailWaitHint": "A execução para aqui. Ela continua quando chega uma mensagem de fora da equipe, ou quando o prazo expira.",
+				"mailWaitMinutesLabel": "Aguardar (minutos)",
+				"mailWaitMinutesHint": "Obrigatório. A pausa termina sozinha após esses minutos, no máximo {{max}}.",
+				"mailWaitHandlesLabel": "Duas saídas",
+				"mailHandleReplied": "respondida",
+				"mailHandleRepliedHint": "uma mensagem chegou de fora da equipe",
+				"mailHandleTimeout": "expirado",
+				"mailHandleTimeoutHint": "o prazo expirou sem resposta"
+			},
+			"target": {
+				"label": "Aplica-se a",
+				"kinds": {
+					"self": "Esta tarefa",
+					"parent": "Tarefa pai",
+					"children": "Tarefas filhas",
+					"siblings": "Tarefas irmãs (outras subtarefas do pai)",
+					"blocks": "Bloqueia",
+					"is_blocked_by": "É bloqueada por",
+					"relates_to": "Tarefa relacionada",
+					"duplicates": "Duplica",
+					"is_duplicated_by": "É duplicada por",
+					"other": "Outra tarefa…"
+				},
+				"matchMode": {
+					"any": "Qualquer correspondência",
+					"all": "Todas correspondem"
+				}
+			},
+			"description": {
+				"dueDateAt": "No prazo",
+				"dueDateBefore": "{{minutes}} min antes do prazo",
+				"dueDateAfter": "{{minutes}} min depois do prazo",
+				"branches": "{{count}} ramificação(ões)",
+				"priority": "Prioridade: {{level}}",
+				"fieldValue": "{{field}} → {{value}}",
+				"unassigned": "Sem responsável",
+				"notConfigured": "Não configurado",
+				"elseShort": "Senão",
+				"pluginConditionMatched": "Corresponde",
+				"branchFallback": "Ramificação {{n}}",
+				"webhookReady": "Webhook configurado",
+				"callApiSummary": "{{method}} {{host}}",
+				"jevNoulTrue": "Sim",
+				"pluginField": "{{field}}: {{value}}",
+				"waitMinutes": "Aguardar {{minutes}} min",
+				"createTaskSummary": "Criar: {{title}}",
+				"commentSummary": "Comentário: {{text}}",
+				"notifySummary": "Notificar: {{message}}",
+				"cronScheduleUtc": "Executa {{expression}} (UTC)"
+			},
+			"jev": {
+				"answerTypeLabel": "Tipo de resposta",
+				"answerTypes": {
+					"choice": "Escolha — escolher uma entre várias opções",
+					"score": "Pontuação — avaliar em uma escala",
+					"noul": "Sim / Não"
+				},
+				"answerTypeChangeHint": "Os ramos conectados para o tipo de resposta anterior deixarão de ser seguidos — reconecte-os depois de salvar.",
+				"instructionsLabel": "Pergunta para o Jev",
+				"instructionsPlaceholder": {
+					"choice": "ex.: Qual equipe deve cuidar disso?",
+					"score": "ex.: Quão grave este problema parece ser?",
+					"noul": "ex.: O cliente está pedindo um reembolso."
+				},
+				"optionsTitle": "Opções",
+				"optionKeyPlaceholder": "chave",
+				"optionDescriptionPlaceholder": "Quando escolher esta opção",
+				"addOption": "Adicionar opção",
+				"levelsTitle": "Níveis (do mais baixo ao mais alto)",
+				"levelPlaceholder": "Descreva este nível",
+				"addLevel": "Adicionar nível",
+				"confidenceThresholdLabel": "Limite de confiança",
+				"trueThresholdLabel": "Limite de “verdadeiro”",
+				"thresholdHint": "Abaixo disso, o fluxo de trabalho segue o ramo Else em vez de confiar na resposta."
+			},
+			"noConfigNeeded": "Este nó não precisa de configuração: ele faz seu trabalho assim que a automação chega a ele.",
+			"schedule": {
+				"modeBuilder": "Agendamento",
+				"modeAdvanced": "Cron avançado",
+				"daysLabel": "Dias",
+				"presetEveryDay": "Todos os dias",
+				"presetWeekdays": "Dias úteis",
+				"presetWeekends": "Fins de semana",
+				"presetCustom": "Dias personalizados",
+				"windowLabel": "Janela de horário",
+				"fromLabel": "de",
+				"toLabel": "até",
+				"intervalLabel": "Frequência",
+				"intervalEvery": "a cada {{minutes}} min",
+				"intervalCustom": "Personalizado…",
+				"timezoneLabel": "Fuso horário",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min",
+				"nextFires": "Próximas: {{times}}",
+				"legacyNotice": "Este nó foi criado com uma expressão cron e roda em UTC.",
+				"convertToBuilder": "Converter para o construtor",
+				"summary_one": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execução por dia",
+				"summary_few": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execuções por dia",
+				"summary_other": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execuções por dia",
+				"summary_many": "{{days}}, {{from}}–{{to}}, a cada {{interval}} min — cerca de {{count}} execuções por dia",
+				"dayShort": {
+					"mon": "Seg",
+					"tue": "Ter",
+					"wed": "Qua",
+					"thu": "Qui",
+					"fri": "Sex",
+					"sat": "Sáb",
+					"sun": "Dom"
+				},
+				"error": {
+					"noDays": "Escolha pelo menos um dia.",
+					"badTime": "Informe o horário no formato HH:MM.",
+					"windowOrder": "O fim da janela deve ser depois do início.",
+					"intervalTooSmall": "O menor intervalo é {{min}} min.",
+					"intervalBeyondWindow": "O intervalo deve caber na janela de horário.",
+					"unknownTimezone": "Fuso horário desconhecido — escolha um da lista.",
+					"invalid": "Este agendamento é inválido."
+				}
+			}
+		},
+		"runDialog": {
+			"title": "Executar esta automação",
+			"description": "Preenche os campos declarados pela entrada de API e inicia um percurso do grafo.",
+			"triggerLabel": "Ponto de entrada",
+			"noFields": "Esta entrada não declara campos — a execução começa com um corpo vazio.",
+			"notSet": "Não definido",
+			"boolTrue": "Sim",
+			"boolFalse": "Não",
+			"idempotencyLabel": "Chave de repetição",
+			"idempotencyPlaceholder": "ex. order-1042",
+			"idempotencyHint": "A mesma chave dentro de 24 horas devolve a execução já iniciada.",
+			"waitForOutcome": "Aguardar o resultado",
+			"waitForOutcomeHint": "Acompanha o percurso por no máximo {{ms}} ms; um grafo com pausa responde com o id da execução.",
+			"missingFields": "Falta campo obrigatório: {{keys}}",
+			"outcome": "Status: {{status}}",
+			"duplicateNote": "Uma chamada com essa chave já tinha iniciado esta execução.",
+			"stillRunning": "Ainda em andamento — acompanhe na aba «Histórico de execuções» (execução {{runId}}).",
+			"close": "Fechar",
+			"run": "Executar"
+		},
+		"runHistory": {
+			"title": "Histórico de execuções",
+			"empty": "Nenhuma execução ainda",
+			"status": {
+				"running": "Em execução",
+				"completed": "Concluído",
+				"failed": "Falhou"
+			},
+			"stepStatus": {
+				"completed": "Concluído",
+				"failed": "Falhou",
+				"skipped": "Ignorado (já aplicado)"
+			},
+			"startedAt": "Iniciado {{time}}",
+			"externalKeyHint": "Chave de negócio {{key}} — uma reentrega da mesma chave é esta mesma execução.",
+			"viewSteps": "Ver etapas",
+			"warning": {
+				"extraction_provider_missing": "Alguns campos ficaram vazios: máscaras e padrões não os alcançaram e não há modelo de extração configurado.",
+				"recognition_escalated": "Esta digitalização foi lida mais de uma vez: a primeira leitura ficou abaixo dos limiares de qualidade ou de cobertura. Compare os valores com o documento.",
+				"tier_unavailable": "Um nível de reconhecimento estava ativado, mas não devolveu texto; outro nível leu esta digitalização."
+			}
+		},
+		"calls": {
+			"loading": "Carregando o registro…",
+			"loadFailed": "Não foi possível carregar o registro de chamadas.",
+			"empty": "Este fluxo ainda não enviou nada.",
+			"filterStatus": "Status",
+			"filterKind": "Bloco",
+			"filterAll": "Todos",
+			"status": {
+				"pending": "Pendente",
+				"sent": "Enviado",
+				"failed": "Falhou",
+				"unknown": "Desconhecido"
+			},
+			"kind": {
+				"call_api": "Chamada de API",
+				"docauto_send": "Envio de documento"
+			},
+			"attempts": "Tentativas: {{count}}",
+			"duplicates": "Suprimidas: {{count}}",
+			"keyLabel": "Chave",
+			"showBody": "Mostrar a resposta",
+			"hideBody": "Ocultar a resposta",
+			"bodyEmpty": "A cópia guardada já expirou.",
+			"bodyFailed": "Não foi possível carregar a resposta.",
+			"reset": "Permitir novo envio",
+			"resetReasonPlaceholder": "O que você verificou (opcional)",
+			"resetConfirm": "Liberar",
+			"resetFailed": "Não foi possível liberar a chamada."
+		},
+		"dependencyMap": {
+			"title": "Mapa de dependências",
+			"subtitle": "Visão somente leitura de cada automação aguardando outras tarefas terminarem",
+			"empty": "Nenhuma dependência de predecessora configurada ainda",
+			"watchedTasks": "Aguardando {{count}} tarefa(s)"
+		},
+		"conditionTypes": {
+			"jev_condition": "Condição Jev"
+		}
+	},
+	"activityLog": {
+		"title": "Atividade",
+		"subtitle": "Tudo o que aconteceu neste projeto",
+		"today": "Hoje",
+		"yesterday": "Ontem",
+		"deletedEntity": "Este item foi excluído",
+		"noPermission": {
+			"title": "Você não pode ver o registro de atividades",
+			"description": "Peça a um gerente do projeto a permissão “Ver registro de atividades”."
+		},
+		"empty": {
+			"title": "Nenhuma atividade ainda",
+			"description": "As alterações neste projeto aparecerão aqui."
+		},
+		"emptyFiltered": {
+			"title": "Nenhuma atividade correspondente",
+			"description": "Tente remover alguns filtros ou mudar a busca."
+		},
+		"filters": {
+			"title": "Filtros",
+			"searchPlaceholder": "Buscar atividade…",
+			"type": "Tipo",
+			"people": "Pessoas",
+			"source": "Origem",
+			"dateRange": "Período",
+			"dateFrom": "De",
+			"dateTo": "Até",
+			"clearAll": "Limpar tudo"
+		},
+		"entityTypes": {
+			"task": "Tarefas",
+			"doc": "Documentos",
+			"sprint": "Sprints",
+			"view": "Visualizações",
+			"automation": "Automações",
+			"environment": "Ambientes",
+			"member": "Membros",
+			"role": "Funções",
+			"agent": "Agentes",
+			"project": "Projeto"
+		},
+		"origins": {
+			"user": "Usuário",
+			"agent": "Agente",
+			"automation": "Automação",
+			"jev": "Jev",
+			"annotation": "Anotação",
+			"system": "Sistema"
+		},
+		"detail": {
+			"asRole": "como {{role}}",
+			"roleChange": "{{from}} → {{to}}",
+			"renamedFrom": "antes “{{name}}”",
+			"member": "para {{name}}"
+		},
+		"projectFields": {
+			"name": "Nome",
+			"description": "Descrição",
+			"task_id_prefix": "Prefixo do ID de tarefa",
+			"is_public": "Visibilidade",
+			"settings": "Configurações",
+			"jev_config": "Configuração do Jev"
+		},
+		"types": {
+			"sprint_created": "criou o sprint",
+			"sprint_updated": "atualizou o sprint",
+			"sprint_deleted": "excluiu o sprint",
+			"sprint_completed": "concluiu o sprint",
+			"view_created": "criou a visualização",
+			"view_updated": "atualizou a visualização",
+			"view_deleted": "excluiu a visualização",
+			"automation_created": "criou a automação",
+			"automation_updated": "atualizou a automação",
+			"automation_deleted": "excluiu a automação",
+			"automation_activated": "ativou a automação",
+			"automation_deactivated": "desativou a automação",
+			"automation_node_added": "adicionou uma etapa a",
+			"automation_node_removed": "removeu uma etapa de",
+			"automation_edge_added": "conectou etapas em",
+			"automation_edge_removed": "desconectou etapas em",
+			"environment_created": "criou o ambiente",
+			"environment_updated": "atualizou o ambiente",
+			"environment_deleted": "excluiu o ambiente",
+			"environment_started": "iniciou o ambiente",
+			"environment_stopped": "parou o ambiente",
+			"environment_restarted": "reiniciou o ambiente",
+			"environment_ssh_key_added": "adicionou a chave SSH “{{label}}” a",
+			"environment_ssh_key_removed": "removeu a chave SSH “{{label}}” de",
+			"environment_access_granted": "concedeu acesso a",
+			"environment_access_revoked": "revogou o acesso a",
+			"environment_port_forward_added": "encaminhou a porta {{port}} em",
+			"environment_port_forward_removed": "parou de encaminhar a porta {{port}} em",
+			"annotation_created": "adicionou uma anotação em",
+			"annotation_resolved": "resolveu uma anotação em",
+			"annotation_reopened": "reabriu uma anotação em",
+			"annotation_commented": "respondeu a uma anotação em",
+			"member_added": "adicionou o membro",
+			"member_role_changed": "alterou a função de",
+			"member_updated": "atualizou o membro",
+			"member_removed": "removeu o membro",
+			"role_created": "criou a função",
+			"role_updated": "atualizou a função",
+			"role_deleted": "excluiu a função",
+			"project_updated": "atualizou as configurações de",
+			"project_task_type_created": "criou o tipo de tarefa “{{name}}” em",
+			"project_task_type_updated": "atualizou o tipo de tarefa “{{name}}” em",
+			"project_task_type_deleted": "excluiu o tipo de tarefa “{{name}}” em",
+			"project_task_type_default_set": "definiu “{{name}}” como tipo de tarefa padrão em",
+			"project_task_status_created": "criou o status “{{name}}” em",
+			"project_task_status_updated": "atualizou o status “{{name}}” em",
+			"project_task_status_deleted": "excluiu o status “{{name}}” em",
+			"project_task_status_default_set": "definiu “{{name}}” como status padrão em",
+			"project_task_status_reordered": "reordenou os status em",
+			"project_custom_field_created": "criou o campo “{{name}}” em",
+			"project_custom_field_updated": "atualizou o campo “{{name}}” em",
+			"project_custom_field_deleted": "excluiu o campo “{{name}}” em",
+			"project_agent_created": "adicionou o agente",
+			"project_agent_updated": "atualizou o agente",
+			"project_agent_deleted": "removeu o agente",
+			"comment": "comentou em",
+			"fallback": "realizou {{type}} em"
+		}
+	},
+	"mail": {
+		"title": "Caixas de correio",
+		"description": "Os endereços dos quais o projeto responde. Os cabeçalhos são sempre guardados; o texto apenas dentro da janela da caixa.",
+		"connect": "Conectar caixa",
+		"loading": "Carregando caixas…",
+		"loadFailed": "Não foi possível carregar as caixas.",
+		"emptyTitle": "Nenhuma caixa ainda",
+		"emptyDescription": "Conecte um endereço da equipe e as solicitações aparecerão aqui. A caixa é lida por agenda e pode ser limitada a uma pasta.",
+		"sharedBadge": "Todos os projetos",
+		"needsCredentialBadge": "Credencial necessária",
+		"receiveOnlyBadge": "Somente recebimento",
+		"lastSync": "Última sincronização: {{at}}",
+		"neverSynced": "Nunca sincronizada",
+		"test": "Verificar",
+		"syncNow": "Sincronizar agora",
+		"pause": "Pausar",
+		"resume": "Retomar",
+		"revoke": "Revogar",
+		"edit": "Editar",
+		"deleteTitle": "Remover a caixa?",
+		"deleteDescription": "As cartas já guardadas permanecem no projeto. {{email}} não será mais lida nem usada para enviar.",
+		"confirmDelete": "Remover",
+		"deleting": "Removendo…",
+		"cancel": "Cancelar",
+		"testOk": "O provedor respondeu. Pastas: {{folders}}",
+		"testReadsOnly": "A leitura funciona, o envio não: {{detail}}",
+		"testFailed": "O provedor recusou: {{error}}",
+		"testRequestFailed": "A verificação não chegou ao servidor.",
+		"syncFrozen": "A caixa está congelada: a credencial foi recusada muitas vezes seguidas.",
+		"syncDone": "{{letters}} cartas, {{threads}} solicitações, {{reopened}} reabertas, {{bodyless}} só cabeçalho.",
+		"errors": {
+			"statusInvalid": "Essa mudança de estado não é permitida para esta caixa.",
+			"statusFailed": "Não foi possível alterar o estado.",
+			"deleteFailed": "Não foi possível remover a caixa."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 para empresas",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "IMAP/SMTP próprio"
+		},
+		"statuses": {
+			"active": "Ativa",
+			"frozen": "Em pausa",
+			"revoked": "Revogada"
+		},
+		"authKinds": {
+			"oauth": "Login do provedor",
+			"app_password": "Senha de aplicativo"
+		},
+		"reasons": {
+			"none": "Não fechada",
+			"manual": "Fechada manualmente",
+			"answered": "Respondida",
+			"task_done": "Tarefa concluída",
+			"final": "Não é nossa solicitação"
+		},
+		"dialog": {
+			"createTitle": "Conectar uma caixa",
+			"createDescription": "O Interstorm PRO lê as pastas listadas e guarda as cartas das solicitações do projeto.",
+			"editTitle": "Configurações da caixa",
+			"editDescription": "A credencial guardada nunca é exibida; deixe o campo vazio para mantê-la.",
+			"provider": "Provedor",
+			"email": "Endereço",
+			"displayName": "Exibir como",
+			"authKind": "Login",
+			"authHints": {
+				"oauth": "Ainda não há fluxo de consentimento nesta instalação: crie a caixa e cole um token de acesso do provedor.",
+				"app_password": "Uma senha de aplicativo emitida pelo provedor; fica cifrada e nunca é exibida."
+			},
+			"accessTokenLabel": "Token de acesso",
+			"appPasswordLabel": "Senha de aplicativo",
+			"credentialPlaceholderNew": "Cole uma vez",
+			"credentialPlaceholderEdit": "Vazio mantém a guardada",
+			"credentialKept": "Deixe o campo vazio para manter a credencial atual.",
+			"credentialSealed": "Guardada cifrada; nada pode lê-la de volta.",
+			"username": "Usuário",
+			"folders": "Pastas",
+			"foldersHint": "Separadas por vírgula, conforme o provedor as nomeia; INBOX é o padrão.",
+			"bodyWindow": "Manter corpos (dias)",
+			"bodyWindowHint": "Cartas antigas mantêm o cabeçalho e ainda podem ser buscadas no provedor.",
+			"allowSend": "Permitir envio",
+			"editHosts": "Alterar os servidores",
+			"imapHost": "Servidor IMAP",
+			"imapPort": "Porta IMAP",
+			"smtpHost": "Servidor SMTP",
+			"smtpPort": "Porta SMTP",
+			"save": "Salvar",
+			"saving": "Salvando…",
+			"create": "Conectar",
+			"cancel": "Cancelar",
+			"errors": {
+				"addressTaken": "Esse endereço já está conectado aqui.",
+				"invalid": "Alguns valores não são válidos para este provedor.",
+				"encryption": "O servidor não consegue mais decifrar a credencial; insira-a novamente.",
+				"notFound": "A caixa não existe mais; recarregue a lista.",
+				"generic": "Não foi possível guardar a caixa."
+			}
+		},
+		"page": {
+			"title": "Correio",
+			"subtitle": "solicitações que o projeto atende"
+		},
+		"tabs": {
+			"requests": "Solicitações",
+			"sending": "Envios"
+		},
+		"triage": {
+			"filterAll": "Todas",
+			"statuses": {
+				"new": "Novas",
+				"in_progress": "Em andamento",
+				"resolved": "Resolvida",
+				"skipped": "Ignorada"
+			},
+			"allMailboxes": "Todas as caixas",
+			"mailboxFilter": "Caixa",
+			"searchPlaceholder": "Buscar nos assuntos",
+			"compose": "Nova carta",
+			"noSubject": "(sem assunto)",
+			"hasTask": "vinculada a uma tarefa",
+			"loadFailed": "Não foi possível carregar as solicitações.",
+			"empty": {
+				"title": "Nada nesta pilha",
+				"description": "Novas cartas chegam pelo agendamento da caixa; sincronize nas configurações."
+			},
+			"noMailbox": {
+				"title": "Nenhuma caixa conectada",
+				"description": "Conecte primeiro um endereço da equipe nas fontes de dados do projeto.",
+				"openSettings": "Abrir configurações"
+			},
+			"noPermission": {
+				"title": "Você não pode ler o correio",
+				"description": "Peça mail:read neste projeto para ver as solicitações."
+			},
+			"messages_one": "{{count}} carta",
+			"messages_other": "{{count}} cartas"
+		},
+		"thread": {
+			"back": "Voltar às solicitações",
+			"loadFailed": "Não foi possível carregar a solicitação.",
+			"notFound": "A solicitação não existe mais.",
+			"noPermission": {
+				"title": "Você não pode ler o correio",
+				"description": "Peça mail:read neste projeto para abrir as solicitações."
+			},
+			"assignee": "Responsável: {{name}}",
+			"unassigned": "Ninguém a assumiu",
+			"take": "Assumir",
+			"release": "Liberar",
+			"createTask": "Criar tarefa",
+			"linkTask": "Vincular tarefa",
+			"openTask": "Abrir tarefa",
+			"unlink": "Desvincular",
+			"actions": {
+				"new": "Para nova",
+				"in_progress": "Em andamento",
+				"resolved": "Resolver",
+				"skipped": "Ignorar"
+			},
+			"errors": {
+				"transitionInvalid": "Esse movimento não é permitido do estado atual.",
+				"triageFailed": "Não foi possível alterar o estado.",
+				"taskFailed": "Não foi possível criar a tarefa.",
+				"taskInProgress": "A tarefa já está sendo criada; a solicitação a mostrará em instantes."
+			},
+			"letters_one": "{{count}} carta",
+			"letters_other": "{{count}} cartas",
+			"bodyPending_one": "{{count}} carta ainda não tem corpo; o provedor pode devolvê-la.",
+			"bodyPending_other": "{{count}} cartas ainda não têm corpo; o provedor pode devolvê-las."
+		},
+		"letter": {
+			"sent": "enviada",
+			"received": "recebida",
+			"to": "Para",
+			"cc": "Cc",
+			"autoSender": "Resposta automática",
+			"bodyOutsideWindow": "Guardada só com cabeçalho",
+			"loadBody": "Carregar o corpo",
+			"noBody": "Esta carta não tem texto.",
+			"htmlRenderedAsText": "A formatação é exibida como texto simples.",
+			"attachments": "Anexos",
+			"attachmentStored": "Guardado",
+			"attachmentMissing": "Só cabeçalho",
+			"attachmentsFailed": "Não foi possível listar os anexos ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "O provedor não tem mais o corpo desta carta.",
+				"bodyFailed": "Não foi possível carregar o corpo."
+			}
+		},
+		"reply": {
+			"title": "Responder",
+			"placeholder": "Escreva a resposta",
+			"to": "Para",
+			"editRecipients": "Alterar destinatários",
+			"send": "Enviar",
+			"queuedHint": "A carta ficou na fila e sairá quando o remetente estiver disponível.",
+			"errors": {
+				"sendRefused": "O provedor recusa o envio desta caixa.",
+				"authFailed": "A credencial foi recusada; reconecte a caixa.",
+				"revoked": "A caixa foi revogada e não pode enviar.",
+				"unreachable": "O servidor de correio não responde; a carta fica na fila.",
+				"generic": "Não foi possível enviar a resposta."
+			}
+		},
+		"linkTask": {
+			"title": "Vincular tarefa",
+			"description": "A solicitação fecha junto com a tarefa e uma carta posterior a reabre.",
+			"searchPlaceholder": "Buscar tarefas",
+			"noResults": "Nenhuma tarefa corresponde.",
+			"cancel": "Cancelar"
+		},
+		"compose": {
+			"title": "Nova carta",
+			"description": "A carta sai da caixa escolhida e abre sua própria solicitação.",
+			"from": "De",
+			"to": "Para",
+			"cc": "Cc",
+			"subject": "Assunto",
+			"body": "Mensagem",
+			"send": "Enviar",
+			"sending": "Enviando…",
+			"cancel": "Cancelar",
+			"noMailbox": "Nenhuma caixa aqui pode enviar.",
+			"errors": {
+				"invalid": "Verifique os endereços e o assunto.",
+				"sendRefused": "O provedor recusa o envio desta caixa.",
+				"revoked": "A caixa foi revogada e não pode enviar.",
+				"authFailed": "A credencial foi recusada; reconecte a caixa.",
+				"unreachable": "O servidor de correio não responde; tente mais tarde.",
+				"generic": "Não foi possível enviar a carta."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Caixa",
+			"refresh": "Atualizar",
+			"loadFailed": "Não foi possível carregar o registro de envios.",
+			"empty": {
+				"title": "Nada enviado ainda",
+				"description": "Todas as cartas enviadas, inclusive as recusadas, aparecem aqui."
+			},
+			"statuses": {
+				"queued": "Na fila",
+				"sent": "Enviada",
+				"failed": "Falhou"
+			},
+			"attempts_one": "{{count}} tentativa",
+			"attempts_other": "{{count}} tentativas"
+		},
+		"task": {
+			"title": "Solicitações por correio",
+			"unlink": "Desvincular",
+			"errors": {
+				"threadGone": "Essa solicitação não existe mais.",
+				"unlinkFailed": "Não foi possível desvincular a solicitação."
+			}
+		},
+		"failures_one": "{{count}} tentativa falha seguida",
+		"failures_other": "{{count}} tentativas falhas seguidas"
+	}
+}

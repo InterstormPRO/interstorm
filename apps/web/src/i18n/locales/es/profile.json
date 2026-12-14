@@ -1,0 +1,255 @@
+{
+	"page": {
+		"title": "Cuenta",
+		"subtitle": "Gestiona tu perfil, la seguridad de inicio de sesión y el acceso."
+	},
+	"fields": {
+		"fullName": "Nombre completo",
+		"fullNamePlaceholder": "Introduce tu nombre completo",
+		"email": "Correo electrónico",
+		"emailPlaceholder": "Introduce tu correo electrónico",
+		"notSet": "No definido",
+		"username": "Nombre de usuario"
+	},
+	"actions": {
+		"editProfile": "Editar perfil",
+		"saveChanges": "Guardar cambios",
+		"saving": "Guardando…",
+		"cancel": "Cancelar"
+	},
+	"errors": {
+		"updateFailed": "No se pudo actualizar el perfil. Inténtalo de nuevo.",
+		"invalidEmail": "Introduce una dirección de correo electrónico válida.",
+		"emailTaken": "Este correo electrónico ya está en uso por otra cuenta."
+	},
+	"avatar": {
+		"change": "Cambiar avatar",
+		"remove": "Eliminar avatar",
+		"uploading": "Subiendo…",
+		"errors": {
+			"invalidType": "Elige una imagen PNG, JPEG, WEBP o GIF.",
+			"tooLarge": "La imagen debe pesar 5 MB o menos.",
+			"uploadFailed": "No se pudo subir el avatar. Inténtalo de nuevo.",
+			"removeFailed": "No se pudo eliminar el avatar. Inténtalo de nuevo."
+		}
+	},
+	"joinedOn": "Se unió el {{date}}",
+	"changePassword": {
+		"title": "Cambiar contraseña",
+		"description": "Actualiza la contraseña de tu cuenta.",
+		"descriptionMustChange": "Debes establecer una nueva contraseña antes de continuar.",
+		"temporaryPasswordNotice": "Se estableció una contraseña temporal para tu cuenta. Cámbiala ahora.",
+		"success": "Contraseña cambiada correctamente.",
+		"fields": {
+			"currentPassword": "Contraseña actual",
+			"newPassword": "Nueva contraseña",
+			"confirmPassword": "Confirmar nueva contraseña",
+			"passwordPlaceholder": "••••••••",
+			"newPasswordHint": "Usa al menos 8 caracteres y elige algo diferente de tu contraseña actual."
+		},
+		"aria": {
+			"showCurrentPassword": "Mostrar contraseña actual",
+			"hideCurrentPassword": "Ocultar contraseña actual",
+			"showNewPassword": "Mostrar nueva contraseña",
+			"hideNewPassword": "Ocultar nueva contraseña",
+			"showConfirmPassword": "Mostrar confirmación de contraseña",
+			"hideConfirmPassword": "Ocultar confirmación de contraseña"
+		},
+		"actions": {
+			"submit": "Cambiar contraseña",
+			"updating": "Actualizando…"
+		},
+		"errors": {
+			"currentPasswordRequired": "La contraseña actual es obligatoria.",
+			"currentPasswordIncorrect": "La contraseña actual es incorrecta.",
+			"passwordLoginDisabled": "El inicio de sesión con contraseña está desactivado en este espacio de trabajo, así que no puedes cambiar tu contraseña. Inicia sesión con el inicio de sesión único.",
+			"sessionExpired": "Tu sesión ha expirado. Vuelve a iniciar sesión.",
+			"serverError": "Algo salió mal en el servidor. Inténtalo de nuevo.",
+			"changeFailed": "No se pudo cambiar la contraseña."
+		}
+	},
+	"apiKeys": {
+		"title": "Claves de API",
+		"subtitle": "Las claves de API te permiten autenticar solicitudes de API sin usar las cookies de tu sesión. Trátalas como contraseñas — nunca las compartas.",
+		"empty": "Aún no hay claves de API. Crea una para empezar.",
+		"yourKeys": {
+			"title": "Tus claves",
+			"description": "Las claves se muestran solo con los primeros 8 caracteres para identificarlas."
+		},
+		"table": {
+			"name": "Nombre",
+			"prefix": "Prefijo",
+			"created": "Creada",
+			"expires": "Caduca",
+			"lastUsed": "Último uso"
+		},
+		"actions": {
+			"newKey": "Nueva clave",
+			"cancel": "Cancelar",
+			"creating": "Creando…",
+			"createKey": "Crear clave",
+			"done": "Hecho",
+			"revoking": "Revocando…",
+			"revokeKey": "Revocar clave",
+			"revokeKeyAria": "Revocar clave",
+			"copyKeyAria": "Copiar clave"
+		},
+		"createDialog": {
+			"title": "Crear clave de API",
+			"description": "Dale a tu clave un nombre descriptivo para poder identificarla más tarde.",
+			"nameLabel": "Nombre",
+			"namePlaceholder": "p. ej. Pipeline de CI, Desarrollo local",
+			"expiryLabel": "Fecha de caducidad",
+			"expiryOptional": "(opcional)"
+		},
+		"revealDialog": {
+			"title": "Clave de API creada",
+			"description": "Copia tu nueva clave ahora. No podrás volver a verla.",
+			"copied": "¡Copiado al portapapeles!"
+		},
+		"revokeDialog": {
+			"title": "Revocar clave de API",
+			"confirmPrefix": "¿Seguro que quieres revocar",
+			"confirmSuffix": "? Cualquier solicitud que use esta clave dejará de funcionar de inmediato."
+		},
+		"errors": {
+			"nameRequired": "El nombre no puede estar vacío.",
+			"nameTooLong": "El nombre debe tener 100 caracteres o menos.",
+			"createFailed": "No se pudo crear la clave. Inténtalo de nuevo.",
+			"copyFailed": "Error al copiar. Copia la clave manualmente."
+		}
+	},
+	"nav": {
+		"profile": "Perfil",
+		"security": "Seguridad",
+		"apiKeys": "Claves de API",
+		"preferences": "Notificaciones",
+		"drive": "Discos"
+	},
+	"preferences": {
+		"title": "Notificaciones",
+		"subtitle": "Elige cómo quieres recibir avisos."
+	},
+	"security": {
+		"title": "Seguridad",
+		"subtitle": "Protege tu cuenta y controla cómo inicias sesión.",
+		"mfa": {
+			"title": "Verificación en dos pasos",
+			"description": "Pide un código de una aplicación de autenticación, además de tu contraseña, al iniciar sesión.",
+			"on": "Activada",
+			"off": "Desactivada",
+			"enable": "Configurar la verificación en dos pasos",
+			"recoveryLeft": "Códigos de recuperación restantes: {{count}}",
+			"recoveryLow": "Te quedan pocos códigos de recuperación. Genera otros nuevos antes de perder el acceso.",
+			"codeOrRecovery": "Código de autenticación o código de recuperación",
+			"codes": {
+				"copy": "Copiar",
+				"copied": "Copiado",
+				"download": "Descargar"
+			},
+			"errors": {
+				"generic": "Algo salió mal. Inténtalo de nuevo.",
+				"invalidCode": "Ese código no es válido o ya se usó.",
+				"unavailable": "La verificación en dos pasos no está disponible: el servidor no tiene una clave de cifrado configurada. Consulta a tu administrador.",
+				"load": "No se pudo cargar el estado de la verificación en dos pasos."
+			},
+			"setup": {
+				"title": "Configurar la verificación en dos pasos",
+				"description": "Usa una aplicación de autenticación como 1Password, Google Authenticator o Authy.",
+				"scan": "Escanea este código QR con tu aplicación de autenticación.",
+				"orEnterKey": "¿No puedes escanearlo? Introduce esta clave.",
+				"copyKey": "Copiar clave de configuración",
+				"qrLabel": "Código QR para configurar la verificación en dos pasos",
+				"codeLabel": "Introduce el código de 6 dígitos de la aplicación",
+				"verify": "Verificar y activar",
+				"codesTitle": "Guarda tus códigos de recuperación",
+				"codesDescription": "Cada código sirve una sola vez si pierdes el acceso a tu aplicación de autenticación.",
+				"codesWarning": "Estos códigos solo se muestran ahora. Guárdalos en un lugar seguro antes de cerrar.",
+				"saved": "Ya los guardé"
+			},
+			"disable": {
+				"button": "Desactivar",
+				"title": "Desactivar la verificación en dos pasos",
+				"description": "Tu cuenta quedará protegida solo por tu contraseña. Introduce un código actual para confirmar.",
+				"confirm": "Desactivar"
+			},
+			"regenerate": {
+				"button": "Nuevos códigos de recuperación",
+				"title": "Generar nuevos códigos de recuperación",
+				"description": "Esto reemplaza todos tus códigos de recuperación actuales. Introduce un código actual para confirmar.",
+				"confirm": "Generar",
+				"doneTitle": "Tus nuevos códigos de recuperación"
+			}
+		},
+		"passkeys": {
+			"title": "Llaves de acceso",
+			"description": "Inicia sesión con tu huella, tu rostro, el bloqueo de pantalla o una llave de seguridad como segundo paso, en lugar de un código.",
+			"add": "Añadir una llave de acceso",
+			"unsupported": "Este navegador no admite llaves de acceso.",
+			"empty": "Todavía no has añadido ninguna llave de acceso.",
+			"added": "Añadida el {{date}}",
+			"lastUsed": "Último uso: {{date}}",
+			"neverUsed": "Nunca usada",
+			"removeLabel": "Eliminar {{name}}",
+			"defaultName": "Llave de acceso",
+			"addTitle": "Añadir una llave de acceso",
+			"addDescription": "Ponle un nombre que reconozcas y sigue las indicaciones del navegador.",
+			"nameLabel": "Nombre",
+			"namePlaceholder": "p. ej., Portátil del trabajo",
+			"continue": "Continuar",
+			"removeTitle": "Eliminar llave de acceso",
+			"removeDescription": "«{{name}}» dejará de servir para iniciar sesión. Se te pedirá confirmar con una de tus llaves de acceso.",
+			"remove": "Eliminar",
+			"errors": {
+				"load": "No se pudieron cargar tus llaves de acceso.",
+				"cancelled": "La solicitud de la llave de acceso se canceló o caducó.",
+				"alreadyRegistered": "Este dispositivo o llave ya está registrado como llave de acceso.",
+				"limit": "Has alcanzado el número máximo de llaves de acceso. Elimina una primero.",
+				"invalid": "No se pudo verificar la llave de acceso. Inténtalo de nuevo.",
+				"generic": "Algo salió mal. Inténtalo de nuevo."
+			}
+		}
+	},
+	"drive": {
+		"title": "Discos en la nube",
+		"subtitle": "Sus propias cuentas de disco. Un bloque de automatización vinculado a su cuenta lee una carpeta como usted, y solo usted puede ver o revocar ese acceso.",
+		"loading": "Cargando cuentas…",
+		"loadFailed": "No se pudieron cargar las cuentas. Inténtelo de nuevo.",
+		"emptyTitle": "No hay cuentas conectadas",
+		"emptyDescription": "Conecte una cuenta de disco para que una automatización lea una carpeta a través de ella. Una carpeta compartida con usted se lee como usted, no como una cuenta común.",
+		"accountUnknown": "Cuenta aún no verificada",
+		"kindOauth": "Con sesión",
+		"kindToken": "Token de acceso",
+		"delete": "Desconectar cuenta",
+		"connectTitle": "Conectar una cuenta",
+		"connectHint": "El nombre es para usted: las automatizaciones lo muestran al listar sus cuentas.",
+		"nameLabel": "Nombre",
+		"namePlaceholder": "Mi Yandex Disk",
+		"signIn": "Iniciar sesión en Yandex",
+		"tokenLabel": "Token de acceso",
+		"tokenPlaceholder": "Pegue el token",
+		"tokenHint": "Se crea en Yandex ID para una aplicación con permiso de lectura del disco. Se guarda cifrado y deja de funcionar cuando Yandex lo caduca.",
+		"connectToken": "Conectar con token",
+		"connecting": "Conectando…",
+		"privacyNote": "La credencial es solo suya: ni un administrador ni otro miembro puede verla ni usarla. Si la revoca, los bloques de automatización vinculados a su cuenta se pausan en lugar de leer la carpeta de otra persona.",
+		"oauthNotConfigured": "Esta instalación no tiene una aplicación OAuth configurada, así que no se puede iniciar sesión. Pegue un token de acceso.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Conectando el disco…",
+			"workingHint": "Yandex confirmó el acceso; se está guardando el token.",
+			"doneTitle": "El disco está conectado",
+			"doneHint": "Las automatizaciones ya pueden leer carpetas a través de esta cuenta.",
+			"failedTitle": "No se pudo conectar el disco",
+			"failedHint": "El enlace de consentimiento caducó, se canceló o la respuesta no se pudo verificar. Empiece de nuevo donde estaba.",
+			"back": "Volver"
+		},
+		"errors": {
+			"tokenRefused": "El disco rechazó este token. Compruebe que es válido y permite leer el disco.",
+			"tokenRequired": "Pegue un token de acceso para conectar la cuenta.",
+			"deleteFailed": "No se pudo desconectar la cuenta. Inténtelo de nuevo.",
+			"generic": "Algo salió mal. Inténtelo de nuevo."
+		}
+	}
+}

@@ -1,0 +1,40 @@
+import { useTranslation } from "react-i18next";
+
+export function LoginFooter() {
+	const { t } = useTranslation("auth");
+
+	return (
+		<footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 px-5 pb-5 pt-2 text-xs text-(--sea-ink-soft)/60">
+			<span>
+				{t("login.footerCopyright", { year: new Date().getFullYear() })}
+			</span>
+			<span className="opacity-40">·</span>
+			<a
+				href="https://github.com/InterstormPRO/interstorm"
+				target="_blank"
+				rel="noopener noreferrer"
+				className="transition-colors hover:text-(--sea-ink)"
+			>
+				{t("login.footerGitHub")}
+			</a>
+			<span className="opacity-40">·</span>
+			<a
+				href="https://github.com/InterstormPRO/interstorm/tree/HEAD/docs"
+				target="_blank"
+				rel="noopener noreferrer"
+				className="transition-colors hover:text-(--sea-ink)"
+			>
+				{t("login.footerDocs")}
+			</a>
+			<span className="opacity-40">·</span>
+			<a
+				href="https://github.com/InterstormPRO/interstorm/blob/HEAD/LICENSE"
+				target="_blank"
+				rel="noopener noreferrer"
+				className="transition-colors hover:text-(--sea-ink)"
+			>
+				{t("login.footerLicense")}
+			</a>
+		</footer>
+	);
+}

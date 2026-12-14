@@ -1,0 +1,100 @@
+{
+	"language": {
+		"label": "Language",
+		"toggleTooltip": "Language: {{language}} — click to change"
+	},
+	"brand": {
+		"logoAlt": "Interstorm PRO Logo"
+	},
+	"theme": {
+		"label": "Theme",
+		"light": "Light",
+		"dark": "Dark",
+		"auto": "Auto",
+		"cycleTooltip": "Theme: {{mode}} — click to cycle",
+		"modeAutoTooltip": "Theme mode: auto (system). Click to switch to light mode.",
+		"modeTooltip": "Theme mode: {{mode}}. Click to switch mode."
+	},
+	"nav": {
+		"home": "Home",
+		"administration": "Administration",
+		"globalRoles": "Global Roles",
+		"users": "Users",
+		"plugins": "Plugins",
+		"allProjects": "All Projects",
+		"project": "Project",
+		"meetings": "Meetings",
+		"agents": "Agents",
+		"environments": "Environments",
+		"conversations": "Conversations",
+		"automation": "Automation",
+		"team": "Team",
+		"settings": "Settings",
+		"changelog": "What's New",
+		"activity": "Activity",
+		"serviceAccounts": "Service Accounts",
+		"mail": "Mail"
+	},
+	"projectSwitcher": {
+		"projects": "Projects",
+		"yourProjects": "Your Projects",
+		"noProjectsYet": "No projects yet",
+		"newProject": "New project",
+		"loadingMore": "Loading more…"
+	},
+	"interactions": {
+		"title": "Interactions",
+		"timeline": "Timeline",
+		"productBacklog": "Product Backlog",
+		"plannedSprints": "Draft Sprints",
+		"completedSprints": "Completed Sprints"
+	},
+	"docs": {
+		"documentation": "Documentation",
+		"noDocumentsYet": "No documents yet",
+		"emptyFolder": "Empty folder",
+		"add": "Add",
+		"newDocument": "New Document",
+		"newFolder": "New Folder",
+		"newFolderDefaultName": "New Folder",
+		"newSubfolder": "New Subfolder",
+		"rename": "Rename",
+		"delete": "Delete",
+		"untitled": "Untitled",
+		"errors": {
+			"titleInvalid": "That title isn't valid.",
+			"folderNameInvalid": "That folder name isn't valid.",
+			"renameFailed": "Rename failed. Please try again.",
+			"moveIntoSelf": "A folder can't be moved into itself or one of its subfolders.",
+			"moveFailed": "Couldn't move that item. Please try again."
+		},
+		"moveToTop": "Move to top level"
+	},
+	"notifications": {
+		"title": "Notifications",
+		"empty": "No notifications yet",
+		"loadingMore": "Loading…",
+		"markAllAsRead": "Mark all as read",
+		"muteSound": "Mute notification sound",
+		"unmuteSound": "Unmute notification sound",
+		"text": {
+			"assigned": "{{actor}} assigned you to task #{{taskNumber}} — {{taskTitle}}",
+			"mentioned": "{{actor}} mentioned you in #{{taskNumber}} — {{taskTitle}}",
+			"question": "{{actor}} asked you a question in {{title}}",
+			"mentionedInDoc": "{{actor}} mentioned you in document {{title}}",
+			"automation": "Automation: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} invited you to a meeting"
+		},
+		"untitledConversation": "Untitled conversation",
+		"globalChat": "Global chat",
+		"untitledDocument": "Untitled document"
+	},
+	"userMenu": {
+		"signIn": "Sign in",
+		"myProfile": "Account",
+		"apiKeys": "API Keys",
+		"logOut": "Log out",
+		"loggingOut": "Logging out…",
+		"sendFeedback": "Send feedback"
+	}
+}

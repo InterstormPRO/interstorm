@@ -1,0 +1,16 @@
+# Artifact Hub repository metadata for oci://ghcr.io/interstormpro/charts/interstorm.
+#
+# cd.yml pushes this file as a separate artifact tagged "artifacthub.io" with the
+# vnd.cncf.artifacthub.repository-metadata layer media type. Artifact Hub reads it
+# from the repository URL's own path, so it must stay in sync with the chart.
+#
+# repositoryID is NOT free to invent: it is issued when the repository is added on
+# https://artifacthub.io/control-panel/repositories and shown on the repository's
+# card as "ID". Copy that value here — until it matches, the package will not get
+# the "Verified publisher" label.
+repositoryID: 6be3d4ac-708c-45a5-ba31-85d63c89ae28
+
+# owners is only needed for the "Claim Ownership" flow on an already-listed
+# repository; a verified publisher does not require it. Keep it empty rather than
+# listing a stale email.
+owners: []

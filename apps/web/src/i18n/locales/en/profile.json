@@ -1,0 +1,255 @@
+{
+	"page": {
+		"title": "Account",
+		"subtitle": "Manage your profile, sign-in security and access."
+	},
+	"fields": {
+		"fullName": "Full name",
+		"fullNamePlaceholder": "Enter your full name",
+		"email": "Email",
+		"emailPlaceholder": "Enter your email address",
+		"notSet": "Not set",
+		"username": "Username"
+	},
+	"actions": {
+		"editProfile": "Edit profile",
+		"saveChanges": "Save changes",
+		"saving": "Saving…",
+		"cancel": "Cancel"
+	},
+	"errors": {
+		"updateFailed": "Failed to update profile. Please try again.",
+		"invalidEmail": "Please enter a valid email address.",
+		"emailTaken": "This email is already in use by another account."
+	},
+	"avatar": {
+		"change": "Change avatar",
+		"remove": "Remove avatar",
+		"uploading": "Uploading…",
+		"errors": {
+			"invalidType": "Please choose a PNG, JPEG, WEBP, or GIF image.",
+			"tooLarge": "Image must be 5 MB or smaller.",
+			"uploadFailed": "Failed to upload avatar. Please try again.",
+			"removeFailed": "Failed to remove avatar. Please try again."
+		}
+	},
+	"joinedOn": "Joined {{date}}",
+	"changePassword": {
+		"title": "Change Password",
+		"description": "Update your account password.",
+		"descriptionMustChange": "You must set a new password before continuing.",
+		"temporaryPasswordNotice": "A temporary password was set for your account. Please change it now.",
+		"success": "Password changed successfully.",
+		"fields": {
+			"currentPassword": "Current password",
+			"newPassword": "New password",
+			"confirmPassword": "Confirm new password",
+			"passwordPlaceholder": "••••••••",
+			"newPasswordHint": "Use at least 8 characters and choose something different from your current password."
+		},
+		"aria": {
+			"showCurrentPassword": "Show current password",
+			"hideCurrentPassword": "Hide current password",
+			"showNewPassword": "Show new password",
+			"hideNewPassword": "Hide new password",
+			"showConfirmPassword": "Show confirm password",
+			"hideConfirmPassword": "Hide confirm password"
+		},
+		"actions": {
+			"submit": "Change password",
+			"updating": "Updating…"
+		},
+		"errors": {
+			"currentPasswordRequired": "Current password is required.",
+			"currentPasswordIncorrect": "Current password is incorrect.",
+			"passwordLoginDisabled": "Password sign-in is turned off for this workspace, so your password can't be changed. Sign in with single sign-on instead.",
+			"sessionExpired": "Your session has expired. Please log in again.",
+			"serverError": "Something went wrong on the server. Please try again.",
+			"changeFailed": "Failed to change password."
+		}
+	},
+	"apiKeys": {
+		"title": "API Keys",
+		"subtitle": "API keys let you authenticate API requests without using your session cookies. Treat them like passwords — never share them.",
+		"empty": "No API keys yet. Create one to get started.",
+		"yourKeys": {
+			"title": "Your keys",
+			"description": "Keys are shown with only the first 8 characters for identification."
+		},
+		"table": {
+			"name": "Name",
+			"prefix": "Prefix",
+			"created": "Created",
+			"expires": "Expires",
+			"lastUsed": "Last used"
+		},
+		"actions": {
+			"newKey": "New key",
+			"cancel": "Cancel",
+			"creating": "Creating…",
+			"createKey": "Create key",
+			"done": "Done",
+			"revoking": "Revoking…",
+			"revokeKey": "Revoke key",
+			"revokeKeyAria": "Revoke key",
+			"copyKeyAria": "Copy key"
+		},
+		"createDialog": {
+			"title": "Create API key",
+			"description": "Give your key a descriptive name so you can identify it later.",
+			"nameLabel": "Name",
+			"namePlaceholder": "e.g. CI pipeline, Local dev",
+			"expiryLabel": "Expiration date",
+			"expiryOptional": "(optional)"
+		},
+		"revealDialog": {
+			"title": "API key created",
+			"description": "Copy your new key now. You won't be able to see it again.",
+			"copied": "Copied to clipboard!"
+		},
+		"revokeDialog": {
+			"title": "Revoke API key",
+			"confirmPrefix": "Are you sure you want to revoke",
+			"confirmSuffix": "? Any requests using this key will stop working immediately."
+		},
+		"errors": {
+			"nameRequired": "Name must not be empty.",
+			"nameTooLong": "Name must be 100 characters or fewer.",
+			"createFailed": "Failed to create key. Please try again.",
+			"copyFailed": "Copy failed. Please copy the key manually."
+		}
+	},
+	"nav": {
+		"profile": "Profile",
+		"security": "Security",
+		"apiKeys": "API keys",
+		"preferences": "Notifications",
+		"drive": "Drives"
+	},
+	"preferences": {
+		"title": "Notifications",
+		"subtitle": "Choose how you want to be notified."
+	},
+	"security": {
+		"title": "Security",
+		"subtitle": "Protect your account and control how you sign in.",
+		"mfa": {
+			"title": "Two-step verification",
+			"description": "Ask for a code from an authenticator app, in addition to your password, when you sign in.",
+			"on": "On",
+			"off": "Off",
+			"enable": "Set up two-step verification",
+			"recoveryLeft": "Recovery codes remaining: {{count}}",
+			"recoveryLow": "You are running low on recovery codes. Generate new ones before you lose access.",
+			"codeOrRecovery": "Authentication code or recovery code",
+			"codes": {
+				"copy": "Copy",
+				"copied": "Copied",
+				"download": "Download"
+			},
+			"errors": {
+				"generic": "Something went wrong. Please try again.",
+				"invalidCode": "That code is invalid or was already used.",
+				"unavailable": "Two-step verification isn't available: the server has no encryption key configured. Ask your administrator.",
+				"load": "Couldn't load your two-step verification status."
+			},
+			"setup": {
+				"title": "Set up two-step verification",
+				"description": "Use an authenticator app such as 1Password, Google Authenticator or Authy.",
+				"scan": "Scan this QR code with your authenticator app.",
+				"orEnterKey": "Can't scan? Enter this key instead.",
+				"copyKey": "Copy setup key",
+				"qrLabel": "QR code for two-step verification setup",
+				"codeLabel": "Enter the 6-digit code from the app",
+				"verify": "Verify and turn on",
+				"codesTitle": "Save your recovery codes",
+				"codesDescription": "Each code works once if you lose access to your authenticator app.",
+				"codesWarning": "These codes are shown only now. Store them somewhere safe before closing.",
+				"saved": "I've saved them"
+			},
+			"disable": {
+				"button": "Turn off",
+				"title": "Turn off two-step verification",
+				"description": "Your account will be protected by your password alone. Enter a current code to confirm.",
+				"confirm": "Turn off"
+			},
+			"regenerate": {
+				"button": "New recovery codes",
+				"title": "Generate new recovery codes",
+				"description": "This replaces all your existing recovery codes. Enter a current code to confirm.",
+				"confirm": "Generate",
+				"doneTitle": "Your new recovery codes"
+			}
+		},
+		"passkeys": {
+			"title": "Passkeys",
+			"description": "Sign in with your fingerprint, face, screen lock or a security key as your second step, instead of a code.",
+			"add": "Add a passkey",
+			"unsupported": "This browser doesn't support passkeys.",
+			"empty": "You haven't added a passkey yet.",
+			"added": "Added {{date}}",
+			"lastUsed": "Last used {{date}}",
+			"neverUsed": "Never used",
+			"removeLabel": "Remove {{name}}",
+			"defaultName": "Passkey",
+			"addTitle": "Add a passkey",
+			"addDescription": "Give it a name you'll recognise, then follow your browser's prompt.",
+			"nameLabel": "Name",
+			"namePlaceholder": "e.g. Work laptop",
+			"continue": "Continue",
+			"removeTitle": "Remove passkey",
+			"removeDescription": "“{{name}}” will no longer work to sign in. You'll be asked to confirm with one of your passkeys.",
+			"remove": "Remove",
+			"errors": {
+				"load": "Couldn't load your passkeys.",
+				"cancelled": "The passkey prompt was cancelled or timed out.",
+				"alreadyRegistered": "This device or key is already registered as a passkey.",
+				"limit": "You've reached the maximum number of passkeys. Remove one first.",
+				"invalid": "The passkey couldn't be verified. Please try again.",
+				"generic": "Something went wrong. Please try again."
+			}
+		}
+	},
+	"drive": {
+		"title": "Cloud drives",
+		"subtitle": "Your own disk accounts. An automation block bound to your account reads a folder as you, and only you can see or revoke that access.",
+		"loading": "Loading accounts…",
+		"loadFailed": "Accounts could not be loaded. Please try again.",
+		"emptyTitle": "No accounts connected",
+		"emptyDescription": "Connect a disk account to let an automation read a folder through it. A folder shared with you personally is read as you, not as some shared account.",
+		"accountUnknown": "Account not verified yet",
+		"kindOauth": "Signed in",
+		"kindToken": "Access token",
+		"delete": "Disconnect account",
+		"connectTitle": "Connect an account",
+		"connectHint": "The name is for you: automations show it when they list your accounts.",
+		"nameLabel": "Name",
+		"namePlaceholder": "My Yandex Disk",
+		"signIn": "Sign in to Yandex",
+		"tokenLabel": "Access token",
+		"tokenPlaceholder": "Paste the token",
+		"tokenHint": "Created in Yandex ID for an application with the disk read permission. It is stored encrypted and stops working when Yandex expires it.",
+		"connectToken": "Connect with token",
+		"connecting": "Connecting…",
+		"privacyNote": "The credential belongs to you alone: no administrator and no other member can see or use it. If you revoke it, the automation blocks bound to your account pause instead of reading somebody else's folder.",
+		"oauthNotConfigured": "This build has no OAuth application configured, so signing in is unavailable. Paste an access token instead.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Connecting the disk…",
+			"workingHint": "Yandex confirmed the access; the token is being stored now.",
+			"doneTitle": "The disk is connected",
+			"doneHint": "Automations can now read folders through this account.",
+			"failedTitle": "Could not connect the disk",
+			"failedHint": "The consent link expired, was cancelled, or the answer did not verify. Start again from where you came from.",
+			"back": "Go back"
+		},
+		"errors": {
+			"tokenRefused": "The disk refused this token. Check that it is valid and grants disk read access.",
+			"tokenRequired": "Paste an access token to connect the account.",
+			"deleteFailed": "Could not disconnect the account. Please try again.",
+			"generic": "Something went wrong. Please try again."
+		}
+	}
+}

@@ -1,0 +1,747 @@
+# Default values for the interstorm chart.
+#
+# This mirrors deploy/docker-compose.prod.yml component-for-component —
+# same images, same defaults, same "bundled service, or scale it to zero
+# and point at an external one" pattern (there: `--scale postgres=0` +
+# DATABASE_URL; here: `postgres.enabled: false` + externalDatabaseUrl) — so
+# the two stay easy to compare when either one changes. See
+# deploy/helm/README.md for install instructions.
+
+# publicUrl is this deployment's externally reachable base URL (e.g.
+# "https://interstorm.example.com"), used to derive a few values below
+# (STORAGE_PUBLIC_URL, realtime's CORS_ORIGINS, the gateway's automatic
+# HTTPS). Leave empty for a ClusterIP/NodePort-only deployment with no
+# public URL yet — every derived value below falls back to something
+# sensible for that case.
+publicUrl: ""
+
+# gitWebhookPublicUrl is the origin Git providers deliver webhooks to, when that
+# must not be publicUrl (e.g. "https://interstorm-hooks.example.com"). Set it when the
+# public edge reaches only the browser and setup paths. Route this host to the
+# API separately. Empty: publicUrl, which also serves callbacks and passkeys.
+gitWebhookPublicUrl: ""
+
+imagePullSecrets: []
+
+# ---------------------------------------------------------------------------
+# Secrets
+# ---------------------------------------------------------------------------
+# Every value below is required for a real deployment — there is no
+# generated-at-install-time default the way some charts do it, so a
+# forgotten secret fails loudly (helm install/upgrade errors) instead of
+# silently deploying with a guessable one. Generate strong values yourself,
+# e.g. `openssl rand -hex 32`.
+#
+# Set existingSecret to the name of a Secret you manage yourself (created
+# outside this chart, e.g. via a GitOps sealed-secret/external-secret
+# pipeline) instead of filling in the fields below — when set, every other
+# field in this section is ignored and templates read from that Secret's
+# keys instead (same key names: JWT_SECRET, ADMIN_PASSWORD, etc. — see
+# templates/secret.yaml for the full list).
+secrets:
+  existingSecret: ""
+  jwtSecret: ""
+  adminPassword: ""
+  # 64-char hex string — encrypts plugin secrets and (when agentRunner is
+  # enabled) LLM API keys at rest. Must be exactly 64 hex characters.
+  encryptionKey: ""
+  # Pre-shared key authenticating services/api <-> agent-runner's
+  # internal-only routes. Only required when agentRunner.enabled.
+  internalApiKey: ""
+  postgresPassword: ""
+  # Bundled knowledge base only (knowledgeBase.enabled). Empty is an error in
+  # that case; with existingSecret put KB_POSTGRES_PASSWORD, KB_APP_PASSWORD
+  # and KB_READER_PASSWORD in the Secret instead.
+  kbPostgresPassword: ""
+  kbAppPassword: ""
+  kbReaderPassword: ""
+  # Password (requirepass) of the bundled Valkey; required when valkey.enabled.
+  # Without it any pod in the cluster, including agent sandboxes, could use
+  # Valkey (agent triggers, environment commands, all conversation events).
+  # With existingSecret, put it under the VALKEY_PASSWORD key.
+  valkeyPassword: ""
+  # Only read when rustfs.enabled is false (external S3) — the bundled
+  # RustFS's own credentials live under rustfs.secret.rustfs.* instead, see
+  # that section's doc comment for why the two aren't unified into one.
+  storageAccessKeyId: ""
+  storageSecretAccessKey: ""
+  # Meetings only. With existingSecret, use LIVEKIT_API_KEY,
+  # LIVEKIT_API_SECRET, MEETING_STT_API_KEY, LIVEKIT_REDIS_PASSWORD, and
+  # EGRESS_CONFIG keys in that Secret. TURN additionally requires a
+  # LIVEKIT_CONFIG key rendered with secrets.meetingTurnUsername/Credential.
+  livekitApiKey: ""
+  livekitApiSecret: ""
+  meetingSttApiKey: ""
+  # Defaults to valkeyPassword for bundled Valkey. Required for external Redis.
+  meetingRedisPassword: ""
+  # Optional external TURN static credentials. Required only when
+  # meetings.livekit.turn.enabled is true.
+  meetingTurnUsername: ""
+  meetingTurnCredential: ""
+
+# ---------------------------------------------------------------------------
+# PostgreSQL (bundled)
+# ---------------------------------------------------------------------------
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: "16-alpine"
+  database: interstorm
+  username: interstorm
+  persistence:
+    enabled: true
+    size: 10Gi
+    storageClassName: ""
+  resources:
+    requests:
+      cpu: 250m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# Used instead of the bundled postgres above when postgres.enabled: false —
+# a full connection string, e.g.
+# postgres://user:pass@host:5432/interstorm?sslmode=require
+externalDatabaseUrl: ""
+
+# ---------------------------------------------------------------------------
+# Valkey (Redis-compatible cache / pub-sub, bundled)
+# ---------------------------------------------------------------------------
+valkey:
+  enabled: true
+  image:
+    repository: valkey/valkey
+    tag: "8-alpine"
+  persistence:
+    enabled: true
+    size: 5Gi
+    storageClassName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+
+# Used instead of the bundled valkey above when valkey.enabled: false.
+externalRedisUrl: ""
+
+# ---------------------------------------------------------------------------
+# Knowledge base (vector store)
+# ---------------------------------------------------------------------------
+# Two ways to give the api its vector database, mirroring postgres/valkey:
+#
+#   * knowledgeBase.enabled: true — this chart runs its own pgvector StatefulSet
+#     (one replica, its own PVC) and computes both DSNs itself. The init Job
+#     below provisions the two roles and the two extensions, and also runs on
+#     every upgrade, which is what makes a volume created before that Job
+#     existed usable too: a *fresh* volume would get them from the postgres
+#     entrypoint's own first-boot hook (the same script is mounted there), an
+#     existing one never would.
+#   * knowledgeBase.appDsn/readerDsn — point both at an existing
+#     pgvector-enabled PostgreSQL (typically a managed one) and leave `enabled`
+#     false. That database must already have the roles and the
+#     `vector`/`pg_trgm` extensions; see docs/architecture/knowledge-base.md
+#     and deploy/kb/init-kb-db.sh for the exact statements.
+#
+# Leave all of it disabled/empty to run without a knowledge base: RAG is then
+# off, everything else works. Setting only one of the two DSNs makes the api
+# fail at start-up by design (a half-configured pair would otherwise silently
+# disable search).
+knowledgeBase:
+  # Bundled pgvector instance. When true, appDsn/readerDsn below are ignored.
+  enabled: false
+  image:
+    repository: pgvector/pgvector
+    tag: "pg17"
+  database: interstorm_kb
+  # Superuser the container is created with. The api connects with the
+  # separate, lower-privileged kb_app/kb_reader logins instead.
+  username: postgres
+  persistence:
+    enabled: true
+    size: 20Gi
+    storageClassName: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  # Job that re-applies the roles/extensions script after the StatefulSet is
+  # ready. Idempotent, so it is safe (and intended) to leave on across
+  # upgrades; set false only if you provision those roles yourself.
+  initJob:
+    enabled: true
+  # External pgvector instance, used when `enabled` is false.
+  appDsn: ""
+  readerDsn: ""
+
+# ---------------------------------------------------------------------------
+# RustFS (S3-compatible object storage, bundled)
+# ---------------------------------------------------------------------------
+# This is the upstream https://artifacthub.io/packages/helm/rustfs/rustfs
+# chart as a real dependency (see Chart.yaml), not a hand-rolled template —
+# every field below is that chart's own schema, passed straight through.
+# Anything not overridden here keeps upstream's own default; see
+# `helm show values` below for the full set this chart doesn't surface.
+#
+#   helm dependency update deploy/helm/interstorm   # fetches charts/rustfs-*.tgz
+#   helm show values deploy/helm/interstorm/charts/rustfs-*.tgz
+#
+# Several of upstream's own defaults are deliberately overridden below
+# because they don't fit a single bundled instance mirroring
+# docker-compose.prod.yml's own single-container rustfs service:
+#   - mode.distributed (4-node erasure-coded cluster) -> mode.standalone
+#     (one Deployment replica)
+#   - ingress.enabled: true -> false (this chart's own gateway is what
+#     fronts "/storage" externally — see templates/gateway — a second,
+#     direct Ingress to RustFS at upstream's default host
+#     "example.rustfs.com" is not wanted)
+#   - config.rustfs.obs_log_directory: "/logs" -> "" (upstream provisions a
+#     second PVC for file-based logs; compose's rustfs service, like every
+#     other component in this chart, just logs to stdout)
+rustfs:
+  enabled: true
+  mode:
+    standalone:
+      enabled: true
+    distributed:
+      enabled: false
+  replicaCount: 1
+  image:
+    rustfs:
+      repository: rustfs/rustfs
+      # Left empty on purpose — falls back to this dependency's own
+      # appVersion, which Chart.yaml's "dependencies[].version" pins. See
+      # that field's own doc comment for why.
+      tag: ""
+  config:
+    rustfs:
+      obs_log_directory: ""
+      obs_environment: "production"
+  # Credentials for the bundled instance only — used to authenticate the
+  # `api` Pod against it (see interstorm.rustfsSecretName in _helpers.tpl). Same
+  # "no guessable default, fail loudly" policy as the `secrets` block above:
+  # upstream's own chart refuses to render unless both are set (or
+  # secret.existingSecret names a Secret you manage yourself instead).
+  # Unrelated to secrets.storageAccessKeyId/storageSecretAccessKey below,
+  # which only matter when rustfs.enabled is false.
+  secret:
+    existingSecret: ""
+    rustfs:
+      access_key: ""
+      secret_key: ""
+  storageclass:
+    name: ""
+    dataStorageSize: 20Gi
+  service:
+    endpoint:
+      port: 9000
+    console:
+      port: 9001
+  ingress:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+storage:
+  # rustfs | s3 — set s3 with real AWS credentials (storageAccessKeyId/
+  # storageSecretAccessKey below) and rustfs.enabled: false to use S3
+  # instead of the bundled RustFS, mirroring compose's `--scale rustfs=0`.
+  provider: rustfs
+  # Empty defaults to the bundled RustFS's in-cluster Service address.
+  endpoint: ""
+  # Empty defaults to "<publicUrl>/storage".
+  publicUrl: ""
+  region: us-east-1
+  bucket: interstorm
+  useSSL: false
+
+# ---------------------------------------------------------------------------
+# NFS provisioner (optional, off by default) — gives api.plugins.persistence
+# (below) a ReadWriteMany-capable StorageClass on clusters whose default one
+# is block storage only, e.g. most single-node/bare-metal clusters including
+# k3s's own bundled local-path-provisioner. Skip this if your cluster
+# already has a real RWX class (efs-csi, filestore-csi, azurefile, longhorn,
+# rook-ceph, ...) — leave disabled and set
+# api.plugins.persistence.storageClassName to that class's name instead.
+#
+# Runs an NFS-Ganesha server in-cluster (upstream chart:
+# https://artifacthub.io/packages/helm/kvaps/nfs-server-provisioner),
+# backed by persistence.storageClass below (any ordinary RWO class), and
+# dynamically provisions RWX PVCs from it under storageClass.name. When
+# enabled, api.plugins.persistence.storageClassName defaults to that same
+# name automatically unless you set it explicitly (see
+# templates/api/pvc.yaml).
+# ---------------------------------------------------------------------------
+nfsProvisioner:
+  enabled: false
+  persistence:
+    enabled: true
+    # The ordinary ReadWriteOnce StorageClass backing this NFS server's own
+    # data volume — empty uses the cluster's default StorageClass.
+    storageClass: ""
+    size: 1Gi
+  storageClass:
+    create: true
+    # Cluster-scoped, like every StorageClass — installing a second release
+    # on the same cluster with this also enabled needs a distinct name here,
+    # or that second `helm install` fails on an already-existing one.
+    name: nfs
+
+# ---------------------------------------------------------------------------
+# Meetings (optional LiveKit rooms, audio Egress, and STT)
+# ---------------------------------------------------------------------------
+# Disabled by default for backward compatibility. Enabling requires all meeting
+# secrets, an STT endpoint, publicUrl (or meetings.publicUrl), and externalIp.
+# LiveKit uses hostNetwork so WebRTC media can bind directly to node ports:
+# allow 50000-60000/UDP and 7881/TCP through the node/cluster firewall.
+meetings:
+  enabled: false
+  # Browser-facing signaling URL. Empty derives wss://<publicUrl host>/livekit
+  # (ws:// for an http publicUrl).
+  publicUrl: ""
+  # Required when enabled: the node address advertised to WebRTC clients.
+  externalIp: ""
+  audioRetention: 720h
+  maxDurationMinutes: 480
+  sttMaxUploadBytes: 24MiB
+  tokenTTL: 10m
+  # Empty uses the bundled Valkey Service. Set both when using external Redis.
+  redisAddress: ""
+  stt:
+    baseUrl: ""
+    model: whisper-1
+    language: ""
+  livekit:
+    # Optional external TURN/TLS server for networks where UDP and TCP fallback
+    # are unavailable. Credentials are stored in the chart Secret; the mounted
+    # LiveKit config comes from that Secret while TURN is enabled.
+    turn:
+      enabled: false
+      host: ""
+      port: 443
+      protocol: tls
+    image:
+      repository: livekit/livekit-server
+      tag: v1.9.6
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        memory: 1Gi
+  egress:
+    image:
+      repository: livekit/egress
+      tag: v1.15.0
+      pullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 500m
+        memory: 1Gi
+      limits:
+        cpu: "2"
+        memory: 2Gi
+
+# ---------------------------------------------------------------------------
+# API (Go backend)
+# ---------------------------------------------------------------------------
+api:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/interstormpro/interstorm-api
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  admin:
+    username: admin
+  jwt:
+    accessTtl: 15m
+    refreshTtl: 168h
+    refreshSessionTtl: 24h
+  # Set to false only when TLS isn't terminated anywhere in front of this
+  # deployment (plain HTTP end to end) — matches docker-compose.prod.yml's
+  # COOKIE_SECURE. This includes the no-Ingress, empty-publicUrl quick
+  # start (gateway.service.type: LoadBalancer with no domain to
+  # auto-provision HTTPS for): the gateway then serves plain HTTP, so
+  # leaving this at true makes browsers silently drop the auth cookie and
+  # login never sticks — set it to false in that case.
+  cookieSecure: true
+  # Requests per minute one client IP may make to each login / password-set
+  # / SSO endpoint (token refresh gets 3x). 0 disables the limit. The client
+  # IP is the rightmost X-Forwarded-For entry, which the gateway sets.
+  authRateLimitPerMinute: 20
+  # Reverse proxies in front of the API appending to X-Forwarded-For (0 = none).
+  # Drives the client address used by IP allow-lists and rate limits.
+  trustedProxyHops: 1
+
+  # Connected mailboxes (mail service desk). Nothing here is required to use the
+  # feature: a mailbox and its provider's OAuth application are both rows edited
+  # on the settings screen, so an installation registers its own application in
+  # Entra, Yandex or VK without a redeploy.
+  mail:
+    # Comma-separated exact hostnames a mailbox's IMAP or SMTP server may resolve
+    # to a private address on, e.g. a self-hosted Exchange inside the cluster's
+    # network. Empty (the default) means a mailbox may only be pointed at a public
+    # address. Loopback and link-local addresses, including cloud metadata
+    # endpoints, stay blocked either way.
+    privateHosts: ""
+
+  # Installed-plugin storage (backend WASM, frontend bundles, MCP bundles,
+  # Agent Skills bundles — deploy/docker-compose.prod.yml's
+  # backend_plugins/frontend_plugins/mcp_plugins/skills_plugins volumes).
+  # The api Pod writes here when a plugin is installed; the gateway Pod
+  # reads frontend/mcp/skills back out to serve them over HTTP (see
+  # deploy/caddy/Caddyfile) — the two need genuinely concurrent access to
+  # the same files, which on Kubernetes means a ReadWriteMany-capable
+  # StorageClass (examples: aws-efs-csi-driver, filestore-csi-driver on
+  # GKE, azurefile, nfs-subdir-external-provisioner, longhorn,
+  # rook-ceph) — not the ReadWriteOnce block storage most clusters default
+  # to. If you have no RWX class available, set persistence.enabled: false
+  # to fall back to a per-Pod emptyDir instead: the app still runs, but
+  # installed plugins won't survive a Pod restart or be visible to the
+  # gateway, so plugin installation isn't usable in that mode.
+  plugins:
+    # Where installed plugins live: "local" (the persistent volume below) or
+    # "s3" (the object-storage bucket the api already uses for attachments —
+    # the persistence block below is then ignored: no PVC is created and
+    # nothing is mounted, and the gateway forwards plugin assets to the api
+    # instead of reading a shared volume, so no ReadWriteMany class is needed).
+    # Switching an existing install does not move its plugins: run
+    # `migrate-plugins` first (docs/plugins/backend-plugin-system.md).
+    store: local
+    # Comma-separated exact hostnames interstorm.fetch may reach on a private address,
+    # e.g. a self-hosted GitLab inside the cluster's network. Empty blocks all
+    # private addresses. See docs/plugins/backend-plugin-system.md.
+    fetchPrivateHosts: ""
+    persistence:
+      enabled: true
+      accessMode: ReadWriteMany
+      storageClassName: ""
+      size: 5Gi
+
+# ---------------------------------------------------------------------------
+# Web (React SPA served via Caddy)
+# ---------------------------------------------------------------------------
+web:
+  # Disable to serve the SPA from an external CDN instead (build
+  # apps/web yourself and point it at this deployment's gateway for
+  # /api,/ws,/storage) — mirrors compose's `--scale web=0`. The gateway
+  # keeps routing every other path regardless.
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/interstormpro/interstorm-web
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# ---------------------------------------------------------------------------
+# Realtime (Socket.IO event hub)
+# ---------------------------------------------------------------------------
+realtime:
+  replicaCount: 1
+  # Replicas above 1 are refused unless this is true. Live updates (the sync
+  # protocol, Pub/Sub and the change log) and collaborative editing (one owner
+  # replica per document, found through Valkey) work across replicas. Socket.IO's
+  # polling transport, the client's fallback, still needs the gateway to keep
+  # one connection on one replica (sticky sessions); WebSocket does not.
+  # See services/realtime/README.md, "Running more than one replica".
+  allowMultipleReplicas: false
+  image:
+    repository: ghcr.io/interstormpro/interstorm-realtime
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  logLevel: info
+  # Empty defaults to publicUrl (or "http://localhost" when publicUrl is
+  # also empty — matches docker-compose.prod.yml's
+  # ${CORS_ORIGINS:-${PUBLIC_URL:-http://localhost}}; a bare "*" is never
+  # produced since a wildcard origin plus Socket.IO's credentialed CORS is
+  # rejected by browsers anyway).
+  corsOrigins: ""
+
+# ---------------------------------------------------------------------------
+# Document worker — the cheap first reading tier of document automation
+# ---------------------------------------------------------------------------
+docWorker:
+  # Off by default for one concrete reason: nothing publishes the repository
+  # below. Upstream's release workflow builds api/web/realtime/agent-runner/
+  # agent-server-goose only, so a chart installed with stock values and this
+  # flipped on gets a Deployment stuck in ImagePullBackOff. A fork running
+  # .github/workflows/fork-images.yml does publish it, and then this is the
+  # cheap first reading tier: the API reads scans through the worker (PDF pages
+  # rasterised, deskew, local Tesseract) and only escalates to the paid OCR
+  # engine when it had nothing to say. So, to run it:
+  #   docWorker.enabled: true
+  #   docWorker.image.repository: ghcr.io/<your-fork>/interstorm-doc-worker
+  # With this off, document automation starts at the paid engine exactly as
+  # before; a document that carries its own text needs neither.
+  enabled: false
+  replicaCount: 1
+  image:
+    repository: ghcr.io/interstormpro/interstorm-doc-worker
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  # Shared bearer token between the API and the worker. Empty means a random
+  # one is generated per release; either way it lives in a Secret, never in a
+  # ConfigMap, and the API is the only consumer.
+  token: ""
+  # Tesseract language packs installed in the image; rus+eng covers the scans
+  # this feature is meant for.
+  ocrLang: "rus+eng"
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# ---------------------------------------------------------------------------
+# Agent Runner — the AI agent conversation executor, and its sandbox
+# ---------------------------------------------------------------------------
+agentRunner:
+  # Disable to run Interstorm PRO without the AI agent feature at all — mirrors
+  # compose's `--scale agent-runner=0`.
+  enabled: true
+  replicaCount: 1
+  image:
+    repository: ghcr.io/interstormpro/interstorm-agent-runner
+    tag: "latest"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      memory: 512Mi
+  # "*" = every agent. Set to a comma-separated list of agent UUIDs instead
+  # to stage a gradual rollout.
+  allowedAgentIds: "*"
+  workerConcurrency: 10
+  chatSandboxIdleTimeoutMinutes: 3
+  logLevel: info
+
+  # The AI agent sandbox — one goose-serve workload per active
+  # conversation, torn down when the conversation goes idle or a user
+  # stops it.
+  sandbox:
+    # "kubernetes" creates one Kubernetes Job per conversation (see
+    # services/agent-runner/internal/sandbox/k8s) — the right choice for
+    # this chart, since a normal cluster node has no Docker socket to
+    # mount the way the "docker" backend needs. Only switch this to
+    # "docker" if agent-runner's own nodes genuinely have one exposed
+    # (e.g. a self-managed cluster built on a Docker container runtime),
+    # which most managed Kubernetes offerings (EKS/GKE/AKS with
+    # containerd) do not.
+    backend: kubernetes
+    # Whether a docker_enabled environment/agent may run at all. Such a sandbox
+    # needs a privileged docker:dind sidecar, and Pod Security Admission rejects a
+    # privileged container under every standard except "privileged" — so on a
+    # sandbox namespace enforcing Baseline (the strictest level this backend
+    # supports, see README) it can never start. Set false there: agent-runner then
+    # refuses the sandbox up front with an actionable error and the UI hides the
+    # docker toggles. Read by both agent-runner and api, which report it on
+    # GET /environments/config.
+    dockerInSandbox: true
+    image:
+      repository: ghcr.io/interstormpro/interstorm-agent-server-goose
+      tag: "latest"
+    # Namespace sandbox Jobs/Pods/environment Deployments are created in.
+    # Empty (the default) resolves to "<release-name>-sandbox", a
+    # dedicated namespace this chart creates for you (see
+    # templates/agent-runner/sandbox-namespace.yaml) — never the release's
+    # own namespace alongside postgres/valkey/rustfs/api/web/gateway. The
+    # RBAC this chart grants (see templates/agent-runner/role.yaml) is
+    # only ever scoped to whichever namespace this resolves to, so setting
+    # it explicitly to a namespace you manage yourself works too, as long
+    # as that namespace already exists — Kubernetes RBAC can't scope the
+    # pods/exec/pods/log grant, or the newer Deployment/Service
+    # patch/delete grant environments need, to only objects agent-runner's
+    # own ServiceAccount created; it's every matching object in whichever
+    # namespace this resolves to. See deploy/helm/README.md's RBAC
+    # section.
+    #
+    # UPGRADE NOTE: prior to this default changing, an unset namespace
+    # resolved to the release's own namespace. If you're upgrading an
+    # existing install that relied on that (its RBAC, and any
+    # already-running sandbox Jobs/environments, live in the release
+    # namespace today), set this explicitly to that namespace to preserve
+    # current behavior — otherwise `helm upgrade` moves the Role/
+    # RoleBinding to the new dedicated namespace and anything still
+    # running in the old one becomes unreachable until you migrate or
+    # manually clean it up.
+    namespace: ""
+    # Requests == limits on every sandbox Pod's primary container —
+    # matches the docker backend's own hardcoded 2 CPU / 4GiB.
+    cpuLimit: "2"
+    memoryLimit: "4Gi"
+    # Kubernetes only: positive Go duration to wait for a Pod IP, including
+    # node provisioning. Separate from agent-server HTTP readiness.
+    podReadyTimeout: "5m"
+    # Secrets (already present in `namespace` above, type
+    # kubernetes.io/dockerconfigjson) to attach to every sandbox Pod —
+    # needed when sandbox.image is pulled from a private registry.
+    imagePullSecrets: []
+    # Static environments (named, long-lived sandboxes a user explicitly
+    # creates — see docs/ai-agent/environment-management.md) provision
+    # their own PersistentVolumeClaim per environment, on top of (not
+    # instead of) the request/limit knobs above.
+    environments:
+      # StorageClass for every environment's PVC. Empty (the default)
+      # lets Kubernetes provision from the cluster's own default
+      # StorageClass — set this only if your cluster has none marked
+      # default, or you want environments on a specific class (e.g. a
+      # faster/cheaper tier than whatever's marked default).
+      storageClassName: ""
+    # NOTE — DockerEnabled agents
+    # (agents.docker_enabled in the database) get a privileged
+    # `docker:dind` sidecar added to their own sandbox Pod at runtime, one
+    # conversation at a time, so they can run Docker commands — see
+    # internal/sandbox/k8s/dind.go. DockerEnabled environments
+    # (environments.docker_enabled) get the same sidecar, added once to
+    # their own long-lived Deployment's Pod template at CreateEnvironment
+    # time instead — see internal/sandbox/k8s/environment.go's own
+    # CreateEnvironment. The sidecar only ever appears on a Pod belonging to
+    # an agent/environment that opts in, but it is privileged, which Pod
+    # Security Admission forbids under every standard except "privileged":
+    # on a `namespace` enforcing Restricted or Baseline, those Pods are
+    # rejected outright. That is what `dockerInSandbox` above is for — set
+    # it false there. A namespace that must run Docker-enabled sandboxes
+    # needs `pod-security.kubernetes.io/enforce: privileged`, and the flag
+    # is not retroactive: flip it and any already-created Docker-enabled
+    # environment keeps its privileged Pod until that environment is
+    # deleted.
+
+  # SSH bastion (optional, off by default) — lets a user
+  # `ssh -p <port> root@<bastion-host>` straight into a running static
+  # environment's own real sshd, published directly as a per-environment
+  # NodePort Service — created dynamically by agent-runner itself
+  # (ensureEnvironmentService, internal/sandbox/k8s/environment.go) as
+  # part of that environment's own lifecycle, not templated by this
+  # chart, and never relayed through agent-runner's own process — see
+  # docs/ai-agent/environment-management.md's "Terminal / SSH Access"
+  # section. Not fronted by gateway/ingress the way every other component
+  # in this chart is: Caddy/Ingress are HTTP-only and can't proxy raw SSH.
+  sshBastion:
+    enabled: false
+    # The external port range agent-runner assigns each running
+    # environment's own dedicated SSH port from — a NodePort must fall
+    # inside your cluster's own --service-node-port-range (kube-apiserver
+    # flag; 30000-32767 by default on most distributions), so set this to
+    # a sub-range of whatever your cluster is actually configured with.
+    # Widening this range costs nothing until it's actually used. Narrow
+    # it, or shift it, if it collides with something else in your
+    # cluster's own port allocation.
+    portRangeStart: 30200
+    portRangeEnd: 30299
+  # Port forwarding — the exact same idea as sshBastion above, for
+  # user-added port forwards instead (docs/ai-agent/
+  # environment-management.md's "Port Forwarding" section). Added/removed
+  # from an environment's Connect page in the web app; a running
+  # environment's Service is patched live to apply a change — no Pod
+  # restart needed on this backend, unlike the docker backend's own
+  # container-recreate requirement.
+  #
+  # On by default, unlike sshBastion above: a user-added port forward only
+  # ever exposes a port the environment's own workload is already meant to
+  # serve (e.g. a dev server), each one explicit and visible on that
+  # environment's Connect page — a materially smaller blast radius than
+  # sshBastion's always-on root shell access, so this doesn't warrant the
+  # same opt-in-by-operator default.
+  portForward:
+    enabled: true
+    # A disjoint range from sshBastion.portRangeStart/End above so the
+    # two can never collide — same --service-node-port-range constraint
+    # as that field's own doc comment.
+    portRangeStart: 30300
+    portRangeEnd: 30399
+
+# ---------------------------------------------------------------------------
+# Gateway (Caddy reverse proxy) — same routing as deploy/caddy/Caddyfile,
+# loaded into this deployment verbatim (see templates/gateway/configmap.yaml)
+# ---------------------------------------------------------------------------
+gateway:
+  replicaCount: 1
+  image:
+    repository: caddy
+    tag: "2-alpine"
+    pullPolicy: IfNotPresent
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+  service:
+    # ClusterIP + ingress.enabled: true is the usual production setup;
+    # LoadBalancer works standalone (no Ingress controller required) for a
+    # quick start.
+    type: ClusterIP
+    port: 80
+  # Caddy automatic HTTPS when ingress.enabled is false and publicUrl is set.
+  # Set false to serve plain HTTP on :80 behind external TLS termination
+  # (Istio VirtualService, Gateway API route, tunnel) without creating an
+  # Ingress. Does not change publicUrl or api.cookieSecure. Ignored (HTTP is
+  # used) when ingress.enabled is true.
+  autoHttps: true
+
+# ---------------------------------------------------------------------------
+# SSH access / Port forwarding host display — see agentRunner.sshBastion/
+# agentRunner.portForward above for actually enabling either feature.
+# Neither value here affects whether either feature works; both are purely
+# descriptive, passed to services/api so GET /environments/config can hand
+# the frontend a real `ssh -p <port> root@<host>` command / a real
+# `<host>:<host_port>` address instead of a placeholder host — see
+# docs/ai-agent/environment-management.md's "Terminal / SSH Access" and
+# "Port Forwarding" sections and deploy/helm/README.md's own sections for
+# full setup steps.
+# ---------------------------------------------------------------------------
+environments:
+  # Point at whatever node address a client actually reaches this
+  # cluster's NodePort range on — e.g. a node's own public IP/DNS name, or
+  # a TCP load balancer in front of your node pool if you have one.
+  sshBastionHost: ""
+  portForwardHost: ""
+
+# ---------------------------------------------------------------------------
+# Ingress (optional) — TLS termination via an ingress controller +
+# cert-manager, fronting the gateway Service above. Off by default: the
+# gateway Service alone (as ClusterIP behind your own LB, or switched to
+# type: LoadBalancer) is enough to run without one.
+# ---------------------------------------------------------------------------
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # e.g. interstorm.example.com — required when ingress.enabled.
+  host: ""
+  tls:
+    enabled: false
+    # Defaults to "<release-name>-tls" when empty and tls.enabled — point
+    # cert-manager's Certificate (or your own pre-created TLS Secret) at
+    # the same name.
+    secretName: ""

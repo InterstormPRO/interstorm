@@ -1,0 +1,7 @@
+# Test-only dependencies of the document worker.
+#
+# The suite runs without the Tesseract binary: the geometry work is exercised
+# for real and the engine call is stubbed, so CI does not need the apt packages
+# unless it is also exercising the image.
+pytest==8.3.4
+httpx==0.28.1

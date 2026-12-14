@@ -1,0 +1,251 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const {
+	mockListMarketplacePlugins,
+	mockListPlugins,
+	mockInstallMarketplacePlugin,
+	mockUninstallPlugin,
+	mockUpgradePlugin,
+} = vi.hoisted(() => ({
+	mockListMarketplacePlugins: vi.fn(),
+	mockListPlugins: vi.fn(),
+	mockInstallMarketplacePlugin: vi.fn(),
+	mockUninstallPlugin: vi.fn(),
+	mockUpgradePlugin: vi.fn(),
+}));
+
+vi.mock("@/lib/plugin-api", async () => {
+	const actual =
+		await vi.importActual<typeof import("@/lib/plugin-api")>(
+			"@/lib/plugin-api",
+		);
+	return {
+		...actual,
+		listMarketplacePlugins: mockListMarketplacePlugins,
+		listPlugins: mockListPlugins,
+		installMarketplacePlugin: mockInstallMarketplacePlugin,
+		uninstallPlugin: mockUninstallPlugin,
+		upgradePlugin: mockUpgradePlugin,
+		marketplacePluginsQueryOptions: {
+			queryKey: ["plugins", "marketplace"],
+			queryFn: mockListMarketplacePlugins,
+			retry: false,
+		},
+		pluginsQueryOptions: {
+			queryKey: ["plugins"],
+			queryFn: mockListPlugins,
+			retry: false,
+		},
+	};
+});
+
+import type { MarketplacePlugin } from "@/lib/plugin-api";
+import { PluginMarketplacePanel } from "./PluginMarketplacePanel";
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+function makeQueryClient() {
+	return new QueryClient({
+		defaultOptions: {
+			mutations: { retry: false },
+			queries: { retry: false, gcTime: 0 },
+		},
+	});
+}
+
+function Wrapper({ children }: { children: ReactNode }) {
+	return (
+		<QueryClientProvider client={makeQueryClient()}>
+			{children}
+		</QueryClientProvider>
+	);
+}
+
+const examplePlugin: MarketplacePlugin = {
+	name: "com.interstorm.example",
+	display_name: "Plugin SDK Hello World",
+	description:
+		"Hello world examples for every Interstorm PRO plugin SDK feature.",
+	version: "0.1.0",
+	artifacts: {
+		manifest_tar_gz_url: "https://example.com/manifest.tar.gz",
+	},
+};
+
+function renderPanel() {
+	render(
+		<Wrapper>
+			<PluginMarketplacePanel />
+		</Wrapper>,
+	);
+}
+
+// ── Tests ─────────────────────────────────────────────────────────────────────
+
+describe("PluginMarketplacePanel", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockListMarketplacePlugins.mockResolvedValue([examplePlugin]);
+		mockListPlugins.mockResolvedValue([]);
+	});
+
+	it("installs a plugin when Install is clicked", async () => {
+		mockInstallMarketplacePlugin.mockResolvedValue({});
+		renderPanel();
+
+		await screen.findByText("Plugin SDK Hello World");
+		await userEvent.click(screen.getByRole("button", { name: /install/i }));
+
+		await waitFor(() => {
+			expect(mockInstallMarketplacePlugin).toHaveBeenCalled();
+		});
+		expect(mockInstallMarketplacePlugin.mock.calls[0][0]).toEqual({
+			name: "com.interstorm.example",
+			enabled: true,
+		});
+	});
+
+	it("shows a translated, interpolated message when install fails due to an incompatible host version", async () => {
+		mockInstallMarketplacePlugin.mockRejectedValue({
+			response: {
+				data: {
+					error_code: "PLUGIN_INCOMPATIBLE_HOST_VERSION",
+					error:
+						'plugin "com.interstorm.example" requires Interstorm PRO v0.11.2 or later (running v0.10.0)',
+					error_details: {
+						plugin_id: "com.interstorm.example",
+						required_version: "v0.11.2",
+						host_version: "v0.10.0",
+					},
+				},
+			},
+		});
+		renderPanel();
+
+		await screen.findByText("Plugin SDK Hello World");
+		await userEvent.click(screen.getByRole("button", { name: /install/i }));
+
+		await waitFor(() => {
+			expect(
+				screen.getByText(
+					"This plugin requires Interstorm PRO v0.11.2 or later — you're running v0.10.0.",
+				),
+			).toBeInTheDocument();
+		});
+	});
+
+	it("falls back to the generic incompatible-version message when error_details is missing", async () => {
+		mockInstallMarketplacePlugin.mockRejectedValue({
+			response: {
+				data: {
+					error_code: "PLUGIN_INCOMPATIBLE_HOST_VERSION",
+					error: "plugin requires a newer Interstorm PRO version",
+				},
+			},
+		});
+		renderPanel();
+
+		await screen.findByText("Plugin SDK Hello World");
+		await userEvent.click(screen.getByRole("button", { name: /install/i }));
+
+		await waitFor(() => {
+			expect(
+				screen.getByText(
+					"This plugin requires a newer version of Interstorm PRO than you're running.",
+				),
+			).toBeInTheDocument();
+		});
+	});
+
+	it("shows a generic message when install fails without a recognizable error code", async () => {
+		mockInstallMarketplacePlugin.mockRejectedValue(new Error("network down"));
+		renderPanel();
+
+		await screen.findByText("Plugin SDK Hello World");
+		await userEvent.click(screen.getByRole("button", { name: /install/i }));
+
+		await waitFor(() => {
+			expect(
+				screen.getByText("Something went wrong. Please try again."),
+			).toBeInTheDocument();
+		});
+	});
+
+	it("clears a previous install error once a retry succeeds", async () => {
+		const errorText =
+			"This plugin requires a newer version of Interstorm PRO than you're running.";
+		mockInstallMarketplacePlugin.mockRejectedValueOnce({
+			response: {
+				data: {
+					error_code: "PLUGIN_INCOMPATIBLE_HOST_VERSION",
+					error: "plugin requires a newer Interstorm PRO version",
+				},
+			},
+		});
+		renderPanel();
+
+		await screen.findByText("Plugin SDK Hello World");
+		await userEvent.click(screen.getByRole("button", { name: /install/i }));
+		await screen.findByText(errorText);
+
+		mockInstallMarketplacePlugin.mockResolvedValueOnce({});
+		await userEvent.click(screen.getByRole("button", { name: /install/i }));
+
+		await waitFor(() => {
+			expect(screen.queryByText(errorText)).not.toBeInTheDocument();
+		});
+	});
+
+	describe("legacy permissions warning", () => {
+		const installed = (legacy: boolean) => ({
+			id: "pl-1",
+			name: "com.interstorm.example",
+			version: "0.1.0",
+			manifest: {
+				id: "com.interstorm.example",
+				displayName: "Example",
+				version: "0.1.0",
+			},
+			enabled: true,
+			legacy_permissions: legacy,
+			installed_at: "2026-01-01T00:00:00.000Z",
+			updated_at: "2026-01-01T00:00:00.000Z",
+		});
+
+		it("warns on an installed plugin that still uses requirePermissions", async () => {
+			mockListPlugins.mockResolvedValue([installed(true)]);
+			renderPanel();
+
+			await screen.findByText("Plugin SDK Hello World");
+			expect(
+				await screen.findByText("Uses old permissions"),
+			).toBeInTheDocument();
+			expect(screen.getByRole("alert")).toHaveTextContent(/requireActions/);
+		});
+
+		it("shows no warning for an installed plugin that uses requireActions", async () => {
+			mockListPlugins.mockResolvedValue([installed(false)]);
+			renderPanel();
+
+			await screen.findByText("Plugin SDK Hello World");
+			await screen.findByText("Installed");
+			expect(
+				screen.queryByText("Uses old permissions"),
+			).not.toBeInTheDocument();
+			expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		});
+
+		it("shows no warning for a plugin that is not installed", async () => {
+			renderPanel();
+
+			await screen.findByText("Plugin SDK Hello World");
+			expect(
+				screen.queryByText("Uses old permissions"),
+			).not.toBeInTheDocument();
+		});
+	});
+});

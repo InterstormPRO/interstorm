@@ -1,0 +1,240 @@
+{
+	"activityPane": {
+		"resize": "Cambiar el tamaño del panel de actividad",
+		"title": "Actividad",
+		"actions": "Acciones de la entrada",
+		"empty": "Aún no hay actividad",
+		"emptyComments": "Aún no hay comentarios",
+		"showAllActivity": "Mostrar toda la actividad",
+		"filter": {
+			"label": "Filtrar actividad",
+			"comments": "Comentarios",
+			"all": "Toda la actividad"
+		},
+		"editingComment": "Editando comentario...",
+		"cancel": "Cancelar",
+		"sendHint": "⌘↵ para enviar",
+		"systemActor": "Sistema",
+		"editing": "Editando",
+		"edit": "Editar",
+		"delete": "Eliminar",
+		"viewDiff": "Ver diferencias",
+		"revert": "Revertir",
+		"errors": {
+			"revertFailed": "Error al revertir. Inténtalo de nuevo."
+		}
+	},
+	"contentDiff": {
+		"emptyLine": "(línea vacía)",
+		"noDifferences": "No hay diferencias de texto",
+		"diffTooLarge": "Diferencia demasiado grande para previsualizar ({{lines}} líneas)",
+		"collapsedLines": "{{count}} líneas sin cambios ocultas",
+		"changeDiff": "Diferencias del cambio",
+		"removed": "Eliminado",
+		"added": "Añadido"
+	},
+	"home": {
+		"updateBanner": {
+			"title": "Actualización disponible",
+			"upstream": "Interstorm PRO lanzó la versión {{version}}.",
+			"fork": "Tu versión {{version}} está disponible.",
+			"current": "Estás en la {{version}}.",
+			"viewRelease": "Ver versión",
+			"dismiss": "Descartar"
+		},
+		"greeting": {
+			"morning": "Buenos días",
+			"afternoon": "Buenas tardes",
+			"evening": "Buenas noches",
+			"fallbackName": "hola"
+		},
+		"hero": {
+			"badge": "Espacio de trabajo Scrumban",
+			"subtitleWithProjects_one": "Tienes {{count}} proyecto activo. Continúa donde lo dejaste.",
+			"subtitleWithProjects_other": "Tienes {{count}} proyectos activos. Continúa donde lo dejaste.",
+			"subtitleEmpty": "Tu espacio de trabajo está listo. Crea un proyecto, invita a tu equipo y empieza a entregar resultados.",
+			"newProject": "Nuevo proyecto"
+		},
+		"stats": {
+			"projects": {
+				"label": "Proyectos",
+				"subEmpty": "Aún no hay proyectos",
+				"subActive": "{{count}} activos"
+			},
+			"openTasks": {
+				"label": "Tareas abiertas",
+				"sub": "En todos los proyectos"
+			},
+			"teamMembers": {
+				"label": "Miembros del equipo",
+				"sub": "Incluyéndote a ti"
+			},
+			"aiAgents": {
+				"label": "Agentes de IA",
+				"sub": "Ninguno configurado",
+				"subActive": "{{count}} configurados"
+			}
+		},
+		"myTasks": {
+			"title": "Mis tareas",
+			"subtitle": "Tareas abiertas asignadas a ti, en todos los proyectos",
+			"emptyTitle": "Estás al día",
+			"emptyDescription": "No tienes tareas abiertas asignadas en este momento.",
+			"loadError": "No se pudieron cargar tus tareas. Inténtalo de nuevo.",
+			"loadMore": "Cargar más",
+			"loading": "Cargando…",
+			"calendar": {
+				"title": "Calendario",
+				"subtitle": "Tareas asignadas organizadas por fecha, en todos los proyectos",
+				"previousMonth": "Mes anterior",
+				"nextMonth": "Mes siguiente",
+				"today": "Hoy",
+				"emptyMonth": "No hay tareas programadas este mes",
+				"unscheduledTitle": "Sin fecha",
+				"unscheduledDescription": "Tareas sin fecha de inicio ni de vencimiento",
+				"laneMeetings": "Reuniones",
+				"laneTasks": "Tareas",
+				"partialMonth": "No se muestran todas las tareas de este periodo.",
+				"day": {
+					"load_one": "{{count}} reunión · {{hours}} h {{minutes}} min",
+					"load_other": "{{count}} reuniones · {{hours}} h {{minutes}} min",
+					"taskLoad_one": "{{count}} tarea",
+					"taskLoad_other": "{{count}} tareas",
+					"newMeeting": "Nueva reunión",
+					"empty": "No hay nada programado para este día",
+					"allDayTask": "{{title}} — todo el día",
+					"createAt": "Crear una reunión a las {{time}}",
+					"meetingLabel": "{{title}} a las {{start}}",
+					"taskAt": "{{title}} vence a las {{time}}"
+				}
+			},
+			"view": {
+				"label": "Vista de tareas"
+			}
+		},
+		"projectsSection": {
+			"title": "Proyectos",
+			"countInWorkspace_one": "{{count}} proyecto en tu espacio de trabajo",
+			"countInWorkspace_other": "{{count}} proyectos en tu espacio de trabajo",
+			"newShort": "Nuevo",
+			"newProjectCard": "Nuevo proyecto",
+			"loadMore": "Cargar más proyectos",
+			"loadingMore": "Cargando más…"
+		},
+		"projectCard": {
+			"noDescription": "Sin descripción"
+		},
+		"gettingStarted": {
+			"title": "Primeros pasos",
+			"progress": "{{completed}} / {{total}}",
+			"subtitle": "Completa estos pasos para aprovechar todo el potencial de Interstorm PRO.",
+			"steps": {
+				"createProject": {
+					"title": "Crea tu primer proyecto",
+					"description": "Configura un tablero scrumban para gestionar el trabajo de tu equipo."
+				},
+				"inviteTeam": {
+					"title": "Invita a tu equipo",
+					"description": "Añade colaboradores humanos y asígnales roles."
+				},
+				"configureAgent": {
+					"title": "Configura un agente de IA",
+					"description": "Conecta una IA para gestionar tareas de forma autónoma."
+				},
+				"runSprint": {
+					"title": "Ejecuta tu primer sprint",
+					"description": "Mueve las tareas a través del ciclo Planificar → Actuar → Verificar → Adaptar."
+				}
+			}
+		},
+		"quickActions": {
+			"title": "Acciones rápidas",
+			"newProject": {
+				"label": "Nuevo proyecto",
+				"description": "Crea un tablero scrumban"
+			},
+			"inviteTeam": {
+				"label": "Invitar equipo",
+				"description": "Añade miembros o agentes"
+			},
+			"addAiAgent": {
+				"label": "Añadir agente de IA",
+				"description": "Configura la automatización"
+			}
+		},
+		"about": {
+			"title": "Cómo funciona Interstorm PRO",
+			"descriptionLead": "Combina la creatividad humana con la velocidad de la IA en un tablero scrumban compartido. Las tareas fluyen a través del ciclo",
+			"workflow": "Planificar → Actuar → Verificar → Adaptar",
+			"descriptionTrail": "con total transparencia sobre quién — humano o IA — hizo qué.",
+			"openSource": "Código abierto · Apache-2.0"
+		},
+		"createDialog": {
+			"title": "Nuevo proyecto",
+			"description": "Crea un espacio de trabajo scrumban para tu equipo. Podrás invitar miembros y configurar ajustes después de crearlo.",
+			"nameLabel": "Nombre del proyecto *",
+			"namePlaceholder": "p. ej. Platform v3",
+			"prefixLabel": "Prefijo de ID de tarea",
+			"prefixHint": "(p. ej. PACA)",
+			"prefixPlaceholder": "PROJ",
+			"prefixExampleLead": "Las tareas se etiquetarán como",
+			"descriptionLabel": "Descripción",
+			"optionalHint": "(opcional)",
+			"descriptionPlaceholder": "¿De qué trata este proyecto?",
+			"cancel": "Cancelar",
+			"submit": "Crear proyecto",
+			"errors": {
+				"nameRequired": "El nombre del proyecto es obligatorio.",
+				"nameTaken": "Ya existe un proyecto con este nombre.",
+				"nameInvalid": "El nombre del proyecto está vacío o no es válido.",
+				"prefixInvalid": "El prefijo debe tener entre 1 y 10 letras mayúsculas/dígitos (p. ej. PACA).",
+				"generic": "Algo salió mal. Inténtalo de nuevo."
+			}
+		},
+		"legacyPluginsBanner": {
+			"title_one": "Un plugin necesita actualizarse",
+			"title_other": "Varios plugins necesitan actualizarse",
+			"description_one": "{{names}} todavía usa el modelo de permisos antiguo requirePermissions. Sigue funcionando, pero no se puede reinstalar ni actualizar hasta que su autor publique una versión que use requireActions.",
+			"description_other": "{{names}} todavía usan el modelo de permisos antiguo requirePermissions. Siguen funcionando, pero no se pueden reinstalar ni actualizar hasta que sus autores publiquen versiones que usen requireActions.",
+			"manage": "Gestionar plugins",
+			"dismiss": "Descartar"
+		}
+	},
+	"roleChange": {
+		"adding": "Añadir",
+		"removing": "Quitar",
+		"noChanges": "Sin cambios todavía. Marca o desmarca roles arriba."
+	},
+	"roleBadge": {
+		"fullAccess": "Acceso total",
+		"builtIn": "Integrado",
+		"default": "Predeterminado",
+		"current": "Actual",
+		"noDescription": "Sin descripción",
+		"noRoles": "Sin roles",
+		"showMore": "Mostrar más roles (+{{count}})",
+		"allRoles": "Todos los roles ({{count}})"
+	},
+	"roleSelect": {
+		"searchLabel": "Buscar roles",
+		"searchPlaceholder": "Buscar roles…",
+		"clearSearch": "Borrar búsqueda",
+		"noMatch": "Ningún rol coincide con «{{query}}»",
+		"selectedCount": "Seleccionados: {{count}}",
+		"minOne": "Se requiere al menos un rol.",
+		"clear": "Borrar",
+		"placeholder": "Seleccionar roles"
+	},
+	"askQuestion": {
+		"otherPlaceholder": "O escribe tu propia respuesta…",
+		"submit": "Enviar respuesta",
+		"submitAll": "Enviar respuestas ({{answered}} de {{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "sin respuesta",
+		"answered": "Respondiste: {{answer}}"
+	},
+	"paneResize": {
+		"sidebar": "Cambiar el tamaño de la barra lateral",
+		"taskColumn": "Cambiar el tamaño de la columna de tareas"
+	}
+}

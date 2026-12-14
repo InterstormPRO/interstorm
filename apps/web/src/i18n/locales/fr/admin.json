@@ -1,0 +1,1497 @@
+{
+	"users": {
+		"header": {
+			"title": "Gestion des utilisateurs",
+			"description": "Consultez et gérez les comptes utilisateurs et leurs rôles attribués.",
+			"newUser": "Nouvel utilisateur"
+		},
+		"stats": {
+			"userCount_one": "{{count}} utilisateur",
+			"userCount_other": "{{count}} utilisateurs",
+			"inSystem": "dans le système",
+			"mustChangePassword": "doivent changer leur mot de passe"
+		},
+		"empty": {
+			"title": "Aucun utilisateur trouvé",
+			"description": "Créez votre premier utilisateur pour commencer.",
+			"createUser": "Créer un utilisateur"
+		},
+		"errors": {
+			"loadFailed": "Échec du chargement des utilisateurs",
+			"tryAgain": "Veuillez actualiser la page et réessayer."
+		},
+		"noPermission": {
+			"title": "Vous n'avez pas la permission de voir les utilisateurs",
+			"description": "Vous pouvez toujours créer de nouveaux utilisateurs à l'aide du bouton ci-dessus."
+		},
+		"table": {
+			"columnUser": "Utilisateur",
+			"columnRole": "Rôle",
+			"columnCreated": "Créé",
+			"pwdResetBadge": "mdp réinitialisé",
+			"youBadge": "vous",
+			"noFullName": "—",
+			"resetPasswordAction": "Réinitialiser le mot de passe",
+			"editAction": "Modifier l'utilisateur",
+			"changeRoleAction": "Changer le rôle",
+			"deleteAction": "Supprimer l'utilisateur",
+			"pwdResetHint": "Cet utilisateur doit définir un nouveau mot de passe à sa prochaine connexion",
+			"columnActions": "Actions",
+			"securityAction": "Sécurité"
+		},
+		"formDialog": {
+			"createdTitle": "Utilisateur créé",
+			"createdDescriptionSuffix": "a été créé. Partagez le mot de passe temporaire ci-dessous — l'utilisateur devra le changer lors de sa première connexion.",
+			"temporaryPasswordLabel": "Mot de passe temporaire",
+			"hidePassword": "Masquer le mot de passe",
+			"showPassword": "Afficher le mot de passe",
+			"copyPassword": "Copier le mot de passe",
+			"passwordNotShownAgain": "Ce mot de passe ne sera plus affiché. Veillez à le copier maintenant.",
+			"done": "Terminé",
+			"editTitle": "Modifier l'utilisateur",
+			"createTitle": "Créer un utilisateur",
+			"editDescription": "Mettez à jour le nom affiché et l'adresse e-mail de l'utilisateur.",
+			"createDescription": "Un mot de passe temporaire sécurisé sera généré automatiquement. L'utilisateur devra le changer lors de sa première connexion.",
+			"roleStepDescription": "{{username}} a été créé avec le rôle {{role}}. Conservez-le ou choisissez-en un autre.",
+			"stepIndicator": "{{step}} / {{total}}",
+			"usernameLabel": "Nom d'utilisateur",
+			"usernamePlaceholder": "ex. john.doe",
+			"fullNameLabel": "Nom complet",
+			"fullNamePlaceholder": "ex. John Doe",
+			"emailLabel": "E-mail",
+			"emailOptionalHint": "(facultatif — envoie un e-mail de bienvenue avec un lien pour définir le mot de passe)",
+			"emailPlaceholder": "ex. john.doe@example.com",
+			"roleStep": {
+				"title": "Rôle"
+			},
+			"cancel": "Annuler",
+			"continue": "Continuer",
+			"saving": "Enregistrement…",
+			"creating": "Création…",
+			"saveChanges": "Enregistrer les modifications",
+			"createUser": "Créer l'utilisateur",
+			"errors": {
+				"fullNameRequired": "Le nom complet est requis.",
+				"invalidEmail": "Veuillez saisir une adresse e-mail valide.",
+				"usernameTaken": "Ce nom d'utilisateur est déjà pris.",
+				"emailTaken": "Cette adresse e-mail est déjà utilisée.",
+				"userNotFound": "Utilisateur introuvable. Il a peut-être déjà été supprimé.",
+				"forbidden": "Vous n'avez pas la permission d'effectuer cette action.",
+				"noDefaultRole": "Aucun rôle par défaut n'est défini pour le nouveau compte. Définissez-en un sur la page Rôles globaux, puis réessayez.",
+				"internalError": "Une erreur s'est produite sur le serveur. Veuillez réessayer.",
+				"generic": "Une erreur s'est produite."
+			}
+		},
+		"roleDialog": {
+			"title": "Changer le rôle",
+			"description": "Choisissez un rôle pour {{username}}. Il s'applique dès sa prochaine requête.",
+			"assign": "Attribuer le rôle",
+			"assigning": "Attribution…",
+			"fullAccessWarning": "Ce rôle donne un accès complet. Il peut tout faire, y compris gérer les utilisateurs et les rôles.",
+			"selfWarning": "Il s'agit de votre propre compte. Changer votre rôle peut vous retirer l'accès à cette page.",
+			"errors": {
+				"roleNotFound": "Ce rôle n'existe plus. Fermez cette boîte de dialogue et réessayez."
+			}
+		},
+		"resetPasswordDialog": {
+			"title": "Réinitialiser le mot de passe",
+			"descriptionSuccessPrefix": "Le mot de passe de",
+			"descriptionSuccessSuffix": "a été réinitialisé. Partagez le mot de passe temporaire ci-dessous — il ne sera plus affiché.",
+			"descriptionConfirmPrefix": "Un mot de passe temporaire fort sera généré et attribué à",
+			"descriptionConfirmSuffix": "Il devra le changer lors de sa prochaine connexion.",
+			"temporaryPasswordLabel": "Mot de passe temporaire",
+			"hidePassword": "Masquer le mot de passe",
+			"showPassword": "Afficher le mot de passe",
+			"copyPassword": "Copier le mot de passe",
+			"notShownAgain": "⚠ Ce mot de passe ne sera plus affiché après fermeture.",
+			"done": "Terminé",
+			"cancel": "Annuler",
+			"resetting": "Réinitialisation…",
+			"resetButton": "Réinitialiser le mot de passe",
+			"errors": {
+				"userNotFound": "Cet utilisateur n'existe plus.",
+				"forbidden": "Vous n'avez pas la permission de réinitialiser le mot de passe de cet utilisateur.",
+				"passwordLoginDisabled": "La connexion par mot de passe est désactivée (connexion SSO uniquement) : le mot de passe de cet utilisateur ne peut donc pas être réinitialisé. Il se connecte avec l'authentification unique.",
+				"internalError": "Une erreur s'est produite. Veuillez réessayer.",
+				"generic": "Une erreur s'est produite."
+			}
+		},
+		"deleteDialog": {
+			"title": "Supprimer l'utilisateur",
+			"confirmTextPrefix": "Êtes-vous sûr de vouloir supprimer",
+			"confirmTextSuffix": " ? Son compte sera définitivement supprimé.",
+			"cannotBeUndone": "Cette action est irréversible.",
+			"cancel": "Annuler",
+			"deleting": "Suppression…",
+			"confirmButton": "Supprimer l'utilisateur",
+			"errors": {
+				"userNotFound": "Cet utilisateur n'existe plus.",
+				"forbidden": "Vous n'avez pas la permission de supprimer cet utilisateur.",
+				"internalError": "Une erreur s'est produite. Veuillez réessayer.",
+				"generic": "Une erreur s'est produite."
+			}
+		},
+		"filters": {
+			"searchPlaceholder": "Rechercher par nom, identifiant ou e-mail…",
+			"searchLabel": "Rechercher des utilisateurs",
+			"roleLabel": "Filtrer par rôle",
+			"allRoles": "Tous les rôles",
+			"clearSearch": "Effacer la recherche",
+			"resultsCount": "Résultats : {{count}}",
+			"clearAll": "Effacer les filtres"
+		},
+		"noMatch": {
+			"title": "Aucun utilisateur ne correspond",
+			"description": "Essayez une autre recherche ou un autre filtre de rôle.",
+			"clear": "Effacer les filtres"
+		},
+		"security": {
+			"title": "Protections de connexion de {{name}}",
+			"description": "Contrôlez d'où cette personne peut se connecter et réinitialisez sa validation en deux étapes.",
+			"ip": {
+				"label": "Adresses IP autorisées",
+				"hint": "Une adresse IP ou plage CIDR par ligne. Laissez vide pour autoriser toute adresse. S'applique à la connexion par mot de passe."
+			},
+			"mfa": {
+				"title": "Validation en deux étapes",
+				"description": "Si la personne a perdu son appareil et ses codes de récupération, supprimez-la pour qu'elle puisse la reconfigurer.",
+				"reset": "Réinitialiser la validation en deux étapes",
+				"confirmReset": "Oui, réinitialiser",
+				"resetDone": "La validation en deux étapes a été réinitialisée. La personne pourra la reconfigurer à sa prochaine connexion.",
+				"resetFailed": "Impossible de réinitialiser la validation en deux étapes."
+			},
+			"cancel": "Annuler",
+			"save": "Enregistrer"
+		}
+	},
+	"globalRoles": {
+		"header": {
+			"title": "Rôles globaux",
+			"description": "Gérez les rôles à l'échelle du système et les permissions qu'ils accordent aux utilisateurs.",
+			"newRole": "Nouveau rôle"
+		},
+		"stats": {
+			"roleCount_one": "{{count}} rôle",
+			"roleCount_other": "{{count}} rôles",
+			"defined": "définis",
+			"permissionGrants": "permissions accordées dans tous les rôles"
+		},
+		"empty": {
+			"title": "Aucun rôle défini pour le moment",
+			"description": "Créez votre premier rôle pour commencer à gérer les permissions des utilisateurs.",
+			"createRole": "Créer un rôle"
+		},
+		"errors": {
+			"loadFailed": "Échec du chargement des rôles",
+			"tryAgain": "Veuillez actualiser la page et réessayer."
+		},
+		"noPermission": {
+			"title": "Vous n'avez pas la permission de voir les rôles",
+			"description": "Vous pouvez toujours créer de nouveaux rôles à l'aide du bouton ci-dessus."
+		},
+		"table": {
+			"columnName": "Nom",
+			"columnDescription": "Description",
+			"columnDefault": "Par défaut",
+			"noPermissionsAssigned": "Aucune permission attribuée",
+			"default": "Par défaut",
+			"setDefaultAction": "Définir comme rôle par défaut",
+			"editAction": "Modifier le rôle",
+			"deleteAction": "Supprimer le rôle",
+			"deleteDefaultDisabled": "Le rôle par défaut ne peut pas être supprimé. Définissez d'abord un autre rôle par défaut.",
+			"builtIn": "Rôle intégré",
+			"noDescription": "Aucune description"
+		},
+		"formDialog": {
+			"editTitle": "Modifier le rôle",
+			"createTitle": "Créer un rôle",
+			"editDescription": "Mettez à jour le nom du rôle et ses permissions accordées.",
+			"createDescription": "Définissez un nouveau rôle à l'échelle du système et configurez ses permissions.",
+			"roleNameLabel": "Nom du rôle",
+			"roleNamePlaceholder": "ex. SECURITY_ADMIN",
+			"permissionsLabel": "Permissions",
+			"enabledCount_one": "{{count}} activée",
+			"enabledCount_other": "{{count}} activées",
+			"cancel": "Annuler",
+			"saving": "Enregistrement…",
+			"saveChanges": "Enregistrer les modifications",
+			"createRole": "Créer le rôle"
+		},
+		"deleteDialog": {
+			"title": "Supprimer le rôle",
+			"confirmTextPrefix": "Êtes-vous sûr de vouloir supprimer",
+			"confirmTextSuffix": " ? Cela supprimera également toutes les attributions de ce rôle aux utilisateurs.",
+			"cannotBeUndone": "Cette action est irréversible.",
+			"cancel": "Annuler",
+			"deleting": "Suppression…",
+			"confirmButton": "Supprimer le rôle",
+			"errors": {
+				"roleNotFound": "Ce rôle n'existe plus.",
+				"isDefault": "Le rôle par défaut ne peut pas être supprimé. Définissez d'abord un autre rôle par défaut.",
+				"forbidden": "Vous n'avez pas la permission de supprimer ce rôle.",
+				"internalError": "Une erreur s'est produite. Veuillez réessayer.",
+				"generic": "Une erreur s'est produite."
+			}
+		},
+		"permissions": {
+			"globalRolesRead": {
+				"label": "Lire les rôles globaux",
+				"description": "Voir les définitions des rôles globaux"
+			},
+			"globalRolesWrite": {
+				"label": "Écrire les rôles globaux",
+				"description": "Créer et mettre à jour les définitions des rôles globaux"
+			},
+			"globalRolesAssign": {
+				"label": "Attribuer les rôles globaux",
+				"description": "Attribuer des rôles globaux aux utilisateurs"
+			},
+			"usersRead": {
+				"label": "Lire les utilisateurs",
+				"description": "Voir les profils et la liste des utilisateurs"
+			},
+			"usersWrite": {
+				"label": "Écrire les utilisateurs",
+				"description": "Créer et mettre à jour les comptes utilisateurs"
+			},
+			"usersDelete": {
+				"label": "Supprimer les utilisateurs",
+				"description": "Supprimer des comptes utilisateurs"
+			},
+			"projectsRead": {
+				"label": "Lire tous les projets",
+				"description": "Voir tous les projets de l'espace de travail"
+			},
+			"projectsCreate": {
+				"label": "Créer des projets",
+				"description": "Créer de nouveaux projets"
+			},
+			"projectsWrite": {
+				"label": "Écrire les projets",
+				"description": "Mettre à jour les détails des projets"
+			},
+			"projectsDelete": {
+				"label": "Supprimer les projets",
+				"description": "Supprimer définitivement des projets"
+			},
+			"projectMembersRead": {
+				"label": "Lire les membres du projet",
+				"description": "Voir les membres de tout projet"
+			},
+			"projectMembersWrite": {
+				"label": "Écrire les membres du projet",
+				"description": "Ajouter, supprimer et mettre à jour les membres de tout projet"
+			},
+			"projectRolesRead": {
+				"label": "Lire les rôles du projet",
+				"description": "Voir les rôles définis dans tout projet"
+			},
+			"projectRolesWrite": {
+				"label": "Écrire les rôles du projet",
+				"description": "Créer et mettre à jour les rôles de tout projet"
+			},
+			"settingsWrite": {
+				"label": "Modifier les paramètres de l’espace de travail",
+				"description": "Mettre à jour le logo, le favicon et la couleur principale de l’espace de travail"
+			},
+			"settingsSsoWrite": {
+				"label": "Gérer les fournisseurs SSO",
+				"description": "Configurer les fournisseurs d'identité utilisés pour la connexion. Permet de se connecter en tant qu'autres utilisateurs : à traiter comme un accès administrateur complet."
+			},
+			"agentsRead": {
+				"label": "Voir les agents",
+				"description": "Voir les agents IA de l'espace de travail"
+			},
+			"agentsWrite": {
+				"label": "Gérer les agents",
+				"description": "Créer, modifier et supprimer les agents IA de l'espace de travail"
+			},
+			"pluginsRead": {
+				"label": "Voir les plugins",
+				"description": "Voir les plugins installés"
+			},
+			"pluginsWrite": {
+				"label": "Gérer les plugins",
+				"description": "Installer, mettre à jour, activer et supprimer des plugins"
+			},
+			"serviceAccountsRead": {
+				"label": "Lire les comptes de service",
+				"description": "Voir les comptes de service et leurs clés d'API"
+			},
+			"serviceAccountsWrite": {
+				"label": "Gérer les comptes de service",
+				"description": "Créer, modifier et supprimer des comptes de service, et émettre ou révoquer leurs clés d'API"
+			},
+			"gitIdentitiesManage": {
+				"label": "Gérer les connexions Git de l'espace de travail",
+				"description": "Ajouter et supprimer les applications GitHub et les jetons d'accès que tous les projets de l'espace de travail peuvent utiliser"
+			},
+			"settingsSecurityWrite": {
+				"label": "Gérer la sécurité de connexion",
+				"description": "Définit qui doit utiliser la validation en deux étapes et quelles adresses IP peuvent se connecter, et réinitialise la validation en deux étapes d'une autre personne. Retirer cette protection d'un compte revient à en prendre le contrôle : traitez-le comme un accès administrateur complet."
+			}
+		},
+		"permissionGroups": {
+			"globalRoles": "Rôles globaux",
+			"users": "Utilisateurs",
+			"agents": "Agents IA",
+			"projects": "Projets",
+			"plugins": "Plugins",
+			"settings": "Paramètres",
+			"serviceAccounts": "Comptes de service",
+			"git": "Git"
+		},
+		"defaultDialog": {
+			"title": "Définir le rôle par défaut",
+			"description": "Les nouveaux utilisateurs et les nouveaux agents globaux démarreront avec le rôle {{role}}. Les comptes existants conservent leur rôle actuel.",
+			"fullAccessWarning": "Ce rôle accorde toutes les permissions : chaque compte que vous créerez désormais démarrera avec un accès complet. Assurez-vous que c'est bien ce que vous souhaitez.",
+			"cancel": "Annuler",
+			"confirm": "Définir par défaut",
+			"confirming": "Enregistrement…",
+			"errors": {
+				"roleNotFound": "Ce rôle n'existe plus.",
+				"forbidden": "Vous n'avez pas la permission de modifier le rôle par défaut.",
+				"generic": "Une erreur s'est produite. Veuillez réessayer."
+			}
+		}
+	},
+	"rolePicker": {
+		"current": "Actuel",
+		"fullAccess": "Accès complet",
+		"loadFailed": "Impossible de charger les rôles.",
+		"retry": "Réessayer",
+		"empty": "Aucun rôle n'a encore été créé.",
+		"default": "Par défaut"
+	},
+	"plugins": {
+		"title": "Paramètres des plugins",
+		"description": "Gérez l'ordre et la visibilité des panneaux de plugins à l'échelle du système pour tous les utilisateurs.",
+		"tabs": {
+			"marketplace": "Marketplace",
+			"layout": "Disposition des points d'extension"
+		},
+		"marketplace": {
+			"title": "Marketplace",
+			"description": "Installez ou désinstallez des plugins depuis le catalogue public interstorm-plugins."
+		},
+		"layout": {
+			"title": "Disposition des points d'extension",
+			"description": "Faites glisser pour réorganiser les panneaux de plugins au sein de chaque point d'extension. Activez ou désactivez la visibilité pour afficher ou masquer les panneaux pour tous les utilisateurs."
+		}
+	},
+	"changelog": {
+		"title": "Nouveautés",
+		"description": "Suivez les améliorations et les nouveautés des dernières versions de Interstorm PRO.",
+		"current": "Version actuelle",
+		"error": "Impossible de charger les nouveautés pour le moment. Veuillez réessayer plus tard.",
+		"empty": "Aucune note de version disponible pour le moment."
+	},
+	"agents": {
+		"searchPlaceholder": "Rechercher des agents par nom ou identifiant…",
+		"header": {
+			"title": "Agents globaux",
+			"description": "Gérez les agents IA qui discutent sur la page d'accueil et les pages d'administration, et qui peuvent être invités dans n'importe quel projet.",
+			"newAgent": "Nouvel agent"
+		},
+		"empty": {
+			"title": "Aucun agent global pour le moment",
+			"description": "Créez un agent global pour le rendre disponible pour le chat et les invitations à des projets.",
+			"createAgent": "Créer un agent"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view agents",
+			"description": "You can still create new agents using the button above."
+		}
+	},
+	"settings": {
+		"webSearch": {
+			"title": "Recherche web",
+			"description": "Quel moteur interrogent les outils web des agents et ce qu'ils peuvent dépenser. Un fournisseur pour tout l'environnement.",
+			"loading": "Chargement des réglages…",
+			"loadFailed": "Impossible de charger les réglages de recherche.",
+			"saved": "Enregistré.",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"test": "Tester par une recherche",
+			"testNote": "Le test envoie une requête réelle au moteur avec les valeurs du formulaire, modifications non enregistrées comprises.",
+			"testOk": "Réponse en {{ms}} ms.",
+			"testFailed": "Le moteur a refusé",
+			"accessLabel": "Accès web des agents",
+			"accessHint": "Activé par défaut pour tous les agents. Cet interrupteur et celui de l'agent sont des coupures, pas des autorisations.",
+			"accessOffWarning": "Accès coupé : web_search, web_fetch et save_page_to_knowledge répondent « désactivé » à tous les agents.",
+			"providerTitle": "Fournisseur de recherche",
+			"providerHint": "Destinataire de la requête de chaque agent. Ajouter un fournisseur demande une modification du code.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (votre instance)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "Sans clé ni facture. Résultats HTML de html.duckduckgo.com.",
+				"searxng": "Pointe vers votre instance SearXNG ; les requêtes ne quittent pas votre périmètre.",
+				"yandex": "Payant à la requête, en ₽. API XML avec les indices ru, tr et world."
+			},
+			"paidBadge": "Payant",
+			"paidWarning": "{{provider}} facture chaque recherche : vérifiez la limite ci-dessous avant qu'un agent envoie du trafic.",
+			"ddgLocale": "Langue des résultats",
+			"ddgLocaleHint": "Paramètre kl de DuckDuckGo, par exemple ru-ru. Vide : aucune langue envoyée.",
+			"searxngBaseUrl": "Adresse de l'instance",
+			"searxngBaseUrlHint": "URL http(s) complète de votre SearXNG. Un hôte privé exige WEB_SEARCH_ALLOWED_HOSTS.",
+			"testAddress": "Vérifier",
+			"searxngLanguages": "Langues",
+			"searxngLanguagesHint": "Codes de langue séparés par des virgules transmis à l'instance, par exemple ru,en.",
+			"yandexApiKey": "Clé d'API",
+			"yandexApiKeyPlaceholder": "Collez la clé",
+			"yandexApiKeySetPlaceholder": "Enregistrée — collez-en une nouvelle pour la remplacer",
+			"yandexApiKeyHint": "La clé est chiffrée via ENCRYPTION_KEY et ne revient jamais sur cette page.",
+			"yandexApiKeyStoredHint": "Une clé est enregistrée. Laissez le champ vide pour la garder.",
+			"yandexClearKey": "Supprimer la clé enregistrée",
+			"yandexIndex": "Index",
+			"yandexIndexes": {
+				"ru": "ru — russe",
+				"tr": "tr — turc",
+				"world": "world — les autres"
+			},
+			"yandexIndexHint": "Sur quel index Yandex porte la recherche.",
+			"yandexFolder": "ID du dossier",
+			"yandexFolderHint": "En-tête x-folder-id facultatif du dossier de facturation Yandex Cloud.",
+			"budgetTitle": "Limites",
+			"budgetHint": "Par agent : recherches et téléchargements par minute ; enregistrements en base de connaissances par jour.",
+			"searchPerMinute": "Recherches / min",
+			"fetchPerMinute": "Téléchargements / min",
+			"savePerDay": "Enregistrements / jour",
+			"fallback": "Repli sur DuckDuckGo",
+			"fallbackHint": "Si le moteur choisi échoue, réessayer via DuckDuckGo. Les requêtes quittent alors le périmètre.",
+			"fixedLimits": "Fixés par la plateforme : {{results}} résultats maximum ({{default}} par défaut), {{fetch}} pages téléchargées, {{runes}} caractères par page, {{cache}} min de cache."
+		},
+		"title": "Paramètres de l'espace de travail",
+		"description": "Options d'image de marque et de connexion de cet espace de travail.",
+		"images": {
+			"title": "Logo et favicon",
+			"logo": {
+				"label": "Logo",
+				"change": "Changer le logo",
+				"remove": "Supprimer le logo",
+				"uploading": "Envoi en cours…"
+			},
+			"favicon": {
+				"label": "Favicon",
+				"change": "Changer le favicon",
+				"remove": "Supprimer le favicon",
+				"uploading": "Envoi en cours…"
+			},
+			"errors": {
+				"invalidType": "Veuillez choisir une image PNG, JPEG, WEBP ou GIF.",
+				"tooLarge": "L’image doit faire 5 Mo maximum.",
+				"uploadFailed": "Échec de l’envoi de l’image. Veuillez réessayer.",
+				"removeFailed": "Échec de la suppression de l’image. Veuillez réessayer."
+			}
+		},
+		"general": {
+			"title": "Général",
+			"brandNameLabel": "Nom de la marque",
+			"brandNamePlaceholder": "Interstorm PRO",
+			"colorsLabel": "Couleur principale",
+			"colorsDescription": "Choisissez une couleur d’accent pour les boutons et les éléments mis en avant de l’application ; elle s’adapte automatiquement au mode clair et au mode sombre.",
+			"colorPresets": {
+				"green": "Vert",
+				"blue": "Bleu",
+				"teal": "Sarcelle",
+				"indigo": "Indigo",
+				"purple": "Violet",
+				"pink": "Rose",
+				"red": "Rouge",
+				"orange": "Orange"
+			},
+			"save": "Enregistrer les modifications",
+			"saved": "Enregistré",
+			"errors": {
+				"updateFailed": "Échec de l’enregistrement. Veuillez réessayer."
+			},
+			"feedbackLabel": "Commentaires",
+			"feedbackDescription": "Affiche « Envoyer des commentaires » dans le menu utilisateur et « Signaler ce problème » sur les écrans d’erreur, qui ouvrent un ticket GitHub prérempli. À désactiver pour les instances privées ou auto-hébergées."
+		},
+		"sso": {
+			"title": "Authentification unique (SSO)",
+			"description": "Permettez la connexion via un fournisseur d'identité OpenID Connect comme Google, Microsoft Entra ID, Okta ou Keycloak.",
+			"add": "Ajouter un fournisseur",
+			"empty": "Aucun fournisseur SSO pour l'instant. Les utilisateurs se connectent avec un identifiant et un mot de passe.",
+			"enabled": "Activé",
+			"disabled": "Désactivé",
+			"edit": "Modifier {{name}}",
+			"delete": "Supprimer {{name}}",
+			"copy": "Copier",
+			"dialog": {
+				"createTitle": "Ajouter un fournisseur SSO",
+				"editTitle": "Modifier le fournisseur SSO",
+				"description": "Enregistrez Interstorm PRO comme client OpenID Connect auprès de votre fournisseur d'identité, puis saisissez les informations qu'il vous fournit.",
+				"cancel": "Annuler",
+				"save": "Enregistrer"
+			},
+			"fields": {
+				"displayName": "Nom affiché",
+				"displayNamePlaceholder": "SSO de l'entreprise",
+				"slug": "Identifiant",
+				"slugHint": "Utilisé dans les URL de connexion et de retour. Le modifier invalide l'URL de retour enregistrée chez le fournisseur.",
+				"callbackUrl": "URL de retour",
+				"callbackUrlHint": "Enregistrez-la comme URI de redirection auprès de votre fournisseur d'identité.",
+				"issuerUrl": "URL de l'émetteur",
+				"issuerUrlHint": "L'émetteur OpenID Connect. Son document de découverte doit être accessible depuis le serveur Interstorm PRO.",
+				"clientId": "ID client",
+				"clientSecret": "Secret client",
+				"clientSecretKeepHint": "Un secret est enregistré. Laissez vide pour le conserver.",
+				"scopes": "Portées",
+				"scopesHint": "Séparées par des espaces. « openid » est toujours inclus.",
+				"allowedDomains": "Domaines e-mail autorisés",
+				"allowedDomainsHint": "Séparés par des virgules. Laissez vide pour autoriser tous les domaines. Seuls les e-mails vérifiés sont acceptés.",
+				"groupPolicy": "Exiger un groupe ou un rôle",
+				"groupPolicyHint": "Seules les identités dont le jeton d'ID contient un groupe ou un rôle autorisé peuvent se connecter, y compris les utilisateurs existants.",
+				"groupClaim": "Claim de groupes",
+				"groupClaimHint": "Claim du jeton d'ID contenant les groupes ou rôles, p. ex. groups, roles ou realm_access.roles. La connexion est refusée s'il est absent ou mal formé.",
+				"allowedGroups": "Groupes autorisés",
+				"allowedGroupsHint": "Séparés par des virgules. Il faut en avoir au moins un. Utilisez des valeurs stables, comme les ID d'objet de groupe Entra. La correspondance est exacte. Les jetons Microsoft Entra avec dépassement de groupes sont refusés.",
+				"enabled": "Activé",
+				"enabledHint": "Afficher ce fournisseur sur la page de connexion.",
+				"autoProvision": "Créer les comptes automatiquement",
+				"autoProvisionHint": "Les nouveaux utilisateurs reçoivent un compte avec le rôle par défaut.",
+				"linkByEmail": "Associer les comptes existants par e-mail",
+				"linkByEmailHint": "Un nouvel utilisateur dont l'e-mail vérifié correspond à un compte existant se connecte avec ce compte.",
+				"linkByEmailWarning": "N'activez cette option que pour un fournisseur de totale confiance : quiconque le contrôle peut se connecter à n'importe quel compte ayant le même e-mail, administrateurs compris."
+			},
+			"deleteDialog": {
+				"title": "Supprimer le fournisseur SSO",
+				"description": "Supprimer « {{name}} » ? Il ne sera plus possible de se connecter avec, et les comptes qu'il a créés perdront leur association. Les comptes eux-mêmes sont conservés.",
+				"confirm": "Supprimer"
+			},
+			"errors": {
+				"slugTaken": "Un autre fournisseur utilise déjà cet identifiant.",
+				"discoveryFailed": "Impossible d'accéder au document de découverte OpenID Connect de l'émetteur. Vérifiez l'URL de l'émetteur.",
+				"invalid": "Certains champs sont invalides. Vérifiez l'identifiant, l'URL de l'émetteur, l'ID client et les domaines.",
+				"saveFailed": "Échec de l'enregistrement du fournisseur. Veuillez réessayer.",
+				"loadFailed": "Impossible de charger les fournisseurs SSO.",
+				"deleteFailed": "Échec de la suppression du fournisseur. Veuillez réessayer."
+			}
+		},
+		"llm": {
+			"title": "Fournisseurs et modèles LLM",
+			"description": "Choisissez les fournisseurs et les modèles proposés lors de la configuration de nouveaux agents.",
+			"existingAgentsNotice": "Les modifications ne concernent que les nouvelles sélections. Les agents existants conservent leur fournisseur et leur modèle actuels et continuent de fonctionner.",
+			"loading": "Chargement du catalogue…",
+			"loadFailed": "Impossible de charger le catalogue LLM.",
+			"searchPlaceholder": "Rechercher par fournisseur ou URL de base…",
+			"resetDefaults": "Rétablir les valeurs par défaut",
+			"needProvider": "Conservez au moins un fournisseur activé.",
+			"needModel": "Chaque fournisseur activé doit disposer d’au moins un modèle actif.",
+			"saveFailed": "Impossible d’enregistrer le catalogue LLM. Veuillez réessayer.",
+			"saved": "Catalogue enregistré.",
+			"providersLabel": "Fournisseurs",
+			"noProviders": "Aucun fournisseur ne correspond à votre recherche.",
+			"enabled": "Activé",
+			"disabled": "Désactivé",
+			"modelCount": "{{count}} modèles actifs",
+			"availability": "Disponible",
+			"disableProvider": "Désactiver {{name}}",
+			"enableProvider": "Activer {{name}}",
+			"baseUrlHint": "Les noms et les URL de base des fournisseurs sont en lecture seule.",
+			"baseUrl": "URL de base",
+			"models": "Modèles actifs",
+			"modelsHint": "Ces modèles sont proposés pour les nouvelles configurations d’agents.",
+			"modelPlaceholder": "Identifiant du modèle du fournisseur",
+			"addModel": "Ajouter un modèle",
+			"invalidModel": "Saisissez un identifiant de modèle de 200 octets maximum.",
+			"duplicateModel": "Ce modèle est déjà actif pour ce fournisseur.",
+			"tooManyModels": "Un fournisseur peut proposer au maximum 500 modèles actifs.",
+			"noModels": "Aucun modèle actif. Ajoutez-en au moins un avant d’activer ce fournisseur.",
+			"removeModel": "Supprimer {{name}}",
+			"unsavedChanges": "Vous avez des modifications non enregistrées.",
+			"discard": "Abandonner les modifications",
+			"saving": "Enregistrement…",
+			"save": "Enregistrer les modifications"
+		},
+		"docauto": {
+			"title": "Documents",
+			"description": "Ce que le bloc Documents utilise pour lire un fichier joint et remplir le formulaire.",
+			"loading": "Chargement des fournisseurs…",
+			"loadFailed": "Impossible de charger les réglages des fournisseurs.",
+			"extraction": {
+				"title": "Extraction (modèle)",
+				"hint": "Masques et motifs lisent seuls tout ce qu'ils peuvent ; le modèle n'est interrogé que pour les champs restants.",
+				"sources": {
+					"env": "Depuis l'environnement du serveur",
+					"meetings": "Le même fournisseur que les comptes rendus",
+					"own": "Fournisseur propre au bloc"
+				},
+				"sourceHints": {
+					"env": "Utilise les variables DOCAUTO_LLM_* déjà définies par le déploiement. Rien ne change tant que vous ne choisissez pas autre chose.",
+					"meetings": "Réutilise le modèle et la clé de l'onglet des fournisseurs de réunions.",
+					"own": "N'importe quel endpoint de chat compatible OpenAI : sa propre URL, son modèle et sa clé."
+				},
+				"baseUrl": "URL de base",
+				"baseUrlHint": "Par exemple https://api.openai.com/v1",
+				"model": "Modèle",
+				"modelHint": "Lit le texte du document et répond par les valeurs des champs.",
+				"apiKey": "Clé d'API",
+				"apiKeyPlaceholder": "Collez une clé pour l'enregistrer",
+				"apiKeySetPlaceholder": "Enregistrée — laissez vide pour la conserver",
+				"clearKey": "Retirer la clé enregistrée"
+			},
+			"recognition": {
+				"title": "Reconnaissance (comment une analyse devient du texte)",
+				"hint": "Trois niveaux, dans cet ordre : le worker local, puis l'OCR payant, puis un modèle de vision. Chacun suit l'environnement du déploiement, ses propres identifiants, ou est désactivé. Un niveau injoignable ne déplace jamais le document vers un autre provider en silence : l'exécution dit qui l'a lu.",
+				"state": {
+					"ready": "Prêt",
+					"off": "Désactivé",
+					"incomplete": "Valeur manquante"
+				},
+				"sources": {
+					"env": "Environnement du déploiement",
+					"own": "Identifiants propres",
+					"extraction": "Le même endpoint que le modèle",
+					"off": "Ne pas utiliser ce niveau"
+				},
+				"sourceHints": {
+					"env": "Utilise les variables indiquées près de l'état. Rien ne change tant que vous ne choisissez pas autre chose.",
+					"own": "Sa propre URL, sa clé et son modèle, scellés dans cette ligne.",
+					"extraction": "Emprunte l'URL et la clé du provider d'extraction ; seul le nom du modèle lui appartient.",
+					"off": "Le niveau quitte la chaîne, et une exécution qui en avait besoin le dira au lieu d'échouer en silence."
+				},
+				"secretPlaceholder": "Collez pour enregistrer",
+				"secretSetPlaceholder": "Enregistré — laissez vide pour le conserver",
+				"timeout": "Délai d'attente, secondes",
+				"timeoutHint": "0 reprend la valeur du déploiement.",
+				"probeOk": "A répondu en {{ms}} ms :",
+				"probeFailed": "N'a pas répondu :",
+				"offNote": "Quand rien d'autre ne lit une analyse, l'exécution nomme ce niveau comme désactivé ici.",
+				"worker": {
+					"title": "Worker documents",
+					"hint": "Tesseract dans votre propre pile : une analyse ne quitte jamais le serveur. Le conteneur est lancé par le déploiement, pas par cette page.",
+					"url": "URL du worker",
+					"urlHint": "Par exemple http://doc-worker:8080 — l'adresse joignable par l'API sur son réseau.",
+					"secret": "Jeton du worker",
+					"clearSecret": "Retirer le jeton enregistré",
+					"test": "Tester le worker"
+				},
+				"ocr": {
+					"title": "OCR cloud",
+					"hint": "Un moteur facturé à la requête pour les analyses mal lues par le worker. C'est le niveau qui dépense de l'argent.",
+					"url": "Endpoint",
+					"urlHint": "Laissé vide, l'endpoint public du provider est utilisé.",
+					"folderId": "ID du dossier",
+					"folderIdHint": "Certains providers l'exigent ; il décide quel compte est facturé.",
+					"model": "Modèle",
+					"modelHint": "Quelle variante du moteur appeler. Vide conserve la valeur du déploiement.",
+					"secret": "Clé d'API",
+					"clearSecret": "Retirer la clé OCR enregistrée",
+					"test": "Tester l'OCR"
+				},
+				"vision": {
+					"title": "Modèle de vision",
+					"hint": "Le dernier niveau : il lit une page comme le ferait une personne. On ne lui envoie que des images, donc une page PDF doit d'être rastérisée par le worker.",
+					"url": "URL de base",
+					"urlHint": "Un endpoint compatible OpenAI, par exemple https://api.openai.com/v1.",
+					"model": "Modèle",
+					"modelHint": "Doit accepter les images. Obligatoire quand le niveau vise son propre endpoint.",
+					"secret": "Clé d'API",
+					"clearSecret": "Retirer la clé vision enregistrée",
+					"test": "Tester la vision",
+					"borrowedNote": "L'URL et la clé viennent du bloc d'extraction ci-dessus ; seul ce nom est lu ici."
+				},
+				"digital": {
+					"title": "Fichiers portant leur propre texte",
+					"hint": "Un .docx, .xlsx, .csv ou .txt se lit sans aucun niveau, même si les trois ci-dessus sont désactivés."
+				},
+				"escalation": {
+					"title": "Seuils d'escalade",
+					"hint": "Quand une lecture bon marché est assez mauvaise pour en tenter une meilleure. Chaque nombre désactive aussi son propre contrôle à 0.",
+					"minAvg": "Confiance moyenne minimale",
+					"minAvgHint": "La confiance par mot du moteur, moyennée sur la page. Seul Tesseract la donne mot à mot ; une métrique qu'un provider ne renvoie pas se lit comme inconnue, jamais comme mauvaise.",
+					"maxShare": "Mots incertains maximaux",
+					"maxShareHint": "La part des mots lus sous 0,50. 0,35 laisse un tiers de la page être fragile.",
+					"minWords": "Mots minimaux",
+					"minWordsHint": "Combien de mots une page doit donner avant d'appeler le niveau suivant.",
+					"budget": "Une étape escalade au plus une fois : la meilleure lecture gagne, rien de déjà rempli n'est annulé.",
+					"coverageNote": "À quel point le formulaire doit être rempli est un nombre par document, réglé sur le formulaire lui-même."
+				}
+			},
+			"test": "Tester",
+			"testOk": "Le modèle a répondu en {{ms}} ms.",
+			"testFailed": "Le fournisseur n'a pas répondu",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"saved": "Enregistré.",
+			"degradeNote": "Sans modèle, l'exécution n'échoue pas : les champs inaccessibles aux masques et motifs restent vides et l'étape signale un avertissement."
+		},
+		"imageProvider": {
+			"title": "Génération d'images",
+			"description": "Un point d'accès d'images compatible OpenAI, configuré une fois pour tout l'espace de travail. Quand quelqu'un demande une photo ou une image à un agent, celui-ci la génère ici et joint le résultat à la conversation.",
+			"loading": "Chargement des paramètres…",
+			"loadFailed": "Impossible de charger les paramètres du fournisseur d'images.",
+			"baseUrl": "URL de base",
+			"baseUrlHint": "URL de base de l'API sans le chemin : /images/generations est ajouté, p. ex. https://api.openai.com/v1.",
+			"model": "Modèle",
+			"modelHint": "L'identifiant du modèle chez le fournisseur, p. ex. gpt-image-1 ou dall-e-3.",
+			"defaultSize": "Taille par défaut",
+			"defaultSizeHint": "Utilisée quand l'agent n'en choisit pas, p. ex. 1024x1024. Tous les modèles n'acceptent pas toutes les tailles.",
+			"apiKey": "Clé API",
+			"apiKeySetPlaceholder": "Enregistrée — laissez vide pour la conserver",
+			"apiKeyPlaceholder": "Collez la clé",
+			"clearKey": "Supprimer la clé enregistrée",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"saved": "Enregistré.",
+			"test": "Tester la connexion",
+			"testOk": "La connexion fonctionne : image générée en {{ms}} ms.",
+			"testFailed": "La génération a échoué",
+			"hint": "Enregistrer suffit : l'outil generate_image de chaque agent utilise ces valeurs. Le bouton de test génère une image avec les valeurs actuelles du formulaire sans les enregistrer."
+		},
+		"nav": {
+			"llm": "Fournisseurs et modèles LLM",
+			"docauto": "Documents",
+			"workspace": "Espace de travail",
+			"signIn": "Connexion",
+			"branding": "Identité visuelle",
+			"sso": "Authentification unique",
+			"security": "Sécurité de connexion",
+			"embedding": "Embeddings",
+			"knowledge": "Bases de connaissances",
+			"connections": "Bases de données",
+			"meetings": "Fournisseurs de réunion",
+			"image": "Génération d'images",
+			"blocks": "Blocs d'automatisation",
+			"cost": "Coûts",
+			"mail": "Fournisseurs de messagerie"
+		},
+		"security": {
+			"roles": {
+				"title": "Rôles protégés",
+				"description": "Les règles ci-dessous s'appliquent aux personnes ayant l'un des rôles choisis. Activez Tous les rôles pour couvrir tout le monde, y compris les rôles créés plus tard.",
+				"all": "Tous les rôles"
+			},
+			"mfa": {
+				"title": "Exiger la validation en deux étapes",
+				"description": "Les personnes ayant un rôle protégé doivent configurer une application d'authentification avant de pouvoir se connecter par mot de passe. Les connexions SSO dépendent des paramètres multifacteur de votre fournisseur d'identité.",
+				"rolloutNote": "Celles qui ne l'ont pas encore configurée seront guidées lors de leur prochaine connexion."
+			},
+			"ip": {
+				"title": "Adresses IP autorisées",
+				"description": "Limite la connexion par mot de passe des rôles protégés à ces adresses. Laissez vide pour autoriser toute adresse.",
+				"hint": "Une adresse IP ou plage CIDR par ligne, par exemple 203.0.113.0/24. IPv4 et IPv6 sont pris en charge.",
+				"lockoutWarning": "Vérifiez que votre propre adresse est incluse, sinon vous risquez de perdre l'accès. La connexion SSO n'est pas concernée."
+			},
+			"ssoOnly": {
+				"title": "Connexion SSO uniquement",
+				"description": "Désactive la connexion par mot de passe pour tous les comptes, quel que soit leur rôle, sauf l'administrateur par défaut (le compte créé à partir de ADMIN_USERNAME). Tous les autres se connectent avec l'authentification unique, et leur mot de passe ne peut être ni défini, ni réinitialisé, ni modifié.",
+				"noProvider": "Activez d'abord un fournisseur SSO.",
+				"adminNote": "La page de connexion n'affiche que les fournisseurs SSO. L'administrateur par défaut se connecte via le lien « Se connecter en tant qu'administrateur » (ou /?admin=1), par exemple pour désactiver ce réglage si le fournisseur d'identité est indisponible."
+			},
+			"noRoles": "Aucun rôle n'est encore protégé : ces règles ne s'appliquent donc à personne.",
+			"errors": {
+				"invalidCidr": "L'une des entrées n'est pas une adresse IP ou une plage CIDR valide.",
+				"selfLockout": "Votre propre adresse IP doit figurer dans la liste, sinon vous vous verrouilleriez. Ajoutez-la et enregistrez à nouveau.",
+				"ssoOnlyNoProvider": "La connexion SSO uniquement nécessite au moins un fournisseur SSO activé.",
+				"saveFailed": "Échec de l'enregistrement. Veuillez réessayer.",
+				"loadFailed": "Impossible de charger les paramètres de sécurité de connexion."
+			}
+		},
+		"embedding": {
+			"title": "Fournisseur d'embeddings",
+			"description": "Comment les documents de la base de connaissances sont convertis en vecteurs pour la recherche sémantique. Chaque document et chaque requête sont traités par ce modèle.",
+			"provider": "Fournisseur",
+			"model": "Modèle",
+			"dimension": "{{count}} dimensions",
+			"baseUrl": "URL de base",
+			"baseUrlHint": "Incluez le préfixe de version de l'API, par ex. https://api.openai.com/v1. Pour Ollama, http://hôte:11434.",
+			"apiKey": "Clé API",
+			"apiKeyPlaceholder": "Collez la clé",
+			"apiKeySetPlaceholder": "Une clé est enregistrée — laissez vide pour la conserver",
+			"clearKey": "Supprimer la clé enregistrée",
+			"nativeNote": "Le fournisseur intégré fonctionne hors ligne et sans clé, mais il compare des mots, pas du sens. Passez à un modèle d'embeddings pour la qualité des réponses.",
+			"test": "Tester la connexion",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"saved": "Enregistré.",
+			"testOk": "Connexion OK : {{dimension}} dimensions en {{ms}} ms.",
+			"testFailed": "Le test a échoué",
+			"saveFailed": "Échec de l'enregistrement",
+			"loading": "Chargement…",
+			"loadFailed": "Impossible de charger la configuration des embeddings."
+		},
+		"knowledge": {
+			"title": "Bases de connaissances",
+			"description": "Une bibliothèque de l'espace de travail partagée par les agents qui y sont rattachés. Importez les documents ici, puis choisissez dans les réglages d'un agent les bases qu'il peut interroger — un agent ne lit que les bases auxquelles il est rattaché.",
+			"newBase": "Nouvelle base",
+			"disabled": "Cette installation n'a pas de base de données de connaissances configurée : rien ne peut encore être enregistré.",
+			"loading": "Chargement des bases de connaissances…",
+			"loadFailed": "Impossible de charger les bases de connaissances.",
+			"empty": {
+				"title": "Aucune base de connaissances",
+				"description": "Créez une base et importez les documents à partir desquels les agents doivent répondre."
+			},
+			"counts_one": "{{count}} document · {{chunks}} fragments",
+			"counts_many": "{{count}} de documents · {{chunks}} fragments",
+			"counts_other": "{{count}} documents · {{chunks}} fragments",
+			"chunking": "Fragments de {{size}} jetons, avec {{overlap}} jetons de recouvrement.",
+			"chunkingNote": "S'applique aux documents importés à partir de maintenant. Retraitez un document existant pour lui appliquer les nouveaux réglages.",
+			"edit": "Modifier la base",
+			"delete": "Supprimer la base",
+			"deleteDialog": {
+				"title": "Supprimer la base de connaissances ?",
+				"description_one": "« {{name}} » et son {{count}} document seront supprimés, et tous les agents rattachés perdront l'accès. Cette action est irréversible.",
+				"description_many": "« {{name}} » et ses {{count}} de documents seront supprimés, et tous les agents rattachés perdront l'accès. Cette action est irréversible.",
+				"description_other": "« {{name}} » et ses {{count}} documents seront supprimés, et tous les agents rattachés perdront l'accès. Cette action est irréversible.",
+				"cancel": "Annuler",
+				"deleting": "Suppression…",
+				"confirm": "Supprimer la base",
+				"error": "Impossible de supprimer la base de connaissances."
+			},
+			"formDialog": {
+				"createTitle": "Nouvelle base de connaissances",
+				"createDescription": "Un dossier pour les documents que les agents interrogent. Son découpage en fragments s'applique à tous les documents qui y sont importés.",
+				"editTitle": "Modifier la base de connaissances",
+				"editDescription": "Renommez la base, décrivez son contenu ou changez la façon dont les nouveaux documents sont découpés.",
+				"nameLabel": "Nom",
+				"namePlaceholder": "Manuel d'ingénierie",
+				"descriptionLabel": "Description",
+				"descriptionPlaceholder": "Que couvre cette base, et pour quelles tâches un agent doit-il l'utiliser ?",
+				"chunkSizeLabel": "Taille des fragments",
+				"chunkSizeHint": "Jetons par fragment, {{min}}–{{max}}.",
+				"chunkOverlapLabel": "Recouvrement des fragments",
+				"chunkOverlapHint": "Jetons partagés par des fragments voisins ; inférieur à la taille des fragments.",
+				"cancel": "Annuler",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"create": "Créer la base",
+				"nameTaken": "Une base de connaissances porte déjà ce nom.",
+				"invalidName": "Un nom est requis, 200 caractères au maximum.",
+				"invalidChunking": "La taille des fragments doit être comprise entre {{min}} et {{max}} jetons et le recouvrement doit être inférieur.",
+				"notFound": "Cette base de connaissances n'existe plus.",
+				"generic": "Impossible d'enregistrer la base de connaissances."
+			},
+			"documents": {
+				"title": "Documents",
+				"description": "PDF, Word (.docx), HTML, Markdown, texte brut, CSV ou JSON — 20 Mo maximum chacun.",
+				"upload": "Importer des documents",
+				"uploading": "Importation…",
+				"dropHint": "Déposez les fichiers ici ou sélectionnez-les",
+				"duplicate": "« {{name}} » est déjà dans cette base : rien n'a été importé deux fois.",
+				"uploadFailed": "Impossible d'importer « {{name}} » : {{reason}}",
+				"uploadFailedGeneric": "l'importation a échoué.",
+				"uploadTooLarge": "le fichier dépasse 20 Mo.",
+				"uploadUnsupported": "ce type de fichier ne peut pas être lu.",
+				"uploadEmpty": "le fichier ne contient aucun texte à indexer.",
+				"loading": "Chargement des documents…",
+				"loadFailed": "Impossible de charger les documents.",
+				"empty": {
+					"title": "Aucun document",
+					"description": "Importez un fichier : il devient interrogeable en quelques secondes."
+				},
+				"columns": {
+					"name": "Document",
+					"status": "État",
+					"chunks": "Fragments",
+					"actions": "Actions"
+				},
+				"status": {
+					"pending": "En attente",
+					"processing": "Traitement",
+					"ready": "Prêt",
+					"failed": "Échec"
+				},
+				"reprocess": "Retraiter",
+				"reprocessError": "Impossible de mettre le document en file d'attente pour un nouveau traitement.",
+				"delete": "Supprimer le document",
+				"deleteDialog": {
+					"title": "Supprimer le document ?",
+					"description_one": "« {{name}} » et son {{count}} fragment seront retirés de cette base.",
+					"description_many": "« {{name}} » et ses {{count}} de fragments seront retirés de cette base.",
+					"description_other": "« {{name}} » et ses {{count}} fragments seront retirés de cette base.",
+					"cancel": "Annuler",
+					"deleting": "Suppression…",
+					"confirm": "Supprimer",
+					"error": "Impossible de supprimer le document."
+				},
+				"mirrored": "Copie d'un document du projet — désactivez la synchronisation du projet pour la supprimer."
+			},
+			"sourceTypes": {
+				"upload": "Importé",
+				"project_doc": "Document du projet",
+				"web": "Page web"
+			},
+			"sources": {
+				"add": "Ajouter un lien",
+				"adding": "Récupération...",
+				"cancel": "Annuler",
+				"dialogTitle": "Ajouter une page web",
+				"dialogDescription": "Interstorm PRO récupère la page, conserve son texte lisible et l'indexe. La page est relue périodiquement pour que les réponses restent à jour.",
+				"urlLabel": "URL de la page",
+				"urlHint": "Le texte lisible est conservé ; les images, scripts et menus sont ignorés.",
+				"invalid": "Ceci ne ressemble pas à une adresse web. Indiquez http:// ou https://.",
+				"unreachable": "Impossible de récupérer la page. Vérifiez l'adresse et qu'elle est joignable depuis le serveur.",
+				"tooLarge": "La page est trop volumineuse pour être indexée (plus de 5 Mo de HTML).",
+				"error": "Impossible d'ajouter la page."
+			},
+			"sync": {
+				"title": "Documents du projet",
+				"description": "Gardez cette base à jour avec un projet : chaque document du projet est indexé ici, les modifications sont réindexées en moins d'une minute et les documents supprimés sont retirés.",
+				"projectLabel": "Projet",
+				"projectPlaceholder": "Choisir un projet",
+				"toggleLabel": "Copier les documents du projet",
+				"toggleHint": "Désactivé, les documents déjà copiés restent dans la base jusqu'à ce que vous les supprimiez.",
+				"save": "Enregistrer",
+				"saving": "Enregistrement...",
+				"needsProject": "Choisissez un projet avant d'activer la copie.",
+				"unknownProject": "Ce projet n'existe plus.",
+				"error": "Impossible d'enregistrer les paramètres de synchronisation."
+			},
+			"report": {
+				"title": "Rapport de réconciliation",
+				"description": "La base de connaissances n'a pas de clés étrangères vers le reste de Interstorm PRO : une passe périodique supprime donc ce qui a survécu à son propriétaire — liaisons vers des agents supprimés, copies de documents supprimés et liens vers des projets supprimés.",
+				"runNow": "Lancer maintenant",
+				"running": "En cours...",
+				"loadFailed": "Impossible de charger le rapport de réconciliation.",
+				"never": "Aucune passe n'a encore été exécutée.",
+				"lastRun": "Dernière passe : {{when}}",
+				"failed": "La passe ne s'est pas terminée : {{error}}",
+				"bindings": "Liaisons orphelines",
+				"documents": "Documents orphelins",
+				"bases": "Liens de base obsolètes",
+				"findings": "{{bindings}} liaisons orphelines, {{documents}} documents orphelins et {{bases}} liens de base obsolètes supprimés.",
+				"clean": "Tout est synchronisé ; rien à supprimer.",
+				"statuses": {
+					"running": "En cours",
+					"ok": "OK",
+					"failed": "Échec"
+				}
+			}
+		},
+		"connections": {
+			"title": "Connexions aux bases de données",
+			"description": "Bases de données en lecture seule que les agents qui y sont rattachés peuvent explorer. Chaque agent dispose de quatre outils : lister ses connexions, lister les tables, lire les colonnes d'une table et exécuter un seul SELECT. Le compte de la base de données devrait lui aussi être en lecture seule : c'est la garantie la plus forte.",
+			"newConnection": "Nouvelle connexion",
+			"loading": "Chargement des connexions…",
+			"loadFailed": "Impossible de charger les connexions. Réessayez.",
+			"emptyTitle": "Aucune connexion pour l'instant",
+			"emptyDescription": "Ajoutez une base de données, puis rattachez-la à un agent dans l'onglet Connaissances de cet agent.",
+			"readOnlyBadge": "Lecture seule",
+			"sharedBadge": "Partagé",
+			"test": "Tester",
+			"testing": "Test en cours…",
+			"testOk": "Connexion établie en {{ms}} ms · {{version}}",
+			"testOkNoVersion": "Connexion établie en {{ms}} ms",
+			"testFailed": "Échec de la connexion : {{error}}",
+			"testRequestFailed": "Le test n'a pas pu être lancé. Vérifiez les journaux du serveur et réessayez.",
+			"bindingNote": "Les connexions sont rattachées aux agents, et non l'inverse : un agent sans rattachement ne voit pas la connexion, même s'il en connaît le nom.",
+			"edit": "Modifier",
+			"deleteTitle": "Supprimer la connexion",
+			"deleteDescription": "Supprimer « {{name}} » ? Tous les agents rattachés perdent l'accès et le mot de passe enregistré est effacé. Cette action est irréversible.",
+			"deleteError": "Impossible de supprimer la connexion. Réessayez.",
+			"deleting": "Suppression…",
+			"confirmDelete": "Supprimer la connexion",
+			"cancel": "Annuler",
+			"form": {
+				"createTitle": "Nouvelle connexion",
+				"editTitle": "Modifier la connexion",
+				"createDescription": "Interstorm PRO accède à la base de données avec ce compte. Seules les instructions SELECT, SHOW et EXPLAIN sont autorisées, une à la fois.",
+				"editDescription": "Modifiez les paramètres ou remplacez le mot de passe. Un champ vide conserve celui qui est enregistré.",
+				"nameLabel": "Nom",
+				"namePlaceholder": "Réplique de facturation",
+				"engineLabel": "Moteur",
+				"hostLabel": "Hôte",
+				"hostPlaceholder": "db.internal",
+				"portLabel": "Port",
+				"portHint": "Laissez vide pour le port par défaut ({{port}}).",
+				"portInvalid": "Le port doit être compris entre 1 et 65535.",
+				"databaseLabel": "Base de données",
+				"databaseHint": "Le nom de la base (catalogue), pas celui du schéma.",
+				"usernameLabel": "Utilisateur",
+				"passwordLabel": "Mot de passe",
+				"passwordPlaceholderNew": "Sert à se connecter à la base de données",
+				"passwordPlaceholderEdit": "Enregistré — laissez vide pour le conserver",
+				"tlsLabel": "TLS",
+				"tlsDisable": "Non utilisé",
+				"tlsRequire": "Obligatoire",
+				"readOnlyLabel": "Lecture seule",
+				"readOnlyNote": "Toujours activé. Les outils de l'agent refusent tout sauf SELECT, SHOW et EXPLAIN : une connexion ne peut donc jamais modifier vos données.",
+				"invalid": "Vérifiez les champs : le nom, l'hôte, le port, la base et l'utilisateur sont obligatoires, et le port doit être compris entre 1 et 65535.",
+				"nameTaken": "Une autre connexion porte déjà ce nom.",
+				"notFound": "Cette connexion n'existe plus.",
+				"passwordUnreadable": "Le mot de passe enregistré n'a pas pu être déchiffré. Saisissez-le à nouveau.",
+				"generic": "Impossible d'enregistrer la connexion. Réessayez.",
+				"cancel": "Annuler",
+				"create": "Créer la connexion",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…"
+			},
+			"engines": {
+				"postgresql": "PostgreSQL",
+				"mysql": "MySQL",
+				"sqlserver": "SQL Server"
+			},
+			"onecTitle": "Publications 1C (OData)",
+			"onecDescription": "Le 1C de l'équipe, ouvert via sa publication OData. Un agent liste les entités des métadonnées de la publication et lit leurs lignes ; rien n'est jamais écrit en retour.",
+			"onecNewConnection": "Nouvelle connexion 1C",
+			"onecEmptyTitle": "Aucune publication 1C pour l'instant",
+			"onecEmptyDescription": "Publiez la base d'informations avec OData (la publication HTTP standard de 1C suffit), ajoutez-la ici puis associez-la à un agent.",
+			"onecTestOk": "1C a répondu en {{ms}} ms : {{count}} entités, par ex. {{sample}}",
+			"onecTestEmpty": "1C a répondu en {{ms}} ms, mais la publication n'expose aucune entité.",
+			"onecTestFailed": "1C n'a pas répondu : {{error}}",
+			"onecBindingNote": "L'association se fait sur l'agent (« Connaissances et données » → 1C). Le connecteur n'émet que des requêtes OData GET : rien ne peut être écrit en retour, et le compte de la publication devrait aussi être en lecture seule.",
+			"onecDeleteTitle": "Supprimer la connexion 1C",
+			"onecDeleteDescription": "Supprimer « {{name}} » ? Tous les agents associés perdent l'accès et le mot de passe stocké est effacé. Cette action est irréversible.",
+			"onecDeleteError": "Impossible de supprimer la connexion 1C. Réessayez.",
+			"onecForm": {
+				"createTitle": "Nouvelle connexion 1C",
+				"editTitle": "Modifier la connexion 1C",
+				"createDescription": "Interstorm PRO se connecte à la publication avec ce compte et lit ses métadonnées. Seules des requêtes GET sont envoyées.",
+				"editDescription": "Modifiez les informations ou remplacez le mot de passe. Un champ vide conserve celui qui est stocké.",
+				"namePlaceholder": "Comptabilité, base principale",
+				"urlLabel": "URL de la publication",
+				"urlPlaceholder": "https://1c.example.com/accounting/odata/standard.odata",
+				"urlHint": "Le dossier dans lequel la publication répond à $metadata, sans barre oblique finale.",
+				"urlInvalid": "L'URL doit commencer par http:// ou https:// et désigner un hôte.",
+				"databaseLabel": "Base d'informations",
+				"databasePlaceholder": "Comptabilité 3.0",
+				"databaseHint": "Facultatif et destiné aux humains : jamais envoyé à 1C.",
+				"readOnlyLabel": "Lecture seule",
+				"readOnlyNote": "Toujours activé. Le connecteur n'a aucune voie d'écriture : il n'émet que des requêtes OData GET, une publication ne peut donc jamais être modifiée depuis ici.",
+				"invalid": "Vérifiez les champs : un nom, une URL de publication et un utilisateur sont requis, et le nom de la base fait 128 caractères au plus.",
+				"create": "Créer la connexion 1C"
+			}
+		},
+		"meetings": {
+			"title": "Fournisseurs de réunion",
+			"description": "Où les enregistrements sont transcrits et les comptes rendus rédigés. Les valeurs enregistrées ici priment sur l'environnement du serveur ; un champ vide utilise l'environnement.",
+			"baseUrl": "URL de base",
+			"model": "Modèle",
+			"apiKey": "Clé d'API",
+			"apiKeyPlaceholder": "Collez la clé",
+			"apiKeySetPlaceholder": "Enregistrée — laissez vide pour la conserver",
+			"clearKey": "Supprimer la clé enregistrée",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"saved": "Enregistré",
+			"test": "Tester la connexion",
+			"testOk": "La connexion fonctionne ({{ms}} ms).",
+			"testFailed": "La connexion a échoué",
+			"loading": "Chargement des réglages…",
+			"loadFailed": "Impossible de charger les réglages des fournisseurs.",
+			"stt": {
+				"title": "Transcription (STT)",
+				"description": "Un service de transcription compatible OpenAI qui transforme l'enregistrement en texte.",
+				"baseUrlHint": "URL de base de l'API sans le chemin : /audio/transcriptions est ajouté.",
+				"language": "Langue",
+				"languageHint": "Code à deux lettres comme ru ou en ; vide détecte la langue."
+			},
+			"llm": {
+				"title": "Comptes rendus (LLM)",
+				"description": "Un service de chat compatible OpenAI qui rédige le compte rendu à partir de la transcription.",
+				"baseUrlHint": "URL de base de l'API sans le chemin : /chat/completions est ajouté."
+			}
+		},
+		"blocks": {
+			"title": "Blocs d'automatisation disponibles",
+			"description": "Choisissez les blocs intégrés proposés par le constructeur d'automatisations. Un bloc désactivé disparaît de la palette dans tous les projets.",
+			"hint": "Désactiver un bloc ne touche pas aux automatisations existantes : leurs nœuds continuent de s'exécuter. Cela empêche seulement d'ajouter ou de modifier des nœuds de ce type.",
+			"loading": "Chargement des blocs…",
+			"loadError": "Impossible de charger la liste des blocs.",
+			"saveError": "Impossible d'enregistrer la modification. Réessayez."
+		},
+		"drive": {
+			"title": "Disques cloud",
+			"description": "Comptes de disque avec lesquels les automatisations lisent des dossiers. Un bloc peut aussi lire un dossier entièrement public via son lien, ou le compte du membre : cela se règle sur le bloc et dans l'espace compte, pas ici.",
+			"newConnection": "Nouvelle connexion disque",
+			"emptyTitle": "Aucune connexion disque",
+			"emptyDescription": "Ajoutez un compte de disque pour que les automatisations lisent des dossiers : connectez-vous une fois ou collez un jeton d'accès. Un dossier entièrement public n'a besoin d'aucune connexion.",
+			"kindOauth": "Connecté",
+			"kindToken": "Jeton d'accès",
+			"needsSignIn": "Pas encore connecté — connectez-vous pour terminer",
+			"accountUnknown": "Compte pas encore vérifié",
+			"signIn": "Se connecter",
+			"signInFailed": "Impossible de démarrer la connexion. Réessayez.",
+			"oauthNotConfigured": "Cette installation n'a pas d'application OAuth configurée : la connexion est indisponible. Collez plutôt un jeton d'accès.",
+			"bindingNote": "Le bloc « Fichiers d'un dossier » choisit l'une de ces connexions. Les membres qui lisent un dossier en leur nom connectent leur propre compte dans l'espace compte.",
+			"deleteTitle": "Supprimer la connexion disque",
+			"deleteDescription": "Supprimer « {{name}} » ? Tous les blocs d'automatisation qui l'utilisent cesseront de lire le dossier et l'identifiant stocké sera effacé. Irréversible.",
+			"deleteError": "Impossible de supprimer la connexion disque. Réessayez.",
+			"testOk": "Connecté en tant que {{login}}.",
+			"testFailed": "Le disque n'a pas répondu : {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Interstorm PRO lit le dossier avec ce compte. Rien n'est jamais écrit sur le disque.",
+				"editDescription": "Changez le nom ou collez un nouveau jeton d'accès. Un jeton vide conserve celui qui est stocké.",
+				"namePlaceholder": "Fichiers du projet, disque commun",
+				"providerLabel": "Disque",
+				"credentialLabel": "Mode de connexion",
+				"credentialKinds": {
+					"oauth": "Se connecter à un compte",
+					"token": "Coller un jeton d'accès"
+				},
+				"credentialHints": {
+					"oauth": "Le navigateur ouvre Yandex une fois ; Interstorm PRO conserve le jeton de rafraîchissement et renouvelle l'accès elle-même.",
+					"token": "Le jeton est utilisé tel quel et cesse de fonctionner quand Yandex l'expire : la connexion doit alors être mise à jour."
+				},
+				"tokenLabel": "Jeton d'accès",
+				"tokenHint": "Créez-le dans Yandex ID pour une application autorisée à lire le disque. Il est stocké chiffré et n'est plus jamais affiché.",
+				"tokenPlaceholderNew": "Collez le jeton",
+				"tokenPlaceholderEdit": "Stocké — laissez vide pour le conserver",
+				"invalid": "Vérifiez les champs : le nom est obligatoire et le jeton collé ne peut pas être vide.",
+				"accessRevoked": "Yandex a refusé cet identifiant. Reconnectez-vous ou collez un nouveau jeton.",
+				"createAndSignIn": "Créer et se connecter"
+			}
+		},
+		"secrets": {
+			"title": "Secrets HTTP",
+			"description": "Des valeurs nommées qu'un bloc d'automatisation référence au lieu de stocker l'identifiant dans le scénario, où toute personne pouvant le lire le verrait.",
+			"newSecret": "Nouveau secret",
+			"emptyTitle": "Aucun secret pour l'instant",
+			"emptyDescription": "Enregistrez ici une clé d'API ou un jeton, puis référencez-le depuis un bloc d'appel d'API ou d'envoi de document sous la forme secret:<id>.",
+			"loading": "Chargement des secrets…",
+			"loadFailed": "Impossible de charger les secrets. Réessayez.",
+			"updated": "Mis à jour le {{date}}",
+			"copyReference": "Copier la référence",
+			"copied": "Copié",
+			"deleteTitle": "Supprimer le secret",
+			"deleteDescription": "Supprimer « {{name}} » ? Tout bloc qui le référence échouera lors de sa prochaine exécution.",
+			"deleteError": "Impossible de supprimer le secret.",
+			"usageNote": "Une valeur enregistrée peut être remplacée mais jamais relue. Renommer un secret ne la redemande pas.",
+			"form": {
+				"editTitle": "Modifier le secret",
+				"createTitle": "Nouveau secret",
+				"create": "Créer le secret",
+				"description": "Le nom est ce que choisit l'auteur de l'automatisation ; la valeur est envoyée telle quelle et n'est plus jamais affichée.",
+				"nameLabel": "Nom",
+				"namePlaceholder": "EDI, API de facturation…",
+				"valueLabel": "Valeur",
+				"valuePlaceholderNew": "Collez le jeton",
+				"valuePlaceholderEdit": "Laissez vide pour conserver la valeur enregistrée",
+				"valueHintNew": "Stockée chiffrée. Personne ne peut la relire.",
+				"valueHintEdit": "Saisissez une nouvelle valeur uniquement pour remplacer l'existante.",
+				"nameTaken": "Un secret porte déjà ce nom ici.",
+				"valueUnreadable": "La valeur enregistrée ne se déchiffre pas avec la clé actuelle — saisissez-la de nouveau.",
+				"notFound": "Ce secret n'existe plus.",
+				"invalid": "Le nom ou la valeur dépasse sa limite.",
+				"generic": "Impossible d'enregistrer le secret."
+			}
+		},
+		"cost": {
+			"title": "Affichage des coûts",
+			"description": "Choisissez la seule devise visible par les membres et les valeurs qui convertissent le montant en dollars du fournisseur. Les membres ne voient que le résultat ; le montant brut reste pour vous.",
+			"currencyLabel": "Devise d'affichage",
+			"usd": "Dollars",
+			"rub": "Roubles",
+			"factorLabel": "Coefficient dollar",
+			"factorHint": "Multiplie chaque coût en dollars avant l'affichage. 1 = exactement ce que le fournisseur a facturé. Plage de 0,1 à 10.",
+			"rateLabel": "Roubles par dollar",
+			"rateHint": "Ce qu'un dollar vous coûte réellement. Obligatoire pour afficher des roubles. Plage de 0,01 à 100000.",
+			"preview": "Un dialogue de {{usd}} s'affiche {{amount}}",
+			"updated": "Mis à jour par {{name}} · {{date}}",
+			"updatedNoName": "Mis à jour {{date}}",
+			"errors": {
+				"factorRange": "Le coefficient dollar doit être compris entre {{min}} et {{max}}.",
+				"rateRange": "Les roubles par dollar doivent être compris entre {{min}} et {{max}}.",
+				"rateRequired": "Indiquez les roubles par dollar avant de choisir les roubles.",
+				"rejected": "Le serveur a refusé ces valeurs. Vérifiez les plages.",
+				"loadFailed": "Impossible de charger les paramètres de coût.",
+				"saveFailed": "Impossible d'enregistrer les paramètres de coût."
+			}
+		},
+		"attachLimits": {
+			"title": "Limites des pièces jointes",
+			"description": "Ce que les personnes peuvent apporter dans une conversation depuis leur propre machine. Les fichiers arrivent dans un bac sable qui exécute du code, d'où leur place près de la politique de connexion.",
+			"extensions": "Extensions bloquées",
+			"extensionsHint": "Séparées par virgule ou saut de ligne, sans le point : exe bloque report.exe.",
+			"maxFile": "Fichier le plus volumineux",
+			"maxFiles": "Fichiers par message",
+			"maxTurn": "Volume maximal par message",
+			"unitMiB": "Mio",
+			"direct": "Envoi direct",
+			"directHint": "Au-delà de la limite ci-dessus, le fichier part du navigateur vers le magasin de fichiers par blocs de 5 MiB, sans que l’API le garde. Son texte n’est pas extrait — l’agent reçoit quand même le fichier complet dans le bac à sable.",
+			"directMax": "Plus gros fichier direct",
+			"tooManyExtensions": "{{count}} extensions au maximum.",
+			"outOfRange": "Saisissez un entier entre {{min}} et {{max}}.",
+			"errors": {
+				"loadFailed": "Impossible de charger la politique des pièces jointes.",
+				"saveFailed": "Impossible d'enregistrer la politique des pièces jointes."
+			}
+		},
+		"mail": {
+			"title": "Applications de connexion messagerie",
+			"description": "Là où le navigateur est envoyé quand une boîte se connecte via le fournisseur plutôt qu’un mot de passe d’application. Un identifiant client par fournisseur, pour tout l’espace de travail.",
+			"loadFailed": "Impossible de charger les applications.",
+			"add": "Enregistrer",
+			"edit": "Modifier",
+			"remove": "Supprimer l’enregistrement",
+			"configured": "Enregistrée",
+			"notConfigured": "Non enregistrée",
+			"notConfiguredHint": "Aucune connexion via ce fournisseur pour l’instant ; les mots de passe d’application fonctionnent encore.",
+			"secretMissing": "Aucun secret enregistré",
+			"lastUpdated": "Mise à jour {{at}}",
+			"deleteFailed": "Impossible de supprimer l’enregistrement.",
+			"delete": {
+				"title": "Supprimer l’enregistrement ?",
+				"description": "Les boîtes déjà connectées via {{provider}} gardent leur accès jusqu’à expiration ; aucune nouvelle boîte ne pourra l’utiliser.",
+				"confirm": "Supprimer"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 for Business",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "Application {{provider}}",
+				"editTitle": "Modifier {{provider}}",
+				"description": "Les valeurs proviennent de l’enregistrement d’application du fournisseur. Le secret est stocké côté serveur et jamais réaffiché.",
+				"clientId": "ID client",
+				"clientIdHint": "L’ID d’application (client) affiché par le fournisseur sur la page de présentation.",
+				"clientSecret": "Secret client",
+				"clientSecretHint": "Affiché une fois à la création. Chiffré au repos et illisible ensuite.",
+				"clientSecretEditHint": "Laissez-le vide pour conserver l’existant ; n’en saisissez un nouveau qu’après rotation par le fournisseur.",
+				"clientSecretKept": "Conserve l’existant",
+				"redirectUrl": "URI de redirection",
+				"redirectUrlHint": "Ajoutez cette adresse exacte à l’enregistrement du fournisseur, sinon il refusera de renvoyer un code.",
+				"scopes": "Permissions",
+				"scopesHint": "Séparés par espaces ou virgules, tels que le fournisseur les nomme ; vide pour ses valeurs par défaut.",
+				"authorizeUrl": "URL d’autorisation",
+				"tokenUrl": "URL de jeton",
+				"endpointsHint": "Connus pour ces fournisseurs ; ne les remplacez que pour un locataire derrière sa propre passerelle.",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"cancel": "Annuler",
+				"errors": {
+					"invalid": "L’ID client et les URL doivent être valides.",
+					"generic": "Impossible d’enregistrer."
+				}
+			}
+		}
+	},
+	"serviceAccounts": {
+		"searchPlaceholder": "Rechercher par nom ou description…",
+		"header": {
+			"title": "Comptes de service",
+			"description": "Comptes non humains avec leurs propres clés d'API et rôles, pour les intégrations, la CI et l'automatisation.",
+			"newAccount": "Nouveau compte de service"
+		},
+		"empty": {
+			"title": "Aucun compte de service pour l'instant",
+			"description": "Créez-en un pour donner à une intégration sa propre identité et sa propre clé d'API.",
+			"create": "Créer un compte de service"
+		},
+		"errors": {
+			"loadFailed": "Échec du chargement des comptes de service",
+			"tryAgain": "Actualisez la page et réessayez."
+		},
+		"noPermission": {
+			"title": "Vous n'avez pas l'autorisation de voir les comptes de service",
+			"description": "Demandez l'accès à un administrateur de l'espace de travail."
+		},
+		"table": {
+			"columnAccount": "Compte",
+			"columnActions": "Actions",
+			"noDescription": "Aucune description",
+			"changeRoleAction": "Modifier les rôles",
+			"editAction": "Modifier le compte de service",
+			"deleteAction": "Supprimer le compte de service",
+			"columnRole": "Rôles"
+		},
+		"formDialog": {
+			"createTitle": "Nouveau compte de service",
+			"editTitle": "Modifier le compte de service",
+			"createDescription": "Il démarre sans aucune permission. Créez-lui des clés d'API, puis attribuez-lui des rôles.",
+			"editDescription": "Modifiez le nom, la description ou l'avatar. Les clés d'API et les rôles se gèrent séparément.",
+			"nameLabel": "Nom",
+			"namePlaceholder": "p. ex. Bot de déploiement CI",
+			"descriptionLabel": "Description",
+			"descriptionPlaceholder": "À quoi sert ce compte ?",
+			"cancel": "Annuler",
+			"create": "Créer",
+			"creating": "Création…",
+			"save": "Enregistrer",
+			"saving": "Enregistrement…",
+			"avatar": {
+				"change": "Changer l'avatar",
+				"remove": "Supprimer l'avatar",
+				"uploading": "Envoi…",
+				"errors": {
+					"invalidType": "Utilisez une image PNG, JPEG, WebP ou GIF.",
+					"tooLarge": "L'image doit faire 5 Mo ou moins.",
+					"uploadFailed": "Impossible d'envoyer l'avatar. Réessayez.",
+					"removeFailed": "Impossible de supprimer l'avatar. Réessayez."
+				}
+			},
+			"errors": {
+				"nameInvalid": "Le nom doit comporter entre 1 et 100 caractères.",
+				"descriptionTooLong": "La description est trop longue (1000 caractères maximum).",
+				"notFound": "Ce compte de service n'existe plus.",
+				"generic": "Une erreur s'est produite. Réessayez."
+			}
+		},
+		"deleteDialog": {
+			"title": "Supprimer le compte de service",
+			"description": "Supprimer « {{name}} » ? Ses clés d'API cessent de fonctionner immédiatement, et ses rôles et appartenances aux projets sont retirés. Cette action est irréversible.",
+			"cancel": "Annuler",
+			"confirm": "Supprimer",
+			"deleting": "Suppression…",
+			"error": "Impossible de supprimer le compte de service. Réessayez."
+		},
+		"keys": {
+			"nameLabel": "Nom de la clé",
+			"namePlaceholder": "p. ex. GitHub Actions",
+			"expiryLabel": "Expire le",
+			"expiryOptional": "(facultatif)",
+			"create": "Créer la clé",
+			"creating": "Création…",
+			"empty": "Aucune clé d'API pour l'instant.",
+			"revokeAria": "Révoquer la clé {{name}}",
+			"reveal": {
+				"title": "Copiez votre nouvelle clé d'API",
+				"description": "C'est la seule fois où la clé complète est affichée. Conservez-la en lieu sûr ; si vous la perdez, créez-en une nouvelle.",
+				"copyAria": "Copier la clé",
+				"copied": "Copiée dans le presse-papiers",
+				"done": "Terminé"
+			},
+			"errors": {
+				"nameRequired": "Donnez un nom à la clé.",
+				"nameTooLong": "Le nom de la clé est trop long (100 caractères maximum).",
+				"createFailed": "Impossible de créer la clé. Connectez-vous avec votre compte (pas une clé d'API) et réessayez.",
+				"revokeFailed": "Impossible de révoquer la clé. Réessayez.",
+				"copyFailed": "Impossible de copier dans le presse-papiers. Sélectionnez la clé et copiez-la manuellement."
+			},
+			"revoke": {
+				"title": "Révoquer la clé d'API",
+				"description": "Révoquer « {{name}} » ? Tout ce qui l'utilise cesse de fonctionner immédiatement. Cette action est irréversible.",
+				"cancel": "Annuler",
+				"confirm": "Révoquer la clé",
+				"revoking": "Révocation…"
+			},
+			"count": "Clés d'API : {{count}}",
+			"newKey": "Nouvelle clé",
+			"createFirst": "Créer la première clé",
+			"createDialog": {
+				"title": "Créer une clé d'API",
+				"description": "La clé s'authentifie en tant que ce compte. Elle n'est affichée qu'une seule fois, juste après sa création.",
+				"cancel": "Annuler"
+			},
+			"row": {
+				"created": "Créée le {{date}}",
+				"expires": "Expire le {{date}}",
+				"noExpiry": "Sans expiration",
+				"lastUsed": "Dernière utilisation le {{date}}",
+				"neverUsed": "Jamais utilisée"
+			}
+		},
+		"roleDialog": {
+			"title": "Modifier les rôles",
+			"description": "Choisissez les rôles d'espace de travail de {{name}}. Il pourra faire exactement ce que ces rôles autorisent.",
+			"assign": "Enregistrer les rôles",
+			"assigning": "Enregistrement…",
+			"fullAccessWarning": "Ce rôle accorde toutes les permissions. Quiconque détient une clé d'API de ce compte aurait un accès complet."
+		},
+		"detail": {
+			"notFound": {
+				"title": "Compte de service introuvable",
+				"description": "Il a peut-être été supprimé."
+			},
+			"roles": {
+				"description": "Ce que ce compte peut faire dans l'espace de travail. Un nouveau compte n'en a aucun.",
+				"none": "Aucun rôle : ce compte ne peut encore rien faire.",
+				"change": "Modifier les rôles",
+				"noneHint": "Attribuez un rôle pour qu'il puisse agir.",
+				"readOnly": "Vous pouvez voir les rôles de ce compte, mais pas les modifier."
+			},
+			"badge": "Compte de service",
+			"tabs": {
+				"overview": "Aperçu",
+				"apiKeys": "Clés d'API",
+				"roles": "Rôles"
+			},
+			"overview": {
+				"descriptionHint": "Affichée dans la liste des comptes et lors de l'invitation dans un projet.",
+				"saveChanges": "Enregistrer les modifications",
+				"saved": "Enregistré",
+				"saveFailed": "Impossible d'enregistrer les modifications. Réessayez.",
+				"idLabel": "ID",
+				"createdLabel": "Créé le",
+				"updatedLabel": "Modifié le",
+				"deleteTitle": "Supprimer ce compte de service",
+				"deleteHint": "Ses clés d'API cessent de fonctionner et ses rôles et appartenances aux projets sont retirés."
+			}
+		}
+	},
+	"git": {
+		"cancel": "Annuler",
+		"setup": {
+			"dialogTitle": "Configurer {{provider}} sur {{host}}",
+			"dialogDescription": "Interstorm PRO va créer sur {{host}} une identité de bot que les agents utilisent pour cloner, pousser et travailler sur {{changeRequests}}. Vous serez redirigé vers {{host}} pour l'approuver, puis ramené ici.",
+			"name": "Nom de l'app (facultatif)",
+			"nameHelp": "Nom sous lequel le bot apparaît sur la plateforme. Laissez vide pour utiliser la valeur par défaut.",
+			"org": "Organisation (facultatif)",
+			"orgHelp": "Laissez vide pour la créer sous votre propre compte.",
+			"start": "Continuer vers {{host}}",
+			"submitToken": "Enregistrer",
+			"public": "Autoriser l'installation sur d'autres comptes (app publique)",
+			"publicHelp": "Nécessaire lorsque les projets utilisent des dépôts de différents utilisateurs ou organisations. Une app privée ne peut être installée que sur le compte qui la possède.",
+			"next": "Suivant",
+			"tokenDescription": "Interstorm PRO se connecte à {{host}} avec un jeton d'accès que vous y créez. À l'étape suivante, vous le collez.",
+			"host": "Hôte",
+			"hostHelp": "L'adresse de votre instance, par exemple gitlab.example.com.",
+			"kind": {
+				"label": "Se connecter avec",
+				"app": {
+					"title": "Application",
+					"help": "Interstorm PRO crée une application sur {{provider}} pour vous. L'accès est limité aux dépôts sur lesquels vous l'installez."
+				},
+				"bot_user": {
+					"title": "Jeton d'accès",
+					"help": "Collez un jeton d'accès de projet ou de groupe. Interstorm PRO agit comme son utilisateur bot."
+				},
+				"token": {
+					"title": "Jeton d'accès",
+					"help": "Collez un jeton d'accès personnel. Il agit comme son propriétaire : utilisez un compte machine dédié."
+				}
+			},
+			"scope": {
+				"label": "Disponible pour",
+				"project": {
+					"title": "Ce projet uniquement",
+					"help": "Seul ce projet peut lier des dépôts via cette connexion."
+				},
+				"workspace": {
+					"title": "Tous les projets",
+					"help": "Tous les projets de l'espace de travail peuvent lier des dépôts via cette connexion.",
+					"noPermission": "Nécessite l'autorisation d'espace de travail pour gérer les connexions Git."
+				},
+				"none": "Vous n'avez pas l'autorisation d'ajouter des connexions ici."
+			}
+		},
+		"delete": {
+			"button": "Retirer",
+			"title": "Supprimer cette connexion ?",
+			"description": "Les dépôts liés via {{name}} sur {{host}} cessent de fonctionner tant que vous ne les reconnectez pas via une autre connexion. L'application ou le jeton n'est pas supprimé sur la plateforme ; supprimez-le là-bas si vous n'en avez plus besoin.",
+			"confirm": "Supprimer la connexion",
+			"usage": {
+				"title": "Dépôts qui l'utilisent ({{count}}) :",
+				"others": "Plus {{count}} dans d'autres projets.",
+				"consequence": "Ils restent liés mais n'ont plus d'identifiants : les agents ne peuvent pas les utiliser. Reconnectez ensuite chacun à une autre connexion."
+			}
+		},
+		"callback": {
+			"working": "Finalisation de la configuration…",
+			"workingHint": "Veuillez garder cette page ouverte.",
+			"failedTitle": "La configuration n'a pas pu être terminée",
+			"back": "Retour aux paramètres Git"
+		},
+		"errors": {
+			"generic": "Une erreur s'est produite. Veuillez réessayer.",
+			"setupInvalid": "Ce lien de configuration est invalide, expiré ou déjà utilisé. Relancez la configuration.",
+			"identityExists": "Une identité existe déjà ici. Retirez-la d'abord pour en configurer une nouvelle.",
+			"publicUrlRequired": "L'URL publique de l'instance n'est pas configurée (PUBLIC_URL) ; la plateforme ne peut donc pas l'atteindre.",
+			"providerUnavailable": "Le plugin du fournisseur Git est indisponible. Vérifiez qu'il est installé et activé.",
+			"providerRejected": "La plateforme a refusé la demande. Vérifiez les autorisations du compte utilisé.",
+			"notFound": "Introuvable."
+		},
+		"copy": "Copier",
+		"copied": "Copié"
+	}
+}

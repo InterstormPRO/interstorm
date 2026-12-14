@@ -1,0 +1,100 @@
+{
+	"language": {
+		"label": "Idioma",
+		"toggleTooltip": "Idioma: {{language}} — haz clic para cambiar"
+	},
+	"brand": {
+		"logoAlt": "Logo de Interstorm PRO"
+	},
+	"theme": {
+		"label": "Tema",
+		"light": "Claro",
+		"dark": "Oscuro",
+		"auto": "Automático",
+		"cycleTooltip": "Tema: {{mode}} — haz clic para cambiar",
+		"modeAutoTooltip": "Modo de tema: automático (sistema). Haz clic para cambiar al modo claro.",
+		"modeTooltip": "Modo de tema: {{mode}}. Haz clic para cambiar de modo."
+	},
+	"nav": {
+		"home": "Inicio",
+		"administration": "Administración",
+		"globalRoles": "Roles globales",
+		"users": "Usuarios",
+		"plugins": "Plugins",
+		"allProjects": "Todos los proyectos",
+		"project": "Proyecto",
+		"meetings": "Reuniones",
+		"agents": "Agentes",
+		"environments": "Entornos",
+		"conversations": "Conversaciones",
+		"automation": "Automatización",
+		"team": "Equipo",
+		"settings": "Configuración",
+		"changelog": "Novedades",
+		"activity": "Actividad",
+		"serviceAccounts": "Cuentas de servicio",
+		"mail": "Correo"
+	},
+	"projectSwitcher": {
+		"projects": "Proyectos",
+		"yourProjects": "Tus proyectos",
+		"noProjectsYet": "Aún no hay proyectos",
+		"newProject": "Nuevo proyecto",
+		"loadingMore": "Cargando más…"
+	},
+	"interactions": {
+		"title": "Interacciones",
+		"timeline": "Cronología",
+		"productBacklog": "Backlog del producto",
+		"plannedSprints": "Sprints en borrador",
+		"completedSprints": "Sprints completados"
+	},
+	"docs": {
+		"documentation": "Documentación",
+		"noDocumentsYet": "Aún no hay documentos",
+		"emptyFolder": "Carpeta vacía",
+		"add": "Añadir",
+		"newDocument": "Nuevo documento",
+		"newFolder": "Nueva carpeta",
+		"newFolderDefaultName": "Nueva carpeta",
+		"newSubfolder": "Nueva subcarpeta",
+		"rename": "Cambiar nombre",
+		"delete": "Eliminar",
+		"untitled": "Sin título",
+		"errors": {
+			"titleInvalid": "Ese título no es válido.",
+			"folderNameInvalid": "Ese nombre de carpeta no es válido.",
+			"renameFailed": "No se pudo cambiar el nombre. Inténtalo de nuevo.",
+			"moveIntoSelf": "Una carpeta no se puede mover dentro de sí misma ni de una de sus subcarpetas.",
+			"moveFailed": "No se pudo mover el elemento. Inténtalo de nuevo."
+		},
+		"moveToTop": "Mover al nivel superior"
+	},
+	"notifications": {
+		"title": "Notificaciones",
+		"empty": "Aún no hay notificaciones",
+		"loadingMore": "Cargando…",
+		"markAllAsRead": "Marcar todas como leídas",
+		"muteSound": "Silenciar sonido de notificaciones",
+		"unmuteSound": "Activar sonido de notificaciones",
+		"text": {
+			"assigned": "{{actor}} te asignó la tarea #{{taskNumber}} — {{taskTitle}}",
+			"mentioned": "{{actor}} te mencionó en #{{taskNumber}} — {{taskTitle}}",
+			"question": "{{actor}} te hizo una pregunta en {{title}}",
+			"mentionedInDoc": "{{actor}} te mencionó en el documento {{title}}",
+			"automation": "Automatización: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} te invitó a una reunión"
+		},
+		"untitledConversation": "Conversación sin título",
+		"globalChat": "Chat global",
+		"untitledDocument": "Documento sin título"
+	},
+	"userMenu": {
+		"signIn": "Iniciar sesión",
+		"myProfile": "Cuenta",
+		"apiKeys": "Claves de API",
+		"logOut": "Cerrar sesión",
+		"loggingOut": "Cerrando sesión…",
+		"sendFeedback": "Enviar comentarios"
+	}
+}

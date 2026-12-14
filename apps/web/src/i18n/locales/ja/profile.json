@@ -1,0 +1,255 @@
+{
+	"page": {
+		"title": "アカウント",
+		"subtitle": "プロフィール、サインインのセキュリティ、アクセスを管理します。"
+	},
+	"fields": {
+		"fullName": "氏名",
+		"fullNamePlaceholder": "氏名を入力してください",
+		"email": "メールアドレス",
+		"emailPlaceholder": "メールアドレスを入力してください",
+		"notSet": "未設定",
+		"username": "ユーザー名"
+	},
+	"actions": {
+		"editProfile": "プロフィールを編集",
+		"saveChanges": "変更を保存",
+		"saving": "保存中…",
+		"cancel": "キャンセル"
+	},
+	"errors": {
+		"updateFailed": "プロフィールの更新に失敗しました。もう一度お試しください。",
+		"invalidEmail": "有効なメールアドレスを入力してください。",
+		"emailTaken": "このメールアドレスは既に別のアカウントで使用されています。"
+	},
+	"avatar": {
+		"change": "アバターを変更",
+		"remove": "アバターを削除",
+		"uploading": "アップロード中…",
+		"errors": {
+			"invalidType": "PNG、JPEG、WEBP、GIF形式の画像を選択してください。",
+			"tooLarge": "画像は5MB以下にしてください。",
+			"uploadFailed": "アバターのアップロードに失敗しました。もう一度お試しください。",
+			"removeFailed": "アバターの削除に失敗しました。もう一度お試しください。"
+		}
+	},
+	"joinedOn": "{{date}}に参加",
+	"changePassword": {
+		"title": "パスワードを変更",
+		"description": "アカウントのパスワードを更新します。",
+		"descriptionMustChange": "続行する前に新しいパスワードを設定してください。",
+		"temporaryPasswordNotice": "アカウントに仮パスワードが設定されています。今すぐ変更してください。",
+		"success": "パスワードを変更しました。",
+		"fields": {
+			"currentPassword": "現在のパスワード",
+			"newPassword": "新しいパスワード",
+			"confirmPassword": "新しいパスワード（確認）",
+			"passwordPlaceholder": "••••••••",
+			"newPasswordHint": "8文字以上で、現在のパスワードとは異なるものを設定してください。"
+		},
+		"aria": {
+			"showCurrentPassword": "現在のパスワードを表示",
+			"hideCurrentPassword": "現在のパスワードを非表示",
+			"showNewPassword": "新しいパスワードを表示",
+			"hideNewPassword": "新しいパスワードを非表示",
+			"showConfirmPassword": "確認用パスワードを表示",
+			"hideConfirmPassword": "確認用パスワードを非表示"
+		},
+		"actions": {
+			"submit": "パスワードを変更",
+			"updating": "更新中…"
+		},
+		"errors": {
+			"currentPasswordRequired": "現在のパスワードを入力してください。",
+			"currentPasswordIncorrect": "現在のパスワードが正しくありません。",
+			"passwordLoginDisabled": "このワークスペースではパスワードでのサインインが無効になっているため、パスワードを変更できません。シングルサインオンでサインインしてください。",
+			"sessionExpired": "セッションの有効期限が切れました。再度ログインしてください。",
+			"serverError": "サーバーで問題が発生しました。もう一度お試しください。",
+			"changeFailed": "パスワードの変更に失敗しました。"
+		}
+	},
+	"apiKeys": {
+		"title": "APIキー",
+		"subtitle": "APIキーを使用すると、セッションCookieを使わずにAPIリクエストを認証できます。パスワードと同様に厳重に管理し、決して他人と共有しないでください。",
+		"empty": "APIキーはまだありません。作成して始めましょう。",
+		"yourKeys": {
+			"title": "あなたのキー",
+			"description": "キーは識別用に先頭8文字のみ表示されます。"
+		},
+		"table": {
+			"name": "名前",
+			"prefix": "プレフィックス",
+			"created": "作成日",
+			"expires": "有効期限",
+			"lastUsed": "最終使用日"
+		},
+		"actions": {
+			"newKey": "新規キー",
+			"cancel": "キャンセル",
+			"creating": "作成中…",
+			"createKey": "キーを作成",
+			"done": "完了",
+			"revoking": "失効処理中…",
+			"revokeKey": "キーを失効",
+			"revokeKeyAria": "キーを失効",
+			"copyKeyAria": "キーをコピー"
+		},
+		"createDialog": {
+			"title": "APIキーを作成",
+			"description": "後で識別しやすいように、わかりやすい名前を付けてください。",
+			"nameLabel": "名前",
+			"namePlaceholder": "例: CIパイプライン、ローカル開発",
+			"expiryLabel": "有効期限",
+			"expiryOptional": "（任意）"
+		},
+		"revealDialog": {
+			"title": "APIキーを作成しました",
+			"description": "今すぐ新しいキーをコピーしてください。次回からは表示できません。",
+			"copied": "クリップボードにコピーしました！"
+		},
+		"revokeDialog": {
+			"title": "APIキーを失効",
+			"confirmPrefix": "本当に失効しますか",
+			"confirmSuffix": "？このキーを使用しているリクエストはすぐに使用できなくなります。"
+		},
+		"errors": {
+			"nameRequired": "名前を空にすることはできません。",
+			"nameTooLong": "名前は100文字以内で入力してください。",
+			"createFailed": "キーの作成に失敗しました。もう一度お試しください。",
+			"copyFailed": "コピーに失敗しました。キーを手動でコピーしてください。"
+		}
+	},
+	"nav": {
+		"profile": "プロフィール",
+		"security": "セキュリティ",
+		"apiKeys": "API キー",
+		"preferences": "通知",
+		"drive": "ディスク"
+	},
+	"preferences": {
+		"title": "通知",
+		"subtitle": "通知の受け取り方を選択します。"
+	},
+	"security": {
+		"title": "セキュリティ",
+		"subtitle": "アカウントを保護し、サインイン方法を管理します。",
+		"mfa": {
+			"title": "2 段階認証",
+			"description": "サインイン時に、パスワードに加えて認証アプリのコードを求めます。",
+			"on": "オン",
+			"off": "オフ",
+			"enable": "2 段階認証を設定",
+			"recoveryLeft": "残りのリカバリーコード: {{count}}",
+			"recoveryLow": "リカバリーコードが残り少なくなっています。アクセスできなくなる前に新しいコードを生成してください。",
+			"codeOrRecovery": "認証コードまたはリカバリーコード",
+			"codes": {
+				"copy": "コピー",
+				"copied": "コピーしました",
+				"download": "ダウンロード"
+			},
+			"errors": {
+				"generic": "問題が発生しました。もう一度お試しください。",
+				"invalidCode": "コードが無効か、すでに使用されています。",
+				"unavailable": "2 段階認証は利用できません。サーバーに暗号化キーが設定されていません。管理者にお問い合わせください。",
+				"load": "2 段階認証の状態を読み込めませんでした。"
+			},
+			"setup": {
+				"title": "2 段階認証を設定",
+				"description": "1Password、Google Authenticator、Authy などの認証アプリを使用します。",
+				"scan": "認証アプリでこの QR コードをスキャンしてください。",
+				"orEnterKey": "スキャンできない場合は、このキーを入力してください。",
+				"copyKey": "設定キーをコピー",
+				"qrLabel": "2 段階認証の設定用 QR コード",
+				"codeLabel": "アプリに表示される 6 桁のコードを入力",
+				"verify": "確認して有効にする",
+				"codesTitle": "リカバリーコードを保存",
+				"codesDescription": "認証アプリにアクセスできなくなった場合、各コードを 1 回だけ使用できます。",
+				"codesWarning": "これらのコードは今回のみ表示されます。閉じる前に安全な場所に保管してください。",
+				"saved": "保存しました"
+			},
+			"disable": {
+				"button": "オフにする",
+				"title": "2 段階認証をオフにする",
+				"description": "アカウントはパスワードのみで保護されます。確認のため現在のコードを入力してください。",
+				"confirm": "オフにする"
+			},
+			"regenerate": {
+				"button": "新しいリカバリーコード",
+				"title": "新しいリカバリーコードを生成",
+				"description": "既存のリカバリーコードはすべて置き換えられます。確認のため現在のコードを入力してください。",
+				"confirm": "生成",
+				"doneTitle": "新しいリカバリーコード"
+			}
+		},
+		"passkeys": {
+			"title": "パスキー",
+			"description": "コードの代わりに、指紋・顔・画面ロック・セキュリティキーを2段階目の認証としてサインインできます。",
+			"add": "パスキーを追加",
+			"unsupported": "このブラウザーはパスキーに対応していません。",
+			"empty": "パスキーはまだ追加されていません。",
+			"added": "{{date}} に追加",
+			"lastUsed": "最終使用: {{date}}",
+			"neverUsed": "未使用",
+			"removeLabel": "{{name}} を削除",
+			"defaultName": "パスキー",
+			"addTitle": "パスキーを追加",
+			"addDescription": "わかりやすい名前を付けて、ブラウザーの案内に従ってください。",
+			"nameLabel": "名前",
+			"namePlaceholder": "例: 会社のノートPC",
+			"continue": "続行",
+			"removeTitle": "パスキーを削除",
+			"removeDescription": "「{{name}}」ではサインインできなくなります。確認のため、いずれかのパスキーで承認を求められます。",
+			"remove": "削除",
+			"errors": {
+				"load": "パスキーを読み込めませんでした。",
+				"cancelled": "パスキーの確認がキャンセルされたか、タイムアウトしました。",
+				"alreadyRegistered": "このデバイスまたはキーはすでにパスキーとして登録されています。",
+				"limit": "パスキーの上限に達しました。先にいずれかを削除してください。",
+				"invalid": "パスキーを確認できませんでした。もう一度お試しください。",
+				"generic": "問題が発生しました。もう一度お試しください。"
+			}
+		}
+	},
+	"drive": {
+		"title": "クラウドディスク",
+		"subtitle": "あなた自身のディスクアカウントです。あなたのアカウントに紐づいた自動化ブロックはあなたとしてフォルダーを読み取り、このアクセスを見たり取り消したりできるのはあなただけです。",
+		"loading": "アカウントを読み込み中…",
+		"loadFailed": "アカウントを読み込めませんでした。もう一度お試しください。",
+		"emptyTitle": "接続されたアカウントはありません",
+		"emptyDescription": "自動化がフォルダーを読めるようディスクアカウントを接続します。あなた個人に共有されたフォルダーは、共有アカウントではなくあなたとして読み取られます。",
+		"accountUnknown": "アカウントは未確認です",
+		"kindOauth": "サインイン済み",
+		"kindToken": "アクセストークン",
+		"delete": "アカウントを切断",
+		"connectTitle": "アカウントを接続",
+		"connectHint": "名前はあなた用です。自動化があなたのアカウント一覧に表示します。",
+		"nameLabel": "名前",
+		"namePlaceholder": "自分の Yandex Disk",
+		"signIn": "Yandex にサインイン",
+		"tokenLabel": "アクセストークン",
+		"tokenPlaceholder": "トークンを貼り付け",
+		"tokenHint": "ディスク読み取り権限を持つアプリケーションとして Yandex ID で作成します。暗号化して保存され、Yandex が失効させると動作しなくなります。",
+		"connectToken": "トークンで接続",
+		"connecting": "接続中…",
+		"privacyNote": "認証情報はあなただけのものです。管理者も他のメンバーも見たり使ったりできません。取り消すと、あなたのアカウントに紐づく自動化ブロックは他人のフォルダーを読む代わりに一時停止します。",
+		"oauthNotConfigured": "このビルドには OAuth アプリケーションが設定されていないため、サインインは使えません。アクセストークンを貼り付けてください。",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "ディスクを接続中…",
+			"workingHint": "Yandex がアクセスを確認しました。トークンを保存しています。",
+			"doneTitle": "ディスクを接続しました",
+			"doneHint": "自動化はこのアカウントでフォルダーを読めるようになりました。",
+			"failedTitle": "ディスクを接続できませんでした",
+			"failedHint": "同意リンクの期限切れ、キャンセル、または応答の検証失敗です。元のページからやり直してください。",
+			"back": "戻る"
+		},
+		"errors": {
+			"tokenRefused": "ディスクがこのトークンを拒否しました。有効で、ディスク読み取り権限があるか確認してください。",
+			"tokenRequired": "アカウントを接続するにはアクセストークンを貼り付けてください。",
+			"deleteFailed": "アカウントを切断できませんでした。もう一度お試しください。",
+			"generic": "問題が発生しました。もう一度お試しください。"
+		}
+	}
+}

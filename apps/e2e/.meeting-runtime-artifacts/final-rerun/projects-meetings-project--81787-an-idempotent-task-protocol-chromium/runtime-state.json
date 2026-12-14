@@ -1,0 +1,48 @@
+{
+  "projectId": "498cb7d6-6040-497a-8cf3-7920a1e875c8",
+  "sourceTaskId": "91f68224-1bc8-400b-817d-da384a9f2713",
+  "secondTaskId": "595a00c3-8f6d-4665-a851-269925958b99",
+  "meetingId": "0c14868c-789d-44f6-99e1-54873df6ed7d",
+  "guestToken": "eZc8zB9tEC18lWZtg6H8beph2ZLdIkd7Q8XZEKbh-w8",
+  "finalMeeting": {
+    "id": "0c14868c-789d-44f6-99e1-54873df6ed7d",
+    "project_id": "498cb7d6-6040-497a-8cf3-7920a1e875c8",
+    "title": "Runtime meeting 9XP8W",
+    "description": "Consent, Egress, STT and protocol verification",
+    "scheduled_at": "2026-11-25T15:24:11.689523Z",
+    "duration_minutes": 30,
+    "source_task_id": "91f68224-1bc8-400b-817d-da384a9f2713",
+    "created_by": "5ff61635-7edd-41c9-a8d8-1b2e3cb7adb3",
+    "room_name": "meeting-ac1cd36a-2b54-4970-be2a-e84889d62bcb",
+    "status": "ended",
+    "recording_status": "ready",
+    "transcription_status": "ready",
+    "protocol_attachment_status": "ready",
+    "actual_started_at": "2026-11-25T15:24:18.078654Z",
+    "actual_ended_at": "2026-11-25T15:24:40.187519Z",
+    "recording_started_at": "2026-11-25T15:24:20.89462Z",
+    "recording_ended_at": "2026-11-25T15:24:40.45329Z",
+    "processing_attempts": 1,
+    "created_at": "2026-11-25T15:24:11.689523Z",
+    "updated_at": "2026-11-25T15:24:46.564156Z"
+  },
+  "attachments": [
+    {
+      "id": "62e34a8c-04e6-4534-8f95-8d469ae04261",
+      "task_id": "91f68224-1bc8-400b-817d-da384a9f2713",
+      "protocol_file_id": "40e6f038-938b-4f53-b168-4ef2531347f3",
+      "comment_id": "67ae9a87-7f56-429a-8135-c68b9141b4be",
+      "created_at": "2026-11-25T15:24:46.494849Z",
+      "updated_at": "2026-11-25T15:24:46.555599Z"
+    },
+    {
+      "id": "111028b7-3d7e-45a0-8d30-e80eee3d5810",
+      "task_id": "595a00c3-8f6d-4665-a851-269925958b99",
+      "protocol_file_id": "40e6f038-938b-4f53-b168-4ef2531347f3",
+      "audio_file_id": "671c77b6-1ce5-4c22-8148-405c71996c12",
+      "comment_id": "3bab6d65-c29c-4a93-b91a-5f814154a2f5",
+      "created_at": "2026-11-25T15:24:46.815651Z",
+      "updated_at": "2026-11-25T15:24:46.948234Z"
+    }
+  ]
+}

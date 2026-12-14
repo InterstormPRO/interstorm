@@ -1,0 +1,886 @@
+name: scripts-pr-ci
+
+on:
+  pull_request:
+    paths:
+      - "scripts/install.sh"
+      - "scripts/upgrade.sh"
+      - "scripts/build-images.sh"
+      - "scripts/install-interstorm-skills.sh"
+      - "scripts/tests/test_external_valkey.py"
+      - "scripts/tests/test_meetings_install.py"
+      - "docs/guides/install-skills.md"
+      - "deploy/docker-compose.prod.yml"
+      - "deploy/caddy/Caddyfile"
+      - "deploy/livekit/**"
+      - "deploy/meetings.env.example"
+      - ".github/workflows/scripts-pr-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scripts-pr-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  external-valkey:
+    name: External Redis/Valkey install and upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Check connection preservation and service scaling
+        run: python3 scripts/tests/test_external_valkey.py
+
+  download-source:
+    name: Release and fork download sources
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Check release, branch, and image repository selection
+        run: python3 scripts/tests/test_external_valkey.py DownloadSourceTests
+
+  meetings-and-local-images:
+    name: Meetings profile and locally built images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      - name: Check the meetings profile, .env keys, and local image pins
+        run: python3 scripts/tests/test_meetings_install.py
+
+  # ---------------------------------------------------------------------------
+  # 1. Lint — shellcheck (preinstalled on the runner image), fast feedback
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Shellcheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Run shellcheck
+        run: shellcheck --shell=bash scripts/install.sh scripts/upgrade.sh scripts/build-images.sh scripts/install-interstorm-skills.sh
+
+  # ---------------------------------------------------------------------------
+  # 2. install.sh smoke test — runs the real script fully non-interactively
+  #    (INTERSTORM_YES=1 INTERSTORM_START=no, so it stops after writing .env and never
+  #    pulls images). Seeding docker-compose.yml/caddy/Caddyfile ahead of time
+  #    trips install.sh's own "already exists — skipping download" branch, so
+  #    this validates against *this branch's* deploy assets rather than the
+  #    latest published release. `docker compose config` then confirms the
+  #    generated .env actually satisfies every variable docker-compose.prod.yml
+  #    requires — catching drift between the two that shellcheck can't see.
+  # ---------------------------------------------------------------------------
+  install-smoke:
+    name: install.sh smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Run install.sh against bundled defaults
+        env:
+          INTERSTORM_YES: "1"
+          INTERSTORM_START: "no"
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/install-seed-bundled"
+          mkdir -p "$WORK/caddy" "$WORK/livekit"
+          cp deploy/docker-compose.prod.yml "$WORK/docker-compose.yml"
+          cp deploy/caddy/Caddyfile "$WORK/caddy/Caddyfile"
+          cp deploy/livekit/livekit.yaml "$WORK/livekit/livekit.yaml"
+          INTERSTORM_DIR="$WORK" bash scripts/install.sh
+          cd "$WORK"
+          docker compose --env-file .env config >/dev/null
+
+      - name: Run install.sh against external DB, S3, no agent runner, external web
+        env:
+          INTERSTORM_YES: "1"
+          INTERSTORM_START: "no"
+          DATABASE_URL: postgres://user:pass@externalhost:5432/dbname
+          STORAGE_PROVIDER: s3
+          STORAGE_BUCKET: my-bucket
+          STORAGE_ACCESS_KEY_ID: AKIAEXAMPLE
+          STORAGE_SECRET_ACCESS_KEY: secretexample
+          INTERSTORM_AGENT_RUNNER: "no"
+          INTERSTORM_WEB: external
+          INTERSTORM_ADDRESS: interstorm.example.com
+        run: |
+          set -euo pipefail
+          WORK="$RUNNER_TEMP/install-seed-external"
+          mkdir -p "$WORK/caddy" "$WORK/livekit"
+          cp deploy/docker-compose.prod.yml "$WORK/docker-compose.yml"
+          cp deploy/caddy/Caddyfile "$WORK/caddy/Caddyfile"
+          cp deploy/livekit/livekit.yaml "$WORK/livekit/livekit.yaml"
+          INTERSTORM_DIR="$WORK" bash scripts/install.sh
+          cd "$WORK"
+          docker compose --env-file .env config >/dev/null
+
+  # ---------------------------------------------------------------------------
+  # 3. upgrade.sh smoke test — seeds a synthetic old-style installation (an
+  #    .env predating several migrations this script performs: the legacy
+  #    INTERSTORM_AI_AGENT name, an OpenHands-based AGENT_SERVER_IMAGE, and the
+  #    pre-Caddy gateway/backup/INTERSTORM_WEB variables) and runs the real script
+  #    non-interactively against it.
+  #
+  #    Unlike install.sh, upgrade.sh always downloads a fresh
+  #    docker-compose.yml/Caddyfile from GitHub and always ends with a real
+  #    `docker compose pull && up -d` — there's no local-file escape hatch and
+  #    no dry-run flag. Rather than pulling real interstormpro/* images from Docker
+  #    Hub (rate-limited for anonymous/fork-PR pulls, and this repo's
+  #    DOCKERHUB_TOKEN secret isn't available on fork PRs anyway), `docker`
+  #    is stood in with a stub that fakes just enough output for upgrade.sh's
+  #    control flow to run to completion for real. Only the GitHub release
+  #    download (small static files, no auth needed) touches the network.
+  #
+  #    Asserts on the resulting .env (did every migration actually apply?)
+  #    and on the exact `docker compose up` invocation upgrade.sh would have
+  #    run (did the scaling inference converge correctly?).
+  #
+  #    Also covers the storage backend migration (MinIO -> RustFS): with a
+  #    real "minio" container reported by the fake docker compose ps, the
+  #    upgrade must be refused (no files touched) unless told which way to
+  #    go — INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 (proceeds, removes the old
+  #    container, and repoints .env at rustfs) or INTERSTORM_KEEP_MINIO=1
+  #    (proceeds, leaves the old container running untouched, .env
+  #    unchanged) — and the same two recovery cases for an install already
+  #    stuck with a stale minio config from before this guard existed (no
+  #    "minio" in the fake ps output at all): with a rustfs container
+  #    already running, must self-heal .env on its own — nothing left to
+  #    decide — rather than silently leaving the api service unable to
+  #    start, the way a live incident on this exact scenario once did; with
+  #    neither container running, there's no already-working endpoint to
+  #    self-heal onto, so it goes through the same ask-or-refuse guard (and
+  #    the same INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 / INTERSTORM_KEEP_MINIO=1
+  #    escape hatches) as the live-container case instead of guessing.
+  # ---------------------------------------------------------------------------
+  upgrade-smoke:
+    name: upgrade.sh smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Install fake docker on PATH
+        run: |
+          set -euo pipefail
+          echo "WORK=$RUNNER_TEMP/upgrade-seed" >> "$GITHUB_ENV"
+          echo "FAKE_DOCKER_LOG=$RUNNER_TEMP/docker-calls.log" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/fake-bin"
+          cat <<'SCRIPT' > "$RUNNER_TEMP/fake-bin/docker"
+          #!/usr/bin/env bash
+          # Fakes just enough of `docker`/`docker compose` for upgrade.sh's
+          # non-interactive control flow to complete without a real daemon or
+          # image pulls. See the upgrade-smoke job in scripts-pr-ci.yml.
+          set -euo pipefail
+          echo "$*" >> "$FAKE_DOCKER_LOG"
+          case "$1" in
+          info)
+          exit 0
+          ;;
+          pull|rmi)
+          exit 0
+          ;;
+          image)
+          # `image inspect --format ... <ref>`: only the pre-upgrade agent-server
+          # image "exists" locally, so capturing the post-migration ref instead
+          # (not pulled yet) records nothing and the rmi assertion below fails.
+          if [[ "${1:-} ${2:-}" == "image inspect" && "${!#}" == "${FAKE_DOCKER_LOCAL_IMAGE:-}" ]]; then
+          echo "sha256:old-agent-server"
+          exit 0
+          fi
+          exit 1
+          ;;
+          compose)
+          shift
+          if [[ "${1:-}" == "--env-file" ]]; then
+          shift 2
+          fi
+          case "$1" in
+          version|pull|up)
+          exit 0
+          ;;
+          ps)
+          printf '%s\n' "${FAKE_DOCKER_PS_SERVICES:-}"
+          exit 0
+          ;;
+          images)
+          printf '%s\n' "${FAKE_DOCKER_IMAGE_IDS:-}"
+          exit 0
+          ;;
+          *)
+          echo "fake docker compose: unhandled subcommand '$1'" >&2
+          exit 1
+          ;;
+          esac
+          ;;
+          *)
+          echo "fake docker: unhandled command '$1'" >&2
+          exit 1
+          ;;
+          esac
+          SCRIPT
+          chmod +x "$RUNNER_TEMP/fake-bin/docker"
+          echo "$RUNNER_TEMP/fake-bin" >> "$GITHUB_PATH"
+
+      - name: Seed a synthetic old-style installation
+        run: |
+          set -euo pipefail
+          mkdir -p "$WORK/livekit"
+          cp deploy/livekit/livekit.yaml "$WORK/livekit/livekit.yaml"
+          echo '# placeholder — unconditionally overwritten by upgrade.sh before use' > "$WORK/docker-compose.yml"
+          cat <<'ENV' > "$WORK/.env"
+          INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:1.0.0
+          INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:1.0.0
+          INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:1.0.0
+          INTERSTORM_AI_AGENT_IMAGE=ghcr.io/openhands/agent-server:0.9.0
+          INTERSTORM_AI_AGENT=yes
+          PUBLIC_URL=https://old.example.com
+          ADMIN_USERNAME=admin
+          ADMIN_PASSWORD=oldpassword123
+          JWT_SECRET=deadbeef
+          POSTGRES_DB=interstorm
+          POSTGRES_USER=interstorm
+          POSTGRES_PASSWORD=oldpgpass
+          DATABASE_URL=
+          STORAGE_PROVIDER=rustfs
+          STORAGE_ENDPOINT=rustfs:9000
+          STORAGE_REGION=us-east-1
+          STORAGE_BUCKET=interstorm
+          STORAGE_ACCESS_KEY_ID=oldaccesskey
+          STORAGE_SECRET_ACCESS_KEY=oldsecretkey
+          STORAGE_USE_SSL=false
+          ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000
+          AGENT_API_KEY=oldagentkey
+          INTERNAL_API_KEY=oldinternalkey
+          AGENT_SERVER_IMAGE=ghcr.io/openhands/agent-server:latest
+          ENV
+
+      - name: Run upgrade.sh non-interactively
+        env:
+          INTERSTORM_YES: "1"
+          # Reported by the fake `docker compose ps -a --services` so the
+          # INTERSTORM_WEB backfill guesses "bundled" (a real container named "web"
+          # was found); agent-runner is migrated via the legacy INTERSTORM_AI_AGENT
+          # name above instead, so its own guess-from-container branch never
+          # runs.
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+          # Images the stack "runs on" before the upgrade — each should be
+          # passed to `docker rmi` afterwards. The agent-server image is the
+          # .env value *before* the OpenHands migration rewrites it.
+          FAKE_DOCKER_IMAGE_IDS: |
+            sha256:old-api
+            sha256:old-web
+          FAKE_DOCKER_LOCAL_IMAGE: ghcr.io/openhands/agent-server:latest
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          INTERSTORM_DIR="$WORK" bash scripts/upgrade.sh
+
+      - name: Verify migrated .env and the resulting compose invocation
+        run: |
+          set -euo pipefail
+          cd "$WORK"
+          ls .env.bak.* >/dev/null
+          ls docker-compose.yml.bak.* >/dev/null
+          grep -qx 'INTERSTORM_AGENT_RUNNER=yes' .env
+          grep -qx 'INTERSTORM_AGENT_RUNNER_IMAGE=ghcr.io/interstormpro/interstorm-agent-runner:1.0.0' .env
+          grep -qx 'AGENT_SERVER_IMAGE=ghcr.io/interstormpro/interstorm-agent-server-goose:latest' .env
+          grep -qx 'SITE_ADDRESS=old.example.com' .env
+          grep -qx 'GATEWAY_HTTPS_PORT=443' .env
+          grep -qx 'BACKUP_ENABLED=true' .env
+          grep -qx 'INTERSTORM_WEB=bundled' .env
+          grep -qx 'SSH_BASTION_PORT_RANGE_START=' .env
+          test -d backups
+          up_line="$(grep '^compose .* up ' "$FAKE_DOCKER_LOG")"
+          if [[ "$up_line" == *"--scale"* ]]; then
+            echo "expected no --scale flags (every service should have resolved to 'keep running'), got: $up_line" >&2
+            exit 1
+          fi
+          for id in sha256:old-api sha256:old-web sha256:old-agent-server; do
+            if ! grep -qx "rmi $id" "$FAKE_DOCKER_LOG"; then
+              echo "expected old image $id to be removed; docker calls were:" >&2
+              cat "$FAKE_DOCKER_LOG" >&2
+              exit 1
+            fi
+          done
+          echo "All upgrade.sh migration assertions passed."
+
+      - name: Verify INTERSTORM_PRUNE_IMAGES=no keeps old images
+        env:
+          INTERSTORM_YES: "1"
+          INTERSTORM_PRUNE_IMAGES: "no"
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+          FAKE_DOCKER_IMAGE_IDS: sha256:old-api
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          INTERSTORM_DIR="$WORK" bash scripts/upgrade.sh
+          if grep -q '^rmi ' "$FAKE_DOCKER_LOG"; then
+            echo "expected no docker rmi with INTERSTORM_PRUNE_IMAGES=no, got:" >&2
+            grep '^rmi ' "$FAKE_DOCKER_LOG" >&2
+            exit 1
+          fi
+          echo "INTERSTORM_PRUNE_IMAGES=no skipped image cleanup."
+
+      - name: Seed a synthetic install with a live MinIO container
+        run: |
+          set -euo pipefail
+          WORK2="$RUNNER_TEMP/upgrade-seed-minio"
+          echo "WORK2=$WORK2" >> "$GITHUB_ENV"
+          mkdir -p "$WORK2"
+          echo '# placeholder — must stay untouched by the hard-stop below' > "$WORK2/docker-compose.yml"
+          # Same shape as the old-style installation seeded above — a bare-bones
+          # .env would fail for unrelated reasons once the hard-stop is
+          # acknowledged and the rest of upgrade.sh's migration logic runs.
+          cat <<'ENV' > "$WORK2/.env"
+          INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:1.0.0
+          INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:1.0.0
+          INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:1.0.0
+          INTERSTORM_AI_AGENT_IMAGE=ghcr.io/openhands/agent-server:0.9.0
+          INTERSTORM_AI_AGENT=yes
+          PUBLIC_URL=https://old.example.com
+          ADMIN_USERNAME=admin
+          ADMIN_PASSWORD=oldpassword123
+          JWT_SECRET=deadbeef
+          POSTGRES_DB=interstorm
+          POSTGRES_USER=interstorm
+          POSTGRES_PASSWORD=oldpgpass
+          DATABASE_URL=
+          STORAGE_PROVIDER=minio
+          STORAGE_ENDPOINT=minio:9000
+          STORAGE_REGION=us-east-1
+          STORAGE_BUCKET=interstorm
+          STORAGE_ACCESS_KEY_ID=oldaccesskey
+          STORAGE_SECRET_ACCESS_KEY=oldsecretkey
+          STORAGE_USE_SSL=false
+          ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000
+          AGENT_API_KEY=oldagentkey
+          INTERNAL_API_KEY=oldinternalkey
+          AGENT_SERVER_IMAGE=ghcr.io/openhands/agent-server:latest
+          ENV
+
+      - name: Run upgrade.sh against it — expect the storage-migration hard-stop
+        env:
+          # Unlike the seed above (no "minio" in the list), this run's fake
+          # `docker compose ps -a --services` reports a real, currently-running
+          # minio container — the exact condition the hard-stop in upgrade.sh's
+          # "Storage backend migration" section exists to catch.
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+            minio
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          if INTERSTORM_YES=1 INTERSTORM_DIR="$WORK2" bash scripts/upgrade.sh > "$RUNNER_TEMP/hard-stop-output.log" 2>&1; then
+            echo "expected upgrade.sh to exit non-zero (a live MinIO container should block the upgrade), but it succeeded" >&2
+            cat "$RUNNER_TEMP/hard-stop-output.log" >&2
+            exit 1
+          fi
+          grep -q "bundled MinIO container with real attachment data" "$RUNNER_TEMP/hard-stop-output.log"
+          grep -q "INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1" "$RUNNER_TEMP/hard-stop-output.log"
+          # Nothing should have been touched — the check runs before any backup/download.
+          grep -qx '# placeholder — must stay untouched by the hard-stop below' "$WORK2/docker-compose.yml"
+          if ls "$WORK2"/.env.bak.* >/dev/null 2>&1; then
+            echo "expected no .env backup — the hard-stop should fire before any file is touched" >&2
+            exit 1
+          fi
+          echo "Storage-migration hard-stop fired as expected, with no side effects."
+
+      - name: Re-run with INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 — expect it to proceed
+        env:
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+            minio
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          INTERSTORM_YES=1 INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 INTERSTORM_DIR="$WORK2" bash scripts/upgrade.sh
+          up_line="$(grep '^compose .* up ' "$FAKE_DOCKER_LOG")"
+          if [[ "$up_line" != *"--remove-orphans"* ]]; then
+            echo "expected --remove-orphans (the now-migrated-away-from minio container should be cleaned up), got: $up_line" >&2
+            exit 1
+          fi
+          # The whole point of acknowledging: .env must actually point at the
+          # new backend once the old one is gone, or the api service is left
+          # trying to reach a hostname --remove-orphans just deleted.
+          grep -qx 'STORAGE_PROVIDER=rustfs' "$WORK2/.env"
+          grep -qx 'STORAGE_ENDPOINT=rustfs:9000' "$WORK2/.env"
+          echo "Acknowledged migration proceeded as expected."
+
+      - name: Seed a third synthetic install with a live MinIO container (for the keep-it test)
+        run: |
+          set -euo pipefail
+          WORK3="$RUNNER_TEMP/upgrade-seed-minio-keep"
+          echo "WORK3=$WORK3" >> "$GITHUB_ENV"
+          mkdir -p "$WORK3"
+          echo '# placeholder' > "$WORK3/docker-compose.yml"
+          cat <<'ENV' > "$WORK3/.env"
+          INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:1.0.0
+          INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:1.0.0
+          INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:1.0.0
+          INTERSTORM_AI_AGENT_IMAGE=ghcr.io/openhands/agent-server:0.9.0
+          INTERSTORM_AI_AGENT=yes
+          PUBLIC_URL=https://old.example.com
+          ADMIN_USERNAME=admin
+          ADMIN_PASSWORD=oldpassword123
+          JWT_SECRET=deadbeef
+          POSTGRES_DB=interstorm
+          POSTGRES_USER=interstorm
+          POSTGRES_PASSWORD=oldpgpass
+          DATABASE_URL=
+          STORAGE_PROVIDER=minio
+          STORAGE_ENDPOINT=minio:9000
+          STORAGE_REGION=us-east-1
+          STORAGE_BUCKET=interstorm
+          STORAGE_ACCESS_KEY_ID=oldaccesskey
+          STORAGE_SECRET_ACCESS_KEY=oldsecretkey
+          STORAGE_USE_SSL=false
+          ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000
+          AGENT_API_KEY=oldagentkey
+          INTERNAL_API_KEY=oldinternalkey
+          AGENT_SERVER_IMAGE=ghcr.io/openhands/agent-server:latest
+          ENV
+
+      - name: Run upgrade.sh with INTERSTORM_KEEP_MINIO=1 — expect it to proceed without touching MinIO
+        env:
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+            minio
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          INTERSTORM_YES=1 INTERSTORM_KEEP_MINIO=1 INTERSTORM_DIR="$WORK3" bash scripts/upgrade.sh
+          up_line="$(grep '^compose .* up ' "$FAKE_DOCKER_LOG")"
+          if [[ "$up_line" == *"--remove-orphans"* ]]; then
+            echo "expected no --remove-orphans (it would tear down the MinIO container being kept), got: $up_line" >&2
+            exit 1
+          fi
+          if [[ "$up_line" != *"--scale rustfs=0"* ]]; then
+            echo "expected --scale rustfs=0 (no need to also start rustfs alongside the kept minio), got: $up_line" >&2
+            exit 1
+          fi
+          # Left exactly as they were — still pointed at the container that's
+          # being kept, not silently switched to rustfs the way the
+          # acknowledge path above does.
+          grep -qx 'STORAGE_PROVIDER=minio' "$WORK3/.env"
+          grep -qx 'STORAGE_ENDPOINT=minio:9000' "$WORK3/.env"
+          echo "INTERSTORM_KEEP_MINIO=1 proceeded as expected, without touching the existing MinIO container."
+
+      - name: Seed a fourth synthetic install already stuck with an orphaned storage config
+        run: |
+          set -euo pipefail
+          WORK4="$RUNNER_TEMP/upgrade-seed-minio-orphaned"
+          echo "WORK4=$WORK4" >> "$GITHUB_ENV"
+          mkdir -p "$WORK4"
+          echo '# placeholder' > "$WORK4/docker-compose.yml"
+          cat <<'ENV' > "$WORK4/.env"
+          INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:1.0.0
+          INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:1.0.0
+          INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:1.0.0
+          INTERSTORM_AI_AGENT_IMAGE=ghcr.io/openhands/agent-server:0.9.0
+          INTERSTORM_AI_AGENT=yes
+          PUBLIC_URL=https://old.example.com
+          ADMIN_USERNAME=admin
+          ADMIN_PASSWORD=oldpassword123
+          JWT_SECRET=deadbeef
+          POSTGRES_DB=interstorm
+          POSTGRES_USER=interstorm
+          POSTGRES_PASSWORD=oldpgpass
+          DATABASE_URL=
+          STORAGE_PROVIDER=minio
+          STORAGE_ENDPOINT=minio:9000
+          STORAGE_REGION=us-east-1
+          STORAGE_BUCKET=interstorm
+          STORAGE_ACCESS_KEY_ID=oldaccesskey
+          STORAGE_SECRET_ACCESS_KEY=oldsecretkey
+          STORAGE_USE_SSL=false
+          ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000
+          AGENT_API_KEY=oldagentkey
+          INTERNAL_API_KEY=oldinternalkey
+          AGENT_SERVER_IMAGE=ghcr.io/openhands/agent-server:latest
+          ENV
+
+      - name: Run upgrade.sh against it — expect it to self-heal, not silently do nothing
+        env:
+          # No "minio" in this list — reproduces a live incident where an
+          # earlier, unprotected removal had already deleted the minio
+          # container before this run, leaving .env stale with nothing left
+          # for the guard above to catch. rustfs is present and healthy, as
+          # it would be after any real upgrade reached this point.
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+            rustfs
+            rustfs-init
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          INTERSTORM_YES=1 INTERSTORM_DIR="$WORK4" bash scripts/upgrade.sh > "$RUNNER_TEMP/recovery-output.log" 2>&1
+          grep -q "Found STORAGE_PROVIDER=minio in .env with no minio container left to serve it" "$RUNNER_TEMP/recovery-output.log"
+          grep -qx 'STORAGE_PROVIDER=rustfs' "$WORK4/.env"
+          grep -qx 'STORAGE_ENDPOINT=rustfs:9000' "$WORK4/.env"
+          echo "Orphaned storage config self-healed as expected."
+
+      - name: Seed a fifth synthetic install stuck with an orphaned storage config and no rustfs to fall back on either
+        run: |
+          set -euo pipefail
+          WORK5="$RUNNER_TEMP/upgrade-seed-minio-orphaned-no-rustfs"
+          echo "WORK5=$WORK5" >> "$GITHUB_ENV"
+          mkdir -p "$WORK5"
+          echo '# placeholder — must stay untouched by the hard-stop below' > "$WORK5/docker-compose.yml"
+          cat <<'ENV' > "$WORK5/.env"
+          INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:1.0.0
+          INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:1.0.0
+          INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:1.0.0
+          INTERSTORM_AI_AGENT_IMAGE=ghcr.io/openhands/agent-server:0.9.0
+          INTERSTORM_AI_AGENT=yes
+          PUBLIC_URL=https://old.example.com
+          ADMIN_USERNAME=admin
+          ADMIN_PASSWORD=oldpassword123
+          JWT_SECRET=deadbeef
+          POSTGRES_DB=interstorm
+          POSTGRES_USER=interstorm
+          POSTGRES_PASSWORD=oldpgpass
+          DATABASE_URL=
+          STORAGE_PROVIDER=minio
+          STORAGE_ENDPOINT=minio:9000
+          STORAGE_REGION=us-east-1
+          STORAGE_BUCKET=interstorm
+          STORAGE_ACCESS_KEY_ID=oldaccesskey
+          STORAGE_SECRET_ACCESS_KEY=oldsecretkey
+          STORAGE_USE_SSL=false
+          ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000
+          AGENT_API_KEY=oldagentkey
+          INTERNAL_API_KEY=oldinternalkey
+          AGENT_SERVER_IMAGE=ghcr.io/openhands/agent-server:latest
+          ENV
+
+      - name: Run upgrade.sh against it — expect the same hard-stop, not a silent no-op (regression check for the incident that hit this exact case)
+        env:
+          # Neither "minio" nor "rustfs" in this list, unlike WORK4's seed above
+          # — there's no already-working endpoint to fall back on here, so this
+          # must go through the same ask-or-refuse guard as a live MinIO
+          # container instead of silently leaving the api service unable to
+          # start (the original bug report this test guards against).
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          if INTERSTORM_YES=1 INTERSTORM_DIR="$WORK5" bash scripts/upgrade.sh > "$RUNNER_TEMP/no-fallback-output.log" 2>&1; then
+            echo "expected upgrade.sh to exit non-zero (no minio or rustfs container to serve STORAGE_PROVIDER=minio should block the upgrade), but it succeeded" >&2
+            cat "$RUNNER_TEMP/no-fallback-output.log" >&2
+            exit 1
+          fi
+          grep -q "no minio container left to serve it" "$RUNNER_TEMP/no-fallback-output.log"
+          grep -q "INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1" "$RUNNER_TEMP/no-fallback-output.log"
+          # Nothing should have been touched — the check runs before any backup/download.
+          grep -qx '# placeholder — must stay untouched by the hard-stop below' "$WORK5/docker-compose.yml"
+          if ls "$WORK5"/.env.bak.* >/dev/null 2>&1; then
+            echo "expected no .env backup — the hard-stop should fire before any file is touched" >&2
+            exit 1
+          fi
+          echo "Storage-migration hard-stop fired for the no-fallback case too, with no side effects."
+
+      - name: Re-run WORK5 with INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 — expect it to repoint at a fresh rustfs container
+        env:
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          INTERSTORM_YES=1 INTERSTORM_ACKNOWLEDGE_STORAGE_MIGRATION=1 INTERSTORM_DIR="$WORK5" bash scripts/upgrade.sh
+          grep -qx 'STORAGE_PROVIDER=rustfs' "$WORK5/.env"
+          grep -qx 'STORAGE_ENDPOINT=rustfs:9000' "$WORK5/.env"
+          echo "Acknowledged migration proceeded as expected, even with no rustfs container to fall back on yet."
+
+      - name: Seed a sixth synthetic install stuck the same way (for the no-fallback keep-it test)
+        run: |
+          set -euo pipefail
+          WORK6="$RUNNER_TEMP/upgrade-seed-minio-orphaned-no-rustfs-keep"
+          echo "WORK6=$WORK6" >> "$GITHUB_ENV"
+          mkdir -p "$WORK6"
+          echo '# placeholder' > "$WORK6/docker-compose.yml"
+          cat <<'ENV' > "$WORK6/.env"
+          INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:1.0.0
+          INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:1.0.0
+          INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:1.0.0
+          INTERSTORM_AI_AGENT_IMAGE=ghcr.io/openhands/agent-server:0.9.0
+          INTERSTORM_AI_AGENT=yes
+          PUBLIC_URL=https://old.example.com
+          ADMIN_USERNAME=admin
+          ADMIN_PASSWORD=oldpassword123
+          JWT_SECRET=deadbeef
+          POSTGRES_DB=interstorm
+          POSTGRES_USER=interstorm
+          POSTGRES_PASSWORD=oldpgpass
+          DATABASE_URL=
+          STORAGE_PROVIDER=minio
+          STORAGE_ENDPOINT=minio:9000
+          STORAGE_REGION=us-east-1
+          STORAGE_BUCKET=interstorm
+          STORAGE_ACCESS_KEY_ID=oldaccesskey
+          STORAGE_SECRET_ACCESS_KEY=oldsecretkey
+          STORAGE_USE_SSL=false
+          ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000
+          AGENT_API_KEY=oldagentkey
+          INTERNAL_API_KEY=oldinternalkey
+          AGENT_SERVER_IMAGE=ghcr.io/openhands/agent-server:latest
+          ENV
+
+      - name: Run upgrade.sh with INTERSTORM_KEEP_MINIO=1 on WORK6 — expect it to proceed, .env left pointed at minio
+        env:
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+        run: |
+          set -euo pipefail
+          : > "$FAKE_DOCKER_LOG"
+          INTERSTORM_YES=1 INTERSTORM_KEEP_MINIO=1 INTERSTORM_DIR="$WORK6" bash scripts/upgrade.sh
+          up_line="$(grep '^compose .* up ' "$FAKE_DOCKER_LOG")"
+          if [[ "$up_line" != *"--scale rustfs=0"* ]]; then
+            echo "expected --scale rustfs=0 (nothing left to serve STORAGE_PROVIDER=minio, so rustfs shouldn't start either), got: $up_line" >&2
+            exit 1
+          fi
+          grep -qx 'STORAGE_PROVIDER=minio' "$WORK6/.env"
+          grep -qx 'STORAGE_ENDPOINT=minio:9000' "$WORK6/.env"
+          echo "INTERSTORM_KEEP_MINIO=1 proceeded as expected for the no-fallback case too, .env left unchanged."
+
+      # Regression check for https://github.com/Paca-AI/paca/issues/546: an
+      # .env with no AGENT_SERVER_IMAGE line (installs that predate it, or
+      # that opted out of Agent Runner) made `get_env_var` fail under
+      # `set -euo pipefail`, so upgrade.sh exited 1 right after the
+      # "Proceed with upgrade?" prompt without printing any error. Every
+      # other seed above carries AGENT_SERVER_IMAGE, which is why this went
+      # unnoticed. The two variants cover Agent Runner enabled and disabled
+      # (install.sh lets users opt out of it).
+      - name: Upgrade an install whose .env has no AGENT_SERVER_IMAGE (Agent Runner enabled and disabled)
+        env:
+          FAKE_DOCKER_PS_SERVICES: |
+            web
+            postgres
+        run: |
+          set -euo pipefail
+          for agent_runner in yes no; do
+            DIR="$RUNNER_TEMP/upgrade-seed-no-agent-server-image-$agent_runner"
+            mkdir -p "$DIR"
+            echo '# placeholder' > "$DIR/docker-compose.yml"
+            cat <<ENV > "$DIR/.env"
+          INTERSTORM_API_IMAGE=ghcr.io/interstormpro/interstorm-api:0.18.0
+          INTERSTORM_WEB_IMAGE=ghcr.io/interstormpro/interstorm-web:0.18.0
+          INTERSTORM_REALTIME_IMAGE=ghcr.io/interstormpro/interstorm-realtime:0.18.0
+          INTERSTORM_AGENT_RUNNER=$agent_runner
+          PUBLIC_URL=https://old.example.com
+          SITE_ADDRESS=old.example.com
+          GATEWAY_HTTPS_PORT=443
+          ADMIN_USERNAME=admin
+          ADMIN_PASSWORD=oldpassword123
+          JWT_SECRET=deadbeef
+          POSTGRES_DB=interstorm
+          POSTGRES_USER=interstorm
+          POSTGRES_PASSWORD=oldpgpass
+          DATABASE_URL=
+          STORAGE_PROVIDER=rustfs
+          STORAGE_ENDPOINT=rustfs:9000
+          STORAGE_REGION=us-east-1
+          STORAGE_BUCKET=interstorm
+          STORAGE_ACCESS_KEY_ID=oldaccesskey
+          STORAGE_SECRET_ACCESS_KEY=oldsecretkey
+          STORAGE_USE_SSL=false
+          ENCRYPTION_KEY=0000000000000000000000000000000000000000000000000000000000000
+          AGENT_API_KEY=oldagentkey
+          INTERNAL_API_KEY=oldinternalkey
+          ENV
+            if grep -q '^AGENT_SERVER_IMAGE=' "$DIR/.env"; then
+              echo "seed .env must not contain AGENT_SERVER_IMAGE" >&2
+              exit 1
+            fi
+            : > "$FAKE_DOCKER_LOG"
+            if ! INTERSTORM_YES=1 INTERSTORM_DIR="$DIR" bash scripts/upgrade.sh; then
+              echo "upgrade.sh failed (INTERSTORM_AGENT_RUNNER=$agent_runner) on an .env without AGENT_SERVER_IMAGE" >&2
+              exit 1
+            fi
+            grep -q '^compose .* up ' "$FAKE_DOCKER_LOG"
+            grep -qx "INTERSTORM_AGENT_RUNNER=$agent_runner" "$DIR/.env"
+            # upgrade.sh must not invent an AGENT_SERVER_IMAGE for a user who
+            # never had one, nor try to pre-pull one.
+            if grep -q '^pull ' "$FAKE_DOCKER_LOG"; then
+              echo "unexpected docker pull with no AGENT_SERVER_IMAGE configured:" >&2
+              grep '^pull ' "$FAKE_DOCKER_LOG" >&2
+              exit 1
+            fi
+            echo "upgrade.sh handled a missing AGENT_SERVER_IMAGE (INTERSTORM_AGENT_RUNNER=$agent_runner)."
+          done
+
+  # ---------------------------------------------------------------------------
+  # 4. install-interstorm-skills.sh smoke test — runs the real script fully
+  #    non-interactively against a tiny local HTTP server that serves fixed
+  #    fixture JSON for GET /api/v1/skills and GET /api/v1/plugins (rather
+  #    than stubbing curl/wget like upgrade-smoke's fake docker — the script's
+  #    own real curl/wget calls hit this fixture server for real). Asserts
+  #    that every native-folder target (Claude Code, Gemini CLI, Cursor) gets
+  #    a byte-for-byte-verbatim SKILL.md — the whole point of the non-lossy
+  #    change this job exists to guard — and that AGENTS.md still gets its
+  #    frontmatter-stripped section.
+  # ---------------------------------------------------------------------------
+  install-interstorm-skills-smoke:
+    name: install-interstorm-skills.sh smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Start a fake Interstorm PRO API serving fixture skills
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/fixture"
+          cat <<'JSON' > "$RUNNER_TEMP/fixture/skills.json"
+          {"success":true,"data":{"skills":[
+            {"name":"interstorm-fixture-one","path":"interstorm-fixture-one/SKILL.md","content":"---\nname: interstorm-fixture-one\ndescription: A fixture skill used only by CI to verify non-lossy install.\ntriggers:\n  - /interstorm-fixture-one\n---\n\nFixture body one.\n"},
+            {"name":"interstorm-fixture-two","path":"interstorm-fixture-two/SKILL.md","content":"---\nname: interstorm-fixture-two\ndescription: A second fixture skill with no triggers (always-active).\n---\n\nFixture body two.\n"}
+          ]}}
+          JSON
+          echo '{"success":true,"data":{"plugins":[]}}' > "$RUNNER_TEMP/fixture/plugins.json"
+          cat <<'PY' > "$RUNNER_TEMP/fixture/server.py"
+          import http.server, sys, pathlib
+          port = int(sys.argv[1])
+          fixture_dir = pathlib.Path(sys.argv[2])
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  if self.path == "/api/v1/skills":
+                      body = (fixture_dir / "skills.json").read_bytes()
+                  elif self.path == "/api/v1/plugins":
+                      body = (fixture_dir / "plugins.json").read_bytes()
+                  else:
+                      self.send_response(404)
+                      self.end_headers()
+                      return
+                  self.send_response(200)
+                  self.send_header("Content-Type", "application/json")
+                  self.end_headers()
+                  self.wfile.write(body)
+              def log_message(self, *args):
+                  pass
+          http.server.HTTPServer(("127.0.0.1", port), Handler).serve_forever()
+          PY
+          python3 "$RUNNER_TEMP/fixture/server.py" 8933 "$RUNNER_TEMP/fixture" &
+          echo $! > "$RUNNER_TEMP/fixture/server.pid"
+          for _ in $(seq 1 20); do
+            curl -fsS "http://127.0.0.1:8933/api/v1/skills" >/dev/null 2>&1 && break
+            sleep 0.2
+          done
+
+      - name: Run install-interstorm-skills.sh against the fixture server
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/fakehome"
+          mkdir -p "$HOME"
+          WORK="$RUNNER_TEMP/fixture-project"
+          mkdir -p "$WORK"
+          cd "$WORK"
+          git init -q
+          INTERSTORM_API_URL="http://127.0.0.1:8933" bash "$GITHUB_WORKSPACE/scripts/install-interstorm-skills.sh" --platforms=claude,gemini,cursor,agents,opencode,goose
+
+      - name: Verify non-lossy SKILL.md folders were written for every native target
+        run: |
+          set -euo pipefail
+          export HOME="$RUNNER_TEMP/fakehome"
+          WORK="$RUNNER_TEMP/fixture-project"
+          for target_dir in "$HOME/.claude/skills" "$HOME/.gemini/skills" "$WORK/.cursor/skills" "$HOME/.config/opencode/skills" "$HOME/.agents/skills"; do
+            for name in interstorm-fixture-one interstorm-fixture-two; do
+              f="$target_dir/$name/SKILL.md"
+              test -f "$f" || { echo "missing $f" >&2; exit 1; }
+              grep -qx "name: $name" "$f" || { echo "$f missing/invalid frontmatter name" >&2; exit 1; }
+            done
+          done
+          python3 -c "
+          import json
+          with open('$RUNNER_TEMP/fixture/skills.json') as fh:
+              want = json.load(fh)['data']['skills'][0]['content']
+          with open('$HOME/.claude/skills/interstorm-fixture-one/SKILL.md') as fh:
+              got = fh.read()
+          assert got == want, f'content mismatch:\n--- want ---\n{want!r}\n--- got ---\n{got!r}'
+          "
+          grep -q "BEGIN INTERSTORM SKILLS" "$WORK/AGENTS.md"
+          grep -q "interstorm-fixture-one" "$WORK/AGENTS.md"
+          if grep -qx -- "---" "$WORK/AGENTS.md"; then
+            echo "AGENTS.md should never contain a raw frontmatter fence line" >&2
+            exit 1
+          fi
+
+          # Gemini CLI legacy TOML fallback (pre-existing behavior, kept
+          # unconditionally — see header comment in install-interstorm-skills.sh).
+          for name in interstorm-fixture-one interstorm-fixture-two; do
+            f="$HOME/.gemini/commands/$name.toml"
+            test -f "$f" || { echo "missing legacy fallback $f" >&2; exit 1; }
+            grep -q '^description = ' "$f" || { echo "$f missing description field" >&2; exit 1; }
+            grep -qF "prompt = '''" "$f" || { echo "$f missing prompt field" >&2; exit 1; }
+          done
+
+          # Google Antigravity's real plugin-based skill mechanism — verified
+          # against a live Antigravity install (see header comment). A
+          # plugin.json + installed_version.json must exist for the
+          # synthetic "interstorm" plugin, plus each skill verbatim under its
+          # skills/ subfolder.
+          PLUGIN_DIR="$HOME/.gemini/config/plugins/interstorm"
+          test -f "$PLUGIN_DIR/plugin.json" || { echo "missing $PLUGIN_DIR/plugin.json" >&2; exit 1; }
+          grep -q '"name": "interstorm"' "$PLUGIN_DIR/plugin.json" || { echo "plugin.json missing name field" >&2; exit 1; }
+          test -f "$PLUGIN_DIR/installed_version.json" || { echo "missing $PLUGIN_DIR/installed_version.json" >&2; exit 1; }
+          for name in interstorm-fixture-one interstorm-fixture-two; do
+            f="$PLUGIN_DIR/skills/$name/SKILL.md"
+            test -f "$f" || { echo "missing $f" >&2; exit 1; }
+            grep -qx "name: $name" "$f" || { echo "$f missing/invalid frontmatter name" >&2; exit 1; }
+          done
+          python3 -c "
+          import json
+          with open('$RUNNER_TEMP/fixture/skills.json') as fh:
+              want = json.load(fh)['data']['skills'][0]['content']
+          with open('$PLUGIN_DIR/skills/interstorm-fixture-one/SKILL.md') as fh:
+              got = fh.read()
+          assert got == want, f'Antigravity plugin skill content mismatch:\n--- want ---\n{want!r}\n--- got ---\n{got!r}'
+          "
+
+          echo "All install-interstorm-skills.sh non-lossy assertions passed."
+
+      - name: Stop fake API server
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/fixture/server.pid")" 2>/dev/null || true

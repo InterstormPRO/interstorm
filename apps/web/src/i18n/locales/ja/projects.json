@@ -1,0 +1,4164 @@
+{
+	"project": {
+		"notFound": "プロジェクトが見つからないか、アクセスが拒否されました。",
+		"settingsPage": {
+			"title": "設定",
+			"subtitle": "プロジェクトの設定、ロール、権限を構成します",
+			"nav": {
+				"general": "一般",
+				"roles": "ロール",
+				"taskStatuses": "タスクステータス",
+				"taskTypes": "タスクタイプ",
+				"customFields": "カスタムフィールド",
+				"data": "データ",
+				"git": "Git",
+				"jev": "Jev AI",
+				"dangerZone": "危険な操作",
+				"plugins": "プラグイン",
+				"export": "エクスポート",
+				"protocols": "会議の議事録",
+				"documents": "ドキュメント"
+			},
+			"pluginTab": {
+				"noPermission": {
+					"title": "このタブを表示する権限がありません",
+					"description": "{{pluginName}}へのアクセス権限をプロジェクトのオーナーまたは管理者に依頼してください。"
+				}
+			}
+		},
+		"git": {
+			"title": "Git リポジトリ",
+			"description": "このプロジェクトのエージェントが、下の接続を通じて作業できるリポジトリです。",
+			"empty": {
+				"title": "リンク済みのリポジトリはありません",
+				"description": "リポジトリをリンクすると、このプロジェクトのエージェントがコードを読み、プルリクエストを作成し、メンションに応答できます。",
+				"readOnly": "リポジトリをリンクするには、このプロジェクトの Git 書き込み権限が必要です。",
+				"noConnection": "まず接続を追加し、その接続を通じてリポジトリをリンクしてください。"
+			},
+			"noProviders": "Git プロバイダーがインストールされていません。管理者にインストールを依頼してください。",
+			"link": {
+				"platform": "プラットフォーム",
+				"repository": "リポジトリ",
+				"placeholder": "owner/name またはリポジトリ URL",
+				"button": "リンク",
+				"open": "リポジトリをリンク",
+				"cancel": "キャンセル",
+				"help": "リポジトリの URL を貼り付けるか、owner/name を入力します。",
+				"noConnection": "リポジトリをリンクする前に、上で {{provider}} の接続を追加してください。",
+				"connection": "接続",
+				"anyConnection": "リポジトリを参照できる任意の接続",
+				"connectionHelp": "複数の接続（たとえば 2 つの組織）がリポジトリを参照できる場合は、1 つ選択してください。",
+				"description": "説明（任意）",
+				"descriptionPlaceholder": "例: プロダクトの Web クライアント",
+				"descriptionHelp": "このリポジトリの用途をエージェントに伝え、適切なリポジトリを選べるようにします。1000 文字まで。",
+				"title": "リポジトリをリンク",
+				"dialogDescription": "このプロジェクトのエージェントが作業するプラットフォームとリポジトリを選択します。"
+			},
+			"picker": {
+				"browse": "リポジトリを参照",
+				"unsupported": "この接続ではリポジトリを一覧できません。このウィンドウを閉じて、パスまたは URL を入力してください。",
+				"error": "一覧を読み込めませんでした。このウィンドウを閉じて、パスまたは URL を入力してください。",
+				"empty": "リポジトリが見つかりません。",
+				"linked": "リンク済み",
+				"private": "プライベート",
+				"title": "リポジトリを参照",
+				"description": "この接続から見えるものをスクロールして確認し、1 つ選んでリポジトリ欄に入力します。"
+			},
+			"unlink": {
+				"button": "リンク解除",
+				"confirm": "解除を確認",
+				"cancel": "キャンセル"
+			},
+			"resumed": "お帰りなさい。{{repository}} をリンクしてください。",
+			"access": {
+				"title": "この接続はこのリポジトリを参照できません",
+				"description": "{{provider}} のアプリは、インストールされたアカウントのリポジトリしか参照できません。{{owner}} にインストールしてください（プラットフォームに移動し、ここに戻ります）。その後もう一度リンクします。",
+				"descriptionNoOwner": "{{provider}} のアプリは、インストールされたアカウントのリポジトリしか参照できません。インストール先を選んでください（プラットフォームに移動し、ここに戻ります）。その後もう一度リンクします。",
+				"button": "{{owner}} にインストール",
+				"buttonNoOwner": "インストール先を選ぶ",
+				"connection": "インストールする接続",
+				"choose": "接続を選択"
+			},
+			"errors": {
+				"generic": "問題が発生しました。もう一度お試しください。",
+				"setupInvalid": "このリンクは無効、期限切れ、または使用済みです。最初からやり直してください。",
+				"identityExists": "ここにはすでに ID があります。",
+				"publicUrlRequired": "インスタンスの公開 URL（PUBLIC_URL）が設定されていません。",
+				"providerUnavailable": "Git プロバイダープラグインを利用できません。",
+				"providerRejected": "プラットフォームがリクエストを拒否しました。",
+				"providerDetail": "プラットフォームからの詳細: {{message}}",
+				"notFound": "見つかりません。",
+				"accessNotGranted": "この接続はこのリポジトリを参照できません。",
+				"noIdentity": "このプラットフォームで使える接続がまだありません。「接続」で追加してください。",
+				"alreadyLinked": "このリポジトリはすでにプロジェクトにリンクされています。",
+				"identityRequired": "複数の接続がこのリポジトリを参照できます。使用する接続を選んでください。",
+				"notVisible": "このプロジェクトのどの接続もこのリポジトリを参照できません。アクセス権のある接続を追加してください（GitLab ではそのプロジェクトまたはグループのトークン）。その後もう一度お試しください。",
+				"descriptionTooLong": "説明が長すぎます（最大 1000 文字）。"
+			},
+			"triggerKinds": {
+				"mention": {
+					"label": "メンション",
+					"description": "コメント、レビュー、説明文でボットがメンションされたとき。"
+				},
+				"own_cr_feedback": {
+					"label": "自分のプルリクエストへのフィードバック",
+					"description": "このエージェントが作成したプルリクエストにレビューやコメントが付いたとき。"
+				},
+				"ci_failure": {
+					"label": "自分のプルリクエストでの CI 失敗",
+					"description": "このエージェントが作成したプルリクエストの最新コミットでチェックが失敗したとき(試行は数回まで)。"
+				},
+				"review_request": {
+					"label": "レビュー依頼",
+					"description": "ボットがレビュアーに指定されたとき(プラットフォームが対応している場合)。"
+				},
+				"assignment": {
+					"label": "アサイン",
+					"description": "ボットが Issue やプルリクエストにアサインされたとき(プラットフォームが対応している場合)。"
+				},
+				"label": {
+					"label": "ラベル",
+					"description": "Issue やプルリクエストにラベル「interstorm」(または「interstorm:<エージェントのハンドル>」)が付いたとき。"
+				},
+				"auto_review": {
+					"label": "すべてのプルリクエストをレビュー",
+					"description": "新しいプルリクエストを自動でレビューします。オンにするまで無効です。ドラフトとエージェント自身のプルリクエストは対象外です。"
+				}
+			},
+			"repositories": {
+				"title": "リポジトリ",
+				"description": "このプロジェクトのエージェントは、これらのリポジトリで作業できます。",
+				"mention": "コメントでメンション:",
+				"noDescription": "説明なし",
+				"addDescription": "説明を追加",
+				"editDescription": "説明を編集",
+				"saveDescription": "保存",
+				"cancelDescription": "キャンセル",
+				"descriptionLabel": "リポジトリの説明"
+			},
+			"automation": {
+				"title": "自動化",
+				"description": "Git 上の動きがどのようにエージェントを起動するかを設定します。",
+				"locked": "まずリポジトリをリンクしてください。この設定は、このプロジェクトにリンクされたリポジトリに適用されます。",
+				"responder": {
+					"label": "デフォルトの応答エージェント",
+					"none": "デフォルトの応答エージェントなし",
+					"help": "エージェントを指定しないメンション、ラベル、レビュー依頼に応答します。メンションに「agent:<handle>」を付けると別のエージェントを指定できます。",
+					"warning": "デフォルトの応答エージェントがないと、エージェントを指定しないメンションは無視されます。"
+				},
+				"minPermission": {
+					"label": "エージェントを起動するのに必要な最低権限",
+					"help": "リポジトリへの権限がこれより低い人はコメントできますが、エージェントは実行されません。"
+				},
+				"permission": {
+					"read": "読み取り",
+					"triage": "トリアージ",
+					"write": "書き込み",
+					"maintain": "メンテナンス",
+					"admin": "管理者"
+				},
+				"paused": {
+					"label": "自動化を一時停止",
+					"help": "一時停止中は、Git の動きでエージェントは起動しません。実行中のものは完了します。"
+				},
+				"save": "保存",
+				"saved": "保存しました。",
+				"advanced": "詳細設定"
+			},
+			"usage": {
+				"title": "使い方",
+				"description": "Git プラットフォームからエージェントを起動する 3 つの方法です。",
+				"mention": {
+					"title": "ボットにメンションする",
+					"description": "Issue またはプルリクエストにコメントします。デフォルトの応答エージェントが答えます。"
+				},
+				"pick": {
+					"title": "エージェントを指定する",
+					"description": "メンションに agent:<handle> を加えると、応答するエージェントを選べます。"
+				},
+				"label": {
+					"title": "ラベルを付ける",
+					"description": "Issue またはプルリクエストに「interstorm」ラベルを付けます。"
+				},
+				"automatic": "エージェントは、自分のプルリクエストのフォローアップや新規プルリクエストすべてのレビューなど、自動で起動することもできます。各エージェントの Git タブで有効にします。"
+			},
+			"connections": {
+				"title": "接続",
+				"description": "Interstorm PRO がリポジトリにアクセスするために使う GitHub アプリとアクセストークンです。プロジェクトには異なる組織の接続を複数持てます。各接続は、すべてのプロジェクトで共有するか、このプロジェクトに限定されます。",
+				"add": "{{provider}} を追加",
+				"empty": {
+					"title": "接続はまだありません",
+					"description": "Interstorm PRO がリポジトリにアクセスできるよう接続を追加してください。アプリを使うか、プラットフォームにアプリがない場合はアクセストークンを貼り付けます。",
+					"noPermission": "Git 接続を管理できる人に追加を依頼してください。"
+				},
+				"scope": {
+					"shared": "すべてのプロジェクト",
+					"project": "このプロジェクト"
+				},
+				"expires": "{{date}} に期限切れ",
+				"expired": "期限切れ",
+				"remove": "削除"
+			},
+			"webhook": {
+				"title": "このリポジトリのイベントが Interstorm PRO に届いていません",
+				"description": "Interstorm PRO はこの接続を通じてこのリポジトリに Webhook を登録できませんでした。",
+				"permissionHint": "最も多い原因は、トークンに Webhook を管理する権限がないことです（GitLab は Maintainer ロール、GitHub は Webhooks 権限）。トークンにその権限を付与して（GitLab では Maintainer ロールの新しいトークンを作成し、接続として追加）、再試行してください。",
+				"retry": "再試行",
+				"descriptionNotTried": "Interstorm PRO はまだこのリポジトリに Webhook を登録していません(たとえば、以前のバージョンのプラグインから引き継がれたリポジトリです)。登録すると、イベントの受信が始まります。",
+				"register": "Webhook を登録",
+				"failed": "Webhook をまだ登録できませんでした。"
+			},
+			"reconnect": {
+				"title": "このリポジトリには接続がありません",
+				"description": "接続が削除されたため、このリポジトリは使えません。リポジトリを参照できる接続で再接続してください。",
+				"noConnection": "接続が削除されました。まずリポジトリを参照できる接続を追加してから、再接続してください。",
+				"button": "再接続"
+			}
+		}
+	},
+	"agents": {
+		"artifacts": {
+			"diagramLabel": "図",
+			"diagramError": "図を描画できませんでした。ソースを表示しています。",
+			"rendering": "図を描画しています…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "HTML プレビュー",
+			"preview": "プレビュー",
+			"download": "ダウンロード",
+			"attachmentsTitle_one": "添付ファイル",
+			"attachmentsTitle_other": "添付ファイル",
+			"imageAlt": "{{name}}",
+			"loading": "読み込み中…",
+			"loadError": "ファイルを読み込めませんでした。",
+			"preparingPreview": "プレビューを準備しています…",
+			"previewUnavailable": "このファイルはここではプレビューできません。ダウンロードして開いてください。",
+			"inTask": "タスクに添付済み",
+			"attachToTask": "タスクに添付",
+			"attachDialog": {
+				"title": "タスクに添付",
+				"description": "{{fileName}} をこのプロジェクトのタスクにリンクします。タスクには同じファイルが表示され、コピーは作成されません。",
+				"searchTasks": "タスクを検索…",
+				"noTasks": "タスクが見つかりません。",
+				"attach": "添付",
+				"alreadyAttached": "添付済みです",
+				"failed": "ファイルをタスクに添付できませんでした。"
+			},
+			"kind": {
+				"image": "画像",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "テキスト",
+				"json": "JSON",
+				"office": "Office 文書",
+				"file": "ファイル"
+			},
+			"user": {
+				"attachmentsTitle_one": "添付したファイル",
+				"attachmentsTitle_other": "添付したファイル"
+			}
+		},
+		"createDialog": {
+			"title": "AIエージェントを作成",
+			"step1Description": "エージェントの名前を設定します",
+			"step2Description": "エージェントを動かすAIモデルを構成します",
+			"step3DescriptionGlobal": "{{name}} は既定のグローバルロールで作成されました。そのままにするか、別のロールを選ぶか、削除できます。",
+			"step3DescriptionProject": "このプロジェクトでのエージェントのロールを選択します",
+			"stepIndicator": "{{step}} / {{total}}",
+			"startFromPreset": "プリセットから開始",
+			"nameLabel": "名前",
+			"handleLabel": "ハンドル",
+			"handleHint": "名前から自動生成されます。コメント内の@メンションに使用されます。",
+			"projectRoleLabel": "プロジェクトロール",
+			"projectRoleHint": "このプロジェクト内でエージェントが読み取り・変更できる範囲を制御します。",
+			"agentTypeLabel": "エージェントタイプ",
+			"agentTypeLLM": "LLM（APIキー）",
+			"agentTypeLLMHint": "Interstorm PROがモデル API を直接呼び出し、Interstorm PRO をホストしているサーバー上のサンドボックス化されたコンテナでエージェントを実行します。",
+			"agentTypeACP": "ACP（ローカルCLI）",
+			"agentTypeACPHint": "自分で実行するコーディングCLI（Claude Code、Codex、Gemini CLI、またはカスタムACPサーバー）に処理を委任します。",
+			"agentTypeProviderCLI": "プロバイダーCLI",
+			"agentTypeProviderCLIHint": "Interstorm PROがホストする静的環境内でClaude Code、Codex、Cursor、またはGemini CLIを実行し、LLMエージェントと同じ方法で制御します。",
+			"agentTypeChat": "クイックチャットエージェント",
+			"agentTypeChatHint": "モデルキー、MCPツール、スキルを使った組み込みのチャットループで応答します。サンドボックスもローカルCLIも使わないため、すぐに応答が始まります。",
+			"chatTypeNotice": "チャットエージェント：各ターンはInterstorm PROのバックエンド上で、モデル・MCPサーバー・スキルを使って直接実行されます。環境やDockerは接続されず、ターン中にファイルへアクセスすることはできません。",
+			"agentTypeProviderCLIGlobalDisabledHint": "プロジェクトエージェントでのみ利用可能です。プロジェクトの「エージェント」ページから作成してください。",
+			"modelSection": "モデル",
+			"providerLabel": "プロバイダー",
+			"modelLabel": "モデル",
+			"customOption": "カスタム…",
+			"apiKeyLabel": "APIキー",
+			"hideApiKey": "APIキーを非表示",
+			"showApiKey": "APIキーを表示",
+			"apiKeyHint": "暗号化して保存されます — APIレスポンスに表示されることはありません。",
+			"baseUrlLabel": "ベースURL",
+			"environmentSection": "環境",
+			"acpSection": "ACPサーバー",
+			"acpProviderLabel": "プロバイダー",
+			"acpProviderClaudeCode": "Claude Code",
+			"acpProviderCodex": "Codex",
+			"acpProviderGeminiCli": "Gemini CLI",
+			"acpProviderGoose": "Goose",
+			"acpProviderOpenCode": "OpenCode",
+			"acpProviderCustom": "カスタム…",
+			"acpCommandLabel": "コマンド",
+			"acpCommandPlaceholder": "npx -y my-acp-server",
+			"acpCommandHint": "ACPサーバーの起動に使用する、スペース区切りのコマンドです。",
+			"acpGuidance": "ツール、MCPサーバー、スキルはここでは設定しません — これらはACPクライアント自身のローカル設定から取得され、あなた自身のgit/gh認証情報で実行されます（クローン、push、PRの作成もすべてネイティブに動作します）。このエージェントを作成すると、ローカルブリッジの接続、Interstorm PROスキルのインストール、MCPサーバーの設定を順を追ってご案内します。",
+			"cliSection": "プロバイダーCLI",
+			"cliProviderLabel": "CLIプロバイダー",
+			"cliProviderClaudeCode": "Claude Code",
+			"cliProviderCodex": "Codex",
+			"cliProviderGeminiCli": "Gemini CLI",
+			"cliProviderCursorAgent": "Cursor",
+			"cliModelLabel": "モデル",
+			"cliModelPlaceholder": "例: sonnet、gpt-5.2-codex",
+			"cliGuidance": "以下で設定したMCPサーバーは、会話のたびにこのCLI自身の設定に同期されます — Gooseはこのエージェントを実行するためだけにこのCLIを使用し、ツールの管理は行いません。スキルの同期は現在Claude Codeでのみ機能します。",
+			"cliEnvironmentHint": "必須 — このCLIのログイン状態は会話をまたいで保持される必要があり、これは静的環境でのみ実現できます。",
+			"environmentPlaceholder": "環境を選択",
+			"cliAuthModeLabel": "認証",
+			"cliLoginModeHint": "このCLIは、エージェントの環境ターミナル内で一度だけ独自のログインを行う必要があります — このエージェントタイプではAPIキー認証はまだ利用できません。",
+			"cliLoginCommandLabel": "ログインコマンド",
+			"cliOpenTerminal": "ターミナルを開く",
+			"cliVerifyLogin": "ログインを確認",
+			"systemPromptLabel": "システムプロンプト",
+			"optional": "（任意）",
+			"charsCount": "{{count}}文字",
+			"createFailed": "エージェントの作成に失敗しました。もう一度お試しください。",
+			"handleTaken": "このハンドルはすでに使用されています。戻って別のハンドルを選択してください。",
+			"defaultEnvironmentInvalid": "この環境はもう利用できません。戻って別の環境を選択してください。",
+			"defaultFolderInvalid": "このフォルダーはもう利用できません。戻って別のフォルダーを選択してください。",
+			"cancel": "キャンセル",
+			"continue": "続ける",
+			"back": "戻る",
+			"creating": "作成中…",
+			"createAgent": "エージェントを作成",
+			"finish": "完了",
+			"namePlaceholder": "Dev Bot",
+			"systemPromptPlaceholder": "あなたはシニアソフトウェアエンジニアです…"
+		},
+		"card": {
+			"configure": "設定",
+			"delete": "削除",
+			"restricted": "Restricted",
+			"acpStatusConnected": "オンライン",
+			"acpStatusDisconnected": "オフライン",
+			"deleteDialog": {
+				"title": "{{name}}を削除しますか？",
+				"description": "このエージェントを完全に削除し、プロジェクトから除外します。実行中の会話は停止されます。",
+				"descriptionGlobal": "このエージェントを完全に削除し、招待されているすべてのプロジェクトから除外します。実行中の会話は停止されます。",
+				"deleteFailed": "エージェントの削除に失敗しました。もう一度お試しください。",
+				"cancel": "キャンセル",
+				"delete": "削除"
+			}
+		},
+		"page": {
+			"searchPlaceholder": "名前またはハンドルでエージェントを検索…",
+			"title": "AIエージェント",
+			"subtitle": "タスクを処理し、チームとチャットする自律型エージェント",
+			"newAgent": "新規エージェント",
+			"empty": {
+				"title": "エージェントはまだいません",
+				"description": "AIエージェントを追加して、タスクの自動化、コードレビュー、ドキュメント作成などを行いましょう。",
+				"createFirstAgent": "最初のエージェントを作成"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view agents",
+				"description": "Ask a project admin to grant you the agents.read permission."
+			}
+		},
+		"acpSetup": {
+			"dialogTitle": "ローカルACPブリッジを接続",
+			"dialogDescription": "{{name}}の準備ができました — 自分のマシンで以下の手順を完了してオンラインにしてください。",
+			"panelTitle": "ローカルブリッジ",
+			"panelDescription": "このエージェントのACPサーバーを自分のマシンで実行し、ここに接続します。",
+			"statusConnected": "接続済み",
+			"statusDisconnected": "未接続",
+			"step1Title": "ACPブリッジをインストール",
+			"step1Description": "ビルド済みバイナリをPATHにダウンロードします — Python、uv、Goは不要です。",
+			"step2Title": "ローカルブリッジを実行",
+			"step2Description": "トークンを生成し、プロジェクトフォルダでこれを実行します。",
+			"noTokenYet": "トークンを生成すると実行コマンドが表示されます。",
+			"generateToken": "トークンを生成",
+			"regenerateToken": "トークンを再生成",
+			"generating": "生成中…",
+			"generateFailed": "トークンを生成できませんでした。もう一度お試しください。",
+			"tokenWarning": "今すぐコピーしてください — 二度と表示されません。",
+			"claudeSetupTokenHint": "Claude Codeには別途1回限りのサインインも必要です — 下のブリッジを開始する前にこれを実行してください。そうしないと、ブリッジには認証する対象がありません:",
+			"claudeOauthExportHint": "このコマンドはトークンを表示するだけです — コピーして、ブリッジが実際に使用できるようにエクスポートしてください:",
+			"localAuthExportHint": "{{provider}}もブリッジが開始する前に独自のローカル認証が必要です。そうしないと、認証する対象がありません:",
+			"copy": "コピー",
+			"copied": "コピーしました！",
+			"stepSkillMcpTitle": "スキルのインストールとMCPサーバーの接続",
+			"stepSkillMcpDescription": "このエージェント自身のMCPキーを一度生成し、以下の両方のコマンドを実行してください — ツール呼び出しはあなたではなくエージェントのアクティビティとして記録されます。",
+			"stepSkillMcpSkillLabel": "スキルをインストール:",
+			"stepSkillMcpConnectLabel": "MCPサーバーに接続:",
+			"stepSkillMcpConnectLabelConfig": "これを {{file}} に追加してください（既存の \"{{section}}\" セクションがある場合は統合します）:",
+			"step3NotAvailable": "自動インストールはClaude Code、Gemini CLI、Codexで利用できます。{{provider}}には既知のカスタムプロンプトインストーラーがまだありません — 下記のInterstorm PROのMCPツールはこれがなくても機能します。",
+			"step3ViewContent": "スキルの内容を見る",
+			"step4NoKeyYet": "キーを生成すると設定コマンドが表示されます。",
+			"step4GenerateButton": "キーを生成",
+			"step4RegenerateButton": "キーを再生成",
+			"step4Generating": "生成中…",
+			"step4GenerateFailed": "キーを生成できませんでした。もう一度お試しください。",
+			"step4KeyWarning": "今すぐコピーしてください — 二度と表示されず、以前のキーは即座に使用できなくなります。",
+			"step4GenericHint": "MCPサーバーの登録手順はCLIによって異なります — {{provider}}は通常、独自の設定ファイルから読み込みます。参考としてこのコマンドを使用してください:",
+			"customProviderLabel": "お使いのカスタムACPサーバー",
+			"done": "完了"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "概要",
+				"mcpServers": "MCPサーバー",
+				"skills": "スキル",
+				"memory": "メモリ",
+				"knowledge": "ナレッジ",
+				"envVars": "環境変数",
+				"globalRole": "グローバルロール",
+				"activity": "アクティビティ",
+				"git": "Git"
+			},
+			"globalRole": {
+				"title": "グローバルロール",
+				"description": "このエージェントがグローバルスコープで実行できる操作（ホームや管理画面のチャットなど）を決定します。プロジェクト内で実行できる操作は、そのプロジェクトでのロールによって決まります。",
+				"none": "グローバルロールなし",
+				"noneHint": "このエージェントにはグローバル権限がありません。",
+				"assign": "ロールを割り当て",
+				"change": "ロールを変更",
+				"assigning": "割り当て中…",
+				"remove": "ロールを解除",
+				"removing": "解除中…",
+				"removeConfirm": "このエージェントのグローバルロールを解除しますか？ロールが付与していた権限を失います。",
+				"cancel": "キャンセル",
+				"readOnly": "このエージェントのグローバルロールは表示できますが、変更する権限がありません。",
+				"unknownRole": "グローバルロールが割り当てられています。ロールを表示する権限がないため、名前は表示されません。",
+				"fullAccessWarning": "このロールにはフルアクセス権があります。エージェントは、ユーザーやロールの管理を含め、すべての操作を実行できるようになります。",
+				"errors": {
+					"generic": "ロールを更新できませんでした。もう一度お試しください。",
+					"forbidden": "グローバルロールを変更する権限がありません。",
+					"roleNotFound": "そのロールは存在しなくなりました。ページを再読み込みしてもう一度お試しください。"
+				}
+			},
+			"avatar": {
+				"change": "アバターを変更",
+				"remove": "アバターを削除",
+				"uploading": "アップロード中…",
+				"errors": {
+					"invalidType": "PNG、JPEG、WEBP、GIF形式の画像を選択してください。",
+					"tooLarge": "画像は5MB以下にしてください。",
+					"uploadFailed": "アバターのアップロードに失敗しました。もう一度お試しください。",
+					"removeFailed": "アバターの削除に失敗しました。もう一度お試しください。"
+				}
+			},
+			"overview": {
+				"webAccessSection": "Web アクセス",
+				"webAccessLabel": "インターネットアクセス",
+				"webAccessHint": "このエージェントに web_search、web_fetch、save_page_to_knowledge を使わせます。既定はオン、オフにするとこのエージェントだけに影響します。",
+				"knowledgeAnswerHint": "毎ターン、モデルを呼び出す前にこのエージェントに紐づけたナレッジベースを検索し、見つかった抜粋を根拠に回答します。",
+				"knowledgeAnswerLabel": "ナレッジベースに基づく回答",
+				"nameLabel": "名前",
+				"llmConfiguration": "LLM設定",
+				"providerLabel": "プロバイダー",
+				"modelLabel": "モデル",
+				"customOption": "カスタム…",
+				"apiKeyUpdateLabel": "APIキーの更新",
+				"apiKeyUpdateHint": "（変更しない場合は空欄のまま）",
+				"selfVerifyLabel": "自己検証",
+				"selfVerifyHint": "サンドボックスでは、エージェントは回答前に実際に実行して答えを確認します。検証が不要なエージェントのみオフにしてください。",
+				"visionLabel": "画像の理解",
+				"visionHint": "添付した画像は今のターンでモデルに画像としてそのまま渡され、モデルはそれを見られます。画像を読めると宣言されているモデルでのみ有効にしてください。それ以外のモデルではターン全体が拒否されます。",
+				"baseUrlLabel": "ベースURL",
+				"gitCommitterIdentity": "Gitコミッターの情報",
+				"gitCommitterHint": "このエージェントによるコミットで使用される名前とメールアドレスです。",
+				"committerNameLabel": "コミッター名",
+				"committerEmailLabel": "コミッターのメールアドレス",
+				"dockerEnabledLabel": "Dockerアクセス",
+				"dockerEnabledHint": "このエージェントのサンドボックス内に専用のDockerデーモンを提供します。デフォルトでは無効です。すべての会話の起動時間が増えるため、実際にDockerコマンドを実行するエージェントにのみ有効にしてください。",
+				"parallelismLimitLabel": "並列実行数の上限",
+				"parallelismLimitHint": "このエージェントが同時に実行できる会話数です。上限を超えた分は空きが出るまでキューで待機します。デフォルトは1で、同じ作業ディレクトリで競合しないようチケットを1件ずつ処理します。",
+				"parallelismLimitFixedHint": "このエージェントでは1に固定されています。単一の共有ディレクトリ(ACPエージェントのローカルチェックアウト、または静的なデフォルト環境)で作業するため、安全に実行できる会話は一度に1つだけです。",
+				"environmentSection": "環境",
+				"defaultEnvironmentLabel": "デフォルト環境",
+				"defaultEnvironmentHint": "このエージェントの会話を、毎回使い捨てのサンドボックスを作成する代わりに静的環境に接続します。",
+				"noDefaultEnvironment": "一時的な環境",
+				"defaultFolderLabel": "デフォルトフォルダー",
+				"defaultFolderHint": "デフォルト環境内で、このエージェントの会話が作業するフォルダーです。",
+				"defaultEnvironmentInvalid": "この環境はもう利用できません。別の環境を選択してください。",
+				"defaultFolderInvalid": "このフォルダーはもう利用できません。別のフォルダーを選択してください。",
+				"noDefaultFolder": "デフォルトフォルダーなし",
+				"saveChanges": "変更を保存",
+				"saved": "保存しました",
+				"saveFailed": "保存に失敗しました。もう一度お試しください。",
+				"systemPromptLabel": "システムプロンプト",
+				"acpConfiguration": "ACP設定",
+				"acpProviderLabel": "プロバイダー",
+				"acpProviderClaudeCode": "Claude Code",
+				"acpProviderCodex": "Codex",
+				"acpProviderGeminiCli": "Gemini CLI",
+				"acpProviderGoose": "Goose",
+				"acpProviderOpenCode": "OpenCode",
+				"acpProviderCustom": "カスタム…",
+				"acpCommandLabel": "コマンド",
+				"acpCommandHint": "ACPサーバーの起動に使用する、スペース区切りのコマンドです。",
+				"acpGuidanceBanner": "このエージェントのツール、MCPサーバー、スキルはInterstorm PROではなく、あなた自身のgit/gh認証情報で動作するローカルACPクライアントで設定されます。",
+				"cliConfiguration": "プロバイダーCLI設定",
+				"cliProviderLabel": "CLIプロバイダー",
+				"cliProviderClaudeCode": "Claude Code",
+				"cliProviderCodex": "Codex",
+				"cliProviderGeminiCli": "Gemini CLI",
+				"cliProviderCursorAgent": "Cursor",
+				"cliModelLabel": "モデル",
+				"cliModelPlaceholder": "例: sonnet、gpt-5.2-codex",
+				"cliGuidanceBanner": "以下で設定したMCPサーバーは、会話のたびにこのCLI自身の設定に同期されます — GooseはこのCLIを実行するだけで、ツールの管理は行いません。スキルの同期は現在Claude Codeでのみ機能します。",
+				"cliLoginPanelTitle": "CLIログイン",
+				"cliLoginPanelDescription": "このエージェントのCLIが現在ログインしているかを確認するか、その環境のターミナルを開いてログインします。",
+				"cliLoginOpenTerminal": "ターミナルを開く",
+				"cliLoginVerify": "ログインを確認",
+				"cliLoginVerifiedNow": "認証されました。",
+				"cliLoginNotAuthenticated": "まだ認証されていません — ターミナルからログインし、再度確認してください。",
+				"cliLoginVerifyFailed": "ログイン状態を確認できませんでした。もう一度お試しください。",
+				"cliLoginLastVerified": "最終確認日時: {{date}}。",
+				"cliLoginNoEnvironment": "このエージェントには環境が設定されていません — まず上で環境を選択してください。",
+				"descriptionLabel": "説明",
+				"descriptionPlaceholder": "このエージェントの用途は？",
+				"descriptionHint": "自動モードで、どのエージェントがチャットを担当するか、またはタスクを割り当てるかをJevが判断する際に表示されます。プロバイダーとモデルは自動的に追加されます。"
+			},
+			"mcp": {
+				"serverCount_one": "{{count}}件のサーバーを設定済み",
+				"serverCount_other": "{{count}}件のサーバーを設定済み",
+				"addServer": "サーバーを追加",
+				"empty": {
+					"title": "MCPサーバーが追加されていません",
+					"addFirstServer": "最初のサーバーを追加"
+				},
+				"addDialog": {
+					"title": "MCPサーバーを追加",
+					"description": "MCPサーバーを接続して、エージェントの機能を拡張します。",
+					"serverNameLabel": "サーバー名",
+					"transportLabel": "トランスポート",
+					"commandLabel": "コマンド",
+					"argsLabel": "引数",
+					"argsHint": "（スペース区切り）",
+					"urlLabel": "URL",
+					"cancel": "キャンセル",
+					"addServer": "サーバーを追加"
+				},
+				"system": {
+					"title": "システム MCP サーバー",
+					"description": "Interstorm PRO がすべてのエージェントに提供します。編集はできません。",
+					"interstormDetail": "Interstorm PRO 組み込みツール（プロジェクト、タスク、ドキュメント）"
+				}
+			},
+			"envVars": {
+				"count_one": "{{count}}件の変数を設定済み",
+				"count_other": "{{count}}件の変数を設定済み",
+				"addVariable": "変数を追加",
+				"empty": {
+					"title": "環境変数が追加されていません",
+					"addFirst": "最初の変数を追加"
+				},
+				"addDialog": {
+					"title": "環境変数を追加",
+					"description": "シークレット値は保存時に暗号化され、実行時にエージェントのサンドボックスに注入されます。保存後は値を再度表示することはできません。",
+					"keyLabel": "キー",
+					"keyPlaceholder": "GITHUB_TOKEN",
+					"keyHint": "（英字・数字・アンダースコア。英字またはアンダースコアで始まる必要があります）",
+					"valueLabel": "値",
+					"cancel": "キャンセル",
+					"addVariable": "変数を追加",
+					"keyTaken": "このエージェントには同じキーの環境変数がすでに存在します。",
+					"keyReserved": "そのキーはサンドボックス自体のために予約されています。別のキーを選択してください。",
+					"addFailed": "環境変数の追加に失敗しました。もう一度お試しください。"
+				}
+			},
+			"skills": {
+				"skillCount_one": "{{count}}件のスキルを追加済み",
+				"skillCount_other": "{{count}}件のスキルを追加済み",
+				"addSkill": "スキルを追加",
+				"empty": {
+					"title": "スキルはまだありません",
+					"addFirstSkill": "最初のスキルを追加"
+				},
+				"addDialog": {
+					"title": "スキルを追加",
+					"description": "エージェントに専門的な指示や能力を与えます。",
+					"skillNameLabel": "スキル名",
+					"sourceLabel": "ソース",
+					"sourceInline": "インライン（ここに直接記述）",
+					"sourceMarketplace": "マーケットプレイス",
+					"sourceGithubUrl": "GitHub URL",
+					"skillContentLabel": "スキル内容（Markdown）",
+					"urlLabel": "URL",
+					"cancel": "キャンセル",
+					"addSkill": "スキルを追加",
+					"nameReserved": "その名前はInterstorm PRO自体の内部構造用に予約されています。別の名前を選択してください。",
+					"nameInvalid": "スキル名に「.」「..」を使用したり、スラッシュを含めたりすることはできません。",
+					"addFailed": "スキルの追加に失敗しました。もう一度お試しください。"
+				},
+				"system": {
+					"title": "システムスキル",
+					"description": "Interstorm PRO に同梱され、すべてのエージェントで利用できます。編集はできません。"
+				},
+				"upload": "スキルをアップロード",
+				"importGit": "Git から",
+				"catalog": {
+					"close": "閉じる",
+					"deleteCancel": "キャンセル",
+					"deleteConfirm": "パッケージを削除",
+					"deleteDescription": "このパッケージを紐づけたすべてのエージェントはファイルを失います。設定済みのスキル本文は残ります。",
+					"deleteTitle": "「{{name}}」を削除しますか？",
+					"detailDescription": "このパッケージがサンドボックスに追加するファイルと、その SKILL.md です。",
+					"detailFiles_one": "{{count}} ファイル",
+					"detailFiles_other": "{{count}} ファイル",
+					"detailManifest": "SKILL.md",
+					"preview": "ファイルを表示",
+					"refresh": "Git から更新",
+					"refreshAdded": "追加",
+					"refreshRemoved": "削除",
+					"refreshUpToDate": "すでに最新です — Git に新しいものはありません。",
+					"refreshUpdated": "変更",
+					"refreshVersion": "v{{before}} から v{{after}} に更新しました",
+					"remove": "カタログから削除",
+					"title": "スキルカタログ",
+					"description": "スクリプト・テンプレート・ファイルを手順と一緒にまとめたワークスペースのスキルです。チェックするとこのエージェントに割り当てます。",
+					"empty": "カタログはまだ空です。.zip をアップロードするか、Git からスキルをインポートしてください。",
+					"meta_one": "{{count}} ファイル · 更新 {{date}}",
+					"meta_other": "{{count}} ファイル · 更新 {{date}}",
+					"source": {
+						"builtin": "組み込み",
+						"uploaded": "アップロード",
+						"git": "Git"
+					},
+					"chatLimit": "チャットエージェントは手順のみを受け取ります。このスキルのファイルはサンドボックスなしでは開いたり実行したりできません。",
+					"usage_one": "{{count}} 件のエージェントが使用",
+					"usage_other": "{{count}} 件のエージェントが使用"
+				},
+				"uploadDialog": {
+					"title": "スキルをアップロード",
+					"description": "スキルは SKILL.md（手順）と同じフォルダにスクリプトやテンプレート、参照ファイルを置いたものです。",
+					"hint": "ルートに SKILL.md がある .zip をアップロードするか、スキルのフォルダを選択してください。同じ名前のスキルを再アップロードすると置き換わります。",
+					"pickZip": ".zip を選択",
+					"pickFolder": "フォルダを選択",
+					"folderPicked_one": "{{count}} 件のファイルを選択中",
+					"folderPicked_other": "{{count}} 件のファイルを選択中",
+					"submit": "アップロード"
+				},
+				"gitDialog": {
+					"title": "Git からスキルをインポート",
+					"description": "公開リポジトリから直接スキルをインストールします。",
+					"repositoryLabel": "リポジトリ URL",
+					"pathLabel": "リポジトリ内のパス",
+					"refLabel": "ブランチ、タグ、コミット",
+					"hint": "GitHub、GitLab、Bitbucket、Codeberg の HTTPS に対応しています。SKILL.md がリポジトリのルートにある場合はパスを空にしてください。再インポートすると同じ名前のスキルが置き換わります。",
+					"submit": "インポート"
+				},
+				"importErrors": {
+					"manifestMissing": "SKILL.md が見つかりません。スキルのルートにマニフェストを置いて再試行してください。",
+					"manifestInvalid": "SKILL.md が不正です。name と description を含む YAML フロントマターが必要です。",
+					"tooLarge": "スキルが大きすぎます。上限は 1 ファイル 8 MiB、スキル全体で 32 MiB です。",
+					"empty": "インポートするものがありません。アップロード内容または指定パスにファイルがありません。",
+					"unsupported": "このソースは読み取れません。.zip かフォルダをアップロードするか、GitHub、GitLab、Bitbucket、Codeberg の https:// リポジトリを指定してください。",
+					"fetchFailed": "リポジトリをダウンロードできませんでした。URL、ブランチ、リポジトリが公開かどうかを確認してください。",
+					"nameReserved": "マニフェストの名前は Interstorm PRO 内部の構成用に予約されています。スキル名を変更して再試行してください。",
+					"failed": "インポートに失敗しました。再試行してください。"
+				}
+			},
+			"memory": {
+				"description": "このエージェントが覚えている事実です。メッセージに関連するものが各返信のプロンプトに追加されます。",
+				"projectScopeHint": "このプロジェクトで記憶されたものだけを表示しています。エージェントがここで思い出すのも同じ範囲です。",
+				"globalScopeHint": "プロジェクトに紐づかないチャットで、このエージェントが思い出す記憶です。",
+				"count_one": "{{count}} 件の記憶",
+				"count_other": "{{count}} 件の記憶",
+				"addMemory": "記憶を追加",
+				"added": "{{date}} に追加",
+				"lastUsed": "最終使用 {{date}}",
+				"forget": "忘れる",
+				"empty": {
+					"title": "まだ何も覚えていません",
+					"description": "エージェントは memory_save ツールで自分で記憶を保存します。ここから手動で追加することもできます。"
+				},
+				"addDialog": {
+					"title": "記憶を追加",
+					"description": "今後の会話でエージェントが考慮すべき事実を1つ書きます。常設の指示ではなく、背景知識として追加されます。",
+					"contentLabel": "記憶",
+					"contentPlaceholder": "ステージングへのデプロイは金曜日に行う…",
+					"contentHint": "最大 {{max}} 文字。",
+					"cancel": "キャンセル",
+					"save": "記憶を保存",
+					"contentInvalid": "記憶は空にできず、{{max}} 文字以内である必要があります。",
+					"saveFailed": "記憶を保存できませんでした。もう一度お試しください。"
+				}
+			},
+			"knowledge": {
+				"title": "ナレッジとデータ",
+				"description": "このエージェントが検索できるナレッジベースです。ベースにはアップロードされた文書が入り、Interstorm PRO がチャンクに分割して意味で見つけ直します。",
+				"manage": "ナレッジベースを管理",
+				"loading": "ナレッジベースを読み込み中…",
+				"loadFailed": "ナレッジベースを読み込めませんでした。もう一度お試しください。",
+				"empty": {
+					"title": "ナレッジベースはまだありません",
+					"description": "ワークスペースの管理者が「設定 → ナレッジベース」で文書をアップロードします。ベースができると、ここで紐付けられます。"
+				},
+				"counts_one": "文書 {{count}} 件 · {{chunks}} チャンク",
+				"counts_other": "文書 {{count}} 件 · {{chunks}} チャンク",
+				"bindingNote": "エージェントは紐付いたベースだけを検索します。自動モードでは Interstorm PRO が特に関連するチャンクをプロンプトに追加し、エージェント自身が rag_search ツールで検索することもできます。",
+				"saveFailed": "紐付けを保存できませんでした。もう一度お試しください。"
+			},
+			"databases": {
+				"title": "データベース",
+				"description": "このエージェントが参照できる読み取り専用の接続です。テーブルの一覧、テーブルの列の取得、1 回の SELECT の実行ができます。",
+				"manage": "接続を管理",
+				"loading": "接続を読み込んでいます…",
+				"loadFailed": "接続を読み込めませんでした。もう一度お試しください。",
+				"empty": {
+					"title": "データベース接続がまだありません",
+					"description": "ワークスペースの管理者が「設定」→「データベース」で追加します。接続があればここで結び付けられます。"
+				},
+				"saveFailed": "結び付けを保存できませんでした。もう一度お試しください。",
+				"bindingNote": "エージェントは結び付けた接続だけを参照できます。読み取る内容はすべて読み取り専用のガードを通ります。1 文だけ、しかも SELECT、SHOW、EXPLAIN に限られます。",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "1C パブリケーション",
+				"description": "このエージェントが読み取り専用で参照できる 1C パブリケーションです。パブリケーションのメタデータからエンティティを列挙し、1 ページずつ行を読み取ります。",
+				"manage": "1C 接続を管理",
+				"loading": "1C パブリケーションを読み込み中…",
+				"loadFailed": "1C パブリケーションを読み込めませんでした。もう一度お試しください。",
+				"empty": {
+					"title": "1C パブリケーションはまだありません",
+					"description": "ワークスペース管理者が「設定」→「データベース」で追加します。作成されると、ここで紐づけられます。"
+				},
+				"saveFailed": "紐づけを保存できませんでした。もう一度お試しください。",
+				"bindingNote": "エージェントは紐づけられたパブリケーションにのみアクセスします。コネクタは OData の GET のみを送るため、1C に書き込むことはできません。"
+			},
+			"activity": {
+				"commented": "コメントしました",
+				"sourceType": {
+					"task": "タスク",
+					"doc": "ドキュメント"
+				},
+				"empty": {
+					"title": "まだアクティビティはありません",
+					"description": "このエージェントによるタスクおよびドキュメントのアクティビティがここに表示されます。"
+				},
+				"emptyFiltered": {
+					"title": "該当するアクティビティがありません",
+					"description": "フィルターや検索条件を調整してみてください。"
+				},
+				"filters": {
+					"title": "フィルター",
+					"type": "タイプ",
+					"dateRange": "日付範囲",
+					"searchPlaceholder": "アクティビティを検索…",
+					"dateFrom": "開始日",
+					"dateTo": "終了日",
+					"clearAll": "フィルターをクリア"
+				}
+			},
+			"system": {
+				"badge": "システム"
+			},
+			"git": {
+				"title": "Git ID",
+				"description": "既定では、このエージェントはワークスペース共有の Git ID で動作します。専用の ID を与えると、コミット、プルリクエスト、コメントが別のボットとして表示されます。その ID を、エージェントが扱うリポジトリのアカウントや組織にインストールしてください。",
+				"providersUnavailable": "このプロジェクトの Git プロバイダーを読み込めませんでした。",
+				"noProviders": {
+					"title": "利用できる Git プラットフォームがありません",
+					"description": "管理者に Git プロバイダープラグインのインストールと接続を依頼してください。その後、エージェントがリポジトリで作業できるようになります。"
+				},
+				"ownIdentity": "専用 ID",
+				"usesShared": "共有 ID を使用",
+				"singleIdentity": "このプラットフォームはホストごとに ID が 1 つのため、共有 ID が使われます。",
+				"remove": "削除",
+				"create": {
+					"title": "このエージェント専用の ID を作成",
+					"description": "コミット、プルリクエスト、コメントが専用ボットとして表示され、名前でメンションできるようになります。プラットフォームで承認し、そのままインストールします。",
+					"button": "ID を作成"
+				},
+				"askAdmin": "ワークスペース管理者に作成を依頼してください。",
+				"install": {
+					"label": "別のアカウントまたは組織にインストール",
+					"placeholder": "アカウントまたは組織（任意）",
+					"button": "インストール",
+					"help": "プラットフォームのインストールページが開きます。名前を空にすると、そこでアカウントを選べます。",
+					"title": "別のアカウントまたは組織にインストール"
+				},
+				"triggers": {
+					"title": "Git トリガー",
+					"description": "このエージェントを起動する Git イベントです。インストール済みの Git プロバイダーが配信できるイベントのみ表示されます。",
+					"filters": {
+						"branches": "対象ブランチを限定",
+						"authors": "作成者を限定",
+						"help": "カンマ区切り。空欄ならすべて対象です。ボットが作成したものをレビューするには、一覧に含める必要があります。",
+						"save": "フィルターを保存"
+					},
+					"unsupported": "接続中の Git プラットフォームでは未対応です。",
+					"groups": {
+						"requests": {
+							"title": "リクエストに応答",
+							"description": "誰かがこのエージェントを呼び出したときに起動します。"
+						},
+						"followUp": {
+							"title": "自分のプルリクエストをフォローアップ",
+							"description": "このエージェントが作成したプルリクエストで動きがあったときに起動します。"
+						},
+						"proactive": {
+							"title": "自発的に動く",
+							"description": "誰も依頼しなくても起動します。デフォルトではオフです。"
+						}
+					}
+				},
+				"identity": {
+					"title": "ID",
+					"description": "このエージェントが各 Git プラットフォームで使うアカウントです。"
+				},
+				"own": {
+					"description": "このエージェントは専用ボットを持つため、コミット、プルリクエスト、コメントが別の名前で表示されます。",
+					"mention": "メンション:"
+				},
+				"shared": {
+					"description": "このエージェントは、他のエージェントと同じくワークスペースの共有ボットを通じて動作します。"
+				},
+				"permissions": "このエージェントが Git でできることはプロジェクトでのロールに従います。読み取りと書き込みはロールの Git 権限によります。プルリクエストの承認とマージは、デフォルトでは許可されません。"
+			}
+		},
+		"conversationView": {
+			"stop": "停止",
+			"notFound": "会話が見つかりません",
+			"noPermission": {
+				"title": "You don't have permission to view this conversation",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"chatSession": "チャットセッション",
+			"taskSession": "タスクセッション",
+			"pr": "PR",
+			"connect": "接続",
+			"conversationEnded": "この会話は終了しました。",
+			"textOnlyMessage": "テキストメッセージのみサポートされています。",
+			"chatNoPermission": "この会話でメッセージを送信する権限がありません。",
+			"cliProviderNeedsEnvironment": "このエージェントは CLI プロバイダーを使用しており、既定の環境が必要ですが、利用可能なものがありません。プロジェクト管理者にエージェントの既定の環境を設定するよう依頼してください。",
+			"failed": "会話が失敗しました",
+			"noOutput": "エージェントは出力を生成しませんでした。",
+			"loadingOlder": "読み込み中…",
+			"newBelow_one": "新着メッセージ{{count}}件",
+			"newBelow_other": "新着メッセージ{{count}}件"
+		},
+		"busyDialog": {
+			"title": "エージェントは対応中です",
+			"description": "このエージェントは現在 {{running}}/{{limit}} 件の会話を実行中です。このメッセージをキューに追加すると空きが出次第自動的に開始されます。今すぐ送信することもできます。",
+			"folderDescription": "別の会話がすでにこの環境フォルダーで作業中です。このメッセージをキューに追加すると、その会話が終わり次第自動的に開始されます。今すぐ送信することもできます。",
+			"cancel": "キャンセル",
+			"queue": "キューに追加",
+			"force": "今すぐ送信",
+			"cancelledError": "メッセージは送信されませんでした。"
+		},
+		"thread": {
+			"composerPlaceholder": "エージェントにメッセージ…",
+			"welcomeHeading": "今日は何をお手伝いしましょうか？",
+			"messageInputAriaLabel": "メッセージ入力欄",
+			"voiceInput": "音声入力",
+			"startVoiceInputAriaLabel": "音声入力を開始",
+			"stopDictation": "音声入力を停止",
+			"stopVoiceInputAriaLabel": "音声入力を停止",
+			"sendMessage": "メッセージを送信",
+			"stopGeneratingAriaLabel": "生成を停止",
+			"assistantWorkingAriaLabel": "エージェントが作業中です",
+			"environmentInitializing": "環境をセットアップしています…",
+			"thinking": "考えています…",
+			"codeInterpreterToggle": "サンドボックス",
+			"codeInterpreterHint": "回答はコードで実行・検証されます",
+			"codeInterpreterPickAgent": "サンドボックスを有効にするにはチャットエージェントを選択してください",
+			"codeInterpreterAcpAgent": "ACP エージェントはご自身のマシンで動作するため、切り替えられるサンドボックスはありません",
+			"codeInterpreterStaticEnvironment": "この会話は固定環境に接続されています",
+			"codeInterpreterLlmAgent": "このエージェントの各ターンはすでに使い捨てサンドボックスで実行されます",
+			"codeInterpreterBanner": "サンドボックス: 回答はコードで実行・検証されます",
+			"sandboxStarting": "サンドボックスを起動しています…",
+			"copy": "コピー",
+			"refresh": "更新",
+			"more": "その他",
+			"edit": "編集",
+			"previous": "前へ",
+			"next": "次へ",
+			"exportAsMarkdown": "Markdownとしてエクスポート",
+			"regenerate": "再生成",
+			"regenerateBusy": "エージェントがまだ回答中です。完了を待つか、先に停止してください。",
+			"regenerateFailed": "回答を再生成できませんでした。",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "このターンは1件のメッセージに添付できる数を超えるファイルを作ったため、一部が添付されていません。",
+					"skipped_too_large": "このターンが作ったファイルは大きすぎて、ここに添付できません。",
+					"collection_failed": "作業フォルダを読み取れなかったため、ファイルは届けられませんでした。",
+					"claimed_no_file": "回答はファイルに言及していますが、ファイルは届いていません。",
+					"turn_failed": "ターンがファイルを送る前に終了しました。"
+				},
+				"retryTurn": "このターンをやり直す"
+			},
+			"requestPlan": "計画を依頼",
+			"requestPlanDirective": "計画モードで作業してください。まず手順を番号付きで示し、次にサンドボックスで 1 つずつ実行し、結果を確認して生成したファイルを添付してください。",
+			"scrollToBottom": "一番下までスクロール",
+			"cancel": "キャンセル",
+			"update": "更新",
+			"reasoning": "推論",
+			"reasoningWithDuration": "推論（{{duration}}秒）",
+			"toolCallCount_one": "ツール呼び出し {{count}} 件",
+			"toolCallCount_other": "ツール呼び出し {{count}} 件",
+			"sources": {
+				"title_one": "出典（{{count}}）",
+				"title_other": "出典（{{count}}）",
+				"citation": "出典 {{index}}",
+				"preview": "{{name}} をプレビュー",
+				"previewDescription": "{{kb}} · チャンク {{chunk}}",
+				"score": "関連度 {{percent}}%",
+				"openOriginal": "元を開く",
+				"close": "閉じる"
+			},
+			"usedTool": "使用したツール",
+			"cancelledTool": "キャンセルされたツール",
+			"resultLabel": "結果:",
+			"errorLabel": "エラー:",
+			"cancelledReasonLabel": "キャンセル理由:",
+			"approvedByUser": "ユーザーが承認しました",
+			"deniedByUser": "ユーザーがツールの実行を拒否しました",
+			"allow": "許可",
+			"alwaysAllow": "常に許可",
+			"deny": "拒否",
+			"alwaysDeny": "常に拒否",
+			"confirm": "確認",
+			"back": "戻る",
+			"attachmentPreview": "添付ファイルのプレビュー",
+			"attachmentTypeImage": "画像",
+			"attachmentTypeDocument": "ドキュメント",
+			"attachmentTypeFile": "ファイル",
+			"removeFile": "ファイルを削除",
+			"imageAttachmentPreviewTitle": "画像添付ファイルのプレビュー",
+			"attachmentAriaLabel": "{{type}}の添付ファイル",
+			"attachmentAriaLabelError": "{{type}}の添付ファイル、アップロード失敗",
+			"attachmentAriaLabelUploading": "{{type}}の添付ファイル、アップロード中",
+			"contextInjection": {
+				"attachContext": "コンテキストを添付",
+				"contextSearchPlaceholder": "タスク、ドキュメント、会話、自動化を検索…",
+				"removeContextItem": "{{title}}を削除",
+				"addCurrent": "{{title}}を添付",
+				"contextTypeTask": "タスク",
+				"contextTypeDoc": "ドキュメント",
+				"contextTypeConversation": "会話",
+				"contextTypeAutomation": "自動化",
+				"contextTypeAnnotation": "コメント",
+				"noContextResults": "結果が見つかりません",
+				"contextSearchMinChars": "検索するには2文字以上入力してください",
+				"dialogDescription": "エージェントと共有する項目を検索して選択します。次のメッセージと一緒に送信されます。",
+				"done": "完了",
+				"attachedCount": "{{count}}件を添付中"
+			},
+			"attach": {
+				"button": "ファイルを添付",
+				"dropHere": "ここにファイルをドロップ",
+				"waitingForUpload": "アップロード待ち…",
+				"uploading": "アップロード中… {{percent}}%",
+				"uploadingParts": "アップロード中… {{percent}}% · パート {{done}} / {{total}}",
+				"remove": "{{name}} を外す",
+				"retry": "{{name}} を再送する",
+				"removeFailed": "ファイルを削除できませんでした。",
+				"sharedWarning": "この会話はプロジェクトで共有されています。アクセスできる全員がこのファイルを見られます。",
+				"autoHint": "ユーザーが新しい会話にファイルを添付しました。",
+				"defaultAgentNotice": "エージェントが未選択です。ここにアップロードすると、この会話にデフォルトのエージェントが固定されます。",
+				"extract": {
+					"failed": "このファイルからテキストを読み取れませんでした。",
+					"skipped": "このファイルからテキストを抽出していません。",
+					"tooLarge": "ファイルが大きすぎてテキストを読み取れません。"
+				},
+				"error": {
+					"blocked": "この種類のファイルは許可されていません。",
+					"tooLarge": "ファイルが許可されたサイズを超えています。",
+					"tooMany": "1つのメッセージのファイルが多すぎます。",
+					"turnTooLarge": "ファイルの合計が許可されたサイズを超えています。",
+					"uploadFailed": "アップロードに失敗しました。もう一度お試しください。"
+				}
+			}
+		},
+		"acpModelEffort": {
+			"modelLabel": "モデル",
+			"modelPlaceholder": "例: claude-sonnet-4-5",
+			"modelHint": "実行に使用するモデル名（任意）。入力したとおりにプロバイダーへ送信されます。空欄の場合はプロバイダーのデフォルトを使用します。",
+			"effortLabel": "推論の労力",
+			"effortDefault": "プロバイダーのデフォルト",
+			"effort_low": "低",
+			"effort_medium": "中",
+			"effort_high": "高",
+			"effort_xhigh": "非常に高",
+			"effort_max": "最大",
+			"effortHint": "任意。プロバイダーが選択したレベルに対応している場合のみ適用されます。"
+		}
+	},
+	"environments": {
+		"status": {
+			"creating": "作成中",
+			"starting": "起動中",
+			"running": "実行中",
+			"stopping": "停止中",
+			"stopped": "停止済み",
+			"suspended": "一時停止",
+			"error": "エラー",
+			"deleting": "削除中"
+		},
+		"page": {
+			"title": "環境",
+			"subtitle": "エージェントが会話をまたいで接続できる、名前付きの長期稼働サンドボックス",
+			"newEnvironment": "新しい環境",
+			"restricted": "Restricted",
+			"empty": {
+				"title": "まだ環境がありません",
+				"description": "毎回使い捨てのサンドボックスを作成する代わりに、静的環境を作成してファイルやバックグラウンドプロセスを会話をまたいで維持しましょう。",
+				"createFirstEnvironment": "最初の環境を作成"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view environments",
+				"description": "Ask a project admin to grant you the environments.read permission."
+			}
+		},
+		"createDialog": {
+			"title": "環境を作成",
+			"description": "エージェントが接続できる、名前付きの長期稼働サンドボックス。",
+			"nameLabel": "名前",
+			"namePlaceholder": "staging",
+			"dockerEnabledLabel": "Dockerアクセス",
+			"dockerEnabledHint": "この環境専用のプライベートDockerデーモンを提供し、エージェントが内部でコンテナをビルド・実行できるようにします。デフォルトでは無効です。環境の作成後に変更することはできません。",
+			"advanced": "詳細設定",
+			"imageLabel": "イメージ",
+			"imagePlaceholder": "デフォルトを使用 (agent-server)",
+			"imageHint": "ほとんどのユーザーはこれを変更する必要はありません — 未指定の場合はプラットフォームが固定するagent-serverイメージが既定で使用されます。",
+			"resourcesHint": "空欄のままにするとプラットフォームの既定値(2 vCPU、メモリ4Gi、ディスク20GB)が使用されます。",
+			"cpuLimitInvalid": "CPUは0.1(100m)以上にしてください。",
+			"memoryLimitInvalid": "メモリは256Mi以上にしてください。",
+			"diskLimitInvalid": "ディスクは正の整数(GB)で指定してください。",
+			"nameRequired": "環境に名前を付けてください。",
+			"createFailed": "環境の作成に失敗しました。もう一度お試しください。",
+			"cancel": "キャンセル",
+			"creating": "作成中…",
+			"create": "環境を作成"
+		},
+		"picker": {
+			"placeholder": "環境を選択…",
+			"temporary": "一時的な環境",
+			"createNew": "新しい環境を作成…",
+			"folderPlaceholder": "フォルダーを選択…",
+			"folderCreateNew": "新しいフォルダーを作成…"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "概要",
+				"folders": "フォルダー",
+				"portForwards": "ポートフォワード"
+			},
+			"busy": "この環境はすでに起動、停止、または再起動中です。しばらくしてからもう一度お試しください。",
+			"actionFailed": "この操作に失敗しました。もう一度お試しください。",
+			"overview": {
+				"connect": "接続",
+				"start": "開始",
+				"stop": "停止",
+				"delete": "削除",
+				"sleepsIn_one": "{{count}}分後にスリープ",
+				"sleepsIn_other": "{{count}}分後にスリープ",
+				"keptAliveBySSH": "SSHセッションが有効なためスリープしません",
+				"vitals": {
+					"cpu": "CPU",
+					"cpuValue": "{{value}} vCPU",
+					"memory": "メモリ",
+					"disk": "ディスク",
+					"diskValue": "{{value}} GB",
+					"lastActive": "最終アクティブ"
+				},
+				"configuration": "設定",
+				"nameLabel": "名前",
+				"backendLabel": "バックエンド",
+				"imageLabel": "イメージ",
+				"defaultImage": "デフォルト (agent-server)",
+				"dockerEnabledLabel": "Dockerアクセス",
+				"dockerEnabledOn": "有効",
+				"dockerEnabledOff": "無効",
+				"idleTimeoutLabel": "アイドルタイムアウト(分)",
+				"idleTimeoutHint": "この分数のあいだ操作がないと環境は自動的に停止します。",
+				"portsPendingRestart": "ポートフォワードが追加または削除されました。適用するには環境を再起動してください。",
+				"portsPendingRestartLink": "ポートフォワードを表示",
+				"saveChanges": "変更を保存",
+				"saved": "保存しました",
+				"nameRequired": "環境に名前を付けてください。",
+				"saveFailed": "保存に失敗しました。もう一度お試しください。",
+				"deleteDialog": {
+					"title": "{{name}}を削除しますか?",
+					"description": "これにより環境、そのコンテナ、およびボリュームが完全に削除されます。この操作は元に戻せません。",
+					"deleteFailed": "環境の削除に失敗しました。もう一度お試しください。",
+					"cancel": "キャンセル",
+					"delete": "削除"
+				}
+			},
+			"folders": {
+				"count_one": "{{count}}個のフォルダーが設定されています",
+				"count_other": "{{count}}個のフォルダーが設定されています",
+				"addFolder": "フォルダーを追加",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its folders."
+				},
+				"deleteFailed": "フォルダーの削除に失敗しました。もう一度お試しください。",
+				"empty": {
+					"title": "フォルダーが追加されていません",
+					"addFirstFolder": "最初のフォルダーを追加"
+				},
+				"addDialog": {
+					"title": "フォルダーを追加",
+					"description": "この環境のエージェントが使用できる作業ディレクトリを追加します。",
+					"pathLabel": "パス",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
+					"pathHint": "絶対パスを指定してください。",
+					"browse": "参照…",
+					"browsing": {
+						"empty": "このフォルダーは空です",
+						"notRunning": "ファイルを参照するには環境を起動してください。"
+					},
+					"pathTaken": "このパスのフォルダはこの環境にすでに存在します。",
+					"pathInvalid": "パスは絶対パス(/で始まる)である必要があります。",
+					"addFailed": "フォルダーの追加に失敗しました。もう一度お試しください。",
+					"cancel": "キャンセル",
+					"addFolder": "フォルダーを追加"
+				}
+			},
+			"portForwards": {
+				"description": "この環境内の任意のポート（多くの場合、自分の開発サーバー）を専用のアドレスで公開します。",
+				"count_one": "{{count}}件のポートフォワード",
+				"count_other": "{{count}}件のポートフォワード",
+				"add": "ポートフォワードを追加",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its port forwards."
+				},
+				"deleteFailed": "ポートフォワードの削除に失敗しました。もう一度お試しください。",
+				"containerPort": "コンテナポート {{port}}",
+				"unassigned": "まだ割り当てられていません",
+				"open": "開く",
+				"restart": "再起動",
+				"pendingRestartRunning": "ポートフォワードが追加または削除されました。適用するには環境を再起動してください。",
+				"pendingRestartStopped": "ポートフォワードが追加または削除されました。次回この環境が起動するときに適用されます。",
+				"empty": {
+					"title": "まだポートフォワードがありません",
+					"addFirst": "ポートフォワードを追加"
+				},
+				"addDialog": {
+					"title": "ポートフォワードを追加",
+					"description": "コンテナのポートを専用の外部ポートで公開します。環境がすでに実行中の場合、これを適用するには再起動が必要です。",
+					"portLabel": "コンテナポート",
+					"portHint": "環境内でプロセスがリッスンするポート（例: 3000）。",
+					"labelLabel": "ラベル",
+					"labelPlaceholder": "開発サーバー",
+					"cancel": "キャンセル",
+					"add": "追加",
+					"portTaken": "このコンテナポートはこの環境ですでに転送されています。",
+					"portOutOfRange": "ポートは1〜65535の範囲で指定してください。",
+					"addFailed": "ポートフォワードの追加に失敗しました。もう一度お試しください。"
+				},
+				"restartDialog": {
+					"title": "環境を再起動しますか?",
+					"description": "更新されたポートフォワードを適用するために環境のコンテナを再起動します。内部で実行中のプロセスは中断されます。ファイルは別のボリュームに保存されているため安全です。",
+					"cancel": "キャンセル",
+					"confirm": "再起動",
+					"restartFailed": "環境の再起動に失敗しました。もう一度お試しください。"
+				}
+			},
+			"sshKeys": {
+				"connectHint": "<bastion-host> を、このデプロイで設定されたSSH踏み台のアドレスに置き換えてください。",
+				"connectUnavailable": "このデプロイではまだSSHアクセスが設定されていません。",
+				"count_one": "{{count}}個の鍵が設定されています",
+				"count_other": "{{count}}個の鍵が設定されています",
+				"addKey": "鍵を追加",
+				"deleteFailed": "SSH鍵の削除に失敗しました。もう一度お試しください。",
+				"empty": {
+					"title": "SSH鍵が追加されていません",
+					"addFirst": "最初の鍵を追加"
+				},
+				"addDialog": {
+					"title": "SSH鍵を追加",
+					"description": "SSH経由のペアプログラミング用アクセスのために公開鍵を承認します。",
+					"generateHint": "まだSSH鍵をお持ちでない場合は、こちらで生成してください：",
+					"generateFollowup": "生成後、~/.ssh/id_ed25519.pub の内容を以下に貼り付けてください。",
+					"labelLabel": "ラベル",
+					"labelPlaceholder": "自分のノートPC",
+					"publicKeyLabel": "公開鍵",
+					"cancel": "キャンセル",
+					"addKey": "鍵を追加",
+					"keyTaken": "この鍵はこの環境にすでに登録されています。",
+					"keyInvalid": "有効なSSH公開鍵ではないようです。",
+					"addFailed": "SSH鍵の追加に失敗しました。もう一度お試しください。"
+				}
+			},
+			"terminal": {
+				"notRunning": "ターミナルを開くには環境を開始してください。",
+				"title": "interstorm@{{slug}} — bash",
+				"titleLoading": "bash",
+				"connecting": "接続中…",
+				"connected": "接続済み",
+				"connectionFailed": "接続に失敗しました",
+				"disconnected": "切断されました"
+			}
+		},
+		"connect": {
+			"title": "{{name}} に接続",
+			"copy": "コピー",
+			"copied": "コピーしました",
+			"tabs": {
+				"webApp": "Webアプリで接続",
+				"ssh": "SSHで接続"
+			},
+			"webApp": {
+				"description": "ブラウザ内ターミナルで接続します — ローカルのSSHクライアントや鍵は不要です。",
+				"connect": "接続",
+				"notRunning": "接続する前に環境を起動してください。",
+				"readOnly": "この環境でターミナルを開く権限がありません。",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can open a terminal.",
+				"hint": "新しい全画面タブで開きます。",
+				"pageTitle": "{{name}} — ターミナル",
+				"pageTitleLoading": "ターミナル",
+				"closeTab": "閉じる"
+			},
+			"ssh": {
+				"step1Title": "公開鍵を追加",
+				"step1Description": "接続に使用するSSH鍵ペアの公開鍵を登録してください。",
+				"step2Title": "ターミナルから接続",
+				"step2Description": "ターミナルで次のコマンドを実行してください：",
+				"notRunning": "接続する前に環境を起動してください。",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can connect via SSH."
+			}
+		}
+	},
+	"docs": {
+		"editorPage": {
+			"notFound": {
+				"title": "ドキュメントが見つかりません",
+				"description": "このドキュメントは削除されたか、リンクが無効である可能性があります。"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view this document",
+				"description": "Ask a project admin to grant you the docs.read permission."
+			},
+			"unsaved": "未保存",
+			"saving": "保存中…",
+			"saved": "保存しました",
+			"commentsAndActivity": "コメントとアクティビティ"
+		},
+		"activity": {
+			"created": "このドキュメントを作成しました",
+			"updated": "ドキュメントを更新しました",
+			"updatedFields": "{{fields}}を更新しました",
+			"deleted": "ドキュメントを削除しました",
+			"moved": "ドキュメントを移動しました",
+			"contentChangeDiff": "内容の変更差分"
+		},
+		"managedCopy": {
+			"copyOf": "{{repository}} の {{path}} のコピー",
+			"copyOfAtCommit": "{{repository}} の {{path}} のコピー（{{commit}}）",
+			"locked": "ロック中: リポジトリでファイルを編集してプッシュしてください。",
+			"unlocked": "ここでの編集は、ファイルに取り込まない限り次のプッシュで上書きされます。",
+			"lock": "ロック",
+			"unlock": "ロック解除",
+			"editNotSaved": "最後の編集は保存されていません。"
+		}
+	},
+	"roles": {
+		"deleteDialog": {
+			"title": "ロールを削除",
+			"confirmTextPrefix": "本当に削除しますか",
+			"confirmTextSuffix": "？このロールが割り当てられているメンバーはアクセス権を失います。この操作は取り消せません。",
+			"cancel": "キャンセル",
+			"deleteRole": "ロールを削除",
+			"errors": {
+				"notFound": "このロールは既に存在しません。",
+				"forbidden": "このロールを削除する権限がありません。",
+				"internalError": "問題が発生しました。もう一度お試しください。",
+				"generic": "問題が発生しました。"
+			}
+		},
+		"formDialog": {
+			"editTitle": "ロールを編集",
+			"createTitle": "新規ロール",
+			"editDescription": "ロール名と権限の付与を更新します。",
+			"createDescription": "新しいプロジェクトロールを定義し、メンバーに付与する権限を設定します。",
+			"roleNameLabel": "ロール名",
+			"roleNamePlaceholder": "例: PROJECT_REVIEWER",
+			"permissionsLabel": "権限",
+			"fullAccessDescription": "このロールには、将来追加される権限を含め、すべての権限が自動的に含まれます。以下のいずれかを切り替えると、現在の権限の固定セットに変換されます。",
+			"enabledCount_one": "{{count}}件有効",
+			"enabledCount_other": "{{count}}件有効",
+			"cancel": "キャンセル",
+			"saveChanges": "変更を保存",
+			"createRole": "ロールを作成"
+		},
+		"permissions": {
+			"projectsRead": {
+				"label": "プロジェクトを表示",
+				"description": "プロジェクトを開き、基本情報を表示します"
+			},
+			"projectsWrite": {
+				"label": "プロジェクトの編集",
+				"description": "プロジェクト名、説明、設定を更新します"
+			},
+			"projectsDelete": {
+				"label": "プロジェクトの削除",
+				"description": "このプロジェクトを完全に削除します"
+			},
+			"membersRead": {
+				"label": "メンバーの閲覧",
+				"description": "プロジェクトメンバーの一覧表示と閲覧"
+			},
+			"membersWrite": {
+				"label": "メンバーの管理",
+				"description": "プロジェクトメンバーの追加と削除（ロールの変更にはロールの割り当てが必要です）"
+			},
+			"rolesRead": {
+				"label": "ロールの閲覧",
+				"description": "プロジェクトロールの定義の一覧表示と閲覧"
+			},
+			"rolesWrite": {
+				"label": "ロールの管理",
+				"description": "プロジェクトロールの作成・編集・削除"
+			},
+			"rolesAssign": {
+				"label": "ロールを割り当て",
+				"description": "このプロジェクトのメンバーやエージェントに任意のロールを付与または解除します"
+			},
+			"settingsTaskTypesWrite": {
+				"label": "Manage Task Types",
+				"description": "Create, edit, delete, and set the default task type"
+			},
+			"settingsTaskStatusesWrite": {
+				"label": "Manage Task Statuses",
+				"description": "Create, edit, delete, reorder, and set the default task status"
+			},
+			"settingsCustomFieldsWrite": {
+				"label": "Manage Custom Fields",
+				"description": "Create, edit, and delete custom field definitions"
+			},
+			"tasksRead": {
+				"label": "タスクの閲覧",
+				"description": "プロジェクト内のタスクを閲覧します"
+			},
+			"tasksWrite": {
+				"label": "タスクの編集",
+				"description": "タスクの作成・更新・移動を行います"
+			},
+			"sprintsRead": {
+				"label": "スプリントの閲覧",
+				"description": "スプリントボードとバックログを閲覧します"
+			},
+			"sprintsWrite": {
+				"label": "スプリントの管理",
+				"description": "スプリントの作成・更新・終了を行います"
+			},
+			"viewsRead": {
+				"label": "View Boards",
+				"description": "Browse saved board and list views"
+			},
+			"viewsWrite": {
+				"label": "Manage Boards",
+				"description": "Create, edit, delete, and reorder board and list views"
+			},
+			"docsRead": {
+				"label": "ドキュメントの閲覧",
+				"description": "プロジェクト内のドキュメントを閲覧します"
+			},
+			"docsWrite": {
+				"label": "ドキュメントの編集",
+				"description": "ドキュメントとフォルダの作成・更新・削除を行います"
+			},
+			"agentsRead": {
+				"label": "エージェントの閲覧",
+				"description": "AIエージェントとその設定を閲覧します"
+			},
+			"agentsWrite": {
+				"label": "エージェントの管理",
+				"description": "AIエージェントの作成・設定・削除を行います"
+			},
+			"conversationsRead": {
+				"label": "会話を表示",
+				"description": "エージェントの会話を閲覧・確認できますが、開始や返信はできません"
+			},
+			"conversationsWrite": {
+				"label": "会話を管理",
+				"description": "エージェントとの会話を開始し、返信し、停止または一時停止できます"
+			},
+			"environmentsRead": {
+				"label": "環境の閲覧",
+				"description": "環境とその設定を閲覧します"
+			},
+			"environmentsWrite": {
+				"label": "環境の管理",
+				"description": "環境、SSHキー、ポートフォワードの作成・設定・削除を行います"
+			},
+			"environmentsConnect": {
+				"label": "環境への接続",
+				"description": "実行中の環境内でインタラクティブなターミナルセッションを開きます"
+			},
+			"annotationsRead": {
+				"label": "View Annotations",
+				"description": "View page comments pinned via the browser extension"
+			},
+			"annotationsWrite": {
+				"label": "Manage Annotations",
+				"description": "Create, edit, and delete page annotations"
+			},
+			"annotationsResolve": {
+				"label": "Resolve Annotations",
+				"description": "Mark a page annotation resolved or reopen it, without authoring or deleting one"
+			},
+			"workflowsRead": {
+				"label": "自動化を表示",
+				"description": "自動化とその設定を閲覧する"
+			},
+			"workflowsWrite": {
+				"label": "自動化を管理",
+				"description": "自動化の作成、編集、有効化、削除を行う"
+			},
+			"activitiesRead": {
+				"label": "アクティビティログの閲覧",
+				"description": "このプロジェクトで記録されたすべてのアクティビティを表示"
+			},
+			"projectExport": {
+				"label": "プロジェクトデータのエクスポート",
+				"description": "このプロジェクトのタスク（コメントとアクティビティを含む）とドキュメントをエクスポートします"
+			},
+			"gitRead": {
+				"label": "Git の表示",
+				"description": "プロジェクトにリンクされたリポジトリを表示します"
+			},
+			"gitWrite": {
+				"label": "Git の管理",
+				"description": "リポジトリのリンク・解除、リポジトリへのアクセス付与、エージェントによる変更のプッシュを許可します"
+			},
+			"gitApprove": {
+				"label": "変更リクエストの承認",
+				"description": "プルリクエストやマージリクエストを承認します。必須レビューを満たすことがあります。コメントと変更の依頼には Git の管理のみが必要です。"
+			},
+			"gitMerge": {
+				"label": "変更リクエストのマージ",
+				"description": "プルリクエストやマージリクエストをターゲットブランチにマージします。プラットフォーム側のブランチ保護は引き続き適用されます。"
+			},
+			"gitConnectionsManage": {
+				"label": "Git 接続を管理",
+				"description": "このプロジェクトだけが使う GitHub アプリとアクセストークンを追加・削除します。リポジトリのリンクには引き続き Git の書き込み権限が必要です。"
+			},
+			"mailRead": {
+				"label": "メールを表示",
+				"description": "プロジェクトのチームメールボックスのリクエスト、メッセージ、送信履歴を読む"
+			},
+			"mailWrite": {
+				"label": "メールに返信",
+				"description": "リクエストのトリアージを進め、タスクに紐付け、接続したメールボックスから送信する"
+			},
+			"mailConnect": {
+				"label": "メールボックスを接続",
+				"description": "プロジェクトが読むメールボックスを追加・変更・一時停止・削除し、認証情報を管理する"
+			}
+		},
+		"permissionGroups": {
+			"mail": "メール",
+			"project": "プロジェクト",
+			"members": "メンバー",
+			"settings": "Settings",
+			"tasks": "タスク",
+			"sprints": "スプリント",
+			"views": "Views",
+			"documents": "ドキュメント",
+			"aiAgents": "AIエージェント",
+			"conversations": "会話",
+			"environments": "環境",
+			"annotations": "Annotations",
+			"workflows": "自動化",
+			"plugins": "プラグイン",
+			"git": "Git"
+		}
+	},
+	"settings": {
+		"general": {
+			"title": "一般",
+			"avatar": {
+				"change": "アバターを変更",
+				"remove": "アバターを削除",
+				"uploading": "アップロード中…",
+				"errors": {
+					"invalidType": "PNG、JPEG、WEBP、GIF形式の画像を選択してください。",
+					"tooLarge": "画像は5MB以下にしてください。",
+					"uploadFailed": "アバターのアップロードに失敗しました。もう一度お試しください。",
+					"removeFailed": "アバターの削除に失敗しました。もう一度お試しください。"
+				}
+			},
+			"projectNameLabel": "プロジェクト名",
+			"projectNamePlaceholder": "My awesome project",
+			"taskIdPrefixLabel": "タスクIDプレフィックス",
+			"taskIdPrefixHint": "例: PACA → PACA-1, PACA-2…",
+			"taskIdPrefixPlaceholder": "PROJ",
+			"descriptionLabel": "説明",
+			"descriptionPlaceholder": "このプロジェクトについて説明してください…",
+			"saveChanges": "変更を保存",
+			"saved": "保存しました ✓",
+			"noPermission": "このプロジェクトを編集する権限がありません。",
+			"errors": {
+				"nameTaken": "この名前のプロジェクトは既に存在します。",
+				"nameInvalid": "プロジェクト名が空か無効です。",
+				"prefixInvalid": "プレフィックスは1〜10文字の大文字英数字で入力してください（例: PACA）。",
+				"updateFailed": "プロジェクトの更新に失敗しました。もう一度お試しください。"
+			}
+		},
+		"roles": {
+			"title": "プロジェクトロール",
+			"description": "このプロジェクトのメンバーのロールと権限を管理します。",
+			"newRole": "新規ロール",
+			"editRole": "ロールを編集",
+			"deleteRole": "ロールを削除",
+			"rolesDefined_one": "件のロールが定義済み",
+			"rolesDefined_other": "件のロールが定義済み",
+			"permissionGrants": "全ロールでの権限付与数",
+			"empty": {
+				"title": "ロールがまだ定義されていません",
+				"description": "最初のロールを作成して、メンバーへの権限割り当てを始めましょう。",
+				"createRole": "ロールを作成"
+			},
+			"table": {
+				"name": "名前",
+				"description": "説明",
+				"created": "作成日"
+			},
+			"systemRolesNote": "ワークスペースから共有されているロールは、ワークスペースのロール設定でのみ変更できます。",
+			"noPermission": {
+				"title": "You don't have permission to view roles",
+				"description": "Ask a project admin to grant you the project.roles.read permission."
+			},
+			"noDescription": "説明なし"
+		},
+		"taskStatuses": {
+			"title": "タスクステータス",
+			"description": "このプロジェクトでタスクが進行するワークフローステータスを定義します。",
+			"newStatus": "新規ステータス",
+			"reorderFailed": "新しい順序の保存に失敗しました。もう一度お試しください。",
+			"reorderInvalid": "ステータス一覧が他の場所で変更されました。ページを更新してもう一度お試しください。",
+			"empty": {
+				"title": "ステータスが定義されていません",
+				"description": "ステータスを作成して、このプロジェクトのタスクワークフローを定義しましょう。",
+				"createStatus": "ステータスを作成"
+			},
+			"table": {
+				"name": "名前",
+				"category": "カテゴリ",
+				"default": "既定"
+			},
+			"default": "既定",
+			"setAsDefault": "既定のステータスに設定",
+			"editStatus": "ステータスを編集",
+			"deleteStatus": "ステータスを削除",
+			"deleteDefaultDisabled": "既定のステータスは削除できません。先に別のステータスを既定に設定してください。",
+			"noPermission": {
+				"title": "You don't have permission to view task statuses",
+				"description": "Ask a project admin to grant you the project.settings.task_statuses.read permission."
+			}
+		},
+		"taskTypes": {
+			"title": "タスクタイプ",
+			"description": "カスタムタイプ（例: バグ、機能、ストーリー）でタスクを分類します。",
+			"newType": "新規タイプ",
+			"empty": {
+				"title": "タスクタイプが定義されていません",
+				"description": "タイプを作成して、タスクを種類別に分類しましょう — 例: バグ、機能、ストーリー。",
+				"createType": "タイプを作成"
+			},
+			"table": {
+				"icon": "アイコン",
+				"name": "名前",
+				"description": "説明",
+				"default": "既定"
+			},
+			"default": "既定",
+			"setAsDefault": "既定のタイプに設定",
+			"editType": "タイプを編集",
+			"deleteType": "タイプを削除",
+			"deleteDefaultDisabled": "既定のタイプは削除できません。先に別のタイプを既定に設定してください。",
+			"noPermission": {
+				"title": "You don't have permission to view task types",
+				"description": "Ask a project admin to grant you the project.settings.task_types.read permission."
+			}
+		},
+		"customFields": {
+			"title": "カスタムフィールド",
+			"description": "ワークフロー固有のデータをタスクに追加する、プロジェクトレベルのカスタムタスクフィールドを定義します。",
+			"newField": "新規カスタムフィールド",
+			"empty": {
+				"title": "カスタムフィールドはまだありません",
+				"description": "カスタムフィールドを使うと、スプリントや重要度レベル、リリースタグなど、ワークフロー固有のデータを記録できます。",
+				"createFirstField": "最初のフィールドを作成"
+			},
+			"table": {
+				"displayName": "表示名",
+				"fieldKey": "フィールドキー",
+				"type": "タイプ",
+				"required": "必須",
+				"useInSearch": "検索に使用"
+			},
+			"yes": "はい",
+			"no": "いいえ",
+			"editField": "フィールドを編集",
+			"deleteField": "フィールドを削除",
+			"cancel": "キャンセル",
+			"saveChanges": "変更を保存",
+			"displayNameLabel": "表示名",
+			"displayNamePlaceholder": "例: リリースタグ",
+			"fieldKeyLabel": "フィールドキー",
+			"fieldKeyHint": "APIやデータエクスポートで識別子として使用されます。",
+			"fieldKeyImmutableHint": "フィールドキーは作成後に変更できません。",
+			"fieldTypeLabel": "フィールドタイプ",
+			"fieldTypeImmutableHint": "フィールドタイプは作成後に変更できません。",
+			"optionsLabel": "選択肢",
+			"addOptionPlaceholder": "選択肢を追加…",
+			"addOption": "追加",
+			"optionColorLabel": "オプションの色",
+			"noColor": "色なし",
+			"requiredLabel": "必須",
+			"requiredHint": "タスクの作成・編集時にユーザーはこのフィールドを入力する必要があります。",
+			"useInSearchLabel": "検索に使用",
+			"useInSearchHint": "タスク検索でこのフィールドの値も対象になります。",
+			"fieldTypes": {
+				"text": "テキスト",
+				"number": "数値",
+				"date": "日付",
+				"checkbox": "チェックボックス",
+				"select": "選択",
+				"multiSelect": "複数選択",
+				"url": "URL",
+				"longText": "長文テキスト"
+			},
+			"createDialog": {
+				"title": "カスタムフィールドを作成",
+				"description": "このプロジェクトのタスクに追加データを記録するための新しいフィールドを定義します。",
+				"createField": "フィールドを作成",
+				"errors": {
+					"keyTaken": "このキーを持つフィールドは既にプロジェクト内に存在します。",
+					"keyInvalid": "フィールドキーが空か無効です。",
+					"nameInvalid": "表示名が空か無効です。",
+					"createFailed": "フィールドの作成に失敗しました。もう一度お試しください。"
+				}
+			},
+			"editDialog": {
+				"title": "カスタムフィールドを編集",
+				"description": "フィールドの設定を更新します。",
+				"errors": {
+					"nameInvalid": "表示名が空か無効です。",
+					"saveFailed": "変更の保存に失敗しました。もう一度お試しください。"
+				}
+			},
+			"deleteDialog": {
+				"title": "カスタムフィールドを削除",
+				"confirmTextPrefix": "削除しますか:",
+				"confirmTextSuffix": "？このフィールドに保存されているタスクデータは失われます。この操作は取り消せません。",
+				"deleteFailed": "フィールドの削除に失敗しました。もう一度お試しください。",
+				"deleteField": "フィールドを削除"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view custom fields",
+				"description": "Ask a project admin to grant you the project.settings.custom_fields.read permission."
+			},
+			"rowsLabel": "表示行数",
+			"rowsHint": "編集時に表示する行数（{{min}}〜{{max}}）。"
+		},
+		"jev": {
+			"title": "Jev AI",
+			"description": "AI意思決定エンジンのJevがこのプロジェクトをどのように支援するかを設定します。",
+			"credentials": {
+				"title": "プロバイダーの認証情報",
+				"description": "Jev互換のプロバイダー(デフォルトのTypeSafe、OpenJev、または同じAPIを実装する他のホスト)を接続して、以下の機能を利用します。",
+				"configuredBadge": "設定済み",
+				"notConfiguredBadge": "未設定",
+				"apiKeyLabel": "APIキー",
+				"apiKeyPlaceholder": "APIキーを入力",
+				"apiKeyConfiguredPlaceholder": "空欄のままにすると現在のキーを保持します",
+				"baseUrlLabel": "ホスト(任意)",
+				"baseUrlPlaceholder": "https://api.typesafe.ai(デフォルト)",
+				"modelLabel": "モデル(任意)",
+				"modelPlaceholder": "jev-latest(デフォルト)",
+				"saveButton": "認証情報を保存",
+				"testButton": "接続をテスト",
+				"advancedLabel": "詳細設定",
+				"testSuccess": "接続に成功しました",
+				"testFailed": "接続できませんでした。認証情報を確認して再試行してください。"
+			},
+			"autofill": {
+				"title": "タスクの自動入力",
+				"description": "タスクが作成されると、Jevは作成者が空欄のままにしたフィールドに値を入力します。",
+				"enabledLabel": "自動入力を有効にする",
+				"enabledHint": "タスク作成の直後に、Jevが空欄のフィールドに値を提案します。",
+				"excludedFieldsLabel": "Jevが設定できるフィールド",
+				"excludedFieldsHint": "フィールドをオフにすると、Jevがそのフィールドを自動設定しなくなります。",
+				"fieldImportance": "重要度",
+				"fieldTaskType": "タスクタイプ",
+				"fieldStoryPoints": "ストーリーポイント",
+				"fieldTags": "タグ",
+				"fieldEpic": "エピック"
+			},
+			"autoAssign": {
+				"title": "タスクの自動割り当て",
+				"description": "自動割り当てのタスクの担当者をJevに選ばせます。",
+				"scopeLabel": "Jevが割り当てられる対象",
+				"scopeAll": "すべてのメンバー",
+				"scopeHuman": "人間のメンバーのみ",
+				"scopeHumanHint": "AIエージェントは対象外になります。"
+			},
+			"saveChanges": "変更を保存",
+			"saved": "保存しました ✓",
+			"noPermission": "このプロジェクトを編集する権限がありません。",
+			"errors": {
+				"updateFailed": "設定の更新に失敗しました。もう一度お試しください。"
+			},
+			"notConfigured": {
+				"title": "Jev はまだ設定されていません",
+				"description": "上のプロバイダー認証情報を追加すると、タスクの自動入力と自動割り当てが利用できます。"
+			}
+		},
+		"dangerZone": {
+			"title": "危険な操作",
+			"deleteProjectTitle": "このプロジェクトを削除",
+			"deleteProjectDescription": "プロジェクトとそのすべてのデータを完全に削除します。この操作は取り消せません。",
+			"deleteProjectButton": "プロジェクトを削除",
+			"deleteDialog": {
+				"title": "プロジェクトを削除",
+				"confirmTextPrefix": "メンバー、ロール、インタラクションを含む",
+				"confirmTextSuffix": "のすべてのデータが完全に削除されます。この操作は取り消せません。",
+				"typeToConfirmPrefix": "確認のため",
+				"typeToConfirmSuffix": "と入力してください",
+				"deleteFailed": "プロジェクトの削除に失敗しました。もう一度お試しください。",
+				"cancel": "キャンセル",
+				"deletePermanently": "完全に削除"
+			}
+		},
+		"export": {
+			"title": "エクスポート",
+			"description": "プロジェクトのデータをダウンロードします。エクスポートはバックグラウンドで生成され、7日間保存されます。",
+			"recent": {
+				"title": "最近のエクスポート",
+				"empty": "エクスポートはまだありません。"
+			},
+			"status": {
+				"pending": "待機中",
+				"processing": "生成中…",
+				"completed": "完了",
+				"failed": "失敗",
+				"expired": "期限切れ"
+			},
+			"rows": "タスク数: {{count}}",
+			"availableUntil": "{{date}}まで利用可能",
+			"download": "ダウンロード",
+			"failedMessage": "エクスポートを生成できませんでした。もう一度お試しください。",
+			"errors": {
+				"inProgress": "このプロジェクトではすでにエクスポートが進行中です。",
+				"requestFailed": "エクスポートを開始できませんでした。もう一度お試しください。",
+				"downloadFailed": "エクスポートをダウンロードできませんでした。もう一度お試しください。",
+				"expired": "このエクスポートは期限切れです。新しくリクエストしてください。"
+			},
+			"noPermission": {
+				"title": "このプロジェクトをエクスポートする権限がありません",
+				"description": "プロジェクトのオーナーまたは管理者にエクスポート権限の付与を依頼してください。"
+			},
+			"archive": {
+				"title": "プロジェクトデータ（ZIP）",
+				"description": "すべてのタスクをCSVで、コメントとアクティビティを別々のCSVファイルで、ドキュメントをMarkdownファイルで書き出します。",
+				"button": "プロジェクトをエクスポート",
+				"inProgress": "エクスポート中…"
+			}
+		},
+		"docauto": {
+			"title": "ドキュメントフォーム",
+			"description": "「スキャンをフォームに解析」ブロックがスキャンから取り出し、「フォームから文書を作成」ブロックが書き戻すための、文書テンプレートとフィールドです。自動化は公開済みのフォームバージョンのみを使います。",
+			"newForm": "新しいフォーム",
+			"editForm": "フォームを開く",
+			"noPermission": {
+				"title": "ドキュメントフォームの権限がありません",
+				"description": "フォームは自動化に属します。プロジェクト管理者に自動化の変更権限を依頼してください。"
+			},
+			"empty": {
+				"title": "フォームはまだありません",
+				"description": "テンプレートからフォームを作成します。docx または xlsx をアップロードし、フィールド、マスク、ルールを定義して公開すると、自動化ブロックに表示されます。",
+				"createForm": "フォームを作成"
+			},
+			"table": {
+				"name": "名前",
+				"format": "形式",
+				"fields": "フィールド",
+				"fieldCount": "{{count}}",
+				"status": "ステータス"
+			},
+			"status": {
+				"draft": "下書き",
+				"published": "公開済み"
+			},
+			"editor": {
+				"createTitle": "新しいドキュメントフォーム",
+				"editTitle": "ドキュメントフォーム",
+				"description": "テンプレート、フィールド、検証ルール。自動化ブロックは公開済みバージョンを使用します。",
+				"nameLabel": "名前",
+				"namePlaceholder": "例：受渡書",
+				"descriptionLabel": "説明",
+				"optional": "（任意）",
+				"descriptionPlaceholder": "このフォームの用途",
+				"formatLabel": "出力形式",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "アップロードした Word テンプレートに沿って埋めます。フィールド値がプレースホルダーの位置に入ります。",
+					"xlsx": "アップロードした Excel テンプレートに沿って埋めます。フィールド値がプレースホルダーのあるセルに入ります。",
+					"json": "テンプレートは不要です。値はフィールドキーごとに JSON に保存されます。"
+				},
+				"templateLabel": "ドキュメントテンプレート",
+				"templateChoose": "ファイルを選択",
+				"templateReplace": "テンプレートを差し替え",
+				"templateCurrent": "テンプレートを読み込み済み",
+				"markTemplate": "テンプレートをマーク",
+				"templateHint": "値の代わりにプレースホルダーがある docx または xlsx ファイル。",
+				"jsonTemplateLabel": "JSON テンプレート",
+				"jsonTemplateChoose": "JSON ファイルを選択",
+				"jsonTemplateReplace": "JSON ファイルを差し替え",
+				"jsonTemplateClear": "JSON テンプレートを削除",
+				"jsonTemplateHint": "アップロードした文書がテンプレートになります。キーの順序・入れ子・配列が保持され、出力もそれを繰り返します。",
+				"jsonTemplateInvalid": "このファイルは有効な JSON ではありません。",
+				"placeholdersHint": "プレースホルダーを手で入力する必要はありません。Studio で場所を選択してフィールドを選ぶと、ラベルやマスクのあるフィールドは自動的にマークされます。",
+				"jsonMarkupHint": "Studio で構造をマークアップします。各フィールドはパスに紐づき、配列は繰り返しグループになります。パスのないフィールドは公開時に拒否されます。",
+				"fieldsLabel": "フィールド",
+				"fieldsHint": "キーはテンプレートと JSON での値の名前です。ラベルとヒントは、やむを得ないときにモデルを助けます。",
+				"fieldsFromMarkupHint": "まだ項目がありません。テンプレートのマークアップを開くと、文書自身のブロックが一覧になります。",
+				"addField": "フィールドを追加",
+				"fieldKey": "キー",
+				"fieldLabel": "ラベル",
+				"fieldRequired": "必須",
+				"fieldKeyMissing": "フィールドにキーを設定してください。キーがないと値の行き先がありません。",
+				"fieldKeyInvalid": "空白と波括弧を除く1〜64文字。",
+				"fieldTypes": {
+					"text": "テキスト",
+					"number": "数値",
+					"date": "日付",
+					"bool": "はい/いいえ"
+				},
+				"removeField": "フィールドを削除",
+				"fieldMaskPlaceholder": "マスク：@ ### @@ ###",
+				"fieldMaskHint": "値の形式マスク",
+				"fieldSearchPlaceholder": "検索用の正規表現",
+				"fieldHintPlaceholder": "AI へのヒント",
+				"maskHint": "マスクは形式を定義します：# — 数字、@ — ロシア文字、& — ラテン文字、それ以外はそのままです。「@ ### @@ ###」は A111AA777 を見つけ、「A 111 AA 777」として記録します。マスクまたは式のあるフィールドは AI なしで埋まります。",
+				"rulesLabel": "検証ルール",
+				"rulesHint": "解析されたドキュメントで満たすべき条件。ブロックルールがあると、修正されるまで埋め込みを止めます。",
+				"addRule": "ルールを追加",
+				"removeRule": "ルールを削除",
+				"ruleField": "フィールド",
+				"ruleFieldMissing": "チェックがキーのないフィールドを指しています。",
+				"ruleKinds": {
+					"required": "必須",
+					"regex": "正規表現で",
+					"range": "範囲内",
+					"date": "日付",
+					"equals_field": "他のフィールドと等しい",
+					"in": "いずれかの値",
+					"sum": "フィールドの合計",
+					"llm": "AI チェック"
+				},
+				"rulePattern": "正規表現",
+				"ruleMin": "最小",
+				"ruleMax": "最大",
+				"ruleOther": "他のフィールドをカンマ区切り",
+				"ruleValues": "許容値をカンマ区切り",
+				"rulePrompt": "AI が確認すべき内容",
+				"ruleMessage": "違反時のメッセージ",
+				"ruleSeverity": {
+					"blocking": "ブロック",
+					"warning": "警告"
+				},
+				"published": {
+					"body": "バージョン {{version}} を公開しました。自動化ブロックはすでにこれを使用しています。",
+					"missing": "テンプレートにプレースホルダーがありません：{{tokens}}。これらの値はドキュメントに入りません。"
+				},
+				"error": "フォームを保存できませんでした。フィールドとルールを確認してください。",
+				"publishError": "フォームを公開できませんでした。",
+				"createHint": "まず下書きを保存し、次に公開してください。",
+				"publishHint": "下書きの変更は公開後にのみ自動化へ反映されます。",
+				"cancel": "閉じる",
+				"save": "下書きを保存",
+				"publish": "公開"
+			},
+			"studio": {
+				"auto": {
+					"button": "自動",
+					"title": "自動的にマーク",
+					"loading": "テンプレート内の場所を探しています…",
+					"summary": "{{total}} 件中 {{found}} 件発見、マーク済み: {{placed}}",
+					"apply": "適用 ({{picked}})",
+					"cancel": "キャンセル",
+					"none": "曖昧でない一致だけを使います：マスク、検索パターン、またはテンプレートに1回しか現れないラベル。",
+					"unresolved": "見つからなかったもの:",
+					"repeat": "行 {{group}} が繰り返し行になります",
+					"empty": "テンプレートに照合できるテキストがありません。",
+					"allPlaced": "すべてのフィールドはすでにテンプレート内の場所を持っています。",
+					"error": "自動マークに失敗しました",
+					"reasons": {
+						"mask": "マスク/検索",
+						"blank": "ラベル後の下線",
+						"label": "ラベルと値",
+						"column": "表の列",
+						"shape": "日付形式",
+						"path": "JSON 名"
+					}
+				},
+				"title": "テンプレートのマークアップ",
+				"open": "マークアップ",
+				"back": "フォーム一覧へ",
+				"modes": {
+					"canvas": "ページ",
+					"structure": "構造",
+					"tokens": "トークン",
+					"structureHint": "左のツリーでブロックを選び、値が入る位置の文字列を選択してください。",
+					"pickBlock": "左でブロックを選ぶと本文が表示されます。"
+				},
+				"reset": "マークアップをリセット",
+				"resetConfirm": "アップロードしたファイルに戻しますか？ トークンと繰り返しマーカーは失われます。",
+				"publish": "公開",
+				"publishBlocked": "すべてのフィールドをテンプレート上に配置する必要があります。また、繰り返し行には同じグループのフィールドだけを置けます。",
+				"ready": "すべてのフィールドが配置済みです。公開できます。",
+				"gapsTitle": "未完了:",
+				"previewUnavailable": "プレビューを生成できませんでした（{{reason}}）。エディターは構造ツリーで動作します。",
+				"canvas": {
+					"previousPage": "前のページ",
+					"nextPage": "次のページ",
+					"zoomIn": "拡大",
+					"zoomOut": "縮小"
+				},
+				"tree": {
+					"search": "テンプレート内を検索",
+					"empty": "一致する項目がありません。",
+					"blank": "空の段落",
+					"row": "行 {{row}}",
+					"repeats": "繰り返し {{group}}"
+				},
+				"fields": {
+					"title": "フィールド",
+					"placedCount": "{{total}} 件中 {{placed}} 件を配置",
+					"pickField": "マークアップするフィールドを選んでください。",
+					"noBlock": "ブロック未選択",
+					"label": "ラベル",
+					"type": "種類",
+					"required": "必須",
+					"hint": "モデルへのヒント",
+					"types": {
+						"text": "テキスト",
+						"number": "数値",
+						"date": "日付",
+						"bool": "はい/いいえ"
+					},
+					"status": {
+						"placed": "配置済み",
+						"missing": "未配置",
+						"duplicated": "二重に配置",
+						"bound": "パスにバインド済み"
+					},
+					"orphans": "フィールドのないトークンがテンプレートにあります: {{tokens}}。",
+					"tokenHint": "値は {{token}} の位置に書き込まれます。",
+					"placeholderWarning": "このフィールドのトークンは {{key}} 形式ではないため、テンプレートの本文と完全に一致する必要があります。",
+					"save": "フィールドを保存"
+				},
+				"place": {
+					"title": "配置",
+					"selection": "選択中: 「{{text}}」",
+					"hint": "テンプレートの一部を選択するか、ブロック全体にフィールドを配置してください。",
+					"selectionAction": "選択範囲を配置",
+					"blockAction": "ブロック全体を配置",
+					"remove": "トークンを外す",
+					"useJsonTree": "JSON ツリーでパスを選んでください。"
+				},
+				"mask": {
+					"title": "マスク",
+					"fromSample": "サンプルから",
+					"samplePlaceholder": "実際の値を貼り付け（例: А 123 АА 777）",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "正規化: {{value}}",
+					"short": "値は {{total}} 桁中 {{filled}} 桁を満たしています。",
+					"letters": "# は数字、@ はキリル文字、& はラテン文字、それ以外はリテラルです。"
+				},
+				"anchor": {
+					"title": "アンカー",
+					"labelPlaceholder": "値の隣に印字されたラベル",
+					"right": "右",
+					"below": "下",
+					"hint": "マスクのないテキストフィールドは、隣のラベルで探します。アンカーを解釈するのは自動化で、マークアップは記録だけです。"
+				},
+				"repeat": {
+					"title": "繰り返しグループ",
+					"none": "グループなし",
+					"groupPlaceholder": "グループ名（例: items）",
+					"markRow": "この行を繰り返す",
+					"clearRow": "繰り返しを外す",
+					"hint": "繰り返し行は、出力の配列要素ごとに 1 回複製されます。"
+				},
+				"json": {
+					"path": "JSON パス",
+					"bind": "パスをバインド",
+					"available": "パス {{count}} 件、未使用 {{unbound}} 件",
+					"empty": "このフォームには JSON テンプレートがありません。フォームエディターでアップロードするとパスにバインドできます。"
+				},
+				"errors": {
+					"action": "マークアップを変更できませんでした。",
+					"reset": "マークアップをリセットできませんでした。",
+					"publish": "フォームを公開できませんでした。"
+				}
+			}
+		},
+		"protocolTemplates": {
+			"title": "会議の議事録",
+			"description": "議事録はテンプレートに沿って文字起こしから作成されます。モデルへの指示と、回答に含めるべきセクションを定義します。",
+			"newTemplate": "新しいテンプレート",
+			"builtIn": "組み込み",
+			"builtInName": "基本の議事録",
+			"builtInDescription": "参加者、議題、議論、決定、アクションアイテム、未解決の質問。会議に独自のテンプレートがない場合に使われます。",
+			"default": "既定",
+			"sectionCount": "セクション数：{{count}}",
+			"setAsDefault": "既定にする",
+			"editTemplate": "テンプレートを編集",
+			"deleteTemplate": "テンプレートを削除",
+			"noPermission": {
+				"title": "議事録テンプレートを編集する権限がありません",
+				"description": "プロジェクト管理者に編集権限の付与を依頼してください。"
+			},
+			"empty": {
+				"title": "テンプレートはまだありません",
+				"description": "チームに必要なセクションを持つ議事録を得るためにテンプレートを作成しましょう。",
+				"createTemplate": "テンプレートを作成"
+			},
+			"table": {
+				"name": "名前",
+				"description": "説明",
+				"sections": "セクション"
+			},
+			"form": {
+				"createTitle": "新しい議事録テンプレート",
+				"editTitle": "議事録テンプレートを編集",
+				"description": "モデルはこの指示とセクションに従って文字起こしから議事録を書きます。",
+				"nameLabel": "名前",
+				"namePlaceholder": "例：週次計画",
+				"descriptionLabel": "説明",
+				"descriptionPlaceholder": "このテンプレートの用途",
+				"optional": "（任意）",
+				"instructionLabel": "モデルへの指示",
+				"instructionPlaceholder": "文字起こしから会議を要約してください。書かれていない事実を作らないでください。",
+				"instructionHint": "書き方（文体、長さ、注目する点）を指定します。事実は文字起こしのみに基づきます。",
+				"sectionsLabel": "セクション",
+				"sectionsHint": "モデルはこの順序で見出しを返します。最大12セクション。",
+				"addSection": "セクションを追加",
+				"sectionTitlePlaceholder": "セクションの見出し",
+				"sectionHintPlaceholder": "このセクションに書く内容",
+				"moveUp": "上へ",
+				"moveDown": "下へ",
+				"removeSection": "セクションを削除",
+				"defaultLabel": "新しい会議で既定として使う",
+				"defaultHint": "議事録を作成するとき、既定のテンプレートが選択された状態になります。",
+				"cancel": "キャンセル",
+				"save": "保存",
+				"create": "テンプレートを作成",
+				"errors": {
+					"nameTaken": "同じ名前のテンプレートがすでにあります。",
+					"invalid": "項目を確認してください。名前と指示は必須で、セクションは12個までです。",
+					"saveFailed": "テンプレートを保存できませんでした。もう一度お試しください。"
+				}
+			},
+			"deleteDialog": {
+				"title": "議事録テンプレートを削除",
+				"confirmPrefix": "テンプレート",
+				"confirmSuffix": "は削除されます。作成済みの議事録はそのまま残ります。",
+				"defaultHint": "このテンプレートは既定です。別の既定を選ぶまで、新しい議事録は基本のテンプレートを使います。",
+				"cancel": "キャンセル",
+				"delete": "テンプレートを削除",
+				"deleteFailed": "テンプレートを削除できませんでした。もう一度お試しください。"
+			}
+		}
+	},
+	"taskStatuses": {
+		"deleteDialog": {
+			"title": "ステータスを削除",
+			"confirmTextPrefix": "削除しますか:",
+			"confirmTextSuffix": "？このステータスを使用しているタスクはステータスを失います。この操作は取り消せません。",
+			"deleteFailed": "ステータスの削除に失敗しました。もう一度お試しください。",
+			"isDefault": "既定のステータスは削除できません。先に別のステータスを既定に設定してください。",
+			"inUseByAutomation": "このステータスは自動化ルールで使用されています。先にそのルールを更新または削除してください。",
+			"cancel": "キャンセル",
+			"deleteStatus": "ステータスを削除"
+		},
+		"formDialog": {
+			"editTitle": "ステータスを編集",
+			"createTitle": "ステータスを作成",
+			"editDescription": "このワークフローステータスを更新します。",
+			"createDescription": "プロジェクトのワークフローに新しいステータスを追加します。",
+			"nameLabel": "名前",
+			"namePlaceholder": "例: レビュー中",
+			"categoryLabel": "カテゴリ",
+			"colorLabel": "色",
+			"customColorTitle": "カスタムカラー",
+			"cancel": "キャンセル",
+			"saveChanges": "変更を保存",
+			"createStatus": "ステータスを作成",
+			"errors": {
+				"nameInvalid": "ステータス名が空か無効です。",
+				"categoryInvalid": "選択されたカテゴリが無効です。",
+				"saveFailed": "ステータスの保存に失敗しました。もう一度お試しください。"
+			}
+		}
+	},
+	"team": {
+		"title": "チーム",
+		"subtitle": "プロジェクトのメンバーとロールを管理します",
+		"addMember": "メンバーを追加",
+		"memberCount_one": "{{count}}人のメンバー",
+		"memberCount_other": "{{count}}人のメンバー",
+		"empty": {
+			"title": "メンバーはまだいません",
+			"description": "チームメイトやAIエージェントをこのプロジェクトに追加して始めましょう。",
+			"addFirstMember": "最初のメンバーを追加"
+		},
+		"addMemberDialog": {
+			"title": "メンバーを追加",
+			"description": "ユーザーを選択し、このプロジェクトでのロールを割り当てます。",
+			"userLabel": "ユーザー",
+			"change": "変更",
+			"searchPlaceholder": "名前またはユーザー名で検索…",
+			"noUsersMatch": "検索条件に一致するユーザーがいません。",
+			"noUsersAvailable": "追加できるユーザーがいません。",
+			"loadingMore": "読み込み中…",
+			"roleLabel": "ロール",
+			"cancel": "キャンセル",
+			"addMember": "メンバーを追加",
+			"errors": {
+				"addFailed": "メンバーの追加に失敗しました。もう一度お試しください。",
+				"alreadyAdded": "このユーザーまたはエージェントはすでにプロジェクトのメンバーです。",
+				"roleForbidden": "これらのロールの一部を割り当てる権限がありません。",
+				"roleNotFound": "そのロールはもう存在しません。別のロールを選択してください。"
+			},
+			"modeUser": "ユーザー",
+			"modeAgent": "AIエージェント",
+			"agentLabel": "エージェント",
+			"noAgentsAvailable": "招待できるグローバルエージェントがありません。",
+			"modeServiceAccount": "サービスアカウント",
+			"serviceAccountLabel": "サービスアカウント",
+			"noServiceAccountsAvailable": "追加できるサービスアカウントがありません。",
+			"searchAgentsPlaceholder": "名前またはハンドルで検索…",
+			"noAgentsMatch": "検索に一致するエージェントはありません。",
+			"searchServiceAccountsPlaceholder": "名前または説明で検索…",
+			"noServiceAccountsMatch": "検索に一致するサービスアカウントはありません。"
+		},
+		"roleChip": {
+			"changeRole": "ロールを変更",
+			"dialogDescription": "{{name}} のロールを選択します。メンバーは少なくとも1つのロールを持ちます。",
+			"assign": "ロールを割り当てる",
+			"assigning": "割り当て中…",
+			"errors": {
+				"memberNotFound": "このメンバーはすでにプロジェクトのメンバーではありません。",
+				"roleForbidden": "これらのロールの一部を割り当てまたは解除する権限がありません。",
+				"roleNotFound": "そのロールはもう存在しません。",
+				"changeFailed": "ロールの変更に失敗しました。"
+			}
+		},
+		"memberRow": {
+			"removeMember": "メンバーを削除",
+			"agentBadge": "エージェント",
+			"actions": "メンバーの操作",
+			"serviceAccountBadge": "サービスアカウント"
+		},
+		"removeDialog": {
+			"title": "メンバーを削除",
+			"removePrefix": "",
+			"fromInfix": "を",
+			"confirmSuffix": "から削除しますか？このメンバーはすぐにアクセス権を失います。",
+			"removeFailed": "メンバーの削除に失敗しました。もう一度お試しください。",
+			"cancel": "キャンセル",
+			"remove": "削除"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view members",
+			"description": "Ask a project admin to grant you the project.members.read permission."
+		},
+		"descriptionChip": {
+			"edit": "説明を編集",
+			"title": "説明",
+			"hint": "自動モードでこの人にタスクを割り当てるかどうかをJevが判断する際に表示されます。",
+			"placeholder": "この人の担当業務は？",
+			"save": "保存",
+			"saveFailed": "説明の保存に失敗しました。"
+		},
+		"filters": {
+			"searchPlaceholder": "名前またはユーザー名で検索…",
+			"searchLabel": "メンバーを検索",
+			"roleLabel": "ロールで絞り込み",
+			"allRoles": "すべて",
+			"clearSearch": "検索をクリア",
+			"showingOf": "{{total}} 件中 {{shown}} 件を表示"
+		},
+		"noMatch": {
+			"title": "一致するメンバーがいません",
+			"description": "別の検索語やロールフィルターをお試しください。",
+			"clear": "フィルターをクリア"
+		}
+	},
+	"aiChat": {
+		"chatWithAgent": "AIエージェントとチャット",
+		"newConversation": "新しい会話",
+		"agentLabel": "エージェント",
+		"selectAgentPlaceholder": "エージェントを選択…",
+		"selectAgentFirst": "まずエージェントを選択してください。",
+		"noAgentsAvailable": "利用できるエージェントはまだありません。",
+		"autoAgent": "自動",
+		"resolvingAgent": "エージェントを選択中…"
+	},
+	"taskTypes": {
+		"deleteDialog": {
+			"title": "タスクタイプを削除",
+			"confirmTextPrefix": "削除しますか:",
+			"confirmTextSuffix": "？このタイプを使用しているタスクはタイプの割り当てを失います。この操作は取り消せません。",
+			"deleteFailed": "タスクタイプの削除に失敗しました。もう一度お試しください。",
+			"isDefault": "既定のタイプは削除できません。先に別のタイプを既定に設定してください。",
+			"isSystem": "システムタイプは削除できません。",
+			"cancel": "キャンセル",
+			"deleteType": "タイプを削除"
+		},
+		"formDialog": {
+			"editTitle": "タスクタイプを編集",
+			"createTitle": "タスクタイプを作成",
+			"editDescription": "このタスクタイプを更新します。",
+			"createDescription": "このプロジェクトでタスクを分類するための新しいタイプを追加します。",
+			"nameLabel": "名前",
+			"namePlaceholder": "例: バグ、機能、ストーリー",
+			"iconLabel": "アイコン",
+			"optional": "（任意）",
+			"clear": "クリア",
+			"colorLabel": "色",
+			"customColorTitle": "カスタムカラー",
+			"descriptionLabel": "説明",
+			"descriptionPlaceholder": "このタイプをいつ使うか説明してください…",
+			"cancel": "キャンセル",
+			"saveChanges": "変更を保存",
+			"createType": "タイプを作成",
+			"errors": {
+				"nameInvalid": "タイプ名が空か無効です。",
+				"nameReserved": "その名前は組み込みタイプ用に予約されています。",
+				"saveFailed": "タスクタイプの保存に失敗しました。もう一度お試しください。",
+				"isSystem": "システムタイプは編集できません。"
+			}
+		}
+	},
+	"taskDetail": {
+		"common": {
+			"empty": "空",
+			"dash": "—",
+			"unassigned": "未割り当て",
+			"none": "なし"
+		},
+		"notFound": {
+			"title": "タスクが見つかりません",
+			"description": "このタスクは削除されたか、リンクが無効である可能性があります。",
+			"ariaLabel": "タスク詳細",
+			"backToProject": "プロジェクトに戻る",
+			"projectFallback": "プロジェクト"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this task",
+			"description": "Ask a project admin to grant you the tasks.read permission."
+		},
+		"header": {
+			"created": "{{date}}に作成",
+			"copied": "コピーしました！",
+			"share": "共有",
+			"taskActions": "タスク操作",
+			"delete": "削除",
+			"closeTaskDetail": "タスク詳細を閉じる",
+			"deleteDialog": {
+				"title": "タスクを削除しますか？",
+				"description": "「{{title}}」とそのすべてのデータが完全に削除されます。この操作は取り消せません。",
+				"cancel": "キャンセル",
+				"delete": "削除"
+			}
+		},
+		"properties": {
+			"title": "プロパティ",
+			"status": "ステータス",
+			"dates": "日付",
+			"type": "タイプ",
+			"assignees": "担当者",
+			"importance": "重要度",
+			"none": "なし",
+			"storyPoints": "ストーリーポイント",
+			"tags": "タグ",
+			"reporter": "報告者",
+			"sprint": "スプリント",
+			"productBacklog": "プロダクトバックログ",
+			"sprintNotStarted": "(未開始)",
+			"epic": "エピック",
+			"viewEpic": "エピックを表示",
+			"removeEpic": "エピックを削除",
+			"parent": "親タスク",
+			"viewParent": "親タスクを表示",
+			"removeParent": "親タスクを削除",
+			"addFields": "フィールドを追加",
+			"autoAssign": "自動",
+			"sprintGroup": {
+				"active": "進行中",
+				"planned": "予定",
+				"completed": "完了"
+			}
+		},
+		"description": {
+			"title": "説明",
+			"writeWithAI": "AIで作成",
+			"writeWithAIDialog": {
+				"searchAgents": "エージェントを検索…",
+				"title": "AIで作成",
+				"description": "タスクの説明を作成するエージェントを選択してください。",
+				"noAgents": "このプロジェクトにはエージェントが設定されていません。",
+				"cancel": "キャンセル",
+				"starting": "開始中...",
+				"writeButton": "説明を作成"
+			}
+		},
+		"subtasks": {
+			"title": "サブタスク",
+			"addButton": "サブタスクを追加",
+			"titlePlaceholder": "サブタスクのタイトル…",
+			"empty": "サブタスクはまだありません",
+			"loadMore": "サブタスクをもっと読み込む",
+			"loadingMore": "読み込み中…"
+		},
+		"links": {
+			"title": "関連タスク",
+			"addButton": "リンクを追加",
+			"openTask": "タスクを開く",
+			"removeLink": "リンクを削除",
+			"empty": "関連タスクはありません",
+			"errors": {
+				"alreadyExists": "このリンクは既に存在します。",
+				"cannotLinkSelf": "タスクを自分自身にリンクすることはできません。",
+				"crossProject": "タスクは同じプロジェクト内でのみリンクできます。",
+				"createFailed": "リンクの追加に失敗しました。もう一度お試しください。",
+				"notFound": "このリンクは既に削除されています。",
+				"deleteFailed": "リンクの削除に失敗しました。もう一度お試しください。"
+			}
+		},
+		"attachments": {
+			"title": "添付ファイル",
+			"uploadLabel": "添付ファイルをアップロード",
+			"dropZoneTitle": "ここにファイルをドロップしてアップロード",
+			"dropZoneSubtitle": "またはクリックして選択",
+			"previewLabel": "{{fileName}}をプレビュー",
+			"downloadLabel": "{{fileName}}をダウンロード",
+			"deleteLabel": "{{fileName}}を削除",
+			"unitBytes_one": "{{count}} B",
+			"unitBytes_other": "{{count}} B",
+			"unitKilobytes": "{{value}} KB",
+			"unitMegabytes": "{{value}} MB",
+			"errors": {
+				"invalid": "そのファイルはアップロードできません。別のファイルを選択してください。",
+				"uploadFailed": "ファイルのアップロードに失敗しました。もう一度お試しください。",
+				"notFound": "この添付ファイルはすでに削除されています。",
+				"deleteFailed": "添付ファイルの削除に失敗しました。もう一度お試しください。"
+			}
+		},
+		"addFieldDialog": {
+			"title": "カスタムフィールドを作成",
+			"displayNameLabel": "表示名",
+			"displayNamePlaceholder": "例: リリースタグ",
+			"fieldKeyLabel": "フィールドキー",
+			"fieldKeyPlaceholder": "release_tag",
+			"fieldTypeLabel": "フィールドタイプ",
+			"requiredLabel": "必須",
+			"cancel": "キャンセル",
+			"creating": "作成中…",
+			"createField": "フィールドを作成",
+			"fieldTypes": {
+				"text": "テキスト",
+				"number": "数値",
+				"date": "日付",
+				"checkbox": "チェックボックス",
+				"select": "選択",
+				"multiSelect": "複数選択",
+				"url": "URL",
+				"longText": "長文テキスト"
+			}
+		},
+		"addTaskLinkModal": {
+			"title": "タスクをリンク",
+			"relationship": "関係",
+			"searchPlaceholder": "タイトルまたは番号でタスクを検索...",
+			"loadingTasks": "タスクを読み込み中…",
+			"noTasksFound": "タスクが見つかりません",
+			"loadError": "タスクを読み込めませんでした。もう一度お試しください。",
+			"linkTypes": {
+				"blocks": {
+					"label": "ブロックする",
+					"description": "このタスクは相手のタスクより先に完了する必要があります"
+				},
+				"isBlockedBy": {
+					"label": "ブロックされている",
+					"description": "相手のタスクが完了するまでこのタスクは開始できません"
+				},
+				"relatesTo": {
+					"label": "関連する",
+					"description": "これらのタスクは関連していますが、依存関係はありません"
+				},
+				"duplicates": {
+					"label": "重複する",
+					"description": "このタスクは相手のタスクの重複です"
+				}
+			}
+		},
+		"propertyField": {
+			"dateEditor": {
+				"dueTime": "期限時刻",
+				"clearTime": "時刻をクリア",
+				"datePlaceholder": "日付",
+				"clearDate": "日付をクリア",
+				"startDate": "開始日",
+				"dueDate": "期日",
+				"clearDates": "日付をクリア"
+			},
+			"storyPointsEditor": {
+				"decrease": "ストーリーポイントを減らす",
+				"increase": "ストーリーポイントを増やす"
+			},
+			"tagsEditor": {
+				"addTag": "タグを追加",
+				"addTagPlaceholder": "タグを追加..."
+			},
+			"multiSelectEditor": {
+				"addOption": "オプションを追加"
+			}
+		},
+		"panel": {
+			"priority": "優先度",
+			"assignee": "担当者",
+			"assigned": "割り当て済み",
+			"sprint": "スプリント",
+			"created": "作成日",
+			"updated": "更新日"
+		},
+		"activity": {
+			"none": "なし",
+			"system": "システム",
+			"created": "このタスクを作成しました",
+			"deleted": "このタスクを削除しました",
+			"updated": "このタスクを更新しました",
+			"changedStatus": "ステータスを「{{oldVal}}」から「{{newVal}}」に変更しました",
+			"setStatus": "ステータスを「{{newVal}}」に設定しました",
+			"clearedStatus": "ステータスをクリアしました",
+			"changedType": "タイプを「{{oldVal}}」から「{{newVal}}」に変更しました",
+			"setType": "タイプを「{{newVal}}」に設定しました",
+			"clearedType": "タイプをクリアしました",
+			"renamed": "「{{oldVal}}」から「{{newVal}}」に名称を変更しました",
+			"setTitle": "タイトルを「{{newVal}}」に設定しました",
+			"changedPriority": "優先度を{{oldVal}}から{{newVal}}に変更しました",
+			"setPriority": "優先度を{{newVal}}に設定しました",
+			"changedAssignee": "担当者を{{oldName}}から{{newName}}に変更しました",
+			"assignedTo": "{{newName}}に割り当てました",
+			"removedAssignee": "担当者{{oldName}}を削除しました",
+			"changedReporter": "報告者を{{oldName}}から{{newName}}に変更しました",
+			"setReporter": "報告者を{{newName}}に設定しました",
+			"removedReporter": "報告者{{oldName}}を削除しました",
+			"movedSprint": "スプリント「{{oldSprint}}」から「{{newSprint}}」に移動しました",
+			"addedToSprint": "スプリント「{{newSprint}}」に追加しました",
+			"removedFromSprint": "スプリント「{{oldSprint}}」から削除しました",
+			"setParentTask": "親タスクを設定しました",
+			"removedParentTask": "親タスクを削除しました",
+			"changedDueDate": "期日を{{oldVal}}から{{newVal}}に変更しました",
+			"setDueDate": "期日を{{newVal}}に設定しました",
+			"removedDueDate": "期日を削除しました",
+			"changedStartDate": "開始日を{{oldVal}}から{{newVal}}に変更しました",
+			"setStartDate": "開始日を{{newVal}}に設定しました",
+			"removedStartDate": "開始日を削除しました",
+			"updatedDescription": "説明を更新しました",
+			"updatedTags": "タグを更新しました",
+			"updatedCustomFields": "カスタムフィールドを更新しました",
+			"updatedField": "{{field}}を更新しました",
+			"addedAttachment": "添付ファイルを追加しました",
+			"addedAttachmentNamed": "添付ファイルを追加しました: {{fileName}}",
+			"removedAttachment": "添付ファイルを削除しました",
+			"removedAttachmentNamed": "添付ファイルを削除しました: {{fileName}}",
+			"linkTypeBlocks": "ブロックする",
+			"linkTypeRelatedTo": "関連する",
+			"linkTypeDuplicates": "重複する",
+			"addedTaskLink": "タスクリンクを追加しました（{{linkType}}）",
+			"removedTaskLink": "タスクリンクを削除しました",
+			"startedAiSession": "AIセッションを開始しました",
+			"watchSession": "セッションを見る",
+			"madeChange": "変更を加えました",
+			"descriptionChangeDiff": "説明の変更差分",
+			"autoAssignSkippedLowConfidence": "担当者を確信を持って選べませんでした（信頼度{{confidence}}%）— タスクは未割り当てのままです",
+			"autoAssignSkipped": "自動割り当てをスキップしました — タスクは未割り当てのままです"
+		},
+		"searchableList": {
+			"searchPlaceholder": "検索…",
+			"noResults": "一致なし"
+		},
+		"git": {
+			"branches": "ブランチ",
+			"pullRequests": "プルリクエスト",
+			"linkBranch": "ブランチをリンク",
+			"newBranch": "新しいブランチ",
+			"linkPullRequest": "プルリクエストをリンク",
+			"noBranches": "リンクされたブランチはまだありません。",
+			"noPullRequests": "リンクされたプルリクエストはまだありません。",
+			"by": "作成者: {{author}}",
+			"unlink": "リンク解除",
+			"unlinkPullRequest": "プルリクエスト {{name}} のリンクを解除",
+			"unlinkBranch": "ブランチ {{name}} のリンクを解除",
+			"copyCheckout": "checkout コマンドをコピー",
+			"copy": "コピー",
+			"copied": "コピーしました",
+			"state": {
+				"open": "オープン",
+				"draft": "ドラフト",
+				"merged": "マージ済み",
+				"closed": "クローズ"
+			},
+			"ci": {
+				"passing": "CI 成功",
+				"failing": "CI 失敗",
+				"pending": "CI 実行中",
+				"failingNames": "失敗: {{names}}",
+				"counts": "{{total}} 件中 {{passed}} 件のチェックが成功"
+			},
+			"forms": {
+				"selectRepository": "リポジトリを選択…",
+				"cancel": "キャンセル",
+				"pullRequest": "プルリクエスト",
+				"pullRequestHint": "プルリクエストのリンクを貼り付けるか、番号を入力してください。",
+				"willLink": "{{repository}} の {{what}} をリンクします",
+				"repository": "リポジトリ",
+				"linkPullRequest": "プルリクエストをリンク",
+				"existingBranch": "既存のブランチ",
+				"branchHint": "ブランチ名を入力するか、そのリンクを貼り付けてください。",
+				"linkBranch": "ブランチをリンク",
+				"branchType": "種類",
+				"branchName": "ブランチ名",
+				"branchFrom": "作成元",
+				"branchFromHint": "任意 — 既定ではリポジトリの既定ブランチです。",
+				"createBranch": "ブランチを作成",
+				"orLocally": "またはローカルで作成"
+			},
+			"errors": {
+				"notFound": "そのリポジトリには見つかりませんでした。",
+				"rejected": "Git プラットフォームがこのリポジトリへのリクエストを拒否しました。",
+				"unavailable": "Git プロバイダーが一時的に利用できません。もう一度お試しください。",
+				"noIdentity": "このリポジトリで操作できる Git ID がありません。",
+				"forbidden": "この操作を行う権限がありません。",
+				"generic": "問題が発生しました。もう一度お試しください。",
+				"repoNotLinked": "「{{repository}}」はこのプロジェクトにリンクされていません。",
+				"selectRepository": "リポジトリを選択してください。",
+				"invalidNumber": "番号を入力するか、リンクを貼り付けてください。",
+				"branchRequired": "ブランチ名を入力するか、リンクを貼り付けてください。",
+				"createRefused": "プラットフォームがそのブランチを作成できませんでした(名前が使用済みか無効の可能性があります)。"
+			}
+		}
+	},
+	"portForwardDetail": {
+		"notFound": {
+			"title": "ポートフォワードが見つかりません",
+			"description": "このポートフォワードは削除されたか、リンクが無効です。",
+			"ariaLabel": "ポートフォワードの詳細",
+			"backToEnvironment": "環境に戻る"
+		},
+		"noPermission": {
+			"title": "You don't have access to this environment",
+			"description": "Ask a project admin to grant you access before you can view this port forward."
+		},
+		"tabs": {
+			"overview": "概要",
+			"comments": "コメント"
+		},
+		"overview": {
+			"containerPort": "コンテナポート {{port}}",
+			"hostPort": "ホストポート",
+			"unassigned": "まだ割り当てられていません",
+			"createdAt": "{{date}} に作成",
+			"open": "開く",
+			"delete": "削除",
+			"deleteDialog": {
+				"title": "ポートフォワードを削除しますか？",
+				"description_one": "これにより、このポートフォワード経由で行われた{{count}}件のコメントも削除されます。この操作は元に戻せません。",
+				"description_other": "これにより、このポートフォワード経由で行われた{{count}}件のコメントも削除されます。この操作は元に戻せません。",
+				"cancel": "キャンセル",
+				"confirm": "削除"
+			}
+		},
+		"comments": {
+			"empty": "コメントはまだありません。Interstorm PRO ブラウザ拡張機能をインストールすると、このポートフォワードのプレビューの要素に直接コメントできます。",
+			"status": {
+				"open": "未解決",
+				"resolved": "解決済み"
+			},
+			"replyCount_one": "{{count}} 件の返信",
+			"replyCount_other": "{{count}} 件の返信",
+			"resolve": "解決",
+			"reopen": "再オープン",
+			"createTask": "タスクを作成",
+			"taskCreated": "タスクを作成しました",
+			"errors": {
+				"alreadyHasTask": "このコメントにはすでにタスクが作成されています。",
+				"creationInProgress": "このコメントのタスク作成は既に進行中です。",
+				"createTaskFailed": "タスクの作成に失敗しました。もう一度お試しください。"
+			}
+		}
+	},
+	"commentDetail": {
+		"notFound": {
+			"title": "コメントが見つかりません",
+			"description": "このコメントは削除されたか、リンクが無効です。",
+			"ariaLabel": "コメントの詳細",
+			"backToPortForward": "ポートフォワードに戻る"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this comment",
+			"description": "Ask a project admin to grant you the annotations.read permission."
+		},
+		"header": {
+			"createdAt": "{{date}} にコメント"
+		},
+		"context": {
+			"title": "コンテキスト",
+			"pagePath": "ページ",
+			"elementSelector": "要素セレクター",
+			"accessibleName": "アクセシブルネーム",
+			"consoleErrors": "コンソールエラー",
+			"noConsoleErrors": "コンソールエラーはキャプチャされていません",
+			"failedRequests": "失敗したリクエスト",
+			"noFailedRequests": "失敗したリクエストはキャプチャされていません"
+		},
+		"thread": {
+			"replyPlaceholder": "返信を入力…",
+			"reply": "返信",
+			"errors": {
+				"bodyEmpty": "返信を空にすることはできません。",
+				"replyFailed": "返信の投稿に失敗しました。もう一度お試しください。"
+			}
+		},
+		"actions": {
+			"create": "作成",
+			"createConversation": "会話を作成",
+			"copyLink": "リンクをコピー",
+			"linkCopied": "コピーしました！"
+		}
+	},
+	"epicPicker": {
+		"searchPlaceholder": "エピックを検索…",
+		"noEpicsFound": "一致するエピックがありません",
+		"noEpicsYet": "このプロジェクトにはまだエピックがありません",
+		"loadingMore": "読み込み中…"
+	},
+	"board": {
+		"common": {
+			"none": "なし"
+		},
+		"view": {
+			"noTasks": "タスクはありません",
+			"loading": "読み込み中…",
+			"viewMore": "もっと見る",
+			"expandColumn": "列を展開",
+			"collapseColumn": "列を折りたたむ"
+		},
+		"taskCard": {
+			"unassigned": "未割り当て",
+			"priorityLabel": "優先度",
+			"reporterTitle": "報告者",
+			"epicLabel": "エピック",
+			"noEpic": "エピックなし",
+			"storyPointsTitle": "ストーリーポイント",
+			"moveLeft": "前の列へ移動",
+			"moveRight": "次の列へ移動"
+		},
+		"taskContextMenu": {
+			"open": "タスクを開く",
+			"moveTo": "移動先",
+			"status": "ステータス",
+			"assignee": "担当者",
+			"unassigned": "未割り当て",
+			"type": "タイプ",
+			"priority": "優先度",
+			"epic": "エピック",
+			"noEpic": "エピックなし",
+			"copyId": "タスクIDをコピー ({{id}})",
+			"copyLink": "リンクをコピー",
+			"delete": "タスクを削除"
+		},
+		"listGroup": {
+			"columnHeaders": {
+				"id": "ID",
+				"title": "タイトル"
+			},
+			"loading": "読み込み中…",
+			"viewMore": "もっと見る",
+			"startSprint": "スプリントを開始",
+			"newSprint": "新規スプリント",
+			"noTasks": "タスクはありません"
+		},
+		"taskRow": {
+			"columnHeaders": {
+				"type": "タイプ",
+				"importance": "重要度",
+				"storyPoints": "SP",
+				"status": "ステータス",
+				"assignee": "担当者",
+				"reporter": "報告者",
+				"startDate": "開始日",
+				"dueDate": "期日",
+				"epic": "エピック",
+				"created": "作成日",
+				"tags": "タグ"
+			},
+			"unassigned": "未割り当て",
+			"noEpic": "エピックなし"
+		},
+		"addTaskRow": {
+			"addTask": "タスクを追加",
+			"placeholder": "タスクのタイトル…",
+			"cancel": "キャンセル",
+			"create": "作成"
+		},
+		"taskTypeSelector": {
+			"noType": "—"
+		},
+		"backlog": {
+			"title": "プロダクトバックログ",
+			"description": "スプリントに割り当てられていないすべての作業項目です。"
+		},
+		"subtasks": {
+			"expand": "{{n}} 件のサブタスクを展開",
+			"collapse": "{{n}} 件のサブタスクを折りたたむ",
+			"progress": "{{n}} 件中 {{done}} 件のサブタスクが完了",
+			"loading": "サブタスクを読み込み中",
+			"loadError": "サブタスクを読み込めませんでした。",
+			"retry": "再試行",
+			"matching": "{{total}} 件中 {{n}} 件のサブタスクが現在のフィルターに一致",
+			"noMatch": "現在のフィルターに一致するサブタスクはありません",
+			"loadMore": "さらにサブタスクを読み込む",
+			"add": "サブタスクを追加",
+			"addPlaceholder": "サブタスクのタイトル"
+		}
+	},
+	"conversationsPage": {
+		"back": "戻る",
+		"title": "会話",
+		"triggerChat": "チャット",
+		"sandboxChip": "サンドボックス内",
+		"triggerWriteDescription": "説明の作成",
+		"triggerTask": "タスク",
+		"triggerAutomation": "自動化",
+		"usageTitle": "{{tokens}}トークン · {{cost}}",
+		"prOpened": "PRを作成しました",
+		"moreActions": "その他の操作",
+		"tabs": {
+			"label": "会話リスト",
+			"dialogs": "ダイアログ",
+			"runs": "実行履歴"
+		},
+		"dialogs": {
+			"new": "新しいダイアログ",
+			"empty": {
+				"title": "ダイアログはまだありません",
+				"description": "エージェントに質問するとダイアログが始まります。各ダイアログは履歴ごとこのリストに残ります。"
+			}
+		},
+		"rename": {
+			"menuLabel": "名前を変更",
+			"dialogTitle": "会話の名前を変更",
+			"placeholder": "会話名",
+			"cancel": "キャンセル",
+			"confirm": "変更",
+			"renaming": "変更中…",
+			"error": "会話の名前を変更できませんでした。もう一度お試しください。"
+		},
+		"delete": {
+			"menuLabel": "削除",
+			"dialogTitle": "会話を削除しますか?",
+			"dialogDescription": "「{{title}}」とその履歴を完全に削除します。この操作は元に戻せません。",
+			"cancel": "キャンセル",
+			"confirm": "削除",
+			"error": "会話を削除できませんでした。もう一度お試しください。"
+		},
+		"filters": {
+			"searchAgents": "エージェントを検索…",
+			"title": "フィルター",
+			"agent": "エージェント",
+			"status": "ステータス",
+			"type": "タイプ",
+			"dateRange": "日付範囲",
+			"searchPlaceholder": "メッセージを検索…",
+			"dateFrom": "開始日",
+			"dateTo": "終了日",
+			"clearAll": "フィルターをクリア"
+		},
+		"list": {
+			"noPermission": {
+				"title": "You don't have permission to view conversations",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"empty": {
+				"title": "会話はまだありません",
+				"description": "タスクがエージェントに割り当てられるか、誰かがメッセージを送ると会話が始まります。"
+			},
+			"emptyFiltered": {
+				"title": "一致する会話がありません",
+				"description": "フィルターを調整するかクリアしてみてください。"
+			}
+		},
+		"detail": {
+			"empty": {
+				"title": "会話が選択されていません",
+				"description": "リストから会話を選択すると表示されます。"
+			}
+		}
+	},
+	"layout": {
+		"shell": {
+			"newSprint": "新規スプリント",
+			"renameView": "ビュー名を変更",
+			"deleteView": "ビューを削除",
+			"searchTasksPlaceholder": "タスクを検索…",
+			"pluginNotAvailable": "プラグインを利用できません",
+			"columnsTruncated": "最初の{{max}}列のみ表示されています。一部のタスクはどの列にも表示されません。フィルターで絞り込むと残りを確認できます。",
+			"viewErrors": {
+				"isLastView": "最後のビューは削除できません。",
+				"deleteFailed": "ビューの削除に失敗しました。もう一度お試しください。",
+				"reorderInvalid": "他の場所でビューの一覧が変更されました。ページを更新してもう一度お試しください。",
+				"reorderFailed": "ビューの並べ替えに失敗しました。もう一度お試しください。"
+			}
+		},
+		"viewSettings": {
+			"viewSettingsAriaLabel": "ビュー設定",
+			"title": "ビュー設定",
+			"onlyVisibleToYou": "自分にのみ表示",
+			"chooseFields": "フィールドを選択",
+			"back": "← 戻る",
+			"clearFilters": "フィルターをクリア",
+			"display": "表示",
+			"filters": "フィルター",
+			"noSelection": "—",
+			"titleField": "タイトル",
+			"fieldsLabel": "フィールド",
+			"columnByLabel": "列分け",
+			"swimlanesLabel": "スイムレーン",
+			"sortByLabel": "並べ替え",
+			"fieldSumLabel": "フィールド合計",
+			"initialSizeLabel": "初期サイズ",
+			"perPageLabel": "ページあたりの件数",
+			"sprintsLabel": "スプリント",
+			"statusesLabel": "ステータス",
+			"assigneesLabel": "担当者",
+			"taskTypesLabel": "タスクタイプ",
+			"startDateLabel": "開始日",
+			"dueDateLabel": "期日",
+			"importanceLabel": "重要度",
+			"storyPointsLabel": "ストーリーポイント",
+			"tagsLabel": "タグ",
+			"reset": "リセット",
+			"saving": "保存中…",
+			"save": "保存",
+			"saveOnlyForMe": "自分だけに保存",
+			"saveForEveryone": "全員に保存",
+			"sprintFilter": {
+				"noSprints": "スプリントはありません",
+				"allSprints": "すべてのスプリント"
+			},
+			"statusFilter": {
+				"noStatuses": "ステータスはありません",
+				"allStatuses": "すべてのステータス",
+				"clear": "クリア",
+				"all": "すべて"
+			},
+			"assigneeFilter": {
+				"allAssignees": "すべての担当者",
+				"noMembers": "メンバーはいません",
+				"unassigned": "未割り当て"
+			},
+			"taskTypeFilter": {
+				"normalTypes": "通常のタイプ",
+				"allNormalTypesDynamic": "すべての通常タイプ（動的）",
+				"systemTypes": "システムタイプ",
+				"noTaskTypes": "タスクタイプはありません"
+			},
+			"customFieldFilter": {
+				"allValues": "すべての値",
+				"noOptions": "オプションはありません",
+				"min": "最小",
+				"max": "最大",
+				"containsPlaceholder": "を含む…"
+			},
+			"importanceFilter": {
+				"allLevels": "すべてのレベル"
+			},
+			"tagsFilter": {
+				"addTag": "タグを追加",
+				"addTagPlaceholder": "タグを追加..."
+			},
+			"subtasksLabel": "サブタスク",
+			"subtasksCollapsed": "ネスト表示（折りたたみ）",
+			"subtasksExpanded": "ネスト表示（展開）",
+			"subtasksHidden": "非表示（フラット表示）",
+			"ganttDependenciesLabel": "依存関係の矢印",
+			"ganttDependenciesShown": "表示",
+			"ganttDependenciesHidden": "非表示",
+			"unsavedBadge": "未保存の変更",
+			"unsavedTitle": "未保存の変更を破棄しますか？",
+			"unsavedDescription": "このビューの設定を変更しましたが、保存されていません。保存するか、破棄して最後に保存した設定に戻してください。",
+			"keepEditing": "編集を続ける",
+			"discard": "破棄"
+		},
+		"gantt": {
+			"taskColumnLabel": "タスク",
+			"noTasksToDisplay": "表示するタスクはありません",
+			"noDatesSet": "日付が設定されていません",
+			"dateRangeTooltip": "{{start}} → {{end}}",
+			"startDateTooltip": "開始: {{date}}",
+			"dueDateTooltip": "期日: {{date}}",
+			"loading": "読み込み中…",
+			"viewMore": "もっと見る",
+			"zoomLabel": "ズーム",
+			"zoom": {
+				"day": "日",
+				"week": "週",
+				"month": "月",
+				"quarter": "四半期",
+				"year": "年"
+			},
+			"today": "今日",
+			"jumpToToday": "今日へ移動",
+			"quarterLabel": "Q{{n}}",
+			"startsBeforeBlocker": "「{{title}}」の終了前に開始します",
+			"resizeStart": "ドラッグして開始日を変更",
+			"resizeEnd": "ドラッグして期日を変更",
+			"rescheduled": "「{{title}}」の日程を変更しました",
+			"undo": "元に戻す",
+			"rescheduleFailed": "タスクの日程を変更できませんでした"
+		},
+		"newViewPopover": {
+			"addView": "ビューを追加",
+			"addViewAriaLabel": "ビューを追加",
+			"title": "新規ビュー",
+			"viewNameLabel": "ビュー名",
+			"defaultName": "新規{{layout}}",
+			"layoutLabel": "レイアウト",
+			"creating": "作成中…",
+			"createView": "ビューを作成",
+			"layouts": {
+				"board": "ボード",
+				"table": "テーブル",
+				"gantt": "ガント",
+				"plugin": "プラグイン"
+			}
+		},
+		"renameViewDialog": {
+			"title": "ビュー名を変更",
+			"cancel": "キャンセル",
+			"renaming": "変更中…",
+			"rename": "名前を変更"
+		},
+		"startSprintModal": {
+			"title": "スプリントを開始",
+			"alreadyActiveWarning": "「{{name}}」はこのプロジェクトで既に進行中です。このスプリントを開始しても停止しません。",
+			"nameLabel": "名前",
+			"goalLabel": "目標",
+			"optional": "（任意）",
+			"goalPlaceholder": "このスプリントで達成したいことは？",
+			"startDateLabel": "開始日",
+			"endDateLabel": "終了日",
+			"error": "スプリントの開始に失敗しました。もう一度お試しください。",
+			"cancel": "キャンセル",
+			"starting": "開始中…",
+			"startSprint": "スプリントを開始"
+		},
+		"timeline": {
+			"title": "タイムライン",
+			"description": "ガントチャート上でのエピックと長期的な計画。"
+		},
+		"sprintDetail": {
+			"notFound": "スプリントが見つからないか、アクセスが拒否されました。",
+			"statusActive": "進行中",
+			"statusPlanned": "下書き",
+			"statusCompleted": "完了",
+			"description": "{{status}}のスプリント",
+			"descriptionWithStartDate": "{{status}}のスプリント・{{date}}に開始",
+			"editSprint": "スプリントを編集",
+			"startSprint": "スプリントを開始",
+			"editSprintModal": {
+				"title": "スプリントを編集",
+				"nameLabel": "名前",
+				"goalLabel": "ゴール",
+				"optional": "(任意)",
+				"goalPlaceholder": "このスプリントで達成すべきことは?",
+				"startDateLabel": "開始日",
+				"dueDateLabel": "期限日",
+				"dateRangeError": "期限日は開始日より前にできません。",
+				"error": "スプリントの更新に失敗しました。もう一度お試しください。",
+				"cancel": "キャンセル",
+				"saving": "保存中…",
+				"save": "変更を保存",
+				"delete": "スプリントを削除",
+				"deleteError": "スプリントを削除できませんでした。もう一度お試しください。"
+			},
+			"completeSprint": "スプリントを完了",
+			"completeSprintModal": {
+				"title": "スプリントを完了",
+				"willBeMovedTo_one": "{{count}}件の未完了タスクが次の場所に移動されます:",
+				"willBeMovedTo_other": "{{count}}件の未完了タスクが次の場所に移動されます:",
+				"noIncompleteTasks": "このスプリントに未完了のタスクはありません。",
+				"productBacklog": "プロダクトバックログ",
+				"unassignedHint": "タスクはどのスプリントにも割り当てられない状態になります",
+				"cancel": "キャンセル",
+				"completing": "完了処理中…",
+				"completeSprint": "スプリントを完了",
+				"alreadyComplete": "このスプリントはすでに完了しています。",
+				"completeFailed": "スプリントの完了に失敗しました。もう一度お試しください。"
+			},
+			"deleteSprintModal": {
+				"title": "スプリントを削除しますか？",
+				"message": "スプリント「{{name}}」は完全に削除されます。タスクはプロダクトバックログに戻ります。この操作は取り消せません。",
+				"cancel": "キャンセル",
+				"confirm": "スプリントを削除",
+				"deleting": "削除中…"
+			}
+		},
+		"conversation": {
+			"agentsFallback": "エージェント"
+		}
+	},
+	"priority": {
+		"none": "なし",
+		"low": "低",
+		"medium": "中",
+		"high": "高",
+		"critical": "緊急"
+	},
+	"viewUtils": {
+		"groups": {
+			"backlog": "バックログ",
+			"unassigned": "未割り当て",
+			"noReporter": "報告者なし",
+			"noType": "タイプなし",
+			"none": "なし",
+			"yes": "はい",
+			"no": "いいえ"
+		},
+		"columnBy": {
+			"status": "ステータス",
+			"sprint": "スプリント",
+			"assignee": "担当者",
+			"importance": "重要度",
+			"type": "タイプ",
+			"reporter": "報告者",
+			"tags": "タグ"
+		},
+		"sortBy": {
+			"manual": "手動",
+			"importance": "重要度",
+			"storyPoints": "ストーリーポイント",
+			"title": "タイトル",
+			"created": "作成日",
+			"startDate": "開始日",
+			"dueDate": "期日"
+		},
+		"swimlanes": {
+			"none": "なし",
+			"assignee": "担当者",
+			"importance": "重要度",
+			"type": "タイプ"
+		},
+		"fieldSum": {
+			"count": "件数",
+			"storyPoints": "ストーリーポイント"
+		},
+		"fields": {
+			"assignee": "担当者",
+			"status": "ステータス",
+			"importance": "重要度",
+			"storyPoints": "ストーリーポイント",
+			"type": "タイプ",
+			"epic": "エピック",
+			"reporter": "報告者",
+			"startDate": "開始日",
+			"dueDate": "期日",
+			"created": "作成日",
+			"tags": "タグ"
+		}
+	},
+	"automation": {
+		"list": {
+			"title": "自動化",
+			"subtitle": "トリガー、条件、アクションでタスクイベントに反応させる",
+			"newAutomation": "新規自動化",
+			"empty": {
+				"title": "自動化はまだありません",
+				"description": "条件とアクションでタスクイベントに反応する自動化を作成しましょう。",
+				"createFirst": "最初の自動化を作成"
+			},
+			"noDescription": "説明なし",
+			"updated": "{{time}}に更新",
+			"noPermission": {
+				"title": "You don't have permission to view automations",
+				"description": "Ask a project admin to grant you the workflows.read permission."
+			}
+		},
+		"status": {
+			"active": "有効",
+			"inactive": "無効"
+		},
+		"createDialog": {
+			"title": "新規自動化",
+			"nameLabel": "名前",
+			"namePlaceholder": "例：バグトリアージ",
+			"descriptionLabel": "説明",
+			"descriptionPlaceholder": "この自動化に関する任意の詳細…",
+			"cancel": "キャンセル",
+			"create": "作成"
+		},
+		"deleteDialog": {
+			"title": "自動化を削除",
+			"body": "「{{name}}」を削除してもよろしいですか？この操作は元に戻せません。",
+			"cancel": "キャンセル",
+			"confirm": "削除"
+		},
+		"builder": {
+			"toggleActiveLabel": "この自動化の有効/無効を切り替える",
+			"runButton": "実行",
+			"genericError": "問題が発生しました。もう一度お試しください。",
+			"taskLessTriggerConnectionError": "このトリガーには対象タスクが設定されていないため、「API呼び出し」または「AIエージェントを起動」アクションにしか接続できません — 条件やその他のアクションは実行対象となるタスクが必要です。",
+			"collapseSidebar": "パネルを折りたたむ",
+			"expandSidebar": "パネルを展開する",
+			"tabGraph": "グラフ",
+			"tabRuns": "実行履歴",
+			"tabCalls": "送信履歴",
+			"tabDependencyMap": "依存関係マップ"
+		},
+		"palette": {
+			"title": "ノードを追加",
+			"addTrigger": "トリガーを追加",
+			"addCondition": "条件を追加",
+			"addAction": "アクションを追加",
+			"builtIn": "組み込み",
+			"plugins": "プラグイン",
+			"triggerGroups": {
+				"taskEvents": "タスクイベント",
+				"sprintEvents": "スプリントイベント",
+				"scheduleWebhook": "スケジュールとWebhook",
+				"taskActivity": "アクティビティとサブタスク",
+				"mailEvents": "メール"
+			},
+			"git": "Git",
+			"actionGroups": {
+				"taskActions": "タスク",
+				"flowActions": "フローと連携",
+				"sprintActions": "スプリント",
+				"documentActions": "ドキュメント",
+				"dataActions": "データ",
+				"mailActions": "メール"
+			}
+		},
+		"nodeKind": {
+			"trigger": "トリガー",
+			"condition": "条件",
+			"action": "アクション"
+		},
+		"canvas": {
+			"deleteEdge": "接続を削除",
+			"deleteNode": "ノードを削除"
+		},
+		"triggerTypes": {
+			"status_changed": "ステータス変更時",
+			"task_created": "タスク作成時",
+			"assignee_changed": "担当者変更時",
+			"priority_changed": "優先度変更時",
+			"tag_added": "タグ追加時",
+			"due_date_reached": "期日到達時",
+			"predecessor_done": "先行タスク完了時",
+			"cron": "スケジュール",
+			"api_trigger": "Webhook",
+			"sprint_created": "スプリント作成",
+			"sprint_started": "スプリント開始",
+			"sprint_completed": "スプリント完了",
+			"sprint_deleted": "スプリント削除",
+			"field_changed": "フィールド変更",
+			"comment_added": "コメント追加",
+			"link_added": "リンク追加",
+			"attachment_added": "添付ファイル追加",
+			"child_changed": "サブタスク変更",
+			"mail_new_message": "新しいメールが届いた"
+		},
+		"actionTypes": {
+			"update_task": "タスクを更新",
+			"trigger_ai_agent": "AIエージェントを起動",
+			"call_api": "APIを呼び出し",
+			"wait": "待機",
+			"update_sprint": "スプリントを更新",
+			"complete_sprint": "スプリントを完了",
+			"create_task": "サブタスクを作成",
+			"link_task": "タスクをリンク",
+			"add_comment": "コメントを追加",
+			"notify": "通知を送信",
+			"docauto_parse_scan": "スキャンをフォームに解析",
+			"docauto_fill_form": "フォームから文書を作成",
+			"docauto_verify_document": "入力済み文書を検証",
+			"docauto_send_document": "文書を送信",
+			"drive_folder_files": "フォルダー内のファイル",
+			"mail_send": "メールを送信する",
+			"mail_wait_reply": "返信を待つ"
+		},
+		"nodeConfig": {
+			"save": "保存",
+			"cancel": "キャンセル",
+			"remove": "ノードを削除",
+			"removeConfirmTitle": "ノードを削除",
+			"removeConfirmBody": "グラフからこのノードと、そのすべての接続が削除されます。",
+			"removeConfirmAction": "削除",
+			"genericFormHint": "このノードタイプは設定スキーマを宣言していないプラグインによって提供されているため、設定は生のJSONとして編集します。マニフェストでconfigSchemaを宣言しているプラグインは、代わりにUIフィールドをここに表示します。",
+			"trigger": {
+				"anyStatus": "任意のステータス",
+				"noConfigNeeded": "このトリガーに設定は不要です。イベントが発生すると自動的に実行されます。",
+				"statusLabel": "ステータス",
+				"tagLabel": "タグ",
+				"anyTag": "任意のタグ",
+				"dueDateOffsetLabel": "オフセット（分）",
+				"dueDateOffsetHint": "0 = 期日当日、負の値 = 期日より前、正の値 = 期日より後",
+				"watchedTasksLabel": "監視対象タスク",
+				"watchedTasksHint": "これらのタスクがすべて「完了」ステータスになったときに発火します",
+				"addWatchedTaskPlaceholder": "監視するタスクを追加…",
+				"targetTaskLabel": "対象タスク（任意）",
+				"targetTaskHint": "上記の監視対象タスクがすべて完了した時点でこの自動化が実行対象とするタスク — 先行タスクとは別のタスクで、そのタスク自身の現在の状態に基づいて再評価されます。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
+				"selectTaskPlaceholder": "タスクを選択…",
+				"searchTaskPlaceholder": "タスクを検索…",
+				"noTasksFound": "一致するタスクがありません",
+				"noTasksYet": "このプロジェクトにはまだタスクがありません",
+				"loadingMore": "読み込み中…",
+				"clearTargetTask": "対象タスクをクリア",
+				"cronExpressionLabel": "Cron式",
+				"cronExpressionPlaceholder": "*/15 * * * *",
+				"cronExpressionHint": "標準の5フィールドCron形式（分 時 日 月 曜日）。UTCで評価されます",
+				"cronTargetTaskHint": "スケジュールされた発火のたびにこの自動化が実行対象とするタスク。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
+				"apiTriggerTargetTaskHint": "下記のWebhookが呼び出されるたびにこの自動化が実行対象とするタスク。「API呼び出し」または「AIエージェントを起動」アクションのみに到達させたい場合は未設定のままにしてください（これらはタスクを必要としません）。",
+				"webhookUrlLabel": "Webhook URL",
+				"webhookTokenLabel": "Webhookトークン",
+				"generateTokenButton": "トークンを生成",
+				"regenerateTokenButton": "トークンを再生成",
+				"tokenShownOnceWarning": "このトークンを今すぐコピーしてください — 二度と表示されません。",
+				"copy": "コピー",
+				"copied": "コピーしました",
+				"webhookTokenHeaderHint": "Webhookを呼び出す際は、このトークンを X-Webhook-Token ヘッダーに設定してください。",
+				"inputFieldsLabel": "起動フィールド",
+				"inputFieldsHint": "呼び出し側が JSON オブジェクトで送るキーです。各キーはグラフ全体で {{event.<key>}} として、また条件フィールドとして使えます。本文そのものは {{event.raw}} として届きます。",
+				"inputKeyLabel": "フィールドキー",
+				"inputKeyMissing": "すべてのフィールドにキーが必要です",
+				"inputKeyInvalid": "キーは英数字とアンダースコアのみ使用できます",
+				"inputKeyReserved": "「raw」はリクエスト本文用の予約語です",
+				"inputKeyDuplicate": "このキーは二重に宣言されています",
+				"inputEnumNeedsString": "許可値はテキスト型のフィールドのみ指定できます",
+				"inputIdempotencyUnknown": "重複抑止のキーフィールドは宣言済みのフィールドから選んでください",
+				"inputTypes": {
+					"string": "テキスト",
+					"number": "数値",
+					"bool": "はい / いいえ"
+				},
+				"inputRemove": "フィールドを削除",
+				"inputRequiredLabel": "必須",
+				"inputEnumLabel": "許可値",
+				"inputEnumPlaceholder": "カンマ区切りの値",
+				"inputLabelLabel": "フィールド名",
+				"inputLabelHint": "人が読む名前（任意）",
+				"inputAdd": "フィールドを追加",
+				"idempotencyLabel": "重複抑止のキーフィールド",
+				"idempotencyPlaceholder": "フィールドを選択",
+				"idempotencyNone": "重複抑止なし",
+				"idempotencyHint": "24時間以内に同じ値で再度起動すると、新しい実行ではなく既に始まった実行が返されます。",
+				"curlLabel": "呼び出し例",
+				"curlHint": "トークンは生成時に一度だけ表示されます。必須フィールドが欠けた呼び出しは実行が作られる前に拒否されます。",
+				"tokenSavedHint": "トークンは保存されています。セキュリティのため、完全なトークンは一度だけ表示されます。コピーが残っていない場合は再生成してください。",
+				"loadingToken": "保存されたトークンを読み込んでいます…",
+				"noTokenYet": "トークンはまだ生成されていません",
+				"fieldLabel": "監視するフィールド",
+				"fieldPlaceholder": "フィールドを選択…",
+				"fieldChangedHint": "タスクのこのフィールドが編集されたときに実行されます。",
+				"childChangedHint": "サブタスクが作成されたりステータスが変わったときに、親タスクに対して実行されます。サブタスクへの条件を追加すると、たとえば全て完了したときだけ動作させられます。",
+				"childStatusLabel": "サブタスクが次になったとき",
+				"changedFields": {
+					"sprint": "スプリント",
+					"due_date": "期限",
+					"start_date": "開始日",
+					"title": "タイトル",
+					"story_points": "ストーリーポイント",
+					"reporter": "報告者",
+					"task_type": "タスクタイプ",
+					"parent_task": "親タスク",
+					"description": "説明",
+					"custom_fields": "カスタムフィールド"
+				},
+				"mailboxLabel": "メールボックス",
+				"mailboxAny": "このプロジェクトのすべてのメールボックス",
+				"mailboxHint": "どのメールボックスでも、プロジェクトに届いたメールごとに実行が始まります。プロジェクトに属さないメールボックスは実行を開始しません.",
+				"mailboxEmpty": "このプロジェクトにはまだメールボックスがありません。「メール」タブで接続してください。そうでなければこのトリガーは発火しません.",
+				"mailNoAccess": "このプロジェクトのメールを読む権限がないため、メールボックスのリストは非表示です。トリガーはプロジェクトのすべてのメールボックスで発火します."
+			},
+			"condition": {
+				"branchesTitle": "分岐",
+				"addBranch": "分岐を追加",
+				"branchLabel": "分岐ラベル",
+				"elseLabel": "それ以外（どの分岐にも一致しない場合）",
+				"removeBranch": "分岐を削除",
+				"field": "フィールド",
+				"operator": "演算子",
+				"value": "値",
+				"addGroup": "グループを追加",
+				"addCondition": "条件を追加",
+				"removeCondition": "削除",
+				"logicAnd": "AND",
+				"logicOr": "OR",
+				"logicNot": "NOT",
+				"fields": {
+					"status_id": "ステータス",
+					"task_type_id": "タスクタイプ",
+					"importance": "優先度",
+					"assignee_ids": "担当者",
+					"tags": "タグ",
+					"custom_field": "カスタムフィールド",
+					"title": "タイトル",
+					"story_points": "ストーリーポイント",
+					"sprint_id": "スプリント",
+					"parent_task_id": "親タスク",
+					"reporter_id": "報告者",
+					"start_date": "開始日",
+					"due_date": "期日",
+					"sprint_name": "スプリント名",
+					"sprint_status": "スプリントステータス",
+					"sprint_goal": "スプリントの目標",
+					"sprint_start_date": "スプリント開始日",
+					"sprint_end_date": "スプリント終了日",
+					"child_count": "サブタスク数",
+					"docauto_status": "ドキュメントのステータス",
+					"docauto_issue_count": "指摘の件数",
+					"docauto_disagreement_count": "不一致の件数",
+					"event_field": "起動フィールド"
+				},
+				"eventFieldKeyPlaceholder": "フィールドキー（例 order_id）",
+				"docautoStatus": {
+					"parsed": "解析済み",
+					"review_required": "確認が必要",
+					"approved": "承認済み",
+					"filled": "記入済み",
+					"failed": "失敗",
+					"disputed": "異議あり"
+				},
+				"dateMode": {
+					"fixed": "特定の日付",
+					"relative": "今日を基準"
+				},
+				"relativeHint": "今日からの日数：0 = 今、3 = 3日後、-1 = 昨日。「より前」と 0 の組み合わせで期限切れを表せます。"
+			},
+			"action": {
+				"memberLabel": "担当者",
+				"agentLabel": "エージェント",
+				"statusLabel": "ステータス",
+				"importanceLabel": "優先度",
+				"tagLabel": "タグ",
+				"fieldKeyLabel": "フィールド",
+				"valueLabel": "値",
+				"messageLabel": "エージェントへの指示",
+				"messagePlaceholder": "例：このタスクを要約し、優先度を提案してください。",
+				"methodLabel": "メソッド",
+				"urlLabel": "URL",
+				"urlPlaceholder": "https://example.com/webhook",
+				"headersLabel": "ヘッダー",
+				"headerKeyPlaceholder": "ヘッダー名",
+				"headerValuePlaceholder": "値",
+				"addHeader": "ヘッダーを追加",
+				"bodyLabel": "本文",
+				"secretMenuTitle": "シークレット",
+				"noSecrets": "保存済みのシークレットはありません",
+				"newSecret": "新しいシークレット…",
+				"idempotencyKeyLabel": "べき等性キー",
+				"idempotencyKeyHint": "同じ案件を何で識別するか: {{task.id}} やカスタムフィールド。空の実行 ID が使われ、同じ実行の再巡回は抑止されますが、トリガーの再送ではもう一度送信されます。",
+				"idempotencyKeyTooLong": "キーは {{max}} 文字未満にしてください。",
+				"saveResponseLabel": "応答ボディを保存",
+				"saveResponseHint": "相手方の応答を 1 日間保持し、接続子の権限でのみ読めます。応答には個人データが含まれることが多くあります。",
+				"credentialInConfig": "「{{name}}」に認証情報がそのまま入っているため、ワークフローの有効化は拒否されます。読める人全員にトークンが見えてしまいます。",
+				"migrateToSecret": "シークレットへ移動",
+				"secretPointsAt": "「{{name}}」を参照しています",
+				"secretUnresolved": "利用できなくなったシークレット",
+				"waitMinutesLabel": "待機時間(分)",
+				"waitMinutesHint": "次のノードに進む前にここで待機する時間です。",
+				"updateSprintHint": "以下で入力したフィールドのみが変更されます。スプリントの他の項目はそのまま維持されます。",
+				"sprintNameLabel": "名前",
+				"sprintStartDateLabel": "開始日",
+				"sprintEndDateLabel": "終了日",
+				"sprintGoalLabel": "目標",
+				"sprintStatusLabel": "ステータス",
+				"sprintStatusUnchanged": "変更しない",
+				"sprintStatusPlanned": "下書き",
+				"sprintStatusActive": "進行中",
+				"sprintStatusCompleted": "完了",
+				"completeSprintHint": "スプリントを完了とし、未完了のタスクを移動します。",
+				"moveToSprintLabel": "未完了タスクの移動先",
+				"moveToSprintBacklog": "バックログ",
+				"moveToSprintHint": "スプリントが完了すると、未完了のタスクはここに移動します。",
+				"variablesHint": "{{task.title}}、{{sprint.name}} など、現在の実行の {{variable}} プレースホルダーを使用できます。",
+				"sandboxLabel": "サンドボックス",
+				"sandboxHint": "このステップをサンドボックスで実行します。エージェントはコードを実行して回答を検証します。",
+				"updateTaskHint": "以下で有効にしたフィールドのみが変更されます。その他のタスクの内容は変更されません。",
+				"addFieldToUpdate": "更新するフィールドを追加…",
+				"customFieldsLabel": "カスタムフィールド",
+				"enableField": "{{field}} を設定",
+				"titleLabel": "タイトル",
+				"storyPointsLabel": "ストーリーポイント",
+				"sprintLabel": "スプリント",
+				"parentTaskLabel": "親タスク",
+				"reporterLabel": "報告者",
+				"startDateLabel": "開始日",
+				"dueDateLabel": "期日",
+				"tagsLabel": "タグ",
+				"tagsPlaceholder": "タグを追加…",
+				"assigneesLabel": "担当者",
+				"noSprint": "スプリントなし",
+				"pluginConditionLabel": "プラグイン条件",
+				"pluginConditionHint": "タスクフィールドの比較の代わりに、このブランチの判定をプラグイン提供の条件に委任します。",
+				"selectPluginPlaceholder": "プラグイン条件を選択…",
+				"addCustomField": "カスタムフィールドを追加…",
+				"createTaskHint": "下で選択したタスクの子として新しいタスクを作成します。必要なフィールドを追加でき、それぞれ固定値、または起動したタスクやその親からのコピーにできます。親にまったく同じタイトルのサブタスクが既にある場合は作成されません。",
+				"createTitlePlaceholder": "{{task.title}} - レビュー",
+				"descriptionLabel": "説明",
+				"ops": {
+					"set": "設定",
+					"replace": "置き換え",
+					"add": "追加",
+					"remove": "削除",
+					"clear": "クリア",
+					"task": "このタスクからコピー",
+					"parent": "親タスクからコピー",
+					"now": "今日"
+				},
+				"clearHint": "このフィールドを空にします。",
+				"dynamicFieldLabel": "コピーするフィールド",
+				"offsetDaysLabel": "ずらす日数",
+				"offsetDaysHint": "正の数は後ろ、負の数は前にずらします。",
+				"dynamicHint": {
+					"task": "実行時に、自動化を起動したタスクからコピーします。値がなければ変更しません。",
+					"parent": "起動したタスクの親タスクからコピーします。親や値がなければ変更しません。",
+					"now": "実行時の今日の日付を、指定した日数だけずらします。"
+				},
+				"addMember": "メンバーを追加…",
+				"removeMember": "メンバーを削除",
+				"commentHint": "自動化によるコメントをタスクに投稿します。",
+				"commentTextLabel": "コメント",
+				"commentPlaceholder": "例：すべてのサブタスクが完了しました。",
+				"notifyHint": "以下の人にタスクに関するアプリ内通知を送ります。",
+				"notifyRecipientsLabel": "通知先",
+				"notifyRecipients": {
+					"assignees": "担当者",
+					"reporter": "報告者",
+					"parent_assignees": "親タスクの担当者"
+				},
+				"notifyMembersLabel": "追加の通知先",
+				"notifyMessageLabel": "メッセージ",
+				"notifyMessagePlaceholder": "例：レビューの準備ができました。",
+				"linkHint": "タスクを別のタスクにリンクします。向きはこのタスク側から読みます。",
+				"linkTypeLabel": "リンクの種類",
+				"linkTypes": {
+					"blocks": "ブロックする",
+					"is_blocked_by": "ブロックされている",
+					"relates_to": "関連する",
+					"duplicates": "重複している",
+					"is_duplicated_by": "重複されている"
+				},
+				"linkToLabel": "リンク先",
+				"createLinkLabel": "親タスクにリンク",
+				"createLinkNone": "リンクなし",
+				"createLinkHint": "必要に応じて新しいタスクを親タスクにリンクします（新タスク側から読みます。例：「ブロックする」＝サブタスクが親をブロック）。",
+				"opsLabel": "このフィールドの適用方法",
+				"docautoParseHint": "タスクに添付されたファイルのうち文字を読み取れる最新のもの（スキャン、写真、PDF、Word、Excel、CSV）を読み取り、フォームの項目を抽出して検証します。不確かな値や欠けている値は確認待ちになります。",
+				"docautoFillHint": "解析した値で Word/Excel テンプレート（または JSON）を作成し、タスクに添付します。重大な指摘が承認されるまで作成しません。",
+				"docautoVerifyHint": "入力済み文書をフォームおよびスキャンの認識テキストと照合します。スキャンまたはファイルに存在しない値は、タスクに添付される不一致記録に記載されます。",
+				"docautoAnyForm": "任意のフォーム — 文書から判定",
+				"docautoFormLabel": "フォーム",
+				"docautoFormPlaceholder": "フォームを選択",
+				"docautoNoForms": "公開済みのフォームがありません。先にフォームを作成して公開してください。",
+				"docautoManageForms": "ドキュメントフォームを設定",
+				"docautoStrategyLabel": "抽出方法",
+				"docautoStrategy": {
+					"auto": "まずマスクとルール、残りは AI",
+					"rules": "マスクとルールのみ",
+					"llm": "AI のみ"
+				},
+				"docautoStrategyHint": {
+					"auto": "マスクまたは式のあるフィールドは AI なしで埋まります。残りのフィールドだけをモデルに渡し、残りがなければ呼び出しません。",
+					"rules": "AI は呼び出されません。未入力のフィールドは空のまま問題として記録されます。",
+					"llm": "マスクで足りる場合でも、モデルがすべてのフィールドを解析します。"
+				},
+				"docautoFormLoading": "フォームを読み込み中…",
+				"docautoFormMeta": "{{format}} · {{count}} 項目",
+				"docautoSendHint": "文書を外部システムへ渡します。入力済みファイルそのもの、または値・指摘・最後の検査で見つかった不一致を含む JSON として送信します。2xx 以外の応答はステップの失敗になります。",
+				"docautoSendSourceLabel": "送信内容",
+				"docautoSendSource": {
+					"json": "文書を JSON で",
+					"filled": "入力済みファイル"
+				},
+				"docautoSendMethodDefault": "ブロックの既定（JSON は POST、ファイルは PUT）",
+				"docautoSendFieldLabel": "multipart フィールド",
+				"docautoSendFieldHint": "空欄の場合はペイロードをリクエスト本文として送信します。フィールド名を指定すると multipart/form-data として送信します。",
+				"docautoSendFileNameLabel": "ファイル名",
+				"docautoSendBodyHint": "JSON のみ。空欄の場合は文書自身のペイロード（document_id、status、values、issues、disagreements）を送信します。本文テンプレートを指定すると置き換わります。{{変数}} の値は JSON 文字列として挿入されます。",
+				"driveAccessLabel": "アクセス",
+				"driveAccessModes": {
+					"public": "公開リンク",
+					"connection": "接続",
+					"personal": "自分のアカウント"
+				},
+				"driveAccessHints": {
+					"public": "フォルダーはリンクで全員に公開されているため、アカウントは不要です。Yandex がそのまま提供します。",
+					"connection": "プロジェクトまたは共有の接続アカウントとしてフォルダーを読みます。すべての自動化が見るべき受信箱に向いています。",
+					"personal": "このブロックが紐づいたメンバーとして読みます。全員ではなく一人に共有されたフォルダー向けです。"
+				},
+				"drivePublicKeyLabel": "フォルダーのリンク",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "接続",
+				"driveConnectionPlaceholder": "接続を選択",
+				"driveConnectionEmpty": "接続がまだありません。管理者が「データ」で追加します。",
+				"driveAccountLabel": "アカウント",
+				"driveAccountPlaceholder": "アカウントを選択",
+				"driveAccountEmpty": "接続済みのアカウントがまだありません。",
+				"driveAccountManage": "自分のアカウントを接続",
+				"driveAccountForeign": "このブロックは他のメンバーのアカウントでフォルダーを読みます。アクセスが取り消されると一時停止します。",
+				"driveFolderLabel": "フォルダー",
+				"driveFolderRoot": "ルート",
+				"driveFolderSelected": "選択中: {{path}}",
+				"driveBrowseLoading": "フォルダーを表示中…",
+				"driveBrowseFailed": "フォルダーを表示できませんでした。アクセスを確認して再試行してください。",
+				"driveBrowseEmpty": "このフォルダーにサブフォルダーはありません。",
+				"driveBrowseUp": "上へ",
+				"driveAccessIncomplete": "上のアクセスを設定するとフォルダーを参照できます。",
+				"driveRecursiveLabel": "サブフォルダーを含める",
+				"driveRecursiveHint": "最大5階層までたどります。オフならこのフォルダーだけを読みます。",
+				"driveExtensionsLabel": "ファイル種別",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "カンマ区切り、ドットなし。空ならすべてのファイル。",
+				"driveBackfillLabel": "既存ファイルも処理",
+				"driveBackfillHint": "オフの場合、最初の実行時点で既にあったファイルは確認済みとして残され、新規と変更分だけが添付されます。",
+				"drivePortionLabel": "1回あたりのファイル数",
+				"drivePortionHint": "1回の実行で添付するファイル数です。残りは古い順に次の実行で処理されます。",
+				"driveMaxSizeLabel": "ファイルサイズ上限 (MB)",
+				"driveMaxSizeHint": "それより大きいファイルは除外され、ブロックの統計に数えられます。",
+				"driveAccountOtherMember": "他のメンバーのアカウント",
+				"drivePathHint": "このブロックはこのフォルダーを読みます。ファイルはタスクに添付され、ディスクには何も書き込まれません。",
+				"driveNotConfigured": "先にアクセス方法とフォルダーを選んでください。",
+				"driveConnectionSignIn": "サインインが必要",
+				"mailSendHint": "手紙はこのプロジェクトのメールボックスから送信されます。空にした項目は、この実行が応答しているリクエストから取得されます.",
+				"mailMailboxLabel": "メールボックス",
+				"mailMailboxAuto": "リクエスト自身のメールボックス",
+				"mailMailboxHint": "送信が許可されたこのプロジェクトのメールボックスのみが表示されます.",
+				"mailNoAccess": "このプロジェクトのメールを読み取れないため、メールボックスはIDで指定されます.",
+				"mailToLabel": "宛先",
+				"mailToPlaceholder": "1行に1アドレス。{{mail.sender}} のようなプレースホルダーも使えます",
+				"mailToEmpty": "アドレスが入力されていない場合、リクエストの差出人に送信されます.",
+				"mailCcLabel": "CC",
+				"mailSubjectLabel": "件名",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "空にすると、リクエストの件名を「Re: 」を付けて再利用されます.",
+				"mailTextLabel": "本文",
+				"mailBodyRequired": "メールには本文が必要です。テキストまたはHTML.",
+				"mailHtmlLabel": "HTML（任意）",
+				"mailThreadLabel": "リクエスト",
+				"mailThreadHint": "リクエストIDまたはプレースホルダー。空はこの実行のもとのリクエストです.",
+				"mailWaitThreadHint": "空はこの実行のもとのリクエストで、その返信を待つ意味です.",
+				"mailKeyHint": "空はこの実行とこのノードを意味するため、再起動後に再処理されても二通は送信されません.",
+				"mailBoundsExceeded": "長すぎます：アドレスは{{addressMax}}文字まで、件名は{{subjectMax}}文字まで、キーは{{keyMax}}文字まで.",
+				"mailWaitHint": "実行はここで停止します。チーム外からメールが届いたとき、または期限を過ぎたときに続行します.",
+				"mailWaitMinutesLabel": "待機（分）",
+				"mailWaitMinutesHint": "必須です。この分数が経過すると停止は自動的に終わり、上限は{{max}}です.",
+				"mailWaitHandlesLabel": "2つの分岐",
+				"mailHandleReplied": "返信",
+				"mailHandleRepliedHint": "チーム外からメールが届いた",
+				"mailHandleTimeout": "期限切れ",
+				"mailHandleTimeoutHint": "期限までに返信がなかった"
+			},
+			"target": {
+				"label": "適用先",
+				"kinds": {
+					"self": "このタスク",
+					"parent": "親タスク",
+					"children": "子タスク",
+					"siblings": "兄弟タスク（親の他のサブタスク）",
+					"blocks": "ブロックしているタスク",
+					"is_blocked_by": "ブロックされているタスク",
+					"relates_to": "関連タスク",
+					"duplicates": "重複しているタスク",
+					"is_duplicated_by": "重複されているタスク",
+					"other": "別のタスク…"
+				},
+				"matchMode": {
+					"any": "いずれかが一致",
+					"all": "すべてが一致"
+				}
+			},
+			"description": {
+				"dueDateAt": "期日に実行",
+				"dueDateBefore": "期日の{{minutes}}分前",
+				"dueDateAfter": "期日の{{minutes}}分後",
+				"branches": "{{count}}件の分岐",
+				"priority": "優先度：{{level}}",
+				"fieldValue": "{{field}} → {{value}}",
+				"unassigned": "未割り当て",
+				"notConfigured": "未設定",
+				"elseShort": "それ以外",
+				"pluginConditionMatched": "一致",
+				"branchFallback": "分岐{{n}}",
+				"webhookReady": "Webhook設定済み",
+				"callApiSummary": "{{method}} {{host}}",
+				"jevNoulTrue": "はい",
+				"pluginField": "{{field}}: {{value}}",
+				"waitMinutes": "{{minutes}}分待機",
+				"createTaskSummary": "作成: {{title}}",
+				"commentSummary": "コメント: {{text}}",
+				"notifySummary": "通知: {{message}}",
+				"cronScheduleUtc": "{{expression}} に実行（UTC）"
+			},
+			"jev": {
+				"answerTypeLabel": "回答タイプ",
+				"answerTypes": {
+					"choice": "選択 — 複数の選択肢から1つを選ぶ",
+					"score": "スコア — 段階で評価する",
+					"noul": "はい / いいえ"
+				},
+				"answerTypeChangeHint": "以前の回答タイプ用に接続したブランチは使われなくなります。保存後に接続し直してください。",
+				"instructionsLabel": "Jevへの質問",
+				"instructionsPlaceholder": {
+					"choice": "例：どのチームが対応すべきか？",
+					"score": "例：この問題はどの程度深刻に見えるか？",
+					"noul": "例：顧客が返金を求めている。"
+				},
+				"optionsTitle": "オプション",
+				"optionKeyPlaceholder": "キー",
+				"optionDescriptionPlaceholder": "このオプションを選ぶ条件",
+				"addOption": "オプションを追加",
+				"levelsTitle": "レベル（低い順から高い順）",
+				"levelPlaceholder": "このレベルを説明",
+				"addLevel": "レベルを追加",
+				"confidenceThresholdLabel": "信頼度のしきい値",
+				"trueThresholdLabel": "「真」のしきい値",
+				"thresholdHint": "これを下回ると、ワークフローは回答を信頼せずElse分岐に従います。"
+			},
+			"noConfigNeeded": "このノードに設定は不要です。オートメーションがここに到達すると自動的に実行されます。",
+			"schedule": {
+				"modeBuilder": "スケジュール",
+				"modeAdvanced": "詳細なcron",
+				"daysLabel": "曜日",
+				"presetEveryDay": "毎日",
+				"presetWeekdays": "平日",
+				"presetWeekends": "週末",
+				"presetCustom": "曜日を指定",
+				"windowLabel": "時間帯",
+				"fromLabel": "開始",
+				"toLabel": "終了",
+				"intervalLabel": "頻度",
+				"intervalEvery": "{{minutes}}分ごと",
+				"intervalCustom": "カスタム…",
+				"timezoneLabel": "タイムゾーン",
+				"summaryShort": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと",
+				"nextFires": "次回: {{times}}",
+				"legacyNotice": "このノードはcron式で作成され、UTCで実行されます。",
+				"convertToBuilder": "ビルダーに変換",
+				"summary_one": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"summary_few": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"summary_other": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"summary_many": "{{days}} {{from}}〜{{to}}、{{interval}}分ごと — 1日約{{count}}回",
+				"dayShort": {
+					"mon": "月",
+					"tue": "火",
+					"wed": "水",
+					"thu": "木",
+					"fri": "金",
+					"sat": "土",
+					"sun": "日"
+				},
+				"error": {
+					"noDays": "曜日を1つ以上選択してください。",
+					"badTime": "時刻は HH:MM 形式で入力してください。",
+					"windowOrder": "終了時刻は開始時刻より後にしてください。",
+					"intervalTooSmall": "最小の間隔は{{min}}分です。",
+					"intervalBeyondWindow": "間隔は時間帯に収まる必要があります。",
+					"unknownTimezone": "不明なタイムゾーンです。一覧から選択してください。",
+					"invalid": "このスケジュールは無効です。"
+				}
+			}
+		},
+		"runDialog": {
+			"title": "この自動化を実行",
+			"description": "API 入力が宣言したフィールドを入力し、グラフを一度走らせます。",
+			"triggerLabel": "入口",
+			"noFields": "この入口はフィールドを宣言していないため、空の本文で実行が始まります。",
+			"notSet": "設定しない",
+			"boolTrue": "はい",
+			"boolFalse": "いいえ",
+			"idempotencyLabel": "重複抑止キー",
+			"idempotencyPlaceholder": "例 order-1042",
+			"idempotencyHint": "24時間以内に同じキーを使えば、既に始まった実行が返ります。",
+			"waitForOutcome": "結果を待つ",
+			"waitForOutcomeHint": "実行を最大 {{ms}} ms 見届けます。停止があるグラフは実行 ID を返します。",
+			"missingFields": "必須フィールドがありません: {{keys}}",
+			"outcome": "状態: {{status}}",
+			"duplicateNote": "このキーの呼び出しで実行は既に始まっていました。",
+			"stillRunning": "実行中です — 「実行履歴」タブで追ってください（実行 {{runId}}）。",
+			"close": "閉じる",
+			"run": "実行"
+		},
+		"runHistory": {
+			"title": "実行履歴",
+			"empty": "実行履歴はまだありません",
+			"status": {
+				"running": "実行中",
+				"completed": "完了",
+				"failed": "失敗"
+			},
+			"stepStatus": {
+				"completed": "完了",
+				"failed": "失敗",
+				"skipped": "スキップ（適用済み）"
+			},
+			"startedAt": "{{time}}に開始",
+			"externalKeyHint": "ビジネスキー {{key}} — 同じキーの再配信は同じ実行になります。",
+			"viewSteps": "ステップを表示",
+			"warning": {
+				"extraction_provider_missing": "一部のフィールドが空のままです：マスクとパターンでは届かず、抽出モデルも設定されていません。",
+				"recognition_escalated": "このスキャンは複数回読み取られました。最初の読み取りが品質またはカバレッジの閾値を下回っていたため、値は書類と照らし合わせて確認してください。",
+				"tier_unavailable": "認識ティアが有効でしたがテキストを返さなかったため、別のティアがこのスキャンを読み取りました。"
+			}
+		},
+		"calls": {
+			"loading": "履歴を読み込み中…",
+			"loadFailed": "呼び出し履歴を読み込めませんでした。",
+			"empty": "このワークフローはまだ送信を行っていません。",
+			"filterStatus": "状態",
+			"filterKind": "ブロック",
+			"filterAll": "すべて",
+			"status": {
+				"pending": "待機中",
+				"sent": "送信済み",
+				"failed": "失敗",
+				"unknown": "不明"
+			},
+			"kind": {
+				"call_api": "API 呼び出し",
+				"docauto_send": "ドキュメント送信"
+			},
+			"attempts": "試行: {{count}}",
+			"duplicates": "抑制: {{count}}",
+			"keyLabel": "キー",
+			"showBody": "応答を表示",
+			"hideBody": "応答を隠す",
+			"bodyEmpty": "保存されたコピーは既に削除されています。",
+			"bodyFailed": "応答を読み込めませんでした。",
+			"reset": "再送信を許可する",
+			"resetReasonPlaceholder": "確認した内容（任意）",
+			"resetConfirm": "解除",
+			"resetFailed": "呼び出しを解除できませんでした。"
+		},
+		"dependencyMap": {
+			"title": "依存関係マップ",
+			"subtitle": "他のタスクの完了を待っているすべての自動化を表示する読み取り専用ビュー",
+			"empty": "先行タスクの依存関係はまだ設定されていません",
+			"watchedTasks": "{{count}}件のタスクの完了待ち"
+		},
+		"conditionTypes": {
+			"jev_condition": "Jev 条件"
+		}
+	},
+	"activityLog": {
+		"title": "アクティビティ",
+		"subtitle": "このプロジェクトで起きたすべての出来事",
+		"today": "今日",
+		"yesterday": "昨日",
+		"deletedEntity": "この項目は削除されました",
+		"noPermission": {
+			"title": "アクティビティログを閲覧できません",
+			"description": "プロジェクトマネージャーに「アクティビティログの閲覧」権限を依頼してください。"
+		},
+		"empty": {
+			"title": "まだアクティビティはありません",
+			"description": "このプロジェクトでの変更がここに表示されます。"
+		},
+		"emptyFiltered": {
+			"title": "一致するアクティビティはありません",
+			"description": "フィルターを外すか、検索語を変更してください。"
+		},
+		"filters": {
+			"title": "フィルター",
+			"searchPlaceholder": "アクティビティを検索…",
+			"type": "種類",
+			"people": "メンバー",
+			"source": "ソース",
+			"dateRange": "期間",
+			"dateFrom": "開始",
+			"dateTo": "終了",
+			"clearAll": "すべてクリア"
+		},
+		"entityTypes": {
+			"task": "タスク",
+			"doc": "ドキュメント",
+			"sprint": "スプリント",
+			"view": "ビュー",
+			"automation": "オートメーション",
+			"environment": "環境",
+			"member": "メンバー",
+			"role": "ロール",
+			"agent": "エージェント",
+			"project": "プロジェクト"
+		},
+		"origins": {
+			"user": "ユーザー",
+			"agent": "エージェント",
+			"automation": "オートメーション",
+			"jev": "Jev",
+			"annotation": "アノテーション",
+			"system": "システム"
+		},
+		"detail": {
+			"asRole": "ロール: {{role}}",
+			"roleChange": "{{from}} → {{to}}",
+			"renamedFrom": "旧名「{{name}}」",
+			"member": "対象: {{name}}"
+		},
+		"projectFields": {
+			"name": "名前",
+			"description": "説明",
+			"task_id_prefix": "タスクIDプレフィックス",
+			"is_public": "公開設定",
+			"settings": "設定",
+			"jev_config": "Jev の設定"
+		},
+		"types": {
+			"sprint_created": "スプリントを作成:",
+			"sprint_updated": "スプリントを更新:",
+			"sprint_deleted": "スプリントを削除:",
+			"sprint_completed": "スプリントを完了:",
+			"view_created": "ビューを作成:",
+			"view_updated": "ビューを更新:",
+			"view_deleted": "ビューを削除:",
+			"automation_created": "オートメーションを作成:",
+			"automation_updated": "オートメーションを更新:",
+			"automation_deleted": "オートメーションを削除:",
+			"automation_activated": "オートメーションを有効化:",
+			"automation_deactivated": "オートメーションを無効化:",
+			"automation_node_added": "ステップを追加:",
+			"automation_node_removed": "ステップを削除:",
+			"automation_edge_added": "ステップを接続:",
+			"automation_edge_removed": "ステップの接続を解除:",
+			"environment_created": "環境を作成:",
+			"environment_updated": "環境を更新:",
+			"environment_deleted": "環境を削除:",
+			"environment_started": "環境を起動:",
+			"environment_stopped": "環境を停止:",
+			"environment_restarted": "環境を再起動:",
+			"environment_ssh_key_added": "SSH キー「{{label}}」を追加:",
+			"environment_ssh_key_removed": "SSH キー「{{label}}」を削除:",
+			"environment_access_granted": "アクセス権を付与:",
+			"environment_access_revoked": "アクセス権を取り消し:",
+			"environment_port_forward_added": "ポート {{port}} を転送:",
+			"environment_port_forward_removed": "ポート {{port}} の転送を停止:",
+			"annotation_created": "アノテーションを追加:",
+			"annotation_resolved": "アノテーションを解決:",
+			"annotation_reopened": "アノテーションを再オープン:",
+			"annotation_commented": "アノテーションに返信:",
+			"member_added": "メンバーを追加:",
+			"member_role_changed": "ロールを変更:",
+			"member_updated": "メンバーを更新:",
+			"member_removed": "メンバーを削除:",
+			"role_created": "ロールを作成:",
+			"role_updated": "ロールを更新:",
+			"role_deleted": "ロールを削除:",
+			"project_updated": "設定を更新:",
+			"project_task_type_created": "タスクタイプ「{{name}}」を作成:",
+			"project_task_type_updated": "タスクタイプ「{{name}}」を更新:",
+			"project_task_type_deleted": "タスクタイプ「{{name}}」を削除:",
+			"project_task_type_default_set": "「{{name}}」をデフォルトのタスクタイプに設定:",
+			"project_task_status_created": "ステータス「{{name}}」を作成:",
+			"project_task_status_updated": "ステータス「{{name}}」を更新:",
+			"project_task_status_deleted": "ステータス「{{name}}」を削除:",
+			"project_task_status_default_set": "「{{name}}」をデフォルトのステータスに設定:",
+			"project_task_status_reordered": "ステータスを並べ替え:",
+			"project_custom_field_created": "フィールド「{{name}}」を作成:",
+			"project_custom_field_updated": "フィールド「{{name}}」を更新:",
+			"project_custom_field_deleted": "フィールド「{{name}}」を削除:",
+			"project_agent_created": "エージェントを追加:",
+			"project_agent_updated": "エージェントを更新:",
+			"project_agent_deleted": "エージェントを削除:",
+			"comment": "コメント:",
+			"fallback": "{{type}}:"
+		}
+	},
+	"mail": {
+		"title": "メールボックス",
+		"description": "プロジェクトが応答するアドレスです。ヘッダーは常に保存され、本文は各メールボックスの期間内のみ保存されます。",
+		"connect": "メールボックスを接続",
+		"loading": "メールボックスを読み込み中…",
+		"loadFailed": "メールボックスを読み込めませんでした。",
+		"emptyTitle": "まだメールボックスがありません",
+		"emptyDescription": "チームのアドレスを接続すると、ここに依頼が表示されます。メールボックスは定期読み込みされ、単一フォルダに限定できます。",
+		"sharedBadge": "全プロジェクト",
+		"needsCredentialBadge": "認証が必要です",
+		"receiveOnlyBadge": "受信のみ",
+		"lastSync": "最終同期: {{at}}",
+		"neverSynced": "未同期",
+		"test": "確認",
+		"syncNow": "今すぐ同期",
+		"pause": "一時停止",
+		"resume": "再開",
+		"revoke": "失効させる",
+		"edit": "編集",
+		"deleteTitle": "メールボックスを削除しますか？",
+		"deleteDescription": "保存済みの手紙はプロジェクトに残ります。{{email}} は読み込みも送信にも使われません。",
+		"confirmDelete": "削除",
+		"deleting": "削除中…",
+		"cancel": "キャンセル",
+		"testOk": "プロバイダーが応答しました。フォルダー: {{folders}}",
+		"testReadsOnly": "受信はできますが、送信はできません: {{detail}}",
+		"testFailed": "プロバイダーに拒否されました: {{error}}",
+		"testRequestFailed": "確認はサーバーに届きませんでした。",
+		"syncFrozen": "メールボックスは凍結されました: 認証が連続で多く拒否されました。",
+		"syncDone": "{{letters}} 通、{{threads}} 件の依頼、{{reopened}} 件再開、{{bodyless}} 通はヘッダーのみ保存。",
+		"errors": {
+			"statusInvalid": "このメールボックスではその状態変更はできません。",
+			"statusFailed": "状態を変更できませんでした。",
+			"deleteFailed": "メールボックスを削除できませんでした。"
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 Business",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "独自 IMAP/SMTP"
+		},
+		"statuses": {
+			"active": "有効",
+			"frozen": "一時停止中",
+			"revoked": "失効"
+		},
+		"authKinds": {
+			"oauth": "プロバイダーでサインイン",
+			"app_password": "アプリ用パスワード"
+		},
+		"reasons": {
+			"none": "未クローズ",
+			"manual": "手動でクローズ",
+			"answered": "返信済み",
+			"task_done": "タスク完了",
+			"final": "対象外"
+		},
+		"dialog": {
+			"createTitle": "メールボックスを接続",
+			"createDescription": "Interstorm PRO は指定フォルダーを読み、プロジェクトの依頼の手紙を保存します。",
+			"editTitle": "メールボックスの設定",
+			"editDescription": "保存された認証情報は再表示されません。そのままなら空にしてください。",
+			"provider": "プロバイダー",
+			"email": "アドレス",
+			"displayName": "表示名",
+			"authKind": "認証方法",
+			"authHints": {
+				"oauth": "このインストールには認可フローがまだ無いので、メールボックス作成後にプロバイダーのアクセストークンを貼り付けてください。",
+				"app_password": "プロバイダーが発行するアプリ用パスワード。暗号化保存され再表示されません。"
+			},
+			"accessTokenLabel": "アクセストークン",
+			"appPasswordLabel": "アプリ用パスワード",
+			"credentialPlaceholderNew": "一度だけ貼り付け",
+			"credentialPlaceholderEdit": "空のままなら保存済みを維持",
+			"credentialKept": "既に保存された認証情報を維持するには空にしてください。",
+			"credentialSealed": "暗号化して保存し、再読み込みはできません。",
+			"username": "ユーザー名",
+			"folders": "フォルダー",
+			"foldersHint": "カンマ区切り、プロバイダーの名称どおり。既定は INBOX です。",
+			"bodyWindow": "本文保存期間（日）",
+			"bodyWindowHint": "期間を過ぎた手紙もヘッダーは残り、必要時にプロバイダーから取得できます。",
+			"allowSend": "送信を許可",
+			"editHosts": "サーバーを変更",
+			"imapHost": "IMAP サーバー",
+			"imapPort": "IMAP ポート",
+			"smtpHost": "SMTP サーバー",
+			"smtpPort": "SMTP ポート",
+			"save": "保存",
+			"saving": "保存中…",
+			"create": "接続",
+			"cancel": "キャンセル",
+			"errors": {
+				"addressTaken": "このアドレスは既に接続済みです。",
+				"invalid": "このプロバイダーで不正な値があります。",
+				"encryption": "サーバーが保存済み認証情報を復号できません。再入力してください。",
+				"notFound": "メールボックスが存在しません。一覧を再読み込みしてください。",
+				"generic": "メールボックスを保存できませんでした。"
+			}
+		},
+		"page": {
+			"title": "メール",
+			"subtitle": "プロジェクトが応答する依頼"
+		},
+		"tabs": {
+			"requests": "依頼",
+			"sending": "送信"
+		},
+		"triage": {
+			"filterAll": "すべて",
+			"statuses": {
+				"new": "新規",
+				"in_progress": "対応中",
+				"resolved": "解決済み",
+				"skipped": "対象外"
+			},
+			"allMailboxes": "すべてのメールボックス",
+			"mailboxFilter": "メールボックス",
+			"searchPlaceholder": "件名を検索",
+			"compose": "新規メール",
+			"noSubject": "(件名なし)",
+			"hasTask": "タスクと連携",
+			"loadFailed": "依頼を読み込めませんでした。",
+			"empty": {
+				"title": "この一覧はありません",
+				"description": "新しいメールはメールボックスの予定で届きます。設定ブロックですぐ同期できます。"
+			},
+			"noMailbox": {
+				"title": "メールボックスがありません",
+				"description": "まずプロジェクトのデータソースでチームアドレスを接続してください。",
+				"openSettings": "設定を開く"
+			},
+			"noPermission": {
+				"title": "メールを閲覧する権限がありません",
+				"description": "このプロジェクトの依頼を見るには mail:read を依頼してください。"
+			},
+			"messages_one": "{{count}}通",
+			"messages_other": "{{count}}通"
+		},
+		"thread": {
+			"back": "依頼一覧へ",
+			"loadFailed": "依頼を読み込めませんでした。",
+			"notFound": "依頼が存在しません。",
+			"noPermission": {
+				"title": "メールを閲覧する権限がありません",
+				"description": "この依頼を開くには mail:read を依頼してください。"
+			},
+			"assignee": "担当: {{name}}",
+			"unassigned": "まだ誰も担当していません",
+			"take": "担当する",
+			"release": "担当解除",
+			"createTask": "タスクを作成",
+			"linkTask": "タスクを関連付け",
+			"openTask": "タスクを開く",
+			"unlink": "関連付け解除",
+			"actions": {
+				"new": "新規に戻す",
+				"in_progress": "対応中に",
+				"resolved": "解決にする",
+				"skipped": "対象外にする"
+			},
+			"errors": {
+				"transitionInvalid": "現在の状態からのその移動はできません。",
+				"triageFailed": "状態を変更できませんでした。",
+				"taskFailed": "タスクを作成できませんでした。",
+				"taskInProgress": "タスクは作成中です。少しすると表示されます。"
+			},
+			"letters_one": "{{count}}通の手紙",
+			"letters_other": "{{count}}通の手紙",
+			"bodyPending_one": "{{count}}通は本文が未取得です。プロバイダーから取得できます。",
+			"bodyPending_other": "{{count}}通は本文が未取得です。プロバイダーから取得できます。"
+		},
+		"letter": {
+			"sent": "送信",
+			"received": "受信",
+			"to": "宛先",
+			"cc": "Cc",
+			"autoSender": "自動返信",
+			"bodyOutsideWindow": "ヘッダーのみ保存",
+			"loadBody": "本文を取得",
+			"noBody": "この手紙に本文はありません。",
+			"htmlRenderedAsText": "書式はプレーンテキストで表示されます。",
+			"attachments": "添付",
+			"attachmentStored": "保存済み",
+			"attachmentMissing": "ヘッダーのみ",
+			"attachmentsFailed": "添付を取得できません ({{size}})。",
+			"errors": {
+				"bodyUnavailable": "プロバイダーにこの手紙の本文がありません。",
+				"bodyFailed": "本文を取得できませんでした。"
+			}
+		},
+		"reply": {
+			"title": "返信",
+			"placeholder": "返信を入力",
+			"to": "宛先",
+			"editRecipients": "宛先を変更",
+			"send": "送信",
+			"queuedHint": "手紙はキューに入り、送信者が利用可能になると送られます。",
+			"errors": {
+				"sendRefused": "プロバイダーがこのメールボックスからの送信を拒否しています。",
+				"authFailed": "認証が拒否されました。メールボックスを再接続してください。",
+				"revoked": "メールボックスは失効しており送信できません。",
+				"unreachable": "メールサーバーが応答しません。手紙はキューに残ります。",
+				"generic": "返信を送信できませんでした。"
+			}
+		},
+		"linkTask": {
+			"title": "タスクを関連付け",
+			"description": "タスクが完了すると依頼も閉じ、後のメールで再オープンします。",
+			"searchPlaceholder": "タスクを検索",
+			"noResults": "一致するタスクがありません。",
+			"cancel": "キャンセル"
+		},
+		"compose": {
+			"title": "新規メール",
+			"description": "選択したメールボックスから送信され、新しい依頼を作成します。",
+			"from": "差出人",
+			"to": "宛先",
+			"cc": "Cc",
+			"subject": "件名",
+			"body": "本文",
+			"send": "送信",
+			"sending": "送信中…",
+			"cancel": "キャンセル",
+			"noMailbox": "送信できるメールボックスがありません。",
+			"errors": {
+				"invalid": "アドレスと件名を確認してください。",
+				"sendRefused": "プロバイダーがこのメールボックスからの送信을拒否しています。",
+				"revoked": "メールボックスは失効しており送信できません。",
+				"authFailed": "認証が拒否されました。メールボックスを再接続してください。",
+				"unreachable": "メールサーバーが応答しません。後で再試行してください。",
+				"generic": "メールを送信できませんでした。"
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "メールボックス",
+			"refresh": "更新",
+			"loadFailed": "送信ログを読み込めませんでした。",
+			"empty": {
+				"title": "まだ送信されていません",
+				"description": "プロジェクトが送信したメール（拒否されたものを含む）がここに表示されます。"
+			},
+			"statuses": {
+				"queued": "キュー待ち",
+				"sent": "送信済み",
+				"failed": "失敗"
+			},
+			"attempts_one": "{{count}}回の試行",
+			"attempts_other": "{{count}}回の試行"
+		},
+		"task": {
+			"title": "メールの依頼",
+			"unlink": "関連付け解除",
+			"errors": {
+				"threadGone": "この依頼は存在しません。",
+				"unlinkFailed": "関連付けを解除できませんでした。"
+			}
+		},
+		"failures_one": "{{count}}回の失敗が連続",
+		"failures_other": "{{count}}回の失敗が連続"
+	}
+}

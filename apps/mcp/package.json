@@ -1,0 +1,69 @@
+{
+  "name": "@interstormpro/interstorm-mcp",
+  "version": "1.0.0",
+  "description": "Interstorm PRO MCP server - Complete API access for AI-powered project management",
+  "type": "module",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "bin": {
+    "interstorm": "./build/index.js"
+  },
+  "files": [
+    "build"
+  ],
+  "scripts": {
+    "build": "tsc && mkdir -p build/git && cp src/git/credential-helper.mjs build/git/credential-helper.mjs && mkdir -p build/office/fonts && cp src/office/fonts/DejaVuSans.ttf src/office/fonts/DejaVuSans-Bold.ttf src/office/fonts/LICENSE-DejaVu.txt build/office/fonts/ && node -e \"const fs=require('fs');fs.chmodSync('build/index.js','755');const p=JSON.parse(fs.readFileSync('package.json','utf8'));delete p.scripts;delete p.devDependencies;delete p.files;p.bin={interstorm:'./index.js'};fs.writeFileSync('build/package.json',JSON.stringify(p,null,2)+'\\n')\"",
+    "prepare": "npm run build",
+    "watch": "tsc --watch",
+    "inspector": "npx @modelcontextprotocol/inspector build/index.js",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check": "biome check --write .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@blocknote/core": "^0.48.1",
+    "@modelcontextprotocol/sdk": "1.32.0",
+    "docx": "^9.16.2",
+    "exceljs": "^4.4.0",
+    "jsdom": "^29.0.2",
+    "pdfkit": "^0.21.0",
+    "pptxgenjs": "3.12.0",
+    "rehype-stringify": "^10.0.1",
+    "remark-parse": "^11.0.0",
+    "remark-rehype": "^11.1.2",
+    "unified": "^11.0.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.12",
+    "@types/jsdom": "^28.0.1",
+    "@types/node": "^25.6.0",
+    "@types/pdfkit": "^0.17.7",
+    "@vitest/coverage-v8": "^4.1.12",
+    "fflate": "^0.8.2",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.5",
+    "vitest": "^4.1.12"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/InterstormPRO/interstorm.git",
+    "directory": "apps/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/InterstormPRO/interstorm/issues"
+  },
+  "license": "Apache-2.0",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "interstorm",
+    "project-management",
+    "ai",
+    "scrum",
+    "agile"
+  ]
+}

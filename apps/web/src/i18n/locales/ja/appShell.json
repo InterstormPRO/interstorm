@@ -1,0 +1,100 @@
+{
+	"language": {
+		"label": "言語",
+		"toggleTooltip": "言語: {{language}} — クリックして変更"
+	},
+	"brand": {
+		"logoAlt": "Interstorm PRO ロゴ"
+	},
+	"theme": {
+		"label": "テーマ",
+		"light": "ライト",
+		"dark": "ダーク",
+		"auto": "自動",
+		"cycleTooltip": "テーマ: {{mode}} — クリックして切り替え",
+		"modeAutoTooltip": "テーマモード: 自動（システム設定）。クリックでライトモードに切り替えます。",
+		"modeTooltip": "テーマモード: {{mode}}。クリックでモードを切り替えます。"
+	},
+	"nav": {
+		"home": "ホーム",
+		"administration": "管理",
+		"globalRoles": "グローバルロール",
+		"users": "ユーザー",
+		"plugins": "プラグイン",
+		"allProjects": "すべてのプロジェクト",
+		"project": "プロジェクト",
+		"meetings": "会議",
+		"agents": "エージェント",
+		"environments": "環境",
+		"conversations": "会話",
+		"automation": "自動化",
+		"team": "チーム",
+		"settings": "設定",
+		"changelog": "新着情報",
+		"activity": "アクティビティ",
+		"serviceAccounts": "サービスアカウント",
+		"mail": "メール"
+	},
+	"projectSwitcher": {
+		"projects": "プロジェクト",
+		"yourProjects": "あなたのプロジェクト",
+		"noProjectsYet": "プロジェクトはまだありません",
+		"newProject": "新しいプロジェクト",
+		"loadingMore": "読み込み中…"
+	},
+	"interactions": {
+		"title": "インタラクション",
+		"timeline": "タイムライン",
+		"productBacklog": "プロダクトバックログ",
+		"plannedSprints": "下書きのスプリント",
+		"completedSprints": "完了したスプリント"
+	},
+	"docs": {
+		"documentation": "ドキュメント",
+		"noDocumentsYet": "ドキュメントはまだありません",
+		"emptyFolder": "空のフォルダ",
+		"add": "追加",
+		"newDocument": "新規ドキュメント",
+		"newFolder": "新規フォルダ",
+		"newFolderDefaultName": "新規フォルダ",
+		"newSubfolder": "新規サブフォルダ",
+		"rename": "名前を変更",
+		"delete": "削除",
+		"untitled": "無題",
+		"errors": {
+			"titleInvalid": "そのタイトルは無効です。",
+			"folderNameInvalid": "そのフォルダ名は無効です。",
+			"renameFailed": "名前の変更に失敗しました。もう一度お試しください。",
+			"moveIntoSelf": "フォルダを自身またはそのサブフォルダに移動することはできません。",
+			"moveFailed": "項目を移動できませんでした。もう一度お試しください。"
+		},
+		"moveToTop": "最上位に移動"
+	},
+	"notifications": {
+		"title": "通知",
+		"empty": "通知はまだありません",
+		"loadingMore": "読み込み中…",
+		"markAllAsRead": "すべて既読にする",
+		"muteSound": "通知音をミュート",
+		"unmuteSound": "通知音のミュートを解除",
+		"text": {
+			"assigned": "{{actor}}さんがあなたをタスク #{{taskNumber}} — {{taskTitle}} に割り当てました",
+			"mentioned": "{{actor}}さんが #{{taskNumber}} — {{taskTitle}} であなたにメンションしました",
+			"question": "{{actor}} が {{title}} で質問しました",
+			"mentionedInDoc": "{{actor}} がドキュメント {{title}} であなたをメンションしました",
+			"automation": "自動化: {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} さんが会議に招待しました"
+		},
+		"untitledConversation": "無題の会話",
+		"globalChat": "グローバルチャット",
+		"untitledDocument": "無題のドキュメント"
+	},
+	"userMenu": {
+		"signIn": "サインイン",
+		"myProfile": "アカウント",
+		"apiKeys": "APIキー",
+		"logOut": "ログアウト",
+		"loggingOut": "ログアウト中…",
+		"sendFeedback": "フィードバックを送る"
+	}
+}

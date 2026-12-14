@@ -1,0 +1,53 @@
+node_modules
+.DS_Store
+dist
+dist-ssr
+*.local
+*.tsbuildinfo
+.env
+.env.production
+.env.dev
+.nitro
+.tanstack
+.wrangler
+.output
+.vinxi
+__unconfig*
+todos.json
+
+# air (Go hot-reload) and `make build` artifacts
+services/api/tmp/
+services/agent-runner/tmp/
+services/api/bin/
+
+# Local database dumps from the dev db-backup service
+deploy/backups/
+
+# Playwright
+test-results
+playwright-report
+blob-report
+playwright
+
+# VS Code settings
+.vscode/
+
+# Kilo settings
+.kilo/
+
+# WebAssembly build artifacts
+*.wasm
+
+# Local plugin development artifacts
+plugins/local
+
+# Python artifacts
+__pycache__/
+.pytest_cache/
+
+# Helm dependency charts fetched by `helm dependency update` (see
+# deploy/helm/interstorm/Chart.yaml's "dependencies" and the committed Chart.lock)
+deploy/helm/interstorm/charts/*.tgz
+
+# Personal helm values files (contain live secrets) - see deploy/helm/README.md
+deploy/helm/*.values.yaml

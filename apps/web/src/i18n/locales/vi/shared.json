@@ -1,0 +1,240 @@
+{
+	"activityPane": {
+		"resize": "Thay đổi kích thước bảng hoạt động",
+		"title": "Hoạt động",
+		"actions": "Thao tác với mục",
+		"empty": "Chưa có hoạt động nào",
+		"emptyComments": "Chưa có bình luận nào",
+		"showAllActivity": "Xem tất cả hoạt động",
+		"filter": {
+			"label": "Lọc hoạt động",
+			"comments": "Bình luận",
+			"all": "Tất cả hoạt động"
+		},
+		"editingComment": "Đang chỉnh sửa bình luận...",
+		"cancel": "Hủy",
+		"sendHint": "⌘↵ để gửi",
+		"systemActor": "Hệ thống",
+		"editing": "Đang chỉnh sửa",
+		"edit": "Chỉnh sửa",
+		"delete": "Xóa",
+		"viewDiff": "Xem thay đổi",
+		"revert": "Hoàn tác",
+		"errors": {
+			"revertFailed": "Hoàn tác thất bại. Vui lòng thử lại."
+		}
+	},
+	"contentDiff": {
+		"emptyLine": "(dòng trống)",
+		"noDifferences": "Không có khác biệt về văn bản",
+		"diffTooLarge": "Khác biệt quá lớn để xem trước ({{lines}} dòng)",
+		"collapsedLines": "Đã ẩn {{count}} dòng không thay đổi",
+		"changeDiff": "Thay đổi nội dung",
+		"removed": "Đã xóa",
+		"added": "Đã thêm"
+	},
+	"home": {
+		"updateBanner": {
+			"title": "Có bản cập nhật",
+			"upstream": "Interstorm PRO đã phát hành {{version}}.",
+			"fork": "Phiên bản {{version}} của bạn đã có sẵn.",
+			"current": "Bạn đang dùng {{version}}.",
+			"viewRelease": "Xem bản phát hành",
+			"dismiss": "Bỏ qua"
+		},
+		"greeting": {
+			"morning": "Chào buổi sáng",
+			"afternoon": "Chào buổi chiều",
+			"evening": "Chào buổi tối",
+			"fallbackName": "bạn"
+		},
+		"hero": {
+			"badge": "Không gian làm việc Scrumban",
+			"subtitleWithProjects_one": "Bạn có {{count}} dự án đang hoạt động. Hãy tiếp tục từ nơi bạn đã dừng lại.",
+			"subtitleWithProjects_other": "Bạn có {{count}} dự án đang hoạt động. Hãy tiếp tục từ nơi bạn đã dừng lại.",
+			"subtitleEmpty": "Không gian làm việc của bạn đã sẵn sàng. Tạo một dự án, mời đội nhóm của bạn và bắt đầu triển khai.",
+			"newProject": "Dự án mới"
+		},
+		"stats": {
+			"projects": {
+				"label": "Dự án",
+				"subEmpty": "Chưa có dự án nào",
+				"subActive": "{{count}} đang hoạt động"
+			},
+			"openTasks": {
+				"label": "Nhiệm vụ đang mở",
+				"sub": "Trên tất cả dự án"
+			},
+			"teamMembers": {
+				"label": "Thành viên đội nhóm",
+				"sub": "Bao gồm cả bạn"
+			},
+			"aiAgents": {
+				"label": "AI Agent",
+				"sub": "Chưa cấu hình",
+				"subActive": "{{count}} đã cấu hình"
+			}
+		},
+		"myTasks": {
+			"title": "Nhiệm vụ của tôi",
+			"subtitle": "Nhiệm vụ đang mở được giao cho bạn, trên tất cả dự án",
+			"emptyTitle": "Bạn đã xử lý xong hết",
+			"emptyDescription": "Hiện không có nhiệm vụ đang mở nào được giao cho bạn.",
+			"loadError": "Không thể tải nhiệm vụ của bạn. Vui lòng thử lại.",
+			"loadMore": "Tải thêm",
+			"loading": "Đang tải…",
+			"calendar": {
+				"title": "Lịch",
+				"subtitle": "Nhiệm vụ được giao cho bạn được sắp xếp theo ngày, trên tất cả dự án",
+				"previousMonth": "Tháng trước",
+				"nextMonth": "Tháng sau",
+				"today": "Hôm nay",
+				"emptyMonth": "Không có nhiệm vụ nào được lên lịch trong tháng này",
+				"unscheduledTitle": "Chưa có ngày",
+				"unscheduledDescription": "Nhiệm vụ chưa có ngày bắt đầu hoặc ngày hết hạn",
+				"laneMeetings": "Cuộc họp",
+				"laneTasks": "Tác vụ",
+				"partialMonth": "Không phải mọi tác vụ trong khoảng này đều được hiển thị.",
+				"day": {
+					"load_one": "{{count}} cuộc họp · {{hours}} giờ {{minutes}} phút",
+					"load_other": "{{count}} cuộc họp · {{hours}} giờ {{minutes}} phút",
+					"taskLoad_one": "{{count}} tác vụ",
+					"taskLoad_other": "{{count}} tác vụ",
+					"newMeeting": "Cuộc họp mới",
+					"empty": "Không có lịch cho ngày này",
+					"allDayTask": "{{title}} — cả ngày",
+					"createAt": "Tạo cuộc họp lúc {{time}}",
+					"meetingLabel": "{{title}} lúc {{start}}",
+					"taskAt": "{{title}} đến hạn lúc {{time}}"
+				}
+			},
+			"view": {
+				"label": "Chế độ xem nhiệm vụ"
+			}
+		},
+		"projectsSection": {
+			"title": "Dự án",
+			"countInWorkspace_one": "{{count}} dự án trong không gian làm việc của bạn",
+			"countInWorkspace_other": "{{count}} dự án trong không gian làm việc của bạn",
+			"newShort": "Mới",
+			"newProjectCard": "Dự án mới",
+			"loadMore": "Tải thêm dự án",
+			"loadingMore": "Đang tải thêm…"
+		},
+		"projectCard": {
+			"noDescription": "Không có mô tả"
+		},
+		"gettingStarted": {
+			"title": "Bắt đầu",
+			"progress": "{{completed}} / {{total}}",
+			"subtitle": "Hoàn thành các bước này để khai thác toàn bộ sức mạnh của Interstorm PRO.",
+			"steps": {
+				"createProject": {
+					"title": "Tạo dự án đầu tiên của bạn",
+					"description": "Thiết lập bảng scrumban để quản lý công việc của đội nhóm bạn."
+				},
+				"inviteTeam": {
+					"title": "Mời đội nhóm của bạn",
+					"description": "Thêm cộng tác viên là con người và gán vai trò."
+				},
+				"configureAgent": {
+					"title": "Cấu hình một AI agent",
+					"description": "Kết nối một AI để xử lý nhiệm vụ tự động."
+				},
+				"runSprint": {
+					"title": "Chạy sprint đầu tiên của bạn",
+					"description": "Di chuyển nhiệm vụ qua chu trình Plan → Act → Check → Adapt."
+				}
+			}
+		},
+		"quickActions": {
+			"title": "Thao tác nhanh",
+			"newProject": {
+				"label": "Dự án mới",
+				"description": "Tạo một bảng scrumban"
+			},
+			"inviteTeam": {
+				"label": "Mời đội nhóm",
+				"description": "Thêm thành viên hoặc agent"
+			},
+			"addAiAgent": {
+				"label": "Thêm AI Agent",
+				"description": "Cấu hình tự động hóa"
+			}
+		},
+		"about": {
+			"title": "Interstorm PRO hoạt động như thế nào",
+			"descriptionLead": "Kết hợp sự sáng tạo của con người với tốc độ của AI trên một bảng scrumban chung. Nhiệm vụ di chuyển qua",
+			"workflow": "Plan → Act → Check → Adapt",
+			"descriptionTrail": "với sự minh bạch hoàn toàn về việc ai — con người hay AI — đã làm gì.",
+			"openSource": "Mã nguồn mở · Apache-2.0"
+		},
+		"createDialog": {
+			"title": "Dự án mới",
+			"description": "Tạo một không gian làm việc scrumban cho đội nhóm của bạn. Bạn có thể mời thành viên và cấu hình cài đặt sau khi tạo.",
+			"nameLabel": "Tên dự án *",
+			"namePlaceholder": "vd: Platform v3",
+			"prefixLabel": "Tiền tố mã nhiệm vụ",
+			"prefixHint": "(vd: PACA)",
+			"prefixPlaceholder": "PROJ",
+			"prefixExampleLead": "Nhiệm vụ sẽ được gắn nhãn",
+			"descriptionLabel": "Mô tả",
+			"optionalHint": "(tùy chọn)",
+			"descriptionPlaceholder": "Dự án này nói về điều gì?",
+			"cancel": "Hủy",
+			"submit": "Tạo dự án",
+			"errors": {
+				"nameRequired": "Vui lòng nhập tên dự án.",
+				"nameTaken": "Đã tồn tại một dự án với tên này.",
+				"nameInvalid": "Tên dự án trống hoặc không hợp lệ.",
+				"prefixInvalid": "Tiền tố phải gồm 1–10 chữ in hoa/chữ số (vd: PACA).",
+				"generic": "Đã xảy ra lỗi. Vui lòng thử lại."
+			}
+		},
+		"legacyPluginsBanner": {
+			"title_one": "Một plugin cần được cập nhật",
+			"title_other": "Các plugin cần được cập nhật",
+			"description_one": "{{names}} vẫn dùng mô hình quyền cũ requirePermissions. Plugin vẫn hoạt động, nhưng không thể cài lại hoặc nâng cấp cho đến khi tác giả phát hành phiên bản dùng requireActions.",
+			"description_other": "{{names}} vẫn dùng mô hình quyền cũ requirePermissions. Các plugin vẫn hoạt động, nhưng không thể cài lại hoặc nâng cấp cho đến khi tác giả phát hành phiên bản dùng requireActions.",
+			"manage": "Quản lý plugin",
+			"dismiss": "Đóng"
+		}
+	},
+	"roleChange": {
+		"adding": "Thêm",
+		"removing": "Gỡ",
+		"noChanges": "Chưa có thay đổi. Chọn hoặc bỏ chọn vai trò ở trên."
+	},
+	"roleBadge": {
+		"fullAccess": "Toàn quyền",
+		"builtIn": "Có sẵn",
+		"default": "Mặc định",
+		"current": "Hiện tại",
+		"noDescription": "Không có mô tả",
+		"noRoles": "Không có vai trò",
+		"showMore": "Xem thêm vai trò (+{{count}})",
+		"allRoles": "Tất cả vai trò ({{count}})"
+	},
+	"roleSelect": {
+		"searchLabel": "Tìm vai trò",
+		"searchPlaceholder": "Tìm vai trò…",
+		"clearSearch": "Xóa tìm kiếm",
+		"noMatch": "Không có vai trò nào khớp với “{{query}}”",
+		"selectedCount": "Đã chọn: {{count}}",
+		"minOne": "Cần ít nhất một vai trò.",
+		"clear": "Xóa",
+		"placeholder": "Chọn vai trò"
+	},
+	"askQuestion": {
+		"otherPlaceholder": "Hoặc nhập câu trả lời của bạn…",
+		"submit": "Gửi câu trả lời",
+		"submitAll": "Gửi câu trả lời ({{answered}}/{{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "không có câu trả lời",
+		"answered": "Bạn đã trả lời: {{answer}}"
+	},
+	"paneResize": {
+		"sidebar": "Thay đổi kích thước thanh bên",
+		"taskColumn": "Thay đổi kích thước cột công việc"
+	}
+}

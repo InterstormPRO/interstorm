@@ -1,0 +1,631 @@
+package router
+
+import (
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/InterstormPRO/interstorm/services/api/internal/config"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/handler"
+)
+
+// openRouteGroups is the complete list of routes a caller holding NO
+// permissions may reach: public endpoints, credential exchange, self-service,
+// and a few routes deliberately open to every authenticated user. Every other
+// route must be guarded — TestEveryRouteIsGuarded fails for one that isn't.
+//
+// Adding a route here is a security decision. Prefer giving the route a gate
+// (see guards.go); if it really is open, say why in the group's reason.
+var openRouteGroups = []struct {
+	reason string
+	routes []string
+}{
+	{
+		reason: "public infrastructure and metadata: no authentication",
+		routes: []string{
+			"GET /api/healthz",
+			"GET /api/v1/version",
+			"GET /api/v1/releases",
+			"GET /api/v1/branding",
+			"GET /api/v1/environments/config",
+			"GET /api/v1/plugins",
+			"GET /api/v1/skills",
+			"GET /api/v1/plugin-assets/{kind}/{name}/*",
+		},
+	},
+	{
+		reason: "credential exchange: the request itself carries the proof " +
+			"(password, refresh token, set-password token, webhook token, Git webhook signature) or " +
+			"any live session may end itself",
+		routes: []string{
+			"POST /api/v1/auth/login",
+			"POST /api/v1/auth/mfa/verify",
+			"POST /api/v1/auth/refresh",
+			"POST /api/v1/auth/annotation-refresh",
+			"POST /api/v1/auth/password/set",
+			"POST /api/v1/auth/logout",
+			"POST /api/v1/webhooks/automations/{nodeId}",
+			"POST /api/v1/webhooks/livekit",
+			"POST /api/v1/git/webhooks/{endpointKey}",
+			"GET /api/v1/meeting-invites/{token}",
+			"POST /api/v1/meeting-invites/{token}/join",
+		},
+	},
+	{
+		reason: "plugin proxy: each plugin route declares its own middleware " +
+			"policy in its manifest, enforced inside the handler with " +
+			"middleware.EnforceActions (requireActions)",
+		routes: []string{
+			"GET /api/v1/plugins/{pluginId}/*",
+			"POST /api/v1/plugins/{pluginId}/*",
+			"PUT /api/v1/plugins/{pluginId}/*",
+			"PATCH /api/v1/plugins/{pluginId}/*",
+			"DELETE /api/v1/plugins/{pluginId}/*",
+		},
+	},
+	{
+		reason: "self-service: the caller's own account, credentials, notifications and tasks",
+		routes: []string{
+			"GET /api/v1/users/me",
+			"PATCH /api/v1/users/me",
+			"PATCH /api/v1/users/me/password",
+			"GET /api/v1/users/me/global-permissions",
+			"GET /api/v1/users/me/tasks",
+			"GET /api/v1/users/me/meetings",
+			"POST /api/v1/users/me/avatar/initiate-upload",
+			"POST /api/v1/users/me/avatar/complete-upload",
+			"DELETE /api/v1/users/me/avatar",
+			"GET /api/v1/users/me/api-keys",
+			"POST /api/v1/users/me/api-keys",
+			"DELETE /api/v1/users/me/api-keys/{keyId}",
+			"GET /api/v1/users/me/notifications",
+			"PATCH /api/v1/users/me/notifications/{notificationId}/read",
+			"POST /api/v1/users/me/notifications/read-all",
+		},
+	},
+	{
+		reason: "open to any authenticated user, with the result scoped to what " +
+			"the caller may already see inside the handler",
+		routes: []string{
+			"GET /api/v1/projects",
+			"GET /api/v1/projects/workspace-stats",
+			"GET /api/v1/port-forwards/resolve",
+			"GET /api/v1/projects/{projectId}/members/me/permissions",
+			"POST /api/v1/projects/{projectId}/members/me/permissions/check",
+		},
+	},
+	{
+		reason: "IAM role editor helpers: pure functions over the action registry " +
+			"and attribute schema, no workspace data; any authenticated caller " +
+			"(a simulation naming a principal additionally needs roles:read, " +
+			"enforced by middleware and pinned in TestRouteCoverage_RoleHelpersAreAuthenticatedOnly)",
+		routes: []string{
+			"GET /api/v1/roles/actions",
+			"GET /api/v1/roles/attribute-schema",
+			"POST /api/v1/roles/validate",
+			"POST /api/v1/roles/simulate",
+		},
+	},
+	{
+		reason: "knowledge base listings: read-only workspace content any signed-in " +
+			"member may see, because the agent settings' \"Знания и данные\" tab draws " +
+			"its binding checkboxes from it, and managing an agent's bindings needs " +
+			"agents:write on that agent while creating or editing a base needs " +
+			"settings:write (see router.go)",
+		routes: []string{
+			"GET /api/v1/knowledge-bases",
+			"GET /api/v1/knowledge-bases/{kbId}",
+			"GET /api/v1/knowledge-bases/{kbId}/documents",
+		},
+	},
+	{
+		reason: "SQL connection listings (phase 5.1): the same shape as the knowledge " +
+			"base listings above — the agent settings form draws its binding checkboxes " +
+			"from the names, while creating, editing or testing a connection needs " +
+			"settings:write, because a connection is shared by every agent bound to it",
+		routes: []string{
+			"GET /api/v1/sql-connections",
+			"GET /api/v1/sql-connections/{connectionId}",
+		},
+	},
+	{
+		reason: "cloud-drive connector: any signed-in member reads the connector list " +
+			"because the automation \"Файлы из папки\" node panel draws its choice " +
+			"from it, while creating, editing, testing or linking a connector needs " +
+			"settings:write; a member's own drive accounts belong to that member, so " +
+			"no workspace permission gates them, and the consent finish call is " +
+			"authorized by its signed state rather than by a permission",
+		routes: []string{
+			"GET /api/v1/drive/connections",
+			"GET /api/v1/drive/connections/{connectionId}",
+			"GET /api/v1/drive/accounts",
+			"POST /api/v1/drive/accounts",
+			"DELETE /api/v1/drive/accounts/{accountId}",
+			"POST /api/v1/drive/accounts/oauth",
+			"POST /api/v1/drive/oauth/finish",
+			"GET /api/v1/drive/browse",
+		},
+	},
+	{
+		reason: "attachment upload limits: the composer reads them to refuse a blocked " +
+			"extension before uploading a file the server would reject anyway, and the " +
+			"numbers are discoverable by trying. Nothing in the response is private — it " +
+			"is a policy the caller is about to be held to — while changing it stays on " +
+			"settings.security:write in router.go, beside the MFA and CIDR policy",
+		routes: []string{
+			"GET /api/v1/admin/settings/attachment-limits",
+		},
+	},
+	{
+		reason: "global agents and chat: any authenticated human may chat with a " +
+			"global agent, like any project member may with a project agent; " +
+			"the /agents/me/* routes are the agent API key's own self-service",
+		routes: []string{
+			"GET /api/v1/agents/",
+			"GET /api/v1/agents/llm-models",
+			"GET /api/v1/agents/skill-templates",
+			"GET /api/v1/agents/me/global-permissions",
+			"GET /api/v1/agents/me/projects",
+			// An agent's memories: the identity itself is the authorization —
+			// the handlers resolve the calling agent from its API key and can
+			// only ever reach that agent's own rows.
+			"GET /api/v1/agents/me/memories",
+			"POST /api/v1/agents/me/memories",
+			"DELETE /api/v1/agents/me/memories/{memoryId}",
+			"POST /api/v1/agents/resolve-auto",
+			"GET /api/v1/agents/{agentId}/chat-sessions",
+			"POST /api/v1/agents/{agentId}/chat-sessions",
+			"POST /api/v1/agents/chat-sessions/{sessionId}/messages",
+			"GET /api/v1/agents/conversations",
+			"GET /api/v1/agents/conversations/{conversationId}",
+			"GET /api/v1/agents/conversations/{conversationId}/events",
+			"POST /api/v1/agents/conversations/{conversationId}/stop",
+			"POST /api/v1/agents/conversations/{conversationId}/pause",
+			"POST /api/v1/agents/conversations/{conversationId}/heartbeat",
+			"POST /api/v1/agents/conversations/{conversationId}/messages",
+			// Replays the dialog's last turn. Open by the same rule as the
+			// message above, not a new one: Service.RegenerateGlobalConversation
+			// resolves the row through GetGlobalConversation, which fails closed
+			// unless the caller's own account owns the dialog.
+			"POST /api/v1/agents/conversations/{conversationId}/regenerate",
+			"PATCH /api/v1/agents/conversations/{conversationId}",
+			"DELETE /api/v1/agents/conversations/{conversationId}",
+			// Workspace dialogs ("Диалоги"): project-less and scoped to the
+			// caller's own actor_account_id, same as the global-chat routes
+			// above — there is no project or platform resource to gate them
+			// on, and every authenticated user is meant to have them.
+			"GET /api/v1/agents/chat/dialogs",
+			"POST /api/v1/agents/chat/dialogs",
+			// Conversation artifacts (phase 4.8). The global reads are the
+			// project-less siblings of the gated
+			// /projects/{projectId}/conversations/{conversationId}/attachments
+			// routes: the handler scopes them to the caller's own
+			// conversation, exactly like the events read above.
+			"GET /api/v1/agents/conversations/{conversationId}/attachments",
+			"GET /api/v1/agents/conversations/{conversationId}/attachments/{attachmentId}/content",
+			// A person attaching a file of their own to a workspace dialog: the
+			// same owner_private scoping as the reads above — the handler resolves
+			// the conversation through GetGlobalConversation(actorAccountID), so a
+			// dialog that is not the caller's own answers 404 before the file is
+			// stored, and the delete path additionally requires the caller to be
+			// the account that uploaded it.
+			"POST /api/v1/agents/conversations/{conversationId}/attachments",
+			"DELETE /api/v1/agents/conversations/{conversationId}/attachments/{attachmentId}",
+			// The same owner_private contract on the direct-to-store path: both
+			// endpoints resolve the dialog through GetGlobalConversation(actorAccountID)
+			// before a session is issued or a file is claimed, and complete-upload
+			// additionally refuses anyone who is not the uploading account.
+			"POST /api/v1/agents/conversations/{conversationId}/attachments/initiate-upload",
+			"POST /api/v1/agents/conversations/{conversationId}/attachments/complete-upload",
+			// Agent self-service file tools (attach_conversation_file /
+			// list_conversation_attachments): the agent's own API key is the
+			// authorization. The service fails closed unless the caller IS the
+			// agent this conversation runs as (its agent_id or its sandbox
+			// twin) — see agentdom.Service.AuthorizeConversationArtifacts.
+			// Deliberately not behind conversations:write, which agents do not
+			// hold by default.
+			"GET /api/v1/agents/me/conversations/{conversationId}/attachments",
+			"POST /api/v1/agents/me/conversations/{conversationId}/attachments",
+			// The runner's byte read for sandbox delivery: same agent-key contract,
+			// scoped by AuthorizeConversationArtifacts.
+			"GET /api/v1/agents/me/conversations/{conversationId}/attachments/{attachmentId}/content",
+			// generate_image: the same agent self-service contract as the file
+			// tools above. The agent's own API key authorizes; the handler
+			// resolves the conversation through AuthorizeConversationArtifacts
+			// (404 unless the caller IS this conversation's agent) and only then
+			// runs the workspace image provider and attaches the result.
+			"POST /api/v1/agents/me/conversations/{conversationId}/images",
+			// Agent self-service SQL tools (phase 5.2: sql_list_connections /
+			// sql_list_tables / sql_table_schema / sql_query). Same contract as
+			// the memories and files above — the agent's own API key is the
+			// authorization, and the service answers 404 unless the connection
+			// is bound to that agent and enabled. The statement passes
+			// platform/sqlguard before any server is opened.
+			"GET /api/v1/agents/me/sql/connections",
+			"GET /api/v1/agents/me/sql/{connectionId}/tables",
+			"GET /api/v1/agents/me/sql/{connectionId}/columns",
+			"POST /api/v1/agents/me/sql/{connectionId}/query",
+			// Agent self-service web tools (web_search / web_fetch /
+			// save_page_to_knowledge): the agent's own API key is the
+			// authorization, same as above. What replaces a permission is the pair
+			// of switches the service reads on every call — the deployment's
+			// web_search_settings row and this agent's agents.web_enabled — plus
+			// its per-minute and per-day budgets, and netguard's address rule for
+			// the page reads.
+			"POST /api/v1/agents/me/web/search",
+			"POST /api/v1/agents/me/web/fetch",
+			"POST /api/v1/agents/me/rag/sources",
+		},
+	},
+}
+
+// routeUnderTest is one registered route, rebuilt to run its real middleware
+// chain against a stub endpoint.
+type routeUnderTest struct {
+	method, pattern string
+	handler         http.Handler
+}
+
+func (rt routeUnderTest) key() string { return rt.method + " " + rt.pattern }
+
+// allRoutes builds the full router — every handler registered, each wired to
+// no services — and returns each route rebuilt in a tiny router of its own:
+// the route's real middleware stack (global, group and inline, in order)
+// ending in a stub that always answers 204. chi resolves URL parameters
+// exactly as it does in the real router, so scope resolvers behave the same.
+// Running the real handlers instead is not an option: with no services behind
+// them they panic, some in goroutines of their own.
+func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
+	t.Helper()
+
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	deps := Deps{
+		TokenManager:    jwttoken.New("test-secret", 15*time.Minute, 24*time.Hour),
+		IAM:             authorizer,
+		Health:          handler.NewHealthHandler(),
+		Version:         handler.NewVersionHandler(config.ReleaseConfig{}, nil, log),
+		Auth:            handler.NewAuthHandler(nil, handler.CookieConfig{}),
+		User:            handler.NewUserHandler(nil),
+		Role:            handler.NewRoleHandler(nil),
+		RoleAttachments: noRoleAttachments{},
+		Conversations:   noConversations{},
+		Project:         handler.NewProjectHandler(nil, authorizer),
+		Task:            handler.NewTaskHandler(nil, nil, nil),
+		Sprint:          handler.NewSprintHandler(nil, nil),
+		View:            handler.NewViewHandler(nil),
+		Attachment:      handler.NewAttachmentHandler(nil),
+		Document:        handler.NewDocumentHandler(nil, nil),
+		DocFile:         handler.NewDocFileHandler(nil),
+		Notification:    handler.NewNotificationHandler(nil),
+		Meeting:         handler.NewMeetingHandler(nil),
+		APIKey:          handler.NewAPIKeyHandler(nil),
+		ServiceAccount:  handler.NewServiceAccountHandler(nil, nil),
+		Plugin:          handler.NewPluginHandler(nil, nil, nil),
+		Skills:          handler.NewSkillsHandler(nil, nil),
+		PluginAssets:    handler.NewPluginAssetsHandler(nil),
+		Agent:           handler.NewAgentHandler(nil, "", "", ""),
+		Environment:     handler.NewEnvironmentHandler(nil, ""),
+		Git:             handler.NewGitHandler(nil),
+		ProjectExport:   handler.NewProjectExportHandler(nil),
+		Annotation:      handler.NewAnnotationHandler(nil),
+		Conversation:    handler.NewConversationHandler(nil),
+		Automation:      handler.NewAutomationHandler(nil),
+		Settings:        handler.NewSettingsHandler(nil),
+		LLMCatalog:      handler.NewLLMCatalogHandler(nil),
+		Knowledge:       handler.NewKnowledgeHandler(nil),
+		SQLConn:         handler.NewSQLConnectionHandler(nil),
+		Drive:           handler.NewDriveHandler(nil),
+		// Registered so the mail service desk's routes appear as gated routes; the
+		// handler is never called by these assertions, only its middleware chain is.
+		Mail: handler.NewMailHandler(nil),
+		Log:  log,
+	}
+	// Registered so the document-block provider routes appear as gated routes: the
+	// handler is never called by these assertions, only its middleware chain is.
+	deps.DocautoProviders = handler.NewDocautoProviderHandler(nil)
+	// The same for the agents' web tools: /me/web/* and /me/rag/sources are open by
+	// identity (listed in openRouteGroups), while the admin row keeps its
+	// settings.llm:write gate — both assertions need to see the real chain.
+	deps.WebSearch = handler.NewWebSearchHandler(nil)
+	deps.WebSearchSettings = handler.NewWebSearchSettingsHandler(nil)
+	router := New(deps)
+	routes, ok := router.(chi.Routes)
+	if !ok {
+		t.Fatalf("router is %T, not chi.Routes", router)
+	}
+
+	var out []routeUnderTest
+	err := chi.Walk(routes, func(method, pattern string, _ http.Handler, middlewares ...func(http.Handler) http.Handler) error {
+		switch method {
+		case http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		default:
+			return nil // HEAD/OPTIONS/... are registered wholesale for Handle() routes
+		}
+		mini := chi.NewRouter()
+		mini.With(middlewares...).MethodFunc(method, pattern, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		})
+		out = append(out, routeUnderTest{method: method, pattern: pattern, handler: mini})
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("walk router: %v", err)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].key() < out[j].key() })
+	return out
+}
+
+var routeParamRe = regexp.MustCompile(`\{[^}]+\}`)
+
+// concretePath fills a route pattern's URL parameters with valid UUIDs.
+func concretePath(pattern string) string {
+	pattern = strings.ReplaceAll(pattern, "*", "x")
+	return routeParamRe.ReplaceAllString(pattern, "11111111-1111-1111-1111-111111111111")
+}
+
+// errorCodeOf returns the error_code of a JSON error response.
+func errorCodeOf(rec *httptest.ResponseRecorder) string {
+	var env struct {
+		ErrorCode string `json:"error_code"`
+	}
+	_ = json.Unmarshal(rec.Body.Bytes(), &env)
+	return env.ErrorCode
+}
+
+// TestEveryRouteIsGuarded is the safety net behind the router's model that
+// every route declares its own gate. Each registered route is called twice:
+// by an authenticated caller who holds no permissions at all (must be refused
+// with 403 FORBIDDEN) and by an anonymous caller (must be refused with 401).
+// The only routes exempt are the reviewed openRouteGroups. A new route
+// registered without a gate therefore fails here, instead of shipping open.
+func TestEveryRouteIsGuarded(t *testing.T) {
+	authorizer := newTestIAM(&staticPermissionStore{}) // holds nothing
+	routes := allRoutes(t, authorizer)
+	token := issueAccessTokenForRouterTests(t)
+
+	open := map[string]bool{}
+	for _, group := range openRouteGroups {
+		for _, route := range group.routes {
+			open[route] = true
+		}
+	}
+
+	seen := map[string]bool{}
+	for _, rt := range routes {
+		seen[rt.key()] = true
+		if open[rt.key()] {
+			continue
+		}
+
+		// The assignment gates judge the roles the body names; without a body
+		// there is nothing to refuse and the handler answers 400.
+		var body io.Reader
+		if _, assigns := assignGates[rt.key()]; assigns {
+			body = strings.NewReader(assignBody)
+		}
+		req := httptest.NewRequestWithContext(t.Context(), rt.method, concretePath(rt.pattern), body)
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		rt.handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusForbidden || errorCodeOf(rec) != "FORBIDDEN" {
+			t.Errorf("%s reached by an authenticated caller with no permissions: got %d %q, want 403 FORBIDDEN — "+
+				"give the route a gate in router.go (or, if it is open by design, add it to openRouteGroups with a reason)",
+				rt.key(), rec.Code, errorCodeOf(rec))
+		}
+
+		req = httptest.NewRequestWithContext(t.Context(), rt.method, concretePath(rt.pattern), nil)
+		req.Header.Set("Content-Type", "application/json")
+		rec = httptest.NewRecorder()
+		rt.handler.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s reached by an anonymous caller: got %d, want 401", rt.key(), rec.Code)
+		}
+	}
+
+	// The allowlist must not rot: every entry has to be a real route.
+	for _, group := range openRouteGroups {
+		for _, route := range group.routes {
+			if !seen[route] {
+				t.Errorf("openRouteGroups lists %q, which is not a registered route — remove or fix it", route)
+			}
+		}
+	}
+
+	if len(routes) < 200 {
+		t.Fatalf("only %d routes were walked; the router walk is not seeing the whole API", len(routes))
+	}
+}
+
+// TestRoleAssignmentIsSeparatePrivilege pins the boundary this router draws
+// around roles: editing a user or an agent needs only its own permission, but
+// changing who holds which role needs roles:assign on the roles concerned —
+// and on the agent route agents:write as well, since it changes an agent. The profile routes must
+// not double as a back door to a role, so they neither need nor accept
+// roles:assign on its own.
+func TestRoleAssignmentIsSeparatePrivilege(t *testing.T) {
+	const (
+		usersWrite    = iam.ActionUsersWrite
+		agentsWrite   = iam.ActionAgentsWrite
+		rolesAssign   = iam.ActionRolesAssign
+		userPath      = "/api/v1/admin/users/{userId}"
+		agentPath     = "/api/v1/admin/agents/{agentId}"
+		agentRolePath = agentPath + "/roles"
+	)
+	tests := []struct {
+		route   string
+		allowed [][]iam.Action // any one of these grant sets opens the route
+	}{
+		{"POST /api/v1/admin/users", [][]iam.Action{{usersWrite}}},
+		{"PATCH " + userPath, [][]iam.Action{{usersWrite}}},
+		{"POST /api/v1/admin/agents", [][]iam.Action{{agentsWrite}}},
+		{"PATCH " + agentPath, [][]iam.Action{{agentsWrite}}},
+		{"PUT " + userPath + "/roles", [][]iam.Action{{rolesAssign}}},
+		{"PUT " + agentRolePath, [][]iam.Action{{agentsWrite, rolesAssign}}},
+	}
+	// Every grant set worth trying; a route is open to exactly the ones it lists.
+	candidates := [][]iam.Action{
+		{usersWrite}, {agentsWrite}, {rolesAssign}, {usersWrite, agentsWrite}, {agentsWrite, rolesAssign},
+	}
+
+	token := issueAccessTokenForRouterTests(t)
+	for _, grants := range candidates {
+		authorizer := newTestIAM(&scopedStore{global: grants})
+		byKey := map[string]routeUnderTest{}
+		for _, rt := range allRoutes(t, authorizer) {
+			byKey[rt.key()] = rt
+		}
+
+		for _, tc := range tests {
+			rt, ok := byKey[tc.route]
+			if !ok {
+				t.Fatalf("%q is not a registered route", tc.route)
+			}
+			wantOpen := false
+			for _, set := range tc.allowed {
+				if containsAll(grants, set) {
+					wantOpen = true
+				}
+			}
+
+			var body io.Reader
+			if _, assigns := assignGates[rt.key()]; assigns {
+				body = strings.NewReader(assignBody) // the gate judges the roles the body names
+			}
+			req := httptest.NewRequestWithContext(t.Context(), rt.method, concretePath(rt.pattern), body)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			rt.handler.ServeHTTP(rec, req)
+
+			gotOpen := rec.Code == http.StatusNoContent
+			if gotOpen != wantOpen {
+				t.Errorf("%s with %v: open = %v, want %v (status %d)", tc.route, grants, gotOpen, wantOpen, rec.Code)
+			}
+		}
+	}
+}
+
+// The default role is a property of the role *definition*: it decides what new
+// users and agents start with, not who holds what today. So choosing it needs
+// roles:write, like editing or deleting the role, and neither roles:assign
+// (which hands roles to accounts) nor users:write is enough.
+func TestSettingTheDefaultRoleIsRoleDefinitionWork(t *testing.T) {
+	const (
+		rolesRead   = iam.ActionRolesRead
+		rolesWrite  = iam.ActionRolesWrite
+		rolesAssign = iam.ActionRolesAssign
+		usersWrite  = iam.ActionUsersWrite
+	)
+	routes := []string{
+		"PUT /api/v1/admin/roles/{roleId}/default",
+		"DELETE /api/v1/admin/roles/{roleId}",
+	}
+	candidates := []struct {
+		grants   []iam.Action
+		wantOpen bool
+	}{
+		{[]iam.Action{rolesWrite}, true},
+		{[]iam.Action{rolesRead}, false},
+		{[]iam.Action{rolesAssign}, false},
+		{[]iam.Action{usersWrite}, false},
+		{[]iam.Action{rolesRead, rolesAssign, usersWrite}, false},
+	}
+
+	token := issueAccessTokenForRouterTests(t)
+	for _, tc := range candidates {
+		authorizer := newTestIAM(&scopedStore{global: tc.grants})
+		byKey := map[string]routeUnderTest{}
+		for _, rt := range allRoutes(t, authorizer) {
+			byKey[rt.key()] = rt
+		}
+
+		for _, route := range routes {
+			rt, ok := byKey[route]
+			if !ok {
+				t.Fatalf("%q is not a registered route", route)
+			}
+			req := httptest.NewRequestWithContext(t.Context(), rt.method, concretePath(rt.pattern), nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			rt.handler.ServeHTTP(rec, req)
+
+			if gotOpen := rec.Code == http.StatusNoContent; gotOpen != tc.wantOpen {
+				t.Errorf("%s with %v: open = %v, want %v (status %d)", route, tc.grants, gotOpen, tc.wantOpen, rec.Code)
+			}
+		}
+	}
+}
+
+// TestLLMCatalogUsesDedicatedPermission pins the superadmin boundary: general
+// workspace settings access cannot change the providers/models offered to users.
+func TestLLMCatalogUsesDedicatedPermission(t *testing.T) {
+	routes := []string{
+		"GET /api/v1/admin/settings/llm-catalog",
+		"PUT /api/v1/admin/settings/llm-catalog",
+		// The document blocks' extraction provider sends paid work to an
+		// administrator-chosen endpoint, so it lives behind the same privilege
+		// rather than gaining a new action. The recognition tiers do too, and the
+		// probe route must be listed here or the guard test cannot see it.
+		"GET /api/v1/admin/settings/docauto-providers",
+		"PUT /api/v1/admin/settings/docauto-providers",
+		"POST /api/v1/admin/settings/docauto-providers/test",
+		"POST /api/v1/admin/settings/docauto-providers/recognition-test",
+	}
+	candidates := []struct {
+		grants   []iam.Action
+		wantOpen bool
+	}{
+		{[]iam.Action{iam.ActionSettingsWrite}, false},
+		{[]iam.Action{iam.ActionSettingsLLMWrite}, true},
+		{[]iam.Action{"*"}, true},
+	}
+
+	token := issueAccessTokenForRouterTests(t)
+	for _, tc := range candidates {
+		authorizer := newTestIAM(&scopedStore{global: tc.grants})
+		byKey := map[string]routeUnderTest{}
+		for _, rt := range allRoutes(t, authorizer) {
+			byKey[rt.key()] = rt
+		}
+		for _, route := range routes {
+			rt, ok := byKey[route]
+			if !ok {
+				t.Fatalf("%q is not a registered route", route)
+			}
+			req := httptest.NewRequestWithContext(t.Context(), rt.method, concretePath(rt.pattern), nil)
+			req.Header.Set("Authorization", "Bearer "+token)
+			rec := httptest.NewRecorder()
+			rt.handler.ServeHTTP(rec, req)
+			if gotOpen := rec.Code == http.StatusNoContent; gotOpen != tc.wantOpen {
+				t.Errorf("%s with %v: open = %v, want %v (status %d)", route, tc.grants, gotOpen, tc.wantOpen, rec.Code)
+			}
+		}
+	}
+}
+
+// containsAll reports whether have holds every permission in want.
+func containsAll(have, want []iam.Action) bool {
+	for _, w := range want {
+		found := false
+		for _, h := range have {
+			if h == w {
+				found = true
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}

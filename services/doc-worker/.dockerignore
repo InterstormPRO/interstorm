@@ -1,0 +1,7 @@
+# The worker runs from the copied source only: a local virtualenv or a test
+# run's __pycache__ must not end up in the image.
+.venv/
+__pycache__/
+*.pyc
+tests/
+.pytest_cache/

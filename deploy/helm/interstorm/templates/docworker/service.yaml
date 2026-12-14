@@ -1,0 +1,20 @@
+{{- if .Values.docWorker.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "interstorm.fullname" . }}-doc-worker
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
+spec:
+  type: ClusterIP
+  # ClusterIP only: the worker holds no user-facing API and must not be
+  # reachable from outside the cluster.
+  ports:
+    - port: 8080
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    {{- include "interstorm.selectorLabels" (dict "root" . "component" "docWorker") | nindent 4 }}
+{{- end }}

@@ -1,0 +1,21 @@
+-- 000130_mail_thread_task_claim.sql
+-- One column for one hazard: turning a request into a task is two writes with a
+-- network call between them, and the second write is the one that can be lost.
+--
+-- Service.CreateTaskFromThread creates the task on the board and then records
+-- mail_threads.task_id. A client whose request times out in that window retries,
+-- and a retry that lands before task_id was written reads the thread as still
+-- having no task. Without a claim it would create a second task for the same
+-- letter — work duplicated on a board, and two rows whose completion resolves
+-- different tasks.
+--
+-- So the claim is taken first: a single UPDATE that succeeds only while task_id
+-- is NULL and either no claim exists or the existing one is older than
+-- maildom.TaskCreationClaimTTL. The TTL is what keeps the column from becoming a
+-- permanent lock when the process holding it was killed mid-flight.
+--
+-- It is the same device page_annotations got in 000048, for the same reason, and
+-- it is deliberately not exposed through the API: a caller has no use for a lock's
+-- timestamp, only for the answer "wait, it is already being made".
+ALTER TABLE mail_threads
+    ADD COLUMN IF NOT EXISTS task_creation_claimed_at TIMESTAMPTZ;

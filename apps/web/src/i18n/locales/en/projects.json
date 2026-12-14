@@ -1,0 +1,4164 @@
+{
+	"project": {
+		"notFound": "Project not found or access denied.",
+		"settingsPage": {
+			"title": "Settings",
+			"subtitle": "Configure project settings, roles, and permissions",
+			"nav": {
+				"general": "General",
+				"roles": "Roles",
+				"taskStatuses": "Task Statuses",
+				"taskTypes": "Task Types",
+				"customFields": "Custom Fields",
+				"data": "Data",
+				"git": "Git",
+				"jev": "Jev AI",
+				"dangerZone": "Danger Zone",
+				"plugins": "Plugins",
+				"export": "Export",
+				"protocols": "Meeting protocols",
+				"documents": "Documents"
+			},
+			"pluginTab": {
+				"noPermission": {
+					"title": "You don't have permission to view this tab",
+					"description": "Ask a project owner or admin to grant you access to {{pluginName}}."
+				}
+			}
+		},
+		"git": {
+			"title": "Git repositories",
+			"description": "Repositories this project's agents can work on, reached through the connections below.",
+			"empty": {
+				"title": "No repositories linked",
+				"description": "Link a repository so this project's agents can read its code, open pull requests and respond to mentions.",
+				"readOnly": "You need Git write access on this project to link repositories.",
+				"noConnection": "Add a connection first, then link repositories through it."
+			},
+			"noProviders": "No Git provider is installed. Ask an administrator to install one.",
+			"link": {
+				"platform": "Platform",
+				"repository": "Repository",
+				"placeholder": "owner/name or repository URL",
+				"button": "Link",
+				"open": "Link a repository",
+				"cancel": "Cancel",
+				"help": "Paste the repository URL or type owner/name.",
+				"noConnection": "Add a {{provider}} connection above before linking a repository.",
+				"connection": "Connection",
+				"anyConnection": "Any connection that can see it",
+				"connectionHelp": "Choose one when several connections can see the repository, for example two organizations.",
+				"description": "Description (optional)",
+				"descriptionPlaceholder": "e.g. Web client of the product",
+				"descriptionHelp": "Tells agents what this repository is for, so they pick the right one. Up to 1000 characters.",
+				"title": "Link a repository",
+				"dialogDescription": "Pick the platform and repository this project's agents should work with."
+			},
+			"picker": {
+				"browse": "Browse repositories",
+				"unsupported": "This connection can't list repositories. Close this window and type the path or URL instead.",
+				"error": "Couldn't load the list. Close this window and type the path or URL instead.",
+				"empty": "No repositories found.",
+				"linked": "Linked",
+				"private": "Private",
+				"title": "Browse repositories",
+				"description": "Scroll through everything this connection can see, then pick one to fill in the repository."
+			},
+			"unlink": {
+				"button": "Unlink",
+				"confirm": "Confirm unlink",
+				"cancel": "Cancel"
+			},
+			"resumed": "Welcome back. Link {{repository}} now.",
+			"access": {
+				"title": "This connection can't see this repository",
+				"description": "The {{provider}} app can only see repositories of accounts it is installed on. Install it on {{owner}} (you'll go to the platform and come back here), then link again.",
+				"descriptionNoOwner": "The {{provider}} app can only see repositories of accounts it is installed on. Choose where to install it (you'll go to the platform and come back here), then link again.",
+				"button": "Install on {{owner}}",
+				"buttonNoOwner": "Choose where to install",
+				"connection": "Connection to install",
+				"choose": "Choose a connection"
+			},
+			"errors": {
+				"generic": "Something went wrong. Please try again.",
+				"setupInvalid": "This link is invalid, expired or already used. Start again.",
+				"identityExists": "An identity already exists here.",
+				"publicUrlRequired": "The instance's public URL (PUBLIC_URL) is not configured.",
+				"providerUnavailable": "The Git provider plugin is unavailable.",
+				"providerRejected": "The platform refused the request.",
+				"providerDetail": "Details from the platform: {{message}}",
+				"notFound": "Not found.",
+				"accessNotGranted": "The connection can't see this repository.",
+				"noIdentity": "No connection is available for this platform yet. Add one under Connections.",
+				"alreadyLinked": "This repository is already linked to the project.",
+				"identityRequired": "Several connections can see this repository. Choose which one to use.",
+				"notVisible": "None of the project's connections can see this repository. Add a connection that has access to it (on GitLab, a token of that project or its group), then try again.",
+				"descriptionTooLong": "The description is too long (1000 characters at most)."
+			},
+			"triggerKinds": {
+				"mention": {
+					"label": "Mentioned",
+					"description": "Someone mentions the bot in a comment, review or description."
+				},
+				"own_cr_feedback": {
+					"label": "Feedback on its pull request",
+					"description": "A review or comment arrives on a pull request this agent opened."
+				},
+				"ci_failure": {
+					"label": "CI failure on its pull request",
+					"description": "A check fails on the latest commit of a pull request this agent opened (a few attempts at most)."
+				},
+				"review_request": {
+					"label": "Review requested",
+					"description": "The bot is requested as a reviewer, where the platform allows it."
+				},
+				"assignment": {
+					"label": "Assigned",
+					"description": "The bot is assigned to an issue or pull request, where the platform allows it."
+				},
+				"label": {
+					"label": "Label",
+					"description": "The label \"interstorm\" (or \"interstorm:<agent handle>\") is added to an issue or pull request."
+				},
+				"auto_review": {
+					"label": "Review every pull request",
+					"description": "Reviews each new pull request automatically. Off until you switch it on; drafts and the agent's own pull requests are skipped."
+				}
+			},
+			"repositories": {
+				"title": "Repositories",
+				"description": "Agents in this project can work on these repositories.",
+				"mention": "Mention in comments:",
+				"noDescription": "No description",
+				"addDescription": "Add a description",
+				"editDescription": "Edit description",
+				"saveDescription": "Save description",
+				"cancelDescription": "Cancel",
+				"descriptionLabel": "Repository description"
+			},
+			"automation": {
+				"title": "Automation",
+				"description": "Decide how Git activity starts your agents.",
+				"locked": "Link a repository first. These settings apply to the repositories linked to this project.",
+				"responder": {
+					"label": "Default responder",
+					"none": "No default responder",
+					"help": "Answers mentions, labels and review requests that name no agent. Add \"agent:<handle>\" to a mention to pick another agent.",
+					"warning": "Without a default responder, mentions that name no agent are ignored."
+				},
+				"minPermission": {
+					"label": "Minimum access to start an agent",
+					"help": "Someone with less access to the repository can comment, but the agent will not run."
+				},
+				"permission": {
+					"read": "Read",
+					"triage": "Triage",
+					"write": "Write",
+					"maintain": "Maintain",
+					"admin": "Admin"
+				},
+				"paused": {
+					"label": "Pause automation",
+					"help": "While paused, no Git activity starts an agent. Runs already in progress finish."
+				},
+				"save": "Save",
+				"saved": "Saved.",
+				"advanced": "Advanced"
+			},
+			"usage": {
+				"title": "Using it",
+				"description": "Three ways to start an agent from your Git platform.",
+				"mention": {
+					"title": "Mention the bot",
+					"description": "Comment on an issue or pull request. The default responder answers."
+				},
+				"pick": {
+					"title": "Pick an agent",
+					"description": "Add agent:<handle> to the mention to choose which agent answers."
+				},
+				"label": {
+					"title": "Add a label",
+					"description": "Add the \"interstorm\" label to an issue or pull request."
+				},
+				"automatic": "Agents can also start on their own, for example to follow up on their pull requests or review every new one. Turn these on in each agent's Git tab."
+			},
+			"connections": {
+				"title": "Connections",
+				"description": "The GitHub Apps and access tokens Interstorm PRO uses to reach your repositories. A project can have several, from different organizations; each is either shared by every project or limited to this one.",
+				"add": "Add {{provider}}",
+				"empty": {
+					"title": "No connection yet",
+					"description": "Add a connection so Interstorm PRO can reach your repositories. Use an app, or paste an access token if your platform has no apps.",
+					"noPermission": "Ask someone who can manage Git connections to add one."
+				},
+				"scope": {
+					"shared": "All projects",
+					"project": "This project"
+				},
+				"expires": "Expires {{date}}",
+				"expired": "Expired",
+				"remove": "Remove"
+			},
+			"webhook": {
+				"title": "Events from this repository aren't reaching Interstorm PRO",
+				"description": "Interstorm PRO couldn't register a webhook on this repository through this connection.",
+				"permissionHint": "The most common cause is a token without the permission to manage webhooks (the Maintainer role on GitLab, the Webhooks permission on GitHub). Give the token that permission (on GitLab, create a new token with the Maintainer role and add it as a connection), then try again.",
+				"retry": "Try again",
+				"descriptionNotTried": "Interstorm PRO hasn't registered a webhook on this repository yet (for example, it was carried over from an earlier version of the plugin). Register it to start receiving events.",
+				"register": "Register webhook",
+				"failed": "Still couldn't register the webhook."
+			},
+			"reconnect": {
+				"title": "This repository has no connection",
+				"description": "Its connection was deleted, so nothing can use it. Reconnect it through a connection that can see it.",
+				"noConnection": "Its connection was deleted. Add a connection that can see it first, then reconnect it.",
+				"button": "Reconnect"
+			}
+		}
+	},
+	"agents": {
+		"artifacts": {
+			"diagramLabel": "Diagram",
+			"diagramError": "The diagram could not be rendered. Showing its source instead.",
+			"rendering": "Rendering diagram…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "HTML preview",
+			"preview": "Preview",
+			"download": "Download",
+			"attachmentsTitle_one": "Attached file",
+			"attachmentsTitle_other": "Attached files",
+			"imageAlt": "{{name}}",
+			"loading": "Loading…",
+			"loadError": "Could not load the file.",
+			"preparingPreview": "Preparing preview…",
+			"previewUnavailable": "This file can't be previewed here. Download it to open it.",
+			"inTask": "in task",
+			"attachToTask": "Attach to task",
+			"attachDialog": {
+				"title": "Attach to task",
+				"description": "Link {{fileName}} to a task of this project. The task will show the same file — nothing is copied.",
+				"searchTasks": "Search tasks…",
+				"noTasks": "No tasks found.",
+				"attach": "Attach",
+				"alreadyAttached": "Already attached",
+				"failed": "Could not attach the file to the task."
+			},
+			"kind": {
+				"image": "Image",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "Text",
+				"json": "JSON",
+				"office": "Office document",
+				"file": "File"
+			},
+			"user": {
+				"attachmentsTitle_one": "Attached file",
+				"attachmentsTitle_other": "Attached files"
+			}
+		},
+		"createDialog": {
+			"title": "Create AI Agent",
+			"step1Description": "Set up your agent's identity",
+			"step2Description": "Configure the AI model powering your agent",
+			"step3DescriptionGlobal": "{{name}} was created with the default global role. Keep it, choose another, or remove it.",
+			"step3DescriptionProject": "Choose the agent's role in this project",
+			"stepIndicator": "{{step}} / {{total}}",
+			"startFromPreset": "Start from a preset",
+			"nameLabel": "Name",
+			"handleLabel": "Handle",
+			"handleHint": "Auto-derived from name. Used for @mentions in comments.",
+			"projectRoleLabel": "Project Role",
+			"projectRoleHint": "Controls what the agent can read and modify in this project.",
+			"agentTypeLabel": "Agent Type",
+			"agentTypeLLM": "LLM (API key)",
+			"agentTypeLLMHint": "Interstorm PRO calls a model API directly and runs the agent in a sandboxed container on the server hosting Interstorm PRO.",
+			"agentTypeACP": "ACP (local CLI)",
+			"agentTypeACPHint": "Delegates to a coding CLI you run yourself — Claude Code, Codex, Gemini CLI, or a custom ACP server.",
+			"agentTypeProviderCLI": "Provider CLI",
+			"agentTypeProviderCLIHint": "Runs Claude Code, Codex, Cursor, or Gemini CLI in an Interstorm-hosted static environment, controlled the same way as an LLM agent.",
+			"agentTypeChat": "Quick chat agent",
+			"agentTypeChatHint": "Answers in a built-in chat loop with your model key, MCP tools, and skills — no sandbox or local CLI, so replies start immediately.",
+			"chatTypeNotice": "Chat agent: every turn runs directly in Interstorm PRO's backend with your model, MCP servers, and skills. No environment or Docker is attached, and files are not available inside a turn.",
+			"agentTypeProviderCLIGlobalDisabledHint": "Only available for project agents. Create this from a project's Agents page instead.",
+			"modelSection": "Model",
+			"providerLabel": "Provider",
+			"modelLabel": "Model",
+			"customOption": "Custom…",
+			"apiKeyLabel": "API Key",
+			"hideApiKey": "Hide API key",
+			"showApiKey": "Show API key",
+			"apiKeyHint": "Stored encrypted — never exposed in API responses.",
+			"baseUrlLabel": "Base URL",
+			"environmentSection": "Environment",
+			"acpSection": "ACP Server",
+			"acpProviderLabel": "Provider",
+			"acpProviderClaudeCode": "Claude Code",
+			"acpProviderCodex": "Codex",
+			"acpProviderGeminiCli": "Gemini CLI",
+			"acpProviderGoose": "Goose",
+			"acpProviderOpenCode": "OpenCode",
+			"acpProviderCustom": "Custom…",
+			"acpCommandLabel": "Command",
+			"acpCommandPlaceholder": "npx -y my-acp-server",
+			"acpCommandHint": "Space-separated command used to launch your ACP server.",
+			"acpGuidance": "Tools, MCP servers, and skills aren't configured here — they come from your ACP client's own local settings, running with your own git/gh credentials (clone, push, and open PRs all work natively). After you create this agent, we'll walk you through connecting the local bridge, installing the Interstorm PRO skill, and wiring up the MCP server.",
+			"cliSection": "Provider CLI",
+			"cliProviderLabel": "CLI provider",
+			"cliProviderClaudeCode": "Claude Code",
+			"cliProviderCodex": "Codex",
+			"cliProviderGeminiCli": "Gemini CLI",
+			"cliProviderCursorAgent": "Cursor",
+			"cliModelLabel": "Model",
+			"cliModelPlaceholder": "e.g. sonnet, gpt-5.2-codex",
+			"cliGuidance": "MCP servers you configure below are synced into this CLI's own config on every conversation — Goose only uses this CLI to run the agent, it doesn't manage its tools. Skill sync currently only works for Claude Code.",
+			"cliEnvironmentHint": "Required — this CLI's login must persist across conversations, which only a static environment provides.",
+			"environmentPlaceholder": "Select an environment",
+			"cliAuthModeLabel": "Authentication",
+			"cliLoginModeHint": "This CLI needs its own one-time login inside the agent's environment terminal — API key auth isn't available for this agent type yet.",
+			"cliLoginCommandLabel": "Login command",
+			"cliOpenTerminal": "Open terminal",
+			"cliVerifyLogin": "Verify login",
+			"systemPromptLabel": "System Prompt",
+			"optional": "(optional)",
+			"charsCount": "{{count}} chars",
+			"createFailed": "Failed to create agent. Please try again.",
+			"handleTaken": "This handle is already taken. Go back and choose a different one.",
+			"defaultEnvironmentInvalid": "That environment is no longer available. Go back and pick another.",
+			"defaultFolderInvalid": "That folder is no longer available. Go back and pick another.",
+			"cancel": "Cancel",
+			"continue": "Continue",
+			"back": "Back",
+			"creating": "Creating…",
+			"createAgent": "Create Agent",
+			"finish": "Finish",
+			"namePlaceholder": "Dev Bot",
+			"systemPromptPlaceholder": "You are a senior software engineer…"
+		},
+		"card": {
+			"configure": "Configure",
+			"delete": "Delete",
+			"restricted": "Restricted",
+			"acpStatusConnected": "Online",
+			"acpStatusDisconnected": "Offline",
+			"deleteDialog": {
+				"title": "Delete {{name}}?",
+				"description": "This permanently deletes the agent and removes it from the project. Running conversations will be stopped.",
+				"descriptionGlobal": "This permanently deletes the agent and removes it from every project it has been invited into. Running conversations will be stopped.",
+				"deleteFailed": "Failed to delete agent. Please try again.",
+				"cancel": "Cancel",
+				"delete": "Delete"
+			}
+		},
+		"page": {
+			"searchPlaceholder": "Search agents by name or handle…",
+			"title": "AI Agents",
+			"subtitle": "Autonomous agents that work on tasks and chat with your team",
+			"newAgent": "New Agent",
+			"noPermission": {
+				"title": "You don't have permission to view agents",
+				"description": "Ask a project admin to grant you the agents.read permission."
+			},
+			"empty": {
+				"title": "No agents yet",
+				"description": "Add an AI agent to automate tasks, review code, write documentation, and more.",
+				"createFirstAgent": "Create your first agent"
+			}
+		},
+		"acpSetup": {
+			"dialogTitle": "Connect your local ACP bridge",
+			"dialogDescription": "{{name}} is ready — complete these steps on your own machine to bring it online.",
+			"panelTitle": "Local Bridge",
+			"panelDescription": "Run this agent's ACP server on your own machine and connect it here.",
+			"statusConnected": "Connected",
+			"statusDisconnected": "Not connected",
+			"step1Title": "Install the ACP bridge",
+			"step1Description": "Downloads a prebuilt binary to your PATH — no Python, uv, or Go required.",
+			"step2Title": "Run the local bridge",
+			"step2Description": "Generate a token, then run this in your project folder.",
+			"noTokenYet": "Generate a token to reveal the run command.",
+			"generateToken": "Generate token",
+			"regenerateToken": "Regenerate token",
+			"generating": "Generating…",
+			"generateFailed": "Couldn't generate a token. Please try again.",
+			"tokenWarning": "Copy this now — it won't be shown again.",
+			"claudeSetupTokenHint": "Claude Code also needs its own one-time sign-in — run this before starting the bridge below, or the bridge won't have anything to authenticate with:",
+			"claudeOauthExportHint": "This only prints the token — copy it and export it so the bridge can actually use it:",
+			"localAuthExportHint": "{{provider}} also needs its own local auth before the bridge starts, or it won't have anything to authenticate with:",
+			"copy": "Copy",
+			"copied": "Copied!",
+			"stepSkillMcpTitle": "Install the skill & connect the MCP server",
+			"stepSkillMcpDescription": "Generate this agent's own MCP key once, then run both commands below — so tool calls show up as the agent's activity, not yours.",
+			"stepSkillMcpSkillLabel": "Install the skill:",
+			"stepSkillMcpConnectLabel": "Connect the MCP server:",
+			"stepSkillMcpConnectLabelConfig": "Add this to {{file}} (merge it into any existing \"{{section}}\" section):",
+			"step3NotAvailable": "Automatic installation is available for Claude Code, Gemini CLI, and Codex. {{provider}} doesn't have a known custom-prompt installer yet — Interstorm PRO's MCP tools below still work without it.",
+			"step3ViewContent": "View skill instructions",
+			"step4NoKeyYet": "Generate a key to reveal the setup commands.",
+			"step4GenerateButton": "Generate key",
+			"step4RegenerateButton": "Regenerate key",
+			"step4Generating": "Generating…",
+			"step4GenerateFailed": "Couldn't generate a key. Please try again.",
+			"step4KeyWarning": "Copy this now — it won't be shown again, and any previous key stops working immediately.",
+			"step4GenericHint": "The exact steps to register an MCP server vary by CLI — {{provider}} typically reads this from its own config file. Use this command as a reference:",
+			"customProviderLabel": "your custom ACP server",
+			"done": "Done"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Overview",
+				"mcpServers": "MCP Servers",
+				"skills": "Skills",
+				"memory": "Memory",
+				"knowledge": "Knowledge",
+				"envVars": "Environment",
+				"globalRole": "Global role",
+				"activity": "Activity",
+				"git": "Git"
+			},
+			"globalRole": {
+				"title": "Global role",
+				"description": "What this agent may do at global scope, such as from the home and admin chat. What it may do inside a project comes from its role in that project.",
+				"none": "No global role",
+				"noneHint": "This agent has no global permissions.",
+				"assign": "Assign role",
+				"change": "Change role",
+				"assigning": "Assigning…",
+				"remove": "Remove role",
+				"removing": "Removing…",
+				"removeConfirm": "Remove this agent's global role? It will lose the permissions the role grants.",
+				"cancel": "Cancel",
+				"readOnly": "You can see this agent's global role but don't have permission to change it.",
+				"unknownRole": "A global role is assigned. You don't have permission to view roles, so its name isn't shown.",
+				"fullAccessWarning": "This role has full access. The agent will be able to do everything, including managing users and roles.",
+				"errors": {
+					"generic": "Couldn't update the role. Please try again.",
+					"forbidden": "You don't have permission to change global roles.",
+					"roleNotFound": "That role no longer exists. Reload the page and try again."
+				}
+			},
+			"avatar": {
+				"change": "Change avatar",
+				"remove": "Remove avatar",
+				"uploading": "Uploading…",
+				"errors": {
+					"invalidType": "Please choose a PNG, JPEG, WEBP, or GIF image.",
+					"tooLarge": "Image must be 5 MB or smaller.",
+					"uploadFailed": "Failed to upload avatar. Please try again.",
+					"removeFailed": "Failed to remove avatar. Please try again."
+				}
+			},
+			"overview": {
+				"webAccessSection": "Web access",
+				"webAccessLabel": "Internet access",
+				"webAccessHint": "Lets this agent use web_search, web_fetch and save_page_to_knowledge. On by default; switching it off affects this agent only.",
+				"knowledgeAnswerHint": "Every turn searches the knowledge bases bound to this agent before the model is called, and the reply builds on the passages it found.",
+				"knowledgeAnswerLabel": "Knowledge base answers",
+				"nameLabel": "Name",
+				"descriptionLabel": "Description",
+				"descriptionPlaceholder": "What is this agent for?",
+				"descriptionHint": "Shown to Jev when deciding which agent should handle a chat, or whether to assign it a task, in Auto mode. The provider and model are added automatically.",
+				"llmConfiguration": "LLM Configuration",
+				"providerLabel": "Provider",
+				"modelLabel": "Model",
+				"customOption": "Custom…",
+				"apiKeyUpdateLabel": "API Key Update",
+				"apiKeyUpdateHint": "(leave blank to keep current)",
+				"selfVerifyLabel": "Self-verification",
+				"selfVerifyHint": "In the sandbox the agent checks its answer with a real run before replying. Turn this off only for agents whose answers need no verification.",
+				"visionLabel": "Picture understanding",
+				"visionHint": "Attached pictures go to the model as pictures on this turn, so it can see them. Enable only for a model that is declared able to read pictures — another model rejects the whole turn.",
+				"baseUrlLabel": "Base URL",
+				"gitCommitterIdentity": "Git committer identity",
+				"gitCommitterHint": "Name and email used for commits made by this agent.",
+				"committerNameLabel": "Committer name",
+				"committerEmailLabel": "Committer email",
+				"dockerEnabledLabel": "Docker access",
+				"dockerEnabledHint": "Give this agent a private Docker daemon inside its sandbox. Off by default — only enable it for agents that actually run Docker commands, since it adds startup time to every conversation.",
+				"parallelismLimitLabel": "Parallelism limit",
+				"parallelismLimitHint": "How many of this agent's conversations can run at the same time. Extra work waits in a queue until a slot frees up — default 1, so tickets are worked one at a time instead of racing each other in the same working directory.",
+				"parallelismLimitFixedHint": "Fixed at 1 for this agent — it works in a single shared directory (an ACP agent's local checkout, or a static default environment), so only one conversation can safely run at a time.",
+				"environmentSection": "Environment",
+				"defaultEnvironmentLabel": "Default Environment",
+				"defaultEnvironmentHint": "Attach this agent's conversations to a static environment instead of a fresh disposable sandbox each time.",
+				"noDefaultEnvironment": "Temporary environment",
+				"defaultFolderLabel": "Default Folder",
+				"defaultFolderHint": "Which folder inside the default environment this agent's conversations work in.",
+				"defaultEnvironmentInvalid": "That environment is no longer available. Pick another.",
+				"defaultFolderInvalid": "That folder is no longer available. Pick another.",
+				"noDefaultFolder": "No default folder",
+				"saveChanges": "Save changes",
+				"saved": "Saved",
+				"saveFailed": "Failed to save. Please try again.",
+				"systemPromptLabel": "System Prompt",
+				"acpConfiguration": "ACP Configuration",
+				"acpProviderLabel": "Provider",
+				"acpProviderClaudeCode": "Claude Code",
+				"acpProviderCodex": "Codex",
+				"acpProviderGeminiCli": "Gemini CLI",
+				"acpProviderGoose": "Goose",
+				"acpProviderOpenCode": "OpenCode",
+				"acpProviderCustom": "Custom…",
+				"acpCommandLabel": "Command",
+				"acpCommandHint": "Space-separated command used to launch your ACP server.",
+				"acpGuidanceBanner": "This agent's tools, MCP servers, and skills are configured in your local ACP client, which runs with your own git/gh credentials — not in Interstorm PRO.",
+				"cliConfiguration": "Provider CLI Configuration",
+				"cliProviderLabel": "CLI provider",
+				"cliProviderClaudeCode": "Claude Code",
+				"cliProviderCodex": "Codex",
+				"cliProviderGeminiCli": "Gemini CLI",
+				"cliProviderCursorAgent": "Cursor",
+				"cliModelLabel": "Model",
+				"cliModelPlaceholder": "e.g. sonnet, gpt-5.2-codex",
+				"cliGuidanceBanner": "MCP servers configured below are synced into this CLI's own config on every conversation — Goose only runs the CLI, it doesn't manage its tools. Skill sync currently only works for Claude Code.",
+				"cliLoginPanelTitle": "CLI login",
+				"cliLoginPanelDescription": "Verify whether this agent's CLI is currently logged in, or open its environment's terminal to log in.",
+				"cliLoginOpenTerminal": "Open terminal",
+				"cliLoginVerify": "Verify login",
+				"cliLoginVerifiedNow": "Authenticated.",
+				"cliLoginNotAuthenticated": "Not authenticated yet — log in via the terminal, then verify again.",
+				"cliLoginVerifyFailed": "Couldn't check login status. Please try again.",
+				"cliLoginLastVerified": "Last verified {{date}}.",
+				"cliLoginNoEnvironment": "This agent has no environment set — pick one above first."
+			},
+			"mcp": {
+				"serverCount_one": "{{count}} server configured",
+				"serverCount_other": "{{count}} servers configured",
+				"addServer": "Add server",
+				"empty": {
+					"title": "No MCP servers added",
+					"addFirstServer": "Add your first server"
+				},
+				"addDialog": {
+					"title": "Add MCP Server",
+					"description": "Connect an MCP server to extend the agent's capabilities.",
+					"serverNameLabel": "Server name",
+					"transportLabel": "Transport",
+					"commandLabel": "Command",
+					"argsLabel": "Args",
+					"argsHint": "(space-separated)",
+					"urlLabel": "URL",
+					"cancel": "Cancel",
+					"addServer": "Add server"
+				},
+				"system": {
+					"title": "System MCP servers",
+					"description": "Provided by Interstorm PRO to every agent. These can't be edited.",
+					"interstormDetail": "Built-in Interstorm PRO tools (projects, tasks, docs)"
+				}
+			},
+			"envVars": {
+				"count_one": "{{count}} variable configured",
+				"count_other": "{{count}} variables configured",
+				"addVariable": "Add variable",
+				"empty": {
+					"title": "No environment variables added",
+					"addFirst": "Add your first variable"
+				},
+				"addDialog": {
+					"title": "Add Environment Variable",
+					"description": "Secret values are encrypted at rest and injected into the agent's sandbox at run time. Once saved, a value can never be viewed again.",
+					"keyLabel": "Key",
+					"keyPlaceholder": "GITHUB_TOKEN",
+					"keyHint": "(letters, digits, underscores — must start with a letter or underscore)",
+					"valueLabel": "Value",
+					"cancel": "Cancel",
+					"addVariable": "Add variable",
+					"keyTaken": "This agent already has an environment variable with that key.",
+					"keyReserved": "That key is reserved for the sandbox itself. Choose another.",
+					"addFailed": "Failed to add environment variable. Please try again."
+				}
+			},
+			"skills": {
+				"skillCount_one": "{{count}} skill attached",
+				"skillCount_other": "{{count}} skills attached",
+				"addSkill": "Add skill",
+				"empty": {
+					"title": "No skills yet",
+					"addFirstSkill": "Add first skill"
+				},
+				"addDialog": {
+					"title": "Add Skill",
+					"description": "Give the agent specialised instructions or capabilities.",
+					"skillNameLabel": "Skill name",
+					"sourceLabel": "Source",
+					"sourceInline": "Inline (write content here)",
+					"sourceMarketplace": "Marketplace",
+					"sourceGithubUrl": "GitHub URL",
+					"skillContentLabel": "Skill content (Markdown)",
+					"urlLabel": "URL",
+					"cancel": "Cancel",
+					"addSkill": "Add skill",
+					"nameReserved": "That name is reserved for Interstorm PRO's own scaffolding. Choose another.",
+					"nameInvalid": "Skill name can't be \".\", \"..\", or contain a slash.",
+					"addFailed": "Failed to add skill. Please try again."
+				},
+				"system": {
+					"title": "System skills",
+					"description": "Bundled with Interstorm PRO and available to every agent. These can't be edited."
+				},
+				"upload": "Upload skill",
+				"importGit": "From Git",
+				"catalog": {
+					"close": "Close",
+					"deleteCancel": "Cancel",
+					"deleteConfirm": "Delete package",
+					"deleteDescription": "Every agent that attached this package loses its files. The skill text each agent was configured with stays.",
+					"deleteTitle": "Delete “{{name}}”?",
+					"detailDescription": "The files this package adds to the sandbox, and its SKILL.md.",
+					"detailFiles_one": "{{count}} file",
+					"detailFiles_other": "{{count}} files",
+					"detailManifest": "SKILL.md",
+					"preview": "Preview files",
+					"refresh": "Refresh from Git",
+					"refreshAdded": "Added",
+					"refreshRemoved": "Removed",
+					"refreshUpToDate": "Already up to date — Git has nothing newer.",
+					"refreshUpdated": "Changed",
+					"refreshVersion": "Refreshed from v{{before}} to v{{after}}",
+					"remove": "Remove from catalog",
+					"title": "Skill catalog",
+					"description": "Workspace skills that bundle scripts, templates and assets with their instructions. Check one to attach it to this agent.",
+					"empty": "No catalog skills yet. Upload a .zip or import one from Git.",
+					"meta_one": "{{count}} file · updated {{date}}",
+					"meta_other": "{{count}} files · updated {{date}}",
+					"source": {
+						"builtin": "Built-in",
+						"uploaded": "Uploaded",
+						"git": "Git"
+					},
+					"chatLimit": "A chat agent gets the instructions only — this skill's files can't be opened or run without a sandbox.",
+					"usage_one": "used by {{count}} agent",
+					"usage_other": "used by {{count}} agents"
+				},
+				"uploadDialog": {
+					"title": "Upload a skill",
+					"description": "A skill is a folder with SKILL.md (its instructions) next to any scripts, templates or reference files.",
+					"hint": "Upload a .zip whose root holds SKILL.md, or pick the skill's folder. Re-uploading a skill with the same name replaces it.",
+					"pickZip": "Choose .zip",
+					"pickFolder": "Choose folder",
+					"folderPicked_one": "{{count}} file selected",
+					"folderPicked_other": "{{count}} files selected",
+					"submit": "Upload"
+				},
+				"gitDialog": {
+					"title": "Import a skill from Git",
+					"description": "Install a skill straight from a public repository.",
+					"repositoryLabel": "Repository URL",
+					"pathLabel": "Path in repository",
+					"refLabel": "Branch, tag or commit",
+					"hint": "Supports GitHub, GitLab, Bitbucket and Codeberg over HTTPS. Leave the path empty when SKILL.md is at the repository root; re-importing replaces the skill with the same name.",
+					"submit": "Import"
+				},
+				"importErrors": {
+					"manifestMissing": "No SKILL.md found. Put the skill's manifest at its root and try again.",
+					"manifestInvalid": "SKILL.md is invalid: it needs YAML frontmatter with a name and a description.",
+					"tooLarge": "This skill is too large. The limits are 8 MiB per file and 32 MiB per skill.",
+					"empty": "Nothing to import: the upload or the chosen path contains no files.",
+					"unsupported": "This source can't be read. Upload a .zip or a folder, or use an https:// GitHub, GitLab, Bitbucket or Codeberg repository.",
+					"fetchFailed": "The repository couldn't be downloaded. Check the URL, the branch, and that the repository is public.",
+					"nameReserved": "The manifest's name is reserved for Interstorm PRO's own scaffolding. Rename the skill and try again.",
+					"failed": "Import failed. Please try again."
+				}
+			},
+			"memory": {
+				"description": "Facts this agent remembers. The few most relevant to your message are added to the prompt of every reply.",
+				"projectScopeHint": "Only memories learned in this project are shown — the same set the agent recalls here.",
+				"globalScopeHint": "These are the memories this agent recalls in chats that aren't tied to a project.",
+				"count_one": "{{count}} memory",
+				"count_other": "{{count}} memories",
+				"addMemory": "Add memory",
+				"added": "Added {{date}}",
+				"lastUsed": "Last recalled {{date}}",
+				"forget": "Forget",
+				"empty": {
+					"title": "Nothing remembered yet",
+					"description": "The agent saves memories itself with its memory_save tool. You can also write one here."
+				},
+				"addDialog": {
+					"title": "Add a memory",
+					"description": "One fact the agent should carry into future conversations. It is added as background knowledge, not as a standing instruction.",
+					"contentLabel": "Memory",
+					"contentPlaceholder": "Deploys to staging run on Fridays…",
+					"contentHint": "Up to {{max}} characters.",
+					"cancel": "Cancel",
+					"save": "Save memory",
+					"contentInvalid": "A memory must not be empty and must be at most {{max}} characters.",
+					"saveFailed": "Failed to save the memory. Please try again."
+				}
+			},
+			"knowledge": {
+				"title": "Knowledge and data",
+				"description": "Knowledge bases this agent may search. A base holds uploaded documents that Interstorm PRO splits into passages and finds again by meaning.",
+				"manage": "Manage knowledge bases",
+				"loading": "Loading knowledge bases…",
+				"loadFailed": "Knowledge bases could not be loaded. Please try again.",
+				"empty": {
+					"title": "No knowledge bases yet",
+					"description": "A workspace administrator uploads documents under Settings → Knowledge. Once a base exists you can bind it here."
+				},
+				"counts_one": "{{count}} document · {{chunks}} chunks",
+				"counts_other": "{{count}} documents · {{chunks}} chunks",
+				"bindingNote": "An agent searches only the bases bound to it. In auto mode Interstorm PRO adds the most relevant passages to the prompt; the agent can also search them itself with its rag_search tool.",
+				"saveFailed": "The binding could not be saved. Please try again."
+			},
+			"databases": {
+				"title": "Databases",
+				"description": "Read-only database connections this agent may query. It can list tables, read a table's columns and run one SELECT at a time.",
+				"manage": "Manage connections",
+				"loading": "Loading connections…",
+				"loadFailed": "Connections could not be loaded. Please try again.",
+				"empty": {
+					"title": "No database connections yet",
+					"description": "A workspace administrator adds them under Settings → Databases. Once one exists you can bind it here."
+				},
+				"saveFailed": "The binding could not be saved. Please try again.",
+				"bindingNote": "An agent reaches only the connections bound to it. Everything it reads goes through a read-only guard: a single statement, and only SELECT, SHOW or EXPLAIN.",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "1C publications",
+				"description": "Read-only 1C publications this agent may read. It lists the entity sets from a publication's metadata and reads their rows one page at a time.",
+				"manage": "Manage 1C connections",
+				"loading": "Loading 1C publications…",
+				"loadFailed": "1C publications could not be loaded. Please try again.",
+				"empty": {
+					"title": "No 1C publications yet",
+					"description": "A workspace administrator adds them under Settings → Databases. Once one exists you can bind it here."
+				},
+				"saveFailed": "The binding could not be saved. Please try again.",
+				"bindingNote": "An agent reaches only the publications bound to it. The connector only issues OData GET requests: nothing can be written to 1C."
+			},
+			"activity": {
+				"commented": "commented",
+				"sourceType": {
+					"task": "Task",
+					"doc": "Doc"
+				},
+				"empty": {
+					"title": "No activity yet",
+					"description": "Task and document activity performed by this agent will show up here."
+				},
+				"emptyFiltered": {
+					"title": "No matching activity",
+					"description": "Try adjusting your filters or search."
+				},
+				"filters": {
+					"title": "Filters",
+					"type": "Type",
+					"dateRange": "Date range",
+					"searchPlaceholder": "Search activity…",
+					"dateFrom": "From",
+					"dateTo": "To",
+					"clearAll": "Clear filters"
+				}
+			},
+			"system": {
+				"badge": "System"
+			},
+			"git": {
+				"title": "Git identity",
+				"description": "By default this agent acts through the workspace's shared Git identity. Give it its own identity so its commits, pull requests and comments appear under a separate bot, and install that identity on the accounts and organizations whose repositories it works on.",
+				"providersUnavailable": "Git providers could not be loaded for this project.",
+				"noProviders": {
+					"title": "No Git platform available",
+					"description": "Ask a workspace administrator to install a Git provider plugin and connect it. Then agents can work on repositories."
+				},
+				"ownIdentity": "Own identity",
+				"usesShared": "Uses the shared identity",
+				"singleIdentity": "This platform has one identity per host, so the shared identity is used.",
+				"remove": "Remove",
+				"create": {
+					"title": "Give this agent its own identity",
+					"description": "Its commits, pull requests and comments then appear under a separate bot, and people can mention it by name. You approve it on the platform and install it right away.",
+					"button": "Create identity"
+				},
+				"askAdmin": "Ask a workspace administrator to create one.",
+				"install": {
+					"label": "Install on another account or organization",
+					"placeholder": "account or organization (optional)",
+					"button": "Install",
+					"help": "Opens the platform's install page. Leave the name empty to choose the account there.",
+					"title": "Install on another account or organization"
+				},
+				"triggers": {
+					"title": "Git triggers",
+					"description": "Which Git events start this agent. Only events the installed Git providers can deliver are listed.",
+					"filters": {
+						"branches": "Only these target branches",
+						"authors": "Only these authors",
+						"help": "Comma-separated. Leave empty to match everything. Bot authors must be listed to be reviewed.",
+						"save": "Save filters"
+					},
+					"unsupported": "Not supported by the connected Git platforms.",
+					"groups": {
+						"requests": {
+							"title": "Respond to requests",
+							"description": "Start when someone asks for this agent."
+						},
+						"followUp": {
+							"title": "Follow up on its own pull requests",
+							"description": "Start when something happens on a pull request this agent opened."
+						},
+						"proactive": {
+							"title": "Act on its own",
+							"description": "Start without anyone asking. Off by default."
+						}
+					}
+				},
+				"identity": {
+					"title": "Identity",
+					"description": "The account this agent uses on each Git platform."
+				},
+				"own": {
+					"description": "This agent has its own bot, so its commits, pull requests and comments appear under a separate name.",
+					"mention": "Mention it with:"
+				},
+				"shared": {
+					"description": "This agent acts through the workspace's shared bot, like the other agents."
+				},
+				"permissions": "What this agent may do on Git follows its project role: read and write access come from the role's Git permissions. Approving and merging pull requests are not granted by default."
+			}
+		},
+		"conversationView": {
+			"stop": "Stop",
+			"notFound": "Conversation not found",
+			"noPermission": {
+				"title": "You don't have permission to view this conversation",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"chatSession": "Chat session",
+			"taskSession": "Task session",
+			"pr": "PR",
+			"connect": "Connect",
+			"conversationEnded": "This conversation has ended.",
+			"textOnlyMessage": "Only text messages are supported.",
+			"chatNoPermission": "You don't have permission to send messages in this conversation.",
+			"cliProviderNeedsEnvironment": "This agent uses a CLI provider and needs a default environment, but it doesn't have a usable one. Ask a project admin to set a default environment on the agent.",
+			"failed": "Conversation failed",
+			"noOutput": "The agent did not produce any output.",
+			"loadingOlder": "Loading…",
+			"newBelow_one": "{{count}} new message",
+			"newBelow_other": "{{count}} new messages"
+		},
+		"busyDialog": {
+			"title": "Agent is busy",
+			"description": "This agent is already running {{running}}/{{limit}} conversation(s). Add this message to the queue and it'll start automatically once a slot frees up, or send it now anyway.",
+			"folderDescription": "Another conversation is already working in this environment folder. Add this message to the queue and it'll start automatically once that conversation finishes, or send it now anyway.",
+			"cancel": "Cancel",
+			"queue": "Add to Queue",
+			"force": "Send Now",
+			"cancelledError": "Message not sent."
+		},
+		"thread": {
+			"composerPlaceholder": "Message agent…",
+			"welcomeHeading": "How can I help you today?",
+			"messageInputAriaLabel": "Message input",
+			"voiceInput": "Voice input",
+			"startVoiceInputAriaLabel": "Start voice input",
+			"stopDictation": "Stop dictation",
+			"stopVoiceInputAriaLabel": "Stop voice input",
+			"sendMessage": "Send message",
+			"stopGeneratingAriaLabel": "Stop generating",
+			"assistantWorkingAriaLabel": "Assistant is working",
+			"environmentInitializing": "Setting up your environment…",
+			"thinking": "Thinking…",
+			"codeInterpreterToggle": "Sandbox",
+			"codeInterpreterHint": "Answers are executed and verified with code",
+			"codeInterpreterAcpAgent": "An ACP agent runs on your own machine — there is no sandbox to switch into",
+			"codeInterpreterStaticEnvironment": "This conversation is attached to a static environment",
+			"codeInterpreterLlmAgent": "Every turn of this agent already runs in a disposable sandbox",
+			"codeInterpreterPickAgent": "Pick a chat agent to enable the sandbox",
+			"codeInterpreterBanner": "Sandbox: answers are executed and verified with code",
+			"sandboxStarting": "Starting the sandbox…",
+			"copy": "Copy",
+			"refresh": "Refresh",
+			"more": "More",
+			"edit": "Edit",
+			"previous": "Previous",
+			"next": "Next",
+			"exportAsMarkdown": "Export as Markdown",
+			"regenerate": "Regenerate",
+			"regenerateBusy": "The agent is still answering — wait for it, or stop it first.",
+			"regenerateFailed": "Could not regenerate the answer.",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "This turn produced more files than one message can carry, so some were left out.",
+					"skipped_too_large": "A file this turn produced is too large to attach here.",
+					"collection_failed": "The workspace could not be read, so the turn's file was not delivered.",
+					"claimed_no_file": "The reply mentions a file, but no file arrived with it.",
+					"turn_failed": "The turn ended before it could deliver its file."
+				},
+				"retryTurn": "Try this turn again"
+			},
+			"requestPlan": "Request a plan",
+			"requestPlanDirective": "Work in plan mode: first give me a numbered plan of the steps, then execute them one by one in the sandbox, check the result and attach the files you produced.",
+			"scrollToBottom": "Scroll to bottom",
+			"cancel": "Cancel",
+			"update": "Update",
+			"reasoning": "Reasoning",
+			"reasoningWithDuration": "Reasoning ({{duration}}s)",
+			"toolCallCount_one": "{{count}} tool call",
+			"toolCallCount_other": "{{count}} tool calls",
+			"sources": {
+				"title_one": "Source ({{count}})",
+				"title_other": "Sources ({{count}})",
+				"citation": "Source {{index}}",
+				"preview": "Preview {{name}}",
+				"previewDescription": "{{kb}} · chunk {{chunk}}",
+				"score": "Relevance {{percent}}%",
+				"openOriginal": "Open original",
+				"close": "Close"
+			},
+			"usedTool": "Used tool",
+			"cancelledTool": "Cancelled tool",
+			"resultLabel": "Result:",
+			"errorLabel": "Error:",
+			"cancelledReasonLabel": "Cancelled reason:",
+			"approvedByUser": "Approved by user",
+			"deniedByUser": "User denied tool execution",
+			"allow": "Allow",
+			"alwaysAllow": "Always allow",
+			"deny": "Deny",
+			"alwaysDeny": "Always deny",
+			"confirm": "Confirm",
+			"back": "Back",
+			"attachmentPreview": "Attachment preview",
+			"attachmentTypeImage": "Image",
+			"attachmentTypeDocument": "Document",
+			"attachmentTypeFile": "File",
+			"removeFile": "Remove file",
+			"imageAttachmentPreviewTitle": "Image Attachment Preview",
+			"attachmentAriaLabel": "{{type}} attachment",
+			"attachmentAriaLabelError": "{{type}} attachment, upload failed",
+			"attachmentAriaLabelUploading": "{{type}} attachment, uploading",
+			"contextInjection": {
+				"attachContext": "Attach context",
+				"contextSearchPlaceholder": "Search tasks, docs, conversations, automations…",
+				"removeContextItem": "Remove {{title}}",
+				"addCurrent": "Attach {{title}}",
+				"contextTypeTask": "Task",
+				"contextTypeDoc": "Doc",
+				"contextTypeConversation": "Conversation",
+				"contextTypeAutomation": "Automation",
+				"contextTypeAnnotation": "Comment",
+				"noContextResults": "No results found",
+				"contextSearchMinChars": "Type at least 2 characters to search",
+				"dialogDescription": "Search and select items to share with the agent. They are sent along with your next message.",
+				"done": "Done",
+				"attachedCount": "{{count}} attached"
+			},
+			"attach": {
+				"button": "Attach file",
+				"dropHere": "Drop files here",
+				"waitingForUpload": "Waiting for upload…",
+				"uploading": "Uploading… {{percent}}%",
+				"uploadingParts": "Uploading… {{percent}}% · part {{done}} of {{total}}",
+				"remove": "Remove {{name}}",
+				"retry": "Send {{name}} again",
+				"removeFailed": "Could not remove the file.",
+				"sharedWarning": "This dialog is shared with your project — everyone with access will see the file.",
+				"autoHint": "The person attached a file to a new conversation.",
+				"defaultAgentNotice": "No agent is chosen yet — uploading here pins the conversation to the default agent.",
+				"extract": {
+					"failed": "The text of this file could not be read.",
+					"skipped": "No text was extracted from this file.",
+					"tooLarge": "The file is too large to read its text."
+				},
+				"error": {
+					"blocked": "This kind of file is not allowed.",
+					"tooLarge": "The file is bigger than the allowed size.",
+					"tooMany": "Too many files in one message.",
+					"turnTooLarge": "Together these files are bigger than the allowed size.",
+					"uploadFailed": "The upload failed. Try again."
+				}
+			}
+		},
+		"acpModelEffort": {
+			"modelLabel": "Model",
+			"modelPlaceholder": "e.g. claude-sonnet-4-5",
+			"modelHint": "Optional model name to run with, sent to the provider exactly as typed. Leave empty to use the provider's default.",
+			"effortLabel": "Reasoning effort",
+			"effortDefault": "Provider default",
+			"effort_low": "Low",
+			"effort_medium": "Medium",
+			"effort_high": "High",
+			"effort_xhigh": "Extra high",
+			"effort_max": "Max",
+			"effortHint": "Optional. Applied only if the provider supports the chosen level."
+		}
+	},
+	"environments": {
+		"status": {
+			"creating": "Creating",
+			"starting": "Starting",
+			"running": "Running",
+			"stopping": "Stopping",
+			"stopped": "Stopped",
+			"suspended": "Suspended",
+			"error": "Error",
+			"deleting": "Deleting"
+		},
+		"page": {
+			"title": "Environments",
+			"subtitle": "Named, long-lived sandboxes your agents can attach to across conversations",
+			"newEnvironment": "New Environment",
+			"restricted": "Restricted",
+			"noPermission": {
+				"title": "You don't have permission to view environments",
+				"description": "Ask a project admin to grant you the environments.read permission."
+			},
+			"empty": {
+				"title": "No environments yet",
+				"description": "Create a static environment to keep files and background processes running across conversations, instead of a fresh disposable sandbox each time.",
+				"createFirstEnvironment": "Create your first environment"
+			}
+		},
+		"createDialog": {
+			"title": "Create Environment",
+			"description": "A named, long-lived sandbox your agents can attach to.",
+			"nameLabel": "Name",
+			"namePlaceholder": "staging",
+			"dockerEnabledLabel": "Docker access",
+			"dockerEnabledHint": "Give this environment its own private Docker daemon so agents can build and run containers inside it. Off by default — this can't be changed after the environment is created.",
+			"advanced": "Advanced",
+			"imageLabel": "Image",
+			"imagePlaceholder": "Use default (agent-server)",
+			"imageHint": "Most users should never need to change this — it defaults to the platform's pinned agent-server image.",
+			"resourcesHint": "Leave blank to use the platform defaults (2 vCPU, 4Gi memory, 20GB disk).",
+			"cpuLimitInvalid": "CPU must be at least 0.1 (100m).",
+			"memoryLimitInvalid": "Memory must be at least 256Mi.",
+			"diskLimitInvalid": "Disk must be a positive whole number of GB.",
+			"nameRequired": "Give the environment a name.",
+			"createFailed": "Failed to create environment. Please try again.",
+			"cancel": "Cancel",
+			"creating": "Creating…",
+			"create": "Create Environment"
+		},
+		"picker": {
+			"placeholder": "Select environment…",
+			"temporary": "Temporary environment",
+			"createNew": "Create new environment…",
+			"folderPlaceholder": "Select a folder…",
+			"folderCreateNew": "Create new folder…"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Overview",
+				"folders": "Folders",
+				"portForwards": "Port forwards"
+			},
+			"busy": "This environment is already starting, stopping, or restarting. Try again in a moment.",
+			"actionFailed": "That didn't work. Please try again.",
+			"overview": {
+				"connect": "Connect",
+				"start": "Start",
+				"stop": "Stop",
+				"delete": "Delete",
+				"sleepsIn_one": "sleeps in {{count}} minute",
+				"sleepsIn_other": "sleeps in {{count}} minutes",
+				"keptAliveBySSH": "kept awake by an active SSH session",
+				"vitals": {
+					"cpu": "CPU",
+					"cpuValue": "{{value}} vCPU",
+					"memory": "Memory",
+					"disk": "Disk",
+					"diskValue": "{{value}} GB",
+					"lastActive": "Last active"
+				},
+				"configuration": "Configuration",
+				"nameLabel": "Name",
+				"backendLabel": "Backend",
+				"imageLabel": "Image",
+				"defaultImage": "Default (agent-server)",
+				"dockerEnabledLabel": "Docker access",
+				"dockerEnabledOn": "Enabled",
+				"dockerEnabledOff": "Disabled",
+				"idleTimeoutLabel": "Idle timeout (minutes)",
+				"idleTimeoutHint": "The environment stops automatically after this many minutes without activity.",
+				"portsPendingRestart": "A port forward was added or removed. Restart the environment to apply it.",
+				"portsPendingRestartLink": "View port forwards",
+				"saveChanges": "Save changes",
+				"saved": "Saved",
+				"nameRequired": "Give the environment a name.",
+				"saveFailed": "Failed to save. Please try again.",
+				"deleteDialog": {
+					"title": "Delete {{name}}?",
+					"description": "This permanently deletes the environment, its container, and its volume. This action cannot be undone.",
+					"deleteFailed": "Failed to delete environment. Please try again.",
+					"cancel": "Cancel",
+					"delete": "Delete"
+				}
+			},
+			"folders": {
+				"count_one": "{{count}} folder configured",
+				"count_other": "{{count}} folders configured",
+				"addFolder": "Add folder",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its folders."
+				},
+				"deleteFailed": "Failed to delete folder. Please try again.",
+				"empty": {
+					"title": "No folders added",
+					"addFirstFolder": "Add your first folder"
+				},
+				"addDialog": {
+					"title": "Add Folder",
+					"description": "Add a working directory this environment's agents can use.",
+					"pathLabel": "Path",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
+					"pathHint": "Must be an absolute path.",
+					"browse": "Browse…",
+					"browsing": {
+						"empty": "This folder is empty",
+						"notRunning": "Start the environment to browse its files."
+					},
+					"pathTaken": "A folder with this path already exists in this environment.",
+					"pathInvalid": "Path must be absolute (start with /).",
+					"addFailed": "Failed to add folder. Please try again.",
+					"cancel": "Cancel",
+					"addFolder": "Add folder"
+				}
+			},
+			"portForwards": {
+				"description": "Expose any port inside this environment — your own dev server, most commonly — at a dedicated address.",
+				"count_one": "{{count}} port forward",
+				"count_other": "{{count}} port forwards",
+				"add": "Add port forward",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its port forwards."
+				},
+				"deleteFailed": "Failed to delete port forward. Please try again.",
+				"containerPort": "Container port {{port}}",
+				"unassigned": "Not assigned yet",
+				"open": "Open",
+				"restart": "Restart",
+				"pendingRestartRunning": "A port forward was added or removed. Restart the environment to apply it.",
+				"pendingRestartStopped": "A port forward was added or removed. It will be applied the next time this environment starts.",
+				"empty": {
+					"title": "No port forwards yet",
+					"addFirst": "Add a port forward"
+				},
+				"addDialog": {
+					"title": "Add port forward",
+					"description": "Expose a container port on a dedicated external port. Applying this requires a restart if the environment is already running.",
+					"portLabel": "Container port",
+					"portHint": "The port your process listens on inside the environment (e.g. 3000).",
+					"labelLabel": "Label",
+					"labelPlaceholder": "Dev server",
+					"cancel": "Cancel",
+					"add": "Add",
+					"portTaken": "This container port is already forwarded on this environment.",
+					"portOutOfRange": "Port must be between 1 and 65535.",
+					"addFailed": "Failed to add port forward. Please try again."
+				},
+				"restartDialog": {
+					"title": "Restart environment?",
+					"description": "This restarts the environment's container to apply the updated port forwards. Any running process inside it will be interrupted; your files are safe — they live on a separate volume.",
+					"cancel": "Cancel",
+					"confirm": "Restart",
+					"restartFailed": "Failed to restart environment. Please try again."
+				}
+			},
+			"sshKeys": {
+				"connectHint": "Replace <bastion-host> with this deployment's configured SSH bastion address.",
+				"connectUnavailable": "SSH access isn't configured on this deployment yet.",
+				"count_one": "{{count}} key configured",
+				"count_other": "{{count}} keys configured",
+				"addKey": "Add key",
+				"deleteFailed": "Failed to delete SSH key. Please try again.",
+				"empty": {
+					"title": "No SSH keys added",
+					"addFirst": "Add your first key"
+				},
+				"addDialog": {
+					"title": "Add SSH Key",
+					"description": "Authorize a public key for pair-programming access over SSH.",
+					"generateHint": "Don't have an SSH key yet? Generate one:",
+					"generateFollowup": "Then paste the contents of ~/.ssh/id_ed25519.pub below.",
+					"labelLabel": "Label",
+					"labelPlaceholder": "My laptop",
+					"publicKeyLabel": "Public key",
+					"cancel": "Cancel",
+					"addKey": "Add key",
+					"keyTaken": "This key is already registered on this environment.",
+					"keyInvalid": "That doesn't look like a valid SSH public key.",
+					"addFailed": "Failed to add SSH key. Please try again."
+				}
+			},
+			"terminal": {
+				"notRunning": "Start the environment to open a terminal.",
+				"title": "interstorm@{{slug}} — bash",
+				"titleLoading": "bash",
+				"connecting": "Connecting…",
+				"connected": "Connected",
+				"connectionFailed": "Connection failed",
+				"disconnected": "Disconnected"
+			}
+		},
+		"connect": {
+			"title": "Connect to {{name}}",
+			"copy": "Copy",
+			"copied": "Copied",
+			"tabs": {
+				"webApp": "Connect in web app",
+				"ssh": "Connect via SSH"
+			},
+			"webApp": {
+				"description": "Connect using an in-browser terminal — no local SSH client or key required.",
+				"connect": "Connect",
+				"notRunning": "Start the environment before connecting.",
+				"readOnly": "You don't have permission to open a terminal on this environment.",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can open a terminal.",
+				"hint": "Opens in a new full-page tab.",
+				"pageTitle": "{{name}} — Terminal",
+				"pageTitleLoading": "Terminal",
+				"closeTab": "Close"
+			},
+			"ssh": {
+				"step1Title": "Add a public key",
+				"step1Description": "Register the public key of the SSH key pair you want to connect with.",
+				"step2Title": "Connect from your terminal",
+				"step2Description": "Run this command from your terminal:",
+				"notRunning": "Start the environment before connecting.",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can connect via SSH."
+			}
+		}
+	},
+	"docs": {
+		"editorPage": {
+			"notFound": {
+				"title": "Document not found",
+				"description": "This document may have been deleted or the link is invalid."
+			},
+			"noPermission": {
+				"title": "You don't have permission to view this document",
+				"description": "Ask a project admin to grant you the docs.read permission."
+			},
+			"unsaved": "Unsaved",
+			"saving": "Saving…",
+			"saved": "Saved",
+			"commentsAndActivity": "Comments & activity"
+		},
+		"activity": {
+			"created": "created this document",
+			"updated": "updated the document",
+			"updatedFields": "updated {{fields}}",
+			"deleted": "deleted the document",
+			"moved": "moved the document",
+			"contentChangeDiff": "Content change diff"
+		},
+		"managedCopy": {
+			"copyOf": "Copy of {{path}} in {{repository}}",
+			"copyOfAtCommit": "Copy of {{path}} in {{repository}} at {{commit}}",
+			"locked": "Locked: edit the file in the repository and push it.",
+			"unlocked": "Edits made here are overwritten by the next push unless they are merged into the file.",
+			"lock": "Lock",
+			"unlock": "Unlock",
+			"editNotSaved": "Your last edit was not saved."
+		}
+	},
+	"roles": {
+		"deleteDialog": {
+			"title": "Delete role",
+			"confirmTextPrefix": "Are you sure you want to delete",
+			"confirmTextSuffix": "? Any members currently assigned this role will lose their access. This action cannot be undone.",
+			"cancel": "Cancel",
+			"deleteRole": "Delete role",
+			"errors": {
+				"notFound": "This role no longer exists.",
+				"forbidden": "You don't have permission to delete this role.",
+				"internalError": "Something went wrong. Please try again.",
+				"generic": "Something went wrong."
+			}
+		},
+		"formDialog": {
+			"editTitle": "Edit Role",
+			"createTitle": "New Role",
+			"editDescription": "Update the role name and configure its permission grants.",
+			"createDescription": "Define a new project role and configure which permissions it grants to members.",
+			"roleNameLabel": "Role Name",
+			"roleNamePlaceholder": "e.g. PROJECT_REVIEWER",
+			"permissionsLabel": "Permissions",
+			"fullAccessDescription": "This role automatically includes every permission, including ones added in the future. Changing any toggle below converts it to today's fixed set.",
+			"enabledCount_one": "{{count}} enabled",
+			"enabledCount_other": "{{count}} enabled",
+			"cancel": "Cancel",
+			"saveChanges": "Save changes",
+			"createRole": "Create role"
+		},
+		"permissions": {
+			"projectsRead": {
+				"label": "View Project",
+				"description": "Open the project and see its basic details"
+			},
+			"projectsWrite": {
+				"label": "Edit Project",
+				"description": "Update project name, description, and settings"
+			},
+			"projectsDelete": {
+				"label": "Delete Project",
+				"description": "Permanently delete this project"
+			},
+			"membersRead": {
+				"label": "View Members",
+				"description": "List and view project members"
+			},
+			"membersWrite": {
+				"label": "Manage Members",
+				"description": "Add and remove project members (changing their roles needs Assign Roles)"
+			},
+			"rolesRead": {
+				"label": "View Roles",
+				"description": "List and view project role definitions"
+			},
+			"rolesWrite": {
+				"label": "Manage Roles",
+				"description": "Create, edit, and delete project roles"
+			},
+			"rolesAssign": {
+				"label": "Assign Roles",
+				"description": "Give members and agents any role in this project, or take roles away"
+			},
+			"settingsTaskTypesWrite": {
+				"label": "Manage Task Types",
+				"description": "Create, edit, delete, and set the default task type"
+			},
+			"settingsTaskStatusesWrite": {
+				"label": "Manage Task Statuses",
+				"description": "Create, edit, delete, reorder, and set the default task status"
+			},
+			"settingsCustomFieldsWrite": {
+				"label": "Manage Custom Fields",
+				"description": "Create, edit, and delete custom field definitions"
+			},
+			"tasksRead": {
+				"label": "View Tasks",
+				"description": "Browse and read tasks in the project"
+			},
+			"tasksWrite": {
+				"label": "Edit Tasks",
+				"description": "Create, update, and move tasks"
+			},
+			"sprintsRead": {
+				"label": "View Sprints",
+				"description": "Browse sprint boards and backlogs"
+			},
+			"sprintsWrite": {
+				"label": "Manage Sprints",
+				"description": "Create, update, and close sprints"
+			},
+			"viewsRead": {
+				"label": "View Boards",
+				"description": "Browse saved board and list views"
+			},
+			"viewsWrite": {
+				"label": "Manage Boards",
+				"description": "Create, edit, delete, and reorder board and list views"
+			},
+			"docsRead": {
+				"label": "View Documents",
+				"description": "Browse and read documents in the project"
+			},
+			"docsWrite": {
+				"label": "Edit Documents",
+				"description": "Create, update, and delete documents and folders"
+			},
+			"agentsRead": {
+				"label": "View Agents",
+				"description": "Browse AI agents and their configuration"
+			},
+			"agentsWrite": {
+				"label": "Manage Agents",
+				"description": "Create, configure, and delete AI agents"
+			},
+			"conversationsRead": {
+				"label": "View Conversations",
+				"description": "Browse agent conversations and watch them, without starting or replying to any"
+			},
+			"conversationsWrite": {
+				"label": "Manage Conversations",
+				"description": "Start conversations with an agent, reply to one, and stop or pause it"
+			},
+			"environmentsRead": {
+				"label": "View Environments",
+				"description": "Browse environments and view their configuration"
+			},
+			"environmentsWrite": {
+				"label": "Manage Environments",
+				"description": "Create, configure, and delete environments, SSH keys, and port forwards"
+			},
+			"environmentsConnect": {
+				"label": "Connect to Environments",
+				"description": "Open an interactive terminal session inside a running environment"
+			},
+			"annotationsRead": {
+				"label": "View Annotations",
+				"description": "View page comments pinned via the browser extension"
+			},
+			"annotationsWrite": {
+				"label": "Manage Annotations",
+				"description": "Create, edit, and delete page annotations"
+			},
+			"annotationsResolve": {
+				"label": "Resolve Annotations",
+				"description": "Mark a page annotation resolved or reopen it, without authoring or deleting one"
+			},
+			"workflowsRead": {
+				"label": "View Automation",
+				"description": "Browse automations and their configuration"
+			},
+			"workflowsWrite": {
+				"label": "Manage Automation",
+				"description": "Create, edit, activate, and delete automations"
+			},
+			"activitiesRead": {
+				"label": "View Activity Log",
+				"description": "See every activity recorded in this project"
+			},
+			"projectExport": {
+				"label": "Export Project Data",
+				"description": "Export tasks (with comments and activities) and documentation of this project"
+			},
+			"gitRead": {
+				"label": "View Git",
+				"description": "See the repositories linked to the project"
+			},
+			"gitWrite": {
+				"label": "Manage Git",
+				"description": "Link and unlink repositories, grant repository access, and let agents push changes"
+			},
+			"gitApprove": {
+				"label": "Approve change requests",
+				"description": "Approve pull requests and merge requests, which can satisfy a required review. Commenting and requesting changes need only Manage Git."
+			},
+			"gitMerge": {
+				"label": "Merge change requests",
+				"description": "Merge pull requests and merge requests into their target branch. Branch protection on the platform still applies."
+			},
+			"gitConnectionsManage": {
+				"label": "Manage Git connections",
+				"description": "Add and remove the GitHub Apps and access tokens that only this project uses. Linking repositories still needs Git write access."
+			},
+			"mailRead": {
+				"label": "View Mail",
+				"description": "Read the project's team mailboxes: the requests they hold, their letters and the send ledger"
+			},
+			"mailWrite": {
+				"label": "Answer Mail",
+				"description": "Move a request along triage, link it to a task, and send letters from a connected mailbox"
+			},
+			"mailConnect": {
+				"label": "Connect Mailboxes",
+				"description": "Add, change, pause and remove the mailboxes this project reads, including their credentials"
+			}
+		},
+		"permissionGroups": {
+			"mail": "Mail",
+			"project": "Project",
+			"members": "Members",
+			"settings": "Settings",
+			"tasks": "Tasks",
+			"sprints": "Sprints",
+			"views": "Views",
+			"documents": "Documents",
+			"aiAgents": "AI Agents",
+			"conversations": "Conversations",
+			"environments": "Environments",
+			"annotations": "Annotations",
+			"workflows": "Automation",
+			"plugins": "Plugins",
+			"git": "Git"
+		}
+	},
+	"settings": {
+		"general": {
+			"title": "General",
+			"avatar": {
+				"change": "Change avatar",
+				"remove": "Remove avatar",
+				"uploading": "Uploading…",
+				"errors": {
+					"invalidType": "Please choose a PNG, JPEG, WEBP, or GIF image.",
+					"tooLarge": "Image must be 5 MB or smaller.",
+					"uploadFailed": "Failed to upload avatar. Please try again.",
+					"removeFailed": "Failed to remove avatar. Please try again."
+				}
+			},
+			"projectNameLabel": "Project name",
+			"projectNamePlaceholder": "My awesome project",
+			"taskIdPrefixLabel": "Task ID prefix",
+			"taskIdPrefixHint": "e.g. PACA → PACA-1, PACA-2…",
+			"taskIdPrefixPlaceholder": "PROJ",
+			"descriptionLabel": "Description",
+			"descriptionPlaceholder": "Describe what this project is about…",
+			"saveChanges": "Save changes",
+			"saved": "Saved ✓",
+			"noPermission": "You don't have permission to edit this project.",
+			"errors": {
+				"nameTaken": "A project with this name already exists.",
+				"nameInvalid": "Project name is empty or invalid.",
+				"prefixInvalid": "Prefix must be 1–10 uppercase letters/digits (e.g. PACA).",
+				"updateFailed": "Failed to update project. Please try again."
+			}
+		},
+		"roles": {
+			"title": "Project Roles",
+			"description": "Manage roles and permissions for members of this project.",
+			"newRole": "New role",
+			"noPermission": {
+				"title": "You don't have permission to view roles",
+				"description": "Ask a project admin to grant you the project.roles.read permission."
+			},
+			"editRole": "Edit role",
+			"deleteRole": "Delete role",
+			"rolesDefined_one": "role defined",
+			"rolesDefined_other": "roles defined",
+			"permissionGrants": "permission grants across all roles",
+			"empty": {
+				"title": "No roles defined yet",
+				"description": "Create your first role to start assigning permissions to members.",
+				"createRole": "Create role"
+			},
+			"table": {
+				"name": "Name",
+				"description": "Description",
+				"created": "Created"
+			},
+			"systemRolesNote": "Roles shared from the workspace can only be changed in the workspace's role settings.",
+			"noDescription": "No description"
+		},
+		"taskStatuses": {
+			"title": "Task Statuses",
+			"description": "Define the workflow statuses tasks move through in this project.",
+			"newStatus": "New status",
+			"reorderFailed": "Failed to save the new order. Please try again.",
+			"reorderInvalid": "The status list changed elsewhere. Refresh the page and try again.",
+			"noPermission": {
+				"title": "You don't have permission to view task statuses",
+				"description": "Ask a project admin to grant you the project.settings.task_statuses.read permission."
+			},
+			"empty": {
+				"title": "No statuses defined",
+				"description": "Create statuses to define the workflow for tasks in this project.",
+				"createStatus": "Create status"
+			},
+			"table": {
+				"name": "Name",
+				"category": "Category",
+				"default": "Default"
+			},
+			"default": "Default",
+			"setAsDefault": "Set as default status",
+			"editStatus": "Edit status",
+			"deleteStatus": "Delete status",
+			"deleteDefaultDisabled": "The default status can't be deleted. Make another status the default first."
+		},
+		"taskTypes": {
+			"title": "Task Types",
+			"description": "Categorise tasks with custom types (e.g. Bug, Feature, Story).",
+			"newType": "New type",
+			"noPermission": {
+				"title": "You don't have permission to view task types",
+				"description": "Ask a project admin to grant you the project.settings.task_types.read permission."
+			},
+			"empty": {
+				"title": "No task types defined",
+				"description": "Create types to categorise tasks by kind — e.g. Bug, Feature, Story.",
+				"createType": "Create type"
+			},
+			"table": {
+				"icon": "Icon",
+				"name": "Name",
+				"description": "Description",
+				"default": "Default"
+			},
+			"default": "Default",
+			"setAsDefault": "Set as default type",
+			"editType": "Edit type",
+			"deleteType": "Delete type",
+			"deleteDefaultDisabled": "The default type can't be deleted. Make another type the default first."
+		},
+		"customFields": {
+			"title": "Custom Fields",
+			"description": "Define project-level custom task fields that extend tasks with additional data specific to your workflow.",
+			"newField": "New custom field",
+			"noPermission": {
+				"title": "You don't have permission to view custom fields",
+				"description": "Ask a project admin to grant you the project.settings.custom_fields.read permission."
+			},
+			"empty": {
+				"title": "No custom fields yet",
+				"description": "Custom fields let you capture data specific to your workflow — sprints, severity levels, release tags, and more.",
+				"createFirstField": "Create first field"
+			},
+			"table": {
+				"displayName": "Display Name",
+				"fieldKey": "Field Key",
+				"type": "Type",
+				"required": "Required",
+				"useInSearch": "Use in search"
+			},
+			"yes": "Yes",
+			"no": "No",
+			"editField": "Edit field",
+			"deleteField": "Delete field",
+			"cancel": "Cancel",
+			"saveChanges": "Save changes",
+			"displayNameLabel": "Display name",
+			"displayNamePlaceholder": "e.g. Release Tag",
+			"fieldKeyLabel": "Field key",
+			"fieldKeyHint": "Used as the identifier in the API and data exports.",
+			"fieldKeyImmutableHint": "Field key cannot be changed after creation.",
+			"fieldTypeLabel": "Field type",
+			"fieldTypeImmutableHint": "Field type cannot be changed after creation.",
+			"optionsLabel": "Options",
+			"addOptionPlaceholder": "Add option…",
+			"addOption": "Add",
+			"optionColorLabel": "Option color",
+			"noColor": "No color",
+			"requiredLabel": "Required",
+			"requiredHint": "Users must fill this field when creating or editing a task.",
+			"useInSearchLabel": "Use in search",
+			"useInSearchHint": "Task search also matches this field's value.",
+			"fieldTypes": {
+				"text": "Text",
+				"number": "Number",
+				"date": "Date",
+				"checkbox": "Checkbox",
+				"select": "Select",
+				"multiSelect": "Multi-Select",
+				"url": "URL",
+				"longText": "Long text"
+			},
+			"createDialog": {
+				"title": "Create custom field",
+				"description": "Define a new field to capture additional data on tasks in this project.",
+				"createField": "Create field",
+				"errors": {
+					"keyTaken": "A field with this key already exists in the project.",
+					"keyInvalid": "Field key is empty or invalid.",
+					"nameInvalid": "Display name is empty or invalid.",
+					"createFailed": "Failed to create field. Please try again."
+				}
+			},
+			"editDialog": {
+				"title": "Edit custom field",
+				"description": "Update the field settings.",
+				"errors": {
+					"nameInvalid": "Display name is empty or invalid.",
+					"saveFailed": "Failed to save changes. Please try again."
+				}
+			},
+			"deleteDialog": {
+				"title": "Delete custom field",
+				"confirmTextPrefix": "Delete",
+				"confirmTextSuffix": "? Task data stored in this field will be lost. This action cannot be undone.",
+				"deleteFailed": "Failed to delete field. Please try again.",
+				"deleteField": "Delete field"
+			},
+			"rowsLabel": "Visible lines",
+			"rowsHint": "Number of lines shown when editing ({{min}}–{{max}})."
+		},
+		"jev": {
+			"title": "Jev AI",
+			"description": "Configure how Jev, the AI decision engine, assists this project.",
+			"credentials": {
+				"title": "Provider Credentials",
+				"description": "Connect your own Jev-compatible provider — TypeSafe (default), OpenJev, or another host implementing the same API — to power the features below.",
+				"configuredBadge": "Configured",
+				"notConfiguredBadge": "Not configured",
+				"apiKeyLabel": "API Key",
+				"apiKeyPlaceholder": "Enter an API key",
+				"apiKeyConfiguredPlaceholder": "Leave blank to keep the current key",
+				"baseUrlLabel": "Host (optional)",
+				"baseUrlPlaceholder": "https://api.typesafe.ai (default)",
+				"modelLabel": "Model (optional)",
+				"modelPlaceholder": "jev-latest (default)",
+				"saveButton": "Save credentials",
+				"testButton": "Test connection",
+				"advancedLabel": "Advanced",
+				"testSuccess": "Connection successful",
+				"testFailed": "Couldn't connect. Check your credentials and try again."
+			},
+			"autofill": {
+				"title": "Task Auto-fill",
+				"description": "When a task is created, Jev fills in any of the fields below that the creator left blank.",
+				"enabledLabel": "Enable auto-fill",
+				"enabledHint": "Jev suggests values for blank fields shortly after a task is created.",
+				"excludedFieldsLabel": "Fields Jev can set",
+				"excludedFieldsHint": "Turn a field off to keep Jev from ever setting it automatically.",
+				"fieldImportance": "Importance",
+				"fieldTaskType": "Task Type",
+				"fieldStoryPoints": "Story Points",
+				"fieldTags": "Tags",
+				"fieldEpic": "Epic"
+			},
+			"autoAssign": {
+				"title": "Task Auto-assign",
+				"description": "Let Jev pick an assignee for tasks using Auto assignment.",
+				"scopeLabel": "Who Jev can assign to",
+				"scopeAll": "All members",
+				"scopeHuman": "Human members only",
+				"scopeHumanHint": "Excludes AI agents from consideration."
+			},
+			"saveChanges": "Save changes",
+			"saved": "Saved ✓",
+			"noPermission": "You don't have permission to edit this project.",
+			"errors": {
+				"updateFailed": "Failed to update settings. Please try again."
+			},
+			"notConfigured": {
+				"title": "Jev isn't configured yet",
+				"description": "Add provider credentials above to unlock task auto-fill and auto-assign."
+			}
+		},
+		"dangerZone": {
+			"title": "Danger Zone",
+			"deleteProjectTitle": "Delete this project",
+			"deleteProjectDescription": "Permanently delete the project and all its data. This action cannot be undone.",
+			"deleteProjectButton": "Delete project",
+			"deleteDialog": {
+				"title": "Delete project",
+				"confirmTextPrefix": "This will permanently delete",
+				"confirmTextSuffix": "and all its data, including members, roles, and interactions. This action cannot be undone.",
+				"typeToConfirmPrefix": "Type",
+				"typeToConfirmSuffix": "to confirm",
+				"deleteFailed": "Failed to delete project. Please try again.",
+				"cancel": "Cancel",
+				"deletePermanently": "Delete permanently"
+			}
+		},
+		"export": {
+			"title": "Export",
+			"description": "Download your project's data. Exports are generated in the background and kept for 7 days.",
+			"recent": {
+				"title": "Recent exports",
+				"empty": "No exports yet."
+			},
+			"status": {
+				"pending": "Queued",
+				"processing": "Generating…",
+				"completed": "Ready",
+				"failed": "Failed",
+				"expired": "Expired"
+			},
+			"rows": "Tasks: {{count}}",
+			"availableUntil": "Available until {{date}}",
+			"download": "Download",
+			"failedMessage": "The export could not be generated. Please try again.",
+			"errors": {
+				"inProgress": "An export is already in progress for this project.",
+				"requestFailed": "Could not start the export. Please try again.",
+				"downloadFailed": "Could not download the export. Please try again.",
+				"expired": "This export has expired. Request a new one."
+			},
+			"noPermission": {
+				"title": "You don't have permission to export this project",
+				"description": "Ask a project owner or admin to grant you the export permission."
+			},
+			"archive": {
+				"title": "Project data (ZIP)",
+				"description": "Every task as CSV, with their comments and activities as separate CSV files, plus your documentation as Markdown files.",
+				"button": "Export project",
+				"inProgress": "Exporting…"
+			}
+		},
+		"docauto": {
+			"title": "Document forms",
+			"description": "The document template and the fields the \"Parse a scan into a form\" block pulls out of a scan and the \"Fill a document from a form\" block writes back. Automations only ever run a published version of a form.",
+			"newForm": "New form",
+			"editForm": "Open form",
+			"noPermission": {
+				"title": "No permission to edit document forms",
+				"description": "Forms belong to automations: ask a project administrator for permission to edit automations."
+			},
+			"empty": {
+				"title": "No forms yet",
+				"description": "Build a form from a template: upload a docx or xlsx, describe its fields, masks and rules, then publish it — and it appears in the automation blocks.",
+				"createForm": "Create a form"
+			},
+			"table": {
+				"name": "Name",
+				"format": "Format",
+				"fields": "Fields",
+				"fieldCount": "{{count}}",
+				"status": "Status"
+			},
+			"status": {
+				"draft": "Draft",
+				"published": "Published"
+			},
+			"editor": {
+				"createTitle": "New document form",
+				"editTitle": "Document form",
+				"description": "Template, fields and the checks a filled document must pass. Automations use the published version.",
+				"nameLabel": "Name",
+				"namePlaceholder": "For example: Handover act",
+				"descriptionLabel": "Description",
+				"optional": "(optional)",
+				"descriptionPlaceholder": "What this form is for",
+				"formatLabel": "Output format",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Filled into the uploaded Word template: each value takes the place of a placeholder.",
+					"xlsx": "Filled into the uploaded Excel template: each value goes into a cell placeholder.",
+					"json": "No template needed: values are stored in JSON under the field keys."
+				},
+				"templateLabel": "Document template",
+				"templateChoose": "Choose a file",
+				"templateReplace": "Replace the template",
+				"templateCurrent": "Template uploaded",
+				"markTemplate": "Mark up the template",
+				"templateHint": "A docx or xlsx file with placeholders where the values go.",
+				"jsonTemplateLabel": "JSON template",
+				"jsonTemplateChoose": "Choose a JSON file",
+				"jsonTemplateReplace": "Replace the JSON file",
+				"jsonTemplateClear": "Remove the JSON template",
+				"jsonTemplateHint": "The uploaded document becomes the template: key order, nesting and arrays are kept, and the output repeats them.",
+				"jsonTemplateInvalid": "That file is not valid JSON.",
+				"placeholdersHint": "You don't have to type placeholders by hand: select the place in Studio and pick a field, and fields with a label or a mask get marked up on their own.",
+				"jsonMarkupHint": "Mark the structure up in Studio: every field is bound to a path, and arrays become repeat groups. Publishing refuses a field without a path.",
+				"fieldsLabel": "Fields",
+				"fieldsHint": "The key names the value in the template and in JSON. The label and hint help the model when it is needed at all.",
+				"fieldsFromMarkupHint": "No fields yet: open the template markup and the document's own blocks become the list.",
+				"addField": "Add a field",
+				"fieldKey": "key",
+				"fieldLabel": "Label",
+				"fieldRequired": "required",
+				"fieldKeyMissing": "Give the field a key — the value has nowhere to go without it.",
+				"fieldKeyInvalid": "1-64 characters without spaces or braces.",
+				"fieldTypes": {
+					"text": "text",
+					"number": "number",
+					"date": "date",
+					"bool": "yes/no"
+				},
+				"removeField": "Remove the field",
+				"fieldMaskPlaceholder": "mask: @ ### @@ ###",
+				"fieldMaskHint": "The value's format mask",
+				"fieldSearchPlaceholder": "search regex",
+				"fieldHintPlaceholder": "hint for the model",
+				"maskHint": "A mask fixes the format: # is a digit, @ a Cyrillic letter, & a Latin letter, anything else is literal. \"@ ### @@ ###\" finds A111AA777 and writes it as \"А 111 АА 777\". A field with a mask or a pattern is filled without the model.",
+				"rulesLabel": "Checks",
+				"rulesHint": "What must hold in a parsed document. A blocking rule stops filling until it is fixed.",
+				"addRule": "Add a check",
+				"removeRule": "Remove the check",
+				"ruleField": "field",
+				"ruleFieldMissing": "The check points at a field with no key.",
+				"ruleKinds": {
+					"required": "required",
+					"regex": "matches a regex",
+					"range": "within a range",
+					"date": "is a date",
+					"equals_field": "equals another field",
+					"in": "one of the values",
+					"sum": "sum of the fields",
+					"llm": "checked by the model"
+				},
+				"rulePattern": "regular expression",
+				"ruleMin": "min",
+				"ruleMax": "max",
+				"ruleOther": "other fields, comma-separated",
+				"ruleValues": "allowed values, comma-separated",
+				"rulePrompt": "what the model must check",
+				"ruleMessage": "message on failure",
+				"ruleSeverity": {
+					"blocking": "blocking",
+					"warning": "warning"
+				},
+				"published": {
+					"body": "Version {{version}} is published — automations already run it.",
+					"missing": "The template lacks these placeholders: {{tokens}}. Those values will not reach the document."
+				},
+				"error": "Could not save the form. Check its fields and checks.",
+				"publishError": "Could not publish the form.",
+				"createHint": "Save the draft first, then publish it.",
+				"publishHint": "Draft edits reach automations only after you publish.",
+				"cancel": "Close",
+				"save": "Save the draft",
+				"publish": "Publish"
+			},
+			"studio": {
+				"auto": {
+					"button": "Automatically",
+					"title": "Mark up automatically",
+					"loading": "Looking for places in the template…",
+					"summary": "Found {{found}} of {{total}}, already marked: {{placed}}",
+					"apply": "Apply ({{picked}})",
+					"cancel": "Cancel",
+					"none": "Only unambiguous matches are used: a mask, a search pattern, or a label that appears once in the template.",
+					"unresolved": "Not found:",
+					"repeat": "row {{group}} becomes repeating",
+					"empty": "The template has no text to match against.",
+					"allPlaced": "Every field already has a place in the template.",
+					"error": "Automatic markup failed",
+					"reasons": {
+						"mask": "mask/search",
+						"blank": "blank after the label",
+						"label": "label and value",
+						"column": "table column",
+						"shape": "date format",
+						"path": "JSON name"
+					}
+				},
+				"title": "Template markup",
+				"open": "Mark up",
+				"back": "Back to the forms",
+				"modes": {
+					"canvas": "Page",
+					"structure": "Structure",
+					"tokens": "Placeholders",
+					"structureHint": "Select a block in the tree on the left, then select the fragment a value belongs to.",
+					"pickBlock": "Pick a block on the left to see its text."
+				},
+				"reset": "Reset markup",
+				"resetConfirm": "Reset the template to the file you uploaded? Placeholders and repeat markers will be lost.",
+				"publish": "Publish",
+				"publishBlocked": "Every field must be placed on the template, and a repeating row may only hold its own group's fields.",
+				"ready": "Every field is placed — the form can be published.",
+				"gapsTitle": "Not ready:",
+				"previewUnavailable": "The preview could not be rendered ({{reason}}), so the editor works in the structure tree.",
+				"canvas": {
+					"previousPage": "Previous page",
+					"nextPage": "Next page",
+					"zoomIn": "Zoom in",
+					"zoomOut": "Zoom out"
+				},
+				"tree": {
+					"search": "Find text in the template",
+					"empty": "Nothing matches.",
+					"blank": "empty paragraph",
+					"row": "Row {{row}}",
+					"repeats": "repeats {{group}}"
+				},
+				"fields": {
+					"title": "Fields",
+					"placedCount": "{{placed}} of {{total}} placed",
+					"pickField": "Pick a field to mark it up.",
+					"noBlock": "no block selected",
+					"label": "Label",
+					"type": "Type",
+					"required": "required",
+					"hint": "Hint for the model",
+					"types": {
+						"text": "text",
+						"number": "number",
+						"date": "date",
+						"bool": "yes/no"
+					},
+					"status": {
+						"placed": "placed",
+						"missing": "not placed",
+						"duplicated": "placed twice",
+						"bound": "bound to a path"
+					},
+					"orphans": "The template also carries placeholders with no field: {{tokens}}.",
+					"tokenHint": "The value is written in place of {{token}}.",
+					"placeholderWarning": "This field's placeholder is not a {{key}} token, so it must match the template text exactly.",
+					"save": "Save the field"
+				},
+				"place": {
+					"title": "Placement",
+					"selection": "Selected: «{{text}}»",
+					"hint": "Select a fragment of the template, or place the field on a whole block.",
+					"selectionAction": "Mark the selection",
+					"blockAction": "Mark the whole block",
+					"remove": "Remove the placeholder",
+					"useJsonTree": "Pick a path in the JSON tree."
+				},
+				"mask": {
+					"title": "Mask",
+					"fromSample": "From a sample",
+					"samplePlaceholder": "Paste a real value, e.g. А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Normalised: {{value}}",
+					"short": "The value fills {{filled}} of {{total}} slots.",
+					"letters": "# is a digit, @ a Cyrillic letter, & a Latin letter, anything else is literal."
+				},
+				"anchor": {
+					"title": "Anchor",
+					"labelPlaceholder": "The label printed next to the value",
+					"right": "to the right",
+					"below": "below",
+					"hint": "An unmasked text field is found by the label printed next to it. Automations apply the anchor; the markup only records it."
+				},
+				"repeat": {
+					"title": "Repeating group",
+					"none": "not in a group",
+					"groupPlaceholder": "group name, e.g. items",
+					"markRow": "Repeat this row",
+					"clearRow": "Remove the repeat",
+					"hint": "A repeating row is duplicated once per array element of the output."
+				},
+				"json": {
+					"path": "JSON path",
+					"bind": "Bind the path",
+					"available": "{{count}} paths, {{unbound}} unbound",
+					"empty": "The form has no JSON template. Upload one in the form editor to bind fields to paths."
+				},
+				"errors": {
+					"action": "Could not change the markup.",
+					"reset": "Could not reset the markup.",
+					"publish": "Could not publish the form."
+				}
+			}
+		},
+		"protocolTemplates": {
+			"title": "Meeting protocols",
+			"description": "A protocol is written from the transcript following a template: an instruction for the model and the sections the answer must contain.",
+			"newTemplate": "New template",
+			"builtIn": "Built-in",
+			"builtInName": "Base meeting protocol",
+			"builtInDescription": "Participants, discussion, decisions, action items and open questions. Used when a meeting has no template of its own.",
+			"default": "Default",
+			"sectionCount": "Sections: {{count}}",
+			"setAsDefault": "Make default",
+			"editTemplate": "Edit template",
+			"deleteTemplate": "Delete template",
+			"noPermission": {
+				"title": "You don't have permission to edit protocol templates",
+				"description": "Ask a project administrator to grant you the right to edit this project."
+			},
+			"empty": {
+				"title": "No templates yet",
+				"description": "Create a template to get protocols with the sections your team needs.",
+				"createTemplate": "Create template"
+			},
+			"table": {
+				"name": "Name",
+				"description": "Description",
+				"sections": "Sections"
+			},
+			"form": {
+				"createTitle": "New protocol template",
+				"editTitle": "Edit protocol template",
+				"description": "The model writes the protocol from the transcript using this instruction and these sections.",
+				"nameLabel": "Name",
+				"namePlaceholder": "For example: Weekly planning",
+				"descriptionLabel": "Description",
+				"descriptionPlaceholder": "What this template is for",
+				"optional": "(optional)",
+				"instructionLabel": "Instruction for the model",
+				"instructionPlaceholder": "Summarize the meeting from the transcript. Never invent facts that are not in it.",
+				"instructionHint": "Say how to write the protocol: tone, length, what to pay attention to. Facts must come from the transcript only.",
+				"sectionsLabel": "Sections",
+				"sectionsHint": "The model returns these headings in this order. Up to 12 sections.",
+				"addSection": "Add section",
+				"sectionTitlePlaceholder": "Section heading",
+				"sectionHintPlaceholder": "What belongs in this section",
+				"moveUp": "Move up",
+				"moveDown": "Move down",
+				"removeSection": "Remove section",
+				"defaultLabel": "Use for new meetings by default",
+				"defaultHint": "The default template is preselected when someone creates a protocol.",
+				"cancel": "Cancel",
+				"save": "Save",
+				"create": "Create template",
+				"errors": {
+					"nameTaken": "A template with this name already exists.",
+					"invalid": "Check the fields: a name and an instruction are required, and there can be no more than 12 sections.",
+					"saveFailed": "Could not save the template. Please try again."
+				}
+			},
+			"deleteDialog": {
+				"title": "Delete protocol template",
+				"confirmPrefix": "The template",
+				"confirmSuffix": "will be deleted. Protocols already created with it stay as they are.",
+				"defaultHint": "This template is the default. New protocols use the base template until another default is chosen.",
+				"cancel": "Cancel",
+				"delete": "Delete template",
+				"deleteFailed": "Could not delete the template. Please try again."
+			}
+		}
+	},
+	"taskStatuses": {
+		"deleteDialog": {
+			"title": "Delete status",
+			"confirmTextPrefix": "Delete",
+			"confirmTextSuffix": "? Tasks using this status will lose their status. This action cannot be undone.",
+			"deleteFailed": "Failed to delete status. Please try again.",
+			"isDefault": "The default status can't be deleted. Make another status the default first.",
+			"inUseByAutomation": "This status is used by an automation rule. Update or remove that rule first.",
+			"cancel": "Cancel",
+			"deleteStatus": "Delete status"
+		},
+		"formDialog": {
+			"editTitle": "Edit status",
+			"createTitle": "Create status",
+			"editDescription": "Update this workflow status.",
+			"createDescription": "Add a new status to the project workflow.",
+			"nameLabel": "Name",
+			"namePlaceholder": "e.g. In Review",
+			"categoryLabel": "Category",
+			"colorLabel": "Color",
+			"customColorTitle": "Custom color",
+			"cancel": "Cancel",
+			"saveChanges": "Save changes",
+			"createStatus": "Create status",
+			"errors": {
+				"nameInvalid": "Status name is empty or invalid.",
+				"categoryInvalid": "Invalid category selected.",
+				"saveFailed": "Failed to save status. Please try again."
+			}
+		}
+	},
+	"team": {
+		"title": "Team",
+		"subtitle": "Manage project members and roles",
+		"addMember": "Add Member",
+		"memberCount_one": "{{count}} member",
+		"memberCount_other": "{{count}} members",
+		"noPermission": {
+			"title": "You don't have permission to view members",
+			"description": "Ask a project admin to grant you the project.members.read permission."
+		},
+		"empty": {
+			"title": "No members yet",
+			"description": "Add teammates or AI agents to this project to get started.",
+			"addFirstMember": "Add first member"
+		},
+		"addMemberDialog": {
+			"title": "Add member",
+			"description": "Select a user and assign them a role in this project.",
+			"modeUser": "User",
+			"modeAgent": "AI Agent",
+			"userLabel": "User",
+			"agentLabel": "Agent",
+			"noAgentsAvailable": "No global agents available to invite.",
+			"change": "Change",
+			"searchPlaceholder": "Search by name or username…",
+			"noUsersMatch": "No users match your search.",
+			"noUsersAvailable": "No users available to add.",
+			"loadingMore": "Loading…",
+			"roleLabel": "Role",
+			"cancel": "Cancel",
+			"addMember": "Add member",
+			"errors": {
+				"addFailed": "Failed to add member. Please try again.",
+				"alreadyAdded": "This user or agent is already a member of the project.",
+				"roleForbidden": "You don't have permission to assign one of these roles.",
+				"roleNotFound": "That role no longer exists. Please choose another role."
+			},
+			"modeServiceAccount": "Service account",
+			"serviceAccountLabel": "Service account",
+			"noServiceAccountsAvailable": "No service accounts available to add.",
+			"searchAgentsPlaceholder": "Search by name or handle…",
+			"noAgentsMatch": "No agents match your search.",
+			"searchServiceAccountsPlaceholder": "Search by name or description…",
+			"noServiceAccountsMatch": "No service accounts match your search."
+		},
+		"roleChip": {
+			"changeRole": "Change role",
+			"dialogDescription": "Choose the roles for {{name}}. A member keeps at least one role.",
+			"assign": "Assign role",
+			"assigning": "Assigning…",
+			"errors": {
+				"memberNotFound": "This member is no longer part of the project.",
+				"roleForbidden": "You don't have permission to assign or remove one of these roles.",
+				"roleNotFound": "That role no longer exists.",
+				"changeFailed": "Failed to change role."
+			}
+		},
+		"memberRow": {
+			"removeMember": "Remove member",
+			"agentBadge": "Agent",
+			"actions": "Member actions",
+			"serviceAccountBadge": "Service account"
+		},
+		"descriptionChip": {
+			"edit": "Edit description",
+			"title": "Description",
+			"hint": "Shown to Jev when deciding whether to assign this person a task in Auto mode.",
+			"placeholder": "What does this person work on?",
+			"save": "Save",
+			"saveFailed": "Failed to save description."
+		},
+		"removeDialog": {
+			"title": "Remove member",
+			"removePrefix": "Remove",
+			"fromInfix": "from",
+			"confirmSuffix": "? They will lose access immediately.",
+			"removeFailed": "Failed to remove member. Please try again.",
+			"cancel": "Cancel",
+			"remove": "Remove"
+		},
+		"filters": {
+			"searchPlaceholder": "Search by name or username…",
+			"searchLabel": "Search members",
+			"roleLabel": "Filter by role",
+			"allRoles": "All",
+			"clearSearch": "Clear search",
+			"showingOf": "Showing {{shown}} of {{total}}"
+		},
+		"noMatch": {
+			"title": "No members match",
+			"description": "Try a different search or role filter.",
+			"clear": "Clear filters"
+		}
+	},
+	"aiChat": {
+		"chatWithAgent": "Chat with AI Agent",
+		"newConversation": "New conversation",
+		"agentLabel": "Agent",
+		"selectAgentPlaceholder": "Select an agent…",
+		"selectAgentFirst": "Please select an agent first.",
+		"noAgentsAvailable": "No agents available yet.",
+		"autoAgent": "Auto",
+		"resolvingAgent": "Choosing an agent…"
+	},
+	"taskTypes": {
+		"deleteDialog": {
+			"title": "Delete task type",
+			"confirmTextPrefix": "Delete",
+			"confirmTextSuffix": "? Tasks using this type will lose their type assignment. This action cannot be undone.",
+			"deleteFailed": "Failed to delete task type. Please try again.",
+			"isDefault": "The default type can't be deleted. Make another type the default first.",
+			"isSystem": "System types can't be deleted.",
+			"cancel": "Cancel",
+			"deleteType": "Delete type"
+		},
+		"formDialog": {
+			"editTitle": "Edit task type",
+			"createTitle": "Create task type",
+			"editDescription": "Update this task type.",
+			"createDescription": "Add a new type to categorise tasks in this project.",
+			"nameLabel": "Name",
+			"namePlaceholder": "e.g. Bug, Feature, Story",
+			"iconLabel": "Icon",
+			"optional": "(optional)",
+			"clear": "Clear",
+			"colorLabel": "Color",
+			"customColorTitle": "Custom color",
+			"descriptionLabel": "Description",
+			"descriptionPlaceholder": "Describe when to use this type…",
+			"cancel": "Cancel",
+			"saveChanges": "Save changes",
+			"createType": "Create type",
+			"errors": {
+				"nameInvalid": "Type name is empty or invalid.",
+				"nameReserved": "That name is reserved for a built-in type.",
+				"saveFailed": "Failed to save task type. Please try again.",
+				"isSystem": "System types can't be edited."
+			}
+		}
+	},
+	"taskDetail": {
+		"common": {
+			"empty": "Empty",
+			"dash": "—",
+			"unassigned": "Unassigned",
+			"none": "None"
+		},
+		"notFound": {
+			"title": "Task not found",
+			"description": "This task may have been deleted or the link is invalid.",
+			"ariaLabel": "Task detail",
+			"backToProject": "Back to project",
+			"projectFallback": "Project"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this task",
+			"description": "Ask a project admin to grant you the tasks.read permission."
+		},
+		"header": {
+			"created": "Created {{date}}",
+			"copied": "Copied!",
+			"share": "Share",
+			"taskActions": "Task actions",
+			"delete": "Delete",
+			"closeTaskDetail": "Close task detail",
+			"deleteDialog": {
+				"title": "Delete task?",
+				"description": "This permanently deletes \"{{title}}\" and all of its data. This action cannot be undone.",
+				"cancel": "Cancel",
+				"delete": "Delete"
+			}
+		},
+		"properties": {
+			"title": "Properties",
+			"status": "Status",
+			"dates": "Dates",
+			"type": "Type",
+			"assignees": "Assignees",
+			"autoAssign": "Auto",
+			"importance": "Importance",
+			"none": "None",
+			"storyPoints": "Story Points",
+			"tags": "Tags",
+			"reporter": "Reporter",
+			"sprint": "Sprint",
+			"productBacklog": "Product Backlog",
+			"sprintNotStarted": "(not started)",
+			"epic": "Epic",
+			"viewEpic": "View epic",
+			"removeEpic": "Remove epic",
+			"parent": "Parent",
+			"viewParent": "View parent",
+			"removeParent": "Remove parent",
+			"addFields": "Add fields",
+			"sprintGroup": {
+				"active": "Active",
+				"planned": "Upcoming",
+				"completed": "Completed"
+			}
+		},
+		"description": {
+			"title": "Description",
+			"writeWithAI": "Write with AI",
+			"writeWithAIDialog": {
+				"searchAgents": "Search agents…",
+				"title": "Write with AI",
+				"description": "Select an agent to write the task description.",
+				"noAgents": "No agents configured for this project.",
+				"cancel": "Cancel",
+				"starting": "Starting...",
+				"writeButton": "Write description"
+			}
+		},
+		"subtasks": {
+			"title": "Subtasks",
+			"addButton": "Add subtask",
+			"titlePlaceholder": "Subtask title…",
+			"empty": "No subtasks yet",
+			"loadMore": "Load more subtasks",
+			"loadingMore": "Loading more…"
+		},
+		"links": {
+			"title": "Linked Tasks",
+			"addButton": "Add Link",
+			"openTask": "Open task",
+			"removeLink": "Remove link",
+			"empty": "No linked tasks",
+			"errors": {
+				"alreadyExists": "This link already exists.",
+				"cannotLinkSelf": "A task can't be linked to itself.",
+				"crossProject": "Tasks can only be linked within the same project.",
+				"createFailed": "Failed to add the link. Please try again.",
+				"notFound": "This link was already removed.",
+				"deleteFailed": "Failed to remove the link. Please try again."
+			}
+		},
+		"attachments": {
+			"title": "Attachments",
+			"uploadLabel": "Upload attachment",
+			"dropZoneTitle": "Drop your files here to upload",
+			"dropZoneSubtitle": "or click to browse",
+			"previewLabel": "Preview {{fileName}}",
+			"downloadLabel": "Download {{fileName}}",
+			"deleteLabel": "Delete {{fileName}}",
+			"unitBytes_one": "{{count}} B",
+			"unitBytes_other": "{{count}} B",
+			"unitKilobytes": "{{value}} KB",
+			"unitMegabytes": "{{value}} MB",
+			"errors": {
+				"invalid": "That file can't be uploaded. Please choose a different file.",
+				"uploadFailed": "Failed to upload the file. Please try again.",
+				"notFound": "This attachment was already deleted.",
+				"deleteFailed": "Failed to delete the attachment. Please try again."
+			}
+		},
+		"addFieldDialog": {
+			"title": "Create custom field",
+			"displayNameLabel": "Display name",
+			"displayNamePlaceholder": "e.g. Release Tag",
+			"fieldKeyLabel": "Field key",
+			"fieldKeyPlaceholder": "release_tag",
+			"fieldTypeLabel": "Field type",
+			"requiredLabel": "Required",
+			"cancel": "Cancel",
+			"creating": "Creating…",
+			"createField": "Create field",
+			"fieldTypes": {
+				"text": "Text",
+				"number": "Number",
+				"date": "Date",
+				"checkbox": "Checkbox",
+				"select": "Select",
+				"multiSelect": "Multi-Select",
+				"url": "URL",
+				"longText": "Long text"
+			}
+		},
+		"addTaskLinkModal": {
+			"title": "Link task",
+			"relationship": "Relationship",
+			"searchPlaceholder": "Search tasks by title or number...",
+			"loadingTasks": "Loading tasks…",
+			"noTasksFound": "No tasks found",
+			"loadError": "Couldn't load tasks. Please try again.",
+			"linkTypes": {
+				"blocks": {
+					"label": "Blocks",
+					"description": "This task must be completed before the other"
+				},
+				"isBlockedBy": {
+					"label": "Is blocked by",
+					"description": "This task cannot start until the other is done"
+				},
+				"relatesTo": {
+					"label": "Relates to",
+					"description": "These tasks are related but not dependent"
+				},
+				"duplicates": {
+					"label": "Duplicates",
+					"description": "This task is a duplicate of the other"
+				}
+			}
+		},
+		"propertyField": {
+			"dateEditor": {
+				"dueTime": "Due time",
+				"clearTime": "Clear time",
+				"datePlaceholder": "Date",
+				"clearDate": "Clear date",
+				"startDate": "Start date",
+				"dueDate": "Due date",
+				"clearDates": "Clear dates"
+			},
+			"storyPointsEditor": {
+				"decrease": "Decrease story points",
+				"increase": "Increase story points"
+			},
+			"tagsEditor": {
+				"addTag": "Add tag",
+				"addTagPlaceholder": "Add tag..."
+			},
+			"multiSelectEditor": {
+				"addOption": "Add option"
+			}
+		},
+		"panel": {
+			"priority": "Priority",
+			"assignee": "Assignee",
+			"assigned": "Assigned",
+			"sprint": "Sprint",
+			"created": "Created",
+			"updated": "Updated"
+		},
+		"activity": {
+			"none": "none",
+			"system": "System",
+			"created": "created this task",
+			"deleted": "deleted this task",
+			"updated": "updated this task",
+			"changedStatus": "changed status from \"{{oldVal}}\" to \"{{newVal}}\"",
+			"setStatus": "set status to \"{{newVal}}\"",
+			"clearedStatus": "cleared status",
+			"changedType": "changed type from \"{{oldVal}}\" to \"{{newVal}}\"",
+			"setType": "set type to \"{{newVal}}\"",
+			"clearedType": "cleared type",
+			"renamed": "renamed from \"{{oldVal}}\" to \"{{newVal}}\"",
+			"setTitle": "set title to \"{{newVal}}\"",
+			"changedPriority": "changed priority from {{oldVal}} to {{newVal}}",
+			"setPriority": "set priority to {{newVal}}",
+			"changedAssignee": "changed assignee from {{oldName}} to {{newName}}",
+			"assignedTo": "assigned to {{newName}}",
+			"removedAssignee": "removed assignee {{oldName}}",
+			"changedReporter": "changed reporter from {{oldName}} to {{newName}}",
+			"setReporter": "set reporter to {{newName}}",
+			"removedReporter": "removed reporter {{oldName}}",
+			"movedSprint": "moved from sprint \"{{oldSprint}}\" to \"{{newSprint}}\"",
+			"addedToSprint": "added to sprint \"{{newSprint}}\"",
+			"removedFromSprint": "removed from sprint \"{{oldSprint}}\"",
+			"setParentTask": "set parent task",
+			"removedParentTask": "removed parent task",
+			"changedDueDate": "changed due date from {{oldVal}} to {{newVal}}",
+			"setDueDate": "set due date to {{newVal}}",
+			"removedDueDate": "removed due date",
+			"changedStartDate": "changed start date from {{oldVal}} to {{newVal}}",
+			"setStartDate": "set start date to {{newVal}}",
+			"removedStartDate": "removed start date",
+			"updatedDescription": "updated description",
+			"updatedTags": "updated tags",
+			"updatedCustomFields": "updated custom fields",
+			"updatedField": "updated {{field}}",
+			"addedAttachment": "added attachment",
+			"addedAttachmentNamed": "added attachment: {{fileName}}",
+			"removedAttachment": "removed attachment",
+			"removedAttachmentNamed": "removed attachment: {{fileName}}",
+			"linkTypeBlocks": "blocks",
+			"linkTypeRelatedTo": "related to",
+			"linkTypeDuplicates": "duplicates",
+			"addedTaskLink": "added task link ({{linkType}})",
+			"removedTaskLink": "removed task link",
+			"startedAiSession": "started an AI session",
+			"watchSession": "Watch session",
+			"madeChange": "made a change",
+			"descriptionChangeDiff": "Description change diff",
+			"autoAssignSkippedLowConfidence": "couldn't confidently pick an assignee ({{confidence}}% confidence) — left the task unassigned",
+			"autoAssignSkipped": "skipped auto-assign — left the task unassigned"
+		},
+		"searchableList": {
+			"searchPlaceholder": "Search…",
+			"noResults": "No matches"
+		},
+		"git": {
+			"branches": "Branches",
+			"pullRequests": "Pull requests",
+			"linkBranch": "Link branch",
+			"newBranch": "New branch",
+			"linkPullRequest": "Link pull request",
+			"noBranches": "No branches linked yet.",
+			"noPullRequests": "No pull requests linked yet.",
+			"by": "by {{author}}",
+			"unlink": "Unlink",
+			"unlinkPullRequest": "Unlink pull request {{name}}",
+			"unlinkBranch": "Unlink branch {{name}}",
+			"copyCheckout": "Copy checkout command",
+			"copy": "Copy",
+			"copied": "Copied",
+			"state": {
+				"open": "Open",
+				"draft": "Draft",
+				"merged": "Merged",
+				"closed": "Closed"
+			},
+			"ci": {
+				"passing": "CI passing",
+				"failing": "CI failing",
+				"pending": "CI running",
+				"failingNames": "Failing: {{names}}",
+				"counts": "{{passed}} of {{total}} checks passed"
+			},
+			"forms": {
+				"selectRepository": "Select a repository…",
+				"cancel": "Cancel",
+				"pullRequest": "Pull request",
+				"pullRequestHint": "Paste a link to the pull request, or enter its number.",
+				"willLink": "Will link {{what}} from {{repository}}",
+				"repository": "Repository",
+				"linkPullRequest": "Link pull request",
+				"existingBranch": "Existing branch",
+				"branchHint": "Enter a branch name, or paste a link to it.",
+				"linkBranch": "Link branch",
+				"branchType": "Type",
+				"branchName": "Branch name",
+				"branchFrom": "Branch from",
+				"branchFromHint": "Optional — defaults to the repository's default branch.",
+				"createBranch": "Create branch",
+				"orLocally": "Or create it locally"
+			},
+			"errors": {
+				"notFound": "It wasn't found in that repository.",
+				"rejected": "The Git platform refused the request for this repository.",
+				"unavailable": "The Git provider is temporarily unavailable. Try again.",
+				"noIdentity": "No Git identity can act on this repository.",
+				"forbidden": "You don't have access to do that.",
+				"generic": "Something went wrong. Try again.",
+				"repoNotLinked": "\"{{repository}}\" isn't linked to this project.",
+				"selectRepository": "Select a repository.",
+				"invalidNumber": "Enter a number or paste a link.",
+				"branchRequired": "Enter a branch name or paste a link.",
+				"createRefused": "The platform couldn't create that branch (the name may be taken or invalid)."
+			}
+		}
+	},
+	"portForwardDetail": {
+		"notFound": {
+			"title": "Port forward not found",
+			"description": "This port forward may have been deleted or the link is invalid.",
+			"ariaLabel": "Port forward detail",
+			"backToEnvironment": "Back to environment"
+		},
+		"noPermission": {
+			"title": "You don't have access to this environment",
+			"description": "Ask a project admin to grant you access before you can view this port forward."
+		},
+		"tabs": {
+			"overview": "Overview",
+			"comments": "Comments"
+		},
+		"overview": {
+			"containerPort": "Container port {{port}}",
+			"hostPort": "Host port",
+			"unassigned": "Not assigned yet",
+			"createdAt": "Created {{date}}",
+			"open": "Open",
+			"delete": "Delete",
+			"deleteDialog": {
+				"title": "Delete port forward?",
+				"description_one": "This also deletes {{count}} comment made through this port forward. This action cannot be undone.",
+				"description_other": "This also deletes {{count}} comments made through this port forward. This action cannot be undone.",
+				"cancel": "Cancel",
+				"confirm": "Delete"
+			}
+		},
+		"comments": {
+			"empty": "No comments yet. Install the Interstorm PRO browser extension to comment directly on elements of this port forward's preview.",
+			"status": {
+				"open": "Open",
+				"resolved": "Resolved"
+			},
+			"replyCount_one": "{{count}} reply",
+			"replyCount_other": "{{count}} replies",
+			"resolve": "Resolve",
+			"reopen": "Reopen",
+			"createTask": "Create task",
+			"taskCreated": "Task created",
+			"errors": {
+				"alreadyHasTask": "A task has already been created for this comment.",
+				"creationInProgress": "Task creation is already in progress for this comment.",
+				"createTaskFailed": "Failed to create the task. Please try again."
+			}
+		}
+	},
+	"commentDetail": {
+		"notFound": {
+			"title": "Comment not found",
+			"description": "This comment may have been deleted or the link is invalid.",
+			"ariaLabel": "Comment detail",
+			"backToPortForward": "Back to port forward"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this comment",
+			"description": "Ask a project admin to grant you the annotations.read permission."
+		},
+		"header": {
+			"createdAt": "Commented {{date}}"
+		},
+		"context": {
+			"title": "Context",
+			"pagePath": "Page",
+			"elementSelector": "Element selector",
+			"accessibleName": "Accessible name",
+			"consoleErrors": "Console errors",
+			"noConsoleErrors": "No console errors captured",
+			"failedRequests": "Failed requests",
+			"noFailedRequests": "No failed requests captured"
+		},
+		"thread": {
+			"replyPlaceholder": "Write a reply…",
+			"reply": "Reply",
+			"errors": {
+				"bodyEmpty": "Reply can't be empty.",
+				"replyFailed": "Failed to post the reply. Please try again."
+			}
+		},
+		"actions": {
+			"create": "Create",
+			"createConversation": "Create conversation",
+			"copyLink": "Copy link",
+			"linkCopied": "Copied!"
+		}
+	},
+	"epicPicker": {
+		"searchPlaceholder": "Search epics…",
+		"noEpicsFound": "No matching epics",
+		"noEpicsYet": "No epics in this project yet",
+		"loadingMore": "Loading…"
+	},
+	"board": {
+		"common": {
+			"none": "None"
+		},
+		"view": {
+			"noTasks": "No tasks",
+			"loading": "Loading…",
+			"viewMore": "View more",
+			"expandColumn": "Expand column",
+			"collapseColumn": "Collapse column"
+		},
+		"taskCard": {
+			"unassigned": "Unassigned",
+			"priorityLabel": "Priority",
+			"reporterTitle": "Reporter",
+			"epicLabel": "Epic",
+			"noEpic": "No Epic",
+			"storyPointsTitle": "Story Points",
+			"moveLeft": "Move to previous column",
+			"moveRight": "Move to next column"
+		},
+		"taskContextMenu": {
+			"open": "Open task",
+			"moveTo": "Move to",
+			"status": "Status",
+			"assignee": "Assignee",
+			"unassigned": "Unassigned",
+			"type": "Type",
+			"priority": "Priority",
+			"epic": "Epic",
+			"noEpic": "No epic",
+			"copyId": "Copy task ID ({{id}})",
+			"copyLink": "Copy link",
+			"delete": "Delete task"
+		},
+		"listGroup": {
+			"columnHeaders": {
+				"id": "ID",
+				"title": "Title"
+			},
+			"loading": "Loading…",
+			"viewMore": "View more",
+			"startSprint": "Start sprint",
+			"newSprint": "New sprint",
+			"noTasks": "No tasks"
+		},
+		"taskRow": {
+			"columnHeaders": {
+				"type": "Type",
+				"importance": "Importance",
+				"storyPoints": "SP",
+				"status": "Status",
+				"assignee": "Assignee",
+				"reporter": "Reporter",
+				"startDate": "Start Date",
+				"dueDate": "Due Date",
+				"epic": "Epic",
+				"created": "Created",
+				"tags": "Tags"
+			},
+			"unassigned": "Unassigned",
+			"noEpic": "No Epic"
+		},
+		"addTaskRow": {
+			"addTask": "Add task",
+			"placeholder": "Task title…",
+			"cancel": "Cancel",
+			"create": "Create"
+		},
+		"taskTypeSelector": {
+			"noType": "—"
+		},
+		"backlog": {
+			"title": "Product Backlog",
+			"description": "All work items not assigned to a sprint."
+		},
+		"subtasks": {
+			"expand": "Expand {{n}} subtasks",
+			"collapse": "Collapse {{n}} subtasks",
+			"progress": "{{done}} of {{n}} subtasks done",
+			"loading": "Loading subtasks",
+			"loadError": "Couldn't load subtasks.",
+			"retry": "Retry",
+			"matching": "{{n}} of {{total}} subtasks match the current filters",
+			"noMatch": "No subtasks match the current filters",
+			"loadMore": "Load more subtasks",
+			"add": "Add subtask",
+			"addPlaceholder": "Subtask title"
+		}
+	},
+	"conversationsPage": {
+		"back": "Back",
+		"title": "Conversations",
+		"triggerChat": "Chat",
+		"sandboxChip": "in sandbox",
+		"triggerWriteDescription": "Write description",
+		"triggerTask": "Task",
+		"triggerAutomation": "Automation",
+		"usageTitle": "{{tokens}} tokens · {{cost}}",
+		"prOpened": "PR opened",
+		"moreActions": "More actions",
+		"tabs": {
+			"label": "Conversation list",
+			"dialogs": "Dialogs",
+			"runs": "Runs"
+		},
+		"dialogs": {
+			"new": "New dialog",
+			"empty": {
+				"title": "No dialogs yet",
+				"description": "Ask an agent a question to start one — every dialog stays in this list, with its full history."
+			}
+		},
+		"rename": {
+			"menuLabel": "Rename",
+			"dialogTitle": "Rename conversation",
+			"placeholder": "Conversation name",
+			"cancel": "Cancel",
+			"confirm": "Rename",
+			"renaming": "Renaming…",
+			"error": "Couldn't rename the conversation. Please try again."
+		},
+		"delete": {
+			"menuLabel": "Delete",
+			"dialogTitle": "Delete conversation?",
+			"dialogDescription": "This permanently deletes \"{{title}}\" and its history. This can't be undone.",
+			"cancel": "Cancel",
+			"confirm": "Delete",
+			"error": "Couldn't delete the conversation. Please try again."
+		},
+		"filters": {
+			"searchAgents": "Search agents…",
+			"title": "Filters",
+			"agent": "Agent",
+			"status": "Status",
+			"type": "Type",
+			"dateRange": "Date range",
+			"searchPlaceholder": "Search messages…",
+			"dateFrom": "From",
+			"dateTo": "To",
+			"clearAll": "Clear filters"
+		},
+		"list": {
+			"noPermission": {
+				"title": "You don't have permission to view conversations",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"empty": {
+				"title": "No conversations yet",
+				"description": "Conversations start when a task is assigned to an agent or someone messages one."
+			},
+			"emptyFiltered": {
+				"title": "No matching conversations",
+				"description": "Try adjusting or clearing your filters."
+			}
+		},
+		"detail": {
+			"empty": {
+				"title": "No conversation selected",
+				"description": "Select a conversation from the list to view it."
+			}
+		}
+	},
+	"layout": {
+		"shell": {
+			"newSprint": "New sprint",
+			"renameView": "Rename view",
+			"deleteView": "Delete view",
+			"searchTasksPlaceholder": "Search tasks…",
+			"pluginNotAvailable": "Plugin not available",
+			"columnsTruncated": "Only the first {{max}} columns are shown; some tasks are not in any column. Narrow the view with a filter to see the rest.",
+			"viewErrors": {
+				"isLastView": "This is the last view and can't be deleted.",
+				"deleteFailed": "Failed to delete the view. Please try again.",
+				"reorderInvalid": "The view list changed elsewhere. Refresh the page and try again.",
+				"reorderFailed": "Failed to reorder views. Please try again."
+			}
+		},
+		"viewSettings": {
+			"viewSettingsAriaLabel": "View settings",
+			"title": "View settings",
+			"onlyVisibleToYou": "Only visible to you",
+			"chooseFields": "Choose fields",
+			"back": "← Back",
+			"clearFilters": "Clear filters",
+			"display": "Display",
+			"filters": "Filters",
+			"noSelection": "—",
+			"titleField": "Title",
+			"fieldsLabel": "Fields",
+			"columnByLabel": "Column by",
+			"swimlanesLabel": "Swimlanes",
+			"sortByLabel": "Sort by",
+			"fieldSumLabel": "Field sum",
+			"initialSizeLabel": "Initial size",
+			"perPageLabel": "Per page",
+			"sprintsLabel": "Sprints",
+			"statusesLabel": "Statuses",
+			"assigneesLabel": "Assignees",
+			"taskTypesLabel": "Task types",
+			"startDateLabel": "Start Date",
+			"dueDateLabel": "Due Date",
+			"importanceLabel": "Importance",
+			"storyPointsLabel": "Story Points",
+			"tagsLabel": "Tags",
+			"reset": "Reset",
+			"saving": "Saving…",
+			"save": "Save",
+			"saveOnlyForMe": "Save only for me",
+			"saveForEveryone": "Save for everyone",
+			"sprintFilter": {
+				"noSprints": "No sprints",
+				"allSprints": "All sprints"
+			},
+			"statusFilter": {
+				"noStatuses": "No statuses",
+				"allStatuses": "All statuses",
+				"clear": "Clear",
+				"all": "All"
+			},
+			"assigneeFilter": {
+				"allAssignees": "All assignees",
+				"noMembers": "No members",
+				"unassigned": "Unassigned"
+			},
+			"taskTypeFilter": {
+				"normalTypes": "Normal types",
+				"allNormalTypesDynamic": "All normal types (dynamic)",
+				"systemTypes": "System types",
+				"noTaskTypes": "No task types"
+			},
+			"customFieldFilter": {
+				"allValues": "All values",
+				"noOptions": "No options",
+				"min": "Min",
+				"max": "Max",
+				"containsPlaceholder": "Contains…"
+			},
+			"importanceFilter": {
+				"allLevels": "All levels"
+			},
+			"tagsFilter": {
+				"addTag": "Add tag",
+				"addTagPlaceholder": "Add tag..."
+			},
+			"subtasksLabel": "Subtasks",
+			"subtasksCollapsed": "Nested, collapsed",
+			"subtasksExpanded": "Nested, expanded",
+			"subtasksHidden": "Hidden (flat list)",
+			"ganttDependenciesLabel": "Dependency arrows",
+			"ganttDependenciesShown": "Shown",
+			"ganttDependenciesHidden": "Hidden",
+			"unsavedBadge": "Unsaved changes",
+			"unsavedTitle": "Discard unsaved changes?",
+			"unsavedDescription": "You changed this view’s settings but haven’t saved them. Save them, or discard to go back to the last saved settings.",
+			"keepEditing": "Keep editing",
+			"discard": "Discard"
+		},
+		"gantt": {
+			"taskColumnLabel": "Task",
+			"noTasksToDisplay": "No tasks to display",
+			"noDatesSet": "No dates set",
+			"dateRangeTooltip": "{{start}} → {{end}}",
+			"startDateTooltip": "Start: {{date}}",
+			"dueDateTooltip": "Due: {{date}}",
+			"loading": "Loading…",
+			"viewMore": "View more",
+			"zoomLabel": "Zoom",
+			"zoom": {
+				"day": "Day",
+				"week": "Week",
+				"month": "Month",
+				"quarter": "Quarter",
+				"year": "Year"
+			},
+			"today": "Today",
+			"jumpToToday": "Jump to today",
+			"quarterLabel": "Q{{n}}",
+			"startsBeforeBlocker": "Starts before “{{title}}” ends",
+			"resizeStart": "Drag to change the start date",
+			"resizeEnd": "Drag to change the due date",
+			"rescheduled": "Rescheduled “{{title}}”",
+			"undo": "Undo",
+			"rescheduleFailed": "Couldn't reschedule the task"
+		},
+		"newViewPopover": {
+			"addView": "Add view",
+			"addViewAriaLabel": "Add view",
+			"title": "New view",
+			"viewNameLabel": "View name",
+			"defaultName": "New {{layout}}",
+			"layoutLabel": "Layout",
+			"creating": "Creating…",
+			"createView": "Create view",
+			"layouts": {
+				"board": "Board",
+				"table": "Table",
+				"gantt": "Gantt",
+				"plugin": "Plugin"
+			}
+		},
+		"renameViewDialog": {
+			"title": "Rename view",
+			"cancel": "Cancel",
+			"renaming": "Renaming…",
+			"rename": "Rename"
+		},
+		"startSprintModal": {
+			"title": "Start sprint",
+			"alreadyActiveWarning": "\"{{name}}\" is already active in this project. Starting this sprint won't stop it.",
+			"nameLabel": "Name",
+			"goalLabel": "Goal",
+			"optional": "(optional)",
+			"goalPlaceholder": "What should this sprint achieve?",
+			"startDateLabel": "Start date",
+			"endDateLabel": "End date",
+			"error": "Failed to start sprint. Please try again.",
+			"cancel": "Cancel",
+			"starting": "Starting…",
+			"startSprint": "Start sprint"
+		},
+		"timeline": {
+			"title": "Timeline",
+			"description": "Epics and long-horizon planning on a Gantt chart."
+		},
+		"sprintDetail": {
+			"notFound": "Sprint not found or access denied.",
+			"statusActive": "Active",
+			"statusPlanned": "Draft",
+			"statusCompleted": "Completed",
+			"description": "{{status}} sprint",
+			"descriptionWithStartDate": "{{status}} sprint · started {{date}}",
+			"editSprint": "Edit sprint",
+			"startSprint": "Start sprint",
+			"editSprintModal": {
+				"title": "Edit sprint",
+				"nameLabel": "Name",
+				"goalLabel": "Goal",
+				"optional": "(optional)",
+				"goalPlaceholder": "What should this sprint achieve?",
+				"startDateLabel": "Start date",
+				"dueDateLabel": "Due date",
+				"dateRangeError": "Due date can't be before the start date.",
+				"error": "Failed to update sprint. Please try again.",
+				"cancel": "Cancel",
+				"saving": "Saving…",
+				"save": "Save changes",
+				"delete": "Delete sprint",
+				"deleteError": "Could not delete the sprint. Please try again."
+			},
+			"completeSprint": "Complete sprint",
+			"completeSprintModal": {
+				"title": "Complete sprint",
+				"willBeMovedTo_one": "{{count}} incomplete task will be moved to:",
+				"willBeMovedTo_other": "{{count}} incomplete tasks will be moved to:",
+				"noIncompleteTasks": "No incomplete tasks remain in this sprint.",
+				"productBacklog": "Product Backlog",
+				"unassignedHint": "Tasks will be unassigned from any sprint",
+				"cancel": "Cancel",
+				"completing": "Completing…",
+				"completeSprint": "Complete sprint",
+				"alreadyComplete": "This sprint has already been completed.",
+				"completeFailed": "Failed to complete the sprint. Please try again."
+			},
+			"deleteSprintModal": {
+				"title": "Delete sprint?",
+				"message": "\"{{name}}\" will be permanently deleted. Its tasks return to the product backlog. This can't be undone.",
+				"cancel": "Cancel",
+				"confirm": "Delete sprint",
+				"deleting": "Deleting…"
+			}
+		},
+		"conversation": {
+			"agentsFallback": "Agents"
+		}
+	},
+	"priority": {
+		"none": "None",
+		"low": "Low",
+		"medium": "Medium",
+		"high": "High",
+		"critical": "Critical"
+	},
+	"viewUtils": {
+		"groups": {
+			"backlog": "Backlog",
+			"unassigned": "Unassigned",
+			"noReporter": "No Reporter",
+			"noType": "No Type",
+			"none": "None",
+			"yes": "Yes",
+			"no": "No"
+		},
+		"columnBy": {
+			"status": "Status",
+			"sprint": "Sprint",
+			"assignee": "Assignee",
+			"importance": "Importance",
+			"type": "Type",
+			"reporter": "Reporter",
+			"tags": "Tags"
+		},
+		"sortBy": {
+			"manual": "Manual",
+			"importance": "Importance",
+			"storyPoints": "Story Points",
+			"title": "Title",
+			"created": "Created",
+			"startDate": "Start Date",
+			"dueDate": "Due Date"
+		},
+		"swimlanes": {
+			"none": "None",
+			"assignee": "Assignee",
+			"importance": "Importance",
+			"type": "Type"
+		},
+		"fieldSum": {
+			"count": "Count",
+			"storyPoints": "Story Points"
+		},
+		"fields": {
+			"assignee": "Assignee",
+			"status": "Status",
+			"importance": "Importance",
+			"storyPoints": "Story Points",
+			"type": "Type",
+			"epic": "Epic",
+			"reporter": "Reporter",
+			"startDate": "Start Date",
+			"dueDate": "Due Date",
+			"created": "Created",
+			"tags": "Tags"
+		}
+	},
+	"automation": {
+		"list": {
+			"title": "Automation",
+			"subtitle": "React to task events with triggers, conditions, and actions",
+			"newAutomation": "New Automation",
+			"noPermission": {
+				"title": "You don't have permission to view automations",
+				"description": "Ask a project admin to grant you the workflows.read permission."
+			},
+			"empty": {
+				"title": "No automations yet",
+				"description": "Create an automation to react to task events with conditions and actions.",
+				"createFirst": "Create your first automation"
+			},
+			"noDescription": "No description",
+			"updated": "Updated {{time}}"
+		},
+		"status": {
+			"active": "Active",
+			"inactive": "Inactive"
+		},
+		"createDialog": {
+			"title": "New automation",
+			"nameLabel": "Name",
+			"namePlaceholder": "e.g. Bug triage",
+			"descriptionLabel": "Description",
+			"descriptionPlaceholder": "Optional details about this automation…",
+			"cancel": "Cancel",
+			"create": "Create"
+		},
+		"deleteDialog": {
+			"title": "Delete automation",
+			"body": "Are you sure you want to delete \"{{name}}\"? This cannot be undone.",
+			"cancel": "Cancel",
+			"confirm": "Delete"
+		},
+		"builder": {
+			"toggleActiveLabel": "Toggle whether this automation is active",
+			"runButton": "Run",
+			"genericError": "Something went wrong. Please try again.",
+			"taskLessTriggerConnectionError": "This trigger has no target task set, so it can only connect to a Call API or Trigger AI agent action — conditions and every other action need a task to run against.",
+			"collapseSidebar": "Collapse panel",
+			"expandSidebar": "Expand panel",
+			"tabGraph": "Graph",
+			"tabRuns": "Run history",
+			"tabCalls": "Calls",
+			"tabDependencyMap": "Dependency map"
+		},
+		"palette": {
+			"title": "Add node",
+			"addTrigger": "Add Trigger",
+			"addCondition": "Add Condition",
+			"addAction": "Add Action",
+			"builtIn": "Built-in",
+			"plugins": "Plugins",
+			"triggerGroups": {
+				"taskEvents": "Task events",
+				"sprintEvents": "Sprint events",
+				"scheduleWebhook": "Schedule & webhook",
+				"taskActivity": "Activity & subtasks",
+				"mailEvents": "Mail"
+			},
+			"git": "Git",
+			"actionGroups": {
+				"taskActions": "Task",
+				"flowActions": "Flow & integrations",
+				"sprintActions": "Sprint",
+				"documentActions": "Documents",
+				"dataActions": "Data",
+				"mailActions": "Mail"
+			}
+		},
+		"nodeKind": {
+			"trigger": "Trigger",
+			"condition": "Condition",
+			"action": "Action"
+		},
+		"canvas": {
+			"deleteEdge": "Delete connection",
+			"deleteNode": "Delete node"
+		},
+		"triggerTypes": {
+			"status_changed": "Status changed",
+			"task_created": "Task created",
+			"assignee_changed": "Assignee changed",
+			"priority_changed": "Priority changed",
+			"tag_added": "Tag added",
+			"due_date_reached": "Due date reached",
+			"predecessor_done": "Predecessor(s) done",
+			"cron": "Schedule",
+			"api_trigger": "Webhook",
+			"sprint_created": "Sprint created",
+			"sprint_started": "Sprint started",
+			"sprint_completed": "Sprint completed",
+			"sprint_deleted": "Sprint deleted",
+			"field_changed": "Field changed",
+			"comment_added": "Comment added",
+			"link_added": "Link added",
+			"attachment_added": "Attachment added",
+			"child_changed": "Subtask changed",
+			"mail_new_message": "New letter arrives"
+		},
+		"actionTypes": {
+			"update_task": "Update task",
+			"trigger_ai_agent": "Trigger AI agent",
+			"call_api": "Call API",
+			"wait": "Wait",
+			"update_sprint": "Update sprint",
+			"complete_sprint": "Complete sprint",
+			"create_task": "Create subtask",
+			"link_task": "Link task",
+			"add_comment": "Add comment",
+			"notify": "Send notification",
+			"docauto_parse_scan": "Parse scan into a form",
+			"docauto_fill_form": "Fill document form",
+			"docauto_verify_document": "Verify filled document",
+			"docauto_send_document": "Send document",
+			"drive_folder_files": "Files from a folder",
+			"mail_send": "Send a letter",
+			"mail_wait_reply": "Wait for a reply"
+		},
+		"conditionTypes": {
+			"jev_condition": "Jev Condition"
+		},
+		"nodeConfig": {
+			"save": "Save",
+			"cancel": "Cancel",
+			"remove": "Remove node",
+			"removeConfirmTitle": "Remove node",
+			"removeConfirmBody": "This removes the node from the graph, along with any of its connections.",
+			"removeConfirmAction": "Remove",
+			"genericFormHint": "This node type comes from a plugin that hasn't declared a config schema, so its settings are edited as raw JSON. Plugins that declare a configSchema in their manifest show UI fields here instead.",
+			"trigger": {
+				"anyStatus": "Any status",
+				"noConfigNeeded": "This trigger needs no configuration — it fires automatically whenever the event occurs.",
+				"statusLabel": "Status",
+				"tagLabel": "Tag",
+				"anyTag": "Any tag",
+				"dueDateOffsetLabel": "Offset (minutes)",
+				"dueDateOffsetHint": "0 = at due date, negative = before, positive = after",
+				"watchedTasksLabel": "Watched tasks",
+				"watchedTasksHint": "Fires once ALL of these tasks are in a \"done\" status",
+				"addWatchedTaskPlaceholder": "Add a task to watch…",
+				"targetTaskLabel": "Target task (optional)",
+				"targetTaskHint": "The task this automation runs against once every watched task above is done — a different task from its predecessors, re-evaluated using its own current state. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
+				"selectTaskPlaceholder": "Select a task…",
+				"searchTaskPlaceholder": "Search tasks…",
+				"noTasksFound": "No matching tasks",
+				"noTasksYet": "No tasks in this project yet",
+				"loadingMore": "Loading…",
+				"clearTargetTask": "Clear target task",
+				"cronExpressionLabel": "Cron expression",
+				"cronExpressionPlaceholder": "*/15 * * * *",
+				"cronExpressionHint": "Standard 5-field cron (minute hour day-of-month month day-of-week), evaluated in UTC",
+				"cronTargetTaskHint": "The task this automation runs against on every scheduled fire. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
+				"apiTriggerTargetTaskHint": "The task this automation runs against whenever the webhook below is called. Leave unset if this should only reach a Call API or Trigger AI agent action, which don't need a task.",
+				"webhookUrlLabel": "Webhook URL",
+				"webhookTokenLabel": "Webhook token",
+				"generateTokenButton": "Generate token",
+				"regenerateTokenButton": "Regenerate token",
+				"tokenShownOnceWarning": "Copy this token now — it won't be shown again.",
+				"copy": "Copy",
+				"copied": "Copied",
+				"webhookTokenHeaderHint": "Send this token in the X-Webhook-Token header when calling the webhook.",
+				"inputFieldsLabel": "Activation fields",
+				"inputFieldsHint": "The keys the caller sends as a JSON object. Each one becomes {{event.<key>}} for the whole graph and a condition field; the body itself arrives as {{event.raw}}.",
+				"inputKeyLabel": "Field key",
+				"inputKeyMissing": "Every field needs a key",
+				"inputKeyInvalid": "A key may only contain letters, digits and underscores",
+				"inputKeyReserved": "“raw” is reserved for the request body",
+				"inputKeyDuplicate": "This key is declared twice",
+				"inputEnumNeedsString": "Allowed values only apply to a text field",
+				"inputIdempotencyUnknown": "The repeat key field must be one of the declared fields",
+				"inputTypes": {
+					"string": "Text",
+					"number": "Number",
+					"bool": "Yes / No"
+				},
+				"inputRemove": "Remove field",
+				"inputRequiredLabel": "Required",
+				"inputEnumLabel": "Allowed values",
+				"inputEnumPlaceholder": "values, comma-separated",
+				"inputLabelLabel": "Field caption",
+				"inputLabelHint": "A human-readable name (optional)",
+				"inputAdd": "Add field",
+				"idempotencyLabel": "Repeat key field",
+				"idempotencyPlaceholder": "Pick a field",
+				"idempotencyNone": "No deduplication",
+				"idempotencyHint": "A second call with the same value inside 24 hours returns the run that already started instead of starting another.",
+				"curlLabel": "Example call",
+				"curlHint": "The token is shown once when you generate it. A call missing a required field is refused before any run exists.",
+				"tokenSavedHint": "Token saved. For security, the full token is shown only once; regenerate it if you no longer have a copy.",
+				"loadingToken": "Loading saved token…",
+				"noTokenYet": "No token generated yet",
+				"fieldLabel": "Watch field",
+				"fieldPlaceholder": "Choose a field…",
+				"fieldChangedHint": "Runs when this field is edited on a task.",
+				"childChangedHint": "Runs on the parent task when one of its subtasks is created or moves to another status. Add a condition on its subtasks to act only when, for example, all are done.",
+				"childStatusLabel": "When a subtask enters",
+				"changedFields": {
+					"sprint": "Sprint",
+					"due_date": "Due date",
+					"start_date": "Start date",
+					"title": "Title",
+					"story_points": "Story points",
+					"reporter": "Reporter",
+					"task_type": "Task type",
+					"parent_task": "Parent task",
+					"description": "Description",
+					"custom_fields": "Custom fields"
+				},
+				"mailboxLabel": "Mailbox",
+				"mailboxAny": "Any mailbox of this project",
+				"mailboxHint": "With any mailbox, every letter that lands in the project starts a run. A mailbox attached to no project never starts one.",
+				"mailboxEmpty": "This project has no mailbox yet — connect one on its Mail tab, or this trigger can never fire.",
+				"mailNoAccess": "You cannot read this project's mail, so the mailbox list stays hidden; the trigger still fires for every mailbox of the project."
+			},
+			"condition": {
+				"branchesTitle": "Branches",
+				"addBranch": "Add branch",
+				"branchLabel": "Branch label",
+				"elseLabel": "Else (no branch matched)",
+				"removeBranch": "Remove branch",
+				"field": "Field",
+				"operator": "Operator",
+				"value": "Value",
+				"addGroup": "Add group",
+				"addCondition": "Add condition",
+				"removeCondition": "Remove",
+				"logicAnd": "AND",
+				"logicOr": "OR",
+				"logicNot": "NOT",
+				"fields": {
+					"status_id": "Status",
+					"task_type_id": "Task type",
+					"importance": "Priority",
+					"assignee_ids": "Assignee",
+					"tags": "Tags",
+					"custom_field": "Custom field",
+					"title": "Title",
+					"story_points": "Story points",
+					"sprint_id": "Sprint",
+					"parent_task_id": "Parent task",
+					"reporter_id": "Reporter",
+					"start_date": "Start date",
+					"due_date": "Due date",
+					"sprint_name": "Sprint name",
+					"sprint_status": "Sprint status",
+					"sprint_goal": "Sprint goal",
+					"sprint_start_date": "Sprint start date",
+					"sprint_end_date": "Sprint end date",
+					"child_count": "Subtask count",
+					"docauto_status": "Document status",
+					"docauto_issue_count": "Document issue count",
+					"docauto_disagreement_count": "Disagreement count",
+					"event_field": "Activation field"
+				},
+				"eventFieldKeyPlaceholder": "field key, e.g. order_id",
+				"docautoStatus": {
+					"parsed": "Parsed",
+					"review_required": "Needs review",
+					"approved": "Approved",
+					"filled": "Filled",
+					"failed": "Failed",
+					"disputed": "Disputed"
+				},
+				"dateMode": {
+					"fixed": "Specific date",
+					"relative": "Relative to today"
+				},
+				"relativeHint": "Days from today: 0 = now, 3 = in 3 days, -1 = yesterday. Use \"before\" with 0 to mean overdue."
+			},
+			"jev": {
+				"answerTypeLabel": "Answer type",
+				"answerTypes": {
+					"choice": "Choice — pick one of several options",
+					"score": "Score — rate on a scale",
+					"noul": "Yes / No"
+				},
+				"answerTypeChangeHint": "Branches connected for the previous answer type won't be followed any more — reconnect them after saving.",
+				"instructionsLabel": "Question for Jev",
+				"instructionsPlaceholder": {
+					"choice": "e.g. Which team should handle this?",
+					"score": "e.g. How severe does this issue appear?",
+					"noul": "e.g. The customer is asking for a refund."
+				},
+				"optionsTitle": "Options",
+				"optionKeyPlaceholder": "key",
+				"optionDescriptionPlaceholder": "When to choose this option",
+				"addOption": "Add option",
+				"levelsTitle": "Levels (lowest to highest)",
+				"levelPlaceholder": "Describe this level",
+				"addLevel": "Add level",
+				"confidenceThresholdLabel": "Confidence threshold",
+				"trueThresholdLabel": "\"True\" threshold",
+				"thresholdHint": "Below this, the workflow follows the Else branch instead of trusting the answer."
+			},
+			"action": {
+				"memberLabel": "Assignee",
+				"agentLabel": "Agent",
+				"statusLabel": "Status",
+				"importanceLabel": "Priority",
+				"tagLabel": "Tag",
+				"fieldKeyLabel": "Field",
+				"valueLabel": "Value",
+				"messageLabel": "Instruction for the agent",
+				"messagePlaceholder": "e.g. Summarize this task and suggest a priority.",
+				"methodLabel": "Method",
+				"urlLabel": "URL",
+				"urlPlaceholder": "https://example.com/webhook",
+				"headersLabel": "Headers",
+				"headerKeyPlaceholder": "Header name",
+				"headerValuePlaceholder": "Value",
+				"addHeader": "Add header",
+				"bodyLabel": "Body",
+				"secretMenuTitle": "Secret",
+				"noSecrets": "No secrets stored yet",
+				"newSecret": "New secret…",
+				"idempotencyKeyLabel": "Idempotency key",
+				"idempotencyKeyHint": "What identifies the same case: {{task.id}} or a custom field. Left empty, the key is the run — a second walk of the same run is suppressed, a replayed trigger sends again.",
+				"idempotencyKeyTooLong": "The key must stay under {{max}} characters.",
+				"saveResponseLabel": "Keep the response body",
+				"saveResponseHint": "Stores the callee's answer for a day, readable only with the connector permission. An answer often carries personal data.",
+				"credentialInConfig": "\"{{name}}\" holds the credential itself, so activating this workflow would be refused — everyone who reads it would see the token.",
+				"migrateToSecret": "Move to a secret",
+				"secretPointsAt": "References \"{{name}}\"",
+				"secretUnresolved": "a secret that is no longer available",
+				"waitMinutesLabel": "Wait (minutes)",
+				"waitMinutesHint": "How long to pause here before continuing to the next node.",
+				"updateSprintHint": "Only the fields you fill in below are changed — everything else on the sprint is left untouched.",
+				"sprintNameLabel": "Name",
+				"sprintStartDateLabel": "Start date",
+				"sprintEndDateLabel": "End date",
+				"sprintGoalLabel": "Goal",
+				"sprintStatusLabel": "Status",
+				"sprintStatusUnchanged": "Leave unchanged",
+				"sprintStatusPlanned": "Draft",
+				"sprintStatusActive": "Active",
+				"sprintStatusCompleted": "Completed",
+				"completeSprintHint": "Marks the sprint complete and moves its unfinished tasks.",
+				"moveToSprintLabel": "Move unfinished tasks to",
+				"moveToSprintBacklog": "Backlog",
+				"moveToSprintHint": "Non-done tasks in this sprint move here when it completes.",
+				"variablesHint": "Supports {{task.title}}, {{sprint.name}}, and similar {{variable}} placeholders from the current run.",
+				"sandboxLabel": "Sandbox",
+				"sandboxHint": "Run this step in a sandbox: the agent executes code and verifies its answer.",
+				"updateTaskHint": "Only the fields you enable below are changed — everything else on the task is left untouched.",
+				"addFieldToUpdate": "Add field to update…",
+				"customFieldsLabel": "Custom field",
+				"enableField": "Set {{field}}",
+				"titleLabel": "Title",
+				"storyPointsLabel": "Story points",
+				"sprintLabel": "Sprint",
+				"parentTaskLabel": "Parent task",
+				"reporterLabel": "Reporter",
+				"startDateLabel": "Start date",
+				"dueDateLabel": "Due date",
+				"tagsLabel": "Tags",
+				"tagsPlaceholder": "Add a tag…",
+				"assigneesLabel": "Assignees",
+				"noSprint": "No sprint",
+				"pluginConditionLabel": "Plugin condition",
+				"pluginConditionHint": "Delegates this branch's match to a plugin-contributed condition instead of comparing a task field.",
+				"selectPluginPlaceholder": "Select a plugin condition…",
+				"addCustomField": "Add custom field…",
+				"createTaskHint": "Creates a new task as a child of the task selected below. Add any fields you want it to have — each can be a fixed value or copied from the triggering task or its parent. If the parent already has a subtask with exactly this title, nothing is created.",
+				"createTitlePlaceholder": "{{task.title}} - Review",
+				"descriptionLabel": "Description",
+				"ops": {
+					"set": "Set to",
+					"replace": "Replace with",
+					"add": "Add",
+					"remove": "Remove",
+					"clear": "Clear",
+					"task": "Copy from this task",
+					"parent": "Copy from parent",
+					"now": "Today"
+				},
+				"clearHint": "Empties this field.",
+				"dynamicFieldLabel": "Copy this field",
+				"offsetDaysLabel": "Shift by (days)",
+				"offsetDaysHint": "Positive = later, negative = earlier.",
+				"dynamicHint": {
+					"task": "Copied from the task that triggered the automation when it runs. If that task has no value, this field is left unchanged.",
+					"parent": "Copied from the parent of the task that triggered the automation. If there is no parent or it has no value, this field is left unchanged.",
+					"now": "Today's date when the automation runs, shifted by the number of days above."
+				},
+				"addMember": "Add a member…",
+				"removeMember": "Remove member",
+				"commentHint": "Posts a comment on the task, written by the automation.",
+				"commentTextLabel": "Comment",
+				"commentPlaceholder": "e.g. All subtasks are done.",
+				"notifyHint": "Sends an in-app notification about the task to the people below.",
+				"notifyRecipientsLabel": "Notify",
+				"notifyRecipients": {
+					"assignees": "Assignees",
+					"reporter": "Reporter",
+					"parent_assignees": "Parent task's assignees"
+				},
+				"notifyMembersLabel": "Also notify",
+				"notifyMessageLabel": "Message",
+				"notifyMessagePlaceholder": "e.g. Ready for review.",
+				"linkHint": "Links the task to another task. Direction reads from this task's side.",
+				"linkTypeLabel": "Link type",
+				"linkTypes": {
+					"blocks": "Blocks",
+					"is_blocked_by": "Is blocked by",
+					"relates_to": "Relates to",
+					"duplicates": "Duplicates",
+					"is_duplicated_by": "Is duplicated by"
+				},
+				"linkToLabel": "Link to",
+				"createLinkLabel": "Link to parent",
+				"createLinkNone": "No link",
+				"createLinkHint": "Optionally link the new task to its parent, read from the new task's side (e.g. \"Blocks\" = the subtask blocks its parent).",
+				"opsLabel": "How to apply this field",
+				"docautoParseHint": "Reads the newest file attached to the task whose text can be read — a scan, a photo, a PDF, Word, Excel or CSV — extracts the form's fields and checks them. Unsure or missing values are marked for review.",
+				"docautoFillHint": "Fills the form's Word/Excel template (or builds a JSON document) from the parsed values and attaches the result to the task. Refuses to fill while blocking issues are unapproved.",
+				"docautoVerifyHint": "Compares the filled document with the form and with the scan's recognised text: values missing from the scan or from the file go into the disagreement protocol attached to the task.",
+				"docautoAnyForm": "Any form — from the document",
+				"docautoFormLabel": "Form",
+				"docautoFormPlaceholder": "Select a form",
+				"docautoNoForms": "No published forms yet. Create and publish a form first.",
+				"docautoManageForms": "Set up document forms",
+				"docautoStrategyLabel": "Extraction",
+				"docautoStrategy": {
+					"auto": "Masks and rules first, the model for the rest",
+					"rules": "Masks and rules only",
+					"llm": "The model only"
+				},
+				"docautoStrategyHint": {
+					"auto": "Fields with a mask or a pattern are filled without the model; it is asked only about the rest, and not at all when nothing is left.",
+					"rules": "The model is never called. Fields it would have filled stay empty and are reported as issues.",
+					"llm": "The model extracts every field, even those a mask could have resolved."
+				},
+				"docautoFormLoading": "Loading forms…",
+				"docautoFormMeta": "{{format}} · {{count}} fields",
+				"docautoSendHint": "Hands the document on to another system: the filled file itself, or the document as JSON with its values, issues and the last check's disagreements. A non-2xx answer fails the step.",
+				"docautoSendSourceLabel": "What to send",
+				"docautoSendSource": {
+					"json": "The document as JSON",
+					"filled": "The filled file"
+				},
+				"docautoSendMethodDefault": "Block default (POST for JSON, PUT for a file)",
+				"docautoSendFieldLabel": "Multipart field",
+				"docautoSendFieldHint": "Empty sends the payload as the raw request body. Set a field name to upload it as multipart/form-data instead.",
+				"docautoSendFileNameLabel": "File name",
+				"docautoSendBodyHint": "JSON only. Empty sends the document's own payload: document_id, status, values, issues, disagreements. A body template overrides it; {{variable}} values are inserted as JSON strings.",
+				"driveAccessLabel": "Access",
+				"driveAccessModes": {
+					"public": "Public link",
+					"connection": "Connection",
+					"personal": "My account"
+				},
+				"driveAccessHints": {
+					"public": "The folder is open to everyone by a link, so no account is needed: Yandex serves it as is.",
+					"connection": "The folder is read as the account a connector holds — a project's or a shared one. Use it for an inbox every automation should see.",
+					"personal": "The folder is read as the member this block is bound to — for a folder shared with one person rather than with everyone."
+				},
+				"drivePublicKeyLabel": "Folder link",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Connection",
+				"driveConnectionPlaceholder": "Choose a connection",
+				"driveConnectionEmpty": "No connections yet — an administrator adds them under «Data».",
+				"driveAccountLabel": "Account",
+				"driveAccountPlaceholder": "Choose an account",
+				"driveAccountEmpty": "You have no connected account yet.",
+				"driveAccountManage": "Connect my account",
+				"driveAccountForeign": "This block reads the folder as another member's account. It pauses if that access is revoked.",
+				"driveFolderLabel": "Folder",
+				"driveFolderRoot": "Root",
+				"driveFolderSelected": "Selected: {{path}}",
+				"driveBrowseLoading": "Listing the folder…",
+				"driveBrowseFailed": "The folder could not be listed. Check the access and try again.",
+				"driveBrowseEmpty": "This folder has no subfolders.",
+				"driveBrowseUp": "Up",
+				"driveAccessIncomplete": "Fill in the access above to browse the folder.",
+				"driveRecursiveLabel": "Include subfolders",
+				"driveRecursiveHint": "Walks up to five levels deep. Without it only this folder is read.",
+				"driveExtensionsLabel": "File types",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Comma-separated, without dots. Empty means every file.",
+				"driveBackfillLabel": "Process existing files",
+				"driveBackfillHint": "Off, the files already in the folder when the block first ran are marked as seen and left alone — only new and changed ones are attached.",
+				"drivePortionLabel": "Files per run",
+				"drivePortionHint": "How many files one run attaches. The rest follow in later runs, oldest first.",
+				"driveMaxSizeLabel": "File size limit, MB",
+				"driveMaxSizeHint": "Larger files are skipped and counted in the block's statistics.",
+				"driveAccountOtherMember": "Another member's account",
+				"drivePathHint": "The block reads this folder. Files are attached to the task; nothing is written to the disk.",
+				"driveNotConfigured": "Choose the access and the folder first.",
+				"driveConnectionSignIn": "sign-in required",
+				"mailSendHint": "The letter leaves from a mailbox of this project; whatever you leave empty is taken from the request this run answers.",
+				"mailMailboxLabel": "Mailbox",
+				"mailMailboxAuto": "The request's own mailbox",
+				"mailMailboxHint": "Only mailboxes of this project that are allowed to send are offered.",
+				"mailNoAccess": "You cannot read this project's mail, so the mailbox is written as its id.",
+				"mailToLabel": "To",
+				"mailToPlaceholder": "One address per line; a placeholder such as {{mail.sender}} also works",
+				"mailToEmpty": "No address typed: the letter goes to whoever wrote the request.",
+				"mailCcLabel": "Cc",
+				"mailSubjectLabel": "Subject",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Left empty, the request's subject is reused with \"Re: \" in front.",
+				"mailTextLabel": "Text",
+				"mailBodyRequired": "The letter needs a body — text or HTML.",
+				"mailHtmlLabel": "HTML (optional)",
+				"mailThreadLabel": "Request",
+				"mailThreadHint": "A request id or a placeholder. Empty means the request this run came from.",
+				"mailWaitThreadHint": "Empty means the request this run came from — the reply to it is what is waited for.",
+				"mailKeyHint": "Empty means this run and this node, so a letter replayed after a restart cannot mail twice.",
+				"mailBoundsExceeded": "Too long: an address up to {{addressMax}} characters, a subject up to {{subjectMax}}, a key up to {{keyMax}}.",
+				"mailWaitHint": "The run stops here. It continues when a letter arrives from outside the team — or when the deadline passes.",
+				"mailWaitMinutesLabel": "Wait (minutes)",
+				"mailWaitMinutesHint": "Required. The pause ends on its own after this many minutes, at most {{max}}.",
+				"mailWaitHandlesLabel": "Two ways out",
+				"mailHandleReplied": "replied",
+				"mailHandleRepliedHint": "a letter arrived from outside the team",
+				"mailHandleTimeout": "timeout",
+				"mailHandleTimeoutHint": "the deadline passed with no answer"
+			},
+			"target": {
+				"label": "Applies to",
+				"kinds": {
+					"self": "This task",
+					"parent": "Parent task",
+					"children": "Children tasks",
+					"siblings": "Sibling tasks (other subtasks of the parent)",
+					"blocks": "Blocks",
+					"is_blocked_by": "Is blocked by",
+					"relates_to": "Related task",
+					"duplicates": "Duplicates",
+					"is_duplicated_by": "Is duplicated by",
+					"other": "Another task…"
+				},
+				"matchMode": {
+					"any": "Any match",
+					"all": "All match"
+				}
+			},
+			"description": {
+				"dueDateAt": "At due date",
+				"dueDateBefore": "{{minutes}}m before due date",
+				"dueDateAfter": "{{minutes}}m after due date",
+				"branches": "{{count}} branch(es)",
+				"priority": "Priority: {{level}}",
+				"fieldValue": "{{field}} → {{value}}",
+				"unassigned": "Unassigned",
+				"notConfigured": "Not configured",
+				"elseShort": "Else",
+				"pluginConditionMatched": "Matched",
+				"jevNoulTrue": "Yes",
+				"branchFallback": "Branch {{n}}",
+				"webhookReady": "Webhook configured",
+				"callApiSummary": "{{method}} {{host}}",
+				"pluginField": "{{field}}: {{value}}",
+				"waitMinutes": "Wait {{minutes}}m",
+				"createTaskSummary": "Create: {{title}}",
+				"commentSummary": "Comment: {{text}}",
+				"notifySummary": "Notify: {{message}}",
+				"cronScheduleUtc": "Runs {{expression}} (UTC)"
+			},
+			"noConfigNeeded": "This node needs no configuration — it does its job as soon as the automation reaches it.",
+			"schedule": {
+				"modeBuilder": "Schedule",
+				"modeAdvanced": "Advanced cron",
+				"daysLabel": "Days",
+				"presetEveryDay": "Every day",
+				"presetWeekdays": "Weekdays",
+				"presetWeekends": "Weekends",
+				"presetCustom": "Custom days",
+				"windowLabel": "Time window",
+				"fromLabel": "from",
+				"toLabel": "to",
+				"intervalLabel": "Frequency",
+				"intervalEvery": "every {{minutes}} min",
+				"intervalCustom": "Custom…",
+				"timezoneLabel": "Time zone",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, every {{interval}} min",
+				"nextFires": "Next: {{times}}",
+				"legacyNotice": "This node was created with a cron expression and runs in UTC.",
+				"convertToBuilder": "Convert to builder",
+				"summary_one": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} run a day",
+				"summary_few": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} runs a day",
+				"summary_other": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} runs a day",
+				"summary_many": "{{days}}, {{from}}–{{to}}, every {{interval}} min — about {{count}} runs a day",
+				"dayShort": {
+					"mon": "Mon",
+					"tue": "Tue",
+					"wed": "Wed",
+					"thu": "Thu",
+					"fri": "Fri",
+					"sat": "Sat",
+					"sun": "Sun"
+				},
+				"error": {
+					"noDays": "Pick at least one day.",
+					"badTime": "Enter the time as HH:MM.",
+					"windowOrder": "The end of the window must be after its start.",
+					"intervalTooSmall": "The smallest step is {{min}} min.",
+					"intervalBeyondWindow": "The step must fit inside the time window.",
+					"unknownTimezone": "Unknown time zone — pick one from the list.",
+					"invalid": "This schedule is invalid."
+				}
+			}
+		},
+		"runDialog": {
+			"title": "Run this automation",
+			"description": "Fills the fields the API entry declares and starts one walk of the graph.",
+			"triggerLabel": "Entry point",
+			"noFields": "This entry declares no fields — the run starts with an empty body.",
+			"notSet": "Not set",
+			"boolTrue": "Yes",
+			"boolFalse": "No",
+			"idempotencyLabel": "Repeat key",
+			"idempotencyPlaceholder": "e.g. order-1042",
+			"idempotencyHint": "The same key inside 24 hours returns the run that already started.",
+			"waitForOutcome": "Wait for the outcome",
+			"waitForOutcomeHint": "Watches the walk for at most {{ms}} ms; a graph that pauses answers with its run id.",
+			"missingFields": "Missing required field: {{keys}}",
+			"outcome": "Status: {{status}}",
+			"duplicateNote": "A call with this key had already started this run.",
+			"stillRunning": "Still running — follow it in the Run History tab (run {{runId}}).",
+			"close": "Close",
+			"run": "Run"
+		},
+		"runHistory": {
+			"title": "Run history",
+			"empty": "No runs yet",
+			"status": {
+				"running": "Running",
+				"completed": "Completed",
+				"failed": "Failed"
+			},
+			"stepStatus": {
+				"completed": "Completed",
+				"failed": "Failed",
+				"skipped": "Skipped (already applied)"
+			},
+			"startedAt": "Started {{time}}",
+			"externalKeyHint": "Business key {{key}} — a repeat delivery of the same key is this same run.",
+			"viewSteps": "View steps",
+			"warning": {
+				"extraction_provider_missing": "Some fields were left empty: masks and patterns could not reach them, and no extraction model is configured.",
+				"recognition_escalated": "This scan was read more than once: the first reading fell below the quality or the coverage threshold. Compare the values with the document.",
+				"tier_unavailable": "A recognition tier was switched on but gave no text, so another tier read this scan."
+			}
+		},
+		"calls": {
+			"loading": "Loading the journal…",
+			"loadFailed": "The call journal could not be loaded.",
+			"empty": "Nothing has been sent from this workflow yet.",
+			"filterStatus": "Status",
+			"filterKind": "Block",
+			"filterAll": "All",
+			"status": {
+				"pending": "Pending",
+				"sent": "Sent",
+				"failed": "Failed",
+				"unknown": "Unknown"
+			},
+			"kind": {
+				"call_api": "Call API",
+				"docauto_send": "Send document"
+			},
+			"attempts": "Attempts: {{count}}",
+			"duplicates": "Suppressed: {{count}}",
+			"keyLabel": "Key",
+			"showBody": "Show the response",
+			"hideBody": "Hide the response",
+			"bodyEmpty": "The stored copy has already aged out.",
+			"bodyFailed": "The response could not be loaded.",
+			"reset": "Let it send again",
+			"resetReasonPlaceholder": "What you checked (optional)",
+			"resetConfirm": "Release",
+			"resetFailed": "The call could not be released."
+		},
+		"dependencyMap": {
+			"title": "Dependency map",
+			"subtitle": "Read-only view of every automation waiting on other tasks to finish",
+			"empty": "No predecessor dependencies configured yet",
+			"watchedTasks": "Waiting on {{count}} task(s)"
+		}
+	},
+	"activityLog": {
+		"title": "Activity",
+		"subtitle": "Everything that happened in this project",
+		"today": "Today",
+		"yesterday": "Yesterday",
+		"deletedEntity": "This item has been deleted",
+		"noPermission": {
+			"title": "You can't view the activity log",
+			"description": "Ask a project manager for the “View Activity Log” permission."
+		},
+		"empty": {
+			"title": "No activity yet",
+			"description": "Changes made in this project will show up here."
+		},
+		"emptyFiltered": {
+			"title": "No matching activity",
+			"description": "Try removing some filters or changing your search."
+		},
+		"filters": {
+			"title": "Filters",
+			"searchPlaceholder": "Search activity…",
+			"type": "Type",
+			"people": "People",
+			"source": "Source",
+			"dateRange": "Date range",
+			"dateFrom": "From",
+			"dateTo": "To",
+			"clearAll": "Clear all"
+		},
+		"entityTypes": {
+			"task": "Tasks",
+			"doc": "Docs",
+			"sprint": "Sprints",
+			"view": "Views",
+			"automation": "Automations",
+			"environment": "Environments",
+			"member": "Members",
+			"role": "Roles",
+			"agent": "Agents",
+			"project": "Project"
+		},
+		"origins": {
+			"user": "User",
+			"agent": "Agent",
+			"automation": "Automation",
+			"jev": "Jev",
+			"annotation": "Annotation",
+			"system": "System"
+		},
+		"detail": {
+			"asRole": "as {{role}}",
+			"roleChange": "{{from}} → {{to}}",
+			"renamedFrom": "renamed from “{{name}}”",
+			"member": "for {{name}}"
+		},
+		"projectFields": {
+			"name": "Name",
+			"description": "Description",
+			"task_id_prefix": "Task ID prefix",
+			"is_public": "Visibility",
+			"settings": "Settings",
+			"jev_config": "Jev configuration"
+		},
+		"types": {
+			"sprint_created": "created sprint",
+			"sprint_updated": "updated sprint",
+			"sprint_deleted": "deleted sprint",
+			"sprint_completed": "completed sprint",
+			"view_created": "created view",
+			"view_updated": "updated view",
+			"view_deleted": "deleted view",
+			"automation_created": "created automation",
+			"automation_updated": "updated automation",
+			"automation_deleted": "deleted automation",
+			"automation_activated": "activated automation",
+			"automation_deactivated": "deactivated automation",
+			"automation_node_added": "added a step to",
+			"automation_node_removed": "removed a step from",
+			"automation_edge_added": "connected steps in",
+			"automation_edge_removed": "disconnected steps in",
+			"environment_created": "created environment",
+			"environment_updated": "updated environment",
+			"environment_deleted": "deleted environment",
+			"environment_started": "started environment",
+			"environment_stopped": "stopped environment",
+			"environment_restarted": "restarted environment",
+			"environment_ssh_key_added": "added SSH key “{{label}}” to",
+			"environment_ssh_key_removed": "removed SSH key “{{label}}” from",
+			"environment_access_granted": "granted access to",
+			"environment_access_revoked": "revoked access to",
+			"environment_port_forward_added": "forwarded port {{port}} on",
+			"environment_port_forward_removed": "stopped forwarding port {{port}} on",
+			"annotation_created": "added an annotation on",
+			"annotation_resolved": "resolved an annotation on",
+			"annotation_reopened": "reopened an annotation on",
+			"annotation_commented": "replied to an annotation on",
+			"member_added": "added member",
+			"member_role_changed": "changed the role of",
+			"member_updated": "updated member",
+			"member_removed": "removed member",
+			"role_created": "created role",
+			"role_updated": "updated role",
+			"role_deleted": "deleted role",
+			"project_updated": "updated settings of",
+			"project_task_type_created": "created task type “{{name}}” in",
+			"project_task_type_updated": "updated task type “{{name}}” in",
+			"project_task_type_deleted": "deleted task type “{{name}}” in",
+			"project_task_type_default_set": "set “{{name}}” as the default task type in",
+			"project_task_status_created": "created status “{{name}}” in",
+			"project_task_status_updated": "updated status “{{name}}” in",
+			"project_task_status_deleted": "deleted status “{{name}}” in",
+			"project_task_status_default_set": "set “{{name}}” as the default status in",
+			"project_task_status_reordered": "reordered statuses in",
+			"project_custom_field_created": "created field “{{name}}” in",
+			"project_custom_field_updated": "updated field “{{name}}” in",
+			"project_custom_field_deleted": "deleted field “{{name}}” in",
+			"project_agent_created": "added agent",
+			"project_agent_updated": "updated agent",
+			"project_agent_deleted": "removed agent",
+			"comment": "commented on",
+			"fallback": "did {{type}} on"
+		}
+	},
+	"mail": {
+		"title": "Mailboxes",
+		"description": "The addresses this project answers from. A letter's headers are always stored; its text is kept only inside the window set per mailbox.",
+		"connect": "Connect mailbox",
+		"loading": "Loading mailboxes…",
+		"loadFailed": "Could not load the mailboxes.",
+		"emptyTitle": "No mailbox yet",
+		"emptyDescription": "Connect a team address and its requests appear here. The mailbox is read on a schedule and can be limited to a single folder.",
+		"sharedBadge": "All projects",
+		"needsCredentialBadge": "Credential needed",
+		"receiveOnlyBadge": "Receiving only",
+		"lastSync": "Last sync: {{at}}",
+		"neverSynced": "Never synced",
+		"test": "Check",
+		"syncNow": "Sync now",
+		"pause": "Pause",
+		"resume": "Resume",
+		"revoke": "Revoke",
+		"edit": "Edit",
+		"deleteTitle": "Remove the mailbox?",
+		"deleteDescription": "The letters already stored stay with the project. {{email}} will no longer be read or used to send.",
+		"confirmDelete": "Remove",
+		"deleting": "Removing…",
+		"cancel": "Cancel",
+		"testOk": "The provider answered. Folders: {{folders}}",
+		"testReadsOnly": "Reading works, sending does not: {{detail}}",
+		"testFailed": "The provider refused: {{error}}",
+		"testRequestFailed": "The check did not reach the server.",
+		"syncFrozen": "The mailbox is frozen: its credential was refused too many times in a row.",
+		"syncDone": "{{letters}} letters, {{threads}} requests, {{reopened}} reopened, {{bodyless}} stored as headers.",
+		"errors": {
+			"statusInvalid": "That state change is not allowed for this mailbox.",
+			"statusFailed": "Could not change the status.",
+			"deleteFailed": "Could not remove the mailbox."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 for Business",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "Own IMAP/SMTP"
+		},
+		"statuses": {
+			"active": "Active",
+			"frozen": "Paused",
+			"revoked": "Revoked"
+		},
+		"authKinds": {
+			"oauth": "Provider sign-in",
+			"app_password": "App password"
+		},
+		"reasons": {
+			"none": "Not closed",
+			"manual": "Closed by hand",
+			"answered": "Answered",
+			"task_done": "Task finished",
+			"final": "Not our request"
+		},
+		"dialog": {
+			"createTitle": "Connect a mailbox",
+			"createDescription": "Interstorm PRO reads the folders you list and stores the letters behind this project's requests.",
+			"editTitle": "Mailbox settings",
+			"editDescription": "The stored credential is never shown back; leave the field empty to keep it.",
+			"provider": "Provider",
+			"email": "Address",
+			"displayName": "Shown as",
+			"authKind": "Login",
+			"authHints": {
+				"oauth": "No sign-in round trip is wired on this installation yet: connect the mailbox, then paste an access token issued by the provider.",
+				"app_password": "A password the provider issues for apps, stored encrypted and never shown back."
+			},
+			"accessTokenLabel": "Access token",
+			"appPasswordLabel": "App password",
+			"credentialPlaceholderNew": "Paste it once",
+			"credentialPlaceholderEdit": "Empty keeps the stored one",
+			"credentialKept": "Leave the field empty to keep the credential already stored.",
+			"credentialSealed": "Stored encrypted; nothing here can read it back.",
+			"username": "Username",
+			"folders": "Folders",
+			"foldersHint": "Comma-separated, as the provider names them; INBOX is the default.",
+			"bodyWindow": "Keep bodies for (days)",
+			"bodyWindowHint": "Older letters keep their headers and can still be fetched from the provider on demand.",
+			"allowSend": "Allow sending",
+			"editHosts": "Change the servers",
+			"imapHost": "IMAP host",
+			"imapPort": "IMAP port",
+			"smtpHost": "SMTP host",
+			"smtpPort": "SMTP port",
+			"save": "Save",
+			"saving": "Saving…",
+			"create": "Connect",
+			"cancel": "Cancel",
+			"errors": {
+				"addressTaken": "That address is already connected here.",
+				"invalid": "Some values are not valid for this provider.",
+				"encryption": "The server can no longer decrypt the stored credential; enter it again.",
+				"notFound": "The mailbox is gone; reload the list.",
+				"generic": "Could not save the mailbox."
+			}
+		},
+		"page": {
+			"title": "Mail",
+			"subtitle": "requests this project answers"
+		},
+		"tabs": {
+			"requests": "Requests",
+			"sending": "Sending"
+		},
+		"triage": {
+			"filterAll": "All",
+			"statuses": {
+				"new": "New",
+				"in_progress": "In progress",
+				"resolved": "Resolved",
+				"skipped": "Skipped"
+			},
+			"allMailboxes": "Every mailbox",
+			"mailboxFilter": "Mailbox",
+			"searchPlaceholder": "Search the subjects",
+			"compose": "New letter",
+			"noSubject": "(no subject)",
+			"hasTask": "linked to a task",
+			"loadFailed": "Could not load the requests.",
+			"empty": {
+				"title": "Nothing in this pile",
+				"description": "New letters arrive on the mailbox's own schedule; sync it from the settings block to read them now."
+			},
+			"noMailbox": {
+				"title": "No mailbox connected",
+				"description": "A team address has to be connected in the project's data sources before its requests appear here.",
+				"openSettings": "Open the settings"
+			},
+			"noPermission": {
+				"title": "Mail is not yours to read",
+				"description": "Ask for mail:read on this project to see its requests."
+			},
+			"messages_one": "{{count}} letter",
+			"messages_other": "{{count}} letters"
+		},
+		"thread": {
+			"back": "Back to requests",
+			"loadFailed": "Could not load the request.",
+			"notFound": "The request is gone.",
+			"noPermission": {
+				"title": "Mail is not yours to read",
+				"description": "Ask for mail:read on this project to open its requests."
+			},
+			"assignee": "Owner: {{name}}",
+			"unassigned": "Nobody has taken it",
+			"take": "Take it",
+			"release": "Release",
+			"createTask": "Create a task",
+			"linkTask": "Link a task",
+			"openTask": "Open the task",
+			"unlink": "Unlink",
+			"actions": {
+				"new": "Back to new",
+				"in_progress": "In progress",
+				"resolved": "Resolve",
+				"skipped": "Skip"
+			},
+			"errors": {
+				"transitionInvalid": "That move is not allowed from the request's current state.",
+				"triageFailed": "Could not change the status.",
+				"taskFailed": "Could not make the task.",
+				"taskInProgress": "The task is already being made; the request shows it in a moment."
+			},
+			"letters_one": "{{count}} letter",
+			"letters_other": "{{count}} letters",
+			"bodyPending_one": "{{count}} letter has no body yet; the provider can still return it.",
+			"bodyPending_other": "{{count}} letters have no body yet; the provider can still return them."
+		},
+		"letter": {
+			"sent": "sent",
+			"received": "received",
+			"to": "To",
+			"cc": "Cc",
+			"autoSender": "Automated reply",
+			"bodyOutsideWindow": "Stored as headers only",
+			"loadBody": "Load the body",
+			"noBody": "This letter has no text.",
+			"htmlRenderedAsText": "The letter's formatting is shown as plain text.",
+			"attachments": "Attachments",
+			"attachmentStored": "Stored",
+			"attachmentMissing": "Headers only",
+			"attachmentsFailed": "Could not list the attachments ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "The provider no longer has this letter's body.",
+				"bodyFailed": "Could not load the body."
+			}
+		},
+		"reply": {
+			"title": "Answer",
+			"placeholder": "Type the answer",
+			"to": "To",
+			"editRecipients": "Change the recipients",
+			"send": "Send",
+			"queuedHint": "The letter is queued and leaves as soon as the sender is available.",
+			"errors": {
+				"sendRefused": "The provider refuses to send from this mailbox.",
+				"authFailed": "The credential was refused; reconnect the mailbox.",
+				"revoked": "The mailbox was revoked and cannot send.",
+				"unreachable": "The mail server is not answering; the letter stays queued.",
+				"generic": "Could not send the answer."
+			}
+		},
+		"linkTask": {
+			"title": "Link a task",
+			"description": "The request is closed when this task is, and a later letter reopens it.",
+			"searchPlaceholder": "Search tasks",
+			"noResults": "No task matches.",
+			"cancel": "Cancel"
+		},
+		"compose": {
+			"title": "New letter",
+			"description": "The letter leaves from the mailbox you pick and opens its own request.",
+			"from": "From",
+			"to": "To",
+			"cc": "Cc",
+			"subject": "Subject",
+			"body": "Message",
+			"send": "Send",
+			"sending": "Sending…",
+			"cancel": "Cancel",
+			"noMailbox": "No mailbox here can send.",
+			"errors": {
+				"invalid": "Check the addresses and the subject.",
+				"sendRefused": "The provider refuses to send from this mailbox.",
+				"revoked": "The mailbox was revoked and cannot send.",
+				"authFailed": "The credential was refused; reconnect the mailbox.",
+				"unreachable": "The mail server is not answering; try again later.",
+				"generic": "Could not send the letter."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Mailbox",
+			"refresh": "Refresh",
+			"loadFailed": "Could not load the send ledger.",
+			"empty": {
+				"title": "Nothing sent yet",
+				"description": "Every letter this project mails appears here, including the ones the provider refused."
+			},
+			"statuses": {
+				"queued": "Queued",
+				"sent": "Sent",
+				"failed": "Failed"
+			},
+			"attempts_one": "{{count}} attempt",
+			"attempts_other": "{{count}} attempts"
+		},
+		"task": {
+			"title": "Mail requests",
+			"unlink": "Unlink",
+			"errors": {
+				"threadGone": "That request is gone.",
+				"unlinkFailed": "Could not unlink the request."
+			}
+		},
+		"failures_one": "{{count}} failed attempt in a row",
+		"failures_other": "{{count}} failed attempts in a row"
+	}
+}

@@ -1,0 +1,1494 @@
+{
+	"users": {
+		"header": {
+			"title": "ユーザー管理",
+			"description": "ユーザーアカウントと割り当てられたロールを確認・管理します。",
+			"newUser": "新規ユーザー"
+		},
+		"stats": {
+			"userCount_one": "{{count}}人のユーザー",
+			"userCount_other": "{{count}}人のユーザー",
+			"inSystem": "システム内",
+			"mustChangePassword": "パスワード変更が必要"
+		},
+		"empty": {
+			"title": "ユーザーが見つかりません",
+			"description": "最初のユーザーを作成して始めましょう。",
+			"createUser": "ユーザーを作成"
+		},
+		"errors": {
+			"loadFailed": "ユーザーの読み込みに失敗しました",
+			"tryAgain": "ページを更新してもう一度お試しください。"
+		},
+		"noPermission": {
+			"title": "ユーザーを表示する権限がありません",
+			"description": "上のボタンから新しいユーザーを作成することはできます。"
+		},
+		"table": {
+			"columnUser": "ユーザー",
+			"columnRole": "ロール",
+			"columnCreated": "作成日",
+			"pwdResetBadge": "パスワード再設定",
+			"youBadge": "あなた",
+			"noFullName": "—",
+			"resetPasswordAction": "パスワードをリセット",
+			"editAction": "ユーザーを編集",
+			"changeRoleAction": "ロールを変更",
+			"deleteAction": "ユーザーを削除",
+			"pwdResetHint": "このユーザーは次回サインイン時に新しいパスワードを設定する必要があります",
+			"columnActions": "操作",
+			"securityAction": "セキュリティ"
+		},
+		"formDialog": {
+			"createdTitle": "ユーザーを作成しました",
+			"createdDescriptionSuffix": "を作成しました。以下の仮パスワードを共有してください — ユーザーは初回ログイン時に変更を求められます。",
+			"temporaryPasswordLabel": "仮パスワード",
+			"hidePassword": "パスワードを非表示",
+			"showPassword": "パスワードを表示",
+			"copyPassword": "パスワードをコピー",
+			"passwordNotShownAgain": "このパスワードは再表示されません。今すぐコピーしてください。",
+			"done": "完了",
+			"editTitle": "ユーザーを編集",
+			"createTitle": "ユーザーを作成",
+			"editDescription": "ユーザーの表示名とメールアドレスを更新します。",
+			"createDescription": "安全な仮パスワードが自動的に生成されます。ユーザーは初回ログイン時に変更を求められます。",
+			"roleStepDescription": "{{username}} は {{role}} ロールで作成されました。そのままにするか、別のロールを選択してください。",
+			"stepIndicator": "{{step}} / {{total}}",
+			"usernameLabel": "ユーザー名",
+			"usernamePlaceholder": "例: john.doe",
+			"fullNameLabel": "氏名",
+			"fullNamePlaceholder": "例: John Doe",
+			"emailLabel": "メールアドレス",
+			"emailOptionalHint": "（任意 — パスワード設定用のリンクを記載したウェルカムメールを送信します）",
+			"emailPlaceholder": "例: john.doe@example.com",
+			"roleStep": {
+				"title": "ロール"
+			},
+			"cancel": "キャンセル",
+			"continue": "続ける",
+			"saving": "保存中…",
+			"creating": "作成中…",
+			"saveChanges": "変更を保存",
+			"createUser": "ユーザーを作成",
+			"errors": {
+				"fullNameRequired": "氏名を入力してください。",
+				"invalidEmail": "有効なメールアドレスを入力してください。",
+				"usernameTaken": "このユーザー名は既に使用されています。",
+				"emailTaken": "このメールアドレスは既に使用されています。",
+				"userNotFound": "ユーザーが見つかりません。既に削除された可能性があります。",
+				"forbidden": "この操作を実行する権限がありません。",
+				"noDefaultRole": "新しいアカウントに付与する既定のロールがありません。グローバルロールのページで設定してから、もう一度お試しください。",
+				"internalError": "サーバーで問題が発生しました。もう一度お試しください。",
+				"generic": "問題が発生しました。"
+			}
+		},
+		"roleDialog": {
+			"title": "ロールを変更",
+			"description": "{{username}} のロールを選択してください。次のリクエストから適用されます。",
+			"assign": "ロールを割り当て",
+			"assigning": "割り当て中…",
+			"fullAccessWarning": "このロールにはフルアクセス権があります。ユーザーやロールの管理を含め、すべての操作が可能です。",
+			"selfWarning": "これはご自身のアカウントです。ロールを変更すると、このページにアクセスできなくなる場合があります。",
+			"errors": {
+				"roleNotFound": "そのロールは存在しなくなりました。このダイアログを閉じてもう一度お試しください。"
+			}
+		},
+		"resetPasswordDialog": {
+			"title": "パスワードをリセット",
+			"descriptionSuccessPrefix": "",
+			"descriptionSuccessSuffix": "さんのパスワードをリセットしました。以下の仮パスワードを共有してください — 再表示はされません。",
+			"descriptionConfirmPrefix": "強力な仮パスワードを生成し、",
+			"descriptionConfirmSuffix": "さんに割り当てます。次回ログイン時に変更が求められます。",
+			"temporaryPasswordLabel": "仮パスワード",
+			"hidePassword": "パスワードを非表示",
+			"showPassword": "パスワードを表示",
+			"copyPassword": "パスワードをコピー",
+			"notShownAgain": "⚠ このパスワードは閉じた後は再表示されません。",
+			"done": "完了",
+			"cancel": "キャンセル",
+			"resetting": "リセット中…",
+			"resetButton": "パスワードをリセット",
+			"errors": {
+				"userNotFound": "このユーザーは既に存在しません。",
+				"forbidden": "このユーザーのパスワードをリセットする権限がありません。",
+				"passwordLoginDisabled": "パスワードでのサインインが無効（SSO のみ）のため、このユーザーのパスワードはリセットできません。このユーザーはシングルサインオンでサインインします。",
+				"internalError": "問題が発生しました。もう一度お試しください。",
+				"generic": "問題が発生しました。"
+			}
+		},
+		"deleteDialog": {
+			"title": "ユーザーを削除",
+			"confirmTextPrefix": "本当に削除しますか",
+			"confirmTextSuffix": "？このアカウントは完全に削除されます。",
+			"cannotBeUndone": "この操作は取り消せません。",
+			"cancel": "キャンセル",
+			"deleting": "削除中…",
+			"confirmButton": "ユーザーを削除",
+			"errors": {
+				"userNotFound": "このユーザーは既に存在しません。",
+				"forbidden": "このユーザーを削除する権限がありません。",
+				"internalError": "問題が発生しました。もう一度お試しください。",
+				"generic": "問題が発生しました。"
+			}
+		},
+		"filters": {
+			"searchPlaceholder": "名前、ユーザー名、メールで検索…",
+			"searchLabel": "ユーザーを検索",
+			"roleLabel": "ロールで絞り込み",
+			"allRoles": "すべてのロール",
+			"clearSearch": "検索をクリア",
+			"resultsCount": "結果: {{count}}",
+			"clearAll": "フィルターをクリア"
+		},
+		"noMatch": {
+			"title": "一致するユーザーがいません",
+			"description": "別の検索語やロールフィルターをお試しください。",
+			"clear": "フィルターをクリア"
+		},
+		"security": {
+			"title": "{{name}} のサインイン保護",
+			"description": "このユーザーがサインインできる場所を制御し、2 段階認証を解除します。",
+			"ip": {
+				"label": "許可する IP アドレス",
+				"hint": "1 行に 1 つの IP アドレスまたは CIDR 範囲。空のままにするとすべてのアドレスを許可します。パスワードサインインに適用されます。"
+			},
+			"mfa": {
+				"title": "2 段階認証",
+				"description": "デバイスとリカバリーコードの両方を紛失した場合は、解除して再設定できるようにします。",
+				"reset": "2 段階認証をリセット",
+				"confirmReset": "はい、リセットする",
+				"resetDone": "2 段階認証をリセットしました。次回のサインイン時に再設定できます。",
+				"resetFailed": "2 段階認証をリセットできませんでした。"
+			},
+			"cancel": "キャンセル",
+			"save": "保存"
+		}
+	},
+	"globalRoles": {
+		"header": {
+			"title": "グローバルロール",
+			"description": "システム全体のロールと、ユーザーに付与される権限を管理します。",
+			"newRole": "新規ロール"
+		},
+		"stats": {
+			"roleCount_one": "{{count}}個のロール",
+			"roleCount_other": "{{count}}個のロール",
+			"defined": "定義済み",
+			"permissionGrants": "全ロールでの権限付与数"
+		},
+		"empty": {
+			"title": "ロールがまだ定義されていません",
+			"description": "最初のロールを作成してユーザー権限の管理を始めましょう。",
+			"createRole": "ロールを作成"
+		},
+		"errors": {
+			"loadFailed": "ロールの読み込みに失敗しました",
+			"tryAgain": "ページを更新してもう一度お試しください。"
+		},
+		"noPermission": {
+			"title": "ロールを表示する権限がありません",
+			"description": "上のボタンから新しいロールを作成することはできます。"
+		},
+		"table": {
+			"columnName": "名前",
+			"columnDescription": "説明",
+			"columnDefault": "既定",
+			"noPermissionsAssigned": "権限が割り当てられていません",
+			"default": "既定",
+			"setDefaultAction": "既定のロールに設定",
+			"editAction": "ロールを編集",
+			"deleteAction": "ロールを削除",
+			"deleteDefaultDisabled": "既定のロールは削除できません。先に別のロールを既定に設定してください。",
+			"builtIn": "組み込みロール",
+			"noDescription": "説明なし"
+		},
+		"formDialog": {
+			"editTitle": "ロールを編集",
+			"createTitle": "ロールを作成",
+			"editDescription": "ロール名と権限の付与を更新します。",
+			"createDescription": "新しいシステム全体のロールを定義し、権限を設定します。",
+			"roleNameLabel": "ロール名",
+			"roleNamePlaceholder": "例: SECURITY_ADMIN",
+			"permissionsLabel": "権限",
+			"enabledCount_one": "{{count}}件有効",
+			"enabledCount_other": "{{count}}件有効",
+			"cancel": "キャンセル",
+			"saving": "保存中…",
+			"saveChanges": "変更を保存",
+			"createRole": "ロールを作成"
+		},
+		"deleteDialog": {
+			"title": "ロールを削除",
+			"confirmTextPrefix": "本当に削除しますか",
+			"confirmTextSuffix": "？このロールに割り当てられているすべてのユーザー割り当ても削除されます。",
+			"cannotBeUndone": "この操作は取り消せません。",
+			"cancel": "キャンセル",
+			"deleting": "削除中…",
+			"confirmButton": "ロールを削除",
+			"errors": {
+				"roleNotFound": "このロールは既に存在しません。",
+				"isDefault": "既定のロールは削除できません。先に別のロールを既定に設定してください。",
+				"forbidden": "このロールを削除する権限がありません。",
+				"internalError": "問題が発生しました。もう一度お試しください。",
+				"generic": "問題が発生しました。"
+			}
+		},
+		"permissions": {
+			"globalRolesRead": {
+				"label": "グローバルロールの閲覧",
+				"description": "グローバルロールの定義を表示します"
+			},
+			"globalRolesWrite": {
+				"label": "グローバルロールの編集",
+				"description": "グローバルロールの定義を作成・更新します"
+			},
+			"globalRolesAssign": {
+				"label": "グローバルロールの割り当て",
+				"description": "ユーザーにグローバルロールを割り当てます"
+			},
+			"usersRead": {
+				"label": "ユーザーの閲覧",
+				"description": "ユーザープロフィールと一覧を表示します"
+			},
+			"usersWrite": {
+				"label": "ユーザーの編集",
+				"description": "ユーザーアカウントを作成・更新します"
+			},
+			"usersDelete": {
+				"label": "ユーザーの削除",
+				"description": "ユーザーアカウントを削除します"
+			},
+			"projectsRead": {
+				"label": "全プロジェクトの閲覧",
+				"description": "ワークスペース内のすべてのプロジェクトを表示します"
+			},
+			"projectsCreate": {
+				"label": "プロジェクトの作成",
+				"description": "新しいプロジェクトを作成します"
+			},
+			"projectsWrite": {
+				"label": "プロジェクトの編集",
+				"description": "プロジェクトの詳細を更新します"
+			},
+			"projectsDelete": {
+				"label": "プロジェクトの削除",
+				"description": "プロジェクトを完全に削除します"
+			},
+			"projectMembersRead": {
+				"label": "プロジェクトメンバーの閲覧",
+				"description": "すべてのプロジェクトのメンバーを表示します"
+			},
+			"projectMembersWrite": {
+				"label": "プロジェクトメンバーの編集",
+				"description": "すべてのプロジェクトでメンバーの追加・削除・更新を行います"
+			},
+			"projectRolesRead": {
+				"label": "プロジェクトロールの閲覧",
+				"description": "すべてのプロジェクトで定義されたロールを表示します"
+			},
+			"projectRolesWrite": {
+				"label": "プロジェクトロールの編集",
+				"description": "すべてのプロジェクトでロールを作成・更新します"
+			},
+			"settingsWrite": {
+				"label": "ワークスペース設定の書き込み",
+				"description": "ワークスペースのロゴ、ファビコン、プライマリカラーを更新する"
+			},
+			"settingsSsoWrite": {
+				"label": "SSO プロバイダーの管理",
+				"description": "ユーザーがサインインに使う ID プロバイダーを設定します。他のユーザーとしてサインインできるため、完全な管理者権限と同等に扱ってください。"
+			},
+			"agentsRead": {
+				"label": "エージェントの閲覧",
+				"description": "ワークスペースレベルの AI エージェントを表示"
+			},
+			"agentsWrite": {
+				"label": "エージェントの管理",
+				"description": "ワークスペースレベルの AI エージェントを作成・編集・削除"
+			},
+			"pluginsRead": {
+				"label": "プラグインの閲覧",
+				"description": "インストール済みのプラグインを表示"
+			},
+			"pluginsWrite": {
+				"label": "プラグインの管理",
+				"description": "プラグインのインストール・更新・有効化・削除"
+			},
+			"serviceAccountsRead": {
+				"label": "サービスアカウントの閲覧",
+				"description": "サービスアカウントとその API キーを表示"
+			},
+			"serviceAccountsWrite": {
+				"label": "サービスアカウントの管理",
+				"description": "サービスアカウントの作成・編集・削除と、API キーの発行・失効"
+			},
+			"gitIdentitiesManage": {
+				"label": "ワークスペースの Git 接続を管理",
+				"description": "ワークスペース内のすべてのプロジェクトが使える GitHub アプリとアクセストークンを追加・削除します"
+			},
+			"settingsSecurityWrite": {
+				"label": "ログインセキュリティを管理",
+				"description": "2 段階認証を必須にする対象とサインインを許可する IP アドレスを設定し、他のユーザーの 2 段階認証をリセットします。アカウントからこの保護を外すことはそのアカウントの乗っ取りに等しいため、完全な管理者権限として扱ってください。"
+			}
+		},
+		"permissionGroups": {
+			"globalRoles": "グローバルロール",
+			"users": "ユーザー",
+			"agents": "AI エージェント",
+			"projects": "プロジェクト",
+			"plugins": "プラグイン",
+			"settings": "設定",
+			"serviceAccounts": "サービスアカウント",
+			"git": "Git"
+		},
+		"defaultDialog": {
+			"title": "既定のロールを設定",
+			"description": "新しいユーザーと新しいグローバルエージェントは {{role}} ロールで開始します。既存のアカウントのロールは変わりません。",
+			"fullAccessWarning": "このロールはすべての権限を付与するため、今後作成するすべてのアカウントがフルアクセスで開始します。意図した設定かどうか確認してください。",
+			"cancel": "キャンセル",
+			"confirm": "既定にする",
+			"confirming": "保存中…",
+			"errors": {
+				"roleNotFound": "このロールは既に存在しません。",
+				"forbidden": "既定のロールを変更する権限がありません。",
+				"generic": "問題が発生しました。もう一度お試しください。"
+			}
+		}
+	},
+	"rolePicker": {
+		"current": "現在",
+		"fullAccess": "フルアクセス",
+		"loadFailed": "ロールを読み込めませんでした。",
+		"retry": "再試行",
+		"empty": "ロールはまだ作成されていません。",
+		"default": "既定"
+	},
+	"plugins": {
+		"title": "プラグイン設定",
+		"description": "全ユーザー向けのシステム全体のプラグインパネルの順序と表示設定を管理します。",
+		"tabs": {
+			"marketplace": "マーケットプレイス",
+			"layout": "拡張ポイントレイアウト"
+		},
+		"marketplace": {
+			"title": "マーケットプレイス",
+			"description": "公開のinterstorm-pluginsカタログからプラグインをインストール・アンインストールします。"
+		},
+		"layout": {
+			"title": "拡張ポイントレイアウト",
+			"description": "ドラッグして各拡張ポイント内のプラグインパネルを並べ替えます。表示設定を切り替えて、全ユーザーに対するパネルの表示・非表示を制御します。"
+		}
+	},
+	"changelog": {
+		"title": "新着情報",
+		"description": "Interstorm PRO の最新リリースの改善点やハイライトをチェックしましょう。",
+		"current": "現在のバージョン",
+		"error": "現在、変更履歴を読み込めませんでした。しばらくしてからもう一度お試しください。",
+		"empty": "まだリリースノートはありません。"
+	},
+	"agents": {
+		"searchPlaceholder": "名前またはハンドルでエージェントを検索…",
+		"header": {
+			"title": "グローバルエージェント",
+			"description": "ホームページや管理ページでチャットし、任意のプロジェクトに招待できるAIエージェントを管理します。",
+			"newAgent": "新規エージェント"
+		},
+		"empty": {
+			"title": "グローバルエージェントはまだありません",
+			"description": "グローバルエージェントを作成すると、チャットやプロジェクトへの招待に利用できるようになります。",
+			"createAgent": "エージェントを作成"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view agents",
+			"description": "You can still create new agents using the button above."
+		}
+	},
+	"settings": {
+		"webSearch": {
+			"title": "Web 検索",
+			"description": "エージェントの Web ツールがどの検索エンジンに質問し、どこまで消費するか。環境全体で1プロバイダーです。",
+			"loading": "設定を読み込み中…",
+			"loadFailed": "Web 検索の設定を読み込めませんでした。",
+			"saved": "保存しました。",
+			"save": "保存",
+			"saving": "保存中…",
+			"test": "検索でテスト",
+			"testNote": "テストでは、未保存の内容も含め、このフォームの入力値で実際のクエリを1件エンジンに送ります。",
+			"testOk": "{{ms}} ms で応答しました。",
+			"testFailed": "エンジンが拒否しました",
+			"accessLabel": "エージェントの Web アクセス",
+			"accessHint": "すべてのエージェントで既定で有効です。ここでもエージェント側でもスイッチは停止用で、許可の付与ではありません。",
+			"accessOffWarning": "Web アクセスがオフです。web_search、web_fetch、save_page_to_knowledge はすべてのエージェントに「無効」と返します。",
+			"providerTitle": "検索プロバイダー",
+			"providerHint": "各エージェントのクエリが送先です。新しいプロバイダーはコード変更が必要です。",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG（自分のインスタンス）",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "キー不要・課金なし。html.duckduckgo.com の HTML 結果。",
+				"searxng": "自分の SearXNG インスタンスを指します。クエリは境界外に出ません。",
+				"yandex": "リクエストごとに ₽ で課金。ru / tr / world インデックスの XML API。"
+			},
+			"paidBadge": "有料",
+			"paidWarning": "{{provider}} は検索ごとに課金されます。エージェントが通信する前に下の制限を確認してください。",
+			"ddgLocale": "検索結果の言語",
+			"ddgLocaleHint": "DuckDuckGo の kl パラメータ（例: ru-ru）。空の場合は送りません。",
+			"searxngBaseUrl": "インスタンスのアドレス",
+			"searxngBaseUrlHint": "SearXNG の完全な http(s) URL。プライベートホストは WEB_SEARCH_ALLOWED_HOSTS が必要です。",
+			"testAddress": "確認",
+			"searxngLanguages": "言語",
+			"searxngLanguagesHint": "インスタンスに渡すカンマ区切りの言語コード（例: ru,en）。",
+			"yandexApiKey": "API キー",
+			"yandexApiKeyPlaceholder": "キーを貼り付け",
+			"yandexApiKeySetPlaceholder": "保存済み — 置き換えるには新しいキーを貼り付け",
+			"yandexApiKeyHint": "キーは ENCRYPTION_KEY で暗号化保存され、このページには返りません。",
+			"yandexApiKeyStoredHint": "キーは保存済みです。空のままなら現在のキーを維持します。",
+			"yandexClearKey": "保存したキーを削除",
+			"yandexIndex": "インデックス",
+			"yandexIndexes": {
+				"ru": "ru — ロシア語",
+				"tr": "tr — トルコ語",
+				"world": "world — その他"
+			},
+			"yandexIndexHint": "どの Yandex インデックスを検索するか。",
+			"yandexFolder": "フォルダ ID",
+			"yandexFolderHint": "任意の x-folder-id ヘッダー（Yandex Cloud の請求フォルダ）。",
+			"budgetTitle": "制限",
+			"budgetHint": "エージェント単位：1分あたりの検索とページ取得、1日あたりのナレッジベース保存。",
+			"searchPerMinute": "検索 / 分",
+			"fetchPerMinute": "取得 / 分",
+			"savePerDay": "保存 / 日",
+			"fallback": "DuckDuckGo にフォールバック",
+			"fallbackHint": "選んだエンジンが失敗したら DuckDuckGo で再試行します。クエリは境界外に出ます。",
+			"fixedLimits": "プラットフォーム固定：最大 {{results}} 件（既定 {{default}}）、取得 {{fetch}} ページ、1ページ {{runes}} 文字、キャッシュ {{cache}} 分。"
+		},
+		"title": "ワークスペース設定",
+		"description": "このワークスペースのブランディングとサインインのオプションです。",
+		"images": {
+			"title": "ロゴとファビコン",
+			"logo": {
+				"label": "ロゴ",
+				"change": "ロゴを変更",
+				"remove": "ロゴを削除",
+				"uploading": "アップロード中…"
+			},
+			"favicon": {
+				"label": "ファビコン",
+				"change": "ファビコンを変更",
+				"remove": "ファビコンを削除",
+				"uploading": "アップロード中…"
+			},
+			"errors": {
+				"invalidType": "PNG、JPEG、WEBP、GIF形式の画像を選択してください。",
+				"tooLarge": "画像は5MB以下にしてください。",
+				"uploadFailed": "画像のアップロードに失敗しました。もう一度お試しください。",
+				"removeFailed": "画像の削除に失敗しました。もう一度お試しください。"
+			}
+		},
+		"general": {
+			"title": "一般",
+			"brandNameLabel": "ブランド名",
+			"brandNamePlaceholder": "Interstorm PRO",
+			"colorsLabel": "プライマリカラー",
+			"colorsDescription": "アプリ全体のボタンやハイライトに使うアクセントカラーを選択します。ライトモードとダークモードに合わせて自動的に調整されます。",
+			"colorPresets": {
+				"green": "グリーン",
+				"blue": "ブルー",
+				"teal": "ティール",
+				"indigo": "インディゴ",
+				"purple": "パープル",
+				"pink": "ピンク",
+				"red": "レッド",
+				"orange": "オレンジ"
+			},
+			"save": "変更を保存",
+			"saved": "保存しました",
+			"errors": {
+				"updateFailed": "保存に失敗しました。もう一度お試しください。"
+			},
+			"feedbackLabel": "フィードバック",
+			"feedbackDescription": "ユーザーメニューに「フィードバックを送信」、エラー画面に「この問題を報告」を表示します。これらは入力済みの GitHub issue を開きます。プライベートまたはセルフホストのインスタンスではオフにしてください。"
+		},
+		"sso": {
+			"title": "シングルサインオン (SSO)",
+			"description": "Google、Microsoft Entra ID、Okta、Keycloak などの OpenID Connect ID プロバイダーでサインインできるようにします。",
+			"add": "プロバイダーを追加",
+			"empty": "SSO プロバイダーはまだありません。ユーザーはユーザー名とパスワードでサインインします。",
+			"enabled": "有効",
+			"disabled": "無効",
+			"edit": "{{name}} を編集",
+			"delete": "{{name}} を削除",
+			"copy": "コピー",
+			"dialog": {
+				"createTitle": "SSO プロバイダーを追加",
+				"editTitle": "SSO プロバイダーを編集",
+				"description": "ID プロバイダーに Interstorm PRO を OpenID Connect クライアントとして登録し、発行された情報を入力してください。",
+				"cancel": "キャンセル",
+				"save": "保存"
+			},
+			"fields": {
+				"displayName": "表示名",
+				"displayNamePlaceholder": "社内 SSO",
+				"slug": "スラッグ",
+				"slugHint": "サインイン URL とコールバック URL に使われます。変更するとプロバイダーに登録したコールバック URL が使えなくなります。",
+				"callbackUrl": "コールバック URL",
+				"callbackUrlHint": "これを ID プロバイダーのリダイレクト URI として登録してください。",
+				"issuerUrl": "発行者 URL",
+				"issuerUrlHint": "OpenID Connect の発行者 (issuer) です。Interstorm PRO サーバーからディスカバリードキュメントにアクセスできる必要があります。",
+				"clientId": "クライアント ID",
+				"clientSecret": "クライアントシークレット",
+				"clientSecretKeepHint": "シークレットは保存済みです。変更しない場合は空欄のままにしてください。",
+				"scopes": "スコープ",
+				"scopesHint": "スペース区切り。「openid」は常に含まれます。",
+				"allowedDomains": "許可するメールドメイン",
+				"allowedDomainsHint": "カンマ区切り。空欄にするとすべてのドメインを許可します。確認済みのメールアドレスのみ受け付けます。",
+				"groupPolicy": "グループまたはロールを必須にする",
+				"groupPolicyHint": "ID トークンに許可されたグループまたはロールが含まれている ID のみサインインできます（既存ユーザーも対象）。",
+				"groupClaim": "グループクレーム",
+				"groupClaimHint": "グループまたはロールを含む ID トークンのクレーム（例: groups、roles、realm_access.roles）。存在しない、または形式が不正な場合はサインインを拒否します。",
+				"allowedGroups": "許可するグループ",
+				"allowedGroupsHint": "カンマ区切り。1 つ以上に該当する必要があります。Entra のグループオブジェクト ID など、変更されない値を使用してください。完全一致で判定されます。グループ超過が発生した Microsoft Entra のトークンは拒否されます。",
+				"enabled": "有効",
+				"enabledHint": "サインインページにこのプロバイダーを表示します。",
+				"autoProvision": "アカウントを自動作成",
+				"autoProvisionHint": "初めてのユーザーにはデフォルトロールで新しいアカウントが作成されます。",
+				"linkByEmail": "既存アカウントをメールで紐付け",
+				"linkByEmailHint": "確認済みメールアドレスが既存アカウントと一致する初回ユーザーは、そのアカウントでサインインします。",
+				"linkByEmailWarning": "完全に信頼できるプロバイダーでのみ有効にしてください。プロバイダーを制御できる人は、管理者を含め、メールアドレスが一致する任意のアカウントとしてサインインできます。"
+			},
+			"deleteDialog": {
+				"title": "SSO プロバイダーを削除",
+				"description": "「{{name}}」を削除しますか？このプロバイダーではサインインできなくなり、作成されたアカウントとの紐付けも解除されます。アカウント自体は残ります。",
+				"confirm": "削除"
+			},
+			"errors": {
+				"slugTaken": "このスラッグは別のプロバイダーで使用されています。",
+				"discoveryFailed": "発行者の OpenID Connect ディスカバリードキュメントにアクセスできませんでした。発行者 URL を確認してください。",
+				"invalid": "無効な項目があります。スラッグ、発行者 URL、クライアント ID、メールドメインを確認してください。",
+				"saveFailed": "プロバイダーを保存できませんでした。もう一度お試しください。",
+				"loadFailed": "SSO プロバイダーを読み込めませんでした。",
+				"deleteFailed": "プロバイダーを削除できませんでした。もう一度お試しください。"
+			}
+		},
+		"llm": {
+			"title": "LLM プロバイダーとモデル",
+			"description": "新しいエージェントを設定する際に選択できるプロバイダーとモデルを管理します。",
+			"existingAgentsNotice": "変更は新規選択にのみ適用されます。既存のエージェントは現在のプロバイダーとモデルを保持し、引き続き動作します。",
+			"loading": "カタログを読み込み中…",
+			"loadFailed": "LLM カタログを読み込めませんでした。",
+			"searchPlaceholder": "プロバイダーまたはベース URL で検索…",
+			"resetDefaults": "既定値にリセット",
+			"needProvider": "少なくとも 1 つのプロバイダーを有効にしてください。",
+			"needModel": "有効な各プロバイダーには少なくとも 1 つの有効なモデルが必要です。",
+			"saveFailed": "LLM カタログを保存できませんでした。もう一度お試しください。",
+			"saved": "カタログを保存しました。",
+			"providersLabel": "プロバイダー",
+			"noProviders": "検索条件に一致するプロバイダーはありません。",
+			"enabled": "有効",
+			"disabled": "無効",
+			"modelCount": "有効なモデル {{count}} 件",
+			"availability": "利用可能",
+			"disableProvider": "{{name}} を無効にする",
+			"enableProvider": "{{name}} を有効にする",
+			"baseUrlHint": "プロバイダー名とベース URL は読み取り専用です。",
+			"baseUrl": "ベース URL",
+			"models": "有効なモデル",
+			"modelsHint": "これらのモデルは新しいエージェント設定で選択できます。",
+			"modelPlaceholder": "プロバイダーのモデル ID",
+			"addModel": "モデルを追加",
+			"invalidModel": "200 バイト以下のモデル ID を入力してください。",
+			"duplicateModel": "このモデルはこのプロバイダーですでに有効です。",
+			"tooManyModels": "プロバイダーごとに有効にできるモデルは最大 500 件です。",
+			"noModels": "有効なモデルがありません。このプロバイダーを有効にする前に少なくとも 1 つ追加してください。",
+			"removeModel": "{{name}} を削除",
+			"unsavedChanges": "未保存の変更があります。",
+			"discard": "変更を破棄",
+			"saving": "保存中…",
+			"save": "変更を保存"
+		},
+		"docauto": {
+			"title": "ドキュメント",
+			"description": "ドキュメントブロックが添付ファイルを読み、フォームを入力するために使うもの。",
+			"loading": "プロバイダーを読み込んでいます…",
+			"loadFailed": "プロバイダー設定を読み込めませんでした。",
+			"extraction": {
+				"title": "抽出（モデル）",
+				"hint": "マスクとパターンは自力で読めるものをすべて読み、モデルには残ったフィールドだけを尋ねます。",
+				"sources": {
+					"env": "サーバーの環境変数",
+					"meetings": "会議の議事録と同じプロバイダー",
+					"own": "ブロック専用のプロバイダー"
+				},
+				"sourceHints": {
+					"env": "デプロイが既に設定している DOCAUTO_LLM_* を使います。他を選ぶまで何も変わりません。",
+					"meetings": "会議プロバイダーのタブにあるモデルとキーをそのまま使います。",
+					"own": "OpenAI 互換のチャットエンドポイントなら何でも使えます：URL・モデル・キーを個別に設定します。"
+				},
+				"baseUrl": "ベース URL",
+				"baseUrlHint": "例：https://api.openai.com/v1",
+				"model": "モデル",
+				"modelHint": "ドキュメントのテキストを読み、フィールドの値で応答します。",
+				"apiKey": "API キー",
+				"apiKeyPlaceholder": "キーを貼り付けると保存されます",
+				"apiKeySetPlaceholder": "保存済み — 空欄のままなら変更しません",
+				"clearKey": "保存したキーを削除"
+			},
+			"recognition": {
+				"title": "読み取り（スキャンをテキストに変える方法）",
+				"hint": "3つの階層をこの順に試します：ローカルの worker、次に有料の OCR、最後に vision モデル。それぞれデプロイの環境設定、独自の設定、または無効のいずれかです。届かない階層が他のプロバイダーへこっそり文章を移すことはなく、実行ログはどれが読んだかを書き残します。",
+				"state": {
+					"ready": "準備完了",
+					"off": "無効",
+					"incomplete": "値が必要です"
+				},
+				"sources": {
+					"env": "デプロイの環境設定",
+					"own": "独自の設定",
+					"extraction": "モデルと同じエンドポイント",
+					"off": "この階層を使わない"
+				},
+				"sourceHints": {
+					"env": "状態の横に書かれた変数を使います。他を選ぶまで何も変わりません。",
+					"own": "この行に封印された形の URL・キー・モデルです。",
+					"extraction": "抽出プロバイダーの URL とキーを借り、モデル名だけを独自に持ちます。",
+					"off": "階層が連鎖から外れます。必要だった実行は、黙って失敗する代わりにそれを報告します。"
+				},
+				"secretPlaceholder": "貼り付けると保存されます",
+				"secretSetPlaceholder": "保存済み — 空欄ならそのまま残ります",
+				"timeout": "タイムアウト（秒）",
+				"timeoutHint": "0 はデプロイ自身の値に従います。",
+				"probeOk": "{{ms}} ms で応答：",
+				"probeFailed": "応答なし：",
+				"offNote": "ほかに何も読めなかった場合、実行はこの階層ここで無効だったと名前を挙げます。",
+				"worker": {
+					"title": "ドキュメント worker",
+					"hint": "自社スタックの中の Tesseract なので、スキャンがサーバーを出ることはありません。コンテナはデプロイが起動し、このページは起動しません。",
+					"url": "worker の URL",
+					"urlHint": "例：http://doc-worker:8080 — API が同じネットワークで到達できるアドレス。",
+					"secret": "worker トークン",
+					"clearSecret": "保存したトークンを削除",
+					"test": "worker を確認"
+				},
+				"ocr": {
+					"title": "クラウド OCR",
+					"hint": "worker がうまく読めないスキャン用の従量課金エンジン。お金を使うのはこの階層です。",
+					"url": "エンドポイント",
+					"urlHint": "空欄のままならプロバイダーの公開エンドポイントを使います。",
+					"folderId": "フォルダ ID",
+					"folderIdHint": "必須のプロバイダーもあり、請求されるアカウントが決まります。",
+					"model": "モデル",
+					"modelHint": "どのエンジン版を呼ぶか。空欄はデプロイの値を残します。",
+					"secret": "API キー",
+					"clearSecret": "保存した OCR キーを削除",
+					"test": "OCR を確認"
+				},
+				"vision": {
+					"title": "vision モデル",
+					"hint": "最後の階層です。ページを人のように読みます。送るのは画像だけなので、PDF のページはまず worker がラスタライズします。",
+					"url": "ベース URL",
+					"urlHint": "OpenAI 互換のエンドポイント。例：https://api.openai.com/v1",
+					"model": "モデル",
+					"modelHint": "画像を受け付けるものが必要です。独自エンドポイントを選ぶ場合は必須です。",
+					"secret": "API キー",
+					"clearSecret": "保存した vision キーを削除",
+					"test": "vision を確認",
+					"borrowedNote": "URL とキーは上の抽出ブロックのものを借り、ここで読まれるのはこの名前だけです。"
+				},
+				"digital": {
+					"title": "自分のテキストを持つファイル",
+					"hint": ".docx、.xlsx、.csv、.txt は階層なしで読めます。上の3つを全て無効にしても同じです。"
+				},
+				"escalation": {
+					"title": "エスカレーションの閾値",
+					"hint": "安い読み取りがどれほど悪ければより良い読み直すか。各数値は 0 でそのチェック自体も無効になります。",
+					"minAvg": "平均信頼度の下限",
+					"minAvgHint": "エンジンが単語ごとに返す信頼度の平均です。単語単位で返すのは Tesseract だけで、プロバイダーが返さない指標は「不明」として扱い、「悪い」とは扱いません。",
+					"maxShare": "不確かな単語の割合の上限",
+					"maxShareHint": "信頼度 0.50 未満で読まれた単語の割合。0.35 はページの 3 分の 1 まで不安定な読みを許します。",
+					"minWords": "単語数の下限",
+					"minWordsHint": "次の階層を呼ぶ前に、ページが稼がなければならない単語数。",
+					"budget": "1 ステップでエスカレーションは最大 1 回：より良い読みが勝ち、埋まった内容を戻しません。",
+					"coverageNote": "フォームがどれだけ埋まるべきかは文書ごとの数値で、フォーム自身で設定します。"
+				}
+			},
+			"test": "テスト",
+			"testOk": "モデルは {{ms}} ms で応答しました。",
+			"testFailed": "プロバイダーが応答しません",
+			"save": "保存",
+			"saving": "保存中…",
+			"saved": "保存しました。",
+			"degradeNote": "モデルがなくても実行は失敗しません：マスクとパターンが届かないフィールドは空のままになり、ステップは警告を出します。"
+		},
+		"imageProvider": {
+			"title": "画像生成",
+			"description": "ワークスペース全体で一度だけ設定する、OpenAI 互換の画像エンドポイントです。ユーザーがエージェントに写真や画像を頼むと、エージェントはここで生成し、結果を会話に添付します。",
+			"loading": "設定を読み込み中…",
+			"loadFailed": "画像プロバイダーの設定を読み込めませんでした。",
+			"baseUrl": "ベース URL",
+			"baseUrlHint": "パスを除いた API のベース URL です。/images/generations が付加されます（例: https://api.openai.com/v1）。",
+			"model": "モデル",
+			"modelHint": "プロバイダーのモデル ID（例: gpt-image-1、dall-e-3）。",
+			"defaultSize": "既定のサイズ",
+			"defaultSizeHint": "エージェントが指定しないときに使います（例: 1024x1024）。すべてのモデルがすべてのサイズに対応するわけではありません。",
+			"apiKey": "API キー",
+			"apiKeySetPlaceholder": "保存済み — 空欄のまま保持します",
+			"apiKeyPlaceholder": "キーを貼り付け",
+			"clearKey": "保存したキーを削除",
+			"save": "保存",
+			"saving": "保存中…",
+			"saved": "保存しました。",
+			"test": "接続をテスト",
+			"testOk": "接続 OK: {{ms}} ミリ秒で画像を生成しました。",
+			"testFailed": "生成に失敗しました",
+			"hint": "保存するだけで、すべてのエージェントの generate_image ツールがこの値を使います。テストボタンは現在の入力値で画像を 1 枚生成し、保存はしません。"
+		},
+		"nav": {
+			"llm": "LLM プロバイダーとモデル",
+			"docauto": "ドキュメント",
+			"workspace": "ワークスペース",
+			"signIn": "サインイン",
+			"branding": "ブランディング",
+			"sso": "シングルサインオン",
+			"security": "ログインセキュリティ",
+			"embedding": "埋め込み",
+			"knowledge": "ナレッジベース",
+			"connections": "データベース",
+			"meetings": "会議プロバイダー",
+			"image": "画像生成",
+			"blocks": "自動化ブロック",
+			"cost": "コスト",
+			"mail": "メールプロバイダー"
+		},
+		"security": {
+			"roles": {
+				"title": "保護対象のロール",
+				"description": "以下のルールは、選択したロールのいずれかを持つユーザーに適用されます。「すべてのロール」をオンにすると、後から作成されるロールを含め全員が対象になります。",
+				"all": "すべてのロール"
+			},
+			"mfa": {
+				"title": "2 段階認証を必須にする",
+				"description": "保護対象のロールを持つユーザーは、パスワードでサインインする前に認証アプリを設定する必要があります。SSO サインインは、ID プロバイダー側の多要素認証の設定に従います。",
+				"rolloutNote": "未設定のユーザーは、次回サインイン時に設定手順に案内されます。"
+			},
+			"ip": {
+				"title": "許可する IP アドレス",
+				"description": "保護対象のロールのパスワードサインインをこれらのアドレスに制限します。空のままにするとすべてのアドレスを許可します。",
+				"hint": "1 行に 1 つの IP アドレスまたは CIDR 範囲 (例: 203.0.113.0/24)。IPv4 と IPv6 に対応しています。",
+				"lockoutWarning": "ご自身のアドレスを必ず含めてください。含めないとアクセスできなくなる可能性があります。SSO サインインには影響しません。"
+			},
+			"ssoOnly": {
+				"title": "SSO のみでサインイン",
+				"description": "既定の管理者（ADMIN_USERNAME から作成されたアカウント）を除き、ロールに関係なくすべてのアカウントでパスワードでのサインインを無効にします。ほかのユーザーはシングルサインオンでサインインし、パスワードの設定・リセット・変更はできません。",
+				"noProvider": "先に SSO プロバイダーを有効にしてください。",
+				"adminNote": "サインインページには SSO プロバイダーだけが表示されます。既定の管理者は「管理者としてサインイン」リンク（または /?admin=1）からサインインします。たとえば ID プロバイダーが使えないときに、この設定をオフにできます。"
+			},
+			"noRoles": "保護対象のロールがまだないため、これらのルールは現在誰にも適用されません。",
+			"errors": {
+				"invalidCidr": "エントリの 1 つが有効な IP アドレスまたは CIDR 範囲ではありません。",
+				"selfLockout": "自分のIPアドレスをリストに含める必要があります。含めないと自分自身がロックアウトされます。追加してもう一度保存してください。",
+				"ssoOnlyNoProvider": "SSO のみでのサインインには、有効な SSO プロバイダーが 1 つ以上必要です。",
+				"saveFailed": "保存に失敗しました。もう一度お試しください。",
+				"loadFailed": "ログインセキュリティ設定を読み込めませんでした。"
+			}
+		},
+		"embedding": {
+			"title": "埋め込みプロバイダー",
+			"description": "ナレッジベースの文書をセマンティック検索用のベクトルに変換する方法です。すべての文書とクエリがこのモデルで処理されます。",
+			"provider": "プロバイダー",
+			"model": "モデル",
+			"dimension": "{{count}} 次元",
+			"baseUrl": "ベース URL",
+			"baseUrlHint": "API のバージョンプレフィックスを含めてください（例: https://api.openai.com/v1）。Ollama は http://ホスト:11434 です。",
+			"apiKey": "API キー",
+			"apiKeyPlaceholder": "キーを貼り付け",
+			"apiKeySetPlaceholder": "キーは保存済みです。変更しない場合は空欄にしてください",
+			"clearKey": "保存済みのキーを削除",
+			"nativeNote": "組み込みプロバイダーはオフラインかつキー不要で動作しますが、意味ではなく語彙を照合します。回答品質を重視する場合は埋め込みモデルに切り替えてください。",
+			"test": "接続をテスト",
+			"save": "保存",
+			"saving": "保存中…",
+			"saved": "保存しました。",
+			"testOk": "接続しました: {{dimension}} 次元、{{ms}} ms。",
+			"testFailed": "テストに失敗しました",
+			"saveFailed": "保存できませんでした",
+			"loading": "読み込み中…",
+			"loadFailed": "埋め込み設定を読み込めませんでした。"
+		},
+		"knowledge": {
+			"title": "ナレッジベース",
+			"description": "紐付けられたエージェントに共有されるワークスペースのライブラリです。ここで文書をアップロードし、エージェントの設定で検索を許可するベースを選びます。エージェントは紐付いたベースだけを読みます。",
+			"newBase": "新しいベース",
+			"disabled": "この環境にはナレッジベース用のデータベースが設定されていないため、まだ何も保存できません。",
+			"loading": "ナレッジベースを読み込み中…",
+			"loadFailed": "ナレッジベースを読み込めませんでした。",
+			"empty": {
+				"title": "ナレッジベースはまだありません",
+				"description": "ベースを作成し、エージェントに回答させたい文書をアップロードしてください。"
+			},
+			"counts_one": "文書 {{count}} 件 · {{chunks}} チャンク",
+			"counts_other": "文書 {{count}} 件 · {{chunks}} チャンク",
+			"chunking": "{{size}} トークンのチャンク、{{overlap}} トークンの重複。",
+			"chunkingNote": "これ以降にアップロードする文書に適用されます。既存の文書に新しい設定を適用するには再処理してください。",
+			"edit": "ベースを編集",
+			"delete": "ベースを削除",
+			"deleteDialog": {
+				"title": "ナレッジベースを削除しますか？",
+				"description_one": "「{{name}}」とその文書 {{count}} 件が削除され、紐付いたすべてのエージェントがアクセスできなくなります。元に戻せません。",
+				"description_other": "「{{name}}」とその文書 {{count}} 件が削除され、紐付いたすべてのエージェントがアクセスできなくなります。元に戻せません。",
+				"cancel": "キャンセル",
+				"deleting": "削除中…",
+				"confirm": "ベースを削除",
+				"error": "ナレッジベースを削除できませんでした。"
+			},
+			"formDialog": {
+				"createTitle": "新しいナレッジベース",
+				"createDescription": "エージェントが検索する文書のフォルダーです。チャンク分割の設定は、ここにアップロードされるすべての文書に適用されます。",
+				"editTitle": "ナレッジベースを編集",
+				"editDescription": "ベースの名前や内容の説明を変えたり、新しい文書のチャンク分割方法を変更したりできます。",
+				"nameLabel": "名前",
+				"namePlaceholder": "エンジニアリングハンドブック",
+				"descriptionLabel": "説明",
+				"descriptionPlaceholder": "このベースは何を扱い、どのような作業でエージェントに使わせるべきですか？",
+				"chunkSizeLabel": "チャンクサイズ",
+				"chunkSizeHint": "1 チャンクあたりのトークン数、{{min}}〜{{max}}。",
+				"chunkOverlapLabel": "チャンクの重複",
+				"chunkOverlapHint": "隣接するチャンクで共有するトークン数。チャンクサイズより小さくします。",
+				"cancel": "キャンセル",
+				"save": "保存",
+				"saving": "保存中…",
+				"create": "ベースを作成",
+				"nameTaken": "同じ名前のナレッジベースがすでにあります。",
+				"invalidName": "名前は必須で、200 文字までです。",
+				"invalidChunking": "チャンクサイズは {{min}}〜{{max}} トークン、重複はそれより小さくしてください。",
+				"notFound": "このナレッジベースはすでに存在しません。",
+				"generic": "ナレッジベースを保存できませんでした。"
+			},
+			"documents": {
+				"title": "文書",
+				"description": "PDF、Word（.docx）、HTML、Markdown、プレーンテキスト、CSV、JSON — 各 20 MB まで。",
+				"upload": "文書をアップロード",
+				"uploading": "アップロード中…",
+				"dropHint": "ここにファイルをドラッグするか、選択してください",
+				"duplicate": "「{{name}}」はすでにこのベースにあります。二重にはアップロードされていません。",
+				"uploadFailed": "「{{name}}」をアップロードできませんでした: {{reason}}",
+				"uploadFailedGeneric": "アップロードに失敗しました。",
+				"uploadTooLarge": "ファイルが 20 MB を超えています。",
+				"uploadUnsupported": "この種類のファイルは読み取れません。",
+				"uploadEmpty": "ファイルに索引付けできるテキストがありません。",
+				"loading": "文書を読み込み中…",
+				"loadFailed": "文書を読み込めませんでした。",
+				"empty": {
+					"title": "文書はまだありません",
+					"description": "ファイルをアップロードすると、数秒で検索できるようになります。"
+				},
+				"columns": {
+					"name": "文書",
+					"status": "状態",
+					"chunks": "チャンク",
+					"actions": "操作"
+				},
+				"status": {
+					"pending": "待機中",
+					"processing": "処理中",
+					"ready": "準備完了",
+					"failed": "失敗"
+				},
+				"reprocess": "再処理",
+				"reprocessError": "文書を再処理のキューに入れられませんでした。",
+				"delete": "文書を削除",
+				"deleteDialog": {
+					"title": "文書を削除しますか？",
+					"description_one": "「{{name}}」とその {{count}} チャンクがこのベースから削除されます。",
+					"description_other": "「{{name}}」とその {{count}} チャンクがこのベースから削除されます。",
+					"cancel": "キャンセル",
+					"deleting": "削除中…",
+					"confirm": "削除",
+					"error": "文書を削除できませんでした。"
+				},
+				"mirrored": "プロジェクト文書のコピーです。削除するにはプロジェクトの同期をオフにしてください。"
+			},
+			"sourceTypes": {
+				"upload": "アップロード",
+				"project_doc": "プロジェクト文書",
+				"web": "Web ページ"
+			},
+			"sources": {
+				"add": "リンクを追加",
+				"adding": "取得中...",
+				"cancel": "キャンセル",
+				"dialogTitle": "Web ページを追加",
+				"dialogDescription": "Interstorm PRO がページを取得し、読めるテキストだけを保存してインデックスします。回答が古くならないよう、ページは定期的に読み直されます。",
+				"urlLabel": "ページの URL",
+				"urlHint": "読めるテキストのみ保存され、画像・スクリプト・ナビゲーションは除外されます。",
+				"invalid": "Web アドレスの形式ではありません。http:// または https:// を含めてください。",
+				"unreachable": "ページを取得できませんでした。アドレスと、サーバーから到達できるかを確認してください。",
+				"tooLarge": "ページが大きすぎるためインデックスできません（HTML で 5 MB 超）。",
+				"error": "ページを追加できませんでした。"
+			},
+			"sync": {
+				"title": "プロジェクト文書",
+				"description": "このベースをプロジェクトと同期します。プロジェクト内の各文書がここにインデックスされ、編集は 1 分以内に再インデックスされ、削除された文書は取り除かれます。",
+				"projectLabel": "プロジェクト",
+				"projectPlaceholder": "プロジェクトを選択",
+				"toggleLabel": "プロジェクトの文書をコピーする",
+				"toggleHint": "オフにしても、コピー済みの文書は削除するまでベースに残ります。",
+				"save": "保存",
+				"saving": "保存中...",
+				"needsProject": "コピーをオンにする前にプロジェクトを選択してください。",
+				"unknownProject": "そのプロジェクトはもう存在しません。",
+				"error": "同期設定を保存できませんでした。"
+			},
+			"report": {
+				"title": "整合性レポート",
+				"description": "ナレッジデータベースは Interstorm PRO の他の部分への外部キーを持たないため、定期的なパスが持ち主より長生きしたものを削除します。削除されたエージェントへの紐付け、削除された文書のコピー、削除されたプロジェクトへのリンクです。",
+				"runNow": "今すぐ実行",
+				"running": "実行中...",
+				"loadFailed": "整合性レポートを読み込めませんでした。",
+				"never": "まだ一度も実行されていません。",
+				"lastRun": "前回の実行: {{when}}",
+				"failed": "実行が完了しませんでした: {{error}}",
+				"bindings": "孤立した紐付け",
+				"documents": "孤立した文書",
+				"bases": "古いベースのリンク",
+				"findings": "孤立した紐付け {{bindings}} 件、孤立した文書 {{documents}} 件、古いベースのリンク {{bases}} 件を削除しました。",
+				"clean": "すべて同期済みで、削除するものはありませんでした。",
+				"statuses": {
+					"running": "実行中",
+					"ok": "OK",
+					"failed": "失敗"
+				}
+			}
+		},
+		"connections": {
+			"title": "データベース接続",
+			"description": "接続されたエージェントが参照できる読み取り専用のデータベースです。各エージェントには 4 つのツールがあります。接続の一覧、テーブルの一覧、テーブルの列の取得、そして 1 回の SELECT の実行です。より強い保証として、データベース側のアカウントも読み取り専用にすることをおすすめします。",
+			"newConnection": "新しい接続",
+			"loading": "接続を読み込んでいます…",
+			"loadFailed": "接続を読み込めませんでした。もう一度お試しください。",
+			"emptyTitle": "接続がまだありません",
+			"emptyDescription": "データベースを追加し、そのエージェントの「ナレッジ」タブでエージェントに接続してください。",
+			"readOnlyBadge": "読み取り専用",
+			"sharedBadge": "共有",
+			"test": "接続テスト",
+			"testing": "テスト中…",
+			"testOk": "接続できました: {{ms}} ミリ秒 · {{version}}",
+			"testOkNoVersion": "接続できました: {{ms}} ミリ秒",
+			"testFailed": "接続できませんでした: {{error}}",
+			"testRequestFailed": "テストを実行できませんでした。サーバーのログを確認して、もう一度お試しください。",
+			"bindingNote": "接続はエージェント側に結び付きます（その逆ではありません）。接続していないエージェントは、名前を知っていてもその接続を参照できません。",
+			"edit": "編集",
+			"deleteTitle": "接続を削除",
+			"deleteDescription": "「{{name}}」を削除しますか？ 接続しているすべてのエージェントがアクセスできなくなり、保存されたパスワードも削除されます。この操作は取り消せません。",
+			"deleteError": "接続を削除できませんでした。もう一度お試しください。",
+			"deleting": "削除しています…",
+			"confirmDelete": "接続を削除",
+			"cancel": "キャンセル",
+			"form": {
+				"createTitle": "新しい接続",
+				"editTitle": "接続を編集",
+				"createDescription": "Interstorm PRO はこのアカウントでデータベースに接続します。SELECT、SHOW、EXPLAIN のみ、1 回に 1 文だけ実行できます。",
+				"editDescription": "設定を変更するか、パスワードを入れ替えてください。空欄のままにすると保存済みのパスワードが使われます。",
+				"nameLabel": "名前",
+				"namePlaceholder": "請求レプリカ",
+				"engineLabel": "エンジン",
+				"hostLabel": "ホスト",
+				"hostPlaceholder": "db.internal",
+				"portLabel": "ポート",
+				"portHint": "空欄にすると既定のポート（{{port}}）を使います。",
+				"portInvalid": "ポートは 1〜65535 の範囲で指定してください。",
+				"databaseLabel": "データベース",
+				"databaseHint": "スキーマ名ではなく、データベース（カタログ）名です。",
+				"usernameLabel": "ユーザー",
+				"passwordLabel": "パスワード",
+				"passwordPlaceholderNew": "データベースへの接続に使います",
+				"passwordPlaceholderEdit": "保存済み — 変更しない場合は空欄のままにします",
+				"tlsLabel": "TLS",
+				"tlsDisable": "使用しない",
+				"tlsRequire": "必須",
+				"readOnlyLabel": "読み取り専用",
+				"readOnlyNote": "常に有効です。エージェントのツールは SELECT、SHOW、EXPLAIN 以外を受け付けないため、接続がデータを変更することはありません。",
+				"invalid": "入力内容を確認してください。名前、ホスト、ポート、データベース、ユーザーは必須で、ポートは 1〜65535 です。",
+				"nameTaken": "同じ名前の接続がすでにあります。",
+				"notFound": "この接続はすでに存在しません。",
+				"passwordUnreadable": "保存されたパスワードを復号できませんでした。もう一度入力してください。",
+				"generic": "接続を保存できませんでした。もう一度お試しください。",
+				"cancel": "キャンセル",
+				"create": "接続を作成",
+				"save": "保存",
+				"saving": "保存しています…"
+			},
+			"engines": {
+				"postgresql": "PostgreSQL",
+				"mysql": "MySQL",
+				"sqlserver": "SQL Server"
+			},
+			"onecTitle": "1C パブリケーション（OData）",
+			"onecDescription": "チーム自身の1CをODataパブリケーション経由で公開します。エージェントはパブリケーションのメタデータからエンティティ一覧を取得し、その行を読み取るだけで、書き戻しは一切行いません。",
+			"onecNewConnection": "1C 接続を追加",
+			"onecEmptyTitle": "1C パブリケーションはまだありません",
+			"onecEmptyDescription": "インフォベースをOData対応で公開し（標準の1C HTTPパブリケーションで十分です）、ここに追加してエージェントに紐づけてください。",
+			"onecTestOk": "1C が {{ms}} ミリ秒で応答しました: エンティティ {{count}} 件（例: {{sample}}）",
+			"onecTestEmpty": "1C は {{ms}} ミリ秒で応答しましたが、パブリケーションにエンティティがありません。",
+			"onecTestFailed": "1C が応答しませんでした: {{error}}",
+			"onecBindingNote": "紐づけはエージェント側（「ナレッジとデータ」→ 1C）で行います。コネクタは OData の GET のみを送るため書き戻しはできません。パブリケーションのアカウントも読み取り専用にしてください。",
+			"onecDeleteTitle": "1C 接続を削除",
+			"onecDeleteDescription": "「{{name}}」を削除しますか？紐づいているエージェントはアクセスできなくなり、保存されたパスワードも消去されます。元に戻せません。",
+			"onecDeleteError": "1C 接続を削除できませんでした。もう一度お試しください。",
+			"onecForm": {
+				"createTitle": "1C 接続を追加",
+				"editTitle": "1C 接続を編集",
+				"createDescription": "Interstorm PRO はこのアカウントでパブリケーションにサインインし、メタデータを読み取ります。送信されるのは GET リクエストのみです。",
+				"editDescription": "内容の変更やパスワードの再設定ができます。空欄のままにすると保存済みのパスワードを使用します。",
+				"namePlaceholder": "会計、メインベース",
+				"urlLabel": "パブリケーション URL",
+				"urlPlaceholder": "https://1c.example.com/accounting/odata/standard.odata",
+				"urlHint": "パブリケーションが $metadata に応答するフォルダ（末尾のスラッシュなし）。",
+				"urlInvalid": "URL は http:// または https:// で始まり、ホスト名を含む必要があります。",
+				"databaseLabel": "インフォベース",
+				"databasePlaceholder": "会計 3.0",
+				"databaseHint": "任意（人が読むための情報）で、1C には送信されません。",
+				"readOnlyLabel": "読み取り専用",
+				"readOnlyNote": "常時有効です。コネクタには書き込み経路が一切なく、OData の GET のみを送るため、ここからパブリケーションを変更することはできません。",
+				"invalid": "入力内容を確認してください。名前・パブリケーション URL・ユーザーは必須で、インフォベース名は 128 文字までです。",
+				"create": "1C 接続を作成"
+			}
+		},
+		"meetings": {
+			"title": "会議プロバイダー",
+			"description": "録音の文字起こしと議事録の作成に使う接続先です。ここで保存した値はサーバーの環境変数より優先され、空欄の場合は環境変数が使われます。",
+			"baseUrl": "ベースURL",
+			"model": "モデル",
+			"apiKey": "APIキー",
+			"apiKeyPlaceholder": "キーを貼り付け",
+			"apiKeySetPlaceholder": "保存済み — 空欄のままにすると変更しません",
+			"clearKey": "保存済みのキーを削除",
+			"save": "保存",
+			"saving": "保存中…",
+			"saved": "保存しました",
+			"test": "接続をテスト",
+			"testOk": "接続できました（{{ms}} ミリ秒）。",
+			"testFailed": "接続に失敗しました",
+			"loading": "設定を読み込み中…",
+			"loadFailed": "プロバイダー設定を読み込めませんでした。",
+			"stt": {
+				"title": "文字起こし（STT）",
+				"description": "録音をテキストに変換する OpenAI 互換の文字起こしサービスです。",
+				"baseUrlHint": "パスを含まないAPIのベースURLです。/audio/transcriptions が付加されます。",
+				"language": "言語",
+				"languageHint": "ru や en などの2文字コード。空欄なら自動判定します。"
+			},
+			"llm": {
+				"title": "議事録（LLM）",
+				"description": "文字起こしから議事録を書く OpenAI 互換のチャットサービスです。",
+				"baseUrlHint": "パスを含まないAPIのベースURLです。/chat/completions が付加されます。"
+			}
+		},
+		"blocks": {
+			"title": "利用可能な自動化ブロック",
+			"description": "自動化ビルダーが提示する組み込みブロックを選択します。無効にしたブロックはすべてのプロジェクトのパレットから消えます。",
+			"hint": "ブロックを無効にしても既存の自動化には影響しません。そのノードは実行され続けます。その種類のノードを新規追加・編集できなくなるだけです。",
+			"loading": "ブロックを読み込み中…",
+			"loadError": "ブロック一覧を読み込めませんでした。",
+			"saveError": "変更を保存できませんでした。もう一度お試しください。"
+		},
+		"drive": {
+			"title": "クラウドディスク",
+			"description": "自動化がフォルダーを読み取るためのディスクアカウントです。ブロックは、完全公開フォルダーをリンクで読むことや、メンバー自身のアカウントで読むこともできます。それはブロックとアカウント画面で設定します。",
+			"newConnection": "ディスク接続を追加",
+			"emptyTitle": "ディスク接続がまだありません",
+			"emptyDescription": "自動化がフォルダーを読むためのディスクアカウントを追加します。一度サインインするか、アクセストークンを貼り付けます。完全公開フォルダーには接続は不要です。",
+			"kindOauth": "サインイン済み",
+			"kindToken": "アクセストークン",
+			"needsSignIn": "未接続です。サインインして完了してください",
+			"accountUnknown": "アカウントは未確認です",
+			"signIn": "サインイン",
+			"signInFailed": "サインインを開始できませんでした。もう一度お試しください。",
+			"oauthNotConfigured": "このビルドには OAuth アプリケーションが設定されていないため、サインインは使えません。アクセストークンを貼り付けてください。",
+			"bindingNote": "「フォルダー内のファイル」ブロックはこの接続から1つを選びます。自分自身としてフォルダーを読むメンバーは、アカウント画面で自分のアカウントを接続します。",
+			"deleteTitle": "ディスク接続を削除",
+			"deleteDescription": "「{{name}}」を削除しますか? これを使う自動化ブロックはフォルダーを読めなくなり、保存された認証情報は消去されます。元に戻せません。",
+			"deleteError": "ディスク接続を削除できませんでした。もう一度お試しください。",
+			"testOk": "{{login}} として接続されています。",
+			"testFailed": "ディスクが応答しませんでした: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Interstorm PRO はこのアカウントでフォルダーを読み取ります。ディスクへ書き込むことはありません。",
+				"editDescription": "名前を変更するか、新しいアクセストークンを貼り付けます。空のトークンは保存済みのものを残します。",
+				"namePlaceholder": "プロジェクトのファイル、共通ディスク",
+				"providerLabel": "ディスク",
+				"credentialLabel": "接続方法",
+				"credentialKinds": {
+					"oauth": "アカウントにサインイン",
+					"token": "アクセストークンを貼り付ける"
+				},
+				"credentialHints": {
+					"oauth": "ブラウザーが一度だけ Yandex を開きます。Interstorm PRO はリフレッシュトークンを保存し、アクセスを自動で更新します。",
+					"token": "トークンはそのまま使われ、Yandex の有効期限が切れると動かなくなります。その場合は接続を更新してください。"
+				},
+				"tokenLabel": "アクセストークン",
+				"tokenHint": "ディスクの読み取り権限を持つアプリケーションとして Yandex ID で作成します。暗号化して保存され、再表示されません。",
+				"tokenPlaceholderNew": "トークンを貼り付け",
+				"tokenPlaceholderEdit": "保存済み — 空欄なら変更しません",
+				"invalid": "入力内容を確認してください: 名前は必須で、貼り付けるトークンは空にできません。",
+				"accessRevoked": "Yandex がこの認証情報を拒否しました。再びサインインするか、新しいトークンを貼り付けてください。",
+				"createAndSignIn": "作成してサインイン"
+			}
+		},
+		"secrets": {
+			"title": "HTTP シークレット",
+			"description": "自動化ブロックが、読める人全員に表示されるワークフロー内に認証情報を保存する代わりに参照する、名前付きの値です。",
+			"newSecret": "新しいシークレット",
+			"emptyTitle": "シークレットはまだありません",
+			"emptyDescription": "API キーやトークンをここに保存し、API 呼び出しやドキュメント送信のブロックで secret:<id> として参照してください。",
+			"loading": "シークレットを読み込み中…",
+			"loadFailed": "シークレットを読み込めませんでした。もう一度お試しください。",
+			"updated": "更新: {{date}}",
+			"copyReference": "参照をコピー",
+			"copied": "コピーしました",
+			"deleteTitle": "シークレットを削除",
+			"deleteDescription": "「{{name}}」を削除しますか?これを参照しているブロックは次の実行で失敗します。",
+			"deleteError": "シークレットを削除できませんでした。",
+			"usageNote": "保存された値は置き換えできますが、読み返すことはできません。名前の変更だけなら値の入力を求められません。",
+			"form": {
+				"editTitle": "シークレットを編集",
+				"createTitle": "新しいシークレット",
+				"create": "シークレットを作成",
+				"description": "名前は自動化の作成者が一覧から選ぶラベルで、値はそのまま送信され、二度と表示されません。",
+				"nameLabel": "名前",
+				"namePlaceholder": "EDI、請求 API…",
+				"valueLabel": "値",
+				"valuePlaceholderNew": "トークンを貼り付け",
+				"valuePlaceholderEdit": "空欄のままなら保存済みの値を維持します",
+				"valueHintNew": "暗号化して保存します。読み返すことはできません。",
+				"valueHintEdit": "既存の値を置き換えるときだけ入力してください。",
+				"nameTaken": "同じ名前のシークレットが既にあります。",
+				"valueUnreadable": "保存済みの値は現在の鍵で復号できません。もう一度入力してください。",
+				"notFound": "このシークレットは存在しません。",
+				"invalid": "名前または値が長さの上限を超えています。",
+				"generic": "シークレットを保存できませんでした。"
+			}
+		},
+		"cost": {
+			"title": "コストの表示",
+			"description": "メンバーに表示する単一の通貨と、プロバイダーのドル金額をそれへ変換する数値を選択します。メンバーは結果だけを見られ、生の金額は管理者だけに残ります。",
+			"currencyLabel": "表示通貨",
+			"usd": "米ドル",
+			"rub": "ルーブル",
+			"factorLabel": "ドル係数",
+			"factorHint": "表示前にすべてのドルコストに乗じます。1 はプロバイダーの請求どおりです。範囲は 0.1 から 10。",
+			"rateLabel": "1ドルあたりのルーブル",
+			"rateHint": "あなたが実際に支払う 1 ドルの価格です。ルーブル表示には必須です。範囲は 0.01 から 100000。",
+			"preview": "{{usd}} かかった対話は {{amount}} と表示されます",
+			"updated": "{{name}} が更新 · {{date}}",
+			"updatedNoName": "{{date}} に更新",
+			"errors": {
+				"factorRange": "ドル係数は {{min}} から {{max}} の間で入力してください。",
+				"rateRange": "1ドルあたりのルーブルは {{min}} から {{max}} の間で入力してください。",
+				"rateRequired": "ルーブルを選ぶ前に 1 ドルあたりのルーブルを入力してください。",
+				"rejected": "サーバーがこの値を拒否しました。範囲を確認してください。",
+				"loadFailed": "コスト設定を読み込めませんでした。",
+				"saveFailed": "コスト設定を保存できませんでした。"
+			}
+		},
+		"attachLimits": {
+			"title": "添付ファイルの制限",
+			"description": "ユーザーが自分の端末から会話に持ち込める内容。ファイルはコードを実行するサンドボックスに届くため、サインイン方針と同じ場所に置いています。",
+			"extensions": "禁止する拡張子",
+			"extensionsHint": "カンマまたは改行区切り、ドットなし: exe は report.exe をブロックします。",
+			"maxFile": "ファイルサイズの上限",
+			"maxFiles": "1メッセージあたりのファイル数",
+			"maxTurn": "1メッセージあたりの合計上限",
+			"unitMiB": "MiB",
+			"direct": "直接アップロード",
+			"directHint": "上の上限を超えるファイルはブラウザから 5 MiB ごとにファイルストレージへ直接送るため、API は内容を保持しません。テキストは抽出されませんが、ファイル自体はサンドボックスのエージェントに渡されます。",
+			"directMax": "直接アップロードの最大サイズ",
+			"tooManyExtensions": "拡張子は最大 {{count}} 件です。",
+			"outOfRange": "{{min}} から {{max}} の整数を入力してください。",
+			"errors": {
+				"loadFailed": "添付ポリシーを読み込めませんでした。",
+				"saveFailed": "添付ポリシーを保存できませんでした。"
+			}
+		},
+		"mail": {
+			"title": "メールのサインインアプリ",
+			"description": "アプリ用パスワードではなくプロバイダーのサインインでメールボックスを接続する際に、ブラウザーが送られる先です。ワークスペース全体でプロバイダーにつき1つのクライアントIDを使います。",
+			"loadFailed": "アプリケーションを読み込めませんでした。",
+			"add": "登録",
+			"edit": "編集",
+			"remove": "登録を削除",
+			"configured": "登録済み",
+			"notConfigured": "未登録",
+			"notConfiguredHint": "このプロバイダーでのサインインはまだ使えません。アプリ用パスワードは利用可能です。",
+			"secretMissing": "シークレット未保存",
+			"lastUpdated": "更新日時 {{at}}",
+			"deleteFailed": "登録を削除できませんでした。",
+			"delete": {
+				"title": "登録を削除しますか？",
+				"description": "{{provider}}で接続済みのメールボックスはトークンが失効するまで動き続けますが、新規には使えません。",
+				"confirm": "削除"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 Business",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "{{provider}} アプリケーション",
+				"editTitle": "{{provider}} を編集",
+				"description": "値はプロバイダーのアプリ登録から取得します。シークレットはサーバー側に保存され再表示されません.",
+				"clientId": "クライアント ID",
+				"clientIdHint": "プロバイダーの登録概要ページに表示されるアプリケーション（クライアント）ID です。",
+				"clientSecret": "クライアントシークレット",
+				"clientSecretHint": "作成時に一度だけ表示されます。保存時は暗号化され、再取得はできません。",
+				"clientSecretEditHint": "空にする場合は保存済みシークレットを維持します。ローテーション後に入力してください。",
+				"clientSecretKept": "保存済みを維持",
+				"redirectUrl": "リダイレクト URI",
+				"redirectUrlHint": "このアドレスをプロバイダーのアプリ登録にそのまま追加してください。異なる場合はコードが返されません。",
+				"scopes": "スコープ",
+				"scopesHint": "スペースまたはカンマ区切り、プロバイダーの名称どおり。空なら既定値を使います。",
+				"authorizeUrl": "認可 URL",
+				"tokenUrl": "トークン URL",
+				"endpointsHint": "これらのプロバイダーでは既知です。独自ゲートウェイ配下のテナントのみ変更してください。",
+				"save": "保存",
+				"saving": "保存中…",
+				"cancel": "キャンセル",
+				"errors": {
+					"invalid": "クライアントIDとURLは正しい形式である必要があります。",
+					"generic": "登録を保存できませんでした。"
+				}
+			}
+		}
+	},
+	"serviceAccounts": {
+		"searchPlaceholder": "名前または説明で検索…",
+		"header": {
+			"title": "サービスアカウント",
+			"description": "連携・CI・自動化のための、独自の API キーとロールを持つ人以外のアカウントです。",
+			"newAccount": "新しいサービスアカウント"
+		},
+		"empty": {
+			"title": "サービスアカウントはまだありません",
+			"description": "連携に専用の ID と API キーを持たせるには、作成してください。",
+			"create": "サービスアカウントを作成"
+		},
+		"errors": {
+			"loadFailed": "サービスアカウントを読み込めませんでした",
+			"tryAgain": "ページを更新して、もう一度お試しください。"
+		},
+		"noPermission": {
+			"title": "サービスアカウントを表示する権限がありません",
+			"description": "ワークスペース管理者にアクセスを依頼してください。"
+		},
+		"table": {
+			"columnAccount": "アカウント",
+			"columnActions": "操作",
+			"noDescription": "説明なし",
+			"changeRoleAction": "ロールを変更",
+			"editAction": "サービスアカウントを編集",
+			"deleteAction": "サービスアカウントを削除",
+			"columnRole": "ロール"
+		},
+		"formDialog": {
+			"createTitle": "新しいサービスアカウント",
+			"editTitle": "サービスアカウントを編集",
+			"createDescription": "権限なしで作成されます。API キーを作成してから、ロールを付与してください。",
+			"editDescription": "名前・説明・アバターを変更します。API キーとロールは別に管理します。",
+			"nameLabel": "名前",
+			"namePlaceholder": "例: CI デプロイボット",
+			"descriptionLabel": "説明",
+			"descriptionPlaceholder": "このアカウントの用途は？",
+			"cancel": "キャンセル",
+			"create": "作成",
+			"creating": "作成中…",
+			"save": "保存",
+			"saving": "保存中…",
+			"avatar": {
+				"change": "アバターを変更",
+				"remove": "アバターを削除",
+				"uploading": "アップロード中…",
+				"errors": {
+					"invalidType": "PNG・JPEG・WebP・GIF の画像を使用してください。",
+					"tooLarge": "画像は 5 MB 以下にしてください。",
+					"uploadFailed": "アバターをアップロードできませんでした。もう一度お試しください。",
+					"removeFailed": "アバターを削除できませんでした。もう一度お試しください。"
+				}
+			},
+			"errors": {
+				"nameInvalid": "名前は 1〜100 文字で入力してください。",
+				"descriptionTooLong": "説明が長すぎます（最大 1000 文字）。",
+				"notFound": "このサービスアカウントは存在しません。",
+				"generic": "問題が発生しました。もう一度お試しください。"
+			}
+		},
+		"deleteDialog": {
+			"title": "サービスアカウントを削除",
+			"description": "「{{name}}」を削除しますか？ API キーは直ちに使えなくなり、ロールとプロジェクトのメンバーシップも削除されます。この操作は元に戻せません。",
+			"cancel": "キャンセル",
+			"confirm": "削除",
+			"deleting": "削除中…",
+			"error": "サービスアカウントを削除できませんでした。もう一度お試しください。"
+		},
+		"keys": {
+			"nameLabel": "キー名",
+			"namePlaceholder": "例: GitHub Actions",
+			"expiryLabel": "有効期限",
+			"expiryOptional": "（任意）",
+			"create": "キーを作成",
+			"creating": "作成中…",
+			"empty": "API キーはまだありません。",
+			"revokeAria": "キー {{name}} を失効",
+			"reveal": {
+				"title": "新しい API キーをコピーしてください",
+				"description": "完全なキーが表示されるのはこの一度だけです。安全な場所に保管してください。紛失した場合は新しく作成してください。",
+				"copyAria": "キーをコピー",
+				"copied": "クリップボードにコピーしました",
+				"done": "完了"
+			},
+			"errors": {
+				"nameRequired": "キーに名前を付けてください。",
+				"nameTooLong": "キー名が長すぎます（最大 100 文字）。",
+				"createFailed": "キーを作成できませんでした。API キーではなく、ご自身のアカウントでサインインして、もう一度お試しください。",
+				"revokeFailed": "キーを失効できませんでした。もう一度お試しください。",
+				"copyFailed": "クリップボードにコピーできませんでした。キーを選択して手動でコピーしてください。"
+			},
+			"revoke": {
+				"title": "API キーを失効",
+				"description": "「{{name}}」を失効しますか？ このキーを使っているものは直ちに動作しなくなります。この操作は元に戻せません。",
+				"cancel": "キャンセル",
+				"confirm": "キーを失効",
+				"revoking": "失効中…"
+			},
+			"count": "API キー: {{count}}",
+			"newKey": "新しいキー",
+			"createFirst": "最初のキーを作成",
+			"createDialog": {
+				"title": "API キーを作成",
+				"description": "このキーはこのアカウントとして認証します。作成直後に一度だけ表示されます。",
+				"cancel": "キャンセル"
+			},
+			"row": {
+				"created": "{{date}} に作成",
+				"expires": "{{date}} に期限切れ",
+				"noExpiry": "無期限",
+				"lastUsed": "最終使用 {{date}}",
+				"neverUsed": "未使用"
+			}
+		},
+		"roleDialog": {
+			"title": "ロールを変更",
+			"description": "{{name}} に付与するワークスペースのロールを選択してください。これらのロールが許可する操作のみ実行できます。",
+			"assign": "ロールを保存",
+			"assigning": "保存中…",
+			"fullAccessWarning": "このロールはすべての権限を付与します。このアカウントの API キーを持つ者は全権限を持つことになります。"
+		},
+		"detail": {
+			"notFound": {
+				"title": "サービスアカウントが見つかりません",
+				"description": "削除された可能性があります。"
+			},
+			"roles": {
+				"description": "このアカウントがワークスペースで実行できる操作です。新しいアカウントにはロールがありません。",
+				"none": "ロールなし: このアカウントはまだ何も実行できません。",
+				"change": "ロールを変更",
+				"noneHint": "ロールを付与すると操作できるようになります。",
+				"readOnly": "このアカウントのロールを表示できますが、変更はできません。"
+			},
+			"badge": "サービスアカウント",
+			"tabs": {
+				"overview": "概要",
+				"apiKeys": "API キー",
+				"roles": "ロール"
+			},
+			"overview": {
+				"descriptionHint": "アカウント一覧とプロジェクトへの招待時に表示されます。",
+				"saveChanges": "変更を保存",
+				"saved": "保存しました",
+				"saveFailed": "変更を保存できませんでした。もう一度お試しください。",
+				"idLabel": "ID",
+				"createdLabel": "作成日",
+				"updatedLabel": "更新日",
+				"deleteTitle": "このサービスアカウントを削除",
+				"deleteHint": "API キーは使えなくなり、ロールとプロジェクトのメンバーシップが削除されます。"
+			}
+		}
+	},
+	"git": {
+		"cancel": "キャンセル",
+		"setup": {
+			"dialogTitle": "{{host}} で {{provider}} を設定",
+			"dialogDescription": "Interstorm PRO は {{host}} 上に、エージェントがクローン、プッシュ、{{changeRequests}}の作業に使うボット ID を作成します。承認のため {{host}} に移動し、その後ここに戻ります。",
+			"name": "アプリ名（任意）",
+			"nameHelp": "プラットフォーム上でのボットの表示名です。空欄の場合は既定の名前になります。",
+			"org": "組織（任意）",
+			"orgHelp": "空欄の場合は自分のアカウントの下に作成されます。",
+			"start": "{{host}} に進む",
+			"submitToken": "保存",
+			"public": "他のアカウントへのインストールを許可（公開アプリ）",
+			"publicHelp": "プロジェクトごとに異なるユーザーや組織のリポジトリを使う場合に必要です。非公開アプリは、所有するアカウントにのみインストールできます。",
+			"next": "次へ",
+			"tokenDescription": "Interstorm PRO は、{{host}} で作成したアクセストークンで接続します。次の手順でトークンを貼り付けます。",
+			"host": "ホスト",
+			"hostHelp": "インスタンスのアドレスです（例: gitlab.example.com）。",
+			"kind": {
+				"label": "接続方法",
+				"app": {
+					"title": "アプリ",
+					"help": "Interstorm PRO が {{provider}} 上にアプリを作成します。アクセスはアプリをインストールしたリポジトリに限られます。"
+				},
+				"bot_user": {
+					"title": "アクセストークン",
+					"help": "プロジェクトまたはグループのアクセストークンを貼り付けます。Interstorm PRO はそのボットユーザーとして動作します。"
+				},
+				"token": {
+					"title": "アクセストークン",
+					"help": "パーソナルアクセストークンを貼り付けます。トークンの所有者として動作するため、専用のマシンユーザーを使ってください。"
+				}
+			},
+			"scope": {
+				"label": "利用範囲",
+				"project": {
+					"title": "このプロジェクトのみ",
+					"help": "このプロジェクトだけが、この接続を通じてリポジトリをリンクできます。"
+				},
+				"workspace": {
+					"title": "すべてのプロジェクト",
+					"help": "ワークスペース内のすべてのプロジェクトが、この接続を通じてリポジトリをリンクできます。",
+					"noPermission": "Git 接続を管理するワークスペース権限が必要です。"
+				},
+				"none": "ここで接続を追加する権限がありません。"
+			}
+		},
+		"delete": {
+			"button": "削除",
+			"title": "この接続を削除しますか？",
+			"description": "{{host}} 上の {{name}} 経由でリンクしたリポジトリは、別の接続で再接続するまで動作しなくなります。アプリやトークン自体はプラットフォーム上で削除されません。不要な場合はそちらで削除してください。",
+			"confirm": "接続を削除",
+			"usage": {
+				"title": "この接続を使っているリポジトリ（{{count}} 件）:",
+				"others": "ほかのプロジェクトにさらに {{count}} 件。",
+				"consequence": "リポジトリはリンクされたままですが認証情報がなく、エージェントは使えません。その後、それぞれを別の接続に再接続してください。"
+			}
+		},
+		"callback": {
+			"working": "設定を完了しています…",
+			"workingHint": "このページを開いたままにしてください。",
+			"failedTitle": "設定を完了できませんでした",
+			"back": "Git 設定に戻る"
+		},
+		"errors": {
+			"generic": "問題が発生しました。もう一度お試しください。",
+			"setupInvalid": "この設定リンクは無効、期限切れ、または使用済みです。設定を最初からやり直してください。",
+			"identityExists": "ここにはすでに ID があります。新しく設定するには、先に削除してください。",
+			"publicUrlRequired": "インスタンスの公開 URL（PUBLIC_URL）が設定されていないため、プラットフォームから到達できません。",
+			"providerUnavailable": "Git プロバイダープラグインを利用できません。インストールされ、有効になっているか確認してください。",
+			"providerRejected": "プラットフォームがリクエストを拒否しました。使用したアカウントの権限を確認してください。",
+			"notFound": "見つかりません。"
+		},
+		"copy": "コピー",
+		"copied": "コピーしました"
+	}
+}

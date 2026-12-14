@@ -1,0 +1,204 @@
+name: api-pr-ci
+
+on:
+  pull_request:
+    paths:
+      - "services/api/**"
+      - ".github/workflows/api-pr-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-pr-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GO_VERSION: "1.26"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Lint — fast feedback, no services needed
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: services/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/api/go.sum
+
+      - name: Install golangci-lint
+        run: go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+
+      - name: Run golangci-lint
+        run: golangci-lint run --timeout=5m
+
+  # ---------------------------------------------------------------------------
+  # 2. Build — verify the binary compiles
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: services/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/api/go.sum
+
+      - name: Build binary
+        run: make build
+
+  # ---------------------------------------------------------------------------
+  # 3. Unit & integration tests — in-memory fakes, no external services needed
+  # ---------------------------------------------------------------------------
+  test:
+    name: Unit & integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: services/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/api/go.sum
+
+      - name: Run tests (race detector)
+        # internal/platform/plugin's suite (WASM JIT-compiling several
+        # plugin fixtures under -race) runs ~45s on a quiet machine with
+        # near-zero headroom under the previous 60s budget — enough to tip
+        # into a hard timeout on a slower/contended CI runner with no
+        # underlying test hang (reproduces green locally every time).
+        # The suite has since grown past 90s locally under -race, so the
+        # budget is 300s: a slow runner no longer trips a hard timeout.
+        run: go test -race -timeout 300s -coverprofile=coverage.out $(go list ./... | grep -v '/test/e2e')
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-report
+          path: services/api/coverage.out
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # 4. Migrations — every file in migrations/ applies cleanly to a fresh
+  #    database, in order. Split out from the E2E job below so a broken
+  #    migration fails fast with its own clear signal, rather than being
+  #    buried inside whichever other e2e test's newE2EEnv call happens to
+  #    apply migrations first and trip over it.
+  # ---------------------------------------------------------------------------
+  test-migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        working-directory: services/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/api/go.sum
+
+      - name: Apply every migration to a fresh database
+        # TestRealMigrations_ApplyCleanlyFromScratch (test/e2e/migrations_test.go)
+        # lives in the same package as the full E2E suite, so its shared
+        # TestMain still spins up Postgres/Redis/RustFS regardless of the
+        # -run filter below — the win here isn't a lighter container set,
+        # it's a dedicated, fast-failing, unambiguously-named check that
+        # doesn't depend on which other e2e test happens to apply
+        # migrations first, and doesn't wait on the rest of that suite.
+        env:
+          INTERSTORM_E2E: "1"
+        run: go test -v -timeout 120s -run '^TestRealMigrations_ApplyCleanlyFromScratch$' ./test/e2e/...
+
+  # ---------------------------------------------------------------------------
+  # 5. E2E tests — full HTTP flow via testcontainers-go (manages own containers)
+  # ---------------------------------------------------------------------------
+  test-e2e:
+    name: E2E tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: [build]
+
+    defaults:
+      run:
+        working-directory: services/api
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: services/api/go.sum
+
+      - name: Run E2E tests
+        # Every test gets its own Postgres database and, for automation
+        # tests, its own Redis consumer group/leader-lock key (see
+        # worker.AutomationConsumer.WithConsumerGroup /
+        # CronScheduler.WithLeaderKey) — so the whole package is safe to run
+        # with -parallel, cutting wall-clock time roughly 4-5x versus fully
+        # sequential. 450s still leaves headroom over the ~100-110s this
+        # takes locally, plus the 60-90s testcontainer/migration startup on
+        # cold CI runners.
+        env:
+          INTERSTORM_E2E: "1"
+        run: go test -v -timeout 450s -parallel 8 ./test/e2e/...
+
+      - name: Run plugin runtime E2E tests against the S3 plugin store
+        # The same plugin scenarios again, with plugins stored in the RustFS
+        # testcontainer (PLUGINS_STORE=s3) instead of local folders — the only
+        # place the bucket-backed store meets a real S3-compatible backend.
+        env:
+          INTERSTORM_E2E: "1"
+          INTERSTORM_E2E_PLUGIN_STORE: s3
+        run: go test -v -timeout 300s -parallel 4 -run '^TestE2EPluginRuntime' ./test/e2e/...

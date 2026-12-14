@@ -1,0 +1,100 @@
+{
+	"language": {
+		"label": "Langue",
+		"toggleTooltip": "Langue : {{language}} — cliquez pour changer"
+	},
+	"brand": {
+		"logoAlt": "Logo Interstorm PRO"
+	},
+	"theme": {
+		"label": "Thème",
+		"light": "Clair",
+		"dark": "Sombre",
+		"auto": "Auto",
+		"cycleTooltip": "Thème : {{mode}} — cliquez pour changer",
+		"modeAutoTooltip": "Mode de thème : auto (système). Cliquez pour passer en mode clair.",
+		"modeTooltip": "Mode de thème : {{mode}}. Cliquez pour changer de mode."
+	},
+	"nav": {
+		"home": "Accueil",
+		"administration": "Administration",
+		"globalRoles": "Rôles globaux",
+		"users": "Utilisateurs",
+		"plugins": "Plugins",
+		"allProjects": "Tous les projets",
+		"project": "Projet",
+		"meetings": "Réunions",
+		"agents": "Agents",
+		"environments": "Environnements",
+		"conversations": "Conversations",
+		"automation": "Automatisation",
+		"team": "Équipe",
+		"settings": "Paramètres",
+		"changelog": "Nouveautés",
+		"activity": "Activité",
+		"serviceAccounts": "Comptes de service",
+		"mail": "Messagerie"
+	},
+	"projectSwitcher": {
+		"projects": "Projets",
+		"yourProjects": "Vos projets",
+		"noProjectsYet": "Aucun projet pour le moment",
+		"newProject": "Nouveau projet",
+		"loadingMore": "Chargement…"
+	},
+	"interactions": {
+		"title": "Interactions",
+		"timeline": "Chronologie",
+		"productBacklog": "Backlog produit",
+		"plannedSprints": "Sprints en brouillon",
+		"completedSprints": "Sprints terminés"
+	},
+	"docs": {
+		"documentation": "Documentation",
+		"noDocumentsYet": "Aucun document pour le moment",
+		"emptyFolder": "Dossier vide",
+		"add": "Ajouter",
+		"newDocument": "Nouveau document",
+		"newFolder": "Nouveau dossier",
+		"newFolderDefaultName": "Nouveau dossier",
+		"newSubfolder": "Nouveau sous-dossier",
+		"rename": "Renommer",
+		"delete": "Supprimer",
+		"untitled": "Sans titre",
+		"errors": {
+			"titleInvalid": "Ce titre n'est pas valide.",
+			"folderNameInvalid": "Ce nom de dossier n'est pas valide.",
+			"renameFailed": "Échec du renommage. Veuillez réessayer.",
+			"moveIntoSelf": "Un dossier ne peut pas être déplacé dans lui-même ni dans l'un de ses sous-dossiers.",
+			"moveFailed": "Impossible de déplacer cet élément. Veuillez réessayer."
+		},
+		"moveToTop": "Déplacer au niveau supérieur"
+	},
+	"notifications": {
+		"title": "Notifications",
+		"empty": "Aucune notification pour le moment",
+		"loadingMore": "Chargement…",
+		"markAllAsRead": "Tout marquer comme lu",
+		"muteSound": "Couper le son des notifications",
+		"unmuteSound": "Activer le son des notifications",
+		"text": {
+			"assigned": "{{actor}} vous a assigné à la tâche #{{taskNumber}} — {{taskTitle}}",
+			"mentioned": "{{actor}} vous a mentionné dans #{{taskNumber}} — {{taskTitle}}",
+			"question": "{{actor}} vous a posé une question dans {{title}}",
+			"mentionedInDoc": "{{actor}} vous a mentionné dans le document {{title}}",
+			"automation": "Automatisation : {{message}} (#{{taskNumber}} — {{taskTitle}})",
+			"meetingInvite": "{{actor}} vous a invité à une réunion"
+		},
+		"untitledConversation": "Conversation sans titre",
+		"globalChat": "Chat global",
+		"untitledDocument": "Document sans titre"
+	},
+	"userMenu": {
+		"signIn": "Se connecter",
+		"myProfile": "Compte",
+		"apiKeys": "Clés API",
+		"logOut": "Se déconnecter",
+		"loggingOut": "Déconnexion en cours…",
+		"sendFeedback": "Envoyer un retour"
+	}
+}

@@ -1,0 +1,688 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// Mock markdownToBlocknote so tests don't need a live BlockNote editor, while
+// keeping the real formatApiRequestError (used by the error-handling tests
+// below). client.ts imports from "../utils/index.js" (relative to src/api/),
+// which resolves to the same absolute path as "../../utils/index.js" here.
+vi.mock("../../utils/index.js", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../utils/index.js")>();
+	return {
+		...actual,
+		markdownToBlocknote: vi.fn((md: string) => [
+			{ type: "paragraph", text: md },
+		]),
+		blocknoteToMarkdown: vi.fn(() => ""),
+	};
+});
+
+import { InterstormAPIClient } from "../../api/client.js";
+import type { InterstormConfig } from "../../types/index.js";
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function makeClient(
+	overrides: Partial<InterstormConfig> = {},
+): InterstormAPIClient {
+	return new InterstormAPIClient({
+		apiKey: "test-key",
+		baseURL: "http://api.test",
+		...overrides,
+	});
+}
+
+function mockFetchOk(data: unknown) {
+	return vi.fn().mockResolvedValueOnce({
+		ok: true,
+		json: async () => ({ success: true, data }),
+		text: async () => JSON.stringify({ success: true, data }),
+	} as unknown as Response);
+}
+
+function mockFetchError(status = 400, body = "Bad Request") {
+	return vi.fn().mockResolvedValueOnce({
+		ok: false,
+		status,
+		statusText: "Error",
+		text: async () => body,
+	} as unknown as Response);
+}
+
+function mockFetchNoContent() {
+	return vi.fn().mockResolvedValueOnce({
+		ok: true,
+		status: 204,
+		text: async () => "",
+		json: async () => {
+			throw new SyntaxError("Unexpected end of JSON input");
+		},
+	} as unknown as Response);
+}
+
+// ---------------------------------------------------------------------------
+// Setup / teardown
+// ---------------------------------------------------------------------------
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+	fetchMock = mockFetchOk(null);
+	vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+// ---------------------------------------------------------------------------
+// Request construction
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – request headers", () => {
+	it("sends X-API-Key header on every request", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		const client = makeClient({ apiKey: "my-secret-key" });
+		await client.listProjects();
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect((options.headers as Record<string, string>)["X-API-Key"]).toBe(
+			"my-secret-key",
+		);
+	});
+
+	it("never sends X-Agent-ID, even when agentId is set", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		const client = makeClient({ agentId: "agent-abc" });
+		await client.listProjects();
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(
+			(options.headers as Record<string, string>)["X-Agent-ID"],
+		).toBeUndefined();
+	});
+
+	it("omits X-Agent-ID when agentId is not configured", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		const client = makeClient();
+		await client.listProjects();
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(
+			(options.headers as Record<string, string>)["X-Agent-ID"],
+		).toBeUndefined();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// SuccessEnvelope unwrapping
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – SuccessEnvelope unwrapping", () => {
+	it("issue_list preserves cursors through the real API client", async () => {
+		const fetchMock = mockFetchOk({ items: [], next_cursor: "next" });
+		vi.stubGlobal("fetch", fetchMock);
+		const { handleGitTool } = await import("../../tools/git-tools.js");
+		const res = await handleGitTool(
+			"issue_list",
+			{ projectId: "p", repoId: "r", state: "all", cursor: "a+b&x" },
+			makeClient(),
+		);
+		expect(fetchMock.mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/p/git/repositories/r/issues?state=all&cursor=a%2Bb%26x",
+		);
+		expect(JSON.parse(res.content[0].text)).toEqual({
+			items: [],
+			next_cursor: "next",
+		});
+	});
+
+	it("extracts .data from a SuccessEnvelope response", async () => {
+		const project = { id: "proj-1", name: "Test Project" };
+		vi.stubGlobal("fetch", mockFetchOk(project));
+		const client = makeClient();
+		const result = await client.getProject("proj-1");
+		expect(result).toEqual(project);
+	});
+
+	it("falls back to the raw response when SuccessEnvelope is absent", async () => {
+		const raw = [{ id: "p1" }, { id: "p2" }];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValueOnce({
+				ok: true,
+				json: async () => raw,
+			} as unknown as Response),
+		);
+		const client = makeClient();
+		const result = await client.listProjects();
+		expect(result.items).toEqual(raw);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Error handling
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – error handling", () => {
+	it("throws when the server returns a non-ok status", async () => {
+		vi.stubGlobal("fetch", mockFetchError(404, "Not Found"));
+		const client = makeClient();
+		await expect(client.getProject("missing")).rejects.toThrow("404");
+	});
+
+	it("error message includes status text and body", async () => {
+		vi.stubGlobal("fetch", mockFetchError(500, "Internal Server Error"));
+		const client = makeClient();
+		await expect(client.getProject("x")).rejects.toThrow(
+			"Internal Server Error",
+		);
+	});
+
+	it("resolves on 204 No Content without parsing JSON", async () => {
+		vi.stubGlobal("fetch", mockFetchNoContent());
+		const client = makeClient();
+		await expect(client.deleteProject("proj-1")).resolves.toBeUndefined();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Project methods
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – listProjects", () => {
+	const projectsPage = (items: unknown[], total: number) =>
+		({
+			ok: true,
+			json: async () => ({
+				success: true,
+				data: { items, total, page: 1, page_size: 2 },
+			}),
+		}) as unknown as Response;
+
+	it("asks for one page only", async () => {
+		const fetchMock = vi.fn().mockResolvedValue(projectsPage([], 0));
+		vi.stubGlobal("fetch", fetchMock);
+		await makeClient().listProjects();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects?page=1&page_size=50",
+		);
+	});
+
+	it("hands back the next page number as the cursor, without fetching it", async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(projectsPage([{ id: "p1" }, { id: "p2" }], 3));
+		vi.stubGlobal("fetch", fetchMock);
+		const page = await makeClient().listProjects({ pageSize: 2 });
+		expect(page).toEqual({
+			items: [{ id: "p1" }, { id: "p2" }],
+			nextCursor: "2",
+			total: 3,
+		});
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("resumes at the page the cursor names and ends on the last page", async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(projectsPage([{ id: "p3" }], 3));
+		vi.stubGlobal("fetch", fetchMock);
+		const page = await makeClient().listProjects({ cursor: "2", pageSize: 2 });
+		expect(fetchMock.mock.calls[0][0]).toContain("page=2&page_size=2");
+		expect(page.nextCursor).toBeNull();
+	});
+
+	it("returns an empty page when response.items is missing", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({}));
+		const page = await makeClient().listProjects();
+		expect(page.items).toEqual([]);
+		expect(page.nextCursor).toBeNull();
+	});
+});
+
+describe("InterstormAPIClient – getProject", () => {
+	it("calls GET /api/v1/projects/:id", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "proj-1" }));
+		await makeClient().getProject("proj-1");
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1",
+		);
+		expect((fetch as any).mock.calls[0][1].method).toBe("GET");
+	});
+});
+
+describe("InterstormAPIClient – createProject", () => {
+	it("calls POST /api/v1/projects with the input body", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "new-proj" }));
+		await makeClient().createProject({
+			name: "New Project",
+			description: "desc",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects");
+		expect(options.method).toBe("POST");
+		expect(JSON.parse(options.body as string)).toMatchObject({
+			name: "New Project",
+		});
+	});
+});
+
+describe("InterstormAPIClient – updateProject", () => {
+	it("calls PATCH /api/v1/projects/:id", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "proj-1" }));
+		await makeClient().updateProject("proj-1", { name: "Renamed" });
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1");
+		expect(options.method).toBe("PATCH");
+	});
+});
+
+describe("InterstormAPIClient – deleteProject", () => {
+	it("calls DELETE /api/v1/projects/:id", async () => {
+		vi.stubGlobal("fetch", mockFetchOk(null));
+		await makeClient().deleteProject("proj-1");
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1");
+		expect(options.method).toBe("DELETE");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Task methods
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – listTasks", () => {
+	it("calls the correct endpoint without filters", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1");
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/tasks",
+		);
+	});
+
+	it("appends query params for filters", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", {
+			sprintId: "sprint-1",
+			statusId: "done",
+			pageSize: 20,
+		});
+		const url = (fetch as any).mock.calls[0][0] as string;
+		expect(url).toContain("sprint_id=sprint-1");
+		expect(url).toContain("status_id=done");
+		expect(url).toContain("page_size=20");
+	});
+
+	it("sends search and search_content only when a query is given", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", {
+			search: "log in",
+			searchContent: true,
+		});
+		const url = (fetch as any).mock.calls[0][0] as string;
+		expect(url).toContain("search=log%20in");
+		expect(url).toContain("search_content=true");
+
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listTasks("proj-1", { searchContent: true });
+		expect((fetch as any).mock.calls[0][0]).not.toContain("search");
+	});
+
+	it("returns nextCursor from response", async () => {
+		vi.stubGlobal(
+			"fetch",
+			vi.fn().mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({
+					success: true,
+					data: { items: [], next_cursor: "cursor-abc" },
+				}),
+			} as unknown as Response),
+		);
+		const result = await makeClient().listTasks("proj-1");
+		expect(result.nextCursor).toBe("cursor-abc");
+	});
+});
+
+describe("InterstormAPIClient – getTask", () => {
+	it("calls GET /api/v1/projects/:projectId/tasks/:taskId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "task-1" }));
+		await makeClient().getTask("proj-1", "task-1");
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/tasks/task-1",
+		);
+	});
+});
+
+describe("InterstormAPIClient – getTaskByNumber", () => {
+	it("calls GET /api/v1/projects/:projectId/tasks/by-number/:number", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "task-1" }));
+		await makeClient().getTaskByNumber("proj-1", 42);
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/tasks/by-number/42",
+		);
+	});
+});
+
+describe("InterstormAPIClient – createTask", () => {
+	it("calls POST /api/v1/projects/:id/tasks", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "new-task" }));
+		await makeClient().createTask({ project_id: "proj-1", title: "New Task" });
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/tasks");
+		expect(options.method).toBe("POST");
+		expect(JSON.parse(options.body as string)).toMatchObject({
+			title: "New Task",
+		});
+	});
+
+	it("converts markdown description via markdownToBlocknote", async () => {
+		const { markdownToBlocknote } = await import("../../utils/index.js");
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().createTask({
+			project_id: "proj-1",
+			title: "Task",
+			description: "**Bold**",
+		});
+		expect(markdownToBlocknote).toHaveBeenCalledWith("**Bold**");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Task – update and delete
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – updateTask", () => {
+	it("calls PATCH /api/v1/projects/:id/tasks/:taskId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().updateTask("proj-1", "t1", { title: "Renamed" });
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/tasks/t1");
+		expect(options.method).toBe("PATCH");
+		expect(JSON.parse(options.body as string)).toMatchObject({
+			title: "Renamed",
+		});
+	});
+
+	it("converts description markdown when provided", async () => {
+		const { markdownToBlocknote } = await import("../../utils/index.js");
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().updateTask("proj-1", "t1", {
+			description: "**Update**",
+		});
+		expect(markdownToBlocknote).toHaveBeenCalledWith("**Update**");
+	});
+
+	it("sends sprint_id null to move the task to the backlog", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().updateTask("proj-1", "t1", { sprint_id: null });
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(options.body as string)).toEqual({ sprint_id: null });
+	});
+
+	it("sends assignee_ids [] when assignee_id is null, to unassign", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().updateTask("proj-1", "t1", { assignee_id: null });
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(options.body as string)).toEqual({ assignee_ids: [] });
+	});
+
+	it("sends start_date and due_date null so the dates are cleared", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "t1" }));
+		await makeClient().updateTask("proj-1", "t1", {
+			start_date: null,
+			due_date: null,
+		});
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(options.body as string)).toEqual({
+			start_date: null,
+			due_date: null,
+		});
+	});
+});
+
+describe("InterstormAPIClient – deleteTask", () => {
+	it("calls DELETE /api/v1/projects/:id/tasks/:taskId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk(null));
+		await makeClient().deleteTask("proj-1", "t1");
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/tasks/t1");
+		expect(options.method).toBe("DELETE");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Sprint methods
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – listSprints", () => {
+	it("calls GET /api/v1/projects/:id/sprints", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [], next_cursor: null }));
+		await makeClient().listSprints("proj-1");
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/sprints?page_size=50",
+		);
+	});
+
+	it("reads one page and reports where the next one starts", async () => {
+		const fetchMock = vi.fn().mockResolvedValue({
+			ok: true,
+			json: async () => ({
+				success: true,
+				data: { items: [{ id: "s1" }], next_cursor: "c2", total_count: 4 },
+			}),
+		} as unknown as Response);
+		vi.stubGlobal("fetch", fetchMock);
+		const page = await makeClient().listSprints("proj-1", {
+			cursor: "c1",
+			pageSize: 1,
+		});
+		expect(page).toEqual({ items: [{ id: "s1" }], nextCursor: "c2", total: 4 });
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		expect(fetchMock.mock.calls[0][0]).toContain("page_size=1&cursor=c1");
+	});
+});
+
+describe("InterstormAPIClient – getSprint", () => {
+	it("calls GET /api/v1/projects/:id/sprints/:sprintId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "sprint-1" }));
+		await makeClient().getSprint("proj-1", "sprint-1");
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/sprints/sprint-1",
+		);
+	});
+});
+
+describe("InterstormAPIClient – createSprint", () => {
+	it("calls POST /api/v1/projects/:id/sprints with body", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "sprint-1" }));
+		await makeClient().createSprint({
+			project_id: "proj-1",
+			name: "Sprint 1",
+			start_date: "2024-01-01",
+			end_date: "2024-01-14",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sprints");
+		expect(options.method).toBe("POST");
+		expect(JSON.parse(options.body as string)).toMatchObject({
+			name: "Sprint 1",
+		});
+	});
+});
+
+describe("InterstormAPIClient – updateSprint", () => {
+	it("calls PATCH /api/v1/projects/:id/sprints/:sprintId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "sprint-1" }));
+		await makeClient().updateSprint("proj-1", "sprint-1", {
+			name: "Sprint 1 Updated",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sprints/sprint-1");
+		expect(options.method).toBe("PATCH");
+		expect(JSON.parse(options.body as string)).toMatchObject({
+			name: "Sprint 1 Updated",
+		});
+	});
+
+	it("sends goal null to clear the goal", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "sprint-1" }));
+		await makeClient().updateSprint("proj-1", "sprint-1", { goal: null });
+		const [, options] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(JSON.parse(options.body as string)).toEqual({ goal: null });
+	});
+});
+
+describe("InterstormAPIClient – deleteSprint", () => {
+	it("calls DELETE /api/v1/projects/:id/sprints/:sprintId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk(null));
+		await makeClient().deleteSprint("proj-1", "sprint-1");
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sprints/sprint-1");
+		expect(options.method).toBe("DELETE");
+	});
+});
+
+describe("InterstormAPIClient – completeSprint", () => {
+	it("calls POST /api/v1/projects/:id/sprints/:sprintId/complete", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({ id: "sprint-1", status: "completed" }),
+		);
+		await makeClient().completeSprint("proj-1", "sprint-1");
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe(
+			"http://api.test/api/v1/projects/proj-1/sprints/sprint-1/complete",
+		);
+		expect(options.method).toBe("POST");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Document methods
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – listDocuments", () => {
+	it("calls GET /api/v1/projects/:id/docs without folder filter", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		await makeClient().listDocuments("proj-1");
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/docs?page_size=50",
+		);
+	});
+
+	it("appends folder_id query param when provided", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		await makeClient().listDocuments("proj-1", { folderId: "folder-1" });
+		expect((fetch as any).mock.calls[0][0]).toContain("folder_id=folder-1");
+	});
+
+	it("looks a document up by exact title", async () => {
+		vi.stubGlobal("fetch", mockFetchOk([]));
+		await makeClient().listDocuments("proj-1", {
+			folderId: "null",
+			title: "API Design",
+		});
+		const url = (fetch as any).mock.calls[0][0] as string;
+		expect(url).toContain("folder_id=null");
+		expect(url).toContain("title=API+Design");
+	});
+});
+
+describe("InterstormAPIClient – getDocument", () => {
+	it("calls GET /api/v1/projects/:id/docs/:docId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
+		await makeClient().getDocument("proj-1", "doc-1");
+		expect((fetch as any).mock.calls[0][0]).toBe(
+			"http://api.test/api/v1/projects/proj-1/docs/doc-1",
+		);
+	});
+});
+
+describe("InterstormAPIClient – createDocument", () => {
+	it("calls POST /api/v1/projects/:id/docs with mapped body", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
+		await makeClient().createDocument({
+			project_id: "proj-1",
+			title: "My Doc",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/docs");
+		expect(options.method).toBe("POST");
+		expect(JSON.parse(options.body as string)).toMatchObject({
+			title: "My Doc",
+		});
+	});
+
+	it("converts content markdown to blocknote when provided", async () => {
+		const { markdownToBlocknote } = await import("../../utils/index.js");
+		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
+		await makeClient().createDocument({
+			project_id: "proj-1",
+			title: "D",
+			content: "# Heading",
+		});
+		expect(markdownToBlocknote).toHaveBeenCalledWith("# Heading");
+	});
+});
+
+describe("InterstormAPIClient – updateDocument", () => {
+	it("calls PATCH /api/v1/projects/:id/docs/:docId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "doc-1" }));
+		await makeClient().updateDocument("proj-1", "doc-1", { title: "Renamed" });
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/docs/doc-1");
+		expect(options.method).toBe("PATCH");
+		expect(JSON.parse(options.body as string)).toMatchObject({
+			title: "Renamed",
+		});
+	});
+});
+
+describe("InterstormAPIClient – deleteDocument", () => {
+	it("calls DELETE /api/v1/projects/:id/docs/:docId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk(null));
+		await makeClient().deleteDocument("proj-1", "doc-1");
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/docs/doc-1");
+		expect(options.method).toBe("DELETE");
+	});
+});

@@ -1,0 +1,12 @@
+{{- if .Values.meetings.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "interstorm.fullname" . }}-livekit
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "livekit") | nindent 4 }}
+data:
+  livekit.yaml: |-
+{{ include "interstorm.livekitConfig" (dict "root" . "includeTurn" false) | indent 4 }}
+{{- end }}

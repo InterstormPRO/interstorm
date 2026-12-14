@@ -1,0 +1,483 @@
+# E2E test stack – mirrors the production topology with fixed, test-safe
+# credentials.  All secrets are intentionally weak and public; never use
+# these values outside of a local E2E environment.
+#
+# Valkey is unauthenticated here for the same reason: test-only, never exposed.
+#
+# Usage (from repo root):
+#   docker compose -f deploy/docker-compose.e2e.yml up -d --build --wait
+#   docker compose -f deploy/docker-compose.e2e.yml down -v
+
+name: interstorm-e2e
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: interstorm
+      POSTGRES_USER: interstorm
+      POSTGRES_PASSWORD: e2e-postgres-password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U interstorm -d interstorm"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Knowledge base / RAG (phase 4): a separate pgvector instance with a
+  # read-only search role, exactly as in dev and prod. Credentials are as
+  # disposable as every other secret in this file.
+  kb:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: interstorm_kb
+      POSTGRES_PASSWORD: e2e-kb-postgres-password
+      KB_APP_PASSWORD: e2e-kb-app-password
+      KB_READER_PASSWORD: e2e-kb-reader-password
+    volumes:
+      - kb_data:/var/lib/postgresql/data
+      - ./kb/init-kb-db.sh:/docker-entrypoint-initdb.d/10-kb-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kb_app -d interstorm_kb"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    command: valkey-server --appendonly yes
+    volumes:
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Local OpenAI-compatible STT stub: E2E never calls an external provider.
+  mock-stt:
+    image: python:3.13-alpine
+    command: python /app/mock-stt.py
+    volumes:
+      - ./mock-stt.py:/app/mock-stt.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Document worker: the cheap first OCR tier. The e2e suite reads a fixture
+  # scan through it, so the run exercises the same chain production does
+  # (deskew + Tesseract first, paid engines only as a fallback) and asserts the
+  # document came out of the local tier rather than a provider stub.
+  doc-worker:
+    build:
+      context: ../services/doc-worker
+      dockerfile: Dockerfile
+    environment:
+      DOC_WORKER_TOKEN: e2e-doc-worker-token
+      DOC_WORKER_OCR_LANG: rus+eng
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # Local OpenAI-compatible chat stub. The perf agents in docs/perf/chat-tab.md
+  # point at it (llm_provider=openai, llm_base_url=http://mock-llm:8000/v1), so
+  # the load test measures the chat tab and not a provider's queue.
+  mock-llm:
+    image: python:3.13-alpine
+    command: python /app/mock-llm.py
+    environment:
+      MOCK_LLM_TOKEN_MS: "15"
+    volumes:
+      - ../scripts/perf/mock-llm.py:/app/mock-llm.py:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Local Git-host archive mirror. The skill catalog's Git import asks a host
+  # for {host}/{owner}/{repo}/archive/{ref}.tar.gz; the API's
+  # SKILL_IMPORT_ARCHIVE_MIRROR points those requests here, so the import path
+  # (host allowlist, tar reading, root stripping, path filter) runs against
+  # apps/e2e/fixtures/skill-git instead of github.com. Production leaves the
+  # variable unset and reaches the real hosts.
+  mock-git:
+    image: python:3.13-alpine
+    command: python /app/mock-git.py
+    environment:
+      MOCK_GIT_ROOT: /srv/skill-git
+    volumes:
+      - ../scripts/e2e/mock-git.py:/app/mock-git.py:ro
+      - ../apps/e2e/fixtures/skill-git:/srv/skill-git:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  livekit:
+    image: ${LIVEKIT_SERVER_IMAGE:-livekit/livekit-server:v1.9.6}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        cp /etc/livekit/livekit.yaml /tmp/livekit.yaml
+        # livekit reads the config from a file and does not expand variables
+        # itself, so the shell has to: single quotes would pass the placeholder
+        # through verbatim and livekit would then refuse to start with
+        # "api_key is required to use webhooks".
+        sed -i "s|__LIVEKIT_API_KEY__|$${LIVEKIT_API_KEY}|g" /tmp/livekit.yaml
+        # LIVEKIT_UDP_PORT_RANGE narrows the media range on hosts where the
+        # default is unusable — Docker Desktop on Windows reserves parts of
+        # 50000-60000 (netsh int ipv4 show excludedportrange protocol=udp),
+        # which fails the container start with "ports are not available".
+        # livekit must advertise exactly the range the container publishes.
+        if [ -n "$${LIVEKIT_UDP_PORT_RANGE:-}" ]; then
+          sed -i -e "s|^  port_range_start:.*|  port_range_start: $${LIVEKIT_UDP_PORT_RANGE%%-*}|" \
+                 -e "s|^  port_range_end:.*|  port_range_end: $${LIVEKIT_UDP_PORT_RANGE##*-}|" /tmp/livekit.yaml
+        fi
+        exec /livekit-server --config /tmp/livekit.yaml
+    environment:
+      LIVEKIT_API_KEY: e2e-livekit-key
+      LIVEKIT_KEYS: "e2e-livekit-key: e2e-livekit-secret-not-for-production"
+      # The entrypoint rewrites its advertised media range to this value; it
+      # has to match the published UDP ports.
+      LIVEKIT_UDP_PORT_RANGE: ${LIVEKIT_UDP_PORT_RANGE:-}
+      REDIS_HOST: valkey:6379
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "${LIVEKIT_UDP_PORT_RANGE:-50000-60000}:${LIVEKIT_UDP_PORT_RANGE:-50000-60000}/udp"
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit/livekit.yaml:ro
+    depends_on:
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:7880/ >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  livekit-egress:
+    image: ${LIVEKIT_EGRESS_IMAGE:-livekit/egress:v1.15.0}
+    environment:
+      LIVEKIT_API_KEY: e2e-livekit-key
+      LIVEKIT_API_SECRET: e2e-livekit-secret-not-for-production
+      LIVEKIT_WS_URL: ws://livekit:7880
+      EGRESS_CONFIG_BODY: |
+        insecure: true
+        ws_url: ws://livekit:7880
+        redis:
+          address: valkey:6379
+        health_port: 8080
+        logging:
+          level: info
+    depends_on:
+      livekit:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/ >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  api:
+    image: interstorm-api:e2e
+    build:
+      context: ../services/api
+    restart: unless-stopped
+    environment:
+      ENV: test
+      PORT: "8080"
+      DATABASE_URL: postgres://interstorm:e2e-postgres-password@postgres:5432/interstorm?sslmode=disable
+      # Knowledge base (RAG). kb_reader is SELECT-only.
+      KB_APP_DSN: postgres://kb_app:e2e-kb-app-password@kb:5432/interstorm_kb?sslmode=disable
+      KB_READER_DSN: postgres://kb_reader:e2e-kb-reader-password@kb:5432/interstorm_kb?sslmode=disable
+      REDIS_URL: redis://valkey:6379/0
+      MEETINGS_ENABLED: "true"
+      LIVEKIT_URL: http://livekit:7880
+      LIVEKIT_PUBLIC_URL: ws://localhost/livekit
+      LIVEKIT_API_KEY: e2e-livekit-key
+      LIVEKIT_API_SECRET: e2e-livekit-secret-not-for-production
+      MEETING_STT_BASE_URL: http://mock-stt:8000/v1
+      MEETING_STT_API_KEY: e2e-stt-key
+      MEETING_STT_MODEL: whisper-1
+      # Document automation: the local worker is the first reading tier, so the
+      # scan fixtures are read without any paid provider being configured.
+      DOC_WORKER_URL: http://doc-worker:8080
+      DOC_WORKER_TOKEN: e2e-doc-worker-token
+      # Protocols are written by the same local chat stub the perf tests use.
+      # The admin settings take precedence; the environment is the fallback.
+      MEETING_LLM_BASE_URL: http://mock-llm:8000/v1
+      MEETING_LLM_API_KEY: e2e-llm-key
+      MEETING_LLM_MODEL: mock
+      MEETING_AUDIO_RETENTION: 720h
+      MEETING_MAX_DURATION_MINUTES: 480
+      MEETING_STT_MAX_UPLOAD_BYTES: 24MiB
+      MEETING_TOKEN_TTL: 10m
+      JWT_SECRET: e2e-jwt-secret-not-for-production
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 168h
+      COOKIE_SECURE: "false"
+      # Every test logs in from the same IP; the per-IP auth limit would trip.
+      AUTH_RATE_LIMIT_PER_MINUTE: "0"
+      ADMIN_USERNAME: admin
+      ADMIN_PASSWORD: e2e-admin-password
+      STORAGE_PROVIDER: rustfs
+      STORAGE_ENDPOINT: rustfs:9000
+      STORAGE_PUBLIC_URL: http://localhost/storage
+      STORAGE_REGION: us-east-1
+      STORAGE_BUCKET: interstorm
+      STORAGE_ACCESS_KEY_ID: e2e-rustfs-access-key
+      STORAGE_SECRET_ACCESS_KEY: e2e-rustfs-secret-key
+      STORAGE_USE_SSL: "false"
+      # Encryption key for sensitive values (plugin tokens/secrets).
+      ENCRYPTION_KEY: "3b4a93a4f2ffa732a5f7cf44b9a37050e49f5f9c3f105c3995432b9dd49e28ac"
+      # Public base URL used by plugins to generate callback/webhook URLs.
+      PUBLIC_URL: http://localhost
+      # Base URL of the agent-runner service. Explicit rather than relying
+      # on the Go code's own http://ai-agent:8080 default — see
+      # docker-compose.dev.yml's identical note for why that default no
+      # longer resolves to anything now that ai-agent has been removed.
+      AI_AGENT_URL: http://agent-runner:8080
+      # Authenticates the reverse direction: API calling into agent-runner's
+      # internal-only routes. Must match INTERNAL_API_KEY in the agent-runner service.
+      AI_AGENT_INTERNAL_KEY: e2e-internal-api-key
+      # Plugin subsystem — load WASM binaries + migrations from the local plugin store.
+      # "local" keeps plugins in the folders below; "s3" stores them in the
+      # STORAGE_* bucket instead (the gateway reads PLUGINS_STORE too, to route
+      # /plugins/* through the API). The *_DIR settings are ignored in s3 mode.
+      PLUGINS_STORE: ${PLUGINS_STORE:-local}
+      PLUGINS_WASM_DIR: /plugins
+      PLUGINS_FRONTEND_DIR: /plugins-frontend
+      PLUGINS_MCP_DIR: /plugins-mcp
+      PLUGINS_SKILLS_DIR: /plugins-skills
+      # Skill catalog: serve Git archives from the e2e mirror (mock-git)
+      # instead of github.com. Unset in dev and prod, where imports reach the
+      # real hosts; see skillpkg.NewMirrorFetcher.
+      SKILL_IMPORT_ARCHIVE_MIRROR: http://mock-git:8080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      livekit:
+        condition: service_healthy
+      mock-stt:
+        condition: service_healthy
+      mock-llm:
+        condition: service_healthy
+      rustfs:
+        condition: service_healthy
+      kb:
+        condition: service_healthy
+      mock-git:
+        condition: service_healthy
+    volumes:
+      # Backend plugin store — WASM binaries and SQL migrations only.
+      # Writable so the marketplace installer can download and extract artifacts.
+      # Never mounted to the gateway, so the WASM files are not publicly reachable.
+      - ../plugins/local/backend:/plugins
+      # Frontend plugin store — built JS bundles, served at /plugins/.
+      # Writable for API marketplace installs; also mounted read-only by the gateway.
+      - ../plugins/local/frontend:/plugins-frontend
+      # MCP plugin store — self-contained ESM bundles, served at /plugins-mcp/.
+      # Writable for API marketplace installs; also mounted read-only by the gateway.
+      - ../plugins/local/mcp:/plugins-mcp
+      # Skills plugin store — SKILL.md bundles, served at /plugins-skills/.
+      # Writable for API marketplace installs; also mounted read-only by the gateway.
+      - ../plugins/local/skills:/plugins-skills
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO/dev/null -T 3 --tries=1 http://127.0.0.1:8080/api/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      start_period: 10s
+      retries: 20
+
+  web:
+    image: interstorm-web:e2e
+    build:
+      context: ../apps/web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO/dev/null -T 3 --tries=1 http://127.0.0.1:3000/ || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  realtime:
+    image: interstorm-realtime:e2e
+    build:
+      context: ../services/realtime
+    restart: unless-stopped
+    environment:
+      PORT: "3001"
+      NODE_ENV: test
+      API_URL: http://api:8080
+      REDIS_URL: redis://valkey:6379/0
+      CORS_ORIGINS: http://localhost
+      LOG_LEVEL: debug
+    depends_on:
+      valkey:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO/dev/null -T 3 --tries=1 http://127.0.0.1:3001/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Mock OpenID Connect provider for the SSO specs (apps/e2e/tests/admin/
+  # sso.spec.ts). interactiveLogin serves a form where a spec types any
+  # subject and claims. The API reaches it as http://mock-oidc:9090 (the
+  # issuer is taken from the Host header, so that is the issuer too); the
+  # browser can't resolve "mock-oidc", so the spec proxies those requests to
+  # the published port with page.route.
+  mock-oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    restart: unless-stopped
+    environment:
+      SERVER_PORT: "9090"
+      JSON_CONFIG: '{"interactiveLogin": true}'
+    ports:
+      - "9090:9090"
+
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    environment:
+      # Must match the API's PLUGINS_STORE: "s3" makes the gateway forward
+      # /plugins/*, /plugins-mcp/* and /plugins-skills/* to the API instead of
+      # serving the plugin folders below.
+      PLUGINS_STORE: ${PLUGINS_STORE:-local}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Frontend plugin store — built JS bundles, served at /plugins/.
+      # Layout: /var/www/plugins/<plugin-id>/assets/remoteEntry.js
+      - ../plugins/local/frontend:/var/www/plugins:ro
+      # MCP plugin store — self-contained ESM bundles, served at /plugins-mcp/.
+      # Layout: /var/www/plugins-mcp/<plugin-id>/mcp.js
+      - ../plugins/local/mcp:/var/www/plugins-mcp:ro
+      # Skills plugin store — SKILL.md bundles, served at /plugins-skills/.
+      # Layout: /var/www/plugins-skills/<plugin-id>/<skill-name>/SKILL.md
+      - ../plugins/local/skills:/var/www/plugins-skills:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+      realtime:
+        condition: service_healthy
+      livekit:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO/dev/null -T 3 --tries=1 http://127.0.0.1/api/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # A fresh Docker named volume is created root-owned, but the rustfs image
+  # runs its main process as the unprivileged `rustfs` user (uid/gid 10001) —
+  # writing to /data/rustfs0 then fails with "Permission denied (os error
+  # 13)" (confirmed live). This one-shot init container fixes ownership
+  # before rustfs starts; it reuses the same image so nothing extra is
+  # pulled.
+  rustfs-init:
+    image: rustfs/rustfs:1.0.0-rc.6
+    user: root
+    entrypoint: ["/bin/sh", "-c", "chown -R 10001:10001 /data/rustfs0"]
+    volumes:
+      - rustfs_data:/data/rustfs0
+
+  # RustFS — S3-compatible object store for E2E tests.
+  rustfs:
+    image: rustfs/rustfs:1.0.0-rc.6
+    restart: unless-stopped
+    depends_on:
+      rustfs-init:
+        condition: service_completed_successfully
+    environment:
+      RUSTFS_ACCESS_KEY: e2e-rustfs-access-key
+      RUSTFS_SECRET_KEY: e2e-rustfs-secret-key
+      RUSTFS_VOLUMES: /data/rustfs0
+      RUSTFS_ADDRESS: 0.0.0.0:9000
+    volumes:
+      - rustfs_data:/data/rustfs0
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  agent-runner:
+    image: interstorm-agent-runner:e2e
+    build:
+      context: ../services/agent-runner
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      VALKEY_URL: redis://valkey:6379/0
+      DATABASE_URL: postgres://interstorm:e2e-postgres-password@postgres:5432/interstorm
+      INTERNAL_API_KEY: e2e-internal-api-key
+      INTERSTORM_API_URL: http://api:8080
+      # Gateway base URL — the MCP server uses this to resolve plugin MCP bundle
+      # URLs (e.g. /plugins-mcp/<id>/mcp.js).  The gateway (Caddy) serves these
+      # files, not the API service.
+      INTERSTORM_GATEWAY_URL: http://gateway:8080
+      # Must match ENCRYPTION_KEY in the api service.
+      ENCRYPTION_KEY: "3b4a93a4f2ffa732a5f7cf44b9a37050e49f5f9c3f105c3995432b9dd49e28ac"
+      DOCKER_SOCKET: /var/run/docker.sock
+      # For this local e2e stack, build a locally-tagged image before
+      # starting this service (CD publishes ghcr.io/interstormpro/interstorm-agent-server-goose
+      # from this same Dockerfile for real releases):
+      #   docker build -f ../services/agent-server/Dockerfile \
+      #     -t interstorm-agent-server-goose:e2e ../services/agent-server
+      AGENT_SERVER_IMAGE: "interstorm-agent-server-goose:e2e"
+      PORT_POOL_START: "10000"
+      PORT_POOL_SIZE: "100"
+      WORKER_CONCURRENCY: "5"
+      CHAT_SANDBOX_IDLE_TIMEOUT_MINUTES: "3"
+      AGENT_RUNNER_ALLOWED_AGENT_IDS: "*"
+      LOG_LEVEL: info
+      # A chat-type turn spawns the Interstorm PRO MCP server as a local subprocess. The
+      # image installs @interstormpro/interstorm-mcp from npm, which lags behind this tree
+      # (no sql_*/memory/rag tools yet), so e2e runs the checkout mounted
+      # below instead — the same build tests/docs/mcp-edit-doc.spec.ts loads.
+      # Build it before starting the stack, as e2e-tests.yml already does:
+      #   cd apps/mcp && bun install --frozen-lockfile && bun run build
+      INTERSTORM_MCP_DEV_SOURCE_DIR: /srv/apps-mcp
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ../apps/mcp:/srv/apps-mcp:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  kb_data:
+  valkey_data:
+  rustfs_data:

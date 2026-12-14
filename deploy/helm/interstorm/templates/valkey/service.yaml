@@ -1,0 +1,17 @@
+{{- if .Values.valkey.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "interstorm.fullname" . }}-valkey
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "interstorm.componentLabels" (dict "root" . "component" "valkey") | nindent 4 }}
+spec:
+  clusterIP: None
+  selector:
+    {{- include "interstorm.selectorLabels" (dict "root" . "component" "valkey") | nindent 4 }}
+  ports:
+    - port: 6379
+      targetPort: valkey
+      name: valkey
+{{- end }}

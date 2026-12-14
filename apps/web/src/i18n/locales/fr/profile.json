@@ -1,0 +1,255 @@
+{
+	"page": {
+		"title": "Compte",
+		"subtitle": "Gérez votre profil, la sécurité de connexion et vos accès."
+	},
+	"fields": {
+		"fullName": "Nom complet",
+		"fullNamePlaceholder": "Entrez votre nom complet",
+		"email": "E-mail",
+		"emailPlaceholder": "Saisissez votre adresse e-mail",
+		"notSet": "Non défini",
+		"username": "Nom d'utilisateur"
+	},
+	"actions": {
+		"editProfile": "Modifier le profil",
+		"saveChanges": "Enregistrer les modifications",
+		"saving": "Enregistrement…",
+		"cancel": "Annuler"
+	},
+	"errors": {
+		"updateFailed": "Échec de la mise à jour du profil. Veuillez réessayer.",
+		"invalidEmail": "Veuillez saisir une adresse e-mail valide.",
+		"emailTaken": "Cette adresse e-mail est déjà utilisée par un autre compte."
+	},
+	"avatar": {
+		"change": "Changer l’avatar",
+		"remove": "Supprimer l’avatar",
+		"uploading": "Envoi en cours…",
+		"errors": {
+			"invalidType": "Veuillez choisir une image PNG, JPEG, WEBP ou GIF.",
+			"tooLarge": "L’image doit faire 5 Mo maximum.",
+			"uploadFailed": "Échec de l’envoi de l’avatar. Veuillez réessayer.",
+			"removeFailed": "Échec de la suppression de l’avatar. Veuillez réessayer."
+		}
+	},
+	"joinedOn": "Inscrit le {{date}}",
+	"changePassword": {
+		"title": "Changer le mot de passe",
+		"description": "Mettez à jour le mot de passe de votre compte.",
+		"descriptionMustChange": "Vous devez définir un nouveau mot de passe avant de continuer.",
+		"temporaryPasswordNotice": "Un mot de passe temporaire a été défini pour votre compte. Veuillez le changer maintenant.",
+		"success": "Mot de passe changé avec succès.",
+		"fields": {
+			"currentPassword": "Mot de passe actuel",
+			"newPassword": "Nouveau mot de passe",
+			"confirmPassword": "Confirmer le nouveau mot de passe",
+			"passwordPlaceholder": "••••••••",
+			"newPasswordHint": "Utilisez au moins 8 caractères et choisissez quelque chose de différent de votre mot de passe actuel."
+		},
+		"aria": {
+			"showCurrentPassword": "Afficher le mot de passe actuel",
+			"hideCurrentPassword": "Masquer le mot de passe actuel",
+			"showNewPassword": "Afficher le nouveau mot de passe",
+			"hideNewPassword": "Masquer le nouveau mot de passe",
+			"showConfirmPassword": "Afficher la confirmation du mot de passe",
+			"hideConfirmPassword": "Masquer la confirmation du mot de passe"
+		},
+		"actions": {
+			"submit": "Changer le mot de passe",
+			"updating": "Mise à jour…"
+		},
+		"errors": {
+			"currentPasswordRequired": "Le mot de passe actuel est requis.",
+			"currentPasswordIncorrect": "Le mot de passe actuel est incorrect.",
+			"passwordLoginDisabled": "La connexion par mot de passe est désactivée dans cet espace de travail : votre mot de passe ne peut donc pas être modifié. Connectez-vous avec l'authentification unique.",
+			"sessionExpired": "Votre session a expiré. Veuillez vous reconnecter.",
+			"serverError": "Une erreur s'est produite sur le serveur. Veuillez réessayer.",
+			"changeFailed": "Échec du changement de mot de passe."
+		}
+	},
+	"apiKeys": {
+		"title": "Clés API",
+		"subtitle": "Les clés API vous permettent d'authentifier des requêtes API sans utiliser les cookies de session. Traitez-les comme des mots de passe — ne les partagez jamais.",
+		"empty": "Aucune clé API pour le moment. Créez-en une pour commencer.",
+		"yourKeys": {
+			"title": "Vos clés",
+			"description": "Les clés sont affichées avec seulement les 8 premiers caractères pour identification."
+		},
+		"table": {
+			"name": "Nom",
+			"prefix": "Préfixe",
+			"created": "Créée",
+			"expires": "Expire",
+			"lastUsed": "Dernière utilisation"
+		},
+		"actions": {
+			"newKey": "Nouvelle clé",
+			"cancel": "Annuler",
+			"creating": "Création…",
+			"createKey": "Créer la clé",
+			"done": "Terminé",
+			"revoking": "Révocation…",
+			"revokeKey": "Révoquer la clé",
+			"revokeKeyAria": "Révoquer la clé",
+			"copyKeyAria": "Copier la clé"
+		},
+		"createDialog": {
+			"title": "Créer une clé API",
+			"description": "Donnez à votre clé un nom descriptif afin de pouvoir l'identifier plus tard.",
+			"nameLabel": "Nom",
+			"namePlaceholder": "ex. Pipeline CI, Dev local",
+			"expiryLabel": "Date d'expiration",
+			"expiryOptional": "(optionnel)"
+		},
+		"revealDialog": {
+			"title": "Clé API créée",
+			"description": "Copiez votre nouvelle clé maintenant. Vous ne pourrez plus la revoir.",
+			"copied": "Copié dans le presse-papiers !"
+		},
+		"revokeDialog": {
+			"title": "Révoquer la clé API",
+			"confirmPrefix": "Êtes-vous sûr de vouloir révoquer",
+			"confirmSuffix": " ? Toutes les requêtes utilisant cette clé cesseront de fonctionner immédiatement."
+		},
+		"errors": {
+			"nameRequired": "Le nom ne doit pas être vide.",
+			"nameTooLong": "Le nom doit comporter 100 caractères ou moins.",
+			"createFailed": "Échec de la création de la clé. Veuillez réessayer.",
+			"copyFailed": "Échec de la copie. Veuillez copier la clé manuellement."
+		}
+	},
+	"nav": {
+		"profile": "Profil",
+		"security": "Sécurité",
+		"apiKeys": "Clés d'API",
+		"preferences": "Notifications",
+		"drive": "Disques"
+	},
+	"preferences": {
+		"title": "Notifications",
+		"subtitle": "Choisissez comment être informé."
+	},
+	"security": {
+		"title": "Sécurité",
+		"subtitle": "Protégez votre compte et contrôlez la façon dont vous vous connectez.",
+		"mfa": {
+			"title": "Validation en deux étapes",
+			"description": "Demande un code d'une application d'authentification, en plus de votre mot de passe, à la connexion.",
+			"on": "Activée",
+			"off": "Désactivée",
+			"enable": "Configurer la validation en deux étapes",
+			"recoveryLeft": "Codes de récupération restants : {{count}}",
+			"recoveryLow": "Il vous reste peu de codes de récupération. Générez-en de nouveaux avant de perdre l'accès.",
+			"codeOrRecovery": "Code d'authentification ou code de récupération",
+			"codes": {
+				"copy": "Copier",
+				"copied": "Copié",
+				"download": "Télécharger"
+			},
+			"errors": {
+				"generic": "Une erreur s'est produite. Veuillez réessayer.",
+				"invalidCode": "Ce code est invalide ou a déjà été utilisé.",
+				"unavailable": "La validation en deux étapes n'est pas disponible : le serveur n'a pas de clé de chiffrement configurée. Contactez votre administrateur.",
+				"load": "Impossible de charger l'état de la validation en deux étapes."
+			},
+			"setup": {
+				"title": "Configurer la validation en deux étapes",
+				"description": "Utilisez une application d'authentification comme 1Password, Google Authenticator ou Authy.",
+				"scan": "Scannez ce code QR avec votre application d'authentification.",
+				"orEnterKey": "Impossible de scanner ? Saisissez plutôt cette clé.",
+				"copyKey": "Copier la clé de configuration",
+				"qrLabel": "Code QR de configuration de la validation en deux étapes",
+				"codeLabel": "Saisissez le code à 6 chiffres de l'application",
+				"verify": "Vérifier et activer",
+				"codesTitle": "Enregistrez vos codes de récupération",
+				"codesDescription": "Chaque code ne fonctionne qu'une fois si vous perdez l'accès à votre application d'authentification.",
+				"codesWarning": "Ces codes ne sont affichés qu'une seule fois. Conservez-les en lieu sûr avant de fermer.",
+				"saved": "Je les ai enregistrés"
+			},
+			"disable": {
+				"button": "Désactiver",
+				"title": "Désactiver la validation en deux étapes",
+				"description": "Votre compte ne sera plus protégé que par votre mot de passe. Saisissez un code actuel pour confirmer.",
+				"confirm": "Désactiver"
+			},
+			"regenerate": {
+				"button": "Nouveaux codes de récupération",
+				"title": "Générer de nouveaux codes de récupération",
+				"description": "Cela remplace tous vos codes de récupération actuels. Saisissez un code actuel pour confirmer.",
+				"confirm": "Générer",
+				"doneTitle": "Vos nouveaux codes de récupération"
+			}
+		},
+		"passkeys": {
+			"title": "Clés d'accès",
+			"description": "Connectez-vous avec votre empreinte, votre visage, le verrouillage d'écran ou une clé de sécurité comme seconde étape, à la place d'un code.",
+			"add": "Ajouter une clé d'accès",
+			"unsupported": "Ce navigateur ne prend pas en charge les clés d'accès.",
+			"empty": "Vous n'avez pas encore ajouté de clé d'accès.",
+			"added": "Ajoutée le {{date}}",
+			"lastUsed": "Dernière utilisation : {{date}}",
+			"neverUsed": "Jamais utilisée",
+			"removeLabel": "Supprimer {{name}}",
+			"defaultName": "Clé d'accès",
+			"addTitle": "Ajouter une clé d'accès",
+			"addDescription": "Donnez-lui un nom que vous reconnaîtrez, puis suivez les instructions du navigateur.",
+			"nameLabel": "Nom",
+			"namePlaceholder": "p. ex. Ordinateur du bureau",
+			"continue": "Continuer",
+			"removeTitle": "Supprimer la clé d'accès",
+			"removeDescription": "« {{name}} » ne permettra plus de se connecter. Il vous sera demandé de confirmer avec l'une de vos clés d'accès.",
+			"remove": "Supprimer",
+			"errors": {
+				"load": "Impossible de charger vos clés d'accès.",
+				"cancelled": "La demande de clé d'accès a été annulée ou a expiré.",
+				"alreadyRegistered": "Cet appareil ou cette clé est déjà enregistré comme clé d'accès.",
+				"limit": "Vous avez atteint le nombre maximal de clés d'accès. Supprimez-en une d'abord.",
+				"invalid": "La clé d'accès n'a pas pu être vérifiée. Veuillez réessayer.",
+				"generic": "Une erreur s'est produite. Veuillez réessayer."
+			}
+		}
+	},
+	"drive": {
+		"title": "Disques cloud",
+		"subtitle": "Vos propres comptes de disque. Un bloc d'automatisation lié à votre compte lit un dossier en votre nom, et vous seul pouvez voir ou révoquer cet accès.",
+		"loading": "Chargement des comptes…",
+		"loadFailed": "Impossible de charger les comptes. Réessayez.",
+		"emptyTitle": "Aucun compte connecté",
+		"emptyDescription": "Connectez un compte de disque pour qu'une automatisation lise un dossier à travers lui. Un dossier partagé avec vous est lu en votre nom, pas via un compte commun.",
+		"accountUnknown": "Compte pas encore vérifié",
+		"kindOauth": "Connecté",
+		"kindToken": "Jeton d'accès",
+		"delete": "Déconnecter le compte",
+		"connectTitle": "Connecter un compte",
+		"connectHint": "Le nom est pour vous : les automatisations l'affichent dans la liste de vos comptes.",
+		"nameLabel": "Nom",
+		"namePlaceholder": "Mon Yandex Disk",
+		"signIn": "Se connecter à Yandex",
+		"tokenLabel": "Jeton d'accès",
+		"tokenPlaceholder": "Collez le jeton",
+		"tokenHint": "Créé dans Yandex ID pour une application autorisée à lire le disque. Il est stocké chiffré et cesse de fonctionner quand Yandex l'expire.",
+		"connectToken": "Connecter avec un jeton",
+		"connecting": "Connexion…",
+		"privacyNote": "L'identifiant n'appartient qu'à vous : ni un administrateur ni un autre membre ne peut le voir ou l'utiliser. Si vous le révoquez, les blocs d'automatisation liés à votre compte se mettent en pause au lieu de lire le dossier de quelqu'un d'autre.",
+		"oauthNotConfigured": "Cette installation n'a pas d'application OAuth configurée : la connexion est indisponible. Collez plutôt un jeton d'accès.",
+		"providers": {
+			"yandex_disk": "Yandex Disk"
+		},
+		"callback": {
+			"working": "Connexion du disque…",
+			"workingHint": "Yandex a confirmé l'accès ; le jeton est en cours d'enregistrement.",
+			"doneTitle": "Le disque est connecté",
+			"doneHint": "Les automatisations peuvent désormais lire des dossiers via ce compte.",
+			"failedTitle": "Impossible de connecter le disque",
+			"failedHint": "Le lien de consentement a expiré, a été annulé ou la réponse n'a pas pu être vérifiée. Recommencez depuis la page d'origine.",
+			"back": "Retour"
+		},
+		"errors": {
+			"tokenRefused": "Le disque a refusé ce jeton. Vérifiez qu'il est valide et autorise la lecture du disque.",
+			"tokenRequired": "Collez un jeton d'accès pour connecter le compte.",
+			"deleteFailed": "Impossible de déconnecter le compte. Réessayez.",
+			"generic": "Un problème est survenu. Réessayez."
+		}
+	}
+}

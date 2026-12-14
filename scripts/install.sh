@@ -1,0 +1,1767 @@
+#!/usr/bin/env bash
+# Interstorm PRO – interactive install script
+#
+# Downloads the pre-built release artifacts and walks you through setup.
+#
+# ── Recommended (interactive) ────────────────────────────────────────────────
+#   curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh -o install.sh
+#   bash install.sh
+#
+# ── Fork branch ───────────────────────────────────────────────────────────────
+#   Fetch the script and deployment assets from a Git branch instead of a release:
+#   curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/install.sh | \
+#     INTERSTORM_SOURCE_REPO=InterstormPRO/interstorm INTERSTORM_SOURCE_REF=master bash
+#
+#   Branch mode only changes which deployment files are downloaded — the
+#   containers still come from INTERSTORM_IMAGE_PREFIX. To run the fork's own code,
+#   build it with scripts/build-images.sh from a checkout and pass the resulting
+#   INTERSTORM_API_IMAGE / INTERSTORM_WEB_IMAGE / ... values in (see deploy/README.md,
+#   "Building images from your own fork").
+#
+# ── Non-interactive (CI, scripts, AI coding agents) ──────────────────────────
+#   Set INTERSTORM_YES=1. This is REQUIRED for unattended use — without it, any
+#   prompt this script reaches will block on a `read`, and in a sandbox that
+#   provides a pty but no human to type into it, that read never returns.
+#   INTERSTORM_YES=1 alone is enough to guarantee zero prompts (every field falls
+#   back to a sane default, generating fresh random secrets as needed); add
+#   any of the variables below beforehand to steer specific choices instead
+#   of accepting the default.
+#
+#   INTERSTORM_YES=1 bash install.sh
+#   # or, without a local copy of the script at all:
+#   INTERSTORM_YES=1 bash <(curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/install.sh)
+#
+# ── AI agents: use this script, not a hand-rolled docker-compose/.env ───────
+#   This script is the source of truth for a working deployment — it pins
+#   compatible image tags, generates every required secret with the right
+#   format/length, and writes a `.env` the bundled Caddyfile and compose file
+#   expect. Prefer `INTERSTORM_YES=1 bash install.sh` (with env overrides below)
+#   over reconstructing docker-compose.yml / .env by hand from the README —
+#   it is less likely to drift from what a given release actually needs.
+#
+# ── Environment variable reference ───────────────────────────────────────────
+#   Variables named after an actual `.env` key (DATABASE_URL, STORAGE_*,
+#   BACKUP_*, PUBLIC_URL, GATEWAY_PORT, ADMIN_*, ENCRYPTION_KEY, JWT_SECRET,
+#   POSTGRES_PASSWORD, INTERNAL_API_KEY) are written to `.env`
+#   verbatim when set. Variables prefixed `INTERSTORM_` are installer-only choices
+#   that steer which branch of a prompt is taken. INTERSTORM_WEB, INTERSTORM_AGENT_RUNNER,
+#   INTERSTORM_SOURCE_REPO, INTERSTORM_SOURCE_REF, INTERSTORM_IMAGE_PREFIX, and
+#   INTERSTORM_AGENT_SERVER_IMAGE_PREFIX are also written to `.env` so upgrade.sh can
+#   preserve the selected topology, download source, and image repositories.
+#   Every variable below is optional; unset ones get a generated or default
+#   value. Secrets left unset are auto-generated and printed at the end of a
+#   successful run (and saved in `.env`) — nothing is silently left blank.
+#
+#   General
+#     INTERSTORM_DIR                    Installation directory              (default: ./interstorm)
+#     INTERSTORM_VERSION                Release tag / image tag to install    (default: the release this
+#                                  script shipped with, or latest when run from a checkout)
+#     INTERSTORM_SOURCE_REPO            GitHub owner/repository for assets    (default: InterstormPRO/interstorm)
+#     INTERSTORM_SOURCE_REF             Git branch or tag for raw assets;     (default: unset = releases)
+#                                  when set, deploy/ paths are read from raw.githubusercontent.com
+#     INTERSTORM_IMAGE_PREFIX           Docker repository prefix for the    (default: ghcr.io/interstormpro/interstorm)
+#                                  API, web, realtime, agent-runner and
+#                                  doc-worker images
+#     INTERSTORM_DOC_WORKER_IMAGE       Overrides just the document-worker image
+#     INTERSTORM_AGENT_SERVER_IMAGE_PREFIX  Agent-server repository prefix (default: ghcr.io/interstormpro/interstorm)
+#     INTERSTORM_YES                    Skip prompts, use defaults           (set to 1)
+#     INTERSTORM_START                  Pull images and start after writing  (default: yes)
+#                                  config; yes/no.
+#
+#   Admin account
+#     ADMIN_USERNAME               (default: admin; min 3 chars)
+#     ADMIN_PASSWORD               (default: auto-generated 16 chars; min 8 if set)
+#
+#   Encryption (plugin secrets at rest)
+#     ENCRYPTION_KEY               64-char lowercase hex (default: auto-generated).
+#                                  Reusing an existing DB? You MUST supply its
+#                                  original key here — a different one makes
+#                                  existing encrypted values unreadable.
+#
+#   Database
+#     DATABASE_URL                 Setting this selects external/managed
+#                                  Postgres and suppresses the bundled
+#                                  container; leave unset for bundled Postgres.
+#     POSTGRES_PASSWORD            Bundled Postgres only (default: auto-generated)
+#
+#   Cache / event streams
+#     REDIS_URL                    Setting this selects external Redis/Valkey
+#                                  and suppresses the bundled Valkey container.
+#                                  Unset/empty uses bundled Valkey.
+#     VALKEY_PASSWORD              URL-safe password of the bundled Valkey
+#                                  (default: auto-generated)
+#
+#   Knowledge base (bundled pgvector container)
+#     KB_DATABASE                  Database name inside the kb container
+#                                  (default: interstorm_kb)
+#     KB_POSTGRES_PASSWORD         Superuser password of the kb container
+#                                  (default: auto-generated)
+#     KB_APP_PASSWORD              Password of the kb_app role that owns the
+#                                  schema and performs writes
+#                                  (default: auto-generated)
+#     KB_READER_PASSWORD           Password of the kb_reader role used for
+#                                  search; SELECT only
+#                                  (default: auto-generated)
+#     KB_APP_DSN / KB_READER_DSN   Set both to use an external pgvector
+#                                  database and skip the bundled container;
+#                                  leave blank for the bundled one.
+#
+#   Database backups (bundled Postgres only; skipped for external DB)
+#     BACKUP_ENABLED               true/false                          (default: true)
+#     BACKUP_DIR                   (default: ./backups)
+#     BACKUP_CRON                  5-field cron, UTC                   (default: "0 2 * * *")
+#     BACKUP_RETENTION_DAYS        (default: 7)
+#
+#   Object storage
+#     STORAGE_PROVIDER             rustfs/s3                           (default: rustfs)
+#     STORAGE_REGION                                                   (default: us-east-1)
+#     STORAGE_BUCKET                Required if STORAGE_PROVIDER=s3     (default: interstorm for rustfs)
+#     STORAGE_ACCESS_KEY_ID         Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
+#     STORAGE_SECRET_ACCESS_KEY     Required if STORAGE_PROVIDER=s3     (default: auto-generated for rustfs)
+#
+#   Network
+#     INTERSTORM_ADDRESS                 Domain or IP Interstorm PRO is reachable at    (default: localhost)
+#     INTERSTORM_HTTPS                   yes/no; ignored for localhost        (default: yes)
+#     GATEWAY_PORT                 Only used when serving plain HTTP    (default: 80)
+#     PUBLIC_URL                   Full public URL, no trailing slash   (default: derived from the above)
+#     GIT_WEBHOOK_PUBLIC_URL       Optional separate Git webhook origin  (default: PUBLIC_URL)
+#
+#   Web app
+#     INTERSTORM_WEB                     bundled/external                    (default: bundled)
+#
+#   Agent Runner
+#     INTERSTORM_AGENT_RUNNER             yes/no                               (default: yes)
+#     INTERNAL_API_KEY              (default: auto-generated)
+#
+#   SSH access to environments (optional; requires Agent Runner)
+#     INTERSTORM_SSH_BASTION                    yes/no                                 (default: no)
+#     INTERSTORM_SSH_BASTION_PORT_RANGE_START   Only asked when INTERSTORM_SSH_BASTION=yes    (default: 2200)
+#     INTERSTORM_SSH_BASTION_PORT_RANGE_END     Only asked when INTERSTORM_SSH_BASTION=yes    (default: 2299)
+#     INTERSTORM_SSH_BASTION_HOST               Only asked when INTERSTORM_SSH_BASTION=yes    (default: INTERSTORM_ADDRESS)
+#
+#   Video meetings (optional; adds LiveKit + an audio recorder to the stack)
+#     INTERSTORM_MEETINGS                       yes/no                        (default: no;
+#                                         MEETINGS_ENABLED=true also selects yes)
+#     LIVEKIT_API_KEY / LIVEKIT_API_SECRET  LiveKit credentials           (default: auto-generated)
+#     LIVEKIT_PUBLIC_URL                  Browser-facing signalling URL;   (default: wss://<PUBLIC_URL
+#                                         must end in /livekit               host>/livekit)
+#     LIVEKIT_NODE_IP                     Host IP LiveKit advertises for     (default: blank —
+#                                         UDP media                          auto-detect)
+#     MEETING_STT_BASE_URL                Optional STT fallback endpoint;  (default: https://api.openai.com/v1)
+#                                         the provider itself is set in the
+#                                         admin settings, and this is only
+#                                         read when that page is left blank
+#     MEETING_STT_API_KEY                 Optional; blank means "set the    (default: blank)
+#                                         transcription provider in the
+#                                         admin settings"
+#     MEETING_STT_MODEL                   transcription model             (default: whisper-1)
+#     MEETING_STT_LANGUAGE                ISO code; blank auto-detects     (default: blank)
+#
+#   Document automation (the local reading tier)
+#     INTERSTORM_DOC_WORKER                   yes/no for the doc-worker container (default: yes;
+#                                       switched off only when its image is unreachable)
+#     DOC_WORKER_URL / DOC_WORKER_TOKEN address inside the compose network and  (default: the
+#                                       the token the API presents               service name /
+#                                                                                 auto-generated)
+#     Cloud OCR and the vision model are deliberately not asked here: Admin →
+#     Settings → Documents stores them per installation, and DOCAUTO_OCR_* /
+#     DOCAUTO_LLM_* are only read while that page keeps a tier on "env".
+#
+#   Re-running install.sh with INTERSTORM_MEETINGS=yes against a kept .env turns
+#   meetings on there and fills in only the empty LIVEKIT_*/MEETING_STT_*
+#   keys — values already set are left alone. The document worker behaves the
+#   same way: a kept .env gains INTERSTORM_DOC_WORKER_IMAGE, and the profile plus URL
+#   and token only when the image can actually be pulled.
+#
+#   INTERSTORM_WEB and INTERSTORM_AGENT_RUNNER are also written to .env, so upgrade.sh
+#   can read the choice back and keep these services scaled to 0 automatically
+#   on future upgrades — you won't need to re-pass --scale web=0 / --scale
+#   agent-runner=0 by hand each time.
+#
+#   Other secrets
+#     JWT_SECRET                    (default: auto-generated)
+#
+#   Full example — fully unattended, custom domain, S3, no Agent Runner:
+#     INTERSTORM_YES=1 \
+#     INTERSTORM_ADDRESS=interstorm.example.com \
+#     STORAGE_PROVIDER=s3 STORAGE_BUCKET=my-bucket \
+#     STORAGE_ACCESS_KEY_ID=AKIA... STORAGE_SECRET_ACCESS_KEY=... \
+#     INTERSTORM_AGENT_RUNNER=no \
+#     ADMIN_PASSWORD='a-strong-password' \
+#     bash install.sh
+
+set -euo pipefail
+
+# ── Colours ───────────────────────────────────────────────────────────────────
+
+BOLD='\033[1m'; DIM='\033[2m'
+RED='\033[0;31m'; GREEN='\033[0;32m'; YELLOW='\033[1;33m'; CYAN='\033[0;36m'
+RESET='\033[0m'
+
+info()    { echo -e "${GREEN}✔${RESET}  $*"; }
+warn()    { echo -e "${YELLOW}!${RESET}  $*"; }
+error()   { echo -e "${RED}✖${RESET}  $*" >&2; }
+die()     { error "$*"; exit 1; }
+heading() { echo -e "\n${BOLD}${CYAN}── $* ${RESET}${DIM}$(printf '─%.0s' {1..40})${RESET}"; }
+bold()    { echo -e "${BOLD}$*${RESET}"; }
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+# head -c closes the pipe before tr finishes, causing tr to exit with SIGPIPE
+# (status 141). pipefail would propagate that non-zero status and kill the
+# script. Run each pipeline in a subshell with pipefail disabled so the exit
+# code is taken from head (always 0) rather than tr.
+rand_hex()    { ( set +o pipefail; LC_ALL=C tr -dc 'a-f0-9'    </dev/urandom | head -c "${1:-32}"; ); }
+rand_alnum()  { ( set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-24}"; ); }
+
+# has_ctty
+# /dev/tty is a device node that exists on disk regardless of whether this
+# process actually has a controlling terminal to open — `[[ -e /dev/tty ]]`
+# is therefore always true on Linux and doesn't tell us anything. Actually
+# attempting to open it is the only reliable test, and it must be the
+# condition of an if/elif so a failure (no ctty: ENXIO) doesn't trip
+# `set -e` and kill the whole script.
+has_ctty() { { : </dev/tty; } 2>/dev/null; }
+
+# is_noninteractive
+# True exactly when ask() below would resolve to its default without ever
+# blocking on real input — INTERSTORM_YES=1, or neither stdin nor /dev/tty is
+# available to read from. Mirrors ask()'s own branching so fail-fast
+# validation (below) only fires for the cases that would otherwise loop
+# forever; a genuinely interactive session can just be re-prompted instead.
+is_noninteractive() {
+    [[ "${INTERSTORM_YES:-0}" == "1" ]] && return 0
+    [[ -t 0 ]] && return 1
+    has_ctty && return 1
+    return 0
+}
+
+# derive_bare_host URL
+# Strips scheme (http(s) and ws(s), so a browser-facing LiveKit URL can be
+# checked the same way), path, and port from a URL, leaving just the bare
+# hostname/IP.
+derive_bare_host() {
+    local host="$1"
+    host="${host#http://}"
+    host="${host#https://}"
+    host="${host#ws://}"
+    host="${host#wss://}"
+    host="${host%%/*}"
+    host="${host%%:*}"
+    echo "$host"
+}
+
+# is_loopback_host HOST
+# True for names that only resolve on the machine asking for them. A browser on
+# any other host can never reach these, so a URL built on one is silently
+# unusable rather than visibly wrong.
+is_loopback_host() {
+    case "$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')" in
+        localhost|localhost.*|127.*|0.0.0.0|::1|\[::1\]) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+# derive_livekit_public_url URL
+# The browser-facing LiveKit signalling URL for a site URL: same origin and
+# scheme, plus the /livekit path the gateway proxies to the media server (see
+# deploy/caddy/Caddyfile). Prints nothing when URL is not http(s).
+derive_livekit_public_url() {
+    local url="${1%/}"
+    case "$url" in
+        https://*) printf 'wss://%s/livekit\n' "${url#https://}" ;;
+        http://*)  printf 'ws://%s/livekit\n' "${url#http://}" ;;
+        *)         return 0 ;;
+    esac
+}
+
+# ask VAR "Question" "default"
+# Reads from /dev/tty when stdin is a pipe (curl | bash).
+ask() {
+    local _var="$1"
+    local question="$2"
+    local default="${3:-}"
+    local prompt
+
+    if [[ -n "$default" ]]; then
+        prompt="${BOLD}→${RESET} ${question} ${DIM}[${default}]${RESET}: "
+    else
+        prompt="${BOLD}→${RESET} ${question}: "
+    fi
+
+    local _input=""
+    if [[ "${INTERSTORM_YES:-0}" == "1" ]]; then
+        printf -v "$_var" %s "${default}"
+        return
+    fi
+    if [[ -t 0 ]]; then
+        read -r -p "$(echo -e "$prompt")" _input
+    elif has_ctty; then
+        read -r -p "$(echo -e "$prompt")" _input </dev/tty
+    else
+        printf -v "$_var" %s "${default}"
+        return
+    fi
+    printf -v "$_var" %s "${_input:-$default}"
+}
+
+# ask_secret VAR "Question"  (no echo, no default shown)
+ask_secret() {
+    local _var="$1"
+    local question="$2"
+    local _input=""
+    local prompt="${BOLD}→${RESET} ${question} ${DIM}(hidden)${RESET}: "
+
+    if [[ "${INTERSTORM_YES:-0}" == "1" ]]; then
+        printf -v "$_var" %s ""
+        return
+    fi
+    if [[ -t 0 ]]; then
+        read -r -s -p "$(echo -e "$prompt")" _input; echo
+    elif has_ctty; then
+        read -r -s -p "$(echo -e "$prompt")" _input </dev/tty; echo
+    fi
+    printf -v "$_var" %s "$_input"
+}
+
+# ask_choice VAR "Question" default_idx option1 option2 ...
+# default_idx is the 1-based option picked under INTERSTORM_YES=1 (or a bare
+# Enter) — callers compute it from an env var so a choice can be steered
+# non-interactively instead of always landing on option 1.
+# Returns the chosen option string.
+ask_choice() {
+    local _var="$1"
+    local question="$2"
+    local default_idx="$3"
+    shift 3
+    local options=("$@")
+    local i
+
+    echo -e "\n${question}"
+    for i in "${!options[@]}"; do
+        echo -e "  ${BOLD}$((i+1))${RESET}) ${options[$i]}"
+    done
+
+    local choice=""
+    ask choice "Choice" "$default_idx"
+    local idx=$(( choice - 1 ))
+    if (( idx < 0 || idx >= ${#options[@]} )); then
+        warn "Invalid choice, using default (${default_idx})"
+        idx=$(( default_idx - 1 ))
+    fi
+    printf -v "$_var" %s "${options[$idx]}"
+}
+
+# yes_no VAR "Question" "y|n"
+yes_no() {
+    local _var="$1"
+    local question="$2"
+    local default="${3:-y}"
+    local answer=""
+    ask answer "$question" "$default"
+    local answer_lower
+    answer_lower="$(printf '%s' "$answer" | tr '[:upper:]' '[:lower:]')"
+    case "$answer_lower" in
+        y|yes) printf -v "$_var" %s "yes" ;;
+        *)     printf -v "$_var" %s "no"  ;;
+    esac
+}
+
+# download URL DEST
+download() {
+    local url="$1" dest="$2"
+    if command -v curl &>/dev/null; then
+        curl -fsSL --retry 3 "$url" -o "$dest"
+    elif command -v wget &>/dev/null; then
+        wget -q --tries=3 -O "$dest" "$url"
+    else
+        die "Neither curl nor wget found. Install one and retry."
+    fi
+}
+
+# get_env_var FILE VAR
+# Prints VAR's value, or nothing when VAR is absent. A missing variable is a
+# normal case (e.g. an .env that predates it), not an error: under
+# `set -euo pipefail` a bare `grep` miss would fail the pipeline and silently
+# kill any `X="$(get_env_var ...)"` assignment, so the miss is swallowed here.
+get_env_var() {
+    { grep "^${2}=" "$1" 2>/dev/null || true; } | head -1 | cut -d= -f2-
+}
+
+# set_env_var FILE VAR VALUE
+# Set VAR=VALUE in FILE: replace the first matching line (empty or not) or
+# append it. Used to top up a kept .env without rewriting the rest of it.
+set_env_var() {
+    local file="$1" var="$2" value="$3" tmp
+    tmp="$(mktemp)"
+    if grep -q "^${var}=" "$file" 2>/dev/null; then
+        awk -v var="$var" -v val="$value" -F= '
+            $1 == var { print var "=" val; next }
+            { print }
+        ' "$file" >"$tmp"
+    else
+        cp "$file" "$tmp"
+        printf '%s=%s\n' "$var" "$value" >>"$tmp"
+    fi
+    mv "$tmp" "$file"
+}
+
+# image_is_reachable IMAGE
+# True when this host can actually obtain IMAGE: it is already in the local
+# image store (scripts/build-images.sh tags its builds `local-<rev>`, and a
+# registry never has those) or a registry answers a manifest request for it.
+# Nothing is downloaded — the caller only wants to know whether starting the
+# service would work, and pulling a multi-gigabyte image to find out is not a
+# cheap probe. Best effort by design: a registry that refuses an anonymous
+# manifest request reads as unreachable, which leaves the service off rather
+# than leaving behind a container that can never be (re)pulled.
+image_is_reachable() {
+    local _image="$1" _timeout=()
+    [[ -n "$_image" ]] || return 1
+    docker image inspect "$_image" >/dev/null 2>&1 && return 0
+    # A registry that simply doesn't answer must not stall the installer.
+    command -v timeout >/dev/null 2>&1 && _timeout=(timeout 25)
+    ${_timeout[@]+"${_timeout[@]}"} docker manifest inspect "$_image" >/dev/null 2>&1
+}
+
+# ── Version / URL resolution ──────────────────────────────────────────────────
+
+# CD stamps this to the exact tag of the release install.sh ships with (see
+# the "Prepare assets" step in .github/workflows/cd.yml), so a plain
+# `bash install.sh` installs a version that's guaranteed to exist instead of
+# whatever :latest happens to resolve to. The source tree keeps "latest" so a
+# checkout run directly still behaves sensibly. Keep this a standalone
+# `NAME="value"` assignment — CD's sed matches on that exact shape.
+INTERSTORM_DEFAULT_VERSION="latest"
+
+INTERSTORM_VERSION="${INTERSTORM_VERSION:-$INTERSTORM_DEFAULT_VERSION}"
+INTERSTORM_SOURCE_REPO="${INTERSTORM_SOURCE_REPO:-InterstormPRO/interstorm}"
+INTERSTORM_SOURCE_REF="${INTERSTORM_SOURCE_REF:-}"
+INTERSTORM_IMAGE_PREFIX="${INTERSTORM_IMAGE_PREFIX:-ghcr.io/interstormpro/interstorm}"
+INTERSTORM_IMAGE_PREFIX="${INTERSTORM_IMAGE_PREFIX%/}"
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX:-ghcr.io/interstormpro/interstorm}"
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX%/}"
+
+if [[ ! "$INTERSTORM_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+    die "Invalid INTERSTORM_SOURCE_REPO: expected GitHub owner/repository (for example InterstormPRO/interstorm)."
+fi
+if [[ -n "$INTERSTORM_SOURCE_REF" && ! "$INTERSTORM_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
+    die "Invalid INTERSTORM_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."
+fi
+if [[ ! "$INTERSTORM_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${INTERSTORM_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid INTERSTORM_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+fi
+if [[ ! "$INTERSTORM_AGENT_SERVER_IMAGE_PREFIX" =~ ^[a-z0-9][a-z0-9._/:-]*$ || "${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX##*/}" == *:* ]]; then
+    die "Invalid INTERSTORM_AGENT_SERVER_IMAGE_PREFIX: expected a lowercase Docker repository prefix without a tag."
+fi
+
+if [[ -n "$INTERSTORM_SOURCE_REF" ]]; then
+    RELEASE_BASE="https://raw.githubusercontent.com/${INTERSTORM_SOURCE_REPO}/${INTERSTORM_SOURCE_REF}"
+    COMPOSE_ASSET="deploy/docker-compose.prod.yml"
+    CADDY_ASSET="deploy/caddy/Caddyfile"
+    LIVEKIT_ASSET="deploy/livekit/livekit.yaml"
+    KB_INIT_ASSET="deploy/kb/init-kb-db.sh"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO}@${INTERSTORM_SOURCE_REF}"
+elif [[ "$INTERSTORM_VERSION" == "latest" ]]; then
+    RELEASE_BASE="https://github.com/${INTERSTORM_SOURCE_REPO}/releases/latest/download"
+    COMPOSE_ASSET="docker-compose.yml"
+    CADDY_ASSET="Caddyfile"
+    LIVEKIT_ASSET="livekit.yaml"
+    KB_INIT_ASSET="init-kb-db.sh"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO} releases/latest"
+else
+    RELEASE_BASE="https://github.com/${INTERSTORM_SOURCE_REPO}/releases/download/${INTERSTORM_VERSION}"
+    COMPOSE_ASSET="docker-compose.yml"
+    CADDY_ASSET="Caddyfile"
+    LIVEKIT_ASSET="livekit.yaml"
+    KB_INIT_ASSET="init-kb-db.sh"
+    SOURCE_DESCRIPTION="${INTERSTORM_SOURCE_REPO} releases/${INTERSTORM_VERSION}"
+fi
+
+# Strip leading 'v' for Docker image tags (v1.2.3 → 1.2.3).
+IMAGE_TAG="${INTERSTORM_VERSION#v}"
+
+# ── Preflight ─────────────────────────────────────────────────────────────────
+
+echo ""
+bold "╔══════════════════════════════════════════════════════════╗"
+bold "║         Interstorm PRO  –  open-source AI-native project mgmt     ║"
+bold "╚══════════════════════════════════════════════════════════╝"
+echo ""
+
+if ! command -v docker &>/dev/null; then
+    die "Docker is not installed. Get it at https://docs.docker.com/get-docker/"
+fi
+if ! docker info &>/dev/null 2>&1; then
+    die "Docker daemon is not running. Start Docker Desktop (or the daemon) and retry."
+fi
+
+COMPOSE_CMD=""
+if docker compose version &>/dev/null 2>&1; then
+    COMPOSE_CMD="docker compose"
+elif command -v docker-compose &>/dev/null; then
+    COMPOSE_CMD="docker-compose"
+else
+    die "Docker Compose not found. Install it from https://docs.docker.com/compose/install/"
+fi
+
+info "Docker OK  (compose: $COMPOSE_CMD)"
+
+# ── Installation directory ────────────────────────────────────────────────────
+
+heading "Installation directory"
+
+INTERSTORM_DIR="${INTERSTORM_DIR:-./interstorm}"
+ask INTERSTORM_DIR "Where should Interstorm PRO be installed?" "$INTERSTORM_DIR"
+
+mkdir -p "${INTERSTORM_DIR}/caddy" "${INTERSTORM_DIR}/livekit"
+cd "${INTERSTORM_DIR}"
+info "Working directory: $(pwd)"
+
+# ── Admin credentials ─────────────────────────────────────────────────────────
+
+heading "Admin account"
+
+ADMIN_USERNAME="${ADMIN_USERNAME:-admin}"
+
+# validate_username VALUE
+# Mirrors the frontend validateUsername: non-empty and at least 3 characters.
+validate_username() {
+    local v="$1"
+    local stripped="${v// /}"
+    if [[ -z "$stripped" ]]; then
+        error "Username is required."
+        return 1
+    fi
+    if (( ${#stripped} < 3 )); then
+        error "Username must be at least 3 characters."
+        return 1
+    fi
+    return 0
+}
+
+# Fail fast (rather than looping forever on a `read` nobody will answer) if
+# an env-supplied default is already invalid under INTERSTORM_YES=1 or any other
+# non-interactive run, where every prompt below just re-returns the same
+# default. A genuinely interactive run still gets re-prompted below instead.
+if is_noninteractive && ! validate_username "$ADMIN_USERNAME"; then
+    die "ADMIN_USERNAME (\"${ADMIN_USERNAME}\") is invalid: must be at least 3 characters."
+fi
+
+while true; do
+    ask ADMIN_USERNAME "Admin username" "$ADMIN_USERNAME"
+    if validate_username "$ADMIN_USERNAME"; then
+        break
+    fi
+done
+
+# validate_password VALUE
+# Mirrors the frontend validatePassword: non-empty and at least 8 characters.
+validate_password() {
+    local v="$1"
+    if [[ -z "$v" ]]; then
+        error "Password is required."
+        return 1
+    fi
+    if (( ${#v} < 8 )); then
+        error "Password must be at least 8 characters."
+        return 1
+    fi
+    return 0
+}
+
+_GENERATED_PW="$(rand_alnum 16)"
+ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
+ADMIN_PASSWORD_GENERATED=0
+
+# If a password was supplied via env var, validate it before proceeding.
+if [[ -n "$ADMIN_PASSWORD" ]]; then
+    if ! validate_password "$ADMIN_PASSWORD"; then
+        die "ADMIN_PASSWORD must be at least 8 characters. Fix the env var or unset it to auto-generate."
+    fi
+else
+    # Interactive: prompt until a valid, non-empty password is entered (or blank → generate).
+    ask_secret ADMIN_PASSWORD "Admin password (leave blank to auto-generate)"
+    if [[ -z "$ADMIN_PASSWORD" ]]; then
+        ADMIN_PASSWORD="$_GENERATED_PW"
+        ADMIN_PASSWORD_GENERATED=1
+    else
+        while ! validate_password "$ADMIN_PASSWORD"; do
+            ADMIN_PASSWORD=""
+            ask_secret ADMIN_PASSWORD "Admin password (leave blank to auto-generate)"
+            if [[ -z "$ADMIN_PASSWORD" ]]; then
+                ADMIN_PASSWORD="$_GENERATED_PW"
+                ADMIN_PASSWORD_GENERATED=1
+                break
+            fi
+        done
+    fi
+fi
+
+# ── Encryption key ────────────────────────────────────────────────────────────
+
+heading "Encryption key"
+
+echo "  This key encrypts plugin secrets (OAuth tokens, API keys) stored in the"
+echo "  database. If you are connecting to an existing Interstorm PRO database you MUST"
+echo "  supply the original key — a different key makes all existing encrypted"
+echo "  values permanently unreadable."
+echo ""
+
+ENCRYPTION_KEY="${ENCRYPTION_KEY:-}"
+ENCRYPTION_KEY_GENERATED=0
+
+# If a key was supplied via env var, validate it before proceeding — same
+# pattern as ADMIN_PASSWORD above, so a bad env value fails loudly instead of
+# silently falling through to a prompt that will never be answered.
+if [[ -n "$ENCRYPTION_KEY" ]]; then
+    if [[ ! "$ENCRYPTION_KEY" =~ ^[a-f0-9]{64}$ ]]; then
+        die "Invalid ENCRYPTION_KEY: must be exactly 64 lowercase hex characters (32 bytes). Generate one with: openssl rand -hex 32"
+    fi
+    info "Using the encryption key from the environment."
+else
+    ask_secret ENCRYPTION_KEY "Encryption key — 64-char hex (leave blank to generate)"
+
+    if [[ -z "$ENCRYPTION_KEY" ]]; then
+        ENCRYPTION_KEY="$(rand_hex 64)"
+        ENCRYPTION_KEY_GENERATED=1
+        info "Encryption key generated."
+    else
+        if [[ ! "$ENCRYPTION_KEY" =~ ^[a-f0-9]{64}$ ]]; then
+            die "Invalid encryption key: must be exactly 64 lowercase hex characters (32 bytes). Generate one with: openssl rand -hex 32"
+        fi
+        info "Using the provided encryption key."
+    fi
+fi
+
+# ── Database ──────────────────────────────────────────────────────────────────
+
+heading "Database"
+
+# Setting DATABASE_URL implies "external" without a separate choice
+# variable — an agent that supplies a connection string obviously wants it
+# used, and this keeps one env var in sync instead of two.
+DB_DEFAULT_IDX=1
+[[ -n "${DATABASE_URL:-}" ]] && DB_DEFAULT_IDX=2
+
+DB_CHOICE=""
+ask_choice DB_CHOICE "How should Interstorm PRO store data?" "$DB_DEFAULT_IDX" \
+    "Bundled PostgreSQL container (recommended)" \
+    "External / managed PostgreSQL (bring your own)"
+
+SCALE_POSTGRES=""
+DATABASE_URL_OVERRIDE=""
+POSTGRES_PASSWORD_VALUE=""
+
+if [[ "$DB_CHOICE" == *"External"* ]]; then
+    SCALE_POSTGRES="--scale postgres=0"
+    # ask() prints its default inline (e.g. "[postgres://user:pass@host/db]:"),
+    # so passing DATABASE_URL through as the default would echo its embedded
+    # credentials to the terminal. Use it directly instead — same pattern as
+    # STORAGE_SECRET_ACCESS_KEY below — and only prompt when it's unset.
+    if [[ -n "${DATABASE_URL:-}" ]]; then
+        DATABASE_URL_OVERRIDE="$DATABASE_URL"
+        info "Using the PostgreSQL connection URL from the environment."
+    else
+        ask DATABASE_URL_OVERRIDE "PostgreSQL connection URL" "postgres://user:pass@host:5432/dbname"
+    fi
+    if [[ -z "$DATABASE_URL_OVERRIDE" || "$DATABASE_URL_OVERRIDE" == "postgres://user:pass@host:5432/dbname" ]]; then
+        die "External PostgreSQL selected but no real DATABASE_URL was given. Set the DATABASE_URL env var or rerun interactively and type a real connection string."
+    fi
+    # Set a placeholder so the compose's ${POSTGRES_PASSWORD:-changeme} default doesn't matter.
+    POSTGRES_PASSWORD_VALUE="not-used-external-db"
+    info "External PostgreSQL will be used."
+else
+    POSTGRES_PASSWORD_VALUE="${POSTGRES_PASSWORD:-$(rand_alnum 20)}"
+    info "A bundled PostgreSQL container will be started."
+fi
+
+# ── Database backups ──────────────────────────────────────────────────────────
+
+heading "Database backups"
+
+SCALE_DB_BACKUP=""
+# Capture the env-supplied enable/disable choice before BACKUP_ENABLED gets
+# reused below as the actual (branch-dependent) output value. Normalized to
+# lowercase so False/FALSE/0 are recognized too, not just a literal "false".
+BACKUP_ENABLED_INPUT="$(printf '%s' "${BACKUP_ENABLED:-true}" | tr '[:upper:]' '[:lower:]')"
+BACKUP_ENABLED="true"
+BACKUP_DIR="${BACKUP_DIR:-./backups}"
+BACKUP_CRON="${BACKUP_CRON:-0 2 * * *}"
+BACKUP_RETENTION_DAYS="${BACKUP_RETENTION_DAYS:-7}"
+
+# validate_cron VALUE
+# Checks the same field count the db-backup container enforces at startup
+# (exactly 5 whitespace-separated fields), plus a basic character check per
+# field to catch obviously invalid values (e.g. typos) before they're written
+# to .env and silently ignored by crond.
+validate_cron() {
+    local v="$1"
+    local -a fields
+    read -ra fields <<< "$v"
+    if (( ${#fields[@]} != 5 )); then
+        error "Cron schedule must have exactly 5 fields (minute hour day month weekday)."
+        return 1
+    fi
+    local f
+    for f in "${fields[@]}"; do
+        if [[ ! "$f" =~ ^[0-9*,/-]+$ ]]; then
+            error "Invalid cron field '${f}' — only digits and * , - / are supported."
+            return 1
+        fi
+    done
+    return 0
+}
+
+if [[ -n "$SCALE_POSTGRES" ]]; then
+    # db-backup runs pg_dump against the bundled container; an external/managed
+    # database is assumed to already have its own backup mechanism.
+    SCALE_DB_BACKUP="--scale db-backup=0"
+    BACKUP_ENABLED="false"
+    info "Using an external database — skipping automated backups (its provider"
+    info "likely already handles this). To have Interstorm PRO back it up instead, set"
+    info "BACKUP_DIR/BACKUP_CRON/BACKUP_RETENTION_DAYS in .env and start without"
+    info "--scale db-backup=0."
+else
+    echo "  Writes a gzip-compressed database dump to a directory you choose, on a"
+    echo "  cron schedule you set, pruning dumps past the retention period."
+    echo ""
+
+    INCLUDE_BACKUPS="yes"
+    BACKUP_DEFAULT="y"
+    case "$BACKUP_ENABLED_INPUT" in false|0) BACKUP_DEFAULT="n" ;; esac
+    yes_no INCLUDE_BACKUPS "Enable automated database backups?" "$BACKUP_DEFAULT"
+
+    if [[ "$INCLUDE_BACKUPS" == "no" ]]; then
+        SCALE_DB_BACKUP="--scale db-backup=0"
+        BACKUP_ENABLED="false"
+        info "Automated backups will be skipped."
+    else
+        # Fail fast (rather than looping forever on a `read` nobody will
+        # answer) if an env-supplied BACKUP_CRON is already invalid. Checked
+        # only here — once backups are confirmed to actually run — since an
+        # external-DB or backups-disabled install never reads this value, and
+        # a bad-but-irrelevant BACKUP_CRON in the environment shouldn't kill
+        # an otherwise-valid install.
+        if is_noninteractive && ! validate_cron "$BACKUP_CRON"; then
+            die "BACKUP_CRON (\"${BACKUP_CRON}\") is invalid: must be 5 whitespace-separated fields of digits and * , - /."
+        fi
+        ask BACKUP_DIR "Directory to store backups in" "$BACKUP_DIR"
+        while true; do
+            ask BACKUP_CRON "Backup schedule (cron syntax, interpreted in UTC unless you set TZ in .env later)" "$BACKUP_CRON"
+            if validate_cron "$BACKUP_CRON"; then
+                break
+            fi
+        done
+        ask BACKUP_RETENTION_DAYS "Days of backups to keep" "$BACKUP_RETENTION_DAYS"
+        mkdir -p "$BACKUP_DIR"
+        info "Backups will run on '${BACKUP_CRON}' (UTC), written to ${BACKUP_DIR} (kept for ${BACKUP_RETENTION_DAYS} days)."
+    fi
+fi
+
+# ── Cache / event streams ─────────────────────────────────────────────────────
+
+heading "Cache / event streams"
+
+CACHE_DEFAULT_IDX=1
+[[ -n "${REDIS_URL:-}" ]] && CACHE_DEFAULT_IDX=2
+CACHE_CHOICE=""
+ask_choice CACHE_CHOICE "How should Interstorm PRO connect to Redis/Valkey?" "$CACHE_DEFAULT_IDX" \
+    "Bundled Valkey container (recommended)" \
+    "External / managed Redis or Valkey (bring your own)"
+
+REDIS_URL_OVERRIDE=""
+if [[ "$CACHE_CHOICE" == *"External"* ]]; then
+    if [[ -n "${REDIS_URL:-}" ]]; then
+        REDIS_URL_OVERRIDE="$REDIS_URL"
+    else
+        ask_secret REDIS_URL_OVERRIDE "Redis/Valkey connection URL (redis:// or rediss://)"
+    fi
+    if [[ ! "$REDIS_URL_OVERRIDE" =~ ^rediss?://[^[:space:]]+$ ]]; then
+        die "External Redis/Valkey requires a non-empty redis:// or rediss:// REDIS_URL."
+    fi
+    info "External Redis/Valkey will be used."
+else
+    info "A bundled Valkey container will be started."
+fi
+# The saved .env is authoritative, including when the user keeps an existing
+# one. An exported installer input must not override that file in Compose.
+unset REDIS_URL
+
+# Single-quoted dotenv values preserve literal '$' in credentials. Escape
+# embedded single quotes using Compose's dotenv syntax, without evaluating it.
+REDIS_URL_ENV=""
+if [[ -n "$REDIS_URL_OVERRIDE" ]]; then
+    REDIS_URL_ESCAPED_QUOTE="\\'"
+    REDIS_URL_ENV="'${REDIS_URL_OVERRIDE//\'/$REDIS_URL_ESCAPED_QUOTE}'"
+fi
+
+# ── Object storage ────────────────────────────────────────────────────────────
+
+heading "Object storage"
+
+# STORAGE_PROVIDER doubles as both the .env output key and the input
+# selector here — set it to "s3" or "rustfs" beforehand to skip this prompt.
+STORAGE_DEFAULT_IDX=1
+[[ "${STORAGE_PROVIDER:-}" == "s3" ]] && STORAGE_DEFAULT_IDX=2
+
+STORAGE_CHOICE=""
+ask_choice STORAGE_CHOICE "Where should file attachments be stored?" "$STORAGE_DEFAULT_IDX" \
+    "Self-hosted RustFS (recommended, no cloud account needed)" \
+    "AWS S3"
+
+SCALE_RUSTFS=""
+STORAGE_ENDPOINT="rustfs:9000"
+STORAGE_USE_SSL="false"
+
+if [[ "$STORAGE_CHOICE" == *"AWS"* ]]; then
+    SCALE_RUSTFS="--scale rustfs=0"
+    STORAGE_PROVIDER="s3"
+    STORAGE_ENDPOINT=""
+    STORAGE_USE_SSL="true"
+
+    ask STORAGE_REGION    "AWS region"          "${STORAGE_REGION:-us-east-1}"
+    ask STORAGE_BUCKET    "S3 bucket name"      "${STORAGE_BUCKET:-}"
+    ask STORAGE_ACCESS_KEY_ID    "AWS access key ID"     "${STORAGE_ACCESS_KEY_ID:-}"
+    if [[ -n "${STORAGE_SECRET_ACCESS_KEY:-}" ]]; then
+        info "Using the AWS secret access key from the environment."
+    else
+        ask_secret STORAGE_SECRET_ACCESS_KEY "AWS secret access key"
+    fi
+
+    if [[ -z "$STORAGE_BUCKET" ]]; then
+        die "S3 bucket name is required."
+    fi
+    if [[ -z "$STORAGE_ACCESS_KEY_ID" || -z "$STORAGE_SECRET_ACCESS_KEY" ]]; then
+        die "AWS credentials are required."
+    fi
+    info "AWS S3 will be used (bucket: ${STORAGE_BUCKET}, region: ${STORAGE_REGION})."
+else
+    STORAGE_PROVIDER="rustfs"
+    STORAGE_REGION="${STORAGE_REGION:-us-east-1}"
+    STORAGE_BUCKET="${STORAGE_BUCKET:-interstorm}"
+    STORAGE_ACCESS_KEY_ID="${STORAGE_ACCESS_KEY_ID:-$(rand_alnum 16)}"
+    STORAGE_SECRET_ACCESS_KEY="${STORAGE_SECRET_ACCESS_KEY:-$(rand_alnum 32)}"
+    info "Self-hosted RustFS will be started."
+fi
+
+# ── Network ───────────────────────────────────────────────────────────────────
+
+heading "Network"
+
+echo "  Caddy (the gateway) serves HTTPS by default: a trusted Let's Encrypt"
+echo "  certificate if you give it a domain name with DNS already pointed at"
+echo "  this server, or its own local certificate authority otherwise (an IP"
+echo "  address, etc.) — traffic is still encrypted, but browsers will show a"
+echo "  trust warning until you have a real domain. \"localhost\" is served"
+echo "  over plain HTTP instead, since it never needs (or can get) a certificate."
+echo ""
+
+ADDRESS=""
+ask ADDRESS "Domain name (recommended) or IP address Interstorm PRO will be accessible at" "${INTERSTORM_ADDRESS:-localhost}"
+
+GATEWAY_PORT="${GATEWAY_PORT:-80}"
+
+if [[ "$ADDRESS" == "localhost" ]]; then
+    USE_HTTPS="no"
+    info "Using localhost — serving over plain HTTP."
+else
+    yes_no USE_HTTPS "Serve over HTTPS?" "${INTERSTORM_HTTPS:-y}"
+fi
+
+if [[ "$USE_HTTPS" == "yes" ]]; then
+    SITE_ADDRESS="$ADDRESS"
+    PUBLIC_URL="${PUBLIC_URL:-https://${ADDRESS}}"
+
+    info "Caddy will obtain a certificate for ${ADDRESS} on first start — a trusted"
+    info "Let's Encrypt certificate if DNS resolves here, otherwise a local one."
+    warn "Ports 80 and 443 must both be reachable from the internet for Let's Encrypt to succeed."
+else
+    SITE_ADDRESS=":80"
+    ask GATEWAY_PORT "Gateway port (the port Interstorm PRO will be accessible on)" "$GATEWAY_PORT"
+
+    # Derive a sensible default public URL from the port.
+    if [[ "$GATEWAY_PORT" == "80" ]]; then
+        _DEFAULT_PUBLIC_URL="http://${ADDRESS}"
+    else
+        _DEFAULT_PUBLIC_URL="http://${ADDRESS}:${GATEWAY_PORT}"
+    fi
+
+    ask PUBLIC_URL "Public URL (full URL where Interstorm PRO will be accessible, no trailing slash)" "${PUBLIC_URL:-$_DEFAULT_PUBLIC_URL}"
+fi
+
+PUBLIC_URL="${PUBLIC_URL%/}"  # strip trailing slash
+
+# Set COOKIE_SECURE based on whether the URL uses HTTPS.
+if [[ "$PUBLIC_URL" == https://* ]]; then
+    COOKIE_SECURE="true"
+else
+    COOKIE_SECURE="false"
+fi
+
+# Compute storage public URL only for RustFS (S3 presigned URLs are self-contained).
+if [[ "$STORAGE_PROVIDER" == "rustfs" ]]; then
+    STORAGE_PUBLIC_URL="${PUBLIC_URL}/storage"
+else
+    STORAGE_PUBLIC_URL=""
+fi
+
+# ── Web app ───────────────────────────────────────────────────────────────────
+
+heading "Web application"
+
+WEB_DEFAULT_IDX=1
+[[ "${INTERSTORM_WEB:-}" == "external" ]] && WEB_DEFAULT_IDX=2
+
+WEB_CHOICE=""
+ask_choice WEB_CHOICE "How do you want to serve the web app?" "$WEB_DEFAULT_IDX" \
+    "Bundled container (recommended – Caddy serves the built React SPA)" \
+    "External hosting (S3, CloudFront, Vercel, etc. – only API services run here)"
+
+SCALE_WEB=""
+if [[ "$WEB_CHOICE" == *"External"* ]]; then
+    SCALE_WEB="--scale web=0"
+    INTERSTORM_WEB="external"
+    echo ""
+    warn "The web container will be skipped."
+    warn "Build the SPA from source and deploy the dist/ folder to your CDN."
+    warn "Point your CDN's API proxy to: ${PUBLIC_URL}/api"
+    echo ""
+    info "The gateway will still serve /api/, /ws/, and /storage/ routes."
+else
+    INTERSTORM_WEB="bundled"
+    info "Bundled web container will be started."
+fi
+
+# ── Agent Runner ──────────────────────────────────────────────────────────────
+
+heading "Agent Runner (optional)"
+
+echo "  Agent Runner enables autonomous task execution (llm- and acp-type agents)."
+echo "  It requires access to the Docker socket on the host machine."
+echo ""
+
+INCLUDE_AGENT_RUNNER="yes"
+yes_no INCLUDE_AGENT_RUNNER "Include the Agent Runner service?" "${INTERSTORM_AGENT_RUNNER:-y}"
+
+SCALE_AGENT_RUNNER=""
+INTERNAL_API_KEY="${INTERNAL_API_KEY:-$(rand_hex 32)}"
+# Bundled Valkey's requirepass. Always set (also when external Valkey is used)
+# because the compose file requires the variable. It is embedded in the default
+# REDIS_URL, so a preset value must be URL-safe.
+VALKEY_PASSWORD="${VALKEY_PASSWORD:-$(rand_hex 32)}"
+[[ "$VALKEY_PASSWORD" =~ ^[A-Za-z0-9._~-]+$ ]] \
+    || die "VALKEY_PASSWORD must be non-empty and URL-safe (letters, digits, . _ ~ -)."
+
+# Knowledge-base (pgvector) secrets. Always set, also when an external
+# pgvector database is configured, because the prod compose file requires
+# all three variables regardless of whether the bundled kb container runs.
+KB_POSTGRES_PASSWORD="${KB_POSTGRES_PASSWORD:-$(rand_hex 32)}"
+KB_APP_PASSWORD="${KB_APP_PASSWORD:-$(rand_hex 32)}"
+KB_READER_PASSWORD="${KB_READER_PASSWORD:-$(rand_hex 32)}"
+
+if [[ "$INCLUDE_AGENT_RUNNER" == "no" ]]; then
+    SCALE_AGENT_RUNNER="--scale agent-runner=0"
+    info "Agent Runner will be skipped."
+else
+    info "Agent Runner will be included."
+fi
+
+SSH_BASTION_PORT_RANGE_START=""
+SSH_BASTION_PORT_RANGE_END=""
+SSH_BASTION_HOST=""
+if [[ "$INCLUDE_AGENT_RUNNER" == "yes" ]]; then
+    echo ""
+    echo "  SSH access lets a user ssh straight into a running static environment's"
+    echo "  own sshd for pair programming — a dedicated port per environment,"
+    echo "  published directly on this host (no relay). Off by default."
+    echo ""
+
+    ENABLE_SSH_BASTION="no"
+    yes_no ENABLE_SSH_BASTION "Enable SSH access to environments?" "${INTERSTORM_SSH_BASTION:-n}"
+
+    if [[ "$ENABLE_SSH_BASTION" == "yes" ]]; then
+        ask SSH_BASTION_PORT_RANGE_START "SSH bastion port range start" "${INTERSTORM_SSH_BASTION_PORT_RANGE_START:-2200}"
+        ask SSH_BASTION_PORT_RANGE_END "SSH bastion port range end" "${INTERSTORM_SSH_BASTION_PORT_RANGE_END:-2299}"
+        # agent-runner's own validatePortRange refuses to boot on a bad
+        # range — catch it here instead of at a confusing startup failure.
+        if ! [[ "$SSH_BASTION_PORT_RANGE_START" =~ ^[0-9]+$ && "$SSH_BASTION_PORT_RANGE_END" =~ ^[0-9]+$ ]]; then
+            die "SSH bastion port range must be numeric (got '${SSH_BASTION_PORT_RANGE_START}'-'${SSH_BASTION_PORT_RANGE_END}')."
+        elif (( 10#$SSH_BASTION_PORT_RANGE_END < 10#$SSH_BASTION_PORT_RANGE_START )); then
+            die "SSH bastion port range end (${SSH_BASTION_PORT_RANGE_END}) must be >= start (${SSH_BASTION_PORT_RANGE_START})."
+        fi
+        ask SSH_BASTION_HOST "Public host/IP to show in the ssh connect command" "${INTERSTORM_SSH_BASTION_HOST:-$ADDRESS}"
+        warn "Make sure ports ${SSH_BASTION_PORT_RANGE_START}-${SSH_BASTION_PORT_RANGE_END} are reachable from wherever your users will ssh from (firewall/router forwarding, security group, etc.)."
+    else
+        info "SSH access will be left disabled. Enable later by setting SSH_BASTION_PORT_RANGE_START/_END in .env and restarting."
+    fi
+fi
+
+# ── Video meetings (optional) ──────────────────────────────────────
+
+heading "Video meetings (optional)"
+
+echo "  In-project video meetings with audio recording and a post-meeting transcript."
+echo "  Adds the LiveKit media server and its recorder to this stack; transcription"
+echo "  calls an OpenAI-compatible /audio/transcriptions endpoint you provide."
+echo ""
+
+# INTERSTORM_MEETINGS is the installer knob; MEETINGS_ENABLED is the .env key, so a
+# value of either selects "yes" and a scripted run stays consistent.
+_meetings_default="n"
+case "$(printf '%s' "${INTERSTORM_MEETINGS:-${MEETINGS_ENABLED:-}}" | tr '[:upper:]' '[:lower:]')" in
+    1|y|yes|true) _meetings_default="y" ;;
+esac
+ENABLE_MEETINGS="no"
+yes_no ENABLE_MEETINGS "Enable video meetings?" "$_meetings_default"
+unset _meetings_default
+
+# Written to .env verbatim, so an install with meetings off keeps the keys
+# present but empty — exactly what the API expects when disabled.
+MEETINGS_ENABLED_VALUE="false"
+LIVEKIT_URL_VALUE=""
+LIVEKIT_PUBLIC_URL_VALUE=""
+LIVEKIT_API_KEY_VALUE=""
+LIVEKIT_API_SECRET_VALUE=""
+LIVEKIT_NODE_IP_VALUE=""
+MEETING_STT_BASE_URL_VALUE=""
+MEETING_STT_API_KEY_VALUE=""
+MEETING_STT_MODEL_VALUE=""
+MEETING_STT_LANGUAGE_VALUE=""
+
+if [[ "$ENABLE_MEETINGS" == "yes" ]]; then
+    MEETINGS_ENABLED_VALUE="true"
+
+    # One key/secret pair signed by the LiveKit server and verified by the API
+    # and the recorder, so every service reads the same pair from .env.
+    LIVEKIT_API_KEY_VALUE="${LIVEKIT_API_KEY:-API$(rand_alnum 12)}"
+    LIVEKIT_API_SECRET_VALUE="${LIVEKIT_API_SECRET:-$(rand_alnum 43)}"
+    if [[ ! "$LIVEKIT_API_KEY_VALUE" =~ ^[A-Za-z0-9]{3,}$ ]]; then
+        die "LIVEKIT_API_KEY must be alphanumeric (LiveKit rejects anything else)."
+    fi
+    if (( ${#LIVEKIT_API_SECRET_VALUE} < 32 )) || [[ ! "$LIVEKIT_API_SECRET_VALUE" =~ ^[A-Za-z0-9]+$ ]]; then
+        die "LIVEKIT_API_SECRET must be at least 32 alphanumeric characters."
+    fi
+
+    # Inside the compose network the API and the recorder reach LiveKit directly;
+    # browsers use the gateway, which proxies /livekit/* to the same container.
+    LIVEKIT_URL_VALUE="${LIVEKIT_URL:-http://livekit:7880}"
+    # Same origin as the site plus the path the gateway proxies to LiveKit.
+    _livekit_public_default="$(derive_livekit_public_url "$PUBLIC_URL")"
+    ask LIVEKIT_PUBLIC_URL_VALUE "LiveKit signalling URL for browsers (must end in /livekit)" \
+        "${LIVEKIT_PUBLIC_URL:-$_livekit_public_default}"
+    unset _livekit_public_default
+    if [[ "$LIVEKIT_PUBLIC_URL_VALUE" != ws://* && "$LIVEKIT_PUBLIC_URL_VALUE" != wss://* ]]; then
+        die "LIVEKIT_PUBLIC_URL (\"${LIVEKIT_PUBLIC_URL_VALUE}\") must be a ws:// or wss:// URL."
+    fi
+    if [[ "$LIVEKIT_PUBLIC_URL_VALUE" != */livekit ]]; then
+        die "LIVEKIT_PUBLIC_URL (\"${LIVEKIT_PUBLIC_URL_VALUE}\") must end in /livekit — Caddy only proxies that path."
+    fi
+    # A loopback signalling URL passes every check above - the API stores any
+    # ws(s) URL - but no browser outside this machine can open it: the meeting
+    # page then never connects while LiveKit keeps creating empty rooms. When
+    # the site itself has a real address that address is the only sane answer,
+    # so use it rather than shipping the value that cannot work.
+    if is_loopback_host "$(derive_bare_host "$LIVEKIT_PUBLIC_URL_VALUE")" &&
+        ! is_loopback_host "$(derive_bare_host "$PUBLIC_URL")"; then
+        _livekit_public_derived="$(derive_livekit_public_url "$PUBLIC_URL")"
+        if [[ -n "$_livekit_public_derived" ]]; then
+            warn "LIVEKIT_PUBLIC_URL was ${LIVEKIT_PUBLIC_URL_VALUE}, which only works on this machine — using ${_livekit_public_derived} instead."
+            LIVEKIT_PUBLIC_URL_VALUE="$_livekit_public_derived"
+        fi
+        unset _livekit_public_derived
+    fi
+
+    ask LIVEKIT_NODE_IP_VALUE "Host IP LiveKit should advertise for media (blank = auto-detect)" "${LIVEKIT_NODE_IP:-}"
+
+    echo ""
+    echo "  Transcription and protocols are configured in the server's admin"
+    echo "  settings (an OpenAI-compatible /audio/transcriptions endpoint for STT"
+    echo "  and a chat endpoint for protocols). The values below are an optional"
+    echo "  fallback that is read only while that page is left blank — press Enter"
+    echo "  to skip them and set the providers up in the browser."
+    echo ""
+
+    ask MEETING_STT_BASE_URL_VALUE "STT endpoint base URL (blank = configure in the admin settings)" "${MEETING_STT_BASE_URL:-https://api.openai.com/v1}"
+    ask MEETING_STT_MODEL_VALUE "STT model" "${MEETING_STT_MODEL:-whisper-1}"
+    if [[ -n "${MEETING_STT_API_KEY:-}" ]]; then
+        MEETING_STT_API_KEY_VALUE="$MEETING_STT_API_KEY"
+        info "Using the STT API key from the environment."
+    else
+        ask_secret MEETING_STT_API_KEY_VALUE "STT API key (Enter = configure the provider in the admin settings)"
+    fi
+    ask MEETING_STT_LANGUAGE_VALUE "STT language (blank = auto-detect)" "${MEETING_STT_LANGUAGE:-}"
+
+    # The API boots with an empty STT key: transcription and protocol
+    # generation stay off until an administrator supplies the provider in the
+    # admin settings. The LiveKit values above are what it really needs.
+    if [[ -z "$MEETING_STT_API_KEY_VALUE" ]]; then
+        info "No STT key: the transcription provider is set up in the admin settings after the install."
+    fi
+
+    warn "Meeting media is direct UDP: allow 50000-60000/UDP and 7881/TCP from your users' networks, or calls fail to connect."
+    info "Video meetings will be enabled (LiveKit + audio recorder)."
+else
+    info "Video meetings will be left disabled."
+fi
+
+# ── Document worker (local reading tier) ──────────────────────────────────────
+
+heading "Document worker"
+
+echo "  Local OCR service for document automation: PDF page rasterising plus a"
+echo "  Tesseract read. It is the tier that makes a scanned PDF or photo readable"
+echo "  at all without a paid cloud OCR call, so it runs whenever its image can"
+echo "  be obtained. The container is always on once enabled (it idles at tens of"
+echo "  megabytes); which reading tiers a run may use is configured afterwards in"
+echo "  Admin -> Settings -> Documents, not here."
+echo ""
+
+# On by default. INTERSTORM_DOC_WORKER=no (or an image that isn't reachable) is the
+# only way off: the compose service sits behind the `doc-worker` profile because
+# upstream publishes no image for it, and starting it unconditionally would
+# break `compose pull` on every installation whose registry doesn't have it.
+# Whether the image is really there is settled below, once the effective .env is
+# known — a kept .env carries this installation's own registry prefix.
+_doc_worker_choice="auto"
+case "$(printf '%s' "${INTERSTORM_DOC_WORKER:-}" | tr '[:upper:]' '[:lower:]')" in
+    0 | n | no | false | off) _doc_worker_choice="no" ;;
+esac
+DOC_WORKER_IMAGE_VALUE="${INTERSTORM_DOC_WORKER_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}}"
+if [[ "$_doc_worker_choice" == "no" ]]; then
+    info "Document worker will be left off (INTERSTORM_DOC_WORKER=${INTERSTORM_DOC_WORKER})."
+else
+    info "Looking for ${DOC_WORKER_IMAGE_VALUE} when the configuration is written."
+fi
+
+# ── Download release assets ───────────────────────────────────────
+
+heading "Downloading release assets"
+
+if [[ -f docker-compose.yml ]]; then
+    warn "docker-compose.yml already exists — skipping download."
+else
+    info "Downloading docker-compose.yml..."
+    download "${RELEASE_BASE}/${COMPOSE_ASSET}" docker-compose.yml
+fi
+
+if [[ -f caddy/Caddyfile ]]; then
+    warn "caddy/Caddyfile already exists — skipping download."
+else
+    info "Downloading caddy/Caddyfile..."
+    download "${RELEASE_BASE}/${CADDY_ASSET}" caddy/Caddyfile
+fi
+
+if [[ -f livekit/livekit.yaml ]]; then
+    warn "livekit/livekit.yaml already exists — skipping download."
+else
+    info "Downloading livekit/livekit.yaml..."
+    download "${RELEASE_BASE}/${LIVEKIT_ASSET}" livekit/livekit.yaml
+fi
+
+# The bundled kb container mounts this file at first boot to create the
+# kb_app/kb_reader roles and the pgvector extension (both need superuser, so
+# the API cannot do it itself). Without it compose mounts a missing path and
+# the knowledge base comes up roleless — every RAG call then fails at query
+# time instead of at install time.
+mkdir -p kb
+if [[ -f kb/init-kb-db.sh ]]; then
+    warn "kb/init-kb-db.sh already exists — skipping download."
+else
+    info "Downloading kb/init-kb-db.sh..."
+    download "${RELEASE_BASE}/${KB_INIT_ASSET}" kb/init-kb-db.sh
+fi
+
+# ── Generate .env ─────────────────────────────────────────────────────────────
+
+heading "Generating .env"
+
+if [[ -f .env ]]; then
+    warn ".env already exists."
+    KEEP_ENV="yes"
+    yes_no KEEP_ENV "Keep existing .env?" "y"
+    if [[ "$KEEP_ENV" == "yes" ]]; then
+        warn "Keeping existing .env. Delete it and re-run to regenerate."
+    else
+        mv .env ".env.bak.$(date +%s)"
+        warn "Old .env backed up."
+        KEEP_ENV="no"
+    fi
+else
+    KEEP_ENV="no"
+fi
+
+if [[ "$KEEP_ENV" == "yes" && -z "$(get_env_var .env VALKEY_PASSWORD)" ]]; then
+    # .env predates the password-protected Valkey: add one, otherwise
+    # `docker compose up` refuses to start.
+    printf '\nVALKEY_PASSWORD=%s\n' "$VALKEY_PASSWORD" >>.env
+    info "Added VALKEY_PASSWORD to the kept .env (bundled Valkey now requires a password)."
+fi
+
+# Same for .env files written before the knowledge base existed: the prod
+# compose file refuses to start without these, even with external KB DSNs.
+for _kb_var in KB_POSTGRES_PASSWORD KB_APP_PASSWORD KB_READER_PASSWORD; do
+    if [[ "$KEEP_ENV" == "yes" && -z "$(get_env_var .env "$_kb_var")" ]]; then
+        printf '%s=%s\n' "$_kb_var" "$(rand_hex 32)" >>.env
+        info "Added ${_kb_var} to the kept .env (required by the knowledge-base container)."
+    fi
+done
+unset _kb_var
+
+# Video meetings are opt-in, so a kept .env that was written with them off
+# carries MEETINGS_ENABLED=false and empty LiveKit/STT keys. An explicit
+# INTERSTORM_MEETINGS=yes turns them on there and fills in only what is empty —
+# existing credentials, URLs and models stay exactly as they are.
+if [[ "$KEEP_ENV" == "yes" && "$ENABLE_MEETINGS" == "yes" ]]; then
+    _meetings_changed=0
+    if [[ "$(get_env_var .env MEETINGS_ENABLED)" != "true" ]]; then
+        set_env_var .env MEETINGS_ENABLED true
+        _meetings_changed=$((_meetings_changed + 1))
+    fi
+    for _pair in \
+        "LIVEKIT_URL=$LIVEKIT_URL_VALUE" \
+        "LIVEKIT_PUBLIC_URL=$LIVEKIT_PUBLIC_URL_VALUE" \
+        "LIVEKIT_API_KEY=$LIVEKIT_API_KEY_VALUE" \
+        "LIVEKIT_API_SECRET=$LIVEKIT_API_SECRET_VALUE" \
+        "LIVEKIT_NODE_IP=$LIVEKIT_NODE_IP_VALUE" \
+        "MEETING_STT_BASE_URL=$MEETING_STT_BASE_URL_VALUE" \
+        "MEETING_STT_API_KEY=$MEETING_STT_API_KEY_VALUE" \
+        "MEETING_STT_MODEL=$MEETING_STT_MODEL_VALUE" \
+        "MEETING_STT_LANGUAGE=$MEETING_STT_LANGUAGE_VALUE"; do
+        _name="${_pair%%=*}"
+        _value="${_pair#*=}"
+        if [[ -n "$_value" && -z "$(get_env_var .env "$_name")" ]]; then
+            set_env_var .env "$_name" "$_value"
+            _meetings_changed=$((_meetings_changed + 1))
+        fi
+    done
+    unset _pair _name _value
+    if (( _meetings_changed > 0 )); then
+        info "Added ${_meetings_changed} video-meetings setting(s) to the kept .env."
+    fi
+    unset _meetings_changed
+fi
+
+# ── Document worker: decide against the effective .env ────────────────────────
+#
+# Settled here rather than in the prompt above because a kept .env carries this
+# installation's own registry: the image worth probing is the one this file will
+# actually pull, not the installer's default guess. An installation that already
+# has the profile switched on is left on without a probe — a registry refusing an
+# anonymous manifest request is not a reason to turn a working tier off.
+if [[ "$KEEP_ENV" == "yes" ]]; then
+    _dw_prefix="$(get_env_var .env INTERSTORM_IMAGE_PREFIX)"
+    [[ -n "$_dw_prefix" ]] || _dw_prefix="$INTERSTORM_IMAGE_PREFIX"
+    _dw_api="$(get_env_var .env INTERSTORM_API_IMAGE)"
+    _dw_tag="${_dw_api##*:}"
+    if [[ -z "$_dw_tag" || "$_dw_tag" == "$_dw_api" ]]; then
+        _dw_tag="$IMAGE_TAG"
+    fi
+    _dw_image="$(get_env_var .env INTERSTORM_DOC_WORKER_IMAGE)"
+    if [[ -z "$_dw_image" ]]; then
+        _dw_image="${_dw_prefix}-doc-worker:${_dw_tag}"
+        set_env_var .env INTERSTORM_DOC_WORKER_IMAGE "$_dw_image"
+        info "Added INTERSTORM_DOC_WORKER_IMAGE to the kept .env (${_dw_image})."
+    fi
+    case ",$(get_env_var .env COMPOSE_PROFILES)," in
+        *,doc-worker,*) _dw_enabled="yes" ;;
+        *) _dw_enabled="no" ;;
+    esac
+    _dw_profiles_base="$(get_env_var .env COMPOSE_PROFILES)"
+else
+    _dw_image="$DOC_WORKER_IMAGE_VALUE"
+    _dw_enabled="no"
+    _dw_profiles_base="${COMPOSE_PROFILES:-}"
+fi
+
+if [[ "$_dw_enabled" == "no" && "$_doc_worker_choice" != "no" ]] &&
+    image_is_reachable "$_dw_image"; then
+    _dw_enabled="yes"
+    info "Document worker will run (${_dw_image})."
+fi
+
+if [[ "$_dw_enabled" == "no" ]]; then
+    if [[ "$_doc_worker_choice" == "no" ]]; then
+        info "Document worker will be left off (INTERSTORM_DOC_WORKER=no)."
+    else
+        warn "No image ${_dw_image} on this host or in its registry, so the document worker stays off."
+        warn "A document with its own text still parses; a scanned PDF or photo then needs cloud OCR or a vision model."
+        echo "    To turn it on later, give the host an image and re-run scripts/upgrade.sh:"
+        echo "      docker build -t interstorm-doc-worker:latest services/doc-worker"
+        echo "      or point INTERSTORM_DOC_WORKER_IMAGE at a registry that publishes it"
+        echo "      (a fork builds one with .github/workflows/fork-images.yml)"
+    fi
+fi
+
+# The container address is fixed by the compose service name, and the token only
+# has to match on both sides of one internal network hop, so a fresh random value
+# per install is all it needs. A value that is already set is never replaced.
+DOC_WORKER_URL_VALUE=""
+DOC_WORKER_TOKEN_VALUE=""
+if [[ "$_dw_enabled" == "yes" ]]; then
+    if [[ "$KEEP_ENV" == "yes" ]]; then
+        DOC_WORKER_URL_VALUE="$(get_env_var .env DOC_WORKER_URL)"
+        DOC_WORKER_TOKEN_VALUE="$(get_env_var .env DOC_WORKER_TOKEN)"
+    fi
+    [[ -n "$DOC_WORKER_URL_VALUE" ]] || DOC_WORKER_URL_VALUE="${DOC_WORKER_URL:-http://doc-worker:8080}"
+    [[ -n "$DOC_WORKER_TOKEN_VALUE" ]] || DOC_WORKER_TOKEN_VALUE="${DOC_WORKER_TOKEN:-$(rand_alnum 32)}"
+    # Appended, never overwritten: COMPOSE_PROFILES is shared with any profile the
+    # operator or the meetings feature set by hand. The emptiness test runs on the
+    # value itself — the comma-wrapped form only says whether doc-worker is in it.
+    case ",${_dw_profiles_base}," in
+        *,doc-worker,*) ;;
+        *)
+            if [[ -z "$_dw_profiles_base" ]]; then
+                _dw_profiles_base="doc-worker"
+            else
+                _dw_profiles_base="${_dw_profiles_base},doc-worker"
+            fi
+            ;;
+    esac
+fi
+COMPOSE_PROFILES_VALUE="$_dw_profiles_base"
+unset _dw_image _dw_prefix _dw_api _dw_tag _dw_enabled _dw_profiles_base _doc_worker_choice
+
+if [[ "$KEEP_ENV" == "yes" && -n "$DOC_WORKER_URL_VALUE" ]]; then
+    set_env_var .env DOC_WORKER_URL "$DOC_WORKER_URL_VALUE"
+    set_env_var .env DOC_WORKER_TOKEN "$DOC_WORKER_TOKEN_VALUE"
+    set_env_var .env COMPOSE_PROFILES "$COMPOSE_PROFILES_VALUE"
+    info "Document worker enabled in the kept .env; it starts with the rest of the stack."
+fi
+
+if [[ "$KEEP_ENV" == "no" ]]; then
+    JWT_SECRET="${JWT_SECRET:-$(rand_hex 32)}"
+
+    cat >.env <<EOF
+# ── Interstorm PRO environment ──────────────────────────────────────────────────────────
+# Generated by install.sh  $(date -u '+%Y-%m-%dT%H:%M:%SZ')
+#
+# To reconfigure: edit this file, then run:
+#   ${COMPOSE_CMD} --env-file .env up -d
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Download source and image repositories ───────────────────────────────────
+# Recorded so upgrade.sh can keep using the same fork/branch and repositories.
+INTERSTORM_SOURCE_REPO=${INTERSTORM_SOURCE_REPO}
+INTERSTORM_SOURCE_REF=${INTERSTORM_SOURCE_REF}
+INTERSTORM_IMAGE_PREFIX=${INTERSTORM_IMAGE_PREFIX}
+INTERSTORM_AGENT_SERVER_IMAGE_PREFIX=${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}
+
+# ── Image versions ────────────────────────────────────────────────────────────
+INTERSTORM_API_IMAGE=${INTERSTORM_API_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-api:${IMAGE_TAG}}
+INTERSTORM_WEB_IMAGE=${INTERSTORM_WEB_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-web:${IMAGE_TAG}}
+INTERSTORM_REALTIME_IMAGE=${INTERSTORM_REALTIME_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-realtime:${IMAGE_TAG}}
+INTERSTORM_AGENT_RUNNER_IMAGE=${INTERSTORM_AGENT_RUNNER_IMAGE:-${INTERSTORM_IMAGE_PREFIX}-agent-runner:${IMAGE_TAG}}
+# Only pulled when the doc-worker profile below is on; install.sh leaves that
+# profile off when this image can't be obtained on the deploy host.
+INTERSTORM_DOC_WORKER_IMAGE=${DOC_WORKER_IMAGE_VALUE}
+
+ENVIRONMENT=production
+GATEWAY_PORT=${GATEWAY_PORT}
+GATEWAY_HTTPS_PORT=443
+# Caddy site address. A domain or IP gets HTTPS automatically (a trusted
+# Let's Encrypt certificate for a real domain, Caddy's own local certificate
+# authority otherwise). Set to ":80" to disable HTTPS and serve plain HTTP.
+SITE_ADDRESS=${SITE_ADDRESS}
+
+# ── Public URL ────────────────────────────────────────────────────────────────
+PUBLIC_URL=${PUBLIC_URL}
+
+# Origin Git providers deliver webhooks to, when it differs from PUBLIC_URL.
+# Empty uses PUBLIC_URL.
+GIT_WEBHOOK_PUBLIC_URL=${GIT_WEBHOOK_PUBLIC_URL:-}
+
+# ── Admin credentials ────────────────────────────────────────────────────────
+ADMIN_USERNAME=${ADMIN_USERNAME}
+ADMIN_PASSWORD=${ADMIN_PASSWORD}
+
+# ── JWT ───────────────────────────────────────────────────────────────────────
+JWT_SECRET=${JWT_SECRET}
+JWT_ACCESS_TTL=15m
+JWT_REFRESH_TTL=168h
+JWT_REFRESH_SESSION_TTL=24h
+COOKIE_SECURE=${COOKIE_SECURE}
+
+# ── Database ─────────────────────────────────────────────────────────────────
+POSTGRES_DB=interstorm
+POSTGRES_USER=interstorm
+POSTGRES_PASSWORD=${POSTGRES_PASSWORD_VALUE}
+# Override: leave blank to use the bundled postgres container above.
+DATABASE_URL=${DATABASE_URL_OVERRIDE}
+
+# ── Knowledge base (vector store) ────────────────────────────────────────────
+# Bundled pgvector container. kb_app owns the schema and performs writes;
+# kb_reader only has SELECT and is what search (rag_search) runs under.
+KB_DATABASE=${KB_DATABASE:-interstorm_kb}
+KB_POSTGRES_PASSWORD=${KB_POSTGRES_PASSWORD}
+KB_APP_PASSWORD=${KB_APP_PASSWORD}
+KB_READER_PASSWORD=${KB_READER_PASSWORD}
+# Override: set both to point at an external pgvector database and skip the
+# bundled container (append --scale kb=0). Leave blank for the bundled one.
+KB_APP_DSN=${KB_APP_DSN:-}
+KB_READER_DSN=${KB_READER_DSN:-}
+
+# ── Database backups ─────────────────────────────────────────────────────────
+# BACKUP_ENABLED records your choice below so upgrade.sh can honor it later
+# instead of guessing — flip to false (and optionally --scale db-backup=0) to
+# turn backups off permanently.
+BACKUP_ENABLED=${BACKUP_ENABLED}
+BACKUP_DIR=${BACKUP_DIR}
+# Standard 5-field cron syntax, interpreted in UTC. Uncomment TZ below to change.
+BACKUP_CRON=${BACKUP_CRON}
+BACKUP_RETENTION_DAYS=${BACKUP_RETENTION_DAYS}
+# TZ=America/New_York
+
+# ── Cache (Valkey) ────────────────────────────────────────────────────────────
+# Password for the bundled Valkey container (requirepass).
+VALKEY_PASSWORD=${VALKEY_PASSWORD}
+# Leave blank to use the bundled Valkey container.
+REDIS_URL=${REDIS_URL_ENV}
+
+# ── Object storage ────────────────────────────────────────────────────────────
+STORAGE_PROVIDER=${STORAGE_PROVIDER}
+STORAGE_ENDPOINT=${STORAGE_ENDPOINT}
+STORAGE_PUBLIC_URL=${STORAGE_PUBLIC_URL}
+STORAGE_REGION=${STORAGE_REGION}
+STORAGE_BUCKET=${STORAGE_BUCKET}
+STORAGE_ACCESS_KEY_ID=${STORAGE_ACCESS_KEY_ID}
+STORAGE_SECRET_ACCESS_KEY=${STORAGE_SECRET_ACCESS_KEY}
+STORAGE_USE_SSL=${STORAGE_USE_SSL}
+
+# ── Encryption ────────────────────────────────────────────────────────────────
+# 64-char hex string used to encrypt plugin secrets at rest.
+ENCRYPTION_KEY=${ENCRYPTION_KEY}
+
+# ── Agent Runner ─────────────────────────────────────────────────────────────
+# Must match across api and agent-runner services.
+INTERNAL_API_KEY=${INTERNAL_API_KEY}
+AGENT_SERVER_IMAGE=${AGENT_SERVER_IMAGE:-${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}
+PORT_POOL_START=10000
+PORT_POOL_SIZE=100
+WORKER_CONCURRENCY=10
+
+# ── SSH access (optional) ────────────────────────────────────────────────────
+# Off by default (both empty — see docker-compose.yml's own comment on these).
+# Lets a user ssh straight into a running static environment's own sshd — see
+# docs/ai-agent/environment-management.md's "Terminal / SSH Access" section.
+SSH_BASTION_PORT_RANGE_START=${SSH_BASTION_PORT_RANGE_START}
+SSH_BASTION_PORT_RANGE_END=${SSH_BASTION_PORT_RANGE_END}
+SSH_BASTION_HOST=${SSH_BASTION_HOST}
+
+# ── Video meetings ───────────────────────────────────
+# The livekit and livekit-egress containers sit under "profiles: [meetings]",
+# which install.sh/upgrade.sh add whenever MEETINGS_ENABLED is true.
+MEETINGS_ENABLED=${MEETINGS_ENABLED_VALUE}
+# How the API and the recorder reach LiveKit inside the compose network.
+LIVEKIT_URL=${LIVEKIT_URL_VALUE}
+# How browsers reach it: Caddy proxies /livekit/* to the livekit container.
+LIVEKIT_PUBLIC_URL=${LIVEKIT_PUBLIC_URL_VALUE}
+LIVEKIT_API_KEY=${LIVEKIT_API_KEY_VALUE}
+LIVEKIT_API_SECRET=${LIVEKIT_API_SECRET_VALUE}
+# Host IP LiveKit advertises for UDP media; blank lets it auto-detect.
+LIVEKIT_NODE_IP=${LIVEKIT_NODE_IP_VALUE}
+# OpenAI-compatible /audio/transcriptions endpoint for post-meeting transcripts.
+MEETING_STT_BASE_URL=${MEETING_STT_BASE_URL_VALUE}
+MEETING_STT_API_KEY=${MEETING_STT_API_KEY_VALUE}
+MEETING_STT_MODEL=${MEETING_STT_MODEL_VALUE}
+MEETING_STT_LANGUAGE=${MEETING_STT_LANGUAGE_VALUE}
+
+# ── Document automation ───────────────────────────────────────────────────────
+# The document worker is the cheap local reading tier: it rasterises PDF pages
+# and runs Tesseract over them, which is what makes a scanned PDF or photo
+# readable without a paid OCR call. Its service is behind the doc-worker
+# compose profile because the image only exists where something publishes it, so
+# the profile key below decides whether the container runs at all:
+#   COMPOSE_PROFILES=          -> the worker is not started
+#   COMPOSE_PROFILES=doc-worker -> the worker runs, and the API is told where
+# See Admin → Settings → Documents for which reading tiers a run is allowed to
+# use; that page switches tiers on and off per run without stopping the
+# container. DOCAUTO_OCR_* and DOCAUTO_VISION_* cloud keys are set there too.
+COMPOSE_PROFILES=${COMPOSE_PROFILES_VALUE}
+DOC_WORKER_URL=${DOC_WORKER_URL_VALUE}
+DOC_WORKER_TOKEN=${DOC_WORKER_TOKEN_VALUE}
+# DOC_WORKER_TIMEOUT=180s
+
+# ── Service topology ─────────────────────────────────────────────────────────
+# Recorded so upgrade.sh can keep these services scaled to 0 automatically on
+# future upgrades, instead of you having to re-pass --scale flags every time.
+INTERSTORM_WEB=${INTERSTORM_WEB}
+INTERSTORM_AGENT_RUNNER=${INCLUDE_AGENT_RUNNER}
+
+# ── Logging ───────────────────────────────────────────────────────────────────
+LOG_LEVEL=info
+EOF
+    info ".env written."
+fi
+
+# Read the effective file after the keep-existing-.env decision, not the
+# installer's tentative choice. Empty quoted values also mean bundled Valkey.
+SCALE_VALKEY=""
+case "$(get_env_var .env REDIS_URL)" in
+    ""|"''"|'""') ;;
+    *) SCALE_VALKEY="--scale valkey=0" ;;
+esac
+
+# Both KB DSNs set is the signal for an external pgvector database (a
+# half-configured pair is rejected by the api at boot), so the bundled kb
+# container must not start. Empty values mean the bundled container.
+SCALE_KB=""
+if [[ -n "$(get_env_var .env KB_APP_DSN)" && -n "$(get_env_var .env KB_READER_DSN)" ]]; then
+    SCALE_KB="--scale kb=0"
+fi
+
+# The livekit services are behind `profiles: [meetings]`; without the profile
+# compose skips them entirely whichever side of the prompt above was taken, so
+# the profile follows the saved .env (a kept .env may disagree with a fresh
+# INTERSTORM_MEETINGS choice).
+PROFILE_OPTS=()
+case "$(printf '%s' "$(get_env_var .env MEETINGS_ENABLED)" | tr '[:upper:]' '[:lower:]')" in
+    true | 1 | yes) PROFILE_OPTS=(--profile meetings) ;;
+esac
+if [[ ${#PROFILE_OPTS[@]} -gt 0 ]]; then
+    # The API exits at boot when any LiveKit value is empty, so refuse here with
+    # a readable message instead of starting a container that keeps restarting.
+    # The STT/LLM providers are set in the admin settings, so their keys are
+    # deliberately not part of the check.
+    _meetings_missing=""
+    for _var in LIVEKIT_URL LIVEKIT_PUBLIC_URL LIVEKIT_API_KEY LIVEKIT_API_SECRET; do
+        if [[ -z "$(get_env_var .env "$_var")" ]]; then
+            _meetings_missing="${_meetings_missing} ${_var}"
+        fi
+    done
+    if [[ -n "$_meetings_missing" ]]; then
+        die "MEETINGS_ENABLED=true but these are empty in .env:${_meetings_missing} — the API refuses to start that way. Fill them in (see deploy/meetings.env.example) or set MEETINGS_ENABLED=false."
+    fi
+    if [[ -z "$(get_env_var .env MEETING_STT_API_KEY)" ]]; then
+        info "Transcription is off until the STT provider is set in the admin settings."
+    fi
+fi
+unset _var _meetings_missing
+
+# Images built by scripts/build-images.sh are tagged "local-<rev>" and exist
+# only on this host: `--pull always` would fail trying to fetch them from a
+# registry that never had them.
+PULL_OPTS=(--pull always)
+for _image_var in INTERSTORM_API_IMAGE INTERSTORM_WEB_IMAGE INTERSTORM_REALTIME_IMAGE INTERSTORM_AGENT_RUNNER_IMAGE INTERSTORM_DOC_WORKER_IMAGE; do
+    case "$(get_env_var .env "$_image_var")" in
+        *:local-*) PULL_OPTS=(); break ;;
+    esac
+done
+unset _image_var
+
+# ── Confirm and start ─────────────────────────────────────────────────────────
+
+heading "Summary"
+
+echo ""
+echo -e "  ${BOLD}Directory   ${RESET}$(pwd)"
+echo -e "  ${BOLD}Source      ${RESET}${SOURCE_DESCRIPTION}"
+echo -e "  ${BOLD}Version     ${RESET}${INTERSTORM_VERSION}"
+echo -e "  ${BOLD}Public URL  ${RESET}${PUBLIC_URL}"
+echo -e "  ${BOLD}HTTPS       ${RESET}$( [[ "$USE_HTTPS" == "yes" ]] && echo "Enabled (${SITE_ADDRESS})" || echo "Disabled (plain HTTP)" )"
+echo -e "  ${BOLD}Database    ${RESET}$( [[ -n "$SCALE_POSTGRES" ]] && echo "External PostgreSQL" || echo "Bundled PostgreSQL container" )"
+echo -e "  ${BOLD}Cache       ${RESET}$( [[ -n "$SCALE_VALKEY" ]] && echo "External Redis/Valkey" || echo "Bundled Valkey container" )"
+echo -e "  ${BOLD}Knowledge   ${RESET}$( [[ -n "$SCALE_KB" ]] && echo "External pgvector" || echo "Bundled pgvector container" )"
+echo -e "  ${BOLD}Backups     ${RESET}$( [[ -n "$SCALE_DB_BACKUP" ]] && echo "Disabled" || echo "'${BACKUP_CRON}' UTC → ${BACKUP_DIR} (kept ${BACKUP_RETENTION_DAYS}d)" )"
+echo -e "  ${BOLD}Storage     ${RESET}$( [[ "$STORAGE_PROVIDER" == "s3" ]] && echo "AWS S3 (${STORAGE_BUCKET})" || echo "Self-hosted RustFS" )"
+echo -e "  ${BOLD}Web app     ${RESET}$( [[ -n "$SCALE_WEB" ]] && echo "External / CDN (container skipped)" || echo "Bundled container" )"
+echo -e "  ${BOLD}Agent Runner${RESET}$( [[ -n "$SCALE_AGENT_RUNNER" ]] && echo "Disabled" || echo "Enabled" )"
+echo -e "  ${BOLD}Meetings    ${RESET}$( [[ "${#PROFILE_OPTS[@]}" -gt 0 ]] && echo "Enabled (LiveKit + recorder)" || echo "Disabled" )"
+echo -e "  ${BOLD}Doc worker  ${RESET}$( [[ -n "$DOC_WORKER_URL_VALUE" ]] && echo "Enabled ($(get_env_var .env INTERSTORM_DOC_WORKER_IMAGE))" || echo "Off (scans need cloud OCR or vision)" )"
+echo -e "  ${BOLD}Admin user  ${RESET}${ADMIN_USERNAME}"
+echo ""
+
+START="yes"
+yes_no START "Pull images and start Interstorm PRO now?" "${INTERSTORM_START:-y}"
+
+if [[ "$START" != "yes" ]]; then
+    echo ""
+    warn "Installation files are ready. Start Interstorm PRO manually with:"
+    echo ""
+    bold "  cd $(pwd)"
+    bold "  ${COMPOSE_CMD} --env-file .env ${PROFILE_OPTS[*]+${PROFILE_OPTS[*]}} up -d ${SCALE_POSTGRES} ${SCALE_VALKEY} ${SCALE_KB} ${SCALE_DB_BACKUP} ${SCALE_RUSTFS} ${SCALE_WEB} ${SCALE_AGENT_RUNNER} ${PULL_OPTS[*]+${PULL_OPTS[*]}}"
+    echo ""
+    exit 0
+fi
+
+# ── Start the stack ───────────────────────────────────────────────────────────
+
+heading "Starting Interstorm PRO"
+
+# AGENT_SERVER_IMAGE isn't a docker-compose service, just an env var
+# agent-runner reads and pulls for itself — lazily, the first time a
+# conversation actually needs a sandbox (see
+# services/agent-runner/internal/sandbox/sandbox.go's ensureImage), so
+# `--pull always` below never touches it. Left alone, the very first
+# conversation on a fresh install pays for that cold pull (or times out
+# entirely on a slow link/large image) instead of just running. Pulling it
+# here too, best-effort: ensureImage's own pull-on-first-use stays the real
+# safety net, so a failure here only costs the win, not correctness.
+#
+# Read back from .env rather than assuming the fresh-install default: when an
+# existing .env was kept (KEEP_ENV=yes above), AGENT_SERVER_IMAGE may already
+# be pinned to something else, and pre-pulling the wrong ref would fetch an
+# image this deployment won't use while leaving the actually-configured one
+# cold — the exact outcome this feature exists to prevent. Falls back to the
+# same default the freshly-written .env above uses when the kept .env
+# predates AGENT_SERVER_IMAGE entirely. Mirrors upgrade.sh's own
+# get_env_var-based read of the effective value.
+if [[ "$INCLUDE_AGENT_RUNNER" != "no" ]]; then
+    _agent_server_image="$(get_env_var .env AGENT_SERVER_IMAGE)"
+    _agent_server_image="${_agent_server_image:-${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX}-agent-server-goose:${IMAGE_TAG}}"
+    info "Pre-pulling agent-server image (${_agent_server_image})..."
+    docker pull "$_agent_server_image" || warn "Could not pre-pull ${_agent_server_image} — agent-runner will pull it on first use instead."
+fi
+
+SCALE_OPTS=()
+# Each SCALE_* var is either empty or a literal two-word flag (e.g. "--scale
+# postgres=0") that's meant to split into two array elements here — same
+# intentional word-splitting as the compose invocation below.
+# shellcheck disable=SC2206
+[[ -n "$SCALE_POSTGRES"  ]] && SCALE_OPTS+=($SCALE_POSTGRES)
+# shellcheck disable=SC2206
+[[ -n "$SCALE_VALKEY"    ]] && SCALE_OPTS+=($SCALE_VALKEY)
+# shellcheck disable=SC2206
+[[ -n "$SCALE_KB"        ]] && SCALE_OPTS+=($SCALE_KB)
+# shellcheck disable=SC2206
+[[ -n "$SCALE_DB_BACKUP" ]] && SCALE_OPTS+=($SCALE_DB_BACKUP)
+# shellcheck disable=SC2206
+[[ -n "$SCALE_RUSTFS"    ]] && SCALE_OPTS+=($SCALE_RUSTFS)
+# shellcheck disable=SC2206
+[[ -n "$SCALE_WEB"       ]] && SCALE_OPTS+=($SCALE_WEB)
+# shellcheck disable=SC2206
+[[ -n "$SCALE_AGENT_RUNNER" ]] && SCALE_OPTS+=($SCALE_AGENT_RUNNER)
+
+# shellcheck disable=SC2086
+$COMPOSE_CMD --env-file .env ${PROFILE_OPTS[@]+"${PROFILE_OPTS[@]}"} up -d ${SCALE_OPTS[@]+"${SCALE_OPTS[@]}"} ${PULL_OPTS[@]+"${PULL_OPTS[@]}"}
+
+# ── Verify both databases ─────────────────────────────────────────────────────
+#
+# `up -d` returns as soon as the containers are created, and a knowledge base
+# that came up without its roles only shows up much later, as a RAG call
+# failing at query time. Both databases are therefore checked here, before the
+# "starting up" banner: the main one for reachability, the kb one for
+# reachability plus the roles and the pgvector extension the API's migrations
+# assume exist.
+
+heading "Verifying databases"
+
+compose_exec() {
+    # shellcheck disable=SC2086
+    $COMPOSE_CMD --env-file .env exec -T "$@"
+}
+
+# db_wait SERVICE TIMEOUT — poll pg_isready inside SERVICE until it answers.
+# The images' own healthchecks do the same check; polling here keeps the
+# installer from depending on `docker inspect` formatting.
+db_wait() {
+    local _service="$1" _deadline=$((SECONDS + $2))
+    while (( SECONDS < _deadline )); do
+        if compose_exec "$_service" pg_isready --quiet >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+if [[ -z "$SCALE_POSTGRES" ]]; then
+    if ! db_wait postgres 120; then
+        die "The main PostgreSQL container is not accepting connections. Inspect it with: ${COMPOSE_CMD} --env-file .env logs postgres"
+    fi
+    info "Main database: reachable."
+else
+    # Migrations run on API startup, so a healthy API is the proof that the
+    # external database is reachable and up to date.
+    _api_deadline=$((SECONDS + 180))
+    until compose_exec api wget -qO /dev/null -T 3 http://127.0.0.1:8080/api/healthz >/dev/null 2>&1; do
+        if (( SECONDS >= _api_deadline )); then
+            die "The API did not come up, so the external PostgreSQL database could not be verified (migrations run there on startup). Inspect it with: ${COMPOSE_CMD} --env-file .env logs api"
+        fi
+        sleep 3
+    done
+    info "Main database (external): reachable — the API migrated and is serving /api/healthz."
+fi
+
+if [[ -z "$SCALE_KB" ]]; then
+    if ! db_wait kb 180; then
+        die "The knowledge-base container is not accepting connections. Inspect it with: ${COMPOSE_CMD} --env-file .env logs kb"
+    fi
+    info "Knowledge-base database: reachable."
+
+    # The postgres entrypoint only runs /docker-entrypoint-initdb.d/*.sh on a
+    # *first* boot of an empty volume, so an install that keeps an existing
+    # volume (or one from before the script was delivered into the release)
+    # never gets its roles. The script is idempotent — CREATE only when
+    # missing, ALTER ROLE for the password — so re-applying it is always safe.
+    if ! compose_exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh >/dev/null; then
+        die "Could not provision the kb_app/kb_reader roles. Inspect ${COMPOSE_CMD} --env-file .env logs kb, then re-run: ${COMPOSE_CMD} --env-file .env exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh"
+    fi
+
+    _kb_db="$(get_env_var .env KB_DATABASE)"
+    _kb_db="${_kb_db:-interstorm_kb}"
+    _kb_vector="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT extversion FROM pg_extension WHERE extname = 'vector'" 2>/dev/null || true)"
+    _kb_roles="$(compose_exec kb psql -U kb_app -d "$_kb_db" -tAc "SELECT count(*) FROM pg_roles WHERE rolname IN ('kb_app', 'kb_reader')" 2>/dev/null || true)"
+    _kb_vector="${_kb_vector//[[:space:]]/}"
+    _kb_roles="${_kb_roles//[[:space:]]/}"
+
+    if [[ -z "$_kb_vector" ]]; then
+        die "The kb database has no pgvector extension. The bundled image ships it; create it as a superuser with: ${COMPOSE_CMD} --env-file .env exec kb psql -U postgres -d ${_kb_db} -c 'CREATE EXTENSION IF NOT EXISTS vector'"
+    fi
+    if [[ "$_kb_roles" != "2" ]]; then
+        die "The kb database is missing the kb_app/kb_reader roles. Re-run: ${COMPOSE_CMD} --env-file .env exec kb sh /docker-entrypoint-initdb.d/10-kb-roles.sh"
+    fi
+    if ! compose_exec kb psql -U kb_reader -d "$_kb_db" -tAc "SELECT 1" >/dev/null 2>&1; then
+        die "The kb_reader role cannot connect to ${_kb_db}: its password in .env (KB_READER_PASSWORD) does not match the role. See deploy/README.md, \"Upgrading an existing installation\"."
+    fi
+    info "Knowledge base: pgvector ${_kb_vector}, kb_app/kb_reader roles, search role connects."
+else
+    # External pgvector: no local container to ask, so the same two questions
+    # are asked over the API's own app DSN with a throwaway container of the
+    # kb image (which is the only image here that ships psql).
+    _kb_app_dsn="$(get_env_var .env KB_APP_DSN)"
+    # The single-quoted sh script is intentional: $1 is expanded by that shell
+    # inside the container, not by this one.
+    # shellcheck disable=SC2016,SC2086
+    if ! $COMPOSE_CMD --env-file .env run --rm --no-deps -T -e KB_VERIFY_DSN="$_kb_app_dsn" kb \
+        sh -c 'psql "$KB_VERIFY_DSN" -tAc "$1"' _ "SELECT extversion FROM pg_extension WHERE extname = 'vector'" >/dev/null 2>&1; then
+        die "The external pgvector database is not reachable with KB_APP_DSN, or has no vector extension. Expected: roles kb_app/kb_reader and extensions vector + pg_trgm — see deploy/README.md, \"Upgrading an existing installation\"."
+    fi
+    info "Knowledge-base database (external): reachable, pgvector present."
+fi
+
+# ── Done ──────────────────────────────────────────────────────────────────────
+
+echo ""
+bold "╔══════════════════════════════════════════════════════════╗"
+bold "║               Interstorm PRO is starting up!                      ║"
+bold "╚══════════════════════════════════════════════════════════╝"
+echo ""
+info "Web UI:     ${PUBLIC_URL}"
+info "Admin user: ${ADMIN_USERNAME}"
+
+if [[ "$ADMIN_PASSWORD_GENERATED" == "1" ]]; then
+    echo ""
+    warn "Your admin password was auto-generated. Save it now:"
+    bold "    ADMIN_PASSWORD=${ADMIN_PASSWORD}"
+    echo ""
+    warn "It is also stored in $(pwd)/.env"
+fi
+
+if [[ "$ENCRYPTION_KEY_GENERATED" == "1" ]]; then
+    echo ""
+    warn "Your encryption key was auto-generated. Back it up — you will need"
+    warn "this exact key to access encrypted data if you ever migrate or restore"
+    warn "the database:"
+    bold "    ENCRYPTION_KEY=${ENCRYPTION_KEY}"
+    echo ""
+    warn "It is also stored in $(pwd)/.env"
+fi
+
+echo ""
+echo -e "${DIM}Services may take up to a minute to become healthy.${RESET}"
+echo ""
+echo -e "  ${BOLD}Check status:${RESET}  ${COMPOSE_CMD} --env-file .env ps"
+echo -e "  ${BOLD}View logs:${RESET}     ${COMPOSE_CMD} --env-file .env logs -f"
+echo -e "  ${BOLD}Stop:${RESET}          ${COMPOSE_CMD} --env-file .env down"
+echo ""

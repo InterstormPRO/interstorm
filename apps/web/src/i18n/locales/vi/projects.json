@@ -1,0 +1,4164 @@
+{
+	"project": {
+		"notFound": "Không tìm thấy dự án hoặc bạn không có quyền truy cập.",
+		"settingsPage": {
+			"title": "Cài đặt",
+			"subtitle": "Cấu hình cài đặt dự án, vai trò và quyền hạn",
+			"nav": {
+				"general": "Chung",
+				"roles": "Vai trò",
+				"taskStatuses": "Trạng thái nhiệm vụ",
+				"taskTypes": "Loại nhiệm vụ",
+				"customFields": "Trường tùy chỉnh",
+				"data": "Dữ liệu",
+				"git": "Git",
+				"jev": "Jev AI",
+				"dangerZone": "Khu vực nguy hiểm",
+				"plugins": "Plugin",
+				"export": "Xuất dữ liệu",
+				"protocols": "Biên bản cuộc họp",
+				"documents": "Tài liệu"
+			},
+			"pluginTab": {
+				"noPermission": {
+					"title": "Bạn không có quyền xem tab này",
+					"description": "Hãy yêu cầu chủ sở hữu hoặc quản trị viên dự án cấp cho bạn quyền truy cập vào {{pluginName}}."
+				}
+			}
+		},
+		"git": {
+			"title": "Repository Git",
+			"description": "Các kho mà agent của dự án này có thể làm việc, truy cập qua các kết nối bên dưới.",
+			"empty": {
+				"title": "Chưa liên kết kho mã nào",
+				"description": "Liên kết một kho mã để tác nhân của dự án đọc mã, mở pull request và phản hồi các lượt nhắc.",
+				"readOnly": "Bạn cần quyền ghi Git trong dự án này để liên kết kho mã.",
+				"noConnection": "Hãy thêm một kết nối trước, sau đó liên kết kho thông qua kết nối đó."
+			},
+			"noProviders": "Chưa cài nhà cung cấp Git nào. Hãy nhờ quản trị viên cài đặt.",
+			"link": {
+				"platform": "Nền tảng",
+				"repository": "Repository",
+				"placeholder": "chủ-sở-hữu/tên hoặc URL repository",
+				"button": "Liên kết",
+				"open": "Liên kết kho mã",
+				"cancel": "Hủy",
+				"help": "Dán URL kho mã hoặc nhập chủ sở hữu/tên.",
+				"noConnection": "Hãy thêm kết nối {{provider}} ở trên trước khi liên kết kho.",
+				"connection": "Kết nối",
+				"anyConnection": "Bất kỳ kết nối nào thấy được kho",
+				"connectionHelp": "Hãy chọn một kết nối khi có nhiều kết nối cùng thấy kho, ví dụ hai tổ chức.",
+				"description": "Mô tả (không bắt buộc)",
+				"descriptionPlaceholder": "ví dụ: Ứng dụng web của sản phẩm",
+				"descriptionHelp": "Cho các tác nhân biết kho mã này dùng để làm gì để chọn đúng kho. Tối đa 1000 ký tự.",
+				"title": "Liên kết kho mã",
+				"dialogDescription": "Chọn nền tảng và kho mã mà các tác nhân của dự án này sẽ làm việc cùng."
+			},
+			"picker": {
+				"browse": "Duyệt kho mã",
+				"unsupported": "Kết nối này không liệt kê được kho mã. Hãy đóng cửa sổ này và nhập đường dẫn hoặc URL.",
+				"error": "Không tải được danh sách. Hãy đóng cửa sổ này và nhập đường dẫn hoặc URL.",
+				"empty": "Không tìm thấy kho mã.",
+				"linked": "Đã liên kết",
+				"private": "Riêng tư",
+				"title": "Duyệt kho mã",
+				"description": "Cuộn qua mọi kho mà kết nối này nhìn thấy, rồi chọn một kho để điền vào ô kho mã."
+			},
+			"unlink": {
+				"button": "Hủy liên kết",
+				"confirm": "Xác nhận hủy",
+				"cancel": "Hủy"
+			},
+			"resumed": "Chào mừng trở lại. Hãy liên kết {{repository}} ngay.",
+			"access": {
+				"title": "Kết nối này không thấy được kho này",
+				"description": "Ứng dụng {{provider}} chỉ thấy các kho của tài khoản mà nó được cài đặt. Hãy cài vào {{owner}} (bạn sẽ sang nền tảng rồi quay lại đây), sau đó liên kết lại.",
+				"descriptionNoOwner": "Ứng dụng {{provider}} chỉ thấy các kho của tài khoản mà nó được cài đặt. Hãy chọn nơi cài đặt (bạn sẽ sang nền tảng rồi quay lại đây), sau đó liên kết lại.",
+				"button": "Cài đặt trên {{owner}}",
+				"buttonNoOwner": "Chọn nơi cài đặt",
+				"connection": "Kết nối cần cài đặt",
+				"choose": "Chọn một kết nối"
+			},
+			"errors": {
+				"generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
+				"setupInvalid": "Liên kết này không hợp lệ, đã hết hạn hoặc đã được dùng. Hãy bắt đầu lại.",
+				"identityExists": "Đã có một danh tính ở đây.",
+				"publicUrlRequired": "URL công khai của hệ thống (PUBLIC_URL) chưa được cấu hình.",
+				"providerUnavailable": "Plugin nhà cung cấp Git không khả dụng.",
+				"providerRejected": "Nền tảng đã từ chối yêu cầu.",
+				"providerDetail": "Chi tiết từ nền tảng: {{message}}",
+				"notFound": "Không tìm thấy.",
+				"accessNotGranted": "Kết nối không thấy được kho này.",
+				"noIdentity": "Chưa có kết nối nào cho nền tảng này. Hãy thêm một kết nối trong mục Kết nối.",
+				"alreadyLinked": "Repository này đã được liên kết với dự án.",
+				"identityRequired": "Có nhiều kết nối thấy được kho này. Hãy chọn kết nối muốn dùng.",
+				"notVisible": "Không kết nối nào của dự án thấy được kho này. Hãy thêm một kết nối có quyền truy cập kho (trên GitLab là token của dự án hoặc nhóm đó), rồi thử lại.",
+				"descriptionTooLong": "Mô tả quá dài (tối đa 1000 ký tự)."
+			},
+			"triggerKinds": {
+				"mention": {
+					"label": "Được nhắc",
+					"description": "Ai đó nhắc đến bot trong bình luận, review hoặc mô tả."
+				},
+				"own_cr_feedback": {
+					"label": "Phản hồi về pull request của nó",
+					"description": "Có review hoặc bình luận trên pull request do tác nhân này mở."
+				},
+				"ci_failure": {
+					"label": "CI lỗi trên pull request của nó",
+					"description": "Một kiểm tra thất bại ở commit mới nhất của pull request do tác nhân này mở (tối đa vài lần thử)."
+				},
+				"review_request": {
+					"label": "Được yêu cầu review",
+					"description": "Bot được yêu cầu làm người review, khi nền tảng cho phép."
+				},
+				"assignment": {
+					"label": "Được giao việc",
+					"description": "Bot được giao một issue hoặc pull request, khi nền tảng cho phép."
+				},
+				"label": {
+					"label": "Nhãn",
+					"description": "Nhãn \"interstorm\" (hoặc \"interstorm:<handle của tác nhân>\") được thêm vào issue hoặc pull request."
+				},
+				"auto_review": {
+					"label": "Review mọi pull request",
+					"description": "Tự động review mỗi pull request mới. Tắt cho đến khi bạn bật; bỏ qua bản nháp và pull request do chính tác nhân mở."
+				}
+			},
+			"repositories": {
+				"title": "Kho mã",
+				"description": "Tác nhân của dự án này có thể làm việc trên các kho mã sau.",
+				"mention": "Nhắc trong bình luận:",
+				"noDescription": "Chưa có mô tả",
+				"addDescription": "Thêm mô tả",
+				"editDescription": "Sửa mô tả",
+				"saveDescription": "Lưu",
+				"cancelDescription": "Hủy",
+				"descriptionLabel": "Mô tả kho mã"
+			},
+			"automation": {
+				"title": "Tự động hóa",
+				"description": "Quyết định cách hoạt động trên Git khởi động tác nhân của bạn.",
+				"locked": "Hãy liên kết một kho mã trước. Các cài đặt này áp dụng cho các kho mã đã liên kết với dự án.",
+				"responder": {
+					"label": "Tác nhân phản hồi mặc định",
+					"none": "Không có tác nhân mặc định",
+					"help": "Phản hồi các lượt nhắc, nhãn và yêu cầu đánh giá không chỉ định tác nhân. Thêm \"agent:<handle>\" vào lượt nhắc để chọn tác nhân khác.",
+					"warning": "Nếu không có tác nhân mặc định, các lượt nhắc không chỉ định tác nhân sẽ bị bỏ qua."
+				},
+				"minPermission": {
+					"label": "Quyền tối thiểu để khởi động tác nhân",
+					"help": "Người có quyền thấp hơn trên kho mã vẫn bình luận được, nhưng tác nhân sẽ không chạy."
+				},
+				"permission": {
+					"read": "Đọc",
+					"triage": "Phân loại",
+					"write": "Ghi",
+					"maintain": "Bảo trì",
+					"admin": "Quản trị"
+				},
+				"paused": {
+					"label": "Tạm dừng tự động hóa",
+					"help": "Khi tạm dừng, không hoạt động Git nào khởi động tác nhân. Các lượt chạy đang diễn ra vẫn hoàn tất."
+				},
+				"save": "Lưu",
+				"saved": "Đã lưu.",
+				"advanced": "Nâng cao"
+			},
+			"usage": {
+				"title": "Cách sử dụng",
+				"description": "Ba cách khởi động tác nhân từ nền tảng Git của bạn.",
+				"mention": {
+					"title": "Nhắc đến bot",
+					"description": "Bình luận trong issue hoặc pull request. Tác nhân mặc định sẽ trả lời."
+				},
+				"pick": {
+					"title": "Chọn tác nhân",
+					"description": "Thêm agent:<handle> vào lượt nhắc để chọn tác nhân trả lời."
+				},
+				"label": {
+					"title": "Thêm nhãn",
+					"description": "Thêm nhãn \"interstorm\" vào issue hoặc pull request."
+				},
+				"automatic": "Tác nhân cũng có thể tự khởi động, ví dụ để theo dõi pull request của mình hoặc đánh giá mọi pull request mới. Bật trong thẻ Git của từng tác nhân."
+			},
+			"connections": {
+				"title": "Kết nối",
+				"description": "Các GitHub App và access token mà Interstorm PRO dùng để truy cập kho của bạn. Một dự án có thể có nhiều kết nối từ các tổ chức khác nhau; mỗi kết nối hoặc được mọi dự án dùng chung, hoặc chỉ giới hạn ở dự án này.",
+				"add": "Thêm {{provider}}",
+				"empty": {
+					"title": "Chưa có kết nối",
+					"description": "Thêm một kết nối để Interstorm PRO truy cập được kho của bạn. Dùng một ứng dụng, hoặc dán access token nếu nền tảng của bạn không có ứng dụng.",
+					"noPermission": "Hãy nhờ người có quyền quản lý kết nối Git thêm một kết nối."
+				},
+				"scope": {
+					"shared": "Tất cả dự án",
+					"project": "Dự án này"
+				},
+				"expires": "Hết hạn {{date}}",
+				"expired": "Đã hết hạn",
+				"remove": "Gỡ"
+			},
+			"webhook": {
+				"title": "Sự kiện từ kho này chưa đến được Interstorm PRO",
+				"description": "Interstorm PRO không thể đăng ký webhook trên kho này qua kết nối này.",
+				"permissionHint": "Nguyên nhân thường gặp nhất là token thiếu quyền quản lý webhook (vai trò Maintainer trên GitLab, quyền Webhooks trên GitHub). Hãy cấp quyền đó cho token (trên GitLab, tạo token mới với vai trò Maintainer và thêm làm kết nối), rồi thử lại.",
+				"retry": "Thử lại",
+				"descriptionNotTried": "Interstorm PRO chưa đăng ký webhook trên kho này (ví dụ: kho được chuyển từ phiên bản plugin trước đó). Hãy đăng ký để bắt đầu nhận sự kiện.",
+				"register": "Đăng ký webhook",
+				"failed": "Vẫn chưa đăng ký được webhook."
+			},
+			"reconnect": {
+				"title": "Kho này không có kết nối",
+				"description": "Kết nối của kho đã bị xóa nên không thể dùng được. Hãy kết nối lại qua một kết nối thấy được kho này.",
+				"noConnection": "Kết nối của kho đã bị xóa. Hãy thêm một kết nối thấy được kho này trước, rồi kết nối lại.",
+				"button": "Kết nối lại"
+			}
+		}
+	},
+	"agents": {
+		"artifacts": {
+			"diagramLabel": "Sơ đồ",
+			"diagramError": "Không thể hiển thị sơ đồ. Đang hiển thị mã nguồn.",
+			"rendering": "Đang hiển thị sơ đồ…",
+			"htmlLabel": "HTML",
+			"htmlPreviewTitle": "Xem trước HTML",
+			"preview": "Xem trước",
+			"download": "Tải xuống",
+			"attachmentsTitle_one": "Tệp đính kèm",
+			"attachmentsTitle_other": "Tệp đính kèm",
+			"imageAlt": "{{name}}",
+			"loading": "Đang tải…",
+			"loadError": "Không thể tải tệp.",
+			"preparingPreview": "Đang chuẩn bị bản xem trước…",
+			"previewUnavailable": "Không thể xem trước tệp này tại đây. Hãy tải xuống để mở.",
+			"inTask": "trong công việc",
+			"attachToTask": "Đính kèm vào công việc",
+			"attachDialog": {
+				"title": "Đính kèm vào công việc",
+				"description": "Liên kết {{fileName}} với một công việc của dự án này. Công việc sẽ hiển thị cùng một tệp — không có bản sao nào được tạo.",
+				"searchTasks": "Tìm công việc…",
+				"noTasks": "Không tìm thấy công việc nào.",
+				"attach": "Đính kèm",
+				"alreadyAttached": "Đã đính kèm",
+				"failed": "Không thể đính kèm tệp vào công việc."
+			},
+			"kind": {
+				"image": "Hình ảnh",
+				"pdf": "PDF",
+				"html": "HTML",
+				"markdown": "Markdown",
+				"text": "Văn bản",
+				"json": "JSON",
+				"office": "Tài liệu Office",
+				"file": "Tệp"
+			},
+			"user": {
+				"attachmentsTitle_one": "Tệp của bạn",
+				"attachmentsTitle_other": "Tệp của bạn"
+			}
+		},
+		"createDialog": {
+			"title": "Tạo AI Agent",
+			"step1Description": "Thiết lập danh tính của agent",
+			"step2Description": "Cấu hình mô hình AI vận hành agent của bạn",
+			"step3DescriptionGlobal": "{{name}} đã được tạo với vai trò toàn cục mặc định. Giữ nguyên, chọn vai trò khác hoặc gỡ bỏ.",
+			"step3DescriptionProject": "Chọn vai trò của agent trong dự án này",
+			"stepIndicator": "{{step}} / {{total}}",
+			"startFromPreset": "Bắt đầu từ một mẫu có sẵn",
+			"nameLabel": "Tên",
+			"handleLabel": "Handle",
+			"handleHint": "Tự động tạo từ tên. Dùng để @nhắc đến trong bình luận.",
+			"projectRoleLabel": "Vai trò dự án",
+			"projectRoleHint": "Kiểm soát những gì agent có thể đọc và sửa đổi trong dự án này.",
+			"agentTypeLabel": "Loại agent",
+			"agentTypeLLM": "LLM (khóa API)",
+			"agentTypeLLMHint": "Interstorm PRO gọi trực tiếp API của mô hình và chạy agent trong một container sandbox trên máy chủ lưu trữ Interstorm PRO.",
+			"agentTypeACP": "ACP (CLI cục bộ)",
+			"agentTypeACPHint": "Ủy quyền cho một CLI lập trình mà bạn tự chạy — Claude Code, Codex, Gemini CLI hoặc máy chủ ACP tùy chỉnh.",
+			"agentTypeProviderCLI": "CLI nhà cung cấp",
+			"agentTypeProviderCLIHint": "Chạy Claude Code, Codex, Cursor hoặc Gemini CLI trong một môi trường tĩnh do Interstorm PRO lưu trữ, được điều khiển theo cách giống như một agent LLM.",
+			"agentTypeChat": "Agent trò chuyện nhanh",
+			"agentTypeChatHint": "Trả lời trong vòng lặp trò chuyện tích hợp bằng khóa mô hình, công cụ MCP và skill của bạn — không cần sandbox hay CLI cục bộ nên phản hồi bắt đầu ngay.",
+			"chatTypeNotice": "Agent trò chuyện: mỗi lượt chạy trực tiếp trong backend của Interstorm PRO với mô hình, máy chủ MCP và skill của bạn. Không gắn môi trường hay Docker, và không truy cập được tệp trong lượt chạy.",
+			"agentTypeProviderCLIGlobalDisabledHint": "Chỉ khả dụng cho agent thuộc dự án. Hãy tạo agent này từ trang Agents của một dự án.",
+			"modelSection": "Mô hình",
+			"providerLabel": "Nhà cung cấp",
+			"modelLabel": "Mô hình",
+			"customOption": "Tùy chỉnh…",
+			"apiKeyLabel": "Khóa API",
+			"hideApiKey": "Ẩn khóa API",
+			"showApiKey": "Hiện khóa API",
+			"apiKeyHint": "Được lưu trữ mã hóa — không bao giờ lộ ra trong phản hồi API.",
+			"baseUrlLabel": "URL cơ sở",
+			"environmentSection": "Môi trường",
+			"acpSection": "Máy chủ ACP",
+			"acpProviderLabel": "Nhà cung cấp",
+			"acpProviderClaudeCode": "Claude Code",
+			"acpProviderCodex": "Codex",
+			"acpProviderGeminiCli": "Gemini CLI",
+			"acpProviderGoose": "Goose",
+			"acpProviderOpenCode": "OpenCode",
+			"acpProviderCustom": "Tùy chỉnh…",
+			"acpCommandLabel": "Lệnh",
+			"acpCommandPlaceholder": "npx -y my-acp-server",
+			"acpCommandHint": "Lệnh cách nhau bằng dấu cách, dùng để khởi chạy máy chủ ACP của bạn.",
+			"acpGuidance": "Công cụ, máy chủ MCP và skill không được cấu hình ở đây — chúng đến từ cấu hình cục bộ của chính client ACP của bạn, chạy với thông tin đăng nhập git/gh của riêng bạn (clone, push và mở PR đều hoạt động gốc). Sau khi tạo agent này, chúng tôi sẽ hướng dẫn bạn kết nối bridge cục bộ, cài đặt skill Interstorm PRO và thiết lập máy chủ MCP.",
+			"cliSection": "CLI nhà cung cấp",
+			"cliProviderLabel": "Nhà cung cấp CLI",
+			"cliProviderClaudeCode": "Claude Code",
+			"cliProviderCodex": "Codex",
+			"cliProviderGeminiCli": "Gemini CLI",
+			"cliProviderCursorAgent": "Cursor",
+			"cliModelLabel": "Mô hình",
+			"cliModelPlaceholder": "vd. sonnet, gpt-5.2-codex",
+			"cliGuidance": "Các máy chủ MCP bạn cấu hình bên dưới sẽ được đồng bộ vào cấu hình riêng của CLI này trong mỗi cuộc trò chuyện — Goose chỉ dùng CLI này để chạy agent, không quản lý công cụ của nó. Đồng bộ skill hiện chỉ hoạt động với Claude Code.",
+			"cliEnvironmentHint": "Bắt buộc — trạng thái đăng nhập của CLI này phải được giữ nguyên qua các cuộc trò chuyện, điều mà chỉ môi trường tĩnh mới cung cấp được.",
+			"environmentPlaceholder": "Chọn một môi trường",
+			"cliAuthModeLabel": "Xác thực",
+			"cliLoginModeHint": "CLI này cần tự đăng nhập một lần bên trong terminal môi trường của agent — xác thực bằng API key chưa khả dụng cho loại agent này.",
+			"cliLoginCommandLabel": "Lệnh đăng nhập",
+			"cliOpenTerminal": "Mở terminal",
+			"cliVerifyLogin": "Xác minh đăng nhập",
+			"systemPromptLabel": "System Prompt",
+			"optional": "(tùy chọn)",
+			"charsCount": "{{count}} ký tự",
+			"createFailed": "Tạo agent thất bại. Vui lòng thử lại.",
+			"handleTaken": "Handle này đã được sử dụng. Quay lại và chọn một handle khác.",
+			"defaultEnvironmentInvalid": "Environment đó không còn khả dụng. Quay lại và chọn một environment khác.",
+			"defaultFolderInvalid": "Folder đó không còn khả dụng. Quay lại và chọn một folder khác.",
+			"cancel": "Hủy",
+			"continue": "Tiếp tục",
+			"back": "Quay lại",
+			"creating": "Đang tạo…",
+			"createAgent": "Tạo Agent",
+			"finish": "Hoàn tất",
+			"namePlaceholder": "Dev Bot",
+			"systemPromptPlaceholder": "Bạn là một kỹ sư phần mềm cấp cao…"
+		},
+		"card": {
+			"configure": "Cấu hình",
+			"delete": "Xóa",
+			"restricted": "Restricted",
+			"acpStatusConnected": "Trực tuyến",
+			"acpStatusDisconnected": "Ngoại tuyến",
+			"deleteDialog": {
+				"title": "Xóa {{name}}?",
+				"description": "Thao tác này sẽ xóa vĩnh viễn agent và loại bỏ nó khỏi dự án. Các cuộc trò chuyện đang chạy sẽ bị dừng.",
+				"descriptionGlobal": "Thao tác này sẽ xóa vĩnh viễn agent và loại bỏ nó khỏi mọi dự án mà agent đã được mời tham gia. Các cuộc trò chuyện đang chạy sẽ bị dừng.",
+				"deleteFailed": "Xóa agent thất bại. Vui lòng thử lại.",
+				"cancel": "Hủy",
+				"delete": "Xóa"
+			}
+		},
+		"page": {
+			"searchPlaceholder": "Tìm agent theo tên hoặc handle…",
+			"title": "AI Agent",
+			"subtitle": "Agent tự động xử lý nhiệm vụ và trò chuyện với đội nhóm của bạn",
+			"newAgent": "Agent mới",
+			"empty": {
+				"title": "Chưa có agent nào",
+				"description": "Thêm một AI agent để tự động hóa nhiệm vụ, review code, viết tài liệu và nhiều hơn nữa.",
+				"createFirstAgent": "Tạo agent đầu tiên của bạn"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view agents",
+				"description": "Ask a project admin to grant you the agents.read permission."
+			}
+		},
+		"acpSetup": {
+			"dialogTitle": "Kết nối ACP bridge cục bộ của bạn",
+			"dialogDescription": "{{name}} đã sẵn sàng — hoàn thành các bước sau trên máy của bạn để đưa nó vào trạng thái trực tuyến.",
+			"panelTitle": "Bridge cục bộ",
+			"panelDescription": "Chạy máy chủ ACP của agent này trên máy của bạn và kết nối tại đây.",
+			"statusConnected": "Đã kết nối",
+			"statusDisconnected": "Chưa kết nối",
+			"step1Title": "Cài đặt ACP bridge",
+			"step1Description": "Tải xuống một binary dựng sẵn vào PATH của bạn — không cần Python, uv hoặc Go.",
+			"step2Title": "Chạy bridge cục bộ",
+			"step2Description": "Tạo một token, sau đó chạy lệnh này trong thư mục dự án của bạn.",
+			"noTokenYet": "Tạo một token để hiển thị lệnh chạy.",
+			"generateToken": "Tạo token",
+			"regenerateToken": "Tạo lại token",
+			"generating": "Đang tạo…",
+			"generateFailed": "Không thể tạo token. Vui lòng thử lại.",
+			"tokenWarning": "Hãy sao chép ngay bây giờ — nó sẽ không hiển thị lại lần nữa.",
+			"claudeSetupTokenHint": "Claude Code cũng cần đăng nhập một lần riêng — hãy chạy lệnh này trước khi khởi động cầu nối bên dưới, nếu không cầu nối sẽ không có gì để xác thực:",
+			"claudeOauthExportHint": "Lệnh này chỉ in ra token — hãy sao chép và export nó để cầu nối có thể thực sự sử dụng:",
+			"localAuthExportHint": "{{provider}} cũng cần xác thực cục bộ riêng trước khi cầu nối khởi động, nếu không sẽ không có gì để xác thực:",
+			"copy": "Sao chép",
+			"copied": "Đã sao chép!",
+			"stepSkillMcpTitle": "Cài đặt skill & kết nối máy chủ MCP",
+			"stepSkillMcpDescription": "Tạo khóa MCP riêng của agent này một lần, sau đó chạy cả hai lệnh bên dưới — để các lệnh gọi công cụ được ghi nhận là hoạt động của agent, không phải của bạn.",
+			"stepSkillMcpSkillLabel": "Cài đặt skill:",
+			"stepSkillMcpConnectLabel": "Kết nối máy chủ MCP:",
+			"stepSkillMcpConnectLabelConfig": "Thêm đoạn này vào {{file}} (gộp vào mục \"{{section}}\" nếu đã có):",
+			"step3NotAvailable": "Cài đặt tự động khả dụng cho Claude Code, Gemini CLI và Codex. {{provider}} chưa có trình cài đặt prompt tùy chỉnh nào được biết đến — các công cụ MCP của Interstorm PRO bên dưới vẫn hoạt động mà không cần nó.",
+			"step3ViewContent": "Xem hướng dẫn skill",
+			"step4NoKeyYet": "Tạo một khóa để hiển thị các lệnh thiết lập.",
+			"step4GenerateButton": "Tạo khóa",
+			"step4RegenerateButton": "Tạo lại khóa",
+			"step4Generating": "Đang tạo…",
+			"step4GenerateFailed": "Không thể tạo khóa. Vui lòng thử lại.",
+			"step4KeyWarning": "Hãy sao chép ngay bây giờ — nó sẽ không hiển thị lại, và khóa trước đó sẽ ngừng hoạt động ngay lập tức.",
+			"step4GenericHint": "Các bước chính xác để đăng ký máy chủ MCP khác nhau tùy theo CLI — {{provider}} thường đọc thông tin này từ tệp cấu hình riêng. Hãy dùng lệnh này để tham khảo:",
+			"customProviderLabel": "máy chủ ACP tùy chỉnh của bạn",
+			"done": "Xong"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Tổng quan",
+				"mcpServers": "Máy chủ MCP",
+				"skills": "Skill",
+				"memory": "Bộ nhớ",
+				"knowledge": "Tri thức",
+				"envVars": "Môi trường",
+				"globalRole": "Vai trò toàn cục",
+				"activity": "Hoạt động",
+				"git": "Git"
+			},
+			"globalRole": {
+				"title": "Vai trò toàn cục",
+				"description": "Những gì agent này được phép làm ở phạm vi toàn cục, ví dụ từ chat ở trang chủ và trang quản trị. Những gì nó được phép làm trong một dự án phụ thuộc vào vai trò của nó trong dự án đó.",
+				"none": "Không có vai trò toàn cục",
+				"noneHint": "Agent này không có quyền toàn cục nào.",
+				"assign": "Gán vai trò",
+				"change": "Đổi vai trò",
+				"assigning": "Đang gán…",
+				"remove": "Gỡ vai trò",
+				"removing": "Đang gỡ…",
+				"removeConfirm": "Gỡ vai trò toàn cục của agent này? Agent sẽ mất các quyền mà vai trò đó cấp.",
+				"cancel": "Hủy",
+				"readOnly": "Bạn có thể xem vai trò toàn cục của agent này nhưng không có quyền thay đổi.",
+				"unknownRole": "Đã gán một vai trò toàn cục. Bạn không có quyền xem vai trò nên tên không được hiển thị.",
+				"fullAccessWarning": "Vai trò này có toàn quyền truy cập. Agent sẽ có thể làm mọi việc, bao gồm quản lý người dùng và vai trò.",
+				"errors": {
+					"generic": "Không thể cập nhật vai trò. Vui lòng thử lại.",
+					"forbidden": "Bạn không có quyền thay đổi vai trò toàn cục.",
+					"roleNotFound": "Vai trò đó không còn tồn tại. Hãy tải lại trang và thử lại."
+				}
+			},
+			"avatar": {
+				"change": "Đổi ảnh đại diện",
+				"remove": "Xóa ảnh đại diện",
+				"uploading": "Đang tải lên…",
+				"errors": {
+					"invalidType": "Vui lòng chọn ảnh định dạng PNG, JPEG, WEBP hoặc GIF.",
+					"tooLarge": "Ảnh phải nhỏ hơn hoặc bằng 5 MB.",
+					"uploadFailed": "Tải ảnh đại diện lên thất bại. Vui lòng thử lại.",
+					"removeFailed": "Xóa ảnh đại diện thất bại. Vui lòng thử lại."
+				}
+			},
+			"overview": {
+				"webAccessSection": "Truy cập web",
+				"webAccessLabel": "Truy cập internet",
+				"webAccessHint": "Cho phép agent này dùng web_search, web_fetch và save_page_to_knowledge. Bật mặc định; tắt chỉ ảnh hưởng agent này.",
+				"knowledgeAnswerHint": "Mỗi lượt đều tìm trong các cơ sở tri thức đã gắn với agent này trước khi gọi mô hình, và câu trả lời dựa trên các đoạn tìm được.",
+				"knowledgeAnswerLabel": "Câu trả lời từ cơ sở tri thức",
+				"nameLabel": "Tên",
+				"llmConfiguration": "Cấu hình LLM",
+				"providerLabel": "Nhà cung cấp",
+				"modelLabel": "Mô hình",
+				"customOption": "Tùy chỉnh…",
+				"apiKeyUpdateLabel": "Cập nhật khóa API",
+				"apiKeyUpdateHint": "(để trống để giữ khóa hiện tại)",
+				"selfVerifyLabel": "Tự kiểm chứng",
+				"selfVerifyHint": "Trong sandbox, agent kiểm tra câu trả lời bằng cách chạy thật trước khi trả lời. Chỉ tắt với những agent không cần kiểm chứng câu trả lời.",
+				"visionLabel": "Đọc hiểu hình ảnh",
+				"visionHint": "Ảnh đính kèm sẽ gửi cho mô hình dưới dạng hình ảnh ngay ở lượt này, nên mô hình nhìn thấy được. Chỉ bật cho mô hình được khai báo là đọc được hình ảnh; mô hình khác sẽ từ chối cả lượt.",
+				"baseUrlLabel": "URL cơ sở",
+				"gitCommitterIdentity": "Danh tính committer Git",
+				"gitCommitterHint": "Tên và email dùng cho các commit do agent này thực hiện.",
+				"committerNameLabel": "Tên committer",
+				"committerEmailLabel": "Email committer",
+				"dockerEnabledLabel": "Quyền truy cập Docker",
+				"dockerEnabledHint": "Cấp cho agent này một daemon Docker riêng bên trong sandbox của nó. Mặc định tắt — chỉ bật cho các agent thực sự chạy lệnh Docker, vì việc này làm tăng thời gian khởi động cho mỗi cuộc hội thoại.",
+				"parallelismLimitLabel": "Giới hạn chạy song song",
+				"parallelismLimitHint": "Số cuộc hội thoại của agent này có thể chạy cùng lúc. Công việc dư ra sẽ chờ trong hàng đợi cho đến khi có chỗ trống — mặc định là 1, để các ticket được xử lý lần lượt thay vì tranh chấp cùng một thư mục làm việc.",
+				"parallelismLimitFixedHint": "Cố định ở mức 1 cho agent này — nó làm việc trong một thư mục dùng chung duy nhất (bản checkout cục bộ của agent ACP, hoặc một môi trường mặc định tĩnh), nên chỉ một cuộc hội thoại có thể chạy an toàn tại một thời điểm.",
+				"environmentSection": "Môi trường",
+				"defaultEnvironmentLabel": "Môi trường mặc định",
+				"defaultEnvironmentHint": "Gắn các cuộc hội thoại của agent này vào một môi trường tĩnh thay vì tạo sandbox dùng một lần mỗi lần.",
+				"noDefaultEnvironment": "Môi trường tạm thời",
+				"defaultFolderLabel": "Thư mục mặc định",
+				"defaultFolderHint": "Thư mục bên trong môi trường mặc định mà các cuộc hội thoại của agent này sẽ làm việc.",
+				"defaultEnvironmentInvalid": "Environment đó không còn khả dụng. Hãy chọn một environment khác.",
+				"defaultFolderInvalid": "Folder đó không còn khả dụng. Hãy chọn một folder khác.",
+				"noDefaultFolder": "Không có thư mục mặc định",
+				"saveChanges": "Lưu thay đổi",
+				"saved": "Đã lưu",
+				"saveFailed": "Lưu thất bại. Vui lòng thử lại.",
+				"systemPromptLabel": "System Prompt",
+				"acpConfiguration": "Cấu hình ACP",
+				"acpProviderLabel": "Nhà cung cấp",
+				"acpProviderClaudeCode": "Claude Code",
+				"acpProviderCodex": "Codex",
+				"acpProviderGeminiCli": "Gemini CLI",
+				"acpProviderGoose": "Goose",
+				"acpProviderOpenCode": "OpenCode",
+				"acpProviderCustom": "Tùy chỉnh…",
+				"acpCommandLabel": "Lệnh",
+				"acpCommandHint": "Lệnh cách nhau bằng dấu cách, dùng để khởi chạy máy chủ ACP của bạn.",
+				"acpGuidanceBanner": "Công cụ, máy chủ MCP và skill của agent này được cấu hình trong client ACP cục bộ của bạn, chạy với thông tin đăng nhập git/gh của riêng bạn — không phải trong Interstorm PRO.",
+				"cliConfiguration": "Cấu hình CLI nhà cung cấp",
+				"cliProviderLabel": "Nhà cung cấp CLI",
+				"cliProviderClaudeCode": "Claude Code",
+				"cliProviderCodex": "Codex",
+				"cliProviderGeminiCli": "Gemini CLI",
+				"cliProviderCursorAgent": "Cursor",
+				"cliModelLabel": "Mô hình",
+				"cliModelPlaceholder": "vd. sonnet, gpt-5.2-codex",
+				"cliGuidanceBanner": "Các máy chủ MCP cấu hình bên dưới được đồng bộ vào cấu hình riêng của CLI này trong mỗi cuộc trò chuyện — Goose chỉ chạy CLI này, không quản lý công cụ của nó. Đồng bộ skill hiện chỉ hoạt động với Claude Code.",
+				"cliLoginPanelTitle": "Đăng nhập CLI",
+				"cliLoginPanelDescription": "Xác minh xem CLI của agent này hiện đã đăng nhập hay chưa, hoặc mở terminal của môi trường agent để đăng nhập.",
+				"cliLoginOpenTerminal": "Mở terminal",
+				"cliLoginVerify": "Xác minh đăng nhập",
+				"cliLoginVerifiedNow": "Đã xác thực.",
+				"cliLoginNotAuthenticated": "Chưa được xác thực — hãy đăng nhập qua terminal rồi xác minh lại.",
+				"cliLoginVerifyFailed": "Không thể kiểm tra trạng thái đăng nhập. Vui lòng thử lại.",
+				"cliLoginLastVerified": "Xác minh lần cuối lúc {{date}}.",
+				"cliLoginNoEnvironment": "Agent này chưa có môi trường nào được đặt — hãy chọn một môi trường ở trên trước.",
+				"descriptionLabel": "Mô tả",
+				"descriptionPlaceholder": "Tác nhân này dùng để làm gì?",
+				"descriptionHint": "Hiển thị cho Jev khi quyết định tác nhân nào sẽ xử lý cuộc trò chuyện, hoặc có nên giao nhiệm vụ cho tác nhân đó hay không, ở chế độ Tự động. Nhà cung cấp và mô hình được thêm tự động."
+			},
+			"mcp": {
+				"serverCount_one": "{{count}} máy chủ đã cấu hình",
+				"serverCount_other": "{{count}} máy chủ đã cấu hình",
+				"addServer": "Thêm máy chủ",
+				"empty": {
+					"title": "Chưa thêm máy chủ MCP nào",
+					"addFirstServer": "Thêm máy chủ đầu tiên của bạn"
+				},
+				"addDialog": {
+					"title": "Thêm máy chủ MCP",
+					"description": "Kết nối một máy chủ MCP để mở rộng khả năng của agent.",
+					"serverNameLabel": "Tên máy chủ",
+					"transportLabel": "Phương thức truyền tải",
+					"commandLabel": "Lệnh",
+					"argsLabel": "Tham số",
+					"argsHint": "(cách nhau bằng dấu cách)",
+					"urlLabel": "URL",
+					"cancel": "Hủy",
+					"addServer": "Thêm máy chủ"
+				},
+				"system": {
+					"title": "Máy chủ MCP hệ thống",
+					"description": "Do Interstorm PRO cung cấp cho mọi agent. Không thể chỉnh sửa.",
+					"interstormDetail": "Công cụ tích hợp sẵn của Interstorm PRO (dự án, tác vụ, tài liệu)"
+				}
+			},
+			"envVars": {
+				"count_one": "{{count}} biến đã cấu hình",
+				"count_other": "{{count}} biến đã cấu hình",
+				"addVariable": "Thêm biến",
+				"empty": {
+					"title": "Chưa thêm biến môi trường nào",
+					"addFirst": "Thêm biến đầu tiên của bạn"
+				},
+				"addDialog": {
+					"title": "Thêm biến môi trường",
+					"description": "Giá trị bí mật được mã hóa khi lưu trữ và được đưa vào sandbox của agent khi chạy. Sau khi lưu, giá trị sẽ không thể xem lại được nữa.",
+					"keyLabel": "Khóa",
+					"keyPlaceholder": "GITHUB_TOKEN",
+					"keyHint": "(chữ cái, chữ số, dấu gạch dưới — phải bắt đầu bằng chữ cái hoặc dấu gạch dưới)",
+					"valueLabel": "Giá trị",
+					"cancel": "Hủy",
+					"addVariable": "Thêm biến",
+					"keyTaken": "Agent này đã có một biến môi trường với khóa đó.",
+					"keyReserved": "Khóa đó được dành riêng cho chính sandbox. Hãy chọn một khóa khác.",
+					"addFailed": "Không thể thêm biến môi trường. Vui lòng thử lại."
+				}
+			},
+			"skills": {
+				"skillCount_one": "{{count}} skill đã gắn",
+				"skillCount_other": "{{count}} skill đã gắn",
+				"addSkill": "Thêm skill",
+				"empty": {
+					"title": "Chưa có skill nào",
+					"addFirstSkill": "Thêm skill đầu tiên"
+				},
+				"addDialog": {
+					"title": "Thêm Skill",
+					"description": "Cung cấp cho agent các hướng dẫn hoặc khả năng chuyên biệt.",
+					"skillNameLabel": "Tên skill",
+					"sourceLabel": "Nguồn",
+					"sourceInline": "Trực tiếp (viết nội dung tại đây)",
+					"sourceMarketplace": "Chợ Plugin",
+					"sourceGithubUrl": "URL GitHub",
+					"skillContentLabel": "Nội dung skill (Markdown)",
+					"urlLabel": "URL",
+					"cancel": "Hủy",
+					"addSkill": "Thêm skill",
+					"nameReserved": "Tên đó được dành riêng cho scaffolding nội bộ của Interstorm PRO. Hãy chọn một tên khác.",
+					"nameInvalid": "Tên skill không được là \".\", \"..\" hoặc chứa dấu gạch chéo.",
+					"addFailed": "Không thể thêm skill. Vui lòng thử lại."
+				},
+				"system": {
+					"title": "Kỹ năng hệ thống",
+					"description": "Được đóng gói cùng Interstorm PRO và có sẵn cho mọi agent. Không thể chỉnh sửa."
+				},
+				"upload": "Tải kỹ năng lên",
+				"importGit": "Từ Git",
+				"catalog": {
+					"close": "Đóng",
+					"deleteCancel": "Hủy",
+					"deleteConfirm": "Xóa gói",
+					"deleteDescription": "Mọi agent đã gắn gói này sẽ mất các tệp của nó. Phần nội dung skill mà agent được cấu hình vẫn giữ nguyên.",
+					"deleteTitle": "Xóa “{{name}}”?",
+					"detailDescription": "Các tệp gói này thêm vào sandbox, và SKILL.md của nó.",
+					"detailFiles_one": "{{count}} tệp",
+					"detailFiles_other": "{{count}} tệp",
+					"detailManifest": "SKILL.md",
+					"preview": "Xem tệp",
+					"refresh": "Làm mới từ Git",
+					"refreshAdded": "Đã thêm",
+					"refreshRemoved": "Đã xóa",
+					"refreshUpToDate": "Đã là bản mới nhất — Git không có gì mới hơn.",
+					"refreshUpdated": "Đã sửa",
+					"refreshVersion": "Đã làm mới từ v{{before}} lên v{{after}}",
+					"remove": "Gỡ khỏi danh mục",
+					"title": "Danh mục kỹ năng",
+					"description": "Kỹ năng của không gian làm việc, gồm hướng dẫn cùng script, mẫu và tệp đi kèm. Đánh dấu để gắn vào tác nhân này.",
+					"empty": "Danh mục còn trống. Hãy tải lên .zip hoặc nhập một kỹ năng từ Git.",
+					"meta_one": "{{count}} tệp · cập nhật {{date}}",
+					"meta_other": "{{count}} tệp · cập nhật {{date}}",
+					"source": {
+						"builtin": "Tích hợp",
+						"uploaded": "Đã tải lên",
+						"git": "Git"
+					},
+					"chatLimit": "Tác nhân trò chuyện chỉ nhận hướng dẫn — tệp của kỹ năng này không thể mở hoặc chạy nếu không có sandbox.",
+					"usage_one": "{{count}} agent đang dùng",
+					"usage_other": "{{count}} agent đang dùng"
+				},
+				"uploadDialog": {
+					"title": "Tải kỹ năng lên",
+					"description": "Kỹ năng là một thư mục chứa SKILL.md (hướng dẫn) cùng script, mẫu hoặc tệp tham chiếu.",
+					"hint": "Tải lên .zip có SKILL.md ở thư mục gốc hoặc chọn thư mục kỹ năng. Tải lại kỹ năng cùng tên sẽ thay thế kỹ năng cũ.",
+					"pickZip": "Chọn .zip",
+					"pickFolder": "Chọn thư mục",
+					"folderPicked_one": "Đã chọn {{count}} tệp",
+					"folderPicked_other": "Đã chọn {{count}} tệp",
+					"submit": "Tải lên"
+				},
+				"gitDialog": {
+					"title": "Nhập kỹ năng từ Git",
+					"description": "Cài kỹ năng trực tiếp từ kho lưu trữ công khai.",
+					"repositoryLabel": "URL kho lưu trữ",
+					"pathLabel": "Đường dẫn trong kho",
+					"refLabel": "Nhánh, thẻ hoặc commit",
+					"hint": "Hỗ trợ GitHub, GitLab, Bitbucket và Codeberg qua HTTPS. Để trống đường dẫn nếu SKILL.md nằm ở gốc kho; nhập lại sẽ thay thế kỹ năng cùng tên.",
+					"submit": "Nhập"
+				},
+				"importErrors": {
+					"manifestMissing": "Không tìm thấy SKILL.md. Đặt tệp kê khai ở gốc kỹ năng rồi thử lại.",
+					"manifestInvalid": "SKILL.md không hợp lệ: cần frontmatter YAML có name và description.",
+					"tooLarge": "Kỹ năng quá lớn. Giới hạn là 8 MiB mỗi tệp và 32 MiB mỗi kỹ năng.",
+					"empty": "Không có gì để nhập: tệp tải lên hoặc đường dẫn đã chọn không có tệp.",
+					"unsupported": "Không đọc được nguồn này. Hãy tải lên .zip hoặc thư mục, hoặc dùng kho https:// của GitHub, GitLab, Bitbucket hoặc Codeberg.",
+					"fetchFailed": "Không tải được kho lưu trữ. Kiểm tra URL, nhánh và việc kho có công khai hay không.",
+					"nameReserved": "Tên trong tệp kê khai được dành cho cấu trúc nội bộ của Interstorm PRO. Đổi tên kỹ năng rồi thử lại.",
+					"failed": "Nhập thất bại. Vui lòng thử lại."
+				}
+			},
+			"memory": {
+				"description": "Những sự thật agent này ghi nhớ. Những điều liên quan nhất tới tin nhắn của bạn được thêm vào prompt của mỗi câu trả lời.",
+				"projectScopeHint": "Chỉ hiển thị những ký ức học được trong dự án này — đúng tập mà agent gợi lại ở đây.",
+				"globalScopeHint": "Đây là những ký ức agent gợi lại trong các cuộc trò chuyện không thuộc dự án nào.",
+				"count_one": "{{count}} ký ức",
+				"count_other": "{{count}} ký ức",
+				"addMemory": "Thêm ký ức",
+				"added": "Đã thêm {{date}}",
+				"lastUsed": "Dùng lần cuối {{date}}",
+				"forget": "Quên",
+				"empty": {
+					"title": "Chưa ghi nhớ gì",
+					"description": "Agent tự lưu ký ức bằng công cụ memory_save. Bạn cũng có thể viết một ký ức ở đây."
+				},
+				"addDialog": {
+					"title": "Thêm một ký ức",
+					"description": "Một sự thật agent nên mang theo vào các cuộc trò chuyện sau này. Nó được thêm như kiến thức nền, không phải chỉ dẫn thường trực.",
+					"contentLabel": "Ký ức",
+					"contentPlaceholder": "Triển khai lên staging diễn ra vào thứ Sáu…",
+					"contentHint": "Tối đa {{max}} ký tự.",
+					"cancel": "Hủy",
+					"save": "Lưu ký ức",
+					"contentInvalid": "Ký ức không được để trống và tối đa {{max}} ký tự.",
+					"saveFailed": "Không thể lưu ký ức. Vui lòng thử lại."
+				}
+			},
+			"knowledge": {
+				"title": "Tri thức và dữ liệu",
+				"description": "Những cơ sở tri thức mà agent này được phép tìm kiếm. Một cơ sở chứa tài liệu đã tải lên, được Interstorm PRO chia thành các đoạn và tìm lại theo ý nghĩa.",
+				"manage": "Quản lý cơ sở tri thức",
+				"loading": "Đang tải cơ sở tri thức…",
+				"loadFailed": "Không tải được cơ sở tri thức. Vui lòng thử lại.",
+				"empty": {
+					"title": "Chưa có cơ sở tri thức nào",
+					"description": "Quản trị viên không gian làm việc tải tài liệu lên trong Cài đặt → Cơ sở tri thức. Khi đã có cơ sở, bạn có thể liên kết nó ở đây."
+				},
+				"counts_one": "{{count}} tài liệu · {{chunks}} đoạn",
+				"counts_other": "{{count}} tài liệu · {{chunks}} đoạn",
+				"bindingNote": "Agent chỉ tìm kiếm trong những cơ sở đã liên kết với nó. Ở chế độ tự động, Interstorm PRO thêm những đoạn liên quan nhất vào prompt; agent cũng có thể tự tìm bằng công cụ rag_search.",
+				"saveFailed": "Không lưu được liên kết. Vui lòng thử lại."
+			},
+			"databases": {
+				"title": "Cơ sở dữ liệu",
+				"description": "Các kết nối chỉ đọc mà agent này có thể truy vấn. Agent có thể liệt kê bảng, xem cột của một bảng và chạy một câu SELECT mỗi lần.",
+				"manage": "Quản lý kết nối",
+				"loading": "Đang tải kết nối…",
+				"loadFailed": "Không tải được danh sách kết nối. Vui lòng thử lại.",
+				"empty": {
+					"title": "Chưa có kết nối cơ sở dữ liệu",
+					"description": "Quản trị viên workspace thêm chúng trong Cài đặt → Cơ sở dữ liệu. Khi đã có, bạn có thể liên kết tại đây."
+				},
+				"saveFailed": "Không lưu được liên kết. Vui lòng thử lại.",
+				"bindingNote": "Agent chỉ truy cập được những kết nối đã liên kết với nó. Mọi thứ nó đọc đều đi qua lớp bảo vệ chỉ đọc: một câu lệnh, và chỉ SELECT, SHOW hoặc EXPLAIN.",
+				"engines": {
+					"postgresql": "PostgreSQL",
+					"mysql": "MySQL",
+					"sqlserver": "SQL Server"
+				}
+			},
+			"onec": {
+				"title": "Bản công bố 1C",
+				"description": "Bản công bố 1C mà agent này chỉ được đọc. Agent lấy danh sách thực thể từ metadata và đọc từng trang dòng.",
+				"manage": "Quản lý kết nối 1C",
+				"loading": "Đang tải bản công bố 1C…",
+				"loadFailed": "Không tải được bản công bố 1C. Hãy thử lại.",
+				"empty": {
+					"title": "Chưa có bản công bố 1C nào",
+					"description": "Quản trị viên không gian làm việc thêm chúng trong Cài đặt → Cơ sở dữ liệu. Khi đã có, bạn có thể gắn tại đây."
+				},
+				"saveFailed": "Không lưu được việc gắn. Hãy thử lại.",
+				"bindingNote": "Agent chỉ truy cập các bản công bố được gắn. Connector chỉ gửi yêu cầu GET OData nên không thể ghi gì vào 1C."
+			},
+			"activity": {
+				"commented": "đã bình luận",
+				"sourceType": {
+					"task": "Công việc",
+					"doc": "Tài liệu"
+				},
+				"empty": {
+					"title": "Chưa có hoạt động nào",
+					"description": "Hoạt động trên công việc và tài liệu do tác nhân này thực hiện sẽ hiển thị ở đây."
+				},
+				"emptyFiltered": {
+					"title": "Không có hoạt động phù hợp",
+					"description": "Hãy thử điều chỉnh bộ lọc hoặc tìm kiếm."
+				},
+				"filters": {
+					"title": "Bộ lọc",
+					"type": "Loại",
+					"dateRange": "Khoảng thời gian",
+					"searchPlaceholder": "Tìm kiếm hoạt động…",
+					"dateFrom": "Từ ngày",
+					"dateTo": "Đến ngày",
+					"clearAll": "Xóa bộ lọc"
+				}
+			},
+			"system": {
+				"badge": "Hệ thống"
+			},
+			"git": {
+				"title": "Danh tính Git",
+				"description": "Mặc định agent này hoạt động qua danh tính Git dùng chung của workspace. Hãy cấp cho nó danh tính riêng để commit, pull request và bình luận của nó hiển thị dưới một bot khác, rồi cài đặt danh tính đó trên các tài khoản và tổ chức có repository mà nó làm việc.",
+				"providersUnavailable": "Không thể tải nhà cung cấp Git của dự án này.",
+				"noProviders": {
+					"title": "Chưa có nền tảng Git",
+					"description": "Hãy nhờ quản trị viên cài plugin nhà cung cấp Git và kết nối. Sau đó tác nhân có thể làm việc trên kho mã."
+				},
+				"ownIdentity": "Danh tính riêng",
+				"usesShared": "Dùng danh tính chung",
+				"singleIdentity": "Nền tảng này chỉ có một danh tính cho mỗi host nên dùng danh tính chung.",
+				"remove": "Gỡ bỏ",
+				"create": {
+					"title": "Tạo danh tính riêng cho tác nhân này",
+					"description": "Commit, pull request và bình luận của nó sẽ hiển thị dưới một bot riêng và mọi người có thể nhắc theo tên. Bạn phê duyệt trên nền tảng rồi cài đặt ngay.",
+					"button": "Tạo danh tính"
+				},
+				"askAdmin": "Hãy nhờ quản trị viên workspace tạo.",
+				"install": {
+					"label": "Cài đặt trên tài khoản hoặc tổ chức khác",
+					"placeholder": "tài khoản hoặc tổ chức (tùy chọn)",
+					"button": "Cài đặt",
+					"help": "Mở trang cài đặt của nền tảng. Để trống tên để chọn tài khoản tại đó.",
+					"title": "Cài đặt cho tài khoản hoặc tổ chức khác"
+				},
+				"triggers": {
+					"title": "Trình kích hoạt Git",
+					"description": "Sự kiện Git nào khởi động tác nhân này. Chỉ hiện các sự kiện mà nhà cung cấp Git đã cài có thể phát.",
+					"filters": {
+						"branches": "Chỉ các nhánh đích này",
+						"authors": "Chỉ các tác giả này",
+						"help": "Cách nhau bằng dấu phẩy. Để trống để áp dụng tất cả. Tác giả là bot phải có trong danh sách mới được review.",
+						"save": "Lưu bộ lọc"
+					},
+					"unsupported": "Các nền tảng Git đã kết nối không hỗ trợ.",
+					"groups": {
+						"requests": {
+							"title": "Phản hồi yêu cầu",
+							"description": "Khởi động khi ai đó gọi tác nhân này."
+						},
+						"followUp": {
+							"title": "Theo dõi pull request của chính nó",
+							"description": "Khởi động khi có sự kiện trên pull request do tác nhân này mở."
+						},
+						"proactive": {
+							"title": "Tự chủ hành động",
+							"description": "Khởi động mà không cần ai yêu cầu. Mặc định tắt."
+						}
+					}
+				},
+				"identity": {
+					"title": "Danh tính",
+					"description": "Tài khoản mà tác nhân này dùng trên từng nền tảng Git."
+				},
+				"own": {
+					"description": "Tác nhân này có bot riêng nên commit, pull request và bình luận của nó hiển thị dưới một tên riêng.",
+					"mention": "Nhắc bằng:"
+				},
+				"shared": {
+					"description": "Tác nhân này hoạt động qua bot dùng chung của workspace, giống các tác nhân khác."
+				},
+				"permissions": "Những gì tác nhân này làm được trên Git phụ thuộc vào vai trò trong dự án: quyền đọc và ghi lấy từ quyền Git của vai trò. Duyệt và hợp nhất pull request không được cấp theo mặc định."
+			}
+		},
+		"conversationView": {
+			"stop": "Dừng",
+			"notFound": "Không tìm thấy hội thoại",
+			"noPermission": {
+				"title": "You don't have permission to view this conversation",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"chatSession": "Phiên trò chuyện",
+			"taskSession": "Phiên nhiệm vụ",
+			"pr": "PR",
+			"connect": "Kết nối",
+			"conversationEnded": "Cuộc trò chuyện này đã kết thúc.",
+			"textOnlyMessage": "Chỉ hỗ trợ tin nhắn văn bản.",
+			"chatNoPermission": "Bạn không có quyền gửi tin nhắn trong cuộc trò chuyện này.",
+			"cliProviderNeedsEnvironment": "Tác tử này dùng nhà cung cấp CLI và cần một môi trường mặc định, nhưng hiện chưa có môi trường nào dùng được. Hãy nhờ quản trị viên dự án đặt môi trường mặc định cho tác tử.",
+			"failed": "Cuộc trò chuyện thất bại",
+			"noOutput": "Agent không tạo ra kết quả nào.",
+			"loadingOlder": "Đang tải…",
+			"newBelow_one": "{{count}} tin nhắn mới",
+			"newBelow_other": "{{count}} tin nhắn mới"
+		},
+		"busyDialog": {
+			"title": "Agent đang bận",
+			"description": "Agent này hiện đang chạy {{running}}/{{limit}} cuộc hội thoại. Thêm tin nhắn này vào hàng đợi để nó tự động bắt đầu khi có chỗ trống, hoặc gửi ngay bây giờ.",
+			"folderDescription": "Một cuộc hội thoại khác đang làm việc trong thư mục môi trường này. Thêm tin nhắn này vào hàng đợi để nó tự động bắt đầu khi cuộc hội thoại đó kết thúc, hoặc gửi ngay bây giờ.",
+			"cancel": "Hủy",
+			"queue": "Thêm vào hàng đợi",
+			"force": "Gửi ngay",
+			"cancelledError": "Tin nhắn chưa được gửi."
+		},
+		"thread": {
+			"composerPlaceholder": "Nhắn tin cho agent…",
+			"welcomeHeading": "Tôi có thể giúp gì cho bạn hôm nay?",
+			"messageInputAriaLabel": "Ô nhập tin nhắn",
+			"voiceInput": "Nhập bằng giọng nói",
+			"startVoiceInputAriaLabel": "Bắt đầu nhập bằng giọng nói",
+			"stopDictation": "Dừng nhập giọng nói",
+			"stopVoiceInputAriaLabel": "Dừng nhập bằng giọng nói",
+			"sendMessage": "Gửi tin nhắn",
+			"stopGeneratingAriaLabel": "Dừng tạo phản hồi",
+			"assistantWorkingAriaLabel": "Agent đang xử lý",
+			"environmentInitializing": "Đang thiết lập môi trường…",
+			"thinking": "Đang suy nghĩ…",
+			"codeInterpreterToggle": "Sandbox",
+			"codeInterpreterHint": "Câu trả lời được thực thi và kiểm chứng bằng mã",
+			"codeInterpreterPickAgent": "Chọn một chat agent để bật sandbox",
+			"codeInterpreterAcpAgent": "Agent ACP chạy trên máy của bạn nên không có sandbox để chuyển sang",
+			"codeInterpreterStaticEnvironment": "Cuộc trò chuyện này được gắn với một môi trường tĩnh",
+			"codeInterpreterLlmAgent": "Mỗi lượt của agent này đã chạy trong một sandbox dùng một lần",
+			"codeInterpreterBanner": "Sandbox: câu trả lời được thực thi và kiểm chứng bằng mã",
+			"sandboxStarting": "Đang khởi động sandbox…",
+			"copy": "Sao chép",
+			"refresh": "Làm mới",
+			"more": "Thêm",
+			"edit": "Chỉnh sửa",
+			"previous": "Trước",
+			"next": "Tiếp theo",
+			"exportAsMarkdown": "Xuất dưới dạng Markdown",
+			"regenerate": "Tạo lại",
+			"regenerateBusy": "Agent vẫn đang trả lời — hãy chờ hoặc dừng nó trước.",
+			"regenerateFailed": "Không thể tạo lại câu trả lời.",
+			"artifacts": {
+				"problem": {
+					"skipped_over_limit": "Lượt này tạo ra nhiều tệp hơn mức một tin nhắn đính kèm được, nên một số bị bỏ lại.",
+					"skipped_too_large": "Một tệp lượt này tạo ra quá lớn để đính kèm ở đây.",
+					"collection_failed": "Không đọc được thư mục làm việc nên tệp đã không được gửi.",
+					"claimed_no_file": "Câu trả lời nhắc đến một tệp, nhưng không có tệp nào đi kèm.",
+					"turn_failed": "Lượt đã kết thúc trước khi kịp gửi tệp."
+				},
+				"retryTurn": "Thử lại lượt này"
+			},
+			"requestPlan": "Yêu cầu kế hoạch",
+			"requestPlanDirective": "Hãy làm việc theo chế độ kế hoạch: trước tiên nêu kế hoạch từng bước có đánh số, sau đó thực hiện từng bước trong sandbox, kiểm tra kết quả và đính kèm các tệp đã tạo.",
+			"scrollToBottom": "Cuộn xuống cuối",
+			"cancel": "Hủy",
+			"update": "Cập nhật",
+			"reasoning": "Suy luận",
+			"reasoningWithDuration": "Suy luận ({{duration}}s)",
+			"toolCallCount_one": "{{count}} lượt gọi công cụ",
+			"toolCallCount_other": "{{count}} lượt gọi công cụ",
+			"sources": {
+				"title_one": "Nguồn ({{count}})",
+				"title_other": "Nguồn ({{count}})",
+				"citation": "Nguồn {{index}}",
+				"preview": "Xem trước {{name}}",
+				"previewDescription": "{{kb}} · đoạn {{chunk}}",
+				"score": "Độ liên quan {{percent}}%",
+				"openOriginal": "Mở bản gốc",
+				"close": "Đóng"
+			},
+			"usedTool": "Công cụ đã dùng",
+			"cancelledTool": "Công cụ đã hủy",
+			"resultLabel": "Kết quả:",
+			"errorLabel": "Lỗi:",
+			"cancelledReasonLabel": "Lý do hủy:",
+			"approvedByUser": "Đã được người dùng chấp thuận",
+			"deniedByUser": "Người dùng từ chối thực thi công cụ",
+			"allow": "Cho phép",
+			"alwaysAllow": "Luôn cho phép",
+			"deny": "Từ chối",
+			"alwaysDeny": "Luôn từ chối",
+			"confirm": "Xác nhận",
+			"back": "Quay lại",
+			"attachmentPreview": "Xem trước tệp đính kèm",
+			"attachmentTypeImage": "Hình ảnh",
+			"attachmentTypeDocument": "Tài liệu",
+			"attachmentTypeFile": "Tệp",
+			"removeFile": "Xóa tệp",
+			"imageAttachmentPreviewTitle": "Xem trước hình ảnh đính kèm",
+			"attachmentAriaLabel": "Tệp đính kèm {{type}}",
+			"attachmentAriaLabelError": "Tệp đính kèm {{type}}, tải lên thất bại",
+			"attachmentAriaLabelUploading": "Tệp đính kèm {{type}}, đang tải lên",
+			"contextInjection": {
+				"attachContext": "Đính kèm ngữ cảnh",
+				"contextSearchPlaceholder": "Tìm kiếm công việc, tài liệu, cuộc trò chuyện, tự động hóa…",
+				"removeContextItem": "Xóa {{title}}",
+				"addCurrent": "Đính kèm {{title}}",
+				"contextTypeTask": "Công việc",
+				"contextTypeDoc": "Tài liệu",
+				"contextTypeConversation": "Cuộc trò chuyện",
+				"contextTypeAutomation": "Tự động hóa",
+				"contextTypeAnnotation": "Bình luận",
+				"noContextResults": "Không tìm thấy kết quả",
+				"contextSearchMinChars": "Nhập ít nhất 2 ký tự để tìm kiếm",
+				"dialogDescription": "Tìm và chọn các mục để chia sẻ với tác tử. Chúng sẽ được gửi cùng tin nhắn tiếp theo của bạn.",
+				"done": "Xong",
+				"attachedCount": "Đã đính kèm {{count}}"
+			},
+			"attach": {
+				"button": "Đính kèm tệp",
+				"dropHere": "Thả tệp vào đây",
+				"waitingForUpload": "Đang chờ tải lên…",
+				"uploading": "Đang tải lên… {{percent}}%",
+				"uploadingParts": "Đang tải… {{percent}}% · phần {{done}}/{{total}}",
+				"remove": "Bỏ {{name}}",
+				"retry": "Gửi lại {{name}}",
+				"removeFailed": "Không xóa được tệp.",
+				"sharedWarning": "Cuộc trò chuyện này được chia sẻ với dự án — mọi người có quyền truy cập sẽ thấy tệp.",
+				"autoHint": "Người dùng đã đính kèm một tệp vào cuộc trò chuyện mới.",
+				"defaultAgentNotice": "Chưa chọn agent nào: tải tệp lên đây sẽ cố định agent mặc định cho cuộc trò chuyện.",
+				"extract": {
+					"failed": "Không đọc được văn bản từ tệp này.",
+					"skipped": "Tệp này không được trích xuất văn bản.",
+					"tooLarge": "Tệp quá lớn để đọc văn bản."
+				},
+				"error": {
+					"blocked": "Loại tệp này không được phép.",
+					"tooLarge": "Tệp vượt quá kích thước cho phép.",
+					"tooMany": "Quá nhiều tệp trong một tin nhắn.",
+					"turnTooLarge": "Tổng kích thước các tệp vượt quá giới hạn.",
+					"uploadFailed": "Tải lên thất bại. Hãy thử lại."
+				}
+			}
+		},
+		"acpModelEffort": {
+			"modelLabel": "Mô hình",
+			"modelPlaceholder": "vd: claude-sonnet-4-5",
+			"modelHint": "Tên mô hình tùy chọn, được gửi đến nhà cung cấp đúng như bạn nhập. Để trống để dùng mặc định của nhà cung cấp.",
+			"effortLabel": "Mức độ suy luận",
+			"effortDefault": "Mặc định của nhà cung cấp",
+			"effort_low": "Thấp",
+			"effort_medium": "Trung bình",
+			"effort_high": "Cao",
+			"effort_xhigh": "Rất cao",
+			"effort_max": "Tối đa",
+			"effortHint": "Tùy chọn. Chỉ áp dụng nếu nhà cung cấp hỗ trợ mức đã chọn."
+		}
+	},
+	"environments": {
+		"status": {
+			"creating": "Đang tạo",
+			"starting": "Đang khởi động",
+			"running": "Đang chạy",
+			"stopping": "Đang dừng",
+			"stopped": "Đã dừng",
+			"suspended": "Tạm ngưng",
+			"error": "Lỗi",
+			"deleting": "Đang xóa"
+		},
+		"page": {
+			"title": "Môi trường",
+			"subtitle": "Sandbox có tên, hoạt động lâu dài mà agent của bạn có thể gắn vào giữa các cuộc hội thoại",
+			"newEnvironment": "Môi trường mới",
+			"restricted": "Restricted",
+			"empty": {
+				"title": "Chưa có môi trường nào",
+				"description": "Tạo một môi trường tĩnh để giữ tệp và tiến trình nền hoạt động xuyên suốt các cuộc hội thoại, thay vì tạo sandbox dùng một lần mỗi lần.",
+				"createFirstEnvironment": "Tạo môi trường đầu tiên của bạn"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view environments",
+				"description": "Ask a project admin to grant you the environments.read permission."
+			}
+		},
+		"createDialog": {
+			"title": "Tạo môi trường",
+			"description": "Một sandbox có tên, hoạt động lâu dài mà agent của bạn có thể gắn vào.",
+			"nameLabel": "Tên",
+			"namePlaceholder": "staging",
+			"dockerEnabledLabel": "Quyền truy cập Docker",
+			"dockerEnabledHint": "Cấp cho môi trường này một daemon Docker riêng để agent có thể build và chạy container bên trong. Mặc định tắt — không thể thay đổi sau khi tạo môi trường.",
+			"advanced": "Nâng cao",
+			"imageLabel": "Image",
+			"imagePlaceholder": "Dùng mặc định (agent-server)",
+			"imageHint": "Hầu hết người dùng không cần thay đổi mục này — mặc định sẽ dùng image agent-server do nền tảng cố định.",
+			"resourcesHint": "Để trống để dùng giá trị mặc định của nền tảng (2 vCPU, 4Gi bộ nhớ, 20GB ổ đĩa).",
+			"cpuLimitInvalid": "CPU phải tối thiểu là 0.1 (100m).",
+			"memoryLimitInvalid": "Bộ nhớ phải tối thiểu là 256Mi.",
+			"diskLimitInvalid": "Ổ đĩa phải là số nguyên dương (GB).",
+			"nameRequired": "Đặt tên cho environment.",
+			"createFailed": "Tạo môi trường thất bại. Vui lòng thử lại.",
+			"cancel": "Hủy",
+			"creating": "Đang tạo…",
+			"create": "Tạo môi trường"
+		},
+		"picker": {
+			"placeholder": "Chọn môi trường…",
+			"temporary": "Môi trường tạm thời",
+			"createNew": "Tạo môi trường mới…",
+			"folderPlaceholder": "Chọn một thư mục…",
+			"folderCreateNew": "Tạo thư mục mới…"
+		},
+		"detail": {
+			"tabs": {
+				"overview": "Tổng quan",
+				"folders": "Thư mục",
+				"portForwards": "Chuyển tiếp cổng"
+			},
+			"busy": "Environment này đang khởi động, dừng hoặc khởi động lại. Vui lòng thử lại sau giây lát.",
+			"actionFailed": "Thao tác không thành công. Vui lòng thử lại.",
+			"overview": {
+				"connect": "Kết nối",
+				"start": "Khởi động",
+				"stop": "Dừng",
+				"delete": "Xóa",
+				"sleepsIn_one": "ngủ sau {{count}} phút",
+				"sleepsIn_other": "ngủ sau {{count}} phút",
+				"keptAliveBySSH": "được giữ hoạt động nhờ phiên SSH đang mở",
+				"vitals": {
+					"cpu": "CPU",
+					"cpuValue": "{{value}} vCPU",
+					"memory": "Bộ nhớ",
+					"disk": "Ổ đĩa",
+					"diskValue": "{{value}} GB",
+					"lastActive": "Hoạt động gần nhất"
+				},
+				"configuration": "Cấu hình",
+				"nameLabel": "Tên",
+				"backendLabel": "Backend",
+				"imageLabel": "Image",
+				"defaultImage": "Mặc định (agent-server)",
+				"dockerEnabledLabel": "Quyền truy cập Docker",
+				"dockerEnabledOn": "Đã bật",
+				"dockerEnabledOff": "Đã tắt",
+				"idleTimeoutLabel": "Thời gian chờ nhàn rỗi (phút)",
+				"idleTimeoutHint": "Môi trường sẽ tự động dừng sau số phút này nếu không có hoạt động.",
+				"portsPendingRestart": "Một cổng chuyển tiếp đã được thêm hoặc xóa. Khởi động lại môi trường để áp dụng.",
+				"portsPendingRestartLink": "Xem chuyển tiếp cổng",
+				"saveChanges": "Lưu thay đổi",
+				"saved": "Đã lưu",
+				"nameRequired": "Đặt tên cho environment.",
+				"saveFailed": "Lưu thất bại. Vui lòng thử lại.",
+				"deleteDialog": {
+					"title": "Xóa {{name}}?",
+					"description": "Thao tác này sẽ xóa vĩnh viễn môi trường, container và volume của nó. Không thể hoàn tác.",
+					"deleteFailed": "Xóa môi trường thất bại. Vui lòng thử lại.",
+					"cancel": "Hủy",
+					"delete": "Xóa"
+				}
+			},
+			"folders": {
+				"count_one": "Đã cấu hình {{count}} thư mục",
+				"count_other": "Đã cấu hình {{count}} thư mục",
+				"addFolder": "Thêm thư mục",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its folders."
+				},
+				"deleteFailed": "Không thể xóa thư mục. Vui lòng thử lại.",
+				"empty": {
+					"title": "Chưa có thư mục nào được thêm",
+					"addFirstFolder": "Thêm thư mục đầu tiên"
+				},
+				"addDialog": {
+					"title": "Thêm thư mục",
+					"description": "Thêm một thư mục làm việc mà các agent của môi trường này có thể sử dụng.",
+					"pathLabel": "Đường dẫn",
+					"pathPlaceholder": "/home/interstorm/workspaces/my-project",
+					"pathHint": "Phải là đường dẫn tuyệt đối.",
+					"browse": "Duyệt…",
+					"browsing": {
+						"empty": "Thư mục này trống",
+						"notRunning": "Khởi động môi trường để duyệt các tệp của nó."
+					},
+					"pathTaken": "Đã tồn tại một folder với đường dẫn này trong environment.",
+					"pathInvalid": "Đường dẫn phải là đường dẫn tuyệt đối (bắt đầu bằng /).",
+					"addFailed": "Không thể thêm thư mục. Vui lòng thử lại.",
+					"cancel": "Hủy",
+					"addFolder": "Thêm thư mục"
+				}
+			},
+			"portForwards": {
+				"description": "Mở một cổng bất kỳ bên trong môi trường này — thường là server phát triển của riêng bạn — tại một địa chỉ riêng.",
+				"count_one": "{{count}} cổng chuyển tiếp",
+				"count_other": "{{count}} cổng chuyển tiếp",
+				"add": "Thêm cổng chuyển tiếp",
+				"noPermission": {
+					"title": "You don't have access to this environment",
+					"description": "Ask a project admin to grant you access before you can view its port forwards."
+				},
+				"deleteFailed": "Không thể xóa cổng chuyển tiếp. Vui lòng thử lại.",
+				"containerPort": "Cổng container {{port}}",
+				"unassigned": "Chưa được gán",
+				"open": "Mở",
+				"restart": "Khởi động lại",
+				"pendingRestartRunning": "Một cổng chuyển tiếp đã được thêm hoặc xóa. Khởi động lại môi trường để áp dụng.",
+				"pendingRestartStopped": "Một cổng chuyển tiếp đã được thêm hoặc xóa. Thay đổi sẽ được áp dụng vào lần khởi động tiếp theo của môi trường này.",
+				"empty": {
+					"title": "Chưa có cổng chuyển tiếp nào",
+					"addFirst": "Thêm một cổng chuyển tiếp"
+				},
+				"addDialog": {
+					"title": "Thêm cổng chuyển tiếp",
+					"description": "Mở một cổng container tại một cổng bên ngoài riêng. Việc áp dụng thay đổi này cần khởi động lại nếu môi trường đang chạy.",
+					"portLabel": "Cổng container",
+					"portHint": "Cổng mà tiến trình của bạn lắng nghe bên trong môi trường (ví dụ: 3000).",
+					"labelLabel": "Nhãn",
+					"labelPlaceholder": "Server phát triển",
+					"cancel": "Hủy",
+					"add": "Thêm",
+					"portTaken": "Container port này đã được forward trên environment.",
+					"portOutOfRange": "Port phải nằm trong khoảng từ 1 đến 65535.",
+					"addFailed": "Không thể thêm cổng chuyển tiếp. Vui lòng thử lại."
+				},
+				"restartDialog": {
+					"title": "Khởi động lại môi trường?",
+					"description": "Thao tác này sẽ khởi động lại container của môi trường để áp dụng các cổng chuyển tiếp đã cập nhật. Mọi tiến trình đang chạy bên trong sẽ bị gián đoạn; tệp của bạn vẫn an toàn — chúng nằm trên một volume riêng.",
+					"cancel": "Hủy",
+					"confirm": "Khởi động lại",
+					"restartFailed": "Khởi động lại environment thất bại. Vui lòng thử lại."
+				}
+			},
+			"sshKeys": {
+				"connectHint": "Thay <bastion-host> bằng địa chỉ bastion SSH đã cấu hình trên triển khai này.",
+				"connectUnavailable": "Truy cập SSH chưa được cấu hình trên triển khai này.",
+				"count_one": "Đã cấu hình {{count}} khóa",
+				"count_other": "Đã cấu hình {{count}} khóa",
+				"addKey": "Thêm khóa",
+				"deleteFailed": "Không thể xóa khóa SSH. Vui lòng thử lại.",
+				"empty": {
+					"title": "Chưa có khóa SSH nào được thêm",
+					"addFirst": "Thêm khóa đầu tiên"
+				},
+				"addDialog": {
+					"title": "Thêm khóa SSH",
+					"description": "Cấp quyền cho một khóa công khai để truy cập lập trình cặp đôi qua SSH.",
+					"generateHint": "Chưa có khóa SSH? Tạo một khóa:",
+					"generateFollowup": "Sau đó dán nội dung của ~/.ssh/id_ed25519.pub vào bên dưới.",
+					"labelLabel": "Nhãn",
+					"labelPlaceholder": "Laptop của tôi",
+					"publicKeyLabel": "Khóa công khai",
+					"cancel": "Hủy",
+					"addKey": "Thêm khóa",
+					"keyTaken": "Khóa này đã được đăng ký trên environment.",
+					"keyInvalid": "Đây có vẻ không phải là SSH public key hợp lệ.",
+					"addFailed": "Không thể thêm khóa SSH. Vui lòng thử lại."
+				}
+			},
+			"terminal": {
+				"notRunning": "Khởi động môi trường để mở terminal.",
+				"title": "interstorm@{{slug}} — bash",
+				"titleLoading": "bash",
+				"connecting": "Đang kết nối…",
+				"connected": "Đã kết nối",
+				"connectionFailed": "Kết nối thất bại",
+				"disconnected": "Đã ngắt kết nối"
+			}
+		},
+		"connect": {
+			"title": "Kết nối đến {{name}}",
+			"copy": "Sao chép",
+			"copied": "Đã sao chép",
+			"tabs": {
+				"webApp": "Kết nối trong ứng dụng web",
+				"ssh": "Kết nối qua SSH"
+			},
+			"webApp": {
+				"description": "Kết nối bằng terminal ngay trên trình duyệt — không cần SSH client hay khóa cục bộ.",
+				"connect": "Kết nối",
+				"notRunning": "Khởi động môi trường trước khi kết nối.",
+				"readOnly": "Bạn không có quyền mở terminal trên môi trường này.",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can open a terminal.",
+				"hint": "Mở trong một tab toàn màn hình mới.",
+				"pageTitle": "{{name}} — Terminal",
+				"pageTitleLoading": "Terminal",
+				"closeTab": "Đóng"
+			},
+			"ssh": {
+				"step1Title": "Thêm khóa công khai",
+				"step1Description": "Đăng ký khóa công khai của cặp khóa SSH bạn muốn dùng để kết nối.",
+				"step2Title": "Kết nối từ terminal của bạn",
+				"step2Description": "Chạy lệnh này từ terminal của bạn:",
+				"notRunning": "Khởi động môi trường trước khi kết nối.",
+				"restricted": "This environment is restricted — ask a project admin to grant you access before you can connect via SSH."
+			}
+		}
+	},
+	"docs": {
+		"editorPage": {
+			"notFound": {
+				"title": "Không tìm thấy tài liệu",
+				"description": "Tài liệu này có thể đã bị xóa hoặc liên kết không hợp lệ."
+			},
+			"noPermission": {
+				"title": "You don't have permission to view this document",
+				"description": "Ask a project admin to grant you the docs.read permission."
+			},
+			"unsaved": "Chưa lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu",
+			"commentsAndActivity": "Bình luận & hoạt động"
+		},
+		"activity": {
+			"created": "đã tạo tài liệu này",
+			"updated": "đã cập nhật tài liệu",
+			"updatedFields": "đã cập nhật {{fields}}",
+			"deleted": "đã xóa tài liệu",
+			"moved": "đã di chuyển tài liệu",
+			"contentChangeDiff": "Thay đổi nội dung"
+		},
+		"managedCopy": {
+			"copyOf": "Bản sao của {{path}} trong {{repository}}",
+			"copyOfAtCommit": "Bản sao của {{path}} trong {{repository}} tại {{commit}}",
+			"locked": "Đã khóa: hãy sửa tệp trong kho mã rồi push lên.",
+			"unlocked": "Các chỉnh sửa ở đây sẽ bị ghi đè ở lần push tiếp theo, trừ khi được đưa vào tệp.",
+			"lock": "Khóa",
+			"unlock": "Mở khóa",
+			"editNotSaved": "Chỉnh sửa gần nhất của bạn chưa được lưu."
+		}
+	},
+	"roles": {
+		"deleteDialog": {
+			"title": "Xóa vai trò",
+			"confirmTextPrefix": "Bạn có chắc chắn muốn xóa",
+			"confirmTextSuffix": "? Các thành viên hiện được gán vai trò này sẽ mất quyền truy cập. Hành động này không thể hoàn tác.",
+			"cancel": "Hủy",
+			"deleteRole": "Xóa vai trò",
+			"errors": {
+				"notFound": "Vai trò này không còn tồn tại.",
+				"forbidden": "Bạn không có quyền xóa vai trò này.",
+				"internalError": "Đã xảy ra lỗi. Vui lòng thử lại.",
+				"generic": "Đã xảy ra lỗi."
+			}
+		},
+		"formDialog": {
+			"editTitle": "Chỉnh sửa vai trò",
+			"createTitle": "Vai trò mới",
+			"editDescription": "Cập nhật tên vai trò và cấu hình quyền hạn được cấp.",
+			"createDescription": "Định nghĩa một vai trò dự án mới và cấu hình quyền hạn mà nó cấp cho thành viên.",
+			"roleNameLabel": "Tên vai trò",
+			"roleNamePlaceholder": "vd: PROJECT_REVIEWER",
+			"permissionsLabel": "Quyền hạn",
+			"fullAccessDescription": "Vai trò này tự động bao gồm mọi quyền, kể cả những quyền được thêm trong tương lai. Thay đổi bất kỳ công tắc nào bên dưới sẽ chuyển nó thành một tập quyền cố định theo hiện tại.",
+			"enabledCount_one": "{{count}} đã bật",
+			"enabledCount_other": "{{count}} đã bật",
+			"cancel": "Hủy",
+			"saveChanges": "Lưu thay đổi",
+			"createRole": "Tạo vai trò"
+		},
+		"permissions": {
+			"projectsRead": {
+				"label": "Xem dự án",
+				"description": "Mở dự án và xem thông tin cơ bản"
+			},
+			"projectsWrite": {
+				"label": "Sửa dự án",
+				"description": "Cập nhật tên, mô tả và cài đặt dự án"
+			},
+			"projectsDelete": {
+				"label": "Xóa dự án",
+				"description": "Xóa vĩnh viễn dự án này"
+			},
+			"membersRead": {
+				"label": "Xem thành viên",
+				"description": "Liệt kê và xem thành viên dự án"
+			},
+			"membersWrite": {
+				"label": "Quản lý thành viên",
+				"description": "Thêm và xóa thành viên dự án (đổi vai trò của họ cần quyền Gán vai trò)"
+			},
+			"rolesRead": {
+				"label": "Xem vai trò",
+				"description": "Liệt kê và xem định nghĩa vai trò dự án"
+			},
+			"rolesWrite": {
+				"label": "Quản lý vai trò",
+				"description": "Tạo, sửa và xóa vai trò dự án"
+			},
+			"rolesAssign": {
+				"label": "Gán vai trò",
+				"description": "Gán cho thành viên và agent bất kỳ vai trò nào của dự án này, hoặc gỡ vai trò"
+			},
+			"settingsTaskTypesWrite": {
+				"label": "Manage Task Types",
+				"description": "Create, edit, delete, and set the default task type"
+			},
+			"settingsTaskStatusesWrite": {
+				"label": "Manage Task Statuses",
+				"description": "Create, edit, delete, reorder, and set the default task status"
+			},
+			"settingsCustomFieldsWrite": {
+				"label": "Manage Custom Fields",
+				"description": "Create, edit, and delete custom field definitions"
+			},
+			"tasksRead": {
+				"label": "Xem nhiệm vụ",
+				"description": "Duyệt và đọc nhiệm vụ trong dự án"
+			},
+			"tasksWrite": {
+				"label": "Sửa nhiệm vụ",
+				"description": "Tạo, cập nhật và di chuyển nhiệm vụ"
+			},
+			"sprintsRead": {
+				"label": "Xem sprint",
+				"description": "Duyệt bảng sprint và backlog"
+			},
+			"sprintsWrite": {
+				"label": "Quản lý sprint",
+				"description": "Tạo, cập nhật và đóng sprint"
+			},
+			"viewsRead": {
+				"label": "View Boards",
+				"description": "Browse saved board and list views"
+			},
+			"viewsWrite": {
+				"label": "Manage Boards",
+				"description": "Create, edit, delete, and reorder board and list views"
+			},
+			"docsRead": {
+				"label": "Xem tài liệu",
+				"description": "Duyệt và đọc tài liệu trong dự án"
+			},
+			"docsWrite": {
+				"label": "Sửa tài liệu",
+				"description": "Tạo, cập nhật và xóa tài liệu và thư mục"
+			},
+			"agentsRead": {
+				"label": "Xem agent",
+				"description": "Duyệt AI agent và xem cấu hình của chúng"
+			},
+			"agentsWrite": {
+				"label": "Quản lý agent",
+				"description": "Tạo, cấu hình và xóa AI agent"
+			},
+			"conversationsRead": {
+				"label": "Xem cuộc trò chuyện",
+				"description": "Xem các cuộc trò chuyện của agent, chỉ xem mà không thể bắt đầu hoặc trả lời"
+			},
+			"conversationsWrite": {
+				"label": "Quản lý cuộc trò chuyện",
+				"description": "Bắt đầu cuộc trò chuyện với agent, trả lời, và dừng hoặc tạm dừng"
+			},
+			"environmentsRead": {
+				"label": "Xem môi trường",
+				"description": "Duyệt các môi trường và xem cấu hình của chúng"
+			},
+			"environmentsWrite": {
+				"label": "Quản lý môi trường",
+				"description": "Tạo, cấu hình và xóa môi trường, khóa SSH và chuyển tiếp cổng"
+			},
+			"environmentsConnect": {
+				"label": "Kết nối đến môi trường",
+				"description": "Mở phiên terminal tương tác bên trong một môi trường đang chạy"
+			},
+			"annotationsRead": {
+				"label": "View Annotations",
+				"description": "View page comments pinned via the browser extension"
+			},
+			"annotationsWrite": {
+				"label": "Manage Annotations",
+				"description": "Create, edit, and delete page annotations"
+			},
+			"annotationsResolve": {
+				"label": "Resolve Annotations",
+				"description": "Mark a page annotation resolved or reopen it, without authoring or deleting one"
+			},
+			"workflowsRead": {
+				"label": "Xem tự động hóa",
+				"description": "Xem các tự động hóa và cấu hình của chúng"
+			},
+			"workflowsWrite": {
+				"label": "Quản lý tự động hóa",
+				"description": "Tạo, chỉnh sửa, kích hoạt và xóa tự động hóa"
+			},
+			"activitiesRead": {
+				"label": "Xem nhật ký hoạt động",
+				"description": "Xem mọi hoạt động được ghi lại trong dự án này"
+			},
+			"projectExport": {
+				"label": "Xuất dữ liệu dự án",
+				"description": "Xuất công việc (kèm bình luận và hoạt động) và tài liệu của dự án này"
+			},
+			"gitRead": {
+				"label": "Xem Git",
+				"description": "Xem các kho mã được liên kết với dự án"
+			},
+			"gitWrite": {
+				"label": "Quản lý Git",
+				"description": "Liên kết và hủy liên kết kho mã, cấp quyền truy cập kho mã và cho phép tác nhân đẩy thay đổi"
+			},
+			"gitApprove": {
+				"label": "Phê duyệt yêu cầu thay đổi",
+				"description": "Phê duyệt pull request và merge request, có thể đáp ứng yêu cầu review bắt buộc. Bình luận và yêu cầu thay đổi chỉ cần quyền Quản lý Git."
+			},
+			"gitMerge": {
+				"label": "Hợp nhất yêu cầu thay đổi",
+				"description": "Hợp nhất pull request và merge request vào nhánh đích. Bảo vệ nhánh trên nền tảng vẫn được áp dụng."
+			},
+			"gitConnectionsManage": {
+				"label": "Quản lý kết nối Git",
+				"description": "Thêm và gỡ các GitHub App và access token chỉ dự án này dùng. Liên kết kho vẫn cần quyền ghi Git."
+			},
+			"mailRead": {
+				"label": "Xem thư",
+				"description": "Đọc hộp thư chung của dự án: các yêu cầu, thư và nhật ký gửi"
+			},
+			"mailWrite": {
+				"label": "Trả lời thư",
+				"description": "Đổi cách phân loại yêu cầu, liên kết với công việc và gửi thư từ hộp thư đã kết nối"
+			},
+			"mailConnect": {
+				"label": "Kết nối hộp thư",
+				"description": "Thêm, sửa, tạm dừng và xóa hộp thư mà dự án đọc, gồm cả thông tin đăng nhập"
+			}
+		},
+		"permissionGroups": {
+			"mail": "Thư",
+			"project": "Dự án",
+			"members": "Thành viên",
+			"settings": "Settings",
+			"tasks": "Nhiệm vụ",
+			"sprints": "Sprint",
+			"views": "Views",
+			"documents": "Tài liệu",
+			"aiAgents": "AI Agent",
+			"conversations": "Cuộc trò chuyện",
+			"environments": "Môi trường",
+			"annotations": "Annotations",
+			"workflows": "Tự động hóa",
+			"plugins": "Plugin",
+			"git": "Git"
+		}
+	},
+	"settings": {
+		"general": {
+			"title": "Chung",
+			"avatar": {
+				"change": "Đổi ảnh đại diện",
+				"remove": "Xóa ảnh đại diện",
+				"uploading": "Đang tải lên…",
+				"errors": {
+					"invalidType": "Vui lòng chọn ảnh định dạng PNG, JPEG, WEBP hoặc GIF.",
+					"tooLarge": "Ảnh phải nhỏ hơn hoặc bằng 5 MB.",
+					"uploadFailed": "Tải ảnh đại diện lên thất bại. Vui lòng thử lại.",
+					"removeFailed": "Xóa ảnh đại diện thất bại. Vui lòng thử lại."
+				}
+			},
+			"projectNameLabel": "Tên dự án",
+			"projectNamePlaceholder": "Dự án tuyệt vời của tôi",
+			"taskIdPrefixLabel": "Tiền tố mã nhiệm vụ",
+			"taskIdPrefixHint": "vd: PACA → PACA-1, PACA-2…",
+			"taskIdPrefixPlaceholder": "PROJ",
+			"descriptionLabel": "Mô tả",
+			"descriptionPlaceholder": "Mô tả dự án này nói về điều gì…",
+			"saveChanges": "Lưu thay đổi",
+			"saved": "Đã lưu ✓",
+			"noPermission": "Bạn không có quyền chỉnh sửa dự án này.",
+			"errors": {
+				"nameTaken": "Đã tồn tại một dự án với tên này.",
+				"nameInvalid": "Tên dự án trống hoặc không hợp lệ.",
+				"prefixInvalid": "Tiền tố phải gồm 1–10 chữ in hoa/chữ số (vd: PACA).",
+				"updateFailed": "Cập nhật dự án thất bại. Vui lòng thử lại."
+			}
+		},
+		"roles": {
+			"title": "Vai trò dự án",
+			"description": "Quản lý vai trò và quyền hạn cho thành viên của dự án này.",
+			"newRole": "Vai trò mới",
+			"editRole": "Chỉnh sửa vai trò",
+			"deleteRole": "Xóa vai trò",
+			"rolesDefined_one": "vai trò đã định nghĩa",
+			"rolesDefined_other": "vai trò đã định nghĩa",
+			"permissionGrants": "quyền hạn được cấp trên tất cả vai trò",
+			"empty": {
+				"title": "Chưa có vai trò nào được định nghĩa",
+				"description": "Tạo vai trò đầu tiên của bạn để bắt đầu gán quyền hạn cho thành viên.",
+				"createRole": "Tạo vai trò"
+			},
+			"table": {
+				"name": "Tên",
+				"description": "Mô tả",
+				"created": "Ngày tạo"
+			},
+			"systemRolesNote": "Vai trò dùng chung từ không gian làm việc chỉ có thể thay đổi trong cài đặt vai trò của không gian làm việc.",
+			"noPermission": {
+				"title": "You don't have permission to view roles",
+				"description": "Ask a project admin to grant you the project.roles.read permission."
+			},
+			"noDescription": "Không có mô tả"
+		},
+		"taskStatuses": {
+			"title": "Trạng thái nhiệm vụ",
+			"description": "Định nghĩa các trạng thái quy trình mà nhiệm vụ sẽ đi qua trong dự án này.",
+			"newStatus": "Trạng thái mới",
+			"reorderFailed": "Lưu thứ tự mới thất bại. Vui lòng thử lại.",
+			"reorderInvalid": "Danh sách trạng thái đã thay đổi ở nơi khác. Hãy làm mới trang và thử lại.",
+			"empty": {
+				"title": "Chưa có trạng thái nào được định nghĩa",
+				"description": "Tạo trạng thái để định nghĩa quy trình cho nhiệm vụ trong dự án này.",
+				"createStatus": "Tạo trạng thái"
+			},
+			"table": {
+				"name": "Tên",
+				"category": "Danh mục",
+				"default": "Mặc định"
+			},
+			"default": "Mặc định",
+			"setAsDefault": "Đặt làm trạng thái mặc định",
+			"editStatus": "Chỉnh sửa trạng thái",
+			"deleteStatus": "Xóa trạng thái",
+			"deleteDefaultDisabled": "Không thể xóa trạng thái mặc định. Hãy đặt một trạng thái khác làm mặc định trước.",
+			"noPermission": {
+				"title": "You don't have permission to view task statuses",
+				"description": "Ask a project admin to grant you the project.settings.task_statuses.read permission."
+			}
+		},
+		"taskTypes": {
+			"title": "Loại nhiệm vụ",
+			"description": "Phân loại nhiệm vụ bằng các loại tùy chỉnh (vd: Bug, Feature, Story).",
+			"newType": "Loại mới",
+			"empty": {
+				"title": "Chưa có loại nhiệm vụ nào được định nghĩa",
+				"description": "Tạo các loại để phân loại nhiệm vụ theo dạng — vd: Bug, Feature, Story.",
+				"createType": "Tạo loại"
+			},
+			"table": {
+				"icon": "Biểu tượng",
+				"name": "Tên",
+				"description": "Mô tả",
+				"default": "Mặc định"
+			},
+			"default": "Mặc định",
+			"setAsDefault": "Đặt làm loại mặc định",
+			"editType": "Chỉnh sửa loại",
+			"deleteType": "Xóa loại",
+			"deleteDefaultDisabled": "Không thể xóa loại mặc định. Hãy đặt một loại khác làm mặc định trước.",
+			"noPermission": {
+				"title": "You don't have permission to view task types",
+				"description": "Ask a project admin to grant you the project.settings.task_types.read permission."
+			}
+		},
+		"customFields": {
+			"title": "Trường tùy chỉnh",
+			"description": "Định nghĩa các trường nhiệm vụ tùy chỉnh cấp dự án để mở rộng nhiệm vụ với dữ liệu bổ sung đặc thù cho quy trình của bạn.",
+			"newField": "Trường tùy chỉnh mới",
+			"empty": {
+				"title": "Chưa có trường tùy chỉnh nào",
+				"description": "Trường tùy chỉnh cho phép bạn lưu trữ dữ liệu đặc thù cho quy trình của bạn — sprint, mức độ nghiêm trọng, nhãn phát hành và nhiều hơn nữa.",
+				"createFirstField": "Tạo trường đầu tiên"
+			},
+			"table": {
+				"displayName": "Tên hiển thị",
+				"fieldKey": "Khóa trường",
+				"type": "Loại",
+				"required": "Bắt buộc",
+				"useInSearch": "Dùng trong tìm kiếm"
+			},
+			"yes": "Có",
+			"no": "Không",
+			"editField": "Chỉnh sửa trường",
+			"deleteField": "Xóa trường",
+			"cancel": "Hủy",
+			"saveChanges": "Lưu thay đổi",
+			"displayNameLabel": "Tên hiển thị",
+			"displayNamePlaceholder": "vd: Nhãn phát hành",
+			"fieldKeyLabel": "Khóa trường",
+			"fieldKeyHint": "Dùng làm định danh trong API và khi xuất dữ liệu.",
+			"fieldKeyImmutableHint": "Khóa trường không thể thay đổi sau khi tạo.",
+			"fieldTypeLabel": "Loại trường",
+			"fieldTypeImmutableHint": "Loại trường không thể thay đổi sau khi tạo.",
+			"optionsLabel": "Tùy chọn",
+			"addOptionPlaceholder": "Thêm tùy chọn…",
+			"addOption": "Thêm",
+			"optionColorLabel": "Màu tùy chọn",
+			"noColor": "Không màu",
+			"requiredLabel": "Bắt buộc",
+			"requiredHint": "Người dùng phải điền trường này khi tạo hoặc chỉnh sửa nhiệm vụ.",
+			"useInSearchLabel": "Dùng trong tìm kiếm",
+			"useInSearchHint": "Tìm kiếm công việc cũng khớp với giá trị của trường này.",
+			"fieldTypes": {
+				"text": "Văn bản",
+				"number": "Số",
+				"date": "Ngày",
+				"checkbox": "Checkbox",
+				"select": "Chọn",
+				"multiSelect": "Chọn nhiều",
+				"url": "URL",
+				"longText": "Văn bản dài"
+			},
+			"createDialog": {
+				"title": "Tạo trường tùy chỉnh",
+				"description": "Định nghĩa một trường mới để lưu trữ dữ liệu bổ sung trên nhiệm vụ trong dự án này.",
+				"createField": "Tạo trường",
+				"errors": {
+					"keyTaken": "Đã tồn tại một trường với khóa này trong dự án.",
+					"keyInvalid": "Khóa trường trống hoặc không hợp lệ.",
+					"nameInvalid": "Tên hiển thị trống hoặc không hợp lệ.",
+					"createFailed": "Tạo trường thất bại. Vui lòng thử lại."
+				}
+			},
+			"editDialog": {
+				"title": "Chỉnh sửa trường tùy chỉnh",
+				"description": "Cập nhật cài đặt trường.",
+				"errors": {
+					"nameInvalid": "Tên hiển thị trống hoặc không hợp lệ.",
+					"saveFailed": "Lưu thay đổi thất bại. Vui lòng thử lại."
+				}
+			},
+			"deleteDialog": {
+				"title": "Xóa trường tùy chỉnh",
+				"confirmTextPrefix": "Xóa",
+				"confirmTextSuffix": "? Dữ liệu nhiệm vụ lưu trong trường này sẽ bị mất. Hành động này không thể hoàn tác.",
+				"deleteFailed": "Xóa trường thất bại. Vui lòng thử lại.",
+				"deleteField": "Xóa trường"
+			},
+			"noPermission": {
+				"title": "You don't have permission to view custom fields",
+				"description": "Ask a project admin to grant you the project.settings.custom_fields.read permission."
+			},
+			"rowsLabel": "Số dòng hiển thị",
+			"rowsHint": "Số dòng hiển thị khi chỉnh sửa ({{min}}–{{max}})."
+		},
+		"jev": {
+			"title": "Jev AI",
+			"description": "Định cấu hình cách Jev, công cụ ra quyết định AI, hỗ trợ dự án này.",
+			"credentials": {
+				"title": "Thông tin xác thực nhà cung cấp",
+				"description": "Kết nối nhà cung cấp tương thích Jev của riêng bạn — TypeSafe (mặc định), OpenJev hoặc máy chủ khác triển khai cùng API — để kích hoạt các tính năng bên dưới.",
+				"configuredBadge": "Đã cấu hình",
+				"notConfiguredBadge": "Chưa cấu hình",
+				"apiKeyLabel": "Khóa API",
+				"apiKeyPlaceholder": "Nhập khóa API",
+				"apiKeyConfiguredPlaceholder": "Để trống để giữ khóa hiện tại",
+				"baseUrlLabel": "Máy chủ (tùy chọn)",
+				"baseUrlPlaceholder": "https://api.typesafe.ai (mặc định)",
+				"modelLabel": "Mô hình (tùy chọn)",
+				"modelPlaceholder": "jev-latest (mặc định)",
+				"saveButton": "Lưu thông tin xác thực",
+				"testButton": "Kiểm tra kết nối",
+				"advancedLabel": "Nâng cao",
+				"testSuccess": "Kết nối thành công",
+				"testFailed": "Không thể kết nối. Vui lòng kiểm tra thông tin xác thực và thử lại."
+			},
+			"autofill": {
+				"title": "Tự động điền công việc",
+				"description": "Khi một công việc được tạo, Jev sẽ điền vào các trường bên dưới mà người tạo để trống.",
+				"enabledLabel": "Bật tự động điền",
+				"enabledHint": "Jev đề xuất giá trị cho các trường trống ngay sau khi công việc được tạo.",
+				"excludedFieldsLabel": "Các trường Jev có thể đặt",
+				"excludedFieldsHint": "Tắt một trường để Jev không bao giờ tự động đặt giá trị cho trường đó.",
+				"fieldImportance": "Mức độ quan trọng",
+				"fieldTaskType": "Loại công việc",
+				"fieldStoryPoints": "Story Points",
+				"fieldTags": "Thẻ",
+				"fieldEpic": "Epic"
+			},
+			"autoAssign": {
+				"title": "Tự động phân công công việc",
+				"description": "Để Jev chọn người phụ trách cho các công việc dùng chế độ phân công tự động.",
+				"scopeLabel": "Jev có thể phân công cho ai",
+				"scopeAll": "Tất cả thành viên",
+				"scopeHuman": "Chỉ thành viên là người",
+				"scopeHumanHint": "Loại trừ các tác nhân AI."
+			},
+			"saveChanges": "Lưu thay đổi",
+			"saved": "Đã lưu ✓",
+			"noPermission": "Bạn không có quyền chỉnh sửa dự án này.",
+			"errors": {
+				"updateFailed": "Cập nhật cài đặt thất bại. Vui lòng thử lại."
+			},
+			"notConfigured": {
+				"title": "Jev chưa được cấu hình",
+				"description": "Thêm thông tin xác thực nhà cung cấp ở trên để mở khóa tính năng tự động điền và tự động gán nhiệm vụ."
+			}
+		},
+		"dangerZone": {
+			"title": "Khu vực nguy hiểm",
+			"deleteProjectTitle": "Xóa dự án này",
+			"deleteProjectDescription": "Xóa vĩnh viễn dự án và toàn bộ dữ liệu của nó. Hành động này không thể hoàn tác.",
+			"deleteProjectButton": "Xóa dự án",
+			"deleteDialog": {
+				"title": "Xóa dự án",
+				"confirmTextPrefix": "Thao tác này sẽ xóa vĩnh viễn",
+				"confirmTextSuffix": "và toàn bộ dữ liệu của nó, bao gồm thành viên, vai trò và tương tác. Hành động này không thể hoàn tác.",
+				"typeToConfirmPrefix": "Nhập",
+				"typeToConfirmSuffix": "để xác nhận",
+				"deleteFailed": "Xóa dự án thất bại. Vui lòng thử lại.",
+				"cancel": "Hủy",
+				"deletePermanently": "Xóa vĩnh viễn"
+			}
+		},
+		"export": {
+			"title": "Xuất dữ liệu",
+			"description": "Tải xuống dữ liệu dự án của bạn. Bản xuất được tạo ở chế độ nền và lưu giữ trong 7 ngày.",
+			"recent": {
+				"title": "Các bản xuất gần đây",
+				"empty": "Chưa có bản xuất nào."
+			},
+			"status": {
+				"pending": "Đang chờ",
+				"processing": "Đang tạo…",
+				"completed": "Sẵn sàng",
+				"failed": "Thất bại",
+				"expired": "Đã hết hạn"
+			},
+			"rows": "Công việc: {{count}}",
+			"availableUntil": "Có thể tải đến {{date}}",
+			"download": "Tải xuống",
+			"failedMessage": "Không thể tạo bản xuất. Vui lòng thử lại.",
+			"errors": {
+				"inProgress": "Dự án này đang có một bản xuất được xử lý.",
+				"requestFailed": "Không thể bắt đầu xuất dữ liệu. Vui lòng thử lại.",
+				"downloadFailed": "Không thể tải xuống bản xuất. Vui lòng thử lại.",
+				"expired": "Bản xuất này đã hết hạn. Hãy yêu cầu bản mới."
+			},
+			"noPermission": {
+				"title": "Bạn không có quyền xuất dữ liệu dự án này",
+				"description": "Hãy nhờ chủ sở hữu hoặc quản trị viên dự án cấp cho bạn quyền xuất dữ liệu."
+			},
+			"archive": {
+				"title": "Dữ liệu dự án (ZIP)",
+				"description": "Tất cả công việc dạng CSV, kèm bình luận và hoạt động trong các tệp CSV riêng, cùng tài liệu dưới dạng tệp Markdown.",
+				"button": "Xuất dự án",
+				"inProgress": "Đang xuất…"
+			}
+		},
+		"docauto": {
+			"title": "Biểu mẫu tài liệu",
+			"description": "Mẫu tài liệu và các trường mà khối «Phân tích bản quét vào biểu mẫu» lấy từ bản quét, còn khối «Điền tài liệu theo biểu mẫu» ghi lại. Tự động hóa chỉ làm việc với phiên bản đã công bố của biểu mẫu.",
+			"newForm": "Biểu mẫu mới",
+			"editForm": "Mở biểu mẫu",
+			"noPermission": {
+				"title": "Không có quyền với biểu mẫu tài liệu",
+				"description": "Biểu mẫu thuộc về tự động hóa: hãy nhờ quản trị viên dự án cấp quyền sửa tự động hóa."
+			},
+			"empty": {
+				"title": "Chưa có biểu mẫu nào",
+				"description": "Tạo biểu mẫu từ mẫu: tải lên docx hoặc xlsx, mô tả các trường, mặt nạ và quy tắc rồi công bố — biểu mẫu sẽ xuất hiện trong các khối tự động hóa.",
+				"createForm": "Tạo biểu mẫu"
+			},
+			"table": {
+				"name": "Tên",
+				"format": "Định dạng",
+				"fields": "Trường",
+				"fieldCount": "{{count}}",
+				"status": "Trạng thái"
+			},
+			"status": {
+				"draft": "Bản nháp",
+				"published": "Đã công bố"
+			},
+			"editor": {
+				"createTitle": "Biểu mẫu tài liệu mới",
+				"editTitle": "Biểu mẫu tài liệu",
+				"description": "Mẫu, trường và quy tắc kiểm tra. Các khối tự động hóa dùng phiên bản đã công bố.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "Ví dụ: Biên bản bàn giao",
+				"descriptionLabel": "Mô tả",
+				"optional": "(không bắt buộc)",
+				"descriptionPlaceholder": "Biểu mẫu dùng để làm gì",
+				"formatLabel": "Định dạng kết quả",
+				"formats": {
+					"docx": "DOCX — Word",
+					"xlsx": "XLSX — Excel",
+					"json": "JSON"
+				},
+				"formatHints": {
+					"docx": "Được điền theo mẫu Word đã tải lên: giá trị các trường thay vào vị trí giữ chỗ.",
+					"xlsx": "Được điền theo mẫu Excel đã tải lên: giá trị các trường thay vào ô có giữ chỗ.",
+					"json": "Không cần mẫu: giá trị được lưu vào JSON theo khóa của trường."
+				},
+				"templateLabel": "Mẫu tài liệu",
+				"templateChoose": "Chọn tệp",
+				"templateReplace": "Thay mẫu",
+				"templateCurrent": "Đã tải mẫu",
+				"markTemplate": "Đánh dấu mẫu",
+				"templateHint": "Tệp docx hoặc xlsx trong đó giá trị được thay bằng giữ chỗ.",
+				"jsonTemplateLabel": "Mẫu JSON",
+				"jsonTemplateChoose": "Chọn tệp JSON",
+				"jsonTemplateReplace": "Thay tệp JSON",
+				"jsonTemplateClear": "Xóa mẫu JSON",
+				"jsonTemplateHint": "Tài liệu tải lên trở thành mẫu: thứ tự khóa, lồng nhau và mảng được giữ nguyên, và đầu ra lặp lại chúng.",
+				"jsonTemplateInvalid": "Tệp không phải JSON hợp lệ.",
+				"placeholdersHint": "Không cần tự nhập phần giữ chỗ: chọn vị trí trong Studio và chọn trường; những trường có nhãn hoặc mặt nạ được đánh dấu tự động.",
+				"jsonMarkupHint": "Đánh dấu cấu trúc trong Studio: mỗi trường gắn với một đường dẫn và mảng trở thành nhóm lặp. Khi xuất bản, trường không có đường dẫn sẽ bị từ chối.",
+				"fieldsLabel": "Trường",
+				"fieldsHint": "Khóa là tên giá trị trong mẫu và trong JSON. Nhãn và gợi ý giúp mô hình khi không còn cách nào khác.",
+				"fieldsFromMarkupHint": "Chưa có trường nào: mở đánh dấu mẫu, và các khối của chính tài liệu sẽ thành danh sách.",
+				"addField": "Thêm trường",
+				"fieldKey": "khóa",
+				"fieldLabel": "Nhãn",
+				"fieldRequired": "bắt buộc",
+				"fieldKeyMissing": "Hãy đặt khóa cho trường: không có khóa thì giá trị không có chỗ ghi.",
+				"fieldKeyInvalid": "1–64 ký tự, không có dấu cách hay dấu ngoặc nhọn.",
+				"fieldTypes": {
+					"text": "văn bản",
+					"number": "số",
+					"date": "ngày",
+					"bool": "có/không"
+				},
+				"removeField": "Xóa trường",
+				"fieldMaskPlaceholder": "mặt nạ: @ ### @@ ###",
+				"fieldMaskHint": "Mặt nạ định dạng giá trị",
+				"fieldSearchPlaceholder": "biểu thức chính quy tìm kiếm",
+				"fieldHintPlaceholder": "gợi ý cho AI",
+				"maskHint": "Mặt nạ đặt định dạng: # — chữ số, @ — chữ Nga, & — chữ Latin, còn lại giữ nguyên. «@ ### @@ ###» tìm A111AA777 và ghi thành «A 111 AA 777». Trường có mặt nạ hoặc biểu thức được điền mà không cần AI.",
+				"rulesLabel": "Quy tắc kiểm tra",
+				"rulesHint": "Điều gì phải đúng trong tài liệu đã phân tích. Quy tắc chặn sẽ dừng việc điền cho đến khi được sửa.",
+				"addRule": "Thêm quy tắc",
+				"removeRule": "Xóa quy tắc",
+				"ruleField": "trường",
+				"ruleFieldMissing": "Kiểm tra trỏ tới trường không có khóa.",
+				"ruleKinds": {
+					"required": "bắt buộc",
+					"regex": "theo biểu thức chính quy",
+					"range": "trong khoảng",
+					"date": "ngày",
+					"equals_field": "bằng trường khác",
+					"in": "một trong các giá trị",
+					"sum": "tổng các trường",
+					"llm": "kiểm tra bằng AI"
+				},
+				"rulePattern": "biểu thức chính quy",
+				"ruleMin": "tối thiểu",
+				"ruleMax": "tối đa",
+				"ruleOther": "các trường khác, cách nhau bằng dấu phẩy",
+				"ruleValues": "giá trị hợp lệ, cách nhau bằng dấu phẩy",
+				"rulePrompt": "AI cần kiểm tra gì",
+				"ruleMessage": "thông báo khi vi phạm",
+				"ruleSeverity": {
+					"blocking": "chặn",
+					"warning": "cảnh báo"
+				},
+				"published": {
+					"body": "Phiên bản {{version}} đã được công bố — các khối tự động hóa đã dùng nó.",
+					"missing": "Mẫu thiếu giữ chỗ: {{tokens}}. Những giá trị này sẽ không vào tài liệu."
+				},
+				"error": "Không lưu được biểu mẫu. Kiểm tra các trường và quy tắc.",
+				"publishError": "Không công bố được biểu mẫu.",
+				"createHint": "Trước tiên lưu bản nháp, sau đó công bố.",
+				"publishHint": "Thay đổi trong bản nháp chỉ đến tự động hóa sau khi công bố.",
+				"cancel": "Đóng",
+				"save": "Lưu bản nháp",
+				"publish": "Công bố"
+			},
+			"studio": {
+				"auto": {
+					"button": "Tự động",
+					"title": "Đánh dấu tự động",
+					"loading": "Đang tìm vị trí trong mẫu…",
+					"summary": "Đã tìm {{found}}/{{total}}, đã đánh dấu: {{placed}}",
+					"apply": "Áp dụng ({{picked}})",
+					"cancel": "Hủy",
+					"none": "Chỉ dùng các khớp không mơ hồ: mặt nạ, mẫu tìm kiếm hoặc nhãn xuất hiện đúng một lần trong mẫu.",
+					"unresolved": "Không tìm thấy:",
+					"repeat": "dòng {{group}} sẽ thành lặp lại",
+					"empty": "Trong mẫu không có văn bản để đối chiếu.",
+					"allPlaced": "Mọi trường đều đã có chỗ trong mẫu.",
+					"error": "Không đánh dấu tự động được",
+					"reasons": {
+						"mask": "mặt nạ/tìm kiếm",
+						"blank": "gạch sau nhãn",
+						"label": "nhãn và giá trị",
+						"column": "cột bảng",
+						"shape": "định dạng ngày",
+						"path": "tên JSON"
+					}
+				},
+				"title": "Đánh dấu mẫu",
+				"open": "Đánh dấu",
+				"back": "Về danh sách biểu mẫu",
+				"modes": {
+					"canvas": "Trang",
+					"structure": "Cấu trúc",
+					"tokens": "Token",
+					"structureHint": "Chọn một khối trong cây bên trái, rồi chọn đoạn văn bản nơi giá trị sẽ nằm.",
+					"pickBlock": "Chọn một khối bên trái để xem văn bản."
+				},
+				"reset": "Đặt lại đánh dấu",
+				"resetConfirm": "Trả mẫu về tệp bạn đã tải lên? Các token và dấu lặp sẽ mất.",
+				"publish": "Xuất bản",
+				"publishBlocked": "Mọi trường phải được đánh dấu trên mẫu, và một hàng lặp chỉ được chứa các trường cùng nhóm.",
+				"ready": "Mọi trường đã được đánh dấu — có thể xuất bản.",
+				"gapsTitle": "Chưa sẵn sàng:",
+				"previewUnavailable": "Không tạo được bản xem trước ({{reason}}), nên trình soạn thảo làm việc trong cây cấu trúc.",
+				"canvas": {
+					"previousPage": "Trang trước",
+					"nextPage": "Trang sau",
+					"zoomIn": "Phóng to",
+					"zoomOut": "Thu nhỏ"
+				},
+				"tree": {
+					"search": "Tìm văn bản trong mẫu",
+					"empty": "Không có kết quả.",
+					"blank": "đoạn trống",
+					"row": "Hàng {{row}}",
+					"repeats": "lặp {{group}}"
+				},
+				"fields": {
+					"title": "Trường",
+					"placedCount": "Đã đánh dấu {{placed}} trên {{total}}",
+					"pickField": "Chọn một trường để đánh dấu.",
+					"noBlock": "chưa chọn khối",
+					"label": "Nhãn",
+					"type": "Kiểu",
+					"required": "bắt buộc",
+					"hint": "Gợi ý cho mô hình",
+					"types": {
+						"text": "văn bản",
+						"number": "số",
+						"date": "ngày",
+						"bool": "có/không"
+					},
+					"status": {
+						"placed": "đã đánh dấu",
+						"missing": "chưa đánh dấu",
+						"duplicated": "đánh dấu hai lần",
+						"bound": "gắn với đường dẫn"
+					},
+					"orphans": "Mẫu còn token không có trường: {{tokens}}.",
+					"tokenHint": "Giá trị được ghi vào chỗ của {{token}}.",
+					"placeholderWarning": "Token của trường này không phải dạng {{key}}, nên phải khớp chính xác văn bản của mẫu.",
+					"save": "Lưu trường"
+				},
+				"place": {
+					"title": "Đánh dấu",
+					"selection": "Đã chọn: «{{text}}»",
+					"hint": "Chọn một đoạn của mẫu, hoặc đánh dấu trường cho cả khối.",
+					"selectionAction": "Đánh dấu đoạn chọn",
+					"blockAction": "Đánh dấu cả khối",
+					"remove": "Bỏ token",
+					"useJsonTree": "Chọn đường dẫn trong cây JSON."
+				},
+				"mask": {
+					"title": "Mặt nạ",
+					"fromSample": "Từ ví dụ",
+					"samplePlaceholder": "Dán giá trị thật, ví dụ А 123 АА 777",
+					"maskPlaceholder": "@ ### @@ ###",
+					"preview": "Chuẩn hoá: {{value}}",
+					"short": "Giá trị lấp {{filled}} trên {{total}} vị trí.",
+					"letters": "# là chữ số, @ là chữ Cyrillic, & là chữ Latinh, còn lại là ký tự cố định."
+				},
+				"anchor": {
+					"title": "Mốc",
+					"labelPlaceholder": "Nhãn in cạnh giá trị",
+					"right": "bên phải",
+					"below": "bên dưới",
+					"hint": "Trường văn bản không có mặt nạ được tìm theo nhãn bên cạnh. Tự động hoá áp dụng mốc; phần đánh dấu chỉ ghi lại."
+				},
+				"repeat": {
+					"title": "Nhóm lặp",
+					"none": "không thuộc nhóm",
+					"groupPlaceholder": "tên nhóm, ví dụ items",
+					"markRow": "Lặp hàng này",
+					"clearRow": "Bỏ lặp",
+					"hint": "Hàng lặp được nhân bản một lần cho mỗi phần tử mảng trong kết quả."
+				},
+				"json": {
+					"path": "Đường dẫn JSON",
+					"bind": "Gắn đường dẫn",
+					"available": "{{count}} đường dẫn, {{unbound}} còn trống",
+					"empty": "Biểu mẫu chưa có mẫu JSON. Hãy tải lên trong trình soạn thảo để gắn trường với đường dẫn."
+				},
+				"errors": {
+					"action": "Không đổi được đánh dấu.",
+					"reset": "Không đặt lại được đánh dấu.",
+					"publish": "Không xuất bản được biểu mẫu."
+				}
+			}
+		},
+		"protocolTemplates": {
+			"title": "Biên bản cuộc họp",
+			"description": "Biên bản được tạo từ bản ghi lời theo mẫu: hướng dẫn cho mô hình và các mục mà câu trả lời phải có.",
+			"newTemplate": "Mẫu mới",
+			"builtIn": "Tích hợp",
+			"builtInName": "Biên bản cơ bản",
+			"builtInDescription": "Người tham gia, thảo luận, quyết định, việc cần làm và câu hỏi mở. Dùng khi cuộc họp chưa có mẫu riêng.",
+			"default": "Mặc định",
+			"sectionCount": "Số mục: {{count}}",
+			"setAsDefault": "Đặt làm mặc định",
+			"editTemplate": "Sửa mẫu",
+			"deleteTemplate": "Xóa mẫu",
+			"noPermission": {
+				"title": "Bạn không có quyền sửa mẫu biên bản",
+				"description": "Hãy đề nghị quản trị viên dự án cấp quyền sửa dự án."
+			},
+			"empty": {
+				"title": "Chưa có mẫu nào",
+				"description": "Tạo mẫu để có biên bản với các mục mà nhóm của bạn cần.",
+				"createTemplate": "Tạo mẫu"
+			},
+			"table": {
+				"name": "Tên",
+				"description": "Mô tả",
+				"sections": "Các mục"
+			},
+			"form": {
+				"createTitle": "Mẫu biên bản mới",
+				"editTitle": "Sửa mẫu biên bản",
+				"description": "Mô hình viết biên bản từ bản ghi lời theo hướng dẫn và các mục này.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "Ví dụ: Lập kế hoạch tuần",
+				"descriptionLabel": "Mô tả",
+				"descriptionPlaceholder": "Mẫu này dùng để làm gì",
+				"optional": "(không bắt buộc)",
+				"instructionLabel": "Hướng dẫn cho mô hình",
+				"instructionPlaceholder": "Tóm tắt cuộc họp từ bản ghi lời. Không bịa ra sự việc không có trong đó.",
+				"instructionHint": "Nêu cách viết: giọng điệu, độ dài, điều cần chú ý. Sự việc chỉ lấy từ bản ghi lời.",
+				"sectionsLabel": "Các mục",
+				"sectionsHint": "Mô hình trả về các tiêu đề này theo đúng thứ tự. Tối đa 12 mục.",
+				"addSection": "Thêm mục",
+				"sectionTitlePlaceholder": "Tiêu đề mục",
+				"sectionHintPlaceholder": "Nội dung thuộc mục này",
+				"moveUp": "Lên",
+				"moveDown": "Xuống",
+				"removeSection": "Xóa mục",
+				"defaultLabel": "Dùng mặc định cho cuộc họp mới",
+				"defaultHint": "Mẫu mặc định được chọn sẵn khi tạo biên bản.",
+				"cancel": "Hủy",
+				"save": "Lưu",
+				"create": "Tạo mẫu",
+				"errors": {
+					"nameTaken": "Đã có mẫu cùng tên.",
+					"invalid": "Kiểm tra các trường: cần có tên và hướng dẫn, tối đa 12 mục.",
+					"saveFailed": "Không thể lưu mẫu. Vui lòng thử lại."
+				}
+			},
+			"deleteDialog": {
+				"title": "Xóa mẫu biên bản",
+				"confirmPrefix": "Mẫu",
+				"confirmSuffix": "sẽ bị xóa. Các biên bản đã tạo vẫn giữ nguyên.",
+				"defaultHint": "Mẫu này là mặc định. Cho đến khi chọn mẫu khác, biên bản mới dùng mẫu cơ bản.",
+				"cancel": "Hủy",
+				"delete": "Xóa mẫu",
+				"deleteFailed": "Không thể xóa mẫu. Vui lòng thử lại."
+			}
+		}
+	},
+	"taskStatuses": {
+		"deleteDialog": {
+			"title": "Xóa trạng thái",
+			"confirmTextPrefix": "Xóa",
+			"confirmTextSuffix": "? Nhiệm vụ đang dùng trạng thái này sẽ mất trạng thái của chúng. Hành động này không thể hoàn tác.",
+			"deleteFailed": "Xóa trạng thái thất bại. Vui lòng thử lại.",
+			"isDefault": "Không thể xóa trạng thái mặc định. Hãy đặt một trạng thái khác làm mặc định trước.",
+			"inUseByAutomation": "Trạng thái này đang được một quy tắc tự động hóa sử dụng. Hãy cập nhật hoặc xóa quy tắc đó trước.",
+			"cancel": "Hủy",
+			"deleteStatus": "Xóa trạng thái"
+		},
+		"formDialog": {
+			"editTitle": "Chỉnh sửa trạng thái",
+			"createTitle": "Tạo trạng thái",
+			"editDescription": "Cập nhật trạng thái quy trình này.",
+			"createDescription": "Thêm một trạng thái mới vào quy trình của dự án.",
+			"nameLabel": "Tên",
+			"namePlaceholder": "vd: Đang review",
+			"categoryLabel": "Danh mục",
+			"colorLabel": "Màu sắc",
+			"customColorTitle": "Màu tùy chỉnh",
+			"cancel": "Hủy",
+			"saveChanges": "Lưu thay đổi",
+			"createStatus": "Tạo trạng thái",
+			"errors": {
+				"nameInvalid": "Tên trạng thái trống hoặc không hợp lệ.",
+				"categoryInvalid": "Danh mục đã chọn không hợp lệ.",
+				"saveFailed": "Lưu trạng thái thất bại. Vui lòng thử lại."
+			}
+		}
+	},
+	"team": {
+		"title": "Đội nhóm",
+		"subtitle": "Quản lý thành viên và vai trò của dự án",
+		"addMember": "Thêm thành viên",
+		"memberCount_one": "{{count}} thành viên",
+		"memberCount_other": "{{count}} thành viên",
+		"empty": {
+			"title": "Chưa có thành viên nào",
+			"description": "Thêm đồng đội hoặc AI agent vào dự án này để bắt đầu.",
+			"addFirstMember": "Thêm thành viên đầu tiên"
+		},
+		"addMemberDialog": {
+			"title": "Thêm thành viên",
+			"description": "Chọn một người dùng và gán vai trò cho họ trong dự án này.",
+			"userLabel": "Người dùng",
+			"change": "Thay đổi",
+			"searchPlaceholder": "Tìm theo tên hoặc tên đăng nhập…",
+			"noUsersMatch": "Không có người dùng nào khớp với tìm kiếm của bạn.",
+			"noUsersAvailable": "Không có người dùng nào để thêm.",
+			"loadingMore": "Đang tải…",
+			"roleLabel": "Vai trò",
+			"cancel": "Hủy",
+			"addMember": "Thêm thành viên",
+			"errors": {
+				"addFailed": "Thêm thành viên thất bại. Vui lòng thử lại.",
+				"alreadyAdded": "Người dùng hoặc agent này đã là thành viên của dự án.",
+				"roleForbidden": "Bạn không có quyền gán một trong các vai trò này.",
+				"roleNotFound": "Vai trò đó không còn tồn tại. Vui lòng chọn vai trò khác."
+			},
+			"modeUser": "Người dùng",
+			"modeAgent": "Agent AI",
+			"agentLabel": "Agent",
+			"noAgentsAvailable": "Không có agent toàn cục nào để mời.",
+			"modeServiceAccount": "Tài khoản dịch vụ",
+			"serviceAccountLabel": "Tài khoản dịch vụ",
+			"noServiceAccountsAvailable": "Không có tài khoản dịch vụ nào để thêm.",
+			"searchAgentsPlaceholder": "Tìm theo tên hoặc handle…",
+			"noAgentsMatch": "Không có agent nào khớp với tìm kiếm.",
+			"searchServiceAccountsPlaceholder": "Tìm theo tên hoặc mô tả…",
+			"noServiceAccountsMatch": "Không có tài khoản dịch vụ nào khớp với tìm kiếm."
+		},
+		"roleChip": {
+			"changeRole": "Đổi vai trò",
+			"dialogDescription": "Chọn vai trò cho {{name}}. Thành viên luôn giữ ít nhất một vai trò.",
+			"assign": "Gán vai trò",
+			"assigning": "Đang gán…",
+			"errors": {
+				"memberNotFound": "Thành viên này không còn thuộc dự án nữa.",
+				"roleForbidden": "Bạn không có quyền gán hoặc gỡ một trong các vai trò này.",
+				"roleNotFound": "Vai trò đó không còn tồn tại.",
+				"changeFailed": "Đổi vai trò thất bại."
+			}
+		},
+		"memberRow": {
+			"removeMember": "Xóa thành viên",
+			"agentBadge": "Tác nhân",
+			"actions": "Thao tác với thành viên",
+			"serviceAccountBadge": "Tài khoản dịch vụ"
+		},
+		"removeDialog": {
+			"title": "Xóa thành viên",
+			"removePrefix": "Xóa",
+			"fromInfix": "khỏi",
+			"confirmSuffix": "? Họ sẽ mất quyền truy cập ngay lập tức.",
+			"removeFailed": "Xóa thành viên thất bại. Vui lòng thử lại.",
+			"cancel": "Hủy",
+			"remove": "Xóa"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view members",
+			"description": "Ask a project admin to grant you the project.members.read permission."
+		},
+		"descriptionChip": {
+			"edit": "Chỉnh sửa mô tả",
+			"title": "Mô tả",
+			"hint": "Hiển thị cho Jev khi quyết định có nên giao nhiệm vụ cho người này ở chế độ Tự động hay không.",
+			"placeholder": "Người này làm công việc gì?",
+			"save": "Lưu",
+			"saveFailed": "Không thể lưu mô tả."
+		},
+		"filters": {
+			"searchPlaceholder": "Tìm theo tên hoặc tên người dùng…",
+			"searchLabel": "Tìm thành viên",
+			"roleLabel": "Lọc theo vai trò",
+			"allRoles": "Tất cả",
+			"clearSearch": "Xóa tìm kiếm",
+			"showingOf": "Hiển thị {{shown}} / {{total}}"
+		},
+		"noMatch": {
+			"title": "Không có thành viên phù hợp",
+			"description": "Hãy thử từ khóa hoặc bộ lọc vai trò khác.",
+			"clear": "Xóa bộ lọc"
+		}
+	},
+	"aiChat": {
+		"chatWithAgent": "Trò chuyện với AI Agent",
+		"newConversation": "Hội thoại mới",
+		"agentLabel": "Agent",
+		"selectAgentPlaceholder": "Chọn một agent…",
+		"selectAgentFirst": "Vui lòng chọn một agent trước.",
+		"noAgentsAvailable": "Chưa có agent nào khả dụng.",
+		"autoAgent": "Tự động",
+		"resolvingAgent": "Đang chọn tác nhân…"
+	},
+	"taskTypes": {
+		"deleteDialog": {
+			"title": "Xóa loại nhiệm vụ",
+			"confirmTextPrefix": "Xóa",
+			"confirmTextSuffix": "? Nhiệm vụ đang dùng loại này sẽ mất gán loại của chúng. Hành động này không thể hoàn tác.",
+			"deleteFailed": "Xóa loại nhiệm vụ thất bại. Vui lòng thử lại.",
+			"isDefault": "Không thể xóa loại mặc định. Hãy đặt một loại khác làm mặc định trước.",
+			"isSystem": "Không thể xóa loại hệ thống.",
+			"cancel": "Hủy",
+			"deleteType": "Xóa loại"
+		},
+		"formDialog": {
+			"editTitle": "Chỉnh sửa loại nhiệm vụ",
+			"createTitle": "Tạo loại nhiệm vụ",
+			"editDescription": "Cập nhật loại nhiệm vụ này.",
+			"createDescription": "Thêm một loại mới để phân loại nhiệm vụ trong dự án này.",
+			"nameLabel": "Tên",
+			"namePlaceholder": "vd: Bug, Feature, Story",
+			"iconLabel": "Biểu tượng",
+			"optional": "(tùy chọn)",
+			"clear": "Xóa",
+			"colorLabel": "Màu sắc",
+			"customColorTitle": "Màu tùy chỉnh",
+			"descriptionLabel": "Mô tả",
+			"descriptionPlaceholder": "Mô tả khi nào nên dùng loại này…",
+			"cancel": "Hủy",
+			"saveChanges": "Lưu thay đổi",
+			"createType": "Tạo loại",
+			"errors": {
+				"nameInvalid": "Tên loại trống hoặc không hợp lệ.",
+				"nameReserved": "Tên đó được dành riêng cho một loại tích hợp sẵn.",
+				"saveFailed": "Lưu loại nhiệm vụ thất bại. Vui lòng thử lại.",
+				"isSystem": "Không thể chỉnh sửa loại hệ thống."
+			}
+		}
+	},
+	"taskDetail": {
+		"common": {
+			"empty": "Trống",
+			"dash": "—",
+			"unassigned": "Chưa giao",
+			"none": "Không có"
+		},
+		"notFound": {
+			"title": "Không tìm thấy nhiệm vụ",
+			"description": "Nhiệm vụ này có thể đã bị xóa hoặc liên kết không hợp lệ.",
+			"ariaLabel": "Chi tiết nhiệm vụ",
+			"backToProject": "Quay lại dự án",
+			"projectFallback": "Dự án"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this task",
+			"description": "Ask a project admin to grant you the tasks.read permission."
+		},
+		"header": {
+			"created": "Đã tạo {{date}}",
+			"copied": "Đã sao chép!",
+			"share": "Chia sẻ",
+			"taskActions": "Thao tác nhiệm vụ",
+			"delete": "Xóa",
+			"closeTaskDetail": "Đóng chi tiết nhiệm vụ",
+			"deleteDialog": {
+				"title": "Xóa nhiệm vụ?",
+				"description": "Thao tác này sẽ xóa vĩnh viễn \"{{title}}\" và toàn bộ dữ liệu của nó. Hành động này không thể hoàn tác.",
+				"cancel": "Hủy",
+				"delete": "Xóa"
+			}
+		},
+		"properties": {
+			"title": "Thuộc tính",
+			"status": "Trạng thái",
+			"dates": "Ngày tháng",
+			"type": "Loại",
+			"assignees": "Người được giao",
+			"importance": "Mức độ quan trọng",
+			"none": "Không có",
+			"storyPoints": "Story Points",
+			"tags": "Thẻ",
+			"reporter": "Người báo cáo",
+			"sprint": "Sprint",
+			"productBacklog": "Product Backlog",
+			"sprintNotStarted": "(chưa bắt đầu)",
+			"epic": "Epic",
+			"viewEpic": "Xem epic",
+			"removeEpic": "Gỡ epic",
+			"parent": "Nhiệm vụ cha",
+			"viewParent": "Xem nhiệm vụ cha",
+			"removeParent": "Gỡ nhiệm vụ cha",
+			"addFields": "Thêm trường",
+			"autoAssign": "Tự động",
+			"sprintGroup": {
+				"active": "Đang hoạt động",
+				"planned": "Sắp tới",
+				"completed": "Đã hoàn thành"
+			}
+		},
+		"description": {
+			"title": "Mô tả",
+			"writeWithAI": "Viết bằng AI",
+			"writeWithAIDialog": {
+				"searchAgents": "Tìm agent…",
+				"title": "Viết bằng AI",
+				"description": "Chọn một agent để viết mô tả nhiệm vụ.",
+				"noAgents": "Chưa có agent nào được cấu hình cho dự án này.",
+				"cancel": "Hủy",
+				"starting": "Đang bắt đầu...",
+				"writeButton": "Viết mô tả"
+			}
+		},
+		"subtasks": {
+			"title": "Nhiệm vụ con",
+			"addButton": "Thêm nhiệm vụ con",
+			"titlePlaceholder": "Tiêu đề nhiệm vụ con…",
+			"empty": "Chưa có nhiệm vụ con nào",
+			"loadMore": "Tải thêm công việc con",
+			"loadingMore": "Đang tải thêm…"
+		},
+		"links": {
+			"title": "Nhiệm vụ liên kết",
+			"addButton": "Thêm liên kết",
+			"openTask": "Mở nhiệm vụ",
+			"removeLink": "Gỡ liên kết",
+			"empty": "Không có nhiệm vụ liên kết",
+			"errors": {
+				"alreadyExists": "Liên kết này đã tồn tại.",
+				"cannotLinkSelf": "Không thể liên kết một nhiệm vụ với chính nó.",
+				"crossProject": "Chỉ có thể liên kết các nhiệm vụ trong cùng một dự án.",
+				"createFailed": "Không thể thêm liên kết. Vui lòng thử lại.",
+				"notFound": "Liên kết này đã bị gỡ bỏ.",
+				"deleteFailed": "Không thể gỡ liên kết. Vui lòng thử lại."
+			}
+		},
+		"attachments": {
+			"title": "Tệp đính kèm",
+			"uploadLabel": "Tải lên tệp đính kèm",
+			"dropZoneTitle": "Thả tệp của bạn vào đây để tải lên",
+			"dropZoneSubtitle": "hoặc nhấp để chọn",
+			"previewLabel": "Xem trước {{fileName}}",
+			"downloadLabel": "Tải xuống {{fileName}}",
+			"deleteLabel": "Xóa {{fileName}}",
+			"unitBytes_one": "{{count}} B",
+			"unitBytes_other": "{{count}} B",
+			"unitKilobytes": "{{value}} KB",
+			"unitMegabytes": "{{value}} MB",
+			"errors": {
+				"invalid": "Không thể tải lên tệp này. Vui lòng chọn tệp khác.",
+				"uploadFailed": "Không thể tải lên tệp. Vui lòng thử lại.",
+				"notFound": "Tệp đính kèm này đã bị xóa.",
+				"deleteFailed": "Không thể xóa tệp đính kèm. Vui lòng thử lại."
+			}
+		},
+		"addFieldDialog": {
+			"title": "Tạo trường tùy chỉnh",
+			"displayNameLabel": "Tên hiển thị",
+			"displayNamePlaceholder": "vd: Nhãn phát hành",
+			"fieldKeyLabel": "Khóa trường",
+			"fieldKeyPlaceholder": "release_tag",
+			"fieldTypeLabel": "Loại trường",
+			"requiredLabel": "Bắt buộc",
+			"cancel": "Hủy",
+			"creating": "Đang tạo…",
+			"createField": "Tạo trường",
+			"fieldTypes": {
+				"text": "Văn bản",
+				"number": "Số",
+				"date": "Ngày",
+				"checkbox": "Checkbox",
+				"select": "Chọn",
+				"multiSelect": "Chọn nhiều",
+				"url": "URL",
+				"longText": "Văn bản dài"
+			}
+		},
+		"addTaskLinkModal": {
+			"title": "Liên kết nhiệm vụ",
+			"relationship": "Quan hệ",
+			"searchPlaceholder": "Tìm nhiệm vụ theo tiêu đề hoặc số...",
+			"loadingTasks": "Đang tải nhiệm vụ…",
+			"noTasksFound": "Không tìm thấy nhiệm vụ nào",
+			"loadError": "Không thể tải công việc. Vui lòng thử lại.",
+			"linkTypes": {
+				"blocks": {
+					"label": "Chặn",
+					"description": "Nhiệm vụ này phải hoàn thành trước nhiệm vụ kia"
+				},
+				"isBlockedBy": {
+					"label": "Bị chặn bởi",
+					"description": "Nhiệm vụ này không thể bắt đầu cho đến khi nhiệm vụ kia hoàn thành"
+				},
+				"relatesTo": {
+					"label": "Liên quan đến",
+					"description": "Các nhiệm vụ này có liên quan nhưng không phụ thuộc nhau"
+				},
+				"duplicates": {
+					"label": "Trùng lặp",
+					"description": "Nhiệm vụ này là bản trùng lặp của nhiệm vụ kia"
+				}
+			}
+		},
+		"propertyField": {
+			"dateEditor": {
+				"dueTime": "Giờ hạn",
+				"clearTime": "Xóa giờ",
+				"datePlaceholder": "Ngày",
+				"clearDate": "Xóa ngày",
+				"startDate": "Ngày bắt đầu",
+				"dueDate": "Ngày đến hạn",
+				"clearDates": "Xóa ngày"
+			},
+			"storyPointsEditor": {
+				"decrease": "Giảm story points",
+				"increase": "Tăng story points"
+			},
+			"tagsEditor": {
+				"addTag": "Thêm thẻ",
+				"addTagPlaceholder": "Thêm thẻ..."
+			},
+			"multiSelectEditor": {
+				"addOption": "Thêm tùy chọn"
+			}
+		},
+		"panel": {
+			"priority": "Độ ưu tiên",
+			"assignee": "Người được giao",
+			"assigned": "Đã giao",
+			"sprint": "Sprint",
+			"created": "Đã tạo",
+			"updated": "Đã cập nhật"
+		},
+		"activity": {
+			"none": "không có",
+			"system": "Hệ thống",
+			"created": "đã tạo nhiệm vụ này",
+			"deleted": "đã xóa nhiệm vụ này",
+			"updated": "đã cập nhật nhiệm vụ này",
+			"changedStatus": "đã đổi trạng thái từ \"{{oldVal}}\" thành \"{{newVal}}\"",
+			"setStatus": "đã đặt trạng thái thành \"{{newVal}}\"",
+			"clearedStatus": "đã xóa trạng thái",
+			"changedType": "đã đổi loại từ \"{{oldVal}}\" thành \"{{newVal}}\"",
+			"setType": "đã đặt loại thành \"{{newVal}}\"",
+			"clearedType": "đã xóa loại",
+			"renamed": "đã đổi tên từ \"{{oldVal}}\" thành \"{{newVal}}\"",
+			"setTitle": "đã đặt tiêu đề thành \"{{newVal}}\"",
+			"changedPriority": "đã đổi độ ưu tiên từ {{oldVal}} thành {{newVal}}",
+			"setPriority": "đã đặt độ ưu tiên thành {{newVal}}",
+			"changedAssignee": "đã đổi người được giao từ {{oldName}} thành {{newName}}",
+			"assignedTo": "đã giao cho {{newName}}",
+			"removedAssignee": "đã gỡ người được giao {{oldName}}",
+			"changedReporter": "đã đổi người báo cáo từ {{oldName}} thành {{newName}}",
+			"setReporter": "đã đặt người báo cáo thành {{newName}}",
+			"removedReporter": "đã gỡ người báo cáo {{oldName}}",
+			"movedSprint": "đã chuyển từ sprint \"{{oldSprint}}\" sang \"{{newSprint}}\"",
+			"addedToSprint": "đã thêm vào sprint \"{{newSprint}}\"",
+			"removedFromSprint": "đã gỡ khỏi sprint \"{{oldSprint}}\"",
+			"setParentTask": "đã đặt nhiệm vụ cha",
+			"removedParentTask": "đã gỡ nhiệm vụ cha",
+			"changedDueDate": "đã đổi ngày đến hạn từ {{oldVal}} thành {{newVal}}",
+			"setDueDate": "đã đặt ngày đến hạn thành {{newVal}}",
+			"removedDueDate": "đã gỡ ngày đến hạn",
+			"changedStartDate": "đã đổi ngày bắt đầu từ {{oldVal}} thành {{newVal}}",
+			"setStartDate": "đã đặt ngày bắt đầu thành {{newVal}}",
+			"removedStartDate": "đã gỡ ngày bắt đầu",
+			"updatedDescription": "đã cập nhật mô tả",
+			"updatedTags": "đã cập nhật thẻ",
+			"updatedCustomFields": "đã cập nhật trường tùy chỉnh",
+			"updatedField": "đã cập nhật {{field}}",
+			"addedAttachment": "đã thêm tệp đính kèm",
+			"addedAttachmentNamed": "đã thêm tệp đính kèm: {{fileName}}",
+			"removedAttachment": "đã gỡ tệp đính kèm",
+			"removedAttachmentNamed": "đã gỡ tệp đính kèm: {{fileName}}",
+			"linkTypeBlocks": "chặn",
+			"linkTypeRelatedTo": "liên quan đến",
+			"linkTypeDuplicates": "trùng lặp",
+			"addedTaskLink": "đã thêm liên kết nhiệm vụ ({{linkType}})",
+			"removedTaskLink": "đã gỡ liên kết nhiệm vụ",
+			"startedAiSession": "đã bắt đầu một phiên AI",
+			"watchSession": "Theo dõi phiên",
+			"madeChange": "đã thực hiện một thay đổi",
+			"descriptionChangeDiff": "Thay đổi mô tả",
+			"autoAssignSkippedLowConfidence": "không thể tự tin chọn người được giao ({{confidence}}% độ tin cậy) — nhiệm vụ vẫn chưa được giao",
+			"autoAssignSkipped": "đã bỏ qua tự động giao việc — nhiệm vụ vẫn chưa được giao"
+		},
+		"searchableList": {
+			"searchPlaceholder": "Tìm kiếm…",
+			"noResults": "Không có kết quả"
+		},
+		"git": {
+			"branches": "Nhánh",
+			"pullRequests": "Pull request",
+			"linkBranch": "Liên kết nhánh",
+			"newBranch": "Nhánh mới",
+			"linkPullRequest": "Liên kết pull request",
+			"noBranches": "Chưa có nhánh nào được liên kết.",
+			"noPullRequests": "Chưa có pull request nào được liên kết.",
+			"by": "bởi {{author}}",
+			"unlink": "Hủy liên kết",
+			"unlinkPullRequest": "Hủy liên kết pull request {{name}}",
+			"unlinkBranch": "Hủy liên kết nhánh {{name}}",
+			"copyCheckout": "Sao chép lệnh checkout",
+			"copy": "Sao chép",
+			"copied": "Đã sao chép",
+			"state": {
+				"open": "Đang mở",
+				"draft": "Bản nháp",
+				"merged": "Đã hợp nhất",
+				"closed": "Đã đóng"
+			},
+			"ci": {
+				"passing": "CI đạt",
+				"failing": "CI lỗi",
+				"pending": "CI đang chạy",
+				"failingNames": "Lỗi: {{names}}",
+				"counts": "{{passed}}/{{total}} kiểm tra đạt"
+			},
+			"forms": {
+				"selectRepository": "Chọn một kho mã…",
+				"cancel": "Hủy",
+				"pullRequest": "Pull request",
+				"pullRequestHint": "Dán liên kết pull request hoặc nhập số của nó.",
+				"willLink": "Sẽ liên kết {{what}} từ {{repository}}",
+				"repository": "Kho mã",
+				"linkPullRequest": "Liên kết pull request",
+				"existingBranch": "Nhánh có sẵn",
+				"branchHint": "Nhập tên nhánh hoặc dán liên kết đến nhánh.",
+				"linkBranch": "Liên kết nhánh",
+				"branchType": "Loại",
+				"branchName": "Tên nhánh",
+				"branchFrom": "Tạo từ",
+				"branchFromHint": "Tùy chọn — mặc định là nhánh mặc định của kho mã.",
+				"createBranch": "Tạo nhánh",
+				"orLocally": "Hoặc tạo cục bộ"
+			},
+			"errors": {
+				"notFound": "Không tìm thấy trong kho mã đó.",
+				"rejected": "Nền tảng Git đã từ chối yêu cầu cho kho mã này.",
+				"unavailable": "Nhà cung cấp Git tạm thời không khả dụng. Hãy thử lại.",
+				"noIdentity": "Không có danh tính Git nào có thể hoạt động trên kho mã này.",
+				"forbidden": "Bạn không có quyền thực hiện việc đó.",
+				"generic": "Đã xảy ra lỗi. Hãy thử lại.",
+				"repoNotLinked": "\"{{repository}}\" chưa được liên kết với dự án này.",
+				"selectRepository": "Chọn một kho mã.",
+				"invalidNumber": "Nhập một số hoặc dán liên kết.",
+				"branchRequired": "Nhập tên nhánh hoặc dán liên kết.",
+				"createRefused": "Nền tảng không thể tạo nhánh đó (tên có thể đã tồn tại hoặc không hợp lệ)."
+			}
+		}
+	},
+	"portForwardDetail": {
+		"notFound": {
+			"title": "Không tìm thấy chuyển tiếp cổng",
+			"description": "Chuyển tiếp cổng này có thể đã bị xóa hoặc liên kết không hợp lệ.",
+			"ariaLabel": "Chi tiết chuyển tiếp cổng",
+			"backToEnvironment": "Quay lại môi trường"
+		},
+		"noPermission": {
+			"title": "You don't have access to this environment",
+			"description": "Ask a project admin to grant you access before you can view this port forward."
+		},
+		"tabs": {
+			"overview": "Tổng quan",
+			"comments": "Bình luận"
+		},
+		"overview": {
+			"containerPort": "Cổng container {{port}}",
+			"hostPort": "Cổng máy chủ",
+			"unassigned": "Chưa được gán",
+			"createdAt": "Đã tạo {{date}}",
+			"open": "Mở",
+			"delete": "Xóa",
+			"deleteDialog": {
+				"title": "Xóa chuyển tiếp cổng?",
+				"description_one": "Thao tác này cũng sẽ xóa {{count}} bình luận được thực hiện qua chuyển tiếp cổng này. Không thể hoàn tác hành động này.",
+				"description_other": "Thao tác này cũng sẽ xóa {{count}} bình luận được thực hiện qua chuyển tiếp cổng này. Không thể hoàn tác hành động này.",
+				"cancel": "Hủy",
+				"confirm": "Xóa"
+			}
+		},
+		"comments": {
+			"empty": "Chưa có bình luận nào. Cài đặt tiện ích mở rộng trình duyệt Interstorm PRO để bình luận trực tiếp trên các phần tử của bản xem trước chuyển tiếp cổng này.",
+			"status": {
+				"open": "Đang mở",
+				"resolved": "Đã giải quyết"
+			},
+			"replyCount_one": "{{count}} phản hồi",
+			"replyCount_other": "{{count}} phản hồi",
+			"resolve": "Giải quyết",
+			"reopen": "Mở lại",
+			"createTask": "Tạo tác vụ",
+			"taskCreated": "Đã tạo tác vụ",
+			"errors": {
+				"alreadyHasTask": "Đã có nhiệm vụ được tạo cho bình luận này.",
+				"creationInProgress": "Việc tạo nhiệm vụ cho bình luận này đang được xử lý.",
+				"createTaskFailed": "Không thể tạo nhiệm vụ. Vui lòng thử lại."
+			}
+		}
+	},
+	"commentDetail": {
+		"notFound": {
+			"title": "Không tìm thấy bình luận",
+			"description": "Bình luận này có thể đã bị xóa hoặc liên kết không hợp lệ.",
+			"ariaLabel": "Chi tiết bình luận",
+			"backToPortForward": "Quay lại chuyển tiếp cổng"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view this comment",
+			"description": "Ask a project admin to grant you the annotations.read permission."
+		},
+		"header": {
+			"createdAt": "Đã bình luận {{date}}"
+		},
+		"context": {
+			"title": "Bối cảnh",
+			"pagePath": "Trang",
+			"elementSelector": "Bộ chọn phần tử",
+			"accessibleName": "Tên truy cập",
+			"consoleErrors": "Lỗi bảng điều khiển",
+			"noConsoleErrors": "Không ghi nhận lỗi bảng điều khiển nào",
+			"failedRequests": "Yêu cầu thất bại",
+			"noFailedRequests": "Không ghi nhận yêu cầu thất bại nào"
+		},
+		"thread": {
+			"replyPlaceholder": "Viết phản hồi…",
+			"reply": "Trả lời",
+			"errors": {
+				"bodyEmpty": "Phản hồi không được để trống.",
+				"replyFailed": "Không thể đăng phản hồi. Vui lòng thử lại."
+			}
+		},
+		"actions": {
+			"create": "Tạo",
+			"createConversation": "Tạo cuộc trò chuyện",
+			"copyLink": "Sao chép liên kết",
+			"linkCopied": "Đã sao chép!"
+		}
+	},
+	"epicPicker": {
+		"searchPlaceholder": "Tìm kiếm epic…",
+		"noEpicsFound": "Không tìm thấy epic phù hợp",
+		"noEpicsYet": "Dự án này chưa có epic nào",
+		"loadingMore": "Đang tải…"
+	},
+	"board": {
+		"common": {
+			"none": "Không có"
+		},
+		"view": {
+			"noTasks": "Không có nhiệm vụ",
+			"loading": "Đang tải…",
+			"viewMore": "Xem thêm",
+			"expandColumn": "Mở rộng cột",
+			"collapseColumn": "Thu gọn cột"
+		},
+		"taskCard": {
+			"unassigned": "Chưa giao",
+			"priorityLabel": "Độ ưu tiên",
+			"reporterTitle": "Người báo cáo",
+			"epicLabel": "Epic",
+			"noEpic": "Không có Epic",
+			"storyPointsTitle": "Story Points",
+			"moveLeft": "Di chuyển sang cột trước",
+			"moveRight": "Di chuyển sang cột sau"
+		},
+		"taskContextMenu": {
+			"open": "Mở tác vụ",
+			"moveTo": "Di chuyển đến",
+			"status": "Trạng thái",
+			"assignee": "Người được giao",
+			"unassigned": "Chưa giao",
+			"type": "Loại",
+			"priority": "Độ ưu tiên",
+			"epic": "Epic",
+			"noEpic": "Không có Epic",
+			"copyId": "Sao chép mã tác vụ ({{id}})",
+			"copyLink": "Sao chép liên kết",
+			"delete": "Xóa tác vụ"
+		},
+		"listGroup": {
+			"columnHeaders": {
+				"id": "ID",
+				"title": "Tiêu đề"
+			},
+			"loading": "Đang tải…",
+			"viewMore": "Xem thêm",
+			"startSprint": "Bắt đầu sprint",
+			"newSprint": "Sprint mới",
+			"noTasks": "Không có nhiệm vụ"
+		},
+		"taskRow": {
+			"columnHeaders": {
+				"type": "Loại",
+				"importance": "Mức độ quan trọng",
+				"storyPoints": "SP",
+				"status": "Trạng thái",
+				"assignee": "Người được giao",
+				"reporter": "Người báo cáo",
+				"startDate": "Ngày bắt đầu",
+				"dueDate": "Ngày đến hạn",
+				"epic": "Epic",
+				"created": "Đã tạo",
+				"tags": "Thẻ"
+			},
+			"unassigned": "Chưa giao",
+			"noEpic": "Không có Epic"
+		},
+		"addTaskRow": {
+			"addTask": "Thêm nhiệm vụ",
+			"placeholder": "Tiêu đề nhiệm vụ…",
+			"cancel": "Hủy",
+			"create": "Tạo"
+		},
+		"taskTypeSelector": {
+			"noType": "—"
+		},
+		"backlog": {
+			"title": "Product Backlog",
+			"description": "Tất cả công việc chưa được gán vào sprint nào."
+		},
+		"subtasks": {
+			"expand": "Mở rộng {{n}} công việc con",
+			"collapse": "Thu gọn {{n}} công việc con",
+			"progress": "Hoàn thành {{done}}/{{n}} công việc con",
+			"loading": "Đang tải công việc con",
+			"loadError": "Không thể tải công việc con.",
+			"retry": "Thử lại",
+			"matching": "{{n}}/{{total}} công việc con khớp với bộ lọc hiện tại",
+			"noMatch": "Không có công việc con nào khớp với bộ lọc hiện tại",
+			"loadMore": "Tải thêm công việc con",
+			"add": "Thêm công việc con",
+			"addPlaceholder": "Tiêu đề công việc con"
+		}
+	},
+	"conversationsPage": {
+		"back": "Quay lại",
+		"title": "Hội thoại",
+		"triggerChat": "Trò chuyện",
+		"sandboxChip": "trong sandbox",
+		"triggerWriteDescription": "Viết mô tả",
+		"triggerTask": "Nhiệm vụ",
+		"triggerAutomation": "Tự động hóa",
+		"usageTitle": "{{tokens}} token · {{cost}}",
+		"prOpened": "PR đã mở",
+		"moreActions": "Thao tác khác",
+		"tabs": {
+			"label": "Danh sách hội thoại",
+			"dialogs": "Hội thoại",
+			"runs": "Lượt chạy"
+		},
+		"dialogs": {
+			"new": "Hội thoại mới",
+			"empty": {
+				"title": "Chưa có hội thoại nào",
+				"description": "Hãy hỏi agent một câu để bắt đầu — mỗi hội thoại sẽ nằm lại trong danh sách này cùng toàn bộ lịch sử."
+			}
+		},
+		"rename": {
+			"menuLabel": "Đổi tên",
+			"dialogTitle": "Đổi tên cuộc trò chuyện",
+			"placeholder": "Tên cuộc trò chuyện",
+			"cancel": "Hủy",
+			"confirm": "Đổi tên",
+			"renaming": "Đang đổi tên…",
+			"error": "Không thể đổi tên cuộc trò chuyện. Vui lòng thử lại."
+		},
+		"delete": {
+			"menuLabel": "Xóa",
+			"dialogTitle": "Xóa cuộc trò chuyện?",
+			"dialogDescription": "Thao tác này sẽ xóa vĩnh viễn \"{{title}}\" và lịch sử của nó. Không thể hoàn tác.",
+			"cancel": "Hủy",
+			"confirm": "Xóa",
+			"error": "Không thể xóa cuộc trò chuyện. Vui lòng thử lại."
+		},
+		"filters": {
+			"searchAgents": "Tìm agent…",
+			"title": "Bộ lọc",
+			"agent": "Tác nhân",
+			"status": "Trạng thái",
+			"type": "Loại",
+			"dateRange": "Khoảng thời gian",
+			"searchPlaceholder": "Tìm kiếm tin nhắn…",
+			"dateFrom": "Từ ngày",
+			"dateTo": "Đến ngày",
+			"clearAll": "Xóa bộ lọc"
+		},
+		"list": {
+			"noPermission": {
+				"title": "You don't have permission to view conversations",
+				"description": "Ask a project admin to grant you the conversations.read permission."
+			},
+			"empty": {
+				"title": "Chưa có hội thoại nào",
+				"description": "Hội thoại bắt đầu khi một nhiệm vụ được giao cho agent hoặc khi có ai đó nhắn tin cho agent đó."
+			},
+			"emptyFiltered": {
+				"title": "Không có hội thoại phù hợp",
+				"description": "Hãy thử điều chỉnh hoặc xóa bộ lọc của bạn."
+			}
+		},
+		"detail": {
+			"empty": {
+				"title": "Chưa chọn hội thoại nào",
+				"description": "Chọn một hội thoại từ danh sách để xem."
+			}
+		}
+	},
+	"layout": {
+		"shell": {
+			"newSprint": "Sprint mới",
+			"renameView": "Đổi tên chế độ xem",
+			"deleteView": "Xóa chế độ xem",
+			"searchTasksPlaceholder": "Tìm kiếm nhiệm vụ…",
+			"pluginNotAvailable": "Plugin không khả dụng",
+			"columnsTruncated": "Chỉ hiển thị {{max}} cột đầu tiên; một số tác vụ không nằm trong cột nào. Hãy thu hẹp chế độ xem bằng bộ lọc để xem phần còn lại.",
+			"viewErrors": {
+				"isLastView": "Đây là chế độ xem cuối cùng và không thể xóa.",
+				"deleteFailed": "Không thể xóa chế độ xem. Vui lòng thử lại.",
+				"reorderInvalid": "Danh sách chế độ xem đã thay đổi ở nơi khác. Hãy làm mới trang và thử lại.",
+				"reorderFailed": "Không thể sắp xếp lại chế độ xem. Vui lòng thử lại."
+			}
+		},
+		"viewSettings": {
+			"viewSettingsAriaLabel": "Cài đặt chế độ xem",
+			"title": "Cài đặt chế độ xem",
+			"onlyVisibleToYou": "Chỉ bạn nhìn thấy",
+			"chooseFields": "Chọn trường",
+			"back": "← Quay lại",
+			"clearFilters": "Xóa bộ lọc",
+			"display": "Hiển thị",
+			"filters": "Bộ lọc",
+			"noSelection": "—",
+			"titleField": "Tiêu đề",
+			"fieldsLabel": "Trường",
+			"columnByLabel": "Cột theo",
+			"swimlanesLabel": "Swimlane",
+			"sortByLabel": "Sắp xếp theo",
+			"fieldSumLabel": "Tổng trường",
+			"initialSizeLabel": "Kích thước ban đầu",
+			"perPageLabel": "Mỗi trang",
+			"sprintsLabel": "Sprint",
+			"statusesLabel": "Trạng thái",
+			"assigneesLabel": "Người được giao",
+			"taskTypesLabel": "Loại nhiệm vụ",
+			"startDateLabel": "Ngày bắt đầu",
+			"dueDateLabel": "Ngày đến hạn",
+			"importanceLabel": "Mức độ quan trọng",
+			"storyPointsLabel": "Story Points",
+			"tagsLabel": "Thẻ",
+			"reset": "Đặt lại",
+			"saving": "Đang lưu…",
+			"save": "Lưu",
+			"saveOnlyForMe": "Chỉ lưu cho tôi",
+			"saveForEveryone": "Lưu cho mọi người",
+			"sprintFilter": {
+				"noSprints": "Không có sprint",
+				"allSprints": "Tất cả sprint"
+			},
+			"statusFilter": {
+				"noStatuses": "Không có trạng thái",
+				"allStatuses": "Tất cả trạng thái",
+				"clear": "Xóa",
+				"all": "Tất cả"
+			},
+			"assigneeFilter": {
+				"allAssignees": "Tất cả người được giao",
+				"noMembers": "Không có thành viên",
+				"unassigned": "Chưa giao"
+			},
+			"taskTypeFilter": {
+				"normalTypes": "Loại thông thường",
+				"allNormalTypesDynamic": "Tất cả loại thông thường (động)",
+				"systemTypes": "Loại hệ thống",
+				"noTaskTypes": "Không có loại nhiệm vụ"
+			},
+			"customFieldFilter": {
+				"allValues": "Tất cả giá trị",
+				"noOptions": "Không có tùy chọn",
+				"min": "Tối thiểu",
+				"max": "Tối đa",
+				"containsPlaceholder": "Chứa…"
+			},
+			"importanceFilter": {
+				"allLevels": "Tất cả mức độ"
+			},
+			"tagsFilter": {
+				"addTag": "Thêm thẻ",
+				"addTagPlaceholder": "Thêm thẻ..."
+			},
+			"subtasksLabel": "Công việc con",
+			"subtasksCollapsed": "Lồng nhau, thu gọn",
+			"subtasksExpanded": "Lồng nhau, mở rộng",
+			"subtasksHidden": "Ẩn (danh sách phẳng)",
+			"ganttDependenciesLabel": "Mũi tên phụ thuộc",
+			"ganttDependenciesShown": "Hiện",
+			"ganttDependenciesHidden": "Ẩn",
+			"unsavedBadge": "Thay đổi chưa lưu",
+			"unsavedTitle": "Hủy các thay đổi chưa lưu?",
+			"unsavedDescription": "Bạn đã thay đổi cài đặt của chế độ xem này nhưng chưa lưu. Hãy lưu, hoặc hủy để quay lại cài đặt đã lưu gần nhất.",
+			"keepEditing": "Tiếp tục chỉnh sửa",
+			"discard": "Hủy bỏ"
+		},
+		"gantt": {
+			"taskColumnLabel": "Nhiệm vụ",
+			"noTasksToDisplay": "Không có nhiệm vụ để hiển thị",
+			"noDatesSet": "Chưa đặt ngày",
+			"dateRangeTooltip": "{{start}} → {{end}}",
+			"startDateTooltip": "Bắt đầu: {{date}}",
+			"dueDateTooltip": "Đến hạn: {{date}}",
+			"loading": "Đang tải…",
+			"viewMore": "Xem thêm",
+			"zoomLabel": "Thu phóng",
+			"zoom": {
+				"day": "Ngày",
+				"week": "Tuần",
+				"month": "Tháng",
+				"quarter": "Quý",
+				"year": "Năm"
+			},
+			"today": "Hôm nay",
+			"jumpToToday": "Đi tới hôm nay",
+			"quarterLabel": "Q{{n}}",
+			"startsBeforeBlocker": "Bắt đầu trước khi “{{title}}” kết thúc",
+			"resizeStart": "Kéo để đổi ngày bắt đầu",
+			"resizeEnd": "Kéo để đổi ngày đến hạn",
+			"rescheduled": "Đã đổi lịch “{{title}}”",
+			"undo": "Hoàn tác",
+			"rescheduleFailed": "Không thể đổi lịch nhiệm vụ"
+		},
+		"newViewPopover": {
+			"addView": "Thêm chế độ xem",
+			"addViewAriaLabel": "Thêm chế độ xem",
+			"title": "Chế độ xem mới",
+			"viewNameLabel": "Tên chế độ xem",
+			"defaultName": "{{layout}} mới",
+			"layoutLabel": "Bố cục",
+			"creating": "Đang tạo…",
+			"createView": "Tạo chế độ xem",
+			"layouts": {
+				"board": "Bảng",
+				"table": "Bảng dữ liệu",
+				"gantt": "Gantt",
+				"plugin": "Plugin"
+			}
+		},
+		"renameViewDialog": {
+			"title": "Đổi tên chế độ xem",
+			"cancel": "Hủy",
+			"renaming": "Đang đổi tên…",
+			"rename": "Đổi tên"
+		},
+		"startSprintModal": {
+			"title": "Bắt đầu sprint",
+			"alreadyActiveWarning": "\"{{name}}\" đã đang hoạt động trong dự án này. Bắt đầu sprint này sẽ không dừng nó lại.",
+			"nameLabel": "Tên",
+			"goalLabel": "Mục tiêu",
+			"optional": "(tùy chọn)",
+			"goalPlaceholder": "Sprint này nên đạt được điều gì?",
+			"startDateLabel": "Ngày bắt đầu",
+			"endDateLabel": "Ngày kết thúc",
+			"error": "Không thể bắt đầu sprint. Vui lòng thử lại.",
+			"cancel": "Hủy",
+			"starting": "Đang bắt đầu…",
+			"startSprint": "Bắt đầu sprint"
+		},
+		"timeline": {
+			"title": "Dòng thời gian",
+			"description": "Epic và kế hoạch dài hạn trên biểu đồ Gantt."
+		},
+		"sprintDetail": {
+			"notFound": "Không tìm thấy sprint hoặc bạn không có quyền truy cập.",
+			"statusActive": "Đang hoạt động",
+			"statusPlanned": "Bản nháp",
+			"statusCompleted": "Đã hoàn thành",
+			"description": "Sprint {{status}}",
+			"descriptionWithStartDate": "Sprint {{status}} · bắt đầu {{date}}",
+			"editSprint": "Chỉnh sửa sprint",
+			"startSprint": "Bắt đầu sprint",
+			"editSprintModal": {
+				"title": "Chỉnh sửa sprint",
+				"nameLabel": "Tên",
+				"goalLabel": "Mục tiêu",
+				"optional": "(không bắt buộc)",
+				"goalPlaceholder": "Sprint này cần đạt được điều gì?",
+				"startDateLabel": "Ngày bắt đầu",
+				"dueDateLabel": "Ngày đến hạn",
+				"dateRangeError": "Ngày đến hạn không thể trước ngày bắt đầu.",
+				"error": "Không thể cập nhật sprint. Vui lòng thử lại.",
+				"cancel": "Hủy",
+				"saving": "Đang lưu…",
+				"save": "Lưu thay đổi",
+				"delete": "Xóa sprint",
+				"deleteError": "Không thể xóa sprint. Vui lòng thử lại."
+			},
+			"completeSprint": "Hoàn thành sprint",
+			"completeSprintModal": {
+				"title": "Hoàn thành sprint",
+				"willBeMovedTo_one": "{{count}} nhiệm vụ chưa hoàn thành sẽ được chuyển đến:",
+				"willBeMovedTo_other": "{{count}} nhiệm vụ chưa hoàn thành sẽ được chuyển đến:",
+				"noIncompleteTasks": "Không còn nhiệm vụ chưa hoàn thành nào trong sprint này.",
+				"productBacklog": "Product Backlog",
+				"unassignedHint": "Nhiệm vụ sẽ được gỡ khỏi mọi sprint",
+				"cancel": "Hủy",
+				"completing": "Đang hoàn thành…",
+				"completeSprint": "Hoàn thành sprint",
+				"alreadyComplete": "Sprint này đã được hoàn thành.",
+				"completeFailed": "Hoàn thành sprint thất bại. Vui lòng thử lại."
+			},
+			"deleteSprintModal": {
+				"title": "Xóa sprint?",
+				"message": "Sprint \"{{name}}\" sẽ bị xóa vĩnh viễn. Các công việc của nó sẽ quay lại backlog sản phẩm. Hành động này không thể hoàn tác.",
+				"cancel": "Hủy",
+				"confirm": "Xóa sprint",
+				"deleting": "Đang xóa…"
+			}
+		},
+		"conversation": {
+			"agentsFallback": "Agent"
+		}
+	},
+	"priority": {
+		"none": "Không có",
+		"low": "Thấp",
+		"medium": "Trung bình",
+		"high": "Cao",
+		"critical": "Khẩn cấp"
+	},
+	"viewUtils": {
+		"groups": {
+			"backlog": "Backlog",
+			"unassigned": "Chưa giao",
+			"noReporter": "Không có người báo cáo",
+			"noType": "Không có loại",
+			"none": "Không có",
+			"yes": "Có",
+			"no": "Không"
+		},
+		"columnBy": {
+			"status": "Trạng thái",
+			"sprint": "Sprint",
+			"assignee": "Người được giao",
+			"importance": "Mức độ quan trọng",
+			"type": "Loại",
+			"reporter": "Người báo cáo",
+			"tags": "Thẻ"
+		},
+		"sortBy": {
+			"manual": "Thủ công",
+			"importance": "Mức độ quan trọng",
+			"storyPoints": "Story Points",
+			"title": "Tiêu đề",
+			"created": "Đã tạo",
+			"startDate": "Ngày bắt đầu",
+			"dueDate": "Ngày đến hạn"
+		},
+		"swimlanes": {
+			"none": "Không có",
+			"assignee": "Người được giao",
+			"importance": "Mức độ quan trọng",
+			"type": "Loại"
+		},
+		"fieldSum": {
+			"count": "Số lượng",
+			"storyPoints": "Story Points"
+		},
+		"fields": {
+			"assignee": "Người được giao",
+			"status": "Trạng thái",
+			"importance": "Mức độ quan trọng",
+			"storyPoints": "Story Points",
+			"type": "Loại",
+			"epic": "Epic",
+			"reporter": "Người báo cáo",
+			"startDate": "Ngày bắt đầu",
+			"dueDate": "Ngày đến hạn",
+			"created": "Đã tạo",
+			"tags": "Thẻ"
+		}
+	},
+	"automation": {
+		"list": {
+			"title": "Tự động hóa",
+			"subtitle": "Phản ứng với các sự kiện công việc bằng trình kích hoạt, điều kiện và hành động",
+			"newAutomation": "Tự động hóa mới",
+			"empty": {
+				"title": "Chưa có tự động hóa nào",
+				"description": "Tạo một tự động hóa để phản ứng với các sự kiện công việc bằng điều kiện và hành động.",
+				"createFirst": "Tạo tự động hóa đầu tiên của bạn"
+			},
+			"noDescription": "Không có mô tả",
+			"updated": "Đã cập nhật {{time}}",
+			"noPermission": {
+				"title": "You don't have permission to view automations",
+				"description": "Ask a project admin to grant you the workflows.read permission."
+			}
+		},
+		"status": {
+			"active": "Đang hoạt động",
+			"inactive": "Không hoạt động"
+		},
+		"createDialog": {
+			"title": "Tự động hóa mới",
+			"nameLabel": "Tên",
+			"namePlaceholder": "vd: Phân loại lỗi",
+			"descriptionLabel": "Mô tả",
+			"descriptionPlaceholder": "Chi tiết tùy chọn về tự động hóa này…",
+			"cancel": "Hủy",
+			"create": "Tạo"
+		},
+		"deleteDialog": {
+			"title": "Xóa tự động hóa",
+			"body": "Bạn có chắc muốn xóa \"{{name}}\" không? Hành động này không thể hoàn tác.",
+			"cancel": "Hủy",
+			"confirm": "Xóa"
+		},
+		"builder": {
+			"toggleActiveLabel": "Bật hoặc tắt tự động hóa này",
+			"runButton": "Chạy",
+			"genericError": "Đã xảy ra lỗi. Vui lòng thử lại.",
+			"taskLessTriggerConnectionError": "Trình kích hoạt này chưa đặt công việc mục tiêu nên chỉ có thể kết nối với hành động Gọi API hoặc Kích hoạt tác nhân AI — điều kiện và các hành động khác cần một công việc để thực hiện.",
+			"collapseSidebar": "Thu gọn bảng",
+			"expandSidebar": "Mở rộng bảng",
+			"tabGraph": "Sơ đồ",
+			"tabRuns": "Lịch sử chạy",
+			"tabCalls": "Lời gọi",
+			"tabDependencyMap": "Bản đồ phụ thuộc"
+		},
+		"palette": {
+			"title": "Thêm nút",
+			"addTrigger": "Thêm trình kích hoạt",
+			"addCondition": "Thêm điều kiện",
+			"addAction": "Thêm hành động",
+			"builtIn": "Tích hợp sẵn",
+			"plugins": "Plugin",
+			"triggerGroups": {
+				"taskEvents": "Sự kiện công việc",
+				"sprintEvents": "Sự kiện sprint",
+				"scheduleWebhook": "Lịch và webhook",
+				"taskActivity": "Hoạt động & công việc con",
+				"mailEvents": "Thư"
+			},
+			"git": "Git",
+			"actionGroups": {
+				"taskActions": "Công việc",
+				"flowActions": "Luồng & tích hợp",
+				"sprintActions": "Sprint",
+				"documentActions": "Tài liệu",
+				"dataActions": "Dữ liệu",
+				"mailActions": "Thư"
+			}
+		},
+		"nodeKind": {
+			"trigger": "Trình kích hoạt",
+			"condition": "Điều kiện",
+			"action": "Hành động"
+		},
+		"canvas": {
+			"deleteEdge": "Xóa kết nối",
+			"deleteNode": "Xóa nút"
+		},
+		"triggerTypes": {
+			"status_changed": "Trạng thái thay đổi",
+			"task_created": "Công việc được tạo",
+			"assignee_changed": "Người được giao thay đổi",
+			"priority_changed": "Độ ưu tiên thay đổi",
+			"tag_added": "Nhãn được thêm",
+			"due_date_reached": "Đến hạn chót",
+			"predecessor_done": "(Các) công việc trước đã xong",
+			"cron": "Lịch chạy",
+			"api_trigger": "Webhook",
+			"sprint_created": "Sprint được tạo",
+			"sprint_started": "Sprint bắt đầu",
+			"sprint_completed": "Sprint hoàn thành",
+			"sprint_deleted": "Sprint bị xóa",
+			"field_changed": "Trường thay đổi",
+			"comment_added": "Đã thêm bình luận",
+			"link_added": "Đã thêm liên kết",
+			"attachment_added": "Đã thêm tệp đính kèm",
+			"child_changed": "Công việc con thay đổi",
+			"mail_new_message": "Có thư mới"
+		},
+		"actionTypes": {
+			"update_task": "Cập nhật công việc",
+			"trigger_ai_agent": "Kích hoạt tác nhân AI",
+			"call_api": "Gọi API",
+			"wait": "Chờ",
+			"update_sprint": "Cập nhật sprint",
+			"complete_sprint": "Hoàn thành sprint",
+			"create_task": "Tạo công việc con",
+			"link_task": "Liên kết công việc",
+			"add_comment": "Thêm bình luận",
+			"notify": "Gửi thông báo",
+			"docauto_parse_scan": "Phân tích bản quét vào biểu mẫu",
+			"docauto_fill_form": "Điền tài liệu theo biểu mẫu",
+			"docauto_verify_document": "Kiểm tra tài liệu đã điền",
+			"docauto_send_document": "Gửi tài liệu",
+			"drive_folder_files": "Tệp từ thư mục",
+			"mail_send": "Gửi một lá thư",
+			"mail_wait_reply": "Chờ phản hồi"
+		},
+		"nodeConfig": {
+			"save": "Lưu",
+			"cancel": "Hủy",
+			"remove": "Xóa nút",
+			"removeConfirmTitle": "Xóa nút",
+			"removeConfirmBody": "Thao tác này sẽ xóa nút khỏi sơ đồ, cùng với tất cả các kết nối của nó.",
+			"removeConfirmAction": "Xóa",
+			"genericFormHint": "Loại nút này đến từ một plugin chưa khai báo schema cấu hình, nên cài đặt của nó được chỉnh sửa dưới dạng JSON thô. Các plugin khai báo configSchema trong manifest sẽ hiển thị các trường giao diện ở đây thay vào đó.",
+			"trigger": {
+				"anyStatus": "Bất kỳ trạng thái nào",
+				"noConfigNeeded": "Trình kích hoạt này không cần cấu hình — nó tự động chạy khi sự kiện xảy ra.",
+				"statusLabel": "Trạng thái",
+				"tagLabel": "Nhãn",
+				"anyTag": "Bất kỳ nhãn nào",
+				"dueDateOffsetLabel": "Độ lệch (phút)",
+				"dueDateOffsetHint": "0 = đúng hạn chót, âm = trước, dương = sau",
+				"watchedTasksLabel": "Công việc đang theo dõi",
+				"watchedTasksHint": "Kích hoạt khi TẤT CẢ các công việc này đều ở trạng thái \"hoàn thành\"",
+				"addWatchedTaskPlaceholder": "Thêm công việc cần theo dõi…",
+				"targetTaskLabel": "Công việc mục tiêu (tùy chọn)",
+				"targetTaskHint": "Công việc mà tự động hóa này tác động khi tất cả công việc theo dõi ở trên đã hoàn thành — một công việc khác với các công việc trước đó, được đánh giá lại theo trạng thái hiện tại của chính nó. Để trống nếu chỉ nên kết nối tới hành động Gọi API hoặc Kích hoạt tác nhân AI, vốn không cần công việc.",
+				"selectTaskPlaceholder": "Chọn một công việc…",
+				"searchTaskPlaceholder": "Tìm kiếm công việc…",
+				"noTasksFound": "Không tìm thấy công việc phù hợp",
+				"noTasksYet": "Dự án này chưa có công việc nào",
+				"loadingMore": "Đang tải…",
+				"clearTargetTask": "Xóa công việc mục tiêu",
+				"cronExpressionLabel": "Biểu thức cron",
+				"cronExpressionPlaceholder": "*/15 * * * *",
+				"cronExpressionHint": "Cron chuẩn 5 trường (phút giờ ngày-trong-tháng tháng ngày-trong-tuần), tính theo UTC",
+				"cronTargetTaskHint": "Công việc mà tự động hóa này tác động mỗi khi kích hoạt theo lịch. Để trống nếu chỉ nên kết nối tới hành động Gọi API hoặc Kích hoạt tác nhân AI, vốn không cần công việc.",
+				"apiTriggerTargetTaskHint": "Công việc mà tự động hóa này tác động mỗi khi webhook bên dưới được gọi. Để trống nếu chỉ nên kết nối tới hành động Gọi API hoặc Kích hoạt tác nhân AI, vốn không cần công việc.",
+				"webhookUrlLabel": "URL webhook",
+				"webhookTokenLabel": "Token webhook",
+				"generateTokenButton": "Tạo token",
+				"regenerateTokenButton": "Tạo lại token",
+				"tokenShownOnceWarning": "Hãy sao chép token này ngay — nó sẽ không hiển thị lại nữa.",
+				"copy": "Sao chép",
+				"copied": "Đã sao chép",
+				"webhookTokenHeaderHint": "Gửi token này trong header X-Webhook-Token khi gọi webhook.",
+				"inputFieldsLabel": "Trường khi kích hoạt",
+				"inputFieldsHint": "Các khóa mà bên gọi gửi dưới dạng JSON object. Mỗi khóa trở thành {{event.<khóa>}} cho toàn đồ thị và là một trường điều kiện; toàn thân body đến dưới dạng {{event.raw}}.",
+				"inputKeyLabel": "Khóa trường",
+				"inputKeyMissing": "Mỗi trường cần một khóa",
+				"inputKeyInvalid": "Khóa chỉ được chứa chữ cái, chữ số và gạch dưới",
+				"inputKeyReserved": "“raw” được dành riêng cho body của yêu cầu",
+				"inputKeyDuplicate": "Khóa này được khai báo hai lần",
+				"inputEnumNeedsString": "Chỉ trường kiểu chữ mới liệt kê giá trị cho phép",
+				"inputIdempotencyUnknown": "Trường khóa trùng lặp phải là một trong các trường đã khai báo",
+				"inputTypes": {
+					"string": "Chữ",
+					"number": "Số",
+					"bool": "Có / Không"
+				},
+				"inputRemove": "Xóa trường",
+				"inputRequiredLabel": "Bắt buộc",
+				"inputEnumLabel": "Giá trị cho phép",
+				"inputEnumPlaceholder": "các giá trị, phân tách bằng dấu phẩy",
+				"inputLabelLabel": "Tên trường",
+				"inputLabelHint": "Tên dễ đọc (không bắt buộc)",
+				"inputAdd": "Thêm trường",
+				"idempotencyLabel": "Trường khóa trùng lặp",
+				"idempotencyPlaceholder": "Chọn một trường",
+				"idempotencyNone": "Không chống trùng",
+				"idempotencyHint": "Lần gọi thứ hai với cùng giá trị trong vòng 24 giờ sẽ trả về lần chạy đã bắt đầu thay vì bắt đầu thêm.",
+				"curlLabel": "Ví dụ lời gọi",
+				"curlHint": "Token chỉ hiện một lần khi tạo. Lời gọi thiếu trường bắt buộc bị từ chối trước khi có lần chạy nào.",
+				"tokenSavedHint": "Đã lưu token. Vì lý do bảo mật, token đầy đủ chỉ được hiển thị một lần; hãy tạo lại nếu bạn không còn bản sao.",
+				"loadingToken": "Đang tải token đã lưu…",
+				"noTokenYet": "Chưa có token nào được tạo",
+				"fieldLabel": "Trường theo dõi",
+				"fieldPlaceholder": "Chọn một trường…",
+				"fieldChangedHint": "Chạy khi trường này được chỉnh sửa trên một công việc.",
+				"childChangedHint": "Chạy trên công việc cha khi một công việc con được tạo hoặc đổi trạng thái. Thêm điều kiện về các công việc con để chỉ thực hiện khi, chẳng hạn, tất cả đã hoàn thành.",
+				"childStatusLabel": "Khi công việc con chuyển sang",
+				"changedFields": {
+					"sprint": "Sprint",
+					"due_date": "Hạn chót",
+					"start_date": "Ngày bắt đầu",
+					"title": "Tiêu đề",
+					"story_points": "Điểm story",
+					"reporter": "Người báo cáo",
+					"task_type": "Loại công việc",
+					"parent_task": "Công việc cha",
+					"description": "Mô tả",
+					"custom_fields": "Trường tùy chỉnh"
+				},
+				"mailboxLabel": "Hộp thư",
+				"mailboxAny": "Bất kỳ hộp thư nào của dự án này",
+				"mailboxHint": "Với bất kỳ hộp thư nào, mỗi thư đến dự án đều bắt đầu một lượt chạy. Hộp thư không thuộc dự án nào sẽ không bao giờ bắt đầu.",
+				"mailboxEmpty": "Dự án này chưa có hộp thư — hãy kết nối một hộp ở tab Thư, nếu không trình kích hoạt này không bao giờ chạy.",
+				"mailNoAccess": "Bạn không có quyền đọc thư của dự án này, nên danh sách hộp thư bị ẩn; trình kích hoạt vẫn chạy với mọi hộp thư của dự án."
+			},
+			"condition": {
+				"branchesTitle": "Nhánh",
+				"addBranch": "Thêm nhánh",
+				"branchLabel": "Nhãn nhánh",
+				"elseLabel": "Trường hợp khác (không nhánh nào khớp)",
+				"removeBranch": "Xóa nhánh",
+				"field": "Trường",
+				"operator": "Toán tử",
+				"value": "Giá trị",
+				"addGroup": "Thêm nhóm",
+				"addCondition": "Thêm điều kiện",
+				"removeCondition": "Xóa",
+				"logicAnd": "VÀ",
+				"logicOr": "HOẶC",
+				"logicNot": "KHÔNG",
+				"fields": {
+					"status_id": "Trạng thái",
+					"task_type_id": "Loại công việc",
+					"importance": "Độ ưu tiên",
+					"assignee_ids": "Người được giao",
+					"tags": "Nhãn",
+					"custom_field": "Trường tùy chỉnh",
+					"title": "Tiêu đề",
+					"story_points": "Story points",
+					"sprint_id": "Sprint",
+					"parent_task_id": "Công việc cha",
+					"reporter_id": "Người báo cáo",
+					"start_date": "Ngày bắt đầu",
+					"due_date": "Ngày đến hạn",
+					"sprint_name": "Tên sprint",
+					"sprint_status": "Trạng thái sprint",
+					"sprint_goal": "Mục tiêu sprint",
+					"sprint_start_date": "Ngày bắt đầu sprint",
+					"sprint_end_date": "Ngày kết thúc sprint",
+					"child_count": "Số công việc con",
+					"docauto_status": "Trạng thái tài liệu",
+					"docauto_issue_count": "Số vấn đề",
+					"docauto_disagreement_count": "Số điểm không khớp",
+					"event_field": "Trường kích hoạt"
+				},
+				"eventFieldKeyPlaceholder": "khóa trường, ví dụ order_id",
+				"docautoStatus": {
+					"parsed": "Đã phân tích",
+					"review_required": "Cần xem lại",
+					"approved": "Đã duyệt",
+					"filled": "Đã điền",
+					"failed": "Thất bại",
+					"disputed": "Có tranh chấp"
+				},
+				"dateMode": {
+					"fixed": "Ngày cụ thể",
+					"relative": "Tương đối so với hôm nay"
+				},
+				"relativeHint": "Số ngày từ hôm nay: 0 = bây giờ, 3 = sau 3 ngày, -1 = hôm qua. Dùng \"trước\" với 0 để chỉ quá hạn."
+			},
+			"action": {
+				"memberLabel": "Người được giao",
+				"agentLabel": "Tác nhân",
+				"statusLabel": "Trạng thái",
+				"importanceLabel": "Độ ưu tiên",
+				"tagLabel": "Nhãn",
+				"fieldKeyLabel": "Trường",
+				"valueLabel": "Giá trị",
+				"messageLabel": "Hướng dẫn cho tác nhân",
+				"messagePlaceholder": "vd: Tóm tắt công việc này và đề xuất mức độ ưu tiên.",
+				"methodLabel": "Phương thức",
+				"urlLabel": "URL",
+				"urlPlaceholder": "https://example.com/webhook",
+				"headersLabel": "Tiêu đề",
+				"headerKeyPlaceholder": "Tên tiêu đề",
+				"headerValuePlaceholder": "Giá trị",
+				"addHeader": "Thêm tiêu đề",
+				"bodyLabel": "Nội dung",
+				"secretMenuTitle": "Secret",
+				"noSecrets": "Chưa lưu secret nào",
+				"newSecret": "Secret mới…",
+				"idempotencyKeyLabel": "Khóa idempotency",
+				"idempotencyKeyHint": "Điều nhận diện cùng một nghiệp vụ: {{task.id}} hoặc một trường tùy chỉnh. Để trống nghĩa là theo lượt chạy — một lượt đi lại đồ thị sẽ bị chặn, nhưng trigger gửi lại vẫn gửi tiếp.",
+				"idempotencyKeyTooLong": "Khóa phải ngắn hơn {{max}} ký tự.",
+				"saveResponseLabel": "Giữ nội dung phản hồi",
+				"saveResponseHint": "Giữ phản hồi của hệ thống kia trong một ngày, chỉ đọc được với quyền connector. Phản hồi thường chứa dữ liệu cá nhân.",
+				"credentialInConfig": "\"{{name}}\" đang chứa chính thông tin xác thực, nên việc bật quy trình sẽ bị từ chối — ai đọc được quy trình đều thấy token.",
+				"migrateToSecret": "Chuyển vào secret",
+				"secretPointsAt": "Tham chiếu tới \"{{name}}\"",
+				"secretUnresolved": "một secret không còn khả dụng",
+				"waitMinutesLabel": "Thời gian chờ (phút)",
+				"waitMinutesHint": "Thời gian tạm dừng tại đây trước khi tiếp tục sang node kế tiếp.",
+				"updateSprintHint": "Chỉ những trường bạn điền bên dưới mới được thay đổi — mọi thứ khác trên sprint vẫn giữ nguyên.",
+				"sprintNameLabel": "Tên",
+				"sprintStartDateLabel": "Ngày bắt đầu",
+				"sprintEndDateLabel": "Ngày kết thúc",
+				"sprintGoalLabel": "Mục tiêu",
+				"sprintStatusLabel": "Trạng thái",
+				"sprintStatusUnchanged": "Giữ nguyên",
+				"sprintStatusPlanned": "Bản nháp",
+				"sprintStatusActive": "Đang hoạt động",
+				"sprintStatusCompleted": "Đã hoàn thành",
+				"completeSprintHint": "Đánh dấu sprint hoàn thành và di chuyển các tác vụ chưa xong.",
+				"moveToSprintLabel": "Di chuyển tác vụ chưa xong đến",
+				"moveToSprintBacklog": "Backlog",
+				"moveToSprintHint": "Các tác vụ chưa xong trong sprint này sẽ chuyển đến đây khi sprint hoàn thành.",
+				"variablesHint": "Hỗ trợ {{task.title}}, {{sprint.name}} và các placeholder {{variable}} khác từ lần chạy hiện tại.",
+				"sandboxLabel": "Sandbox",
+				"sandboxHint": "Chạy bước này trong sandbox: agent thực thi mã và kiểm chứng câu trả lời.",
+				"updateTaskHint": "Chỉ những trường bạn bật dưới đây mới bị thay đổi — phần còn lại của công việc không bị ảnh hưởng.",
+				"addFieldToUpdate": "Thêm trường cần cập nhật…",
+				"customFieldsLabel": "Trường tùy chỉnh",
+				"enableField": "Đặt {{field}}",
+				"titleLabel": "Tiêu đề",
+				"storyPointsLabel": "Story points",
+				"sprintLabel": "Sprint",
+				"parentTaskLabel": "Công việc cha",
+				"reporterLabel": "Người báo cáo",
+				"startDateLabel": "Ngày bắt đầu",
+				"dueDateLabel": "Ngày đến hạn",
+				"tagsLabel": "Nhãn",
+				"tagsPlaceholder": "Thêm nhãn…",
+				"assigneesLabel": "Người được giao",
+				"noSprint": "Không có sprint",
+				"pluginConditionLabel": "Điều kiện plugin",
+				"pluginConditionHint": "Giao việc khớp của nhánh này cho một điều kiện do plugin cung cấp thay vì so sánh trường công việc.",
+				"selectPluginPlaceholder": "Chọn điều kiện plugin…",
+				"addCustomField": "Thêm trường tùy chỉnh…",
+				"createTaskHint": "Tạo một công việc mới là con của công việc được chọn bên dưới. Thêm các trường bạn muốn: mỗi trường có thể là giá trị cố định hoặc sao chép từ công việc kích hoạt hay công việc cha của nó. Nếu công việc cha đã có công việc con với đúng tiêu đề này thì sẽ không tạo thêm.",
+				"createTitlePlaceholder": "{{task.title}} - Review",
+				"descriptionLabel": "Mô tả",
+				"ops": {
+					"set": "Đặt thành",
+					"replace": "Thay bằng",
+					"add": "Thêm",
+					"remove": "Xóa",
+					"clear": "Xóa trống",
+					"task": "Sao chép từ công việc này",
+					"parent": "Sao chép từ công việc cha",
+					"now": "Hôm nay"
+				},
+				"clearHint": "Làm trống trường này.",
+				"dynamicFieldLabel": "Sao chép trường",
+				"offsetDaysLabel": "Dịch chuyển (ngày)",
+				"offsetDaysHint": "Dương = muộn hơn, âm = sớm hơn.",
+				"dynamicHint": {
+					"task": "Được sao chép từ công việc đã kích hoạt tự động hóa khi chạy. Nếu không có giá trị, trường giữ nguyên.",
+					"parent": "Được sao chép từ công việc cha của công việc kích hoạt. Nếu không có cha hoặc giá trị, trường giữ nguyên.",
+					"now": "Ngày hôm nay khi chạy, dịch theo số ngày ở trên."
+				},
+				"addMember": "Thêm thành viên…",
+				"removeMember": "Xóa thành viên",
+				"commentHint": "Đăng một bình luận lên công việc, do tự động hóa viết.",
+				"commentTextLabel": "Bình luận",
+				"commentPlaceholder": "vd: Tất cả công việc con đã hoàn thành.",
+				"notifyHint": "Gửi thông báo trong ứng dụng về công việc đến những người dưới đây.",
+				"notifyRecipientsLabel": "Thông báo cho",
+				"notifyRecipients": {
+					"assignees": "Người được giao",
+					"reporter": "Người báo cáo",
+					"parent_assignees": "Người được giao của công việc cha"
+				},
+				"notifyMembersLabel": "Thông báo thêm cho",
+				"notifyMessageLabel": "Nội dung",
+				"notifyMessagePlaceholder": "vd: Sẵn sàng để xem xét.",
+				"linkHint": "Liên kết công việc với công việc khác. Chiều liên kết đọc từ phía công việc này.",
+				"linkTypeLabel": "Loại liên kết",
+				"linkTypes": {
+					"blocks": "Chặn",
+					"is_blocked_by": "Bị chặn bởi",
+					"relates_to": "Liên quan đến",
+					"duplicates": "Trùng với",
+					"is_duplicated_by": "Bị trùng bởi"
+				},
+				"linkToLabel": "Liên kết với",
+				"createLinkLabel": "Liên kết với công việc cha",
+				"createLinkNone": "Không liên kết",
+				"createLinkHint": "Có thể liên kết công việc mới với công việc cha, đọc từ phía công việc mới (vd: \"Chặn\" = công việc con chặn công việc cha).",
+				"opsLabel": "Cách áp dụng trường này",
+				"docautoParseHint": "Đọc tệp mới nhất gắn với công việc mà phần văn bản đọc được — bản quét, ảnh, PDF, Word, Excel hoặc CSV —, trích xuất các trường của biểu mẫu và kiểm tra. Giá trị không chắc chắn hoặc thiếu sẽ được đánh dấu để kiểm duyệt.",
+				"docautoFillHint": "Điền mẫu Word/Excel của biểu mẫu (hoặc tạo tệp JSON) bằng các giá trị đã phân tích và đính kèm kết quả vào công việc. Không điền khi còn vấn đề chặn chưa được duyệt.",
+				"docautoVerifyHint": "So sánh tài liệu đã điền với biểu mẫu và với văn bản nhận dạng của bản quét: giá trị thiếu trong bản quét hoặc trong tệp sẽ vào biên bản bất đồng đính kèm công việc.",
+				"docautoAnyForm": "Mọi biểu mẫu — theo tài liệu",
+				"docautoFormLabel": "Biểu mẫu",
+				"docautoFormPlaceholder": "Chọn biểu mẫu",
+				"docautoNoForms": "Chưa có biểu mẫu nào được công bố. Hãy tạo và công bố trước.",
+				"docautoManageForms": "Cấu hình biểu mẫu tài liệu",
+				"docautoStrategyLabel": "Cách trích xuất",
+				"docautoStrategy": {
+					"auto": "Mặt nạ và quy tắc trước, AI cho phần còn lại",
+					"rules": "Chỉ mặt nạ và quy tắc",
+					"llm": "Chỉ AI"
+				},
+				"docautoStrategyHint": {
+					"auto": "Trường có mặt nạ hoặc biểu thức được điền mà không cần AI; mô hình chỉ nhận các trường còn lại, và nếu không còn thì không gọi.",
+					"rules": "AI không được gọi. Trường chưa điền sẽ để trống và vào danh sách vấn đề.",
+					"llm": "Mô hình phân tích mọi trường, kể cả khi mặt nạ đã đủ."
+				},
+				"docautoFormLoading": "Đang tải biểu mẫu…",
+				"docautoFormMeta": "{{format}} · {{count}} trường",
+				"docautoSendHint": "Chuyển tài liệu sang hệ thống khác: chính tệp đã điền, hoặc tài liệu dưới dạng JSON gồm giá trị, vấn đề và các sai lệch của lần kiểm tra cuối. Phản hồi không phải 2xx sẽ làm bước thất bại.",
+				"docautoSendSourceLabel": "Gửi gì",
+				"docautoSendSource": {
+					"json": "Tài liệu dưới dạng JSON",
+					"filled": "Tệp đã điền"
+				},
+				"docautoSendMethodDefault": "Mặc định của khối (POST cho JSON, PUT cho tệp)",
+				"docautoSendFieldLabel": "Trường multipart",
+				"docautoSendFieldHint": "Để trống sẽ gửi dữ liệu làm nội dung yêu cầu. Nhập tên trường để tải lên dạng multipart/form-data.",
+				"docautoSendFileNameLabel": "Tên tệp",
+				"docautoSendBodyHint": "Chỉ với JSON. Để trống sẽ gửi dữ liệu của chính tài liệu: document_id, status, values, issues, disagreements. Mẫu nội dung sẽ thay thế nó; giá trị {{biến}} được chèn dưới dạng chuỗi JSON.",
+				"driveAccessLabel": "Quyền truy cập",
+				"driveAccessModes": {
+					"public": "Liên kết công khai",
+					"connection": "Kết nối",
+					"personal": "Tài khoản của tôi"
+				},
+				"driveAccessHints": {
+					"public": "Thư mục mở cho mọi người qua liên kết nên không cần tài khoản: Yandex phục vụ nguyên trạng.",
+					"connection": "Thư mục được đọc bằng tài khoản của một kết nối — của dự án hoặc dùng chung. Phù hợp với hộp thư đến mà mọi tự động hóa đều cần thấy.",
+					"personal": "Thư mục được đọc dưới danh nghĩa thành viên mà khối được gắn, dành cho thư mục chia sẻ riêng cho một người."
+				},
+				"drivePublicKeyLabel": "Liên kết thư mục",
+				"drivePublicKeyPlaceholder": "https://disk.yandex.ru/d/…",
+				"driveConnectionLabel": "Kết nối",
+				"driveConnectionPlaceholder": "Chọn một kết nối",
+				"driveConnectionEmpty": "Chưa có kết nối nào — quản trị viên thêm trong «Dữ liệu».",
+				"driveAccountLabel": "Tài khoản",
+				"driveAccountPlaceholder": "Chọn một tài khoản",
+				"driveAccountEmpty": "Bạn chưa có tài khoản nào được kết nối.",
+				"driveAccountManage": "Kết nối tài khoản của tôi",
+				"driveAccountForeign": "Khối này đọc thư mục bằng tài khoản của thành viên khác. Nó sẽ tạm dừng nếu quyền đó bị thu hồi.",
+				"driveFolderLabel": "Thư mục",
+				"driveFolderRoot": "Gốc",
+				"driveFolderSelected": "Đã chọn: {{path}}",
+				"driveBrowseLoading": "Đang xem thư mục…",
+				"driveBrowseFailed": "Không xem được thư mục. Hãy kiểm tra quyền truy cập và thử lại.",
+				"driveBrowseEmpty": "Thư mục này không có thư mục con.",
+				"driveBrowseUp": "Lên trên",
+				"driveAccessIncomplete": "Hãy điền quyền truy cập ở trên để duyệt thư mục.",
+				"driveRecursiveLabel": "Bao gồm thư mục con",
+				"driveRecursiveHint": "Đi sâu tối đa năm cấp. Nếu tắt, chỉ đọc thư mục này.",
+				"driveExtensionsLabel": "Loại tệp",
+				"driveExtensionsPlaceholder": "pdf, docx, xlsx",
+				"driveExtensionsHint": "Phân tách bằng dấu phẩy, không có dấu chấm. Để trống là mọi tệp.",
+				"driveBackfillLabel": "Xử lý cả tệp đã có",
+				"driveBackfillHint": "Khi tắt, những tệp đã có trong thư mục ở lần chạy đầu được đánh dấu là đã xét và để nguyên — chỉ tệp mới và tệp thay đổi được đính kèm.",
+				"drivePortionLabel": "Số tệp mỗi lần chạy",
+				"drivePortionHint": "Một lần chạy đính kèm bao nhiêu tệp. Phần còn lại theo các lần chạy sau, cũ nhất trước.",
+				"driveMaxSizeLabel": "Giới hạn kích thước, MB",
+				"driveMaxSizeHint": "Tệp lớn hơn bị bỏ qua và được tính trong thống kê của khối.",
+				"driveAccountOtherMember": "Tài khoản của thành viên khác",
+				"drivePathHint": "Khối này đọc thư mục này. Tệp được đính kèm vào công việc; không ghi gì lên ổ đĩa.",
+				"driveNotConfigured": "Hãy chọn quyền truy cập và thư mục trước.",
+				"driveConnectionSignIn": "cần đăng nhập",
+				"mailSendHint": "Thư được gửi từ hộp thư của dự án này; những gì bạn để trống sẽ lấy từ yêu cầu mà lượt chạy này trả lời.",
+				"mailMailboxLabel": "Hộp thư",
+				"mailMailboxAuto": "Hộp thư của chính yêu cầu",
+				"mailMailboxHint": "Chỉ những hộp thư của dự án này được phép gửi mới được liệt kê.",
+				"mailNoAccess": "Bạn không thể đọc thư của dự án này, nên hộp thư được nhập bằng định danh.",
+				"mailToLabel": "Người nhận",
+				"mailToPlaceholder": "Mỗi địa chỉ một dòng; biến như {{mail.sender}} cũng dùng được",
+				"mailToEmpty": "Không nhập địa chỉ: thư sẽ gửi cho người đã viết yêu cầu.",
+				"mailCcLabel": "Đồng gửi",
+				"mailSubjectLabel": "Tiêu đề",
+				"mailSubjectPlaceholder": "Re: {{mail.subject}}",
+				"mailSubjectHint": "Để trống, tiêu đề của yêu cầu được dùng lại với \"Re: \" ở trước.",
+				"mailTextLabel": "Văn bản",
+				"mailBodyRequired": "Thư cần có nội dung — văn bản hoặc HTML.",
+				"mailHtmlLabel": "HTML (không bắt buộc)",
+				"mailThreadLabel": "Yêu cầu",
+				"mailThreadHint": "Định danh yêu cầu hoặc biến. Để trống là yêu cầu đã khởi đầu lượt chạy này.",
+				"mailWaitThreadHint": "Để trống là yêu cầu đã khởi đầu lượt chạy này — chính phản hồi cho nó được chờ đợi.",
+				"mailKeyHint": "Để trống là lượt chạy và nút này, nên thư chạy lại sau khi khởi động sẽ không gửi hai lần.",
+				"mailBoundsExceeded": "Quá dài: địa chỉ tối đa {{addressMax}} ký tự, tiêu đề tối đa {{subjectMax}}, khóa tối đa {{keyMax}}.",
+				"mailWaitHint": "Lượt chạy dừng tại đây. Nó tiếp tục khi có thư từ ngoài nhóm — hoặc khi hết thời hạn.",
+				"mailWaitMinutesLabel": "Chờ (phút)",
+				"mailWaitMinutesHint": "Bắt buộc. Temp dừng tự kết thúc sau số phút này, tối đa {{max}}.",
+				"mailWaitHandlesLabel": "Hai nhánh đi ra",
+				"mailHandleReplied": "đã phản hồi",
+				"mailHandleRepliedHint": "có thư từ ngoài nhóm",
+				"mailHandleTimeout": "hết hạn",
+				"mailHandleTimeoutHint": "hết hạn mà không có phản hồi"
+			},
+			"target": {
+				"label": "Áp dụng cho",
+				"kinds": {
+					"self": "Công việc này",
+					"parent": "Công việc cha",
+					"children": "Công việc con",
+					"siblings": "Công việc cùng cấp (các công việc con khác của cha)",
+					"blocks": "Chặn",
+					"is_blocked_by": "Bị chặn bởi",
+					"relates_to": "Công việc liên quan",
+					"duplicates": "Trùng lặp với",
+					"is_duplicated_by": "Bị trùng lặp bởi",
+					"other": "Công việc khác…"
+				},
+				"matchMode": {
+					"any": "Khớp bất kỳ",
+					"all": "Khớp tất cả"
+				}
+			},
+			"description": {
+				"dueDateAt": "Đúng hạn chót",
+				"dueDateBefore": "{{minutes}} phút trước hạn chót",
+				"dueDateAfter": "{{minutes}} phút sau hạn chót",
+				"branches": "{{count}} nhánh",
+				"priority": "Độ ưu tiên: {{level}}",
+				"fieldValue": "{{field}} → {{value}}",
+				"unassigned": "Chưa giao",
+				"notConfigured": "Chưa cấu hình",
+				"elseShort": "Trường hợp khác",
+				"pluginConditionMatched": "Khớp",
+				"branchFallback": "Nhánh {{n}}",
+				"webhookReady": "Đã cấu hình webhook",
+				"callApiSummary": "{{method}} {{host}}",
+				"jevNoulTrue": "Có",
+				"pluginField": "{{field}}: {{value}}",
+				"waitMinutes": "Chờ {{minutes}} phút",
+				"createTaskSummary": "Tạo: {{title}}",
+				"commentSummary": "Bình luận: {{text}}",
+				"notifySummary": "Thông báo: {{message}}",
+				"cronScheduleUtc": "Chạy {{expression}} (UTC)"
+			},
+			"jev": {
+				"answerTypeLabel": "Loại câu trả lời",
+				"answerTypes": {
+					"choice": "Lựa chọn — chọn một trong nhiều phương án",
+					"score": "Điểm — đánh giá theo thang",
+					"noul": "Có / Không"
+				},
+				"answerTypeChangeHint": "Các nhánh đã kết nối cho loại câu trả lời trước sẽ không còn được dùng nữa — hãy kết nối lại sau khi lưu.",
+				"instructionsLabel": "Câu hỏi cho Jev",
+				"instructionsPlaceholder": {
+					"choice": "ví dụ: Nhóm nào nên xử lý việc này?",
+					"score": "ví dụ: Vấn đề này có vẻ nghiêm trọng đến mức nào?",
+					"noul": "ví dụ: Khách hàng đang yêu cầu hoàn tiền."
+				},
+				"optionsTitle": "Tùy chọn",
+				"optionKeyPlaceholder": "khóa",
+				"optionDescriptionPlaceholder": "Khi nào chọn tùy chọn này",
+				"addOption": "Thêm tùy chọn",
+				"levelsTitle": "Cấp độ (từ thấp đến cao)",
+				"levelPlaceholder": "Mô tả cấp độ này",
+				"addLevel": "Thêm cấp độ",
+				"confidenceThresholdLabel": "Ngưỡng độ tin cậy",
+				"trueThresholdLabel": "Ngưỡng \"đúng\"",
+				"thresholdHint": "Dưới ngưỡng này, quy trình sẽ đi theo nhánh Else thay vì tin tưởng câu trả lời."
+			},
+			"noConfigNeeded": "Nút này không cần cấu hình — nó tự thực hiện ngay khi tự động hóa chạy đến.",
+			"schedule": {
+				"modeBuilder": "Lịch chạy",
+				"modeAdvanced": "Cron nâng cao",
+				"daysLabel": "Ngày",
+				"presetEveryDay": "Hằng ngày",
+				"presetWeekdays": "Ngày làm việc",
+				"presetWeekends": "Cuối tuần",
+				"presetCustom": "Chọn ngày",
+				"windowLabel": "Khung giờ",
+				"fromLabel": "từ",
+				"toLabel": "đến",
+				"intervalLabel": "Tần suất",
+				"intervalEvery": "mỗi {{minutes}} phút",
+				"intervalCustom": "Tùy chỉnh…",
+				"timezoneLabel": "Múi giờ",
+				"summaryShort": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút",
+				"nextFires": "Tiếp theo: {{times}}",
+				"legacyNotice": "Nút này được tạo bằng biểu thức cron và chạy theo UTC.",
+				"convertToBuilder": "Chuyển sang trình tạo",
+				"summary_one": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"summary_few": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"summary_other": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"summary_many": "{{days}}, {{from}}–{{to}}, mỗi {{interval}} phút — khoảng {{count}} lần mỗi ngày",
+				"dayShort": {
+					"mon": "T2",
+					"tue": "T3",
+					"wed": "T4",
+					"thu": "T5",
+					"fri": "T6",
+					"sat": "T7",
+					"sun": "CN"
+				},
+				"error": {
+					"noDays": "Chọn ít nhất một ngày.",
+					"badTime": "Nhập giờ theo dạng HH:MM.",
+					"windowOrder": "Kết thúc phải sau khi bắt đầu.",
+					"intervalTooSmall": "Bước nhỏ nhất là {{min}} phút.",
+					"intervalBeyondWindow": "Bước phải nằm trong khung giờ.",
+					"unknownTimezone": "Múi giờ không xác định — chọn từ danh sách.",
+					"invalid": "Lịch chạy này không hợp lệ."
+				}
+			}
+		},
+		"runDialog": {
+			"title": "Chạy tự động hóa này",
+			"description": "Điền các trường mà lối vào API đã khai báo và bắt đầu một lượt đi qua đồ thị.",
+			"triggerLabel": "Lối vào",
+			"noFields": "Lối vào này không khai báo trường nào — lần chạy bắt đầu với body trống.",
+			"notSet": "Không đặt",
+			"boolTrue": "Có",
+			"boolFalse": "Không",
+			"idempotencyLabel": "Khóa trùng lặp",
+			"idempotencyPlaceholder": "ví dụ order-1042",
+			"idempotencyHint": "Cùng khóa trong vòng 24 giờ sẽ trả về lần chạy đã bắt đầu.",
+			"waitForOutcome": "Chờ kết quả",
+			"waitForOutcomeHint": "Theo dõi lượt chạy tối đa {{ms}} ms; đồ thị có tạm dừng sẽ trả về id lần chạy.",
+			"missingFields": "Thiếu trường bắt buộc: {{keys}}",
+			"outcome": "Trạng thái: {{status}}",
+			"duplicateNote": "Một lời gọi với khóa này đã bắt đầu lần chạy này.",
+			"stillRunning": "Vẫn đang chạy — hãy theo dõi ở tab «Lịch sử chạy» (lần chạy {{runId}}).",
+			"close": "Đóng",
+			"run": "Chạy"
+		},
+		"runHistory": {
+			"title": "Lịch sử chạy",
+			"empty": "Chưa có lần chạy nào",
+			"status": {
+				"running": "Đang chạy",
+				"completed": "Hoàn thành",
+				"failed": "Thất bại"
+			},
+			"stepStatus": {
+				"completed": "Hoàn thành",
+				"failed": "Thất bại",
+				"skipped": "Đã bỏ qua (đã áp dụng)"
+			},
+			"startedAt": "Bắt đầu {{time}}",
+			"externalKeyHint": "Khóa nghiệp vụ {{key}} — giao lại cùng khóa chính là lần chạy này.",
+			"viewSteps": "Xem các bước",
+			"warning": {
+				"extraction_provider_missing": "Một số trường vẫn trống: mask và mẫu không đọc được, và chưa cấu hình mô hình trích xuất.",
+				"recognition_escalated": "Bản quét được đọc nhiều lần: lần đọc đầu tiên thấp hơn ngưỡng chất lượng hoặc độ phủ. Hãy đối chiếu các giá trị với tài liệu.",
+				"tier_unavailable": "Một tầng nhận dạng đã bật nhưng không trả về văn bản; tầng khác đã đọc bản quét này."
+			}
+		},
+		"calls": {
+			"loading": "Đang tải nhật ký…",
+			"loadFailed": "Không tải được nhật ký lời gọi.",
+			"empty": "Quy trình này chưa gửi đi gì.",
+			"filterStatus": "Trạng thái",
+			"filterKind": "Khối",
+			"filterAll": "Tất cả",
+			"status": {
+				"pending": "Đang chờ",
+				"sent": "Đã gửi",
+				"failed": "Lỗi",
+				"unknown": "Không rõ"
+			},
+			"kind": {
+				"call_api": "Gọi API",
+				"docauto_send": "Gửi tài liệu"
+			},
+			"attempts": "Lượt thử: {{count}}",
+			"duplicates": "Bị chặn: {{count}}",
+			"keyLabel": "Khóa",
+			"showBody": "Hiện phản hồi",
+			"hideBody": "Ẩn phản hồi",
+			"bodyEmpty": "Bản sao đã lưu hết hạn và bị xóa.",
+			"bodyFailed": "Không tải được phản hồi.",
+			"reset": "Cho gửi lại",
+			"resetReasonPlaceholder": "Bạn đã kiểm tra gì (không bắt buộc)",
+			"resetConfirm": "Giải phóng",
+			"resetFailed": "Không giải phóng được lời gọi."
+		},
+		"dependencyMap": {
+			"title": "Bản đồ phụ thuộc",
+			"subtitle": "Chế độ xem chỉ đọc về mọi tự động hóa đang chờ các công việc khác hoàn thành",
+			"empty": "Chưa có phụ thuộc công việc trước nào được cấu hình",
+			"watchedTasks": "Đang chờ {{count}} công việc"
+		},
+		"conditionTypes": {
+			"jev_condition": "Điều kiện Jev"
+		}
+	},
+	"activityLog": {
+		"title": "Hoạt động",
+		"subtitle": "Mọi thứ đã diễn ra trong dự án này",
+		"today": "Hôm nay",
+		"yesterday": "Hôm qua",
+		"deletedEntity": "Mục này đã bị xóa",
+		"noPermission": {
+			"title": "Bạn không thể xem nhật ký hoạt động",
+			"description": "Hãy đề nghị quản lý dự án cấp quyền “Xem nhật ký hoạt động”."
+		},
+		"empty": {
+			"title": "Chưa có hoạt động nào",
+			"description": "Các thay đổi trong dự án này sẽ hiển thị ở đây."
+		},
+		"emptyFiltered": {
+			"title": "Không có hoạt động phù hợp",
+			"description": "Hãy thử bỏ bớt bộ lọc hoặc đổi từ khóa tìm kiếm."
+		},
+		"filters": {
+			"title": "Bộ lọc",
+			"searchPlaceholder": "Tìm hoạt động…",
+			"type": "Loại",
+			"people": "Thành viên",
+			"source": "Nguồn",
+			"dateRange": "Khoảng thời gian",
+			"dateFrom": "Từ",
+			"dateTo": "Đến",
+			"clearAll": "Xóa tất cả"
+		},
+		"entityTypes": {
+			"task": "Công việc",
+			"doc": "Tài liệu",
+			"sprint": "Sprint",
+			"view": "Chế độ xem",
+			"automation": "Tự động hóa",
+			"environment": "Môi trường",
+			"member": "Thành viên",
+			"role": "Vai trò",
+			"agent": "Agent",
+			"project": "Dự án"
+		},
+		"origins": {
+			"user": "Người dùng",
+			"agent": "Agent",
+			"automation": "Tự động hóa",
+			"jev": "Jev",
+			"annotation": "Chú thích",
+			"system": "Hệ thống"
+		},
+		"detail": {
+			"asRole": "với vai trò {{role}}",
+			"roleChange": "{{from}} → {{to}}",
+			"renamedFrom": "tên cũ “{{name}}”",
+			"member": "cho {{name}}"
+		},
+		"projectFields": {
+			"name": "Tên",
+			"description": "Mô tả",
+			"task_id_prefix": "Tiền tố ID công việc",
+			"is_public": "Chế độ hiển thị",
+			"settings": "Cài đặt",
+			"jev_config": "Cấu hình Jev"
+		},
+		"types": {
+			"sprint_created": "đã tạo sprint",
+			"sprint_updated": "đã cập nhật sprint",
+			"sprint_deleted": "đã xóa sprint",
+			"sprint_completed": "đã hoàn thành sprint",
+			"view_created": "đã tạo chế độ xem",
+			"view_updated": "đã cập nhật chế độ xem",
+			"view_deleted": "đã xóa chế độ xem",
+			"automation_created": "đã tạo tự động hóa",
+			"automation_updated": "đã cập nhật tự động hóa",
+			"automation_deleted": "đã xóa tự động hóa",
+			"automation_activated": "đã bật tự động hóa",
+			"automation_deactivated": "đã tắt tự động hóa",
+			"automation_node_added": "đã thêm một bước vào",
+			"automation_node_removed": "đã gỡ một bước khỏi",
+			"automation_edge_added": "đã nối các bước trong",
+			"automation_edge_removed": "đã ngắt các bước trong",
+			"environment_created": "đã tạo môi trường",
+			"environment_updated": "đã cập nhật môi trường",
+			"environment_deleted": "đã xóa môi trường",
+			"environment_started": "đã khởi động môi trường",
+			"environment_stopped": "đã dừng môi trường",
+			"environment_restarted": "đã khởi động lại môi trường",
+			"environment_ssh_key_added": "đã thêm khóa SSH “{{label}}” vào",
+			"environment_ssh_key_removed": "đã gỡ khóa SSH “{{label}}” khỏi",
+			"environment_access_granted": "đã cấp quyền truy cập",
+			"environment_access_revoked": "đã thu hồi quyền truy cập",
+			"environment_port_forward_added": "đã chuyển tiếp cổng {{port}} trên",
+			"environment_port_forward_removed": "đã ngừng chuyển tiếp cổng {{port}} trên",
+			"annotation_created": "đã thêm chú thích trên",
+			"annotation_resolved": "đã giải quyết chú thích trên",
+			"annotation_reopened": "đã mở lại chú thích trên",
+			"annotation_commented": "đã trả lời chú thích trên",
+			"member_added": "đã thêm thành viên",
+			"member_role_changed": "đã đổi vai trò của",
+			"member_updated": "đã cập nhật thành viên",
+			"member_removed": "đã xóa thành viên",
+			"role_created": "đã tạo vai trò",
+			"role_updated": "đã cập nhật vai trò",
+			"role_deleted": "đã xóa vai trò",
+			"project_updated": "đã cập nhật cài đặt của",
+			"project_task_type_created": "đã tạo loại công việc “{{name}}” trong",
+			"project_task_type_updated": "đã cập nhật loại công việc “{{name}}” trong",
+			"project_task_type_deleted": "đã xóa loại công việc “{{name}}” trong",
+			"project_task_type_default_set": "đã đặt “{{name}}” làm loại công việc mặc định trong",
+			"project_task_status_created": "đã tạo trạng thái “{{name}}” trong",
+			"project_task_status_updated": "đã cập nhật trạng thái “{{name}}” trong",
+			"project_task_status_deleted": "đã xóa trạng thái “{{name}}” trong",
+			"project_task_status_default_set": "đã đặt “{{name}}” làm trạng thái mặc định trong",
+			"project_task_status_reordered": "đã sắp xếp lại trạng thái trong",
+			"project_custom_field_created": "đã tạo trường “{{name}}” trong",
+			"project_custom_field_updated": "đã cập nhật trường “{{name}}” trong",
+			"project_custom_field_deleted": "đã xóa trường “{{name}}” trong",
+			"project_agent_created": "đã thêm agent",
+			"project_agent_updated": "đã cập nhật agent",
+			"project_agent_deleted": "đã gỡ agent",
+			"comment": "đã bình luận về",
+			"fallback": "đã thực hiện {{type}} trên"
+		}
+	},
+	"mail": {
+		"title": "Hộp thư",
+		"description": "Các địa chỉ mà dự án trả lời. Tiêu đề luôn được lưu; nội dung chỉ được giữ trong khoảng thời gian của hộp thư.",
+		"connect": "Kết nối hộp thư",
+		"loading": "Đang tải hộp thư…",
+		"loadFailed": "Không tải được hộp thư.",
+		"emptyTitle": "Chưa có hộp thư",
+		"emptyDescription": "Kết nối địa chỉ nhóm và các yêu cầu sẽ xuất hiện ở đây. Hộp thư được đọc theo lịch và có thể giới hạn một thư mục.",
+		"sharedBadge": "Mọi dự án",
+		"needsCredentialBadge": "Cần thông tin đăng nhập",
+		"receiveOnlyBadge": "Chỉ nhận",
+		"lastSync": "Đồng bộ gần nhất: {{at}}",
+		"neverSynced": "从未同步",
+		"test": "Kiểm tra",
+		"syncNow": "Đồng bộ ngay",
+		"pause": "Tạm dừng",
+		"resume": "Tiếp tục",
+		"revoke": "Thu hồi",
+		"edit": "Sửa",
+		"deleteTitle": "Xóa hộp thư?",
+		"deleteDescription": "Các thư đã lưu vẫn thuộc dự án. {{email}} sẽ không được đọc hay dùng để gửi nữa.",
+		"confirmDelete": "Xóa",
+		"deleting": "Đang xóa…",
+		"cancel": "Hủy",
+		"testOk": "Nhà cung cấp đã phản hồi. Thư mục: {{folders}}",
+		"testReadsOnly": "Đọc được nhưng gửi không được: {{detail}}",
+		"testFailed": "Nhà cung cấp từ chối: {{error}}",
+		"testRequestFailed": "Kiểm tra không đến được máy chủ.",
+		"syncFrozen": "Hộp thư đã bị đóng băng: thông tin đăng nhập bị từ chối quá nhiều lần liên tiếp.",
+		"syncDone": "{{letters}} thư, {{threads}} yêu cầu, {{reopened}} mở lại, {{bodyless}} chỉ có tiêu đề.",
+		"errors": {
+			"statusInvalid": "Trạng thái này không được phép thay đổi với hộp thư này.",
+			"statusFailed": "Không thay đổi được trạng thái.",
+			"deleteFailed": "Không xóa được hộp thư."
+		},
+		"providers": {
+			"o365": "Microsoft 365",
+			"yandex360": "Yandex 360 cho Doanh nghiệp",
+			"vk_workspace": "VK WorkSpace (Mail.ru)",
+			"generic": "IMAP/SMTP riêng"
+		},
+		"statuses": {
+			"active": "Đang hoạt động",
+			"frozen": "Tạm dừng",
+			"revoked": "Đã thu hồi"
+		},
+		"authKinds": {
+			"oauth": "Đăng nhập qua nhà cung cấp",
+			"app_password": "Mật khẩu ứng dụng"
+		},
+		"reasons": {
+			"none": "Chưa đóng",
+			"manual": "Đóng thủ công",
+			"answered": "Đã trả lời",
+			"task_done": "Tác vụ hoàn tất",
+			"final": "Không phải yêu cầu của ta"
+		},
+		"dialog": {
+			"createTitle": "Kết nối hộp thư",
+			"createDescription": "Interstorm PRO đọc các thư mục bạn liệt kê và lưu thư của các yêu cầu trong dự án.",
+			"editTitle": "Cài đặt hộp thư",
+			"editDescription": "Thông tin đăng nhập đã lưu không bao giờ được hiển thị lại; để trống để giữ nguyên.",
+			"provider": "Nhà cung cấp",
+			"email": "Địa chỉ",
+			"displayName": "Hiển thị là",
+			"authKind": "Đăng nhập",
+			"authHints": {
+				"oauth": "Cài đặt này chưa có luồng đồng ý: hãy tạo hộp thư rồi dán access token do nhà cung cấp cấp.",
+				"app_password": "Mật khẩu ứng dụng do nhà cung cấp cấp, được mã hoá và không hiển thị lại."
+			},
+			"accessTokenLabel": "Access token",
+			"appPasswordLabel": "Mật khẩu ứng dụng",
+			"credentialPlaceholderNew": "Dán một lần",
+			"credentialPlaceholderEdit": "Trống để giữ thông tin hiện có",
+			"credentialKept": "Để trống trường này để giữ thông tin đã lưu.",
+			"credentialSealed": "Lưu dưới dạng mã hoá; không thể đọc lại.",
+			"username": "Tên đăng nhập",
+			"folders": "Thư mục",
+			"foldersHint": "Phân tách bằng dấu phẩy theo tên nhà cung cấp; mặc định là INBOX.",
+			"bodyWindow": "Giữ nội dung (ngày)",
+			"bodyWindowHint": "Thư cũ hơn vẫn giữ tiêu đề và có thể được lấy lại từ nhà cung cấp khi cần.",
+			"allowSend": "Cho phép gửi",
+			"editHosts": "Thay đổi máy chủ",
+			"imapHost": "Máy chủ IMAP",
+			"imapPort": "Cổng IMAP",
+			"smtpHost": "Máy chủ SMTP",
+			"smtpPort": "Cổng SMTP",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"create": "Kết nối",
+			"cancel": "Hủy",
+			"errors": {
+				"addressTaken": "Địa chỉ này đã được kết nối.",
+				"invalid": "Một số giá trị không hợp lệ với nhà cung cấp này.",
+				"encryption": "Máy chủ không còn giải mã được thông tin đã lưu; hãy nhập lại.",
+				"notFound": "Hộp thư không còn; hãy tải lại danh sách.",
+				"generic": "Không lưu được hộp thư."
+			}
+		},
+		"page": {
+			"title": "Thư",
+			"subtitle": "các yêu cầu dự án trả lời"
+		},
+		"tabs": {
+			"requests": "Yêu cầu",
+			"sending": "Gửi đi"
+		},
+		"triage": {
+			"filterAll": "Tất cả",
+			"statuses": {
+				"new": "Mới",
+				"in_progress": "Đang xử lý",
+				"resolved": "Đã giải quyết",
+				"skipped": "Bỏ qua"
+			},
+			"allMailboxes": "Mọi hộp thư",
+			"mailboxFilter": "Hộp thư",
+			"searchPlaceholder": "Tìm trong chủ đề",
+			"compose": "Thư mới",
+			"noSubject": "(không chủ đề)",
+			"hasTask": "đã gắn với tác vụ",
+			"loadFailed": "Không tải được yêu cầu.",
+			"empty": {
+				"title": "Không có gì trong danh sách",
+				"description": "Thư mới đến theo lịch của hộp thư; hãy đồng bộ trong phần cài đặt."
+			},
+			"noMailbox": {
+				"title": "Chưa kết nối hộp thư",
+				"description": "Hãy kết nối địa chỉ nhóm trong nguồn dữ liệu của dự án trước.",
+				"openSettings": "Mở cài đặt"
+			},
+			"noPermission": {
+				"title": "Bạn không có quyền đọc thư",
+				"description": "Hãy xin quyền mail:read trong dự án để xem yêu cầu."
+			},
+			"messages_one": "{{count}} thư",
+			"messages_other": "{{count}} thư"
+		},
+		"thread": {
+			"back": "Quay lại danh sách",
+			"loadFailed": "Không tải được yêu cầu.",
+			"notFound": "Yêu cầu không còn.",
+			"noPermission": {
+				"title": "Bạn không có quyền đọc thư",
+				"description": "Hãy xin mail:read để mở yêu cầu trong dự án."
+			},
+			"assignee": "Người phụ trách: {{name}}",
+			"unassigned": "Chưa ai nhận",
+			"take": "Nhận việc",
+			"release": "Bỏ nhận",
+			"createTask": "Tạo tác vụ",
+			"linkTask": "Gắn tác vụ",
+			"openTask": "Mở tác vụ",
+			"unlink": "Bỏ gắn",
+			"actions": {
+				"new": "Về mới",
+				"in_progress": "Đang xử lý",
+				"resolved": "Giải quyết",
+				"skipped": "Bỏ qua"
+			},
+			"errors": {
+				"transitionInvalid": "Không thể chuyển từ trạng thái hiện tại.",
+				"triageFailed": "Không thay đổi được trạng thái.",
+				"taskFailed": "Không tạo được tác vụ.",
+				"taskInProgress": "Tác vụ đang được tạo; yêu cầu sẽ hiển thị sau ít phút."
+			},
+			"letters_one": "{{count}} thư",
+			"letters_other": "{{count}} thư",
+			"bodyPending_one": "{{count}} thư chưa có nội dung; nhà cung cấp vẫn có thể trả về.",
+			"bodyPending_other": "{{count}} thư chưa có nội dung; nhà cung cấp vẫn có thể trả về."
+		},
+		"letter": {
+			"sent": "đã gửi",
+			"received": "đã nhận",
+			"to": "Người nhận",
+			"cc": "Cc",
+			"autoSender": "Phản hồi tự động",
+			"bodyOutsideWindow": "Chỉ lưu tiêu đề",
+			"loadBody": "Tải nội dung",
+			"noBody": "Thư này không có nội dung.",
+			"htmlRenderedAsText": "Định dạng thư hiển thị dưới dạng văn bản thuần.",
+			"attachments": "Đính kèm",
+			"attachmentStored": "Đã lưu",
+			"attachmentMissing": "Chỉ tiêu đề",
+			"attachmentsFailed": "Không liệt kê được tệp đính kèm ({{size}}).",
+			"errors": {
+				"bodyUnavailable": "Nhà cung cấp không còn nội dung thư này.",
+				"bodyFailed": "Không tải được nội dung."
+			}
+		},
+		"reply": {
+			"title": "Trả lời",
+			"placeholder": "Viết câu trả lời",
+			"to": "Người nhận",
+			"editRecipients": "Đổi người nhận",
+			"send": "Gửi",
+			"queuedHint": "Thư đã vào hàng đợi và sẽ gửi khi bộ gửi sẵn sàng.",
+			"errors": {
+				"sendRefused": "Nhà cung cấp từ chối gửi từ hộp thư này.",
+				"authFailed": "Thông tin đăng nhập bị từ chối; hãy kết nối lại hộp thư.",
+				"revoked": "Hộp thư đã bị thu hồi và không thể gửi.",
+				"unreachable": "Máy chủ thư không phản hồi; thư vẫn trong hàng đợi.",
+				"generic": "Không gửi được câu trả lời."
+			}
+		},
+		"linkTask": {
+			"title": "Gắn tác vụ",
+			"description": "Yêu cầu đóng cùng tác vụ và thư sau đó sẽ mở lại.",
+			"searchPlaceholder": "Tìm tác vụ",
+			"noResults": "Không có tác vụ phù hợp.",
+			"cancel": "Hủy"
+		},
+		"compose": {
+			"title": "Thư mới",
+			"description": "Thư gửi từ hộp thư bạn chọn và tạo yêu cầu riêng.",
+			"from": "Từ",
+			"to": "Người nhận",
+			"cc": "Cc",
+			"subject": "Chủ đề",
+			"body": "Nội dung",
+			"send": "Gửi",
+			"sending": "Đang gửi…",
+			"cancel": "Hủy",
+			"noMailbox": "Không hộp thư nào ở đây có thể gửi.",
+			"errors": {
+				"invalid": "Kiểm tra địa chỉ và chủ đề.",
+				"sendRefused": "Nhà cung cấp từ chối gửi từ hộp thư này.",
+				"revoked": "Hộp thư đã bị thu hồi và không thể gửi.",
+				"authFailed": "Thông tin đăng nhập bị từ chối; hãy kết nối lại hộp thư.",
+				"unreachable": "Máy chủ thư không phản hồi; thử lại sau.",
+				"generic": "Không gửi được thư."
+			}
+		},
+		"outbox": {
+			"mailboxFilter": "Hộp thư",
+			"refresh": "Làm mới",
+			"loadFailed": "Không tải được sổ gửi thư.",
+			"empty": {
+				"title": "Chưa gửi gì",
+				"description": "Mọi thư dự án gửi (kể cả bị từ chối) đều xuất hiện ở đây."
+			},
+			"statuses": {
+				"queued": "Trong hàng đợi",
+				"sent": "Đã gửi",
+				"failed": "Thất bại"
+			},
+			"attempts_one": "{{count}} lần thử",
+			"attempts_other": "{{count}} lần thử"
+		},
+		"task": {
+			"title": "Yêu cầu qua thư",
+			"unlink": "Bỏ gắn",
+			"errors": {
+				"threadGone": "Yêu cầu không còn.",
+				"unlinkFailed": "Không bỏ gắn được yêu cầu."
+			}
+		},
+		"failures_one": "{{count}} lần lỗi liên tiếp",
+		"failures_other": "{{count}} lần lỗi liên tiếp"
+	}
+}

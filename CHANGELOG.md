@@ -1,0 +1,832 @@
+# Changelog
+
+All notable changes to Interstorm PRO are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project
+follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## Versioning in this repository
+
+Interstorm PRO ships as a single versioned release, not as independently versioned
+packages. There is no version constant to bump by hand:
+
+- `deploy/helm/interstorm/Chart.yaml`'s `version`/`appVersion` and the
+  `image.tag: "latest"` defaults in `values.yaml` and
+  `deploy/docker-compose.prod.yml` are **placeholders for local development**.
+- Publishing a GitHub release is what assigns a version: `.github/workflows/cd.yml`
+  strips the leading `v` from the release tag, stamps it on every image, passes
+  it to `helm package --version/--app-version`, and pins the compose and chart
+  defaults to it.
+- `install.sh`/`upgrade.sh` download a release's assets and default to that
+  release's own tag rather than `:latest`.
+
+So: cut a release, then add its entry below. Entries live under
+`## [Unreleased]` until the tag exists, at which point the heading is renamed to
+the released version with its date.
+
+## [1.0.0] — 2026-12-13
+
+### Added
+
+- **A team's mail is now worked inside the project it concerns.** A project connects its
+  shared address — Microsoft 365 (OAuth, because Exchange Online switched basic
+  authentication off), Yandex 360 and VK WorkSpace (an app password), or any raw
+  IMAP/SMTP host — and everything that arrives becomes a **request**: one subject and
+  every letter about it, triaged `new` → `in_progress` → `resolved` / `skipped`. A
+  request is not a task, and the link between them is deliberately one-directional:
+  completing the task the request produced closes it (`resolution_reason = task_done`),
+  reopening that task puts the request back in the queue, while a request closed by
+  hand stays closed. Headers of every letter are always stored; bodies only while the
+  letter falls inside the mailbox's activity window (90 days by default), so a mailbox
+  with ten years of history cannot decide the size of the database — an old letter is
+  still reachable, fetched from the provider when somebody opens it. The consent
+  application each provider needs is registered by an administrator on the new
+  `?section=mail` settings screen; neither it nor a mailbox credential ever reads back
+  out of the API, which answers `has_credential` the way the drive connectors do.
+  Access is three project-scoped actions — `mail:read`, `mail:write`, `mail:connect`
+  — with no platform root, so a workspace role's named permissions never reach a
+  project's correspondence. Mail is wired into the three subsystems that already
+  existed rather than given new ones: an arriving letter is appended to the durable
+  `interstorm.mail_activities` stream and starts a graph through the new
+  `mail_new_message` trigger, `mail_send` answers the request the run came from with a
+  per-run idempotency key so a replayed node sends once, and `mail_wait_reply` pauses
+  the walk until an outside letter resumes it or its deadline takes the timeout branch;
+  a machine's letter (an out-of-office notice) neither starts a run nor wakes a pause,
+  which is what stops two vacation responders from conversing. Four MCP tools
+  (`mail_list_mailboxes`, `mail_list_threads`, `mail_get_thread`, `mail_send_reply`)
+  call the same REST the screens use, so a project's own mail actions decide what an
+  agent may do, and the bundled `interstorm-mail-triage` skill says how to work the queue.
+  Migrations `000128`–`000131`; see
+  [docs/architecture/mail-service-desk.md](docs/architecture/mail-service-desk.md).
+- **Agents can read the web, and the platform is the one that does it.** Three tools on the
+  built-in Interstorm PRO MCP server: `web_search` (titled, citable snippets, optionally with the text of
+  the top one or two hits), `web_fetch` (one page as readable text) and
+  `save_page_to_knowledge` (a page into a knowledge base the agent is bound to). Every call is
+  made by `services/api` — `POST /agents/me/web/search`, `/agents/me/web/fetch` and
+  `/agents/me/rag/sources`, authorized by the agent's own key like the memory, rag and SQL tools
+  — so the address guard (`internal/platform/netguard`, reusing `internal/webfetch`), the
+  15-minute result cache and the per-agent budgets apply to a chat loop with no sandbox, a Goose
+  container and a provider CLI alike, instead of being a suggestion an agent can rewrite as
+  `curl`. One provider for the whole deployment, chosen by a superadmin in the settings section
+  that now sits under the LLM catalog: DuckDuckGo (no key, the default), SearXNG (your instance,
+  whose private address needs `WEB_SEARCH_ALLOWED_HOSTS`), or the paid Yandex Search API (key
+  sealed in `web_search_settings.api_key_ciphertext`). Access is on for every agent — the new
+  `agents.web_enabled` and the row's `enabled` are both kill switches, not grants — and a refusal
+  still answers with a status, because a model told "no results" stops looking while a model told
+  "not configured" tells the human to configure it: `empty`, `blocked`, `not_configured`,
+  `disabled`, `limited`, `failed` stay six different sentences. Cross-provider fallback is
+  opt-in, since it changes where the deployment's queries are sent. Bing is not on the list: its
+  search API closed on 11.08.2025. See
+  [docs/ai-agent/web-tools.md](docs/ai-agent/web-tools.md) and
+  [docs/api/web-tools.md](docs/api/web-tools.md).
+- **The document worker is a real service of the stack now, and the installer turns it
+  on by itself.** `services/doc-worker` always had a Dockerfile and never had a way to
+  run: the compose service hid behind a `doc-worker` profile that nothing enabled, the
+  image name pointed at a tag no registry published, and `DOC_WORKER_URL` was empty in
+  a generated `.env`, so a scanned PDF could not be read on a default install and only a
+  file carrying its own text survived the first tier. `.github/workflows/fork-images.yml`
+  builds it as the sixth fork image, `deploy/docker-compose.prod.yml` takes its ref from
+  `${INTERSTORM_DOC_WORKER_IMAGE}`, and `install.sh`/`upgrade.sh` resolve that ref, ask the
+  deploy host whether it can obtain it (local image store first, then an anonymous
+  manifest request) and, when the answer is yes, write `COMPOSE_PROFILES=doc-worker`,
+  `DOC_WORKER_URL=http://doc-worker:8080` and a generated `DOC_WORKER_TOKEN` into `.env`.
+  The profile stays, because an installation whose registry has never heard of the image
+  must still come up: with nothing to pull, the installer says so in one line and changes
+  nothing else. An upgrade never removes a profile it did not add and never re-probes a
+  worker that is already running — a registry refusing an anonymous request is not a
+  reason to switch a working tier off. `INTERSTORM_DOC_WORKER=no` skips even the check, and
+  `scripts/build-images.sh doc-worker` covers a checkout with no registry at all. The
+  container idles at tens of megabytes and under one percent CPU, which is why it runs
+  rather than starting per document; the admin panel decides which tiers a run may use,
+  but starting and stopping containers is not a web UI's job. See
+  [docs/deployment/README.md](docs/deployment/README.md).
+- **Reading a scan is configured where the rest of the document blocks are.** The three
+  recognition tiers were deployment variables or nothing: `DOC_WORKER_URL` named a
+  container, `DOCAUTO_OCR_*` an OCR key, `DOCAUTO_VISION_MODEL` a model, and moving one
+  meant editing `.env` and restarting the API. Admin → Settings → Documents now holds
+  each tier as its own block with a source — `env` (the variables, still the default, so
+  an installation that never opens the tab reads scans exactly as it did before this
+  migration), `own` (a URL, a key and a model typed here) or `off` (this tier is not part
+  of the chain) — vision additionally offering `extraction`, which borrows the extraction
+  provider's endpoint and key and differs only in the model. Migration
+  `000126_docauto_recognition_providers.sql` adds the columns to the same single row;
+  a key is sealed with the encryptor the agent keys use, written on save and returned by
+  nothing (`*_api_key_set` only, and an empty string clears it). Resolution runs per tier
+  as stored row → environment → absent, with no failover between tiers or between
+  providers: a scan read by an engine nobody selected is both a surprise bill and a copy
+  of the document in a place nobody pointed it. **Test** is the part a screenshot cannot
+  prove: the worker is asked `GET /health`, while the two paid tiers are sent a picture
+  this server draws itself (`image/draw`, the words `PROBE 1234`) and are asked to read
+  those words back, so no user's document leaves the instance because someone pressed a
+  button — and the panel says what the provider actually saw, not just that it answered.
+  A tier switched `off` is not dialed and is named in the failure sentence when nothing
+  else reads the file; a tier that is on but cannot be called is skipped with a
+  `tier_unavailable` warning on the step, because one dead endpoint should not stop a
+  scan another engine can read. `GET`/`PUT …/docauto-providers` and the new
+  `POST …/docauto-providers/recognition-test` stay under `settings.llm:write`. The
+  chat-attachment extractor keeps its environment clients: it reads an upload inside the
+  request, with no form in front of it to escalate against. See
+  [docs/architecture/document-automation.md](docs/architecture/document-automation.md).
+- **A scan that reads badly is read again, once.** The chain stopped at the first tier
+  that returned any text, which is the wrong question: a reading at forty percent
+  confidence is a suggestion, not an answer, and the empty fields were the only place a
+  person found out. Two gates decide now. Before the extraction model is called, the
+  reading is measured against three numbers stored beside the tiers —
+  `min_avg_confidence` (`0.60`), `max_low_confidence_share` (`0.35`) and `min_word_count`
+  (`8`) — each of which is also the switch for its own check, so a `0` turns that check
+  off and an installation that never opened the panel stops where it always stopped. A
+  tier that reports no per-word confidence (Yandex OCR answers `-1`, a vision model
+  returns prose without boxes) measures as unknown rather than bad, because escalating
+  every one of its answers would buy a second opinion that cannot be compared with the
+  first. After the extraction, the form gets its say: fill below that version's
+  `coverage_threshold` — a column that has been stored since the beginning and read by
+  nothing — and the step re-reads with the next tier and keeps whichever answer filled
+  more single fields, discarding the loser together with its text, so a reviewer never
+  sees values that are not in the source text printed beside them. **One repeat per
+  step, across both gates**: a scan already pushed one tier further by the quality gate
+  is not sent to a third engine for coming up short, and neither a rules-only strategy
+  nor a run with no extraction model enters the coverage branch, because an empty field
+  there is the strategy answering rather than the paper being unreadable. Nothing is
+  rolled back and no document is failed for being read twice: the step keeps the better
+  answer and carries a `recognition_escalated` warning naming the tiers and the counts,
+  which the run history renders beside the warning lines that already worked. See
+  [Document automation → Reading the same scan twice](docs/architecture/document-automation.md#reading-the-same-scan-twice).
+- **The document blocks' extraction model is a setting, and a missing one degrades
+  instead of failing.** Admin → Settings → Documents (`settings.llm:write`, the LLM
+  catalog's tier, since this endpoint spends the company's money) stores which model
+  turns recognised text into field values in `docauto_provider_settings` (migration
+  `000123_docauto_provider_settings.sql`, one row): the server's own `DOCAUTO_LLM_*`
+  as before, the endpoint already configured for meeting summaries, or the block's
+  own OpenAI-compatible URL, model and key — the key sealed with the same encryptor
+  the agent keys use, written on save and returned by nothing (`has_api_key` only).
+  An installation that never opens the tab is unchanged: the row ships as `env`.
+  Resolution per run is stored row → `DOCAUTO_LLM_*` → nothing, and there is no
+  failover between providers, because a run billed at a rate nobody chose is worse
+  than a run that says it has no model. **Test** asks the endpoint for one short
+  completion and reports the answer and the latency; the same GET lists the
+  recognition tiers (document worker, classic OCR, vision, files carrying their own
+  text) as configured or not. What changed inside a
+  workflow: a parse block with text but no model now completes, filling every field
+  a mask or pattern reaches and leaving the rest empty with confidence `-1`, carrying
+  `extraction_provider_missing` in the step's `output_snapshot.warnings` — not in the
+  document's issues, because an issue is what puts a document up for review and a
+  rules-only parse is nobody's mistake. A node that names the `llm` strategy still
+  fails with `DOCAUTO_PROVIDER_NOT_CONFIGURED`, and so does a scan no tier can read,
+  but that error now names the tiers that are off and the file types that need none
+  of them. Both reach the run history: warning lines under a finished step, the
+  error text under a failed one, so a degraded automation is visible without a
+  server log. See
+  [docs/architecture/document-automation.md](docs/architecture/document-automation.md).
+- **A workflow's credential is no longer workflow text, and a replay cannot pay
+  twice.** The two outbound blocks (`call_api`, `docauto_send_document`) now share
+  one path that carries a stored secret, an author-declared business key and a
+  journal. An **HTTP secret** is one named value scoped to the workspace
+  (`settings:write`) or to one project (`connections:write`), sealed with the same
+  encryptor the 1C and drive credentials use, addressed as `secret:<uuid>` in `url`,
+  in any header value or in `body` — and returned by no route, so the settings table
+  shows a name and a reference. The worker resolves a reference *before* the
+  `{{variable}}` render, which is what makes it safe: a reference can only come from
+  the node's own configuration, so a task title or a webhook payload quoting
+  someone's id cannot attach that credential to a request its author never meant.
+  Activation rejects an outbound node whose credential header carries the secret
+  itself (`400 AUTOMATION_CREDENTIAL_IN_CONFIG`), and the node panel flags a token
+  still sitting in an older graph with **Move to a secret**, so the migration path is
+  a button rather than a rewrite. `idempotency_key` declares the business case as a
+  `{{variable}}` template (`{{task.custom_field.order_no}}`, falling back to
+  `run:<run_id>`); one row per `(node, key)` is taken in a single statement, so a
+  replay that lands minutes later is suppressed — the step is recorded as skipped and
+  the graph walks on — while a 5xx or a transport failure that proves nothing lands as
+  `unknown`, holds the key for 24 hours and blocks the retry until someone releases
+  it from the journal. Resetting a row that was actually `sent` is refused
+  (`AUTOMATION_API_CALL_RESET_REFUSED`): releasing a completed call is exactly how an
+  order gets booked twice. A DNS failure, `ECONNREFUSED` or an SSRF block proves the
+  request never left, so those record `failed` and are retried at once, and an
+  unreachable ledger stops the call instead of sending it unchecked. **Calls** is the
+  automation's new third tab — method, host and path without the query string, the
+  status, the attempt and suppression counters — with the callee's answer behind its
+  own route: `workflows:read` lists a row, only `connections:read` reads a body, and a
+  body is kept 24 hours (always for a failure, for a success only when the node set
+  `save_response`) inside rows purged after 30 days. This also changes what the
+  **Send document** entry below promised: a non-2xx answer still fails the step, but
+  the step now names the status and points at the journal instead of quoting the
+  callee's body into run history. No new IAM actions; migrations
+  `000121_http_secret_values.sql` and `000122_automation_api_calls.sql`; see
+  [docs/architecture/outbound-calls.md](docs/architecture/outbound-calls.md).
+- **A template is marked up where you see it: Studio.** The uploaded docx/xlsx no
+  longer sits unused next to a hand-kept field list — the file itself now carries
+  the markup. **Studio** (`/projects/{id}/settings/forms/{formId}`, reachable from
+  the form editor and the forms list) renders the template to PDF, lays the
+  document's own text over it from a server-built map (paragraphs including those
+  in tables, sheet cells, each with a stable id such as `p:12` or `Sheet1!B7`),
+  and lets you select a spot and place `{{key}}` there; the API splits the run
+  into before/token/after and copies `rPr`, leaving the rest of the zip
+  byte-identical, and refuses a cell that holds a formula. A block the text layer
+  could not align has no box and is edited in the structural tree instead — the
+  editor falls back to that tree by itself when the preview cannot be produced.
+  The field panel takes the field's key, type and hint, derives a **mask from a
+  sample** (`А 111 АА 777` → `@ ### @@ ###`, with the normalized value shown
+  before saving), binds a repeat group, and on a JSON form binds a path. Marked-up
+  files are read back the moment they are uploaded: tokens already in the document
+  — including `{{placeholders}}` written by hand — show up placed, tokens with no
+  field are reported, reset restores the file from the untouched original upload
+  (`source_file_id`), and rebind moves a token instead of retyping it. Publishing
+  is now the gate it was meant to be: a draft is refused unless every field has a
+  token or a path, a repeat group's row carries its `{{#group}}` markers, and a
+  field sits in its own group's row (`DOCAUTO_TEMPLATE_NOT_MARKED`).
+  Migration `000116_docauto_markup.sql` adds `source_file_id`, `json_template`,
+  `coverage_threshold` (default 100) and `ocr_trace` to the form, and `path`,
+  `anchor`, `repeat` to a field.
+- **The template marks itself up where it can.** Studio's **Automatically**
+  button (`POST …/forms/{formId}/markup/suggest`, read-only; `…/markup/suggest/apply`
+  writes the accepted ones under `workflows:write`) reads the field list against
+  the file and returns the places the document gives away: a mask or search
+  pattern that occurs exactly once, a label the template prints followed by a
+  separator and a blank (`Дата: 00.00.0000`) or a value (`ИНН: 7707001501`), a
+  table heading whose cell below is still free, and — for a date field with
+  nothing else to go on — a date shape that appears once in the whole document.
+  Ambiguity ends the guess instead of starting one: two identical places name
+  neither field, a label used twice is left to the person, and a field the file
+  never mentions is reported as unresolved rather than placed somewhere likely.
+  Matching runs on a compact view of the text (case-, space- and
+  punctuation-free, `ё`→`е`), so `Грузополучатель` finds `ГРУЗОПОЛУЧАТЕЛЬ:`,
+  while word boundaries are checked on the real text, so `Номер` does not find
+  `Номерной`. The result is a preview — matched snippet, the reason, the repeat
+  row it implies — with everything preselected: unchecking is the only editing,
+  accepted tokens go in as one atomic pass, and a field that already has a place
+  is left alone, so the button can be pressed twice. Nothing in the Studio can be
+  fired against a document map that is still on its way — reading it means
+  rendering the template — so the header actions wait for that read. Getting to
+  Studio is no longer a matter of knowing it exists: the form editor has a
+  **Mark template** action that saves the draft and opens the file, the forms
+  list links to it by name instead of a bare icon, and the placeholder hint stops
+  telling people to type `{{key}}` by hand.
+- **A JSON form's output repeats the structure it was given.** A JSON document can
+  be uploaded as the form's template: keys, their order, nesting and arrays are
+  kept, each field is bound to a path in a tree beside the field list (paths cross
+  arrays, `items[].price`), an array path doubles as a repeat group, and filling
+  renders one element per record instead of a flat key→value object. A form
+  without an uploaded structure keeps the old flat output.
+- **Repeating rows.** A `{{#group}}`-marked Word table row, an Excel row and a JSON
+  array element are expanded once per record — cloning `<w:tr>` with its
+  formatting, shifting the rows below, dropping the row when a record list is
+  empty — and the extracted records come from the same document that carries the
+  scalar values.
+- **A cheap first OCR pass, in Python.** `services/doc-worker` (FastAPI-ish, on
+  `python:3.12-slim` with `tesseract-ocr` and `tesseract-ocr-rus`) preprocesses
+  (deskew, denoise, contrast) and reads a scan with Tesseract, returns words with
+  boxes and page numbers — `Word.Page` is new on the API side, so the document map
+  can span pages — and serves `POST /pdf-text` for a digital PDF through
+  `pdfminer.six`, which needs no OCR at all. The API calls it first and only falls
+  back to the classic OCR and then the vision model when it errors or returns
+  nothing, so clean scans no longer cost a paid engine; `DOC_WORKER_URL` empty
+  starts the installation at the paid level exactly as before. Wired into the dev,
+  prod and e2e compose files, the Helm chart (`docWorker.enabled`) and the
+  `.env` examples. Escalating on the form's fill percentage and extracting values
+  by anchor are stored but not executed yet — they belong to the automation nodes
+  and are being designed separately.
+
+- **A chat agent can build the Word, Excel or PowerPoint file itself.** The Interstorm PRO
+  MCP server gained three writers — `create_document` (Word, PDF),
+  `create_spreadsheet` (Excel, CSV) and `create_presentation` (PowerPoint) —
+  rendered in-process (`apps/mcp/src/office/`) and attached to the conversation
+  through the same attachment endpoint a sandbox turn uses, so the file appears in
+  the thread as a normal downloadable card. A fast chat turn has no filesystem and
+  cannot run code, which until now meant it could only answer in text or write a
+  Interstorm PRO page; asking for a document, a table or a deck now produces the file, and a
+  PDF keeps Cyrillic readable because the writer embeds DejaVu. Both ways to a file
+  remain, and the skills, the fast turn's own system prompt and `interstorm-doc` now say
+  which is which: content that needs no computation goes straight through the office
+  tools, computed or drawn content goes to the sandbox (Code Interpreter), and
+  `write_doc` is never the answer to "make me a file". Limits: 200 blocks and
+  60 000 characters per document, 20 sheets, 60 slides at 12 bullets each, and a
+  rendered file over the 10 MB attachment limit is refused with an explanation.
+
+- **Files from a folder: documents on Yandex Disk can feed a task.** A new
+  **Files from a folder** (`drive_folder_files`) action walks a cloud folder and
+  attaches every file it has not seen before to the task the automation runs on.
+  One selector says how the folder is reached: a fully public share link (no
+  account at all), a **connection** of the project or installation, or a
+  member's own account — the last records "от имени X" and pauses the node with
+  the reason if that access is revoked rather than silently reading as somebody
+  else. Connectors and member accounts hold either an OAuth refresh token (the
+  "sign in" button appears once `DRIVE_OAUTH_CLIENT_*` is set; the browser lands
+  on `/drive/setup/callback` and the signed state carries the authorization) or
+  a pasted access token, and the secret is stored encrypted and never returned
+  by the API. The first run over an existing folder only records what is there
+  and attaches nothing unless **backfill** is on; after that the ledger keyed by
+  the provider path and md5 makes "only files added or changed since the last
+  run" exact. A run downloads a portion (10 default, 50 max) oldest-first, a
+  file above the size cap (50 MB default) is skipped and counted, three failed
+  attempts retire a file, a queue past 500 rows pauses the node, and subfolders
+  are read only when asked (five levels). The folder is picked by browsing the
+  same access the block will save. Yandex Disk ships today behind
+  `internal/platform/drive`'s `Provider` interface. Connectors live in
+  **Admin → Settings → Data → Cloud drives** and a member's own accounts in
+  **Account → Drives**; see
+  [docs/architecture/cloud-drive.md](docs/architecture/cloud-drive.md).
+
+- **A finished document can be handed on to another system, and the document
+  blocks' findings are available to the rest of the graph.** A new **Send
+  document** (`docauto_send_document`) action takes the document the earlier
+  blocks produced — the pinned one, else the newest on the task — and sends it
+  either as JSON (`document_id`, `task_id`, `form_version_id`, `status`,
+  `values`, `issues`, `disagreements`, `output_file_id`, `verified_at`; empty
+  lists as `[]`, never `null`) or as the filled file itself with the form's own
+  content type. `url`, header values and `body` are `{{variable}}` templates
+  rendered like `call_api`'s, with JSON-string escaping in `body`;
+  `field_name`/`file_name` switch to `multipart/form-data`, and a non-2xx
+  answer fails the step with the response body so a refused document never
+  looks delivered. After any document block runs, later nodes can template
+  `{{docauto.document_id}}`, `{{docauto.status}}`, `{{docauto.issue_count}}`,
+  `{{docauto.issues}}`, `{{docauto.disagreement_count}}`,
+  `{{docauto.disagreements}}`, `{{docauto.output_file_id}}`,
+  `{{docauto.source_file_id}}` and `{{docauto.field.<key>}}`; those values live
+  in the run's saved walk context, so they survive a `wait` in the middle of a
+  graph. `{{automation.run_id}}` and `{{task.custom_field.<key>}}` are now
+  available too — the way an outside system's own id travels from the task into
+  a request without a custom field being read by the sender.
+
+- **A graph can branch on the document's result.** A condition node now offers
+  three document-scoped fields — `docauto_status` (`equals`, `not_equals`,
+  `is_empty`, `is_not_empty`), `docauto_issue_count` and
+  `docauto_disagreement_count` (numeric comparisons too). They read the
+  `{{docauto.*}}` values the run's document blocks published, falling back to
+  the task's newest document when the walk has not produced one, so "clean →
+  send it on, problems → tag someone" is expressible without a custom field; a
+  run with no document behind it only satisfies `is_empty`.
+
+- **The cron trigger is now a schedule builder, in the node's own time zone.**
+  The trigger formerly called "Cron" reads "Schedule" and opens on a form
+  instead of a bare expression: day chips with every-day / weekdays / weekends
+  presets, a time window (`09:00`–`19:00`), a frequency (`every 45 min`, or any
+  step from 5 minutes to a day that fits the window) and a time-zone selector
+  defaulting to the viewer's own zone. Fires start at the window's beginning and
+  never land later than its end, so "every weekday 09:00–19:00 every 45 min" is
+  9:00, 9:45 … 18:45 — 14 runs a day — and the panel shows that count plus the
+  next fires. The config is stored structurally in `automation_nodes.config` as
+  `{days, time_from, time_to, interval_minutes, timezone}` (ISO weekdays, IANA
+  zone), which surfaces as `schedule` on the node config for the MCP tools too.
+  Existing nodes keep their 5-field `cron_expression`, still evaluated in UTC,
+  open on an "Advanced cron" tab and can be converted to the builder in one
+  click (prefilled in UTC); the two shapes are mutually exclusive and the API
+  rejects a node that carries both. The scheduler's missed-run catch-up works
+  the same for both. `services/api` now embeds `time/tzdata`, so zone names
+  resolve in the slim runtime image.
+
+- **Projects manage their own knowledge bases, databases and 1C connectors.** A
+  new **Data** section in the project settings (`/projects/{id}/settings#data`)
+  lists the workspace-wide rows read-only, marked "Shared", and lets anyone with
+  the new `connections:write` action create, edit, test and delete the ones the
+  project owns; `connections:read` shows the section without the controls. The
+  action is seeded on the project templates — Editor and above for writing,
+  Viewer / Analyst / Chat operator for reading — while the project Admin's `*`
+  on `project/<id>/*` already covers it. Ownership lives in
+  `sql_connections.project_id` / `onec_connections.project_id` (NULL stays
+  workspace-wide) and `knowledge_bases.owner_project_id`, with name uniqueness
+  per scope so two projects may keep their own "Billing" or "Handbook". The
+  workspace lists keep returning the shared rows only; the project lists return
+  shared ∪ own, and another project's id answers 404. The agent's "Knowledge and
+  data" tab now draws its lists from the agent's project, and a project binding
+  accepts only the project's own rows and the shared ones. Sync mirroring and
+  reconcile stay workspace-admin actions.
+- **Document automation blocks: parse a scan, fill Word, Excel or JSON.** Two
+  new automation actions work on documents instead of tasks. *Parse scan into a
+  form* takes the newest PDF or image on the task, runs the OCR engine (Yandex
+  Vision) and escalates to a vision model only when an image comes back empty,
+  has the extraction model fill the form's fields and validates them — a
+  document with blocking issues lands in review with `docauto-review.json`
+  attached, values, issues and evidence included. *Fill document form* renders
+  the validated values into the form's uploaded DOCX/XLSX template (styles,
+  tables, headers and footers stay byte-identical, only `{{placeholders}}`
+  change) or writes a typed JSON document when the form's output format is
+  `json`. Forms are project-scoped: draft fields with native hints, validation
+  rules (required, regex, range, date, equals_field, in, sum; `llm` rules are
+  recorded and reported as skipped, never silently passed), a template, and
+  immutable published versions the blocks pin. A field may also carry a mask and
+  a loose search pattern, so a value the mask can resolve never reaches the
+  model: `#` is a digit, `@` a Russian letter, `&` a Latin one, everything else
+  is literal, and `@ ### @@ ###` finds `А111АА777` yet stores `А 111 АА 777`.
+  The parse block's **Extraction** setting picks `auto` (masks and rules first,
+  the model asked only for the fields still missing — and never when none are),
+  `rules` (no model call at all) or `llm`. Forms are authored in **Project
+  settings → Documents** (`/projects/{id}/settings#documents`) with a native,
+  template-first editor for the field list, masks, rules and the uploaded
+  template; publishing reports which template placeholders are missing, and the
+  parse block links straight to that tab instead of failing on an empty picker.
+  Reviewing does not re-run the
+  automation: correct values, approve (an override needs a written reason and
+  is recorded with who and when), then fill. Routes live under
+  `/projects/:projectId/docauto`, gated by the automation keys; providers come
+  from `DOCAUTO_*` variables, and until they are set the blocks report
+  “provider not configured” instead of guessing.
+- **A third document block checks the filled file and issues a protocol of
+  disagreements.** *Verify filled document* (`docauto_verify_document`) is the
+  escalation step after *Fill document form*: for every field of the form it
+  requires the value to appear both in the recognised scan text — stored once
+  at parse time in a new `source_text` column, so a check never pays for OCR
+  again — and in the rendered file, catches an unsubstituted `{{token}}` and a
+  required field left empty, and folds whitespace, case and Latin/Cyrillic
+  lookalikes so `А111АА777` matches `А 111 АА 777`. A clean document returns to
+  `filled`; disagreements move it to the new `disputed` status with
+  `verified_at` set, and the check always attaches `docauto-verification.json`
+  while a disputed one also gets a generated
+  `docauto-disagreements.docx` — a «Протокол разногласий» table of field, form
+  value and problem. The block never fails a run, needs no `form_id` (it
+  resolves the form from the document; the picker offers “any form”), is
+  exposed as `POST …/documents/:documentId/verify`, also returns the
+  disagreements on the document response so a review screen can highlight
+  them, and joins the superadmin block registry as the thirteenth action.
+- **Superadmins choose which automation blocks exist.** A new **Admin →
+  Settings → Automation blocks** page lists every built-in block — triggers,
+  conditions and actions — in three groups that mirror the builder's palette,
+  each with an on/off switch (`automation_block_settings`, a missing row means
+  enabled). It is gated by `settings.blocks:write`, which SUPER_ADMIN holds and
+  ADMIN does not, and served by `GET`/`PUT /admin/automation-blocks`. Switching
+  a block off stops new and edited nodes of that type — of any kind — with
+  `AUTOMATION_BLOCK_DISABLED`, while automations already built keep running;
+  plugin-contributed actions stay under the plugin's own switch.
+- **Agents can generate and deliver pictures.** A workspace-wide image provider
+  (**Admin → Settings → Image generation**) holds an OpenAI-compatible
+  `/images/generations` endpoint — base URL, model, default size and a
+  write-only key — with a “Test connection” button that really renders one
+  image. The new `generate_image` MCP tool uses it: when someone asks an agent
+  for a photo or a picture, the API renders it server-side and attaches the
+  result to the conversation, so the key never reaches the model and no image
+  bytes travel through the tool result. `IMAGE_PROVIDER_BASE_URL`/`_API_KEY`/
+  `_MODEL`/`_SIZE`/`_TIMEOUT` work as an environment fallback while the
+  matching field on that page is blank. Two pre-existing gaps are fixed
+  alongside it: attachment cards now also appear for ordinary (non-sandboxed)
+  chat turns — which is what shows the picture in the thread — and
+  `attach_conversation_file`/`list_conversation_attachments` are actually
+  routed by the MCP server (they were listed but never dispatched, so a call
+  failed with “Unknown tool”).
+
+- **Office documents preview in the app.** A `.docx`/`.xlsx`/`.pptx` (and
+  their legacy/ODF siblings) is no longer download-only: on either attachment
+  content endpoint, `?preview=pdf` renders the document to PDF with LibreOffice
+  inside the API image, caches the result in the object store
+  (`previews/office/<file_id>.pdf`) and serves it inline, so the preview dialog
+  can show it. Task attachments open in that same in-app dialog, with
+  `?preview=1` serving the file itself inline for the types a browser renders
+  safely. Tuned by `OFFICE_PREVIEW_BIN`/`_TIMEOUT`/`_MAX_BYTES`/`_CONCURRENCY`;
+  the API image ships `libreoffice-writer`, `-calc`, `-impress` and the DejaVu
+  and Liberation fonts.
+
+- **Pictures and more document formats from the sandbox.** The image now
+  ships `python-pptx`, `reportlab` and `Pillow` alongside the existing
+  `python-docx`/`openpyxl`, so a turn can produce a presentation, a PDF built
+  from scratch and PNG/JPEG pictures — and bundled `artifact-builder` gained a
+  format-to-library table with a recipe and a read-back check per format.
+  Images are ordinary artifacts: they preview inline in the thread.
+- **Conversation artifacts can be attached to tasks.** A dialog started from a
+  task links every file its turn produced to that task automatically; any
+  other dialog gets a paperclip on each artifact card that opens a task picker
+  (`POST …/conversations/{c}/attachments/{a}/attach-to-task`). Either way the
+  task points at the same stored file — nothing is copied, and linking twice
+  is a no-op. A task's attachment list now shows an image as a thumbnail
+  instead of an extension badge.
+- **Code Interpreter escalation.** A chat agent can escalate a turn into the
+  sandbox — a linked `llm`-type twin agent runs it with the real toolchain,
+  and the conversation picks up where it left off. History is handed to the
+  sandbox on cold start; the flag is per conversation,
+  `PATCH /conversations/{id}` with `code_interpreter`.
+- **Code Interpreter for automations.** A workflow's `trigger_ai_agent`
+  action carries the same sandbox switch (`code_interpreter` in the node
+  config, off by default), so the conversation it starts can execute and
+  verify its answer with code — or stay off for a fast plain reply.
+- **The sandbox switch never disappears.** Both the dialog composer's pill and
+  the automation node's switch stay visible for every agent; where escalation
+  cannot happen (an `llm` agent, which is sandboxed every turn already; an ACP
+  agent, which runs on the user's own machine; an agent pinned to a static
+  environment; or a dialog with no agent picked yet) they are disabled with the
+  reason in the tooltip / hint line instead of silently vanishing.
+- **Self-verify skill toggle** for chat agents: verification attempts before
+  the final answer, on by default for escalated runs.
+- **Knowledge bases** (`docs/architecture/knowledge-base.md`): documents are
+  chunked, embedded through the configured provider, and searched with
+  pgvector; per-project knowledge bases with document upload, reprocessing and
+  citations in chat answers.
+- **Answer from the knowledge base** switch on a chat agent's settings — the
+  `auto` retrieval mode of `agents.rag_mode`: with it on, every turn searches
+  the bases bound to the agent first and the reply carries a **Sources** block
+  with each passage, its document, base, relevance and a preview.
+- **Agent memory**: the Interstorm PRO MCP server's `memory_save`, `memory_list` and
+  `memory_delete` tools, a **Memory** tab per agent to read, add and forget
+  facts, and recall of the few most relevant ones into each chat turn.
+- **Read-only data connectors** (`docs/architecture/data-connectors.md`):
+  workspace-level SQL connections (PostgreSQL, MySQL, SQL Server) and 1C OData
+  publications, bound to agents on the same tab as knowledge bases. SQL runs
+  one `SELECT`/`WITH`/`SHOW`/`EXPLAIN` statement per call through a lexer guard
+  (row and time caps included); the 1C client only ever issues GET. Bundled
+  `data-analyst` and `db-navigator` skills carry the procedure.
+- **Chat operator role template** (`project_chat_operator`) — read the project,
+  its agents and conversations, and post to them, without touching tasks or
+  settings.
+- **Skills catalog** (`docs/plugins/skills-plugin-system.md`): browse installed
+  skills with version, source and updated date; import a multi-file skill from a
+  `.zip`, a folder or a public Git repository (GitHub, GitLab, Bitbucket,
+  Codeberg); refresh a Git-sourced skill
+  with a per-file diff before applying; preview a package as a file tree plus
+  its manifest; toggle a skill per agent without detaching it.
+- **Second PostgreSQL database for the knowledge base** — bundled as a
+  `pgvector/pgvector` service in `deploy/docker-compose.prod.yml`,
+  `docker-compose.dev.yml` and `docker-compose.e2e.yml` (own volume,
+  `KB_APP_DSN`/`KB_READER_DSN`; the main postgres is unchanged), and as a
+  bundled StatefulSet plus an init Job in the Helm chart
+  (`knowledgeBase.enabled`). An external pgvector database is still supported
+  through `KB_APP_DSN`/`KB_READER_DSN` or `knowledgeBase.appDsn`/`readerDsn`.
+- `kb/init-kb-db.sh` is now a published release asset, so a release-based
+  install and upgrade can always provision the `kb_app`/`kb_reader` roles and
+  the `vector`/`pg_trgm` extensions.
+- **A meeting is operated from a translated control bar.** Microphone, camera
+  and screen sharing had always worked — the access token grants every source
+  and the LiveKit prefab draws the buttons — but the prefab labels are hardcoded
+  English (`Microphone`, `Share screen`, `Leave`), there is no translation API
+  in `@livekit/components-react` 2.9.26, and the room already showed a second,
+  duplicated leave button of its own. `meeting-control-bar.tsx` now draws the
+  strip: state-aware mic/camera toggles with persistent user choices, screen
+  sharing offered to every participant (a source restriction would mean
+  `canPublishSources` in the token, which stays empty), device pickers,
+  "start audio" for browsers that block playback, and one design-system leave
+  button. The prefab's own `ControlBar` is hidden by a single scoped rule in
+  `index.css` — the grid, focus layout and pinning stay the prefab's. Recording
+  is unchanged and still audio-only (`AudioOnly: true` egress).
+- **A task's deadline can name a time of day.** `tasks.due_time` (migration
+  `000118_task_due_time.sql`) keeps a zone-free `HH:MM` beside `due_date`: a
+  shape check refuses `9:00` and `24:00`, and `ck_tasks_due_time_needs_date`
+  refuses a time without the day it belongs to, so the planner's "the task is
+  due at 14:30" is as real as its date. The properties panel paints the time
+  under the due date, the card appends it, clearing the date clears the time,
+  and the change is logged as `due_time`. Every day-based query — cursors,
+  `due_date_after`/`due_date_before`, the Gantt span, `due_date_reached` — is
+  untouched: the date column still decides the day.
+- **A meeting and a task name the same moment.** A meeting can be planned from
+  a task: the create dialog starts at the task's due moment (`due_time`, or
+  09:00 when the task only has a day) and keeps `source_task_id`, which already
+  routes the protocol, the audio and the system comment back to that task. The
+  same dialog works the other way round — any task in the project is reachable
+  through one search picker, and the link can be dropped — and the meeting
+  detail grew a **Task** row with *change/link*, *unlink* and **Align to task**,
+  which moves the meeting's start onto the task's due moment on demand.
+  Copy-on-link, never a live sync: editing the task afterwards moves the meeting
+  only when asked. `PATCH /meetings/{id}` accepts `source_task_id` (absent =
+  unchanged, `null` = unlink, a value = relink after the same-project check, and
+  only while the meeting is still scheduled, so no protocol is ever left behind
+  on the previous task), and the task detail's **Related meetings** block now
+  prints when each meeting starts.
+- **A dialog can start with a file from your own disk.** Attaching was the agent's
+  privilege: `POST /agents/me/conversations/{id}/attachments` existed and a person
+  had read-only routes. The composer now takes files three ways — the paperclip, a
+  drag onto the input, a screenshot from the clipboard — and the bytes reach both
+  places an agent works. Migration `000119_conversation_upload_attachments.sql` adds
+  `conversation_attachments.extract_text`/`extract_status`, the upload policy on
+  `workspace_settings` and `agents.vision_enabled`. Two transports: a form POST up to
+  10 MiB, and a presigned path up to 50 MiB where the browser sends 5 MiB parts
+  straight to the object store, so a big scan survives a dropped connection (its chip
+  resumes from the parts that landed) and its bytes never pass through the API
+  process. Text is read synchronously at upload — plain text, HTML, docx and xlsx, PDF
+  through the doc-worker, pictures through the vision client — and a failure is a
+  status (`failed`, `skipped`, `too_large`), never a refused upload, because the file
+  itself already arrived. In a sandbox turn the runner copies the originals into
+  `.attachments/` of the working directory — a delivered-id manifest makes it
+  incremental and restart-safe — names them in `.goosehints`, and keeps the directory
+  out of artifact collection; in a chat turn with no filesystem the extracted text
+  rides the prompt under its own budget (8 000 characters a file, 24 000 a turn), and a
+  picture rides as an image content part only when the agent is marked
+  `vision_enabled`. Which message carried what lives in that event's `attachment_ids`
+  payload: the event row is written by the runner, so its id cannot be a column at send
+  time. `GET|PUT /admin/settings/attachment-limits` holds the policy — blocked
+  extensions, the size and count ceilings per turn, the presigned switch — readable by
+  any signed-in member, because the composer rejects a blocked extension before it
+  uploads, and writable on `settings.security:write` beside the MFA policy, which is
+  where the admin card sits (`?section=security`). Only the uploader can remove a file
+  (`ATTACHMENT_NOT_AUTHOR`), a project dialog warns that the file becomes visible to
+  the whole team, and a card can be pushed onto a task.
+
+- **Meetings live on the home calendar, and the calendar can make one.** The home
+  page opens on **Calendar** rather than the list: every day cell carries two lanes —
+  meetings on top with their `HH:MM–HH:MM` range (a live one pulses, an ended one is
+  muted), tasks below — and the panel beside the grid draws a 00:00–24:00 axis with a
+  block per `scheduled_at + duration_minutes`, a task at its `due_time` or as an
+  all-day marker, and a header that sums the day into hours of meetings and a task
+  count. Clicking a free half-hour slot opens **Create meeting** with that time
+  already filled in. A slot belongs to no project, so the dialog gained a project
+  picker backed by a lazy capability check on the chosen project: **Create** stays
+  disabled until the server says the caller may write there, and switching the
+  project drops the source task, which is what the API's same-project FK rule
+  requires anyway. The lanes read one new endpoint instead of fanning out per
+  project: `GET /api/v1/users/me/meetings?from&to` returns the caller's meetings
+  across every project — as organizer, through an active member invite or as a
+  participant — oldest first with a keyset cursor, `scheduled`/`live`/`ended` only,
+  and an `enabled` flag in the same envelope, so an installation with meetings turned
+  off shows no lanes instead of an error. Creating a meeting now also records the
+  organizer as an accepted `member` invite, which is what makes their own meeting
+  findable by them without touching `meeting_participants` and without a
+  notification. Dated tasks for the visible window come from the existing
+  `/users/me/tasks` with `from`, `to` and `sort=date` under an interval-overlap
+  predicate on `start_date`/`due_date`, so tasks with neither date stay exactly where
+  they were — in the **Unscheduled** section. No migration: the meeting and task
+  columns already carried everything the calendar draws.
+- **A finished turn can be run again.** The newest answer in an agent dialog now
+  carries **Regenerate** («Перегенерить»), and it replays the turn instead of adding
+  one: `POST /api/v1/projects/{id}/conversations/{c}/regenerate` and its global twin
+  `POST /api/v1/agents/conversations/{c}/regenerate` take the last `user_message` —
+  its text, its `context_items` and its attachments — mark the transcript with a
+  `turn_restarted` event holding `supersede_after`, and publish a trigger flagged
+  `regenerate`. The events table stays append-only and no migration ships:
+  superseded rows are hidden by a predicate in `ListConversationEvents`, applied to
+  the page *and* to `COUNT(*)` so history pagination cannot start lying, while the
+  flag keeps both writers of `user_message` — the runner and the ACP daemon — from
+  recording the question a second time. A dialog that is still running, or has no
+  finished turn to repeat, answers `409 AGENT_CONVERSATION_NOT_REGENERABLE`.
+- **An automation can be started from outside, and it can be told something.** The
+  `api_trigger` node used to swallow its request: the webhook route read
+  `X-Webhook-Token`, queued a run and discarded the body, so an integration that
+  needed to pass a value had to write it into a task field first. A trigger now
+  declares its input — `input_fields` of `{key, type, required, enum, label,
+  description}`, at most 30 — and the declaration is checked when the node is
+  saved, so a key nothing could ever substitute (`raw`, a space, a dot, a hyphen) or a
+  duplicate is the author's 400 rather than a caller's mystery. At the entry,
+  required fields must be present, types must match and an `enum` value must be
+  listed, or the call answers `400 AUTOMATION_INPUT_INVALID` **before a run row
+  exists**; undeclared keys are never rejected, because integrators add fields and
+  a graph should not break because of it. Every scalar of the body then becomes
+  `{{event.<key>}}` (4000 bytes) and the body verbatim becomes `{{event.raw}}`
+  (16 KiB) for block templates, and a third condition field group (`event_field`)
+  branches on them with the operators a text value can honestly support — a run
+  started by any other trigger satisfies only `is_empty`. `WalkContext.EventVars`
+  is carried through `PendingDelay` and `PendingAgentWait`, so a node reached after
+  a two-hour pause still resolves the call that started it. Two doors, one
+  mechanism: the public `POST /api/v1/webhooks/automations/{nodeId}` — now with a
+  1 MiB body cap, the same per-IP budget the Git platform webhook route carries
+  and the token verified before the body is read — and the authenticated
+  `POST /api/v1/projects/{p}/automations/{a}/run` behind `workflows:write`, which
+  is what lets the builder's own **Run** button and
+  a server-side caller exercise one path. Both answer `202` with a `run_id`
+  generated at the entry rather than inside the walk, which is what makes a repeat
+  deliverable as the same run: `(trigger_node_id, external_key)` is unique while a
+  24-hour window is open (`000127_automation_external_run.sql`, released lazily
+  inside the claiming transaction, since Postgres refuses a `now()` predicate in an
+  index), the key coming from the `Idempotency-Key` header or the node's declared
+  `idempotency_field`, and the caller that loses the race gets the existing run
+  back with `duplicate: true` and publishes nothing. The authenticated door may
+  additionally wait up to 5 s and report the status and per-node trace if the walk
+  finished in that window; a graph that pauses returns `running` and the run id
+  stands on its own via `GET .../runs/{runId}`. No new IAM action: the trusted door
+  is `workflows:write`. In the interface, the trigger panel gains the field table,
+  the repeat-key picker and a copyable `curl`; the condition editor hides
+  **Target** for event fields exactly as it does for sprint and docauto ones; and a
+  Run dialog plus a visible `external_key` in run history make a redelivered call
+  one row instead of two indistinguishable ones. See
+  [docs/architecture/external-automation-activation.md](docs/architecture/external-automation-activation.md).
+
+### Changed
+
+- **The protocol button says what the meeting hands over.** The action under a
+  finished meeting is now named **Create protocol and transcript**
+  («Создать протокол и расшифровку») instead of *Create protocol*, because the
+  pair is what a person is after once the call ends. *Regenerate* keeps its
+  narrower name on purpose: a second run rewrites the protocol from the
+  transcript it already has and does not touch the transcript itself.
+- **A recording starts without asking permission.** Starting one used to be
+  blocked until everyone in the room had opted in, which turned a meeting's
+  first minutes into paperwork. The room already paints a live **recording**
+  badge for everyone inside it, and that badge is now the notice: joining is
+  never blocked, and `POST /meetings/{id}/recording/start` (and `stop`) is
+  allowed for anyone the project lets manage meetings — `meetings:write`, so
+  members as well as the organizer — while ending the meeting stays with the
+  host. The refusal kept is a practical one: an empty room still produces
+  audio, a transcription and a protocol, so it answers
+  `MEETING_NO_PARTICIPANT` (409) instead of spending on silence.
+  `consent` leaves the join payload, `recording_consent_at` leaves the
+  participant, the join form loses its switch, and migration
+  `000120_drop_meeting_recording_consent.sql` drops the column.
+- `install.sh` and `upgrade.sh` end with a **Verifying databases** step that
+  checks each database separately: reachable, roles present, `vector`
+  installed. Failures name the exact command to run. `upgrade.sh` re-applies
+  the roles script, which is how an installation whose volume already existed
+  gains the two roles — the postgres entrypoint only runs it on a first boot.
+- `deploy/README.md` documents upgrading an existing installation, including
+  what to do when the embedding model's dimension changes: the vector column
+  cannot be `ALTER`ed, so the schema is recreated and documents re-ingested
+  (`docs/architecture/knowledge-base.md`, `deploy/README.md`).
+- Deleted skills that an agent is attached to are refused instead of silently
+  detaching the agent.
+- **Chat journeys in e2e** (`apps/e2e/tests/journeys`): the full path from a
+  dialog through memory, a cited knowledge-base source, the SQL toolset and
+  Code Interpreter escalation; a multi-file skill imported from Git through the
+  UI and attached; and a cron automation dispatching an agent whose
+  conversation lands under **Runs**. The stack answers with `mock-llm`, serves
+  the Git archive from `mock-git`, and runs the checkout's `apps/mcp` inside
+  agent-runner (`INTERSTORM_MCP_DEV_SOURCE_DIR`) instead of the npm package.
+  `docs/perf/chat-tab.md` records a single dialog and a 50 × 5 load run against
+  the same stub.
+
+### Fixed
+
+- **Answering one of an agent's questions no longer locks the others.** An agent
+  that needed four clarifications asked four questions and the card accepted the
+  first click: the answer went out immediately, the card locked and the remaining
+  three were lost, so the agent had to ask again. A question now travels as a
+  **batch** end to end. The MCP tool takes `questions[]` — 1 to 6 questions, 2 to
+  10 options each, `question`/`options` still accepted for a single one, both at
+  once refused — and writes the whole batch into ONE comment on a task or
+  document; in chat, several `ask_user_question` calls made in the same turn are
+  folded into the one card that is already there. The card collects an answer per
+  question and sends them together: one **Send answers (N of M)** click, one
+  message, one reply comment that @-mentions the agent (a mention is what wakes
+  it). Answers go as a `interstorm-ask-answer` block rather than translated prose — a
+  fenced JSON payload the web, the comment renderer and the agent all read, and
+  nothing a localization can break; a question the person skipped comes back as
+  `null` and is shown as *no answer* instead of quietly becoming one. A card is
+  locked by the history rather than by a turn being over: answered state is
+  derived from the messages (or reply comments) that already carry the answers,
+  and only the newest ask card is answerable, so a reload cannot be clicked
+  twice. Backwards compatible both ways — an older MCP payload renders its single
+  question and still submits on one click, a newer payload renders in a web build
+  that predates batching — and text the person types themselves is never decoded
+  as an answer. See the `ask_user_question` section of
+  `apps/mcp/ALL_TOOLS.md`; `apps/e2e/features/projects/agent-questions.feature`
+  and `ask-question.test.ts` cover the batch, the skip and the folded calls.
+- Saving a chat agent's settings from the **Overview** tab failed with
+  `AGENT_FIELD_NOT_SUPPORTED_FOR_TYPE`: the form sent the git committer,
+  Docker and default environment/folder fields the server rejects for a
+  `chat` agent. It now sends only what a chat agent owns, and hides the
+  fields it cannot use.
+- A release-based install mounted a `kb/init-kb-db.sh` it never downloaded,
+  which made the bundled knowledge-base container fail to start. Both scripts
+  and the release workflow now ship and fetch it.
+- **Video meetings did not come up on a fresh install or after `upgrade.sh`.**
+  The `livekit` container writes `LIVEKIT_API_KEY` into `webhook.api_key` with
+  `sed`, and that `sed` was single-quoted, so the literal text
+  `${LIVEKIT_API_KEY}` was written instead of the key. LiveKit does not expand
+  environment variables inside its config file: it refuses a webhook key it
+  does not know, prints `api_key is required to use webhooks` and exits with
+  status 0, so `restart: unless-stopped` turned it into a silent restart loop
+  about once a minute. The substitution is double-quoted now in both compose
+  files and the Helm chart, and an empty key fails at once with a message
+  instead of looping. Because `livekit-egress` listed `livekit` as a
+  **required** health dependency, the loop also aborted the rest of `up`:
+  `web`, `realtime` and `agent-runner` were created but never started, so an
+  upgrade left them to be started by hand. That dependency is now
+  `required: false`, and a broken LiveKit no longer holds back the rest of the
+  stack. `upgrade.sh` also retries `up` once and, if the stack still does not
+  start, prints `ps -a` and exits non-zero instead of announcing a successful
+  upgrade; it now validates `LIVEKIT_API_KEY` as alphanumeric before starting,
+  the same rule `install.sh` already enforced.
+- **A meeting opened its window and never connected.** `LIVEKIT_PUBLIC_URL` was
+  derived from `PUBLIC_URL` by substituting its scheme and appending `/livekit`,
+  so an install whose public URL was still `localhost` — one set up before its
+  domain existed, or a `PUBLIC_URL` left at its default — wrote
+  `ws://localhost/livekit`. That value passes every check the API makes (it only
+  requires the four LiveKit keys to be non-empty), LiveKit still creates the
+  room over the compose network, and the browser is handed a URL it can never
+  reach: Chrome refuses a `ws://localhost` connection from a public origin as
+  the `loopback` address space, so no signalling runs, the room stays empty,
+  and both scripts reported success. `install.sh` now detects a loopback host in
+  `LIVEKIT_PUBLIC_URL` and replaces it with the value derived from the site's
+  own `PUBLIC_URL` (only when the site itself is not loopback, so localhost
+  installs keep working), warning loudly; `upgrade.sh` repairs an existing
+  `.env` the same way, falling back to `wss://<SITE_ADDRESS>/livekit` when
+  `PUBLIC_URL` is still `localhost` — the address Caddy actually serves — and
+  otherwise says exactly what to set. A private/LAN address is left alone: a
+  single-network install behind `ws://192.168.x.x/livekit` is legitimate.
+- **The meeting room rendered as raw, unstyled markup.**
+  `@livekit/components-styles` was never a dependency and nothing imported it,
+  so `VideoConference` emitted its `lk-*` markup with no CSS behind it: tiles
+  without size or `object-fit`, the grid not filling the frame, the control bar
+  sitting in normal flow instead of overlaid on the video. LiveKit's own
+  `warnAboutMissingStyles()` only speaks under `NODE_ENV=development` (it looks
+  for the `--lk-has-imported-styles` variable), which is why the room looked
+  merely ugly in `bun dev` and the defect was silent in a production build. The
+  package is a pinned dependency now, imported once by `meeting-room.tsx`, and
+  the room wrapper carries `data-lk-theme="default"` — the attribute the
+  stylesheet scopes its `--lk-*` variables and colours to.
+- **Attaching a file no longer waits on choosing an agent.** The clip button is
+  offered whenever the person may reply, but staging an upload has to create the draft
+  conversation first and `createDraft` refused without an agent
+  (`aiChat.selectAgentFirst`) — so with JEV off and several agents in the project the
+  tray was dead until someone noticed the picker. The picker now falls back the way a
+  person would: the agent last used in this project (`interstorm:chat:lastAgent:<projectId>`,
+  `interstorm:chat:lastAgent:global` outside a project) while it still exists, otherwise the
+  first in the list, and only while nobody has clicked. Because an agent is fixed for
+  the life of a conversation, the tray says so under the file chips
+  (`agents.thread.attach.defaultAgentNotice`) instead of letting an upload pick silently.
+- **A file the agent promised is either delivered or explained.** Turn artifacts were
+  collected only when this process owned the sandbox handle, so a conversation bound to
+  a static environment — where `Result.Handle` is deliberately `nil` — attached nothing
+  at all, and every other shortfall ended as a `Warn` line in a log. Collection now
+  resolves the target exactly the way an incoming upload does (sandbox `Exec`, or
+  `ExecEnvironment` with `trigger.Workdir`), walks a newest-first candidate list under
+  one `artifactLimits` block (200 files, 8 MiB per file, 32 MiB per turn), runs even
+  when the turn itself errored, and reports whatever it could not attach as an
+  `artifacts_missing` event: `skipped_over_limit`, `skipped_too_large`,
+  `collection_failed`, `turn_failed`, or `claimed_no_file` when the reply announces a
+  document that never appeared. The thread renders that payload as a red block with the
+  file names, their sizes, the reason and a **Try this turn again** button that runs the
+  regenerate above; the two bundled skills state the same rule to the model — a file is
+  not done until it is among the attachments.
+
+### Security
+
+- `kb_reader` is verified at start-up to be unable to write, so search never
+  runs with the schema owner's privileges.

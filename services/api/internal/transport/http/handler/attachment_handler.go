@@ -1,0 +1,359 @@
+package handler
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	"github.com/InterstormPRO/interstorm/services/api/internal/service/preview"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
+)
+
+// AttachmentHandler handles task-attachment endpoints.
+type AttachmentHandler struct {
+	svc        attachmentdom.Service
+	previewSvc *preview.Service
+}
+
+// NewAttachmentHandler returns an AttachmentHandler wired to the attachment service.
+func NewAttachmentHandler(svc attachmentdom.Service) *AttachmentHandler {
+	return &AttachmentHandler{svc: svc}
+}
+
+// WithPreviewService attaches the Office-document PDF renderer behind
+// ?preview=pdf on the content endpoint. Optional: a nil service answers
+// "preview unavailable" and the client falls back to a download.
+func (h *AttachmentHandler) WithPreviewService(svc *preview.Service) *AttachmentHandler {
+	h.previewSvc = svc
+	return h
+}
+
+// InitiateUpload handles POST /projects/:projectId/tasks/:taskId/attachments/initiate-upload.
+// It creates a pending file record and returns either a single presigned PUT URL
+// (for files < 5 MiB) or a multipart upload session with per-part URLs.
+func (h *AttachmentHandler) InitiateUpload(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	var req dto.InitiateUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if req.FileName == "" || req.ContentType == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "file_name and content_type are required"))
+		return
+	}
+	if req.FileSize <= 0 {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "file_size must be greater than 0"))
+		return
+	}
+
+	uploaderID, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+
+	session, err := h.svc.InitiateUpload(r.Context(), projectID, attachmentdom.InitiateUploadInput{
+		TaskID:      taskID,
+		FileName:    req.FileName,
+		ContentType: req.ContentType,
+		FileSize:    req.FileSize,
+		UploadedBy:  uploaderID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	presenter.Created(w, r, dto.UploadSessionFromDomain(session))
+}
+
+// CompleteUpload handles POST /projects/:projectId/tasks/:taskId/attachments/complete-upload.
+// The client calls this after successfully uploading the file (or all parts) to
+// the object store.  For multipart uploads the completed parts (with ETags) must
+// be supplied so the server can reassemble the object.
+func (h *AttachmentHandler) CompleteUpload(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	var req dto.CompleteUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if req.FileID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "file_id is required"))
+		return
+	}
+
+	creatorID, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+
+	parts := make([]attachmentdom.CompletedPart, 0, len(req.Parts))
+	for _, p := range req.Parts {
+		parts = append(parts, attachmentdom.CompletedPart{
+			PartNumber: p.PartNumber,
+			ETag:       p.ETag,
+		})
+	}
+
+	attachment, err := h.svc.CompleteUpload(r.Context(), projectID, attachmentdom.CompleteUploadInput{
+		FileID:    req.FileID,
+		TaskID:    taskID,
+		CreatedBy: creatorID,
+		UploadID:  req.UploadID,
+		Parts:     parts,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	presenter.Created(w, r, dto.TaskAttachmentFromEntity(attachment))
+}
+
+// ListTaskAttachments handles GET /projects/:projectId/tasks/:taskId/attachments.
+func (h *AttachmentHandler) ListTaskAttachments(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	pageSize, err := parsePageSize(r, 30, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	cursor := parseCursorParam(r)
+	attachments, hasMore, total, err := h.svc.ListTaskAttachments(r.Context(), projectID, taskID, cursor, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	resp := make([]dto.TaskAttachmentResponse, 0, len(attachments))
+	for _, a := range attachments {
+		resp = append(resp, dto.TaskAttachmentFromEntity(a))
+	}
+	var nextCursor *string
+	if hasMore && len(attachments) > 0 {
+		c := attachmentdom.EncodeCursor(attachments[len(attachments)-1])
+		nextCursor = &c
+	}
+	presenter.OK(w, r, map[string]any{"items": resp, "page_size": pageSize, "next_cursor": nextCursor, "total_count": total})
+}
+
+// GetTaskAttachment handles GET /projects/:projectId/tasks/:taskId/attachments/:attachmentId.
+func (h *AttachmentHandler) GetTaskAttachment(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	attachmentID, err := parseAttachmentID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	a, err := h.svc.GetTaskAttachment(r.Context(), projectID, taskID, attachmentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.TaskAttachmentFromEntity(a))
+}
+
+// GetDownloadURL handles GET /projects/:projectId/tasks/:taskId/attachments/:attachmentId/download-url.
+// Returns a short-lived presigned URL valid for 15 minutes.
+// Add ?download=true to receive a URL with Content-Disposition: attachment
+// so the browser forces a file download instead of inline preview.
+func (h *AttachmentHandler) GetDownloadURL(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	attachmentID, err := parseAttachmentID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	forceDownload := r.URL.Query().Get("download") == "true"
+
+	url, err := h.svc.GetDownloadURL(r.Context(), projectID, taskID, attachmentID, 15*time.Minute, forceDownload)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	presenter.OK(w, r, dto.DownloadURLResponse{URL: url})
+}
+
+// GetAttachmentContent handles GET /projects/:projectId/tasks/:taskId/attachments/:attachmentId/content.
+// Unlike GetDownloadURL, this streams the file's bytes directly through the
+// API rather than handing back a presigned object-store URL, which is the
+// right path for server-side callers (e.g. the MCP server) that may not have
+// network access to the object store's public-facing endpoint.
+//
+// contentType comes from attacker-controlled upload metadata, so the response
+// always forces X-Content-Type-Options: nosniff. By default it is also a
+// forced download; the two preview modes below are the only inline forms, and
+// both go through the same allow-list + CSP gate the conversation artifacts
+// use:
+//   - ?preview=1 serves the file itself inline when its type is safe to render
+//     (images, PDF, text, sandboxed HTML/SVG) and stays a download otherwise.
+//   - ?preview=pdf serves a LibreOffice-rendered PDF of an Office document,
+//     which is how task attachments get the same in-app preview dialog the
+//     chat artifacts already have.
+func (h *AttachmentHandler) GetAttachmentContent(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	attachmentID, err := parseAttachmentID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	if mode := r.URL.Query().Get(previewQuery); mode != "" {
+		h.writeAttachmentPreview(w, r, projectID, taskID, attachmentID, mode)
+		return
+	}
+
+	data, contentType, err := h.svc.GetAttachmentContent(r.Context(), projectID, taskID, attachmentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Disposition", "attachment")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(data)
+}
+
+// writeAttachmentPreview serves one of the two inline preview modes of a task
+// attachment (see GetAttachmentContent). The attachment row is read first: the
+// PDF mode needs the file name and type the converter keys off.
+func (h *AttachmentHandler) writeAttachmentPreview(w http.ResponseWriter, r *http.Request, projectID, taskID, attachmentID uuid.UUID, mode string) {
+	a, err := h.svc.GetTaskAttachment(r.Context(), projectID, taskID, attachmentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	fileID := attachmentID
+	fileName, contentType := "", ""
+	if a.File != nil {
+		fileID = a.File.ID
+		fileName = a.File.FileName
+		contentType = a.File.ContentType
+	}
+
+	switch mode {
+	case "pdf":
+		writeOfficePreview(w, r, h.previewSvc, fileID, fileName, contentType, func(ctx context.Context) ([]byte, error) {
+			data, _, err := h.svc.GetAttachmentContent(ctx, projectID, taskID, attachmentID)
+			return data, err
+		})
+	case "1":
+		data, storedType, err := h.svc.GetAttachmentContent(r.Context(), projectID, taskID, attachmentID)
+		if err != nil {
+			presenter.Error(w, r, err)
+			return
+		}
+		if storedType == "" {
+			storedType = contentType
+		}
+		writeAttachmentBytes(w, fileName, storedType, false, data)
+	default:
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, `unknown "preview" mode`))
+	}
+}
+
+// DeleteTaskAttachment handles DELETE /projects/:projectId/tasks/:taskId/attachments/:attachmentId.
+func (h *AttachmentHandler) DeleteTaskAttachment(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseTaskID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	attachmentID, err := parseAttachmentID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	if err := h.svc.DeleteTaskAttachment(r.Context(), projectID, taskID, attachmentID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	presenter.NoContent(w)
+}
+
+// --- helpers ---------------------------------------------------------------
+
+func parseAttachmentID(r *http.Request) (uuid.UUID, error) {
+	id, err := uuid.Parse(chi.URLParam(r, "attachmentId"))
+	if err != nil {
+		return uuid.Nil, apierr.New(apierr.CodeBadRequest, "invalid attachment id")
+	}
+	return id, nil
+}

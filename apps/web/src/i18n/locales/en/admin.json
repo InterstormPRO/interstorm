@@ -1,0 +1,1494 @@
+{
+	"agents": {
+		"searchPlaceholder": "Search agents by name or handle…",
+		"header": {
+			"title": "Global Agents",
+			"description": "Manage AI agents that chat on the home page and admin pages, and can be invited into any project.",
+			"newAgent": "New Agent"
+		},
+		"empty": {
+			"title": "No global agents yet",
+			"description": "Create a global agent to make it available for chat and project invites.",
+			"createAgent": "Create agent"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view agents",
+			"description": "You can still create new agents using the button above."
+		}
+	},
+	"users": {
+		"header": {
+			"title": "User Management",
+			"description": "View and manage user accounts and their assigned roles.",
+			"newUser": "New User"
+		},
+		"stats": {
+			"userCount_one": "{{count}} user",
+			"userCount_other": "{{count}} users",
+			"inSystem": "in system",
+			"mustChangePassword": "must change password"
+		},
+		"empty": {
+			"title": "No users found",
+			"description": "Create your first user to get started.",
+			"createUser": "Create user"
+		},
+		"errors": {
+			"loadFailed": "Failed to load users",
+			"tryAgain": "Please refresh the page and try again."
+		},
+		"noPermission": {
+			"title": "You don't have permission to view users",
+			"description": "You can still create new users using the button above."
+		},
+		"table": {
+			"columnUser": "User",
+			"columnRole": "Role",
+			"columnCreated": "Created",
+			"pwdResetBadge": "pwd reset",
+			"youBadge": "you",
+			"noFullName": "—",
+			"resetPasswordAction": "Reset password",
+			"editAction": "Edit user",
+			"changeRoleAction": "Change role",
+			"deleteAction": "Delete user",
+			"pwdResetHint": "This user must set a new password at next sign-in",
+			"columnActions": "Actions",
+			"securityAction": "Security"
+		},
+		"formDialog": {
+			"createdTitle": "User created",
+			"createdDescriptionSuffix": "has been created. Share the temporary password below — the user will be asked to change it on first login.",
+			"temporaryPasswordLabel": "Temporary password",
+			"hidePassword": "Hide password",
+			"showPassword": "Show password",
+			"copyPassword": "Copy password",
+			"passwordNotShownAgain": "This password will not be shown again. Make sure to copy it now.",
+			"done": "Done",
+			"editTitle": "Edit User",
+			"createTitle": "Create User",
+			"editDescription": "Update the user's display name and email.",
+			"createDescription": "A secure temporary password will be generated automatically. The user will be required to change it on first login.",
+			"roleStepDescription": "{{username}} was created with the {{role}} role. Keep it, or choose a different one.",
+			"stepIndicator": "{{step}} / {{total}}",
+			"usernameLabel": "Username",
+			"usernamePlaceholder": "e.g. john.doe",
+			"fullNameLabel": "Full Name",
+			"fullNamePlaceholder": "e.g. John Doe",
+			"emailLabel": "Email",
+			"emailOptionalHint": "(optional — sends a welcome email with a link to set their password)",
+			"emailPlaceholder": "e.g. john.doe@example.com",
+			"roleStep": {
+				"title": "Role"
+			},
+			"cancel": "Cancel",
+			"continue": "Continue",
+			"saving": "Saving…",
+			"creating": "Creating…",
+			"saveChanges": "Save changes",
+			"createUser": "Create user",
+			"errors": {
+				"fullNameRequired": "Full name is required.",
+				"invalidEmail": "Please enter a valid email address.",
+				"usernameTaken": "This username is already taken.",
+				"emailTaken": "This email is already in use.",
+				"userNotFound": "User not found. They may have already been deleted.",
+				"forbidden": "You don't have permission to perform this action.",
+				"noDefaultRole": "There is no default role to give the new account. Set one on the Global Roles page, then try again.",
+				"internalError": "Something went wrong on the server. Please try again.",
+				"generic": "Something went wrong."
+			}
+		},
+		"roleDialog": {
+			"title": "Change role",
+			"description": "Choose a role for {{username}}. It applies from their next request.",
+			"assign": "Assign role",
+			"assigning": "Assigning…",
+			"fullAccessWarning": "This role has full access. It can do everything, including managing users and roles.",
+			"selfWarning": "This is your own account. Changing your role can remove your access to this page.",
+			"errors": {
+				"roleNotFound": "That role no longer exists. Close this dialog and try again."
+			}
+		},
+		"resetPasswordDialog": {
+			"title": "Reset password",
+			"descriptionSuccessPrefix": "Password for",
+			"descriptionSuccessSuffix": "has been reset. Share the temporary password below — it will not be shown again.",
+			"descriptionConfirmPrefix": "A strong temporary password will be generated and assigned to",
+			"descriptionConfirmSuffix": "They will be required to change it on next login.",
+			"temporaryPasswordLabel": "Temporary Password",
+			"hidePassword": "Hide password",
+			"showPassword": "Show password",
+			"copyPassword": "Copy password",
+			"notShownAgain": "⚠ This password will not be shown again after closing.",
+			"done": "Done",
+			"cancel": "Cancel",
+			"resetting": "Resetting…",
+			"resetButton": "Reset password",
+			"errors": {
+				"userNotFound": "This user no longer exists.",
+				"forbidden": "You don't have permission to reset this user's password.",
+				"passwordLoginDisabled": "Password sign-in is turned off (SSO-only sign-in), so this user's password can't be reset. They sign in with single sign-on.",
+				"internalError": "Something went wrong. Please try again.",
+				"generic": "Something went wrong."
+			}
+		},
+		"deleteDialog": {
+			"title": "Delete user",
+			"confirmTextPrefix": "Are you sure you want to delete",
+			"confirmTextSuffix": "? Their account will be permanently removed.",
+			"cannotBeUndone": "This action cannot be undone.",
+			"cancel": "Cancel",
+			"deleting": "Deleting…",
+			"confirmButton": "Delete user",
+			"errors": {
+				"userNotFound": "This user no longer exists.",
+				"forbidden": "You don't have permission to delete this user.",
+				"internalError": "Something went wrong. Please try again.",
+				"generic": "Something went wrong."
+			}
+		},
+		"filters": {
+			"searchPlaceholder": "Search by name, username or email…",
+			"searchLabel": "Search users",
+			"roleLabel": "Filter by role",
+			"allRoles": "All roles",
+			"clearSearch": "Clear search",
+			"resultsCount": "Results: {{count}}",
+			"clearAll": "Clear filters"
+		},
+		"noMatch": {
+			"title": "No users match",
+			"description": "Try a different search or role filter.",
+			"clear": "Clear filters"
+		},
+		"security": {
+			"title": "Sign-in protections for {{name}}",
+			"description": "Control where this person may sign in from and clear their two-step verification.",
+			"ip": {
+				"label": "Allowed IP addresses",
+				"hint": "One IP address or CIDR range per line. Leave empty to allow any address. Applies to password sign-in."
+			},
+			"mfa": {
+				"title": "Two-step verification",
+				"description": "If they lost both their device and recovery codes, clear it so they can set it up again.",
+				"reset": "Reset two-step verification",
+				"confirmReset": "Yes, reset",
+				"resetDone": "Two-step verification was reset. They can set it up again at their next sign-in.",
+				"resetFailed": "Couldn't reset two-step verification."
+			},
+			"cancel": "Cancel",
+			"save": "Save"
+		}
+	},
+	"globalRoles": {
+		"header": {
+			"title": "Global Roles",
+			"description": "Manage system-wide roles and the permissions they grant to users.",
+			"newRole": "New Role"
+		},
+		"stats": {
+			"roleCount_one": "{{count}} role",
+			"roleCount_other": "{{count}} roles",
+			"defined": "defined",
+			"permissionGrants": "permission grants across all roles"
+		},
+		"empty": {
+			"title": "No roles defined yet",
+			"description": "Create your first role to start managing user permissions.",
+			"createRole": "Create role"
+		},
+		"errors": {
+			"loadFailed": "Failed to load roles",
+			"tryAgain": "Please refresh the page and try again."
+		},
+		"noPermission": {
+			"title": "You don't have permission to view roles",
+			"description": "You can still create new roles using the button above."
+		},
+		"table": {
+			"columnName": "Name",
+			"columnDescription": "Description",
+			"columnDefault": "Default",
+			"noPermissionsAssigned": "No permissions assigned",
+			"default": "Default",
+			"setDefaultAction": "Set as default role",
+			"editAction": "Edit role",
+			"deleteAction": "Delete role",
+			"deleteDefaultDisabled": "The default role can't be deleted. Make another role the default first.",
+			"builtIn": "Built-in role",
+			"noDescription": "No description"
+		},
+		"formDialog": {
+			"editTitle": "Edit Role",
+			"createTitle": "Create Role",
+			"editDescription": "Update the role name and its permission grants.",
+			"createDescription": "Define a new system-wide role and configure its permissions.",
+			"roleNameLabel": "Role Name",
+			"roleNamePlaceholder": "e.g. SECURITY_ADMIN",
+			"permissionsLabel": "Permissions",
+			"enabledCount_one": "{{count}} enabled",
+			"enabledCount_other": "{{count}} enabled",
+			"cancel": "Cancel",
+			"saving": "Saving…",
+			"saveChanges": "Save changes",
+			"createRole": "Create role"
+		},
+		"deleteDialog": {
+			"title": "Delete role",
+			"confirmTextPrefix": "Are you sure you want to delete",
+			"confirmTextSuffix": "? This will also remove all user assignments for this role.",
+			"cannotBeUndone": "This action cannot be undone.",
+			"cancel": "Cancel",
+			"deleting": "Deleting…",
+			"confirmButton": "Delete role",
+			"errors": {
+				"roleNotFound": "This role no longer exists.",
+				"isDefault": "The default role can't be deleted. Make another role the default first.",
+				"forbidden": "You don't have permission to delete this role.",
+				"internalError": "Something went wrong. Please try again.",
+				"generic": "Something went wrong."
+			}
+		},
+		"permissions": {
+			"globalRolesRead": {
+				"label": "Read Global Roles",
+				"description": "View global role definitions"
+			},
+			"globalRolesWrite": {
+				"label": "Write Global Roles",
+				"description": "Create and update global role definitions"
+			},
+			"globalRolesAssign": {
+				"label": "Assign Global Roles",
+				"description": "Assign global roles to users"
+			},
+			"usersRead": {
+				"label": "Read Users",
+				"description": "View user profiles and list"
+			},
+			"usersWrite": {
+				"label": "Write Users",
+				"description": "Create and update user accounts"
+			},
+			"usersDelete": {
+				"label": "Delete Users",
+				"description": "Remove user accounts"
+			},
+			"projectsRead": {
+				"label": "Read All Projects",
+				"description": "View all projects in the workspace"
+			},
+			"projectsCreate": {
+				"label": "Create Projects",
+				"description": "Create new projects"
+			},
+			"projectsWrite": {
+				"label": "Write Projects",
+				"description": "Update project details"
+			},
+			"projectsDelete": {
+				"label": "Delete Projects",
+				"description": "Permanently delete projects"
+			},
+			"projectMembersRead": {
+				"label": "Read Project Members",
+				"description": "View members of any project"
+			},
+			"projectMembersWrite": {
+				"label": "Write Project Members",
+				"description": "Add, remove, and update members in any project"
+			},
+			"projectRolesRead": {
+				"label": "Read Project Roles",
+				"description": "View roles defined in any project"
+			},
+			"projectRolesWrite": {
+				"label": "Write Project Roles",
+				"description": "Create and update roles in any project"
+			},
+			"settingsWrite": {
+				"label": "Write Workspace Settings",
+				"description": "Update the workspace logo, favicon, and primary color"
+			},
+			"settingsSsoWrite": {
+				"label": "Manage SSO Providers",
+				"description": "Configure the identity providers users can sign in with. Grants the ability to sign in as other users, so treat it like full admin access."
+			},
+			"agentsRead": {
+				"label": "Read Agents",
+				"description": "View workspace-level AI agents"
+			},
+			"agentsWrite": {
+				"label": "Manage Agents",
+				"description": "Create, edit and delete workspace-level AI agents"
+			},
+			"pluginsRead": {
+				"label": "Read Plugins",
+				"description": "View installed plugins"
+			},
+			"pluginsWrite": {
+				"label": "Manage Plugins",
+				"description": "Install, update, enable and remove plugins"
+			},
+			"serviceAccountsRead": {
+				"label": "Read Service Accounts",
+				"description": "View service accounts and their API keys"
+			},
+			"serviceAccountsWrite": {
+				"label": "Manage Service Accounts",
+				"description": "Create, edit and delete service accounts and mint or revoke their API keys"
+			},
+			"gitIdentitiesManage": {
+				"label": "Manage workspace Git connections",
+				"description": "Add and remove the GitHub Apps and access tokens that every project in the workspace can use"
+			},
+			"settingsSecurityWrite": {
+				"label": "Manage Login Security",
+				"description": "Set who must use two-step verification and which IP addresses may sign in, and reset another person's two-step verification. Removing that protection from an account amounts to taking it over, so treat it like full admin access."
+			}
+		},
+		"permissionGroups": {
+			"globalRoles": "Global Roles",
+			"users": "Users",
+			"agents": "AI Agents",
+			"projects": "Projects",
+			"plugins": "Plugins",
+			"settings": "Settings",
+			"serviceAccounts": "Service Accounts",
+			"git": "Git"
+		},
+		"defaultDialog": {
+			"title": "Set default role",
+			"description": "New users and new global agents will start with the {{role}} role. Accounts that already exist keep the role they have.",
+			"fullAccessWarning": "This role grants every permission, so every account you create from now on would start with full access. Make sure that's what you want.",
+			"cancel": "Cancel",
+			"confirm": "Set as default",
+			"confirming": "Saving…",
+			"errors": {
+				"roleNotFound": "This role no longer exists.",
+				"forbidden": "You don't have permission to change the default role.",
+				"generic": "Something went wrong. Please try again."
+			}
+		}
+	},
+	"rolePicker": {
+		"current": "Current",
+		"fullAccess": "Full access",
+		"loadFailed": "Couldn't load the roles.",
+		"retry": "Try again",
+		"empty": "No roles have been created yet.",
+		"default": "Default"
+	},
+	"plugins": {
+		"title": "Plugin Settings",
+		"description": "Manage system-wide plugin panel ordering and visibility for all users.",
+		"tabs": {
+			"marketplace": "Marketplace",
+			"layout": "Extension Point Layout"
+		},
+		"marketplace": {
+			"title": "Marketplace",
+			"description": "Install or uninstall plugins from the public interstorm-plugins catalog."
+		},
+		"layout": {
+			"title": "Extension Point Layout",
+			"description": "Drag to reorder plugin panels within each extension point. Toggle visibility to show or hide panels for all users."
+		}
+	},
+	"changelog": {
+		"title": "What's New",
+		"description": "Follow the improvements and highlights from the latest Interstorm PRO releases.",
+		"current": "Current version",
+		"error": "Couldn't load the changelog right now. Please try again later.",
+		"empty": "No release notes available yet."
+	},
+	"settings": {
+		"webSearch": {
+			"title": "Web Search",
+			"description": "Which search engine the agents' web tools ask, and what they may spend. One provider for the whole workspace.",
+			"loading": "Loading settings…",
+			"loadFailed": "Could not load the web-search settings.",
+			"saved": "Saved.",
+			"save": "Save",
+			"saving": "Saving…",
+			"test": "Test with a search",
+			"testNote": "The test sends one live query to the engine with the values in this form, unsaved changes included.",
+			"testOk": "Answered in {{ms}} ms.",
+			"testFailed": "The engine refused",
+			"accessLabel": "Web access for agents",
+			"accessHint": "On by default for every agent. This switch and the one on an agent are kill switches, not grants.",
+			"accessOffWarning": "Web access is off: web_search, web_fetch and save_page_to_knowledge answer “disabled” for every agent.",
+			"providerTitle": "Search provider",
+			"providerHint": "Where every agent's query is sent. A new provider is a code change, not an option here.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (your instance)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "No key, no bill. HTML results from html.duckduckgo.com.",
+				"searxng": "Point it at your own SearXNG instance; queries never leave your perimeter.",
+				"yandex": "Paid per request, billed in ₽. XML API with the ru, tr and world indexes."
+			},
+			"paidBadge": "Paid",
+			"paidWarning": "{{provider}} bills every search: check the limit below before an agent sends traffic.",
+			"ddgLocale": "Result locale",
+			"ddgLocaleHint": "DuckDuckGo's kl parameter, for example ru-ru. Empty means no locale is sent.",
+			"searxngBaseUrl": "Instance address",
+			"searxngBaseUrlHint": "Full http(s) URL of your SearXNG. A private host needs WEB_SEARCH_ALLOWED_HOSTS.",
+			"testAddress": "Check",
+			"searxngLanguages": "Languages",
+			"searxngLanguagesHint": "Comma-separated language codes passed to the instance, for example ru,en.",
+			"yandexApiKey": "API key",
+			"yandexApiKeyPlaceholder": "Paste the key",
+			"yandexApiKeySetPlaceholder": "Stored — paste a new key to replace it",
+			"yandexApiKeyHint": "The key is encrypted at rest with ENCRYPTION_KEY and never sent back to this page.",
+			"yandexApiKeyStoredHint": "A key is stored. Leave the field empty to keep it.",
+			"yandexClearKey": "Remove the stored key",
+			"yandexIndex": "Index",
+			"yandexIndexes": {
+				"ru": "ru — Russian",
+				"tr": "tr — Turkish",
+				"world": "world — everything else"
+			},
+			"yandexIndexHint": "Which Yandex index the search runs against.",
+			"yandexFolder": "Folder ID",
+			"yandexFolderHint": "Optional x-folder-id header of the Yandex Cloud billing folder.",
+			"budgetTitle": "Limits",
+			"budgetHint": "Per agent: searches and page fetches per minute; pages saved into a knowledge base per day.",
+			"searchPerMinute": "Searches / minute",
+			"fetchPerMinute": "Fetches / minute",
+			"savePerDay": "Saves / day",
+			"fallback": "Fall back to DuckDuckGo",
+			"fallbackHint": "When the chosen engine fails, retry on DuckDuckGo. Results then leave your perimeter.",
+			"fixedLimits": "Fixed by the platform: {{results}} results at most ({{default}} by default), {{fetch}} fetched pages, {{runes}} characters per page, {{cache}} minutes of cache."
+		},
+		"title": "Workspace Settings",
+		"description": "Branding and sign-in options for this workspace.",
+		"images": {
+			"title": "Logo & Favicon",
+			"logo": {
+				"label": "Logo",
+				"change": "Change logo",
+				"remove": "Remove logo",
+				"uploading": "Uploading…"
+			},
+			"favicon": {
+				"label": "Favicon",
+				"change": "Change favicon",
+				"remove": "Remove favicon",
+				"uploading": "Uploading…"
+			},
+			"errors": {
+				"invalidType": "Please choose a PNG, JPEG, WEBP, or GIF image.",
+				"tooLarge": "Image must be 5 MB or smaller.",
+				"uploadFailed": "Failed to upload image. Please try again.",
+				"removeFailed": "Failed to remove image. Please try again."
+			}
+		},
+		"general": {
+			"title": "General",
+			"brandNameLabel": "Brand Name",
+			"brandNamePlaceholder": "Interstorm PRO",
+			"colorsLabel": "Primary Color",
+			"colorsDescription": "Choose an accent color used for buttons and highlights across the app — automatically adjusted for light and dark mode.",
+			"colorPresets": {
+				"green": "Green",
+				"blue": "Blue",
+				"teal": "Teal",
+				"indigo": "Indigo",
+				"purple": "Purple",
+				"pink": "Pink",
+				"red": "Red",
+				"orange": "Orange"
+			},
+			"save": "Save changes",
+			"saved": "Saved",
+			"errors": {
+				"updateFailed": "Failed to save. Please try again."
+			},
+			"feedbackLabel": "Feedback",
+			"feedbackDescription": "Show “Send feedback” in the user menu and “Report this issue” on error screens, which open a pre-filled GitHub issue. Turn off for private or self-hosted instances."
+		},
+		"sso": {
+			"title": "Single sign-on (SSO)",
+			"description": "Let people sign in with an OpenID Connect identity provider such as Google, Microsoft Entra ID, Okta or Keycloak.",
+			"add": "Add provider",
+			"empty": "No SSO providers yet. Users sign in with a username and password.",
+			"enabled": "Enabled",
+			"disabled": "Disabled",
+			"edit": "Edit {{name}}",
+			"delete": "Delete {{name}}",
+			"copy": "Copy",
+			"dialog": {
+				"createTitle": "Add SSO provider",
+				"editTitle": "Edit SSO provider",
+				"description": "Register Interstorm PRO as an OpenID Connect client at your identity provider, then enter the details it gives you.",
+				"cancel": "Cancel",
+				"save": "Save"
+			},
+			"fields": {
+				"displayName": "Display name",
+				"displayNamePlaceholder": "Company SSO",
+				"slug": "Slug",
+				"slugHint": "Used in the sign-in and callback URLs. Changing it breaks the callback URL registered at the provider.",
+				"callbackUrl": "Callback URL",
+				"callbackUrlHint": "Register this as the redirect URI at your identity provider.",
+				"issuerUrl": "Issuer URL",
+				"issuerUrlHint": "The OpenID Connect issuer. Its discovery document must be reachable from the Interstorm PRO server.",
+				"clientId": "Client ID",
+				"clientSecret": "Client secret",
+				"clientSecretKeepHint": "A secret is stored. Leave blank to keep it.",
+				"scopes": "Scopes",
+				"scopesHint": "Space-separated. \"openid\" is always included.",
+				"allowedDomains": "Allowed email domains",
+				"allowedDomainsHint": "Comma-separated. Leave empty to allow any domain. Only verified emails are accepted.",
+				"groupPolicy": "Require a group or role",
+				"groupPolicyHint": "Only identities whose ID token carries an allowed group or role can sign in, including returning users.",
+				"groupClaim": "Group claim",
+				"groupClaimHint": "ID token claim holding the groups or roles, e.g. groups, roles or realm_access.roles. Sign-in is refused if it is missing or malformed.",
+				"allowedGroups": "Allowed groups",
+				"allowedGroupsHint": "Comma-separated. A user needs at least one. Use stable values such as Entra group object IDs. Matching is exact. Microsoft Entra tokens with a groups overage are denied.",
+				"enabled": "Enabled",
+				"enabledHint": "Show this provider on the sign-in page.",
+				"autoProvision": "Create accounts automatically",
+				"autoProvisionHint": "First-time users get a new account with the default role.",
+				"linkByEmail": "Link existing accounts by email",
+				"linkByEmailHint": "A first-time user whose verified email matches an existing account signs in as that account.",
+				"linkByEmailWarning": "Only turn this on for a provider you trust completely: anyone who controls it can sign in as any account with a matching email, including administrators."
+			},
+			"deleteDialog": {
+				"title": "Delete SSO provider",
+				"description": "Delete \"{{name}}\"? People can no longer sign in with it, and the accounts it created lose their link to it. The accounts themselves are kept.",
+				"confirm": "Delete"
+			},
+			"errors": {
+				"slugTaken": "Another provider already uses this slug.",
+				"discoveryFailed": "Could not reach the issuer's OpenID Connect discovery document. Check the issuer URL.",
+				"invalid": "Some fields are invalid. Check the slug, issuer URL, client ID and email domains.",
+				"saveFailed": "Failed to save the provider. Please try again.",
+				"loadFailed": "Failed to load SSO providers.",
+				"deleteFailed": "Failed to delete the provider. Please try again."
+			}
+		},
+		"imageProvider": {
+			"title": "Image generation",
+			"description": "An OpenAI-compatible image endpoint, configured once for the whole workspace. When someone asks an agent for a photo or a picture, the agent generates it here and attaches the result to the conversation.",
+			"loading": "Loading settings…",
+			"loadFailed": "Could not load the image provider settings.",
+			"baseUrl": "Base URL",
+			"baseUrlHint": "Base URL of the API without the path: /images/generations is appended, e.g. https://api.openai.com/v1.",
+			"model": "Model",
+			"modelHint": "The provider's model ID, e.g. gpt-image-1 or dall-e-3.",
+			"defaultSize": "Default size",
+			"defaultSizeHint": "Used when the agent does not choose one, e.g. 1024x1024. Not every model accepts every size.",
+			"apiKey": "API key",
+			"apiKeySetPlaceholder": "Saved — leave empty to keep it",
+			"apiKeyPlaceholder": "Paste the key",
+			"clearKey": "Clear the stored key",
+			"save": "Save",
+			"saving": "Saving…",
+			"saved": "Saved.",
+			"test": "Test connection",
+			"testOk": "Connection works: an image was generated in {{ms}} ms.",
+			"testFailed": "Generation failed",
+			"hint": "Saving here is enough — every agent's generate_image tool uses these values. The test button generates one image with the current form values without saving them."
+		},
+		"nav": {
+			"workspace": "Workspace",
+			"signIn": "Sign-in",
+			"branding": "Branding",
+			"sso": "Single sign-on",
+			"security": "Login security",
+			"embedding": "Embeddings",
+			"knowledge": "Knowledge bases",
+			"connections": "Databases",
+			"llm": "LLM providers & models",
+			"docauto": "Documents",
+			"meetings": "Meeting providers",
+			"image": "Image generation",
+			"blocks": "Automation blocks",
+			"cost": "Cost",
+			"mail": "Mail providers"
+		},
+		"security": {
+			"roles": {
+				"title": "Protected roles",
+				"description": "The rules below apply to people who hold any of the roles you choose. Turn on All roles to cover everyone, including roles created later.",
+				"all": "All roles"
+			},
+			"mfa": {
+				"title": "Require two-step verification",
+				"description": "People with a protected role must set up an authenticator app before they can sign in with a password. SSO sign-ins rely on your identity provider's own multi-factor settings.",
+				"rolloutNote": "People who haven't set it up yet are guided through setup the next time they sign in."
+			},
+			"ip": {
+				"title": "Allowed IP addresses",
+				"description": "Limit password sign-in for protected roles to these addresses. Leave empty to allow any address.",
+				"hint": "One IP address or CIDR range per line, for example 203.0.113.0/24. IPv4 and IPv6 are supported.",
+				"lockoutWarning": "Make sure your own address is included, or you could lock yourself out. SSO sign-in is not affected."
+			},
+			"ssoOnly": {
+				"title": "SSO-only sign-in",
+				"description": "Turn off password sign-in for every account, whatever its role, except the default administrator (the account created from ADMIN_USERNAME). Everyone else signs in with single sign-on, and their passwords can't be set, reset or changed.",
+				"noProvider": "Enable an SSO provider first.",
+				"adminNote": "The login page shows only the SSO providers. The default administrator signs in through the \"Sign in as administrator\" link (or /?admin=1), for example to turn this off if the identity provider is unavailable."
+			},
+			"noRoles": "No role is protected yet, so these rules currently apply to nobody.",
+			"errors": {
+				"invalidCidr": "One of the entries is not a valid IP address or CIDR range.",
+				"selfLockout": "Your own IP address must be on the list, otherwise you would lock yourself out. Add it and save again.",
+				"ssoOnlyNoProvider": "SSO-only sign-in needs at least one enabled SSO provider.",
+				"saveFailed": "Failed to save. Please try again.",
+				"loadFailed": "Couldn't load the login security settings."
+			}
+		},
+		"embedding": {
+			"title": "Embedding provider",
+			"description": "How knowledge base documents are turned into vectors for semantic search. Every document and every query is embedded with this model.",
+			"provider": "Provider",
+			"model": "Model",
+			"dimension": "{{count}} dimensions",
+			"baseUrl": "Base URL",
+			"baseUrlHint": "Include the API version prefix, e.g. https://api.openai.com/v1. For Ollama, http://host:11434.",
+			"apiKey": "API key",
+			"apiKeyPlaceholder": "Paste the key",
+			"apiKeySetPlaceholder": "A key is stored - leave empty to keep it",
+			"clearKey": "Remove the stored key",
+			"nativeNote": "The built-in provider works offline and needs no key, but it matches vocabulary rather than meaning. Switch to an embedding model when answer quality matters.",
+			"test": "Test connection",
+			"save": "Save",
+			"saving": "Saving...",
+			"saved": "Saved.",
+			"testOk": "Connection works: {{dimension}} dimensions in {{ms}} ms.",
+			"testFailed": "Test failed",
+			"saveFailed": "Could not save",
+			"loading": "Loading...",
+			"loadFailed": "Could not load the embedding settings."
+		},
+		"knowledge": {
+			"title": "Knowledge bases",
+			"description": "A workspace library shared by the agents bound to it. Upload documents here, then choose which bases an agent may search in its settings — an agent only ever reads the bases bound to it.",
+			"newBase": "New base",
+			"disabled": "This deployment has no knowledge base database configured, so nothing can be stored yet.",
+			"loading": "Loading knowledge bases...",
+			"loadFailed": "Could not load the knowledge bases.",
+			"empty": {
+				"title": "No knowledge bases yet",
+				"description": "Create a base and upload the documents agents should answer from."
+			},
+			"counts_one": "{{count}} document · {{chunks}} chunks",
+			"counts_other": "{{count}} documents · {{chunks}} chunks",
+			"chunking": "Chunks of {{size}} tokens, {{overlap}} tokens of overlap.",
+			"chunkingNote": "Applies to documents uploaded from now on. Re-process an existing document to apply the new settings to it.",
+			"edit": "Edit base",
+			"delete": "Delete base",
+			"deleteDialog": {
+				"title": "Delete knowledge base?",
+				"description_one": "“{{name}}” and its {{count}} document will be deleted, and every agent bound to it loses access. This cannot be undone.",
+				"description_other": "“{{name}}” and its {{count}} documents will be deleted, and every agent bound to it loses access. This cannot be undone.",
+				"cancel": "Cancel",
+				"deleting": "Deleting...",
+				"confirm": "Delete base",
+				"error": "Could not delete the knowledge base."
+			},
+			"formDialog": {
+				"createTitle": "New knowledge base",
+				"createDescription": "A folder for the documents agents search. Its chunking applies to every document uploaded to it.",
+				"editTitle": "Edit knowledge base",
+				"editDescription": "Rename the base, describe what it holds, or change how new documents are chunked.",
+				"nameLabel": "Name",
+				"namePlaceholder": "Engineering handbook",
+				"descriptionLabel": "Description",
+				"descriptionPlaceholder": "What does this base cover, and who should an agent use it for?",
+				"chunkSizeLabel": "Chunk size",
+				"chunkSizeHint": "Tokens per chunk, {{min}}–{{max}}.",
+				"chunkOverlapLabel": "Chunk overlap",
+				"chunkOverlapHint": "Tokens shared by neighbouring chunks; smaller than the chunk size.",
+				"cancel": "Cancel",
+				"save": "Save",
+				"saving": "Saving...",
+				"create": "Create base",
+				"nameTaken": "A knowledge base with this name already exists.",
+				"invalidName": "A name is required, up to 200 characters.",
+				"invalidChunking": "Chunk size must be {{min}}–{{max}} tokens and the overlap smaller than it.",
+				"notFound": "This knowledge base no longer exists.",
+				"generic": "Could not save the knowledge base."
+			},
+			"documents": {
+				"title": "Documents",
+				"description": "PDF, Word (.docx), HTML, Markdown, plain text, CSV or JSON — up to 20 MB each.",
+				"upload": "Upload documents",
+				"uploading": "Uploading...",
+				"dropHint": "Drag files here, or choose them",
+				"duplicate": "“{{name}}” is already in this base — nothing was uploaded twice.",
+				"uploadFailed": "Could not upload “{{name}}”: {{reason}}",
+				"uploadFailedGeneric": "the upload failed.",
+				"uploadTooLarge": "the file is larger than 20 MB.",
+				"uploadUnsupported": "this file type cannot be read.",
+				"uploadEmpty": "the file has no text to index.",
+				"loading": "Loading documents...",
+				"loadFailed": "Could not load the documents.",
+				"empty": {
+					"title": "No documents yet",
+					"description": "Upload a file and it becomes searchable within a few seconds."
+				},
+				"columns": {
+					"name": "Document",
+					"status": "Status",
+					"chunks": "Chunks",
+					"actions": "Actions"
+				},
+				"status": {
+					"pending": "Queued",
+					"processing": "Processing",
+					"ready": "Ready",
+					"failed": "Failed"
+				},
+				"reprocess": "Re-process",
+				"reprocessError": "Could not queue the document for re-processing.",
+				"delete": "Delete document",
+				"mirrored": "Mirrored from the project — turn the project mirror off to delete it.",
+				"deleteDialog": {
+					"title": "Delete document?",
+					"description_one": "“{{name}}” and its {{count}} chunk will be removed from this base.",
+					"description_other": "“{{name}}” and its {{count}} chunks will be removed from this base.",
+					"cancel": "Cancel",
+					"deleting": "Deleting...",
+					"confirm": "Delete",
+					"error": "Could not delete the document."
+				}
+			},
+			"sourceTypes": {
+				"upload": "Uploaded",
+				"project_doc": "Project document",
+				"web": "Web page"
+			},
+			"sources": {
+				"add": "Add link",
+				"adding": "Fetching...",
+				"cancel": "Cancel",
+				"dialogTitle": "Add web page",
+				"dialogDescription": "Interstorm PRO fetches the page, keeps its readable text and indexes it. The page is re-read periodically so the answers stay current.",
+				"urlLabel": "Page URL",
+				"urlHint": "The readable text is kept; images, scripts and navigation are skipped.",
+				"invalid": "That does not look like a web address. Include http:// or https://.",
+				"unreachable": "The page could not be fetched. Check the address and make sure it is reachable from the server.",
+				"tooLarge": "The page is too large to index (over 5 MB of HTML).",
+				"error": "Could not add the page."
+			},
+			"sync": {
+				"title": "Project documents",
+				"description": "Keep this base in step with a project: every document in the project is indexed here, edits are re-indexed within a minute, and deleted documents are removed.",
+				"projectLabel": "Project",
+				"projectPlaceholder": "Choose a project",
+				"toggleLabel": "Mirror the project's documents",
+				"toggleHint": "When off, the documents already copied stay in the base until you delete them.",
+				"save": "Save",
+				"saving": "Saving...",
+				"needsProject": "Choose a project before turning the mirror on.",
+				"unknownProject": "That project no longer exists.",
+				"error": "Could not save the sync settings."
+			},
+			"report": {
+				"title": "Reconcile report",
+				"description": "The knowledge database has no foreign keys to the rest of Interstorm PRO, so a periodic pass removes what outlived its owner: bindings to deleted agents, mirrors of deleted documents, and links to deleted projects.",
+				"runNow": "Run now",
+				"running": "Running...",
+				"loadFailed": "Could not load the reconcile report.",
+				"never": "No reconcile pass has run yet.",
+				"lastRun": "Last pass: {{when}}",
+				"failed": "The pass did not finish: {{error}}",
+				"bindings": "Orphan bindings",
+				"documents": "Orphan documents",
+				"bases": "Stale base links",
+				"findings": "Removed {{bindings}} orphan bindings, {{documents}} orphan documents and {{bases}} stale base links.",
+				"clean": "Everything is in step; nothing needed removing.",
+				"statuses": {
+					"running": "Running",
+					"ok": "OK",
+					"failed": "Failed"
+				}
+			}
+		},
+		"connections": {
+			"title": "Database connections",
+			"description": "Read-only databases that the agents bound to them may explore. Each agent gets four tools: list its connections, list tables, read a table's columns and run a single SELECT. The database account should be read-only too — that is the stronger guarantee.",
+			"newConnection": "New connection",
+			"loading": "Loading connections…",
+			"loadFailed": "Connections could not be loaded. Please try again.",
+			"emptyTitle": "No connections yet",
+			"emptyDescription": "Add a database, then bind it to an agent on that agent's Knowledge tab.",
+			"readOnlyBadge": "Read-only",
+			"sharedBadge": "Shared",
+			"test": "Test",
+			"testing": "Testing…",
+			"testOk": "Connected in {{ms}} ms · {{version}}",
+			"testOkNoVersion": "Connected in {{ms}} ms",
+			"testFailed": "Connection failed: {{error}}",
+			"testRequestFailed": "The test could not be run. Check the server logs and try again.",
+			"bindingNote": "Connections are bound to agents, not the other way round: an agent without a binding cannot see a connection, even when it knows its name.",
+			"edit": "Edit",
+			"deleteTitle": "Delete connection",
+			"deleteDescription": "Delete “{{name}}”? Every agent bound to it loses access and the stored password is erased. This cannot be undone.",
+			"deleteError": "Could not delete the connection. Please try again.",
+			"deleting": "Deleting…",
+			"confirmDelete": "Delete connection",
+			"cancel": "Cancel",
+			"form": {
+				"createTitle": "New connection",
+				"editTitle": "Edit connection",
+				"createDescription": "Interstorm PRO reaches the database with this account. Only SELECT, SHOW and EXPLAIN statements are allowed, one at a time.",
+				"editDescription": "Change the details or replace the password. An empty password keeps the stored one.",
+				"nameLabel": "Name",
+				"namePlaceholder": "Billing replica",
+				"engineLabel": "Engine",
+				"hostLabel": "Host",
+				"hostPlaceholder": "db.internal",
+				"portLabel": "Port",
+				"portHint": "Leave empty for the default port ({{port}}).",
+				"portInvalid": "The port must be between 1 and 65535.",
+				"databaseLabel": "Database",
+				"databaseHint": "The database (catalog) name, not the schema.",
+				"usernameLabel": "User",
+				"passwordLabel": "Password",
+				"passwordPlaceholderNew": "Used to sign in to the database",
+				"passwordPlaceholderEdit": "Stored — leave empty to keep it",
+				"tlsLabel": "TLS",
+				"tlsDisable": "Not used",
+				"tlsRequire": "Required",
+				"readOnlyLabel": "Read-only",
+				"readOnlyNote": "Always on. The agent tools refuse anything but SELECT, SHOW and EXPLAIN, so a connection can never change your data.",
+				"invalid": "Check the fields: name, host, port, database and user are required, and the port must be 1–65535.",
+				"nameTaken": "Another connection already uses this name.",
+				"notFound": "This connection no longer exists.",
+				"passwordUnreadable": "The stored password could not be decrypted. Enter it again.",
+				"generic": "Could not save the connection. Please try again.",
+				"cancel": "Cancel",
+				"create": "Create connection",
+				"save": "Save",
+				"saving": "Saving…"
+			},
+			"engines": {
+				"postgresql": "PostgreSQL",
+				"mysql": "MySQL",
+				"sqlserver": "SQL Server"
+			},
+			"onecTitle": "1C publications (OData)",
+			"onecDescription": "A team's own 1C, opened through its OData publication. An agent lists the entity sets from the publication's metadata and reads their rows — nothing is ever written back.",
+			"onecNewConnection": "New 1C connection",
+			"onecEmptyTitle": "No 1C publications yet",
+			"onecEmptyDescription": "Publish the infobase with OData (the standard 1C HTTP publication is enough), then add it here and bind it to an agent.",
+			"onecTestOk": "1C answered in {{ms}} ms: {{count}} entities, e.g. {{sample}}",
+			"onecTestEmpty": "1C answered in {{ms}} ms, but the publication exposes no entity sets.",
+			"onecTestFailed": "1C did not answer: {{error}}",
+			"onecBindingNote": "Binding happens on the agent («Knowledge and data» → 1C). The connector only issues OData GET requests, so nothing can be written back — the publication's account should be read-only too.",
+			"onecDeleteTitle": "Delete 1C connection",
+			"onecDeleteDescription": "Delete «{{name}}»? Every agent bound to it loses access and the stored password is erased. This cannot be undone.",
+			"onecDeleteError": "Could not delete the 1C connection. Please try again.",
+			"onecForm": {
+				"createTitle": "New 1C connection",
+				"editTitle": "Edit 1C connection",
+				"createDescription": "Interstorm PRO signs in to the publication with this account and reads its metadata. Only GET requests are ever sent.",
+				"editDescription": "Change the details or replace the password. An empty password keeps the stored one.",
+				"namePlaceholder": "Accounting, main base",
+				"urlLabel": "Publication URL",
+				"urlPlaceholder": "https://1c.example.com/accounting/odata/standard.odata",
+				"urlHint": "The folder the publication answers $metadata in, without a trailing slash.",
+				"urlInvalid": "The URL must start with http:// or https:// and name a host.",
+				"databaseLabel": "Infobase",
+				"databasePlaceholder": "Accounting 3.0",
+				"databaseHint": "Optional, for people only: it is never sent to 1C.",
+				"readOnlyLabel": "Read-only",
+				"readOnlyNote": "Always on. The connector has no write path at all: it only ever issues OData GET requests, so a publication can never be changed from here.",
+				"invalid": "Check the fields: a name, a publication URL and a user are required, and the infobase name is at most 128 characters.",
+				"create": "Create 1C connection"
+			}
+		},
+		"llm": {
+			"title": "LLM providers & models",
+			"description": "Choose which providers and models people can select for new agent configurations.",
+			"existingAgentsNotice": "Changes affect new selections only. Existing agents keep their current provider and model and continue working.",
+			"loading": "Loading catalog…",
+			"loadFailed": "Failed to load the LLM catalog.",
+			"searchPlaceholder": "Search by provider or base URL…",
+			"resetDefaults": "Reset to defaults",
+			"needProvider": "Keep at least one provider enabled.",
+			"needModel": "Every enabled provider needs at least one active model.",
+			"saveFailed": "Failed to save the LLM catalog. Please try again.",
+			"saved": "Catalog saved.",
+			"providersLabel": "Providers",
+			"noProviders": "No providers match your search.",
+			"enabled": "Enabled",
+			"disabled": "Disabled",
+			"modelCount": "{{count}} active models",
+			"availability": "Available",
+			"disableProvider": "Disable {{name}}",
+			"enableProvider": "Enable {{name}}",
+			"baseUrlHint": "Provider names and base URLs are read-only.",
+			"baseUrl": "Base URL",
+			"models": "Active models",
+			"modelsHint": "These models are offered for new agent configurations.",
+			"modelPlaceholder": "Provider model ID",
+			"addModel": "Add model",
+			"invalidModel": "Enter a model ID of at most 200 bytes.",
+			"duplicateModel": "That model is already active for this provider.",
+			"tooManyModels": "A provider can have at most 500 active models.",
+			"noModels": "No active models. Add at least one before enabling this provider.",
+			"removeModel": "Remove {{name}}",
+			"unsavedChanges": "You have unsaved changes.",
+			"discard": "Discard changes",
+			"saving": "Saving…",
+			"save": "Save changes"
+		},
+		"docauto": {
+			"title": "Documents",
+			"description": "What the document block may use to read an attached file and fill the form.",
+			"loading": "Loading providers…",
+			"loadFailed": "Could not load the provider settings.",
+			"extraction": {
+				"title": "Extraction (model)",
+				"hint": "Masks and patterns read on their own whatever they can; the model is asked only about the fields that are left.",
+				"sources": {
+					"env": "Server environment",
+					"meetings": "Same provider as meeting protocols",
+					"own": "The block's own provider"
+				},
+				"sourceHints": {
+					"env": "Uses the DOCAUTO_LLM_* variables the deployment already sets. Nothing changes until you pick another option.",
+					"meetings": "Reuses the model and the key from the Meeting providers tab.",
+					"own": "Any OpenAI-compatible chat endpoint: its own URL, model and key."
+				},
+				"baseUrl": "Base URL",
+				"baseUrlHint": "For example https://api.openai.com/v1",
+				"model": "Model",
+				"modelHint": "Reads the document text and answers with field values.",
+				"apiKey": "API key",
+				"apiKeyPlaceholder": "Paste a key to store it",
+				"apiKeySetPlaceholder": "Stored — leave empty to keep it",
+				"clearKey": "Remove the stored key"
+			},
+			"recognition": {
+				"title": "Recognition (how a scan becomes text)",
+				"hint": "Three tiers, tried in this order: the local worker, then the paid OCR, then a vision model. Each one follows the deployment environment, its own credentials, or is switched off. A tier that cannot be reached never quietly moves the document to another provider — the run reports what read it.",
+				"state": {
+					"ready": "Ready",
+					"off": "Switched off",
+					"incomplete": "Needs a value"
+				},
+				"sources": {
+					"env": "Deployment environment",
+					"own": "Own credentials",
+					"extraction": "Same endpoint as the model",
+					"off": "Do not use this tier"
+				},
+				"sourceHints": {
+					"env": "Uses the variables named next to the state. Nothing changes until you pick another option.",
+					"own": "Its own URL, key and model, kept sealed in this row.",
+					"extraction": "Borrows the extraction provider's URL and key; only the model name is this tier's.",
+					"off": "The tier leaves the chain, and a run that needed it says so instead of failing quietly."
+				},
+				"secretPlaceholder": "Paste to store",
+				"secretSetPlaceholder": "Saved — leave empty to keep it",
+				"timeout": "Timeout, seconds",
+				"timeoutHint": "0 means the deployment's own value.",
+				"probeOk": "Answered in {{ms}} ms:",
+				"probeFailed": "Did not answer:",
+				"offNote": "When nothing else reads a scan, the run names this tier as switched off here.",
+				"worker": {
+					"title": "Document worker",
+					"hint": "Tesseract inside your own stack, so a scan never leaves the server. The container is started by the deployment, not by this page.",
+					"url": "Worker URL",
+					"urlHint": "For example http://doc-worker:8080 — the address the API reaches on its network.",
+					"secret": "Worker token",
+					"clearSecret": "Remove the stored token",
+					"test": "Test worker"
+				},
+				"ocr": {
+					"title": "Cloud OCR",
+					"hint": "A per-request engine for the scans the worker reads badly. This is the tier that spends money.",
+					"url": "Endpoint",
+					"urlHint": "Left empty, the provider's public endpoint is used.",
+					"folderId": "Folder ID",
+					"folderIdHint": "Some providers require it, and it decides which account is billed.",
+					"model": "Model",
+					"modelHint": "Which engine variant to call. Empty keeps the deployment's value.",
+					"secret": "API key",
+					"clearSecret": "Remove the stored OCR key",
+					"test": "Test OCR"
+				},
+				"vision": {
+					"title": "Vision model",
+					"hint": "The last tier: it reads a page the way a person does. Only images are sent to it, so a PDF page has to be rasterised by the worker first.",
+					"url": "Base URL",
+					"urlHint": "An OpenAI-compatible endpoint, for example https://api.openai.com/v1.",
+					"model": "Model",
+					"modelHint": "Must accept images. Required when the tier points at its own endpoint.",
+					"secret": "API key",
+					"clearSecret": "Remove the stored vision key",
+					"test": "Test vision",
+					"borrowedNote": "The URL and the key are the extraction block's above; only this name is read here."
+				},
+				"digital": {
+					"title": "Files that carry their own text",
+					"hint": "A .docx, .xlsx, .csv or .txt file is read without any tier, even when all three above are switched off."
+				},
+				"escalation": {
+					"title": "Escalation thresholds",
+					"hint": "When a cheap read is bad enough to be worth a better one. Each number also switches its own check off at 0.",
+					"minAvg": "Minimum average confidence",
+					"minAvgHint": "The engine's per-word confidence, averaged over the page. Only Tesseract reports it word by word; a metric a provider does not return is read as unknown, never as bad.",
+					"maxShare": "Maximum unsure words",
+					"maxShareHint": "The share of words read below 0.50. 0.35 allows a third of the page to be shaky.",
+					"minWords": "Minimum words",
+					"minWordsHint": "How few words a page has to yield before the next tier is called.",
+					"budget": "A step escalates at most once: the better read wins and nothing already filled in is rolled back.",
+					"coverageNote": "How full the form ends up is a per-document number, set on the form itself."
+				}
+			},
+			"test": "Test",
+			"testOk": "The model answered in {{ms}} ms.",
+			"testFailed": "The provider did not answer",
+			"save": "Save",
+			"saving": "Saving…",
+			"saved": "Saved.",
+			"degradeNote": "A missing model does not fail the run: the fields masks and patterns cannot reach stay empty and the step reports a warning."
+		},
+		"meetings": {
+			"title": "Meeting providers",
+			"description": "Where recordings are transcribed and protocols are written. Values saved here take precedence over the server environment; an empty field falls back to it.",
+			"baseUrl": "Base URL",
+			"model": "Model",
+			"apiKey": "API key",
+			"apiKeyPlaceholder": "Paste the key",
+			"apiKeySetPlaceholder": "Saved — leave empty to keep it",
+			"clearKey": "Clear the stored key",
+			"save": "Save",
+			"saving": "Saving…",
+			"saved": "Saved",
+			"test": "Test connection",
+			"testOk": "Connection works ({{ms}} ms).",
+			"testFailed": "Connection failed",
+			"loading": "Loading settings…",
+			"loadFailed": "Could not load the provider settings.",
+			"stt": {
+				"title": "Transcription (STT)",
+				"description": "An OpenAI-compatible transcription endpoint that turns a recording into text.",
+				"baseUrlHint": "Base URL of the API without the path: /audio/transcriptions is appended.",
+				"language": "Language",
+				"languageHint": "Two-letter code such as ru or en; empty detects the language."
+			},
+			"llm": {
+				"title": "Protocols (LLM)",
+				"description": "An OpenAI-compatible chat endpoint that writes the protocol from the transcript.",
+				"baseUrlHint": "Base URL of the API without the path: /chat/completions is appended."
+			}
+		},
+		"blocks": {
+			"title": "Available automation blocks",
+			"description": "Choose which built-in blocks the automation builder offers. A block you turn off disappears from the palette in every project.",
+			"hint": "Turning a block off does not touch existing automations — their nodes keep running. It only stops new nodes of that type from being added or edited.",
+			"loading": "Loading blocks…",
+			"loadError": "Could not load the block list.",
+			"saveError": "Could not save the change. Try again."
+		},
+		"drive": {
+			"title": "Cloud drives",
+			"description": "Disk accounts the automations read folders with. A block can also read a fully public folder by its link, or the member's own account — those are set up on the block and in the account area, not here.",
+			"newConnection": "New drive connection",
+			"emptyTitle": "No drive connections yet",
+			"emptyDescription": "Add a disk account for the automations to read folders with: sign in once, or paste an access token. A fully public folder needs no connection at all.",
+			"kindOauth": "Signed in",
+			"kindToken": "Access token",
+			"needsSignIn": "Not connected yet — sign in to finish",
+			"accountUnknown": "Account not verified yet",
+			"signIn": "Sign in",
+			"signInFailed": "Could not start the sign-in. Please try again.",
+			"oauthNotConfigured": "This build has no OAuth application configured, so signing in is unavailable. Paste an access token instead.",
+			"bindingNote": "The «Файлы из папки» block picks one of these connections. Members who read a folder as themselves connect their own account in the account area.",
+			"deleteTitle": "Delete drive connection",
+			"deleteDescription": "Delete «{{name}}»? Every automation block using it stops reading the folder, and the stored credential is erased. This cannot be undone.",
+			"deleteError": "Could not delete the drive connection. Please try again.",
+			"testOk": "Connected as {{login}}.",
+			"testFailed": "The disk did not answer: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Interstorm PRO reads the folder with this account. Nothing is ever written to the disk.",
+				"editDescription": "Change the name, or paste a new access token. An empty token keeps the stored one.",
+				"namePlaceholder": "Project files, common drive",
+				"providerLabel": "Disk",
+				"credentialLabel": "How to connect",
+				"credentialKinds": {
+					"oauth": "Sign in to an account",
+					"token": "Paste an access token"
+				},
+				"credentialHints": {
+					"oauth": "The browser opens Yandex once; Interstorm PRO stores the refresh token and renews access by itself.",
+					"token": "The token is used as is and stops working when Yandex expires it — the connection then has to be updated."
+				},
+				"tokenLabel": "Access token",
+				"tokenHint": "Create it in Yandex ID for an application with the disk read permission. The token is stored encrypted and never shown again.",
+				"tokenPlaceholderNew": "Paste the token",
+				"tokenPlaceholderEdit": "Stored — leave empty to keep it",
+				"invalid": "Check the fields: a name is required, and a pasted token cannot be empty.",
+				"accessRevoked": "Yandex refused this credential. Sign in again or paste a new token.",
+				"createAndSignIn": "Create and sign in"
+			}
+		},
+		"secrets": {
+			"title": "HTTP secrets",
+			"description": "Named values an outbound block references instead of keeping the credential in the workflow, where everyone who can read it would see it.",
+			"newSecret": "New secret",
+			"emptyTitle": "No secrets yet",
+			"emptyDescription": "Store an API key or a token here, then reference it from a call-API or send-document block as secret:<id>.",
+			"loading": "Loading secrets…",
+			"loadFailed": "Secrets could not be loaded. Please try again.",
+			"updated": "Updated {{date}}",
+			"copyReference": "Copy reference",
+			"copied": "Copied",
+			"deleteTitle": "Delete secret",
+			"deleteDescription": "Delete \"{{name}}\"? Every block that references it will fail on its next run.",
+			"deleteError": "Couldn't delete the secret.",
+			"usageNote": "A stored value can be replaced but never read back. Renaming a secret does not ask for it again.",
+			"form": {
+				"editTitle": "Edit secret",
+				"createTitle": "New secret",
+				"create": "Create secret",
+				"description": "The name is what an automation author picks from the list; the value is sent as-is and is never shown again.",
+				"nameLabel": "Name",
+				"namePlaceholder": "EDI, billing API…",
+				"valueLabel": "Value",
+				"valuePlaceholderNew": "Paste the token",
+				"valuePlaceholderEdit": "Leave empty to keep the stored value",
+				"valueHintNew": "Stored encrypted. Nothing in the interface reads it back.",
+				"valueHintEdit": "Type a new value only to replace the stored one.",
+				"nameTaken": "A secret with this name already exists here.",
+				"valueUnreadable": "The stored value can't be decrypted with the current key — type it again.",
+				"notFound": "This secret no longer exists.",
+				"invalid": "The name or the value doesn't fit its limit.",
+				"generic": "Couldn't save the secret."
+			}
+		},
+		"cost": {
+			"title": "Cost display",
+			"description": "Pick the one currency every member sees and the numbers that turn a provider's dollar figure into it. Members see only the result; the raw amount stays with you.",
+			"currencyLabel": "Display currency",
+			"usd": "Dollars",
+			"rub": "Rubles",
+			"factorLabel": "Dollar coefficient",
+			"factorHint": "Multiplies every dollar cost before it is shown. 1 means exactly what the provider billed. Range 0.1 to 10.",
+			"rateLabel": "Rubles per dollar",
+			"rateHint": "What a dollar actually costs you. Required before rubles can be displayed. Range 0.01 to 100000.",
+			"preview": "A dialog that cost {{usd}} reads {{amount}}",
+			"updated": "Updated by {{name}} · {{date}}",
+			"updatedNoName": "Updated {{date}}",
+			"errors": {
+				"factorRange": "The dollar coefficient has to be between {{min}} and {{max}}.",
+				"rateRange": "Rubles per dollar have to be between {{min}} and {{max}}.",
+				"rateRequired": "Enter a rubles-per-dollar rate before choosing rubles.",
+				"rejected": "The server rejected these values. Check the ranges.",
+				"loadFailed": "Couldn't load the cost settings.",
+				"saveFailed": "Couldn't save the cost settings."
+			}
+		},
+		"attachLimits": {
+			"title": "Attachment limits",
+			"description": "What people may bring into an agent dialog from their own machine. Files reach a sandbox that runs code on them, which is why this sits with the sign-in policy.",
+			"extensions": "Blocked extensions",
+			"extensionsHint": "Comma- or newline-separated, without the dot: exe blocks report.exe.",
+			"maxFile": "Largest file",
+			"maxFiles": "Files per message",
+			"maxTurn": "Largest total per message",
+			"unitMiB": "MiB",
+			"direct": "Direct upload",
+			"directHint": "Files larger than the limit above travel from the browser straight to the file store in 5 MiB parts, so the API never buffers them. Their text is not extracted — the agent still gets the whole file in the sandbox.",
+			"directMax": "Largest direct file",
+			"tooManyExtensions": "At most {{count}} extensions.",
+			"outOfRange": "Enter a whole number between {{min}} and {{max}}.",
+			"errors": {
+				"loadFailed": "Could not load the attachment policy.",
+				"saveFailed": "Could not save the attachment policy."
+			}
+		},
+		"mail": {
+			"title": "Mail sign-in apps",
+			"description": "Where a member's browser is sent when a mailbox signs in through the provider instead of an app password. One client id per provider, shared by the whole workspace.",
+			"loadFailed": "Could not load the applications.",
+			"add": "Register",
+			"edit": "Edit",
+			"remove": "Remove the registration",
+			"configured": "Registered",
+			"notConfigured": "Not registered",
+			"notConfiguredHint": "Nobody can sign in through this provider yet; app passwords still work.",
+			"secretMissing": "No secret stored",
+			"lastUpdated": "Updated {{at}}",
+			"deleteFailed": "Could not remove the registration.",
+			"delete": {
+				"title": "Remove the registration?",
+				"description": "Mailboxes already signed in with {{provider}} keep their access until it expires; no new mailbox can use it.",
+				"confirm": "Remove"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 for Business",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "{{provider}} application",
+				"editTitle": "Edit {{provider}}",
+				"description": "The values come from the provider's app registration. The secret is stored on the server and never shown back.",
+				"clientId": "Client id",
+				"clientIdHint": "The application (client) ID the provider shows on the registration's overview page.",
+				"clientSecret": "Client secret",
+				"clientSecretHint": "Shown once when the provider creates it. It is encrypted at rest and cannot be read back.",
+				"clientSecretEditHint": "Leave it empty to keep the stored secret; type a new one only after the provider has rotated it.",
+				"clientSecretKept": "Keeps the stored secret",
+				"redirectUrl": "Redirect URI",
+				"redirectUrlHint": "Add this exact address to the provider's app registration, or the provider refuses to hand back a code.",
+				"scopes": "Scopes",
+				"scopesHint": "Space or comma separated, named as the provider names them; leave empty for its defaults.",
+				"authorizeUrl": "Authorize URL",
+				"tokenUrl": "Token URL",
+				"endpointsHint": "Both are already known for these providers; override them only for a tenant behind its own gateway.",
+				"save": "Save",
+				"saving": "Saving…",
+				"cancel": "Cancel",
+				"errors": {
+					"invalid": "The client id and the URLs must be well formed.",
+					"generic": "Could not save the registration."
+				}
+			}
+		}
+	},
+	"serviceAccounts": {
+		"searchPlaceholder": "Search by name or description…",
+		"header": {
+			"title": "Service Accounts",
+			"description": "Non-human accounts with their own API keys and roles, for integrations, CI and automation.",
+			"newAccount": "New service account"
+		},
+		"empty": {
+			"title": "No service accounts yet",
+			"description": "Create one to give an integration its own identity and API key.",
+			"create": "Create service account"
+		},
+		"errors": {
+			"loadFailed": "Failed to load service accounts",
+			"tryAgain": "Please refresh the page and try again."
+		},
+		"noPermission": {
+			"title": "You don't have permission to view service accounts",
+			"description": "Ask a workspace administrator for access."
+		},
+		"table": {
+			"columnAccount": "Account",
+			"columnActions": "Actions",
+			"noDescription": "No description",
+			"changeRoleAction": "Change roles",
+			"editAction": "Edit service account",
+			"deleteAction": "Delete service account",
+			"columnRole": "Roles"
+		},
+		"formDialog": {
+			"createTitle": "New service account",
+			"editTitle": "Edit service account",
+			"createDescription": "It starts with no permissions. Create API keys for it, then grant it roles.",
+			"editDescription": "Change the name, description or avatar. API keys and roles are managed separately.",
+			"nameLabel": "Name",
+			"namePlaceholder": "e.g. CI deploy bot",
+			"descriptionLabel": "Description",
+			"descriptionPlaceholder": "What is this account used for?",
+			"cancel": "Cancel",
+			"create": "Create",
+			"creating": "Creating…",
+			"save": "Save",
+			"saving": "Saving…",
+			"avatar": {
+				"change": "Change avatar",
+				"remove": "Remove avatar",
+				"uploading": "Uploading…",
+				"errors": {
+					"invalidType": "Use a PNG, JPEG, WebP or GIF image.",
+					"tooLarge": "The image must be 5 MB or smaller.",
+					"uploadFailed": "Couldn't upload the avatar. Try again.",
+					"removeFailed": "Couldn't remove the avatar. Try again."
+				}
+			},
+			"errors": {
+				"nameInvalid": "The name must be 1–100 characters.",
+				"descriptionTooLong": "The description is too long (1000 characters at most).",
+				"notFound": "This service account no longer exists.",
+				"generic": "Something went wrong. Try again."
+			}
+		},
+		"deleteDialog": {
+			"title": "Delete service account",
+			"description": "Delete “{{name}}”? Its API keys stop working immediately and its roles and project memberships are removed. This can't be undone.",
+			"cancel": "Cancel",
+			"confirm": "Delete",
+			"deleting": "Deleting…",
+			"error": "Couldn't delete the service account. Try again."
+		},
+		"keys": {
+			"nameLabel": "Key name",
+			"namePlaceholder": "e.g. GitHub Actions",
+			"expiryLabel": "Expires",
+			"expiryOptional": "(optional)",
+			"create": "Create key",
+			"creating": "Creating…",
+			"empty": "No API keys yet.",
+			"revokeAria": "Revoke key {{name}}",
+			"reveal": {
+				"title": "Copy your new API key",
+				"description": "This is the only time the full key is shown. Store it somewhere safe; if you lose it, create a new one.",
+				"copyAria": "Copy key",
+				"copied": "Copied to clipboard",
+				"done": "Done"
+			},
+			"errors": {
+				"nameRequired": "Give the key a name.",
+				"nameTooLong": "The key name is too long (100 characters at most).",
+				"createFailed": "Couldn't create the key. Sign in with your account (not an API key) and try again.",
+				"revokeFailed": "Couldn't revoke the key. Try again.",
+				"copyFailed": "Couldn't copy to the clipboard. Select the key and copy it manually."
+			},
+			"revoke": {
+				"title": "Revoke API key",
+				"description": "Revoke “{{name}}”? Anything using it stops working immediately. This can't be undone.",
+				"cancel": "Cancel",
+				"confirm": "Revoke key",
+				"revoking": "Revoking…"
+			},
+			"count": "API keys: {{count}}",
+			"newKey": "New key",
+			"createFirst": "Create the first key",
+			"createDialog": {
+				"title": "Create API key",
+				"description": "The key authenticates as this account. It is shown only once, right after you create it.",
+				"cancel": "Cancel"
+			},
+			"row": {
+				"created": "Created {{date}}",
+				"expires": "Expires {{date}}",
+				"noExpiry": "No expiry",
+				"lastUsed": "Last used {{date}}",
+				"neverUsed": "Never used"
+			}
+		},
+		"roleDialog": {
+			"title": "Change roles",
+			"description": "Choose the workspace roles {{name}} holds. It can do exactly what these roles allow.",
+			"assign": "Save roles",
+			"assigning": "Saving…",
+			"fullAccessWarning": "This role grants every permission. Anything holding this account's API key would have full access."
+		},
+		"detail": {
+			"notFound": {
+				"title": "Service account not found",
+				"description": "It may have been deleted."
+			},
+			"roles": {
+				"description": "What this account can do in the workspace. A new account holds none.",
+				"none": "No roles: this account can't do anything yet.",
+				"change": "Change roles",
+				"noneHint": "Grant a role so it can do something.",
+				"readOnly": "You can view this account's roles but not change them."
+			},
+			"badge": "Service account",
+			"tabs": {
+				"overview": "Overview",
+				"apiKeys": "API keys",
+				"roles": "Roles"
+			},
+			"overview": {
+				"descriptionHint": "Shown in the account list and when inviting it to a project.",
+				"saveChanges": "Save changes",
+				"saved": "Saved",
+				"saveFailed": "Couldn't save the changes. Try again.",
+				"idLabel": "ID",
+				"createdLabel": "Created",
+				"updatedLabel": "Updated",
+				"deleteTitle": "Delete this service account",
+				"deleteHint": "Its API keys stop working and its roles and project memberships are removed."
+			}
+		}
+	},
+	"git": {
+		"cancel": "Cancel",
+		"setup": {
+			"dialogTitle": "Set up {{provider}} on {{host}}",
+			"dialogDescription": "Interstorm PRO will create a bot identity on {{host}} that agents use to clone, push and work on {{changeRequests}}. You will be sent to {{host}} to approve it, then brought back here.",
+			"name": "App name (optional)",
+			"nameHelp": "How the bot appears on the platform. Leave empty to use the default.",
+			"org": "Organization (optional)",
+			"orgHelp": "Leave empty to create it under your own account.",
+			"start": "Continue to {{host}}",
+			"submitToken": "Save",
+			"public": "Allow installing on other accounts (public app)",
+			"publicHelp": "Needed when projects use repositories of different users or organizations. A private app can only be installed on the account that owns it.",
+			"next": "Next",
+			"tokenDescription": "Interstorm PRO connects to {{host}} with an access token that you create there. On the next step you paste it.",
+			"host": "Host",
+			"hostHelp": "The address of your instance, for example gitlab.example.com.",
+			"kind": {
+				"label": "Connect with",
+				"app": {
+					"title": "App",
+					"help": "Interstorm PRO creates an app on {{provider}} for you. Access is limited to the repositories you install it on."
+				},
+				"bot_user": {
+					"title": "Access token",
+					"help": "Paste a project or group access token. Interstorm PRO acts as its bot user."
+				},
+				"token": {
+					"title": "Access token",
+					"help": "Paste a personal access token. It acts as its owner, so use a dedicated machine user."
+				}
+			},
+			"scope": {
+				"label": "Available to",
+				"project": {
+					"title": "This project only",
+					"help": "Only this project can link repositories through it."
+				},
+				"workspace": {
+					"title": "All projects",
+					"help": "Every project in the workspace can link repositories through it.",
+					"noPermission": "Needs the workspace permission to manage Git connections."
+				},
+				"none": "You don't have permission to add connections here."
+			}
+		},
+		"delete": {
+			"button": "Remove",
+			"title": "Remove this connection?",
+			"description": "Repositories linked through {{name}} on {{host}} stop working until you reconnect them through another connection. The app or token itself is not deleted on the platform; remove it there if you no longer need it.",
+			"confirm": "Remove connection",
+			"usage": {
+				"title": "Repositories that use it ({{count}}):",
+				"others": "Plus {{count}} in other projects.",
+				"consequence": "They stay linked but have no credential, so agents can't use them. Reconnect each one to another connection afterwards."
+			}
+		},
+		"callback": {
+			"working": "Finishing setup…",
+			"workingHint": "Please keep this page open.",
+			"failedTitle": "Setup could not be completed",
+			"back": "Back to Git settings"
+		},
+		"errors": {
+			"generic": "Something went wrong. Please try again.",
+			"setupInvalid": "This setup link is invalid, expired or already used. Start the setup again.",
+			"identityExists": "An identity already exists here. Remove it first to set up a new one.",
+			"publicUrlRequired": "The instance's public URL is not configured (PUBLIC_URL), so the platform cannot reach it.",
+			"providerUnavailable": "The Git provider plugin is unavailable. Check that it is installed and enabled.",
+			"providerRejected": "The platform refused the request. Check the permissions of the account you used.",
+			"notFound": "Not found."
+		},
+		"copy": "Copy",
+		"copied": "Copied"
+	}
+}

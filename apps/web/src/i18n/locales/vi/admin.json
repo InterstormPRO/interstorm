@@ -1,0 +1,1494 @@
+{
+	"users": {
+		"header": {
+			"title": "Quản lý người dùng",
+			"description": "Xem và quản lý tài khoản người dùng cùng vai trò được gán cho họ.",
+			"newUser": "Người dùng mới"
+		},
+		"stats": {
+			"userCount_one": "{{count}} người dùng",
+			"userCount_other": "{{count}} người dùng",
+			"inSystem": "trong hệ thống",
+			"mustChangePassword": "phải đổi mật khẩu"
+		},
+		"empty": {
+			"title": "Không tìm thấy người dùng nào",
+			"description": "Tạo người dùng đầu tiên của bạn để bắt đầu.",
+			"createUser": "Tạo người dùng"
+		},
+		"errors": {
+			"loadFailed": "Tải danh sách người dùng thất bại",
+			"tryAgain": "Vui lòng tải lại trang và thử lại."
+		},
+		"noPermission": {
+			"title": "Bạn không có quyền xem người dùng",
+			"description": "Bạn vẫn có thể tạo người dùng mới bằng nút phía trên."
+		},
+		"table": {
+			"columnUser": "Người dùng",
+			"columnRole": "Vai trò",
+			"columnCreated": "Ngày tạo",
+			"pwdResetBadge": "đặt lại mật khẩu",
+			"youBadge": "bạn",
+			"noFullName": "—",
+			"resetPasswordAction": "Đặt lại mật khẩu",
+			"editAction": "Chỉnh sửa người dùng",
+			"changeRoleAction": "Đổi vai trò",
+			"deleteAction": "Xóa người dùng",
+			"pwdResetHint": "Người dùng này phải đặt mật khẩu mới ở lần đăng nhập tiếp theo",
+			"columnActions": "Thao tác",
+			"securityAction": "Bảo mật"
+		},
+		"formDialog": {
+			"createdTitle": "Đã tạo người dùng",
+			"createdDescriptionSuffix": "đã được tạo. Hãy chia sẻ mật khẩu tạm thời bên dưới — người dùng sẽ được yêu cầu đổi mật khẩu trong lần đăng nhập đầu tiên.",
+			"temporaryPasswordLabel": "Mật khẩu tạm thời",
+			"hidePassword": "Ẩn mật khẩu",
+			"showPassword": "Hiện mật khẩu",
+			"copyPassword": "Sao chép mật khẩu",
+			"passwordNotShownAgain": "Mật khẩu này sẽ không hiển thị lại. Hãy sao chép ngay bây giờ.",
+			"done": "Xong",
+			"editTitle": "Chỉnh sửa người dùng",
+			"createTitle": "Tạo người dùng",
+			"editDescription": "Cập nhật tên hiển thị và email của người dùng.",
+			"createDescription": "Một mật khẩu tạm thời an toàn sẽ được tạo tự động. Người dùng sẽ phải đổi mật khẩu trong lần đăng nhập đầu tiên.",
+			"roleStepDescription": "{{username}} đã được tạo với vai trò {{role}}. Giữ nguyên hoặc chọn vai trò khác.",
+			"stepIndicator": "{{step}} / {{total}}",
+			"usernameLabel": "Tên đăng nhập",
+			"usernamePlaceholder": "vd: john.doe",
+			"fullNameLabel": "Họ và tên",
+			"fullNamePlaceholder": "vd: John Doe",
+			"emailLabel": "Email",
+			"emailOptionalHint": "(tùy chọn — gửi email chào mừng kèm liên kết để đặt mật khẩu)",
+			"emailPlaceholder": "vd: john.doe@example.com",
+			"roleStep": {
+				"title": "Vai trò"
+			},
+			"cancel": "Hủy",
+			"continue": "Tiếp tục",
+			"saving": "Đang lưu…",
+			"creating": "Đang tạo…",
+			"saveChanges": "Lưu thay đổi",
+			"createUser": "Tạo người dùng",
+			"errors": {
+				"fullNameRequired": "Vui lòng nhập họ và tên.",
+				"invalidEmail": "Vui lòng nhập địa chỉ email hợp lệ.",
+				"usernameTaken": "Tên đăng nhập này đã được sử dụng.",
+				"emailTaken": "Email này đã được sử dụng.",
+				"userNotFound": "Không tìm thấy người dùng. Có thể người dùng đã bị xóa.",
+				"forbidden": "Bạn không có quyền thực hiện thao tác này.",
+				"noDefaultRole": "Chưa có vai trò mặc định để gán cho tài khoản mới. Hãy đặt một vai trò ở trang Vai trò toàn cục rồi thử lại.",
+				"internalError": "Đã xảy ra lỗi trên máy chủ. Vui lòng thử lại.",
+				"generic": "Đã xảy ra lỗi."
+			}
+		},
+		"roleDialog": {
+			"title": "Đổi vai trò",
+			"description": "Chọn vai trò cho {{username}}. Có hiệu lực từ yêu cầu tiếp theo của họ.",
+			"assign": "Gán vai trò",
+			"assigning": "Đang gán…",
+			"fullAccessWarning": "Vai trò này có toàn quyền truy cập. Có thể làm mọi việc, bao gồm quản lý người dùng và vai trò.",
+			"selfWarning": "Đây là tài khoản của chính bạn. Đổi vai trò có thể khiến bạn mất quyền truy cập trang này.",
+			"errors": {
+				"roleNotFound": "Vai trò đó không còn tồn tại. Hãy đóng hộp thoại này và thử lại."
+			}
+		},
+		"resetPasswordDialog": {
+			"title": "Đặt lại mật khẩu",
+			"descriptionSuccessPrefix": "Mật khẩu của",
+			"descriptionSuccessSuffix": "đã được đặt lại. Hãy chia sẻ mật khẩu tạm thời bên dưới — mật khẩu này sẽ không hiển thị lại.",
+			"descriptionConfirmPrefix": "Một mật khẩu tạm thời mạnh sẽ được tạo và gán cho",
+			"descriptionConfirmSuffix": "Họ sẽ phải đổi mật khẩu trong lần đăng nhập tiếp theo.",
+			"temporaryPasswordLabel": "Mật khẩu tạm thời",
+			"hidePassword": "Ẩn mật khẩu",
+			"showPassword": "Hiện mật khẩu",
+			"copyPassword": "Sao chép mật khẩu",
+			"notShownAgain": "⚠ Mật khẩu này sẽ không hiển thị lại sau khi đóng.",
+			"done": "Xong",
+			"cancel": "Hủy",
+			"resetting": "Đang đặt lại…",
+			"resetButton": "Đặt lại mật khẩu",
+			"errors": {
+				"userNotFound": "Người dùng này không còn tồn tại.",
+				"forbidden": "Bạn không có quyền đặt lại mật khẩu của người dùng này.",
+				"passwordLoginDisabled": "Đăng nhập bằng mật khẩu đã bị tắt (chỉ đăng nhập SSO) nên không thể đặt lại mật khẩu của người dùng này. Họ đăng nhập bằng đăng nhập một lần.",
+				"internalError": "Đã xảy ra lỗi. Vui lòng thử lại.",
+				"generic": "Đã xảy ra lỗi."
+			}
+		},
+		"deleteDialog": {
+			"title": "Xóa người dùng",
+			"confirmTextPrefix": "Bạn có chắc chắn muốn xóa",
+			"confirmTextSuffix": "? Tài khoản của họ sẽ bị xóa vĩnh viễn.",
+			"cannotBeUndone": "Hành động này không thể hoàn tác.",
+			"cancel": "Hủy",
+			"deleting": "Đang xóa…",
+			"confirmButton": "Xóa người dùng",
+			"errors": {
+				"userNotFound": "Người dùng này không còn tồn tại.",
+				"forbidden": "Bạn không có quyền xóa người dùng này.",
+				"internalError": "Đã xảy ra lỗi. Vui lòng thử lại.",
+				"generic": "Đã xảy ra lỗi."
+			}
+		},
+		"filters": {
+			"searchPlaceholder": "Tìm theo tên, tên người dùng hoặc email…",
+			"searchLabel": "Tìm người dùng",
+			"roleLabel": "Lọc theo vai trò",
+			"allRoles": "Tất cả vai trò",
+			"clearSearch": "Xóa tìm kiếm",
+			"resultsCount": "Kết quả: {{count}}",
+			"clearAll": "Xóa bộ lọc"
+		},
+		"noMatch": {
+			"title": "Không có người dùng phù hợp",
+			"description": "Hãy thử từ khóa hoặc bộ lọc vai trò khác.",
+			"clear": "Xóa bộ lọc"
+		},
+		"security": {
+			"title": "Bảo vệ đăng nhập của {{name}}",
+			"description": "Kiểm soát nơi người này được đăng nhập và xóa xác minh hai bước của họ.",
+			"ip": {
+				"label": "Địa chỉ IP được phép",
+				"hint": "Mỗi dòng một địa chỉ IP hoặc dải CIDR. Để trống để cho phép mọi địa chỉ. Áp dụng cho đăng nhập bằng mật khẩu."
+			},
+			"mfa": {
+				"title": "Xác minh hai bước",
+				"description": "Nếu họ mất cả thiết bị lẫn mã khôi phục, hãy xóa để họ thiết lập lại.",
+				"reset": "Đặt lại xác minh hai bước",
+				"confirmReset": "Có, đặt lại",
+				"resetDone": "Đã đặt lại xác minh hai bước. Họ có thể thiết lập lại vào lần đăng nhập tiếp theo.",
+				"resetFailed": "Không thể đặt lại xác minh hai bước."
+			},
+			"cancel": "Hủy",
+			"save": "Lưu"
+		}
+	},
+	"globalRoles": {
+		"header": {
+			"title": "Vai trò toàn cục",
+			"description": "Quản lý các vai trò trên toàn hệ thống và quyền hạn mà chúng cấp cho người dùng.",
+			"newRole": "Vai trò mới"
+		},
+		"stats": {
+			"roleCount_one": "{{count}} vai trò",
+			"roleCount_other": "{{count}} vai trò",
+			"defined": "đã định nghĩa",
+			"permissionGrants": "quyền hạn được cấp trên tất cả vai trò"
+		},
+		"empty": {
+			"title": "Chưa có vai trò nào được định nghĩa",
+			"description": "Tạo vai trò đầu tiên của bạn để bắt đầu quản lý quyền hạn người dùng.",
+			"createRole": "Tạo vai trò"
+		},
+		"errors": {
+			"loadFailed": "Tải danh sách vai trò thất bại",
+			"tryAgain": "Vui lòng tải lại trang và thử lại."
+		},
+		"noPermission": {
+			"title": "Bạn không có quyền xem vai trò",
+			"description": "Bạn vẫn có thể tạo vai trò mới bằng nút phía trên."
+		},
+		"table": {
+			"columnName": "Tên",
+			"columnDescription": "Mô tả",
+			"columnDefault": "Mặc định",
+			"noPermissionsAssigned": "Chưa gán quyền hạn nào",
+			"default": "Mặc định",
+			"setDefaultAction": "Đặt làm vai trò mặc định",
+			"editAction": "Chỉnh sửa vai trò",
+			"deleteAction": "Xóa vai trò",
+			"deleteDefaultDisabled": "Không thể xóa vai trò mặc định. Hãy đặt một vai trò khác làm mặc định trước.",
+			"builtIn": "Vai trò tích hợp sẵn",
+			"noDescription": "Không có mô tả"
+		},
+		"formDialog": {
+			"editTitle": "Chỉnh sửa vai trò",
+			"createTitle": "Tạo vai trò",
+			"editDescription": "Cập nhật tên vai trò và các quyền hạn được cấp.",
+			"createDescription": "Định nghĩa một vai trò mới trên toàn hệ thống và cấu hình quyền hạn của vai trò đó.",
+			"roleNameLabel": "Tên vai trò",
+			"roleNamePlaceholder": "vd: SECURITY_ADMIN",
+			"permissionsLabel": "Quyền hạn",
+			"enabledCount_one": "{{count}} đã bật",
+			"enabledCount_other": "{{count}} đã bật",
+			"cancel": "Hủy",
+			"saving": "Đang lưu…",
+			"saveChanges": "Lưu thay đổi",
+			"createRole": "Tạo vai trò"
+		},
+		"deleteDialog": {
+			"title": "Xóa vai trò",
+			"confirmTextPrefix": "Bạn có chắc chắn muốn xóa",
+			"confirmTextSuffix": "? Thao tác này cũng sẽ xóa tất cả các gán vai trò cho người dùng.",
+			"cannotBeUndone": "Hành động này không thể hoàn tác.",
+			"cancel": "Hủy",
+			"deleting": "Đang xóa…",
+			"confirmButton": "Xóa vai trò",
+			"errors": {
+				"roleNotFound": "Vai trò này không còn tồn tại.",
+				"isDefault": "Không thể xóa vai trò mặc định. Hãy đặt một vai trò khác làm mặc định trước.",
+				"forbidden": "Bạn không có quyền xóa vai trò này.",
+				"internalError": "Đã xảy ra lỗi. Vui lòng thử lại.",
+				"generic": "Đã xảy ra lỗi."
+			}
+		},
+		"permissions": {
+			"globalRolesRead": {
+				"label": "Xem vai trò toàn cục",
+				"description": "Xem định nghĩa các vai trò toàn cục"
+			},
+			"globalRolesWrite": {
+				"label": "Sửa vai trò toàn cục",
+				"description": "Tạo và cập nhật định nghĩa vai trò toàn cục"
+			},
+			"globalRolesAssign": {
+				"label": "Gán vai trò toàn cục",
+				"description": "Gán vai trò toàn cục cho người dùng"
+			},
+			"usersRead": {
+				"label": "Xem người dùng",
+				"description": "Xem hồ sơ và danh sách người dùng"
+			},
+			"usersWrite": {
+				"label": "Sửa người dùng",
+				"description": "Tạo và cập nhật tài khoản người dùng"
+			},
+			"usersDelete": {
+				"label": "Xóa người dùng",
+				"description": "Xóa tài khoản người dùng"
+			},
+			"projectsRead": {
+				"label": "Xem tất cả dự án",
+				"description": "Xem tất cả dự án trong không gian làm việc"
+			},
+			"projectsCreate": {
+				"label": "Tạo dự án",
+				"description": "Tạo dự án mới"
+			},
+			"projectsWrite": {
+				"label": "Sửa dự án",
+				"description": "Cập nhật thông tin dự án"
+			},
+			"projectsDelete": {
+				"label": "Xóa dự án",
+				"description": "Xóa vĩnh viễn dự án"
+			},
+			"projectMembersRead": {
+				"label": "Xem thành viên dự án",
+				"description": "Xem thành viên của bất kỳ dự án nào"
+			},
+			"projectMembersWrite": {
+				"label": "Sửa thành viên dự án",
+				"description": "Thêm, xóa và cập nhật thành viên trong bất kỳ dự án nào"
+			},
+			"projectRolesRead": {
+				"label": "Xem vai trò dự án",
+				"description": "Xem các vai trò được định nghĩa trong bất kỳ dự án nào"
+			},
+			"projectRolesWrite": {
+				"label": "Sửa vai trò dự án",
+				"description": "Tạo và cập nhật vai trò trong bất kỳ dự án nào"
+			},
+			"settingsWrite": {
+				"label": "Chỉnh sửa cài đặt không gian làm việc",
+				"description": "Cập nhật logo, favicon và màu chủ đạo của không gian làm việc"
+			},
+			"settingsSsoWrite": {
+				"label": "Quản lý nhà cung cấp SSO",
+				"description": "Cấu hình các nhà cung cấp danh tính dùng để đăng nhập. Quyền này cho phép đăng nhập với tư cách người dùng khác, nên hãy coi nó như quyền quản trị toàn phần."
+			},
+			"agentsRead": {
+				"label": "Xem tác nhân",
+				"description": "Xem các tác nhân AI cấp không gian làm việc"
+			},
+			"agentsWrite": {
+				"label": "Quản lý tác nhân",
+				"description": "Tạo, sửa và xóa các tác nhân AI cấp không gian làm việc"
+			},
+			"pluginsRead": {
+				"label": "Xem plugin",
+				"description": "Xem các plugin đã cài đặt"
+			},
+			"pluginsWrite": {
+				"label": "Quản lý plugin",
+				"description": "Cài đặt, cập nhật, bật và gỡ plugin"
+			},
+			"serviceAccountsRead": {
+				"label": "Xem tài khoản dịch vụ",
+				"description": "Xem tài khoản dịch vụ và khóa API của chúng"
+			},
+			"serviceAccountsWrite": {
+				"label": "Quản lý tài khoản dịch vụ",
+				"description": "Tạo, sửa, xóa tài khoản dịch vụ và cấp hoặc thu hồi khóa API"
+			},
+			"gitIdentitiesManage": {
+				"label": "Quản lý kết nối Git của không gian làm việc",
+				"description": "Thêm và gỡ các GitHub App và access token mà mọi dự án trong không gian làm việc đều có thể dùng"
+			},
+			"settingsSecurityWrite": {
+				"label": "Quản lý bảo mật đăng nhập",
+				"description": "Đặt ai phải dùng xác minh hai bước và địa chỉ IP nào được phép đăng nhập, đồng thời đặt lại xác minh hai bước của người khác. Gỡ bảo vệ này khỏi một tài khoản tương đương với chiếm quyền tài khoản đó, vì vậy hãy coi nó như quyền quản trị viên đầy đủ."
+			}
+		},
+		"permissionGroups": {
+			"globalRoles": "Vai trò toàn cục",
+			"users": "Người dùng",
+			"agents": "Tác nhân AI",
+			"projects": "Dự án",
+			"plugins": "Plugin",
+			"settings": "Cài đặt",
+			"serviceAccounts": "Tài khoản dịch vụ",
+			"git": "Git"
+		},
+		"defaultDialog": {
+			"title": "Đặt vai trò mặc định",
+			"description": "Người dùng mới và agent toàn cục mới sẽ bắt đầu với vai trò {{role}}. Các tài khoản hiện có vẫn giữ vai trò hiện tại.",
+			"fullAccessWarning": "Vai trò này cấp mọi quyền, nên mọi tài khoản bạn tạo từ giờ sẽ bắt đầu với toàn quyền truy cập. Hãy chắc chắn đó là điều bạn muốn.",
+			"cancel": "Hủy",
+			"confirm": "Đặt làm mặc định",
+			"confirming": "Đang lưu…",
+			"errors": {
+				"roleNotFound": "Vai trò này không còn tồn tại.",
+				"forbidden": "Bạn không có quyền thay đổi vai trò mặc định.",
+				"generic": "Đã xảy ra lỗi. Vui lòng thử lại."
+			}
+		}
+	},
+	"rolePicker": {
+		"current": "Hiện tại",
+		"fullAccess": "Toàn quyền truy cập",
+		"loadFailed": "Không thể tải danh sách vai trò.",
+		"retry": "Thử lại",
+		"empty": "Chưa có vai trò nào được tạo.",
+		"default": "Mặc định"
+	},
+	"plugins": {
+		"title": "Cài đặt Plugin",
+		"description": "Quản lý thứ tự và khả năng hiển thị bảng plugin trên toàn hệ thống cho tất cả người dùng.",
+		"tabs": {
+			"marketplace": "Chợ Plugin",
+			"layout": "Bố cục điểm mở rộng"
+		},
+		"marketplace": {
+			"title": "Chợ Plugin",
+			"description": "Cài đặt hoặc gỡ cài đặt plugin từ danh mục công khai interstorm-plugins."
+		},
+		"layout": {
+			"title": "Bố cục điểm mở rộng",
+			"description": "Kéo để sắp xếp lại các bảng plugin trong từng điểm mở rộng. Bật/tắt khả năng hiển thị để hiện hoặc ẩn bảng cho tất cả người dùng."
+		}
+	},
+	"changelog": {
+		"title": "Có gì mới",
+		"description": "Theo dõi các cải tiến và điểm nổi bật từ những phiên bản Interstorm PRO mới nhất.",
+		"current": "Phiên bản hiện tại",
+		"error": "Hiện không thể tải nhật ký thay đổi. Vui lòng thử lại sau.",
+		"empty": "Chưa có ghi chú phát hành nào."
+	},
+	"agents": {
+		"searchPlaceholder": "Tìm agent theo tên hoặc handle…",
+		"header": {
+			"title": "Agent toàn cục",
+			"description": "Quản lý các agent AI trò chuyện trên trang chủ và các trang quản trị, có thể được mời vào bất kỳ dự án nào.",
+			"newAgent": "Agent mới"
+		},
+		"empty": {
+			"title": "Chưa có agent toàn cục nào",
+			"description": "Tạo một agent toàn cục để có thể trò chuyện và mời vào dự án.",
+			"createAgent": "Tạo agent"
+		},
+		"noPermission": {
+			"title": "You don't have permission to view agents",
+			"description": "You can still create new agents using the button above."
+		}
+	},
+	"settings": {
+		"webSearch": {
+			"title": "Tìm kiếm web",
+			"description": "Các công cụ web của agent hỏi tìm kiếm nào và được chi bao nhiêu. Một nhà cung cấp cho toàn bộ môi trường.",
+			"loading": "Đang tải cài đặt…",
+			"loadFailed": "Không tải được cài đặt tìm kiếm.",
+			"saved": "Đã lưu.",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"test": "Thử bằng một tìm kiếm",
+			"testNote": "Thử nghiệm gửi một truy vấn thật tới công cụ tìm kiếm với các giá trị trong biểu mẫu, kể cả thay đổi chưa lưu.",
+			"testOk": "Đã trả lời sau {{ms}} ms.",
+			"testFailed": "Công cụ từ chối",
+			"accessLabel": "Truy cập web của agent",
+			"accessHint": "Bật mặc định cho mọi agent. Cả công tắc này và công tắc trên agent là để tắt, không phải để cấp quyền.",
+			"accessOffWarning": "Truy cập web đang tắt: web_search, web_fetch và save_page_to_knowledge trả lời “đã tắt” với mọi agent.",
+			"providerTitle": "Nhà cung cấp tìm kiếm",
+			"providerHint": "Nơi truy vấn của mọi agent được gửi tới. Thêm nhà cung cấp cần sửa mã.",
+			"providers": {
+				"ddg": "DuckDuckGo",
+				"searxng": "SearXNG (instance riêng)",
+				"yandex": "Yandex Search API"
+			},
+			"providerHints": {
+				"ddg": "Không cần khóa, không mất phí. Kết quả HTML từ html.duckduckgo.com.",
+				"searxng": "Trỏ tới instance SearXNG của bạn; truy vấn không rời khỏi vành đai.",
+				"yandex": "Tính phí theo truy vấn bằng ₽. API XML với chỉ mục ru, tr và world."
+			},
+			"paidBadge": "Trả phí",
+			"paidWarning": "{{provider}} tính phí mỗi lần tìm: kiểm tra giới hạn bên dưới trước khi agent gửi lưu lượng.",
+			"ddgLocale": "Ngôn ngữ kết quả",
+			"ddgLocaleHint": "Tham số kl của DuckDuckGo, ví dụ ru-ru. Để trống nghĩa là không gửi ngôn ngữ.",
+			"searxngBaseUrl": "Địa chỉ instance",
+			"searxngBaseUrlHint": "URL http(s) đầy đủ của SearXNG. Host riêng tư cần WEB_SEARCH_ALLOWED_HOSTS.",
+			"testAddress": "Kiểm tra",
+			"searxngLanguages": "Ngôn ngữ",
+			"searxngLanguagesHint": "Mã ngôn ngữ phân tách bằng dấu phẩy gửi cho instance, ví dụ ru,en.",
+			"yandexApiKey": "Khóa API",
+			"yandexApiKeyPlaceholder": "Dán khóa",
+			"yandexApiKeySetPlaceholder": "Đã lưu — dán khóa mới để thay thế",
+			"yandexApiKeyHint": "Khóa được mã hóa bằng ENCRYPTION_KEY và không bao giờ trở lại trang này.",
+			"yandexApiKeyStoredHint": "Đã có khóa được lưu. Để trống để giữ khóa hiện tại.",
+			"yandexClearKey": "Xóa khóa đã lưu",
+			"yandexIndex": "Chỉ mục",
+			"yandexIndexes": {
+				"ru": "ru — tiếng Nga",
+				"tr": "tr — tiếng Thổ Nhĩ Kỳ",
+				"world": "world — phần còn lại"
+			},
+			"yandexIndexHint": "Tìm trên chỉ mục Yandex nào.",
+			"yandexFolder": "ID thư mục",
+			"yandexFolderHint": "Tiêu đề x-folder-id tùy chọn của thư mục thanh toán Yandex Cloud.",
+			"budgetTitle": "Giới hạn",
+			"budgetHint": "Theo agent: tìm kiếm và tải trang mỗi phút; lưu vào cơ sở tri thức mỗi ngày.",
+			"searchPerMinute": "Tìm kiếm / phút",
+			"fetchPerMinute": "Tải trang / phút",
+			"savePerDay": "Lưu / ngày",
+			"fallback": "Dự phòng sang DuckDuckGo",
+			"fallbackHint": "Nếu công cụ đã chọn lỗi, thử lại qua DuckDuckGo. Khi đó truy vấn rời khỏi vành đai.",
+			"fixedLimits": "Nền tảng cố định: tối đa {{results}} kết quả (mặc định {{default}}), {{fetch}} trang được tải, {{runes}} ký tự mỗi trang, {{cache}} phút bộ nhớ đệm."
+		},
+		"title": "Cài đặt không gian làm việc",
+		"description": "Tùy chọn thương hiệu và đăng nhập cho không gian làm việc này.",
+		"images": {
+			"title": "Logo và Favicon",
+			"logo": {
+				"label": "Logo",
+				"change": "Đổi logo",
+				"remove": "Xóa logo",
+				"uploading": "Đang tải lên…"
+			},
+			"favicon": {
+				"label": "Favicon",
+				"change": "Đổi favicon",
+				"remove": "Xóa favicon",
+				"uploading": "Đang tải lên…"
+			},
+			"errors": {
+				"invalidType": "Vui lòng chọn ảnh định dạng PNG, JPEG, WEBP hoặc GIF.",
+				"tooLarge": "Ảnh phải nhỏ hơn hoặc bằng 5 MB.",
+				"uploadFailed": "Tải ảnh lên thất bại. Vui lòng thử lại.",
+				"removeFailed": "Xóa ảnh thất bại. Vui lòng thử lại."
+			}
+		},
+		"general": {
+			"title": "Chung",
+			"brandNameLabel": "Tên thương hiệu",
+			"brandNamePlaceholder": "Interstorm PRO",
+			"colorsLabel": "Màu chủ đạo",
+			"colorsDescription": "Chọn màu nhấn dùng cho nút bấm và điểm nhấn trên toàn bộ ứng dụng — màu sẽ tự động điều chỉnh cho chế độ sáng và tối.",
+			"colorPresets": {
+				"green": "Xanh lá",
+				"blue": "Xanh dương",
+				"teal": "Xanh ngọc",
+				"indigo": "Chàm",
+				"purple": "Tím",
+				"pink": "Hồng",
+				"red": "Đỏ",
+				"orange": "Cam"
+			},
+			"save": "Lưu thay đổi",
+			"saved": "Đã lưu",
+			"errors": {
+				"updateFailed": "Lưu thất bại. Vui lòng thử lại."
+			},
+			"feedbackLabel": "Phản hồi",
+			"feedbackDescription": "Hiển thị “Gửi phản hồi” trong menu người dùng và “Báo cáo sự cố này” trên màn hình lỗi, mở một issue GitHub đã điền sẵn. Hãy tắt với các phiên bản riêng tư hoặc tự lưu trữ."
+		},
+		"sso": {
+			"title": "Đăng nhập một lần (SSO)",
+			"description": "Cho phép đăng nhập bằng nhà cung cấp danh tính OpenID Connect như Google, Microsoft Entra ID, Okta hoặc Keycloak.",
+			"add": "Thêm nhà cung cấp",
+			"empty": "Chưa có nhà cung cấp SSO nào. Người dùng đăng nhập bằng tên người dùng và mật khẩu.",
+			"enabled": "Đang bật",
+			"disabled": "Đang tắt",
+			"edit": "Sửa {{name}}",
+			"delete": "Xóa {{name}}",
+			"copy": "Sao chép",
+			"dialog": {
+				"createTitle": "Thêm nhà cung cấp SSO",
+				"editTitle": "Sửa nhà cung cấp SSO",
+				"description": "Đăng ký Interstorm PRO làm ứng dụng OpenID Connect tại nhà cung cấp danh tính của bạn, sau đó nhập các thông tin được cấp.",
+				"cancel": "Hủy",
+				"save": "Lưu"
+			},
+			"fields": {
+				"displayName": "Tên hiển thị",
+				"displayNamePlaceholder": "SSO công ty",
+				"slug": "Mã định danh",
+				"slugHint": "Dùng trong URL đăng nhập và URL callback. Thay đổi sẽ làm hỏng URL callback đã đăng ký tại nhà cung cấp.",
+				"callbackUrl": "URL callback",
+				"callbackUrlHint": "Đăng ký URL này làm redirect URI tại nhà cung cấp danh tính.",
+				"issuerUrl": "URL issuer",
+				"issuerUrlHint": "Issuer OpenID Connect. Máy chủ Interstorm PRO phải truy cập được tài liệu discovery của nó.",
+				"clientId": "Client ID",
+				"clientSecret": "Client secret",
+				"clientSecretKeepHint": "Đã lưu một secret. Để trống để giữ nguyên.",
+				"scopes": "Scope",
+				"scopesHint": "Phân tách bằng dấu cách. \"openid\" luôn được thêm vào.",
+				"allowedDomains": "Tên miền email được phép",
+				"allowedDomainsHint": "Phân tách bằng dấu phẩy. Để trống để cho phép mọi tên miền. Chỉ chấp nhận email đã xác minh.",
+				"groupPolicy": "Yêu cầu nhóm hoặc vai trò",
+				"groupPolicyHint": "Chỉ những danh tính có token ID chứa nhóm hoặc vai trò được phép mới đăng nhập được, kể cả người dùng cũ.",
+				"groupClaim": "Claim nhóm",
+				"groupClaimHint": "Claim của token ID chứa nhóm hoặc vai trò, ví dụ groups, roles hoặc realm_access.roles. Đăng nhập bị từ chối nếu claim thiếu hoặc sai định dạng.",
+				"allowedGroups": "Nhóm được phép",
+				"allowedGroupsHint": "Phân tách bằng dấu phẩy. Người dùng cần thuộc ít nhất một nhóm. Dùng giá trị ổn định như ID đối tượng nhóm của Entra. So khớp chính xác. Token Microsoft Entra bị vượt quá số nhóm sẽ bị từ chối.",
+				"enabled": "Bật",
+				"enabledHint": "Hiển thị nhà cung cấp này trên trang đăng nhập.",
+				"autoProvision": "Tự động tạo tài khoản",
+				"autoProvisionHint": "Người dùng lần đầu sẽ được tạo tài khoản mới với vai trò mặc định.",
+				"linkByEmail": "Liên kết tài khoản có sẵn qua email",
+				"linkByEmailHint": "Người dùng lần đầu có email đã xác minh trùng với một tài khoản có sẵn sẽ đăng nhập vào tài khoản đó.",
+				"linkByEmailWarning": "Chỉ bật với nhà cung cấp bạn hoàn toàn tin tưởng: ai kiểm soát nó đều có thể đăng nhập vào bất kỳ tài khoản nào có email trùng khớp, kể cả quản trị viên."
+			},
+			"deleteDialog": {
+				"title": "Xóa nhà cung cấp SSO",
+				"description": "Xóa \"{{name}}\"? Mọi người sẽ không thể đăng nhập bằng nó nữa và các tài khoản nó đã tạo sẽ mất liên kết. Bản thân các tài khoản vẫn được giữ lại.",
+				"confirm": "Xóa"
+			},
+			"errors": {
+				"slugTaken": "Mã định danh này đã được nhà cung cấp khác sử dụng.",
+				"discoveryFailed": "Không thể truy cập tài liệu discovery OpenID Connect của issuer. Hãy kiểm tra URL issuer.",
+				"invalid": "Một số trường không hợp lệ. Hãy kiểm tra mã định danh, URL issuer, client ID và tên miền email.",
+				"saveFailed": "Không thể lưu nhà cung cấp. Vui lòng thử lại.",
+				"loadFailed": "Không thể tải danh sách nhà cung cấp SSO.",
+				"deleteFailed": "Không thể xóa nhà cung cấp. Vui lòng thử lại."
+			}
+		},
+		"llm": {
+			"title": "Nhà cung cấp và mô hình LLM",
+			"description": "Chọn nhà cung cấp và mô hình mà người dùng có thể chọn khi cấu hình agent mới.",
+			"existingAgentsNotice": "Thay đổi chỉ ảnh hưởng đến lựa chọn mới. Các agent hiện có giữ nguyên nhà cung cấp và mô hình hiện tại và tiếp tục hoạt động.",
+			"loading": "Đang tải danh mục…",
+			"loadFailed": "Không thể tải danh mục LLM.",
+			"searchPlaceholder": "Tìm theo nhà cung cấp hoặc URL cơ sở…",
+			"resetDefaults": "Đặt lại về mặc định",
+			"needProvider": "Phải bật ít nhất một nhà cung cấp.",
+			"needModel": "Mỗi nhà cung cấp đang bật phải có ít nhất một mô hình hoạt động.",
+			"saveFailed": "Không thể lưu danh mục LLM. Vui lòng thử lại.",
+			"saved": "Đã lưu danh mục.",
+			"providersLabel": "Nhà cung cấp",
+			"noProviders": "Không có nhà cung cấp phù hợp với tìm kiếm.",
+			"enabled": "Đã bật",
+			"disabled": "Đã tắt",
+			"modelCount": "{{count}} mô hình hoạt động",
+			"availability": "Khả dụng",
+			"disableProvider": "Tắt {{name}}",
+			"enableProvider": "Bật {{name}}",
+			"baseUrlHint": "Tên và URL cơ sở của nhà cung cấp chỉ được đọc.",
+			"baseUrl": "URL cơ sở",
+			"models": "Mô hình hoạt động",
+			"modelsHint": "Các mô hình này được cung cấp cho cấu hình agent mới.",
+			"modelPlaceholder": "ID mô hình của nhà cung cấp",
+			"addModel": "Thêm mô hình",
+			"invalidModel": "Nhập ID mô hình có tối đa 200 byte.",
+			"duplicateModel": "Mô hình này đã hoạt động cho nhà cung cấp này.",
+			"tooManyModels": "Mỗi nhà cung cấp có thể có tối đa 500 mô hình hoạt động.",
+			"noModels": "Chưa có mô hình hoạt động. Thêm ít nhất một mô hình trước khi bật nhà cung cấp này.",
+			"removeModel": "Xóa {{name}}",
+			"unsavedChanges": "Bạn có thay đổi chưa lưu.",
+			"discard": "Hủy thay đổi",
+			"saving": "Đang lưu…",
+			"save": "Lưu thay đổi"
+		},
+		"docauto": {
+			"title": "Tài liệu",
+			"description": "Những gì khối tài liệu có thể dùng để đọc tệp đính kèm và điền biểu mẫu.",
+			"loading": "Đang tải nhà cung cấp…",
+			"loadFailed": "Không tải được cấu hình nhà cung cấp.",
+			"extraction": {
+				"title": "Trích xuất (mô hình)",
+				"hint": "Mask và mẫu tự đọc mọi thứ chúng có thể; chỉ hỏi mô hình về những trường còn lại.",
+				"sources": {
+					"env": "Từ môi trường máy chủ",
+					"meetings": "Cùng nhà cung cấp với biên bản họp",
+					"own": "Nhà cung cấp riêng của khối"
+				},
+				"sourceHints": {
+					"env": "Dùng các biến DOCAUTO_LLM_* mà bản triển khai đã đặt. Không gì thay đổi cho đến khi bạn chọn tùy chọn khác.",
+					"meetings": "Dùng lại mô hình và khóa từ tab nhà cung cấp cuộc họp.",
+					"own": "Bất kỳ endpoint chat tương thích OpenAI: URL, mô hình và khóa riêng."
+				},
+				"baseUrl": "URL cơ sở",
+				"baseUrlHint": "Ví dụ https://api.openai.com/v1",
+				"model": "Mô hình",
+				"modelHint": "Đọc văn bản tài liệu và trả về giá trị các trường.",
+				"apiKey": "Khóa API",
+				"apiKeyPlaceholder": "Dán khóa để lưu",
+				"apiKeySetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+				"clearKey": "Xóa khóa đã lưu"
+			},
+			"recognition": {
+				"title": "Nhận diện (cách một ảnh quét thành văn bản)",
+				"hint": "Ba tầng, theo đúng thứ tự này: worker nội bộ, rồi OCR trả phí, rồi mô hình vision. Mỗi tầng theo môi trường triển khai, theo thông tin riêng, hoặc tắt. Một tầng không kết nối được không âm thầm chuyển tài liệu sang nhà cung cấp khác: lần chạy ghi rõ tầng nào đã đọc.",
+				"state": {
+					"ready": "Sẵn sàng",
+					"off": "Đã tắt",
+					"incomplete": "Cần một giá trị"
+				},
+				"sources": {
+					"env": "Môi trường triển khai",
+					"own": "Thông tin riêng",
+					"extraction": "Cùng endpoint với mô hình",
+					"off": "Không dùng tầng này"
+				},
+				"sourceHints": {
+					"env": "Dùng các biến ghi cạnh trạng thái. Chưa gì thay đổi cho đến khi bạn chọn cách khác.",
+					"own": "URL, key và mô hình riêng, được niêm phong trong dòng này.",
+					"extraction": "Mượn URL và key của nhà cung cấp trích xuất; chỉ tên mô hình là của tầng này.",
+					"off": "Tầng rời khỏi chuỗi, và một lần chạy cần nó sẽ nói rõ thay vì thất bại im lặng."
+				},
+				"secretPlaceholder": "Dán vào để lưu",
+				"secretSetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+				"timeout": "Thời gian chờ, giây",
+				"timeoutHint": "0 nghĩa là dùng giá trị của bản triển khai.",
+				"probeOk": "Đã trả lời sau {{ms}} ms:",
+				"probeFailed": "Không trả lời:",
+				"offNote": "Khi không gì khác đọc ảnh quét, lần chạy kể tầng này đã bị tắt ở đây.",
+				"worker": {
+					"title": "Worker tài liệu",
+					"hint": "Tesseract ngay trong stack của bạn nên ảnh quét không rời khỏi máy chủ. Container do bản triển khai khởi động, không phải trang này.",
+					"url": "URL của worker",
+					"urlHint": "Ví dụ http://doc-worker:8080 — địa chỉ API tới được trong mạng của nó.",
+					"secret": "Token của worker",
+					"clearSecret": "Xóa token đã lưu",
+					"test": "Kiểm tra worker"
+				},
+				"ocr": {
+					"title": "OCR trên mây",
+					"hint": "Engine tính phí theo yêu cầu cho những ảnh quét mà worker đọc kém. Đây là tầng tiêu tiền.",
+					"url": "Endpoint",
+					"urlHint": "Để trống thì dùng endpoint công khai của nhà cung cấp.",
+					"folderId": "ID thư mục",
+					"folderIdHint": "Một số nhà cung cấp bắt buộc, và nó quyết định tài khoản nào bị tính phí.",
+					"model": "Mô hình",
+					"modelHint": "Gọi biến thể engine nào. Để trống là giữ giá trị của bản triển khai.",
+					"secret": "API key",
+					"clearSecret": "Xóa key OCR đã lưu",
+					"test": "Kiểm tra OCR"
+				},
+				"vision": {
+					"title": "Mô hình vision",
+					"hint": "Tầng cuối: đọc trang như một người đọc. Chỉ ảnh được gửi tới nó, nên trang PDF phải được worker raster trước.",
+					"url": "URL gốc",
+					"urlHint": "Endpoint tương thích OpenAI, ví dụ https://api.openai.com/v1.",
+					"model": "Mô hình",
+					"modelHint": "Phải nhận ảnh. Bắt buộc khi tầng trỏ tới endpoint riêng.",
+					"secret": "API key",
+					"clearSecret": "Xóa key vision đã lưu",
+					"test": "Kiểm tra vision",
+					"borrowedNote": "URL và key lấy từ khối trích xuất ở trên; ở đây chỉ đọc tên này."
+				},
+				"digital": {
+					"title": "Tệp mang sẵn văn bản",
+					"hint": ".docx, .xlsx, .csv hay .txt được đọc mà không cần tầng nào, kể cả khi tắt cả ba tầng trên."
+				},
+				"escalation": {
+					"title": "Ngưỡng leo thang",
+					"hint": "Khi nào một lần đọc rẻ tệ đến mức đáng thử lần đọc tốt hơn. Mỗi con số ở 0 cũng tắt chính phép kiểm tra đó.",
+					"minAvg": "Độ tin cậy trung bình tối thiểu",
+					"minAvgHint": "Độ tin cậy theo từng từ của engine, tính trung bình trên trang. Chỉ Tesseract trả nó theo từng từ; một chỉ số nhà cung cấp không trả được hiểu là 'không rõ', không phải 'tệ'.",
+					"maxShare": "Tỷ lệ từ không chắc chắn tối đa",
+					"maxShareHint": "Phần từ đọc được dưới 0,50. 0,35 cho phép một phần ba trang còn mờ.",
+					"minWords": "Số từ tối thiểu",
+					"minWordsHint": "Trang phải trả bao nhiêu từ mới gọi tầng kế tiếp.",
+					"budget": "Mỗi bước leo thang tối đa một lần: lần đọc tốt hơn thắng và không hoàn tác những gì đã điền.",
+					"coverageNote": "Biểu mẫu điền được bao nhiêu là con số theo từng tài liệu, đặt ngay trên biểu mẫu."
+				}
+			},
+			"test": "Thử",
+			"testOk": "Mô hình đã trả lời trong {{ms}} ms.",
+			"testFailed": "Nhà cung cấp không trả lời",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu.",
+			"degradeNote": "Không có mô hình thì quy trình vẫn chạy: những trường mask và mẫu không với tới bị để trống, và bước chỉ cảnh báo."
+		},
+		"imageProvider": {
+			"title": "Tạo hình ảnh",
+			"description": "Một điểm cuối hình ảnh tương thích OpenAI, chỉ cần cấu hình một lần cho toàn bộ không gian làm việc. Khi ai đó nhờ trợ lý tạo ảnh, trợ lý sẽ tạo ở đây và đính kèm kết quả vào cuộc trò chuyện.",
+			"loading": "Đang tải cài đặt…",
+			"loadFailed": "Không tải được cài đặt nhà cung cấp hình ảnh.",
+			"baseUrl": "URL gốc",
+			"baseUrlHint": "URL gốc của API không kèm đường dẫn: /images/generations sẽ được thêm vào, ví dụ https://api.openai.com/v1.",
+			"model": "Mô hình",
+			"modelHint": "ID mô hình của nhà cung cấp, ví dụ gpt-image-1 hoặc dall-e-3.",
+			"defaultSize": "Kích thước mặc định",
+			"defaultSizeHint": "Dùng khi trợ lý không chọn kích thước, ví dụ 1024x1024. Không phải mô hình nào cũng nhận mọi kích thước.",
+			"apiKey": "Khóa API",
+			"apiKeySetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+			"apiKeyPlaceholder": "Dán khóa",
+			"clearKey": "Xóa khóa đã lưu",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu.",
+			"test": "Kiểm tra kết nối",
+			"testOk": "Kết nối hoạt động: đã tạo ảnh trong {{ms}} ms.",
+			"testFailed": "Tạo ảnh thất bại",
+			"hint": "Chỉ cần lưu là đủ — công cụ generate_image của mọi trợ lý dùng các giá trị này. Nút kiểm tra tạo một ảnh với giá trị hiện tại của biểu mẫu mà không lưu."
+		},
+		"nav": {
+			"llm": "Nhà cung cấp và mô hình LLM",
+			"docauto": "Tài liệu",
+			"workspace": "Không gian làm việc",
+			"signIn": "Đăng nhập",
+			"branding": "Thương hiệu",
+			"sso": "Đăng nhập một lần (SSO)",
+			"security": "Bảo mật đăng nhập",
+			"embedding": "Embedding",
+			"knowledge": "Cơ sở tri thức",
+			"connections": "Cơ sở dữ liệu",
+			"meetings": "Nhà cung cấp cuộc họp",
+			"image": "Tạo hình ảnh",
+			"blocks": "Khối tự động hóa",
+			"cost": "Chi phí",
+			"mail": "Nhà cung cấp thư"
+		},
+		"security": {
+			"roles": {
+				"title": "Vai trò được bảo vệ",
+				"description": "Các quy tắc bên dưới áp dụng cho người có bất kỳ vai trò nào bạn chọn. Bật Tất cả vai trò để áp dụng cho mọi người, kể cả các vai trò tạo sau này.",
+				"all": "Tất cả vai trò"
+			},
+			"mfa": {
+				"title": "Bắt buộc xác minh hai bước",
+				"description": "Người có vai trò được bảo vệ phải thiết lập ứng dụng xác thực trước khi đăng nhập bằng mật khẩu. Đăng nhập SSO phụ thuộc vào cài đặt đa yếu tố của nhà cung cấp danh tính của bạn.",
+				"rolloutNote": "Người chưa thiết lập sẽ được hướng dẫn thiết lập vào lần đăng nhập tiếp theo."
+			},
+			"ip": {
+				"title": "Địa chỉ IP được phép",
+				"description": "Giới hạn đăng nhập bằng mật khẩu của các vai trò được bảo vệ ở những địa chỉ này. Để trống để cho phép mọi địa chỉ.",
+				"hint": "Mỗi dòng một địa chỉ IP hoặc dải CIDR, ví dụ 203.0.113.0/24. Hỗ trợ IPv4 và IPv6.",
+				"lockoutWarning": "Hãy đảm bảo địa chỉ của chính bạn nằm trong danh sách, nếu không bạn có thể bị khóa. Đăng nhập SSO không bị ảnh hưởng."
+			},
+			"ssoOnly": {
+				"title": "Chỉ đăng nhập bằng SSO",
+				"description": "Tắt đăng nhập bằng mật khẩu cho mọi tài khoản, bất kể vai trò, trừ quản trị viên mặc định (tài khoản được tạo từ ADMIN_USERNAME). Những người khác đăng nhập bằng đăng nhập một lần và không thể đặt, đặt lại hay đổi mật khẩu.",
+				"noProvider": "Hãy bật một nhà cung cấp SSO trước.",
+				"adminNote": "Trang đăng nhập chỉ hiển thị các nhà cung cấp SSO. Quản trị viên mặc định đăng nhập qua liên kết \"Đăng nhập với tư cách quản trị viên\" (hoặc /?admin=1), ví dụ để tắt tùy chọn này khi nhà cung cấp danh tính không khả dụng."
+			},
+			"noRoles": "Chưa có vai trò nào được bảo vệ nên các quy tắc này hiện không áp dụng cho ai.",
+			"errors": {
+				"invalidCidr": "Một trong các mục không phải địa chỉ IP hoặc dải CIDR hợp lệ.",
+				"selfLockout": "Địa chỉ IP của chính bạn phải có trong danh sách, nếu không bạn sẽ tự khóa mình. Hãy thêm vào và lưu lại.",
+				"ssoOnlyNoProvider": "Chỉ đăng nhập bằng SSO cần ít nhất một nhà cung cấp SSO đang bật.",
+				"saveFailed": "Lưu thất bại. Vui lòng thử lại.",
+				"loadFailed": "Không thể tải cài đặt bảo mật đăng nhập."
+			}
+		},
+		"embedding": {
+			"title": "Nhà cung cấp embedding",
+			"description": "Cách tài liệu cơ sở tri thức được chuyển thành vector cho tìm kiếm ngữ nghĩa. Mọi tài liệu và truy vấn đều đi qua mô hình này.",
+			"provider": "Nhà cung cấp",
+			"model": "Mô hình",
+			"dimension": "{{count}} chiều",
+			"baseUrl": "URL gốc",
+			"baseUrlHint": "Bao gồm tiền tố phiên bản API, ví dụ https://api.openai.com/v1. Với Ollama là http://máy-chủ:11434.",
+			"apiKey": "Khóa API",
+			"apiKeyPlaceholder": "Dán khóa",
+			"apiKeySetPlaceholder": "Đã lưu khóa — để trống để giữ nguyên",
+			"clearKey": "Xóa khóa đã lưu",
+			"nativeNote": "Nhà cung cấp tích hợp hoạt động ngoại tuyến và không cần khóa, nhưng so khớp từ ngữ chứ không phải ngữ nghĩa. Hãy chuyển sang mô hình embedding khi cần chất lượng trả lời.",
+			"test": "Kiểm tra kết nối",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu.",
+			"testOk": "Kết nối thành công: {{dimension}} chiều trong {{ms}} ms.",
+			"testFailed": "Kiểm tra thất bại",
+			"saveFailed": "Không lưu được",
+			"loading": "Đang tải…",
+			"loadFailed": "Không tải được cấu hình embedding."
+		},
+		"knowledge": {
+			"title": "Cơ sở tri thức",
+			"description": "Thư viện dùng chung của không gian làm việc cho những agent được liên kết với nó. Tải tài liệu lên ở đây, rồi chọn trong phần cài đặt của agent những cơ sở mà nó được phép tìm kiếm — agent chỉ đọc những cơ sở đã liên kết với nó.",
+			"newBase": "Cơ sở mới",
+			"disabled": "Bản triển khai này chưa cấu hình cơ sở dữ liệu cho cơ sở tri thức nên chưa thể lưu gì.",
+			"loading": "Đang tải cơ sở tri thức…",
+			"loadFailed": "Không tải được cơ sở tri thức.",
+			"empty": {
+				"title": "Chưa có cơ sở tri thức nào",
+				"description": "Tạo một cơ sở và tải lên những tài liệu mà agent sẽ dùng để trả lời."
+			},
+			"counts_one": "{{count}} tài liệu · {{chunks}} đoạn",
+			"counts_other": "{{count}} tài liệu · {{chunks}} đoạn",
+			"chunking": "Đoạn {{size}} token, chồng lấn {{overlap}} token.",
+			"chunkingNote": "Áp dụng cho những tài liệu tải lên từ bây giờ. Hãy xử lý lại một tài liệu hiện có để áp dụng cài đặt mới cho nó.",
+			"edit": "Sửa cơ sở",
+			"delete": "Xoá cơ sở",
+			"deleteDialog": {
+				"title": "Xoá cơ sở tri thức?",
+				"description_one": "“{{name}}” cùng {{count}} tài liệu của nó sẽ bị xoá, và mọi agent đã liên kết sẽ mất quyền truy cập. Không thể hoàn tác.",
+				"description_other": "“{{name}}” cùng {{count}} tài liệu của nó sẽ bị xoá, và mọi agent đã liên kết sẽ mất quyền truy cập. Không thể hoàn tác.",
+				"cancel": "Huỷ",
+				"deleting": "Đang xoá…",
+				"confirm": "Xoá cơ sở",
+				"error": "Không xoá được cơ sở tri thức."
+			},
+			"formDialog": {
+				"createTitle": "Cơ sở tri thức mới",
+				"createDescription": "Một thư mục cho những tài liệu agent tìm kiếm. Cách chia đoạn của cơ sở áp dụng cho mọi tài liệu tải lên đây.",
+				"editTitle": "Sửa cơ sở tri thức",
+				"editDescription": "Đổi tên cơ sở, mô tả nội dung, hoặc thay đổi cách chia đoạn cho tài liệu mới.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "Sổ tay kỹ thuật",
+				"descriptionLabel": "Mô tả",
+				"descriptionPlaceholder": "Cơ sở này bao gồm những gì và agent nên dùng nó cho việc gì?",
+				"chunkSizeLabel": "Kích thước đoạn",
+				"chunkSizeHint": "Số token mỗi đoạn, {{min}}–{{max}}.",
+				"chunkOverlapLabel": "Chồng lấn đoạn",
+				"chunkOverlapHint": "Số token mà các đoạn liền nhau chia sẻ; nhỏ hơn kích thước đoạn.",
+				"cancel": "Huỷ",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"create": "Tạo cơ sở",
+				"nameTaken": "Đã có cơ sở tri thức cùng tên.",
+				"invalidName": "Cần có tên, tối đa 200 ký tự.",
+				"invalidChunking": "Kích thước đoạn phải trong khoảng {{min}}–{{max}} token và độ chồng lấn phải nhỏ hơn.",
+				"notFound": "Cơ sở tri thức này không còn tồn tại.",
+				"generic": "Không lưu được cơ sở tri thức."
+			},
+			"documents": {
+				"title": "Tài liệu",
+				"description": "PDF, Word (.docx), HTML, Markdown, văn bản thuần, CSV hoặc JSON — mỗi tệp tối đa 20 MB.",
+				"upload": "Tải tài liệu lên",
+				"uploading": "Đang tải lên…",
+				"dropHint": "Kéo tệp vào đây hoặc chọn tệp",
+				"duplicate": "“{{name}}” đã có trong cơ sở này — không tệp nào bị tải lên hai lần.",
+				"uploadFailed": "Không tải được “{{name}}”: {{reason}}",
+				"uploadFailedGeneric": "việc tải lên thất bại.",
+				"uploadTooLarge": "tệp lớn hơn 20 MB.",
+				"uploadUnsupported": "không đọc được loại tệp này.",
+				"uploadEmpty": "tệp không có văn bản để lập chỉ mục.",
+				"loading": "Đang tải tài liệu…",
+				"loadFailed": "Không tải được tài liệu.",
+				"empty": {
+					"title": "Chưa có tài liệu nào",
+					"description": "Tải một tệp lên và sau vài giây nó sẽ tìm kiếm được."
+				},
+				"columns": {
+					"name": "Tài liệu",
+					"status": "Trạng thái",
+					"chunks": "Đoạn",
+					"actions": "Thao tác"
+				},
+				"status": {
+					"pending": "Đang chờ",
+					"processing": "Đang xử lý",
+					"ready": "Sẵn sàng",
+					"failed": "Thất bại"
+				},
+				"reprocess": "Xử lý lại",
+				"reprocessError": "Không đưa được tài liệu vào hàng đợi xử lý lại.",
+				"delete": "Xoá tài liệu",
+				"deleteDialog": {
+					"title": "Xoá tài liệu?",
+					"description_one": "“{{name}}” cùng {{count}} đoạn của nó sẽ bị xoá khỏi cơ sở này.",
+					"description_other": "“{{name}}” cùng {{count}} đoạn của nó sẽ bị xoá khỏi cơ sở này.",
+					"cancel": "Huỷ",
+					"deleting": "Đang xoá…",
+					"confirm": "Xoá",
+					"error": "Không xoá được tài liệu."
+				},
+				"mirrored": "Bản sao của tài liệu dự án — hãy tắt đồng bộ dự án để xóa nó."
+			},
+			"sourceTypes": {
+				"upload": "Đã tải lên",
+				"project_doc": "Tài liệu dự án",
+				"web": "Trang web"
+			},
+			"sources": {
+				"add": "Thêm liên kết",
+				"adding": "Đang tải...",
+				"cancel": "Hủy",
+				"dialogTitle": "Thêm trang web",
+				"dialogDescription": "Interstorm PRO tải trang, giữ lại phần văn bản đọc được và đánh chỉ mục. Trang được đọc lại định kỳ để câu trả lời luôn mới.",
+				"urlLabel": "URL trang",
+				"urlHint": "Chỉ giữ văn bản đọc được; hình ảnh, script và điều hướng được bỏ qua.",
+				"invalid": "Đây không giống một địa chỉ web. Hãy bao gồm http:// hoặc https://.",
+				"unreachable": "Không tải được trang. Kiểm tra địa chỉ và bảo đảm máy chủ truy cập được.",
+				"tooLarge": "Trang quá lớn để đánh chỉ mục (hơn 5 MB HTML).",
+				"error": "Không thể thêm trang."
+			},
+			"sync": {
+				"title": "Tài liệu dự án",
+				"description": "Giữ cơ sở này đồng bộ với một dự án: mọi tài liệu của dự án được đánh chỉ mục ở đây, chỉnh sửa được đánh chỉ mục lại trong vòng một phút và tài liệu đã xóa được gỡ bỏ.",
+				"projectLabel": "Dự án",
+				"projectPlaceholder": "Chọn dự án",
+				"toggleLabel": "Sao chép tài liệu của dự án",
+				"toggleHint": "Khi tắt, các tài liệu đã sao chép vẫn ở lại cơ sở cho đến khi bạn xóa chúng.",
+				"save": "Lưu",
+				"saving": "Đang lưu...",
+				"needsProject": "Chọn dự án trước khi bật sao chép.",
+				"unknownProject": "Dự án đó không còn tồn tại.",
+				"error": "Không thể lưu cài đặt đồng bộ."
+			},
+			"report": {
+				"title": "Báo cáo đối soát",
+				"description": "Cơ sở tri thức không có khóa ngoại tới phần còn lại của Interstorm PRO, nên một lượt định kỳ sẽ gỡ những gì sống lâu hơn chủ của nó: liên kết tới tác nhân đã xóa, bản sao tài liệu đã xóa và liên kết tới dự án đã xóa.",
+				"runNow": "Chạy ngay",
+				"running": "Đang chạy...",
+				"loadFailed": "Không thể tải báo cáo đối soát.",
+				"never": "Chưa có lượt đối soát nào được chạy.",
+				"lastRun": "Lượt gần nhất: {{when}}",
+				"failed": "Lượt chạy không hoàn tất: {{error}}",
+				"bindings": "Liên kết mồ côi",
+				"documents": "Tài liệu mồ côi",
+				"bases": "Liên kết cơ sở cũ",
+				"findings": "Đã gỡ {{bindings}} liên kết mồ côi, {{documents}} tài liệu mồ côi và {{bases}} liên kết cơ sở cũ.",
+				"clean": "Mọi thứ đã khớp; không có gì cần gỡ.",
+				"statuses": {
+					"running": "Đang chạy",
+					"ok": "OK",
+					"failed": "Lỗi"
+				}
+			}
+		},
+		"connections": {
+			"title": "Kết nối cơ sở dữ liệu",
+			"description": "Cơ sở dữ liệu chỉ đọc mà các agent được liên kết có thể khám phá. Mỗi agent có bốn công cụ: liệt kê kết nối, liệt kê bảng, xem cột của một bảng và chạy một câu SELECT. Tài khoản dùng để kết nối cũng nên là chỉ đọc — đó là bảo đảm mạnh hơn.",
+			"newConnection": "Kết nối mới",
+			"loading": "Đang tải kết nối…",
+			"loadFailed": "Không tải được danh sách kết nối. Vui lòng thử lại.",
+			"emptyTitle": "Chưa có kết nối nào",
+			"emptyDescription": "Hãy thêm cơ sở dữ liệu rồi liên kết nó với agent trong thẻ Kiến thức của agent đó.",
+			"readOnlyBadge": "Chỉ đọc",
+			"sharedBadge": "Chia sẻ",
+			"test": "Kiểm tra",
+			"testing": "Đang kiểm tra…",
+			"testOk": "Đã kết nối sau {{ms}} ms · {{version}}",
+			"testOkNoVersion": "Đã kết nối sau {{ms}} ms",
+			"testFailed": "Kết nối thất bại: {{error}}",
+			"testRequestFailed": "Không chạy được bước kiểm tra. Hãy xem log máy chủ và thử lại.",
+			"bindingNote": "Kết nối được gắn vào agent chứ không phải ngược lại: agent không được liên kết sẽ không thấy kết nối, kể cả khi biết tên của nó.",
+			"edit": "Sửa",
+			"deleteTitle": "Xóa kết nối",
+			"deleteDescription": "Xóa “{{name}}”? Mọi agent được liên kết sẽ mất quyền truy cập và mật khẩu đã lưu sẽ bị xóa. Không thể hoàn tác.",
+			"deleteError": "Không xóa được kết nối. Vui lòng thử lại.",
+			"deleting": "Đang xóa…",
+			"confirmDelete": "Xóa kết nối",
+			"cancel": "Hủy",
+			"form": {
+				"createTitle": "Kết nối mới",
+				"editTitle": "Sửa kết nối",
+				"createDescription": "Interstorm PRO truy cập cơ sở dữ liệu bằng tài khoản này. Chỉ cho phép câu lệnh SELECT, SHOW và EXPLAIN, mỗi lần một câu.",
+				"editDescription": "Sửa thông tin hoặc thay mật khẩu. Để trống mật khẩu nghĩa là giữ nguyên mật khẩu đã lưu.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "Bản sao thanh toán",
+				"engineLabel": "Hệ quản trị",
+				"hostLabel": "Máy chủ",
+				"hostPlaceholder": "db.internal",
+				"portLabel": "Cổng",
+				"portHint": "Để trống để dùng cổng mặc định ({{port}}).",
+				"portInvalid": "Cổng phải trong khoảng 1–65535.",
+				"databaseLabel": "Cơ sở dữ liệu",
+				"databaseHint": "Tên cơ sở dữ liệu (catalog), không phải tên schema.",
+				"usernameLabel": "Người dùng",
+				"passwordLabel": "Mật khẩu",
+				"passwordPlaceholderNew": "Dùng để đăng nhập vào cơ sở dữ liệu",
+				"passwordPlaceholderEdit": "Đã lưu — để trống để giữ nguyên",
+				"tlsLabel": "TLS",
+				"tlsDisable": "Không dùng",
+				"tlsRequire": "Bắt buộc",
+				"readOnlyLabel": "Chỉ đọc",
+				"readOnlyNote": "Luôn bật. Công cụ của agent chỉ chấp nhận SELECT, SHOW và EXPLAIN, nên kết nối không bao giờ thay đổi dữ liệu của bạn.",
+				"invalid": "Hãy kiểm tra các trường: tên, máy chủ, cổng, cơ sở dữ liệu và người dùng là bắt buộc, cổng trong khoảng 1–65535.",
+				"nameTaken": "Đã có kết nối khác dùng tên này.",
+				"notFound": "Kết nối này không còn tồn tại.",
+				"passwordUnreadable": "Không giải mã được mật khẩu đã lưu. Hãy nhập lại.",
+				"generic": "Không lưu được kết nối. Vui lòng thử lại.",
+				"cancel": "Hủy",
+				"create": "Tạo kết nối",
+				"save": "Lưu",
+				"saving": "Đang lưu…"
+			},
+			"engines": {
+				"postgresql": "PostgreSQL",
+				"mysql": "MySQL",
+				"sqlserver": "SQL Server"
+			},
+			"onecTitle": "Bản công bố 1C (OData)",
+			"onecDescription": "1C của chính nhóm, được mở qua bản công bố OData. Agent lấy danh sách thực thể từ metadata của bản công bố và chỉ đọc các dòng — không bao giờ ghi ngược lại.",
+			"onecNewConnection": "Kết nối 1C mới",
+			"onecEmptyTitle": "Chưa có bản công bố 1C nào",
+			"onecEmptyDescription": "Hãy công bố cơ sở dữ liệu với OData (bản công bố HTTP chuẩn của 1C là đủ), thêm vào đây và gắn với một agent.",
+			"onecTestOk": "1C phản hồi sau {{ms}} ms: {{count}} thực thể, ví dụ {{sample}}",
+			"onecTestEmpty": "1C phản hồi sau {{ms}} ms nhưng bản công bố không có thực thể nào.",
+			"onecTestFailed": "1C không phản hồi: {{error}}",
+			"onecBindingNote": "Việc gắn được thực hiện ở agent («Kiến thức và dữ liệu» → 1C). Connector chỉ gửi yêu cầu GET OData nên không thể ghi ngược lại — tài khoản của bản công bố cũng nên chỉ đọc.",
+			"onecDeleteTitle": "Xóa kết nối 1C",
+			"onecDeleteDescription": "Xóa «{{name}}»? Mọi agent được gắn sẽ mất quyền truy cập và mật khẩu đã lưu bị xóa. Không thể hoàn tác.",
+			"onecDeleteError": "Không xóa được kết nối 1C. Hãy thử lại.",
+			"onecForm": {
+				"createTitle": "Kết nối 1C mới",
+				"editTitle": "Sửa kết nối 1C",
+				"createDescription": "Interstorm PRO đăng nhập vào bản công bố bằng tài khoản này và đọc metadata. Chỉ có yêu cầu GET được gửi đi.",
+				"editDescription": "Sửa thông tin hoặc thay mật khẩu. Để trống mật khẩu sẽ giữ nguyên mật khẩu đã lưu.",
+				"namePlaceholder": "Kế toán, cơ sở chính",
+				"urlLabel": "URL bản công bố",
+				"urlPlaceholder": "https://1c.example.com/accounting/odata/standard.odata",
+				"urlHint": "Thư mục mà bản công bố trả lời $metadata, không có dấu gạch chéo cuối.",
+				"urlInvalid": "URL phải bắt đầu bằng http:// hoặc https:// và có tên máy chủ.",
+				"databaseLabel": "Cơ sở thông tin",
+				"databasePlaceholder": "Kế toán 3.0",
+				"databaseHint": "Tùy chọn và chỉ để người đọc: không bao giờ gửi tới 1C.",
+				"readOnlyLabel": "Chỉ đọc",
+				"readOnlyNote": "Luôn bật. Connector không có đường ghi nào: nó chỉ gửi yêu cầu GET OData nên không thể thay đổi bản công bố từ đây.",
+				"invalid": "Kiểm tra các trường: cần có tên, URL bản công bố và người dùng; tên cơ sở tối đa 128 ký tự.",
+				"create": "Tạo kết nối 1C"
+			}
+		},
+		"meetings": {
+			"title": "Nhà cung cấp cuộc họp",
+			"description": "Nơi chuyển lời bản ghi và tạo biên bản. Giá trị lưu ở đây được ưu tiên hơn biến môi trường của máy chủ; ô trống sẽ dùng biến môi trường.",
+			"baseUrl": "URL cơ sở",
+			"model": "Mô hình",
+			"apiKey": "Khóa API",
+			"apiKeyPlaceholder": "Dán khóa",
+			"apiKeySetPlaceholder": "Đã lưu — để trống để giữ nguyên",
+			"clearKey": "Xóa khóa đã lưu",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"saved": "Đã lưu",
+			"test": "Kiểm tra kết nối",
+			"testOk": "Kết nối thành công ({{ms}} ms).",
+			"testFailed": "Kết nối thất bại",
+			"loading": "Đang tải cấu hình…",
+			"loadFailed": "Không thể tải cấu hình nhà cung cấp.",
+			"stt": {
+				"title": "Chuyển lời (STT)",
+				"description": "Dịch vụ chuyển lời tương thích OpenAI, biến bản ghi thành văn bản.",
+				"baseUrlHint": "URL cơ sở của API không kèm đường dẫn: /audio/transcriptions sẽ được thêm vào.",
+				"language": "Ngôn ngữ",
+				"languageHint": "Mã hai chữ cái như ru hoặc en; để trống sẽ tự nhận diện."
+			},
+			"llm": {
+				"title": "Biên bản (LLM)",
+				"description": "Dịch vụ chat tương thích OpenAI, viết biên bản từ bản ghi lời.",
+				"baseUrlHint": "URL cơ sở của API không kèm đường dẫn: /chat/completions sẽ được thêm vào."
+			}
+		},
+		"blocks": {
+			"title": "Khối tự động hóa khả dụng",
+			"description": "Chọn những khối tích hợp mà trình dựng tự động hóa cung cấp. Khối bị tắt sẽ biến mất khỏi bảng chọn ở mọi dự án.",
+			"hint": "Tắt một khối không ảnh hưởng tới các tự động hóa hiện có — các nút của chúng vẫn chạy. Chỉ không thể thêm hoặc sửa nút thuộc loại đó.",
+			"loading": "Đang tải khối…",
+			"loadError": "Không tải được danh sách khối.",
+			"saveError": "Không lưu được thay đổi. Hãy thử lại."
+		},
+		"drive": {
+			"title": "Ổ đĩa đám mây",
+			"description": "Tài khoản ổ đĩa mà các tự động hóa dùng để đọc thư mục. Một khối cũng có thể đọc thư mục công khai hoàn toàn qua liên kết, hoặc đọc bằng tài khoản của chính thành viên — điều đó được đặt trên khối và trong khu vực tài khoản, không phải ở đây.",
+			"newConnection": "Kết nối ổ đĩa mới",
+			"emptyTitle": "Chưa có kết nối ổ đĩa nào",
+			"emptyDescription": "Thêm một tài khoản ổ đĩa để tự động hóa đọc thư mục: đăng nhập một lần hoặc dán token truy cập. Thư mục công khai hoàn toàn không cần kết nối.",
+			"kindOauth": "Đã đăng nhập",
+			"kindToken": "Token truy cập",
+			"needsSignIn": "Chưa kết nối — hãy đăng nhập để hoàn tất",
+			"accountUnknown": "Tài khoản chưa được xác minh",
+			"signIn": "Đăng nhập",
+			"signInFailed": "Không bắt đầu được việc đăng nhập. Vui lòng thử lại.",
+			"oauthNotConfigured": "Bản dựng này chưa cấu hình ứng dụng OAuth nên không thể đăng nhập. Hãy dán token truy cập.",
+			"bindingNote": "Khối «Tệp từ thư mục» chọn một trong các kết nối này. Thành viên đọc thư mục dưới danh nghĩa của mình sẽ kết nối tài khoản riêng trong khu vực tài khoản.",
+			"deleteTitle": "Xóa kết nối ổ đĩa",
+			"deleteDescription": "Xóa «{{name}}»? Mọi khối tự động hóa đang dùng nó sẽ ngừng đọc thư mục và thông tin xác thực đã lưu sẽ bị xóa. Không thể hoàn tác.",
+			"deleteError": "Không xóa được kết nối ổ đĩa. Vui lòng thử lại.",
+			"testOk": "Đã kết nối với tư cách {{login}}.",
+			"testFailed": "Ổ đĩa không phản hồi: {{error}}",
+			"providers": {
+				"yandex_disk": "Yandex Disk"
+			},
+			"form": {
+				"createDescription": "Interstorm PRO đọc thư mục bằng tài khoản này. Không có gì được ghi lên ổ đĩa.",
+				"editDescription": "Đổi tên hoặc dán token truy cập mới. Token để trống sẽ giữ lại token đã lưu.",
+				"namePlaceholder": "Tệp dự án, ổ đĩa chung",
+				"providerLabel": "Ổ đĩa",
+				"credentialLabel": "Cách kết nối",
+				"credentialKinds": {
+					"oauth": "Đăng nhập vào tài khoản",
+					"token": "Dán token truy cập"
+				},
+				"credentialHints": {
+					"oauth": "Trình duyệt mở Yandex một lần; Interstorm PRO lưu refresh token và tự gia hạn quyền truy cập.",
+					"token": "Token được dùng nguyên trạng và sẽ ngừng hoạt động khi Yandex hết hạn nó — khi đó phải cập nhật kết nối."
+				},
+				"tokenLabel": "Token truy cập",
+				"tokenHint": "Tạo trong Yandex ID cho một ứng dụng có quyền đọc ổ đĩa. Token được lưu mã hóa và không hiển thị lại.",
+				"tokenPlaceholderNew": "Dán token",
+				"tokenPlaceholderEdit": "Đã lưu — để trống nếu không đổi",
+				"invalid": "Hãy kiểm tra các trường: tên là bắt buộc và token dán vào không được để trống.",
+				"accessRevoked": "Yandex từ chối thông tin xác thực này. Hãy đăng nhập lại hoặc dán token mới.",
+				"createAndSignIn": "Tạo và đăng nhập"
+			}
+		},
+		"secrets": {
+			"title": "Secret HTTP",
+			"description": "Các giá trị có tên để khối tự động hóa tham chiếu thay vì lưu thông tin xác thực vào quy trình, nơi bất kỳ ai đọc được quy trình đều nhìn thấy.",
+			"newSecret": "Secret mới",
+			"emptyTitle": "Chưa có secret nào",
+			"emptyDescription": "Lưu khóa API hoặc token ở đây, rồi tham chiếu từ khối gọi API hoặc gửi tài liệu dưới dạng secret:<id>.",
+			"loading": "Đang tải secrets…",
+			"loadFailed": "Không tải được secrets. Vui lòng thử lại.",
+			"updated": "Đã cập nhật {{date}}",
+			"copyReference": "Sao chép tham chiếu",
+			"copied": "Đã sao chép",
+			"deleteTitle": "Xóa secret",
+			"deleteDescription": "Xóa \"{{name}}\"? Mọi khối đang tham chiếu tới nó sẽ thất bại ở lần chạy kế tiếp.",
+			"deleteError": "Không xóa được secret.",
+			"usageNote": "Giá trị đã lưu chỉ có thể thay thế, không thể đọc lại. Đổi tên secret sẽ không hỏi lại giá trị.",
+			"form": {
+				"editTitle": "Sửa secret",
+				"createTitle": "Secret mới",
+				"create": "Tạo secret",
+				"description": "Tên là nhãn người soạn tự động hóa chọn trong danh sách; giá trị được gửi nguyên văn và không bao giờ hiển thị lại.",
+				"nameLabel": "Tên",
+				"namePlaceholder": "EDI, API thanh toán…",
+				"valueLabel": "Giá trị",
+				"valuePlaceholderNew": "Dán token vào",
+				"valuePlaceholderEdit": "Để trống nếu giữ giá trị đã lưu",
+				"valueHintNew": "Được lưu dưới dạng mã hóa, không ai đọc lại được.",
+				"valueHintEdit": "Chỉ nhập giá trị mới khi bạn muốn thay giá trị đã lưu.",
+				"nameTaken": "Đã có secret với tên này.",
+				"valueUnreadable": "Giá trị đã lưu không giải mã được bằng khóa hiện tại — hãy nhập lại.",
+				"notFound": "Secret này không còn tồn tại.",
+				"invalid": "Tên hoặc giá trị vượt quá giới hạn cho phép.",
+				"generic": "Không lưu được secret."
+			}
+		},
+		"cost": {
+			"title": "Hiển thị chi phí",
+			"description": "Chọn một loại tiền duy nhất mà thành viên nhìn thấy và các con số chuyển số USD của nhà cung cấp sang đó. Thành viên chỉ thấy kết quả; số gốc chỉ dành cho bạn.",
+			"currencyLabel": "Tiền hiển thị",
+			"usd": "Đô la",
+			"rub": "Rúp",
+			"factorLabel": "Hệ số đô la",
+			"factorHint": "Nhân vào mọi chi phí USD trước khi hiển thị. 1 là đúng bằng nhà cung cấp đã tính. Khoảng từ 0,1 đến 10.",
+			"rateLabel": "Rúp mỗi đô la",
+			"rateHint": "Giá bạn thực sự phải trả cho một đô la. Cần có trước khi hiển thị rúp. Khoảng từ 0,01 đến 100000.",
+			"preview": "Một hội thoại tốn {{usd}} sẽ hiện là {{amount}}",
+			"updated": "{{name}} cập nhật · {{date}}",
+			"updatedNoName": "Cập nhật {{date}}",
+			"errors": {
+				"factorRange": "Hệ số đô la phải nằm trong khoảng từ {{min}} đến {{max}}.",
+				"rateRange": "Rúp mỗi đô la phải nằm trong khoảng từ {{min}} đến {{max}}.",
+				"rateRequired": "Hãy nhập rúp mỗi đô la trước khi chọn rúp.",
+				"rejected": "Máy chủ đã từ chối các giá trị này. Hãy kiểm tra khoảng cho phép.",
+				"loadFailed": "Không tải được thiết lập chi phí.",
+				"saveFailed": "Không lưu được thiết lập chi phí."
+			}
+		},
+		"attachLimits": {
+			"title": "Giới hạn tệp đính kèm",
+			"description": "Những gì mọi người có thể mang vào cuộc trò chuyện từ máy của mình. Tệp được đưa vào sandbox chạy mã, nên mục này nằm cạnh chính sách đăng nhập.",
+			"extensions": "Phần mở rộng bị chặn",
+			"extensionsHint": "Phân tách bằng dấu phẩy hoặc dòng mới, không có dấu chấm: exe chặn report.exe.",
+			"maxFile": "Kích thước tệp tối đa",
+			"maxFiles": "Số tệp mỗi tin nhắn",
+			"maxTurn": "Tổng kích thước tối đa mỗi tin nhắn",
+			"unitMiB": "MiB",
+			"direct": "Tải trực tiếp",
+			"directHint": "Tệp lớn hơn giới hạn ở trên đi từ trình duyệt thẳng vào kho tệp theo từng phần 5 MiB, nên API không lưu chúng. Văn bản không được trích xuất — agent vẫn nhận tệp đầy đủ trong sandbox.",
+			"directMax": "Tệp trực tiếp lớn nhất",
+			"tooManyExtensions": "Tối đa {{count}} phần mở rộng.",
+			"outOfRange": "Nhập số nguyên từ {{min}} đến {{max}}.",
+			"errors": {
+				"loadFailed": "Không tải được chính sách đính kèm.",
+				"saveFailed": "Không lưu được chính sách đính kèm."
+			}
+		},
+		"mail": {
+			"title": "Ứng dụng đăng nhập thư",
+			"description": "Nơi trình duyệt được chuyển đến khi hộp thư đăng nhập qua nhà cung cấp thay vì mật khẩu ứng dụng. Một client id cho mỗi nhà cung cấp, dùng chung cho toàn workspace.",
+			"loadFailed": "Không tải được ứng dụng.",
+			"add": "Đăng ký",
+			"edit": "Sửa",
+			"remove": "Xóa đăng ký",
+			"configured": "Đã đăng ký",
+			"notConfigured": "Chưa đăng ký",
+			"notConfiguredHint": "Chưa ai đăng nhập qua nhà cung cấp này; mật khẩu ứng dụng vẫn dùng được.",
+			"secretMissing": "Chưa lưu secret",
+			"lastUpdated": "Đã cập nhật {{at}}",
+			"deleteFailed": "Không xóa được đăng ký.",
+			"delete": {
+				"title": "Xóa đăng ký?",
+				"description": "Hộp thư đã đăng nhập qua {{provider}} vẫn dùng được đến khi token hết hạn; không kết nối mới được nữa.",
+				"confirm": "Xóa"
+			},
+			"providers": {
+				"o365": "Microsoft 365",
+				"yandex360": "Yandex 360 cho Doanh nghiệp",
+				"vk_workspace": "VK WorkSpace (Mail.ru)"
+			},
+			"dialog": {
+				"title": "Ứng dụng {{provider}}",
+				"editTitle": "Sửa {{provider}}",
+				"description": "Các giá trị lấy từ đăng ký ứng dụng của nhà cung cấp. Secret được lưu trên máy chủ và không hiển thị lại.",
+				"clientId": "Client id",
+				"clientIdHint": "Application (client) ID mà nhà cung cấp hiển thị trên trang tổng quan.",
+				"clientSecret": "Client secret",
+				"clientSecretHint": "Chỉ hiển thị một lần khi tạo. Được mã hoá khi lưu và không thể đọc lại.",
+				"clientSecretEditHint": "Để trống để giữ secret hiện có; chỉ nhập khi nhà cung cấp đã xoay vòng.",
+				"clientSecretKept": "Giữ secret đã lưu",
+				"redirectUrl": "Redirect URI",
+				"redirectUrlHint": "Thêm chính xác địa chỉ này vào đăng ký ứng dụng, nếu không nhà cung cấp sẽ từ chối trả code.",
+				"scopes": "Phạm vi",
+				"scopesHint": "Cách nhau bằng dấu cách hoặc phẩy theo tên nhà cung cấp; để trống dùng mặc định.",
+				"authorizeUrl": "URL authorize",
+				"tokenUrl": "URL token",
+				"endpointsHint": "Đã biết sẵn với các nhà cung cấp này; chỉ ghi đè khi tenant dùng gateway riêng.",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"cancel": "Hủy",
+				"errors": {
+					"invalid": "Client id và các URL phải đúng định dạng.",
+					"generic": "Không lưu được đăng ký."
+				}
+			}
+		}
+	},
+	"serviceAccounts": {
+		"searchPlaceholder": "Tìm theo tên hoặc mô tả…",
+		"header": {
+			"title": "Tài khoản dịch vụ",
+			"description": "Tài khoản không phải con người với khóa API và vai trò riêng, dùng cho tích hợp, CI và tự động hóa.",
+			"newAccount": "Tài khoản dịch vụ mới"
+		},
+		"empty": {
+			"title": "Chưa có tài khoản dịch vụ",
+			"description": "Hãy tạo một tài khoản để cấp cho tích hợp danh tính và khóa API riêng.",
+			"create": "Tạo tài khoản dịch vụ"
+		},
+		"errors": {
+			"loadFailed": "Không tải được tài khoản dịch vụ",
+			"tryAgain": "Vui lòng tải lại trang và thử lại."
+		},
+		"noPermission": {
+			"title": "Bạn không có quyền xem tài khoản dịch vụ",
+			"description": "Hãy nhờ quản trị viên không gian làm việc cấp quyền truy cập."
+		},
+		"table": {
+			"columnAccount": "Tài khoản",
+			"columnActions": "Thao tác",
+			"noDescription": "Không có mô tả",
+			"changeRoleAction": "Đổi vai trò",
+			"editAction": "Sửa tài khoản dịch vụ",
+			"deleteAction": "Xóa tài khoản dịch vụ",
+			"columnRole": "Vai trò"
+		},
+		"formDialog": {
+			"createTitle": "Tài khoản dịch vụ mới",
+			"editTitle": "Sửa tài khoản dịch vụ",
+			"createDescription": "Tài khoản bắt đầu không có quyền nào. Hãy tạo khóa API cho nó, rồi cấp vai trò.",
+			"editDescription": "Đổi tên, mô tả hoặc ảnh đại diện. Khóa API và vai trò được quản lý riêng.",
+			"nameLabel": "Tên",
+			"namePlaceholder": "vd. Bot triển khai CI",
+			"descriptionLabel": "Mô tả",
+			"descriptionPlaceholder": "Tài khoản này dùng để làm gì?",
+			"cancel": "Hủy",
+			"create": "Tạo",
+			"creating": "Đang tạo…",
+			"save": "Lưu",
+			"saving": "Đang lưu…",
+			"avatar": {
+				"change": "Đổi ảnh đại diện",
+				"remove": "Xóa ảnh đại diện",
+				"uploading": "Đang tải lên…",
+				"errors": {
+					"invalidType": "Hãy dùng ảnh PNG, JPEG, WebP hoặc GIF.",
+					"tooLarge": "Ảnh phải có dung lượng tối đa 5 MB.",
+					"uploadFailed": "Không tải được ảnh đại diện. Hãy thử lại.",
+					"removeFailed": "Không xóa được ảnh đại diện. Hãy thử lại."
+				}
+			},
+			"errors": {
+				"nameInvalid": "Tên phải dài từ 1 đến 100 ký tự.",
+				"descriptionTooLong": "Mô tả quá dài (tối đa 1000 ký tự).",
+				"notFound": "Tài khoản dịch vụ này không còn tồn tại.",
+				"generic": "Đã xảy ra lỗi. Hãy thử lại."
+			}
+		},
+		"deleteDialog": {
+			"title": "Xóa tài khoản dịch vụ",
+			"description": "Xóa “{{name}}”? Khóa API của tài khoản ngừng hoạt động ngay, vai trò và tư cách thành viên dự án bị gỡ bỏ. Không thể hoàn tác.",
+			"cancel": "Hủy",
+			"confirm": "Xóa",
+			"deleting": "Đang xóa…",
+			"error": "Không xóa được tài khoản dịch vụ. Hãy thử lại."
+		},
+		"keys": {
+			"nameLabel": "Tên khóa",
+			"namePlaceholder": "vd. GitHub Actions",
+			"expiryLabel": "Hết hạn",
+			"expiryOptional": "(tùy chọn)",
+			"create": "Tạo khóa",
+			"creating": "Đang tạo…",
+			"empty": "Chưa có khóa API.",
+			"revokeAria": "Thu hồi khóa {{name}}",
+			"reveal": {
+				"title": "Hãy sao chép khóa API mới",
+				"description": "Đây là lần duy nhất khóa đầy đủ được hiển thị. Hãy lưu ở nơi an toàn; nếu mất, hãy tạo khóa mới.",
+				"copyAria": "Sao chép khóa",
+				"copied": "Đã sao chép vào bộ nhớ tạm",
+				"done": "Xong"
+			},
+			"errors": {
+				"nameRequired": "Hãy đặt tên cho khóa.",
+				"nameTooLong": "Tên khóa quá dài (tối đa 100 ký tự).",
+				"createFailed": "Không tạo được khóa. Hãy đăng nhập bằng tài khoản của bạn (không dùng khóa API) rồi thử lại.",
+				"revokeFailed": "Không thu hồi được khóa. Hãy thử lại.",
+				"copyFailed": "Không sao chép được vào bộ nhớ tạm. Hãy chọn khóa và sao chép thủ công."
+			},
+			"revoke": {
+				"title": "Thu hồi khóa API",
+				"description": "Thu hồi “{{name}}”? Mọi thứ đang dùng khóa này sẽ ngừng hoạt động ngay. Không thể hoàn tác.",
+				"cancel": "Hủy",
+				"confirm": "Thu hồi khóa",
+				"revoking": "Đang thu hồi…"
+			},
+			"count": "Khóa API: {{count}}",
+			"newKey": "Khóa mới",
+			"createFirst": "Tạo khóa đầu tiên",
+			"createDialog": {
+				"title": "Tạo khóa API",
+				"description": "Khóa xác thực với tư cách tài khoản này. Chỉ hiển thị một lần ngay sau khi tạo.",
+				"cancel": "Hủy"
+			},
+			"row": {
+				"created": "Tạo ngày {{date}}",
+				"expires": "Hết hạn {{date}}",
+				"noExpiry": "Không hết hạn",
+				"lastUsed": "Dùng lần cuối {{date}}",
+				"neverUsed": "Chưa dùng"
+			}
+		},
+		"roleDialog": {
+			"title": "Đổi vai trò",
+			"description": "Chọn các vai trò không gian làm việc của {{name}}. Tài khoản chỉ làm được đúng những gì các vai trò này cho phép.",
+			"assign": "Lưu vai trò",
+			"assigning": "Đang lưu…",
+			"fullAccessWarning": "Vai trò này cấp mọi quyền. Bất kỳ ai giữ khóa API của tài khoản này đều có toàn quyền truy cập."
+		},
+		"detail": {
+			"notFound": {
+				"title": "Không tìm thấy tài khoản dịch vụ",
+				"description": "Có thể tài khoản đã bị xóa."
+			},
+			"roles": {
+				"description": "Những gì tài khoản này làm được trong không gian làm việc. Tài khoản mới chưa có vai trò nào.",
+				"none": "Chưa có vai trò: tài khoản này chưa làm được gì.",
+				"change": "Đổi vai trò",
+				"noneHint": "Hãy cấp một vai trò để tài khoản có thể làm việc.",
+				"readOnly": "Bạn có thể xem vai trò của tài khoản này nhưng không thể thay đổi."
+			},
+			"badge": "Tài khoản dịch vụ",
+			"tabs": {
+				"overview": "Tổng quan",
+				"apiKeys": "Khóa API",
+				"roles": "Vai trò"
+			},
+			"overview": {
+				"descriptionHint": "Hiển thị trong danh sách tài khoản và khi mời vào dự án.",
+				"saveChanges": "Lưu thay đổi",
+				"saved": "Đã lưu",
+				"saveFailed": "Không lưu được thay đổi. Hãy thử lại.",
+				"idLabel": "ID",
+				"createdLabel": "Ngày tạo",
+				"updatedLabel": "Cập nhật",
+				"deleteTitle": "Xóa tài khoản dịch vụ này",
+				"deleteHint": "Khóa API ngừng hoạt động, vai trò và tư cách thành viên dự án bị gỡ bỏ."
+			}
+		}
+	},
+	"git": {
+		"cancel": "Hủy",
+		"setup": {
+			"dialogTitle": "Thiết lập {{provider}} trên {{host}}",
+			"dialogDescription": "Interstorm PRO sẽ tạo trên {{host}} một danh tính bot để các agent dùng khi clone, push và làm việc với {{changeRequests}}. Bạn sẽ được chuyển đến {{host}} để phê duyệt, rồi quay lại đây.",
+			"name": "Tên ứng dụng (tùy chọn)",
+			"nameHelp": "Tên bot hiển thị trên nền tảng. Để trống để dùng mặc định.",
+			"org": "Tổ chức (tùy chọn)",
+			"orgHelp": "Để trống để tạo dưới tài khoản của chính bạn.",
+			"start": "Tiếp tục đến {{host}}",
+			"submitToken": "Lưu",
+			"public": "Cho phép cài đặt trên tài khoản khác (ứng dụng công khai)",
+			"publicHelp": "Cần khi các dự án dùng repository của những người dùng hoặc tổ chức khác nhau. Ứng dụng riêng tư chỉ cài được trên tài khoản sở hữu nó.",
+			"next": "Tiếp theo",
+			"tokenDescription": "Interstorm PRO kết nối tới {{host}} bằng một access token mà bạn tạo ở đó. Ở bước tiếp theo, bạn dán token vào.",
+			"host": "Máy chủ",
+			"hostHelp": "Địa chỉ của hệ thống của bạn, ví dụ gitlab.example.com.",
+			"kind": {
+				"label": "Kết nối bằng",
+				"app": {
+					"title": "Ứng dụng (App)",
+					"help": "Interstorm PRO tạo một ứng dụng trên {{provider}} cho bạn. Quyền truy cập chỉ giới hạn ở các kho bạn cài ứng dụng vào."
+				},
+				"bot_user": {
+					"title": "Access token",
+					"help": "Dán access token của dự án hoặc nhóm. Interstorm PRO hoạt động với tư cách người dùng bot của token đó."
+				},
+				"token": {
+					"title": "Access token",
+					"help": "Dán personal access token. Token hoạt động với tư cách chủ sở hữu, vì vậy hãy dùng một tài khoản máy riêng."
+				}
+			},
+			"scope": {
+				"label": "Phạm vi sử dụng",
+				"project": {
+					"title": "Chỉ dự án này",
+					"help": "Chỉ dự án này có thể liên kết kho thông qua kết nối này."
+				},
+				"workspace": {
+					"title": "Tất cả dự án",
+					"help": "Mọi dự án trong không gian làm việc đều có thể liên kết kho thông qua kết nối này.",
+					"noPermission": "Cần quyền quản lý kết nối Git ở cấp không gian làm việc."
+				},
+				"none": "Bạn không có quyền thêm kết nối tại đây."
+			}
+		},
+		"delete": {
+			"button": "Gỡ bỏ",
+			"title": "Gỡ kết nối này?",
+			"description": "Các kho đã liên kết qua {{name}} trên {{host}} sẽ ngừng hoạt động cho đến khi bạn kết nối lại qua một kết nối khác. Bản thân ứng dụng hoặc token không bị xóa trên nền tảng; hãy xóa ở đó nếu bạn không cần nữa.",
+			"confirm": "Gỡ kết nối",
+			"usage": {
+				"title": "Các kho đang dùng ({{count}}):",
+				"others": "Cùng {{count}} kho ở các dự án khác.",
+				"consequence": "Chúng vẫn được liên kết nhưng không còn thông tin xác thực nên agent không dùng được. Sau đó hãy kết nối lại từng kho với một kết nối khác."
+			}
+		},
+		"callback": {
+			"working": "Đang hoàn tất thiết lập…",
+			"workingHint": "Vui lòng giữ trang này mở.",
+			"failedTitle": "Không thể hoàn tất thiết lập",
+			"back": "Quay lại cài đặt Git"
+		},
+		"errors": {
+			"generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
+			"setupInvalid": "Liên kết thiết lập này không hợp lệ, đã hết hạn hoặc đã được dùng. Hãy bắt đầu thiết lập lại.",
+			"identityExists": "Đã có một danh tính ở đây. Hãy gỡ bỏ nó trước để thiết lập danh tính mới.",
+			"publicUrlRequired": "URL công khai của hệ thống chưa được cấu hình (PUBLIC_URL) nên nền tảng không thể truy cập.",
+			"providerUnavailable": "Plugin nhà cung cấp Git không khả dụng. Hãy kiểm tra xem đã cài đặt và bật chưa.",
+			"providerRejected": "Nền tảng đã từ chối yêu cầu. Hãy kiểm tra quyền của tài khoản bạn đã dùng.",
+			"notFound": "Không tìm thấy."
+		},
+		"copy": "Sao chép",
+		"copied": "Đã sao chép"
+	}
+}

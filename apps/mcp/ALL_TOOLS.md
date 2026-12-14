@@ -1,0 +1,346 @@
+# All Implemented MCP Tools
+
+This document lists all MCP tools implemented for the Interstorm PRO API server.
+
+## Tool Categories
+
+### 1. Projects (5 tools)
+- `list_projects` - List accessible projects (paged)
+- `get_project` - Get details of a specific project
+- `create_project` - Create a new project
+- `update_project` - Update an existing project
+- `delete_project` - Delete a project
+
+### 2. Tasks (6 tools)
+- `list_tasks` - List all tasks in a project
+- `get_task` - Get details of a specific task
+- `get_task_by_number` - Get a task by its number
+- `create_task` - Create a new task
+- `update_task` - Update an existing task
+- `delete_task` - Delete a task
+
+### 3. Sprints (6 tools)
+- `list_sprints` - List the sprints in a project (paged)
+- `get_sprint` - Get details of a specific sprint
+- `create_sprint` - Create a new sprint
+- `update_sprint` - Update an existing sprint
+- `delete_sprint` - Delete a sprint
+- `complete_sprint` - Mark a sprint as completed
+
+### 4. Documents (7 tools)
+Interstorm PRO pages inside a project's Docs tab - not files. `write_doc`/`edit_doc` change a page in the workspace, while the office tools below hand the person a Word/Excel/PowerPoint file.
+- `list_docs` - List pages of a project (paged)
+- `read_doc` - Read one page as Markdown
+- `grep_docs` - Search across a project's pages
+- `edit_doc` - Edit one page's Markdown
+- `write_doc` - Create a page
+- `delete_doc` - Delete a page
+- `move_doc` - Move or rename a page
+
+### Search (2 tools)
+- `search_docs` - Keyword search over document titles and body text; returns path, match location and an excerpt
+- `search_tasks` - Keyword search over task title, `#number` and description text; returns excerpts
+
+### 5. Project Members (5 tools)
+- `list_project_members` - List the members of a project (paged)
+- `add_project_member` - Add a member to a project
+- `get_my_project_permissions` - Get the IAM actions the current user may perform in a project
+- `update_project_member_role` - Replace the set of roles a project member holds
+- `remove_project_member` - Remove a member from a project
+
+### 6. Project Roles (4 tools)
+- `list_project_roles` - List all roles in a project
+- `create_project_role` - Create a new project role
+- `update_project_role` - Update an existing project role
+- `delete_project_role` - Delete a project role
+
+### 7. Task Types (5 tools)
+- `list_task_types` - List all task types in a project
+- `create_task_type` - Create a new task type
+- `update_task_type` - Update an existing task type
+- `delete_task_type` - Delete a task type
+- `set_default_task_type` - Set a task type as the default for the project
+
+### 8. Task Statuses (4 tools)
+- `list_task_statuses` - List all task statuses in a project
+- `create_task_status` - Create a new task status
+- `update_task_status` - Update an existing task status
+- `delete_task_status` - Delete a task status
+
+### 9. Views (9 tools)
+- `list_views` - List all views in a project
+- `create_view` - Create a new view
+- `reorder_views` - Reorder views in a project
+- `get_view` - Get details of a specific view
+- `update_view` - Update an existing view
+- `delete_view` - Delete a view
+- `list_task_positions` - List task positions in a view
+- `bulk_move_tasks` - Set several tasks' positions within a view
+- `move_task` - Set a task's position within a view
+
+### 10. Custom Fields (5 tools)
+- `list_custom_fields` - List all custom field definitions in a project
+- `create_custom_field` - Create a new custom field definition
+- `get_custom_field` - Get details of a custom field definition
+- `update_custom_field` - Update a custom field definition
+- `delete_custom_field` - Delete a custom field definition
+
+### 11. Attachments (4 tools)
+- `list_task_attachments` - List all attachments for a task
+- `get_attachment_download_url` - Get a download URL for an attachment
+- `read_task_attachment` - Download and read an attachment's contents (text or image) inline
+- `delete_task_attachment` - Delete an attachment from a task
+
+### 12. Document Folders (4 tools)
+- `list_doc_folders` - List all folders in a project
+- `create_doc_folder` - Create a new document folder
+- `update_doc_folder` - Update a document folder
+- `delete_doc_folder` - Delete a document folder
+
+### 13. Document Snapshots (2 tools)
+- `list_doc_snapshots` - List all snapshots of a document
+- `get_doc_snapshot` - Get a specific document snapshot
+
+### 14. Git (27 tools)
+Available when a Git provider is installed. Credentials are minted per command from the core Git API and never stored.
+- `list_repositories` - List the repositories linked to a project, with their descriptions (used to pick the right one)
+- `clone_repository` - Clone a linked repository into the workspace
+- `push_branch` - Push a branch of a linked repository
+- `workspace_inspect` - Survey the working directory and the checkouts in it
+- `workspace_prepare` - Prepare (reuse or clone, fetch, branch) a checkout
+- `git_commit` - Commit changes in a checkout
+- `git_push` - Push a branch of a linked repository
+- `change_request_get_context` - Pull/merge request with files, review threads and CI in one call
+- `change_request_get_diff` - Unified diff, whole or per file
+- `review_list_threads` - Review threads with comments and resolved state
+- `issue_list` / `issue_get` / `comment_list` - List issues, read an issue, and read comments on an issue or pull request
+- `checks_get` / `checks_get_logs` - CI results and the tail of a failing log
+- `repo_get_file` / `repo_search_code` - Read a file or search code without a clone
+- `change_request_open` / `change_request_update` - Open or edit a pull/merge request
+- `comment_post` / `review_reply_thread` / `review_resolve_thread` - Comment and work threads
+- `review_submit` - Review with a verdict and inline comments
+- `labels_add` / `reviewers_request` / `assignees_set` - Metadata
+- `checks_rerun` - Re-run failed CI (capped)
+- `change_request_merge` - Merge (needs `git:merge` and the expected head SHA)
+
+
+### 15. Task Activities (4 tools)
+- `list_task_activities` - List activities for a task (newest first, one page per call)
+- `add_task_comment` - Add a comment to a task
+- `update_task_comment` - Update a task comment
+- `delete_task_comment` - Delete a task comment
+
+### 16. Task GitHub (5 tools)
+- `list_task_prs` - List pull requests linked to a task
+- `link_pr_to_task` - Link a pull request to a task
+- `unlink_pr_from_task` - Unlink a pull request from a task
+- `create_branch_for_task` - Create a branch for a task
+- `list_task_branches` - List branches for a task
+
+### 17. Mail service desk (4 tools)
+A project's team mailboxes and the customer requests that arrive in them. Everything here is the same REST the Mail tab uses, so the same `mail:read` / `mail:write` project actions decide what an agent may do; a project without a mailbox simply has nothing to read. See `docs/architecture/mail-service-desk.md`.
+- `mail_list_mailboxes` - List the project's mailboxes, with whether each may send
+- `mail_list_threads` - List requests one page at a time, filtered by triage state, mailbox, task or a subject/subject-line search
+- `mail_get_thread` - Read one request: its letters oldest first, bodies included where the store keeps them
+- `mail_send_reply` - Answer a request through the mailbox it arrived at; `idempotencyKey` is required, so a retry queues one letter and not two
+
+A request is a customer's letter, not a task: `task_id` says whether one was made from it. Letters kept as `headers_only` are reported as "not stored" rather than empty - their contents must not be guessed. Automatic replies (out of office, bounces) are labelled.
+
+## Statistics
+
+- **Total Tools**: 138 MCP tools
+- **Categories**: 18 different categories
+- **API Endpoints Covered**: 80+ endpoints
+
+## API Endpoints by Category
+
+### Projects
+- GET /api/v1/projects
+- POST /api/v1/projects
+- GET /api/v1/projects/:projectId
+- PATCH /api/v1/projects/:projectId
+- DELETE /api/v1/projects/:projectId
+
+### Tasks
+- GET /api/v1/projects/:projectId/tasks
+- POST /api/v1/projects/:projectId/tasks
+- GET /api/v1/projects/:projectId/tasks/:taskId
+- GET /api/v1/projects/:projectId/tasks/by-number/:taskNumber
+- PATCH /api/v1/projects/:projectId/tasks/:taskId
+- DELETE /api/v1/projects/:projectId/tasks/:taskId
+
+### Sprints
+- GET /api/v1/projects/:projectId/sprints
+- POST /api/v1/projects/:projectId/sprints
+- GET /api/v1/projects/:projectId/sprints/:sprintId
+- PATCH /api/v1/projects/:projectId/sprints/:sprintId
+- DELETE /api/v1/projects/:projectId/sprints/:sprintId
+- POST /api/v1/projects/:projectId/sprints/:sprintId/complete
+
+### Documents
+- GET /api/v1/projects/:projectId/docs
+- POST /api/v1/projects/:projectId/docs
+- GET /api/v1/projects/:projectId/docs/:docId
+- PATCH /api/v1/projects/:projectId/docs/:docId
+- DELETE /api/v1/projects/:projectId/docs/:docId
+
+### Project Members
+- GET /api/v1/projects/:projectId/members
+- POST /api/v1/projects/:projectId/members
+- GET /api/v1/projects/:projectId/members/me/permissions
+- PUT /api/v1/projects/:projectId/members/:memberId/roles
+- DELETE /api/v1/projects/:projectId/members/:userId
+
+### Project Roles
+- GET /api/v1/projects/:projectId/roles
+- POST /api/v1/projects/:projectId/roles
+- PUT /api/v1/projects/:projectId/roles/:roleId
+- DELETE /api/v1/projects/:projectId/roles/:roleId
+
+### Task Types
+- GET /api/v1/projects/:projectId/task-types
+- POST /api/v1/projects/:projectId/task-types
+- PATCH /api/v1/projects/:projectId/task-types/:typeId
+- DELETE /api/v1/projects/:projectId/task-types/:typeId
+- PUT /api/v1/projects/:projectId/task-types/:typeId/set-default
+
+### Task Statuses
+- GET /api/v1/projects/:projectId/task-statuses
+- POST /api/v1/projects/:projectId/task-statuses
+- PATCH /api/v1/projects/:projectId/task-statuses/:statusId
+- DELETE /api/v1/projects/:projectId/task-statuses/:statusId
+
+### Views
+- GET /api/v1/projects/:projectId/views
+- POST /api/v1/projects/:projectId/views
+- PUT /api/v1/projects/:projectId/views/positions
+- GET /api/v1/projects/:projectId/views/:viewId
+- PATCH /api/v1/projects/:projectId/views/:viewId
+- DELETE /api/v1/projects/:projectId/views/:viewId
+- GET /api/v1/projects/:projectId/views/:viewId/task-positions
+- PUT /api/v1/projects/:projectId/views/:viewId/task-positions
+- PUT /api/v1/projects/:projectId/views/:viewId/task-positions/:taskId
+
+### Custom Fields
+- GET /api/v1/projects/:projectId/custom-fields
+- POST /api/v1/projects/:projectId/custom-fields
+- GET /api/v1/projects/:projectId/custom-fields/:fieldId
+- PATCH /api/v1/projects/:projectId/custom-fields/:fieldId
+- DELETE /api/v1/projects/:projectId/custom-fields/:fieldId
+
+### Attachments
+- GET /api/v1/projects/:projectId/tasks/:taskId/attachments
+- GET /api/v1/projects/:projectId/tasks/:taskId/attachments/:attachmentId/download-url
+- GET /api/v1/projects/:projectId/tasks/:taskId/attachments/:attachmentId/content
+- DELETE /api/v1/projects/:projectId/tasks/:taskId/attachments/:attachmentId
+
+### Document Folders
+- GET /api/v1/projects/:projectId/docs/folders
+- POST /api/v1/projects/:projectId/docs/folders
+- PATCH /api/v1/projects/:projectId/docs/folders/:folderId
+- DELETE /api/v1/projects/:projectId/docs/folders/:folderId
+
+### Document Snapshots
+- GET /api/v1/projects/:projectId/docs/:docId/snapshots
+- GET /api/v1/projects/:projectId/docs/:docId/snapshots/:snapshotId
+
+### Memory
+- GET /api/v1/agents/me/memories?project_id=
+- POST /api/v1/agents/me/memories
+- DELETE /api/v1/agents/me/memories/:memoryId
+
+### SQL data connectors
+- GET /api/v1/agents/me/sql/connections
+- GET /api/v1/agents/me/sql/:connectionId/tables
+- GET /api/v1/agents/me/sql/:connectionId/columns?schema=&table=
+- POST /api/v1/agents/me/sql/:connectionId/query
+
+### Web search
+- POST /api/v1/agents/me/web/search
+- POST /api/v1/agents/me/web/fetch
+- POST /api/v1/agents/me/rag/sources
+
+### Mail service desk
+- GET /api/v1/projects/:projectId/mailboxes
+- GET /api/v1/projects/:projectId/mail/threads?status=&mailbox=&task=&q=&limit=&offset=
+- GET /api/v1/projects/:projectId/mail/threads/:threadId
+- POST /api/v1/projects/:projectId/mail/threads/:threadId/messages
+
+### Git
+
+```typescript
+// 1. List the repositories linked to the project
+list_repositories({ projectId: "project-id" })
+
+// 2. Prepare a checkout on a new branch
+workspace_prepare({
+  projectId: "project-id",
+  repoId: "repository-id",
+  createBranch: "fix/bug-123"
+})
+
+// 3. Commit and push
+git_commit({ message: "Fix bug 123", all: true })
+git_push({ projectId: "project-id", repoId: "repository-id" })
+```
+
+### Ask the user (1 tool)
+Batch every question you need into ONE call. The tool returns immediately without answers - after calling it, stop and wait for them. Several calls in one turn are a mistake: answers arrive only after the first question and the rest are lost, so you have to ask again.
+- `ask_user_question` - Show up to 6 multiple-choice questions (2-10 options each) as one card the user answers together, then sends as one submission: `ask_user_question({ questions: [{ question: "Which format?", options: ["Markdown", "PDF"] }, { question: "Who should review it?", options: ["Alice", "Bob"], multiSelect: true }] })`. In a chat conversation omit `projectId`/`taskId`/`docId`: the card is shown under the tool call (several calls made in one turn are folded into that same card) and the answers arrive as the user's next message, carrying a `interstorm-ask-answer` block with one entry per question - `null` where the user skipped it. With `projectId` plus `taskId` (or `docId`) all questions go into ONE task or document comment and the answers come back as a single reply comment that @-mentions the agent, which is what wakes it; `mention` names who to ask and defaults to whoever started the conversation. The legacy single form (`question` + `options`) still works. The user can always type their own answer, so do not add an "Other" option.
+
+### Image generation (1 tool)
+The workspace-wide image provider an administrator configures in Admin -> Settings -> Image generation: an OpenAI-compatible `/images/generations` endpoint. The API renders the picture server-side and stores it as a conversation attachment, so the key never reaches the model and no image bytes travel through the tool result. See the admin section's "Test connection" button — it really renders one image.
+- `generate_image` - Draw a picture and attach it to the current conversation, where the person you are chatting with sees it as an image card: `generate_image({ prompt: "a red fox in fresh snow, watercolour", size?: "1792x1024", fileName?: "fox.png" })`. The prompt must be self-contained — the generator cannot see the conversation. A `IMAGE_PROVIDER_NOT_CONFIGURED` failure means no administrator has filled the settings page in yet.
+
+### Office files (3 tools)
+Word, PDF, Excel, CSV and PowerPoint files, rendered inside the MCP server and attached to the current conversation: no sandbox, no filesystem, no code execution. The writers are `docx`, `pdfkit` (with the bundled DejaVu Sans, so Cyrillic and Latin both render), `exceljs` and `pptxgenjs` (see `src/office/`). The file appears in the thread as a downloadable card, exactly like an artifact a sandbox turn attached; calling a tool again under a new `fileName` revises it and keeps the earlier file. A request for a документ, отчёт, таблицу or презентацию is a request for one of these - `write_doc` writes an Interstorm PRO page, not a file.
+
+- `create_document` - Word (.docx) or PDF from blocks: `create_document({ fileName: "Q3 report", title: "Q3", format: "docx", blocks: [{ type: "heading", text: "What shipped", level: 2 }, { type: "paragraph", text: "…" }, { type: "bullets", items: ["…"] }, { type: "table", header: ["Line", "Plan"], rows: [["Infra", "1200"]] }] })`. Blocks: `heading` (level 1-3), `paragraph`, `bullets`, `numbered`, `quote`, `table`, `page_break`; every string is plain text. At most 200 blocks and 60 000 characters.
+- `create_spreadsheet` - Excel (.xlsx, up to 20 sheets) or CSV (exactly one sheet, UTF-8 with a BOM so Excel opens it, cells that start with `=`, `+`, `-` or `@` prefixed with `'`): `create_spreadsheet({ fileName: "Budget 2026", sheets: [{ name: "Budget", header: ["Line", "Plan", "Actual"], rows: [["Infrastructure", 1200, 1180]] }] })`. JSON numbers stay numeric in the workbook; every row must be as wide as the header.
+- `create_presentation` - PowerPoint (.pptx, 16:9, at most 60 slides and 12 bullets per slide): `create_presentation({ title: "Quarterly review", subtitle: "Q3 2026", accentColor: "2563EB", slides: [{ layout: "section", title: "Where we are" }, { title: "Revenue", bullets: ["ARR grew 18%"], notes: "Speaker notes" }] })`
+
+A rendered file over the 10 MB conversation attachment limit is refused with a message saying so: shorten the content or split it into several files.
+
+### Memory (3 tools)
+The agent's own long-term memory, scoped to the conversation's project (`INTERSTORM_PROJECT_ID`; absent in a global chat). See `docs/ai-agent/chat-agent.md`.
+- `memory_save` - Save one fact worth carrying into future conversations (1–4000 characters)
+- `memory_list` - List what this agent remembers in the current scope
+- `memory_delete` - Forget one memory by id
+
+### Knowledge bases (2 tools)
+Search the knowledge bases bound to this agent (`kb-db`, see `docs/architecture/knowledge-base.md`). Both run as the agent's own API key, so an agent never sees a base it isn't bound to.
+- `rag_search` - Search the bound knowledge bases and return matching passages with their text, score and source: `rag_search({ query: "how do we release a hotfix?", kb_id?: "…", top_k?: 5 })`
+- `rag_list_documents` - List the documents behind the bound bases, with chunk counts and ingestion status (`queued` / `processing` / `ready` / `failed`)
+
+### SQL data connectors (4 tools)
+Read-only access to a team's own PostgreSQL, MySQL or SQL Server, through connections bound to this agent. Every call runs as the agent's own API key, so an unbound or disabled connection is a 404 — an agent cannot see what it isn't bound to. Statements pass a read-only lexer before any server is opened: one statement per call, `SELECT` / `WITH` / `SHOW` / `EXPLAIN` only, and the row count comes back capped with a `truncated` flag.
+- `sql_list_connections` - List the databases bound to this agent, with the engine (the dialect to write in) and the `connection_id` the other tools need
+- `sql_list_tables` - List tables and views of one connection as `schema.name`: `sql_list_tables({ connection_id: "…" })`
+- `sql_table_schema` - List one table's columns with data types and nullability: `sql_table_schema({ connection_id: "…", schema: "public", table: "orders" })`
+- `sql_query` - Run one read-only statement and get its rows as a Markdown table: `sql_query({ connection_id: "…", query: "select count(*) from orders" })`
+
+A workspace administrator creates the connection and binds it to an agent in the agent's settings ("Знания и данные" → databases). The database account itself should be read-only: that is the real guarantee, the lexer is the second line.
+
+### 1C data connectors (3 tools)
+Read-only access to a team's own 1C through its OData publication, through publications bound to this agent. Every call runs as the agent's own API key, so an unbound or disabled publication is a 404 — an agent cannot see what it isn't bound to. The connector has no write path at all: the API behind it only issues OData `GET` requests, the entity sets come from the publication's `$metadata` (cached for a day), and a page is cached for 60 seconds.
+- `onec_list_connections` - List the 1C publications bound to this agent, with the `connection_id` the other tools need
+- `onec_list_entities` - List the entity sets of one publication with their 1C family (`Catalog_` → справочник, `Document_` → документ, `InformationRegister_` → регистр сведений, `AccumulationRegister_` → регистр накопления, `Constant_` → константа): `onec_list_entities({ connection_id: "…" })`
+- `onec_entity_data` - Read one page of one entity set as a Markdown table, with an optional OData `$filter` and a `top`/`skip` window (`top` defaults to 100, at most 1000): `onec_entity_data({ connection_id: "…", entity: "Catalog_Номенклатура", filter: "Description eq 'Кофе'", top: 50 })`
+
+A reference field (`Владелец`, `Номенклатура`) arrives as JSON with `Ref_Key` and `Description`: the Description is what to show, the Ref_Key is what `$filter` compares. Nothing is written to 1C — the publication's account should be read-only too.
+
+### Web (3 tools)
+Searching and reading the open web. The **platform** makes every request (`services/api`, not the sandbox), so the result is the same whether the agent runs in a chat turn, a goose sandbox or a provider CLI — and the guards (rate limit, cache, private-address refusal, size cap) are the ones that make the answer citable instead of lucky. Access is on for every agent by default; the agent's own "Доступ в интернет" switch and the deployment-wide switch in Admin → Settings → LLM turn it off, and an off switch answers `disabled` rather than hiding the tool. The engine (DuckDuckGo, SearXNG or Yandex) is picked by a superadmin on the same page.
+- `web_search` - Titled, linked snippets, citable as `[N]`: `web_search({ query: "SearXNG release notes 2026", top?: 5, fetch_top?: 0 })` — `top` at most 10, `fetch_top` (0-2) also reads those pages' text in the same call. A page that could not be read does not fail the search: it is marked, the rest still arrive.
+- `web_fetch` - The text of one specific page: `web_fetch({ url: "https://example.com/spec" })`. Private and internal addresses are refused, and a long page comes back cut at a fixed cap with `truncated` set, so a half-read page is never quoted as a whole one.
+- `save_page_to_knowledge` - Store one page as a source of a knowledge base bound to this agent, so `rag_search` finds it later: `save_page_to_knowledge({ kb_id: "…", url: "https://example.com/spec" })`. A base the agent is not bound to is a 403, a daily save budget applies, ingestion is queued rather than instant — and the tool is for being asked, never for archiving a search that happened to work.
+
+Every web call answers with a `status` that the tool text spells out as the next action, because the three ways to get nothing are three different problems: `empty` (the engine answered and found nothing — rephrase), `blocked` (rate limit, captcha or an empty results page — do not retry in a loop), `not_configured` (no engine is set up on this deployment — say so, searching cannot fix it), plus `disabled`, `limited`, `failed`. Successful results are cached for 15 minutes per engine, query and locale.
+
+## Notes
+
+- All tools support API key authentication
+- Markdown descriptions are automatically converted to BlockNote format
+- BlockNote content is automatically converted to Markdown when reading
+- All operations require appropriate project permissions
+- File uploads require a two-step process: initiate upload → complete upload

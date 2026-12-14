@@ -1,0 +1,10 @@
+services:
+  livekit:
+    ports: !override
+      - "7880:7880"
+      - "7881:7881"
+      - "50060:50060/udp"
+    volumes:
+      - ./.tmp-livekit-browser.yaml:/etc/livekit/livekit.yaml:ro
+  livekit-egress:
+    network_mode: "service:livekit"

@@ -1,0 +1,2465 @@
+package handler
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
+	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/jev"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	agentsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/agent"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
+)
+
+// aiAgentHTTPTimeout bounds every call this handler makes into the
+// agent-runner service (LLM model listing, ACP bridge status/disconnect) so
+// a slow or wedged agent-runner instance can't hang the calling request
+// indefinitely.
+const aiAgentHTTPTimeout = 10 * time.Second
+
+type agentActivityRecorder interface {
+	RecordActivity(ctx context.Context, in taskdom.RecordActivityInput) error
+}
+
+// agentGlobalPermissionReader resolves an agent's own effective
+// platform-level IAM actions (bootstrap's platformActionsReader).
+type agentGlobalPermissionReader interface {
+	ListAgentGlobalPermissions(ctx context.Context, agentID uuid.UUID) ([]iam.Action, error)
+}
+
+// agentProjectJevReader is the minimal project-service surface
+// ResolveAutoAgent needs to build a per-project Jev client (see jev.
+// ClientForProject) — there is no instance-wide Jev client, each project
+// brings its own key. ResolveGlobalAutoAgent has no project to read from
+// and always resolves without Jev (see resolveAutoAgent's doc comment).
+type agentProjectJevReader interface {
+	GetByID(ctx context.Context, id uuid.UUID) (*projectdom.Project, error)
+}
+
+// AgentHandler handles AI agent management endpoints.
+type AgentHandler struct {
+	svc                agentdom.Service
+	aiAgentURL         string
+	aiAgentInternalKey string
+	publicURL          string
+	httpClient         *http.Client
+	activityRec        agentActivityRecorder
+	activities         activityLister
+	memberRepo         projectdom.MemberRepository
+	globalPermReader   agentGlobalPermissionReader
+	avatarSvc          attachmentdom.AvatarService
+	taskChecker        attachmentdom.TaskOwnerChecker
+	projectSvc         agentProjectJevReader
+	encryptor          *secret.Encryptor
+	listScoper         ListScoper
+	costShaper         *costShaper
+}
+
+// NewAgentHandler returns an AgentHandler wired to the agent service.
+// publicURL is the externally reachable base URL (e.g. https://interstorm.example.com)
+// used to build the local-bridge "run this command" snippet. aiAgentInternalKey
+// authenticates calls into agent-runner's internal-only routes and must match
+// agent-runner's own INTERNAL_API_KEY.
+func NewAgentHandler(svc agentdom.Service, aiAgentURL, aiAgentInternalKey, publicURL string) *AgentHandler {
+	return &AgentHandler{
+		svc:                svc,
+		aiAgentURL:         aiAgentURL,
+		aiAgentInternalKey: aiAgentInternalKey,
+		publicURL:          publicURL,
+		httpClient:         &http.Client{Timeout: aiAgentHTTPTimeout},
+	}
+}
+
+// WithListScoper limits agent listings to the agents the caller may read,
+// inside the query (see scopedContext).
+func (h *AgentHandler) WithListScoper(s ListScoper) *AgentHandler {
+	h.listScoper = s
+	return h
+}
+
+// WithActivityRecorder attaches an activity recorder so that an
+// "agent.session.started" activity is recorded when a description-write is triggered.
+func (h *AgentHandler) WithActivityRecorder(r agentActivityRecorder) *AgentHandler {
+	h.activityRec = r
+	return h
+}
+
+// WithActivityLister attaches the activity log reader behind the agent's
+// activity tab.
+func (h *AgentHandler) WithActivityLister(l activityLister) *AgentHandler {
+	h.activities = l
+	return h
+}
+
+// WithMemberRepo attaches the project member repository used to resolve the
+// authenticated caller's project_members.id (see resolveMemberID).
+func (h *AgentHandler) WithMemberRepo(repo projectdom.MemberRepository) *AgentHandler {
+	h.memberRepo = repo
+	return h
+}
+
+// WithGlobalPermissionReader attaches the store used by
+// GetMyGlobalPermissions to resolve a calling global agent's own
+// global-scope permissions.
+func (h *AgentHandler) WithGlobalPermissionReader(reader agentGlobalPermissionReader) *AgentHandler {
+	h.globalPermReader = reader
+	return h
+}
+
+// WithAvatarService configures avatar URL resolution for AgentResponse.
+func (h *AgentHandler) WithAvatarService(svc attachmentdom.AvatarService) *AgentHandler {
+	h.avatarSvc = svc
+	return h
+}
+
+// WithTaskChecker attaches the checker used by WriteTaskDescriptionWithAI to
+// verify the target task belongs to the caller's authorized project (the
+// agent service itself has no task-repository dependency to do this).
+func (h *AgentHandler) WithTaskChecker(checker attachmentdom.TaskOwnerChecker) *AgentHandler {
+	h.taskChecker = checker
+	return h
+}
+
+// WithJevProjectService attaches the project reader + secret decryptor
+// ResolveAutoAgent uses to build a per-project Jev client (Auto mode's
+// agent-picking step). A project that hasn't configured Jev just means
+// resolution always falls back to an arbitrary candidate — see
+// resolveAutoAgent's doc comment.
+func (h *AgentHandler) WithJevProjectService(svc agentProjectJevReader, encryptor *secret.Encryptor) *AgentHandler {
+	h.projectSvc = svc
+	h.encryptor = encryptor
+	return h
+}
+
+// toAgentResponse maps ag to an AgentResponse and, if an AvatarService is
+// configured, resolves its avatar keys into presigned display URLs.
+func (h *AgentHandler) toAgentResponse(ctx context.Context, ag *agentdom.Agent) dto.AgentResponse {
+	resp := dto.AgentFromEntity(ag)
+	if h.avatarSvc != nil {
+		resp.AvatarURL, _ = h.avatarSvc.ResolveAvatarURL(ctx, ag.AvatarKey)
+		resp.AvatarThumbURL, _ = h.avatarSvc.ResolveAvatarURL(ctx, ag.AvatarThumbKey)
+	}
+	return resp
+}
+
+// --- Agents -----------------------------------------------------------------
+
+// parseAgentListParams reads the query params shared by the agent list
+// endpoints: search (every word must match the name, handle or description),
+// ids (up to 100 agent ids — a batch lookup), page_size (1-100, default 30)
+// and cursor.
+func parseAgentListParams(r *http.Request) (filter agentdom.AgentFilter, cursor *string, pageSize int, err error) {
+	q := r.URL.Query()
+	filter.Search = strings.TrimSpace(q.Get("search"))
+	if filter.IDs, err = parseIDsParam(r); err != nil {
+		return filter, nil, 0, err
+	}
+	cursor = parseCursorParam(r)
+	pageSize, err = parsePageSize(r, 30, 100)
+	return filter, cursor, pageSize, err
+}
+
+// ListAgents handles GET /projects/:projectId/agents — one cursor-paginated
+// page of the agents visible in the project, ordered by name (see
+// parseAgentListParams for search/ids/page_size/cursor). An optional ?scope=
+// query param ("project" or "global") narrows the result to just that
+// AgentScope — e.g. the project Agents management page passes
+// scope=project to hide invited global agents it can't manage from there;
+// callers that want every agent the project can act through (the @mention
+// picker, task assignment) omit it. See AgentRepository.ListAgents.
+func (h *AgentHandler) ListAgents(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	scope := agentdom.AgentScope(r.URL.Query().Get("scope"))
+	if scope != "" && scope != agentdom.AgentScopeProject && scope != agentdom.AgentScopeGlobal {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "invalid scope"))
+		return
+	}
+	ctx, err := scopedContext(r, h.listScoper, iam.ActionAgentsRead, projectID, "agent")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	filter, cursor, pageSize, err := parseAgentListParams(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	filter.Scope = scope
+	agents, hasMore, err := h.svc.ListAgents(ctx, projectID, filter, cursor, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentResponse, 0, len(agents))
+	for _, a := range agents {
+		resp = append(resp, h.toAgentResponse(r.Context(), a))
+	}
+	var nextCursor *string
+	if hasMore && len(agents) > 0 {
+		c := agentdom.EncodeAgentCursor(agents[len(agents)-1])
+		nextCursor = &c
+	}
+	presenter.OK(w, r, map[string]any{"items": resp, "page_size": pageSize, "next_cursor": nextCursor})
+}
+
+// GetAgent handles GET /projects/:projectId/agents/:agentId.
+func (h *AgentHandler) GetAgent(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	a, err := h.svc.GetAgent(r.Context(), projectID, agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// CreateAgent handles POST /projects/:projectId/agents.
+func (h *AgentHandler) CreateAgent(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.CreateAgentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentType := req.AgentType
+	if agentType == "" {
+		agentType = agentdom.AgentTypeLLM
+	}
+	switch {
+	case req.Name == "":
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "name is required"))
+		return
+	case req.Handle == "":
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "handle is required"))
+		return
+	case len(req.RoleIDs) == 0:
+		presenter.Error(w, r, apierr.New(apierr.CodeRoleRequired, "role_ids is required"))
+		return
+	}
+	switch agentType {
+	case agentdom.AgentTypeLLM:
+		// llm_base_url is intentionally not required here: the agents table
+		// column defaults to '' (see migration 000022's note on this), and
+		// several LLM providers resolve a default base URL on their own —
+		// requiring it at the API layer would reject otherwise-valid
+		// requests that rely on that default.
+		switch {
+		case req.LLMProvider == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_provider is required"))
+			return
+		case req.LLMModel == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_model is required"))
+			return
+		case req.LLMAPIKey == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_api_key is required"))
+			return
+		}
+	case agentdom.AgentTypeACP:
+		if req.ACPProvider == "" {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "acp_provider is required"))
+			return
+		}
+	case agentdom.AgentTypeChat:
+		// A chat agent runs its own in-process LLM loop, so it has no
+		// provider-side default to fall back on for base_url — all four LLM
+		// values are required (see agentdom.ErrChatAgentLLMRequired).
+		switch {
+		case req.LLMProvider == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_provider is required"))
+			return
+		case req.LLMModel == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_model is required"))
+			return
+		case req.LLMAPIKey == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_api_key is required"))
+			return
+		case req.LLMBaseURL == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_base_url is required for chat agents"))
+			return
+		}
+	case agentdom.AgentTypeProviderCLI:
+		switch {
+		case req.CLIProvider == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "cli_provider is required"))
+			return
+		case req.DefaultEnvironmentID == nil || *req.DefaultEnvironmentID == uuid.Nil:
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "default_environment_id is required for provider_cli agents"))
+			return
+		}
+	default:
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "agent_type must be one of: llm, acp, provider_cli, chat"))
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+
+	a, err := h.svc.CreateAgent(r.Context(), projectID, agentdom.CreateAgentInput{
+		Name:                 req.Name,
+		Handle:               req.Handle,
+		Description:          req.Description,
+		AgentType:            agentType,
+		LLMProvider:          req.LLMProvider,
+		LLMModel:             req.LLMModel,
+		LLMAPIKey:            req.LLMAPIKey,
+		LLMBaseURL:           req.LLMBaseURL,
+		ACPProvider:          req.ACPProvider,
+		ACPCommand:           req.ACPCommand,
+		ACPModel:             req.ACPModel,
+		ACPEffort:            req.ACPEffort,
+		CLIProvider:          req.CLIProvider,
+		CLIModel:             req.CLIModel,
+		CLIAuthMode:          req.CLIAuthMode,
+		CLIAPIKey:            req.CLIAPIKey,
+		SystemPrompt:         req.SystemPrompt,
+		MaxIterations:        req.MaxIterations,
+		TimeoutMinutes:       req.TimeoutMinutes,
+		ParallelismLimit:     req.ParallelismLimit,
+		GitCommitterName:     req.GitCommitterName,
+		GitCommitterEmail:    req.GitCommitterEmail,
+		DockerEnabled:        req.DockerEnabled,
+		DefaultEnvironmentID: req.DefaultEnvironmentID,
+		DefaultFolderID:      req.DefaultFolderID,
+		RoleIDs:              req.RoleIDs,
+		CreatedBy:            &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// UpdateAgent handles PATCH /projects/:projectId/agents/:agentId.
+func (h *AgentHandler) UpdateAgent(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateAgentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	a, err := h.svc.UpdateAgent(r.Context(), projectID, agentID, agentdom.UpdateAgentInput{
+		Name:                 req.Name,
+		Handle:               req.Handle,
+		Description:          req.Description,
+		LLMProvider:          req.LLMProvider,
+		LLMModel:             req.LLMModel,
+		LLMAPIKey:            req.LLMAPIKey,
+		LLMBaseURL:           req.LLMBaseURL,
+		ACPProvider:          req.ACPProvider,
+		ACPCommand:           req.ACPCommand,
+		ACPModel:             req.ACPModel,
+		ACPEffort:            req.ACPEffort,
+		CLIProvider:          req.CLIProvider,
+		CLIModel:             req.CLIModel,
+		CLIAuthMode:          req.CLIAuthMode,
+		CLIAPIKey:            req.CLIAPIKey,
+		SystemPrompt:         req.SystemPrompt,
+		MaxIterations:        req.MaxIterations,
+		TimeoutMinutes:       req.TimeoutMinutes,
+		ParallelismLimit:     req.ParallelismLimit,
+		GitCommitterName:     req.GitCommitterName,
+		GitCommitterEmail:    req.GitCommitterEmail,
+		DockerEnabled:        req.DockerEnabled,
+		DefaultEnvironmentID: req.DefaultEnvironmentID,
+		DefaultFolderID:      req.DefaultFolderID,
+		SelfVerifyEnabled:    req.SelfVerifyEnabled,
+		VisionEnabled:        req.VisionEnabled,
+		RagMode:              req.RagMode,
+		WebEnabled:           req.WebEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// DeleteAgent handles DELETE /projects/:projectId/agents/:agentId.
+func (h *AgentHandler) DeleteAgent(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteAgent(r.Context(), projectID, agentID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "agent deleted"})
+}
+
+// --- Global Agents (admin) ---------------------------------------------------
+
+// ListGlobalAgents handles GET /admin/agents and GET /agents — one
+// cursor-paginated page of the global agents, ordered by name (see
+// parseAgentListParams for search/ids/page_size/cursor).
+func (h *AgentHandler) ListGlobalAgents(w http.ResponseWriter, r *http.Request) {
+	filter, cursor, pageSize, err := parseAgentListParams(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agents, hasMore, err := h.svc.ListGlobalAgents(r.Context(), filter, cursor, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentResponse, 0, len(agents))
+	for _, a := range agents {
+		resp = append(resp, h.toAgentResponse(r.Context(), a))
+	}
+	var nextCursor *string
+	if hasMore && len(agents) > 0 {
+		c := agentdom.EncodeAgentCursor(agents[len(agents)-1])
+		nextCursor = &c
+	}
+	presenter.OK(w, r, map[string]any{"items": resp, "page_size": pageSize, "next_cursor": nextCursor})
+}
+
+// GetGlobalAgent handles GET /admin/agents/:agentId.
+func (h *AgentHandler) GetGlobalAgent(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	a, err := h.svc.GetGlobalAgent(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// CreateGlobalAgent handles POST /admin/agents.
+func (h *AgentHandler) CreateGlobalAgent(w http.ResponseWriter, r *http.Request) {
+	var req dto.CreateGlobalAgentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentType := req.AgentType
+	if agentType == "" {
+		agentType = agentdom.AgentTypeLLM
+	}
+	switch {
+	case req.Name == "":
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "name is required"))
+		return
+	case req.Handle == "":
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "handle is required"))
+		return
+	}
+	switch agentType {
+	case agentdom.AgentTypeLLM:
+		switch {
+		case req.LLMProvider == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_provider is required"))
+			return
+		case req.LLMModel == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_model is required"))
+			return
+		case req.LLMAPIKey == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_api_key is required"))
+			return
+		}
+	case agentdom.AgentTypeACP:
+		if req.ACPProvider == "" {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "acp_provider is required"))
+			return
+		}
+	case agentdom.AgentTypeChat:
+		switch {
+		case req.LLMProvider == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_provider is required"))
+			return
+		case req.LLMModel == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_model is required"))
+			return
+		case req.LLMAPIKey == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_api_key is required"))
+			return
+		case req.LLMBaseURL == "":
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "llm_base_url is required for chat agents"))
+			return
+		}
+	default:
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "agent_type must be one of: llm, acp, chat"))
+		return
+	}
+
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+
+	a, err := h.svc.CreateGlobalAgent(r.Context(), agentdom.CreateGlobalAgentInput{
+		Name:              req.Name,
+		Handle:            req.Handle,
+		Description:       req.Description,
+		AgentType:         agentType,
+		LLMProvider:       req.LLMProvider,
+		LLMModel:          req.LLMModel,
+		LLMAPIKey:         req.LLMAPIKey,
+		LLMBaseURL:        req.LLMBaseURL,
+		ACPProvider:       req.ACPProvider,
+		ACPCommand:        req.ACPCommand,
+		ACPModel:          req.ACPModel,
+		ACPEffort:         req.ACPEffort,
+		SystemPrompt:      req.SystemPrompt,
+		MaxIterations:     req.MaxIterations,
+		TimeoutMinutes:    req.TimeoutMinutes,
+		ParallelismLimit:  req.ParallelismLimit,
+		GitCommitterName:  req.GitCommitterName,
+		GitCommitterEmail: req.GitCommitterEmail,
+		DockerEnabled:     req.DockerEnabled,
+		CreatedBy:         &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// UpdateGlobalAgent handles PATCH /admin/agents/:agentId.
+func (h *AgentHandler) UpdateGlobalAgent(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateAgentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	a, err := h.svc.UpdateGlobalAgent(r.Context(), agentID, agentdom.UpdateAgentInput{
+		Name:              req.Name,
+		Handle:            req.Handle,
+		Description:       req.Description,
+		LLMProvider:       req.LLMProvider,
+		LLMModel:          req.LLMModel,
+		LLMAPIKey:         req.LLMAPIKey,
+		LLMBaseURL:        req.LLMBaseURL,
+		ACPProvider:       req.ACPProvider,
+		ACPCommand:        req.ACPCommand,
+		ACPModel:          req.ACPModel,
+		ACPEffort:         req.ACPEffort,
+		SystemPrompt:      req.SystemPrompt,
+		MaxIterations:     req.MaxIterations,
+		TimeoutMinutes:    req.TimeoutMinutes,
+		ParallelismLimit:  req.ParallelismLimit,
+		GitCommitterName:  req.GitCommitterName,
+		GitCommitterEmail: req.GitCommitterEmail,
+		DockerEnabled:     req.DockerEnabled,
+		SelfVerifyEnabled: req.SelfVerifyEnabled,
+		VisionEnabled:     req.VisionEnabled,
+		RagMode:           req.RagMode,
+		WebEnabled:        req.WebEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// DeleteGlobalAgent handles DELETE /admin/agents/:agentId.
+func (h *AgentHandler) DeleteGlobalAgent(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteGlobalAgent(r.Context(), agentID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "agent deleted"})
+}
+
+// GetMyGlobalPermissions handles GET /agents/me/global-permissions.
+// Agent-authenticated only (the agent's own API key) — returns
+// {"actions": [...]}: the calling agent's own effective platform-level IAM
+// actions (never the bot user's behind its key). The MCP server calls this
+// for a global-scope conversation.
+func (h *AgentHandler) GetMyGlobalPermissions(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	if h.globalPermReader == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "permission reader not available"))
+		return
+	}
+	perms, err := h.globalPermReader.ListAgentGlobalPermissions(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	out := make([]string, 0, len(perms))
+	for _, p := range perms {
+		out = append(out, string(p))
+	}
+	presenter.OK(w, r, map[string]any{"actions": out})
+}
+
+// GetMyInvitedProjects handles GET /agents/me/projects. Agent-authenticated
+// only — returns the IDs of every project the calling global
+// agent currently has an active membership in. Used by the MCP server to
+// discover which projects to probe for per-project permissions when running
+// in unpinned (global chat) mode.
+func (h *AgentHandler) GetMyInvitedProjects(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	projectIDs, err := h.svc.ListInvitedProjectIDs(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"project_ids": projectIDs})
+}
+
+// --- MCP Servers ------------------------------------------------------------
+
+// parseAgentForProject parses projectId and agentId, verifies the agent belongs
+// to the project, and returns both IDs. Handlers that operate on agent sub-resources
+// (MCP servers, skills) must call this instead of parsing agentId alone.
+func (h *AgentHandler) parseAgentForProject(r *http.Request) (projectID, agentID uuid.UUID, err error) {
+	projectID, err = parseProjectID(r)
+	if err != nil {
+		return
+	}
+	agentID, err = parseParamUUID(r, "agentId")
+	if err != nil {
+		return
+	}
+	// Verify the agent belongs to the project (prevents cross-project access).
+	if _, err = h.svc.GetAgent(r.Context(), projectID, agentID); err != nil {
+		return
+	}
+	return
+}
+
+// parseGlobalAgent parses agentId and verifies it identifies a global-scope
+// agent. Sibling of parseAgentForProject for the admin-mounted sub-resource
+// routes (MCP servers, skills, env vars) on a global agent.
+func (h *AgentHandler) parseGlobalAgent(r *http.Request) (agentID uuid.UUID, err error) {
+	agentID, err = parseParamUUID(r, "agentId")
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if _, err = h.svc.GetGlobalAgent(r.Context(), agentID); err != nil {
+		return uuid.Nil, err
+	}
+	return agentID, nil
+}
+
+// ListMCPServers handles GET /projects/:projectId/agents/:agentId/mcp-servers.
+func (h *AgentHandler) ListMCPServers(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	servers, err := h.svc.ListMCPServers(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentMCPServerResponse, 0, len(servers))
+	for _, s := range servers {
+		resp = append(resp, dto.MCPServerFromEntity(s))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddMCPServer handles POST /projects/:projectId/agents/:agentId/mcp-servers.
+func (h *AgentHandler) AddMCPServer(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AddMCPServerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.ServerName == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "server_name is required"))
+		return
+	}
+	switch req.Transport {
+	case "stdio", "sse", "http":
+	default:
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "transport must be one of: stdio, sse, http"))
+		return
+	}
+	srv, err := h.svc.AddMCPServer(r.Context(), agentID, agentdom.AddMCPServerInput{
+		ServerName: req.ServerName,
+		Transport:  req.Transport,
+		Command:    req.Command,
+		Args:       req.Args,
+		URL:        req.URL,
+		Env:        req.Env,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.MCPServerFromEntity(srv))
+}
+
+// UpdateMCPServer handles PATCH /projects/:projectId/agents/:agentId/mcp-servers/:serverId.
+func (h *AgentHandler) UpdateMCPServer(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	serverID, err := parseParamUUID(r, "serverId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateMCPServerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	srv, err := h.svc.UpdateMCPServer(r.Context(), agentID, serverID, agentdom.UpdateMCPServerInput{
+		Command:   req.Command,
+		Args:      req.Args,
+		URL:       req.URL,
+		Env:       req.Env,
+		IsEnabled: req.IsEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.MCPServerFromEntity(srv))
+}
+
+// DeleteMCPServer handles DELETE /projects/:projectId/agents/:agentId/mcp-servers/:serverId.
+func (h *AgentHandler) DeleteMCPServer(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	serverID, err := parseParamUUID(r, "serverId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteMCPServer(r.Context(), agentID, serverID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "mcp server deleted"})
+}
+
+// --- Global Agent MCP Servers (admin) ----------------------------------------
+
+// ListGlobalAgentMCPServers handles GET /admin/agents/:agentId/mcp-servers.
+func (h *AgentHandler) ListGlobalAgentMCPServers(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	servers, err := h.svc.ListMCPServers(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentMCPServerResponse, 0, len(servers))
+	for _, s := range servers {
+		resp = append(resp, dto.MCPServerFromEntity(s))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddGlobalAgentMCPServer handles POST /admin/agents/:agentId/mcp-servers.
+func (h *AgentHandler) AddGlobalAgentMCPServer(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AddMCPServerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.ServerName == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "server_name is required"))
+		return
+	}
+	switch req.Transport {
+	case "stdio", "sse", "http":
+	default:
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "transport must be one of: stdio, sse, http"))
+		return
+	}
+	srv, err := h.svc.AddMCPServer(r.Context(), agentID, agentdom.AddMCPServerInput{
+		ServerName: req.ServerName,
+		Transport:  req.Transport,
+		Command:    req.Command,
+		Args:       req.Args,
+		URL:        req.URL,
+		Env:        req.Env,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.MCPServerFromEntity(srv))
+}
+
+// UpdateGlobalAgentMCPServer handles PATCH /admin/agents/:agentId/mcp-servers/:serverId.
+func (h *AgentHandler) UpdateGlobalAgentMCPServer(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	serverID, err := parseParamUUID(r, "serverId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateMCPServerRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	srv, err := h.svc.UpdateMCPServer(r.Context(), agentID, serverID, agentdom.UpdateMCPServerInput{
+		Command:   req.Command,
+		Args:      req.Args,
+		URL:       req.URL,
+		Env:       req.Env,
+		IsEnabled: req.IsEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.MCPServerFromEntity(srv))
+}
+
+// DeleteGlobalAgentMCPServer handles DELETE /admin/agents/:agentId/mcp-servers/:serverId.
+func (h *AgentHandler) DeleteGlobalAgentMCPServer(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	serverID, err := parseParamUUID(r, "serverId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteMCPServer(r.Context(), agentID, serverID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "mcp server deleted"})
+}
+
+// --- Skills -----------------------------------------------------------------
+
+// ListSkills handles GET /projects/:projectId/agents/:agentId/skills.
+func (h *AgentHandler) ListSkills(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skills, err := h.svc.ListSkills(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentSkillResponse, 0, len(skills))
+	for _, s := range skills {
+		resp = append(resp, dto.SkillFromEntity(s))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddSkill handles POST /projects/:projectId/agents/:agentId/skills.
+func (h *AgentHandler) AddSkill(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.addSkill(w, r, agentID)
+}
+
+// addSkill decodes an AddSkillRequest for either the project-scoped or the
+// admin route and creates the skill. When package_id is set the service takes
+// the name, source and manifest from the catalog package, so only an inline
+// skill needs its own name and source in the request.
+func (h *AgentHandler) addSkill(w http.ResponseWriter, r *http.Request, agentID uuid.UUID) {
+	var req dto.AddSkillRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.PackageID == nil {
+		if req.SkillName == "" {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_name is required"))
+			return
+		}
+		switch req.SkillSource {
+		case "inline", "marketplace", "github_url":
+		default:
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "skill_source must be one of: inline, marketplace, github_url"))
+			return
+		}
+	}
+	skill, err := h.svc.AddSkill(r.Context(), agentID, agentdom.AddSkillInput{
+		PackageID:    req.PackageID,
+		SkillName:    req.SkillName,
+		SkillSource:  req.SkillSource,
+		SkillContent: req.SkillContent,
+		SourceURL:    req.SourceURL,
+		Triggers:     req.Triggers,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.SkillFromEntity(skill))
+}
+
+// UpdateSkill handles PATCH /projects/:projectId/agents/:agentId/skills/:skillId.
+func (h *AgentHandler) UpdateSkill(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skillID, err := parseParamUUID(r, "skillId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateSkillRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skill, err := h.svc.UpdateSkill(r.Context(), agentID, skillID, agentdom.UpdateSkillInput{
+		SkillContent: req.SkillContent,
+		Triggers:     req.Triggers,
+		IsEnabled:    req.IsEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SkillFromEntity(skill))
+}
+
+// DeleteSkill handles DELETE /projects/:projectId/agents/:agentId/skills/:skillId.
+func (h *AgentHandler) DeleteSkill(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skillID, err := parseParamUUID(r, "skillId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteSkill(r.Context(), agentID, skillID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "skill deleted"})
+}
+
+// --- Memories ---------------------------------------------------------------
+
+// writeMemoryList is shared by every route that lists memories: project-scoped
+// (the settings UI), global (admin) and agent-self (the memory_list MCP path).
+func (h *AgentHandler) writeMemoryList(w http.ResponseWriter, r *http.Request, agentID uuid.UUID, projectID *uuid.UUID) {
+	memories, err := h.svc.ListMemories(r.Context(), agentID, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentMemoryResponse, 0, len(memories))
+	for _, m := range memories {
+		resp = append(resp, dto.MemoryFromEntity(m))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// humanAttributionAccount returns the caller's account id when a human is
+// calling, and nil when the caller is an agent using its own key.
+//
+// recordMemory uses it: an agent-authenticated request would otherwise name
+// the agent itself as the person who taught it the memory, which is worse than
+// saying nothing.
+func humanAttributionAccount(r *http.Request) *uuid.UUID {
+	if _, isAgent := middleware.AgentIDFromRequest(r); isAgent {
+		return nil
+	}
+	id, err := callerAccountID(r)
+	if err != nil {
+		return nil
+	}
+	return &id
+}
+
+// recordMemory saves one memory and writes the response — the tail shared by
+// the project, admin and agent-self save routes, which differ only in where
+// agentID and the scope come from.
+func (h *AgentHandler) recordMemory(w http.ResponseWriter, r *http.Request, req dto.SaveMemoryRequest, agentID uuid.UUID, projectID *uuid.UUID) {
+	memory, err := h.svc.SaveMemory(r.Context(), agentID, agentdom.SaveMemoryInput{
+		ProjectID: projectID,
+		AccountID: humanAttributionAccount(r),
+		Content:   req.Content,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.MemoryFromEntity(memory))
+}
+
+// forgetMemory deletes one memory and writes the response.
+func (h *AgentHandler) forgetMemory(w http.ResponseWriter, r *http.Request, agentID, memoryID uuid.UUID) {
+	if err := h.svc.DeleteMemory(r.Context(), agentID, memoryID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "memory deleted"})
+}
+
+// ListMemories handles GET /projects/:projectId/agents/:agentId/memories.
+func (h *AgentHandler) ListMemories(w http.ResponseWriter, r *http.Request) {
+	projectID, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.writeMemoryList(w, r, agentID, &projectID)
+}
+
+// AddMemory handles POST /projects/:projectId/agents/:agentId/memories — a
+// human writing a memory down for the agent, from its settings.
+func (h *AgentHandler) AddMemory(w http.ResponseWriter, r *http.Request) {
+	projectID, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SaveMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.recordMemory(w, r, req, agentID, &projectID)
+}
+
+// DeleteMemory handles DELETE /projects/:projectId/agents/:agentId/memories/:memoryId.
+func (h *AgentHandler) DeleteMemory(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memoryID, err := parseParamUUID(r, "memoryId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.forgetMemory(w, r, agentID, memoryID)
+}
+
+// --- Global agent memories (admin) -------------------------------------------
+
+// ListGlobalAgentMemories handles GET /agents/:agentId/memories. A global
+// agent has no single project, so this lists its project-less memories — the
+// same scope a global chat recalls from.
+func (h *AgentHandler) ListGlobalAgentMemories(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.writeMemoryList(w, r, agentID, nil)
+}
+
+// AddGlobalAgentMemory handles POST /agents/:agentId/memories.
+func (h *AgentHandler) AddGlobalAgentMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SaveMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.recordMemory(w, r, req, agentID, nil)
+}
+
+// DeleteGlobalAgentMemory handles DELETE /agents/:agentId/memories/:memoryId.
+func (h *AgentHandler) DeleteGlobalAgentMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memoryID, err := parseParamUUID(r, "memoryId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.forgetMemory(w, r, agentID, memoryID)
+}
+
+// --- Agent self-service memories (MCP) ---------------------------------------
+
+// ListMyMemories handles GET /agents/me/memories?project_id=. The calling
+// agent's own memories — the memory_list MCP path. project_id selects the
+// scope; omitting it means the global (project-less) scope.
+func (h *AgentHandler) ListMyMemories(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	var projectID *uuid.UUID
+	if raw := r.URL.Query().Get("project_id"); raw != "" {
+		id, err := uuid.Parse(raw)
+		if err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "project_id must be a UUID"))
+			return
+		}
+		projectID = &id
+	}
+	h.writeMemoryList(w, r, agentID, projectID)
+}
+
+// SaveMyMemory handles POST /agents/me/memories — the memory_save MCP tool.
+// The scope comes from the body's project_id, which the MCP server fills from
+// INTERSTORM_PROJECT_ID (absent in a global chat).
+func (h *AgentHandler) SaveMyMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	var req dto.SaveMemoryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.recordMemory(w, r, req, agentID, req.ProjectID)
+}
+
+// DeleteMyMemory handles DELETE /agents/me/memories/:memoryId — the
+// memory_delete MCP tool.
+func (h *AgentHandler) DeleteMyMemory(w http.ResponseWriter, r *http.Request) {
+	agentID, ok := middleware.AgentIDFromRequest(r)
+	if !ok {
+		presenter.Error(w, r, apierr.New(apierr.CodeUnauthenticated, "agent identity required"))
+		return
+	}
+	memoryID, err := parseParamUUID(r, "memoryId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.forgetMemory(w, r, agentID, memoryID)
+}
+
+// --- Global Agent Skills (admin) ---------------------------------------------
+
+// ListGlobalAgentSkills handles GET /admin/agents/:agentId/skills.
+func (h *AgentHandler) ListGlobalAgentSkills(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skills, err := h.svc.ListSkills(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentSkillResponse, 0, len(skills))
+	for _, s := range skills {
+		resp = append(resp, dto.SkillFromEntity(s))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddGlobalAgentSkill handles POST /admin/agents/:agentId/skills.
+func (h *AgentHandler) AddGlobalAgentSkill(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.addSkill(w, r, agentID)
+}
+
+// UpdateGlobalAgentSkill handles PATCH /admin/agents/:agentId/skills/:skillId.
+func (h *AgentHandler) UpdateGlobalAgentSkill(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skillID, err := parseParamUUID(r, "skillId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateSkillRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skill, err := h.svc.UpdateSkill(r.Context(), agentID, skillID, agentdom.UpdateSkillInput{
+		SkillContent: req.SkillContent,
+		Triggers:     req.Triggers,
+		IsEnabled:    req.IsEnabled,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SkillFromEntity(skill))
+}
+
+// DeleteGlobalAgentSkill handles DELETE /admin/agents/:agentId/skills/:skillId.
+func (h *AgentHandler) DeleteGlobalAgentSkill(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	skillID, err := parseParamUUID(r, "skillId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteSkill(r.Context(), agentID, skillID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "skill deleted"})
+}
+
+// --- Environment Variables ---------------------------------------------------
+
+// ListEnvVars handles GET /projects/:projectId/agents/:agentId/env-vars.
+func (h *AgentHandler) ListEnvVars(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	envVars, err := h.svc.ListEnvVars(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentEnvVarResponse, 0, len(envVars))
+	for _, v := range envVars {
+		resp = append(resp, dto.EnvVarFromEntity(v))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddEnvVar handles POST /projects/:projectId/agents/:agentId/env-vars.
+func (h *AgentHandler) AddEnvVar(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AddEnvVarRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Key == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "key is required"))
+		return
+	}
+	if req.Value == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "value is required"))
+		return
+	}
+	envVar, err := h.svc.AddEnvVar(r.Context(), agentID, agentdom.AddEnvVarInput{
+		Key:   req.Key,
+		Value: req.Value,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.EnvVarFromEntity(envVar))
+}
+
+// UpdateEnvVar handles PATCH /projects/:projectId/agents/:agentId/env-vars/:envVarId.
+func (h *AgentHandler) UpdateEnvVar(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	envVarID, err := parseParamUUID(r, "envVarId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateEnvVarRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Value == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "value is required"))
+		return
+	}
+	envVar, err := h.svc.UpdateEnvVar(r.Context(), agentID, envVarID, agentdom.UpdateEnvVarInput{
+		Value: req.Value,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.EnvVarFromEntity(envVar))
+}
+
+// DeleteEnvVar handles DELETE /projects/:projectId/agents/:agentId/env-vars/:envVarId.
+func (h *AgentHandler) DeleteEnvVar(w http.ResponseWriter, r *http.Request) {
+	_, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	envVarID, err := parseParamUUID(r, "envVarId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteEnvVar(r.Context(), agentID, envVarID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "environment variable deleted"})
+}
+
+// --- Global Agent Environment Variables (admin) ------------------------------
+
+// ListGlobalAgentEnvVars handles GET /admin/agents/:agentId/env-vars.
+func (h *AgentHandler) ListGlobalAgentEnvVars(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	envVars, err := h.svc.ListEnvVars(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentEnvVarResponse, 0, len(envVars))
+	for _, v := range envVars {
+		resp = append(resp, dto.EnvVarFromEntity(v))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// AddGlobalAgentEnvVar handles POST /admin/agents/:agentId/env-vars.
+func (h *AgentHandler) AddGlobalAgentEnvVar(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.AddEnvVarRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Key == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "key is required"))
+		return
+	}
+	if req.Value == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "value is required"))
+		return
+	}
+	envVar, err := h.svc.AddEnvVar(r.Context(), agentID, agentdom.AddEnvVarInput{
+		Key:   req.Key,
+		Value: req.Value,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.EnvVarFromEntity(envVar))
+}
+
+// UpdateGlobalAgentEnvVar handles PATCH /admin/agents/:agentId/env-vars/:envVarId.
+func (h *AgentHandler) UpdateGlobalAgentEnvVar(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	envVarID, err := parseParamUUID(r, "envVarId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateEnvVarRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Value == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "value is required"))
+		return
+	}
+	envVar, err := h.svc.UpdateEnvVar(r.Context(), agentID, envVarID, agentdom.UpdateEnvVarInput{
+		Value: req.Value,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.EnvVarFromEntity(envVar))
+}
+
+// DeleteGlobalAgentEnvVar handles DELETE /admin/agents/:agentId/env-vars/:envVarId.
+func (h *AgentHandler) DeleteGlobalAgentEnvVar(w http.ResponseWriter, r *http.Request) {
+	agentID, err := h.parseGlobalAgent(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	envVarID, err := parseParamUUID(r, "envVarId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteEnvVar(r.Context(), agentID, envVarID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"message": "environment variable deleted"})
+}
+
+// --- Chat Sessions ----------------------------------------------------------
+
+// ListChatSessions handles GET /projects/:projectId/agents/:agentId/chat-sessions.
+func (h *AgentHandler) ListChatSessions(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	sessions, err := h.svc.ListChatSessions(r.Context(), projectID, agentID, memberID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentChatSessionResponse, 0, len(sessions))
+	for _, s := range sessions {
+		resp = append(resp, dto.ChatSessionFromEntity(s))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// decodeChatSessionRequest reads a chat-session start body, project or global.
+//
+// Draft is the one case where an empty opening message is wanted: the chat
+// composer needs a conversation id to upload a file into before its first turn
+// exists (see dto.StartChatSessionRequest.Draft), mirroring
+// decodeChatDialogRequest for dialogs. Naming both a draft and a message is
+// rejected, so a body cannot ask for a turn and its absence at once.
+func decodeChatSessionRequest(r *http.Request) (dto.StartChatSessionRequest, error) {
+	var req dto.StartChatSessionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return req, apierr.New(apierr.CodeBadRequest, "invalid request body")
+	}
+	req.Message = strings.TrimSpace(req.Message)
+	if req.Draft {
+		if req.Message != "" {
+			return req, apierr.New(apierr.CodeBadRequest, "draft must not carry a message")
+		}
+	} else if req.Message == "" {
+		return req, apierr.New(apierr.CodeBadRequest, "message is required")
+	}
+	if err := agentdom.ValidateContextItems(req.ContextItems); err != nil {
+		return req, apierr.New(apierr.CodeBadRequest, err.Error())
+	}
+	return req, nil
+}
+
+// StartChatSession handles POST /projects/:projectId/agents/:agentId/chat-sessions.
+func (h *AgentHandler) StartChatSession(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	req, err := decodeChatSessionRequest(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	session, conv, err := h.svc.StartChatSession(r.Context(), projectID, agentID, memberID, req.Message, req.EnvironmentID, req.FolderID, req.ContextItems, req.OnBusy)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, map[string]any{
+		"session":      dto.ChatSessionFromEntity(session),
+		"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)),
+	})
+}
+
+// ResolveAutoAgent handles POST /projects/:projectId/agents/resolve-auto —
+// Auto mode's first step: given the user's opening message, pick which of
+// the project's agents the frontend should then call StartChatSession with.
+func (h *AgentHandler) ResolveAutoAgent(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.ResolveAutoAgentRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Message) == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "message is required"))
+		return
+	}
+
+	agents, err := h.svc.ListAllAgents(r.Context(), projectID, "")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if len(agents) == 0 {
+		presenter.Error(w, r, apierr.New(apierr.CodeAgentNotFound, "no agents available to choose from"))
+		return
+	}
+
+	agentID, confidence := resolveAutoAgent(r.Context(), h.jevClientForProject(r.Context(), projectID), agents, req.Message)
+	presenter.OK(w, r, dto.ResolveAutoAgentResponse{AgentID: agentID, Confidence: confidence})
+}
+
+// jevClientForProject builds a Jev client from projectID's own stored
+// credentials, or nil if the project hasn't configured Jev, can't be read,
+// or this handler has no project service configured (see
+// WithJevProjectService). Every caller treats a nil/unconfigured result as
+// "resolve without Jev" — never an error.
+func (h *AgentHandler) jevClientForProject(ctx context.Context, projectID uuid.UUID) *jev.Client {
+	if h.projectSvc == nil {
+		return nil
+	}
+	project, err := h.projectSvc.GetByID(ctx, projectID)
+	if err != nil {
+		return nil
+	}
+	return jev.ClientForProject(project.JevAPIKeySecret, project.JevBaseURL, project.JevModel, h.encryptor)
+}
+
+// resolveAutoAgent picks one of candidates via Jev's choice primitive,
+// based on message, and always returns a real agent ID — never an error the
+// caller must handle. Unlike the confidence-gated Jev features elsewhere in
+// this codebase (task auto-fill, automation condition nodes), there is no
+// "leave it blank" option here: a new chat needs an agent to start with
+// regardless. So confidence is only ever informational (returned for the
+// frontend to display, e.g. "auto-picked, not very confident"), never a
+// gate — starting a conversation is a reversible, low-stakes action (the
+// user can simply address a different agent on their next message), unlike
+// this codebase's higher-stakes Jev-gated actions (auto-assigning a task,
+// routing an automation). On any failure to get a usable answer (Jev not
+// configured, call error, malformed response), this falls back to
+// candidates[0] — arbitrary but deterministic, so Auto mode always resolves
+// to *someone* rather than blocking the chat.
+func resolveAutoAgent(ctx context.Context, jevClient *jev.Client, candidates []*agentdom.Agent, message string) (agentID uuid.UUID, confidence float64) {
+	if len(candidates) == 0 {
+		return uuid.Nil, 0
+	}
+	if len(candidates) == 1 || !jevClient.Enabled() {
+		return candidates[0].ID, 0
+	}
+
+	criteria := make(map[string]any, len(candidates))
+	byID := make(map[string]*agentdom.Agent, len(candidates))
+	for _, a := range candidates {
+		criteria[a.ID.String()] = a.ComposeJevDescription()
+		byID[a.ID.String()] = a
+	}
+
+	resp, err := jevClient.SystemOne(ctx, message, map[string]jev.Question{
+		"agent": {
+			Type:         jev.TypeChoice,
+			Instructions: "Which agent is best suited to handle this conversation, based on the user's opening message?",
+			Criteria:     criteria,
+		},
+	})
+	if err != nil {
+		return candidates[0].ID, 0
+	}
+	ans, ok := resp.Answers["agent"]
+	if !ok {
+		return candidates[0].ID, 0
+	}
+	picked, ok := byID[ans.Choice]
+	if !ok {
+		return candidates[0].ID, 0
+	}
+	if ans.Confidence != nil {
+		confidence = *ans.Confidence
+	}
+	return picked.ID, confidence
+}
+
+// SendChatMessage handles POST /projects/:projectId/agents/:agentId/chat-sessions/:sessionId/messages.
+func (h *AgentHandler) SendChatMessage(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	sessionID, err := parseParamUUID(r, "sessionId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SendChatMessageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Message == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "message is required"))
+		return
+	}
+	if err := agentdom.ValidateContextItems(req.ContextItems); err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
+		return
+	}
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	conv, err := h.svc.SendChatMessage(r.Context(), projectID, agentID, sessionID, memberID, req.Message, req.ContextItems, req.AttachmentIDs, req.OnBusy)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv))})
+}
+
+// --- Global Chat Sessions -----------------------------------------------------
+//
+// Chatting with a global agent from the home page / admin pages — no
+// project context. The caller is always a JWT-authenticated human; there is
+// no project_members.id to resolve (unlike resolveMemberID above), only the
+// raw user ID from the JWT subject (see callerAccountID).
+
+// ListGlobalChatSessions handles GET /agents/:agentId/chat-sessions (global).
+func (h *AgentHandler) ListGlobalChatSessions(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	sessions, err := h.svc.ListGlobalChatSessions(r.Context(), agentID, accountID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentChatSessionResponse, 0, len(sessions))
+	for _, s := range sessions {
+		resp = append(resp, dto.ChatSessionFromEntity(s))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// ResolveGlobalAutoAgent handles POST /agents/resolve-auto (global) — Auto
+// mode's first step for a global (no-project) chat. Global chat routes are
+// deliberately ungated (see the router's own comment: "any authenticated
+// human may chat with any global agent"), so unlike ResolveAutoAgent this
+// needs no per-caller access filtering — every global agent is a candidate.
+func (h *AgentHandler) ResolveGlobalAutoAgent(w http.ResponseWriter, r *http.Request) {
+	var req dto.ResolveAutoAgentRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Message) == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "message is required"))
+		return
+	}
+
+	agents, err := h.svc.ListAllGlobalAgents(r.Context())
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if len(agents) == 0 {
+		presenter.Error(w, r, apierr.New(apierr.CodeAgentNotFound, "no agents available to choose from"))
+		return
+	}
+
+	// No project in a global (cross-project) chat, so no per-project Jev
+	// credentials to draw on — resolves deterministically (candidates[0]),
+	// same as any project that simply hasn't configured Jev.
+	agentID, confidence := resolveAutoAgent(r.Context(), nil, agents, req.Message)
+	presenter.OK(w, r, dto.ResolveAutoAgentResponse{AgentID: agentID, Confidence: confidence})
+}
+
+// StartGlobalChatSession handles POST /agents/:agentId/chat-sessions (global).
+func (h *AgentHandler) StartGlobalChatSession(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	req, err := decodeChatSessionRequest(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	session, conv, err := h.svc.StartGlobalChatSession(r.Context(), agentID, accountID, req.Message, req.ContextItems, req.OnBusy)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, map[string]any{
+		"session":      dto.ChatSessionFromEntity(session),
+		"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv)),
+	})
+}
+
+// SendGlobalChatMessage handles POST /agents/chat-sessions/:sessionId/messages (global).
+func (h *AgentHandler) SendGlobalChatMessage(w http.ResponseWriter, r *http.Request) {
+	sessionID, err := parseParamUUID(r, "sessionId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SendChatMessageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Message == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "message is required"))
+		return
+	}
+	if err := agentdom.ValidateContextItems(req.ContextItems); err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
+		return
+	}
+	accountID, err := callerAccountID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	conv, err := h.svc.SendGlobalChatMessage(r.Context(), sessionID, accountID, req.Message, req.ContextItems, req.AttachmentIDs, req.OnBusy)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv))})
+}
+
+// --- Write with AI ----------------------------------------------------------
+
+// WriteTaskDescriptionWithAI handles POST /projects/:projectId/tasks/:taskId/write-with-ai.
+// It triggers the selected agent to write the description for the given task.
+func (h *AgentHandler) WriteTaskDescriptionWithAI(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	taskID, err := parseParamUUID(r, "taskId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	var req dto.WriteWithAIRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.AgentID == uuid.Nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "agent_id is required"))
+		return
+	}
+
+	if h.taskChecker == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "task checker not configured"))
+		return
+	}
+	if err := h.taskChecker.TaskBelongsToProject(r.Context(), projectID, taskID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	memberID, err := callerMemberID(r, h.memberRepo, projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	conv, err := h.svc.TriggerDescriptionWrite(r.Context(), projectID, req.AgentID, taskID, memberID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	if conv != nil && h.activityRec != nil {
+		content, _ := json.Marshal(map[string]any{
+			"conversation_id": conv.ID.String(),
+			"agent_id":        req.AgentID.String(),
+		})
+		agentID := req.AgentID
+		_ = h.activityRec.RecordActivity(r.Context(), taskdom.RecordActivityInput{
+			TaskID:       taskID,
+			ProjectID:    projectID,
+			ActorID:      &agentID,
+			Origin:       taskdom.OriginAgent,
+			ActivityType: taskdom.ActivityTypeAgentSessionStarted,
+			Content:      content,
+		})
+	}
+
+	presenter.Created(w, r, map[string]any{"conversation": dto.ConversationFromEntity(conv, h.costShaper.forConversation(r, conv))})
+}
+
+// --- helpers ----------------------------------------------------------------
+
+func parseParamUUID(r *http.Request, param string) (uuid.UUID, error) {
+	id, err := uuid.Parse(chi.URLParam(r, param))
+	if err != nil {
+		return uuid.Nil, apierr.New(apierr.CodeBadRequest, fmt.Sprintf("invalid %s", param))
+	}
+	return id, nil
+}
+
+// --- Skill templates --------------------------------------------------------
+
+// ListSkillTemplates handles GET /agents/skill-templates.
+// Returns the hardcoded built-in skill template catalog.
+func (h *AgentHandler) ListSkillTemplates(w http.ResponseWriter, r *http.Request) {
+	templates := agentsvc.ListSkillTemplates()
+	resp := make([]dto.SkillTemplateResponse, 0, len(templates))
+	for _, t := range templates {
+		resp = append(resp, dto.SkillTemplateFromEntity(t))
+	}
+	presenter.OK(w, r, resp)
+}
+
+// --- LLM models proxy -------------------------------------------------------
+
+// GetLLMModels handles GET /agents/llm-models.
+// It proxies the request to the ai-agent service and returns the verified
+// LLM models grouped by provider.
+func (h *AgentHandler) GetLLMModels(w http.ResponseWriter, r *http.Request) {
+	if h.aiAgentURL == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "agent-runner service URL not configured"))
+		return
+	}
+
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodGet, h.aiAgentURL+"/llm/models", nil)
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "failed to create request"))
+		return
+	}
+	resp, err := h.httpClient.Do(req)
+	if err != nil {
+		if r.Context().Err() != nil {
+			return // the client went away; the runner may be fine, so nothing to log or write
+		}
+		// INTERSTORM_AGENT_RUNNER=no scales agent-runner to 0 (scripts/install.sh:776-778).
+		// Agent pages fetch this list (apps/web/src/routes/_authenticated/projects/$projectId/agents/index.tsx:44-45).
+		// {} matches the expected provider-keyed shape (apps/web/src/lib/agent-api.ts:2073-2079).
+		slog.Warn("llm models: agent-runner unreachable, returning empty list", "error", err)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("{}"))
+		return
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "failed to read agent-runner response"))
+		return
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "agent-runner service returned an error"))
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
+// --- ACP local bridge --------------------------------------------------------
+
+// GenerateACPBridgeToken handles POST
+// /projects/:projectId/agents/:agentId/acp-bridge-token. It issues a new
+// local-bridge auth token, returning the plaintext once — the caller must
+// copy it now, since only its hash is persisted.
+func (h *AgentHandler) GenerateACPBridgeToken(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	token, err := h.svc.GenerateACPBridgeToken(r.Context(), projectID, agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	// Best-effort: force-close any bridge session still connected with the
+	// token that was just replaced, so it can't keep using it indefinitely.
+	// Run in the background (own context, not r.Context()) so a slow or
+	// unreachable ai-agent doesn't add latency to token generation itself.
+	go h.disconnectACPBridge(agentID)
+	runCommand := fmt.Sprintf("interstorm-acp-bridge run --agent-id %s --token %s", agentID, token)
+	if h.publicURL != "" {
+		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
+	}
+	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
+		Token:      token,
+		RunCommand: runCommand,
+	})
+}
+
+// --- Provider CLI ------------------------------------------------------------
+
+// VerifyCLILogin handles POST
+// /projects/:projectId/agents/:agentId/verify-cli-login. It probes (never
+// an interactive CLI invocation — see agentsvc.Service.VerifyCLILogin's own
+// doc comment) whether a provider_cli agent's underlying CLI is currently
+// authenticated inside its default environment, and, on success, persists
+// the verification timestamp. See EnvironmentHandler.VerifyCLILogin for the
+// environment-scoped sibling used before an agent exists yet (the
+// create-agent dialog's own "Verify login" button).
+func (h *AgentHandler) VerifyCLILogin(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	authenticated, err := h.svc.VerifyCLILogin(r.Context(), projectID, agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.VerifyCLILoginResponse{Authenticated: authenticated})
+}
+
+// GenerateGlobalACPBridgeToken handles POST
+// /admin/agents/:agentId/acp-bridge-token — GenerateACPBridgeToken's
+// global-agent sibling.
+func (h *AgentHandler) GenerateGlobalACPBridgeToken(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	token, err := h.svc.GenerateGlobalACPBridgeToken(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	go h.disconnectACPBridge(agentID)
+	runCommand := fmt.Sprintf("interstorm-acp-bridge run --agent-id %s --token %s", agentID, token)
+	if h.publicURL != "" {
+		runCommand += fmt.Sprintf(" --server %s", h.publicURL)
+	}
+	presenter.OK(w, r, dto.GenerateACPBridgeTokenResponse{
+		Token:      token,
+		RunCommand: runCommand,
+	})
+}
+
+// disconnectACPBridge best-effort force-closes any bridge session currently
+// connected for agentID by calling ai-agent's internal POST
+// /agent-bridge/disconnect/:agentId (see routes/bridge.py). Called after a
+// bridge token is regenerated — errors are logged, not surfaced, since the
+// token has already been persisted regardless of whether this succeeds; a
+// stale session left connected in the failure case is bounded by the
+// presence TTL and will eventually be treated as offline.
+func (h *AgentHandler) disconnectACPBridge(agentID uuid.UUID) {
+	if h.aiAgentURL == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), aiAgentHTTPTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(
+		ctx, http.MethodPost,
+		fmt.Sprintf("%s/agent-bridge/disconnect/%s", h.aiAgentURL, agentID), nil,
+	)
+	if err != nil {
+		return
+	}
+	req.Header.Set("X-Internal-Token", h.aiAgentInternalKey)
+	resp, err := h.httpClient.Do(req)
+	if err != nil {
+		slog.Warn("disconnect ACP bridge session after token regeneration", "agent_id", agentID, "error", err)
+		return
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		slog.Warn("disconnect ACP bridge session after token regeneration", "agent_id", agentID, "status", resp.StatusCode)
+	}
+}
+
+// GetACPBridgeStatus handles GET
+// /projects/:projectId/agents/:agentId/acp-bridge-status. It proxies to the
+// ai-agent service's internal presence check so the frontend can show a live
+// connected/disconnected badge for the agent's local bridge.
+func (h *AgentHandler) GetACPBridgeStatus(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agent, err := h.svc.GetAgent(r.Context(), projectID, agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.proxyACPBridgeStatus(w, r, agent)
+}
+
+// GetGlobalACPBridgeStatus handles GET /admin/agents/:agentId/acp-bridge-status
+// — GetACPBridgeStatus's global-agent sibling.
+func (h *AgentHandler) GetGlobalACPBridgeStatus(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agent, err := h.svc.GetGlobalAgent(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	h.proxyACPBridgeStatus(w, r, agent)
+}
+
+// proxyACPBridgeStatus proxies to ai-agent's internal bridge presence check
+// for agent, shared by GetACPBridgeStatus and GetGlobalACPBridgeStatus once
+// each has resolved+verified the agent via its own ownership check.
+func (h *AgentHandler) proxyACPBridgeStatus(w http.ResponseWriter, r *http.Request, agent *agentdom.Agent) {
+	if agent.AgentType != agentdom.AgentTypeACP {
+		presenter.Error(w, r, agentdom.ErrAgentTypeInvalid)
+		return
+	}
+	if h.aiAgentURL == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "agent-runner service URL not configured"))
+		return
+	}
+
+	req, err := http.NewRequestWithContext(
+		r.Context(), http.MethodGet,
+		fmt.Sprintf("%s/agent-bridge/status/%s", h.aiAgentURL, agent.ID), nil,
+	)
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "failed to create request"))
+		return
+	}
+	req.Header.Set("X-Internal-Token", h.aiAgentInternalKey)
+	resp, err := h.httpClient.Do(req)
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "failed to reach agent-runner service"))
+		return
+	}
+	defer func() { _ = resp.Body.Close() }()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "failed to read agent-runner response"))
+		return
+	}
+	if resp.StatusCode != http.StatusOK {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "agent-runner service returned an error"))
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+	_, _ = w.Write(body)
+}
+
+// GenerateAgentMCPKey handles POST
+// /projects/:projectId/agents/:agentId/mcp-agent-key. It issues a new MCP
+// API key bound to this specific agent, replacing any existing one, and
+// returns the plaintext once — the caller must copy it now, since only its
+// hash is persisted. Gated on PermissionAgentsWrite by the router, same as
+// GenerateACPBridgeToken.
+func (h *AgentHandler) GenerateAgentMCPKey(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	token, err := h.svc.GenerateAgentMCPKey(r.Context(), projectID, agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.GenerateMCPAgentKeyResponse{Token: token})
+}
+
+// GenerateGlobalAgentMCPKey handles POST /admin/agents/:agentId/mcp-agent-key
+// — GenerateAgentMCPKey's global-agent sibling.
+func (h *AgentHandler) GenerateGlobalAgentMCPKey(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	token, err := h.svc.GenerateGlobalAgentMCPKey(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.GenerateMCPAgentKeyResponse{Token: token})
+}
+
+// --- Avatar -------------------------------------------------------------------
+
+// InitiateAvatarUpload handles POST /projects/:projectId/agents/:agentId/avatar/initiate-upload.
+func (h *AgentHandler) InitiateAvatarUpload(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	uploaderID, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+
+	var req dto.InitiateUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+
+	session, err := h.svc.InitiateAvatarUpload(r.Context(), projectID, agentID, req.FileName, req.ContentType, req.FileSize, uploaderID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.UploadSessionFromDomain(session))
+}
+
+// CompleteAvatarUpload handles POST /projects/:projectId/agents/:agentId/avatar/complete-upload.
+func (h *AgentHandler) CompleteAvatarUpload(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	var req dto.CompleteAvatarUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+
+	a, err := h.svc.CompleteAvatarUpload(r.Context(), projectID, agentID, req.FileID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// DeleteAvatar handles DELETE /projects/:projectId/agents/:agentId/avatar.
+func (h *AgentHandler) DeleteAvatar(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	a, err := h.svc.RemoveAvatar(r.Context(), projectID, agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// InitiateGlobalAvatarUpload handles POST /admin/agents/:agentId/avatar/initiate-upload.
+func (h *AgentHandler) InitiateGlobalAvatarUpload(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	uploaderID, ok := requireAccountID(w, r)
+	if !ok {
+		return
+	}
+
+	var req dto.InitiateUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+
+	session, err := h.svc.InitiateGlobalAvatarUpload(r.Context(), agentID, req.FileName, req.ContentType, req.FileSize, uploaderID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.UploadSessionFromDomain(session))
+}
+
+// CompleteGlobalAvatarUpload handles POST /admin/agents/:agentId/avatar/complete-upload.
+func (h *AgentHandler) CompleteGlobalAvatarUpload(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	var req dto.CompleteAvatarUploadRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+
+	a, err := h.svc.CompleteGlobalAvatarUpload(r.Context(), agentID, req.FileID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// DeleteGlobalAvatar handles DELETE /admin/agents/:agentId/avatar.
+func (h *AgentHandler) DeleteGlobalAvatar(w http.ResponseWriter, r *http.Request) {
+	agentID, err := parseParamUUID(r, "agentId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	a, err := h.svc.RemoveGlobalAvatar(r.Context(), agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toAgentResponse(r.Context(), a))
+}
+
+// --- Activity Feed ------------------------------------------------------------
+
+// agentActivityEntityTypes are the entity types the agent tab shows — the two
+// with a detail page it can link to.
+var agentActivityEntityTypes = []string{string(events.EntityTask), string(events.EntityDoc)}
+
+// ListAgentActivities handles GET /projects/:projectId/agents/:agentId/activities
+// — the project activity log narrowed to entries the agent made.
+//
+// Supported query params (all optional, combine with AND):
+//   - type=<task|doc>|<task,doc>            filter by one or more entity types
+//   - created_after=<YYYY-MM-DD|RFC3339>    activities created on/after this date/instant
+//   - created_before=<YYYY-MM-DD|RFC3339>   activities created before this date/instant
+//   - search=<text>                         matches the linked task/doc title or activity content
+//   - cursor=<opaque>, page_size=<1-200>    keyset pagination (see next_cursor in response)
+func (h *AgentHandler) ListAgentActivities(w http.ResponseWriter, r *http.Request) {
+	projectID, agentID, err := h.parseAgentForProject(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if h.memberRepo == nil || h.activities == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "activity log not available"))
+		return
+	}
+	member, err := h.memberRepo.FindMember(r.Context(), projectID, agentID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 20, 200)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+
+	f, err := parseActivityFilter(r, "type", agentActivityEntityTypes)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	f.ProjectID = projectID
+	f.ActorMemberIDs = []uuid.UUID{member.ID}
+	if len(f.EntityTypes) == 0 {
+		f.EntityTypes = agentActivityEntityTypes
+	}
+
+	items, hasMore, err := h.activities.List(r.Context(), f, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.AgentActivityResponse, 0, len(items))
+	for _, item := range items {
+		resp = append(resp, dto.AgentActivityFromEntity(item))
+	}
+	presenter.OK(w, r, map[string]any{
+		"items":       resp,
+		"page_size":   pageSize,
+		"next_cursor": nextActivityCursor(items, hasMore),
+	})
+}

@@ -1,0 +1,754 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import {
+	AlertTriangle,
+	Bot,
+	ExternalLink,
+	GitBranch,
+	GitPullRequest,
+	Square,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Thread } from "@/components/chat/thread";
+import { NoPermissionState } from "@/components/shared/no-permission-state";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
+import {
+	type AgentConversation,
+	agentQueryOptions,
+	CONVERSATION_HEARTBEAT_INTERVAL_MS,
+	CONVERSATION_RECONCILE_INTERVAL_MS,
+	CONVERSATION_STATUS_COLORS,
+	CONVERSATION_STATUS_LABELS,
+	conversationEventWindowKey,
+	conversationQueryOptions,
+	globalConversationQueryOptions,
+	heartbeatConversation,
+	heartbeatGlobalConversation,
+	pauseConversation,
+	pauseGlobalConversation,
+	sendChatMessage,
+	sendConversationMessage,
+	sendGlobalChatMessage,
+	sendGlobalConversationMessage,
+	stopConversation,
+	stopGlobalConversation,
+	updateConversationChatMode,
+	updateGlobalConversationChatMode,
+} from "@/lib/agent-api";
+import { useAgentDirectory } from "@/lib/agent-directory";
+import { isForbiddenError } from "@/lib/api-error";
+import type { StagedSend } from "@/lib/chat-attachments-store";
+import { useContextInjectionStore } from "@/lib/context-injection-store";
+import { cn } from "@/lib/utils";
+import { useAgentBusyPrompt } from "./agent-busy-dialog";
+import {
+	CodeInterpreterBanner,
+	CodeInterpreterContext,
+	CodeInterpreterToggleInline,
+	sandboxEscalatable,
+	sandboxUnavailableHintKey,
+	showsSandboxControl,
+} from "./code-interpreter";
+import { ConversationErrorBox } from "./conversation-error-box";
+import {
+	canReplyToConversation,
+	chatSessionAccessDeniedKey,
+	chatSessionApiErrorMessage,
+	eventsToThreadMessages,
+	isEnvironmentReady,
+} from "./conversation-to-thread-messages";
+import { LoadOlderEvents, TailFollowIndicator } from "./event-window-controls";
+import { useConversationEventWindow } from "./use-conversation-event-window";
+import { useOptimisticUserMessage } from "./use-optimistic-user-message";
+
+// ── Controls ──────────────────────────────────────────────────────────────────
+
+function ConversationControls({
+	projectId,
+	conversation,
+	isACP,
+	canControl,
+}: {
+	/** Absent for a global-chat conversation (home/admin pages, no project). */
+	projectId?: string;
+	conversation: AgentConversation;
+	isACP: boolean;
+	/** False for a project member who can view but not drive this conversation (conversations.read only). */
+	canControl: boolean;
+}) {
+	const { t } = useTranslation("projects");
+	const qc = useQueryClient();
+
+	const invalidate = () => {
+		if (projectId) {
+			qc.invalidateQueries({
+				queryKey: ["projects", projectId, "conversations", conversation.id],
+			});
+			qc.invalidateQueries({
+				queryKey: ["projects", projectId, "conversations"],
+			});
+		} else {
+			qc.invalidateQueries({
+				queryKey: ["global-chat", "conversations", conversation.id],
+			});
+			qc.invalidateQueries({ queryKey: ["global-chat", "conversations"] });
+		}
+	};
+
+	const stopMut = useMutation({
+		meta: { success: "stopped", subject: "conversation" },
+		mutationFn: async () => {
+			if (projectId) {
+				await stopConversation(projectId, conversation.id);
+			} else {
+				await stopGlobalConversation(conversation.id);
+			}
+		},
+		onSuccess: invalidate,
+	});
+
+	// assistant-ui's own composer shows a Cancel button while running, but
+	// only for chat conversations — its composer is hidden entirely for
+	// task/comment-triggered ones (see `isDisabled` below), which would
+	// otherwise have no way to stop a running conversation at all. Show this
+	// control for every non-terminal status (queued, running, paused) so a
+	// stop action is always available, regardless of trigger type.
+	//
+	// ACP is the exception: its composer is now shown for every trigger type
+	// (see canReply below), so the composer's own Cancel/pause button is
+	// always reachable there — this header Stop button (a full teardown,
+	// distinct from pause) would just be redundant. A conversation attached
+	// to a static environment gets the same exception, for the same reason:
+	// agent-runner now ends every one of its turns in a terminal status
+	// (never "paused" — see handler.Handle's own isChat/EnvironmentID
+	// branch), the same way an ACP conversation always has, so this is
+	// effectively never reachable in a non-terminal state for one anyway;
+	// excluding it explicitly rather than relying on that is what keeps this
+	// correct even mid-turn (queued/running), when isTerminal is false.
+	const isTerminal =
+		conversation.status === "finished" ||
+		conversation.status === "failed" ||
+		conversation.status === "stopped";
+	if (isTerminal || isACP || conversation.environment_id || !canControl)
+		return null;
+
+	return (
+		<div className="flex items-center gap-2">
+			<Button
+				size="sm"
+				variant="outline"
+				className="h-7 text-xs gap-1.5 text-destructive border-destructive/30 hover:bg-destructive/10"
+				onClick={() => stopMut.mutate()}
+				disabled={stopMut.isPending}
+			>
+				{stopMut.isPending ? (
+					<Spinner aria-hidden="true" className="size-3" />
+				) : (
+					<Square className="size-3" />
+				)}
+				{t("agents.conversationView.stop")}
+			</Button>
+		</div>
+	);
+}
+
+// ── Main component ────────────────────────────────────────────────────────────
+
+interface ConversationViewProps {
+	/** Absent for a global-chat conversation (home/admin pages, no project). */
+	projectId?: string;
+	conversationId: string;
+}
+
+export function ConversationView({
+	projectId,
+	conversationId: routeConversationId,
+}: ConversationViewProps) {
+	const { t } = useTranslation("projects");
+	const qc = useQueryClient();
+
+	// Normally mirrors the `conversationId` prop, but a reply can silently
+	// start a fresh conversation server-side (see onNew below) — tracking it
+	// locally lets this view follow along without the caller (route param or
+	// modal state) needing to know. Resyncs if the caller points us at a
+	// genuinely different conversation (e.g. navigating to another permalink).
+	const [conversationId, setConversationId] = useState(routeConversationId);
+	useEffect(() => {
+		setConversationId(routeConversationId);
+		setSendError(null);
+	}, [routeConversationId]);
+
+	// assistant-ui's onNew rejection isn't caught anywhere in its own
+	// send/append chain (ComposerRuntimeCore.send -> handleSend ->
+	// ThreadRuntimeCore.append all call the next step unawaited, so a thrown
+	// Error here becomes an unhandled promise rejection, not a rendered
+	// MessageError — that primitive reads a message's own persisted
+	// status.reason==="error", which only a server-confirmed failed turn ever
+	// has). Driven by local state and rendered via viewportOverlay instead,
+	// alongside the existing conversation.error_message box below.
+	const [sendError, setSendError] = useState<string | null>(null);
+
+	const {
+		data: conversation,
+		isLoading: convLoading,
+		isError,
+		error: conversationError,
+	} = useQuery(
+		projectId
+			? conversationQueryOptions(projectId, conversationId)
+			: globalConversationQueryOptions(conversationId),
+	);
+	// A conversation that's owner-private to a different member, or whose
+	// agent is now access-restricted, 403s the same way a genuinely invalid
+	// conversationId 404s (both leave `data` undefined, or stale data plus
+	// isError true on a later refetch) — checked so a member who's simply
+	// not allowed to see it gets told why, instead of a "not found"/"failed"
+	// message implying the conversation itself is broken or gone.
+	const noPermission = isError && isForbiddenError(conversationError);
+	const {
+		events,
+		isLoading: eventsLoading,
+		hasOlder,
+		isLoadingOlder,
+		loadOlder,
+		newBelow,
+		setFollowing,
+		jumpToLatest,
+		jumpCount,
+	} = useConversationEventWindow({
+		projectId,
+		conversationId,
+		ready: !convLoading,
+	});
+	// Project scope: GET /projects/:id/agents/:agentId (project members may
+	// always read their own project's agents). Global scope: the caller may
+	// not have agents.read (admin-gated), so this uses the unrestricted
+	// "browse global agents to chat with" list instead (same as
+	// ai-chat-float-global.tsx) and finds the agent by id client-side.
+	const { data: projectAgent } = useQuery({
+		...agentQueryOptions(projectId ?? "", conversation?.agent_id ?? ""),
+		enabled: !!projectId && !!conversation?.agent_id,
+	});
+	const getGlobalAgent = useAgentDirectory(null);
+	const agent = projectId
+		? projectAgent
+		: getGlobalAgent(conversation?.agent_id);
+	const isACP = agent?.agent_type === "acp";
+	// ACP conversations never spin up a sandbox (the local bridge daemon runs
+	// entirely on the user's own machine — see internal/acpbridge/dispatch.go's
+	// doc comment), so there's no "setting up your environment" phase for
+	// them at all; they're ready as soon as they're dispatched.
+	const environmentReady = isEnvironmentReady(isACP, events);
+
+	// Shows the sender's message and the "thinking" state immediately, rather
+	// than once the server has persisted the turn's user_message event.
+	const optimistic = useOptimisticUserMessage(
+		events,
+		conversationId,
+		conversation?.status === "queued",
+	);
+	const isRunning =
+		optimistic.pending ||
+		conversation?.status === "queued" ||
+		conversation?.status === "running";
+	const isTerminal =
+		conversation?.status === "finished" ||
+		conversation?.status === "failed" ||
+		conversation?.status === "stopped";
+	// Global chat (no projectId) stays open to any authenticated user by
+	// design (see router.go's global chat/conversation routes); a
+	// project-scoped conversation now requires conversations.write on the
+	// backend to reply/stop/pause, so a PROJECT_VIEWER (conversations.read
+	// only) gets a read-only view here instead of controls that would just
+	// 403.
+	const { hasProjectPermission } = useProjectPermissions(projectId ?? "");
+	const canControl = !projectId || hasProjectPermission("conversations:write");
+	const canReply = canControl && canReplyToConversation(conversation, isACP);
+	const { dialog: agentBusyDialog, send: sendWithBusyPrompt } =
+		useAgentBusyPrompt();
+
+	const messages = useMemo(
+		() => eventsToThreadMessages(optimistic.events, isRunning),
+		[optimistic.events, isRunning],
+	);
+
+	// Where a reply's artifact cards can be attached: the conversation's own
+	// project, and the task it was started from (whose artifacts the server
+	// links automatically). Absent for a global chat and for a reader without
+	// tasks:write, who has no task to write to.
+	const canAttachArtifacts = !!projectId && hasProjectPermission("tasks:write");
+	const conversationArtifactTaskId = conversation?.task_id ?? null;
+	const conversationArtifactConversationId = conversation?.id ?? conversationId;
+	const artifactTaskLink = useMemo(
+		() =>
+			canAttachArtifacts && projectId
+				? {
+						projectId,
+						conversationId: conversationArtifactConversationId,
+						taskId: conversationArtifactTaskId,
+					}
+				: undefined,
+		[
+			canAttachArtifacts,
+			projectId,
+			conversationArtifactConversationId,
+			conversationArtifactTaskId,
+		],
+	);
+
+	const invalidate = (id: string = conversationId) => {
+		if (projectId) {
+			qc.invalidateQueries({
+				queryKey: ["projects", projectId, "conversations", id],
+			});
+			qc.invalidateQueries({
+				queryKey: ["projects", projectId, "conversations"],
+			});
+		} else {
+			qc.invalidateQueries({
+				queryKey: ["global-chat", "conversations", id],
+			});
+			qc.invalidateQueries({ queryKey: ["global-chat", "conversations"] });
+		}
+	};
+
+	// The Code Interpreter toggle obeys the same invariant as the new-dialog
+	// composer (see code-interpreter.tsx): an open dialog always offers it, and
+	// where the server would not honor it the pill stays visible but disabled,
+	// with the reason in its tooltip. "Would honor it" means a chat agent's
+	// conversation with no static environment attached — agent-runner's
+	// escalationConfig never escalates an environment-attached turn; an LLM or
+	// provider_cli agent is sandboxed on every turn already, an ACP agent runs on
+	// the user's own machine. A legacy "runs" conversation keeps the composer it
+	// had before this feature: no pill at all.
+	const isDialog = conversation?.source_channel === "chat";
+	const escalatable = sandboxEscalatable(agent, conversation);
+	const showCodeInterpreter = showsSandboxControl({
+		canControl,
+		isDialog,
+		escalatable,
+	});
+	const codeInterpreterEnabled = conversation?.code_interpreter === true;
+	// Enabling is what creates (on the server) the conversation's sandbox
+	// twin, so the returned row already names the agent the next turn runs
+	// in. Not optimistic on purpose: the banner and the toggle both claim
+	// "answers are executed", which is only true once the flag is stored.
+	const chatModeMut = useMutation({
+		meta: { success: "updated", subject: "conversation" },
+		mutationFn: (enabled: boolean) =>
+			projectId
+				? updateConversationChatMode(projectId, conversationId, enabled)
+				: updateGlobalConversationChatMode(conversationId, enabled),
+		onSuccess: (updated) => {
+			qc.setQueryData(
+				(projectId
+					? conversationQueryOptions(projectId, updated.id)
+					: globalConversationQueryOptions(updated.id)
+				).queryKey,
+				updated,
+			);
+			invalidate(updated.id);
+		},
+	});
+
+	const onNew = async (text: string, staged?: StagedSend) => {
+		if (!conversation) {
+			throw new Error(t("agents.conversationView.conversationEnded"));
+		}
+		// Snapshot now (not read again after any await) so a badge staged
+		// mid-send can't sneak into this message or get cleared under it.
+		const contextItems = useContextInjectionStore.getState().items;
+		// The files the composer already uploaded into this dialog. The ids are
+		// what the message names; agent-runner reads the bytes back.
+		const attachmentIds = staged?.attachmentIds ?? [];
+
+		setSendError(null);
+		optimistic.begin({ text, contextItems, attachmentIds });
+		// While the busy dialog is open the message hasn't been sent yet.
+		const busyHooks = {
+			onAsk: optimistic.discard,
+			onResume: () => optimistic.begin({ text, contextItems, attachmentIds }),
+		};
+		// Sending is the reader asking to see the reply: without this a reader
+		// who had scrolled up keeps `following` off, and everything that
+		// arrives afterwards (their own message included) is withheld.
+		jumpToLatest();
+		try {
+			if (!conversation.chat_session_id) {
+				// A conversation of a non-chat trigger type (task_assigned,
+				// comment_mention, etc.) — either ACP, or an LLM conversation
+				// attached to a static environment (see canReply's own doc
+				// comment) — reply in place on the same conversation_id rather
+				// than through a chat session. Routed through the same busy
+				// prompt as the chat-session branch below: the server enforces
+				// the exact same parallelism/folder capacity check on this
+				// resume path (see services/api's resumeConversationMessage).
+				await sendWithBusyPrompt(
+					(onBusy) =>
+						projectId
+							? sendConversationMessage(
+									projectId,
+									conversation.id,
+									text,
+									contextItems,
+									onBusy,
+									attachmentIds,
+								)
+							: sendGlobalConversationMessage(
+									conversation.id,
+									text,
+									contextItems,
+									onBusy,
+									attachmentIds,
+								),
+					busyHooks,
+				);
+				useContextInjectionStore.getState().clear();
+				invalidate();
+				return;
+			}
+
+			const chatSessionId = conversation.chat_session_id;
+			const result = await sendWithBusyPrompt(
+				(onBusy) =>
+					projectId
+						? sendChatMessage(projectId, conversation.agent_id, chatSessionId, {
+								message: text,
+								contextItems,
+								on_busy: onBusy,
+								attachment_ids: attachmentIds,
+							})
+						: sendGlobalChatMessage(chatSessionId, {
+								message: text,
+								contextItems,
+								on_busy: onBusy,
+								attachment_ids: attachmentIds,
+							}),
+				busyHooks,
+			);
+			useContextInjectionStore.getState().clear();
+			// The previous conversation may have already ended (explicitly
+			// stopped, or reaped after 3 minutes with no heartbeat) — replying
+			// then silently starts a fresh conversation server-side. Follow it,
+			// otherwise this view keeps polling the old (now terminal)
+			// conversation and the reply appears to vanish.
+			if (result.id !== conversationId) {
+				qc.setQueryData(
+					(projectId
+						? conversationQueryOptions(projectId, result.id)
+						: globalConversationQueryOptions(result.id)
+					).queryKey,
+					result,
+				);
+				optimistic.follow(result.id);
+				setConversationId(result.id);
+			}
+			invalidate(result.id);
+		} catch (err) {
+			optimistic.discard();
+			const key = chatSessionAccessDeniedKey(err);
+			if (key) {
+				setSendError(t(key));
+				return;
+			}
+			// Any other client error the API explained: show its message instead
+			// of dropping it as an unhandled rejection the person never sees.
+			const apiMessage = chatSessionApiErrorMessage(err);
+			if (apiMessage) {
+				setSendError(apiMessage);
+				return;
+			}
+			throw err;
+		}
+	};
+
+	const onCancel = async () => {
+		if (!conversation) return;
+		if (projectId) {
+			await pauseConversation(projectId, conversation.id);
+		} else {
+			await pauseGlobalConversation(conversation.id);
+		}
+		invalidate();
+	};
+
+	// Pings the agent-runner service every ~30s while this chat conversation is
+	// loaded, so its sandbox's idle timer never trips as long as this view
+	// stays open — mirrors the heartbeat in ai-chat-float.tsx. Only chat
+	// conversations have a sandbox that pauses between turns; task/comment
+	// triggered ones would just be a pointless no-op server-side. ACP
+	// conversations have no cloud sandbox to keep alive either (the user's
+	// local bridge daemon owns their lifecycle instead), so heartbeating one
+	// would just be a wasted round trip. Same for a conversation attached to a
+	// static environment (environment_id set): keepSandboxAlive's
+	// EnvironmentID guard in agent-runner never registers it in the
+	// paused-sandbox registry the heartbeat control message refreshes, so a
+	// heartbeat for one is a guaranteed no-op there too — its container's
+	// idle clock is driven by TouchEnvironment after each turn instead.
+	useEffect(() => {
+		if (
+			conversation?.trigger_type !== "chat_message" ||
+			isTerminal ||
+			isACP ||
+			conversation?.environment_id
+		)
+			return;
+		const ping = () => {
+			void (
+				projectId
+					? heartbeatConversation(projectId, conversationId)
+					: heartbeatGlobalConversation(conversationId)
+			).catch(() => {});
+		};
+		ping();
+		const interval = setInterval(ping, CONVERSATION_HEARTBEAT_INTERVAL_MS);
+		return () => clearInterval(interval);
+	}, [
+		conversation?.trigger_type,
+		conversation?.environment_id,
+		isTerminal,
+		isACP,
+		projectId,
+		conversationId,
+	]);
+
+	// Safety net for a dropped realtime message — see
+	// CONVERSATION_RECONCILE_INTERVAL_MS's doc comment. Re-invalidates exactly
+	// what an "agent.*" status event already invalidates (the conversation
+	// itself and its event window), so a socket miss self-heals within one
+	// tick instead of requiring a page reload. Only while genuinely in
+	// flight: a paused/terminal conversation has nothing new to reconcile.
+	useEffect(() => {
+		if (!isRunning) return;
+		const reconcile = () => {
+			void qc.invalidateQueries({
+				queryKey: projectId
+					? ["projects", projectId, "conversations", conversationId]
+					: ["global-chat", "conversations", conversationId],
+			});
+			void qc.invalidateQueries({
+				queryKey: conversationEventWindowKey(conversationId),
+			});
+		};
+		const interval = setInterval(reconcile, CONVERSATION_RECONCILE_INTERVAL_MS);
+		return () => clearInterval(interval);
+	}, [isRunning, projectId, conversationId, qc]);
+
+	if (convLoading || eventsLoading) {
+		return (
+			<div className="flex flex-col h-full gap-4 p-6">
+				<Skeleton className="h-10 w-full rounded-xl" />
+				<div className="space-y-4 flex-1">
+					{Array.from({ length: 4 }).map((_, i) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: skeleton
+						<Skeleton key={i} className="h-16 w-3/4 rounded-2xl" />
+					))}
+				</div>
+			</div>
+		);
+	}
+
+	if (!conversation) {
+		if (noPermission) {
+			return (
+				<div className="flex h-full flex-col items-center justify-center p-6">
+					<NoPermissionState
+						title={t("agents.conversationView.noPermission.title")}
+						description={t("agents.conversationView.noPermission.description")}
+					/>
+				</div>
+			);
+		}
+		return (
+			<div className="flex flex-col h-full items-center justify-center text-muted-foreground/50 gap-3">
+				<Bot className="size-10" />
+				<p className="text-sm">{t("agents.conversationView.notFound")}</p>
+			</div>
+		);
+	}
+
+	// A previously-loaded conversation whose access was revoked mid-session
+	// (or whose agent just became restricted) keeps its last-known data
+	// while a background refetch 403s — checked ahead of the generic failure
+	// fallback below so that case reads as a permission message, not as the
+	// agent run itself having failed.
+	if (noPermission) {
+		return (
+			<div className="flex h-full flex-col items-center justify-center p-6">
+				<NoPermissionState
+					title={t("agents.conversationView.noPermission.title")}
+					description={t("agents.conversationView.noPermission.description")}
+				/>
+			</div>
+		);
+	}
+
+	// Show the error fallback only when the conversation failed AND produced
+	// no visible messages. When messages exist, render the Thread normally so
+	// the user can trace what happened before the failure — the header's
+	// status badge and the bottom error footer already convey the failure.
+	// Skipped when canReply is true (an ACP conversation, or one attached to
+	// a static environment, both of which stay replyable straight through a
+	// failure) so the user can retry instead of hitting a dead end.
+	if (
+		isError ||
+		(conversation.status === "failed" && messages.length === 0 && !canReply)
+	) {
+		return (
+			<div className="flex flex-col h-full items-center justify-center gap-4 p-6">
+				<div className="flex size-12 items-center justify-center rounded-full bg-destructive/10">
+					<AlertTriangle className="size-6 text-destructive" />
+				</div>
+				<div className="text-center space-y-1">
+					<p className="text-sm font-medium text-destructive">
+						{t("agents.conversationView.failed")}
+					</p>
+					<p className="text-xs text-muted-foreground wrap-break-word">
+						{conversation.error_message ??
+							t("agents.conversationView.noOutput")}
+					</p>
+				</div>
+			</div>
+		);
+	}
+
+	const statusColor = CONVERSATION_STATUS_COLORS[conversation.status];
+	const statusLabel = CONVERSATION_STATUS_LABELS[conversation.status];
+
+	return (
+		<div className="flex flex-col h-full min-h-0">
+			{/* Header */}
+			<div className="shrink-0 border-b border-border/40 px-5 py-3 flex items-center gap-3 bg-background/80 backdrop-blur-sm">
+				<div className="flex items-center gap-2 min-w-0 flex-1">
+					<Bot className="size-4 text-primary shrink-0" />
+					<span className="text-sm font-medium truncate">
+						{conversation.trigger_type === "chat_message"
+							? t("agents.conversationView.chatSession")
+							: t("agents.conversationView.taskSession")}
+					</span>
+					<Badge
+						variant="outline"
+						className={cn("text-xs font-semibold shrink-0", statusColor)}
+					>
+						{statusLabel}
+					</Badge>
+				</div>
+
+				<div className="flex items-center gap-3 shrink-0">
+					{conversation.branch_name && (
+						<span className="flex items-center gap-1 text-xs text-muted-foreground">
+							<GitBranch className="size-3" />
+							{conversation.branch_name}
+						</span>
+					)}
+					{conversation.pr_url && (
+						<a
+							href={conversation.pr_url}
+							target="_blank"
+							rel="noreferrer"
+							className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+						>
+							<GitPullRequest className="size-3" />
+							{t("agents.conversationView.pr")}
+						</a>
+					)}
+					{projectId && conversation.environment_id && (
+						<Link
+							to="/projects/$projectId/environments/$environmentId/connect"
+							params={{
+								projectId,
+								environmentId: conversation.environment_id,
+							}}
+							className={buttonVariants({ variant: "outline", size: "sm" })}
+						>
+							<ExternalLink className="size-3" />
+							{t("agents.conversationView.connect")}
+						</Link>
+					)}
+					<ConversationControls
+						projectId={projectId}
+						conversation={conversation}
+						isACP={isACP}
+						canControl={canControl}
+					/>
+				</div>
+			</div>
+
+			{/* Thread */}
+			<div className="flex-1 min-h-0">
+				{/* A null value hides both the toggle and the banner — see
+				    code-interpreter.tsx's own doc comment. */}
+				<CodeInterpreterContext.Provider
+					value={
+						showCodeInterpreter
+							? {
+									enabled: codeInterpreterEnabled,
+									onToggle: (next) => chatModeMut.mutate(next),
+									pending: chatModeMut.isPending,
+									disabled: !escalatable,
+									hint: escalatable
+										? undefined
+										: t(sandboxUnavailableHintKey(agent)),
+								}
+							: null
+					}
+				>
+					<Thread
+						messages={messages}
+						isRunning={isRunning}
+						disabled={!canReply}
+						onSend={onNew}
+						onCancel={onCancel}
+						turnAnchor="bottom"
+						environmentReady={environmentReady}
+						artifactTaskLink={artifactTaskLink}
+						attachments={{
+							// A dialog this view can post to is a dialog it can put a
+							// file into: the upload route is gated by the same
+							// conversations:write (and a global dialog by ownership,
+							// which reaching this view already proves).
+							projectId: projectId ?? null,
+							conversationId,
+							canUpload: canControl,
+							shared: !!projectId,
+						}}
+						pendingLabel={
+							codeInterpreterEnabled && !environmentReady
+								? t("agents.thread.sandboxStarting")
+								: undefined
+						}
+						components={{ ComposerStart: CodeInterpreterToggleInline }}
+						composerBanner={<CodeInterpreterBanner />}
+						viewportHeader={
+							<LoadOlderEvents
+								hasOlder={hasOlder}
+								isLoadingOlder={isLoadingOlder}
+								loadOlder={loadOlder}
+							/>
+						}
+						viewportOverlay={
+							<>
+								{conversation.error_message && (
+									<ConversationErrorBox message={conversation.error_message} />
+								)}
+								{sendError && <ConversationErrorBox message={sendError} />}
+								<TailFollowIndicator
+									newBelow={newBelow}
+									setFollowing={setFollowing}
+									jumpToLatest={jumpToLatest}
+									jumpCount={jumpCount}
+								/>
+							</>
+						}
+					/>
+				</CodeInterpreterContext.Provider>
+			</div>
+			{agentBusyDialog}
+		</div>
+	);
+}

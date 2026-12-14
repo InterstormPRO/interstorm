@@ -1,0 +1,248 @@
+{
+	"activityPane": {
+		"resize": "Изменить размер панели активности",
+		"title": "Активность",
+		"actions": "Действия с записью",
+		"empty": "Активности пока нет",
+		"emptyComments": "Комментариев пока нет",
+		"showAllActivity": "Показать всю активность",
+		"filter": {
+			"label": "Фильтр активности",
+			"comments": "Комментарии",
+			"all": "Вся активность"
+		},
+		"editingComment": "Редактирование комментария...",
+		"cancel": "Отмена",
+		"sendHint": "⌘↵ для отправки",
+		"systemActor": "Система",
+		"editing": "Редактирование",
+		"edit": "Редактировать",
+		"delete": "Удалить",
+		"viewDiff": "Показать diff",
+		"revert": "Откатить",
+		"errors": {
+			"revertFailed": "Не удалось откатить. Попробуйте ещё раз."
+		}
+	},
+	"contentDiff": {
+		"emptyLine": "(пустая строка)",
+		"noDifferences": "Текстовых отличий нет",
+		"diffTooLarge": "Слишком большой diff для предпросмотра ({{lines}} строк)",
+		"collapsedLines": "Скрыто {{count}} неизменённых строк",
+		"changeDiff": "Diff изменений",
+		"removed": "Удалено",
+		"added": "Добавлено"
+	},
+	"home": {
+		"updateBanner": {
+			"title": "Доступно обновление",
+			"upstream": "ИнтерштормПРО выпустил версию {{version}}.",
+			"fork": "Доступна ваша версия {{version}}.",
+			"current": "У вас установлена {{version}}.",
+			"viewRelease": "Посмотреть выпуск",
+			"dismiss": "Закрыть"
+		},
+		"greeting": {
+			"morning": "Доброе утро",
+			"afternoon": "Добрый день",
+			"evening": "Добрый вечер",
+			"fallbackName": "привет"
+		},
+		"hero": {
+			"badge": "Рабочее пространство Scrumban",
+			"subtitleWithProjects_one": "У вас {{count}} активный проект. Продолжайте с того места, где остановились.",
+			"subtitleWithProjects_few": "У вас {{count}} активных проекта. Продолжайте с того места, где остановились.",
+			"subtitleWithProjects_many": "У вас {{count}} активных проектов. Продолжайте с того места, где остановились.",
+			"subtitleWithProjects_other": "У вас {{count}} активного проекта. Продолжайте с того места, где остановились.",
+			"subtitleEmpty": "Рабочее пространство готово. Создайте проект, пригласите команду и начинайте выпускать результат.",
+			"newProject": "Новый проект"
+		},
+		"stats": {
+			"projects": {
+				"label": "Проекты",
+				"subEmpty": "Проектов пока нет",
+				"subActive": "{{count}} активных"
+			},
+			"openTasks": {
+				"label": "Открытые задачи",
+				"sub": "Во всех проектах"
+			},
+			"teamMembers": {
+				"label": "Участники команды",
+				"sub": "Включая вас"
+			},
+			"aiAgents": {
+				"label": "AI-агенты",
+				"sub": "Не настроены",
+				"subActive": "{{count}} настроенных"
+			}
+		},
+		"myTasks": {
+			"title": "Мои задачи",
+			"subtitle": "Открытые задачи, назначенные вам, по всем проектам",
+			"emptyTitle": "Все выполнено",
+			"emptyDescription": "Сейчас вам не назначено ни одной открытой задачи.",
+			"loadError": "Не удалось загрузить ваши задачи. Попробуйте ещё раз.",
+			"loadMore": "Загрузить ещё",
+			"loading": "Загрузка…",
+			"calendar": {
+				"title": "Календарь",
+				"subtitle": "Назначенные вам задачи по датам, по всем проектам",
+				"previousMonth": "Предыдущий месяц",
+				"nextMonth": "Следующий месяц",
+				"today": "Сегодня",
+				"emptyMonth": "В этом месяце задач нет",
+				"unscheduledTitle": "Без срока",
+				"unscheduledDescription": "Задачи без даты начала или завершения",
+				"laneMeetings": "Встречи",
+				"laneTasks": "Задачи",
+				"partialMonth": "Показаны не все задачи этого периода.",
+				"day": {
+					"load_one": "{{count}} встреча · {{hours}} ч {{minutes}} мин",
+					"load_few": "{{count}} встречи · {{hours}} ч {{minutes}} мин",
+					"load_many": "{{count}} встреч · {{hours}} ч {{minutes}} мин",
+					"load_other": "{{count}} встречи · {{hours}} ч {{minutes}} мин",
+					"taskLoad_one": "{{count}} задача",
+					"taskLoad_few": "{{count}} задачи",
+					"taskLoad_many": "{{count}} задач",
+					"taskLoad_other": "{{count}} задачи",
+					"newMeeting": "Новая встреча",
+					"empty": "На этот день ничего не запланировано",
+					"allDayTask": "{{title}} — весь день",
+					"createAt": "Создать встречу на {{time}}",
+					"meetingLabel": "{{title}} в {{start}}",
+					"taskAt": "{{title}} — срок к {{time}}"
+				}
+			},
+			"view": {
+				"label": "Представление задач"
+			}
+		},
+		"projectsSection": {
+			"title": "Проекты",
+			"countInWorkspace_one": "{{count}} проект в рабочем пространстве",
+			"countInWorkspace_few": "{{count}} проекта в рабочем пространстве",
+			"countInWorkspace_many": "{{count}} проектов в рабочем пространстве",
+			"countInWorkspace_other": "{{count}} проекта в рабочем пространстве",
+			"newShort": "Новый",
+			"newProjectCard": "Новый проект",
+			"loadMore": "Загрузить ещё проекты",
+			"loadingMore": "Загрузка…"
+		},
+		"projectCard": {
+			"noDescription": "Без описания"
+		},
+		"gettingStarted": {
+			"title": "Начало работы",
+			"progress": "{{completed}} / {{total}}",
+			"subtitle": "Выполните эти шаги, чтобы раскрыть возможности ИнтерштормПРО.",
+			"steps": {
+				"createProject": {
+					"title": "Создайте первый проект",
+					"description": "Настройте scrumban-доску для управления работой команды."
+				},
+				"inviteTeam": {
+					"title": "Пригласите команду",
+					"description": "Добавьте людей и назначьте роли."
+				},
+				"configureAgent": {
+					"title": "Настройте AI-агента",
+					"description": "Подключите AI для автономного выполнения задач."
+				},
+				"runSprint": {
+					"title": "Запустите первый спринт",
+					"description": "Проведите задачи через цикл Plan → Act → Check → Adapt."
+				}
+			}
+		},
+		"quickActions": {
+			"title": "Быстрые действия",
+			"newProject": {
+				"label": "Новый проект",
+				"description": "Создать scrumban-доску"
+			},
+			"inviteTeam": {
+				"label": "Пригласить команду",
+				"description": "Добавить участников или агентов"
+			},
+			"addAiAgent": {
+				"label": "Добавить AI-агента",
+				"description": "Настроить автоматизацию"
+			}
+		},
+		"about": {
+			"title": "Как работает ИнтерштормПРО",
+			"descriptionLead": "Объединяйте человеческую креативность и скорость AI на общей scrumban-доске. Задачи проходят через",
+			"workflow": "Plan → Act → Check → Adapt",
+			"descriptionTrail": "с полной прозрачностью, кто — человек или AI — что сделал.",
+			"openSource": "Open source · Apache-2.0"
+		},
+		"createDialog": {
+			"title": "Новый проект",
+			"description": "Создайте scrumban-пространство для команды. После создания можно пригласить участников и настроить параметры.",
+			"nameLabel": "Название проекта *",
+			"namePlaceholder": "например, Platform v3",
+			"prefixLabel": "Префикс ID задач",
+			"prefixHint": "(например, PACA)",
+			"prefixPlaceholder": "PROJ",
+			"prefixExampleLead": "Задачи будут помечаться как",
+			"descriptionLabel": "Описание",
+			"optionalHint": "(необязательно)",
+			"descriptionPlaceholder": "О чём этот проект?",
+			"cancel": "Отмена",
+			"submit": "Создать проект",
+			"errors": {
+				"nameRequired": "Укажите название проекта.",
+				"nameTaken": "Проект с таким названием уже существует.",
+				"nameInvalid": "Название проекта пустое или некорректное.",
+				"prefixInvalid": "Префикс должен содержать 1–10 заглавных букв/цифр (например, PACA).",
+				"generic": "Что-то пошло не так. Попробуйте ещё раз."
+			}
+		},
+		"legacyPluginsBanner": {
+			"title_one": "Плагину нужно обновление",
+			"title_other": "Плагинам нужно обновление",
+			"description_one": "{{names}} всё ещё использует старую модель прав requirePermissions. Он продолжает работать, но его нельзя переустановить или обновить, пока автор не выпустит версию с requireActions.",
+			"description_other": "{{names}} всё ещё используют старую модель прав requirePermissions. Они продолжают работать, но их нельзя переустановить или обновить, пока авторы не выпустят версии с requireActions.",
+			"manage": "Управление плагинами",
+			"dismiss": "Скрыть"
+		}
+	},
+	"roleChange": {
+		"adding": "Добавить",
+		"removing": "Убрать",
+		"noChanges": "Изменений пока нет. Выберите или снимите роли выше."
+	},
+	"roleBadge": {
+		"fullAccess": "Полный доступ",
+		"builtIn": "Встроенная",
+		"default": "По умолчанию",
+		"current": "Текущая",
+		"noDescription": "Нет описания",
+		"noRoles": "Нет ролей",
+		"showMore": "Показать ещё роли (+{{count}})",
+		"allRoles": "Все роли ({{count}})"
+	},
+	"roleSelect": {
+		"searchLabel": "Поиск ролей",
+		"searchPlaceholder": "Поиск ролей…",
+		"clearSearch": "Очистить поиск",
+		"noMatch": "Нет ролей, соответствующих «{{query}}»",
+		"selectedCount": "Выбрано: {{count}}",
+		"minOne": "Требуется хотя бы одна роль.",
+		"clear": "Очистить",
+		"placeholder": "Выберите роли"
+	},
+	"askQuestion": {
+		"otherPlaceholder": "Или введите свой ответ…",
+		"submit": "Отправить ответ",
+		"submitAll": "Отправить ответы ({{answered}} из {{total}})",
+		"answerLine": "{{question}} — {{answer}}",
+		"skipped": "без ответа",
+		"answered": "Вы ответили: {{answer}}"
+	},
+	"paneResize": {
+		"sidebar": "Изменить размер боковой панели",
+		"taskColumn": "Изменить размер столбца задач"
+	}
+}

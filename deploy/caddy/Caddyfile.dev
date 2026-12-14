@@ -1,0 +1,193 @@
+# =============================================================================
+# Gateway Caddy configuration — DEVELOPMENT OVERRIDE
+# =============================================================================
+#
+# Identical to ../caddy/Caddyfile except the site address is hardcoded to
+# plain HTTP on :80 — the dev stack never performs ACME/HTTPS issuance.
+# Mounted by docker-compose.dev.yml; do not use in production.
+#
+# Caddy's reverse_proxy has no default read timeout (unlike nginx), so the
+# long-lived Vite HMR / WebSocket connections that used to require a dev-only
+# proxy_read_timeout override work unmodified — no other behavioral
+# differences remain between this file and the production config. Keep the
+# routing below in sync with ../caddy/Caddyfile.
+#
+# THIS FILE PREVIOUSLY DRIFTED: the /environments/*/terminal/ws route (the
+# browser terminal's WebSocket) was added to ../caddy/Caddyfile and
+# ../helm/interstorm/files/Caddyfile when that feature shipped, but not here — a
+# request to it fell through every handle block to the final catch-all
+# (reverse_proxy web:3000, the Vite dev server), which answers a WebSocket
+# upgrade it doesn't recognize with a plain 200 OK instead of erroring, so
+# the failure looked like a hang rather than a 404. Confirmed against a
+# live gateway container, not assumed. If a future route is added to the
+# production Caddyfile, add it here too in the same pass — don't rely on
+# noticing the drift later.
+#
+# Single public entrypoint for the Interstorm PRO stack:
+#
+#   /api/*          →  REST API service       (forwarded as-is, /api kept)
+#   /ws/*           →  Realtime service        (Socket.IO, /ws stripped)
+#   /agent-bridge/ws → agent-runner's local ACP bridge WebSocket (forwarded
+#                       as-is — see the note on this route below; this is a
+#                       dev-only cutover, not a signal that prod has moved)
+#   /environments/*/terminal/ws → agent-runner's static-environment browser
+#                       terminal WebSocket (forwarded as-is)
+#   /environments/*/stats/ws → agent-runner's static-environment live
+#                       usage-stats WebSocket (forwarded as-is)
+#   /storage/*      →  RustFS                  (/storage stripped)
+#   /plugins/*      →  Plugin frontend assets  (static files, or the API when PLUGINS_STORE=s3)
+#   /plugins-mcp/*  →  Plugin MCP bundles      (static files)
+#   /plugins-skills/* → Plugin Agent Skills bundles (static files)
+#   /*              →  Web application         (SPA with client-side routing;
+#                       Vite HMR WebSocket proxied automatically)
+# =============================================================================
+(plugin_mcp_skills_local) {
+	handle_path /plugins-mcp/* {
+		root * /var/www/plugins-mcp
+		header Cache-Control "public, max-age=900, immutable"
+		file_server
+	}
+
+	handle_path /plugins-skills/* {
+		root * /var/www/plugins-skills
+		header Cache-Control "public, max-age=900, immutable"
+		file_server
+	}
+}
+
+(plugin_frontend_local) {
+	handle_path /plugins/* {
+		root * /var/www/plugins
+
+		@wasm path *.wasm
+		header @wasm Content-Type "application/wasm"
+
+		# remoteEntry.js keeps its name across builds but not its contents (it
+		# lists the exposed components and hashed chunks), so it must be
+		# revalidated, not cached as immutable; the hashed chunks can be.
+		@remote_entry path */remoteEntry.js
+		@fingerprinted not path */remoteEntry.js
+		header @fingerprinted Cache-Control "public, max-age=900, immutable"
+		header @remote_entry Cache-Control "no-cache"
+		file_server
+	}
+}
+
+# PLUGINS_STORE=s3: bundles live in the private bucket, so the API streams
+# them (GET /api/v1/plugin-assets/<kind>/<plugin>/<file>) instead of this
+# gateway reading folders.
+(plugin_mcp_skills_s3) {
+	handle_path /plugins-mcp/* {
+		rewrite * /api/v1/plugin-assets/mcp{path}
+		reverse_proxy api:8080
+	}
+
+	handle_path /plugins-skills/* {
+		rewrite * /api/v1/plugin-assets/skills{path}
+		reverse_proxy api:8080
+	}
+}
+
+(plugin_frontend_s3) {
+	handle_path /plugins/* {
+		rewrite * /api/v1/plugin-assets/frontend{path}
+		reverse_proxy api:8080
+	}
+}
+
+# Pick the local or s3 variant from PLUGINS_STORE ("local" when unset).
+(mcp_skills_routes) {
+	import plugin_mcp_skills_{$PLUGINS_STORE:local}
+}
+
+:80 {
+	encode gzip
+
+	log {
+		output stdout
+	}
+
+	# -- Framing --------------------------------------------------------------
+	#
+	# The in-app preview dialog embeds the API's content endpoint in an <iframe>,
+	# which a blanket DENY refuses even from our own origin. Same-origin only on
+	# /api/*, matching the CSP `frame-ancestors 'self'` the API sets itself.
+	@api_frame path /api/*
+	@deny_frame not path /api/*
+	header @api_frame X-Frame-Options "SAMEORIGIN"
+	header @deny_frame X-Frame-Options "DENY"
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(self), microphone=(self), geolocation=()"
+		X-XSS-Protection "0"
+		-Server
+	}
+
+	@notStorage not path /storage/*
+	request_body @notStorage {
+		max_size 10MB
+	}
+
+	handle_path /storage/* {
+		reverse_proxy rustfs:9000 {
+			header_up Host rustfs:9000
+		}
+	}
+
+	handle_path /ws/* {
+		reverse_proxy realtime:3001
+	}
+
+	# LiveKit signaling only; WebRTC UDP media is published directly by the
+	# LiveKit service and must never be proxied through HTTP.
+	handle_path /livekit/* {
+		reverse_proxy livekit:7880
+	}
+
+	# Plugin frontend bundles: shared folder (PLUGINS_STORE=local) or the API
+	# (PLUGINS_STORE=s3) — see the plugin_frontend_* snippets at the top.
+	import plugin_frontend_{$PLUGINS_STORE:local}
+
+	import mcp_skills_routes
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+
+	# Scoped to exactly /agent-bridge/ws — /agent-bridge/status/* and
+	# /agent-bridge/disconnect/* are internal-only routes, not for public access.
+	#
+	# Points at agent-runner, the Go service that now owns this WebSocket
+	# endpoint (services/ai-agent, which used to serve it, has been fully
+	# removed — the prod Caddyfile points here too).
+	handle /agent-bridge/ws {
+		reverse_proxy agent-runner:8080
+	}
+
+	# The static-environment browser terminal's WebSocket — see
+	# ../caddy/Caddyfile's matching block for the full comment.
+	handle /environments/*/terminal/ws {
+		reverse_proxy agent-runner:8080
+	}
+
+	# The static-environment live usage-stats WebSocket — see
+	# ../caddy/Caddyfile's matching block for the full comment.
+	handle /environments/*/stats/ws {
+		reverse_proxy agent-runner:8080
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Internal-only port for GATEWAY_BASE_URL — see the matching block at the
+# bottom of ../caddy/Caddyfile for why this exists. Plain :80 here never gets
+# automatic HTTPS anyway, so this isn't strictly needed in dev, but is kept in
+# sync so GATEWAY_BASE_URL can point at the same http://gateway:8080 address
+# in every environment.
+:8080 {
+	import mcp_skills_routes
+}

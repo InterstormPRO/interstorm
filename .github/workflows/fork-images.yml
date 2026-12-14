@@ -1,0 +1,280 @@
+name: fork-images
+
+# Builds the six Interstorm PRO images from THIS fork and publishes them to GitHub
+# Container Registry, so a self-hosted install can run this fork's code without
+# building anything on the deploy host.
+#
+# Why a separate workflow instead of reusing cd.yml: cd.yml only triggers on
+# `release: published`, hardcodes ghcr.io/interstormpro in its promote-release and
+# helm-chart jobs, and needs DOCKERHUB_* secrets — none of which exists in a
+# fork, so it fails there. This workflow covers just what a fork deployment
+# needs: the six runtime images.
+#
+# Published on every push to master (and on demand, workflow_dispatch):
+#   ghcr.io/<owner>/interstorm-api:sha-<7>          … plus interstorm-web, interstorm-realtime,
+#   ghcr.io/<owner>/interstorm-api:latest              interstorm-agent-runner,
+#                                                interstorm-agent-server-goose and
+#                                                interstorm-doc-worker
+# <owner> is github.repository_owner lowercased (GHCR rejects uppercase repo
+# paths; the account is "InterstormPRO"). Every image is pushed under its immutable
+# sha-<7> tag first; the `latest` tag is moved only once all six succeeded, so
+# one broken service can never leave `latest` on a half-updated set (an install
+# pulls all six at `latest` in a single upgrade). sha-<7> still pins and rolls
+# back one exact commit.
+#
+# Consuming this from an install — the deployment files stay in branch mode,
+# only the image references change (deploy/README.md, "Building images from your
+# own fork"):
+#   INTERSTORM_SOURCE_REPO=<owner>/interstorm  INTERSTORM_SOURCE_REF=master
+#   INTERSTORM_IMAGE_PREFIX=ghcr.io/<owner>/interstorm
+#   INTERSTORM_AGENT_SERVER_IMAGE_PREFIX=ghcr.io/<owner>/interstorm
+#   INTERSTORM_API_IMAGE=ghcr.io/<owner>/interstorm-api:latest   (idem web, realtime,
+#     agent-runner and doc-worker; AGENT_SERVER_IMAGE=...-agent-server-goose:latest)
+#
+# One-time setup after the first successful run: make the six packages public
+# (profile → Packages → interstorm-* → Settings → Change visibility → Public), or a
+# deploy host has to `docker login ghcr.io` with a read:packages token. Packages
+# published by a public repository normally inherit that visibility, and an
+# anonymous manifest request returning 200 is the check for it.
+#
+# linux/amd64 only — the target is a single amd64 host; add linux/arm64 to the
+# `platforms` inputs (and budget double the build time) for arm64 hosts.
+#
+# apps/mcp reaches the two agent images from source, not from npm: each of them
+# builds with its own service directory as the context, so apps/mcp is
+# unreachable by COPY. The matrix therefore packs the built package into
+# services/{agent-server,agent-runner}/mcp-dist/ before those two builds, and
+# both Dockerfiles install that tarball over the npm package when it is present
+# (mcp-dist/ is empty in a plain checkout, so every other build path — compose
+# dev/prod, e2e, cd.yml, scripts/build-images.sh — keeps the npm install). The
+# promote job then starts both images and reads /opt/interstorm-mcp-fork-rev, failing
+# the run if the baked MCP server is not from this commit.
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer push supersedes an in-flight build of the same branch instead of
+# queueing behind it.
+concurrency:
+  group: fork-images-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  images:
+    name: Build ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    strategy:
+      # One failing image must not cancel the others — a single broken service
+      # should not block the five that are fine.
+      fail-fast: false
+      matrix:
+        include:
+          - image: api
+            context: services/api
+            dockerfile: services/api/Dockerfile
+            # services/api/Dockerfile reads INTERSTORM_VERSION at startup and shows it
+            # in the UI and logs. Upstream stamps a release tag here; the fork
+            # stamps <branch>-<run number>, so a running version can be traced
+            # back to the exact Actions run that produced it.
+            build_args: |
+              INTERSTORM_VERSION=${{ github.ref_name }}-${{ github.run_number }}
+              GOMAXPROCS=4
+              GOMEMLIMIT=6GiB
+              GOBUILD_P=4
+          - image: web
+            context: apps/web
+            dockerfile: apps/web/Dockerfile
+            build_args: ""
+          - image: realtime
+            context: services/realtime
+            dockerfile: services/realtime/Dockerfile
+            build_args: ""
+          - image: agent-runner
+            context: services/agent-runner
+            dockerfile: services/agent-runner/Dockerfile
+            build_args: ""
+          # The sandbox image agent-runner pulls lazily per conversation. Named
+          # "-agent-server-goose" to match what AGENT_SERVER_IMAGE expects.
+          - image: agent-server-goose
+            context: services/agent-server
+            dockerfile: services/agent-server/Dockerfile
+            build_args: ""
+          # The local reading tier of document automation (Tesseract plus
+          # pypdfium2 page rasterising). Upstream never publishes this image and
+          # leaves the compose service behind a profile, so a host that wants the
+          # tier has to build it; publishing it here is what lets install.sh and
+          # upgrade.sh turn the tier on without any build on the deploy host.
+          - image: doc-worker
+            context: services/doc-worker
+            dockerfile: services/doc-worker/Dockerfile
+            build_args: ""
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      # The fork's MCP server is built from apps/mcp for the two images that
+      # spawn it: agent-runner for chat turns, agent-server-goose for every
+      # sandboxed conversation (executor.interstormMCPBinPath's /usr/bin/interstorm).
+      - name: Set up Bun for the MCP build
+        if: matrix.image == 'agent-runner' || matrix.image == 'agent-server-goose'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.23"
+
+      - name: Cache Bun packages
+        if: matrix.image == 'agent-runner' || matrix.image == 'agent-server-goose'
+        uses: actions/cache@v5
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-mcp-${{ hashFiles('apps/mcp/bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-mcp-
+
+      # Packed from build/, whose own package.json already has the dev scripts
+      # stripped and `bin` pointed at ./index.js — so the tarball needs no
+      # devDependencies and runs no `prepare` script when the Dockerfile
+      # installs it. FORK_REV is the marker the promote job checks afterwards.
+      - name: Stage this fork's MCP server into the build context
+        if: matrix.image == 'agent-runner' || matrix.image == 'agent-server-goose'
+        run: |
+          set -euo pipefail
+          ( cd apps/mcp && bun install --frozen-lockfile && bun run build )
+          for target in services/agent-runner services/agent-server; do
+            ( cd apps/mcp/build && npm pack --pack-destination "../../../${target}/mcp-dist" >/dev/null )
+            printf '%s\n' "$GITHUB_SHA" > "${target}/mcp-dist/FORK_REV"
+            ls -l "${target}/mcp-dist"
+          done
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve image repository and tags
+        id: meta
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          echo "repo=${REGISTRY}/${owner}/interstorm-${{ matrix.image }}" >> "$GITHUB_OUTPUT"
+          echo "sha_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          platforms: linux/amd64
+          push: true
+          # Empty for every image but api — an unused build-arg would only warn.
+          build-args: ${{ matrix.build_args }}
+          # Immutable per-commit tag only — `latest` is promoted registry-side
+          # by the promote job below, once every image has built.
+          tags: |
+            ${{ steps.meta.outputs.repo }}:${{ steps.meta.outputs.sha_tag }}
+          # Source/revision labels link the published package back to this
+          # repository, which is what lets the package inherit repo visibility.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.title=interstorm-${{ matrix.image }}
+          # Per-image scope: one shared GHA cache namespace would make the six
+          # parallel builds evict each other's layers.
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+
+  promote:
+    name: Promote to latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Depends on the whole matrix: if any image failed, `latest` stays on the
+    # previous fully successful commit instead of a mixed set.
+    needs: images
+
+    steps:
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Runs before the retag: an image that silently fell back to the npm
+      # package fails here, so `latest` never moves onto it.
+      - name: Verify the fork MCP server is baked into the agent images
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short="${GITHUB_SHA::7}"
+          for image in agent-runner agent-server-goose; do
+            ref="${REGISTRY}/${owner}/interstorm-${image}:sha-${short}"
+            got="$(docker run --rm --entrypoint sh "${ref}" -c 'cat /opt/interstorm-mcp-fork-rev')"
+            if [ "${got}" != "${GITHUB_SHA}" ]; then
+              echo "::error::${image} carries MCP revision '${got}', expected '${GITHUB_SHA}'"
+              exit 1
+            fi
+            echo "${image}: MCP server from ${got} — ok"
+          done
+
+      - name: Retag every image as latest
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short="${GITHUB_SHA::7}"
+          for image in api web realtime agent-runner agent-server-goose doc-worker; do
+            docker buildx imagetools create \
+              -t "${REGISTRY}/${owner}/interstorm-${image}:latest" \
+              "${REGISTRY}/${owner}/interstorm-${image}:sha-${short}"
+          done
+
+  summary:
+    name: Published images
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: promote
+
+    steps:
+      - name: Write job summary
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          short="${GITHUB_SHA::7}"
+          {
+            echo "## Published to ${REGISTRY}/${owner}"
+            echo ""
+            echo "| repository | tags |"
+            echo "|---|---|"
+            for image in api web realtime agent-runner agent-server-goose doc-worker; do
+              echo "| interstorm-${image} | \`latest\`, \`sha-${short}\` |"
+            done
+            echo ""
+            echo "Upgrade an install that already points at these repositories:"
+            echo ""
+            echo '```bash'
+            echo 'cd /path/to/interstorm/install && bash upgrade.sh'
+            echo '```'
+            echo ""
+            echo "Pin or roll back one exact commit: set the matching \`INTERSTORM_*_IMAGE\`"
+            echo "(and \`AGENT_SERVER_IMAGE\`) in the install's \`.env\` to"
+            echo "\`${REGISTRY}/${owner}/interstorm-<image>:sha-${short}\`, then run"
+            echo "\`docker compose --env-file .env up -d\`."
+          } >> "$GITHUB_STEP_SUMMARY"

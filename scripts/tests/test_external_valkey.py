@@ -440,16 +440,16 @@ class DownloadSourceTests(unittest.TestCase):
     def test_custom_repository_release_urls(self):
         self.run_script(
             "install.sh",
-            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REPO="InterstormPRO/interstorm",
             INTERSTORM_VERSION="v1.2.3",
         )
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/docker-compose.yml",
-                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/Caddyfile",
-                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/livekit.yaml",
-                "https://github.com/Example-Fork/interstorm/releases/download/v1.2.3/init-kb-db.sh",
+                "https://github.com/InterstormPRO/interstorm/releases/download/v1.2.3/docker-compose.yml",
+                "https://github.com/InterstormPRO/interstorm/releases/download/v1.2.3/Caddyfile",
+                "https://github.com/InterstormPRO/interstorm/releases/download/v1.2.3/livekit.yaml",
+                "https://github.com/InterstormPRO/interstorm/releases/download/v1.2.3/init-kb-db.sh",
             ],
         )
         self.assertEqual(self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/interstormpro/interstorm-api:1.2.3")
@@ -457,7 +457,7 @@ class DownloadSourceTests(unittest.TestCase):
     def test_fork_branch_uses_raw_deploy_paths_and_custom_images(self):
         self.run_script(
             "install.sh",
-            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REPO="InterstormPRO/interstorm",
             INTERSTORM_SOURCE_REF="master",
             INTERSTORM_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
             INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
@@ -465,10 +465,10 @@ class DownloadSourceTests(unittest.TestCase):
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/docker-compose.prod.yml",
-                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/caddy/Caddyfile",
-                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/livekit/livekit.yaml",
-                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/kb/init-kb-db.sh",
+                "https://raw.githubusercontent.com/InterstormPRO/interstorm/master/deploy/docker-compose.prod.yml",
+                "https://raw.githubusercontent.com/InterstormPRO/interstorm/master/deploy/caddy/Caddyfile",
+                "https://raw.githubusercontent.com/InterstormPRO/interstorm/master/deploy/livekit/livekit.yaml",
+                "https://raw.githubusercontent.com/InterstormPRO/interstorm/master/deploy/kb/init-kb-db.sh",
             ],
         )
         self.assertEqual(
@@ -490,29 +490,29 @@ class DownloadSourceTests(unittest.TestCase):
         )
         self.assertEqual(self.env_value("COMPOSE_PROFILES"), "")
         self.assertEqual(self.env_value("DOC_WORKER_URL"), "")
-        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REPO"), "Example-Fork/interstorm")
+        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REPO"), "InterstormPRO/interstorm")
         self.assertEqual(self.env_value("INTERSTORM_SOURCE_REF"), "master")
 
     def test_upgrade_reuses_the_installers_persisted_branch(self):
         self.run_script(
             "install.sh",
-            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REPO="InterstormPRO/interstorm",
             INTERSTORM_SOURCE_REF="master",
         )
         self.run_script("upgrade.sh")
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/docker-compose.prod.yml",
-                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/caddy/Caddyfile",
-                "https://raw.githubusercontent.com/Example-Fork/interstorm/master/deploy/kb/init-kb-db.sh",
+                "https://raw.githubusercontent.com/InterstormPRO/interstorm/master/deploy/docker-compose.prod.yml",
+                "https://raw.githubusercontent.com/InterstormPRO/interstorm/master/deploy/caddy/Caddyfile",
+                "https://raw.githubusercontent.com/InterstormPRO/interstorm/master/deploy/kb/init-kb-db.sh",
             ],
         )
 
     def test_empty_ref_switches_to_releases_and_preserves_fork_images(self):
         self.run_script(
             "install.sh",
-            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REPO="InterstormPRO/interstorm",
             INTERSTORM_SOURCE_REF="master",
             INTERSTORM_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
             INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="ghcr.io/example-fork/interstorm",
@@ -521,9 +521,9 @@ class DownloadSourceTests(unittest.TestCase):
         self.assertEqual(
             self.downloaded_urls(),
             [
-                "https://github.com/Example-Fork/interstorm/releases/download/v2.0.0/docker-compose.yml",
-                "https://github.com/Example-Fork/interstorm/releases/download/v2.0.0/Caddyfile",
-                "https://github.com/Example-Fork/interstorm/releases/download/v2.0.0/init-kb-db.sh",
+                "https://github.com/InterstormPRO/interstorm/releases/download/v2.0.0/docker-compose.yml",
+                "https://github.com/InterstormPRO/interstorm/releases/download/v2.0.0/Caddyfile",
+                "https://github.com/InterstormPRO/interstorm/releases/download/v2.0.0/init-kb-db.sh",
             ],
         )
         self.assertEqual(
@@ -558,7 +558,7 @@ class DownloadSourceTests(unittest.TestCase):
         self.assertEqual(self.env_value("INTERSTORM_API_IMAGE"), "ghcr.io/interstormpro/interstorm-api:latest")
         output = self.run_script(
             "upgrade.sh",
-            INTERSTORM_SOURCE_REPO="Example-Fork/interstorm",
+            INTERSTORM_SOURCE_REPO="InterstormPRO/interstorm",
             INTERSTORM_SOURCE_REF="master",
         )
         self.assertIn("Fork images", output)
@@ -574,7 +574,7 @@ class DownloadSourceTests(unittest.TestCase):
         ):
             with self.subTest(name=name):
                 self.assertEqual(self.env_value(name), expected)
-        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REPO"), "Example-Fork/interstorm")
+        self.assertEqual(self.env_value("INTERSTORM_SOURCE_REPO"), "InterstormPRO/interstorm")
         self.assertEqual(self.env_value("INTERSTORM_SOURCE_REF"), "master")
 
         # The recorded source keeps a later plain run on the fork's images.

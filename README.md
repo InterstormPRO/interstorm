@@ -142,8 +142,8 @@ curl -fsSL https://github.com/InterstormPRO/interstorm/releases/latest/download/
 To install from a fork's `master` branch instead:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/install.sh | \
-  INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master bash
+curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/install.sh | \
+  INTERSTORM_SOURCE_REPO=InterstormPRO/interstorm INTERSTORM_SOURCE_REF=master bash
 ```
 
 The script walks you through configuration interactively and starts the full stack. Open `http://your-server-ip` when it finishes. Branch installs read the deployment files from that branch and record the source in `.env`; container images still come from the official repositories unless `INTERSTORM_IMAGE_PREFIX` and `INTERSTORM_AGENT_SERVER_IMAGE_PREFIX` are set — to run the branch's own code, build it locally with `scripts/build-images.sh` ([deploy/README.md](deploy/README.md#building-images-from-your-own-fork)). Video meetings are opt-in: answer the installer's "Enable video meetings?" prompt or set `INTERSTORM_MEETINGS=1` ([deploy/README.md](deploy/README.md#video-meetings-optional)).
@@ -185,8 +185,8 @@ bash upgrade.sh
 To upgrade from your fork's `master` branch, run this from the installation directory:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/upgrade.sh -o upgrade.sh
-INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh
+curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/upgrade.sh -o upgrade.sh
+INTERSTORM_SOURCE_REPO=InterstormPRO/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh
 ```
 
 Database migrations run automatically on API startup. Non-interactive (CI, AI agents): set `INTERSTORM_YES=1`, same as `install.sh` — see [deploy/README.md](deploy/README.md#upgrading-to-a-new-version) for the full env var reference, pinning a specific version, or passing through `--scale` flags.

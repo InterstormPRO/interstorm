@@ -29,8 +29,8 @@
 #
 # ── Fork branch ───────────────────────────────────────────────────────────────
 #   Fetch the script and deployment assets from a Git branch instead of a release:
-#   curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/upgrade.sh -o upgrade.sh
-#   INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh
+#   curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/upgrade.sh -o upgrade.sh
+#   INTERSTORM_SOURCE_REPO=InterstormPRO/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh
 #
 #   install.sh records the source in .env, so later upgrades can omit the two
 #   source variables unless you want to switch repositories or branches.
@@ -400,7 +400,7 @@ INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX:-gh
 INTERSTORM_AGENT_SERVER_IMAGE_PREFIX="${INTERSTORM_AGENT_SERVER_IMAGE_PREFIX%/}"
 
 if [[ ! "$INTERSTORM_SOURCE_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
-    die "Invalid INTERSTORM_SOURCE_REPO: expected GitHub owner/repository (for example Example-Fork/interstorm)."
+    die "Invalid INTERSTORM_SOURCE_REPO: expected GitHub owner/repository (for example InterstormPRO/interstorm)."
 fi
 if [[ -n "$INTERSTORM_SOURCE_REF" && ! "$INTERSTORM_SOURCE_REF" =~ ^[A-Za-z0-9._/+@-]+$ ]]; then
     die "Invalid INTERSTORM_SOURCE_REF: use a Git branch or tag without spaces, URL query characters, or backslashes."

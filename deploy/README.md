@@ -41,11 +41,11 @@ bash install.sh
 
 Set `INTERSTORM_SOURCE_REPO` and `INTERSTORM_SOURCE_REF` to download the installer and deployment
 assets from a Git branch instead of GitHub Releases. For example, from
-`Example-Fork/interstorm`'s `master` branch:
+`InterstormPRO/interstorm`'s `master` branch:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/install.sh | \
-  INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master bash
+curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/install.sh | \
+  INTERSTORM_SOURCE_REPO=InterstormPRO/interstorm INTERSTORM_SOURCE_REF=master bash
 ```
 
 Branch mode reads `deploy/docker-compose.prod.yml` and `deploy/caddy/Caddyfile`
@@ -58,8 +58,8 @@ By default the containers are the official `ghcr.io/interstormpro/interstorm-*` 
 images, point the installer at them as well:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/install.sh | \
-  INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master \
+curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/install.sh | \
+  INTERSTORM_SOURCE_REPO=InterstormPRO/interstorm INTERSTORM_SOURCE_REF=master \
   INTERSTORM_IMAGE_PREFIX=ghcr.io/example-fork/interstorm \
   INTERSTORM_AGENT_SERVER_IMAGE_PREFIX=ghcr.io/example-fork/interstorm bash
 ```
@@ -550,8 +550,8 @@ bash upgrade.sh
 From the directory containing `docker-compose.yml` and `.env`:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Example-Fork/interstorm/master/scripts/upgrade.sh -o upgrade.sh
-INTERSTORM_SOURCE_REPO=Example-Fork/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh
+curl -fsSL https://raw.githubusercontent.com/InterstormPRO/interstorm/master/scripts/upgrade.sh -o upgrade.sh
+INTERSTORM_SOURCE_REPO=InterstormPRO/interstorm INTERSTORM_SOURCE_REF=master bash upgrade.sh
 ```
 
 For an installation created by the fork-aware installer, the source variables are

@@ -92,7 +92,8 @@ var skillEntries = loadEntries([]skillEntry{
 	{Name: "data-analyst"},
 	{Name: "db-navigator"},
 	// Slice K of the Astro Sites plan: the site-making/design instruction for
-	// the create_site / generate_site_image / commit_site tools. Both flavors
+	// the create_site / duplicate_site / generate_site_image / commit_site
+	// tools. Both flavors
 	// — an external CLI reaches the same tools through the Interstorm PRO MCP
 	// server, and the in-product agent gets it from the attached site
 	// environment.

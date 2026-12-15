@@ -132,4 +132,4 @@ Do not create local files as a fallback.
 **Projects:** `list_projects` · `get_project` · `create_project` · `update_project`  
 **Comments:** `add_task_comment` · `update_task_comment` · `list_task_activities`  
 **Data (read-only):** `sql_list_connections` · `sql_list_tables` · `sql_table_schema` · `sql_query` · `onec_list_connections` · `onec_list_entities` · `onec_entity_data`
-**Sites:** `create_site` · `generate_site_image` · `commit_site` (follow `/interstorm-sites` before editing a site)
+**Sites:** `create_site` · `duplicate_site` · `generate_site_image` · `commit_site` (follow `/interstorm-sites` before editing a site)

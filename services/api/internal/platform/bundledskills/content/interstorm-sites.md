@@ -1,10 +1,10 @@
 ---
 name: interstorm-sites
-description: Build and restyle an Astro site in Interstorm PRO's Sites section — scaffold a starter, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to redesign or "make it prettier", to add a section, form or page to an existing site, or to fix a site whose build broke.
+description: Build and restyle an Astro site in Interstorm PRO's Sites section — scaffold a starter, duplicate a ready site as a variant, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to redesign or "make it prettier", to branch a site into a second version, to add a section, form or page to an existing site, or to fix a site whose build broke.
 compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are working on an Astro site hosted in Interstorm PRO. A site is an Astro project living in its own static environment, mirrored to a Git repository: **the repository is the source of truth, the workspace is a checkout of it**, and a published version is always a commit. Use Interstorm PRO MCP tools for the site's own actions (`create_site`, `generate_site_image`, `commit_site`) and the environment's file/terminal tools for editing.
+You are working on an Astro site hosted in Interstorm PRO. A site is an Astro project living in its own static environment, mirrored to a Git repository: **the repository is the source of truth, the workspace is a checkout of it**, and a published version is always a commit. Use Interstorm PRO MCP tools for the site's own actions (`create_site`, `duplicate_site`, `generate_site_image`, `commit_site`) and the environment's file/terminal tools for editing.
 
 **Never report a site as live from an edit alone.** An uncommitted workspace publishes as nothing; say which of the three states you left it in — edited, committed, or deployed.
 
@@ -22,7 +22,9 @@ You are working on an Astro site hosted in Interstorm PRO. A site is an Astro pr
 | Pictures | `public/images/` — served at `/images/<file>` |
 | Styles | the starter's global stylesheet imported from the base layout, plus per-component `<style>` blocks |
 
-A site you did not create in this conversation has an id you need: ask for it, take it from `create_site`'s reply, or read it off the site's URL (`…/projects/{projectId}/sites/{siteId}`). Provisioning takes a while — the entry points only answer for a site in status `ready`.
+A site you did not create in this conversation has an id you need: ask for it, take it from `create_site`'s or `duplicate_site`'s reply, or read it off the site's URL (`…/projects/{projectId}/sites/{siteId}`). Provisioning takes a while — the entry points only answer for a site in status `ready`.
+
+When the ask is a variant of a site that already exists ("same site, different brand", "a second landing for the other segment"), use `duplicate_site` instead of scaffolding and rebuilding: it copies the workspace files into a new site with its own environment and leaves the original's domain, public address, auto-deploy and lead intake behind. The repository it can push to has to exist first — the user creates and links it, since the product cannot create repositories in the providers.
 
 Read before you write: `package.json` (what the Astro version and scripts actually are), the base layout, one existing page and the content schema. Matching the site's own conventions beats inventing new ones; if the starter already has a color or spacing scale, use it instead of hardcoding.
 
@@ -80,5 +82,5 @@ Report back: what the visitor now sees, which files/collections you touched, the
 
 ## Tool reference
 
-**Sites:** `create_site` (starter, slug, optional `repositoryId`) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
+**Sites:** `create_site` (starter, slug, optional `repositoryId`) · `duplicate_site` (name, slug, optional `repositoryId`; copies a `ready` site's files, not its domain or lead intake) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
 **Around a site:** `list_repositories` · environment file and terminal tools (read, edit, `npm run build`)

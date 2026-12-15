@@ -1451,6 +1451,22 @@
 				"sshNotReloaded": "configuration écrite mais non rechargée",
 				"sshCertIssued": "certificat émis",
 				"sshCertNote": "certificat : {{note}}"
+			},
+			"preview": {
+				"title": "Aperçu",
+				"description": "Le serveur de développement en direct de l'espace de travail du site. Le lancer compile le site sur place — le premier lancement peut prendre une minute.",
+				"start": "Lancer l'aperçu",
+				"starting": "Démarrage…",
+				"startingLong": "Démarrage du serveur de développement — le premier lancement peut prendre jusqu'à une minute.",
+				"restart": "Redémarrer",
+				"openNew": "Ouvrir dans un nouvel onglet",
+				"reload": "Recharger",
+				"clickHint": "Cliquez sur tout élément que le site marque comme éditable pour mettre son champ en focus dans l'éditeur ci-dessous.",
+				"error": "L'aperçu a échoué — voir le message ci-dessus pour la sortie du serveur de développement.",
+				"failedTitle": "Échec du démarrage de l'aperçu",
+				"failedHint": "Le serveur de développement n'a pas démarré dans l'environnement du site — vérifiez l'espace de travail (terminal) et réessayez.",
+				"noForwardHost": "Ce déploiement ne publie pas d'adresses de port-forwarding, l'iframe de l'aperçu n'a donc aucun pointeur.",
+				"readOnly": "L'aperçu nécessite un accès en écriture à l'espace de travail du site."
 			}
 		}
 	},

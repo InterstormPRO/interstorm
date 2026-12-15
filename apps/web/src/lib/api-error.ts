@@ -426,6 +426,9 @@ export const ApiErrorCode = {
 	ContentEntryInvalid: "CONTENT_ENTRY_INVALID",
 	// The content operation failed inside the site's environment.
 	ContentExecFailed: "CONTENT_EXEC_FAILED",
+	// The site's astro dev server did not come up inside its environment
+	// (the CMS preview — growth-plan slice J, site-preview-panel.tsx).
+	PreviewFailed: "PREVIEW_FAILED",
 	// Publish pipeline (slice C) — see components/projects/sites/* deploy
 	// section and site-api.ts.
 	// The requested publish target does not exist or is not visible here.

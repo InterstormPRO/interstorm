@@ -1449,6 +1449,22 @@
 				"sshNotReloaded": "configuración escrita pero no recargada",
 				"sshCertIssued": "certificado emitido",
 				"sshCertNote": "certificado: {{note}}"
+			},
+			"preview": {
+				"title": "Vista previa",
+				"description": "El servidor de desarrollo en vivo del espacio de trabajo del sitio. Iniciarla compila el sitio en el lugar — el primer inicio puede tardar un minuto.",
+				"start": "Iniciar vista previa",
+				"starting": "Iniciando…",
+				"startingLong": "Iniciando el servidor de desarrollo — el primer inicio puede tardar hasta un minuto.",
+				"restart": "Reiniciar",
+				"openNew": "Abrir en una pestaña nueva",
+				"reload": "Recargar",
+				"clickHint": "Haz clic en cualquier elemento que el sitio marque como editable para enfocar su campo en el editor de abajo.",
+				"error": "La vista previa falló — mira el mensaje de arriba para ver la salida del servidor de desarrollo.",
+				"failedTitle": "No se pudo iniciar la vista previa",
+				"failedHint": "El servidor de desarrollo no se levantó en el entorno del sitio — revisa el espacio de trabajo (terminal) e inténtalo de nuevo.",
+				"noForwardHost": "Este despliegue no publica direcciones de port-forwarding, así que el iframe de la vista previa no tiene a dónde apuntar.",
+				"readOnly": "La vista previa necesita acceso de escritura al espacio de trabajo del sitio."
 			}
 		}
 	},

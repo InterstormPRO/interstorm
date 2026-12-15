@@ -1449,6 +1449,22 @@
 				"sshNotReloaded": "config written but not reloaded",
 				"sshCertIssued": "certificate issued",
 				"sshCertNote": "certificate: {{note}}"
+			},
+			"preview": {
+				"title": "Preview",
+				"description": "The live dev server of the site's workspace. Starting it compiles the site in place — the first start can take a minute.",
+				"start": "Start preview",
+				"starting": "Starting…",
+				"startingLong": "Starting the dev server — the first start can take up to a minute.",
+				"restart": "Restart",
+				"openNew": "Open in a new tab",
+				"reload": "Reload",
+				"clickHint": "Click any element the site marks as editable to focus its field in the editor below.",
+				"error": "The preview failed — see the message above for the dev server's output.",
+				"failedTitle": "Preview failed to start",
+				"failedHint": "The dev server did not come up in the site's environment — check the workspace (terminal) and try again.",
+				"noForwardHost": "This deployment does not publish port-forward addresses, so the preview iframe has nowhere to point.",
+				"readOnly": "Preview needs write access to the site's workspace."
 			}
 		}
 	},

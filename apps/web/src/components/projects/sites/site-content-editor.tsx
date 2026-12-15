@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FilePlus2, FileText, RefreshCw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Button } from "@/components/ui/button";
@@ -37,23 +37,32 @@ import {
 import { cn } from "@/lib/utils";
 
 // The CMS editor over a site's Astro content collections (slice B of the
-// Astro Sites plan): collection tabs, the entry file list and forms
-// rendered from the dumped Zod schemas (JSON-Schema form — see
-// site-api.ts's ContentSchemaNode). Saving validates inside the site's
-// environment against the real schema and auto-commits when a Git
-// repository is linked; a schema refusal surfaces as the global error
+// Astro Sites plan, extended by slice J of the growth plan): collection
+// tabs, the entry file list and forms rendered from the dumped Zod schemas
+// (JSON-Schema form — see site-api.ts's ContentSchemaNode). Saving validates
+// inside the site's environment against the real schema and auto-commits when
+// a Git repository is linked; a schema refusal surfaces as the global error
 // toast (CONTENT_ENTRY_INVALID carries the zod message).
+//
+// Click-to-edit (slice J): every field carries its key as data-paca-field —
+// the same marker the preview iframe's runtime reads — so clicking an element
+// in the preview focuses the matching control here (focusedField), and
+// focusing a control outlines the element in the preview.
 export function SiteContentEditor({
 	projectId,
 	siteId,
 	canWrite,
+	focusedField,
 }: {
 	projectId: string;
 	siteId: string;
 	canWrite: boolean;
+	/** The field a preview click reported — scrolled to and outlined. */
+	focusedField?: string;
 }) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
+	const formRef = useRef<HTMLDivElement | null>(null);
 	const { data: collections, isLoading } = useQuery(
 		contentCollectionsQueryOptions(projectId, siteId),
 	);
@@ -91,6 +100,31 @@ export function SiteContentEditor({
 	useEffect(() => {
 		if (entryQuery.data?.data) setValues(entryQuery.data.data);
 	}, [entryQuery.data]);
+
+	// Click-to-edit (preview -> editor): a preview click reported a field —
+	// scroll its control into view and outline it briefly. The attribute
+	// value is untrusted (it comes from the preview), so the match compares
+	// the attribute directly instead of interpolating it into a selector.
+	useEffect(() => {
+		if (!focusedField) return;
+		const root = formRef.current;
+		if (!root) return;
+		let target: HTMLElement | null = null;
+		for (const el of root.querySelectorAll<HTMLElement>("[data-paca-field]")) {
+			if (el.getAttribute("data-paca-field") === focusedField) {
+				target = el;
+				break;
+			}
+		}
+		if (!target) return;
+		target.scrollIntoView({ behavior: "smooth", block: "center" });
+		target.classList.add("ring-2", "ring-primary", "rounded-lg");
+		const timer = window.setTimeout(
+			() => target?.classList.remove("ring-2", "ring-primary", "rounded-lg"),
+			1500,
+		);
+		return () => window.clearTimeout(timer);
+	}, [focusedField]);
 
 	const saveMutation = useMutation({
 		meta: { success: "saved", subject: "site" },
@@ -238,7 +272,7 @@ export function SiteContentEditor({
 							<Skeleton className="h-8 w-2/3 rounded-lg" />
 						</div>
 					) : (
-						<div className="space-y-4">
+						<div className="space-y-4" ref={formRef}>
 							<p className="text-xs font-mono text-muted-foreground truncate">
 								{entryPath}
 							</p>
@@ -381,7 +415,7 @@ function SchemaFields({
 					</Label>
 				);
 				return (
-					<div key={key} className="space-y-1.5">
+					<div key={key} className="space-y-1.5" data-paca-field={key}>
 						{label}
 						{node.description && (
 							<p className="text-xs text-muted-foreground">

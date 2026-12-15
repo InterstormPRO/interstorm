@@ -322,6 +322,23 @@ export const contentEntryQueryOptions = (
 		enabled: path.length > 0,
 	});
 
+// ── Preview (the CMS preview — growth-plan slice J) ───────────────────────────
+
+// ensureSitePreview brings the site's astro dev server up inside its
+// environment (and wires the click-to-edit integration into the Astro
+// config). The panel then exposes the dev port through the environment's
+// port forwarding — this call only makes the server answer on 4321. A
+// server that never comes up surfaces as PREVIEW_FAILED (502).
+export async function ensureSitePreview(
+	projectId: string,
+	siteId: string,
+): Promise<{ ready: boolean; port: number }> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ ready: boolean; port: number }>
+	>(`/projects/${projectId}/sites/${siteId}/preview`);
+	return data.data;
+}
+
 // ── Publish (publish targets and the deploy ledger — slice C) ─────────────────
 
 // Mirrors dto.PublishTargetResponse. The sealed credential never travels

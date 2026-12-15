@@ -8,6 +8,7 @@ import { SiteContentEditor } from "@/components/projects/sites/site-content-edit
 import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
 import { SiteHostingPanel } from "@/components/projects/sites/site-hosting-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
+import { SitePreviewPanel } from "@/components/projects/sites/site-preview-panel";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -88,6 +89,12 @@ function SiteDetailPage() {
 	});
 
 	const [deleteOpen, setDeleteOpen] = useState(false);
+	// Click-to-edit (slice J): the field a preview click reported — shared
+	// between the preview iframe (which highlights the element) and the
+	// content editor (which focuses the matching control).
+	const [focusedField, setFocusedField] = useState<string | undefined>(
+		undefined,
+	);
 
 	if (isPermissionsLoading || isLoading) {
 		return (
@@ -293,6 +300,26 @@ function SiteDetailPage() {
 					/>
 				</div>
 
+				{/* Preview — the live astro dev server of the site's workspace
+				    (growth-plan slice J): the panel starts it, exposes its port
+				    through the environment's port forwarding and embeds the
+				    iframe; clicking a marked element focuses the editor's field. */}
+				{site.status === "ready" && site.environment_id && (
+					<div className="space-y-2">
+						<h2 className="text-sm font-medium">
+							{t("sites.detail.preview.title")}
+						</h2>
+						<SitePreviewPanel
+							projectId={projectId}
+							siteId={siteId}
+							environmentId={site.environment_id}
+							canWrite={canWrite}
+							focusedField={focusedField}
+							onFieldFocus={(field) => setFocusedField(field)}
+						/>
+					</div>
+				)}
+
 				{/* Content — the CMS editor over the site's Astro collections.
 				    Only a ready site has a workspace to dump schemas from. */}
 				{site.status === "ready" && (
@@ -304,6 +331,7 @@ function SiteDetailPage() {
 							projectId={projectId}
 							siteId={siteId}
 							canWrite={canWrite}
+							focusedField={focusedField}
 						/>
 					</div>
 				)}

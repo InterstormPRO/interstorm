@@ -1449,6 +1449,22 @@
 				"sshNotReloaded": "配置已写入但未重载",
 				"sshCertIssued": "证书已签发",
 				"sshCertNote": "证书：{{note}}"
+			},
+			"preview": {
+				"title": "预览",
+				"description": "网站工作区的实时 dev 服务器。启动会在本地编译网站 — 首次启动可能需要一分钟。",
+				"start": "启动预览",
+				"starting": "正在启动…",
+				"startingLong": "正在启动 dev 服务器 — 首次启动可能需要最多一分钟。",
+				"restart": "重新启动",
+				"openNew": "在新标签页中打开",
+				"reload": "刷新",
+				"clickHint": "点击网站标记为可编辑的元素，即可在下方编辑器中聚焦对应字段。",
+				"error": "预览失败 — dev 服务器的输出请参见上方消息。",
+				"failedTitle": "预览启动失败",
+				"failedHint": "dev 服务器未在网站环境中启动 — 请检查工作区（终端）并重试。",
+				"noForwardHost": "此部署未发布端口转发地址，预览 iframe 没有可指向的目标。",
+				"readOnly": "预览需要网站工作区的写入权限。"
 			}
 		}
 	},

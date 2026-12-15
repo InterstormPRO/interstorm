@@ -1449,6 +1449,22 @@
 				"sshNotReloaded": "cấu hình đã ghi nhưng chưa tải lại",
 				"sshCertIssued": "đã cấp chứng chỉ",
 				"sshCertNote": "chứng chỉ: {{note}}"
+			},
+			"preview": {
+				"title": "Xem trước",
+				"description": "Máy chủ dev trực tiếp của không gian làm việc trang web. Khởi động sẽ biên dịch trang tại chỗ — lần khởi động đầu có thể mất một phút.",
+				"start": "Bắt đầu xem trước",
+				"starting": "Đang khởi động…",
+				"startingLong": "Đang khởi động máy chủ dev — lần đầu có thể mất đến một phút.",
+				"restart": "Khởi động lại",
+				"openNew": "Mở trong tab mới",
+				"reload": "Tải lại",
+				"clickHint": "Nhấp vào phần tử mà trang đánh dấu là có thể chỉnh sửa để tập trung trường tương ứng trong trình chỉnh sửa bên dưới.",
+				"error": "Xem trước thất bại — xem thông báo bên trên để biết đầu ra của máy chủ dev.",
+				"failedTitle": "Không thể khởi động xem trước",
+				"failedHint": "Máy chủ dev không chạy trong môi trường của trang — hãy kiểm tra không gian làm việc (terminal) và thử lại.",
+				"noForwardHost": "Bản triển khai này không công bố địa chỉ port-forwarding nên iframe xem trước không có đích đến.",
+				"readOnly": "Xem trước cần quyền ghi vào không gian làm việc của trang."
 			}
 		}
 	},

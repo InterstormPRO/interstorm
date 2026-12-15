@@ -1361,6 +1361,13 @@
 				"noDeploys": "デプロイはまだありません — サイトを公開すると履歴が表示されます。",
 				"publish": "公開",
 				"publishing": "公開中…",
+				"autoDeploy": "プッシュ時に自動デプロイ",
+				"autoDeployHint": "初回のデプロイ成功後、サイトのリポジトリへのプッシュごとに再ビルドし、最後成功した先へ送ります。ビルド失敗は現行バージョンを落としません。",
+				"autoDeployNoRepo": "自動デプロイを有効にするにはGitリポジトリを連携してください。",
+				"rollback": "ロールバック",
+				"rollingBack": "ロールバック中…",
+				"rollbackOf": "{{sha}}からのロールバック",
+				"rollbackBadge": "ロールバック",
 				"status": {
 					"pending": "待機中",
 					"running": "ビルド中",

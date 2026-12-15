@@ -1361,6 +1361,13 @@
 				"noDeploys": "暂无部署记录——发布站点后即可查看日志。",
 				"publish": "发布",
 				"publishing": "发布中…",
+				"autoDeploy": "推送时自动部署",
+				"autoDeployHint": "首次部署成功后，每次推送到站点仓库都会重新构建并发送到最近一次成功的目标。构建失败不会下线当前版本。",
+				"autoDeployNoRepo": "关联 Git 仓库以启用自动部署。",
+				"rollback": "回滚",
+				"rollingBack": "回滚中…",
+				"rollbackOf": "回滚自 {{sha}}",
+				"rollbackBadge": "回滚",
 				"status": {
 					"pending": "等待中",
 					"running": "构建中",

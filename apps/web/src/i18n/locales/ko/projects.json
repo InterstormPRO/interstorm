@@ -1361,6 +1361,13 @@
 				"noDeploys": "아직 배포가 없습니다 — 사이트를 게시하면 기록이 표시됩니다.",
 				"publish": "게시",
 				"publishing": "게시 중…",
+				"autoDeploy": "푸시 시 자동 배포",
+				"autoDeployHint": "첫 번째 배포가 성공한 후, 사이트 저장소의 모든 푸시가 재빌드되어 마지막으로 성공한 대상으로 전송됩니다. 빌드 실패는 현재 버전을 내리지 않습니다.",
+				"autoDeployNoRepo": "자동 배포를 활성화하려면 Git 저장소를 연결하세요.",
+				"rollback": "롤백",
+				"rollingBack": "롤백 중…",
+				"rollbackOf": "{{sha}}에서 롤백",
+				"rollbackBadge": "롤백",
 				"status": {
 					"pending": "대기 중",
 					"running": "빌드 중",

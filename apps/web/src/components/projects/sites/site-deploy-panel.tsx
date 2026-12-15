@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Rocket, Trash2, Upload } from "lucide-react";
+import { Rocket, RotateCcw, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -33,13 +33,19 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { notifyError } from "@/lib/notify";
 import {
 	createPublishTarget,
 	deletePublishTarget,
 	deploysQueryOptions,
 	publishSite,
 	publishTargetsQueryOptions,
+	rollbackDeploy,
+	type Site,
+	type SiteDeploy,
 	sitesKey,
+	updateSite,
 } from "@/lib/site-api";
 import { cn } from "@/lib/utils";
 
@@ -49,14 +55,18 @@ import { cn } from "@/lib/utils";
 // (deploysQueryOptions), so the row walks pending → running → success/failed
 // without a manual refresh. Target management reuses the connections
 // permissions on the API side — canManageTargets gates the affordances.
+// Slice G adds the auto-deploy switch (every push rebuilds after the first
+// successful deploy) and the per-row rollback button.
 export function SiteDeployPanel({
 	projectId,
 	siteId,
+	site,
 	canWrite,
 	canManageTargets,
 }: {
 	projectId: string;
 	siteId: string;
+	site: Site;
 	canWrite: boolean;
 	canManageTargets: boolean;
 }) {
@@ -89,9 +99,44 @@ export function SiteDeployPanel({
 		},
 	});
 
+	// Slice G: the auto-deploy switch lives on the site row itself (PATCH
+	// site), so the site query is the one to refresh.
+	const autoDeployMutation = useMutation({
+		meta: { success: "updated", subject: "site" },
+		mutationFn: (auto_deploy: boolean) =>
+			updateSite(projectId, siteId, { auto_deploy }),
+		onSuccess: () => {
+			void qc.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId],
+			});
+		},
+		onError: (error) => notifyError(error),
+	});
+
+	// Slice G: rollback rebuilds from a successful deploy's commit and
+	// ships it to that deploy's destination — the ledger refetch picks the
+	// new row up right away.
+	const rollbackMutation = useMutation({
+		meta: { success: "started", subject: "site" },
+		mutationFn: (deployId: string) =>
+			rollbackDeploy(projectId, siteId, deployId),
+		onSuccess: () => {
+			void qc.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "deploys"],
+			});
+		},
+		onError: (error) => notifyError(error),
+	});
+
 	const deploys = deploysPage?.items ?? [];
 	const targetName = (id: string | null) =>
 		id ? (targets?.find((x) => x.id === id)?.name ?? "—") : "—";
+	// The commit a rollback row was rebuilt from, for its badge — empty
+	// when the source row sits off the current ledger page.
+	const rollbackSourceSha = (d: SiteDeploy) => {
+		const src = deploys.find((x) => x.id === d.rollback_of);
+		return src?.commit_sha ? src.commit_sha.slice(0, 7) : "";
+	};
 
 	if (targetsLoading || deploysLoading) {
 		return (
@@ -159,6 +204,33 @@ export function SiteDeployPanel({
 				)}
 			</div>
 
+			{/* Auto-deploy (slice G): once the first deploy succeeded, every
+			    push to the site's repository rebuilds and ships to the last
+			    successful destination. The switch needs a linked repository —
+			    without one the backend has nothing to trigger on. */}
+			{canWrite && (
+				<div className="flex items-start justify-between gap-4 px-5 py-3.5">
+					<div>
+						<Label htmlFor="site-auto-deploy">
+							{t("sites.detail.deploy.autoDeploy")}
+						</Label>
+						<p className="text-xs text-muted-foreground mt-0.5">
+							{site.repository_id
+								? t("sites.detail.deploy.autoDeployHint")
+								: t("sites.detail.deploy.autoDeployNoRepo")}
+						</p>
+					</div>
+					<Switch
+						id="site-auto-deploy"
+						checked={site.auto_deploy}
+						disabled={!site.repository_id || autoDeployMutation.isPending}
+						onCheckedChange={(checked) =>
+							autoDeployMutation.mutate(checked === true)
+						}
+					/>
+				</div>
+			)}
+
 			{/* Target management — the visible targets with their delete
 			    affordance (creating lives in NewTargetDialog; editing the
 			    non-secret config goes through the API for now). */}
@@ -215,6 +287,33 @@ export function SiteDeployPanel({
 									<span className="text-xs font-mono text-muted-foreground">
 										{d.commit_sha.slice(0, 7)}
 									</span>
+								)}
+								{d.rollback_of && (
+									<Badge variant="secondary" className="text-[10px]">
+										{rollbackSourceSha(d)
+											? t("sites.detail.deploy.rollbackOf", {
+													sha: rollbackSourceSha(d),
+												})
+											: t("sites.detail.deploy.rollbackBadge")}
+									</Badge>
+								)}
+								{canWrite && d.status === "success" && d.commit_sha && (
+									<Button
+										variant="ghost"
+										size="sm"
+										className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+										onClick={() => rollbackMutation.mutate(d.id)}
+										disabled={
+											rollbackMutation.isPending &&
+											rollbackMutation.variables === d.id
+										}
+									>
+										<RotateCcw className="size-3 mr-1" />
+										{rollbackMutation.isPending &&
+										rollbackMutation.variables === d.id
+											? t("sites.detail.deploy.rollingBack")
+											: t("sites.detail.deploy.rollback")}
+									</Button>
 								)}
 								<span className="text-xs text-muted-foreground ml-auto">
 									{new Date(d.created_at).toLocaleString()}

@@ -1363,6 +1363,13 @@
 				"noDeploys": "Aucune publication pour l'instant — publiez le site pour voir le journal.",
 				"publish": "Publier",
 				"publishing": "Publication…",
+				"autoDeploy": "Déploiement automatique sur push",
+				"autoDeployHint": "Après le premier déploiement réussi, chaque push vers le dépôt du site reconstruit et publie vers la dernière cible réussie. Un build en échec ne prend jamais la version en ligne.",
+				"autoDeployNoRepo": "Liez un dépôt Git pour activer le déploiement automatique.",
+				"rollback": "Restaurer",
+				"rollingBack": "Restauration…",
+				"rollbackOf": "Restauration de {{sha}}",
+				"rollbackBadge": "Restauration",
 				"status": {
 					"pending": "En attente",
 					"running": "Compilation",

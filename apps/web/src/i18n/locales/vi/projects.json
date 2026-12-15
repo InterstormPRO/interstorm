@@ -1361,6 +1361,13 @@
 				"noDeploys": "Chưa có lần triển khai nào — hãy xuất bản trang web để xem nhật ký.",
 				"publish": "Xuất bản",
 				"publishing": "Đang xuất bản…",
+				"autoDeploy": "Tự động triển khai khi push",
+				"autoDeployHint": "Sau lần triển khai thành công đầu tiên, mỗi lần push vào kho lưu trữ của site sẽ build lại và gửi đến đích thành công cuối cùng. Build lỗi không làm mất phiên bản đang chạy.",
+				"autoDeployNoRepo": "Liên kết kho lưu trữ Git để bật tự động triển khai.",
+				"rollback": "Khôi phục",
+				"rollingBack": "Đang khôi phục…",
+				"rollbackOf": "Khôi phục từ {{sha}}",
+				"rollbackBadge": "Khôi phục",
 				"status": {
 					"pending": "Chờ xử lý",
 					"running": "Đang build",

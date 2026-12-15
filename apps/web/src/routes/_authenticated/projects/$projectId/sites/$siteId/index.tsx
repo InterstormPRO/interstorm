@@ -318,6 +318,7 @@ function SiteDetailPage() {
 						<SiteDeployPanel
 							projectId={projectId}
 							siteId={siteId}
+							site={site}
 							canWrite={canWrite}
 							canManageTargets={canManageTargets}
 						/>

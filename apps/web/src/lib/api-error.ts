@@ -440,6 +440,8 @@ export const ApiErrorCode = {
 	PublishTargetConfigInvalid: "PUBLISH_TARGET_CONFIG_INVALID",
 	// The requested deploy ledger row does not exist.
 	DeployNotFound: "DEPLOY_NOT_FOUND",
+	// Only a successful deploy with a commit can be rolled back to — 409.
+	DeployNotRollbackable: "DEPLOY_NOT_ROLLBACKABLE",
 	// The publish pass failed — a failed astro build or a refused/failed
 	// ship to the target.
 	PublishFailed: "PUBLISH_FAILED",

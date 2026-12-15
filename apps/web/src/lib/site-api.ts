@@ -54,6 +54,10 @@ export interface Site {
 	hosting_mode: SiteHostingMode;
 	domain: string | null;
 	public_url: string | null;
+	// Rebuild and ship on every push to the site's Git repository once the
+	// first manual deploy succeeded (growth-plan slice G); toggled through
+	// updateSite.
+	auto_deploy: boolean;
 	// Names the automation webhook trigger node that receives this site's
 	// form submissions (leads); null until the leads slice wires it.
 	ingest_node_id: string | null;
@@ -148,16 +152,18 @@ export async function createSite(
 	return data.data;
 }
 
-// updateSite patches the name and the Git repository link. repository_id
-// keeps three distinct shapes: omitted (unchanged), null (unlink) and a
-// uuid (link) — the same double-pointer contract UpdateSiteRequest has on
-// the Go side.
+// updateSite patches the name, the Git repository link and the auto-deploy
+// switch. repository_id keeps three distinct shapes: omitted (unchanged),
+// null (unlink) and a uuid (link) — the same double-pointer contract
+// UpdateSiteRequest has on the Go side; auto_deploy is a plain bool flag
+// (growth-plan slice G).
 export async function updateSite(
 	projectId: string,
 	siteId: string,
 	payload: {
 		name?: string;
 		repository_id?: string | null;
+		auto_deploy?: boolean;
 	},
 ): Promise<Site> {
 	const { data } = await apiClient.instance.patch<SuccessEnvelope<Site>>(
@@ -343,6 +349,9 @@ export interface SiteDeploy {
 	// Null once the target row was deleted — the history outlives it.
 	target_id: string | null;
 	commit_sha: string;
+	// Set on rollback passes (growth-plan slice G): the successful deploy
+	// this row rebuilds from; null for regular publishes.
+	rollback_of: string | null;
 	status: "pending" | "running" | "success" | "failed";
 	error_message: string | null;
 	created_by: string | null;
@@ -436,6 +445,22 @@ export async function listDeploys(
 			page: opts.page ?? 1,
 		},
 	});
+	return data.data;
+}
+
+// rollbackDeploy rebuilds the site from a successful deploy's commit and
+// ships it to that deploy's destination — the ledger gains a new row linked
+// to the source via rollback_of (growth-plan slice G, decision 5). Only
+// successful rows with a commit are rollbackable; anything else is refused
+// with DEPLOY_NOT_ROLLBACKABLE (409).
+export async function rollbackDeploy(
+	projectId: string,
+	siteId: string,
+	deployId: string,
+): Promise<SiteDeploy> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteDeploy>>(
+		`/projects/${projectId}/sites/${siteId}/deploys/${deployId}/rollback`,
+	);
 	return data.data;
 }
 

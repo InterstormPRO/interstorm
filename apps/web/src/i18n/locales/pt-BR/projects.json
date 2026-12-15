@@ -1361,6 +1361,13 @@
 				"noDeploys": "Ainda não há publicações — publique o site para ver o registro.",
 				"publish": "Publicar",
 				"publishing": "Publicando…",
+				"autoDeploy": "Autodeploy no push",
+				"autoDeployHint": "Após o primeiro deploy bem-sucedido, cada push no repositório do site reconstrói e envia para o último destino bem-sucedido. Um build com falha nunca derruba a versão no ar.",
+				"autoDeployNoRepo": "Vincule um repositório Git para ativar o autodeploy.",
+				"rollback": "Reverter",
+				"rollingBack": "Revertendo…",
+				"rollbackOf": "Reversão de {{sha}}",
+				"rollbackBadge": "Reversão",
 				"status": {
 					"pending": "Na fila",
 					"running": "Compilando",

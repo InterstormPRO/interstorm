@@ -1361,6 +1361,13 @@
 				"noDeploys": "No deploys yet — publish the site to see the ledger.",
 				"publish": "Publish",
 				"publishing": "Publishing…",
+				"autoDeploy": "Auto-deploy on push",
+				"autoDeployHint": "After the first successful deploy, every push to the site's repository rebuilds and ships to the last successful target. A failed build never takes the live version down.",
+				"autoDeployNoRepo": "Link a Git repository to enable auto-deploy.",
+				"rollback": "Roll back",
+				"rollingBack": "Rolling back…",
+				"rollbackOf": "Rollback of {{sha}}",
+				"rollbackBadge": "Rollback",
 				"status": {
 					"pending": "Pending",
 					"running": "Building",

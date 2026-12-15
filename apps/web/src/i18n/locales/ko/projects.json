@@ -1232,6 +1232,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "사이트",
+			"subtitle": "이 프로젝트의 Astro 사이트",
+			"newSite": "새 사이트",
+			"noPermission": {
+				"title": "사이트에 접근할 수 없습니다",
+				"description": "이 프로젝트의 사이트를 보려면 sites:read 권한이 필요합니다."
+			},
+			"empty": {
+				"title": "아직 사이트가 없습니다",
+				"description": "Astro 스타터로 사이트를 만드세요 — Paca가 정적 환경에 스캐폴드하고 Git에서 관리합니다.",
+				"createFirstSite": "첫 번째 사이트 만들기"
+			}
+		},
+		"status": {
+			"creating": "생성 중",
+			"provisioning": "프로비저닝 중",
+			"ready": "준비 완료",
+			"error": "오류"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "사이트 만들기",
+			"description": "정적 환경에 Astro 사이트를 스캐폴드합니다",
+			"nameLabel": "이름",
+			"namePlaceholder": "내 사이트",
+			"nameInvalid": "사이트 이름이 비어 있거나 너무 깁니다",
+			"slugLabel": "슬러그",
+			"slugPlaceholder": "my-site",
+			"slugHint": "소문자, 숫자, 단일 하이픈",
+			"slugInvalid": "슬러그는 1~63자의 소문자, 숫자, 단일 하이픈이어야 합니다",
+			"slugTaken": "이 슬러그는 프로젝트에서 이미 사용 중입니다",
+			"starterUnsupported": "이 스타터는 지원되지 않습니다",
+			"starterLabel": "스타터",
+			"repositoryLabel": "저장소",
+			"repositoryPlaceholder": "저장소를 선택하세요",
+			"repositoryNone": "없음 — 나중에 연결",
+			"repositoryHint": "선택 사항. 첫 커밋은 연결된 저장소에 푸시됩니다.",
+			"createFailed": "사이트를 만들지 못했습니다",
+			"cancel": "취소",
+			"creating": "생성 중…",
+			"create": "만들기"
+		},
+		"detail": {
+			"notFound": {
+				"title": "사이트를 찾을 수 없습니다",
+				"back": "사이트 목록으로 돌아가기"
+			},
+			"provisioning": "사이트를 프로비저닝 중 — 스타터 스캐폴드와 첫 커밋 푸시를 진행합니다.",
+			"error": {
+				"title": "프로비저닝 실패",
+				"retry": "프로비저닝 재시도",
+				"retrying": "재시도 중…"
+			},
+			"overview": {
+				"repository": "저장소",
+				"repositoryNone": "연결되지 않음",
+				"environment": "환경",
+				"environmentOpen": "환경 열기",
+				"environmentPending": "프로비저닝에서 생성됩니다",
+				"createdAt": "생성일",
+				"updatedAt": "수정일"
+			},
+			"delete": {
+				"title": "사이트 삭제",
+				"description": "프로젝트에서 사이트를 삭제합니다. 환경과 Git 저장소는 유지됩니다.",
+				"action": "삭제",
+				"confirmTitle": "이 사이트를 삭제할까요?",
+				"confirmDescription": "'{{name}}'이(가) 프로젝트에서 삭제됩니다. 환경과 Git 저장소는 유지됩니다.",
+				"cancel": "취소",
+				"confirm": "삭제",
+				"deleting": "삭제 중…"
+			},
+			"content": {
+				"title": "콘텐츠",
+				"noCollections": "아직 콘텐츠 컬렉션이 없습니다 — 새로 고침으로 스키마를 덤프하세요.",
+				"newEntry": "새 항목",
+				"refresh": "스키마 새로 고침",
+				"newEntryTitle": "새 콘텐츠 항목",
+				"newEntryDescription": "'{{collection}}' 컬렉션에 파일을 만듭니다.",
+				"pathLabel": "파일 경로",
+				"pathHint": "컬렉션 폴더 기준 상대 경로. 예: hello-world.json 또는 posts/2026/intro.md",
+				"create": "만들기",
+				"noEntries": "아직 항목이 없습니다",
+				"selectEntry": "목록에서 항목을 선택하거나 새로 만드세요.",
+				"save": "저장",
+				"saving": "저장 중…",
+				"noFields": "표시할 스키마 필드가 없습니다."
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

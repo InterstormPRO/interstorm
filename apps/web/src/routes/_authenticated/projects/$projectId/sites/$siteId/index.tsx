@@ -1,0 +1,341 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ArrowLeft, Globe, RotateCcw, Server, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
+import {
+	AlertDialog,
+	AlertDialogAction,
+	AlertDialogCancel,
+	AlertDialogContent,
+	AlertDialogDescription,
+	AlertDialogFooter,
+	AlertDialogHeader,
+	AlertDialogTitle,
+	AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { useProjectPermissions } from "@/hooks/use-project-permissions";
+import { gitRepositoriesQueryOptions } from "@/lib/git-api";
+import {
+	deleteSite,
+	retrySite,
+	SITE_STATUS_COLORS,
+	siteQueryOptions,
+} from "@/lib/site-api";
+import { cn } from "@/lib/utils";
+
+export const Route = createFileRoute(
+	"/_authenticated/projects/$projectId/sites/$siteId/",
+)({
+	component: SiteDetailPage,
+});
+
+function SiteDetailPage() {
+	const { t } = useTranslation("projects");
+	const { projectId, siteId } = Route.useParams();
+	const navigate = useNavigate();
+	const { hasProjectPermission, isLoading: isPermissionsLoading } =
+		useProjectPermissions(projectId);
+	const canWrite = hasProjectPermission("sites:write");
+
+	const {
+		data: site,
+		isLoading,
+		isError,
+	} = useQuery(siteQueryOptions(projectId, siteId));
+	const { data: repositories } = useQuery(
+		gitRepositoriesQueryOptions(projectId),
+	);
+
+	const retryMutation = useMutation({
+		meta: { success: "updated", subject: "site", silent: true },
+		mutationFn: () => retrySite(projectId, siteId),
+		onSuccess: () => {
+			// The retry moves the site back to "creating" — the list key
+			// invalidation covers the card the user came from, and the
+			// detail query refetches through the same mutation's cache write.
+			void navigate({
+				to: "/projects/$projectId/sites",
+				params: { projectId },
+				search: { create: false },
+			});
+		},
+	});
+
+	const deleteMutation = useMutation({
+		meta: { success: "deleted", subject: "site", silent: true },
+		mutationFn: () => deleteSite(projectId, siteId),
+		onSuccess: () => {
+			void navigate({
+				to: "/projects/$projectId/sites",
+				params: { projectId },
+				search: { create: false },
+			});
+		},
+	});
+
+	const [deleteOpen, setDeleteOpen] = useState(false);
+
+	if (isPermissionsLoading || isLoading) {
+		return (
+			<div className="p-6 space-y-4">
+				<Skeleton className="h-24 rounded-xl" />
+				<Skeleton className="h-48 rounded-xl" />
+			</div>
+		);
+	}
+
+	if (isError || !site) {
+		return (
+			<div className="flex flex-col items-center justify-center gap-4 py-20 text-center">
+				<div className="flex size-16 items-center justify-center rounded-2xl bg-muted/50">
+					<Globe className="size-8 text-muted-foreground/50" />
+				</div>
+				<p className="font-medium text-sm">
+					{t("sites.detail.notFound.title")}
+				</p>
+				<Button
+					variant="outline"
+					size="sm"
+					onClick={() =>
+						navigate({
+							to: "/projects/$projectId/sites",
+							params: { projectId },
+							search: { create: false },
+						})
+					}
+				>
+					<ArrowLeft className="size-4 mr-1.5" />
+					{t("sites.detail.notFound.back")}
+				</Button>
+			</div>
+		);
+	}
+
+	const repository = site.repository_id
+		? repositories?.find((r) => r.id === site.repository_id)
+		: undefined;
+
+	return (
+		<div className="flex flex-col">
+			{/* Header */}
+			<div className="relative overflow-hidden border-b border-border/50">
+				<div
+					className="pointer-events-none absolute inset-0 opacity-50"
+					style={{
+						backgroundImage:
+							"radial-gradient(circle, color-mix(in oklch, var(--color-primary) 12%, transparent) 1px, transparent 1px)",
+						backgroundSize: "20px 20px",
+						maskImage:
+							"radial-gradient(ellipse 70% 100% at 0% 0%, black 20%, transparent 70%)",
+					}}
+				/>
+				<div className="relative px-6 py-8">
+					<Link
+						to="/projects/$projectId/sites"
+						params={{ projectId }}
+						search={{ create: false }}
+						className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mb-3"
+					>
+						<ArrowLeft className="size-3.5" />
+						{t("sites.page.title")}
+					</Link>
+					<div className="flex items-start justify-between gap-3">
+						<div className="flex items-center gap-3 min-w-0">
+							<div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-primary/10">
+								<Globe className="size-6 text-primary" />
+							</div>
+							<div className="min-w-0">
+								<h1 className="font-[Syne] text-xl font-bold tracking-tight truncate">
+									{site.name}
+								</h1>
+								<p className="text-xs text-muted-foreground mt-0.5 font-mono truncate">
+									{site.slug}
+								</p>
+							</div>
+						</div>
+						<div className="flex items-center gap-2 shrink-0">
+							<Badge variant="secondary" className="text-xs font-medium">
+								{t(`sites.starter.${site.starter}`)}
+							</Badge>
+							<Badge
+								variant="outline"
+								className={cn(
+									"text-xs font-medium",
+									SITE_STATUS_COLORS[site.status],
+								)}
+							>
+								{t(`sites.status.${site.status}`)}
+							</Badge>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			{/* Content */}
+			<div className="p-6 space-y-4 max-w-3xl">
+				{/* Provisioning state */}
+				{(site.status === "creating" || site.status === "provisioning") && (
+					<div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card px-5 py-4">
+						<Spinner aria-hidden="true" className="size-4 text-primary" />
+						<p className="text-sm text-muted-foreground">
+							{t("sites.detail.provisioning")}
+						</p>
+					</div>
+				)}
+				{site.status === "error" && (
+					<div className="rounded-xl border border-destructive/30 bg-destructive/5 px-5 py-4 space-y-3">
+						<p className="text-sm font-medium text-destructive">
+							{t("sites.detail.error.title")}
+						</p>
+						{site.error_message && (
+							<p className="text-xs text-muted-foreground font-mono">
+								{site.error_message}
+							</p>
+						)}
+						{canWrite && (
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => retryMutation.mutate()}
+								disabled={retryMutation.isPending}
+							>
+								<RotateCcw className="size-4 mr-1.5" />
+								{retryMutation.isPending
+									? t("sites.detail.error.retrying")
+									: t("sites.detail.error.retry")}
+							</Button>
+						)}
+					</div>
+				)}
+
+				{/* Overview */}
+				<div className="rounded-xl border border-border/60 bg-card divide-y divide-border/50">
+					<div className="flex items-center justify-between gap-3 px-5 py-3.5">
+						<span className="text-xs text-muted-foreground">
+							{t("sites.detail.overview.repository")}
+						</span>
+						{repository ? (
+							<span className="text-xs font-mono truncate">
+								{repository.full_path}
+							</span>
+						) : (
+							<span className="text-xs text-muted-foreground">
+								{t("sites.detail.overview.repositoryNone")}
+							</span>
+						)}
+					</div>
+					<div className="flex items-center justify-between gap-3 px-5 py-3.5">
+						<span className="text-xs text-muted-foreground">
+							{t("sites.detail.overview.environment")}
+						</span>
+						{site.environment_id ? (
+							<Link
+								to="/projects/$projectId/environments/$environmentId"
+								params={{ projectId, environmentId: site.environment_id }}
+								className="inline-flex items-center gap-1.5 text-xs hover:text-primary transition-colors"
+							>
+								<Server className="size-3.5" />
+								{t("sites.detail.overview.environmentOpen")}
+							</Link>
+						) : (
+							<span className="text-xs text-muted-foreground">
+								{t("sites.detail.overview.environmentPending")}
+							</span>
+						)}
+					</div>
+					<div className="flex items-center justify-between gap-3 px-5 py-3.5">
+						<span className="text-xs text-muted-foreground">
+							{t("sites.detail.overview.createdAt")}
+						</span>
+						<span className="text-xs">
+							{new Date(site.created_at).toLocaleString()}
+						</span>
+					</div>
+					<div className="flex items-center justify-between gap-3 px-5 py-3.5">
+						<span className="text-xs text-muted-foreground">
+							{t("sites.detail.overview.updatedAt")}
+						</span>
+						<span className="text-xs">
+							{new Date(site.updated_at).toLocaleString()}
+						</span>
+					</div>
+				</div>
+
+				{/* Content — the CMS editor over the site's Astro collections.
+				    Only a ready site has a workspace to dump schemas from. */}
+				{site.status === "ready" && (
+					<div className="space-y-2">
+						<h2 className="text-sm font-medium">
+							{t("sites.detail.content.title")}
+						</h2>
+						<SiteContentEditor
+							projectId={projectId}
+							siteId={siteId}
+							canWrite={canWrite}
+						/>
+					</div>
+				)}
+
+				{/* Danger zone */}
+				{canWrite && (
+					<div className="rounded-xl border border-border/60 bg-card px-5 py-4 flex items-center justify-between gap-3">
+						<div>
+							<p className="text-sm font-medium">
+								{t("sites.detail.delete.title")}
+							</p>
+							<p className="text-xs text-muted-foreground mt-0.5">
+								{t("sites.detail.delete.description")}
+							</p>
+						</div>
+						<AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+							<AlertDialogTrigger
+								render={
+									<Button
+										variant="outline"
+										size="sm"
+										className="text-destructive"
+									>
+										<Trash2 className="size-4 mr-1.5" />
+										{t("sites.detail.delete.action")}
+									</Button>
+								}
+							/>
+							<AlertDialogContent>
+								<AlertDialogHeader>
+									<AlertDialogTitle>
+										{t("sites.detail.delete.confirmTitle")}
+									</AlertDialogTitle>
+									<AlertDialogDescription>
+										{t("sites.detail.delete.confirmDescription", {
+											name: site.name,
+										})}
+									</AlertDialogDescription>
+								</AlertDialogHeader>
+								<AlertDialogFooter>
+									<AlertDialogCancel>
+										{t("sites.detail.delete.cancel")}
+									</AlertDialogCancel>
+									<AlertDialogAction
+										onClick={() => deleteMutation.mutate()}
+										disabled={deleteMutation.isPending}
+									>
+										{deleteMutation.isPending
+											? t("sites.detail.delete.deleting")
+											: t("sites.detail.delete.confirm")}
+									</AlertDialogAction>
+								</AlertDialogFooter>
+							</AlertDialogContent>
+						</AlertDialog>
+					</div>
+				)}
+			</div>
+		</div>
+	);
+}

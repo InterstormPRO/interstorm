@@ -300,6 +300,20 @@ export const EVENT_RULES: EventRule[] = [
 		},
 	},
 	{
+		// A project's Astro site changed (created/updated/deleted, published
+		// or a lead arrived). The sites list and every per-site query hang
+		// under ["projects", id, "sites"], so the prefix invalidation covers
+		// the event's site_id too — no per-entity branch needed.
+		name: "site",
+		matches: startsWith("site."),
+		handle: ({ queryClient, projectId }) => {
+			void queryClient.invalidateQueries({
+				queryKey: ["projects", projectId, "sites"],
+			});
+			return true;
+		},
+	},
+	{
 		// The task schema: types, statuses and custom fields. Tasks hold ids and
 		// names come from the schema queries, so a rename, a reorder or a new
 		// default changes no task row. A deleted type/status/field is cleared

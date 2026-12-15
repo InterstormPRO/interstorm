@@ -27,6 +27,7 @@ import {
 	FolderKanban,
 	FolderOpen,
 	GanttChart,
+	Globe,
 	Home,
 	KanbanSquare,
 	Lock,
@@ -1380,6 +1381,7 @@ function NavItem({
 const PROJECT_NAV_ITEMS = [
 	{ segment: "agents", icon: Bot, labelKey: "nav.agents" },
 	{ segment: "environments", icon: Server, labelKey: "nav.environments" },
+	{ segment: "sites", icon: Globe, labelKey: "nav.sites" },
 	{
 		segment: "conversations",
 		icon: MessageSquare,
@@ -1403,6 +1405,7 @@ const PROJECT_NAV_ITEMS = [
 const PERMISSION_GATED_SEGMENTS: Partial<Record<string, readonly string[]>> = {
 	agents: ["agents:read"],
 	environments: ["environments:read"],
+	sites: ["sites:read"],
 	conversations: ["conversations:read"],
 	automation: ["workflows:read"],
 	// The service desk is its own surface: reading a project's mail is mail:read,

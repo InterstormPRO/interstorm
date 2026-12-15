@@ -400,6 +400,32 @@ export const ApiErrorCode = {
 	// environment-detail.tsx's AccessTab.
 	EnvironmentAccessGrantExists: "ENVIRONMENT_ACCESS_GRANT_EXISTS",
 
+	// Site domain errors — see components/projects/sites/* and site-api.ts
+	// (the Sites section, migration 000132_sites.sql).
+	SiteNotFound: "SITE_NOT_FOUND",
+	SiteSlugTaken: "SITE_SLUG_TAKEN",
+	SiteNameInvalid: "SITE_NAME_INVALID",
+	SiteSlugInvalid: "SITE_SLUG_INVALID",
+	// The chosen Astro starter is not in the supported set.
+	StarterUnsupported: "STARTER_UNSUPPORTED",
+	// An operation that needs a scaffolded workspace (publish, content
+	// editing) targeted a site that is still creating or ended in error.
+	SiteNotReady: "SITE_NOT_READY",
+	// A provisioning retry was requested for a site that did not end in error.
+	SiteNotRetryable: "SITE_NOT_RETRYABLE",
+	// Content pipeline (slice B) — see components/projects/sites/* content
+	// tab and site-api.ts.
+	// The site has no content collection with this name (the schema dump is
+	// the source of truth).
+	ContentCollectionNotFound: "CONTENT_COLLECTION_NOT_FOUND",
+	// The content entry path is empty, absolute, traverses out of the
+	// collection or carries an unknown extension.
+	ContentPathInvalid: "CONTENT_PATH_INVALID",
+	// The content entry failed the collection's schema validation.
+	ContentEntryInvalid: "CONTENT_ENTRY_INVALID",
+	// The content operation failed inside the site's environment.
+	ContentExecFailed: "CONTENT_EXEC_FAILED",
+
 	// Meeting domain errors — see components/projects/meetings/* and
 	// meeting-providers-api.ts.
 	MeetingNotFound: "MEETING_NOT_FOUND",

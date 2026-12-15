@@ -1232,6 +1232,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "Sites",
+			"subtitle": "Astro sites of this project",
+			"newSite": "New Site",
+			"noPermission": {
+				"title": "No access to sites",
+				"description": "You need the sites:read permission to view this project's sites."
+			},
+			"empty": {
+				"title": "No sites yet",
+				"description": "Create a site from an Astro starter — Paca scaffolds it in a static environment and keeps it in Git.",
+				"createFirstSite": "Create your first site"
+			}
+		},
+		"status": {
+			"creating": "Creating",
+			"provisioning": "Provisioning",
+			"ready": "Ready",
+			"error": "Error"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "Create Site",
+			"description": "Scaffold an Astro site in a static environment",
+			"nameLabel": "Name",
+			"namePlaceholder": "My Site",
+			"nameInvalid": "The site name is empty or too long",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "my-site",
+			"slugHint": "Lowercase letters, digits and single dashes",
+			"slugInvalid": "The slug must be 1-63 lowercase letters, digits or single dashes",
+			"slugTaken": "This slug is already taken in the project",
+			"starterUnsupported": "This starter is not supported",
+			"starterLabel": "Starter",
+			"repositoryLabel": "Repository",
+			"repositoryPlaceholder": "Select a repository",
+			"repositoryNone": "None — link later",
+			"repositoryHint": "Optional. The initial commit is pushed to the linked repository.",
+			"createFailed": "Failed to create the site",
+			"cancel": "Cancel",
+			"creating": "Creating…",
+			"create": "Create"
+		},
+		"detail": {
+			"notFound": {
+				"title": "Site not found",
+				"back": "Back to sites"
+			},
+			"provisioning": "Provisioning the site — scaffolding the starter and pushing the initial commit.",
+			"error": {
+				"title": "Provisioning failed",
+				"retry": "Retry provisioning",
+				"retrying": "Retrying…"
+			},
+			"overview": {
+				"repository": "Repository",
+				"repositoryNone": "Not linked",
+				"environment": "Environment",
+				"environmentOpen": "Open environment",
+				"environmentPending": "Created by provisioning",
+				"createdAt": "Created",
+				"updatedAt": "Updated"
+			},
+			"delete": {
+				"title": "Delete site",
+				"description": "Removes the site from the project. Its environment and Git repository are kept.",
+				"action": "Delete",
+				"confirmTitle": "Delete this site?",
+				"confirmDescription": "\"{{name}}\" will be removed from the project. Its environment and Git repository are kept.",
+				"cancel": "Cancel",
+				"confirm": "Delete",
+				"deleting": "Deleting…"
+			},
+			"content": {
+				"title": "Content",
+				"noCollections": "No content collections yet — refresh to dump the site's schemas.",
+				"newEntry": "New entry",
+				"refresh": "Refresh schemas",
+				"newEntryTitle": "New content entry",
+				"newEntryDescription": "Creates a file in the '{{collection}}' collection.",
+				"pathLabel": "File path",
+				"pathHint": "Relative to the collection folder, e.g. hello-world.json or posts/2026/intro.md",
+				"create": "Create",
+				"noEntries": "No entries yet",
+				"selectEntry": "Select an entry from the list, or create a new one.",
+				"save": "Save",
+				"saving": "Saving…",
+				"noFields": "This collection has no schema fields to render."
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

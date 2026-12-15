@@ -1232,6 +1232,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "サイト",
+			"subtitle": "このプロジェクトの Astro サイト",
+			"newSite": "新しいサイト",
+			"noPermission": {
+				"title": "サイトへのアクセスがありません",
+				"description": "このプロジェクトのサイトを表示するには sites:read 権限が必要です。"
+			},
+			"empty": {
+				"title": "まだサイトがありません",
+				"description": "Astro のスターターからサイトを作成します — Paca が静的環境にスキャフォールドし、Git で管理します。",
+				"createFirstSite": "最初のサイトを作成"
+			}
+		},
+		"status": {
+			"creating": "作成中",
+			"provisioning": "プロビジョニング中",
+			"ready": "準備完了",
+			"error": "エラー"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "サイトを作成",
+			"description": "静的環境に Astro サイトのスキャフォールドを作成します",
+			"nameLabel": "名前",
+			"namePlaceholder": "マイサイト",
+			"nameInvalid": "サイト名が空か長すぎます",
+			"slugLabel": "スラッグ",
+			"slugPlaceholder": "my-site",
+			"slugHint": "小文字、数字、単一のハイフン",
+			"slugInvalid": "スラッグは 1〜63 文字の小文字、数字、単一ハイフンで入力してください",
+			"slugTaken": "このスラッグはプロジェクト内で既に使用されています",
+			"starterUnsupported": "このスターターはサポートされていません",
+			"starterLabel": "スターター",
+			"repositoryLabel": "リポジトリ",
+			"repositoryPlaceholder": "リポジトリを選択",
+			"repositoryNone": "なし — 後でリンク",
+			"repositoryHint": "任意。最初のコミットはリンクされたリポジトリにプッシュされます。",
+			"createFailed": "サイトの作成に失敗しました",
+			"cancel": "キャンセル",
+			"creating": "作成中…",
+			"create": "作成"
+		},
+		"detail": {
+			"notFound": {
+				"title": "サイトが見つかりません",
+				"back": "サイト一覧に戻る"
+			},
+			"provisioning": "サイトをプロビジョニング中 — スターターのスキャフォールドと最初のコミットのプッシュを行います。",
+			"error": {
+				"title": "プロビジョニングに失敗しました",
+				"retry": "プロビジョニングを再試行",
+				"retrying": "再試行中…"
+			},
+			"overview": {
+				"repository": "リポジトリ",
+				"repositoryNone": "リンクされていません",
+				"environment": "環境",
+				"environmentOpen": "環境を開く",
+				"environmentPending": "プロビジョニングで作成されます",
+				"createdAt": "作成日",
+				"updatedAt": "更新日"
+			},
+			"delete": {
+				"title": "サイトを削除",
+				"description": "プロジェクトからサイトを削除します。環境と Git リポジトリは保持されます。",
+				"action": "削除",
+				"confirmTitle": "このサイトを削除しますか？",
+				"confirmDescription": "「{{name}}」をプロジェクトから削除します。環境と Git リポジトリは保持されます。",
+				"cancel": "キャンセル",
+				"confirm": "削除",
+				"deleting": "削除中…"
+			},
+			"content": {
+				"title": "コンテンツ",
+				"noCollections": "まだコンテンツコレクションがありません — 更新してスキーマをダンプしてください。",
+				"newEntry": "新規エントリ",
+				"refresh": "スキーマを更新",
+				"newEntryTitle": "新しいコンテンツエントリ",
+				"newEntryDescription": "コレクション「{{collection}}」にファイルを作成します。",
+				"pathLabel": "ファイルパス",
+				"pathHint": "コレクションフォルダからの相対パス。例: hello-world.json または posts/2026/intro.md",
+				"create": "作成",
+				"noEntries": "エントリはまだありません",
+				"selectEntry": "リストからエントリを選択するか、新規作成してください。",
+				"save": "保存",
+				"saving": "保存中…",
+				"noFields": "表示できるスキーマフィールドがありません。"
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

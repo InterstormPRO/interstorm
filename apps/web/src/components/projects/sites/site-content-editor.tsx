@@ -1,0 +1,525 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { FilePlus2, FileText, RefreshCw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogFooter,
+	DialogHeader,
+	DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import {
+	type ContentCollection,
+	type ContentSchemaNode,
+	contentCollectionsQueryOptions,
+	contentEntryQueryOptions,
+	refreshContentSchemas,
+	saveContentEntry,
+	sitesKey,
+} from "@/lib/site-api";
+import { cn } from "@/lib/utils";
+
+// The CMS editor over a site's Astro content collections (slice B of the
+// Astro Sites plan): collection tabs, the entry file list and forms
+// rendered from the dumped Zod schemas (JSON-Schema form — see
+// site-api.ts's ContentSchemaNode). Saving validates inside the site's
+// environment against the real schema and auto-commits when a Git
+// repository is linked; a schema refusal surfaces as the global error
+// toast (CONTENT_ENTRY_INVALID carries the zod message).
+export function SiteContentEditor({
+	projectId,
+	siteId,
+	canWrite,
+}: {
+	projectId: string;
+	siteId: string;
+	canWrite: boolean;
+}) {
+	const { t } = useTranslation("projects");
+	const qc = useQueryClient();
+	const { data: collections, isLoading } = useQuery(
+		contentCollectionsQueryOptions(projectId, siteId),
+	);
+
+	const [collectionName, setCollectionName] = useState<string>("");
+	const [entryPath, setEntryPath] = useState<string>("");
+	const [newOpen, setNewOpen] = useState(false);
+	const [newPath, setNewPath] = useState("");
+
+	const collection: ContentCollection | undefined =
+		collections?.find((c) => c.name === collectionName) ?? collections?.[0];
+
+	// Keep the active collection in sync with the dump (a refresh can add
+	// or rename collections).
+	useEffect(() => {
+		if (
+			collections?.length &&
+			!collections.some((c) => c.name === collectionName)
+		) {
+			setCollectionName(collections[0].name);
+			setEntryPath("");
+		}
+	}, [collections, collectionName]);
+
+	const entryQuery = useQuery(
+		contentEntryQueryOptions(
+			projectId,
+			siteId,
+			collection?.name ?? "",
+			entryPath,
+		),
+	);
+
+	const [values, setValues] = useState<Record<string, unknown>>({});
+	useEffect(() => {
+		if (entryQuery.data?.data) setValues(entryQuery.data.data);
+	}, [entryQuery.data]);
+
+	const saveMutation = useMutation({
+		meta: { success: "saved", subject: "site" },
+		mutationFn: () =>
+			saveContentEntry(
+				projectId,
+				siteId,
+				collection?.name ?? "",
+				entryPath,
+				values,
+			),
+		onSuccess: () => {
+			// The save refreshes the dump best-effort on the server side —
+			// refetch both so the entry list (a new file appears) and the
+			// schemas stay current.
+			void qc.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "content"],
+			});
+		},
+	});
+
+	const refreshMutation = useMutation({
+		mutationFn: () => refreshContentSchemas(projectId, siteId),
+		onSuccess: () => {
+			void qc.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "content"],
+			});
+		},
+	});
+
+	if (isLoading) {
+		return (
+			<div className="space-y-3">
+				<Skeleton className="h-8 w-48 rounded-lg" />
+				<Skeleton className="h-64 rounded-xl" />
+			</div>
+		);
+	}
+
+	if (!collections?.length) {
+		return (
+			<div className="rounded-xl border border-border/60 bg-card px-5 py-4">
+				<p className="text-sm text-muted-foreground">
+					{t("sites.detail.content.noCollections")}
+				</p>
+			</div>
+		);
+	}
+
+	const active = collection?.name ?? "";
+
+	return (
+		<div className="rounded-xl border border-border/60 bg-card">
+			{/* Header: collection tabs + actions */}
+			<div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 px-4 py-3">
+				<div className="flex flex-wrap items-center gap-1.5">
+					{collections.map((c) => (
+						<Button
+							key={c.name}
+							variant={c.name === active ? "secondary" : "ghost"}
+							size="sm"
+							className="h-7 text-xs"
+							onClick={() => {
+								setCollectionName(c.name);
+								setEntryPath("");
+							}}
+						>
+							{c.name}
+							<span className="ml-1 text-muted-foreground">
+								{c.entry_paths.length}
+							</span>
+						</Button>
+					))}
+				</div>
+				<div className="flex items-center gap-1.5">
+					{canWrite && (
+						<Button
+							variant="outline"
+							size="sm"
+							className="h-7 text-xs"
+							onClick={() => setNewOpen(true)}
+						>
+							<FilePlus2 className="size-3.5 mr-1.5" />
+							{t("sites.detail.content.newEntry")}
+						</Button>
+					)}
+					{canWrite && (
+						<Button
+							variant="outline"
+							size="sm"
+							className="h-7 text-xs"
+							disabled={refreshMutation.isPending}
+							onClick={() => refreshMutation.mutate()}
+						>
+							{refreshMutation.isPending ? (
+								<Spinner className="size-3.5 mr-1.5" />
+							) : (
+								<RefreshCw className="size-3.5 mr-1.5" />
+							)}
+							{t("sites.detail.content.refresh")}
+						</Button>
+					)}
+				</div>
+			</div>
+
+			<div className="grid gap-0 md:grid-cols-[220px_1fr]">
+				{/* Entry list */}
+				<div className="border-b border-border/50 md:border-b-0 md:border-r p-2 max-h-[420px] overflow-y-auto">
+					{collection?.entry_paths.length ? (
+						<ul className="space-y-0.5">
+							{collection.entry_paths.map((p) => (
+								<li key={p}>
+									<button
+										type="button"
+										className={cn(
+											"w-full truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors",
+											p === entryPath
+												? "bg-primary/10 text-foreground"
+												: "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+										)}
+										onClick={() => setEntryPath(p)}
+									>
+										<FileText className="size-3 inline mr-1.5 align-[-2px]" />
+										{p}
+									</button>
+								</li>
+							))}
+						</ul>
+					) : (
+						<p className="px-2 py-3 text-xs text-muted-foreground">
+							{t("sites.detail.content.noEntries")}
+						</p>
+					)}
+				</div>
+
+				{/* Form */}
+				<div className="p-4">
+					{!entryPath ? (
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.content.selectEntry")}
+						</p>
+					) : entryQuery.isLoading ? (
+						<div className="space-y-3">
+							<Skeleton className="h-8 rounded-lg" />
+							<Skeleton className="h-8 w-2/3 rounded-lg" />
+						</div>
+					) : (
+						<div className="space-y-4">
+							<p className="text-xs font-mono text-muted-foreground truncate">
+								{entryPath}
+							</p>
+							<SchemaFields
+								schema={collection?.schema}
+								values={values}
+								disabled={!canWrite}
+								onChange={setValues}
+							/>
+							{canWrite && (
+								<Button
+									size="sm"
+									disabled={saveMutation.isPending}
+									onClick={() => saveMutation.mutate()}
+								>
+									{saveMutation.isPending
+										? t("sites.detail.content.saving")
+										: t("sites.detail.content.save")}
+								</Button>
+							)}
+						</div>
+					)}
+				</div>
+			</div>
+
+			{/* New entry dialog */}
+			<Dialog open={newOpen} onOpenChange={setNewOpen}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>{t("sites.detail.content.newEntryTitle")}</DialogTitle>
+						<DialogDescription>
+							{t("sites.detail.content.newEntryDescription", {
+								collection: active,
+							})}
+						</DialogDescription>
+					</DialogHeader>
+					<div className="space-y-2">
+						<Label htmlFor="site-content-new-path">
+							{t("sites.detail.content.pathLabel")}
+						</Label>
+						<Input
+							id="site-content-new-path"
+							value={newPath}
+							placeholder="hello-world.json"
+							onChange={(e) => setNewPath(e.target.value)}
+						/>
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.content.pathHint")}
+						</p>
+					</div>
+					<DialogFooter>
+						<Button
+							size="sm"
+							disabled={!newPath.trim()}
+							onClick={() => {
+								const path = newPath.trim();
+								setNewOpen(false);
+								setNewPath("");
+								setCollectionName(active);
+								setEntryPath(path);
+								setValues(defaultValuesFor(collection?.schema));
+							}}
+						>
+							{t("sites.detail.content.create")}
+						</Button>
+					</DialogFooter>
+				</DialogContent>
+			</Dialog>
+		</div>
+	);
+}
+
+// defaultValuesFor seeds a new entry's form from the schema: required
+// strings start empty, booleans false, numbers 0, string arrays [].
+function defaultValuesFor(
+	schema: ContentSchemaNode | undefined,
+): Record<string, unknown> {
+	const out: Record<string, unknown> = {};
+	for (const [key, node] of Object.entries(schema?.properties ?? {})) {
+		out[key] = defaultValueFor(node);
+	}
+	return out;
+}
+
+function defaultValueFor(node: ContentSchemaNode): unknown {
+	switch (node.type) {
+		case "string":
+			return node.enum?.[0] ?? "";
+		case "number":
+		case "integer":
+			return 0;
+		case "boolean":
+			return false;
+		case "array":
+			return [];
+		case "object":
+			return defaultValuesFor(node);
+		default:
+			return "";
+	}
+}
+
+// SchemaFields renders the form from the dumped schema — one field per
+// property, nested objects recurse one level per fieldset, anything the
+// renderer doesn't understand (unions, records) falls back to a raw JSON
+// textarea so no field is ever unreachable.
+function SchemaFields({
+	schema,
+	values,
+	disabled,
+	onChange,
+}: {
+	schema: ContentSchemaNode | undefined;
+	values: Record<string, unknown>;
+	disabled: boolean;
+	onChange: (values: Record<string, unknown>) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const required = new Set(schema?.required ?? []);
+	const set = (key: string, value: unknown) =>
+		onChange({ ...values, [key]: value });
+
+	const entries = Object.entries(schema?.properties ?? {});
+	if (!entries.length) {
+		return (
+			<p className="text-xs text-muted-foreground">
+				{t("sites.detail.content.noFields")}
+			</p>
+		);
+	}
+
+	return (
+		<div className="space-y-3">
+			{entries.map(([key, node]) => {
+				const isRequired = required.has(key);
+				const label = (
+					<Label key={key} className="text-xs">
+						{key}
+						{isRequired && <span className="text-destructive ml-0.5">*</span>}
+					</Label>
+				);
+				return (
+					<div key={key} className="space-y-1.5">
+						{label}
+						{node.description && (
+							<p className="text-xs text-muted-foreground">
+								{node.description}
+							</p>
+						)}
+						<SchemaField
+							node={node}
+							value={values[key]}
+							disabled={disabled}
+							onChange={(v) => set(key, v)}
+						/>
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
+function SchemaField({
+	node,
+	value,
+	disabled,
+	onChange,
+}: {
+	node: ContentSchemaNode;
+	value: unknown;
+	disabled: boolean;
+	onChange: (value: unknown) => void;
+}) {
+	if (node.type === "boolean") {
+		return (
+			<Checkbox
+				checked={value === true}
+				disabled={disabled}
+				onCheckedChange={(checked) => onChange(checked === true)}
+			/>
+		);
+	}
+	if (node.type === "number" || node.type === "integer") {
+		return (
+			<Input
+				type="number"
+				className="h-8 text-xs"
+				value={value == null ? "" : String(value)}
+				disabled={disabled}
+				onChange={(e) =>
+					onChange(e.target.value === "" ? undefined : Number(e.target.value))
+				}
+			/>
+		);
+	}
+	if (node.type === "array") {
+		// Only string arrays get the friendly editor; anything else falls
+		// through to the JSON textarea below.
+		const isStringArray =
+			node.items?.type === "string" && !node.items.enum && !node.items.anyOf;
+		if (isStringArray) {
+			const list = Array.isArray(value) ? value.map(String) : [];
+			return (
+				<Textarea
+					className="min-h-20 text-xs font-mono"
+					value={list.join("\n")}
+					disabled={disabled}
+					onChange={(e) =>
+						onChange(
+							e.target.value
+								.split("\n")
+								.map((s) => s.trim())
+								.filter(Boolean),
+						)
+					}
+				/>
+			);
+		}
+	}
+	if (node.type === "object" && node.properties) {
+		return (
+			<div className="rounded-lg border border-border/50 p-3 space-y-3">
+				<SchemaFields
+					schema={node}
+					values={
+						value && typeof value === "object"
+							? (value as Record<string, unknown>)
+							: {}
+					}
+					disabled={disabled}
+					onChange={onChange}
+				/>
+			</div>
+		);
+	}
+	if (node.type === "string" && node.enum?.length) {
+		return (
+			<Select
+				value={value == null ? "" : String(value)}
+				onValueChange={(v) => onChange(v)}
+				disabled={disabled}
+			>
+				<SelectTrigger className="h-8 w-full max-w-xs text-xs">
+					<SelectValue placeholder="…" />
+				</SelectTrigger>
+				<SelectContent>
+					{node.enum.map((opt) => (
+						<SelectItem key={opt} value={opt}>
+							{opt}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+		);
+	}
+	if (node.type === "string") {
+		return (
+			<Input
+				className="h-8 text-xs"
+				value={value == null ? "" : String(value)}
+				disabled={disabled}
+				onChange={(e) => onChange(e.target.value)}
+			/>
+		);
+	}
+	// Fallback: raw JSON editing for anything the renderer doesn't model
+	// (unions, records, literals without a type).
+	const json = value == null ? "" : JSON.stringify(value, null, 2);
+	return (
+		<Textarea
+			className="min-h-24 text-xs font-mono"
+			value={json}
+			disabled={disabled}
+			placeholder="{}"
+			onChange={(e) => {
+				try {
+					onChange(e.target.value ? JSON.parse(e.target.value) : undefined);
+				} catch {
+					// Keep the last valid value while the user is still typing.
+				}
+			}}
+		/>
+	);
+}

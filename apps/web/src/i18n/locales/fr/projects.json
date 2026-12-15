@@ -1234,6 +1234,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "Sites",
+			"subtitle": "Sites Astro de ce projet",
+			"newSite": "Nouveau site",
+			"noPermission": {
+				"title": "Accès aux sites refusé",
+				"description": "Vous avez besoin de la permission sites:read pour voir les sites de ce projet."
+			},
+			"empty": {
+				"title": "Aucun site pour l'instant",
+				"description": "Créez un site à partir d'un starter Astro — Paca le génère dans un environnement statique et le conserve dans Git.",
+				"createFirstSite": "Créez votre premier site"
+			}
+		},
+		"status": {
+			"creating": "Création",
+			"provisioning": "Approvisionnement",
+			"ready": "Prêt",
+			"error": "Erreur"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "Créer un site",
+			"description": "Générez un site Astro dans un environnement statique",
+			"nameLabel": "Nom",
+			"namePlaceholder": "Mon site",
+			"nameInvalid": "Le nom du site est vide ou trop long",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "mon-site",
+			"slugHint": "Lettres minuscules, chiffres et tirets simples",
+			"slugInvalid": "Le slug doit comporter 1 à 63 lettres minuscules, chiffres ou tirets simples",
+			"slugTaken": "Ce slug est déjà pris dans le projet",
+			"starterUnsupported": "Ce starter n'est pas pris en charge",
+			"starterLabel": "Starter",
+			"repositoryLabel": "Dépôt",
+			"repositoryPlaceholder": "Sélectionnez un dépôt",
+			"repositoryNone": "Aucun — lier plus tard",
+			"repositoryHint": "Facultatif. Le commit initial est poussé vers le dépôt lié.",
+			"createFailed": "Échec de la création du site",
+			"cancel": "Annuler",
+			"creating": "Création…",
+			"create": "Créer"
+		},
+		"detail": {
+			"notFound": {
+				"title": "Site introuvable",
+				"back": "Retour aux sites"
+			},
+			"provisioning": "Approvisionnement du site — génération du starter et envoi du commit initial.",
+			"error": {
+				"title": "L'approvisionnement a échoué",
+				"retry": "Réessayer l'approvisionnement",
+				"retrying": "Nouvelle tentative…"
+			},
+			"overview": {
+				"repository": "Dépôt",
+				"repositoryNone": "Non lié",
+				"environment": "Environnement",
+				"environmentOpen": "Ouvrir l'environnement",
+				"environmentPending": "Créé par l'approvisionnement",
+				"createdAt": "Créé",
+				"updatedAt": "Mis à jour"
+			},
+			"delete": {
+				"title": "Supprimer le site",
+				"description": "Supprime le site du projet. Son environnement et son dépôt Git sont conservés.",
+				"action": "Supprimer",
+				"confirmTitle": "Supprimer ce site ?",
+				"confirmDescription": "« {{name}} » sera supprimé du projet. Son environnement et son dépôt Git sont conservés.",
+				"cancel": "Annuler",
+				"confirm": "Supprimer",
+				"deleting": "Suppression…"
+			},
+			"content": {
+				"title": "Contenu",
+				"noCollections": "Aucune collection de contenu pour l'instant — actualisez pour exporter les schémas du site.",
+				"newEntry": "Nouvelle entrée",
+				"refresh": "Actualiser les schémas",
+				"newEntryTitle": "Nouvelle entrée de contenu",
+				"newEntryDescription": "Crée un fichier dans la collection « {{collection}} ».",
+				"pathLabel": "Chemin du fichier",
+				"pathHint": "Relatif au dossier de la collection, par ex. hello-world.json ou posts/2026/intro.md",
+				"create": "Créer",
+				"noEntries": "Aucune entrée pour l'instant",
+				"selectEntry": "Sélectionnez une entrée dans la liste ou créez-en une nouvelle.",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"noFields": "Cette collection n'a aucun champ de schéma à afficher."
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

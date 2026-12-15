@@ -1232,6 +1232,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "网站",
+			"subtitle": "此项目的 Astro 网站",
+			"newSite": "新建网站",
+			"noPermission": {
+				"title": "无法访问网站",
+				"description": "需要 sites:read 权限才能查看此项目的网站。"
+			},
+			"empty": {
+				"title": "还没有网站",
+				"description": "从 Astro starter 创建网站 — Paca 会在静态环境中搭建，并用 Git 管理。",
+				"createFirstSite": "创建你的第一个网站"
+			}
+		},
+		"status": {
+			"creating": "创建中",
+			"provisioning": "初始化中",
+			"ready": "就绪",
+			"error": "错误"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "创建网站",
+			"description": "在静态环境中搭建 Astro 网站",
+			"nameLabel": "名称",
+			"namePlaceholder": "我的网站",
+			"nameInvalid": "网站名称为空或过长",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "my-site",
+			"slugHint": "小写字母、数字和单个连字符",
+			"slugInvalid": "Slug 必须为 1–63 位小写字母、数字或单个连字符",
+			"slugTaken": "该 Slug 已在项目中被使用",
+			"starterUnsupported": "不支持此 Starter",
+			"starterLabel": "Starter",
+			"repositoryLabel": "仓库",
+			"repositoryPlaceholder": "选择仓库",
+			"repositoryNone": "无 — 稍后关联",
+			"repositoryHint": "可选。初始提交会推送到关联的仓库。",
+			"createFailed": "创建网站失败",
+			"cancel": "取消",
+			"creating": "创建中…",
+			"create": "创建"
+		},
+		"detail": {
+			"notFound": {
+				"title": "未找到网站",
+				"back": "返回网站列表"
+			},
+			"provisioning": "正在初始化网站 — 搭建 Starter 并推送初始提交。",
+			"error": {
+				"title": "初始化失败",
+				"retry": "重试初始化",
+				"retrying": "重试中…"
+			},
+			"overview": {
+				"repository": "仓库",
+				"repositoryNone": "未关联",
+				"environment": "环境",
+				"environmentOpen": "打开环境",
+				"environmentPending": "由初始化创建",
+				"createdAt": "创建于",
+				"updatedAt": "更新于"
+			},
+			"delete": {
+				"title": "删除网站",
+				"description": "从项目中删除网站。其环境和 Git 仓库会保留。",
+				"action": "删除",
+				"confirmTitle": "删除此网站？",
+				"confirmDescription": "'{{name}}' 将从项目中删除。其环境和 Git 仓库会保留。",
+				"cancel": "取消",
+				"confirm": "删除",
+				"deleting": "删除中…"
+			},
+			"content": {
+				"title": "内容",
+				"noCollections": "还没有内容集合——请刷新以导出站点架构。",
+				"newEntry": "新建条目",
+				"refresh": "刷新架构",
+				"newEntryTitle": "新建内容条目",
+				"newEntryDescription": "在集合“{{collection}}”中创建文件。",
+				"pathLabel": "文件路径",
+				"pathHint": "相对于集合文件夹，例如 hello-world.json 或 posts/2026/intro.md",
+				"create": "创建",
+				"noEntries": "还没有条目",
+				"selectEntry": "从列表中选择条目，或新建一个。",
+				"save": "保存",
+				"saving": "保存中…",
+				"noFields": "该集合没有可显示的架构字段。"
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

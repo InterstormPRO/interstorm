@@ -1232,6 +1232,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "Sitios",
+			"subtitle": "Sitios Astro de este proyecto",
+			"newSite": "Nuevo sitio",
+			"noPermission": {
+				"title": "Sin acceso a los sitios",
+				"description": "Necesitas el permiso sites:read para ver los sitios de este proyecto."
+			},
+			"empty": {
+				"title": "Aún no hay sitios",
+				"description": "Crea un sitio a partir de un starter de Astro — Paca lo genera en un entorno estático y lo mantiene en Git.",
+				"createFirstSite": "Crea tu primer sitio"
+			}
+		},
+		"status": {
+			"creating": "Creando",
+			"provisioning": "Approvisionando",
+			"ready": "Listo",
+			"error": "Error"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "Crear sitio",
+			"description": "Genera un sitio Astro en un entorno estático",
+			"nameLabel": "Nombre",
+			"namePlaceholder": "Mi sitio",
+			"nameInvalid": "El nombre del sitio está vacío o es demasiado largo",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "mi-sitio",
+			"slugHint": "Letras minúsculas, dígitos y guiones simples",
+			"slugInvalid": "El slug debe tener de 1 a 63 letras minúsculas, dígitos o guiones simples",
+			"slugTaken": "Este slug ya está en uso en el proyecto",
+			"starterUnsupported": "Este starter no es compatible",
+			"starterLabel": "Starter",
+			"repositoryLabel": "Repositorio",
+			"repositoryPlaceholder": "Selecciona un repositorio",
+			"repositoryNone": "Ninguno — vincular después",
+			"repositoryHint": "Opcional. El commit inicial se envía al repositorio vinculado.",
+			"createFailed": "No se pudo crear el sitio",
+			"cancel": "Cancelar",
+			"creating": "Creando…",
+			"create": "Crear"
+		},
+		"detail": {
+			"notFound": {
+				"title": "Sitio no encontrado",
+				"back": "Volver a los sitios"
+			},
+			"provisioning": "Approvisionando el sitio — generando el starter y enviando el commit inicial.",
+			"error": {
+				"title": "El aprovisionamiento falló",
+				"retry": "Reintentar aprovisionamiento",
+				"retrying": "Reintentando…"
+			},
+			"overview": {
+				"repository": "Repositorio",
+				"repositoryNone": "No vinculado",
+				"environment": "Entorno",
+				"environmentOpen": "Abrir entorno",
+				"environmentPending": "Lo crea el aprovisionamiento",
+				"createdAt": "Creado",
+				"updatedAt": "Actualizado"
+			},
+			"delete": {
+				"title": "Eliminar sitio",
+				"description": "Elimina el sitio del proyecto. Su entorno y su repositorio Git se conservan.",
+				"action": "Eliminar",
+				"confirmTitle": "¿Eliminar este sitio?",
+				"confirmDescription": "«{{name}}» se eliminará del proyecto. Su entorno y su repositorio Git se conservan.",
+				"cancel": "Cancelar",
+				"confirm": "Eliminar",
+				"deleting": "Eliminando…"
+			},
+			"content": {
+				"title": "Contenido",
+				"noCollections": "Aún no hay colecciones de contenido — actualiza para volcar los esquemas del sitio.",
+				"newEntry": "Nueva entrada",
+				"refresh": "Actualiza esquemas",
+				"newEntryTitle": "Nueva entrada de contenido",
+				"newEntryDescription": "Crea un archivo en la colección «{{collection}}».",
+				"pathLabel": "Ruta del archivo",
+				"pathHint": "Relativa a la carpeta de la colección, p. ej. hello-world.json o posts/2026/intro.md",
+				"create": "Crear",
+				"noEntries": "Aún no hay entradas",
+				"selectEntry": "Selecciona una entrada de la lista o crea una nueva.",
+				"save": "Guardar",
+				"saving": "Guardando…",
+				"noFields": "Esta colección no tiene campos de esquema para mostrar."
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

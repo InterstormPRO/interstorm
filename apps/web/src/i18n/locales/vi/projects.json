@@ -1232,6 +1232,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "Trang web",
+			"subtitle": "Các trang web Astro của dự án này",
+			"newSite": "Trang web mới",
+			"noPermission": {
+				"title": "Không có quyền truy cập trang web",
+				"description": "Bạn cần quyền sites:read để xem các trang web của dự án này."
+			},
+			"empty": {
+				"title": "Chưa có trang web nào",
+				"description": "Tạo trang web từ một starter Astro — Paca sẽ dựng nó trong môi trường tĩnh và lưu trong Git.",
+				"createFirstSite": "Tạo trang web đầu tiên"
+			}
+		},
+		"status": {
+			"creating": "Đang tạo",
+			"provisioning": "Đang khởi tạo",
+			"ready": "Sẵn sàng",
+			"error": "Lỗi"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "Tạo trang web",
+			"description": "Dựng một trang web Astro trong môi trường tĩnh",
+			"nameLabel": "Tên",
+			"namePlaceholder": "Trang web của tôi",
+			"nameInvalid": "Tên trang web trống hoặc quá dài",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "trang-web-cua-toi",
+			"slugHint": "Chữ thường, chữ số và gạch nối đơn",
+			"slugInvalid": "Slug phải có 1–63 ký tự: chữ thường, chữ số hoặc gạch nối đơn",
+			"slugTaken": "Slug này đã được dùng trong dự án",
+			"starterUnsupported": "Starter này không được hỗ trợ",
+			"starterLabel": "Starter",
+			"repositoryLabel": "Kho lưu trữ",
+			"repositoryPlaceholder": "Chọn một kho lưu trữ",
+			"repositoryNone": "Không — liên kết sau",
+			"repositoryHint": "Tùy chọn. Commit đầu tiên sẽ được đẩy lên kho đã liên kết.",
+			"createFailed": "Không thể tạo trang web",
+			"cancel": "Hủy",
+			"creating": "Đang tạo…",
+			"create": "Tạo"
+		},
+		"detail": {
+			"notFound": {
+				"title": "Không tìm thấy trang web",
+				"back": "Quay lại danh sách trang web"
+			},
+			"provisioning": "Đang khởi tạo trang web — dựng starter và đẩy commit đầu tiên.",
+			"error": {
+				"title": "Khởi tạo thất bại",
+				"retry": "Thử khởi tạo lại",
+				"retrying": "Đang thử lại…"
+			},
+			"overview": {
+				"repository": "Kho lưu trữ",
+				"repositoryNone": "Chưa liên kết",
+				"environment": "Môi trường",
+				"environmentOpen": "Mở môi trường",
+				"environmentPending": "Được tạo khi khởi tạo",
+				"createdAt": "Tạo lúc",
+				"updatedAt": "Cập nhật lúc"
+			},
+			"delete": {
+				"title": "Xóa trang web",
+				"description": "Xóa trang web khỏi dự án. Môi trường và kho Git được giữ lại.",
+				"action": "Xóa",
+				"confirmTitle": "Xóa trang web này?",
+				"confirmDescription": "'{{name}}' sẽ bị xóa khỏi dự án. Môi trường và kho Git được giữ lại.",
+				"cancel": "Hủy",
+				"confirm": "Xóa",
+				"deleting": "Đang xóa…"
+			},
+			"content": {
+				"title": "Nội dung",
+				"noCollections": "Chưa có bộ sưu tập nội dung — hãy làm mới để xuất lược đồ của trang.",
+				"newEntry": "Mục mới",
+				"refresh": "Làm mới lược đồ",
+				"newEntryTitle": "Mục nội dung mới",
+				"newEntryDescription": "Tạo một tệp trong bộ sưu tập '{{collection}}'.",
+				"pathLabel": "Đường dẫn tệp",
+				"pathHint": "Tương đối so với thư mục bộ sưu tập, ví dụ hello-world.json hoặc posts/2026/intro.md",
+				"create": "Tạo",
+				"noEntries": "Chưa có mục nào",
+				"selectEntry": "Chọn một mục từ danh sách hoặc tạo mục mới.",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"noFields": "Bộ sưu tập này không có trường lược đồ để hiển thị."
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

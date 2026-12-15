@@ -1254,6 +1254,103 @@
 			}
 		}
 	},
+	"sites": {
+		"page": {
+			"title": "Сайты",
+			"subtitle": "Astro-сайты этого проекта",
+			"newSite": "Новый сайт",
+			"noPermission": {
+				"title": "Нет доступа к сайтам",
+				"description": "Нужно право sites:read, чтобы видеть сайты этого проекта."
+			},
+			"empty": {
+				"title": "Сайтов пока нет",
+				"description": "Создайте сайт из стартера Astro — Paca развернёт его в статическом окружении и будет хранить в Git.",
+				"createFirstSite": "Создать первый сайт"
+			}
+		},
+		"status": {
+			"creating": "Создание",
+			"provisioning": "Подготовка",
+			"ready": "Готов",
+			"error": "Ошибка"
+		},
+		"starter": {
+			"minimal": "Minimal",
+			"blog": "Blog",
+			"portfolio": "Portfolio",
+			"marks": "Marks"
+		},
+		"createDialog": {
+			"title": "Создать сайт",
+			"description": "Разверните Astro-сайт в статическом окружении",
+			"nameLabel": "Название",
+			"namePlaceholder": "Мой сайт",
+			"nameInvalid": "Название сайта пустое или слишком длинное",
+			"slugLabel": "Слаг",
+			"slugPlaceholder": "my-site",
+			"slugHint": "Строчные буквы, цифры и одиночные дефисы",
+			"slugInvalid": "Слаг должен содержать 1–63 строчные буквы, цифры или одиночные дефисы",
+			"slugTaken": "Этот слаг уже занят в проекте",
+			"starterUnsupported": "Этот стартер не поддерживается",
+			"starterLabel": "Стартер",
+			"repositoryLabel": "Репозиторий",
+			"repositoryPlaceholder": "Выберите репозиторий",
+			"repositoryNone": "Нет — привязать позже",
+			"repositoryHint": "Необязательно. Начальный коммит отправляется в привязанный репозиторий.",
+			"createFailed": "Не удалось создать сайт",
+			"cancel": "Отмена",
+			"creating": "Создание…",
+			"create": "Создать"
+		},
+		"detail": {
+			"notFound": {
+				"title": "Сайт не найден",
+				"back": "Назад к сайтам"
+			},
+			"provisioning": "Готовим сайт — разворачиваем стартер и отправляем начальный коммит.",
+			"error": {
+				"title": "Не удалось подготовить сайт",
+				"retry": "Повторить подготовку",
+				"retrying": "Повторяем…"
+			},
+			"overview": {
+				"repository": "Репозиторий",
+				"repositoryNone": "Не привязан",
+				"environment": "Окружение",
+				"environmentOpen": "Открыть окружение",
+				"environmentPending": "Создаётся при подготовке",
+				"createdAt": "Создан",
+				"updatedAt": "Обновлён"
+			},
+			"delete": {
+				"title": "Удалить сайт",
+				"description": "Удаляет сайт из проекта. Окружение и Git-репозиторий сохраняются.",
+				"action": "Удалить",
+				"confirmTitle": "Удалить этот сайт?",
+				"confirmDescription": "«{{name}}» будет удалён из проекта. Окружение и Git-репозиторий сохраняются.",
+				"cancel": "Отмена",
+				"confirm": "Удалить",
+				"deleting": "Удаление…"
+			},
+			"content": {
+				"title": "Контент",
+				"noCollections": "Коллекций контента пока нет — обновите, чтобы снять схемы сайта.",
+				"newEntry": "Новая запись",
+				"refresh": "Обновить схемы",
+				"newEntryTitle": "Новая запись контента",
+				"newEntryDescription": "Создаёт файл в коллекции «{{collection}}».",
+				"pathLabel": "Путь файла",
+				"pathHint": "Относительно папки коллекции, например hello-world.json или posts/2026/intro.md",
+				"create": "Создать",
+				"noEntries": "Записей пока нет",
+				"selectEntry": "Выберите запись из списка или создайте новую.",
+				"save": "Сохранить",
+				"saving": "Сохранение…",
+				"noFields": "У этой коллекции нет полей схемы для отображения."
+			}
+		}
+	},
 	"docs": {
 		"editorPage": {
 			"notFound": {

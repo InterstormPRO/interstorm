@@ -145,8 +145,9 @@ func (h *SiteHandler) GetSite(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.SiteFromEntity(site))
 }
 
-// UpdateSite handles PATCH /projects/:projectId/sites/:siteId — the name
-// and the Git repository link are the mutable fields.
+// UpdateSite handles PATCH /projects/:projectId/sites/:siteId — the name,
+// the Git repository link and the auto-deploy switch (slice G) are the
+// mutable fields.
 func (h *SiteHandler) UpdateSite(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -161,6 +162,7 @@ func (h *SiteHandler) UpdateSite(w http.ResponseWriter, r *http.Request) {
 	site, err := h.svc.UpdateSite(r.Context(), projectID, siteID, sitedom.UpdateSiteInput{
 		Name:         req.Name,
 		RepositoryID: req.RepositoryID,
+		AutoDeploy:   req.AutoDeploy,
 	})
 	if err != nil {
 		presenter.Error(w, r, err)
@@ -576,6 +578,31 @@ func (h *SiteHandler) ListDeploys(w http.ResponseWriter, r *http.Request) {
 		"page_size": pageSize,
 		"page":      page,
 	})
+}
+
+// RollbackDeploy handles POST /projects/:projectId/sites/:siteId/deploys/
+// :deployId/rollback — rebuild the site from a past successful deploy's
+// commit (slice G, decision 5). The new ledger row links back to the source
+// via rollback_of; the rebuild ships to the source deploy's destination off
+// the request path, exactly like PublishSite.
+func (h *SiteHandler) RollbackDeploy(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	deployID, err := parseParamUUID(r, "deployId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	deploy, err := h.svc.RollbackDeploy(r.Context(), projectID, siteID, deployID, &callerID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.DeployFromEntity(deploy))
 }
 
 // GetLeads handles GET /projects/:projectId/sites/:siteId/leads — the site's

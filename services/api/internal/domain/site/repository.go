@@ -67,6 +67,11 @@ type SiteRepository interface {
 	// webhook token (nil keeps no token). Provisioning writes it once; a
 	// token regeneration writes it again with the same ids.
 	SetSiteLeadIntake(ctx context.Context, id uuid.UUID, automationID, nodeID *uuid.UUID, sealedToken *string) error
+	// FindSiteByRepository returns the live site whose Git repository is
+	// repositoryID (nil, nil when none) — the auto-deploy trigger's lookup
+	// (slice G): a push event names the repository, the site behind it is
+	// what auto-deploys.
+	FindSiteByRepository(ctx context.Context, repositoryID uuid.UUID) (*Site, error)
 	SoftDeleteSite(ctx context.Context, id uuid.UUID) error
 	// SlugTaken reports whether slug is already used by a non-deleted site
 	// in projectID.
@@ -92,6 +97,14 @@ type SitePublishTargetRepository interface {
 type SiteDeployRepository interface {
 	// ListDeploys returns one page of a site's deploys, newest first.
 	ListDeploys(ctx context.Context, siteID uuid.UUID, limit, offset int) ([]*SiteDeploy, error)
+	// FindLatestSuccessfulDeploy returns the site's newest successful ledger
+	// row (nil, nil when the site never deployed successfully) — the
+	// auto-deploy's destination source (slice G): the last successful
+	// publish says where the site ships to.
+	FindLatestSuccessfulDeploy(ctx context.Context, siteID uuid.UUID) (*SiteDeploy, error)
+	// FindDeployByID returns one ledger row by ID (ErrDeployNotFound when
+	// missing) — the rollback's source row.
+	FindDeployByID(ctx context.Context, id uuid.UUID) (*SiteDeploy, error)
 	CreateDeploy(ctx context.Context, d *SiteDeploy) error
 	// UpdateDeployStatus moves a deploy to a terminal status with the
 	// outcome message — the worker's report-back, the same shape as

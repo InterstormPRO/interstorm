@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -99,6 +100,11 @@ type Service struct {
 	// B): fingerprints the target's web server and configures the domain's
 	// vhost on it. Optional — unset keeps the wizard off.
 	sshWebServers sshWebServerClient
+
+	// autoDeployInFlight guards the auto-deploy trigger (slice G): one
+	// build per site at a time — a push burst during a running pass skips
+	// instead of queueing. Keyed by site ID, value always true.
+	autoDeployInFlight sync.Map
 }
 
 // New returns a Site service over the site repository and the environment
@@ -280,6 +286,9 @@ func (s *Service) UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, i
 	}
 	if in.RepositoryID != nil {
 		site.RepositoryID = *in.RepositoryID
+	}
+	if in.AutoDeploy != nil {
+		site.AutoDeploy = *in.AutoDeploy
 	}
 	site.UpdatedAt = s.now()
 	if err := s.repo.UpdateSite(ctx, site); err != nil {

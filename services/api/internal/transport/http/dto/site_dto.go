@@ -33,6 +33,10 @@ type SiteResponse struct {
 	HostingMode string  `json:"hosting_mode"`
 	Domain      *string `json:"domain"`
 	PublicURL   *string `json:"public_url"`
+	// AutoDeploy is the per-site auto-deploy switch (slice G): when true,
+	// every push into the site's Git repository rebuilds and ships to the
+	// last successful destination — after the first manual deploy.
+	AutoDeploy bool `json:"auto_deploy"`
 	// IngestNodeID names the automation webhook trigger node that receives
 	// this site's form submissions (leads); nil until the leads slice wires
 	// it at creation.
@@ -58,10 +62,12 @@ type CreateSiteRequest struct {
 // UpdateSiteRequest is the body for PATCH /projects/:projectId/sites/:siteId.
 // A nil Name leaves the name unchanged. RepositoryID is a double pointer so
 // the three JSON shapes stay distinct: absent (key omitted — unchanged),
-// null (explicitly unlink the repository) and a uuid (link it).
+// null (explicitly unlink the repository) and a uuid (link it). AutoDeploy
+// is the per-site auto-deploy switch (slice G) — nil leaves it unchanged.
 type UpdateSiteRequest struct {
 	Name         *string     `json:"name"`
 	RepositoryID **uuid.UUID `json:"repository_id"`
+	AutoDeploy   *bool       `json:"auto_deploy"`
 }
 
 // JsonField is a nullable field with the three JSON shapes encoding/json
@@ -172,6 +178,7 @@ func SiteFromEntity(s *sitedom.Site) SiteResponse {
 		HostingMode:   s.HostingMode,
 		Domain:        s.Domain,
 		PublicURL:     s.PublicURL,
+		AutoDeploy:    s.AutoDeploy,
 		IngestNodeID:  s.IngestNodeID,
 		ErrorMessage:  s.ErrorMessage,
 		CreatedBy:     s.CreatedBy,
@@ -322,12 +329,14 @@ type PublishSiteRequest struct {
 // DeployResponse is one deploy ledger row — the history of "what was
 // published where, and how it ended". target_id goes null once the target
 // row was deleted; commit_sha stays empty when the publish ran against
-// uncommitted working-tree state.
+// uncommitted working-tree state; rollback_of links a rollback's row (slice
+// G) to the successful deploy it rolled back to.
 type DeployResponse struct {
 	ID           uuid.UUID  `json:"id"`
 	SiteID       uuid.UUID  `json:"site_id"`
 	TargetID     *uuid.UUID `json:"target_id"`
 	CommitSHA    string     `json:"commit_sha"`
+	RollbackOf   *uuid.UUID `json:"rollback_of"`
 	Status       string     `json:"status"`
 	ErrorMessage *string    `json:"error_message"`
 	CreatedBy    *uuid.UUID `json:"created_by"`
@@ -342,6 +351,7 @@ func DeployFromEntity(d *sitedom.SiteDeploy) DeployResponse {
 		SiteID:       d.SiteID,
 		TargetID:     d.TargetID,
 		CommitSHA:    d.CommitSHA,
+		RollbackOf:   d.RollbackOf,
 		Status:       d.Status,
 		ErrorMessage: d.ErrorMessage,
 		CreatedBy:    d.CreatedBy,

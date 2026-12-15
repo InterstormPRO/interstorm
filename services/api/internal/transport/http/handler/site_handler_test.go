@@ -434,3 +434,94 @@ func TestSetupTargetWebServer_Unavailable(t *testing.T) {
 		t.Fatalf("unexpected error_code: %s", code)
 	}
 }
+
+// ---------------------------------------------------------------------------
+// RollbackDeploy (growth-plan slice G — rebuild from a past deploy's commit)
+// ---------------------------------------------------------------------------
+
+type fakeSiteRollbackSvc struct {
+	sitedom.Service
+	rollback func(ctx context.Context, projectID, siteID, deployID uuid.UUID, createdBy *uuid.UUID) (*sitedom.SiteDeploy, error)
+	lastIn   struct {
+		projectID, siteID, deployID uuid.UUID
+	}
+	calls int
+}
+
+func (f *fakeSiteRollbackSvc) RollbackDeploy(ctx context.Context, projectID, siteID, deployID uuid.UUID, createdBy *uuid.UUID) (*sitedom.SiteDeploy, error) {
+	f.calls++
+	f.lastIn.projectID, f.lastIn.siteID, f.lastIn.deployID = projectID, siteID, deployID
+	if f.rollback != nil {
+		return f.rollback(ctx, projectID, siteID, deployID, createdBy)
+	}
+	return &sitedom.SiteDeploy{
+		ID:         uuid.New(),
+		SiteID:     siteID,
+		CommitSHA:  "old1234",
+		RollbackOf: &deployID,
+		Status:     sitedom.DeployStatusPending,
+	}, nil
+}
+
+func newSiteRollbackRouter(svc sitedom.Service) chi.Router {
+	r := chi.NewRouter()
+	h := handler.NewSiteHandler(svc)
+	r.Post("/projects/{projectId}/sites/{siteId}/deploys/{deployId}/rollback", h.RollbackDeploy)
+	return r
+}
+
+func TestRollbackDeploy_CreatesLedgerRow(t *testing.T) {
+	projectID, siteID, deployID := uuid.New(), uuid.New(), uuid.New()
+	svc := &fakeSiteRollbackSvc{}
+	r := newSiteRollbackRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/deploys/%s/rollback", projectID, siteID, deployID), nil)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.calls != 1 || svc.lastIn.projectID != projectID || svc.lastIn.siteID != siteID || svc.lastIn.deployID != deployID {
+		t.Fatalf("service received %+v (calls %d)", svc.lastIn, svc.calls)
+	}
+	var env struct {
+		Data dto.DeployResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if env.Data.RollbackOf == nil || *env.Data.RollbackOf != deployID {
+		t.Fatalf("payload rollback_of = %v, want %v", env.Data.RollbackOf, deployID)
+	}
+	if env.Data.CommitSHA != "old1234" {
+		t.Fatalf("payload commit_sha = %q, want old1234", env.Data.CommitSHA)
+	}
+}
+
+func TestRollbackDeploy_NotRollbackable(t *testing.T) {
+	svc := &fakeSiteRollbackSvc{
+		rollback: func(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, *uuid.UUID) (*sitedom.SiteDeploy, error) {
+			return nil, sitedom.ErrDeployNotRollbackable
+		},
+	}
+	r := newSiteRollbackRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/deploys/%s/rollback", uuid.New(), uuid.New(), uuid.New()), nil)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "DEPLOY_NOT_ROLLBACKABLE" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestRollbackDeploy_BadDeployID(t *testing.T) {
+	svc := &fakeSiteRollbackSvc{}
+	r := newSiteRollbackRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/deploys/not-a-uuid/rollback", uuid.New(), uuid.New()), nil)
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.calls != 0 {
+		t.Fatal("service must not be called with an unparseable deploy id")
+	}
+}

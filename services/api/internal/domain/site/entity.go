@@ -102,6 +102,11 @@ type Site struct {
 	// PublicURL is the address the site answers on — nil until the site has
 	// been published/configured.
 	PublicURL *string
+	// AutoDeploy is the per-site auto-deploy switch (slice G): once the site
+	// has had its first successful deploy, every push into its Git repository
+	// rebuilds and ships to the last successful destination. Opt-in — the
+	// site card's toggle is the only writer.
+	AutoDeploy bool
 	// IngestNodeID names the automation webhook trigger node that receives
 	// this site's form submissions (leads). Bare uuid — the node belongs to
 	// the automation engine's own tables.
@@ -160,7 +165,12 @@ type SiteDeploy struct {
 	TargetID *uuid.UUID
 	// CommitSHA is the repository commit that was built and shipped; empty
 	// when the publish ran against uncommitted working-tree state.
-	CommitSHA    string
+	CommitSHA string
+	// RollbackOf links a rollback's row to the successful deploy it rolls
+	// back to (slice G, decision 5) — nil on every regular publish and
+	// auto-deploy. SET NULL in the migration so the journal outlives the row
+	// it points at.
+	RollbackOf   *uuid.UUID
 	Status       string
 	ErrorMessage *string
 	CreatedBy    *uuid.UUID

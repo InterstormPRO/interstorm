@@ -80,6 +80,13 @@ func (o RouterOptions) withDefaults() RouterOptions {
 	return o
 }
 
+// PushHook is called best-effort on every push event (slice G of the Astro
+// Sites growth plan): repositoryID names the pushed repository, ref the
+// branch and sha the pushed tip. The site service deploys the site behind
+// the repository when it opted into auto-deploy. The hook owns its error
+// handling — routing never depends on it.
+type PushHook func(ctx context.Context, repositoryID uuid.UUID, ref, sha string)
+
 // Router turns received Git events into agent runs (docs/ai-agent/git-agent-workflow.md §7)
 // and keeps each run's visible state on the platform current.
 type Router struct {
@@ -88,6 +95,9 @@ type Router struct {
 	runs   RunStarter
 	opt    RouterOptions
 	log    *slog.Logger
+
+	// pushHook is the auto-deploy's trigger (optional) — see WithPushHook.
+	pushHook PushHook
 
 	mu    sync.Mutex
 	perms map[permKey]cachedPerm
@@ -109,6 +119,15 @@ func NewRouter(svc *Service, agents AgentDirectory, runs RunStarter, opt RouterO
 		log = slog.Default()
 	}
 	return &Router{svc: svc, agents: agents, runs: runs, opt: opt.withDefaults(), log: log, perms: map[permKey]cachedPerm{}}
+}
+
+// WithPushHook wires the auto-deploy trigger (slice G): the hook runs
+// best-effort on every push event, after the repository is resolved and
+// before agent routing — site auto-deploy never holds up or breaks the
+// agent runs. Optional: without it pushes only route.
+func (r *Router) WithPushHook(hook PushHook) *Router {
+	r.pushHook = hook
+	return r
 }
 
 // Run routes events and finalizes runs until ctx is cancelled.
@@ -198,6 +217,13 @@ func (r *Router) process(ctx context.Context, in *gitdom.InboxEvent) {
 	if err != nil {
 		retry(err)
 		return
+	}
+
+	// Auto-deploy trigger (slice G): a push into a site's repository may
+	// rebuild the site — best-effort, before agent routing, and the hook
+	// owns its own error handling so the event's routing is unaffected.
+	if r.pushHook != nil && ev.Kind == gitprovider.EventPush && ev.Push != nil && !ev.Push.Created && !ev.Push.Deleted {
+		r.pushHook(ctx, repo.ID, ev.Push.Ref, ev.Push.SHA)
 	}
 
 	out := &outcome{}

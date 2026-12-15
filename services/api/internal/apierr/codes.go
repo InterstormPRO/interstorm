@@ -732,6 +732,8 @@ const (
 	CodePublishTargetConfigInvalid Code = "PUBLISH_TARGET_CONFIG_INVALID"
 	// CodeDeployNotFound indicates the requested deploy ledger row does not exist.
 	CodeDeployNotFound Code = "DEPLOY_NOT_FOUND"
+	// CodeDeployNotRollbackable indicates the deploy row cannot be rolled back to — only a successful deploy with a recorded commit qualifies (slice G).
+	CodeDeployNotRollbackable Code = "DEPLOY_NOT_ROLLBACKABLE"
 	// CodePublishFailed indicates the publish pass failed — a failed astro build in the site's environment or a refused/failed ship to the target.
 	CodePublishFailed Code = "PUBLISH_FAILED"
 	// CodePublishTargetRequired indicates the publish request carried no target.

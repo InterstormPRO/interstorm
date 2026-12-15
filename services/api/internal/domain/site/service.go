@@ -22,7 +22,8 @@ type Service interface {
 	// then scaffolds, commits and pushes; failures land on StatusError with
 	// ErrorMessage.
 	CreateSite(ctx context.Context, projectID uuid.UUID, in CreateSiteInput) (*Site, error)
-	// UpdateSite patches the mutable fields (name, repository link).
+	// UpdateSite patches the mutable fields (name, repository link, the
+	// auto-deploy switch).
 	UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, in UpdateSiteInput) (*Site, error)
 	// UpdateSiteHosting patches the site's hosting configuration (slice F):
 	// the hosting mode selector, the domain and the public URL. The three
@@ -66,6 +67,21 @@ type Service interface {
 	// pending ledger row exists and the caller polls the ledger for the
 	// terminal status.
 	Publish(ctx context.Context, projectID, siteID uuid.UUID, in PublishInput) (*SiteDeploy, error)
+	// RollbackDeploy rebuilds the site from a past successful deploy's
+	// commit (slice G, decision 5): a git worktree checks the CommitSHA out
+	// beside the workspace, astro build runs in it and the dist ships to the
+	// deploy's destination. The new ledger row links back via RollbackOf;
+	// the main workspace is never detached. Off the request path like
+	// Publish.
+	RollbackDeploy(ctx context.Context, projectID, siteID, deployID uuid.UUID, createdBy *uuid.UUID) (*SiteDeploy, error)
+	// AutoDeployOnPush is the auto-deploy trigger (slice G): called from the
+	// Git router's push handling, best-effort — it deploys the site behind
+	// repositoryID when the site opted in (AutoDeploy), is ready and had at
+	// least one successful deploy, shipping to that deploy's destination.
+	// ref is the pushed branch (the workspace fast-forwards onto it) and sha
+	// the pushed tip (recorded on the ledger row); both may be empty.
+	// Anything else is a no-op; errors are the caller's to log.
+	AutoDeployOnPush(ctx context.Context, repositoryID uuid.UUID, ref, sha string) error
 
 	// --- Leads (slice D — a lead is a task) ---
 
@@ -119,10 +135,12 @@ type CreateSiteInput struct {
 
 // UpdateSiteInput carries mutable site fields. A nil pointer means "leave
 // unchanged"; RepositoryID is a double pointer so an explicit
-// &nil can unlink the repository.
+// &nil can unlink the repository. AutoDeploy is the per-site auto-deploy
+// switch (slice G) — nil leaves it unchanged.
 type UpdateSiteInput struct {
 	Name         *string
 	RepositoryID **uuid.UUID
+	AutoDeploy   *bool
 }
 
 // UpdateSiteHostingInput carries the mutable hosting fields (slice F). A nil

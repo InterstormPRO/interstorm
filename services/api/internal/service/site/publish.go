@@ -130,7 +130,15 @@ func (s *Service) Publish(ctx context.Context, projectID, siteID uuid.UUID, in s
 // runDeployPass drives one ledger row to a terminal status: running, then
 // success or failed with the failure message in the ledger.
 func (s *Service) runDeployPass(ctx context.Context, site *sitedom.Site, target *sitedom.SitePublishTarget, deploy *sitedom.SiteDeploy) {
-	err := s.executeDeploy(ctx, site, target, deploy)
+	s.finishDeployPass(ctx, site, deploy, s.executeDeploy(ctx, site, target, deploy))
+}
+
+// finishDeployPass lands one background pass's outcome on its ledger row —
+// shared by the manual publish, the auto-deploy (slice G) and the rollback
+// (slice G): every pass ends in success or failed, never in limbo. A
+// success fans the site out (activity log + realtime) like any other site
+// change.
+func (s *Service) finishDeployPass(ctx context.Context, site *sitedom.Site, deploy *sitedom.SiteDeploy, err error) {
 	if err != nil {
 		errMsg := err.Error()
 		if uerr := s.repo.UpdateDeployStatus(context.Background(), deploy.ID, sitedom.DeployStatusFailed, &errMsg); uerr != nil {
@@ -166,6 +174,15 @@ func (s *Service) executeDeploy(ctx context.Context, site *sitedom.Site, target 
 		return err
 	}
 
+	return s.shipArchive(ctx, site, target, archive)
+}
+
+// shipArchive ships one built archive to its destination — to a publish
+// target for an 'external' site, or into the deployment's hosting volume for
+// a 'paca'-hosted one (target == nil, slice F variant A). Shared by the
+// manual publish, the auto-deploy and the rollback (slice G): every pass
+// ends in the same ship step.
+func (s *Service) shipArchive(ctx context.Context, site *sitedom.Site, target *sitedom.SitePublishTarget, archive []byte) error {
 	if target == nil {
 		// Paca hosting: the dist lands in the shared hosting volume and the
 		// gateway's server entry hot-reloads around it.

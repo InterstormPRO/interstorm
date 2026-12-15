@@ -101,6 +101,16 @@ func (f *fakeSiteRepo) FindVisibleSiteInProject(_ context.Context, projectID, si
 	return s, nil
 }
 
+func (f *fakeSiteRepo) FindSiteByRepository(_ context.Context, repositoryID uuid.UUID) (*sitedom.Site, error) {
+	for _, s := range f.sites {
+		if s.DeletedAt != nil || s.RepositoryID == nil || *s.RepositoryID != repositoryID {
+			continue
+		}
+		return s, nil
+	}
+	return nil, nil
+}
+
 func (f *fakeSiteRepo) ClaimSiteForProvisioning(_ context.Context, _ time.Duration) (*sitedom.Site, error) {
 	f.claims++
 	for _, s := range f.sites {
@@ -290,6 +300,33 @@ func (f *fakeSiteRepo) deploySnapshot(id uuid.UUID) (sitedom.SiteDeploy, bool) {
 		return sitedom.SiteDeploy{}, false
 	}
 	return *d, true
+}
+
+func (f *fakeSiteRepo) FindLatestSuccessfulDeploy(_ context.Context, siteID uuid.UUID) (*sitedom.SiteDeploy, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var newest *sitedom.SiteDeploy
+	for _, d := range f.deploys {
+		if d.SiteID != siteID || d.Status != sitedom.DeployStatusSuccess {
+			continue
+		}
+		if newest == nil || d.CreatedAt.After(newest.CreatedAt) {
+			c := *d
+			newest = &c
+		}
+	}
+	return newest, nil
+}
+
+func (f *fakeSiteRepo) FindDeployByID(_ context.Context, id uuid.UUID) (*sitedom.SiteDeploy, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.deploys[id]
+	if !ok {
+		return nil, sitedom.ErrDeployNotFound
+	}
+	c := *d
+	return &c, nil
 }
 
 // -------------------------------------------------------------------------

@@ -1031,6 +1031,15 @@ func New(cfg *config.Config) (*App, error) {
 		// web server on an ssh publish target, writes the domain's vhost
 		// and attempts the ACME certificate.
 		WithSSHWebServer(platformwebserver.New(nil))
+	// Auto-deploy (slice G): the Git router's push events trigger the
+	// site service's auto-deploy for the site behind the pushed repository
+	// — best-effort; errors only log, the router's agent routing never
+	// depends on it.
+	gitRouter.WithPushHook(func(ctx context.Context, repositoryID uuid.UUID, ref, sha string) {
+		if err := siteService.AutoDeployOnPush(ctx, repositoryID, ref, sha); err != nil {
+			log.Warn("site auto-deploy on push", "repository_id", repositoryID, "error", err)
+		}
+	})
 	siteHandler := handler.NewSiteHandler(siteService)
 	annotationHandler := handler.NewAnnotationHandler(annotationService).
 		WithAnnotationListScoper(authorizer).

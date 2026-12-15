@@ -46,6 +46,11 @@ var (
 // Deploy errors
 var (
 	ErrDeployNotFound = errors.New("site deploy not found")
+	// ErrDeployNotRollbackable guards the rollback (slice G, decision 5):
+	// only a successful deploy that recorded its CommitSHA can be rolled
+	// back to — a failed or pending row has no shipped version to return
+	// to, and a commit-less row has nothing to check out.
+	ErrDeployNotRollbackable = errors.New("only a successful deploy with a commit can be rolled back to")
 	// ErrPublishFailed wraps a failed publish pass — a failed astro build in
 	// the site's environment or a refused/failed ship to the target. The
 	// output tail travels in the wrapped error for the deploy ledger.

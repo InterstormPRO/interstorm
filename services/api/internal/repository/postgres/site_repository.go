@@ -33,9 +33,12 @@ type siteRecord struct {
 	Status        string  `db:"status"`
 	// Hosting (slice F, migration 000135): where the built site is served
 	// from, its domain and its public address.
-	HostingMode  string  `db:"hosting_mode"`
-	Domain       *string `db:"domain"`
-	PublicURL    *string `db:"public_url"`
+	HostingMode string  `db:"hosting_mode"`
+	Domain      *string `db:"domain"`
+	PublicURL   *string `db:"public_url"`
+	// AutoDeploy (slice G, migration 000136): the per-site push-triggered
+	// deploy switch — opt-in, FALSE by default.
+	AutoDeploy   bool    `db:"auto_deploy"`
 	IngestNodeID *string `db:"ingest_node_id"`
 	// Lead intake (slice D): the automation owning the webhook node and the
 	// sealed webhook token (migration 000134).
@@ -62,10 +65,13 @@ type sitePublishTargetRecord struct {
 }
 
 type siteDeployRecord struct {
-	ID           string    `db:"id"`
-	SiteID       string    `db:"site_id"`
-	TargetID     *string   `db:"target_id"`
-	CommitSHA    string    `db:"commit_sha"`
+	ID        string  `db:"id"`
+	SiteID    string  `db:"site_id"`
+	TargetID  *string `db:"target_id"`
+	CommitSHA string  `db:"commit_sha"`
+	// RollbackOf (slice G, migration 000136) links a rollback's row to the
+	// successful deploy it rolls back to — nil on regular publishes.
+	RollbackOf   *string   `db:"rollback_of"`
 	Status       string    `db:"status"`
 	ErrorMessage *string   `db:"error_message"`
 	CreatedBy    *string   `db:"created_by"`
@@ -91,12 +97,12 @@ func NewSiteRepository(db *sqlx.DB) *SiteRepository {
 }
 
 const siteCols = `id, project_id, name, slug, starter, repository_id, environment_id, status,
-	hosting_mode, domain, public_url,
+	hosting_mode, domain, public_url, auto_deploy,
 	ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at, deleted_at`
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
 
-const siteDeployCols = `id, site_id, target_id, commit_sha, status, error_message, created_by, created_at, updated_at`
+const siteDeployCols = `id, site_id, target_id, commit_sha, rollback_of, status, error_message, created_by, created_at, updated_at`
 
 // -------------------------------------------------------------------------
 // Sites
@@ -218,11 +224,11 @@ func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error 
 	rec := siteToRecord(s)
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO sites (id, project_id, name, slug, starter, repository_id, environment_id, status,
-		  hosting_mode, domain, public_url,
+		  hosting_mode, domain, public_url, auto_deploy,
 		  ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
 		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID, rec.Status,
-		rec.HostingMode, rec.Domain, rec.PublicURL,
+		rec.HostingMode, rec.Domain, rec.PublicURL, rec.AutoDeploy,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	if err != nil {
@@ -239,13 +245,14 @@ func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error 
 	rec := siteToRecord(s)
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE sites SET name = $2, slug = $3, starter = $4, repository_id = $5, environment_id = $6,
-		  status = $7, hosting_mode = $8, domain = $9, public_url = $10,
+		  status = $7, hosting_mode = $8, domain = $9, public_url = $10, auto_deploy = $15,
 		  ingest_node_id = $11, lead_automation_id = $12, lead_sealed_token = $13,
 		  error_message = $14, updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL`,
 		rec.ID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID,
 		rec.Status, rec.HostingMode, rec.Domain, rec.PublicURL,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage,
+		rec.AutoDeploy,
 	)
 	return err
 }
@@ -288,6 +295,25 @@ func (r *SiteRepository) SetSiteLeadIntake(ctx context.Context, id uuid.UUID, au
 		WHERE id = $1`,
 		id.String(), uuidPtrString(automationID), uuidPtrString(nodeID), sealedToken)
 	return err
+}
+
+// FindSiteByRepository returns the live site whose Git repository is
+// repositoryID (nil, nil when none) — the auto-deploy trigger's lookup
+// (slice G). A site's repository belongs to it alone (the provisioner mints
+// it per site), so the first live match is the site; deleted rows never
+// match.
+func (r *SiteRepository) FindSiteByRepository(ctx context.Context, repositoryID uuid.UUID) (*sitedom.Site, error) {
+	var rec siteRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+siteCols+` FROM sites
+		WHERE repository_id = $1 AND deleted_at IS NULL ORDER BY created_at ASC, id ASC LIMIT 1`,
+		repositoryID.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return siteFromRecord(rec), nil
 }
 
 // SoftDeleteSite stamps deleted_at — the slug frees for reuse via the
@@ -418,13 +444,45 @@ func (r *SiteRepository) ListDeploys(ctx context.Context, siteID uuid.UUID, limi
 	return out, nil
 }
 
+// FindLatestSuccessfulDeploy returns the site's newest successful ledger row
+// (nil, nil when the site never deployed successfully) — the auto-deploy's
+// destination source (slice G): the last successful publish says where the
+// site ships to.
+func (r *SiteRepository) FindLatestSuccessfulDeploy(ctx context.Context, siteID uuid.UUID) (*sitedom.SiteDeploy, error) {
+	var rec siteDeployRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+siteDeployCols+` FROM site_deploys
+		WHERE site_id = $1 AND status = $2 ORDER BY created_at DESC, id DESC LIMIT 1`,
+		siteID.String(), sitedom.DeployStatusSuccess)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return siteDeployFromRecord(rec), nil
+}
+
+// FindDeployByID returns one ledger row by ID — the rollback's source row
+// (slice G). ErrDeployNotFound when missing.
+func (r *SiteRepository) FindDeployByID(ctx context.Context, id uuid.UUID) (*sitedom.SiteDeploy, error) {
+	var rec siteDeployRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+siteDeployCols+` FROM site_deploys WHERE id = $1`, id.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sitedom.ErrDeployNotFound
+		}
+		return nil, err
+	}
+	return siteDeployFromRecord(rec), nil
+}
+
 // CreateDeploy inserts a deploy ledger row.
 func (r *SiteRepository) CreateDeploy(ctx context.Context, d *sitedom.SiteDeploy) error {
 	rec := siteDeployToRecord(d)
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO site_deploys (id, site_id, target_id, commit_sha, status, error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-		rec.ID, rec.SiteID, rec.TargetID, rec.CommitSHA, rec.Status, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+		INSERT INTO site_deploys (id, site_id, target_id, commit_sha, rollback_of, status, error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+		rec.ID, rec.SiteID, rec.TargetID, rec.CommitSHA, rec.RollbackOf, rec.Status, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	return err
 }
@@ -454,6 +512,7 @@ func siteFromRecord(rec siteRecord) *sitedom.Site {
 		HostingMode:      rec.HostingMode,
 		Domain:           rec.Domain,
 		PublicURL:        rec.PublicURL,
+		AutoDeploy:       rec.AutoDeploy,
 		IngestNodeID:     parseUUIDPtr(rec.IngestNodeID),
 		LeadAutomationID: parseUUIDPtr(rec.LeadAutomationID),
 		LeadSealedToken:  rec.LeadSealedToken,
@@ -478,6 +537,7 @@ func siteToRecord(s *sitedom.Site) siteRecord {
 		HostingMode:      s.HostingMode,
 		Domain:           s.Domain,
 		PublicURL:        s.PublicURL,
+		AutoDeploy:       s.AutoDeploy,
 		IngestNodeID:     uuidPtrString(s.IngestNodeID),
 		LeadAutomationID: uuidPtrString(s.LeadAutomationID),
 		LeadSealedToken:  s.LeadSealedToken,
@@ -533,6 +593,7 @@ func siteDeployFromRecord(rec siteDeployRecord) *sitedom.SiteDeploy {
 		SiteID:       mustParseUUID(rec.SiteID),
 		TargetID:     parseUUIDPtr(rec.TargetID),
 		CommitSHA:    rec.CommitSHA,
+		RollbackOf:   parseUUIDPtr(rec.RollbackOf),
 		Status:       rec.Status,
 		ErrorMessage: rec.ErrorMessage,
 		CreatedBy:    parseUUIDPtr(rec.CreatedBy),
@@ -547,6 +608,7 @@ func siteDeployToRecord(d *sitedom.SiteDeploy) siteDeployRecord {
 		SiteID:       d.SiteID.String(),
 		TargetID:     uuidPtrString(d.TargetID),
 		CommitSHA:    d.CommitSHA,
+		RollbackOf:   uuidPtrString(d.RollbackOf),
 		Status:       d.Status,
 		ErrorMessage: d.ErrorMessage,
 		CreatedBy:    uuidPtrString(d.CreatedBy),

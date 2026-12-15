@@ -11,6 +11,7 @@ import type {
 	InterstormConfig,
 	Project,
 	Site,
+	SiteImage,
 	Sprint,
 	SuccessEnvelope,
 	Task,
@@ -180,6 +181,35 @@ export class InterstormAPIClient {
 		if (input.repository_id !== undefined)
 			body.repository_id = input.repository_id;
 		return this.post(`/api/v1/projects/${input.project_id}/sites`, body);
+	}
+
+	// Landing an agent's edits on the site workspace: the server commits the
+	// environment's working tree and pushes it to the site's linked
+	// repository (the same credential pipeline the CMS auto-commit uses).
+	async commitSiteWorkspace(
+		projectId: string,
+		siteId: string,
+		message?: string,
+	): Promise<{ committed: boolean }> {
+		return this.post(`/api/v1/projects/${projectId}/sites/${siteId}/commit`, {
+			message: message ?? "",
+		});
+	}
+
+	// Draws a picture into the site's public/images library through the
+	// admin-managed image provider.
+	async generateSiteImage(
+		projectId: string,
+		siteId: string,
+		input: { prompt: string; name?: string; size?: string },
+	): Promise<SiteImage> {
+		const body: any = { prompt: input.prompt };
+		if (input.name !== undefined) body.name = input.name;
+		if (input.size !== undefined) body.size = input.size;
+		return this.post(
+			`/api/v1/projects/${projectId}/sites/${siteId}/images/generate`,
+			body,
+		);
 	}
 
 	// ==================== Task Methods ====================

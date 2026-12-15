@@ -58,7 +58,11 @@ vi.mock("../../tools/search-tools.js", () => ({
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
 }));
 vi.mock("../../tools/site-tools.js", () => ({
-	getSiteTools: vi.fn(() => [{ name: "create_site" }]),
+	getSiteTools: vi.fn(() => [
+		{ name: "create_site" },
+		{ name: "commit_site" },
+		{ name: "generate_site_image" },
+	]),
 	handleSiteTool: vi
 		.fn()
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
@@ -407,6 +411,34 @@ describe("handleToolCall – site tool routing", () => {
 		expect(handleSiteTool).toHaveBeenCalledWith(
 			"create_site",
 			{ projectId: "p1", name: "Alpha", slug: "alpha" },
+			stubClients.apiClient,
+		);
+	});
+
+	it("routes commit_site to handleSiteTool", async () => {
+		await handleToolCall(
+			makeRequest("commit_site", { projectId: "p1", siteId: "s1" }),
+			stubClients,
+		);
+		expect(handleSiteTool).toHaveBeenCalledWith(
+			"commit_site",
+			{ projectId: "p1", siteId: "s1" },
+			stubClients.apiClient,
+		);
+	});
+
+	it("routes generate_site_image to handleSiteTool", async () => {
+		await handleToolCall(
+			makeRequest("generate_site_image", {
+				projectId: "p1",
+				siteId: "s1",
+				prompt: "a lighthouse at dusk",
+			}),
+			stubClients,
+		);
+		expect(handleSiteTool).toHaveBeenCalledWith(
+			"generate_site_image",
+			{ projectId: "p1", siteId: "s1", prompt: "a lighthouse at dusk" },
 			stubClients.apiClient,
 		);
 	});

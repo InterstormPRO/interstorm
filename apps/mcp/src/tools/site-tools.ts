@@ -1,7 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { InterstormAPIClient } from "../api/index.js";
-import { formatSite } from "../utils/index.js";
+import { formatSite, formatSiteImage } from "../utils/index.js";
 
 const CreateSiteSchema = z.object({
 	projectId: z.string(),
@@ -11,11 +11,27 @@ const CreateSiteSchema = z.object({
 	repositoryId: z.string().optional(),
 });
 
+const CommitSiteSchema = z.object({
+	projectId: z.string(),
+	siteId: z.string(),
+	message: z.string().optional(),
+});
+
+const GenerateSiteImageSchema = z.object({
+	projectId: z.string(),
+	siteId: z.string(),
+	prompt: z.string(),
+	name: z.string().optional(),
+	size: z.string().optional(),
+});
+
 /**
- * Returns the site-related MCP tools. The Sites section is the project's
- * Astro sites; creation is the one entry both the UI wizard and agents
- * funnel through (the same POST /projects/{id}/sites the Sites screens
- * call), gated server-side on sites:write.
+ * Returns the site-related MCP tools. The Sites section holds the project's
+ * Astro sites: creation is the entry both the UI wizard and agents funnel
+ * through (the same POST /projects/{id}/sites the Sites screens call), the
+ * commit tool lands an agent's workspace edits on the site's repository, and
+ * the image tool draws into the site's picture library through the
+ * admin-managed provider. All three are gated server-side on sites:write.
  */
 export function getSiteTools(): Tool[] {
 	return [
@@ -64,6 +80,81 @@ export function getSiteTools(): Tool[] {
 				required: ["projectId", "name", "slug"],
 			},
 		},
+		{
+			name: "commit_site",
+			description:
+				"Commit the site workspace and push it to the site's linked Git " +
+				"repository. Use this as the last step of an editing turn: the " +
+				"repository is the source of truth for the site, and auto-deploy " +
+				"(when enabled) rebuilds and republishes from the pushed commit. " +
+				"Unlike git_push this is allowed on the site's default branch, " +
+				"because the push IS the release step. Requires a repository " +
+				"linked to the site (SITE_NO_REPOSITORY otherwise) and a site in " +
+				"status 'ready'. Reports committed=false when the working tree " +
+				"was already clean.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description:
+							"The technical UUID of the site, from create_site or the Sites screens.",
+					},
+					message: {
+						type: "string",
+						description:
+							"Commit message describing the edits. Defaults to a generic 'ai: update site'.",
+					},
+				},
+				required: ["projectId", "siteId"],
+			},
+		},
+		{
+			name: "generate_site_image",
+			description:
+				"Generate an image with the instance's configured image provider " +
+				"and write it into the site's public/images library, committing it " +
+				"to the site's repository when one is linked. Reference the result " +
+				"in Astro content as the returned url (e.g. '/images/hero.png') — " +
+				"never invent a filename. Fails with IMAGE_PROVIDER_NOT_CONFIGURED " +
+				"when the instance has no image provider: then tell the user to " +
+				"configure it in the admin settings instead of retrying.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description: "The technical UUID of the site.",
+					},
+					prompt: {
+						type: "string",
+						description:
+							"Text description of the picture to draw, in the language the provider handles best.",
+					},
+					name: {
+						type: "string",
+						description:
+							"Optional exact filename in the library, extension included (e.g. 'hero.png'). A name without an extension gets the provider's; when omitted a timestamped 'generated-...' name is used.",
+					},
+					size: {
+						type: "string",
+						description:
+							"Optional 'WxH' size (e.g. '1024x1024'). Empty uses the provider default.",
+					},
+				},
+				required: ["projectId", "siteId", "prompt"],
+			},
+		},
 	];
 }
 
@@ -105,6 +196,43 @@ export async function handleSiteTool(
 					{
 						type: "text",
 						text: `Site created successfully:\n\n${formatSite(site)}\n\n${next}`,
+					},
+				],
+			};
+		}
+
+		case "commit_site": {
+			const { projectId, siteId, message } = CommitSiteSchema.parse(args);
+			const result = await client.commitSiteWorkspace(
+				projectId,
+				siteId,
+				message,
+			);
+			return {
+				content: [
+					{
+						type: "text",
+						text: result.committed
+							? "Site workspace committed and pushed to the linked repository. Auto-deploy, when the site has it on, picks the push up and republishes."
+							: "Nothing to commit: the site workspace already matches its last commit, so no push happened.",
+					},
+				],
+			};
+		}
+
+		case "generate_site_image": {
+			const { projectId, siteId, prompt, name, size } =
+				GenerateSiteImageSchema.parse(args);
+			const image = await client.generateSiteImage(projectId, siteId, {
+				prompt,
+				name,
+				size,
+			});
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Image generated into the site library:\n\n${formatSiteImage(image)}`,
 					},
 				],
 			};

@@ -241,8 +241,14 @@ export async function handleToolCall(
 		}
 
 		// Site tools (the project's Astro sites — the Sites section). Creation
-		// is the agent entry over the same endpoint the UI wizard posts to.
-		if (name === "create_site") {
+		// is the agent entry over the same endpoint the UI wizard posts to;
+		// commit_site lands an editing turn on the repository and
+		// generate_site_image draws into the site's picture library.
+		if (
+			name === "create_site" ||
+			name === "commit_site" ||
+			name === "generate_site_image"
+		) {
 			return handleSiteTool(name, args, clients.apiClient);
 		}
 

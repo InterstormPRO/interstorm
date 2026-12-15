@@ -119,6 +119,14 @@ export interface CreateSiteInput {
 	repository_id?: string;
 }
 
+/** One image in the site's public/images library (slice J/CMS). */
+export interface SiteImage {
+	name: string;
+	url: string;
+	size: number;
+	alt?: string | null;
+}
+
 // ==================== Task ====================
 
 export interface Task {

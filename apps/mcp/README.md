@@ -256,11 +256,11 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The server registers **139 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
+The server registers **141 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
 catalog. The sections below cover the task, document and git families, and the same
 file also lists the data connectors (SQL, 1C), knowledge bases, memory, conversation
 attachments, document mirrors, annotations, image generation, ask-the-user, the mail
-service desk, the office writers and the Astro site creation tool.
+service desk, the office writers and the Astro site tools.
 
 
 > **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`, `mail_list_threads`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
@@ -405,9 +405,11 @@ A project's team mailboxes and the customer requests sitting in them, through th
 - `mail_get_thread` - Read one request with its letters; a body kept only as headers is reported as not stored
 - `mail_send_reply` - Queue an answer on the mailbox the request arrived at, under a required `idempotencyKey`
 
-### 🌐 Sites (1 tool)
+### 🌐 Sites (3 tools)
 The project's Astro sites — the Sites section in the web UI. Creation is the agent entry over the same endpoint the wizard posts to, gated on the project's `sites:write` action.
 - `create_site` - Scaffold an Astro site from an official starter (`minimal`, `blog`, `portfolio`, `marks`), optionally linked to a project repository; provisioning runs asynchronously and the reply carries the site's status
+- `commit_site` - Commit the site workspace and push it to the linked repository so the edits land and auto-deploy republishes; reports a clean tree instead of inventing a commit
+- `generate_site_image` - Generate a picture into the site's `public/images` library through the instance's image provider and return the url content should reference
 
 For a complete list of all tools with detailed descriptions, see [ALL_TOOLS.md](./ALL_TOOLS.md).
 

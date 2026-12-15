@@ -6,6 +6,7 @@ import type {
 	Project,
 	ProjectMember,
 	Site,
+	SiteImage,
 	Sprint,
 	Task,
 	TaskActivity,
@@ -372,6 +373,18 @@ Status: ${site.status}
 Repository: ${site.repository_id || "None"}
 Environment: ${site.environment_id || "Pending"}
 Created: ${site.created_at}`;
+}
+
+/**
+ * Formats a site library image into a readable string.
+ * @param image - The site image object to format
+ * @returns Formatted image string
+ */
+export function formatSiteImage(image: SiteImage): string {
+	return `Image: ${image.name}
+URL: ${image.url}
+Size: ${image.size} bytes
+Alt: ${image.alt || "Not set"}`;
 }
 
 /**

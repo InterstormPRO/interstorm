@@ -146,13 +146,15 @@ A project's team mailboxes and the customer requests that arrive in them. Everyt
 
 A request is a customer's letter, not a task: `task_id` says whether one was made from it. Letters kept as `headers_only` are reported as "not stored" rather than empty - their contents must not be guessed. Automatic replies (out of office, bounces) are labelled.
 
-### 18. Sites (1 tool)
+### 18. Sites (3 tools)
 The project's Astro sites - the Sites section in the web UI. Creation is the agent entry over the same `POST /api/v1/projects/:projectId/sites` the wizard posts to, so both funnels share one service path; the project's `sites:write` action decides who may call it.
 - `create_site` - Scaffold a site from an official Astro starter (`minimal`, `blog`, `portfolio`, `marks`), optionally linked to a repository from `list_repositories`; provisioning runs asynchronously and the reply carries the site's status (`creating`/`provisioning` - in progress, `ready` - live, `error` - the failure and where to retry it)
+- `commit_site` - Commit the site workspace and push it to the linked repository, the landing step of an editing turn; unlike `git_push` it targets the default branch because the push is the release, and auto-deploy republishes from it (`committed: false` when the tree was already clean, `SITE_NO_REPOSITORY` when no repository is linked)
+- `generate_site_image` - Draw a picture with the instance's image provider into the site's `public/images` library and return its url for content to reference; `IMAGE_PROVIDER_NOT_CONFIGURED` means the admin has to configure a provider first
 
 ## Statistics
 
-- **Total Tools**: 139 MCP tools
+- **Total Tools**: 141 MCP tools
 - **Categories**: 19 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
@@ -272,6 +274,8 @@ The project's Astro sites - the Sites section in the web UI. Creation is the age
 
 ### Sites
 - POST /api/v1/projects/:projectId/sites
+- POST /api/v1/projects/:projectId/sites/:siteId/commit
+- POST /api/v1/projects/:projectId/sites/:siteId/images/generate
 
 ### Git
 

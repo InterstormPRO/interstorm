@@ -21,8 +21,18 @@ const site = {
 function makeClient(overrides: Record<string, any> = {}) {
 	return {
 		createSite: vi.fn().mockResolvedValue(site),
+		commitSiteWorkspace: vi.fn().mockResolvedValue({ committed: true }),
+		generateSiteImage: vi.fn().mockResolvedValue({
+			name: "hero.png",
+			url: "/images/hero.png",
+			size: 2048,
+		}),
 		...overrides,
 	} as any;
+}
+
+function siteTool(name: string) {
+	return getSiteTools().find((tool) => tool.name === name) as any;
 }
 
 // ---------------------------------------------------------------------------
@@ -30,8 +40,8 @@ function makeClient(overrides: Record<string, any> = {}) {
 // ---------------------------------------------------------------------------
 
 describe("getSiteTools", () => {
-	it("returns exactly 1 tool", () => {
-		expect(getSiteTools()).toHaveLength(1);
+	it("returns exactly 3 tools", () => {
+		expect(getSiteTools()).toHaveLength(3);
 	});
 
 	it("includes create_site with required projectId, name and slug", () => {
@@ -50,6 +60,24 @@ describe("getSiteTools", () => {
 			"blog",
 			"portfolio",
 			"marks",
+		]);
+	});
+
+	it("exposes commit_site needing only the site coordinates", () => {
+		// The message is optional: the backend falls back to 'ai: update site'.
+		expect(siteTool("commit_site").name).toBe("commit_site");
+		expect(siteTool("commit_site").inputSchema.required).toEqual([
+			"projectId",
+			"siteId",
+		]);
+	});
+
+	it("exposes generate_site_image with a required prompt", () => {
+		expect(siteTool("generate_site_image").name).toBe("generate_site_image");
+		expect(siteTool("generate_site_image").inputSchema.required).toEqual([
+			"projectId",
+			"siteId",
+			"prompt",
 		]);
 	});
 });
@@ -159,6 +187,115 @@ describe("handleSiteTool – create_site", () => {
 			handleSiteTool(
 				"create_site",
 				{ projectId: "p1", name: "Alpha" },
+				makeClient(),
+			),
+		).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleSiteTool – commit_site
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – commit_site", () => {
+	it("posts the commit to the site's commit route", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"commit_site",
+			{ projectId: "p1", siteId: "s1", message: "ai: new hero" },
+			client,
+		);
+		expect(client.commitSiteWorkspace).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			"ai: new hero",
+		);
+	});
+
+	it("sends an empty message when none is given", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"commit_site",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(client.commitSiteWorkspace).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			undefined,
+		);
+	});
+
+	it("says the push happened when the workspace had changes", async () => {
+		const result = await handleSiteTool(
+			"commit_site",
+			{ projectId: "p1", siteId: "s1" },
+			makeClient(),
+		);
+		expect(result.content[0].text).toContain("committed and pushed");
+	});
+
+	it("says nothing was committed on a clean workspace", async () => {
+		const client = makeClient({
+			commitSiteWorkspace: vi.fn().mockResolvedValue({ committed: false }),
+		});
+		const result = await handleSiteTool(
+			"commit_site",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain("Nothing to commit");
+	});
+
+	it("throws when siteId is missing", async () => {
+		await expect(
+			handleSiteTool("commit_site", { projectId: "p1" }, makeClient()),
+		).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleSiteTool – generate_site_image
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – generate_site_image", () => {
+	it("forwards prompt, name and size", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"generate_site_image",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				prompt: "a lighthouse at dusk",
+				name: "hero.png",
+				size: "1024x1024",
+			},
+			client,
+		);
+		expect(client.generateSiteImage).toHaveBeenCalledWith("p1", "s1", {
+			prompt: "a lighthouse at dusk",
+			name: "hero.png",
+			size: "1024x1024",
+		});
+	});
+
+	it("formats the returned url so the agent cites the real filename", async () => {
+		const result = await handleSiteTool(
+			"generate_site_image",
+			{ projectId: "p1", siteId: "s1", prompt: "a lighthouse at dusk" },
+			makeClient(),
+		);
+		expect(result.content[0].text).toContain(
+			"Image generated into the site library",
+		);
+		expect(result.content[0].text).toContain("URL: /images/hero.png");
+	});
+
+	it("throws when the prompt is missing", async () => {
+		await expect(
+			handleSiteTool(
+				"generate_site_image",
+				{ projectId: "p1", siteId: "s1" },
 				makeClient(),
 			),
 		).rejects.toThrow();

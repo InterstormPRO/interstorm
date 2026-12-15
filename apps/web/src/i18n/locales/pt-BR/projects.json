@@ -1326,7 +1326,15 @@
 				"selectEntry": "Selecione uma entrada da lista ou crie uma nova.",
 				"save": "Salvar",
 				"saving": "Salvando…",
-				"noFields": "Esta coleção não tem campos de esquema para exibir."
+				"noFields": "Esta coleção não tem campos de esquema para exibir.",
+				"blocks": {
+					"add": "Adicionar bloco…",
+					"unknown": "Tipo de bloco desconhecido",
+					"up": "Mover bloco para cima",
+					"down": "Mover bloco para baixo",
+					"remove": "Remover bloco",
+					"pickType": "Escolha um tipo…"
+				}
 			},
 			"deploy": {
 				"title": "Publicação",

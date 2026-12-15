@@ -1326,7 +1326,15 @@
 				"selectEntry": "Chọn một mục từ danh sách hoặc tạo mục mới.",
 				"save": "Lưu",
 				"saving": "Đang lưu…",
-				"noFields": "Bộ sưu tập này không có trường lược đồ để hiển thị."
+				"noFields": "Bộ sưu tập này không có trường lược đồ để hiển thị.",
+				"blocks": {
+					"add": "Thêm khối…",
+					"unknown": "Loại khối không xác định",
+					"up": "Đưa khối lên",
+					"down": "Đưa khối xuống",
+					"remove": "Xóa khối",
+					"pickType": "Chọn loại…"
+				}
 			},
 			"deploy": {
 				"title": "Triển khai",

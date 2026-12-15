@@ -1,5 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FilePlus2, FileText, RefreshCw } from "lucide-react";
+import {
+	ArrowDown,
+	ArrowUp,
+	ChevronDown,
+	ChevronRight,
+	FilePlus2,
+	FileText,
+	RefreshCw,
+	Trash2,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -358,6 +367,8 @@ function defaultValuesFor(
 }
 
 function defaultValueFor(node: ContentSchemaNode): unknown {
+	// A const field (a discriminated union's type marker) carries its value.
+	if (node.const !== undefined) return node.const;
 	switch (node.type) {
 		case "string":
 			return node.enum?.[0] ?? "";
@@ -491,6 +502,35 @@ function SchemaField({
 				/>
 			);
 		}
+		// Blocks (slice J): an array of discriminated unions edits as a
+		// block list — add per type, reorder, per-variant field forms
+		// (astroadmin's blocks-container, ported to React).
+		const itemsUnion = node.items ? unionVariants(node.items) : null;
+		if (itemsUnion) {
+			return (
+				<BlocksEditor
+					{...itemsUnion}
+					value={value}
+					disabled={disabled}
+					onChange={onChange}
+				/>
+			);
+		}
+	}
+	// A single discriminated-union object field: a type picker plus the
+	// chosen variant's field form.
+	if (node.anyOf) {
+		const union = unionVariants(node);
+		if (union) {
+			return (
+				<VariantObjectEditor
+					{...union}
+					value={value}
+					disabled={disabled}
+					onChange={onChange}
+				/>
+			);
+		}
 	}
 	if (node.type === "object" && node.properties) {
 		return (
@@ -555,5 +595,298 @@ function SchemaField({
 				}
 			}}
 		/>
+	);
+}
+
+// ── Blocks (discriminated unions — growth-plan slice J) ──────────────────────
+
+// unionVariants derives the discriminator of a dumped Zod union: every
+// option is an object whose shared const-string property names the variant
+// (the dump keeps ZodLiteral as {const}). Anything looser returns null and
+// the field keeps the raw JSON fallback. The field is named discKey, not
+// key, so spreading the result never shadows React's reserved prop.
+type BlockVariant = { value: string; schema: ContentSchemaNode };
+
+function unionVariants(
+	node: ContentSchemaNode | undefined,
+): { discKey: string; variants: BlockVariant[] } | null {
+	const opts = node?.anyOf;
+	if (!opts || opts.length < 2) return null;
+	let shared: string[] | null = null;
+	for (const opt of opts) {
+		if (opt.type !== "object" || !opt.properties) return null;
+		const constKeys = Object.entries(opt.properties)
+			.filter(([, p]) => typeof p.const === "string")
+			.map(([k]) => k);
+		shared =
+			shared === null
+				? constKeys
+				: constKeys.filter((k) => (shared as string[]).includes(k));
+	}
+	if (!shared?.length) return null;
+	const discKey = shared[0];
+	const variants: BlockVariant[] = [];
+	for (const opt of opts) {
+		const value = opt.properties?.[discKey]?.const;
+		if (typeof value !== "string") return null;
+		variants.push({ value, schema: opt });
+	}
+	return { discKey, variants };
+}
+
+// withoutField drops the discriminator from a variant's schema — the block
+// header shows the type, the body edits the remaining fields.
+function withoutField(
+	schema: ContentSchemaNode,
+	drop: string,
+): ContentSchemaNode {
+	const properties = Object.fromEntries(
+		Object.entries(schema.properties ?? {}).filter(([k]) => k !== drop),
+	);
+	const required = (schema.required ?? []).filter((k) => k !== drop);
+	return { type: "object", properties, required };
+}
+
+// BlocksEditor renders an array of discriminated unions as a block list
+// (astroadmin's blocks-container): a type badge, collapse, reorder and
+// delete per row, the variant's field form inside, and an add picker.
+function BlocksEditor({
+	discKey,
+	variants,
+	value,
+	disabled,
+	onChange,
+}: {
+	discKey: string;
+	variants: BlockVariant[];
+	value: unknown;
+	disabled: boolean;
+	onChange: (value: unknown) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const blocks = Array.isArray(value) ? value : [];
+	const [expanded, setExpanded] = useState<Set<number>>(new Set());
+
+	const toggle = (index: number) =>
+		setExpanded((prev) => {
+			const next = new Set(prev);
+			if (next.has(index)) next.delete(index);
+			else next.add(index);
+			return next;
+		});
+	const replace = (index: number, block: Record<string, unknown>) =>
+		onChange(blocks.map((b, j) => (j === index ? block : b)));
+	const move = (index: number, dir: -1 | 1) => {
+		const target = index + dir;
+		if (target < 0 || target >= blocks.length) return;
+		const next = [...blocks];
+		const tmp = next[index];
+		next[index] = next[target];
+		next[target] = tmp;
+		onChange(next);
+	};
+	const remove = (index: number) =>
+		onChange(blocks.filter((_, j) => j !== index));
+	const add = (variant: BlockVariant) => {
+		const seed: Record<string, unknown> = {
+			...defaultValuesFor(withoutField(variant.schema, discKey)),
+			[discKey]: variant.value,
+		};
+		onChange([...blocks, seed]);
+		setExpanded((prev) => new Set(prev).add(blocks.length));
+	};
+
+	return (
+		<div className="space-y-2">
+			{blocks.map((block, index) => {
+				const record =
+					block && typeof block === "object"
+						? (block as Record<string, unknown>)
+						: {};
+				const type =
+					typeof record[discKey] === "string"
+						? (record[discKey] as string)
+						: "";
+				const variant = variants.find((v) => v.value === type);
+				return (
+					// biome-ignore lint/suspicious/noArrayIndexKey: row state is fully controlled by the block data
+					<div key={index} className="rounded-lg border border-border/50">
+						<div className="flex items-center gap-1 px-2 py-1.5">
+							<button
+								type="button"
+								aria-label={type || discKey}
+								className="rounded-md p-1 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+								onClick={() => toggle(index)}
+							>
+								{expanded.has(index) ? (
+									<ChevronDown className="size-3.5" />
+								) : (
+									<ChevronRight className="size-3.5" />
+								)}
+							</button>
+							<span className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-xs">
+								{type || "?"}
+							</span>
+							{!variant && (
+								<span className="text-xs text-destructive">
+									{t("sites.detail.content.blocks.unknown")}
+								</span>
+							)}
+							<div className="ml-auto flex items-center gap-0.5">
+								<Button
+									size="icon"
+									variant="ghost"
+									className="size-6"
+									disabled={disabled || index === 0}
+									aria-label={t("sites.detail.content.blocks.up")}
+									onClick={() => move(index, -1)}
+								>
+									<ArrowUp className="size-3.5" />
+								</Button>
+								<Button
+									size="icon"
+									variant="ghost"
+									className="size-6"
+									disabled={disabled || index === blocks.length - 1}
+									aria-label={t("sites.detail.content.blocks.down")}
+									onClick={() => move(index, 1)}
+								>
+									<ArrowDown className="size-3.5" />
+								</Button>
+								<Button
+									size="icon"
+									variant="ghost"
+									className="size-6 text-destructive hover:text-destructive"
+									disabled={disabled}
+									aria-label={t("sites.detail.content.blocks.remove")}
+									onClick={() => remove(index)}
+								>
+									<Trash2 className="size-3.5" />
+								</Button>
+							</div>
+						</div>
+						{expanded.has(index) &&
+							(variant ? (
+								<div className="border-t border-border/50 p-3">
+									<SchemaFields
+										schema={withoutField(variant.schema, discKey)}
+										values={record}
+										disabled={disabled}
+										onChange={(v) =>
+											replace(index, { ...v, [discKey]: variant.value })
+										}
+									/>
+								</div>
+							) : (
+								// Unknown block type: raw JSON so the data stays reachable.
+								<div className="border-t border-border/50 p-3">
+									<Textarea
+										className="min-h-24 text-xs font-mono"
+										value={JSON.stringify(record, null, 2)}
+										disabled={disabled}
+										onChange={(e) => {
+											try {
+												replace(
+													index,
+													e.target.value ? JSON.parse(e.target.value) : {},
+												);
+											} catch {
+												// Keep the last valid value while typing.
+											}
+										}}
+									/>
+								</div>
+							))}
+					</div>
+				);
+			})}
+			{!disabled && (
+				<Select
+					value=""
+					onValueChange={(v) => {
+						const variant = variants.find((x) => x.value === v);
+						if (variant) add(variant);
+					}}
+				>
+					<SelectTrigger className="h-8 w-full max-w-xs text-xs">
+						<SelectValue placeholder={t("sites.detail.content.blocks.add")} />
+					</SelectTrigger>
+					<SelectContent>
+						{variants.map((v) => (
+							<SelectItem key={v.value} value={v.value}>
+								{v.value}
+							</SelectItem>
+						))}
+					</SelectContent>
+				</Select>
+			)}
+		</div>
+	);
+}
+
+// VariantObjectEditor renders a single discriminated-union object field:
+// the type picker replaces the value with the variant's defaults, the
+// body edits the chosen variant's fields.
+function VariantObjectEditor({
+	discKey,
+	variants,
+	value,
+	disabled,
+	onChange,
+}: {
+	discKey: string;
+	variants: BlockVariant[];
+	value: unknown;
+	disabled: boolean;
+	onChange: (value: unknown) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const record =
+		value && typeof value === "object"
+			? (value as Record<string, unknown>)
+			: null;
+	const type =
+		record && typeof record[discKey] === "string"
+			? (record[discKey] as string)
+			: "";
+	const variant = variants.find((v) => v.value === type);
+	return (
+		<div className="space-y-2">
+			<Select
+				value={type}
+				disabled={disabled}
+				onValueChange={(v) => {
+					const next = variants.find((x) => x.value === v);
+					if (!next) return;
+					onChange({
+						...defaultValuesFor(withoutField(next.schema, discKey)),
+						[discKey]: v,
+					});
+				}}
+			>
+				<SelectTrigger className="h-8 w-full max-w-xs text-xs">
+					<SelectValue
+						placeholder={t("sites.detail.content.blocks.pickType")}
+					/>
+				</SelectTrigger>
+				<SelectContent>
+					{variants.map((v) => (
+						<SelectItem key={v.value} value={v.value}>
+							{v.value}
+						</SelectItem>
+					))}
+				</SelectContent>
+			</Select>
+			{variant && (
+				<div className="rounded-lg border border-border/50 p-3">
+					<SchemaFields
+						schema={withoutField(variant.schema, discKey)}
+						values={record ?? {}}
+						disabled={disabled}
+						onChange={(v) => onChange({ ...v, [discKey]: variant.value })}
+					/>
+				</div>
+			)}
+		</div>
 	);
 }

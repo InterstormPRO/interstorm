@@ -1328,7 +1328,15 @@
 				"selectEntry": "Sélectionnez une entrée dans la liste ou créez-en une nouvelle.",
 				"save": "Enregistrer",
 				"saving": "Enregistrement…",
-				"noFields": "Cette collection n'a aucun champ de schéma à afficher."
+				"noFields": "Cette collection n'a aucun champ de schéma à afficher.",
+				"blocks": {
+					"add": "Ajouter un bloc…",
+					"unknown": "Type de bloc inconnu",
+					"up": "Monter le bloc",
+					"down": "Descendre le bloc",
+					"remove": "Retirer le bloc",
+					"pickType": "Choisir un type…"
+				}
 			},
 			"deploy": {
 				"title": "Déploiement",

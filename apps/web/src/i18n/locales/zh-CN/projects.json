@@ -1326,7 +1326,15 @@
 				"selectEntry": "从列表中选择条目，或新建一个。",
 				"save": "保存",
 				"saving": "保存中…",
-				"noFields": "该集合没有可显示的架构字段。"
+				"noFields": "该集合没有可显示的架构字段。",
+				"blocks": {
+					"add": "添加区块…",
+					"unknown": "未知区块类型",
+					"up": "上移区块",
+					"down": "下移区块",
+					"remove": "移除区块",
+					"pickType": "选择类型…"
+				}
 			},
 			"deploy": {
 				"title": "部署",

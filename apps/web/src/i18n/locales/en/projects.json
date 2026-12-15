@@ -1326,7 +1326,15 @@
 				"selectEntry": "Select an entry from the list, or create a new one.",
 				"save": "Save",
 				"saving": "Saving…",
-				"noFields": "This collection has no schema fields to render."
+				"noFields": "This collection has no schema fields to render.",
+				"blocks": {
+					"add": "Add block…",
+					"unknown": "Unknown block type",
+					"up": "Move block up",
+					"down": "Move block down",
+					"remove": "Remove block",
+					"pickType": "Choose a type…"
+				}
 			},
 			"deploy": {
 				"title": "Deploy",

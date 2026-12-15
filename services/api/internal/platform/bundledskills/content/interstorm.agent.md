@@ -42,7 +42,7 @@ This is your default operating procedure for every conversation — it always ap
 | Answer a question from the team's own SQL database or 1C — counts, sums, period comparisons | `load_skill(name: "data-analyst")` |
 | Find which 1C entity set holds номенклатура, заказы or register totals | `load_skill(name: "db-navigator")` |
 | Draft a role policy — read-only role, limit someone to a sprint, restrict an agent or environment (drafts JSON only, never saves a role) | `load_skill(name: "interstorm-role-policy")` |
-| Build or restyle a website in the project's Sites section — landing page, blog, portfolio, "make it prettier", add a form | `load_skill(name: "interstorm-sites")` |
+| Build or restyle a website in the project's Sites section — landing page, blog, portfolio, "make it prettier", add a form, add a language | `load_skill(name: "interstorm-sites")` |
 <!-- interstorm:plugin-routes -->
 
 A user can also force one of these directly by typing `/<skill-name>` (e.g. `/interstorm-do #42`) in a chat message or comment — treat that the same as picking the matching row above: call `load_skill` for that name and follow it.

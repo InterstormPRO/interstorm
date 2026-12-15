@@ -39,7 +39,7 @@ If the request clearly matches one of these, let the user know — they'll get a
 | Answer a question from the team's own SQL database or 1C — counts, sums, period comparisons | `/data-analyst <question>` |
 | Find which 1C entity set holds номенклатура, заказы or register totals | `/db-navigator` |
 | Draft a role policy — read-only role, limit someone to a sprint, restrict an agent or environment (drafts JSON only, never saves a role) | `/interstorm-role-policy <what the role should allow>` |
-| Build or restyle a website in the project's Sites section — landing page, blog, portfolio, "make it prettier", add a form | `/interstorm-sites <what the site should be>` |
+| Build or restyle a website in the project's Sites section — landing page, blog, portfolio, "make it prettier", add a form, add a language | `/interstorm-sites <what the site should be>` |
 <!-- interstorm:plugin-routes -->
 
 If it's a simple or mixed request (e.g. "create a task for X", "what's in the sprint", "mark #7 done"), just handle it directly below.

@@ -1,6 +1,6 @@
 ---
 name: interstorm-sites
-description: Build and restyle an Astro site in Interstorm PRO's Sites section — scaffold a starter, duplicate a ready site as a variant, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to redesign or "make it prettier", to branch a site into a second version, to add a section, form or page to an existing site, or to fix a site whose build broke.
+description: Build and restyle an Astro site in Interstorm PRO's Sites section — scaffold a starter, duplicate a ready site as a variant, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to redesign or "make it prettier", to branch a site into a second version, to add a section, form or page to an existing site, to serve the site in a second language, or to fix a site whose build broke.
 compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
@@ -64,7 +64,20 @@ Anything the owner will want to change without you — page copy, plans, posts, 
 
 A lead-capture form posts to the site's lead intake webhook (its URL and token come from the site's **Leads** panel — ask the user for them; a token cannot be read through the tools). Keep the form fields to the minimum the request needs and let the site's own honeypot/timing settings be as configured.
 
-## Step 6 — Verify the build, then commit
+## Step 6 — Several languages on one site
+
+The language set is the owner's product setting, not a file to invent: the site page's **Languages** section holds it, and saving writes Astro's own routing into the config on a line the product owns (`/* paca:i18n begin */ … /* paca:i18n end */`) — the default language at `/`, the rest at `/<tag>/` — plus an optional `locale` field on every content collection. Do not edit that marked line or delete the field: the next save rewrites what the product owns, and hand-written routing is only tolerated because the product steps back from a config that declares `i18n` itself. When the ask is a translation and the site serves one language, ask the user to add the language first.
+
+A translation is **new content, not an edited file**:
+
+- Copy the entry into a new one in the same collection, set its `locale` to the target tag, and file it under a folder named after that tag (`src/content/blog/ru/index.md` beside `src/content/blog/index.md`) so two languages sharing a slug cannot fight over one file. The `locale` field is what the CMS and any by-language filtering read; the folder is collision insurance.
+- Translate the text fields and leave the rest alone — dates, image urls, ids, ordering. Swap a picture only when the copy needs a different one, and then through `generate_site_image`, never an invented path.
+- Invent no facts for the new language. Prices, names, legal lines and product terms stay as the owner wrote them; ask rather than guessing a local equivalent.
+- Resolve links inside the language: Astro's locale helpers (`getRelativeLocaleUrl`, or the starter's own nav) instead of a hardcoded `/about`, which drops the visitor back into the default language.
+- What is rendered from `.astro` files — nav labels, section headings, button text — is not a collection and does not translate itself. Move those strings into a collection or a per-locale data file the layout reads, or say plainly which chrome stays in the source language.
+- A second language nobody can reach is not finished: when the site has no switcher, add one — a link per locale over the same page — as part of the change.
+
+## Step 7 — Verify the build, then commit
 
 1. In the environment's terminal, run the site's own check from the project directory: `npm run build` (and `npx astro check` when the starter has it). A build error is yours to fix, not yours to commit.
 2. Re-read what you changed: no leftover placeholder text, every image path resolves to a file that exists, no page linking a route that isn't there.

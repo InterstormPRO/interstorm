@@ -1240,6 +1240,7 @@
 			"title": "Sites",
 			"subtitle": "Sites Astro de ce projet",
 			"newSite": "Nouveau site",
+			"duplicate": "Dupliquer « {{name}} »",
 			"noPermission": {
 				"title": "Accès aux sites refusé",
 				"description": "Vous avez besoin de la permission sites:read pour voir les sites de ce projet."
@@ -1283,6 +1284,29 @@
 			"cancel": "Annuler",
 			"creating": "Création…",
 			"create": "Créer"
+		},
+		"duplicateDialog": {
+			"title": "Dupliquer le site",
+			"description": "Copier « {{name}} » dans un nouveau site",
+			"defaultName": "{{name}} (copie)",
+			"nameLabel": "Nom",
+			"namePlaceholder": "Mon site (copie)",
+			"nameInvalid": "Le nom du site est vide ou trop long",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "mon-site",
+			"slugHint": "Lettres minuscules, chiffres et tirets simples",
+			"slugInvalid": "Le slug doit comporter 1 à 63 lettres minuscules, chiffres ou tirets simples",
+			"slugTaken": "Ce slug est déjà pris dans le projet",
+			"repositoryLabel": "Dépôt",
+			"repositoryPlaceholder": "Sélectionnez un dépôt",
+			"repositoryNone": "Aucun — lier plus tard",
+			"repositoryHint": "Facultatif. Creez d'abord le depot vide : Paca ne peut pas en creer un, et le premier commit de la copie y sera pousse.",
+			"notice": "La copie recoit les fichiers et le starter de l'original dans son propre environnement. Son domaine, son adresse publique, son deploiement automatique et sa reception de leads repartent vides : l'original garde les siens.",
+			"sourceNotReady": "Le site copie n'est pas encore pret",
+			"duplicateFailed": "Echec de la duplication du site",
+			"cancel": "Annuler",
+			"duplicating": "Duplication…",
+			"duplicate": "Dupliquer"
 		},
 		"detail": {
 			"notFound": {

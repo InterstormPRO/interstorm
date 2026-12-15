@@ -1238,6 +1238,7 @@
 			"title": "Sites",
 			"subtitle": "Astro sites of this project",
 			"newSite": "New Site",
+			"duplicate": "Duplicate \"{{name}}\"",
 			"noPermission": {
 				"title": "No access to sites",
 				"description": "You need the sites:read permission to view this project's sites."
@@ -1281,6 +1282,29 @@
 			"cancel": "Cancel",
 			"creating": "Creating…",
 			"create": "Create"
+		},
+		"duplicateDialog": {
+			"title": "Duplicate Site",
+			"description": "Copy \"{{name}}\" into a new site",
+			"defaultName": "{{name}} copy",
+			"nameLabel": "Name",
+			"namePlaceholder": "My Site Copy",
+			"nameInvalid": "The site name is empty or too long",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "my-site",
+			"slugHint": "Lowercase letters, digits and single dashes",
+			"slugInvalid": "The slug must be 1-63 lowercase letters, digits or single dashes",
+			"slugTaken": "This slug is already taken in the project",
+			"repositoryLabel": "Repository",
+			"repositoryPlaceholder": "Select a repository",
+			"repositoryNone": "None — link later",
+			"repositoryHint": "Optional. Create the empty repository first - Paca cannot create one for you; the copy pushes its first commit there.",
+			"notice": "The copy gets the source's files and starter in its own environment. Its domain, public address, auto-deploy and lead intake start empty - the original keeps serving its own.",
+			"sourceNotReady": "The site being copied is not ready yet",
+			"duplicateFailed": "Failed to duplicate the site",
+			"cancel": "Cancel",
+			"duplicating": "Duplicating…",
+			"duplicate": "Duplicate"
 		},
 		"detail": {
 			"notFound": {

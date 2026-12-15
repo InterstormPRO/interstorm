@@ -1238,6 +1238,7 @@
 			"title": "Sitios",
 			"subtitle": "Sitios Astro de este proyecto",
 			"newSite": "Nuevo sitio",
+			"duplicate": "Duplicar \"{{name}}\"",
 			"noPermission": {
 				"title": "Sin acceso a los sitios",
 				"description": "Necesitas el permiso sites:read para ver los sitios de este proyecto."
@@ -1281,6 +1282,29 @@
 			"cancel": "Cancelar",
 			"creating": "Creando…",
 			"create": "Crear"
+		},
+		"duplicateDialog": {
+			"title": "Duplicar sitio",
+			"description": "Copiar \"{{name}}\" en un sitio nuevo",
+			"defaultName": "{{name}} (copia)",
+			"nameLabel": "Nombre",
+			"namePlaceholder": "Mi sitio (copia)",
+			"nameInvalid": "El nombre del sitio está vacío o es demasiado largo",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "mi-sitio",
+			"slugHint": "Letras minúsculas, dígitos y guiones simples",
+			"slugInvalid": "El slug debe tener de 1 a 63 letras minúsculas, dígitos o guiones simples",
+			"slugTaken": "Este slug ya está en uso en el proyecto",
+			"repositoryLabel": "Repositorio",
+			"repositoryPlaceholder": "Selecciona un repositorio",
+			"repositoryNone": "Ninguno — vincular después",
+			"repositoryHint": "Opcional. Crea antes el repositorio vacio: Paca no puede crearlo por ti y el primer commit de la copia se envia ahi.",
+			"notice": "La copia recibe los archivos y el starter del origen en su propio entorno. Su dominio, direccion publica, auto-despliegue y recepcion de leads empiezan vacios: el original sigue sirviendo los suyos.",
+			"sourceNotReady": "El sitio que se copia todavia no esta listo",
+			"duplicateFailed": "No se pudo duplicar el sitio",
+			"cancel": "Cancelar",
+			"duplicating": "Duplicando…",
+			"duplicate": "Duplicar"
 		},
 		"detail": {
 			"notFound": {

@@ -71,6 +71,19 @@ the released version with its date.
   rules that make a result look designed rather than templated. No new
   subsystem and no migration: `sites:write` gates every entry, and an instance
   without an image provider simply answers `IMAGE_PROVIDER_NOT_CONFIGURED`.
+- **A site can be duplicated.** The Sites cards and the site page both offer
+  Duplicate: the copy is a new site with a new name and slug, its own static
+  environment, and the source's workspace files transferred into it (an
+  archive over the environment's exec channel, falling back to a shallow clone
+  of the source's repository when the workspace is gone) — so "make a second
+  version of this landing page" is a copy rather than a rebuild from a
+  starter, and the starter it keeps is the source's. None of the original's
+  traffic follows: the copy starts on Paca hosting with no domain, no public
+  address, auto-deploy off and its own lead intake, because two sites must not
+  answer to one form or one certificate. The repository it may push to is one
+  the user created first (the Git providers expose no create-repository API),
+  and `duplicate_site` is the same entry for agents. Migration `000138`
+  records the provenance as `clone_from_site_id`; `sites:write` gates it.
 
 ## [1.0.0] — 2026-12-13
 

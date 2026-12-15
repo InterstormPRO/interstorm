@@ -152,6 +152,28 @@ export async function createSite(
 	return data.data;
 }
 
+// duplicateSite is the UI half of the shared duplication entry (the MCP
+// duplicate_site tool posts the same route — growth-plan slice L, decision
+// 12). Only a "ready" site can be copied (SITE_NOT_READY otherwise); the
+// reply is a fresh row in "creating" whose provisioning transfers the
+// source's workspace files into its own new environment, falling back to a
+// shallow clone of the source's repository when the workspace is gone. The
+// copy carries the starter and the files and nothing else: hosting mode
+// 'paca' with no domain, no public URL, no auto-deploy and a lead intake
+// that is provisioned fresh on first read. repository_id, when given, must
+// be a repository the user created first — Paca cannot mint one.
+export async function duplicateSite(
+	projectId: string,
+	siteId: string,
+	payload: { name: string; slug: string; repository_id?: string },
+): Promise<Site> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<Site>>(
+		`/projects/${projectId}/sites/${siteId}/duplicate`,
+		payload,
+	);
+	return data.data;
+}
+
 // updateSite patches the name, the Git repository link and the auto-deploy
 // switch. repository_id keeps three distinct shapes: omitted (unchanged),
 // null (unlink) and a uuid (link) — the same double-pointer contract

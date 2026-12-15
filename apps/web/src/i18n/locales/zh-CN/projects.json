@@ -1238,6 +1238,7 @@
 			"title": "网站",
 			"subtitle": "此项目的 Astro 网站",
 			"newSite": "新建网站",
+			"duplicate": "复制「{{name}}」",
 			"noPermission": {
 				"title": "无法访问网站",
 				"description": "需要 sites:read 权限才能查看此项目的网站。"
@@ -1281,6 +1282,29 @@
 			"cancel": "取消",
 			"creating": "创建中…",
 			"create": "创建"
+		},
+		"duplicateDialog": {
+			"title": "复制站点",
+			"description": "将「{{name}}」复制为一个新站点",
+			"defaultName": "{{name}} 副本",
+			"nameLabel": "名称",
+			"namePlaceholder": "我的站点（副本）",
+			"nameInvalid": "网站名称为空或过长",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "my-site",
+			"slugHint": "小写字母、数字和单个连字符",
+			"slugInvalid": "Slug 必须为 1–63 位小写字母、数字或单个连字符",
+			"slugTaken": "该 Slug 已在项目中被使用",
+			"repositoryLabel": "仓库",
+			"repositoryPlaceholder": "选择仓库",
+			"repositoryNone": "无 — 稍后关联",
+			"repositoryHint": "可选。请先创建空仓库——Paca 无法代你创建；副本的首个提交会推送到那里。",
+			"notice": "副本会在新环境中获得原站点的文件和 starter。它的域名、公开地址、自动部署与线索接收都是全新的，原站点保持不变。",
+			"sourceNotReady": "被复制的站点尚未就绪",
+			"duplicateFailed": "复制站点失败",
+			"cancel": "取消",
+			"duplicating": "复制中…",
+			"duplicate": "复制"
 		},
 		"detail": {
 			"notFound": {

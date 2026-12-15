@@ -1,12 +1,20 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Globe, RotateCcw, Server, Trash2 } from "lucide-react";
+import {
+	ArrowLeft,
+	CopyPlus,
+	Globe,
+	RotateCcw,
+	Server,
+	Trash2,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SiteAiPanel } from "@/components/projects/sites/site-ai-panel";
 import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
 import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
+import { SiteDuplicateDialog } from "@/components/projects/sites/site-duplicate-dialog";
 import { SiteHostingPanel } from "@/components/projects/sites/site-hosting-panel";
 import { SiteImageScope } from "@/components/projects/sites/site-image-generate-dialog";
 import { SiteImagesPanel } from "@/components/projects/sites/site-images-panel";
@@ -92,6 +100,10 @@ function SiteDetailPage() {
 	});
 
 	const [deleteOpen, setDeleteOpen] = useState(false);
+	// Duplicate dialog (slice L, decision 12) — the copy is queued by the
+	// same endpoint the agent's duplicate_site tool calls, so this page can
+	// open it too and the new site's own page is where the user lands.
+	const [duplicateOpen, setDuplicateOpen] = useState(false);
 	// Click-to-edit (slice J): the field a preview click reported — shared
 	// between the preview iframe (which highlights the element) and the
 	// content editor (which focuses the matching control).
@@ -190,6 +202,18 @@ function SiteDetailPage() {
 							>
 								{t(`sites.status.${site.status}`)}
 							</Badge>
+							{/* Only a ready site has a workspace to copy from, and
+							    the copy is a write (growth-plan slice L). */}
+							{canWrite && site.status === "ready" && (
+								<Button
+									variant="outline"
+									size="sm"
+									onClick={() => setDuplicateOpen(true)}
+								>
+									<CopyPlus className="size-4 mr-1.5" />
+									{t("sites.duplicateDialog.duplicate")}
+								</Button>
+							)}
 						</div>
 					</div>
 				</div>
@@ -454,6 +478,19 @@ function SiteDetailPage() {
 					</div>
 				)}
 			</div>
+
+			<SiteDuplicateDialog
+				projectId={projectId}
+				site={site}
+				open={duplicateOpen}
+				onOpenChange={setDuplicateOpen}
+				onDuplicated={(copy) =>
+					void navigate({
+						to: "/projects/$projectId/sites/$siteId",
+						params: { projectId, siteId: copy.id },
+					})
+				}
+			/>
 		</div>
 	);
 }

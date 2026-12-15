@@ -1238,6 +1238,7 @@
 			"title": "Trang web",
 			"subtitle": "Các trang web Astro của dự án này",
 			"newSite": "Trang web mới",
+			"duplicate": "Nhan ban \"{{name}}\"",
 			"noPermission": {
 				"title": "Không có quyền truy cập trang web",
 				"description": "Bạn cần quyền sites:read để xem các trang web của dự án này."
@@ -1281,6 +1282,29 @@
 			"cancel": "Hủy",
 			"creating": "Đang tạo…",
 			"create": "Tạo"
+		},
+		"duplicateDialog": {
+			"title": "Nhan ban trang",
+			"description": "Sao chep \"{{name}}\" sang trang moi",
+			"defaultName": "{{name}} (ban sao)",
+			"nameLabel": "Tên",
+			"namePlaceholder": "Trang cua toi (ban sao)",
+			"nameInvalid": "Tên trang web trống hoặc quá dài",
+			"slugLabel": "Slug",
+			"slugPlaceholder": "trang-web-cua-toi",
+			"slugHint": "Chữ thường, chữ số và gạch nối đơn",
+			"slugInvalid": "Slug phải có 1–63 ký tự: chữ thường, chữ số hoặc gạch nối đơn",
+			"slugTaken": "Slug này đã được dùng trong dự án",
+			"repositoryLabel": "Kho lưu trữ",
+			"repositoryPlaceholder": "Chọn một kho lưu trữ",
+			"repositoryNone": "Không — liên kết sau",
+			"repositoryHint": "Khong bat buoc. Hay tao repository trong truoc — Paca khong tu tao repository; commit dau tien cua ban sao se duoc day vao do.",
+			"notice": "Ban sao nhan cac tep va starter cua trang goc trong moi truong rieng. Ten mien, dia chi cong khai, tu dong trien khai va noi nhan lead deu bat dau trong — trang goc van phuc vu du lieu rieng.",
+			"sourceNotReady": "Trang dang sao chep chua san sang",
+			"duplicateFailed": "Khong nhan ban duoc trang",
+			"cancel": "Hủy",
+			"duplicating": "Dang nhan ban…",
+			"duplicate": "Nhan ban"
 		},
 		"detail": {
 			"notFound": {

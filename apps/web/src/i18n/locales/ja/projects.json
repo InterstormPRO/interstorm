@@ -1238,6 +1238,7 @@
 			"title": "サイト",
 			"subtitle": "このプロジェクトの Astro サイト",
 			"newSite": "新しいサイト",
+			"duplicate": "「{{name}}」を複製",
 			"noPermission": {
 				"title": "サイトへのアクセスがありません",
 				"description": "このプロジェクトのサイトを表示するには sites:read 権限が必要です。"
@@ -1281,6 +1282,29 @@
 			"cancel": "キャンセル",
 			"creating": "作成中…",
 			"create": "作成"
+		},
+		"duplicateDialog": {
+			"title": "サイトを複製",
+			"description": "「{{name}}」を新しいサイトへコピーします",
+			"defaultName": "{{name}} コピー",
+			"nameLabel": "名前",
+			"namePlaceholder": "マイサイト（コピー）",
+			"nameInvalid": "サイト名が空か長すぎます",
+			"slugLabel": "スラッグ",
+			"slugPlaceholder": "my-site",
+			"slugHint": "小文字、数字、単一のハイフン",
+			"slugInvalid": "スラッグは 1〜63 文字の小文字、数字、単一ハイフンで入力してください",
+			"slugTaken": "このスラッグはプロジェクト内で既に使用されています",
+			"repositoryLabel": "リポジトリ",
+			"repositoryPlaceholder": "リポジトリを選択",
+			"repositoryNone": "なし — 後でリンク",
+			"repositoryHint": "任意。空のリポジトリを前に作成してください（Paca は作成できませを）。複製の初回コミットがそこに push されます。",
+			"notice": "複製は元サイトのファイルとスタータを新しい環境に取り込みます。ドメイン、公開アドレス、自動デプロイ、リード受け口は空で始まり、元サイトはそのまま動きます。",
+			"sourceNotReady": "元サイトはまだ準備中です",
+			"duplicateFailed": "サイトの複製に失敗しました",
+			"cancel": "キャンセル",
+			"duplicating": "複製中…",
+			"duplicate": "複製"
 		},
 		"detail": {
 			"notFound": {

@@ -1,10 +1,11 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Globe, Plus } from "lucide-react";
+import { CopyPlus, Globe, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SiteCreateDialog } from "@/components/projects/sites/site-create-dialog";
+import { SiteDuplicateDialog } from "@/components/projects/sites/site-duplicate-dialog";
 import { LoadMoreSentinel } from "@/components/shared/load-more-sentinel";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +72,11 @@ function SitesPage() {
 	const noPermission =
 		!isPermissionsLoading && (!canRead || (isError && isForbiddenError(error)));
 	const [createOpen, setCreateOpen] = useState(create);
+	// The card whose duplicate button was clicked (growth-plan slice L,
+	// decision 12): the dialog seeds its default name/slug from the source
+	// site, so it needs the row, not just the id.
+	const [duplicateId, setDuplicateId] = useState<string | null>(null);
+	const duplicateSource = sites.find((s) => s.id === duplicateId) ?? null;
 
 	function handleCreateOpenChange(nextOpen: boolean) {
 		setCreateOpen(nextOpen);
@@ -158,12 +164,19 @@ function SitesPage() {
 				) : (
 					<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 						{sites.map((site) => (
-							<Link
+							// The card is a plain container with the detail link as an
+							// overlay: nesting a button inside an anchor is invalid
+							// markup, and the duplicate affordance has to stay clickable.
+							<div
 								key={site.id}
-								to="/projects/$projectId/sites/$siteId"
-								params={{ projectId, siteId: site.id }}
-								className="group flex flex-col gap-3 rounded-xl border border-border/60 bg-card p-5 transition-all hover:border-border hover:shadow-sm"
+								className="group relative flex flex-col gap-3 rounded-xl border border-border/60 bg-card p-5 transition-all hover:border-border hover:shadow-sm"
 							>
+								<Link
+									to="/projects/$projectId/sites/$siteId"
+									params={{ projectId, siteId: site.id }}
+									className="absolute inset-0 rounded-xl"
+									aria-label={site.name}
+								/>
 								<div className="flex items-start justify-between gap-3">
 									<div className="flex items-center gap-3 min-w-0">
 										<div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
@@ -182,6 +195,22 @@ function SitesPage() {
 										<Badge variant="secondary" className="text-xs font-medium">
 											{t(`sites.starter.${site.starter}`)}
 										</Badge>
+										{/* Only a ready site has a workspace to copy
+											from, and the copy is a write (slice L). */}
+										{canWrite && site.status === "ready" ? (
+											<Button
+												variant="ghost"
+												size="icon"
+												className="relative z-10 size-7 text-muted-foreground hover:text-foreground"
+												title={t("sites.duplicateDialog.title")}
+												aria-label={t("sites.page.duplicate", {
+													name: site.name,
+												})}
+												onClick={() => setDuplicateId(site.id)}
+											>
+												<CopyPlus className="size-4" />
+											</Button>
+										) : null}
 									</div>
 								</div>
 								<div className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -195,7 +224,7 @@ function SitesPage() {
 										{t(`sites.status.${site.status}`)}
 									</span>
 								</div>
-							</Link>
+							</div>
 						))}
 					</div>
 				)}
@@ -218,6 +247,22 @@ function SitesPage() {
 					})
 				}
 			/>
+			{duplicateSource ? (
+				<SiteDuplicateDialog
+					projectId={projectId}
+					site={duplicateSource}
+					open
+					onOpenChange={(next) => {
+						if (!next) setDuplicateId(null);
+					}}
+					onDuplicated={(copy) =>
+						void navigate({
+							to: "/projects/$projectId/sites/$siteId",
+							params: { projectId, siteId: copy.id },
+						})
+					}
+				/>
+			) : null}
 		</div>
 	);
 }

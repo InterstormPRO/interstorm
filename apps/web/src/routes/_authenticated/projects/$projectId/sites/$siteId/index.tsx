@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
 import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
+import { SiteHostingPanel } from "@/components/projects/sites/site-hosting-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
 import {
 	AlertDialog,
@@ -272,6 +273,24 @@ function SiteDetailPage() {
 							{new Date(site.updated_at).toLocaleString()}
 						</span>
 					</div>
+				</div>
+
+				{/* Public address — the hosting mode, the URL and both
+				    hosting paths' wizards (growth-plan slice F). The
+				    wizard's status only reads for 'paca' sites, and the
+				    SSH master runs on the connections permission like
+				    the publish targets. */}
+				<div className="space-y-2">
+					<h2 className="text-sm font-medium">
+						{t("sites.detail.hosting.title")}
+					</h2>
+					<SiteHostingPanel
+						projectId={projectId}
+						siteId={siteId}
+						site={site}
+						canWrite={canWrite}
+						canManageTargets={canManageTargets}
+					/>
 				</div>
 
 				{/* Content — the CMS editor over the site's Astro collections.

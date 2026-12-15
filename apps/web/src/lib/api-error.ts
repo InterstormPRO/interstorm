@@ -451,6 +451,27 @@ export const ApiErrorCode = {
 	// automation/task collaborators are not wired (503).
 	SiteLeadsUnavailable: "SITE_LEADS_UNAVAILABLE",
 
+	// Hosting and domain (slice F) — see components/projects/sites/
+	// site-hosting-panel.tsx and site-api.ts.
+	// The hosting mode is neither 'paca' nor 'external'.
+	SiteHostingModeInvalid: "SITE_HOSTING_MODE_INVALID",
+	// The domain (or public URL) failed the shape validation.
+	SiteDomainInvalid: "SITE_DOMAIN_INVALID",
+	SitePublicURLInvalid: "SITE_PUBLIC_URL_INVALID",
+	// The Paca hosting collaborator is not configured on this instance
+	// (PACA_SITES_BASE_DOMAIN unset) — 503.
+	SiteHostingUnavailable: "SITE_HOSTING_UNAVAILABLE",
+	// The connect-domain wizard only serves 'paca'-hosted sites — an
+	// 'external' one is refused with 409.
+	SiteDomainConnectUnsupported: "SITE_DOMAIN_CONNECT_UNSUPPORTED",
+	// The SSH web-server wizard's client is not wired — 503.
+	SshWebServerUnavailable: "SSH_WEB_SERVER_UNAVAILABLE",
+	// No supported web server (caddy/nginx/apache) on the target — 422.
+	SshWebServerUndetected: "SSH_WEB_SERVER_UNDETECTED",
+	// The target's web server refused the new config or the run failed —
+	// 502.
+	SshWebServerSetupFailed: "SSH_WEB_SERVER_SETUP_FAILED",
+
 	// Meeting domain errors — see components/projects/meetings/* and
 	// meeting-providers-api.ts.
 	MeetingNotFound: "MEETING_NOT_FOUND",

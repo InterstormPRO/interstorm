@@ -48,6 +48,12 @@ export interface Site {
 	repository_id: string | null;
 	environment_id: string | null;
 	status: SiteStatus;
+	// Where the built site is served from (slice F): 'paca' — the instance
+	// host's Caddy; 'external' — a user-managed server through the publish
+	// targets. Domain and public_url stay null until the site is given one.
+	hosting_mode: SiteHostingMode;
+	domain: string | null;
+	public_url: string | null;
 	// Names the automation webhook trigger node that receives this site's
 	// form submissions (leads); null until the leads slice wires it.
 	ingest_node_id: string | null;
@@ -56,6 +62,16 @@ export interface Site {
 	created_at: string;
 	updated_at: string;
 }
+
+// The two hosting variants (decision 1 of the growth plan): Paca hosts the
+// built site on the instance; 'external' serves it from the user's own
+// server through the publish targets.
+export type SiteHostingMode = "paca" | "external";
+
+export const SITE_HOSTING_MODES: readonly SiteHostingMode[] = [
+	"paca",
+	"external",
+];
 
 /** One page of a project's sites — the handler's list envelope. */
 export interface SiteListPage {
@@ -393,14 +409,16 @@ export async function deletePublishTarget(
 
 // publishSite creates the pending ledger row and starts the build+ship pass
 // off the request path — poll deploysQueryOptions for the terminal status.
+// A 'paca'-hosted site publishes without a target: omit targetId and the
+// body carries none (the handler accepts an empty body for that mode).
 export async function publishSite(
 	projectId: string,
 	siteId: string,
-	targetId: string,
+	targetId?: string | null,
 ): Promise<SiteDeploy> {
 	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteDeploy>>(
 		`/projects/${projectId}/sites/${siteId}/publish`,
-		{ target_id: targetId },
+		targetId ? { target_id: targetId } : {},
 	);
 	return data.data;
 }
@@ -439,6 +457,110 @@ export const deploysQueryOptions = (projectId: string, siteId: string) =>
 			)
 				? 3000
 				: false,
+	});
+
+// ── Hosting (slice F — paca hosting, the connect-domain wizard, the SSH master)
+
+// One DNS instruction of the wizard — the row the UI renders with a copy
+// button. Mirrors dto.SiteDNSRecordResponse.
+export interface SiteDNSRecord {
+	name: string;
+	type: "A" | "AAAA";
+	value: string;
+	ttl: number;
+}
+
+// Mirrors dto.SiteDomainStatusResponse: the wizard's view of a
+// Paca-hosted site — the effective host, the instance's public address,
+// the records pointing it there, what it resolves to now and the
+// certificate state.
+export interface SiteDomainStatus {
+	site_id: string;
+	hosting_mode: SiteHostingMode;
+	host: string;
+	instance_ip: string | null;
+	records: SiteDNSRecord[];
+	resolved_ips: string[];
+	resolves_to_instance: boolean;
+	awaits_dns: boolean;
+	certificate_issued: boolean;
+}
+
+// Mirrors dto.TargetWebServerSetupResponse: the SSH wizard's result (slice
+// F, variant B) — which server was found, what was configured and the
+// certificate state.
+export interface SiteWebServerSetup {
+	target_id: string;
+	kind: "caddy" | "nginx" | "apache";
+	domain: string;
+	docroot: string;
+	reloaded: boolean;
+	certificate_issued: boolean;
+	certificate_note: string;
+}
+
+// updateSiteHosting patches the site's hosting configuration. The three
+// fields are independent: omitted leaves the field unchanged, null clears
+// it (domain, public_url) and a value sets it — the same double-pointer
+// contract UpdateSiteHostingRequest has on the Go side.
+export async function updateSiteHosting(
+	projectId: string,
+	siteId: string,
+	payload: {
+		hosting_mode?: SiteHostingMode;
+		domain?: string | null;
+		public_url?: string | null;
+	},
+): Promise<Site> {
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<Site>>(
+		`/projects/${projectId}/sites/${siteId}/hosting`,
+		payload,
+	);
+	return data.data;
+}
+
+/** The connect-domain wizard's status — only 'paca'-hosted sites answer. */
+export async function getSiteDomainStatus(
+	projectId: string,
+	siteId: string,
+): Promise<SiteDomainStatus> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<SiteDomainStatus>
+	>(`/projects/${projectId}/sites/${siteId}/hosting/status`);
+	return data.data;
+}
+
+// setupTargetWebServer runs the SSH wizard on one ssh publish target:
+// fingerprint the server, write the domain's vhost with the target's
+// publish path as its docroot, reload and attempt the ACME certificate.
+export async function setupTargetWebServer(
+	projectId: string,
+	targetId: string,
+	domain: string,
+): Promise<SiteWebServerSetup> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<SiteWebServerSetup>
+	>(`/projects/${projectId}/publish-targets/${targetId}/webserver/setup`, {
+		domain,
+	});
+	return data.data;
+}
+
+// The wizard's status stays live while the domain awaits DNS or the
+// certificate is still out — refetch every 10s until both settle.
+export const siteDomainStatusQueryOptions = (
+	projectId: string,
+	siteId: string,
+	enabled: boolean,
+) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "hosting", "status"] as const,
+		queryFn: () => getSiteDomainStatus(projectId, siteId),
+		enabled,
+		refetchInterval: (query) => {
+			const st = query.state.data;
+			return st?.awaits_dns && !st.certificate_issued ? 10000 : false;
+		},
 	});
 
 // ── Leads (a lead is a task — slice D) ────────────────────────────────────────

@@ -249,6 +249,11 @@ func TestProjectTemplateBehaviour(t *testing.T) {
 		{"connections:write", "project/" + uuid.NewString(), false, false, false, false},
 		{"environments:connect", project + "/environment/e", true, true, true, false},
 		{"environments:read", project + "/environment/e", true, true, true, true},
+		// Sites: editors create and manage them, every member may look, and
+		// nothing reaches another project.
+		{"sites:read", project + "/site/s", true, true, true, true},
+		{"sites:write", project + "/site/s", true, true, false, false},
+		{"sites:write", "project/" + uuid.NewString() + "/site/s", false, false, false, false},
 		{"annotations:resolve", project + "/annotation/x", true, true, true, false},
 		{"project.members:read", project, true, true, true, true},
 		{"project.members:write", project, true, false, false, false},
@@ -308,6 +313,8 @@ func TestAnalystTemplateBehaviour(t *testing.T) {
 		{"git write", "git:write", project, nil, false},
 		{"git merge", "git:merge", project, nil, false},
 		{"read mail", "mail:read", project, nil, false},
+		{"read a site", "sites:read", project + "/site/s", nil, true},
+		{"write a site", "sites:write", project + "/site/s", nil, false},
 		{"sprints write", "sprints:write", project + "/sprint/s", nil, false},
 		{"statuses write", "project.settings.task_statuses:write", project, nil, false},
 		{"members write", "project.members:write", project, nil, false},

@@ -363,6 +363,36 @@
       "scope": "project"
     },
     {
+      "topic": "site.created",
+      "action": "sites:read",
+      "scope": "entity",
+      "resource_kind": "site"
+    },
+    {
+      "topic": "site.deleted",
+      "action": "sites:read",
+      "scope": "entity",
+      "resource_kind": "site"
+    },
+    {
+      "topic": "site.lead.created",
+      "action": "sites:read",
+      "scope": "entity",
+      "resource_kind": "site"
+    },
+    {
+      "topic": "site.published",
+      "action": "sites:read",
+      "scope": "entity",
+      "resource_kind": "site"
+    },
+    {
+      "topic": "site.updated",
+      "action": "sites:read",
+      "scope": "entity",
+      "resource_kind": "site"
+    },
+    {
       "topic": "sprint.completed",
       "action": "sprints:read",
       "scope": "entity",

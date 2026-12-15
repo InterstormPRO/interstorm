@@ -375,7 +375,7 @@ func PlatformRootFor(action string) string {
 // project resource itself. A new entity kind whose routes are gated on it has to
 // be listed here, or a role granted only on it would be reported as holding
 // nothing and its UI would be hidden.
-var projectChildKinds = []string{"task", "sprint", "doc", "view", "workflow", "annotation", "agent", "environment", "conversation", "role", "plugin", "mailbox", "thread"}
+var projectChildKinds = []string{"task", "sprint", "doc", "view", "workflow", "annotation", "agent", "environment", "conversation", "role", "plugin", "mailbox", "thread", "site"}
 
 func possiblyAllowedOnChild(grants []Grant, action, projectID string) bool {
 	for _, k := range projectChildKinds {

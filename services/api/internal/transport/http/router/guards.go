@@ -96,6 +96,7 @@ const (
 	resTaskPositionItems = "tasks named in the items of a bulk task-position update"
 	resMeetingAttachTask = "project/{projectId}/task/{task_id from body}"
 	resEnvironment       = "project/{projectId}/environment/{environmentId}"
+	resSite              = "project/{projectId}/site/{siteId}"
 	resPlatform          = "platform-root"
 	// resChatEnvironment / resSessionEnvironment name the environment a chat
 	// runs in, resolved from the request (see ChatEnvironment/SessionEnvironment).

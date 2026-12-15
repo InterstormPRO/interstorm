@@ -19,6 +19,7 @@
         "environments:connect", "environments:read", "environments:write",
         "git:read", "git:write",
         "project.members:read",
+        "sites:read", "sites:write",
         "sprints:read", "sprints:write",
         "tasks:read", "tasks:write",
         "views:read", "views:write",

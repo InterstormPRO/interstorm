@@ -18,6 +18,7 @@
         "docs:read",
         "environments:read",
         "project.members:read",
+        "sites:read",
         "sprints:read",
         "tasks:read",
         "views:read",

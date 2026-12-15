@@ -81,6 +81,7 @@ func coverageDeps(iamAuth *iam.Authorizer) Deps {
 		PluginAssets:        handler.NewPluginAssetsHandler(nil),
 		Agent:               handler.NewAgentHandler(nil, "", "", ""),
 		Environment:         handler.NewEnvironmentHandler(nil, ""),
+		Site:                handler.NewSiteHandler(nil),
 		Git:                 handler.NewGitHandler(nil),
 		ProjectExport:       handler.NewProjectExportHandler(nil),
 		Annotation:          handler.NewAnnotationHandler(nil),
@@ -238,8 +239,8 @@ func TestRouteCoverage_EveryNonOpenRouteDeclaresAGate(t *testing.T) {
 
 // iamResourceRoutes is the exact set of routes whose IAM gate authorizes
 // against something other than project/{projectId} or a platform root:
-// every route on one environment, and using one project agent (chat
-// sessions). Changing it is a deliberate policy change.
+// every route on one environment, using one project agent (chat sessions),
+// and every route on one site. Changing it is a deliberate policy change.
 var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
 	"GET /api/v1/agents/me/conversations/{conversationId}":                                                                                    resConversationByID,
 	"GET /api/v1/agents/me/conversations/{conversationId}/events":                                                                             resConversationByID,
@@ -277,6 +278,14 @@ var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
 	"PATCH /api/v1/projects/{projectId}/environments/{environmentId}/port-forwards/{portForwardId}/annotations/{annotationId}/reopen":         resEnvironment,
 	"POST /api/v1/projects/{projectId}/environments/{environmentId}/port-forwards/{portForwardId}/annotations/{annotationId}/comments":        resEnvironment,
 	"POST /api/v1/projects/{projectId}/environments/{environmentId}/port-forwards/{portForwardId}/annotations/{annotationId}/create-task":     resEnvironment,
+	"GET /api/v1/projects/{projectId}/sites/{siteId}":                                                                                         resSite,
+	"PATCH /api/v1/projects/{projectId}/sites/{siteId}":                                                                                       resSite,
+	"DELETE /api/v1/projects/{projectId}/sites/{siteId}":                                                                                      resSite,
+	"POST /api/v1/projects/{projectId}/sites/{siteId}/retry":                                                                                  resSite,
+	"POST /api/v1/projects/{projectId}/sites/{siteId}/content/refresh":                                                                        resSite,
+	"GET /api/v1/projects/{projectId}/sites/{siteId}/content/collections":                                                                     resSite,
+	"GET /api/v1/projects/{projectId}/sites/{siteId}/content/{collection}/entry":                                                              resSite,
+	"PUT /api/v1/projects/{projectId}/sites/{siteId}/content/{collection}/entry":                                                              resSite,
 })
 
 // entityRouteResource returns the resource a route on one task, document,

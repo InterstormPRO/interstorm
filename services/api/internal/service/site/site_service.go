@@ -1,0 +1,475 @@
+// Package sitesvc implements the Site application service — the use-case
+// layer for the Sites section (see the Astro Sites architecture plan):
+// sites are projects' Astro websites, Paca being their CMS/backend.
+// CreateSite only writes the row and queues the environment; the actual
+// scaffolding/commit/push work happens in the site-provisioning worker
+// over Provisioner below.
+package sitesvc
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/url"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
+	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
+)
+
+// defaultStarter is the starter a site gets when the caller doesn't pick
+// one — Astro's minimal, the smallest official template.
+const defaultStarter = "minimal"
+
+// supportedStarters is the set the provisioning worker knows how to
+// scaffold — the official Astro starters approved for MVP (decision 9 of
+// the architecture plan). A name outside this set is rejected at CreateSite
+// rather than failing deep inside the environment with a raw npm error.
+var supportedStarters = map[string]bool{
+	"minimal":   true,
+	"blog":      true,
+	"portfolio": true,
+	"marks":     true,
+}
+
+// slugPattern is the URL-safe slug shape: lowercase letters, digits and
+// single dashes, 1-63 chars — the same convention environments' slugs
+// follow.
+var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
+
+const (
+	maxSiteNameLength   = 100
+	maxTargetNameLength = 100
+)
+
+// Service implements sitedom.Service.
+type Service struct {
+	repo      sitedom.Repository
+	envs      environmentdom.EnvironmentService
+	encryptor *secret.Encryptor
+	activity  activitysvc.Recorder
+	now       func() time.Time
+
+	// The content pipeline's collaborators (WithContent). Optional — nil
+	// keeps the cache-backed methods working while exec-backed operations
+	// fail with ErrContentExecFailed.
+	contentEnv      siteEnvironmentAccess
+	contentGit      gitCredentialMinter
+	contentGitRepos gitRepositoryFinder
+}
+
+// New returns a Site service over the site repository and the environment
+// service (CreateSite creates the site's static environment through it).
+func New(repo sitedom.Repository, envs environmentdom.EnvironmentService) *Service {
+	return &Service{repo: repo, envs: envs, activity: activitysvc.Discard, now: time.Now}
+}
+
+// WithPublisher wires the shared publisher site changes fan out through —
+// the activity log and ChannelRealtime together (events.Fanout is their
+// only writer). Optional: without it every method still works, the events
+// just go nowhere, the same posture as environmentsvc.Service's own
+// recorder.
+func (s *Service) WithPublisher(sink events.Sink) *Service {
+	s.activity = activitysvc.NewRecorderTo(sink)
+	return s
+}
+
+// record fans a site change out to the activity log and realtime.
+func (s *Service) record(ctx context.Context, site *sitedom.Site, topic string) {
+	recordSiteChange(ctx, s.activity, site, topic)
+}
+
+// recordSiteChange is the shared fan-out of Service.record and the
+// Provisioner's terminal-status transitions (both in this package): the
+// name, slug and status travel in the payload so a deleted site's entries
+// still read correctly and a client can patch its list without a refetch.
+func recordSiteChange(ctx context.Context, rec activitysvc.Recorder, site *sitedom.Site, topic string) {
+	rec.Record(ctx, activitysvc.Entry{
+		ProjectID:  site.ProjectID,
+		EntityType: events.EntitySite,
+		EntityID:   site.ID,
+		Topic:      topic,
+		Payload: map[string]any{
+			"project_id": site.ProjectID.String(),
+			"site_id":    site.ID.String(),
+			"name":       site.Name,
+			"slug":       site.Slug,
+			"status":     site.Status,
+		},
+	})
+}
+
+// WithEncryptor configures AES-256-GCM sealing of publish targets' secrets,
+// mirroring environmentsvc.Service.WithEncryptor. Nil means plaintext
+// fallback — deployments without ENCRYPTION_KEY set still work, the same
+// posture as every other service's encryptor here.
+func (s *Service) WithEncryptor(enc *secret.Encryptor) *Service {
+	s.encryptor = enc
+	return s
+}
+
+// encryptSecret seals a target's raw credential; plaintext when no
+// encryptor is configured (see WithEncryptor).
+func (s *Service) encryptSecret(plaintext string) (string, error) {
+	if s.encryptor == nil {
+		return plaintext, nil
+	}
+	return s.encryptor.Encrypt(plaintext)
+}
+
+// -------------------------------------------------------------------------
+// Sites
+// -------------------------------------------------------------------------
+
+// ListSites returns one page of a project's sites plus the total count.
+func (s *Service) ListSites(ctx context.Context, projectID uuid.UUID, filter sitedom.SiteFilter, limit, offset int) ([]*sitedom.Site, int64, error) {
+	sites, err := s.repo.ListSites(ctx, projectID, filter, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	total, err := s.repo.CountSites(ctx, projectID, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	return sites, total, nil
+}
+
+// GetSite returns a single site visible in projectID.
+func (s *Service) GetSite(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.Site, error) {
+	return s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+}
+
+// CreateSite writes the site row (StatusCreating), creates its static
+// environment and returns. The environment itself is provisioned
+// asynchronously — environmentsvc.CreateEnvironment only queues the
+// agent-runner call — so the site stays StatusCreating until the
+// site-provisioning worker claims it, scaffolds the starter, commits and
+// (when a repository is linked) pushes. Both creation entries (UI wizard,
+// agent API/MCP) funnel through here: the same row, the same worker.
+func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedom.CreateSiteInput) (*sitedom.Site, error) {
+	name, err := validateSiteName(in.Name)
+	if err != nil {
+		return nil, err
+	}
+	slug := strings.TrimSpace(strings.ToLower(in.Slug))
+	if len(slug) == 0 || len(slug) > 63 || !slugPattern.MatchString(slug) {
+		return nil, sitedom.ErrSiteSlugInvalid
+	}
+	starter := strings.TrimSpace(strings.ToLower(in.Starter))
+	if starter == "" {
+		starter = defaultStarter
+	}
+	if !supportedStarters[starter] {
+		return nil, sitedom.ErrStarterUnsupported
+	}
+	taken, err := s.repo.SlugTaken(ctx, projectID, slug)
+	if err != nil {
+		return nil, fmt.Errorf("check site slug: %w", err)
+	}
+	if taken {
+		return nil, sitedom.ErrSiteSlugTaken
+	}
+
+	now := s.now()
+	site := &sitedom.Site{
+		ID:           uuid.New(),
+		ProjectID:    projectID,
+		Name:         name,
+		Slug:         slug,
+		Starter:      starter,
+		RepositoryID: in.RepositoryID,
+		// Explicit status — the migration's DEFAULT never applies when the
+		// INSERT lists the column (the enum invariant), and StatusCreating
+		// is exactly what puts the row on the worker's claim path.
+		Status:    sitedom.StatusCreating,
+		CreatedBy: in.CreatedBy,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := s.repo.CreateSite(ctx, site); err != nil {
+		return nil, err
+	}
+
+	env, err := s.envs.CreateEnvironment(ctx, projectID, environmentdom.CreateEnvironmentInput{
+		Name:      name,
+		CreatedBy: in.CreatedBy,
+	})
+	if err != nil {
+		// The row exists already — leave it in a visible failed state
+		// instead of letting it sit in StatusCreating forever.
+		errMsg := fmt.Sprintf("create environment: %s", err)
+		_ = s.repo.UpdateSiteStatus(ctx, site.ID, sitedom.StatusError, &errMsg)
+		return nil, fmt.Errorf("create site environment: %w", err)
+	}
+	if err := s.repo.SetSiteEnvironment(ctx, site.ID, &env.ID); err != nil {
+		return nil, err
+	}
+	site.EnvironmentID = &env.ID
+	s.record(ctx, site, events.TopicSiteCreated)
+	return site, nil
+}
+
+// UpdateSite patches the mutable fields of a site. Name is validated like
+// CreateSite's; the repository link is a double pointer so an explicit
+// &nil unlinks it.
+func (s *Service) UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.UpdateSiteInput) (*sitedom.Site, error) {
+	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	if in.Name != nil {
+		name, err := validateSiteName(*in.Name)
+		if err != nil {
+			return nil, err
+		}
+		site.Name = name
+	}
+	if in.RepositoryID != nil {
+		site.RepositoryID = *in.RepositoryID
+	}
+	site.UpdatedAt = s.now()
+	if err := s.repo.UpdateSite(ctx, site); err != nil {
+		return nil, err
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return site, nil
+}
+
+// DeleteSite soft-deletes the site row. The environment and the repository
+// are deliberately NOT touched — a site deletion must never destroy the
+// user's code; the environment keeps living as a normal environment and the
+// Git repository stays on its provider.
+func (s *Service) DeleteSite(ctx context.Context, projectID, siteID uuid.UUID) error {
+	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
+		return err
+	}
+	if err := s.repo.SoftDeleteSite(ctx, siteID); err != nil {
+		return err
+	}
+	s.record(ctx, site, events.TopicSiteDeleted)
+	return nil
+}
+
+// RetryProvisioning moves an errored site back to StatusCreating so the
+// worker picks it up again — the user-facing "try again" after a failed
+// provisioning. Only StatusError sites are retryable.
+func (s *Service) RetryProvisioning(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.Site, error) {
+	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	if site.Status != sitedom.StatusError {
+		return nil, sitedom.ErrSiteNotRetryable
+	}
+	if err := s.repo.UpdateSiteStatus(ctx, site.ID, sitedom.StatusCreating, nil); err != nil {
+		return nil, err
+	}
+	site.Status = sitedom.StatusCreating
+	site.ErrorMessage = nil
+	site.UpdatedAt = s.now()
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return site, nil
+}
+
+// -------------------------------------------------------------------------
+// Publish targets
+// -------------------------------------------------------------------------
+
+// ListPublishTargets returns the targets visible to projectID (workspace
+// rows plus the project's own). Secrets are cleared before returning — the
+// sealed value never travels past the service boundary (decision 6).
+func (s *Service) ListPublishTargets(ctx context.Context, projectID uuid.UUID) ([]*sitedom.SitePublishTarget, error) {
+	targets, err := s.repo.ListPublishTargets(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	for _, t := range targets {
+		t.Secret = ""
+	}
+	return targets, nil
+}
+
+// CreatePublishTarget validates and registers a publish target. The
+// Workspace flag decides the scope (nil project_id = workspace-wide) — the
+// route layer sets it from the caller's permission, never from a
+// client-supplied value alone (see sitedom.CreatePublishTargetInput).
+func (s *Service) CreatePublishTarget(ctx context.Context, projectID uuid.UUID, in sitedom.CreatePublishTargetInput) (*sitedom.SitePublishTarget, error) {
+	name, err := validateTargetName(in.Name)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateTargetConfig(in.Kind, in.Config); err != nil {
+		return nil, err
+	}
+	sealed, err := s.encryptSecret(in.Secret)
+	if err != nil {
+		return nil, fmt.Errorf("seal publish target secret: %w", err)
+	}
+
+	now := s.now()
+	var scope *uuid.UUID
+	if !in.Workspace {
+		scope = &projectID
+	}
+	target := &sitedom.SitePublishTarget{
+		ID:        uuid.New(),
+		ProjectID: scope,
+		Name:      name,
+		Kind:      in.Kind,
+		Config:    in.Config,
+		Secret:    sealed,
+		CreatedBy: in.CreatedBy,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	if err := s.repo.CreatePublishTarget(ctx, target); err != nil {
+		return nil, err
+	}
+	target.Secret = ""
+	return target, nil
+}
+
+// UpdatePublishTarget patches a target's name/config/secret. The kind is
+// immutable — a config that doesn't fit the stored kind is rejected, and a
+// nil Secret keeps the stored (sealed) credential.
+func (s *Service) UpdatePublishTarget(ctx context.Context, projectID, targetID uuid.UUID, in sitedom.UpdatePublishTargetInput) (*sitedom.SitePublishTarget, error) {
+	target, err := s.repo.FindVisiblePublishTarget(ctx, projectID, targetID)
+	if err != nil {
+		return nil, err
+	}
+	if in.Name != nil {
+		name, err := validateTargetName(*in.Name)
+		if err != nil {
+			return nil, err
+		}
+		target.Name = name
+	}
+	if in.Config != nil {
+		if err := validateTargetConfig(target.Kind, *in.Config); err != nil {
+			return nil, err
+		}
+		target.Config = *in.Config
+	}
+	if in.Secret != nil {
+		sealed, err := s.encryptSecret(*in.Secret)
+		if err != nil {
+			return nil, fmt.Errorf("seal publish target secret: %w", err)
+		}
+		target.Secret = sealed
+	}
+	target.UpdatedAt = s.now()
+	if err := s.repo.UpdatePublishTarget(ctx, target); err != nil {
+		return nil, err
+	}
+	target.Secret = ""
+	return target, nil
+}
+
+// DeletePublishTarget soft-deletes a target — the name frees for reuse and
+// existing deploys keep their history via the SET NULL link.
+func (s *Service) DeletePublishTarget(ctx context.Context, projectID, targetID uuid.UUID) error {
+	if _, err := s.repo.FindVisiblePublishTarget(ctx, projectID, targetID); err != nil {
+		return err
+	}
+	return s.repo.SoftDeletePublishTarget(ctx, targetID)
+}
+
+// -------------------------------------------------------------------------
+// Deploys
+// -------------------------------------------------------------------------
+
+// ListDeploys returns one page of a site's deploy ledger, newest first.
+// The site's visibility in the project is checked first, so a site outside
+// projectID 404s the whole call rather than leaking another project's
+// history.
+func (s *Service) ListDeploys(ctx context.Context, projectID, siteID uuid.UUID, limit, offset int) ([]*sitedom.SiteDeploy, error) {
+	if _, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID); err != nil {
+		return nil, err
+	}
+	return s.repo.ListDeploys(ctx, siteID, limit, offset)
+}
+
+// -------------------------------------------------------------------------
+// Validation helpers
+// -------------------------------------------------------------------------
+
+func validateSiteName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > maxSiteNameLength {
+		return "", sitedom.ErrSiteNameInvalid
+	}
+	return name, nil
+}
+
+func validateTargetName(name string) (string, error) {
+	name = strings.TrimSpace(name)
+	if name == "" || len(name) > maxTargetNameLength {
+		return "", sitedom.ErrPublishTargetNameInvalid
+	}
+	return name, nil
+}
+
+// sshTargetConfig is the non-secret half of an SSH publish target's config.
+type sshTargetConfig struct {
+	Host string `json:"host"`
+	Port int    `json:"port"`
+	User string `json:"user"`
+	Path string `json:"path"`
+}
+
+// httpTargetConfig is the non-secret half of an HTTP publish target's
+// config.
+type httpTargetConfig struct {
+	Method string `json:"method"`
+	URL    string `json:"url"`
+}
+
+// validateTargetConfig checks the config JSON against the target's kind —
+// every field the publish flow (slice C) will need must be present and
+// well-formed at registration time, so a broken target fails here and not
+// mid-deploy.
+func validateTargetConfig(kind string, config json.RawMessage) error {
+	switch kind {
+	case sitedom.TargetKindSSH:
+		var cfg sshTargetConfig
+		if err := json.Unmarshal(config, &cfg); err != nil {
+			return sitedom.ErrPublishTargetConfigInvalid
+		}
+		if strings.TrimSpace(cfg.Host) == "" || strings.TrimSpace(cfg.User) == "" || strings.TrimSpace(cfg.Path) == "" {
+			return sitedom.ErrPublishTargetConfigInvalid
+		}
+		if cfg.Port == 0 {
+			cfg.Port = 22
+		}
+		if cfg.Port < 1 || cfg.Port > 65535 {
+			return sitedom.ErrPublishTargetConfigInvalid
+		}
+	case sitedom.TargetKindHTTP:
+		var cfg httpTargetConfig
+		if err := json.Unmarshal(config, &cfg); err != nil {
+			return sitedom.ErrPublishTargetConfigInvalid
+		}
+		u, err := url.Parse(strings.TrimSpace(cfg.URL))
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return sitedom.ErrPublishTargetConfigInvalid
+		}
+		method := strings.ToUpper(strings.TrimSpace(cfg.Method))
+		if method == "" {
+			method = "POST"
+		}
+		if method != "POST" && method != "PUT" {
+			return sitedom.ErrPublishTargetConfigInvalid
+		}
+	default:
+		return sitedom.ErrPublishTargetKindInvalid
+	}
+	return nil
+}

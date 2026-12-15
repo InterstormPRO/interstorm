@@ -1,0 +1,95 @@
+package sitedom
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Repository is the storage contract for the Site aggregate — the tables
+// of migration 000132_sites.sql plus the content-schema cache of
+// migration 000133_site_content_schemas.sql.
+type Repository interface {
+	SiteRepository
+	SitePublishTargetRepository
+	SiteDeployRepository
+	ContentSchemaRepository
+}
+
+// SiteFilter narrows a site listing. Zero values match everything.
+type SiteFilter struct {
+	// Search is split on whitespace; every word must appear (case-insensitive)
+	// in the site's name or slug.
+	Search string
+	// Statuses, when non-empty, keeps only sites in these statuses.
+	Statuses []string
+}
+
+// SiteRepository defines storage operations for sites.
+type SiteRepository interface {
+	// ListSites returns one page of a project's sites, newest first
+	// (created_at DESC, id DESC), offset-based — the site list is small by
+	// nature (a project hosts a handful of sites), so a cursor would add
+	// machinery without a use case.
+	ListSites(ctx context.Context, projectID uuid.UUID, filter SiteFilter, limit, offset int) ([]*Site, error)
+	// CountSites returns how many sites match the filter — the list screen's
+	// total, kept separate so ListSites stays a plain page query.
+	CountSites(ctx context.Context, projectID uuid.UUID, filter SiteFilter) (int64, error)
+	FindSiteByID(ctx context.Context, id uuid.UUID) (*Site, error)
+	// FindVisibleSiteInProject returns a single site by ID, but only if it
+	// belongs to projectID — the environment counterpart to
+	// FindVisibleEnvironmentInProject. Returns ErrSiteNotFound otherwise.
+	FindVisibleSiteInProject(ctx context.Context, projectID, siteID uuid.UUID) (*Site, error)
+	// ClaimSiteForProvisioning atomically takes one site awaiting
+	// provisioning (StatusCreating, or a StatusProvisioning lease older than
+	// staleAfter — a replica that crashed mid-provision) and flips it to
+	// StatusProvisioning, returning the row or (nil, nil) when nothing is
+	// awaiting. It is a workspace-wide scan by nature (the worker has no
+	// project scope), so it takes no project filter.
+	ClaimSiteForProvisioning(ctx context.Context, staleAfter time.Duration) (*Site, error)
+	CreateSite(ctx context.Context, s *Site) error
+	UpdateSite(ctx context.Context, s *Site) error
+	// UpdateSiteStatus sets status (and, when non-nil, errMsg) in one call —
+	// the common transition the provisioning worker reports back.
+	UpdateSiteStatus(ctx context.Context, id uuid.UUID, status string, errMsg *string) error
+	// SetSiteEnvironment persists the environment link once provisioning
+	// has created it, so a worker restart resumes against the same
+	// environment instead of provisioning a second one.
+	SetSiteEnvironment(ctx context.Context, id uuid.UUID, environmentID *uuid.UUID) error
+	// SetSiteRepository links or unlinks the site's Git repository.
+	SetSiteRepository(ctx context.Context, id uuid.UUID, repositoryID *uuid.UUID) error
+	// SetSiteIngestNode records the automation webhook trigger node that
+	// receives the site's form submissions (leads).
+	SetSiteIngestNode(ctx context.Context, id uuid.UUID, nodeID *uuid.UUID) error
+	SoftDeleteSite(ctx context.Context, id uuid.UUID) error
+	// SlugTaken reports whether slug is already used by a non-deleted site
+	// in projectID.
+	SlugTaken(ctx context.Context, projectID uuid.UUID, slug string) (bool, error)
+}
+
+// SitePublishTargetRepository defines storage for publish targets.
+type SitePublishTargetRepository interface {
+	// ListPublishTargets returns the targets visible to projectID: the
+	// workspace-wide rows (project_id IS NULL) plus the project's own,
+	// newest first.
+	ListPublishTargets(ctx context.Context, projectID uuid.UUID) ([]*SitePublishTarget, error)
+	FindPublishTargetByID(ctx context.Context, id uuid.UUID) (*SitePublishTarget, error)
+	// FindVisiblePublishTarget returns a target by ID when it is workspace-
+	// wide or belongs to projectID — ErrPublishTargetNotFound otherwise.
+	FindVisiblePublishTarget(ctx context.Context, projectID, targetID uuid.UUID) (*SitePublishTarget, error)
+	CreatePublishTarget(ctx context.Context, t *SitePublishTarget) error
+	UpdatePublishTarget(ctx context.Context, t *SitePublishTarget) error
+	SoftDeletePublishTarget(ctx context.Context, id uuid.UUID) error
+}
+
+// SiteDeployRepository defines storage for the deploy ledger.
+type SiteDeployRepository interface {
+	// ListDeploys returns one page of a site's deploys, newest first.
+	ListDeploys(ctx context.Context, siteID uuid.UUID, limit, offset int) ([]*SiteDeploy, error)
+	CreateDeploy(ctx context.Context, d *SiteDeploy) error
+	// UpdateDeployStatus moves a deploy to a terminal status with the
+	// outcome message — the worker's report-back, the same shape as
+	// UpdateSiteStatus.
+	UpdateDeployStatus(ctx context.Context, id uuid.UUID, status string, errMsg *string) error
+}

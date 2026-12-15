@@ -309,6 +309,25 @@ const (
 	// transition was in flight (see environment-api.ts's
 	// TRANSITIONAL_ENVIRONMENT_STATUSES, now removed).
 	TopicEnvironmentStatusChanged = "environment.status_changed"
+
+	// --- Site events ---------------------------------------------------------
+	// A project's Astro site (the Sites section — see the Astro Sites
+	// architecture plan) was created, updated, deleted, published to a
+	// target, or received a lead. sitesvc.Service fans the CRUD ones out
+	// through its activity recorder; the provisioning worker emits
+	// TopicSiteUpdated for the terminal status transitions (ready/error),
+	// which is what a client watching a freshly created site's status
+	// waits on. site.published and site.lead.created are declared now and
+	// emitted by the publishing (slice C) and leads (slice D) work — an
+	// unemitted topic costs nothing, an unclassified one fails
+	// TestEveryTopicIsClassified. The payload names ids and status only;
+	// everyone holding sites:read in the project receives these, and a
+	// client refetches what it is allowed to see through the gated routes.
+	TopicSiteCreated     = "site.created"
+	TopicSiteUpdated     = "site.updated"
+	TopicSiteDeleted     = "site.deleted"
+	TopicSitePublished   = "site.published"
+	TopicSiteLeadCreated = "site.lead.created"
 )
 
 // Streams for AI Agent pipeline.

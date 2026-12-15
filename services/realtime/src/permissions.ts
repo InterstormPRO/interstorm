@@ -9,6 +9,7 @@
 //   project:<projectId>:sprints      — sprint.* events
 //   project:<projectId>:views        — view.* events
 //   project:<projectId>:environments — environment.* events
+//   project:<projectId>:sites        — site.* events (Astro sites)
 //   project:<projectId>:project      — project.updated (name, settings)
 //   project:<projectId>:members      — member.* events
 //   project:<projectId>:agents       — project_agent.* (agent configuration)
@@ -31,6 +32,7 @@ export type EventNamespace =
 	| "sprints"
 	| "views"
 	| "environments"
+	| "sites"
 	| "project"
 	| "members"
 	| "agents"
@@ -46,6 +48,7 @@ export const NAMESPACE_PERMISSIONS: Record<EventNamespace, string> = {
 	sprints: "sprints:read",
 	views: "views:read",
 	environments: "environments:read",
+	sites: "sites:read",
 	project: "projects:read",
 	members: "project.members:read",
 	agents: "agents:read",
@@ -125,6 +128,10 @@ export function eventNamespace(type: string): EventNamespace | undefined {
 	// require environments:read, the same permission GET
 	// .../environments/:id is gated on.
 	if (type.startsWith("environment.")) return "environments";
+	// site.* events (a project's Astro site created/updated/deleted,
+	// published or a lead arriving) require sites:read — the same permission
+	// the GET /sites routes are gated on.
+	if (type.startsWith("site.")) return "sites";
 	// The task schema (types, statuses, custom fields) is read through
 	// tasks:read, like the GET routes that list it.
 	if (

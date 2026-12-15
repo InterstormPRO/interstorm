@@ -77,6 +77,9 @@ type Deps struct {
 	ChangeHeads         httpmw.ChangeHeadReader
 	SessionEnvironments httpmw.SessionEnvironmentLookup
 	Environment         *handler.EnvironmentHandler
+	// Site serves the project's Astro sites (the Sites section); optional,
+	// the routes only exist once migration 000132 is applied.
+	Site *handler.SiteHandler
 	// Git serves the linked-repository, credential and webhook endpoints; optional.
 	Git          *handler.GitHandler
 	Annotation   *handler.AnnotationHandler
@@ -1749,6 +1752,34 @@ func New(deps Deps) http.Handler {
 									Post("/{annotationId}/create-task", deps.Annotation.CreateTask)
 							})
 						}
+					})
+				}
+
+				// Sites (the project's Astro sites — see the Astro Sites architecture
+				// plan): listing, the creation POST both entries funnel through,
+				// reading, patching, soft-deleting and the provisioning retry. Gated
+				// on their own sites:read/write permissions, project-scoped like
+				// environments and connections.
+				if deps.Site != nil {
+					r.Route("/sites", func(r chi.Router) {
+						r.With(require.Project(iam.ActionSitesRead)).Get("/", deps.Site.ListSites)
+						r.With(require.Project(iam.ActionSitesWrite)).Post("/", deps.Site.CreateSite)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}", deps.Site.GetSite)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}", deps.Site.UpdateSite)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}", deps.Site.DeleteSite)
+						// The provisioning retry — "try again" after a site ended in
+						// status error; only errored sites are retryable (the service
+						// rejects the rest with SITE_NOT_RETRYABLE).
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/retry", deps.Site.RetrySite)
+						// The CMS content pipeline (slice B): the schema dump behind
+						// the editor's forms, the entry read/write. Refresh and save
+						// touch the workspace (bootstrap config, file write,
+						// auto-commit), so they sit on sites:write; listing and
+						// reading follow the site's own read rule.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/content/refresh", deps.Site.RefreshContentSchemas)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/collections", deps.Site.ListContentCollections)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/{collection}/entry", deps.Site.GetContentEntry)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/content/{collection}/entry", deps.Site.SaveContentEntry)
 					})
 				}
 

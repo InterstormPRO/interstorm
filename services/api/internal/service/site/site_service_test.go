@@ -1,0 +1,523 @@
+package sitesvc
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+)
+
+// -------------------------------------------------------------------------
+// Fake repository
+// -------------------------------------------------------------------------
+
+type fakeSiteRepo struct {
+	sites    map[uuid.UUID]*sitedom.Site
+	targets  map[uuid.UUID]*sitedom.SitePublishTarget
+	deploys  map[uuid.UUID]*sitedom.SiteDeploy
+	envLinks map[uuid.UUID]*uuid.UUID
+	schemas  map[uuid.UUID]*sitedom.ContentSchemaDump
+
+	createErr error
+	// claims records how many times the worker's claim ran.
+	claims int
+}
+
+func newFakeSiteRepo() *fakeSiteRepo {
+	return &fakeSiteRepo{
+		sites:    map[uuid.UUID]*sitedom.Site{},
+		targets:  map[uuid.UUID]*sitedom.SitePublishTarget{},
+		deploys:  map[uuid.UUID]*sitedom.SiteDeploy{},
+		envLinks: map[uuid.UUID]*uuid.UUID{},
+		schemas:  map[uuid.UUID]*sitedom.ContentSchemaDump{},
+	}
+}
+
+func (f *fakeSiteRepo) GetContentSchema(_ context.Context, siteID uuid.UUID) (*sitedom.ContentSchemaDump, error) {
+	dump, ok := f.schemas[siteID]
+	if !ok {
+		return nil, sitedom.ErrContentSchemaMissing
+	}
+	return dump, nil
+}
+
+func (f *fakeSiteRepo) PutContentSchema(_ context.Context, siteID uuid.UUID, dump *sitedom.ContentSchemaDump) error {
+	f.schemas[siteID] = dump
+	return nil
+}
+
+func (f *fakeSiteRepo) ListSites(_ context.Context, projectID uuid.UUID, _ sitedom.SiteFilter, limit, offset int) ([]*sitedom.Site, error) {
+	var out []*sitedom.Site
+	for _, s := range f.sites {
+		if s.ProjectID == projectID && s.DeletedAt == nil {
+			out = append(out, s)
+		}
+	}
+	if offset >= len(out) {
+		return nil, nil
+	}
+	out = out[offset:]
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func (f *fakeSiteRepo) CountSites(_ context.Context, projectID uuid.UUID, _ sitedom.SiteFilter) (int64, error) {
+	var n int64
+	for _, s := range f.sites {
+		if s.ProjectID == projectID && s.DeletedAt == nil {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (f *fakeSiteRepo) FindSiteByID(_ context.Context, id uuid.UUID) (*sitedom.Site, error) {
+	s, ok := f.sites[id]
+	if !ok {
+		return nil, sitedom.ErrSiteNotFound
+	}
+	return s, nil
+}
+
+func (f *fakeSiteRepo) FindVisibleSiteInProject(_ context.Context, projectID, siteID uuid.UUID) (*sitedom.Site, error) {
+	s, ok := f.sites[siteID]
+	if !ok || s.ProjectID != projectID || s.DeletedAt != nil {
+		return nil, sitedom.ErrSiteNotFound
+	}
+	return s, nil
+}
+
+func (f *fakeSiteRepo) ClaimSiteForProvisioning(_ context.Context, _ time.Duration) (*sitedom.Site, error) {
+	f.claims++
+	for _, s := range f.sites {
+		if s.DeletedAt == nil && s.Status == sitedom.StatusCreating {
+			s.Status = sitedom.StatusProvisioning
+			return s, nil
+		}
+	}
+	return nil, nil
+}
+
+func (f *fakeSiteRepo) CreateSite(_ context.Context, s *sitedom.Site) error {
+	if f.createErr != nil {
+		return f.createErr
+	}
+	if s.Status == "" {
+		return errors.New("fake: status must be set explicitly")
+	}
+	f.sites[s.ID] = s
+	return nil
+}
+
+func (f *fakeSiteRepo) UpdateSite(_ context.Context, s *sitedom.Site) error {
+	f.sites[s.ID] = s
+	return nil
+}
+
+func (f *fakeSiteRepo) UpdateSiteStatus(_ context.Context, id uuid.UUID, status string, errMsg *string) error {
+	s, ok := f.sites[id]
+	if !ok {
+		return sitedom.ErrSiteNotFound
+	}
+	s.Status = status
+	s.ErrorMessage = errMsg
+	return nil
+}
+
+func (f *fakeSiteRepo) SetSiteEnvironment(_ context.Context, id uuid.UUID, environmentID *uuid.UUID) error {
+	f.envLinks[id] = environmentID
+	if s, ok := f.sites[id]; ok {
+		s.EnvironmentID = environmentID
+	}
+	return nil
+}
+
+func (f *fakeSiteRepo) SetSiteRepository(_ context.Context, id uuid.UUID, repositoryID *uuid.UUID) error {
+	if s, ok := f.sites[id]; ok {
+		s.RepositoryID = repositoryID
+	}
+	return nil
+}
+
+func (f *fakeSiteRepo) SetSiteIngestNode(_ context.Context, id uuid.UUID, nodeID *uuid.UUID) error {
+	if s, ok := f.sites[id]; ok {
+		s.IngestNodeID = nodeID
+	}
+	return nil
+}
+
+func (f *fakeSiteRepo) SoftDeleteSite(_ context.Context, id uuid.UUID) error {
+	now := time.Now()
+	if s, ok := f.sites[id]; ok {
+		s.DeletedAt = &now
+	}
+	return nil
+}
+
+func (f *fakeSiteRepo) SlugTaken(_ context.Context, projectID uuid.UUID, slug string) (bool, error) {
+	for _, s := range f.sites {
+		if s.ProjectID == projectID && s.DeletedAt == nil && s.Slug == slug {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (f *fakeSiteRepo) ListPublishTargets(_ context.Context, projectID uuid.UUID) ([]*sitedom.SitePublishTarget, error) {
+	var out []*sitedom.SitePublishTarget
+	for _, t := range f.targets {
+		if t.DeletedAt == nil && (t.ProjectID == nil || *t.ProjectID == projectID) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeSiteRepo) FindPublishTargetByID(_ context.Context, id uuid.UUID) (*sitedom.SitePublishTarget, error) {
+	t, ok := f.targets[id]
+	if !ok {
+		return nil, sitedom.ErrPublishTargetNotFound
+	}
+	return t, nil
+}
+
+func (f *fakeSiteRepo) FindVisiblePublishTarget(_ context.Context, projectID, targetID uuid.UUID) (*sitedom.SitePublishTarget, error) {
+	t, ok := f.targets[targetID]
+	if !ok || t.DeletedAt != nil {
+		return nil, sitedom.ErrPublishTargetNotFound
+	}
+	if t.ProjectID != nil && *t.ProjectID != projectID {
+		return nil, sitedom.ErrPublishTargetNotFound
+	}
+	return t, nil
+}
+
+func (f *fakeSiteRepo) CreatePublishTarget(_ context.Context, t *sitedom.SitePublishTarget) error {
+	// A copy, like the real repository's record conversion — the service
+	// keeps mutating its own entity (clearing the secret) after storing.
+	c := *t
+	f.targets[t.ID] = &c
+	return nil
+}
+
+func (f *fakeSiteRepo) UpdatePublishTarget(_ context.Context, t *sitedom.SitePublishTarget) error {
+	c := *t
+	f.targets[t.ID] = &c
+	return nil
+}
+
+func (f *fakeSiteRepo) SoftDeletePublishTarget(_ context.Context, id uuid.UUID) error {
+	now := time.Now()
+	if t, ok := f.targets[id]; ok {
+		t.DeletedAt = &now
+	}
+	return nil
+}
+
+func (f *fakeSiteRepo) ListDeploys(_ context.Context, _ uuid.UUID, limit, offset int) ([]*sitedom.SiteDeploy, error) {
+	return nil, nil
+}
+
+func (f *fakeSiteRepo) CreateDeploy(_ context.Context, d *sitedom.SiteDeploy) error {
+	f.deploys[d.ID] = d
+	return nil
+}
+
+func (f *fakeSiteRepo) UpdateDeployStatus(_ context.Context, _ uuid.UUID, _ string, _ *string) error {
+	return nil
+}
+
+// -------------------------------------------------------------------------
+// CreateSite
+// -------------------------------------------------------------------------
+
+func TestCreateSite_WritesRowAndLinksEnvironment(t *testing.T) {
+	repo := newFakeSiteRepo()
+	envs := &fakeEnvService{}
+	svc := New(repo, envs)
+	projectID := uuid.New()
+
+	site, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{
+		Name:    "Marketing",
+		Slug:    "marketing",
+		Starter: "blog",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site.Status != sitedom.StatusCreating {
+		t.Fatalf("status = %q, want creating — the claim path depends on it", site.Status)
+	}
+	if site.EnvironmentID == nil || *site.EnvironmentID != envs.lastCreatedID {
+		t.Fatalf("environment not linked: %v", site.EnvironmentID)
+	}
+	if repo.envLinks[site.ID] == nil {
+		t.Fatal("SetSiteEnvironment was not called")
+	}
+}
+
+func TestCreateSite_DefaultsStarter(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	site, err := svc.CreateSite(context.Background(), uuid.New(), sitedom.CreateSiteInput{
+		Name: "Landing", Slug: "landing",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site.Starter != defaultStarter {
+		t.Fatalf("starter = %q, want %q", site.Starter, defaultStarter)
+	}
+}
+
+func TestCreateSite_Validation(t *testing.T) {
+	projectID := uuid.New()
+	cases := []struct {
+		name string
+		in   sitedom.CreateSiteInput
+		want error
+	}{
+		{"empty name", sitedom.CreateSiteInput{Name: "  ", Slug: "x"}, sitedom.ErrSiteNameInvalid},
+		{"bad slug", sitedom.CreateSiteInput{Name: "X", Slug: "Bad Slug!"}, sitedom.ErrSiteSlugInvalid},
+		{"unknown starter", sitedom.CreateSiteInput{Name: "X", Slug: "x", Starter: "wordpress"}, sitedom.ErrStarterUnsupported},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := New(newFakeSiteRepo(), &fakeEnvService{})
+			if _, err := svc.CreateSite(context.Background(), projectID, tc.in); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestCreateSite_SlugTaken(t *testing.T) {
+	repo := newFakeSiteRepo()
+	projectID := uuid.New()
+	svc := New(repo, &fakeEnvService{})
+	if _, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "One", Slug: "one"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "Two", Slug: "one"})
+	if !errors.Is(err, sitedom.ErrSiteSlugTaken) {
+		t.Fatalf("err = %v, want slug taken", err)
+	}
+}
+
+func TestCreateSite_EnvironmentFailureParksSiteOnError(t *testing.T) {
+	repo := newFakeSiteRepo()
+	envs := &fakeEnvService{createErr: errors.New("agent-runner down")}
+	svc := New(repo, envs)
+	_, err := svc.CreateSite(context.Background(), uuid.New(), sitedom.CreateSiteInput{Name: "X", Slug: "x"})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	for _, s := range repo.sites {
+		if s.Status != sitedom.StatusError || s.ErrorMessage == nil {
+			t.Fatalf("site parked in %q with error %v, want error + message", s.Status, s.ErrorMessage)
+		}
+	}
+}
+
+// -------------------------------------------------------------------------
+// RetryProvisioning / delete
+// -------------------------------------------------------------------------
+
+func TestRetryProvisioning_OnlyFromError(t *testing.T) {
+	repo := newFakeSiteRepo()
+	projectID := uuid.New()
+	svc := New(repo, &fakeEnvService{})
+	site, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "X", Slug: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.RetryProvisioning(context.Background(), projectID, site.ID); !errors.Is(err, sitedom.ErrSiteNotRetryable) {
+		t.Fatalf("creating site: err = %v, want not retryable", err)
+	}
+	errMsg := "boom"
+	_ = repo.UpdateSiteStatus(context.Background(), site.ID, sitedom.StatusError, &errMsg)
+	after, err := svc.RetryProvisioning(context.Background(), projectID, site.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if after.Status != sitedom.StatusCreating || after.ErrorMessage != nil {
+		t.Fatalf("after retry: status = %q, error = %v", after.Status, after.ErrorMessage)
+	}
+}
+
+func TestDeleteSite_DoesNotTouchEnvironment(t *testing.T) {
+	repo := newFakeSiteRepo()
+	envs := &fakeEnvService{}
+	projectID := uuid.New()
+	svc := New(repo, envs)
+	site, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "X", Slug: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteSite(context.Background(), projectID, site.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.GetSite(context.Background(), projectID, site.ID); !errors.Is(err, sitedom.ErrSiteNotFound) {
+		t.Fatalf("deleted site still visible: %v", err)
+	}
+	if envs.deleted {
+		t.Fatal("site deletion must never destroy the environment")
+	}
+}
+
+// -------------------------------------------------------------------------
+// Publish targets
+// -------------------------------------------------------------------------
+
+func TestCreatePublishTarget_ValidatesKindAndConfig(t *testing.T) {
+	svc := New(newFakeSiteRepo(), &fakeEnvService{})
+	ctx := context.Background()
+
+	if _, err := svc.CreatePublishTarget(ctx, uuid.New(), sitedom.CreatePublishTargetInput{
+		Name: "t", Kind: "ftp", Config: json.RawMessage(`{}`),
+	}); !errors.Is(err, sitedom.ErrPublishTargetKindInvalid) {
+		t.Fatalf("ftp kind: err = %v", err)
+	}
+	if _, err := svc.CreatePublishTarget(ctx, uuid.New(), sitedom.CreatePublishTargetInput{
+		Name: "t", Kind: sitedom.TargetKindSSH, Config: json.RawMessage(`{"host":"h"}`),
+	}); !errors.Is(err, sitedom.ErrPublishTargetConfigInvalid) {
+		t.Fatalf("ssh config missing user/path: err = %v", err)
+	}
+	if _, err := svc.CreatePublishTarget(ctx, uuid.New(), sitedom.CreatePublishTargetInput{
+		Name: "t", Kind: sitedom.TargetKindHTTP, Config: json.RawMessage(`{"url":"ftp://x"}`),
+	}); !errors.Is(err, sitedom.ErrPublishTargetConfigInvalid) {
+		t.Fatalf("http config bad scheme: err = %v", err)
+	}
+}
+
+func TestCreatePublishTarget_SealsAndHidesSecret(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	target, err := svc.CreatePublishTarget(context.Background(), uuid.New(), sitedom.CreatePublishTargetInput{
+		Name:   "prod",
+		Kind:   sitedom.TargetKindHTTP,
+		Config: json.RawMessage(`{"url":"https://deploy.example/hook"}`),
+		Secret: "bearer-token",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if target.Secret != "" {
+		t.Fatal("the returned target must not carry the secret")
+	}
+	// No encryptor configured on this service: the plaintext fallback keeps
+	// the stored value readable — the sealing contract is exercised with a
+	// real encryptor only where ENCRYPTION_KEY is set.
+	stored := repo.targets[target.ID]
+	if stored.Secret != "bearer-token" {
+		t.Fatalf("without an encryptor the secret must fall back to plaintext, got %q", stored.Secret)
+	}
+}
+
+func TestListPublishTargets_NeverLeaksSecrets(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	projectID := uuid.New()
+	if _, err := svc.CreatePublishTarget(context.Background(), projectID, sitedom.CreatePublishTargetInput{
+		Name: "t", Kind: sitedom.TargetKindHTTP, Config: json.RawMessage(`{"url":"https://x.example"}`), Secret: "s3cret",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	targets, err := svc.ListPublishTargets(context.Background(), projectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(targets) != 1 || targets[0].Secret != "" {
+		t.Fatalf("list leaked a secret: %+v", targets)
+	}
+}
+
+// -------------------------------------------------------------------------
+// Fakes for the environment service
+// -------------------------------------------------------------------------
+
+type fakeEnvService struct {
+	lastCreatedID uuid.UUID
+	createErr     error
+	deleted       bool
+}
+
+func (f *fakeEnvService) ListEnvironments(context.Context, uuid.UUID, environmentdom.EnvironmentFilter, *string, int) ([]*environmentdom.Environment, bool, error) {
+	return nil, false, nil
+}
+func (f *fakeEnvService) GetEnvironment(_ context.Context, _, environmentID uuid.UUID) (*environmentdom.Environment, error) {
+	return &environmentdom.Environment{ID: environmentID, ProjectID: uuid.New(), Status: environmentdom.StatusRunning, BackendRef: strPtr("container-1")}, nil
+}
+func (f *fakeEnvService) CreateEnvironment(_ context.Context, _ uuid.UUID, _ environmentdom.CreateEnvironmentInput) (*environmentdom.Environment, error) {
+	if f.createErr != nil {
+		return nil, f.createErr
+	}
+	f.lastCreatedID = uuid.New()
+	return &environmentdom.Environment{ID: f.lastCreatedID, Status: environmentdom.StatusCreating}, nil
+}
+func (f *fakeEnvService) UpdateEnvironment(_ context.Context, _, _ uuid.UUID, _ environmentdom.UpdateEnvironmentInput) (*environmentdom.Environment, error) {
+	return nil, nil
+}
+func (f *fakeEnvService) StartEnvironment(_ context.Context, _, environmentID uuid.UUID) (*environmentdom.Environment, error) {
+	return &environmentdom.Environment{ID: environmentID, Status: environmentdom.StatusRunning}, nil
+}
+func (f *fakeEnvService) StopEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
+	return nil, nil
+}
+func (f *fakeEnvService) RestartEnvironment(context.Context, uuid.UUID, uuid.UUID) (*environmentdom.Environment, error) {
+	return nil, nil
+}
+func (f *fakeEnvService) DeleteEnvironment(_ context.Context, _, _ uuid.UUID) error {
+	f.deleted = true
+	return nil
+}
+func (f *fakeEnvService) Heartbeat(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (f *fakeEnvService) ResolveConversationWorkdir(context.Context, uuid.UUID, *uuid.UUID, *uuid.UUID) (*environmentdom.Environment, *environmentdom.EnvironmentFolder, error) {
+	return nil, nil, nil
+}
+func (f *fakeEnvService) ListFolders(context.Context, uuid.UUID, uuid.UUID, environmentdom.FolderFilter, *string, int) ([]*environmentdom.EnvironmentFolder, bool, int64, error) {
+	return nil, false, 0, nil
+}
+func (f *fakeEnvService) AddFolder(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error) {
+	return nil, nil
+}
+func (f *fakeEnvService) DeleteFolder(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return nil
+}
+func (f *fakeEnvService) Browse(context.Context, uuid.UUID, uuid.UUID, string) (string, []environmentdom.BrowseEntry, error) {
+	return "", nil, nil
+}
+func (f *fakeEnvService) VerifyCLIAuth(context.Context, uuid.UUID, uuid.UUID, string) (bool, error) {
+	return false, nil
+}
+func (f *fakeEnvService) ListSSHKeys(context.Context, uuid.UUID, uuid.UUID, *string, int) ([]*environmentdom.EnvironmentSSHKey, bool, int64, error) {
+	return nil, false, 0, nil
+}
+func (f *fakeEnvService) AddSSHKey(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddSSHKeyInput) (*environmentdom.EnvironmentSSHKey, error) {
+	return nil, nil
+}
+func (f *fakeEnvService) DeleteSSHKey(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return nil
+}
+func (f *fakeEnvService) ListPortForwards(context.Context, uuid.UUID, uuid.UUID, *string, int) ([]*environmentdom.EnvironmentPortForward, bool, int64, error) {
+	return nil, false, 0, nil
+}
+func (f *fakeEnvService) GetPortForward(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (*environmentdom.EnvironmentPortForward, error) {
+	return nil, nil
+}
+func (f *fakeEnvService) AddPortForward(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddPortForwardInput) (*environmentdom.EnvironmentPortForward, error) {
+	return nil, nil
+}
+func (f *fakeEnvService) DeletePortForward(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return nil
+}
+
+func strPtr(s string) *string { return &s }

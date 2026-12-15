@@ -134,6 +134,8 @@ A few consequences worth knowing:
 | `environments` | `environments:read` | View environments. |
 | | `environments:write` | Create and edit environments. |
 | | `environments:connect` | Open an interactive shell or manage SSH keys on an environment. |
+| `sites` | `sites:read` | View the project's Astro sites, their content and deploy history. |
+| | `sites:write` | Create, edit and delete sites and save their content. Publishing deploys through the project's connections (`connections:read`/`connections:write`). |
 | `connections` | `connections:read` | See the knowledge bases, SQL databases, 1C publications and HTTP secrets a project can use, probe a connection, and read an outbound call's stored answer. |
 | | `connections:write` | Create, edit and delete the project's own knowledge bases, databases, 1C publications and HTTP secret values. A stored secret can be replaced, never read back. Workspace-wide rows stay read-only here. |
 | `mail` | `mail:read` | See the project's team mailboxes and the letters already stored: the request queue, threads, bodies, attachments and the send ledger. Reading a request also clears its unread badge. |

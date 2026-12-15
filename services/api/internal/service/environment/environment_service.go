@@ -1100,6 +1100,39 @@ func (s *Service) VerifyCLIAuth(ctx context.Context, projectID, environmentID uu
 	return resp.Authenticated, nil
 }
 
+// ExecInEnvironment runs cmd (argv, never through a shell) inside
+// environmentID's running container/Pod and returns its combined output and
+// exit code — services/api's view of agent-runner's
+// POST /internal/environments/{id}/exec endpoint. The platform-owned
+// background workers are its consumers: the site-provisioning worker
+// scaffolds an Astro starter into a site's environment, and content saves
+// write files back the same way. Deliberately NOT part of
+// environmentdom.EnvironmentService — it's a background-work surface, not
+// a user-facing environment use case, so consumers depend on their own
+// narrow interface instead.
+//
+// Requires the environment to be StatusRunning with a backend_ref — the
+// same precondition Browse and VerifyCLIAuth need: there is no live
+// filesystem to run in otherwise (ErrEnvironmentNotRunning). A non-zero
+// exit code is returned as data, not an error — only a transport/exec
+// failure is an error, mirroring agent-runner's own split.
+func (s *Service) ExecInEnvironment(ctx context.Context, projectID, environmentID uuid.UUID, cmd []string) (string, int, error) {
+	env, err := s.repo.FindVisibleEnvironmentInProject(ctx, projectID, environmentID)
+	if err != nil {
+		return "", 0, err
+	}
+	if env.BackendRef == nil || env.Status != environmentdom.StatusRunning {
+		return "", 0, environmentdom.ErrEnvironmentNotRunning
+	}
+
+	reqBody := internalExecRequest{BackendRef: *env.BackendRef, Cmd: cmd}
+	var resp internalExecResponse
+	if err := s.callInternal(ctx, s.httpClient, http.MethodPost, "/internal/environments/"+env.ID.String()+"/exec", reqBody, &resp); err != nil {
+		return "", 0, fmt.Errorf("agent-runner: exec in environment: %w", err)
+	}
+	return resp.Output, resp.ExitCode, nil
+}
+
 // DeleteFolder unregisters a folder — a folder row is only ever a pointer
 // to a working directory inside the environment's filesystem, not
 // something Interstorm PRO owns the contents of, so deleting it never touches the
@@ -1510,6 +1543,19 @@ type internalBrowseResponse struct {
 // internal/acpbridge/environment_handlers.go on that side.
 type internalCLIAuthVerifyResponse struct {
 	Authenticated bool `json:"authenticated"`
+}
+
+// internalExecRequest mirrors agent-runner's
+// POST /internal/environments/{id}/exec request body exactly.
+type internalExecRequest struct {
+	BackendRef string   `json:"backend_ref"`
+	Cmd        []string `json:"cmd"`
+}
+
+// internalExecResponse mirrors agent-runner's exec response body exactly.
+type internalExecResponse struct {
+	Output   string `json:"output"`
+	ExitCode int    `json:"exit_code"`
 }
 
 // environmentCommandReply is the JSON envelope agent-runner's own

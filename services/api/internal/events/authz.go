@@ -112,6 +112,11 @@ func AuthzFor(e Event) (Authz, bool) {
 		return Authz{string(iam.ActionMailRead), project}, true
 	case strings.HasPrefix(t, "environment."):
 		return Authz{string(iam.ActionEnvironmentsRead), child("environment", EntityEnvironment, e.EntityID)}, true
+	case strings.HasPrefix(t, "site."):
+		// A project's Astro site — the same sites:read the GET /sites routes
+		// are gated on, checked on the site the event names so an entity-level
+		// Deny applies (see the site routes in router.go).
+		return Authz{string(iam.ActionSitesRead), child("site", EntitySite, e.EntityID)}, true
 	}
 	return Authz{}, false
 }

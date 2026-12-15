@@ -50,3 +50,27 @@ describe("mail realtime authorization", () => {
 		expect(NAMESPACE_PERMISSIONS.mail).not.toBe("mail:connect");
 	});
 });
+
+const siteTopics = [
+	"site.created",
+	"site.updated",
+	"site.deleted",
+	"site.published",
+	"site.lead.created",
+];
+
+describe("site realtime authorization", () => {
+	for (const topic of siteTopics) {
+		it(`routes ${topic} through the sites namespace`, () => {
+			const namespace = eventNamespace(topic);
+			expect(namespace).toBe("sites");
+			expect(NAMESPACE_PERMISSIONS[namespace as "sites"]).toBe("sites:read");
+		});
+	}
+
+	// Publishing a site is a write; watching one change is a read. Holding
+	// sites:write must not be what puts a site's events on someone's screen.
+	it("does not grant site events through the write permission", () => {
+		expect(NAMESPACE_PERMISSIONS.sites).not.toBe("sites:write");
+	});
+});

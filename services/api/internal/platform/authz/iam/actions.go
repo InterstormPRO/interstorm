@@ -93,6 +93,14 @@ const (
 	ActionEnvironmentsWrite   Action = "environments:write"
 	ActionEnvironmentsConnect Action = "environments:connect"
 
+	// Sites: the Astro sites a project owns. Like mail, connections and
+	// environments these are project-scoped and have no platform root, so
+	// iam.PlatformRootFor answers "" for them on purpose. Write covers
+	// creating, editing and deleting a site and saving its content; the
+	// publish targets a site deploys to reuse connections:read/write.
+	ActionSitesRead  Action = "sites:read"
+	ActionSitesWrite Action = "sites:write"
+
 	ActionWorkflowsRead  Action = "workflows:read"
 	ActionWorkflowsWrite Action = "workflows:write"
 
@@ -170,6 +178,7 @@ func BuiltinActions() []Action {
 		ActionConnectionsRead, ActionConnectionsWrite,
 		ActionMailRead, ActionMailWrite, ActionMailConnect,
 		ActionEnvironmentsRead, ActionEnvironmentsWrite, ActionEnvironmentsConnect,
+		ActionSitesRead, ActionSitesWrite,
 		ActionWorkflowsRead, ActionWorkflowsWrite,
 		ActionAnnotationsRead, ActionAnnotationsWrite, ActionAnnotationsResolve,
 		ActionSettingsWrite, ActionSettingsSSOWrite, ActionSettingsLLMWrite, ActionSettingsSecurityWrite, ActionSettingsBlocksWrite, ActionSettingsCostWrite, ActionPluginsRead, ActionPluginsWrite,

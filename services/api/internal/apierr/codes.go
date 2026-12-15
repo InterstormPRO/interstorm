@@ -683,6 +683,45 @@ const (
 	// CodeEnvironmentPortForwardContainerPortTaken indicates a port forward for this container port already exists on this environment.
 	CodeEnvironmentPortForwardContainerPortTaken Code = "ENVIRONMENT_PORT_FORWARD_CONTAINER_PORT_TAKEN"
 
+	// --- Site errors (the Sites section — Astro sites of a project, see
+	// migration 000132_sites.sql) ----------------------------------------------
+
+	// CodeSiteNotFound indicates the requested site does not exist in this project.
+	CodeSiteNotFound Code = "SITE_NOT_FOUND"
+	// CodeSiteSlugTaken indicates the site slug is already in use in this project.
+	CodeSiteSlugTaken Code = "SITE_SLUG_TAKEN"
+	// CodeSiteNameInvalid indicates the site name is empty or too long.
+	CodeSiteNameInvalid Code = "SITE_NAME_INVALID"
+	// CodeSiteSlugInvalid indicates the slug is not 1-63 lowercase letters, digits or single dashes.
+	CodeSiteSlugInvalid Code = "SITE_SLUG_INVALID"
+	// CodeStarterUnsupported indicates the chosen Astro starter is not in the supported set.
+	CodeStarterUnsupported Code = "STARTER_UNSUPPORTED"
+	// CodeSiteNotReady indicates an operation that needs a scaffolded workspace
+	// (publish, content editing) targeted a site that is still creating or ended in error.
+	CodeSiteNotReady Code = "SITE_NOT_READY"
+	// CodeSiteNotRetryable indicates a provisioning retry was requested for a site that did not end in error.
+	CodeSiteNotRetryable Code = "SITE_NOT_RETRYABLE"
+	// CodePublishTargetNotFound indicates the requested publish target does not exist or is not visible to this project.
+	CodePublishTargetNotFound Code = "PUBLISH_TARGET_NOT_FOUND"
+	// CodePublishTargetNameTaken indicates a publish target with this name already exists.
+	CodePublishTargetNameTaken Code = "PUBLISH_TARGET_NAME_TAKEN"
+	// CodePublishTargetNameInvalid indicates the publish target name is empty or too long.
+	CodePublishTargetNameInvalid Code = "PUBLISH_TARGET_NAME_INVALID"
+	// CodePublishTargetKindInvalid indicates the publish target kind is neither 'ssh' nor 'http'.
+	CodePublishTargetKindInvalid Code = "PUBLISH_TARGET_KIND_INVALID"
+	// CodePublishTargetConfigInvalid indicates the publish target config is incomplete or invalid for its kind.
+	CodePublishTargetConfigInvalid Code = "PUBLISH_TARGET_CONFIG_INVALID"
+	// CodeDeployNotFound indicates the requested deploy ledger row does not exist.
+	CodeDeployNotFound Code = "DEPLOY_NOT_FOUND"
+	// CodeContentCollectionNotFound indicates the site has no content collection with this name (the schema dump is the source of truth).
+	CodeContentCollectionNotFound Code = "CONTENT_COLLECTION_NOT_FOUND"
+	// CodeContentPathInvalid indicates the content entry path is empty, absolute, traverses out of the collection or carries an unknown extension.
+	CodeContentPathInvalid Code = "CONTENT_PATH_INVALID"
+	// CodeContentEntryInvalid indicates the content entry failed the collection's schema validation.
+	CodeContentEntryInvalid Code = "CONTENT_ENTRY_INVALID"
+	// CodeContentExecFailed indicates the content operation failed inside the site's environment.
+	CodeContentExecFailed Code = "CONTENT_EXEC_FAILED"
+
 	// --- Project export errors -------------------------------------------------
 
 	// CodeProjectExportNotFound indicates the requested project export does not exist.

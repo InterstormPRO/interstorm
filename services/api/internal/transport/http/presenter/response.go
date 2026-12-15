@@ -38,6 +38,7 @@ import (
 	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 	settingsdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/settings"
+	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	skillpkgdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/skillpkg"
 	sprintdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sprint"
 	sqlconndom "github.com/InterstormPRO/interstorm/services/api/internal/domain/sqlconn"
@@ -751,6 +752,41 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadRequest, apierr.CodeEnvironmentPortForwardContainerPortInvalid
 	case errors.Is(err, environmentdom.ErrPortForwardContainerPortTaken):
 		return http.StatusConflict, apierr.CodeEnvironmentPortForwardContainerPortTaken
+	// --- Site errors (the Sites section — Astro sites of a project) -----------
+	case errors.Is(err, sitedom.ErrSiteNotFound):
+		return http.StatusNotFound, apierr.CodeSiteNotFound
+	case errors.Is(err, sitedom.ErrSiteSlugTaken):
+		return http.StatusConflict, apierr.CodeSiteSlugTaken
+	case errors.Is(err, sitedom.ErrSiteNameInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteNameInvalid
+	case errors.Is(err, sitedom.ErrSiteSlugInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteSlugInvalid
+	case errors.Is(err, sitedom.ErrStarterUnsupported):
+		return http.StatusBadRequest, apierr.CodeStarterUnsupported
+	case errors.Is(err, sitedom.ErrSiteNotReady):
+		return http.StatusConflict, apierr.CodeSiteNotReady
+	case errors.Is(err, sitedom.ErrSiteNotRetryable):
+		return http.StatusConflict, apierr.CodeSiteNotRetryable
+	case errors.Is(err, sitedom.ErrPublishTargetNotFound):
+		return http.StatusNotFound, apierr.CodePublishTargetNotFound
+	case errors.Is(err, sitedom.ErrPublishTargetNameTaken):
+		return http.StatusConflict, apierr.CodePublishTargetNameTaken
+	case errors.Is(err, sitedom.ErrPublishTargetNameInvalid):
+		return http.StatusBadRequest, apierr.CodePublishTargetNameInvalid
+	case errors.Is(err, sitedom.ErrPublishTargetKindInvalid):
+		return http.StatusBadRequest, apierr.CodePublishTargetKindInvalid
+	case errors.Is(err, sitedom.ErrPublishTargetConfigInvalid):
+		return http.StatusBadRequest, apierr.CodePublishTargetConfigInvalid
+	case errors.Is(err, sitedom.ErrDeployNotFound):
+		return http.StatusNotFound, apierr.CodeDeployNotFound
+	case errors.Is(err, sitedom.ErrContentCollectionNotFound):
+		return http.StatusNotFound, apierr.CodeContentCollectionNotFound
+	case errors.Is(err, sitedom.ErrContentPathInvalid):
+		return http.StatusBadRequest, apierr.CodeContentPathInvalid
+	case errors.Is(err, sitedom.ErrContentEntryInvalid):
+		return http.StatusUnprocessableEntity, apierr.CodeContentEntryInvalid
+	case errors.Is(err, sitedom.ErrContentExecFailed):
+		return http.StatusBadGateway, apierr.CodeContentExecFailed
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

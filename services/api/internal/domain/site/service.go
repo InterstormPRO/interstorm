@@ -1,0 +1,107 @@
+package sitedom
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/google/uuid"
+)
+
+// Service defines the Site use cases. Provisioning (scaffolding the starter,
+// the initial commit, the push) happens off the request path in the
+// site-provisioning worker — CreateSite only writes the row, creates the
+// environment and queues the work by leaving the site in StatusCreating.
+type Service interface {
+	// ListSites returns one page of a project's sites plus the total count.
+	ListSites(ctx context.Context, projectID uuid.UUID, filter SiteFilter, limit, offset int) ([]*Site, int64, error)
+	GetSite(ctx context.Context, projectID, siteID uuid.UUID) (*Site, error)
+	// CreateSite writes the site row (StatusCreating), creates its static
+	// environment through the environment service and returns. The worker
+	// then scaffolds, commits and pushes; failures land on StatusError with
+	// ErrorMessage.
+	CreateSite(ctx context.Context, projectID uuid.UUID, in CreateSiteInput) (*Site, error)
+	// UpdateSite patches the mutable fields (name, repository link).
+	UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, in UpdateSiteInput) (*Site, error)
+	// DeleteSite soft-deletes the site row. The environment and the
+	// repository are NOT touched — a site deletion must never destroy the
+	// user's code; the environment keeps living as a normal environment.
+	DeleteSite(ctx context.Context, projectID, siteID uuid.UUID) error
+	// RetryProvisioning moves an errored site back to StatusCreating so the
+	// worker picks it up again — the user-facing "try again" after a failed
+	// provisioning.
+	RetryProvisioning(ctx context.Context, projectID, siteID uuid.UUID) (*Site, error)
+
+	// ListPublishTargets returns the targets visible to projectID (workspace
+	// rows plus the project's own). Secrets are never part of the returned
+	// entities' DTO path — the service clears Secret before returning.
+	ListPublishTargets(ctx context.Context, projectID uuid.UUID) ([]*SitePublishTarget, error)
+	CreatePublishTarget(ctx context.Context, projectID uuid.UUID, in CreatePublishTargetInput) (*SitePublishTarget, error)
+	UpdatePublishTarget(ctx context.Context, projectID, targetID uuid.UUID, in UpdatePublishTargetInput) (*SitePublishTarget, error)
+	DeletePublishTarget(ctx context.Context, projectID, targetID uuid.UUID) error
+
+	// ListDeploys returns one page of a site's deploy ledger, newest first.
+	ListDeploys(ctx context.Context, projectID, siteID uuid.UUID, limit, offset int) ([]*SiteDeploy, error)
+
+	// --- Content (slice B — the CMS editor over the Astro collections) ---
+
+	// RefreshContentSchemas runs the dump script inside the site's
+	// environment and caches the result (site_content_schemas). The site
+	// must be StatusReady — a workspace that isn't scaffolded has nothing
+	// to dump.
+	RefreshContentSchemas(ctx context.Context, projectID, siteID uuid.UUID) (*ContentSchemaDump, error)
+	// ListContentCollections returns the cached dump's collections,
+	// refreshing once when no dump exists yet.
+	ListContentCollections(ctx context.Context, projectID, siteID uuid.UUID) ([]ContentCollection, error)
+	// GetContentEntry reads one content file live from the environment.
+	// The path is collection-relative and validated against traversal.
+	GetContentEntry(ctx context.Context, projectID, siteID uuid.UUID, collection, path string) (json.RawMessage, error)
+	// SaveContentEntry validates the data against the collection's schema
+	// inside the environment, writes the file and — when the site has a Git
+	// repository linked — auto-commits and pushes, then refreshes the schema
+	// cache (decision 4).
+	SaveContentEntry(ctx context.Context, projectID, siteID uuid.UUID, in SaveContentEntryInput) error
+}
+
+// --- Input types ---
+
+// CreateSiteInput carries the fields required to create a site. Starter is
+// validated against the supported set; RepositoryID is optional — a site can
+// be scaffolded before a repository is linked and pushed later.
+type CreateSiteInput struct {
+	Name         string
+	Slug         string
+	Starter      string
+	RepositoryID *uuid.UUID
+	CreatedBy    *uuid.UUID
+}
+
+// UpdateSiteInput carries mutable site fields. A nil pointer means "leave
+// unchanged"; RepositoryID is a double pointer so an explicit
+// &nil can unlink the repository.
+type UpdateSiteInput struct {
+	Name         *string
+	RepositoryID **uuid.UUID
+}
+
+// CreatePublishTargetInput carries the fields required to register a publish
+// target. Secret is the raw credential — the service seals it through
+// internal/platform/secret before it ever reaches storage.
+type CreatePublishTargetInput struct {
+	Name   string
+	Kind   string
+	Config json.RawMessage
+	Secret string
+	// Workspace-wide when true (project_id NULL); the service decides the
+	// scope from the caller's permission, never from a client-supplied flag
+	// alone — see sitesvc's own doc comment on scope rules.
+	Workspace bool
+	CreatedBy *uuid.UUID
+}
+
+// UpdatePublishTargetInput carries mutable target fields. Secret is nil to
+// keep the stored credential, non-nil (possibly empty) to replace it.
+type UpdatePublishTargetInput struct {
+	Name   *string
+	Config *json.RawMessage
+	Secret *string
+}

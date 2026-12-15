@@ -1,0 +1,300 @@
+package handler
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/InterstormPRO/interstorm/services/api/internal/apierr"
+	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/dto"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/middleware"
+	"github.com/InterstormPRO/interstorm/services/api/internal/transport/http/presenter"
+)
+
+// SiteHandler handles the Sites section endpoints — a project's Astro
+// sites: listing, the creation wizard's POST (the same endpoint the agent
+// API and MCP tools funnel through), reading, patching, soft-deleting and
+// the provisioning retry (see the Astro Sites architecture plan).
+type SiteHandler struct {
+	svc sitedom.Service
+}
+
+// NewSiteHandler returns a SiteHandler wired to the site service.
+func NewSiteHandler(svc sitedom.Service) *SiteHandler {
+	return &SiteHandler{svc: svc}
+}
+
+// parseSite resolves projectId/siteId from the URL, the same shape as
+// EnvironmentHandler.parseEnvironment.
+func (h *SiteHandler) parseSite(r *http.Request) (projectID, siteID uuid.UUID, err error) {
+	projectID, err = parseProjectID(r)
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	siteID, err = parseParamUUID(r, "siteId")
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+	return projectID, siteID, nil
+}
+
+// ListSites handles GET /projects/:projectId/sites — one page of the
+// project's sites, newest first:
+//   - page_size=<1-100>  (default 30)
+//   - page=<n>           1-indexed page (default 1)
+//   - search=<text>      every word must appear in the name or slug
+//   - statuses=<a,b>     only sites in these statuses (creating,
+//     provisioning, ready, error)
+//
+// Responds with {"items": [...], "page_size": n, "page": n, "total_count": n}.
+func (h *SiteHandler) ListSites(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 30, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	page, err := parsePage(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	filter := sitedom.SiteFilter{
+		Search:   strings.TrimSpace(r.URL.Query().Get("search")),
+		Statuses: splitCommaList(r.URL.Query().Get("statuses")),
+	}
+	sites, total, err := h.svc.ListSites(r.Context(), projectID, filter, pageSize, pageOffset(page, pageSize))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.SiteResponse, 0, len(sites))
+	for _, s := range sites {
+		resp = append(resp, dto.SiteFromEntity(s))
+	}
+	presenter.OK(w, r, map[string]any{
+		"items":       resp,
+		"page_size":   pageSize,
+		"page":        page,
+		"total_count": total,
+	})
+}
+
+// CreateSite handles POST /projects/:projectId/sites. Both creation entries
+// (the UI wizard and the agent API / MCP tools) land here: the row is
+// written in StatusCreating and the site-provisioning worker scaffolds the
+// starter off the request path, so the response is a site that is not ready
+// yet — clients poll GET on it (or the list) until status "ready"/"error".
+func (h *SiteHandler) CreateSite(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.CreateSiteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Name == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "name is required"))
+		return
+	}
+	if req.Slug == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "slug is required"))
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+
+	site, err := h.svc.CreateSite(r.Context(), projectID, sitedom.CreateSiteInput{
+		Name:         req.Name,
+		Slug:         req.Slug,
+		Starter:      req.Starter,
+		RepositoryID: req.RepositoryID,
+		CreatedBy:    &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.SiteFromEntity(site))
+}
+
+// GetSite handles GET /projects/:projectId/sites/:siteId.
+func (h *SiteHandler) GetSite(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	site, err := h.svc.GetSite(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// UpdateSite handles PATCH /projects/:projectId/sites/:siteId — the name
+// and the Git repository link are the mutable fields.
+func (h *SiteHandler) UpdateSite(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateSiteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	site, err := h.svc.UpdateSite(r.Context(), projectID, siteID, sitedom.UpdateSiteInput{
+		Name:         req.Name,
+		RepositoryID: req.RepositoryID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// DeleteSite handles DELETE /projects/:projectId/sites/:siteId. Soft delete
+// of the row only — the environment and the Git repository are deliberately
+// NOT touched (see SiteHandler's DeleteSite service doc comment).
+func (h *SiteHandler) DeleteSite(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteSite(r.Context(), projectID, siteID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.NoContent(w)
+}
+
+// RetrySite handles POST /projects/:projectId/sites/:siteId/retry — moves an
+// errored site back to StatusCreating so the provisioning worker picks it
+// up again. Only status "error" sites are retryable.
+func (h *SiteHandler) RetrySite(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	site, err := h.svc.RetryProvisioning(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// -------------------------------------------------------------------------
+// Content (the CMS editor over the site's Astro content collections)
+// -------------------------------------------------------------------------
+
+// RefreshContentSchemas handles POST /projects/:projectId/sites/:siteId/
+// content/refresh — re-runs the schema dump inside the site's environment
+// and caches the result. Gated on sites:write: the dump bootstraps a posts
+// collection into a starter that ships none, so it touches the workspace.
+func (h *SiteHandler) RefreshContentSchemas(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	dump, err := h.svc.RefreshContentSchemas(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.ContentCollectionResponse, 0, len(dump.Collections))
+	for _, c := range dump.Collections {
+		resp = append(resp, dto.ContentCollectionFromEntity(c))
+	}
+	presenter.OK(w, r, map[string]any{"collections": resp, "dumped_at": dump.DumpedAt})
+}
+
+// ListContentCollections handles GET /projects/:projectId/sites/:siteId/
+// content/collections — the cached schema dump (dumped once on the first
+// call when the cache is empty). The editor renders its collection tabs
+// and forms from the schemas here.
+func (h *SiteHandler) ListContentCollections(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	collections, err := h.svc.ListContentCollections(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.ContentCollectionResponse, 0, len(collections))
+	for _, c := range collections {
+		resp = append(resp, dto.ContentCollectionFromEntity(c))
+	}
+	presenter.OK(w, r, map[string]any{"collections": resp})
+}
+
+// GetContentEntry handles GET .../sites/:siteId/content/:collection/entry
+// ?path=<collection-relative path> — reads one content file live from the
+// environment (markdown returns its frontmatter as the data payload).
+func (h *SiteHandler) GetContentEntry(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	collection := chi.URLParam(r, "collection")
+	relPath := strings.TrimSpace(r.URL.Query().Get("path"))
+	data, err := h.svc.GetContentEntry(r.Context(), projectID, siteID, collection, relPath)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.ContentEntryResponse{Collection: collection, Path: relPath, Data: data})
+}
+
+// SaveContentEntry handles PUT .../sites/:siteId/content/:collection/entry
+// ?path=<collection-relative path> — validates the payload against the
+// collection's real Zod schema inside the environment, writes the file and
+// auto-commits/pushes when the site has a Git repository linked.
+func (h *SiteHandler) SaveContentEntry(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SaveContentEntryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Path == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "path is required"))
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	if err := h.svc.SaveContentEntry(r.Context(), projectID, siteID, sitedom.SaveContentEntryInput{
+		Collection: chi.URLParam(r, "collection"),
+		Path:       req.Path,
+		Data:       req.Data,
+		CreatedBy:  &callerID,
+	}); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.ContentEntryResponse{Collection: chi.URLParam(r, "collection"), Path: req.Path, Data: req.Data})
+}

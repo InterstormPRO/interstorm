@@ -52,12 +52,13 @@ import (
 // synchronous HTTP call from services/api well; those 3 are instead
 // dispatched via ExecuteEnvironmentCommand, called from
 // messaging.EnvironmentCommandConsumer (see cmd/agent-runner/main.go's
-// wiring). The 6 endpoints here are each a single fast, bounded
+// wiring). The endpoints registered here are each a single fast, bounded
 // operation, so a direct HTTP call still fits them fine.
 func (s *Server) registerEnvironmentRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /internal/environments/{id}/stop", s.requireInternalToken(s.handleStopEnvironment))
 	mux.HandleFunc("DELETE /internal/environments/{id}", s.requireInternalToken(s.handleDeleteEnvironment))
 	mux.HandleFunc("POST /internal/environments/{id}/folders", s.requireInternalToken(s.handleCreateEnvironmentFolder))
+	mux.HandleFunc("POST /internal/environments/{id}/exec", s.requireInternalToken(s.handleExecEnvironment))
 	mux.HandleFunc("GET /internal/environments/{id}/browse", s.requireInternalToken(s.handleBrowseEnvironment))
 	mux.HandleFunc("GET /internal/environments/{id}/cli-auth/verify", s.requireInternalToken(s.handleVerifyCLIAuth))
 	mux.HandleFunc("POST /internal/environments/{id}/ssh-keys/sync", s.requireInternalToken(s.handleSyncEnvironmentSSHKeys))
@@ -688,6 +689,61 @@ func (s *Server) handleCreateEnvironmentFolder(w http.ResponseWriter, r *http.Re
 	}
 
 	writeJSON(w, http.StatusOK, map[string]any{})
+}
+
+// -----------------------------------------------------------------------
+// POST /internal/environments/{id}/exec
+// -----------------------------------------------------------------------
+
+type execEnvironmentRequest struct {
+	BackendRef string   `json:"backend_ref"`
+	Cmd        []string `json:"cmd"`
+}
+
+type execEnvironmentResponse struct {
+	Output   string `json:"output"`
+	ExitCode int    `json:"exit_code"`
+}
+
+// handleExecEnvironment runs an arbitrary argv command inside backend_ref's
+// running container/Pod and reports its combined output and exit code —
+// the general-purpose exec surface services/api needs for platform-owned
+// background work (the site-provisioning worker scaffolds an Astro starter
+// into the site's environment; content saves will write files back the same
+// way). Internal-only like every endpoint in this file: guarded by
+// requireInternalToken and reachable only over the docker-internal/
+// cluster-internal network, never by a browser or a project member — the
+// same trust domain handleCreateEnvironmentFolder's mkdir already lives in,
+// only with the command spelled out by the caller instead of fixed.
+//
+// A non-zero exit code is a 200 response carrying exit_code/output, not an
+// error: the caller asked to RUN a command and read what it printed, so
+// "the command failed" is data. Only a transport/exec failure (the backend
+// refused to run the command at all) is a 5xx.
+func (s *Server) handleExecEnvironment(w http.ResponseWriter, r *http.Request) {
+	if !s.requireSandboxMgr(w) {
+		return
+	}
+	var req execEnvironmentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSONError(w, http.StatusBadRequest, "invalid request body")
+		return
+	}
+	if req.BackendRef == "" || len(req.Cmd) == 0 {
+		writeJSONError(w, http.StatusBadRequest, "backend_ref and cmd are required")
+		return
+	}
+
+	out, exitCode, err := s.SandboxMgr.ExecEnvironment(r.Context(), req.BackendRef, req.Cmd)
+	if err != nil {
+		s.Log.Error("acpbridge: failed to exec in environment",
+			"environment_id", r.PathValue("id"), "backend_ref", req.BackendRef, "output", out, "error", err)
+		writeJSONError(w, http.StatusInternalServerError,
+			fmt.Sprintf("exec failed: %s", firstNonEmpty(errString(err), out)))
+		return
+	}
+
+	writeJSON(w, http.StatusOK, execEnvironmentResponse{Output: out, ExitCode: exitCode})
 }
 
 // -----------------------------------------------------------------------

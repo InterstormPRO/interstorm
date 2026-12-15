@@ -61,7 +61,7 @@ func scopeOf(topic string) (registryEntry, bool) {
 	}
 	for _, et := range []events.EntityType{
 		events.EntityTask, events.EntityDoc, events.EntitySprint, events.EntityView,
-		events.EntityAutomation, events.EntityEnvironment,
+		events.EntityAutomation, events.EntityEnvironment, events.EntitySite,
 	} {
 		probe := sample
 		probe.EntityType = et

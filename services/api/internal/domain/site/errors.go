@@ -1,0 +1,57 @@
+package sitedom
+
+import "errors"
+
+// Site errors
+var (
+	ErrSiteNotFound    = errors.New("site not found")
+	ErrSiteSlugTaken   = errors.New("site slug already in use in this project")
+	ErrSiteNameInvalid = errors.New("site name is empty or invalid")
+	// ErrSiteSlugInvalid guards the slug format (lowercase alphanumerics and
+	// single dashes, 1-63 chars) — the same URL-safe shape environments'
+	// slugs follow.
+	ErrSiteSlugInvalid = errors.New("site slug must be 1-63 lowercase letters, digits or dashes")
+	// ErrStarterUnsupported guards CreateSite's starter against the set the
+	// provisioning worker knows how to scaffold — an unknown name would
+	// otherwise fail deep inside the environment with a raw npm error.
+	ErrStarterUnsupported = errors.New("site starter is not supported")
+	// ErrSiteNotReady is returned when an operation that needs a scaffolded
+	// workspace (publish, content editing) targets a site that is still
+	// creating or ended in error.
+	ErrSiteNotReady = errors.New("site is not ready — wait for provisioning to finish")
+	// ErrSiteNotRetryable guards RetryProvisioning: only a site that ended
+	// in StatusError can be moved back to StatusCreating.
+	ErrSiteNotRetryable = errors.New("only an errored site can be retried")
+)
+
+// Publish target errors
+var (
+	ErrPublishTargetNotFound      = errors.New("publish target not found")
+	ErrPublishTargetNameTaken     = errors.New("a publish target with this name already exists")
+	ErrPublishTargetNameInvalid   = errors.New("publish target name is empty or invalid")
+	ErrPublishTargetKindInvalid   = errors.New("publish target kind must be 'ssh' or 'http'")
+	ErrPublishTargetConfigInvalid = errors.New("publish target config is incomplete or invalid for its kind")
+)
+
+// Deploy errors
+var (
+	ErrDeployNotFound = errors.New("site deploy not found")
+)
+
+// Content errors (slice B — the CMS editor over the Astro content
+// collections)
+var (
+	// ErrContentCollectionNotFound guards every content operation against a
+	// collection the site's dump doesn't know.
+	ErrContentCollectionNotFound = errors.New("content collection not found")
+	// ErrContentPathInvalid rejects an entry path that escapes its
+	// collection directory (traversal, absolute path, wrong shape).
+	ErrContentPathInvalid = errors.New("content entry path is invalid")
+	// ErrContentEntryInvalid rejects data the collection's schema refuses —
+	// the validation runs inside the environment against the real Zod schema.
+	ErrContentEntryInvalid = errors.New("content entry failed validation")
+	// ErrContentExecFailed wraps a failed node/exec step in the site's
+	// environment (dump, read, write, validate) — the output tail travels in
+	// the wrapped error for the UI.
+	ErrContentExecFailed = errors.New("content operation failed in the site environment")
+)

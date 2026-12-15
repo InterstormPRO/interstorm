@@ -1,0 +1,129 @@
+// Package sitedom defines the Site aggregate — a website managed inside a
+// project: Paca is its CMS and backend, Astro is its frontend build engine.
+// The site's content lives as structured files in its Astro Git project, the
+// build and preview run in a static environment, and publishing ships the
+// built dist/ to external targets (see migration 000132_sites.sql).
+package sitedom
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Status values a Site can be in. Mirrors the sites.status CHECK constraint
+// (migration 000132_sites.sql) exactly — every repository INSERT passes the
+// status explicitly, so a zero value is rejected by the database rather than
+// silently stored.
+const (
+	// StatusCreating is set by CreateSite at insert time and kept until the
+	// provisioning worker claims the site.
+	StatusCreating = "creating"
+	// StatusProvisioning is the worker's lease state: a site claimed by
+	// ClaimSiteForProvisioning while its starter is scaffolded, committed
+	// and (when a repository is linked) pushed. A replica crash mid-lease
+	// leaves the site here; the claim statement's stale reclaim picks it up
+	// again once the lease is older than the reclaim window.
+	StatusProvisioning = "provisioning"
+	// StatusReady means the site's workspace is scaffolded and, when a
+	// repository is linked, the initial commit is pushed.
+	StatusReady = "ready"
+	// StatusError carries ErrorMessage — a provisioning step failed. The
+	// worker retries on the next tick only while the site is still
+	// creating; an error status is terminal until the user acts.
+	StatusError = "error"
+)
+
+// Publish target kinds. Mirrors the site_publish_targets.kind CHECK
+// constraint exactly. 'ssh' places dist/ on a server over SSH; 'http' POSTs
+// it to an arbitrary endpoint.
+const (
+	TargetKindSSH  = "ssh"
+	TargetKindHTTP = "http"
+)
+
+// Deploy statuses. Mirrors the site_deploys.status CHECK constraint exactly.
+const (
+	DeployStatusPending = "pending"
+	DeployStatusRunning = "running"
+	DeployStatusSuccess = "success"
+	DeployStatusFailed  = "failed"
+)
+
+// Site is one website of a project. The Git repository is the source of
+// truth; the environment is a disposable workspace (its volume survives
+// restarts but not a host migration — after a loss the site is recreated by
+// clone + npm install, which is exactly what the provisioning worker does
+// for a fresh site anyway).
+type Site struct {
+	ID        uuid.UUID
+	ProjectID uuid.UUID
+	Name      string
+	// Slug is unique per project among live rows (uq_sites_project_slug) —
+	// the user-facing identifier, the same convention environments.slug
+	// follows.
+	Slug string
+	// Starter is the Astro starter the site was scaffolded from. It stays on
+	// the row as provenance: the project itself is plain Astro afterwards.
+	Starter string
+	// RepositoryID links the site's Git repository through the existing Git
+	// integration (git_repositories). Nil until a repository is linked — a
+	// site can be scaffolded before one exists.
+	RepositoryID *uuid.UUID
+	// EnvironmentID is the static environment the Astro project is built and
+	// previewed in. Nil until provisioning creates it.
+	EnvironmentID *uuid.UUID
+	Status        string
+	// IngestNodeID names the automation webhook trigger node that receives
+	// this site's form submissions (leads). Bare uuid — the node belongs to
+	// the automation engine's own tables.
+	IngestNodeID *uuid.UUID
+	ErrorMessage *string
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	DeletedAt    *time.Time
+}
+
+// SitePublishTarget is one place a built site can be published to. The shape
+// follows the connectors of migration 000102/000104/000113/000115 and
+// mail_mailboxes: ProjectID nil keeps the target workspace-wide, a non-nil
+// value scopes it to one project.
+type SitePublishTarget struct {
+	ID        uuid.UUID
+	ProjectID *uuid.UUID
+	Name      string
+	Kind      string
+	// Config is the non-secret half of the configuration (host/port/user/
+	// path for 'ssh', method/url/headers for 'http'), validated by the
+	// service layer against the kind.
+	Config json.RawMessage
+	// Secret is the sealed credential (an SSH private key or password, a
+	// bearer token) — sealed by internal/platform/secret, never returned
+	// through DTOs. Empty means "no credential".
+	Secret    string
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+	DeletedAt *time.Time
+}
+
+// SiteDeploy is one publish attempt — the ledger row that makes "what is
+// live and since when" answerable. Append-only history: nothing updates a
+// row after it reaches a terminal status.
+type SiteDeploy struct {
+	ID     uuid.UUID
+	SiteID uuid.UUID
+	// TargetID is nil once the target row was deleted (SET NULL) — the
+	// history of "what was published where" outlives the target.
+	TargetID *uuid.UUID
+	// CommitSHA is the repository commit that was built and shipped; empty
+	// when the publish ran against uncommitted working-tree state.
+	CommitSHA    string
+	Status       string
+	ErrorMessage *string
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}

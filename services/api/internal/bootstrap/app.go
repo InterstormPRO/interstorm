@@ -67,6 +67,7 @@ import (
 	serviceaccountsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/serviceaccount"
 	settingssvc "github.com/InterstormPRO/interstorm/services/api/internal/service/settings"
 	skillpkgsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/skillpkg"
+	sitesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/site"
 	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
 	sqlconnsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sqlconn"
 	ssosvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sso"
@@ -124,7 +125,12 @@ type App struct {
 	meetingProcessingWorker *worker.MeetingProcessingWorker
 	meetingRetentionWorker  *worker.MeetingRetentionWorker
 	meetingProtocolWorker   *worker.MeetingProtocolWorker
-	log                     *slog.Logger
+	// siteProvisioningWorker drains sites awaiting provisioning (scaffold,
+	// initial commit, push). Always runs — sites only come into existence
+	// through CreateSite, so an idle deployment spends one indexed claim per
+	// tick and nothing else.
+	siteProvisioningWorker *worker.SiteProvisioningWorker
+	log                    *slog.Logger
 }
 
 // New builds all dependencies and returns a ready-to-run App.
@@ -958,7 +964,8 @@ func New(cfg *config.Config) (*App, error) {
 	// Git integration: linked repositories, webhook ingest and credential
 	// minting. Provider plugins (capability git-provider) are called in-process
 	// through the runtime's internal route, never through the HTTP router.
-	gitService := gitsvc.New(pgRepo.NewGitRepository(db), gitsvc.NewPluginProviders(pluginRepo, gitsvc.DoerFunc(pluginRuntime.CallInternal))).
+	gitRepoStore := pgRepo.NewGitRepository(db)
+	gitService := gitsvc.New(gitRepoStore, gitsvc.NewPluginProviders(pluginRepo, gitsvc.DoerFunc(pluginRuntime.CallInternal))).
 		WithPublicURL(cfg.Server.PublicURL).
 		WithWebhookBaseURL(cfg.Server.WebhookPublicURL).
 		WithAgentNamer(gitAgentLookup{repo: agentRepo}).
@@ -987,6 +994,28 @@ func New(cfg *config.Config) (*App, error) {
 		WithListScoper(authorizer).
 		WithDeploymentConfig(cfg.SSHBastionHost, cfg.PortForwardHost).
 		WithDockerInSandbox(cfg.DockerInSandbox)
+	// Sites: the Astro-website domain. CreateSite writes the row and queues
+	// the environment through environmentService; the provisioning worker
+	// below finishes the job off the request path (scaffold, initial commit,
+	// push) using the Git credential minter and the repository store above.
+	siteRepo := pgRepo.NewSiteRepository(db)
+	siteProvisioner := sitesvc.NewProvisioner(siteRepo, environmentService, gitService, gitRepoStore, log).
+		WithPublisher(publisher)
+	siteProvisioningWorker := worker.NewSiteProvisioningWorker(siteRepo, siteProvisioner, log)
+	// The request-path service behind /sites: CreateSite writes the row and
+	// queues the environment through environmentService; the worker above
+	// finishes provisioning off it. Same encryptor as the environments', so
+	// publish targets' secrets seal exactly like secret_key_encrypted. Same
+	// publisher, so site.created/updated/deleted reach the activity log and
+	// ChannelRealtime (site.* topics — see events/topics.go).
+	siteService := sitesvc.New(siteRepo, environmentService).
+		WithEncryptor(encryptor).
+		WithPublisher(publisher).
+		// The content pipeline (slice B): schema dumps and entry saves run
+		// inside the site's environment, saves auto-commit through the same
+		// Git credential minter and repository store the provisioner uses.
+		WithContent(environmentService, gitService, gitRepoStore)
+	siteHandler := handler.NewSiteHandler(siteService)
 	annotationHandler := handler.NewAnnotationHandler(annotationService).
 		WithAnnotationListScoper(authorizer).
 		WithAvatarService(attachmentService).
@@ -1076,6 +1105,7 @@ func New(cfg *config.Config) (*App, error) {
 		Plugin:           pluginHandler,
 		Agent:            agentHandler,
 		Environment:      environmentHandler,
+		Site:             siteHandler,
 		Git:              gitHandler,
 		Annotation:       annotationHandler,
 		Conversation:     convHandler,
@@ -1115,7 +1145,7 @@ func New(cfg *config.Config) (*App, error) {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, mailSyncWorker: mailSyncWorker, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, log: log}, nil
+	return &App{server: srv, publisher: publisher, activityConsumer: activityConsumer, notificationConsumer: notificationConsumer, pluginEventConsumer: pluginEventConsumer, environmentConsumer: environmentConsumer, projectExportConsumer: projectExportConsumer, automationConsumer: automationConsumer, taskAutofillConsumer: taskAutofillConsumer, taskAutoAssignConsumer: taskAutoAssignConsumer, agentQueueConsumer: agentQueueConsumer, questionConsumer: questionConsumer, dueDateScheduler: dueDateScheduler, cronScheduler: cronScheduler, changeReconciler: changeReconciler, docHashBackfill: docHashBackfill, waitScheduler: waitScheduler, mailSyncWorker: mailSyncWorker, gitRouter: gitRouter, kbDB: kbDB, kbIngestWorker: kbIngestWorker, kbSyncWorker: kbSyncWorker, meetingProcessingWorker: meetingProcessingWorker, meetingRetentionWorker: meetingRetentionWorker, meetingProtocolWorker: meetingProtocolWorker, siteProvisioningWorker: siteProvisioningWorker, log: log}, nil
 }
 
 // platformActionsReader lists a user's or agent's effective platform-level
@@ -1182,6 +1212,7 @@ func (a *App) Run() error {
 	if a.meetingProtocolWorker != nil {
 		a.meetingProtocolWorker.Start(context.Background())
 	}
+	a.siteProvisioningWorker.Start(context.Background())
 	gitCtx, stop := context.WithCancel(context.Background())
 	a.stopGitRouter = stop
 	go a.gitRouter.Run(gitCtx, 0)
@@ -1224,6 +1255,7 @@ func (a *App) Shutdown(ctx context.Context) error {
 	if a.meetingProtocolWorker != nil {
 		a.meetingProtocolWorker.Stop()
 	}
+	a.siteProvisioningWorker.Stop()
 	if a.stopGitRouter != nil {
 		a.stopGitRouter()
 	}

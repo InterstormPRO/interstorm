@@ -24,7 +24,10 @@ const (
 	EntityView        EntityType = "view"
 	EntityAutomation  EntityType = "automation"
 	EntityEnvironment EntityType = "environment"
-	EntityMember      EntityType = "member"
+	// EntitySite covers a project's Astro site (the Sites section) — its
+	// CRUD and provisioning-status changes, recorded by sitesvc.
+	EntitySite   EntityType = "site"
+	EntityMember EntityType = "member"
 	// EntityProject covers the project itself — its settings and the task
 	// schema (types, statuses, custom fields) defined on it.
 	EntityProject EntityType = "project"

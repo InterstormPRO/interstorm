@@ -201,6 +201,8 @@ func TestAuthzFor_ActionsAndResourcesAreValid(t *testing.T) {
 		{"view reorder names no view", events.Event{Topic: "view.reordered", EntityType: events.EntityView}, iam.ActionViewsRead, "project/%s"},
 		{"automation graph", events.Event{Topic: "automation.node.updated", EntityType: events.EntityAutomation, EntityID: &entity}, iam.ActionWorkflowsRead, "project/%s/workflow/%s"},
 		{"environment", events.Event{Topic: "environment.status_changed", EntityType: events.EntityEnvironment, EntityID: &entity}, iam.ActionEnvironmentsRead, "project/%s/environment/%s"},
+		{"site", events.Event{Topic: "site.updated", EntityType: events.EntitySite, EntityID: &entity}, iam.ActionSitesRead, "project/%s/site/%s"},
+		{"site of the wrong type falls back to project", events.Event{Topic: "site.created", EntityType: events.EntityTask, EntityID: &entity}, iam.ActionSitesRead, "project/%s"},
 		// Mail is answered on the project rather than on the row the event names, because
 		// the thread list spans a project's mailboxes: see the mail case in AuthzFor.
 		{"mail thread", events.Event{Topic: "mail.thread.updated", EntityType: events.EntityType("mail_thread"), EntityID: &entity}, iam.ActionMailRead, "project/%s"},

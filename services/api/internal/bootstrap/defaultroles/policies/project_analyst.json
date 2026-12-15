@@ -19,6 +19,7 @@
         "environments:read",
         "git:read",
         "project.members:read",
+        "sites:read",
         "sprints:read",
         "tasks:read",
         "views:read",

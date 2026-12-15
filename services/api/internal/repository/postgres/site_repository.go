@@ -1,0 +1,520 @@
+package postgres
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jmoiron/sqlx"
+
+	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+)
+
+// itoa is strconv.Itoa under the name the placeholder builders below use.
+func itoa(n int) string { return strconv.Itoa(n) }
+
+// -------------------------------------------------------------------------
+// sqlx record types
+// -------------------------------------------------------------------------
+
+type siteRecord struct {
+	ID            string     `db:"id"`
+	ProjectID     string     `db:"project_id"`
+	Name          string     `db:"name"`
+	Slug          string     `db:"slug"`
+	Starter       string     `db:"starter"`
+	RepositoryID  *string    `db:"repository_id"`
+	EnvironmentID *string    `db:"environment_id"`
+	Status        string     `db:"status"`
+	IngestNodeID  *string    `db:"ingest_node_id"`
+	ErrorMessage  *string    `db:"error_message"`
+	CreatedBy     *string    `db:"created_by"`
+	CreatedAt     time.Time  `db:"created_at"`
+	UpdatedAt     time.Time  `db:"updated_at"`
+	DeletedAt     *time.Time `db:"deleted_at"`
+}
+
+type sitePublishTargetRecord struct {
+	ID        string          `db:"id"`
+	ProjectID *string         `db:"project_id"`
+	Name      string          `db:"name"`
+	Kind      string          `db:"kind"`
+	Config    json.RawMessage `db:"config"`
+	Secret    string          `db:"secret"`
+	CreatedBy *string         `db:"created_by"`
+	CreatedAt time.Time       `db:"created_at"`
+	UpdatedAt time.Time       `db:"updated_at"`
+	DeletedAt *time.Time      `db:"deleted_at"`
+}
+
+type siteDeployRecord struct {
+	ID           string    `db:"id"`
+	SiteID       string    `db:"site_id"`
+	TargetID     *string   `db:"target_id"`
+	CommitSHA    string    `db:"commit_sha"`
+	Status       string    `db:"status"`
+	ErrorMessage *string   `db:"error_message"`
+	CreatedBy    *string   `db:"created_by"`
+	CreatedAt    time.Time `db:"created_at"`
+	UpdatedAt    time.Time `db:"updated_at"`
+}
+
+// -------------------------------------------------------------------------
+// Repository
+// -------------------------------------------------------------------------
+
+// SiteRepository is the sqlx implementation of sitedom.Repository. Unlike
+// the environment/task/doc listings it applies no IAM scope clause: the
+// site schema declares no scope attributes (see iam_scope.go), so access
+// control lives entirely at the route layer (sites:read / sites:write).
+type SiteRepository struct {
+	db *sqlx.DB
+}
+
+// NewSiteRepository returns a new SiteRepository.
+func NewSiteRepository(db *sqlx.DB) *SiteRepository {
+	return &SiteRepository{db: db}
+}
+
+const siteCols = `id, project_id, name, slug, starter, repository_id, environment_id, status,
+	ingest_node_id, error_message, created_by, created_at, updated_at, deleted_at`
+
+const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
+
+const siteDeployCols = `id, site_id, target_id, commit_sha, status, error_message, created_by, created_at, updated_at`
+
+// -------------------------------------------------------------------------
+// Sites
+// -------------------------------------------------------------------------
+
+// ListSites returns one page of a project's sites, newest first, offset-based.
+func (r *SiteRepository) ListSites(ctx context.Context, projectID uuid.UUID, filter sitedom.SiteFilter, limit, offset int) ([]*sitedom.Site, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	q := `SELECT ` + siteCols + ` FROM sites WHERE project_id = $1 AND deleted_at IS NULL`
+	args := []any{projectID.String()}
+	for _, word := range strings.Fields(filter.Search) {
+		args = append(args, "%"+escapeLike(word)+"%")
+		p := "$" + itoa(len(args))
+		q += ` AND (LOWER(name) LIKE LOWER(` + p + `) ESCAPE '\' OR LOWER(slug) LIKE LOWER(` + p + `) ESCAPE '\')`
+	}
+	if len(filter.Statuses) > 0 {
+		args = append(args, filter.Statuses)
+		q += ` AND status = ANY($` + itoa(len(args)) + `)`
+	}
+	args = append(args, limit, offset)
+	q += ` ORDER BY created_at DESC, id DESC LIMIT $` + itoa(len(args)-1) + ` OFFSET $` + itoa(len(args))
+	var recs []siteRecord
+	if err := r.db.SelectContext(ctx, &recs, q, args...); err != nil {
+		return nil, err
+	}
+	out := make([]*sitedom.Site, 0, len(recs))
+	for i := range recs {
+		out = append(out, siteFromRecord(recs[i]))
+	}
+	return out, nil
+}
+
+// CountSites returns how many sites match the filter.
+func (r *SiteRepository) CountSites(ctx context.Context, projectID uuid.UUID, filter sitedom.SiteFilter) (int64, error) {
+	q := `SELECT COUNT(*) FROM sites WHERE project_id = $1 AND deleted_at IS NULL`
+	args := []any{projectID.String()}
+	for _, word := range strings.Fields(filter.Search) {
+		args = append(args, "%"+escapeLike(word)+"%")
+		p := "$" + itoa(len(args))
+		q += ` AND (LOWER(name) LIKE LOWER(` + p + `) ESCAPE '\' OR LOWER(slug) LIKE LOWER(` + p + `) ESCAPE '\')`
+	}
+	if len(filter.Statuses) > 0 {
+		args = append(args, filter.Statuses)
+		q += ` AND status = ANY($` + itoa(len(args)) + `)`
+	}
+	var n int64
+	if err := r.db.GetContext(ctx, &n, q, args...); err != nil {
+		return 0, err
+	}
+	return n, nil
+}
+
+// FindSiteByID returns a site by ID, deleted or not — the worker's lookup
+// (it must see rows the request path would hide).
+func (r *SiteRepository) FindSiteByID(ctx context.Context, id uuid.UUID) (*sitedom.Site, error) {
+	var rec siteRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+siteCols+` FROM sites WHERE id = $1`, id.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sitedom.ErrSiteNotFound
+		}
+		return nil, err
+	}
+	return siteFromRecord(rec), nil
+}
+
+// FindVisibleSiteInProject returns a live site by ID, only if it belongs to
+// projectID.
+func (r *SiteRepository) FindVisibleSiteInProject(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.Site, error) {
+	var rec siteRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+siteCols+` FROM sites WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL`,
+		siteID.String(), projectID.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sitedom.ErrSiteNotFound
+		}
+		return nil, err
+	}
+	return siteFromRecord(rec), nil
+}
+
+// ClaimSiteForProvisioning atomically takes one site awaiting provisioning:
+// a single UPDATE ... SELECT ... FOR UPDATE SKIP LOCKED flips it to
+// StatusProvisioning and returns the row, so every API replica can run the
+// provisioning worker without coordination and no site is provisioned twice.
+// A lease older than staleAfter (a replica crashed mid-provision) is
+// reclaimed by the same statement — the WHERE picks stale 'provisioning'
+// rows back up alongside fresh 'creating' ones.
+func (r *SiteRepository) ClaimSiteForProvisioning(ctx context.Context, staleAfter time.Duration) (*sitedom.Site, error) {
+	var rec siteRecord
+	err := r.db.GetContext(ctx, &rec, `
+		UPDATE sites SET status = $1, updated_at = NOW()
+		WHERE id = (
+			SELECT id FROM sites
+			WHERE deleted_at IS NULL
+			  AND (status = $2 OR (status = $1 AND updated_at < NOW() - $3 * INTERVAL '1 second'))
+			ORDER BY created_at ASC
+			FOR UPDATE SKIP LOCKED
+			LIMIT 1
+		)
+		RETURNING `+siteCols,
+		sitedom.StatusProvisioning, sitedom.StatusCreating, int(staleAfter.Seconds()))
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil // nothing to claim
+		}
+		return nil, err
+	}
+	return siteFromRecord(rec), nil
+}
+
+// CreateSite inserts a site row. Every column is written explicitly — the
+// status CHECK never sees a Go zero value (the meetings-protocol incident's
+// lesson: a migration's DEFAULT never applies when the INSERT lists the
+// column).
+func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error {
+	rec := siteToRecord(s)
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO sites (id, project_id, name, slug, starter, repository_id, environment_id, status,
+		  ingest_node_id, error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID, rec.Status,
+		rec.IngestNodeID, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+	)
+	if err != nil {
+		if _, ok := uniqueViolationConstraint(err); ok {
+			return sitedom.ErrSiteSlugTaken
+		}
+		return err
+	}
+	return nil
+}
+
+// UpdateSite writes the mutable fields of a site row.
+func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error {
+	rec := siteToRecord(s)
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE sites SET name = $2, slug = $3, starter = $4, repository_id = $5, environment_id = $6,
+		  status = $7, ingest_node_id = $8, error_message = $9, updated_at = NOW()
+		WHERE id = $1 AND deleted_at IS NULL`,
+		rec.ID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID,
+		rec.Status, rec.IngestNodeID, rec.ErrorMessage,
+	)
+	return err
+}
+
+// UpdateSiteStatus sets status (and, when non-nil, errMsg) in one call.
+func (r *SiteRepository) UpdateSiteStatus(ctx context.Context, id uuid.UUID, status string, errMsg *string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE sites SET status = $2, error_message = $3, updated_at = NOW() WHERE id = $1`,
+		id.String(), status, errMsg)
+	return err
+}
+
+// SetSiteEnvironment persists the environment link once provisioning has
+// created it.
+func (r *SiteRepository) SetSiteEnvironment(ctx context.Context, id uuid.UUID, environmentID *uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE sites SET environment_id = $2, updated_at = NOW() WHERE id = $1`,
+		id.String(), uuidPtrString(environmentID))
+	return err
+}
+
+// SetSiteRepository links or unlinks the site's Git repository.
+func (r *SiteRepository) SetSiteRepository(ctx context.Context, id uuid.UUID, repositoryID *uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE sites SET repository_id = $2, updated_at = NOW() WHERE id = $1`,
+		id.String(), uuidPtrString(repositoryID))
+	return err
+}
+
+// SetSiteIngestNode records the site's lead-ingestion webhook node.
+func (r *SiteRepository) SetSiteIngestNode(ctx context.Context, id uuid.UUID, nodeID *uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE sites SET ingest_node_id = $2, updated_at = NOW() WHERE id = $1`,
+		id.String(), uuidPtrString(nodeID))
+	return err
+}
+
+// SoftDeleteSite stamps deleted_at — the slug frees for reuse via the
+// partial unique index.
+func (r *SiteRepository) SoftDeleteSite(ctx context.Context, id uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE sites SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
+		id.String())
+	return err
+}
+
+// SlugTaken reports whether slug is already used by a live site in projectID.
+func (r *SiteRepository) SlugTaken(ctx context.Context, projectID uuid.UUID, slug string) (bool, error) {
+	var n int
+	err := r.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM sites WHERE project_id = $1 AND lower(slug) = lower($2) AND deleted_at IS NULL`,
+		projectID.String(), slug)
+	if err != nil {
+		return false, err
+	}
+	return n > 0, nil
+}
+
+// -------------------------------------------------------------------------
+// Publish targets
+// -------------------------------------------------------------------------
+
+// ListPublishTargets returns the targets visible to projectID: workspace-wide
+// rows plus the project's own, newest first.
+func (r *SiteRepository) ListPublishTargets(ctx context.Context, projectID uuid.UUID) ([]*sitedom.SitePublishTarget, error) {
+	var recs []sitePublishTargetRecord
+	err := r.db.SelectContext(ctx, &recs, `SELECT `+sitePublishTargetCols+` FROM site_publish_targets
+		WHERE deleted_at IS NULL AND (project_id IS NULL OR project_id = $1)
+		ORDER BY created_at DESC, id DESC`, projectID.String())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*sitedom.SitePublishTarget, 0, len(recs))
+	for i := range recs {
+		out = append(out, sitePublishTargetFromRecord(recs[i]))
+	}
+	return out, nil
+}
+
+// FindPublishTargetByID returns a target by ID, deleted or not.
+func (r *SiteRepository) FindPublishTargetByID(ctx context.Context, id uuid.UUID) (*sitedom.SitePublishTarget, error) {
+	var rec sitePublishTargetRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+sitePublishTargetCols+` FROM site_publish_targets WHERE id = $1`, id.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sitedom.ErrPublishTargetNotFound
+		}
+		return nil, err
+	}
+	return sitePublishTargetFromRecord(rec), nil
+}
+
+// FindVisiblePublishTarget returns a target when it is workspace-wide or
+// belongs to projectID.
+func (r *SiteRepository) FindVisiblePublishTarget(ctx context.Context, projectID, targetID uuid.UUID) (*sitedom.SitePublishTarget, error) {
+	var rec sitePublishTargetRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+sitePublishTargetCols+` FROM site_publish_targets
+		WHERE id = $1 AND deleted_at IS NULL AND (project_id IS NULL OR project_id = $2)`,
+		targetID.String(), projectID.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sitedom.ErrPublishTargetNotFound
+		}
+		return nil, err
+	}
+	return sitePublishTargetFromRecord(rec), nil
+}
+
+// CreatePublishTarget inserts a target row.
+func (r *SiteRepository) CreatePublishTarget(ctx context.Context, t *sitedom.SitePublishTarget) error {
+	rec := sitePublishTargetToRecord(t)
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO site_publish_targets (id, project_id, name, kind, config, secret, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9)`,
+		rec.ID, rec.ProjectID, rec.Name, rec.Kind, string(rec.Config), rec.Secret, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+	)
+	if err != nil {
+		if _, ok := uniqueViolationConstraint(err); ok {
+			return sitedom.ErrPublishTargetNameTaken
+		}
+		return err
+	}
+	return nil
+}
+
+// UpdatePublishTarget writes the mutable fields of a target row.
+func (r *SiteRepository) UpdatePublishTarget(ctx context.Context, t *sitedom.SitePublishTarget) error {
+	rec := sitePublishTargetToRecord(t)
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE site_publish_targets SET name = $2, kind = $3, config = $4::jsonb, secret = $5, updated_at = NOW()
+		WHERE id = $1 AND deleted_at IS NULL`,
+		rec.ID, rec.Name, rec.Kind, string(rec.Config), rec.Secret,
+	)
+	return err
+}
+
+// SoftDeletePublishTarget stamps deleted_at — the name frees for reuse and
+// existing deploys keep their history via the SET NULL link.
+func (r *SiteRepository) SoftDeletePublishTarget(ctx context.Context, id uuid.UUID) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE site_publish_targets SET deleted_at = NOW(), updated_at = NOW() WHERE id = $1 AND deleted_at IS NULL`,
+		id.String())
+	return err
+}
+
+// -------------------------------------------------------------------------
+// Deploys
+// -------------------------------------------------------------------------
+
+// ListDeploys returns one page of a site's deploys, newest first.
+func (r *SiteRepository) ListDeploys(ctx context.Context, siteID uuid.UUID, limit, offset int) ([]*sitedom.SiteDeploy, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	var recs []siteDeployRecord
+	err := r.db.SelectContext(ctx, &recs, `SELECT `+siteDeployCols+` FROM site_deploys
+		WHERE site_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
+		siteID.String(), limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*sitedom.SiteDeploy, 0, len(recs))
+	for i := range recs {
+		out = append(out, siteDeployFromRecord(recs[i]))
+	}
+	return out, nil
+}
+
+// CreateDeploy inserts a deploy ledger row.
+func (r *SiteRepository) CreateDeploy(ctx context.Context, d *sitedom.SiteDeploy) error {
+	rec := siteDeployToRecord(d)
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO site_deploys (id, site_id, target_id, commit_sha, status, error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		rec.ID, rec.SiteID, rec.TargetID, rec.CommitSHA, rec.Status, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+	)
+	return err
+}
+
+// UpdateDeployStatus moves a deploy to a terminal status with the outcome
+// message.
+func (r *SiteRepository) UpdateDeployStatus(ctx context.Context, id uuid.UUID, status string, errMsg *string) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE site_deploys SET status = $2, error_message = $3, updated_at = NOW() WHERE id = $1`,
+		id.String(), status, errMsg)
+	return err
+}
+
+// -------------------------------------------------------------------------
+// record <-> domain
+// -------------------------------------------------------------------------
+
+func siteFromRecord(rec siteRecord) *sitedom.Site {
+	return &sitedom.Site{
+		ID:            mustParseUUID(rec.ID),
+		ProjectID:     mustParseUUID(rec.ProjectID),
+		Name:          rec.Name,
+		Slug:          rec.Slug,
+		Starter:       rec.Starter,
+		RepositoryID:  parseUUIDPtr(rec.RepositoryID),
+		EnvironmentID: parseUUIDPtr(rec.EnvironmentID),
+		Status:        rec.Status,
+		IngestNodeID:  parseUUIDPtr(rec.IngestNodeID),
+		ErrorMessage:  rec.ErrorMessage,
+		CreatedBy:     parseUUIDPtr(rec.CreatedBy),
+		CreatedAt:     rec.CreatedAt,
+		UpdatedAt:     rec.UpdatedAt,
+		DeletedAt:     rec.DeletedAt,
+	}
+}
+
+func siteToRecord(s *sitedom.Site) siteRecord {
+	return siteRecord{
+		ID:            s.ID.String(),
+		ProjectID:     s.ProjectID.String(),
+		Name:          s.Name,
+		Slug:          s.Slug,
+		Starter:       s.Starter,
+		RepositoryID:  uuidPtrString(s.RepositoryID),
+		EnvironmentID: uuidPtrString(s.EnvironmentID),
+		Status:        s.Status,
+		IngestNodeID:  uuidPtrString(s.IngestNodeID),
+		ErrorMessage:  s.ErrorMessage,
+		CreatedBy:     uuidPtrString(s.CreatedBy),
+		CreatedAt:     s.CreatedAt,
+		UpdatedAt:     s.UpdatedAt,
+		DeletedAt:     s.DeletedAt,
+	}
+}
+
+func sitePublishTargetFromRecord(rec sitePublishTargetRecord) *sitedom.SitePublishTarget {
+	config := rec.Config
+	if len(config) == 0 {
+		config = json.RawMessage(`{}`)
+	}
+	return &sitedom.SitePublishTarget{
+		ID:        mustParseUUID(rec.ID),
+		ProjectID: parseUUIDPtr(rec.ProjectID),
+		Name:      rec.Name,
+		Kind:      rec.Kind,
+		Config:    config,
+		Secret:    rec.Secret,
+		CreatedBy: parseUUIDPtr(rec.CreatedBy),
+		CreatedAt: rec.CreatedAt,
+		UpdatedAt: rec.UpdatedAt,
+		DeletedAt: rec.DeletedAt,
+	}
+}
+
+func sitePublishTargetToRecord(t *sitedom.SitePublishTarget) sitePublishTargetRecord {
+	config := t.Config
+	if len(config) == 0 {
+		config = json.RawMessage(`{}`)
+	}
+	return sitePublishTargetRecord{
+		ID:        t.ID.String(),
+		ProjectID: uuidPtrString(t.ProjectID),
+		Name:      t.Name,
+		Kind:      t.Kind,
+		Config:    config,
+		Secret:    t.Secret,
+		CreatedBy: uuidPtrString(t.CreatedBy),
+		CreatedAt: t.CreatedAt,
+		UpdatedAt: t.UpdatedAt,
+		DeletedAt: t.DeletedAt,
+	}
+}
+
+func siteDeployFromRecord(rec siteDeployRecord) *sitedom.SiteDeploy {
+	return &sitedom.SiteDeploy{
+		ID:           mustParseUUID(rec.ID),
+		SiteID:       mustParseUUID(rec.SiteID),
+		TargetID:     parseUUIDPtr(rec.TargetID),
+		CommitSHA:    rec.CommitSHA,
+		Status:       rec.Status,
+		ErrorMessage: rec.ErrorMessage,
+		CreatedBy:    parseUUIDPtr(rec.CreatedBy),
+		CreatedAt:    rec.CreatedAt,
+		UpdatedAt:    rec.UpdatedAt,
+	}
+}
+
+func siteDeployToRecord(d *sitedom.SiteDeploy) siteDeployRecord {
+	return siteDeployRecord{
+		ID:           d.ID.String(),
+		SiteID:       d.SiteID.String(),
+		TargetID:     uuidPtrString(d.TargetID),
+		CommitSHA:    d.CommitSHA,
+		Status:       d.Status,
+		ErrorMessage: d.ErrorMessage,
+		CreatedBy:    uuidPtrString(d.CreatedBy),
+		CreatedAt:    d.CreatedAt,
+		UpdatedAt:    d.UpdatedAt,
+	}
+}

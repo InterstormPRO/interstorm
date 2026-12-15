@@ -316,16 +316,20 @@ func allRoutes(t *testing.T, authorizer *iam.Authorizer) []routeUnderTest {
 		PluginAssets:    handler.NewPluginAssetsHandler(nil),
 		Agent:           handler.NewAgentHandler(nil, "", "", ""),
 		Environment:     handler.NewEnvironmentHandler(nil, ""),
-		Git:             handler.NewGitHandler(nil),
-		ProjectExport:   handler.NewProjectExportHandler(nil),
-		Annotation:      handler.NewAnnotationHandler(nil),
-		Conversation:    handler.NewConversationHandler(nil),
-		Automation:      handler.NewAutomationHandler(nil),
-		Settings:        handler.NewSettingsHandler(nil),
-		LLMCatalog:      handler.NewLLMCatalogHandler(nil),
-		Knowledge:       handler.NewKnowledgeHandler(nil),
-		SQLConn:         handler.NewSQLConnectionHandler(nil),
-		Drive:           handler.NewDriveHandler(nil),
+		// Registered so the Sites section's routes appear as gated routes;
+		// the handler is never called by these assertions, only its
+		// middleware chain is.
+		Site:          handler.NewSiteHandler(nil),
+		Git:           handler.NewGitHandler(nil),
+		ProjectExport: handler.NewProjectExportHandler(nil),
+		Annotation:    handler.NewAnnotationHandler(nil),
+		Conversation:  handler.NewConversationHandler(nil),
+		Automation:    handler.NewAutomationHandler(nil),
+		Settings:      handler.NewSettingsHandler(nil),
+		LLMCatalog:    handler.NewLLMCatalogHandler(nil),
+		Knowledge:     handler.NewKnowledgeHandler(nil),
+		SQLConn:       handler.NewSQLConnectionHandler(nil),
+		Drive:         handler.NewDriveHandler(nil),
 		// Registered so the mail service desk's routes appear as gated routes; the
 		// handler is never called by these assertions, only its middleware chain is.
 		Mail: handler.NewMailHandler(nil),

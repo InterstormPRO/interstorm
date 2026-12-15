@@ -306,12 +306,15 @@ if (ext === '.json') {
 console.log(JSON.stringify({ path: rel, data, body }));
 `
 
-// pacaSaveScript validates incoming data against the collection's real
-// Zod schema BEFORE writing, then writes the entry (JSON pretty-printed;
-// markdown frontmatter rewritten with the body preserved). A schema
-// refusal never touches the workspace (the write comes after validation),
-// prints the zod error and exits 2 — the service maps that to
-// CONTENT_ENTRY_INVALID.
+// pacaSaveScript validates incoming data against the collection's real Zod
+// schema BEFORE writing, then rewrites the entry atomically (tmp file +
+// rename) while keeping the file's shape (growth-plan slice J, J5): JSON
+// entries keep the stored key order (changed values move in place, new
+// keys append), markdown frontmatter rewrites only the lines whose value
+// changed so comments, blank lines and untouched formatting survive. A
+// schema refusal never touches the workspace (the write comes after
+// validation), prints the zod error and exits 2 — the service maps
+// that to CONTENT_ENTRY_INVALID.
 const pacaSaveScript = `import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
@@ -356,21 +359,87 @@ async function loadCollections(configPath) {
   }
 }
 
-function serializeFrontmatter(data) {
-  const lines = [];
-  for (const key of Object.keys(data)) {
-    const value = data[key];
-    let out;
-    if (value === null || value === undefined) out = '';
-    else if (typeof value === 'number' || typeof value === 'boolean') out = String(value);
-    else if (Array.isArray(value)) out = '[' + value.join(', ') + ']';
-    else {
-      const s = String(value);
-      out = /[:#\n"\[\]{}&*!|>'"%@]/.test(s) ? JSON.stringify(s) : s;
+function scalarToYaml(value) {
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  const s = String(value);
+  return /[:#\n"\[\]{}&*!|>'"%@]/.test(s) ? JSON.stringify(s) : s;
+}
+
+// valueToYaml renders one frontmatter value. Arrays of scalars keep the
+// inline [a, b] shape; anything with objects/arrays inside serializes as
+// JSON flow style (valid YAML) so block entries survive the round trip.
+function valueToYaml(value) {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'object') {
+    if (Array.isArray(value) && value.every((v) => v === null || typeof v !== 'object')) {
+      return '[' + value.map(scalarToYaml).join(', ') + ']';
     }
-    lines.push(key + ':' + (out === '' ? '' : ' ' + out));
+    return JSON.stringify(value);
   }
-  return lines.join('\n');
+  return scalarToYaml(value);
+}
+
+function frontmatterLine(key, value) {
+  const out = valueToYaml(value);
+  return key + ':' + (out === '' ? '' : ' ' + out);
+}
+
+function serializeFrontmatter(data) {
+  return Object.keys(data).map((key) => frontmatterLine(key, data[key])).join('\n');
+}
+
+// mergeFrontmatter rewrites only the lines whose value changed: comments,
+// blank lines and the untouched formatting survive, removed keys lose
+// their line and new keys append at the end (astroadmin keeps the entry
+// formatting on save; the starter frontmatter is a flat YAML subset).
+function mergeFrontmatter(existing, data) {
+  const seen = new Set();
+  const out = [];
+  for (const line of existing.split('\n')) {
+    const m = line.match(/^([A-Za-z0-9_-]+):(.*)$/);
+    if (!m) {
+      out.push(line);
+      continue;
+    }
+    const key = m[1];
+    if (!Object.prototype.hasOwnProperty.call(data, key)) continue;
+    seen.add(key);
+    const rebuilt = frontmatterLine(key, data[key]);
+    const oldRaw = m[2];
+    let same = rebuilt === line;
+    if (!same) {
+      const trimmed = oldRaw.trim();
+      if (trimmed.charAt(0) === '"') {
+        try { same = JSON.parse(trimmed) === data[key]; } catch (e) {}
+      }
+    }
+    out.push(same ? line : rebuilt);
+  }
+  for (const key of Object.keys(data)) {
+    if (!seen.has(key)) out.push(frontmatterLine(key, data[key]));
+  }
+  return out.join('\n');
+}
+
+// orderLike rebuilds newVal following oldVal's key order (recursively):
+// stored keys keep their places, keys absent from the old file append.
+function orderLike(oldVal, newVal) {
+  if (newVal === null || typeof newVal !== 'object' || Array.isArray(newVal)) return newVal;
+  if (oldVal === null || typeof oldVal !== 'object' || Array.isArray(oldVal)) return newVal;
+  const out = {};
+  for (const key of Object.keys(oldVal)) {
+    if (Object.prototype.hasOwnProperty.call(newVal, key)) out[key] = orderLike(oldVal[key], newVal[key]);
+  }
+  for (const key of Object.keys(newVal)) {
+    if (!Object.prototype.hasOwnProperty.call(out, key)) out[key] = newVal[key];
+  }
+  return out;
+}
+
+function atomicWrite(file, text) {
+  const tmp = file + '.paca-tmp';
+  fs.writeFileSync(tmp, text);
+  fs.renameSync(tmp, file);
 }
 
 const collection = process.argv[2];
@@ -412,18 +481,30 @@ if (def.schema && def.schema.parse) {
 const target = path.resolve(process.cwd(), 'src', 'content', collection, rel);
 fs.mkdirSync(path.dirname(target), { recursive: true });
 if (ext === '.json') {
-  fs.writeFileSync(target, JSON.stringify(payload, null, 2) + '\n');
+  let oldData = null;
+  if (fs.existsSync(target)) {
+    try { oldData = JSON.parse(fs.readFileSync(target, 'utf8')); } catch (e) {}
+  }
+  atomicWrite(target, JSON.stringify(orderLike(oldData, payload), null, 2) + '\n');
 } else if (ext === '.md' || ext === '.mdx') {
   let body = '';
+  let oldFm = null;
   if (fs.existsSync(target)) {
     const text = fs.readFileSync(target, 'utf8');
-    const m = text.match(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/);
-    if (m) body = text.slice(m[0].length);
+    const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+    if (m) {
+      oldFm = m[1];
+      body = text.slice(m[0].length);
+    }
   }
-  const fm = '---\n' + serializeFrontmatter(payload) + '\n---\n';
-  fs.writeFileSync(target, fm + (body ? '\n' + body : ''));
+  const fm = oldFm === null ? serializeFrontmatter(payload) : mergeFrontmatter(oldFm, payload);
+  atomicWrite(target, '---\n' + fm + '\n---\n' + (body ? '\n' + body : ''));
 } else {
-  fs.writeFileSync(target, JSON.stringify(payload, null, 2) + '\n');
+  let oldData = null;
+  if (fs.existsSync(target)) {
+    try { oldData = JSON.parse(fs.readFileSync(target, 'utf8')); } catch (e) {}
+  }
+  atomicWrite(target, JSON.stringify(orderLike(oldData, payload), null, 2) + '\n');
 }
 console.log(JSON.stringify({ path: path.relative(process.cwd(), target).split(path.sep).join('/') }));
 `

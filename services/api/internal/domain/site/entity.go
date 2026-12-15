@@ -133,11 +133,22 @@ type Site struct {
 	LeadProjectID  *uuid.UUID
 	LeadTags       []string
 	LeadAssigneeID *uuid.UUID
-	ErrorMessage   *string
-	CreatedBy      *uuid.UUID
-	CreatedAt      time.Time
-	UpdatedAt      time.Time
-	DeletedAt      *time.Time
+	// Locales is the site's language set (growth-plan slice L, decision 15) in
+	// display order — ["en","ru"]. Empty means a single-language site, which
+	// is every site that predates migration 000140. The set is what the CMS
+	// renders its language picker from and what the workspace's Astro i18n
+	// config is written to match.
+	Locales []string
+	// DefaultLocale is the language served without a URL prefix and the one a
+	// new entry starts in; '' when the site is single-language. Always a
+	// member of Locales when that set is non-empty — the service normalises
+	// the two together.
+	DefaultLocale string
+	ErrorMessage  *string
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	DeletedAt     *time.Time
 }
 
 // SitePublishTarget is one place a built site can be published to. The shape

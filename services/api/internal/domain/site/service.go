@@ -44,6 +44,15 @@ type Service interface {
 	// and the certificate state. 'external' sites are refused — the wizard
 	// points DNS at the Paca instance.
 	GetSiteDomainStatus(ctx context.Context, projectID, siteID uuid.UUID) (*SiteDomainStatus, error)
+	// SetSiteLanguages stores the site's language set (growth-plan slice L,
+	// decision 15) and carries it into the workspace: the Astro config gets
+	// Astro's own i18n block, the content collections get a locale field the
+	// CMS renders as a language picker. An empty set returns the site to one
+	// language and removes both. The set is always persisted; the workspace
+	// half runs only for a ready site — otherwise the result reports
+	// Applied=false and provisioning writes the config when the workspace
+	// exists.
+	SetSiteLanguages(ctx context.Context, projectID, siteID uuid.UUID, in SetSiteLanguagesInput) (*SetSiteLanguagesResult, error)
 	// DeleteSite soft-deletes the site row. The environment and the
 	// repository are NOT touched — a site deletion must never destroy the
 	// user's code; the environment keeps living as a normal environment.

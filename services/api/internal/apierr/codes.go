@@ -781,6 +781,10 @@ const (
 	CodeSiteImportInProgress Code = "SITE_IMPORT_IN_PROGRESS"
 	// CodeSiteImportFailed indicates the import pass could not write the selection at all (slice L).
 	CodeSiteImportFailed Code = "SITE_IMPORT_FAILED"
+	// CodeSiteLanguagesInvalid indicates a language set the site cannot take: a
+	// malformed tag, more languages than the limit, or a default language that
+	// is not one of the site's own (slice L, decision 15).
+	CodeSiteLanguagesInvalid Code = "SITE_LANGUAGES_INVALID"
 
 	// --- Project export errors -------------------------------------------------
 

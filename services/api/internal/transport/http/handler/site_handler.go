@@ -256,6 +256,31 @@ func (h *SiteHandler) GetSiteDomainStatus(w http.ResponseWriter, r *http.Request
 	presenter.OK(w, r, dto.SiteDomainStatusFromEntity(status))
 }
 
+// UpdateSiteLanguages handles PATCH /projects/:projectId/sites/:siteId/languages
+// — the site's language set (slice L, decision 15). The body replaces the whole
+// set; the answer also says whether the choice reached the workspace, which is
+// a state the panel shows rather than an error it fails on.
+func (h *SiteHandler) UpdateSiteLanguages(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateSiteLanguagesRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	res, err := h.svc.SetSiteLanguages(r.Context(), projectID, siteID, sitedom.SetSiteLanguagesInput{
+		Locales:       req.Locales,
+		DefaultLocale: req.DefaultLocale,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteLanguagesFromResult(res))
+}
+
 // hostingDouble converts a request's JsonField into the double pointer the
 // service input takes: absent stays nil (unchanged), null — and the empty
 // string, which no hostname can be — is a pointer-to-nil (an explicit

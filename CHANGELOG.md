@@ -104,6 +104,20 @@ the released version with its date.
   quiet after. A source that announces no sitemap is not a dead end: the same
   panel accepts a hand-written list of paths. Migration `000139` holds the
   ledger; `sites:write` gates discovery, the import and its history.
+- **One site can serve several languages.** A site's language set is product state on
+  the site row (migration `000140`): the tags are validated and deduplicated, the
+  default language moves to the front, and clearing the set puts the site back to one
+  language. The choice is carried into the workspace by a script run inside the site's
+  environment — Astro's own `i18n` routing block is written on a line the product owns
+  (a config that declares `i18n` by hand is left alone), and every content collection
+  schema declares an optional `locale` field so an entry keeps its language through the
+  build. The CMS language picker comes from the product's state rather than from the
+  file, so a multilingual site offers its languages in the entry form even before its
+  workspace was reached, and a new entry defaults to the default language. A site that
+  is still provisioning keeps the choice on its row and the provisioner writes the same
+  pass before the initial commit; a workspace that refuses costs the files, never the
+  user's choice. Duplicating a site takes its languages with it. `sites:write` gates the
+  setting; translating a page is then an ordinary "Edit with AI" request.
 
 ## [1.0.0] — 2026-12-13
 

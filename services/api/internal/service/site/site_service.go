@@ -308,6 +308,12 @@ func (s *Service) DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID
 		// the original's address is not copied, and connecting one is the
 		// copy's own wizard run (slice F).
 		HostingMode: sitedom.HostingModePaca,
+		// The languages DO carry over: they are part of the content, and the
+		// copied workspace arrives with the source's i18n config already
+		// written, so a copy that dropped the row's locales would show files
+		// the product no longer knows about (slice L, decision 15).
+		Locales:       append([]string(nil), src.Locales...),
+		DefaultLocale: src.DefaultLocale,
 		// AutoDeploy off, no lead intake pointers and no sealed token: the
 		// copy's intake is provisioned on its own first Leads visit.
 		CreatedBy: in.CreatedBy,

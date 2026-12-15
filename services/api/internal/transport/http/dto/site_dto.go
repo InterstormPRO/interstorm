@@ -37,6 +37,11 @@ type SiteResponse struct {
 	// every push into the site's Git repository rebuilds and ships to the
 	// last successful destination — after the first manual deploy.
 	AutoDeploy bool `json:"auto_deploy"`
+	// Locales is the site's language set (slice L, decision 15) — empty for a
+	// single-language site. DefaultLocale is the one served without a URL
+	// prefix and offered first to a new entry; '' until languages are chosen.
+	Locales       []string `json:"locales"`
+	DefaultLocale string   `json:"default_locale"`
 	// IngestNodeID names the automation webhook trigger node that receives
 	// this site's form submissions (leads); nil until the leads slice wires
 	// it at creation.
@@ -178,6 +183,10 @@ func SiteDomainStatusFromEntity(st *sitedom.SiteDomainStatus) SiteDomainStatusRe
 
 // SiteFromEntity maps a Site entity to SiteResponse.
 func SiteFromEntity(s *sitedom.Site) SiteResponse {
+	locales := s.Locales
+	if locales == nil {
+		locales = []string{}
+	}
 	return SiteResponse{
 		ID:            s.ID,
 		ProjectID:     s.ProjectID,
@@ -191,6 +200,8 @@ func SiteFromEntity(s *sitedom.Site) SiteResponse {
 		Domain:        s.Domain,
 		PublicURL:     s.PublicURL,
 		AutoDeploy:    s.AutoDeploy,
+		Locales:       locales,
+		DefaultLocale: s.DefaultLocale,
 		IngestNodeID:  s.IngestNodeID,
 		ErrorMessage:  s.ErrorMessage,
 		CreatedBy:     s.CreatedBy,
@@ -540,5 +551,41 @@ func SiteImportFromEntity(imp *sitedom.SiteImport) SiteImportResponse {
 		CreatedBy:     imp.CreatedBy,
 		CreatedAt:     imp.CreatedAt,
 		UpdatedAt:     imp.UpdatedAt,
+	}
+}
+
+// =========================================================================
+// Site languages (growth-plan slice L, decision 15)
+// =========================================================================
+
+// UpdateSiteLanguagesRequest is the body for PATCH /projects/:projectId/sites/
+// :siteId/languages — the site's whole language set, not a delta: an empty or
+// absent locales list clears the site back to a single language (the i18n
+// config is removed from the workspace along with it). default_locale names
+// the language served without a URL prefix; empty means the first one listed.
+type UpdateSiteLanguagesRequest struct {
+	Locales       []string `json:"locales"`
+	DefaultLocale string   `json:"default_locale"`
+}
+
+// SiteLanguagesResponse is the languages panel's read: the site as it now is,
+// plus whether the choice reached its workspace. applied false is never an
+// error — the row always holds the set, and reason says whether the site is
+// still provisioning ('not-ready'), has no workspace ('no-workspace'), or the
+// workspace refused the write ('workspace-failed', with detail).
+type SiteLanguagesResponse struct {
+	Site    SiteResponse `json:"site"`
+	Applied bool         `json:"applied"`
+	Reason  string       `json:"reason"`
+	Detail  string       `json:"detail"`
+}
+
+// SiteLanguagesFromResult maps a SetSiteLanguagesResult to its response view.
+func SiteLanguagesFromResult(res *sitedom.SetSiteLanguagesResult) SiteLanguagesResponse {
+	return SiteLanguagesResponse{
+		Site:    SiteFromEntity(res.Site),
+		Applied: res.Applied,
+		Reason:  res.Reason,
+		Detail:  res.Detail,
 	}
 }

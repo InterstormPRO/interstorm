@@ -138,6 +138,18 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 	} else if err := p.scaffoldStarter(ctx, site, env, dir); err != nil {
 		return p.fail(ctx, site, err)
 	}
+	// A site whose languages were chosen before it had a workspace (the
+	// creation wizard, or a set that arrived while it was still provisioning)
+	// gets the same i18n pass the running site would, written before the
+	// initial commit so the config lands in history with the scaffold. It
+	// never fails provisioning: the locales stay on the row and the CMS
+	// picker comes from them regardless, so a workspace that resists today
+	// is one the next languages save retries.
+	if len(site.Locales) > 0 {
+		if _, err := runLanguagesScript(ctx, p.envs, site, env, dir); err != nil {
+			p.log.Warn("site provisioning: i18n config not written", "site_id", site.ID, "slug", site.Slug, "error", err)
+		}
+	}
 	if site.RepositoryID != nil {
 		if err := p.commitAndPush(ctx, site, env, dir, message); err != nil {
 			return p.fail(ctx, site, err)

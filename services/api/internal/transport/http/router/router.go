@@ -1800,6 +1800,10 @@ func New(deps Deps) http.Handler {
 						// resolution and the certificate state. A read of the
 						// hosting shape, so it sits on sites:read.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/hosting/status", deps.Site.GetSiteDomainStatus)
+						// Languages (slice L, decision 15): the site's locale set,
+						// written to the row and carried into the workspace's
+						// Astro i18n config, so it sits on sites:write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/languages", deps.Site.UpdateSiteLanguages)
 						// The CMS content pipeline (slice B): the schema dump behind
 						// the editor's forms, the entry read/write. Refresh and save
 						// touch the workspace (bootstrap config, file write,

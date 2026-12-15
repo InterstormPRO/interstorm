@@ -850,6 +850,9 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeSiteImportInProgress
 	case errors.Is(err, sitedom.ErrImportFailed):
 		return http.StatusBadGateway, apierr.CodeSiteImportFailed
+	// --- Site language errors (slice L, decision 15) ---------------------------
+	case errors.Is(err, sitedom.ErrSiteLanguagesInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteLanguagesInvalid
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

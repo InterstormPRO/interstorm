@@ -53,11 +53,16 @@ type siteRecord struct {
 	LeadProjectID  *string         `db:"lead_project_id"`
 	LeadTags       json.RawMessage `db:"lead_tags"`
 	LeadAssigneeID *string         `db:"lead_assignee_id"`
-	ErrorMessage   *string         `db:"error_message"`
-	CreatedBy      *string         `db:"created_by"`
-	CreatedAt      time.Time       `db:"created_at"`
-	UpdatedAt      time.Time       `db:"updated_at"`
-	DeletedAt      *time.Time      `db:"deleted_at"`
+	// Languages (slice L, migration 000140): the site's language set in
+	// display order and the one served without a URL prefix. An empty array
+	// is a real state — a single-language site.
+	Locales       json.RawMessage `db:"locales"`
+	DefaultLocale string          `db:"default_locale"`
+	ErrorMessage  *string         `db:"error_message"`
+	CreatedBy     *string         `db:"created_by"`
+	CreatedAt     time.Time       `db:"created_at"`
+	UpdatedAt     time.Time       `db:"updated_at"`
+	DeletedAt     *time.Time      `db:"deleted_at"`
 }
 
 type sitePublishTargetRecord struct {
@@ -127,6 +132,7 @@ const siteCols = `id, project_id, name, slug, starter, clone_from_site_id, repos
 	hosting_mode, domain, public_url, auto_deploy,
 	ingest_node_id, lead_automation_id, lead_sealed_token,
 	lead_project_id, lead_tags, lead_assignee_id,
+	locales, default_locale,
 	error_message, created_by, created_at, updated_at, deleted_at`
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
@@ -259,12 +265,14 @@ func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error 
 		  hosting_mode, domain, public_url, auto_deploy,
 		  ingest_node_id, lead_automation_id, lead_sealed_token,
 		  lead_project_id, lead_tags, lead_assignee_id,
+		  locales, default_locale,
 		  error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
 		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.CloneFromSiteID, rec.RepositoryID, rec.EnvironmentID, rec.Status,
 		rec.HostingMode, rec.Domain, rec.PublicURL, rec.AutoDeploy,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken,
 		rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
+		rec.Locales, rec.DefaultLocale,
 		rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	if err != nil {
@@ -284,12 +292,14 @@ func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error 
 		  status = $7, hosting_mode = $8, domain = $9, public_url = $10, auto_deploy = $15,
 		  ingest_node_id = $11, lead_automation_id = $12, lead_sealed_token = $13,
 		  lead_project_id = $16, lead_tags = $17, lead_assignee_id = $18,
+		  locales = $19, default_locale = $20,
 		  error_message = $14, updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL`,
 		rec.ID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID,
 		rec.Status, rec.HostingMode, rec.Domain, rec.PublicURL,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage,
 		rec.AutoDeploy, rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
+		rec.Locales, rec.DefaultLocale,
 	)
 	return err
 }
@@ -648,6 +658,8 @@ func siteFromRecord(rec siteRecord) *sitedom.Site {
 		LeadProjectID:    parseUUIDPtr(rec.LeadProjectID),
 		LeadTags:         leadTagsFromJSON(rec.LeadTags),
 		LeadAssigneeID:   parseUUIDPtr(rec.LeadAssigneeID),
+		Locales:          localesFromJSON(rec.Locales),
+		DefaultLocale:    rec.DefaultLocale,
 		ErrorMessage:     rec.ErrorMessage,
 		CreatedBy:        parseUUIDPtr(rec.CreatedBy),
 		CreatedAt:        rec.CreatedAt,
@@ -677,6 +689,8 @@ func siteToRecord(s *sitedom.Site) siteRecord {
 		LeadProjectID:    uuidPtrString(s.LeadProjectID),
 		LeadTags:         leadTagsJSONorEmpty(s.LeadTags),
 		LeadAssigneeID:   uuidPtrString(s.LeadAssigneeID),
+		Locales:          localesJSON(s.Locales),
+		DefaultLocale:    s.DefaultLocale,
 		ErrorMessage:     s.ErrorMessage,
 		CreatedBy:        uuidPtrString(s.CreatedBy),
 		CreatedAt:        s.CreatedAt,
@@ -716,6 +730,34 @@ func leadTagsFromJSON(raw json.RawMessage) []string {
 		return nil
 	}
 	return tags
+}
+
+// localesJSON marshals a site's language set into its JSONB column. Unlike
+// lead_tags the column is NOT NULL and an empty set is a real state (a
+// single-language site), so nil travels as [] rather than NULL. The order is
+// the display order the service normalised — never sorted here.
+func localesJSON(locales []string) json.RawMessage {
+	if len(locales) == 0 {
+		return json.RawMessage("[]")
+	}
+	raw, err := json.Marshal(locales)
+	if err != nil {
+		return json.RawMessage("[]")
+	}
+	return json.RawMessage(raw)
+}
+
+// localesFromJSON reverses localesJSON; a NULL or unparsable column reads as
+// a single-language site, which is what every pre-000140 row is.
+func localesFromJSON(raw json.RawMessage) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var locales []string
+	if err := json.Unmarshal(raw, &locales); err != nil {
+		return nil
+	}
+	return locales
 }
 
 func sitePublishTargetFromRecord(rec sitePublishTargetRecord) *sitedom.SitePublishTarget {

@@ -699,6 +699,188 @@ fs.writeFileSync(configPath, out);
 console.log(JSON.stringify({ patched: true }));
 `
 
+// languagesScript carries a site's language set into its workspace (growth
+// plan slice L, decision 15). Two writes, both idempotent and both
+// marker-guarded in preview-inject.mjs's style: the Astro config gains
+// Astro's own i18n routing block on a line the product owns, and every content
+// collection schema declares an optional locale field so an entry keeps its
+// language through the build. A config that declares i18n of its own is left
+// alone — the author's file wins. Clearing the language set removes the block
+// (a declared schema field stays: dropping a field a file may use is the
+// author's call, not ours). Prints one JSON object on stdout.
+const languagesScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const ASTRO_CONFIGS = ['astro.config.mjs', 'astro.config.ts', 'astro.config.js'];
+const CONTENT_CONFIGS = [
+  'src/content.config.ts',
+  'src/content.config.mjs',
+  'src/content.config.js',
+  'content.config.ts',
+  'content.config.mjs',
+  'content.config.js',
+  'src/content/config.ts',
+  'src/content/config.js',
+];
+const BEGIN = '/* paca:i18n begin */';
+const END = '/* paca:i18n end */';
+const BACKTICK = String.fromCharCode(96);
+const QUOTES = ['"', "'", BACKTICK];
+// The field is optional on purpose: an entry written before the site went
+// multilingual has no language, and a build must not start failing over it.
+const LOCALE_FIELD = "locale: z.string().optional().describe('Which language this entry is written in'),";
+const dir = process.cwd();
+
+const locales = [];
+try {
+  const parsed = JSON.parse(process.argv[2] || '[]');
+  if (Array.isArray(parsed)) {
+    for (const l of parsed) {
+      if (typeof l === 'string' && l !== '') locales.push(l);
+    }
+  }
+} catch {}
+const defaultLocale = process.argv[3] || locales[0] || '';
+
+function findFile(candidates) {
+  for (const c of candidates) {
+    const full = path.join(dir, c);
+    if (fs.existsSync(full)) return full;
+  }
+  return null;
+}
+
+// The single line the product owns inside the Astro config. The trailing comma
+// lives between the markers, so removing the line leaves valid JS.
+// prefixDefaultLocale false is what keeps the default language at '/' — the
+// shape a marketing site wants (/, /ru/, /de/).
+function blockLine() {
+  return '  ' + BEGIN + ' i18n: { defaultLocale: ' + JSON.stringify(defaultLocale) +
+    ', locales: ' + JSON.stringify(locales) +
+    ', routing: { prefixDefaultLocale: false } } ' + END + ',';
+}
+
+// splitBlock separates the file from the block line the product wrote. A
+// marker that spans several lines means someone edited it by hand, so the
+// config is reported and left alone rather than guessed at.
+function splitBlock(text) {
+  const kept = [];
+  let ours = 0;
+  let foreign = 0;
+  for (const line of text.split('\n')) {
+    if (line.includes(BEGIN) && line.includes(END)) { ours++; continue; }
+    if (line.includes(BEGIN) || line.includes(END)) { foreign++; }
+    kept.push(line);
+  }
+  return { text: kept.join('\n'), ours, foreign };
+}
+
+// matchBrace returns the index of the '}' closing the one at open, skipping
+// string literals and comments. -1 when the object is not balanced — a config
+// this script cannot read is a config it must not rewrite.
+function matchBrace(text, open) {
+  let depth = 0;
+  let str = null;
+  let i = open;
+  while (i < text.length) {
+    const ch = text[i];
+    if (str !== null) {
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === str) str = null;
+      i++;
+      continue;
+    }
+    if (QUOTES.indexOf(ch) >= 0) { str = ch; i++; continue; }
+    if (ch === '/' && text[i + 1] === '/') {
+      const nl = text.indexOf('\n', i);
+      i = nl < 0 ? text.length : nl + 1;
+      continue;
+    }
+    if (ch === '/' && text[i + 1] === '*') {
+      const close = text.indexOf('*/', i + 2);
+      i = close < 0 ? text.length : close + 2;
+      continue;
+    }
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+// --- 1. the Astro config's i18n routing ---
+let astro = 'none';
+const astroPath = findFile(ASTRO_CONFIGS);
+if (!astroPath) {
+  astro = 'no-astro-config';
+} else {
+  const parts = splitBlock(fs.readFileSync(astroPath, 'utf8'));
+  if (parts.foreign > 0) {
+    astro = 'block-shape';
+  } else if (locales.length === 0) {
+    if (parts.ours > 0) {
+      fs.writeFileSync(astroPath, parts.text);
+      astro = 'removed';
+    }
+  } else if (/(^|[{,])\s*i18n\s*:/.test(parts.text)) {
+    astro = 'config-owned';
+  } else {
+    const dm = parts.text.match(/defineConfig\s*\(\s*\{/);
+    if (!dm) {
+      astro = 'config-shape';
+    } else {
+      const at = dm.index + dm[0].length;
+      fs.writeFileSync(astroPath, parts.text.slice(0, at) + '\n' + blockLine() + parts.text.slice(at));
+      astro = parts.ours > 0 ? 'updated' : 'added';
+    }
+  }
+}
+
+// --- 2. the content collections' locale field ---
+let content = 'none';
+let patched = 0;
+if (locales.length === 0) {
+  content = 'off';
+} else {
+  const contentPath = findFile(CONTENT_CONFIGS);
+  if (!contentPath) {
+    // dump.mjs bootstraps a config when a starter ships none; the caller
+    // refreshes the schemas first so this path means "not yet", never "no".
+    content = 'no-content-config';
+  } else {
+    const src = fs.readFileSync(contentPath, 'utf8');
+    const re = /schema\s*:\s*(?:\([^)]*\)\s*=>\s*)?z\.object\(\s*\{/g;
+    const spans = [];
+    let m;
+    while ((m = re.exec(src)) !== null) {
+      const open = m.index + m[0].length - 1;
+      const close = matchBrace(src, open);
+      if (close < 0) continue;
+      spans.push({ at: open + 1, body: src.slice(open + 1, close) });
+    }
+    let out = src;
+    for (const span of spans.slice().reverse()) {
+      if (/(^|[,{])\s*locale\s*:/.test(span.body)) continue;
+      out = out.slice(0, span.at) + '\n    ' + LOCALE_FIELD + out.slice(span.at);
+      patched++;
+    }
+    if (patched > 0) {
+      fs.writeFileSync(contentPath, out);
+      content = 'patched';
+    } else if (spans.length > 0) {
+      content = 'already';
+    } else {
+      content = 'no-schema-objects';
+    }
+  }
+}
+
+console.log(JSON.stringify({ ok: true, astro, content, patched, locales: locales.length }));
+`
+
 // -------------------------------------------------------------------------
 // Image library (slice J) — the site's public/images directory
 // -------------------------------------------------------------------------
@@ -893,6 +1075,7 @@ func contentScriptFiles() map[string]string {
 		"bootstrap.ts":       contentBootstrapConfig,
 		"preview-dev.mjs":    previewDevScript,
 		"preview-inject.mjs": previewInjectScript,
+		"languages.mjs":      languagesScript,
 		"images-list.mjs":    imagesListScript,
 		"images-write.mjs":   imagesWriteScript,
 		"images-meta.mjs":    imagesMetaScript,

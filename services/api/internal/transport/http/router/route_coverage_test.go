@@ -289,6 +289,7 @@ var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
 	"GET /api/v1/projects/{projectId}/sites/{siteId}/imports/{importId}":                                                                      resSite,
 	"PATCH /api/v1/projects/{projectId}/sites/{siteId}/hosting":                                                                               resSite,
 	"GET /api/v1/projects/{projectId}/sites/{siteId}/hosting/status":                                                                          resSite,
+	"PATCH /api/v1/projects/{projectId}/sites/{siteId}/languages":                                                                             resSite,
 	"POST /api/v1/projects/{projectId}/sites/{siteId}/content/refresh":                                                                        resSite,
 	"GET /api/v1/projects/{projectId}/sites/{siteId}/content/collections":                                                                     resSite,
 	"GET /api/v1/projects/{projectId}/sites/{siteId}/content/{collection}/entry":                                                              resSite,

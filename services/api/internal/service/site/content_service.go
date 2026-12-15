@@ -75,6 +75,20 @@ func (s *Service) readyWorkspace(ctx context.Context, projectID, siteID uuid.UUI
 // scripts dir and runs one of them from the site's project directory.
 // The scripts travel as base64 blobs — no shell quoting can corrupt them.
 func (s *Service) execContentScript(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, script string, args ...string) (string, int, error) {
+	out, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID,
+		[]string{"bash", "-lc", contentScriptLaunch(dir, script, args...)})
+	if err != nil {
+		return out, exitCode, fmt.Errorf("%w: run %s: %v", sitedom.ErrContentExecFailed, script, err)
+	}
+	return out, exitCode, nil
+}
+
+// contentScriptLaunch builds the shell command that lays every pipeline
+// script into the environment and runs one of them from dir — the half the
+// Service's exec wrapper and the provisioning pass share, so a script written
+// by the CMS pipeline is the same file provisioning runs (languages.mjs is
+// applied from both).
+func contentScriptLaunch(dir, script string, args ...string) string {
 	var b strings.Builder
 	b.WriteString("set -e\nmkdir -p " + contentScriptsDir + "\ncd " + shellQuote(dir) + "\n")
 	for name, content := range contentScriptFiles() {
@@ -85,11 +99,7 @@ func (s *Service) execContentScript(ctx context.Context, site *sitedom.Site, env
 	for _, a := range args {
 		b.WriteString(" " + shellQuote(a))
 	}
-	out, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", b.String()})
-	if err != nil {
-		return out, exitCode, fmt.Errorf("%w: run %s: %v", sitedom.ErrContentExecFailed, script, err)
-	}
-	return out, exitCode, nil
+	return b.String()
 }
 
 // -------------------------------------------------------------------------
@@ -119,6 +129,10 @@ func (s *Service) RefreshContentSchemas(ctx context.Context, projectID, siteID u
 		return nil, fmt.Errorf("%w: malformed dump output: %v", sitedom.ErrContentExecFailed, err)
 	}
 	dump := &sitedom.ContentSchemaDump{Collections: parsed.Collections, DumpedAt: s.now()}
+	// The language picker is product state, not a file: a multilingual site's
+	// schemas carry the locale field whether or not the workspace's config
+	// declares it yet.
+	injectLocaleSchemas(dump.Collections, site.Locales)
 	if err := s.repo.PutContentSchema(ctx, siteID, dump); err != nil {
 		return nil, err
 	}
@@ -138,6 +152,10 @@ func (s *Service) ListContentCollections(ctx context.Context, projectID, siteID 
 	}
 	dump, err := s.repo.GetContentSchema(ctx, siteID)
 	if err == nil {
+		// Injected on the read path too: a cache dumped before the site went
+		// multilingual still shows the picker. Idempotent by construction, so
+		// re-applying it over an already-injected schema changes nothing.
+		injectLocaleSchemas(dump.Collections, site.Locales)
 		return dump.Collections, nil
 	}
 	if !errors.Is(err, sitedom.ErrContentSchemaMissing) {

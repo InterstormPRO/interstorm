@@ -1776,6 +1776,11 @@ func New(deps Deps) http.Handler {
 						// status error; only errored sites are retryable (the service
 						// rejects the rest with SITE_NOT_RETRYABLE).
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/retry", deps.Site.RetrySite)
+						// Hosting (slice F): the hosting mode selector ('paca' |
+						// 'external'), the domain and the public URL. It shapes
+						// where the site is served from, so it sits on
+						// sites:write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/hosting", deps.Site.UpdateSiteHosting)
 						// The CMS content pipeline (slice B): the schema dump behind
 						// the editor's forms, the entry read/write. Refresh and save
 						// touch the workspace (bootstrap config, file write,

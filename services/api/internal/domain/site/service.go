@@ -24,6 +24,11 @@ type Service interface {
 	CreateSite(ctx context.Context, projectID uuid.UUID, in CreateSiteInput) (*Site, error)
 	// UpdateSite patches the mutable fields (name, repository link).
 	UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, in UpdateSiteInput) (*Site, error)
+	// UpdateSiteHosting patches the site's hosting configuration (slice F):
+	// the hosting mode selector, the domain and the public URL. The three
+	// fields are independent — an absent one is left unchanged, a JSON null
+	// clears it (the double pointers keep the two JSON shapes distinct).
+	UpdateSiteHosting(ctx context.Context, projectID, siteID uuid.UUID, in UpdateSiteHostingInput) (*Site, error)
 	// DeleteSite soft-deletes the site row. The environment and the
 	// repository are NOT touched — a site deletion must never destroy the
 	// user's code; the environment keeps living as a normal environment.
@@ -106,6 +111,16 @@ type CreateSiteInput struct {
 type UpdateSiteInput struct {
 	Name         *string
 	RepositoryID **uuid.UUID
+}
+
+// UpdateSiteHostingInput carries the mutable hosting fields (slice F). A nil
+// pointer means "leave unchanged"; the double pointers keep the three JSON
+// shapes distinct: key omitted (unchanged), null (clear) and a value
+// (set). HostingMode must be 'paca' or 'external'.
+type UpdateSiteHostingInput struct {
+	HostingMode *string
+	Domain      **string
+	PublicURL   **string
 }
 
 // CreatePublishTargetInput carries the fields required to register a publish

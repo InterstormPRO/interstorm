@@ -44,6 +44,14 @@ var supportedStarters = map[string]bool{
 // follow.
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+// domainPattern is the hostname shape a site's domain must match: dot-
+// separated labels of letters, digits and dashes (a label may not start or
+// end with a dash), at least two labels, no scheme, no port, no path.
+var domainPattern = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$`)
+
+// maxDomainLength is the DNS ceiling a hostname may reach.
+const maxDomainLength = 253
+
 const (
 	maxSiteNameLength   = 100
 	maxTargetNameLength = 100
@@ -195,10 +203,14 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 		// Explicit status — the migration's DEFAULT never applies when the
 		// INSERT lists the column (the enum invariant), and StatusCreating
 		// is exactly what puts the row on the worker's claim path.
-		Status:    sitedom.StatusCreating,
-		CreatedBy: in.CreatedBy,
-		CreatedAt: now,
-		UpdatedAt: now,
+		Status: sitedom.StatusCreating,
+		// Explicit hosting mode (the same invariant): a new site defaults to
+		// Paca hosting — the growth plan's variant A for a new site. Sites
+		// that predate it keep 'external' via the migration's backfill.
+		HostingMode: sitedom.HostingModePaca,
+		CreatedBy:   in.CreatedBy,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 	if err := s.repo.CreateSite(ctx, site); err != nil {
 		return nil, err
@@ -240,6 +252,55 @@ func (s *Service) UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, i
 	}
 	if in.RepositoryID != nil {
 		site.RepositoryID = *in.RepositoryID
+	}
+	site.UpdatedAt = s.now()
+	if err := s.repo.UpdateSite(ctx, site); err != nil {
+		return nil, err
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return site, nil
+}
+
+// UpdateSiteHosting patches the site's hosting configuration (slice F): the
+// hosting mode selector, the domain and the public URL. An absent field is
+// left unchanged; an explicit &nil clears it. The mode must be 'paca' or
+// 'external', the domain a bare hostname, the public URL an http(s) URL —
+// everything is validated here so a broken hosting config never reaches the
+// publish path.
+func (s *Service) UpdateSiteHosting(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.UpdateSiteHostingInput) (*sitedom.Site, error) {
+	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	if in.HostingMode != nil {
+		mode := strings.TrimSpace(*in.HostingMode)
+		if mode != sitedom.HostingModePaca && mode != sitedom.HostingModeExternal {
+			return nil, sitedom.ErrSiteHostingModeInvalid
+		}
+		site.HostingMode = mode
+	}
+	if in.Domain != nil {
+		if *in.Domain == nil {
+			site.Domain = nil
+		} else {
+			domain := strings.ToLower(strings.TrimSpace(**in.Domain))
+			if len(domain) == 0 || len(domain) > maxDomainLength || !domainPattern.MatchString(domain) {
+				return nil, sitedom.ErrSiteDomainInvalid
+			}
+			site.Domain = &domain
+		}
+	}
+	if in.PublicURL != nil {
+		if *in.PublicURL == nil {
+			site.PublicURL = nil
+		} else {
+			publicURL := strings.TrimSpace(**in.PublicURL)
+			u, err := url.Parse(publicURL)
+			if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+				return nil, sitedom.ErrSitePublicURLInvalid
+			}
+			site.PublicURL = &publicURL
+		}
 	}
 	site.UpdatedAt = s.now()
 	if err := s.repo.UpdateSite(ctx, site); err != nil {

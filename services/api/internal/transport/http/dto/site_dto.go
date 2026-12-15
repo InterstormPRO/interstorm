@@ -27,6 +27,12 @@ type SiteResponse struct {
 	RepositoryID  *uuid.UUID `json:"repository_id"`
 	EnvironmentID *uuid.UUID `json:"environment_id"`
 	Status        string     `json:"status"`
+	// HostingMode is where the built site is served from — 'paca' (the
+	// instance host) or 'external' (a user-managed server through the publish
+	// targets). Domain and PublicURL stay null until the site is given one.
+	HostingMode string  `json:"hosting_mode"`
+	Domain      *string `json:"domain"`
+	PublicURL   *string `json:"public_url"`
 	// IngestNodeID names the automation webhook trigger node that receives
 	// this site's form submissions (leads); nil until the leads slice wires
 	// it at creation.
@@ -58,6 +64,41 @@ type UpdateSiteRequest struct {
 	RepositoryID **uuid.UUID `json:"repository_id"`
 }
 
+// JsonField is a nullable field with the three JSON shapes encoding/json
+// cannot tell apart on its own: absent (key omitted — Present stays false),
+// null (Present with a zero value — an explicit clear) and a value
+// (Present with the value). A plain **T collapses null and absent into the
+// same nil (probe-verified), so the clear path needs its own decoder.
+type JsonField[T any] struct {
+	Present bool
+	Value   T
+}
+
+// UnmarshalJSON records which of the three shapes arrived.
+func (f *JsonField[T]) UnmarshalJSON(data []byte) error {
+	if string(data) == "null" {
+		f.Present = true
+		var zero T
+		f.Value = zero
+		return nil
+	}
+	f.Present = true
+	return json.Unmarshal(data, &f.Value)
+}
+
+// UpdateSiteHostingRequest is the body for PATCH
+// /projects/:projectId/sites/:siteId/hosting — the site's hosting
+// configuration (slice F). The three fields are independent: absent (key
+// omitted) leaves the field unchanged, null clears it (domain, public_url)
+// and a value sets it. HostingMode must be 'paca' or 'external'. The
+// JsonField values are non-pointer on purpose — a pointer field would have
+// encoding/json nil it on null without ever calling UnmarshalJSON.
+type UpdateSiteHostingRequest struct {
+	HostingMode *string           `json:"hosting_mode"`
+	Domain      JsonField[string] `json:"domain"`
+	PublicURL   JsonField[string] `json:"public_url"`
+}
+
 // SiteFromEntity maps a Site entity to SiteResponse.
 func SiteFromEntity(s *sitedom.Site) SiteResponse {
 	return SiteResponse{
@@ -69,6 +110,9 @@ func SiteFromEntity(s *sitedom.Site) SiteResponse {
 		RepositoryID:  s.RepositoryID,
 		EnvironmentID: s.EnvironmentID,
 		Status:        s.Status,
+		HostingMode:   s.HostingMode,
+		Domain:        s.Domain,
+		PublicURL:     s.PublicURL,
 		IngestNodeID:  s.IngestNodeID,
 		ErrorMessage:  s.ErrorMessage,
 		CreatedBy:     s.CreatedBy,

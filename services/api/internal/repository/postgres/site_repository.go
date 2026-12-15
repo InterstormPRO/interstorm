@@ -31,7 +31,12 @@ type siteRecord struct {
 	RepositoryID  *string `db:"repository_id"`
 	EnvironmentID *string `db:"environment_id"`
 	Status        string  `db:"status"`
-	IngestNodeID  *string `db:"ingest_node_id"`
+	// Hosting (slice F, migration 000135): where the built site is served
+	// from, its domain and its public address.
+	HostingMode  string  `db:"hosting_mode"`
+	Domain       *string `db:"domain"`
+	PublicURL    *string `db:"public_url"`
+	IngestNodeID *string `db:"ingest_node_id"`
 	// Lead intake (slice D): the automation owning the webhook node and the
 	// sealed webhook token (migration 000134).
 	LeadAutomationID *string    `db:"lead_automation_id"`
@@ -86,6 +91,7 @@ func NewSiteRepository(db *sqlx.DB) *SiteRepository {
 }
 
 const siteCols = `id, project_id, name, slug, starter, repository_id, environment_id, status,
+	hosting_mode, domain, public_url,
 	ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at, deleted_at`
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
@@ -212,9 +218,11 @@ func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error 
 	rec := siteToRecord(s)
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO sites (id, project_id, name, slug, starter, repository_id, environment_id, status,
+		  hosting_mode, domain, public_url,
 		  ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
 		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID, rec.Status,
+		rec.HostingMode, rec.Domain, rec.PublicURL,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	if err != nil {
@@ -231,11 +239,13 @@ func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error 
 	rec := siteToRecord(s)
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE sites SET name = $2, slug = $3, starter = $4, repository_id = $5, environment_id = $6,
-		  status = $7, ingest_node_id = $8, lead_automation_id = $9, lead_sealed_token = $10,
-		  error_message = $11, updated_at = NOW()
+		  status = $7, hosting_mode = $8, domain = $9, public_url = $10,
+		  ingest_node_id = $11, lead_automation_id = $12, lead_sealed_token = $13,
+		  error_message = $14, updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL`,
 		rec.ID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID,
-		rec.Status, rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage,
+		rec.Status, rec.HostingMode, rec.Domain, rec.PublicURL,
+		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage,
 	)
 	return err
 }
@@ -441,6 +451,9 @@ func siteFromRecord(rec siteRecord) *sitedom.Site {
 		RepositoryID:     parseUUIDPtr(rec.RepositoryID),
 		EnvironmentID:    parseUUIDPtr(rec.EnvironmentID),
 		Status:           rec.Status,
+		HostingMode:      rec.HostingMode,
+		Domain:           rec.Domain,
+		PublicURL:        rec.PublicURL,
 		IngestNodeID:     parseUUIDPtr(rec.IngestNodeID),
 		LeadAutomationID: parseUUIDPtr(rec.LeadAutomationID),
 		LeadSealedToken:  rec.LeadSealedToken,
@@ -462,6 +475,9 @@ func siteToRecord(s *sitedom.Site) siteRecord {
 		RepositoryID:     uuidPtrString(s.RepositoryID),
 		EnvironmentID:    uuidPtrString(s.EnvironmentID),
 		Status:           s.Status,
+		HostingMode:      s.HostingMode,
+		Domain:           s.Domain,
+		PublicURL:        s.PublicURL,
 		IngestNodeID:     uuidPtrString(s.IngestNodeID),
 		LeadAutomationID: uuidPtrString(s.LeadAutomationID),
 		LeadSealedToken:  s.LeadSealedToken,

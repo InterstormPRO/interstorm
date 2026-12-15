@@ -704,6 +704,12 @@ const (
 	CodeSiteNotReady Code = "SITE_NOT_READY"
 	// CodeSiteNotRetryable indicates a provisioning retry was requested for a site that did not end in error.
 	CodeSiteNotRetryable Code = "SITE_NOT_RETRYABLE"
+	// CodeSiteHostingModeInvalid indicates the hosting mode is neither 'paca' nor 'external'.
+	CodeSiteHostingModeInvalid Code = "SITE_HOSTING_MODE_INVALID"
+	// CodeSiteDomainInvalid indicates the site's domain is not a valid hostname (no scheme, port or path).
+	CodeSiteDomainInvalid Code = "SITE_DOMAIN_INVALID"
+	// CodeSitePublicURLInvalid indicates the site's public URL is not an http(s) URL with a host.
+	CodeSitePublicURLInvalid Code = "SITE_PUBLIC_URL_INVALID"
 	// CodePublishTargetNotFound indicates the requested publish target does not exist or is not visible to this project.
 	CodePublishTargetNotFound Code = "PUBLISH_TARGET_NOT_FOUND"
 	// CodePublishTargetNameTaken indicates a publish target with this name already exists.

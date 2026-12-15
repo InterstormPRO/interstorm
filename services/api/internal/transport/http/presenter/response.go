@@ -769,6 +769,12 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusConflict, apierr.CodeSiteNotReady
 	case errors.Is(err, sitedom.ErrSiteNotRetryable):
 		return http.StatusConflict, apierr.CodeSiteNotRetryable
+	case errors.Is(err, sitedom.ErrSiteHostingModeInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteHostingModeInvalid
+	case errors.Is(err, sitedom.ErrSiteDomainInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteDomainInvalid
+	case errors.Is(err, sitedom.ErrSitePublicURLInvalid):
+		return http.StatusBadRequest, apierr.CodeSitePublicURLInvalid
 	case errors.Is(err, sitedom.ErrPublishTargetNotFound):
 		return http.StatusNotFound, apierr.CodePublishTargetNotFound
 	case errors.Is(err, sitedom.ErrPublishTargetNameTaken):

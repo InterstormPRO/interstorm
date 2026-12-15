@@ -35,6 +35,21 @@ const (
 	StatusError = "error"
 )
 
+// Hosting modes. Mirrors the sites.hosting_mode CHECK constraint
+// (migration 000135_site_hosting.sql) exactly — every repository INSERT
+// passes the column explicitly, so a zero value is rejected by the database
+// rather than silently stored.
+const (
+	// HostingModePaca means the instance host serves the site: a Caddy site
+	// block per site, automatic TLS, the subdomain {slug}.<base domain>.
+	// The default for a newly created site.
+	HostingModePaca = "paca"
+	// HostingModeExternal means a user-managed server — the existing SSH/HTTP
+	// publish targets carry the built dist/ there. The default for sites that
+	// predate Paca hosting (the migration backfills them with it).
+	HostingModeExternal = "external"
+)
+
 // Publish target kinds. Mirrors the site_publish_targets.kind CHECK
 // constraint exactly. 'ssh' places dist/ on a server over SSH; 'http' POSTs
 // it to an arbitrary endpoint.
@@ -75,6 +90,18 @@ type Site struct {
 	// previewed in. Nil until provisioning creates it.
 	EnvironmentID *uuid.UUID
 	Status        string
+	// HostingMode is where the built site is served from — 'paca' (the
+	// instance host, Caddy site block, automatic TLS) or 'external' (a
+	// user-managed server through the publish targets). Mirrors
+	// ck_sites_hosting_mode; set explicitly on every insert.
+	HostingMode string
+	// Domain is the site's own hostname (slice F) — nil until the site is
+	// given one; the Paca hosting path derives {slug}.<base domain> when no
+	// explicit domain is set.
+	Domain *string
+	// PublicURL is the address the site answers on — nil until the site has
+	// been published/configured.
+	PublicURL *string
 	// IngestNodeID names the automation webhook trigger node that receives
 	// this site's form submissions (leads). Bare uuid — the node belongs to
 	// the automation engine's own tables.

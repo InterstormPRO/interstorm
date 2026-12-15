@@ -335,6 +335,22 @@ func TestCreateSite_DefaultsStarter(t *testing.T) {
 	}
 }
 
+func TestCreateSite_DefaultsHostingModePaca(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	site, err := svc.CreateSite(context.Background(), uuid.New(), sitedom.CreateSiteInput{
+		Name: "Landing", Slug: "landing",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A new site defaults to Paca hosting (the growth plan's variant A);
+	// the migration's 'external' backfill belongs to pre-existing rows only.
+	if site.HostingMode != sitedom.HostingModePaca {
+		t.Fatalf("hosting mode = %q, want %q", site.HostingMode, sitedom.HostingModePaca)
+	}
+}
+
 func TestCreateSite_Validation(t *testing.T) {
 	projectID := uuid.New()
 	cases := []struct {
@@ -427,6 +443,124 @@ func TestDeleteSite_DoesNotTouchEnvironment(t *testing.T) {
 	}
 	if envs.deleted {
 		t.Fatal("site deletion must never destroy the environment")
+	}
+}
+
+// -------------------------------------------------------------------------
+// UpdateSiteHosting (slice F — hosting mode, domain, public URL)
+// -------------------------------------------------------------------------
+
+func newHostingSite(t *testing.T) (*fakeSiteRepo, *Service, uuid.UUID, uuid.UUID) {
+	t.Helper()
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	projectID := uuid.New()
+	site, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "X", Slug: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return repo, svc, projectID, site.ID
+}
+
+func TestUpdateSiteHosting_SetsModeDomainAndURL(t *testing.T) {
+	_, svc, projectID, siteID := newHostingSite(t)
+	mode := sitedom.HostingModeExternal
+	domain, publicURL := "Example.COM", "https://example.com"
+	domainPtr, publicURLPtr := &domain, &publicURL
+	site, err := svc.UpdateSiteHosting(context.Background(), projectID, siteID, sitedom.UpdateSiteHostingInput{
+		HostingMode: &mode,
+		Domain:      &domainPtr,
+		PublicURL:   &publicURLPtr,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site.HostingMode != sitedom.HostingModeExternal {
+		t.Fatalf("hosting mode = %q", site.HostingMode)
+	}
+	if site.Domain == nil || *site.Domain != "example.com" {
+		t.Fatalf("domain = %v, want the normalized example.com", site.Domain)
+	}
+	if site.PublicURL == nil || *site.PublicURL != publicURL {
+		t.Fatalf("public url = %v", site.PublicURL)
+	}
+}
+
+func TestUpdateSiteHosting_AbsentFieldsUnchanged(t *testing.T) {
+	_, svc, projectID, siteID := newHostingSite(t)
+	mode := sitedom.HostingModeExternal
+	domain := "example.com"
+	domainPtr := &domain
+	if _, err := svc.UpdateSiteHosting(context.Background(), projectID, siteID, sitedom.UpdateSiteHostingInput{
+		HostingMode: &mode,
+		Domain:      &domainPtr,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	site, err := svc.UpdateSiteHosting(context.Background(), projectID, siteID, sitedom.UpdateSiteHostingInput{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site.HostingMode != sitedom.HostingModeExternal || site.Domain == nil || *site.Domain != "example.com" {
+		t.Fatalf("absent fields changed: mode = %q, domain = %v", site.HostingMode, site.Domain)
+	}
+	if site.PublicURL != nil {
+		t.Fatalf("public url = %v, want nil (never set)", site.PublicURL)
+	}
+}
+
+func TestUpdateSiteHosting_ExplicitNullClears(t *testing.T) {
+	_, svc, projectID, siteID := newHostingSite(t)
+	domain, publicURL := "example.com", "https://example.com"
+	domainPtr, publicURLPtr := &domain, &publicURL
+	if _, err := svc.UpdateSiteHosting(context.Background(), projectID, siteID, sitedom.UpdateSiteHostingInput{
+		Domain:    &domainPtr,
+		PublicURL: &publicURLPtr,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var clearDomain, clearURL *string
+	site, err := svc.UpdateSiteHosting(context.Background(), projectID, siteID, sitedom.UpdateSiteHostingInput{
+		Domain:    &clearDomain,
+		PublicURL: &clearURL,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site.Domain != nil || site.PublicURL != nil {
+		t.Fatalf("explicit null did not clear: domain = %v, public url = %v", site.Domain, site.PublicURL)
+	}
+}
+
+func TestUpdateSiteHosting_InvalidValues(t *testing.T) {
+	_, svc, projectID, siteID := newHostingSite(t)
+	ctx := context.Background()
+	badMode := "netlify"
+	badDomain, badURL := "https://example.com", "example.com"
+	badDomainPtr, badURLPtr := &badDomain, &badURL
+	cases := []struct {
+		name string
+		in   sitedom.UpdateSiteHostingInput
+		want error
+	}{
+		{"unknown mode", sitedom.UpdateSiteHostingInput{HostingMode: &badMode}, sitedom.ErrSiteHostingModeInvalid},
+		{"scheme in domain", sitedom.UpdateSiteHostingInput{Domain: &badDomainPtr}, sitedom.ErrSiteDomainInvalid},
+		{"no scheme in url", sitedom.UpdateSiteHostingInput{PublicURL: &badURLPtr}, sitedom.ErrSitePublicURLInvalid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := svc.UpdateSiteHosting(ctx, projectID, siteID, tc.in); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestUpdateSiteHosting_SiteNotFound(t *testing.T) {
+	svc := New(newFakeSiteRepo(), &fakeEnvService{})
+	mode := sitedom.HostingModePaca
+	if _, err := svc.UpdateSiteHosting(context.Background(), uuid.New(), uuid.New(), sitedom.UpdateSiteHostingInput{HostingMode: &mode}); !errors.Is(err, sitedom.ErrSiteNotFound) {
+		t.Fatalf("err = %v, want site not found", err)
 	}
 }
 

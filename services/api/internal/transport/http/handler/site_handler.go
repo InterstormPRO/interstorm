@@ -167,6 +167,49 @@ func (h *SiteHandler) UpdateSite(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.SiteFromEntity(site))
 }
 
+// UpdateSiteHosting handles PATCH /projects/:projectId/sites/:siteId/hosting
+// — the site's hosting configuration (slice F): the hosting mode selector
+// ('paca' | 'external'), the domain and the public URL. Absent fields are
+// left unchanged, null clears them.
+func (h *SiteHandler) UpdateSiteHosting(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateSiteHostingRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	site, err := h.svc.UpdateSiteHosting(r.Context(), projectID, siteID, sitedom.UpdateSiteHostingInput{
+		HostingMode: req.HostingMode,
+		Domain:      hostingDouble(req.Domain),
+		PublicURL:   hostingDouble(req.PublicURL),
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteFromEntity(site))
+}
+
+// hostingDouble converts a request's JsonField into the double pointer the
+// service input takes: absent stays nil (unchanged), null — and the empty
+// string, which no hostname can be — is a pointer-to-nil (an explicit
+// clear), a value is a pointer to it.
+func hostingDouble(f dto.JsonField[string]) **string {
+	if !f.Present {
+		return nil
+	}
+	if f.Value == "" {
+		var cleared *string
+		return &cleared
+	}
+	value := f.Value
+	pointer := &value
+	return &pointer
+}
+
 // DeleteSite handles DELETE /projects/:projectId/sites/:siteId. Soft delete
 // of the row only — the environment and the Git repository are deliberately
 // NOT touched (see SiteHandler's DeleteSite service doc comment).

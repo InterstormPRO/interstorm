@@ -22,6 +22,16 @@ var (
 	// ErrSiteNotRetryable guards RetryProvisioning: only a site that ended
 	// in StatusError can be moved back to StatusCreating.
 	ErrSiteNotRetryable = errors.New("only an errored site can be retried")
+	// ErrSiteHostingModeInvalid guards the hosting selector: only 'paca'
+	// and 'external' are modes (the ck_sites_hosting_mode set).
+	ErrSiteHostingModeInvalid = errors.New("site hosting mode must be 'paca' or 'external'")
+	// ErrSiteDomainInvalid guards the site's domain: a bare hostname
+	// (labels of letters, digits and dashes, dot-separated), no scheme,
+	// no port, no path.
+	ErrSiteDomainInvalid = errors.New("site domain is not a valid hostname")
+	// ErrSitePublicURLInvalid guards the site's public URL: an http(s) URL
+	// with a host.
+	ErrSitePublicURLInvalid = errors.New("site public URL is not a valid http(s) URL")
 )
 
 // Publish target errors

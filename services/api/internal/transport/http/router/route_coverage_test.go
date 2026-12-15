@@ -282,6 +282,7 @@ var iamResourceRoutes = mergeRoutes(roleRoutes, map[string]string{
 	"PATCH /api/v1/projects/{projectId}/sites/{siteId}":                                                                                       resSite,
 	"DELETE /api/v1/projects/{projectId}/sites/{siteId}":                                                                                      resSite,
 	"POST /api/v1/projects/{projectId}/sites/{siteId}/retry":                                                                                  resSite,
+	"POST /api/v1/projects/{projectId}/sites/{siteId}/duplicate":                                                                              resSite,
 	"PATCH /api/v1/projects/{projectId}/sites/{siteId}/hosting":                                                                               resSite,
 	"GET /api/v1/projects/{projectId}/sites/{siteId}/hosting/status":                                                                          resSite,
 	"POST /api/v1/projects/{projectId}/sites/{siteId}/content/refresh":                                                                        resSite,

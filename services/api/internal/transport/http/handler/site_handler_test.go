@@ -525,3 +525,115 @@ func TestRollbackDeploy_BadDeployID(t *testing.T) {
 		t.Fatal("service must not be called with an unparseable deploy id")
 	}
 }
+
+// ---------------------------------------------------------------------------
+// DuplicateSite (growth-plan slice L, decision 12)
+// ---------------------------------------------------------------------------
+
+// fakeSiteDuplicateSvc implements the one route's method; embedding
+// sitedom.Service keeps the rest of the interface satisfied.
+type fakeSiteDuplicateSvc struct {
+	sitedom.Service
+	duplicate func(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.DuplicateSiteInput) (*sitedom.Site, error)
+	lastIn    sitedom.DuplicateSiteInput
+	lastSite  uuid.UUID
+	calls     int
+}
+
+func (f *fakeSiteDuplicateSvc) DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.DuplicateSiteInput) (*sitedom.Site, error) {
+	f.calls++
+	f.lastIn = in
+	f.lastSite = siteID
+	if f.duplicate != nil {
+		return f.duplicate(ctx, projectID, siteID, in)
+	}
+	return nil, sitedom.ErrSiteNotFound
+}
+
+func newSiteDuplicateRouter(svc sitedom.Service) chi.Router {
+	r := chi.NewRouter()
+	h := handler.NewSiteHandler(svc)
+	r.Post("/projects/{projectId}/sites/{siteId}/duplicate", h.DuplicateSite)
+	return r
+}
+
+func TestDuplicateSite_CreatesQueuedCopy(t *testing.T) {
+	projectID, siteID, repoID := uuid.New(), uuid.New(), uuid.New()
+	svc := &fakeSiteDuplicateSvc{
+		duplicate: func(_ context.Context, pid, sid uuid.UUID, _ sitedom.DuplicateSiteInput) (*sitedom.Site, error) {
+			if pid != projectID || sid != siteID {
+				t.Errorf("expected %s/%s, got %s/%s", projectID, siteID, pid, sid)
+			}
+			// The copy is a new row: creating, with its own id.
+			return &sitedom.Site{
+				ID: uuid.New(), ProjectID: pid, Name: "Marketing copy", Slug: "marketing-copy",
+				Starter: "blog", Status: sitedom.StatusCreating, HostingMode: sitedom.HostingModePaca,
+			}, nil
+		},
+	}
+	r := newSiteDuplicateRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/duplicate", projectID, siteID),
+		jsonBody(t, map[string]any{"name": "Marketing copy", "slug": "marketing-copy", "repository_id": repoID}))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	var env struct {
+		Data dto.SiteResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if env.Data.Status != sitedom.StatusCreating || env.Data.Slug != "marketing-copy" {
+		t.Fatalf("payload = %+v", env.Data)
+	}
+	// Provenance stays server-side: the response carries no clone pointer.
+	if raw := w.Body.String(); bytes.Contains([]byte(raw), []byte("clone_from")) {
+		t.Fatalf("internal provenance leaked into the payload: %s", raw)
+	}
+	if svc.calls != 1 || svc.lastSite != siteID {
+		t.Fatalf("service calls = %d (site %s)", svc.calls, svc.lastSite)
+	}
+	if svc.lastIn.Name != "Marketing copy" || svc.lastIn.Slug != "marketing-copy" {
+		t.Fatalf("input not forwarded: %+v", svc.lastIn)
+	}
+	// The pre-created repository the user linked for the copy rides through.
+	if svc.lastIn.RepositoryID == nil || *svc.lastIn.RepositoryID != repoID {
+		t.Fatalf("repository_id not forwarded: %v", svc.lastIn.RepositoryID)
+	}
+}
+
+func TestDuplicateSite_RequiresNameAndSlug(t *testing.T) {
+	for _, body := range []map[string]any{
+		{"slug": "copy"},
+		{"name": "Copy"},
+	} {
+		svc := &fakeSiteDuplicateSvc{}
+		r := newSiteDuplicateRouter(svc)
+		w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/duplicate", uuid.New(), uuid.New()), jsonBody(t, body))
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+		}
+		if svc.calls != 0 {
+			t.Fatal("service must not be called without name and slug")
+		}
+	}
+}
+
+func TestDuplicateSite_SourceNotReady(t *testing.T) {
+	svc := &fakeSiteDuplicateSvc{
+		duplicate: func(context.Context, uuid.UUID, uuid.UUID, sitedom.DuplicateSiteInput) (*sitedom.Site, error) {
+			return nil, sitedom.ErrSiteNotReady
+		},
+	}
+	r := newSiteDuplicateRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/duplicate", uuid.New(), uuid.New()),
+		jsonBody(t, map[string]any{"name": "Copy", "slug": "copy"}))
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "SITE_NOT_READY" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}

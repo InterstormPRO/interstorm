@@ -22,6 +22,14 @@ type Service interface {
 	// then scaffolds, commits and pushes; failures land on StatusError with
 	// ErrorMessage.
 	CreateSite(ctx context.Context, projectID uuid.UUID, in CreateSiteInput) (*Site, error)
+	// DuplicateSite creates a copy of an existing site (growth-plan slice L,
+	// decision 12): the same starter and the same project files, a NEW
+	// environment, and no inheritance of the original's domain, hosting
+	// address, auto-deploy switch or lead intake. Only a ready site has a
+	// workspace to copy. The copy is queued like any new site — the
+	// provisioning worker copies the workspace instead of scaffolding, so the
+	// caller polls the returned site's status.
+	DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID, in DuplicateSiteInput) (*Site, error)
 	// UpdateSite patches the mutable fields (name, repository link, the
 	// auto-deploy switch).
 	UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, in UpdateSiteInput) (*Site, error)
@@ -166,6 +174,18 @@ type CreateSiteInput struct {
 	Name         string
 	Slug         string
 	Starter      string
+	RepositoryID *uuid.UUID
+	CreatedBy    *uuid.UUID
+}
+
+// DuplicateSiteInput carries the fields required to copy a site. The starter
+// is never asked for — the copy gets the source site's. RepositoryID is the
+// pre-created empty repository the copy pushes to (the provider SPI cannot
+// create repositories, so the user creates one and links it here); nil means
+// the workspace lives on in the environment until a repository is linked.
+type DuplicateSiteInput struct {
+	Name         string
+	Slug         string
 	RepositoryID *uuid.UUID
 	CreatedBy    *uuid.UUID
 }

@@ -23,14 +23,18 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // -------------------------------------------------------------------------
 
 type siteRecord struct {
-	ID            string  `db:"id"`
-	ProjectID     string  `db:"project_id"`
-	Name          string  `db:"name"`
-	Slug          string  `db:"slug"`
-	Starter       string  `db:"starter"`
-	RepositoryID  *string `db:"repository_id"`
-	EnvironmentID *string `db:"environment_id"`
-	Status        string  `db:"status"`
+	ID        string `db:"id"`
+	ProjectID string `db:"project_id"`
+	Name      string `db:"name"`
+	Slug      string `db:"slug"`
+	Starter   string `db:"starter"`
+	// CloneFromSiteID (slice L, migration 000138) marks a duplicated site:
+	// the workspace the provisioning worker copies instead of scaffolding a
+	// starter. Immutable — never part of UpdateSite.
+	CloneFromSiteID *string `db:"clone_from_site_id"`
+	RepositoryID    *string `db:"repository_id"`
+	EnvironmentID   *string `db:"environment_id"`
+	Status          string  `db:"status"`
 	// Hosting (slice F, migration 000135): where the built site is served
 	// from, its domain and its public address.
 	HostingMode string  `db:"hosting_mode"`
@@ -101,7 +105,7 @@ func NewSiteRepository(db *sqlx.DB) *SiteRepository {
 	return &SiteRepository{db: db}
 }
 
-const siteCols = `id, project_id, name, slug, starter, repository_id, environment_id, status,
+const siteCols = `id, project_id, name, slug, starter, clone_from_site_id, repository_id, environment_id, status,
 	hosting_mode, domain, public_url, auto_deploy,
 	ingest_node_id, lead_automation_id, lead_sealed_token,
 	lead_project_id, lead_tags, lead_assignee_id,
@@ -230,13 +234,13 @@ func (r *SiteRepository) ClaimSiteForProvisioning(ctx context.Context, staleAfte
 func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error {
 	rec := siteToRecord(s)
 	_, err := r.db.ExecContext(ctx, `
-		INSERT INTO sites (id, project_id, name, slug, starter, repository_id, environment_id, status,
+		INSERT INTO sites (id, project_id, name, slug, starter, clone_from_site_id, repository_id, environment_id, status,
 		  hosting_mode, domain, public_url, auto_deploy,
 		  ingest_node_id, lead_automation_id, lead_sealed_token,
 		  lead_project_id, lead_tags, lead_assignee_id,
 		  error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
-		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID, rec.Status,
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)`,
+		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.CloneFromSiteID, rec.RepositoryID, rec.EnvironmentID, rec.Status,
 		rec.HostingMode, rec.Domain, rec.PublicURL, rec.AutoDeploy,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken,
 		rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
@@ -533,6 +537,7 @@ func siteFromRecord(rec siteRecord) *sitedom.Site {
 		Name:             rec.Name,
 		Slug:             rec.Slug,
 		Starter:          rec.Starter,
+		CloneFromSiteID:  parseUUIDPtr(rec.CloneFromSiteID),
 		RepositoryID:     parseUUIDPtr(rec.RepositoryID),
 		EnvironmentID:    parseUUIDPtr(rec.EnvironmentID),
 		Status:           rec.Status,
@@ -561,6 +566,7 @@ func siteToRecord(s *sitedom.Site) siteRecord {
 		Name:             s.Name,
 		Slug:             s.Slug,
 		Starter:          s.Starter,
+		CloneFromSiteID:  uuidPtrString(s.CloneFromSiteID),
 		RepositoryID:     uuidPtrString(s.RepositoryID),
 		EnvironmentID:    uuidPtrString(s.EnvironmentID),
 		Status:           s.Status,

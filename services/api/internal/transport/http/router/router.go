@@ -1776,6 +1776,11 @@ func New(deps Deps) http.Handler {
 						// status error; only errored sites are retryable (the service
 						// rejects the rest with SITE_NOT_RETRYABLE).
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/retry", deps.Site.RetrySite)
+						// The duplicate (slice L, decision 12): a copy of this
+						// site's code and content into a new site with its own
+						// environment, domain and lead intake. It creates a
+						// site, so it sits on sites:write like the POST.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/duplicate", deps.Site.DuplicateSite)
 						// Hosting (slice F): the hosting mode selector ('paca' |
 						// 'external'), the domain and the public URL. It shapes
 						// where the site is served from, so it sits on

@@ -82,6 +82,12 @@ type Site struct {
 	// Starter is the Astro starter the site was scaffolded from. It stays on
 	// the row as provenance: the project itself is plain Astro afterwards.
 	Starter string
+	// CloneFromSiteID is the duplication's provenance (growth-plan slice L,
+	// decision 12): the site whose workspace the provisioning worker copies
+	// instead of scaffolding a starter. Nil on every regular site. A copy
+	// gets its own environment, its own domain and its own lead intake —
+	// only the project files carry over.
+	CloneFromSiteID *uuid.UUID
 	// RepositoryID links the site's Git repository through the existing Git
 	// integration (git_repositories). Nil until a repository is linked — a
 	// site can be scaffolded before one exists.

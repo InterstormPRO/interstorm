@@ -227,12 +227,8 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 	if !supportedStarters[starter] {
 		return nil, sitedom.ErrStarterUnsupported
 	}
-	taken, err := s.repo.SlugTaken(ctx, projectID, slug)
-	if err != nil {
-		return nil, fmt.Errorf("check site slug: %w", err)
-	}
-	if taken {
-		return nil, sitedom.ErrSiteSlugTaken
+	if err := s.assertSlugFree(ctx, projectID, slug); err != nil {
+		return nil, err
 	}
 
 	now := s.now()
@@ -255,13 +251,92 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
-	if err := s.repo.CreateSite(ctx, site); err != nil {
+	return s.createSiteRow(ctx, site)
+}
+
+// DuplicateSite copies an existing site (growth-plan slice L, decision 12).
+// What carries over is the project's files: the copy's workspace is cloned
+// from the source's, so its code and content are editable from the first
+// moment. What deliberately does NOT carry over is everything about where
+// the site lives and who its traffic belongs to — the environment, the
+// domain, the public URL, the auto-deploy switch and the lead intake are all
+// fresh, because a duplicate must never start answering on the original's
+// address or stealing its leads. The source has to be StatusReady: only a
+// scaffolded workspace has anything to copy.
+func (s *Service) DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.DuplicateSiteInput) (*sitedom.Site, error) {
+	src, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	if src.Status != sitedom.StatusReady {
+		return nil, sitedom.ErrSiteNotReady
+	}
+	name, err := validateSiteName(in.Name)
+	if err != nil {
+		return nil, err
+	}
+	slug := strings.TrimSpace(strings.ToLower(in.Slug))
+	if len(slug) == 0 || len(slug) > 63 || !slugPattern.MatchString(slug) {
+		return nil, sitedom.ErrSiteSlugInvalid
+	}
+	if err := s.assertSlugFree(ctx, projectID, slug); err != nil {
 		return nil, err
 	}
 
-	env, err := s.envs.CreateEnvironment(ctx, projectID, environmentdom.CreateEnvironmentInput{
+	now := s.now()
+	site := &sitedom.Site{
+		ID:        uuid.New(),
+		ProjectID: projectID,
 		Name:      name,
+		Slug:      slug,
+		// The starter is the source's — kept on the row both as provenance and
+		// as the fallback the worker scaffolds from should the source's
+		// workspace be gone by the time the copy is provisioned.
+		Starter:         src.Starter,
+		CloneFromSiteID: &src.ID,
+		RepositoryID:    in.RepositoryID,
+		Status:          sitedom.StatusCreating,
+		// A duplicate starts on Paca hosting with no domain and no public URL:
+		// the original's address is not copied, and connecting one is the
+		// copy's own wizard run (slice F).
+		HostingMode: sitedom.HostingModePaca,
+		// AutoDeploy off, no lead intake pointers and no sealed token: the
+		// copy's intake is provisioned on its own first Leads visit.
 		CreatedBy: in.CreatedBy,
+		CreatedAt: now,
+		UpdatedAt: now,
+	}
+	return s.createSiteRow(ctx, site)
+}
+
+// assertSlugFree rejects a slug another live site of the project already
+// owns — the same per-project uniqueness the uq_sites_project_slug index
+// enforces, checked here so the caller gets SITE_SLUG_TAKEN instead of a
+// database error.
+func (s *Service) assertSlugFree(ctx context.Context, projectID uuid.UUID, slug string) error {
+	taken, err := s.repo.SlugTaken(ctx, projectID, slug)
+	if err != nil {
+		return fmt.Errorf("check site slug: %w", err)
+	}
+	if taken {
+		return sitedom.ErrSiteSlugTaken
+	}
+	return nil
+}
+
+// createSiteRow is the shared tail of CreateSite and DuplicateSite: write the
+// row, create the site's static environment through the environment service,
+// link it back and fan the creation out. Every creation entry therefore lands
+// the same row shape and the same failure handling — an environment that
+// cannot be created parks the row on StatusError instead of leaving it queued
+// forever, and the worker picks the rest up off the request path.
+func (s *Service) createSiteRow(ctx context.Context, site *sitedom.Site) (*sitedom.Site, error) {
+	if err := s.repo.CreateSite(ctx, site); err != nil {
+		return nil, err
+	}
+	env, err := s.envs.CreateEnvironment(ctx, site.ProjectID, environmentdom.CreateEnvironmentInput{
+		Name:      site.Name,
+		CreatedBy: site.CreatedBy,
 	})
 	if err != nil {
 		// The row exists already — leave it in a visible failed state

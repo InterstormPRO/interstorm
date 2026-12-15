@@ -130,6 +130,46 @@ func (h *SiteHandler) CreateSite(w http.ResponseWriter, r *http.Request) {
 	presenter.Created(w, r, dto.SiteFromEntity(site))
 }
 
+// DuplicateSite handles POST /projects/:projectId/sites/:siteId/duplicate —
+// the "Duplicate" action (growth-plan slice L, decision 12). It creates a new
+// site whose workspace is copied from this one, with its own environment, its
+// own domain and its own lead intake, and queues it like any other creation:
+// the response is a site that is not ready yet, so the client polls it (the
+// list refreshes on the same event).
+func (h *SiteHandler) DuplicateSite(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.DuplicateSiteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if req.Name == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "name is required"))
+		return
+	}
+	if req.Slug == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "slug is required"))
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+
+	site, err := h.svc.DuplicateSite(r.Context(), projectID, siteID, sitedom.DuplicateSiteInput{
+		Name:         req.Name,
+		Slug:         req.Slug,
+		RepositoryID: req.RepositoryID,
+		CreatedBy:    &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.SiteFromEntity(site))
+}
+
 // GetSite handles GET /projects/:projectId/sites/:siteId.
 func (h *SiteHandler) GetSite(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)

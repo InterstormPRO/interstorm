@@ -447,6 +447,166 @@ func TestCreateSite_EnvironmentFailureParksSiteOnError(t *testing.T) {
 }
 
 // -------------------------------------------------------------------------
+// DuplicateSite (growth-plan slice L, decision 12)
+// -------------------------------------------------------------------------
+
+// readySource is a site the duplication is allowed to copy from.
+func readySource(t *testing.T, svc *Service, projectID uuid.UUID, name, slug, starter string) *sitedom.Site {
+	t.Helper()
+	site, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{
+		Name: name, Slug: slug, Starter: starter,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.repo.UpdateSiteStatus(context.Background(), site.ID, sitedom.StatusReady, nil); err != nil {
+		t.Fatal(err)
+	}
+	return site
+}
+
+func TestDuplicateSite_CopiesStarterAndQueuesFreshRow(t *testing.T) {
+	repo := newFakeSiteRepo()
+	envs := &fakeEnvService{}
+	svc := New(repo, envs)
+	projectID := uuid.New()
+	src := readySource(t, svc, projectID, "Marketing", "marketing", "blog")
+	domain := "marketing.example.com"
+	src.Domain = &domain
+	src.PublicURL = strPtr("https://" + domain)
+	src.AutoDeploy = true
+	repoID := uuid.New()
+
+	site, err := svc.DuplicateSite(context.Background(), projectID, src.ID, sitedom.DuplicateSiteInput{
+		Name: "Marketing copy", Slug: "marketing-copy", RepositoryID: &repoID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site.Status != sitedom.StatusCreating {
+		t.Fatalf("status = %q, want creating — the worker has the copy path", site.Status)
+	}
+	if site.Starter != src.Starter {
+		t.Fatalf("starter = %q, want the source's %q", site.Starter, src.Starter)
+	}
+	if site.CloneFromSiteID == nil || *site.CloneFromSiteID != src.ID {
+		t.Fatalf("clone provenance = %v, want %v", site.CloneFromSiteID, src.ID)
+	}
+	if site.RepositoryID == nil || *site.RepositoryID != repoID {
+		t.Fatalf("repository = %v, want the pre-created %v", site.RepositoryID, repoID)
+	}
+	// A duplicate is a new site: its own environment, no address, no domain,
+	// no auto-deploy and no lead intake pointers (decisions 12 and 11).
+	if site.EnvironmentID == nil || *site.EnvironmentID != envs.lastCreatedID {
+		t.Fatalf("environment not linked: %v", site.EnvironmentID)
+	}
+	if *site.EnvironmentID == *src.EnvironmentID {
+		t.Fatal("the copy must not share the source's environment")
+	}
+	if site.HostingMode != sitedom.HostingModePaca || site.Domain != nil || site.PublicURL != nil {
+		t.Fatalf("hosting carried over: %+v", site)
+	}
+	if site.AutoDeploy || site.IngestNodeID != nil || site.LeadAutomationID != nil || site.LeadSealedToken != nil {
+		t.Fatalf("deploy/lead config carried over: %+v", site)
+	}
+	// The source row is untouched — duplicating never rewrites the original.
+	if stored, err := repo.FindSiteByID(context.Background(), src.ID); err != nil {
+		t.Fatal(err)
+	} else if stored.Slug != "marketing" || stored.CloneFromSiteID != nil {
+		t.Fatalf("source row changed: %+v", stored)
+	}
+}
+
+func TestDuplicateSite_RequiresReadySource(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	projectID := uuid.New()
+	site, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "X", Slug: "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = svc.DuplicateSite(context.Background(), projectID, site.ID, sitedom.DuplicateSiteInput{
+		Name: "Y", Slug: "y",
+	})
+	if !errors.Is(err, sitedom.ErrSiteNotReady) {
+		t.Fatalf("err = %v, want site not ready", err)
+	}
+}
+
+func TestDuplicateSite_Validation(t *testing.T) {
+	projectID := uuid.New()
+	cases := []struct {
+		name string
+		in   sitedom.DuplicateSiteInput
+		want error
+	}{
+		{"empty name", sitedom.DuplicateSiteInput{Name: "  ", Slug: "y"}, sitedom.ErrSiteNameInvalid},
+		{"bad slug", sitedom.DuplicateSiteInput{Name: "Y", Slug: "Bad Slug!"}, sitedom.ErrSiteSlugInvalid},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			svc := New(newFakeSiteRepo(), &fakeEnvService{})
+			src := readySource(t, svc, projectID, "X", "x", "minimal")
+			if _, err := svc.DuplicateSite(context.Background(), projectID, src.ID, tc.in); !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestDuplicateSite_SlugTaken(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	projectID := uuid.New()
+	src := readySource(t, svc, projectID, "Marketing", "marketing", "minimal")
+	if _, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "Other", Slug: "other"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := svc.DuplicateSite(context.Background(), projectID, src.ID, sitedom.DuplicateSiteInput{
+		Name: "Third", Slug: "other",
+	})
+	if !errors.Is(err, sitedom.ErrSiteSlugTaken) {
+		t.Fatalf("err = %v, want slug taken", err)
+	}
+}
+
+func TestDuplicateSite_SiteNotFound(t *testing.T) {
+	svc := New(newFakeSiteRepo(), &fakeEnvService{})
+	_, err := svc.DuplicateSite(context.Background(), uuid.New(), uuid.New(), sitedom.DuplicateSiteInput{
+		Name: "Y", Slug: "y",
+	})
+	if !errors.Is(err, sitedom.ErrSiteNotFound) {
+		t.Fatalf("err = %v, want site not found", err)
+	}
+}
+
+func TestDuplicateSite_EnvironmentFailureParksSiteOnError(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	projectID := uuid.New()
+	src := readySource(t, svc, projectID, "X", "x", "minimal")
+	svc.envs = &fakeEnvService{createErr: errors.New("agent-runner down")}
+	_, err := svc.DuplicateSite(context.Background(), projectID, src.ID, sitedom.DuplicateSiteInput{
+		Name: "Y", Slug: "y",
+	})
+	if err == nil {
+		t.Fatal("expected error")
+	}
+	// Only the copy is parked — the source stays ready.
+	for _, s := range repo.sites {
+		if s.ID == src.ID {
+			continue
+		}
+		if s.Status != sitedom.StatusError || s.ErrorMessage == nil {
+			t.Fatalf("copy parked in %q with error %v", s.Status, s.ErrorMessage)
+		}
+	}
+	if stored := repo.sites[src.ID]; stored.Status != sitedom.StatusReady {
+		t.Fatalf("source status = %q, want ready", stored.Status)
+	}
+}
+
+// -------------------------------------------------------------------------
 // RetryProvisioning / delete
 // -------------------------------------------------------------------------
 

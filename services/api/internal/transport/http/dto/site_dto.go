@@ -59,6 +59,18 @@ type CreateSiteRequest struct {
 	RepositoryID *uuid.UUID `json:"repository_id"`
 }
 
+// DuplicateSiteRequest is the body for
+// POST /projects/:projectId/sites/:siteId/duplicate (slice L, decision 12).
+// Name and Slug are the copy's own — it is a new site, not an alias. There is
+// no starter field on purpose: the copy takes the source site's. RepositoryID
+// is the empty repository the user pre-created for the copy (the provider SPI
+// cannot create repositories); nil leaves the copy unlinked like a new site.
+type DuplicateSiteRequest struct {
+	Name         string     `json:"name" binding:"required"`
+	Slug         string     `json:"slug" binding:"required"`
+	RepositoryID *uuid.UUID `json:"repository_id"`
+}
+
 // UpdateSiteRequest is the body for PATCH /projects/:projectId/sites/:siteId.
 // A nil Name leaves the name unchanged. RepositoryID is a double pointer so
 // the three JSON shapes stay distinct: absent (key omitted — unchanged),

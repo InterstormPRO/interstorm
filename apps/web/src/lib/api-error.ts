@@ -445,6 +445,11 @@ export const ApiErrorCode = {
 	// The publish request carried no target.
 	PublishTargetRequired: "PUBLISH_TARGET_REQUIRED",
 
+	// Leads (slice D) — see components/projects/sites/site-leads-panel.tsx
+	// and site-api.ts. The lead intake could not be provisioned because the
+	// automation/task collaborators are not wired (503).
+	SiteLeadsUnavailable: "SITE_LEADS_UNAVAILABLE",
+
 	// Meeting domain errors — see components/projects/meetings/* and
 	// meeting-providers-api.ts.
 	MeetingNotFound: "MEETING_NOT_FOUND",

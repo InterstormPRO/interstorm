@@ -441,6 +441,76 @@ export const deploysQueryOptions = (projectId: string, siteId: string) =>
 				: false,
 	});
 
+// ── Leads (a lead is a task — slice D) ────────────────────────────────────────
+
+// Mirrors dto.LeadIntakeResponse: the site's form intake — the automation
+// and webhook node that receive the site form's submissions, the webhook
+// path under /api/v1 (the absolute URL is built from window.location.origin
+// client-side, like the automation builder shows it) and the token. The
+// first GET provisions the intake; token arrives unsealed only while the
+// caller may hold it. inbox_task_id is the task every lead becomes a child
+// of; null when the graph cannot be read back.
+export interface LeadIntake {
+	automation_id: string;
+	node_id: string;
+	webhook_path: string;
+	has_token: boolean;
+	// Present only on the response that minted it or for readers allowed to
+	// see it — omitted otherwise.
+	token?: string;
+	inbox_task_id: string | null;
+	runs: LeadRun[];
+	page_size: number;
+}
+
+// One run of the intake automation — one form submission walking the graph.
+// task_id is the run's fixed target (the inbox task), never the lead task
+// the walk created.
+export interface LeadRun {
+	id: string;
+	status: "running" | "completed" | "failed";
+	task_id: string | null;
+	started_at: string;
+	finished_at: string | null;
+}
+
+export const LEADS_PAGE_SIZE = 20;
+
+/** The site's lead intake — provisions it on the first call. */
+export async function getLeadIntake(
+	projectId: string,
+	siteId: string,
+	pageSize: number = LEADS_PAGE_SIZE,
+): Promise<LeadIntake> {
+	const { data } = await apiClient.instance.get<SuccessEnvelope<LeadIntake>>(
+		`/projects/${projectId}/sites/${siteId}/leads`,
+		{ params: { page_size: pageSize } },
+	);
+	return data.data;
+}
+
+// regenerateLeadToken revokes the intake's current webhook token and
+// returns the new one's plaintext — the only time it is available.
+export async function regenerateLeadToken(
+	projectId: string,
+	siteId: string,
+): Promise<string> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ token: string }>
+	>(`/projects/${projectId}/sites/${siteId}/leads/token`);
+	return data.data.token;
+}
+
+export const leadsQueryOptions = (projectId: string, siteId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "leads"] as const,
+		queryFn: () => getLeadIntake(projectId, siteId),
+		// Runs stay live while one is in flight — refetch every 3s until no
+		// run is running, then settle (same posture as the deploy ledger).
+		refetchInterval: (query) =>
+			query.state.data?.runs.some((r) => r.status === "running") ? 3000 : false,
+	});
+
 // ── Query options ─────────────────────────────────────────────────────────────
 
 // The "sites" key prefix is what project-event-rules.ts's site rule

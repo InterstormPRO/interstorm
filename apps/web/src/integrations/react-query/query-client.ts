@@ -131,6 +131,7 @@ export const SUCCESS_SUBJECTS = [
 	"apiKey",
 	"profile",
 	"automation",
+	"site",
 	"teamMember",
 	"memberRoles",
 	"memberDescription",

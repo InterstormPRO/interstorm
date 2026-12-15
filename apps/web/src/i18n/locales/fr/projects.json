@@ -1368,6 +1368,27 @@
 					"success": "Publié",
 					"failed": "Échec"
 				}
+			},
+			"leads": {
+				"title": "Leads",
+				"description": "Le formulaire du site envoie ses données à ce webhook ; chaque soumission devient une tâche dans la boîte Leads du site. Le endpoint est provisionné automatiquement à la première ouverture.",
+				"webhookUrl": "URL du webhook",
+				"copyUrl": "Copier l'URL du webhook",
+				"token": "Jeton",
+				"copyToken": "Copier le jeton",
+				"tokenStored": "Conservé chiffré — régénérez-en un nouveau",
+				"tokenNone": "Aucun jeton pour l'instant",
+				"regenerate": "Régénérer le jeton",
+				"regenerating": "Régénération…",
+				"newTokenTitle": "Nouveau jeton du webhook",
+				"newTokenDescription": "L'ancien jeton est révoqué. Copiez-le maintenant — il n'est affiché qu'une seule fois.",
+				"close": "Fermer",
+				"noRuns": "Aucune soumission pour l'instant — envoyez le formulaire du site au webhook pour voir les exécutions.",
+				"status": {
+					"running": "Traitement",
+					"completed": "Terminé",
+					"failed": "Échec"
+				}
 			}
 		}
 	},

@@ -1366,6 +1366,27 @@
 					"success": "게시됨",
 					"failed": "실패"
 				}
+			},
+			"leads": {
+				"title": "리드",
+				"description": "사이트 폼이 이 웹훅으로 전송하며, 각 제출은 사이트 리드 받은함의 작업이 됩니다. 엔드포인트는 처음 열 때 자동으로 생성됩니다.",
+				"webhookUrl": "웹훅 URL",
+				"copyUrl": "웹훅 URL 복사",
+				"token": "토큰",
+				"copyToken": "토큰 복사",
+				"tokenStored": "봉인되어 저장됨 — 재발급하면 새 토큰을 받을 수 있습니다",
+				"tokenNone": "아직 토큰이 없습니다",
+				"regenerate": "토큰 재발급",
+				"regenerating": "재발급 중…",
+				"newTokenTitle": "새 웹훅 토큰",
+				"newTokenDescription": "이전 토큰은 폐기되었습니다. 지금 복사하세요 — 한 번만 표시됩니다.",
+				"close": "닫기",
+				"noRuns": "아직 제출이 없습니다 — 사이트 폼을 웹훅으로 보내면 실행 내역이 표시됩니다.",
+				"status": {
+					"running": "처리 중",
+					"completed": "완료",
+					"failed": "실패"
+				}
 			}
 		}
 	},

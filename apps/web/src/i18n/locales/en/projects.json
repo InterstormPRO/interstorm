@@ -1366,6 +1366,27 @@
 					"success": "Published",
 					"failed": "Failed"
 				}
+			},
+			"leads": {
+				"title": "Leads",
+				"description": "The site's form posts to this webhook; every submission becomes a task under the site's Leads inbox. The endpoint is provisioned automatically on first open.",
+				"webhookUrl": "Webhook URL",
+				"copyUrl": "Copy webhook URL",
+				"token": "Token",
+				"copyToken": "Copy token",
+				"tokenStored": "Stored sealed — regenerate to get a new one",
+				"tokenNone": "No token yet",
+				"regenerate": "Regenerate token",
+				"regenerating": "Regenerating…",
+				"newTokenTitle": "New webhook token",
+				"newTokenDescription": "The old token is revoked. Copy it now — it is shown only once.",
+				"close": "Close",
+				"noRuns": "No submissions yet — post the site's form to the webhook to see the runs.",
+				"status": {
+					"running": "Processing",
+					"completed": "Done",
+					"failed": "Failed"
+				}
 			}
 		}
 	},

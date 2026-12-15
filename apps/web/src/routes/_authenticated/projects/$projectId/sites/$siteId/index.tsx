@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 
 import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
 import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
+import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -301,6 +302,19 @@ function SiteDetailPage() {
 							canWrite={canWrite}
 							canManageTargets={canManageTargets}
 						/>
+					</div>
+				)}
+
+				{/* Leads — the form intake (slice D): a lead is a task. The
+				    first read provisions the site's webhook node and its
+				    automation, so the section lives on the ready site too —
+				    an intake posts to the public webhook, not the workspace. */}
+				{site.status === "ready" && (
+					<div className="space-y-2">
+						<h2 className="text-sm font-medium">
+							{t("sites.detail.leads.title")}
+						</h2>
+						<SiteLeadsPanel projectId={projectId} siteId={siteId} />
 					</div>
 				)}
 

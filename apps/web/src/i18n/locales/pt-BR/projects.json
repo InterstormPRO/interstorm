@@ -1366,6 +1366,27 @@
 					"success": "Publicado",
 					"failed": "Falhou"
 				}
+			},
+			"leads": {
+				"title": "Leads",
+				"description": "O formulário do site envia dados para este webhook; cada envio vira uma tarefa na caixa de Leads do site. O endpoint é provisionado automaticamente na primeira abertura.",
+				"webhookUrl": "URL do webhook",
+				"copyUrl": "Copiar URL do webhook",
+				"token": "Token",
+				"copyToken": "Copiar token",
+				"tokenStored": "Guardado selado — regenere para obter um novo",
+				"tokenNone": "Ainda não há token",
+				"regenerate": "Regenerar token",
+				"regenerating": "Regenerando…",
+				"newTokenTitle": "Novo token do webhook",
+				"newTokenDescription": "O token anterior foi revogado. Copie agora — é exibido apenas uma vez.",
+				"close": "Fechar",
+				"noRuns": "Ainda não há envios — publiqu o formulário do site no webhook para ver as execuções.",
+				"status": {
+					"running": "Processando",
+					"completed": "Concluído",
+					"failed": "Falhou"
+				}
 			}
 		}
 	},

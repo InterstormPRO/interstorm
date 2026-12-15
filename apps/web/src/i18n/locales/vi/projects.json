@@ -1366,6 +1366,27 @@
 					"success": "Đã xuất bản",
 					"failed": "Thất bại"
 				}
+			},
+			"leads": {
+				"title": "Lead",
+				"description": "Form của site gửi dữ liệu đến webhook này; mỗi lần gửi sẽ trở thành một tác vụ trong hộp Lead của site. Endpoint được tạo tự động khi mở lần đầu.",
+				"webhookUrl": "URL webhook",
+				"copyUrl": "Sao chép URL webhook",
+				"token": "Token",
+				"copyToken": "Sao chép token",
+				"tokenStored": "Được lưu ở dạng niêm phong — tạo mới để lấy token mới",
+				"tokenNone": "Chưa có token",
+				"regenerate": "Tạo token mới",
+				"regenerating": "Đang tạo…",
+				"newTokenTitle": "Token webhook mới",
+				"newTokenDescription": "Token cũ đã bị thu hồi. Sao chép ngay — chỉ hiển thị một lần.",
+				"close": "Đóng",
+				"noRuns": "Chưa có lần gửi nào — gửi form của site đến webhook để xem các lần chạy.",
+				"status": {
+					"running": "Đang xử lý",
+					"completed": "Xong",
+					"failed": "Thất bại"
+				}
 			}
 		}
 	},

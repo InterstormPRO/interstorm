@@ -1366,6 +1366,27 @@
 					"success": "公開済み",
 					"failed": "失敗"
 				}
+			},
+			"leads": {
+				"title": "リード",
+				"description": "サイトのフォームはこのWebhookに送信され、送信のたびにサイトのリード受信箱にタスクが作成されます。エンドポイント初回オープン時に自動でプロビジョンされます。",
+				"webhookUrl": "Webhook URL",
+				"copyUrl": "Webhook URLをコピー",
+				"token": "トークン",
+				"copyToken": "トークンをコピー",
+				"tokenStored": "シーリング済みで保存されています — 再発行で新しいトークンを取得",
+				"tokenNone": "トークンはまだありません",
+				"regenerate": "トークンを再発行",
+				"regenerating": "再発行中…",
+				"newTokenTitle": "新しいWebhookトークン",
+				"newTokenDescription": "古いトークンは無効になりました。今すぐコピーしてください — 表示は1度だけです。",
+				"close": "閉じる",
+				"noRuns": "まだ送信がありません — サイトのフォームをWebhookに送信すると実行が表示されます。",
+				"status": {
+					"running": "処理中",
+					"completed": "完了",
+					"failed": "失敗"
+				}
 			}
 		}
 	},

@@ -1366,6 +1366,27 @@
 					"success": "已发布",
 					"failed": "失败"
 				}
+			},
+			"leads": {
+				"title": "线索",
+				"description": "网站表单会提交到此 webhook；每次提交都会在网站线索收件箱中创建一个任务。端点会在首次打开时自动配置。",
+				"webhookUrl": "Webhook URL",
+				"copyUrl": "复制 Webhook URL",
+				"token": "令牌",
+				"copyToken": "复制令牌",
+				"tokenStored": "已密封存储——重新生成以获取新令牌",
+				"tokenNone": "暂无令牌",
+				"regenerate": "重新生成令牌",
+				"regenerating": "生成中…",
+				"newTokenTitle": "新的 Webhook 令牌",
+				"newTokenDescription": "旧令牌已被吊销。请立即复制——只会显示一次。",
+				"close": "关闭",
+				"noRuns": "暂无提交——将网站表单提交到 webhook 即可看到运行记录。",
+				"status": {
+					"running": "处理中",
+					"completed": "完成",
+					"failed": "失败"
+				}
 			}
 		}
 	},

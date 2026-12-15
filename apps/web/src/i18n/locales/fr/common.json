@@ -79,6 +79,7 @@
 				"teamMember": "Membre de l’équipe",
 				"memberRoles": "Rôles du membre",
 				"memberDescription": "Description du membre",
+				"site": "Site",
 				"generic": "Élément",
 				"attachmentLimits": "Limites des pièces jointes"
 			}

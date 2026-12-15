@@ -36,7 +36,7 @@ the released version with its date.
   day one — the UI wizard in the Sites section and the agent entry, the `create_site`
   MCP tool, posting the same `POST /api/v1/projects/:projectId/sites` — so agents can
   scaffold sites autonomously. Access is the project-scoped `sites:read` /
-  `sites:write` actions; migration `000132`. Lead intake follows.
+  `sites:write` actions; migration `000132`.
 - **Astro sites come with a built-in CMS.** The Content section renders editing
   forms directly from the site's Astro content-collection schemas: texts, images
   and lists become fields, and saving validates the entry inside the site's
@@ -49,6 +49,14 @@ the released version with its date.
   its environment, archives `dist/` and ships it — a multipart upload over HTTP
   or a tar extraction over SSH — and records every attempt in a deploy ledger
   the site page polls while the build is in flight.
+- **Astro sites collect leads as tasks.** A site's form posts to the site's
+  own webhook — the public automation entry, provisioned automatically the
+  first time the Leads section opens: an `api_trigger` → `create_task`
+  automation under a per-site "Leads" inbox task, with a sealed-at-rest token
+  the site page shows once and can regenerate. Every submission becomes a
+  tagged (`site-lead`) task carrying the form's fields, so leads land on the
+  project board with no CRM subsystem; the Leads panel lists the intake runs
+  while they process. Migration `000134`.
 
 ## [1.0.0] — 2026-12-13
 

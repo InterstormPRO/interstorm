@@ -102,6 +102,9 @@ const (
 	CodeProjectNameInvalid Code = "PROJECT_NAME_INVALID"
 	// CodeProjectPrefixInvalid indicates the task ID prefix is not valid.
 	CodeProjectPrefixInvalid Code = "PROJECT_PREFIX_INVALID"
+	// CodeProjectSectionsInvalid indicates a section-toggle update named a
+	// section outside the supported set (sites, environments, mail).
+	CodeProjectSectionsInvalid Code = "PROJECT_SECTIONS_INVALID"
 
 	// CodeProjectMemberNotFound indicates the membership record was not found.
 	CodeProjectMemberNotFound Code = "PROJECT_MEMBER_NOT_FOUND"

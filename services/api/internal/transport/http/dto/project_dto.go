@@ -26,6 +26,14 @@ type UpdateProjectRequest struct {
 	Settings     map[string]any `json:"settings"`
 }
 
+// UpdateProjectSectionsRequest is the body for PATCH /projects/:projectId/sections
+// — the soft section toggles (growth-plan slice E). Each key is one of
+// projectsvc.ProjectSectionKeys ("sites", "environments", "mail"); an omitted
+// key keeps its current value and an absent section means enabled.
+type UpdateProjectSectionsRequest struct {
+	Sections map[string]bool `json:"sections"`
+}
+
 // ProjectResponse is the public representation of a project.
 type ProjectResponse struct {
 	ID           uuid.UUID      `json:"id"`

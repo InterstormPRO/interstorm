@@ -30,6 +30,7 @@ import (
 type CachedService struct {
 	svc        projectdom.Service
 	jevConfig  projectJevConfigWriter
+	sections   projectSectionsWriter
 	st         *cache.Store
 	projectTTL time.Duration
 	log        *slog.Logger
@@ -44,11 +45,26 @@ type projectJevConfigWriter interface {
 	UpdateJevConfig(ctx context.Context, projectID uuid.UUID, apiKey, baseURL, model *string) (*projectdom.Project, error)
 }
 
+// projectSectionsWriter is the same trick for the soft section toggles
+// (growth-plan slice E): UpdateSections lives on the concrete service and is
+// picked up by assertion here, so projectdom.Service and its mocks stay
+// untouched. The wrapper's job is the cache drop — the sidebar reads the
+// project through GetByID, so a toggle that didn't invalidate would leave the
+// nav stale for up to projectTTL.
+type projectSectionsWriter interface {
+	UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error)
+}
+
 // ErrJevConfigUnsupported is returned by UpdateJevConfig when the service
 // this decorator wraps doesn't implement projectJevConfigWriter. Only the
 // concrete production service does; test doubles that don't care about Jev
 // credentials can leave it unimplemented.
 var ErrJevConfigUnsupported = errors.New("project svc: jev config updates are not supported by the underlying service")
+
+// ErrSectionsUnsupported is returned by UpdateSections when the wrapped
+// service doesn't implement projectSectionsWriter — same convention as
+// ErrJevConfigUnsupported.
+var ErrSectionsUnsupported = errors.New("project svc: section toggles are not supported by the underlying service")
 
 // NewCachedService wraps svc with a caching layer backed by st.
 //
@@ -62,9 +78,11 @@ func NewCachedService(svc projectdom.Service, st *cache.Store, projectTTL time.D
 	// doubles that don't care simply leave it unset and UpdateJevConfig then
 	// reports ErrJevConfigUnsupported.
 	config, _ := svc.(projectJevConfigWriter)
+	sec, _ := svc.(projectSectionsWriter)
 	return &CachedService{
 		svc:        svc,
 		jevConfig:  config,
+		sections:   sec,
 		st:         st,
 		projectTTL: projectTTL,
 		log:        log,
@@ -194,6 +212,25 @@ func (c *CachedService) UpdateJevConfig(ctx context.Context, projectID uuid.UUID
 	}
 	if err := c.st.Delete(ctx, projectKey(projectID)); err != nil {
 		c.log.WarnContext(ctx, "cache: UpdateJevConfig delete", "err", err)
+	}
+	return p, nil
+}
+
+// UpdateSections delegates to the underlying service and invalidates the
+// project cache entry — the sidebar's nav visibility reads the project's
+// settings through the cached GetByID, so a toggle that didn't drop the entry
+// would leave the nav stale for up to projectTTL (same reasoning as
+// UpdateJevConfig's).
+func (c *CachedService) UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error) {
+	if c.sections == nil {
+		return nil, ErrSectionsUnsupported
+	}
+	p, err := c.sections.UpdateSections(ctx, projectID, sections)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.st.Delete(ctx, projectKey(projectID)); err != nil {
+		c.log.WarnContext(ctx, "cache: UpdateSections delete", "err", err)
 	}
 	return p, nil
 }

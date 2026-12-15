@@ -490,6 +490,118 @@ func TestUpdate_InvalidPrefixReturnsError(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
+// UpdateSections (soft section toggles, growth-plan slice E)
+// ---------------------------------------------------------------------------
+
+func TestUpdateSections_MergesIntoSettings(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Sections"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	repo.projects[p.ID].Settings = map[string]any{
+		"theme":    "dark",
+		"sections": map[string]any{"mail": true},
+	}
+
+	updated, err := svc.UpdateSections(ctx, p.ID, map[string]bool{"sites": false})
+	if err != nil {
+		t.Fatalf("UpdateSections: %v", err)
+	}
+
+	// Other settings keys survive; the sections map merges, not replaces.
+	if updated.Settings["theme"] != "dark" {
+		t.Errorf("expected unrelated settings key preserved, got %v", updated.Settings["theme"])
+	}
+	sections, ok := updated.Settings["sections"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected settings[\"sections\"] to be a map, got %T", updated.Settings["sections"])
+	}
+	if sections["sites"] != false {
+		t.Errorf("expected sites=false, got %v", sections["sites"])
+	}
+	if sections["mail"] != true {
+		t.Errorf("expected omitted section key preserved, got %v", sections["mail"])
+	}
+}
+
+func TestUpdateSections_NilSettingsIsInitialized(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "NoSettings"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	repo.projects[p.ID].Settings = nil
+
+	updated, err := svc.UpdateSections(ctx, p.ID, map[string]bool{"environments": false})
+	if err != nil {
+		t.Fatalf("UpdateSections: %v", err)
+	}
+	sections, ok := updated.Settings["sections"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected settings[\"sections\"] to be a map, got %T", updated.Settings["sections"])
+	}
+	if sections["environments"] != false {
+		t.Errorf("expected environments=false, got %v", sections["environments"])
+	}
+}
+
+func TestUpdateSections_UnknownKeyReturnsErrSectionsInvalid(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Sections"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	_, err = svc.UpdateSections(ctx, p.ID, map[string]bool{"billing": false})
+	if !errors.Is(err, projectdom.ErrSectionsInvalid) {
+		t.Fatalf("expected ErrSectionsInvalid, got %v", err)
+	}
+}
+
+func TestUpdateSections_EmptyMapIsNoOp(t *testing.T) {
+	ctx := context.Background()
+	repo := newFakeProjectRepo()
+	svc := New(repo, nil, nil)
+
+	p, err := svc.Create(ctx, projectdom.CreateProjectInput{Name: "Sections"})
+	if err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	repo.projects[p.ID].Settings = map[string]any{"theme": "dark"}
+
+	updated, err := svc.UpdateSections(ctx, p.ID, map[string]bool{})
+	if err != nil {
+		t.Fatalf("UpdateSections: %v", err)
+	}
+	if _, ok := updated.Settings["sections"]; ok {
+		t.Errorf("expected no sections key written on empty update, got %v", updated.Settings["sections"])
+	}
+	if updated.Settings["theme"] != "dark" {
+		t.Errorf("expected settings untouched, got %v", updated.Settings)
+	}
+}
+
+func TestUpdateSections_ProjectNotFound(t *testing.T) {
+	ctx := context.Background()
+	svc := New(newFakeProjectRepo(), nil, nil)
+
+	_, err := svc.UpdateSections(ctx, uuid.New(), map[string]bool{"sites": false})
+	if !errors.Is(err, projectdom.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound, got %v", err)
+	}
+}
+
+// ---------------------------------------------------------------------------
 // Delete tests
 // ---------------------------------------------------------------------------
 

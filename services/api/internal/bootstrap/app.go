@@ -1074,6 +1074,11 @@ func New(cfg *config.Config) (*App, error) {
 			// still doesn't carry it and its mocks are unaffected (see
 			// WithProjectJevConfigService's doc comment).
 			handler.WithProjectJevConfigService(projectService, encryptor),
+			// Soft section toggles (growth-plan slice E): same cached-wrapper
+			// assertion trick as the Jev config service — UpdateSections drops the
+			// project cache entry the sidebar's nav reads, without projectdom.Service
+			// widening (see WithProjectSectionsService's doc comment).
+			handler.WithProjectSectionsService(projectService),
 		),
 		Task: handler.NewTaskHandler(taskService, viewService, activityService,
 			handler.WithTaskListScoper(authorizer),

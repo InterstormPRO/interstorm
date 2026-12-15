@@ -53,10 +53,12 @@ type stubProjectSvc struct {
 	addMember       func(ctx context.Context, projectID uuid.UUID, in projectdom.AddMemberInput) (*projectdom.ProjectMember, error)
 	removeMember    func(ctx context.Context, projectID, userID uuid.UUID) error
 	updateJevConfig func(ctx context.Context, projectID uuid.UUID, apiKey, baseURL, model *string) (*projectdom.Project, error)
+	updateSections  func(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error)
 
 	getByIDCalls         int
 	listMembersCalls     int
 	updateJevConfigCalls int
+	updateSectionsCalls  int
 }
 
 func (s *stubProjectSvc) List(ctx context.Context, page, pageSize int) ([]*projectdom.Project, int64, error) {
@@ -157,12 +159,22 @@ func (s *stubProjectSvc) RemoveMemberByMemberID(_ context.Context, _, _ uuid.UUI
 	return errors.New("not implemented in stub")
 }
 
-// UpdateJevConfig is the one method CachedService adds on top of
+// UpdateJevConfig is a method CachedService adds on top of
 // projectdom.Service, picked up by assertion — see NewCachedService.
 func (s *stubProjectSvc) UpdateJevConfig(ctx context.Context, projectID uuid.UUID, apiKey, baseURL, model *string) (*projectdom.Project, error) {
 	s.updateJevConfigCalls++
 	if s.updateJevConfig != nil {
 		return s.updateJevConfig(ctx, projectID, apiKey, baseURL, model)
+	}
+	return &projectdom.Project{ID: projectID}, nil
+}
+
+// UpdateSections is the second such method (growth-plan slice E) — soft
+// section toggles, also picked up by assertion.
+func (s *stubProjectSvc) UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error) {
+	s.updateSectionsCalls++
+	if s.updateSections != nil {
+		return s.updateSections(ctx, projectID, sections)
 	}
 	return &projectdom.Project{ID: projectID}, nil
 }
@@ -268,6 +280,38 @@ func TestCachedProject_UpdateJevConfig_InvalidatesGetByID(t *testing.T) {
 	// Must call the underlying service again (cache evicted).
 	if _, err := svc.GetByID(ctx, projectID); err != nil {
 		t.Fatalf("GetByID after UpdateJevConfig: %v", err)
+	}
+	if stub.getByIDCalls != 2 {
+		t.Fatalf("expected 2 stub calls, got %d", stub.getByIDCalls)
+	}
+}
+
+// TestCachedProject_UpdateSections_InvalidatesGetByID mirrors the Jev test:
+// the sidebar's nav visibility reads the project's settings through the
+// cached GetByID, so a toggle that didn't evict the project key would leave
+// the nav stale for up to projectTTL.
+func TestCachedProject_UpdateSections_InvalidatesGetByID(t *testing.T) {
+	ctx := context.Background()
+	projectID := uuid.New()
+	stub := &stubProjectSvc{}
+	svc := projectsvc.NewCachedService(stub, newCacheStore(t), projectTTL, discardLogger())
+
+	// Populate cache.
+	if _, err := svc.GetByID(ctx, projectID); err != nil {
+		t.Fatalf("initial GetByID: %v", err)
+	}
+
+	// UpdateSections should evict the project key.
+	if _, err := svc.UpdateSections(ctx, projectID, map[string]bool{"sites": false}); err != nil {
+		t.Fatalf("UpdateSections: %v", err)
+	}
+	if stub.updateSectionsCalls != 1 {
+		t.Fatalf("expected 1 stub UpdateSections call, got %d", stub.updateSectionsCalls)
+	}
+
+	// Must call the underlying service again (cache evicted).
+	if _, err := svc.GetByID(ctx, projectID); err != nil {
+		t.Fatalf("GetByID after UpdateSections: %v", err)
 	}
 	if stub.getByIDCalls != 2 {
 		t.Fatalf("expected 2 stub calls, got %d", stub.getByIDCalls)

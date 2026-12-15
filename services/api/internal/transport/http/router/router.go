@@ -936,6 +936,11 @@ func New(deps Deps) http.Handler {
 				r.With(require.ProjectOrWorkspace(iam.ActionProjectsRead)).Get("/", deps.Project.GetProject)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/", deps.Project.UpdateProject)
 				r.With(require.Project(iam.ActionProjectsDelete)).Delete("/", deps.Project.DeleteProject)
+				// Soft section toggles (growth-plan slice E): flip which of the
+				// project's optional sections (sites, environments, mail) appear
+				// in the sidebar. Merge-only, settings-scoped — same write gate
+				// as the project update itself.
+				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/sections", deps.Project.UpdateSections)
 				r.With(require.Project(iam.ActionProjectsWrite)).Patch("/jev-config", deps.Project.UpdateJevConfig)
 				r.With(require.Project(iam.ActionProjectsWrite)).Post("/jev-config/test", deps.Project.TestJevConfig)
 

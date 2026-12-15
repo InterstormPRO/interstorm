@@ -41,6 +41,14 @@ type projectJevConfigService interface {
 	UpdateJevConfig(ctx context.Context, projectID uuid.UUID, apiKey, baseURL, model *string) (*projectdom.Project, error)
 }
 
+// projectSectionsService is the minimal surface used to flip a project's soft
+// section toggles (growth-plan slice E) — same narrow-interface convention as
+// projectJevConfigService: bootstrap wires the cached wrapper, which
+// invalidates the project cache entry the sidebar's nav reads.
+type projectSectionsService interface {
+	UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error)
+}
+
 // ProjectsScoper is the part of *iam.Authorizer a list spanning projects uses
 // to learn, per project, which resources of a kind the caller may act on (see
 // ListScoper, which answers for one project).
@@ -65,6 +73,9 @@ type ProjectHandler struct {
 	userSvc      userServiceForStats
 	avatarSvc    attachmentdom.AvatarService
 	jevConfigSvc projectJevConfigService
+	// sectionsSvc flips the soft section toggles (growth-plan slice E); nil
+	// disables the endpoint the same way jevConfigSvc nil disables Jev config.
+	sectionsSvc projectSectionsService
 	// taskScoper limits the workspace open-task count to the tasks the caller
 	// may read in each project. Nil leaves it unscoped.
 	taskScoper ProjectsScoper
@@ -147,6 +158,18 @@ func WithProjectJevConfigService(svc projectJevConfigService, enc *secret.Encryp
 	return func(h *ProjectHandler) {
 		h.jevConfigSvc = svc
 		h.encryptor = enc
+	}
+}
+
+// WithProjectSectionsService wires the soft section-toggle update path
+// (growth-plan slice E). Passed separately from svc (projectdom.Service) for
+// the same reason as WithProjectJevConfigService: the method rides the cached
+// wrapper's narrow-interface assertion so the project cache entry the
+// sidebar's nav reads gets invalidated, without widening projectdom.Service
+// and every mock implementing it.
+func WithProjectSectionsService(svc projectSectionsService) ProjectHandlerOption {
+	return func(h *ProjectHandler) {
+		h.sectionsSvc = svc
 	}
 }
 
@@ -417,6 +440,35 @@ func (h *ProjectHandler) UpdateProject(w http.ResponseWriter, r *http.Request) {
 		TaskIDPrefix: req.TaskIDPrefix,
 		Settings:     req.Settings,
 	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, h.toProjectResponse(r.Context(), p))
+}
+
+// UpdateSections handles PATCH /projects/:projectId/sections — flips the
+// soft section toggles (growth-plan slice E) stored under the project's
+// settings["sections"]. A false value hides the section's sidebar entry only;
+// routes, data and live integrations keep working. Unknown section names come
+// back as PROJECT_SECTIONS_INVALID (400).
+func (h *ProjectHandler) UpdateSections(w http.ResponseWriter, r *http.Request) {
+	id, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if h.sectionsSvc == nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeInternalError, "section toggles are not available"))
+		return
+	}
+
+	var req dto.UpdateProjectSectionsRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+
+	p, err := h.sectionsSvc.UpdateSections(r.Context(), id, req.Sections)
 	if err != nil {
 		presenter.Error(w, r, err)
 		return

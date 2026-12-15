@@ -649,6 +649,120 @@ func TestUpdateProject_NotFound(t *testing.T) {
 	}
 }
 
+// ---------------------------------------------------------------------------
+// UpdateSections (soft section toggles, growth-plan slice E)
+// ---------------------------------------------------------------------------
+
+// fakeSectionsSvc stands in for the narrow projectSectionsService the handler
+// takes via WithProjectSectionsService — the cached wrapper in production,
+// a plain double here.
+type fakeSectionsSvc struct {
+	updateSections func(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error)
+}
+
+func (f *fakeSectionsSvc) UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error) {
+	if f.updateSections != nil {
+		return f.updateSections(ctx, projectID, sections)
+	}
+	return nil, projectdom.ErrNotFound
+}
+
+func newSectionsRouter(svc projectSectionsFixture) chi.Router {
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(&mockProjectSvc{}, adminAuthorizer(),
+		handler.WithProjectSectionsService(svc))
+	r.Patch("/projects/{projectId}/sections", h.UpdateSections)
+	return r
+}
+
+type projectSectionsFixture = interface {
+	UpdateSections(ctx context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error)
+}
+
+func TestUpdateSections_Success(t *testing.T) {
+	id := uuid.New()
+	var got map[string]bool
+	svc := &fakeSectionsSvc{
+		updateSections: func(_ context.Context, projectID uuid.UUID, sections map[string]bool) (*projectdom.Project, error) {
+			if projectID != id {
+				t.Errorf("expected project %s, got %s", id, projectID)
+			}
+			got = sections
+			return &projectdom.Project{ID: projectID, Name: "P"}, nil
+		},
+	}
+	r := newSectionsRouter(svc)
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/sections", id),
+		jsonBody(t, map[string]any{"sections": map[string]any{"sites": false}}))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if got["sites"] != false {
+		t.Errorf("expected sections[sites]=false forwarded to service, got %v", got)
+	}
+}
+
+func TestUpdateSections_UnknownKey(t *testing.T) {
+	id := uuid.New()
+	svc := &fakeSectionsSvc{
+		updateSections: func(_ context.Context, _ uuid.UUID, _ map[string]bool) (*projectdom.Project, error) {
+			return nil, projectdom.ErrSectionsInvalid
+		},
+	}
+	r := newSectionsRouter(svc)
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/sections", id),
+		jsonBody(t, map[string]any{"sections": map[string]any{"billing": false}}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "PROJECT_SECTIONS_INVALID" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestUpdateSections_BadID(t *testing.T) {
+	r := newSectionsRouter(&fakeSectionsSvc{})
+
+	w := do(t, r, http.MethodPatch, "/projects/not-a-uuid/sections",
+		jsonBody(t, map[string]any{"sections": map[string]any{"sites": false}}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", w.Code)
+	}
+}
+
+func TestUpdateSections_MalformedJSON(t *testing.T) {
+	id := uuid.New()
+	r := newSectionsRouter(&fakeSectionsSvc{
+		updateSections: func(_ context.Context, _ uuid.UUID, _ map[string]bool) (*projectdom.Project, error) {
+			t.Fatal("service should not be called for malformed JSON")
+			return nil, nil
+		},
+	})
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/sections", id),
+		bytes.NewBufferString("{bad json"))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", w.Code)
+	}
+}
+
+func TestUpdateSections_UnavailableWhenServiceNotWired(t *testing.T) {
+	id := uuid.New()
+	r := chi.NewRouter()
+	r.Use(adminClaimsMiddleware())
+	h := handler.NewProjectHandler(&mockProjectSvc{}, adminAuthorizer())
+	r.Patch("/projects/{projectId}/sections", h.UpdateSections)
+
+	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/sections", id),
+		jsonBody(t, map[string]any{"sections": map[string]any{"sites": false}}))
+	if w.Code != http.StatusInternalServerError {
+		t.Fatalf("expected 500, got %d", w.Code)
+	}
+}
+
 func TestDeleteProject_Success(t *testing.T) {
 	projID := uuid.New()
 	r := newProjectRouter(&mockProjectSvc{

@@ -407,6 +407,62 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, in projectdom.Update
 	return p, nil
 }
 
+// ProjectSectionKeys are the project sections whose sidebar visibility is a
+// soft toggle in the project's settings (growth-plan slice E): a false value
+// hides the nav entry, nothing else — API routes, data, live deploys and lead
+// webhooks keep working, and a direct URL still opens the page. An absent key
+// means enabled, so existing projects need no migration.
+var ProjectSectionKeys = []string{"sites", "environments", "mail"}
+
+// UpdateSections flips the soft section toggles stored under the project's
+// settings["sections"] map. It merges rather than replaces: keys the caller
+// omits keep their current value, and any other settings key is untouched.
+// Naming a section outside ProjectSectionKeys is ErrSectionsInvalid.
+func (s *Service) UpdateSections(ctx context.Context, id uuid.UUID, sections map[string]bool) (*projectdom.Project, error) {
+	p, err := s.repo.FindByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	for name := range sections {
+		known := false
+		for _, key := range ProjectSectionKeys {
+			if name == key {
+				known = true
+				break
+			}
+		}
+		if !known {
+			return nil, projectdom.ErrSectionsInvalid
+		}
+	}
+	if len(sections) == 0 {
+		return p, nil
+	}
+
+	next := make(map[string]any, len(sections)+2)
+	if current, ok := p.Settings["sections"].(map[string]any); ok {
+		for k, v := range current {
+			next[k] = v
+		}
+	}
+	for k, v := range sections {
+		next[k] = v
+	}
+	if p.Settings == nil {
+		p.Settings = map[string]any{}
+	}
+	p.Settings["sections"] = next
+
+	if err := s.repo.Update(ctx, p); err != nil {
+		return nil, err
+	}
+	s.record(ctx, p.ID, events.EntityProject, p.ID, TopicProjectUpdated, map[string]any{
+		"name":    p.Name,
+		"changes": []string{"sections"},
+	})
+	return p, nil
+}
+
 // projectChangedFields lists the fields an update touched, for the activity
 // log. Settings are not diffed — the log only says they changed.
 func projectChangedFields(in projectdom.UpdateProjectInput) []string {

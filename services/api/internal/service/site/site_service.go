@@ -292,6 +292,7 @@ func (s *Service) ListPublishTargets(ctx context.Context, projectID uuid.UUID) (
 		return nil, err
 	}
 	for _, t := range targets {
+		t.SecretSet = t.Secret != ""
 		t.Secret = ""
 	}
 	return targets, nil
@@ -333,6 +334,7 @@ func (s *Service) CreatePublishTarget(ctx context.Context, projectID uuid.UUID, 
 	if err := s.repo.CreatePublishTarget(ctx, target); err != nil {
 		return nil, err
 	}
+	target.SecretSet = target.Secret != ""
 	target.Secret = ""
 	return target, nil
 }
@@ -369,6 +371,7 @@ func (s *Service) UpdatePublishTarget(ctx context.Context, projectID, targetID u
 	if err := s.repo.UpdatePublishTarget(ctx, target); err != nil {
 		return nil, err
 	}
+	target.SecretSet = target.Secret != ""
 	target.Secret = ""
 	return target, nil
 }

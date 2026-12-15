@@ -41,6 +41,12 @@ type Service interface {
 
 	// ListDeploys returns one page of a site's deploy ledger, newest first.
 	ListDeploys(ctx context.Context, projectID, siteID uuid.UUID, limit, offset int) ([]*SiteDeploy, error)
+	// Publish builds the site in its environment (astro build) and ships the
+	// dist/ to the target, recording the attempt in the deploy ledger. The
+	// build+ship runs off the request path — Publish returns as soon as the
+	// pending ledger row exists and the caller polls the ledger for the
+	// terminal status.
+	Publish(ctx context.Context, projectID, siteID uuid.UUID, in PublishInput) (*SiteDeploy, error)
 
 	// --- Content (slice B — the CMS editor over the Astro collections) ---
 
@@ -104,4 +110,12 @@ type UpdatePublishTargetInput struct {
 	Name   *string
 	Config *json.RawMessage
 	Secret *string
+}
+
+// PublishInput carries the fields required to publish a site. TargetID is
+// required — a publish without a destination is rejected before the ledger
+// row exists.
+type PublishInput struct {
+	TargetID  uuid.UUID
+	CreatedBy *uuid.UUID
 }

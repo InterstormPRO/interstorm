@@ -102,7 +102,11 @@ type SitePublishTarget struct {
 	// Secret is the sealed credential (an SSH private key or password, a
 	// bearer token) — sealed by internal/platform/secret, never returned
 	// through DTOs. Empty means "no credential".
-	Secret    string
+	Secret string
+	// SecretSet is transient (never persisted): the service sets it before
+	// clearing Secret, so the HTTP layer can tell the UI "a credential is
+	// stored" without the sealed value ever crossing the boundary.
+	SecretSet bool
 	CreatedBy *uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time

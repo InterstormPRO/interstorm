@@ -1,0 +1,318 @@
+package sitesvc
+
+// The publish half of the Site service (slice C of the Astro Sites plan):
+// Publish builds the site inside its environment (astro build), pulls the
+// dist/ archive back over the same exec surface the content pipeline uses
+// and ships it to a publish target — SSH (tar over an exec session) or
+// HTTP (multipart upload) — recording every attempt in the deploy ledger
+// (site_deploys). The build+ship runs off the request path: Publish returns
+// as soon as the pending ledger row exists and the caller polls the ledger
+// for the terminal status, the same posture as provisioning.
+
+import (
+	"bytes"
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	gossh "golang.org/x/crypto/ssh"
+
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+)
+
+// deployPassTimeout bounds one background build+ship pass. An Astro build
+// plus an upload of a typical static site lands well under it; the budget
+// only ever cuts off a runaway.
+const deployPassTimeout = 10 * time.Minute
+
+// maxDistArchiveBytes caps the dist archive a publish may carry (~60 MB of
+// gzip — far beyond any Astro starter site). A bigger output means something
+// went wrong in the build; refusing it beats streaming it over exec.
+const maxDistArchiveBytes = 80 * 1024 * 1024
+
+// decryptSecret unseals a target credential. Plaintext pass-through when no
+// encryptor is configured — the mirror of encryptSecret.
+func (s *Service) decryptSecret(sealed string) (string, error) {
+	if sealed == "" {
+		return "", nil
+	}
+	if s.encryptor == nil {
+		return sealed, nil
+	}
+	return s.encryptor.Decrypt(sealed)
+}
+
+// Publish validates the request, writes the pending ledger row and starts
+// the background build+ship pass. The HTTP surface stays fast: the deploy's
+// lifecycle (pending → running → success/failed) lives in the ledger.
+func (s *Service) Publish(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.PublishInput) (*sitedom.SiteDeploy, error) {
+	if in.TargetID == uuid.Nil {
+		return nil, sitedom.ErrPublishTargetRequired
+	}
+	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	if site.Status != sitedom.StatusReady {
+		return nil, sitedom.ErrSiteNotReady
+	}
+	target, err := s.repo.FindVisiblePublishTarget(ctx, projectID, in.TargetID)
+	if err != nil {
+		return nil, err
+	}
+
+	// The commit SHA is best effort: a site without a Git workspace simply
+	// publishes its working tree with an empty SHA.
+	commitSHA := ""
+	if s.contentEnv != nil && site.EnvironmentID != nil {
+		dir := siteProjectDirRoot + "/" + site.Slug
+		out, _, shaErr := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, *site.EnvironmentID,
+			[]string{"bash", "-lc", "cd " + shellQuote(dir) + " && git rev-parse HEAD 2>/dev/null || true"})
+		if shaErr == nil {
+			commitSHA = strings.TrimSpace(out)
+		}
+	}
+
+	deploy := &sitedom.SiteDeploy{
+		ID:       uuid.New(),
+		SiteID:   site.ID,
+		TargetID: &target.ID,
+		// Explicit status — the ledger's enum invariant, the same rule the
+		// site row follows.
+		Status:    sitedom.DeployStatusPending,
+		CommitSHA: commitSHA,
+		CreatedBy: in.CreatedBy,
+		CreatedAt: s.now(),
+		UpdatedAt: s.now(),
+	}
+	if err := s.repo.CreateDeploy(ctx, deploy); err != nil {
+		return nil, err
+	}
+
+	// The pass runs on its own context — an HTTP client hanging up must not
+	// kill a build that is already halfway through.
+	go func() {
+		passCtx, cancel := context.WithTimeout(context.Background(), deployPassTimeout)
+		defer cancel()
+		s.runDeployPass(passCtx, site, target, deploy)
+	}()
+	return deploy, nil
+}
+
+// runDeployPass drives one ledger row to a terminal status: running, then
+// success or failed with the failure message in the ledger.
+func (s *Service) runDeployPass(ctx context.Context, site *sitedom.Site, target *sitedom.SitePublishTarget, deploy *sitedom.SiteDeploy) {
+	err := s.executeDeploy(ctx, site, target, deploy)
+	if err != nil {
+		errMsg := err.Error()
+		if uerr := s.repo.UpdateDeployStatus(context.Background(), deploy.ID, sitedom.DeployStatusFailed, &errMsg); uerr != nil {
+			err = errors.Join(err, uerr)
+		}
+		return
+	}
+	if err := s.repo.UpdateDeployStatus(context.Background(), deploy.ID, sitedom.DeployStatusSuccess, nil); err != nil {
+		return
+	}
+	s.record(context.Background(), site, events.TopicSitePublished)
+}
+
+// executeDeploy is the build+ship body: wait for the environment, build,
+// pull dist/ back, ship it to the target.
+func (s *Service) executeDeploy(ctx context.Context, site *sitedom.Site, target *sitedom.SitePublishTarget, deploy *sitedom.SiteDeploy) error {
+	if err := s.repo.UpdateDeployStatus(ctx, deploy.ID, sitedom.DeployStatusRunning, nil); err != nil {
+		return err
+	}
+	if s.contentEnv == nil || site.EnvironmentID == nil {
+		return fmt.Errorf("%w: the publish pipeline has no environment access", sitedom.ErrPublishFailed)
+	}
+	env, err := waitEnvironmentRunning(ctx, s.contentEnv, site, contentEnvWaitTimeout, contentEnvPollInterval)
+	if err != nil {
+		return fmt.Errorf("%w: %v", sitedom.ErrPublishFailed, err)
+	}
+	dir := siteProjectDirRoot + "/" + site.Slug
+
+	archive, err := s.buildDistArchive(ctx, site, env, dir)
+	if err != nil {
+		return err
+	}
+
+	secret, err := s.decryptSecret(target.Secret)
+	if err != nil {
+		return fmt.Errorf("%w: unseal target credential: %v", sitedom.ErrPublishFailed, err)
+	}
+	switch target.Kind {
+	case sitedom.TargetKindSSH:
+		var cfg sshTargetConfig
+		if err := json.Unmarshal(target.Config, &cfg); err != nil {
+			return fmt.Errorf("%w: parse ssh target config: %v", sitedom.ErrPublishFailed, err)
+		}
+		if err := shipDistSSH(ctx, &cfg, secret, archive); err != nil {
+			return err
+		}
+	case sitedom.TargetKindHTTP:
+		var cfg httpTargetConfig
+		if err := json.Unmarshal(target.Config, &cfg); err != nil {
+			return fmt.Errorf("%w: parse http target config: %v", sitedom.ErrPublishFailed, err)
+		}
+		if err := shipDistHTTP(ctx, &cfg, secret, archive); err != nil {
+			return err
+		}
+	default:
+		return fmt.Errorf("%w: unknown target kind %q", sitedom.ErrPublishFailed, target.Kind)
+	}
+	return nil
+}
+
+// buildDistArchive runs astro build in the site's workspace and pulls the
+// dist/ archive back as a gzip tarball over exec stdout. Build output goes
+// to a log file inside the environment so stdout stays a clean two-part
+// stream: the commit marker line, then the base64 archive.
+func (s *Service) buildDistArchive(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir string) ([]byte, error) {
+	script := fmt.Sprintf(`set -e
+cd %s
+if ! npm run build >/tmp/astro-build.log 2>&1; then
+  echo BUILD_FAILED
+  tail -c 2000 /tmp/astro-build.log
+  exit 1
+fi
+if [ ! -d dist ]; then
+  echo BUILD_FAILED
+  echo 'build produced no dist/ directory'
+  exit 1
+fi
+tar -czf - dist | base64 -w0
+echo`, shellQuote(dir))
+	out, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script})
+	if err != nil {
+		return nil, fmt.Errorf("%w: build: %v", sitedom.ErrPublishFailed, err)
+	}
+	if exitCode != 0 {
+		return nil, fmt.Errorf("%w: build failed (exit %d): %s", sitedom.ErrPublishFailed, exitCode, tailOutput(out))
+	}
+	trimmed := strings.TrimSpace(out)
+	if strings.HasPrefix(trimmed, "BUILD_FAILED") {
+		return nil, fmt.Errorf("%w: %s", sitedom.ErrPublishFailed, tailOutput(trimmed))
+	}
+	if len(trimmed) > maxDistArchiveBytes {
+		return nil, fmt.Errorf("%w: dist archive is too large (%d bytes)", sitedom.ErrPublishFailed, len(trimmed))
+	}
+	archive, err := base64.StdEncoding.DecodeString(trimmed)
+	if err != nil {
+		return nil, fmt.Errorf("%w: malformed build output: %v", sitedom.ErrPublishFailed, err)
+	}
+	return archive, nil
+}
+
+// shipDistHTTP uploads the archive to an HTTP target as a multipart form —
+// the field 'dist' carries the gzip tarball; the sealed secret, when
+// present, travels as a bearer token. The target URL is operator-configured
+// publish config (the same trust domain an SSH host is), so no allowlist
+// applies — but redirects are refused: a target that answers 3xx would
+// otherwise steer the upload somewhere the operator never configured.
+func shipDistHTTP(ctx context.Context, cfg *httpTargetConfig, secret string, archive []byte) error {
+	method := strings.ToUpper(strings.TrimSpace(cfg.Method))
+	if method == "" {
+		method = "POST"
+	}
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	part, err := mw.CreateFormFile("dist", "dist.tar.gz")
+	if err != nil {
+		return fmt.Errorf("%w: build upload: %v", sitedom.ErrPublishFailed, err)
+	}
+	if _, err := part.Write(archive); err != nil {
+		return fmt.Errorf("%w: build upload: %v", sitedom.ErrPublishFailed, err)
+	}
+	if err := mw.Close(); err != nil {
+		return fmt.Errorf("%w: build upload: %v", sitedom.ErrPublishFailed, err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, strings.TrimSpace(cfg.URL), &body)
+	if err != nil {
+		return fmt.Errorf("%w: build upload request: %v", sitedom.ErrPublishFailed, err)
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	if secret != "" {
+		req.Header.Set("Authorization", "Bearer "+secret)
+	}
+	client := &http.Client{
+		Timeout: 2 * time.Minute,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: http target unreachable: %v", sitedom.ErrPublishFailed, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		tail, _ := io.ReadAll(io.LimitReader(resp.Body, 2000))
+		return fmt.Errorf("%w: http target answered %d: %s", sitedom.ErrPublishFailed, resp.StatusCode, strings.TrimSpace(string(tail)))
+	}
+	return nil
+}
+
+// shipDistSSH places the archive on an SSH target: one exec session runs
+// mkdir -p + tar -xzf - with the gzip tarball streamed through stdin. The
+// sealed secret is a private key (PEM) or, when it isn't one, a password.
+// Host keys are accepted as-is for MVP — the target's host:port is operator
+// config, not attacker input (a known-hosts store is a later refinement).
+func shipDistSSH(ctx context.Context, cfg *sshTargetConfig, secret string, archive []byte) error {
+	addr := net.JoinHostPort(strings.TrimSpace(cfg.Host), fmt.Sprintf("%d", cfg.Port))
+	authConfig := &gossh.ClientConfig{
+		User:            strings.TrimSpace(cfg.User),
+		HostKeyCallback: gossh.InsecureIgnoreHostKey(), //nolint:gosec — see the doc comment
+		Timeout:         30 * time.Second,
+	}
+	if signer, err := gossh.ParsePrivateKey([]byte(secret)); err == nil {
+		authConfig.Auth = []gossh.AuthMethod{gossh.PublicKeys(signer)}
+	} else if secret != "" {
+		authConfig.Auth = []gossh.AuthMethod{gossh.Password(secret)}
+	}
+
+	client, err := gossh.Dial("tcp", addr, authConfig)
+	if err != nil {
+		return fmt.Errorf("%w: ssh target unreachable: %v", sitedom.ErrPublishFailed, err)
+	}
+	defer client.Close()
+
+	session, err := client.NewSession()
+	if err != nil {
+		return fmt.Errorf("%w: ssh session: %v", sitedom.ErrPublishFailed, err)
+	}
+	defer session.Close()
+
+	stdin, err := session.StdinPipe()
+	if err != nil {
+		return fmt.Errorf("%w: ssh stdin: %v", sitedom.ErrPublishFailed, err)
+	}
+	var stderr bytes.Buffer
+	session.Stderr = &stderr
+
+	cmd := fmt.Sprintf("mkdir -p %s && tar -xzf - -C %s", shellQuote(cfg.Path), shellQuote(cfg.Path))
+	if err := session.Start(cmd); err != nil {
+		return fmt.Errorf("%w: ssh exec: %v", sitedom.ErrPublishFailed, err)
+	}
+	if _, err := stdin.Write(archive); err != nil {
+		return fmt.Errorf("%w: ssh upload: %v", sitedom.ErrPublishFailed, err)
+	}
+	if err := stdin.Close(); err != nil {
+		return fmt.Errorf("%w: ssh upload: %v", sitedom.ErrPublishFailed, err)
+	}
+	if err := session.Wait(); err != nil {
+		return fmt.Errorf("%w: ssh extract failed: %v: %s", sitedom.ErrPublishFailed, err, strings.TrimSpace(stderr.String()))
+	}
+	return nil
+}

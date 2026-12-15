@@ -713,6 +713,10 @@ const (
 	CodePublishTargetConfigInvalid Code = "PUBLISH_TARGET_CONFIG_INVALID"
 	// CodeDeployNotFound indicates the requested deploy ledger row does not exist.
 	CodeDeployNotFound Code = "DEPLOY_NOT_FOUND"
+	// CodePublishFailed indicates the publish pass failed — a failed astro build in the site's environment or a refused/failed ship to the target.
+	CodePublishFailed Code = "PUBLISH_FAILED"
+	// CodePublishTargetRequired indicates the publish request carried no target.
+	CodePublishTargetRequired Code = "PUBLISH_TARGET_REQUIRED"
 	// CodeContentCollectionNotFound indicates the site has no content collection with this name (the schema dump is the source of truth).
 	CodeContentCollectionNotFound Code = "CONTENT_COLLECTION_NOT_FOUND"
 	// CodeContentPathInvalid indicates the content entry path is empty, absolute, traverses out of the collection or carries an unknown extension.

@@ -116,3 +116,96 @@ func ContentCollectionFromEntity(c sitedom.ContentCollection) ContentCollectionR
 	}
 	return ContentCollectionResponse{Name: c.Name, Schema: c.Schema, EntryPaths: paths}
 }
+
+// -------------------------------------------------------------------------
+// Publish DTOs (publish targets and the deploy ledger)
+// -------------------------------------------------------------------------
+
+// PublishTargetResponse is the public view of a publish target. The sealed
+// credential never travels here — secret_set only says whether one is
+// stored, and the config carries the non-secret half (host/port/user/path
+// for ssh, method/url for http).
+type PublishTargetResponse struct {
+	ID        uuid.UUID       `json:"id"`
+	ProjectID *uuid.UUID      `json:"project_id"`
+	Name      string          `json:"name"`
+	Kind      string          `json:"kind"`
+	Config    json.RawMessage `json:"config"`
+	SecretSet bool            `json:"secret_set"`
+	CreatedAt time.Time       `json:"created_at"`
+	UpdatedAt time.Time       `json:"updated_at"`
+}
+
+// CreatePublishTargetRequest is the body for POST
+// /projects/:projectId/publish-targets. Config is the non-secret half
+// validated against Kind by the service; Secret is the raw credential —
+// sealed before it reaches storage, never returned.
+type CreatePublishTargetRequest struct {
+	Name   string          `json:"name" binding:"required"`
+	Kind   string          `json:"kind" binding:"required"`
+	Config json.RawMessage `json:"config" binding:"required"`
+	Secret string          `json:"secret"`
+}
+
+// UpdatePublishTargetRequest is the body for PATCH
+// /projects/:projectId/publish-targets/:targetId. A nil Secret keeps the
+// stored credential; Kind is immutable and absent from the body.
+type UpdatePublishTargetRequest struct {
+	Name   *string          `json:"name"`
+	Config *json.RawMessage `json:"config"`
+	Secret *string          `json:"secret"`
+}
+
+// PublishTargetFromEntity maps a SitePublishTarget to its response view —
+// the service clears Secret before returning, so secret_set reads the
+// entity's stored flag rather than the (cleared) credential.
+func PublishTargetFromEntity(t *sitedom.SitePublishTarget, secretSet bool) PublishTargetResponse {
+	return PublishTargetResponse{
+		ID:        t.ID,
+		ProjectID: t.ProjectID,
+		Name:      t.Name,
+		Kind:      t.Kind,
+		Config:    t.Config,
+		SecretSet: secretSet,
+		CreatedAt: t.CreatedAt,
+		UpdatedAt: t.UpdatedAt,
+	}
+}
+
+// PublishSiteRequest is the body for POST
+// /projects/:projectId/sites/:siteId/publish — the destination of one
+// publish pass.
+type PublishSiteRequest struct {
+	TargetID uuid.UUID `json:"target_id" binding:"required"`
+}
+
+// DeployResponse is one deploy ledger row — the history of "what was
+// published where, and how it ended". target_id goes null once the target
+// row was deleted; commit_sha stays empty when the publish ran against
+// uncommitted working-tree state.
+type DeployResponse struct {
+	ID           uuid.UUID  `json:"id"`
+	SiteID       uuid.UUID  `json:"site_id"`
+	TargetID     *uuid.UUID `json:"target_id"`
+	CommitSHA    string     `json:"commit_sha"`
+	Status       string     `json:"status"`
+	ErrorMessage *string    `json:"error_message"`
+	CreatedBy    *uuid.UUID `json:"created_by"`
+	CreatedAt    time.Time  `json:"created_at"`
+	UpdatedAt    time.Time  `json:"updated_at"`
+}
+
+// DeployFromEntity maps a SiteDeploy to its response view.
+func DeployFromEntity(d *sitedom.SiteDeploy) DeployResponse {
+	return DeployResponse{
+		ID:           d.ID,
+		SiteID:       d.SiteID,
+		TargetID:     d.TargetID,
+		CommitSHA:    d.CommitSHA,
+		Status:       d.Status,
+		ErrorMessage: d.ErrorMessage,
+		CreatedBy:    d.CreatedBy,
+		CreatedAt:    d.CreatedAt,
+		UpdatedAt:    d.UpdatedAt,
+	}
+}

@@ -298,3 +298,174 @@ func (h *SiteHandler) SaveContentEntry(w http.ResponseWriter, r *http.Request) {
 	}
 	presenter.OK(w, r, dto.ContentEntryResponse{Collection: chi.URLParam(r, "collection"), Path: req.Path, Data: req.Data})
 }
+
+// -------------------------------------------------------------------------
+// Publish (publish targets and the deploy ledger — slice C)
+// -------------------------------------------------------------------------
+
+// ListPublishTargets handles GET /projects/:projectId/publish-targets — the
+// targets visible to the project: the workspace-wide rows plus its own.
+// Sealed credentials never travel here (secret_set only). Gated on
+// connections:read — the same permission that already covers connector
+// credentials (decision 6 of the architecture plan).
+func (h *SiteHandler) ListPublishTargets(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	targets, err := h.svc.ListPublishTargets(r.Context(), projectID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.PublishTargetResponse, 0, len(targets))
+	for _, t := range targets {
+		resp = append(resp, dto.PublishTargetFromEntity(t, t.SecretSet))
+	}
+	presenter.OK(w, r, map[string]any{"items": resp})
+}
+
+// CreatePublishTarget handles POST /projects/:projectId/publish-targets.
+// The target is registered project-scoped; the raw secret is sealed by the
+// service and never returned.
+func (h *SiteHandler) CreatePublishTarget(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.CreatePublishTargetRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	target, err := h.svc.CreatePublishTarget(r.Context(), projectID, sitedom.CreatePublishTargetInput{
+		Name:      req.Name,
+		Kind:      req.Kind,
+		Config:    req.Config,
+		Secret:    req.Secret,
+		Workspace: false,
+		CreatedBy: &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.PublishTargetFromEntity(target, target.SecretSet))
+}
+
+// UpdatePublishTarget handles PATCH /projects/:projectId/publish-targets/
+// :targetId — name/config/secret are the mutable fields; the kind is
+// immutable.
+func (h *SiteHandler) UpdatePublishTarget(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	targetID, err := parseParamUUID(r, "targetId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdatePublishTargetRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	target, err := h.svc.UpdatePublishTarget(r.Context(), projectID, targetID, sitedom.UpdatePublishTargetInput{
+		Name:   req.Name,
+		Config: req.Config,
+		Secret: req.Secret,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.PublishTargetFromEntity(target, target.SecretSet))
+}
+
+// DeletePublishTarget handles DELETE /projects/:projectId/publish-targets/
+// :targetId — soft delete; existing deploys keep their history via the SET
+// NULL link.
+func (h *SiteHandler) DeletePublishTarget(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	targetID, err := parseParamUUID(r, "targetId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeletePublishTarget(r.Context(), projectID, targetID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.NoContent(w)
+}
+
+// PublishSite handles POST /projects/:projectId/sites/:siteId/publish — the
+// deploy ledger row is created pending and the build+ship pass runs off the
+// request path; clients poll the deploys list for the terminal status.
+func (h *SiteHandler) PublishSite(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.PublishSiteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	deploy, err := h.svc.Publish(r.Context(), projectID, siteID, sitedom.PublishInput{
+		TargetID:  req.TargetID,
+		CreatedBy: &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.DeployFromEntity(deploy))
+}
+
+// ListDeploys handles GET /projects/:projectId/sites/:siteId/deploys — one
+// page of the site's deploy ledger, newest first:
+//   - page_size=<1-100>  (default 30)
+//   - page=<n>           1-indexed page (default 1)
+func (h *SiteHandler) ListDeploys(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 30, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	page, err := parsePage(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	deploys, err := h.svc.ListDeploys(r.Context(), projectID, siteID, pageSize, pageOffset(page, pageSize))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.DeployResponse, 0, len(deploys))
+	for _, d := range deploys {
+		resp = append(resp, dto.DeployFromEntity(d))
+	}
+	presenter.OK(w, r, map[string]any{
+		"items":     resp,
+		"page_size": pageSize,
+		"page":      page,
+	})
+}

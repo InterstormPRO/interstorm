@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
+	"sync"
 	"testing"
 	"time"
 
@@ -23,6 +25,10 @@ type fakeSiteRepo struct {
 	deploys  map[uuid.UUID]*sitedom.SiteDeploy
 	envLinks map[uuid.UUID]*uuid.UUID
 	schemas  map[uuid.UUID]*sitedom.ContentSchemaDump
+
+	// mu guards deploys — the publish pass updates ledger rows from its own
+	// goroutine while tests poll them.
+	mu sync.Mutex
 
 	createErr error
 	// claims records how many times the worker's claim ran.
@@ -222,17 +228,59 @@ func (f *fakeSiteRepo) SoftDeletePublishTarget(_ context.Context, id uuid.UUID) 
 	return nil
 }
 
-func (f *fakeSiteRepo) ListDeploys(_ context.Context, _ uuid.UUID, limit, offset int) ([]*sitedom.SiteDeploy, error) {
-	return nil, nil
+// The deploy methods are the real thing under mu: the publish pass runs on
+// its own goroutine, so a test polling the ledger must not race the pass's
+// status writes (the same copy-instead-of-store posture the target methods
+// take).
+func (f *fakeSiteRepo) ListDeploys(_ context.Context, siteID uuid.UUID, limit, offset int) ([]*sitedom.SiteDeploy, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*sitedom.SiteDeploy
+	for _, d := range f.deploys {
+		if d.SiteID == siteID {
+			c := *d
+			out = append(out, &c)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	if offset >= len(out) {
+		return nil, nil
+	}
+	out = out[offset:]
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
 }
 
 func (f *fakeSiteRepo) CreateDeploy(_ context.Context, d *sitedom.SiteDeploy) error {
-	f.deploys[d.ID] = d
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := *d
+	f.deploys[d.ID] = &c
 	return nil
 }
 
-func (f *fakeSiteRepo) UpdateDeployStatus(_ context.Context, _ uuid.UUID, _ string, _ *string) error {
+func (f *fakeSiteRepo) UpdateDeployStatus(_ context.Context, id uuid.UUID, status string, errMsg *string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if d, ok := f.deploys[id]; ok {
+		d.Status = status
+		d.ErrorMessage = errMsg
+		d.UpdatedAt = time.Now()
+	}
 	return nil
+}
+
+// deploySnapshot returns a copy of one ledger row for test polling.
+func (f *fakeSiteRepo) deploySnapshot(id uuid.UUID) (sitedom.SiteDeploy, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.deploys[id]
+	if !ok {
+		return sitedom.SiteDeploy{}, false
+	}
+	return *d, true
 }
 
 // -------------------------------------------------------------------------

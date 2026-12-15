@@ -1780,6 +1780,30 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/collections", deps.Site.ListContentCollections)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/{collection}/entry", deps.Site.GetContentEntry)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/content/{collection}/entry", deps.Site.SaveContentEntry)
+						// Publish (slice C): the build+ship trigger and the deploy
+						// ledger. A publish touches the workspace (astro build) and
+						// ships to an external target, so it sits on sites:write;
+						// the ledger is the site's own history and reads under
+						// sites:read.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/publish", deps.Site.PublishSite)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/deploys", deps.Site.ListDeploys)
+					})
+				}
+
+				// Publish targets (slice C) — the destinations a built site can be
+				// shipped to (ssh/http). They reuse the connections permissions: a
+				// target is a credential-bearing integration exactly like a
+				// connector (decision 6 of the architecture plan). Listing shows
+				// the workspace-wide rows plus the project's own; creates register
+				// project-scoped targets.
+				if deps.Site != nil {
+					r.Route("/publish-targets", func(r chi.Router) {
+						read := require.Project(iam.ActionConnectionsRead)
+						write := require.Project(iam.ActionConnectionsWrite)
+						r.With(read).Get("/", deps.Site.ListPublishTargets)
+						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.Site.CreatePublishTarget)
+						r.With(write, httpmw.RequireJSONContentType()).Patch("/{targetId}", deps.Site.UpdatePublishTarget)
+						r.With(write).Delete("/{targetId}", deps.Site.DeletePublishTarget)
 					})
 				}
 

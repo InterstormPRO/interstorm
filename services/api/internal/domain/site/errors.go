@@ -36,6 +36,12 @@ var (
 // Deploy errors
 var (
 	ErrDeployNotFound = errors.New("site deploy not found")
+	// ErrPublishFailed wraps a failed publish pass — a failed astro build in
+	// the site's environment or a refused/failed ship to the target. The
+	// output tail travels in the wrapped error for the deploy ledger.
+	ErrPublishFailed = errors.New("site publish failed")
+	// ErrPublishTargetRequired rejects a publish without a destination.
+	ErrPublishTargetRequired = errors.New("publish target is required")
 )
 
 // Content errors (slice B — the CMS editor over the Astro content

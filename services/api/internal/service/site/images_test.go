@@ -9,9 +9,27 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 )
+
+// fakeImageGenerator is the slice K seam's test double: it records the input
+// and answers with fixed bytes (or a stored error).
+type fakeImageGenerator struct {
+	in  imagegendom.GenerateInput
+	img *imagegendom.GeneratedImage
+	err error
+}
+
+func (f *fakeImageGenerator) Generate(_ context.Context, in imagegendom.GenerateInput) (*imagegendom.GeneratedImage, error) {
+	f.in = in
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.img, nil
+}
 
 func TestValidateSiteImageName(t *testing.T) {
 	valid := []string{"hero.jpg", "photo.jpeg", "logo.png", "pic.webp", "anim.gif", "icon.svg", "shot.avif"}
@@ -122,6 +140,101 @@ func TestUploadSiteImageTooLarge(t *testing.T) {
 	})
 	if !errors.Is(err, sitedom.ErrSiteImageTooLarge) {
 		t.Fatalf("expected ErrSiteImageTooLarge, got %v", err)
+	}
+}
+
+// TestGenerateSiteImage proves the AI entry (slice K) shares the upload's
+// landing path: the prompt rides the provider seam, the returned bytes go
+// through the chunked staging and the write script, and the library answers
+// with the written entry.
+func TestGenerateSiteImage(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"node /tmp/paca-site-content/images-write.mjs": func(string) (string, int, error) {
+				return `{"ok":true,"name":"hero.png","size":3}`, 0, nil
+			},
+		},
+	}
+	svc, _, site := contentReadySite(t, envs)
+	gen := &fakeImageGenerator{img: &imagegendom.GeneratedImage{Data: []byte("abc"), Extension: "png"}}
+	svc.WithImageGen(gen)
+	image, err := svc.GenerateSiteImage(context.Background(), site.ProjectID, site.ID, sitedom.GenerateSiteImageInput{
+		Prompt: "a hero shot",
+		Size:   "1024x1024",
+	})
+	if err != nil {
+		t.Fatalf("GenerateSiteImage: %v", err)
+	}
+	if gen.in.Prompt != "a hero shot" || gen.in.Size != "1024x1024" {
+		t.Fatalf("generator received %+v", gen.in)
+	}
+	if image.Name != "hero.png" || image.URL != "/images/hero.png" || image.Size != 3 {
+		t.Fatalf("unexpected generated image: %+v", image)
+	}
+	var staged, written bool
+	for _, script := range envs.execs {
+		if strings.Contains(script, "paca-image-upload.b64") {
+			staged = true
+		}
+		if strings.Contains(script, "node /tmp/paca-site-content/images-write.mjs") {
+			written = true
+		}
+	}
+	if !staged || !written {
+		t.Fatalf("expected staging appends and the write exec, got %v", envs.execs)
+	}
+}
+
+// TestGenerateSiteImageUnavailable covers both halves of "no provider": the
+// service wired without the seam, and a seam that reports the instance has
+// none configured — neither may touch the environment.
+func TestGenerateSiteImageUnavailable(t *testing.T) {
+	envs := &fakeContentEnvs{env: runningEnv()}
+	svc, _, site := contentReadySite(t, envs)
+	_, err := svc.GenerateSiteImage(context.Background(), site.ProjectID, site.ID, sitedom.GenerateSiteImageInput{Prompt: "x"})
+	if !errors.Is(err, sitedom.ErrSiteImageGenUnavailable) {
+		t.Fatalf("expected ErrSiteImageGenUnavailable, got %v", err)
+	}
+	svc.WithImageGen(&fakeImageGenerator{err: imagegendom.ErrNotConfigured})
+	_, err = svc.GenerateSiteImage(context.Background(), site.ProjectID, site.ID, sitedom.GenerateSiteImageInput{Prompt: "x"})
+	if !errors.Is(err, sitedom.ErrSiteImageGenUnavailable) {
+		t.Fatalf("expected the provider's refusal to map to ErrSiteImageGenUnavailable, got %v", err)
+	}
+	if len(envs.execs) != 0 {
+		t.Fatalf("expected no exec when generation is unavailable, got %v", envs.execs)
+	}
+}
+
+// TestGenerateSiteImageProviderFailure keeps the two failure answers apart:
+// a configured provider that fails lands on ErrSiteImageGenFailed.
+func TestGenerateSiteImageProviderFailure(t *testing.T) {
+	envs := &fakeContentEnvs{env: runningEnv()}
+	svc, _, site := contentReadySite(t, envs)
+	svc.WithImageGen(&fakeImageGenerator{err: errors.New("provider unreachable")})
+	_, err := svc.GenerateSiteImage(context.Background(), site.ProjectID, site.ID, sitedom.GenerateSiteImageInput{Prompt: "x"})
+	if !errors.Is(err, sitedom.ErrSiteImageGenFailed) {
+		t.Fatalf("expected ErrSiteImageGenFailed, got %v", err)
+	}
+}
+
+func TestGeneratedImageName(t *testing.T) {
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	if name, err := generatedImageName("", "png", now); err != nil || name != "generated-20260102-030405.png" {
+		t.Fatalf("default name = %q, %v", name, err)
+	}
+	if name, err := generatedImageName("hero", ".jpeg", now); err != nil || name != "hero.jpeg" {
+		t.Fatalf("extension-less name = %q, %v", name, err)
+	}
+	if name, err := generatedImageName("logo.svg", "png", now); err != nil || name != "logo.svg" {
+		t.Fatalf("explicit name wins = %q, %v", name, err)
+	}
+	// A sniffed type outside the whitelist lands as .png.
+	if name, err := generatedImageName("", "bmp", now); err != nil || !strings.HasSuffix(name, ".png") {
+		t.Fatalf("unknown type = %q, %v", name, err)
+	}
+	if _, err := generatedImageName("../evil", "png", now); !errors.Is(err, sitedom.ErrSiteImageInvalid) {
+		t.Fatalf("expected the name validation to guard the generated name, got %v", err)
 	}
 }
 

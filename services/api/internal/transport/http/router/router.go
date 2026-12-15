@@ -1810,6 +1810,14 @@ func New(deps Deps) http.Handler {
 						// bytes (base64) through this read-only endpoint.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/images/{imageName}/content", deps.Site.GetSiteImageContent)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/images", deps.Site.UploadSiteImage)
+						// The AI entry (slice K): generation runs server-side on
+						// the admin-configured provider, the finished bytes land
+						// through the upload's write + auto-commit path.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/images/generate", deps.Site.GenerateSiteImage)
+						// The agent landing half of "Править с ИИ" (slice K):
+						// commits and pushes the whole workspace so the
+						// auto-deploy trigger picks the AI edits up.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/commit", deps.Site.CommitSiteWorkspace)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/images/{imageName}/metadata", deps.Site.UpdateSiteImageMetadata)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/images/{imageName}", deps.Site.DeleteSiteImage)
 						// Publish (slice C): the build+ship trigger and the deploy

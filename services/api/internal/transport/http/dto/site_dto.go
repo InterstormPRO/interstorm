@@ -240,6 +240,23 @@ type UploadSiteImageRequest struct {
 	ContentB64 string `json:"content_base64" binding:"required"`
 }
 
+// GenerateSiteImageRequest is the body for POST
+// .../sites/:siteId/images/generate (slice K): the prompt plus an optional
+// exact library filename and WxH size — the provider default applies when
+// the size is empty.
+type GenerateSiteImageRequest struct {
+	Prompt string `json:"prompt" binding:"required"`
+	Name   string `json:"name"`
+	Size   string `json:"size"`
+}
+
+// CommitSiteWorkspaceRequest is the body for POST
+// .../sites/:siteId/commit (slice K): the commit message an agent turn
+// leaves on the workspace. Empty falls back to a default.
+type CommitSiteWorkspaceRequest struct {
+	Message string `json:"message"`
+}
+
 // UpdateSiteImageMetadataRequest is the body for PUT
 // .../sites/:siteId/images/:imageName/metadata. Each field is a raw JSON
 // value so an absent key (nil) and an explicit null (clearing the detail)

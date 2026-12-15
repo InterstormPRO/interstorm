@@ -762,6 +762,9 @@ const (
 	CodeSiteImageNotFound Code = "SITE_IMAGE_NOT_FOUND"
 	// CodeSiteImageMetadataInvalid indicates the image metadata patch failed its shape validation.
 	CodeSiteImageMetadataInvalid Code = "SITE_IMAGE_METADATA_INVALID"
+	// CodeSiteNoRepository indicates the operation needs a Git repository
+	// linked to the site (the agent workspace commit pushes to it).
+	CodeSiteNoRepository Code = "SITE_NO_REPOSITORY"
 
 	// --- Project export errors -------------------------------------------------
 

@@ -393,3 +393,83 @@ func TestSaveContentEntryRefusesBadPathBeforeExec(t *testing.T) {
 		t.Fatalf("bad path must not exec, got %d execs", len(envs.execs))
 	}
 }
+
+// commitLinkedSite wires a ready site with a linked repository for the
+// slice K workspace-commit tests (mirrors the save auto-commit setup).
+func commitLinkedSite(t *testing.T, envs *fakeContentEnvs) (*Service, *fakeMinter, *sitedom.Site) {
+	t.Helper()
+	repo := newFakeSiteRepo()
+	site := &sitedom.Site{
+		ID:        uuid.New(),
+		ProjectID: uuid.New(),
+		Slug:      "landing",
+		Status:    sitedom.StatusReady,
+	}
+	repoID := uuid.New()
+	site.RepositoryID = &repoID
+	envID := uuid.New()
+	site.EnvironmentID = &envID
+	repo.sites[site.ID] = site
+	minter := &fakeMinter{}
+	finder := &fakeRepoFinder{repo: &gitdom.Repository{
+		ID:        repoID,
+		ProjectID: site.ProjectID,
+		CloneURL:  "https://git.example/acme/landing",
+	}}
+	svc := New(repo, nil).WithContent(envs, minter, finder)
+	return svc, minter, site
+}
+
+func TestCommitSiteWorkspaceNeedsRepository(t *testing.T) {
+	envs := &fakeContentEnvs{env: runningEnv()}
+	svc, _, site := contentReadySite(t, envs)
+	_, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "ai: hero copy")
+	if !errors.Is(err, sitedom.ErrSiteRepositoryNotLinked) {
+		t.Fatalf("expected ErrSiteRepositoryNotLinked, got %v", err)
+	}
+	if len(envs.execs) != 0 {
+		t.Fatalf("expected no exec without a linked repository, got %v", envs.execs)
+	}
+}
+
+func TestCommitSiteWorkspacePushes(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"git push": func(script string) (string, int, error) {
+				if !strings.Contains(script, "ai: hero copy") {
+					t.Errorf("the commit message is missing from the script: %s", script)
+				}
+				return "main -> main", 0, nil
+			},
+		},
+	}
+	svc, minter, site := commitLinkedSite(t, envs)
+	committed, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "ai: hero copy")
+	if err != nil {
+		t.Fatalf("CommitSiteWorkspace: %v", err)
+	}
+	if !committed {
+		t.Fatal("expected the commit to land")
+	}
+	if minter.mints != 1 {
+		t.Fatalf("expected one credential mint, got %d", minter.mints)
+	}
+}
+
+func TestCommitSiteWorkspaceCleanWorkspace(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"git push": func(string) (string, int, error) { return "no changes to commit", 0, nil },
+		},
+	}
+	svc, _, site := commitLinkedSite(t, envs)
+	committed, err := svc.CommitSiteWorkspace(context.Background(), site.ProjectID, site.ID, "")
+	if err != nil {
+		t.Fatalf("CommitSiteWorkspace: %v", err)
+	}
+	if committed {
+		t.Fatal("an empty workspace must report committed=false")
+	}
+}

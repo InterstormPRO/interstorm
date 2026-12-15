@@ -427,6 +427,57 @@ func (h *SiteHandler) UploadSiteImage(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, image)
 }
 
+// GenerateSiteImage handles POST .../sites/:siteId/images/generate — draws
+// one library image with the instance's configured image provider (slice K,
+// decision 14). Generation runs server-side and takes tens of seconds; the
+// finished bytes then land through the upload's write + auto-commit path.
+func (h *SiteHandler) GenerateSiteImage(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.GenerateSiteImageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	image, err := h.svc.GenerateSiteImage(r.Context(), projectID, siteID, sitedom.GenerateSiteImageInput{
+		Prompt: req.Prompt,
+		Name:   req.Name,
+		Size:   req.Size,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, image)
+}
+
+// CommitSiteWorkspace handles POST .../sites/:siteId/commit — the landing
+// half of "Править с ИИ" (slice K): an agent turn that edited files inside
+// the site's environment commits and pushes the whole workspace through the
+// same auto-commit path the CMS save uses; the push is what the auto-deploy
+// trigger (slice G) listens to.
+func (h *SiteHandler) CommitSiteWorkspace(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.CommitSiteWorkspaceRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	committed, err := h.svc.CommitSiteWorkspace(r.Context(), projectID, siteID, req.Message)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"committed": committed})
+}
+
 // UpdateSiteImageMetadata handles PUT .../sites/:siteId/images/:imageName/
 // metadata — alt/focalPoint/crop into the library's .metadata.json. Only
 // the keys the body carries change; an explicit null clears one.

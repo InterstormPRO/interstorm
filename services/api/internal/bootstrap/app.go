@@ -1017,6 +1017,9 @@ func New(cfg *config.Config) (*App, error) {
 		// inside the site's environment, saves auto-commit through the same
 		// Git credential minter and repository store the provisioner uses.
 		WithContent(environmentService, gitService, gitRepoStore).
+		// The image library's AI entry (slice K): the same admin-configured
+		// provider the chat agent's generate_image tool answers through.
+		WithImageGen(imageProviderService).
 		// Leads (slice D, extended by H): a lead is a task — the intake
 		// provisions an api_trigger → anti-spam conditions → create_task →
 		// notify automation through the automation engine, its inbox task

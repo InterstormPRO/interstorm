@@ -12,11 +12,15 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
+	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
+	imagegendom "github.com/InterstormPRO/interstorm/services/api/internal/domain/imagegen"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 )
@@ -110,6 +114,20 @@ func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UU
 		return nil, err
 	}
 
+	image, err := s.stageAndWriteImage(ctx, site, env, dir, in.Name, raw)
+	if err != nil {
+		return nil, err
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return image, nil
+}
+
+// stageAndWriteImage is the shared write half of the image library: the raw
+// bytes travel into the environment as chunked base64 appends to a staging
+// file (the kernel caps one exec argument at 128KB), images-write.mjs decodes
+// them into public/images, and the write auto-commits when the site has a Git
+// repository linked — the same path for a manual upload and an AI generation.
+func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name string, raw []byte) (*sitedom.SiteImage, error) {
 	// Chunked staging: the first append truncates, the rest append.
 	b64 := base64.StdEncoding.EncodeToString(raw)
 	for start := 0; start < len(b64); start += imageChunkBytes {
@@ -129,7 +147,7 @@ func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UU
 		}
 	}
 
-	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-write.mjs", in.Name)
+	out, exitCode, err := s.execContentScript(ctx, site, env, dir, "images-write.mjs", name)
 	if err != nil {
 		return nil, err
 	}
@@ -145,11 +163,10 @@ func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UU
 		return nil, fmt.Errorf("%w: malformed write output: %v", sitedom.ErrContentExecFailed, err)
 	}
 	if site.RepositoryID != nil {
-		if err := s.autoCommitContent(ctx, site, env, dir, siteImagesDir+"/"+in.Name); err != nil {
+		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
 			return nil, err
 		}
 	}
-	s.record(ctx, site, events.TopicSiteUpdated)
 	return &sitedom.SiteImage{Name: written.Name, URL: "/images/" + written.Name, Size: written.Size}, nil
 }
 
@@ -207,7 +224,7 @@ func (s *Service) UpdateSiteImageMetadata(ctx context.Context, projectID, siteID
 		image.Crop = parsed.Entry.Crop
 	}
 	if site.RepositoryID != nil {
-		if err := s.autoCommitContent(ctx, site, env, dir, siteImagesDir+"/"+name); err != nil {
+		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
 			return nil, err
 		}
 	}
@@ -259,7 +276,7 @@ func (s *Service) DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UU
 		return mapImageScriptFailure(out)
 	}
 	if site.RepositoryID != nil {
-		if err := s.autoCommitContent(ctx, site, env, dir, siteImagesDir+"/"+name); err != nil {
+		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
 			return err
 		}
 	}
@@ -315,4 +332,86 @@ func mapImageScriptFailure(out string) error {
 	default:
 		return fmt.Errorf("%w: %s", sitedom.ErrSiteImageInvalid, tailOutput(out))
 	}
+}
+
+// imageGenerator is the site service's seam to the instance's image provider
+// (slice K, decision 14): the imagegen service satisfies it, so the library's
+// generate button and the chat agent's generate_image tool answer through the
+// one admin-configured provider — no second stack is introduced.
+type imageGenerator interface {
+	Generate(ctx context.Context, in imagegendom.GenerateInput) (*imagegendom.GeneratedImage, error)
+}
+
+// WithImageGen wires the image provider behind the library's AI entry.
+// Optional: without it GenerateSiteImage fails with
+// ErrSiteImageGenUnavailable, the same posture as the content pipeline
+// before WithContent.
+func (s *Service) WithImageGen(gen imageGenerator) *Service {
+	s.imageGen = gen
+	return s
+}
+
+// GenerateSiteImage draws one library image with the instance's configured
+// provider (slice K) and lands it through exactly the upload's write path —
+// the generation runs server-side, the environment only receives the finished
+// bytes, and a linked repository auto-commits like every other library
+// mutation so the auto-deploy (slice G) picks the picture up.
+func (s *Service) GenerateSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.GenerateSiteImageInput) (*sitedom.SiteImage, error) {
+	if s.imageGen == nil {
+		return nil, sitedom.ErrSiteImageGenUnavailable
+	}
+	prompt := strings.TrimSpace(in.Prompt)
+	if prompt == "" {
+		return nil, sitedom.ErrSiteImageInvalid
+	}
+	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	img, err := s.imageGen.Generate(ctx, imagegendom.GenerateInput{Prompt: prompt, Size: strings.TrimSpace(in.Size)})
+	if err != nil {
+		if errors.Is(err, imagegendom.ErrNotConfigured) {
+			return nil, sitedom.ErrSiteImageGenUnavailable
+		}
+		return nil, fmt.Errorf("%w: %v", sitedom.ErrSiteImageGenFailed, err)
+	}
+	if len(img.Data) == 0 {
+		return nil, fmt.Errorf("%w: the provider returned an empty image", sitedom.ErrSiteImageGenFailed)
+	}
+	if int64(len(img.Data)) > siteImageMaxBytes {
+		return nil, sitedom.ErrSiteImageTooLarge
+	}
+	name, err := generatedImageName(in.Name, img.Extension, s.now())
+	if err != nil {
+		return nil, err
+	}
+	image, err := s.stageAndWriteImage(ctx, site, env, dir, name, img.Data)
+	if err != nil {
+		return nil, err
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return image, nil
+}
+
+// generatedImageName picks the library filename for a generated picture: the
+// caller's name when given (the sniffed extension appended when it carries
+// none), else a timestamped name. Types outside the upload whitelist land as
+// .png — the provider's answer, not the user's file, is being named. The
+// result always goes through the upload's name validation.
+func generatedImageName(wanted, extension string, now time.Time) (string, error) {
+	ext := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(extension), "."))
+	if !siteImageExts["."+ext] {
+		ext = "png"
+	}
+	name := strings.TrimSpace(wanted)
+	if name == "" {
+		name = "generated-" + now.Format("20060102-150405")
+	}
+	if !strings.Contains(name, ".") {
+		name += "." + ext
+	}
+	if err := validateSiteImageName(name); err != nil {
+		return "", err
+	}
+	return name, nil
 }

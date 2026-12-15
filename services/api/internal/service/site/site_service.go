@@ -73,6 +73,11 @@ type Service struct {
 	contentGit      gitCredentialMinter
 	contentGitRepos gitRepositoryFinder
 
+	// The image library's AI entry (WithImageGen, slice K): the admin-
+	// configured provider behind the generate endpoint. Optional — nil
+	// fails with ErrSiteImageGenUnavailable.
+	imageGen imageGenerator
+
 	// The lead intake's collaborators (WithLeads, slices D/H): the automation
 	// engine that owns the webhook node, the task service the inbox task is
 	// created through and the project member repository the routing's

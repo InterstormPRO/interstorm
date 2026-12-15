@@ -137,6 +137,10 @@ type Service interface {
 	// UploadSiteImage lands one uploaded file into the library and
 	// auto-commits when the site has a Git repository linked.
 	UploadSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in UploadSiteImageInput) (*SiteImage, error)
+	// GenerateSiteImage draws one library image with the instance's
+	// configured image provider (growth-plan slice K) and lands it through
+	// the same write + auto-commit path as an upload.
+	GenerateSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in GenerateSiteImageInput) (*SiteImage, error)
 	// UpdateSiteImageMetadata writes one image's alt/focalPoint/crop into
 	// .metadata.json — only the keys the patch carries change.
 	UpdateSiteImageMetadata(ctx context.Context, projectID, siteID uuid.UUID, name string, patch SiteImageMetadataPatch) (*SiteImage, error)
@@ -146,6 +150,11 @@ type Service interface {
 	// library's thumbnails ride it (the browser has no route to the
 	// environment's filesystem).
 	GetSiteImageContent(ctx context.Context, projectID, siteID uuid.UUID, name string) (string, error)
+	// CommitSiteWorkspace commits and pushes the whole site workspace
+	// (growth-plan slice K): the landing half of "Править с ИИ" — an agent
+	// turn that edited files in the environment finalizes through it and the
+	// auto-deploy trigger picks the push up. Reports whether a commit landed.
+	CommitSiteWorkspace(ctx context.Context, projectID, siteID uuid.UUID, message string) (bool, error)
 }
 
 // --- Input types ---

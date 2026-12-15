@@ -276,7 +276,7 @@ func (s *Service) SaveContentEntry(ctx context.Context, projectID, siteID uuid.U
 	}
 
 	if site.RepositoryID != nil {
-		if err := s.autoCommitContent(ctx, site, env, dir, in.Path); err != nil {
+		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+in.Path); err != nil {
 			return err
 		}
 	}
@@ -291,19 +291,20 @@ func (s *Service) SaveContentEntry(ctx context.Context, projectID, siteID uuid.U
 // repository — the CMS save's auto-commit (decision 4). Mirrors the
 // provisioner's credential handling: minted fresh per pass, embedded in
 // the remote URL for the push only, scrubbed right after. An empty diff
-// (the editor saved identical data) skips the commit and the push.
-func (s *Service) autoCommitContent(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, relPath string) error {
+// (the editor saved identical data) skips the commit and the push. It returns
+// the exec's stdout so callers can tell a real commit from an empty-diff skip.
+func (s *Service) autoCommitContent(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, message string) (string, error) {
 	repo, err := s.contentGitRepos.FindRepository(ctx, *site.RepositoryID)
 	if err != nil {
-		return fmt.Errorf("load git repository: %w", err)
+		return "", fmt.Errorf("load git repository: %w", err)
 	}
 	cred, err := s.contentGit.MintCredential(ctx, gitCredentialMintInput(site.ProjectID, repo.ID))
 	if err != nil {
-		return fmt.Errorf("mint git credential: %w", err)
+		return "", fmt.Errorf("mint git credential: %w", err)
 	}
 	authURL, err := authenticatedCloneURL(repo.CloneURL, cred)
 	if err != nil {
-		return fmt.Errorf("build authenticated remote URL: %w", err)
+		return "", fmt.Errorf("build authenticated remote URL: %w", err)
 	}
 
 	script := fmt.Sprintf(`set -e
@@ -325,17 +326,46 @@ if ! git push origin HEAD; then
 fi
 git remote set-url origin %s`,
 		dir,
-		shellQuote("content: update "+relPath),
+		shellQuote(message),
 		shellQuote(authURL),
 		shellQuote(repo.CloneURL))
 	out, exitCode, err := s.contentEnv.ExecInEnvironment(ctx, site.ProjectID, env.ID, []string{"bash", "-lc", script})
 	if err != nil {
-		return fmt.Errorf("auto-commit content: %w", err)
+		return out, fmt.Errorf("auto-commit content: %w", err)
 	}
 	if exitCode != 0 {
-		return fmt.Errorf("auto-commit content failed (exit %d): %s", exitCode, tailOutput(out))
+		return out, fmt.Errorf("auto-commit content failed (exit %d): %s", exitCode, tailOutput(out))
 	}
-	return nil
+	return out, nil
+}
+
+// CommitSiteWorkspace is the "Править с ИИ" landing half (slice K): after an
+// agent has edited files directly inside the site's environment, this commits
+// the whole workspace and pushes it to the linked repository — the same
+// auto-commit the CMS save runs, so the push reaches the Git host and the
+// auto-deploy trigger (slice G) picks the change up. The site must be linked
+// to a repository (there is nowhere to push otherwise). It reports whether a
+// commit actually landed (false when the workspace was already clean).
+func (s *Service) CommitSiteWorkspace(ctx context.Context, projectID, siteID uuid.UUID, message string) (bool, error) {
+	site, env, dir, err := s.readyWorkspace(ctx, projectID, siteID)
+	if err != nil {
+		return false, err
+	}
+	if site.RepositoryID == nil {
+		return false, sitedom.ErrSiteRepositoryNotLinked
+	}
+	if strings.TrimSpace(message) == "" {
+		message = "ai: update site"
+	}
+	out, err := s.autoCommitContent(ctx, site, env, dir, message)
+	if err != nil {
+		return false, err
+	}
+	if strings.Contains(out, "no changes to commit") {
+		return false, nil
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+	return true, nil
 }
 
 // gitCredentialMintInput is the mint input the content auto-commit shares

@@ -6,6 +6,7 @@
 			"subtitle": "Cấu hình cài đặt dự án, vai trò và quyền hạn",
 			"nav": {
 				"general": "Chung",
+				"sections": "Phần",
 				"roles": "Vai trò",
 				"taskStatuses": "Trạng thái nhiệm vụ",
 				"taskTypes": "Loại nhiệm vụ",
@@ -1637,6 +1638,24 @@
 		}
 	},
 	"settings": {
+		"sections": {
+			"title": "Phần",
+			"description": "Chọn các phần mà dự án này hiển thị trong thanh điều hướng. Các phần bị ẩn vẫn hoạt động: trang vẫn truy cập được qua liên kết trực tiếp, việc triển khai và biểu mẫu lead không bị ảnh hưởng.",
+			"noPermission": "Bạn có thể xem các cài đặt này nhưng không thể thay đổi.",
+			"errors": {
+				"updateFailed": "Không thể cập nhật các phần. Vui lòng thử lại."
+			},
+			"items": {
+				"sites": "Trang web",
+				"environments": "Môi trường",
+				"mail": "Thư"
+			},
+			"descriptions": {
+				"sites": "Trang web được tạo trong dự án này.",
+				"environments": "Môi trường triển khai cho các trang web của dự án.",
+				"mail": "Hộp thư bàn dịch vụ của dự án."
+			}
+		},
 		"general": {
 			"title": "Chung",
 			"avatar": {

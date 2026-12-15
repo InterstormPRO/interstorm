@@ -6,6 +6,7 @@
 			"subtitle": "Configure as opções, papéis e permissões do projeto",
 			"nav": {
 				"general": "Geral",
+				"sections": "Seções",
 				"roles": "Papéis",
 				"taskStatuses": "Status de tarefas",
 				"taskTypes": "Tipos de tarefa",
@@ -1637,6 +1638,24 @@
 		}
 	},
 	"settings": {
+		"sections": {
+			"title": "Seções",
+			"description": "Escolha quais seções este projeto mostra na navegação. Seções ocultas continuam funcionando: as páginas permanecem acessíveis por link direto, e deploys e formulários de leads não são afetados.",
+			"noPermission": "Você pode ver essas configurações, mas não alterá-las.",
+			"errors": {
+				"updateFailed": "Falha ao atualizar as seções. Tente novamente."
+			},
+			"items": {
+				"sites": "Sites",
+				"environments": "Ambientes",
+				"mail": "Correio"
+			},
+			"descriptions": {
+				"sites": "Sites criados neste projeto.",
+				"environments": "Ambientes de deploy dos sites do projeto.",
+				"mail": "Caixas postais da mesa de serviço do projeto."
+			}
+		},
 		"general": {
 			"title": "Geral",
 			"avatar": {

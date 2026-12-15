@@ -131,6 +131,36 @@ export async function deleteProject(projectId: string): Promise<void> {
 	await apiClient.instance.delete(`/projects/${projectId}`);
 }
 
+/** Soft section toggles (project settings «Разделы»): which sidebar segments
+ *  this project shows. A false value hides the nav entry only — API routes,
+ *  data, live deploys and lead webhooks keep working. An absent key means
+ *  enabled, so projects that never touched this keep every section. */
+export const PROJECT_SECTION_KEYS = ["sites", "environments", "mail"] as const;
+export type ProjectSectionKey = (typeof PROJECT_SECTION_KEYS)[number];
+
+/** True unless the project's settings explicitly disable the section. */
+export function isSectionEnabled(
+	project: Pick<Project, "settings"> | undefined,
+	key: ProjectSectionKey,
+): boolean {
+	const sections = project?.settings?.sections;
+	if (typeof sections !== "object" || sections === null) return true;
+	return (sections as Record<string, unknown>)[key] !== false;
+}
+
+/** Merges the given toggles into the project's settings["sections"] map —
+ *  omitted keys keep their current value (PATCH .../sections is merge-only). */
+export async function updateProjectSections(
+	projectId: string,
+	sections: Partial<Record<ProjectSectionKey, boolean>>,
+): Promise<Project> {
+	const { data } = await apiClient.instance.patch<SuccessEnvelope<Project>>(
+		`/projects/${projectId}/sections`,
+		{ sections },
+	);
+	return data.data;
+}
+
 /** Sets this project's Jev credentials/host/model. Each field is
  *  independently optional (omit = leave unchanged); passing api_key: ""
  *  clears the key and disables Jev for this project. The API key itself is

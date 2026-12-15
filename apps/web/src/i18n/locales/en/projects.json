@@ -6,6 +6,7 @@
 			"subtitle": "Configure project settings, roles, and permissions",
 			"nav": {
 				"general": "General",
+				"sections": "Sections",
 				"roles": "Roles",
 				"taskStatuses": "Task Statuses",
 				"taskTypes": "Task Types",
@@ -1637,6 +1638,24 @@
 		}
 	},
 	"settings": {
+		"sections": {
+			"title": "Sections",
+			"description": "Choose which sections this project shows in the navigation. Hidden sections keep working: pages stay reachable by direct link, and deploys and lead forms are unaffected.",
+			"noPermission": "You can view these settings but not change them.",
+			"errors": {
+				"updateFailed": "Failed to update sections. Please try again."
+			},
+			"items": {
+				"sites": "Sites",
+				"environments": "Environments",
+				"mail": "Mail"
+			},
+			"descriptions": {
+				"sites": "Websites built in this project.",
+				"environments": "Deployment environments for the project's sites.",
+				"mail": "The project's service-desk mailboxes."
+			}
+		},
 		"general": {
 			"title": "General",
 			"avatar": {

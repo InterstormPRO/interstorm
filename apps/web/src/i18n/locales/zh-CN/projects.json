@@ -6,6 +6,7 @@
 			"subtitle": "配置项目设置、角色和权限",
 			"nav": {
 				"general": "通用",
+				"sections": "分区",
 				"roles": "角色",
 				"taskStatuses": "任务状态",
 				"taskTypes": "任务类型",
@@ -1637,6 +1638,24 @@
 		}
 	},
 	"settings": {
+		"sections": {
+			"title": "分区",
+			"description": "选择此项目在导航中显示的分区。隐藏的分区仍会正常工作：页面仍可通过直接链接访问，部署和线索表单不受影响。",
+			"noPermission": "你可以查看这些设置，但不能修改。",
+			"errors": {
+				"updateFailed": "更新分区失败，请重试。"
+			},
+			"items": {
+				"sites": "网站",
+				"environments": "环境",
+				"mail": "邮件"
+			},
+			"descriptions": {
+				"sites": "在此项目中创建的网站。",
+				"environments": "项目网站的部署环境。",
+				"mail": "项目服务台的邮箱。"
+			}
+		},
 		"general": {
 			"title": "通用",
 			"avatar": {

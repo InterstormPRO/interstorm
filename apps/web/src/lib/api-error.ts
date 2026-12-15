@@ -86,6 +86,7 @@ export const ApiErrorCode = {
 	ProjectNameTaken: "PROJECT_NAME_TAKEN",
 	ProjectNameInvalid: "PROJECT_NAME_INVALID",
 	ProjectPrefixInvalid: "PROJECT_PREFIX_INVALID",
+	ProjectSectionsInvalid: "PROJECT_SECTIONS_INVALID",
 	ProjectMemberNotFound: "PROJECT_MEMBER_NOT_FOUND",
 	ProjectMemberAlreadyAdded: "PROJECT_MEMBER_ALREADY_ADDED",
 

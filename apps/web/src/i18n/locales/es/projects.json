@@ -6,6 +6,7 @@
 			"subtitle": "Configura los ajustes, roles y permisos del proyecto",
 			"nav": {
 				"general": "General",
+				"sections": "Secciones",
 				"roles": "Roles",
 				"taskStatuses": "Estados de tarea",
 				"taskTypes": "Tipos de tarea",
@@ -1637,6 +1638,24 @@
 		}
 	},
 	"settings": {
+		"sections": {
+			"title": "Secciones",
+			"description": "Elige qué secciones muestra este proyecto en la navegación. Las secciones ocultas siguen funcionando: las páginas siguen accesibles por enlace directo, y los despliegues y los formularios de leads no se ven afectados.",
+			"noPermission": "Puedes ver estos ajustes pero no cambiarlos.",
+			"errors": {
+				"updateFailed": "No se pudieron actualizar las secciones. Inténtalo de nuevo."
+			},
+			"items": {
+				"sites": "Sitios",
+				"environments": "Entornos",
+				"mail": "Correo"
+			},
+			"descriptions": {
+				"sites": "Sitios web creados en este proyecto.",
+				"environments": "Entornos de despliegue para los sitios del proyecto.",
+				"mail": "Buzones de mesa de servicio del proyecto."
+			}
+		},
 		"general": {
 			"title": "General",
 			"avatar": {

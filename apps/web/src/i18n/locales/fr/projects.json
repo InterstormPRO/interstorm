@@ -6,6 +6,7 @@
 			"subtitle": "Configurez les paramètres, rôles et permissions du projet",
 			"nav": {
 				"general": "Général",
+				"sections": "Sections",
 				"roles": "Rôles",
 				"taskStatuses": "Statuts de tâche",
 				"taskTypes": "Types de tâche",
@@ -1639,6 +1640,24 @@
 		}
 	},
 	"settings": {
+		"sections": {
+			"title": "Sections",
+			"description": "Choisissez les sections que ce projet affiche dans la navigation. Les sections masquées continuent de fonctionner : les pages restent accessibles par lien direct, et les déploiements et les formulaires de prospects ne sont pas affectés.",
+			"noPermission": "Vous pouvez consulter ces paramètres mais pas les modifier.",
+			"errors": {
+				"updateFailed": "Échec de la mise à jour des sections. Veuillez réessayer."
+			},
+			"items": {
+				"sites": "Sites",
+				"environments": "Environnements",
+				"mail": "Messagerie"
+			},
+			"descriptions": {
+				"sites": "Sites web créés dans ce projet.",
+				"environments": "Environnements de déploiement des sites du projet.",
+				"mail": "Boîtes aux lettres du guichet de service du projet."
+			}
+		},
 		"general": {
 			"title": "Général",
 			"avatar": {

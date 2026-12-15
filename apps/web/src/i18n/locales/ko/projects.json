@@ -6,6 +6,7 @@
 			"subtitle": "프로젝트 설정, 역할, 권한을 구성하세요",
 			"nav": {
 				"general": "일반",
+				"sections": "섹션",
 				"roles": "역할",
 				"taskStatuses": "작업 상태",
 				"taskTypes": "작업 유형",
@@ -1637,6 +1638,24 @@
 		}
 	},
 	"settings": {
+		"sections": {
+			"title": "섹션",
+			"description": "이 프로젝트의 탐색 창에 표시할 섹션을 선택하세요. 숨겨도 섹션은 계속 동작하며, 페이지는 직접 링크로 접근할 수 있고 배포와 리드 양식에 영향이 없습니다.",
+			"noPermission": "이 설정을 볼 수 있지만 변경할 수는 없습니다.",
+			"errors": {
+				"updateFailed": "섹션을 업데이트하지 못했습니다. 다시 시도해 주세요."
+			},
+			"items": {
+				"sites": "사이트",
+				"environments": "환경",
+				"mail": "메일"
+			},
+			"descriptions": {
+				"sites": "이 프로젝트에서 만드는 웹사이트.",
+				"environments": "프로젝트 사이트의 배포 환경.",
+				"mail": "프로젝트 서비스 데스크의 메일함."
+			}
+		},
 		"general": {
 			"title": "일반",
 			"avatar": {

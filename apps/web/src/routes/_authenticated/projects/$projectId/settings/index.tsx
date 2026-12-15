@@ -8,6 +8,7 @@ import {
 	FileText,
 	GitBranch,
 	LayoutList,
+	LayoutTemplate,
 	Plus,
 	Settings,
 	Shield,
@@ -26,6 +27,7 @@ import { GitSettings } from "@/components/projects/settings/GitSettings";
 import { JevSettings } from "@/components/projects/settings/JevSettings";
 import { ProtocolTemplatesSettings } from "@/components/projects/settings/ProtocolTemplatesSettings";
 import { RolesSettings } from "@/components/projects/settings/RolesSettings";
+import { SectionsSettings } from "@/components/projects/settings/SectionsSettings";
 import { TaskStatusesSettings } from "@/components/projects/settings/TaskStatusesSettings";
 import { TaskTypesSettings } from "@/components/projects/settings/TaskTypesSettings";
 import { NoPermissionState } from "@/components/shared/no-permission-state";
@@ -68,6 +70,11 @@ const NAV_ITEMS = [
 		id: "general",
 		labelKey: "project.settingsPage.nav.general",
 		icon: Settings,
+	},
+	{
+		id: "sections",
+		labelKey: "project.settingsPage.nav.sections",
+		icon: LayoutTemplate,
 	},
 	{ id: "roles", labelKey: "project.settingsPage.nav.roles", icon: Shield },
 	{
@@ -220,6 +227,7 @@ function SettingsPage() {
 
 	const [activeSection, setActiveSection] = useState<
 		| "general"
+		| "sections"
 		| "roles"
 		| "task-statuses"
 		| "task-types"
@@ -363,6 +371,12 @@ function SettingsPage() {
 
 						{activeSection === "general" && (
 							<GeneralSettings projectId={projectId} canEdit={canEditProject} />
+						)}
+						{activeSection === "sections" && (
+							<SectionsSettings
+								projectId={projectId}
+								canEdit={canEditProject}
+							/>
 						)}
 						{activeSection === "roles" && (
 							<RolesSettings

@@ -124,6 +124,8 @@ import { ExtensionPoint } from "@/lib/plugins/extension-point";
 import { resolvePluginIcon } from "@/lib/plugins/icon-resolver";
 import { usePluginRegistry } from "@/lib/plugins/registry";
 import {
+	isSectionEnabled,
+	type ProjectSectionKey,
 	projectQueryOptions,
 	projectsInfiniteQueryOptions,
 } from "@/lib/project-api";
@@ -1428,6 +1430,17 @@ const PERMISSION_GATED_SEGMENTS: Partial<Record<string, readonly string[]>> = {
 	],
 };
 
+// Soft section toggles (project settings «Разделы», growth-plan slice E):
+// segments whose sidebar entry follows the project's settings["sections"]
+// flag. Soft means hide-only — an absent or true flag shows the entry, a
+// false flag hides it, but routes, data and live integrations keep working
+// and a direct URL still opens the page.
+const SECTION_TOGGLED_SEGMENTS: Partial<Record<string, ProjectSectionKey>> = {
+	sites: "sites",
+	environments: "environments",
+	mail: "mail",
+};
+
 function ProjectNav() {
 	const { t } = useTranslation("appShell");
 	return (
@@ -1465,6 +1478,9 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 	const canOpen = (action: string) =>
 		hasPermission(action) || hasProjectPermission(action);
 	const canReadMail = canOpen("mail:read");
+	// The project itself drives the soft section toggles below — same cache
+	// entry the settings page writes, so a toggle flips the nav at once.
+	const { data: project } = useQuery(projectQueryOptions(projectId));
 	// A plugin's own settings tab counts as something to open in Settings.
 	const hasVisiblePluginSettingsTab = getRegistrations(
 		"project.settings.tab",
@@ -1543,6 +1559,10 @@ function ProjectNavItems({ projectId }: { projectId: string }) {
 								item.segment === "meetings" &&
 								(!canReadProject || !meetingsEnabled)
 							)
+								return false;
+							// Soft section toggle: a false flag hides the entry only.
+							const sectionKey = SECTION_TOGGLED_SEGMENTS[item.segment];
+							if (sectionKey && !isSectionEnabled(project, sectionKey))
 								return false;
 							const required = PERMISSION_GATED_SEGMENTS[item.segment];
 							if (!required) return true;

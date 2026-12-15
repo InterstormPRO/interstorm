@@ -1359,7 +1359,13 @@
 					"remove": "Remover bloco",
 					"pickType": "Escolha um tipo…"
 				},
-				"unsaved": "Alterações não salvas"
+				"unsaved": "Alterações não salvas",
+				"localeLabel": "Idioma",
+				"localeHint": "O idioma fica na própria entrada; uma entrada de outro idioma vai para a pasta \"{locale}/\".",
+				"translateLabel": "Traduzir com IA",
+				"translate": "Traduzir",
+				"translateHint": "Escrita em {locale}.",
+				"translatePrompt": "Traduza a entrada de conteúdo \"{path}\" da coleção \"{collection}\" de {from} para {to}. Adicione como nova entrada na mesma coleção com o idioma \"{to}\" e o arquivo dentro da pasta \"{to}/\", mantendo iguais os campos que não são texto."
 			},
 			"deploy": {
 				"title": "Publicação",
@@ -1602,6 +1608,30 @@
 					"success": "concluída",
 					"failed": "falhou"
 				}
+			},
+			"languages": {
+				"title": "Idiomas",
+				"description": "Um site com vários idiomas: o Astro serve o idioma padrão em \"/\" e os outros em \"/<idioma>/\". Salvar também declara um campo de idioma nas coleções de conteúdo, então cada entrada pertence a um idioma.",
+				"empty": "Um idioma — sem rotas e sem campo de idioma.",
+				"addLabel": "Adicionar um idioma",
+				"addPlaceholder": "pt-BR",
+				"add": "Adicionar",
+				"defaultLabel": "Idioma padrão",
+				"defaultHint": "\"{locale}\" é servido em \"/\", os outros ficam em \"/<idioma>/\".",
+				"removeLabel": "Remover {locale}",
+				"tagInvalid": "Use um código de idioma como \"en\", \"pt-BR\" ou \"zh-Hans-CN\".",
+				"tagDuplicate": "Esse idioma já está na lista.",
+				"tagLimit": "Um site atende no máximo {max} idiomas.",
+				"save": "Salvar idiomas",
+				"saving": "Salvando…",
+				"reset": "Descartar alterações",
+				"readOnly": "Você vê o conjunto de idiomas; alterá-lo exige sites:write.",
+				"applied": "Salvo — a configuração do Astro e os esquemas de conteúdo foram atualizados e commitados.",
+				"reasonNotReady": "Salvo. O site ainda não tem workspace, então os idiomas são aplicados quando ele for criado.",
+				"reasonNoWorkspace": "Salvo. Esta instância não alcança o workspace do site, então só o conjunto de idiomas mudou.",
+				"reasonWorkspace": "Salvo no site, mas os arquivos não puderam ser atualizados.",
+				"errorInvalid": "Esses idiomas foram recusados — confira os códigos e o idioma padrão.",
+				"errorSave": "Não foi possível salvar os idiomas."
 			}
 		}
 	},

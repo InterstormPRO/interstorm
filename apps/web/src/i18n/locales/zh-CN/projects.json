@@ -1359,7 +1359,13 @@
 					"remove": "移除区块",
 					"pickType": "选择类型…"
 				},
-				"unsaved": "未保存的更改"
+				"unsaved": "未保存的更改",
+				"localeLabel": "语言",
+				"localeHint": "语言保存在记录本身里；非默认语言的记录会放进“{locale}/”文件夹。",
+				"translateLabel": "用 AI 翻译",
+				"translate": "翻译",
+				"translateHint": "当前记录使用 {locale}。",
+				"translatePrompt": "把集合“{collection}”中的内容记录“{path}”从 {from} 翻译成 {to}。在同一集合中新增一条记录，语言设为“{to}”，文件放在“{to}/”文件夹下，非文本字段保持不变。"
 			},
 			"deploy": {
 				"title": "部署",
@@ -1602,6 +1608,30 @@
 					"success": "完成",
 					"failed": "失败"
 				}
+			},
+			"languages": {
+				"title": "语言",
+				"description": "一个站点提供多种语言：Astro 把默认语言放在“/”，其他语言放在“/<语言>/”。保存时还会为内容集合声明语言字段，因此每条记录属于一种语言。",
+				"empty": "单语言 — 没有路由，也没有语言字段。",
+				"addLabel": "添加语言",
+				"addPlaceholder": "pt-BR",
+				"add": "添加",
+				"defaultLabel": "默认语言",
+				"defaultHint": "“{locale}”由“/”提供，其他语言放在“/<语言>/”下。",
+				"removeLabel": "移除 {locale}",
+				"tagInvalid": "请使用“en”“pt-BR”或“zh-Hans-CN”这样的语言标签。",
+				"tagDuplicate": "该语言已在列表中。",
+				"tagLimit": "一个站点最多提供 {max} 种语言。",
+				"save": "保存语言",
+				"saving": "正在保存…",
+				"reset": "放弃更改",
+				"readOnly": "你可以查看语言设置；更改需要 sites:write 权限。",
+				"applied": "已保存 — 站点的 Astro 配置和内容 schema 已更新并提交。",
+				"reasonNotReady": "已保存。站点还没有工作区，创建时会自动应用这些语言。",
+				"reasonNoWorkspace": "已保存。此实例无法访问站点的工作区，因此只更改了语言设置。",
+				"reasonWorkspace": "已保存到站点，但无法更新它的文件。",
+				"errorInvalid": "语言设置被拒绝 — 请检查语言标签和默认语言。",
+				"errorSave": "无法保存语言设置。"
 			}
 		}
 	},

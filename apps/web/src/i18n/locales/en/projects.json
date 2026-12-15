@@ -1359,7 +1359,13 @@
 					"remove": "Remove block",
 					"pickType": "Choose a type…"
 				},
-				"unsaved": "Unsaved changes"
+				"unsaved": "Unsaved changes",
+				"localeLabel": "Language",
+				"localeHint": "The language lives in the entry itself; a non-default one is filed under \"{locale}/\".",
+				"translateLabel": "Translate with AI",
+				"translate": "Translate",
+				"translateHint": "Written in {locale}.",
+				"translatePrompt": "Translate the content entry \"{path}\" of the \"{collection}\" collection from {from} to {to}. Add it as a new entry in the same collection with the locale set to \"{to}\" and the file inside the \"{to}/\" folder, and keep the fields that are not text as they are."
 			},
 			"deploy": {
 				"title": "Deploy",
@@ -1602,6 +1608,30 @@
 					"success": "done",
 					"failed": "failed"
 				}
+			},
+			"languages": {
+				"title": "Languages",
+				"description": "One site, several languages: Astro serves the default language at \"/\" and every other one at \"/<language>/\". Saving also declares a language field in the content collections, so each entry belongs to one language.",
+				"empty": "One language - no routing and no language field.",
+				"addLabel": "Add a language",
+				"addPlaceholder": "pt-BR",
+				"add": "Add",
+				"defaultLabel": "Default language",
+				"defaultHint": "\"{locale}\" is served at \"/\", the others under \"/<language>/\".",
+				"removeLabel": "Remove {locale}",
+				"tagInvalid": "Use a language tag like \"en\", \"pt-BR\" or \"zh-Hans-CN\".",
+				"tagDuplicate": "That language is already on the list.",
+				"tagLimit": "One site serves at most {max} languages.",
+				"save": "Save languages",
+				"saving": "Saving…",
+				"reset": "Discard changes",
+				"readOnly": "You can see the language set; changing it needs sites:write.",
+				"applied": "Saved - the site's Astro config and content schemas were updated and committed.",
+				"reasonNotReady": "Saved. The site has no workspace yet, so its languages are applied when it is created.",
+				"reasonNoWorkspace": "Saved. This instance cannot reach the site's workspace, so only the language set changed.",
+				"reasonWorkspace": "Saved on the site, but its files were not updated.",
+				"errorInvalid": "Those languages were refused - check the tags and the default language.",
+				"errorSave": "Could not save the languages."
 			}
 		}
 	},

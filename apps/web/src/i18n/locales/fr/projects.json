@@ -1361,7 +1361,13 @@
 					"remove": "Retirer le bloc",
 					"pickType": "Choisir un type…"
 				},
-				"unsaved": "Modifications non enregistrées"
+				"unsaved": "Modifications non enregistrées",
+				"localeLabel": "Langue",
+				"localeHint": "La langue vit dans l'entrée elle-même ; une entrée d'une autre langue se range dans le dossier « {locale}/ ».",
+				"translateLabel": "Traduire avec l'IA",
+				"translate": "Traduire",
+				"translateHint": "Écrite en {locale}.",
+				"translatePrompt": "Traduis l'entrée de contenu « {path} » de la collection « {collection} » de {from} vers {to}. Ajoute-la comme une nouvelle entrée de la même collection avec la langue « {to} » et le fichier dans le dossier « {to}/ », et garde tels quels les champs qui ne sont pas du texte."
 			},
 			"deploy": {
 				"title": "Déploiement",
@@ -1604,6 +1610,30 @@
 					"success": "terminé",
 					"failed": "échoué"
 				}
+			},
+			"languages": {
+				"title": "Langues",
+				"description": "Un site, plusieurs langues : Astro sert la langue par défaut sur « / » et les autres sur « /<langue>/ ». L'enregistrement déclare aussi un champ de langue dans les collections de contenu, donc chaque entrée appartient à une langue.",
+				"empty": "Une langue : pas de routage ni de champ de langue.",
+				"addLabel": "Ajouter une langue",
+				"addPlaceholder": "pt-BR",
+				"add": "Ajouter",
+				"defaultLabel": "Langue par défaut",
+				"defaultHint": "« {locale} » est servie sur « / », les autres sous « /<langue>/ ».",
+				"removeLabel": "Retirer {locale}",
+				"tagInvalid": "Utilisez un code de langue comme « en », « pt-BR » ou « zh-Hans-CN ».",
+				"tagDuplicate": "Cette langue est déjà dans la liste.",
+				"tagLimit": "Un site sert au maximum {max} langues.",
+				"save": "Enregistrer les langues",
+				"saving": "Enregistrement…",
+				"reset": "Annuler les modifications",
+				"readOnly": "Vous voyez l'ensemble des langues ; le modifier nécessite sites:write.",
+				"applied": "Enregistré : la configuration Astro et les schémas de contenu ont été mis à jour et commités.",
+				"reasonNotReady": "Enregistré. Le site n'a pas encore d'espace de travail, ses langues seront appliquées à sa création.",
+				"reasonNoWorkspace": "Enregistré. Cette instance n'atteint pas l'espace de travail du site, seul l'ensemble des langues a changé.",
+				"reasonWorkspace": "Enregistré sur le site, mais ses fichiers n'ont pas pu être mis à jour.",
+				"errorInvalid": "Ces langues ont été refusées : vérifiez les codes et la langue par défaut.",
+				"errorSave": "Impossible d'enregistrer les langues."
 			}
 		}
 	},

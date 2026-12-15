@@ -1359,7 +1359,13 @@
 					"remove": "Xóa khối",
 					"pickType": "Chọn loại…"
 				},
-				"unsaved": "Thay đổi chưa lưu"
+				"unsaved": "Thay đổi chưa lưu",
+				"localeLabel": "Ngôn ngữ",
+				"localeHint": "Ngôn ngữ nằm trong chính bản ghi; bản ghi ngôn ngữ khác mặc định sẽ để trong thư mục \"{locale}/\".",
+				"translateLabel": "Dịch với AI",
+				"translate": "Dịch",
+				"translateHint": "Được viết bằng {locale}.",
+				"translatePrompt": "Dịch bản ghi nội dung \"{path}\" của collection \"{collection}\" từ {from} sang {to}. Thêm nó thành bản ghi mới trong cùng collection với ngôn ngữ là \"{to}\" và tệp nằm trong thư mục \"{to}/\", giữ nguyên các trường không phải văn bản."
 			},
 			"deploy": {
 				"title": "Triển khai",
@@ -1602,6 +1608,30 @@
 					"success": "xong",
 					"failed": "lỗi"
 				}
+			},
+			"languages": {
+				"title": "Ngôn ngữ",
+				"description": "Một trang, nhiều ngôn ngữ: Astro phục vụ ngôn ngữ mặc định ở \"/\" và các ngôn ngữ còn lại ở \"/<ngôn-ngữ>/\". Khi lưu, hệ thống còn khai báo trường ngôn ngữ trong các content collection, nên mỗi bản ghi thuộc về một ngôn ngữ.",
+				"empty": "Một ngôn ngữ — không có định tuyến và không có trường ngôn ngữ.",
+				"addLabel": "Thêm ngôn ngữ",
+				"addPlaceholder": "pt-BR",
+				"add": "Thêm",
+				"defaultLabel": "Ngôn ngữ mặc định",
+				"defaultHint": "\"{locale}\" được phục vụ ở \"/\", các ngôn ngữ khác nằm dưới \"/<ngôn-ngữ>/\".",
+				"removeLabel": "Xóa {locale}",
+				"tagInvalid": "Hãy dùng mã ngôn ngữ kiểu \"en\", \"pt-BR\" hoặc \"zh-Hans-CN\".",
+				"tagDuplicate": "Ngôn ngữ này đã có trong danh sách.",
+				"tagLimit": "Một trang phục vụ tối đa {max} ngôn ngữ.",
+				"save": "Lưu ngôn ngữ",
+				"saving": "Đang lưu…",
+				"reset": "Bỏ thay đổi",
+				"readOnly": "Bạn xem được bộ ngôn ngữ; muốn thay đổi cần quyền sites:write.",
+				"applied": "Đã lưu — cấu hình Astro và schema nội dung của trang đã được cập nhật và commit.",
+				"reasonNotReady": "Đã lưu. Trang chưa có workspace nên các ngôn ngữ sẽ được áp dụng khi nó được tạo.",
+				"reasonNoWorkspace": "Đã lưu. Instance này không truy cập được workspace của trang nên chỉ bộ ngôn ngữ thay đổi.",
+				"reasonWorkspace": "Đã lưu trên trang nhưng không cập nhật được các tệp.",
+				"errorInvalid": "Bộ ngôn ngữ bị từ chối — hãy kiểm tra mã ngôn ngữ và ngôn ngữ mặc định.",
+				"errorSave": "Không lưu được bộ ngôn ngữ."
 			}
 		}
 	},

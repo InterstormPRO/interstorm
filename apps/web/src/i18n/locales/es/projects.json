@@ -1359,7 +1359,13 @@
 					"remove": "Quitar bloque",
 					"pickType": "Elige un tipo…"
 				},
-				"unsaved": "Cambios sin guardar"
+				"unsaved": "Cambios sin guardar",
+				"localeLabel": "Idioma",
+				"localeHint": "El idioma vive en la propia entrada; una de idioma no predeterminado se guarda en la carpeta \"{locale}/\".",
+				"translateLabel": "Traducir con IA",
+				"translate": "Traducir",
+				"translateHint": "Escrita en {locale}.",
+				"translatePrompt": "Traduce la entrada de contenido \"{path}\" de la colección \"{collection}\" de {from} a {to}. Añádela como entrada nueva en la misma colección con el idioma \"{to}\" y el archivo dentro de la carpeta \"{to}/\", y deja igual los campos que no son texto."
 			},
 			"deploy": {
 				"title": "Publicación",
@@ -1602,6 +1608,30 @@
 					"success": "hecho",
 					"failed": "fallido"
 				}
+			},
+			"languages": {
+				"title": "Idiomas",
+				"description": "Un sitio con varios idiomas: Astro sirve el idioma predeterminado en \"/\" y los demás en \"/<idioma>/\". Al guardar también se declara un campo de idioma en las colecciones de contenido, así que cada entrada pertenece a un idioma.",
+				"empty": "Un idioma: sin rutas ni campo de idioma.",
+				"addLabel": "Añadir un idioma",
+				"addPlaceholder": "pt-BR",
+				"add": "Añadir",
+				"defaultLabel": "Idioma predeterminado",
+				"defaultHint": "\"{locale}\" se sirve en \"/\", los demás bajo \"/<idioma>/\".",
+				"removeLabel": "Quitar {locale}",
+				"tagInvalid": "Usa una etiqueta de idioma como \"en\", \"pt-BR\" o \"zh-Hans-CN\".",
+				"tagDuplicate": "Ese idioma ya está en la lista.",
+				"tagLimit": "Un sitio sirve como máximo {max} idiomas.",
+				"save": "Guardar idiomas",
+				"saving": "Guardando…",
+				"reset": "Descartar cambios",
+				"readOnly": "Puedes ver el conjunto de idiomas; cambiarlo requiere sites:write.",
+				"applied": "Guardado: la configuración de Astro y los esquemas de contenido se actualizaron y se commitearon.",
+				"reasonNotReady": "Guardado. El sitio aún no tiene espacio de trabajo, así que sus idiomas se aplicarán al crearse.",
+				"reasonNoWorkspace": "Guardado. Esta instancia no alcanza el espacio de trabajo del sitio, así que solo cambió el conjunto de idiomas.",
+				"reasonWorkspace": "Guardado en el sitio, pero no se pudieron actualizar sus archivos.",
+				"errorInvalid": "Esos idiomas fueron rechazados: revisa las etiquetas y el idioma predeterminado.",
+				"errorSave": "No se pudieron guardar los idiomas."
 			}
 		}
 	},

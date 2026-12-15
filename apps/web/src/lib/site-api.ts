@@ -54,6 +54,11 @@ export interface Site {
 	hosting_mode: SiteHostingMode;
 	domain: string | null;
 	public_url: string | null;
+	// The site's language set (slice L, decision 15): empty for a
+	// single-language site, otherwise the languages Astro routes ("/" for
+	// default_locale, "/<tag>/" for the rest) and the CMS picker offers.
+	locales: string[];
+	default_locale: string;
 	// Rebuild and ship on every push to the site's Git repository once the
 	// first manual deploy succeeded (growth-plan slice G); toggled through
 	// updateSite.
@@ -902,6 +907,51 @@ export const siteDomainStatusQueryOptions = (
 			return st?.awaits_dns && !st.certificate_issued ? 10000 : false;
 		},
 	});
+
+// ── Languages (slice L — one site, several languages) ────────────────────────
+
+// sitedom's reasons a write leaves the files untouched. A site that is still
+// provisioning is not a failure: the provisioner replays the same pass before
+// its initial commit.
+export type SiteLanguagesReason =
+	| "not-ready"
+	| "no-workspace"
+	| "workspace-failed";
+
+// Mirrors dto.SiteLanguagesResponse: the set is always persisted, `applied`
+// says whether the site's workspace was configured by the same call, and
+// `reason` says why it was not — one of those machine tokens, with `detail`
+// carrying the diagnosis for 'workspace-failed'.
+export interface SiteLanguagesResult {
+	site: Site;
+	applied: boolean;
+	reason: SiteLanguagesReason | "";
+	detail: string;
+}
+
+// A language tag the service accepts — localeTagPattern in
+// service/site/languages.go. Tags become URL segments (/<locale>/) and
+// directory names, so nothing looser than a 2-3 letter language with optional
+// script/region subtags gets through.
+export const SITE_LOCALE_PATTERN = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/;
+
+/** sitedom.MaxSiteLocales — how many languages one site can serve. */
+export const SITE_MAX_LOCALES = 20;
+
+// updateSiteLanguages submits the site's whole language set, not a patch —
+// the panel always sends what it shows, and an empty set returns the site to a
+// single language (the i18n block leaves the Astro config, the picker leaves
+// the CMS forms).
+export async function updateSiteLanguages(
+	projectId: string,
+	siteId: string,
+	payload: { locales: string[]; default_locale: string },
+): Promise<SiteLanguagesResult> {
+	const { data } = await apiClient.instance.patch<
+		SuccessEnvelope<SiteLanguagesResult>
+	>(`/projects/${projectId}/sites/${siteId}/languages`, payload);
+	return data.data;
+}
 
 // ── Leads (a lead is a task — slice D) ────────────────────────────────────────
 

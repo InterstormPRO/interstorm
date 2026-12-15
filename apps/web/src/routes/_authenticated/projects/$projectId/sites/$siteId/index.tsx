@@ -8,7 +8,7 @@ import {
 	Server,
 	Trash2,
 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SiteAiPanel } from "@/components/projects/sites/site-ai-panel";
@@ -19,6 +19,7 @@ import { SiteHostingPanel } from "@/components/projects/sites/site-hosting-panel
 import { SiteImageScope } from "@/components/projects/sites/site-image-generate-dialog";
 import { SiteImagesPanel } from "@/components/projects/sites/site-images-panel";
 import { SiteImportPanel } from "@/components/projects/sites/site-import-panel";
+import { SiteLanguagesPanel } from "@/components/projects/sites/site-languages-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
 import { SitePreviewPanel } from "@/components/projects/sites/site-preview-panel";
 import {
@@ -111,6 +112,19 @@ function SiteDetailPage() {
 	const [focusedField, setFocusedField] = useState<string | undefined>(
 		undefined,
 	);
+	// «Translate with AI» (slice L, decision 15): the entry list hands over a
+	// phrased request, the site's AI panel takes it as the instruction and the
+	// page scrolls to it — the translation itself is the agent's job, so this
+	// is a hand-off, not a second write path.
+	const aiSectionRef = useRef<HTMLDivElement | null>(null);
+	const [aiSeed, setAiSeed] = useState<string | null>(null);
+	const handOffToAgent = (instruction: string) => {
+		setAiSeed(instruction);
+		aiSectionRef.current?.scrollIntoView({
+			behavior: "smooth",
+			block: "start",
+		});
+	};
 
 	if (isPermissionsLoading || isLoading) {
 		return (
@@ -328,6 +342,23 @@ function SiteDetailPage() {
 					/>
 				</div>
 
+				{/* Languages — the site's language set (growth-plan slice L,
+				    decision 15): Astro routes the default at "/" and the rest
+				    at /<tag>/, and the same set is what the CMS offers as a
+				    entry's locale. It shows before the workspace exists,
+				    because the choice is kept and provisioning applies it. */}
+				<div className="space-y-2">
+					<h2 className="text-sm font-medium">
+						{t("sites.detail.languages.title")}
+					</h2>
+					<SiteLanguagesPanel
+						projectId={projectId}
+						siteId={siteId}
+						site={site}
+						canWrite={canWrite}
+					/>
+				</div>
+
 				{/* Preview — the live astro dev server of the site's workspace
 				    (growth-plan slice J): the panel starts it, exposes its port
 				    through the environment's port forwarding and embeds the
@@ -354,9 +385,15 @@ function SiteDetailPage() {
 				    commit_site, which auto-deploy then publishes. Shown before
 				    the workspace exists too — the panel says what it's waiting
 				    for instead of hiding the entry. */}
-				<div className="space-y-2">
+				<div className="space-y-2" ref={aiSectionRef}>
 					<h2 className="text-sm font-medium">{t("sites.detail.ai.title")}</h2>
-					<SiteAiPanel projectId={projectId} site={site} canWrite={canWrite} />
+					<SiteAiPanel
+						projectId={projectId}
+						site={site}
+						canWrite={canWrite}
+						initialInstruction={aiSeed}
+						onInstructionHandled={() => setAiSeed(null)}
+					/>
 				</div>
 
 				{/* Content — the CMS editor over the site's Astro collections.
@@ -375,6 +412,9 @@ function SiteDetailPage() {
 								siteId={siteId}
 								canWrite={canWrite}
 								focusedField={focusedField}
+								locales={site.locales}
+								defaultLocale={site.default_locale}
+								onTranslate={handOffToAgent}
 							/>
 						</SiteImageScope>
 					</div>

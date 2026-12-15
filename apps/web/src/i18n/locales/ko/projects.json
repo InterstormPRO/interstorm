@@ -1359,7 +1359,13 @@
 					"remove": "블록 제거",
 					"pickType": "유형 선택…"
 				},
-				"unsaved": "저장되지 않은 변경사항"
+				"unsaved": "저장되지 않은 변경사항",
+				"localeLabel": "언어",
+				"localeHint": "언어는 항목 자체에 저장되고, 기본이 아닌 언어의 항목은 “{locale}/” 폴더에 놓습니다.",
+				"translateLabel": "AI로 번역",
+				"translate": "번역",
+				"translateHint": "{locale}(으)로 작성되었습니다.",
+				"translatePrompt": "“{collection}” 컬렉션의 콘텐츠 항목 “{path}”을(를) {from}에서 {to}(으)로 번역하세요. 같은 컬렉션에 새 항목으로 추가하고 언어는 “{to}”, 파일은 “{to}/” 폴더에 두며, 텍스트가 아닌 필드는 그대로 유지하세요."
 			},
 			"deploy": {
 				"title": "배포",
@@ -1602,6 +1608,30 @@
 					"success": "완료",
 					"failed": "실패"
 				}
+			},
+			"languages": {
+				"title": "언어",
+				"description": "하나의 사이트를 여러 언어로 서비스합니다. 기본 언어는 “/”로, 나머지는 “/<언어>/”로 제공됩니다. 저장하면 콘텐츠 컬렉션에 언어 필드도 선언되므로 각 항목은 한 언어에 속합니다.",
+				"empty": "한 언어 — 라우팅도 언어 필드도 없습니다.",
+				"addLabel": "언어 추가",
+				"addPlaceholder": "pt-BR",
+				"add": "추가",
+				"defaultLabel": "기본 언어",
+				"defaultHint": "“{locale}”은 “/”에서 제공되고, 나머지는 “/<언어>/” 아래에 놓입니다.",
+				"removeLabel": "{locale} 제거",
+				"tagInvalid": "“en”, “pt-BR”, “zh-Hans-CN” 같은 언어 코드를 사용하세요.",
+				"tagDuplicate": "이 언어는 이미 목록에 있습니다.",
+				"tagLimit": "한 사이트는 최대 {max}개 언어를 서비스합니다.",
+				"save": "언어 저장",
+				"saving": "저장 중…",
+				"reset": "변경 취소",
+				"readOnly": "언어 구성은 볼 수 있지만 변경하려면 sites:write가 필요합니다.",
+				"applied": "저장했습니다 — 사이트의 Astro 설정과 콘텐츠 스키마를 갱신하고 커밋했습니다.",
+				"reasonNotReady": "저장했습니다. 아직 사이트 작업 공간이 없으니 생성될 때 언어가 적용됩니다.",
+				"reasonNoWorkspace": "저장했습니다. 이 인스턴스가 사이트 작업 공간에 닿지 않아 언어 구성만 변경되었습니다.",
+				"reasonWorkspace": "사이트에는 저장했지만 파일은 갱신하지 못했습니다.",
+				"errorInvalid": "언어 지정이 거부되었습니다 — 코드와 기본 언어를 확인하세요.",
+				"errorSave": "언어를 저장하지 못했습니다."
 			}
 		}
 	},

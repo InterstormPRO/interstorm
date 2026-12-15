@@ -67,12 +67,21 @@ export function SiteContentEditor({
 	siteId,
 	canWrite,
 	focusedField,
+	locales,
+	defaultLocale,
+	onTranslate,
 }: {
 	projectId: string;
 	siteId: string;
 	canWrite: boolean;
 	/** The field a preview click reported — scrolled to and outlined. */
 	focusedField?: string;
+	/** The site's language set (slice L) — empty means one language. */
+	locales?: string[];
+	/** Which of them Astro serves without a URL prefix. */
+	defaultLocale?: string;
+	/** Hands a phrased request over to the site's «Edit with AI» panel. */
+	onTranslate?: (instruction: string) => void;
 }) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
@@ -85,6 +94,15 @@ export function SiteContentEditor({
 	const [entryPath, setEntryPath] = useState<string>("");
 	const [newOpen, setNewOpen] = useState(false);
 	const [newPath, setNewPath] = useState("");
+	// Multilingual site (slice L, decision 15): the language a new entry is
+	// written in and the language an existing one is translated into. Both
+	// fall back to the site's default, which is also what the schema's own
+	// locale enum offers first.
+	const languageSet = (locales ?? []).filter((l) => l.length > 0);
+	const isMultilingual = languageSet.length > 1;
+	const primaryLocale = defaultLocale || languageSet[0] || "";
+	const [newLocale, setNewLocale] = useState("");
+	const [translateLocale, setTranslateLocale] = useState("");
 
 	const collection: ContentCollection | undefined =
 		collections?.find((c) => c.name === collectionName) ?? collections?.[0];
@@ -215,6 +233,23 @@ export function SiteContentEditor({
 
 	const active = collection?.name ?? "";
 
+	// Which language the open entry is written in: what its data declares,
+	// else the language its folder names, else the site's default. The
+	// translation target is then anything else the site serves.
+	const declaredLocale =
+		typeof values.locale === "string" ? values.locale.trim() : "";
+	const folderLocale = languageSet.find(
+		(locale) => entryPath.split("/")[0]?.toLowerCase() === locale.toLowerCase(),
+	);
+	const entryLocale = declaredLocale || folderLocale || primaryLocale;
+	const translateTargets = languageSet.filter(
+		(locale) => locale.toLowerCase() !== entryLocale.toLowerCase(),
+	);
+	const translateTarget =
+		translateLocale && translateTargets.includes(translateLocale)
+			? translateLocale
+			: (translateTargets[0] ?? "");
+
 	return (
 		<div className="rounded-xl border border-border/60 bg-card">
 			{/* Header: collection tabs + actions */}
@@ -244,7 +279,10 @@ export function SiteContentEditor({
 							variant="outline"
 							size="sm"
 							className="h-7 text-xs"
-							onClick={() => setNewOpen(true)}
+							onClick={() => {
+								setNewLocale("");
+								setNewOpen(true);
+							}}
 						>
 							<FilePlus2 className="size-3.5 mr-1.5" />
 							{t("sites.detail.content.newEntry")}
@@ -339,6 +377,56 @@ export function SiteContentEditor({
 									)}
 								</div>
 							)}
+							{/* «Translate with AI» (slice L, decision 15): the
+							    product never translates by itself — it phrases the
+							    request and hands it to the site's agent, which
+							    edits the real workspace and commits through
+							    commit_site, exactly as «Edit with AI» does. */}
+							{isMultilingual && onTranslate && (
+								<div className="flex flex-wrap items-center gap-2 border-t border-border/40 pt-3">
+									<Label className="text-xs text-muted-foreground">
+										{t("sites.detail.content.translateLabel")}
+									</Label>
+									<Select
+										value={translateTarget}
+										onValueChange={(value) => setTranslateLocale(String(value))}
+									>
+										<SelectTrigger className="h-8 w-32 text-xs">
+											<SelectValue />
+										</SelectTrigger>
+										<SelectContent>
+											{translateTargets.map((locale) => (
+												<SelectItem key={locale} value={locale}>
+													{locale}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+									<Button
+										size="sm"
+										variant="outline"
+										disabled={!translateTarget}
+										onClick={() =>
+											onTranslate(
+												t("sites.detail.content.translatePrompt", {
+													collection: active,
+													path: entryPath,
+													from: entryLocale,
+													to: translateTarget,
+												}),
+											)
+										}
+									>
+										<Sparkles className="size-3.5 mr-1.5" />
+										{t("sites.detail.content.translate")}
+									</Button>
+									<span className="text-xs text-muted-foreground">
+										{t("sites.detail.content.translateHint", {
+											locale: entryLocale,
+										})}
+									</span>
+								</div>
+							)}
 						</div>
 					)}
 				</div>
@@ -356,6 +444,36 @@ export function SiteContentEditor({
 						</DialogDescription>
 					</DialogHeader>
 					<div className="space-y-2">
+						{isMultilingual && (
+							<div className="space-y-1.5">
+								<Label htmlFor="site-content-new-locale">
+									{t("sites.detail.content.localeLabel")}
+								</Label>
+								<Select
+									value={newLocale || primaryLocale}
+									onValueChange={(value) => setNewLocale(String(value))}
+								>
+									<SelectTrigger
+										id="site-content-new-locale"
+										className="h-8 text-xs w-full"
+									>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										{languageSet.map((locale) => (
+											<SelectItem key={locale} value={locale}>
+												{locale}
+											</SelectItem>
+										))}
+									</SelectContent>
+								</Select>
+								<p className="text-xs text-muted-foreground">
+									{t("sites.detail.content.localeHint", {
+										locale: newLocale || primaryLocale,
+									})}
+								</p>
+							</div>
+						)}
 						<Label htmlFor="site-content-new-path">
 							{t("sites.detail.content.pathLabel")}
 						</Label>
@@ -374,12 +492,29 @@ export function SiteContentEditor({
 							size="sm"
 							disabled={!newPath.trim()}
 							onClick={() => {
-								const path = newPath.trim();
+								const locale = newLocale || primaryLocale;
+								const raw = newPath.trim();
+								// Two languages sharing a slug must not fight over
+								// one file, so a non-default language is filed under
+								// its own tag. The schema's locale field stays the
+								// source of truth — the folder is only collision
+								// insurance for hand-written content.
+								const path =
+									locale &&
+									locale !== primaryLocale &&
+									!raw.startsWith(`${locale}/`)
+										? `${locale}/${raw}`
+										: raw;
+								const seed = defaultValuesFor(collection?.schema);
+								if (collection?.schema?.properties?.locale) {
+									seed.locale = locale;
+								}
 								setNewOpen(false);
 								setNewPath("");
+								setNewLocale("");
 								setCollectionName(active);
 								setEntryPath(path);
-								setValues(defaultValuesFor(collection?.schema));
+								setValues(seed);
 							}}
 						>
 							{t("sites.detail.content.create")}

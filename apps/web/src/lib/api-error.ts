@@ -459,6 +459,10 @@ export const ApiErrorCode = {
 	SiteImportInProgress: "SITE_IMPORT_IN_PROGRESS",
 	// The import pass failed to write the selection at all.
 	SiteImportFailed: "SITE_IMPORT_FAILED",
+	// Languages (slice L) — see components/projects/sites/site-languages-panel.tsx.
+	// A language tag outside the BCP 47 shape, a repeated tag, more than
+	// SITE_MAX_LOCALES of them, or a default language that is not among them.
+	SiteLanguagesInvalid: "SITE_LANGUAGES_INVALID",
 	// Publish pipeline (slice C) — see components/projects/sites/* deploy
 	// section and site-api.ts.
 	// The requested publish target does not exist or is not visible here.

@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AUTO_AGENT_ID } from "@/components/projects/agents/agent-picker";
@@ -38,16 +38,34 @@ export function SiteAiPanel({
 	projectId,
 	site,
 	canWrite,
+	initialInstruction,
+	onInstructionHandled,
 }: {
 	projectId: string;
 	site: Site;
 	canWrite: boolean;
+	/**
+	 * A request phrased elsewhere on the page — «Translate with AI» from the
+	 * content editor (slice L) hands one over instead of making the user type
+	 * it. Consumed once: the owner clears it through onInstructionHandled.
+	 */
+	initialInstruction?: string | null;
+	onInstructionHandled?: () => void;
 }) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
 	const navigate = useNavigate();
 	const [agentId, setAgentId] = useState<string>(AUTO_AGENT_ID);
 	const [instruction, setInstruction] = useState("");
+
+	// A request handed over from elsewhere on the page (the editor's
+	// «Translate with AI») fills the composer and is reported back so the
+	// owner can drop it — the user still presses the start button.
+	useEffect(() => {
+		if (!initialInstruction) return;
+		setInstruction(initialInstruction);
+		onInstructionHandled?.();
+	}, [initialInstruction, onInstructionHandled]);
 
 	// The project's agents, newest page first — Auto stays the default because
 	// the project's own agent list is rarely named for site work.

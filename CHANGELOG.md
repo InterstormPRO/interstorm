@@ -116,8 +116,13 @@ the released version with its date.
   workspace was reached, and a new entry defaults to the default language. A site that
   is still provisioning keeps the choice on its row and the provisioner writes the same
   pass before the initial commit; a workspace that refuses costs the files, never the
-  user's choice. Duplicating a site takes its languages with it. `sites:write` gates the
-  setting; translating a page is then an ordinary "Edit with AI" request.
+  user's choice. Duplicating a site takes its languages with it. The site page's
+  Languages section is the editor for that set — chips in routing order, a star on
+  the language served at "/", and a save that says which of the two halves happened.
+  The content editor offers the same set when an entry is created and files a
+  non-default language under its own folder; "Translate with AI" hands a phrased
+  request to the site's AI panel, so a translation stays the agent's work rather than
+  a second write path. `sites:write` gates the setting.
 
 ## [1.0.0] — 2026-12-13
 

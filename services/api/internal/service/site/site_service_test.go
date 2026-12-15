@@ -160,6 +160,15 @@ func (f *fakeSiteRepo) SetSiteIngestNode(_ context.Context, id uuid.UUID, nodeID
 	return nil
 }
 
+func (f *fakeSiteRepo) SetSiteLeadIntake(_ context.Context, id uuid.UUID, automationID, nodeID *uuid.UUID, sealedToken *string) error {
+	if s, ok := f.sites[id]; ok {
+		s.LeadAutomationID = automationID
+		s.IngestNodeID = nodeID
+		s.LeadSealedToken = sealedToken
+	}
+	return nil
+}
+
 func (f *fakeSiteRepo) SoftDeleteSite(_ context.Context, id uuid.UUID) error {
 	now := time.Now()
 	if s, ok := f.sites[id]; ok {

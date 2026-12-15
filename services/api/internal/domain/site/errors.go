@@ -44,6 +44,14 @@ var (
 	ErrPublishTargetRequired = errors.New("publish target is required")
 )
 
+// Lead intake errors (slice D — a lead is a task)
+var (
+	// ErrLeadIntakeUnavailable rejects a leads operation when the service has
+	// no automation/task collaborators wired — provisioning the intake is
+	// impossible without them.
+	ErrLeadIntakeUnavailable = errors.New("site lead intake is not available")
+)
+
 // Content errors (slice B — the CMS editor over the Astro content
 // collections)
 var (

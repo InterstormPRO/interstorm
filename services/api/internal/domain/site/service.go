@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 
 	"github.com/google/uuid"
+
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
 )
 
 // Service defines the Site use cases. Provisioning (scaffolding the starter,
@@ -47,6 +49,23 @@ type Service interface {
 	// pending ledger row exists and the caller polls the ledger for the
 	// terminal status.
 	Publish(ctx context.Context, projectID, siteID uuid.UUID, in PublishInput) (*SiteDeploy, error)
+
+	// --- Leads (slice D — a lead is a task) ---
+
+	// LeadIntake returns the site's lead intake: the automation and webhook
+	// node that receive the site form's submissions, the webhook path under
+	// /api/v1 and the current token (unsealed for the caller). The first call
+	// provisions the intake — the inbox task, the api_trigger → create_task
+	// automation and its token — when it does not exist yet.
+	LeadIntake(ctx context.Context, projectID, siteID uuid.UUID) (*SiteLeadIntake, error)
+	// RegenerateLeadToken revokes the site's current webhook token and mints
+	// a new one, returning its plaintext — the only time it is available.
+	RegenerateLeadToken(ctx context.Context, projectID, siteID uuid.UUID) (string, error)
+	// ListLeadRuns returns the newest page of the intake automation's runs —
+	// the leads ledger (the engine's listing is cursor-based; the page is
+	// always the newest `limit` runs). Provisioning happens on the first
+	// call, like LeadIntake.
+	ListLeadRuns(ctx context.Context, projectID, siteID uuid.UUID, limit int) ([]*automationdom.Run, error)
 
 	// --- Content (slice B — the CMS editor over the Astro collections) ---
 
@@ -118,4 +137,20 @@ type UpdatePublishTargetInput struct {
 type PublishInput struct {
 	TargetID  uuid.UUID
 	CreatedBy *uuid.UUID
+}
+
+// SiteLeadIntake is the site's lead intake view: where the site form posts
+// and which token authorises it. WebhookPath is the route under /api/v1
+// (the web layer builds the absolute URL from its own origin, the same way
+// the automation builder shows a node's webhook). Token is the plaintext
+// webhook token — empty when no token has been generated yet.
+type SiteLeadIntake struct {
+	AutomationID uuid.UUID
+	NodeID       uuid.UUID
+	WebhookPath  string
+	Token        string
+	HasToken     bool
+	// InboxTaskID is the task every lead becomes a child of — the api_trigger
+	// node's fixed target. Nil when the graph cannot be read back.
+	InboxTaskID *uuid.UUID
 }

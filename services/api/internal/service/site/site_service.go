@@ -63,6 +63,13 @@ type Service struct {
 	contentEnv      siteEnvironmentAccess
 	contentGit      gitCredentialMinter
 	contentGitRepos gitRepositoryFinder
+
+	// The lead intake's collaborators (WithLeads, slice D): the automation
+	// engine that owns the webhook node and the task service the inbox task
+	// is created through. Optional — nil makes every leads method fail with
+	// ErrLeadIntakeUnavailable instead of provisioning.
+	leadsAutomations leadAutomations
+	leadsTasks       leadTasks
 }
 
 // New returns a Site service over the site repository and the environment

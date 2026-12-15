@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
+	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 )
 
@@ -208,4 +209,50 @@ func DeployFromEntity(d *sitedom.SiteDeploy) DeployResponse {
 		CreatedAt:    d.CreatedAt,
 		UpdatedAt:    d.UpdatedAt,
 	}
+}
+
+// LeadIntakeResponse is the site's lead intake view (slice D — a lead is a
+// task): the automation and webhook node behind the site form's POST, the
+// path under /api/v1 the form posts to, whether a token exists (and the
+// token itself when the caller may hold it unsealed) and the newest runs of
+// the intake automation — the leads ledger. inbox_task_id is the task every
+// lead becomes a child of; nil when the graph cannot be read back.
+type LeadIntakeResponse struct {
+	AutomationID uuid.UUID         `json:"automation_id"`
+	NodeID       uuid.UUID         `json:"node_id"`
+	WebhookPath  string            `json:"webhook_path"`
+	HasToken     bool              `json:"has_token"`
+	Token        string            `json:"token,omitempty"`
+	InboxTaskID  *uuid.UUID        `json:"inbox_task_id"`
+	Runs         []LeadRunResponse `json:"runs"`
+	PageSize     int               `json:"page_size"`
+}
+
+// LeadRunResponse is one run of the intake automation — one form submission
+// walking the graph. task_id is the run's fixed target (the inbox task),
+// never the lead task the walk created.
+type LeadRunResponse struct {
+	ID         uuid.UUID  `json:"id"`
+	Status     string     `json:"status"`
+	TaskID     *uuid.UUID `json:"task_id"`
+	StartedAt  time.Time  `json:"started_at"`
+	FinishedAt *time.Time `json:"finished_at"`
+}
+
+// LeadRunFromEntity maps an automation Run to its response view.
+func LeadRunFromEntity(run *automationdom.Run) LeadRunResponse {
+	return LeadRunResponse{
+		ID:         run.ID,
+		Status:     string(run.Status),
+		TaskID:     run.TaskID,
+		StartedAt:  run.StartedAt,
+		FinishedAt: run.FinishedAt,
+	}
+}
+
+// LeadTokenResponse carries a freshly minted webhook token. The plaintext
+// is shown once — the stored copy is sealed and only the service layer can
+// unseal it for the intake view.
+type LeadTokenResponse struct {
+	Token string `json:"token"`
 }

@@ -79,11 +79,20 @@ type Site struct {
 	// this site's form submissions (leads). Bare uuid — the node belongs to
 	// the automation engine's own tables.
 	IngestNodeID *uuid.UUID
-	ErrorMessage *string
-	CreatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	DeletedAt    *time.Time
+	// LeadAutomationID is the automation owning IngestNodeID, kept on the row
+	// so the leads ledger can list its runs without an engine-side lookup.
+	// Both ingest pointers stay nil until the intake is provisioned.
+	LeadAutomationID *uuid.UUID
+	// LeadSealedToken is the webhook token sealed through the platform secret
+	// encryptor (same treatment as a publish target's secret). Nil until a
+	// token has been generated; the plaintext is decryptable by the service
+	// layer only and never leaves it unsealed.
+	LeadSealedToken *string
+	ErrorMessage    *string
+	CreatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	DeletedAt       *time.Time
 }
 
 // SitePublishTarget is one place a built site can be published to. The shape

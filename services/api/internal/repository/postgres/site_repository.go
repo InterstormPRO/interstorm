@@ -23,20 +23,24 @@ func itoa(n int) string { return strconv.Itoa(n) }
 // -------------------------------------------------------------------------
 
 type siteRecord struct {
-	ID            string     `db:"id"`
-	ProjectID     string     `db:"project_id"`
-	Name          string     `db:"name"`
-	Slug          string     `db:"slug"`
-	Starter       string     `db:"starter"`
-	RepositoryID  *string    `db:"repository_id"`
-	EnvironmentID *string    `db:"environment_id"`
-	Status        string     `db:"status"`
-	IngestNodeID  *string    `db:"ingest_node_id"`
-	ErrorMessage  *string    `db:"error_message"`
-	CreatedBy     *string    `db:"created_by"`
-	CreatedAt     time.Time  `db:"created_at"`
-	UpdatedAt     time.Time  `db:"updated_at"`
-	DeletedAt     *time.Time `db:"deleted_at"`
+	ID            string  `db:"id"`
+	ProjectID     string  `db:"project_id"`
+	Name          string  `db:"name"`
+	Slug          string  `db:"slug"`
+	Starter       string  `db:"starter"`
+	RepositoryID  *string `db:"repository_id"`
+	EnvironmentID *string `db:"environment_id"`
+	Status        string  `db:"status"`
+	IngestNodeID  *string `db:"ingest_node_id"`
+	// Lead intake (slice D): the automation owning the webhook node and the
+	// sealed webhook token (migration 000134).
+	LeadAutomationID *string    `db:"lead_automation_id"`
+	LeadSealedToken  *string    `db:"lead_sealed_token"`
+	ErrorMessage     *string    `db:"error_message"`
+	CreatedBy        *string    `db:"created_by"`
+	CreatedAt        time.Time  `db:"created_at"`
+	UpdatedAt        time.Time  `db:"updated_at"`
+	DeletedAt        *time.Time `db:"deleted_at"`
 }
 
 type sitePublishTargetRecord struct {
@@ -82,7 +86,7 @@ func NewSiteRepository(db *sqlx.DB) *SiteRepository {
 }
 
 const siteCols = `id, project_id, name, slug, starter, repository_id, environment_id, status,
-	ingest_node_id, error_message, created_by, created_at, updated_at, deleted_at`
+	ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at, deleted_at`
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
 
@@ -208,10 +212,10 @@ func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error 
 	rec := siteToRecord(s)
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO sites (id, project_id, name, slug, starter, repository_id, environment_id, status,
-		  ingest_node_id, error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+		  ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
 		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID, rec.Status,
-		rec.IngestNodeID, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	if err != nil {
 		if _, ok := uniqueViolationConstraint(err); ok {
@@ -227,10 +231,11 @@ func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error 
 	rec := siteToRecord(s)
 	_, err := r.db.ExecContext(ctx, `
 		UPDATE sites SET name = $2, slug = $3, starter = $4, repository_id = $5, environment_id = $6,
-		  status = $7, ingest_node_id = $8, error_message = $9, updated_at = NOW()
+		  status = $7, ingest_node_id = $8, lead_automation_id = $9, lead_sealed_token = $10,
+		  error_message = $11, updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL`,
 		rec.ID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID,
-		rec.Status, rec.IngestNodeID, rec.ErrorMessage,
+		rec.Status, rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage,
 	)
 	return err
 }
@@ -261,6 +266,17 @@ func (r *SiteRepository) SetSiteRepository(ctx context.Context, id uuid.UUID, re
 func (r *SiteRepository) SetSiteIngestNode(ctx context.Context, id uuid.UUID, nodeID *uuid.UUID) error {
 	_, err := r.db.ExecContext(ctx, `UPDATE sites SET ingest_node_id = $2, updated_at = NOW() WHERE id = $1`,
 		id.String(), uuidPtrString(nodeID))
+	return err
+}
+
+// SetSiteLeadIntake records the whole lead intake in one write — the
+// automation owning the webhook node, the node itself and the sealed token
+// (nil leaves no token). Provisioning and token regeneration share it.
+func (r *SiteRepository) SetSiteLeadIntake(ctx context.Context, id uuid.UUID, automationID, nodeID *uuid.UUID, sealedToken *string) error {
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE sites SET lead_automation_id = $2, ingest_node_id = $3, lead_sealed_token = $4, updated_at = NOW()
+		WHERE id = $1`,
+		id.String(), uuidPtrString(automationID), uuidPtrString(nodeID), sealedToken)
 	return err
 }
 
@@ -417,39 +433,43 @@ func (r *SiteRepository) UpdateDeployStatus(ctx context.Context, id uuid.UUID, s
 
 func siteFromRecord(rec siteRecord) *sitedom.Site {
 	return &sitedom.Site{
-		ID:            mustParseUUID(rec.ID),
-		ProjectID:     mustParseUUID(rec.ProjectID),
-		Name:          rec.Name,
-		Slug:          rec.Slug,
-		Starter:       rec.Starter,
-		RepositoryID:  parseUUIDPtr(rec.RepositoryID),
-		EnvironmentID: parseUUIDPtr(rec.EnvironmentID),
-		Status:        rec.Status,
-		IngestNodeID:  parseUUIDPtr(rec.IngestNodeID),
-		ErrorMessage:  rec.ErrorMessage,
-		CreatedBy:     parseUUIDPtr(rec.CreatedBy),
-		CreatedAt:     rec.CreatedAt,
-		UpdatedAt:     rec.UpdatedAt,
-		DeletedAt:     rec.DeletedAt,
+		ID:               mustParseUUID(rec.ID),
+		ProjectID:        mustParseUUID(rec.ProjectID),
+		Name:             rec.Name,
+		Slug:             rec.Slug,
+		Starter:          rec.Starter,
+		RepositoryID:     parseUUIDPtr(rec.RepositoryID),
+		EnvironmentID:    parseUUIDPtr(rec.EnvironmentID),
+		Status:           rec.Status,
+		IngestNodeID:     parseUUIDPtr(rec.IngestNodeID),
+		LeadAutomationID: parseUUIDPtr(rec.LeadAutomationID),
+		LeadSealedToken:  rec.LeadSealedToken,
+		ErrorMessage:     rec.ErrorMessage,
+		CreatedBy:        parseUUIDPtr(rec.CreatedBy),
+		CreatedAt:        rec.CreatedAt,
+		UpdatedAt:        rec.UpdatedAt,
+		DeletedAt:        rec.DeletedAt,
 	}
 }
 
 func siteToRecord(s *sitedom.Site) siteRecord {
 	return siteRecord{
-		ID:            s.ID.String(),
-		ProjectID:     s.ProjectID.String(),
-		Name:          s.Name,
-		Slug:          s.Slug,
-		Starter:       s.Starter,
-		RepositoryID:  uuidPtrString(s.RepositoryID),
-		EnvironmentID: uuidPtrString(s.EnvironmentID),
-		Status:        s.Status,
-		IngestNodeID:  uuidPtrString(s.IngestNodeID),
-		ErrorMessage:  s.ErrorMessage,
-		CreatedBy:     uuidPtrString(s.CreatedBy),
-		CreatedAt:     s.CreatedAt,
-		UpdatedAt:     s.UpdatedAt,
-		DeletedAt:     s.DeletedAt,
+		ID:               s.ID.String(),
+		ProjectID:        s.ProjectID.String(),
+		Name:             s.Name,
+		Slug:             s.Slug,
+		Starter:          s.Starter,
+		RepositoryID:     uuidPtrString(s.RepositoryID),
+		EnvironmentID:    uuidPtrString(s.EnvironmentID),
+		Status:           s.Status,
+		IngestNodeID:     uuidPtrString(s.IngestNodeID),
+		LeadAutomationID: uuidPtrString(s.LeadAutomationID),
+		LeadSealedToken:  s.LeadSealedToken,
+		ErrorMessage:     s.ErrorMessage,
+		CreatedBy:        uuidPtrString(s.CreatedBy),
+		CreatedAt:        s.CreatedAt,
+		UpdatedAt:        s.UpdatedAt,
+		DeletedAt:        s.DeletedAt,
 	}
 }
 

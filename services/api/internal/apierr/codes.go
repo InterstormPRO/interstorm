@@ -717,6 +717,8 @@ const (
 	CodePublishFailed Code = "PUBLISH_FAILED"
 	// CodePublishTargetRequired indicates the publish request carried no target.
 	CodePublishTargetRequired Code = "PUBLISH_TARGET_REQUIRED"
+	// CodeSiteLeadsUnavailable indicates the lead intake cannot be provisioned — the automation/task collaborators are not wired.
+	CodeSiteLeadsUnavailable Code = "SITE_LEADS_UNAVAILABLE"
 	// CodeContentCollectionNotFound indicates the site has no content collection with this name (the schema dump is the source of truth).
 	CodeContentCollectionNotFound Code = "CONTENT_COLLECTION_NOT_FOUND"
 	// CodeContentPathInvalid indicates the content entry path is empty, absolute, traverses out of the collection or carries an unknown extension.

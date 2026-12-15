@@ -66,8 +66,8 @@ import (
 	rolesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/role"
 	serviceaccountsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/serviceaccount"
 	settingssvc "github.com/InterstormPRO/interstorm/services/api/internal/service/settings"
-	skillpkgsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/skillpkg"
 	sitesvc "github.com/InterstormPRO/interstorm/services/api/internal/service/site"
+	skillpkgsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/skillpkg"
 	sprintsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sprint"
 	sqlconnsvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sqlconn"
 	ssosvc "github.com/InterstormPRO/interstorm/services/api/internal/service/sso"
@@ -1014,7 +1014,11 @@ func New(cfg *config.Config) (*App, error) {
 		// The content pipeline (slice B): schema dumps and entry saves run
 		// inside the site's environment, saves auto-commit through the same
 		// Git credential minter and repository store the provisioner uses.
-		WithContent(environmentService, gitService, gitRepoStore)
+		WithContent(environmentService, gitService, gitRepoStore).
+		// Leads (slice D): a lead is a task — the intake provisions an
+		// api_trigger → create_task automation through the automation
+		// engine and its inbox task through the task service.
+		WithLeads(automationService, taskService)
 	siteHandler := handler.NewSiteHandler(siteService)
 	annotationHandler := handler.NewAnnotationHandler(annotationService).
 		WithAnnotationListScoper(authorizer).

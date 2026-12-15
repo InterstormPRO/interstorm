@@ -469,3 +469,63 @@ func (h *SiteHandler) ListDeploys(w http.ResponseWriter, r *http.Request) {
 		"page":      page,
 	})
 }
+
+// GetLeads handles GET /projects/:projectId/sites/:siteId/leads — the site's
+// lead intake (slice D): the webhook node the site's form posts to, its path
+// under /api/v1, the token (unsealed for this caller) and the newest runs.
+// The first call provisions the intake when it does not exist yet.
+//   - page_size=<1-100>  (default 20)
+func (h *SiteHandler) GetLeads(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 20, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	intake, err := h.svc.LeadIntake(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	runs, err := h.svc.ListLeadRuns(r.Context(), projectID, siteID, pageSize)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.LeadRunResponse, 0, len(runs))
+	for _, run := range runs {
+		resp = append(resp, dto.LeadRunFromEntity(run))
+	}
+	presenter.OK(w, r, dto.LeadIntakeResponse{
+		AutomationID: intake.AutomationID,
+		NodeID:       intake.NodeID,
+		WebhookPath:  intake.WebhookPath,
+		HasToken:     intake.HasToken,
+		Token:        intake.Token,
+		InboxTaskID:  intake.InboxTaskID,
+		Runs:         resp,
+		PageSize:     pageSize,
+	})
+}
+
+// RegenerateLeadToken handles POST /projects/:projectId/sites/:siteId/leads/
+// token — revokes the intake's current webhook token and returns the new
+// one's plaintext; the only time the credential is available. Provisioning
+// happens first when the site never opened its Leads tab.
+func (h *SiteHandler) RegenerateLeadToken(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	token, err := h.svc.RegenerateLeadToken(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.LeadTokenResponse{Token: token})
+}

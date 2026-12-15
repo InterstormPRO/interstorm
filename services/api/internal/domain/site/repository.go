@@ -62,6 +62,11 @@ type SiteRepository interface {
 	// SetSiteIngestNode records the automation webhook trigger node that
 	// receives the site's form submissions (leads).
 	SetSiteIngestNode(ctx context.Context, id uuid.UUID, nodeID *uuid.UUID) error
+	// SetSiteLeadIntake records the whole lead intake in one write: the
+	// automation owning the webhook node, the node itself and the sealed
+	// webhook token (nil keeps no token). Provisioning writes it once; a
+	// token regeneration writes it again with the same ids.
+	SetSiteLeadIntake(ctx context.Context, id uuid.UUID, automationID, nodeID *uuid.UUID, sealedToken *string) error
 	SoftDeleteSite(ctx context.Context, id uuid.UUID) error
 	// SlugTaken reports whether slug is already used by a non-deleted site
 	// in projectID.

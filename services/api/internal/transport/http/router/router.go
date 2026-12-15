@@ -1787,6 +1787,12 @@ func New(deps Deps) http.Handler {
 						// sites:read.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/publish", deps.Site.PublishSite)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/deploys", deps.Site.ListDeploys)
+						// Leads (slice D): the site's form intake — the webhook node
+						// and its runs. Reading the intake provisions it on first
+						// call; regenerating the token revokes the old credential, so
+						// it sits on sites:write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/leads", deps.Site.GetLeads)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/leads/token", deps.Site.RegenerateLeadToken)
 					})
 				}
 

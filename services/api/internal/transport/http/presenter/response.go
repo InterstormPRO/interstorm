@@ -779,6 +779,12 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusServiceUnavailable, apierr.CodeSiteHostingUnavailable
 	case errors.Is(err, sitedom.ErrSiteDomainConnectUnsupported):
 		return http.StatusConflict, apierr.CodeSiteDomainConnectUnsupported
+	case errors.Is(err, sitedom.ErrSSHWebServerUnavailable):
+		return http.StatusServiceUnavailable, apierr.CodeSSHWebServerUnavailable
+	case errors.Is(err, sitedom.ErrSSHWebServerUndetected):
+		return http.StatusUnprocessableEntity, apierr.CodeSSHWebServerUndetected
+	case errors.Is(err, sitedom.ErrSSHWebServerSetupFailed):
+		return http.StatusBadGateway, apierr.CodeSSHWebServerSetupFailed
 	case errors.Is(err, sitedom.ErrPublishTargetNotFound):
 		return http.StatusNotFound, apierr.CodePublishTargetNotFound
 	case errors.Is(err, sitedom.ErrPublishTargetNameTaken):

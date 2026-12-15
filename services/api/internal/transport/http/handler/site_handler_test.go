@@ -30,6 +30,19 @@ type fakeSiteHostingSvc struct {
 	calls             int
 	// The connect-domain wizard's read (slice F3).
 	domainStatus func(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteDomainStatus, error)
+	// The SSH web-server wizard (slice F, variant B).
+	webserverSetup func(ctx context.Context, projectID, targetID uuid.UUID, in sitedom.SSHWebServerSetupInput) (*sitedom.SSHWebServerSetup, error)
+	lastSetupIn    sitedom.SSHWebServerSetupInput
+	setupCalls     int
+}
+
+func (f *fakeSiteHostingSvc) SetupTargetWebServer(ctx context.Context, projectID, targetID uuid.UUID, in sitedom.SSHWebServerSetupInput) (*sitedom.SSHWebServerSetup, error) {
+	f.setupCalls++
+	f.lastSetupIn = in
+	if f.webserverSetup != nil {
+		return f.webserverSetup(ctx, projectID, targetID, in)
+	}
+	return nil, sitedom.ErrPublishTargetNotFound
 }
 
 func (f *fakeSiteHostingSvc) GetSiteDomainStatus(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteDomainStatus, error) {
@@ -53,6 +66,7 @@ func newSiteHostingRouter(svc sitedom.Service) chi.Router {
 	h := handler.NewSiteHandler(svc)
 	r.Patch("/projects/{projectId}/sites/{siteId}/hosting", h.UpdateSiteHosting)
 	r.Get("/projects/{projectId}/sites/{siteId}/hosting/status", h.GetSiteDomainStatus)
+	r.Post("/projects/{projectId}/publish-targets/{targetId}/webserver/setup", h.SetupTargetWebServer)
 	return r
 }
 
@@ -312,5 +326,111 @@ func TestPublishSite_MalformedJSON(t *testing.T) {
 	}
 	if svc.calls != 0 {
 		t.Fatal("service must not be called on a malformed body")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// SetupTargetWebServer (growth-plan slice F, variant B — SSH web-server wizard)
+// ---------------------------------------------------------------------------
+
+func TestSetupTargetWebServer_Success(t *testing.T) {
+	projectID, targetID := uuid.New(), uuid.New()
+	svc := &fakeSiteHostingSvc{
+		webserverSetup: func(_ context.Context, pid, tid uuid.UUID, in sitedom.SSHWebServerSetupInput) (*sitedom.SSHWebServerSetup, error) {
+			if pid != projectID || tid != targetID {
+				t.Errorf("expected %s/%s, got %s/%s", projectID, targetID, pid, tid)
+			}
+			return &sitedom.SSHWebServerSetup{
+				TargetID: targetID, Kind: "nginx", Domain: "example.com",
+				Docroot: "/var/www/site", Reloaded: true,
+			}, nil
+		},
+	}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/publish-targets/%s/webserver/setup", projectID, targetID),
+		jsonBody(t, map[string]any{"domain": "example.com"}))
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.lastSetupIn.Domain != "example.com" || svc.setupCalls != 1 {
+		t.Fatalf("service received %+v (calls %d)", svc.lastSetupIn, svc.setupCalls)
+	}
+	var env struct {
+		Data dto.TargetWebServerSetupResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if env.Data.TargetID != targetID || env.Data.Kind != "nginx" || env.Data.Domain != "example.com" || env.Data.Docroot != "/var/www/site" || !env.Data.Reloaded {
+		t.Fatalf("payload wrong: %+v", env.Data)
+	}
+}
+
+func TestSetupTargetWebServer_MissingDomain(t *testing.T) {
+	svc := &fakeSiteHostingSvc{}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/publish-targets/%s/webserver/setup", uuid.New(), uuid.New()),
+		jsonBody(t, map[string]any{}))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.setupCalls != 0 {
+		t.Fatal("service must not be called without a domain")
+	}
+}
+
+func TestSetupTargetWebServer_Undetected(t *testing.T) {
+	svc := &fakeSiteHostingSvc{
+		webserverSetup: func(context.Context, uuid.UUID, uuid.UUID, sitedom.SSHWebServerSetupInput) (*sitedom.SSHWebServerSetup, error) {
+			return nil, sitedom.ErrSSHWebServerUndetected
+		},
+	}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/publish-targets/%s/webserver/setup", uuid.New(), uuid.New()),
+		jsonBody(t, map[string]any{"domain": "example.com"}))
+	if w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("expected 422, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "SSH_WEB_SERVER_UNDETECTED" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestSetupTargetWebServer_SetupFailed(t *testing.T) {
+	svc := &fakeSiteHostingSvc{
+		webserverSetup: func(context.Context, uuid.UUID, uuid.UUID, sitedom.SSHWebServerSetupInput) (*sitedom.SSHWebServerSetup, error) {
+			return nil, sitedom.ErrSSHWebServerSetupFailed
+		},
+	}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/publish-targets/%s/webserver/setup", uuid.New(), uuid.New()),
+		jsonBody(t, map[string]any{"domain": "example.com"}))
+	if w.Code != http.StatusBadGateway {
+		t.Fatalf("expected 502, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "SSH_WEB_SERVER_SETUP_FAILED" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestSetupTargetWebServer_Unavailable(t *testing.T) {
+	svc := &fakeSiteHostingSvc{
+		webserverSetup: func(context.Context, uuid.UUID, uuid.UUID, sitedom.SSHWebServerSetupInput) (*sitedom.SSHWebServerSetup, error) {
+			return nil, sitedom.ErrSSHWebServerUnavailable
+		},
+	}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/publish-targets/%s/webserver/setup", uuid.New(), uuid.New()),
+		jsonBody(t, map[string]any{"domain": "example.com"}))
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "SSH_WEB_SERVER_UNAVAILABLE" {
+		t.Fatalf("unexpected error_code: %s", code)
 	}
 }

@@ -60,6 +60,16 @@ var (
 	// 'external' site — the wizard's DNS instructions point at the Paca
 	// instance, which only makes sense for Paca hosting (slice F3).
 	ErrSiteDomainConnectUnsupported = errors.New("connecting a domain applies to Paca-hosted sites only")
+	// ErrSSHWebServerUnavailable rejects the SSH web-server wizard when the
+	// service has no web-server client wired.
+	ErrSSHWebServerUnavailable = errors.New("SSH web server setup is not available")
+	// ErrSSHWebServerUndetected means the target has none of the supported
+	// web servers installed (caddy, nginx or apache) — there is nothing to
+	// configure (slice F, variant B).
+	ErrSSHWebServerUndetected = errors.New("no supported web server detected on the target")
+	// ErrSSHWebServerSetupFailed wraps a failed vhost setup on the target —
+	// the server's refusal tail travels in the wrapped error.
+	ErrSSHWebServerSetupFailed = errors.New("web server setup failed on the target")
 )
 
 // Lead intake errors (slice D — a lead is a task)

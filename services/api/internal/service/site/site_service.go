@@ -94,6 +94,11 @@ type Service struct {
 	hostingPublicIP string
 	dnsLookup       func(ctx context.Context, host string) ([]string, error)
 	tlsProbe        func(ctx context.Context, host string) (issued bool)
+
+	// The SSH web-server wizard's client (WithSSHWebServer, slice F variant
+	// B): fingerprints the target's web server and configures the domain's
+	// vhost on it. Optional — unset keeps the wizard off.
+	sshWebServers sshWebServerClient
 }
 
 // New returns a Site service over the site repository and the environment

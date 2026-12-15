@@ -714,6 +714,12 @@ const (
 	CodeSiteHostingUnavailable Code = "SITE_HOSTING_UNAVAILABLE"
 	// CodeSiteDomainConnectUnsupported indicates the connect-domain wizard was requested on an 'external' site — it applies to Paca-hosted sites only.
 	CodeSiteDomainConnectUnsupported Code = "SITE_DOMAIN_CONNECT_UNSUPPORTED"
+	// CodeSSHWebServerUnavailable indicates the SSH web-server wizard has no client wired.
+	CodeSSHWebServerUnavailable Code = "SSH_WEB_SERVER_UNAVAILABLE"
+	// CodeSSHWebServerUndetected indicates the target has none of the supported web servers installed (caddy, nginx or apache).
+	CodeSSHWebServerUndetected Code = "SSH_WEB_SERVER_UNDETECTED"
+	// CodeSSHWebServerSetupFailed indicates the web-server setup on the target failed (refused config, unreachable server).
+	CodeSSHWebServerSetupFailed Code = "SSH_WEB_SERVER_SETUP_FAILED"
 	// CodePublishTargetNotFound indicates the requested publish target does not exist or is not visible to this project.
 	CodePublishTargetNotFound Code = "PUBLISH_TARGET_NOT_FOUND"
 	// CodePublishTargetNameTaken indicates a publish target with this name already exists.

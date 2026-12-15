@@ -472,6 +472,40 @@ func (h *SiteHandler) DeletePublishTarget(w http.ResponseWriter, r *http.Request
 	presenter.NoContent(w)
 }
 
+// SetupTargetWebServer handles POST
+// /projects/:projectId/publish-targets/:targetId/webserver/setup — the SSH
+// wizard (slice F, variant B): fingerprint the target's web server, write
+// the domain's vhost with the target's publish path as its docroot, reload
+// the server and attempt the ACME certificate.
+func (h *SiteHandler) SetupTargetWebServer(w http.ResponseWriter, r *http.Request) {
+	projectID, err := parseProjectID(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	targetID, err := parseParamUUID(r, "targetId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.SetupTargetWebServerRequest
+	if !middleware.BindJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.Domain) == "" {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "domain is required"))
+		return
+	}
+	setup, err := h.svc.SetupTargetWebServer(r.Context(), projectID, targetID, sitedom.SSHWebServerSetupInput{
+		Domain: req.Domain,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.TargetWebServerSetupFromEntity(setup))
+}
+
 // PublishSite handles POST /projects/:projectId/sites/:siteId/publish — the
 // deploy ledger row is created pending and the build+ship pass runs off the
 // request path; clients poll the deploys list for the terminal status. The

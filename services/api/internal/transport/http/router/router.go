@@ -1825,6 +1825,11 @@ func New(deps Deps) http.Handler {
 						r.With(write, httpmw.RequireJSONContentType()).Post("/", deps.Site.CreatePublishTarget)
 						r.With(write, httpmw.RequireJSONContentType()).Patch("/{targetId}", deps.Site.UpdatePublishTarget)
 						r.With(write).Delete("/{targetId}", deps.Site.DeletePublishTarget)
+						// The SSH wizard (slice F, variant B): configure the
+						// target's web server to serve the site's domain —
+						// fingerprint, vhost, reload, certificate. It touches
+						// the target server, so it sits on connections:write.
+						r.With(write, httpmw.RequireJSONContentType()).Post("/{targetId}/webserver/setup", deps.Site.SetupTargetWebServer)
 					})
 				}
 

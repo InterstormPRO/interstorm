@@ -35,6 +35,7 @@ import (
 	pluginrt "github.com/InterstormPRO/interstorm/services/api/internal/platform/plugin"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 	jwttoken "github.com/InterstormPRO/interstorm/services/api/internal/platform/token"
+	platformwebserver "github.com/InterstormPRO/interstorm/services/api/internal/platform/webserver"
 	pgRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/postgres"
 	redisRepo "github.com/InterstormPRO/interstorm/services/api/internal/repository/redis"
 	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
@@ -1025,7 +1026,11 @@ func New(cfg *config.Config) (*App, error) {
 		// up through its admin API. Empty BaseDomain keeps the feature off.
 		WithPacaHosting(cfg.Sites.BaseDomain, cfg.Sites.HostingDir,
 			platformcaddy.New(cfg.Sites.CaddyAdminURL)).
-		WithPublicIP(cfg.Sites.PublicIP)
+		WithPublicIP(cfg.Sites.PublicIP).
+		// SSH web-server wizard (slice F, variant B): fingerprints the
+		// web server on an ssh publish target, writes the domain's vhost
+		// and attempts the ACME certificate.
+		WithSSHWebServer(platformwebserver.New(nil))
 	siteHandler := handler.NewSiteHandler(siteService)
 	annotationHandler := handler.NewAnnotationHandler(annotationService).
 		WithAnnotationListScoper(authorizer).

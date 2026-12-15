@@ -276,6 +276,40 @@ func PublishTargetFromEntity(t *sitedom.SitePublishTarget, secretSet bool) Publi
 	}
 }
 
+// SetupTargetWebServerRequest is the body for POST
+// /projects/:projectId/publish-targets/:targetId/webserver/setup — the SSH
+// wizard (slice F, variant B). domain is the hostname the target's web
+// server should answer on; the docroot comes from the target's own publish
+// path.
+type SetupTargetWebServerRequest struct {
+	Domain string `json:"domain" binding:"required"`
+}
+
+// TargetWebServerSetupResponse is the wizard's result: which server was
+// found on the target, what was configured and the certificate state.
+type TargetWebServerSetupResponse struct {
+	TargetID          uuid.UUID `json:"target_id"`
+	Kind              string    `json:"kind"`
+	Domain            string    `json:"domain"`
+	Docroot           string    `json:"docroot"`
+	Reloaded          bool      `json:"reloaded"`
+	CertificateIssued bool      `json:"certificate_issued"`
+	CertificateNote   string    `json:"certificate_note"`
+}
+
+// TargetWebServerSetupFromEntity maps the wizard's result to its response.
+func TargetWebServerSetupFromEntity(r *sitedom.SSHWebServerSetup) TargetWebServerSetupResponse {
+	return TargetWebServerSetupResponse{
+		TargetID:          r.TargetID,
+		Kind:              r.Kind,
+		Domain:            r.Domain,
+		Docroot:           r.Docroot,
+		Reloaded:          r.Reloaded,
+		CertificateIssued: r.CertificateIssued,
+		CertificateNote:   r.CertificateNote,
+	}
+}
+
 // PublishSiteRequest is the publish body for
 // POST /projects/:projectId/sites/:siteId/publish — the destination of one
 // publish pass. target_id is required for an 'external' site; a

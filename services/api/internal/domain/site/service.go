@@ -51,6 +51,12 @@ type Service interface {
 	CreatePublishTarget(ctx context.Context, projectID uuid.UUID, in CreatePublishTargetInput) (*SitePublishTarget, error)
 	UpdatePublishTarget(ctx context.Context, projectID, targetID uuid.UUID, in UpdatePublishTargetInput) (*SitePublishTarget, error)
 	DeletePublishTarget(ctx context.Context, projectID, targetID uuid.UUID) error
+	// SetupTargetWebServer is the SSH wizard (slice F, variant B): fingerprint
+	// the target's web server, write a vhost for the domain with the target's
+	// publish path as its docroot, reload the server and attempt the ACME
+	// certificate. Only 'ssh' targets qualify; the manual target stays the
+	// fallback either way.
+	SetupTargetWebServer(ctx context.Context, projectID, targetID uuid.UUID, in SSHWebServerSetupInput) (*SSHWebServerSetup, error)
 
 	// ListDeploys returns one page of a site's deploy ledger, newest first.
 	ListDeploys(ctx context.Context, projectID, siteID uuid.UUID, limit, offset int) ([]*SiteDeploy, error)

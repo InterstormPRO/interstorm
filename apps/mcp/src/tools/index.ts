@@ -74,6 +74,7 @@ import { getProjectTools, handleProjectTool } from "./project-tools.js";
 import { getRAGTools, handleRAGTool, RAG_TOOL_NAMES } from "./rag-tools.js";
 import { getRepoTools, handleRepoTool } from "./repo-tools.js";
 import { getSearchTools, handleSearchTool } from "./search-tools.js";
+import { getSiteTools, handleSiteTool } from "./site-tools.js";
 import { getSprintTools, handleSprintTool } from "./sprint-tools.js";
 import { getSQLTools, handleSQLTool, SQL_TOOL_NAMES } from "./sql-tools.js";
 import {
@@ -109,6 +110,7 @@ export function getAllTools(): Tool[] {
 		...getSprintTools(),
 		...getFilesystemDocTools(),
 		...getSearchTools(),
+		...getSiteTools(),
 		...getProjectMemberTools(),
 		...getProjectRoleTools(),
 		...getTaskTypeTools(),
@@ -236,6 +238,12 @@ export async function handleToolCall(
 		// Search tools
 		if (name === "search_docs" || name === "search_tasks") {
 			return handleSearchTool(name, args, clients.apiClient, clients.docClient);
+		}
+
+		// Site tools (the project's Astro sites — the Sites section). Creation
+		// is the agent entry over the same endpoint the UI wizard posts to.
+		if (name === "create_site") {
+			return handleSiteTool(name, args, clients.apiClient);
 		}
 
 		// Project member and role tools

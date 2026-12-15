@@ -23,6 +23,22 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Added
+
+- **Projects can grow Astro sites.** A new Sites section makes a site a first-class
+  project entity with a provisioning pipeline: Interstorm PRO scaffolds an official
+  Astro starter (`minimal`, `blog`, `portfolio`, `marks`) into a per-site static
+  environment, links it to a Git repository through the existing Git integration and
+  opens a preview; the site's code and content stay in Git as the source of truth,
+  with Paca as the CMS and backend. Creation has two entries over one shared API from
+  day one — the UI wizard in the Sites section and the agent entry, the `create_site`
+  MCP tool, posting the same `POST /api/v1/projects/:projectId/sites` — so agents can
+  scaffold sites autonomously. Access is the project-scoped `sites:read` /
+  `sites:write` actions; migration `000132`. Content editing, publishing and lead
+  intake follow.
+
 ## [1.0.0] — 2026-12-13
 
 ### Added

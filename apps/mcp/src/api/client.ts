@@ -2,6 +2,7 @@ import type {
 	CompleteSprintInput,
 	CreateDocumentInput,
 	CreateProjectInput,
+	CreateSiteInput,
 	CreateSprintInput,
 	CreateTaskInput,
 	Document,
@@ -9,6 +10,7 @@ import type {
 	GitRepository,
 	InterstormConfig,
 	Project,
+	Site,
 	Sprint,
 	SuccessEnvelope,
 	Task,
@@ -160,6 +162,24 @@ export class InterstormAPIClient {
 
 	async deleteProject(projectId: string): Promise<void> {
 		await this.delete(`/api/v1/projects/${projectId}`);
+	}
+
+	// ==================== Site Methods ====================
+	// The project's Astro sites (the Sites section). Creation is the single
+	// path both the UI wizard and agents funnel through (services/api site
+	// handler): it scaffolds the chosen starter into a static environment,
+	// links a Git repository when one is given and opens a preview once the
+	// site reaches status "ready".
+
+	async createSite(input: CreateSiteInput): Promise<Site> {
+		const body: any = {
+			name: input.name,
+			slug: input.slug,
+		};
+		if (input.starter !== undefined) body.starter = input.starter;
+		if (input.repository_id !== undefined)
+			body.repository_id = input.repository_id;
+		return this.post(`/api/v1/projects/${input.project_id}/sites`, body);
 	}
 
 	// ==================== Task Methods ====================

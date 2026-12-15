@@ -146,10 +146,14 @@ A project's team mailboxes and the customer requests that arrive in them. Everyt
 
 A request is a customer's letter, not a task: `task_id` says whether one was made from it. Letters kept as `headers_only` are reported as "not stored" rather than empty - their contents must not be guessed. Automatic replies (out of office, bounces) are labelled.
 
+### 18. Sites (1 tool)
+The project's Astro sites - the Sites section in the web UI. Creation is the agent entry over the same `POST /api/v1/projects/:projectId/sites` the wizard posts to, so both funnels share one service path; the project's `sites:write` action decides who may call it.
+- `create_site` - Scaffold a site from an official Astro starter (`minimal`, `blog`, `portfolio`, `marks`), optionally linked to a repository from `list_repositories`; provisioning runs asynchronously and the reply carries the site's status (`creating`/`provisioning` - in progress, `ready` - live, `error` - the failure and where to retry it)
+
 ## Statistics
 
-- **Total Tools**: 138 MCP tools
-- **Categories**: 18 different categories
+- **Total Tools**: 139 MCP tools
+- **Categories**: 19 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
 ## API Endpoints by Category
@@ -265,6 +269,9 @@ A request is a customer's letter, not a task: `task_id` says whether one was mad
 - GET /api/v1/projects/:projectId/mail/threads?status=&mailbox=&task=&q=&limit=&offset=
 - GET /api/v1/projects/:projectId/mail/threads/:threadId
 - POST /api/v1/projects/:projectId/mail/threads/:threadId/messages
+
+### Sites
+- POST /api/v1/projects/:projectId/sites
 
 ### Git
 

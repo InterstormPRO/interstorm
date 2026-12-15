@@ -5,6 +5,7 @@ import type {
 	Document,
 	Project,
 	ProjectMember,
+	Site,
 	Sprint,
 	Task,
 	TaskActivity,
@@ -355,6 +356,22 @@ Description: ${project.description || "No description"}
 Task ID Prefix: ${project.task_id_prefix || "None"}
 Created by: ${project.created_by || "Unknown"}
 Created: ${project.created_at}`;
+}
+
+/**
+ * Formats a site object into a readable string.
+ * @param site - The site object to format
+ * @returns Formatted site string
+ */
+export function formatSite(site: Site): string {
+	return `Site: ${site.name}
+ID: ${site.id}
+Slug: ${site.slug}
+Starter: ${site.starter}
+Status: ${site.status}
+Repository: ${site.repository_id || "None"}
+Environment: ${site.environment_id || "Pending"}
+Created: ${site.created_at}`;
 }
 
 /**

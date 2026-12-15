@@ -90,6 +90,35 @@ export interface UpdateProjectInput {
 	task_id_prefix?: string;
 }
 
+// ==================== Site ====================
+// The project's Astro sites (the Sites section). Mirrors
+// services/api/internal/transport/http/dto/site_dto.go's SiteResponse.
+
+export interface Site {
+	id: string;
+	project_id: string;
+	name: string;
+	slug: string;
+	starter: string;
+	repository_id?: string | null;
+	environment_id?: string | null;
+	/** creating → provisioning → ready, or error when provisioning failed. */
+	status: string;
+	ingest_node_id?: string | null;
+	error_message?: string | null;
+	created_by?: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface CreateSiteInput {
+	project_id: string;
+	name: string;
+	slug: string;
+	starter?: string;
+	repository_id?: string;
+}
+
 // ==================== Task ====================
 
 export interface Task {

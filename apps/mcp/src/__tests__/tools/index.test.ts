@@ -57,6 +57,12 @@ vi.mock("../../tools/search-tools.js", () => ({
 		.fn()
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
 }));
+vi.mock("../../tools/site-tools.js", () => ({
+	getSiteTools: vi.fn(() => [{ name: "create_site" }]),
+	handleSiteTool: vi
+		.fn()
+		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
+}));
 vi.mock("../../tools/member-tools.js", () => ({
 	getProjectMemberTools: vi.fn(() => [{ name: "list_project_members" }]),
 	getProjectRoleTools: vi.fn(() => [{ name: "list_project_roles" }]),
@@ -177,11 +183,12 @@ import { handleDocActivityTool } from "../../tools/doc-activity-tools.js";
 import { handleDocMirrorTool } from "../../tools/doc-mirror-tools.js";
 import { handleFilesystemDocTool } from "../../tools/filesystem-doc-tools.js";
 import { getAllTools, handleToolCall } from "../../tools/index.js";
+import { handleMailTool } from "../../tools/mail-tools.js";
 import { handleProjectMemberTool } from "../../tools/member-tools.js";
 import { handleProjectTool } from "../../tools/project-tools.js";
 import { handleRepoTool } from "../../tools/repo-tools.js";
-import { handleMailTool } from "../../tools/mail-tools.js";
 import { handleSearchTool } from "../../tools/search-tools.js";
+import { handleSiteTool } from "../../tools/site-tools.js";
 import { handleSprintTool } from "../../tools/sprint-tools.js";
 import { handleTaskActivityTool } from "../../tools/task-activity-tools.js";
 import { handleTaskTool } from "../../tools/task-tools.js";
@@ -233,6 +240,7 @@ describe("getAllTools", () => {
 		expect(names).toContain("get_automation");
 		expect(names).toContain("list_doc_activities");
 		expect(names).toContain("list_repositories");
+		expect(names).toContain("create_site");
 		expect(names).toContain("workspace_prepare");
 		expect(names).toContain("read_conversation");
 		expect(names).toContain("web_search");
@@ -382,6 +390,24 @@ describe("handleToolCall – search tool routing", () => {
 			{},
 			stubClients.apiClient,
 			stubClients.docClient,
+		);
+	});
+});
+
+describe("handleToolCall – site tool routing", () => {
+	it("routes create_site to handleSiteTool", async () => {
+		await handleToolCall(
+			makeRequest("create_site", {
+				projectId: "p1",
+				name: "Alpha",
+				slug: "alpha",
+			}),
+			stubClients,
+		);
+		expect(handleSiteTool).toHaveBeenCalledWith(
+			"create_site",
+			{ projectId: "p1", name: "Alpha", slug: "alpha" },
+			stubClients.apiClient,
 		);
 	});
 });

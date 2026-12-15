@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImagePlus, Trash2 } from "lucide-react";
+import { ImagePlus, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-
+import { SiteImageGenerateDialog } from "@/components/projects/sites/site-image-generate-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -120,6 +120,9 @@ export function SiteImagesPanel({
 	);
 	const [cropDraft, setCropDraft] = useState<SiteImageCrop | null>(null);
 	const [confirmDelete, setConfirmDelete] = useState(false);
+	// "Generate" (growth-plan slice K): the shared dialog draws a picture
+	// through the instance's image provider and files it in this library.
+	const [genOpen, setGenOpen] = useState(false);
 
 	useEffect(() => {
 		setAltDraft(selectedImage?.alt ?? "");
@@ -257,6 +260,10 @@ export function SiteImagesPanel({
 						{uploadMutation.isPending
 							? t("sites.detail.images.uploading")
 							: t("sites.detail.images.upload")}
+					</Button>
+					<Button size="sm" variant="outline" onClick={() => setGenOpen(true)}>
+						<Sparkles className="mr-1 h-4 w-4" />
+						{t("sites.detail.images.generateAction")}
 					</Button>
 				</div>
 			)}
@@ -430,6 +437,16 @@ export function SiteImagesPanel({
 					</div>
 				</div>
 			)}
+
+			{/* Selecting the fresh image drops straight into its details form,
+			    where a generated picture usually wants an alt text. */}
+			<SiteImageGenerateDialog
+				projectId={projectId}
+				siteId={siteId}
+				open={genOpen}
+				onOpenChange={setGenOpen}
+				onGenerated={(image) => setSelected(image.name)}
+			/>
 		</div>
 	);
 }

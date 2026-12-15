@@ -1498,7 +1498,39 @@
 				"delete": "Delete",
 				"deleteConfirm": "Delete the image?",
 				"cancel": "Cancel",
-				"cropInvalid": "The crop must fit inside the image."
+				"cropInvalid": "The crop must fit inside the image.",
+				"generateAction": "Generate",
+				"generate": {
+					"title": "Generate an image",
+					"description": "The picture is drawn by the instance's image provider and saved into this site's image library.",
+					"promptLabel": "Prompt",
+					"promptPlaceholder": "Wide photo of a sunlit workshop, tools on a wooden bench, soft natural light",
+					"nameLabel": "File name",
+					"sizeLabel": "Size",
+					"hint": "Skip the name to get a dated one; the extension is added for you. Sizes look like 1024x1024 — leave it empty for the provider's default.",
+					"submit": "Generate",
+					"generating": "Generating…",
+					"cancel": "Cancel",
+					"notConfigured": "This instance has no image provider configured. An administrator can set one up in the instance settings.",
+					"nameInvalid": "That file name won't work — a bare image name like hero.png (letters, digits, dashes, underscores).",
+					"failed": "The image couldn't be generated. Try again, or rephrase the prompt."
+				}
+			},
+			"ai": {
+				"title": "Edit with AI",
+				"description": "Describe the change and an agent works inside this site's own environment — its files, its repository.",
+				"waitingForWorkspace": "The site's workspace isn't ready yet. Editing with AI unlocks when provisioning finishes.",
+				"agentLabel": "Agent",
+				"agentAuto": "Auto",
+				"agentHint": "Auto picks whichever of the project's agents fits the request.",
+				"instructionLabel": "What to change",
+				"instructionPlaceholder": "Add a pricing section with three plans and a contact form above the footer.",
+				"commitHint": "The agent lands its edits with commit_site; auto-deploy publishes that push.",
+				"start": "Send to agent",
+				"starting": "Starting…",
+				"startFailed": "Couldn't start the chat. Try again.",
+				"sessionTitle": "Edit site {{name}}",
+				"promptTemplate": "Edit the Astro site \"{{name}}\" inside the environment attached to this conversation.\n\nThe project lives at {{dir}} (site slug: {{slug}}) — read its files there and change them in place, don't copy it elsewhere.\n\nWhat to change: {{instruction}}\n\nGround rules:\n- Follow the starter's layout: content collections under src/content, pages under src/pages, pictures under public/images.\n- Keep it building: run the site's own checks (npm run build, or astro check) after the edits and fix what they report.\n- New pictures come from the generate_site_image tool so they land in public/images and the site library; reference them as /images/<file>.\n- When the work is done, call commit_site with a short message — auto-deploy publishes that push."
 			}
 		}
 	},

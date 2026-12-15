@@ -195,6 +195,12 @@ export async function retrySite(
 	return data.data;
 }
 
+// Where a site's Astro project lives inside its environment — mirrors the
+// service's siteProjectDirRoot (one directory per site, named by its slug).
+// The "edit with AI" entry quotes it so the agent works on the real project
+// instead of the environment's default folder.
+export const SITE_WORKSPACE_DIR = "/home/interstorm/workspaces";
+
 // ── Content (the CMS editor over the site's Astro content collections) ────────
 
 // Mirrors dto.ContentCollectionResponse: the collection's Zod schema dumped
@@ -445,6 +451,39 @@ export const siteImagesQueryOptions = (projectId: string, siteId: string) =>
 		queryKey: [...sitesKey(projectId), siteId, "images"] as const,
 		queryFn: () => listSiteImages(projectId, siteId),
 	});
+
+// generateSiteImage draws a picture with the instance's image provider
+// (growth-plan slice K) and writes it into the library through the same
+// staging path an upload uses, so the result is a normal library image the
+// content can reference by its url. An instance without a configured
+// provider answers IMAGE_PROVIDER_NOT_CONFIGURED (503), a provider failure
+// IMAGE_GENERATION_FAILED (502).
+export async function generateSiteImage(
+	projectId: string,
+	siteId: string,
+	body: { prompt: string; name?: string; size?: string },
+): Promise<SiteImage> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteImage>>(
+		`/projects/${projectId}/sites/${siteId}/images/generate`,
+		body,
+	);
+	return data.data;
+}
+
+// commitSiteWorkspace commits the site's environment workspace and pushes it
+// to the linked repository — the landing step of an "edit with AI" turn,
+// which auto-deploy then rebuilds from. committed is false when the tree was
+// already clean; a site with no repository answers SITE_NO_REPOSITORY.
+export async function commitSiteWorkspace(
+	projectId: string,
+	siteId: string,
+	message: string,
+): Promise<{ committed: boolean }> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ committed: boolean }>
+	>(`/projects/${projectId}/sites/${siteId}/commit`, { message });
+	return data.data;
+}
 
 // ── Publish (publish targets and the deploy ledger — slice C) ─────────────────
 

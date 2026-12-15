@@ -1498,7 +1498,39 @@
 				"delete": "删除",
 				"deleteConfirm": "删除这张图片？",
 				"cancel": "取消",
-				"cropInvalid": "裁剪区域必须在图片内部。"
+				"cropInvalid": "裁剪区域必须在图片内部。",
+				"generateAction": "生成",
+				"generate": {
+					"title": "生成图片",
+					"description": "图片由实例的图片服务商绘制，并保存到该站点的图片库。",
+					"promptLabel": "提示词",
+					"promptPlaceholder": "阳光充足的工作间宽幅照片，木工作台上的工具，柔和自然光",
+					"nameLabel": "文件名",
+					"sizeLabel": "尺寸",
+					"hint": "留空文件名会得到带日期的名字，扩展名会自动补上。尺寸写成 1024x1024；留空则使用服务商默认值。",
+					"submit": "生成",
+					"generating": "正在生成…",
+					"cancel": "取消",
+					"notConfigured": "此实例尚未配置图片服务商。管理员可以在实例设置中添加。",
+					"nameInvalid": "这个文件名不可用——请使用 hero.png 这样的简单图片名（字母、数字、连字符、下划线）。",
+					"failed": "无法生成图片。请重试，或换一种提示词。"
+				}
+			},
+			"ai": {
+				"title": "用 AI 编辑",
+				"description": "描述要做的改动，智能体会在这个站点自己的环境里工作——它的文件和仓库。",
+				"waitingForWorkspace": "站点的工作区尚未就绪。初始化完成后才能用 AI 编辑。",
+				"agentLabel": "智能体",
+				"agentAuto": "自动",
+				"agentHint": "自动模式会挑选最契合这次请求的项目智能体。",
+				"instructionLabel": "要改什么",
+				"instructionPlaceholder": "在页脚上方加一个含三档方案的定价版块和联系表单。",
+				"commitHint": "智能体用 commit_site 提交改动，自动部署会发布这次推送。",
+				"start": "发给智能体",
+				"starting": "正在启动…",
+				"startFailed": "无法开始对话，请重试。",
+				"sessionTitle": "编辑站点 {{name}}",
+				"promptTemplate": "在与本次对话绑定的环境里编辑 Astro 站点“{{name}}”。\n\n项目位于 {{dir}}（站点 slug：{{slug}}）—— 就地读取它的文件并就地修改，不要复制到别处。\n\n要做的改动：{{instruction}}\n\n规则：\n- 遵循 starter 的结构：内容集合在 src/content，页面在 src/pages，图片在 public/images。\n- 保证能构建：改完后运行站点自己的检查（npm run build 或 astro check），修掉它报的问题。\n- 新图片用 generate_site_image 工具生成，这样会落到 public/images 和站点图库；引用写法为 /images/<文件名>。\n- 完成工作后调用 commit_site 并写一条简短信息——自动部署会发布这次推送。"
 			}
 		}
 	},

@@ -1498,7 +1498,39 @@
 				"delete": "Xóa",
 				"deleteConfirm": "Xóa hình ảnh?",
 				"cancel": "Hủy",
-				"cropInvalid": "Vùng cắt phải nằm trong hình ảnh."
+				"cropInvalid": "Vùng cắt phải nằm trong hình ảnh.",
+				"generateAction": "Tạo ảnh",
+				"generate": {
+					"title": "Tạo một ảnh",
+					"description": "Ảnh do nhà cung cấp hình ảnh của instance vẽ ra và được lưu vào thư viện ảnh của trang này.",
+					"promptLabel": "Câu lệnh",
+					"promptPlaceholder": "Ảnh rộng của xưởng sáng nắng, dụng cụ trên bàn gỗ, ánh sáng tự nhiên dịu",
+					"nameLabel": "Tên tệp",
+					"sizeLabel": "Kích thước",
+					"hint": "Để trống tên sẽ nhận tên kèm ngày giờ; phần mở rộng tự thêm. Kích thước dạng 1024x1024 — để trống dùng mặc định của nhà cung cấp.",
+					"submit": "Tạo",
+					"generating": "Đang tạo…",
+					"cancel": "Hủy",
+					"notConfigured": "Instance này chưa có nhà cung cấp hình ảnh. Quản trị viên có thể thiết lập trong cài đặt instance.",
+					"nameInvalid": "Tên tệp này không dùng được — hãy dùng tên ảnh đơn giản như hero.png (chữ, số, dấu gạch, gạch dưới).",
+					"failed": "Không tạo được ảnh. Hãy thử lại hoặc viết lại câu lệnh."
+				}
+			},
+			"ai": {
+				"title": "Sửa bằng AI",
+				"description": "Hãy mô tả thay đổi; một agent sẽ làm việc ngay trong môi trường của trang — tệp và kho lưu trữ của nó.",
+				"waitingForWorkspace": "Không gian làm việc của trang chưa sẵn sàng. Sửa bằng AI mở khóa khi khởi tạo xong.",
+				"agentLabel": "Agent",
+				"agentAuto": "Tự động",
+				"agentHint": "Tự động chọn agent trong dự án phù hợp nhất với yêu cầu.",
+				"instructionLabel": "Cần sửa gì",
+				"instructionPlaceholder": "Thêm phần giá với ba gói và biểu mẫu liên hệ phía trên footer.",
+				"commitHint": "Agent lưu các sửa đổi bằng commit_site; tự động triển khai sẽ đăng push đó.",
+				"start": "Gửi cho agent",
+				"starting": "Đang khởi động…",
+				"startFailed": "Không thể bắt đầu cuộc trò chuyện. Hãy thử lại.",
+				"sessionTitle": "Sửa trang {{name}}",
+				"promptTemplate": "Sửa trang Astro \"{{name}}\" ngay trong môi trường gắn với cuộc trò chuyện này.\n\nDự án nằm ở {{dir}} (slug của trang: {{slug}}) — hãy đọc tệp tại đó và sửa ngay tại chỗ, đừng sao chép đi nơi khác.\n\nCần thay đổi: {{instruction}}\n\nQuy tắc:\n- Theo cấu trúc của starter: nội dung ở src/content, trang ở src/pages, ảnh ở public/images.\n- Giữ cho dự án build được: sau khi sửa hãy chạy các kiểm tra của chính trang (npm run build hoặc astro check) và sửa những gì chúng báo.\n- Ảnh mới hãy tạo bằng công cụ generate_site_image để chúng vào public/images và thư viện trang; tham chiếu dạng /images/<tệp>.\n- Khi xong việc, gọi commit_site với mô tả ngắn — tự động triển khai sẽ đăng push đó."
 			}
 		}
 	},

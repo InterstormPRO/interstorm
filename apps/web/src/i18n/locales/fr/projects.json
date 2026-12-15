@@ -1500,7 +1500,39 @@
 				"delete": "Supprimer",
 				"deleteConfirm": "Supprimer l'image ?",
 				"cancel": "Annuler",
-				"cropInvalid": "Le recadrage doit tenir dans l'image."
+				"cropInvalid": "Le recadrage doit tenir dans l'image.",
+				"generateAction": "Générer",
+				"generate": {
+					"title": "Générer une image",
+					"description": "L’image est produite par le fournisseur d’images de l’instance puis rangée dans la bibliothèque du site.",
+					"promptLabel": "Instruction",
+					"promptPlaceholder": "Photo large d’un atelier ensoleillé, outils sur un établi en bois, lumière naturelle douce",
+					"nameLabel": "Nom de fichier",
+					"sizeLabel": "Taille",
+					"hint": "Laissez le nom vide pour un nom daté ; l’extension est ajoutée toute seule. Les tailles s’écrivent 1024x1024 — laissez vide pour la valeur par défaut du fournisseur.",
+					"submit": "Générer",
+					"generating": "Génération…",
+					"cancel": "Annuler",
+					"notConfigured": "Aucun fournisseur d’images n’est configuré pour cette instance. Un administrateur peut en ajouter un dans les paramètres de l’instance.",
+					"nameInvalid": "Ce nom de fichier ne convient pas : un simple nom d’image comme hero.png (lettres, chiffres, tirets, tirets bas).",
+					"failed": "Impossible de générer l’image. Réessayez ou reformulez l’instruction."
+				}
+			},
+			"ai": {
+				"title": "Modifier avec l’IA",
+				"description": "Décrivez le changement : un agent travaille dans l’environnement même du site — ses fichiers, son dépôt.",
+				"waitingForWorkspace": "L’espace de travail du site n’est pas prêt. La modification par IA s’active à la fin du provisionnement.",
+				"agentLabel": "Agent",
+				"agentAuto": "Auto",
+				"agentHint": "Auto choisit l’agent du projet le mieux placé pour la demande.",
+				"instructionLabel": "À modifier",
+				"instructionPlaceholder": "Ajoute une section tarifs avec trois offres et un formulaire de contact au-dessus du pied de page.",
+				"commitHint": "L’agent valide ses modifications avec commit_site ; le déploiement automatique publie ce push.",
+				"start": "Envoyer à l’agent",
+				"starting": "Démarrage…",
+				"startFailed": "Impossible de démarrer la conversation. Réessayez.",
+				"sessionTitle": "Modifier le site {{name}}",
+				"promptTemplate": "Modifie le site Astro « {{name}} » dans l’environnement lié à cette conversation.\n\nLe projet est dans {{dir}} (slug du site : {{slug}}) : lis ses fichiers sur place et modifie-les là, sans le copier ailleurs.\n\nÀ modifier : {{instruction}}\n\nRègles :\n- Respecte la structure du starter : contenu dans src/content, pages dans src/pages, images dans public/images.\n- Garde le build valide : après les modifications, lance les contrôles du site (npm run build ou astro check) et corrige ce qu’ils signalent.\n- Les nouvelles images passent par l’outil generate_site_image pour aterrir dans public/images et la bibliothèque ; référence-les en /images/<fichier>.\n- Une fois le travail fini, appelle commit_site avec un message court : le déploiement automatique publiera ce push."
 			}
 		}
 	},

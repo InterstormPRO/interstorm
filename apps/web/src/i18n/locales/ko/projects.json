@@ -1498,7 +1498,39 @@
 				"delete": "삭제",
 				"deleteConfirm": "이미지를 삭제할까요?",
 				"cancel": "취소",
-				"cropInvalid": "자르기는 이미지 안에 들어야 합니다."
+				"cropInvalid": "자르기는 이미지 안에 들어야 합니다.",
+				"generateAction": "생성",
+				"generate": {
+					"title": "이미지 생성",
+					"description": "인스턴스의 이미지 제공자가 그림을 그려 이 사이트의 이미지 라이브러리에 저장합니다.",
+					"promptLabel": "프롬프트",
+					"promptPlaceholder": "햇빛이 드는 공방의 넓은 사진, 나무 작업대 위의 공구, 부드러운 자연광",
+					"nameLabel": "파일 이름",
+					"sizeLabel": "크기",
+					"hint": "이름을 비우면 날짜 기반 이름이 되고 확장자는 자동으로 붙습니다. 크기는 1024x1024 형태이며 비우면 제공자 기본값을 씁니다.",
+					"submit": "생성",
+					"generating": "생성 중…",
+					"cancel": "취소",
+					"notConfigured": "이 인스턴스에는 이미지 제공자가 설정되어 없습니다. 관리자가 인스턴스 설정에서 추가할 수 있습니다.",
+					"nameInvalid": "이 파일 이름은 쓸 수 없습니다. hero.png 같은 순수 이미지 이름(영문, 숫자, 하이픈, 밑줄)만 허용됩니다.",
+					"failed": "이미지를 생성하지 못했습니다. 다시 시도하거나 프롬프트를 바꿔 보세요."
+				}
+			},
+			"ai": {
+				"title": "AI로 편집",
+				"description": "바꿀 내용을 적으면 에이전트가 이 사이트의 환경(파일과 저장소)에서 바로 작업합니다.",
+				"waitingForWorkspace": "사이트 작업 공간이 아직 준비되지 않았습니다. 프로비저닝이 끝나면 AI 편집이 열립니다.",
+				"agentLabel": "에이전트",
+				"agentAuto": "자동",
+				"agentHint": "자동은 요청에 가장 맞는 프로젝트 에이전트를 고릅니다.",
+				"instructionLabel": "변경할 내용",
+				"instructionPlaceholder": "푸터 위에 세 요금제 섹션과 문의 폼을 추가해 주세요.",
+				"commitHint": "에이전트가 commit_site로 변경을 남기면, 자동 배포가 그 push를 게시합니다.",
+				"start": "에이전트에게 보내기",
+				"starting": "시작하는 중…",
+				"startFailed": "채팅을 시작하지 못했습니다. 다시 시도해 주세요.",
+				"sessionTitle": "{{name}} 사이트 편집",
+				"promptTemplate": "이 대화에 연결된 환경에서 Astro 사이트 “{{name}}”을(를) 수정하세요.\n\n프로젝트는 {{dir}}(사이트 슬러그: {{slug}})에 있습니다. 그 파일들을 제자리에서 읽고 같은 곳에서 수정하며 다른 곳으로 복사하지 마세요.\n\n요청 사항: {{instruction}}\n\n규칙:\n- 스타터 구조를 따를 것: 콘텐츠는 src/content, 페이지는 src/pages, 이미지는 public/images.\n- 빌드가 유지되게 할 것: 수정 후 사이트 자체 점검(npm run build 또는 astro check)을 돌리고 지적 사항을 고칠 것.\n- 새 이미지는 generate_site_image 도구를 써서 public/images와 라이브러리에 담고, /images/<파일> 경로로 참조할 것.\n- 작업이 끝나면 짧은 메시지로 commit_site를 호출하세요. 자동 배포가 그 push를 게시합니다."
 			}
 		}
 	},

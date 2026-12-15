@@ -439,6 +439,9 @@ export const ApiErrorCode = {
 	SiteImageNotFound: "SITE_IMAGE_NOT_FOUND",
 	// The image metadata patch failed its shape validation (alt/focalPoint/crop).
 	SiteImageMetadataInvalid: "SITE_IMAGE_METADATA_INVALID",
+	// The operation needs a Git repository linked to the site: the agent
+	// workspace commit (slice K) pushes the site's workspace to it.
+	SiteNoRepository: "SITE_NO_REPOSITORY",
 	// Publish pipeline (slice C) — see components/projects/sites/* deploy
 	// section and site-api.ts.
 	// The requested publish target does not exist or is not visible here.

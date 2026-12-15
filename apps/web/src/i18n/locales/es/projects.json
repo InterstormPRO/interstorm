@@ -1498,7 +1498,39 @@
 				"delete": "Eliminar",
 				"deleteConfirm": "¿Eliminar la imagen?",
 				"cancel": "Cancelar",
-				"cropInvalid": "El recorte debe caber dentro de la imagen."
+				"cropInvalid": "El recorte debe caber dentro de la imagen.",
+				"generateAction": "Generar",
+				"generate": {
+					"title": "Generar una imagen",
+					"description": "La imagen la dibuja el proveedor de imágenes de la instancia y se guarda en la biblioteca del sitio.",
+					"promptLabel": "Instrucción",
+					"promptPlaceholder": "Foto amplia de un taller soleado, herramientas sobre un banco de madera, luz natural suave",
+					"nameLabel": "Nombre de archivo",
+					"sizeLabel": "Tamaño",
+					"hint": "Deja el nombre vacío para recibir uno con fecha; la extensión se añade sola. Los tamaños se escriben como 1024x1024 — deja hueco para el valor del proveedor.",
+					"submit": "Generar",
+					"generating": "Generando…",
+					"cancel": "Cancelar",
+					"notConfigured": "Esta instancia no tiene proveedor de imágenes configurado. Un administrador puede añadirlo en los ajustes de la instancia.",
+					"nameInvalid": "Ese nombre no vale: usa solo un nombre de imagen como hero.png (letras, cifras, guiones, guiones bajos).",
+					"failed": "No se pudo generar la imagen. Inténtalo otra vez o reformula la instrucción."
+				}
+			},
+			"ai": {
+				"title": "Editar con IA",
+				"description": "Describe el cambio y un agente trabaja en el entorno de este sitio: sus archivos y su repositorio.",
+				"waitingForWorkspace": "El espacio de trabajo del sitio aún no está listo. La edición con IA se activa al terminar la preparación.",
+				"agentLabel": "Agente",
+				"agentAuto": "Automático",
+				"agentHint": "Automático elige el agente del proyecto que mejor encaje con la petición.",
+				"instructionLabel": "Qué cambiar",
+				"instructionPlaceholder": "Añade una sección de precios con tres planes y un formulario de contacto sobre el pie.",
+				"commitHint": "El agente guarda sus cambios con commit_site; el despliegue automático publica ese push.",
+				"start": "Enviar al agente",
+				"starting": "Iniciando…",
+				"startFailed": "No se pudo iniciar el chat. Inténtalo de nuevo.",
+				"sessionTitle": "Editar el sitio {{name}}",
+				"promptTemplate": "Edita el sitio Astro \"{{name}}\" en el entorno asociado a esta conversación.\n\nEl proyecto está en {{dir}} (slug del sitio: {{slug}}): lee sus ficheros ahí y modifícalos en el sitio, sin copiarlo a otro lado.\n\nQué cambiar: {{instruction}}\n\nReglas:\n- Respeta la estructura del starter: contenido en src/content, páginas en src/pages, imágenes en public/images.\n- Que siga compilando: tras los cambios ejecuta las comprobaciones del sitio (npm run build o astro check) y corrige lo que informen.\n- Las imágenes nuevas salen con la herramienta generate_site_image, así acaban en public/images y en la biblioteca; referéncialas como /images/<archivo>.\n- Al terminar, llama a commit_site con un mensaje breve: el despliegue automático publicará ese push."
 			}
 		}
 	},

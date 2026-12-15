@@ -1498,7 +1498,39 @@
 				"delete": "削除",
 				"deleteConfirm": "画像を削除しますか？",
 				"cancel": "キャンセル",
-				"cropInvalid": "切り抜きは画像内におさめる必要があります。"
+				"cropInvalid": "切り抜きは画像内におさめる必要があります。",
+				"generateAction": "生成",
+				"generate": {
+					"title": "画像を生成",
+					"description": "インスタンスの画像プロバイダーが描き、このサイトの画像ライブラリに保存します。",
+					"promptLabel": "プロンプト",
+					"promptPlaceholder": "日差しが注ぐ工房のワイド写真、木の作業台に道具、やわらかな自然光",
+					"nameLabel": "ファイル名",
+					"sizeLabel": "サイズ",
+					"hint": "名前を空にすると日付入りになり、拡張子は自動で付きます。サイズは 1024x1024 の形式。空欄ならプロバイダーの既定値です。",
+					"submit": "生成",
+					"generating": "生成中…",
+					"cancel": "キャンセル",
+					"notConfigured": "このインスタンスには画像プロバイダーが設定されていません。管理者がインスタンス設定で追加できます。",
+					"nameInvalid": "このファイル名は使えません。hero.png のような単純な画像名（英数字、ハイフン、アンダースコア）にしてください。",
+					"failed": "画像を生成できませんでした。もう一度試すか、プロンプト言い換えてください。"
+				}
+			},
+			"ai": {
+				"title": "AI で編集",
+				"description": "変更内容を書き込むと、エージェントがこのサイトの環境そのもの（ファイルとリポジトリ）で作業します。",
+				"waitingForWorkspace": "サイトのワークスペースはまだ準備中です。プロビジョニングが終わると AI 編集が使えるようになります。",
+				"agentLabel": "エージェント",
+				"agentAuto": "自動",
+				"agentHint": "自動は、依頼に合うプロジェクトのエージェントを選びます。",
+				"instructionLabel": "変更内容",
+				"instructionPlaceholder": "フッターの上に3プランの料金セクションと問い合わせフォームを追加して。",
+				"commitHint": "エージェントは commit_site で変更を確定し、自動デプロイがその push を公開します。",
+				"start": "エージェントに送信",
+				"starting": "起動中…",
+				"startFailed": "チャットを開始できませんでした。もう一度お試しください。",
+				"sessionTitle": "サイト {{name}} を編集",
+				"promptTemplate": "この会話に紐づいた環境で Astro サイト「{{name}}」を編集してください。\n\nプロジェクトは {{dir}}（サイトスラッグ: {{slug}}）にあります。その場でファイルを読み、同じ場所で変更し、他所にコピーしないでください。\n\n変更内容: {{instruction}}\n\n決まり:\n- スターターの構成に従う: コンテンツは src/content、ページは src/pages、画像は public/images。\n- ビルドを通す: 編集後にサイト自身のチェック（npm run build や astro check）を実行し、指摘を直す。\n- 新しい画像は generate_site_image ツールで作成して public/images とライブラリに入り、/images/<ファイル> として参照する。\n- 完了したら commit_site を短いメッセージで呼びます。自動デプロイがその push を公開します。"
 			}
 		}
 	},

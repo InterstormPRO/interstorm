@@ -4,9 +4,11 @@ import { ArrowLeft, Globe, RotateCcw, Server, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SiteAiPanel } from "@/components/projects/sites/site-ai-panel";
 import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
 import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
 import { SiteHostingPanel } from "@/components/projects/sites/site-hosting-panel";
+import { SiteImageScope } from "@/components/projects/sites/site-image-generate-dialog";
 import { SiteImagesPanel } from "@/components/projects/sites/site-images-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
 import { SitePreviewPanel } from "@/components/projects/sites/site-preview-panel";
@@ -321,6 +323,17 @@ function SiteDetailPage() {
 					</div>
 				)}
 
+				{/* Edit with AI — the agent entry over the site's own environment
+				    (growth-plan slice K): the prompt is handed to a chat whose
+				    workspace is this site, and the agent lands its edits through
+				    commit_site, which auto-deploy then publishes. Shown before
+				    the workspace exists too — the panel says what it's waiting
+				    for instead of hiding the entry. */}
+				<div className="space-y-2">
+					<h2 className="text-sm font-medium">{t("sites.detail.ai.title")}</h2>
+					<SiteAiPanel projectId={projectId} site={site} canWrite={canWrite} />
+				</div>
+
 				{/* Content — the CMS editor over the site's Astro collections.
 				    Only a ready site has a workspace to dump schemas from. */}
 				{site.status === "ready" && (
@@ -328,12 +341,17 @@ function SiteDetailPage() {
 						<h2 className="text-sm font-medium">
 							{t("sites.detail.content.title")}
 						</h2>
-						<SiteContentEditor
-							projectId={projectId}
-							siteId={siteId}
-							canWrite={canWrite}
-							focusedField={focusedField}
-						/>
+						{/* SiteImageScope is what lets a field's picture button
+						    reach this site's generate route — the schema
+						    renderer passes no per-site props down. */}
+						<SiteImageScope projectId={projectId} siteId={siteId}>
+							<SiteContentEditor
+								projectId={projectId}
+								siteId={siteId}
+								canWrite={canWrite}
+								focusedField={focusedField}
+							/>
+						</SiteImageScope>
 					</div>
 				)}
 

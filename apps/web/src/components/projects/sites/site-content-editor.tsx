@@ -7,11 +7,16 @@ import {
 	FilePlus2,
 	FileText,
 	RefreshCw,
+	Sparkles,
 	Trash2,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-
+import {
+	isImageField,
+	SiteImageGenerateDialog,
+	useSiteRef,
+} from "@/components/projects/sites/site-image-generate-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -467,6 +472,7 @@ function SchemaFields({
 						)}
 						<SchemaField
 							node={node}
+							fieldKey={key}
 							value={values[key]}
 							disabled={disabled}
 							onChange={(v) => set(key, v)}
@@ -480,15 +486,21 @@ function SchemaFields({
 
 function SchemaField({
 	node,
+	fieldKey,
 	value,
 	disabled,
 	onChange,
 }: {
 	node: ContentSchemaNode;
+	/** The property name — only the picture affordance reads it. */
+	fieldKey?: string;
 	value: unknown;
 	disabled: boolean;
 	onChange: (value: unknown) => void;
 }) {
+	// The site whose content is edited (set by SiteImageScope at the editor's
+	// root); without it the image affordance simply isn't offered.
+	const siteRef = useSiteRef();
 	if (node.type === "boolean") {
 		return (
 			<Checkbox
@@ -601,13 +613,28 @@ function SchemaField({
 		);
 	}
 	if (node.type === "string") {
-		return (
+		// An image() field (or a field that clearly holds a picture path) gets
+		// the generate affordance: the drawn picture lands in the site's
+		// library and the field takes its url (growth-plan slice K).
+		const offerGenerate = siteRef && isImageField(fieldKey ?? "", node, value);
+		const control = (
 			<Input
-				className="h-8 text-xs"
+				className={cn("h-8 text-xs", offerGenerate && "flex-1")}
 				value={value == null ? "" : String(value)}
 				disabled={disabled}
 				onChange={(e) => onChange(e.target.value)}
 			/>
+		);
+		if (!offerGenerate) return control;
+		return (
+			<div className="flex items-center gap-1.5">
+				{control}
+				<ImageGenerateButton
+					siteRef={siteRef}
+					disabled={disabled}
+					onPicked={(url) => onChange(url)}
+				/>
+			</div>
 		);
 	}
 	// Fallback: raw JSON editing for anything the renderer doesn't model
@@ -630,8 +657,48 @@ function SchemaField({
 	);
 }
 
-// ── Blocks (discriminated unions — growth-plan slice J) ──────────────────────
+// ── Picture affordance (growth-plan slice K) ─────────────────────────────────
 
+// ImageGenerateButton sits beside an image field's text input: it opens the
+// shared generate dialog and writes the drawn picture's library url back into
+// the field, so the content references a file that actually exists.
+function ImageGenerateButton({
+	siteRef,
+	disabled,
+	onPicked,
+}: {
+	siteRef: { projectId: string; siteId: string };
+	disabled: boolean;
+	onPicked: (url: string) => void;
+}) {
+	const { t } = useTranslation("projects");
+	const [open, setOpen] = useState(false);
+	return (
+		<>
+			<Button
+				type="button"
+				variant="outline"
+				size="sm"
+				className="h-8 shrink-0 px-2"
+				disabled={disabled}
+				onClick={() => setOpen(true)}
+				title={t("sites.detail.images.generate.title")}
+				aria-label={t("sites.detail.images.generate.title")}
+			>
+				<Sparkles className="size-3.5" />
+			</Button>
+			<SiteImageGenerateDialog
+				projectId={siteRef.projectId}
+				siteId={siteRef.siteId}
+				open={open}
+				onOpenChange={setOpen}
+				onGenerated={(image) => onPicked(image.url)}
+			/>
+		</>
+	);
+}
+
+// ── Blocks (discriminated unions — growth-plan slice J) ──────────────────────
 // unionVariants derives the discriminator of a dumped Zod union: every
 // option is an object whose shared const-string property names the variant
 // (the dump keeps ZodLiteral as {const}). Anything looser returns null and

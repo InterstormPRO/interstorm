@@ -120,11 +120,18 @@ type Site struct {
 	// token has been generated; the plaintext is decryptable by the service
 	// layer only and never leaves it unsealed.
 	LeadSealedToken *string
-	ErrorMessage    *string
-	CreatedBy       *uuid.UUID
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	DeletedAt       *time.Time
+	// Lead routing (growth-plan slice H, decision 8): the project that
+	// receives the site's lead intake (nil — the site's own project, the
+	// default routing), the extra tags every lead task carries and the
+	// default assignee account (migration 000137).
+	LeadProjectID  *uuid.UUID
+	LeadTags       []string
+	LeadAssigneeID *uuid.UUID
+	ErrorMessage   *string
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeletedAt      *time.Time
 }
 
 // SitePublishTarget is one place a built site can be published to. The shape

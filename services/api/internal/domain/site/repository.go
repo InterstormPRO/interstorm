@@ -67,6 +67,10 @@ type SiteRepository interface {
 	// webhook token (nil keeps no token). Provisioning writes it once; a
 	// token regeneration writes it again with the same ids.
 	SetSiteLeadIntake(ctx context.Context, id uuid.UUID, automationID, nodeID *uuid.UUID, sealedToken *string) error
+	// SetSiteLeadRouting persists the site's lead routing configuration in
+	// one write (slice H): the receiving project (nil — the site's own
+	// project), the extra lead tags and the default assignee.
+	SetSiteLeadRouting(ctx context.Context, id uuid.UUID, projectID *uuid.UUID, tags []string, assigneeID *uuid.UUID) error
 	// FindSiteByRepository returns the live site whose Git repository is
 	// repositoryID (nil, nil when none) — the auto-deploy trigger's lookup
 	// (slice G): a push event names the repository, the site behind it is

@@ -83,6 +83,12 @@ var (
 	// no automation/task collaborators wired — provisioning the intake is
 	// impossible without them.
 	ErrLeadIntakeUnavailable = errors.New("site lead intake is not available")
+	// ErrLeadRoutingTargetForbidden rejects routing a site's leads into a
+	// project the caller is not a member of (slice H, decision 8).
+	ErrLeadRoutingTargetForbidden = errors.New("caller is not a member of the lead routing target project")
+	// ErrLeadAssigneeInvalid rejects a default assignee who is not a member
+	// of the routing's target project — the task could never be assigned.
+	ErrLeadAssigneeInvalid = errors.New("lead assignee is not a member of the target project")
 )
 
 // Content errors (slice B — the CMS editor over the Astro content

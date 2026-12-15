@@ -73,12 +73,16 @@ type Service struct {
 	contentGit      gitCredentialMinter
 	contentGitRepos gitRepositoryFinder
 
-	// The lead intake's collaborators (WithLeads, slice D): the automation
-	// engine that owns the webhook node and the task service the inbox task
-	// is created through. Optional — nil makes every leads method fail with
-	// ErrLeadIntakeUnavailable instead of provisioning.
+	// The lead intake's collaborators (WithLeads, slices D/H): the automation
+	// engine that owns the webhook node, the task service the inbox task is
+	// created through and the project member repository the routing's
+	// assignee and the lead notification resolve through. Optional — nil
+	// automations/tasks make every leads method fail with
+	// ErrLeadIntakeUnavailable instead of provisioning; nil members just
+	// resolves no assignee and skips the notify node.
 	leadsAutomations leadAutomations
 	leadsTasks       leadTasks
+	leadsMembers     leadMembers
 
 	// The Paca hosting's deployment half (WithPacaHosting, slice F variant A):
 	// the base domain subdomains are minted under, the shared volume published

@@ -636,14 +636,17 @@ func (h *SiteHandler) GetLeads(w http.ResponseWriter, r *http.Request) {
 		resp = append(resp, dto.LeadRunFromEntity(run))
 	}
 	presenter.OK(w, r, dto.LeadIntakeResponse{
-		AutomationID: intake.AutomationID,
-		NodeID:       intake.NodeID,
-		WebhookPath:  intake.WebhookPath,
-		HasToken:     intake.HasToken,
-		Token:        intake.Token,
-		InboxTaskID:  intake.InboxTaskID,
-		Runs:         resp,
-		PageSize:     pageSize,
+		AutomationID:    intake.AutomationID,
+		NodeID:          intake.NodeID,
+		WebhookPath:     intake.WebhookPath,
+		HasToken:        intake.HasToken,
+		Token:           intake.Token,
+		InboxTaskID:     intake.InboxTaskID,
+		TargetProjectID: intake.TargetProjectID,
+		Tags:            intake.Tags,
+		AssigneeID:      intake.AssigneeID,
+		Runs:            resp,
+		PageSize:        pageSize,
 	})
 }
 
@@ -663,4 +666,45 @@ func (h *SiteHandler) RegenerateLeadToken(w http.ResponseWriter, r *http.Request
 		return
 	}
 	presenter.OK(w, r, dto.LeadTokenResponse{Token: token})
+}
+
+// UpdateLeadRouting handles PUT /projects/:projectId/sites/:siteId/leads/
+// routing — reconfigures where the site's leads land (slice H, decision 8):
+// the receiving project, the extra lead tags and the default assignee. Any
+// routing change re-provisions the intake, so the response carries the new
+// webhook token's plaintext — the only time it is available.
+func (h *SiteHandler) UpdateLeadRouting(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateLeadRoutingRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	intake, err := h.svc.UpdateLeadRouting(r.Context(), projectID, siteID, callerID, sitedom.SiteLeadRoutingInput{
+		ProjectID:  req.ProjectID,
+		Tags:       req.Tags,
+		AssigneeID: req.AssigneeID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.LeadIntakeResponse{
+		AutomationID:    intake.AutomationID,
+		NodeID:          intake.NodeID,
+		WebhookPath:     intake.WebhookPath,
+		HasToken:        intake.HasToken,
+		Token:           intake.Token,
+		InboxTaskID:     intake.InboxTaskID,
+		TargetProjectID: intake.TargetProjectID,
+		Tags:            intake.Tags,
+		AssigneeID:      intake.AssigneeID,
+		Runs:            []dto.LeadRunResponse{},
+		PageSize:        20,
+	})
 }

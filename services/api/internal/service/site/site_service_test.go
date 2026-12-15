@@ -179,6 +179,15 @@ func (f *fakeSiteRepo) SetSiteLeadIntake(_ context.Context, id uuid.UUID, automa
 	return nil
 }
 
+func (f *fakeSiteRepo) SetSiteLeadRouting(_ context.Context, id uuid.UUID, projectID *uuid.UUID, tags []string, assigneeID *uuid.UUID) error {
+	if s, ok := f.sites[id]; ok {
+		s.LeadProjectID = projectID
+		s.LeadTags = tags
+		s.LeadAssigneeID = assigneeID
+	}
+	return nil
+}
+
 func (f *fakeSiteRepo) SoftDeleteSite(_ context.Context, id uuid.UUID) error {
 	now := time.Now()
 	if s, ok := f.sites[id]; ok {

@@ -1017,10 +1017,12 @@ func New(cfg *config.Config) (*App, error) {
 		// inside the site's environment, saves auto-commit through the same
 		// Git credential minter and repository store the provisioner uses.
 		WithContent(environmentService, gitService, gitRepoStore).
-		// Leads (slice D): a lead is a task — the intake provisions an
-		// api_trigger → create_task automation through the automation
-		// engine and its inbox task through the task service.
-		WithLeads(automationService, taskService).
+		// Leads (slice D, extended by H): a lead is a task — the intake
+		// provisions an api_trigger → anti-spam conditions → create_task →
+		// notify automation through the automation engine, its inbox task
+		// through the task service, and resolves routing assignees and
+		// notification recipients through the project member repository.
+		WithLeads(automationService, taskService, projectRepo).
 		// Paca hosting (slice F, variant A): 'paca'-hosted sites publish
 		// into the shared hosting volume and the gateway Caddy picks them
 		// up through its admin API. Empty BaseDomain keeps the feature off.

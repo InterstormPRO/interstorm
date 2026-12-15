@@ -42,13 +42,18 @@ type siteRecord struct {
 	IngestNodeID *string `db:"ingest_node_id"`
 	// Lead intake (slice D): the automation owning the webhook node and the
 	// sealed webhook token (migration 000134).
-	LeadAutomationID *string    `db:"lead_automation_id"`
-	LeadSealedToken  *string    `db:"lead_sealed_token"`
-	ErrorMessage     *string    `db:"error_message"`
-	CreatedBy        *string    `db:"created_by"`
-	CreatedAt        time.Time  `db:"created_at"`
-	UpdatedAt        time.Time  `db:"updated_at"`
-	DeletedAt        *time.Time `db:"deleted_at"`
+	LeadAutomationID *string `db:"lead_automation_id"`
+	LeadSealedToken  *string `db:"lead_sealed_token"`
+	// Lead routing (slice H, migration 000137): the receiving project (nil —
+	// the site's own), the extra lead tags and the default assignee.
+	LeadProjectID  *string         `db:"lead_project_id"`
+	LeadTags       json.RawMessage `db:"lead_tags"`
+	LeadAssigneeID *string         `db:"lead_assignee_id"`
+	ErrorMessage   *string         `db:"error_message"`
+	CreatedBy      *string         `db:"created_by"`
+	CreatedAt      time.Time       `db:"created_at"`
+	UpdatedAt      time.Time       `db:"updated_at"`
+	DeletedAt      *time.Time      `db:"deleted_at"`
 }
 
 type sitePublishTargetRecord struct {
@@ -98,7 +103,9 @@ func NewSiteRepository(db *sqlx.DB) *SiteRepository {
 
 const siteCols = `id, project_id, name, slug, starter, repository_id, environment_id, status,
 	hosting_mode, domain, public_url, auto_deploy,
-	ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at, deleted_at`
+	ingest_node_id, lead_automation_id, lead_sealed_token,
+	lead_project_id, lead_tags, lead_assignee_id,
+	error_message, created_by, created_at, updated_at, deleted_at`
 
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
 
@@ -225,11 +232,15 @@ func (r *SiteRepository) CreateSite(ctx context.Context, s *sitedom.Site) error 
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO sites (id, project_id, name, slug, starter, repository_id, environment_id, status,
 		  hosting_mode, domain, public_url, auto_deploy,
-		  ingest_node_id, lead_automation_id, lead_sealed_token, error_message, created_by, created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+		  ingest_node_id, lead_automation_id, lead_sealed_token,
+		  lead_project_id, lead_tags, lead_assignee_id,
+		  error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22)`,
 		rec.ID, rec.ProjectID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID, rec.Status,
 		rec.HostingMode, rec.Domain, rec.PublicURL, rec.AutoDeploy,
-		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken,
+		rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
+		rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
 	)
 	if err != nil {
 		if _, ok := uniqueViolationConstraint(err); ok {
@@ -247,12 +258,13 @@ func (r *SiteRepository) UpdateSite(ctx context.Context, s *sitedom.Site) error 
 		UPDATE sites SET name = $2, slug = $3, starter = $4, repository_id = $5, environment_id = $6,
 		  status = $7, hosting_mode = $8, domain = $9, public_url = $10, auto_deploy = $15,
 		  ingest_node_id = $11, lead_automation_id = $12, lead_sealed_token = $13,
+		  lead_project_id = $16, lead_tags = $17, lead_assignee_id = $18,
 		  error_message = $14, updated_at = NOW()
 		WHERE id = $1 AND deleted_at IS NULL`,
 		rec.ID, rec.Name, rec.Slug, rec.Starter, rec.RepositoryID, rec.EnvironmentID,
 		rec.Status, rec.HostingMode, rec.Domain, rec.PublicURL,
 		rec.IngestNodeID, rec.LeadAutomationID, rec.LeadSealedToken, rec.ErrorMessage,
-		rec.AutoDeploy,
+		rec.AutoDeploy, rec.LeadProjectID, rec.LeadTags, rec.LeadAssigneeID,
 	)
 	return err
 }
@@ -294,6 +306,21 @@ func (r *SiteRepository) SetSiteLeadIntake(ctx context.Context, id uuid.UUID, au
 		UPDATE sites SET lead_automation_id = $2, ingest_node_id = $3, lead_sealed_token = $4, updated_at = NOW()
 		WHERE id = $1`,
 		id.String(), uuidPtrString(automationID), uuidPtrString(nodeID), sealedToken)
+	return err
+}
+
+// SetSiteLeadRouting persists the site's lead routing configuration in one
+// write (slice H): the receiving project (nil — the site's own project),
+// the extra lead tags and the default assignee.
+func (r *SiteRepository) SetSiteLeadRouting(ctx context.Context, id uuid.UUID, projectID *uuid.UUID, tags []string, assigneeID *uuid.UUID) error {
+	raw, err := leadTagsJSON(tags)
+	if err != nil {
+		return err
+	}
+	_, err = r.db.ExecContext(ctx, `
+		UPDATE sites SET lead_project_id = $2, lead_tags = $3, lead_assignee_id = $4, updated_at = NOW()
+		WHERE id = $1`,
+		id.String(), uuidPtrString(projectID), raw, uuidPtrString(assigneeID))
 	return err
 }
 
@@ -516,6 +543,9 @@ func siteFromRecord(rec siteRecord) *sitedom.Site {
 		IngestNodeID:     parseUUIDPtr(rec.IngestNodeID),
 		LeadAutomationID: parseUUIDPtr(rec.LeadAutomationID),
 		LeadSealedToken:  rec.LeadSealedToken,
+		LeadProjectID:    parseUUIDPtr(rec.LeadProjectID),
+		LeadTags:         leadTagsFromJSON(rec.LeadTags),
+		LeadAssigneeID:   parseUUIDPtr(rec.LeadAssigneeID),
 		ErrorMessage:     rec.ErrorMessage,
 		CreatedBy:        parseUUIDPtr(rec.CreatedBy),
 		CreatedAt:        rec.CreatedAt,
@@ -541,12 +571,48 @@ func siteToRecord(s *sitedom.Site) siteRecord {
 		IngestNodeID:     uuidPtrString(s.IngestNodeID),
 		LeadAutomationID: uuidPtrString(s.LeadAutomationID),
 		LeadSealedToken:  s.LeadSealedToken,
+		LeadProjectID:    uuidPtrString(s.LeadProjectID),
+		LeadTags:         leadTagsJSONorEmpty(s.LeadTags),
+		LeadAssigneeID:   uuidPtrString(s.LeadAssigneeID),
 		ErrorMessage:     s.ErrorMessage,
 		CreatedBy:        uuidPtrString(s.CreatedBy),
 		CreatedAt:        s.CreatedAt,
 		UpdatedAt:        s.UpdatedAt,
 		DeletedAt:        s.DeletedAt,
 	}
+}
+
+// leadTagsJSON marshals the routing tags into the JSONB column — nil (not
+// an empty array) when there are none, so "never configured" stays
+// distinguishable from "configured with nothing".
+func leadTagsJSON(tags []string) (json.RawMessage, error) {
+	if len(tags) == 0 {
+		return nil, nil
+	}
+	raw, err := json.Marshal(tags)
+	if err != nil {
+		return nil, err
+	}
+	return json.RawMessage(raw), nil
+}
+
+// leadTagsJSONorEmpty is the non-erroring variant used by siteToRecord —
+// the record copy never fails the surrounding write.
+func leadTagsJSONorEmpty(tags []string) json.RawMessage {
+	raw, _ := leadTagsJSON(tags)
+	return raw
+}
+
+// leadTagsFromJSON reverses leadTagsJSON; a NULL column yields nil.
+func leadTagsFromJSON(raw json.RawMessage) []string {
+	if len(raw) == 0 {
+		return nil
+	}
+	var tags []string
+	if err := json.Unmarshal(raw, &tags); err != nil {
+		return nil
+	}
+	return tags
 }
 
 func sitePublishTargetFromRecord(rec sitePublishTargetRecord) *sitedom.SitePublishTarget {

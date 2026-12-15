@@ -367,14 +367,32 @@ func DeployFromEntity(d *sitedom.SiteDeploy) DeployResponse {
 // the intake automation — the leads ledger. inbox_task_id is the task every
 // lead becomes a child of; nil when the graph cannot be read back.
 type LeadIntakeResponse struct {
-	AutomationID uuid.UUID         `json:"automation_id"`
-	NodeID       uuid.UUID         `json:"node_id"`
-	WebhookPath  string            `json:"webhook_path"`
-	HasToken     bool              `json:"has_token"`
-	Token        string            `json:"token,omitempty"`
-	InboxTaskID  *uuid.UUID        `json:"inbox_task_id"`
-	Runs         []LeadRunResponse `json:"runs"`
-	PageSize     int               `json:"page_size"`
+	AutomationID uuid.UUID  `json:"automation_id"`
+	NodeID       uuid.UUID  `json:"node_id"`
+	WebhookPath  string     `json:"webhook_path"`
+	HasToken     bool       `json:"has_token"`
+	Token        string     `json:"token,omitempty"`
+	InboxTaskID  *uuid.UUID `json:"inbox_task_id"`
+	// Routing echo (slice H): the project the intake lives in — the site's
+	// own unless routing points elsewhere — plus the extra lead tags and the
+	// default assignee account.
+	TargetProjectID uuid.UUID         `json:"target_project_id"`
+	Tags            []string          `json:"tags"`
+	AssigneeID      *uuid.UUID        `json:"assignee_id"`
+	Runs            []LeadRunResponse `json:"runs"`
+	PageSize        int               `json:"page_size"`
+}
+
+// UpdateLeadRoutingRequest is the body for PUT
+// /projects/:projectId/sites/:siteId/leads/routing — the site's lead
+// routing configuration (slice H, decision 8). Full replacement: project_id
+// null (or the site's own project) routes leads to the site's project,
+// tags replace the previous set wholesale and assignee_id null clears the
+// default assignee.
+type UpdateLeadRoutingRequest struct {
+	ProjectID  *uuid.UUID `json:"project_id"`
+	Tags       []string   `json:"tags"`
+	AssigneeID *uuid.UUID `json:"assignee_id"`
 }
 
 // LeadRunResponse is one run of the intake automation — one form submission

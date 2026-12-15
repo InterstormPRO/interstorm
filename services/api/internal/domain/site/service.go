@@ -99,6 +99,13 @@ type Service interface {
 	// always the newest `limit` runs). Provisioning happens on the first
 	// call, like LeadIntake.
 	ListLeadRuns(ctx context.Context, projectID, siteID uuid.UUID, limit int) ([]*automationdom.Run, error)
+	// UpdateLeadRouting reconfigures where the site's leads land (slice H,
+	// decision 8): the receiving project (nil — the site's own), the extra
+	// tags every lead task carries and the default assignee account. A
+	// cross-project target provisions the intake in the receiver project
+	// (its own webhook + token) and deactivates the previous intake; the
+	// returned intake carries the fresh plaintext token.
+	UpdateLeadRouting(ctx context.Context, projectID, siteID, actorID uuid.UUID, in SiteLeadRoutingInput) (*SiteLeadIntake, error)
 
 	// --- Content (slice B — the CMS editor over the Astro collections) ---
 
@@ -199,4 +206,21 @@ type SiteLeadIntake struct {
 	// InboxTaskID is the task every lead becomes a child of — the api_trigger
 	// node's fixed target. Nil when the graph cannot be read back.
 	InboxTaskID *uuid.UUID
+	// TargetProjectID is the project the intake lives in — the site's own
+	// project unless routing points elsewhere (slice H). The routing echo
+	// (tags, assignee) lets the leads panel render the current configuration
+	// without a second read.
+	TargetProjectID uuid.UUID
+	Tags            []string
+	AssigneeID      *uuid.UUID
+}
+
+// SiteLeadRoutingInput carries the desired lead routing configuration.
+// ProjectID nil (or equal to the site's own project) means the default
+// routing — the leads land in the site's project. Tags replace the previous
+// set wholesale; AssigneeID nil clears the default assignee.
+type SiteLeadRoutingInput struct {
+	ProjectID  *uuid.UUID
+	Tags       []string
+	AssigneeID *uuid.UUID
 }

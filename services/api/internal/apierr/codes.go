@@ -740,6 +740,10 @@ const (
 	CodePublishTargetRequired Code = "PUBLISH_TARGET_REQUIRED"
 	// CodeSiteLeadsUnavailable indicates the lead intake cannot be provisioned — the automation/task collaborators are not wired.
 	CodeSiteLeadsUnavailable Code = "SITE_LEADS_UNAVAILABLE"
+	// CodeLeadRoutingTargetForbidden indicates the caller is not a member of the project the site's leads would be routed into (slice H).
+	CodeLeadRoutingTargetForbidden Code = "LEAD_ROUTING_TARGET_FORBIDDEN"
+	// CodeLeadAssigneeInvalid indicates the lead routing's default assignee is not a member of the routing's target project.
+	CodeLeadAssigneeInvalid Code = "LEAD_ASSIGNEE_INVALID"
 	// CodeContentCollectionNotFound indicates the site has no content collection with this name (the schema dump is the source of truth).
 	CodeContentCollectionNotFound Code = "CONTENT_COLLECTION_NOT_FOUND"
 	// CodeContentPathInvalid indicates the content entry path is empty, absolute, traverses out of the collection or carries an unknown extension.

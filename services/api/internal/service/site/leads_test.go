@@ -10,12 +10,13 @@ import (
 	"github.com/google/uuid"
 
 	automationdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/automation"
+	projectdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/project"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	taskdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/task"
 )
 
 // -------------------------------------------------------------------------
-// Fake collaborators for the lead intake (slice D)
+// Fake collaborators for the lead intake (slices D/H)
 // -------------------------------------------------------------------------
 
 // fakeLeadAutomations implements leadAutomations, recording what the intake
@@ -25,17 +26,21 @@ type fakeLeadAutomations struct {
 	// back to "no inbox link", never an error.
 	Graph *automationdom.Graph
 
-	runs        []*automationdom.Run
-	lastLimit   int
-	nodes       []*automationdom.Node
-	activated   int
-	tokenCalls  int
-	mintedToken string
+	createdAutos []automationdom.CreateAutomationInput
+	runs         []*automationdom.Run
+	lastLimit    int
+	nodes        []*automationdom.Node
+	edges        []*automationdom.Edge
+	activated    int
+	deactivated  []uuid.UUID
+	tokenCalls   int
+	mintedToken  string
 
 	createAutoErr    error
 	addNodeErr       error
 	addEdgeErr       error
 	activateErr      error
+	deactivateErr    error
 	tokenErr         error
 	listRunsErr      error
 	getAutomationErr error
@@ -45,6 +50,7 @@ func (f *fakeLeadAutomations) CreateAutomation(_ context.Context, in automationd
 	if f.createAutoErr != nil {
 		return nil, f.createAutoErr
 	}
+	f.createdAutos = append(f.createdAutos, in)
 	return &automationdom.Automation{ID: uuid.New(), ProjectID: in.ProjectID, Name: in.Name}, nil
 }
 
@@ -67,7 +73,14 @@ func (f *fakeLeadAutomations) AddEdge(_ context.Context, _, _ uuid.UUID, in auto
 	if f.addEdgeErr != nil {
 		return nil, f.addEdgeErr
 	}
-	return &automationdom.Edge{ID: uuid.New(), SourceNodeID: in.SourceNodeID, TargetNodeID: in.TargetNodeID}, nil
+	e := &automationdom.Edge{
+		ID:           uuid.New(),
+		SourceNodeID: in.SourceNodeID,
+		SourceHandle: in.SourceHandle,
+		TargetNodeID: in.TargetNodeID,
+	}
+	f.edges = append(f.edges, e)
+	return e, nil
 }
 
 func (f *fakeLeadAutomations) Activate(_ context.Context, _, automationID uuid.UUID) (*automationdom.Automation, error) {
@@ -75,6 +88,14 @@ func (f *fakeLeadAutomations) Activate(_ context.Context, _, automationID uuid.U
 		return nil, f.activateErr
 	}
 	f.activated++
+	return &automationdom.Automation{ID: automationID}, nil
+}
+
+func (f *fakeLeadAutomations) Deactivate(_ context.Context, _, automationID uuid.UUID) (*automationdom.Automation, error) {
+	if f.deactivateErr != nil {
+		return nil, f.deactivateErr
+	}
+	f.deactivated = append(f.deactivated, automationID)
 	return &automationdom.Automation{ID: automationID}, nil
 }
 
@@ -116,6 +137,35 @@ func (f *fakeLeadTasks) CreateTask(_ context.Context, in taskdom.CreateTaskInput
 	return &taskdom.Task{ID: uuid.New(), ProjectID: in.ProjectID, Title: in.Title}, nil
 }
 
+// memberKey indexes fakeLeadMembers by (project, account).
+type memberKey struct {
+	projectID uuid.UUID
+	accountID uuid.UUID
+}
+
+// fakeLeadMembers implements leadMembers over an explicit membership map —
+// an account missing from the map is not a member (ErrMemberNotFound).
+type fakeLeadMembers struct {
+	members map[memberKey]*projectdom.ProjectMember
+	err     error
+}
+
+func (f *fakeLeadMembers) addMember(projectID, accountID uuid.UUID) *projectdom.ProjectMember {
+	m := &projectdom.ProjectMember{ID: uuid.New(), ProjectID: projectID, AccountID: accountID}
+	f.members[memberKey{projectID: projectID, accountID: accountID}] = m
+	return m
+}
+
+func (f *fakeLeadMembers) FindMember(_ context.Context, projectID, accountID uuid.UUID) (*projectdom.ProjectMember, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if m, ok := f.members[memberKey{projectID: projectID, accountID: accountID}]; ok {
+		return m, nil
+	}
+	return nil, projectdom.ErrMemberNotFound
+}
+
 // firstSiteID returns the single site's ID from the fake repo — every test
 // above builds its service with exactly one site.
 func firstSiteID(repo *fakeSiteRepo) uuid.UUID {
@@ -127,12 +177,13 @@ func firstSiteID(repo *fakeSiteRepo) uuid.UUID {
 
 // newLeadsService returns a site service over fake repos with the lead
 // collaborators wired, plus the fakes themselves for assertions.
-func newLeadsService(t *testing.T) (*Service, *fakeSiteRepo, *fakeLeadAutomations, *fakeLeadTasks) {
+func newLeadsService(t *testing.T) (*Service, *fakeSiteRepo, *fakeLeadAutomations, *fakeLeadTasks, *fakeLeadMembers) {
 	t.Helper()
 	repo := newFakeSiteRepo()
 	auto := &fakeLeadAutomations{mintedToken: "raw-token"}
 	tasks := &fakeLeadTasks{}
-	svc := New(repo, nil).WithLeads(auto, tasks)
+	members := &fakeLeadMembers{members: map[memberKey]*projectdom.ProjectMember{}}
+	svc := New(repo, nil).WithLeads(auto, tasks, members)
 	site := &sitedom.Site{
 		ID:        uuid.New(),
 		ProjectID: uuid.New(),
@@ -140,7 +191,7 @@ func newLeadsService(t *testing.T) (*Service, *fakeSiteRepo, *fakeLeadAutomation
 		Status:    sitedom.StatusReady,
 	}
 	repo.sites[site.ID] = site
-	return svc, repo, auto, tasks
+	return svc, repo, auto, tasks, members
 }
 
 // -------------------------------------------------------------------------
@@ -148,7 +199,7 @@ func newLeadsService(t *testing.T) (*Service, *fakeSiteRepo, *fakeLeadAutomation
 // -------------------------------------------------------------------------
 
 func TestLeadIntake_ProvisionsOnFirstCall(t *testing.T) {
-	svc, repo, auto, tasks := newLeadsService(t)
+	svc, repo, auto, tasks, _ := newLeadsService(t)
 	siteID := firstSiteID(repo)
 	projectID := repo.sites[siteID].ProjectID
 
@@ -165,12 +216,13 @@ func TestLeadIntake_ProvisionsOnFirstCall(t *testing.T) {
 		t.Errorf("inbox title %q does not mention the site name", tasks.created[0].Title)
 	}
 
-	// The graph is api_trigger (fixed on the inbox) → create_task, wired
-	// and activated.
-	if len(auto.nodes) != 2 {
-		t.Fatalf("nodes added = %d, want 2", len(auto.nodes))
+	// The graph is api_trigger → honeypot condition → timing condition →
+	// create_task, wired and activated. No notify node: the site resolves no
+	// members (no assignee, no author).
+	if len(auto.nodes) != 4 {
+		t.Fatalf("nodes added = %d, want 4", len(auto.nodes))
 	}
-	trigger, action := auto.nodes[0], auto.nodes[1]
+	trigger, honeypot, timing, action := auto.nodes[0], auto.nodes[1], auto.nodes[2], auto.nodes[3]
 	if trigger.Kind != automationdom.KindTrigger || automationdom.TriggerType(trigger.Type) != automationdom.TriggerAPITrigger {
 		t.Errorf("first node = %s/%s, want trigger/api_trigger", trigger.Kind, trigger.Type)
 	}
@@ -181,8 +233,14 @@ func TestLeadIntake_ProvisionsOnFirstCall(t *testing.T) {
 	if trigCfg.TargetTaskID == nil || *trigCfg.TargetTaskID == uuid.Nil {
 		t.Errorf("trigger has no fixed target task")
 	}
+	if honeypot.Kind != automationdom.KindCondition || honeypot.Type != automationdom.ConditionNodeType {
+		t.Errorf("second node = %s/%s, want condition/condition", honeypot.Kind, honeypot.Type)
+	}
+	if timing.Kind != automationdom.KindCondition || timing.Type != automationdom.ConditionNodeType {
+		t.Errorf("third node = %s/%s, want condition/condition", timing.Kind, timing.Type)
+	}
 	if action.Kind != automationdom.KindAction || automationdom.ActionType(action.Type) != automationdom.ActionCreateTask {
-		t.Errorf("second node = %s/%s, want action/create_task", action.Kind, action.Type)
+		t.Errorf("fourth node = %s/%s, want action/create_task", action.Kind, action.Type)
 	}
 	var actCfg automationdom.ActionConfig
 	if err := json.Unmarshal(action.Config, &actCfg); err != nil {
@@ -216,10 +274,87 @@ func TestLeadIntake_ProvisionsOnFirstCall(t *testing.T) {
 	if intake.InboxTaskID == nil || *intake.InboxTaskID == uuid.Nil {
 		t.Errorf("intake has no inbox task link")
 	}
+	if intake.TargetProjectID != projectID {
+		t.Errorf("target project = %s, want the site's own %s", intake.TargetProjectID, projectID)
+	}
+}
+
+func TestLeadIntake_AntiSpamConditionsAndEdges(t *testing.T) {
+	svc, repo, auto, _, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	projectID := repo.sites[siteID].ProjectID
+
+	if _, err := svc.LeadIntake(context.Background(), projectID, siteID); err != nil {
+		t.Fatalf("LeadIntake: %v", err)
+	}
+	trigger, honeypot, timing, action := auto.nodes[0], auto.nodes[1], auto.nodes[2], auto.nodes[3]
+
+	// Honeypot: a single "clean" branch over an empty event.honeypot.
+	var honeypotCfg automationdom.ConditionConfig
+	if err := json.Unmarshal(honeypot.Config, &honeypotCfg); err != nil {
+		t.Fatalf("honeypot config: %v", err)
+	}
+	if len(honeypotCfg.Branches) != 1 {
+		t.Fatalf("honeypot branches = %d, want 1", len(honeypotCfg.Branches))
+	}
+	b := honeypotCfg.Branches[0]
+	if b.Handle != leadHandleClean || b.Tree == nil {
+		t.Fatalf("honeypot branch = %+v, want handle %q", b, leadHandleClean)
+	}
+	if b.Tree.Field != automationdom.FieldEvent || b.Tree.FieldKey != leadHoneypotField || b.Tree.Operator != automationdom.OpIsEmpty {
+		t.Errorf("honeypot leaf = %+v, want event/%s is_empty", *b.Tree, leadHoneypotField)
+	}
+
+	// Timing: "no timing field" (is_empty) and "filled slowly"
+	// (greater_than leadTimingSlowSeconds) branches.
+	var timingCfg automationdom.ConditionConfig
+	if err := json.Unmarshal(timing.Config, &timingCfg); err != nil {
+		t.Fatalf("timing config: %v", err)
+	}
+	if len(timingCfg.Branches) != 2 {
+		t.Fatalf("timing branches = %d, want 2", len(timingCfg.Branches))
+	}
+	if timingCfg.Branches[0].Handle != leadHandleNoTiming ||
+		timingCfg.Branches[0].Tree.FieldKey != leadTimingField ||
+		timingCfg.Branches[0].Tree.Operator != automationdom.OpIsEmpty {
+		t.Errorf("timing branch 0 = %+v, want %s is_empty over %s", timingCfg.Branches[0], leadHandleNoTiming, leadTimingField)
+	}
+	if timingCfg.Branches[1].Handle != leadHandleSlow ||
+		timingCfg.Branches[1].Tree.FieldKey != leadTimingField ||
+		timingCfg.Branches[1].Tree.Operator != automationdom.OpGreaterThan {
+		t.Errorf("timing branch 1 = %+v, want %s greater_than over %s", timingCfg.Branches[1], leadHandleSlow, leadTimingField)
+	}
+
+	// Edges: trigger → honeypot (plain), honeypot → timing on "clean",
+	// timing → create_task on both passing branches. No "else" wire exists —
+	// that is what ends a suspicious run without a task.
+	if len(auto.edges) != 4 {
+		t.Fatalf("edges = %d, want 4", len(auto.edges))
+	}
+	if auto.edges[0].SourceNodeID != trigger.ID || auto.edges[0].TargetNodeID != honeypot.ID || auto.edges[0].SourceHandle != nil {
+		t.Errorf("edge 0 = %+v, want trigger → honeypot without a handle", auto.edges[0])
+	}
+	if auto.edges[1].SourceNodeID != honeypot.ID || auto.edges[1].TargetNodeID != timing.ID ||
+		auto.edges[1].SourceHandle == nil || *auto.edges[1].SourceHandle != leadHandleClean {
+		t.Errorf("edge 1 = %+v, want honeypot → timing on %q", auto.edges[1], leadHandleClean)
+	}
+	if auto.edges[2].SourceNodeID != timing.ID || auto.edges[2].TargetNodeID != action.ID ||
+		auto.edges[2].SourceHandle == nil || *auto.edges[2].SourceHandle != leadHandleNoTiming {
+		t.Errorf("edge 2 = %+v, want timing → create_task on %q", auto.edges[2], leadHandleNoTiming)
+	}
+	if auto.edges[3].SourceNodeID != timing.ID || auto.edges[3].TargetNodeID != action.ID ||
+		auto.edges[3].SourceHandle == nil || *auto.edges[3].SourceHandle != leadHandleSlow {
+		t.Errorf("edge 3 = %+v, want timing → create_task on %q", auto.edges[3], leadHandleSlow)
+	}
+	for _, e := range auto.edges {
+		if e.SourceHandle != nil && *e.SourceHandle == automationdom.ElseHandle {
+			t.Errorf("an else edge exists — a suspicious run would not be dropped")
+		}
+	}
 }
 
 func TestLeadIntake_SecondCallDoesNotReprovision(t *testing.T) {
-	svc, repo, auto, tasks := newLeadsService(t)
+	svc, repo, auto, tasks, _ := newLeadsService(t)
 	siteID := firstSiteID(repo)
 	projectID := repo.sites[siteID].ProjectID
 
@@ -255,7 +390,7 @@ func TestLeadIntake_UnavailableWithoutCollaborators(t *testing.T) {
 }
 
 func TestLeadIntake_PersistsInboxLinkFromGraph(t *testing.T) {
-	svc, repo, auto, _ := newLeadsService(t)
+	svc, repo, auto, _, _ := newLeadsService(t)
 	siteID := firstSiteID(repo)
 	projectID := repo.sites[siteID].ProjectID
 
@@ -286,12 +421,44 @@ func TestLeadIntake_PersistsInboxLinkFromGraph(t *testing.T) {
 	}
 }
 
+func TestLeadIntake_NotifiesResolvedMembers(t *testing.T) {
+	svc, repo, auto, _, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	s := repo.sites[siteID]
+	projectID := s.ProjectID
+	// The site's author is a member — the notification fallback (decision 10).
+	author := uuid.New()
+	s.CreatedBy = &author
+	member := members.addMember(projectID, author)
+
+	if _, err := svc.LeadIntake(context.Background(), projectID, siteID); err != nil {
+		t.Fatalf("LeadIntake: %v", err)
+	}
+	if len(auto.nodes) != 5 {
+		t.Fatalf("nodes added = %d, want 5 (with the notify node)", len(auto.nodes))
+	}
+	notify := auto.nodes[4]
+	if notify.Kind != automationdom.KindAction || automationdom.ActionType(notify.Type) != automationdom.ActionNotify {
+		t.Fatalf("fifth node = %s/%s, want action/notify", notify.Kind, notify.Type)
+	}
+	var cfg automationdom.ActionConfig
+	if err := json.Unmarshal(notify.Config, &cfg); err != nil {
+		t.Fatalf("notify config: %v", err)
+	}
+	if cfg.Notify == nil || len(cfg.Notify.MemberIDs) != 1 || cfg.Notify.MemberIDs[0] != member.ID {
+		t.Errorf("notify recipients = %+v, want the author's membership %s", cfg.Notify, member.ID)
+	}
+	if cfg.Notify.Message == "" || !strings.Contains(cfg.Notify.Message, "Marketing site") {
+		t.Errorf("notify message = %q, want it to mention the site", cfg.Notify.Message)
+	}
+}
+
 // -------------------------------------------------------------------------
 // Token regeneration and the runs ledger
 // -------------------------------------------------------------------------
 
 func TestRegenerateLeadToken_MintsAndPersists(t *testing.T) {
-	svc, repo, auto, _ := newLeadsService(t)
+	svc, repo, auto, _, _ := newLeadsService(t)
 	siteID := firstSiteID(repo)
 	projectID := repo.sites[siteID].ProjectID
 
@@ -318,7 +485,7 @@ func TestRegenerateLeadToken_MintsAndPersists(t *testing.T) {
 }
 
 func TestListLeadRuns_ClampsLimit(t *testing.T) {
-	svc, repo, auto, _ := newLeadsService(t)
+	svc, repo, auto, _, _ := newLeadsService(t)
 	siteID := firstSiteID(repo)
 	projectID := repo.sites[siteID].ProjectID
 	auto.runs = []*automationdom.Run{
@@ -341,5 +508,154 @@ func TestListLeadRuns_ClampsLimit(t *testing.T) {
 	}
 	if auto.lastLimit != 20 {
 		t.Errorf("limit passed to the engine = %d, want the clamped 20", auto.lastLimit)
+	}
+}
+
+// -------------------------------------------------------------------------
+// Lead routing (slice H, decision 8)
+// -------------------------------------------------------------------------
+
+func TestUpdateLeadRouting_SameProjectCarriesTagsAndAssignee(t *testing.T) {
+	svc, repo, auto, _, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	s := repo.sites[siteID]
+	projectID := s.ProjectID
+	assignee := uuid.New()
+	member := members.addMember(projectID, assignee)
+
+	intake, err := svc.UpdateLeadRouting(context.Background(), projectID, siteID, uuid.New(), sitedom.SiteLeadRoutingInput{
+		Tags:       []string{"vip", "web"},
+		AssigneeID: &assignee,
+	})
+	if err != nil {
+		t.Fatalf("UpdateLeadRouting: %v", err)
+	}
+	if intake.TargetProjectID != projectID {
+		t.Errorf("target project = %s, want the site's own %s", intake.TargetProjectID, projectID)
+	}
+	if len(intake.Tags) != 2 || intake.Tags[0] != "vip" || intake.Tags[1] != "web" {
+		t.Errorf("intake tags = %v, want [vip web]", intake.Tags)
+	}
+	if intake.AssigneeID == nil || *intake.AssigneeID != assignee {
+		t.Errorf("intake assignee = %v, want %s", intake.AssigneeID, assignee)
+	}
+	if s.LeadProjectID != nil {
+		t.Errorf("stored routing project = %s, want nil (the default)", s.LeadProjectID)
+	}
+	if len(auto.deactivated) != 0 {
+		t.Errorf("deactivations = %d, want none — no prior intake", len(auto.deactivated))
+	}
+
+	// The rebuilt graph carries the routing: the lead task gets the tag set
+	// and the assignee's membership, and the notify node rings the assignee.
+	var action automationdom.ActionConfig
+	if err := json.Unmarshal(auto.nodes[3].Config, &action); err != nil {
+		t.Fatalf("action config: %v", err)
+	}
+	if action.Create == nil {
+		t.Fatalf("create_task payload missing")
+	}
+	wantTags := []string{leadTaskTag, "vip", "web"}
+	if len(action.Create.Tags) != len(wantTags) {
+		t.Fatalf("task tags = %v, want %v", action.Create.Tags, wantTags)
+	}
+	for i := range wantTags {
+		if action.Create.Tags[i] != wantTags[i] {
+			t.Fatalf("task tags = %v, want %v", action.Create.Tags, wantTags)
+		}
+	}
+	if len(action.Create.AssigneeIDs) != 1 || action.Create.AssigneeIDs[0] != member.ID {
+		t.Errorf("task assignees = %v, want the membership %s", action.Create.AssigneeIDs, member.ID)
+	}
+	if len(auto.nodes) != 5 {
+		t.Fatalf("nodes added = %d, want 5 (with the notify node)", len(auto.nodes))
+	}
+	var notifyCfg automationdom.ActionConfig
+	if err := json.Unmarshal(auto.nodes[4].Config, &notifyCfg); err != nil {
+		t.Fatalf("notify config: %v", err)
+	}
+	if notifyCfg.Notify == nil || len(notifyCfg.Notify.MemberIDs) != 1 || notifyCfg.Notify.MemberIDs[0] != member.ID {
+		t.Errorf("notify recipients = %+v, want the assignee's membership", notifyCfg.Notify)
+	}
+}
+
+func TestUpdateLeadRouting_CrossProjectReprovisionsAndDeactivates(t *testing.T) {
+	svc, repo, auto, tasks, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	s := repo.sites[siteID]
+	siteProject := s.ProjectID
+	target := uuid.New()
+	actor := uuid.New()
+	members.addMember(target, actor)
+
+	// Provision the first intake in the site's own project.
+	if _, err := svc.LeadIntake(context.Background(), siteProject, siteID); err != nil {
+		t.Fatalf("first LeadIntake: %v", err)
+	}
+	oldAutomationID := *s.LeadAutomationID
+
+	intake, err := svc.UpdateLeadRouting(context.Background(), siteProject, siteID, actor, sitedom.SiteLeadRoutingInput{
+		ProjectID: &target,
+	})
+	if err != nil {
+		t.Fatalf("UpdateLeadRouting: %v", err)
+	}
+	if intake.TargetProjectID != target {
+		t.Errorf("target project = %s, want %s", intake.TargetProjectID, target)
+	}
+	if s.LeadProjectID == nil || *s.LeadProjectID != target {
+		t.Errorf("stored routing project = %v, want %s", s.LeadProjectID, target)
+	}
+	// The new automation and its inbox task live in the receiver project.
+	if len(auto.createdAutos) != 2 || auto.createdAutos[1].ProjectID != target {
+		t.Errorf("automation projects = %+v, want the second one in %s", auto.createdAutos, target)
+	}
+	if len(tasks.created) != 2 || tasks.created[1].ProjectID != target {
+		t.Errorf("inbox task projects = %v/%v, want the second one in %s",
+			tasks.created[0].ProjectID, tasks.created[1].ProjectID, target)
+	}
+	// The old intake is deactivated — after the new graph is live.
+	if len(auto.deactivated) != 1 || auto.deactivated[0] != oldAutomationID {
+		t.Errorf("deactivations = %v, want the old automation %s", auto.deactivated, oldAutomationID)
+	}
+	// The site row points at the new intake.
+	if s.LeadAutomationID == nil || *s.LeadAutomationID != intake.AutomationID {
+		t.Errorf("site lead automation = %v, want the new intake %s", s.LeadAutomationID, intake.AutomationID)
+	}
+}
+
+func TestUpdateLeadRouting_TargetForbidden(t *testing.T) {
+	svc, repo, _, _, members := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	s := repo.sites[siteID]
+	target := uuid.New()
+	// The actor is NOT a member of the target.
+	members.addMember(s.ProjectID, uuid.New())
+
+	_, err := svc.UpdateLeadRouting(context.Background(), s.ProjectID, siteID, uuid.New(), sitedom.SiteLeadRoutingInput{
+		ProjectID: &target,
+	})
+	if !errors.Is(err, sitedom.ErrLeadRoutingTargetForbidden) {
+		t.Fatalf("err = %v, want ErrLeadRoutingTargetForbidden", err)
+	}
+	if s.LeadProjectID != nil {
+		t.Errorf("routing was persisted despite the forbidden target")
+	}
+}
+
+func TestUpdateLeadRouting_AssigneeInvalid(t *testing.T) {
+	svc, repo, _, _, _ := newLeadsService(t)
+	siteID := firstSiteID(repo)
+	s := repo.sites[siteID]
+	stranger := uuid.New()
+
+	_, err := svc.UpdateLeadRouting(context.Background(), s.ProjectID, siteID, uuid.New(), sitedom.SiteLeadRoutingInput{
+		AssigneeID: &stranger,
+	})
+	if !errors.Is(err, sitedom.ErrLeadAssigneeInvalid) {
+		t.Fatalf("err = %v, want ErrLeadAssigneeInvalid", err)
+	}
+	if s.LeadAssigneeID != nil {
+		t.Errorf("routing was persisted despite the invalid assignee")
 	}
 }

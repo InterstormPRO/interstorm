@@ -1812,6 +1812,9 @@ func New(deps Deps) http.Handler {
 						// it sits on sites:write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/leads", deps.Site.GetLeads)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/leads/token", deps.Site.RegenerateLeadToken)
+						// The routing (slice H): where the site's leads land — it
+						// re-provisions the intake, so it sits on sites:write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/leads/routing", deps.Site.UpdateLeadRouting)
 					})
 				}
 

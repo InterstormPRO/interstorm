@@ -1394,7 +1394,21 @@
 					"running": "处理中",
 					"completed": "完成",
 					"failed": "失败"
-				}
+				},
+				"copyFormCode": "复制表单代码",
+				"snippetTitle": "表单代码片段",
+				"snippetDescription": "可直接用于网站任意页面的表单：包含 webhook URL、令牌和反垃圾字段（隐藏的 honeypot 和填写时间）。粘贴到页面的 HTML 中即可。",
+				"snippetTokenHint": "片段中使用 YOUR_WEBHOOK_TOKEN —— 请重新生成令牌并再次复制片段，以嵌入真实令牌。",
+				"routing": "路由",
+				"routingDescription": "网站线索的接收位置。更改路由会重新创建接收配置并签发新的 webhook 令牌。",
+				"routingProject": "接收项目",
+				"routingOwnProject": "网站所在项目（默认）",
+				"routingTags": "线索标签",
+				"routingTagsHint": "用逗号分隔，例如 vip, partner",
+				"routingAssignee": "默认负责人",
+				"routingNoAssignee": "无",
+				"routingSave": "保存路由",
+				"routingSaving": "保存中…"
 			},
 			"hosting": {
 				"title": "公开地址",

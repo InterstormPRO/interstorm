@@ -1394,7 +1394,21 @@
 					"running": "Đang xử lý",
 					"completed": "Xong",
 					"failed": "Thất bại"
-				}
+				},
+				"copyFormCode": "Sao chép mã form",
+				"snippetTitle": "Đoạn mã form",
+				"snippetDescription": "Form sẵn sàng cho mọi trang của site: URL webhook, token và các trường chống spam (honeypot ẩn và thời gian điền). Dán vào HTML của trang.",
+				"snippetTokenHint": "Đoạn mã mang YOUR_WEBHOOK_TOKEN — hãy tạo lại token và sao chép đoạn mã lần nữa để nhúng token thật.",
+				"routing": "Định tuyến",
+				"routingDescription": "Nơi các lead của site đến. Thay đổi định tuyến sẽ tạo lại bộ tiếp nhận và phát hành token webhook mới.",
+				"routingProject": "Dự án nhận",
+				"routingOwnProject": "Dự án của site (mặc định)",
+				"routingTags": "Nhãn lead",
+				"routingTagsHint": "Phân cách bằng dấu phẩy, ví dụ vip, partner",
+				"routingAssignee": "Người phụ trách mặc định",
+				"routingNoAssignee": "Không có",
+				"routingSave": "Lưu định tuyến",
+				"routingSaving": "Đang lưu…"
 			},
 			"hosting": {
 				"title": "Địa chỉ công khai",

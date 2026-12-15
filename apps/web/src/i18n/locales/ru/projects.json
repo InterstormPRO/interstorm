@@ -1416,7 +1416,21 @@
 					"running": "Обработка",
 					"completed": "Готово",
 					"failed": "Ошибка"
-				}
+				},
+				"copyFormCode": "Скопировать код формы",
+				"snippetTitle": "Сниппет формы",
+				"snippetDescription": "Готовая форма для любой страницы сайта: webhook URL, токен и анти-спам поля (скрытый honeypot и время заполнения). Вставьте её в HTML страницы.",
+				"snippetTokenHint": "В сниппете YOUR_WEBHOOK_TOKEN — перевыпустите токен и скопируйте сниппет заново, чтобы встроить настоящий.",
+				"routing": "Маршрутизация",
+				"routingDescription": "Куда попадают лиды сайта. Смена маршрутизации пересоздаёт приём и выпускает новый webhook-токен.",
+				"routingProject": "Проект-получатель",
+				"routingOwnProject": "Проект сайта (по умолчанию)",
+				"routingTags": "Теги лидов",
+				"routingTagsHint": "Через запятую, например vip, partner",
+				"routingAssignee": "Исполнитель по умолчанию",
+				"routingNoAssignee": "Никто",
+				"routingSave": "Сохранить маршрут",
+				"routingSaving": "Сохраняем…"
 			},
 			"hosting": {
 				"title": "Публичный адрес",

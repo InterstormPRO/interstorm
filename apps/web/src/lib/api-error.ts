@@ -452,6 +452,12 @@ export const ApiErrorCode = {
 	// and site-api.ts. The lead intake could not be provisioned because the
 	// automation/task collaborators are not wired (503).
 	SiteLeadsUnavailable: "SITE_LEADS_UNAVAILABLE",
+	// The caller is not a member of the project the site's leads would be
+	// routed into (slice H) — 403.
+	LeadRoutingTargetForbidden: "LEAD_ROUTING_TARGET_FORBIDDEN",
+	// The lead routing's default assignee is not a member of the routing's
+	// target project (slice H) — 422.
+	LeadAssigneeInvalid: "LEAD_ASSIGNEE_INVALID",
 
 	// Hosting and domain (slice F) — see components/projects/sites/
 	// site-hosting-panel.tsx and site-api.ts.

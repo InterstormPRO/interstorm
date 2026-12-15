@@ -1394,7 +1394,21 @@
 					"running": "Procesando",
 					"completed": "Hecho",
 					"failed": "Error"
-				}
+				},
+				"copyFormCode": "Copiar código del formulario",
+				"snippetTitle": "Fragmento del formulario",
+				"snippetDescription": "Formulario listo para cualquier página del sitio: webhook URL, token y campos antispam (honeypot oculto y tiempo de llenado). Pégalo en el HTML de la página.",
+				"snippetTokenHint": "El fragmento lleva YOUR_WEBHOOK_TOKEN: regenera el token y copia el fragmento de nuevo para incrustar el real.",
+				"routing": "Enrutamiento",
+				"routingDescription": "A dónde llegan los leads del sitio. Cambiar el enrutamiento reaprovisiona la recepción y emite un nuevo token de webhook.",
+				"routingProject": "Proyecto receptor",
+				"routingOwnProject": "Proyecto del sitio (predeterminado)",
+				"routingTags": "Etiquetas de leads",
+				"routingTagsHint": "Separadas por comas, p. ej. vip, partner",
+				"routingAssignee": "Responsable predeterminado",
+				"routingNoAssignee": "Nadie",
+				"routingSave": "Guardar enrutamiento",
+				"routingSaving": "Guardando…"
 			},
 			"hosting": {
 				"title": "Dirección pública",

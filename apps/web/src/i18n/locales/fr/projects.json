@@ -1396,7 +1396,21 @@
 					"running": "Traitement",
 					"completed": "Terminé",
 					"failed": "Échec"
-				}
+				},
+				"copyFormCode": "Copier le code du formulaire",
+				"snippetTitle": "Extrait du formulaire",
+				"snippetDescription": "Formulaire prêt pour n'importe quelle page du site : webhook URL, jeton et champs anti-spam (honeypot caché et temps de remplissage). Collez-le dans le HTML de la page.",
+				"snippetTokenHint": "L'extrait contient YOUR_WEBHOOK_TOKEN : régénérez le jeton puis recopiez l'extrait pour incorporer le vrai.",
+				"routing": "Routage",
+				"routingDescription": "Où arrivent les prospects du site. Changer le routage re-provisionne la réception et émet un nouveau jeton webhook.",
+				"routingProject": "Projet destinataire",
+				"routingOwnProject": "Projet du site (par défaut)",
+				"routingTags": "Étiquettes des prospects",
+				"routingTagsHint": "Séparées par des virgules, ex. vip, partner",
+				"routingAssignee": "Responsable par défaut",
+				"routingNoAssignee": "Personne",
+				"routingSave": "Enregistrer le routage",
+				"routingSaving": "Enregistrement…"
 			},
 			"hosting": {
 				"title": "Adresse publique",

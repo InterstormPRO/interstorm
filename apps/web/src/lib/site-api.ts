@@ -606,6 +606,12 @@ export interface LeadIntake {
 	// see it — omitted otherwise.
 	token?: string;
 	inbox_task_id: string | null;
+	// Routing (growth-plan slice H): the project the intake lives in — the
+	// site's own unless routing points elsewhere — plus the extra lead tags
+	// and the default assignee account.
+	target_project_id: string;
+	tags: string[];
+	assignee_id: string | null;
 	runs: LeadRun[];
 	page_size: number;
 }
@@ -646,6 +652,31 @@ export async function regenerateLeadToken(
 		SuccessEnvelope<{ token: string }>
 	>(`/projects/${projectId}/sites/${siteId}/leads/token`);
 	return data.data.token;
+}
+
+// Lead routing configuration (growth-plan slice H, decision 8): the
+// receiving project (null — the site's own), the extra lead tags and the
+// default assignee account. Full replacement — the PUT sends the whole
+// configuration.
+export interface UpdateLeadRoutingInput {
+	project_id?: string | null;
+	tags?: string[];
+	assignee_id?: string | null;
+}
+
+// updateLeadRouting reconfigures where the site's leads land. Any routing
+// change re-provisions the intake, so the response carries the new webhook
+// token's plaintext — the only time it is available.
+export async function updateLeadRouting(
+	projectId: string,
+	siteId: string,
+	input: UpdateLeadRoutingInput,
+): Promise<LeadIntake> {
+	const { data } = await apiClient.instance.put<SuccessEnvelope<LeadIntake>>(
+		`/projects/${projectId}/sites/${siteId}/leads/routing`,
+		input,
+	);
+	return data.data;
 }
 
 export const leadsQueryOptions = (projectId: string, siteId: string) =>

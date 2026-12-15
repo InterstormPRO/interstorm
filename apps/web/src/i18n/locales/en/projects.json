@@ -1394,7 +1394,21 @@
 					"running": "Processing",
 					"completed": "Done",
 					"failed": "Failed"
-				}
+				},
+				"copyFormCode": "Copy form code",
+				"snippetTitle": "Form snippet",
+				"snippetDescription": "A ready form for any page of the site: the webhook URL, the token and the anti-spam fields (hidden honeypot and fill time). Paste it into the page's HTML.",
+				"snippetTokenHint": "The snippet carries YOUR_WEBHOOK_TOKEN — regenerate the token and copy the snippet again to embed the real one.",
+				"routing": "Routing",
+				"routingDescription": "Where the site's leads land. Changing routing re-provisions the intake and issues a new webhook token.",
+				"routingProject": "Receiving project",
+				"routingOwnProject": "This site's project (default)",
+				"routingTags": "Lead tags",
+				"routingTagsHint": "Comma-separated, e.g. vip, partner",
+				"routingAssignee": "Default assignee",
+				"routingNoAssignee": "Nobody",
+				"routingSave": "Save routing",
+				"routingSaving": "Saving…"
 			},
 			"hosting": {
 				"title": "Public address",

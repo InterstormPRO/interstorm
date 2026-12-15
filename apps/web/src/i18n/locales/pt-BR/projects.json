@@ -1394,7 +1394,21 @@
 					"running": "Processando",
 					"completed": "Concluído",
 					"failed": "Falhou"
-				}
+				},
+				"copyFormCode": "Copiar código do formulário",
+				"snippetTitle": "Trecho do formulário",
+				"snippetDescription": "Formulário pronto para qualquer página do site: URL do webhook, token e campos antispam (honeypot oculto e tempo de preenchimento). Cole no HTML da página.",
+				"snippetTokenHint": "O trecho traz YOUR_WEBHOOK_TOKEN — regenere o token e copie o trecho novamente para embutir o real.",
+				"routing": "Roteamento",
+				"routingDescription": "Para onde chegam os leads do site. Mudar o roteamento reapprovisiona a recepção e emite um novo token de webhook.",
+				"routingProject": "Projeto receptor",
+				"routingOwnProject": "Projeto do site (padrão)",
+				"routingTags": "Tags dos leads",
+				"routingTagsHint": "Separadas por vírgulas, ex.: vip, partner",
+				"routingAssignee": "Responsável padrão",
+				"routingNoAssignee": "Ninguém",
+				"routingSave": "Salvar roteamento",
+				"routingSaving": "Salvando…"
 			},
 			"hosting": {
 				"title": "Endereço público",

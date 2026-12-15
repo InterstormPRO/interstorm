@@ -1394,7 +1394,21 @@
 					"running": "処理中",
 					"completed": "完了",
 					"failed": "失敗"
-				}
+				},
+				"copyFormCode": "フォームコードをコピー",
+				"snippetTitle": "フォームのスニペット",
+				"snippetDescription": "サイトの任意のページで使えるフォームです：Webhook URL、トークン、スパム対策フィールド（非表示の honeypot と入力時間）を含みます。ページの HTML に貼り付けてください。",
+				"snippetTokenHint": "スニペットには YOUR_WEBHOOK_TOKEN が入っています。トークンを再発行し、スニペットを再コピーして実際のトークンを埋め込んでください。",
+				"routing": "ルーティング",
+				"routingDescription": "サイトのリードの受け取り先です。ルーティングを変更すると受け取りが再構築され、新しい Webhook トークンが発行されます。",
+				"routingProject": "受け取りプロジェクト",
+				"routingOwnProject": "サイトのプロジェクト（デフォルト）",
+				"routingTags": "リードのタグ",
+				"routingTagsHint": "カンマ区切り（例: vip, partner）",
+				"routingAssignee": "デフォルトの担当者",
+				"routingNoAssignee": "なし",
+				"routingSave": "ルーティングを保存",
+				"routingSaving": "保存中…"
 			},
 			"hosting": {
 				"title": "公開アドレス",

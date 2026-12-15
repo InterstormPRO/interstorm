@@ -1394,7 +1394,21 @@
 					"running": "처리 중",
 					"completed": "완료",
 					"failed": "실패"
-				}
+				},
+				"copyFormCode": "폼 코드 복사",
+				"snippetTitle": "폼 스니펫",
+				"snippetDescription": "사이트의 모든 페이지에 사용할 수 있는 폼입니다: 웹훅 URL, 토큰, 스팸 방지 필드(숨겨진 honeypot 및 작성 시간)가 포함됩니다. 페이지 HTML에 붙여넣으세요.",
+				"snippetTokenHint": "스니펫에 YOUR_WEBHOOK_TOKEN이 들어 있습니다. 토큰을 다시 발급하고 스니펫을 다시 복사해 실제 토큰을 넣으세요.",
+				"routing": "라우팅",
+				"routingDescription": "사이트 리드가 도착하는 위치입니다. 라우팅을 변경하면 수신이 다시 구성되고 새 웹훅 토큰이 발급됩니다.",
+				"routingProject": "수신 프로젝트",
+				"routingOwnProject": "사이트 프로젝트(기본값)",
+				"routingTags": "리드 태그",
+				"routingTagsHint": "쉼표로 구분, 예: vip, partner",
+				"routingAssignee": "기본 담당자",
+				"routingNoAssignee": "없음",
+				"routingSave": "라우팅 저장",
+				"routingSaving": "저장 중…"
 			},
 			"hosting": {
 				"title": "공개 주소",

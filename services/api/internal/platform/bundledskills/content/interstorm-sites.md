@@ -1,0 +1,84 @@
+---
+name: interstorm-sites
+description: Build and restyle an Astro site in Interstorm PRO's Sites section — scaffold a starter, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to redesign or "make it prettier", to add a section, form or page to an existing site, or to fix a site whose build broke.
+compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
+---
+
+You are working on an Astro site hosted in Interstorm PRO. A site is an Astro project living in its own static environment, mirrored to a Git repository: **the repository is the source of truth, the workspace is a checkout of it**, and a published version is always a commit. Use Interstorm PRO MCP tools for the site's own actions (`create_site`, `generate_site_image`, `commit_site`) and the environment's file/terminal tools for editing.
+
+**Never report a site as live from an edit alone.** An uncommitted workspace publishes as nothing; say which of the three states you left it in — edited, committed, or deployed.
+
+---
+
+## Step 1 — Know where the files are
+
+| Thing | Where |
+|---|---|
+| The project | `/home/interstorm/workspaces/<site-slug>` inside the conversation's attached environment |
+| Pages | `src/pages/` (`.astro` files; `index.astro` is the home page) |
+| Reusable UI | `src/components/` |
+| Layouts | `src/layouts/` |
+| Content collections (the CMS-editable part) | `src/content/` with the schema in `src/content.config.ts` (or `src/content/config.ts` on older starters) |
+| Pictures | `public/images/` — served at `/images/<file>` |
+| Styles | the starter's global stylesheet imported from the base layout, plus per-component `<style>` blocks |
+
+A site you did not create in this conversation has an id you need: ask for it, take it from `create_site`'s reply, or read it off the site's URL (`…/projects/{projectId}/sites/{siteId}`). Provisioning takes a while — the entry points only answer for a site in status `ready`.
+
+Read before you write: `package.json` (what the Astro version and scripts actually are), the base layout, one existing page and the content schema. Matching the site's own conventions beats inventing new ones; if the starter already has a color or spacing scale, use it instead of hardcoding.
+
+## Step 2 — Fix the brief in one sentence
+
+Before the first edit, state the target out loud in the reply: who the page is for, what it must make them do, what it should feel like. If one of those three is genuinely ambiguous and changes the layout (a lead-gen landing page and a documentation home are different builds), ask exactly one question with a recommended answer instead of guessing. When creating a site, pick the starter from that answer: `minimal` for a hand-built page, `blog` for collection-driven writing, `portfolio` for project case studies, `marks` for a product/pricing page.
+
+## Step 3 — Design so it doesn't read as generated
+
+Templates are recognisable: centered headline over centered subhead over a row of three equal cards, `#6366f1` on white, everything the same weight. Do the opposite deliberately.
+
+- **Open with the subject, not a slogan.** The first screen should carry the most characteristic thing about the offer — a real number, a product shot, the interface, the question the visitor came with — not a centered hero trio.
+- **Typography does the heavy lifting.** Pair one display face with one text face (or one face at two weights), set a scale with visible steps — roughly 1.25–1.5 between them — and let `clamp()` handle the viewport. Body copy 16px and up, measure 60–75 characters, generous line-height (1.5–1.7 for prose, tighter for headings).
+- **One accent, used sparingly.** Pick a single accent color and reserve it for the primary action and one or two moments of emphasis; the rest is neutral ink on neutral ground. Check every text/background pair reaches WCAG AA (4.5:1 body, 3:1 large).
+- **Space is structure.** Build on a consistent rhythm (4/8px steps), scale section spacing up on wide screens, and keep one clear alignment edge. A layout that reads as designed usually just has fewer, larger gaps.
+- **Contrast in density.** Alternate a tight, information-heavy section with an open, single-idea section. Headline sizes should differ by role, not by taste — an `h2` next to an `h3` at nearly the same size is what makes a page look unfinished.
+- **Don't default to card grids.** Use a card row only when the items really are parallel and comparable. Otherwise prefer a list with numbering, a two-column split with an image, a timeline, a table, or one wide feature block.
+- **Show the state you're claiming.** Case studies, plans and portfolios need specifics — real names, prices, dates, numbers, captions, an image — not lorem-style placeholders. If you don't have the fact, ask for it or write plainly generic copy; never invent a client, a metric or a testimonial.
+- **Motion is a finishing touch.** Animate one thing well (a section entering, a hover state lifting) rather than several things loudly; respect `prefers-reduced-motion`. Keep transitions 150–300ms and animate `transform`/`opacity` only.
+- **Every control looks like a control.** Visible `:focus-visible` outlines, hover feedback, disabled states, and a hit area of at least 44px on touch. This is where "polished" usually actually comes from.
+- **Mobile is the base case.** Test the narrow layout in your head as you write: single column below ~640px, no horizontal scroll, no full-bleed text under 14px, images with an aspect ratio set so nothing jumps.
+
+Astro specifics that keep a page fast by default: ship markup, not frameworks — a component with no `script` costs zero JS; use `client:*` directives only where interactivity is genuinely needed; use `astro:assets` (`Image`) for local images so they are optimized and get `width`/`height`; lazy-load below-the-fold media; set a real `<title>` and meta description per page.
+
+## Step 4 — Pictures come from the tool, never from imagination
+
+Draw what the page needs with `generate_site_image` (the instance's configured image provider) — it writes the file into `public/images/` and returns the url. Reference **only the url it returned**; an invented filename is a broken image on the published site.
+
+- Ask for one subject per call, describing medium, framing, lighting and palette so the set of pictures looks related ("soft studio light, muted olive and bone, 3:2 crop").
+- Give it a readable `name` tied to its role (`hero-workshop.png`, `team-alexey.jpg`), and a `size` matched to the slot: wide banner sizes for heroes, square for avatars and card thumbnails.
+- Fill `alt` with what the picture shows in context, not "image". Where the collection has `focalPoint`/`crop` metadata, set them rather than pre-cropping the file.
+- If the call fails with `IMAGE_PROVIDER_NOT_CONFIGURED`, stop: say the instance has no image provider and point to the admin's image settings. Do not retry in a loop and do not substitute a stock-photo URL.
+
+## Step 5 — Content goes into collections, not hard-coded pages
+
+Anything the owner will want to change without you — page copy, plans, posts, case studies, testimonials, nav labels — belongs in a content collection entry so it shows up in the CMS editor. Check the schema first and write fields that satisfy it; add a field to the schema only when the design genuinely needs one, and keep it optional so existing entries still parse. Reuse the starter's existing collections before creating a new one.
+
+A lead-capture form posts to the site's lead intake webhook (its URL and token come from the site's **Leads** panel — ask the user for them; a token cannot be read through the tools). Keep the form fields to the minimum the request needs and let the site's own honeypot/timing settings be as configured.
+
+## Step 6 — Verify the build, then commit
+
+1. In the environment's terminal, run the site's own check from the project directory: `npm run build` (and `npx astro check` when the starter has it). A build error is yours to fix, not yours to commit.
+2. Re-read what you changed: no leftover placeholder text, every image path resolves to a file that exists, no page linking a route that isn't there.
+3. Land the turn with `commit_site` and a message that says what changed. Auto-deploy (when the site has it on) rebuilds and republishes from that push; without a linked repository the tool refuses (`SITE_NO_REPOSITORY`) — say so and ask the user to link one rather than leaving the work uncommitted.
+
+Report back: what the visitor now sees, which files/collections you touched, the commit result, and what still needs the owner's input (real copy, a logo, pricing).
+
+---
+
+## If Interstorm PRO MCP is not connected
+
+> Interstorm PRO MCP tools are not available. Run `/interstorm-setup` to configure the connection.
+
+---
+
+## Tool reference
+
+**Sites:** `create_site` (starter, slug, optional `repositoryId`) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
+**Around a site:** `list_repositories` · environment file and terminal tools (read, edit, `npm run build`)

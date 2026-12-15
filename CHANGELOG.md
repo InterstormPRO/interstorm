@@ -57,6 +57,20 @@ the released version with its date.
   tagged (`site-lead`) task carrying the form's fields, so leads land on the
   project board with no CRM subsystem; the Leads panel lists the intake runs
   while they process. Migration `000134`.
+- **Astro sites are edited with the agent, and it draws their pictures.** The
+  site page gains an Edit with AI entry: choose the project's agent (or Auto),
+  describe the change, and the conversation starts with the site's own static
+  environment attached, so the agent edits the real Astro project rather than a
+  throwaway sandbox. Two MCP tools close the loop: `commit_site` lands the
+  workspace as a commit and pushes it, which auto-deploy then rebuilds and
+  republishes (unlike `git_push` it works on the site's default branch, since
+  that push is the release step), and `generate_site_image` draws through the
+  instance's admin-configured image provider into the site's `public/images`
+  library — the same entry the CMS's image fields and the image library offer
+  as a Generate button. The bundled `interstorm-sites` skill holds the design
+  rules that make a result look designed rather than templated. No new
+  subsystem and no migration: `sites:write` gates every entry, and an instance
+  without an image provider simply answers `IMAGE_PROVIDER_NOT_CONFIGURED`.
 
 ## [1.0.0] — 2026-12-13
 

@@ -297,7 +297,7 @@ func TestList_EngineeringPractices(t *testing.T) {
 // present in both flavors, routed to by the interstorm skill, reserved as builtin
 // names, and the retired interstorm-workflow no longer shipped.
 func TestList_InterstormFeatureSkills(t *testing.T) {
-	names := []string{"interstorm-analyst", "interstorm-automation", "interstorm-review", "interstorm-triage", "interstorm-retro", "interstorm-feedback", "interstorm-board", "interstorm-team", "interstorm-mail-triage"}
+	names := []string{"interstorm-analyst", "interstorm-automation", "interstorm-review", "interstorm-triage", "interstorm-retro", "interstorm-feedback", "interstorm-board", "interstorm-team", "interstorm-mail-triage", "interstorm-sites"}
 	for _, target := range []string{TargetCLI, TargetAgent} {
 		byName := map[string]Skill{}
 		for _, s := range List(target) {
@@ -373,8 +373,9 @@ func TestRouter_PluginRoutesJoinTheTable(t *testing.T) {
 			t.Errorf("cli router missing row %q", want)
 		}
 	}
-	// Directly after the last bundled row: no blank line that would end the table.
-	if !strings.Contains(cli, "`/interstorm-role-policy <what the role should allow>` |\n| Write Given") {
+	// Directly after the last bundled row (today interstorm-sites): no blank
+	// line that would end the table.
+	if !strings.Contains(cli, "`/interstorm-sites <what the site should be>` |\n| Write Given") {
 		t.Error("plugin rows are not contiguous with the router table")
 	}
 	agent := interstormRouter(t, ListWithRoutes(TargetAgent, routes))
@@ -531,6 +532,68 @@ func TestMailTriageSkill(t *testing.T) {
 	for _, s := range List(TargetAgent) {
 		if s.Name == "interstorm" && !strings.Contains(s.Content, `load_skill(name: "`+name+`")`) {
 			t.Error("agent interstorm router does not route to interstorm-mail-triage")
+		}
+	}
+}
+
+// TestSitesSkill guards the Astro Sites skill (growth-plan slice K): shipped in
+// both flavors, routed to by the interstorm router, reserved as a builtin name,
+// and still holding the rules that make site work safe to hand to an agent — the
+// workspace path it must edit, the repository as the only thing that publishes,
+// pictures referenced solely by the url the generator returned, and the two
+// refusal codes reported to the user instead of worked around. Its tool names
+// are checked against the MCP server like every other skill's.
+func TestSitesSkill(t *testing.T) {
+	const name = "interstorm-sites"
+	registered := mcpToolNames(t)
+
+	for _, target := range []string{TargetCLI, TargetAgent} {
+		var content string
+		for _, s := range List(target) {
+			if s.Name == name {
+				content = s.Content
+			}
+		}
+		if content == "" {
+			t.Fatalf("%s: missing skill %q", target, name)
+		}
+		if !strings.HasPrefix(content, "---\nname: "+name+"\n") {
+			t.Errorf("%s: frontmatter must start with the skill name", target)
+		}
+		for _, want := range []string{
+			"description: ",
+			"/home/interstorm/workspaces/",
+			"Never report a site as live from an edit alone",
+			"only the url it returned",
+			"IMAGE_PROVIDER_NOT_CONFIGURED",
+			"SITE_NO_REPOSITORY",
+		} {
+			if !strings.Contains(content, want) {
+				t.Errorf("%s: skill is missing guard %q", target, want)
+			}
+		}
+		_, ref, ok := strings.Cut(content, "## Tool reference")
+		if !ok {
+			t.Fatalf("%s: no Tool reference section", target)
+		}
+		for _, m := range toolNameRe.FindAllStringSubmatch(ref, -1) {
+			if !registered[m[1]] {
+				t.Errorf("%s: tool reference names %q, which is not an Interstorm PRO MCP tool", target, m[1])
+			}
+		}
+	}
+
+	if !IsBuiltinName(name) {
+		t.Errorf("%s should be a reserved builtin name", name)
+	}
+	for _, s := range List(TargetCLI) {
+		if s.Name == "interstorm" && !strings.Contains(s.Content, "/"+name) {
+			t.Error("cli interstorm router does not route to interstorm-sites")
+		}
+	}
+	for _, s := range List(TargetAgent) {
+		if s.Name == "interstorm" && !strings.Contains(s.Content, `load_skill(name: "`+name+`")`) {
+			t.Error("agent interstorm router does not route to interstorm-sites")
 		}
 	}
 }

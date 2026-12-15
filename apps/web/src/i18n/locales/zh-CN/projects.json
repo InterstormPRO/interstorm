@@ -1334,7 +1334,8 @@
 					"down": "下移区块",
 					"remove": "移除区块",
 					"pickType": "选择类型…"
-				}
+				},
+				"unsaved": "未保存的更改"
 			},
 			"deploy": {
 				"title": "部署",

@@ -1334,7 +1334,8 @@
 					"down": "Đưa khối xuống",
 					"remove": "Xóa khối",
 					"pickType": "Chọn loại…"
-				}
+				},
+				"unsaved": "Thay đổi chưa lưu"
 			},
 			"deploy": {
 				"title": "Triển khai",

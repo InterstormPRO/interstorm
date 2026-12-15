@@ -1336,7 +1336,8 @@
 					"down": "Descendre le bloc",
 					"remove": "Retirer le bloc",
 					"pickType": "Choisir un type…"
-				}
+				},
+				"unsaved": "Modifications non enregistrées"
 			},
 			"deploy": {
 				"title": "Déploiement",

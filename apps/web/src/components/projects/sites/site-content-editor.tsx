@@ -106,8 +106,18 @@ export function SiteContentEditor({
 	);
 
 	const [values, setValues] = useState<Record<string, unknown>>({});
+	// Autosave (growth-plan slice J, J5): the baseline tracks the last
+	// loaded/saved serialization; a deviation from it schedules a debounced
+	// save. The file is rewritten atomically with its key order, comments
+	// and formatting preserved (see pacaSaveScript).
+	const [baseline, setBaseline] = useState("{}");
+	const valuesRef = useRef(values);
+	valuesRef.current = values;
 	useEffect(() => {
-		if (entryQuery.data?.data) setValues(entryQuery.data.data);
+		if (entryQuery.data?.data) {
+			setValues(entryQuery.data.data);
+			setBaseline(JSON.stringify(entryQuery.data.data));
+		}
 	}, [entryQuery.data]);
 
 	// Click-to-edit (preview -> editor): a preview click reported a field —
@@ -137,15 +147,18 @@ export function SiteContentEditor({
 
 	const saveMutation = useMutation({
 		meta: { success: "saved", subject: "site" },
-		mutationFn: () =>
-			saveContentEntry(
+		mutationFn: async (payload: Record<string, unknown>) => {
+			await saveContentEntry(
 				projectId,
 				siteId,
 				collection?.name ?? "",
 				entryPath,
-				values,
-			),
-		onSuccess: () => {
+				payload,
+			);
+			return payload;
+		},
+		onSuccess: (payload) => {
+			setBaseline(JSON.stringify(payload));
 			// The save refreshes the dump best-effort on the server side —
 			// refetch both so the entry list (a new file appears) and the
 			// schemas stay current.
@@ -154,6 +167,18 @@ export function SiteContentEditor({
 			});
 		},
 	});
+
+	// Autosave: only an entry that exists on disk (a brand-new path goes
+	// through the explicit Save click), a short pause after the last edit.
+	const dirty = JSON.stringify(values) !== baseline;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the timer fires the save with the latest values on purpose
+	useEffect(() => {
+		if (!canWrite || !dirty || !entryQuery.isSuccess) return;
+		const timer = window.setTimeout(() => {
+			saveMutation.mutate(valuesRef.current);
+		}, 1500);
+		return () => window.clearTimeout(timer);
+	}, [dirty, canWrite, entryQuery.isSuccess]);
 
 	const refreshMutation = useMutation({
 		mutationFn: () => refreshContentSchemas(projectId, siteId),
@@ -292,15 +317,22 @@ export function SiteContentEditor({
 								onChange={setValues}
 							/>
 							{canWrite && (
-								<Button
-									size="sm"
-									disabled={saveMutation.isPending}
-									onClick={() => saveMutation.mutate()}
-								>
-									{saveMutation.isPending
-										? t("sites.detail.content.saving")
-										: t("sites.detail.content.save")}
-								</Button>
+								<div className="flex items-center gap-2">
+									<Button
+										size="sm"
+										disabled={saveMutation.isPending}
+										onClick={() => saveMutation.mutate(values)}
+									>
+										{saveMutation.isPending
+											? t("sites.detail.content.saving")
+											: t("sites.detail.content.save")}
+									</Button>
+									{dirty && !saveMutation.isPending && (
+										<span className="text-xs text-muted-foreground">
+											{t("sites.detail.content.unsaved")}
+										</span>
+									)}
+								</div>
 							)}
 						</div>
 					)}

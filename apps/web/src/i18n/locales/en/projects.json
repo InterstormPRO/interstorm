@@ -1334,7 +1334,8 @@
 					"down": "Move block down",
 					"remove": "Remove block",
 					"pickType": "Choose a type…"
-				}
+				},
+				"unsaved": "Unsaved changes"
 			},
 			"deploy": {
 				"title": "Deploy",

@@ -1334,7 +1334,8 @@
 					"down": "Mover bloco para baixo",
 					"remove": "Remover bloco",
 					"pickType": "Escolha um tipo…"
-				}
+				},
+				"unsaved": "Alterações não salvas"
 			},
 			"deploy": {
 				"title": "Publicação",

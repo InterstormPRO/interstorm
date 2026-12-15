@@ -52,6 +52,10 @@ var (
 	ErrPublishFailed = errors.New("site publish failed")
 	// ErrPublishTargetRequired rejects a publish without a destination.
 	ErrPublishTargetRequired = errors.New("publish target is required")
+	// ErrSiteHostingUnavailable rejects a Paca-hosting publish when the
+	// deployment has no hosting configured (no PACA_SITES_BASE_DOMAIN /
+	// hosting collaborators wired) — the operator half of slice F's variant A.
+	ErrSiteHostingUnavailable = errors.New("site hosting is not configured")
 )
 
 // Lead intake errors (slice D — a lead is a task)

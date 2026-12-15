@@ -78,6 +78,15 @@ type Service struct {
 	// ErrLeadIntakeUnavailable instead of provisioning.
 	leadsAutomations leadAutomations
 	leadsTasks       leadTasks
+
+	// The Paca hosting's deployment half (WithPacaHosting, slice F variant A):
+	// the base domain subdomains are minted under, the shared volume published
+	// dist lands in, and the gateway Caddy admin client that hot-reloads the
+	// site's server entry. Optional — unset keeps Paca hosting off, and a
+	// 'paca' publish fails with ErrSiteHostingUnavailable.
+	hostingBaseDomain string
+	hostingDir        string
+	caddyAdmin        caddyAdminAPI
 }
 
 // New returns a Site service over the site repository and the environment

@@ -3,8 +3,10 @@ package sitesvc
 // The publish half of the Site service (slice C of the Astro Sites plan):
 // Publish builds the site inside its environment (astro build), pulls the
 // dist/ archive back over the same exec surface the content pipeline uses
-// and ships it to a publish target — SSH (tar over an exec session) or
-// HTTP (multipart upload) — recording every attempt in the deploy ledger
+// and ships it — to a publish target (SSH: tar over an exec session, HTTP:
+// multipart upload) or, for a 'paca'-hosted site, into the deployment's
+// hosting volume the gateway Caddy serves from (slice F variant A) —
+// recording every attempt in the deploy ledger
 // (site_deploys). The build+ship runs off the request path: Publish returns
 // as soon as the pending ledger row exists and the caller polls the ledger
 // for the terminal status, the same posture as provisioning.
@@ -57,9 +59,6 @@ func (s *Service) decryptSecret(sealed string) (string, error) {
 // the background build+ship pass. The HTTP surface stays fast: the deploy's
 // lifecycle (pending → running → success/failed) lives in the ledger.
 func (s *Service) Publish(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.PublishInput) (*sitedom.SiteDeploy, error) {
-	if in.TargetID == uuid.Nil {
-		return nil, sitedom.ErrPublishTargetRequired
-	}
 	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
 	if err != nil {
 		return nil, err
@@ -67,9 +66,23 @@ func (s *Service) Publish(ctx context.Context, projectID, siteID uuid.UUID, in s
 	if site.Status != sitedom.StatusReady {
 		return nil, sitedom.ErrSiteNotReady
 	}
-	target, err := s.repo.FindVisiblePublishTarget(ctx, projectID, in.TargetID)
-	if err != nil {
-		return nil, err
+
+	// The hosting mode decides the destination (slice F): a 'paca' site ships
+	// to the deployment's hosting volume — no target, and the hosting must be
+	// configured before the ledger row exists. An 'external' site needs one.
+	var target *sitedom.SitePublishTarget
+	if site.HostingMode == sitedom.HostingModePaca {
+		if !s.pacaHostingConfigured() {
+			return nil, sitedom.ErrSiteHostingUnavailable
+		}
+	} else {
+		if in.TargetID == uuid.Nil {
+			return nil, sitedom.ErrPublishTargetRequired
+		}
+		target, err = s.repo.FindVisiblePublishTarget(ctx, projectID, in.TargetID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// The commit SHA is best effort: a site without a Git workspace simply
@@ -84,10 +97,14 @@ func (s *Service) Publish(ctx context.Context, projectID, siteID uuid.UUID, in s
 		}
 	}
 
+	var targetID *uuid.UUID
+	if target != nil {
+		targetID = &target.ID
+	}
 	deploy := &sitedom.SiteDeploy{
 		ID:       uuid.New(),
 		SiteID:   site.ID,
-		TargetID: &target.ID,
+		TargetID: targetID,
 		// Explicit status — the ledger's enum invariant, the same rule the
 		// site row follows.
 		Status:    sitedom.DeployStatusPending,
@@ -128,7 +145,9 @@ func (s *Service) runDeployPass(ctx context.Context, site *sitedom.Site, target 
 }
 
 // executeDeploy is the build+ship body: wait for the environment, build,
-// pull dist/ back, ship it to the target.
+// pull dist/ back, then ship it — to a publish target for an 'external'
+// site, or into the deployment's hosting volume for a 'paca'-hosted one
+// (target == nil, slice F variant A).
 func (s *Service) executeDeploy(ctx context.Context, site *sitedom.Site, target *sitedom.SitePublishTarget, deploy *sitedom.SiteDeploy) error {
 	if err := s.repo.UpdateDeployStatus(ctx, deploy.ID, sitedom.DeployStatusRunning, nil); err != nil {
 		return err
@@ -145,6 +164,12 @@ func (s *Service) executeDeploy(ctx context.Context, site *sitedom.Site, target 
 	archive, err := s.buildDistArchive(ctx, site, env, dir)
 	if err != nil {
 		return err
+	}
+
+	if target == nil {
+		// Paca hosting: the dist lands in the shared hosting volume and the
+		// gateway's server entry hot-reloads around it.
+		return s.publishToPacaHosting(ctx, site, archive)
 	}
 
 	secret, err := s.decryptSecret(target.Secret)

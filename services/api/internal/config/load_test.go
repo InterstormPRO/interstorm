@@ -348,3 +348,54 @@ func TestLoadAuthRateLimit(t *testing.T) {
 		}
 	}
 }
+
+// Paca site hosting (slice F): empty base domain keeps the feature off and
+// the other values keep their deployment defaults; a set base domain is
+// normalized, and one carrying a scheme/port/path is refused at startup.
+func TestLoadSitesConfig(t *testing.T) {
+	setLoadDefaults(t)
+	t.Setenv("PACA_SITES_BASE_DOMAIN", "")
+
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Sites.BaseDomain != "" {
+		t.Fatalf("expected empty base domain, got %q", cfg.Sites.BaseDomain)
+	}
+	if cfg.Sites.CaddyAdminURL != "http://gateway:2019" {
+		t.Fatalf("unexpected admin url: %q", cfg.Sites.CaddyAdminURL)
+	}
+	if cfg.Sites.HostingDir != "/var/www/sites" {
+		t.Fatalf("unexpected hosting dir: %q", cfg.Sites.HostingDir)
+	}
+
+	t.Setenv("PACA_SITES_BASE_DOMAIN", " Example.COM ")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Sites.BaseDomain != "example.com" {
+		t.Fatalf("expected normalized base domain, got %q", cfg.Sites.BaseDomain)
+	}
+
+	for _, bad := range []string{"https://example.com", "example.com:80", "example.com/path"} {
+		t.Setenv("PACA_SITES_BASE_DOMAIN", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "PACA_SITES_BASE_DOMAIN") {
+			t.Fatalf("PACA_SITES_BASE_DOMAIN=%q: want error, got %v", bad, err)
+		}
+	}
+}
+
+func TestValidBareHostname(t *testing.T) {
+	for _, ok := range []string{"example.com", "a-b.c.d", "sub.site.example.org"} {
+		if !validBareHostname(ok) {
+			t.Fatalf("expected %q valid", ok)
+		}
+	}
+	for _, bad := range []string{"", "localhost", "-a.com", "a-.com", "a..com", "https://example.com", "example.com:80", "exam ple.com", "a_b.com"} {
+		if validBareHostname(bad) {
+			t.Fatalf("expected %q invalid", bad)
+		}
+	}
+}

@@ -2,6 +2,8 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -453,7 +455,9 @@ func (h *SiteHandler) DeletePublishTarget(w http.ResponseWriter, r *http.Request
 
 // PublishSite handles POST /projects/:projectId/sites/:siteId/publish — the
 // deploy ledger row is created pending and the build+ship pass runs off the
-// request path; clients poll the deploys list for the terminal status.
+// request path; clients poll the deploys list for the terminal status. The
+// body is optional: a 'paca'-hosted site publishes without a target_id (an
+// empty body is the normal shape), an 'external' one requires it.
 func (h *SiteHandler) PublishSite(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -462,12 +466,20 @@ func (h *SiteHandler) PublishSite(w http.ResponseWriter, r *http.Request) {
 	}
 	var req dto.PublishSiteRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		presenter.Error(w, r, err)
-		return
+		// An empty body means "no target" — only malformed JSON is a client
+		// error here.
+		if !errors.Is(err, io.EOF) {
+			presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
+			return
+		}
 	}
 	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	var targetID uuid.UUID
+	if req.TargetID != nil {
+		targetID = *req.TargetID
+	}
 	deploy, err := h.svc.Publish(r.Context(), projectID, siteID, sitedom.PublishInput{
-		TargetID:  req.TargetID,
+		TargetID:  targetID,
 		CreatedBy: &callerID,
 	})
 	if err != nil {

@@ -280,6 +280,15 @@ func Load() (*Config, error) {
 		errs = append(errs, err)
 	}
 
+	// Paca site hosting (slice F, variant A). The base domain is optional —
+	// empty disables Paca hosting — but a set value must be a bare hostname:
+	// subdomains are minted under it ({slug}.<domain>), and a scheme, port or
+	// path in it would poison every site block the API pushes to Caddy.
+	sitesBaseDomain := strings.ToLower(strings.TrimSpace(env("PACA_SITES_BASE_DOMAIN", "")))
+	if sitesBaseDomain != "" && !validBareHostname(sitesBaseDomain) {
+		return nil, fmt.Errorf("config: PACA_SITES_BASE_DOMAIN must be a bare hostname (no scheme, port or path), got %q", env("PACA_SITES_BASE_DOMAIN", ""))
+	}
+
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
 	}
@@ -364,6 +373,15 @@ func Load() (*Config, error) {
 		Mail: MailConfig{
 			PrivateHosts: parseCommaList(env("MAIL_PRIVATE_HOSTS", "")),
 		},
+		// Paca site hosting (slice F): empty BaseDomain keeps the feature off.
+		// The admin URL defaults to the compose-network address of the gateway
+		// service; the hosting dir is the shared volume both api and gateway
+		// mount (see docker-compose.prod.yml).
+		Sites: SitesConfig{
+			BaseDomain:    sitesBaseDomain,
+			CaddyAdminURL: env("PACA_SITES_CADDY_ADMIN_URL", "http://gateway:2019"),
+			HostingDir:    env("PACA_SITES_HOSTING_DIR", "/var/www/sites"),
+		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string
 			// representing 32 bytes (AES-256).
@@ -402,6 +420,29 @@ func Load() (*Config, error) {
 		SSHBastionHost:     env("SSH_BASTION_HOST", ""),
 		PortForwardHost:    env("PORT_FORWARD_HOST", ""),
 	}, nil
+}
+
+// validBareHostname reports whether v is a bare DNS hostname: dot-separated
+// labels of letters, digits and dashes (a label may not start or end with a
+// dash), at least two labels, no scheme, port or path. The same shape the
+// site service validates a site's domain against (sitedom's domainPattern).
+func validBareHostname(v string) bool {
+	labels := strings.Split(v, ".")
+	if len(labels) < 2 {
+		return false
+	}
+	for _, label := range labels {
+		if len(label) == 0 || label[0] == '-' || label[len(label)-1] == '-' {
+			return false
+		}
+		for _, ch := range label {
+			if (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '-' {
+				continue
+			}
+			return false
+		}
+	}
+	return true
 }
 
 // parseCommaList splits a comma-separated value into a list, trimming

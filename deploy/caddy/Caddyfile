@@ -52,10 +52,21 @@
 # route through this gateway at all — each environment container
 # publishes its own port directly (a native Docker -p binding, or a
 # Kubernetes NodePort Service entry — see
-# docs/ai-agent/environment-management.md's "Port Forwarding" section),
-# so there is no Caddy Admin API or wildcard site block here to keep in
-# sync the way an earlier version of this feature had.
+# docs/ai-agent/environment-management.md's "Port Forwarding" section).
+# The admin API that IS enabled here belongs to the Paca site hosting
+# (growth plan slice F): services/api pushes one server entry per
+# Paca-hosted site through it and hot-reloads the config via /load — see
+# the `admin` global option below.
 # =============================================================================
+
+{
+	# Admin API — Paca site hosting (services/api, slice F) hot-reloads the
+	# gateway's config through it. Listened on the compose-internal network
+	# only; the port is deliberately never published to the host in
+	# docker-compose (an exposed admin endpoint would let anyone control the
+	# server).
+	admin :2019
+}
 
 (plugin_mcp_skills_local) {
 	# -- MCP plugin bundles -------------------------------------------------------

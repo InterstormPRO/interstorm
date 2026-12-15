@@ -518,6 +518,11 @@ services:
       PLUGINS_SKILLS_DIR: /plugins-skills
       PLUGIN_FETCH_PRIVATE_HOSTS: ${PLUGIN_FETCH_PRIVATE_HOSTS:-}
       MAIL_PRIVATE_HOSTS: ${MAIL_PRIVATE_HOSTS:-}
+      # Paca site hosting (slice F): the base domain site subdomains are
+      # minted under ({slug}.<domain>). Empty keeps Paca hosting off —
+      # 'paca'-mode publishes are refused until it is set. The published dist
+      # lands in the sites_hosting volume the gateway also mounts.
+      PACA_SITES_BASE_DOMAIN: ${PACA_SITES_BASE_DOMAIN:-}
       # Where the API calls into agent-runner's internal-only routes
       # (/agent-bridge/status, /agent-bridge/disconnect, /llm/models). The
       # env var keeps its historical AI_AGENT_* name (the Go
@@ -562,6 +567,11 @@ services:
       - frontend_plugins:/plugins-frontend
       - mcp_plugins:/plugins-mcp
       - skills_plugins:/plugins-skills
+      # Paca site hosting (slice F): published site dist lands here; the
+      # gateway mounts the same volume read-only and serves it. Both
+      # containers see it at the same path — the Caddy server entries' root
+      # is built from PACA_SITES_HOSTING_DIR (default /var/www/sites).
+      - sites_hosting:/var/www/sites
 
   # ── Web (React SPA served via Caddy) ────────────────────────────────────────
   web:
@@ -611,6 +621,11 @@ services:
       - frontend_plugins:/var/www/plugins:ro
       - mcp_plugins:/var/www/plugins-mcp:ro
       - skills_plugins:/var/www/plugins-skills:ro
+      # Paca site hosting (slice F): published site dist, served read-only.
+      # The API writes into the same volume; its server entries are pushed
+      # through the admin API (the `admin :2019` global option in the
+      # Caddyfile — the port is deliberately NOT published to the host).
+      - sites_hosting:/var/www/sites:ro
       # Persists issued TLS certificates/keys and Caddy's autosaved config
       # across container restarts and recreations.
       - caddy_data:/data
@@ -734,5 +749,8 @@ volumes:
   frontend_plugins:
   mcp_plugins:
   skills_plugins:
+  # Paca site hosting (slice F): published site dist shared between the api
+  # (writes) and the gateway (serves read-only).
+  sites_hosting:
   caddy_data:
   caddy_config:

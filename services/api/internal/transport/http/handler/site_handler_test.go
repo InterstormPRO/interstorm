@@ -142,3 +142,82 @@ func TestUpdateSiteHosting_MalformedJSON(t *testing.T) {
 		t.Fatal("service must not be called on a malformed body")
 	}
 }
+
+// ---------------------------------------------------------------------------
+// PublishSite (growth-plan slice F — a paca-hosted publish carries no target)
+// ---------------------------------------------------------------------------
+
+type fakeSitePublishSvc struct {
+	sitedom.Service
+	publish func(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.PublishInput) (*sitedom.SiteDeploy, error)
+	lastIn  sitedom.PublishInput
+	calls   int
+}
+
+func (f *fakeSitePublishSvc) Publish(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.PublishInput) (*sitedom.SiteDeploy, error) {
+	f.calls++
+	f.lastIn = in
+	if f.publish != nil {
+		return f.publish(ctx, projectID, siteID, in)
+	}
+	return &sitedom.SiteDeploy{
+		ID:     uuid.New(),
+		SiteID: siteID,
+		Status: sitedom.DeployStatusPending,
+	}, nil
+}
+
+func newSitePublishRouter(svc sitedom.Service) chi.Router {
+	r := chi.NewRouter()
+	h := handler.NewSiteHandler(svc)
+	r.Post("/projects/{projectId}/sites/{siteId}/publish", h.PublishSite)
+	return r
+}
+
+func TestPublishSite_EmptyBodyForwardsNilTarget(t *testing.T) {
+	projectID, siteID := uuid.New(), uuid.New()
+	svc := &fakeSitePublishSvc{}
+	r := newSitePublishRouter(svc)
+
+	// An empty body is the normal shape of a Paca-hosting publish — the
+	// handler must treat it as "no target", not as a decode error.
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/publish", projectID, siteID), nil)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.calls != 1 {
+		t.Fatalf("service calls = %d, want 1", svc.calls)
+	}
+	if svc.lastIn.TargetID != uuid.Nil {
+		t.Fatalf("target id = %v, want nil", svc.lastIn.TargetID)
+	}
+}
+
+func TestPublishSite_ForwardsTarget(t *testing.T) {
+	targetID := uuid.New()
+	svc := &fakeSitePublishSvc{}
+	r := newSitePublishRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/publish", uuid.New(), uuid.New()),
+		jsonBody(t, map[string]any{"target_id": targetID}))
+	if w.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.lastIn.TargetID != targetID {
+		t.Fatalf("target id = %v, want %v", svc.lastIn.TargetID, targetID)
+	}
+}
+
+func TestPublishSite_MalformedJSON(t *testing.T) {
+	svc := &fakeSitePublishSvc{}
+	r := newSitePublishRouter(svc)
+
+	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/publish", uuid.New(), uuid.New()),
+		bytes.NewBufferString("not json"))
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d: %s", w.Code, w.Body.String())
+	}
+	if svc.calls != 0 {
+		t.Fatal("service must not be called on a malformed body")
+	}
+}

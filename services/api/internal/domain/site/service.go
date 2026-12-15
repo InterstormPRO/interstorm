@@ -147,8 +147,9 @@ type UpdatePublishTargetInput struct {
 }
 
 // PublishInput carries the fields required to publish a site. TargetID is
-// required — a publish without a destination is rejected before the ledger
-// row exists.
+// required for an 'external' site; a 'paca'-hosted site publishes without
+// one — the dist lands in the deployment's hosting volume and the gateway
+// picks it up (slice F's variant A).
 type PublishInput struct {
 	TargetID  uuid.UUID
 	CreatedBy *uuid.UUID

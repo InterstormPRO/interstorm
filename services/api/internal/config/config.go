@@ -44,6 +44,12 @@ type Config struct {
 	// installation knows and a project does not, which mail hosts sit inside its own
 	// network. See MailConfig.
 	Mail MailConfig
+	// Sites is the deployment's half of the site hosting (growth plan slice F,
+	// variant A): the base domain Paca-hosted sites get subdomains under, and
+	// where the published dist lands for the gateway's Caddy to serve. Empty
+	// BaseDomain means Paca hosting is off — 'paca' publishes are refused.
+	// See SitesConfig.
+	Sites SitesConfig
 	// KB points at the vector knowledge base, which lives in its own database
 	// (kb-db) — see KBConfig. Both DSNs empty means the RAG feature is off.
 	KB         KBConfig
@@ -257,6 +263,27 @@ type MailConfig struct {
 	// "inside our network" is a fact about the deployment, and letting a project
 	// author it would turn a mailbox setting into an SSRF probe.
 	PrivateHosts []string
+}
+
+// SitesConfig is the deployment's half of the Paca site hosting (growth plan
+// slice F, variant A). Every value here is an operator's fact about the
+// deployment — the base domain under which site subdomains are minted, the
+// gateway's admin endpoint the API hot-reloads through, and the shared volume
+// the published dist lands in — so none of it comes from a project's settings.
+type SitesConfig struct {
+	// BaseDomain is PACA_SITES_BASE_DOMAIN: the domain Paca-hosted sites get
+	// subdomains under ({slug}.<BaseDomain>). Empty means Paca hosting is off.
+	BaseDomain string
+	// CaddyAdminURL is the gateway Caddy's admin API (PACA_SITES_CADDY_ADMIN_URL,
+	// default http://gateway:2019 — the compose-network address of the gateway
+	// service; the port is never published to the host). The API pushes the
+	// site's server entry through it to hot-reload the config.
+	CaddyAdminURL string
+	// HostingDir is PACA_SITES_HOSTING_DIR (default /var/www/sites): the shared
+	// volume the API writes published dist into. The gateway must mount the same
+	// volume at the same path — the Caddy server entries' root is built from it,
+	// which is why both containers see one path.
+	HostingDir string
 }
 
 // OfficePreviewConfig holds the settings of the LibreOffice-backed preview of

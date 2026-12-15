@@ -20,6 +20,7 @@ import (
 	"github.com/InterstormPRO/interstorm/services/api/internal/ingest"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/authz/iam"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/cache"
+	platformcaddy "github.com/InterstormPRO/interstorm/services/api/internal/platform/caddy"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/database"
 	platformdocauto "github.com/InterstormPRO/interstorm/services/api/internal/platform/docauto"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/docworker"
@@ -1018,7 +1019,12 @@ func New(cfg *config.Config) (*App, error) {
 		// Leads (slice D): a lead is a task — the intake provisions an
 		// api_trigger → create_task automation through the automation
 		// engine and its inbox task through the task service.
-		WithLeads(automationService, taskService)
+		WithLeads(automationService, taskService).
+		// Paca hosting (slice F, variant A): 'paca'-hosted sites publish
+		// into the shared hosting volume and the gateway Caddy picks them
+		// up through its admin API. Empty BaseDomain keeps the feature off.
+		WithPacaHosting(cfg.Sites.BaseDomain, cfg.Sites.HostingDir,
+			platformcaddy.New(cfg.Sites.CaddyAdminURL))
 	siteHandler := handler.NewSiteHandler(siteService)
 	annotationHandler := handler.NewAnnotationHandler(annotationService).
 		WithAnnotationListScoper(authorizer).

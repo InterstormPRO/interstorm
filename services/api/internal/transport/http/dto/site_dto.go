@@ -217,11 +217,13 @@ func PublishTargetFromEntity(t *sitedom.SitePublishTarget, secretSet bool) Publi
 	}
 }
 
-// PublishSiteRequest is the body for POST
-// /projects/:projectId/sites/:siteId/publish — the destination of one
-// publish pass.
+// PublishSiteRequest is the publish body for
+// POST /projects/:projectId/sites/:siteId/publish — the destination of one
+// publish pass. target_id is required for an 'external' site; a
+// 'paca'-hosted site publishes without one — an empty body (or no body at
+// all) is the normal shape of that publish.
 type PublishSiteRequest struct {
-	TargetID uuid.UUID `json:"target_id" binding:"required"`
+	TargetID *uuid.UUID `json:"target_id"`
 }
 
 // DeployResponse is one deploy ledger row — the history of "what was

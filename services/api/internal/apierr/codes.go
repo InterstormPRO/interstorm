@@ -710,6 +710,8 @@ const (
 	CodeSiteDomainInvalid Code = "SITE_DOMAIN_INVALID"
 	// CodeSitePublicURLInvalid indicates the site's public URL is not an http(s) URL with a host.
 	CodeSitePublicURLInvalid Code = "SITE_PUBLIC_URL_INVALID"
+	// CodeSiteHostingUnavailable indicates the deployment has no Paca site hosting configured (no PACA_SITES_BASE_DOMAIN / hosting collaborators wired).
+	CodeSiteHostingUnavailable Code = "SITE_HOSTING_UNAVAILABLE"
 	// CodePublishTargetNotFound indicates the requested publish target does not exist or is not visible to this project.
 	CodePublishTargetNotFound Code = "PUBLISH_TARGET_NOT_FOUND"
 	// CodePublishTargetNameTaken indicates a publish target with this name already exists.

@@ -428,15 +428,194 @@ if (ext === '.json') {
 console.log(JSON.stringify({ path: path.relative(process.cwd(), target).split(path.sep).join('/') }));
 `
 
+// previewDevScript brings the site's astro dev server up inside the
+// environment for the CMS preview (growth-plan slice J): when port 4321 is
+// not answering it launches `astro dev` detached (PACA_PREVIEW=1 marks the
+// run so the injected integration knows it serves the preview), then polls
+// until the server responds. Prints {"ready":true} when it came up and
+// {"ready":false,"log":"<tail>"} when it didn't — the service maps the
+// latter to ErrPreviewFailed.
+const previewDevScript = `import net from 'node:net';
+import fs from 'node:fs';
+
+const LOG = '/tmp/paca-preview.log';
+const MARKER = '/tmp/paca-preview.pid';
+
+function probe() {
+  return new Promise((resolve) => {
+    const sock = net.connect(4321, '127.0.0.1');
+    const done = (up) => { sock.destroy(); resolve(up); };
+    sock.setTimeout(1000);
+    sock.on('connect', done.bind(null, true));
+    sock.on('error', done.bind(null, false));
+    sock.on('timeout', done.bind(null, false));
+  });
+}
+
+if (!(await probe())) {
+  fs.rmSync(MARKER, { force: true });
+  const { spawn } = await import('node:child_process');
+  const child = spawn('setsid', ['nohup', 'npx', 'astro', 'dev', '--host', '0.0.0.0', '--port', '4321'], {
+    cwd: process.cwd(),
+    detached: true,
+    stdio: ['ignore', fs.openSync(LOG, 'a'), fs.openSync(LOG, 'a')],
+    env: { ...process.env, PACA_PREVIEW: '1' },
+  });
+  child.unref();
+  fs.writeFileSync(MARKER, String(child.pid));
+}
+
+const deadline = Date.now() + 90000;
+while (Date.now() < deadline) {
+  if (await probe()) {
+    console.log(JSON.stringify({ ready: true }));
+    process.exit(0);
+  }
+  await new Promise((r) => setTimeout(r, 2000));
+}
+let log = '';
+try {
+  log = fs.readFileSync(LOG, 'utf8').slice(-2000);
+} catch {}
+console.log(JSON.stringify({ ready: false, log }));
+`
+
+// previewInjectScript writes the click-to-edit runtime into the project and
+// wires it into the Astro config — idempotently and defensively (ported from
+// astroadmin's integration, decision 7: no second UI, Paca's editor drives
+// it). The runtime only acts inside the preview iframe (PACA_PREVIEW=1):
+// it turns clicks on data-paca-field elements into fieldFocus postMessages,
+// highlights fields the editor focuses and restores the scroll. A config it
+// cannot patch safely stays untouched — the preview still runs, only the
+// click-to-edit runtime is missing. Prints one JSON object on stdout.
+const previewInjectScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const MARKER = 'paca-preview.mjs';
+const CONFIGS = ['astro.config.mjs', 'astro.config.ts', 'astro.config.js'];
+const dir = process.cwd();
+
+// The client runtime, ported from astroadmin's adminPreviewScript. Plain
+// quotes only — this file travels through a Go raw string.
+const RUNTIME = [
+  '(function () {',
+  '  if (window.parent === window) return;',
+  '  var currentHighlight = null;',
+  '  var highlightTimer = null;',
+  '  var affordance = document.createElement("style");',
+  '  affordance.textContent = "[data-paca-field]{cursor:pointer}" +',
+  '    "[data-paca-field]:hover{outline:2px dashed rgba(59,130,246,.7);outline-offset:3px}" +',
+  '    ".paca-highlight{outline:2px solid #3b82f6;outline-offset:3px}";',
+  '  document.head.appendChild(affordance);',
+  '  window.parent.postMessage({ type: "pageNavigation", pathname: window.location.pathname }, "*");',
+  '  var NAVIGATING_LINK = "a[href], area[href]";',
+  '  document.addEventListener("click", function (event) {',
+  '    var target = event.target;',
+  '    if (!target || typeof target.closest !== "function") return;',
+  '    if (target.closest(NAVIGATING_LINK)) return;',
+  '    var el = target.closest("[data-paca-field]");',
+  '    if (!el) return;',
+  '    window.parent.postMessage({ type: "fieldFocus", field: el.getAttribute("data-paca-field") }, "*");',
+  '  });',
+  '  function highlightEl(el) {',
+  '    if (currentHighlight) currentHighlight.classList.remove("paca-highlight");',
+  '    if (highlightTimer) clearTimeout(highlightTimer);',
+  '    el.scrollIntoView({ behavior: "smooth", block: "center" });',
+  '    el.classList.add("paca-highlight");',
+  '    currentHighlight = el;',
+  '    highlightTimer = setTimeout(function () {',
+  '      el.classList.remove("paca-highlight");',
+  '      if (currentHighlight === el) currentHighlight = null;',
+  '      highlightTimer = null;',
+  '    }, 1500);',
+  '  }',
+  '  window.addEventListener("message", function (event) {',
+  '    var data = event.data || {};',
+  '    if (data.type === "restoreScroll") { window.scrollTo(0, data.scrollY); return; }',
+  '    if (data.type === "highlightField") {',
+  '      var field = data.field;',
+  '      if (typeof field !== "string" || field === "") return;',
+  '      var els = document.querySelectorAll("[data-paca-field]");',
+  '      var el = null;',
+  '      for (var i = 0; i < els.length; i++) {',
+  '        if (els[i].getAttribute("data-paca-field") === field) { el = els[i]; break; }',
+  '      }',
+  '      if (el) highlightEl(el);',
+  '    }',
+  '  });',
+  '})();',
+].join('\n');
+
+// The Astro integration: injects the runtime into every page, but only in
+// the preview run (PACA_PREVIEW=1) — a developer's own astro dev stays
+// untouched, the same guard astroadmin's integration uses.
+const INTEGRATION = [
+  "import fs from 'node:fs';",
+  "import path from 'node:path';",
+  "import { fileURLToPath } from 'node:url';",
+  '',
+  "const here = path.dirname(fileURLToPath(import.meta.url));",
+  "const runtime = fs.readFileSync(path.join(here, 'paca-preview-runtime.mjs'), 'utf8');",
+  '',
+  'export default function pacaPreview() {',
+  '  return {',
+  "    name: 'paca-preview',",
+  '    hooks: {',
+  "      'astro:config:setup': ({ injectScript }) => {",
+  "        if (process.env.PACA_PREVIEW !== '1') return;",
+  "        injectScript('page', runtime);",
+  '      },',
+  '    },',
+  '  };',
+  '}',
+].join('\n');
+
+fs.writeFileSync(path.join(dir, 'paca-preview-runtime.mjs'), RUNTIME);
+fs.writeFileSync(path.join(dir, MARKER), INTEGRATION);
+
+const configPath = CONFIGS.map((c) => path.join(dir, c)).find((c) => fs.existsSync(c));
+if (!configPath) {
+  console.log(JSON.stringify({ patched: false, reason: 'no-astro-config' }));
+  process.exit(0);
+}
+const text = fs.readFileSync(configPath, 'utf8');
+if (text.includes(MARKER)) {
+  console.log(JSON.stringify({ patched: true, already: true }));
+  process.exit(0);
+}
+let out = text;
+const importLine = "import pacaPreview from './" + MARKER + "';\n";
+const firstImport = out.match(/import[^\n]*\n/);
+if (firstImport) out = firstImport[0] + importLine + out.slice(firstImport[0].length);
+else out = importLine + out;
+const arr = out.match(/integrations\s*:\s*\[/);
+if (arr) {
+  const at = arr.index + arr[0].length;
+  out = out.slice(0, at) + '\n    pacaPreview(),' + out.slice(at);
+} else {
+  const dm = out.match(/defineConfig\s*\(\s*\{/);
+  if (!dm) {
+    console.log(JSON.stringify({ patched: false, reason: 'config-shape' }));
+    process.exit(0);
+  }
+  const at = dm.index + dm[0].length;
+  out = out.slice(0, at) + '\n  integrations: [pacaPreview()],' + out.slice(at);
+}
+fs.writeFileSync(configPath, out);
+console.log(JSON.stringify({ patched: true }));
+`
+
 // contentScriptFiles maps every script filename to its contents — the
 // base64 writer below iterates it, so adding a script is one entry here.
 func contentScriptFiles() map[string]string {
 	return map[string]string{
-		"hook.mjs":     pacaHookScript,
-		"shim.mjs":     pacaShimScript,
-		"dump.mjs":     pacaDumpScript,
-		"read.mjs":     pacaReadScript,
-		"save.mjs":     pacaSaveScript,
-		"bootstrap.ts": contentBootstrapConfig,
+		"hook.mjs":           pacaHookScript,
+		"shim.mjs":           pacaShimScript,
+		"dump.mjs":           pacaDumpScript,
+		"read.mjs":           pacaReadScript,
+		"save.mjs":           pacaSaveScript,
+		"bootstrap.ts":       contentBootstrapConfig,
+		"preview-dev.mjs":    previewDevScript,
+		"preview-inject.mjs": previewInjectScript,
 	}
 }

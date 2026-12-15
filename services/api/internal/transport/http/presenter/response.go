@@ -817,6 +817,8 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusUnprocessableEntity, apierr.CodeContentEntryInvalid
 	case errors.Is(err, sitedom.ErrContentExecFailed):
 		return http.StatusBadGateway, apierr.CodeContentExecFailed
+	case errors.Is(err, sitedom.ErrPreviewFailed):
+		return http.StatusBadGateway, apierr.CodePreviewFailed
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

@@ -125,6 +125,12 @@ type Service interface {
 	// repository linked — auto-commits and pushes, then refreshes the schema
 	// cache (decision 4).
 	SaveContentEntry(ctx context.Context, projectID, siteID uuid.UUID, in SaveContentEntryInput) error
+	// EnsurePreview brings the site's astro dev server up inside its
+	// environment and wires the click-to-edit integration into the Astro
+	// config (growth-plan slice J — the CMS preview). The caller exposes the
+	// dev port through the environment's port forwarding; this only makes
+	// the server answer on 4321.
+	EnsurePreview(ctx context.Context, projectID, siteID uuid.UUID) error
 }
 
 // --- Input types ---

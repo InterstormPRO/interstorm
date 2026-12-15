@@ -365,6 +365,24 @@ func (h *SiteHandler) SaveContentEntry(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, dto.ContentEntryResponse{Collection: chi.URLParam(r, "collection"), Path: req.Path, Data: req.Data})
 }
 
+// EnsurePreview handles POST .../sites/:siteId/preview — brings the site's
+// astro dev server up inside its environment (and wires the click-to-edit
+// integration in), the first half of the CMS preview (slice J). The web
+// panel exposes the dev port through the environment's port forwarding.
+// It touches the workspace, so it sits on sites:write like the save.
+func (h *SiteHandler) EnsurePreview(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.EnsurePreview(r.Context(), projectID, siteID); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"ready": true, "port": 4321})
+}
+
 // -------------------------------------------------------------------------
 // Publish (publish targets and the deploy ledger — slice C)
 // -------------------------------------------------------------------------

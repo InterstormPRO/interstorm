@@ -752,6 +752,8 @@ const (
 	CodeContentEntryInvalid Code = "CONTENT_ENTRY_INVALID"
 	// CodeContentExecFailed indicates the content operation failed inside the site's environment.
 	CodeContentExecFailed Code = "CONTENT_EXEC_FAILED"
+	// CodePreviewFailed indicates the site's astro dev server did not come up inside its environment.
+	CodePreviewFailed Code = "PREVIEW_FAILED"
 
 	// --- Project export errors -------------------------------------------------
 

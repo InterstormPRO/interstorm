@@ -107,4 +107,8 @@ var (
 	// environment (dump, read, write, validate) — the output tail travels in
 	// the wrapped error for the UI.
 	ErrContentExecFailed = errors.New("content operation failed in the site environment")
+	// ErrPreviewFailed wraps a failed step of the live preview: the astro dev
+	// server did not come up inside the site's environment (the log tail
+	// travels in the wrapped error for the UI).
+	ErrPreviewFailed = errors.New("site preview failed to start")
 )

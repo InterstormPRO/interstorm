@@ -1795,6 +1795,11 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/collections", deps.Site.ListContentCollections)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/content/{collection}/entry", deps.Site.GetContentEntry)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/content/{collection}/entry", deps.Site.SaveContentEntry)
+						// The CMS preview (slice J): brings astro dev up inside the
+						// site's environment — it touches the workspace (the dev
+						// server, the click-to-edit config patch), so it sits on
+						// sites:write like the save.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/preview", deps.Site.EnsurePreview)
 						// Publish (slice C): the build+ship trigger and the deploy
 						// ledger. A publish touches the workspace (astro build) and
 						// ships to an external target, so it sits on sites:write;

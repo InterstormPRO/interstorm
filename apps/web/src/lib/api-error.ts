@@ -442,6 +442,23 @@ export const ApiErrorCode = {
 	// The operation needs a Git repository linked to the site: the agent
 	// workspace commit (slice K) pushes the site's workspace to it.
 	SiteNoRepository: "SITE_NO_REPOSITORY",
+	// Import by URL (slice L) — see components/projects/sites/site-import-panel.tsx.
+	// The source is not a public http(s) URL with a host.
+	SiteImportURLInvalid: "SITE_IMPORT_URL_INVALID",
+	// The source could not be read: refused, timed out, non-2xx or oversized.
+	SiteImportUnreachable: "SITE_IMPORT_UNREACHABLE",
+	// The source announces no importable pages, so there is no tree to pick.
+	SiteImportNothingDiscovered: "SITE_IMPORT_NOTHING_DISCOVERED",
+	// The source's robots.txt disallows importing the selected pages.
+	SiteImportRobotsBlocked: "SITE_IMPORT_ROBOTS_BLOCKED",
+	// The selection is empty, off the source site or over the per-pass limit.
+	SiteImportPagesInvalid: "SITE_IMPORT_PAGES_INVALID",
+	// The requested import ledger row does not exist for this site.
+	SiteImportNotFound: "SITE_IMPORT_NOT_FOUND",
+	// The site already has an import awaiting or mid-pass — poll that row.
+	SiteImportInProgress: "SITE_IMPORT_IN_PROGRESS",
+	// The import pass failed to write the selection at all.
+	SiteImportFailed: "SITE_IMPORT_FAILED",
 	// Publish pipeline (slice C) — see components/projects/sites/* deploy
 	// section and site-api.ts.
 	// The requested publish target does not exist or is not visible here.

@@ -97,8 +97,13 @@ the released version with its date.
   Nothing overwrites what the starter wrote, and a page that fails is reported on
   its own row while the rest continue. Only the origin host is ever contacted,
   `robots.txt` is re-read before the first byte of the crawl, and page, document
-  and byte budgets bound the walk; loopback stays unreachable. Migration `000139`
-  holds the ledger; `sites:write` gates discovery, the import and its history.
+  and byte budgets bound the walk; loopback stays unreachable. The site page's
+  Import section is the whole conversation — address, ticked tree, target
+  collection, then the ledger with a per-page report (entry path, pictures
+  carried over, why a page was skipped), refreshed while a pass runs and
+  quiet after. A source that announces no sitemap is not a dead end: the same
+  panel accepts a hand-written list of paths. Migration `000139` holds the
+  ledger; `sites:write` gates discovery, the import and its history.
 
 ## [1.0.0] — 2026-12-13
 

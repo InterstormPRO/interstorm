@@ -1,0 +1,522 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Globe, ListChecks } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
+import {
+	contentCollectionsQueryOptions,
+	discoverSiteImport,
+	SITE_IMPORT_MAX_PAGES,
+	type SiteImport,
+	type SiteImportPage,
+	siteImportsQueryOptions,
+	sitesKey,
+	startSiteImport,
+} from "@/lib/site-api";
+
+// Import by URL (growth-plan slice L, decision 13): the product reads the
+// source's robots.txt and sitemaps, offers what it found as a checkbox tree,
+// and migrates the ticked pages into one of this site's content collections —
+// text, structure and pictures, as drafts the CMS and «Edit with AI» then
+// finish. Discovery is synchronous and cheap; the crawl runs off the request
+// path over a site_imports row this panel polls, the same shape the deploy
+// ledger uses.
+const AUTO_COLLECTION = "__auto";
+
+function isInFlight(row: SiteImport): boolean {
+	return row.status === "pending" || row.status === "running";
+}
+
+export function SiteImportPanel({
+	projectId,
+	siteId,
+	canWrite,
+}: {
+	projectId: string;
+	siteId: string;
+	canWrite: boolean;
+}) {
+	const { t } = useTranslation("projects");
+	const queryClient = useQueryClient();
+
+	const [source, setSource] = useState("");
+	const [tree, setTree] = useState<SiteImportPage[] | null>(null);
+	// Selection is keyed by the absolute source URL: it is what the service
+	// accepts and the only thing stable across a re-discovery of the same host.
+	const [selected, setSelected] = useState<Set<string>>(new Set());
+	// A site with no sitemap still has pages the user can name, so the
+	// refusal to discover turns the panel into a plain list editor.
+	const [manualMode, setManualMode] = useState(false);
+	const [manualList, setManualList] = useState("");
+	const [collection, setCollection] = useState<string>(AUTO_COLLECTION);
+	const [expanded, setExpanded] = useState<string | null>(null);
+
+	const collectionsQuery = useQuery(
+		contentCollectionsQueryOptions(projectId, siteId),
+	);
+	const collections = collectionsQuery.data ?? [];
+
+	const importsQuery = useQuery({
+		...siteImportsQueryOptions(projectId, siteId),
+		// A pass only reports through its row, so the history list is polled
+		// while something is in flight and goes quiet after (the pass itself
+		// has a ten-minute budget, so the interval stays gentle).
+		refetchInterval: (query) =>
+			(query.state.data ?? []).some(isInFlight) ? 2000 : false,
+	});
+	const history = importsQuery.data ?? [];
+	const inFlight = history.find(isInFlight) ?? null;
+
+	const manualPages = manualList
+		.split("\n")
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+	// Tree order, not click order: the ledger report should read like the site.
+	const orderedSelection = (tree ?? [])
+		.filter((page) => selected.has(page.url))
+		.map((page) => page.url);
+	const pages = manualMode ? manualPages : orderedSelection;
+	const overLimit = pages.length > SITE_IMPORT_MAX_PAGES;
+
+	const discoverMutation = useMutation({
+		// Every failure is rendered inline — the source's refusal is the
+		// panel's own conversation with the user, not a toast.
+		meta: { silent: true },
+		mutationFn: () => discoverSiteImport(projectId, siteId, source.trim()),
+		onSuccess: (pages) => {
+			setManualMode(false);
+			setTree(pages);
+			setSelected(new Set());
+		},
+		onError: (error) => {
+			// "Nothing announced" is the one refusal with a way forward the
+			// panel can offer directly.
+			if (getApiErrorCode(error) === ApiErrorCode.SiteImportNothingDiscovered) {
+				setTree([]);
+				setManualMode(true);
+			}
+		},
+	});
+
+	const startMutation = useMutation({
+		meta: { silent: true },
+		mutationFn: () =>
+			startSiteImport(projectId, siteId, {
+				source_url: source.trim(),
+				pages,
+				...(collection === AUTO_COLLECTION ? {} : { collection }),
+			}),
+		onSuccess: () => {
+			void queryClient.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "imports"],
+			});
+			// The pass writes entries and pictures and commits once, so the
+			// workspace-backed panels are stale the moment it is queued.
+			void queryClient.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "content"],
+			});
+			void queryClient.invalidateQueries({
+				queryKey: [...sitesKey(projectId), siteId, "images"],
+			});
+			setTree(null);
+			setSelected(new Set());
+			setManualMode(false);
+			setManualList("");
+		},
+	});
+
+	const discoverError = discoverMutation.error
+		? (() => {
+				switch (getApiErrorCode(discoverMutation.error)) {
+					case ApiErrorCode.SiteImportURLInvalid:
+						return t("sites.detail.import.errorUrl");
+					case ApiErrorCode.SiteImportUnreachable:
+						return t("sites.detail.import.errorUnreachable");
+					case ApiErrorCode.SiteImportRobotsBlocked:
+						return t("sites.detail.import.errorRobots");
+					case ApiErrorCode.SiteImportNothingDiscovered:
+						return t("sites.detail.import.errorNothing");
+					default:
+						return t("sites.detail.import.errorDiscover");
+				}
+			})()
+		: null;
+
+	const startError = startMutation.error
+		? (() => {
+				switch (getApiErrorCode(startMutation.error)) {
+					case ApiErrorCode.SiteImportPagesInvalid:
+						return t("sites.detail.import.errorPages");
+					case ApiErrorCode.SiteImportInProgress:
+						return t("sites.detail.import.errorInFlight");
+					case ApiErrorCode.SiteImportRobotsBlocked:
+						return t("sites.detail.import.errorRobots");
+					case ApiErrorCode.SiteImportUnreachable:
+						return t("sites.detail.import.errorUnreachable");
+					case ApiErrorCode.SiteNotReady:
+						return t("sites.detail.import.errorNotReady");
+					default:
+						return t("sites.detail.import.errorStart");
+				}
+			})()
+		: null;
+
+	// Checking a catalog checks the index and the pages under it: the plan's
+	// "catalog links included, not the whole catalog" is the user's call to
+	// make per branch, and one click is the honest unit of that call.
+	const toggleNode = (node: SiteImportPage) => {
+		const next = new Set(selected);
+		const group =
+			node.kind === "catalog" && node.path
+				? (tree ?? []).filter(
+						(page) =>
+							page.path === node.path || page.path.startsWith(`${node.path}/`),
+					)
+				: [node];
+		const allOn = group.every((page) => next.has(page.url));
+		for (const page of group) {
+			if (allOn) next.delete(page.url);
+			else next.add(page.url);
+		}
+		setSelected(next);
+	};
+
+	const selectAll = () => {
+		const next = new Set<string>();
+		for (const page of tree ?? []) {
+			if (next.size >= SITE_IMPORT_MAX_PAGES) break;
+			next.add(page.url);
+		}
+		setSelected(next);
+	};
+
+	return (
+		<div className="rounded-xl border border-border/60 bg-card px-5 py-4 space-y-3">
+			<p className="text-xs text-muted-foreground">
+				{t("sites.detail.import.description")}
+			</p>
+
+			{/* Step 1 — the source */}
+			<div className="space-y-1.5">
+				<Label htmlFor="site-import-source">
+					{t("sites.detail.import.sourceLabel")}
+				</Label>
+				<div className="flex items-start gap-2">
+					<Input
+						id="site-import-source"
+						value={source}
+						onChange={(e) => setSource(e.target.value)}
+						placeholder={t("sites.detail.import.sourcePlaceholder")}
+						disabled={!canWrite || !!inFlight}
+						className="flex-1"
+					/>
+					<Button
+						size="sm"
+						variant="outline"
+						onClick={() => discoverMutation.mutate()}
+						disabled={!canWrite || !!inFlight || source.trim().length === 0}
+					>
+						{discoverMutation.isPending ? (
+							<>
+								<Spinner aria-hidden="true" className="mr-1.5" />
+								{t("sites.detail.import.discovering")}
+							</>
+						) : (
+							<>
+								<Globe className="size-4 mr-1.5" />
+								{t("sites.detail.import.discover")}
+							</>
+						)}
+					</Button>
+				</div>
+				<p className="text-xs text-muted-foreground">
+					{t("sites.detail.import.sourceHint")}
+				</p>
+			</div>
+
+			{discoverError && (
+				<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
+					{discoverError}
+				</p>
+			)}
+
+			{/* Step 2 — the selection: the discovered tree, or the manual list */}
+			{manualMode && (
+				<div className="space-y-1.5">
+					<Label htmlFor="site-import-manual">
+						{t("sites.detail.import.manualLabel")}
+					</Label>
+					<Textarea
+						id="site-import-manual"
+						rows={6}
+						value={manualList}
+						onChange={(e) => setManualList(e.target.value)}
+						placeholder={t("sites.detail.import.manualPlaceholder")}
+						disabled={!canWrite || !!inFlight}
+					/>
+					<div className="flex items-center justify-between gap-3">
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.import.manualHint")}
+						</p>
+						<Button
+							size="sm"
+							variant="ghost"
+							onClick={() => setManualMode(false)}
+							disabled={!canWrite}
+						>
+							{t("sites.detail.import.manualBack")}
+						</Button>
+					</div>
+				</div>
+			)}
+
+			{!manualMode && tree && tree.length > 0 && (
+				<div className="space-y-1.5">
+					<div className="flex items-center justify-between gap-3">
+						<p className="text-xs text-muted-foreground">
+							{t("sites.detail.import.treeHint", {
+								count: tree.length,
+							})}
+						</p>
+						<div className="flex items-center gap-1">
+							<Button
+								size="sm"
+								variant="ghost"
+								onClick={selectAll}
+								disabled={!canWrite || !!inFlight}
+							>
+								{t("sites.detail.import.selectAll")}
+							</Button>
+							<Button
+								size="sm"
+								variant="ghost"
+								onClick={() => setSelected(new Set())}
+								disabled={!canWrite || !!inFlight}
+							>
+								{t("sites.detail.import.clear")}
+							</Button>
+						</div>
+					</div>
+					<div className="max-h-72 overflow-y-auto rounded-md border border-border/60 divide-y divide-border/40">
+						{tree.map((page) => (
+							<label
+								key={page.url}
+								className="flex items-center gap-2 px-3 py-1.5 text-sm cursor-pointer hover:bg-muted/40"
+								style={{ paddingLeft: `${12 + page.depth * 16}px` }}
+							>
+								<Checkbox
+									checked={selected.has(page.url)}
+									disabled={!canWrite || !!inFlight}
+									onCheckedChange={() => toggleNode(page)}
+								/>
+								{/* The source's own title when the sitemap carried
+								    one, the path otherwise. */}
+								<span className="truncate">
+									{page.title || page.path || t("sites.detail.import.rootNode")}
+								</span>
+								{page.kind === "catalog" && (
+									<span className="text-xs text-muted-foreground shrink-0">
+										{t("sites.detail.import.catalogTag")}
+									</span>
+								)}
+								<span className="ml-auto text-xs text-muted-foreground truncate">
+									{page.path || "/"}
+								</span>
+							</label>
+						))}
+					</div>
+				</div>
+			)}
+
+			{/* Step 3 — where it lands and the queued pass */}
+			<div className="flex flex-wrap items-end gap-3">
+				<div className="space-y-1.5 min-w-48">
+					<Label htmlFor="site-import-collection">
+						{t("sites.detail.import.collectionLabel")}
+					</Label>
+					<Select
+						value={collection}
+						onValueChange={(v) => setCollection(v ?? AUTO_COLLECTION)}
+					>
+						<SelectTrigger id="site-import-collection" className="w-full">
+							<SelectValue
+								placeholder={t("sites.detail.import.collectionAuto")}
+							/>
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value={AUTO_COLLECTION}>
+								{t("sites.detail.import.collectionAuto")}
+							</SelectItem>
+							{collections.map((item) => (
+								<SelectItem key={item.name} value={item.name}>
+									{item.name}
+								</SelectItem>
+							))}
+						</SelectContent>
+					</Select>
+				</div>
+				<div className="flex-1" />
+				<Button
+					size="sm"
+					onClick={() => startMutation.mutate()}
+					disabled={
+						!canWrite ||
+						!!inFlight ||
+						source.trim().length === 0 ||
+						pages.length === 0 ||
+						overLimit ||
+						startMutation.isPending
+					}
+				>
+					{startMutation.isPending ? (
+						<>
+							<Spinner aria-hidden="true" className="mr-1.5" />
+							{t("sites.detail.import.starting")}
+						</>
+					) : (
+						<>
+							<Download className="size-4 mr-1.5" />
+							{t("sites.detail.import.start", {
+								count: pages.length,
+							})}
+						</>
+					)}
+				</Button>
+			</div>
+
+			<div className="flex items-center justify-between gap-3">
+				<p className="text-xs text-muted-foreground">
+					{overLimit
+						? t("sites.detail.import.overLimit", {
+								count: pages.length,
+								max: SITE_IMPORT_MAX_PAGES,
+							})
+						: t("sites.detail.import.selectionHint", {
+								count: pages.length,
+								max: SITE_IMPORT_MAX_PAGES,
+							})}
+				</p>
+			</div>
+
+			{startError && (
+				<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
+					{startError}
+				</p>
+			)}
+
+			{/* History — the ledger, with the report the pass fills in */}
+			<div className="space-y-1.5 pt-1">
+				<p className="text-xs font-medium">
+					{t("sites.detail.import.historyTitle")}
+				</p>
+				{importsQuery.isPending && (
+					<p className="text-xs text-muted-foreground">
+						{t("sites.detail.import.loading")}
+					</p>
+				)}
+				{!importsQuery.isPending && history.length === 0 && (
+					<p className="text-xs text-muted-foreground">
+						{t("sites.detail.import.historyEmpty")}
+					</p>
+				)}
+				{history.map((row) => (
+					<div
+						key={row.id}
+						className="rounded-md border border-border/60 px-3 py-2"
+					>
+						<div className="flex flex-wrap items-center gap-2 text-sm">
+							<ListChecks className="size-4 text-muted-foreground" />
+							<span className="truncate">{row.source_url}</span>
+							<span className={STATUS_CLASS[row.status]}>
+								{t(`sites.detail.import.status.${row.status}`)}
+							</span>
+							<span className="text-xs text-muted-foreground">
+								{t("sites.detail.import.counts", {
+									imported: row.imported_count,
+									total: row.total_count,
+								})}
+							</span>
+							{row.collection && (
+								<span className="text-xs text-muted-foreground">
+									{row.collection}
+								</span>
+							)}
+							<span className="ml-auto text-xs text-muted-foreground">
+								{new Date(row.created_at).toLocaleString()}
+							</span>
+							{row.pages.length > 0 && (
+								<Button
+									size="sm"
+									variant="ghost"
+									onClick={() =>
+										setExpanded(expanded === row.id ? null : row.id)
+									}
+								>
+									{expanded === row.id
+										? t("sites.detail.import.hidePages")
+										: t("sites.detail.import.showPages")}
+								</Button>
+							)}
+						</div>
+						{row.error_message && (
+							<p className="mt-1 text-xs text-destructive">
+								{row.error_message}
+							</p>
+						)}
+						{expanded === row.id && (
+							<ul className="mt-2 space-y-1">
+								{row.pages.map((page) => (
+									<li
+										key={page.source_url}
+										className="text-xs flex flex-wrap items-center gap-2"
+									>
+										<span className="truncate">
+											{page.entry_path || page.source_url}
+										</span>
+										{page.images ? (
+											<span className="text-muted-foreground">
+												{t("sites.detail.import.pageImages", {
+													count: page.images,
+												})}
+											</span>
+										) : null}
+										{page.error ? (
+											<span className="text-destructive">
+												{t("sites.detail.import.pageFailed", {
+													error: page.error,
+												})}
+											</span>
+										) : page.warning ? (
+											<span className="text-amber-600">{page.warning}</span>
+										) : null}
+									</li>
+								))}
+							</ul>
+						)}
+					</div>
+				))}
+			</div>
+		</div>
+	);
+}
+
+const STATUS_CLASS: Record<SiteImport["status"], string> = {
+	pending: "text-amber-500",
+	running: "text-amber-500",
+	success: "text-emerald-500",
+	failed: "text-destructive",
+};

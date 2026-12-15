@@ -18,6 +18,7 @@ import { SiteDuplicateDialog } from "@/components/projects/sites/site-duplicate-
 import { SiteHostingPanel } from "@/components/projects/sites/site-hosting-panel";
 import { SiteImageScope } from "@/components/projects/sites/site-image-generate-dialog";
 import { SiteImagesPanel } from "@/components/projects/sites/site-images-panel";
+import { SiteImportPanel } from "@/components/projects/sites/site-import-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
 import { SitePreviewPanel } from "@/components/projects/sites/site-preview-panel";
 import {
@@ -376,6 +377,24 @@ function SiteDetailPage() {
 								focusedField={focusedField}
 							/>
 						</SiteImageScope>
+					</div>
+				)}
+
+				{/* Import — an existing site moved in by URL (growth-plan slice
+				    L, decision 13): discovery reads the source's robots.txt and
+				    sitemaps, the ticked tree becomes entries in one collection,
+				    and the ledger row reports what the off-request pass wrote.
+				    It needs the workspace, because the pass writes into it. */}
+				{site.status === "ready" && (
+					<div className="space-y-2">
+						<h2 className="text-sm font-medium">
+							{t("sites.detail.import.title")}
+						</h2>
+						<SiteImportPanel
+							projectId={projectId}
+							siteId={siteId}
+							canWrite={canWrite}
+						/>
 					</div>
 				)}
 

@@ -507,6 +507,136 @@ export async function commitSiteWorkspace(
 	return data.data;
 }
 
+// ── Import by URL (growth-plan slice L, decision 13) ─────────────────────────
+
+// Mirrors sitedom's ImportStatus* constants and the site_imports status CHECK
+// (migration 000139). "pending" and "running" are the in-flight pair the wizard
+// polls, and a site has at most one of them at a time — a second request is
+// refused with SITE_IMPORT_IN_PROGRESS.
+export type SiteImportStatus = "pending" | "running" | "success" | "failed";
+
+// "catalog" is a path other discovered pages live under, so the tree renders it
+// as a branch; "page" is a leaf. Catalogs are offered because a blog index is a
+// page too — the plan's "include catalog links, not the whole catalog".
+export type SiteImportPageKind = "page" | "catalog";
+
+// One node of the discovered tree (dto.DiscoverImportResponse.pages): path
+// identifies the node inside the source site, parent is the path of the branch
+// it hangs from, and depth is what the tree indents by.
+export interface SiteImportPage {
+	url: string;
+	path: string;
+	title: string;
+	depth: number;
+	parent: string;
+	kind: SiteImportPageKind;
+}
+
+// One page's line in the ledger's report: entry_path is the content file the
+// pass wrote, blocks/images say what came through, and error marks a page the
+// rest of the import survived.
+export interface SiteImportPageResult {
+	source_url: string;
+	entry_path?: string;
+	title?: string;
+	blocks?: number;
+	images?: number;
+	warning?: string;
+	error?: string;
+}
+
+// Mirrors dto.SiteImportResponse — one row of the site's import history.
+// collection is the one the pass resolved (an empty request means "the site's
+// first collection"), so it is what the content editor will show.
+export interface SiteImport {
+	id: string;
+	site_id: string;
+	source_url: string;
+	collection: string;
+	status: SiteImportStatus;
+	total_count: number;
+	imported_count: number;
+	pages: SiteImportPageResult[];
+	error_message: string | null;
+	created_by: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+// The per-pass page cap the service enforces (maxImportPages) — the wizard stops
+// the user at 40 checked pages rather than letting the request fail.
+export const SITE_IMPORT_MAX_PAGES = 40;
+
+// discoverSiteImport reads the source's robots.txt and the sitemaps it declares
+// and answers with the page tree, shallow-first. It fetches no page bodies, so
+// re-running it on every click is cheap. Four refusals belong to the source:
+// SITE_IMPORT_URL_INVALID (not a public http(s) address),
+// SITE_IMPORT_UNREACHABLE (refused, timed out, non-2xx),
+// SITE_IMPORT_NOTHING_DISCOVERED (no sitemap, no importable page — the wizard's
+// manual page-list fallback) and SITE_IMPORT_ROBOTS_BLOCKED (disallowed).
+export async function discoverSiteImport(
+	projectId: string,
+	siteId: string,
+	sourceUrl: string,
+): Promise<SiteImportPage[]> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<{ source_url: string; pages: SiteImportPage[] }>
+	>(`/projects/${projectId}/sites/${siteId}/imports/discover`, {
+		source_url: sourceUrl,
+	});
+	return data.data.pages ?? [];
+}
+
+// startSiteImport writes the ledger row and answers it straight away (201,
+// status pending): the crawl-plus-write pass runs off the request path because
+// the API server's write timeout is far shorter than a crawl. The row is polled
+// like a deploy. pages are the absolute URLs or site paths the user checked, in
+// the order they should be written.
+export async function startSiteImport(
+	projectId: string,
+	siteId: string,
+	body: { source_url: string; pages: string[]; collection?: string },
+): Promise<SiteImport> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteImport>>(
+		`/projects/${projectId}/sites/${siteId}/imports`,
+		body,
+	);
+	return data.data;
+}
+
+// listSiteImports is the site's import history, newest first.
+export async function listSiteImports(
+	projectId: string,
+	siteId: string,
+	opts: { page?: number; pageSize?: number } = {},
+): Promise<SiteImport[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ items: SiteImport[] }>
+	>(`/projects/${projectId}/sites/${siteId}/imports`, {
+		params: { page: opts.page ?? 1, page_size: opts.pageSize ?? 10 },
+	});
+	return data.data.items ?? [];
+}
+
+// getSiteImport reads one ledger row — the wizard's polling target while a pass
+// runs, since a row carries both the counters and the per-page report.
+export async function getSiteImport(
+	projectId: string,
+	siteId: string,
+	importId: string,
+): Promise<SiteImport> {
+	const { data } = await apiClient.instance.get<SuccessEnvelope<SiteImport>>(
+		`/projects/${projectId}/sites/${siteId}/imports/${importId}`,
+	);
+	return data.data;
+}
+
+export const siteImportsQueryOptions = (projectId: string, siteId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "imports"] as const,
+		queryFn: () => listSiteImports(projectId, siteId),
+	});
+
 // ── Publish (publish targets and the deploy ledger — slice C) ─────────────────
 
 // Mirrors dto.PublishTargetResponse. The sealed credential never travels

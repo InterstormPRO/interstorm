@@ -1465,6 +1465,31 @@
 				"failedHint": "The dev server did not come up in the site's environment — check the workspace (terminal) and try again.",
 				"noForwardHost": "This deployment does not publish port-forward addresses, so the preview iframe has nowhere to point.",
 				"readOnly": "Preview needs write access to the site's workspace."
+			},
+			"images": {
+				"title": "Images",
+				"description": "The site's image library — the public/images files with their details: alt text, focal point and crop (percentages).",
+				"upload": "Upload image",
+				"uploading": "Uploading…",
+				"empty": "No images yet — upload the first one.",
+				"loadFailed": "The image failed to load.",
+				"alt": "Alt text",
+				"altPlaceholder": "Describe the image for screen readers",
+				"focalPoint": "Focal point",
+				"focalHint": "Click to set the focal point — the point the crop keeps centered.",
+				"crop": "Crop",
+				"cropHint": "Percentages inside the image.",
+				"cropX": "X",
+				"cropY": "Y",
+				"cropWidth": "Width",
+				"cropHeight": "Height",
+				"clear": "Clear",
+				"save": "Save",
+				"saving": "Saving…",
+				"delete": "Delete",
+				"deleteConfirm": "Delete the image?",
+				"cancel": "Cancel",
+				"cropInvalid": "The crop must fit inside the image."
 			}
 		}
 	},

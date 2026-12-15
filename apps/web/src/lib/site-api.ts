@@ -339,6 +339,113 @@ export async function ensureSitePreview(
 	return data.data;
 }
 
+// ── Image library (growth-plan slice J) ───────────────────────────────────────
+
+// Mirrors sitedom.SiteImage: one public/images file with the details stored
+// in the library's .metadata.json (alt text, focal point and crop as
+// percentages — each absent when the image carries none).
+export type SiteImageFocalPoint = { x: number; y: number };
+export type SiteImageCrop = {
+	x: number;
+	y: number;
+	width: number;
+	height: number;
+};
+export type SiteImage = {
+	name: string;
+	url: string;
+	size: number;
+	alt?: string;
+	focalPoint?: SiteImageFocalPoint;
+	crop?: SiteImageCrop;
+};
+
+// listSiteImages reports the site's image library — the public/images
+// files with their size and stored details.
+export async function listSiteImages(
+	projectId: string,
+	siteId: string,
+): Promise<SiteImage[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ images: SiteImage[] }>
+	>(`/projects/${projectId}/sites/${siteId}/images`);
+	return data.data.images ?? [];
+}
+
+// uploadSiteImage lands one file into the library: the content travels
+// base64-encoded (the service chunks it into the site's environment) and
+// the upload auto-commits when the site has a Git repository linked. A
+// refused name or an oversized file surfaces as SITE_IMAGE_INVALID /
+// SITE_IMAGE_TOO_LARGE.
+export async function uploadSiteImage(
+	projectId: string,
+	siteId: string,
+	name: string,
+	contentBase64: string,
+): Promise<SiteImage> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteImage>>(
+		`/projects/${projectId}/sites/${siteId}/images`,
+		{
+			name,
+			content_base64: contentBase64,
+		},
+	);
+	return data.data;
+}
+
+// updateSiteImageMetadata writes one image's details into the library's
+// .metadata.json. Only the keys the payload carries change; a null value
+// clears one (the patch keys mirror the API's raw-value contract).
+export async function updateSiteImageMetadata(
+	projectId: string,
+	siteId: string,
+	name: string,
+	patch: {
+		alt?: string | null;
+		focalPoint?: SiteImageFocalPoint | null;
+		crop?: SiteImageCrop | null;
+	},
+): Promise<SiteImage> {
+	const { data } = await apiClient.instance.put<SuccessEnvelope<SiteImage>>(
+		`/projects/${projectId}/sites/${siteId}/images/${encodeURIComponent(name)}/metadata`,
+		patch,
+	);
+	return data.data;
+}
+
+// deleteSiteImage removes one image and its metadata entry.
+export async function deleteSiteImage(
+	projectId: string,
+	siteId: string,
+	name: string,
+): Promise<void> {
+	await apiClient.instance.delete<SuccessEnvelope<{ deleted: boolean }>>(
+		`/projects/${projectId}/sites/${siteId}/images/${encodeURIComponent(name)}`,
+	);
+}
+
+// getSiteImageContent fetches one library image's raw bytes (base64) —
+// the browser has no route to the environment's filesystem, so the
+// panel's thumbnails ride this endpoint.
+export async function getSiteImageContent(
+	projectId: string,
+	siteId: string,
+	name: string,
+): Promise<string> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<{ content_base64: string }>
+	>(
+		`/projects/${projectId}/sites/${siteId}/images/${encodeURIComponent(name)}/content`,
+	);
+	return data.data.content_base64;
+}
+
+export const siteImagesQueryOptions = (projectId: string, siteId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "images"] as const,
+		queryFn: () => listSiteImages(projectId, siteId),
+	});
+
 // ── Publish (publish targets and the deploy ledger — slice C) ─────────────────
 
 // Mirrors dto.PublishTargetResponse. The sealed credential never travels

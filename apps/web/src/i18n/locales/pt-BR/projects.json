@@ -1465,6 +1465,31 @@
 				"failedHint": "O servidor de dev não subiu no ambiente do site — verifique o workspace (terminal) e tente novamente.",
 				"noForwardHost": "Este deploy não publica endereços de port-forwarding, então o iframe da pré-visualização não tem para onde apontar.",
 				"readOnly": "A pré-visualização precisa de acesso de escrita ao workspace do site."
+			},
+			"images": {
+				"title": "Imagens",
+				"description": "A biblioteca de imagens do site: os arquivos de public/images com seus detalhes: texto alternativo, ponto focal e recorte (porcentagens).",
+				"upload": "Enviar imagem",
+				"uploading": "Enviando…",
+				"empty": "Ainda não há imagens — envie a primeira.",
+				"loadFailed": "Falha ao carregar a imagem.",
+				"alt": "Texto alternativo",
+				"altPlaceholder": "Descreva a imagem para leitores de tela",
+				"focalPoint": "Ponto focal",
+				"focalHint": "Clique para definir o ponto focal — o ponto que o recorte mantém centralizado.",
+				"crop": "Recorte",
+				"cropHint": "Porcentagens dentro da imagem.",
+				"cropX": "X",
+				"cropY": "Y",
+				"cropWidth": "Largura",
+				"cropHeight": "Altura",
+				"clear": "Limpar",
+				"save": "Salvar",
+				"saving": "Salvando…",
+				"delete": "Excluir",
+				"deleteConfirm": "Excluir a imagem?",
+				"cancel": "Cancelar",
+				"cropInvalid": "O recorte deve caber dentro da imagem."
 			}
 		}
 	},

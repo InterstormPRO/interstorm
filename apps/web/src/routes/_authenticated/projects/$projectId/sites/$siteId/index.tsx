@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
 import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
 import { SiteHostingPanel } from "@/components/projects/sites/site-hosting-panel";
+import { SiteImagesPanel } from "@/components/projects/sites/site-images-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
 import { SitePreviewPanel } from "@/components/projects/sites/site-preview-panel";
 import {
@@ -332,6 +333,22 @@ function SiteDetailPage() {
 							siteId={siteId}
 							canWrite={canWrite}
 							focusedField={focusedField}
+						/>
+					</div>
+				)}
+
+				{/* Images — the site's image library (growth-plan slice J):
+				    the public/images files with their details (alt, focal
+				    point, crop). Only a ready site has the workspace. */}
+				{site.status === "ready" && (
+					<div className="space-y-2">
+						<h2 className="text-sm font-medium">
+							{t("sites.detail.images.title")}
+						</h2>
+						<SiteImagesPanel
+							projectId={projectId}
+							siteId={siteId}
+							canWrite={canWrite}
 						/>
 					</div>
 				)}

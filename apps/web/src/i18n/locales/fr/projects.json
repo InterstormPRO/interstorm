@@ -1467,6 +1467,31 @@
 				"failedHint": "Le serveur de développement n'a pas démarré dans l'environnement du site — vérifiez l'espace de travail (terminal) et réessayez.",
 				"noForwardHost": "Ce déploiement ne publie pas d'adresses de port-forwarding, l'iframe de l'aperçu n'a donc aucun pointeur.",
 				"readOnly": "L'aperçu nécessite un accès en écriture à l'espace de travail du site."
+			},
+			"images": {
+				"title": "Images",
+				"description": "La bibliothèque d'images du site : les fichiers de public/images avec leurs détails : texte alternatif, point de focalisation et recadrage (pourcentages).",
+				"upload": "Téléverser une image",
+				"uploading": "Téléversement…",
+				"empty": "Aucune image pour l'instant — téléversez la première.",
+				"loadFailed": "Impossible de charger l'image.",
+				"alt": "Texte alternatif",
+				"altPlaceholder": "Décrivez l'image pour les lecteurs d'écran",
+				"focalPoint": "Point de focalisation",
+				"focalHint": "Cliquez pour définir le point de focalisation : le point que le recadrage garde centré.",
+				"crop": "Recadrage",
+				"cropHint": "Pourcentages à l'intérieur de l'image.",
+				"cropX": "X",
+				"cropY": "Y",
+				"cropWidth": "Largeur",
+				"cropHeight": "Hauteur",
+				"clear": "Effacer",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"delete": "Supprimer",
+				"deleteConfirm": "Supprimer l'image ?",
+				"cancel": "Annuler",
+				"cropInvalid": "Le recadrage doit tenir dans l'image."
 			}
 		}
 	},

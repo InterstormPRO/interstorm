@@ -1465,6 +1465,31 @@
 				"failedHint": "dev 服务器未在网站环境中启动 — 请检查工作区（终端）并重试。",
 				"noForwardHost": "此部署未发布端口转发地址，预览 iframe 没有可指向的目标。",
 				"readOnly": "预览需要网站工作区的写入权限。"
+			},
+			"images": {
+				"title": "图片",
+				"description": "网站图片库：public/images 文件及其详情：替代文本、焦点和裁剪（百分比）。",
+				"upload": "上传图片",
+				"uploading": "上传中…",
+				"empty": "还没有图片——上传第一张吧。",
+				"loadFailed": "图片加载失败。",
+				"alt": "替代文本",
+				"altPlaceholder": "为屏幕阅读器描述这张图片",
+				"focalPoint": "焦点",
+				"focalHint": "点击设置焦点——裁剪时保持居中的点。",
+				"crop": "裁剪",
+				"cropHint": "图片内的百分比。",
+				"cropX": "X",
+				"cropY": "Y",
+				"cropWidth": "宽度",
+				"cropHeight": "高度",
+				"clear": "清除",
+				"save": "保存",
+				"saving": "保存中…",
+				"delete": "删除",
+				"deleteConfirm": "删除这张图片？",
+				"cancel": "取消",
+				"cropInvalid": "裁剪区域必须在图片内部。"
 			}
 		}
 	},

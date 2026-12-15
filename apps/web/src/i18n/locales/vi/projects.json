@@ -1465,6 +1465,31 @@
 				"failedHint": "Máy chủ dev không chạy trong môi trường của trang — hãy kiểm tra không gian làm việc (terminal) và thử lại.",
 				"noForwardHost": "Bản triển khai này không công bố địa chỉ port-forwarding nên iframe xem trước không có đích đến.",
 				"readOnly": "Xem trước cần quyền ghi vào không gian làm việc của trang."
+			},
+			"images": {
+				"title": "Hình ảnh",
+				"description": "Thư viện hình ảnh của site: các tệp public/images cùng chi tiết: alt, điểm tiêu điểm và cắt (theo phần trăm).",
+				"upload": "Tải lên hình ảnh",
+				"uploading": "Đang tải lên…",
+				"empty": "Chưa có hình ảnh nào — hãy tải lên hình đầu tiên.",
+				"loadFailed": "Không tải được hình ảnh.",
+				"alt": "Alt",
+				"altPlaceholder": "Mô tả hình ảnh cho trình đọc màn hình",
+				"focalPoint": "Điểm tiêu điểm",
+				"focalHint": "Nhấp để đặt điểm tiêu điểm — điểm mà vùng cắt giữ ở giữa.",
+				"crop": "Cắt",
+				"cropHint": "Phần trăm bên trong hình ảnh.",
+				"cropX": "X",
+				"cropY": "Y",
+				"cropWidth": "Rộng",
+				"cropHeight": "Cao",
+				"clear": "Xóa",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"delete": "Xóa",
+				"deleteConfirm": "Xóa hình ảnh?",
+				"cancel": "Hủy",
+				"cropInvalid": "Vùng cắt phải nằm trong hình ảnh."
 			}
 		}
 	},

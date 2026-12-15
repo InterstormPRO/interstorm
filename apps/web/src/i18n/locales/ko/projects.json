@@ -1465,6 +1465,31 @@
 				"failedHint": "사이트 환경에서 dev 서버가 시작되지 않았습니다 — 워크스페이스(터미널)를 확인하고 다시 시도하세요.",
 				"noForwardHost": "이 배포는 포트 포워드 주소를 게시하지 않으므로 미리보기 iframe을 가리킬 대상이 없습니다.",
 				"readOnly": "미리보기에는 사이트 워크스페이스에 대한 쓰기 접근이 필요합니다."
+			},
+			"images": {
+				"title": "이미지",
+				"description": "사이트의 이미지 라이브러리: public/images 파일과 세부 정보(대체 텍스트, 초점, 자르기(백분율)).",
+				"upload": "이미지 업로드",
+				"uploading": "업로드 중…",
+				"empty": "아직 이미지가 없습니다. 첫 이미지를 업로드하세요.",
+				"loadFailed": "이미지를 불러오지 못했습니다.",
+				"alt": "대체 텍스트",
+				"altPlaceholder": "스크린 리더를 위해 이미지를 설명하세요",
+				"focalPoint": "초점",
+				"focalHint": "클릭하여 초점을 설정합니다. 자를 때 중앙에 유지되는 지점입니다.",
+				"crop": "자르기",
+				"cropHint": "이미지 내 백분율.",
+				"cropX": "X",
+				"cropY": "Y",
+				"cropWidth": "너비",
+				"cropHeight": "높이",
+				"clear": "지우기",
+				"save": "저장",
+				"saving": "저장 중…",
+				"delete": "삭제",
+				"deleteConfirm": "이미지를 삭제할까요?",
+				"cancel": "취소",
+				"cropInvalid": "자르기는 이미지 안에 들어야 합니다."
 			}
 		}
 	},

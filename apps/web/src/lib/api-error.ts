@@ -429,6 +429,16 @@ export const ApiErrorCode = {
 	// The site's astro dev server did not come up inside its environment
 	// (the CMS preview — growth-plan slice J, site-preview-panel.tsx).
 	PreviewFailed: "PREVIEW_FAILED",
+	// Image library (slice J) — see components/projects/sites/site-images-panel.tsx.
+	// The image name or content was refused by the library (a bare filename
+	// with a whitelisted extension, or decodable content).
+	SiteImageInvalid: "SITE_IMAGE_INVALID",
+	// The uploaded site image exceeded the library's size cap.
+	SiteImageTooLarge: "SITE_IMAGE_TOO_LARGE",
+	// The site image library holds no such image.
+	SiteImageNotFound: "SITE_IMAGE_NOT_FOUND",
+	// The image metadata patch failed its shape validation (alt/focalPoint/crop).
+	SiteImageMetadataInvalid: "SITE_IMAGE_METADATA_INVALID",
 	// Publish pipeline (slice C) — see components/projects/sites/* deploy
 	// section and site-api.ts.
 	// The requested publish target does not exist or is not visible here.

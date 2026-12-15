@@ -300,6 +300,147 @@ export const contentEntryQueryOptions = (
 		enabled: path.length > 0,
 	});
 
+// ── Publish (publish targets and the deploy ledger — slice C) ─────────────────
+
+// Mirrors dto.PublishTargetResponse. The sealed credential never travels
+// here — secret_set only says whether one is stored. config is the
+// non-secret half: host/port/user/path for ssh, method/url for http.
+export interface PublishTarget {
+	id: string;
+	project_id: string | null;
+	name: string;
+	kind: "ssh" | "http";
+	config: Record<string, unknown>;
+	secret_set: boolean;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface PublishTargetListPage {
+	items: PublishTarget[];
+}
+
+/** One page of a site's deploy ledger, newest first (mirrors the handler). */
+export interface SiteDeploy {
+	id: string;
+	site_id: string;
+	// Null once the target row was deleted — the history outlives it.
+	target_id: string | null;
+	commit_sha: string;
+	status: "pending" | "running" | "success" | "failed";
+	error_message: string | null;
+	created_by: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface DeployListPage {
+	items: SiteDeploy[];
+	page_size: number;
+	page: number;
+}
+
+export const DEPLOYS_PAGE_SIZE = 30;
+
+/** The targets visible to the project (workspace-wide rows plus its own). */
+export async function listPublishTargets(
+	projectId: string,
+): Promise<PublishTarget[]> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<PublishTargetListPage>
+	>(`/projects/${projectId}/publish-targets`);
+	return data.data.items;
+}
+
+export async function createPublishTarget(
+	projectId: string,
+	payload: {
+		name: string;
+		kind: "ssh" | "http";
+		config: Record<string, unknown>;
+		secret?: string;
+	},
+): Promise<PublishTarget> {
+	const { data } = await apiClient.instance.post<
+		SuccessEnvelope<PublishTarget>
+	>(`/projects/${projectId}/publish-targets`, payload);
+	return data.data;
+}
+
+export async function updatePublishTarget(
+	projectId: string,
+	targetId: string,
+	payload: {
+		name?: string;
+		config?: Record<string, unknown>;
+		secret?: string;
+	},
+): Promise<PublishTarget> {
+	const { data } = await apiClient.instance.patch<
+		SuccessEnvelope<PublishTarget>
+	>(`/projects/${projectId}/publish-targets/${targetId}`, payload);
+	return data.data;
+}
+
+export async function deletePublishTarget(
+	projectId: string,
+	targetId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/publish-targets/${targetId}`,
+	);
+}
+
+// publishSite creates the pending ledger row and starts the build+ship pass
+// off the request path — poll deploysQueryOptions for the terminal status.
+export async function publishSite(
+	projectId: string,
+	siteId: string,
+	targetId: string,
+): Promise<SiteDeploy> {
+	const { data } = await apiClient.instance.post<SuccessEnvelope<SiteDeploy>>(
+		`/projects/${projectId}/sites/${siteId}/publish`,
+		{ target_id: targetId },
+	);
+	return data.data;
+}
+
+export async function listDeploys(
+	projectId: string,
+	siteId: string,
+	opts: { page?: number; pageSize?: number } = {},
+): Promise<DeployListPage> {
+	const { data } = await apiClient.instance.get<
+		SuccessEnvelope<DeployListPage>
+	>(`/projects/${projectId}/sites/${siteId}/deploys`, {
+		params: {
+			page_size: opts.pageSize ?? DEPLOYS_PAGE_SIZE,
+			page: opts.page ?? 1,
+		},
+	});
+	return data.data;
+}
+
+export const publishTargetsQueryOptions = (projectId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), "publish-targets"] as const,
+		queryFn: () => listPublishTargets(projectId),
+	});
+
+// The ledger stays live while a pass is in flight — refetch every 3s until
+// no row is pending/running, then settle.
+export const deploysQueryOptions = (projectId: string, siteId: string) =>
+	queryOptions({
+		queryKey: [...sitesKey(projectId), siteId, "deploys"] as const,
+		queryFn: () => listDeploys(projectId, siteId),
+		refetchInterval: (query) =>
+			query.state.data?.items.some(
+				(d) => d.status === "pending" || d.status === "running",
+			)
+				? 3000
+				: false,
+	});
+
 // ── Query options ─────────────────────────────────────────────────────────────
 
 // The "sites" key prefix is what project-event-rules.ts's site rule

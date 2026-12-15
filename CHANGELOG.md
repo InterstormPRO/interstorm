@@ -36,8 +36,19 @@ the released version with its date.
   day one — the UI wizard in the Sites section and the agent entry, the `create_site`
   MCP tool, posting the same `POST /api/v1/projects/:projectId/sites` — so agents can
   scaffold sites autonomously. Access is the project-scoped `sites:read` /
-  `sites:write` actions; migration `000132`. Content editing, publishing and lead
-  intake follow.
+  `sites:write` actions; migration `000132`. Lead intake follows.
+- **Astro sites come with a built-in CMS.** The Content section renders editing
+  forms directly from the site's Astro content-collection schemas: texts, images
+  and lists become fields, and saving validates the entry inside the site's
+  environment against the real schema before writing it. Saves auto-commit to the
+  linked Git repository, so code and content stay in Git as the source of truth;
+  a schema refusal surfaces as a field error rather than a silent write.
+- **Astro sites publish to a target you own.** A publish target is an HTTP
+  endpoint or an SSH server, its credential sealed at rest and gated by the
+  existing connections permissions. Publishing runs the site's Astro build in
+  its environment, archives `dist/` and ships it — a multipart upload over HTTP
+  or a tar extraction over SSH — and records every attempt in a deploy ledger
+  the site page polls while the build is in flight.
 
 ## [1.0.0] — 2026-12-13
 

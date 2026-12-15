@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { SiteContentEditor } from "@/components/projects/sites/site-content-editor";
+import { SiteDeployPanel } from "@/components/projects/sites/site-deploy-panel";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -43,6 +44,10 @@ function SiteDetailPage() {
 	const { hasProjectPermission, isLoading: isPermissionsLoading } =
 		useProjectPermissions(projectId);
 	const canWrite = hasProjectPermission("sites:write");
+	// Publish targets are credential-bearing integrations — they sit on the
+	// connections permissions on the API side (decision 6 of the plan), so
+	// the target-management affordances check that action, not sites:write.
+	const canManageTargets = hasProjectPermission("connections:write");
 
 	const {
 		data: site,
@@ -279,6 +284,22 @@ function SiteDetailPage() {
 							projectId={projectId}
 							siteId={siteId}
 							canWrite={canWrite}
+						/>
+					</div>
+				)}
+
+				{/* Deploy — the build+ship panel and the deploy ledger.
+				    Only a ready site has a workspace to build from. */}
+				{site.status === "ready" && (
+					<div className="space-y-2">
+						<h2 className="text-sm font-medium">
+							{t("sites.detail.deploy.title")}
+						</h2>
+						<SiteDeployPanel
+							projectId={projectId}
+							siteId={siteId}
+							canWrite={canWrite}
+							canManageTargets={canManageTargets}
 						/>
 					</div>
 				)}

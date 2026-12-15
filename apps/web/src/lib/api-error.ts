@@ -425,6 +425,25 @@ export const ApiErrorCode = {
 	ContentEntryInvalid: "CONTENT_ENTRY_INVALID",
 	// The content operation failed inside the site's environment.
 	ContentExecFailed: "CONTENT_EXEC_FAILED",
+	// Publish pipeline (slice C) — see components/projects/sites/* deploy
+	// section and site-api.ts.
+	// The requested publish target does not exist or is not visible here.
+	PublishTargetNotFound: "PUBLISH_TARGET_NOT_FOUND",
+	// A publish target with this name already exists.
+	PublishTargetNameTaken: "PUBLISH_TARGET_NAME_TAKEN",
+	// The publish target name is empty or too long.
+	PublishTargetNameInvalid: "PUBLISH_TARGET_NAME_INVALID",
+	// The publish target kind is neither 'ssh' nor 'http'.
+	PublishTargetKindInvalid: "PUBLISH_TARGET_KIND_INVALID",
+	// The publish target config is incomplete or invalid for its kind.
+	PublishTargetConfigInvalid: "PUBLISH_TARGET_CONFIG_INVALID",
+	// The requested deploy ledger row does not exist.
+	DeployNotFound: "DEPLOY_NOT_FOUND",
+	// The publish pass failed — a failed astro build or a refused/failed
+	// ship to the target.
+	PublishFailed: "PUBLISH_FAILED",
+	// The publish request carried no target.
+	PublishTargetRequired: "PUBLISH_TARGET_REQUIRED",
 
 	// Meeting domain errors — see components/projects/meetings/* and
 	// meeting-providers-api.ts.

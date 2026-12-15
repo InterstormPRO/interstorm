@@ -754,6 +754,14 @@ const (
 	CodeContentExecFailed Code = "CONTENT_EXEC_FAILED"
 	// CodePreviewFailed indicates the site's astro dev server did not come up inside its environment.
 	CodePreviewFailed Code = "PREVIEW_FAILED"
+	// CodeSiteImageInvalid indicates the site image name or content was refused by the image library.
+	CodeSiteImageInvalid Code = "SITE_IMAGE_INVALID"
+	// CodeSiteImageTooLarge indicates the uploaded site image exceeded the library's size cap.
+	CodeSiteImageTooLarge Code = "SITE_IMAGE_TOO_LARGE"
+	// CodeSiteImageNotFound indicates the site image library holds no such image.
+	CodeSiteImageNotFound Code = "SITE_IMAGE_NOT_FOUND"
+	// CodeSiteImageMetadataInvalid indicates the image metadata patch failed its shape validation.
+	CodeSiteImageMetadataInvalid Code = "SITE_IMAGE_METADATA_INVALID"
 
 	// --- Project export errors -------------------------------------------------
 

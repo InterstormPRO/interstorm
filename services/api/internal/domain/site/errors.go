@@ -112,3 +112,19 @@ var (
 	// travels in the wrapped error for the UI).
 	ErrPreviewFailed = errors.New("site preview failed to start")
 )
+
+// Image library errors (slice J — the site's public/images library)
+var (
+	// ErrSiteImageInvalid rejects an upload or a name the library refuses:
+	// a non-image extension, an unsafe filename (traversal, separators).
+	ErrSiteImageInvalid = errors.New("site image name or content is invalid")
+	// ErrSiteImageTooLarge caps one uploaded image (the check runs before
+	// the bytes travel into the environment).
+	ErrSiteImageTooLarge = errors.New("site image is too large")
+	// ErrSiteImageNotFound guards the metadata and delete operations
+	// against an image the library does not hold.
+	ErrSiteImageNotFound = errors.New("site image not found")
+	// ErrSiteImageMetadataInvalid rejects a metadata patch whose keys are
+	// outside alt/focalPoint/crop or whose values fail their shape.
+	ErrSiteImageMetadataInvalid = errors.New("site image metadata is invalid")
+)

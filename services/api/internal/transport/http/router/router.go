@@ -1800,6 +1800,18 @@ func New(deps Deps) http.Handler {
 						// server, the click-to-edit config patch), so it sits on
 						// sites:write like the save.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/preview", deps.Site.EnsurePreview)
+						// The image library (slice J): the site's public/images
+						// directory and its .metadata.json details. Listing reads
+						// under sites:read; upload, metadata and delete touch the
+						// workspace (and auto-commit), so they sit on sites:write.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/images", deps.Site.ListSiteImages)
+						// The thumbnail ride: the browser has no route to the
+						// environment filesystem, so the panel fetches the raw
+						// bytes (base64) through this read-only endpoint.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/images/{imageName}/content", deps.Site.GetSiteImageContent)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/images", deps.Site.UploadSiteImage)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Put("/{siteId}/images/{imageName}/metadata", deps.Site.UpdateSiteImageMetadata)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Delete("/{siteId}/images/{imageName}", deps.Site.DeleteSiteImage)
 						// Publish (slice C): the build+ship trigger and the deploy
 						// ledger. A publish touches the workspace (astro build) and
 						// ships to an external target, so it sits on sites:write;

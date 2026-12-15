@@ -383,6 +383,132 @@ func (h *SiteHandler) EnsurePreview(w http.ResponseWriter, r *http.Request) {
 	presenter.OK(w, r, map[string]any{"ready": true, "port": 4321})
 }
 
+// ListSiteImages handles GET .../sites/:siteId/images — the site's image
+// library (slice J): the public/images files with their size and the
+// details stored in .metadata.json. Read-only, so it sits on sites:read
+// like the content collections.
+func (h *SiteHandler) ListSiteImages(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	images, err := h.svc.ListSiteImages(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"images": images})
+}
+
+// UploadSiteImage handles POST .../sites/:siteId/images — one file into the
+// library (the content travels base64-encoded; the service chunks it into
+// the environment). It touches the workspace, so it sits on sites:write.
+func (h *SiteHandler) UploadSiteImage(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UploadSiteImageRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	image, err := h.svc.UploadSiteImage(r.Context(), projectID, siteID, sitedom.UploadSiteImageInput{
+		Name:       req.Name,
+		ContentB64: req.ContentB64,
+		ContentLen: int64(len(req.ContentB64) * 3 / 4),
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, image)
+}
+
+// UpdateSiteImageMetadata handles PUT .../sites/:siteId/images/:imageName/
+// metadata — alt/focalPoint/crop into the library's .metadata.json. Only
+// the keys the body carries change; an explicit null clears one.
+func (h *SiteHandler) UpdateSiteImageMetadata(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.UpdateSiteImageMetadataRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	patch := sitedom.SiteImageMetadataPatch{Keys: map[string]bool{}}
+	if req.Alt != nil {
+		patch.Keys["alt"] = true
+		var alt *string
+		if err := json.Unmarshal(*req.Alt, &alt); err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeSiteImageMetadataInvalid, "alt must be a string or null"))
+			return
+		}
+		patch.Alt = alt
+	}
+	if req.FocalPoint != nil {
+		patch.Keys["focalPoint"] = true
+		var fp *sitedom.ImageFocalPoint
+		if err := json.Unmarshal(*req.FocalPoint, &fp); err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeSiteImageMetadataInvalid, "focalPoint must be {x, y} or null"))
+			return
+		}
+		patch.FocalPoint = fp
+	}
+	if req.Crop != nil {
+		patch.Keys["crop"] = true
+		var crop *sitedom.ImageCrop
+		if err := json.Unmarshal(*req.Crop, &crop); err != nil {
+			presenter.Error(w, r, apierr.New(apierr.CodeSiteImageMetadataInvalid, "crop must be {x, y, width, height} or null"))
+			return
+		}
+		patch.Crop = crop
+	}
+	image, err := h.svc.UpdateSiteImageMetadata(r.Context(), projectID, siteID, chi.URLParam(r, "imageName"), patch)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, image)
+}
+
+// GetSiteImageContent handles GET .../sites/:siteId/images/:imageName/
+// content — one library image's bytes as base64, the library's thumbnail
+// source (the browser has no route to the environment's filesystem).
+func (h *SiteHandler) GetSiteImageContent(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	content, err := h.svc.GetSiteImageContent(r.Context(), projectID, siteID, chi.URLParam(r, "imageName"))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"content_base64": content})
+}
+
+// DeleteSiteImage handles DELETE .../sites/:siteId/images/:imageName —
+// unlinks the file and its metadata entry.
+func (h *SiteHandler) DeleteSiteImage(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	if err := h.svc.DeleteSiteImage(r.Context(), projectID, siteID, chi.URLParam(r, "imageName")); err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, map[string]any{"deleted": true})
+}
+
 // -------------------------------------------------------------------------
 // Publish (publish targets and the deploy ledger — slice C)
 // -------------------------------------------------------------------------

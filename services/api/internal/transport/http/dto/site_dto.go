@@ -229,6 +229,28 @@ func ContentCollectionFromEntity(c sitedom.ContentCollection) ContentCollectionR
 }
 
 // -------------------------------------------------------------------------
+// Image library DTOs (slice J)
+// -------------------------------------------------------------------------
+
+// UploadSiteImageRequest is the body for POST .../sites/:siteId/images: the
+// filename (bare, whitelisted extension) and the file content as base64 —
+// the service chunks it into the site's environment.
+type UploadSiteImageRequest struct {
+	Name       string `json:"name" binding:"required"`
+	ContentB64 string `json:"content_base64" binding:"required"`
+}
+
+// UpdateSiteImageMetadataRequest is the body for PUT
+// .../sites/:siteId/images/:imageName/metadata. Each field is a raw JSON
+// value so an absent key (nil) and an explicit null (clearing the detail)
+// stay distinguishable.
+type UpdateSiteImageMetadataRequest struct {
+	Alt        *json.RawMessage `json:"alt"`
+	FocalPoint *json.RawMessage `json:"focalPoint"`
+	Crop       *json.RawMessage `json:"crop"`
+}
+
+// -------------------------------------------------------------------------
 // Publish DTOs (publish targets and the deploy ledger)
 // -------------------------------------------------------------------------
 

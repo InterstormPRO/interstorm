@@ -819,6 +819,14 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadGateway, apierr.CodeContentExecFailed
 	case errors.Is(err, sitedom.ErrPreviewFailed):
 		return http.StatusBadGateway, apierr.CodePreviewFailed
+	case errors.Is(err, sitedom.ErrSiteImageInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteImageInvalid
+	case errors.Is(err, sitedom.ErrSiteImageTooLarge):
+		return http.StatusBadRequest, apierr.CodeSiteImageTooLarge
+	case errors.Is(err, sitedom.ErrSiteImageNotFound):
+		return http.StatusNotFound, apierr.CodeSiteImageNotFound
+	case errors.Is(err, sitedom.ErrSiteImageMetadataInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteImageMetadataInvalid
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

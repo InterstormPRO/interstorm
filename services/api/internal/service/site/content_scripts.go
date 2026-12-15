@@ -605,6 +605,188 @@ fs.writeFileSync(configPath, out);
 console.log(JSON.stringify({ patched: true }));
 `
 
+// -------------------------------------------------------------------------
+// Image library (slice J) — the site's public/images directory
+// -------------------------------------------------------------------------
+
+// imagesListScript reports the library: the files of public/images with
+// their size and the details stored in .metadata.json beside them (the
+// cherry-pick of astroadmin's metadata file, keyed by filename).
+const imagesListScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const dir = path.join(process.cwd(), 'public', 'images');
+const metaPath = path.join(dir, '.metadata.json');
+let meta = {};
+try {
+  const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) meta = parsed;
+} catch {
+  meta = {};
+}
+const out = [];
+if (fs.existsSync(dir)) {
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!ent.isFile() || ent.name.startsWith('.')) continue;
+    const st = fs.statSync(path.join(dir, ent.name));
+    const raw = Object.hasOwn(meta, ent.name) ? meta[ent.name] : null;
+    const entry = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    out.push({
+      name: ent.name,
+      url: '/images/' + ent.name,
+      size: st.size,
+      alt: typeof entry.alt === 'string' ? entry.alt : undefined,
+      focalPoint: entry.focalPoint && typeof entry.focalPoint === 'object' ? entry.focalPoint : undefined,
+      crop: entry.crop && typeof entry.crop === 'object' ? entry.crop : undefined,
+    });
+  }
+}
+out.sort((a, b) => a.name.localeCompare(b.name));
+console.log(JSON.stringify({ images: out }));
+`
+
+// imagesWriteScript lands one uploaded image: the service appended its
+// base64 content to a staging file in chunks (argv cannot carry megabytes —
+// the kernel caps one argument at 128KB), this script decodes, caps and
+// writes the file into public/images.
+const imagesWriteScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const name = process.argv[2];
+const staging = '/tmp/paca-image-upload.b64';
+const MAX = 10 * 1024 * 1024;
+
+const fail = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+let raw;
+try {
+  raw = Buffer.from(fs.readFileSync(staging, 'utf8'), 'base64');
+} catch {
+  fail('staging-missing');
+}
+if (!raw.length) fail('empty');
+if (raw.length > MAX) fail('too-large');
+const dir = path.join(process.cwd(), 'public', 'images');
+fs.mkdirSync(dir, { recursive: true });
+fs.writeFileSync(path.join(dir, name), raw);
+try { fs.unlinkSync(staging); } catch {}
+console.log(JSON.stringify({ ok: true, name, size: raw.length }));
+`
+
+// imagesMetaScript updates one image's details in public/images/.metadata.json:
+// only the keys the patch carries change, a null value clears one. Shapes
+// mirror astroadmin's: alt text; focalPoint {x, y} as 0..100 percentages;
+// crop {x, y, width, height} as percentages inside the image.
+const imagesMetaScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const name = process.argv[2];
+const patch = JSON.parse(Buffer.from(process.argv[3], 'base64').toString('utf8'));
+const dir = path.join(process.cwd(), 'public', 'images');
+const metaPath = path.join(dir, '.metadata.json');
+const fail = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+if (!fs.existsSync(path.join(dir, name))) fail('not-found');
+
+const isPct = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100;
+let meta = {};
+try {
+  const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) meta = parsed;
+} catch {
+  meta = {};
+}
+const raw = Object.hasOwn(meta, name) ? meta[name] : null;
+const entry = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+
+if (Object.hasOwn(patch, 'alt')) {
+  if (patch.alt === null) delete entry.alt;
+  else if (typeof patch.alt === 'string') entry.alt = patch.alt;
+  else fail('bad-alt');
+}
+if (Object.hasOwn(patch, 'focalPoint')) {
+  const fp = patch.focalPoint;
+  if (fp === null) delete entry.focalPoint;
+  else if (fp && typeof fp === 'object' && !Array.isArray(fp) && isPct(fp.x) && isPct(fp.y)) entry.focalPoint = { x: fp.x, y: fp.y };
+  else fail('bad-focal-point');
+}
+if (Object.hasOwn(patch, 'crop')) {
+  const c = patch.crop;
+  if (c === null) delete entry.crop;
+  else if (
+    c && typeof c === 'object' && !Array.isArray(c) &&
+    isPct(c.x) && isPct(c.y) && isPct(c.width) && isPct(c.height) &&
+    c.width > 0 && c.height > 0 && c.x + c.width <= 100 && c.y + c.height <= 100
+  ) entry.crop = { x: c.x, y: c.y, width: c.width, height: c.height };
+  else fail('bad-crop');
+}
+if (Object.keys(entry).length) meta[name] = entry;
+else delete meta[name];
+fs.mkdirSync(dir, { recursive: true });
+const tmp = metaPath + '.tmp';
+fs.writeFileSync(tmp, JSON.stringify(meta, null, 2));
+fs.renameSync(tmp, metaPath);
+const st = fs.statSync(path.join(dir, name));
+console.log(JSON.stringify({ ok: true, size: st.size, entry: Object.hasOwn(meta, name) ? meta[name] : null }));
+`
+
+// imagesDeleteScript removes one image and its metadata entry (the
+// cherry-pick of astroadmin's delete): the file unlinks first, the metadata
+// follows — a failed unlink leaves both as they were.
+const imagesDeleteScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const name = process.argv[2];
+const dir = path.join(process.cwd(), 'public', 'images');
+const metaPath = path.join(dir, '.metadata.json');
+const fail = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+if (!fs.existsSync(path.join(dir, name))) fail('not-found');
+fs.unlinkSync(path.join(dir, name));
+try {
+  const parsed = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Object.hasOwn(parsed, name)) {
+    delete parsed[name];
+    const tmp = metaPath + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(parsed, null, 2));
+    fs.renameSync(tmp, metaPath);
+  }
+} catch {}
+console.log(JSON.stringify({ ok: true }));
+`
+
+// imagesContentScript prints one library image's content as base64 — the
+// browser has no direct route to the environment's filesystem, so the
+// library's thumbnails ride this endpoint (the upload cap bounds the
+// payload).
+const imagesContentScript = `import fs from 'node:fs';
+import path from 'node:path';
+
+const name = process.argv[2];
+const dir = path.join(process.cwd(), 'public', 'images');
+const fail = (reason) => {
+  console.log(JSON.stringify({ ok: false, reason }));
+  process.exit(1);
+};
+
+if (!name || name.includes('/') || name.includes('\\\\') || name.startsWith('.')) fail('bad-name');
+if (!fs.existsSync(path.join(dir, name))) fail('not-found');
+const raw = fs.readFileSync(path.join(dir, name));
+console.log(JSON.stringify({ ok: true, content: raw.toString('base64') }));
+`
+
 // contentScriptFiles maps every script filename to its contents — the
 // base64 writer below iterates it, so adding a script is one entry here.
 func contentScriptFiles() map[string]string {
@@ -617,5 +799,10 @@ func contentScriptFiles() map[string]string {
 		"bootstrap.ts":       contentBootstrapConfig,
 		"preview-dev.mjs":    previewDevScript,
 		"preview-inject.mjs": previewInjectScript,
+		"images-list.mjs":    imagesListScript,
+		"images-write.mjs":   imagesWriteScript,
+		"images-meta.mjs":    imagesMetaScript,
+		"images-delete.mjs":  imagesDeleteScript,
+		"images-content.mjs": imagesContentScript,
 	}
 }

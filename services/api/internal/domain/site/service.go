@@ -131,6 +131,21 @@ type Service interface {
 	// dev port through the environment's port forwarding; this only makes
 	// the server answer on 4321.
 	EnsurePreview(ctx context.Context, projectID, siteID uuid.UUID) error
+	// ListSiteImages reports the site's image library (public/images and
+	// the details stored in .metadata.json beside it — growth-plan slice J).
+	ListSiteImages(ctx context.Context, projectID, siteID uuid.UUID) ([]SiteImage, error)
+	// UploadSiteImage lands one uploaded file into the library and
+	// auto-commits when the site has a Git repository linked.
+	UploadSiteImage(ctx context.Context, projectID, siteID uuid.UUID, in UploadSiteImageInput) (*SiteImage, error)
+	// UpdateSiteImageMetadata writes one image's alt/focalPoint/crop into
+	// .metadata.json — only the keys the patch carries change.
+	UpdateSiteImageMetadata(ctx context.Context, projectID, siteID uuid.UUID, name string, patch SiteImageMetadataPatch) (*SiteImage, error)
+	// DeleteSiteImage removes one image and its metadata entry.
+	DeleteSiteImage(ctx context.Context, projectID, siteID uuid.UUID, name string) error
+	// GetSiteImageContent reads one library image's bytes as base64 — the
+	// library's thumbnails ride it (the browser has no route to the
+	// environment's filesystem).
+	GetSiteImageContent(ctx context.Context, projectID, siteID uuid.UUID, name string) (string, error)
 }
 
 // --- Input types ---

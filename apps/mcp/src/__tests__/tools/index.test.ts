@@ -60,6 +60,7 @@ vi.mock("../../tools/search-tools.js", () => ({
 vi.mock("../../tools/site-tools.js", () => ({
 	getSiteTools: vi.fn(() => [
 		{ name: "create_site" },
+		{ name: "duplicate_site" },
 		{ name: "commit_site" },
 		{ name: "generate_site_image" },
 	]),
@@ -411,6 +412,23 @@ describe("handleToolCall – site tool routing", () => {
 		expect(handleSiteTool).toHaveBeenCalledWith(
 			"create_site",
 			{ projectId: "p1", name: "Alpha", slug: "alpha" },
+			stubClients.apiClient,
+		);
+	});
+
+	it("routes duplicate_site to handleSiteTool", async () => {
+		await handleToolCall(
+			makeRequest("duplicate_site", {
+				projectId: "p1",
+				siteId: "s1",
+				name: "Beta",
+				slug: "beta",
+			}),
+			stubClients,
+		);
+		expect(handleSiteTool).toHaveBeenCalledWith(
+			"duplicate_site",
+			{ projectId: "p1", siteId: "s1", name: "Beta", slug: "beta" },
 			stubClients.apiClient,
 		);
 	});

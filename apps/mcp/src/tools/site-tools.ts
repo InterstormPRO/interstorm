@@ -1,6 +1,7 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { InterstormAPIClient } from "../api/index.js";
+import type { Site } from "../types/index.js";
 import { formatSite, formatSiteImage } from "../utils/index.js";
 
 const CreateSiteSchema = z.object({
@@ -8,6 +9,14 @@ const CreateSiteSchema = z.object({
 	name: z.string(),
 	slug: z.string(),
 	starter: z.enum(["minimal", "blog", "portfolio", "marks"]).optional(),
+	repositoryId: z.string().optional(),
+});
+
+const DuplicateSiteSchema = z.object({
+	projectId: z.string(),
+	siteId: z.string(),
+	name: z.string(),
+	slug: z.string(),
 	repositoryId: z.string().optional(),
 });
 
@@ -29,9 +38,10 @@ const GenerateSiteImageSchema = z.object({
  * Returns the site-related MCP tools. The Sites section holds the project's
  * Astro sites: creation is the entry both the UI wizard and agents funnel
  * through (the same POST /projects/{id}/sites the Sites screens call), the
+ * duplicate tool copies an existing site instead of scaffolding one, the
  * commit tool lands an agent's workspace edits on the site's repository, and
  * the image tool draws into the site's picture library through the
- * admin-managed provider. All three are gated server-side on sites:write.
+ * admin-managed provider. All four are gated server-side on sites:write.
  */
 export function getSiteTools(): Tool[] {
 	return [
@@ -78,6 +88,51 @@ export function getSiteTools(): Tool[] {
 					},
 				},
 				required: ["projectId", "name", "slug"],
+			},
+		},
+		{
+			name: "duplicate_site",
+			description:
+				"Copy an existing Astro site into a new one. The copy gets the " +
+				"source site's project files (its Astro sources, content " +
+				"collections and image library) and its starter, plus a brand " +
+				"new environment: it does NOT inherit the original's domain, " +
+				"public address, auto-deploy switch or lead intake, so form " +
+				"submissions never get diverted. The source must be in status " +
+				"'ready'. Give repositoryId only for a repository the user " +
+				"created beforehand and wants the copy pushed to - Interstorm " +
+				"PRO cannot create repositories - and the copy is provisioned " +
+				"asynchronously, so read the status in the reply.",
+			inputSchema: {
+				type: "object",
+				properties: {
+					projectId: {
+						type: "string",
+						description:
+							"The technical UUID of the project. Do NOT use the project name.",
+					},
+					siteId: {
+						type: "string",
+						description:
+							"The technical UUID of the site to copy, from create_site or the Sites screens.",
+					},
+					name: {
+						type: "string",
+						description: "Display name for the copy.",
+					},
+					slug: {
+						type: "string",
+						description:
+							"URL slug for the copy, unique within the project: lowercase letters, " +
+							"digits and single dashes between them, 1-63 characters.",
+					},
+					repositoryId: {
+						type: "string",
+						description:
+							"Optional ID of an EMPTY repository from list_repositories the copy is linked to and pushed to. The user creates it first.",
+					},
+				},
+				required: ["projectId", "siteId", "name", "slug"],
 			},
 		},
 		{
@@ -159,6 +214,21 @@ export function getSiteTools(): Tool[] {
 }
 
 /**
+ * The status sentence both asynchronous creations end with. A reply is never
+ * "live" until the site's own status says so: provisioning is queued, runs on
+ * the worker, and can end in an error the site page can retry.
+ */
+function provisioningNote(site: Site): string {
+	if (site.status === "ready") {
+		return "The site is ready — its preview is open in the project's Sites section.";
+	}
+	if (site.status === "error") {
+		return `Provisioning ended in an error: ${site.error_message || "no reason given"}. It can be retried from the project's Sites section.`;
+	}
+	return "Provisioning is in progress: the site's environment is being prepared. It shows up in the project's Sites section once it reaches 'ready'.";
+}
+
+/**
  * Handles site-related tool calls.
  * @param toolName - Name of the tool being called
  * @param args - Tool arguments
@@ -185,17 +255,33 @@ export async function handleSiteTool(
 			// creating (or already ready / error), and only the Sites screens
 			// show the progress. Say which of the three it is so the agent
 			// never reports a half-built site as live.
-			const next =
-				site.status === "ready"
-					? "The site is ready — its preview is open in the project's Sites section."
-					: site.status === "error"
-						? `Provisioning ended in an error: ${site.error_message || "no reason given"}. It can be retried from the project's Sites section.`
-						: "Provisioning is in progress: the starter is being scaffolded into the site's environment. The site shows up in the project's Sites section once it reaches 'ready'.";
 			return {
 				content: [
 					{
 						type: "text",
-						text: `Site created successfully:\n\n${formatSite(site)}\n\n${next}`,
+						text: `Site created successfully:\n\n${formatSite(site)}\n\n${provisioningNote(site)}`,
+					},
+				],
+			};
+		}
+
+		case "duplicate_site": {
+			const { projectId, siteId, name, slug, repositoryId } =
+				DuplicateSiteSchema.parse(args);
+			const site = await client.duplicateSite({
+				project_id: projectId,
+				site_id: siteId,
+				name,
+				slug,
+				repository_id: repositoryId,
+			});
+			// The copy is queued, not built: the worker archives the source
+			// workspace into the copy's own environment off the request path.
+			return {
+				content: [
+					{
+						type: "text",
+						text: `Site duplicated successfully:\n\n${formatSite(site)}\n\n${provisioningNote(site)}\n\nThe copy has its own domain slot and its own lead intake - set them up separately; nothing points at the source site.`,
 					},
 				],
 			};

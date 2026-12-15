@@ -6,6 +6,7 @@ import type {
 	CreateSprintInput,
 	CreateTaskInput,
 	Document,
+	DuplicateSiteInput,
 	GitCredential,
 	GitRepository,
 	InterstormConfig,
@@ -181,6 +182,19 @@ export class InterstormAPIClient {
 		if (input.repository_id !== undefined)
 			body.repository_id = input.repository_id;
 		return this.post(`/api/v1/projects/${input.project_id}/sites`, body);
+	}
+
+	// Copying a site (growth-plan slice L, decision 12): the server creates a
+	// new site row with its own environment and queues the workspace copy on
+	// the provisioning worker, so the reply is a site that is still creating.
+	async duplicateSite(input: DuplicateSiteInput): Promise<Site> {
+		const body: any = { name: input.name, slug: input.slug };
+		if (input.repository_id !== undefined)
+			body.repository_id = input.repository_id;
+		return this.post(
+			`/api/v1/projects/${input.project_id}/sites/${input.site_id}/duplicate`,
+			body,
+		);
 	}
 
 	// Landing an agent's edits on the site workspace: the server commits the

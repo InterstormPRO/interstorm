@@ -119,6 +119,20 @@ export interface CreateSiteInput {
 	repository_id?: string;
 }
 
+/**
+ * Body of the duplicate action (growth-plan slice L, decision 12). There is
+ * no starter: the copy always takes the source site's. `repository_id` is the
+ * empty repository the caller created beforehand for the copy, because the
+ * Git provider API cannot create repositories.
+ */
+export interface DuplicateSiteInput {
+	project_id: string;
+	site_id: string;
+	name: string;
+	slug: string;
+	repository_id?: string;
+}
+
 /** One image in the site's public/images library (slice J/CMS). */
 export interface SiteImage {
 	name: string;

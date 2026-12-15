@@ -21,6 +21,12 @@ const site = {
 function makeClient(overrides: Record<string, any> = {}) {
 	return {
 		createSite: vi.fn().mockResolvedValue(site),
+		duplicateSite: vi.fn().mockResolvedValue({
+			...site,
+			id: "s2",
+			name: "Alpha Copy",
+			slug: "alpha-copy",
+		}),
 		commitSiteWorkspace: vi.fn().mockResolvedValue({ committed: true }),
 		generateSiteImage: vi.fn().mockResolvedValue({
 			name: "hero.png",
@@ -40,8 +46,8 @@ function siteTool(name: string) {
 // ---------------------------------------------------------------------------
 
 describe("getSiteTools", () => {
-	it("returns exactly 3 tools", () => {
-		expect(getSiteTools()).toHaveLength(3);
+	it("returns exactly 4 tools", () => {
+		expect(getSiteTools()).toHaveLength(4);
 	});
 
 	it("includes create_site with required projectId, name and slug", () => {
@@ -78,6 +84,20 @@ describe("getSiteTools", () => {
 			"projectId",
 			"siteId",
 			"prompt",
+		]);
+	});
+
+	it("exposes duplicate_site needing the source site and the copy's own slug", () => {
+		expect(siteTool("duplicate_site").name).toBe("duplicate_site");
+		// No starter: the copy always takes the source's.
+		expect(
+			siteTool("duplicate_site").inputSchema.properties.starter,
+		).toBeUndefined();
+		expect(siteTool("duplicate_site").inputSchema.required).toEqual([
+			"projectId",
+			"siteId",
+			"name",
+			"slug",
 		]);
 	});
 });
@@ -187,6 +207,66 @@ describe("handleSiteTool – create_site", () => {
 			handleSiteTool(
 				"create_site",
 				{ projectId: "p1", name: "Alpha" },
+				makeClient(),
+			),
+		).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleSiteTool – duplicate_site
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – duplicate_site", () => {
+	it("posts the copy to the source site's duplicate route", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"duplicate_site",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				name: "Alpha Copy",
+				slug: "alpha-copy",
+				repositoryId: "r2",
+			},
+			client,
+		);
+		expect(client.duplicateSite).toHaveBeenCalledWith({
+			project_id: "p1",
+			site_id: "s1",
+			name: "Alpha Copy",
+			slug: "alpha-copy",
+			repository_id: "r2",
+		});
+	});
+
+	it("formats the copy as a new queued site", async () => {
+		const result = await handleSiteTool(
+			"duplicate_site",
+			{ projectId: "p1", siteId: "s1", name: "Alpha Copy", slug: "alpha-copy" },
+			makeClient(),
+		);
+		expect(result.content[0].text).toContain("Site duplicated successfully");
+		expect(result.content[0].text).toContain("Site: Alpha Copy");
+		expect(result.content[0].text).toContain("Provisioning is in progress");
+	});
+
+	it("says the copy shares nothing with the original's traffic", async () => {
+		const result = await handleSiteTool(
+			"duplicate_site",
+			{ projectId: "p1", siteId: "s1", name: "Alpha Copy", slug: "alpha-copy" },
+			makeClient(),
+		);
+		// Decision 12: a duplicate must never steal the original's domain or
+		// lead intake, and the agent has to say so rather than imply a mirror.
+		expect(result.content[0].text).toContain("own lead intake");
+	});
+
+	it("throws when the source site is not named", async () => {
+		await expect(
+			handleSiteTool(
+				"duplicate_site",
+				{ projectId: "p1", name: "Copy", slug: "copy" },
 				makeClient(),
 			),
 		).rejects.toThrow();

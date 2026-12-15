@@ -15,6 +15,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
+
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	caddyplatform "github.com/InterstormPRO/interstorm/services/api/internal/platform/caddy"
 )
@@ -63,6 +65,145 @@ func distArchive(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
+}
+
+// -------------------------------------------------------------------------
+// Connect-domain wizard status (slice F3)
+// -------------------------------------------------------------------------
+
+func TestGetSiteDomainStatusCustomDomain(t *testing.T) {
+	svc, _, site := pacaReadySite(t, t.TempDir(), &fakeCaddyAdmin{})
+	svc = svc.WithPublicIP("203.0.113.10")
+	domain := "example.org"
+	site.Domain = &domain
+	svc.dnsLookup = func(_ context.Context, host string) ([]string, error) {
+		if host != "example.org" {
+			t.Errorf("lookup host = %q, want example.org", host)
+		}
+		return []string{"203.0.113.10"}, nil
+	}
+	svc.tlsProbe = func(_ context.Context, host string) bool {
+		if host != "example.org" {
+			t.Errorf("probe host = %q, want example.org", host)
+		}
+		return true
+	}
+
+	st, err := svc.GetSiteDomainStatus(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("GetSiteDomainStatus: %v", err)
+	}
+	if st.Host != "example.org" || st.HostingMode != sitedom.HostingModePaca {
+		t.Fatalf("status shape wrong: %+v", st)
+	}
+	if st.InstanceIP != "203.0.113.10" {
+		t.Fatalf("instance ip = %q", st.InstanceIP)
+	}
+	if len(st.Records) != 1 || st.Records[0].Name != "@" || st.Records[0].Type != "A" ||
+		st.Records[0].Value != "203.0.113.10" || st.Records[0].TTL != 300 {
+		t.Fatalf("dns records wrong: %+v", st.Records)
+	}
+	if !st.ResolvesToInstance || st.AwaitsDNS {
+		t.Fatalf("resolved domain must not await dns: %+v", st)
+	}
+	if !st.Certificate.Issued {
+		t.Fatal("certificate not reported as issued")
+	}
+}
+
+func TestGetSiteDomainStatusSubdomainAwaitsDNS(t *testing.T) {
+	svc, _, site := pacaReadySite(t, t.TempDir(), &fakeCaddyAdmin{})
+	svc = svc.WithPublicIP("203.0.113.10")
+	// A failed lookup is best effort — it reads as "nothing resolves yet".
+	svc.dnsLookup = func(context.Context, string) ([]string, error) {
+		return nil, errors.New("no such host")
+	}
+	svc.tlsProbe = func(context.Context, string) bool { return false }
+
+	st, err := svc.GetSiteDomainStatus(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("GetSiteDomainStatus: %v", err)
+	}
+	if st.Host != "landing.example.com" {
+		t.Fatalf("host = %q, want the subdomain", st.Host)
+	}
+	if len(st.Records) != 1 || st.Records[0].Name != "landing.example.com" || st.Records[0].Type != "A" {
+		t.Fatalf("dns records wrong: %+v", st.Records)
+	}
+	if len(st.ResolvedIPs) != 0 {
+		t.Fatalf("resolved ips = %v, want empty on a failed lookup", st.ResolvedIPs)
+	}
+	if st.ResolvesToInstance || !st.AwaitsDNS || st.Certificate.Issued {
+		t.Fatalf("unresolved domain must await dns without a certificate: %+v", st)
+	}
+}
+
+func TestGetSiteDomainStatusWithoutPublicIP(t *testing.T) {
+	svc, _, site := pacaReadySite(t, t.TempDir(), &fakeCaddyAdmin{})
+	svc.dnsLookup = func(context.Context, string) ([]string, error) { return []string{"198.51.100.7"}, nil }
+	svc.tlsProbe = func(context.Context, string) bool { return false }
+
+	st, err := svc.GetSiteDomainStatus(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("GetSiteDomainStatus: %v", err)
+	}
+	if st.InstanceIP != "" || len(st.Records) != 0 {
+		t.Fatalf("without a configured address the records stay valueless: %+v", st)
+	}
+	if st.ResolvesToInstance || !st.AwaitsDNS {
+		t.Fatalf("an unset instance address can never resolve: %+v", st)
+	}
+}
+
+func TestGetSiteDomainStatusExternalRefused(t *testing.T) {
+	svc, _, site := pacaReadySite(t, t.TempDir(), &fakeCaddyAdmin{})
+	site.HostingMode = sitedom.HostingModeExternal
+
+	if _, err := svc.GetSiteDomainStatus(context.Background(), site.ProjectID, site.ID); !errors.Is(err, sitedom.ErrSiteDomainConnectUnsupported) {
+		t.Fatalf("external site err = %v, want unsupported", err)
+	}
+}
+
+func TestGetSiteDomainStatusHostingUnavailable(t *testing.T) {
+	repo := newFakeSiteRepo()
+	site := &sitedom.Site{ID: uuid.New(), ProjectID: uuid.New(), Name: "X", Slug: "x", Status: sitedom.StatusReady, HostingMode: sitedom.HostingModePaca}
+	repo.sites[site.ID] = site
+	svc := New(repo, nil)
+
+	if _, err := svc.GetSiteDomainStatus(context.Background(), site.ProjectID, site.ID); !errors.Is(err, sitedom.ErrSiteHostingUnavailable) {
+		t.Fatalf("unconfigured hosting err = %v, want unavailable", err)
+	}
+}
+
+func TestBuildDNSRecords(t *testing.T) {
+	if recs := buildDNSRecords("example.com", true, ""); recs != nil {
+		t.Fatalf("no address must yield no records: %+v", recs)
+	}
+	if recs := buildDNSRecords("example.com", true, "not-an-ip"); recs != nil {
+		t.Fatalf("an invalid address must yield no records: %+v", recs)
+	}
+	v4 := buildDNSRecords("example.com", true, "203.0.113.10")
+	if len(v4) != 1 || v4[0].Name != "@" || v4[0].Type != "A" {
+		t.Fatalf("ipv4 apex record wrong: %+v", v4)
+	}
+	v6 := buildDNSRecords("landing.example.com", false, "2001:db8::1")
+	if len(v6) != 1 || v6[0].Name != "landing.example.com" || v6[0].Type != "AAAA" {
+		t.Fatalf("ipv6 subdomain record wrong: %+v", v6)
+	}
+	// The subdomain's record carries the full host — the copy-and-paste
+	// shape DNS panels accept directly.
+	v4sub := buildDNSRecords("landing.example.com", false, "203.0.113.10")
+	if len(v4sub) != 1 || v4sub[0].Name != "landing.example.com" || v4sub[0].Type != "A" {
+		t.Fatalf("ipv4 subdomain record wrong: %+v", v4sub)
+	}
+}
+
+func TestDefaultTLSProbeUnreachable(t *testing.T) {
+	// A host that does not resolve can never complete a handshake — the
+	// probe must report false instead of hanging or panicking.
+	if defaultTLSProbe(context.Background(), "nonexistent-domain.invalid") {
+		t.Fatal("unreachable host reported as issued")
+	}
 }
 
 // pacaReadySite is a ready site in 'paca' mode with the hosting collaborators

@@ -29,6 +29,12 @@ type Service interface {
 	// fields are independent — an absent one is left unchanged, a JSON null
 	// clears it (the double pointers keep the two JSON shapes distinct).
 	UpdateSiteHosting(ctx context.Context, projectID, siteID uuid.UUID, in UpdateSiteHostingInput) (*Site, error)
+	// GetSiteDomainStatus returns the connect-domain wizard's view of a
+	// Paca-hosted site (slice F3): the effective host, the DNS records
+	// pointing it at the instance, whether the domain already resolves there
+	// and the certificate state. 'external' sites are refused — the wizard
+	// points DNS at the Paca instance.
+	GetSiteDomainStatus(ctx context.Context, projectID, siteID uuid.UUID) (*SiteDomainStatus, error)
 	// DeleteSite soft-deletes the site row. The environment and the
 	// repository are NOT touched — a site deletion must never destroy the
 	// user's code; the environment keeps living as a normal environment.

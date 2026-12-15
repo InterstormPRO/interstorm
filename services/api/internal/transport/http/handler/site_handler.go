@@ -195,6 +195,25 @@ func (h *SiteHandler) UpdateSiteHosting(w http.ResponseWriter, r *http.Request) 
 	presenter.OK(w, r, dto.SiteFromEntity(site))
 }
 
+// GetSiteDomainStatus handles GET
+// /projects/:projectId/sites/:siteId/hosting/status — the connect-domain
+// wizard's read (slice F3): the site's effective host, the DNS records
+// pointing it at the instance, the current resolution and the certificate
+// state. Paca-hosted sites only; 'external' sites answer 409.
+func (h *SiteHandler) GetSiteDomainStatus(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	status, err := h.svc.GetSiteDomainStatus(r.Context(), projectID, siteID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteDomainStatusFromEntity(status))
+}
+
 // hostingDouble converts a request's JsonField into the double pointer the
 // service input takes: absent stays nil (unchanged), null — and the empty
 // string, which no hostname can be — is a pointer-to-nil (an explicit

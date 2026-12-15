@@ -14,11 +14,17 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/tls"
 	"fmt"
 	"io"
+	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
+
+	"github.com/google/uuid"
 
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	caddyplatform "github.com/InterstormPRO/interstorm/services/api/internal/platform/caddy"
@@ -51,6 +57,121 @@ func (s *Service) WithPacaHosting(baseDomain, hostingDir string, caddy caddyAdmi
 // all — the same three pieces WithPacaHosting wires.
 func (s *Service) pacaHostingConfigured() bool {
 	return s.hostingBaseDomain != "" && s.hostingDir != "" && s.caddyAdmin != nil
+}
+
+// WithPublicIP wires the instance's public address (PACA_SITES_PUBLIC_IP) —
+// the value the connect-domain wizard's DNS instructions point at. Empty
+// keeps the wizard's records valueless: the status still resolves and
+// probes, it just cannot tell the user where to point DNS. Invalid values
+// are ignored (the config layer rejects them at startup anyway).
+func (s *Service) WithPublicIP(ip string) *Service {
+	ip = strings.TrimSpace(ip)
+	if ip != "" {
+		if _, err := netip.ParseAddr(ip); err == nil {
+			s.hostingPublicIP = ip
+		}
+	}
+	return s
+}
+
+// dnsRecordTTL is the suggested TTL the wizard's records carry — five
+// minutes, the common default DNS providers offer.
+const dnsRecordTTL = 300
+
+// GetSiteDomainStatus is the connect-domain wizard's read (slice F3): the
+// site's effective host, the DNS records pointing it at the instance, the
+// addresses it resolves to now, and the certificate state. The wizard only
+// serves Paca-hosted sites — 'external' sites are refused, their DNS points
+// at the user's own server. The DNS lookup and the HTTPS probe are best
+// effort: a failed lookup reports an empty resolution, a failed handshake
+// reports no certificate — neither fails the status call.
+func (s *Service) GetSiteDomainStatus(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteDomainStatus, error) {
+	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
+	if err != nil {
+		return nil, err
+	}
+	if site.HostingMode != sitedom.HostingModePaca {
+		return nil, sitedom.ErrSiteDomainConnectUnsupported
+	}
+	if !s.pacaHostingConfigured() {
+		return nil, sitedom.ErrSiteHostingUnavailable
+	}
+	host := s.pacaHost(site)
+	status := &sitedom.SiteDomainStatus{
+		SiteID:      site.ID,
+		HostingMode: site.HostingMode,
+		Host:        host,
+		InstanceIP:  s.hostingPublicIP,
+		Records:     buildDNSRecords(host, site.Domain != nil, s.hostingPublicIP),
+	}
+	if s.dnsLookup != nil {
+		if ips, lookupErr := s.dnsLookup(ctx, host); lookupErr == nil {
+			status.ResolvedIPs = ips
+		}
+	}
+	if s.hostingPublicIP != "" {
+		for _, ip := range status.ResolvedIPs {
+			if ip == s.hostingPublicIP {
+				status.ResolvesToInstance = true
+				break
+			}
+		}
+	}
+	status.AwaitsDNS = !status.ResolvesToInstance
+	if s.tlsProbe != nil {
+		status.Certificate.Issued = s.tlsProbe(ctx, host)
+	}
+	return status, nil
+}
+
+// buildDNSRecords is the wizard's instruction set for the site's host: an A
+// record for an IPv4 instance address, an AAAA one for IPv6, named '@' for
+// a custom domain's apex or the full host for the out-of-the-box subdomain
+// (the copy-and-paste shape DNS panels accept directly). No records without
+// a configured instance address — there is no value to copy.
+func buildDNSRecords(host string, customDomain bool, publicIP string) []sitedom.DNSRecord {
+	if publicIP == "" {
+		return nil
+	}
+	addr, err := netip.ParseAddr(publicIP)
+	if err != nil {
+		return nil
+	}
+	name := host
+	if customDomain {
+		name = "@"
+	}
+	recordType := "AAAA"
+	if addr.Is4() || addr.Is4In6() {
+		recordType = "A"
+	}
+	return []sitedom.DNSRecord{{Name: name, Type: recordType, Value: publicIP, TTL: dnsRecordTTL}}
+}
+
+// defaultDNSLookup resolves a hostname through the system resolver.
+func defaultDNSLookup(ctx context.Context, host string) ([]string, error) {
+	return net.DefaultResolver.LookupHost(ctx, host)
+}
+
+// domainProbeTimeout bounds both wizard probes — a site awaiting DNS must
+// never hold the status request hostage.
+const domainProbeTimeout = 5 * time.Second
+
+// defaultTLSProbe reports whether the host already answers HTTPS with a
+// trusted certificate: a successful handshake means Caddy's automatic HTTPS
+// finished its ACME challenge, so the site is live. A connection failure
+// (DNS not propagated yet, nothing listening) or a handshake failure both
+// report false — the wizard's "awaits DNS" state.
+func defaultTLSProbe(ctx context.Context, host string) bool {
+	dialer := &net.Dialer{Timeout: domainProbeTimeout}
+	conn, err := tls.DialWithDialer(dialer, "tcp4", net.JoinHostPort(host, "443"), &tls.Config{
+		ServerName: host,
+	})
+	if err != nil {
+		return false
+	}
+	defer conn.Close()
+	return true
 }
 
 // pacaHost is the hostname a site answers on: its custom domain when one is

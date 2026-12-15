@@ -523,6 +523,10 @@ services:
       # 'paca'-mode publishes are refused until it is set. The published dist
       # lands in the sites_hosting volume the gateway also mounts.
       PACA_SITES_BASE_DOMAIN: ${PACA_SITES_BASE_DOMAIN:-}
+      # The instance's public address the connect-domain wizard's DNS
+      # records point at (slice F3). Empty leaves the instructions
+      # valueless — the status still resolves and probes.
+      PACA_SITES_PUBLIC_IP: ${PACA_SITES_PUBLIC_IP:-}
       # Where the API calls into agent-runner's internal-only routes
       # (/agent-bridge/status, /agent-bridge/disconnect, /llm/models). The
       # env var keeps its historical AI_AGENT_* name (the Go

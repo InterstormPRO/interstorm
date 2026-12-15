@@ -369,6 +369,10 @@ services:
       # Paca site hosting (slice F): the base domain site subdomains are
       # minted under ({slug}.<domain>). Empty keeps Paca hosting off.
       PACA_SITES_BASE_DOMAIN: ${PACA_SITES_BASE_DOMAIN:-}
+      # The instance's public address the connect-domain wizard's DNS
+      # records point at (slice F3). Empty leaves the instructions
+      # valueless — the status still resolves and probes.
+      PACA_SITES_PUBLIC_IP: ${PACA_SITES_PUBLIC_IP:-}
     volumes:
       - ../services/api:/workspace
       # Backend plugin store — WASM binaries and SQL migrations.

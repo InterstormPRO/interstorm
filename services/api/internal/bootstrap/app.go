@@ -1024,7 +1024,8 @@ func New(cfg *config.Config) (*App, error) {
 		// into the shared hosting volume and the gateway Caddy picks them
 		// up through its admin API. Empty BaseDomain keeps the feature off.
 		WithPacaHosting(cfg.Sites.BaseDomain, cfg.Sites.HostingDir,
-			platformcaddy.New(cfg.Sites.CaddyAdminURL))
+			platformcaddy.New(cfg.Sites.CaddyAdminURL)).
+		WithPublicIP(cfg.Sites.PublicIP)
 	siteHandler := handler.NewSiteHandler(siteService)
 	annotationHandler := handler.NewAnnotationHandler(annotationService).
 		WithAnnotationListScoper(authorizer).

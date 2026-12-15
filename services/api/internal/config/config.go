@@ -284,6 +284,11 @@ type SitesConfig struct {
 	// volume at the same path — the Caddy server entries' root is built from it,
 	// which is why both containers see one path.
 	HostingDir string
+	// PublicIP is PACA_SITES_PUBLIC_IP: the instance's public address the
+	// connect-domain wizard's DNS instructions point at (slice F3). Empty
+	// keeps the wizard's records valueless — the site status still resolves
+	// and probes, it just cannot tell the user where to point DNS.
+	PublicIP string
 }
 
 // OfficePreviewConfig holds the settings of the LibreOffice-backed preview of

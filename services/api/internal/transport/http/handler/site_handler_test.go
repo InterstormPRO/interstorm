@@ -28,6 +28,15 @@ type fakeSiteHostingSvc struct {
 	updateSiteHosting func(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.UpdateSiteHostingInput) (*sitedom.Site, error)
 	lastIn            sitedom.UpdateSiteHostingInput
 	calls             int
+	// The connect-domain wizard's read (slice F3).
+	domainStatus func(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteDomainStatus, error)
+}
+
+func (f *fakeSiteHostingSvc) GetSiteDomainStatus(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteDomainStatus, error) {
+	if f.domainStatus != nil {
+		return f.domainStatus(ctx, projectID, siteID)
+	}
+	return nil, sitedom.ErrSiteNotFound
 }
 
 func (f *fakeSiteHostingSvc) UpdateSiteHosting(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.UpdateSiteHostingInput) (*sitedom.Site, error) {
@@ -43,6 +52,7 @@ func newSiteHostingRouter(svc sitedom.Service) chi.Router {
 	r := chi.NewRouter()
 	h := handler.NewSiteHandler(svc)
 	r.Patch("/projects/{projectId}/sites/{siteId}/hosting", h.UpdateSiteHosting)
+	r.Get("/projects/{projectId}/sites/{siteId}/hosting/status", h.GetSiteDomainStatus)
 	return r
 }
 
@@ -140,6 +150,89 @@ func TestUpdateSiteHosting_MalformedJSON(t *testing.T) {
 	}
 	if svc.calls != 0 {
 		t.Fatal("service must not be called on a malformed body")
+	}
+}
+
+// ---------------------------------------------------------------------------
+// GetSiteDomainStatus (growth-plan slice F3 — the connect-domain wizard)
+// ---------------------------------------------------------------------------
+
+func TestGetSiteDomainStatus_Success(t *testing.T) {
+	projectID, siteID := uuid.New(), uuid.New()
+	instanceIP := "203.0.113.10"
+	svc := &fakeSiteHostingSvc{
+		domainStatus: func(_ context.Context, pid, sid uuid.UUID) (*sitedom.SiteDomainStatus, error) {
+			if pid != projectID || sid != siteID {
+				t.Errorf("expected %s/%s, got %s/%s", projectID, siteID, pid, sid)
+			}
+			return &sitedom.SiteDomainStatus{
+				SiteID:      siteID,
+				HostingMode: sitedom.HostingModePaca,
+				Host:        "example.org",
+				InstanceIP:  instanceIP,
+				Records: []sitedom.DNSRecord{
+					{Name: "@", Type: "A", Value: instanceIP, TTL: 300},
+				},
+				ResolvedIPs:        []string{instanceIP},
+				ResolvesToInstance: true,
+				Certificate:        sitedom.SiteDomainCertificate{Issued: true},
+			}, nil
+		},
+	}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodGet, fmt.Sprintf("/projects/%s/sites/%s/hosting/status", projectID, siteID), nil)
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var env struct {
+		Data dto.SiteDomainStatusResponse `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode envelope: %v", err)
+	}
+	if env.Data.Host != "example.org" || env.Data.InstanceIP == nil || *env.Data.InstanceIP != instanceIP {
+		t.Fatalf("payload wrong: %+v", env.Data)
+	}
+	if len(env.Data.Records) != 1 || env.Data.Records[0].Name != "@" || env.Data.Records[0].Type != "A" || env.Data.Records[0].TTL != 300 {
+		t.Fatalf("records wrong: %+v", env.Data.Records)
+	}
+	if env.Data.AwaitsDNS || !env.Data.ResolvesToInstance || !env.Data.CertificateIssued {
+		t.Fatalf("state flags wrong: %+v", env.Data)
+	}
+}
+
+func TestGetSiteDomainStatus_ExternalConflict(t *testing.T) {
+	svc := &fakeSiteHostingSvc{
+		domainStatus: func(context.Context, uuid.UUID, uuid.UUID) (*sitedom.SiteDomainStatus, error) {
+			return nil, sitedom.ErrSiteDomainConnectUnsupported
+		},
+	}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodGet, fmt.Sprintf("/projects/%s/sites/%s/hosting/status", uuid.New(), uuid.New()), nil)
+	if w.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "SITE_DOMAIN_CONNECT_UNSUPPORTED" {
+		t.Fatalf("unexpected error_code: %s", code)
+	}
+}
+
+func TestGetSiteDomainStatus_HostingUnavailable(t *testing.T) {
+	svc := &fakeSiteHostingSvc{
+		domainStatus: func(context.Context, uuid.UUID, uuid.UUID) (*sitedom.SiteDomainStatus, error) {
+			return nil, sitedom.ErrSiteHostingUnavailable
+		},
+	}
+	r := newSiteHostingRouter(svc)
+
+	w := do(t, r, http.MethodGet, fmt.Sprintf("/projects/%s/sites/%s/hosting/status", uuid.New(), uuid.New()), nil)
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
+	}
+	if code := errorCode(t, w); code != "SITE_HOSTING_UNAVAILABLE" {
+		t.Fatalf("unexpected error_code: %s", code)
 	}
 }
 

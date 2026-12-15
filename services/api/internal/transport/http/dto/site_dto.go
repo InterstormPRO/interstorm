@@ -99,6 +99,65 @@ type UpdateSiteHostingRequest struct {
 	PublicURL   JsonField[string] `json:"public_url"`
 }
 
+// SiteDNSRecordResponse is one DNS instruction of the connect-domain
+// wizard (slice F3) — the row the UI renders with a copy button.
+type SiteDNSRecordResponse struct {
+	Name  string `json:"name"`
+	Type  string `json:"type"`
+	Value string `json:"value"`
+	TTL   int    `json:"ttl"`
+}
+
+// SiteDomainStatusResponse is the connect-domain wizard's view of a
+// Paca-hosted site: the effective host, the instance's public address, the
+// DNS records pointing the host at it, the addresses it resolves to now,
+// whether it already resolves there, and the certificate state.
+type SiteDomainStatusResponse struct {
+	SiteID             uuid.UUID               `json:"site_id"`
+	HostingMode        string                  `json:"hosting_mode"`
+	Host               string                  `json:"host"`
+	InstanceIP         *string                 `json:"instance_ip"`
+	Records            []SiteDNSRecordResponse `json:"records"`
+	ResolvedIPs        []string                `json:"resolved_ips"`
+	ResolvesToInstance bool                    `json:"resolves_to_instance"`
+	AwaitsDNS          bool                    `json:"awaits_dns"`
+	CertificateIssued  bool                    `json:"certificate_issued"`
+}
+
+// SiteDomainStatusFromEntity maps the domain status to its response shape —
+// the instance IP is nullable (the operator may not have set it), and the
+// record/probe slices never travel nil so the UI always sees arrays.
+func SiteDomainStatusFromEntity(st *sitedom.SiteDomainStatus) SiteDomainStatusResponse {
+	resp := SiteDomainStatusResponse{
+		SiteID:             st.SiteID,
+		HostingMode:        st.HostingMode,
+		Host:               st.Host,
+		ResolvedIPs:        st.ResolvedIPs,
+		ResolvesToInstance: st.ResolvesToInstance,
+		AwaitsDNS:          st.AwaitsDNS,
+		CertificateIssued:  st.Certificate.Issued,
+	}
+	if st.InstanceIP != "" {
+		ip := st.InstanceIP
+		resp.InstanceIP = &ip
+	}
+	if st.ResolvedIPs == nil {
+		resp.ResolvedIPs = []string{}
+	}
+	for _, rec := range st.Records {
+		resp.Records = append(resp.Records, SiteDNSRecordResponse{
+			Name:  rec.Name,
+			Type:  rec.Type,
+			Value: rec.Value,
+			TTL:   rec.TTL,
+		})
+	}
+	if resp.Records == nil {
+		resp.Records = []SiteDNSRecordResponse{}
+	}
+	return resp
+}
+
 // SiteFromEntity maps a Site entity to SiteResponse.
 func SiteFromEntity(s *sitedom.Site) SiteResponse {
 	return SiteResponse{

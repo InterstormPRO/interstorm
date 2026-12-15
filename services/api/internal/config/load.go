@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -288,6 +289,14 @@ func Load() (*Config, error) {
 	if sitesBaseDomain != "" && !validBareHostname(sitesBaseDomain) {
 		return nil, fmt.Errorf("config: PACA_SITES_BASE_DOMAIN must be a bare hostname (no scheme, port or path), got %q", env("PACA_SITES_BASE_DOMAIN", ""))
 	}
+	// The instance's public address the connect-domain wizard's DNS records
+	// point at (slice F3) — optional, but a set value must be a bare IP.
+	sitesPublicIP := strings.TrimSpace(env("PACA_SITES_PUBLIC_IP", ""))
+	if sitesPublicIP != "" {
+		if _, err := netip.ParseAddr(sitesPublicIP); err != nil {
+			return nil, fmt.Errorf("config: PACA_SITES_PUBLIC_IP must be a bare IP address, got %q", env("PACA_SITES_PUBLIC_IP", ""))
+		}
+	}
 
 	if len(errs) > 0 {
 		return nil, errors.Join(errs...)
@@ -381,6 +390,7 @@ func Load() (*Config, error) {
 			BaseDomain:    sitesBaseDomain,
 			CaddyAdminURL: env("PACA_SITES_CADDY_ADMIN_URL", "http://gateway:2019"),
 			HostingDir:    env("PACA_SITES_HOSTING_DIR", "/var/www/sites"),
+			PublicIP:      sitesPublicIP,
 		},
 		Security: SecurityConfig{
 			// ENCRYPTION_KEY should be a 64-character lowercase hex string

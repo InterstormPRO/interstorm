@@ -712,6 +712,8 @@ const (
 	CodeSitePublicURLInvalid Code = "SITE_PUBLIC_URL_INVALID"
 	// CodeSiteHostingUnavailable indicates the deployment has no Paca site hosting configured (no PACA_SITES_BASE_DOMAIN / hosting collaborators wired).
 	CodeSiteHostingUnavailable Code = "SITE_HOSTING_UNAVAILABLE"
+	// CodeSiteDomainConnectUnsupported indicates the connect-domain wizard was requested on an 'external' site — it applies to Paca-hosted sites only.
+	CodeSiteDomainConnectUnsupported Code = "SITE_DOMAIN_CONNECT_UNSUPPORTED"
 	// CodePublishTargetNotFound indicates the requested publish target does not exist or is not visible to this project.
 	CodePublishTargetNotFound Code = "PUBLISH_TARGET_NOT_FOUND"
 	// CodePublishTargetNameTaken indicates a publish target with this name already exists.

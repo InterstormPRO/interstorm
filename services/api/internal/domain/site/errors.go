@@ -56,6 +56,10 @@ var (
 	// deployment has no hosting configured (no PACA_SITES_BASE_DOMAIN /
 	// hosting collaborators wired) — the operator half of slice F's variant A.
 	ErrSiteHostingUnavailable = errors.New("site hosting is not configured")
+	// ErrSiteDomainConnectUnsupported rejects the connect-domain wizard on an
+	// 'external' site — the wizard's DNS instructions point at the Paca
+	// instance, which only makes sense for Paca hosting (slice F3).
+	ErrSiteDomainConnectUnsupported = errors.New("connecting a domain applies to Paca-hosted sites only")
 )
 
 // Lead intake errors (slice D — a lead is a task)

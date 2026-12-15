@@ -1781,6 +1781,11 @@ func New(deps Deps) http.Handler {
 						// where the site is served from, so it sits on
 						// sites:write.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Patch("/{siteId}/hosting", deps.Site.UpdateSiteHosting)
+						// The connect-domain wizard's read (slice F3): DNS
+						// instructions for the site's host, the current
+						// resolution and the certificate state. A read of the
+						// hosting shape, so it sits on sites:read.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/hosting/status", deps.Site.GetSiteDomainStatus)
 						// The CMS content pipeline (slice B): the schema dump behind
 						// the editor's forms, the entry read/write. Refresh and save
 						// touch the workspace (bootstrap config, file write,

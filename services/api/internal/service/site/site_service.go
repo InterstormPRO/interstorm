@@ -87,12 +87,26 @@ type Service struct {
 	hostingBaseDomain string
 	hostingDir        string
 	caddyAdmin        caddyAdminAPI
+	// The connect-domain wizard's deployment facts (slice F3): the instance's
+	// public address the DNS instructions point at (PACA_SITES_PUBLIC_IP),
+	// and the two probes the status runs — DNS resolution and the HTTPS
+	// handshake against the gateway. The probes are injectable for tests.
+	hostingPublicIP string
+	dnsLookup       func(ctx context.Context, host string) ([]string, error)
+	tlsProbe        func(ctx context.Context, host string) (issued bool)
 }
 
 // New returns a Site service over the site repository and the environment
 // service (CreateSite creates the site's static environment through it).
 func New(repo sitedom.Repository, envs environmentdom.EnvironmentService) *Service {
-	return &Service{repo: repo, envs: envs, activity: activitysvc.Discard, now: time.Now}
+	return &Service{
+		repo:      repo,
+		envs:      envs,
+		activity:  activitysvc.Discard,
+		now:       time.Now,
+		dnsLookup: defaultDNSLookup,
+		tlsProbe:  defaultTLSProbe,
+	}
 }
 
 // WithPublisher wires the shared publisher site changes fan out through —

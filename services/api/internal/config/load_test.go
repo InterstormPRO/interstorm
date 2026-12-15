@@ -355,6 +355,7 @@ func TestLoadAuthRateLimit(t *testing.T) {
 func TestLoadSitesConfig(t *testing.T) {
 	setLoadDefaults(t)
 	t.Setenv("PACA_SITES_BASE_DOMAIN", "")
+	t.Setenv("PACA_SITES_PUBLIC_IP", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -368,6 +369,9 @@ func TestLoadSitesConfig(t *testing.T) {
 	}
 	if cfg.Sites.HostingDir != "/var/www/sites" {
 		t.Fatalf("unexpected hosting dir: %q", cfg.Sites.HostingDir)
+	}
+	if cfg.Sites.PublicIP != "" {
+		t.Fatalf("expected empty public ip, got %q", cfg.Sites.PublicIP)
 	}
 
 	t.Setenv("PACA_SITES_BASE_DOMAIN", " Example.COM ")
@@ -383,6 +387,35 @@ func TestLoadSitesConfig(t *testing.T) {
 		t.Setenv("PACA_SITES_BASE_DOMAIN", bad)
 		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "PACA_SITES_BASE_DOMAIN") {
 			t.Fatalf("PACA_SITES_BASE_DOMAIN=%q: want error, got %v", bad, err)
+		}
+	}
+}
+
+// The connect-domain wizard's instance address (slice F3): empty keeps the
+// instructions valueless, a bare IP is trimmed and kept, anything else is
+// refused at startup.
+func TestLoadSitesPublicIP(t *testing.T) {
+	setLoadDefaults(t)
+	t.Setenv("PACA_SITES_BASE_DOMAIN", "example.com")
+
+	t.Setenv("PACA_SITES_PUBLIC_IP", " 203.0.113.10 ")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Sites.PublicIP != "203.0.113.10" {
+		t.Fatalf("expected trimmed public ip, got %q", cfg.Sites.PublicIP)
+	}
+
+	t.Setenv("PACA_SITES_PUBLIC_IP", "2001:db8::1")
+	if cfg, err = Load(); err != nil || cfg.Sites.PublicIP != "2001:db8::1" {
+		t.Fatalf("ipv6 public ip: cfg=%v err=%v", cfg, err)
+	}
+
+	for _, bad := range []string{"example.com", "https://203.0.113.10", "203.0.113.10:443", "not-an-ip"} {
+		t.Setenv("PACA_SITES_PUBLIC_IP", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "PACA_SITES_PUBLIC_IP") {
+			t.Fatalf("PACA_SITES_PUBLIC_IP=%q: want error, got %v", bad, err)
 		}
 	}
 }

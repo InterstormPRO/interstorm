@@ -765,6 +765,22 @@ const (
 	// CodeSiteNoRepository indicates the operation needs a Git repository
 	// linked to the site (the agent workspace commit pushes to it).
 	CodeSiteNoRepository Code = "SITE_NO_REPOSITORY"
+	// CodeSiteImportURLInvalid indicates the import source is not a public http(s) URL with a host (slice L).
+	CodeSiteImportURLInvalid Code = "SITE_IMPORT_URL_INVALID"
+	// CodeSiteImportUnreachable indicates the import source could not be read — refused, timed out, non-2xx or oversized (slice L).
+	CodeSiteImportUnreachable Code = "SITE_IMPORT_UNREACHABLE"
+	// CodeSiteImportNothingDiscovered indicates the source announces no importable pages, so the wizard has no tree to show (slice L).
+	CodeSiteImportNothingDiscovered Code = "SITE_IMPORT_NOTHING_DISCOVERED"
+	// CodeSiteImportRobotsBlocked indicates the source's robots.txt disallows importing the selected pages (slice L).
+	CodeSiteImportRobotsBlocked Code = "SITE_IMPORT_ROBOTS_BLOCKED"
+	// CodeSiteImportPagesInvalid indicates an import request with no pages, pages off the source site, or more pages than one pass may take (slice L).
+	CodeSiteImportPagesInvalid Code = "SITE_IMPORT_PAGES_INVALID"
+	// CodeSiteImportNotFound indicates the requested import ledger row does not exist for this site (slice L).
+	CodeSiteImportNotFound Code = "SITE_IMPORT_NOT_FOUND"
+	// CodeSiteImportInProgress indicates the site already has an import awaiting or mid-pass (slice L).
+	CodeSiteImportInProgress Code = "SITE_IMPORT_IN_PROGRESS"
+	// CodeSiteImportFailed indicates the import pass could not write the selection at all (slice L).
+	CodeSiteImportFailed Code = "SITE_IMPORT_FAILED"
 
 	// --- Project export errors -------------------------------------------------
 

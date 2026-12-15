@@ -23,6 +23,7 @@ type fakeSiteRepo struct {
 	sites    map[uuid.UUID]*sitedom.Site
 	targets  map[uuid.UUID]*sitedom.SitePublishTarget
 	deploys  map[uuid.UUID]*sitedom.SiteDeploy
+	imports  map[uuid.UUID]*sitedom.SiteImport
 	envLinks map[uuid.UUID]*uuid.UUID
 	schemas  map[uuid.UUID]*sitedom.ContentSchemaDump
 
@@ -40,6 +41,7 @@ func newFakeSiteRepo() *fakeSiteRepo {
 		sites:    map[uuid.UUID]*sitedom.Site{},
 		targets:  map[uuid.UUID]*sitedom.SitePublishTarget{},
 		deploys:  map[uuid.UUID]*sitedom.SiteDeploy{},
+		imports:  map[uuid.UUID]*sitedom.SiteImport{},
 		envLinks: map[uuid.UUID]*uuid.UUID{},
 		schemas:  map[uuid.UUID]*sitedom.ContentSchemaDump{},
 	}
@@ -336,6 +338,81 @@ func (f *fakeSiteRepo) FindDeployByID(_ context.Context, id uuid.UUID) (*sitedom
 	}
 	c := *d
 	return &c, nil
+}
+
+// The import ledger methods mirror the deploy ones: the pass updates its row
+// from its own goroutine while tests poll it, so the same mu and the same
+// copy-instead-of-store posture apply (slice L).
+func (f *fakeSiteRepo) CreateSiteImport(_ context.Context, imp *sitedom.SiteImport) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := *imp
+	c.Pages = append([]sitedom.SiteImportPageResult(nil), imp.Pages...)
+	f.imports[imp.ID] = &c
+	return nil
+}
+
+func (f *fakeSiteRepo) UpdateSiteImport(_ context.Context, imp *sitedom.SiteImport) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c := *imp
+	c.Pages = append([]sitedom.SiteImportPageResult(nil), imp.Pages...)
+	f.imports[imp.ID] = &c
+	return nil
+}
+
+func (f *fakeSiteRepo) FindSiteImportByID(_ context.Context, id uuid.UUID) (*sitedom.SiteImport, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	imp, ok := f.imports[id]
+	if !ok {
+		return nil, sitedom.ErrImportNotFound
+	}
+	c := *imp
+	return &c, nil
+}
+
+func (f *fakeSiteRepo) ListSiteImports(_ context.Context, siteID uuid.UUID, limit, offset int) ([]*sitedom.SiteImport, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []*sitedom.SiteImport
+	for _, imp := range f.imports {
+		if imp.SiteID == siteID {
+			c := *imp
+			out = append(out, &c)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	if offset >= len(out) {
+		return nil, nil
+	}
+	out = out[offset:]
+	if limit > 0 && len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func (f *fakeSiteRepo) HasRunningSiteImport(_ context.Context, siteID uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, imp := range f.imports {
+		if imp.SiteID == siteID && (imp.Status == sitedom.ImportStatusPending || imp.Status == sitedom.ImportStatusRunning) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// importSnapshot returns a copy of one import ledger row for test polling.
+func (f *fakeSiteRepo) importSnapshot(id uuid.UUID) (sitedom.SiteImport, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	imp, ok := f.imports[id]
+	if !ok {
+		return sitedom.SiteImport{}, false
+	}
+	return *imp, true
 }
 
 // -------------------------------------------------------------------------

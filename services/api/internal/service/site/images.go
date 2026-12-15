@@ -128,6 +128,23 @@ func (s *Service) UploadSiteImage(ctx context.Context, projectID, siteID uuid.UU
 // them into public/images, and the write auto-commits when the site has a Git
 // repository linked — the same path for a manual upload and an AI generation.
 func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name string, raw []byte) (*sitedom.SiteImage, error) {
+	image, err := s.writeImage(ctx, site, env, dir, name, raw)
+	if err != nil {
+		return nil, err
+	}
+	if site.RepositoryID != nil {
+		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
+			return nil, err
+		}
+	}
+	return image, nil
+}
+
+// writeImage is stageAndWriteImage without the commit — the import pass
+// (slice L) lands a dozen pictures per page and commits once at the end, so
+// the repository history says "imported this site" instead of one commit per
+// file.
+func (s *Service) writeImage(ctx context.Context, site *sitedom.Site, env *environmentdom.Environment, dir, name string, raw []byte) (*sitedom.SiteImage, error) {
 	// Chunked staging: the first append truncates, the rest append.
 	b64 := base64.StdEncoding.EncodeToString(raw)
 	for start := 0; start < len(b64); start += imageChunkBytes {
@@ -161,11 +178,6 @@ func (s *Service) stageAndWriteImage(ctx context.Context, site *sitedom.Site, en
 	}
 	if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &written); err != nil {
 		return nil, fmt.Errorf("%w: malformed write output: %v", sitedom.ErrContentExecFailed, err)
-	}
-	if site.RepositoryID != nil {
-		if _, err := s.autoCommitContent(ctx, site, env, dir, "content: update "+siteImagesDir+"/"+name); err != nil {
-			return nil, err
-		}
 	}
 	return &sitedom.SiteImage{Name: written.Name, URL: "/images/" + written.Name, Size: written.Size}, nil
 }

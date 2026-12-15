@@ -446,6 +446,19 @@ const collection = process.argv[2];
 const rel = process.argv[3];
 const payload = JSON.parse(Buffer.from(process.argv[4], 'base64').toString('utf8'));
 
+// Optional markdown body (growth-plan slice L, the import pass): '@path' reads
+// a staged file — a page's prose is far larger than one exec argument may
+// carry — anything else is inline base64. Absent means 'keep the file's body',
+// which is what the CMS editor sends: it edits frontmatter only.
+let bodyArg = null;
+if (process.argv[5]) {
+  if (process.argv[5].startsWith('@')) {
+    bodyArg = fs.readFileSync(process.argv[5].slice(1), 'utf8');
+  } else {
+    bodyArg = Buffer.from(process.argv[5], 'base64').toString('utf8');
+  }
+}
+
 if (!rel || rel.startsWith('/') || rel.split('/').includes('..') || rel.includes('\\')) {
   console.error('invalid entry path');
   process.exit(1);
@@ -487,14 +500,14 @@ if (ext === '.json') {
   }
   atomicWrite(target, JSON.stringify(orderLike(oldData, payload), null, 2) + '\n');
 } else if (ext === '.md' || ext === '.mdx') {
-  let body = '';
+  let body = bodyArg === null ? '' : bodyArg;
   let oldFm = null;
   if (fs.existsSync(target)) {
     const text = fs.readFileSync(target, 'utf8');
     const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
     if (m) {
       oldFm = m[1];
-      body = text.slice(m[0].length);
+      if (bodyArg === null) body = text.slice(m[0].length);
     }
   }
   const fm = oldFm === null ? serializeFrontmatter(payload) : mergeFrontmatter(oldFm, payload);

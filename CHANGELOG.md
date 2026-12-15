@@ -84,6 +84,21 @@ the released version with its date.
   the user created first (the Git providers expose no create-repository API),
   and `duplicate_site` is the same entry for agents. Migration `000138`
   records the provenance as `clone_from_site_id`; `sites:write` gates it.
+- **An existing site can be moved in by URL.** Import begins with an address: the
+  product reads `robots.txt`, follows the sitemap it declares (falling back to the
+  usual locations), and returns the result as a page tree — catalog pages kept as
+  nodes with their children nested under them, disallowed paths never offered — so
+  the user ticks the pages they want instead of taking a whole site. The crawl
+  itself runs off the request path over a `site_imports` ledger row that the UI
+  polls: each chosen page is fetched, reduced to headings, paragraphs, lists,
+  links and pictures by a structural extractor, its images are pulled from the
+  origin and rewritten to local paths, and the page is appended to one content
+  collection of an already-provisioned starter site, committed once at the end.
+  Nothing overwrites what the starter wrote, and a page that fails is reported on
+  its own row while the rest continue. Only the origin host is ever contacted,
+  `robots.txt` is re-read before the first byte of the crawl, and page, document
+  and byte budgets bound the walk; loopback stays unreachable. Migration `000139`
+  holds the ledger; `sites:write` gates discovery, the import and its history.
 
 ## [1.0.0] — 2026-12-13
 

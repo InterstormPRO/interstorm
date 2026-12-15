@@ -21,6 +21,7 @@ import (
 	environmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/environment"
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
 	"github.com/InterstormPRO/interstorm/services/api/internal/events"
+	"github.com/InterstormPRO/interstorm/services/api/internal/platform/netguard"
 	"github.com/InterstormPRO/interstorm/services/api/internal/platform/secret"
 	activitysvc "github.com/InterstormPRO/interstorm/services/api/internal/service/activity"
 )
@@ -110,6 +111,12 @@ type Service struct {
 	// vhost on it. Optional — unset keeps the wizard off.
 	sshWebServers sshWebServerClient
 
+	// importHTTP is the import pass's outbound client (slice L, decision 13).
+	// It defaults to the SSRF-safe client — a site URL is user input, and the
+	// product must not turn into a probe of the network it runs in — and is
+	// replaced in tests, where the source answers from a loopback server.
+	importHTTP importHTTP
+
 	// autoDeployInFlight guards the auto-deploy trigger (slice G): one
 	// build per site at a time — a push burst during a running pass skips
 	// instead of queueing. Keyed by site ID, value always true.
@@ -120,12 +127,13 @@ type Service struct {
 // service (CreateSite creates the site's static environment through it).
 func New(repo sitedom.Repository, envs environmentdom.EnvironmentService) *Service {
 	return &Service{
-		repo:      repo,
-		envs:      envs,
-		activity:  activitysvc.Discard,
-		now:       time.Now,
-		dnsLookup: defaultDNSLookup,
-		tlsProbe:  defaultTLSProbe,
+		repo:       repo,
+		envs:       envs,
+		activity:   activitysvc.Discard,
+		now:        time.Now,
+		dnsLookup:  defaultDNSLookup,
+		tlsProbe:   defaultTLSProbe,
+		importHTTP: netguard.NewSafeHTTPClient(importClientTimeout),
 	}
 }
 

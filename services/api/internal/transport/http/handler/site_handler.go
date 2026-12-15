@@ -840,6 +840,117 @@ func (h *SiteHandler) RollbackDeploy(w http.ResponseWriter, r *http.Request) {
 	presenter.Created(w, r, dto.DeployFromEntity(deploy))
 }
 
+// DiscoverSiteImport handles POST /projects/:projectId/sites/:siteId/imports/
+// discover — the import wizard's first step (slice L, decision 13): read the
+// source's robots.txt and the sitemaps it announces and answer with the page
+// tree to check boxes against. Only those documents are fetched, so the call
+// stays inside the server's write deadline; the page bodies travel later, on
+// the import's own path.
+func (h *SiteHandler) DiscoverSiteImport(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.DiscoverImportRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
+		return
+	}
+	pages, err := h.svc.DiscoverSiteImport(r.Context(), projectID, siteID, req.SourceURL)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.DiscoverImportResponse{SourceURL: req.SourceURL, Pages: pages})
+}
+
+// StartSiteImport handles POST /projects/:projectId/sites/:siteId/imports —
+// the wizard's selection. The ledger row is created pending and the crawl-
+// plus-write pass runs off the request path; clients poll the import row (or
+// the list below) for the terminal status, exactly like PublishSite.
+func (h *SiteHandler) StartSiteImport(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	var req dto.ImportSiteRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, err.Error()))
+		return
+	}
+	callerID, _ := middleware.ActorIDFromContext(r.Context())
+	imp, err := h.svc.StartSiteImport(r.Context(), projectID, siteID, sitedom.ImportSiteInput{
+		SourceURL:  req.SourceURL,
+		Pages:      req.Pages,
+		Collection: req.Collection,
+		CreatedBy:  &callerID,
+	})
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.Created(w, r, dto.SiteImportFromEntity(imp))
+}
+
+// ListSiteImports handles GET /projects/:projectId/sites/:siteId/imports — one
+// page of the site's import history, newest first:
+//   - page_size=<1-100>  (default 30)
+//   - page=<n>           1-indexed page (default 1)
+func (h *SiteHandler) ListSiteImports(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	pageSize, err := parsePageSize(r, 30, 100)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	page, err := parsePage(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	imports, err := h.svc.ListSiteImports(r.Context(), projectID, siteID, pageSize, pageOffset(page, pageSize))
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	resp := make([]dto.SiteImportResponse, 0, len(imports))
+	for _, imp := range imports {
+		resp = append(resp, dto.SiteImportFromEntity(imp))
+	}
+	presenter.OK(w, r, map[string]any{
+		"items":     resp,
+		"page_size": pageSize,
+		"page":      page,
+	})
+}
+
+// GetSiteImport handles GET /projects/:projectId/sites/:siteId/imports/
+// :importId — one ledger row, the wizard's polling target while the pass runs.
+func (h *SiteHandler) GetSiteImport(w http.ResponseWriter, r *http.Request) {
+	projectID, siteID, err := h.parseSite(r)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	importID, err := parseParamUUID(r, "importId")
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	imp, err := h.svc.GetSiteImport(r.Context(), projectID, siteID, importID)
+	if err != nil {
+		presenter.Error(w, r, err)
+		return
+	}
+	presenter.OK(w, r, dto.SiteImportFromEntity(imp))
+}
+
 // GetLeads handles GET /projects/:projectId/sites/:siteId/leads — the site's
 // lead intake (slice D): the webhook node the site's form posts to, its path
 // under /api/v1, the token (unsealed for this caller) and the newest runs.

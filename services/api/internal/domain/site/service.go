@@ -163,6 +163,25 @@ type Service interface {
 	// turn that edited files in the environment finalizes through it and the
 	// auto-deploy trigger picks the push up. Reports whether a commit landed.
 	CommitSiteWorkspace(ctx context.Context, projectID, siteID uuid.UUID, message string) (bool, error)
+
+	// --- Import by URL (slice L — decision 13) ---
+
+	// DiscoverSiteImport reads the source site's robots.txt and sitemap.xml
+	// and returns the page tree the wizard shows checkboxes for. It is
+	// synchronous but bounded: one robots.txt, one sitemap (one level of
+	// sitemap index), no page bodies. Catalog paths are announced with
+	// ImportPageKindCatalog so the user can pick a section's index without
+	// committing to everything under it.
+	DiscoverSiteImport(ctx context.Context, projectID, siteID uuid.UUID, rawURL string) ([]SiteImportPage, error)
+	// StartSiteImport writes the ledger row for the selected pages and returns
+	// immediately — the crawl-plus-write pass runs off the request path over
+	// the row, the same shape as Publish. The caller polls GetSiteImport.
+	StartSiteImport(ctx context.Context, projectID, siteID uuid.UUID, in ImportSiteInput) (*SiteImport, error)
+	// GetSiteImport returns one ledger row of the site (ErrImportNotFound
+	// when it belongs to another site).
+	GetSiteImport(ctx context.Context, projectID, siteID, importID uuid.UUID) (*SiteImport, error)
+	// ListSiteImports returns one page of a site's imports, newest first.
+	ListSiteImports(ctx context.Context, projectID, siteID uuid.UUID, limit, offset int) ([]*SiteImport, error)
 }
 
 // --- Input types ---

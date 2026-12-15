@@ -1781,6 +1781,15 @@ func New(deps Deps) http.Handler {
 						// environment, domain and lead intake. It creates a
 						// site, so it sits on sites:write like the POST.
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/duplicate", deps.Site.DuplicateSite)
+						// Import by URL (slice L, decision 13): discovery reads the
+						// source's robots.txt and sitemaps, the POST starts the
+						// background pass that writes the selected pages into a
+						// content collection. Both touch the workspace, so they sit
+						// on sites:write; the ledger reads under sites:read.
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/imports/discover", deps.Site.DiscoverSiteImport)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/imports", deps.Site.StartSiteImport)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/imports", deps.Site.ListSiteImports)
+						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/imports/{importId}", deps.Site.GetSiteImport)
 						// Hosting (slice F): the hosting mode selector ('paca' |
 						// 'external'), the domain and the public URL. It shapes
 						// where the site is served from, so it sits on

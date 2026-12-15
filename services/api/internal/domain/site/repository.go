@@ -14,6 +14,7 @@ type Repository interface {
 	SiteRepository
 	SitePublishTargetRepository
 	SiteDeployRepository
+	SiteImportRepository
 	ContentSchemaRepository
 }
 

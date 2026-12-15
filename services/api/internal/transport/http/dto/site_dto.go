@@ -474,3 +474,71 @@ func LeadRunFromEntity(run *automationdom.Run) LeadRunResponse {
 type LeadTokenResponse struct {
 	Token string `json:"token"`
 }
+
+// =========================================================================
+// Site import by URL (growth-plan slice L, decision 13)
+// =========================================================================
+
+// DiscoverImportRequest is the body for POST /projects/:projectId/sites/
+// :siteId/imports/discover — the origin whose robots.txt and sitemaps the
+// product reads to build the wizard's page tree.
+type DiscoverImportRequest struct {
+	SourceURL string `json:"source_url"`
+}
+
+// ImportSiteRequest is the body for POST /projects/:projectId/sites/:siteId/
+// imports — the wizard's selection. source_url is the origin the pages come
+// from (the same one discovery was run against), pages are the absolute URLs
+// or site paths the user checked, and collection names the content collection
+// to write into (empty — the service picks the site's first one).
+type ImportSiteRequest struct {
+	SourceURL  string   `json:"source_url"`
+	Pages      []string `json:"pages"`
+	Collection string   `json:"collection"`
+}
+
+// DiscoverImportResponse is what discovery answers with: the page tree the
+// wizard renders checkboxes for, in shallow-first order. Pages carries the
+// domain's own json shape — path, depth, parent and the page/catalog kind are
+// what the tree needs, nothing here restates them.
+type DiscoverImportResponse struct {
+	SourceURL string                   `json:"source_url"`
+	Pages     []sitedom.SiteImportPage `json:"pages"`
+}
+
+// SiteImportResponse is one import ledger row: the source, the destination
+// collection as the pass resolved it, the counters the wizard polls and the
+// per-page report. A row that ended in failure carries error_message; an
+// individual skipped page carries its own error inside pages.
+type SiteImportResponse struct {
+	ID            uuid.UUID                      `json:"id"`
+	SiteID        uuid.UUID                      `json:"site_id"`
+	SourceURL     string                         `json:"source_url"`
+	Collection    string                         `json:"collection"`
+	Status        string                         `json:"status"`
+	TotalCount    int                            `json:"total_count"`
+	ImportedCount int                            `json:"imported_count"`
+	Pages         []sitedom.SiteImportPageResult `json:"pages"`
+	ErrorMessage  *string                        `json:"error_message"`
+	CreatedBy     *uuid.UUID                     `json:"created_by"`
+	CreatedAt     time.Time                      `json:"created_at"`
+	UpdatedAt     time.Time                      `json:"updated_at"`
+}
+
+// SiteImportFromEntity maps a SiteImport to its response view.
+func SiteImportFromEntity(imp *sitedom.SiteImport) SiteImportResponse {
+	return SiteImportResponse{
+		ID:            imp.ID,
+		SiteID:        imp.SiteID,
+		SourceURL:     imp.SourceURL,
+		Collection:    imp.Collection,
+		Status:        imp.Status,
+		TotalCount:    imp.TotalCount,
+		ImportedCount: imp.ImportedCount,
+		Pages:         imp.Pages,
+		ErrorMessage:  imp.ErrorMessage,
+		CreatedBy:     imp.CreatedBy,
+		CreatedAt:     imp.CreatedAt,
+		UpdatedAt:     imp.UpdatedAt,
+	}
+}

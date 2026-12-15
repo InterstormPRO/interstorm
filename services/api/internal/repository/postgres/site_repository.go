@@ -88,6 +88,24 @@ type siteDeployRecord struct {
 	UpdatedAt    time.Time `db:"updated_at"`
 }
 
+// siteImportRecord is one row of the import ledger (slice L, migration
+// 000139). Pages is the per-page report as JSONB — the shape the wizard
+// renders while the pass runs.
+type siteImportRecord struct {
+	ID            string          `db:"id"`
+	SiteID        string          `db:"site_id"`
+	SourceURL     string          `db:"source_url"`
+	Collection    string          `db:"collection"`
+	Status        string          `db:"status"`
+	TotalCount    int             `db:"total_count"`
+	ImportedCount int             `db:"imported_count"`
+	Pages         json.RawMessage `db:"pages"`
+	ErrorMessage  *string         `db:"error_message"`
+	CreatedBy     *string         `db:"created_by"`
+	CreatedAt     time.Time       `db:"created_at"`
+	UpdatedAt     time.Time       `db:"updated_at"`
+}
+
 // -------------------------------------------------------------------------
 // Repository
 // -------------------------------------------------------------------------
@@ -114,6 +132,9 @@ const siteCols = `id, project_id, name, slug, starter, clone_from_site_id, repos
 const sitePublishTargetCols = `id, project_id, name, kind, config, secret, created_by, created_at, updated_at, deleted_at`
 
 const siteDeployCols = `id, site_id, target_id, commit_sha, rollback_of, status, error_message, created_by, created_at, updated_at`
+
+const siteImportCols = `id, site_id, source_url, collection, status, total_count, imported_count, pages,
+	error_message, created_by, created_at, updated_at`
 
 // -------------------------------------------------------------------------
 // Sites
@@ -527,6 +548,82 @@ func (r *SiteRepository) UpdateDeployStatus(ctx context.Context, id uuid.UUID, s
 }
 
 // -------------------------------------------------------------------------
+// Imports (slice L)
+// -------------------------------------------------------------------------
+
+// CreateSiteImport inserts an import ledger row in its initial status. Every
+// column is listed explicitly — the status CHECK would reject the empty
+// string the Go zero value carries, and relying on the column default would
+// hide that from the caller.
+func (r *SiteRepository) CreateSiteImport(ctx context.Context, imp *sitedom.SiteImport) error {
+	rec := siteImportToRecord(imp)
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO site_imports (id, site_id, source_url, collection, status, total_count, imported_count, pages, error_message, created_by, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+		rec.ID, rec.SiteID, rec.SourceURL, rec.Collection, rec.Status, rec.TotalCount, rec.ImportedCount, rec.Pages, rec.ErrorMessage, rec.CreatedBy, rec.CreatedAt, rec.UpdatedAt,
+	)
+	return err
+}
+
+// UpdateSiteImport writes the pass's progress: status, counts, the resolved
+// collection, the page report and the outcome message.
+func (r *SiteRepository) UpdateSiteImport(ctx context.Context, imp *sitedom.SiteImport) error {
+	rec := siteImportToRecord(imp)
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE site_imports
+		SET status = $2, collection = $3, total_count = $4, imported_count = $5,
+		    pages = $6, error_message = $7, updated_at = $8
+		WHERE id = $1`,
+		imp.ID.String(), rec.Status, rec.Collection, rec.TotalCount, rec.ImportedCount, rec.Pages, rec.ErrorMessage, rec.UpdatedAt,
+	)
+	return err
+}
+
+// FindSiteImportByID returns one ledger row (ErrImportNotFound when missing).
+func (r *SiteRepository) FindSiteImportByID(ctx context.Context, id uuid.UUID) (*sitedom.SiteImport, error) {
+	var rec siteImportRecord
+	err := r.db.GetContext(ctx, &rec, `SELECT `+siteImportCols+` FROM site_imports WHERE id = $1`, id.String())
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, sitedom.ErrImportNotFound
+		}
+		return nil, err
+	}
+	return siteImportFromRecord(rec), nil
+}
+
+// ListSiteImports returns one page of a site's imports, newest first.
+func (r *SiteRepository) ListSiteImports(ctx context.Context, siteID uuid.UUID, limit, offset int) ([]*sitedom.SiteImport, error) {
+	if limit <= 0 {
+		limit = 30
+	}
+	var recs []siteImportRecord
+	err := r.db.SelectContext(ctx, &recs, `SELECT `+siteImportCols+` FROM site_imports
+		WHERE site_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2 OFFSET $3`,
+		siteID.String(), limit, offset)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*sitedom.SiteImport, 0, len(recs))
+	for i := range recs {
+		out = append(out, siteImportFromRecord(recs[i]))
+	}
+	return out, nil
+}
+
+// HasRunningSiteImport reports whether the site has a row awaiting or mid-
+// pass — the second import request's refusal (ErrImportInFlight).
+func (r *SiteRepository) HasRunningSiteImport(ctx context.Context, siteID uuid.UUID) (bool, error) {
+	var count int
+	err := r.db.GetContext(ctx, &count, `SELECT COUNT(*) FROM site_imports WHERE site_id = $1 AND status = ANY($2)`,
+		siteID.String(), []string{sitedom.ImportStatusPending, sitedom.ImportStatusRunning})
+	if err != nil {
+		return false, err
+	}
+	return count > 0, nil
+}
+
+// -------------------------------------------------------------------------
 // record <-> domain
 // -------------------------------------------------------------------------
 
@@ -686,5 +783,52 @@ func siteDeployToRecord(d *sitedom.SiteDeploy) siteDeployRecord {
 		CreatedBy:    uuidPtrString(d.CreatedBy),
 		CreatedAt:    d.CreatedAt,
 		UpdatedAt:    d.UpdatedAt,
+	}
+}
+
+// siteImportFromRecord decodes one ledger row; a malformed pages column
+// degrades to an empty report rather than failing the read — the wizard would
+// rather show the counters than error out.
+func siteImportFromRecord(rec siteImportRecord) *sitedom.SiteImport {
+	pages := make([]sitedom.SiteImportPageResult, 0)
+	if len(rec.Pages) > 0 {
+		_ = json.Unmarshal(rec.Pages, &pages)
+	}
+	return &sitedom.SiteImport{
+		ID:            mustParseUUID(rec.ID),
+		SiteID:        mustParseUUID(rec.SiteID),
+		SourceURL:     rec.SourceURL,
+		Collection:    rec.Collection,
+		Status:        rec.Status,
+		TotalCount:    rec.TotalCount,
+		ImportedCount: rec.ImportedCount,
+		Pages:         pages,
+		ErrorMessage:  rec.ErrorMessage,
+		CreatedBy:     parseUUIDPtr(rec.CreatedBy),
+		CreatedAt:     rec.CreatedAt,
+		UpdatedAt:     rec.UpdatedAt,
+	}
+}
+
+// siteImportToRecord encodes the page report; the column is NOT NULL, so an
+// unfinished report writes "[]" instead of a NULL.
+func siteImportToRecord(imp *sitedom.SiteImport) siteImportRecord {
+	pages, err := json.Marshal(imp.Pages)
+	if err != nil || len(pages) == 0 || string(pages) == "null" {
+		pages = []byte("[]")
+	}
+	return siteImportRecord{
+		ID:            imp.ID.String(),
+		SiteID:        imp.SiteID.String(),
+		SourceURL:     imp.SourceURL,
+		Collection:    imp.Collection,
+		Status:        imp.Status,
+		TotalCount:    imp.TotalCount,
+		ImportedCount: imp.ImportedCount,
+		Pages:         json.RawMessage(pages),
+		ErrorMessage:  imp.ErrorMessage,
+		CreatedBy:     uuidPtrString(imp.CreatedBy),
+		CreatedAt:     imp.CreatedAt,
+		UpdatedAt:     imp.UpdatedAt,
 	}
 }

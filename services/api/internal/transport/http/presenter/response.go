@@ -833,6 +833,23 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusBadGateway, apierr.CodeImageGenFailed
 	case errors.Is(err, sitedom.ErrSiteRepositoryNotLinked):
 		return http.StatusBadRequest, apierr.CodeSiteNoRepository
+	// --- Site import errors (slice L, decision 13) -----------------------------
+	case errors.Is(err, sitedom.ErrImportURLInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteImportURLInvalid
+	case errors.Is(err, sitedom.ErrImportUnreachable):
+		return http.StatusBadGateway, apierr.CodeSiteImportUnreachable
+	case errors.Is(err, sitedom.ErrImportNothingDiscovered):
+		return http.StatusUnprocessableEntity, apierr.CodeSiteImportNothingDiscovered
+	case errors.Is(err, sitedom.ErrImportBlockedByRobots):
+		return http.StatusForbidden, apierr.CodeSiteImportRobotsBlocked
+	case errors.Is(err, sitedom.ErrImportPagesInvalid):
+		return http.StatusBadRequest, apierr.CodeSiteImportPagesInvalid
+	case errors.Is(err, sitedom.ErrImportNotFound):
+		return http.StatusNotFound, apierr.CodeSiteImportNotFound
+	case errors.Is(err, sitedom.ErrImportInFlight):
+		return http.StatusConflict, apierr.CodeSiteImportInProgress
+	case errors.Is(err, sitedom.ErrImportFailed):
+		return http.StatusBadGateway, apierr.CodeSiteImportFailed
 	// --- Automation errors -----------------------------------------------------
 	case errors.Is(err, automationdom.ErrNotFound):
 		return http.StatusNotFound, apierr.CodeAutomationNotFound

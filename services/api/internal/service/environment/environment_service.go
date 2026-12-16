@@ -79,6 +79,17 @@ const aiAgentHTTPTimeout = 30 * time.Second
 // immediately — this ceiling only matters as a worst-case bound.
 const aiAgentProvisionHTTPTimeout = 10 * time.Minute
 
+// aiAgentExecHTTPTimeout bounds ExecInEnvironment's call into agent-runner.
+// Unlike the fast endpoints above, exec runs platform-owned background work
+// inside the environment: the site-provisioning worker scaffolds an Astro
+// starter (npm create astro --install takes minutes on a cold cache) and
+// publishing ships `npm run build` plus the dist tar through the same call.
+// The 30s fast-call budget cancels such commands mid-flight — the client
+// timeout aborts the request and agent-runner's docker exec inspect goes
+// with it. Sized like aiAgentProvisionHTTPTimeout: a worst-case ceiling for
+// platform work, not an expected duration.
+const aiAgentExecHTTPTimeout = 10 * time.Minute
+
 // maxSlugAttempts bounds the collision-retry loop below so a pathological
 // run of collisions can't spin forever.
 const maxSlugAttempts = 50
@@ -101,6 +112,10 @@ type Service struct {
 	aiAgentURL         string
 	aiAgentInternalKey string
 	httpClient         *http.Client
+	// execClient is the same internal-agent-runner client with the exec
+	// budget (aiAgentExecHTTPTimeout) — exec commands run for minutes, so
+	// only ExecInEnvironment uses it (see that method's doc comment).
+	execClient *http.Client
 	// redisClient backs callEnvironmentCommand's BRPop wait on
 	// agent-runner's reply — see that method's own doc comment. Required
 	// only for the 3 calls that use it (create/start/restart-ports); every
@@ -139,6 +154,7 @@ func New(repo environmentdom.Repository, aiAgentURL, aiAgentInternalKey string) 
 		aiAgentURL:         aiAgentURL,
 		aiAgentInternalKey: aiAgentInternalKey,
 		httpClient:         &http.Client{Timeout: aiAgentHTTPTimeout},
+		execClient:         &http.Client{Timeout: aiAgentExecHTTPTimeout},
 		activity:           activitysvc.Discard,
 	}
 }
@@ -1116,6 +1132,10 @@ func (s *Service) VerifyCLIAuth(ctx context.Context, projectID, environmentID uu
 // filesystem to run in otherwise (ErrEnvironmentNotRunning). A non-zero
 // exit code is returned as data, not an error — only a transport/exec
 // failure is an error, mirroring agent-runner's own split.
+//
+// Runs on execClient (aiAgentExecHTTPTimeout), not the fast-call client:
+// scaffolding and building run for minutes, and the 30s budget would
+// cancel them mid-flight.
 func (s *Service) ExecInEnvironment(ctx context.Context, projectID, environmentID uuid.UUID, cmd []string) (string, int, error) {
 	env, err := s.repo.FindVisibleEnvironmentInProject(ctx, projectID, environmentID)
 	if err != nil {
@@ -1127,7 +1147,7 @@ func (s *Service) ExecInEnvironment(ctx context.Context, projectID, environmentI
 
 	reqBody := internalExecRequest{BackendRef: *env.BackendRef, Cmd: cmd}
 	var resp internalExecResponse
-	if err := s.callInternal(ctx, s.httpClient, http.MethodPost, "/internal/environments/"+env.ID.String()+"/exec", reqBody, &resp); err != nil {
+	if err := s.callInternal(ctx, s.execClient, http.MethodPost, "/internal/environments/"+env.ID.String()+"/exec", reqBody, &resp); err != nil {
 		return "", 0, fmt.Errorf("agent-runner: exec in environment: %w", err)
 	}
 	return resp.Output, resp.ExitCode, nil

@@ -128,6 +128,16 @@ func leadTargetProject(site *sitedom.Site) uuid.UUID {
 	return site.ProjectID
 }
 
+// leadTagsOrEmpty keeps the intake's tag list a JSON array even when the
+// site routes no extra tags: the web client joins intake.tags
+// unconditionally, so a null there crashes the site detail page.
+func leadTagsOrEmpty(tags []string) []string {
+	if tags == nil {
+		return []string{}
+	}
+	return tags
+}
+
 // leadTaskTags is the tag set every lead task carries: the site-lead marker
 // plus whatever the site's routing adds.
 func leadTaskTags(site *sitedom.Site) []string {
@@ -150,7 +160,7 @@ func (s *Service) LeadIntake(ctx context.Context, projectID, siteID uuid.UUID) (
 			NodeID:          *site.IngestNodeID,
 			WebhookPath:     leadWebhookPathPrefix + site.IngestNodeID.String(),
 			TargetProjectID: target,
-			Tags:            site.LeadTags,
+			Tags:            leadTagsOrEmpty(site.LeadTags),
 			AssigneeID:      site.LeadAssigneeID,
 		}
 		if site.LeadSealedToken != nil && *site.LeadSealedToken != "" {
@@ -496,7 +506,7 @@ func (s *Service) provisionLeadIntake(ctx context.Context, site *sitedom.Site) (
 		HasToken:        token != "",
 		InboxTaskID:     &inbox.ID,
 		TargetProjectID: target,
-		Tags:            site.LeadTags,
+		Tags:            leadTagsOrEmpty(site.LeadTags),
 		AssigneeID:      site.LeadAssigneeID,
 	}, nil
 }

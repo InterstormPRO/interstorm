@@ -71,7 +71,7 @@ export function SiteLeadsPanel({
 		setRoutingProject(
 			intake.target_project_id === projectId ? "" : intake.target_project_id,
 		);
-		setRoutingTags(intake.tags.join(", "));
+		setRoutingTags((intake.tags ?? []).join(", "));
 		setRoutingAssignee(intake.assignee_id ?? "");
 	}, [intake, projectId]);
 

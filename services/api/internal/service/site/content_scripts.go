@@ -16,11 +16,13 @@ package sitesvc
 //     base/pattern, and z comes from the project's own zod (astro's
 //     dependency, always present in node_modules).
 //
-//   - The collection config is TypeScript. Node >= 23 strips types on
-//     import; older runtimes (the agent-server image ships node 22) fall
-//     back to the esbuild binary vite ships. Both paths import the config
-//     through the same hook, so a config written for Astro works for the
-//     dump unchanged.
+//   - The collection config is TypeScript. Node strips types natively on
+//     import from 22.18 / 23.6 on; only older runtimes fall back to an
+//     esbuild transpile — and current Astro starters ship no esbuild at
+//     all (vite runs on rolldown), so a missing binary degrades to the
+//     native import attempt instead of crashing with ENOENT. Both paths
+//     import the config through the same hook, so a config written for
+//     Astro works for the dump unchanged.
 
 // contentScriptsDir is where the scripts land inside the environment.
 const contentScriptsDir = "/tmp/paca-site-content"
@@ -207,14 +209,20 @@ async function loadCollections(configPath) {
   let importPath = configPath;
   let tmpFile = null;
   if (configPath.endsWith('.ts')) {
-    const major = Number(process.versions.node.split('.')[0]);
-    if (major < 23) {
-      // Older node: transpile with the esbuild binary vite ships. The
-      // outfile sits next to the config so its relative imports resolve.
+    const parts = process.versions.node.split('.').map(Number);
+    const nativeTs = parts[0] > 22 || (parts[0] === 22 && parts[1] >= 18);
+    if (!nativeTs) {
+      // Older node: transpile with the esbuild binary when the project
+      // ships one. The outfile sits next to the config so its relative
+      // imports resolve. Current starters bundle no esbuild (vite runs on
+      // rolldown), so a missing binary falls through to the native import
+      // below instead of crashing the dump with ENOENT.
       const esbuild = path.join(process.cwd(), 'node_modules', '.bin', 'esbuild');
-      tmpFile = configPath.slice(0, -3) + '.paca-tmp.mjs';
-      execFileSync(esbuild, [configPath, '--format=esm', '--outfile=' + tmpFile], { stdio: 'pipe' });
-      importPath = tmpFile;
+      if (fs.existsSync(esbuild)) {
+        tmpFile = configPath.slice(0, -3) + '.paca-tmp.mjs';
+        execFileSync(esbuild, [configPath, '--format=esm', '--outfile=' + tmpFile], { stdio: 'pipe' });
+        importPath = tmpFile;
+      }
     }
   }
   try {
@@ -343,12 +351,17 @@ async function loadCollections(configPath) {
   let importPath = configPath;
   let tmpFile = null;
   if (configPath.endsWith('.ts')) {
-    const major = Number(process.versions.node.split('.')[0]);
-    if (major < 23) {
+    const parts = process.versions.node.split('.').map(Number);
+    const nativeTs = parts[0] > 22 || (parts[0] === 22 && parts[1] >= 18);
+    if (!nativeTs) {
+      // Older node without native type stripping: esbuild when the project
+      // ships one, otherwise fall through to the native import attempt.
       const esbuild = path.join(process.cwd(), 'node_modules', '.bin', 'esbuild');
-      tmpFile = configPath.slice(0, -3) + '.paca-tmp.mjs';
-      execFileSync(esbuild, [configPath, '--format=esm', '--outfile=' + tmpFile], { stdio: 'pipe' });
-      importPath = tmpFile;
+      if (fs.existsSync(esbuild)) {
+        tmpFile = configPath.slice(0, -3) + '.paca-tmp.mjs';
+        execFileSync(esbuild, [configPath, '--format=esm', '--outfile=' + tmpFile], { stdio: 'pipe' });
+        importPath = tmpFile;
+      }
     }
   }
   try {

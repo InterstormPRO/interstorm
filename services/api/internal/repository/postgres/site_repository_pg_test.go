@@ -44,14 +44,15 @@ func (f *siteFx) environment(project uuid.UUID) uuid.UUID {
 func (f *siteFx) newSite(project uuid.UUID, name, slug string) *sitedom.Site {
 	now := time.Now().UTC().Truncate(time.Millisecond)
 	return &sitedom.Site{
-		ID:        uuid.New(),
-		ProjectID: project,
-		Name:      name,
-		Slug:      slug,
-		Starter:   "minimal",
-		Status:    sitedom.StatusCreating,
-		CreatedAt: now,
-		UpdatedAt: now,
+		ID:          uuid.New(),
+		ProjectID:   project,
+		Name:        name,
+		Slug:        slug,
+		Starter:     "minimal",
+		HostingMode: sitedom.HostingModePaca,
+		Status:      sitedom.StatusCreating,
+		CreatedAt:   now,
+		UpdatedAt:   now,
 	}
 }
 
@@ -214,6 +215,70 @@ func TestSiteRepositoryListAndCount(t *testing.T) {
 	}
 	if len(page) != 2 || page[0].ID != b.ID || page[1].ID != a.ID {
 		t.Fatalf("offset page mismatch: %+v", page)
+	}
+}
+
+// TestSiteRepositoryNullLeadTags pins the NULL lead_tags read path: a site
+// created without lead routing keeps the column NULL, and every read — find,
+// list, claim — must succeed. A plain json.RawMessage cannot hold a NULL, so
+// the scan used to fail on every sites SELECT (the "site not found" outage).
+func TestSiteRepositoryNullLeadTags(t *testing.T) {
+	db := newIAMPGTestDB(t)
+	repo := NewSiteRepository(db)
+	fx := newSiteFx(t, db)
+	ctx := t.Context()
+
+	project := fx.fx.project()
+	site := fx.newSite(project, "Leads", "leads")
+	if err := repo.CreateSite(ctx, site); err != nil {
+		t.Fatalf("CreateSite: %v", err)
+	}
+
+	// The column really is NULL — not an empty array.
+	var raw *json.RawMessage
+	if err := db.GetContext(ctx, &raw, `SELECT lead_tags FROM sites WHERE id = $1`, site.ID.String()); err != nil {
+		t.Fatalf("read raw lead_tags: %v", err)
+	}
+	if raw != nil {
+		t.Fatalf("a site without routing must keep lead_tags NULL, got %s", *raw)
+	}
+
+	got, err := repo.FindSiteByID(ctx, site.ID)
+	if err != nil {
+		t.Fatalf("FindSiteByID on a NULL lead_tags row: %v", err)
+	}
+	if got.LeadTags != nil {
+		t.Fatalf("LeadTags must read back nil, got %+v", got.LeadTags)
+	}
+
+	list, err := repo.ListSites(ctx, project, sitedom.SiteFilter{}, 10, 0)
+	if err != nil {
+		t.Fatalf("ListSites on a NULL lead_tags row: %v", err)
+	}
+	if len(list) != 1 {
+		t.Fatalf("ListSites = %d, want 1", len(list))
+	}
+
+	// Configured tags round-trip; clearing them returns the column to NULL.
+	if err := repo.SetSiteLeadRouting(ctx, site.ID, nil, []string{"vip", "web"}, nil); err != nil {
+		t.Fatalf("SetSiteLeadRouting: %v", err)
+	}
+	got, err = repo.FindSiteByID(ctx, site.ID)
+	if err != nil {
+		t.Fatalf("FindSiteByID with tags: %v", err)
+	}
+	if len(got.LeadTags) != 2 || got.LeadTags[0] != "vip" || got.LeadTags[1] != "web" {
+		t.Fatalf("lead tags round-trip mismatch: %+v", got.LeadTags)
+	}
+	if err := repo.SetSiteLeadRouting(ctx, site.ID, nil, nil, nil); err != nil {
+		t.Fatalf("SetSiteLeadRouting clear: %v", err)
+	}
+	got, err = repo.FindSiteByID(ctx, site.ID)
+	if err != nil {
+		t.Fatalf("FindSiteByID after clearing tags: %v", err)
+	}
+	if got.LeadTags != nil {
+		t.Fatalf("cleared tags must read back nil, got %+v", got.LeadTags)
 	}
 }
 

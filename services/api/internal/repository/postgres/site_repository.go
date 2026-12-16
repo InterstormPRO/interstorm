@@ -50,9 +50,12 @@ type siteRecord struct {
 	LeadSealedToken  *string `db:"lead_sealed_token"`
 	// Lead routing (slice H, migration 000137): the receiving project (nil —
 	// the site's own), the extra lead tags and the default assignee.
-	LeadProjectID  *string         `db:"lead_project_id"`
-	LeadTags       json.RawMessage `db:"lead_tags"`
-	LeadAssigneeID *string         `db:"lead_assignee_id"`
+	// lead_tags is nullable JSONB — a pointer, like every other nullable
+	// JSONB column in this package; a plain json.RawMessage cannot hold a
+	// NULL and every sites SELECT would fail with a scan error.
+	LeadProjectID  *string          `db:"lead_project_id"`
+	LeadTags       *json.RawMessage `db:"lead_tags"`
+	LeadAssigneeID *string          `db:"lead_assignee_id"`
 	// Languages (slice L, migration 000140): the site's language set in
 	// display order and the one served without a URL prefix. An empty array
 	// is a real state — a single-language site.
@@ -687,7 +690,7 @@ func siteToRecord(s *sitedom.Site) siteRecord {
 		LeadAutomationID: uuidPtrString(s.LeadAutomationID),
 		LeadSealedToken:  s.LeadSealedToken,
 		LeadProjectID:    uuidPtrString(s.LeadProjectID),
-		LeadTags:         leadTagsJSONorEmpty(s.LeadTags),
+		LeadTags:         leadTagsJSONPtr(s.LeadTags),
 		LeadAssigneeID:   uuidPtrString(s.LeadAssigneeID),
 		Locales:          localesJSON(s.Locales),
 		DefaultLocale:    s.DefaultLocale,
@@ -713,20 +716,24 @@ func leadTagsJSON(tags []string) (json.RawMessage, error) {
 	return json.RawMessage(raw), nil
 }
 
-// leadTagsJSONorEmpty is the non-erroring variant used by siteToRecord —
-// the record copy never fails the surrounding write.
-func leadTagsJSONorEmpty(tags []string) json.RawMessage {
+// leadTagsJSONPtr is the non-erroring variant used by siteToRecord — the
+// record copy never fails the surrounding write. Empty tags stay NULL (a
+// nil pointer), matching the write path of leadTagsJSON.
+func leadTagsJSONPtr(tags []string) *json.RawMessage {
 	raw, _ := leadTagsJSON(tags)
-	return raw
-}
-
-// leadTagsFromJSON reverses leadTagsJSON; a NULL column yields nil.
-func leadTagsFromJSON(raw json.RawMessage) []string {
 	if len(raw) == 0 {
 		return nil
 	}
+	return &raw
+}
+
+// leadTagsFromJSON reverses leadTagsJSON; a NULL column yields nil.
+func leadTagsFromJSON(raw *json.RawMessage) []string {
+	if raw == nil || len(*raw) == 0 {
+		return nil
+	}
 	var tags []string
-	if err := json.Unmarshal(raw, &tags); err != nil {
+	if err := json.Unmarshal(*raw, &tags); err != nil {
 		return nil
 	}
 	return tags

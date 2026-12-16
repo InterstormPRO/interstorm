@@ -329,6 +329,14 @@ func (g *gatedEnvs) StartEnvironment(ctx context.Context, projectID, envID uuid.
 	return g.inner.StartEnvironment(ctx, projectID, envID)
 }
 
+func (g *gatedEnvs) ListFolders(ctx context.Context, projectID, envID uuid.UUID, filter environmentdom.FolderFilter, cursorAfter *string, limit int) ([]*environmentdom.EnvironmentFolder, bool, int64, error) {
+	return g.inner.ListFolders(ctx, projectID, envID, filter, cursorAfter, limit)
+}
+
+func (g *gatedEnvs) AddFolder(ctx context.Context, projectID, envID uuid.UUID, in environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error) {
+	return g.inner.AddFolder(ctx, projectID, envID, in)
+}
+
 func (g *gatedEnvs) ExecInEnvironment(ctx context.Context, projectID, envID uuid.UUID, cmd []string) (string, int, error) {
 	g.once.Do(func() { close(g.enter) })
 	select {

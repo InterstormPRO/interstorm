@@ -36,6 +36,8 @@ type fakeProvEnvs struct {
 	execEr error
 	// execs records every command the provisioner ran, in order.
 	execs [][]string
+	// folders records every AddFolder path the provisioner registered.
+	folders []string
 	// answer overrides the canned result per command — the duplication path
 	// needs the archive payload back from the archiving exec.
 	answer func(cmd []string) (string, int, error)
@@ -61,6 +63,21 @@ func (f *fakeProvEnvs) ExecInEnvironment(_ context.Context, _ uuid.UUID, _ uuid.
 		return "", 1, f.execEr
 	}
 	return "", 0, nil
+}
+
+// folders records every AddFolder path the provisioner registered; the
+// workspace-folder registration is asserted against it.
+func (f *fakeProvEnvs) ListFolders(context.Context, uuid.UUID, uuid.UUID, environmentdom.FolderFilter, *string, int) ([]*environmentdom.EnvironmentFolder, bool, int64, error) {
+	out := make([]*environmentdom.EnvironmentFolder, 0, len(f.folders))
+	for _, p := range f.folders {
+		out = append(out, &environmentdom.EnvironmentFolder{Path: p})
+	}
+	return out, false, int64(len(out)), nil
+}
+
+func (f *fakeProvEnvs) AddFolder(_ context.Context, _ uuid.UUID, _ uuid.UUID, in environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error) {
+	f.folders = append(f.folders, in.Path)
+	return &environmentdom.EnvironmentFolder{Path: in.Path}, nil
 }
 
 type fakeMinter struct {
@@ -141,6 +158,11 @@ func TestProvision_ScaffoldsAndPushes(t *testing.T) {
 	if !strings.Contains(envs.execs[1][2], "git push") {
 		t.Fatalf("push command = %q", envs.execs[1][2])
 	}
+	// The workspace is registered as the environment's folder so chat
+	// sessions ("Edit with AI") can attach to it.
+	if len(envs.folders) != 1 || envs.folders[0] != "/home/interstorm/workspaces/landing" {
+		t.Fatalf("registered folders = %v", envs.folders)
+	}
 	// The credential is minted with write access, scoped to the site's
 	// project, and the authenticated URL is scrubbed from the remote after.
 	if minter.mints != 1 || minter.lastIn.Access != gitprovider.AccessWrite || minter.lastIn.ProjectID == nil || *minter.lastIn.ProjectID != site.ProjectID {
@@ -152,6 +174,31 @@ func TestProvision_ScaffoldsAndPushes(t *testing.T) {
 	// The secret travels percent-encoded inside the auth URL, never raw.
 	if strings.Contains(envs.execs[1][2], "tok@/en") {
 		t.Fatal("raw secret leaked into the command")
+	}
+}
+
+func TestProvision_FolderRegistrationIsIdempotent(t *testing.T) {
+	repo := newFakeSiteRepo()
+	site := &sitedom.Site{ID: uuid.New(), ProjectID: uuid.New(), Slug: "landing", Starter: "minimal", Status: sitedom.StatusProvisioning}
+	envID := uuid.New()
+	site.EnvironmentID = &envID
+	repo.sites[site.ID] = site
+
+	envs := &fakeProvEnvs{env: runningEnv()}
+	envs.env.ID = envID
+	envs.env.ProjectID = site.ProjectID
+	p := NewProvisioner(repo, envs, &fakeMinter{}, &fakeRepoFinder{}, testLogger())
+
+	// A lease reclaim re-enters Provision for the same site — the folder
+	// row must not stack (auto-select refuses more than one folder).
+	if err := p.Provision(context.Background(), site); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.Provision(context.Background(), site); err != nil {
+		t.Fatal(err)
+	}
+	if len(envs.folders) != 1 {
+		t.Fatalf("registered folders = %v, want exactly one", envs.folders)
 	}
 }
 

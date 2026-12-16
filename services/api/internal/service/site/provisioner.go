@@ -47,6 +47,12 @@ type siteEnvironmentAccess interface {
 	GetEnvironment(ctx context.Context, projectID, environmentID uuid.UUID) (*environmentdom.Environment, error)
 	StartEnvironment(ctx context.Context, projectID, environmentID uuid.UUID) (*environmentdom.Environment, error)
 	ExecInEnvironment(ctx context.Context, projectID, environmentID uuid.UUID, cmd []string) (string, int, error)
+	// ListFolders/AddFolder register the site's workspace as the
+	// environment's folder so chat sessions ("Edit with AI") attach to it —
+	// a folderless environment fails folder auto-select with
+	// ErrFolderNotFound.
+	ListFolders(ctx context.Context, projectID, environmentID uuid.UUID, filter environmentdom.FolderFilter, cursorAfter *string, limit int) ([]*environmentdom.EnvironmentFolder, bool, int64, error)
+	AddFolder(ctx context.Context, projectID, environmentID uuid.UUID, in environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error)
 }
 
 // gitCredentialMinter is the provisioner's view of credential minting —
@@ -138,6 +144,12 @@ func (p *Provisioner) Provision(ctx context.Context, site *sitedom.Site) error {
 	} else if err := p.scaffoldStarter(ctx, site, env, dir); err != nil {
 		return p.fail(ctx, site, err)
 	}
+	// The workspace becomes the environment's folder row so "Edit with AI"
+	// and any chat session on this environment can attach to it: folder
+	// auto-select picks the environment's sole folder, and a folderless
+	// environment fails with ErrFolderNotFound. Best effort — a missing
+	// folder row costs the chat its workdir, never the site itself.
+	p.registerWorkspaceFolder(ctx, site, dir)
 	// A site whose languages were chosen before it had a workspace (the
 	// creation wizard, or a set that arrived while it was still provisioning)
 	// gets the same i18n pass the running site would, written before the
@@ -249,6 +261,29 @@ func (p *Provisioner) scaffoldStarter(ctx context.Context, site *sitedom.Site, e
 		return fmt.Errorf("scaffold starter %q failed (exit %d): %s", site.Starter, exitCode, tailOutput(out))
 	}
 	return nil
+}
+
+// registerWorkspaceFolder makes the site's workspace directory the
+// environment's folder row, idempotently: a lease reclaim re-entering
+// Provision must not stack a second folder (auto-select refuses more than
+// one). Failures are logged, never fatal — the site stays provisioned.
+func (p *Provisioner) registerWorkspaceFolder(ctx context.Context, site *sitedom.Site, dir string) {
+	existing, _, _, err := p.envs.ListFolders(ctx, site.ProjectID, *site.EnvironmentID, environmentdom.FolderFilter{}, nil, 1)
+	if err != nil {
+		p.log.Warn("site provisioning: folder lookup failed", "site_id", site.ID, "slug", site.Slug, "error", err)
+		return
+	}
+	if len(existing) > 0 {
+		return
+	}
+	if _, err := p.envs.AddFolder(ctx, site.ProjectID, *site.EnvironmentID, environmentdom.AddFolderInput{
+		Path:      dir,
+		CreatedBy: site.CreatedBy,
+	}); err != nil {
+		p.log.Warn("site provisioning: workspace folder not registered", "site_id", site.ID, "slug", site.Slug, "error", err)
+		return
+	}
+	p.log.Info("site workspace folder registered", "site_id", site.ID, "slug", site.Slug, "path", dir)
 }
 
 // -------------------------------------------------------------------------

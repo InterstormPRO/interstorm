@@ -52,6 +52,14 @@ func (f *fakeContentEnvs) ExecInEnvironment(_ context.Context, _ uuid.UUID, _ uu
 	return "", 0, nil
 }
 
+func (f *fakeContentEnvs) ListFolders(context.Context, uuid.UUID, uuid.UUID, environmentdom.FolderFilter, *string, int) ([]*environmentdom.EnvironmentFolder, bool, int64, error) {
+	return nil, false, 0, nil
+}
+
+func (f *fakeContentEnvs) AddFolder(context.Context, uuid.UUID, uuid.UUID, environmentdom.AddFolderInput) (*environmentdom.EnvironmentFolder, error) {
+	return nil, nil
+}
+
 // contentReadySite puts a ready site with a running environment into the
 // fake repo and returns the wired content service.
 func contentReadySite(t *testing.T, envs siteEnvironmentAccess) (*Service, *fakeSiteRepo, *sitedom.Site) {

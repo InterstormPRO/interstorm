@@ -105,85 +105,98 @@ const CANDIDATES = [
 function inspect(schema) {
   const def = schema && schema._def;
   if (!def) return { type: 'object', properties: {} };
-  switch (def.typeName) {
-    case 'ZodObject': {
-      const shape = typeof def.shape === 'function' ? def.shape() : def.shape;
+  // Zod 4 drops typeName and spells wrappers as def.type strings; the
+  // description can sit on the outer wrapper, so it is carried through
+  // the unwrap below instead of being lost with the wrapper.
+  const outerDesc = def.description;
+  let inner = schema;
+  let cur = def;
+  const isWrapper = (t) =>
+    t === 'ZodOptional' || t === 'ZodDefault' || t === 'ZodNullable' ||
+    t === 'ZodCatch' || t === 'ZodPipe' ||
+    t === 'optional' || t === 'default' || t === 'nullable' ||
+    t === 'catch' || t === 'pipe' || t === 'nonoptional';
+  while (cur && isWrapper(cur.typeName || cur.type)) {
+    inner = inner._def.innerType || inner._def.in || inner._def.out;
+    if (!inner) break;
+    cur = inner._def;
+  }
+  const d = cur || def;
+  const t = d.typeName || d.type;
+  switch (t) {
+    case 'ZodObject':
+    case 'object': {
+      const shape = typeof d.shape === 'function' ? d.shape() : d.shape;
       const properties = {};
       const required = [];
       for (const key of Object.keys(shape || {})) {
         properties[key] = inspect(shape[key]);
         if (!isOptional(shape[key])) required.push(key);
       }
-      return { type: 'object', properties, required };
+      return withDesc({ type: 'object', properties, required }, d, outerDesc);
     }
     case 'ZodString':
-      return withDesc({ type: 'string' }, def);
+    case 'string':
+      return withDesc({ type: 'string' }, d, outerDesc);
     case 'ZodNumber':
-      return withDesc({ type: 'number' }, def);
+    case 'number':
+      return withDesc({ type: 'number' }, d, outerDesc);
     case 'ZodBoolean':
-      return withDesc({ type: 'boolean' }, def);
+    case 'boolean':
+      return withDesc({ type: 'boolean' }, d, outerDesc);
     case 'ZodBigInt':
-      return withDesc({ type: 'integer' }, def);
+    case 'bigint':
+      return withDesc({ type: 'integer' }, d, outerDesc);
     case 'ZodDate':
-      return withDesc({ type: 'string', format: 'date' }, def);
-    case 'ZodEnum': {
-      const values = typeof def.values === 'function' ? def.values() : def.values;
-      return withDesc({ type: 'string', enum: values }, def);
+    case 'date':
+      return withDesc({ type: 'string', format: 'date' }, d, outerDesc);
+    case 'ZodEnum':
+    case 'enum': {
+      const values = typeof d.values === 'function' ? d.values() : d.values;
+      const list = Array.isArray(values) ? values : Object.keys(d.entries || {});
+      return withDesc({ type: 'string', enum: list }, d, outerDesc);
     }
     case 'ZodNativeEnum':
-      return withDesc({ type: 'string' }, def);
+      return withDesc({ type: 'string' }, d, outerDesc);
     case 'ZodLiteral':
-      return withDesc({ const: def.value }, def);
+    case 'literal': {
+      const v = d.value !== undefined ? d.value : (d.values || [])[0];
+      return withDesc({ const: v }, d, outerDesc);
+    }
     case 'ZodArray':
-      return withDesc({ type: 'array', items: inspect(def.type) }, def);
+    case 'array':
+      return withDesc({ type: 'array', items: inspect(d.element || d.itemSchema || d.type) }, d, outerDesc);
     case 'ZodSet':
-      return withDesc({ type: 'array', items: inspect(def.valueType) }, def);
-    case 'ZodOptional':
-    case 'ZodDefault':
-    case 'ZodNullable':
-    case 'ZodCatch':
-    case 'ZodPipe':
-      return inspect(def.innerType || def.in || def.out);
+    case 'set':
+      return withDesc({ type: 'array', items: inspect(d.valueType) }, d, outerDesc);
     case 'ZodUnion':
     case 'ZodDiscriminatedUnion':
-      return withDesc({ anyOf: (def.options || []).map(inspect) }, def);
+    case 'union':
+      return withDesc({ anyOf: (d.options || []).map(inspect) }, d, outerDesc);
     case 'ZodRecord':
-      return withDesc({ type: 'object', additionalProperties: inspect(def.valueType) }, def);
+    case 'record':
+      return withDesc({ type: 'object', additionalProperties: inspect(d.valueType) }, d, outerDesc);
     case 'ZodTuple':
-      return withDesc({ type: 'array', items: { anyOf: (def.items || []).map(inspect) } }, def);
+    case 'tuple':
+      return withDesc({ type: 'array', items: { anyOf: (d.items || []).map(inspect) } }, d, outerDesc);
     default:
-      break;
+      return withDesc({}, d, outerDesc);
   }
-  // Zod 4 shape (def.type strings) — defensive fallback for projects on
-  // zod v4 where typeName differs.
-  if (def.type === 'object') {
-    const shape = typeof def.shape === 'function' ? def.shape() : def.shape;
-    const properties = {};
-    const required = [];
-    for (const key of Object.keys(shape || {})) {
-      properties[key] = inspect(shape[key]);
-      if (!isOptional(shape[key])) required.push(key);
-    }
-    return withDesc({ type: 'object', properties, required }, def);
-  }
-  if (def.type === 'string') return withDesc({ type: 'string' }, def);
-  if (def.type === 'number') return withDesc({ type: 'number' }, def);
-  if (def.type === 'boolean') return withDesc({ type: 'boolean' }, def);
-  if (def.type === 'array') return withDesc({ type: 'array', items: inspect(def.itemSchema) }, def);
-  return withDesc({}, def);
 }
 
-function withDesc(out, def) {
-  if (def && def.description) out.description = def.description;
+function withDesc(out, def, extra) {
+  const desc = (def && def.description) || extra;
+  if (desc) out.description = desc;
   return out;
 }
 
 function isOptional(schema) {
   let cur = schema;
   while (cur && cur._def) {
-    const t = cur._def.typeName;
-    if (t === 'ZodOptional' || t === 'ZodDefault') return true;
-    if (t === 'ZodNullable' || t === 'ZodCatch' || t === 'ZodPipe') {
+    const t = cur._def.typeName || cur._def.type;
+    if (t === 'ZodOptional' || t === 'ZodDefault' || t === 'optional' || t === 'default') return true;
+    if (t === 'ZodNullable' || t === 'ZodCatch' || t === 'ZodPipe' ||
+        t === 'nullable' || t === 'catch' || t === 'pipe') {
       cur = cur._def.innerType || cur._def.in;
       continue;
     }
@@ -693,8 +706,10 @@ if (text.includes(MARKER)) {
 let out = text;
 const importLine = "import pacaPreview from './" + MARKER + "';\n";
 const firstImport = out.match(/import[^\n]*\n/);
-if (firstImport) out = firstImport[0] + importLine + out.slice(firstImport[0].length);
-else out = importLine + out;
+if (firstImport) {
+  const at = firstImport.index + firstImport[0].length;
+  out = out.slice(0, at) + importLine + out.slice(at);
+} else out = importLine + out;
 const arr = out.match(/integrations\s*:\s*\[/);
 if (arr) {
   const at = arr.index + arr[0].length;

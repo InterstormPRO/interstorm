@@ -1320,6 +1320,8 @@
 			"overview": {
 				"repository": "Repositorio",
 				"repositoryNone": "No vinculado",
+				"repositoryLink": "Vincular",
+				"repositoryChange": "Cambiar",
 				"environment": "Entorno",
 				"environmentOpen": "Abrir entorno",
 				"environmentPending": "Lo crea el aprovisionamiento",
@@ -1503,7 +1505,24 @@
 				"failedTitle": "No se pudo iniciar la vista previa",
 				"failedHint": "El servidor de desarrollo no se levantó en el entorno del sitio — revisa el espacio de trabajo (terminal) e inténtalo de nuevo.",
 				"noForwardHost": "Este despliegue no publica direcciones de port-forwarding, así que el iframe de la vista previa no tiene a dónde apuntar.",
+				"pendingRestart": "El puerto de la vista previa está asignado pero el entorno en ejecución aún no lo publica. Reinicia el entorno para aplicar el reenvío de puerto; la vista previa se iniciará sola.",
+				"applyRestart": "Reiniciar y continuar",
+				"applyingRestart": "Reiniciando…",
+				"applyRestartFailed": "El reinicio falló: vuelve a intentarlo o reinicia el entorno desde su página.",
 				"readOnly": "La vista previa necesita acceso de escritura al espacio de trabajo del sitio."
+			},
+			"linkRepo": {
+				"title": "Vincular un repositorio",
+				"description": "Conecta este sitio a uno de los repositorios del proyecto. Los despliegues y el auto-despliegue usan este vínculo.",
+				"placeholder": "Selecciona un repositorio",
+				"none": "Sin repositorio",
+				"hint": "El auto-despliegue reconstruirá el sitio en cada push al repositorio vinculado.",
+				"emptySelectionHint": "Guardar sin repositorio desvincula el sitio.",
+				"empty": "El proyecto aún no tiene repositorios conectados; conecta primero uno en la configuración de Git del proyecto.",
+				"save": "Guardar",
+				"saving": "Guardando…",
+				"cancel": "Cancelar",
+				"failed": "No se pudo actualizar el vínculo; inténtalo de nuevo."
 			},
 			"images": {
 				"title": "Imágenes",

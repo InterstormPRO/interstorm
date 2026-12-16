@@ -1320,6 +1320,8 @@
 			"overview": {
 				"repository": "Repositório",
 				"repositoryNone": "Não vinculado",
+				"repositoryLink": "Vincular",
+				"repositoryChange": "Alterar",
 				"environment": "Ambiente",
 				"environmentOpen": "Abrir ambiente",
 				"environmentPending": "Criado pelo provisionamento",
@@ -1503,7 +1505,24 @@
 				"failedTitle": "Falha ao iniciar a pré-visualização",
 				"failedHint": "O servidor de dev não subiu no ambiente do site — verifique o workspace (terminal) e tente novamente.",
 				"noForwardHost": "Este deploy não publica endereços de port-forwarding, então o iframe da pré-visualização não tem para onde apontar.",
+				"pendingRestart": "A porta da pré-visualização está atribuída, mas o ambiente em execução ainda não a publica. Reinicie o ambiente para aplicar o port-forwarding — a pré-visualização inicia sozinha.",
+				"applyRestart": "Reiniciar e continuar",
+				"applyingRestart": "Reiniciando…",
+				"applyRestartFailed": "A reinicialização falhou — tente de novo ou reinicie o ambiente pela página dele.",
 				"readOnly": "A pré-visualização precisa de acesso de escrita ao workspace do site."
+			},
+			"linkRepo": {
+				"title": "Vincular um repositório",
+				"description": "Conecte este site a um dos repositórios do projeto. Deploys e auto-deploy funcionam por meio desse vínculo.",
+				"placeholder": "Selecione um repositório",
+				"none": "Sem repositório",
+				"hint": "O auto-deploy reconstruirá o site a cada push para o repositório vinculado.",
+				"emptySelectionHint": "Salvar sem repositório desvincula o site.",
+				"empty": "Este projeto ainda não tem repositórios conectados — conecte um primeiro nas configurações de Git do projeto.",
+				"save": "Salvar",
+				"saving": "Salvando…",
+				"cancel": "Cancelar",
+				"failed": "Não foi possível atualizar o vínculo — tente de novo."
 			},
 			"images": {
 				"title": "Imagens",

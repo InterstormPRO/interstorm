@@ -22,6 +22,7 @@ import { SiteImportPanel } from "@/components/projects/sites/site-import-panel";
 import { SiteLanguagesPanel } from "@/components/projects/sites/site-languages-panel";
 import { SiteLeadsPanel } from "@/components/projects/sites/site-leads-panel";
 import { SitePreviewPanel } from "@/components/projects/sites/site-preview-panel";
+import { SiteRepoLinkDialog } from "@/components/projects/sites/site-repo-link-dialog";
 import {
 	AlertDialog,
 	AlertDialogAction,
@@ -106,6 +107,9 @@ function SiteDetailPage() {
 	// same endpoint the agent's duplicate_site tool calls, so this page can
 	// open it too and the new site's own page is where the user lands.
 	const [duplicateOpen, setDuplicateOpen] = useState(false);
+	// Post-creation repository linking (the create dialog was the only
+	// entry before — the deploy panel needs repository_id for auto-deploy).
+	const [linkRepoOpen, setLinkRepoOpen] = useState(false);
 	// Click-to-edit (slice J): the field a preview click reported — shared
 	// between the preview iframe (which highlights the element) and the
 	// content editor (which focuses the matching control).
@@ -277,15 +281,32 @@ function SiteDetailPage() {
 						<span className="text-xs text-muted-foreground">
 							{t("sites.detail.overview.repository")}
 						</span>
-						{repository ? (
-							<span className="text-xs font-mono truncate">
-								{repository.full_path}
-							</span>
-						) : (
-							<span className="text-xs text-muted-foreground">
-								{t("sites.detail.overview.repositoryNone")}
-							</span>
-						)}
+						{/* Linking after creation (the create dialog's choice was
+						    final until now): the same repository_id the deploy
+						    panel's auto-deploy switch gates on. */}
+						<span className="flex items-center gap-2 min-w-0">
+							{repository ? (
+								<span className="text-xs font-mono truncate">
+									{repository.full_path}
+								</span>
+							) : (
+								<span className="text-xs text-muted-foreground">
+									{t("sites.detail.overview.repositoryNone")}
+								</span>
+							)}
+							{canWrite && (
+								<Button
+									variant="ghost"
+									size="sm"
+									className="h-7 px-2 text-xs text-muted-foreground hover:text-foreground shrink-0"
+									onClick={() => setLinkRepoOpen(true)}
+								>
+									{repository
+										? t("sites.detail.overview.repositoryChange")
+										: t("sites.detail.overview.repositoryLink")}
+								</Button>
+							)}
+						</span>
 					</div>
 					<div className="flex items-center justify-between gap-3 px-5 py-3.5">
 						<span className="text-xs text-muted-foreground">
@@ -549,6 +570,12 @@ function SiteDetailPage() {
 						params: { projectId, siteId: copy.id },
 					})
 				}
+			/>
+			<SiteRepoLinkDialog
+				projectId={projectId}
+				site={site}
+				open={linkRepoOpen}
+				onOpenChange={setLinkRepoOpen}
 			/>
 		</div>
 	);

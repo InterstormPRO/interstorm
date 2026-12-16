@@ -1320,6 +1320,8 @@
 			"overview": {
 				"repository": "저장소",
 				"repositoryNone": "연결되지 않음",
+				"repositoryLink": "연결",
+				"repositoryChange": "변경",
 				"environment": "환경",
 				"environmentOpen": "환경 열기",
 				"environmentPending": "프로비저닝에서 생성됩니다",
@@ -1503,7 +1505,24 @@
 				"failedTitle": "미리보기를 시작하지 못했습니다",
 				"failedHint": "사이트 환경에서 dev 서버가 시작되지 않았습니다 — 워크스페이스(터미널)를 확인하고 다시 시도하세요.",
 				"noForwardHost": "이 배포는 포트 포워드 주소를 게시하지 않으므로 미리보기 iframe을 가리킬 대상이 없습니다.",
+				"pendingRestart": "미리보기 포트가 할당되었지만 실행 중인 환경이 아직 게시하지 않았습니다. 환경을 재시작하여 포트 포워드를 적용하면 미리보기가 자동으로 시작됩니다.",
+				"applyRestart": "재시작 후 계속",
+				"applyingRestart": "재시작 중…",
+				"applyRestartFailed": "재시작에 실패했습니다. 다시 시도하거나 환경 페이지에서 재시작하세요.",
 				"readOnly": "미리보기에는 사이트 워크스페이스에 대한 쓰기 접근이 필요합니다."
+			},
+			"linkRepo": {
+				"title": "리포지토리 연결",
+				"description": "이 사이트를 프로젝트의 리포지토리 중 하나에 연결합니다. 배포와 자동 배포는 이 연결을 통해 작동합니다.",
+				"placeholder": "리포지토리 선택",
+				"none": "리포지토리 없음",
+				"hint": "연결된 리포지토리에 푸시할 때마다 자동 배포가 사이트를 다시 빌드합니다.",
+				"emptySelectionHint": "리포지토리 없이 저장하면 사이트 연결이 해제됩니다.",
+				"empty": "이 프로젝트에는 연결된 리포지토리가 없습니다. 먼저 프로젝트의 Git 설정에서 리포지토리를 연결하세요.",
+				"save": "저장",
+				"saving": "저장 중…",
+				"cancel": "취소",
+				"failed": "연결을 업데이트하지 못했습니다. 다시 시도하세요."
 			},
 			"images": {
 				"title": "이미지",

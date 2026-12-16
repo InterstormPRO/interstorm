@@ -1320,6 +1320,8 @@
 			"overview": {
 				"repository": "Kho lưu trữ",
 				"repositoryNone": "Chưa liên kết",
+				"repositoryLink": "Liên kết",
+				"repositoryChange": "Thay đổi",
 				"environment": "Môi trường",
 				"environmentOpen": "Mở môi trường",
 				"environmentPending": "Được tạo khi khởi tạo",
@@ -1503,7 +1505,24 @@
 				"failedTitle": "Không thể khởi động xem trước",
 				"failedHint": "Máy chủ dev không chạy trong môi trường của trang — hãy kiểm tra không gian làm việc (terminal) và thử lại.",
 				"noForwardHost": "Bản triển khai này không công bố địa chỉ port-forwarding nên iframe xem trước không có đích đến.",
+				"pendingRestart": "Cổng xem trước đã được gánh nhưng môi trường đang chạy chưa công bố. Khởi động lại môi trường để áp dụng port-forwarding, xem trước sẽ tự khởi động.",
+				"applyRestart": "Khởi động lại và tiếp tục",
+				"applyingRestart": "Đang khởi động lại…",
+				"applyRestartFailed": "Khởi động lại thất bại — thử lại hoặc khởi động lại môi trường từ trang của nó.",
 				"readOnly": "Xem trước cần quyền ghi vào không gian làm việc của trang."
+			},
+			"linkRepo": {
+				"title": "Liên kết kho lưu trữ",
+				"description": "Kết nối trang này với một trong các kho lưu trữ của dự án. Deploy và auto-deploy hoạt động qua liên kết này.",
+				"placeholder": "Chọn kho lưu trữ",
+				"none": "Không có kho",
+				"hint": "Auto-deploy sẽ xây dựng lại trang mỗi lần push vào kho đã liên kết.",
+				"emptySelectionHint": "Lưu mà không chọn kho sẽ hủy liên kết của trang.",
+				"empty": "Dự án chưa có kho lưu trữ nào được kết nối — hãy kết nối một kho trong cài đặt Git của dự án trước.",
+				"save": "Lưu",
+				"saving": "Đang lưu…",
+				"cancel": "Hủy",
+				"failed": "Không cập nhật được liên kết — hãy thử lại."
 			},
 			"images": {
 				"title": "Hình ảnh",

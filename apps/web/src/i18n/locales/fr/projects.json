@@ -1322,6 +1322,8 @@
 			"overview": {
 				"repository": "Dépôt",
 				"repositoryNone": "Non lié",
+				"repositoryLink": "Associer",
+				"repositoryChange": "Modifier",
 				"environment": "Environnement",
 				"environmentOpen": "Ouvrir l'environnement",
 				"environmentPending": "Créé par l'approvisionnement",
@@ -1505,7 +1507,24 @@
 				"failedTitle": "Échec du démarrage de l'aperçu",
 				"failedHint": "Le serveur de développement n'a pas démarré dans l'environnement du site — vérifiez l'espace de travail (terminal) et réessayez.",
 				"noForwardHost": "Ce déploiement ne publie pas d'adresses de port-forwarding, l'iframe de l'aperçu n'a donc aucun pointeur.",
+				"pendingRestart": "Le port d'aperçu est attribué mais l'environnement en cours ne le publie pas encore. Redémarrez l'environnement pour appliquer le port-forwarding ; l'aperçu se lancera seul.",
+				"applyRestart": "Redémarrer et continuer",
+				"applyingRestart": "Redémarrage…",
+				"applyRestartFailed": "Le redémarrage a échoué - réessayez ou redémarrez l'environnement depuis sa page.",
 				"readOnly": "L'aperçu nécessite un accès en écriture à l'espace de travail du site."
+			},
+			"linkRepo": {
+				"title": "Associer un dépôt",
+				"description": "Reliez ce site à l'un des dépôts du projet. Les déploiements et le déploiement automatique passent par ce lien.",
+				"placeholder": "Sélectionnez un dépôt",
+				"none": "Aucun dépôt",
+				"hint": "Le déploiement automatique reconstruira le site à chaque push vers le dépôt associé.",
+				"emptySelectionHint": "Enregistrer sans dépôt dissocie le site.",
+				"empty": "Ce projet n'a pas encore de dépôts connectés — connectez-en un d'abord dans les paramètres Git du projet.",
+				"save": "Enregistrer",
+				"saving": "Enregistrement…",
+				"cancel": "Annuler",
+				"failed": "Impossible de mettre à jour l'association — réessayez."
 			},
 			"images": {
 				"title": "Images",

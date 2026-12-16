@@ -1320,6 +1320,8 @@
 			"overview": {
 				"repository": "Repository",
 				"repositoryNone": "Not linked",
+				"repositoryLink": "Link",
+				"repositoryChange": "Change",
 				"environment": "Environment",
 				"environmentOpen": "Open environment",
 				"environmentPending": "Created by provisioning",
@@ -1503,7 +1505,24 @@
 				"failedTitle": "Preview failed to start",
 				"failedHint": "The dev server did not come up in the site's environment — check the workspace (terminal) and try again.",
 				"noForwardHost": "This deployment does not publish port-forward addresses, so the preview iframe has nowhere to point.",
+				"pendingRestart": "The preview port is assigned but the running environment has not published it yet. Restart the environment to apply the port forwarding - the preview then starts on its own.",
+				"applyRestart": "Restart & continue",
+				"applyingRestart": "Restarting…",
+				"applyRestartFailed": "The restart failed - try again or restart the environment from its page.",
 				"readOnly": "Preview needs write access to the site's workspace."
+			},
+			"linkRepo": {
+				"title": "Link a repository",
+				"description": "Connect this site to one of the project's repositories. Deploys and auto-deploy work through this link.",
+				"placeholder": "Select a repository",
+				"none": "No repository",
+				"hint": "Auto-deploy rebuilds the site on every push to the linked repository.",
+				"emptySelectionHint": "Saving without a repository unlinks the site.",
+				"empty": "This project has no connected repositories yet - connect one in the project's Git settings first.",
+				"save": "Save",
+				"saving": "Saving…",
+				"cancel": "Cancel",
+				"failed": "Could not update the link - try again."
 			},
 			"images": {
 				"title": "Images",

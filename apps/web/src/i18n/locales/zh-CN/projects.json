@@ -1320,6 +1320,8 @@
 			"overview": {
 				"repository": "仓库",
 				"repositoryNone": "未关联",
+				"repositoryLink": "关联",
+				"repositoryChange": "更改",
 				"environment": "环境",
 				"environmentOpen": "打开环境",
 				"environmentPending": "由初始化创建",
@@ -1503,7 +1505,24 @@
 				"failedTitle": "预览启动失败",
 				"failedHint": "dev 服务器未在网站环境中启动 — 请检查工作区（终端）并重试。",
 				"noForwardHost": "此部署未发布端口转发地址，预览 iframe 没有可指向的目标。",
+				"pendingRestart": "预览端口已分配，但正在运行的环境尚未发布它。请重启环境以应用端口转发，之后预览会自动启动。",
+				"applyRestart": "重启并继续",
+				"applyingRestart": "正在重启…",
+				"applyRestartFailed": "重启失败，请重试，或到环境页面重启该环境。",
 				"readOnly": "预览需要网站工作区的写入权限。"
+			},
+			"linkRepo": {
+				"title": "关联仓库",
+				"description": "将此网站连接到项目的某个仓库。部署和自动部署都通过该关联进行。",
+				"placeholder": "选择仓库",
+				"none": "无仓库",
+				"hint": "每次推送到关联仓库时，自动部署会重新构建该网站。",
+				"emptySelectionHint": "不选择仓库并保存即取消关联。",
+				"empty": "此项目尚未连接任何仓库——请先在项目的 Git 设置中连接一个仓库。",
+				"save": "保存",
+				"saving": "正在保存…",
+				"cancel": "取消",
+				"failed": "无法更新关联，请重试。"
 			},
 			"images": {
 				"title": "图片",

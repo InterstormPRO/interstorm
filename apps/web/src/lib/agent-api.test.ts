@@ -816,9 +816,16 @@ describe("agent-api", () => {
 
 			await uploadSkillZip(zip);
 
-			const [url, form] = mockPost.mock.calls[0] as [string, FormData];
+			const [url, form, config] = mockPost.mock.calls[0] as [
+				string,
+				FormData,
+				{ headers: Record<string, string> },
+			];
 			expect(url).toBe("/skill-packages/upload");
 			expect(form.get("file")).toBeInstanceOf(File);
+			// Without this the client's JSON default turns the form into {"file":{}}
+			// and the API answers that the body is not a readable multipart form.
+			expect(config.headers["Content-Type"]).toBe("multipart/form-data");
 		});
 
 		it('uploads a picked folder as one "files" part per file, keeping relative paths', async () => {
@@ -834,12 +841,17 @@ describe("agent-api", () => {
 
 			await uploadSkillFolder([script, manifest]);
 
-			const [, form] = mockPost.mock.calls[0] as [string, FormData];
+			const [, form, config] = mockPost.mock.calls[0] as [
+				string,
+				FormData,
+				{ headers: Record<string, string> },
+			];
 			const parts = form.getAll("files") as File[];
 			expect(parts.map((part) => part.name)).toEqual([
 				"pdf-report/scripts/report.py",
 				"pdf-report/SKILL.md",
 			]);
+			expect(config.headers["Content-Type"]).toBe("multipart/form-data");
 		});
 
 		it("imports a skill from Git with the repository, path and ref", async () => {

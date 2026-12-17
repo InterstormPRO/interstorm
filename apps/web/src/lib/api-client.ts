@@ -65,6 +65,21 @@ export class ApiClient {
 
 		this.instance.interceptors.request.use(
 			(config: InternalAxiosRequestConfig) => {
+				// A FormData body has to leave as multipart. The instance default of
+				// application/json makes axios serialise it into JSON first
+				// (transformRequest's hasJSONContentType branch), and no server can
+				// read that — a file upload arrives as {"file":{}}. Drop a non-
+				// multipart default and let the browser set the header with its own
+				// boundary; one a caller set on purpose is left alone.
+				if (config.data instanceof FormData) {
+					const contentType = config.headers.get("Content-Type");
+					const isMultipart =
+						typeof contentType === "string" &&
+						contentType.toLowerCase().startsWith("multipart/");
+					if (!isMultipart) {
+						config.headers.delete("Content-Type");
+					}
+				}
 				// Stamp every mutation so the change it causes can be recognised as
 				// this tab's own when it comes back through the realtime feed. A
 				// retried request keeps the id it was given.

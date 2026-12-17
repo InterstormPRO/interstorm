@@ -243,18 +243,27 @@ describe("ApiClient", () => {
 describe("ApiClient request stamping", () => {
 	type Config = {
 		method?: string;
+		data?: unknown;
 		headers: {
 			has: (k: string) => boolean;
 			set: (k: string, v: string) => void;
 			get: (k: string) => string | undefined;
+			delete: (k: string) => void;
 		};
 	};
-	const headers = () => {
+	// AxiosHeaders matches header names case-insensitively, so the fake does too:
+	// a test must not pass by spelling a header differently from the code under
+	// test.
+	const headers = (initial: Record<string, string> = {}) => {
 		const m = new Map<string, string>();
+		const key = (k: string) => k.toLowerCase();
+		for (const [name, value] of Object.entries(initial))
+			m.set(key(name), value);
 		return {
-			has: (k: string) => m.has(k),
-			set: (k: string, v: string) => void m.set(k, v),
-			get: (k: string) => m.get(k),
+			has: (k: string) => m.has(key(k)),
+			set: (k: string, v: string) => void m.set(key(k), v),
+			get: (k: string) => m.get(key(k)),
+			delete: (k: string) => void m.delete(key(k)),
 		};
 	};
 	function requestHandler() {
@@ -283,6 +292,51 @@ describe("ApiClient request stamping", () => {
 		expect(post.headers.has("X-Collab-Socket")).toBe(false);
 		expect(post.headers.has("X-Client-Op-Id")).toBe(true);
 		setCollabSocketProvider(null);
+	});
+
+	// A FormData body under the instance's JSON default never reaches the network
+	// as a form: axios serialises it into {"file":{}} and the server answers that
+	// it is not a readable multipart form. This is what broke every skill upload.
+	it("drops the JSON default from a FormData body so it leaves as multipart", () => {
+		const handle = requestHandler();
+		const form = new FormData();
+		form.append("file", new File(["PK"], "skill.zip"));
+
+		const config = handle({
+			method: "post",
+			data: form,
+			headers: headers({ "Content-Type": "application/json" }),
+		});
+
+		expect(config.headers.get("Content-Type")).toBeUndefined();
+		// The body is still the form, not a JSON string of it.
+		expect(config.data).toBe(form);
+	});
+
+	it("keeps a multipart header a caller set on purpose", () => {
+		const handle = requestHandler();
+		const form = new FormData();
+		form.append("files", new File(["---\nname: skill\n---"], "SKILL.md"));
+
+		const config = handle({
+			method: "post",
+			data: form,
+			headers: headers({ "Content-Type": "multipart/form-data" }),
+		});
+
+		expect(config.headers.get("Content-Type")).toBe("multipart/form-data");
+	});
+
+	it("leaves an ordinary JSON body's content type alone", () => {
+		const handle = requestHandler();
+
+		const config = handle({
+			method: "post",
+			data: { name: "agent" },
+			headers: headers({ "Content-Type": "application/json" }),
+		});
+
+		expect(config.headers.get("Content-Type")).toBe("application/json");
 	});
 });
 

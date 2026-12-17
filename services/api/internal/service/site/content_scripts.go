@@ -28,14 +28,21 @@ package sitesvc
 const contentScriptsDir = "/tmp/paca-site-content"
 
 // contentBootstrapConfig is the collection config written when a starter
-// ships none (the plan's minimal-starter risk): a posts collection of
-// JSON entries with a small, form-friendly schema. dump.mjs reads it from
-// the scripts directory when bootstrapping.
+// ships none (the plan's minimal-starter risk): a posts collection with a
+// small, form-friendly schema. dump.mjs reads it from the scripts directory
+// when bootstrapping.
+//
+// The loader pattern covers markdown as well as JSON on purpose. The CMS
+// treats both as first-class — the new-entry hint names posts/2026/intro.md,
+// the read/save scripts parse frontmatter, the import pass writes markdown
+// bodies and the dump lists every ENTRY_EXT — so a JSON-only pattern would
+// leave the editor listing entries that Astro never loads: the entry saves
+// fine, appears in the collection, and renders nowhere.
 const contentBootstrapConfig = `import { defineCollection, z } from 'astro:content';
 import { glob } from 'astro/loaders';
 
 const posts = defineCollection({
-  loader: glob({ pattern: '**/*.json', base: './src/content/posts' }),
+  loader: glob({ pattern: ['**/*.md', '**/*.json'], base: './src/content/posts' }),
   schema: z.object({
     title: z.string().describe('The post title'),
     description: z.string().optional().describe('A short summary for lists and SEO'),
@@ -253,6 +260,19 @@ if (!configPath) {
   fs.mkdirSync(path.join(process.cwd(), 'src'), { recursive: true });
   configPath = path.join(process.cwd(), 'src', 'content.config.ts');
   fs.writeFileSync(configPath, fs.readFileSync(path.join(dir, 'bootstrap.ts'), 'utf8'));
+} else {
+  // Sites bootstrapped before the pattern widened carry the legacy line
+  // verbatim. Their markdown entries show up in the CMS list and never reach
+  // the build, which reads as a silently broken editor, so the config is
+  // repaired here — the same place that writes a new one. The match is the
+  // whole legacy loader call, not a loose extension grep: a project author
+  // who chose JSON-only entries deliberately keeps their config untouched.
+  const LEGACY = "glob({ pattern: '**/*.json', base: './src/content/posts' })";
+  const WIDE = "glob({ pattern: ['**/*.md', '**/*.json'], base: './src/content/posts' })";
+  const configSrc = fs.readFileSync(configPath, 'utf8');
+  if (configSrc.includes(LEGACY)) {
+    fs.writeFileSync(configPath, configSrc.split(LEGACY).join(WIDE));
+  }
 }
 
 const collections = await loadCollections(configPath);
@@ -385,9 +405,22 @@ async function loadCollections(configPath) {
   }
 }
 
+// An unquoted YAML scalar is re-read as whatever it looks like, so a value the
+// CMS wrote — and validated — as a string can come back as another type and
+// the collection schema rejects it. The one that bites is a date: the
+// bootstrap schema declares pubDate as z.string(), frontmatter written plain
+// gives Astro a Date object, and its glob loader fails the entry with
+// InvalidContentEntryDataError, which stops the whole build. Reserved words,
+// numbers, sexagesimal ratios and the empty string break the same way, so
+// anything matching these three is quoted on write.
+const YAML_RESERVED = /^(true|false|yes|no|on|off|null|~|nan|inf)$/i;
+const YAML_NUMBER = /^[-+]?(\.inf|0[xX][0-9a-fA-F_]+|0[oO][0-7_]+|0[bB][01_]+|[0-9][0-9_]*(\.[0-9_]*)?([eE][-+]?[0-9]+)?|[0-9][0-9_]*:[0-9][0-9_]*)$/;
+const YAML_DATE = /^[0-9]{4}-[0-9]{1,2}(-[0-9]{1,2}([Tt ][0-9:.]+(Z|[+-][0-9]{2}:?[0-9]{2})?)?)?$/;
+
 function scalarToYaml(value) {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   const s = String(value);
+  if (s === '' || YAML_RESERVED.test(s) || YAML_NUMBER.test(s) || YAML_DATE.test(s)) return JSON.stringify(s);
   return /[:#\n"\[\]{}&*!|>'"%@]/.test(s) ? JSON.stringify(s) : s;
 }
 

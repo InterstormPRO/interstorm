@@ -191,6 +191,16 @@ func findCollection(collections []sitedom.ContentCollection, name string) *sited
 	return nil
 }
 
+// collectionRelPath normalises an entry path to the collection-relative shape
+// the read/save scripts prepend themselves to. The dump reports entry_paths
+// project-relative ("src/content/posts/intro.md") and an entry list hands that
+// value straight back, so both shapes reach the API; without the trim the
+// second prefix lands inside the collection and the write creates
+// src/content/posts/src/content/posts/intro.md.
+func collectionRelPath(collection, p string) string {
+	return strings.TrimPrefix(p, "src/content/"+collection+"/")
+}
+
 // validateContentRelPath keeps an entry path inside its collection: no
 // traversal, no absolute path, no backslashes, a known extension. The
 // scripts repeat the check — the two layers never disagree because both
@@ -217,11 +227,13 @@ func validateContentRelPath(p string) error {
 // Entry read / write
 // -------------------------------------------------------------------------
 
-// GetContentEntry reads one content file live from the environment. The
-// path is collection-relative (src/content/<collection>/<path>); markdown
-// returns its frontmatter as the entry data — the body is display-only and
-// travels outside the data payload.
+// GetContentEntry reads one content file live from the environment. The path
+// is collection-relative ("intro.md") and a project-relative entry_paths value
+// is accepted too (see collectionRelPath); markdown returns its frontmatter as
+// the entry data — the body is display-only and travels outside the data
+// payload.
 func (s *Service) GetContentEntry(ctx context.Context, projectID, siteID uuid.UUID, collection, relPath string) (json.RawMessage, error) {
+	relPath = collectionRelPath(collection, relPath)
 	if err := validateContentRelPath(relPath); err != nil {
 		return nil, err
 	}
@@ -260,6 +272,7 @@ func (s *Service) GetContentEntry(ctx context.Context, projectID, siteID uuid.UU
 // best-effort afterwards so the entry list (and any schema change) is
 // current for the next paint.
 func (s *Service) SaveContentEntry(ctx context.Context, projectID, siteID uuid.UUID, in sitedom.SaveContentEntryInput) error {
+	in.Path = collectionRelPath(in.Collection, in.Path)
 	if err := validateContentRelPath(in.Path); err != nil {
 		return err
 	}

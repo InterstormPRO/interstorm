@@ -42,6 +42,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
 	type ContentCollection,
 	type ContentSchemaNode,
+	collectionRelativeEntry,
 	contentCollectionsQueryOptions,
 	contentEntryQueryOptions,
 	refreshContentSchemas,
@@ -62,6 +63,7 @@ import { cn } from "@/lib/utils";
 // the same marker the preview iframe's runtime reads — so clicking an element
 // in the preview focuses the matching control here (focusedField), and
 // focusing a control outlines the element in the preview.
+
 export function SiteContentEditor({
 	projectId,
 	siteId,
@@ -233,6 +235,11 @@ export function SiteContentEditor({
 
 	const active = collection?.name ?? "";
 
+	// entryPath is collection-relative — the shape read/save take — while the
+	// entry list labels files by their workspace path, so the form header
+	// rebuilds the full path instead of showing a bare stem.
+	const entryDisplay = entryPath ? `src/content/${active}/${entryPath}` : "";
+
 	// Which language the open entry is written in: what its data declares,
 	// else the language its folder names, else the site's default. The
 	// translation target is then anything else the site serves.
@@ -318,11 +325,13 @@ export function SiteContentEditor({
 										type="button"
 										className={cn(
 											"w-full truncate rounded-md px-2 py-1.5 text-left text-xs transition-colors",
-											p === entryPath
+											collectionRelativeEntry(p, collection.name) === entryPath
 												? "bg-primary/10 text-foreground"
 												: "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
 										)}
-										onClick={() => setEntryPath(p)}
+										onClick={() =>
+											setEntryPath(collectionRelativeEntry(p, collection.name))
+										}
 									>
 										<FileText className="size-3 inline mr-1.5 align-[-2px]" />
 										{p}
@@ -351,7 +360,7 @@ export function SiteContentEditor({
 					) : (
 						<div className="space-y-4" ref={formRef}>
 							<p className="text-xs font-mono text-muted-foreground truncate">
-								{entryPath}
+								{entryDisplay}
 							</p>
 							<SchemaFields
 								schema={collection?.schema}

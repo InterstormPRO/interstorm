@@ -233,8 +233,9 @@ type ContentEntryResponse struct {
 }
 
 // SaveContentEntryRequest is the body for PUT .../content/:collection/entry.
-// Path is collection-relative ("hello-world.json", "posts/2026/intro.md");
-// Data is the entry payload — a JSON object for .json entries, the
+// Path is collection-relative ("hello-world.json", "posts/2026/intro.md"); a
+// project-relative path taken from entry_paths is normalised to that shape by
+// the service. Data is the entry payload — a JSON object for .json entries, the
 // frontmatter fields for markdown — validated against the collection's
 // real schema inside the environment before the file is written.
 type SaveContentEntryRequest struct {

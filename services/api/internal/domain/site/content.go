@@ -46,7 +46,8 @@ type ContentSchemaRepository interface {
 var ErrContentSchemaMissing = errors.New("site content schema dump is missing")
 
 // SaveContentEntryInput carries one CMS save: which collection, which file
-// inside it (collection-relative, validated against traversal), and the
+// inside it (collection-relative, validated against traversal; the project-
+// relative shape entry_paths carries is normalised to that first), and the
 // entry data. The service validates the data against the collection's
 // schema in the environment, writes the file, and — when the site has a
 // Git repository linked — auto-commits and pushes (decision 4).

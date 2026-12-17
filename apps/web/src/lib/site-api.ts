@@ -1111,3 +1111,16 @@ export function slugifySiteName(name: string): string {
 		.slice(0, 63)
 		.replace(/-+$/g, "");
 }
+
+// The schema dump reports entry_paths project-relative ("src/content/posts/
+// intro.md") while the entry read/write endpoints take a path relative to the
+// collection — the shape the editor's «New entry» dialog asks for too. Picking
+// a listed entry trims the prefix here; unsent, the API would prepend its own
+// and the write would land in src/content/<collection>/src/content/<collection>/.
+export function collectionRelativeEntry(
+	path: string,
+	collection: string,
+): string {
+	const prefix = `src/content/${collection}/`;
+	return path.startsWith(prefix) ? path.slice(prefix.length) : path;
+}

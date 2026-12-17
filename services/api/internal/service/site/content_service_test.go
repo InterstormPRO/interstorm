@@ -127,6 +127,24 @@ func TestValidateContentRelPath(t *testing.T) {
 	}
 }
 
+// The dump reports entry_paths project-relative and the editor sends that
+// value back; the scripts prepend src/content/<collection> themselves, so an
+// untrimmed path would be written inside the collection twice.
+func TestCollectionRelPathTrimsTheDumpPrefix(t *testing.T) {
+	cases := map[string][2]string{
+		"project-relative": {"src/content/posts/hello.json", "hello.json"},
+		"nested":           {"src/content/posts/2026/intro.md", "2026/intro.md"},
+		"already relative": {"hello.json", "hello.json"},
+		"other collection": {"src/content/pages/about.json", "src/content/pages/about.json"},
+		"lookalike stem":   {"src/content/postsx/posts/y.json", "src/content/postsx/posts/y.json"},
+	}
+	for name, tc := range cases {
+		if got := collectionRelPath("posts", tc[0]); got != tc[1] {
+			t.Errorf("%s: collectionRelPath(posts, %q) = %q, want %q", name, tc[0], got, tc[1])
+		}
+	}
+}
+
 // -------------------------------------------------------------------------
 // Schema dump
 // -------------------------------------------------------------------------
@@ -267,6 +285,62 @@ func TestGetContentEntryRefusesUnknownCollectionAndBadPath(t *testing.T) {
 	}
 	if _, err := svc.GetContentEntry(ctx, site.ProjectID, site.ID, "posts", "../etc/passwd"); !errors.Is(err, sitedom.ErrContentPathInvalid) {
 		t.Fatalf("traversal err = %v, want ErrContentPathInvalid", err)
+	}
+}
+
+// A client may send the entry path straight out of entry_paths. Both scripts
+// must then receive the collection-relative shape: read.mjs the full file path
+// once, save.mjs the stem once — a doubled prefix is the bug this guards.
+func TestContentEntryNormalizesProjectRelativePath(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"read.mjs": func(string) (string, int, error) {
+				return `{"path":"src/content/posts/first.json","data":{"title":"Hello"}}`, 0, nil
+			},
+			"save.mjs": func(string) (string, int, error) { return `{"path":"src/content/posts/first.json"}`, 0, nil },
+			"dump.mjs": func(string) (string, int, error) { return contentDumpJSON("posts"), 0, nil },
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutContentSchema(context.Background(), site.ID, &sitedom.ContentSchemaDump{
+		Collections: []sitedom.ContentCollection{{Name: "posts", Schema: json.RawMessage(`{}`), EntryPaths: []string{"src/content/posts/first.json"}}},
+		DumpedAt:    timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	if _, err := svc.GetContentEntry(ctx, site.ProjectID, site.ID, "posts", "src/content/posts/first.json"); err != nil {
+		t.Fatalf("GetContentEntry: %v", err)
+	}
+	if err := svc.SaveContentEntry(ctx, site.ProjectID, site.ID, sitedom.SaveContentEntryInput{
+		Collection: "posts",
+		Path:       "src/content/posts/first.json",
+		Data:       json.RawMessage(`{"title":"Hello"}`),
+	}); err != nil {
+		t.Fatalf("SaveContentEntry: %v", err)
+	}
+
+	wantRead := "read.mjs 'src/content/posts/first.json'"
+	wantSave := "save.mjs 'posts' 'first.json' '"
+	var sawRead, sawSave bool
+	for _, exec := range envs.execs {
+		if strings.Contains(exec, wantRead) {
+			sawRead = true
+		}
+		if strings.Contains(exec, wantSave) {
+			sawSave = true
+		}
+		if strings.Contains(exec, "src/content/posts/src/content/posts") {
+			t.Fatalf("exec kept the doubled path: %s", exec)
+		}
+	}
+	if !sawRead {
+		t.Errorf("no read.mjs exec carried the single project path; execs = %d", len(envs.execs))
+	}
+	if !sawSave {
+		t.Errorf("no save.mjs exec carried the collection-relative path; execs = %d", len(envs.execs))
 	}
 }
 

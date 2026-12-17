@@ -3,6 +3,7 @@ import type {
 	Attachment,
 	CustomFieldDefinition,
 	Document,
+	Meeting,
 	Project,
 	ProjectMember,
 	Site,
@@ -402,6 +403,31 @@ Goal: ${sprint.goal || "None"}
 Status: ${sprint.status}
 Created: ${sprint.created_at}
 Updated: ${sprint.updated_at}`;
+}
+
+/**
+ * Formats a meeting into a readable string.
+ *
+ * The transcription and protocol states are part of the answer rather than
+ * detail to look up: an agent that booked a meeting needs to know whether there
+ * will be anything to read out of it afterwards.
+ * @param meeting - The meeting object to format
+ * @returns Formatted meeting string
+ */
+export function formatMeeting(meeting: Meeting): string {
+	return `Meeting: ${meeting.title}
+ID: ${meeting.id}
+Project: ${meeting.project_id}
+Scheduled: ${meeting.scheduled_at}
+Duration: ${meeting.duration_minutes} minutes
+Status: ${meeting.status}
+Room: ${meeting.room_name}
+Task: ${meeting.source_task_id || "None"}
+Recording: ${meeting.recording_status}
+Transcript: ${meeting.transcription_status}
+Protocol: ${meeting.protocol_generation_status}
+Created: ${meeting.created_at}
+Updated: ${meeting.updated_at}${meeting.description ? `\n\nDescription:\n${meeting.description}` : ""}`;
 }
 
 /**

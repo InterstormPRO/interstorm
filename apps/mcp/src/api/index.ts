@@ -5,6 +5,7 @@ export * from "./conversation-client.js";
 export * from "./doc-client.js";
 export * from "./extended-client.js";
 export * from "./mail-client.js";
+export * from "./meeting-client.js";
 export * from "./memory-client.js";
 export * from "./onec-client.js";
 export * from "./rag-client.js";

@@ -248,6 +248,53 @@ export interface CompleteSprintInput {
 	move_to_sprint_id?: string | null;
 }
 
+// ==================== Meetings ====================
+// A project meeting, as the meetings REST returns it. Only the fields an agent
+// decides with are declared; the recording and protocol pipelines behind them
+// are the server's business.
+
+export type MeetingStatus = "scheduled" | "live" | "ended" | "cancelled";
+export type MeetingTranscriptionStatus =
+	| "pending"
+	| "processing"
+	| "ready"
+	| "failed";
+
+export interface Meeting {
+	id: string;
+	project_id: string;
+	title: string;
+	description: string;
+	/** RFC3339 instant the meeting is set to start. */
+	scheduled_at: string;
+	duration_minutes: number;
+	/** The task the protocol will be attached to, when there is one. */
+	source_task_id?: string | null;
+	room_name: string;
+	status: MeetingStatus;
+	recording_status: string;
+	transcription_status: MeetingTranscriptionStatus;
+	protocol_generation_status: string;
+	created_at: string;
+	updated_at: string;
+}
+
+export interface MeetingListResult {
+	items: Meeting[];
+	next_cursor?: string | null;
+}
+
+export interface CreateMeetingInput {
+	project_id: string;
+	title: string;
+	description?: string;
+	/** Null or absent means "now" — the server stamps the instant itself. */
+	scheduled_at?: string | null;
+	/** Absent or 0 asks the server for its default (60 minutes). */
+	duration_minutes?: number;
+	source_task_id?: string | null;
+}
+
 // ==================== Document ====================
 
 export interface Document {

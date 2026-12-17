@@ -7,6 +7,7 @@ import type {
 	InterstormAPIDocClient,
 	InterstormAPIExtendedClient,
 	InterstormAPIMailClient,
+	InterstormAPIMeetingClient,
 	InterstormAPIMemoryClient,
 	InterstormAPIOnecClient,
 	InterstormAPIRAGClient,
@@ -54,6 +55,11 @@ import {
 	IMAGE_TOOL_NAMES,
 } from "./image-tools.js";
 import { getMailTools, handleMailTool, MAIL_TOOL_NAMES } from "./mail-tools.js";
+import {
+	getMeetingTools,
+	handleMeetingTool,
+	MEETING_TOOL_NAMES,
+} from "./meeting-tools.js";
 import {
 	getProjectMemberTools,
 	getProjectRoleTools,
@@ -137,6 +143,7 @@ export function getAllTools(): Tool[] {
 		...getOnecTools(),
 		...getWebTools(),
 		...getMailTools(),
+		...getMeetingTools(),
 	];
 }
 
@@ -161,6 +168,7 @@ export async function handleToolCall(
 		onecClient: InterstormAPIOnecClient;
 		webClient: InterstormAPIWebClient;
 		mailClient: InterstormAPIMailClient;
+		meetingClient: InterstormAPIMeetingClient;
 	},
 ): Promise<any> {
 	// The Markdown editor the document tools convert with loads in the
@@ -439,6 +447,12 @@ export async function handleToolCall(
 		// same as the screens are.
 		if ((MAIL_TOOL_NAMES as readonly string[]).includes(name)) {
 			return handleMailTool(name, args, clients.mailClient);
+		}
+
+		// Project meetings: booking one and reading what is booked. The same
+		// routes the Meetings page uses, so meetings:write decides server-side.
+		if (MEETING_TOOL_NAMES.has(name)) {
+			return handleMeetingTool(name, args, clients.meetingClient);
 		}
 
 		throw new Error(`Unknown tool: ${name}`);

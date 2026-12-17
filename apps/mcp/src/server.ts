@@ -11,6 +11,7 @@ import {
 	InterstormAPIDocClient,
 	InterstormAPIExtendedClient,
 	InterstormAPIMailClient,
+	InterstormAPIMeetingClient,
 	InterstormAPIMemoryClient,
 	InterstormAPIOnecClient,
 	InterstormAPIRAGClient,
@@ -56,6 +57,7 @@ export async function createServer(config: InterstormConfig): Promise<Server> {
 	const onecClient = new InterstormAPIOnecClient(config);
 	const webClient = new InterstormAPIWebClient(config);
 	const mailClient = new InterstormAPIMailClient(config);
+	const meetingClient = new InterstormAPIMeetingClient(config);
 
 	// Load plugin MCP modules from the Interstorm PRO API.
 	// Failures for individual plugins are logged and skipped.
@@ -76,6 +78,7 @@ export async function createServer(config: InterstormConfig): Promise<Server> {
 		onecClient,
 		webClient,
 		mailClient,
+		meetingClient,
 	};
 
 	const server = new Server(

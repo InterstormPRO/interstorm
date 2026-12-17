@@ -153,10 +153,18 @@ The project's Astro sites - the Sites section in the web UI. Creation is the age
 - `commit_site` - Commit the site workspace and push it to the linked repository, the landing step of an editing turn; unlike `git_push` it targets the default branch because the push is the release, and auto-deploy republishes from it (`committed: false` when the tree was already clean, `SITE_NO_REPOSITORY` when no repository is linked)
 - `generate_site_image` - Draw a picture with the instance's image provider into the site's `public/images` library and return its url for content to reference; `IMAGE_PROVIDER_NOT_CONFIGURED` means the admin has to configure a provider first
 
+### 19. Meetings (3 tools)
+A project's video meetings - the Meetings page and the calendar's meeting chips in the web UI. The tools post the same `/api/v1/projects/:projectId/meetings` routes the page uses, so the project's `meetings:write` action decides what an agent may do and a workspace with meetings switched off refuses every call.
+- `create_meeting` - Book a meeting: `create_meeting({ projectId, title, scheduledAt?, durationMinutes?, sourceTaskId?, description? })`. `scheduledAt` is an RFC 3339 instant with an explicit offset (`2026-11-25T11:00:00+01:00`) - omit it for a meeting that starts now. `durationMinutes` runs from 5 to the server's ceiling (`MEETING_MAX_DURATION_MINUTES`, 480 by default) and defaults to 60. `sourceTaskId` must be a task of this same project: it is where the protocol lands later, and another project's id is refused rather than silently dropped. The meeting is scheduled and not live - nobody is called, the room waits for the first person who joins it, and the recording has to be started from the meeting page
+- `list_meetings` - One page of a project's meetings, soonest first, with `filter` (`upcoming` / `live` / `past` / `cancelled`, the page's tabs) and `sourceTaskId`; when more remain the reply names the `cursor` for the next call. This is where a meeting id comes from
+- `get_meeting` - One meeting: its start, length, source task and room, plus how far the recording, the transcript and the protocol have got
+
+Booking and reading is the whole surface here: joining a room, recording, the transcript and the protocol stay with the people in the meeting.
+
 ## Statistics
 
-- **Total Tools**: 142 MCP tools
-- **Categories**: 19 different categories
+- **Total Tools**: 145 MCP tools
+- **Categories**: 20 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
 ## API Endpoints by Category
@@ -277,6 +285,11 @@ The project's Astro sites - the Sites section in the web UI. Creation is the age
 - POST /api/v1/projects/:projectId/sites
 - POST /api/v1/projects/:projectId/sites/:siteId/commit
 - POST /api/v1/projects/:projectId/sites/:siteId/images/generate
+
+### Meetings
+- GET /api/v1/projects/:projectId/meetings/?filter=&source_task_id=&limit=&cursor=
+- POST /api/v1/projects/:projectId/meetings
+- GET /api/v1/projects/:projectId/meetings/:meetingId
 
 ### Git
 

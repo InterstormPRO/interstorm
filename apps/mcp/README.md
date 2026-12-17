@@ -256,14 +256,14 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The server registers **142 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
+The server registers **145 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
 catalog. The sections below cover the task, document and git families, and the same
 file also lists the data connectors (SQL, 1C), knowledge bases, memory, conversation
 attachments, document mirrors, annotations, image generation, ask-the-user, the mail
-service desk, the office writers and the Astro site tools.
+service desk, the office writers, the Astro site tools and the meeting tools.
 
 
-> **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`, `mail_list_threads`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
+> **Paged lists.** List tools (`list_projects`, `list_sprints`, `list_project_members`, `list_project_roles`, `list_task_links`, `list_task_attachments`, `list_task_activities`, `list_doc_activities`, `list_docs`, `get_automation` without `automationId`, `list_tasks`, `search_tasks`, `list_meetings`, `mail_list_threads`) return one page per call and never read a list to the end on their own. When more results exist, the reply ends with a line giving a `cursor`; call the same tool again with that `cursor` (and optionally `pageSize`, 1-100) for the next page. `get_task` loads the first 20 items of each of its lists (subtasks, attachments, activities, links) and says how to read the rest.
 
 ### 📁 Project Management (5 tools)
 - `list_projects` - List accessible projects (paged)

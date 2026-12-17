@@ -163,6 +163,22 @@ vi.mock("../../tools/mail-tools.js", () => ({
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
 }));
 
+vi.mock("../../tools/meeting-tools.js", () => ({
+	MEETING_TOOL_NAMES: new Set([
+		"create_meeting",
+		"list_meetings",
+		"get_meeting",
+	]),
+	getMeetingTools: vi.fn(() => [
+		{ name: "create_meeting" },
+		{ name: "list_meetings" },
+		{ name: "get_meeting" },
+	]),
+	handleMeetingTool: vi
+		.fn()
+		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
+}));
+
 vi.mock("../../tools/workspace-tools.js", () => ({
 	WORKSPACE_TOOL_NAMES: [
 		"workspace_inspect",
@@ -189,6 +205,7 @@ import { handleDocMirrorTool } from "../../tools/doc-mirror-tools.js";
 import { handleFilesystemDocTool } from "../../tools/filesystem-doc-tools.js";
 import { getAllTools, handleToolCall } from "../../tools/index.js";
 import { handleMailTool } from "../../tools/mail-tools.js";
+import { handleMeetingTool } from "../../tools/meeting-tools.js";
 import { handleProjectMemberTool } from "../../tools/member-tools.js";
 import { handleProjectTool } from "../../tools/project-tools.js";
 import { handleRepoTool } from "../../tools/repo-tools.js";
@@ -214,6 +231,7 @@ const stubClients = {
 	onecClient: {} as any,
 	webClient: {} as any,
 	mailClient: {} as any,
+	meetingClient: {} as any,
 };
 
 function makeRequest(name: string, args: Record<string, unknown> = {}) {
@@ -253,6 +271,9 @@ describe("getAllTools", () => {
 		expect(names).toContain("save_page_to_knowledge");
 		expect(names).toContain("mail_list_threads");
 		expect(names).toContain("mail_send_reply");
+		expect(names).toContain("create_meeting");
+		expect(names).toContain("list_meetings");
+		expect(names).toContain("get_meeting");
 	});
 });
 
@@ -269,6 +290,19 @@ describe("handleToolCall – mail tool routing", () => {
 				name,
 				{ projectId: "p1" },
 				stubClients.mailClient,
+			);
+		}
+	});
+});
+
+describe("handleToolCall – meeting tool routing", () => {
+	it("routes every meeting tool to the meeting client", async () => {
+		for (const name of ["create_meeting", "list_meetings", "get_meeting"]) {
+			await handleToolCall(makeRequest(name, { projectId: "p1" }), stubClients);
+			expect(handleMeetingTool).toHaveBeenCalledWith(
+				name,
+				{ projectId: "p1" },
+				stubClients.meetingClient,
 			);
 		}
 	});

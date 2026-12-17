@@ -211,7 +211,8 @@
 	},
 	"transcript": {
 		"tab": "Transcription",
-		"loadFailed": "La transcription n'est pas encore disponible."
+		"loadFailed": "La transcription n'est pas encore disponible.",
+		"download": "Télécharger la transcription"
 	},
 	"attachments": {
 		"title": "Fichiers joints aux tâches",

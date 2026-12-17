@@ -211,7 +211,8 @@
 	},
 	"transcript": {
 		"tab": "Bản phiên dịch",
-		"loadFailed": "Bản phiên dịch chưa có."
+		"loadFailed": "Bản phiên dịch chưa có.",
+		"download": "Tải bản ghi chép"
 	},
 	"attachments": {
 		"title": "Tệp đính kèm của nhiệm vụ",

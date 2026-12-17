@@ -211,7 +211,8 @@
 	},
 	"transcript": {
 		"tab": "Transcripción",
-		"loadFailed": "La transcripción aún no está disponible."
+		"loadFailed": "La transcripción aún no está disponible.",
+		"download": "Descargar la transcripción"
 	},
 	"attachments": {
 		"title": "Archivos adjuntos de tareas",

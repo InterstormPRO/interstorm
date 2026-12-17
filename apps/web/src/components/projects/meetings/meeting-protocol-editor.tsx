@@ -18,12 +18,12 @@ import {
 	updateMeetingProtocol,
 } from "@/lib/meeting-api";
 import { notifyError } from "@/lib/notify";
-
-function formatTimestamp(seconds: number): string {
-	const minutes = Math.floor(seconds / 60);
-	const remaining = Math.floor(seconds % 60);
-	return `${minutes}:${remaining.toString().padStart(2, "0")}`;
-}
+import {
+	buildTranscriptMarkdown,
+	downloadTextFile,
+	formatTimestamp,
+	transcriptFileName,
+} from "./transcript-download";
 
 export function MeetingProtocolEditor({
 	projectId,
@@ -37,7 +37,7 @@ export function MeetingProtocolEditor({
 	protocol: MeetingProtocolView;
 	canWrite: boolean;
 }) {
-	const { t } = useTranslation("meetings");
+	const { t, i18n } = useTranslation("meetings");
 	const queryClient = useQueryClient();
 	const [markdown, setMarkdown] = useState(protocol.markdown);
 	const [preview, setPreview] = useState(false);
@@ -84,6 +84,33 @@ export function MeetingProtocolEditor({
 			window.open(url, "_blank", "noopener,noreferrer");
 		} catch (error) {
 			notifyError(error, t("protocol.downloadFailed"));
+		}
+	}
+
+	// The transcript is already on screen, so the export is assembled here
+	// instead of asking the server for another artifact.
+	const transcript = transcriptQuery.data;
+	const hasTranscript =
+		!!transcript &&
+		(transcript.segments.length > 0 || transcript.text.trim() !== "");
+
+	function downloadTranscript() {
+		if (!transcript) return;
+		try {
+			downloadTextFile(
+				transcriptFileName(meeting),
+				"text/markdown;charset=utf-8",
+				buildTranscriptMarkdown(meeting, transcript, {
+					untitled: t("page.title"),
+					status: t(`status.meeting.${meeting.status}`),
+					duration: t("page.duration", {
+						minutes: meeting.duration_minutes,
+					}),
+					locale: i18n.language,
+				}),
+			);
+		} catch (error) {
+			notifyError(error, t("detail.downloadFailed"));
 		}
 	}
 
@@ -157,17 +184,28 @@ export function MeetingProtocolEditor({
 				</div>
 			</TabsContent>
 			<TabsContent value="transcript" className="pt-3">
+				<div className="flex items-center justify-end">
+					<Button
+						size="sm"
+						variant="ghost"
+						disabled={!hasTranscript}
+						onClick={downloadTranscript}
+					>
+						<Download className="size-3.5" />
+						{t("transcript.download")}
+					</Button>
+				</div>
 				{transcriptQuery.isLoading ? (
 					<div className="flex justify-center py-10">
 						<Spinner />
 					</div>
-				) : transcriptQuery.isError ? (
+				) : transcriptQuery.isError || !transcript ? (
 					<p className="text-sm text-destructive">
 						{t("transcript.loadFailed")}
 					</p>
 				) : (
 					<div className="max-h-[28rem] space-y-3 overflow-y-auto rounded-xl border border-border/60 p-4">
-						{transcriptQuery.data?.segments.map((segment) => (
+						{transcript.segments.map((segment) => (
 							<div
 								key={`${segment.start}-${segment.end}-${segment.text}`}
 								className="flex gap-3 text-sm"
@@ -178,10 +216,8 @@ export function MeetingProtocolEditor({
 								<p>{segment.text}</p>
 							</div>
 						))}
-						{transcriptQuery.data?.segments.length === 0 && (
-							<p className="whitespace-pre-wrap text-sm">
-								{transcriptQuery.data.text}
-							</p>
+						{transcript.segments.length === 0 && (
+							<p className="whitespace-pre-wrap text-sm">{transcript.text}</p>
 						)}
 					</div>
 				)}

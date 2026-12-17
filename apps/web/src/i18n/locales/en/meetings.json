@@ -211,7 +211,8 @@
 	},
 	"transcript": {
 		"tab": "Transcript",
-		"loadFailed": "The transcript is not available yet."
+		"loadFailed": "The transcript is not available yet.",
+		"download": "Download transcript"
 	},
 	"attachments": {
 		"title": "Task attachments",

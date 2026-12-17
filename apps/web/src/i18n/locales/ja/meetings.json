@@ -211,7 +211,8 @@
 	},
 	"transcript": {
 		"tab": "文字起こし",
-		"loadFailed": "文字起こしはまだ利用できません。"
+		"loadFailed": "文字起こしはまだ利用できません。",
+		"download": "文字起こしをダウンロード"
 	},
 	"attachments": {
 		"title": "タスクの添付ファイル",

@@ -211,7 +211,8 @@
 	},
 	"transcript": {
 		"tab": "전사",
-		"loadFailed": "아직 전사 내용을 사용할 수 없습니다."
+		"loadFailed": "아직 전사 내용을 사용할 수 없습니다.",
+		"download": "전사문 다운로드"
 	},
 	"attachments": {
 		"title": "작업 첨부 파일",

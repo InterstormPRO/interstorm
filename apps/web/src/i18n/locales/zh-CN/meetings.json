@@ -211,7 +211,8 @@
 	},
 	"transcript": {
 		"tab": "转录",
-		"loadFailed": "转录尚不可用。"
+		"loadFailed": "转录尚不可用。",
+		"download": "下载记录文字"
 	},
 	"attachments": {
 		"title": "任务附件",

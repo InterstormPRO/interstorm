@@ -1,20 +1,28 @@
 name: cd
 
 # Triggered when a GitHub Release is published (draft → published or created as
-# published).  Each job builds one artefact and pushes it to the appropriate
-# GitHub registry and DockerHub so that self-hosters can pull pre-built images/packages.
+# published).  Each job builds one artefact and pushes it to GitHub Container
+# Registry so that self-hosters can pull pre-built images/packages.
+#
+# Everything here publishes to ghcr.io only, and image repository paths are
+# written with the lowercase `interstormpro` namespace instead of
+# github.repository_owner: GHCR rejects uppercase repository paths while the
+# account displays as "InterstormPRO" (see promote-release, which already had
+# to spell it out). Upstream mirrored each image to DockerHub and logged in
+# there before building; this fork has no DOCKERHUB_* secrets, so those steps
+# aborted every image job and, through needs, the whole release — the same
+# reason fork-images.yml exists.
 #
 # Artefacts produced per release:
 #   ghcr.io/interstormpro/interstorm-api:<tag>        — Go API service Docker image
-#   <dockerhub-username>/interstorm-api:<tag>   — Go API service Docker image
 #   ghcr.io/interstormpro/interstorm-realtime:<tag>   — Node realtime service Docker image
-#   <dockerhub-username>/interstorm-realtime:<tag> — Node realtime service Docker image
 #   ghcr.io/interstormpro/interstorm-web:<tag>        — Web app Docker image (Caddy)
-#   <dockerhub-username>/interstorm-web:<tag>   — Web app Docker image (Caddy)
 #   ghcr.io/interstormpro/interstorm-agent-runner:<tag>   — Agent Runner service Docker image (Go; replaces the old Python "ai-agent")
-#   <dockerhub-username>/interstorm-agent-runner:<tag> — Agent Runner service Docker image
 #   ghcr.io/interstormpro/interstorm-agent-server-goose:<tag>   — Sandbox image (Goose + Interstorm PRO MCP pre-installed)
-#   <dockerhub-username>/interstorm-agent-server-goose:<tag> — Sandbox image (Goose + Interstorm PRO MCP pre-installed)
+#   ghcr.io/interstormpro/interstorm-doc-worker:<tag> — Local document-reading tier (Python, Tesseract)
+#     install.sh derives this image's ref the same way as the other five
+#     (`${INTERSTORM_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}`), so a release that
+#     skipped it would leave INTERSTORM_DOC_WORKER=yes uninstallable by tag.
 #   oci://ghcr.io/interstormpro/charts/interstorm:<tag> — Helm chart (deploy/helm/interstorm), pushed as an
 #     OCI artifact so it can be added to Artifact Hub as a "Helm charts (OCI)" repository —
 #     see the helm-chart job below for why OCI instead of a gh-pages index.yaml. Registering
@@ -95,19 +103,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Log in to DockerHub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-api
-            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-api
+            ${{ env.REGISTRY }}/interstormpro/interstorm-api
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -152,19 +153,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Log in to DockerHub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-realtime
-            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-realtime
+            ${{ env.REGISTRY }}/interstormpro/interstorm-realtime
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -207,19 +201,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Log in to DockerHub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-web
-            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-web
+            ${{ env.REGISTRY }}/interstormpro/interstorm-web
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -259,19 +246,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Log in to DockerHub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-agent-runner
-            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-agent-runner
+            ${{ env.REGISTRY }}/interstormpro/interstorm-agent-runner
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -315,19 +295,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Log in to DockerHub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v6
         with:
           images: |
-            ${{ env.REGISTRY }}/${{ github.repository_owner }}/interstorm-agent-server-goose
-            ${{ secrets.DOCKERHUB_USERNAME }}/interstorm-agent-server-goose
+            ${{ env.REGISTRY }}/interstormpro/interstorm-agent-server-goose
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
@@ -339,6 +312,58 @@ jobs:
         with:
           context: services/agent-server
           file: services/agent-server/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Document worker image (Python — pypdfium2 rasterising plus local Tesseract).
+  #
+  # The cheap first reading tier of document automation, shipped behind the
+  # compose `doc-worker` profile. install.sh builds its ref the same way as the
+  # other five (`${INTERSTORM_IMAGE_PREFIX}-doc-worker:${IMAGE_TAG}`), so a
+  # release that skipped this image would leave every versioned install that
+  # turns the tier on pointing at a tag that was never published.
+  # ─────────────────────────────────────────────────────────────────────────────
+  doc-worker-image:
+    name: Build and push Doc Worker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: |
+            ${{ env.REGISTRY }}/interstormpro/interstorm-doc-worker
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+          flavor: |
+            latest=false
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: services/doc-worker
+          file: services/doc-worker/Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
@@ -414,7 +439,7 @@ jobs:
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
 
-          # Pin the five interstorm-built images to this release before
+          # Pin the six interstorm-built images to this release before
           # packaging — values.yaml checks in "latest" for local dev, but
           # a versioned chart install must not depend on whatever :latest
           # happens to point at (promote-release above only retags
@@ -422,7 +447,7 @@ jobs:
           # ahead or behind the release being installed). Postgres/
           # valkey/rustfs/caddy tags are real pinned upstream versions and
           # are deliberately left untouched.
-          for repo in interstorm-api interstorm-web interstorm-realtime interstorm-agent-runner interstorm-agent-server-goose; do
+          for repo in interstorm-api interstorm-web interstorm-realtime interstorm-agent-runner interstorm-agent-server-goose interstorm-doc-worker; do
             sed -i "/repository: ghcr.io\/interstormpro\/${repo}\$/{n;s/tag: \"latest\"/tag: \"${VERSION}\"/}" \
               deploy/helm/interstorm/values.yaml
           done
@@ -510,6 +535,13 @@ jobs:
     name: Publish MCP package
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # Publishing to npm goes through OIDC trusted publishing, which has to be
+    # enabled on the @interstormpro/interstorm-mcp package side before it works;
+    # until it is, the package is published from a release machine. A refused
+    # publish costs nothing here, so it must not hold back the images, the
+    # chart and the deployment assets — the two agent images get apps/mcp from
+    # source regardless (services/*/mcp-dist, baked by fork-images.yml).
+    continue-on-error: true
     permissions:
       contents: read
       id-token: write
@@ -733,7 +765,7 @@ jobs:
   # Uploads the deployment files so users can run or upgrade Interstorm PRO without cloning the repo:
   #   install.sh         — interactive setup wizard (download + configure + start)
   #   upgrade.sh         — upgrades an existing installation in place
-  #   docker-compose.yml — standalone compose referencing pre-built DockerHub images
+  #   docker-compose.yml — standalone compose referencing pre-built GHCR images
   #   Caddyfile          — Caddy gateway configuration required by the compose file
   #   livekit.yaml       — LiveKit configuration for the optional meetings profile
 
@@ -758,6 +790,7 @@ jobs:
         web-image,
         agent-runner-image,
         agent-server-goose-image,
+        doc-worker-image,
         helm-chart,
         publish-mcp,
         build-acp-bridge,
@@ -844,6 +877,7 @@ jobs:
         web-image,
         agent-runner-image,
         agent-server-goose-image,
+        doc-worker-image,
         helm-chart,
         publish-mcp,
         build-acp-bridge,
@@ -865,12 +899,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Log in to DockerHub
-        uses: docker/login-action@v4
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
       - name: Retag images as :latest
         run: |
           set -euo pipefail
@@ -880,13 +908,10 @@ jobs:
           # preserves the org's display casing (InterstormPRO), which fails here, so
           # hardcode the lowercase form instead of deriving it at runtime.
           OWNER="interstormpro"
-          for image in interstorm-api interstorm-realtime interstorm-web interstorm-agent-runner interstorm-agent-server-goose; do
+          for image in interstorm-api interstorm-realtime interstorm-web interstorm-agent-runner interstorm-agent-server-goose interstorm-doc-worker; do
             docker buildx imagetools create \
               -t "${{ env.REGISTRY }}/${OWNER}/${image}:latest" \
               "${{ env.REGISTRY }}/${OWNER}/${image}:${TAG}"
-            docker buildx imagetools create \
-              -t "${{ secrets.DOCKERHUB_USERNAME }}/${image}:latest" \
-              "${{ secrets.DOCKERHUB_USERNAME }}/${image}:${TAG}"
           done
 
       - name: Mark release as "Latest"

@@ -4,11 +4,12 @@ name: fork-images
 # Container Registry, so a self-hosted install can run this fork's code without
 # building anything on the deploy host.
 #
-# Why a separate workflow instead of reusing cd.yml: cd.yml only triggers on
-# `release: published`, hardcodes ghcr.io/interstormpro in its promote-release and
-# helm-chart jobs, and needs DOCKERHUB_* secrets — none of which exists in a
-# fork, so it fails there. This workflow covers just what a fork deployment
-# needs: the six runtime images.
+# Why a separate workflow next to cd.yml: cd.yml is the release pipeline — it
+# publishes to GHCR only and works in this fork — but it triggers solely on
+# `release: published`, so it produces exactly one build per tag. A fork needs
+# images between those tags too, which is what this workflow is for: the six
+# runtime images rebuilt and republished on every push to master, so a host can
+# track the branch instead of waiting for a release.
 #
 # Published on every push to master (and on demand, workflow_dispatch):
 #   ghcr.io/<owner>/interstorm-api:sha-<7>          … plus interstorm-web, interstorm-realtime,

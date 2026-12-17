@@ -1,9 +1,9 @@
 # Standalone production compose — no local source tree required.
 #
 # Designed to be downloaded and run without cloning the repository.
-# All application images are pulled from DockerHub. Database schema migrations
-# are embedded in the API binary and applied automatically on every startup
-# using idempotent SQL (CREATE TABLE IF NOT EXISTS / INSERT … ON CONFLICT).
+# All application images are pulled from ghcr.io/interstormpro. Database schema
+# migrations are embedded in the API binary and applied automatically on every
+# startup using idempotent SQL (CREATE TABLE IF NOT EXISTS / INSERT … ON CONFLICT).
 #
 # ── Quick start ───────────────────────────────────────────────────────────────
 # The recommended way to set this up is via the install script:

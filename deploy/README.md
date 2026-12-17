@@ -11,7 +11,7 @@ This directory contains deployment assets for three distinct use cases:
 | File | Description |
 |---|---|
 | `docker-compose.dev.yml` | Local development stack: PostgreSQL, pgvector (knowledge base), Valkey, RustFS, and optional app containers |
-| `docker-compose.prod.yml` | Production stack: pulls pre-built images from DockerHub, no source checkout required |
+| `docker-compose.prod.yml` | Production stack: pulls pre-built images from GHCR (`ghcr.io/interstormpro/interstorm-*`), no source checkout required |
 | `docker-compose.e2e.yml` | End-to-end test stack mirroring production topology with fixed test credentials |
 | `.env.dev.example` | Optional environment file for `docker-compose.dev.yml` (tunnel / custom domain) |
 | `.env.production.example` | Example environment file for manual production deployments |

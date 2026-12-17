@@ -94,6 +94,19 @@ type AttachmentSource interface {
 	Resolve(ctx context.Context, agentID, conversationID uuid.UUID, ids []uuid.UUID, wantBytes func(agent.AttachedFile) bool) ([]agent.AttachedFile, error)
 }
 
+// MemoryFiles reads the files the agent's own memories hold, so coldStart and
+// coldStartEnvironment can put them in the session's working directory. See
+// memory_files.go for what that means and why it differs from Attachments.
+//
+// nil, or a source whose Enabled is false, leaves a turn running with none of
+// them: the prompt simply never names any, which is the pre-feature behavior
+// rather than an error.
+type MemoryFileSource interface {
+	Enabled() bool
+	List(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]postgres.MemoryFile, error)
+	Bytes(ctx context.Context, agentID, memoryFileID uuid.UUID) ([]byte, error)
+}
+
 // Options holds service-level settings shared across every conversation
 // this process runs — the Go analog of services/ai-agent's config.Settings,
 // scoped to just the fields the executor itself needs.
@@ -128,6 +141,10 @@ type Options struct {
 	// running with no delivered files: the prompt simply never names any, which
 	// is exactly the pre-feature behavior rather than an error.
 	Attachments AttachmentSource
+	// MemoryFiles reads the files the agent's own memories hold, so a sandboxed
+	// turn can open the template or reference material it was taught rather than
+	// recreating it. nil leaves a turn running without any: see memory_files.go.
+	MemoryFiles MemoryFileSource
 }
 
 // Executor runs conversations for one process — holds the shared sandbox
@@ -280,6 +297,11 @@ func (e *Executor) Run(ctx context.Context, cfg agent.Config, trigger agent.Trig
 		if t, ok := e.resumedAttachmentTarget(ctx, trigger, handle); ok {
 			if files := e.deliverTurnAttachments(ctx, t, cfg, trigger, true); len(files) > 0 {
 				message += "\n\n" + attachedFilesSection(files)
+			}
+			// Memory files follow the same manifest rule as the turn's uploads, so
+			// a kept-alive sandbox is only told about what is genuinely new in it.
+			if memory := e.deliverMemoryFiles(ctx, t, cfg, trigger); len(memory) > 0 {
+				message += "\n\n" + memoryFilesSection(memory)
 			}
 		}
 	case trigger.EnvironmentID != nil:
@@ -443,12 +465,18 @@ func (e *Executor) coldStart(ctx, turnCtx context.Context, cfg agent.Config, tri
 	// that has since lost its sandbox would otherwise never come back.
 	delivered := e.deliverTurnAttachments(turnCtx, attachmentsTarget{ref: handle.ContainerID, workdir: sandboxWorkdir}, cfg, trigger, false)
 
+	// The agent's own memory files, on the same "before .goosehints" timing and
+	// for the same reason: the section can only name files that are really in the
+	// container. The whole set, always — a memory file has no turn that introduced
+	// it, so a fresh container needs all of it or nothing.
+	memoryFiles := e.deliverMemoryFiles(turnCtx, attachmentsTarget{ref: handle.ContainerID, workdir: sandboxWorkdir}, cfg, trigger)
+
 	// Same "before Initialize" timing as the skills tar above, and for the
 	// same reason: goose's default system.md template renders .goosehints
 	// unconditionally into the real system-role message on every turn (see
 	// hints.go's buildGooseHints doc comment for how this was verified),
 	// so it has to exist before anything that might trigger a render.
-	hints := buildGooseHints(cfg, fileSkills, delivered)
+	hints := buildGooseHints(cfg, fileSkills, delivered, memoryFiles)
 	hintsTar, err := buildHintsTar(hints)
 	if err != nil {
 		return handle, nil, "", fmt.Errorf("executor: build goosehints tar: %w", err)
@@ -951,6 +979,11 @@ func (e *Executor) coldStartEnvironment(ctx, turnCtx context.Context, cfg agent.
 	// comment).
 	if delivered := e.deliverTurnAttachments(turnCtx, environmentAttachmentTarget(handle.BackendRef, *trigger.Workdir), cfg, trigger, false); len(delivered) > 0 {
 		envNote += attachedFilesSection(delivered)
+	}
+	// The agent's memory files, on the same volume-persisted filesystem and the
+	// same manifest rule: a re-attach only writes what the directory lacks.
+	if memory := e.deliverMemoryFiles(turnCtx, environmentAttachmentTarget(handle.BackendRef, *trigger.Workdir), cfg, trigger); len(memory) > 0 {
+		envNote += memoryFilesSection(memory)
 	}
 
 	client := acp.NewClient(handle.BaseURL, secretKey, nil)

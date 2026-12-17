@@ -183,6 +183,8 @@ var openRouteGroups = []struct {
 			"GET /api/v1/agents/me/memories",
 			"POST /api/v1/agents/me/memories",
 			"DELETE /api/v1/agents/me/memories/{memoryId}",
+			"POST /api/v1/agents/me/memories/files",
+			"GET /api/v1/agents/me/memories/files/{fileId}/content",
 			"POST /api/v1/agents/resolve-auto",
 			"GET /api/v1/agents/{agentId}/chat-sessions",
 			"POST /api/v1/agents/{agentId}/chat-sessions",

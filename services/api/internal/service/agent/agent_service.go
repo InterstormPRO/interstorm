@@ -87,7 +87,12 @@ type Service struct {
 	// all — the send then fails loudly rather than silently dropping the user's
 	// file, which is the one outcome a composer cannot recover from.
 	turnAttachments attachmentdom.Service
-	log             *slog.Logger
+	// memoryFiles stores and reads the bytes a memory keeps (see
+	// attachmentdom.MemoryFileService). Nil means this deployment cannot store
+	// memory files at all; SaveMemory then rejects a request that carries them
+	// rather than dropping them, and the text-only path is unaffected.
+	memoryFiles attachmentdom.MemoryFileService
+	log         *slog.Logger
 }
 
 // New returns a configured agent service.
@@ -111,6 +116,14 @@ func (s *Service) WithAvatarService(svc attachmentdom.AvatarService) *Service {
 // before they are put on its trigger.
 func (s *Service) WithTurnAttachments(svc attachmentdom.Service) *Service {
 	s.turnAttachments = svc
+	return s
+}
+
+// WithMemoryFileService configures the storage a memory's files go through —
+// object store, files registry, workspace upload policy and text extractor all
+// live behind it (see attachmentdom.MemoryFileService).
+func (s *Service) WithMemoryFileService(svc attachmentdom.MemoryFileService) *Service {
+	s.memoryFiles = svc
 	return s
 }
 
@@ -1834,20 +1847,58 @@ func (s *Service) DeleteSkill(ctx context.Context, agentID, skillID uuid.UUID) e
 // Memories
 // -------------------------------------------------------------------------
 
-// ListMemories returns one scope's memories for an agent, newest first.
-// projectID nil lists the agent's global (project-less) memories.
+// ListMemories returns one scope's memories for an agent, newest first, each
+// carrying its files. projectID nil lists the agent's global (project-less)
+// memories.
 func (s *Service) ListMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]*agentdom.AgentMemory, error) {
-	return s.repo.ListMemories(ctx, agentID, projectID)
+	memories, err := s.repo.ListMemories(ctx, agentID, projectID)
+	if err != nil {
+		return nil, err
+	}
+	return s.withMemoryFiles(ctx, memories)
+}
+
+// withMemoryFiles attaches a whole page of memories' files in one query. A
+// memory's file list is read per memory would make the settings list cost one
+// round trip per row for data most rows do not have, and a page that silently
+// came back without files would tell a person their template was gone.
+func (s *Service) withMemoryFiles(ctx context.Context, memories []*agentdom.AgentMemory) ([]*agentdom.AgentMemory, error) {
+	if len(memories) == 0 {
+		return memories, nil
+	}
+	ids := make([]uuid.UUID, 0, len(memories))
+	for _, m := range memories {
+		ids = append(ids, m.ID)
+	}
+	files, err := s.repo.ListMemoryFilesByMemoryIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	byMemory := make(map[uuid.UUID][]agentdom.AgentMemoryFile, len(memories))
+	for _, f := range files {
+		byMemory[f.MemoryID] = append(byMemory[f.MemoryID], *f)
+	}
+	for _, m := range memories {
+		m.Files = byMemory[m.ID]
+	}
+	return memories, nil
 }
 
 // SaveMemory validates and stores one memory. Content is trimmed and capped
 // here so the MCP tool and the settings UI cannot store two different kinds of
 // row — a memory is pasted verbatim into a prompt, so leading whitespace or a
 // multi-page dump both hurt.
+//
+// A memory carries text, files, or both: the text is only allowed to be blank
+// when at least one file came with it, because a memory with neither has
+// nothing to put in a prompt and nothing to deliver to a working directory.
 func (s *Service) SaveMemory(ctx context.Context, agentID uuid.UUID, in agentdom.SaveMemoryInput) (*agentdom.AgentMemory, error) {
 	content := strings.TrimSpace(in.Content)
-	if content == "" || len([]rune(content)) > agentdom.MaxMemoryContentLength {
+	if (content == "" && len(in.Files) == 0) || len([]rune(content)) > agentdom.MaxMemoryContentLength {
 		return nil, agentdom.ErrMemoryContentInvalid
+	}
+	if len(in.Files) > agentdom.MaxMemoryFilesPerMemory {
+		return nil, agentdom.ErrMemoryFileCountExceeded
 	}
 	memory := &agentdom.AgentMemory{
 		ID:        uuid.New(),
@@ -1860,13 +1911,73 @@ func (s *Service) SaveMemory(ctx context.Context, agentID uuid.UUID, in agentdom
 	if err := s.repo.CreateMemory(ctx, memory); err != nil {
 		return nil, err
 	}
+	files, err := s.storeMemoryFiles(ctx, memory, in.Files)
+	if err != nil {
+		return nil, err
+	}
+	memory.Files = files
 	return memory, nil
+}
+
+// storeMemoryFiles writes each input through the memory-file store and records
+// its link. The memory row already exists at this point — the storage key names
+// the memory — so a failure partway through is undone completely: every object
+// and files row this call wrote is dropped and the memory itself is deleted,
+// rather than leaving a half-stored memory whose files the caller cannot see.
+func (s *Service) storeMemoryFiles(ctx context.Context, memory *agentdom.AgentMemory, inputs []agentdom.MemoryFileInput) ([]agentdom.AgentMemoryFile, error) {
+	if len(inputs) == 0 {
+		return nil, nil
+	}
+	if s.memoryFiles == nil {
+		return nil, agentdom.ErrMemoryFilesUnsupported
+	}
+	var storedFiles []*attachmentdom.File
+	fail := func(err error) ([]agentdom.AgentMemoryFile, error) {
+		if s.memoryFiles != nil && len(storedFiles) > 0 {
+			s.memoryFiles.DropStoredFiles(ctx, storedFiles...)
+		}
+		_ = s.repo.DeleteMemory(ctx, memory.ID)
+		return nil, err
+	}
+
+	now := time.Now().UTC()
+	rows := make([]agentdom.AgentMemoryFile, 0, len(inputs))
+	for _, in := range inputs {
+		res, err := s.memoryFiles.StoreMemoryFile(ctx, attachmentdom.StoreMemoryFileInput{
+			MemoryID:    memory.ID,
+			FileName:    in.FileName,
+			ContentType: in.ContentType,
+			Data:        in.Data,
+			UploadedBy:  memory.AccountID,
+		})
+		if err != nil {
+			return fail(err)
+		}
+		storedFiles = append(storedFiles, res.File)
+		row := &agentdom.AgentMemoryFile{
+			ID:            uuid.New(),
+			MemoryID:      memory.ID,
+			AgentID:       memory.AgentID,
+			ProjectID:     memory.ProjectID,
+			AccountID:     memory.AccountID,
+			FileID:        res.File.ID,
+			ExtractStatus: string(res.ExtractStatus),
+			ExtractText:   res.ExtractText,
+			CreatedAt:     now,
+			File:          res.File,
+		}
+		if err := s.repo.CreateMemoryFile(ctx, row); err != nil {
+			return fail(err)
+		}
+		rows = append(rows, *row)
+	}
+	return rows, nil
 }
 
 // DeleteMemory forgets one of agentID's memories. A memory belonging to a
 // different agent is reported as not-found rather than as a permission error:
 // the caller has no way to distinguish the two, and "not found" is the truth
-// from its point of view.
+// from its point of view. Its files go with it, through the foreign key.
 func (s *Service) DeleteMemory(ctx context.Context, agentID, memoryID uuid.UUID) error {
 	memory, err := s.repo.FindMemoryByID(ctx, memoryID)
 	if err != nil {
@@ -1876,6 +1987,47 @@ func (s *Service) DeleteMemory(ctx context.Context, agentID, memoryID uuid.UUID)
 		return agentdom.ErrMemoryNotFound
 	}
 	return s.repo.DeleteMemory(ctx, memoryID)
+}
+
+// DeleteMemoryFile removes one file from one of agentID's memories. Both ids are
+// checked: the memory scopes the delete and the agent decides whose file it is,
+// so an id copied out of another agent's memory resolves as not found rather
+// than succeeding against somebody else's row.
+//
+// Only the link goes: the stored object is left to the file-cleanup path, exactly
+// as a conversation attachment's is, because the same files row may be linked
+// elsewhere and clearing storage is a separate concern.
+func (s *Service) DeleteMemoryFile(ctx context.Context, agentID, memoryID, memoryFileID uuid.UUID) error {
+	file, err := s.repo.FindMemoryFileByID(ctx, memoryFileID)
+	if err != nil {
+		return err
+	}
+	if file.AgentID != agentID || file.MemoryID != memoryID {
+		// Same reasoning as DeleteMemory's: not ours is not-found, not forbidden.
+		return agentdom.ErrMemoryFileNotFound
+	}
+	return s.repo.DeleteMemoryFile(ctx, memoryID, memoryFileID)
+}
+
+// ReadMemoryFile loads one of agentID's memory files back out of the object
+// store. The link row is the authorization: an id that belongs to another agent
+// resolves as not-found, so a file id leaked from somewhere else buys nothing.
+func (s *Service) ReadMemoryFile(ctx context.Context, agentID, memoryFileID uuid.UUID) ([]byte, string, string, error) {
+	file, err := s.repo.FindMemoryFileByID(ctx, memoryFileID)
+	if err != nil {
+		return nil, "", "", err
+	}
+	if file.AgentID != agentID || file.File == nil {
+		return nil, "", "", agentdom.ErrMemoryFileNotFound
+	}
+	if s.memoryFiles == nil {
+		return nil, "", "", agentdom.ErrMemoryFilesUnsupported
+	}
+	data, err := s.memoryFiles.ReadStoredFile(ctx, file.File)
+	if err != nil {
+		return nil, "", "", err
+	}
+	return data, file.File.FileName, file.File.ContentType, nil
 }
 
 // -------------------------------------------------------------------------

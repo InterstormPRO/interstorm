@@ -18,6 +18,7 @@ import {
 	Trash2,
 	Upload,
 	Wand2,
+	X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -56,6 +57,8 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { useProjectPermissions } from "@/hooks/use-project-permissions";
 import {
 	type ACPProvider,
+	AGENT_MEMORY_FILE_MAX_SIZE,
+	AGENT_MEMORY_MAX_FILES,
 	AGENT_MEMORY_MAX_LENGTH,
 	type Agent,
 	type AgentMCPServer,
@@ -65,9 +68,11 @@ import {
 	addGlobalEnvVar,
 	addGlobalMCPServer,
 	addGlobalMemory,
+	addGlobalMemoryWithFiles,
 	addGlobalSkill,
 	addMCPServer,
 	addMemory,
+	addMemoryWithFiles,
 	addSkill,
 	agentEnvVarsQueryOptions,
 	agentMCPServersQueryOptions,
@@ -79,17 +84,21 @@ import {
 	deleteGlobalEnvVar,
 	deleteGlobalMCPServer,
 	deleteGlobalMemory,
+	deleteGlobalMemoryFile,
 	deleteGlobalSkill,
 	deleteMCPServer,
 	deleteMemory,
+	deleteMemoryFile,
 	deleteSkill,
 	globalAgentEnvVarsQueryOptions,
 	globalAgentMCPServersQueryOptions,
 	globalAgentMemoriesQueryOptions,
 	globalAgentQueryOptions,
 	globalAgentSkillsQueryOptions,
+	globalMemoryFileContentUrl,
 	importSkillFromGit,
 	llmModelsQueryOptions,
+	memoryFileContentUrl,
 	type SkillPackage,
 	skillPackagesQueryOptions,
 	systemSkillsQueryOptions,
@@ -2171,6 +2180,12 @@ function SkillsTab({
 
 // ── Memory Tab ───────────────────────────────────────────────────────────────
 
+function formatFileSize(bytes: number): string {
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function AddMemoryDialog({
 	projectId,
 	agentId,
@@ -2185,6 +2200,8 @@ function AddMemoryDialog({
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
 	const [content, setContent] = useState("");
+	const [files, setFiles] = useState<File[]>([]);
+	const fileInputRef = useRef<HTMLInputElement>(null);
 
 	const memoriesKey = (
 		projectId
@@ -2194,19 +2211,41 @@ function AddMemoryDialog({
 
 	const trimmed = content.trim();
 	const tooLong = trimmed.length > AGENT_MEMORY_MAX_LENGTH;
+	const tooManyFiles = files.length > AGENT_MEMORY_MAX_FILES;
+	const oversizedFile = files.find((f) => f.size > AGENT_MEMORY_FILE_MAX_SIZE);
 
 	const addMutation = useMutation({
 		meta: { success: "added", subject: "memory" },
-		mutationFn: () =>
-			projectId
+		mutationFn: () => {
+			if (files.length > 0) {
+				return projectId
+					? addMemoryWithFiles(projectId, agentId, {
+							content: trimmed || undefined,
+							files,
+						})
+					: addGlobalMemoryWithFiles(agentId, {
+							content: trimmed || undefined,
+							files,
+						});
+			}
+			return projectId
 				? addMemory(projectId, agentId, { content: trimmed })
-				: addGlobalMemory(agentId, { content: trimmed }),
+				: addGlobalMemory(agentId, { content: trimmed });
+		},
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: memoriesKey });
 			onOpenChange(false);
 			setContent("");
+			setFiles([]);
 		},
 	});
+
+	const canSubmit =
+		(!!trimmed || files.length > 0) &&
+		!tooLong &&
+		!tooManyFiles &&
+		!oversizedFile &&
+		!addMutation.isPending;
 
 	const addErrorMessage = addMutation.isError
 		? (() => {
@@ -2215,11 +2254,31 @@ function AddMemoryDialog({
 						return t("agents.detail.memory.addDialog.contentInvalid", {
 							max: AGENT_MEMORY_MAX_LENGTH,
 						});
+					case ApiErrorCode.AgentMemoryFileCountExceeded:
+						return t("agents.detail.memory.addDialog.fileCountExceeded", {
+							max: AGENT_MEMORY_MAX_FILES,
+						});
+					case ApiErrorCode.AttachmentTooLarge:
+						return t("agents.detail.memory.addDialog.fileTooLarge", {
+							size: formatFileSize(AGENT_MEMORY_FILE_MAX_SIZE),
+						});
+					case ApiErrorCode.AttachmentTypeBlocked:
+						return t("agents.detail.memory.addDialog.fileTypeBlocked");
 					default:
 						return t("agents.detail.memory.addDialog.saveFailed");
 				}
 			})()
 		: null;
+
+	const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+		const selected = Array.from(e.target.files ?? []);
+		setFiles(selected.slice(0, AGENT_MEMORY_MAX_FILES));
+		if (fileInputRef.current) fileInputRef.current.value = "";
+	};
+
+	const removeFile = (index: number) => {
+		setFiles((prev) => prev.filter((_, i) => i !== index));
+	};
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
@@ -2246,10 +2305,79 @@ function AddMemoryDialog({
 							onChange={(e) => setContent(e.target.value)}
 						/>
 						<p className="text-xs text-muted-foreground">
-							{t("agents.detail.memory.addDialog.contentHint", {
-								max: AGENT_MEMORY_MAX_LENGTH,
-							})}
+							{files.length > 0
+								? t("agents.detail.memory.addDialog.contentOptional")
+								: t("agents.detail.memory.addDialog.contentHint", {
+										max: AGENT_MEMORY_MAX_LENGTH,
+									})}
 						</p>
+					</div>
+					<div className="space-y-1.5">
+						<div className="flex items-center justify-between">
+							<Label>{t("agents.detail.memory.addDialog.filesLabel")}</Label>
+							<span className="text-xs text-muted-foreground">
+								{t("agents.detail.memory.addDialog.fileCounter", {
+									count: files.length,
+									max: AGENT_MEMORY_MAX_FILES,
+								})}
+							</span>
+						</div>
+						<input
+							ref={fileInputRef}
+							type="file"
+							multiple
+							className="hidden"
+							onChange={handleFileChange}
+						/>
+						<Button
+							variant="outline"
+							size="sm"
+							type="button"
+							onClick={() => fileInputRef.current?.click()}
+							disabled={files.length >= AGENT_MEMORY_MAX_FILES}
+						>
+							<Upload className="size-3.5 mr-1.5" />
+							{t("agents.detail.memory.addDialog.addFiles")}
+						</Button>
+						{files.length > 0 && (
+							<div className="space-y-1 mt-2">
+								{files.map((file, i) => (
+									<div
+										key={`${file.name}-${file.size}-${file.lastModified}`}
+										className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 px-2.5 py-1.5"
+									>
+										<div className="flex items-center gap-2 min-w-0">
+											<span className="text-sm truncate">{file.name}</span>
+											<span className="text-xs text-muted-foreground shrink-0">
+												{formatFileSize(file.size)}
+											</span>
+										</div>
+										<Button
+											variant="ghost"
+											size="icon"
+											className="size-6 shrink-0 text-muted-foreground hover:text-destructive"
+											onClick={() => removeFile(i)}
+										>
+											<X className="size-3" />
+										</Button>
+									</div>
+								))}
+							</div>
+						)}
+						{tooManyFiles && (
+							<p className="text-xs text-destructive">
+								{t("agents.detail.memory.addDialog.fileCountExceeded", {
+									max: AGENT_MEMORY_MAX_FILES,
+								})}
+							</p>
+						)}
+						{oversizedFile && (
+							<p className="text-xs text-destructive">
+								{t("agents.detail.memory.addDialog.fileTooLarge", {
+									size: formatFileSize(AGENT_MEMORY_FILE_MAX_SIZE),
+								})}
+							</p>
+						)}
 					</div>
 					{addErrorMessage && (
 						<p className="text-sm text-destructive rounded-md bg-destructive/10 px-3 py-2">
@@ -2261,10 +2389,7 @@ function AddMemoryDialog({
 					<Button variant="outline" onClick={() => onOpenChange(false)}>
 						{t("agents.detail.memory.addDialog.cancel")}
 					</Button>
-					<Button
-						onClick={() => addMutation.mutate()}
-						disabled={!trimmed || tooLong || addMutation.isPending}
-					>
+					<Button onClick={() => addMutation.mutate()} disabled={!canSubmit}>
 						{addMutation.isPending ? (
 							<Spinner aria-hidden="true" />
 						) : (
@@ -2300,6 +2425,17 @@ function MemoryTab({
 			projectId
 				? deleteMemory(projectId, agentId, id)
 				: deleteGlobalMemory(agentId, id),
+		onSuccess: () => {
+			qc.invalidateQueries({ queryKey: memoriesQuery.queryKey });
+		},
+	});
+
+	const deleteFileMutation = useMutation({
+		meta: { success: "removed", subject: "memory file" },
+		mutationFn: (vars: { memoryId: string; fileId: string }) =>
+			projectId
+				? deleteMemoryFile(projectId, agentId, vars.memoryId, vars.fileId)
+				: deleteGlobalMemoryFile(agentId, vars.memoryId, vars.fileId),
 		onSuccess: () => {
 			qc.invalidateQueries({ queryKey: memoriesQuery.queryKey });
 		},
@@ -2349,9 +2485,58 @@ function MemoryTab({
 							<div className="flex items-start gap-3 min-w-0">
 								<Brain className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
 								<div className="min-w-0 space-y-1">
-									<p className="text-sm whitespace-pre-wrap break-words">
-										{m.content}
-									</p>
+									{m.content ? (
+										<p className="text-sm whitespace-pre-wrap break-words">
+											{m.content}
+										</p>
+									) : (
+										<p className="text-sm text-muted-foreground italic">
+											{t("agents.detail.memory.fileOnly")}
+										</p>
+									)}
+									{m.files && m.files.length > 0 && (
+										<div className="flex flex-wrap gap-1.5 mt-1">
+											{m.files.map((f) => {
+												const url = projectId
+													? memoryFileContentUrl(projectId, agentId, f.id)
+													: globalMemoryFileContentUrl(agentId, f.id);
+												return (
+													<span
+														key={f.id}
+														className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-muted/40 px-2 py-0.5 text-xs"
+													>
+														<a
+															href={url}
+															download={f.file_name}
+															className="truncate max-w-[180px] hover:underline"
+															title={f.file_name}
+														>
+															{f.file_name}
+														</a>
+														<span className="text-muted-foreground shrink-0">
+															{formatFileSize(f.size)}
+														</span>
+														{canWrite && (
+															<button
+																type="button"
+																className="shrink-0 text-muted-foreground hover:text-destructive"
+																title={t("agents.detail.memory.files.delete")}
+																onClick={() =>
+																	deleteFileMutation.mutate({
+																		memoryId: m.id,
+																		fileId: f.id,
+																	})
+																}
+																disabled={deleteFileMutation.isPending}
+															>
+																<X className="size-3" />
+															</button>
+														)}
+													</span>
+												);
+											})}
+										</div>
+									)}
 									<p className="text-xs text-muted-foreground">
 										{t("agents.detail.memory.added", {
 											date: formatDate(m.created_at),

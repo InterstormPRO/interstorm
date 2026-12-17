@@ -203,14 +203,15 @@ const webToolsInstruction = "## Web access\n\n" +
 // deliverTurnAttachments), not what the conversation is believed to hold: the
 // section is a statement of fact about the container's filesystem, and naming a
 // file that isn't there is how an agent wastes a turn opening a path that
-// doesn't exist.
+// doesn't exist. memoryFiles is the same kind of statement about the files the
+// agent's own memories put there (see memory_files.go).
 //
 // Always returns non-empty content, so buildHintsTar always writes a file
 // — a deployment running a custom sandbox image without these packages
 // gets an inaccurate list rather than none, which is the trade the ТЗ
 // asks for; keep SANDBOX_IMAGE's contents in step with
 // services/agent-server/requirements.txt (docs/ai-agent/sandbox-libs.md).
-func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill, attachments []agent.AttachedFile) string {
+func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill, attachments []agent.AttachedFile, memoryFiles []memoryFileOnDisk) string {
 	var b strings.Builder
 	b.WriteString(cfg.SystemPrompt)
 	for _, pointer := range []struct {
@@ -238,6 +239,10 @@ func buildGooseHints(cfg agent.Config, fileSkills []agent.Skill, attachments []a
 	b.WriteString("\n\n")
 	b.WriteString(sandboxLibrariesInstruction())
 	if section := attachedFilesSection(attachments); section != "" {
+		b.WriteString("\n\n")
+		b.WriteString(section)
+	}
+	if section := memoryFilesSection(memoryFiles); section != "" {
 		b.WriteString("\n\n")
 		b.WriteString(section)
 	}

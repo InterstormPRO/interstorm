@@ -129,6 +129,10 @@ type mockAgentRepo struct {
 	dequeueOldestPendingTrigger          func(ctx context.Context, agentID uuid.UUID) (*agentdom.PendingTrigger, error)
 	dequeueOldestPendingTriggerForFolder func(ctx context.Context, environmentID uuid.UUID, folderID *uuid.UUID) (*agentdom.PendingTrigger, error)
 	deletePendingTriggerByConvID         func(ctx context.Context, conversationID uuid.UUID) (bool, error)
+	createMemoryFile                     func(ctx context.Context, f *agentdom.AgentMemoryFile) error
+	listMemoryFilesByMemoryIDs           func(ctx context.Context, memoryIDs []uuid.UUID) ([]*agentdom.AgentMemoryFile, error)
+	findMemoryFileByID                   func(ctx context.Context, id uuid.UUID) (*agentdom.AgentMemoryFile, error)
+	deleteMemoryFile                     func(ctx context.Context, memoryID, id uuid.UUID) error
 }
 
 func (m *mockAgentRepo) ListAgents(ctx context.Context, projectID uuid.UUID, filter agentdom.AgentFilter, cursor *string, limit int) ([]*agentdom.Agent, bool, error) {
@@ -373,6 +377,34 @@ func (m *mockAgentRepo) CreateMemory(_ context.Context, _ *agentdom.AgentMemory)
 func (m *mockAgentRepo) DeleteMemory(_ context.Context, _ uuid.UUID) error { return nil }
 
 func (m *mockAgentRepo) TouchMemories(_ context.Context, _ []uuid.UUID) error { return nil }
+
+func (m *mockAgentRepo) CreateMemoryFile(ctx context.Context, f *agentdom.AgentMemoryFile) error {
+	if m.createMemoryFile != nil {
+		return m.createMemoryFile(ctx, f)
+	}
+	return nil
+}
+
+func (m *mockAgentRepo) ListMemoryFilesByMemoryIDs(ctx context.Context, memoryIDs []uuid.UUID) ([]*agentdom.AgentMemoryFile, error) {
+	if m.listMemoryFilesByMemoryIDs != nil {
+		return m.listMemoryFilesByMemoryIDs(ctx, memoryIDs)
+	}
+	return nil, nil
+}
+
+func (m *mockAgentRepo) FindMemoryFileByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentMemoryFile, error) {
+	if m.findMemoryFileByID != nil {
+		return m.findMemoryFileByID(ctx, id)
+	}
+	return nil, agentdom.ErrMemoryFileNotFound
+}
+
+func (m *mockAgentRepo) DeleteMemoryFile(ctx context.Context, memoryID, id uuid.UUID) error {
+	if m.deleteMemoryFile != nil {
+		return m.deleteMemoryFile(ctx, memoryID, id)
+	}
+	return nil
+}
 
 func (m *mockAgentRepo) ListEnvVars(ctx context.Context, agentID uuid.UUID) ([]*agentdom.AgentEnvironmentVariable, error) {
 	if m.listEnvVars != nil {

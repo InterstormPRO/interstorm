@@ -213,11 +213,31 @@ export interface AgentMemory {
 	content: string;
 	created_at: string;
 	last_used_at?: string;
+	// Objects this memory keeps next to its text — a template, a logo. Always
+	// an array from the API, empty for a text-only memory.
+	files?: AgentMemoryFile[];
+}
+
+// One file an agent's memory holds, as of migration 000141. The API returns
+// metadata only; the bytes are fetched separately through the content route.
+export interface AgentMemoryFile {
+	id: string;
+	file_id: string;
+	memory_id: string;
+	file_name: string;
+	content_type: string;
+	size: number;
+	// none | ready | failed | skipped | too_large.
+	extract_status: string;
+	created_at: string;
 }
 
 // Mirrors the API's domain limit (agentdom.MaxMemoryContentLength), so the
 // dialog can stop the user before the round-trip that would reject it.
 export const AGENT_MEMORY_MAX_LENGTH = 4000;
+// Mirrors agentdom.MaxMemoryFilesPerMemory and MaxAttachmentContentSize.
+export const AGENT_MEMORY_MAX_FILES = 5;
+export const AGENT_MEMORY_FILE_MAX_SIZE = 10 * 1024 * 1024; // 10 MiB
 
 // "chat" is a direct LLM loop inside agent-runner: no sandbox, no ACP, no
 // local CLI, but the same MCP servers/skills as any other agent — see
@@ -1299,9 +1319,12 @@ export async function getSkillPackage(id: string): Promise<SkillPackageDetail> {
 export async function uploadSkillZip(file: File): Promise<SkillPackage> {
 	const form = new FormData();
 	form.append("file", file);
+	// The client defaults to JSON; axios would serialise the FormData into a
+	// JSON body, so ask for multipart and let the browser add the boundary.
 	const { data } = await apiClient.instance.post<SuccessEnvelope<SkillPackage>>(
 		"/skill-packages/upload",
 		form,
+		{ headers: { "Content-Type": "multipart/form-data" } },
 	);
 	return data.data;
 }
@@ -1317,9 +1340,12 @@ export async function uploadSkillFolder(files: File[]): Promise<SkillPackage> {
 			.webkitRelativePath;
 		form.append("files", file, relative || file.name);
 	}
+	// Multipart for the same reason as uploadSkillZip: the API reads a folder
+	// upload as repeated "files" parts, and a JSON body has none.
 	const { data } = await apiClient.instance.post<SuccessEnvelope<SkillPackage>>(
 		"/skill-packages/upload",
 		form,
+		{ headers: { "Content-Type": "multipart/form-data" } },
 	);
 	return data.data;
 }
@@ -1424,6 +1450,93 @@ export async function deleteGlobalMemory(
 	await apiClient.instance.delete(
 		`/admin/agents/${agentId}/memories/${memoryId}`,
 	);
+}
+
+// ── Memory files ────────────────────────────────────────────────────────────
+//
+// A memory may hold files next to its text. The text-only routes above stay
+// JSON; these are multipart because the bytes are the payload. The separate
+// route (…/memories/files) exists because a request carrying files cannot also
+// be JSON, so the handler reads one or the other, never both.
+
+/**
+ * Creates a project-scoped memory with files. `content` may be empty when
+ * files are present — a memory may hold a file and nothing else.
+ */
+export async function addMemoryWithFiles(
+	projectId: string,
+	agentId: string,
+	payload: { content?: string; files: File[] },
+): Promise<AgentMemory> {
+	const form = new FormData();
+	if (payload.content) form.append("content", payload.content);
+	for (const file of payload.files) {
+		form.append("files", file);
+	}
+	const { data } = await apiClient.instance.post<SuccessEnvelope<AgentMemory>>(
+		`/projects/${projectId}/agents/${agentId}/memories/files`,
+		form,
+		{ headers: { "Content-Type": "multipart/form-data" } },
+	);
+	return data.data;
+}
+
+/** Creates a global (project-less) memory with files. */
+export async function addGlobalMemoryWithFiles(
+	agentId: string,
+	payload: { content?: string; files: File[] },
+): Promise<AgentMemory> {
+	const form = new FormData();
+	if (payload.content) form.append("content", payload.content);
+	for (const file of payload.files) {
+		form.append("files", file);
+	}
+	const { data } = await apiClient.instance.post<SuccessEnvelope<AgentMemory>>(
+		`/admin/agents/${agentId}/memories/files`,
+		form,
+		{ headers: { "Content-Type": "multipart/form-data" } },
+	);
+	return data.data;
+}
+
+/** Removes one file from a project-scoped memory. */
+export async function deleteMemoryFile(
+	projectId: string,
+	agentId: string,
+	memoryId: string,
+	fileId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/projects/${projectId}/agents/${agentId}/memories/${memoryId}/files/${fileId}`,
+	);
+}
+
+/** Removes one file from a global memory. */
+export async function deleteGlobalMemoryFile(
+	agentId: string,
+	memoryId: string,
+	fileId: string,
+): Promise<void> {
+	await apiClient.instance.delete(
+		`/admin/agents/${agentId}/memories/${memoryId}/files/${fileId}`,
+	);
+}
+
+/** The download URL for a project-scoped memory file's bytes. */
+export function memoryFileContentUrl(
+	projectId: string,
+	agentId: string,
+	fileId: string,
+): string {
+	return `/projects/${projectId}/agents/${agentId}/memories/files/${fileId}/content`;
+}
+
+/** The download URL for a global memory file's bytes. */
+export function globalMemoryFileContentUrl(
+	agentId: string,
+	fileId: string,
+): string {
+	return `/admin/agents/${agentId}/memories/files/${fileId}/content`;
 }
 
 // ── Environment Variables ────────────────────────────────────────────────────

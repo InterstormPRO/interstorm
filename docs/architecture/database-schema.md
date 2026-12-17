@@ -34,6 +34,7 @@ Interactive diagram: [https://dbdiagram.io/d/Paca-69c212ae78c6c4bc7a4fc190](http
 | `000119_conversation_upload_attachments.sql` | Files a person uploads into a conversation. Adds `conversation_attachments.extract_text` and `extract_status` (`none\|ready\|failed\|skipped\|too_large`) — the text read out of the file at upload time, which is how a turn with no sandbox sees it at all. Adds the upload policy to `workspace_settings`: `attachment_blocked_extensions`, `attachment_max_file_bytes` (10 MiB), `attachment_max_files_per_turn` (10), `attachment_max_turn_bytes` (40 MiB), `attachment_presigned_enabled` and `attachment_presigned_max_file_bytes` (50 MiB), each CHECK-bounded; and `agents.vision_enabled`. Which message carried which files is the `user_message` event's `attachment_ids` payload rather than a column: that event row is written by the runner, so its id does not exist when the message is sent. See [AI agent schema](../ai-agent/database-schema.md#conversation_attachments-000101). |
 | `000124_web_search_settings.sql` | The engine behind the agents' web tools. Adds the singleton `web_search_settings` (one row, `id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id)`, the same shape as `docauto_provider_settings`): `enabled` (the air-gap switch), `provider` (`ddg \| searxng \| yandex`, CHECK-bounded — a new engine is a code change), `searxng_base_url`, `searxng_languages`, `yandex_index` (`ru \| tr \| world`), `api_key_ciphertext` (sealed by `internal/platform/secret.Encryptor`, never mapped into a response), the per-agent budgets `search_per_minute` / `fetch_per_minute` / `save_per_day`, and `fallback_to_ddg`, which is opt-in because a cross-provider fallback changes where the deployment's queries are sent. See [web tools API](../api/web-tools.md). |
 | `000125_agent_web_switch.sql` | Adds `agents.web_enabled` (`NOT NULL DEFAULT TRUE`): web access is on for every agent, so the column is a kill switch rather than a grant, read per call next to `web_search_settings.enabled`. `repository/postgres` names its columns explicitly in `INSERT`, so the migration's `DEFAULT` never applies to a new agent — the service constructor sets it. |
+| `000141_agent_memory_files.sql` | Files in agent memory. Drops the `agent_memories_content_not_blank` CHECK (a memory may now be a file with no prose) and adds `agent_memory_files`: a join table from a memory to the shared `files` registry, with denormalised `agent_id`/`project_id` for the cold-start delivery query and `extract_text`/`extract_status` mirroring `conversation_attachments`. See [AI agent schema](../ai-agent/database-schema.md#agent_memory_files-000141). |
 
 *(Migrations between `000008` and `000017`/`000022`/`000031` that touch other subsystems — tasks, sprints, docs, notifications, etc. — are omitted here; see `services/api/migrations/` for the full, authoritative list.)*
 
@@ -679,6 +680,28 @@ Table conversation_attachments {
     (conversation_id, file_id) [unique]
     (conversation_id, created_at, id)
     (file_id)
+  }
+}
+
+// Files in agent memory (000141): a join table from agent_memories to the
+// shared files registry. agent_id and project_id are denormalised from the
+// memory row so the cold-start delivery query does not pay for a join.
+Table agent_memory_files {
+  id uuid [primary key]
+  memory_id uuid [not null, ref: > agent_memories.id, note: 'ON DELETE CASCADE']
+  agent_id uuid [not null, ref: > agents.id, note: 'Denormalised from the memory row. ON DELETE CASCADE.']
+  project_id uuid [null, ref: > projects.id, note: 'NULL = global scope. Denormalised. ON DELETE CASCADE.']
+  account_id uuid [null, ref: > users.id, note: 'Who put the file there. ON DELETE SET NULL.']
+  file_id uuid [not null, ref: > files.id, note: 'ON DELETE CASCADE']
+  extract_status text [not null, default: 'none', note: 'none | ready | failed | skipped | too_large']
+  extract_text text [not null, default: '']
+  created_at timestamp [not null]
+
+  indexes {
+    (memory_id, file_id) [unique]
+    (agent_id, project_id, created_at) [note: 'Cold-start delivery query']
+    (file_id)
+    (memory_id)
   }
 }
 ```

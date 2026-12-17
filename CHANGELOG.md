@@ -50,6 +50,16 @@ the released version with its date.
   (5 minutes to `MEETING_MAX_DURATION_MINUTES`, 60 by default) and an optional task from the same
   project, which is where the protocol is attached later. The tool says the meeting is scheduled and
   not live, so an agent never reports a call as started. See `apps/mcp/ALL_TOOLS.md`.
+- **Agent memory carries files, not just text.** A memory can now hold up to five
+  files alongside (or instead of) its prose — a presentation template, a logo, a
+  brand book — stored as original bytes in the shared `files` registry. Humans
+  upload them from the agent's Memory tab; agents do it through the new
+  `memory_save_file` MCP tool. A sandbox agent receives the whole set at cold
+  start under `.memory/` (incremental by manifest after that, same 40 MiB cap as
+  conversation attachments), and a chat agent gets a manifest of every memory
+  file plus extracted text for the recalled ones. `create_presentation` /
+  `create_document` are untouched: the agent opens the template itself with
+  `python-pptx` or `python-docx`.
 
 ### Fixed
 

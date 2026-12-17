@@ -138,7 +138,11 @@ func (m *mockAgentSvc) ListMemories(_ context.Context, _ uuid.UUID, _ *uuid.UUID
 func (m *mockAgentSvc) SaveMemory(_ context.Context, agentID uuid.UUID, _ agentdom.SaveMemoryInput) (*agentdom.AgentMemory, error) {
 	return &agentdom.AgentMemory{ID: uuid.New(), AgentID: agentID}, nil
 }
-func (m *mockAgentSvc) DeleteMemory(_ context.Context, _, _ uuid.UUID) error { return nil }
+func (m *mockAgentSvc) DeleteMemory(_ context.Context, _, _ uuid.UUID) error        { return nil }
+func (m *mockAgentSvc) DeleteMemoryFile(_ context.Context, _, _, _ uuid.UUID) error { return nil }
+func (m *mockAgentSvc) ReadMemoryFile(_ context.Context, _ uuid.UUID, _ uuid.UUID) ([]byte, string, string, error) {
+	return nil, "", "", errors.New("not found")
+}
 func (m *mockAgentSvc) ListEnvVars(_ context.Context, _ uuid.UUID) ([]*agentdom.AgentEnvironmentVariable, error) {
 	return nil, nil
 }

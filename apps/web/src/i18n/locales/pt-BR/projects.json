@@ -673,6 +673,10 @@
 				"added": "Adicionada em {{date}}",
 				"lastUsed": "Último uso em {{date}}",
 				"forget": "Esquecer",
+				"fileOnly": "Esta memória guarda um arquivo",
+				"files": {
+					"delete": "Excluir arquivo"
+				},
 				"empty": {
 					"title": "Nada memorizado ainda",
 					"description": "O agente salva memórias sozinho com a ferramenta memory_save. Você também pode escrever uma aqui."
@@ -686,7 +690,14 @@
 					"cancel": "Cancelar",
 					"save": "Salvar memória",
 					"contentInvalid": "Uma memória não pode ficar vazia e deve ter no máximo {{max}} caracteres.",
-					"saveFailed": "Falha ao salvar a memória. Tente novamente."
+					"saveFailed": "Falha ao salvar a memória. Tente novamente.",
+					"contentOptional": "Opcional quando há arquivos anexados.",
+					"filesLabel": "Arquivos",
+					"fileCounter": "{{count}} de {{max}} arquivos",
+					"addFiles": "Adicionar arquivos",
+					"fileCountExceeded": "No máximo {{max}} arquivos por memória.",
+					"fileTooLarge": "Um arquivo é muito grande. Máximo {{size}}.",
+					"fileTypeBlocked": "Este tipo de arquivo não é permitido."
 				}
 			},
 			"knowledge": {

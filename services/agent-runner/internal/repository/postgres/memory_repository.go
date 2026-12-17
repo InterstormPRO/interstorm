@@ -109,6 +109,61 @@ func recallWords(query string) []string {
 	return words
 }
 
+// MemoryFile is one object a memory keeps next to its text, as of migration
+// 000141_agent_memory_files.sql. Unlike a recalled Memory, this is read for the
+// whole (agent, project) scope rather than by keyword match: a file is part of
+// what the agent has, not something it has to remember to ask for.
+type MemoryFile struct {
+	// ID is the link row, which is what the download route takes.
+	ID uuid.UUID `db:"id"`
+	// MemoryID is the memory this file belongs to, so a prompt section can say
+	// which remembered fact a file came from.
+	MemoryID uuid.UUID `db:"memory_id"`
+	FileName string    `db:"file_name"`
+	// ContentType is what the upload recorded, inferred from the extension when
+	// the uploader's own guess said nothing.
+	ContentType string `db:"content_type"`
+	Size        int64  `db:"size"`
+	// ExtractStatus is none/ready/failed/skipped/too_large: whether the text of
+	// this file is readable at all.
+	ExtractStatus string `db:"extract_status"`
+	// ExtractText is the text read out of the file at upload time, empty unless
+	// the status is ready.
+	ExtractText string `db:"extract_text"`
+	// Data is the file's bytes, filled in by the caller after a download. Not a
+	// column: the runner reads metadata from this table and bytes from
+	// services/api, and carrying both in one value is what lets a delivery plan
+	// see a name, a size and the content without a second lookup.
+	Data []byte `db:"-"`
+}
+
+// ListMemoryFiles returns every file the agent's memories hold in this scope.
+//
+// The scope predicate is the same one RecallMemories uses: projectID nil means
+// the global (project-less) scope with IS NULL, never "any project", so one
+// project's files cannot leak into another.
+func (r *MemoryRepository) ListMemoryFiles(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]MemoryFile, error) {
+	scope := "AND amf.project_id IS NULL"
+	args := []any{agentID.String()}
+	if projectID != nil {
+		scope = "AND amf.project_id = $2"
+		args = []any{agentID.String(), projectID.String()}
+	}
+
+	files := []MemoryFile{}
+	err := r.db.SelectContext(ctx, &files, fmt.Sprintf(`
+		SELECT amf.id, amf.memory_id, f.file_name, f.content_type, f.file_size AS size,
+		       amf.extract_status, amf.extract_text
+		FROM agent_memory_files amf
+		JOIN files f ON f.id = amf.file_id
+		WHERE amf.agent_id = $1 %s
+		ORDER BY amf.created_at ASC, amf.id ASC`, scope), args...)
+	if err != nil {
+		return nil, fmt.Errorf("postgres: list memory files for agent %s: %w", agentID, err)
+	}
+	return files, nil
+}
+
 // TouchMemories marks memories as just recalled, so the settings screen can
 // show what the agent actually relies on. Best-effort by contract: callers
 // log and ignore a failure rather than failing the turn.

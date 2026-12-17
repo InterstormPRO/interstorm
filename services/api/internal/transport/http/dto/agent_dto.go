@@ -506,6 +506,36 @@ type AgentMemoryResponse struct {
 	Content    string     `json:"content"`
 	CreatedAt  time.Time  `json:"created_at"`
 	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+	// Files are the objects this memory keeps next to its text — a template, a
+	// logo. Always an array, empty for a text-only memory, so a client never has
+	// to tell null from "no files".
+	Files []AgentMemoryFileResponse `json:"files"`
+}
+
+// AgentMemoryFileResponse is the public view of one file a memory keeps.
+//
+// The stored object's metadata only: the extracted text is deliberately absent.
+// It can be hundreds of kilobytes per file, nobody reading a memory list needs
+// it, and the one consumer that does (the runner, building a prompt) reads the
+// row straight from the database.
+type AgentMemoryFileResponse struct {
+	// ID is the link row, which is what the download and delete routes take.
+	ID uuid.UUID `json:"id"`
+	// FileID is the shared files registry row, which is what the object store and
+	// the cleanup path know it by.
+	FileID uuid.UUID `json:"file_id"`
+	// MemoryID is the memory this file belongs to.
+	MemoryID uuid.UUID `json:"memory_id"`
+	FileName string    `json:"file_name"`
+	// ContentType is what the upload recorded, inferred from the extension when
+	// the client's own guess said nothing.
+	ContentType string `json:"content_type"`
+	Size        int64  `json:"size"`
+	// ExtractStatus says whether the file's text was read: ready, failed,
+	// skipped, too_large or none. A caller that cannot open the file itself needs
+	// to know which of those it is looking at.
+	ExtractStatus string    `json:"extract_status"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // SaveMemoryRequest is the body for POST .../memories. ProjectID is only read
@@ -518,6 +548,10 @@ type SaveMemoryRequest struct {
 
 // MemoryFromEntity maps an AgentMemory entity to its DTO.
 func MemoryFromEntity(m *agentdom.AgentMemory) AgentMemoryResponse {
+	files := make([]AgentMemoryFileResponse, 0, len(m.Files))
+	for _, f := range m.Files {
+		files = append(files, MemoryFileFromEntity(&f))
+	}
 	return AgentMemoryResponse{
 		ID:         m.ID,
 		AgentID:    m.AgentID,
@@ -526,7 +560,29 @@ func MemoryFromEntity(m *agentdom.AgentMemory) AgentMemoryResponse {
 		Content:    m.Content,
 		CreatedAt:  m.CreatedAt,
 		LastUsedAt: m.LastUsedAt,
+		Files:      files,
 	}
+}
+
+// MemoryFileFromEntity maps an AgentMemoryFile entity to its DTO. A link whose
+// files record is absent yields an empty name and size rather than a panic: the
+// repository's join makes that impossible to read from the database, but an
+// entity assembled by hand (a test, a future caller) must not take the process
+// down over a missing metadata row.
+func MemoryFileFromEntity(f *agentdom.AgentMemoryFile) AgentMemoryFileResponse {
+	out := AgentMemoryFileResponse{
+		ID:            f.ID,
+		FileID:        f.FileID,
+		MemoryID:      f.MemoryID,
+		ExtractStatus: f.ExtractStatus,
+		CreatedAt:     f.CreatedAt,
+	}
+	if f.File != nil {
+		out.FileName = f.File.FileName
+		out.ContentType = f.File.ContentType
+		out.Size = f.File.FileSize
+	}
+	return out
 }
 
 // =========================================================================

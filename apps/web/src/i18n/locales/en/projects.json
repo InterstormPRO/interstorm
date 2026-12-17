@@ -673,6 +673,10 @@
 				"added": "Added {{date}}",
 				"lastUsed": "Last recalled {{date}}",
 				"forget": "Forget",
+				"fileOnly": "This memory holds a file",
+				"files": {
+					"delete": "Delete file"
+				},
 				"empty": {
 					"title": "Nothing remembered yet",
 					"description": "The agent saves memories itself with its memory_save tool. You can also write one here."
@@ -686,7 +690,14 @@
 					"cancel": "Cancel",
 					"save": "Save memory",
 					"contentInvalid": "A memory must not be empty and must be at most {{max}} characters.",
-					"saveFailed": "Failed to save the memory. Please try again."
+					"saveFailed": "Failed to save the memory. Please try again.",
+					"contentOptional": "Optional when files are attached.",
+					"filesLabel": "Files",
+					"fileCounter": "{{count}} of {{max}} files",
+					"addFiles": "Add files",
+					"fileCountExceeded": "At most {{max}} files per memory.",
+					"fileTooLarge": "A file is too large. Maximum {{size}}.",
+					"fileTypeBlocked": "This file type is not allowed."
 				}
 			},
 			"knowledge": {

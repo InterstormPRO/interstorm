@@ -478,13 +478,25 @@ type UpdateEnvVarInput struct {
 // across conversations (see AgentMemory and migration 000095).
 type MemoryService interface {
 	// ListMemories lists agentID's memories in one scope, newest first — the
-	// "Память" settings section and the memory_list MCP path.
+	// "Память" settings section and the memory_list MCP path. Every returned
+	// memory carries its files (AgentMemory.Files), loaded in one query for the
+	// whole list.
 	ListMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]*AgentMemory, error)
 	// SaveMemory stores one memory. Content is trimmed and validated here, so
-	// every caller (MCP tool, settings UI) shares one rule.
+	// every caller (MCP tool, settings UI) shares one rule: a memory carries
+	// text, files, or both, never neither.
 	SaveMemory(ctx context.Context, agentID uuid.UUID, in SaveMemoryInput) (*AgentMemory, error)
 	// DeleteMemory forgets one memory, after verifying it belongs to agentID.
+	// Its files go with it.
 	DeleteMemory(ctx context.Context, agentID, memoryID uuid.UUID) error
+	// DeleteMemoryFile removes one file from one memory, after verifying the file
+	// belongs to agentID and to memoryID. Only the link goes: the stored object
+	// is left to the file-cleanup path, as a conversation attachment's is.
+	DeleteMemoryFile(ctx context.Context, agentID, memoryID, memoryFileID uuid.UUID) error
+	// ReadMemoryFile loads one of agentID's memory files back out of the object
+	// store, for the download route a person's browser and the agent-runner both
+	// use. Returns the bytes with the stored name and content type.
+	ReadMemoryFile(ctx context.Context, agentID, memoryFileID uuid.UUID) (data []byte, fileName, contentType string, err error)
 }
 
 // SaveMemoryInput carries the fields of a new memory.
@@ -492,6 +504,19 @@ type SaveMemoryInput struct {
 	ProjectID *uuid.UUID
 	AccountID *uuid.UUID
 	Content   string
+	// Files are stored with the memory in the same request. Empty is the normal
+	// case — a memory is still plain text — and Content may then be blank: a
+	// memory that only carries a template is a memory too.
+	Files []MemoryFileInput
+}
+
+// MemoryFileInput is one file to put into a memory, as the caller holds it:
+// bytes in hand, from a multipart form field or from an MCP client's local file.
+type MemoryFileInput struct {
+	FileName string
+	// ContentType is the client's guess and may be empty.
+	ContentType string
+	Data        []byte
 }
 
 // AddSkillInput carries fields to add a skill.

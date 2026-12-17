@@ -673,6 +673,10 @@
 				"added": "Añadido {{date}}",
 				"lastUsed": "Último uso {{date}}",
 				"forget": "Olvidar",
+				"fileOnly": "Este recuerdo guarda un archivo",
+				"files": {
+					"delete": "Eliminar archivo"
+				},
 				"empty": {
 					"title": "Todavía no recuerda nada",
 					"description": "El agente guarda recuerdos por sí mismo con su herramienta memory_save. También puedes escribir uno aquí."
@@ -686,7 +690,14 @@
 					"cancel": "Cancelar",
 					"save": "Guardar recuerdo",
 					"contentInvalid": "Un recuerdo no puede estar vacío y debe tener como máximo {{max}} caracteres.",
-					"saveFailed": "No se pudo guardar el recuerdo. Inténtalo de nuevo."
+					"saveFailed": "No se pudo guardar el recuerdo. Inténtalo de nuevo.",
+					"contentOptional": "Opcional cuando se adjuntan archivos.",
+					"filesLabel": "Archivos",
+					"fileCounter": "{{count}} de {{max}} archivos",
+					"addFiles": "Agregar archivos",
+					"fileCountExceeded": "Máximo {{max}} archivos por recuerdo.",
+					"fileTooLarge": "Un archivo es demasiado grande. Máximo {{size}}.",
+					"fileTypeBlocked": "Este tipo de archivo no está permitido."
 				}
 			},
 			"knowledge": {

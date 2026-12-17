@@ -467,6 +467,16 @@ const (
 	// CodeAgentMemoryContentInvalid indicates a memory's content was empty
 	// after trimming, or longer than the allowed maximum.
 	CodeAgentMemoryContentInvalid Code = "AGENT_MEMORY_CONTENT_INVALID"
+	// CodeAgentMemoryFileNotFound indicates the requested memory file does not
+	// exist, or belongs to another agent or another memory — the three are
+	// deliberately indistinguishable, as they are for a memory itself.
+	CodeAgentMemoryFileNotFound Code = "AGENT_MEMORY_FILE_NOT_FOUND"
+	// CodeAgentMemoryFileCountExceeded indicates the memory would hold more
+	// files than one memory may carry.
+	CodeAgentMemoryFileCountExceeded Code = "AGENT_MEMORY_FILE_COUNT_EXCEEDED"
+	// CodeAgentMemoryFilesUnsupported indicates this instance was wired without
+	// a memory-file store, so a memory can carry text but no files.
+	CodeAgentMemoryFilesUnsupported Code = "AGENT_MEMORY_FILES_UNSUPPORTED"
 	// CodeAgentSkillNameReserved indicates the skill name collides with a name reserved for internal agent scaffolding.
 	CodeAgentSkillNameReserved Code = "AGENT_SKILL_NAME_RESERVED"
 	// CodeAgentSkillNameInvalid indicates the skill name is empty, ".", "..", or
@@ -691,11 +701,13 @@ const (
 
 	// CodeSiteNotFound indicates the requested site does not exist in this project.
 	CodeSiteNotFound Code = "SITE_NOT_FOUND"
-	// CodeSiteSlugTaken indicates the site slug is already in use in this project.
+	// CodeSiteSlugTaken indicates another live site of the instance already uses
+	// the slug (a site's address is {slug}.<base domain>, so it is instance-wide).
 	CodeSiteSlugTaken Code = "SITE_SLUG_TAKEN"
 	// CodeSiteNameInvalid indicates the site name is empty or too long.
 	CodeSiteNameInvalid Code = "SITE_NAME_INVALID"
-	// CodeSiteSlugInvalid indicates the slug is not 1-63 lowercase letters, digits or single dashes.
+	// CodeSiteSlugInvalid indicates the slug is not 1-63 lowercase letters, digits or
+	// single dashes, or is a host label the instance reserves for itself.
 	CodeSiteSlugInvalid Code = "SITE_SLUG_INVALID"
 	// CodeStarterUnsupported indicates the chosen Astro starter is not in the supported set.
 	CodeStarterUnsupported Code = "STARTER_UNSUPPORTED"
@@ -704,15 +716,15 @@ const (
 	CodeSiteNotReady Code = "SITE_NOT_READY"
 	// CodeSiteNotRetryable indicates a provisioning retry was requested for a site that did not end in error.
 	CodeSiteNotRetryable Code = "SITE_NOT_RETRYABLE"
-	// CodeSiteHostingModeInvalid indicates the hosting mode is neither 'paca' nor 'external'.
+	// CodeSiteHostingModeInvalid indicates the hosting mode is neither 'interstorm' nor 'external'.
 	CodeSiteHostingModeInvalid Code = "SITE_HOSTING_MODE_INVALID"
 	// CodeSiteDomainInvalid indicates the site's domain is not a valid hostname (no scheme, port or path).
 	CodeSiteDomainInvalid Code = "SITE_DOMAIN_INVALID"
 	// CodeSitePublicURLInvalid indicates the site's public URL is not an http(s) URL with a host.
 	CodeSitePublicURLInvalid Code = "SITE_PUBLIC_URL_INVALID"
-	// CodeSiteHostingUnavailable indicates the deployment has no Paca site hosting configured (no PACA_SITES_BASE_DOMAIN / hosting collaborators wired).
+	// CodeSiteHostingUnavailable indicates the deployment has no Interstorm site hosting configured (no INTERSTORM_SITES_BASE_DOMAIN / hosting collaborators wired).
 	CodeSiteHostingUnavailable Code = "SITE_HOSTING_UNAVAILABLE"
-	// CodeSiteDomainConnectUnsupported indicates the connect-domain wizard was requested on an 'external' site — it applies to Paca-hosted sites only.
+	// CodeSiteDomainConnectUnsupported indicates the connect-domain wizard was requested on an 'external' site — it applies to Interstorm-hosted sites only.
 	CodeSiteDomainConnectUnsupported Code = "SITE_DOMAIN_CONNECT_UNSUPPORTED"
 	// CodeSSHWebServerUnavailable indicates the SSH web-server wizard has no client wired.
 	CodeSSHWebServerUnavailable Code = "SSH_WEB_SERVER_UNAVAILABLE"

@@ -673,6 +673,10 @@
 				"added": "Ajouté le {{date}}",
 				"lastUsed": "Dernier rappel le {{date}}",
 				"forget": "Oublier",
+				"fileOnly": "Ce souvenir contient un fichier",
+				"files": {
+					"delete": "Supprimer le fichier"
+				},
 				"empty": {
 					"title": "Rien n'est encore mémorisé",
 					"description": "L'agent enregistre ses souvenirs lui-même avec son outil memory_save. Vous pouvez aussi en écrire un ici."
@@ -686,7 +690,14 @@
 					"cancel": "Annuler",
 					"save": "Enregistrer le souvenir",
 					"contentInvalid": "Un souvenir ne peut pas être vide et doit contenir au maximum {{max}} caractères.",
-					"saveFailed": "Échec de l'enregistrement du souvenir. Veuillez réessayer."
+					"saveFailed": "Échec de l'enregistrement du souvenir. Veuillez réessayer.",
+					"contentOptional": "Facultatif lorsque des fichiers sont joints.",
+					"filesLabel": "Fichiers",
+					"fileCounter": "{{count}} sur {{max}} fichiers",
+					"addFiles": "Ajouter des fichiers",
+					"fileCountExceeded": "Au plus {{max}} fichiers par souvenir.",
+					"fileTooLarge": "Un fichier est trop volumineux. Maximum {{size}}.",
+					"fileTypeBlocked": "Ce type de fichier n'est pas autorisé."
 				}
 			},
 			"knowledge": {

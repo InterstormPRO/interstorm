@@ -313,6 +313,25 @@ type MemoryRepository interface {
 	// TouchMemories marks memories as just used (last_used_at = now()), so the
 	// settings list can show what the agent actually relies on.
 	TouchMemories(ctx context.Context, ids []uuid.UUID) error
+	// CreateMemoryFile records one file under a memory. The memory's rows go
+	// through ON DELETE CASCADE, so forgetting a memory also forgets its files
+	// without a second statement here.
+	CreateMemoryFile(ctx context.Context, f *AgentMemoryFile) error
+	// ListMemoryFilesByMemoryIDs returns the files of every memory in the set,
+	// in one query. Listing a page of memories is the caller that needs it, and
+	// one round trip per memory would make the settings list cost a query per
+	// row for data most rows do not have.
+	ListMemoryFilesByMemoryIDs(ctx context.Context, memoryIDs []uuid.UUID) ([]*AgentMemoryFile, error)
+	// FindMemoryFileByID returns one memory file with the stored file's metadata
+	// joined in — the row a download is authorized against, so it carries the
+	// agent id the caller checks ownership with.
+	FindMemoryFileByID(ctx context.Context, id uuid.UUID) (*AgentMemoryFile, error)
+	// DeleteMemoryFile drops one file's link to its memory, scoped to both so an
+	// id from another memory resolves as not found. The files row and the stored
+	// object are left in place, exactly as a conversation attachment's are (see
+	// attachmentdom.Service.DeleteConversationAttachment): the same object may be
+	// linked elsewhere, and clearing storage is a separate concern.
+	DeleteMemoryFile(ctx context.Context, memoryID, id uuid.UUID) error
 }
 
 // ListConversationsFilter carries optional filters for listing conversations.

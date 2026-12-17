@@ -221,6 +221,47 @@ func (c *Client) Download(ctx context.Context, agentID, conversationID, attachme
 	return data, nil
 }
 
+// DownloadMemoryFile reads one of the agent's memory files' bytes through the
+// agent's own memory content route.
+//
+// The id is the memory file link row, not the shared files registry row: that
+// is what the route takes, and what the runner learns straight from the
+// database when it reads the memory files table. Authorization is again the
+// agent's own API key, so it can only reach files its own memories hold.
+func (c *Client) DownloadMemoryFile(ctx context.Context, agentID, memoryFileID uuid.UUID) ([]byte, error) {
+	if !c.Enabled() {
+		return nil, errors.New("artifactclient: not configured (InterstormAPIURL and an agent key issuer are required)")
+	}
+	key, err := c.keys.APIKeyFor(ctx, agentID)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: agent %s api key: %w", agentID, err)
+	}
+	url := fmt.Sprintf("%s/api/v1/agents/me/memories/files/%s/content", c.baseURL, memoryFileID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: build memory file request: %w", err)
+	}
+	req.Header.Set("X-API-Key", key)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: download memory file %s: %w", memoryFileID, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return nil, fmt.Errorf("artifactclient: memory file download failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("artifactclient: read memory file %s: %w", memoryFileID, err)
+	}
+	if len(data) > maxDownloadBytes {
+		return nil, fmt.Errorf("artifactclient: memory file %s exceeds the %d byte download cap", memoryFileID, maxDownloadBytes)
+	}
+	return data, nil
+}
+
 // createFilePart adds the "file" form part with the name's own media type,
 // which multipart.Writer.CreateFormFile cannot do: it hard-codes
 // application/octet-stream, and the API would then have to guess from the

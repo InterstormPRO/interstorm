@@ -673,6 +673,10 @@
 				"added": "{{date}} に追加",
 				"lastUsed": "最終使用 {{date}}",
 				"forget": "忘れる",
+				"fileOnly": "この記憶はファイルを保持しています",
+				"files": {
+					"delete": "ファイルを削除"
+				},
 				"empty": {
 					"title": "まだ何も覚えていません",
 					"description": "エージェントは memory_save ツールで自分で記憶を保存します。ここから手動で追加することもできます。"
@@ -686,7 +690,14 @@
 					"cancel": "キャンセル",
 					"save": "記憶を保存",
 					"contentInvalid": "記憶は空にできず、{{max}} 文字以内である必要があります。",
-					"saveFailed": "記憶を保存できませんでした。もう一度お試しください。"
+					"saveFailed": "記憶を保存できませんでした。もう一度お試しください。",
+					"contentOptional": "ファイルが添付されている場合は任意です。",
+					"filesLabel": "ファイル",
+					"fileCounter": "{{max}}ファイル中{{count}}件",
+					"addFiles": "ファイルを追加",
+					"fileCountExceeded": "1つの記憶につき最大{{max}}ファイルです。",
+					"fileTooLarge": "ファイルが大きすぎます。最大{{size}}。",
+					"fileTypeBlocked": "このファイル形式は許可されていません。"
 				}
 			},
 			"knowledge": {

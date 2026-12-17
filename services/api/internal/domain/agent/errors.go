@@ -133,9 +133,29 @@ var (
 // Memory errors
 var (
 	ErrMemoryNotFound = errors.New("memory not found")
-	// ErrMemoryContentInvalid rejects an empty (or whitespace-only) memory, or
-	// one longer than MaxMemoryContentLength.
-	ErrMemoryContentInvalid = errors.New("memory content must not be empty and must be at most 4000 characters")
+	// ErrMemoryContentInvalid rejects a memory with no text and no files, or
+	// one whose text is longer than MaxMemoryContentLength. A memory carries
+	// either, never neither: with neither there is nothing to put in a prompt
+	// and nothing to deliver to a working directory.
+	ErrMemoryContentInvalid = errors.New("memory must carry text or at least one file, and at most 4000 characters of text")
+)
+
+// Memory file errors
+var (
+	ErrMemoryFileNotFound = errors.New("memory file not found")
+	// ErrMemoryFileCountExceeded rejects a memory that would hold more files
+	// than MaxMemoryFilesPerMemory.
+	ErrMemoryFileCountExceeded = errors.New("memory already holds the maximum number of files")
+	// ErrMemoryFilesUnsupported reports a deployment whose agent service was
+	// wired without a memory-file store. It is a configuration gap, not a bad
+	// request, so it is stated as such rather than passed off as an invalid
+	// memory: the caller asked for something this instance cannot do.
+	ErrMemoryFilesUnsupported = errors.New("this deployment cannot store memory files")
+	// A file too large for a memory, or of a blocked extension, is reported
+	// through the attachment domain's own sentinels (ErrAttachmentTooLarge,
+	// ErrAttachmentTypeBlocked) rather than duplicated here: the ceilings are the
+	// workspace upload policy's — the same ones a conversation upload is bound
+	// by — and the service that enforces them is the attachment service's.
 )
 
 // Environment variable errors

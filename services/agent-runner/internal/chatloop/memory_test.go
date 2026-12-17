@@ -20,6 +20,7 @@ import (
 // scoping that produced it.
 type fakeMemories struct {
 	memories []postgres.Memory
+	files    []postgres.MemoryFile
 	err      error
 	touched  []uuid.UUID
 
@@ -35,6 +36,10 @@ func (f *fakeMemories) RecallMemories(_ context.Context, agentID uuid.UUID, proj
 	f.gotQuery = query
 	f.gotLimit = limit
 	return f.memories, f.err
+}
+
+func (f *fakeMemories) ListMemoryFiles(_ context.Context, _ uuid.UUID, _ *uuid.UUID) ([]postgres.MemoryFile, error) {
+	return f.files, f.err
 }
 
 func (f *fakeMemories) TouchMemories(_ context.Context, ids []uuid.UUID) error {
@@ -55,14 +60,14 @@ func runnerWithMemory(t *testing.T, provider Provider, store MemoryStore) (*Runn
 }
 
 func TestRenderMemoriesIsEmptyWithoutMemories(t *testing.T) {
-	if got := renderMemories(nil); got != "" {
-		t.Fatalf("renderMemories(nil) = %q, want empty", got)
+	if got := renderMemories(nil, nil); got != "" {
+		t.Fatalf("renderMemories(nil, nil) = %q, want empty", got)
 	}
 }
 
 func TestRenderMemoriesCarriesTheIDAndTheBackgroundRule(t *testing.T) {
 	id := uuid.New()
-	section := renderMemories([]postgres.Memory{{ID: id, Content: "Deploys run on Fridays."}})
+	section := renderMemories([]postgres.Memory{{ID: id, Content: "Deploys run on Fridays."}}, nil)
 
 	if !strings.Contains(section, "Deploys run on Fridays.") {
 		t.Fatalf("section does not carry the memory text:\n%s", section)
@@ -80,7 +85,7 @@ func TestRenderMemoriesStopsAtTheCharBudget(t *testing.T) {
 	section := renderMemories([]postgres.Memory{
 		{ID: uuid.New(), Content: big},
 		{ID: uuid.New(), Content: "this one no longer fits"},
-	})
+	}, nil)
 
 	if strings.Contains(section, "this one no longer fits") {
 		t.Fatalf("section exceeded the char budget:\n%s", section)

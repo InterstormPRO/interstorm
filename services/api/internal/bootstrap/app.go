@@ -528,6 +528,13 @@ func New(cfg *config.Config) (*App, error) {
 	// checks the names against the same limits the upload route enforced, so a
 	// turn can't quote an attachment from another dialog or blow past the cap.
 	agentService = agentService.WithTurnAttachments(attachmentService)
+	// The same service stores the bytes an agent memory keeps (migration
+	// 000141): the object store, the files registry, the workspace policy and the
+	// extractor above are all it needs, and the agent service only owns the link
+	// row. Wiring it here rather than leaving it nil is what lets a person attach
+	// a template to a memory from the settings page and an agent store one through
+	// its own MCP tool.
+	agentService = agentService.WithMemoryFileService(attachmentService)
 
 	// Cloud-drive connector (drive feature, slice A). The client speaks one
 	// provider (Yandex Disk), reads public links and pasted tokens with no
@@ -1026,10 +1033,10 @@ func New(cfg *config.Config) (*App, error) {
 		// through the task service, and resolves routing assignees and
 		// notification recipients through the project member repository.
 		WithLeads(automationService, taskService, projectRepo).
-		// Paca hosting (slice F, variant A): 'paca'-hosted sites publish
+		// Interstorm hosting (slice F, variant A): 'interstorm'-hosted sites publish
 		// into the shared hosting volume and the gateway Caddy picks them
 		// up through its admin API. Empty BaseDomain keeps the feature off.
-		WithPacaHosting(cfg.Sites.BaseDomain, cfg.Sites.HostingDir,
+		WithInterstormHosting(cfg.Sites.BaseDomain, cfg.Sites.HostingDir,
 			platformcaddy.New(cfg.Sites.CaddyAdminURL)).
 		WithPublicIP(cfg.Sites.PublicIP).
 		// SSH web-server wizard (slice F, variant B): fingerprints the

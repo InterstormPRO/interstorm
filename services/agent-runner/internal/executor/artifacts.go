@@ -267,6 +267,9 @@ func artifactFindScript(workdir string, since time.Time, limits artifactLimits) 
 		// and anything the agent's own tools write in there, from coming back to
 		// the conversation as an "artifact the agent produced".
 		"./.attachments",
+		// Delivered agent memory files, on exactly the same rule as the ones above:
+		// the manifest inside `.memory` is deliberately dot-free too.
+		"./.memory",
 	}
 	var b strings.Builder
 	b.WriteString("cd " + shellQuote(workdir) + " 2>/dev/null || exit 0\n")

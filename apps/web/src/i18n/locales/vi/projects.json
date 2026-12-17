@@ -673,6 +673,10 @@
 				"added": "Đã thêm {{date}}",
 				"lastUsed": "Dùng lần cuối {{date}}",
 				"forget": "Quên",
+				"fileOnly": "Ký ức này lưu một tệp",
+				"files": {
+					"delete": "Xóa tệp"
+				},
 				"empty": {
 					"title": "Chưa ghi nhớ gì",
 					"description": "Agent tự lưu ký ức bằng công cụ memory_save. Bạn cũng có thể viết một ký ức ở đây."
@@ -686,7 +690,14 @@
 					"cancel": "Hủy",
 					"save": "Lưu ký ức",
 					"contentInvalid": "Ký ức không được để trống và tối đa {{max}} ký tự.",
-					"saveFailed": "Không thể lưu ký ức. Vui lòng thử lại."
+					"saveFailed": "Không thể lưu ký ức. Vui lòng thử lại.",
+					"contentOptional": "Tùy chọn khi tệp được đính kèm.",
+					"filesLabel": "Tệp",
+					"fileCounter": "{{count}} trên {{max}} tệp",
+					"addFiles": "Thêm tệp",
+					"fileCountExceeded": "Tối đa {{max}} tệp cho mỗi ký ức.",
+					"fileTooLarge": "Tệp quá lớn. Tối đa {{size}}.",
+					"fileTypeBlocked": "Loại tệp này không được phép."
 				}
 			},
 			"knowledge": {

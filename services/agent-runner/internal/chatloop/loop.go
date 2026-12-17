@@ -81,6 +81,10 @@ type HistorySource interface {
 type MemoryStore interface {
 	RecallMemories(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID, query string, limit int) ([]postgres.Memory, error)
 	TouchMemories(ctx context.Context, ids []uuid.UUID) error
+	// ListMemoryFiles returns every file the agent's memories hold in the same
+	// scope. A chat agent has no filesystem, so this is the only way it learns a
+	// template it was taught exists at all.
+	ListMemoryFiles(ctx context.Context, agentID uuid.UUID, projectID *uuid.UUID) ([]postgres.MemoryFile, error)
 }
 
 // RAGSearcher finds passages in the knowledge bases bound to an agent —
@@ -151,7 +155,8 @@ func (r *Runner) Run(ctx context.Context, cfg agent.Config, trigger agent.Trigge
 	messages := buildMessages(history, trigger)
 	sources := r.retrieveSources(turnCtx, cfg, trigger)
 	r.emitRAGSources(onEvent, trigger.Message, sources)
-	systemPrompt := buildSystemPrompt(cfg, trigger) + renderMemories(r.recallMemories(turnCtx, cfg, trigger)) +
+	recalled := r.recallMemories(turnCtx, cfg, trigger)
+	systemPrompt := buildSystemPrompt(cfg, trigger) + renderMemories(recalled, r.memoryFiles(turnCtx, cfg, trigger)) +
 		renderSources(sources)
 
 	tools := r.openTools(turnCtx, cfg, trigger)
@@ -231,12 +236,7 @@ func (r *Runner) recallMemories(ctx context.Context, cfg agent.Config, trigger a
 	if r.opts.Memories == nil {
 		return nil
 	}
-	var projectID *uuid.UUID
-	if trigger.ProjectID != uuid.Nil {
-		id := trigger.ProjectID
-		projectID = &id
-	}
-	memories, err := r.opts.Memories.RecallMemories(ctx, cfg.ID, projectID, trigger.Message, memoryRecallLimit)
+	memories, err := r.opts.Memories.RecallMemories(ctx, cfg.ID, memoryScopeOf(trigger), trigger.Message, memoryRecallLimit)
 	if err != nil {
 		r.log.WarnContext(ctx, "chatloop: memory recall failed", "agent_id", cfg.ID, "error", err)
 		return nil
@@ -252,6 +252,33 @@ func (r *Runner) recallMemories(ctx context.Context, cfg agent.Config, trigger a
 		r.log.WarnContext(ctx, "chatloop: memory touch failed", "agent_id", cfg.ID, "error", err)
 	}
 	return memories
+}
+
+// memoryFiles loads the files the agent's memories hold, for the same prompt
+// section. Like recallMemories, every failure is logged and swallowed: a file
+// the runner cannot list is one the agent simply is not told about, and a turn
+// must still answer.
+func (r *Runner) memoryFiles(ctx context.Context, cfg agent.Config, trigger agent.Trigger) []postgres.MemoryFile {
+	if r.opts.Memories == nil {
+		return nil
+	}
+	files, err := r.opts.Memories.ListMemoryFiles(ctx, cfg.ID, memoryScopeOf(trigger))
+	if err != nil {
+		r.log.WarnContext(ctx, "chatloop: memory file list failed", "agent_id", cfg.ID, "error", err)
+		return nil
+	}
+	return files
+}
+
+// memoryScope turns a trigger's project into the scope a memory read uses:
+// uuid.Nil means the global (project-less) scope, matched with IS NULL rather
+// than "any project", so one project's memories never surface in another.
+func memoryScopeOf(trigger agent.Trigger) *uuid.UUID {
+	if trigger.ProjectID == uuid.Nil {
+		return nil
+	}
+	id := trigger.ProjectID
+	return &id
 }
 
 // retrieveSources runs the turn's automatic knowledge search for an 'auto'-mode

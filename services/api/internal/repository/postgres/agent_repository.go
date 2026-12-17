@@ -15,6 +15,7 @@ import (
 
 	accountdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/account"
 	agentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/agent"
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
@@ -1254,6 +1255,165 @@ func (r *AgentRepository) TouchMemories(ctx context.Context, ids []uuid.UUID) er
 	}
 	_, err := r.db.ExecContext(ctx, `UPDATE agent_memories SET last_used_at = NOW() WHERE id = ANY($1::uuid[])`, strs)
 	return err
+}
+
+// --- Memory files -----------------------------------------------------------
+
+// memoryFileJoinSQL is the shared shape of every read of agent_memory_files:
+// the join row plus the stored file's metadata, eagerly loaded exactly as the
+// conversation-attachment queries do (attachment_repository.go), so a caller
+// never needs a second FindFileByID round trip to show a name or a size.
+const memoryFileJoinSQL = `
+	SELECT
+		amf.id, amf.memory_id, amf.agent_id, amf.project_id, amf.account_id, amf.file_id,
+		amf.extract_status, amf.extract_text, amf.created_at,
+		f.id AS file_id_join, f.storage_key AS file_storage_key, f.bucket AS file_bucket,
+		f.file_name AS file_file_name, f.content_type AS file_content_type,
+		f.file_size AS file_file_size, f.upload_status AS file_upload_status,
+		f.multipart_upload_id AS file_multipart_upload_id, f.uploaded_by AS file_uploaded_by,
+		f.created_at AS file_created_at, f.updated_at AS file_updated_at
+	FROM agent_memory_files amf
+	JOIN files f ON f.id = amf.file_id`
+
+// agentMemoryFileRow is the flat join result above. The files columns are
+// prefixed because amf.file_id and files.id share a name.
+type agentMemoryFileRow struct {
+	ID            string    `db:"id"`
+	MemoryID      string    `db:"memory_id"`
+	AgentID       string    `db:"agent_id"`
+	ProjectID     *string   `db:"project_id"`
+	AccountID     *string   `db:"account_id"`
+	FileID        string    `db:"file_id"`
+	ExtractStatus *string   `db:"extract_status"`
+	ExtractText   *string   `db:"extract_text"`
+	CreatedAt     time.Time `db:"created_at"`
+
+	FileIDJoin          string    `db:"file_id_join"`
+	FileStorageKey      string    `db:"file_storage_key"`
+	FileBucket          string    `db:"file_bucket"`
+	FileFileName        string    `db:"file_file_name"`
+	FileContentType     string    `db:"file_content_type"`
+	FileFileSize        int64     `db:"file_file_size"`
+	FileUploadStatus    string    `db:"file_upload_status"`
+	FileMultipartUpload *string   `db:"file_multipart_upload_id"`
+	FileUploadedBy      *string   `db:"file_uploaded_by"`
+	FileCreatedAt       time.Time `db:"file_created_at"`
+	FileUpdatedAt       time.Time `db:"file_updated_at"`
+}
+
+func (row agentMemoryFileRow) entity() *agentdom.AgentMemoryFile {
+	f := &agentdom.AgentMemoryFile{
+		ID:       mustParseUUID(row.ID),
+		MemoryID: mustParseUUID(row.MemoryID),
+		AgentID:  mustParseUUID(row.AgentID),
+		FileID:   mustParseUUID(row.FileID),
+		// "none" rather than the empty string: extract_status is NOT NULL with a
+		// CHECK over the vocabulary, and a row written before this feature
+		// existed still has to read as a valid status.
+		ExtractStatus: string(attachmentdom.ExtractNone),
+		CreatedAt:     row.CreatedAt,
+	}
+	if row.ProjectID != nil {
+		id := mustParseUUID(*row.ProjectID)
+		f.ProjectID = &id
+	}
+	if row.AccountID != nil {
+		id := mustParseUUID(*row.AccountID)
+		f.AccountID = &id
+	}
+	if row.ExtractStatus != nil && *row.ExtractStatus != "" {
+		f.ExtractStatus = *row.ExtractStatus
+	}
+	if row.ExtractText != nil {
+		f.ExtractText = *row.ExtractText
+	}
+	f.File = &attachmentdom.File{
+		ID:                mustParseUUID(row.FileIDJoin),
+		StorageKey:        row.FileStorageKey,
+		Bucket:            row.FileBucket,
+		FileName:          row.FileFileName,
+		ContentType:       row.FileContentType,
+		FileSize:          row.FileFileSize,
+		UploadStatus:      attachmentdom.UploadStatus(row.FileUploadStatus),
+		MultipartUploadID: row.FileMultipartUpload,
+		UploadedBy:        stringPtrToUUIDPtr(row.FileUploadedBy),
+		CreatedAt:         row.FileCreatedAt,
+		UpdatedAt:         row.FileUpdatedAt,
+	}
+	return f
+}
+
+// CreateMemoryFile inserts one memory→file link. Every NOT NULL column is
+// listed explicitly: the migration's DEFAULT never applies through this INSERT,
+// so an unset extract_status would arrive as "" and trip the CHECK.
+func (r *AgentRepository) CreateMemoryFile(ctx context.Context, f *agentdom.AgentMemoryFile) error {
+	status := f.ExtractStatus
+	if status == "" {
+		status = string(attachmentdom.ExtractNone)
+	}
+	_, err := r.db.ExecContext(ctx, `
+		INSERT INTO agent_memory_files (id, memory_id, agent_id, project_id, account_id, file_id, extract_status, extract_text, created_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+		f.ID.String(), f.MemoryID.String(), f.AgentID.String(),
+		nullableUUIDString(uuidOrNil(f.ProjectID)), nullableUUIDString(uuidOrNil(f.AccountID)),
+		f.FileID.String(), status, f.ExtractText, f.CreatedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("agent repo: create memory file: %w", err)
+	}
+	return nil
+}
+
+// ListMemoryFilesByMemoryIDs returns the files of the whole set in one query,
+// oldest first within a memory so a memory's files list is stable between
+// renders. Memories with no files contribute no rows.
+func (r *AgentRepository) ListMemoryFilesByMemoryIDs(ctx context.Context, memoryIDs []uuid.UUID) ([]*agentdom.AgentMemoryFile, error) {
+	if len(memoryIDs) == 0 {
+		return nil, nil
+	}
+	strs := make([]string, 0, len(memoryIDs))
+	for _, id := range memoryIDs {
+		strs = append(strs, id.String())
+	}
+	var rows []agentMemoryFileRow
+	query := memoryFileJoinSQL + ` WHERE amf.memory_id = ANY($1::uuid[]) ORDER BY amf.memory_id ASC, amf.created_at ASC, amf.id ASC`
+	if err := r.db.SelectContext(ctx, &rows, query, strs); err != nil {
+		return nil, fmt.Errorf("agent repo: list memory files: %w", err)
+	}
+	result := make([]*agentdom.AgentMemoryFile, 0, len(rows))
+	for _, row := range rows {
+		result = append(result, row.entity())
+	}
+	return result, nil
+}
+
+// FindMemoryFileByID returns one memory file with its stored file attached.
+func (r *AgentRepository) FindMemoryFileByID(ctx context.Context, id uuid.UUID) (*agentdom.AgentMemoryFile, error) {
+	var row agentMemoryFileRow
+	err := r.db.GetContext(ctx, &row, memoryFileJoinSQL+` WHERE amf.id = $1`, id.String())
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, agentdom.ErrMemoryFileNotFound
+	}
+	if err != nil {
+		return nil, fmt.Errorf("agent repo: find memory file: %w", err)
+	}
+	return row.entity(), nil
+}
+
+// DeleteMemoryFile drops one link, scoped to its memory so an id from another
+// memory resolves as not found instead of silently deleting nothing. The files
+// row and the object stay, as DeleteConversationAttachment's do.
+func (r *AgentRepository) DeleteMemoryFile(ctx context.Context, memoryID, id uuid.UUID) error {
+	res, err := r.db.ExecContext(ctx,
+		`DELETE FROM agent_memory_files WHERE memory_id = $1 AND id = $2`,
+		memoryID.String(), id.String())
+	if err != nil {
+		return fmt.Errorf("agent repo: delete memory file: %w", err)
+	}
+	if n, err := res.RowsAffected(); err == nil && n == 0 {
+		return agentdom.ErrMemoryFileNotFound
+	}
+	return nil
 }
 
 // -------------------------------------------------------------------------

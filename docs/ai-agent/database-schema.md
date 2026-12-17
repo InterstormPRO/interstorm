@@ -18,6 +18,7 @@ For the full workspace-wide schema (users, projects, tasks, etc.), see [`docs/ar
 | `000096_skill_packages.sql` | Multi-file skills: adds the workspace catalog `skill_packages` + `skill_package_files`, and a nullable `agent_skills.package_id` so attaching to an agent is still an `agent_skills` row — see below. |
 | `000101_conversation_attachments.sql` | Artifacts in chat (phase 4.8): adds `conversation_attachments`, the join between a conversation and an ordinary `files` row, plus its two indexes. See below. |
 | `000125_agent_web_switch.sql` | Adds `agents.web_enabled`: whether this agent's `web_search` / `web_fetch` / `save_page_to_knowledge` calls are answered at all. `true` by default, so the column is a kill switch and not a grant; the other switch is the deployment's `web_search_settings.enabled` row (see [`000124`](../architecture/database-schema.md)). See [web tools](web-tools.md). |
+| `000141_agent_memory_files.sql` | Files in agent memory. Drops the `agent_memories_content_not_blank` CHECK (a memory may now be a file with no prose) and adds `agent_memory_files`: a join table from a memory to the shared `files` registry, with denormalised `agent_id`/`project_id` for the cold-start delivery query, `extract_text`/`extract_status` mirroring conversation attachments, and cascade on both sides. See below. |
 
 ---
 
@@ -228,7 +229,34 @@ Table agent_memories {
 }
 ```
 
-`agent_memories_content_not_blank` rejects an empty or whitespace-only row; the API additionally caps content at 4000 characters.
+`agent_memories_content_not_blank` was dropped by `000141`: a memory may now be a file with no prose at all. The rule "text or file, never neither" moved into the service layer, which is the only place that knows whether files are coming with the row. The API still caps content at 4000 characters.
+
+### `agent_memory_files` (000141)
+
+Files an agent keeps in its memory, alongside or instead of its prose. A memory may carry up to five files — a presentation template, a logo, a brand book — stored as original bytes in the shared `files` registry. `agent_id` and `project_id` are denormalised from the memory row (kept in step by the service) so the cold-start delivery query — "every file this agent remembers in this scope" — does not pay for a join. `extract_text` and `extract_status` mirror `conversation_attachments`: the same vocabulary (`none | ready | failed | skipped | too_large`), the same synchronous extraction at upload time.
+
+```dbml
+Table agent_memory_files {
+  id uuid [primary key]
+  memory_id uuid [not null, ref: > agent_memories.id, note: 'ON DELETE CASCADE — deleting the memory forgets its files.']
+  agent_id uuid [not null, ref: > agents.id, note: 'Denormalised from the memory row. ON DELETE CASCADE.']
+  project_id uuid [null, ref: > projects.id, note: 'NULL = global scope. Denormalised from the memory row. ON DELETE CASCADE.']
+  account_id uuid [null, ref: > users.id, note: 'Who put the file there, when a human did. NULL for something the agent stored itself. ON DELETE SET NULL.']
+  file_id uuid [not null, ref: > files.id, note: 'The shared files registry. ON DELETE CASCADE — deleting the file record removes the association; the stored object is left to the existing file-cleanup path.']
+  extract_status text [not null, default: 'none', note: 'none | ready | failed | skipped | too_large. Repositories list enum columns explicitly, so the insert sets it rather than relying on the default.']
+  extract_text text [not null, default: '', note: 'Text read out of the file at upload time, capped at MaxStoredExtractChars; the runner trims it to the per-file prompt budget. Empty when nothing was read.']
+  created_at timestamp [not null]
+
+  indexes {
+    (memory_id, file_id) [unique]
+    (agent_id, project_id, created_at) [name: 'idx_agent_memory_files_agent_project_created', note: 'The cold-start delivery query: one agent''s whole file set in one scope.']
+    (file_id) [note: 'Reverse lookup for cleanup and the ON DELETE CASCADE from files.']
+    (memory_id) [note: 'The memory tab lists one memory''s files.']
+  }
+}
+```
+
+Limits: 10 MiB per file (`MaxAttachmentContentSize`), ≤ 5 files per memory (`MaxMemoryFilesPerMemory`), the workspace extension blacklist (`attachmentdom.ErrAttachmentTypeBlocked`). Delivery to a sandbox is capped at 40 MiB total (`MaxMemoryDeliveryBytes`); a file that would exceed it is skipped and retried on the next turn. See [chat-agent.md](chat-agent.md#memory-files) for the full delivery and prompt contract.
 
 ### `agent_chat_sessions`
 

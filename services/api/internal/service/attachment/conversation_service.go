@@ -139,7 +139,7 @@ func (s *Service) AttachConversationFile(ctx context.Context, in attachmentdom.A
 	// The storage key is built from a fresh UUID plus the (validated) extension,
 	// never from the file name itself: a name is user/model-controlled text and
 	// must not be able to steer the key to another prefix.
-	key := fmt.Sprintf("conversations/%s/%s%s", in.ConversationID, uuid.NewString(), conversationAttachmentStorageExt(name))
+	key := fmt.Sprintf("conversations/%s/%s%s", in.ConversationID, uuid.NewString(), storedFileExt(name))
 	if err := s.store.PutObject(ctx, s.bucket, key, contentType, in.Data); err != nil {
 		return nil, fmt.Errorf("attachment svc: put conversation object: %w", err)
 	}
@@ -216,7 +216,7 @@ func (s *Service) InitiateConversationUpload(ctx context.Context, in attachmentd
 	// Same key shape as the form path — conversations/<dialog>/<uuid><ext> — so
 	// the read, the cleanup and the attach-to-task check treat both the same.
 	fileID := uuid.New()
-	key := fmt.Sprintf("conversations/%s/%s%s", in.ConversationID, fileID, conversationAttachmentStorageExt(name))
+	key := fmt.Sprintf("conversations/%s/%s%s", in.ConversationID, fileID, storedFileExt(name))
 	now := time.Now().UTC()
 	uploadedBy := in.UploadedBy
 	file := &attachmentdom.File{
@@ -549,11 +549,13 @@ func (s *Service) AttachConversationAttachmentToTask(ctx context.Context, projec
 	return attachment, nil
 }
 
-// conversationAttachmentStorageExt returns the lowercased file extension when
+// storedFileExt returns the lowercased file extension when
 // it is short and purely alphanumeric, or "" otherwise. Keeping only that
 // shape means the storage key's suffix can never contain a path separator, a
-// query character or anything else that would matter downstream.
-func conversationAttachmentStorageExt(fileName string) string {
+// query character or anything else that would matter downstream. Shared by every
+// server-side write path that builds a key from a caller-supplied name (a
+// conversation upload, an agent memory file).
+func storedFileExt(fileName string) string {
 	ext := strings.ToLower(filepath.Ext(fileName))
 	if len(ext) < 2 || len(ext) > 16 {
 		return ""

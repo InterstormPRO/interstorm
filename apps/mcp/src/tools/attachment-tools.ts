@@ -54,7 +54,7 @@ const EXT_CONTENT_TYPES: Record<string, string> = {
 	pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 };
 
-function guessContentType(fileName: string): string {
+export function guessContentType(fileName: string): string {
 	const ext = extname(fileName).slice(1).toLowerCase();
 	return EXT_CONTENT_TYPES[ext] ?? "application/octet-stream";
 }
@@ -177,12 +177,12 @@ const IMAGE_MIME_TYPES = new Set([
 	"image/webp",
 ]);
 
-const MAX_TEXT_BYTES = 2 * 1024 * 1024; // 2 MB
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_TEXT_BYTES = 2 * 1024 * 1024; // 2 MB
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 type AttachmentKind = "text" | "image" | "binary";
 
-function classifyAttachment(
+export function classifyAttachment(
 	fileName: string,
 	contentType: string | undefined,
 ): AttachmentKind {

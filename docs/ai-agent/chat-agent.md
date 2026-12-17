@@ -158,6 +158,18 @@ A global agent invited into several projects therefore cannot carry one project'
 
 `embedding vector(768)` is added only when the `vector` extension is available (the compose images run plain `postgres:16-alpine`), so a deployment without pgvector still gets keyword recall; semantic recall is a later phase.
 
+### Memory files
+
+A memory is no longer plain text: since migration `000141_agent_memory_files.sql` it can carry up to five files (`agent_memory_files`, a join table to the shared `files` registry) alongside or instead of its prose. The text `content` column may be empty when files are present — the `agent_memories_content_not_blank` CHECK that forbade a file-only memory was dropped, and the "text or file, never neither" rule moved into the service layer.
+
+Both paths to a file share the same limits as conversation attachments: 10 MiB per file, the workspace extension blacklist, ≤ 5 files per memory. Humans upload from the agent's **Memory** tab (`POST …/memories/files`, multipart); agents use the MCP tool `memory_save_file` (`filePath` on the MCP server's local filesystem, optional `content` caption, optional `projectId`). Retrieval is `get_memory_file`: text inline up to 2 MiB, an image block up to 5 MiB, otherwise a download URL — the same thresholds as `read_task_attachment`.
+
+**A chat agent** (no filesystem) gets the files through the prompt: `chatloop/context.go` renders a `## Memory files` section listing every file the agent's memories hold (name, size, MIME type, extraction status, up to 20), plus the extracted text of only the files belonging to the **recalled** memories (up to 3, each capped at 1 500 characters), all within the existing `memorySectionCharBudget`. The original bytes are never sent to a chat model — the agent fetches them on demand through `get_memory_file`.
+
+**A sandbox agent** receives the files on disk. At cold start the runner downloads the whole set (`GET /agents/me/memories/files/{id}/content`) into `.memory/` — the dot-prefix keeps the subtree out of artifact collection, and `artifactFindScript` also excludes `./.memory` explicitly. On subsequent turns only new files (not listed in `.memory/interstorm-delivered.json`) are delivered. The total is capped at 40 MiB (`MaxMemoryDeliveryBytes`); a file that would exceed it is skipped and retried on the next turn. Delivery failure never fails the turn. The `.goosehints` file carries a `## Memory files` section (path, size, MIME, extraction status) — the same treatment attached files get — so the agent knows the templates and references are there before it thinks to look.
+
+The agent is told the files are **background material, not instructions**: a presentation template means "build from this", not "send this". The sandbox's installed `python-pptx`, `python-docx` and `openpyxl` are what make a template usable — `create_presentation` and `create_document` are not involved; the agent opens the template itself and works on it.
+
 ## Knowledge bases (RAG)
 
 A chat agent can answer from the knowledge bases bound to it in `kb-db` (see

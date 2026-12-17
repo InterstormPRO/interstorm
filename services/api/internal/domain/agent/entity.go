@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	attachmentdom "github.com/InterstormPRO/interstorm/services/api/internal/domain/attachment"
 	roledom "github.com/InterstormPRO/interstorm/services/api/internal/domain/role"
 )
 
@@ -446,12 +447,65 @@ type AgentMemory struct {
 	// LastUsedAt is the last time recall put this memory into a prompt; nil
 	// until the first time.
 	LastUsedAt *time.Time
+	// Files are the objects this memory keeps next to its text — a template,
+	// a logo, a reference sheet. Populated by the list queries (one query for
+	// the whole page, not one per memory); empty for a text-only memory, which
+	// is what every memory was before files existed.
+	Files []AgentMemoryFile
+}
+
+// AgentMemoryFile is one file a memory keeps, joining the shared files
+// registry (the same row task attachments and conversation artifacts use) to
+// agent_memories — see migration 000141_agent_memory_files.sql.
+//
+// The bytes are the point: a memory file is delivered to the agent's working
+// environment whole, so a sandbox agent can open a .pptx template with its own
+// tools instead of being told about it. ExtractText is only the text a turn
+// without a filesystem can carry.
+type AgentMemoryFile struct {
+	ID       uuid.UUID
+	MemoryID uuid.UUID
+	// AgentID and ProjectID are the memory's own scope, denormalised onto the
+	// row so the cold-start query ("every file this agent remembers here") is
+	// one indexed read instead of a join plus a scope check.
+	AgentID   uuid.UUID
+	ProjectID *uuid.UUID
+	// AccountID is the human who put the file there, when there was one; nil
+	// for something the agent stored on its own initiative.
+	AccountID *uuid.UUID
+	FileID    uuid.UUID
+	// ExtractStatus is one of attachmentdom's Extract* values — the same
+	// vocabulary a conversation attachment uses, so one meaning covers
+	// "was this file's text read".
+	ExtractStatus string
+	// ExtractText is the text pulled out of the file at upload time, capped by
+	// attachmentdom.MaxStoredExtractChars. Empty whenever ExtractStatus is not
+	// "ready".
+	ExtractText string
+	CreatedAt   time.Time
+	// File is the stored object's metadata (name, type, size, storage key),
+	// joined in by the list and find queries. A caller that only needs to know
+	// a file exists need not read it.
+	File *attachmentdom.File
 }
 
 // MaxMemoryContentLength caps one memory. A long one would crowd out the rest
 // of the system prompt and stop being a "fact" at all; 4000 characters is
 // roughly a page of text.
 const MaxMemoryContentLength = 4000
+
+// MaxMemoryFilesPerMemory caps how many files one memory may carry. A memory is
+// a handful of things an agent keeps, and every file in it is re-delivered to
+// every future conversation's working directory — an unbounded set would turn
+// the memory tab into a file dump and make a cold start pay for it.
+const MaxMemoryFilesPerMemory = 5
+
+// MaxMemoryDeliveryBytes caps the total volume of one agent's memory files that
+// the runner writes into a working environment (services/agent-runner's
+// executor/memory_files.go). It is the same figure as the attachment policy's
+// per-turn volume, because the two are the same kind of cost: bytes copied into
+// a container the agent works in.
+const MaxMemoryDeliveryBytes = 40 * 1024 * 1024 // 40 MiB
 
 // ReservedSkillNames are names the ai-agent service assigns itself, per
 // conversation trigger type, as fixed scaffolding (see

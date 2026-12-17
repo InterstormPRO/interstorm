@@ -262,6 +262,8 @@ Booking and reading is the whole surface here: joining a room, recording, the tr
 ### Memory
 - GET /api/v1/agents/me/memories?project_id=
 - POST /api/v1/agents/me/memories
+- POST /api/v1/agents/me/memories/files (multipart: file, content?, project_id?)
+- GET /api/v1/agents/me/memories/files/:fileId/content
 - DELETE /api/v1/agents/me/memories/:memoryId
 
 ### SQL data connectors
@@ -326,11 +328,13 @@ Word, PDF, Excel, CSV and PowerPoint files, rendered inside the MCP server and a
 
 A rendered file over the 10 MB conversation attachment limit is refused with a message saying so: shorten the content or split it into several files.
 
-### Memory (3 tools)
+### Memory (5 tools)
 The agent's own long-term memory, scoped to the conversation's project (`INTERSTORM_PROJECT_ID`; absent in a global chat). See `docs/ai-agent/chat-agent.md`.
 - `memory_save` - Save one fact worth carrying into future conversations (1–4000 characters)
-- `memory_list` - List what this agent remembers in the current scope
+- `memory_list` - List what this agent remembers in the current scope, including any files each memory holds
 - `memory_delete` - Forget one memory by id
+- `memory_save_file` - Store a file (template, logo, reference document) in memory so it is available in later conversations without being re-uploaded; reads the file at `filePath` from the machine this MCP server runs on
+- `get_memory_file` - Read one of the files your memories hold: text inline (≤2 MB), images as a viewable picture (≤5 MB), anything else as a download address
 
 ### Knowledge bases (2 tools)
 Search the knowledge bases bound to this agent (`kb-db`, see `docs/architecture/knowledge-base.md`). Both run as the agent's own API key, so an agent never sees a base it isn't bound to.

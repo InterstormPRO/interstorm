@@ -420,6 +420,11 @@ func New(deps Deps) http.Handler {
 					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/memories", deps.Agent.ListGlobalAgentMemories)
 					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/memories", deps.Agent.AddGlobalAgentMemory)
 					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/memories/{memoryId}", deps.Agent.DeleteGlobalAgentMemory)
+					// Files a memory keeps next to its text: a separate route family from the
+					// JSON POST above, because a request carrying files is multipart.
+					r.With(require.Global(iam.ActionAgentsWrite)).Post("/agents/{agentId}/memories/files", deps.Agent.AddGlobalAgentMemoryWithFiles)
+					r.With(require.Global(iam.ActionAgentsRead)).Get("/agents/{agentId}/memories/files/{fileId}/content", deps.Agent.GetGlobalAgentMemoryFileContent)
+					r.With(require.Global(iam.ActionAgentsWrite)).Delete("/agents/{agentId}/memories/{memoryId}/files/{fileId}", deps.Agent.DeleteGlobalAgentMemory)
 
 					// Knowledge bases — which of the workspace's bases this agent may
 					// search. The binding is the whole authorization story (see
@@ -694,6 +699,10 @@ func New(deps Deps) http.Handler {
 						r.Get("/me/memories", deps.Agent.ListMyMemories)
 						r.Post("/me/memories", deps.Agent.SaveMyMemory)
 						r.Delete("/me/memories/{memoryId}", deps.Agent.DeleteMyMemory)
+						// The memory_save_file / get_memory_file MCP tools, under the same
+						// self-service rule: the agent's own key is the whole authorization.
+						r.Post("/me/memories/files", deps.Agent.SaveMyMemoryFile)
+						r.Get("/me/memories/files/{fileId}/content", deps.Agent.GetMyMemoryFileContent)
 
 						// Agent self-service knowledge-base tools — the rag_search /
 						// rag_list_documents MCP tools. Same contract as the memories
@@ -1563,6 +1572,9 @@ func New(deps Deps) http.Handler {
 						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/memories", deps.Agent.ListMemories)
 						r.With(require.AgentUse(iam.ActionAgentsWrite)).Post("/{agentId}/memories", deps.Agent.AddMemory)
 						r.With(require.AgentUse(iam.ActionAgentsWrite)).Delete("/{agentId}/memories/{memoryId}", deps.Agent.DeleteMemory)
+						r.With(require.AgentUse(iam.ActionAgentsWrite)).Post("/{agentId}/memories/files", deps.Agent.AddMemoryWithFiles)
+						r.With(require.AgentUse(iam.ActionAgentsRead)).Get("/{agentId}/memories/files/{fileId}/content", deps.Agent.GetMemoryFileContent)
+						r.With(require.AgentUse(iam.ActionAgentsWrite)).Delete("/{agentId}/memories/{memoryId}/files/{fileId}", deps.Agent.DeleteMemoryFile)
 
 						// Knowledge bases — the same binding set the global agent's
 						// settings edit; a base belongs to the workspace, not to the
@@ -1790,7 +1802,7 @@ func New(deps Deps) http.Handler {
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesWrite)).Post("/{siteId}/imports", deps.Site.StartSiteImport)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/imports", deps.Site.ListSiteImports)
 						r.With(require.ProjectEntity("site", "siteId", resSite, iam.ActionSitesRead)).Get("/{siteId}/imports/{importId}", deps.Site.GetSiteImport)
-						// Hosting (slice F): the hosting mode selector ('paca' |
+						// Hosting (slice F): the hosting mode selector ('interstorm' |
 						// 'external'), the domain and the public URL. It shapes
 						// where the site is served from, so it sits on
 						// sites:write.

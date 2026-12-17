@@ -575,16 +575,16 @@ func TestConversationAttachmentStorageExtNeverEscapesTheKey(t *testing.T) {
 		"svg.<script>.html1": ".html1",
 	}
 	for name, want := range cases {
-		if got := conversationAttachmentStorageExt(name); got != want {
-			t.Errorf("conversationAttachmentStorageExt(%q) = %q, want %q", name, got, want)
+		if got := storedFileExt(name); got != want {
+			t.Errorf("storedFileExt(%q) = %q, want %q", name, got, want)
 		}
 	}
 	// Sixteen characters including the dot is the bound; anything longer is
 	// dropped rather than truncated, so check both sides of it explicitly.
-	if got := conversationAttachmentStorageExt("f." + strings.Repeat("a", 16)); got != "" {
+	if got := storedFileExt("f." + strings.Repeat("a", 16)); got != "" {
 		t.Errorf("a 17-character extension must be dropped, got %q", got)
 	}
-	if got := conversationAttachmentStorageExt("f." + strings.Repeat("a", 15)); got != "."+strings.Repeat("a", 15) {
+	if got := storedFileExt("f." + strings.Repeat("a", 15)); got != "."+strings.Repeat("a", 15) {
 		t.Errorf("a 16-character extension is inside the bound, got %q", got)
 	}
 }
@@ -853,7 +853,7 @@ func TestInitiateConversationUploadRollsBackOnStorageFailure(t *testing.T) {
 func seedPendingFile(t *testing.T, repo *uploadRepo, convID, author uuid.UUID, fileName string, size int64, uploadID *string) uuid.UUID {
 	t.Helper()
 	fileID := uuid.New()
-	key := fmt.Sprintf("conversations/%s/%s%s", convID, fileID, conversationAttachmentStorageExt(fileName))
+	key := fmt.Sprintf("conversations/%s/%s%s", convID, fileID, storedFileExt(fileName))
 	repo.files[fileID] = &attachmentdom.File{
 		ID: fileID, StorageKey: key, Bucket: "attachments", FileName: fileName,
 		ContentType: "text/plain", FileSize: size, UploadStatus: attachmentdom.UploadStatusPending,

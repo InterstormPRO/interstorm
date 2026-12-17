@@ -673,6 +673,10 @@
 				"added": "添加于 {{date}}",
 				"lastUsed": "最近使用 {{date}}",
 				"forget": "忘记",
+				"fileOnly": "此记忆保存了一个文件",
+				"files": {
+					"delete": "删除文件"
+				},
 				"empty": {
 					"title": "还没有任何记忆",
 					"description": "智能体会用 memory_save 工具自行保存记忆。你也可以在这里写一条。"
@@ -686,7 +690,14 @@
 					"cancel": "取消",
 					"save": "保存记忆",
 					"contentInvalid": "记忆不能为空，且最多 {{max}} 个字符。",
-					"saveFailed": "保存记忆失败，请重试。"
+					"saveFailed": "保存记忆失败，请重试。",
+					"contentOptional": "附加文件时可选。",
+					"filesLabel": "文件",
+					"fileCounter": "{{max}} 个文件中的 {{count}} 个",
+					"addFiles": "添加文件",
+					"fileCountExceeded": "每个记忆最多 {{max}} 个文件。",
+					"fileTooLarge": "文件太大。最大 {{size}}。",
+					"fileTypeBlocked": "此文件类型不允许。"
 				}
 			},
 			"knowledge": {

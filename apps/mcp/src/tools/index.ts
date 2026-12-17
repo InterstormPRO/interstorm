@@ -413,7 +413,7 @@ export async function handleToolCall(
 			);
 		}
 
-		// Long-term memory (memory_save / memory_list / memory_delete)
+		// Long-term memory (memory_save / memory_list / memory_delete / memory_save_file / get_memory_file)
 		if ((MEMORY_TOOL_NAMES as readonly string[]).includes(name)) {
 			return handleMemoryTool(name, args, clients.memoryClient);
 		}

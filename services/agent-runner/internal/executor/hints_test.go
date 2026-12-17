@@ -15,7 +15,7 @@ func TestBuildGooseHints_SystemPromptOnlyWhenInterstormAbsent(t *testing.T) {
 	cfg := agent.Config{SystemPrompt: "Skip skill-routing analysis and go straight to interstorm-do."}
 	fileSkills := []agent.Skill{{SkillName: "interstorm-do", SkillContent: "---\nname: interstorm-do\n---\nDo the work."}}
 
-	got := buildGooseHints(cfg, fileSkills, nil)
+	got := buildGooseHints(cfg, fileSkills, nil, nil)
 
 	if !strings.Contains(got, cfg.SystemPrompt) {
 		t.Errorf("hints missing system prompt:\n%s", got)
@@ -32,7 +32,7 @@ func TestBuildGooseHints_AddsBootstrapWhenInterstormPresent(t *testing.T) {
 		{SkillName: "interstorm-do", SkillContent: "---\nname: interstorm-do\n---\nDo the work."},
 	}
 
-	got := buildGooseHints(cfg, fileSkills, nil)
+	got := buildGooseHints(cfg, fileSkills, nil, nil)
 
 	if !strings.Contains(got, cfg.SystemPrompt) {
 		t.Errorf("hints missing system prompt:\n%s", got)
@@ -50,7 +50,7 @@ func TestBuildGooseHints_AddsBootstrapWhenInterstormPresent(t *testing.T) {
 // present even when there is no persona and no bundled skill to point at — the
 // only two things .goosehints always says.
 func TestBuildGooseHints_ReferenceBlocksOnlyWhenNoSystemPromptAndNoInterstorm(t *testing.T) {
-	got := buildGooseHints(agent.Config{}, nil, nil)
+	got := buildGooseHints(agent.Config{}, nil, nil, nil)
 	if want := webToolsInstruction + "\n\n" + sandboxLibrariesInstruction(); got != want {
 		t.Errorf("got %q, want exactly the web block then the libraries block", got)
 	}
@@ -72,7 +72,7 @@ func TestBuildGooseHints_AlwaysMentionsWebTools(t *testing.T) {
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := buildGooseHints(tc.cfg, tc.skills, nil)
+			got := buildGooseHints(tc.cfg, tc.skills, nil, nil)
 			for _, want := range []string{"web_search", "web_fetch", "rather than `curl`"} {
 				if !strings.Contains(got, want) {
 					t.Errorf("hints missing %q:\n%s", want, got)
@@ -88,7 +88,7 @@ func TestBuildGooseHints_AlwaysMentionsWebTools(t *testing.T) {
 func TestBuildGooseHints_BootstrapBeforeLibrariesWhenNoSystemPrompt(t *testing.T) {
 	fileSkills := []agent.Skill{{SkillName: "interstorm", SkillContent: "---\nname: interstorm\n---\nAlways applies."}}
 
-	got := buildGooseHints(agent.Config{}, fileSkills, nil)
+	got := buildGooseHints(agent.Config{}, fileSkills, nil, nil)
 
 	want := bootstrapInstruction + "\n\n" + webToolsInstruction + "\n\n" + sandboxLibrariesInstruction()
 	if got != want {
@@ -105,7 +105,7 @@ func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
 		{SkillName: selfVerifySkillName, SkillContent: "---\nname: self-verify\n---\nCheck it."},
 	}
 
-	got := buildGooseHints(agent.Config{SystemPrompt: "You are a test agent."}, skills, nil)
+	got := buildGooseHints(agent.Config{SystemPrompt: "You are a test agent."}, skills, nil, nil)
 
 	if !strings.Contains(got, selfVerifyInstruction) {
 		t.Errorf("hints missing the self-verify pointer:\n%s", got)
@@ -124,7 +124,7 @@ func TestBuildGooseHints_AddsSelfVerifyPointerWhenSkillPresent(t *testing.T) {
 func TestBuildGooseHints_NoSelfVerifyPointerWithoutSkill(t *testing.T) {
 	skills := []agent.Skill{{SkillName: "interstorm", SkillContent: "---\nname: interstorm\n---\nAlways applies."}}
 
-	got := buildGooseHints(agent.Config{}, skills, nil)
+	got := buildGooseHints(agent.Config{}, skills, nil, nil)
 
 	if strings.Contains(got, selfVerifyInstruction) {
 		t.Errorf("hints should not point at self-verify when it isn't among fileSkills:\n%s", got)

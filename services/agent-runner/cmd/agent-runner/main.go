@@ -107,10 +107,13 @@ func run(log *slog.Logger) error {
 	// sandbox path, the chat loop's Interstorm PRO MCP server and the chat loop's
 	// knowledge search, so all three act as the same identity.
 	agentKeys := postgres.NewAgentKeyRepository(db, keyBytes)
-	// One artifact client serves both halves of a conversation: the executor
-	// reads a turn's uploaded files through it, and the handler announces the
+	// One artifact client serves every half of a conversation: the executor reads a turn's
+	// uploaded files and the agent's memory files through it, and the handler announces the
 	// turn's artifacts with it. Same agent identity either way, and one key cache.
 	artifacts := artifactclient.NewClient(settings.InterstormAPIURL, agentKeys)
+	// One memory repository likewise: the chat loop recalls memories into a prompt, the
+	// executor lists the files those memories hold into a working directory.
+	memoryRepo := postgres.NewMemoryRepository(db)
 
 	exec := executor.New(sandboxBackend, envRepo, convRepo, portForwardRepo, encryptor, executor.Options{
 		Image:           settings.AgentServerImage,
@@ -120,6 +123,7 @@ func run(log *slog.Logger) error {
 		MCPDevSourceDir: settings.MCPDevSourceDir,
 		PortForwardHost: settings.PortForwardHost,
 		Attachments:     artifacts,
+		MemoryFiles:     executor.NewMemoryFileSource(memoryRepo, artifacts),
 	}, log)
 
 	chatSandboxes := chatsandbox.New()
@@ -134,7 +138,7 @@ func run(log *slog.Logger) error {
 		InterstormAPIURL:      settings.InterstormAPIURL,
 		InterstormGatewayURL:  settings.InterstormGatewayURL,
 		MCPDevSourceDir: settings.MCPDevSourceDir,
-		Memories:        postgres.NewMemoryRepository(db),
+		Memories:        memoryRepo,
 		// Retrieval backs the 'auto' RAG mode: it asks services/api, acting
 		// with the agent's own key, for the passages the agent's bound
 		// knowledge bases hold for the turn.

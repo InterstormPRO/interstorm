@@ -642,6 +642,12 @@ func statusAndCodeFor(err error) (int, apierr.Code) {
 		return http.StatusNotFound, apierr.CodeAgentMemoryNotFound
 	case errors.Is(err, agentdom.ErrMemoryContentInvalid):
 		return http.StatusBadRequest, apierr.CodeAgentMemoryContentInvalid
+	case errors.Is(err, agentdom.ErrMemoryFileNotFound):
+		return http.StatusNotFound, apierr.CodeAgentMemoryFileNotFound
+	case errors.Is(err, agentdom.ErrMemoryFileCountExceeded):
+		return http.StatusBadRequest, apierr.CodeAgentMemoryFileCountExceeded
+	case errors.Is(err, agentdom.ErrMemoryFilesUnsupported):
+		return http.StatusNotImplemented, apierr.CodeAgentMemoryFilesUnsupported
 	case errors.Is(err, agentdom.ErrNotSupportedForACPAgent):
 		return http.StatusBadRequest, apierr.CodeAgentNotSupportedForACPAgent
 	case errors.Is(err, agentdom.ErrConversationNotFound):

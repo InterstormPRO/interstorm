@@ -673,6 +673,10 @@
 				"added": "{{date}}에 추가됨",
 				"lastUsed": "마지막 사용 {{date}}",
 				"forget": "잊기",
+				"fileOnly": "이 기억은 파일을 포함합니다",
+				"files": {
+					"delete": "파일 삭제"
+				},
 				"empty": {
 					"title": "아직 기억하는 것이 없습니다",
 					"description": "에이전트는 memory_save 도구로 스스로 기억을 저장합니다. 여기에서 직접 추가할 수도 있습니다."
@@ -686,7 +690,14 @@
 					"cancel": "취소",
 					"save": "기억 저장",
 					"contentInvalid": "기억은 비워 둘 수 없으며 최대 {{max}}자까지 가능합니다.",
-					"saveFailed": "기억을 저장하지 못했습니다. 다시 시도해 주세요."
+					"saveFailed": "기억을 저장하지 못했습니다. 다시 시도해 주세요.",
+					"contentOptional": "파일이 첨부된 경우 선택 사항입니다.",
+					"filesLabel": "파일",
+					"fileCounter": "{{max}}개 중 {{count}}개 파일",
+					"addFiles": "파일 추가",
+					"fileCountExceeded": " 기억당 최대 {{max}}개 파일입니다.",
+					"fileTooLarge": "파일이 너무 큽니다. 최대 {{size}}.",
+					"fileTypeBlocked": "이 파일 형식은 허용되지 않습니다."
 				}
 			},
 			"knowledge": {

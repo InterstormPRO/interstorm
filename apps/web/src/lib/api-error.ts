@@ -351,6 +351,12 @@ export const ApiErrorCode = {
 	// see agent-detail.tsx's MemoryTab.
 	AgentMemoryContentInvalid: "AGENT_MEMORY_CONTENT_INVALID",
 	AgentMemoryNotFound: "AGENT_MEMORY_NOT_FOUND",
+	// Sent from the memory-files routes (migration 000141). The dialog branches
+	// on count-exceeded and the two attachment-domain codes (too-large, type-
+	// blocked) that the same handler reuses for the upload policy.
+	AgentMemoryFileNotFound: "AGENT_MEMORY_FILE_NOT_FOUND",
+	AgentMemoryFileCountExceeded: "AGENT_MEMORY_FILE_COUNT_EXCEEDED",
+	AgentMemoryFilesUnsupported: "AGENT_MEMORY_FILES_UNSUPPORTED",
 	// Sent from POST .../conversations/{id}/regenerate when there is no finished
 	// turn to replay — the dialog is still running/queued, or it never held a
 	// user_message. Distinct from AgentConversationBusy on purpose: the remedy

@@ -389,11 +389,14 @@ func (r *SiteRepository) SoftDeleteSite(ctx context.Context, id uuid.UUID) error
 	return err
 }
 
-// SlugTaken reports whether slug is already used by a live site in projectID.
-func (r *SiteRepository) SlugTaken(ctx context.Context, projectID uuid.UUID, slug string) (bool, error) {
+// SlugTaken reports whether slug is already used by a live site of the
+// instance — the shape of the uq_sites_slug_live index, asked before the
+// INSERT so a collision surfaces as SITE_SLUG_TAKEN rather than as a database
+// error.
+func (r *SiteRepository) SlugTaken(ctx context.Context, slug string) (bool, error) {
 	var n int
-	err := r.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM sites WHERE project_id = $1 AND lower(slug) = lower($2) AND deleted_at IS NULL`,
-		projectID.String(), slug)
+	err := r.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM sites WHERE lower(slug) = lower($1) AND deleted_at IS NULL`,
+		slug)
 	if err != nil {
 		return false, err
 	}

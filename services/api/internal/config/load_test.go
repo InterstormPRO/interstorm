@@ -349,13 +349,16 @@ func TestLoadAuthRateLimit(t *testing.T) {
 	}
 }
 
-// Paca site hosting (slice F): empty base domain keeps the feature off and
-// the other values keep their deployment defaults; a set base domain is
-// normalized, and one carrying a scheme/port/path is refused at startup.
+// Interstorm site hosting (slice F): the base domain is the host of PUBLIC_URL
+// unless INTERSTORM_SITES_BASE_DOMAIN overrides it, and neither — or an
+// IP/loopback PUBLIC_URL host — keeps the hosting off. The other values keep
+// their deployment defaults; a set base domain is normalized, and one carrying
+// a scheme/port/path is refused at startup.
 func TestLoadSitesConfig(t *testing.T) {
 	setLoadDefaults(t)
-	t.Setenv("PACA_SITES_BASE_DOMAIN", "")
-	t.Setenv("PACA_SITES_PUBLIC_IP", "")
+	t.Setenv("PUBLIC_URL", "")
+	t.Setenv("INTERSTORM_SITES_BASE_DOMAIN", "")
+	t.Setenv("INTERSTORM_SITES_PUBLIC_IP", "")
 
 	cfg, err := Load()
 	if err != nil {
@@ -374,19 +377,64 @@ func TestLoadSitesConfig(t *testing.T) {
 		t.Fatalf("expected empty public ip, got %q", cfg.Sites.PublicIP)
 	}
 
-	t.Setenv("PACA_SITES_BASE_DOMAIN", " Example.COM ")
+	// No override: the deployment's own host becomes the base domain, so a site
+	// answers at {slug}.<instance host> out of the box.
+	t.Setenv("PUBLIC_URL", "https://interstorm.example.com")
 	cfg, err = Load()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if cfg.Sites.BaseDomain != "example.com" {
-		t.Fatalf("expected normalized base domain, got %q", cfg.Sites.BaseDomain)
+	if cfg.Sites.BaseDomain != "interstorm.example.com" {
+		t.Fatalf("expected base domain derived from PUBLIC_URL, got %q", cfg.Sites.BaseDomain)
+	}
+
+	// A PUBLIC_URL that is not a real hostname leaves the hosting off.
+	for _, raw := range []string{"http://localhost", "http://localhost:3000", "https://203.0.113.10:8080"} {
+		t.Setenv("PUBLIC_URL", raw)
+		cfg, err = Load()
+		if err != nil {
+			t.Fatalf("PUBLIC_URL=%q: unexpected error: %v", raw, err)
+		}
+		if cfg.Sites.BaseDomain != "" {
+			t.Fatalf("PUBLIC_URL=%q: expected no base domain, got %q", raw, cfg.Sites.BaseDomain)
+		}
+	}
+
+	// The explicit override wins over the derived host.
+	t.Setenv("PUBLIC_URL", "https://interstorm.example.com")
+	t.Setenv("INTERSTORM_SITES_BASE_DOMAIN", " Sites.Example.ORG ")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.Sites.BaseDomain != "sites.example.org" {
+		t.Fatalf("expected the override to win, got %q", cfg.Sites.BaseDomain)
 	}
 
 	for _, bad := range []string{"https://example.com", "example.com:80", "example.com/path"} {
-		t.Setenv("PACA_SITES_BASE_DOMAIN", bad)
-		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "PACA_SITES_BASE_DOMAIN") {
-			t.Fatalf("PACA_SITES_BASE_DOMAIN=%q: want error, got %v", bad, err)
+		t.Setenv("INTERSTORM_SITES_BASE_DOMAIN", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "INTERSTORM_SITES_BASE_DOMAIN") {
+			t.Fatalf("INTERSTORM_SITES_BASE_DOMAIN=%q: want error, got %v", bad, err)
+		}
+	}
+}
+
+// The host a site subdomain is minted under: only a real multi-label hostname
+// qualifies — a bare IP, localhost or an unparsable URL keeps the hosting off.
+func TestBaseDomainFromPublicURL(t *testing.T) {
+	for _, ok := range [][2]string{
+		{"https://interstorm.example.com", "interstorm.example.com"},
+		{"https://Interstorm.Example.COM:8443/base", "interstorm.example.com"},
+		{"http://site.example.co.uk/", "site.example.co.uk"},
+		{"interstorm.example.com", "interstorm.example.com"},
+	} {
+		if got := baseDomainFromPublicURL(ok[0]); got != ok[1] {
+			t.Fatalf("baseDomainFromPublicURL(%q) = %q, want %q", ok[0], got, ok[1])
+		}
+	}
+	for _, bad := range []string{"", "  ", "http://localhost", "http://localhost:3000", "https://203.0.113.10", "https://203.0.113.10:8080/x", "ht tp://ex ample.com", "://"} {
+		if got := baseDomainFromPublicURL(bad); got != "" {
+			t.Fatalf("baseDomainFromPublicURL(%q) = %q, want empty", bad, got)
 		}
 	}
 }
@@ -396,9 +444,9 @@ func TestLoadSitesConfig(t *testing.T) {
 // refused at startup.
 func TestLoadSitesPublicIP(t *testing.T) {
 	setLoadDefaults(t)
-	t.Setenv("PACA_SITES_BASE_DOMAIN", "example.com")
+	t.Setenv("INTERSTORM_SITES_BASE_DOMAIN", "example.com")
 
-	t.Setenv("PACA_SITES_PUBLIC_IP", " 203.0.113.10 ")
+	t.Setenv("INTERSTORM_SITES_PUBLIC_IP", " 203.0.113.10 ")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -407,15 +455,15 @@ func TestLoadSitesPublicIP(t *testing.T) {
 		t.Fatalf("expected trimmed public ip, got %q", cfg.Sites.PublicIP)
 	}
 
-	t.Setenv("PACA_SITES_PUBLIC_IP", "2001:db8::1")
+	t.Setenv("INTERSTORM_SITES_PUBLIC_IP", "2001:db8::1")
 	if cfg, err = Load(); err != nil || cfg.Sites.PublicIP != "2001:db8::1" {
 		t.Fatalf("ipv6 public ip: cfg=%v err=%v", cfg, err)
 	}
 
 	for _, bad := range []string{"example.com", "https://203.0.113.10", "203.0.113.10:443", "not-an-ip"} {
-		t.Setenv("PACA_SITES_PUBLIC_IP", bad)
-		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "PACA_SITES_PUBLIC_IP") {
-			t.Fatalf("PACA_SITES_PUBLIC_IP=%q: want error, got %v", bad, err)
+		t.Setenv("INTERSTORM_SITES_PUBLIC_IP", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "INTERSTORM_SITES_PUBLIC_IP") {
+			t.Fatalf("INTERSTORM_SITES_PUBLIC_IP=%q: want error, got %v", bad, err)
 		}
 	}
 }

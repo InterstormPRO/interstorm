@@ -53,14 +53,14 @@
 # publishes its own port directly (a native Docker -p binding, or a
 # Kubernetes NodePort Service entry — see
 # docs/ai-agent/environment-management.md's "Port Forwarding" section).
-# The admin API that IS enabled here belongs to the Paca site hosting
+# The admin API that IS enabled here belongs to the Interstorm site hosting
 # (growth plan slice F): services/api pushes one server entry per
-# Paca-hosted site through it and hot-reloads the config via /load — see
+# Interstorm-hosted site through it and hot-reloads the config via /load — see
 # the `admin` global option below.
 # =============================================================================
 
 {
-	# Admin API — Paca site hosting (services/api, slice F) hot-reloads the
+	# Admin API — Interstorm site hosting (services/api, slice F) hot-reloads the
 	# gateway's config through it. Listened on the compose-internal network
 	# only; the port is deliberately never published to the host in
 	# docker-compose (an exposed admin endpoint would let anyone control the

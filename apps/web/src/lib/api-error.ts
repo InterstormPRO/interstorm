@@ -504,15 +504,15 @@ export const ApiErrorCode = {
 
 	// Hosting and domain (slice F) — see components/projects/sites/
 	// site-hosting-panel.tsx and site-api.ts.
-	// The hosting mode is neither 'paca' nor 'external'.
+	// The hosting mode is neither 'interstorm' nor 'external'.
 	SiteHostingModeInvalid: "SITE_HOSTING_MODE_INVALID",
 	// The domain (or public URL) failed the shape validation.
 	SiteDomainInvalid: "SITE_DOMAIN_INVALID",
 	SitePublicURLInvalid: "SITE_PUBLIC_URL_INVALID",
-	// The Paca hosting collaborator is not configured on this instance
-	// (PACA_SITES_BASE_DOMAIN unset) — 503.
+	// The built-in hosting is not configured on this instance
+	// (INTERSTORM_SITES_BASE_DOMAIN unset or PUBLIC_URL is an IP) — 503.
 	SiteHostingUnavailable: "SITE_HOSTING_UNAVAILABLE",
-	// The connect-domain wizard only serves 'paca'-hosted sites — an
+	// The connect-domain wizard only serves built-in hosted sites — an
 	// 'external' one is refused with 409.
 	SiteDomainConnectUnsupported: "SITE_DOMAIN_CONNECT_UNSUPPORTED",
 	// The SSH web-server wizard's client is not wired — 503.

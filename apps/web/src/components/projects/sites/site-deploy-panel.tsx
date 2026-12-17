@@ -72,6 +72,9 @@ export function SiteDeployPanel({
 }) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
+	// Built-in hosting ships to the instance's own volume, so Publish needs
+	// no target; an external site still picks one from the target list.
+	const isInterstorm = site.hosting_mode === "interstorm";
 	const { data: targets, isLoading: targetsLoading } = useQuery(
 		publishTargetsQueryOptions(projectId),
 	);
@@ -91,7 +94,8 @@ export function SiteDeployPanel({
 
 	const publishMutation = useMutation({
 		meta: { success: "started", subject: "site" },
-		mutationFn: () => publishSite(projectId, siteId, targetId),
+		mutationFn: () =>
+			publishSite(projectId, siteId, isInterstorm ? null : targetId),
 		onSuccess: () => {
 			void qc.invalidateQueries({
 				queryKey: [...sitesKey(projectId), siteId, "deploys"],
@@ -151,38 +155,47 @@ export function SiteDeployPanel({
 		<div className="rounded-xl border border-border/60 bg-card divide-y divide-border/50">
 			{/* Publish row */}
 			<div className="flex flex-wrap items-center gap-2 px-5 py-3.5">
-				{canWrite && targets?.length ? (
+				{canWrite && (isInterstorm || targets?.length) ? (
 					<>
-						<Select
-							value={targetId}
-							onValueChange={(v) => setTargetId(v ?? "")}
-						>
-							<SelectTrigger
-								className="w-56"
-								aria-label={t("sites.detail.deploy.targetLabel")}
+						{!isInterstorm && (
+							<Select
+								value={targetId}
+								onValueChange={(v) => setTargetId(v ?? "")}
 							>
-								<SelectValue
-									placeholder={t("sites.detail.deploy.targetNone")}
-								/>
-							</SelectTrigger>
-							<SelectContent>
-								{targets.map((x) => (
-									<SelectItem key={x.id} value={x.id}>
-										{x.name} ({x.kind})
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+								<SelectTrigger
+									className="w-56"
+									aria-label={t("sites.detail.deploy.targetLabel")}
+								>
+									<SelectValue
+										placeholder={t("sites.detail.deploy.targetNone")}
+									/>
+								</SelectTrigger>
+								<SelectContent>
+									{(targets ?? []).map((x) => (
+										<SelectItem key={x.id} value={x.id}>
+											{x.name} ({x.kind})
+										</SelectItem>
+									))}
+								</SelectContent>
+							</Select>
+						)}
 						<Button
 							size="sm"
 							onClick={() => publishMutation.mutate()}
-							disabled={publishMutation.isPending || !targetId}
+							disabled={
+								publishMutation.isPending || (!isInterstorm && !targetId)
+							}
 						>
 							<Rocket className="size-4 mr-1.5" />
 							{publishMutation.isPending
 								? t("sites.detail.deploy.publishing")
 								: t("sites.detail.deploy.publish")}
 						</Button>
+						{isInterstorm && (
+							<p className="text-xs text-muted-foreground">
+								{t("sites.detail.deploy.publishHint")}
+							</p>
+						)}
 					</>
 				) : (
 					<p className="text-xs text-muted-foreground flex-1">

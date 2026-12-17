@@ -45,9 +45,9 @@ type Config struct {
 	// network. See MailConfig.
 	Mail MailConfig
 	// Sites is the deployment's half of the site hosting (growth plan slice F,
-	// variant A): the base domain Paca-hosted sites get subdomains under, and
+	// variant A): the base domain hosted sites get subdomains under, and
 	// where the published dist lands for the gateway's Caddy to serve. Empty
-	// BaseDomain means Paca hosting is off — 'paca' publishes are refused.
+	// BaseDomain means the hosting is off — built-in publishes are refused.
 	// See SitesConfig.
 	Sites SitesConfig
 	// KB points at the vector knowledge base, which lives in its own database
@@ -265,29 +265,34 @@ type MailConfig struct {
 	PrivateHosts []string
 }
 
-// SitesConfig is the deployment's half of the Paca site hosting (growth plan
-// slice F, variant A). Every value here is an operator's fact about the
+// SitesConfig is the deployment's half of the built-in site hosting (growth
+// plan slice F, variant A). Every value here is an operator's fact about the
 // deployment — the base domain under which site subdomains are minted, the
 // gateway's admin endpoint the API hot-reloads through, and the shared volume
 // the published dist lands in — so none of it comes from a project's settings.
 type SitesConfig struct {
-	// BaseDomain is PACA_SITES_BASE_DOMAIN: the domain Paca-hosted sites get
-	// subdomains under ({slug}.<BaseDomain>). Empty means Paca hosting is off.
+	// BaseDomain is the domain Interstorm-hosted sites get subdomains under
+	// ({slug}.<BaseDomain>). INTERSTORM_SITES_BASE_DOMAIN is an optional
+	// override; unset, the value is derived from the host of PUBLIC_URL, so a
+	// site answers on the instance's own domain with no extra configuration.
+	// Empty (no PUBLIC_URL, or an IP/loopback host and no override) means the
+	// hosting is off.
 	BaseDomain string
-	// CaddyAdminURL is the gateway Caddy's admin API (PACA_SITES_CADDY_ADMIN_URL,
+	// CaddyAdminURL is the gateway Caddy's admin API (INTERSTORM_SITES_CADDY_ADMIN_URL,
 	// default http://gateway:2019 — the compose-network address of the gateway
 	// service; the port is never published to the host). The API pushes the
 	// site's server entry through it to hot-reload the config.
 	CaddyAdminURL string
-	// HostingDir is PACA_SITES_HOSTING_DIR (default /var/www/sites): the shared
+	// HostingDir is INTERSTORM_SITES_HOSTING_DIR (default /var/www/sites): the shared
 	// volume the API writes published dist into. The gateway must mount the same
 	// volume at the same path — the Caddy server entries' root is built from it,
 	// which is why both containers see one path.
 	HostingDir string
-	// PublicIP is PACA_SITES_PUBLIC_IP: the instance's public address the
+	// PublicIP is INTERSTORM_SITES_PUBLIC_IP: the instance's public address the
 	// connect-domain wizard's DNS instructions point at (slice F3). Empty
-	// keeps the wizard's records valueless — the site status still resolves
-	// and probes, it just cannot tell the user where to point DNS.
+	// falls back to the addresses BaseDomain resolves to; the wizard's records
+	// stay valueless when neither is known — the site status still resolves and
+	// probes, it just cannot tell the user where to point DNS.
 	PublicIP string
 }
 

@@ -1,5 +1,5 @@
 // Package caddy is the API's client for the gateway Caddy's admin API —
-// the hot-reload surface the Paca site hosting (growth plan slice F,
+// the hot-reload surface the Interstorm site hosting (growth plan slice F,
 // variant A) pushes site server entries through. The admin endpoint listens
 // on the compose-internal network only (the gateway's Caddyfile enables it
 // with the `admin` global option; the port is never published to the host),

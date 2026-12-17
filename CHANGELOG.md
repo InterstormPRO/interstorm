@@ -60,6 +60,29 @@ the released version with its date.
   file plus extracted text for the recalled ones. `create_presentation` /
   `create_document` are untouched: the agent opens the template itself with
   `python-pptx` or `python-docx`.
+- **A hosted site answers on the instance's own address.** Built-in hosting is now
+  Interstorm hosting: the stored mode is `interstorm` and the settings are
+  `INTERSTORM_SITES_*`, with no alias left for the old names. The base domain comes
+  from the host of `PUBLIC_URL` unless `INTERSTORM_SITES_BASE_DOMAIN` overrides it, so
+  publishing a site is enough to reach it at `{slug}.<base domain>` — no DNS records,
+  no deploy target, no certificate step. A site's own domain joins the same Caddy
+  server as a second host instead of replacing the instance address, so both keep
+  serving and nothing redirects from one to the other, and `public_url` moves to the
+  custom domain only once the connection is proven: the domain resolves to an address
+  the instance owns, or a TLS handshake to it succeeds. The Hosting tab lists the
+  platform address, the instance addresses and the exact DNS records a domain needs
+  (A/AAAA for an apex, a CNAME to the platform host plus an A fallback for a
+  subdomain), polls while a domain waits and carries a **Check** button; publishing a
+  built-in site no longer asks for a target, and deleting a site or switching it to
+  `external` drops its Caddy entry.
+- **Site slugs are unique across the instance, and safer to hand out.** The address is
+  instance-wide, so `uq_sites_slug_live` replaces the per-project index and migration
+  000142 renames existing rows to `interstorm` and gives every duplicated live slug an
+  id suffix. Host labels the deployment itself answers on (`www`, `api`, `admin`,
+  `gateway`, `mail`, `ws`, `storage`, `livekit`, `agent-bridge`, the plugin paths and
+  more) are refused. The duplicate dialog seeds its slug from the source site rather
+  than from the translated name, both dialogs enforce the real name and slug limits,
+  and slugifying a Cyrillic name transliterates it instead of emptying the field.
 
 ### Fixed
 

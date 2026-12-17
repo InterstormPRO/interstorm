@@ -78,9 +78,10 @@ type SiteRepository interface {
 	// what auto-deploys.
 	FindSiteByRepository(ctx context.Context, repositoryID uuid.UUID) (*Site, error)
 	SoftDeleteSite(ctx context.Context, id uuid.UUID) error
-	// SlugTaken reports whether slug is already used by a non-deleted site
-	// in projectID.
-	SlugTaken(ctx context.Context, projectID uuid.UUID, slug string) (bool, error)
+	// SlugTaken reports whether slug is already used by a live site of the
+	// instance — the address {slug}.<base domain> is instance-wide, so the
+	// check is too.
+	SlugTaken(ctx context.Context, slug string) (bool, error)
 }
 
 // SitePublishTargetRepository defines storage for publish targets.

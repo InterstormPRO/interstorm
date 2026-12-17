@@ -49,7 +49,7 @@ func (f *siteFx) newSite(project uuid.UUID, name, slug string) *sitedom.Site {
 		Name:        name,
 		Slug:        slug,
 		Starter:     "minimal",
-		HostingMode: sitedom.HostingModePaca,
+		HostingMode: sitedom.HostingModeInterstorm,
 		Status:      sitedom.StatusCreating,
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -97,27 +97,31 @@ func TestSiteRepositoryCreateAndFind(t *testing.T) {
 	if err := repo.CreateSite(ctx, dup); !errors.Is(err, sitedom.ErrSiteSlugTaken) {
 		t.Fatalf("duplicate slug must be ErrSiteSlugTaken, got %v", err)
 	}
-	taken, err := repo.SlugTaken(ctx, project, "MARKETING")
+	taken, err := repo.SlugTaken(ctx, "MARKETING")
 	if err != nil {
 		t.Fatalf("SlugTaken: %v", err)
 	}
 	if !taken {
 		t.Fatal("SlugTaken must be case-insensitive")
 	}
-	// The same slug is free in another project.
-	taken, err = repo.SlugTaken(ctx, other, "marketing")
+	// A slug names an address of the instance, so it is taken everywhere:
+	// two sites answering on the same hostname would shadow each other.
+	taken, err = repo.SlugTaken(ctx, "marketing")
 	if err != nil {
-		t.Fatalf("SlugTaken other project: %v", err)
+		t.Fatalf("SlugTaken: %v", err)
 	}
-	if taken {
-		t.Fatal("slug must be scoped per project")
+	if !taken {
+		t.Fatal("the slug of a live site must be taken instance-wide")
+	}
+	if err := repo.CreateSite(ctx, fx.newSite(other, "Marketing elsewhere", "marketing")); !errors.Is(err, sitedom.ErrSiteSlugTaken) {
+		t.Fatalf("cross-project duplicate must be ErrSiteSlugTaken, got %v", err)
 	}
 
 	// Soft delete frees the slug for reuse.
 	if err := repo.SoftDeleteSite(ctx, site.ID); err != nil {
 		t.Fatalf("SoftDeleteSite: %v", err)
 	}
-	taken, err = repo.SlugTaken(ctx, project, "marketing")
+	taken, err = repo.SlugTaken(ctx, "marketing")
 	if err != nil {
 		t.Fatalf("SlugTaken after delete: %v", err)
 	}
@@ -164,7 +168,10 @@ func TestSiteRepositoryListAndCount(t *testing.T) {
 	if err := repo.UpdateSiteStatus(ctx, b.ID, sitedom.StatusReady, nil); err != nil {
 		t.Fatalf("UpdateSiteStatus: %v", err)
 	}
-	foreign := fx.newSite(other, "Alpha elsewhere", "alpha")
+	// A distinct slug: the address is instance-wide, so another project
+	// cannot take one a live site already answers on (that collision is
+	// pinned in TestSiteRepositoryCreateAndFind).
+	foreign := fx.newSite(other, "Alpha elsewhere", "alpha-elsewhere")
 	if err := repo.CreateSite(ctx, foreign); err != nil {
 		t.Fatalf("CreateSite foreign: %v", err)
 	}

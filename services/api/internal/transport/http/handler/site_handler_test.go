@@ -82,7 +82,7 @@ func TestUpdateSiteHosting_Success(t *testing.T) {
 			return &sitedom.Site{
 				ID: siteID, ProjectID: projectID, Name: "X", Slug: "x",
 				Status:      sitedom.StatusReady,
-				HostingMode: sitedom.HostingModePaca,
+				HostingMode: sitedom.HostingModeInterstorm,
 				Domain:      &domain,
 				PublicURL:   &publicURL,
 			}, nil
@@ -91,7 +91,7 @@ func TestUpdateSiteHosting_Success(t *testing.T) {
 	r := newSiteHostingRouter(svc)
 
 	w := do(t, r, http.MethodPatch, fmt.Sprintf("/projects/%s/sites/%s/hosting", projectID, siteID),
-		jsonBody(t, map[string]any{"hosting_mode": "paca", "domain": domain, "public_url": publicURL}))
+		jsonBody(t, map[string]any{"hosting_mode": "interstorm", "domain": domain, "public_url": publicURL}))
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
 	}
@@ -101,12 +101,12 @@ func TestUpdateSiteHosting_Success(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode envelope: %v", err)
 	}
-	if env.Data.HostingMode != sitedom.HostingModePaca || env.Data.Domain == nil || *env.Data.Domain != domain {
+	if env.Data.HostingMode != sitedom.HostingModeInterstorm || env.Data.Domain == nil || *env.Data.Domain != domain {
 		t.Fatalf("payload hosting fields wrong: %+v", env.Data)
 	}
 	// The double pointers must reach the service as-is: a value is set, not
 	// nil — the clear/unchanged distinction lives in the pointers.
-	if svc.lastIn.HostingMode == nil || *svc.lastIn.HostingMode != "paca" {
+	if svc.lastIn.HostingMode == nil || *svc.lastIn.HostingMode != "interstorm" {
 		t.Errorf("hosting_mode not forwarded: %v", svc.lastIn.HostingMode)
 	}
 	if svc.lastIn.Domain == nil || *svc.lastIn.Domain == nil || **svc.lastIn.Domain != domain {
@@ -180,10 +180,12 @@ func TestGetSiteDomainStatus_Success(t *testing.T) {
 				t.Errorf("expected %s/%s, got %s/%s", projectID, siteID, pid, sid)
 			}
 			return &sitedom.SiteDomainStatus{
-				SiteID:      siteID,
-				HostingMode: sitedom.HostingModePaca,
-				Host:        "example.org",
-				InstanceIP:  instanceIP,
+				SiteID:          siteID,
+				HostingMode:     sitedom.HostingModeInterstorm,
+				PlatformHost:    "landing.example.com",
+				CustomDomain:    "example.org",
+				DomainConnected: true,
+				InstanceIPs:     []string{instanceIP},
 				Records: []sitedom.DNSRecord{
 					{Name: "@", Type: "A", Value: instanceIP, TTL: 300},
 				},
@@ -205,7 +207,10 @@ func TestGetSiteDomainStatus_Success(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &env); err != nil {
 		t.Fatalf("decode envelope: %v", err)
 	}
-	if env.Data.Host != "example.org" || env.Data.InstanceIP == nil || *env.Data.InstanceIP != instanceIP {
+	if env.Data.PlatformHost != "landing.example.com" || env.Data.CustomDomain != "example.org" {
+		t.Fatalf("hosts wrong: %+v", env.Data)
+	}
+	if !env.Data.DomainConnected || len(env.Data.InstanceIPs) != 1 || env.Data.InstanceIPs[0] != instanceIP {
 		t.Fatalf("payload wrong: %+v", env.Data)
 	}
 	if len(env.Data.Records) != 1 || env.Data.Records[0].Name != "@" || env.Data.Records[0].Type != "A" || env.Data.Records[0].TTL != 300 {
@@ -251,7 +256,7 @@ func TestGetSiteDomainStatus_HostingUnavailable(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// PublishSite (growth-plan slice F — a paca-hosted publish carries no target)
+// PublishSite (growth-plan slice F — a interstorm-hosted publish carries no target)
 // ---------------------------------------------------------------------------
 
 type fakeSitePublishSvc struct {
@@ -286,7 +291,7 @@ func TestPublishSite_EmptyBodyForwardsNilTarget(t *testing.T) {
 	svc := &fakeSitePublishSvc{}
 	r := newSitePublishRouter(svc)
 
-	// An empty body is the normal shape of a Paca-hosting publish — the
+	// An empty body is the normal shape of a Interstorm-hosting publish — the
 	// handler must treat it as "no target", not as a decode error.
 	w := do(t, r, http.MethodPost, fmt.Sprintf("/projects/%s/sites/%s/publish", projectID, siteID), nil)
 	if w.Code != http.StatusCreated {
@@ -567,7 +572,7 @@ func TestDuplicateSite_CreatesQueuedCopy(t *testing.T) {
 			// The copy is a new row: creating, with its own id.
 			return &sitedom.Site{
 				ID: uuid.New(), ProjectID: pid, Name: "Marketing copy", Slug: "marketing-copy",
-				Starter: "blog", Status: sitedom.StatusCreating, HostingMode: sitedom.HostingModePaca,
+				Starter: "blog", Status: sitedom.StatusCreating, HostingMode: sitedom.HostingModeInterstorm,
 			}, nil
 		},
 	}

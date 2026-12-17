@@ -1,13 +1,19 @@
 package sitesvc
 
-// The Paca hosting half of the publish pipeline (growth plan slice F,
-// variant A): a 'paca'-hosted site needs no publish target — the build's
-// dist archive is unpacked into the deployment's shared hosting volume and
-// the gateway Caddy picks the site up through its admin API (a server entry
-// per site, hot-reloaded via /load). Automatic HTTPS covers the site's host:
-// a Let's Encrypt certificate is requested per domain, so the site stays
-// unreachable ("awaits DNS") until its domain resolves to the instance — the
-// connect-domain wizard (slice F3) builds on exactly that state.
+// The Interstorm hosting half of the publish pipeline (growth plan slice F,
+// variant A): an 'interstorm'-hosted site needs no publish target — the build's
+// dist archive is unpacked into the deployment's shared hosting volume and the
+// gateway Caddy picks the site up through its admin API (a server entry per
+// site, hot-reloaded via /load). Automatic HTTPS covers the site's hosts: a
+// Let's Encrypt certificate is requested per domain, so a name that does not
+// reach this instance yet stays unreachable — exactly the state the
+// connect-domain wizard (slice F3) reports on.
+//
+// A site answers on two addresses at once: {slug}.<base domain>, which works
+// with no user configuration because the domain belongs to the instance, and
+// the site's own domain once its DNS points here. Connecting one never retires
+// the other — the gateway entry listens on both, and only the advertised
+// public URL moves to the prettier name.
 
 import (
 	"archive/tar"
@@ -27,6 +33,7 @@ import (
 	"github.com/google/uuid"
 
 	sitedom "github.com/InterstormPRO/interstorm/services/api/internal/domain/site"
+	"github.com/InterstormPRO/interstorm/services/api/internal/events"
 	caddyplatform "github.com/InterstormPRO/interstorm/services/api/internal/platform/caddy"
 )
 
@@ -37,14 +44,15 @@ type caddyAdminAPI interface {
 	RemoveSiteServer(ctx context.Context, key string) error
 }
 
-// WithPacaHosting wires the deployment's Paca hosting: the base domain
-// subdomains are minted under ({slug}.<baseDomain>), the shared volume
-// published dist lands in (both the api and the gateway containers mount it
-// at the same path — the server entries' root is built from it), and the
-// gateway's Caddy admin client. Hosting stays off until all three are set;
-// a 'paca' publish on a service without them fails with
+// WithInterstormHosting wires the deployment's own site hosting: the base
+// domain subdomains are minted under ({slug}.<baseDomain> — the instance's
+// domain unless the operator names a dedicated one), the shared volume
+// published dist lands in (both the api and the gateway containers mount it at
+// the same path — the server entries' root is built from it), and the gateway's
+// Caddy admin client. Hosting stays off until all three are set; an
+// 'interstorm' publish on a service without them fails with
 // ErrSiteHostingUnavailable.
-func (s *Service) WithPacaHosting(baseDomain, hostingDir string, caddy caddyAdminAPI) *Service {
+func (s *Service) WithInterstormHosting(baseDomain, hostingDir string, caddy caddyAdminAPI) *Service {
 	s.hostingBaseDomain = strings.ToLower(strings.TrimSpace(baseDomain))
 	s.hostingDir = strings.TrimSpace(hostingDir)
 	if caddy != nil {
@@ -53,17 +61,18 @@ func (s *Service) WithPacaHosting(baseDomain, hostingDir string, caddy caddyAdmi
 	return s
 }
 
-// pacaHostingConfigured reports whether the deployment can host sites at
-// all — the same three pieces WithPacaHosting wires.
-func (s *Service) pacaHostingConfigured() bool {
+// interstormHostingConfigured reports whether the deployment can host sites at
+// all — the same three pieces WithInterstormHosting wires.
+func (s *Service) interstormHostingConfigured() bool {
 	return s.hostingBaseDomain != "" && s.hostingDir != "" && s.caddyAdmin != nil
 }
 
-// WithPublicIP wires the instance's public address (PACA_SITES_PUBLIC_IP) —
-// the value the connect-domain wizard's DNS instructions point at. Empty
-// keeps the wizard's records valueless: the status still resolves and
-// probes, it just cannot tell the user where to point DNS. Invalid values
-// are ignored (the config layer rejects them at startup anyway).
+// WithPublicIP wires the instance's public address (INTERSTORM_SITES_PUBLIC_IP)
+// — the value the connect-domain wizard's A/AAAA records point at. Empty makes
+// the wizard fall back to the addresses the base domain resolves to; with
+// neither, its records stay valueless: the status still resolves and probes, it
+// just cannot tell the user where to point DNS. Invalid values are ignored (the
+// config layer rejects them at startup anyway).
 func (s *Service) WithPublicIP(ip string) *Service {
 	ip = strings.TrimSpace(ip)
 	if ip != "" {
@@ -79,73 +88,141 @@ func (s *Service) WithPublicIP(ip string) *Service {
 const dnsRecordTTL = 300
 
 // GetSiteDomainStatus is the connect-domain wizard's read (slice F3): the
-// site's effective host, the DNS records pointing it at the instance, the
-// addresses it resolves to now, and the certificate state. The wizard only
-// serves Paca-hosted sites — 'external' sites are refused, their DNS points
-// at the user's own server. The DNS lookup and the HTTPS probe are best
-// effort: a failed lookup reports an empty resolution, a failed handshake
-// reports no certificate — neither fails the status call.
+// platform address the site already answers on, its custom domain and whether
+// that one reaches this instance yet, the DNS records that would point it
+// here, and the certificate state. The wizard only serves Interstorm-hosted
+// sites — 'external' sites are refused, their DNS points at the user's own
+// server. Reading the status also brings the gateway entry in step with the
+// site's addresses, so a domain saved a moment ago is served without waiting
+// for the next publish. The DNS lookup and the HTTPS probe are best effort: a
+// failed lookup reports an empty resolution, a failed handshake reports no
+// certificate — neither fails the status call.
 func (s *Service) GetSiteDomainStatus(ctx context.Context, projectID, siteID uuid.UUID) (*sitedom.SiteDomainStatus, error) {
 	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
 	if err != nil {
 		return nil, err
 	}
-	if site.HostingMode != sitedom.HostingModePaca {
+	if site.HostingMode != sitedom.HostingModeInterstorm {
 		return nil, sitedom.ErrSiteDomainConnectUnsupported
 	}
-	if !s.pacaHostingConfigured() {
+	if !s.interstormHostingConfigured() {
 		return nil, sitedom.ErrSiteHostingUnavailable
 	}
-	host := s.pacaHost(site)
+	_ = s.reconcileSiteServer(ctx, site)
+
+	platform := s.platformHost(site)
+	custom := siteCustomDomain(site)
+	instanceIPs := s.instanceIPs(ctx)
 	status := &sitedom.SiteDomainStatus{
-		SiteID:      site.ID,
-		HostingMode: site.HostingMode,
-		Host:        host,
-		InstanceIP:  s.hostingPublicIP,
-		Records:     buildDNSRecords(host, site.Domain != nil, s.hostingPublicIP),
+		SiteID:       site.ID,
+		HostingMode:  site.HostingMode,
+		PlatformHost: platform,
+		CustomDomain: custom,
+		InstanceIPs:  instanceIPs,
+		Records:      s.buildDNSRecords(platform, custom, instanceIPs),
+		ResolvedIPs:  []string{},
+	}
+	effective := platform
+	if custom != "" {
+		effective = custom
 	}
 	if s.dnsLookup != nil {
-		if ips, lookupErr := s.dnsLookup(ctx, host); lookupErr == nil {
+		if ips, lookupErr := s.dnsLookup(ctx, effective); lookupErr == nil {
 			status.ResolvedIPs = ips
 		}
 	}
-	if s.hostingPublicIP != "" {
-		for _, ip := range status.ResolvedIPs {
-			if ip == s.hostingPublicIP {
-				status.ResolvesToInstance = true
-				break
-			}
-		}
-	}
-	status.AwaitsDNS = !status.ResolvesToInstance
+	status.ResolvesToInstance = ipsIntersect(status.ResolvedIPs, status.InstanceIPs)
 	if s.tlsProbe != nil {
-		status.Certificate.Issued = s.tlsProbe(ctx, host)
+		status.Certificate.Issued = s.tlsProbe(ctx, effective)
 	}
+	if custom == "" {
+		// Nothing to connect: the site is live on the instance's own domain as
+		// soon as its certificate is issued, and no DNS work is asked of the
+		// user — so the wizard never reports a wait here.
+		status.AwaitsDNS = false
+	} else {
+		// A custom domain counts as connected when it resolves to this
+		// instance or already answers HTTPS (a proxied record never matches the
+		// instance's address, yet the certificate proves the site is served).
+		status.DomainConnected = status.ResolvesToInstance || status.Certificate.Issued
+		status.AwaitsDNS = !status.DomainConnected
+	}
+	s.syncPublicURL(ctx, site, status.DomainConnected)
 	return status, nil
 }
 
-// buildDNSRecords is the wizard's instruction set for the site's host: an A
-// record for an IPv4 instance address, an AAAA one for IPv6, named '@' for
-// a custom domain's apex or the full host for the out-of-the-box subdomain
-// (the copy-and-paste shape DNS panels accept directly). No records without
-// a configured instance address — there is no value to copy.
-func buildDNSRecords(host string, customDomain bool, publicIP string) []sitedom.DNSRecord {
-	if publicIP == "" {
+// buildDNSRecords is the wizard's instruction set for a site's own domain.
+// Returns nothing when the site has no custom domain, and nothing when the
+// domain sits under the instance's base domain — that DNS already covers every
+// subdomain, so there is no record to copy. Apex domains (a bare
+// example.com) get one address record per instance IP — a CNAME is forbidden
+// there; a subdomain (www.example.com) gets a CNAME to the platform host,
+// which survives the instance moving to another IP, plus the A/AAAA records as
+// the fallback for providers that refuse a CNAME. No records without a known
+// instance address, except the CNAME, which needs none.
+//
+// The apex test counts labels rather than resolving the public suffix: a
+// domain like site.co.uk is offered the subdomain recipe (a CNAME with the A
+// records beside it as fallback), which still gets its traffic here.
+func (s *Service) buildDNSRecords(platform, custom string, instanceIPs []string) []sitedom.DNSRecord {
+	if custom == "" || strings.HasSuffix(custom, "."+s.hostingBaseDomain) {
 		return nil
 	}
-	addr, err := netip.ParseAddr(publicIP)
+	var records []sitedom.DNSRecord
+	if strings.Count(custom, ".") >= 2 {
+		records = append(records, sitedom.DNSRecord{
+			Name: custom, Type: "CNAME", Value: platform, TTL: dnsRecordTTL,
+		})
+	}
+	seen := map[string]bool{}
+	for _, ip := range instanceIPs {
+		addr, err := netip.ParseAddr(ip)
+		if err != nil || seen[ip] {
+			continue
+		}
+		seen[ip] = true
+		name := custom
+		if strings.Count(custom, ".") < 2 {
+			name = "@"
+		}
+		recordType := "AAAA"
+		if addr.Is4() || addr.Is4In6() {
+			recordType = "A"
+		}
+		records = append(records, sitedom.DNSRecord{Name: name, Type: recordType, Value: ip, TTL: dnsRecordTTL})
+	}
+	return records
+}
+
+// ipsIntersect reports whether a host's resolved addresses include one the
+// instance answers on. Empty on either side never matches.
+func ipsIntersect(resolved, instance []string) bool {
+	for _, ip := range instance {
+		for _, got := range resolved {
+			if ip != "" && ip == got {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// instanceIPs are the addresses this deployment answers on: the operator's
+// configured INTERSTORM_SITES_PUBLIC_IP, else whatever the base domain
+// resolves to — the instance is reachable there by definition, so the user
+// needs no extra configuration for the wizard to carry a value.
+func (s *Service) instanceIPs(ctx context.Context) []string {
+	if s.hostingPublicIP != "" {
+		return []string{s.hostingPublicIP}
+	}
+	if s.dnsLookup == nil {
+		return nil
+	}
+	ips, err := s.dnsLookup(ctx, s.hostingBaseDomain)
 	if err != nil {
 		return nil
 	}
-	name := host
-	if customDomain {
-		name = "@"
-	}
-	recordType := "AAAA"
-	if addr.Is4() || addr.Is4In6() {
-		recordType = "A"
-	}
-	return []sitedom.DNSRecord{{Name: name, Type: recordType, Value: publicIP, TTL: dnsRecordTTL}}
+	return ips
 }
 
 // defaultDNSLookup resolves a hostname through the system resolver.
@@ -174,61 +251,192 @@ func defaultTLSProbe(ctx context.Context, host string) bool {
 	return true
 }
 
-// pacaHost is the hostname a site answers on: its custom domain when one is
-// set (the connect-domain wizard's output), else the out-of-the-box
-// {slug}.<base domain> subdomain.
-func (s *Service) pacaHost(site *sitedom.Site) string {
-	if site.Domain != nil {
-		if host := strings.ToLower(strings.TrimSpace(*site.Domain)); host != "" {
-			return host
-		}
-	}
+// platformHost is the address a site answers on out of the box: its slug under
+// the instance's base domain. It never goes away — connecting a custom domain
+// adds a second address, it does not replace this one.
+func (s *Service) platformHost(site *sitedom.Site) string {
 	return site.Slug + "." + s.hostingBaseDomain
 }
 
-// publishToPacaHosting places the dist archive into the shared hosting volume
-// and hot-reloads the gateway's server entry for the site. Called from the
-// deploy pass when the publish has no target — the site's hosting mode is
-// 'paca'.
-func (s *Service) publishToPacaHosting(ctx context.Context, site *sitedom.Site, archive []byte) error {
-	if !s.pacaHostingConfigured() {
-		return fmt.Errorf("%w: hosting is not configured", sitedom.ErrPublishFailed)
+// siteCustomDomain is the site's own hostname, "" when it has none.
+func siteCustomDomain(site *sitedom.Site) string {
+	if site.Domain == nil {
+		return ""
 	}
+	return strings.ToLower(strings.TrimSpace(*site.Domain))
+}
+
+// siteHostnames are every hostname the gateway must serve the site on: the
+// platform address and, when one is set, the site's own domain.
+func (s *Service) siteHostnames(site *sitedom.Site) []string {
+	hosts := []string{s.platformHost(site)}
+	if custom := siteCustomDomain(site); custom != "" && custom != hosts[0] {
+		hosts = append(hosts, custom)
+	}
+	return hosts
+}
+
+// siteDistRoot is where the site's published dist lives on the shared hosting
+// volume — the file_server root of its gateway entry. The slug is
+// regex-constrained at CreateSite, but the resolved path must still sit inside
+// the volume.
+func (s *Service) siteDistRoot(site *sitedom.Site) (string, error) {
 	root := filepath.Join(s.hostingDir, "dist", site.Slug)
-	// Defense in depth: the slug is regex-constrained at CreateSite, but the
-	// resolved target must still sit inside the hosting volume.
-	if resolved, err := filepath.Abs(root); err == nil {
-		if base, baseErr := filepath.Abs(s.hostingDir); baseErr == nil && !strings.HasPrefix(resolved, base+string(os.PathSeparator)) {
-			return fmt.Errorf("%w: hosting path escapes the hosting volume", sitedom.ErrPublishFailed)
-		}
+	resolved, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
 	}
-	if err := extractDistArchive(archive, root); err != nil {
-		return fmt.Errorf("%w: place dist: %v", sitedom.ErrPublishFailed, err)
+	base, err := filepath.Abs(s.hostingDir)
+	if err != nil {
+		return "", err
 	}
-	host := s.pacaHost(site)
+	if !strings.HasPrefix(resolved, base+string(os.PathSeparator)) {
+		return "", fmt.Errorf("%w: hosting path escapes the hosting volume", sitedom.ErrPublishFailed)
+	}
+	return root, nil
+}
+
+// reconcileSiteServer puts the site's gateway entry in step with the addresses
+// it answers on — one entry per site, listening on all of them, rooted at its
+// published dist. Called from the publish pass and from the domain wizard's
+// read, so a domain a user just saved starts being served without waiting for
+// the next publish, and a removed one stops. The last applied host set is
+// remembered per site because Caddy /load is a reload, not a patch: pushing the
+// same config on every poll would drop the site's connections for nothing.
+// Best effort — a gateway that refuses leaves the previous config serving.
+func (s *Service) reconcileSiteServer(ctx context.Context, site *sitedom.Site) error {
+	if !s.interstormHostingConfigured() || site.HostingMode != sitedom.HostingModeInterstorm {
+		return nil
+	}
+	if !s.siteHasDist(site) {
+		// Nothing has been published yet: an entry rooted at an empty directory
+		// would only answer 404 on the site's addresses (and start certificate work
+		// for them), so the gateway picks the site up on its first publish.
+		return nil
+	}
+	hosts := s.siteHostnames(site)
+	key := strings.Join(hosts, " ")
+	if applied, ok := s.hostingHosts.Load(site.ID.String()); ok && applied.(string) == key {
+		return nil
+	}
+	root, err := s.siteDistRoot(site)
+	if err != nil {
+		return err
+	}
 	if err := s.caddyAdmin.UpsertSiteServer(ctx, caddyplatform.SiteServer{
 		Key:    caddyplatform.KeyPrefix + site.ID.String(),
-		Listen: []string{host},
+		Listen: hosts,
 		Root:   root,
 	}); err != nil {
-		return fmt.Errorf("%w: update gateway config: %v", sitedom.ErrPublishFailed, err)
+		return err
 	}
-	s.recordPacaPublicURL(context.Background(), site, host)
+	s.hostingHosts.Store(site.ID.String(), key)
 	return nil
 }
 
-// recordPacaPublicURL persists the site's public URL after a successful
-// Paca publish (https://<host>) — best effort: a failed write never fails
-// the deploy, the URL is a convenience the site card surfaces, not a state
-// the publish depends on.
-func (s *Service) recordPacaPublicURL(ctx context.Context, site *sitedom.Site, host string) {
+// dropSiteServer retires a site's gateway entry — on deletion, so an address
+// no longer serves, and on a move to 'external' hosting, so the instance stops
+// answering for a domain the user's own server now owns. Best effort: a gateway
+// that cannot be reached never fails the caller's write, and a site recreated
+// later re-registers its entry on the next publish.
+func (s *Service) dropSiteServer(ctx context.Context, siteID uuid.UUID) {
+	if !s.interstormHostingConfigured() {
+		return
+	}
+	s.hostingHosts.Delete(siteID.String())
+	_ = s.caddyAdmin.RemoveSiteServer(ctx, caddyplatform.KeyPrefix+siteID.String())
+}
+
+// domainPointsAtInstance reports whether a hostname resolves to this instance.
+// Cheap by design — one lookup, no handshake — because the publish pass calls
+// it off the wizard's path; the status read probes HTTPS as well.
+func (s *Service) domainPointsAtInstance(ctx context.Context, host string) bool {
+	if host == "" || s.dnsLookup == nil {
+		return false
+	}
+	ips, err := s.dnsLookup(ctx, host)
+	if err != nil {
+		return false
+	}
+	return ipsIntersect(ips, s.instanceIPs(ctx))
+}
+
+// syncPublicURL keeps the address the site advertises on one of the hosts it
+// actually serves: its own domain once that reaches the instance, the platform
+// address otherwise. A domain the user has connected is never dropped for a
+// transient DNS or ACME failure — only clearing the domain (or moving the site
+// to external hosting) moves the advertised address back.
+func (s *Service) syncPublicURL(ctx context.Context, site *sitedom.Site, customLive bool) {
+	custom := siteCustomDomain(site)
+	want := s.platformHost(site)
+	if custom != "" && (customLive || advertises(site, custom)) {
+		want = custom
+	}
+	if site.PublicURL == nil && !s.siteHasDist(site) {
+		// Nothing has been published yet: the site has no address to advertise,
+		// and minting one now would only put a 404 on its card.
+		return
+	}
+	s.recordPublicURL(ctx, site, want)
+}
+
+// siteHasDist reports whether the site's published tree is in place on the
+// hosting volume — the precondition for advertising an address at all.
+func (s *Service) siteHasDist(site *sitedom.Site) bool {
+	root, err := s.siteDistRoot(site)
+	if err != nil {
+		return false
+	}
+	info, err := os.Stat(root)
+	return err == nil && info.IsDir()
+}
+
+// advertises reports whether the site already publishes itself at https://host.
+func advertises(site *sitedom.Site, host string) bool {
+	return site.PublicURL != nil && strings.EqualFold(strings.TrimSpace(*site.PublicURL), "https://"+host)
+}
+
+// recordPublicURL persists the site's public URL (https://<host>) — best
+// effort: a failed write never fails a publish or a status read, the URL is a
+// convenience the site card surfaces, not a state those depend on.
+func (s *Service) recordPublicURL(ctx context.Context, site *sitedom.Site, host string) {
+	if host == "" {
+		return
+	}
 	publicURL := "https://" + host
-	if site.PublicURL != nil && *site.PublicURL == publicURL {
+	if advertises(site, host) {
 		return
 	}
 	site.PublicURL = &publicURL
 	site.UpdatedAt = s.now()
-	_ = s.repo.UpdateSite(ctx, site)
+	if err := s.repo.UpdateSite(ctx, site); err != nil {
+		return
+	}
+	s.record(ctx, site, events.TopicSiteUpdated)
+}
+
+// publishToInterstormHosting places the dist archive into the shared hosting
+// volume and hot-reloads the gateway's server entry for the site. Called from
+// the deploy pass when the publish has no target — the site's hosting mode is
+// 'interstorm'.
+func (s *Service) publishToInterstormHosting(ctx context.Context, site *sitedom.Site, archive []byte) error {
+	if !s.interstormHostingConfigured() {
+		return fmt.Errorf("%w: hosting is not configured", sitedom.ErrPublishFailed)
+	}
+	root, err := s.siteDistRoot(site)
+	if err != nil {
+		return fmt.Errorf("%w: hosting path escapes the hosting volume", sitedom.ErrPublishFailed)
+	}
+	if err := extractDistArchive(archive, root); err != nil {
+		return fmt.Errorf("%w: place dist: %v", sitedom.ErrPublishFailed, err)
+	}
+	// The entry covers both of the site's addresses, so a custom domain added
+	// since the last publish starts serving with this build.
+	if err := s.reconcileSiteServer(ctx, site); err != nil {
+		return fmt.Errorf("%w: update gateway config: %v", sitedom.ErrPublishFailed, err)
+	}
+	s.syncPublicURL(ctx, site, s.domainPointsAtInstance(ctx, siteCustomDomain(site)))
+	return nil
 }
 
 // extractDistArchive unpacks the gzip tarball (a `tar -czf - dist` output)

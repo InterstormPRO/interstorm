@@ -198,9 +198,10 @@ func (f *fakeSiteRepo) SoftDeleteSite(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeSiteRepo) SlugTaken(_ context.Context, projectID uuid.UUID, slug string) (bool, error) {
+func (f *fakeSiteRepo) SlugTaken(_ context.Context, slug string) (bool, error) {
+	// Instance-wide, not per project: a site's address is {slug}.<base domain>.
 	for _, s := range f.sites {
-		if s.ProjectID == projectID && s.DeletedAt == nil && s.Slug == slug {
+		if s.DeletedAt == nil && s.Slug == slug {
 			return true, nil
 		}
 	}
@@ -458,7 +459,7 @@ func TestCreateSite_DefaultsStarter(t *testing.T) {
 	}
 }
 
-func TestCreateSite_DefaultsHostingModePaca(t *testing.T) {
+func TestCreateSite_DefaultsHostingModeInterstorm(t *testing.T) {
 	repo := newFakeSiteRepo()
 	svc := New(repo, &fakeEnvService{})
 	site, err := svc.CreateSite(context.Background(), uuid.New(), sitedom.CreateSiteInput{
@@ -467,10 +468,10 @@ func TestCreateSite_DefaultsHostingModePaca(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// A new site defaults to Paca hosting (the growth plan's variant A);
+	// A new site defaults to Interstorm hosting (the growth plan's variant A);
 	// the migration's 'external' backfill belongs to pre-existing rows only.
-	if site.HostingMode != sitedom.HostingModePaca {
-		t.Fatalf("hosting mode = %q, want %q", site.HostingMode, sitedom.HostingModePaca)
+	if site.HostingMode != sitedom.HostingModeInterstorm {
+		t.Fatalf("hosting mode = %q, want %q", site.HostingMode, sitedom.HostingModeInterstorm)
 	}
 }
 
@@ -505,6 +506,32 @@ func TestCreateSite_SlugTaken(t *testing.T) {
 	_, err := svc.CreateSite(context.Background(), projectID, sitedom.CreateSiteInput{Name: "Two", Slug: "one"})
 	if !errors.Is(err, sitedom.ErrSiteSlugTaken) {
 		t.Fatalf("err = %v, want slug taken", err)
+	}
+}
+
+// A slug is the label of the address the site is served on, so it belongs to the
+// whole instance: another project cannot take one a live site already answers on.
+func TestCreateSite_SlugTakenInAnotherProject(t *testing.T) {
+	repo := newFakeSiteRepo()
+	svc := New(repo, &fakeEnvService{})
+	if _, err := svc.CreateSite(context.Background(), uuid.New(), sitedom.CreateSiteInput{Name: "One", Slug: "one"}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := svc.CreateSite(context.Background(), uuid.New(), sitedom.CreateSiteInput{Name: "Two", Slug: "one"})
+	if !errors.Is(err, sitedom.ErrSiteSlugTaken) {
+		t.Fatalf("cross-project slug err = %v, want slug taken", err)
+	}
+}
+
+// A site named after a service of the deployment would answer in its place, so
+// those host labels stay off limits.
+func TestCreateSite_ReservedSlug(t *testing.T) {
+	svc := New(newFakeSiteRepo(), &fakeEnvService{})
+	for _, slug := range []string{"api", "www", "gateway", "livekit"} {
+		_, err := svc.CreateSite(context.Background(), uuid.New(), sitedom.CreateSiteInput{Name: "Site", Slug: slug})
+		if !errors.Is(err, sitedom.ErrSiteSlugInvalid) {
+			t.Fatalf("reserved slug %q err = %v, want slug invalid", slug, err)
+		}
 	}
 }
 
@@ -580,7 +607,7 @@ func TestDuplicateSite_CopiesStarterAndQueuesFreshRow(t *testing.T) {
 	if *site.EnvironmentID == *src.EnvironmentID {
 		t.Fatal("the copy must not share the source's environment")
 	}
-	if site.HostingMode != sitedom.HostingModePaca || site.Domain != nil || site.PublicURL != nil {
+	if site.HostingMode != sitedom.HostingModeInterstorm || site.Domain != nil || site.PublicURL != nil {
 		t.Fatalf("hosting carried over: %+v", site)
 	}
 	if site.AutoDeploy || site.IngestNodeID != nil || site.LeadAutomationID != nil || site.LeadSealedToken != nil {
@@ -841,7 +868,7 @@ func TestUpdateSiteHosting_InvalidValues(t *testing.T) {
 
 func TestUpdateSiteHosting_SiteNotFound(t *testing.T) {
 	svc := New(newFakeSiteRepo(), &fakeEnvService{})
-	mode := sitedom.HostingModePaca
+	mode := sitedom.HostingModeInterstorm
 	if _, err := svc.UpdateSiteHosting(context.Background(), uuid.New(), uuid.New(), sitedom.UpdateSiteHostingInput{HostingMode: &mode}); !errors.Is(err, sitedom.ErrSiteNotFound) {
 		t.Fatalf("err = %v, want site not found", err)
 	}

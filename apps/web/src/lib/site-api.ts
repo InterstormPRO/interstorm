@@ -48,9 +48,11 @@ export interface Site {
 	repository_id: string | null;
 	environment_id: string | null;
 	status: SiteStatus;
-	// Where the built site is served from (slice F): 'paca' — the instance
-	// host's Caddy; 'external' — a user-managed server through the publish
-	// targets. Domain and public_url stay null until the site is given one.
+	// Where the built site is served from (slice F): 'interstorm' — the
+	// instance's own gateway, which answers on {slug}.<base domain> plus the
+	// site's domain once that is connected; 'external' — a user-managed server
+	// through the publish targets. domain stays null until the site is given
+	// one; public_url follows the address the site actually serves.
 	hosting_mode: SiteHostingMode;
 	domain: string | null;
 	public_url: string | null;
@@ -72,13 +74,13 @@ export interface Site {
 	updated_at: string;
 }
 
-// The two hosting variants (decision 1 of the growth plan): Paca hosts the
-// built site on the instance; 'external' serves it from the user's own
+// The two hosting variants (decision 1 of the growth plan): 'interstorm' hosts
+// the built site on this instance; 'external' serves it from the user's own
 // server through the publish targets.
-export type SiteHostingMode = "paca" | "external";
+export type SiteHostingMode = "interstorm" | "external";
 
 export const SITE_HOSTING_MODES: readonly SiteHostingMode[] = [
-	"paca",
+	"interstorm",
 	"external",
 ];
 
@@ -164,9 +166,9 @@ export async function createSite(
 // source's workspace files into its own new environment, falling back to a
 // shallow clone of the source's repository when the workspace is gone. The
 // copy carries the starter and the files and nothing else: hosting mode
-// 'paca' with no domain, no public URL, no auto-deploy and a lead intake
+// 'interstorm' with no domain, no public URL, no auto-deploy and a lead intake
 // that is provisioned fresh on first read. repository_id, when given, must
-// be a repository the user created first — Paca cannot mint one.
+// be a repository the user created first — Interstorm cannot mint one.
 export async function duplicateSite(
 	projectId: string,
 	siteId: string,
@@ -738,8 +740,8 @@ export async function deletePublishTarget(
 
 // publishSite creates the pending ledger row and starts the build+ship pass
 // off the request path — poll deploysQueryOptions for the terminal status.
-// A 'paca'-hosted site publishes without a target: omit targetId and the
-// body carries none (the handler accepts an empty body for that mode).
+// Built-in hosting publishes without a target: omit targetId and the body
+// carries none (the handler accepts an empty body for that mode).
 export async function publishSite(
 	projectId: string,
 	siteId: string,
@@ -804,26 +806,30 @@ export const deploysQueryOptions = (projectId: string, siteId: string) =>
 				: false,
 	});
 
-// ── Hosting (slice F — paca hosting, the connect-domain wizard, the SSH master)
+// ── Hosting (slice F — Interstorm hosting, the connect-domain wizard, the SSH master)
 
 // One DNS instruction of the wizard — the row the UI renders with a copy
-// button. Mirrors dto.SiteDNSRecordResponse.
+// button. Mirrors dto.SiteDNSRecordResponse. A subdomain gets a CNAME on the
+// platform host (it survives the instance moving) with the address records
+// beside it as the fallback providers that refuse a CNAME accept.
 export interface SiteDNSRecord {
 	name: string;
-	type: "A" | "AAAA";
+	type: "A" | "AAAA" | "CNAME";
 	value: string;
 	ttl: number;
 }
 
-// Mirrors dto.SiteDomainStatusResponse: the wizard's view of a
-// Paca-hosted site — the effective host, the instance's public address,
-// the records pointing it there, what it resolves to now and the
-// certificate state.
+// Mirrors dto.SiteDomainStatusResponse: the wizard's view of an
+// Interstorm-hosted site — the platform address it answers on out of the box,
+// its own domain and whether that already reaches this instance, the records
+// that would point it here, what it resolves to now and the certificate state.
 export interface SiteDomainStatus {
 	site_id: string;
 	hosting_mode: SiteHostingMode;
-	host: string;
-	instance_ip: string | null;
+	platform_host: string;
+	custom_domain: string;
+	domain_connected: boolean;
+	instance_ips: string[];
 	records: SiteDNSRecord[];
 	resolved_ips: string[];
 	resolves_to_instance: boolean;
@@ -864,7 +870,9 @@ export async function updateSiteHosting(
 	return data.data;
 }
 
-/** The connect-domain wizard's status — only 'paca'-hosted sites answer. */
+/** The connect-domain wizard's status — only 'interstorm'-hosted sites answer.
+ * Reading it is also what brings the gateway's entry in step with the site's
+ * addresses, so the panel never patches hosting state itself. */
 export async function getSiteDomainStatus(
 	projectId: string,
 	siteId: string,
@@ -891,8 +899,10 @@ export async function setupTargetWebServer(
 	return data.data;
 }
 
-// The wizard's status stays live while the domain awaits DNS or the
-// certificate is still out — refetch every 10s until both settle.
+// The wizard's status stays live while a custom domain awaits DNS — the read
+// is what reconciles the gateway entry, so polling it is how a freshly saved
+// domain starts being served. A site with no domain of its own is already
+// reachable on the platform address and needs no polling at all.
 export const siteDomainStatusQueryOptions = (
 	projectId: string,
 	siteId: string,
@@ -904,7 +914,7 @@ export const siteDomainStatusQueryOptions = (
 		enabled,
 		refetchInterval: (query) => {
 			const st = query.state.data;
-			return st?.awaits_dns && !st.certificate_issued ? 10000 : false;
+			return st?.awaits_dns ? 10000 : false;
 		},
 	});
 
@@ -1085,6 +1095,13 @@ export const siteQueryOptions = (projectId: string, siteId: string) =>
 	queryOptions({
 		queryKey: [...sitesKey(projectId), siteId] as const,
 		queryFn: () => getSite(projectId, siteId),
+		// A site is created in "creating" and provisioned off the request path.
+		// The realtime channel is the fast path; this is the fallback that keeps
+		// the card moving when an event is missed (a reconnect, a closed socket).
+		refetchInterval: (query) => {
+			const status = query.state.data?.status;
+			return status === "creating" || status === "provisioning" ? 3000 : false;
+		},
 	});
 
 export const SITE_STATUS_COLORS: Record<SiteStatus, string> = {
@@ -1101,15 +1118,136 @@ export const SITE_STATUS_COLORS: Record<SiteStatus, string> = {
 // wizard, editable before submit.
 export const SITE_SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
+// A slug is the leftmost label of the address the site is served on, so its
+// length is DNS's limit rather than a style choice; a site's name has the
+// ceiling the DTO enforces.
+export const SITE_SLUG_MAX_LENGTH = 63;
+export const SITE_NAME_MAX_LENGTH = 100;
+
+export function isValidSiteSlug(slug: string): boolean {
+	return (
+		slug.length > 0 &&
+		slug.length <= SITE_SLUG_MAX_LENGTH &&
+		SITE_SLUG_PATTERN.test(slug)
+	);
+}
+
+// Host labels the deployment answers on itself. The service owns this list
+// (reservedSiteSlugs in service/site/site_service.go) and rejects a site that
+// would shadow one; carrying it here is only so the dialog says so while the
+// user is still typing.
+export const RESERVED_SITE_SLUGS: ReadonlySet<string> = new Set([
+	"www",
+	"apex",
+	"api",
+	"admin",
+	"auth",
+	"sso",
+	"oidc",
+	"login",
+	"mail",
+	"smtp",
+	"imap",
+	"pop",
+	"mx",
+	"dmarc",
+	"gateway",
+	"ws",
+	"wss",
+	"livekit",
+	"rtc",
+	"storage",
+	"rustfs",
+	"minio",
+	"s3",
+	"files",
+	"kb",
+	"db",
+	"pg",
+	"postgres",
+	"redis",
+	"valkey",
+	"git",
+	"registry",
+	"internal",
+	"intranet",
+	"status",
+	"healthz",
+	"plugins",
+	"plugins-mcp",
+	"plugins-skills",
+	"agent-bridge",
+]);
+
+export function isReservedSiteSlug(slug: string): boolean {
+	return RESERVED_SITE_SLUGS.has(slug.toLowerCase());
+}
+
+// Cyrillic is the common case here, and a hostname cannot carry it: folding
+// «Маркетинг» to "marketing" beats handing the user an empty field to retype.
+// Signs that carry no sound (ъ, ь) drop out; everything outside the table stays
+// for the normalization below to discard.
+const CYRILLIC_TRANSLIT: Record<string, string> = {
+	а: "a",
+	б: "b",
+	в: "v",
+	г: "g",
+	д: "d",
+	е: "e",
+	ё: "yo",
+	ж: "zh",
+	з: "z",
+	и: "i",
+	й: "y",
+	і: "i",
+	ї: "yi",
+	є: "ye",
+	к: "k",
+	л: "l",
+	м: "m",
+	н: "n",
+	о: "o",
+	п: "p",
+	р: "r",
+	с: "s",
+	т: "t",
+	у: "u",
+	ф: "f",
+	х: "h",
+	ц: "ts",
+	ч: "ch",
+	ш: "sh",
+	щ: "sch",
+	ъ: "",
+	ы: "y",
+	ь: "",
+	э: "e",
+	ю: "yu",
+	я: "ya",
+};
+
 export function slugifySiteName(name: string): string {
-	return name
-		.toLowerCase()
+	const folded = Array.from(name.toLowerCase())
+		.map((ch) => CYRILLIC_TRANSLIT[ch] ?? ch)
+		.join("");
+	return folded
 		.normalize("NFKD")
 		.replace(/[\u0300-\u036f]/g, "")
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-+|-+$/g, "")
-		.slice(0, 63)
+		.slice(0, SITE_SLUG_MAX_LENGTH)
 		.replace(/-+$/g, "");
+}
+
+// A copy's default slug: the source's with a "-copy" tail. The tail loses to
+// the label's ceiling, never the other way round — the 409 the service answers
+// when even this is taken leaves the dialog open for the user to rename.
+export function duplicateSlug(sourceSlug: string): string {
+	const suffix = "-copy";
+	const base = sourceSlug
+		.slice(0, SITE_SLUG_MAX_LENGTH - suffix.length)
+		.replace(/-+$/g, "");
+	return `${base}${suffix}`;
 }
 
 // The schema dump reports entry_paths project-relative ("src/content/posts/

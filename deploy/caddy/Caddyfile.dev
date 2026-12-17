@@ -43,7 +43,7 @@
 # =============================================================================
 
 {
-	# Admin API — Paca site hosting (services/api, slice F) hot-reloads the
+	# Admin API — Interstorm site hosting (services/api, slice F) hot-reloads the
 	# gateway's config through it. Compose-internal network only; the port is
 	# not published to the host.
 	admin :2019

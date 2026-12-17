@@ -27,7 +27,7 @@ type SiteResponse struct {
 	RepositoryID  *uuid.UUID `json:"repository_id"`
 	EnvironmentID *uuid.UUID `json:"environment_id"`
 	Status        string     `json:"status"`
-	// HostingMode is where the built site is served from — 'paca' (the
+	// HostingMode is where the built site is served from — 'interstorm' (the
 	// instance host) or 'external' (a user-managed server through the publish
 	// targets). Domain and PublicURL stay null until the site is given one.
 	HostingMode string  `json:"hosting_mode"`
@@ -113,7 +113,7 @@ func (f *JsonField[T]) UnmarshalJSON(data []byte) error {
 // /projects/:projectId/sites/:siteId/hosting — the site's hosting
 // configuration (slice F). The three fields are independent: absent (key
 // omitted) leaves the field unchanged, null clears it (domain, public_url)
-// and a value sets it. HostingMode must be 'paca' or 'external'. The
+// and a value sets it. HostingMode must be 'interstorm' or 'external'. The
 // JsonField values are non-pointer on purpose — a pointer field would have
 // encoding/json nil it on null without ever calling UnmarshalJSON.
 type UpdateSiteHostingRequest struct {
@@ -131,15 +131,18 @@ type SiteDNSRecordResponse struct {
 	TTL   int    `json:"ttl"`
 }
 
-// SiteDomainStatusResponse is the connect-domain wizard's view of a
-// Paca-hosted site: the effective host, the instance's public address, the
-// DNS records pointing the host at it, the addresses it resolves to now,
-// whether it already resolves there, and the certificate state.
+// SiteDomainStatusResponse is the connect-domain wizard's view of an
+// Interstorm-hosted site: the platform address the site answers on out of the
+// box, its own domain and whether that already reaches this instance, the DNS
+// records that would point it here, the addresses it resolves to now, and the
+// certificate state of the effective host (the custom domain when one is set).
 type SiteDomainStatusResponse struct {
 	SiteID             uuid.UUID               `json:"site_id"`
 	HostingMode        string                  `json:"hosting_mode"`
-	Host               string                  `json:"host"`
-	InstanceIP         *string                 `json:"instance_ip"`
+	PlatformHost       string                  `json:"platform_host"`
+	CustomDomain       string                  `json:"custom_domain"`
+	DomainConnected    bool                    `json:"domain_connected"`
+	InstanceIPs        []string                `json:"instance_ips"`
 	Records            []SiteDNSRecordResponse `json:"records"`
 	ResolvedIPs        []string                `json:"resolved_ips"`
 	ResolvesToInstance bool                    `json:"resolves_to_instance"`
@@ -148,21 +151,22 @@ type SiteDomainStatusResponse struct {
 }
 
 // SiteDomainStatusFromEntity maps the domain status to its response shape —
-// the instance IP is nullable (the operator may not have set it), and the
-// record/probe slices never travel nil so the UI always sees arrays.
+// the slices never travel nil, so the UI always sees arrays.
 func SiteDomainStatusFromEntity(st *sitedom.SiteDomainStatus) SiteDomainStatusResponse {
 	resp := SiteDomainStatusResponse{
 		SiteID:             st.SiteID,
 		HostingMode:        st.HostingMode,
-		Host:               st.Host,
+		PlatformHost:       st.PlatformHost,
+		CustomDomain:       st.CustomDomain,
+		DomainConnected:    st.DomainConnected,
+		InstanceIPs:        st.InstanceIPs,
 		ResolvedIPs:        st.ResolvedIPs,
 		ResolvesToInstance: st.ResolvesToInstance,
 		AwaitsDNS:          st.AwaitsDNS,
 		CertificateIssued:  st.Certificate.Issued,
 	}
-	if st.InstanceIP != "" {
-		ip := st.InstanceIP
-		resp.InstanceIP = &ip
+	if st.InstanceIPs == nil {
+		resp.InstanceIPs = []string{}
 	}
 	if st.ResolvedIPs == nil {
 		resp.ResolvedIPs = []string{}
@@ -383,7 +387,7 @@ func TargetWebServerSetupFromEntity(r *sitedom.SSHWebServerSetup) TargetWebServe
 // PublishSiteRequest is the publish body for
 // POST /projects/:projectId/sites/:siteId/publish — the destination of one
 // publish pass. target_id is required for an 'external' site; a
-// 'paca'-hosted site publishes without one — an empty body (or no body at
+// 'interstorm'-hosted site publishes without one — an empty body (or no body at
 // all) is the normal shape of that publish.
 type PublishSiteRequest struct {
 	TargetID *uuid.UUID `json:"target_id"`

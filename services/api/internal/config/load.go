@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -281,20 +282,27 @@ func Load() (*Config, error) {
 		errs = append(errs, err)
 	}
 
-	// Paca site hosting (slice F, variant A). The base domain is optional —
-	// empty disables Paca hosting — but a set value must be a bare hostname:
-	// subdomains are minted under it ({slug}.<domain>), and a scheme, port or
-	// path in it would poison every site block the API pushes to Caddy.
-	sitesBaseDomain := strings.ToLower(strings.TrimSpace(env("PACA_SITES_BASE_DOMAIN", "")))
+	// Interstorm site hosting (slice F, variant A). The base domain sites get
+	// subdomains under defaults to the deployment's own host — the host of
+	// PUBLIC_URL — so a site answers at {slug}.<instance host> with nothing
+	// extra set; INTERSTORM_SITES_BASE_DOMAIN overrides that with a dedicated
+	// sites domain. Either way a value must be a bare hostname: subdomains are
+	// minted under it ({slug}.<domain>), and a scheme, port or path in it would
+	// poison every site block the API pushes to Caddy. An empty result — no
+	// PUBLIC_URL, or an IP/loopback host and no override — keeps hosting off.
+	sitesBaseDomain := strings.ToLower(strings.TrimSpace(env("INTERSTORM_SITES_BASE_DOMAIN", "")))
 	if sitesBaseDomain != "" && !validBareHostname(sitesBaseDomain) {
-		return nil, fmt.Errorf("config: PACA_SITES_BASE_DOMAIN must be a bare hostname (no scheme, port or path), got %q", env("PACA_SITES_BASE_DOMAIN", ""))
+		return nil, fmt.Errorf("config: INTERSTORM_SITES_BASE_DOMAIN must be a bare hostname (no scheme, port or path), got %q", env("INTERSTORM_SITES_BASE_DOMAIN", ""))
+	}
+	if sitesBaseDomain == "" {
+		sitesBaseDomain = baseDomainFromPublicURL(env("PUBLIC_URL", ""))
 	}
 	// The instance's public address the connect-domain wizard's DNS records
 	// point at (slice F3) — optional, but a set value must be a bare IP.
-	sitesPublicIP := strings.TrimSpace(env("PACA_SITES_PUBLIC_IP", ""))
+	sitesPublicIP := strings.TrimSpace(env("INTERSTORM_SITES_PUBLIC_IP", ""))
 	if sitesPublicIP != "" {
 		if _, err := netip.ParseAddr(sitesPublicIP); err != nil {
-			return nil, fmt.Errorf("config: PACA_SITES_PUBLIC_IP must be a bare IP address, got %q", env("PACA_SITES_PUBLIC_IP", ""))
+			return nil, fmt.Errorf("config: INTERSTORM_SITES_PUBLIC_IP must be a bare IP address, got %q", env("INTERSTORM_SITES_PUBLIC_IP", ""))
 		}
 	}
 
@@ -382,14 +390,14 @@ func Load() (*Config, error) {
 		Mail: MailConfig{
 			PrivateHosts: parseCommaList(env("MAIL_PRIVATE_HOSTS", "")),
 		},
-		// Paca site hosting (slice F): empty BaseDomain keeps the feature off.
-		// The admin URL defaults to the compose-network address of the gateway
-		// service; the hosting dir is the shared volume both api and gateway
-		// mount (see docker-compose.prod.yml).
+		// Interstorm site hosting (slice F): empty BaseDomain keeps the feature
+		// off. The admin URL defaults to the compose-network address of the
+		// gateway service; the hosting dir is the shared volume both api and
+		// gateway mount (see docker-compose.prod.yml).
 		Sites: SitesConfig{
 			BaseDomain:    sitesBaseDomain,
-			CaddyAdminURL: env("PACA_SITES_CADDY_ADMIN_URL", "http://gateway:2019"),
-			HostingDir:    env("PACA_SITES_HOSTING_DIR", "/var/www/sites"),
+			CaddyAdminURL: env("INTERSTORM_SITES_CADDY_ADMIN_URL", "http://gateway:2019"),
+			HostingDir:    env("INTERSTORM_SITES_HOSTING_DIR", "/var/www/sites"),
 			PublicIP:      sitesPublicIP,
 		},
 		Security: SecurityConfig{
@@ -432,11 +440,42 @@ func Load() (*Config, error) {
 	}, nil
 }
 
+// baseDomainFromPublicURL extracts the host a deployment answers on — the
+// default base domain site subdomains are minted under, so a site reaches
+// {slug}.<instance host> without the operator naming a second domain. A bare
+// IP, a single-label host (localhost) or an unparsable URL yield "": a site
+// address has to be a real DNS name, and the hosting stays off otherwise.
+func baseDomainFromPublicURL(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	if !strings.Contains(raw, "://") {
+		// PUBLIC_URL is normally absolute; a bare host is tolerated here the
+		// same way every other consumer of the value reads it.
+		raw = "https://" + raw
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	host := strings.ToLower(parsed.Hostname())
+	if !validBareHostname(host) {
+		return ""
+	}
+	return host
+}
+
 // validBareHostname reports whether v is a bare DNS hostname: dot-separated
 // labels of letters, digits and dashes (a label may not start or end with a
 // dash), at least two labels, no scheme, port or path. The same shape the
-// site service validates a site's domain against (sitedom's domainPattern).
+// site service validates a site's domain against (sitedom's domainPattern). A
+// bare address is refused on purpose: an instance reached by IP has no domain
+// of its own to serve site subdomains under.
 func validBareHostname(v string) bool {
+	if _, err := netip.ParseAddr(v); err == nil {
+		return false
+	}
 	labels := strings.Split(v, ".")
 	if len(labels) < 2 {
 		return false

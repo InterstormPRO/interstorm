@@ -366,13 +366,13 @@ services:
       PLUGINS_FRONTEND_DIR: /plugins-frontend
       PLUGINS_MCP_DIR: /plugins-mcp
       PLUGINS_SKILLS_DIR: /plugins-skills
-      # Paca site hosting (slice F): the base domain site subdomains are
-      # minted under ({slug}.<domain>). Empty keeps Paca hosting off.
-      PACA_SITES_BASE_DOMAIN: ${PACA_SITES_BASE_DOMAIN:-}
+      # Interstorm site hosting (slice F): the base domain site subdomains are
+      # minted under ({slug}.<domain>). Unset, it is the host of PUBLIC_URL.
+      INTERSTORM_SITES_BASE_DOMAIN: ${INTERSTORM_SITES_BASE_DOMAIN:-}
       # The instance's public address the connect-domain wizard's DNS
-      # records point at (slice F3). Empty leaves the instructions
-      # valueless — the status still resolves and probes.
-      PACA_SITES_PUBLIC_IP: ${PACA_SITES_PUBLIC_IP:-}
+      # records point at (slice F3). Unset, the wizard falls back to the
+      # addresses the base domain resolves to.
+      INTERSTORM_SITES_PUBLIC_IP: ${INTERSTORM_SITES_PUBLIC_IP:-}
     volumes:
       - ../services/api:/workspace
       # Backend plugin store — WASM binaries and SQL migrations.
@@ -395,7 +395,7 @@ services:
       # Persist the Go build cache so the first build after a container restart
       # reuses previously compiled packages instead of starting cold.
       - go_build_cache:/root/.cache/go-build
-      # Paca site hosting (slice F): published site dist lands here; the
+      # Interstorm site hosting (slice F): published site dist lands here; the
       # gateway mounts the same volume read-only and serves it.
       - sites_hosting:/var/www/sites
     depends_on:
@@ -471,7 +471,7 @@ services:
       # Skills plugin store — SKILL.md bundles, served at /plugins-skills/.
       # Layout: /var/www/plugins-skills/<plugin-id>/<skill-name>/SKILL.md
       - ../plugins/local/skills:/var/www/plugins-skills:ro
-      # Paca site hosting (slice F): published site dist, served read-only.
+      # Interstorm site hosting (slice F): published site dist, served read-only.
       - sites_hosting:/var/www/sites:ro
     depends_on:
       - api
@@ -682,7 +682,7 @@ volumes:
   go_build_cache:
   web_node_modules:
   bun_cache:
-  # Paca site hosting (slice F): published site dist shared between the api
+  # Interstorm site hosting (slice F): published site dist shared between the api
   # (writes) and the gateway (serves read-only).
   sites_hosting:
   rustfs_data:

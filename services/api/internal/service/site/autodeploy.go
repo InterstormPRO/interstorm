@@ -249,14 +249,14 @@ func (s *Service) removeRollbackWorktree(ctx context.Context, site *sitedom.Site
 
 // deployDestination resolves where one deploy ships to (slice G, shared by
 // the auto-deploy and the rollback): the source deploy's target when it had
-// one; targetless Paca hosting when the deploy went to the instance; an
+// one; targetless Interstorm hosting when the deploy went to the instance; an
 // 'external' site without a target has nowhere to go and fails.
 func (s *Service) deployDestination(ctx context.Context, site *sitedom.Site, source *sitedom.SiteDeploy) (*sitedom.SitePublishTarget, error) {
 	if source.TargetID != nil {
 		return s.repo.FindVisiblePublishTarget(ctx, site.ProjectID, *source.TargetID)
 	}
-	if site.HostingMode == sitedom.HostingModePaca {
-		if !s.pacaHostingConfigured() {
+	if site.HostingMode == sitedom.HostingModeInterstorm {
+		if !s.interstormHostingConfigured() {
 			return nil, sitedom.ErrSiteHostingUnavailable
 		}
 		return nil, nil

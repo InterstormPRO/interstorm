@@ -23,7 +23,11 @@ import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { gitRepositoriesQueryOptions } from "@/lib/git-api";
 import {
 	duplicateSite,
-	SITE_SLUG_PATTERN,
+	duplicateSlug,
+	isReservedSiteSlug,
+	isValidSiteSlug,
+	SITE_NAME_MAX_LENGTH,
+	SITE_SLUG_MAX_LENGTH,
 	type Site,
 	slugifySiteName,
 } from "@/lib/site-api";
@@ -68,17 +72,11 @@ export function SiteDuplicateDialog({
 	// and the default name follows the source site's current name.
 	useEffect(() => {
 		if (!open) return;
-		const derived = t("sites.duplicateDialog.defaultName", {
-			name: site.name,
-		});
-		// A name outside latin letters slugifies to nothing (Cyrillic names
-		// included), so the seed falls back to the source's own slug — the
-		// shape the service requires is already there.
-		const derivedSlug = slugifySiteName(
-			slugifySiteName(derived) || `${site.slug}-copy`,
-		);
-		setName(derived);
-		setSlug(derivedSlug);
+		// The slug is seeded from the source's slug, never from the localized
+		// name: the copy's address should look like the original's, and a
+		// Cyrillic name would slugify to nothing anyway.
+		setName(t("sites.duplicateDialog.defaultName", { name: site.name }));
+		setSlug(duplicateSlug(site.slug));
 		setSlugTouched(false);
 		setRepositoryId("");
 	}, [open, site.name, site.slug, t]);
@@ -100,7 +98,16 @@ export function SiteDuplicateDialog({
 		if (!slugTouched) setSlug(slugifySiteName(next));
 	}
 
-	const slugValid = SITE_SLUG_PATTERN.test(slug);
+	// A slug is a DNS label and a host label of the instance at once: shape,
+	// length and the reserved names are all checked before the dialog submits.
+	const slugValid = isValidSiteSlug(slug) && !isReservedSiteSlug(slug);
+	const slugHintKey = !slugValid
+		? isReservedSiteSlug(slug)
+			? "sites.duplicateDialog.slugReserved"
+			: slug.length === 0 && name.trim().length > 0
+				? "sites.duplicateDialog.slugNeeded"
+				: "sites.duplicateDialog.slugInvalid"
+		: "sites.duplicateDialog.slugHint";
 
 	const duplicateMutation = useMutation({
 		meta: { success: "created", subject: "site", silent: true },
@@ -181,6 +188,7 @@ export function SiteDuplicateDialog({
 							placeholder={t("sites.duplicateDialog.namePlaceholder")}
 							value={name}
 							onChange={(e) => handleNameChange(e.target.value)}
+							maxLength={SITE_NAME_MAX_LENGTH}
 							autoFocus
 						/>
 					</div>
@@ -198,6 +206,7 @@ export function SiteDuplicateDialog({
 								setSlugTouched(true);
 								setSlug(e.target.value);
 							}}
+							maxLength={SITE_SLUG_MAX_LENGTH}
 							className="font-mono text-xs"
 							aria-invalid={!slugValid}
 						/>
@@ -207,9 +216,7 @@ export function SiteDuplicateDialog({
 								slugValid ? "text-muted-foreground" : "text-destructive",
 							)}
 						>
-							{slugValid
-								? t("sites.duplicateDialog.slugHint")
-								: t("sites.duplicateDialog.slugInvalid")}
+							{t(slugHintKey)}
 						</p>
 					</div>
 

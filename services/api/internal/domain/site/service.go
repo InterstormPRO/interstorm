@@ -38,11 +38,13 @@ type Service interface {
 	// fields are independent — an absent one is left unchanged, a JSON null
 	// clears it (the double pointers keep the two JSON shapes distinct).
 	UpdateSiteHosting(ctx context.Context, projectID, siteID uuid.UUID, in UpdateSiteHostingInput) (*Site, error)
-	// GetSiteDomainStatus returns the connect-domain wizard's view of a
-	// Paca-hosted site (slice F3): the effective host, the DNS records
-	// pointing it at the instance, whether the domain already resolves there
-	// and the certificate state. 'external' sites are refused — the wizard
-	// points DNS at the Paca instance.
+	// GetSiteDomainStatus returns the connect-domain wizard's view of an
+	// Interstorm-hosted site (slice F3): the platform address the site answers on
+	// out of the box, its own domain and the DNS records that would point it at
+	// this instance, and the certificate state. Reading it also brings the
+	// gateway entry and the advertised public URL in step with the site's
+	// addresses. 'external' sites are refused — their DNS points at the
+	// user's own server.
 	GetSiteDomainStatus(ctx context.Context, projectID, siteID uuid.UUID) (*SiteDomainStatus, error)
 	// SetSiteLanguages stores the site's language set (growth-plan slice L,
 	// decision 15) and carries it into the workspace: the Astro config gets
@@ -231,7 +233,7 @@ type UpdateSiteInput struct {
 // UpdateSiteHostingInput carries the mutable hosting fields (slice F). A nil
 // pointer means "leave unchanged"; the double pointers keep the three JSON
 // shapes distinct: key omitted (unchanged), null (clear) and a value
-// (set). HostingMode must be 'paca' or 'external'.
+// (set). HostingMode must be 'interstorm' or 'external'.
 type UpdateSiteHostingInput struct {
 	HostingMode *string
 	Domain      **string
@@ -262,7 +264,7 @@ type UpdatePublishTargetInput struct {
 }
 
 // PublishInput carries the fields required to publish a site. TargetID is
-// required for an 'external' site; a 'paca'-hosted site publishes without
+// required for an 'external' site; a 'interstorm'-hosted site publishes without
 // one — the dist lands in the deployment's hosting volume and the gateway
 // picks it up (slice F's variant A).
 type PublishInput struct {

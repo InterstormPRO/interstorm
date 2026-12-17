@@ -347,9 +347,9 @@ function SiteDetailPage() {
 
 				{/* Public address — the hosting mode, the URL and both
 				    hosting paths' wizards (growth-plan slice F). The
-				    wizard's status only reads for 'paca' sites, and the
-				    SSH master runs on the connections permission like
-				    the publish targets. */}
+				    wizard's status only reads for built-in hosted sites,
+				    and the SSH master runs on the connections permission
+				    like the publish targets. */}
 				<div className="space-y-2">
 					<h2 className="text-sm font-medium">
 						{t("sites.detail.hosting.title")}

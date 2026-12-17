@@ -7,54 +7,68 @@ import (
 // DNSRecord is one record of the connect-domain wizard's instruction set —
 // the row the user copies into their DNS provider (growth plan slice F3).
 type DNSRecord struct {
-	// Name is the record's host part: '@' for a custom domain's apex, the
-	// full host for the out-of-the-box subdomain.
+	// Name is the record's host part: '@' for a custom domain's apex (where a
+	// CNAME is forbidden), the full host otherwise — the shape provider
+	// panels accept when pasted in.
 	Name string
-	// Type is the record type — 'A' or 'AAAA'.
+	// Type is the record type — 'A', 'AAAA' or 'CNAME'.
 	Type string
-	// Value is the instance's public address the record points at.
+	// Value is what the record points at: the instance's public address for
+	// an A/AAAA record, the platform host for a CNAME.
 	Value string
 	// TTL is the suggested time-to-live in seconds.
 	TTL int
 }
 
 // SiteDomainCertificate is the site's TLS certificate state as the wizard
-// sees it: the certificate exists once the domain resolves to the instance
-// and Caddy's automatic HTTPS finished its ACME challenge for the host.
+// sees it: the certificate exists once the host answers from the instance and
+// Caddy's automatic HTTPS finished its ACME challenge for it.
 type SiteDomainCertificate struct {
-	// Issued reports whether a valid certificate for the site's host is in
-	// place (the HTTPS handshake with the gateway succeeded).
+	// Issued reports whether a valid certificate for the site's effective
+	// host is in place (the HTTPS handshake with the gateway succeeded).
 	Issued bool
 }
 
-// SiteDomainStatus is the connect-domain wizard's view of a Paca-hosted
-// site (slice F3): the host the site answers on, the DNS records pointing
-// it at the instance, whether the domain already resolves there, and the
-// certificate state. AwaitsDNS is true until the domain resolves to the
-// instance's public address — Caddy only obtains the certificate once the
-// ACME challenge can reach it, so the site stays unreachable until then.
+// SiteDomainStatus is the connect-domain wizard's view of an Interstorm-hosted
+// site (slice F3). A site always answers on the instance's own domain —
+// PlatformHost is derived from its slug and never disappears — and a custom
+// domain is added beside it rather than replacing it, so the wizard's job is
+// to say what is live where: the platform address is ready out of the box (no
+// DNS work at all), while a custom domain awaits its records until it reaches
+// this instance. AwaitsDNS is true while the custom domain cannot be served
+// yet — Caddy only obtains a certificate once the ACME challenge can reach the
+// instance, so the site stays unreachable on that name until then.
 type SiteDomainStatus struct {
 	SiteID uuid.UUID
-	// HostingMode mirrors the site's mode — the wizard only serves 'paca'
+	// HostingMode mirrors the site's mode — the wizard only serves 'interstorm'
 	// sites; the field travels so the UI can render the right panel.
 	HostingMode string
-	// Host is the effective hostname: the site's custom domain when one is
-	// set, else {slug}.<base domain>.
-	Host string
-	// InstanceIP is the deployment's public address (PACA_SITES_PUBLIC_IP);
-	// empty when the operator hasn't set it — the instructions then carry no
-	// value to copy.
-	InstanceIP string
-	// Records are the DNS instructions for Host, empty when InstanceIP is
-	// unset.
+	// PlatformHost is the out-of-the-box address: {slug}.<base domain>, where
+	// <base domain> is the instance's own domain (or the operator's override).
+	PlatformHost string
+	// CustomDomain is the site's own hostname, empty when none is set.
+	CustomDomain string
+	// DomainConnected reports whether the custom domain already reaches this
+	// instance — resolved to its address or answered HTTPS. False while no
+	// custom domain is set.
+	DomainConnected bool
+	// InstanceIPs are the addresses this deployment answers on — the value the
+	// wizard's A/AAAA records carry. Empty when neither an operator address is
+	// configured nor the base domain resolves.
+	InstanceIPs []string
+	// Records are the DNS instructions for CustomDomain — empty while the site
+	// has no custom domain, and while one sits under the instance's own
+	// domain (its DNS already covers every subdomain).
 	Records []DNSRecord
-	// ResolvedIPs are the addresses the host currently resolves to.
+	// ResolvedIPs are the addresses the effective host currently resolves to.
 	ResolvedIPs []string
-	// ResolvesToInstance reports whether the host already resolves to
-	// InstanceIP (false while InstanceIP is unset).
+	// ResolvesToInstance reports whether the effective host resolves to
+	// InstanceIPs.
 	ResolvesToInstance bool
-	// AwaitsDNS is the wizard's headline state: !ResolvesToInstance.
+	// AwaitsDNS is the wizard's headline state: a custom domain that does not
+	// reach the instance yet. A site on the platform host never awaits DNS.
 	AwaitsDNS bool
-	// Certificate is the site's TLS certificate state.
+	// Certificate is the effective host's TLS certificate state — the custom
+	// domain when one is set, the platform host otherwise.
 	Certificate SiteDomainCertificate
 }

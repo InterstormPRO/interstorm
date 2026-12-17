@@ -6,15 +6,16 @@ import (
 	"fmt"
 )
 
-// SiteServer is one Paca-hosted site's gateway server entry: the hostnames
+// SiteServer is one Interstorm-hosted site's gateway server entry: the hostnames
 // the site answers on and the dist directory the gateway serves from it.
 type SiteServer struct {
 	// Key is the server-map key — always caddy.KeyPrefix + the site's ID, so
 	// a replace touches exactly one site's entry and never the gateway's own
 	// routes or another site's.
 	Key string
-	// Listen is the hostnames the server answers on: the site's custom domain
-	// when one is set, else {slug}.<base domain>.
+	// Listen is the hostnames the server answers on: {slug}.<base domain> is
+	// always in there, and a custom domain joins it — both keep
+	// serving, and nothing redirects from one to the other.
 	Listen []string
 	// Root is the site's dist directory as the gateway sees it (the hosting
 	// volume's path inside the gateway container).

@@ -1,6 +1,6 @@
 // Package sitesvc implements the Site application service — the use-case
 // layer for the Sites section (see the Astro Sites architecture plan):
-// sites are projects' Astro websites, Paca being their CMS/backend.
+// sites are projects' Astro websites, Interstorm being their CMS/backend.
 // CreateSite only writes the row and queues the environment; the actual
 // scaffolding/commit/push work happens in the site-provisioning worker
 // over Provisioner below.
@@ -46,6 +46,71 @@ var supportedStarters = map[string]bool{
 // follow.
 var slugPattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
+// maxSiteSlugLength is DNS's label ceiling: a site's slug is the leftmost label
+// of the address it is served on.
+const maxSiteSlugLength = 63
+
+// reservedSiteSlugs are the host labels the deployment itself answers on (or
+// conventionally keeps) under the instance's base domain. A site may not take
+// one: {slug}.<base domain> would then shadow a real service of the instance
+// instead of serving a website.
+var reservedSiteSlugs = map[string]bool{
+	"www":            true,
+	"apex":           true,
+	"api":            true,
+	"admin":          true,
+	"auth":           true,
+	"sso":            true,
+	"oidc":           true,
+	"login":          true,
+	"mail":           true,
+	"smtp":           true,
+	"imap":           true,
+	"pop":            true,
+	"mx":             true,
+	"dmarc":          true,
+	"gateway":        true,
+	"ws":             true,
+	"wss":            true,
+	"livekit":        true,
+	"rtc":            true,
+	"storage":        true,
+	"rustfs":         true,
+	"minio":          true,
+	"s3":             true,
+	"files":          true,
+	"kb":             true,
+	"db":             true,
+	"pg":             true,
+	"postgres":       true,
+	"redis":          true,
+	"valkey":         true,
+	"git":            true,
+	"registry":       true,
+	"internal":       true,
+	"intranet":       true,
+	"status":         true,
+	"healthz":        true,
+	"plugins":        true,
+	"plugins-mcp":    true,
+	"plugins-skills": true,
+	"agent-bridge":   true,
+}
+
+// validateSiteSlug normalizes and checks a site's slug. The slug is the label of
+// the address the site is served on, so both its shape and its length are hard
+// limits rather than style, and a label the instance keeps for itself is refused.
+func validateSiteSlug(raw string) (string, error) {
+	slug := strings.TrimSpace(strings.ToLower(raw))
+	if len(slug) == 0 || len(slug) > maxSiteSlugLength || !slugPattern.MatchString(slug) {
+		return "", sitedom.ErrSiteSlugInvalid
+	}
+	if reservedSiteSlugs[slug] {
+		return "", sitedom.ErrSiteSlugInvalid
+	}
+	return slug, nil
+}
+
 // domainPattern is the hostname shape a site's domain must match: dot-
 // separated labels of letters, digits and dashes (a label may not start or
 // end with a dash), at least two labels, no scheme, no port, no path.
@@ -90,16 +155,16 @@ type Service struct {
 	leadsTasks       leadTasks
 	leadsMembers     leadMembers
 
-	// The Paca hosting's deployment half (WithPacaHosting, slice F variant A):
+	// The Interstorm hosting's deployment half (WithInterstormHosting, slice F variant A):
 	// the base domain subdomains are minted under, the shared volume published
 	// dist lands in, and the gateway Caddy admin client that hot-reloads the
-	// site's server entry. Optional — unset keeps Paca hosting off, and a
-	// 'paca' publish fails with ErrSiteHostingUnavailable.
+	// site's server entry. Optional — unset keeps Interstorm hosting off, and a
+	// 'interstorm' publish fails with ErrSiteHostingUnavailable.
 	hostingBaseDomain string
 	hostingDir        string
 	caddyAdmin        caddyAdminAPI
 	// The connect-domain wizard's deployment facts (slice F3): the instance's
-	// public address the DNS instructions point at (PACA_SITES_PUBLIC_IP),
+	// public address the DNS instructions point at (INTERSTORM_SITES_PUBLIC_IP),
 	// and the two probes the status runs — DNS resolution and the HTTPS
 	// handshake against the gateway. The probes are injectable for tests.
 	hostingPublicIP string
@@ -116,6 +181,11 @@ type Service struct {
 	// product must not turn into a probe of the network it runs in — and is
 	// replaced in tests, where the source answers from a loopback server.
 	importHTTP importHTTP
+
+	// hostingHosts remembers the hostname set last pushed to the gateway, per site
+	// (site ID -> hosts joined by a space). A Caddy /load is a reload rather than a
+	// patch, so the domain wizard's polling must not repeat an identical one.
+	hostingHosts sync.Map
 
 	// autoDeployInFlight guards the auto-deploy trigger (slice G): one
 	// build per site at a time — a push burst during a running pass skips
@@ -224,9 +294,9 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 	if err != nil {
 		return nil, err
 	}
-	slug := strings.TrimSpace(strings.ToLower(in.Slug))
-	if len(slug) == 0 || len(slug) > 63 || !slugPattern.MatchString(slug) {
-		return nil, sitedom.ErrSiteSlugInvalid
+	slug, err := validateSiteSlug(in.Slug)
+	if err != nil {
+		return nil, err
 	}
 	starter := strings.TrimSpace(strings.ToLower(in.Starter))
 	if starter == "" {
@@ -235,7 +305,7 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 	if !supportedStarters[starter] {
 		return nil, sitedom.ErrStarterUnsupported
 	}
-	if err := s.assertSlugFree(ctx, projectID, slug); err != nil {
+	if err := s.assertSlugFree(ctx, slug); err != nil {
 		return nil, err
 	}
 
@@ -252,9 +322,9 @@ func (s *Service) CreateSite(ctx context.Context, projectID uuid.UUID, in sitedo
 		// is exactly what puts the row on the worker's claim path.
 		Status: sitedom.StatusCreating,
 		// Explicit hosting mode (the same invariant): a new site defaults to
-		// Paca hosting — the growth plan's variant A for a new site. Sites
+		// Interstorm hosting — the growth plan's variant A for a new site. Sites
 		// that predate it keep 'external' via the migration's backfill.
-		HostingMode: sitedom.HostingModePaca,
+		HostingMode: sitedom.HostingModeInterstorm,
 		CreatedBy:   in.CreatedBy,
 		CreatedAt:   now,
 		UpdatedAt:   now,
@@ -283,11 +353,11 @@ func (s *Service) DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID
 	if err != nil {
 		return nil, err
 	}
-	slug := strings.TrimSpace(strings.ToLower(in.Slug))
-	if len(slug) == 0 || len(slug) > 63 || !slugPattern.MatchString(slug) {
-		return nil, sitedom.ErrSiteSlugInvalid
+	slug, err := validateSiteSlug(in.Slug)
+	if err != nil {
+		return nil, err
 	}
-	if err := s.assertSlugFree(ctx, projectID, slug); err != nil {
+	if err := s.assertSlugFree(ctx, slug); err != nil {
 		return nil, err
 	}
 
@@ -304,10 +374,10 @@ func (s *Service) DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID
 		CloneFromSiteID: &src.ID,
 		RepositoryID:    in.RepositoryID,
 		Status:          sitedom.StatusCreating,
-		// A duplicate starts on Paca hosting with no domain and no public URL:
+		// A duplicate starts on Interstorm hosting with no domain and no public URL:
 		// the original's address is not copied, and connecting one is the
 		// copy's own wizard run (slice F).
-		HostingMode: sitedom.HostingModePaca,
+		HostingMode: sitedom.HostingModeInterstorm,
 		// The languages DO carry over: they are part of the content, and the
 		// copied workspace arrives with the source's i18n config already
 		// written, so a copy that dropped the row's locales would show files
@@ -323,12 +393,14 @@ func (s *Service) DuplicateSite(ctx context.Context, projectID, siteID uuid.UUID
 	return s.createSiteRow(ctx, site)
 }
 
-// assertSlugFree rejects a slug another live site of the project already
-// owns — the same per-project uniqueness the uq_sites_project_slug index
-// enforces, checked here so the caller gets SITE_SLUG_TAKEN instead of a
-// database error.
-func (s *Service) assertSlugFree(ctx context.Context, projectID uuid.UUID, slug string) error {
-	taken, err := s.repo.SlugTaken(ctx, projectID, slug)
+// assertSlugFree rejects a slug another live site of the instance already
+// owns. The site's address is {slug}.<base domain>, so a slug is an
+// instance-wide resource: two projects taking the same one would collide on
+// the hostname and on the hosting volume's dist directory. The
+// uq_sites_slug_live index enforces it; asking here is what turns the
+// collision into SITE_SLUG_TAKEN instead of a database error.
+func (s *Service) assertSlugFree(ctx context.Context, slug string) error {
+	taken, err := s.repo.SlugTaken(ctx, slug)
 	if err != nil {
 		return fmt.Errorf("check site slug: %w", err)
 	}
@@ -398,7 +470,7 @@ func (s *Service) UpdateSite(ctx context.Context, projectID, siteID uuid.UUID, i
 
 // UpdateSiteHosting patches the site's hosting configuration (slice F): the
 // hosting mode selector, the domain and the public URL. An absent field is
-// left unchanged; an explicit &nil clears it. The mode must be 'paca' or
+// left unchanged; an explicit &nil clears it. The mode must be 'interstorm' or
 // 'external', the domain a bare hostname, the public URL an http(s) URL —
 // everything is validated here so a broken hosting config never reaches the
 // publish path.
@@ -409,7 +481,7 @@ func (s *Service) UpdateSiteHosting(ctx context.Context, projectID, siteID uuid.
 	}
 	if in.HostingMode != nil {
 		mode := strings.TrimSpace(*in.HostingMode)
-		if mode != sitedom.HostingModePaca && mode != sitedom.HostingModeExternal {
+		if mode != sitedom.HostingModeInterstorm && mode != sitedom.HostingModeExternal {
 			return nil, sitedom.ErrSiteHostingModeInvalid
 		}
 		site.HostingMode = mode
@@ -442,6 +514,18 @@ func (s *Service) UpdateSiteHosting(ctx context.Context, projectID, siteID uuid.
 		return nil, err
 	}
 	s.record(ctx, site, events.TopicSiteUpdated)
+	// The gateway serves the site's addresses, so its entry moves with the
+	// write: a domain saved now is served without waiting for the next
+	// publish, a cleared one stops answering, and a site handed over to its
+	// own server leaves the instance's config entirely.
+	if site.HostingMode == sitedom.HostingModeInterstorm && s.interstormHostingConfigured() {
+		// Best effort: a gateway that cannot be reached keeps the previous
+		// entry serving, and the next publish or status read retries.
+		_ = s.reconcileSiteServer(ctx, site)
+		s.syncPublicURL(ctx, site, s.domainPointsAtInstance(ctx, siteCustomDomain(site)))
+	} else {
+		s.dropSiteServer(ctx, site.ID)
+	}
 	return site, nil
 }
 
@@ -457,6 +541,10 @@ func (s *Service) DeleteSite(ctx context.Context, projectID, siteID uuid.UUID) e
 	if err := s.repo.SoftDeleteSite(ctx, siteID); err != nil {
 		return err
 	}
+	// The instance stops answering for the site's addresses — otherwise a
+	// deleted site keeps serving its dist (and holding ACME certificates for
+	// domains nobody owns any more).
+	s.dropSiteServer(ctx, siteID)
 	s.record(ctx, site, events.TopicSiteDeleted)
 	return nil
 }

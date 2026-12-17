@@ -29,11 +29,11 @@ import { cn } from "@/lib/utils";
 
 // The Public address section of a site (growth-plan slice F): the hosting
 // mode selector, the public URL with an "open site" link, and both hosting
-// paths' wizards — the connect-domain wizard for 'paca' hosting (DNS
-// instructions + live status) and the SSH web-server master for 'external'
-// sites (fingerprint the server on an ssh target, write the vhost, attempt
-// the certificate). Existing publish targets stay untouched — the Deploy
-// section owns them.
+// paths' wizards — the connect-domain wizard for built-in hosting (the
+// instance's own address plus DNS instructions and live status for a custom
+// domain) and the SSH web-server master for 'external' sites (fingerprint the
+// server on an ssh target, write the vhost, attempt the certificate). Existing
+// publish targets stay untouched — the Deploy section owns them.
 export function SiteHostingPanel({
 	projectId,
 	siteId,
@@ -49,12 +49,12 @@ export function SiteHostingPanel({
 }) {
 	const { t } = useTranslation("projects");
 	const qc = useQueryClient();
-	const isPaca = site.hosting_mode === "paca";
+	const isInterstorm = site.hosting_mode === "interstorm";
 
-	// The wizard's status only answers for 'paca'-hosted sites — an
-	// 'external' one would be refused with SITE_DOMAIN_CONNECT_UNSUPPORTED.
+	// The wizard's status only answers for built-in hosting — an 'external'
+	// site would be refused with SITE_DOMAIN_CONNECT_UNSUPPORTED.
 	const statusQuery = useQuery(
-		siteDomainStatusQueryOptions(projectId, siteId, isPaca),
+		siteDomainStatusQueryOptions(projectId, siteId, isInterstorm),
 	);
 	const { data: targets } = useQuery(publishTargetsQueryOptions(projectId));
 	const sshTargets = targets?.filter((tg) => tg.kind === "ssh") ?? [];
@@ -158,8 +158,8 @@ export function SiteHostingPanel({
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
-								<SelectItem value="paca">
-									{t("sites.detail.hosting.modePaca")}
+								<SelectItem value="interstorm">
+									{t("sites.detail.hosting.modeInterstorm")}
 								</SelectItem>
 								<SelectItem value="external">
 									{t("sites.detail.hosting.modeExternal")}
@@ -168,15 +168,15 @@ export function SiteHostingPanel({
 						</Select>
 					) : (
 						<span className="text-xs font-medium">
-							{isPaca
-								? t("sites.detail.hosting.modePaca")
+							{isInterstorm
+								? t("sites.detail.hosting.modeInterstorm")
 								: t("sites.detail.hosting.modeExternal")}
 						</span>
 					)}
 				</div>
 				<p className="text-xs text-muted-foreground">
-					{isPaca
-						? t("sites.detail.hosting.modePacaHint")
+					{isInterstorm
+						? t("sites.detail.hosting.modeInterstormHint")
 						: t("sites.detail.hosting.modeExternalHint")}
 				</p>
 			</div>
@@ -223,8 +223,8 @@ export function SiteHostingPanel({
 				)}
 			</div>
 
-			{/* Paca hosting — the connect-domain wizard */}
-			{isPaca && (
+			{/* Interstorm hosting — the instance address and the domain wizard */}
+			{isInterstorm && (
 				<div className="px-5 py-3.5 space-y-3">
 					{statusQuery.isLoading ? (
 						<Skeleton className="h-24 rounded-lg" />
@@ -234,105 +234,183 @@ export function SiteHostingPanel({
 						</p>
 					) : (
 						<>
-							<div className="flex flex-wrap items-center gap-2">
-								<span className="text-xs text-muted-foreground">
-									{t("sites.detail.hosting.host")}
-								</span>
-								<code className="text-xs font-mono">{status.host}</code>
-								{status.certificate_issued ? (
-									<Badge className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
-										{t("sites.detail.hosting.certificateIssued")}
-									</Badge>
-								) : status.awaits_dns ? (
-									<Badge
-										variant="outline"
-										className="text-xs border-amber-500/30 text-amber-500"
-									>
-										{t("sites.detail.hosting.awaitsDns")}
-									</Badge>
-								) : (
-									<Badge variant="outline" className="text-xs">
-										{t("sites.detail.hosting.certificatePending")}
-									</Badge>
-								)}
-								<Button
-									variant="ghost"
-									size="icon"
-									className="size-6 text-muted-foreground hover:text-foreground"
-									aria-label={t("sites.detail.hosting.refresh")}
-									onClick={() => void statusQuery.refetch()}
-								>
-									<RefreshCw className="size-3.5" />
-								</Button>
-							</div>
-
-							{status.instance_ip ? (
+							<div className="space-y-1">
 								<div className="flex flex-wrap items-center gap-2">
 									<span className="text-xs text-muted-foreground">
-										{t("sites.detail.hosting.instanceIp")}
+										{t("sites.detail.hosting.platformHost")}
 									</span>
 									<code className="text-xs font-mono">
-										{status.instance_ip}
+										{status.platform_host}
 									</code>
 									<Button
 										variant="ghost"
 										size="icon"
 										className="size-6 text-muted-foreground hover:text-foreground"
-										aria-label={t("sites.detail.hosting.copyIp")}
-										onClick={() => copy("ip", status.instance_ip as string)}
+										aria-label={t("sites.detail.hosting.copyHost")}
+										onClick={() => copy("host", status.platform_host)}
 									>
-										{copied === "ip" ? (
+										{copied === "host" ? (
 											<Check className="size-3.5 text-emerald-500" />
 										) : (
 											<Copy className="size-3.5" />
 										)}
 									</Button>
-								</div>
-							) : (
-								<p className="text-xs text-muted-foreground">
-									{t("sites.detail.hosting.instanceIpNone")}
-								</p>
-							)}
-
-							{status.records.length > 0 && (
-								<div className="space-y-1.5">
-									{status.records.map((record) => {
-										const value = `${record.type} ${record.name} → ${record.value} (TTL ${record.ttl})`;
-										return (
-											<div
-												key={`${record.type}-${record.name}`}
-												className="flex flex-wrap items-center gap-2"
+									<Button
+										variant="ghost"
+										size="icon"
+										className="size-6 text-muted-foreground hover:text-foreground"
+										aria-label={t("sites.detail.hosting.open")}
+										render={
+											<a
+												href={`https://${status.platform_host}`}
+												target="_blank"
+												rel="noreferrer"
 											>
-												<Badge variant="outline" className="text-xs font-mono">
-													{record.type}
-												</Badge>
-												<code className="text-xs font-mono truncate">
-													{record.name} → {record.value}
-												</code>
-												<span className="text-xs text-muted-foreground">
-													TTL {record.ttl}
-												</span>
-												<Button
-													variant="ghost"
-													size="icon"
-													className="size-6 text-muted-foreground hover:text-foreground"
-													aria-label={t("sites.detail.hosting.copyRecord")}
-													onClick={() =>
-														copy(`record-${record.type}-${record.name}`, value)
-													}
-												>
-													{copied === `record-${record.type}-${record.name}` ? (
-														<Check className="size-3.5 text-emerald-500" />
-													) : (
-														<Copy className="size-3.5" />
-													)}
-												</Button>
-											</div>
-										);
-									})}
-									<p className="text-xs text-muted-foreground">
-										{t("sites.detail.hosting.dnsHint")}
-									</p>
+												<ExternalLink className="size-3.5" />
+											</a>
+										}
+									/>
+								</div>
+								<p className="text-xs text-muted-foreground">
+									{t("sites.detail.hosting.platformHostHint")}
+								</p>
+							</div>
+
+							<div className="flex flex-wrap items-center gap-2">
+								<span className="text-xs text-muted-foreground">
+									{t("sites.detail.hosting.customDomain")}
+								</span>
+								{status.custom_domain ? (
+									<>
+										<code className="text-xs font-mono">
+											{status.custom_domain}
+										</code>
+										{status.domain_connected ? (
+											<Badge className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+												{t("sites.detail.hosting.domainConnected")}
+											</Badge>
+										) : status.awaits_dns ? (
+											<Badge
+												variant="outline"
+												className="text-xs border-amber-500/30 text-amber-500"
+											>
+												{t("sites.detail.hosting.awaitsDns")}
+											</Badge>
+										) : null}
+										{status.certificate_issued ? (
+											<Badge className="text-xs bg-emerald-500/10 text-emerald-500 border-emerald-500/30">
+												{t("sites.detail.hosting.certificateIssued")}
+											</Badge>
+										) : status.awaits_dns ? null : (
+											<Badge variant="outline" className="text-xs">
+												{t("sites.detail.hosting.certificatePending")}
+											</Badge>
+										)}
+									</>
+								) : (
+									<span className="text-xs text-muted-foreground">
+										{t("sites.detail.hosting.customDomainNone")}
+									</span>
+								)}
+								<Button
+									variant="ghost"
+									size="sm"
+									className="h-6 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
+									disabled={statusQuery.isFetching}
+									onClick={() => void statusQuery.refetch()}
+								>
+									<RefreshCw
+										className={cn(
+											"size-3.5",
+											statusQuery.isFetching && "animate-spin",
+										)}
+									/>
+									{t("sites.detail.hosting.check")}
+								</Button>
+							</div>
+
+							{status.custom_domain && (
+								<div className="space-y-2">
+									{status.instance_ips.length > 0 ? (
+										<div className="flex flex-wrap items-center gap-2">
+											<span className="text-xs text-muted-foreground">
+												{t("sites.detail.hosting.instanceIp")}
+											</span>
+											<code className="text-xs font-mono">
+												{status.instance_ips.join(", ")}
+											</code>
+											<Button
+												variant="ghost"
+												size="icon"
+												className="size-6 text-muted-foreground hover:text-foreground"
+												aria-label={t("sites.detail.hosting.copyIp")}
+												onClick={() =>
+													copy("ip", status.instance_ips.join("\n"))
+												}
+											>
+												{copied === "ip" ? (
+													<Check className="size-3.5 text-emerald-500" />
+												) : (
+													<Copy className="size-3.5" />
+												)}
+											</Button>
+										</div>
+									) : (
+										<p className="text-xs text-muted-foreground">
+											{t("sites.detail.hosting.instanceIpNone")}
+										</p>
+									)}
+
+									{status.records.length > 0 ? (
+										<div className="space-y-1.5">
+											<span className="text-xs text-muted-foreground">
+												{t("sites.detail.hosting.dnsRecords")}
+											</span>
+											{status.records.map((record) => {
+												const key = `${record.type}-${record.name}`;
+												const value = `${record.type} ${record.name} → ${record.value} (TTL ${record.ttl})`;
+												return (
+													<div
+														key={key}
+														className="flex flex-wrap items-center gap-2"
+													>
+														<Badge
+															variant="outline"
+															className="text-xs font-mono"
+														>
+															{record.type}
+														</Badge>
+														<code className="text-xs font-mono truncate">
+															{record.name} → {record.value}
+														</code>
+														<span className="text-xs text-muted-foreground">
+															TTL {record.ttl}
+														</span>
+														<Button
+															variant="ghost"
+															size="icon"
+															className="size-6 text-muted-foreground hover:text-foreground"
+															aria-label={t("sites.detail.hosting.copyRecord")}
+															onClick={() => copy(key, value)}
+														>
+															{copied === key ? (
+																<Check className="size-3.5 text-emerald-500" />
+															) : (
+																<Copy className="size-3.5" />
+															)}
+														</Button>
+													</div>
+												);
+											})}
+											<p className="text-xs text-muted-foreground">
+												{t("sites.detail.hosting.dnsHint")}
+											</p>
+										</div>
+									) : (
+										<p className="text-xs text-muted-foreground">
+											{t("sites.detail.hosting.noRecordsNeeded")}
+										</p>
+									)}
 								</div>
 							)}
 						</>
@@ -342,7 +420,7 @@ export function SiteHostingPanel({
 						<div className="flex flex-wrap items-end gap-2">
 							<div className="space-y-1 flex-1 min-w-48">
 								<Label htmlFor="site-domain" className="text-xs">
-									{t("sites.detail.hosting.domain")}
+									{t("sites.detail.hosting.customDomain")}
 								</Label>
 								<Input
 									id="site-domain"
@@ -369,7 +447,7 @@ export function SiteHostingPanel({
 			)}
 
 			{/* External hosting — the domain/public URL inputs and the SSH master */}
-			{!isPaca && (
+			{!isInterstorm && (
 				<div className="px-5 py-3.5 space-y-3">
 					{canWrite ? (
 						<div className="grid gap-3 sm:grid-cols-2">

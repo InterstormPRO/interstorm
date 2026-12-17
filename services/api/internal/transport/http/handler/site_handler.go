@@ -213,7 +213,7 @@ func (h *SiteHandler) UpdateSite(w http.ResponseWriter, r *http.Request) {
 
 // UpdateSiteHosting handles PATCH /projects/:projectId/sites/:siteId/hosting
 // — the site's hosting configuration (slice F): the hosting mode selector
-// ('paca' | 'external'), the domain and the public URL. Absent fields are
+// ('interstorm' | 'external'), the domain and the public URL. Absent fields are
 // left unchanged, null clears them.
 func (h *SiteHandler) UpdateSiteHosting(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
@@ -241,7 +241,7 @@ func (h *SiteHandler) UpdateSiteHosting(w http.ResponseWriter, r *http.Request) 
 // /projects/:projectId/sites/:siteId/hosting/status — the connect-domain
 // wizard's read (slice F3): the site's effective host, the DNS records
 // pointing it at the instance, the current resolution and the certificate
-// state. Paca-hosted sites only; 'external' sites answer 409.
+// state. Interstorm-hosted sites only; 'external' sites answer 409.
 func (h *SiteHandler) GetSiteDomainStatus(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)
 	if err != nil {
@@ -771,7 +771,7 @@ func (h *SiteHandler) SetupTargetWebServer(w http.ResponseWriter, r *http.Reques
 // PublishSite handles POST /projects/:projectId/sites/:siteId/publish — the
 // deploy ledger row is created pending and the build+ship pass runs off the
 // request path; clients poll the deploys list for the terminal status. The
-// body is optional: a 'paca'-hosted site publishes without a target_id (an
+// body is optional: a 'interstorm'-hosted site publishes without a target_id (an
 // empty body is the normal shape), an 'external' one requires it.
 func (h *SiteHandler) PublishSite(w http.ResponseWriter, r *http.Request) {
 	projectID, siteID, err := h.parseSite(r)

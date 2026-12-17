@@ -4,7 +4,7 @@ package sitesvc
 // Publish builds the site inside its environment (astro build), pulls the
 // dist/ archive back over the same exec surface the content pipeline uses
 // and ships it — to a publish target (SSH: tar over an exec session, HTTP:
-// multipart upload) or, for a 'paca'-hosted site, into the deployment's
+// multipart upload) or, for a 'interstorm'-hosted site, into the deployment's
 // hosting volume the gateway Caddy serves from (slice F variant A) —
 // recording every attempt in the deploy ledger
 // (site_deploys). The build+ship runs off the request path: Publish returns
@@ -67,12 +67,12 @@ func (s *Service) Publish(ctx context.Context, projectID, siteID uuid.UUID, in s
 		return nil, sitedom.ErrSiteNotReady
 	}
 
-	// The hosting mode decides the destination (slice F): a 'paca' site ships
+	// The hosting mode decides the destination (slice F): a 'interstorm' site ships
 	// to the deployment's hosting volume — no target, and the hosting must be
 	// configured before the ledger row exists. An 'external' site needs one.
 	var target *sitedom.SitePublishTarget
-	if site.HostingMode == sitedom.HostingModePaca {
-		if !s.pacaHostingConfigured() {
+	if site.HostingMode == sitedom.HostingModeInterstorm {
+		if !s.interstormHostingConfigured() {
 			return nil, sitedom.ErrSiteHostingUnavailable
 		}
 	} else {
@@ -154,7 +154,7 @@ func (s *Service) finishDeployPass(ctx context.Context, site *sitedom.Site, depl
 
 // executeDeploy is the build+ship body: wait for the environment, build,
 // pull dist/ back, then ship it — to a publish target for an 'external'
-// site, or into the deployment's hosting volume for a 'paca'-hosted one
+// site, or into the deployment's hosting volume for a 'interstorm'-hosted one
 // (target == nil, slice F variant A).
 func (s *Service) executeDeploy(ctx context.Context, site *sitedom.Site, target *sitedom.SitePublishTarget, deploy *sitedom.SiteDeploy) error {
 	if err := s.repo.UpdateDeployStatus(ctx, deploy.ID, sitedom.DeployStatusRunning, nil); err != nil {
@@ -179,14 +179,14 @@ func (s *Service) executeDeploy(ctx context.Context, site *sitedom.Site, target 
 
 // shipArchive ships one built archive to its destination — to a publish
 // target for an 'external' site, or into the deployment's hosting volume for
-// a 'paca'-hosted one (target == nil, slice F variant A). Shared by the
+// a 'interstorm'-hosted one (target == nil, slice F variant A). Shared by the
 // manual publish, the auto-deploy and the rollback (slice G): every pass
 // ends in the same ship step.
 func (s *Service) shipArchive(ctx context.Context, site *sitedom.Site, target *sitedom.SitePublishTarget, archive []byte) error {
 	if target == nil {
-		// Paca hosting: the dist lands in the shared hosting volume and the
+		// Interstorm hosting: the dist lands in the shared hosting volume and the
 		// gateway's server entry hot-reloads around it.
-		return s.publishToPacaHosting(ctx, site, archive)
+		return s.publishToInterstormHosting(ctx, site, archive)
 	}
 
 	secret, err := s.decryptSecret(target.Secret)

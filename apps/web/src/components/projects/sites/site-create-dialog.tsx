@@ -23,7 +23,10 @@ import { ApiErrorCode, getApiErrorCode } from "@/lib/api-error";
 import { gitRepositoriesQueryOptions } from "@/lib/git-api";
 import {
 	createSite,
-	SITE_SLUG_PATTERN,
+	isReservedSiteSlug,
+	isValidSiteSlug,
+	SITE_NAME_MAX_LENGTH,
+	SITE_SLUG_MAX_LENGTH,
 	SITE_STARTERS,
 	type Site,
 	type SiteStarter,
@@ -78,7 +81,20 @@ export function SiteCreateDialog({
 		if (!slugTouched) setSlug(slugifySiteName(next));
 	}
 
-	const slugValid = SITE_SLUG_PATTERN.test(slug);
+	// A slug is a DNS label and a host label of the instance at once: shape,
+	// length and the reserved names are all checked before the dialog submits.
+	const slugValid = isValidSiteSlug(slug) && !isReservedSiteSlug(slug);
+	// An untouched form is not an error: red text appears only once there is a
+	// name whose transliteration produced nothing, or a hand-typed bad slug.
+	const slugEmpty = slug.length === 0;
+	const slugMuted = slugValid || (slugEmpty && name.trim().length === 0);
+	const slugHintKey = !slugMuted
+		? isReservedSiteSlug(slug)
+			? "sites.createDialog.slugReserved"
+			: slugEmpty
+				? "sites.createDialog.slugNeeded"
+				: "sites.createDialog.slugInvalid"
+		: "sites.createDialog.slugHint";
 
 	const createMutation = useMutation({
 		meta: { success: "created", subject: "site", silent: true },
@@ -158,6 +174,7 @@ export function SiteCreateDialog({
 							placeholder={t("sites.createDialog.namePlaceholder")}
 							value={name}
 							onChange={(e) => handleNameChange(e.target.value)}
+							maxLength={SITE_NAME_MAX_LENGTH}
 							autoFocus
 						/>
 					</div>
@@ -175,18 +192,17 @@ export function SiteCreateDialog({
 								setSlugTouched(true);
 								setSlug(e.target.value);
 							}}
+							maxLength={SITE_SLUG_MAX_LENGTH}
 							className="font-mono text-xs"
-							aria-invalid={!slugValid}
+							aria-invalid={!slugMuted}
 						/>
 						<p
 							className={cn(
 								"text-xs",
-								slugValid ? "text-muted-foreground" : "text-destructive",
+								slugMuted ? "text-muted-foreground" : "text-destructive",
 							)}
 						>
-							{slugValid
-								? t("sites.createDialog.slugHint")
-								: t("sites.createDialog.slugInvalid")}
+							{t(slugHintKey)}
 						</p>
 					</div>
 

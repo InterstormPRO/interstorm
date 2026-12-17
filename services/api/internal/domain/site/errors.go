@@ -4,8 +4,10 @@ import "errors"
 
 // Site errors
 var (
-	ErrSiteNotFound    = errors.New("site not found")
-	ErrSiteSlugTaken   = errors.New("site slug already in use in this project")
+	ErrSiteNotFound = errors.New("site not found")
+	// A site's slug is the label of the address it is served on, so it is unique
+	// across the whole instance rather than per project (migration 000142).
+	ErrSiteSlugTaken   = errors.New("site slug already in use on this instance")
 	ErrSiteNameInvalid = errors.New("site name is empty or invalid")
 	// ErrSiteSlugInvalid guards the slug format (lowercase alphanumerics and
 	// single dashes, 1-63 chars) — the same URL-safe shape environments'
@@ -22,9 +24,9 @@ var (
 	// ErrSiteNotRetryable guards RetryProvisioning: only a site that ended
 	// in StatusError can be moved back to StatusCreating.
 	ErrSiteNotRetryable = errors.New("only an errored site can be retried")
-	// ErrSiteHostingModeInvalid guards the hosting selector: only 'paca'
+	// ErrSiteHostingModeInvalid guards the hosting selector: only 'interstorm'
 	// and 'external' are modes (the ck_sites_hosting_mode set).
-	ErrSiteHostingModeInvalid = errors.New("site hosting mode must be 'paca' or 'external'")
+	ErrSiteHostingModeInvalid = errors.New("site hosting mode must be 'interstorm' or 'external'")
 	// ErrSiteDomainInvalid guards the site's domain: a bare hostname
 	// (labels of letters, digits and dashes, dot-separated), no scheme,
 	// no port, no path.
@@ -57,14 +59,14 @@ var (
 	ErrPublishFailed = errors.New("site publish failed")
 	// ErrPublishTargetRequired rejects a publish without a destination.
 	ErrPublishTargetRequired = errors.New("publish target is required")
-	// ErrSiteHostingUnavailable rejects a Paca-hosting publish when the
-	// deployment has no hosting configured (no PACA_SITES_BASE_DOMAIN /
+	// ErrSiteHostingUnavailable rejects a Interstorm-hosting publish when the
+	// deployment has no hosting configured (no INTERSTORM_SITES_BASE_DOMAIN /
 	// hosting collaborators wired) — the operator half of slice F's variant A.
 	ErrSiteHostingUnavailable = errors.New("site hosting is not configured")
 	// ErrSiteDomainConnectUnsupported rejects the connect-domain wizard on an
-	// 'external' site — the wizard's DNS instructions point at the Paca
-	// instance, which only makes sense for Paca hosting (slice F3).
-	ErrSiteDomainConnectUnsupported = errors.New("connecting a domain applies to Paca-hosted sites only")
+	// 'external' site — the wizard's DNS instructions point at the Interstorm
+	// instance, which only makes sense for Interstorm hosting (slice F3).
+	ErrSiteDomainConnectUnsupported = errors.New("connecting a domain applies to Interstorm-hosted sites only")
 	// ErrSSHWebServerUnavailable rejects the SSH web-server wizard when the
 	// service has no web-server client wired.
 	ErrSSHWebServerUnavailable = errors.New("SSH web server setup is not available")

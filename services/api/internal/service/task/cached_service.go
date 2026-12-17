@@ -263,8 +263,8 @@ func (c *CachedService) ListAssignedTasks(ctx context.Context, memberIDs []uuid.
 // ListAssignedTasksWindow delegates directly to the underlying service (not
 // cached): the window follows the visible month, which changes as the user
 // navigates, and its rows are already covered by the task-level invalidations.
-func (c *CachedService) ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, from, to string, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
-	return c.svc.ListAssignedTasksWindow(ctx, memberIDs, from, to, limit, cursorAfter)
+func (c *CachedService) ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, window taskdom.AssignedWindow, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
+	return c.svc.ListAssignedTasksWindow(ctx, memberIDs, window, limit, cursorAfter)
 }
 
 // GetTask delegates directly to the underlying service (not cached).

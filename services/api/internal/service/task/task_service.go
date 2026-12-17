@@ -432,15 +432,15 @@ func (s *Service) ListAssignedTasks(ctx context.Context, memberIDs []uuid.UUID, 
 	return s.repo.ListAssignedTasks(ctx, memberIDs, limit, cursorAfter)
 }
 
-// ListAssignedTasksWindow returns the open assigned tasks whose date span
-// intersects [from, to] — see taskdom.Repository.ListAssignedTasksWindow. The
-// bounds arrive already format-checked from the handler; an inverted or empty
-// range simply matches nothing rather than being an error a page could render.
-func (s *Service) ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, from, to string, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
+// ListAssignedTasksWindow returns the assigned tasks whose date span intersects
+// the window — see taskdom.Repository.ListAssignedTasksWindow. The bounds arrive
+// already format-checked from the handler; an inverted or empty range simply
+// matches nothing rather than being an error a page could render.
+func (s *Service) ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, window taskdom.AssignedWindow, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
 	if limit < 1 {
 		limit = 10
 	}
-	return s.repo.ListAssignedTasksWindow(ctx, memberIDs, from, to, limit, cursorAfter)
+	return s.repo.ListAssignedTasksWindow(ctx, memberIDs, window, limit, cursorAfter)
 }
 
 // GetTask returns the task with the given ID, verifying it belongs to projectID.

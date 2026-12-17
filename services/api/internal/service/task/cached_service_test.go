@@ -164,7 +164,7 @@ func (s *stubTaskSvc) ListAssignedTasks(_ context.Context, _ []uuid.UUID, _ int,
 	return nil, false, nil
 }
 
-func (s *stubTaskSvc) ListAssignedTasksWindow(_ context.Context, _ []uuid.UUID, _, _ string, _ int, _ *string) ([]*taskdom.Task, bool, error) {
+func (s *stubTaskSvc) ListAssignedTasksWindow(_ context.Context, _ []uuid.UUID, _ taskdom.AssignedWindow, _ int, _ *string) ([]*taskdom.Task, bool, error) {
 	return nil, false, nil
 }
 

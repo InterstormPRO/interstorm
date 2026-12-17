@@ -38,7 +38,10 @@ type fakeTaskSvc struct {
 	customFields          []*taskdom.CustomFieldDefinition
 	lastAssignedMemberIDs []uuid.UUID
 	lastAssignedWindow    [2]string
-	lastColumnsBy         string
+	// lastAssignedFlags records {overdue, with_done} of the window read, so a test
+	// can prove the handler forwards the calendar widenings.
+	lastAssignedFlags [2]bool
+	lastColumnsBy     string
 }
 
 func newFakeTaskSvc() *fakeTaskSvc {
@@ -192,19 +195,20 @@ func (f *fakeTaskSvc) ListAssignedTasks(_ context.Context, memberIDs []uuid.UUID
 }
 
 // ListAssignedTasksWindow applies the same span-intersection rule as the
-// repository, and records the bounds so a test can prove the handler forwards
-// from/to instead of silently falling back to the importance feed.
-func (f *fakeTaskSvc) ListAssignedTasksWindow(_ context.Context, memberIDs []uuid.UUID, from, to string, limit int, _ *string) ([]*taskdom.Task, bool, error) {
+// repository, and records the bounds and flags so a test can prove the handler
+// forwards them instead of silently falling back to the importance feed.
+func (f *fakeTaskSvc) ListAssignedTasksWindow(_ context.Context, memberIDs []uuid.UUID, window taskdom.AssignedWindow, limit int, _ *string) ([]*taskdom.Task, bool, error) {
 	f.mu.Lock()
 	f.lastAssignedMemberIDs = memberIDs
-	f.lastAssignedWindow = [2]string{from, to}
+	f.lastAssignedWindow = [2]string{window.From, window.To}
+	f.lastAssignedFlags = [2]bool{window.IncludeOverdue, window.IncludeDone}
 	f.mu.Unlock()
 
-	fromDay, err := time.Parse("2006-01-02", from)
+	fromDay, err := time.Parse("2006-01-02", window.From)
 	if err != nil {
 		return nil, false, err
 	}
-	toDay, err := time.Parse("2006-01-02", to)
+	toDay, err := time.Parse("2006-01-02", window.To)
 	if err != nil {
 		return nil, false, err
 	}
@@ -227,15 +231,21 @@ func (f *fakeTaskSvc) ListAssignedTasksWindow(_ context.Context, memberIDs []uui
 		if !assigned {
 			continue
 		}
+		// The same three predicates the repository builds: the status filter, the
+		// span intersection, and the overdue branch that only open deadlines take.
+		done := t.StatusCategory == "done"
+		if done && !window.IncludeDone {
+			continue
+		}
 		// An undated task is outside every window; the unscheduled bucket reads
 		// the plain feed.
 		if t.StartDate == nil && t.DueDate == nil {
 			continue
 		}
-		if t.StartDate != nil && t.StartDate.After(toDay) {
-			continue
-		}
-		if t.DueDate != nil && t.DueDate.Before(fromDay) {
+		inWindow := (t.StartDate == nil || !t.StartDate.After(toDay)) &&
+			(t.DueDate == nil || !t.DueDate.Before(fromDay))
+		overdue := !done && t.DueDate != nil && t.DueDate.Before(fromDay)
+		if !inWindow && !(overdue && window.IncludeOverdue) {
 			continue
 		}
 		cp := *t
@@ -1318,6 +1328,142 @@ func TestTaskHandler_ListAssignedToMe_WindowForwardsBoundsToTheDateReadPath(t *t
 	for _, title := range []string{"before-window", "after-window", "undated"} {
 		if got[title] {
 			t.Errorf("window response should not contain %q: %v", title, got)
+		}
+	}
+}
+
+// windowTaskTitles reads the titles back out of a /users/me/tasks page. The fake
+// service iterates a map, so callers compare titles as a set — the real row order
+// is the repository's due_date keyset, pinned by home_feed_pg_test.go.
+func windowTaskTitles(t *testing.T, body []byte) []string {
+	t.Helper()
+	var env struct {
+		Data struct {
+			Items []struct {
+				Title string `json:"title"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(body, &env); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	titles := make([]string, 0, len(env.Data.Items))
+	for _, item := range env.Data.Items {
+		titles = append(titles, item.Title)
+	}
+	return titles
+}
+
+func sameTitles(got, want []string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	seen := make(map[string]bool, len(got))
+	for _, title := range got {
+		seen[title] = true
+	}
+	for _, title := range want {
+		if !seen[title] {
+			return false
+		}
+	}
+	return true
+}
+
+// The calendar asks for the same window twice widened: an expired deadline has
+// to reach a grid drawn for a later month, and a finished task has to stay on its
+// day so it can be drawn as finished. Both flags are window-only, and the rows
+// have to carry the status category the chips are coloured from.
+func TestTaskHandler_ListAssignedToMe_CalendarFlagsWidenTheWindow(t *testing.T) {
+	taskSvc, r, _, memberID := assignedToMeSingleProject(t)
+
+	seed := func(title, start, due string, done bool) {
+		t.Helper()
+		task, err := taskSvc.CreateTask(context.Background(), taskdom.CreateTaskInput{
+			Title: title, AssigneeIDs: []uuid.UUID{memberID},
+			StartDate: mustDate(t, start), DueDate: mustDate(t, due),
+		})
+		if err != nil {
+			t.Fatalf("seed %q: %v", title, err)
+		}
+		if done {
+			// The window read resolves the category of the task's status; the fake
+			// stores what it keeps on the entity.
+			task.StatusCategory = "done"
+		}
+	}
+	seed("inside", "2026-03-03", "2026-03-05", false)
+	seed("overdue", "2026-02-20", "2026-02-27", false)
+	seed("done-before-window", "2026-02-10", "2026-02-12", true)
+	seed("done-in-window", "2026-03-04", "2026-03-06", true)
+
+	const query = "/users/me/tasks?from=2026-03-02&to=2026-03-08&sort=date"
+
+	// The narrow read is what the grid used to be: open tasks whose span touches
+	// the month, and nothing about what the viewer already missed.
+	narrow := doTaskRequest(r, http.MethodGet, query, nil)
+	if narrow.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", narrow.Code, narrow.Body.String())
+	}
+	if got := taskSvc.lastAssignedFlags; got != [2]bool{false, false} {
+		t.Fatalf("flags forwarded without the query params = %v, want [false false]", got)
+	}
+	if titles := windowTaskTitles(t, narrow.Body.Bytes()); len(titles) != 1 || titles[0] != "inside" {
+		t.Fatalf("narrow window = %v, want [inside]", titles)
+	}
+
+	wide := doTaskRequest(r, http.MethodGet, query+"&overdue=1&with_done=true", nil)
+	if wide.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", wide.Code, wide.Body.String())
+	}
+	if got := taskSvc.lastAssignedFlags; got != [2]bool{true, true} {
+		t.Fatalf("flags forwarded = %v, want [true true]", got)
+	}
+	// The widened set. A task finished before the window opened is neither overdue
+	// nor in the grid, so it stays out even with both flags. The row order is the
+	// repository's due_date keyset, which home_feed_pg_test.go pins; the fake
+	// iterates a map, so only membership is asserted here.
+	wantTitles := []string{"overdue", "inside", "done-in-window"}
+	gotTitles := windowTaskTitles(t, wide.Body.Bytes())
+	if !sameTitles(gotTitles, wantTitles) {
+		t.Fatalf("widened window = %v, want %v", gotTitles, wantTitles)
+	}
+	for _, title := range windowTaskTitles(t, narrow.Body.Bytes()) {
+		if title == "done-in-window" || title == "overdue" {
+			t.Fatalf("narrow window leaked the widened row %q", title)
+		}
+	}
+
+	// The colour comes from the payload, not from a second per-project read.
+	var env struct {
+		Data struct {
+			Items []struct {
+				Title          string  `json:"title"`
+				StatusCategory *string `json:"status_category"`
+			} `json:"items"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(wide.Body.Bytes(), &env); err != nil {
+		t.Fatalf("decode body: %v", err)
+	}
+	categories := map[string]*string{}
+	for _, item := range env.Data.Items {
+		categories[item.Title] = item.StatusCategory
+	}
+	if v := categories["done-in-window"]; v == nil || *v != "done" {
+		t.Fatalf("status_category of done-in-window = %v, want done", v)
+	}
+	if v := categories["inside"]; v != nil {
+		t.Fatalf("status_category of a task with no status = %q, want absent", *v)
+	}
+}
+
+func TestTaskHandler_ListAssignedToMe_CalendarFlagsRequireAWindow(t *testing.T) {
+	for _, query := range []string{"?overdue=1", "?with_done=true", "?overdue=1&sort=date"} {
+		_, r, _, _ := assignedToMeSingleProject(t)
+		w := doTaskRequest(r, http.MethodGet, "/users/me/tasks"+query, nil)
+		if w.Code != http.StatusBadRequest {
+			t.Fatalf("query %q: expected 400, got %d: %s", query, w.Code, w.Body.String())
 		}
 	}
 }

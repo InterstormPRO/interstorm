@@ -247,7 +247,7 @@ func (r *fakeTaskRepo) ListAssignedTasks(_ context.Context, _ []uuid.UUID, _ int
 	return nil, false, nil
 }
 
-func (r *fakeTaskRepo) ListAssignedTasksWindow(_ context.Context, _ []uuid.UUID, _, _ string, _ int, _ *string) ([]*taskdom.Task, bool, error) {
+func (r *fakeTaskRepo) ListAssignedTasksWindow(_ context.Context, _ []uuid.UUID, _ taskdom.AssignedWindow, _ int, _ *string) ([]*taskdom.Task, bool, error) {
 	return nil, false, nil
 }
 

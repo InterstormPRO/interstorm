@@ -415,6 +415,11 @@ type TaskResponse struct {
 	// but not roles or the member's description.
 	Assignees []ProjectMemberResponse `json:"assignees,omitempty"`
 	Reporter  *ProjectMemberResponse  `json:"reporter,omitempty"`
+	// StatusCategory is the workflow category of the task's status ("done",
+	// "todo", …). The assigned-to-me reads carry it, because the home calendar
+	// colours hundreds of rows at once and must not resolve statuses per project;
+	// everywhere else it is absent.
+	StatusCategory *string `json:"status_category,omitempty"`
 }
 
 // TaskFromEntity maps a domain Task to a TaskResponse DTO.
@@ -430,6 +435,12 @@ func TaskFromEntity(t *taskdom.Task) TaskResponse {
 	assigneeIDs := t.AssigneeIDs
 	if assigneeIDs == nil {
 		assigneeIDs = []uuid.UUID{}
+	}
+	// Absent wherever the read did not resolve the status, so a client cannot
+	// confuse "not loaded" with an open task.
+	var statusCategory *string
+	if t.StatusCategory != "" {
+		statusCategory = &t.StatusCategory
 	}
 	return TaskResponse{
 		ID:               t.ID,
@@ -456,6 +467,7 @@ func TaskFromEntity(t *taskdom.Task) TaskResponse {
 		Version:          t.Version,
 		SubtaskCount:     t.SubtaskCount,
 		SubtaskDoneCount: t.SubtaskDoneCount,
+		StatusCategory:   statusCategory,
 	}
 }
 

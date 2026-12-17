@@ -92,8 +92,13 @@
 				"emptyMonth": "Không có nhiệm vụ nào được lên lịch trong tháng này",
 				"unscheduledTitle": "Chưa có ngày",
 				"unscheduledDescription": "Nhiệm vụ chưa có ngày bắt đầu hoặc ngày hết hạn",
+				"overdueTitle": "Quá hạn",
+				"overdueDescription": "Các nhiệm vụ có hạn chót trước tháng này",
 				"laneMeetings": "Cuộc họp",
 				"laneTasks": "Tác vụ",
+				"legendOverdue": "Quá hạn",
+				"legendToday": "Đến hạn hôm nay",
+				"legendDone": "Đã xong",
 				"partialMonth": "Không phải mọi tác vụ trong khoảng này đều được hiển thị.",
 				"day": {
 					"load_one": "{{count}} cuộc họp · {{hours}} giờ {{minutes}} phút",

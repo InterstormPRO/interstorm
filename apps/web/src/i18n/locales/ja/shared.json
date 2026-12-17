@@ -92,8 +92,13 @@
 				"emptyMonth": "今月予定されているタスクはありません",
 				"unscheduledTitle": "日付未設定",
 				"unscheduledDescription": "開始日と期限が設定されていないタスク",
+				"overdueTitle": "期限超過",
+				"overdueDescription": "今月より前に期限を迎えたタスク",
 				"laneMeetings": "ミーティング",
 				"laneTasks": "タスク",
+				"legendOverdue": "期限超過",
+				"legendToday": "今日が期限",
+				"legendDone": "完了",
 				"partialMonth": "この期間のタスクは一部のみ表示されています。",
 				"day": {
 					"load_one": "{{count}}件 · {{hours}}時間{{minutes}}分",

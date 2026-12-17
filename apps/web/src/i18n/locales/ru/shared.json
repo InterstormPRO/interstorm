@@ -94,8 +94,13 @@
 				"emptyMonth": "В этом месяце задач нет",
 				"unscheduledTitle": "Без срока",
 				"unscheduledDescription": "Задачи без даты начала или завершения",
+				"overdueTitle": "Просрочено",
+				"overdueDescription": "Задачи, у которых срок вышел до этого месяца",
 				"laneMeetings": "Встречи",
 				"laneTasks": "Задачи",
+				"legendOverdue": "Просрочено",
+				"legendToday": "Срок сегодня",
+				"legendDone": "Выполнено",
 				"partialMonth": "Показаны не все задачи этого периода.",
 				"day": {
 					"load_one": "{{count}} встреча · {{hours}} ч {{minutes}} мин",

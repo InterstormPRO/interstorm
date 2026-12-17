@@ -92,8 +92,13 @@
 				"emptyMonth": "Nenhuma tarefa agendada neste mês",
 				"unscheduledTitle": "Sem data",
 				"unscheduledDescription": "Tarefas sem data de início ou de vencimento",
+				"overdueTitle": "Atrasadas",
+				"overdueDescription": "Tarefas cujo prazo venceu antes deste mês",
 				"laneMeetings": "Reuniões",
 				"laneTasks": "Tarefas",
+				"legendOverdue": "Atrasadas",
+				"legendToday": "Vence hoje",
+				"legendDone": "Concluídas",
 				"partialMonth": "Nem todas as tarefas deste período são exibidas.",
 				"day": {
 					"load_one": "{{count}} reunião · {{hours}} h {{minutes}} min",

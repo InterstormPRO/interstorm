@@ -16,6 +16,7 @@ import {
 	MS_PER_DAY,
 	nextUnit,
 	taskSpan,
+	toDay,
 	unitStart,
 } from "@/components/projects/interactions/gantt-scale";
 import { MeetingCreateDialog } from "@/components/projects/meetings/meeting-create-dialog";
@@ -35,6 +36,7 @@ import {
 } from "@/lib/meeting-api";
 import { cn } from "@/lib/utils";
 import { DayPanel, meetingRangeLabel, minutesOnDay } from "./day-panel";
+import { type TaskTone, TONE_CLASSES, taskTone } from "./task-tone";
 import { useProjectsLookup } from "./use-projects-lookup";
 
 interface CalendarDay {
@@ -87,15 +89,25 @@ function AssignedTasksCalendarSkeleton() {
 	);
 }
 
+/** One task in the grid. Its tone is the whole point of the chip: the title says
+ *  what, the cell says when, and only the colour says whether it is late, due now
+ *  or already finished. `data-tone` is that colour made readable to a test or an
+ *  e2e assertion, since a class list is a fragile thing to assert on. */
 function CalendarTaskButton({
 	task,
 	projectName,
 	dateLabel,
+	tone,
+	sublabel,
 	onClick,
 }: {
 	task: Task;
 	projectName: string;
 	dateLabel: string;
+	tone: TaskTone;
+	/** Extra prefix on the second line — the section above the grid uses it for the
+	 *  deadline that slipped, since those rows have no cell to show it. */
+	sublabel?: string;
 	onClick: () => void;
 }) {
 	return (
@@ -104,14 +116,18 @@ function CalendarTaskButton({
 			onClick={onClick}
 			title={task.title}
 			aria-label={`${task.title}, ${projectName}, ${dateLabel}`}
-			className="flex w-full min-w-0 items-start gap-1.5 rounded-md border border-primary/15 bg-primary/8 px-1.5 py-1 text-left transition-colors hover:border-primary/30 hover:bg-primary/14 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+			data-tone={tone}
+			className={cn(
+				"flex w-full min-w-0 items-start gap-1.5 rounded-md border px-1.5 py-1 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+				TONE_CLASSES[tone],
+			)}
 		>
 			<span className="min-w-0 flex-1">
 				<span className="block truncate text-[11px] font-medium leading-4">
 					{task.title}
 				</span>
 				<span className="block truncate text-[10px] leading-3 text-muted-foreground">
-					{projectName}
+					{sublabel ? `${sublabel} · ${projectName}` : projectName}
 				</span>
 			</span>
 		</button>
@@ -164,6 +180,14 @@ function CalendarMeetingButton({
 	);
 }
 
+/** The three tones a chip can carry beyond "scheduled", each with the words that
+ *  stand for its colour — a hue alone is not something every viewer reads. */
+const TONE_LEGEND: Array<{ key: string; tone: TaskTone }> = [
+	{ key: "home.myTasks.calendar.legendOverdue", tone: "overdue" },
+	{ key: "home.myTasks.calendar.legendToday", tone: "today" },
+	{ key: "home.myTasks.calendar.legendDone", tone: "done" },
+];
+
 export function AssignedTasksCalendar() {
 	const { t, i18n } = useTranslation("shared");
 	const navigate = useNavigate();
@@ -209,7 +233,13 @@ export function AssignedTasksCalendar() {
 		isFetchingNextPage,
 	} = useInfiniteQuery(assignedTasksQueryOptions());
 	const windowed = useInfiniteQuery(
-		assignedTasksWindowQueryOptions(taskWindow.from, taskWindow.to),
+		assignedTasksWindowQueryOptions(taskWindow.from, taskWindow.to, {
+			// The grid asks for both widenings: a deadline that fell before this
+			// month is exactly what the viewer needs shouted at them, and a closed
+			// task has to stay on its day to be drawn as closed.
+			includeOverdue: true,
+			includeDone: true,
+		}),
 	);
 	const meetings = useInfiniteQuery(
 		myMeetingsInfiniteQueryOptions(meetingWindow.from, meetingWindow.to),
@@ -228,6 +258,34 @@ export function AssignedTasksCalendar() {
 		() => windowed.data?.pages.flatMap((page) => page.items) ?? [],
 		[windowed.data],
 	);
+
+	// A row whose deadline fell before the drawn grid has no cell to sit in, so the
+	// section above it carries the alarm. A late task whose day IS on the grid stays
+	// on that day: the section is for what the month cannot show, not a second copy
+	// of what it already does.
+	const { gridTasks, overdueTasks } = useMemo(() => {
+		const overdue: Task[] = [];
+		const grid: Task[] = [];
+		for (const task of windowTasks) {
+			const due = toDay(task.due_date);
+			if (
+				due !== null &&
+				due < gridStart &&
+				taskTone(task, today) === "overdue"
+			) {
+				overdue.push(task);
+			} else {
+				grid.push(task);
+			}
+		}
+		// Longest-overdue first, whatever order the pages arrived in.
+		overdue.sort(
+			(a, b) =>
+				(toDay(a.due_date) ?? 0) - (toDay(b.due_date) ?? 0) ||
+				a.created_at.localeCompare(b.created_at),
+		);
+		return { gridTasks: grid, overdueTasks: overdue };
+	}, [windowTasks, gridStart, today]);
 
 	// Meetings are switched off server-side: the feed says so in its envelope, and
 	// the calendar must fall back to the plain task grid rather than show an error
@@ -277,6 +335,17 @@ export function AssignedTasksCalendar() {
 			}),
 		[locale],
 	);
+	// The rows listed above the grid have no cell to date them, so the chip carries
+	// the deadline itself.
+	const shortDateFormatter = useMemo(
+		() =>
+			new Intl.DateTimeFormat(locale, {
+				month: "short",
+				day: "numeric",
+				timeZone: "UTC",
+			}),
+		[locale],
+	);
 
 	const days = useMemo<CalendarDay[]>(
 		() =>
@@ -306,7 +375,7 @@ export function AssignedTasksCalendar() {
 	const { tasksByDay } = useMemo(() => {
 		const byDay = new Map<number, Task[]>();
 
-		for (const task of windowTasks) {
+		for (const task of gridTasks) {
 			const span = taskSpan(task.start_date, task.due_date);
 			if (!span) continue;
 
@@ -320,7 +389,7 @@ export function AssignedTasksCalendar() {
 		}
 
 		return { tasksByDay: byDay };
-	}, [windowTasks, gridStart, gridEnd]);
+	}, [gridTasks, gridStart, gridEnd]);
 
 	const openTask = (task: Task) => {
 		void navigate({
@@ -334,6 +403,13 @@ export function AssignedTasksCalendar() {
 			to: "/projects/$projectId/meetings/$meetingId",
 			params: { projectId: meeting.project_id, meetingId: meeting.id },
 		});
+	};
+
+	const dueLabel = (task: Task) => {
+		const due = toDay(task.due_date);
+		return due === null
+			? null
+			: shortDateFormatter.format(new Date(due * MS_PER_DAY));
 	};
 
 	// Moving the grid moves the selection with it: the panel never shows a day that
@@ -438,32 +514,90 @@ export function AssignedTasksCalendar() {
 				</Button>
 			</div>
 
+			{overdueTasks.length > 0 ? (
+				<section
+					aria-labelledby="home-calendar-overdue-title"
+					data-testid="overdue-tasks"
+					className="rounded-xl border border-destructive/25 bg-destructive/5 p-4"
+				>
+					<div className="mb-1 flex items-center gap-2">
+						<AlertCircle className="size-4 text-destructive" />
+						<h3
+							id="home-calendar-overdue-title"
+							className="font-[Syne] text-sm font-bold"
+						>
+							{t("home.myTasks.calendar.overdueTitle")}
+						</h3>
+						<Badge variant="secondary">{overdueTasks.length}</Badge>
+					</div>
+					<p className="mb-3 text-xs text-muted-foreground">
+						{t("home.myTasks.calendar.overdueDescription")}
+					</p>
+					<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+						{overdueTasks.map((task) => {
+							const due = toDay(task.due_date);
+							return (
+								<CalendarTaskButton
+									key={task.id}
+									task={task}
+									tone="overdue"
+									sublabel={dueLabel(task) ?? undefined}
+									projectName={
+										projectsById.get(task.project_id)?.name ?? task.project_id
+									}
+									dateLabel={fullDateFormatter.format(
+										new Date((due ?? today) * MS_PER_DAY),
+									)}
+									onClick={() => openTask(task)}
+								/>
+							);
+						})}
+					</div>
+				</section>
+			) : null}
+
 			<div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
 				<div className="min-w-0 space-y-2">
-					{meetingsEnabled ? (
-						<div className="flex flex-wrap items-center gap-3 px-1 text-[11px] text-muted-foreground">
+					<div className="flex flex-wrap items-center gap-3 px-1 text-[11px] text-muted-foreground">
+						{meetingsEnabled ? (
 							<span className="inline-flex items-center gap-1.5">
 								<Video aria-hidden="true" className="size-3" />
 								{t("home.myTasks.calendar.laneMeetings")}
 							</span>
-							<span className="inline-flex items-center gap-1.5">
+						) : null}
+						<span className="inline-flex items-center gap-1.5">
+							<span
+								aria-hidden="true"
+								className="inline-block size-2 rounded-sm border border-primary/25 bg-primary/12"
+							/>
+							{t("home.myTasks.calendar.laneTasks")}
+						</span>
+						{TONE_LEGEND.map(({ key, tone }) => (
+							<span
+								key={tone}
+								data-tone={tone}
+								className="inline-flex items-center gap-1.5"
+							>
 								<span
 									aria-hidden="true"
-									className="inline-block size-2 rounded-sm border border-primary/25 bg-primary/12"
+									className={cn(
+										"inline-block size-2 rounded-full border",
+										TONE_CLASSES[tone],
+									)}
 								/>
-								{t("home.myTasks.calendar.laneTasks")}
+								{t(key)}
 							</span>
-							{meetingCount > 0 ? (
-								<span className="ml-auto tabular-nums">
-									{t("home.myTasks.calendar.day.load", {
-										count: meetingCount,
-										hours: Math.floor(meetingMinutes / 60),
-										minutes: meetingMinutes % 60,
-									})}
-								</span>
-							) : null}
-						</div>
-					) : null}
+						))}
+						{meetingCount > 0 ? (
+							<span className="ml-auto tabular-nums">
+								{t("home.myTasks.calendar.day.load", {
+									count: meetingCount,
+									hours: Math.floor(meetingMinutes / 60),
+									minutes: meetingMinutes % 60,
+								})}
+							</span>
+						) : null}
+					</div>
 					<div className="overflow-x-auto rounded-xl border border-border/60 bg-card">
 						<table className="w-full min-w-[56rem] table-fixed border-collapse">
 							<caption className="sr-only">{monthTitle}</caption>
@@ -545,6 +679,7 @@ export function AssignedTasksCalendar() {
 																		<CalendarTaskButton
 																			key={task.id}
 																			task={task}
+																			tone={taskTone(task, today)}
 																			projectName={
 																				projectsById.get(task.project_id)
 																					?.name ?? task.project_id
@@ -565,7 +700,9 @@ export function AssignedTasksCalendar() {
 						</table>
 					</div>
 
-					{tasksByDay.size === 0 && meetingsByDay.size === 0 ? (
+					{tasksByDay.size === 0 &&
+					meetingsByDay.size === 0 &&
+					overdueTasks.length === 0 ? (
 						<p className="rounded-xl border border-dashed border-border/60 bg-muted/10 px-4 py-6 text-center text-sm text-muted-foreground">
 							{t("home.myTasks.calendar.emptyMonth")}
 						</p>
@@ -617,6 +754,7 @@ export function AssignedTasksCalendar() {
 							<CalendarTaskButton
 								key={task.id}
 								task={task}
+								tone={taskTone(task, today)}
 								projectName={
 									projectsById.get(task.project_id)?.name ?? task.project_id
 								}

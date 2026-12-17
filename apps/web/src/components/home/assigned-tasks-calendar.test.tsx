@@ -29,9 +29,13 @@ vi.mock("@/lib/interaction-api", async () => {
 			getNextPageParam: (lastPage: { next_cursor?: string | null }) =>
 				lastPage.next_cursor ?? undefined,
 		}),
-		assignedTasksWindowQueryOptions: (from: string, to: string) => ({
+		assignedTasksWindowQueryOptions: (
+			from: string,
+			to: string,
+			opts: { includeOverdue?: boolean; includeDone?: boolean } = {},
+		) => ({
 			queryKey: ["test", "assigned-tasks", "window", from, to],
-			queryFn: () => mocks.listWindowTasksMock(from, to),
+			queryFn: () => mocks.listWindowTasksMock(from, to, opts),
 			initialPageParam: undefined,
 			getNextPageParam: (lastPage: { next_cursor?: string | null }) =>
 				lastPage.next_cursor ?? undefined,
@@ -89,6 +93,9 @@ vi.mock("@/components/report-issue-button", () => ({
 }));
 
 import { AssignedTasksCalendar } from "./assigned-tasks-calendar";
+
+/** What the calendar is expected to ask the window read for. */
+type WindowOpts = { includeOverdue?: boolean; includeDone?: boolean };
 
 function makeTask(overrides: Record<string, unknown> = {}) {
 	return {
@@ -153,20 +160,28 @@ function lane(kind: "day-meetings" | "day-tasks", date: string): HTMLElement {
 }
 
 /** The window query is date-filtered by the API, so the fake has to be too:
- *  otherwise a month switch would still see the previous month's rows. */
+ *  otherwise a month switch would still see the previous month's rows. The two
+ *  calendar widenings are mirrored as well, so a test cannot pass on rows the
+ *  server would only send when asked for. */
 function windowTasksIn(
 	from: string,
 	to: string,
 	items: Array<Record<string, unknown>>,
+	opts: { includeOverdue?: boolean; includeDone?: boolean } = {},
 ) {
 	return {
 		items: items.filter((item) => {
 			const start = String(item.start_date ?? "").slice(0, 10);
 			const due = String(item.due_date ?? "").slice(0, 10);
 			if (!start && !due) return false;
+			const done = item.status_category === "done";
+			if (done && !opts.includeDone) return false;
 			const fromDay = start || due;
 			const toDay = due || start;
-			return fromDay <= to && from <= toDay;
+			if (fromDay <= to && from <= toDay) return true;
+			// An open deadline that fell before the window is chased from the past;
+			// a finished one is history, not something overdue.
+			return Boolean(opts.includeOverdue && due && due < from && !done);
 		}),
 		page_size: 200,
 		next_cursor: null,
@@ -298,6 +313,163 @@ describe("AssignedTasksCalendar", () => {
 			tasks.getByRole("button", { name: /Today task/ }),
 		).toBeInTheDocument();
 		expect(tasks.queryByRole("button", { name: /Standup/ })).toBeNull();
+	});
+
+	it("asks the window for the overdue and finished rows, and says so in the legend", async () => {
+		// One row is enough to keep the grid on screen: an entirely empty month
+		// collapses into the shared "nothing assigned" state instead.
+		mocks.listWindowTasksMock.mockImplementation(
+			(from: string, to: string, opts?: WindowOpts) =>
+				windowTasksIn(
+					from,
+					to,
+					[
+						makeTask({
+							id: "due-today",
+							title: "Scheduled task",
+							due_date: "2026-11-24T00:00:00Z",
+						}),
+					],
+					opts,
+				),
+		);
+
+		renderCalendar();
+		await screen.findByTestId("assigned-tasks-calendar");
+
+		expect(mocks.listWindowTasksMock).toHaveBeenCalledWith(
+			expect.any(String),
+			expect.any(String),
+			{ includeOverdue: true, includeDone: true },
+		);
+		// Each tone is named as well as coloured, so the grid is readable without
+		// distinguishing three hues.
+		for (const tone of ["overdue", "today", "done"]) {
+			expect(
+				document.querySelector(`span[data-tone="${tone}"]`),
+			).not.toBeNull();
+		}
+	});
+
+	it("lists a deadline that fell before the grid above it, coloured as overdue", async () => {
+		mocks.listWindowTasksMock.mockImplementation(
+			(from: string, to: string, opts?: WindowOpts) =>
+				windowTasksIn(
+					from,
+					to,
+					[
+						makeTask({
+							id: "late-task",
+							title: "Missed deadline",
+							due_date: "2026-10-20T00:00:00Z",
+						}),
+					],
+					opts,
+				),
+		);
+
+		renderCalendar();
+		const section = await screen.findByRole("region", { name: "Overdue" });
+		const chip = within(section).getByRole("button", {
+			name: /Missed deadline/,
+		});
+		expect(chip).toHaveAttribute("data-tone", "overdue");
+		// The chip has to say which deadline slipped; it has no cell that could.
+		expect(chip).toHaveTextContent("Oct 20");
+		expect(
+			document.querySelector("[data-testid='day-tasks-2026-10-20']"),
+		).toBeNull();
+	});
+
+	it("keeps a late task on its own cell instead of repeating it above the grid", async () => {
+		mocks.listWindowTasksMock.mockImplementation(
+			(from: string, to: string, opts?: WindowOpts) =>
+				windowTasksIn(
+					from,
+					to,
+					[
+						makeTask({
+							id: "on-grid-late",
+							title: "Late but visible",
+							due_date: "2026-11-02T00:00:00Z",
+						}),
+					],
+					opts,
+				),
+		);
+
+		renderCalendar();
+		await screen.findByTestId("assigned-tasks-calendar");
+
+		expect(
+			within(lane("day-tasks", "2026-11-02")).getByRole("button", {
+				name: /Late but visible/,
+			}),
+		).toHaveAttribute("data-tone", "overdue");
+		expect(screen.queryByRole("region", { name: "Overdue" })).toBeNull();
+	});
+
+	it("colours a chip by its status and by its deadline", async () => {
+		mocks.listWindowTasksMock.mockImplementation(
+			(from: string, to: string, opts?: WindowOpts) =>
+				windowTasksIn(
+					from,
+					to,
+					[
+						makeTask({
+							id: "due-today",
+							title: "Due right now",
+							due_date: "2026-11-24T00:00:00Z",
+						}),
+						makeTask({
+							id: "closed",
+							title: "Closed task",
+							due_date: "2026-11-18T00:00:00Z",
+							status_category: "done",
+						}),
+					],
+					opts,
+				),
+		);
+
+		renderCalendar();
+		await screen.findByTestId("assigned-tasks-calendar");
+
+		expect(
+			within(lane("day-tasks", "2026-11-24")).getByRole("button", {
+				name: /Due right now/,
+			}),
+		).toHaveAttribute("data-tone", "today");
+		// A finished task is green even though its deadline passed days ago.
+		expect(
+			within(lane("day-tasks", "2026-11-18")).getByRole("button", {
+				name: /Closed task/,
+			}),
+		).toHaveAttribute("data-tone", "done");
+	});
+
+	it("does not call a month empty when the only rows it has are overdue", async () => {
+		mocks.listWindowTasksMock.mockImplementation(
+			(from: string, to: string, opts?: WindowOpts) =>
+				windowTasksIn(
+					from,
+					to,
+					[
+						makeTask({
+							id: "late-task",
+							title: "Missed deadline",
+							due_date: "2026-10-20T00:00:00Z",
+						}),
+					],
+					opts,
+				),
+		);
+
+		renderCalendar();
+		await screen.findByRole("region", { name: "Overdue" });
+
+		expect(screen.queryByText("You're all caught up")).toBeNull();
+		expect(screen.queryByText("No tasks scheduled this month")).toBeNull();
 	});
 
 	it("opens a meeting on its project page", async () => {

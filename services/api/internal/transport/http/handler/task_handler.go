@@ -998,6 +998,18 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Two calendar-only widenings. The home calendar asks for both: a task whose
+	// deadline fell before the visible month is exactly what the grid must shout
+	// about, and a completed one has to stay on its day to be drawn as finished.
+	// Neither flag means anything without a window — the plain feed keeps its
+	// historical "open tasks only, in view" shape.
+	includeOverdue := queryFlag(r, "overdue")
+	includeDone := queryFlag(r, "with_done")
+	if (includeOverdue || includeDone) && !window {
+		presenter.Error(w, r, apierr.New(apierr.CodeBadRequest, "overdue and with_done require from and to"))
+		return
+	}
+
 	// The list view keeps its ten-row page; the calendar asks for a whole grid at
 	// once, because paging a month through importance order is what made the grid
 	// under-report the workload it was drawing.
@@ -1103,7 +1115,11 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 		// The cursor carries its own sort key, so the order and the keyset
 		// predicate stay in step across pages.
 		listSort = taskdom.TaskSort{By: "due_date"}
-		tasks, hasMore, err = h.svc.ListAssignedTasksWindow(listCtx, memberIDs, windowFrom, windowTo, pageSize, cursor)
+		windowOpts := taskdom.AssignedWindow{
+			From: windowFrom, To: windowTo,
+			IncludeOverdue: includeOverdue, IncludeDone: includeDone,
+		}
+		tasks, hasMore, err = h.svc.ListAssignedTasksWindow(listCtx, memberIDs, windowOpts, pageSize, cursor)
 	} else {
 		tasks, hasMore, err = h.svc.ListAssignedTasks(listCtx, memberIDs, pageSize, cursor)
 	}

@@ -92,8 +92,13 @@
 				"emptyMonth": "No tasks scheduled this month",
 				"unscheduledTitle": "Unscheduled",
 				"unscheduledDescription": "Tasks without a start or due date",
+				"overdueTitle": "Overdue",
+				"overdueDescription": "Tasks whose deadline passed before this month",
 				"laneMeetings": "Meetings",
 				"laneTasks": "Tasks",
+				"legendOverdue": "Overdue",
+				"legendToday": "Due today",
+				"legendDone": "Done",
 				"partialMonth": "Not every task in this range is shown.",
 				"day": {
 					"load_one": "{{count}} meeting · {{hours}}h {{minutes}}m",

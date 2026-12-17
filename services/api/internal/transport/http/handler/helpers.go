@@ -145,6 +145,17 @@ func parseCursorParam(r *http.Request) *string {
 	return nil
 }
 
+// queryFlag reads an optional boolean query flag. Absent, empty or unrecognised
+// means false, so a caller that omits the flag keeps the historical behaviour.
+func queryFlag(r *http.Request, name string) bool {
+	switch strings.ToLower(strings.TrimSpace(r.URL.Query().Get(name))) {
+	case "true", "1":
+		return true
+	default:
+		return false
+	}
+}
+
 // parseIDsParam reads the optional ids query param (comma-separated uuids, at
 // most maxIDsParam) used for batch lookups.
 func parseIDsParam(r *http.Request) ([]uuid.UUID, error) {

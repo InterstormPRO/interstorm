@@ -226,17 +226,22 @@ func TestTaskListAssignedTasksWindowSpan(t *testing.T) {
 	pgExec(t, db, `INSERT INTO task_statuses (id, project_id, name, category) VALUES ($1,$2,'Done','done')`, doneStatus, project)
 	done := feedTask(t, db, project, 9, "already-done", nil, day(t, "2026-03-06"))
 	pgExec(t, db, `UPDATE tasks SET status_id=$2 WHERE id=$1`, done, doneStatus)
+	// Finished before the window opened: history, not something to chase.
+	donePast := feedTask(t, db, project, 10, "done-before-window", nil, day(t, "2026-02-27"))
+	pgExec(t, db, `UPDATE tasks SET status_id=$2 WHERE id=$1`, donePast, doneStatus)
 	pgExec(t, db, `UPDATE tasks SET deleted_at=now() WHERE id=$1`, deleted)
 
 	for _, pair := range []struct{ task, member uuid.UUID }{
 		{enclosing, myMember}, {firstDay, myMember}, {lastDay, myMember},
 		{past, myMember}, {future, myMember}, {undated, myMember}, {deleted, myMember},
-		{taken, otherMember}, {done, myMember},
+		{taken, otherMember}, {done, myMember}, {donePast, myMember},
 	} {
 		pgExec(t, db, `INSERT INTO task_assignees (task_id, member_id) VALUES ($1,$2)`, pair.task, pair.member)
 	}
 
-	got, hasMore, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember}, from, to, 50, nil)
+	window := taskdom.AssignedWindow{From: from, To: to}
+
+	got, hasMore, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember}, window, 50, nil)
 	if err != nil {
 		t.Fatalf("ListAssignedTasksWindow: %v", err)
 	}
@@ -250,17 +255,43 @@ func TestTaskListAssignedTasksWindowSpan(t *testing.T) {
 
 	// The handler paginates with the same opaque cursor the importance feed uses,
 	// so the due_date keyset has to survive a round trip.
-	page, hasMore, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember}, from, to, 2, nil)
+	page, hasMore, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember}, window, 2, nil)
 	if err != nil || !hasMore || len(page) != 2 {
 		t.Fatalf("first window page = %d rows/hasMore %v (%v), want 2 rows and more", len(page), hasMore, err)
 	}
 	cursor := taskdom.EncodeTaskCursor(page[1], taskdom.TaskSort{By: "due_date"})
-	rest, hasMore, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember}, from, to, 50, &cursor)
+	rest, hasMore, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember}, window, 50, &cursor)
 	if err != nil || hasMore {
 		t.Fatalf("second window page: hasMore %v, err %v", hasMore, err)
 	}
 	if fmt.Sprint(titles(rest)) != fmt.Sprint([]string{"start-last-day"}) {
 		t.Fatalf("second window page = %v, want [start-last-day]", titles(rest))
+	}
+
+	// The calendar asks for two widenings of the same window: an expired deadline
+	// has to reach a grid drawn for a later month, and a finished task has to come
+	// back so it can be drawn as finished. A task completed before the window
+	// opened is neither — it is not chased as overdue.
+	wide := taskdom.AssignedWindow{From: from, To: to, IncludeOverdue: true, IncludeDone: true}
+	widened, _, err := repo.ListAssignedTasksWindow(ctx, []uuid.UUID{myMember}, wide, 50, nil)
+	if err != nil {
+		t.Fatalf("ListAssignedTasksWindow overdue+done: %v", err)
+	}
+	wideWant := []string{"before-window", "due-first-day", "already-done", "enclosing", "start-last-day"}
+	if fmt.Sprint(titles(widened)) != fmt.Sprint(wideWant) {
+		t.Fatalf("widened window = %v, want %v", titles(widened), wideWant)
+	}
+	// The calendar colours a row by its status category, so the read has to carry
+	// it without a per-project status lookup.
+	categories := map[string]string{}
+	for _, task := range widened {
+		categories[task.Title] = task.StatusCategory
+	}
+	if categories["already-done"] != "done" {
+		t.Fatalf("status category of already-done = %q, want done", categories["already-done"])
+	}
+	if categories["before-window"] != "" {
+		t.Fatalf("status category of a task with no status = %q, want empty", categories["before-window"])
 	}
 
 	// The plain feed is untouched: it still returns the undated and out-of-window

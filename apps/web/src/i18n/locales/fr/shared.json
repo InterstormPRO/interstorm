@@ -92,8 +92,13 @@
 				"emptyMonth": "Aucune tâche prévue ce mois-ci",
 				"unscheduledTitle": "Sans date",
 				"unscheduledDescription": "Tâches sans date de début ni d'échéance",
+				"overdueTitle": "En retard",
+				"overdueDescription": "Les tâches dont l’échéance est passée avant ce mois",
 				"laneMeetings": "Réunions",
 				"laneTasks": "Tâches",
+				"legendOverdue": "En retard",
+				"legendToday": "Échéance aujourd’hui",
+				"legendDone": "Terminées",
 				"partialMonth": "Toutes les tâches de cette période ne sont pas affichées.",
 				"day": {
 					"load_one": "{{count}} réunion · {{hours}} h {{minutes}} min",

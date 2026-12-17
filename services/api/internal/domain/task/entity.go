@@ -241,6 +241,11 @@ type Task struct {
 	// with a view_position sort (i.e. view_id provided + manual sort). It is not
 	// persisted in the tasks table.
 	ViewPosition *float64
+	// StatusCategory is a transient field carrying the workflow category of the
+	// status named by StatusID ("todo", "done", …). The assigned-to-me reads fill
+	// it, because their caller renders a whole calendar from rows it must not
+	// resolve status-by-status; everywhere else it is empty. Not persisted.
+	StatusCategory string
 	// SubtaskCount and SubtaskDoneCount are transient aggregates populated only
 	// by ListTasks: the number of live direct children, and how many of them
 	// sit in a status of category "done". Not persisted.

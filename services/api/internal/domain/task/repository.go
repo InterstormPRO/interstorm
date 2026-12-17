@@ -76,6 +76,24 @@ type TaskStatusRepository interface {
 	ReorderTaskStatuses(ctx context.Context, projectID uuid.UUID, statusIDs []uuid.UUID) error
 }
 
+// AssignedWindow is one calendar read of the assigned-to-me feed. From/To are
+// inclusive calendar dates in "2006-01-02" form — the representation the task
+// date bounds use, so they bind as DATE and never compare through a session
+// timezone.
+type AssignedWindow struct {
+	From string
+	To   string
+	// IncludeOverdue also returns open tasks whose due date fell before From,
+	// oldest first: the calendar must show what the viewer already missed even
+	// though its grid is drawn for another month. Done tasks are never pulled
+	// this way — a finished task with a past date is history, not an overdue one.
+	IncludeOverdue bool
+	// IncludeDone lets completed tasks into the window at all. The list view and
+	// the unscheduled bucket stay open-only; only the calendar colours a done
+	// task, so only it asks for them.
+	IncludeDone bool
+}
+
 // TaskRepository defines persistence operations for tasks.
 type TaskRepository interface {
 	ListTasks(ctx context.Context, projectID uuid.UUID, filter TaskFilter, limit int, sort TaskSort) ([]*Task, bool, error)
@@ -127,7 +145,7 @@ type TaskRepository interface {
 	// the importance-ordered feed's ten-row pages would under-report the month.
 	// Tasks with neither date are never returned; the caller reads those from
 	// ListAssignedTasks. Same cursor format as the "due_date" ListTasks sort.
-	ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, from, to string, limit int, cursorAfter *string) ([]*Task, bool, error)
+	ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, window AssignedWindow, limit int, cursorAfter *string) ([]*Task, bool, error)
 	// CountOpenTasksByProjects returns the number of non-done tasks across all
 	// of projectIDs in a single query, for cross-project aggregates like the
 	// home page's workspace stats widget — avoids an N-query per-project loop.

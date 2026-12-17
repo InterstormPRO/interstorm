@@ -92,8 +92,13 @@
 				"emptyMonth": "이번 달에 예정된 작업이 없습니다",
 				"unscheduledTitle": "날짜 없음",
 				"unscheduledDescription": "시작일이나 마감일이 설정되지 않은 작업",
+				"overdueTitle": "기한 초과",
+				"overdueDescription": "이번 달 이전에 기한이 지난 작업",
 				"laneMeetings": "미팅",
 				"laneTasks": "작업",
+				"legendOverdue": "기한 초과",
+				"legendToday": "오늘 마감",
+				"legendDone": "완료",
 				"partialMonth": "이 기간의 작업이 모두 표시되지 않았습니다.",
 				"day": {
 					"load_one": "미팅 {{count}}건 · {{hours}}시간 {{minutes}}분",

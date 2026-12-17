@@ -1,11 +1,15 @@
 import { Video, VideoOff } from "lucide-react";
 import { useEffect, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { MS_PER_DAY } from "@/components/projects/interactions/gantt-scale";
+import {
+	localToday,
+	MS_PER_DAY,
+} from "@/components/projects/interactions/gantt-scale";
 import { Button } from "@/components/ui/button";
 import type { Task } from "@/lib/interaction-api";
 import type { Meeting } from "@/lib/meeting-api";
 import { cn } from "@/lib/utils";
+import { type TaskTone, TONE_CLASSES, taskTone } from "./task-tone";
 
 /** Pixels per hour on the axis. 24 hours stay scrollable inside the panel. */
 export const HOUR_PX = 44;
@@ -127,14 +131,18 @@ export function defaultSlotIndex(nowMinutes: number | null): number {
 	return Math.min(SLOTS_PER_DAY - 1, Math.ceil(nowMinutes / SLOT_MINUTES));
 }
 
+/** A task on the day's axis. It carries the same tone as the chip in the grid, so
+ *  the panel and the month cannot disagree about what is late or finished. */
 function TaskMark({
 	task,
 	top,
+	tone,
 	onOpen,
 	label,
 }: {
 	task: Task;
 	top: number | null;
+	tone: TaskTone;
 	onOpen: () => void;
 	label: string;
 }) {
@@ -144,10 +152,12 @@ function TaskMark({
 			onClick={onOpen}
 			title={task.title}
 			aria-label={label}
+			data-tone={tone}
 			style={top === null ? undefined : { top }}
 			className={cn(
-				"flex w-full min-w-0 items-center gap-1.5 rounded-md border border-primary/20 bg-primary/8 px-2 text-left text-[11px] transition-colors hover:border-primary/40 hover:bg-primary/16 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+				"flex w-full min-w-0 items-center gap-1.5 rounded-md border px-2 text-left text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
 				top === null ? "py-1" : "absolute h-5",
+				TONE_CLASSES[tone],
 			)}
 		>
 			<span className="truncate font-medium">{task.title}</span>
@@ -192,6 +202,9 @@ export function DayPanel({
 	const { t, i18n } = useTranslation("shared");
 	const locale = i18n.resolvedLanguage ?? i18n.language;
 	const scrollRef = useRef<HTMLDivElement>(null);
+	// One clock for the panel: the tone of every mark on this day is measured
+	// against the same "today" the grid used.
+	const today = localToday();
 
 	const timed = useMemo(
 		() => timedMeetings(meetings, dayNumber),
@@ -310,6 +323,7 @@ export function DayPanel({
 							key={task.id}
 							task={task}
 							top={null}
+							tone={taskTone(task, today)}
 							label={t("home.myTasks.calendar.day.allDayTask", {
 								title: task.title,
 							})}
@@ -390,6 +404,7 @@ export function DayPanel({
 										<TaskMark
 											task={task}
 											top={null}
+											tone={taskTone(task, today)}
 											label={t("home.myTasks.calendar.day.taskAt", {
 												title: task.title,
 												time,

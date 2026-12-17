@@ -69,6 +69,11 @@ export interface Task {
 	/** "HH:MM" wall-clock time of day on due_date; absent for a whole-day
 	 *  deadline. A meeting scheduled from this task starts at this moment. */
 	due_time?: string | null;
+	/** Workflow category of `status_id` ("todo", "done", …). Only the assigned-to-me
+	 *  reads carry it — the home calendar colours a whole month of rows and must not
+	 *  resolve statuses per project. Absent means "this read did not load it", which
+	 *  is deliberately not the same as an open task. */
+	status_category?: string | null;
 	tags?: string[];
 	view_position?: number | null;
 	view_group_key?: string | null;
@@ -808,7 +813,12 @@ export const ASSIGNED_TASKS_WINDOW_PAGE_SIZE = 200;
  *  With `from`/`to` (YYYY-MM-DD, inclusive) the server switches to the calendar
  *  read path: tasks whose start→due span intersects the window, sorted by
  *  due_date. Undated tasks never match a window; they keep coming from the
- *  plain call, which is what the "no date" bucket reads. */
+ *  plain call, which is what the "no date" bucket reads.
+ *
+ *  `includeOverdue` widens that window to open tasks whose deadline fell before
+ *  `from` — the calendar must show what the viewer already missed even though the
+ *  grid is drawn for another month. `includeDone` lets finished tasks into the
+ *  window at all, so a chip can be drawn as done. Both are window-only. */
 export async function listAssignedTasks(
 	opts: {
 		cursor?: string;
@@ -816,6 +826,8 @@ export async function listAssignedTasks(
 		from?: string;
 		to?: string;
 		sort?: "date";
+		includeOverdue?: boolean;
+		includeDone?: boolean;
 	} = {},
 ): Promise<TaskListResult> {
 	const windowed = Boolean(opts.from && opts.to);
@@ -830,6 +842,8 @@ export async function listAssignedTasks(
 			from: opts.from,
 			to: opts.to,
 			sort: windowed ? (opts.sort ?? "date") : opts.sort,
+			overdue: windowed && opts.includeOverdue ? 1 : undefined,
+			with_done: windowed && opts.includeDone ? 1 : undefined,
 			include: TASK_INCLUDE,
 		},
 	});
@@ -854,21 +868,38 @@ export const assignedTasksQueryOptions = () =>
 	});
 
 /** One visible month of the caller's dated tasks, for the home calendar's task
- *  lane. Keyed by the window so navigating a month re-uses what was already read. */
-export const assignedTasksWindowQueryOptions = (from: string, to: string) =>
-	infiniteQueryOptions<
+ *  lane. Keyed by the window so navigating a month re-uses what was already read.
+ *  The widenings join the key: a month read with the overdue and done rows is a
+ *  different answer from the same month without them, and both stay valid cached
+ *  data. The ["users", "me", "tasks"] prefix is kept, so a task's realtime event
+ *  invalidates the grid and cache-patch reaches its rows. */
+export const assignedTasksWindowQueryOptions = (
+	from: string,
+	to: string,
+	opts: { includeOverdue?: boolean; includeDone?: boolean } = {},
+) => {
+	const flags = `${opts.includeOverdue ? "o" : ""}${opts.includeDone ? "d" : ""}`;
+	return infiniteQueryOptions<
 		TaskListResult,
 		Error,
 		InfiniteData<TaskListResult>,
-		["users", "me", "tasks", "window", string, string],
+		["users", "me", "tasks", "window", string, string, string],
 		string | undefined
 	>({
-		queryKey: ["users", "me", "tasks", "window", from, to],
+		queryKey: ["users", "me", "tasks", "window", from, to, flags],
 		queryFn: ({ pageParam }) =>
-			listAssignedTasks({ cursor: pageParam, from, to, sort: "date" }),
+			listAssignedTasks({
+				cursor: pageParam,
+				from,
+				to,
+				sort: "date",
+				includeOverdue: opts.includeOverdue,
+				includeDone: opts.includeDone,
+			}),
 		initialPageParam: undefined,
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,
 	});
+};
 
 export async function createTask(
 	projectId: string,

@@ -69,6 +69,9 @@ type taskRecord struct {
 	DeletedAt      *time.Time       `db:"deleted_at"`
 	AssignmentMode string           `db:"assignment_mode"`
 	Version        int64            `db:"version"`
+	// StatusCategory is present only in the assigned-to-me reads, which select it
+	// as a scalar subquery; every other query leaves it nil.
+	StatusCategory *string `db:"status_category"`
 }
 
 // taskCounterRecord mirrors the task_counters table used for atomic
@@ -1366,25 +1369,21 @@ func (r *TaskRepository) ListAssignedTasks(ctx context.Context, memberIDs []uuid
 	return r.listAssigned(ctx, memberIDs, taskdom.TaskSort{By: "importance"}, limit, cursorAfter, nil)
 }
 
-// assignedTaskWindow is an inclusive [from, to] range of calendar dates in
-// "2006-01-02" form — the same representation the TaskFilter date bounds use, so
-// the parameters bind as DATE and never compare through a session timezone.
-type assignedTaskWindow struct{ from, to string }
-
-// ListAssignedTasksWindow returns open tasks whose date span intersects the
-// inclusive [from, to] range, ordered by due_date ascending. The home calendar
-// needs the whole month grid it renders: the importance-ordered feed pages at
-// ten rows, so a month silently under-reports what is on screen.
+// ListAssignedTasksWindow returns tasks whose date span intersects the window,
+// ordered by due_date ascending. The home calendar needs the whole month grid it
+// renders: the importance-ordered feed pages at ten rows, so a month silently
+// under-reports what is on screen.
 //
 // The range intersects the span rather than testing the deadline alone — a task
 // that started before `from` and is due after `to` occupies days inside the
 // window and must appear. A task with neither date never matches; the caller's
-// "unscheduled" bucket keeps reading ListAssignedTasks.
-func (r *TaskRepository) ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, from, to string, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
-	return r.listAssigned(ctx, memberIDs, taskdom.TaskSort{By: "due_date"}, limit, cursorAfter, &assignedTaskWindow{from: from, to: to})
+// "unscheduled" bucket keeps reading ListAssignedTasks. See taskdom.AssignedWindow
+// for what the two flags add to that set.
+func (r *TaskRepository) ListAssignedTasksWindow(ctx context.Context, memberIDs []uuid.UUID, window taskdom.AssignedWindow, limit int, cursorAfter *string) ([]*taskdom.Task, bool, error) {
+	return r.listAssigned(ctx, memberIDs, taskdom.TaskSort{By: "due_date"}, limit, cursorAfter, &window)
 }
 
-func (r *TaskRepository) listAssigned(ctx context.Context, memberIDs []uuid.UUID, sort taskdom.TaskSort, limit int, cursorAfter *string, window *assignedTaskWindow) ([]*taskdom.Task, bool, error) {
+func (r *TaskRepository) listAssigned(ctx context.Context, memberIDs []uuid.UUID, sort taskdom.TaskSort, limit int, cursorAfter *string, window *taskdom.AssignedWindow) ([]*taskdom.Task, bool, error) {
 	if len(memberIDs) == 0 {
 		return nil, false, nil
 	}
@@ -1398,8 +1397,10 @@ func (r *TaskRepository) listAssigned(ctx context.Context, memberIDs []uuid.UUID
 		b.idx++
 	}
 	baseWhere := "tasks.deleted_at IS NULL" +
-		" AND EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.id AND ta.member_id IN (" + strings.Join(memberPlaceholders, ",") + "))" +
-		" AND NOT EXISTS (SELECT 1 FROM task_statuses ts WHERE ts.id = tasks.status_id AND ts.category = 'done')"
+		" AND EXISTS (SELECT 1 FROM task_assignees ta WHERE ta.task_id = tasks.id AND ta.member_id IN (" + strings.Join(memberPlaceholders, ",") + "))"
+	if window == nil || !window.IncludeDone {
+		baseWhere += " AND NOT EXISTS (SELECT 1 FROM task_statuses ts WHERE ts.id = tasks.status_id AND ts.category = 'done')"
+	}
 
 	// The list spans projects, so the caller's IAM scope is one predicate per
 	// project, OR-ed: a project without one is not listed.
@@ -1419,16 +1420,31 @@ func (r *TaskRepository) listAssigned(ctx context.Context, memberIDs []uuid.UUID
 		// planned date, and a NULL bound never satisfies a comparison, so each
 		// side needs its own IS NULL escape.
 		toP := b.placeholder()
-		b.args = append(b.args, window.to)
+		b.args = append(b.args, window.To)
 		fromP := b.placeholder()
-		b.args = append(b.args, window.from)
-		b.whereClauses = append(b.whereClauses,
-			"(tasks.start_date IS NOT NULL OR tasks.due_date IS NOT NULL)"+
-				" AND (tasks.start_date IS NULL OR tasks.start_date <= "+toP+")"+
-				" AND (tasks.due_date IS NULL OR tasks.due_date >= "+fromP+")")
+		b.args = append(b.args, window.From)
+		inWindow := "(tasks.start_date IS NOT NULL OR tasks.due_date IS NOT NULL)" +
+			" AND (tasks.start_date IS NULL OR tasks.start_date <= " + toP + ")" +
+			" AND (tasks.due_date IS NULL OR tasks.due_date >= " + fromP + ")"
+		if window.IncludeOverdue {
+			// Overdue rows live outside the grid the caller drew, so they are
+			// matched by their deadline alone instead of by the span: a task that
+			// opened and expired before the window still owes the viewer an alarm.
+			// Completed ones are excluded — the calendar colours a finished task,
+			// it does not shout about it.
+			overdueP := b.placeholder()
+			b.args = append(b.args, window.From)
+			inWindow = "(" + inWindow + ") OR (tasks.due_date IS NOT NULL AND tasks.due_date < " + overdueP +
+				" AND NOT EXISTS (SELECT 1 FROM task_statuses tso WHERE tso.id = tasks.status_id AND tso.category = 'done'))"
+		}
+		b.whereClauses = append(b.whereClauses, inWindow)
 	}
 
 	fromClause, orderByClause, selectCols := applyTaskSort(sort, b)
+	// The caller colours a row by whether its status closed the work, and it
+	// renders hundreds of rows at once, so the category rides along rather than
+	// costing a status lookup per project.
+	selectCols += ", (SELECT tsc.category FROM task_statuses tsc WHERE tsc.id = tasks.status_id) AS status_category"
 
 	if cursorAfter != nil {
 		cur, err := taskdom.DecodeTaskCursor(*cursorAfter)
@@ -2173,6 +2189,7 @@ func toTaskEntity(r *taskRecord) (*taskdom.Task, error) {
 		DeletedAt:      r.DeletedAt,
 		AssignmentMode: r.AssignmentMode,
 		Version:        r.Version,
+		StatusCategory: derefString(r.StatusCategory),
 	}, nil
 }
 

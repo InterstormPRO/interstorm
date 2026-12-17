@@ -182,11 +182,11 @@ function CalendarMeetingButton({
 
 /** The three tones a chip can carry beyond "scheduled", each with the words that
  *  stand for its colour — a hue alone is not something every viewer reads. */
-const TONE_LEGEND: Array<{ key: string; tone: TaskTone }> = [
+const TONE_LEGEND = [
 	{ key: "home.myTasks.calendar.legendOverdue", tone: "overdue" },
 	{ key: "home.myTasks.calendar.legendToday", tone: "today" },
 	{ key: "home.myTasks.calendar.legendDone", tone: "done" },
-];
+] as const;
 
 export function AssignedTasksCalendar() {
 	const { t, i18n } = useTranslation("shared");

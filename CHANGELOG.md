@@ -103,6 +103,11 @@ the released version with its date.
   rejected by the collection schema with `InvalidContentEntryDataError`, which stops the whole build.
   Reserved words, numbers, sexagesimal ratios, dates and empty strings are quoted on write.
 
+- **The web image builds again.** The home calendar's tone legend was declared as
+  `Array<{ key: string; tone: TaskTone }>`, so `t(key)` handed a widened `string` to the typed
+  translator, `tsc -b` inside the image build failed with TS2345 and every fork image run went
+  down with it. The legend is `as const` now, which keeps each label a known key.
+
 ## [1.0.1] — 2026-12-17
 
 ### Added

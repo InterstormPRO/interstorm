@@ -23,6 +23,53 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Added
+
+- **The home calendar carries the overdue backlog into the month.** `GET /api/v1/users/me/tasks`
+  takes `overdue=1` and `with_done=1`, accepted only together with a `from`/`to` window: the window
+  then pulls past-due tasks into the month they are being chased in and returns completed ones too,
+  while the list view and the no-due-date bucket keep showing open tasks only. Every task in that
+  response also names its `status_category`, so a chip knows what its status means without a second
+  request. The grid colours chips by it — red past due, yellow due today, green done, planned as
+  before — with an **Overdue** section above the month and a matching legend, and the day panel
+  repeats the same tones. Closing a task repaints its chip green in place: the window query shares
+  the `["users","me","tasks"]` key prefix, so a realtime task event invalidates the calendar too.
+- **A meeting's full transcript can be downloaded.** The Transcript tab of a meeting gets a
+  **Download** button that writes the transcript out as Markdown: the title, date, duration and
+  status, then one timed line per segment (`- [0:20–0:41] …`), falling back to the stored plain text
+  when a transcript has no segments. Nothing extra is fetched or kept — the file is assembled from
+  the transcript the tab already loaded, so a meeting with a transcript can be handed over even after
+  the room is gone.
+- **Agents can book and read project meetings.** Three MCP tools — `create_meeting`,
+  `list_meetings`, `get_meeting` — run over the routes the Meetings page already uses, so the
+  project's `meetings:write` action decides what an agent may do and a workspace with meetings
+  switched off answers with a sentence instead of a retryable error. A booking takes a title, an
+  optional start (RFC 3339 with an explicit offset; absent means it starts now), an optional duration
+  (5 minutes to `MEETING_MAX_DURATION_MINUTES`, 60 by default) and an optional task from the same
+  project, which is where the protocol is attached later. The tool says the meeting is scheduled and
+  not live, so an agent never reports a call as started. See `apps/mcp/ALL_TOOLS.md`.
+
+### Fixed
+
+- **The site CMS editor lists entries Astro actually loads.** The posts collection the CMS bootstraps
+  into a starter globbed `**/*.json` only, while the editor invites, reads and writes markdown too: an
+  entry saved as `intro.md` appeared in the collection and never reached the build. The bootstrap
+  pattern now covers `**/*.md` as well, and every schema dump repairs a config still carrying the old
+  JSON-only line — a project whose author chose JSON-only entries deliberately keeps its config
+  untouched.
+- **A cached content schema no longer outlives the files it describes.** `GET
+  .../content/collections` answered from the cached dump for as long as it existed, so entries an agent
+  wrote through the Edit-with-AI panel, the import pass or a hand edit in a terminal stayed invisible
+  until someone pressed refresh. A dump older than five minutes is re-dumped on the read path — a
+  failed re-dump keeps serving the cache rather than breaking the editor — and committing an agent's
+  workspace changes refreshes it inline.
+- **Frontmatter values that look like another YAML type survive the round trip.** A date the CMS
+  validated as a string (`pubDate: 2026-12-16`) was written unquoted, read back by Astro as a Date and
+  rejected by the collection schema with `InvalidContentEntryDataError`, which stops the whole build.
+  Reserved words, numbers, sexagesimal ratios, dates and empty strings are quoted on write.
+
 ## [1.0.1] — 2026-12-17
 
 ### Added

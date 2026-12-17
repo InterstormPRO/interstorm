@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -38,6 +39,17 @@ const (
 	contentEnvWaitTimeout  = envWaitTimeout
 	contentEnvPollInterval = envPollInterval
 )
+
+// contentSchemaTTL is how long a cached dump is allowed to answer a read
+// before the read path re-dumps. A CMS save refreshes the cache inline, but
+// content files also change without one: an agent editing the workspace
+// through «Edit with AI», a git operation inside the environment, the import
+// pass, a hand edit in the terminal. With no expiry the editor keeps showing
+// the entry list from before those changes and the only escape is its
+// refresh button. Five minutes is the compromise: long enough that opening a
+// site repeatedly costs no extra exec, short enough that an out-of-band edit
+// lands on the next visit rather than never.
+const contentSchemaTTL = 5 * time.Minute
 
 // WithContent wires the environment access, the Git credential minter and
 // the Git repository store the content pipeline needs. Optional: without
@@ -139,9 +151,10 @@ func (s *Service) RefreshContentSchemas(ctx context.Context, projectID, siteID u
 	return dump, nil
 }
 
-// ListContentCollections returns the cached dump's collections, dumping
-// once when the cache is empty — the editor's first paint never fails for
-// want of a refresh button.
+// ListContentCollections returns the cached dump's collections, dumping once
+// when the cache is empty and again once it goes stale (contentSchemaTTL) —
+// the editor's first paint never fails for want of a refresh button, and an
+// out-of-band file change stops needing one.
 func (s *Service) ListContentCollections(ctx context.Context, projectID, siteID uuid.UUID) ([]sitedom.ContentCollection, error) {
 	site, err := s.repo.FindVisibleSiteInProject(ctx, projectID, siteID)
 	if err != nil {
@@ -152,6 +165,15 @@ func (s *Service) ListContentCollections(ctx context.Context, projectID, siteID 
 	}
 	dump, err := s.repo.GetContentSchema(ctx, siteID)
 	if err == nil {
+		// Past the TTL the cache is re-dumped rather than trusted: content
+		// files change outside the CMS too. A dump that fails (environment
+		// stopped, exec error) leaves the cached one in play — a stale list
+		// is a rough edge, a broken editor paint is an outage.
+		if s.now().Sub(dump.DumpedAt) > contentSchemaTTL {
+			if fresh, refreshErr := s.RefreshContentSchemas(ctx, projectID, siteID); refreshErr == nil {
+				dump = fresh
+			}
+		}
 		// Injected on the read path too: a cache dumped before the site went
 		// multilingual still shows the picker. Idempotent by construction, so
 		// re-applying it over an already-injected schema changes nothing.
@@ -395,6 +417,11 @@ func (s *Service) CommitSiteWorkspace(ctx context.Context, projectID, siteID uui
 	if strings.Contains(out, "no changes to commit") {
 		return false, nil
 	}
+	// The agent wrote files behind the CMS's back, so the dump is refreshed
+	// here rather than left to contentSchemaTTL: the user returns to the
+	// editor from this very commit and expects the new entries in the list.
+	// Best effort — the commit already landed, a failed dump must not undo it.
+	_, _ = s.RefreshContentSchemas(ctx, projectID, siteID)
 	s.record(ctx, site, events.TopicSiteUpdated)
 	return true, nil
 }

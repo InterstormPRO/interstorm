@@ -6,6 +6,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -233,6 +234,67 @@ func TestListContentCollectionsCacheHitDoesNotExec(t *testing.T) {
 	}
 	if len(envs.execs) != 0 {
 		t.Fatalf("cache hit must not exec, got %d execs", len(envs.execs))
+	}
+}
+
+// Content files change outside the CMS too — an agent's «Edit with AI» turn,
+// a git operation in the environment, the import pass — so a cache past
+// contentSchemaTTL is re-dumped instead of answering with the stale list.
+func TestListContentCollectionsRedumpsStaleCache(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"dump.mjs": func(string) (string, int, error) {
+				return contentDumpJSON("posts", "pages"), 0, nil
+			},
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutContentSchema(context.Background(), site.ID, &sitedom.ContentSchemaDump{
+		Collections: []sitedom.ContentCollection{{Name: "posts", Schema: json.RawMessage(`{}`), EntryPaths: []string{}}},
+		DumpedAt:    timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// The clock ages the cache, not the row: the test wrote it "just now".
+	svc.now = func() time.Time { return timeNow().Add(contentSchemaTTL + time.Minute) }
+
+	collections, err := svc.ListContentCollections(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("ListContentCollections: %v", err)
+	}
+	if len(collections) != 2 {
+		t.Fatalf("a stale cache must be re-dumped, got %+v", collections)
+	}
+	if len(envs.execs) != 1 {
+		t.Fatalf("expected one dump exec, got %d", len(envs.execs))
+	}
+}
+
+// A stale cache whose dump fails still answers from the cache: a stopped
+// environment costs the editor its freshness, never its paint.
+func TestListContentCollectionsStaleDumpFailureKeepsCache(t *testing.T) {
+	envs := &fakeContentEnvs{
+		env: runningEnv(),
+		responses: map[string]func(string) (string, int, error){
+			"dump.mjs": func(string) (string, int, error) { return "boom", 1, nil },
+		},
+	}
+	svc, repo, site := contentReadySite(t, envs)
+	if err := repo.PutContentSchema(context.Background(), site.ID, &sitedom.ContentSchemaDump{
+		Collections: []sitedom.ContentCollection{{Name: "posts", Schema: json.RawMessage(`{}`), EntryPaths: []string{"posts/keep.json"}}},
+		DumpedAt:    timeNow(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	svc.now = func() time.Time { return timeNow().Add(contentSchemaTTL + time.Minute) }
+
+	collections, err := svc.ListContentCollections(context.Background(), site.ProjectID, site.ID)
+	if err != nil {
+		t.Fatalf("ListContentCollections: %v", err)
+	}
+	if len(collections) != 1 || len(collections[0].EntryPaths) != 1 || collections[0].EntryPaths[0] != "posts/keep.json" {
+		t.Fatalf("a failed refresh must leave the cached dump in play, got %+v", collections)
 	}
 }
 

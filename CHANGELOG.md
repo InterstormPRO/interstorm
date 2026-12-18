@@ -100,6 +100,17 @@ the released version with its date.
   membership, so one click shows the whole team's month — and each project's IAM
   scope still decides what actually appears, so nothing widens for a
   non-admin.
+- **The update hint reaches installs that follow the branch images.** The
+  `fork-images` workflow stamped the api image with
+  `INTERSTORM_VERSION=<branch>-<run number>`, and the version check needs a
+  numeric core to compare against, so every install running those images — which is
+  what `install.sh`'s default `:latest` yields, this workflow being the one that
+  promotes `latest` on every push — reported a version it could not place and
+  never showed the home banner, however many releases shipped after it. A branch
+  build is now stamped with the next patch after the newest published release plus
+  a `-dev.<run number>` suffix the comparison drops: `1.0.3-dev.214` between 1.0.2
+  and 1.0.3. The banner appears as soon as a newer release exists, and the run
+  number still ties a running container to the Actions run that built it.
 
 ### Changed
 

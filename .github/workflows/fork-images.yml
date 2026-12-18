@@ -70,10 +70,57 @@ env:
   REGISTRY: ghcr.io
 
 jobs:
+  # ---------------------------------------------------------------------------
+  # 0. Version stamp for the api image.
+  #
+  # services/api/Dockerfile bakes INTERSTORM_VERSION, and the home screen's
+  # "update available" banner compares that value against the newest published
+  # release (version_handler.go's isNewer/parseVersion). A stamp that is not a
+  # version — "dev", or the "master-<run number>" this workflow used to pass —
+  # parses to nothing, so the banner stays hidden on every install that follows
+  # these images, which is what install.sh's default `:latest` yields.
+  #
+  # A branch build is therefore stamped as the next patch after the newest
+  # release, with a `-dev.<run number>` suffix parseVersion drops: the build
+  # sits one patch ahead of the last shipped release, stops asking to update as
+  # soon as that release publishes, and the run number still traces the image
+  # back to the exact Actions run that produced it. Until the repo has any
+  # release, the unparseable branch stamp is kept — nothing to be behind.
+  # ---------------------------------------------------------------------------
+  version:
+    name: Resolve the version stamp
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    outputs:
+      stamp: ${{ steps.stamp.outputs.stamp }}
+
+    steps:
+      - name: Read the newest published release
+        id: stamp
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          stamp="${GITHUB_REF_NAME}-${GITHUB_RUN_NUMBER}"
+          latest="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name 2>/dev/null || true)"
+          core="${latest#v}"
+          core="${core%%[-+]*}"
+          if printf '%s' "$core" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            major="${core%%.*}"
+            rest="${core#*.}"
+            minor="${rest%%.*}"
+            patch="${rest#*.}"
+            stamp="${major}.${minor}.$((patch + 1))-dev.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "stamp=${stamp}" >> "$GITHUB_OUTPUT"
+          echo "api images will report ${stamp}"
+
   images:
     name: Build ${{ matrix.image }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    needs: version
 
     strategy:
       # One failing image must not cancel the others — a single broken service
@@ -86,10 +133,11 @@ jobs:
             dockerfile: services/api/Dockerfile
             # services/api/Dockerfile reads INTERSTORM_VERSION at startup and shows it
             # in the UI and logs. Upstream stamps a release tag here; the fork
-            # stamps <branch>-<run number>, so a running version can be traced
-            # back to the exact Actions run that produced it.
+            # stamps the next patch with a -dev.<run number> suffix, which the
+            # update check parses while still tracing the image to this run
+            # (see the version job above).
             build_args: |
-              INTERSTORM_VERSION=${{ github.ref_name }}-${{ github.run_number }}
+              INTERSTORM_VERSION=${{ needs.version.outputs.stamp }}
               GOMAXPROCS=4
               GOMEMLIMIT=6GiB
               GOBUILD_P=4

@@ -26,7 +26,11 @@ import {
 	resolveAutoAgent,
 	startChatSession,
 } from "@/lib/agent-api";
-import { SITE_WORKSPACE_DIR, type Site } from "@/lib/site-api";
+import {
+	ensureSiteWorkspaceFolder,
+	type Site,
+	siteWorkspaceDir,
+} from "@/lib/site-api";
 
 // «Edit with AI» (growth-plan slice K): the site's agent entry. It starts a
 // chat with the site's own static environment attached (environment_id), so
@@ -82,9 +86,10 @@ export function SiteAiPanel({
 	const startMutation = useMutation({
 		meta: { success: "created", subject: "chatSession", silent: true },
 		mutationFn: async () => {
+			const dir = siteWorkspaceDir(site);
 			const message = t("sites.detail.ai.promptTemplate", {
 				name: site.name,
-				dir: `${SITE_WORKSPACE_DIR}/${site.slug}`,
+				dir,
 				slug: site.slug,
 				instruction: instruction.trim(),
 			});
@@ -94,10 +99,20 @@ export function SiteAiPanel({
 				agentId === AUTO_AGENT_ID
 					? (await resolveAutoAgent(projectId, message)).agent_id
 					: agentId;
+			// Attach the site's own folder rather than leaving the server to
+			// guess: with zero folders (a site provisioned before the workspace
+			// was registered) or several (the user added one) the auto-selection
+			// refuses with "environment folder not found". A failure here is not
+			// fatal — the environment may still resolve on its own, so the
+			// session is started without the override.
+			const folderId = await ensureSiteWorkspaceFolder(projectId, site).catch(
+				() => null,
+			);
 			return startChatSession(projectId, resolvedAgentId, {
 				message,
 				title: t("sites.detail.ai.sessionTitle", { name: site.name }),
 				environment_id: site.environment_id ?? undefined,
+				folder_id: folderId ?? undefined,
 			});
 		},
 		onSuccess: ({ conversation }) => {

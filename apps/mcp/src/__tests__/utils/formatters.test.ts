@@ -14,6 +14,7 @@ import type {
 	Document,
 	Project,
 	ProjectMember,
+	Site,
 	Sprint,
 	Task,
 	TaskActivity,
@@ -24,6 +25,8 @@ import {
 	formatDocument,
 	formatList,
 	formatProject,
+	formatSite,
+	formatSiteListItem,
 	formatSprint,
 	formatTask,
 	formatTaskDetail,
@@ -686,5 +689,91 @@ describe("formatToolError", () => {
 			} as any,
 		]);
 		expect(formatToolError(error)).toBe("Invalid arguments:\nname: Required");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Sites
+// ---------------------------------------------------------------------------
+
+const baseSite: Site = {
+	id: "site-1",
+	project_id: "proj-1",
+	name: "Alpha Site",
+	slug: "alpha-site",
+	starter: "blog",
+	repository_id: "repo-1",
+	environment_id: "env-1",
+	status: "ready",
+	created_at: "2026-12-14T00:00:00Z",
+	updated_at: "2026-12-14T00:00:00Z",
+};
+
+describe("formatSite", () => {
+	it("states where the site serves and how it is hosted", () => {
+		const formatted = formatSite({
+			...baseSite,
+			hosting_mode: "interstorm",
+			public_url: "https://alpha.example.com",
+			domain: "alpha.example.com",
+			auto_deploy: true,
+			locales: ["en", "ru"],
+			default_locale: "en",
+		});
+		expect(formatted).toContain("Served at: https://alpha.example.com");
+		expect(formatted).toContain("Domain: alpha.example.com");
+		expect(formatted).toContain("Hosting: interstorm");
+		expect(formatted).toContain("Auto-deploy: on");
+		expect(formatted).toContain("Languages: en, ru (default: en)");
+	});
+
+	it("says a site has no address rather than printing an empty line", () => {
+		const formatted = formatSite(baseSite);
+		expect(formatted).toContain("Served at: no address yet");
+		expect(formatted).toContain("Domain: None");
+		expect(formatted).toContain("Languages: single language");
+		expect(formatted).toContain("Auto-deploy: off");
+		// Hosting defaults to the instance's own, which is what a site without
+		// the column set actually is.
+		expect(formatted).toContain("Hosting: interstorm");
+	});
+
+	it("keeps the provisioning reason attached to the site", () => {
+		const formatted = formatSite({
+			...baseSite,
+			status: "error",
+			error_message: "starter scaffold failed",
+		});
+		expect(formatted).toContain("Status: error");
+		expect(formatted).toContain("Error: starter scaffold failed");
+	});
+});
+
+describe("formatSiteListItem", () => {
+	it("fits one site on one line with the id the other tools need", () => {
+		const line = formatSiteListItem({
+			...baseSite,
+			public_url: "https://alpha.example.com",
+			locales: ["en"],
+		});
+		expect(line.startsWith("- ")).toBe(true);
+		expect(line.split("\n")).toHaveLength(1);
+		expect(line).toContain("Alpha Site");
+		expect(line).toContain("id: site-1");
+		expect(line).toContain("status: ready");
+		expect(line).toContain("served at: https://alpha.example.com");
+		expect(line).toContain("languages: en");
+		expect(line).toContain("repository: repo-1");
+	});
+
+	it("adds the failure only to a site that failed", () => {
+		expect(formatSiteListItem(baseSite)).not.toContain("error:");
+		expect(
+			formatSiteListItem({
+				...baseSite,
+				status: "error",
+				error_message: "no node answered",
+			}),
+		).toContain("error: no node answered");
 	});
 });

@@ -12,6 +12,8 @@ import type {
 	InterstormConfig,
 	Project,
 	Site,
+	SiteContentCollection,
+	SiteContentEntry,
 	SiteImage,
 	Sprint,
 	SuccessEnvelope,
@@ -117,6 +119,10 @@ export class InterstormAPIClient {
 		return this.request("PATCH", path, body);
 	}
 
+	private async put(path: string, body: any): Promise<any> {
+		return this.request("PUT", path, body);
+	}
+
 	private async delete(path: string): Promise<any> {
 		return this.request("DELETE", path);
 	}
@@ -167,11 +173,52 @@ export class InterstormAPIClient {
 	}
 
 	// ==================== Site Methods ====================
-	// The project's Astro sites (the Sites section). Creation is the single
-	// path both the UI wizard and agents funnel through (services/api site
-	// handler): it scaffolds the chosen starter into a static environment,
-	// links a Git repository when one is given and opens a preview once the
-	// site reaches status "ready".
+	// The project's Astro sites (the Sites section). Reading is what makes the
+	// section visible to an agent at all — every write below is addressed by a
+	// site id, and without a list the agent can only be handed one by a human.
+	// Creation is the single path both the UI wizard and agents funnel through
+	// (services/api site handler): it scaffolds the chosen starter into a
+	// static environment, links a Git repository when one is given and opens a
+	// preview once the site reaches status "ready".
+
+	// The sites list pages by number (page/page_size/total_count) rather than
+	// by cursor, so the cursor this client exposes is the next page number —
+	// same shape listProjects uses.
+	async listSites(
+		projectId: string,
+		opts: PageOptions & { search?: string; statuses?: string[] } = {},
+	): Promise<Page<Site>> {
+		const pageSize = opts.pageSize ?? LIST_PAGE_SIZE;
+		const pageNumber = Math.max(
+			1,
+			Number.parseInt(opts.cursor ?? "1", 10) || 1,
+		);
+		const params = new URLSearchParams({
+			page: String(pageNumber),
+			page_size: String(pageSize),
+		});
+		if (opts.search) params.set("search", opts.search);
+		if (opts.statuses?.length) params.set("statuses", opts.statuses.join(","));
+		const response = await this.get(
+			`/api/v1/projects/${projectId}/sites?${params.toString()}`,
+		);
+		const items: Site[] =
+			response?.items ?? (Array.isArray(response) ? response : []);
+		const total =
+			typeof response?.total_count === "number"
+				? response.total_count
+				: undefined;
+		const more = total !== undefined && pageNumber * pageSize < total;
+		return {
+			items,
+			nextCursor: more ? String(pageNumber + 1) : null,
+			...(total !== undefined ? { total } : {}),
+		};
+	}
+
+	async getSite(projectId: string, siteId: string): Promise<Site> {
+		return this.get(`/api/v1/projects/${projectId}/sites/${siteId}`);
+	}
 
 	async createSite(input: CreateSiteInput): Promise<Site> {
 		const body: any = {
@@ -223,6 +270,44 @@ export class InterstormAPIClient {
 		return this.post(
 			`/api/v1/projects/${projectId}/sites/${siteId}/images/generate`,
 			body,
+		);
+	}
+
+	// The CMS content pipeline (slice B): the schema dump behind the editor's
+	// forms and the entry read/write. The dump is cached server-side and
+	// refreshed on the read path when it goes stale, so an entry an agent
+	// wrote by hand still shows up. `path` is collection-relative here
+	// ("posts/intro.md"), while the dump reports project-relative paths.
+	async listSiteCollections(
+		projectId: string,
+		siteId: string,
+	): Promise<{ collections: SiteContentCollection[]; dumped_at?: string }> {
+		return this.get(
+			`/api/v1/projects/${projectId}/sites/${siteId}/content/collections`,
+		);
+	}
+
+	async getSiteEntry(
+		projectId: string,
+		siteId: string,
+		collection: string,
+		path: string,
+	): Promise<SiteContentEntry> {
+		return this.get(
+			`/api/v1/projects/${projectId}/sites/${siteId}/content/${encodeURIComponent(collection)}/entry?path=${encodeURIComponent(path)}`,
+		);
+	}
+
+	async saveSiteEntry(
+		projectId: string,
+		siteId: string,
+		collection: string,
+		path: string,
+		data: Record<string, unknown>,
+	): Promise<SiteContentEntry> {
+		return this.put(
+			`/api/v1/projects/${projectId}/sites/${siteId}/content/${encodeURIComponent(collection)}/entry?path=${encodeURIComponent(path)}`,
+			{ path, data },
 		);
 	}
 

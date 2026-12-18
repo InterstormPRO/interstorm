@@ -686,3 +686,121 @@ describe("InterstormAPIClient – deleteDocument", () => {
 		expect(options.method).toBe("DELETE");
 	});
 });
+
+// ---------------------------------------------------------------------------
+// Sites: reading (the list is what makes a site id reachable for an agent)
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – listSites", () => {
+	it("asks for page 1 by default and turns total_count into the next page", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({
+				items: [{ id: "s1" }, { id: "s2" }],
+				page: 1,
+				page_size: 50,
+				total_count: 120,
+			}),
+		);
+		const page = await makeClient().listSites("proj-1");
+		const [url] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(url).toBe(
+			"http://api.test/api/v1/projects/proj-1/sites?page=1&page_size=50",
+		);
+		expect(page.items.map((s) => s.id)).toEqual(["s1", "s2"]);
+		expect(page.total).toBe(120);
+		expect(page.nextCursor).toBe("2");
+	});
+
+	it("reports no further page once the window covers the total", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({ items: [{ id: "s1" }], total_count: 1 }),
+		);
+		const page = await makeClient().listSites("proj-1", { pageSize: 50 });
+		expect(page.nextCursor).toBeNull();
+	});
+
+	it("carries search and statuses into the query", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ items: [] }));
+		await makeClient().listSites("proj-1", {
+			cursor: "3",
+			search: "alpha site",
+			statuses: ["ready", "error"],
+		});
+		const [url] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(url).toContain("page=3");
+		expect(url).toContain("search=alpha+site");
+		expect(url).toContain("statuses=ready%2Cerror");
+	});
+
+	it("tolerates a list response with no envelope body", async () => {
+		vi.stubGlobal("fetch", mockFetchOk(null));
+		const page = await makeClient().listSites("proj-1");
+		expect(page.items).toEqual([]);
+		expect(page.nextCursor).toBeNull();
+	});
+});
+
+describe("InterstormAPIClient – getSite", () => {
+	it("calls GET /api/v1/projects/:id/sites/:siteId", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ id: "s1", status: "ready" }));
+		const site = await makeClient().getSite("proj-1", "s1");
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(url).toBe("http://api.test/api/v1/projects/proj-1/sites/s1");
+		expect(options.method).toBe("GET");
+		expect(site.status).toBe("ready");
+	});
+});
+
+// ---------------------------------------------------------------------------
+// Sites: the CMS content endpoints the in-product editor uses
+// ---------------------------------------------------------------------------
+
+describe("InterstormAPIClient – site content", () => {
+	it("lists a site's collections", async () => {
+		vi.stubGlobal(
+			"fetch",
+			mockFetchOk({ collections: [{ name: "posts", entry_paths: [] }] }),
+		);
+		const dump = await makeClient().listSiteCollections("proj-1", "s1");
+		const [url] = (fetch as any).mock.calls[0] as [string, RequestInit];
+		expect(url).toBe(
+			"http://api.test/api/v1/projects/proj-1/sites/s1/content/collections",
+		);
+		expect(dump.collections[0].name).toBe("posts");
+	});
+
+	it("reads one entry with a collection-relative path", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ data: { title: "Hello" } }));
+		await makeClient().getSiteEntry("proj-1", "s1", "posts", "guide/intro.md");
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(options.method).toBe("GET");
+		expect(url).toBe(
+			"http://api.test/api/v1/projects/proj-1/sites/s1/content/posts/entry?path=guide%2Fintro.md",
+		);
+	});
+
+	it("saves one entry with PUT and the path in both places", async () => {
+		vi.stubGlobal("fetch", mockFetchOk({ path: "hello.md" }));
+		await makeClient().saveSiteEntry("proj-1", "s1", "posts", "hello.md", {
+			title: "Hello",
+		});
+		const [url, options] = (fetch as any).mock.calls[0] as [
+			string,
+			RequestInit,
+		];
+		expect(options.method).toBe("PUT");
+		expect(url).toContain("/content/posts/entry?path=hello.md");
+		expect(JSON.parse(options.body as string)).toEqual({
+			path: "hello.md",
+			data: { title: "Hello" },
+		});
+	});
+});

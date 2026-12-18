@@ -256,7 +256,7 @@ If a tool call fails with `403` / "Permission denied: ...", none of the caller's
 
 ## Available Tools
 
-The server registers **145 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
+The server registers **152 tools**; [ALL_TOOLS.md](ALL_TOOLS.md) is the full
 catalog. The sections below cover the task, document and git families, and the same
 file also lists the data connectors (SQL, 1C), knowledge bases, memory, conversation
 attachments, document mirrors, annotations, image generation, ask-the-user, the mail
@@ -405,12 +405,17 @@ A project's team mailboxes and the customer requests sitting in them, through th
 - `mail_get_thread` - Read one request with its letters; a body kept only as headers is reported as not stored
 - `mail_send_reply` - Queue an answer on the mailbox the request arrived at, under a required `idempotencyKey`
 
-### 🌐 Sites (4 tools)
-The project's Astro sites — the Sites section in the web UI. Creation is the agent entry over the same endpoint the wizard posts to, gated on the project's `sites:write` action.
+### 🌐 Sites (9 tools)
+The project's Astro sites — the Sites section in the web UI. `list_sites`/`get_site` are how an agent finds a site on its own — every other tool here addresses one by id — and the writes run over the same endpoints the wizard and the CMS editor use, gated on the project's `sites:read` / `sites:write` actions.
+- `list_sites` - One page of the project's sites with their ids, status, starter, address, hosting, languages and links; narrow it with `search` or `statuses`
+- `get_site` - One site's full state, including a provisioning error's reason — the check before calling a site live
 - `create_site` - Scaffold an Astro site from an official starter (`minimal`, `blog`, `portfolio`, `marks`), optionally linked to a project repository; provisioning runs asynchronously and the reply carries the site's status
 - `duplicate_site` - Copy a ready site's files into a new site with its own environment, leaving the original's domain and lead intake behind; the repository it pushes to is one the user created first
 - `commit_site` - Commit the site workspace and push it to the linked repository so the edits land and auto-deploy republishes; reports a clean tree instead of inventing a commit
 - `generate_site_image` - Generate a picture into the site's `public/images` library through the instance's image provider and return the url content should reference
+- `list_site_collections` - The site's CMS content collections with the schema each expects and the entries it holds
+- `read_site_entry` - One entry's data — a JSON file's payload or a markdown file's frontmatter
+- `write_site_entry` - Create or update one entry's data; the site's own schema validates it before the write and a linked repository gets the commit, while an existing markdown body stays untouched
 
 For a complete list of all tools with detailed descriptions, see [ALL_TOOLS.md](./ALL_TOOLS.md).
 

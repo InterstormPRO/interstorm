@@ -371,9 +371,43 @@ ID: ${site.id}
 Slug: ${site.slug}
 Starter: ${site.starter}
 Status: ${site.status}
+Hosting: ${site.hosting_mode || "interstorm"}
+Served at: ${site.public_url || "no address yet"}
+Domain: ${site.domain || "None"}
+Languages: ${site.locales?.length ? `${site.locales.join(", ")} (default: ${site.default_locale || "unset"})` : "single language"}
 Repository: ${site.repository_id || "None"}
 Environment: ${site.environment_id || "Pending"}
-Created: ${site.created_at}`;
+Auto-deploy: ${site.auto_deploy ? "on" : "off"}
+Created: ${site.created_at}${site.error_message ? `\nError: ${site.error_message}` : ""}`;
+}
+
+/**
+ * Formats one row of the site list: everything needed to pick a site out of
+ * several and address it with the other site tools.
+ * @param site - The site object to format
+ * @returns One-line site summary
+ */
+export function formatSiteListItem(site: Site): string {
+	const parts = [
+		`${site.name}`,
+		`id: ${site.id}`,
+		`slug: ${site.slug}`,
+		`status: ${site.status}`,
+		`starter: ${site.starter}`,
+	];
+	if (site.public_url) parts.push(`served at: ${site.public_url}`);
+	if (site.hosting_mode) parts.push(`hosting: ${site.hosting_mode}`);
+	if (site.locales?.length) {
+		parts.push(`languages: ${site.locales.join(", ")}`);
+	}
+	parts.push(
+		`repository: ${site.repository_id || "none"}`,
+		`environment: ${site.environment_id || "pending"}`,
+	);
+	if (site.status === "error" && site.error_message) {
+		parts.push(`error: ${site.error_message}`);
+	}
+	return `- ${parts.join(" · ")}`;
 }
 
 /**

@@ -1,10 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { mockGet, mockPost } = vi.hoisted(() => ({
+	mockGet: vi.fn(),
+	mockPost: vi.fn(),
+}));
 
 vi.mock("./api-client", () => ({
 	apiClient: {
 		instance: {
-			get: vi.fn(),
-			post: vi.fn(),
+			get: mockGet,
+			post: mockPost,
 			put: vi.fn(),
 			patch: vi.fn(),
 			delete: vi.fn(),
@@ -12,12 +17,16 @@ vi.mock("./api-client", () => ({
 	},
 }));
 
+import type { Site } from "./site-api";
 import {
 	collectionRelativeEntry,
 	duplicateSlug,
+	ensureSiteWorkspaceFolder,
 	isReservedSiteSlug,
 	isValidSiteSlug,
 	SITE_SLUG_MAX_LENGTH,
+	SITE_WORKSPACE_DIR,
+	siteWorkspaceDir,
 	slugifySiteName,
 } from "./site-api";
 
@@ -119,5 +128,128 @@ describe("duplicateSlug", () => {
 		const copy = duplicateSlug("c".repeat(SITE_SLUG_MAX_LENGTH));
 		expect(copy.length).toBe(SITE_SLUG_MAX_LENGTH);
 		expect(copy.endsWith("-copy")).toBe(true);
+	});
+});
+
+// ── The site's workspace folder (what "edit with AI" attaches to) ─────────────
+
+function siteFixture(overrides: Partial<Site> = {}): Site {
+	return {
+		id: "site-1",
+		project_id: "proj-1",
+		name: "Landing",
+		slug: "landing",
+		starter: "minimal",
+		repository_id: null,
+		environment_id: "env-1",
+		status: "ready",
+		hosting_mode: "interstorm",
+		domain: null,
+		public_url: null,
+		locales: [],
+		default_locale: "en",
+		auto_deploy: false,
+		ingest_node_id: null,
+		error_message: null,
+		created_by: null,
+		created_at: "2026-12-01T00:00:00Z",
+		updated_at: "2026-12-01T00:00:00Z",
+		...overrides,
+	};
+}
+
+function folderFixture(id: string, path: string) {
+	return { id, path, created_at: "2026-12-01T00:00:00Z" };
+}
+
+function folderPage(
+	items: ReturnType<typeof folderFixture>[],
+	nextCursor: string | null = null,
+) {
+	return {
+		data: {
+			success: true,
+			data: { items, page_size: 100, next_cursor: nextCursor },
+		},
+	};
+}
+
+describe("siteWorkspaceDir", () => {
+	it("names the slug directory the provisioner scaffolded the site into", () => {
+		expect(siteWorkspaceDir({ slug: "landing" })).toBe(
+			`${SITE_WORKSPACE_DIR}/landing`,
+		);
+	});
+});
+
+describe("ensureSiteWorkspaceFolder", () => {
+	beforeEach(() => {
+		mockGet.mockReset();
+		mockPost.mockReset();
+	});
+
+	// A site provisioned before the workspace registration existed carries no
+	// folder row, and an environment the user added a folder to carries two —
+	// both make the server's own folder pick ambiguous, which is the
+	// "environment folder not found" the entry used to die on.
+	it("returns the folder that already points at the site's directory", async () => {
+		mockGet.mockResolvedValue(
+			folderPage([
+				folderFixture("fold-other", "/home/interstorm/other"),
+				folderFixture("fold-site", `${SITE_WORKSPACE_DIR}/landing`),
+			]),
+		);
+
+		await expect(
+			ensureSiteWorkspaceFolder("proj-1", siteFixture()),
+		).resolves.toBe("fold-site");
+		expect(mockPost).not.toHaveBeenCalled();
+	});
+
+	it("creates the missing folder row on the site's directory", async () => {
+		mockGet.mockResolvedValue(folderPage([]));
+		mockPost.mockResolvedValue({
+			data: {
+				success: true,
+				data: folderFixture("fold-new", `${SITE_WORKSPACE_DIR}/landing`),
+			},
+		});
+
+		await expect(
+			ensureSiteWorkspaceFolder("proj-1", siteFixture()),
+		).resolves.toBe("fold-new");
+		expect(mockPost).toHaveBeenCalledWith(
+			"/projects/proj-1/environments/env-1/folders",
+			{ path: `${SITE_WORKSPACE_DIR}/landing` },
+		);
+	});
+
+	it("walks the cursor before deciding the folder is absent", async () => {
+		mockGet
+			.mockResolvedValueOnce(
+				folderPage([folderFixture("fold-1", "/home/interstorm/first")], "c2"),
+			)
+			.mockResolvedValueOnce(
+				folderPage([folderFixture("fold-2", `${SITE_WORKSPACE_DIR}/landing`)]),
+			);
+
+		await expect(
+			ensureSiteWorkspaceFolder("proj-1", siteFixture()),
+		).resolves.toBe("fold-2");
+		expect(mockGet).toHaveBeenCalledTimes(2);
+		expect(mockPost).not.toHaveBeenCalled();
+	});
+
+	// No environment means nothing to attach: the session starts the way it did
+	// for a site that is still being provisioned.
+	it("does nothing for a site without an environment", async () => {
+		await expect(
+			ensureSiteWorkspaceFolder(
+				"proj-1",
+				siteFixture({ environment_id: null }),
+			),
+		).resolves.toBeNull();
+		expect(mockGet).not.toHaveBeenCalled();
+		expect(mockPost).not.toHaveBeenCalled();
 	});
 });

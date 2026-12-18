@@ -58,11 +58,27 @@ vi.mock("../../tools/search-tools.js", () => ({
 		.mockResolvedValue({ content: [{ type: "text", text: "ok" }] }),
 }));
 vi.mock("../../tools/site-tools.js", () => ({
+	SITE_TOOL_NAMES: [
+		"list_sites",
+		"get_site",
+		"create_site",
+		"duplicate_site",
+		"commit_site",
+		"generate_site_image",
+		"list_site_collections",
+		"read_site_entry",
+		"write_site_entry",
+	],
 	getSiteTools: vi.fn(() => [
+		{ name: "list_sites" },
+		{ name: "get_site" },
 		{ name: "create_site" },
 		{ name: "duplicate_site" },
 		{ name: "commit_site" },
 		{ name: "generate_site_image" },
+		{ name: "list_site_collections" },
+		{ name: "read_site_entry" },
+		{ name: "write_site_entry" },
 	]),
 	handleSiteTool: vi
 		.fn()
@@ -210,7 +226,7 @@ import { handleProjectMemberTool } from "../../tools/member-tools.js";
 import { handleProjectTool } from "../../tools/project-tools.js";
 import { handleRepoTool } from "../../tools/repo-tools.js";
 import { handleSearchTool } from "../../tools/search-tools.js";
-import { handleSiteTool } from "../../tools/site-tools.js";
+import { handleSiteTool, SITE_TOOL_NAMES } from "../../tools/site-tools.js";
 import { handleSprintTool } from "../../tools/sprint-tools.js";
 import { handleTaskActivityTool } from "../../tools/task-activity-tools.js";
 import { handleTaskTool } from "../../tools/task-tools.js";
@@ -264,6 +280,8 @@ describe("getAllTools", () => {
 		expect(names).toContain("list_doc_activities");
 		expect(names).toContain("list_repositories");
 		expect(names).toContain("create_site");
+		expect(names).toContain("list_sites");
+		expect(names).toContain("write_site_entry");
 		expect(names).toContain("workspace_prepare");
 		expect(names).toContain("read_conversation");
 		expect(names).toContain("web_search");
@@ -434,6 +452,21 @@ describe("handleToolCall – search tool routing", () => {
 });
 
 describe("handleToolCall – site tool routing", () => {
+	it.each(
+		SITE_TOOL_NAMES,
+	)("routes %s to handleSiteTool on the api client", async (name) => {
+		// One list drives it: a site tool declared but not routed would
+		// answer "Unknown tool" to an agent that can see it in the list.
+		expect(getAllTools().map((t) => t.name)).toContain(name);
+		vi.mocked(handleSiteTool).mockClear();
+		await handleToolCall(makeRequest(name, { projectId: "p1" }), stubClients);
+		expect(handleSiteTool).toHaveBeenCalledWith(
+			name,
+			{ projectId: "p1" },
+			stubClients.apiClient,
+		);
+	});
+
 	it("routes create_site to handleSiteTool", async () => {
 		await handleToolCall(
 			makeRequest("create_site", {

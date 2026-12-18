@@ -25,6 +25,22 @@ the released version with its date.
 
 ## [Unreleased]
 
+### Added
+
+- **The Sites block is visible to an agent.** Every site tool on the Interstorm PRO MCP
+  server addresses a site by id, and there was no way to find one: the tool text told the
+  model to ask the user for a UUID, so "copy this site" and "fix the hero on my blog"
+  both stalled on a human reading an address bar. `list_sites` pages through the same
+  `GET /api/v1/projects/:projectId/sites` the Sites screens use (`search`, `statuses`),
+  answering one line per site with its id, status, address, hosting, languages and links,
+  and `get_site` reads one site whole — including the reason provisioning failed, which is
+  how an agent learns a site is not live yet instead of saying it is. The CMS content trio
+  `list_site_collections` / `read_site_entry` / `write_site_entry` runs content edits over the
+  endpoints the in-product editor uses, so the collection's real schema validates a write
+  before it lands and a linked repository gets the commit; a markdown file's body is left
+  exactly as it is, so prose is still edited in the workspace. The reads sit on the project's
+  `sites:read` action, the writes on `sites:write`, as the screens do. See `apps/mcp/CHANGELOG.md`.
+
 ### Fixed
 
 - **An install that hosts a site now upgrades to 1.0.2 instead of restarting forever.**
@@ -40,6 +56,15 @@ the released version with its date.
   on the bad image recover on their own once a fixed api boots — the runner records a
   filename only after it commits, so the migration was never marked applied and simply
   replays.
+- **"Edit with AI" on a site no longer stops at `environment folder not found`.** A chat
+  session takes its working directory from the environment's folder rows, and when the caller
+  names no folder it accepts the choice only if exactly one row exists. A site provisioned
+  before the workspace folder was registered has none, and an environment where someone added
+  a second folder is ambiguous — both cases refused the session before it started, so a site
+  could not be handed to an agent from its own page. The site panel now resolves the site's
+  workspace directory (`/home/interstorm/workspaces/<slug>`), creating the folder row when it
+  is missing, and passes that folder's id: the agent is pointed at the site it was asked to
+  edit rather than at whichever single folder happens to be registered.
 
 ### Changed
 

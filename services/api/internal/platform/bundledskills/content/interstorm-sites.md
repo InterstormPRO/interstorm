@@ -1,10 +1,10 @@
 ---
 name: interstorm-sites
-description: Build and restyle an Astro site in Interstorm PRO's Sites section — scaffold a starter, duplicate a ready site as a variant, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to redesign or "make it prettier", to branch a site into a second version, to add a section, form or page to an existing site, to serve the site in a second language, or to fix a site whose build broke.
+description: Build and restyle an Astro site in Interstorm PRO's Sites section — find an existing site with list_sites, scaffold a starter, duplicate a ready site as a variant, edit its pages and content collections, design something that doesn't look like a template, draw its pictures, then land the change with commit_site. Use when asked to create a landing page, corporate site, blog or portfolio, to find out which sites a project has or what state one is in, to redesign or "make it prettier", to branch a site into a second version, to add a section, form or page to an existing site, to edit a site's CMS content, to serve the site in a second language, or to fix a site whose build broke.
 compatibility: Requires Interstorm PRO MCP server. Run /interstorm-setup if Interstorm PRO tools are not available.
 ---
 
-You are working on an Astro site hosted in Interstorm PRO. A site is an Astro project living in its own static environment, mirrored to a Git repository: **the repository is the source of truth, the workspace is a checkout of it**, and a published version is always a commit. Use Interstorm PRO MCP tools for the site's own actions (`create_site`, `duplicate_site`, `generate_site_image`, `commit_site`) and the environment's file/terminal tools for editing.
+You are working on an Astro site hosted in Interstorm PRO. A site is an Astro project living in its own static environment, mirrored to a Git repository: **the repository is the source of truth, the workspace is a checkout of it**, and a published version is always a commit. Use Interstorm PRO MCP tools for the site's own actions (`list_sites`, `get_site`, `create_site`, `duplicate_site`, `generate_site_image`, `commit_site`, and the CMS content tools `list_site_collections`, `read_site_entry`, `write_site_entry`) and the environment's file/terminal tools for editing.
 
 **Never report a site as live from an edit alone.** An uncommitted workspace publishes as nothing; say which of the three states you left it in — edited, committed, or deployed.
 
@@ -22,7 +22,7 @@ You are working on an Astro site hosted in Interstorm PRO. A site is an Astro pr
 | Pictures | `public/images/` — served at `/images/<file>` |
 | Styles | the starter's global stylesheet imported from the base layout, plus per-component `<style>` blocks |
 
-A site you did not create in this conversation has an id you need: ask for it, take it from `create_site`'s or `duplicate_site`'s reply, or read it off the site's URL (`…/projects/{projectId}/sites/{siteId}`). Provisioning takes a while — the entry points only answer for a site in status `ready`.
+A site you did not create in this conversation still has an id you can look up: call `list_sites` (narrow it with `search` on the name or slug, or `statuses`) and take the id from the row — never invent one, and never make the user paste a UUID they can read off a screen themselves. `get_site` answers the questions about one site: whether provisioning finished (`ready`), whether it failed (`error`, with the reason), and what repository, environment, domain and languages it has. The entry points only answer for a site in status `ready`, so check before you write.
 
 When the ask is a variant of a site that already exists ("same site, different brand", "a second landing for the other segment"), use `duplicate_site` instead of scaffolding and rebuilding: it copies the workspace files into a new site with its own environment and leaves the original's domain, public address, auto-deploy and lead intake behind. The repository it can push to has to exist first — the user creates and links it, since the product cannot create repositories in the providers.
 
@@ -62,6 +62,8 @@ Draw what the page needs with `generate_site_image` (the instance's configured i
 
 Anything the owner will want to change without you — page copy, plans, posts, case studies, testimonials, nav labels — belongs in a content collection entry so it shows up in the CMS editor. Check the schema first and write fields that satisfy it; add a field to the schema only when the design genuinely needs one, and keep it optional so existing entries still parse. Reuse the starter's existing collections before creating a new one.
 
+`list_site_collections` is that check, in the site's own words: the collections it has, the fields each one's real schema requires, and the entry files present. `read_site_entry` reads one entry's data, `write_site_entry` creates or updates one — the schema is validated inside the site's environment before anything is written, and with a repository linked the save is committed and pushed, which is what auto-deploy republishes from. Prefer them over hand-editing files under `src/content/`: a refused save quotes the field instead of leaving a file the build chokes on. One limit — these tools carry the entry's **data**, not a markdown file's body: a save leaves the prose exactly as the file has it, so write or rewrite an article's text with the workspace file tools and use the entry tools for its frontmatter. `CONTENT_ENTRY_INVALID` means the schema said no: fix the field, do not retry the same payload.
+
 A lead-capture form posts to the site's lead intake webhook (its URL and token come from the site's **Leads** panel — ask the user for them; a token cannot be read through the tools). Keep the form fields to the minimum the request needs and let the site's own honeypot/timing settings be as configured.
 
 ## Step 6 — Several languages on one site
@@ -95,5 +97,6 @@ Report back: what the visitor now sees, which files/collections you touched, the
 
 ## Tool reference
 
-**Sites:** `create_site` (starter, slug, optional `repositoryId`) · `duplicate_site` (name, slug, optional `repositoryId`; copies a `ready` site's files, not its domain or lead intake) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
+**Sites:** `list_sites` (find a site and its id; `search`, `statuses`) · `get_site` (one site's state: status, the error reason, repository, environment, domain, languages) · `create_site` (starter, slug, optional `repositoryId`) · `duplicate_site` (name, slug, optional `repositoryId`; copies a `ready` site's files, not its domain or lead intake) · `generate_site_image` (prompt, name, size → library url) · `commit_site` (message; pushes and triggers auto-deploy)
+**Site content (the CMS):** `list_site_collections` (collections, the schema each really enforces, the entries it holds) · `read_site_entry` (one entry's data) · `write_site_entry` (create or update an entry's data; schema-validated, auto-committed, a markdown body left untouched)
 **Around a site:** `list_repositories` · environment file and terminal tools (read, edit, `npm run build`)

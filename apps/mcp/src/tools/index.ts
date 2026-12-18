@@ -80,7 +80,7 @@ import { getProjectTools, handleProjectTool } from "./project-tools.js";
 import { getRAGTools, handleRAGTool, RAG_TOOL_NAMES } from "./rag-tools.js";
 import { getRepoTools, handleRepoTool } from "./repo-tools.js";
 import { getSearchTools, handleSearchTool } from "./search-tools.js";
-import { getSiteTools, handleSiteTool } from "./site-tools.js";
+import { getSiteTools, handleSiteTool, SITE_TOOL_NAMES } from "./site-tools.js";
 import { getSprintTools, handleSprintTool } from "./sprint-tools.js";
 import { getSQLTools, handleSQLTool, SQL_TOOL_NAMES } from "./sql-tools.js";
 import {
@@ -248,17 +248,15 @@ export async function handleToolCall(
 			return handleSearchTool(name, args, clients.apiClient, clients.docClient);
 		}
 
-		// Site tools (the project's Astro sites — the Sites section). Creation
-		// is the agent entry over the same endpoint the UI wizard posts to;
-		// duplicate_site copies an existing site, commit_site lands an editing
-		// turn on the repository and generate_site_image draws into the site's
-		// picture library.
-		if (
-			name === "create_site" ||
-			name === "duplicate_site" ||
-			name === "commit_site" ||
-			name === "generate_site_image"
-		) {
+		// Site tools (the project's Astro sites — the Sites section). The reads
+		// come first because they are what makes a site findable: every write
+		// addresses one by ID. create_site scaffolds a new site over the same
+		// endpoint the UI wizard posts to, duplicate_site copies an existing one,
+		// commit_site lands an editing turn on the repository,
+		// generate_site_image draws into the site's picture library, and the
+		// content trio reads/writes the CMS collections through the endpoints the
+		// in-product editor uses.
+		if ((SITE_TOOL_NAMES as readonly string[]).includes(name)) {
 			return handleSiteTool(name, args, clients.apiClient);
 		}
 

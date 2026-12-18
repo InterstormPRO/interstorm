@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import { apiClient } from "./api-client";
 import type { SuccessEnvelope } from "./api-error";
+import { addFolder, listFolders } from "./environment-api";
 
 // Mirrors environment-api.ts's structure: types, REST functions, and
 // queryOptions(...) factories — the Sites section of a project's Astro
@@ -229,6 +230,50 @@ export async function retrySite(
 // The "edit with AI" entry quotes it so the agent works on the real project
 // instead of the environment's default folder.
 export const SITE_WORKSPACE_DIR = "/home/interstorm/workspaces";
+
+// The site's own project directory inside its environment — one per site,
+// named by its slug (the provisioner's `siteProjectDirRoot + "/" + slug`).
+export function siteWorkspaceDir(site: Pick<Site, "slug">): string {
+	return `${SITE_WORKSPACE_DIR}/${site.slug}`;
+}
+
+// ensureSiteWorkspaceFolder returns the id of the environment folder row that
+// points at the site's project, creating it when it is missing.
+//
+// A chat session on a static environment needs exactly one folder: the API
+// auto-selects the environment's sole folder and otherwise fails with
+// ErrFolderNotFound ("environment folder not found") — for a site provisioned
+// before the workspace registration existed (no folder row at all) and for an
+// environment whose user added a second folder (ambiguous). Passing the site's
+// folder explicitly answers both, and creating the row repairs old sites the
+// first time anybody hands one to an agent.
+//
+// Throws with the API's own error when the folder can be neither read nor
+// created — the caller decides whether to start the session without it.
+export async function ensureSiteWorkspaceFolder(
+	projectId: string,
+	site: Site,
+): Promise<string | null> {
+	if (!site.environment_id) return null;
+	const dir = siteWorkspaceDir(site);
+	let cursor: string | undefined;
+	// Folders page by cursor; the bound only stops a malformed next_cursor
+	// from spinning, since no real environment carries this many folders.
+	for (let page = 0; page < 5; page += 1) {
+		const list = await listFolders(projectId, site.environment_id, {
+			pageSize: 100,
+			...(cursor ? { cursor } : {}),
+		});
+		const existing = list.items.find((folder) => folder.path === dir);
+		if (existing) return existing.id;
+		if (!list.next_cursor) break;
+		cursor = list.next_cursor;
+	}
+	const created = await addFolder(projectId, site.environment_id, {
+		path: dir,
+	});
+	return created.id;
+}
 
 // ── Content (the CMS editor over the site's Astro content collections) ────────
 

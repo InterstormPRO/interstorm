@@ -104,11 +104,44 @@ export interface Site {
 	environment_id?: string | null;
 	/** creating → provisioning → ready, or error when provisioning failed. */
 	status: string;
+	/** Where the built site is served: 'interstorm' (the instance host) or
+	 *  'external' (a user-managed server through the publish targets). */
+	hosting_mode?: string;
+	/** The connected custom domain, null until the site is given one. */
+	domain?: string | null;
+	/** The address the site actually serves on — the instance host or domain. */
+	public_url?: string | null;
+	/** When true, every push into the site's repository rebuilds and ships. */
+	auto_deploy?: boolean;
+	/** The site's language set; empty for a single-language site. */
+	locales?: string[];
+	/** The locale served without a URL prefix; '' until languages are chosen. */
+	default_locale?: string;
 	ingest_node_id?: string | null;
 	error_message?: string | null;
 	created_by?: string | null;
 	created_at: string;
 	updated_at: string;
+}
+
+/**
+ * One Astro content collection as the CMS sees it (dto.ContentCollectionResponse):
+ * the collection's Zod schema dumped into JSON-Schema form plus its entry
+ * paths. `entry_paths` are PROJECT-relative ("src/content/posts/intro.md"),
+ * while the entry read and write endpoints take a path relative to the
+ * collection — trim the `src/content/<collection>/` prefix before sending one.
+ */
+export interface SiteContentCollection {
+	name: string;
+	schema: Record<string, unknown>;
+	entry_paths: string[];
+}
+
+/** One content entry read live from the site (dto.ContentEntryResponse). */
+export interface SiteContentEntry {
+	collection: string;
+	path: string;
+	data: Record<string, unknown>;
 }
 
 export interface CreateSiteInput {

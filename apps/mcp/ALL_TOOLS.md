@@ -146,12 +146,17 @@ A project's team mailboxes and the customer requests that arrive in them. Everyt
 
 A request is a customer's letter, not a task: `task_id` says whether one was made from it. Letters kept as `headers_only` are reported as "not stored" rather than empty - their contents must not be guessed. Automatic replies (out of office, bounces) are labelled.
 
-### 18. Sites (4 tools)
-The project's Astro sites - the Sites section in the web UI. Creation is the agent entry over the same `POST /api/v1/projects/:projectId/sites` the wizard posts to, so both funnels share one service path; the project's `sites:write` action decides who may call it.
+### 18. Sites (9 tools)
+The project's Astro sites - the Sites section in the web UI. The two read tools are what makes a site findable without a human pasting a UUID: every other site tool addresses one by id. Creation is the agent entry over the same `POST /api/v1/projects/:projectId/sites` the wizard posts to, so both funnels share one service path; the project's `sites:write` action decides who may write, `sites:read` who may read.
+- `list_sites` - One page of the project's sites - name, id, slug, status, starter, where it serves, hosting, languages, repository and environment - optionally narrowed by `search` (name/slug) or `statuses`. This is where a site id comes from
+- `get_site` - One site's full state: status, provisioning error, linked repository and environment, hosting mode, custom domain, public address, languages, auto-deploy. The way to check a create/duplicate finished before telling anyone a site is live
 - `create_site` - Scaffold a site from an official Astro starter (`minimal`, `blog`, `portfolio`, `marks`), optionally linked to a repository from `list_repositories`; provisioning runs asynchronously and the reply carries the site's status (`creating`/`provisioning` - in progress, `ready` - live, `error` - the failure and where to retry it)
 - `duplicate_site` - Copy a ready site's project files into a new site with its own environment; the copy keeps the starter and gets none of the original's domain, public address, auto-deploy switch or lead intake, and its repository has to be one the user created beforehand (`SITE_NOT_READY` when the source is still provisioning, `SITE_SLUG_TAKEN` on a slug the project already uses)
 - `commit_site` - Commit the site workspace and push it to the linked repository, the landing step of an editing turn; unlike `git_push` it targets the default branch because the push is the release, and auto-deploy republishes from it (`committed: false` when the tree was already clean, `SITE_NO_REPOSITORY` when no repository is linked)
 - `generate_site_image` - Draw a picture with the instance's image provider into the site's `public/images` library and return its url for content to reference; `IMAGE_PROVIDER_NOT_CONFIGURED` means the admin has to configure a provider first
+- `list_site_collections` - The site's Astro content collections with the fields each one expects (its real Zod schema, dumped to JSON-Schema) and the entry files it holds - the CMS editor's own view, and the starting point for any content edit
+- `read_site_entry` - One entry's data: the JSON payload of a `.json` file or the frontmatter fields of a markdown one (`src/content/<collection>/...` paths from `list_site_collections` are accepted as they are)
+- `write_site_entry` - Create or update one entry's data. The site's own schema validates it inside the environment before anything is written, and a linked repository gets a commit and push, so auto-deploy republishes (`CONTENT_ENTRY_INVALID` quotes the field the schema refused). A markdown file's body is left untouched - write prose as a workspace file
 
 ### 19. Meetings (3 tools)
 A project's video meetings - the Meetings page and the calendar's meeting chips in the web UI. The tools post the same `/api/v1/projects/:projectId/meetings` routes the page uses, so the project's `meetings:write` action decides what an agent may do and a workspace with meetings switched off refuses every call.
@@ -163,8 +168,8 @@ Booking and reading is the whole surface here: joining a room, recording, the tr
 
 ## Statistics
 
-- **Total Tools**: 145 MCP tools
-- **Categories**: 20 different categories
+- **Total Tools**: 152 MCP tools
+- **Categories**: 19 different categories
 - **API Endpoints Covered**: 80+ endpoints
 
 ## API Endpoints by Category
@@ -284,9 +289,15 @@ Booking and reading is the whole surface here: joining a room, recording, the tr
 - POST /api/v1/projects/:projectId/mail/threads/:threadId/messages
 
 ### Sites
+- GET /api/v1/projects/:projectId/sites/?page=&page_size=&search=&statuses=
 - POST /api/v1/projects/:projectId/sites
+- GET /api/v1/projects/:projectId/sites/:siteId
+- POST /api/v1/projects/:projectId/sites/:siteId/duplicate
 - POST /api/v1/projects/:projectId/sites/:siteId/commit
 - POST /api/v1/projects/:projectId/sites/:siteId/images/generate
+- GET /api/v1/projects/:projectId/sites/:siteId/content/collections
+- GET /api/v1/projects/:projectId/sites/:siteId/content/:collection/entry?path=
+- PUT /api/v1/projects/:projectId/sites/:siteId/content/:collection/entry?path=
 
 ### Meetings
 - GET /api/v1/projects/:projectId/meetings/?filter=&source_task_id=&limit=&cursor=

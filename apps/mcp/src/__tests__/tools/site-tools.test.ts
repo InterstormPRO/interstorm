@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { getSiteTools, handleSiteTool } from "../../tools/site-tools.js";
+import {
+	getSiteTools,
+	handleSiteTool,
+	SITE_TOOL_NAMES,
+} from "../../tools/site-tools.js";
 
 const site = {
 	id: "s1",
@@ -20,6 +24,15 @@ const site = {
 
 function makeClient(overrides: Record<string, any> = {}) {
 	return {
+		listSites: vi.fn().mockResolvedValue({
+			items: [
+				{ ...site, status: "ready", environment_id: "e1" },
+				{ ...site, id: "s2", name: "Beta", slug: "beta" },
+			],
+			total: 2,
+			nextCursor: null,
+		}),
+		getSite: vi.fn().mockResolvedValue({ ...site, status: "ready" }),
 		createSite: vi.fn().mockResolvedValue(site),
 		duplicateSite: vi.fn().mockResolvedValue({
 			...site,
@@ -32,6 +45,34 @@ function makeClient(overrides: Record<string, any> = {}) {
 			name: "hero.png",
 			url: "/images/hero.png",
 			size: 2048,
+		}),
+		listSiteCollections: vi.fn().mockResolvedValue({
+			collections: [
+				{
+					name: "posts",
+					schema: {
+						type: "object",
+						properties: {
+							title: { type: "string" },
+							draft: { type: "boolean" },
+							kind: { type: "string", enum: ["article", "note"] },
+						},
+						required: ["title"],
+					},
+					entry_paths: ["src/content/posts/hello.md"],
+				},
+			],
+			dumped_at: "2026-12-18T00:00:00Z",
+		}),
+		getSiteEntry: vi.fn().mockResolvedValue({
+			collection: "posts",
+			path: "hello.md",
+			data: { title: "Hello" },
+		}),
+		saveSiteEntry: vi.fn().mockResolvedValue({
+			collection: "posts",
+			path: "hello.md",
+			data: { title: "Hello again" },
 		}),
 		...overrides,
 	} as any;
@@ -46,19 +87,44 @@ function siteTool(name: string) {
 // ---------------------------------------------------------------------------
 
 describe("getSiteTools", () => {
-	it("returns exactly 4 tools", () => {
-		expect(getSiteTools()).toHaveLength(4);
+	it("returns exactly 9 tools", () => {
+		expect(getSiteTools()).toHaveLength(9);
+	});
+
+	it("declares a tool for every name the router dispatches", () => {
+		// A name in SITE_TOOL_NAMES without a tool here is invisible to an
+		// agent; a tool missing from it throws "Unknown site tool" on call.
+		expect(getSiteTools().map((tool) => tool.name)).toEqual([
+			...SITE_TOOL_NAMES,
+		]);
+	});
+
+	it("leads with list_sites, which is where every other tool's siteId comes from", () => {
+		const tool = getSiteTools()[0];
+		expect(tool.name).toBe("list_sites");
+		const schema = tool.inputSchema as any;
+		expect(schema.required).toEqual(["projectId"]);
+		expect(Object.keys(schema.properties)).toEqual(
+			expect.arrayContaining(["search", "statuses", "cursor", "pageSize"]),
+		);
+	});
+
+	it("exposes get_site on the site coordinates alone", () => {
+		expect(siteTool("get_site").inputSchema.required).toEqual([
+			"projectId",
+			"siteId",
+		]);
 	});
 
 	it("includes create_site with required projectId, name and slug", () => {
-		const tool = getSiteTools()[0];
+		const tool = siteTool("create_site");
 		expect(tool.name).toBe("create_site");
 		const schema = tool.inputSchema as any;
 		expect(schema.required).toEqual(["projectId", "name", "slug"]);
 	});
 
 	it("offers exactly the starters the site service supports", () => {
-		const schema = getSiteTools()[0].inputSchema as any;
+		const schema = siteTool("create_site").inputSchema as any;
 		// Mirrors services/api/internal/service/site's supportedStarters:
 		// anything else is refused with STARTER_UNSUPPORTED server-side.
 		expect(schema.properties.starter.enum).toEqual([
@@ -99,6 +165,129 @@ describe("getSiteTools", () => {
 			"name",
 			"slug",
 		]);
+	});
+
+	it("exposes the content trio on the collection and entry address", () => {
+		expect(siteTool("list_site_collections").inputSchema.required).toEqual([
+			"projectId",
+			"siteId",
+		]);
+		expect(siteTool("read_site_entry").inputSchema.required).toEqual([
+			"projectId",
+			"siteId",
+			"collection",
+			"path",
+		]);
+		expect(siteTool("write_site_entry").inputSchema.required).toEqual([
+			"projectId",
+			"siteId",
+			"collection",
+			"path",
+			"data",
+		]);
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleSiteTool – list_sites / get_site
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – list_sites", () => {
+	it("reads the project's sites with the filters it was given", async () => {
+		const client = makeClient();
+		await handleSiteTool(
+			"list_sites",
+			{ projectId: "p1", search: "alpha", statuses: ["ready"], pageSize: 10 },
+			client,
+		);
+		expect(client.listSites).toHaveBeenCalledWith("p1", {
+			cursor: undefined,
+			pageSize: 10,
+			search: "alpha",
+			statuses: ["ready"],
+		});
+	});
+
+	it("drops empty filters instead of sending them", async () => {
+		const client = makeClient();
+		await handleSiteTool("list_sites", { projectId: "p1" }, client);
+		expect(client.listSites).toHaveBeenCalledWith("p1", {
+			cursor: undefined,
+			pageSize: undefined,
+		});
+	});
+
+	it("prints one line per site with the id the other tools need", async () => {
+		const result = await handleSiteTool(
+			"list_sites",
+			{ projectId: "p1" },
+			makeClient(),
+		);
+		const text = result.content[0].text;
+		expect(text).toContain("Sites:");
+		expect(text).toContain("Alpha Site");
+		expect(text).toContain("id: s1");
+		expect(text).toContain("Beta");
+	});
+
+	it("names the cursor when the project holds more pages", async () => {
+		const client = makeClient({
+			listSites: vi.fn().mockResolvedValue({
+				items: [site],
+				total: 60,
+				nextCursor: "2",
+			}),
+		});
+		const result = await handleSiteTool(
+			"list_sites",
+			{ projectId: "p1" },
+			client,
+		);
+		expect(result.content[0].text).toContain(
+			'list_sites again with cursor="2"',
+		);
+	});
+
+	it("throws when the project is not named", async () => {
+		await expect(
+			handleSiteTool("list_sites", {}, makeClient()),
+		).rejects.toThrow();
+	});
+});
+
+describe("handleSiteTool – get_site", () => {
+	it("reads one site by id and states its provisioning state", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"get_site",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(client.getSite).toHaveBeenCalledWith("p1", "s1");
+		expect(result.content[0].text).toContain("Site: Alpha Site");
+		expect(result.content[0].text).toContain("The site is ready");
+	});
+
+	it("surfaces the error reason of a site that never came up", async () => {
+		const client = makeClient({
+			getSite: vi.fn().mockResolvedValue({
+				...site,
+				status: "error",
+				error_message: "starter scaffold timed out",
+			}),
+		});
+		const result = await handleSiteTool(
+			"get_site",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain("starter scaffold timed out");
+	});
+
+	it("throws when the site is not named", async () => {
+		await expect(
+			handleSiteTool("get_site", { projectId: "p1" }, makeClient()),
+		).rejects.toThrow();
 	});
 });
 
@@ -376,6 +565,112 @@ describe("handleSiteTool – generate_site_image", () => {
 			handleSiteTool(
 				"generate_site_image",
 				{ projectId: "p1", siteId: "s1" },
+				makeClient(),
+			),
+		).rejects.toThrow();
+	});
+});
+
+// ---------------------------------------------------------------------------
+// handleSiteTool – the CMS content trio
+// ---------------------------------------------------------------------------
+
+describe("handleSiteTool – list_site_collections", () => {
+	it("prints each collection with the fields its schema enforces", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"list_site_collections",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(client.listSiteCollections).toHaveBeenCalledWith("p1", "s1");
+		const text = result.content[0].text;
+		expect(text).toContain("Collection: posts");
+		// required first, optional prefixed, enum values spelled out
+		expect(text).toContain("title: string");
+		expect(text).toContain("?draft: boolean");
+		expect(text).toContain("kind: article|note");
+		expect(text).toContain("src/content/posts/hello.md");
+	});
+
+	it("says there is nothing to edit rather than leaving an empty answer", async () => {
+		const client = makeClient({
+			listSiteCollections: vi.fn().mockResolvedValue({ collections: [] }),
+		});
+		const result = await handleSiteTool(
+			"list_site_collections",
+			{ projectId: "p1", siteId: "s1" },
+			client,
+		);
+		expect(result.content[0].text).toContain("no content collections yet");
+	});
+});
+
+describe("handleSiteTool – read_site_entry", () => {
+	it("reads the entry and says the markdown body is not in the payload", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"read_site_entry",
+			{ projectId: "p1", siteId: "s1", collection: "posts", path: "hello.md" },
+			client,
+		);
+		expect(client.getSiteEntry).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			"posts",
+			"hello.md",
+		);
+		expect(result.content[0].text).toContain('"title": "Hello"');
+		expect(result.content[0].text).toContain("read it from the site workspace");
+	});
+
+	it("throws when the entry path is missing", async () => {
+		await expect(
+			handleSiteTool(
+				"read_site_entry",
+				{ projectId: "p1", siteId: "s1", collection: "posts" },
+				makeClient(),
+			),
+		).rejects.toThrow();
+	});
+});
+
+describe("handleSiteTool – write_site_entry", () => {
+	it("saves the data the agent composed", async () => {
+		const client = makeClient();
+		const result = await handleSiteTool(
+			"write_site_entry",
+			{
+				projectId: "p1",
+				siteId: "s1",
+				collection: "posts",
+				path: "hello.md",
+				data: { title: "Hello again" },
+			},
+			client,
+		);
+		expect(client.saveSiteEntry).toHaveBeenCalledWith(
+			"p1",
+			"s1",
+			"posts",
+			"hello.md",
+			{ title: "Hello again" },
+		);
+		expect(result.content[0].text).toContain("Entry saved");
+		expect(result.content[0].text).toContain('"title": "Hello again"');
+	});
+
+	it("refuses a payload that is not an object", async () => {
+		await expect(
+			handleSiteTool(
+				"write_site_entry",
+				{
+					projectId: "p1",
+					siteId: "s1",
+					collection: "posts",
+					path: "hello.md",
+					data: "Hello again",
+				},
 				makeClient(),
 			),
 		).rejects.toThrow();

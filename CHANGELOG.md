@@ -23,6 +23,40 @@ So: cut a release, then add its entry below. Entries live under
 `## [Unreleased]` until the tag exists, at which point the heading is renamed to
 the released version with its date.
 
+## [Unreleased]
+
+### Fixed
+
+- **An install that hosts a site now upgrades to 1.0.2 instead of restarting forever.**
+  `000142_site_interstorm_hosting.sql` rewrote `sites.hosting_mode` from `paca` to
+  `interstorm` *before* dropping `ck_sites_hosting_mode`, so while the old set still
+  listed `('paca', 'external')` the `UPDATE` wrote a row the database refused: the
+  migration aborted, the api exited on `bootstrap: auto-migrate`, and `upgrade.sh`
+  left `interstorm-api-1` crash-looping with `realtime` and `agent-runner` never
+  starting. The constraint is now dropped first, then the data moves, then the
+  constraint is rebuilt around the new spelling. The statement order only breaks where
+  a `sites` row exists, which is why it survived every existing check: a fresh install
+  has an empty table, and the migration updates zero rows there. Installs already stuck
+  on the bad image recover on their own once a fixed api boots — the runner records a
+  filename only after it commits, so the migration was never marked applied and simply
+  replays.
+
+### Changed
+
+- **`latest` is no longer promotable on an untested schema upgrade.**
+  `scripts/upgrade-rehearsal.sh` builds the previous release's schema from that
+  release's own migration files, records each one in `schema_migrations` so the api
+  replays only what is genuinely new, seeds `scripts/upgrade-rehearsal-seed.sql` — the
+  rows a hosted install really holds, including two live sites sharing one slug and a
+  soft-deleted one — and boots the image under test against them. A run passes when the
+  api logs `schema migrations applied`, the ledger gained the new files, and the
+  post-upgrade data checks (rebuilt constraint, no retired spelling left, one live slug
+  per address, the renamed rows and the untouched ones each where they belong) all hold.
+  `v1.0.1` is the baseline permanently: it is the last release before the hosting
+  rename, so every migration real installs have been through since gets replayed. Both
+  `fork-images.yml` and `cd.yml` now gate their promotion of `:latest` on this job, so
+  downloading the images from GitHub yields a stack that starts.
+
 ## [1.0.2] — 2026-12-17
 
 ### Added

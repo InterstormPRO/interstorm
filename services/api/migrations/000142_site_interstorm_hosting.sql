@@ -22,9 +22,15 @@
 
 BEGIN;
 
+-- The constraint is dropped before the data moves, not after: while the old
+-- set still lists ('paca', 'external'), the UPDATE below writes a row the
+-- database refuses, and the whole migration aborts on any install that has a
+-- site on the built-in hosting. An empty sites table hides that ordering, so
+-- it only shows up on real data.
+ALTER TABLE sites DROP CONSTRAINT IF EXISTS ck_sites_hosting_mode;
+
 UPDATE sites SET hosting_mode = 'interstorm' WHERE hosting_mode = 'paca';
 
-ALTER TABLE sites DROP CONSTRAINT IF EXISTS ck_sites_hosting_mode;
 ALTER TABLE sites
     ADD CONSTRAINT ck_sites_hosting_mode CHECK (hosting_mode IN ('interstorm', 'external'));
 

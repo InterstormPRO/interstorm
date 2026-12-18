@@ -5,6 +5,8 @@ on:
     paths:
       - "scripts/install.sh"
       - "scripts/upgrade.sh"
+      - "scripts/upgrade-rehearsal.sh"
+      - "scripts/upgrade-rehearsal-seed.sql"
       - "scripts/build-images.sh"
       - "scripts/install-interstorm-skills.sh"
       - "scripts/tests/test_external_valkey.py"
@@ -76,7 +78,7 @@ jobs:
           fetch-depth: 1
 
       - name: Run shellcheck
-        run: shellcheck --shell=bash scripts/install.sh scripts/upgrade.sh scripts/build-images.sh scripts/install-interstorm-skills.sh
+        run: shellcheck --shell=bash scripts/install.sh scripts/upgrade.sh scripts/upgrade-rehearsal.sh scripts/build-images.sh scripts/install-interstorm-skills.sh
 
   # ---------------------------------------------------------------------------
   # 2. install.sh smoke test — runs the real script fully non-interactively

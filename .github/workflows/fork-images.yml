@@ -200,13 +200,52 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=${{ matrix.image }}
 
+  # ---------------------------------------------------------------------------
+  # 2. Upgrade rehearsal — the gate in front of `latest`.
+  #
+  # Every other check here starts from an empty database, and a migration that
+  # only breaks on rows a running install already has is invisible to them: that
+  # is exactly how 000142 shipped a restart loop to every install hosting a site.
+  # This job boots the freshly built api image against a database at the previous
+  # release's schema holding that kind of data, so a broken upgrade fails here
+  # instead of on the next host that runs upgrade.sh. See scripts/upgrade-rehearsal.sh.
+  # ---------------------------------------------------------------------------
+  upgrade-rehearsal:
+    name: Upgrade rehearsal (api)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: images
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Rehearse the database upgrade on the built image
+        env:
+          REHEARSAL_BASE_TAG: v1.0.1
+        run: |
+          set -euo pipefail
+          owner="$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          bash scripts/upgrade-rehearsal.sh \
+            "${REGISTRY}/${owner}/interstorm-api:sha-${GITHUB_SHA::7}"
+
   promote:
     name: Promote to latest
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Depends on the whole matrix: if any image failed, `latest` stays on the
-    # previous fully successful commit instead of a mixed set.
-    needs: images
+    # Depends on the whole matrix and on the rehearsal: if any image failed, or a
+    # working install could not be upgraded by this one, `latest` stays on the
+    # previous fully successful commit instead of a mixed or broken set.
+    needs: [images, upgrade-rehearsal]
 
     steps:
       - name: Set up Docker Buildx

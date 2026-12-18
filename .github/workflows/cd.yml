@@ -132,6 +132,49 @@ jobs:
           cache-to: type=gha,mode=max
 
   # ─────────────────────────────────────────────────────────────────────────────
+  # Upgrade rehearsal — the gate in front of this release's images
+  #
+  # Every other job here builds or publishes; none of them can see a migration
+  # that only fails on rows a running install already holds, because every test
+  # starts from an empty database. That blind spot is how 000142 shipped: it
+  # rewrote sites.hosting_mode before dropping the old CHECK constraint, so a
+  # healthy install came back from upgrade.sh in a restart loop. This job boots
+  # the release image against a database at the floor of the supported upgrade
+  # path, holding that kind of data, and promote-release waits for it.
+  #
+  # v1.0.1 stays the baseline on purpose: it is the last release before the
+  # hosting_mode rename, so the run replays every migration real installs have
+  # been through since. Moving it forward would shrink that coverage, not help.
+  # ─────────────────────────────────────────────────────────────────────────────
+  upgrade-rehearsal:
+    name: Upgrade rehearsal (api)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: api-image
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Rehearse the database upgrade on the release image
+        env:
+          REHEARSAL_BASE_TAG: v1.0.1
+          TAG_NAME: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          bash scripts/upgrade-rehearsal.sh \
+            "${REGISTRY}/interstormpro/interstorm-api:${TAG_NAME#v}"
+
+  # ─────────────────────────────────────────────────────────────────────────────
   # Realtime service image
   # ─────────────────────────────────────────────────────────────────────────────
   realtime-image:
@@ -883,6 +926,7 @@ jobs:
         build-acp-bridge,
         build-extension,
         release-assets,
+        upgrade-rehearsal,
       ]
     permissions:
       contents: write

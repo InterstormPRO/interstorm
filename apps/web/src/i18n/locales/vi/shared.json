@@ -99,6 +99,10 @@
 				"legendOverdue": "Quá hạn",
 				"legendToday": "Đến hạn hôm nay",
 				"legendDone": "Đã xong",
+				"scopeMyTasksLabel": "Tác vụ của tôi",
+				"scopeAllLabel": "Tất cả tác vụ",
+				"scopeMyTasks": "Đang hiển thị tác vụ của tôi",
+				"scopeAllActive": "Đang hiển thị tất cả tác vụ",
 				"partialMonth": "Không phải mọi tác vụ trong khoảng này đều được hiển thị.",
 				"day": {
 					"load_one": "{{count}} cuộc họp · {{hours}} giờ {{minutes}} phút",

@@ -101,6 +101,10 @@
 				"legendOverdue": "Просрочено",
 				"legendToday": "Срок сегодня",
 				"legendDone": "Выполнено",
+				"scopeMyTasksLabel": "Мои задачи",
+				"scopeAllLabel": "Все задачи",
+				"scopeMyTasks": "Показаны мои задачи",
+				"scopeAllActive": "Показаны все задачи",
 				"partialMonth": "Показаны не все задачи этого периода.",
 				"day": {
 					"load_one": "{{count}} встреча · {{hours}} ч {{minutes}} мин",

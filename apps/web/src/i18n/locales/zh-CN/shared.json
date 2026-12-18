@@ -99,6 +99,10 @@
 				"legendOverdue": "已逾期",
 				"legendToday": "今天到期",
 				"legendDone": "已完成",
+				"scopeMyTasksLabel": "我的任务",
+				"scopeAllLabel": "所有任务",
+				"scopeMyTasks": "显示我的任务",
+				"scopeAllActive": "显示所有任务",
 				"partialMonth": "未显示此时间段内的全部任务。",
 				"day": {
 					"load_one": "{{count}} 场会议 · {{hours}} 小时 {{minutes}} 分钟",

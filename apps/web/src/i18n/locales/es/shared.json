@@ -99,6 +99,10 @@
 				"legendOverdue": "Atrasadas",
 				"legendToday": "Vence hoy",
 				"legendDone": "Hechas",
+				"scopeMyTasksLabel": "Mis tareas",
+				"scopeAllLabel": "Todas las tareas",
+				"scopeMyTasks": "Mostrando mis tareas",
+				"scopeAllActive": "Mostrando todas las tareas",
 				"partialMonth": "No se muestran todas las tareas de este periodo.",
 				"day": {
 					"load_one": "{{count}} reunión · {{hours}} h {{minutes}} min",

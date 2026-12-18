@@ -99,6 +99,10 @@
 				"legendOverdue": "期限超過",
 				"legendToday": "今日が期限",
 				"legendDone": "完了",
+				"scopeMyTasksLabel": "自分のタスク",
+				"scopeAllLabel": "すべてのタスク",
+				"scopeMyTasks": "自分のタスクを表示中",
+				"scopeAllActive": "すべてのタスクを表示中",
 				"partialMonth": "この期間のタスクは一部のみ表示されています。",
 				"day": {
 					"load_one": "{{count}}件 · {{hours}}時間{{minutes}}分",

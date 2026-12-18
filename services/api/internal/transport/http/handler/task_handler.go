@@ -1010,6 +1010,11 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Admin scope: when scope=all, the caller wants every task in the projects
+	// they belong to, not just the ones assigned to them. The repository still
+	// applies IAM scope per project, so a non-admin cannot escalate.
+	scopeAll := r.URL.Query().Get("scope") == "all"
+
 	// The list view keeps its ten-row page; the calendar asks for a whole grid at
 	// once, because paging a month through importance order is what made the grid
 	// under-report the workload it was drawing.
@@ -1055,6 +1060,10 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 	// Resolve the caller's project_members.id in each project — task
 	// assignment is stored by member ID, not user ID. Capped so a caller
 	// belonging to many projects can't fan out unbounded concurrent lookups.
+	//
+	// When scope=all (admin mode), we resolve every member in the project so
+	// the query can see tasks assigned to anyone; otherwise we resolve only the
+	// caller's own member ID.
 	g, gctx := errgroup.WithContext(r.Context())
 	g.SetLimit(assignedToMeMemberLookupConcurrency)
 	var mu sync.Mutex
@@ -1067,13 +1076,28 @@ func (h *TaskHandler) ListAssignedToMe(w http.ResponseWriter, r *http.Request) {
 			if listErr != nil {
 				return listErr
 			}
-			for _, m := range members {
-				if m.AccountID == accountID {
+			if scopeAll {
+				// Admin mode: collect every member ID in this project.
+				ids := make([]uuid.UUID, 0, len(members))
+				for _, m := range members {
+					ids = append(ids, m.ID)
+				}
+				if len(ids) > 0 {
 					mu.Lock()
-					memberIDs = append(memberIDs, m.ID)
+					memberIDs = append(memberIDs, ids...)
 					memberProjects = append(memberProjects, projectID)
 					mu.Unlock()
-					break
+				}
+			} else {
+				// Normal mode: only the caller's own member ID.
+				for _, m := range members {
+					if m.AccountID == accountID {
+						mu.Lock()
+						memberIDs = append(memberIDs, m.ID)
+						memberProjects = append(memberProjects, projectID)
+						mu.Unlock()
+						break
+					}
 				}
 			}
 			return nil

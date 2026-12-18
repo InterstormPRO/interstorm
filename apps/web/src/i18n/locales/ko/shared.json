@@ -99,6 +99,10 @@
 				"legendOverdue": "기한 초과",
 				"legendToday": "오늘 마감",
 				"legendDone": "완료",
+				"scopeMyTasksLabel": "내 작업",
+				"scopeAllLabel": "모든 작업",
+				"scopeMyTasks": "내 작업 표시 중",
+				"scopeAllActive": "모든 작업 표시 중",
 				"partialMonth": "이 기간의 작업이 모두 표시되지 않았습니다.",
 				"day": {
 					"load_one": "미팅 {{count}}건 · {{hours}}시간 {{minutes}}분",

@@ -828,6 +828,7 @@ export async function listAssignedTasks(
 		sort?: "date";
 		includeOverdue?: boolean;
 		includeDone?: boolean;
+		scope?: "all";
 	} = {},
 ): Promise<TaskListResult> {
 	const windowed = Boolean(opts.from && opts.to);
@@ -844,6 +845,7 @@ export async function listAssignedTasks(
 			sort: windowed ? (opts.sort ?? "date") : opts.sort,
 			overdue: windowed && opts.includeOverdue ? 1 : undefined,
 			with_done: windowed && opts.includeDone ? 1 : undefined,
+			scope: opts.scope,
 			include: TASK_INCLUDE,
 		},
 	});
@@ -876,9 +878,9 @@ export const assignedTasksQueryOptions = () =>
 export const assignedTasksWindowQueryOptions = (
 	from: string,
 	to: string,
-	opts: { includeOverdue?: boolean; includeDone?: boolean } = {},
+	opts: { includeOverdue?: boolean; includeDone?: boolean; scope?: "all" } = {},
 ) => {
-	const flags = `${opts.includeOverdue ? "o" : ""}${opts.includeDone ? "d" : ""}`;
+	const flags = `${opts.includeOverdue ? "o" : ""}${opts.includeDone ? "d" : ""}${opts.scope === "all" ? "a" : ""}`;
 	return infiniteQueryOptions<
 		TaskListResult,
 		Error,
@@ -895,6 +897,7 @@ export const assignedTasksWindowQueryOptions = (
 				sort: "date",
 				includeOverdue: opts.includeOverdue,
 				includeDone: opts.includeDone,
+				scope: opts.scope,
 			}),
 		initialPageParam: undefined,
 		getNextPageParam: (lastPage) => lastPage.next_cursor ?? undefined,

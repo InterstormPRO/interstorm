@@ -198,6 +198,10 @@ export function AssignedTasksCalendar() {
 	);
 	const [selectedDay, setSelectedDay] = useState(() => localToday());
 	const [createAt, setCreateAt] = useState<string | null>(null);
+	// Admin scope toggle: when true, show every task in the projects the caller
+	// belongs to, not just the ones assigned to them. The backend still applies
+	// IAM scope, so a non-admin cannot escalate.
+	const [scopeAll, setScopeAll] = useState(false);
 
 	// The grid's own window, shared by both lanes: one request per visible month
 	// instead of a fan-out over projects.
@@ -239,6 +243,7 @@ export function AssignedTasksCalendar() {
 			// task has to stay on its day to be drawn as closed.
 			includeOverdue: true,
 			includeDone: true,
+			scope: scopeAll ? "all" : undefined,
 		}),
 	);
 	const meetings = useInfiniteQuery(
@@ -511,6 +516,24 @@ export function AssignedTasksCalendar() {
 					onClick={() => showMonth(unitStart(today, "month"))}
 				>
 					{t("home.myTasks.calendar.today")}
+				</Button>
+				{/* Admin scope toggle: switch between "my tasks" and "all tasks" in
+				    the projects I belong to. The backend enforces IAM scope, so only
+				    users with broad permissions will see a difference. */}
+				<Button
+					type="button"
+					variant={scopeAll ? "default" : "outline"}
+					size="sm"
+					onClick={() => setScopeAll((prev) => !prev)}
+					title={
+						scopeAll
+							? t("home.myTasks.calendar.scopeAllActive", "Showing all tasks")
+							: t("home.myTasks.calendar.scopeMyTasks", "Showing my tasks")
+					}
+				>
+					{scopeAll
+						? t("home.myTasks.calendar.scopeAllLabel", "All tasks")
+						: t("home.myTasks.calendar.scopeMyTasksLabel", "My tasks")}
 				</Button>
 			</div>
 

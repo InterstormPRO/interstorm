@@ -56,6 +56,14 @@ the released version with its date.
   on the bad image recover on their own once a fixed api boots — the runner records a
   filename only after it commits, so the migration was never marked applied and simply
   replays.
+- **A first publish can write the hosting volume.** `sites_hosting` is created root-owned on
+  a named volume's first mount, while the entrypoint drops to the `app` user before exec, so
+  every publish of a fresh install died on `place dist: mkdir /var/www/sites: permission
+  denied` — the site went `ready`, its deploy failed, and the address stayed empty.
+  `docker-entrypoint.sh` now prepares the hosting directory the way it already prepares the
+  four plugin ones (`mkdir -p`, `chown -R app:app`, `chmod -R 755`, honouring
+  `INTERSTORM_SITES_HOSTING_DIR`), before the user switch, so a new volume is writable and an
+  upgrade of an existing one converges on the same ownership.
 - **"Edit with AI" on a site no longer stops at `environment folder not found`.** A chat
   session takes its working directory from the environment's folder rows, and when the caller
   names no folder it accepts the choice only if exactly one row exists. A site provisioned

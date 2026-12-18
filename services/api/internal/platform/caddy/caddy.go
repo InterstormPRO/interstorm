@@ -24,9 +24,11 @@ import (
 	"time"
 )
 
-// KeyPrefix marks the server entries this package owns inside the gateway's
-// config, so a replace touches only site entries and never the gateway's own
-// routes.
+// KeyPrefix marks the gateway entries this package owns: it is the group tag of
+// the route a site contributes to the public server, and — for configs written
+// by the release that published one server per site — the name of that leftover
+// server entry. Both shapes are cleaned up on every write, so a replace touches
+// only this site's entry and never the gateway's own routes.
 const KeyPrefix = "site_"
 
 // Client talks to one Caddy admin endpoint.

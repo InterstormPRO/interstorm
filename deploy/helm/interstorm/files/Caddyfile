@@ -54,9 +54,11 @@
 # Kubernetes NodePort Service entry — see
 # docs/ai-agent/environment-management.md's "Port Forwarding" section).
 # The admin API that IS enabled here belongs to the Interstorm site hosting
-# (growth plan slice F): services/api pushes one server entry per
-# Interstorm-hosted site through it and hot-reloads the config via /load — see
-# the `admin` global option below.
+# (growth plan slice F): services/api adds one host-matched file_server route
+# per Interstorm-hosted site inside the server this address produces, and
+# hot-reloads the config via /load — sites are never their own server, because
+# two servers cannot share a listener and Host dispatch only happens inside
+# one. See the `admin` global option below.
 # =============================================================================
 
 {

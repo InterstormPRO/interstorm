@@ -73,6 +73,22 @@ the released version with its date.
   workspace directory (`/home/interstorm/workspaces/<slug>`), creating the folder row when it
   is missing, and passes that folder's id: the agent is pointed at the site it was asked to
   edit rather than at whichever single folder happens to be registered.
+- **A hosted site is served by its own address.** Publishing pushed a Caddy *server* per
+  site with the hostnames in its `listen` list, but a raw JSON `listen` entry is a binding
+  address: a bare hostname got Caddy's ephemeral "port 0" listener bound to the name's
+  resolved address, so no request ever reached it, and a hostname with a port could not be
+  added at all because two servers may not share one listener. Every site address therefore
+  fell through to the gateway's own catch-all and answered the web app instead of the site
+  - the publish reported success, `public_url` was right and the dist sat on the volume,
+  while a visitor saw the platform. A site is now one host-matched, terminal `file_server`
+  route inside the gateway's public server, tagged with the site's key: a re-publish
+  replaces exactly its own route, moving a site to external hosting removes only that
+  route, a leftover per-site server entry from the broken release is retired on the next
+  publish, and the internal `:8080` listener is never given one. Host matchers also feed
+  Caddy's automatic HTTPS, so a custom domain that resolves to the instance still gets a
+  certificate while a plain `:80` gateway keeps serving over HTTP. A site published by the
+  broken release recovers on its next publish, or as soon as its Hosting tab polls the
+  status, which reconciles the entry too.
 
 ### Changed
 

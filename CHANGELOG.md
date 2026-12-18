@@ -89,6 +89,17 @@ the released version with its date.
   certificate while a plain `:80` gateway keeps serving over HTTP. A site published by the
   broken release recovers on its next publish, or as soon as its Hosting tab polls the
   status, which reconciles the entry too.
+- **The home calendar stopped counting a deleted status as overdue.** `taskTone`
+  asked only whether a task was not done, so a task whose status row had been
+  deleted — its `status_category` is NULL — fell through to the deadline check,
+  was drawn red and listed under **Overdue** as a debt nobody agreed to. A task
+  whose status cannot be confirmed is planned now: it keeps its day and promises
+  nothing. The grid also grows an **My tasks / All tasks** switch for the people
+  who run a project: `GET /api/v1/users/me/tasks` takes `scope=all`, which
+  resolves every member of the caller's projects instead of only the caller's own
+  membership, so one click shows the whole team's month — and each project's IAM
+  scope still decides what actually appears, so nothing widens for a
+  non-admin.
 
 ### Changed
 
